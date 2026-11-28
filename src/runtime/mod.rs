@@ -10,11 +10,14 @@ use std::fmt;
 use std::path::PathBuf;
 
 pub mod adapter;
+pub mod acp_registry;
 pub mod archive;
 pub mod descriptors;
 pub mod login;
 pub mod manager;
 pub mod resolve;
+
+pub use acp_registry::{AcpRegistry, InstalledAgent, RegistryAgent, REGISTRY_INDEX_URL};
 
 pub use adapter::{AcpAdapterSpec, AdapterInstaller, AdapterManifest, AdapterState};
 pub use archive::{extract, extract_format, ArchiveFormat, ExtractOptions, Limits, SymlinkPolicy};
