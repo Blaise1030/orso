@@ -1,0 +1,42 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M8H3NFHW6ED89TM9TKBABXB7",
+  "session_id": "c7ae45a9-198a-4c4a-ae3e-11e15a92c18e",
+  "strategy": "manual-commit",
+  "created_at": "2026-11-28T12:56:45.16403Z",
+  "branch": "main",
+  "checkpoints_count": 3,
+  "save_step_count": 3,
+  "files_touched": [
+    "docs/superpowers/plans/2026-11-28-chat-daemon-stream-perf.md",
+    "docs/superpowers/specs/2026-11-28-chat-daemon-stream-perf-design.md"
+  ],
+  "agent": "Cursor",
+  "model": "default",
+  "turn_id": "b08cfa22aae1",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 170582,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 3100416,
+    "output_tokens": 23843,
+    "api_call_count": 3
+  },
+  "redaction": {
+    "replacements": 0,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 3
+  }
+}

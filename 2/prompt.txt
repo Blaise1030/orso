@@ -1,0 +1,9 @@
+[Image #1] When messages are queued, they are not send one by one when the previous turn is stopped, let's refeence t3 code on how they handle this, and reference their chat UI
+
+---
+
+Ok
+
+---
+
+Can we revert the card design we had previously since it's more compact
