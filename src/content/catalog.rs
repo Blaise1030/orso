@@ -1,8 +1,9 @@
-//! Project-scoped read-only content inventory. Collection metadata comes from the
-//! `.astro/orso-content.json` manifest the orso Astro integration writes.
+//! Project-scoped read-only content inventory. Collection metadata comes from
+//! `orso.json` `content` when set, otherwise `.astro/orso-content.json`.
+use crate::settings::{ContentCollectionConfig, ProjectSettings};
 use crate::{error::ApiError, fs};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -12,6 +13,8 @@ use std::time::SystemTime;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ContentCollection {
     pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
     #[serde(default)]
     pub loader: Value,
     pub kind: String,
@@ -32,6 +35,12 @@ pub struct ContentCollection {
     pub has_preview_path: bool,
     #[serde(default)]
     pub fields: Value,
+    /// List-view config from `orso.json` (or absent for manifest collections).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub view: Option<Value>,
+    /// True when this collection was defined in `orso.json` `content`.
+    #[serde(default, skip_serializing)]
+    pub from_settings: bool,
 }
 #[derive(Debug, Clone, Serialize)]
 pub struct ContentEntrySummary {
@@ -100,8 +109,123 @@ pub(crate) fn supported(c: &ContentCollection) -> bool {
             ("json", p) => p == "*.json" || (!p.contains('*') && p.ends_with(".json")),
             ("markdown", p) => p == "*.md",
             ("mdx", p) => p == "*.mdx",
+            ("yaml", p) => {
+                p == "*.yml"
+                    || p == "*.yaml"
+                    || (!p.contains('*') && (p.ends_with(".yml") || p.ends_with(".yaml")))
+            }
             _ => false,
         }
+}
+
+/// Flat `[{name,type,...}]` from `orso.json` → FieldDescriptor object tree for the editor.
+pub(crate) fn fields_to_descriptor(fields: &Value) -> Value {
+    let mut properties = Map::new();
+    let Some(arr) = fields.as_array() else {
+        return json!({ "type": "object", "required": true, "properties": {} });
+    };
+    for field in arr {
+        let Some(obj) = field.as_object() else {
+            continue;
+        };
+        let Some(name) = obj.get("name").and_then(Value::as_str) else {
+            continue;
+        };
+        if name == "body" {
+            continue;
+        }
+        let mut desc = Map::new();
+        let raw_type = obj.get("type").and_then(Value::as_str).unwrap_or("string");
+        let mapped = match raw_type {
+            "select" => "enum",
+            "text" => "string",
+            "rich-text" => "string",
+            other => other,
+        };
+        desc.insert("type".into(), Value::String(mapped.into()));
+        if let Some(req) = obj.get("required") {
+            desc.insert("required".into(), req.clone());
+        }
+        if let Some(values) = obj.get("values") {
+            desc.insert("values".into(), values.clone());
+        }
+        if let Some(items) = obj.get("items") {
+            desc.insert("items".into(), items.clone());
+        }
+        if let Some(properties_nested) = obj.get("properties") {
+            desc.insert("properties".into(), properties_nested.clone());
+        }
+        properties.insert(name.into(), Value::Object(desc));
+    }
+    json!({ "type": "object", "required": true, "properties": Value::Object(properties) })
+}
+
+fn default_pattern(kind: &str) -> &'static str {
+    match kind {
+        "mdx" => "*.mdx",
+        "json" => "*.json",
+        "yaml" => "*.yml",
+        _ => "*.md",
+    }
+}
+
+fn collection_from_config(cfg: &ContentCollectionConfig, prefix: &str) -> ContentCollection {
+    let kind = cfg
+        .kind
+        .clone()
+        .unwrap_or_else(|| {
+            let p = cfg.pattern.as_deref().unwrap_or("");
+            if p.ends_with(".mdx") {
+                "mdx".into()
+            } else if p.ends_with(".json") {
+                "json".into()
+            } else if p.ends_with(".yml") || p.ends_with(".yaml") {
+                "yaml".into()
+            } else {
+                "markdown".into()
+            }
+        });
+    let pattern = cfg
+        .pattern
+        .clone()
+        .unwrap_or_else(|| default_pattern(&kind).into());
+    let base = format!("{prefix}{}", cfg.path.trim_start_matches("./"));
+    let fields = cfg
+        .fields
+        .as_ref()
+        .map(fields_to_descriptor)
+        .unwrap_or_else(|| json!({ "type": "object", "required": true, "properties": {} }));
+    let singleton = match cfg.singleton {
+        Some(true) => Some(cfg.name.clone()),
+        _ => None,
+    };
+    let view = cfg
+        .view
+        .as_ref()
+        .and_then(|v| serde_json::to_value(v).ok());
+    ContentCollection {
+        name: cfg.name.clone(),
+        label: cfg.label.clone(),
+        loader: json!({ "base": base, "pattern": pattern }),
+        kind,
+        singleton,
+        editable: false,
+        supported_for_editing: true,
+        reason: None,
+        hidden: false,
+        has_preview_path: false,
+        fields,
+        view,
+        from_settings: true,
+    }
+}
+
+fn collections_from_settings(settings: &ProjectSettings, prefix: &str) -> Vec<ContentCollection> {
+    settings
+        .content
+        .iter()
+        .map(|c| collection_from_config(c, prefix))
+        .collect()
 }
 fn required_unsupported(field: &Value) -> bool {
     if field.get("required").and_then(Value::as_bool) == Some(false) {
@@ -141,20 +265,31 @@ fn finish(mut collections: Vec<ContentCollection>) -> Vec<ContentCollection> {
 type CatalogKey = (String, Option<(SystemTime, u64)>);
 type CatalogCache = HashMap<PathBuf, (CatalogKey, Vec<ContentCollection>)>;
 static CATALOG: LazyLock<Mutex<CatalogCache>> = LazyLock::new(Default::default);
-/// The catalog with field descriptors, read from the site's integration manifest. Results
-/// are cached per project until the site prefix or the manifest's stamp changes.
+/// The catalog with field descriptors from `orso.json` `content` when non-empty, else the
+/// Astro integration manifest. Cached per project until the settings/manifest stamp changes.
 pub async fn list_collections(project_root: &Path) -> Result<Vec<ContentCollection>, ApiError> {
     let settings = crate::settings::load(project_root).ok();
     let prefix = settings
         .as_ref()
         .map(|s| s.site_prefix())
         .unwrap_or_default();
-    let site = settings.map_or_else(|| project_root.to_path_buf(), |s| s.site_dir(project_root));
-    // symlink_metadata: replacing the manifest with a link also changes the key.
-    let stamp = std::fs::symlink_metadata(site.join(MANIFEST))
+    let site = settings
+        .as_ref()
+        .map(|s| s.site_dir(project_root))
+        .unwrap_or_else(|| project_root.to_path_buf());
+    let from_settings = settings
+        .as_ref()
+        .is_some_and(|s| !s.content.is_empty());
+    // symlink_metadata: replacing the config source with a link also changes the key.
+    let stamp_path = if from_settings {
+        project_root.join(crate::settings::SETTINGS_FILE)
+    } else {
+        site.join(MANIFEST)
+    };
+    let stamp = std::fs::symlink_metadata(&stamp_path)
         .and_then(|m| Ok((m.modified()?, m.len())))
         .ok();
-    let key = (prefix, stamp);
+    let key = (format!("{prefix}:settings={from_settings}"), stamp);
     let cached = CATALOG
         .lock()
         .unwrap_or_else(|p| p.into_inner())
@@ -164,7 +299,11 @@ pub async fn list_collections(project_root: &Path) -> Result<Vec<ContentCollecti
     if let Some(collections) = cached {
         return Ok(collections);
     }
-    let collections = finish(manifest(&site, &key.0).await);
+    let collections = if from_settings {
+        finish(collections_from_settings(settings.as_ref().unwrap(), &prefix))
+    } else {
+        finish(manifest(&site, &prefix).await)
+    };
     CATALOG
         .lock()
         .unwrap_or_else(|p| p.into_inner())

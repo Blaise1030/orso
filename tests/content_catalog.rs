@@ -416,3 +416,110 @@ async fn content_routes_require_project_and_share_auth_boundary() {
         .unwrap();
     assert_eq!(response.status(), 401);
 }
+
+#[tokio::test]
+async fn collections_from_orso_json_content() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{
+          "content": [{
+            "name": "posts",
+            "path": "src/content/posts",
+            "pattern": "*.md",
+            "kind": "markdown",
+            "fields": [{ "name": "title", "type": "string", "required": true }]
+          }]
+        }"#,
+    );
+    git_init(root);
+    let collections = list_collections(root).await.unwrap();
+    assert_eq!(
+        collections
+            .iter()
+            .map(|c| c.name.as_str())
+            .collect::<Vec<_>>(),
+        ["posts"]
+    );
+    assert_eq!(collections[0].loader["base"], "src/content/posts");
+    assert_eq!(collections[0].loader["pattern"], "*.md");
+    assert!(collections[0].editable);
+    assert_eq!(
+        collections[0].fields["properties"]["title"]["type"],
+        "string"
+    );
+}
+
+#[tokio::test]
+async fn collections_prefer_content_over_manifest() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{"content":[{"name":"from-json","path":"src/content/posts","pattern":"*.md","kind":"markdown"}]}"#,
+    );
+    manifest(
+        root,
+        vec![common::manifest_collection(
+            "from-manifest",
+            "src/content/blog",
+            "*.md",
+            "markdown",
+            json!({ "type": "object", "properties": {} }),
+        )],
+    );
+    git_init(root);
+    let names: Vec<_> = list_collections(root)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|c| c.name)
+        .collect();
+    assert_eq!(names, vec!["from-json"]);
+}
+
+#[tokio::test]
+async fn empty_content_array_uses_manifest() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(&root.join("orso.json"), r#"{"content":[]}"#);
+    manifest(
+        root,
+        vec![common::manifest_collection(
+            "blog",
+            "src/content/blog",
+            "*.md",
+            "markdown",
+            json!({ "type": "object", "properties": {} }),
+        )],
+    );
+    git_init(root);
+    let names: Vec<_> = list_collections(root)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|c| c.name)
+        .collect();
+    assert_eq!(names, vec!["blog"]);
+}
+
+#[tokio::test]
+async fn yaml_kind_is_supported() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{"content":[{"name":"authors","path":"src/data","pattern":"*.yml","kind":"yaml"}]}"#,
+    );
+    git_init(root);
+    let collections = list_collections(root).await.unwrap();
+    assert_eq!(collections.len(), 1);
+    let json = serde_json::to_value(&collections[0]).unwrap();
+    assert_eq!(json["supportedForEditing"], true);
+    assert!(collections[0].editable);
+}
