@@ -450,6 +450,27 @@ async fn collections_from_orso_json_content() {
         collections[0].fields["properties"]["title"]["type"],
         "string"
     );
+    assert_eq!(
+        collections[0].fields["properties"]["title"]["required"],
+        true
+    );
+}
+
+#[tokio::test]
+async fn omitted_required_defaults_true_in_descriptor() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{"content":[{"name":"posts","path":"src/content/posts","pattern":"*.md","kind":"markdown","fields":[{"name":"date","type":"date"}]}]}"#,
+    );
+    git_init(root);
+    let collections = list_collections(root).await.unwrap();
+    assert_eq!(
+        collections[0].fields["properties"]["date"]["required"],
+        true
+    );
 }
 
 #[tokio::test]
@@ -505,6 +526,31 @@ async fn empty_content_array_uses_manifest() {
         .map(|c| c.name)
         .collect();
     assert_eq!(names, vec!["blog"]);
+}
+
+#[tokio::test]
+async fn invalid_content_does_not_fall_back_to_manifest() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{"content":[{"name":"posts","path":"src/content/posts","pattern":"**/*.md","kind":"markdown"}]}"#,
+    );
+    manifest(
+        root,
+        vec![common::manifest_collection(
+            "from-manifest",
+            "src/content/blog",
+            "*.md",
+            "markdown",
+            json!({ "type": "object", "properties": {} }),
+        )],
+    );
+    git_init(root);
+    let err = list_collections(root).await.unwrap_err();
+    assert_eq!(err.reason, Some("invalid_settings"));
+    assert!(err.message.to_lowercase().contains("content"), "{err:?}");
 }
 
 #[tokio::test]

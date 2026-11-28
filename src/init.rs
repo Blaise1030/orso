@@ -26,7 +26,7 @@ pub fn starter_orso_json() -> String {
             "kind": "markdown",
             "fields": [
                 { "name": "title", "type": "string", "required": true },
-                { "name": "date", "type": "date" },
+                { "name": "date", "type": "date", "required": true },
                 { "name": "body", "type": "rich-text" }
             ],
             "view": {

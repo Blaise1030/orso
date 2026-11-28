@@ -365,11 +365,46 @@ fn content_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> Vec<Content
             errors.insert("content".into(), format!("{name:?} needs a path"));
             return Vec::new();
         }
-        if let Some(kind) = obj.get("kind").and_then(Value::as_str) {
+        let kind = obj.get("kind").and_then(Value::as_str);
+        if let Some(kind) = kind {
             if !CONTENT_KINDS.contains(&kind) {
                 errors.insert(
                     "content".into(),
                     format!("{name:?} kind must be one of {}", CONTENT_KINDS.join(", ")),
+                );
+                return Vec::new();
+            }
+        }
+        if let Some(pattern) = obj.get("pattern").and_then(Value::as_str) {
+            let kind = kind.unwrap_or_else(|| {
+                if pattern.ends_with(".mdx") {
+                    "mdx"
+                } else if pattern.ends_with(".json") {
+                    "json"
+                } else if pattern.ends_with(".yml") || pattern.ends_with(".yaml") {
+                    "yaml"
+                } else {
+                    "markdown"
+                }
+            });
+            let ok = match kind {
+                "json" => pattern == "*.json" || (!pattern.contains('*') && pattern.ends_with(".json")),
+                "markdown" => pattern == "*.md",
+                "mdx" => pattern == "*.mdx",
+                "yaml" => {
+                    pattern == "*.yml"
+                        || pattern == "*.yaml"
+                        || (!pattern.contains('*')
+                            && (pattern.ends_with(".yml") || pattern.ends_with(".yaml")))
+                }
+                _ => false,
+            };
+            if !ok {
+                errors.insert(
+                    "content".into(),
+                    format!(
+                        "{name:?} pattern {pattern:?} is not supported for kind {kind:?} (use *.md, *.mdx, *.json, *.yml, or *.yaml)"
+                    ),
                 );
                 return Vec::new();
             }
@@ -1051,7 +1086,7 @@ mod tests {
                 "name": "posts",
                 "label": "Posts",
                 "path": "src/content/posts",
-                "pattern": "**/*.md",
+                "pattern": "*.md",
                 "kind": "markdown",
                 "singleton": false,
                 "fields": [
@@ -1074,7 +1109,7 @@ mod tests {
         assert_eq!(c.name, "posts");
         assert_eq!(c.label.as_deref(), Some("Posts"));
         assert_eq!(c.path, "src/content/posts");
-        assert_eq!(c.pattern.as_deref(), Some("**/*.md"));
+        assert_eq!(c.pattern.as_deref(), Some("*.md"));
         assert_eq!(c.kind.as_deref(), Some("markdown"));
         assert_eq!(c.singleton, Some(false));
         let fields = c.fields.as_ref().unwrap().as_array().unwrap();
@@ -1134,5 +1169,22 @@ mod tests {
         assert_eq!(settings.content.len(), 1);
         let text = fs::read_to_string(tmp.path().join(SETTINGS_FILE)).unwrap();
         assert!(text.contains("customFlag"), "{text}");
+    }
+
+    #[test]
+    fn content_rejects_globstar_pattern() {
+        let raw = serde_json::json!({
+            "content": [{
+                "name": "posts",
+                "path": "src/content/posts",
+                "pattern": "**/*.md",
+                "kind": "markdown"
+            }]
+        });
+        let Value::Object(map) = raw else { panic!() };
+        let tmp = tempfile::tempdir().unwrap();
+        write_astro(tmp.path(), "astro.config.mjs");
+        let err = validate(tmp.path(), &map).unwrap_err();
+        assert!(err.contains_key("content"), "{err:?}");
     }
 }

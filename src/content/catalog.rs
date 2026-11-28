@@ -146,9 +146,8 @@ pub(crate) fn fields_to_descriptor(fields: &Value) -> Value {
             other => other,
         };
         desc.insert("type".into(), Value::String(mapped.into()));
-        if let Some(req) = obj.get("required") {
-            desc.insert("required".into(), req.clone());
-        }
+        let required = obj.get("required").and_then(Value::as_bool).unwrap_or(true);
+        desc.insert("required".into(), Value::Bool(required));
         if let Some(values) = obj.get("values") {
             desc.insert("values".into(), values.clone());
         }
@@ -268,21 +267,53 @@ fn finish(mut collections: Vec<ContentCollection>) -> Vec<ContentCollection> {
 type CatalogKey = (String, Option<(SystemTime, u64)>);
 type CatalogCache = HashMap<PathBuf, (CatalogKey, Vec<ContentCollection>)>;
 static CATALOG: LazyLock<Mutex<CatalogCache>> = LazyLock::new(Default::default);
+/// Load project settings for the catalog. A present non-empty `content` that fails validation
+/// surfaces as an error (never silently falls back to the Astro manifest).
+fn settings_for_catalog(project_root: &Path) -> Result<crate::settings::ProjectSettings, ApiError> {
+    use crate::settings::{self, SETTINGS_FILE};
+    let path = project_root.join(SETTINGS_FILE);
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(settings::ProjectSettings::defaults());
+        }
+        Err(e) => {
+            return Err(ApiError::badreq(format!("{SETTINGS_FILE}: could not be read: {e}"))
+                .with_reason("invalid_settings"));
+        }
+    };
+    let raw: Value = match serde_json::from_str(&text) {
+        Ok(v) => v,
+        Err(e) => {
+            return Err(ApiError::badreq(format!("{SETTINGS_FILE}: invalid JSON: {e}"))
+                .with_reason("invalid_settings"));
+        }
+    };
+    let Some(map) = raw.as_object() else {
+        return Err(ApiError::badreq(format!("{SETTINGS_FILE}: must be a JSON object"))
+            .with_reason("invalid_settings"));
+    };
+    let has_content = map
+        .get("content")
+        .and_then(Value::as_array)
+        .is_some_and(|a| !a.is_empty());
+    match settings::validate(project_root, map) {
+        Ok(s) => Ok(s),
+        Err(errors) if has_content || errors.contains_key("content") => Err(ApiError::badreq(
+            settings::describe(&errors),
+        )
+        .with_reason("invalid_settings")),
+        Err(_) => Ok(settings::ProjectSettings::defaults()),
+    }
+}
+
 /// The catalog with field descriptors from `orso.json` `content` when non-empty, else the
 /// Astro integration manifest. Cached per project until the settings/manifest stamp changes.
 pub async fn list_collections(project_root: &Path) -> Result<Vec<ContentCollection>, ApiError> {
-    let settings = crate::settings::load(project_root).ok();
-    let prefix = settings
-        .as_ref()
-        .map(|s| s.site_prefix())
-        .unwrap_or_default();
-    let site = settings
-        .as_ref()
-        .map(|s| s.site_dir(project_root))
-        .unwrap_or_else(|| project_root.to_path_buf());
-    let from_settings = settings
-        .as_ref()
-        .is_some_and(|s| !s.content.is_empty());
+    let settings = settings_for_catalog(project_root)?;
+    let prefix = settings.site_prefix();
+    let site = settings.site_dir(project_root);
+    let from_settings = !settings.content.is_empty();
     // symlink_metadata: replacing the config source with a link also changes the key.
     let stamp_path = if from_settings {
         project_root.join(crate::settings::SETTINGS_FILE)
@@ -303,7 +334,7 @@ pub async fn list_collections(project_root: &Path) -> Result<Vec<ContentCollecti
         return Ok(collections);
     }
     let collections = if from_settings {
-        finish(collections_from_settings(settings.as_ref().unwrap(), &prefix))
+        finish(collections_from_settings(&settings, &prefix))
     } else {
         finish(manifest(&site, &prefix).await)
     };
