@@ -133,11 +133,15 @@ impl AcpRegistry {
                 }
             }
             reject_unpinned_acp(&acp).map_err(ApiError::badreq)?;
+            let id_seg = safe_path_segment(agent_id)
+                .ok_or_else(|| ApiError::badreq(format!("invalid registry agent id {agent_id}")))?;
+            let ver_seg = safe_path_segment(&version)
+                .ok_or_else(|| ApiError::badreq(format!("invalid registry version {version}")))?;
             let dest = self
                 .runtime_dir
                 .join("acp-registry")
-                .join(agent_id)
-                .join(&version);
+                .join(id_seg)
+                .join(ver_seg);
             fs::create_dir_all(&dest).map_err(|e| {
                 ApiError::io(format!("could not create {}: {e}", dest.display()))
             })?;
@@ -181,7 +185,7 @@ impl AcpRegistry {
                     let _ = write_cache(&self.cache_path(), &body);
                     Ok(body)
                 }
-                Err(_) => Ok(cached.body),
+                Err(e) => Err(e),
             }
         } else {
             let body = fetch_index()?;
@@ -191,8 +195,19 @@ impl AcpRegistry {
     }
 }
 
-fn agent_available_on(agent: &RegistryAgent, platform: &str) -> bool {
-    agent.platforms.iter().any(|p| p == "npx" || p == "uvx" || p == platform)
+fn agent_available_on(agent: &RegistryAgent, _platform: &str) -> bool {
+    // Phase 1 install supports npx only; hide binary/uvx-only entries.
+    agent.platforms.iter().any(|p| p == "npx")
+}
+
+fn safe_path_segment(value: &str) -> Option<&str> {
+    if value.is_empty() || value.contains('/') || value.contains('\\') || value.contains("..") {
+        return None;
+    }
+    if value == "." || value == ".." {
+        return None;
+    }
+    Some(value)
 }
 
 fn parse_registry_agents(raw: &str) -> Result<Vec<RegistryAgent>, ApiError> {

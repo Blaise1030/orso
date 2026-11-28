@@ -96,6 +96,18 @@ impl RuntimeStatus {
         }
     }
 
+    fn ready_user_agent(version: Option<String>) -> Self {
+        Self {
+            phase: "ready".into(),
+            version,
+            source: Some("system".into()),
+            progress: None,
+            message: None,
+            download_bytes: None,
+            installed_bytes: None,
+        }
+    }
+
     fn from_snapshot(snapshot: &RuntimeSnapshot) -> Self {
         let mut status = Self::from_phase(&snapshot.phase);
         status.download_bytes = snapshot.download_bytes;
@@ -403,14 +415,19 @@ async fn provider_status(
     found: &impl Fn(&str) -> bool,
 ) -> ProviderStatus {
     let id = provider.id.as_str();
+    let user_agent = user_added_agent(provider);
     let program = provider.command.first().map(String::as_str).unwrap_or(id);
     let managed = state
         .resolver
         .resolve(id)
         .map(|resolved| resolved.managed)
         .unwrap_or(false);
-    let available = found(program) || managed;
-    let runtime = provider_runtime(state, id, available);
+    let available = found(program) || managed || user_agent;
+    let runtime = if user_agent {
+        RuntimeStatus::ready_user_agent(provider.version.clone())
+    } else {
+        provider_runtime(state, id, available)
+    };
     let acp = super::chat::acp_argv_for(state, id).ok().flatten();
     let free_models = id == "opencode";
     let native_acp = matches!(id, "opencode" | "cursor");
@@ -419,7 +436,7 @@ async fn provider_status(
         "codex" => Some(RuntimeId::Codex),
         _ => None,
     };
-    let explicit_override = super::chat::has_explicit_acp(state, id);
+    let explicit_override = super::chat::has_explicit_acp(state, id) || user_agent;
     let adapter_state = adapter_provider.map(|runtime| state.runtimes.adapter_state(runtime));
     let adapter_ready = adapter_provider.is_none()
         || explicit_override
@@ -440,8 +457,10 @@ async fn provider_status(
     }
 
     let runnable = acp.is_some()
-        && (explicit_override || ((available || managed) && runtime.is_ready()))
-        && (native_acp || adapter_ready);
+        && (user_agent
+            || explicit_override
+            || ((available || managed) && runtime.is_ready()))
+        && (user_agent || native_acp || adapter_ready);
 
     let signed_in = if available || managed {
         probe_signed_in(state, id).await
@@ -512,6 +531,16 @@ fn spawn_adapter_setup(state: &AppState, runtime: RuntimeId) {
     tokio::spawn(async move {
         let _ = runtimes.ensure_adapter(runtime).await;
     });
+}
+
+/// Local / registry agents with a non-empty ACP argv are chat-selectable without
+/// a managed runtime download.
+fn user_added_agent(provider: &providers::Provider) -> bool {
+    !provider.acp.is_empty()
+        && matches!(
+            provider.source,
+            providers::ProviderSource::Local | providers::ProviderSource::Registry
+        )
 }
 
 fn provider_runtime(state: &AppState, provider_id: &str, system_available: bool) -> RuntimeStatus {
@@ -701,12 +730,28 @@ fn registry_platform(target: crate::runtime::RuntimeTarget) -> &'static str {
 }
 
 fn accepted_now() -> String {
-    // RFC 3339 UTC without external chrono dep.
+    // RFC 3339-ish UTC without chrono: YYYY-MM-DDTHH:MM:SSZ via gmtime.
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
-        .as_secs();
-    format!("{secs}")
+        .as_secs() as i64;
+    let days = secs.div_euclid(86_400);
+    let tod = secs.rem_euclid(86_400) as u32;
+    let hour = tod / 3600;
+    let min = (tod % 3600) / 60;
+    let sec = tod % 60;
+    // Civil date from Unix day count (Howard Hinnant algorithm).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = (z - era * 146_097) as u32;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = if m <= 2 { y + 1 } else { y };
+    format!("{y:04}-{m:02}-{d:02}T{hour:02}:{min:02}:{sec:02}Z")
 }
 
 /// `GET /api/setup/acp-registry` → `{ agents: [...] }` for this host platform.
@@ -939,5 +984,24 @@ mod tests {
         let reg = crate::runtime::AcpRegistry::from_index_json_for_test(dir.path(), fixture);
         let err = reg.install("npx-agent", false).unwrap_err();
         assert!(err.message.contains("acceptLicense"), "{}", err.message);
+    }
+
+    #[test]
+    fn user_added_local_agent_is_recognized() {
+        let provider = providers::Provider {
+            id: "dsh".into(),
+            command: vec!["dsh".into()],
+            acp: vec!["dsh".into(), "acp".into()],
+            display_name: Some("DSH".into()),
+            source: providers::ProviderSource::Local,
+            registry_id: None,
+            version: None,
+            license: None,
+            license_url: None,
+            repository: None,
+            accepted_license_at: None,
+        };
+        assert!(user_added_agent(&provider));
+        assert!(!user_added_agent(&providers::default_providers()[0]));
     }
 }

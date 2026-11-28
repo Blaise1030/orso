@@ -221,14 +221,61 @@ pub fn default_providers() -> Vec<Provider> {
     .collect()
 }
 
-/// True when any ACP argv element is unpinned (`@latest` or ends with `@latest`).
+/// True when any ACP argv element looks like an unpinned package spec.
 pub fn reject_unpinned_acp(acp: &[String]) -> Result<(), String> {
     for arg in acp {
-        if arg == "@latest" || arg.ends_with("@latest") {
+        if looks_unpinned_package(arg) {
             return Err(format!("ACP argv must pin a version (found {arg})"));
         }
     }
     Ok(())
+}
+
+fn looks_unpinned_package(arg: &str) -> bool {
+    if arg == "@latest" || arg.ends_with("@latest") {
+        return true;
+    }
+    // npm-style package with no `@version`, or a range/tag after `@`.
+    let Some((name, version)) = split_npm_spec(arg) else {
+        return false;
+    };
+    if name.is_empty() {
+        return false;
+    }
+    version.is_empty()
+        || version == "latest"
+        || version == "*"
+        || version.starts_with('^')
+        || version.starts_with('~')
+        || version.starts_with('>')
+        || version.starts_with('<')
+        || version.contains(" - ")
+        || version.contains("||")
+}
+
+fn split_npm_spec(arg: &str) -> Option<(&str, &str)> {
+    if arg.starts_with('@') {
+        // @scope/name@version
+        let rest = &arg[1..];
+        let slash = rest.find('/')?;
+        let after_slash = &rest[slash + 1..];
+        match after_slash.find('@') {
+            Some(at) => Some((&arg[..slash + 2 + at], &after_slash[at + 1..])),
+            None => Some((arg, "")),
+        }
+    } else if let Some(at) = arg.find('@') {
+        Some((&arg[..at], &arg[at + 1..]))
+    } else if arg.contains('/') || arg.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.') {
+        // Bare package name without version — only treat as package if it looks like one
+        // and appears as an npx package argument (contains a slash for scopes already handled).
+        if arg.contains('/') {
+            Some((arg, ""))
+        } else {
+            None
+        }
+    } else {
+        None
+    }
 }
 
 fn builtin_ids() -> [&'static str; 4] {
@@ -1105,6 +1152,8 @@ mod tests {
         assert!(
             reject_unpinned_acp(&["npx".into(), "--yes".into(), "@x/y@latest".into()]).is_err()
         );
+        assert!(reject_unpinned_acp(&["npx".into(), "--yes".into(), "@x/y@^1.0.0".into()]).is_err());
+        assert!(reject_unpinned_acp(&["npx".into(), "--yes".into(), "@x/y@1.2.3".into()]).is_ok());
     }
 
     #[test]
