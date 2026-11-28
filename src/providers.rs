@@ -57,9 +57,42 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Mutex;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::error::ApiError;
+
+/// Where a provider entry came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum ProviderSource {
+    #[default]
+    Builtin,
+    Local,
+    Registry,
+}
+
+impl ProviderSource {
+    fn is_builtin(&self) -> bool {
+        matches!(self, Self::Builtin)
+    }
+
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Builtin => "builtin",
+            Self::Local => "local",
+            Self::Registry => "registry",
+        }
+    }
+
+    fn parse(raw: Option<&str>) -> Result<Self, String> {
+        match raw {
+            None | Some("builtin") => Ok(Self::Builtin),
+            Some("local") => Ok(Self::Local),
+            Some("registry") => Ok(Self::Registry),
+            Some(other) => Err(format!("unknown source {other:?}")),
+        }
+    }
+}
 
 /// Temporary ACP argv by provider id. Task 6 moves this onto [`Provider`].
 static ACP_ARGV_OVERRIDE: Mutex<Option<HashMap<String, Vec<String>>>> = Mutex::new(None);
@@ -103,8 +136,9 @@ fn default_acp(id: &str) -> Vec<String> {
     argv.iter().map(|s| s.to_string()).collect()
 }
 
-/// `{ id, command, acp }` as exposed by the provider list.
+/// `{ id, command, acp }` as exposed by the provider list, plus optional metadata.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Provider {
     pub id: String,
     /// argv: program followed by its arguments.
@@ -112,6 +146,42 @@ pub struct Provider {
     /// argv for the Agent Client Protocol (`<command> acp`, or an `npx` bridge).
     /// Empty when no ACP command is known for this id.
     pub acp: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub display_name: Option<String>,
+    #[serde(skip_serializing_if = "ProviderSource::is_builtin")]
+    pub source: ProviderSource,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub registry_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub license: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub license_url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repository: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub accepted_license_at: Option<String>,
+}
+
+fn provider_fields(
+    id: String,
+    command: Vec<String>,
+    acp: Vec<String>,
+) -> Provider {
+    Provider {
+        id,
+        command,
+        acp,
+        display_name: None,
+        source: ProviderSource::Builtin,
+        registry_id: None,
+        version: None,
+        license: None,
+        license_url: None,
+        repository: None,
+        accepted_license_at: None,
+    }
 }
 
 /// Which agent conversation a launch belongs to.
@@ -146,12 +216,26 @@ pub fn default_providers() -> Vec<Provider> {
         ("opencode", "opencode"),
     ]
     .into_iter()
-    .map(|(id, program)| Provider {
-        id: id.into(),
-        command: vec![program.into()],
-        acp: default_acp(id),
-    })
+    .map(|(id, program)| provider_fields(id.into(), vec![program.into()], default_acp(id)))
     .collect()
+}
+
+/// True when any ACP argv element is unpinned (`@latest` or ends with `@latest`).
+pub fn reject_unpinned_acp(acp: &[String]) -> Result<(), String> {
+    for arg in acp {
+        if arg == "@latest" || arg.ends_with("@latest") {
+            return Err(format!("ACP argv must pin a version (found {arg})"));
+        }
+    }
+    Ok(())
+}
+
+fn builtin_ids() -> [&'static str; 4] {
+    ["cursor", "claude", "codex", "opencode"]
+}
+
+fn is_builtin_id(id: &str) -> bool {
+    builtin_ids().contains(&id)
 }
 
 /// What people call the provider; unknown ids are shown as is.
@@ -166,13 +250,17 @@ pub fn display_name(provider_id: &str) -> &str {
 }
 
 /// Load from `path`. `None` or a missing file gives the defaults.
+/// When a file is present, defaults load first; file entries overlay by id and
+/// unknown ids append.
 pub fn load(path: Option<&Path>) -> Result<Vec<Provider>, ApiError> {
     let Some(path) = path else {
         return Ok(default_providers());
     };
     match std::fs::read_to_string(path) {
         Ok(text) => {
-            parse(&text).map_err(|e| ApiError::agent(format!("invalid {}: {e}", path.display())))
+            let file = parse(&text)
+                .map_err(|e| ApiError::agent(format!("invalid {}: {e}", path.display())))?;
+            Ok(merge_defaults(file))
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(default_providers()),
         Err(e) => Err(ApiError::agent(format!(
@@ -180,6 +268,191 @@ pub fn load(path: Option<&Path>) -> Result<Vec<Provider>, ApiError> {
             path.display()
         ))),
     }
+}
+
+fn merge_defaults(file: Vec<Provider>) -> Vec<Provider> {
+    let mut by_id: HashMap<String, Provider> = default_providers()
+        .into_iter()
+        .map(|p| (p.id.clone(), p))
+        .collect();
+    let mut order: Vec<String> = builtin_ids().iter().map(|s| (*s).to_string()).collect();
+    for entry in file {
+        if !by_id.contains_key(&entry.id) {
+            order.push(entry.id.clone());
+        }
+        by_id.insert(entry.id.clone(), entry);
+    }
+    order
+        .into_iter()
+        .filter_map(|id| by_id.remove(&id))
+        .collect()
+}
+
+/// Persist providers that differ from pure defaults or have a non-builtin source.
+pub fn save(path: &Path, providers: &[Provider]) -> Result<(), ApiError> {
+    let defaults: HashMap<String, Provider> = default_providers()
+        .into_iter()
+        .map(|p| (p.id.clone(), p))
+        .collect();
+    let mut map = serde_json::Map::new();
+    for provider in providers {
+        let worth = provider.source != ProviderSource::Builtin
+            || defaults
+                .get(&provider.id)
+                .map(|d| {
+                    d.command != provider.command
+                        || d.acp != provider.acp
+                        || provider.display_name.is_some()
+                        || provider.registry_id.is_some()
+                        || provider.version.is_some()
+                        || provider.license.is_some()
+                        || provider.license_url.is_some()
+                        || provider.repository.is_some()
+                        || provider.accepted_license_at.is_some()
+                })
+                .unwrap_or(true);
+        if !worth {
+            continue;
+        }
+        map.insert(provider.id.clone(), provider_to_json(provider));
+    }
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| {
+            ApiError::io(format!("could not create {}: {e}", parent.display()))
+        })?;
+    }
+    let text = serde_json::to_string_pretty(&serde_json::Value::Object(map))
+        .map_err(|e| ApiError::agent(format!("could not encode agents.json: {e}")))?;
+    std::fs::write(path, text + "\n")
+        .map_err(|e| ApiError::io(format!("could not write {}: {e}", path.display())))
+}
+
+fn provider_to_json(provider: &Provider) -> serde_json::Value {
+    let mut obj = serde_json::Map::new();
+    obj.insert(
+        "command".into(),
+        serde_json::Value::Array(
+            provider
+                .command
+                .iter()
+                .cloned()
+                .map(serde_json::Value::String)
+                .collect(),
+        ),
+    );
+    obj.insert(
+        "acp".into(),
+        serde_json::Value::Array(
+            provider
+                .acp
+                .iter()
+                .cloned()
+                .map(serde_json::Value::String)
+                .collect(),
+        ),
+    );
+    if let Some(name) = &provider.display_name {
+        obj.insert("displayName".into(), name.clone().into());
+    }
+    if provider.source != ProviderSource::Builtin {
+        obj.insert("source".into(), provider.source.as_str().into());
+    }
+    if let Some(v) = &provider.registry_id {
+        obj.insert("registryId".into(), v.clone().into());
+    }
+    if let Some(v) = &provider.version {
+        obj.insert("version".into(), v.clone().into());
+    }
+    if let Some(v) = &provider.license {
+        obj.insert("license".into(), v.clone().into());
+    }
+    if let Some(v) = &provider.license_url {
+        obj.insert("licenseUrl".into(), v.clone().into());
+    }
+    if let Some(v) = &provider.repository {
+        obj.insert("repository".into(), v.clone().into());
+    }
+    if let Some(v) = &provider.accepted_license_at {
+        obj.insert("acceptedLicenseAt".into(), v.clone().into());
+    }
+    serde_json::Value::Object(obj)
+}
+
+/// Add or replace a local ACP agent in `agents.json`.
+pub fn upsert_local(
+    path: &Path,
+    id: &str,
+    display_name: &str,
+    acp: Vec<String>,
+) -> Result<Provider, ApiError> {
+    validate_user_id(id)?;
+    if acp.is_empty() || acp.first().is_some_and(|s| s.is_empty()) {
+        return Err(ApiError::badreq("acp must be a non-empty argv"));
+    }
+    reject_unpinned_acp(&acp).map_err(ApiError::badreq)?;
+    let mut providers = if path.exists() {
+        load(Some(path))?
+    } else {
+        default_providers()
+    };
+    let entry = Provider {
+        id: id.to_string(),
+        command: vec![acp[0].clone()],
+        acp: acp.clone(),
+        display_name: Some(display_name.to_string()),
+        source: ProviderSource::Local,
+        registry_id: None,
+        version: None,
+        license: None,
+        license_url: None,
+        repository: None,
+        accepted_license_at: None,
+    };
+    if let Some(existing) = providers.iter_mut().find(|p| p.id == id) {
+        *existing = entry.clone();
+    } else {
+        providers.push(entry.clone());
+    }
+    save(path, &providers)?;
+    Ok(entry)
+}
+
+/// Remove a user-added agent. Built-in ids are always rejected.
+pub fn remove_user(path: &Path, id: &str) -> Result<(), ApiError> {
+    if is_builtin_id(id) {
+        return Err(ApiError::badreq(format!(
+            "cannot remove built-in assistant {id}"
+        )));
+    }
+    if !path.exists() {
+        return Err(ApiError::badreq(format!("unknown assistant {id}")));
+    }
+    let providers = load(Some(path))?;
+    if !providers.iter().any(|p| p.id == id) {
+        return Err(ApiError::badreq(format!("unknown assistant {id}")));
+    }
+    let next: Vec<Provider> = providers.into_iter().filter(|p| p.id != id).collect();
+    save(path, &next)?;
+    Ok(())
+}
+
+fn validate_user_id(id: &str) -> Result<(), ApiError> {
+    if id.is_empty()
+        || !id
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+        || !id.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+    {
+        return Err(ApiError::badreq(
+            "id must be lowercase letters, digits, and hyphens, starting with a letter",
+        ));
+    }
+    if is_builtin_id(id) {
+        return Err(ApiError::badreq(format!(
+            "{id} is a built-in assistant id; pick another"
+        )));
+    }
+    Ok(())
 }
 
 /// The explicit `acp` arrays in `agents.json`. Built-in defaults are not
@@ -231,12 +504,12 @@ pub fn parse(text: &str) -> Result<Vec<Provider>, String> {
         if id.is_empty() || id.chars().any(char::is_control) {
             return Err(format!("invalid provider id {id:?}"));
         }
-        let (command, acp) = match entry {
-            serde_json::Value::Array(_) => (Some(argv(id, entry)?), None),
+        let (command, acp, meta) = match entry {
+            serde_json::Value::Array(_) => (Some(argv(id, entry)?), None, ParseMeta::default()),
             serde_json::Value::Object(fields) => {
                 let command = fields.get("command").map(|v| argv(id, v)).transpose()?;
                 let acp = fields.get("acp").map(|v| argv(id, v)).transpose()?;
-                (command, acp)
+                (command, acp, ParseMeta::from_fields(fields)?)
             }
             _ => {
                 return Err(format!(
@@ -244,12 +517,13 @@ pub fn parse(text: &str) -> Result<Vec<Provider>, String> {
                 ))
             }
         };
+        let acp = acp.unwrap_or_else(|| default_acp(id));
         let command = command.unwrap_or_else(|| {
             default_providers()
                 .into_iter()
                 .find(|p| p.id == *id)
                 .map(|p| p.command)
-                .unwrap_or_default()
+                .unwrap_or_else(|| acp.first().cloned().into_iter().collect())
         });
         if command.first().is_none_or(|p| p.is_empty()) {
             return Err(format!("provider {id:?}: command must not be empty"));
@@ -257,10 +531,52 @@ pub fn parse(text: &str) -> Result<Vec<Provider>, String> {
         providers.push(Provider {
             id: id.clone(),
             command,
-            acp: acp.unwrap_or_else(|| default_acp(id)),
+            acp,
+            display_name: meta.display_name,
+            source: meta.source,
+            registry_id: meta.registry_id,
+            version: meta.version,
+            license: meta.license,
+            license_url: meta.license_url,
+            repository: meta.repository,
+            accepted_license_at: meta.accepted_license_at,
         });
     }
     Ok(providers)
+}
+
+#[derive(Default)]
+struct ParseMeta {
+    display_name: Option<String>,
+    source: ProviderSource,
+    registry_id: Option<String>,
+    version: Option<String>,
+    license: Option<String>,
+    license_url: Option<String>,
+    repository: Option<String>,
+    accepted_license_at: Option<String>,
+}
+
+impl ParseMeta {
+    fn from_fields(fields: &serde_json::Map<String, serde_json::Value>) -> Result<Self, String> {
+        let str_field = |key: &str| -> Result<Option<String>, String> {
+            match fields.get(key) {
+                None => Ok(None),
+                Some(serde_json::Value::String(s)) => Ok(Some(s.clone())),
+                Some(_) => Err(format!("{key} must be a string")),
+            }
+        };
+        Ok(Self {
+            display_name: str_field("displayName")?,
+            source: ProviderSource::parse(fields.get("source").and_then(|v| v.as_str()))?,
+            registry_id: str_field("registryId")?,
+            version: str_field("version")?,
+            license: str_field("license")?,
+            license_url: str_field("licenseUrl")?,
+            repository: str_field("repository")?,
+            accepted_license_at: str_field("acceptedLicenseAt")?,
+        })
+    }
 }
 
 fn argv(id: &str, value: &serde_json::Value) -> Result<Vec<String>, String> {
@@ -759,12 +1075,39 @@ mod tests {
         assert_eq!(load(None).unwrap(), default_providers());
     }
 
+    #[test]
+    fn load_merges_file_onto_defaults() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("agents.json");
+        std::fs::write(
+            &path,
+            r#"{"dsh":{"acp":["dsh","--profile","acp"],"displayName":"DSH","source":"local"}}"#,
+        )
+        .unwrap();
+        let providers = load(Some(&path)).unwrap();
+        assert!(providers.iter().any(|p| p.id == "cursor"));
+        let dsh = providers.iter().find(|p| p.id == "dsh").unwrap();
+        assert_eq!(dsh.acp, ["dsh", "--profile", "acp"]);
+        assert_eq!(dsh.display_name.as_deref(), Some("DSH"));
+        assert_eq!(dsh.source, ProviderSource::Local);
+    }
+
+    #[test]
+    fn rejects_latest_in_acp() {
+        assert!(
+            reject_unpinned_acp(&["npx".into(), "--yes".into(), "@x/y@latest".into()]).is_err()
+        );
+    }
+
+    #[test]
+    fn remove_user_rejects_builtin_id() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("agents.json");
+        assert!(remove_user(&path, "claude").is_err());
+    }
+
     fn p(id: &str) -> Provider {
-        Provider {
-            id: id.into(),
-            command: vec![id.into()],
-            acp: default_acp(id),
-        }
+        provider_fields(id.into(), vec![id.into()], default_acp(id))
     }
     fn spec(id: &str, exe: &str, auto: bool, dir: &Path) -> LaunchSpec {
         launch_spec(&p(id), Path::new(exe), auto, dir, "p", &AgentSession::Fresh)
@@ -981,11 +1324,11 @@ mod tests {
     #[test]
     fn unknown_provider_gets_base_argv_only() {
         let s = launch_spec(
-            &Provider {
-                id: "mine".into(),
-                command: vec!["/bin/a".into(), "-v".into()],
-                acp: vec![],
-            },
+            &provider_fields(
+                "mine".into(),
+                vec!["/bin/a".into(), "-v".into()],
+                vec![],
+            ),
             Path::new("/x"),
             true,
             Path::new("/nope"),
@@ -1245,11 +1588,11 @@ mod tests {
     #[test]
     fn headless_unknown_appends_prompt() {
         let spec = headless_spec(
-            &Provider {
-                id: "fake".into(),
-                command: vec!["sh".into(), "fake.sh".into(), "resolved".into()],
-                acp: vec![],
-            },
+            &provider_fields(
+                "fake".into(),
+                vec!["sh".into(), "fake.sh".into(), "resolved".into()],
+                vec![],
+            ),
             PROMPT,
             Path::new("/nope"),
             "p",
@@ -1266,8 +1609,9 @@ mod tests {
         let f = dir.path().join("agents.json");
         std::fs::write(&f, r#"{"claude":["npx","claude"]}"#).unwrap();
         let provs = load(Some(&f)).unwrap();
+        let claude = provs.iter().find(|p| p.id == "claude").unwrap();
         let s = launch_spec(
-            &provs[0],
+            claude,
             Path::new("/x"),
             false,
             dir.path(),
