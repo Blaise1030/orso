@@ -89,7 +89,7 @@ async function fetchMock(input: RequestInfo | URL, init: RequestInit = {}): Prom
   if (path === "/api/setup/runtimes" && setupRuntimes) return json(setupRuntimes);
   if (path === "/api/chat/providers")
     return json({
-      providers: ["cursor", "claude", "codex", "opencode", "shell"].map((id) => ({
+      providers: ["cursor", "claude", "codex", "opencode"].map((id) => ({
         id,
         command: [id],
         acp: [id],
