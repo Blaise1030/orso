@@ -11,6 +11,7 @@ import { useDaemon } from "@/core/daemon";
 import NewChangeDialog from "@/modules/changes/NewChangeDialog.vue";
 import { useProjectsStore } from "@/modules/projects/store";
 import type { Change } from "@/core/types";
+import ContentSchemaBuilder from "@/modules/content-schema/ContentSchemaBuilder.vue";
 import { PUBLISH_FIELDS, useSettingsStore, type SettingsField, type TextField } from "./store";
 
 const props = defineProps<{ projectId: string }>();
@@ -220,6 +221,18 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
               </template>
               <p v-if="errorFor('prLabels')" role="alert" class="text-error mt-1 text-xs" data-testid="settings-error-prLabels">{{ errorFor("prLabels") }}</p>
             </UFormField>
+
+            <div class="border-default border-t pt-4" data-testid="settings-content-section">
+              <h3 class="text-highlighted mb-2 text-sm font-medium">Content</h3>
+              <p class="text-muted mb-3 text-xs">Collections, files, groups, and field schemas written to <code>orso.json</code>.</p>
+              <ContentSchemaBuilder
+                :content="store.content"
+                :components="store.components"
+                :errors="store.fieldErrors"
+                @update:content="store.setContent"
+                @update:components="store.setComponents"
+              />
+            </div>
           </form>
 
           <p v-if="saved && devserver" role="status" class="text-muted mt-3 text-sm" data-testid="settings-devserver">

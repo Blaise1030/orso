@@ -1,0 +1,267 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import type { ContentNode } from "@/core/types";
+import {
+  addChild,
+  emptyCollection,
+  emptyComponentDef,
+  emptyFile,
+  emptyGroup,
+  removeNode,
+  updateNode,
+  type FieldAuthoring,
+} from "./model";
+import FieldSchemaEditor from "./FieldSchemaEditor.vue";
+import ViewSchemaEditor from "./ViewSchemaEditor.vue";
+
+const props = defineProps<{
+  content: ContentNode[];
+  components: Record<string, unknown>;
+  errors?: Record<string, string>;
+}>();
+
+const emit = defineEmits<{
+  "update:content": [ContentNode[]];
+  "update:components": [Record<string, unknown>];
+}>();
+
+const tab = ref<"content" | "components">("content");
+const selected = ref<number[]>([]);
+
+const tabs = [
+  { label: "Content", value: "content" },
+  { label: "Components", value: "components" },
+];
+
+const selectedNode = computed(() => {
+  let nodes = props.content;
+  let node: ContentNode | undefined;
+  for (const i of selected.value) {
+    node = nodes[i];
+    if (!node) return undefined;
+    nodes = node.content ?? [];
+  }
+  return node;
+});
+
+function labelOf(n: ContentNode) {
+  return n.label || n.name || "(unnamed)";
+}
+
+function selectPath(path: number[]) {
+  selected.value = path;
+}
+
+function emitTree(next: ContentNode[]) {
+  emit("update:content", next);
+}
+
+function addRoot(kind: "collection" | "file" | "group") {
+  const node = kind === "group" ? emptyGroup() : kind === "file" ? emptyFile() : emptyCollection();
+  node.name = kind === "group" ? "group" : kind === "file" ? "file" : "collection";
+  if (kind !== "group") node.path = kind === "file" ? "src/data/file.json" : "src/content/collection";
+  const next = [...props.content, node];
+  emitTree(next);
+  selected.value = [next.length - 1];
+}
+
+function patchSelected(patch: Partial<ContentNode>) {
+  if (!selected.value.length) return;
+  emitTree(updateNode(props.content, selected.value, patch));
+}
+
+function removeSelected() {
+  if (!selected.value.length) return;
+  emitTree(removeNode(props.content, selected.value));
+  selected.value = [];
+}
+
+function addChildToSelected(kind: "collection" | "file" | "group") {
+  const parent = selectedNode.value;
+  if (!parent || (parent.type ?? "collection") !== "group") return;
+  const child = kind === "group" ? emptyGroup() : kind === "file" ? emptyFile() : emptyCollection();
+  child.name = kind;
+  const path = selected.value;
+  const nextParent = addChild(parent, child);
+  emitTree(updateNode(props.content, path, { content: nextParent.content }));
+  selected.value = [...path, (nextParent.content?.length ?? 1) - 1];
+}
+
+function fieldNames(node: ContentNode): string[] {
+  const fields = Array.isArray(node.fields) ? node.fields : [];
+  return fields.map(f => (f && typeof f === "object" && "name" in f ? String((f as FieldAuthoring).name) : "")).filter(Boolean);
+}
+
+function setFields(fields: unknown[]) {
+  patchSelected({ fields });
+}
+
+const componentNames = computed(() => Object.keys(props.components));
+const selectedComponent = ref<string | null>(null);
+
+function addComponent() {
+  let name = "component";
+  let i = 1;
+  while (name in props.components) name = `component${i++}`;
+  const next = { ...props.components, [name]: emptyComponentDef() };
+  emit("update:components", next);
+  selectedComponent.value = name;
+}
+
+function renameComponent(from: string, to: string) {
+  if (!to || to === from || to in props.components) return;
+  const next: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(props.components)) next[k === from ? to : k] = v;
+  emit("update:components", next);
+  selectedComponent.value = to;
+}
+
+function patchComponentFields(name: string, fields: unknown[]) {
+  const cur = props.components[name];
+  const base = cur && typeof cur === "object" ? { ...(cur as object) } : emptyComponentDef();
+  emit("update:components", { ...props.components, [name]: { ...base, type: "object", fields } });
+}
+
+function removeComponent(name: string) {
+  const next = { ...props.components };
+  delete next[name];
+  emit("update:components", next);
+  if (selectedComponent.value === name) selectedComponent.value = null;
+}
+
+function nodeType(n: ContentNode) {
+  return n.type ?? "collection";
+}
+</script>
+
+<template>
+  <div class="grid gap-4" data-testid="content-schema-builder">
+    <div class="flex gap-2">
+      <UButton
+        v-for="t in tabs"
+        :key="t.value"
+        type="button"
+        size="sm"
+        :color="tab === t.value ? 'primary' : 'neutral'"
+        :variant="tab === t.value ? 'soft' : 'ghost'"
+        :label="t.label"
+        :data-testid="`schema-tab-${t.value}`"
+        @click="tab = t.value as 'content' | 'components'"
+      />
+    </div>
+
+    <template v-if="tab === 'content'">
+      <div class="grid gap-4 md:grid-cols-[minmax(12rem,16rem)_1fr]">
+        <div class="grid gap-2">
+          <div class="flex flex-wrap gap-1">
+            <UButton type="button" size="xs" color="neutral" variant="outline" label="Add collection" data-testid="schema-add-collection" @click="addRoot('collection')" />
+            <UButton type="button" size="xs" color="neutral" variant="outline" label="Add file" data-testid="schema-add-file" @click="addRoot('file')" />
+            <UButton type="button" size="xs" color="neutral" variant="outline" label="Add group" data-testid="schema-add-group" @click="addRoot('group')" />
+          </div>
+          <ul class="flex flex-col gap-1" data-testid="schema-tree" aria-label="Content tree">
+            <template v-for="(node, i) in content" :key="i">
+              <li>
+                <button
+                  type="button"
+                  class="hover:bg-elevated w-full rounded px-2 py-1 text-left text-sm"
+                  :class="selected.length === 1 && selected[0] === i ? 'bg-elevated font-medium' : ''"
+                  data-testid="schema-tree-node"
+                  @click="selectPath([i])"
+                >
+                  {{ labelOf(node) }}
+                  <span class="text-muted text-xs"> · {{ nodeType(node) }}</span>
+                </button>
+                <ul v-if="nodeType(node) === 'group' && node.content?.length" class="ml-3 border-l border-default pl-2">
+                  <li v-for="(child, j) in node.content" :key="j">
+                    <button
+                      type="button"
+                      class="hover:bg-elevated w-full rounded px-2 py-1 text-left text-sm"
+                      :class="selected[0] === i && selected[1] === j ? 'bg-elevated font-medium' : ''"
+                      data-testid="schema-tree-node"
+                      @click="selectPath([i, j])"
+                    >
+                      {{ labelOf(child) }}
+                      <span class="text-muted text-xs"> · {{ nodeType(child) }}</span>
+                    </button>
+                  </li>
+                </ul>
+              </li>
+            </template>
+          </ul>
+        </div>
+
+        <div v-if="selectedNode" class="grid gap-3">
+          <div class="flex flex-wrap gap-2">
+            <UButton
+              v-if="nodeType(selectedNode) === 'group'"
+              type="button"
+              size="xs"
+              color="neutral"
+              variant="outline"
+              label="Add child collection"
+              @click="addChildToSelected('collection')"
+            />
+            <UButton type="button" size="xs" color="error" variant="ghost" label="Remove" @click="removeSelected" />
+          </div>
+          <UFormField label="Name" size="sm">
+            <UInput :model-value="selectedNode.name" data-testid="schema-node-name" @update:model-value="patchSelected({ name: String($event) })" />
+          </UFormField>
+          <UFormField label="Label" size="sm">
+            <UInput :model-value="selectedNode.label ?? ''" @update:model-value="patchSelected({ label: String($event) || undefined })" />
+          </UFormField>
+          <template v-if="nodeType(selectedNode) !== 'group'">
+            <UFormField label="Path" size="sm">
+              <UInput :model-value="selectedNode.path ?? ''" data-testid="schema-node-path" @update:model-value="patchSelected({ path: String($event) })" />
+            </UFormField>
+            <UFormField v-if="nodeType(selectedNode) === 'collection'" label="Pattern" size="sm">
+              <UInput :model-value="selectedNode.pattern ?? ''" @update:model-value="patchSelected({ pattern: String($event) || undefined })" />
+            </UFormField>
+            <UFormField label="Kind" size="sm">
+              <USelect
+                :model-value="selectedNode.kind ?? 'markdown'"
+                :items="['markdown', 'mdx', 'json', 'yaml'].map(v => ({ label: v, value: v }))"
+                class="w-full"
+                @update:model-value="patchSelected({ kind: String($event) })"
+              />
+            </UFormField>
+            <p class="text-sm font-medium">Fields</p>
+            <FieldSchemaEditor :fields="Array.isArray(selectedNode.fields) ? selectedNode.fields : []" @update:fields="setFields" />
+            <template v-if="nodeType(selectedNode) === 'collection'">
+              <p class="text-sm font-medium">List view</p>
+              <ViewSchemaEditor
+                :model-value="selectedNode.view"
+                :field-names="fieldNames(selectedNode)"
+                @update:model-value="patchSelected({ view: $event })"
+              />
+            </template>
+          </template>
+        </div>
+        <p v-else class="text-muted text-sm">Select a node or add a collection to start.</p>
+      </div>
+    </template>
+
+    <template v-else>
+      <div class="grid gap-3">
+        <UButton type="button" size="sm" color="neutral" variant="outline" label="Add component" data-testid="schema-add-component" @click="addComponent" />
+        <ul class="flex flex-col gap-1">
+          <li v-for="name in componentNames" :key="name">
+            <button type="button" class="hover:bg-elevated w-full rounded px-2 py-1 text-left text-sm" @click="selectedComponent = name">{{ name }}</button>
+          </li>
+        </ul>
+        <div v-if="selectedComponent" class="grid gap-3">
+          <UFormField label="Component name" size="sm">
+            <UInput :model-value="selectedComponent" @update:model-value="renameComponent(selectedComponent!, String($event))" />
+          </UFormField>
+          <FieldSchemaEditor
+            :fields="Array.isArray((components[selectedComponent] as FieldAuthoring | undefined)?.fields) ? (components[selectedComponent] as FieldAuthoring).fields! : []"
+            @update:fields="patchComponentFields(selectedComponent!, $event)"
+          />
+          <UButton type="button" size="xs" color="error" variant="ghost" label="Remove component" @click="removeComponent(selectedComponent!)" />
+        </div>
+      </div>
+    </template>
+
+    <p v-if="errors?.content" role="alert" class="text-error text-xs" data-testid="schema-error-content">{{ errors.content }}</p>
+    <p v-if="errors?.components" role="alert" class="text-error text-xs">{{ errors.components }}</p>
+  </div>
+</template>
