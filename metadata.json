@@ -3,7 +3,7 @@
   "checkpoint_id": "01M8GXZDT4PZWQ597WDZ2D946X",
   "strategy": "manual-commit",
   "branch": "main",
-  "checkpoints_count": 4,
+  "checkpoints_count": 6,
   "files_touched": [
     "blog-export/images/0022557be3-ScreenShot2021-04-14at5_47_55PM_1f8087f832a1bcf3c8205d1b4ee2ab2e.jpg",
     "blog-export/images/0038376126-How_To___TikTok_for_Business_-_Image_01.png",
@@ -1571,6 +1571,8 @@
     "scripts/respondio-blog-export/README.md",
     "scripts/respondio-blog-export/export.mjs",
     "scripts/respondio-blog-export/lib.mjs",
+    "scripts/respondio-blog-export/package-lock.json",
+    "scripts/respondio-blog-export/package.json",
     "scripts/respondio-blog-export/test.mjs",
     "templates/astro-starter/pnpm-lock.yaml",
     "web-react/dist/assets/batch-lSYxRHMq-DpNEBQ8y.js",
@@ -1605,14 +1607,21 @@
       "compact_transcript": "/3/transcript.jsonl",
       "content_hash": "/3/content_hash.txt",
       "prompt": "/3/prompt.txt"
+    },
+    {
+      "metadata": "/4/metadata.json",
+      "transcript": "/4/full.jsonl",
+      "compact_transcript": "/4/transcript.jsonl",
+      "content_hash": "/4/content_hash.txt",
+      "prompt": "/4/prompt.txt"
     }
   ],
   "token_usage": {
-    "input_tokens": 7554,
+    "input_tokens": 222004,
     "cache_creation_tokens": 0,
-    "cache_read_tokens": 848640,
-    "output_tokens": 1700,
-    "api_call_count": 1
+    "cache_read_tokens": 4837248,
+    "output_tokens": 6082,
+    "api_call_count": 3
   },
   "redaction": {
     "replacements": 0,
