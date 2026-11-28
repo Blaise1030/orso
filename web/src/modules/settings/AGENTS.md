@@ -1,6 +1,8 @@
 # web module: settings
 
 App + project settings pages (appearance, assistants, GitHub, about).
+Project Settings also mounts the Content schema builder (`modules/content-schema/`) for
+`orso.json` `content` / `components`.
 State lives in the colocated `store.ts` (Pinia) where present; components render store state and dispatch actions — no direct daemon calls (use `@/infrastructure`). Colocated `*.test.ts` files are the contract.
 
 ## Autonomous workflow

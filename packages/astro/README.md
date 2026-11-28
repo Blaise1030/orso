@@ -182,34 +182,62 @@ warnings do not) and does not inject the dev preview bridge.
 ## CMS catalog: `orso.json` `content` (preferred)
 
 The Orso daemon prefers a `content` array in the repo-root `orso.json` when it is
-present and non-empty. That config owns collection paths, editor fields, and list
-`view` (columns / sort / search). Example:
+present and non-empty. That config owns the content tree (`collection` | `file` |
+`group`), reusable `components`, editor fields, and list `view`. Edit it in
+**project Settings → Content** (schema builder), or by hand:
 
 ```json
 {
+  "components": {
+    "seo": {
+      "type": "object",
+      "fields": [
+        { "name": "title", "type": "string" },
+        { "name": "description", "type": "text" }
+      ]
+    }
+  },
   "content": [
     {
-      "name": "posts",
-      "path": "src/content/posts",
-      "pattern": "*.md",
-      "kind": "markdown",
-      "fields": [
-        { "name": "title", "type": "string", "required": true },
-        { "name": "date", "type": "date" }
-      ],
-      "view": {
-        "fields": ["title", "date"],
-        "primary": "title",
-        "default": { "sort": "date", "order": "desc" }
-      }
+      "name": "blog",
+      "label": "Blog",
+      "type": "group",
+      "content": [
+        {
+          "name": "posts",
+          "type": "collection",
+          "path": "src/content/posts",
+          "pattern": "*.md",
+          "kind": "markdown",
+          "fields": [
+            { "name": "title", "type": "string", "required": true },
+            { "name": "seo", "component": "seo" },
+            { "name": "date", "type": "date" },
+            { "name": "body", "type": "rich-text" }
+          ],
+          "view": {
+            "fields": ["title", "date"],
+            "primary": "title",
+            "default": { "sort": "date", "order": "desc" }
+          }
+        },
+        {
+          "name": "about",
+          "type": "file",
+          "path": "src/data/about.json",
+          "kind": "json",
+          "fields": [{ "name": "title", "type": "string" }]
+        }
+      ]
     }
   ]
 }
 ```
 
-When `content` is omitted or `[]`, the daemon falls back to the Astro integration
-manifest below. Keep Astro `orsoGlob` loaders pointed at the same files for the site
-build; Zod schemas may lag the CMS config until codegen exists.
+Omit `type` on a node to treat it as `collection` (back-compat). When `content` is
+omitted or `[]`, the daemon falls back to the Astro integration manifest below. Keep
+Astro `orsoGlob` loaders pointed at the same files for the site build; Zod schemas may
+lag the CMS config until codegen exists.
 
 ## Manifest
 

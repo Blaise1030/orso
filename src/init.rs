@@ -21,6 +21,7 @@ pub fn starter_orso_json() -> String {
         "content": [{
             "name": "posts",
             "label": "Posts",
+            "type": "collection",
             "path": "src/content/posts",
             "pattern": "*.md",
             "kind": "markdown",
