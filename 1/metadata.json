@@ -1,0 +1,46 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M8H3NFHW6ED89TM9TKBABXB7",
+  "session_id": "2029b35b-feb5-49f6-b084-703a684bd2d9",
+  "strategy": "manual-commit",
+  "created_at": "2026-11-28T12:56:45.117418Z",
+  "branch": "main",
+  "checkpoints_count": 6,
+  "save_step_count": 6,
+  "files_touched": [
+    "src/chat/chunk.rs",
+    "src/chat/manager.rs",
+    "src/chat/mod.rs",
+    "src/chat/transcript.rs",
+    "src/http/chat.rs",
+    "tests/chat.rs"
+  ],
+  "agent": "Cursor",
+  "model": "default",
+  "turn_id": "3276eee86b38",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 171892,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 587648,
+    "output_tokens": 6973,
+    "api_call_count": 6
+  },
+  "redaction": {
+    "replacements": 0,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 6
+  }
+}
