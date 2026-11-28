@@ -731,8 +731,9 @@ export interface GithubRepo {
 
 export interface ContentCollection {
   name: string;
+  label?: string;
   loader: { base?: string; pattern?: string };
-  kind: "json" | "markdown" | "mdx";
+  kind: "json" | "markdown" | "mdx" | "yaml";
   singleton?: string | null;
   editable: boolean;
   /** False when the integration cannot edit this collection at all; `editable` also drops while the preview is down. */
@@ -744,6 +745,8 @@ export interface ContentCollection {
   reason: string | null;
   /** Field descriptors projected from the template schema. */
   fields?: FieldDescriptor;
+  /** List columns / sort / search from `orso.json` `view`. */
+  view?: ContentView;
 }
 /** Limited projection of a template schema node; `type` may also be an editor type such as image. */
 export interface FieldDescriptor {
@@ -776,7 +779,14 @@ export interface ContentReference { collection: string; id: string; path: string
 export interface ContentProseLink { collection: string; id: string; path: string; url: string; line: number }
 /** Dry-run impact shown before a delete is confirmed. */
 export interface ContentImpact { references: ContentReference[]; assets: string[]; proseLinks: ContentProseLink[] }
-export interface ContentEntrySummary { collection: string; id: string; path: string; kind: "json" | "markdown" | "mdx" }
+export interface ContentEntrySummary {
+  collection: string;
+  id: string;
+  path: string;
+  kind: "json" | "markdown" | "mdx" | "yaml";
+  /** Projected list-view field values (dotted paths as keys). */
+  values?: Record<string, unknown>;
+}
 export interface ContentEntry extends ContentEntrySummary {
   source: string; fields: Record<string, unknown> | null; body: string; branch: string; hash: string;
 }
