@@ -121,11 +121,19 @@ pub(crate) fn supported(c: &ContentCollection) -> bool {
         }
 }
 
+const KNOWN_FIELD_TYPES: &[&str] = &[
+    "string", "boolean", "number", "date", "literal", "enum", "array", "object", "union",
+    "reference", "image", "select", "text", "rich-text", "unsupported",
+];
+
 /// Flat `[{name,type,...}]` from `orso.json` → FieldDescriptor object tree for the editor.
-pub(crate) fn fields_to_descriptor(fields: &Value) -> Value {
+pub(crate) fn fields_to_descriptor(
+    fields: &Value,
+    components: &Map<String, Value>,
+) -> Result<Value, String> {
     let mut properties = Map::new();
     let Some(arr) = fields.as_array() else {
-        return json!({ "type": "object", "required": true, "properties": {} });
+        return Ok(json!({ "type": "object", "required": true, "properties": {} }));
     };
     for field in arr {
         let Some(obj) = field.as_object() else {
@@ -137,29 +145,87 @@ pub(crate) fn fields_to_descriptor(fields: &Value) -> Value {
         if name == "body" {
             continue;
         }
-        let mut desc = Map::new();
-        let raw_type = obj.get("type").and_then(Value::as_str).unwrap_or("string");
-        let mapped = match raw_type {
-            "select" => "enum",
-            "text" => "string",
-            "rich-text" => "string",
-            other => other,
-        };
-        desc.insert("type".into(), Value::String(mapped.into()));
-        let required = obj.get("required").and_then(Value::as_bool).unwrap_or(true);
-        desc.insert("required".into(), Value::Bool(required));
-        if let Some(values) = obj.get("values") {
-            desc.insert("values".into(), values.clone());
+        if obj.get("hidden").and_then(Value::as_bool) == Some(true) {
+            continue;
         }
-        if let Some(items) = obj.get("items") {
+        let desc = field_authoring_to_descriptor(obj, components)?;
+        properties.insert(name.into(), desc);
+    }
+    Ok(json!({ "type": "object", "required": true, "properties": Value::Object(properties) }))
+}
+
+fn field_authoring_to_descriptor(
+    obj: &Map<String, Value>,
+    components: &Map<String, Value>,
+) -> Result<Value, String> {
+    if let Some(comp) = obj.get("component").and_then(Value::as_str) {
+        let def = components.get(comp).ok_or_else(|| {
+            format!("unknown component {comp:?}")
+        })?;
+        let Some(def_obj) = def.as_object() else {
+            return Err(format!("component {comp:?} must be an object"));
+        };
+        let mut desc = field_authoring_to_descriptor(def_obj, components)?;
+        if let Some(label) = obj.get("label") {
+            if let Some(m) = desc.as_object_mut() {
+                m.insert("label".into(), label.clone());
+            }
+        }
+        let required = obj.get("required").and_then(Value::as_bool).unwrap_or(true);
+        if let Some(m) = desc.as_object_mut() {
+            m.insert("required".into(), Value::Bool(required));
+        }
+        return Ok(desc);
+    }
+
+    let raw_type = obj.get("type").and_then(Value::as_str).unwrap_or("string");
+    let required = obj.get("required").and_then(Value::as_bool).unwrap_or(true);
+
+    if !KNOWN_FIELD_TYPES.contains(&raw_type) {
+        return Ok(json!({
+            "type": "unsupported",
+            "required": required,
+            "reason": format!("unknown field type {raw_type:?}")
+        }));
+    }
+
+    let mapped = match raw_type {
+        "select" => "enum",
+        "text" | "rich-text" => "string",
+        other => other,
+    };
+
+    let mut desc = Map::new();
+    desc.insert("type".into(), Value::String(mapped.into()));
+    desc.insert("required".into(), Value::Bool(required));
+    if let Some(label) = obj.get("label") {
+        desc.insert("label".into(), label.clone());
+    }
+    if let Some(values) = obj.get("values") {
+        desc.insert("values".into(), values.clone());
+    }
+    if let Some(items) = obj.get("items") {
+        if let Some(items_obj) = items.as_object() {
+            desc.insert(
+                "items".into(),
+                field_authoring_to_descriptor(items_obj, components)?,
+            );
+        } else {
             desc.insert("items".into(), items.clone());
         }
-        if let Some(properties_nested) = obj.get("properties") {
-            desc.insert("properties".into(), properties_nested.clone());
-        }
-        properties.insert(name.into(), Value::Object(desc));
     }
-    json!({ "type": "object", "required": true, "properties": Value::Object(properties) })
+    if let Some(nested_fields) = obj.get("fields") {
+        let nested = fields_to_descriptor(nested_fields, components)?;
+        if let Some(props) = nested.get("properties") {
+            desc.insert("properties".into(), props.clone());
+        }
+    } else if let Some(properties_nested) = obj.get("properties") {
+        desc.insert("properties".into(), properties_nested.clone());
+    }
+    if let Some(collection) = obj.get("collection") {
+        desc.insert("collection".into(), collection.clone());
+    }
+    Ok(Value::Object(desc))
 }
 
 fn default_pattern(kind: &str) -> &'static str {
@@ -183,7 +249,11 @@ fn infer_kind(pattern_or_path: &str) -> String {
     }
 }
 
-fn collection_from_config(cfg: &ContentCollectionConfig, prefix: &str) -> ContentCollection {
+fn collection_from_config(
+    cfg: &ContentCollectionConfig,
+    prefix: &str,
+    components: &Map<String, Value>,
+) -> Result<ContentCollection, String> {
     let path = cfg.path.as_deref().unwrap_or("");
     let kind = cfg.kind.clone().unwrap_or_else(|| {
         if cfg.node_type == "file" {
@@ -213,11 +283,10 @@ fn collection_from_config(cfg: &ContentCollectionConfig, prefix: &str) -> Conten
         )
     };
     let base = format!("{prefix}{}", base_rel.trim_start_matches("./"));
-    let fields = cfg
-        .fields
-        .as_ref()
-        .map(fields_to_descriptor)
-        .unwrap_or_else(|| json!({ "type": "object", "required": true, "properties": {} }));
+    let fields = match &cfg.fields {
+        Some(f) => fields_to_descriptor(f, components)?,
+        None => json!({ "type": "object", "required": true, "properties": {} }),
+    };
     let singleton = if cfg.node_type == "file" {
         Some(file_singleton_id(path, &cfg.name))
     } else {
@@ -230,7 +299,7 @@ fn collection_from_config(cfg: &ContentCollectionConfig, prefix: &str) -> Conten
         .view
         .as_ref()
         .and_then(|v| serde_json::to_value(v).ok());
-    ContentCollection {
+    Ok(ContentCollection {
         name: cfg.name.clone(),
         label: cfg.label.clone(),
         loader: json!({ "base": base, "pattern": pattern }),
@@ -244,7 +313,7 @@ fn collection_from_config(cfg: &ContentCollectionConfig, prefix: &str) -> Conten
         fields,
         view,
         from_settings: true,
-    }
+    })
 }
 
 fn file_singleton_id(path: &str, fallback: &str) -> String {
@@ -256,10 +325,13 @@ fn file_singleton_id(path: &str, fallback: &str) -> String {
         .to_string()
 }
 
-fn collections_from_settings(settings: &ProjectSettings, prefix: &str) -> Vec<ContentCollection> {
+fn collections_from_settings(
+    settings: &ProjectSettings,
+    prefix: &str,
+) -> Result<Vec<ContentCollection>, String> {
     flatten_content(&settings.content)
         .into_iter()
-        .map(|c: &ContentNode| collection_from_config(c, prefix))
+        .map(|c: &ContentNode| collection_from_config(c, prefix, &settings.components))
         .collect()
 }
 fn required_unsupported(field: &Value) -> bool {
@@ -367,7 +439,10 @@ pub async fn list_collections(project_root: &Path) -> Result<Vec<ContentCollecti
         return Ok(collections);
     }
     let collections = if from_settings {
-        finish(collections_from_settings(&settings, &prefix))
+        let built = collections_from_settings(&settings, &prefix).map_err(|message| {
+            ApiError::badreq(format!("orso.json: {message}")).with_reason("invalid_settings")
+        })?;
+        finish(built)
     } else {
         finish(manifest(&site, &prefix).await)
     };

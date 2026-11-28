@@ -669,3 +669,121 @@ async fn yaml_build_entry_fields() {
     assert_eq!(entry.fields["key"], "value");
     assert_eq!(entry.body, "");
 }
+
+#[tokio::test]
+async fn descriptor_resolves_component_ref() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{
+          "components": {
+            "seo": {
+              "type": "object",
+              "fields": [
+                { "name": "title", "type": "string" },
+                { "name": "description", "type": "text" }
+              ]
+            }
+          },
+          "content": [{
+            "name": "posts",
+            "path": "src/content/posts",
+            "pattern": "*.md",
+            "kind": "markdown",
+            "fields": [
+              { "name": "seo", "component": "seo", "label": "Meta" }
+            ]
+          }]
+        }"#,
+    );
+    git_init(root);
+    let collections = list_collections(root).await.unwrap();
+    let seo = &collections[0].fields["properties"]["seo"];
+    assert_eq!(seo["type"], "object");
+    assert_eq!(seo["properties"]["title"]["type"], "string");
+    assert_eq!(seo["properties"]["description"]["type"], "string");
+    assert_eq!(seo["label"], "Meta");
+}
+
+#[tokio::test]
+async fn descriptor_nests_object_fields() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{
+          "content": [{
+            "name": "posts",
+            "path": "src/content/posts",
+            "pattern": "*.md",
+            "kind": "markdown",
+            "fields": [{
+              "name": "author",
+              "type": "object",
+              "fields": [
+                { "name": "name", "type": "string" },
+                { "name": "email", "type": "string" }
+              ]
+            }]
+          }]
+        }"#,
+    );
+    git_init(root);
+    let collections = list_collections(root).await.unwrap();
+    let author = &collections[0].fields["properties"]["author"];
+    assert_eq!(author["type"], "object");
+    assert_eq!(author["properties"]["name"]["type"], "string");
+    assert_eq!(author["properties"]["email"]["type"], "string");
+}
+
+#[tokio::test]
+async fn descriptor_omits_hidden_fields() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{
+          "content": [{
+            "name": "posts",
+            "path": "src/content/posts",
+            "pattern": "*.md",
+            "kind": "markdown",
+            "fields": [
+              { "name": "title", "type": "string" },
+              { "name": "internal", "type": "string", "hidden": true }
+            ]
+          }]
+        }"#,
+    );
+    git_init(root);
+    let collections = list_collections(root).await.unwrap();
+    let props = collections[0].fields["properties"].as_object().unwrap();
+    assert!(props.contains_key("title"));
+    assert!(!props.contains_key("internal"));
+}
+
+#[tokio::test]
+async fn descriptor_missing_component_errors() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{
+          "content": [{
+            "name": "posts",
+            "path": "src/content/posts",
+            "pattern": "*.md",
+            "kind": "markdown",
+            "fields": [{ "name": "seo", "component": "missing" }]
+          }]
+        }"#,
+    );
+    git_init(root);
+    let err = list_collections(root).await.unwrap_err();
+    assert_eq!(err.reason.as_deref(), Some("invalid_settings"));
+}
