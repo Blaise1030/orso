@@ -1,0 +1,53 @@
+Can we reference the pages CMS implementation of the settings.yml so the content listing view can be customized, meaning the table and all
+
+---
+
+1. Is better
+
+---
+
+2
+
+---
+
+Other file formats as well. yml. json and markdown
+
+---
+
+A
+
+---
+
+Actually what dos the orso integration does now ?
+
+---
+
+Without the dameon thinks will still work right ?
+
+---
+
+Without the dorso integration, the preview highliting should still work right ?
+
+---
+
+Can it be injected without oros.json ?
+
+---
+
+Can it be injected without orso plugin
+
+---
+
+Nevermind now, please put the view configurator into the orso plugin
+
+---
+
+ok
+
+---
+
+ok
+
+---
+
+ok
