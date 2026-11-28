@@ -60,7 +60,51 @@ impl MergeMethod {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContentViewDefault {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContentView {
+    pub fields: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub primary: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default: Option<ContentViewDefault>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContentCollectionConfig {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pattern: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub singleton: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fields: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub view: Option<ContentView>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectSettings {
     pub root: String,
@@ -72,6 +116,9 @@ pub struct ProjectSettings {
     pub merge_method: MergeMethod,
     /// Read leniently, like [`pr_labels`].
     pub pr_labels: Vec<String>,
+    /// CMS content collections from `orso.json`. Empty means use the Astro manifest.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub content: Vec<ContentCollectionConfig>,
 }
 
 impl ProjectSettings {
@@ -83,6 +130,7 @@ impl ProjectSettings {
             dev: DEFAULT_DEV.to_string(),
             merge_method: MergeMethod::default(),
             pr_labels: default_pr_labels(),
+            content: Vec::new(),
         }
     }
 
@@ -261,6 +309,8 @@ pub fn validate(project: &Path, raw: &Map<String, Value>) -> Result<ProjectSetti
         None => Some(defaults.dev.clone()),
     };
 
+    let content = content_of(raw, &mut errors);
+
     if !errors.is_empty() {
         return Err(errors);
     }
@@ -271,7 +321,92 @@ pub fn validate(project: &Path, raw: &Map<String, Value>) -> Result<ProjectSetti
         dev: dev.unwrap_or(defaults.dev),
         merge_method: merge_method_of(raw),
         pr_labels: pr_labels_of(raw),
+        content,
     })
+}
+
+const CONTENT_KINDS: &[&str] = &["markdown", "mdx", "json", "yaml"];
+
+/// Parse and validate `content` from raw `orso.json`. On error, inserts `"content"` into `errors`
+/// and returns an empty vec (caller must check `errors`).
+fn content_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> Vec<ContentCollectionConfig> {
+    let Some(value) = raw.get("content") else {
+        return Vec::new();
+    };
+    let Some(items) = value.as_array() else {
+        errors.insert("content".into(), "must be an array of collections".into());
+        return Vec::new();
+    };
+    if items.is_empty() {
+        return Vec::new();
+    }
+    let mut out = Vec::with_capacity(items.len());
+    let mut names = BTreeMap::<String, ()>::new();
+    for (i, item) in items.iter().enumerate() {
+        let Some(obj) = item.as_object() else {
+            errors.insert(
+                "content".into(),
+                format!("entry {i} must be an object"),
+            );
+            return Vec::new();
+        };
+        let name = match obj.get("name").and_then(Value::as_str) {
+            Some(s) if !s.is_empty() => s.to_string(),
+            _ => {
+                errors.insert("content".into(), format!("entry {i} needs a name"));
+                return Vec::new();
+            }
+        };
+        if names.insert(name.clone(), ()).is_some() {
+            errors.insert("content".into(), format!("duplicate name {name:?}"));
+            return Vec::new();
+        }
+        if obj.get("path").and_then(Value::as_str).filter(|s| !s.is_empty()).is_none() {
+            errors.insert("content".into(), format!("{name:?} needs a path"));
+            return Vec::new();
+        }
+        if let Some(kind) = obj.get("kind").and_then(Value::as_str) {
+            if !CONTENT_KINDS.contains(&kind) {
+                errors.insert(
+                    "content".into(),
+                    format!("{name:?} kind must be one of {}", CONTENT_KINDS.join(", ")),
+                );
+                return Vec::new();
+            }
+        }
+        if let Some(fields) = obj.get("fields") {
+            let Some(arr) = fields.as_array() else {
+                errors.insert("content".into(), format!("{name:?} fields must be an array"));
+                return Vec::new();
+            };
+            for field in arr {
+                let Some(f) = field.as_object() else {
+                    errors.insert(
+                        "content".into(),
+                        format!("{name:?} fields entries must be objects"),
+                    );
+                    return Vec::new();
+                };
+                let fname = f.get("name").and_then(Value::as_str).unwrap_or("");
+                let ftype = f.get("type").and_then(Value::as_str).unwrap_or("");
+                if ftype == "rich-text" && fname != "body" {
+                    errors.insert(
+                        "content".into(),
+                        format!("{name:?}: rich-text is only allowed on the body field"),
+                    );
+                    return Vec::new();
+                }
+            }
+        }
+        match serde_json::from_value::<ContentCollectionConfig>(Value::Object(obj.clone())) {
+            Ok(cfg) => out.push(cfg),
+            Err(e) => {
+                errors.insert("content".into(), format!("{name:?}: {e}"));
+                return Vec::new();
+            }
+        }
+    }
+    out
 }
 
 /// Problems with the publishing fields (`mergeMethod`, `prLabels`), for the settings form.
@@ -894,5 +1029,110 @@ mod tests {
         let mut errors = FieldErrors::new();
         errors.insert("_file".to_string(), "invalid JSON: eof".to_string());
         assert_eq!(describe(&errors), "orso.json: invalid JSON: eof");
+    }
+
+    #[test]
+    fn content_omitted_defaults_empty() {
+        let tmp = tempfile::tempdir().unwrap();
+        write_astro(tmp.path(), "astro.config.mjs");
+        write_settings(tmp.path(), "{}");
+        let settings = load(tmp.path()).unwrap();
+        assert!(settings.content.is_empty());
+    }
+
+    #[test]
+    fn content_parses_blog_shape() {
+        let tmp = tempfile::tempdir().unwrap();
+        write_astro(tmp.path(), "astro.config.mjs");
+        write_settings(
+            tmp.path(),
+            r#"{
+              "content": [{
+                "name": "posts",
+                "label": "Posts",
+                "path": "src/content/posts",
+                "pattern": "**/*.md",
+                "kind": "markdown",
+                "singleton": false,
+                "fields": [
+                  { "name": "title", "type": "string", "required": true },
+                  { "name": "date", "type": "date" },
+                  { "name": "body", "type": "rich-text" }
+                ],
+                "view": {
+                  "fields": ["title", "date"],
+                  "primary": "title",
+                  "sort": ["date", "title"],
+                  "default": { "sort": "date", "order": "desc" }
+                }
+              }]
+            }"#,
+        );
+        let settings = load(tmp.path()).unwrap();
+        assert_eq!(settings.content.len(), 1);
+        let c = &settings.content[0];
+        assert_eq!(c.name, "posts");
+        assert_eq!(c.label.as_deref(), Some("Posts"));
+        assert_eq!(c.path, "src/content/posts");
+        assert_eq!(c.pattern.as_deref(), Some("**/*.md"));
+        assert_eq!(c.kind.as_deref(), Some("markdown"));
+        assert_eq!(c.singleton, Some(false));
+        let fields = c.fields.as_ref().unwrap().as_array().unwrap();
+        assert_eq!(fields.len(), 3);
+        let view = c.view.as_ref().unwrap();
+        assert_eq!(view.fields, vec!["title", "date"]);
+        assert_eq!(view.primary.as_deref(), Some("title"));
+        assert_eq!(
+            view.sort.as_ref().unwrap(),
+            &vec!["date".to_string(), "title".to_string()]
+        );
+        let default = view.default.as_ref().unwrap();
+        assert_eq!(default.sort.as_deref(), Some("date"));
+        assert_eq!(default.order.as_deref(), Some("desc"));
+    }
+
+    #[test]
+    fn content_rejects_duplicate_names() {
+        let raw = serde_json::json!({
+            "content": [
+                { "name": "posts", "path": "a" },
+                { "name": "posts", "path": "b" }
+            ]
+        });
+        let Value::Object(map) = raw else { panic!() };
+        let tmp = tempfile::tempdir().unwrap();
+        write_astro(tmp.path(), "astro.config.mjs");
+        let err = validate(tmp.path(), &map).unwrap_err();
+        assert!(err.contains_key("content"), "{err:?}");
+    }
+
+    #[test]
+    fn content_rejects_rich_text_unless_body() {
+        let raw = serde_json::json!({
+            "content": [{
+                "name": "posts",
+                "path": "src/content/posts",
+                "fields": [{ "name": "summary", "type": "rich-text" }]
+            }]
+        });
+        let Value::Object(map) = raw else { panic!() };
+        let tmp = tempfile::tempdir().unwrap();
+        write_astro(tmp.path(), "astro.config.mjs");
+        let err = validate(tmp.path(), &map).unwrap_err();
+        assert!(err.contains_key("content"), "{err:?}");
+    }
+
+    #[test]
+    fn content_preserves_unknown_top_level_keys_on_save() {
+        let tmp = tempfile::tempdir().unwrap();
+        write_astro(tmp.path(), "astro.config.mjs");
+        write_settings(
+            tmp.path(),
+            r#"{"content":[{"name":"posts","path":"src/content/posts"}],"customFlag":true}"#,
+        );
+        let settings = load(tmp.path()).unwrap();
+        assert_eq!(settings.content.len(), 1);
+        let text = fs::read_to_string(tmp.path().join(SETTINGS_FILE)).unwrap();
+        assert!(text.contains("customFlag"), "{text}");
     }
 }

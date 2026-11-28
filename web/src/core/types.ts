@@ -795,9 +795,36 @@ export interface DesignDoc {
 }
 /** The fields of the repo-root `orso.json`; each one falls back to its default when unset. */
 /** `orso.json` defaults. `mergeMethod`: how Publish merges; `prLabels`: labels on the pull requests orso opens. */
+export interface ContentViewDefault {
+  sort?: string;
+  order?: "asc" | "desc" | string;
+  search?: string;
+}
+
+export interface ContentView {
+  fields: string[];
+  primary?: string;
+  sort?: string[];
+  search?: string[];
+  default?: ContentViewDefault;
+}
+
+export interface ContentCollectionConfig {
+  name: string;
+  label?: string;
+  path: string;
+  pattern?: string;
+  kind?: string;
+  singleton?: boolean;
+  fields?: unknown;
+  view?: ContentView;
+}
+
 export interface ProjectSettings {
   root: string; installDir: string; install: string; dev: string;
   mergeMethod: "squash" | "merge"; prLabels: string[];
+  /** When non-empty, CMS catalog comes from orso.json instead of the Astro manifest. */
+  content?: ContentCollectionConfig[];
 }
 /** `settings` is the file as written (unknown keys included); `errors` is keyed by field, `_file` when it is not a JSON object. */
 export interface SettingsDoc {
