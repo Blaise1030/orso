@@ -77,6 +77,10 @@ export interface AssistantRow {
   phase: RuntimePhase;
   version: string | null;
   source: RuntimeSource | null;
+  /** How the assistant was added (`local` / `registry`); null for built-ins. */
+  agentSource: "local" | "registry" | null;
+  /** True when Settings may call remove for this row. */
+  removable: boolean;
   /** 0–100 while downloading, else null. */
   progress: number | null;
   message: string | null;
@@ -89,6 +93,17 @@ export interface AssistantRow {
   chatReady: boolean;
   freeModels: boolean;
   provider: SetupProvider;
+}
+
+function agentSourceOf(provider: SetupProvider): "local" | "registry" | null {
+  if (provider.source === "local" || provider.source === "registry") return provider.source;
+  return null;
+}
+
+function descriptionFor(provider: SetupProvider): string {
+  if (provider.source === "local") return "Local command.";
+  if (provider.source === "registry") return "Third-party assistant.";
+  return PROVIDER_DESCRIPTIONS[provider.id] ?? "";
 }
 
 const EMPTY_RUNTIME: RuntimeStatus = {
@@ -162,14 +177,17 @@ export function deriveRow(provider: SetupProvider): AssistantRow {
     phase === "ready" &&
     (provider.id === "opencode" ? signedIn !== true : signedIn === false);
 
+  const agentSource = agentSourceOf(provider);
   const base: RowBase = {
     id: provider.id,
     name: provider.name || PROVIDER_NAMES[provider.id] || provider.id,
-    description: PROVIDER_DESCRIPTIONS[provider.id] ?? "",
+    description: descriptionFor(provider),
     recommended: provider.id === "opencode",
     phase,
     version: runtime.version,
     source: runtime.source,
+    agentSource,
+    removable: agentSource !== null,
     progress,
     message: runtime.message,
     signInRequired,

@@ -328,6 +328,21 @@ export const useAssistantStore = defineStore("assistant", () => {
     }
   });
 
+  async function addLocalAgent(body: { id: string; displayName: string; acp: string[] }) {
+    await daemon.api.addLocalAgent(body);
+    await load();
+  }
+
+  async function addRegistryAgent(id: string, acceptLicense: boolean) {
+    await daemon.api.addAcpRegistryAgent(id, acceptLicense);
+    await load();
+  }
+
+  async function removeAgent(id: string) {
+    await daemon.api.removeAgent(id);
+    await load();
+  }
+
   async function signOut(id: string) {
     try {
       await daemon.api.signOutProvider(id);
@@ -420,6 +435,9 @@ export const useAssistantStore = defineStore("assistant", () => {
     retry,
     cancel,
     verify,
+    addLocalAgent,
+    addRegistryAgent,
+    removeAgent,
     signOut,
     openGuide,
     closeGuide,
