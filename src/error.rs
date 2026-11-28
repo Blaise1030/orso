@@ -7,54 +7,8 @@ use serde::Serialize;
 /// Error box for subsystems that are not the HTTP `{ "error": ... }` envelope.
 pub type BoxError = Box<dyn std::error::Error + Send + Sync>;
 
-/// Error codes from the spec.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum ErrorCode {
-    Unauth,
-    Sandbox,
-    Enoent,
-    Conflict,
-    AgentErr,
-    DevserverErr,
-    GitErr,
-    Io,
-    Badreq,
-    GithubErr,
-    /// GitHub projects must start a change before editing on `main`.
-    ChangeRequired,
-}
-
-impl ErrorCode {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Unauth => "UNAUTH",
-            Self::Sandbox => "SANDBOX",
-            Self::Enoent => "ENOENT",
-            Self::Conflict => "CONFLICT",
-            Self::AgentErr => "AGENT_ERR",
-            Self::DevserverErr => "DEVSERVER_ERR",
-            Self::GitErr => "GIT_ERR",
-            Self::Io => "IO",
-            Self::Badreq => "BADREQ",
-            Self::GithubErr => "GITHUB_ERR",
-            Self::ChangeRequired => "CHANGE_REQUIRED",
-        }
-    }
-
-    /// Default HTTP status for this code.
-    pub fn status(self) -> u16 {
-        match self {
-            Self::Unauth => 401,
-            Self::Sandbox => 403,
-            Self::Enoent => 404,
-            Self::Conflict | Self::ChangeRequired => 409,
-            Self::Badreq => 400,
-            Self::AgentErr | Self::DevserverErr | Self::GithubErr => 502,
-            Self::GitErr | Self::Io => 500,
-        }
-    }
-}
+/// Error codes live in the domain layer; re-exported here for compatibility.
+pub use crate::domain::ErrorCode;
 
 /// Transport-independent API error.
 #[derive(Debug, Clone)]
