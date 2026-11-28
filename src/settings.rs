@@ -85,13 +85,26 @@ pub struct ContentView {
     pub default: Option<ContentViewDefault>,
 }
 
+fn default_collection_type() -> String {
+    "collection".into()
+}
+
+/// One node in `orso.json` `content` (group, collection, or file).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ContentCollectionConfig {
+pub struct ContentNode {
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
-    pub path: String,
+    /// `group` | `collection` | `file`. Omitted → `collection`.
+    #[serde(
+        rename = "type",
+        default = "default_collection_type",
+        skip_serializing_if = "is_default_collection_type"
+    )]
+    pub node_type: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pattern: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -102,6 +115,30 @@ pub struct ContentCollectionConfig {
     pub fields: Option<Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view: Option<ContentView>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content: Option<Vec<ContentNode>>,
+}
+
+fn is_default_collection_type(t: &str) -> bool {
+    t == "collection"
+}
+
+/// Back-compat alias for collection/file-shaped nodes.
+pub type ContentCollectionConfig = ContentNode;
+
+/// Editable leaves (collection + file), depth-first.
+pub fn flatten_content(nodes: &[ContentNode]) -> Vec<&ContentNode> {
+    let mut out = Vec::new();
+    for n in nodes {
+        if n.node_type == "group" {
+            if let Some(children) = &n.content {
+                out.extend(flatten_content(children));
+            }
+        } else {
+            out.push(n);
+        }
+    }
+    out
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -118,7 +155,10 @@ pub struct ProjectSettings {
     pub pr_labels: Vec<String>,
     /// CMS content collections from `orso.json`. Empty means use the Astro manifest.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub content: Vec<ContentCollectionConfig>,
+    pub content: Vec<ContentNode>,
+    /// Reusable field definitions referenced by `component` on fields.
+    #[serde(default, skip_serializing_if = "Map::is_empty")]
+    pub components: Map<String, Value>,
 }
 
 impl ProjectSettings {
@@ -131,6 +171,7 @@ impl ProjectSettings {
             merge_method: MergeMethod::default(),
             pr_labels: default_pr_labels(),
             content: Vec::new(),
+            components: Map::new(),
         }
     }
 
@@ -310,6 +351,7 @@ pub fn validate(project: &Path, raw: &Map<String, Value>) -> Result<ProjectSetti
     };
 
     let content = content_of(raw, &mut errors);
+    let components = components_of(raw, &mut errors);
 
     if !errors.is_empty() {
         return Err(errors);
@@ -322,14 +364,36 @@ pub fn validate(project: &Path, raw: &Map<String, Value>) -> Result<ProjectSetti
         merge_method: merge_method_of(raw),
         pr_labels: pr_labels_of(raw),
         content,
+        components,
     })
 }
 
 const CONTENT_KINDS: &[&str] = &["markdown", "mdx", "json", "yaml"];
+const CONTENT_NODE_TYPES: &[&str] = &["group", "collection", "file"];
+
+fn components_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> Map<String, Value> {
+    let Some(value) = raw.get("components") else {
+        return Map::new();
+    };
+    let Some(obj) = value.as_object() else {
+        errors.insert("components".into(), "must be an object of field definitions".into());
+        return Map::new();
+    };
+    for (name, def) in obj {
+        if !def.is_object() {
+            errors.insert(
+                "components".into(),
+                format!("{name:?} must be an object field definition"),
+            );
+            return Map::new();
+        }
+    }
+    obj.clone()
+}
 
 /// Parse and validate `content` from raw `orso.json`. On error, inserts `"content"` into `errors`
 /// and returns an empty vec (caller must check `errors`).
-fn content_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> Vec<ContentCollectionConfig> {
+fn content_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> Vec<ContentNode> {
     let Some(value) = raw.get("content") else {
         return Vec::new();
     };
@@ -340,14 +404,19 @@ fn content_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> Vec<Content
     if items.is_empty() {
         return Vec::new();
     }
-    let mut out = Vec::with_capacity(items.len());
     let mut names = BTreeMap::<String, ()>::new();
+    parse_content_nodes(items, &mut names, errors)
+}
+
+fn parse_content_nodes(
+    items: &[Value],
+    names: &mut BTreeMap<String, ()>,
+    errors: &mut FieldErrors,
+) -> Vec<ContentNode> {
+    let mut out = Vec::with_capacity(items.len());
     for (i, item) in items.iter().enumerate() {
         let Some(obj) = item.as_object() else {
-            errors.insert(
-                "content".into(),
-                format!("entry {i} must be an object"),
-            );
+            errors.insert("content".into(), format!("entry {i} must be an object"));
             return Vec::new();
         };
         let name = match obj.get("name").and_then(Value::as_str) {
@@ -361,7 +430,66 @@ fn content_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> Vec<Content
             errors.insert("content".into(), format!("duplicate name {name:?}"));
             return Vec::new();
         }
-        if obj.get("path").and_then(Value::as_str).filter(|s| !s.is_empty()).is_none() {
+        let node_type = obj
+            .get("type")
+            .and_then(Value::as_str)
+            .unwrap_or("collection");
+        if !CONTENT_NODE_TYPES.contains(&node_type) {
+            errors.insert(
+                "content".into(),
+                format!("{name:?} type must be one of {}", CONTENT_NODE_TYPES.join(", ")),
+            );
+            return Vec::new();
+        }
+        let has_path = obj
+            .get("path")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+            .is_some();
+        if node_type == "group" {
+            if has_path {
+                errors.insert(
+                    "content".into(),
+                    format!("{name:?} group must not have a path"),
+                );
+                return Vec::new();
+            }
+            if let Some(fields) = obj.get("fields") {
+                if !fields.is_null() {
+                    errors.insert(
+                        "content".into(),
+                        format!("{name:?} group must not have fields"),
+                    );
+                    return Vec::new();
+                }
+            }
+            let children = match obj.get("content") {
+                None => Vec::new(),
+                Some(Value::Array(arr)) => parse_content_nodes(arr, names, errors),
+                Some(_) => {
+                    errors.insert(
+                        "content".into(),
+                        format!("{name:?} group content must be an array"),
+                    );
+                    return Vec::new();
+                }
+            };
+            if errors.contains_key("content") {
+                return Vec::new();
+            }
+            match serde_json::from_value::<ContentNode>(Value::Object(obj.clone())) {
+                Ok(mut cfg) => {
+                    cfg.content = Some(children);
+                    out.push(cfg);
+                }
+                Err(e) => {
+                    errors.insert("content".into(), format!("{name:?}: {e}"));
+                    return Vec::new();
+                }
+            }
+            continue;
+        }
+        if !has_path {
             errors.insert("content".into(), format!("{name:?} needs a path"));
             return Vec::new();
         }
@@ -388,7 +516,9 @@ fn content_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> Vec<Content
                 }
             });
             let ok = match kind {
-                "json" => pattern == "*.json" || (!pattern.contains('*') && pattern.ends_with(".json")),
+                "json" => {
+                    pattern == "*.json" || (!pattern.contains('*') && pattern.ends_with(".json"))
+                }
                 "markdown" => pattern == "*.md",
                 "mdx" => pattern == "*.mdx",
                 "yaml" => {
@@ -410,30 +540,12 @@ fn content_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> Vec<Content
             }
         }
         if let Some(fields) = obj.get("fields") {
-            let Some(arr) = fields.as_array() else {
-                errors.insert("content".into(), format!("{name:?} fields must be an array"));
+            if let Err(msg) = validate_fields_array(&name, fields) {
+                errors.insert("content".into(), msg);
                 return Vec::new();
-            };
-            for field in arr {
-                let Some(f) = field.as_object() else {
-                    errors.insert(
-                        "content".into(),
-                        format!("{name:?} fields entries must be objects"),
-                    );
-                    return Vec::new();
-                };
-                let fname = f.get("name").and_then(Value::as_str).unwrap_or("");
-                let ftype = f.get("type").and_then(Value::as_str).unwrap_or("");
-                if ftype == "rich-text" && fname != "body" {
-                    errors.insert(
-                        "content".into(),
-                        format!("{name:?}: rich-text is only allowed on the body field"),
-                    );
-                    return Vec::new();
-                }
             }
         }
-        match serde_json::from_value::<ContentCollectionConfig>(Value::Object(obj.clone())) {
+        match serde_json::from_value::<ContentNode>(Value::Object(obj.clone())) {
             Ok(cfg) => out.push(cfg),
             Err(e) => {
                 errors.insert("content".into(), format!("{name:?}: {e}"));
@@ -442,6 +554,40 @@ fn content_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> Vec<Content
         }
     }
     out
+}
+
+fn validate_fields_array(owner: &str, fields: &Value) -> Result<(), String> {
+    let Some(arr) = fields.as_array() else {
+        return Err(format!("{owner:?} fields must be an array"));
+    };
+    for field in arr {
+        let Some(f) = field.as_object() else {
+            return Err(format!("{owner:?} fields entries must be objects"));
+        };
+        let fname = f.get("name").and_then(Value::as_str).unwrap_or("");
+        let has_type = f.get("type").and_then(Value::as_str).is_some();
+        let has_component = f.get("component").and_then(Value::as_str).is_some();
+        if has_type && has_component {
+            return Err(format!(
+                "{owner:?}: field {fname:?} must not set both type and component"
+            ));
+        }
+        if !has_type && !has_component {
+            return Err(format!(
+                "{owner:?}: field {fname:?} needs a type or component"
+            ));
+        }
+        let ftype = f.get("type").and_then(Value::as_str).unwrap_or("");
+        if ftype == "rich-text" && fname != "body" {
+            return Err(format!(
+                "{owner:?}: rich-text is only allowed on the body field"
+            ));
+        }
+        if let Some(nested) = f.get("fields") {
+            validate_fields_array(owner, nested)?;
+        }
+    }
+    Ok(())
 }
 
 /// Problems with the publishing fields (`mergeMethod`, `prLabels`), for the settings form.
@@ -1108,7 +1254,7 @@ mod tests {
         let c = &settings.content[0];
         assert_eq!(c.name, "posts");
         assert_eq!(c.label.as_deref(), Some("Posts"));
-        assert_eq!(c.path, "src/content/posts");
+        assert_eq!(c.path.as_deref(), Some("src/content/posts"));
         assert_eq!(c.pattern.as_deref(), Some("*.md"));
         assert_eq!(c.kind.as_deref(), Some("markdown"));
         assert_eq!(c.singleton, Some(false));
@@ -1180,6 +1326,154 @@ mod tests {
                 "pattern": "**/*.md",
                 "kind": "markdown"
             }]
+        });
+        let Value::Object(map) = raw else { panic!() };
+        let tmp = tempfile::tempdir().unwrap();
+        write_astro(tmp.path(), "astro.config.mjs");
+        let err = validate(tmp.path(), &map).unwrap_err();
+        assert!(err.contains_key("content"), "{err:?}");
+    }
+
+    #[test]
+    fn content_group_and_file_parse() {
+        let tmp = tempfile::tempdir().unwrap();
+        write_astro(tmp.path(), "astro.config.mjs");
+        write_settings(
+            tmp.path(),
+            r#"{
+              "components": {
+                "seo": {
+                  "type": "object",
+                  "label": "SEO",
+                  "fields": [
+                    { "name": "title", "type": "string" },
+                    { "name": "description", "type": "text" }
+                  ]
+                }
+              },
+              "content": [{
+                "name": "blog",
+                "label": "Blog",
+                "type": "group",
+                "content": [
+                  {
+                    "name": "posts",
+                    "label": "Posts",
+                    "type": "collection",
+                    "path": "src/content/posts",
+                    "pattern": "*.md",
+                    "kind": "markdown",
+                    "fields": [
+                      { "name": "title", "type": "string", "required": true },
+                      { "name": "seo", "component": "seo" },
+                      { "name": "body", "type": "rich-text" }
+                    ],
+                    "view": {
+                      "fields": ["title", "date"],
+                      "primary": "title",
+                      "sort": ["date"],
+                      "search": ["title"],
+                      "default": { "sort": "date", "order": "desc" }
+                    }
+                  },
+                  {
+                    "name": "about",
+                    "type": "file",
+                    "path": "src/data/about.json",
+                    "kind": "json",
+                    "fields": [{ "name": "title", "type": "string" }]
+                  }
+                ]
+              }]
+            }"#,
+        );
+        let settings = load(tmp.path()).unwrap();
+        assert_eq!(settings.content.len(), 1);
+        let blog = &settings.content[0];
+        assert_eq!(blog.name, "blog");
+        assert_eq!(blog.node_type, "group");
+        assert!(blog.path.is_none());
+        let children = blog.content.as_ref().unwrap();
+        assert_eq!(children.len(), 2);
+        assert_eq!(children[0].name, "posts");
+        assert_eq!(children[0].node_type, "collection");
+        assert_eq!(children[0].path.as_deref(), Some("src/content/posts"));
+        assert_eq!(children[1].name, "about");
+        assert_eq!(children[1].node_type, "file");
+        assert_eq!(children[1].path.as_deref(), Some("src/data/about.json"));
+        assert!(settings.components.contains_key("seo"));
+    }
+
+    #[test]
+    fn content_omitted_type_is_collection() {
+        let tmp = tempfile::tempdir().unwrap();
+        write_astro(tmp.path(), "astro.config.mjs");
+        write_settings(
+            tmp.path(),
+            r#"{"content":[{"name":"posts","path":"src/content/posts"}]}"#,
+        );
+        let settings = load(tmp.path()).unwrap();
+        assert_eq!(settings.content[0].node_type, "collection");
+        assert_eq!(settings.content[0].path.as_deref(), Some("src/content/posts"));
+    }
+
+    #[test]
+    fn content_rejects_group_with_path() {
+        let raw = serde_json::json!({
+            "content": [{
+                "name": "blog",
+                "type": "group",
+                "path": "src/content",
+                "content": []
+            }]
+        });
+        let Value::Object(map) = raw else { panic!() };
+        let tmp = tempfile::tempdir().unwrap();
+        write_astro(tmp.path(), "astro.config.mjs");
+        let err = validate(tmp.path(), &map).unwrap_err();
+        assert!(err.contains_key("content"), "{err:?}");
+    }
+
+    #[test]
+    fn content_rejects_duplicate_names_nested() {
+        let raw = serde_json::json!({
+            "content": [{
+                "name": "blog",
+                "type": "group",
+                "content": [
+                    { "name": "posts", "type": "collection", "path": "a" },
+                    { "name": "posts", "type": "collection", "path": "b" }
+                ]
+            }]
+        });
+        let Value::Object(map) = raw else { panic!() };
+        let tmp = tempfile::tempdir().unwrap();
+        write_astro(tmp.path(), "astro.config.mjs");
+        let err = validate(tmp.path(), &map).unwrap_err();
+        assert!(err.contains_key("content"), "{err:?}");
+    }
+
+    #[test]
+    fn components_parses_object() {
+        let tmp = tempfile::tempdir().unwrap();
+        write_astro(tmp.path(), "astro.config.mjs");
+        write_settings(
+            tmp.path(),
+            r#"{"components":{"seo":{"type":"object","fields":[{"name":"title","type":"string"}]}}}"#,
+        );
+        let settings = load(tmp.path()).unwrap();
+        assert!(settings.components.get("seo").is_some());
+    }
+
+    #[test]
+    fn content_rejects_field_with_type_and_component() {
+        let raw = serde_json::json!({
+            "content": [{
+                "name": "posts",
+                "path": "src/content/posts",
+                "fields": [{ "name": "seo", "type": "object", "component": "seo" }]
+            }],
+            "components": { "seo": { "type": "object", "fields": [] } }
         });
         let Value::Object(map) = raw else { panic!() };
         let tmp = tempfile::tempdir().unwrap();

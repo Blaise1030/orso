@@ -1,6 +1,6 @@
 //! Project-scoped read-only content inventory. Collection metadata comes from
 //! `orso.json` `content` when set, otherwise `.astro/orso-content.json`.
-use crate::settings::{ContentCollectionConfig, ProjectSettings};
+use crate::settings::{flatten_content, ContentCollectionConfig, ContentNode, ProjectSettings};
 use crate::{error::ApiError, fs};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -171,35 +171,60 @@ fn default_pattern(kind: &str) -> &'static str {
     }
 }
 
+fn infer_kind(pattern_or_path: &str) -> String {
+    if pattern_or_path.ends_with(".mdx") {
+        "mdx".into()
+    } else if pattern_or_path.ends_with(".json") {
+        "json".into()
+    } else if pattern_or_path.ends_with(".yml") || pattern_or_path.ends_with(".yaml") {
+        "yaml".into()
+    } else {
+        "markdown".into()
+    }
+}
+
 fn collection_from_config(cfg: &ContentCollectionConfig, prefix: &str) -> ContentCollection {
-    let kind = cfg
-        .kind
-        .clone()
-        .unwrap_or_else(|| {
-            let p = cfg.pattern.as_deref().unwrap_or("");
-            if p.ends_with(".mdx") {
-                "mdx".into()
-            } else if p.ends_with(".json") {
-                "json".into()
-            } else if p.ends_with(".yml") || p.ends_with(".yaml") {
-                "yaml".into()
-            } else {
-                "markdown".into()
-            }
-        });
-    let pattern = cfg
-        .pattern
-        .clone()
-        .unwrap_or_else(|| default_pattern(&kind).into());
-    let base = format!("{prefix}{}", cfg.path.trim_start_matches("./"));
+    let path = cfg.path.as_deref().unwrap_or("");
+    let kind = cfg.kind.clone().unwrap_or_else(|| {
+        if cfg.node_type == "file" {
+            infer_kind(path)
+        } else {
+            infer_kind(cfg.pattern.as_deref().unwrap_or(""))
+        }
+    });
+    let default_pattern = default_pattern(&kind).to_string();
+    let (base_rel, pattern) = if cfg.node_type == "file" {
+        let p = Path::new(path);
+        let parent = p
+            .parent()
+            .map(|d| d.to_string_lossy().into_owned())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| ".".into());
+        let file = p
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or(path)
+            .to_string();
+        (parent, file)
+    } else {
+        (
+            path.trim_start_matches("./").to_string(),
+            cfg.pattern.clone().unwrap_or(default_pattern),
+        )
+    };
+    let base = format!("{prefix}{}", base_rel.trim_start_matches("./"));
     let fields = cfg
         .fields
         .as_ref()
         .map(fields_to_descriptor)
         .unwrap_or_else(|| json!({ "type": "object", "required": true, "properties": {} }));
-    let singleton = match cfg.singleton {
-        Some(true) => Some(cfg.name.clone()),
-        _ => None,
+    let singleton = if cfg.node_type == "file" {
+        Some(file_singleton_id(path, &cfg.name))
+    } else {
+        match cfg.singleton {
+            Some(true) => Some(cfg.name.clone()),
+            _ => None,
+        }
     };
     let view = cfg
         .view
@@ -222,11 +247,19 @@ fn collection_from_config(cfg: &ContentCollectionConfig, prefix: &str) -> Conten
     }
 }
 
+fn file_singleton_id(path: &str, fallback: &str) -> String {
+    Path::new(path)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .filter(|s| !s.is_empty())
+        .unwrap_or(fallback)
+        .to_string()
+}
+
 fn collections_from_settings(settings: &ProjectSettings, prefix: &str) -> Vec<ContentCollection> {
-    settings
-        .content
-        .iter()
-        .map(|c| collection_from_config(c, prefix))
+    flatten_content(&settings.content)
+        .into_iter()
+        .map(|c: &ContentNode| collection_from_config(c, prefix))
         .collect()
 }
 fn required_unsupported(field: &Value) -> bool {

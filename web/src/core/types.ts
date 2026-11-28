@@ -819,22 +819,31 @@ export interface ContentView {
   default?: ContentViewDefault;
 }
 
-export interface ContentCollectionConfig {
+/** One node in `orso.json` `content` (group | collection | file). */
+export interface ContentNode {
   name: string;
   label?: string;
-  path: string;
+  /** Omitted means collection. */
+  type?: "group" | "collection" | "file";
+  path?: string;
   pattern?: string;
   kind?: string;
   singleton?: boolean;
   fields?: unknown;
   view?: ContentView;
+  content?: ContentNode[];
 }
+
+/** @deprecated Prefer ContentNode; kept for call sites that mean a leaf collection. */
+export type ContentCollectionConfig = ContentNode;
 
 export interface ProjectSettings {
   root: string; installDir: string; install: string; dev: string;
   mergeMethod: "squash" | "merge"; prLabels: string[];
   /** When non-empty, CMS catalog comes from orso.json instead of the Astro manifest. */
-  content?: ContentCollectionConfig[];
+  content?: ContentNode[];
+  /** Reusable field defs referenced by field `component`. */
+  components?: Record<string, unknown>;
 }
 /** `settings` is the file as written (unknown keys included); `errors` is keyed by field, `_file` when it is not a JSON object. */
 export interface SettingsDoc {
