@@ -236,4 +236,51 @@ describe("settings store", () => {
     expect(store.canLeave()).toBe(true);
     expect(store.draft.dev).toBe("");
   });
+
+  it("payload_preserves_content_when_draft_null", async () => {
+    const content = [{ name: "posts", path: "src/content/posts" }];
+    const { store, fns } = setup({
+      settings: vi.fn(async () => doc({ settings: { root: "apps/web", content, extra: 1 } })),
+    });
+    await store.open("p");
+    store.setField("dev", "pnpm dev --port {port}");
+    await store.save();
+    expect(fns.saveSettings).toHaveBeenCalledWith(expect.objectContaining({
+      settings: expect.objectContaining({ content, extra: 1, dev: "pnpm dev --port {port}" }),
+    }));
+  });
+
+  it("payload_writes_content_tree_when_set", async () => {
+    const { store, fns } = setup();
+    await store.open("p");
+    const tree = [{ name: "blog", type: "group" as const, content: [{ name: "posts", type: "collection" as const, path: "a" }] }];
+    store.setContent(tree);
+    await store.save();
+    expect(fns.saveSettings).toHaveBeenCalledWith(expect.objectContaining({
+      settings: expect.objectContaining({ content: tree }),
+    }));
+  });
+
+  it("payload_preserves_components_when_unchanged", async () => {
+    const components = { seo: { type: "object", fields: [] } };
+    const { store, fns } = setup({
+      settings: vi.fn(async () => doc({ settings: { components, root: "apps/web" } })),
+    });
+    await store.open("p");
+    store.setField("dev", "x {port}");
+    await store.save();
+    expect(fns.saveSettings).toHaveBeenCalledWith(expect.objectContaining({
+      settings: expect.objectContaining({ components }),
+    }));
+  });
+
+  it("dirty_when_content_edited", async () => {
+    const { store } = setup({
+      settings: vi.fn(async () => doc({ settings: { content: [{ name: "posts", path: "a" }] } })),
+    });
+    await store.open("p");
+    expect(store.dirty).toBe(false);
+    store.setContent([{ name: "posts", path: "b" }]);
+    expect(store.dirty).toBe(true);
+  });
 });
