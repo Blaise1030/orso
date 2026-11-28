@@ -14,10 +14,12 @@ import type { AssistantRow, RowAction } from "@/modules/assistant/rows";
 import { useAgentProvidersStore } from "@/modules/chat/providers";
 import { cn } from "@/lib/utils";
 import SettingsSection from "./SettingsSection.vue";
+import AddAssistantDialog from "./AddAssistantDialog.vue";
 
 const store = useAssistantStore();
 const agentProviders = useAgentProvidersStore();
 
+const showAdd = ref(false);
 const rechecking = ref(false);
 const loading = computed(() => !store.snapshot && !store.error);
 
@@ -138,6 +140,15 @@ onBeforeUnmount(() => {
         color="neutral"
         variant="outline"
         size="sm"
+        icon="i-hugeicons-add-01"
+        label="Add assistant"
+        data-testid="assistant-settings-add"
+        @click="showAdd = true"
+      />
+      <UButton
+        color="neutral"
+        variant="outline"
+        size="sm"
         icon="i-hugeicons-refresh"
         loading-icon="i-hugeicons-refresh"
         label="Recheck"
@@ -190,6 +201,7 @@ onBeforeUnmount(() => {
           draggable="true"
           :class="cn(dragging === row.id && 'opacity-40')"
           @action="onAction(row, $event)"
+          @remove="store.removeAgent(row.id)"
           @dragstart="onDragStart($event, row.id)"
           @dragover="onDragOver($event, index)"
           @drop.prevent
@@ -225,4 +237,5 @@ onBeforeUnmount(() => {
       Drag to set your order. New chats start with the first connected assistant.
     </p>
   </SettingsSection>
+  <AddAssistantDialog v-model:open="showAdd" />
 </template>
