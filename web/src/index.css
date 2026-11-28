@@ -209,6 +209,13 @@
   }
 }
 
+/* The chat working indicator must not spin for users who prefer reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  [data-testid="chat-working"] *, [data-testid="chat-working"] {
+    animation: none !important;
+  }
+}
+
 /* Pierre trees set `color-scheme: light dark` on :host, which makes their light-dark() colors follow the OS. */
 file-tree-container {
   color-scheme: inherit;

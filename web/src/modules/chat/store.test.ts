@@ -105,6 +105,51 @@ describe("chat store", () => {
     expect(store.activeChatId("site")).toBeTruthy();
   });
 
+  it("caches transcripts per chat and evicts the least recently used beyond eight", () => {
+    const store = setup();
+    const chunks = [{ type: "user_text", text: "hi" }] as never[];
+    store.cacheTranscript("site", "c1", chunks);
+    expect(store.cachedChunks("site", "c1")).toEqual(chunks);
+    expect(store.cachedChunks("site", "nope")).toBeNull();
+    // Eight more chats overflow the cache of eight; c1 (cached first) is evicted.
+    for (let i = 2; i <= 9; i++) store.cacheTranscript("site", `c${i}`, chunks);
+    expect(store.cachedChunks("site", "c1")).toBeNull();
+    expect(store.cachedChunks("site", "c9")).toEqual(chunks);
+  });
+
+  it("dropChatData clears the cached transcript for the chat", () => {
+    const store = setup();
+    const chunks = [{ type: "user_text", text: "hi" }] as never[];
+    store.cacheTranscript("site", "c1", chunks);
+    store.dropChatData("site", "c1");
+    expect(store.cachedChunks("site", "c1")).toBeNull();
+  });
+
+  it("keeps drafts per chat, persists them debounced, and clears on demand", () => {
+    vi.useFakeTimers();
+    try {
+      const store = setup();
+      store.setDraft("site", "c1", "first");
+      store.setDraft("site", "c2", "second");
+      expect(store.draft("site", "c1")).toBe("first");
+      expect(store.draft("site", "c2")).toBe("second");
+      expect(store.draft("site", "c3")).toBe("");
+      // Five rapid edits write storage once, 300ms after the last one.
+      for (const text of ["a", "ab", "abc", "abcd", "abcde"]) store.setDraft("site", "c1", text);
+      expect(window.localStorage.getItem("orso.chat.draft.site.c1")).toBeNull();
+      vi.advanceTimersByTime(300);
+      expect(window.localStorage.getItem("orso.chat.draft.site.c1")).toBe("abcde");
+      store.clearDraft("site", "c1");
+      expect(store.draft("site", "c1")).toBe("");
+      expect(window.localStorage.getItem("orso.chat.draft.site.c1")).toBeNull();
+      // A fresh store hydrates the surviving draft from storage.
+      setActivePinia(createPinia());
+      expect(useChatStore().draft("site", "c2")).toBe("second");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("remove keeps the chat when the daemon refuses", async () => {
     const listChats = vi.fn(async () => ({
       chats: [{ id: "c1", provider: "claude", title: "One", updatedAt: 1 }],

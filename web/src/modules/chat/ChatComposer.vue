@@ -27,6 +27,8 @@ const props = defineProps<{
   providerLocked: boolean;
   /** A turn is in flight: offer Stop instead of Send. */
   streaming: boolean;
+  /** Held queue after Stop: empty draft offers Resume thread instead of Send. */
+  canResume?: boolean;
   /** Why sending is unavailable right now, if it is. */
   blocked: string | null;
   /** Why the input is replaced by a stage line (a sync chat while the site is checked). */
@@ -51,6 +53,8 @@ const VIEWPORT_ICON: Record<string, string> = {
 const emit = defineEmits<{
   submit: [text: string];
   stop: [];
+  /** Release a held queue and start the next turn (T3 “Resume thread”). */
+  resume: [];
   attach: [files: File[]];
   removeAttachment: [index: number];
   removeReference: [index: number];
@@ -179,14 +183,27 @@ const canSend = computed(
     (!!text.value.trim() || props.attachments.length > 0 || props.references.length > 0) &&
     !!provider.value,
 );
+/** Empty draft + held queue: primary action resumes instead of sending. */
+const showResume = computed(
+  () => !!props.canResume && !props.streaming && !canSend.value && !props.blocked && !props.locked,
+);
 
 function submit() {
   if (canSend.value) emit("submit", text.value);
 }
 
+function resume() {
+  if (showResume.value) emit("resume");
+}
+
 function onKeydown(e: KeyboardEvent) {
+  // Enter submits — with Cmd/Ctrl held too; Shift+Enter is a newline.
   if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
   e.preventDefault();
+  if (showResume.value) {
+    resume();
+    return;
+  }
   submit();
 }
 
@@ -451,7 +468,7 @@ defineExpose({ focus: () => textarea.value?.textareaRef?.focus() });
             </UDropdownMenu>
           </div>
           <div class="flex shrink-0 items-center gap-1">
-            <UTooltip :text="blocked ?? (streaming ? 'Queue message' : 'Send')">
+            <UTooltip :text="blocked ?? (streaming ? 'Queue message' : showResume ? 'Resume thread' : 'Send')">
               <!-- The span keeps the tooltip reachable while the button is disabled. -->
               <span tabindex="0" class="shrink-0 rounded-md">
                 <!-- While a turn runs, a new message is queued (UChatPromptSubmit has no queue state). -->
@@ -463,6 +480,15 @@ defineExpose({ focus: () => textarea.value?.textareaRef?.focus() });
                   data-testid="chat-queue"
                   :disabled="!canSend"
                   @click="submit"
+                />
+                <UButton
+                  v-else-if="showResume"
+                  size="sm"
+                  icon="i-hugeicons-play"
+                  label="Resume thread"
+                  :aria-label="blocked ?? 'Resume thread'"
+                  data-testid="chat-resume"
+                  @click="resume"
                 />
                 <UChatPromptSubmit
                   v-else

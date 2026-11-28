@@ -119,6 +119,20 @@ export function groupSteps(parts: Part[]): MessageGroup[] {
   return groups;
 }
 
+/**
+ * Grouped steps cached by message identity. `publishTranscript` clones only the
+ * streaming message, so settled messages keep identity and hit this cache; the
+ * streaming clone misses and recomputes. WeakMap keys release with the message.
+ */
+const groupsCache = new WeakMap<UIMessage, MessageGroup[]>();
+export function groupStepsMemoized(message: UIMessage): MessageGroup[] {
+  const hit = groupsCache.get(message);
+  if (hit) return hit;
+  const groups = groupSteps(message.parts);
+  groupsCache.set(message, groups);
+  return groups;
+}
+
 export const stepsTitle = (group: Extract<MessageGroup, { kind: "steps" }>) =>
   group.working
     ? "Working…"

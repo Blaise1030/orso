@@ -18,12 +18,12 @@ beforeEach(() => {
 
 let api: Record<string, ReturnType<typeof vi.fn>>;
 
-async function render(parts: unknown[], role: UIMessage["role"] = "assistant", provider = "claude") {
+async function render(parts: unknown[], role: UIMessage["role"] = "assistant", provider = "claude", extra: Record<string, unknown> = {}) {
   api = { restoreCheckpoint: vi.fn(async () => ({ restored: "abc1234def" })) };
   h.daemon = createFakeDaemon(api);
   const message = { id: "m1", role, parts } as UIMessage;
   const w = mount(ChatMessage, {
-    props: { projectId: "p", message, provider },
+    props: { projectId: "p", message, provider, ...extra },
     attachTo: document.body,
   });
   await flushPromises();
@@ -47,6 +47,48 @@ afterEach(() => {
 });
 
 describe("ChatMessage", () => {
+  it("copies a user message's clean text and emits edit with it", async () => {
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(window.navigator, "clipboard", { configurable: true, value: { writeText } });
+    const w = await render(
+      [{ type: "text", text: "Fix the hero\n[page-context]\ntab: preview\npath: /about\n[/page-context]" }],
+      "user",
+    );
+    await w.get("[data-testid='chat-message-copy']").trigger("click");
+    expect(writeText).toHaveBeenCalledWith("Fix the hero");
+    await w.get("[data-testid='chat-message-edit']").trigger("click");
+    expect(w.emitted("editMessage")).toEqual([["Fix the hero"]]);
+    w.unmount();
+  });
+
+  it("strips attachment paths from the text copy and edit use", async () => {
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(window.navigator, "clipboard", { configurable: true, value: { writeText } });
+    const w = await render(
+      [{ type: "text", text: "Look at this\n/state/p1/attachments/0123456789abcdef.png" }],
+      "user",
+    );
+    await w.get("[data-testid='chat-message-copy']").trigger("click");
+    expect(writeText).toHaveBeenCalledWith("Look at this");
+    await w.get("[data-testid='chat-message-edit']").trigger("click");
+    expect(w.emitted("editMessage")).toEqual([["Look at this"]]);
+    w.unmount();
+  });
+
+  it("copies an assistant message's text and hides actions while streaming", async () => {
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(window.navigator, "clipboard", { configurable: true, value: { writeText } });
+    const w = await render([{ type: "text", text: "Done " }, { type: "text", text: "now" }]);
+    expect(w.find("[data-testid='chat-message-edit']").exists()).toBe(false);
+    await w.get("[data-testid='chat-message-copy']").trigger("click");
+    expect(writeText).toHaveBeenCalledWith("Done now");
+    w.unmount();
+
+    const streaming = await render([{ type: "text", text: "Working" }], "assistant", "claude", { streaming: true });
+    expect(streaming.find("[data-testid='chat-message-copy']").exists()).toBe(false);
+    streaming.unmount();
+  });
+
   it("renders text as markdown", async () => {
     const w = await render([{ type: "text", text: "Hello **b**" }]);
     expect(w.find("strong").text()).toBe("b");

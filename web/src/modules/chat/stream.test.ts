@@ -36,43 +36,51 @@ describe("buildChatStreamUrl", () => {
   it("keeps path segments from escaping the route", () => {
     expect(buildChatStreamUrl(config, "a/b", "c?d")).toContain("/api/chat/a%2Fb/c%3Fd/stream");
   });
+
+  it("adds after= when a resume cursor is provided", () => {
+    expect(buildChatStreamUrl(config, "proj", "chat-1", 12)).toBe(
+      "http://127.0.0.1:7800/api/chat/proj/chat-1/stream?after=12",
+    );
+    expect(buildChatStreamUrl({ ...config, token: "x" }, "proj", "chat-1", 3)).toContain("after=3");
+    expect(buildChatStreamUrl(config, "proj", "chat-1", 0)).not.toContain("after=");
+  });
 });
 
 describe("createChatStream", () => {
-  it("skips the history the panel already rendered on its first connection, then appends", () => {
+  it("starts the applied count from initialApplied for after=", () => {
     const fake = fakeSource();
-    const seen: UiChunk[] = [];
     const stream = createChatStream({
-      url: () => "ws://unused",
-      skipOnFirstOpen: () => 2,
-      onReset: () => seen.push({ type: "user_text", session_id: "s", text: "reset" }),
-      onChunk: (c) => seen.push(c),
+      initialApplied: () => 2,
+      url: (applied) => `u?after=${applied}`,
       createSource: fake.create,
     });
     stream.connect();
-    fake.created[0]!.open();
-    fake.created[0]!.frame(JSON.stringify(chunk("old")));
-    fake.created[0]!.frame(JSON.stringify(chunk("old")));
-    fake.created[0]!.frame(JSON.stringify(chunk("new")));
-    expect(seen).toEqual([chunk("new")]);
+    expect(fake.created[0]!.url).toBe("u?after=2");
   });
 
-  it("rebuilds from the full replay after a reconnect", () => {
+  it("reconnects with after=applied instead of resetting local state", () => {
     const fake = fakeSource();
     const seen: string[] = [];
+    const urls: string[] = [];
     const stream = createChatStream({
-      url: () => "u",
-      skipOnFirstOpen: () => 1,
-      onReset: () => seen.push("reset"),
+      url: (applied) => {
+        const u = `u?after=${applied}`;
+        urls.push(u);
+        return u;
+      },
       onChunk: (c) => seen.push("text" in c ? c.text : c.type),
       createSource: fake.create,
     });
     stream.connect();
     fake.created[0]!.open();
-    fake.created[0]!.frame(JSON.stringify(chunk("already-there")));
-    fake.created[0]!.open(); // EventSource reconnected: the daemon replays everything.
-    fake.created[0]!.frame(JSON.stringify(chunk("again")));
-    expect(seen).toEqual(["reset", "again"]);
+    fake.created[0]!.frame(JSON.stringify(chunk("one")));
+    fake.created[0]!.fail();
+    fake.created[0]!.open(); // EventSource retried the stale URL
+    expect(fake.created).toHaveLength(2);
+    expect(urls.at(-1)).toBe("u?after=1");
+    fake.created[1]!.open();
+    fake.created[1]!.frame(JSON.stringify(chunk("two")));
+    expect(seen).toEqual(["one", "two"]);
   });
 
   it("ignores frames that are not a known chunk", () => {
@@ -91,15 +99,13 @@ describe("createChatStream", () => {
     expect(seen).toEqual([chunk("ok")]);
   });
 
-  it("reports connection errors without tearing the source down (EventSource retries)", () => {
+  it("reports connection errors", () => {
     const fake = fakeSource();
     let errors = 0;
     const stream = createChatStream({ url: () => "u", onError: () => (errors += 1), createSource: fake.create });
     stream.connect();
     fake.created[0]!.fail();
-    fake.created[0]!.open();
     expect(errors).toBe(1);
-    expect(fake.created).toHaveLength(1);
   });
 
   it("closes the source and ignores later frames", () => {

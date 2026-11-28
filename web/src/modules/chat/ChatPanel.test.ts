@@ -523,6 +523,134 @@ describe("ChatPanel", () => {
     expect(w.text()).toContain("Prompt 0");
   });
 
+  it("caps the mounted window at 60 and offers Show latest when the tail is trimmed", async () => {
+    chats = [{ id: "c1", provider: "cursor", model: null, title: "Huge chat", updatedAt: 1, live: true, running: false }];
+    histories.c1 = {
+      provider: "cursor", model: null, running: false,
+      chunks: Array.from({ length: 50 }, (_, i) => [
+        { type: "user_text", session_id: "s", text: `Prompt ${i}` },
+        { type: "text_delta", session_id: "s", text: `Reply ${i}` },
+        { type: "turn_end", session_id: "s", stop_reason: "end_turn" },
+      ]).flat(),
+    };
+    useChatStore().setActive("p1", "c1");
+    const w = await mountPanel();
+    expect(w.findAll("[data-testid='chat-message']")).toHaveLength(10);
+    const viewport = w.get<HTMLElement>("[data-testid='chat-viewport']");
+    for (let i = 0; i < 12; i++) {
+      viewport.element.scrollTop = 0;
+      await viewport.trigger("scroll");
+    }
+    // Mounted count is capped even though all 100 messages are in the transcript.
+    expect(w.findAll("[data-testid='chat-message']").length).toBeLessThanOrEqual(60);
+    expect(w.text()).toContain("Prompt 0");
+    const jump = w.find("[data-testid='chat-jump-latest']");
+    expect(jump.exists()).toBe(true);
+    await jump.trigger("click");
+    await flushPromises();
+    expect(w.text()).toContain("Reply 49");
+    expect(w.text()).not.toContain("Prompt 0");
+    expect(w.find("[data-testid='chat-jump-latest']").exists()).toBe(false);
+  });
+
+  it("keeps the mounted window capped after sending into a long chat", async () => {
+    chats = [{ id: "c1", provider: "cursor", model: null, title: "Huge chat", updatedAt: 1, live: true, running: false }];
+    histories.c1 = {
+      provider: "cursor", model: null, running: false,
+      chunks: Array.from({ length: 50 }, (_, i) => [
+        { type: "user_text", session_id: "s", text: `Prompt ${i}` },
+        { type: "text_delta", session_id: "s", text: `Reply ${i}` },
+        { type: "turn_end", session_id: "s", stop_reason: "end_turn" },
+      ]).flat(),
+    };
+    useChatStore().setActive("p1", "c1");
+    const w = await mountPanel();
+    const viewport = w.get<HTMLElement>("[data-testid='chat-viewport']");
+    for (let i = 0; i < 12; i++) {
+      viewport.element.scrollTop = 0;
+      await viewport.trigger("scroll");
+    }
+    await w.get("[data-testid='chat-jump-latest']").trigger("click");
+    await send(w, "one more");
+    expect(w.findAll("[data-testid='chat-message']").length).toBeLessThanOrEqual(60);
+  });
+
+  it("clears the sent chat's persisted draft immediately, not after a debounce", async () => {
+    const w = await mountPanel();
+    const input = w.get<HTMLTextAreaElement>("[data-testid='chat-input']");
+    await input.setValue("send me");
+    const id = useChatStore().activeChatId("p1") ?? "draft";
+    // Let the debounce persist it, as a real typing pause would.
+    await new Promise((r) => setTimeout(r, 350));
+    await w.find("[data-testid='chat-send']").trigger("click");
+    await vi.waitFor(() => expect(messagePosts().length).toBeGreaterThan(0));
+    const savedId = useChatStore().activeChatId("p1")!;
+    expect(window.localStorage.getItem(`orso.chat.draft.p1.${savedId}`)).toBeNull();
+    expect(window.localStorage.getItem(`orso.chat.draft.p1.${id}`)).toBeNull();
+    expect(useChatStore().draft("p1", savedId)).toBe("");
+  });
+
+  it("restores each chat's draft when switching chats, without sending", async () => {
+    chats = [
+      { id: "c1", provider: "cursor", model: null, title: "One", updatedAt: 2, live: true, running: false },
+      { id: "c2", provider: "cursor", model: null, title: "Two", updatedAt: 1, live: true, running: false },
+    ];
+    histories.c1 = { provider: "cursor", model: null, running: false, chunks: [{ type: "user_text", session_id: "s", text: "One body" }] };
+    histories.c2 = { provider: "cursor", model: null, running: false, chunks: [{ type: "user_text", session_id: "s", text: "Two body" }] };
+    useChatStore().setActive("p1", "c1");
+    const w = await mountPanel();
+    const input = () => w.get<HTMLTextAreaElement>("[data-testid='chat-input']");
+    await input().setValue("draft for one");
+    useChatStore().setActive("p1", "c2");
+    await flushPromises();
+    expect((input().element as HTMLTextAreaElement).value).toBe("");
+    await input().setValue("draft for two");
+    useChatStore().setActive("p1", "c1");
+    await flushPromises();
+    expect((input().element as HTMLTextAreaElement).value).toBe("draft for one");
+    expect(messagePosts()).toHaveLength(0);
+  });
+
+  it("loads a user message into the composer for edit-and-resend", async () => {
+    chats = [{ id: "c1", provider: "cursor", model: null, title: "One", updatedAt: 1, live: true, running: false }];
+    histories.c1 = { provider: "cursor", model: null, running: false, chunks: [{ type: "user_text", session_id: "s", text: "Make it pop" }, { type: "text_delta", session_id: "s", text: "Done" }] };
+    useChatStore().setActive("p1", "c1");
+    const w = await mountPanel();
+    await w.get("[data-testid='chat-message-edit']").trigger("click");
+    await flushPromises();
+    expect((w.get<HTMLTextAreaElement>("[data-testid='chat-input']").element as HTMLTextAreaElement).value).toBe("Make it pop");
+    expect(messagePosts()).toHaveLength(0);
+  });
+
+  it("reopens a visited chat from cache without a loading state, then revalidates", async () => {
+    chats = [
+      { id: "c1", provider: "cursor", model: null, title: "One", updatedAt: 2, live: true, running: false },
+      { id: "c2", provider: "cursor", model: null, title: "Two", updatedAt: 1, live: true, running: false },
+    ];
+    histories.c1 = { provider: "cursor", model: null, running: false, chunks: [{ type: "user_text", session_id: "s", text: "Cached hello" }, { type: "text_delta", session_id: "s", text: "Cached reply" }] };
+    histories.c2 = { provider: "cursor", model: null, running: false, chunks: [{ type: "user_text", session_id: "s", text: "Other chat" }] };
+    useChatStore().setActive("p1", "c1");
+    const w = await mountPanel();
+    expect(w.text()).toContain("Cached reply");
+
+    let release!: () => void;
+    historyGate = new Promise<void>((r) => (release = r));
+    useChatStore().setActive("p1", "c2");
+    await flushPromises();
+    useChatStore().setActive("p1", "c1");
+    await flushPromises();
+    // The gate is still holding every history fetch, yet the cached transcript is on screen.
+    expect(w.find("[data-testid='chat-loading']").exists()).toBe(false);
+    expect(w.text()).toContain("Cached reply");
+
+    histories.c1 = { provider: "cursor", model: null, running: false, chunks: [{ type: "user_text", session_id: "s", text: "Replaced" }] };
+    release();
+    historyGate = null;
+    await flushPromises();
+    await vi.waitFor(() => expect(w.text()).toContain("Replaced"));
+    expect(w.text()).not.toContain("Cached reply");
+  });
+
   it("shows a page-context badge and injects preview path into the outbound message", async () => {
     usePreviewStore().setFramePath("p1", "/about");
     const w = await mountPanel();
@@ -983,6 +1111,46 @@ describe("ChatPanel", () => {
     await vi.waitFor(() => expect(w.find("[data-testid='chat-working']").exists()).toBe(false));
   });
 
+  it("acts on a permission that lands between text deltas in the same burst", async () => {
+    const w = await mountPanel();
+    await send(w, "hello");
+    const id = useChatStore().activeChatId("p1")!;
+    const src = await streamFor(id);
+    src.open();
+    src.frame({ type: "user_text", session_id: "s", text: "hello" });
+    src.frame({ type: "text_delta", session_id: "s", text: "Working " });
+    src.frame({ type: "permission", session_id: "s", request_id: "9", tool_call: { toolCallId: "t9", title: "Read a.md" }, options: [] });
+    src.frame({ type: "text_delta", session_id: "s", text: "on it" });
+    await vi.waitFor(() => expect(w.find("[data-testid='chat-approval']").exists()).toBe(true));
+    expect(w.get("[data-testid='chat-approval-title']").text()).toBe("Read a.md");
+    src.frame({ type: "turn_end", session_id: "s", stop_reason: "end_turn" });
+    await vi.waitFor(() => expect(w.find("[data-testid='chat-approval']").exists()).toBe(false));
+  });
+
+  it("keeps the streaming tail mounted while the window is trimmed above", async () => {
+    chats = [{ id: "c1", provider: "cursor", model: null, title: "Huge chat", updatedAt: 1, live: true, running: true }];
+    histories.c1 = {
+      provider: "cursor", model: null, running: true,
+      chunks: Array.from({ length: 50 }, (_, i) => [
+        { type: "user_text", session_id: "s", text: `Prompt ${i}` },
+        { type: "text_delta", session_id: "s", text: `Reply ${i}` },
+      ]).flat(),
+    };
+    useChatStore().setActive("p1", "c1");
+    const w = await mountPanel();
+    const viewport = w.get<HTMLElement>("[data-testid='chat-viewport']");
+    for (let i = 0; i < 12; i++) {
+      viewport.element.scrollTop = 0;
+      await viewport.trigger("scroll");
+    }
+    expect(w.find("[data-testid='chat-jump-latest']").exists()).toBe(true);
+    const src = await streamFor("c1");
+    // No open(): the replay-skip would swallow these live frames as duplicates.
+    src.frame({ type: "user_text", session_id: "s", text: "Fresh prompt" });
+    src.frame({ type: "text_delta", session_id: "s", text: "Fresh reply" });
+    await vi.waitFor(() => expect(w.text()).toContain("Fresh reply"));
+  });
+
   it("drops a streamed approval once its tool runs, and clears approvals at turn end", async () => {
     const w = await mountPanel();
     await send(w, "hello");
@@ -1015,7 +1183,7 @@ describe("ChatPanel", () => {
     expect(w.find("[data-testid='chat-approval']").exists()).toBe(false);
   });
 
-  it("skips history it already rendered, and rebuilds from the replay after a reconnect", async () => {
+  it("opens the stream with after= so history already on screen is not re-applied", async () => {
     chats = [{ id: "c1", provider: "cursor", model: null, title: "Chat", updatedAt: 1, live: true, running: false }];
     histories.c1 = {
       provider: "cursor", model: null, running: false,
@@ -1027,20 +1195,13 @@ describe("ChatPanel", () => {
     useChatStore().setActive("p1", "c1");
     const w = await mountPanel();
     const src = await streamFor("c1");
+    expect(src.url).toContain("after=2");
     src.open();
-    // The daemon replays the whole transcript; these two chunks are already on screen.
-    src.frame({ type: "user_text", session_id: "s", text: "hi" });
-    src.frame({ type: "text_delta", session_id: "s", text: "Hello there" });
+    // Daemon skipped the prefix; only a live delta arrives.
+    src.frame({ type: "text_delta", session_id: "s", text: " more" });
     await flushPromises();
     expect(w.findAll("[data-testid='chat-message']")).toHaveLength(2);
-
-    // EventSource reconnected: the replay starts again from the first chunk.
-    src.open();
-    src.frame({ type: "user_text", session_id: "s", text: "hi" });
-    src.frame({ type: "text_delta", session_id: "s", text: "Hello there" });
-    await flushPromises();
-    expect(w.findAll("[data-testid='chat-message']")).toHaveLength(2);
-    expect(w.text()).toContain("Hello there");
+    expect(w.text()).toContain("Hello there more");
   });
 
   it("closes the old chat's stream when another chat opens", async () => {
@@ -1141,18 +1302,64 @@ describe("ChatPanel", () => {
     await flushPromises();
     expect(messagePosts()).toHaveLength(1);
     expect(w.get("[data-testid='chat-queued']").text()).toContain("next");
-    await w.get("[data-testid='chat-queue-resume']").trigger("click");
+    await w.get("[data-testid='chat-resume']").trigger("click");
     await vi.waitFor(() => expect(messagePosts()).toHaveLength(2));
     expect(textOf(messagePosts()[1]!)).toBe("next");
   });
 
-  it("pauses a prompt added after Stop and preserves the pause across panel remount", async () => {
+  it("drains the rest of the queue one by one after Resume from Stop", async () => {
     const w = await mountPanel();
     await send(w, "first");
     const id = useChatStore().activeChatId("p1")!;
+    for (const text of ["second", "third", "fourth"]) {
+      await w.get("[data-testid='chat-input']").setValue(text);
+      await w.get("[data-testid='chat-queue']").trigger("click");
+    }
     await w.get("[data-testid='chat-stop']").trigger("click");
+    finish(id, [{ type: "turn_end", session_id: "s", stop_reason: "cancelled" }]);
+    await flushPromises();
+    expect(messagePosts()).toHaveLength(1);
+    expect(w.get("[data-testid='chat-resume']").exists()).toBe(true);
+    await w.get("[data-testid='chat-resume']").trigger("click");
+    await vi.waitFor(() => expect(messagePosts()).toHaveLength(2));
+    expect(textOf(messagePosts()[1]!)).toBe("second");
+    finish(id, [{ type: "turn_end", session_id: "s", stop_reason: "end_turn" }]);
+    await vi.waitFor(() => expect(messagePosts()).toHaveLength(3));
+    expect(textOf(messagePosts()[2]!)).toBe("third");
+    finish(id, [{ type: "turn_end", session_id: "s", stop_reason: "end_turn" }]);
+    await vi.waitFor(() => expect(messagePosts()).toHaveLength(4));
+    expect(textOf(messagePosts()[3]!)).toBe("fourth");
+    expect(w.find("[data-testid='chat-queued']").exists()).toBe(false);
+  });
+
+  it("releases a paused queue when a new message is sent", async () => {
+    const w = await mountPanel();
+    await send(w, "first");
+    const id = useChatStore().activeChatId("p1")!;
+    await w.get("[data-testid='chat-input']").setValue("held");
+    await w.get("[data-testid='chat-queue']").trigger("click");
+    await w.get("[data-testid='chat-stop']").trigger("click");
+    finish(id, [{ type: "turn_end", session_id: "s", stop_reason: "cancelled" }]);
+    await flushPromises();
+    expect(messagePosts()).toHaveLength(1);
+    expect(w.get("[data-testid='chat-queued']").text()).toContain("held");
+    await w.get("[data-testid='chat-input']").setValue("fresh");
+    await w.get("[data-testid='chat-send']").trigger("click");
+    await flushPromises();
+    await vi.waitFor(() => expect(messagePosts()).toHaveLength(2));
+    expect(textOf(messagePosts()[1]!)).toBe("held");
+    finish(id, [{ type: "turn_end", session_id: "s", stop_reason: "end_turn" }]);
+    await vi.waitFor(() => expect(messagePosts()).toHaveLength(3));
+    expect(textOf(messagePosts()[2]!)).toBe("fresh");
+  });
+
+  it("preserves a held queue across panel remount until Resume", async () => {
+    const w = await mountPanel();
+    await send(w, "first");
+    const id = useChatStore().activeChatId("p1")!;
     await w.get("[data-testid='chat-input']").setValue("next");
     await w.get("[data-testid='chat-queue']").trigger("click");
+    await w.get("[data-testid='chat-stop']").trigger("click");
     finish(id, [{ type: "turn_end", session_id: "s", stop_reason: "cancelled" }]);
     await flushPromises();
     expect(messagePosts()).toHaveLength(1);
@@ -1161,8 +1368,20 @@ describe("ChatPanel", () => {
     await flushPromises();
     expect(messagePosts()).toHaveLength(1);
     expect(reopened.get("[data-testid='chat-queued']").text()).toContain("next");
-    await reopened.get("[data-testid='chat-queue-resume']").trigger("click");
+    await reopened.get("[data-testid='chat-resume']").trigger("click");
     await vi.waitFor(() => expect(messagePosts()).toHaveLength(2));
+  });
+
+  it("releases the hold when a new prompt is queued after Stop", async () => {
+    const w = await mountPanel();
+    await send(w, "first");
+    const id = useChatStore().activeChatId("p1")!;
+    await w.get("[data-testid='chat-stop']").trigger("click");
+    await w.get("[data-testid='chat-input']").setValue("next");
+    await w.get("[data-testid='chat-queue']").trigger("click");
+    finish(id, [{ type: "turn_end", session_id: "s", stop_reason: "cancelled" }]);
+    await vi.waitFor(() => expect(messagePosts()).toHaveLength(2));
+    expect(textOf(messagePosts()[1]!)).toBe("next");
   });
 
   it("keeps a failed queued prompt for retry", async () => {
@@ -1177,7 +1396,7 @@ describe("ChatPanel", () => {
     expect(messagePosts()).toHaveLength(2);
     expect(w.get("[data-testid='chat-queued']").text()).toContain("next");
     messageFailure = null;
-    await w.get("[data-testid='chat-queue-resume']").trigger("click");
+    await w.get("[data-testid='chat-resume']").trigger("click");
     await vi.waitFor(() => expect(messagePosts()).toHaveLength(3));
     expect(textOf(messagePosts()[2]!)).toBe("next");
   });
@@ -1676,7 +1895,12 @@ describe("ChatPanel", () => {
       };
       useChatStore().setActive("p1", "c1");
       const w = await mountPanel();
-      await vi.waitFor(() => expect(w.text()).toContain("/usr/local/bin/cursor-agent"));
+      // Normal chats keep the error as a setup card; the binary path stays out of the UI
+      // (sync chats drop the error entirely — see the test above).
+      await vi.waitFor(() => expect(w.find("[data-testid='assistant-error']").exists()).toBe(true));
+      expect(w.text()).toContain("Your assistant isn’t set up");
+      expect(w.text()).not.toContain("/usr/local/bin");
+      expect(w.text()).not.toContain("cursor-agent");
     });
 
     it("locks the composer with the stage copy while checking", async () => {

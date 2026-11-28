@@ -36,6 +36,20 @@ function mountComposer(autoApprove: boolean, locked: string | null = null) {
   });
 }
 
+describe("ChatComposer submit keys", () => {
+  it("submits on Cmd+Enter and Ctrl+Enter as well as Enter", async () => {
+    const w = mountComposer(false);
+    await w.setProps({ modelValue: "hi" });
+    const input = w.find("[data-testid='chat-input']");
+    await input.trigger("keydown", { key: "Enter", metaKey: true });
+    expect(w.emitted("submit")).toEqual([["hi"]]);
+    await input.trigger("keydown", { key: "Enter", ctrlKey: true });
+    expect(w.emitted("submit")).toHaveLength(2);
+    await input.trigger("keydown", { key: "Enter", shiftKey: true });
+    expect(w.emitted("submit")).toHaveLength(2);
+  });
+});
+
 describe("ChatComposer page context", () => {
   it("shows a badge for the current page context", () => {
     const w = mount(ChatComposer, {
@@ -352,5 +366,26 @@ describe("ChatComposer send and stop", () => {
     expect(stop.attributes("aria-label")).toBe("Stop");
     await stop.trigger("click");
     expect(w.emitted("stop")).toHaveLength(1);
+  });
+
+  it("offers Resume thread when the queue is held and the draft is empty", async () => {
+    const w = mount(ChatComposer, {
+      props: { ...base, modelValue: "", streaming: false, canResume: true },
+    });
+    const resume = w.get("[data-testid='chat-resume']");
+    expect(resume.attributes("aria-label")).toBe("Resume thread");
+    expect(w.find("[data-testid='chat-send']").exists()).toBe(false);
+    await resume.trigger("click");
+    expect(w.emitted("resume")).toHaveLength(1);
+    await w.find("[data-testid='chat-input']").trigger("keydown", { key: "Enter" });
+    expect(w.emitted("resume")).toHaveLength(2);
+  });
+
+  it("keeps Send when the queue is held but the draft has text", async () => {
+    const w = mount(ChatComposer, {
+      props: { ...base, modelValue: "hi", streaming: false, canResume: true },
+    });
+    expect(w.find("[data-testid='chat-resume']").exists()).toBe(false);
+    expect(w.get("[data-testid='chat-send']").exists()).toBe(true);
   });
 });
