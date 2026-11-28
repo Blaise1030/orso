@@ -5,6 +5,7 @@ import {
   type ChatHistory,
   type ChatSummary,
   type ContentCollection,
+  type ContentNavNode,
   type ContentEntrySummary,
   type ContentEntry,
   type ContentEntryUpdate,
@@ -208,8 +209,10 @@ export function createApi(
   const enc = encodeURIComponent;
 
   return {
+    listContentCatalog: (project: string) =>
+      json<{ collections: ContentCollection[]; nav?: ContentNavNode[] }>("GET", "/api/content/collections", { query: { project } }),
     listContentCollections: async (project: string): Promise<ContentCollection[]> =>
-      (await json<{collections: ContentCollection[]}>("GET", "/api/content/collections", {query:{project}})).collections,
+      (await json<{ collections: ContentCollection[]; nav?: ContentNavNode[] }>("GET", "/api/content/collections", { query: { project } })).collections,
     listContentEntries: async (project: string, collection: string): Promise<ContentEntrySummary[]> =>
       (await json<{entries: ContentEntrySummary[]}>("GET", "/api/content/entries", {query:{project,collection}})).entries,
     contentEntry: (project: string, collection: string, id: string) =>

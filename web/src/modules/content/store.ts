@@ -2,7 +2,7 @@ import { defineStore } from "pinia";
 import { computed, onScopeDispose, ref, shallowRef } from "vue";
 import { useDaemon } from "@/core/daemon";
 import { ApiError } from "@/core/api";
-import type { ContentCollection, ContentEntry, ContentEntrySummary, ContentImpact, ContentVersion, FieldDescriptor } from "@/core/types";
+import type { ContentCollection, ContentEntry, ContentEntrySummary, ContentImpact, ContentNavNode, ContentVersion, FieldDescriptor } from "@/core/types";
 import { errorMessage } from "@orso/utils";
 import { diffDraft, cloneValue } from "./draft";
 import { startingFields } from "./create";
@@ -34,6 +34,7 @@ export const useContentStore = defineStore("content", () => {
   const daemon = useDaemon();
   const projectId = ref("");
   const collections = ref<ContentCollection[]>([]);
+  const nav = ref<ContentNavNode[]>([]);
   const entries = ref<ContentEntrySummary[]>([]);
   const selectedCollection = ref<string | null>(null);
   const entry = ref<ContentEntry | null>(null);
@@ -162,7 +163,7 @@ export const useContentStore = defineStore("content", () => {
     switchedTo = null;
     targetBranch = null;
     referenceEntries.value = {};
-    projectId.value = id; selectedCollection.value = null; entry.value = null; lifecycle.value = null; entries.value = []; collections.value = [];
+    projectId.value = id; selectedCollection.value = null; entry.value = null; lifecycle.value = null; entries.value = []; collections.value = []; nav.value = [];
     draftSource.value = ""; draftFields.value = {}; draftBody.value = ""; changedOnDisk.value = false; clearSaveState();
     await refresh();
   }
@@ -193,11 +194,25 @@ export const useContentStore = defineStore("content", () => {
     const canRefreshEntry = !selectionPending && !lifecycle.value?.busy;
     loading.value = true; error.value = null;
     try {
-      const nextCollections = await daemon.api.listContentCollections(id);
+      const catalogApi = daemon.api as {
+        listContentCatalog?: (project: string) => Promise<{ collections: ContentCollection[]; nav?: ContentNavNode[] }>;
+        listContentCollections: (project: string) => Promise<ContentCollection[]>;
+      };
+      const catalog = catalogApi.listContentCatalog
+        ? await catalogApi.listContentCatalog(id)
+        : { collections: await catalogApi.listContentCollections(id), nav: undefined as ContentNavNode[] | undefined };
+      const nextCollections = catalog.collections;
       const nextEntries = name ? await daemon.api.listContentEntries(id, name) : [];
       if (version !== refreshRequest) return;
       // Hidden on purpose (`orso({ hide })`): not listed, and not reported as unsupported either.
       collections.value = nextCollections.filter(c => !c.hidden);
+      nav.value = catalog.nav?.length
+        ? catalog.nav
+        : collections.value.map(c => ({
+            name: c.name,
+            label: c.label,
+            type: c.singleton ? "file" as const : "collection" as const,
+          }));
       for (const target of Object.keys(referenceEntries.value)) void fetchReferenceEntries(target);
       // A refresh owns catalog loading; a user selection owns the detail view.
       if (selectionVersion !== selectionRequest) return;
@@ -478,5 +493,5 @@ export const useContentStore = defineStore("content", () => {
     daemon.onReconnected(scheduleRefresh),
   ];
   onScopeDispose(() => { suspend(); offs.forEach(off => off()); });
-  return { discard, suspend, referenceEntries, loadReferenceEntries, pendingImages, addImage, projectId, collections, entries, selectedCollection, entry, draftSource, draftFields, draftBody, richBody, setBody, restoreVersion, descriptor, readOnlyReason, saving, saveError, fieldErrors, conflict, needsChange, current, dirty, changedOnDisk, error, loading, open, refresh, refreshForBranch, selectCollection, selectEntry, canLeave, saveDraft, renameEntry, resumeSave, compare, reload, lifecycle, startLifecycle, cancelLifecycle, confirmLifecycle, creation, creating, startCreate, setCreateSlug, discardCreate, confirmCreate };
+  return { discard, suspend, referenceEntries, loadReferenceEntries, pendingImages, addImage, projectId, collections, nav, entries, selectedCollection, entry, draftSource, draftFields, draftBody, richBody, setBody, restoreVersion, descriptor, readOnlyReason, saving, saveError, fieldErrors, conflict, needsChange, current, dirty, changedOnDisk, error, loading, open, refresh, refreshForBranch, selectCollection, selectEntry, canLeave, saveDraft, renameEntry, resumeSave, compare, reload, lifecycle, startLifecycle, cancelLifecycle, confirmLifecycle, creation, creating, startCreate, setCreateSlug, discardCreate, confirmCreate };
 });

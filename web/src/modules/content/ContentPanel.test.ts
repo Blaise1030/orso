@@ -48,6 +48,46 @@ it("lists collections, then entries, then opens the editor", async () => {
  expect(w.find('[data-testid="content-collections"]').exists()).toBe(false);
  w.unmount();
 });
+it("sidebar renders nested group", async () => {
+ const posts = { name: "posts", kind: "markdown", editable: true, reason: null, label: "Posts" };
+ const w = await setup({
+  listContentCatalog: async () => ({
+   collections: [posts],
+   nav: [{ name: "blog", label: "Blog", type: "group", children: [{ name: "posts", label: "Posts", type: "collection" }] }],
+  }),
+  listContentCollections: async () => [posts],
+  listContentEntries: async () => [],
+ }); await flushPromises();
+ expect(w.get('[data-testid="content-nav-group"]').text()).toContain("Blog");
+ expect(w.get('[data-collection-name="posts"]').text()).toContain("Posts");
+ w.unmount();
+});
+it("clicking file leaf opens entry", async () => {
+ const about = { collection: "about", id: "about", path: "src/data/about.json", kind: "json", source: "{}", fields: { title: "About" }, branch: "main", hash: "h1" };
+ const blogCol = { name: "blog", kind: "markdown", editable: true, reason: null };
+ const w = await setup({
+  listContentCatalog: async () => ({
+   collections: [blogCol, { name: "about", kind: "json", singleton: "about", editable: true, reason: null }],
+   nav: [
+    { name: "blog", type: "collection" },
+    { name: "about", type: "file" },
+   ],
+  }),
+  listContentCollections: async () => [blogCol, { name: "about", kind: "json", singleton: "about", editable: true, reason: null }],
+  listContentEntries: async (_p: string, c: string) => (c === "about" ? [about] : [welcome, spring]),
+  contentEntry: async () => about,
+ }, "/p/p/content/blog"); await flushPromises();
+ expect(w.vm.$route.path).toBe("/p/p/content/blog");
+ await w.get('[data-collection-name="about"]').trigger("click"); await flushPromises();
+ expect(w.vm.$route.path).toBe("/p/p/content/about/about");
+ w.unmount();
+});
+it("missing nav falls back to flat collections list", async () => {
+ const w = await setup({ listContentCollections: async () => [blog] }); await flushPromises();
+ expect(w.get('[data-collection-name="blog"]').exists()).toBe(true);
+ expect(w.find('[data-testid="content-nav-group"]').exists()).toBe(false);
+ w.unmount();
+});
 it("selects the first collection when entering content with none chosen", async () => {
  const help = { ...blog, name: "helpDocs" };
  const w = await setup({ listContentCollections: async () => [help, blog] }); await flushPromises();

@@ -20,7 +20,7 @@ import { openInPreview } from "./openInPreview";
 import { useDaemon } from "@/core/daemon";
 import NewChangeDialog from "@/modules/changes/NewChangeDialog.vue";
 import { useChangesStore } from "@/modules/changes/store";
-import type { Change, ContentCollection } from "@/core/types";
+import type { Change, ContentCollection, ContentNavNode } from "@/core/types";
 import EntryList from "./EntryList.vue";
 import { entryActions, type EntryAction } from "./entryList";
 import { humanize } from "./labels";
@@ -106,9 +106,49 @@ const COLLECTIONS_PANEL: SplitterItem = { id: "content-collections", slot: "coll
 const EDITOR_PANEL: SplitterItem = { id: "content-editor", slot: "editor", order: 2, defaultSize: 80, minSize: 40 };
 /** The sidebar's filter; it matches the name the writer reads, not the raw collection id. */
 const collectionQuery = ref("");
-const filteredCollections = computed(() => {
+const validNames = computed(() => new Set(validCollections.value.map(c => c.name)));
+
+function filterNav(nodes: ContentNavNode[], q: string): ContentNavNode[] {
+  const out: ContentNavNode[] = [];
+  for (const n of nodes) {
+    if (n.type === "group") {
+      const children = filterNav(n.children ?? [], q);
+      if (children.length) out.push({ ...n, children });
+      continue;
+    }
+    if (!validNames.value.has(n.name)) continue;
+    const label = (n.label || humanize(n.name)).toLowerCase();
+    if (!q || label.includes(q)) out.push(n);
+  }
+  return out;
+}
+
+const filteredNav = computed(() => {
   const q = collectionQuery.value.trim().toLowerCase();
-  return q ? validCollections.value.filter(c => humanize(c.name).toLowerCase().includes(q)) : validCollections.value;
+  const source = store.nav.length
+    ? store.nav
+    : validCollections.value.map(c => ({
+        name: c.name,
+        label: c.label,
+        type: (c.singleton ? "file" : "collection") as ContentNavNode["type"],
+      }));
+  return filterNav(source, q);
+});
+
+/** Flat leaves for default selection (first navigable collection/file). */
+const filteredCollections = computed(() => {
+  const leaves: ContentCollection[] = [];
+  const walk = (nodes: ContentNavNode[]) => {
+    for (const n of nodes) {
+      if (n.type === "group") walk(n.children ?? []);
+      else {
+        const c = validCollections.value.find(x => x.name === n.name);
+        if (c) leaves.push(c);
+      }
+    }
+  };
+  walk(filteredNav.value);
+  return leaves;
 });
 const sidebarOpen = ref(true);
 const fieldsOpen = ref(true);
@@ -220,6 +260,11 @@ function openEntry(collection: string, id: string) {
 /** Opening a collection skips the one-row list a singleton would have. */
 function openCollection(c: ContentCollection) {
   void router.push(contentPath(props.projectId, c.name, c.singleton ?? undefined));
+}
+function openNavLeaf(node: ContentNavNode) {
+  const c = store.collections.find(x => x.name === node.name);
+  if (c) openCollection(c);
+  else void router.push(contentPath(props.projectId, node.name));
 }
 /** The row menu: the entry opens, shares, or deletes exactly as it did in the tree. */
 function rowActions(id: string): EntryAction[] {
@@ -346,26 +391,53 @@ function askAI(text: string) {
             />
           </UFormField>
           <ul data-testid="content-collections" aria-label="Collections" class="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-0.5">
-            <li v-for="c in filteredCollections" :key="c.name">
-              <UButton
-                type="button"
-                color="neutral"
-                variant="ghost"
-                active-color="primary"
-                active-variant="soft"
-                size="sm"
-                block
-                icon="i-hugeicons-folder-01"
-                :label="humanize(c.name)"
-                class="justify-start"
-                :active="store.selectedCollection === c.name"
-                :aria-current="store.selectedCollection === c.name ? 'page' : undefined"
-                data-testid="content-collection"
-                :data-collection-name="c.name"
-                @click="openCollection(c)"
-              />
-            </li>
-            <li v-if="!filteredCollections.length" class="text-dimmed px-3 py-2 text-xs" data-testid="content-collections-empty">No matches</li>
+            <template v-for="node in filteredNav" :key="node.name">
+              <li v-if="node.type === 'group'" class="mt-1">
+                <p class="text-dimmed px-2 py-1 text-xs font-medium" data-testid="content-nav-group">{{ node.label || humanize(node.name) }}</p>
+                <ul class="flex flex-col gap-1 pl-1">
+                  <li v-for="child in node.children ?? []" :key="child.name">
+                    <UButton
+                      v-if="child.type !== 'group'"
+                      type="button"
+                      color="neutral"
+                      variant="ghost"
+                      active-color="primary"
+                      active-variant="soft"
+                      size="sm"
+                      block
+                      :icon="child.type === 'file' ? 'i-hugeicons-file-01' : 'i-hugeicons-folder-01'"
+                      :label="child.label || humanize(child.name)"
+                      class="justify-start"
+                      :active="store.selectedCollection === child.name"
+                      :aria-current="store.selectedCollection === child.name ? 'page' : undefined"
+                      data-testid="content-collection"
+                      :data-collection-name="child.name"
+                      @click="openNavLeaf(child)"
+                    />
+                  </li>
+                </ul>
+              </li>
+              <li v-else>
+                <UButton
+                  type="button"
+                  color="neutral"
+                  variant="ghost"
+                  active-color="primary"
+                  active-variant="soft"
+                  size="sm"
+                  block
+                  :icon="node.type === 'file' ? 'i-hugeicons-file-01' : 'i-hugeicons-folder-01'"
+                  :label="node.label || humanize(node.name)"
+                  class="justify-start"
+                  :active="store.selectedCollection === node.name"
+                  :aria-current="store.selectedCollection === node.name ? 'page' : undefined"
+                  data-testid="content-collection"
+                  :data-collection-name="node.name"
+                  @click="openNavLeaf(node)"
+                />
+              </li>
+            </template>
+            <li v-if="!filteredNav.length" class="text-dimmed px-3 py-2 text-xs" data-testid="content-collections-empty">No matches</li>
           </ul>
         </nav>
       </template>
