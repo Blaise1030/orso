@@ -1,6 +1,6 @@
 # Content model in `orso.json` (structure, fields, list view)
 
-**Status:** draft design, awaiting review  
+**Status:** approved design, implementation plan in `docs/superpowers/plans/2026-11-29-orso-json-content.md`  
 **Date:** 2026-11-29  
 **Supersedes:** `docs/superpowers/specs/2026-11-28-content-list-view-design.md` (view on Astro `orso()` plugin)  
 **Scope:** `orso.json` / settings, daemon content catalog + list/validate/save, web EntryList + types. Astro plugin unchanged except that CMS catalog prefers `orso.json` when `content` is set. Additive compat for sites without `content`.
