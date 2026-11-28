@@ -1,8 +1,8 @@
 # Content list view: per-collection columns via `orso()` `view`
 
-**Status:** draft design, awaiting review  
+**Status:** superseded by `2026-11-29-orso-json-content-design.md`  
 **Date:** 2026-11-28  
-**Scope:** `packages/astro` (manifest), daemon content catalog + list API, `web` EntryList. Additive; sites without `view` keep today’s id-only list.
+**Scope:** (historical) `view` on Astro `orso()` plugin. Replaced by `orso.json` `content` as CMS-canonical config.
 
 ## Problem
 
