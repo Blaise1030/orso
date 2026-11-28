@@ -8,7 +8,31 @@ import { NetworkError } from "@/core/api";
 import type { RuntimeStatus, SetupProvider, SetupStatus } from "@/core/types";
 
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
+const hTerm = vi.hoisted(() => ({
+  run: vi.fn(),
+  emitExit: null as null | ((command: string, code: number | null) => void),
+}));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
+vi.mock("@/app/SetupTerminal.vue", async () => {
+  const { defineComponent, h, ref } = await import("vue");
+  return {
+    default: defineComponent({
+      name: "SetupTerminal",
+      props: { label: { type: String, default: null } },
+      setup(_, { expose, emit }) {
+        const state = ref<"idle" | "running" | "done" | "failed">("idle");
+        function run(command: string) {
+          hTerm.run(command);
+          state.value = "running";
+          emit("status", "running", `Running ${command}`);
+        }
+        hTerm.emitExit = (command, code) => emit("exit", command, code);
+        expose({ run, state });
+        return () => h("div", { "data-testid": "setup-terminal" });
+      },
+    }),
+  };
+});
 const toastMock = vi.hoisted(() => ({
   error: vi.fn(),
   warning: vi.fn(),
@@ -184,6 +208,42 @@ describe("onboarding step 1: assistant", () => {
     expect(guide.text()).toContain("curl -fsSL https://claude.ai/install.sh | bash");
     expect(guide.text()).toContain("claude auth login");
     expect(store.guides).toEqual(["claude"]);
+  });
+
+  it("runs a command only when its Run button is clicked, not when an assistant is picked", async () => {
+    const w = mountCheck({}, fresh());
+    await flushPromises();
+
+    await radio(w, "onboarding-provider-claude").trigger("click");
+    await flushPromises();
+    expect(hTerm.run).not.toHaveBeenCalled();
+
+    await testId(w, "assistant-guide-copy-install-claude-run").trigger("click");
+    await flushPromises();
+    expect(hTerm.run).toHaveBeenCalledTimes(1);
+    expect(hTerm.run).toHaveBeenCalledWith("curl -fsSL https://claude.ai/install.sh | bash");
+  });
+
+  it("does not start the sign-in command by itself when the install finishes", async () => {
+    let next = status({ providers: [freshProvider("opencode")] });
+    const setupStatus = vi.fn(async () => next);
+    const w = mountCheck({ setupStatus }, async () => next);
+    await flushPromises();
+
+    await testId(w, "assistant-guide-copy-install-opencode-run").trigger("click");
+    await flushPromises();
+    expect(hTerm.run).toHaveBeenCalledTimes(1);
+
+    // The daemon now sees OpenCode installed but signed out.
+    next = status({
+      providers: [provider("opencode", { freeModels: true, signedIn: false, chatReady: false })],
+    });
+    hTerm.emitExit?.("curl -fsSL https://opencode.ai/v2/install | bash", 0);
+    await flushPromises();
+
+    expect(testId(w, "assistant-guide-sign-in-opencode").text()).toContain("opencode auth login");
+    expect(hTerm.run).toHaveBeenCalledTimes(1);
+    expect(hTerm.run).not.toHaveBeenCalledWith("opencode auth login");
   });
 
   it("ticks off install for an installed, signed-out assistant and shows its sign-in command", async () => {

@@ -186,18 +186,13 @@ function hasDetails(row: AssistantRow): boolean {
   return row.phase === "ready" && row.version != null;
 }
 
-/** Picking an assistant that isn't ready starts its next step in the terminal. */
+/** Picking an assistant only shows its guide; a command runs only from its Run button. */
 function select(id: string) {
-  if (id === selectedId.value) return;
   selectedId.value = id;
-  void nextTick(() => {
-    const cmd = nextCommand.value;
-    if (cmd && terminal.value?.state !== "running") runCommand(cmd);
-  });
 }
 
-// The built-in terminal (steps 1 and 3): each guide's "Run" button and each
-// finished command feed it, so the user watches every step happen here.
+// The built-in terminal (steps 1 and 3): only a guide's "Run" button feeds
+// it, so the user watches the step they chose happen here.
 const terminal = ref<InstanceType<typeof SetupTerminal> | null>(null);
 const terminalLabel = ref<string | null>(null);
 
@@ -222,33 +217,12 @@ function runCommand(cmd: string) {
 
 provide(COMMAND_RUNNER, runCommand);
 
-/** What the current step still needs, as the command that does it; null when nothing. */
-const nextCommand = computed<string | null>(() => {
-  if (step.value === 1) {
-    const row = guideRow.value;
-    const guide = row ? installGuide(row.id) : null;
-    if (!row || !guide) return null;
-    const installed = row.phase === "ready" || row.phase === "updateAvailable";
-    if (!installed) return guide.install;
-    if (guide.signIn && row.provider.signedIn !== true) return guide.signIn;
-    return null;
-  }
-  if (step.value === 3) {
-    if (view.value?.git === false) return GH_COMMANDS.git;
-    if (view.value?.gh !== true) return GH_COMMANDS.install;
-    if (!githubSignedIn.value) return GH_COMMANDS.signIn;
-  }
-  return null;
-});
-
-/** A command finished: check what changed, then start the next step's command by itself. */
+/** A command finished: check what changed. The next command waits for its own Run button. */
 async function onTerminalExit(cmd: string, code: number | null) {
   if (code !== 0) return;
   markRan(cmd);
   await recheck();
   if (step.value === 3) await gh.loadSetup().catch(() => {});
-  const next = nextCommand.value;
-  if (next && next !== cmd) runCommand(next);
 }
 
 /** The terminal's run state and status line, shown in the form's footer. */

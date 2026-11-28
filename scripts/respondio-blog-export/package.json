@@ -1,0 +1,17 @@
+{
+  "name": "respondio-blog-export",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Download the respond.io blog into Markdown for migration testing.",
+  "scripts": {
+    "test": "node --test test.mjs",
+    "export": "node export.mjs"
+  },
+  "dependencies": {
+    "js-yaml": "^4.1.0",
+    "linkedom": "^0.18.12",
+    "turndown": "^7.2.0",
+    "turndown-plugin-gfm": "^1.0.2"
+  }
+}
