@@ -114,3 +114,45 @@ it("keeps the filter when the same collection reloads but clears it on a new col
   await w.setProps({ collection: { ...blog, name: "notes" } });
   expect((w.get('[data-testid="content-filter"]').element as HTMLInputElement).value).toBe("");
 });
+
+it("with view.fields renders column headers and cell text from values", () => {
+  const w = mountList({
+    collection: { ...blog, view: { fields: ["title", "date"] } },
+    entries: [{
+      collection: "blog",
+      id: "hello",
+      path: "src/content/blog/hello.md",
+      kind: "markdown",
+      values: { title: "Hello World", date: "2026-01-02" },
+    }],
+  });
+  const table = w.get('[data-testid="content-entry-table"]');
+  expect(table.text()).toContain("title");
+  expect(table.text()).toContain("date");
+  expect(table.text()).toContain("Hello World");
+  expect(w.get('[data-entry-id="hello"]').exists()).toBe(true);
+});
+
+it("without view still shows humanized id rows (no table)", () => {
+  const w = mountList();
+  expect(w.find('[data-testid="content-entry-table"]').exists()).toBe(false);
+  expect(w.findAll('[data-testid="content-entry"]').map(r => r.text().trim())).toEqual([
+    "Spring launch",
+    "Welcome",
+  ]);
+});
+
+it("clicking a table row emits open with id", async () => {
+  const w = mountList({
+    collection: { ...blog, view: { fields: ["title"] } },
+    entries: [{
+      collection: "blog",
+      id: "hello",
+      path: "src/content/blog/hello.md",
+      kind: "markdown",
+      values: { title: "Hello" },
+    }],
+  });
+  await w.get('[data-entry-id="hello"]').trigger("click");
+  expect(w.emitted("open")?.[0]).toEqual(["hello"]);
+});
