@@ -41,6 +41,20 @@ pub fn path(state_dir: &Path, project_id: &str, chat_id: &str) -> Option<PathBuf
     )
 }
 
+/// Chunks that must hit disk before the next line of UI can depend on them
+/// (boundaries). Everything else may wait in a durable batch.
+pub fn is_durable_immediate(chunk: &UiChunk) -> bool {
+    matches!(
+        chunk,
+        UiChunk::UserText { .. }
+            | UiChunk::Permission { .. }
+            | UiChunk::TurnEnd { .. }
+            | UiChunk::Error { .. }
+            | UiChunk::SyncStatus { .. }
+            | UiChunk::Checkpoint { .. }
+    )
+}
+
 /// Appends one chunk as a JSON line, creating the chats dir on first use.
 pub fn append(
     state_dir: &Path,
@@ -48,11 +62,37 @@ pub fn append(
     chat_id: &str,
     chunk: &UiChunk,
 ) -> std::io::Result<()> {
+    append_batch(state_dir, project_id, chat_id, std::slice::from_ref(chunk))
+}
+
+/// Appends many chunks as JSON lines under one lock and one open.
+pub fn append_batch(
+    state_dir: &Path,
+    project_id: &str,
+    chat_id: &str,
+    chunks: &[UiChunk],
+) -> std::io::Result<()> {
+    if chunks.is_empty() {
+        return Ok(());
+    }
     let Some(path) = path(state_dir, project_id, chat_id) else {
         return Err(invalid_id(project_id, chat_id));
     };
     let _guard = WRITE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    write_chunk(&path, chunk)
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)?;
+    for chunk in chunks {
+        let mut line = serde_json::to_string(chunk)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+        line.push('\n');
+        file.write_all(line.as_bytes())?;
+    }
+    Ok(())
 }
 
 fn invalid_id(project_id: &str, chat_id: &str) -> std::io::Error {

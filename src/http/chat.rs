@@ -11,7 +11,8 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use axum::body::Bytes;
-use axum::extract::{Path, State};
+use axum::extract::rejection::QueryRejection;
+use axum::extract::{Path, Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
@@ -21,7 +22,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use tokio::sync::broadcast;
 
-use crate::chat::chunk::{sse_frame, UiChunk};
+use crate::chat::chunk::{sse_frame, UiChunk, WiredChunk};
 use crate::chat::history::{self, RecordKind, SessionRecord, SyncPhase};
 use crate::chat::manager::ChatError;
 use crate::chat::models;
@@ -74,10 +75,17 @@ fn summary(state: &AppState, project: &str, record: &SessionRecord) -> Value {
 }
 
 fn chunk_event(chunk: &UiChunk) -> Event {
-    let framed = sse_frame(chunk);
+    sse_data_event(&sse_frame(chunk))
+}
+
+fn wired_chunk_event(wired: &WiredChunk) -> Event {
+    Event::default().data(wired.sse_data.as_ref())
+}
+
+fn sse_data_event(framed: &str) -> Event {
     let data = framed
         .strip_prefix("data: ")
-        .unwrap_or(&framed)
+        .unwrap_or(framed)
         .trim_end_matches('\n');
     Event::default().data(data)
 }
@@ -592,7 +600,7 @@ struct StreamState {
     project: String,
     chat: String,
     replay: VecDeque<UiChunk>,
-    rx: Option<broadcast::Receiver<UiChunk>>,
+    rx: Option<broadcast::Receiver<WiredChunk>>,
     seen: usize,
 }
 
@@ -611,25 +619,35 @@ fn stream_is_final(state: &AppState, project: &str, chat: &str) -> bool {
     }
 }
 
+#[derive(Debug, Default, Deserialize)]
+pub struct StreamQuery {
+    /// Skip this many leading replay chunks (reconnect cursor). Omitted = 0.
+    after: Option<usize>,
+}
+
 /// `GET /api/chat/{project}/{chat}/stream` — replay, then live chunks, until the client leaves.
 pub async fn stream_chat(
     State(state): State<AppState>,
     Path((project, chat)): Path<(String, String)>,
+    q: Result<Query<StreamQuery>, QueryRejection>,
 ) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>>>, ApiError> {
+    let after = crate::http::query_or_badreq(q)?.after.unwrap_or(0);
     project_cwd(&state, &project).await?;
     require_chat_id(&chat)?;
     require_record(&state, &project, &chat)?;
-    let (replay, rx) = match state.chats.subscribe(&project, &chat) {
+    let (full_replay, rx) = match state.chats.subscribe(&project, &chat) {
         Some(sub) => (sub.replay, Some(sub.rx)),
         None => (state.chats.history(&project, &chat), None),
     };
+    let skip = after.min(full_replay.len());
+    let replay: VecDeque<UiChunk> = full_replay.into_iter().skip(skip).collect();
     let stream_state = StreamState {
         st: state,
         project,
         chat,
-        replay: replay.into(),
+        replay,
         rx,
-        seen: 0,
+        seen: skip,
     };
     let stream = futures_util::stream::unfold(stream_state, |mut state| async move {
         loop {
@@ -639,9 +657,9 @@ pub async fn stream_chat(
             }
             match &mut state.rx {
                 Some(rx) => match rx.recv().await {
-                    Ok(chunk) => {
+                    Ok(wired) => {
                         state.seen += 1;
-                        return Some((Ok(chunk_event(&chunk)), state));
+                        return Some((Ok(wired_chunk_event(&wired)), state));
                     }
                     // R9: a lagged subscriber has missed chunks. End the
                     // stream; the client reconnects and replays history.
@@ -654,7 +672,26 @@ pub async fn stream_chat(
                     if stream_is_final(&state.st, &state.project, &state.chat) {
                         return None;
                     }
-                    tokio::time::sleep(Duration::from_millis(100)).await;
+                    // Register before re-checking so a Live publish between the
+                    // checks cannot be missed.
+                    let wake = state
+                        .st
+                        .chats
+                        .stream_notify(&state.project, &state.chat);
+                    let notified = wake.notified();
+                    if let Some(sub) = state.st.chats.subscribe(&state.project, &state.chat) {
+                        state.replay = sub.replay.into_iter().skip(state.seen).collect();
+                        state.rx = Some(sub.rx);
+                        continue;
+                    }
+                    if stream_is_final(&state.st, &state.project, &state.chat) {
+                        return None;
+                    }
+                    tokio::select! {
+                        _ = notified => {}
+                        // Safety: a missed notify must not hang the stream forever.
+                        _ = tokio::time::sleep(Duration::from_secs(15)) => {}
+                    }
                     if let Some(sub) = state.st.chats.subscribe(&state.project, &state.chat) {
                         state.replay = sub.replay.into_iter().skip(state.seen).collect();
                         state.rx = Some(sub.rx);

@@ -360,6 +360,71 @@ async fn chat_stream_replays_then_live() {
 }
 
 #[tokio::test]
+async fn stream_after_skips_replay_prefix() {
+    let env = env().await;
+    let id = create_chat(&env, None).await;
+    let (status, _) = call(
+        &env,
+        "POST",
+        &format!("/api/chat/{}/{id}/message", env.project),
+        Some(json!({ "text": "already-seen" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    wait_text(&env, &id, "fake reply: already-seen").await;
+
+    let (_, detail) = call(
+        &env,
+        "GET",
+        &format!("/api/chat/{}/{id}", env.project),
+        None,
+    )
+    .await;
+    let n = detail["chunks"].as_array().map(|a| a.len()).unwrap_or(0);
+    assert!(n > 0, "{detail}");
+
+    // Past-end cursor must not 4xx.
+    let past = app(&env)
+        .oneshot(req(
+            "GET",
+            &format!("/api/chat/{}/{id}/stream?after=999999", env.project),
+            None,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(past.status(), StatusCode::OK);
+    drop(past);
+
+    let res = app(&env)
+        .oneshot(req(
+            "GET",
+            &format!("/api/chat/{}/{id}/stream?after={n}", env.project),
+            None,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let mut body = res.into_body();
+    let mut buf = String::new();
+
+    let (status, _) = call(
+        &env,
+        "POST",
+        &format!("/api/chat/{}/{id}/message", env.project),
+        Some(json!({ "text": "fresh" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    read_until(&mut body, &mut buf, "fake reply: fresh").await;
+    assert!(
+        !buf.contains("already-seen"),
+        "after={n} must not replay the prior turn: {buf}"
+    );
+    drop(body);
+    env.state.chats.shutdown().await;
+}
+
+#[tokio::test]
 async fn a_terminal_sync_stream_ends() {
     let env = env().await;
     insert_sync(&env, "s-ended", SyncPhase::Ended);
