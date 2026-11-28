@@ -76,7 +76,8 @@ impl ProviderSource {
         matches!(self, Self::Builtin)
     }
 
-    fn as_str(self) -> &'static str {
+    /// Wire value for setup/chat JSON (`local` / `registry`).
+    pub fn as_wire(self) -> &'static str {
         match self {
             Self::Builtin => "builtin",
             Self::Local => "local",
@@ -355,7 +356,7 @@ fn provider_to_json(provider: &Provider) -> serde_json::Value {
         obj.insert("displayName".into(), name.clone().into());
     }
     if provider.source != ProviderSource::Builtin {
-        obj.insert("source".into(), provider.source.as_str().into());
+        obj.insert("source".into(), provider.source.as_wire().into());
     }
     if let Some(v) = &provider.registry_id {
         obj.insert("registryId".into(), v.clone().into());
@@ -378,6 +379,26 @@ fn provider_to_json(provider: &Provider) -> serde_json::Value {
     serde_json::Value::Object(obj)
 }
 
+/// Add or replace a provider entry in `agents.json` (merged with defaults on next load).
+pub fn upsert(path: &Path, entry: Provider) -> Result<Provider, ApiError> {
+    if entry.acp.is_empty() || entry.acp.first().is_some_and(|s| s.is_empty()) {
+        return Err(ApiError::badreq("acp must be a non-empty argv"));
+    }
+    reject_unpinned_acp(&entry.acp).map_err(ApiError::badreq)?;
+    let mut providers = if path.exists() {
+        load(Some(path))?
+    } else {
+        default_providers()
+    };
+    if let Some(existing) = providers.iter_mut().find(|p| p.id == entry.id) {
+        *existing = entry.clone();
+    } else {
+        providers.push(entry.clone());
+    }
+    save(path, &providers)?;
+    Ok(entry)
+}
+
 /// Add or replace a local ACP agent in `agents.json`.
 pub fn upsert_local(
     path: &Path,
@@ -386,35 +407,22 @@ pub fn upsert_local(
     acp: Vec<String>,
 ) -> Result<Provider, ApiError> {
     validate_user_id(id)?;
-    if acp.is_empty() || acp.first().is_some_and(|s| s.is_empty()) {
-        return Err(ApiError::badreq("acp must be a non-empty argv"));
-    }
-    reject_unpinned_acp(&acp).map_err(ApiError::badreq)?;
-    let mut providers = if path.exists() {
-        load(Some(path))?
-    } else {
-        default_providers()
-    };
-    let entry = Provider {
-        id: id.to_string(),
-        command: vec![acp[0].clone()],
-        acp: acp.clone(),
-        display_name: Some(display_name.to_string()),
-        source: ProviderSource::Local,
-        registry_id: None,
-        version: None,
-        license: None,
-        license_url: None,
-        repository: None,
-        accepted_license_at: None,
-    };
-    if let Some(existing) = providers.iter_mut().find(|p| p.id == id) {
-        *existing = entry.clone();
-    } else {
-        providers.push(entry.clone());
-    }
-    save(path, &providers)?;
-    Ok(entry)
+    upsert(
+        path,
+        Provider {
+            id: id.to_string(),
+            command: vec![acp.first().cloned().unwrap_or_default()],
+            acp,
+            display_name: Some(display_name.to_string()),
+            source: ProviderSource::Local,
+            registry_id: None,
+            version: None,
+            license: None,
+            license_url: None,
+            repository: None,
+            accepted_license_at: None,
+        },
+    )
 }
 
 /// Remove a user-added agent. Built-in ids are always rejected.
