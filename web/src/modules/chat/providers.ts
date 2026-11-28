@@ -50,8 +50,15 @@ export const useAgentProvidersStore = defineStore("agentProviders", () => {
     // Nothing known yet: the remembered pick, as before.
     if (!assistant.snapshot && !providers.value.length) return provider.value;
     const pick = provider.value;
-    if (pick && ready.value.includes(pick)) return pick;
-    if (pick && providers.value.some((p) => p.id === pick) && !assistant.snapshot) return pick;
+    // A custom / user-added assistant the daemon lists, picked on purpose:
+    // setup readiness may lag; keep the pick while the daemon still offers it.
+    if (
+      pick &&
+      !CHAT_PROVIDERS.includes(pick) &&
+      providers.value.some((p) => p.id === pick)
+    ) {
+      return pick;
+    }
     const ids = ready.value;
     if (!assistant.order && provider.value && ids.includes(provider.value)) return provider.value;
     return ids[0] ?? null;
