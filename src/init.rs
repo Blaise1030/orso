@@ -18,6 +18,24 @@ pub fn starter_orso_json() -> String {
     let value = json!({
         "install": DEFAULT_INSTALL,
         "dev": DEFAULT_DEV,
+        "content": [{
+            "name": "posts",
+            "label": "Posts",
+            "path": "src/content/posts",
+            "pattern": "*.md",
+            "kind": "markdown",
+            "fields": [
+                { "name": "title", "type": "string", "required": true },
+                { "name": "date", "type": "date" },
+                { "name": "body", "type": "rich-text" }
+            ],
+            "view": {
+                "fields": ["title", "date"],
+                "primary": "title",
+                "sort": ["date", "title"],
+                "default": { "sort": "date", "order": "desc" }
+            }
+        }]
     });
     format!(
         "{}\n",
@@ -171,6 +189,15 @@ mod tests {
         assert!(settings.contains("{host}"));
         assert!(msg.contains("orso()"));
         assert!(msg.contains(".agents/skills/frontend-design/"));
+    }
+
+    #[test]
+    fn starter_orso_json_includes_content_posts() {
+        let value: serde_json::Value =
+            serde_json::from_str(&starter_orso_json()).expect("valid json");
+        let posts = &value["content"][0];
+        assert_eq!(posts["name"], "posts");
+        assert_eq!(posts["view"]["fields"], json!(["title", "date"]));
     }
 
     #[test]

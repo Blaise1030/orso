@@ -179,6 +179,38 @@ plugin whose `configureServer` writes the manifest once. On `astro build`, the
 integration runs preview checks over the output directory (errors fail the build;
 warnings do not) and does not inject the dev preview bridge.
 
+## CMS catalog: `orso.json` `content` (preferred)
+
+The Orso daemon prefers a `content` array in the repo-root `orso.json` when it is
+present and non-empty. That config owns collection paths, editor fields, and list
+`view` (columns / sort / search). Example:
+
+```json
+{
+  "content": [
+    {
+      "name": "posts",
+      "path": "src/content/posts",
+      "pattern": "*.md",
+      "kind": "markdown",
+      "fields": [
+        { "name": "title", "type": "string", "required": true },
+        { "name": "date", "type": "date" }
+      ],
+      "view": {
+        "fields": ["title", "date"],
+        "primary": "title",
+        "default": { "sort": "date", "order": "desc" }
+      }
+    }
+  ]
+}
+```
+
+When `content` is omitted or `[]`, the daemon falls back to the Astro integration
+manifest below. Keep Astro `orsoGlob` loaders pointed at the same files for the site
+build; Zod schemas may lag the CMS config until codegen exists.
+
 ## Manifest
 
 The integration writes `.astro/orso-content.json` under the Astro project root (the file
