@@ -48,6 +48,9 @@ pub struct ContentEntrySummary {
     pub id: String,
     pub path: String,
     pub kind: String,
+    /// Projected field values for list `view` (dotted paths as keys).
+    #[serde(default, skip_serializing_if = "Map::is_empty")]
+    pub values: Map<String, Value>,
 }
 #[derive(Debug, Clone, Serialize)]
 pub struct ContentEntry {
@@ -317,6 +320,129 @@ pub(crate) async fn collection(root: &Path, name: &str) -> Result<ContentCollect
         .find(|c| c.name == name)
         .ok_or_else(|| ApiError::enoent("no such content collection"))
 }
+/// Paths to project for list summaries from a collection's `view`.
+fn view_paths(c: &ContentCollection) -> Vec<String> {
+    let Some(view) = c.view.as_ref() else {
+        return Vec::new();
+    };
+    let mut paths = Vec::new();
+    if let Some(fields) = view.get("fields").and_then(Value::as_array) {
+        for f in fields {
+            if let Some(s) = f.as_str() {
+                paths.push(s.to_string());
+            }
+        }
+    }
+    for key in ["primary", "sort", "search"] {
+        match view.get(key) {
+            Some(Value::String(s)) => paths.push(s.clone()),
+            Some(Value::Array(items)) => {
+                for item in items {
+                    if let Some(s) = item.as_str() {
+                        paths.push(s.to_string());
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    if let Some(default) = view.get("default") {
+        if let Some(s) = default.get("sort").and_then(Value::as_str) {
+            paths.push(s.to_string());
+        }
+        if let Some(s) = default.get("search").and_then(Value::as_str) {
+            paths.push(s.to_string());
+        }
+    }
+    paths.sort();
+    paths.dedup();
+    paths
+}
+
+pub(crate) fn project_values(fields: &Value, paths: &[String]) -> Map<String, Value> {
+    let mut out = Map::new();
+    for path in paths {
+        if let Some(v) = lookup_path(fields, path) {
+            out.insert(path.clone(), v);
+        }
+    }
+    out
+}
+
+fn lookup_path(root: &Value, path: &str) -> Option<Value> {
+    let mut cur = root;
+    for part in path.split('.') {
+        cur = cur.as_object()?.get(part)?;
+    }
+    Some(cur.clone())
+}
+
+type EntryCacheKey = (String, Option<(SystemTime, u64)>);
+type EntryCache = HashMap<PathBuf, (EntryCacheKey, Map<String, Value>)>;
+static ENTRY_VALUES: LazyLock<Mutex<EntryCache>> = LazyLock::new(Default::default);
+
+/// Drop cached list projections for `rel` (repo-relative) or the whole project when `rel` is None.
+pub fn invalidate_entry_values(project_root: &Path, rel: Option<&str>) {
+    let mut cache = ENTRY_VALUES.lock().unwrap_or_else(|p| p.into_inner());
+    if let Some(rel) = rel {
+        cache.remove(&project_root.join(rel));
+    } else {
+        cache.retain(|k, _| !k.starts_with(project_root));
+    }
+}
+
+fn cached_values(
+    project_root: &Path,
+    rel: &str,
+    kind: &str,
+    paths: &[String],
+) -> Map<String, Value> {
+    if paths.is_empty() {
+        return Map::new();
+    }
+    let abs = project_root.join(rel);
+    let stamp = std::fs::symlink_metadata(&abs)
+        .and_then(|m| Ok((m.modified()?, m.len())))
+        .ok();
+    let key = (kind.to_string(), stamp);
+    {
+        let cache = ENTRY_VALUES.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some((k, values)) = cache.get(&abs) {
+            if *k == key {
+                return values.clone();
+            }
+        }
+    }
+    let Ok(bytes) = std::fs::read(&abs) else {
+        return Map::new();
+    };
+    let Ok(source) = String::from_utf8(bytes) else {
+        return Map::new();
+    };
+    let entry = build_entry(
+        String::new(),
+        String::new(),
+        rel.to_string(),
+        kind,
+        source,
+        String::new(),
+    );
+    // Invalid / empty parse → empty values (still list the row).
+    let values = if entry.fields.is_null()
+        || (kind == "json" && entry.fields.as_object().is_none())
+        || (kind == "yaml" && entry.fields.as_object().is_none())
+    {
+        Map::new()
+    } else {
+        project_values(&entry.fields, paths)
+    };
+    ENTRY_VALUES
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .insert(abs, (key, values.clone()));
+    values
+}
+
 pub(crate) async fn entries(
     root: &Path,
     c: &ContentCollection,
@@ -326,6 +452,7 @@ pub(crate) async fn entries(
     }
     let base = c.loader["base"].as_str().unwrap();
     let pattern = c.loader["pattern"].as_str().unwrap();
+    let paths = view_paths(c);
     let tree = match fs::tree(root, base).await {
         Ok(v) => v,
         Err(e) if e.code == crate::error::ErrorCode::Enoent => return Ok(vec![]),
@@ -341,15 +468,19 @@ pub(crate) async fn entries(
                     e.name == pattern
                 }
         })
-        .map(|e| ContentEntrySummary {
-            collection: c.name.clone(),
-            id: Path::new(&e.name)
-                .file_stem()
-                .unwrap()
-                .to_string_lossy()
-                .into_owned(),
-            path: e.path,
-            kind: c.kind.clone(),
+        .map(|e| {
+            let values = cached_values(root, &e.path, &c.kind, &paths);
+            ContentEntrySummary {
+                collection: c.name.clone(),
+                id: Path::new(&e.name)
+                    .file_stem()
+                    .unwrap()
+                    .to_string_lossy()
+                    .into_owned(),
+                path: e.path,
+                kind: c.kind.clone(),
+                values,
+            }
         })
         .collect())
 }
@@ -401,13 +532,16 @@ pub(crate) fn build_entry(
     source: String,
     branch: String,
 ) -> ContentEntry {
-    let (fields, body) = if kind == "json" {
-        (
+    let (fields, body) = match kind {
+        "json" => (
             serde_json::from_str(&source).unwrap_or(Value::Null),
             String::new(),
-        )
-    } else {
-        parse_frontmatter(&source)
+        ),
+        "yaml" => (
+            serde_yaml::from_str(&source).unwrap_or(Value::Null),
+            String::new(),
+        ),
+        _ => parse_frontmatter(&source),
     };
     ContentEntry {
         collection,

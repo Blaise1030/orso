@@ -523,3 +523,103 @@ async fn yaml_kind_is_supported() {
     assert_eq!(json["supportedForEditing"], true);
     assert!(collections[0].editable);
 }
+
+#[tokio::test]
+async fn summary_values_from_markdown_frontmatter() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{
+          "content": [{
+            "name": "posts",
+            "path": "src/content/posts",
+            "pattern": "*.md",
+            "kind": "markdown",
+            "view": { "fields": ["title", "date"] }
+          }]
+        }"#,
+    );
+    write(
+        &root.join("src/content/posts/hello.md"),
+        "---\ntitle: Hello\ndate: 2026-01-02\n---\nBody\n",
+    );
+    git_init(root);
+    let entries = list_entries(root, "posts").await.unwrap();
+    assert_eq!(entries.len(), 1);
+    let values = serde_json::to_value(&entries[0].values).unwrap();
+    assert_eq!(values["title"], "Hello");
+    assert_eq!(values["date"], "2026-01-02");
+}
+
+#[tokio::test]
+async fn summary_values_dotted_path() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{
+          "content": [{
+            "name": "posts",
+            "path": "src/content/posts",
+            "pattern": "*.md",
+            "kind": "markdown",
+            "view": { "fields": ["author.name"] }
+          }]
+        }"#,
+    );
+    write(
+        &root.join("src/content/posts/hello.md"),
+        "---\nauthor:\n  name: Ada\n---\nBody\n",
+    );
+    git_init(root);
+    let entries = list_entries(root, "posts").await.unwrap();
+    assert_eq!(entries[0].values.get("author.name"), Some(&json!("Ada")));
+}
+
+#[tokio::test]
+async fn summary_values_empty_on_bad_file() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{
+          "content": [{
+            "name": "data",
+            "path": "src/data",
+            "pattern": "*.json",
+            "kind": "json",
+            "view": { "fields": ["title"] }
+          }]
+        }"#,
+    );
+    write(&root.join("src/data/good.json"), r#"{"title":"ok"}"#);
+    write(&root.join("src/data/bad.json"), "{not json");
+    git_init(root);
+    let mut entries = list_entries(root, "data").await.unwrap();
+    entries.sort_by(|a, b| a.id.cmp(&b.id));
+    assert_eq!(entries.len(), 2);
+    let bad = entries.iter().find(|e| e.id == "bad").unwrap();
+    let good = entries.iter().find(|e| e.id == "good").unwrap();
+    assert!(bad.values.is_empty());
+    assert_eq!(good.values.get("title"), Some(&json!("ok")));
+}
+
+#[tokio::test]
+async fn yaml_build_entry_fields() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{"content":[{"name":"authors","path":"src/data","pattern":"*.yml","kind":"yaml"}]}"#,
+    );
+    write(&root.join("src/data/ada.yml"), "key: value\n");
+    git_init(root);
+    let entry = read_entry(root, "authors", "ada").await.unwrap();
+    assert_eq!(entry.fields["key"], "value");
+    assert_eq!(entry.body, "");
+}

@@ -676,6 +676,8 @@ pub async fn rename_entry(
     };
     emit_paths(state, &request.project, &root, &paths);
     m::emit_checkpoint(state, &request.project, checkpoint);
+    catalog::invalidate_entry_values(&root, Some(&old_rel));
+    catalog::invalidate_entry_values(&root, Some(&new_rel));
     Ok(catalog::build_entry(
         c.name,
         slug.into(),
@@ -772,5 +774,6 @@ pub async fn delete_entry(state: &AppState, request: DeleteEntry) -> Result<(), 
     }
     emit_paths(state, &request.project, &root, &paths);
     m::emit_checkpoint(state, &request.project, checkpoint);
+    catalog::invalidate_entry_values(&root, Some(&rel));
     Ok(())
 }

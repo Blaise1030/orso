@@ -264,6 +264,13 @@ fn render(kind: &str, fields: &Map<String, Value>, body: &str) -> Result<String,
             serde_json::to_string_pretty(fields).map_err(|e| ApiError::badreq(e.to_string()))?;
         return Ok(format!("{text}\n"));
     }
+    if kind == "yaml" {
+        if !body.is_empty() {
+            return Err(ApiError::badreq("YAML entries have no body"));
+        }
+        let text = serde_yaml::to_string(fields).map_err(|e| ApiError::badreq(e.to_string()))?;
+        return Ok(text);
+    }
     // JSON flow values are valid YAML and keep strings quoted, so YAML 1.1 parsers
     // (e.g. Astro's) never reinterpret values such as dates.
     let mut yaml = String::new();
@@ -511,6 +518,7 @@ pub async fn save_entry(state: &AppState, request: SaveEntry) -> Result<SavedEnt
         );
     }
     emit_checkpoint(state, &request.project, checkpoint);
+    catalog::invalidate_entry_values(&root, Some(&rel));
     Ok(SavedEntry {
         entry: catalog::build_entry(c.name, id, rel, &c.kind, source, branch),
         images: prepared.as_ref().map(|p| p.saved()).unwrap_or_default(),
