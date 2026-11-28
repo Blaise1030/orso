@@ -1,0 +1,169 @@
+Can we reference the pages CMS implementation of the settings.yml so the content listing view can be customized, meaning the table and all
+
+---
+
+1. Is better
+
+---
+
+2
+
+---
+
+Other file formats as well. yml. json and markdown
+
+---
+
+A
+
+---
+
+Actually what dos the orso integration does now ?
+
+---
+
+Without the dameon thinks will still work right ?
+
+---
+
+Without the dorso integration, the preview highliting should still work right ?
+
+---
+
+Can it be injected without oros.json ?
+
+---
+
+Can it be injected without orso plugin
+
+---
+
+Nevermind now, please put the view configurator into the orso plugin
+
+---
+
+ok
+
+---
+
+ok
+
+---
+
+ok
+
+---
+
+Seems like having the orso plugin is a liability because the updates are hard to be distrubuted
+
+---
+
+The content structure,view  and all should be configurable in orso.json
+
+---
+
+Yes
+
+---
+
+Yes in orso.json
+
+---
+
+What do you suggest ?
+
+---
+
+Would we be able to support other frameworks ? Like NextJS...
+
+---
+
+Would we be able to support other frameworks ? Like NextJS... , 11ty ....
+
+---
+
+Okay sounds good, let's do this
+
+---
+
+A
+
+---
+
+Sounds good
+
+---
+
+Looks good,
+
+---
+
+Looks good
+
+---
+
+Ok go ahead
+
+---
+
+Native
+
+---
+
+1
+
+---
+
+[Image #1] Seems like there is no where to configure the content
+
+---
+
+COntinue
+
+---
+
+Can you reference how pages cms create a dynamic form that parses yaml, json, md into a dynamic form, since orso.json is a json, then we just add the form editing directly there
+
+---
+
+3
+
+---
+
+2
+
+---
+
+2
+
+---
+
+3
+
+---
+
+A, but we will roll out to the content editor module
+
+---
+
+ok
+
+---
+
+ok
+
+---
+
+ok
+
+---
+
+ok
+
+---
+
+ok
+
+---
+
+2
