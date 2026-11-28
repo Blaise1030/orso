@@ -652,3 +652,165 @@ async fn without_a_ready_preview_collections_are_read_only_and_saves_write_nothi
     assert_eq!(head(&e.dir), base);
     assert_eq!(git_cli(&e.dir, &["status", "--porcelain"]), "");
 }
+
+fn write_file(path: &Path, contents: &str) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, contents).unwrap();
+}
+
+/// Project with `orso.json` `content` and no preview server.
+async fn settings_env() -> Env {
+    let tmp = tempfile::tempdir().unwrap();
+    let state = AppState::with_scaffold_install(
+        Config {
+            port: 0,
+            origin: None,
+            projects_dir: tmp.path().to_path_buf(),
+            no_auth: true,
+            token: None,
+            agents_config: None,
+            ..Default::default()
+        },
+        false,
+    );
+    let info = state.projects.create("Site").await.unwrap();
+    let dir = tmp.path().join(&info.id);
+    write_file(&dir.join("astro.config.mjs"), "export default {}\n");
+    write_file(
+        &dir.join("orso.json"),
+        r#"{
+          "content": [{
+            "name": "posts",
+            "path": "src/content/posts",
+            "pattern": "*.md",
+            "kind": "markdown",
+            "fields": [
+              { "name": "title", "type": "string", "required": true },
+              { "name": "date", "type": "date" }
+            ],
+            "view": { "fields": ["title", "date"] }
+          }]
+        }"#,
+    );
+    write_file(
+        &dir.join("src/content/posts/hello.md"),
+        "---\ntitle: Hello\ndate: 2026-01-01\n---\nBody\n",
+    );
+    git_cli(&dir, &["add", "-A"]);
+    git_cli(&dir, &["commit", "-m", "seed", "--allow-empty"]);
+    changes::create(&dir, "Edit content").await.unwrap();
+    Env {
+        app: http::router(state.clone()),
+        _tmp: tmp,
+        state,
+        id: info.id,
+        dir,
+    }
+}
+
+#[tokio::test]
+async fn save_settings_backed_without_preview() {
+    let e = settings_env().await;
+    let branch = git_cli(&e.dir, &["branch", "--show-current"]);
+    let (s, v) = call(
+        &e.app,
+        "POST",
+        "/api/content/entry",
+        Some(json!({
+            "project": e.id,
+            "collection": "posts",
+            "slug": "fresh",
+            "branch": branch,
+            "fields": { "title": "Fresh", "date": "2026-02-01" },
+            "body": "Hi\n"
+        })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(e.dir.join("src/content/posts/fresh.md").exists());
+    let entry = read(&e, "posts", "hello").await;
+    let (s, v) = call(
+        &e.app,
+        "PUT",
+        "/api/content/entry",
+        Some(json!({
+            "project": e.id,
+            "collection": "posts",
+            "id": "hello",
+            "branch": branch,
+            "hash": entry["hash"],
+            "fields": { "title": "Updated" }
+        })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let text = std::fs::read_to_string(e.dir.join("src/content/posts/hello.md")).unwrap();
+    assert!(text.contains("title: \"Updated\"") || text.contains("title: Updated"), "{text}");
+}
+
+#[tokio::test]
+async fn save_settings_backed_requires_title() {
+    let e = settings_env().await;
+    let branch = git_cli(&e.dir, &["branch", "--show-current"]);
+    let (s, v) = call(
+        &e.app,
+        "POST",
+        "/api/content/entry",
+        Some(json!({
+            "project": e.id,
+            "collection": "posts",
+            "slug": "missing-title",
+            "branch": branch,
+            "fields": { "date": "2026-02-01" },
+            "body": "Hi\n"
+        })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(v["error"]["reason"], "invalid_schema");
+    assert!(!e.dir.join("src/content/posts/missing-title.md").exists());
+}
+
+#[tokio::test]
+async fn save_manifest_backed_still_needs_preview() {
+    // No preview process at all (fake_devserver NeedsSetup in this environment).
+    let tmp = tempfile::tempdir().unwrap();
+    let state = AppState::with_scaffold_install(
+        Config {
+            port: 0,
+            origin: None,
+            projects_dir: tmp.path().to_path_buf(),
+            no_auth: true,
+            token: None,
+            agents_config: None,
+            ..Default::default()
+        },
+        false,
+    );
+    let info = state.projects.create("Site").await.unwrap();
+    let dir = tmp.path().join(&info.id);
+    write_file(&dir.join("astro.config.mjs"), "export default {}\n");
+    common::write_content_manifest(&dir, "");
+    common::seed_fixture_content(&dir, "");
+    git_cli(&dir, &["add", "-A"]);
+    git_cli(&dir, &["commit", "-m", "seed", "--allow-empty"]);
+    changes::create(&dir, "Edit content").await.unwrap();
+    let app = http::router(state.clone());
+    let e = Env {
+        app,
+        _tmp: tmp,
+        state,
+        id: info.id,
+        dir,
+    };
+    let branch = git_cli(&e.dir, &["branch", "--show-current"]);
+    let (s, v) = call(
+        &e.app,
+        "POST",
+        "/api/content/entry",
+        Some(post(&e, &branch, "blog", "no-preview", post_fields(), "")),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_GATEWAY, "{v}");
+    assert_eq!(v["error"]["message"], integration::PREVIEW_SAVE_REASON);
+}

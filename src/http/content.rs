@@ -25,7 +25,10 @@ pub async fn collections(
     let root = project_dir(&state, &q.project).await?;
     let mut collections = catalog::list_collections(&root).await?;
     if state.content_endpoint(&q.project).await?.is_none() {
-        for c in collections.iter_mut().filter(|c| c.editable) {
+        for c in collections
+            .iter_mut()
+            .filter(|c| c.editable && !c.from_settings)
+        {
             c.editable = false;
             c.reason = Some(PREVIEW_REASON.into());
         }

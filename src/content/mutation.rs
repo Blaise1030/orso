@@ -254,6 +254,62 @@ pub(crate) fn write_atomic(target: &Path, bytes: &[u8], mode: u32) -> Result<(),
     result.map_err(ApiError::from)
 }
 
+/// Merge, validate, and render without `/__orso` for `orso.json`-backed collections.
+fn save_local(
+    c: &catalog::ContentCollection,
+    target: &Path,
+    created: bool,
+    id: &str,
+    fields: Map<String, Value>,
+    body: Option<String>,
+    unset: &[String],
+) -> Result<(Option<String>, u32, String), ApiError> {
+    let _ = id;
+    if created {
+        let mut merged = fields;
+        for key in unset {
+            merged.remove(key);
+        }
+        super::validate::validate_fields(&c.fields, &merged)?;
+        let source = render(&c.kind, &merged, body.as_deref().unwrap_or(""))?;
+        return Ok((None, 0o644, source));
+    }
+    let old = read_current(target)?;
+    // Hash checked by caller via SaveTarget — re-read request isn't available here;
+    // caller already compared when using the patch path. For local path, compare here
+    // only after we get hash from outside — see save_entry match below.
+    let mode = std::fs::metadata(target)?.permissions().mode() & 0o7777;
+    let parsed = catalog::build_entry(
+        c.name.clone(),
+        String::new(),
+        String::new(),
+        &c.kind,
+        old.clone(),
+        String::new(),
+    );
+    let mut merged = match &parsed.fields {
+        Value::Object(map) => map.clone(),
+        _ => Map::new(),
+    };
+    for (k, v) in fields {
+        merged.insert(k, v);
+    }
+    for key in unset {
+        merged.remove(key);
+    }
+    super::validate::validate_fields(&c.fields, &merged)?;
+    let next_body = if c.kind == "json" || c.kind == "yaml" {
+        ""
+    } else {
+        body.as_deref().unwrap_or(parsed.body.as_str())
+    };
+    let source = render(&c.kind, &merged, next_body)?;
+    if source == old {
+        return Ok((Some(old.clone()), mode, old));
+    }
+    Ok((Some(old), mode, source))
+}
+
 /// Initial source for a new entry; the endpoint validates exactly these bytes.
 fn render(kind: &str, fields: &Map<String, Value>, body: &str) -> Result<String, ApiError> {
     if kind == "json" {
@@ -372,8 +428,14 @@ pub async fn save_entry(state: &AppState, request: SaveEntry) -> Result<SavedEnt
     images::cleanup_orphans(&root);
     let branch = require_content_change(&root, &request.branch).await?;
     let c = editable_collection(&root, &request.collection).await?;
-    if request.body.is_some() && c.kind == "json" && request.body.as_deref() != Some("") {
-        return Err(ApiError::badreq("JSON entries have no body"));
+    if request.body.is_some()
+        && (c.kind == "json" || c.kind == "yaml")
+        && request.body.as_deref() != Some("")
+    {
+        return Err(ApiError::badreq(format!(
+            "{} entries have no body",
+            c.kind.to_uppercase()
+        )));
     }
 
     let (id, created) = match &request.target {
@@ -394,10 +456,6 @@ pub async fn save_entry(state: &AppState, request: SaveEntry) -> Result<SavedEnt
     if created && std::fs::symlink_metadata(&target).is_ok() {
         return Err(duplicate_slug(&c, &id));
     }
-    let endpoint = state
-        .content_endpoint(&request.project)
-        .await?
-        .ok_or_else(|| ApiError::devserver(PREVIEW_SAVE_REASON))?;
     // Validate and stage attached images, turning their tokens into relative paths.
     let (mut fields, mut body) = (request.fields, request.body);
     let prepared = images::prepare(
@@ -410,38 +468,63 @@ pub async fn save_entry(state: &AppState, request: SaveEntry) -> Result<SavedEnt
         &mut body,
     )?;
 
-    let (old, mode, source) = if created {
-        let mut fields = fields.clone();
-        for key in &request.unset {
-            fields.remove(key);
+    let (old, mode, source) = if c.from_settings {
+        if !created {
+            let SaveTarget::Update { hash, .. } = &request.target else {
+                unreachable!()
+            };
+            let current = read_current(&target)?;
+            if &catalog::hash(&current) != hash {
+                return Err(stale());
+            }
         }
-        let initial = render(&c.kind, &fields, body.as_deref().unwrap_or(""))?;
-        let source =
-            integration::patch(&endpoint, &c.name, &initial, &Map::new(), &[], None).await?;
-        (None, 0o644, source)
-    } else {
-        let SaveTarget::Update { hash, .. } = &request.target else {
-            unreachable!()
-        };
-        let old = read_current(&target)?;
-        if &catalog::hash(&old) != hash {
-            return Err(stale());
-        }
-        let mode = std::fs::metadata(&target)?.permissions().mode() & 0o7777;
-        let body = if c.kind == "json" {
-            None
-        } else {
-            body.as_deref()
-        };
-        let source =
-            integration::patch(&endpoint, &c.name, &old, &fields, &request.unset, body).await?;
-        if source == old {
+        let (old, mode, source) =
+            save_local(&c, &target, created, &id, fields, body, &request.unset)?;
+        if !created && old.as_ref() == Some(&source) {
             return Ok(SavedEntry {
-                entry: catalog::build_entry(c.name, id, rel, &c.kind, old, branch),
+                entry: catalog::build_entry(c.name, id, rel, &c.kind, source, branch),
                 images: BTreeMap::new(),
             });
         }
-        (Some(old), mode, source)
+        (old, mode, source)
+    } else {
+        let endpoint = state
+            .content_endpoint(&request.project)
+            .await?
+            .ok_or_else(|| ApiError::devserver(PREVIEW_SAVE_REASON))?;
+        if created {
+            let mut fields = fields.clone();
+            for key in &request.unset {
+                fields.remove(key);
+            }
+            let initial = render(&c.kind, &fields, body.as_deref().unwrap_or(""))?;
+            let source =
+                integration::patch(&endpoint, &c.name, &initial, &Map::new(), &[], None).await?;
+            (None, 0o644, source)
+        } else {
+            let SaveTarget::Update { hash, .. } = &request.target else {
+                unreachable!()
+            };
+            let old = read_current(&target)?;
+            if &catalog::hash(&old) != hash {
+                return Err(stale());
+            }
+            let mode = std::fs::metadata(&target)?.permissions().mode() & 0o7777;
+            let body = if c.kind == "json" || c.kind == "yaml" {
+                None
+            } else {
+                body.as_deref()
+            };
+            let source =
+                integration::patch(&endpoint, &c.name, &old, &fields, &request.unset, body).await?;
+            if source == old {
+                return Ok(SavedEntry {
+                    entry: catalog::build_entry(c.name, id, rel, &c.kind, old, branch),
+                    images: BTreeMap::new(),
+                });
+            }
+            (Some(old), mode, source)
+        }
     };
 
     // Every reference in the saved entry must name an existing entry of its target.
