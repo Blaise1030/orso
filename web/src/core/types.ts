@@ -729,6 +729,13 @@ export interface GithubRepo {
   pushedAt: string | null;
 }
 
+export interface ContentNavNode {
+  name: string;
+  label?: string;
+  type: "group" | "collection" | "file";
+  children?: ContentNavNode[];
+}
+
 export interface ContentCollection {
   name: string;
   label?: string;

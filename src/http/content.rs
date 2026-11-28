@@ -23,7 +23,7 @@ pub async fn collections(
 ) -> Result<Json<Value>, ApiError> {
     let q = query_or_badreq(q)?;
     let root = project_dir(&state, &q.project).await?;
-    let mut collections = catalog::list_collections(&root).await?;
+    let (mut collections, nav) = catalog::list_catalog(&root).await?;
     if state.content_endpoint(&q.project).await?.is_none() {
         for c in collections
             .iter_mut()
@@ -33,7 +33,7 @@ pub async fn collections(
             c.reason = Some(PREVIEW_REASON.into());
         }
     }
-    Ok(Json(json!({ "collections": collections })))
+    Ok(Json(json!({ "collections": collections, "nav": nav })))
 }
 pub async fn entries(
     State(state): State<AppState>,

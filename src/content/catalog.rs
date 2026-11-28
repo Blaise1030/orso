@@ -11,6 +11,18 @@ use std::sync::{LazyLock, Mutex};
 use std::time::SystemTime;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContentNavNode {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(rename = "type")]
+    pub node_type: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub children: Option<Vec<ContentNavNode>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ContentCollection {
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -370,7 +382,7 @@ fn finish(mut collections: Vec<ContentCollection>) -> Vec<ContentCollection> {
 /// Site prefix plus the manifest's mtime and length; the length catches rewrites within
 /// the filesystem's mtime granularity.
 type CatalogKey = (String, Option<(SystemTime, u64)>);
-type CatalogCache = HashMap<PathBuf, (CatalogKey, Vec<ContentCollection>)>;
+type CatalogCache = HashMap<PathBuf, (CatalogKey, (Vec<ContentCollection>, Vec<ContentNavNode>))>;
 static CATALOG: LazyLock<Mutex<CatalogCache>> = LazyLock::new(Default::default);
 /// Load project settings for the catalog. A present non-empty `content` that fails validation
 /// surfaces as an error (never silently falls back to the Astro manifest).
@@ -412,14 +424,49 @@ fn settings_for_catalog(project_root: &Path) -> Result<crate::settings::ProjectS
     }
 }
 
-/// The catalog with field descriptors from `orso.json` `content` when non-empty, else the
-/// Astro integration manifest. Cached per project until the settings/manifest stamp changes.
-pub async fn list_collections(project_root: &Path) -> Result<Vec<ContentCollection>, ApiError> {
+fn nav_from_settings(nodes: &[ContentNode]) -> Vec<ContentNavNode> {
+    nodes
+        .iter()
+        .map(|n| {
+            let children = if n.node_type == "group" {
+                Some(nav_from_settings(n.content.as_deref().unwrap_or(&[])))
+            } else {
+                None
+            };
+            ContentNavNode {
+                name: n.name.clone(),
+                label: n.label.clone(),
+                node_type: n.node_type.clone(),
+                children,
+            }
+        })
+        .collect()
+}
+
+fn nav_from_collections(collections: &[ContentCollection]) -> Vec<ContentNavNode> {
+    collections
+        .iter()
+        .map(|c| ContentNavNode {
+            name: c.name.clone(),
+            label: c.label.clone(),
+            node_type: if c.singleton.is_some() {
+                "file".into()
+            } else {
+                "collection".into()
+            },
+            children: None,
+        })
+        .collect()
+}
+
+/// Collections plus sidebar nav. Prefer this over [`list_collections`] when the UI needs groups.
+pub async fn list_catalog(
+    project_root: &Path,
+) -> Result<(Vec<ContentCollection>, Vec<ContentNavNode>), ApiError> {
     let settings = settings_for_catalog(project_root)?;
     let prefix = settings.site_prefix();
     let site = settings.site_dir(project_root);
     let from_settings = !settings.content.is_empty();
-    // symlink_metadata: replacing the config source with a link also changes the key.
     let stamp_path = if from_settings {
         project_root.join(crate::settings::SETTINGS_FILE)
     } else {
@@ -434,23 +481,36 @@ pub async fn list_collections(project_root: &Path) -> Result<Vec<ContentCollecti
         .unwrap_or_else(|p| p.into_inner())
         .get(project_root)
         .filter(|(k, _)| *k == key)
-        .map(|(_, collections)| collections.clone());
-    if let Some(collections) = cached {
-        return Ok(collections);
+        .map(|(_, (collections, nav))| (collections.clone(), nav.clone()));
+    if let Some(pair) = cached {
+        return Ok(pair);
     }
-    let collections = if from_settings {
+    let (collections, nav) = if from_settings {
         let built = collections_from_settings(&settings, &prefix).map_err(|message| {
             ApiError::badreq(format!("orso.json: {message}")).with_reason("invalid_settings")
         })?;
-        finish(built)
+        let collections = finish(built);
+        let nav = nav_from_settings(&settings.content);
+        (collections, nav)
     } else {
-        finish(manifest(&site, &prefix).await)
+        let collections = finish(manifest(&site, &prefix).await);
+        let nav = nav_from_collections(&collections);
+        (collections, nav)
     };
     CATALOG
         .lock()
         .unwrap_or_else(|p| p.into_inner())
-        .insert(project_root.to_path_buf(), (key, collections.clone()));
-    Ok(collections)
+        .insert(
+            project_root.to_path_buf(),
+            (key, (collections.clone(), nav.clone())),
+        );
+    Ok((collections, nav))
+}
+
+/// The catalog with field descriptors from `orso.json` `content` when non-empty, else the
+/// Astro integration manifest. Cached per project until the settings/manifest stamp changes.
+pub async fn list_collections(project_root: &Path) -> Result<Vec<ContentCollection>, ApiError> {
+    Ok(list_catalog(project_root).await?.0)
 }
 pub(crate) async fn collection(root: &Path, name: &str) -> Result<ContentCollection, ApiError> {
     list_collections(root)

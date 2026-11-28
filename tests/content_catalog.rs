@@ -1,6 +1,6 @@
 mod common;
 
-use orso::content::catalog::{list_collections, list_entries, read_entry};
+use orso::content::catalog::{list_catalog, list_collections, list_entries, read_entry};
 use serde_json::{json, Value};
 use std::path::Path;
 
@@ -519,13 +519,12 @@ async fn empty_content_array_uses_manifest() {
         )],
     );
     git_init(root);
-    let names: Vec<_> = list_collections(root)
-        .await
-        .unwrap()
-        .into_iter()
-        .map(|c| c.name)
-        .collect();
+    let (collections, nav) = list_catalog(root).await.unwrap();
+    let names: Vec<_> = collections.into_iter().map(|c| c.name).collect();
     assert_eq!(names, vec!["blog"]);
+    assert_eq!(nav.len(), 1);
+    assert_eq!(nav[0].name, "blog");
+    assert_eq!(nav[0].node_type, "collection");
 }
 
 #[tokio::test]
@@ -764,6 +763,84 @@ async fn descriptor_omits_hidden_fields() {
     let props = collections[0].fields["properties"].as_object().unwrap();
     assert!(props.contains_key("title"));
     assert!(!props.contains_key("internal"));
+}
+
+#[tokio::test]
+async fn catalog_flattens_group_children() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{
+          "content": [{
+            "name": "blog",
+            "type": "group",
+            "content": [
+              { "name": "posts", "type": "collection", "path": "src/content/posts", "pattern": "*.md", "kind": "markdown" },
+              { "name": "notes", "type": "collection", "path": "src/content/notes", "pattern": "*.md", "kind": "markdown" }
+            ]
+          }]
+        }"#,
+    );
+    git_init(root);
+    let names: Vec<_> = list_collections(root)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|c| c.name)
+        .collect();
+    assert_eq!(names, vec!["posts", "notes"]);
+}
+
+#[tokio::test]
+async fn catalog_file_is_singleton() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{"content":[{"name":"about","type":"file","path":"src/data/about.json","kind":"json"}]}"#,
+    );
+    git_init(root);
+    let c = &list_collections(root).await.unwrap()[0];
+    assert_eq!(c.singleton.as_deref(), Some("about"));
+    assert_eq!(c.loader["base"], "src/data");
+    assert_eq!(c.loader["pattern"], "about.json");
+}
+
+#[tokio::test]
+async fn catalog_nav_preserves_groups() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{
+          "content": [{
+            "name": "blog",
+            "label": "Blog",
+            "type": "group",
+            "content": [
+              { "name": "posts", "type": "collection", "path": "src/content/posts", "pattern": "*.md" },
+              { "name": "about", "type": "file", "path": "src/data/about.json" }
+            ]
+          }]
+        }"#,
+    );
+    git_init(root);
+    let (_collections, nav) = list_catalog(root).await.unwrap();
+    assert_eq!(nav.len(), 1);
+    assert_eq!(nav[0].name, "blog");
+    assert_eq!(nav[0].node_type, "group");
+    assert_eq!(nav[0].label.as_deref(), Some("Blog"));
+    let children = nav[0].children.as_ref().unwrap();
+    assert_eq!(children.len(), 2);
+    assert_eq!(children[0].name, "posts");
+    assert_eq!(children[0].node_type, "collection");
+    assert!(children[0].children.is_none());
+    assert_eq!(children[1].name, "about");
+    assert_eq!(children[1].node_type, "file");
 }
 
 #[tokio::test]
