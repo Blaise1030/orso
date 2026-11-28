@@ -1,0 +1,47 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M8H3NNQMXZT01KDKGPTX0JVV",
+  "session_id": "2029b35b-feb5-49f6-b084-703a684bd2d9",
+  "strategy": "manual-commit",
+  "created_at": "2026-11-28T12:56:51.428914Z",
+  "branch": "main",
+  "checkpoints_count": 6,
+  "save_step_count": 1,
+  "files_touched": [
+    "web/src/index.css",
+    "web/src/modules/chat/ChatComposer.test.ts",
+    "web/src/modules/chat/ChatComposer.vue",
+    "web/src/modules/chat/ChatMessage.test.ts",
+    "web/src/modules/chat/ChatMessage.vue",
+    "web/src/modules/chat/ChatPanel.test.ts",
+    "web/src/modules/chat/ChatPanel.vue",
+    "web/src/modules/chat/ChatTranscript.test.ts",
+    "web/src/modules/chat/parts.test.ts",
+    "web/src/modules/chat/parts.ts",
+    "web/src/modules/chat/store.test.ts",
+    "web/src/modules/chat/store.ts",
+    "web/src/modules/chat/stream.test.ts",
+    "web/src/modules/chat/stream.ts"
+  ],
+  "agent": "Cursor",
+  "model": "default",
+  "turn_id": "3276eee86b38",
+  "compact_transcript_start": 0,
+  "redaction": {
+    "replacements": 0,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 6
+  }
+}
