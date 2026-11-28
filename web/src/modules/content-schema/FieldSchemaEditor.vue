@@ -52,7 +52,7 @@ function remove(index: number) {
             :model-value="asField(raw).component ? 'component' : (asField(raw).type ?? 'string')"
             :items="[...FIELD_TYPES, { label: 'component', value: 'component' }]"
             class="w-full"
-            @update:model-value="(v: string) => patch(index, v === 'component' ? { type: undefined, component: asField(raw).component || 'seo' } : { type: v, component: undefined })"
+            @update:model-value="(v: string) => patch(index, v === 'component' ? { type: undefined, component: asField(raw).component || '' } : { type: v, component: undefined })"
           />
         </UFormField>
       </div>

@@ -192,15 +192,11 @@ function nodeType(n: ContentNode) {
 
         <div v-if="selectedNode" class="grid gap-3">
           <div class="flex flex-wrap gap-2">
-            <UButton
-              v-if="nodeType(selectedNode) === 'group'"
-              type="button"
-              size="xs"
-              color="neutral"
-              variant="outline"
-              label="Add child collection"
-              @click="addChildToSelected('collection')"
-            />
+            <template v-if="nodeType(selectedNode) === 'group'">
+              <UButton type="button" size="xs" color="neutral" variant="outline" label="Add child collection" data-testid="schema-add-child-collection" @click="addChildToSelected('collection')" />
+              <UButton type="button" size="xs" color="neutral" variant="outline" label="Add child file" data-testid="schema-add-child-file" @click="addChildToSelected('file')" />
+              <UButton type="button" size="xs" color="neutral" variant="outline" label="Add child group" data-testid="schema-add-child-group" @click="addChildToSelected('group')" />
+            </template>
             <UButton type="button" size="xs" color="error" variant="ghost" label="Remove" @click="removeSelected" />
           </div>
           <UFormField label="Name" size="sm">
@@ -236,7 +232,10 @@ function nodeType(n: ContentNode) {
             </template>
           </template>
         </div>
-        <p v-else class="text-muted text-sm">Select a node or add a collection to start.</p>
+        <div v-else class="grid gap-2">
+          <p class="text-muted text-sm">No collections in <code>orso.json</code> yet. Add one to replace the Astro manifest catalog after Save.</p>
+          <UButton type="button" size="sm" color="primary" variant="soft" label="Add first collection" data-testid="schema-empty-cta" @click="addRoot('collection')" />
+        </div>
       </div>
     </template>
 

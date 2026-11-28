@@ -22,6 +22,7 @@ import NewChangeDialog from "@/modules/changes/NewChangeDialog.vue";
 import { useChangesStore } from "@/modules/changes/store";
 import type { Change, ContentCollection, ContentNavNode } from "@/core/types";
 import EntryList from "./EntryList.vue";
+import ContentNavNodes from "./ContentNavNodes.vue";
 import { entryActions, type EntryAction } from "./entryList";
 import { humanize } from "./labels";
 import FrontmatterForm from "./FrontmatterForm.vue";
@@ -112,8 +113,10 @@ function filterNav(nodes: ContentNavNode[], q: string): ContentNavNode[] {
   const out: ContentNavNode[] = [];
   for (const n of nodes) {
     if (n.type === "group") {
-      const children = filterNav(n.children ?? [], q);
+      const rawChildren = n.children ?? [];
+      const children = filterNav(rawChildren, q);
       if (children.length) out.push({ ...n, children });
+      else if (!q && rawChildren.length === 0) out.push({ ...n, children: [] });
       continue;
     }
     if (!validNames.value.has(n.name)) continue;
@@ -390,55 +393,14 @@ function askAI(text: string) {
               aria-label="Filter collections"
             />
           </UFormField>
-          <ul data-testid="content-collections" aria-label="Collections" class="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-0.5">
-            <template v-for="node in filteredNav" :key="node.name">
-              <li v-if="node.type === 'group'" class="mt-1">
-                <p class="text-dimmed px-2 py-1 text-xs font-medium" data-testid="content-nav-group">{{ node.label || humanize(node.name) }}</p>
-                <ul class="flex flex-col gap-1 pl-1">
-                  <li v-for="child in node.children ?? []" :key="child.name">
-                    <UButton
-                      v-if="child.type !== 'group'"
-                      type="button"
-                      color="neutral"
-                      variant="ghost"
-                      active-color="primary"
-                      active-variant="soft"
-                      size="sm"
-                      block
-                      :icon="child.type === 'file' ? 'i-hugeicons-file-01' : 'i-hugeicons-folder-01'"
-                      :label="child.label || humanize(child.name)"
-                      class="justify-start"
-                      :active="store.selectedCollection === child.name"
-                      :aria-current="store.selectedCollection === child.name ? 'page' : undefined"
-                      data-testid="content-collection"
-                      :data-collection-name="child.name"
-                      @click="openNavLeaf(child)"
-                    />
-                  </li>
-                </ul>
-              </li>
-              <li v-else>
-                <UButton
-                  type="button"
-                  color="neutral"
-                  variant="ghost"
-                  active-color="primary"
-                  active-variant="soft"
-                  size="sm"
-                  block
-                  :icon="node.type === 'file' ? 'i-hugeicons-file-01' : 'i-hugeicons-folder-01'"
-                  :label="node.label || humanize(node.name)"
-                  class="justify-start"
-                  :active="store.selectedCollection === node.name"
-                  :aria-current="store.selectedCollection === node.name ? 'page' : undefined"
-                  data-testid="content-collection"
-                  :data-collection-name="node.name"
-                  @click="openNavLeaf(node)"
-                />
-              </li>
-            </template>
-            <li v-if="!filteredNav.length" class="text-dimmed px-3 py-2 text-xs" data-testid="content-collections-empty">No matches</li>
-          </ul>
+          <div data-testid="content-collections" aria-label="Collections" class="min-h-0 flex-1 overflow-y-auto p-0.5">
+            <ContentNavNodes
+              :nodes="filteredNav"
+              :selected="store.selectedCollection"
+              @open="openNavLeaf"
+            />
+            <p v-if="!filteredNav.length" class="text-dimmed px-3 py-2 text-xs" data-testid="content-collections-empty">No matches</p>
+          </div>
         </nav>
       </template>
       <template #resize-handle>

@@ -844,6 +844,21 @@ async fn catalog_nav_preserves_groups() {
 }
 
 #[tokio::test]
+async fn unknown_field_type_stays_editable() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{"content":[{"name":"posts","path":"src/content/posts","pattern":"*.md","kind":"markdown","fields":[{"name":"title","type":"string"},{"name":"weird","type":"uuid"}]}]}"#,
+    );
+    git_init(root);
+    let c = &list_collections(root).await.unwrap()[0];
+    assert_eq!(c.fields["properties"]["weird"]["type"], "unsupported");
+    assert!(c.editable, "unknown optional/unsupported fields must not lock the collection");
+}
+
+#[tokio::test]
 async fn descriptor_missing_component_errors() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();

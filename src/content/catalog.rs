@@ -143,6 +143,14 @@ pub(crate) fn fields_to_descriptor(
     fields: &Value,
     components: &Map<String, Value>,
 ) -> Result<Value, String> {
+    fields_to_descriptor_inner(fields, components, &mut Vec::new())
+}
+
+fn fields_to_descriptor_inner(
+    fields: &Value,
+    components: &Map<String, Value>,
+    stack: &mut Vec<String>,
+) -> Result<Value, String> {
     let mut properties = Map::new();
     let Some(arr) = fields.as_array() else {
         return Ok(json!({ "type": "object", "required": true, "properties": {} }));
@@ -160,24 +168,30 @@ pub(crate) fn fields_to_descriptor(
         if obj.get("hidden").and_then(Value::as_bool) == Some(true) {
             continue;
         }
-        let desc = field_authoring_to_descriptor(obj, components)?;
+        let desc = field_authoring_to_descriptor_inner(obj, components, stack)?;
         properties.insert(name.into(), desc);
     }
     Ok(json!({ "type": "object", "required": true, "properties": Value::Object(properties) }))
 }
 
-fn field_authoring_to_descriptor(
+fn field_authoring_to_descriptor_inner(
     obj: &Map<String, Value>,
     components: &Map<String, Value>,
+    stack: &mut Vec<String>,
 ) -> Result<Value, String> {
     if let Some(comp) = obj.get("component").and_then(Value::as_str) {
+        if stack.iter().any(|s| s == comp) {
+            return Err(format!("component cycle involving {comp:?}"));
+        }
         let def = components.get(comp).ok_or_else(|| {
             format!("unknown component {comp:?}")
         })?;
         let Some(def_obj) = def.as_object() else {
             return Err(format!("component {comp:?} must be an object"));
         };
-        let mut desc = field_authoring_to_descriptor(def_obj, components)?;
+        stack.push(comp.to_string());
+        let mut desc = field_authoring_to_descriptor_inner(def_obj, components, stack)?;
+        stack.pop();
         if let Some(label) = obj.get("label") {
             if let Some(m) = desc.as_object_mut() {
                 m.insert("label".into(), label.clone());
@@ -194,9 +208,10 @@ fn field_authoring_to_descriptor(
     let required = obj.get("required").and_then(Value::as_bool).unwrap_or(true);
 
     if !KNOWN_FIELD_TYPES.contains(&raw_type) {
+        // Keep the collection editable; the entry form shows this field read-only.
         return Ok(json!({
             "type": "unsupported",
-            "required": required,
+            "required": false,
             "reason": format!("unknown field type {raw_type:?}")
         }));
     }
@@ -220,14 +235,14 @@ fn field_authoring_to_descriptor(
         if let Some(items_obj) = items.as_object() {
             desc.insert(
                 "items".into(),
-                field_authoring_to_descriptor(items_obj, components)?,
+                field_authoring_to_descriptor_inner(items_obj, components, stack)?,
             );
         } else {
             desc.insert("items".into(), items.clone());
         }
     }
     if let Some(nested_fields) = obj.get("fields") {
-        let nested = fields_to_descriptor(nested_fields, components)?;
+        let nested = fields_to_descriptor_inner(nested_fields, components, stack)?;
         if let Some(props) = nested.get("properties") {
             desc.insert("properties".into(), props.clone());
         }

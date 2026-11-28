@@ -350,8 +350,8 @@ pub fn validate(project: &Path, raw: &Map<String, Value>) -> Result<ProjectSetti
         None => Some(defaults.dev.clone()),
     };
 
-    let content = content_of(raw, &mut errors);
     let components = components_of(raw, &mut errors);
+    let content = content_of(raw, &components, &mut errors);
 
     if !errors.is_empty() {
         return Err(errors);
@@ -393,7 +393,11 @@ fn components_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> Map<Stri
 
 /// Parse and validate `content` from raw `orso.json`. On error, inserts `"content"` into `errors`
 /// and returns an empty vec (caller must check `errors`).
-fn content_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> Vec<ContentNode> {
+fn content_of(
+    raw: &Map<String, Value>,
+    components: &Map<String, Value>,
+    errors: &mut FieldErrors,
+) -> Vec<ContentNode> {
     let Some(value) = raw.get("content") else {
         return Vec::new();
     };
@@ -405,12 +409,13 @@ fn content_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> Vec<Content
         return Vec::new();
     }
     let mut names = BTreeMap::<String, ()>::new();
-    parse_content_nodes(items, &mut names, errors)
+    parse_content_nodes(items, &mut names, components, errors)
 }
 
 fn parse_content_nodes(
     items: &[Value],
     names: &mut BTreeMap<String, ()>,
+    components: &Map<String, Value>,
     errors: &mut FieldErrors,
 ) -> Vec<ContentNode> {
     let mut out = Vec::with_capacity(items.len());
@@ -465,7 +470,7 @@ fn parse_content_nodes(
             }
             let children = match obj.get("content") {
                 None => Vec::new(),
-                Some(Value::Array(arr)) => parse_content_nodes(arr, names, errors),
+                Some(Value::Array(arr)) => parse_content_nodes(arr, names, components, errors),
                 Some(_) => {
                     errors.insert(
                         "content".into(),
@@ -540,7 +545,7 @@ fn parse_content_nodes(
             }
         }
         if let Some(fields) = obj.get("fields") {
-            if let Err(msg) = validate_fields_array(&name, fields) {
+            if let Err(msg) = validate_fields_array(&name, fields, components, &mut Vec::new()) {
                 errors.insert("content".into(), msg);
                 return Vec::new();
             }
@@ -556,7 +561,12 @@ fn parse_content_nodes(
     out
 }
 
-fn validate_fields_array(owner: &str, fields: &Value) -> Result<(), String> {
+fn validate_fields_array(
+    owner: &str,
+    fields: &Value,
+    components: &Map<String, Value>,
+    stack: &mut Vec<String>,
+) -> Result<(), String> {
     let Some(arr) = fields.as_array() else {
         return Err(format!("{owner:?} fields must be an array"));
     };
@@ -583,8 +593,26 @@ fn validate_fields_array(owner: &str, fields: &Value) -> Result<(), String> {
                 "{owner:?}: rich-text is only allowed on the body field"
             ));
         }
+        if let Some(comp) = f.get("component").and_then(Value::as_str) {
+            if stack.iter().any(|s| s == comp) {
+                return Err(format!(
+                    "{owner:?}: component cycle involving {comp:?}"
+                ));
+            }
+            let def = components.get(comp).ok_or_else(|| {
+                format!("{owner:?}: unknown component {comp:?}")
+            })?;
+            let Some(def_obj) = def.as_object() else {
+                return Err(format!("component {comp:?} must be an object"));
+            };
+            stack.push(comp.to_string());
+            if let Some(nested) = def_obj.get("fields") {
+                validate_fields_array(owner, nested, components, stack)?;
+            }
+            stack.pop();
+        }
         if let Some(nested) = f.get("fields") {
-            validate_fields_array(owner, nested)?;
+            validate_fields_array(owner, nested, components, stack)?;
         }
     }
     Ok(())
@@ -1480,5 +1508,41 @@ mod tests {
         write_astro(tmp.path(), "astro.config.mjs");
         let err = validate(tmp.path(), &map).unwrap_err();
         assert!(err.contains_key("content"), "{err:?}");
+    }
+
+    #[test]
+    fn content_rejects_missing_component_ref() {
+        let raw = serde_json::json!({
+            "content": [{
+                "name": "posts",
+                "path": "src/content/posts",
+                "fields": [{ "name": "seo", "component": "missing" }]
+            }]
+        });
+        let Value::Object(map) = raw else { panic!() };
+        let tmp = tempfile::tempdir().unwrap();
+        write_astro(tmp.path(), "astro.config.mjs");
+        let err = validate(tmp.path(), &map).unwrap_err();
+        assert!(err.get("content").is_some_and(|m| m.contains("missing")), "{err:?}");
+    }
+
+    #[test]
+    fn content_rejects_component_cycle() {
+        let raw = serde_json::json!({
+            "components": {
+                "a": { "type": "object", "fields": [{ "name": "b", "component": "b" }] },
+                "b": { "type": "object", "fields": [{ "name": "a", "component": "a" }] }
+            },
+            "content": [{
+                "name": "posts",
+                "path": "src/content/posts",
+                "fields": [{ "name": "x", "component": "a" }]
+            }]
+        });
+        let Value::Object(map) = raw else { panic!() };
+        let tmp = tempfile::tempdir().unwrap();
+        write_astro(tmp.path(), "astro.config.mjs");
+        let err = validate(tmp.path(), &map).unwrap_err();
+        assert!(err.contains_key("content") || err.contains_key("components"), "{err:?}");
     }
 }

@@ -88,6 +88,36 @@ it("missing nav falls back to flat collections list", async () => {
  expect(w.find('[data-testid="content-nav-group"]').exists()).toBe(false);
  w.unmount();
 });
+it("empty group still appears in the sidebar", async () => {
+ const w = await setup({
+  listContentCatalog: async () => ({
+   collections: [blog],
+   nav: [
+    { name: "empty", label: "Empty", type: "group", children: [] },
+    { name: "blog", type: "collection" },
+   ],
+  }),
+  listContentCollections: async () => [blog],
+ }); await flushPromises();
+ expect(w.get('[data-testid="content-nav-group"]').text()).toContain("Empty");
+ w.unmount();
+});
+it("nested group leaves are reachable", async () => {
+ const notes = { name: "notes", kind: "markdown", editable: true, reason: null, label: "Notes" };
+ const w = await setup({
+  listContentCatalog: async () => ({
+   collections: [notes],
+   nav: [{
+    name: "outer", label: "Outer", type: "group",
+    children: [{ name: "inner", label: "Inner", type: "group", children: [{ name: "notes", label: "Notes", type: "collection" }] }],
+   }],
+  }),
+  listContentCollections: async () => [notes],
+  listContentEntries: async () => [],
+ }); await flushPromises();
+ expect(w.get('[data-collection-name="notes"]').exists()).toBe(true);
+ w.unmount();
+});
 it("selects the first collection when entering content with none chosen", async () => {
  const help = { ...blog, name: "helpDocs" };
  const w = await setup({ listContentCollections: async () => [help, blog] }); await flushPromises();
