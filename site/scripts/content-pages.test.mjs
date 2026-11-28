@@ -51,7 +51,7 @@ test("built sample blog categories link their posts", () => {
   assert.match(html(root, "blog/introducing-orso"), /href="\/blog\/categories\/announcements\/"/);
   // Desktop TOC rail sticks under the header; grid stretch (no items-start) gives sticky room.
   const post = html(root, "blog/introducing-orso");
-  assert.match(post, /class="[^"]*lg:sticky[^"]*lg:top-header[^"]*"[^>]*data-toc/);
+  assert.match(post, /class="[^"]*lg:sticky[^"]*lg:top-header[^"]*lg:pt-gutter[^"]*"[^>]*data-toc/);
   assert.doesNotMatch(post, /lg:grid-cols-\[[^\]]+\][^"]*lg:items-start/);
   // The search palette island points at its section's index.
   assert.match(html(root, "blog"), /bundlePath&quot;:\[0,&quot;\/pagefind-blog\/&quot;\]/);
