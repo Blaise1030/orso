@@ -616,6 +616,33 @@ export interface SetupProvider {
   freeModels?: boolean;
   /** Why chat is not ready, in plain language. */
   reason?: string | null;
+  /** How the assistant was added; omitted for built-ins. */
+  source?: "builtin" | "local" | "registry";
+  /** Registry license/terms URL when the agent was added from the ACP Registry. */
+  licenseUrl?: string | null;
+}
+
+/** One agent from `GET /api/setup/acp-registry`. */
+export interface AcpRegistryAgent {
+  id: string;
+  name: string;
+  description: string;
+  version: string;
+  license?: string | null;
+  licenseUrl?: string | null;
+  repository?: string | null;
+  platforms: string[];
+}
+
+/** One row from `GET /api/chat/providers`. */
+export interface ChatProviderInfo {
+  id: string;
+  command: string[];
+  acp: string[];
+  displayName?: string;
+  source?: string;
+  licenseUrl?: string;
+  version?: string;
 }
 
 /** `GET /api/setup/status`: which prerequisites this machine has. */
