@@ -1,0 +1,42 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M8GXZDT4PZWQ597WDZ2D946X",
+  "session_id": "868c5f36-69de-4e8e-ace2-49336053d192",
+  "strategy": "manual-commit",
+  "created_at": "2026-11-28T11:17:25.22917Z",
+  "branch": "main",
+  "checkpoints_count": 3,
+  "save_step_count": 1,
+  "files_touched": [
+    "scripts/respondio-blog-export/lib.mjs",
+    "scripts/respondio-blog-export/test.mjs"
+  ],
+  "agent": "Cursor",
+  "model": "default",
+  "turn_id": "34835e4a8575",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 72426,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 157440,
+    "output_tokens": 4584,
+    "api_call_count": 3
+  },
+  "redaction": {
+    "replacements": 0,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 3
+  }
+}

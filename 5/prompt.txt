@@ -1,0 +1,9 @@
+What value does crowdin provides that a normal ai agent can't do with translation ?
+
+---
+
+This is what I am thinking to still have github actions with a sync on the PR level, it detects if what path has changed, then an agent will review what has changed, draft the langueages for other language and PR into the earlier PR. There can be some place to add in glossaries, and if some copy is not good, just directly edit in the final translated content
+
+---
+
+How can I replicate the translation memory layer using at Git setup and how is https://github.com/andrewyng/translation-agent relevant ?
