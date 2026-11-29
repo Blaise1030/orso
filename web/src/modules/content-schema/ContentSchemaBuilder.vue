@@ -12,6 +12,7 @@ import {
   type FieldAuthoring,
 } from "./model";
 import FieldSchemaEditor from "./FieldSchemaEditor.vue";
+import PreviewLinkBuilder from "./PreviewLinkBuilder.vue";
 import ViewSchemaEditor from "./ViewSchemaEditor.vue";
 
 const props = defineProps<{
@@ -229,6 +230,13 @@ function nodeType(n: ContentNode) {
                 :field-names="fieldNames(selectedNode)"
                 @update:model-value="patchSelected({ view: $event })"
               />
+              <UFormField label="Preview path" size="sm" description="Open preview in the content editor. Use {slug} for the entry id.">
+                <PreviewLinkBuilder
+                  :model-value="selectedNode.preview"
+                  :fields="fieldNames(selectedNode)"
+                  @update:model-value="patchSelected({ preview: $event })"
+                />
+              </UFormField>
             </template>
           </template>
         </div>

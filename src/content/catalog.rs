@@ -50,6 +50,9 @@ pub struct ContentCollection {
     /// List-view config from `orso.json` (or absent for manifest collections).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view: Option<Value>,
+    /// Site-path template from `orso.json`; used to resolve Open preview without the Astro endpoint.
+    #[serde(default, skip_serializing)]
+    pub preview: Option<String>,
     /// True when this collection was defined in `orso.json` `content`.
     #[serde(default, skip_serializing)]
     pub from_settings: bool,
@@ -326,6 +329,7 @@ fn collection_from_config(
         .view
         .as_ref()
         .and_then(|v| serde_json::to_value(v).ok());
+    let preview = cfg.preview.clone().filter(|s| !s.is_empty());
     Ok(ContentCollection {
         name: cfg.name.clone(),
         label: cfg.label.clone(),
@@ -336,9 +340,10 @@ fn collection_from_config(
         supported_for_editing: true,
         reason: None,
         hidden: false,
-        has_preview_path: false,
+        has_preview_path: preview.is_some(),
         fields,
         view,
+        preview,
         from_settings: true,
     })
 }

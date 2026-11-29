@@ -838,6 +838,8 @@ export interface ContentNode {
   singleton?: boolean;
   fields?: unknown;
   view?: ContentView;
+  /** Site-relative Open preview template, e.g. `/help/{slug}/`. */
+  preview?: string;
   content?: ContentNode[];
 }
 

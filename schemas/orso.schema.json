@@ -96,6 +96,10 @@
           "items": { "$ref": "#/$defs/field" }
         },
         "view": { "$ref": "#/$defs/contentView" },
+        "preview": {
+          "type": "string",
+          "description": "Site-relative path template for Open preview in the content editor, e.g. `/blog/{slug}/`. Tokens: `{slug}` or `{id}` (entry id), `{primary}` (list view primary field), or any field name."
+        },
         "content": {
           "type": "array",
           "description": "Child nodes of a group.",
