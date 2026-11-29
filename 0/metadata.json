@@ -1,0 +1,36 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M8K5JJT24A0PE1X7EY9QQ90E",
+  "session_id": "5c32d90b-f076-4e73-8e4c-a24497c8f0c9",
+  "strategy": "manual-commit",
+  "created_at": "2026-11-29T08:08:36.16207Z",
+  "branch": "zeron/for-the-orso-json-can-wereach-full-parity",
+  "checkpoints_count": 3,
+  "save_step_count": 1,
+  "files_touched": [
+    "web/src/modules/preview/PreviewPanel.vue"
+  ],
+  "agent": "Cursor",
+  "model": "default",
+  "turn_id": "ffa5c9f23ec2",
+  "checkpoint_transcript_start": 24,
+  "transcript_lines_at_start": 24,
+  "compact_transcript_start": 6,
+  "redaction": {
+    "replacements": 0,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 3
+  }
+}
