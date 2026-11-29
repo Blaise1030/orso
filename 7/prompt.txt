@@ -1,0 +1,25 @@
+How can we make this experience more like a change first experience what do you tsuggest
+
+---
+
+[Image #1] Like this header, are we able to resturre so we don't take vertical height here
+
+---
+
+Change the recheck button to a refresh icon button and align the add assitant button beside the refresh button
+
+---
+
+[Image #1] This needs to be using the nuxt ui tabs component
+
+---
+
+Can the add assistant be made a sidebar sheet component ?
+
+---
+
+It did not
+
+---
+
+Still did not appear
