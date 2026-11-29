@@ -9,7 +9,7 @@ defineProps<{
   selected: boolean;
   favorited: boolean;
   nested: boolean;
-  /** On the Favorites tab, pins show on row hover only (still a normal star). */
+  /** Favorites tab rows: strikethrough star on hover (unpin). */
   favoritesTab?: boolean;
 }>();
 
@@ -51,7 +51,12 @@ const starVisible = (favorited: boolean, favoritesTab: boolean | undefined) =>
       :data-favorited="favorited ? 'true' : 'false'"
       @click.stop="emit('toggleFavorite')"
     >
-      <UIcon name="i-hugeicons-star" class="size-4" :class="favorited ? 'fill-current' : ''" aria-hidden="true" />
+      <UIcon
+        :name="favoritesTab ? 'i-hugeicons-star-off' : 'i-hugeicons-star'"
+        class="size-4"
+        :class="favorited ? 'fill-current' : ''"
+        aria-hidden="true"
+      />
     </button>
   </div>
 </template>
