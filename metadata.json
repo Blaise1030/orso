@@ -3,7 +3,7 @@
   "checkpoint_id": "01M8JYW72R6NWG1V0SSNN5DFMX",
   "strategy": "manual-commit",
   "branch": "zeron/can-you-please-check-how-can-we",
-  "checkpoints_count": 14,
+  "checkpoints_count": 18,
   "files_touched": [
     "web/src/modules/content/ContentPanel.test.ts",
     "web/src/modules/content/ContentPanel.vue"
@@ -22,14 +22,21 @@
       "compact_transcript": "/1/transcript.jsonl",
       "content_hash": "/1/content_hash.txt",
       "prompt": "/1/prompt.txt"
+    },
+    {
+      "metadata": "/2/metadata.json",
+      "transcript": "/2/full.jsonl",
+      "compact_transcript": "/2/transcript.jsonl",
+      "content_hash": "/2/content_hash.txt",
+      "prompt": "/2/prompt.txt"
     }
   ],
   "token_usage": {
-    "input_tokens": 680591,
+    "input_tokens": 1176181,
     "cache_creation_tokens": 0,
-    "cache_read_tokens": 12872064,
-    "output_tokens": 57920,
-    "api_call_count": 12
+    "cache_read_tokens": 23172480,
+    "output_tokens": 86254,
+    "api_call_count": 15
   },
   "redaction": {
     "replacements": 0,
