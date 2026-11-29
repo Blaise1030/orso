@@ -1,13 +1,19 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
-import { computed, defineComponent, h, ref } from "vue";
+import { computed, defineComponent, h } from "vue";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createMemoryHistory, createRouter } from "vue-router";
 vi.mock("@/modules/changes/store", () => ({ useChangesStore: () => ({ selectedConflictId: null }) }));
-const floatingLayout = vi.hoisted(() => ref(false));
-vi.mock("@/lib/chatPanelLayout", () => ({
-  useChatPanelLayout: () => ({ floating: computed(() => floatingLayout.value) }),
-}));
+const floatingLayout = vi.hoisted(() => {
+  const { ref } = require("vue") as typeof import("vue");
+  return ref(false);
+});
+vi.mock("@/lib/chatPanelLayout", () => {
+  const { computed } = require("vue") as typeof import("vue");
+  return {
+    useChatPanelLayout: () => ({ floating: computed(() => floatingLayout.value) }),
+  };
+});
 import Workspace from "./Workspace.vue";
 
 const empty = { render: () => null };
