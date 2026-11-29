@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 
 import { startChange, chatCheckpoint } from "../fixtures/daemon";
-import { expect, openPrMenu, test } from "../fixtures/orso";
+import { expect, openChangePanel, openPrMenu, test } from "../fixtures/orso";
 
 function git(cwd: string, args: string[]): string {
   return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
@@ -31,6 +31,7 @@ test("shares a preview: push, draft PR, link; re-share advances remote without s
   const { projectDir, bareRemote, github } = orso;
   await startChangeAndCheckpoint(page, orso);
 
+  await openChangePanel(page);
   await page.getByTestId("share-preview").click();
 
   await expect(page.getByTestId("pr-menu")).toBeVisible({ timeout: 30_000 });
@@ -63,6 +64,7 @@ test("shares a preview: push, draft PR, link; re-share advances remote without s
   const localTip = git(projectDir, ["rev-parse", "content/launch-week"]);
   expect(localTip).not.toBe(remoteBefore);
 
+  await openChangePanel(page);
   await page.getByTestId("share-preview").click();
   await expect
     .poll(() => git(bareRemote, ["rev-parse", "refs/heads/content/launch-week"]))
@@ -82,6 +84,7 @@ test("share preview shows push-access error on 403", async ({ page, orso }) => {
   await startChangeAndCheckpoint(page, orso);
   orso.github.setPullsStatus(403);
 
+  await openChangePanel(page);
   await page.getByTestId("share-preview").click();
   // Toasts render in Nuxt UI's (reka-ui) toaster, a region labelled "Notifications (F8)".
   await expect(page.getByRole("region", { name: /Notifications/ })).toContainText("You don't have push access");
@@ -91,6 +94,7 @@ test("share preview prompts sign-in on 401", async ({ page, orso }) => {
   await startChangeAndCheckpoint(page, orso);
   orso.github.setPullsStatus(401);
 
+  await openChangePanel(page);
   await page.getByTestId("share-preview").click();
   await expect(page.getByTestId("share-sign-in")).toBeVisible();
 });

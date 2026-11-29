@@ -1,9 +1,13 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
-import { defineComponent, h } from "vue";
+import { computed, defineComponent, h, ref } from "vue";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createMemoryHistory, createRouter } from "vue-router";
 vi.mock("@/modules/changes/store", () => ({ useChangesStore: () => ({ selectedConflictId: null }) }));
+const floatingLayout = vi.hoisted(() => ref(false));
+vi.mock("@/lib/chatPanelLayout", () => ({
+  useChatPanelLayout: () => ({ floating: computed(() => floatingLayout.value) }),
+}));
 import Workspace from "./Workspace.vue";
 
 const empty = { render: () => null };
@@ -74,7 +78,8 @@ describe("Workspace", () => {
     w.unmount();
   });
 
-  it("pads the workspace when the floating chat is shown", async () => {
+  it("pads the workspace when the floating agent layout is active", async () => {
+    floatingLayout.value = false;
     const { w } = await setup("/p/site/preview");
     const root = () => w.get("[data-testid='workspace-root']");
     expect(root().classes()).not.toContain("pb-11");
@@ -82,12 +87,12 @@ describe("Workspace", () => {
     expect(root().classes()).toContain("pt-2");
     expect(root().classes()).toContain("bg-muted");
 
-    await w.setProps({ floatingChat: true });
+    floatingLayout.value = true;
     await flushPromises();
     expect(root().classes()).toContain("pb-11");
     expect(root().classes()).toContain("px-2");
 
-    await w.setProps({ floatingChat: false });
+    floatingLayout.value = false;
     await flushPromises();
     expect(root().classes()).not.toContain("pb-11");
     expect(root().classes()).toContain("px-2");
@@ -98,10 +103,10 @@ describe("Workspace", () => {
     const { w, router } = await setup("/p/site/content");
     const surface = () => w.get("[data-testid='workspace-surface']");
     expect(surface().classes()).toContain("border");
-    expect(surface().classes()).toContain("border-accented");
+    expect(surface().classes()).toContain("border-default");
     expect(surface().classes()).toContain("shadow-sm");
-    expect(surface().classes()).toContain("rounded-t-xl");
-    expect(surface().classes()).toContain("border-b-0");
+    expect(surface().classes()).toContain("rounded-xl");
+    expect(surface().classes()).not.toContain("border-b-0");
 
     await router.push("/p/site/preview");
     await flushPromises();
@@ -130,6 +135,14 @@ describe("Workspace", () => {
     await router.push("/p/site/review");
     await flushPromises();
     expect(w.get("[data-testid='workspace-surface']").classes()).toContain("rounded-xl");
+    w.unmount();
+  });
+
+  it("reserves bottom inset on History when floating layout is active", async () => {
+    floatingLayout.value = true;
+    const { w } = await setup("/p/site/history");
+    expect(w.get("[data-testid='workspace-root']").classes()).toContain("pb-11");
+    floatingLayout.value = false;
     w.unmount();
   });
 });

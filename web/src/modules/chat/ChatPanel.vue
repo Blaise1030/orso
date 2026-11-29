@@ -21,6 +21,7 @@ import NewChangeDialog from "@/modules/changes/NewChangeDialog.vue";
 import { useAgentProvidersStore } from "@/modules/chat/providers";
 import { useChangesStore } from "@/modules/changes/store";
 import { DEVICE_WIDTH, usePreviewStore } from "@/modules/preview/store";
+import { isMacDesktop } from "@/lib/desktop";
 import { projectTabFromRoute, type ProjectTab } from "@/router";
 import ChatComposer, { type ChatAttachment, type ChatReference } from "./ChatComposer.vue";
 import ChatHistory from "./ChatHistory.vue";
@@ -56,6 +57,7 @@ const props = withDefaults(
   { layout: "sidebar" },
 );
 const emit = defineEmits<{ minimize: []; close: [] }>();
+const macDesktop = isMacDesktop();
 const route = useRoute();
 const preview = usePreviewStore();
 
@@ -862,7 +864,11 @@ defineExpose({ insert, insertReference, send: sendWithPageContext, busy });
 
 <template>
   <div data-testid="chat-panel" class="bg-background text-default flex h-full min-h-0 flex-col">
-    <div data-testid="chat-header" class="flex h-11 shrink-0 items-center gap-1 px-1.5">
+    <div
+      data-testid="chat-header"
+      class="flex h-11 shrink-0 items-center gap-1 px-1.5"
+      :data-tauri-drag-region="macDesktop && layout !== 'floating' ? 'deep' : undefined"
+    >
       <ChatHistory
         v-if="layout !== 'floating'"
         v-model:open="historyOpen"

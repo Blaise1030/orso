@@ -6,7 +6,7 @@ describe("insetShellClass", () => {
     const docked = insetShellClass(false);
     expect(docked).toContain("rounded-t-xl");
     expect(docked).toContain("border-b-0");
-    expect(docked).toContain("border-accented");
+    expect(docked).toContain("border-default");
     expect(docked).not.toContain("rounded-xl");
   });
 
@@ -17,6 +17,6 @@ describe("insetShellClass", () => {
 
   it("rounds the top when the menubar is hidden", () => {
     expect(insetShellClass(false, { flushTop: true })).toContain("rounded-xl");
-    expect(insetShellClass(false, { flushTop: true })).toContain("border-b-0");
+    expect(insetShellClass(false, { flushTop: true })).not.toContain("border-b-0");
   });
 });

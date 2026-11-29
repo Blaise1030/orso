@@ -9,22 +9,20 @@ import { useChangesStore } from "@/modules/changes/store";
 import { useChatPanelLayout } from "@/lib/chatPanelLayout";
 import { insetShellClass } from "@/lib/insetShell";
 
-const props = defineProps<{ project: Project; floatingChat?: boolean }>();
-
-/** Review and History hide the menubar; the inset card meets the shell top instead. */
-const TABS_FLUSH_TOP = new Set(["review", "history"]);
+const props = defineProps<{ project: Project }>();
 
 const route = useRoute();
 const tab = computed(() => projectTabFromRoute(route.name));
 const changes = useChangesStore();
 const panelLayout = useChatPanelLayout();
-/** Leave room for the floating agent session bar only on pages where the chat is shown. */
-const floatingChrome = computed(() => props.floatingChat === true);
-const flushTop = computed(() => TABS_FLUSH_TOP.has(tab.value));
+/** No project menubar: every inset card is rounded on top. */
 const insetShell = computed(() =>
-  insetShellClass(panelLayout.floating.value, { flushTop: flushTop.value, extra: "min-h-0" }),
+  insetShellClass(panelLayout.floating.value, { flushTop: true, extra: "min-h-0" }),
 );
-const rootPad = computed(() => (floatingChrome.value ? "px-2 pt-2 pb-11" : "px-2 pt-2 pb-2"));
+/** pb-11 clears the h-9 session bar plus the bottom canvas gutter (pb-2). */
+const rootPad = computed(() =>
+  panelLayout.floating.value ? "px-2 pt-2 pb-11" : "px-2 pt-2 pb-2",
+);
 </script>
 
 <template>

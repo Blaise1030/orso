@@ -124,6 +124,9 @@ pub struct ContentNode {
     pub fields: Option<Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view: Option<ContentView>,
+    /// Site-path template for Open preview (e.g. `/help/{slug}/`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preview: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content: Option<Vec<ContentNode>>,
     /// Template string, or `{ template, field }`.
@@ -141,9 +144,6 @@ pub struct ContentNode {
     pub list: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub operations: Option<ContentOperations>,
-    /// Site-path template for Open preview, for example `/blog/{slug}/`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub preview: Option<String>,
 }
 
 /// Per-entry create / rename / delete switches. Missing keys use the type's default.

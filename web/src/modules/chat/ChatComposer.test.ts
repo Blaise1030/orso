@@ -9,7 +9,7 @@ enableAutoUnmount(afterEach);
 const stubs = {};
 
 async function openPicker(w: { find: (s: string) => { trigger: (e: string, o?: object) => Promise<void> } }) {
-  await w.find("[data-testid='chat-agent']").trigger("keydown", { key: "Enter" });
+  await w.find("[data-testid='chat-agent']").trigger("click");
   await flushPromises();
 }
 const inBody = (selector: string) => [...document.body.querySelectorAll<HTMLElement>(selector)];
@@ -196,7 +196,7 @@ describe("ChatComposer assistant setup", () => {
 });
 
 describe("ChatComposer model groups", () => {
-  it("lists providers first; models and search live in the hover flyout", async () => {
+  it("lists provider tabs; models and search share one panel", async () => {
     const w = mount(ChatComposer, {
       props: {
         modelValue: "",
@@ -242,7 +242,7 @@ describe("ChatComposer model groups", () => {
     expect(nested).toEqual(["deepseek-flash", "beam-free"]);
   });
 
-  it("shows every assistant as a provider flyout when several are available", async () => {
+  it("shows every assistant as a tab when several are available", async () => {
     const w = mount(ChatComposer, {
       props: {
         modelValue: "",
@@ -272,6 +272,8 @@ describe("ChatComposer model groups", () => {
     );
     expect(agents).toEqual(["cursor", "claude", "opencode"]);
     expect(inBody("[data-testid='chat-model-item'][data-value='cursor:default']")).toHaveLength(1);
+    inBody("[data-testid='chat-agent-sub'][data-provider='opencode']")[0]!.click();
+    await flushPromises();
     expect(inBody("[data-testid='chat-model-sub'][data-model-provider='deepseek']")).toHaveLength(1);
   });
 });
@@ -295,23 +297,27 @@ describe("ChatComposer model picker", () => {
   it("checks the selected provider and model, and picks across providers", async () => {
     const w = mount(ChatComposer, { props, attachTo: document.body });
     await openPicker(w);
-    const sub = (p: string) => inBody(`[data-testid='chat-agent-sub'][data-provider='${p}']`)[0]!;
-    // The selected provider's row carries a check beside its flyout chevron.
-    expect(sub("claude").closest("[data-slot='item']")!.querySelectorAll("[data-slot='itemTrailing'] svg, [data-slot='itemTrailing'] span.iconify").length).toBeGreaterThan(1);
-    expect(sub("cursor").closest("[data-slot='item']")!.querySelectorAll("[data-slot='itemTrailing'] svg, [data-slot='itemTrailing'] span.iconify").length).toBe(1);
+    const tab = (p: string) => inBody(`[data-testid='chat-agent-sub'][data-provider='${p}']`)[0]!;
+    expect(tab("claude").getAttribute("aria-selected")).toBe("true");
+    expect(tab("cursor").getAttribute("aria-selected")).toBe("false");
     const row = (value: string) => inBody(`[data-value='${value}']`)[0]!;
-    const checked = (value: string) =>
-      row(value).querySelector("[data-slot='itemTrailing']")!.children.length > 0;
+    const checked = (value: string) => row(value).getAttribute("aria-selected") === "true";
     expect(checked("claude:sonnet")).toBe(true);
     expect(checked("claude:default")).toBe(false);
+    tab("cursor").click();
+    await flushPromises();
     expect(checked("cursor:cursor-smart")).toBe(false);
+    tab("claude").click();
+    await flushPromises();
+    tab("cursor").click();
+    await flushPromises();
     row("cursor:cursor-smart").click();
     await flushPromises();
     expect(w.emitted("update:provider")).toEqual([["cursor"]]);
     expect(w.emitted("update:model")).toEqual([["cursor-smart"]]);
   });
 
-  it("filters a flyout's models with its search box", async () => {
+  it("filters the active tab's models with the search box", async () => {
     const w = mount(ChatComposer, {
       props: {
         ...props,
@@ -324,12 +330,12 @@ describe("ChatComposer model picker", () => {
     });
     await openPicker(w);
     const search = inBody("input[data-testid='chat-model-search']")[0] as HTMLInputElement;
-    expect(search.placeholder).toBe("Search models…");
+    expect(search.placeholder).toBe("Search OpenCode models…");
     search.value = "qwen";
     search.dispatchEvent(new Event("input"));
     await flushPromises();
     expect(inBody("[data-testid='chat-model-sub-item']").map((e) => e.dataset.value)).toEqual(["opencode:qwen/coder"]);
-    expect(inBody("[data-testid='chat-model-sub']").map((e) => e.dataset.modelProvider)).toEqual(["qwen"]);
+    expect(inBody("[data-testid='chat-model-sub']")).toHaveLength(0);
   });
 });
 

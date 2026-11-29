@@ -95,11 +95,24 @@ describe("Shell", () => {
       w.unmount();
     });
 
-    it("leaves less room for the traffic lights beside the project rail", () => {
+    it("renders the rail inside the top bar and clears the traffic lights before it", () => {
       document.documentElement.dataset.desktop = "macos";
-      const w = mount(Shell, { slots: { rail: "<nav class='w-14' />" } });
-      expect(topBar(w).classes()).not.toContain("pl-24");
-      expect(topBar(w).classes()).toContain("pl-10");
+      const w = mount(Shell, { slots: { rail: "<nav data-testid='rail-nav' />" } });
+      expect(topBar(w).classes()).toContain("pl-24");
+      expect(topBar(w).find("[data-testid='rail-nav']").exists()).toBe(true);
+      w.unmount();
+    });
+
+    it("keeps the rail in the top bar when the rest of the top bar is hidden", async () => {
+      const w = mount(Shell, {
+        props: { hideTopBar: true },
+        slots: { rail: "<nav data-testid='rail-nav' />", workspace: "<div data-testid='ws' />" },
+        attachTo: document.body,
+      });
+      await flushPromises();
+      expect(w.find("[data-testid='top-bar']").exists()).toBe(true);
+      expect(w.find("[data-testid='rail-nav']").exists()).toBe(true);
+      expect(w.find("[data-testid='chat-toggle']").exists()).toBe(false);
       w.unmount();
     });
   });

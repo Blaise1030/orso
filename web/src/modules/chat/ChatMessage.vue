@@ -131,6 +131,7 @@ function act(action: "setup" | "signIn" | "retry", data: unknown) {
           :parts="[]"
           side="right"
           variant="soft"
+          color="primary"
           compact
           data-testid="chat-bubble"
           :ui="{ container: 'pb-0', content: 'overflow-hidden p-1' }"
@@ -162,6 +163,7 @@ function act(action: "setup" | "signIn" | "retry", data: unknown) {
         :parts="[]"
         side="right"
         variant="soft"
+        color="primary"
         compact
         data-testid="chat-bubble"
         :ui="{ container: 'pb-0', content: 'flex flex-wrap justify-end gap-1.5 space-y-0' }"
@@ -202,6 +204,7 @@ function act(action: "setup" | "signIn" | "retry", data: unknown) {
         :parts="[]"
         side="right"
         variant="soft"
+        color="primary"
         compact
         data-testid="chat-bubble"
         :ui="{ container: 'pb-0', content: 'text-sm whitespace-pre-wrap' }"

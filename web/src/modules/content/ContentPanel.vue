@@ -485,7 +485,6 @@ function askAI(text: string) {
       </div>
       <form v-else ref="editorForm" class="relative flex h-full min-h-0 flex-col" :data-testid="store.entry && store.descriptor ? 'content-form' : undefined" @submit.prevent="store.entry && store.descriptor && !store.readOnlyReason && save()" @keydown.esc="history.selectedSha && history.select(null)">
       <header class="bg-background relative z-10 flex h-11 shrink-0 items-center gap-1 px-2">
-        <div class="from-background pointer-events-none absolute inset-x-0 top-full h-6 bg-linear-to-b to-transparent" aria-hidden="true" />
         <UButton type="button" color="neutral" variant="outline" square icon="i-hugeicons-arrow-left-01" :aria-label="backLabel" :title="backLabel" data-testid="content-back" @click="backToList" />
         <template v-if="store.entry">
           <div class="flex min-w-0 items-center gap-1 px-1">
@@ -512,6 +511,7 @@ function askAI(text: string) {
         </template>
       </header>
       <div class="relative min-h-0 flex-1">
+      <div class="from-background pointer-events-none absolute inset-x-0 top-0 z-10 h-5 bg-linear-to-b to-transparent" aria-hidden="true" />
       <div class="h-full overflow-auto [container-type:size]">
       <div class="flex flex-col gap-3 px-4 empty:hidden">
         <UAlert v-if="store.error" role="alert" color="error" variant="subtle" icon="i-hugeicons-alert-circle" :description="store.error" />
@@ -546,8 +546,13 @@ function askAI(text: string) {
       </div>
       <template v-if="store.entry">
         <div v-if="store.descriptor" class="@container flex min-h-full">
-          <div class="flex min-h-full w-full flex-col @3xl:flex-row">
-          <aside v-show="!hasFieldsPanel || fieldsOpen" class="min-w-0 px-4 pt-6 pb-4 @3xl:sticky @3xl:top-0 @3xl:order-2 @3xl:max-h-[100cqh] @3xl:w-80 @3xl:shrink-0 @3xl:self-start @3xl:overflow-y-auto" :class="{ 'order-2': !hasFieldsPanel }" data-testid="content-side">
+          <div class="flex min-h-full w-full flex-col gap-3 @3xl:flex-row">
+          <aside
+            v-show="!hasFieldsPanel || fieldsOpen"
+            class="bg-sidebar border border-sidebar-border min-w-0 rounded-lg px-2 pt-3 pb-2 @3xl:sticky @3xl:top-0 @3xl:order-2 @3xl:max-h-[100cqh] @3xl:w-80 @3xl:shrink-0 @3xl:self-start @3xl:overflow-y-auto"
+            :class="{ 'order-2': !hasFieldsPanel }"
+            data-testid="content-side"
+          >
             <UTabs :items="sideTabs" :model-value="sideTab" size="sm" color="neutral" variant="pill" class="w-full" :ui="{ root: 'items-stretch', trigger: 'flex-1 justify-center data-[state=active]:text-highlighted' }" @update:model-value="tab = $event as 'fields' | 'history'">
               <template #fields>
                 <div data-testid="content-fields">
@@ -585,7 +590,7 @@ function askAI(text: string) {
               </template>
             </UTabs>
           </aside>
-          <div class="min-w-0 flex-1 px-4 pt-4 pb-8 @3xl:order-1 @3xl:px-6">
+          <div class="min-w-0 flex-1 px-4 pt-2 pb-8 @3xl:order-1 @3xl:px-6">
           <div class="mx-auto w-full" :class="{ 'max-w-3xl': !history.version }">
           <VersionDiff v-if="history.version" :path="history.version.path" :old-source="history.version.source" :new-source="store.entry.source" :dirty="versionDirty" :can-restore="!restoreReason" :restore-reason="restoreReason" @back="history.select(null)" @restore="restore" />
           <MarkdownBodyEditor v-else-if="hasFieldsPanel" :key="`${store.entry.collection}/${store.entry.id}`" :body="store.draftBody" :original="store.entry.body ?? ''" :kind="store.entry.kind as 'markdown' | 'mdx'" :rich="store.richBody" :resolve-image="resolveImage" @change="store.setBody($event.body)" @ask="askAI" />

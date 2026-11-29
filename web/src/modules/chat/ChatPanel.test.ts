@@ -355,7 +355,7 @@ async function send(w: Awaited<ReturnType<typeof mountPanel>>, text: string) {
   await flushPromises();
 }
 
-/** The agent and model picker: each provider is a flyout of its models. */
+/** The agent and model picker: provider tabs and a searchable model list. */
 function agentPicker(w: Awaited<ReturnType<typeof mountPanel>>) {
   const trigger = () => w.find("[data-testid='chat-agent']");
   const list = () =>
@@ -378,8 +378,16 @@ function agentPicker(w: Awaited<ReturnType<typeof mountPanel>>) {
       await trigger().trigger("click");
       await flushPromises();
     },
+    tab: async (p: string) => {
+      const el = document.body.querySelector<HTMLElement>(`[data-testid='chat-agent-sub'][data-provider='${p}']`);
+      el?.click();
+      await flushPromises();
+    },
     items: () => list().map((i) => i.dataset.value),
     choose: async (id: string) => {
+      const p = id.split(":")[0]!;
+      document.body.querySelector<HTMLElement>(`[data-testid='chat-agent-sub'][data-provider='${p}']`)?.click();
+      await flushPromises();
       await vi.waitFor(() => expect(list().some((i) => i.dataset.value === id)).toBe(true));
       list()
         .find((i) => i.dataset.value === id)!
@@ -804,6 +812,7 @@ describe("ChatPanel", () => {
     const picker = agentPicker(w);
     expect(picker.label()).toBe("Cursor");
     await picker.open();
+    await picker.tab("opencode");
     await vi.waitFor(() =>
       expect(picker.items().filter((v) => v!.startsWith("opencode:"))).toEqual([
         "opencode:default",

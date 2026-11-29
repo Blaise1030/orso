@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import UButton from "@nuxt/ui/components/Button.vue";
+import UInput from "@nuxt/ui/components/Input.vue";
 import { previewLink } from "@/modules/content/filename";
 
 const props = defineProps<{ modelValue?: string; fields: string[] }>();

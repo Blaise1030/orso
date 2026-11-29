@@ -205,7 +205,7 @@ defineExpose({ expand, minimize, close: closePanel });
     </div>
 
     <div
-      class="pointer-events-auto absolute right-0 bottom-0 left-14 flex h-11 items-stretch bg-background"
+      class="bg-sidebar pointer-events-auto absolute right-2 bottom-2 left-2 flex h-9 items-stretch rounded-lg"
       data-testid="agent-session-bar"
       role="tablist"
       aria-label="Agent sessions"

@@ -339,7 +339,7 @@ function setDelimiters(open: string, close: string) {
               <UCheckbox :model-value="opsOf(selectedNode).rename" label="Rename" @update:model-value="setOp(selectedNode, 'rename', !!$event)" />
               <UCheckbox :model-value="opsOf(selectedNode).delete" label="Delete" @update:model-value="setOp(selectedNode, 'delete', !!$event)" />
             </div>
-            <UFormField label="Preview link" size="sm">
+            <UFormField label="Preview link" size="sm" description="Open preview in the content editor. Use {slug} for the entry id.">
               <PreviewLinkBuilder
                 :model-value="selectedNode.preview"
                 :fields="fieldNames(selectedNode)"

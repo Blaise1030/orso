@@ -1,5 +1,5 @@
 import { startChange, chatCheckpoint } from "../fixtures/daemon";
-import { expect, test } from "../fixtures/orso";
+import { expect, openChangePanel, test } from "../fixtures/orso";
 
 async function startChangeAndCheckpoint(
   page: import("@playwright/test").Page,
@@ -25,6 +25,7 @@ test("unprotected main: hint after share, dismissal survives reload", async ({
   github.setMainProtected(false);
   await startChangeAndCheckpoint(page, orso);
 
+  await openChangePanel(page);
   await page.getByTestId("share-preview").click();
   await expect(page.getByTestId("pr-menu")).toBeVisible({ timeout: 30_000 });
 
@@ -51,6 +52,7 @@ test("unprotected main: hint after share, dismissal survives reload", async ({
 
   // Sharing again on the same project does not bring the hint back.
   await chatCheckpoint(orso, "edit again");
+  await openChangePanel(page);
   await page.getByTestId("share-preview").click();
   await expect(page.getByTestId("pr-menu")).toBeVisible({ timeout: 30_000 });
   // Shared and up to date: there is nothing left to push, so Share steps aside.
@@ -64,6 +66,7 @@ test("protected main: no hint after share", async ({ page, orso }) => {
   orso.github.setMainProtected(true);
   await startChangeAndCheckpoint(page, orso);
 
+  await openChangePanel(page);
   await page.getByTestId("share-preview").click();
   await expect(page.getByTestId("pr-menu")).toBeVisible({ timeout: 30_000 });
   // Shared and up to date: there is nothing left to push, so Share steps aside.
@@ -80,6 +83,7 @@ test("main protected by a ruleset requiring PRs: no hint after share", async ({
   orso.github.setMainRulesetRequiresPr(true);
   await startChangeAndCheckpoint(page, orso);
 
+  await openChangePanel(page);
   await page.getByTestId("share-preview").click();
   await expect(page.getByTestId("pr-menu")).toBeVisible({ timeout: 30_000 });
   // Shared and up to date: there is nothing left to push, so Share steps aside.

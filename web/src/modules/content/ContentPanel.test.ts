@@ -199,12 +199,10 @@ it("offers create in an empty list and opens a read-only collection", async () =
  expect(readOnly.get('[data-testid="content-read-only"]').text()).toBe("Start the preview to edit content");
  readOnly.unmount();
 });
-it("filters the collection list as you type, with the sidebar toggle beside the filter", async () => {
+it("labels the collection list and filters it as you type", async () => {
  const help = { ...blog, name: "helpDocs" };
  const w = await setup({ listContentCollections: async () => [blog, help] }); await flushPromises();
- expect(w.get('[data-testid="content-collections-sidebar"]').text()).not.toContain("Collections");
- expect(w.findAll('[data-testid="content-toggle-sidebar"]')).toHaveLength(1);
- expect(w.get('[data-testid="content-toggle-sidebar"]').attributes("aria-label")).toBe("Hide collections");
+ expect(w.get('[aria-label="Content collections"]').exists()).toBe(true);
  expect((w.findAllComponents(UInput).find(i => i.find('[data-testid="content-collection-filter"]').exists()) as unknown as AnyWrapper).props("icon")).toBe("i-hugeicons-search-01");
  await w.get('[data-testid="content-collection-filter"]').setValue("help");
  expect(w.findAll("[data-collection-name]").map(c => c.attributes("data-collection-name"))).toEqual(["helpDocs"]);
@@ -398,6 +396,30 @@ function withDevserver(devserver: Project["devserver"]) {
 it("hides Open in preview when the collection has no previewPath flag", async () => {
  const w = await setup({}, "/p/p/content/blog/welcome"); withDevserver("ready"); await flushPromises();
  expect(w.find('[data-testid="content-open-preview"]').exists()).toBe(false);
+ expect(w.find('[data-testid="content-preview"]').exists()).toBe(false);
+ w.unmount();
+});
+
+it("shows the entry's page in a frame beside the markdown editor", async () => {
+ const fields = { type: "object", required: true, properties: { title: { type: "string", required: true } } };
+ const resolveContentPreviewPath = vi.fn(async () => ({ path: "/blog/welcome/" }));
+ const w = await setup({
+  listContentCollections: async () => [{ ...blogPreview, fields, editable: true, reason: null }],
+  resolveContentPreviewPath,
+  previewAccess: async () => ({ port: 4999, token: "pt" }),
+ }, "/p/p/content/blog/welcome");
+ h.daemon.config.value = { origin: window.location.origin };
+ withDevserver("ready");
+ await flushPromises();
+ expect(w.find('[data-testid="content-preview"]').exists()).toBe(false);
+ await w.get('[data-testid="content-toggle-preview"]').trigger("click");
+ await flushPromises();
+ const column = w.get('[data-testid="content-editor-column"]');
+ expect(column.find('[data-testid="content-preview"]').exists()).toBe(true);
+ expect(w.get('[data-testid="content-side"]').find('[data-testid="content-preview"]').exists()).toBe(false);
+ expect(w.get('[data-testid="content-preview-frame"]').attributes("src")).toBe(`http://${window.location.hostname}:4999/blog/welcome/?t=pt`);
+ await w.get('[data-testid="content-toggle-preview"]').trigger("click");
+ expect(w.find('[data-testid="content-preview"]').exists()).toBe(false);
  w.unmount();
 });
 

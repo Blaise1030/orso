@@ -2,7 +2,6 @@
 import { computed } from "vue";
 import { toast } from "@/lib/toast";
 import UButton from "@nuxt/ui/components/Button.vue";
-import UFieldGroup from "@nuxt/ui/components/FieldGroup.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import { errorMessage } from "@orso/utils";
 import PrMenu from "@/modules/changes/PrMenu.vue";
@@ -76,50 +75,54 @@ async function onShare() {
 </script>
 
 <template>
-  <div class="relative flex items-center gap-2">
-    <UFieldGroup v-if="showShare || changes.prUrl" data-testid="share-group">
-      <!--
-        Blocked only before a pull request exists, so the button is alone in the group then.
-        A disabled button gets no pointer events; the span keeps the tooltip working. Unblocked,
-        it stays a direct child so the group can join its corners to Review's.
-      -->
-      <UTooltip v-if="showShare && shareBlocked" :text="blockedReason" :delay-duration="300">
-        <span class="inline-flex">
-          <UButton
-            color="primary"
-            size="sm"
-            :icon="shareIcon"
-            :label="label"
-            data-testid="share-preview"
-            :aria-description="blockedReason"
-            disabled
-          />
-        </span>
-      </UTooltip>
-      <UButton
-        v-else-if="showShare"
-        :color="variant === 'default' ? 'primary' : 'neutral'"
-        :variant="variant === 'default' ? 'solid' : 'outline'"
-        size="sm"
-        :icon="shareIcon"
-        :loading="changes.sharing"
-        :label="label"
-        data-testid="share-preview"
-        :disabled="changes.sharing"
-        @click="onShare"
-      />
-      <span v-if="showShare && changes.prUrl" aria-hidden="true" class="bg-accented w-px self-stretch" />
-      <PrMenu v-if="changes.prUrl" :variant="variant" />
-    </UFieldGroup>
+  <div class="flex flex-col gap-3">
+    <PrMenu v-if="changes.prUrl" :variant="variant" inline />
 
-    <!-- Its own button: publishing is a separate step from sharing and reviewing. -->
-    <PublishButton v-if="showPublish" :project-id="projectId" :repo="repo ?? null" />
+    <div v-if="showShare || showPublish" class="flex flex-col gap-2">
+      <!--
+        Blocked only before a pull request exists. A disabled button gets no pointer events;
+        the span keeps the tooltip working. Unblocked, the button stays a direct child of the group.
+      -->
+      <div v-if="showShare" data-testid="share-group">
+        <UTooltip v-if="shareBlocked" :text="blockedReason" :delay-duration="300">
+          <span class="flex w-full">
+            <UButton
+              color="primary"
+              size="sm"
+              block
+              :icon="shareIcon"
+              :label="label"
+              data-testid="share-preview"
+              :aria-description="blockedReason"
+              disabled
+            />
+          </span>
+        </UTooltip>
+        <UButton
+          v-else
+          :color="variant === 'default' ? 'primary' : 'neutral'"
+          :variant="variant === 'default' ? 'solid' : 'outline'"
+          size="sm"
+          block
+          :icon="shareIcon"
+          :loading="changes.sharing"
+          :label="label"
+          data-testid="share-preview"
+          :disabled="changes.sharing"
+          @click="onShare"
+        />
+      </div>
+
+      <!-- Its own button: publishing is a separate step from sharing and reviewing. -->
+      <PublishButton v-if="showPublish" class="w-full" :project-id="projectId" :repo="repo ?? null" />
+    </div>
 
     <UButton
       v-if="!showGroup && liveHref"
       color="neutral"
       variant="outline"
       size="sm"
+      block
       icon="i-hugeicons-globe-02"
       trailing-icon="i-hugeicons-link-square-02"
       :ui="{ trailingIcon: 'size-3.5 opacity-60' }"
@@ -135,12 +138,13 @@ async function onShare() {
       color="neutral"
       variant="outline"
       size="sm"
+      block
       icon="i-hugeicons-login-03"
       label="Connect GitHub"
       data-testid="share-sign-in"
       :to="{ path: '/settings', query: { tab: 'github' } }"
     />
 
-    <ProtectionHint :project-id="projectId" />
+    <ProtectionHint :project-id="projectId" flow />
   </div>
 </template>

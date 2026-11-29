@@ -5,7 +5,7 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 
 import { startChange } from "../fixtures/daemon";
-import { expect, test } from "../fixtures/orso";
+import { expect, openChangePanel, test } from "../fixtures/orso";
 
 function git(cwd: string, args: string[]): string {
   return execFileSync("git", ["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd, encoding: "utf8", stdio: "pipe" }).trim();
@@ -67,6 +67,7 @@ test("writer resolves a conflicting page with a visible file choice", async ({ p
   const before = git(projectDir, ["rev-parse", "HEAD"]);
   const latest = pushConflictingMain(tmp, bareRemote, hero);
 
+  await openChangePanel(page);
   await page.getByTestId("get-latest").click();
   await endAndPick(page);
   await expect(page.getByTestId("conflict-file")).toContainText("hero.mdx");
@@ -97,6 +98,7 @@ test("writer can abandon a conflict without moving the branch", async ({ page, o
   git(projectDir, ["commit", "-m", "your headline"]);
   const before = git(projectDir, ["rev-parse", "HEAD"]);
   pushConflictingMain(tmp, bareRemote);
+  await openChangePanel(page);
   await page.getByTestId("get-latest").click();
   await endAndPick(page);
   await page.getByTestId("abandon-conflict").click();
@@ -119,6 +121,7 @@ test("writer resolves a deleted-versus-edited page by choosing a side", async ({
   git(projectDir, ["rm", "index.html"]);
   git(projectDir, ["commit", "-m", "remove home"]);
   pushConflictingMain(tmp, bareRemote);
+  await openChangePanel(page);
   await page.getByTestId("get-latest").click();
   await endAndPick(page);
   await expect(page.getByTestId("conflict-file")).toContainText("index.html");

@@ -1,21 +1,20 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { toast } from "@/lib/toast";
-import type { CommandPaletteGroup, CommandPaletteItem, InputProps, PopoverProps } from "@nuxt/ui";
-import UBadge from "@nuxt/ui/components/Badge.vue";
+import type { CommandPaletteGroup, CommandPaletteItem, PopoverProps } from "@nuxt/ui";
 import UButton from "@nuxt/ui/components/Button.vue";
-import UCommandPalette from "@nuxt/ui/components/CommandPalette.vue";
-import UIcon from "@nuxt/ui/components/Icon.vue";
 import UPopover from "@nuxt/ui/components/Popover.vue";
+import ChangeMenu from "./ChangeMenu.vue";
 import { errorMessage } from "@orso/utils";
+import { cn } from "@/lib/utils";
 import NewChangeDialog from "./NewChangeDialog.vue";
 import ConfirmSwitchDialog from "./ConfirmSwitchDialog.vue";
 import DeleteChangeDialog from "./DeleteChangeDialog.vue";
-import type { Change } from "@/core/types";
-import { PR_STATE_LABEL } from "./prStatus";
+import type { Change, PrState } from "@/core/types";
 import { useChangesStore } from "./store";
 
-const props = defineProps<{ projectId: string }>();
+/** `embedded` draws the change list in the page, for the rail panel, instead of a second popup. */
+const props = defineProps<{ projectId: string; buttonClass?: string; embedded?: boolean }>();
 const store = useChangesStore();
 
 const open = ref(false);
@@ -81,18 +80,13 @@ function onNewChange() {
   showNewChange.value = true;
 }
 
-/** Popover panel and search field keep the testids the e2e specs drive. */
+/** Popover panel keeps the testid the e2e specs drive. */
 const popoverContent = { align: "start", "data-testid": "changes-menu-content" } as PopoverProps["content"];
-const searchInput = { "data-testid": "changes-search" } as Omit<InputProps, "modelValue" | "defaultValue">;
-
-function prStateLabel(state: keyof typeof PR_STATE_LABEL): string {
-  return PR_STATE_LABEL[state];
-}
 
 /** A row in the menu: Live site, an open change, or the list's loading/empty note. */
 interface ChangeRow extends CommandPaletteItem {
   checked?: boolean;
-  prState?: keyof typeof PR_STATE_LABEL;
+  prState?: PrState;
   /** Set on change rows (not Live site), which can be deleted. */
   branch?: string;
 }
@@ -139,73 +133,44 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
 </script>
 
 <template>
-  <UPopover v-model:open="open" :content="popoverContent" :ui="{ content: 'w-72' }">
+  <div v-if="embedded" class="flex min-w-0 flex-1 flex-col gap-2">
+    <div class="flex items-center gap-2">
+      <UButton
+        color="neutral"
+        variant="outline"
+        size="sm"
+        icon="i-hugeicons-git-branch"
+        trailing-icon="i-hugeicons-unfold-more"
+        :class="cn('max-w-56', props.buttonClass)"
+        :ui="{ leadingIcon: 'text-muted', trailingIcon: 'size-3.5 text-dimmed' }"
+        :aria-expanded="open"
+        data-testid="changes-menu"
+        @click="open = !open"
+      >
+        <span class="truncate">{{ triggerLabel }}</span>
+      </UButton>
+      <slot name="aside" />
+    </div>
+    <div v-if="open" data-testid="changes-menu-content">
+      <ChangeMenu :groups="groups" @delete="onDelete" />
+    </div>
+  </div>
+  <UPopover v-else v-model:open="open" :content="popoverContent" :ui="{ content: 'w-72' }">
     <UButton
       color="neutral"
       variant="outline"
       size="sm"
       icon="i-hugeicons-git-branch"
       trailing-icon="i-hugeicons-unfold-more"
-      class="max-w-56"
+      :class="cn('max-w-56', props.buttonClass)"
       :ui="{ leadingIcon: 'text-muted', trailingIcon: 'size-3.5 text-dimmed' }"
       data-testid="changes-menu"
     >
-      <span class="truncate" data-testid="active-change">{{ triggerLabel }}</span>
+      <span class="truncate">{{ triggerLabel }}</span>
     </UButton>
 
     <template #content>
-      <UCommandPalette
-        :groups="groups"
-        placeholder="Search changes…"
-        :input="searchInput"
-        size="sm"
-        :ui="{ viewport: 'max-h-64 divide-y divide-default' }"
-      >
-        <!-- Label and description come from the palette's own item layout; only the check and the
-             PR badge are custom. -->
-        <template #change-leading="{ item }">
-          <UIcon
-            name="i-hugeicons-checkmark-circle-02"
-            class="text-primary mt-0.5 size-4 shrink-0"
-            :class="item.checked ? 'opacity-100' : 'opacity-0'"
-          />
-        </template>
-        <template #change-trailing="{ item }">
-          <UBadge
-            v-if="item.prState"
-            color="neutral"
-            variant="outline"
-            size="sm"
-            class="shrink-0"
-            :data-state="item.prState"
-            data-testid="change-pr-state"
-            :label="prStateLabel(item.prState)"
-          />
-          <!-- Its own action: stop the click (and the key/pointer events) from selecting the row. -->
-          <UButton
-            v-if="item.branch"
-            color="neutral"
-            variant="ghost"
-            size="xs"
-            icon="i-hugeicons-delete-02"
-            class="text-dimmed hover:text-error -my-1 shrink-0"
-            :aria-label="`Delete ${item.label}`"
-            title="Delete this change"
-            data-testid="change-delete"
-            :disabled="item.disabled"
-            @pointerdown.stop
-            @pointerup.stop
-            @keydown.stop
-            @click.stop="onDelete(item.branch)"
-          />
-        </template>
-        <template #note="{ item }">
-          <span class="text-muted text-xs">{{ item.label }}</span>
-        </template>
-        <template #empty>
-          <span class="text-sm">No matching changes</span>
-        </template>
-      </UCommandPalette>
+      <ChangeMenu :groups="groups" @delete="onDelete" />
     </template>
   </UPopover>
 

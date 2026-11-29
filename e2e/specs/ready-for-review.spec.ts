@@ -1,5 +1,5 @@
 import { startChange, chatCheckpoint } from "../fixtures/daemon";
-import { expect, openPrMenu, test } from "../fixtures/orso";
+import { expect, openChangePanel, openPrMenu, test } from "../fixtures/orso";
 
 test("writer marks a shared draft change ready for review", async ({ page, orso }) => {
   const { origin, token, projectId, github } = orso;
@@ -13,6 +13,7 @@ test("writer marks a shared draft change ready for review", async ({ page, orso 
   await chatCheckpoint(orso, "edit the notes");
 
   // Share → draft PR.
+  await openChangePanel(page);
   await page.getByTestId("share-preview").click();
   await expect(page.getByTestId("pr-menu")).toBeVisible({ timeout: 30_000 });
   await openPrMenu(page);

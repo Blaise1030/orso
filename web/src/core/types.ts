@@ -856,6 +856,8 @@ export interface ContentNode {
   singleton?: boolean;
   fields?: unknown;
   view?: ContentView;
+  /** Site-relative Open preview template, e.g. `/help/{slug}/`. */
+  preview?: string;
   content?: ContentNode[];
   filename?: string | { template: string; field?: boolean | "create" };
   exclude?: string[];
@@ -864,7 +866,6 @@ export interface ContentNode {
   delimiters?: string | [string, string];
   list?: boolean;
   operations?: { create?: boolean; rename?: boolean; delete?: boolean };
-  preview?: string;
 }
 
 /** @deprecated Prefer ContentNode; kept for call sites that mean a leaf collection. */

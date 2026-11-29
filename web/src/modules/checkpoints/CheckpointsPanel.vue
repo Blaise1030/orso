@@ -315,19 +315,7 @@ async function restore() {
     <template v-else>
       <!-- No project top bar here: like the Review inbox, the header clears the macOS traffic
            lights and is where the window is dragged from. The list scrolls beneath it. -->
-      <div
-        :class="['flex shrink-0 flex-col gap-2 px-3 pb-1', macDesktop ? 'pt-2 fullscreen:pt-3' : 'pt-3']"
-        :data-tauri-drag-region="macDesktop ? 'deep' : undefined"
-        data-testid="history-toolbar"
-      >
-        <header
-          :class="['flex flex-col gap-0.5', macDesktop && 'pl-7 fullscreen:pl-0']"
-          :data-tauri-drag-region="macDesktop ? 'deep' : undefined"
-        >
-          <h1 class="text-highlighted text-lg font-semibold">History</h1>
-          <!-- A site folder is set in orso.json: only commits touching it are listed. -->
-          <p v-if="root !== '.'" class="text-muted truncate text-sm" data-testid="history-scope">Changes to {{ root }}/</p>
-        </header>
+      <div class="flex shrink-0 flex-col gap-2 px-3 pt-2 pb-1" data-testid="history-toolbar">
         <template v-if="list.length > 0">
           <UInput
             v-model="search"

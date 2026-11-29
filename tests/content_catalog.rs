@@ -457,6 +457,31 @@ async fn collections_from_orso_json_content() {
 }
 
 #[tokio::test]
+async fn settings_collection_preview_sets_has_preview_path() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{
+          "content": [{
+            "name": "helpDocs",
+            "path": "src/content/help",
+            "pattern": "*.md",
+            "kind": "markdown",
+            "preview": "/help/{slug}/"
+          }]
+        }"#,
+    );
+    git_init(root);
+    let collections = list_collections(root).await.unwrap();
+    assert_eq!(collections.len(), 1);
+    assert!(collections[0].has_preview_path);
+    let json = serde_json::to_value(&collections).unwrap();
+    assert_eq!(json[0]["hasPreviewPath"], true);
+}
+
+#[tokio::test]
 async fn omitted_required_defaults_true_in_descriptor() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();

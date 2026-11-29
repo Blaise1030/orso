@@ -26,10 +26,6 @@ export default defineConfig({
         // resizable panels did, so views that measure their own size (the preview fit) see the
         // real panel width instead of their content's.
         splitter: { slots: { panel: "flex *:min-w-0 *:flex-1" } },
-        // Medusa-style depth on every pressable surface (utilities in index.css): solid buttons
-        // get a hairline edge, a 1px drop and a lit top edge; framed and selected surfaces a
-        // lighter version. Ghost buttons stay flat until hovered so toolbars stay quiet; menu and
-        // palette rows stay flat (they highlight on hover instead).
         button: {
           // Secondary (neutral subtle) buttons are white like outline ones; grey `soft` stays for
           // selected states.
@@ -40,32 +36,15 @@ export default defineConfig({
               class: "bg-default hover:bg-elevated active:bg-elevated disabled:bg-default aria-disabled:bg-default",
             },
           ],
-          variants: {
-            variant: {
-              solid: "btn-depth",
-              outline: "btn-depth-soft",
-              subtle: "btn-depth-soft",
-              soft: "btn-depth-soft",
-              ghost: "hover:btn-depth-soft",
-            },
-          },
         },
-        select: { variants: { variant: { outline: "btn-depth-soft", subtle: "btn-depth-soft" } } },
-        // Text fields get a soft drop under their ring (`field-depth`, index.css).
-        input: { variants: { variant: { outline: "field-depth", subtle: "field-depth" } } },
-        textarea: { variants: { variant: { outline: "field-depth", subtle: "field-depth" } } },
-        inputTags: { variants: { variant: { outline: "field-depth", subtle: "field-depth" } } },
-        radioGroup: { variants: { variant: { card: { item: "btn-depth-soft" } } } },
-        checkbox: { variants: { variant: { card: { root: "btn-depth-soft" } } } },
-        // Neutral pill tabs: a white raised active tab on the grey track (Nuxt UI's default paints
-        // it inverted/black). A compound variant, so it lands after the built-in neutral+pill one.
+        // Neutral pill tabs: a flat active tab on the grey track (Nuxt UI's default paints it inverted/black).
         tabs: {
           compoundVariants: [
             {
               color: "neutral",
               variant: "pill",
               class: {
-                indicator: "bg-default btn-depth-soft ring ring-default",
+                indicator: "bg-default ring ring-default",
                 trigger: [
                   "data-[state=active]:text-highlighted outline-primary/25",
                   // Used when the list has no measured indicator: the active tab paints its own.

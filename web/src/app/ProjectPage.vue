@@ -3,12 +3,13 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { toast } from "@/lib/toast";
 import ConnectionStatus from "@/app/ConnectionStatus.vue";
-import EditorMenubar from "@/app/EditorMenubar.vue";
 import ProjectRail from "@/app/ProjectRail.vue";
 import Shell from "@/app/Shell.vue";
 import Workspace from "@/app/Workspace.vue";
 import { useDaemon } from "@/core/daemon";
-import SharePreviewButton from "@/modules/changes/SharePreviewButton.vue";
+import UButton from "@nuxt/ui/components/Button.vue";
+import UTooltip from "@nuxt/ui/components/Tooltip.vue";
+import ChangePanel from "@/modules/changes/ChangePanel.vue";
 import { report } from "@/modules/changes/getLatest";
 import { useChangesStore } from "@/modules/changes/store";
 import GithubAccount from "@/modules/github/GithubAccount.vue";
@@ -30,13 +31,13 @@ const changes = useChangesStore();
 const outbox = useAgentOutboxStore();
 const panelLayout = useChatPanelLayout();
 const shell = ref<InstanceType<typeof Shell> | null>(null);
+/** Mirrors the docked chat column, so the rail can hide and show it. */
+const dockedChatOpen = ref(true);
 const floatingHost = ref<InstanceType<typeof AgentFloatingHost> | null>(null);
 
 const project = computed(() => projects.projects.find((p) => p.id === props.id) ?? null);
 /** No `orso.json` yet — ask before writing one and starting the preview. */
 const needsSetup = computed(() => project.value?.devserver === "needsSetup");
-/** Review and History bring their own header row; the change picker and Publish aren't needed there. */
-const TABS_WITHOUT_TOP_BAR = new Set(["review", "history"]);
 /** Something was sent to the agent from a tab that normally hides it. */
 const chatRequested = ref(false);
 const showChat = computed(() => {
@@ -44,7 +45,6 @@ const showChat = computed(() => {
   const tab = projectTabFromRoute(route.name);
   return chatRequested.value || tab === "preview" || tab === "content" || tab === "design" || tab === "code";
 });
-const floatingChat = computed(() => showChat.value && panelLayout.floating.value);
 const sidebarChat = computed(() => showChat.value && !panelLayout.floating.value);
 
 watch(
@@ -111,28 +111,33 @@ watch(
 </script>
 
 <template>
-  <Shell ref="shell" :show-chat="sidebarChat" :hide-top-bar="TABS_WITHOUT_TOP_BAR.has(projectTabFromRoute(route.name))">
+  <Shell ref="shell" :show-chat="sidebarChat" hide-top-bar @chat-open="dockedChatOpen = $event">
     <template #rail>
       <ProjectRail v-if="project" :project-id="project.id">
         <template #footer>
+          <UTooltip v-if="sidebarChat" :text="dockedChatOpen ? 'Hide chat' : 'Show chat'" :content="{ side: 'bottom' }">
+            <UButton
+              type="button"
+              color="neutral"
+              variant="ghost"
+              square
+              icon="i-hugeicons-chat-bot"
+              :aria-label="dockedChatOpen ? 'Hide chat' : 'Show chat'"
+              :aria-pressed="dockedChatOpen"
+              data-testid="chat-toggle"
+              :ui="{ base: 'size-9 justify-center rounded-lg', leadingIcon: 'size-5' }"
+              @click="shell?.toggleChat()"
+            />
+          </UTooltip>
           <ConnectionStatus :status="daemon.status.value" />
+          <ChangePanel :project-id="project.id" rail-end />
           <GithubAccount rail />
         </template>
       </ProjectRail>
     </template>
-    <template #menubar>
-      <EditorMenubar v-if="project" :project-id="project.id" />
-    </template>
-    <template #actions>
-      <SharePreviewButton
-        v-if="project && !needsSetup"
-        :project-id="project.id"
-        :repo="project.repo"
-      />
-    </template>
     <template #workspace>
       <ProjectSetupPrompt v-if="project && needsSetup" :project-id="project.id" />
-      <Workspace v-else-if="project" :project="project" :floating-chat="floatingChat" />
+      <Workspace v-else-if="project" :project="project" />
     </template>
     <template #chat>
       <AgentPanel
@@ -143,7 +148,7 @@ watch(
     </template>
   </Shell>
   <AgentFloatingHost
-    v-if="project && floatingChat"
+    v-if="project && !needsSetup && panelLayout.floating.value"
     ref="floatingHost"
     :key="`float-${project.id}`"
     :project-id="project.id"
