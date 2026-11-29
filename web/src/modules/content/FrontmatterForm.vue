@@ -6,6 +6,7 @@ import UFormField from "@nuxt/ui/components/FormField.vue";
 import UInput from "@nuxt/ui/components/Input.vue";
 import UInputTags from "@nuxt/ui/components/InputTags.vue";
 import USelect from "@nuxt/ui/components/Select.vue";
+import UTextarea from "@nuxt/ui/components/Textarea.vue";
 import UFileUpload from "@nuxt/ui/components/FileUpload.vue";
 import { useFormField } from "@nuxt/ui/composables/useFormField";
 import type { FieldDescriptor } from "@/core/types";
@@ -111,6 +112,14 @@ function chooseImage(image: PendingImage) {
   set(image.previewUrl);
   emit("image", { value: image.previewUrl, alt: image.alt });
 }
+function onFile(event: Event) {
+  const file = (event.target as HTMLInputElement).files?.[0];
+  if (!file || locked.value) return;
+  const clientId = crypto.randomUUID();
+  const previewUrl = URL.createObjectURL(file);
+  registry?.add({ clientId, file, alt: file.name, filename: file.name, previewUrl });
+  set(`orso-file:${clientId}`);
+}
 
 // Reference fields choose among the target collection's entries; without them, free text.
 const references = inject(REFERENCE_ENTRIES, null);
@@ -146,7 +155,9 @@ function chooseVariant(value: unknown) {
   set(next ? { ...(empty(next) as object), [props.descriptor.discriminator!]: name } : {});
 }
 /** The field name shown to the writer (`coverAlt` → "Cover alt"); list items have no label of their own. */
+const locked = computed(() => props.descriptor.readonly === true);
 const title = computed(() => {
+  if (props.descriptor.label) return props.descriptor.label;
   if (!props.label) return undefined;
   // A document's own title is what the page shows; its file name is the slug, shown above the form.
   if (props.label === "title" && props.path.length === 1) return "Display title";
@@ -157,12 +168,13 @@ const placeholder = computed(() => (phrase.value ? `Enter ${phrase.value}` : "En
 </script>
 
 <template>
-  <div class="mb-3" :data-testid="`field-wrap-${key}`">
+  <div class="mb-2" :data-testid="`field-wrap-${key}`">
     <UFormField
       :label="label && descriptor.type !== 'boolean' ? title : undefined"
+      :description="descriptor.description"
       :required="!optional"
       :error="message ? `${key}: ${message}` : undefined"
-      :ui="{ label: 'text-xs', container: 'mt-1.5' }"
+      :ui="{ label: 'text-xs', container: 'mt-1' }"
     >
       <template #error="{ error }">
         <span role="alert" :data-testid="`${id}-error`">{{ error }}</span>
@@ -177,9 +189,9 @@ const placeholder = computed(() => (phrase.value ? `Enter ${phrase.value}` : "En
         <p :id="id" class="text-muted text-sm">{{ descriptor.values?.[0] }}</p>
       </template>
 
-      <UCheckbox v-else-if="descriptor.type === 'boolean'" :id="id" :data-testid="id" :label="title" :model-value="modelValue === true" @update:model-value="set($event === true)" />
+      <UCheckbox v-else-if="descriptor.type === 'boolean'" :id="id" :data-testid="id" :label="title" :disabled="locked" :model-value="modelValue === true" @update:model-value="set($event === true)" />
 
-      <UInput v-else-if="descriptor.type === 'number'" :id="id" :data-testid="id" type="number" class="w-full" :placeholder="placeholder" :model-value="modelValue as number | undefined" @update:model-value="setNumber" />
+      <UInput v-else-if="descriptor.type === 'number'" :id="id" :data-testid="id" type="number" class="w-full" :disabled="locked" :placeholder="placeholder" :model-value="modelValue as number | undefined" @update:model-value="setNumber" />
 
       <LabelTarget v-else-if="descriptor.type === 'date'" :id="id">
         <DatePicker :id="id" :data-testid="id" :model-value="modelValue as string | undefined" :clearable="optional" @update:model-value="setText" />
@@ -235,7 +247,19 @@ const placeholder = computed(() => (phrase.value ? `Enter ${phrase.value}` : "En
         <ImageDialog v-model:open="imageOpen" :file="imageFile" @insert="chooseImage" />
       </LabelTarget>
 
-      <UInput v-else :id="id" :data-testid="id" type="text" class="w-full" :placeholder="placeholder" :model-value="modelValue as string | undefined" @update:model-value="setText" />
+      <UTextarea v-else-if="descriptor.type === 'code'" :id="id" :data-testid="id" class="w-full font-mono" :rows="8" :disabled="locked" :placeholder="placeholder" :model-value="modelValue as string | undefined" @update:model-value="setText" />
+
+      <div v-else-if="descriptor.type === 'uuid'" class="flex gap-1">
+        <UInput :id="id" :data-testid="id" class="flex-1" :disabled="locked" :model-value="modelValue as string | undefined" @update:model-value="setText" />
+        <UButton v-if="!locked" type="button" size="sm" color="neutral" variant="outline" label="New id" @click="set(crypto.randomUUID())" />
+      </div>
+
+      <div v-else-if="descriptor.type === 'file'" class="grid gap-2">
+        <UInput :id="id" :data-testid="id" class="w-full" :disabled="locked" :model-value="modelValue as string | undefined" @update:model-value="setText" />
+        <input v-if="!locked" type="file" :data-testid="`${id}-file`" @change="onFile" />
+      </div>
+
+      <UInput v-else :id="id" :data-testid="id" type="text" class="w-full" :disabled="locked" :pattern="descriptor.pattern" :placeholder="placeholder" :model-value="modelValue as string | undefined" @update:model-value="setText" />
     </UFormField>
   </div>
 </template>

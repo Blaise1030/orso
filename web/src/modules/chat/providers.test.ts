@@ -157,5 +157,21 @@ describe("useAgentProvidersStore", () => {
       assistant.order = ["claude"];
       expect(store.preferred).toBeNull();
     });
+
+    it("lists a user-added chat-ready assistant in ready", async () => {
+      api.chatProviders.mockResolvedValueOnce([
+        { id: "opencode", command: ["opencode"], acp: ["opencode", "acp"] },
+        { id: "dsh", command: ["dsh"], acp: ["dsh", "acp"], displayName: "DSH" },
+      ]);
+      const store = useAgentProvidersStore();
+      await store.loadProviders();
+      const assistant = useAssistantStore();
+      assistant.snapshot = {
+        node: null,
+        providers: [ready("opencode"), ready("dsh")],
+      };
+      assistant.order = ["dsh", "opencode"];
+      expect(store.ready).toEqual(["dsh", "opencode"]);
+    });
   });
 });

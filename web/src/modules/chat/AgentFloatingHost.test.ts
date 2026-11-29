@@ -67,6 +67,10 @@ describe("AgentFloatingHost", () => {
     store.setChatRunning("p1", "c2", true);
     await nextTick();
 
+    // Horizontal gutter from the screen edge; gap between last tab and new-session +.
+    const bar = w.get("[data-testid='agent-session-bar']");
+    expect(bar.classes()).toContain("px-4");
+    expect(bar.classes()).toContain("gap-1.5");
     const tabs = w.findAll("[data-testid='agent-session-tab']");
     expect(tabs).toHaveLength(2);
     expect(tabs[0]!.text()).toContain("SEO audit");
@@ -213,6 +217,32 @@ describe("AgentFloatingHost", () => {
     expect(deleteChat).toHaveBeenCalledWith("p1", "c2");
     expect(w.findAll("[data-testid='agent-session-tab']")).toHaveLength(1);
     expect(w.get("[data-testid='agent-session-tab']").text()).toContain("SEO audit");
+  });
+
+  it("lets you delete a running session from the bar", async () => {
+    const listed = [chat("c1", "Stuck auth", true)];
+    const deleteChat = vi.fn(async () => ({ deleted: true }));
+    h.daemon = createFakeDaemon({
+      listChats: async () => ({ chats: listed, running: "c1" }),
+      deleteChat,
+    });
+    setActivePinia(createPinia());
+    const store = useChatStore();
+
+    const w = mountHost();
+    await flushPromises();
+    store.setActive("p1", "c1");
+    store.setChatRunning("p1", "c1", true);
+    await nextTick();
+
+    const tab = w.get("[data-testid='agent-session-tab']");
+    expect(tab.attributes("data-status")).toBe("running");
+    await tab.get("[data-testid='agent-tab-delete']").trigger("click");
+    await flushPromises();
+    document.body.querySelector<HTMLButtonElement>("[data-testid='agent-tab-delete-confirm']")!.click();
+    await flushPromises();
+
+    expect(deleteChat).toHaveBeenCalledWith("p1", "c1");
   });
 
   it("reorders sessions when a pill is dropped on another", async () => {

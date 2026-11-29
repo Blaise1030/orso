@@ -4,6 +4,9 @@ import type { SplitterItem } from "@nuxt/ui";
 import UButton from "@nuxt/ui/components/Button.vue";
 import USplitter from "@nuxt/ui/components/Splitter.vue";
 import { isMacDesktop } from "@/lib/desktop";
+import { cn } from "@/lib/utils";
+
+const emit = defineEmits<{ chatOpen: [open: boolean] }>();
 
 const props = withDefaults(
   defineProps<{
@@ -11,14 +14,19 @@ const props = withDefaults(
     /** The chat floats over the page, so its column collapses (but stays mounted). */
     chatDetached?: boolean;
     hideTopBar?: boolean;
+    /** Inset the page by the floating session bar (h-9) so the bar can sit on the window edge. */
+    floatingAgentChrome?: boolean;
   }>(),
-  { showChat: true, chatDetached: false },
+  { showChat: true, chatDetached: false, floatingAgentChrome: false },
 );
 
-// The traffic lights end ~80px from the window's left edge; the padding leaves a clear gap after them (the 56px rail covers most of it).
+// The traffic lights end ~80px from the window's left edge; the rail now sits inside the top
+// bar at its left edge, so the padding clears them before the first rail button.
 const slots = useSlots();
+const hasRail = !!slots.rail;
 const macDesktop = isMacDesktop();
-const topBarPadding = !macDesktop ? "px-3" : slots.rail ? "pr-3 pl-10 fullscreen:pl-3" : "pr-3 pl-24 fullscreen:pl-3";
+/** Header gutter to the screen edge (`px-3`); workspace outlet uses `px-2`. */
+const topBarPadding = !macDesktop ? "px-3" : "pr-3 pl-24 fullscreen:px-3";
 
 // Panel ids and the auto-save id match the old resizable layout, so saved widths carry over.
 const panels = computed<SplitterItem[]>(() => [
@@ -47,6 +55,7 @@ const chatPanel = computed(() => (props.showChat ? splitter.value?.panelsRef[1] 
 /** The workspace's split before a page without chat takes the full width. */
 let workspaceSize = 65;
 const chatOpen = ref(true);
+watch(chatOpen, (open) => emit("chatOpen", open), { immediate: true });
 
 // Pages without an agent drop the chat column; a saved 65/35 split would leave its space empty.
 watch(
@@ -76,7 +85,7 @@ function toggleChat() {
 function openChat() {
   if (!props.chatDetached) chatPanel.value?.expand();
 }
-defineExpose({ openChat });
+defineExpose({ openChat, toggleChat, chatOpen });
 
 watch(
   () => props.chatDetached,
@@ -89,16 +98,15 @@ watch(
 
 <template>
   <div class="flex h-full overflow-hidden">
-    <slot name="rail" />
     <div class="flex min-w-0 flex-1 flex-col overflow-hidden">
       <USplitter
         ref="splitter"
         :items="panels"
         auto-save-id="orso-shell"
-        class="min-h-0 flex-1"
+        class="bg-background min-h-0 flex-1"
         :ui="{
           handle: [
-            'flex w-px items-center justify-center bg-transparent after:absolute after:inset-y-0 after:left-1/2 after:w-2 after:-translate-x-1/2',
+            'flex w-px items-center justify-center bg-background after:absolute after:inset-y-0 after:left-1/2 after:w-2 after:-translate-x-1/2',
             chatDetached ? 'hidden' : '',
           ].join(' '),
         }"
@@ -106,17 +114,20 @@ watch(
         @expand="onExpand"
       >
         <template #workspace-panel>
-          <div class="flex h-full min-h-0 w-full flex-col overflow-hidden">
+          <div class="bg-background flex h-full min-h-0 w-full flex-col overflow-hidden">
             <header
-              v-if="!hideTopBar"
-              :class="['bg-background flex h-11 shrink-0 items-center gap-3', topBarPadding]"
+              v-if="!hideTopBar || hasRail"
+              :class="['bg-background flex h-9 shrink-0 items-center gap-3 pt-0.5', topBarPadding]"
               :data-tauri-drag-region="macDesktop ? 'deep' : undefined"
               data-testid="top-bar"
             >
-              <div class="flex min-w-0 flex-1 items-center gap-3">
+              <div :class="hideTopBar ? 'flex min-w-0 flex-1 items-center' : ''">
+                <slot name="rail" />
+              </div>
+              <div v-if="!hideTopBar" class="flex min-w-0 flex-1 items-center gap-3">
                 <slot name="menubar" />
               </div>
-              <div class="flex shrink-0 items-center gap-3">
+              <div v-if="!hideTopBar" class="flex shrink-0 items-center gap-3">
                 <slot name="actions" />
                 <UButton
                   v-if="showChat && !chatDetached"
@@ -131,8 +142,17 @@ watch(
                 />
               </div>
             </header>
-            <div class="min-h-0 flex-1 overflow-hidden">
-              <slot name="workspace" />
+            <div
+              class="bg-background relative flex min-h-0 flex-1 flex-col overflow-hidden"
+              data-testid="workspace-stack"
+            >
+              <div
+                :class="cn('min-h-0 flex-1 overflow-hidden', props.floatingAgentChrome && 'pb-9')"
+                data-testid="workspace-frame"
+              >
+                <slot name="workspace" />
+              </div>
+              <slot name="floating-agent" />
             </div>
           </div>
         </template>

@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from "vue-router";
 import UAlert from "@nuxt/ui/components/Alert.vue";
 import UButton from "@nuxt/ui/components/Button.vue";
+import UCheckbox from "@nuxt/ui/components/Checkbox.vue";
 import UFormField from "@nuxt/ui/components/FormField.vue";
 import UInput from "@nuxt/ui/components/Input.vue";
 import UInputTags from "@nuxt/ui/components/InputTags.vue";
@@ -11,6 +12,7 @@ import { useDaemon } from "@/core/daemon";
 import NewChangeDialog from "@/modules/changes/NewChangeDialog.vue";
 import { useProjectsStore } from "@/modules/projects/store";
 import type { Change } from "@/core/types";
+import ContentSchemaBuilder from "@/modules/content-schema/ContentSchemaBuilder.vue";
 import { PUBLISH_FIELDS, useSettingsStore, type SettingsField, type TextField } from "./store";
 
 const props = defineProps<{ projectId: string }>();
@@ -83,8 +85,8 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
 <template>
   <div class="flex h-full min-h-0 flex-col" data-testid="settings-panel">
     <template v-if="store.doc">
-      <header class="bg-background relative z-10 flex h-11 shrink-0 items-center gap-1 px-2">
-        <div class="from-background pointer-events-none absolute inset-x-0 top-full h-6 bg-linear-to-b to-transparent" aria-hidden="true" />
+      <header class="bg-sidebar relative z-10 flex h-11 shrink-0 items-center gap-1 px-2">
+        <div class="from-sidebar pointer-events-none absolute inset-x-0 top-full h-6 bg-linear-to-b to-transparent" aria-hidden="true" />
         <h2 class="text-highlighted truncate px-1 text-sm font-medium">orso.json</h2>
         <p class="text-muted truncate text-xs">{{ store.doc.branch }}</p>
         <div class="ml-auto flex shrink-0 items-center gap-2">
@@ -220,6 +222,25 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
               </template>
               <p v-if="errorFor('prLabels')" role="alert" class="text-error mt-1 text-xs" data-testid="settings-error-prLabels">{{ errorFor("prLabels") }}</p>
             </UFormField>
+
+            <UCheckbox
+              :model-value="store.contentMerge"
+              label="Keep fields that are not in the schema"
+              data-testid="settings-content-merge"
+              @update:model-value="store.setContentMerge(!!$event)"
+            />
+
+            <div class="border-default border-t pt-4" data-testid="settings-content-section">
+              <h3 class="text-highlighted mb-2 text-sm font-medium">Content</h3>
+              <p class="text-muted mb-3 text-xs">Collections, files, groups, and field schemas written to <code>orso.json</code>.</p>
+              <ContentSchemaBuilder
+                :content="store.content"
+                :components="store.components"
+                :errors="store.fieldErrors"
+                @update:content="store.setContent"
+                @update:components="store.setComponents"
+              />
+            </div>
           </form>
 
           <p v-if="saved && devserver" role="status" class="text-muted mt-3 text-sm" data-testid="settings-devserver">

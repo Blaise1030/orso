@@ -91,6 +91,13 @@ pub fn router(state: AppState) -> Router {
             post(setup::cancel_sign_in),
         )
         .route("/api/setup/providers/{id}/sign-out", post(setup::sign_out))
+        .route("/api/setup/acp-registry", get(setup::acp_registry_list))
+        .route(
+            "/api/setup/acp-registry/{id}/add",
+            post(setup::acp_registry_add),
+        )
+        .route("/api/setup/agents/local", post(setup::add_local_agent))
+        .route("/api/setup/agents/{id}", delete(setup::remove_agent))
         .route(
             "/api/projects/{id}",
             delete(projects::remove).patch(projects::update),
@@ -99,6 +106,7 @@ pub fn router(state: AppState) -> Router {
             "/api/projects/{id}/protection-hint/dismiss",
             post(projects::dismiss_protection_hint),
         )
+        .route("/api/projects/{id}/init", post(projects::init))
         .route("/api/projects/{id}/deploy", get(changes::deploy))
         .route("/api/projects/{id}/deploy-url", get(changes::deploy_url))
         .route("/api/projects/{id}/reviews", get(reviews::list))

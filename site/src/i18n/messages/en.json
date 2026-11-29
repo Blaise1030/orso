@@ -1,7 +1,7 @@
 {
   "site": {
-    "tagline": "Developer tools for content teams",
-    "description": "Let your content team edit the site with an agent. Drafts, previews and Publish — content stays in your repo.",
+    "tagline": "Your repository is already a CMS",
+    "description": "Give your team an editor for the Markdown in your repo. Every change is a pull request. Content stays yours.",
     "homeLabel": "{name} home",
     "alpha": "Alpha",
     "skipToContent": "Skip to content",
@@ -45,6 +45,7 @@
   },
   "download": {
     "button": "Download for {platform}",
+    "short": "Download",
     "otherPlatform": "Choose another platform",
     "allReleases": "All releases on GitHub",
     "thanksTitle": "Thanks for downloading Orso",
@@ -66,108 +67,31 @@
   },
   "home": {
     "hero": {
-      "headline": "Let your content team edit the site an agent.",
-      "body": "You own the repo, so every “can you change the pricing?” lands on you. With Orso, marketers, writers and founders make those changes themselves, in a form or by asking an agent. Each one is a pull request you review before it goes live.",
+      "headline": "Your repository is already a CMS.",
+      "body": "Give marketers and writers an editor for the Markdown you already have. Every change is a pull request you review. Nothing goes live until you Publish. Developers keep the repo, the history and the deploy; the rest of the team gets drafts, previews and a Publish button.",
       "secondary": "See what it does",
-      "note": "Free and open source. Content stays in your repo.",
-      "tabs": {
-        "content": {
-          "label": "Content",
-          "description": "Every collection in the repo, as a list you can use.",
-          "alt": "Orso's editor open on a blog post: the markdown body beside its title, slug, date and tags."
-        },
-        "preview": {
-          "label": "Preview",
-          "description": "See the draft on desktop and mobile before anyone else.",
-          "alt": "Orso previewing the same blog post rendered on the draft site, with the agent panel open beside it."
-        },
-        "publish": {
-          "label": "Publish",
-          "description": "Checks run first, then one button puts it live.",
-          "alt": "Orso's changes menu over the preview, listing the live site and open drafts, next to Review and Publish."
-        },
-        "agent": {
-          "label": "Agent",
-          "description": "Ask for a page, a pass or a whole new section.",
-          "alt": "Orso's agent panel next to the site preview, ready for a request."
-        },
-        "history": {
-          "label": "History",
-          "description": "Every save is a checkpoint you can go back to.",
-          "alt": "Orso's history: a timeline of checkpoints with author, commit and time."
-        }
-      }
+      "note": "Free and open source. Runs on your machine. Content stays in your repo.",
+      "shotAlt": "Orso previewing a blog post on the draft site, with the agent panel open beside it."
     },
     "logos": {
       "label": "Works with your stack",
-      "intro": "Works with the stack and agents you already have",
-      "outro": "Same files. Same history. Same deploy — drafts, checkpoints and Publish on the repo you already have."
+      "title": "Works with the stack you already have",
+      "body": "Astro, Markdown and GitHub for the site. Claude, Cursor, Codex or OpenCode for the agent — with the account and plan you already pay for. Orso adds no AI usage charges.",
+      "stack": "Stack",
+      "agents": "Agents",
+      "comingSoon": "Coming soon"
     },
-    "ops": {
-      "title": "Handle content work at scale",
-      "body": "The desk your team uses for drafts, previews, Publish and history, built on the repo you already set up.",
-      "slides": {
-        "content": {
-          "title": "Collections you can browse",
-          "caption": "Every Markdown collection in the repo, as a list with status.",
-          "alt": "Orso editing a blog post: the body on the left, its fields (slug, title, date, tags) in a form on the right."
-        },
-        "preview": {
-          "title": "Desktop and mobile preview",
-          "caption": "Share a draft link, leave comments, approve before Publish.",
-          "alt": "Orso previewing a draft of the site, with the agent panel open beside it."
-        },
-        "publish": {
-          "title": "Publish with a checklist",
-          "caption": "Build, links and review run first. One button puts it live.",
-          "alt": "Orso's changes menu listing the live site and open drafts."
-        },
-        "agent": {
-          "title": "Ask in plain English",
-          "caption": "Whole pages, a pass on the FAQ, or a new section — as a draft.",
-          "alt": "Orso's agent panel beside the site preview."
-        },
-        "history": {
-          "title": "Checkpoints you can restore",
-          "caption": "Every save is history. Restoring makes a new draft, never a rewrite.",
-          "alt": "An Orso checkpoint opened from the history timeline."
-        }
-      }
-    },
-    "features": {
-      "eyebrow": "Their tools, your repo",
-      "title": "Get the most out of your repo with tools the team can actually use",
-      "body": "The same files you already own, with drafts, previews and an agent on top. There's no second CMS to keep in sync.",
-      "cards": {
-        "drafts": {
-          "title": "Drafts and checkpoints",
-          "description": "Every edit lands in a draft with a checkpoint you can restore. Nothing reaches the live site until someone presses Publish.",
-          "alt": "Orso's history: a timeline of checkpoints, newest first, with author, commit and time."
-        },
-        "review": {
-          "title": "Previews and review",
-          "description": "Share a preview link, leave comments on the page, and approve the change before it goes live — on desktop and mobile.",
-          "alt": "Orso previewing a draft, with the page details panel showing its title, description and social image."
-        },
-        "agent": {
-          "title": "Agent in plain English",
-          "description": "Ask for a page, a pass on the FAQ, or a whole new section. The agent edits the repo; you still own Publish.",
-          "alt": "Orso's agent panel next to the site preview, ready for a request."
-        }
-      }
-    },
-    "agentBand": {
-      "title": "Ship pages faster with an agent on your repo",
-      "editing": "Agentic editing",
-      "agents": "Which agents work",
-      "alt": "Orso's agent panel beside the site preview, where a teammate asks for changes in plain English."
+    "setup": {
+      "title": "Cost and setup",
+      "body": "Orso is free and open source. Connect your own AI coding agent and use your existing account and plan. You pay the agent provider directly; Orso adds no AI usage charges.",
+      "detail": "Install on your machine, open a repo, and your Markdown collections show up. There is nothing to migrate and no content database to leave behind. Teammates get drafts, previews and Publish; developers keep the same Git history and deploy path."
     },
     "proof": {
-      "eyebrow": "Teams are deleting their CMS. Orso brings everyone else along.",
+      "eyebrow": "Delete the CMS. Keep the editors.",
       "quote": "“With AI and coding agents, the cost of an abstraction has never been higher.”",
       "source": "Coding Agents & Complexity Budgets",
       "noteTitle": "A note from the maker",
-      "note": "That move works when the people editing the site already work like developers. Most marketing teams don't. Delete the CMS and someone still asks, the week after, “can you change the pricing?” I built Orso so they can do it themselves, with the forms, drafts and safe Publish button a CMS gave them, while the content stays in the repo. If it isn't simple enough for my own non-technical teammates, it isn't done."
+      "note": "That move works when everyone editing the site already works like a developer. Most marketing teams don't. Orso gives them forms, drafts and a Publish button — while the content stays in your repo. If it isn't simple enough for my own non-technical teammates, it isn't done."
     },
     "faq": {
       "title": "Questions, answered.",
@@ -221,23 +145,94 @@
       }
     },
     "cta": {
-      "title": "Ready to let your team run the site?",
-      "body": "You install Orso and connect the repo once. After that, your team edits with drafts, previews and Publish.",
+      "title": "Ready for your team to run the site?",
+      "body": "Install Orso once and connect the repo. After that, your team edits with drafts, previews and Publish.",
       "github": "View on GitHub",
-      "platforms": "macOS and Linux.",
-      "facts": {
-        "free": {
-          "title": "Free and open source",
-          "detail": "MIT licence, no paid tier."
+      "platforms": "macOS and Linux."
+    },
+    "howItWorks": {
+      "title": "How it works",
+      "body": "Give teammates a GitHub account, access to the repo, and an agent seat you already subscribe to. They edit real pages and write content in real Markdown — the same proven workflow developers have used forever. Publish is still a human decision.",
+      "steps": {
+        "edit": {
+          "title": "Edit the Markdown in your repo",
+          "body": "Forms and rich text for the posts, pages and docs already in your repo. Editors never have to open a code editor for day-to-day copy.",
+          "editor": {
+            "demoTitle": "A fresh start for our website",
+            "demoBody": [
+              "We're rebuilding the marketing site around the content we already keep in Git — posts, pages and docs in Markdown.",
+              "Editors get forms and a live preview. Every save is a commit on a draft branch, and nothing goes live until someone clicks Publish."
+            ]
+          }
         },
-        "repo": {
-          "title": "Content stays in your repo",
-          "detail": "Plain Markdown you already own."
+        "preview": {
+          "title": "Ask the agent — pages update directly",
+          "body": "Describe a change in plain English. The agent edits the Markdown while you watch the real page update in the preview — desktop or phone.",
+          "frame": {
+            "desktopLabel": "Desktop",
+            "mobileLabel": "Mobile",
+            "headline": "Your repository is already a CMS.",
+            "chatUser": "Tighten the hero and add a how-it-works grid",
+            "chatStatus": "Worked through 3 steps",
+            "chatReply": "Updated the landing draft — check the preview.",
+            "chatPrompt": "Ask your assistant to change your site"
+          }
         },
-        "static": {
-          "title": "Static files, any host",
-          "detail": "No runtime and no lock-in."
+        "agent": {
+          "title": "Keep editing beside the preview",
+          "body": "The chat stays open next to the live draft. Point at a section, ask for another pass, and the page updates again before anyone Publishes.",
+          "composer": {
+            "userMessage": "Add an FAQ section to the pricing page",
+            "assistantMessage": "Added an FAQ section on the pricing draft — review the preview, then Publish when you are ready.",
+            "statusMessage": "Editing pricing.md and opening a draft preview.",
+            "prompt": "Ask your assistant to change your site",
+            "placeholder": "Ask your assistant to change your site",
+            "previewContext": "Preview · /pricing",
+            "viewport": "Desktop",
+            "elementLabel": "section#pricing",
+            "stepsWorking": "Worked through 1 step",
+            "stepsDone": "Worked through 4 steps",
+            "modelLabel": "Claude",
+            "autoLabel": "Auto",
+            "sendLabel": "Send",
+            "attachLabel": "Attach image or file"
+          }
+        },
+        "publish": {
+          "title": "Review the draft, then Publish",
+          "body": "Compare the draft against live, keep or undo changes, and Publish when you are ready. Nothing merges until someone decides.",
+          "picker": {
+            "trigger": "FAQ on pricing",
+            "liveLabel": "Live site",
+            "draftLabel": "FAQ on pricing",
+            "draftDescription": "change/faq-pricing · 2h ago",
+            "newChange": "New change"
+          }
         }
+      }
+    },
+    "bands": {
+      "label": "What you get",
+      "git": {
+        "title": "Stays in Git",
+        "body": "Your content is Markdown in your repo — not a proprietary database. Every save is a commit with a real author, a message and a history you can roll back.",
+        "statement": "Every save is a commit.",
+        "statementMeta": "a3f81d2 · welcome.md"
+      },
+      "branches": {
+        "title": "Draft branches",
+        "body": "Each change lands on its own draft branch with a live preview. Review the page, then Publish to merge into main. Branch protection still applies.",
+        "picker": {
+          "trigger": "FAQ on pricing",
+          "liveLabel": "Live site",
+          "draftLabel": "FAQ on pricing",
+          "draftDescription": "change/faq-pricing · 2h ago",
+          "newChange": "New change"
+        }
+      },
+      "stack": {
+        "title": "Your stack",
+        "body": "Astro for the site, Markdown for the words, GitHub for review and deploy. Orso does not replace your host or ask you to move the content elsewhere."
       }
     }
   },

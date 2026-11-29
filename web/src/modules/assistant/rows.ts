@@ -28,7 +28,7 @@ export const PROVIDER_NAMES: Record<string, string> = {
 
 /** What each row says about the account it needs (or what it is for). */
 export const PROVIDER_DESCRIPTIONS: Record<string, string> = {
-  opencode: "Free models, no account needed.",
+  opencode: "Free models after you sign in.",
   codex: "Uses your ChatGPT plan.",
   claude: "Uses your Claude plan.",
   cursor: "Uses your Cursor plan.",
@@ -77,6 +77,10 @@ export interface AssistantRow {
   phase: RuntimePhase;
   version: string | null;
   source: RuntimeSource | null;
+  /** How the assistant was added (`local` / `registry`); null for built-ins. */
+  agentSource: "local" | "registry" | null;
+  /** True when Settings may call remove for this row. */
+  removable: boolean;
   /** 0–100 while downloading, else null. */
   progress: number | null;
   message: string | null;
@@ -89,6 +93,17 @@ export interface AssistantRow {
   chatReady: boolean;
   freeModels: boolean;
   provider: SetupProvider;
+}
+
+function agentSourceOf(provider: SetupProvider): "local" | "registry" | null {
+  if (provider.source === "local" || provider.source === "registry") return provider.source;
+  return null;
+}
+
+function descriptionFor(provider: SetupProvider): string {
+  if (provider.source === "local") return "Local command.";
+  if (provider.source === "registry") return "Third-party assistant.";
+  return PROVIDER_DESCRIPTIONS[provider.id] ?? "";
 }
 
 const EMPTY_RUNTIME: RuntimeStatus = {
@@ -156,16 +171,23 @@ export function deriveRow(provider: SetupProvider): AssistantRow {
   const signedIn = provider.signedIn ?? null;
   const freeModels = provider.freeModels === true;
   const chatReady = provider.chatReady ?? (phase === "ready" || phase === "updateAvailable");
-  const signInRequired = phase === "ready" && signedIn === false && !freeModels;
+  // OpenCode free models need a working Console login (`signedIn === true`).
+  // Other assistants only force sign-in when the daemon says signed out.
+  const signInRequired =
+    phase === "ready" &&
+    (provider.id === "opencode" ? signedIn !== true : signedIn === false);
 
+  const agentSource = agentSourceOf(provider);
   const base: RowBase = {
     id: provider.id,
     name: provider.name || PROVIDER_NAMES[provider.id] || provider.id,
-    description: PROVIDER_DESCRIPTIONS[provider.id] ?? "",
+    description: descriptionFor(provider),
     recommended: provider.id === "opencode",
     phase,
     version: runtime.version,
     source: runtime.source,
+    agentSource,
+    removable: agentSource !== null,
     progress,
     message: runtime.message,
     signInRequired,
@@ -234,10 +256,10 @@ function readyRow(
   base: RowBase,
   signInRequired: boolean,
   chatReady: boolean,
-  freeModels: boolean,
+  _freeModels: boolean,
   signedIn: boolean | null,
 ): AssistantRow {
-  if (signInRequired || (!chatReady && signedIn !== true && !freeModels)) {
+  if (signInRequired || (!chatReady && signedIn !== true)) {
     return {
       ...base,
       status: LABELS.signInRequired,

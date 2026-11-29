@@ -1,7 +1,12 @@
 //! orso daemon library.
 
+pub mod application;
 pub mod auth;
 pub mod changes;
+pub mod composition;
+pub mod domain;
+pub mod infrastructure;
+pub mod interfaces;
 pub mod chat;
 pub mod config;
 pub mod conflict_preview;
@@ -90,7 +95,7 @@ pub async fn serve_until(
             }
         }
     });
-    let app = http::router(state);
+    let app = composition::build_router(state);
     // Graceful shutdown waits for open responses, and a chat turn's SSE body only ends with
     // the turn: end the turns first.
     let signal = {

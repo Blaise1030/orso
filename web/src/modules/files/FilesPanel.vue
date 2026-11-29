@@ -57,12 +57,12 @@ watch(
   <USplitter
     :items="panels"
     auto-save-id="files-sidebar"
-    class="h-full min-h-0"
+    class="bg-sidebar h-full min-h-0"
     :ui="{ handle: 'flex items-center justify-center' }"
     data-testid="files-panel"
   >
     <template #tree>
-      <aside class="flex h-full w-full flex-col overflow-hidden">
+      <aside class="flex h-full w-full flex-col overflow-hidden px-1.5 pt-2 pb-2">
         <p v-if="store.treeError" class="text-error p-3 text-xs" role="alert">
           {{ store.treeError }}
         </p>

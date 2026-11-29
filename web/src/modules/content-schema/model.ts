@@ -1,0 +1,140 @@
+import type { ContentNode } from "@/core/types";
+
+export type FieldAuthoring = {
+  name: string;
+  type?: string;
+  component?: string;
+  label?: string;
+  description?: string;
+  required?: boolean;
+  hidden?: boolean;
+  readonly?: boolean;
+  pattern?: string;
+  fields?: FieldAuthoring[];
+  [key: string]: unknown;
+};
+
+export function emptyCollection(): ContentNode {
+  return { name: "", type: "collection", path: "", pattern: "*.md", kind: "markdown", fields: [] };
+}
+
+export function emptyFile(): ContentNode {
+  return { name: "", type: "file", path: "", kind: "json", fields: [] };
+}
+
+export function emptyGroup(): ContentNode {
+  return { name: "", type: "group", content: [] };
+}
+
+export function emptyField(): FieldAuthoring {
+  return { name: "", type: "string", required: true };
+}
+
+export function emptyComponentDef(): FieldAuthoring {
+  return { name: "", type: "object", fields: [] };
+}
+
+export function addChild(parent: ContentNode, child: ContentNode): ContentNode {
+  return { ...parent, content: [...(parent.content ?? []), child] };
+}
+
+function cloneTree(tree: ContentNode[]): ContentNode[] {
+  return structuredClone(tree);
+}
+
+function at(tree: ContentNode[], path: number[]): { parent: ContentNode[] | ContentNode; index: number } | null {
+  if (path.length === 0) return null;
+  let nodes = tree;
+  for (let i = 0; i < path.length - 1; i++) {
+    const idx = path[i]!;
+    const node = nodes[idx];
+    if (!node) return null;
+    if (!node.content) node.content = [];
+    nodes = node.content;
+  }
+  const index = path[path.length - 1]!;
+  return { parent: nodes, index };
+}
+
+export function updateNode(tree: ContentNode[], path: number[], patch: Partial<ContentNode>): ContentNode[] {
+  const next = cloneTree(tree);
+  const loc = at(next, path);
+  if (!loc || !Array.isArray(loc.parent)) return next;
+  const cur = loc.parent[loc.index];
+  if (!cur) return next;
+  loc.parent[loc.index] = { ...cur, ...patch };
+  return next;
+}
+
+export function removeNode(tree: ContentNode[], path: number[]): ContentNode[] {
+  const next = cloneTree(tree);
+  const loc = at(next, path);
+  if (!loc || !Array.isArray(loc.parent)) return next;
+  loc.parent.splice(loc.index, 1);
+  return next;
+}
+
+export function moveNode(tree: ContentNode[], from: number[], to: number[]): ContentNode[] {
+  if (from.length !== to.length) return tree;
+  const next = cloneTree(tree);
+  const fromLoc = at(next, from);
+  if (!fromLoc || !Array.isArray(fromLoc.parent)) return next;
+  const [item] = fromLoc.parent.splice(fromLoc.index, 1);
+  if (!item) return next;
+  // `to` is the destination index after removal (same parent).
+  const toPath = [...to];
+  if (!from.slice(0, -1).every((v, i) => v === to[i])) {
+    fromLoc.parent.splice(fromLoc.index, 0, item);
+    return next;
+  }
+  const toLoc = at(next, toPath);
+  if (!toLoc || !Array.isArray(toLoc.parent)) {
+    fromLoc.parent.splice(fromLoc.index, 0, item);
+    return next;
+  }
+  toLoc.parent.splice(toLoc.index, 0, item);
+  return next;
+}
+
+export function updateField(fields: unknown[], index: number, patch: Partial<FieldAuthoring>): unknown[] {
+  return fields.map((f, i) => (i === index && f && typeof f === "object" ? { ...(f as object), ...patch } : f));
+}
+
+export type ClientIssue = { path: string[]; message: string };
+
+export function validateClient(
+  tree: ContentNode[],
+  _components: Record<string, unknown>,
+): ClientIssue[] {
+  const issues: ClientIssue[] = [];
+  const names = new Map<string, string[]>();
+
+  function walk(nodes: ContentNode[], path: string[]) {
+    for (const node of nodes) {
+      const here = [...path, node.name || "(unnamed)"];
+      if (node.name) {
+        const prev = names.get(node.name);
+        if (prev) issues.push({ path: here, message: `duplicate name ${JSON.stringify(node.name)}` });
+        else names.set(node.name, here);
+      }
+      const t = node.type ?? "collection";
+      if (t === "group") {
+        if (node.path) issues.push({ path: here, message: "group must not have a path" });
+        walk(node.content ?? [], here);
+        continue;
+      }
+      if (!node.path?.trim()) issues.push({ path: here, message: "needs a path" });
+      const fields = Array.isArray(node.fields) ? node.fields : [];
+      for (const raw of fields) {
+        if (!raw || typeof raw !== "object") continue;
+        const f = raw as FieldAuthoring;
+        if (f.type && f.component) {
+          issues.push({ path: [...here, f.name || "(field)"], message: "must not set both type and component" });
+        }
+      }
+    }
+  }
+
+  walk(tree, []);
+  return issues;
+}

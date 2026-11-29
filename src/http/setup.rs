@@ -96,6 +96,18 @@ impl RuntimeStatus {
         }
     }
 
+    fn ready_user_agent(version: Option<String>) -> Self {
+        Self {
+            phase: "ready".into(),
+            version,
+            source: Some("system".into()),
+            progress: None,
+            message: None,
+            download_bytes: None,
+            installed_bytes: None,
+        }
+    }
+
     fn from_snapshot(snapshot: &RuntimeSnapshot) -> Self {
         let mut status = Self::from_phase(&snapshot.phase);
         status.download_bytes = snapshot.download_bytes;
@@ -149,6 +161,10 @@ pub struct ProviderStatus {
     chat_ready: bool,
     free_models: bool,
     reason: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    source: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    license_url: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -399,14 +415,19 @@ async fn provider_status(
     found: &impl Fn(&str) -> bool,
 ) -> ProviderStatus {
     let id = provider.id.as_str();
+    let user_agent = user_added_agent(provider);
     let program = provider.command.first().map(String::as_str).unwrap_or(id);
     let managed = state
         .resolver
         .resolve(id)
         .map(|resolved| resolved.managed)
         .unwrap_or(false);
-    let available = found(program) || managed;
-    let runtime = provider_runtime(state, id, available);
+    let available = found(program) || managed || user_agent;
+    let runtime = if user_agent {
+        RuntimeStatus::ready_user_agent(provider.version.clone())
+    } else {
+        provider_runtime(state, id, available)
+    };
     let acp = super::chat::acp_argv_for(state, id).ok().flatten();
     let free_models = id == "opencode";
     let native_acp = matches!(id, "opencode" | "cursor");
@@ -415,7 +436,7 @@ async fn provider_status(
         "codex" => Some(RuntimeId::Codex),
         _ => None,
     };
-    let explicit_override = super::chat::has_explicit_acp(state, id);
+    let explicit_override = super::chat::has_explicit_acp(state, id) || user_agent;
     let adapter_state = adapter_provider.map(|runtime| state.runtimes.adapter_state(runtime));
     let adapter_ready = adapter_provider.is_none()
         || explicit_override
@@ -436,15 +457,24 @@ async fn provider_status(
     }
 
     let runnable = acp.is_some()
-        && (explicit_override || ((available || managed) && runtime.is_ready()))
-        && (native_acp || adapter_ready);
+        && (user_agent
+            || explicit_override
+            || ((available || managed) && runtime.is_ready()))
+        && (user_agent || native_acp || adapter_ready);
 
     let signed_in = if available || managed {
         probe_signed_in(state, id).await
     } else {
         None
     };
-    let chat_ready = runnable && (free_models || signed_in != Some(false));
+    // OpenCode free models need a working Console login (`signed_in == true`).
+    // Other assistants treat an unknown probe as OK so a flaky status command
+    // does not block an already-working CLI.
+    let chat_ready = if id == "opencode" {
+        runnable && signed_in == Some(true)
+    } else {
+        runnable && signed_in != Some(false)
+    };
     let installed = available || managed || runtime.is_ready();
     let reason = if chat_ready {
         None
@@ -462,15 +492,27 @@ async fn provider_status(
     } else if acp.is_none() {
         super::chat::acp_unavailable_reason(state, id)
             .or_else(|| Some(format!("Chat isn't set up for {} yet.", display(id))))
-    } else if !free_models && signed_in == Some(false) {
-        Some(format!("Sign in to use your {} plan.", display(id)))
+    } else if signed_in == Some(false) {
+        Some(if free_models {
+            format!("Sign in to {} to use free models.", display(id))
+        } else {
+            format!("Sign in to use your {} plan.", display(id))
+        })
     } else {
         Some(format!("{} isn't ready yet.", display(id)))
     };
 
+    let name = provider
+        .display_name
+        .clone()
+        .unwrap_or_else(|| providers::display_name(id).to_string());
+    let source = match provider.source {
+        providers::ProviderSource::Builtin => None,
+        other => Some(other.as_wire().to_string()),
+    };
     ProviderStatus {
         id: id.to_string(),
-        name: providers::display_name(id).to_string(),
+        name,
         available,
         runtime,
         installed,
@@ -478,6 +520,8 @@ async fn provider_status(
         chat_ready,
         free_models,
         reason,
+        source,
+        license_url: provider.license_url.clone(),
     }
 }
 
@@ -487,6 +531,16 @@ fn spawn_adapter_setup(state: &AppState, runtime: RuntimeId) {
     tokio::spawn(async move {
         let _ = runtimes.ensure_adapter(runtime).await;
     });
+}
+
+/// Local / registry agents with a non-empty ACP argv are chat-selectable without
+/// a managed runtime download.
+fn user_added_agent(provider: &providers::Provider) -> bool {
+    !provider.acp.is_empty()
+        && matches!(
+            provider.source,
+            providers::ProviderSource::Local | providers::ProviderSource::Registry
+        )
 }
 
 fn provider_runtime(state: &AppState, provider_id: &str, system_available: bool) -> RuntimeStatus {
@@ -646,6 +700,134 @@ pub async fn sign_out(
     Json(reply)
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AcceptLicenseBody {
+    accept_license: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LocalAgentBody {
+    id: String,
+    display_name: String,
+    acp: Vec<String>,
+}
+
+fn agents_path(state: &AppState) -> Result<&Path, ApiError> {
+    state
+        .config
+        .agents_config
+        .as_deref()
+        .ok_or_else(|| ApiError::agent("agents.json path is not configured"))
+}
+
+fn registry_platform(target: crate::runtime::RuntimeTarget) -> &'static str {
+    match target {
+        crate::runtime::RuntimeTarget::DarwinArm64 => "darwin-aarch64",
+        crate::runtime::RuntimeTarget::DarwinX64 => "darwin-x86_64",
+    }
+}
+
+fn accepted_now() -> String {
+    // RFC 3339-ish UTC without chrono: YYYY-MM-DDTHH:MM:SSZ via gmtime.
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs() as i64;
+    let days = secs.div_euclid(86_400);
+    let tod = secs.rem_euclid(86_400) as u32;
+    let hour = tod / 3600;
+    let min = (tod % 3600) / 60;
+    let sec = tod % 60;
+    // Civil date from Unix day count (Howard Hinnant algorithm).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = (z - era * 146_097) as u32;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = if m <= 2 { y + 1 } else { y };
+    format!("{y:04}-{m:02}-{d:02}T{hour:02}:{min:02}:{sec:02}Z")
+}
+
+/// `GET /api/setup/acp-registry` → `{ agents: [...] }` for this host platform.
+pub async fn acp_registry_list(
+    State(state): State<AppState>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let reg = crate::runtime::AcpRegistry::from_runtime_dir(&state.config.runtime_dir);
+    let platform = state
+        .runtime_target
+        .map(registry_platform)
+        .unwrap_or("darwin-aarch64");
+    let agents = reg.list_for_platform(platform)?;
+    Ok(Json(serde_json::json!({ "agents": agents })))
+}
+
+/// `POST /api/setup/acp-registry/{id}/add` `{ acceptLicense }` → provider status.
+pub async fn acp_registry_add(
+    State(state): State<AppState>,
+    AxumPath(id): AxumPath<String>,
+    body: Bytes,
+) -> Result<Json<ProviderStatus>, ApiError> {
+    let AcceptLicenseBody { accept_license } = serde_json::from_slice(&body).unwrap_or(
+        AcceptLicenseBody {
+            accept_license: false,
+        },
+    );
+    let path = agents_path(&state)?;
+    let reg = crate::runtime::AcpRegistry::from_runtime_dir(&state.config.runtime_dir);
+    let installed = reg.install(&id, accept_license)?;
+    let entry = providers::Provider {
+        id: installed.id.clone(),
+        command: vec![installed.acp[0].clone()],
+        acp: installed.acp.clone(),
+        display_name: Some(installed.display_name.clone()),
+        source: providers::ProviderSource::Registry,
+        registry_id: Some(installed.id.clone()),
+        version: Some(installed.version.clone()),
+        license: installed.license.clone(),
+        license_url: installed.license_url.clone(),
+        repository: installed.repository.clone(),
+        accepted_license_at: Some(accepted_now()),
+    };
+    let saved = providers::upsert(path, entry)?;
+    Ok(Json(
+        provider_status(&state, &saved, &(|_: &str| false)).await,
+    ))
+}
+
+/// `POST /api/setup/agents/local` `{ id, displayName, acp }` → provider status.
+pub async fn add_local_agent(
+    State(state): State<AppState>,
+    body: Bytes,
+) -> Result<Json<ProviderStatus>, ApiError> {
+    let LocalAgentBody {
+        id,
+        display_name,
+        acp,
+    } = serde_json::from_slice(&body)
+        .map_err(|e| ApiError::badreq(format!("expected {{ id, displayName, acp }}: {e}")))?;
+    let path = agents_path(&state)?;
+    let saved = providers::upsert_local(path, &id, &display_name, acp)?;
+    Ok(Json(
+        provider_status(&state, &saved, &(|_: &str| false)).await,
+    ))
+}
+
+/// `DELETE /api/setup/agents/{id}` → `{ deleted }`.
+pub async fn remove_agent(
+    State(state): State<AppState>,
+    AxumPath(id): AxumPath<String>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let path = agents_path(&state)?;
+    providers::remove_user(path, &id)?;
+    Ok(Json(serde_json::json!({ "deleted": id })))
+}
+
 fn display(provider_id: &str) -> &str {
     match provider_id {
         "opencode" => "OpenCode",
@@ -777,5 +959,49 @@ mod tests {
         assert!(clean_order(vec![String::new()]).is_err());
         assert!(clean_order(vec!["x".repeat(65)]).is_err());
         assert!(clean_order(vec!["a".into(); 65]).is_err());
+    }
+
+    #[test]
+    fn local_add_rejects_empty_acp() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("agents.json");
+        let err = providers::upsert_local(&path, "dsh", "DSH", vec![]).unwrap_err();
+        assert!(err.message.contains("acp"), "{}", err.message);
+    }
+
+    #[test]
+    fn delete_builtin_is_rejected() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("agents.json");
+        let err = providers::remove_user(&path, "claude").unwrap_err();
+        assert!(err.message.contains("built-in"), "{}", err.message);
+    }
+
+    #[test]
+    fn registry_add_without_license_ack_fails() {
+        let dir = tempfile::tempdir().unwrap();
+        let fixture = include_str!("../runtime/testdata/acp-registry-fixture.json");
+        let reg = crate::runtime::AcpRegistry::from_index_json_for_test(dir.path(), fixture);
+        let err = reg.install("npx-agent", false).unwrap_err();
+        assert!(err.message.contains("acceptLicense"), "{}", err.message);
+    }
+
+    #[test]
+    fn user_added_local_agent_is_recognized() {
+        let provider = providers::Provider {
+            id: "dsh".into(),
+            command: vec!["dsh".into()],
+            acp: vec!["dsh".into(), "acp".into()],
+            display_name: Some("DSH".into()),
+            source: providers::ProviderSource::Local,
+            registry_id: None,
+            version: None,
+            license: None,
+            license_url: None,
+            repository: None,
+            accepted_license_at: None,
+        };
+        assert!(user_added_agent(&provider));
+        assert!(!user_added_agent(&providers::default_providers()[0]));
     }
 }

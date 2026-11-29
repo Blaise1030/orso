@@ -44,19 +44,18 @@ pub async fn version(
         .find(|v| v.sha.starts_with(&sha))
         .ok_or_else(|| ApiError::enoent(format!("no version {sha} of this entry")))?;
     let source = git::file_at(&root, &v.sha, &v.path).await?;
-    let old = catalog::build_entry(
-        entry.collection,
-        entry.id,
-        v.path,
-        &entry.kind,
-        source,
-        entry.branch,
-    );
-    let parseable = if old.kind == "json" {
-        !old.fields.is_null()
-    } else {
-        old.fields.is_object()
+    let old = match catalog::collection(&root, &entry.collection).await {
+        Ok(c) => c.parse_source(entry.collection, entry.id, v.path, source, entry.branch),
+        Err(_) => catalog::build_entry(
+            entry.collection,
+            entry.id,
+            v.path,
+            &entry.kind,
+            source,
+            entry.branch,
+        ),
     };
+    let parseable = old.fields.is_object() || old.fields.is_array();
     Ok(Json(json!({
         "sha": v.sha,
         "path": old.path,

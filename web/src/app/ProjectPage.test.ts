@@ -28,18 +28,26 @@ const project = (id: string): Project => ({
 // The page's children have their own tests; stubs keep this one about routing.
 const stubs = {
   Shell: {
-    props: ["showChat"],
+    props: ["showChat", "hideTopBar"],
     methods: { openChat: () => h.openChat() },
     template:
-      "<div data-testid='shell' :data-show-chat='showChat'><slot name='menubar' /><slot name='workspace' /><slot name='chat' /></div>",
+      "<div data-testid='shell' :data-show-chat='showChat' :data-hide-top-bar='hideTopBar'><slot name='rail' /><slot v-if='!hideTopBar' name='menubar' /><slot name='workspace' /><slot name='chat' /></div>",
   },
-  EditorMenubar: true,
+  EditorMenubar: { props: ["projectId"], template: "<div data-testid='branch-menubar' />" },
+  ProjectPageHeading: {
+    props: ["title", "icon", "description"],
+    template:
+      "<div data-testid='page-heading'><span v-if='icon' data-testid='page-heading-icon'>{{ icon }}</span><h1>{{ title }}</h1><p v-if='description'>{{ description }}</p></div>",
+  },
+  ProjectRail: { template: "<div data-testid='project-rail'><slot name='footer' /></div>" },
+  UTooltip: { template: "<div><slot /></div>" },
+  ChangePanel: { template: "<div data-testid='change-panel-trigger' />" },
   Workspace: { props: ["project"], template: "<div data-testid='workspace'>{{ project.id }}</div>" },
   AgentPanel: {
     props: ["projectId"],
     template: "<div data-testid='chat'>{{ projectId }}</div>",
   },
-  GithubAccount: true,
+  GithubAccount: { template: "<div data-testid='github-account' />" },
 };
 
 let router: Router;
@@ -69,9 +77,72 @@ describe("ProjectPage", () => {
     expect(router.currentRoute.value.path).toBe("/p/a/preview");
   });
 
+  it("asks before setup when the project needs orso.json", async () => {
+    h.daemon = createFakeDaemon({
+      listProjects: vi.fn(async () => [{ ...project("a"), devserver: "needsSetup" as const }]),
+    });
+    setActivePinia(createPinia());
+    router = createRouter({ history: createMemoryHistory(), routes });
+    await router.push("/p/a");
+    const w = mount(ProjectPage, {
+      props: { id: "a" },
+      global: {
+        plugins: [router],
+        stubs: {
+          ...stubs,
+          ProjectSetupPrompt: {
+            props: ["projectId"],
+            template: "<div data-testid='project-setup-prompt'>{{ projectId }}</div>",
+          },
+        },
+      },
+    });
+    await useProjectsStore().load();
+    await flushPromises();
+    expect(w.find("[data-testid='project-setup-prompt']").text()).toBe("a");
+    expect(w.find("[data-testid='workspace']").exists()).toBe(false);
+    expect(w.find("[data-testid='chat']").exists()).toBe(false);
+  });
+
   it("shows the agent beside the design editor", async () => {
     const w = await mountAt("/p/a/design");
     expect(w.find("[data-testid='shell']").attributes("data-show-chat")).toBe("true");
+  });
+
+  it("sizes the docked chat toggle like the other rail controls", async () => {
+    const w = await mountAt("/p/a/preview");
+    const toggle = w.get("[data-testid='chat-toggle']");
+    expect(toggle.classes()).toContain("size-7");
+    expect(toggle.classes()).not.toContain("size-9");
+  });
+
+  it("places the docked agent toggle to the right of the avatar", async () => {
+    const w = await mountAt("/p/a/preview");
+    const footer = w.get("[data-testid='project-rail']");
+    const ids = [...footer.element.querySelectorAll("[data-testid]")].map(
+      (el) => el.getAttribute("data-testid"),
+    );
+    expect(ids.indexOf("change-panel-trigger")).toBeLessThan(ids.indexOf("github-account"));
+    expect(ids.indexOf("github-account")).toBeLessThan(ids.indexOf("chat-toggle"));
+  });
+
+  it("uses the branch picker on editor tabs and a page title on review and history", async () => {
+    const preview = await mountAt("/p/a/preview");
+    expect(preview.find("[data-testid='branch-menubar']").exists()).toBe(true);
+    expect(preview.find("[data-testid='page-heading']").exists()).toBe(false);
+    preview.unmount();
+
+    const review = await mountAt("/p/a/review");
+    expect(review.find("[data-testid='branch-menubar']").exists()).toBe(false);
+    expect(review.find("[data-testid='page-heading'] h1").text()).toBe("Changes for review");
+    expect(review.get("[data-testid='page-heading-icon']").text()).toBe("i-hugeicons-task-done-01");
+    review.unmount();
+
+    const history = await mountAt("/p/a/history");
+    expect(history.find("[data-testid='branch-menubar']").exists()).toBe(false);
+    expect(history.find("[data-testid='page-heading'] h1").text()).toBe("History");
+    expect(history.get("[data-testid='page-heading-icon']").text()).toBe("i-hugeicons-clock-04");
+    history.unmount();
   });
 
   it("opens the agent when something is sent to it, even from a tab that hides it", async () => {

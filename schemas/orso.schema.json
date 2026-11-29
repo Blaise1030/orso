@@ -1,0 +1,327 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "orso.json",
+  "description": "Per-project settings for the orso daemon, read from orso.json at the repo root. Every field is optional: missing fields fall back to the defaults noted below, and empty strings mean unset for the string settings. This schema mirrors the daemon's validation in src/settings.rs permissively: unknown top-level keys and unknown extra properties are preserved by the daemon on save, so they are allowed here; cross-field rules JSON Schema cannot express (duplicate content names, unknown or cyclic component references, whether root/installDir exist on disk) are still checked by the daemon and reported as invalid_settings.",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "format": "uri-reference",
+      "description": "JSON Schema reference for editors. Ignored (preserved) by the daemon."
+    },
+    "root": {
+      "type": "string",
+      "description": "Site folder relative to the repo root, containing an astro.config.* file. Default \".\" (the repo root itself). An empty string means unset."
+    },
+    "installDir": {
+      "type": "string",
+      "description": "Folder relative to the repo root where the install command runs. Default \".\". An empty string means unset."
+    },
+    "install": {
+      "type": "string",
+      "description": "Install command. Default \"npm install --no-audit --no-fund --no-progress\". An empty string means unset."
+    },
+    "dev": {
+      "description": "Dev-server command; must contain {port} (replaced with the preview port; {host} is replaced with 127.0.0.1). Default \"npm run dev -- --port {port} --host {host} --ignore-lock\". An empty string means unset.",
+      "anyOf": [
+        { "type": "string", "pattern": "\\{port\\}" },
+        { "const": "" }
+      ]
+    },
+    "mergeMethod": {
+      "description": "How Publish merges a change's pull request: squash (default) or merge. An empty string means unset. Read leniently by the daemon; a bad value is flagged by the settings form and refused on save.",
+      "enum": ["squash", "merge", ""]
+    },
+    "prLabels": {
+      "type": "array",
+      "description": "Labels added to the pull requests orso opens. Default [\"orso\"]; an empty array turns labelling off.",
+      "items": { "type": "string", "maxLength": 50 }
+    },
+    "content": {
+      "type": "array",
+      "description": "CMS content structures (collections, files, and nav groups). When this is a non-empty array the daemon builds its content catalog from orso.json alone and ignores the Astro manifest (.astro/orso-content.json); when omitted or empty, the manifest path is used unchanged.",
+      "items": { "$ref": "#/$defs/contentNode" }
+    },
+    "components": {
+      "type": "object",
+      "description": "Reusable field definitions, referenced by a field's component property and resolved by the daemon at catalog time. Each value is a field definition (typically type object with nested fields).",
+      "additionalProperties": { "$ref": "#/$defs/componentDefinition" }
+    },
+    "contentMerge": {
+      "type": "boolean",
+      "description": "When true (the default when omitted), saving an entry keeps keys that are not in the schema. When false, the save rewrites the document from the schema only."
+    }
+  },
+  "$defs": {
+    "contentNode": {
+      "type": "object",
+      "description": "One node in the content tree: a collection (the default when type is omitted), a single file, or a nav-only group nesting other nodes under content.",
+      "additionalProperties": true,
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable id for the node (API and routes). Must be unique across the whole flattened tree; the daemon rejects duplicates."
+        },
+        "label": {
+          "type": "string",
+          "description": "Sidebar label. Defaults to name."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["collection", "file", "group"],
+          "default": "collection",
+          "description": "collection: many files under path matching pattern. file: the single file at path, edited as a singleton. group: nav only, nests nodes under content and must not have a path or fields."
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Directory (collection) or file (file) under the root folder. Required for collection and file nodes; a group must not set a non-empty path."
+        },
+        "pattern": {
+          "type": "string",
+          "pattern": "^(\\*\\*/)?\\*\\.[A-Za-z0-9]+$|^[^*\\s/]+\\.[A-Za-z0-9]+$",
+          "description": "Glob under path for a collection. Flat forms are *.md, *.mdx, *.json, *.yml, *.yaml, *.toml, *.csv, or *.ext for code and raw. **/*.ext is allowed when subfolders is true. A literal filename is allowed for a single data file. The daemon checks the pattern against kind."
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["markdown", "mdx", "json", "yaml", "toml", "datagrid", "code", "raw"],
+          "description": "Entry format. Inferred from pattern (or, for a file, from path) when omitted. format can name a frontmatter variant or an alternate encoding of the same kind."
+        },
+        "format": {
+          "type": "string",
+          "enum": ["yaml-frontmatter", "json-frontmatter", "toml-frontmatter", "yaml", "json", "toml", "datagrid", "code", "raw"],
+          "description": "How the file is parsed and written. Frontmatter formats use kind markdown (or mdx). datagrid is CSV. code and raw store the whole file as text."
+        },
+        "delimiters": {
+          "description": "Custom frontmatter delimiters. A string uses the same marker to open and close (for example \"+++\"). A pair is [open, close].",
+          "oneOf": [
+            { "type": "string", "minLength": 1 },
+            {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": { "type": "string", "minLength": 1 }
+            }
+          ]
+        },
+        "subfolders": {
+          "type": "boolean",
+          "description": "When true, a collection lists files in nested folders. **/*.ext requires this. Entry ids then include the folder path (2026/hello)."
+        },
+        "exclude": {
+          "type": "array",
+          "description": "File names or paths relative to the collection to leave out of the list (for example README.md).",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "filename": {
+          "description": "How new collection entries are named. A string is a template and the name is not edited. An object sets the template and when the name field is shown: false hides it, \"create\" shows it only while creating, true shows it while creating and editing.",
+          "oneOf": [
+            { "type": "string", "minLength": 1 },
+            { "$ref": "#/$defs/filenameConfig" }
+          ]
+        },
+        "list": {
+          "type": "boolean",
+          "description": "When true on a JSON, YAML, or datagrid file, the document is an array of objects using fields as each item. datagrid is always a list."
+        },
+        "operations": { "$ref": "#/$defs/contentOperations" },
+        "preview": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Site path template for Open preview. Tokens: {slug}, {primary}, {year}, {month}, {day}, and {fieldName} for a top-level field. Example: /blog/{slug}/."
+        },
+        "singleton": {
+          "type": "boolean",
+          "description": "Treat a collection as a single-entry collection. File nodes are always singletons."
+        },
+        "fields": {
+          "type": "array",
+          "description": "Editor field schema for entries in this node. A field named body with type rich-text (or string) is the markdown/mdx body and is kept out of frontmatter.",
+          "items": { "$ref": "#/$defs/field" }
+        },
+        "view": { "$ref": "#/$defs/contentView" },
+        "content": {
+          "type": "array",
+          "description": "Child nodes of a group.",
+          "items": { "$ref": "#/$defs/contentNode" }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "type": { "const": "group" } },
+            "required": ["type"]
+          },
+          "then": {
+            "allOf": [
+              {
+                "not": {
+                  "properties": { "path": { "minLength": 1 } },
+                  "required": ["path"]
+                }
+              },
+              {
+                "properties": { "fields": { "type": "null" } }
+              }
+            ]
+          },
+          "else": { "required": ["path"] }
+        }
+      ]
+    },
+    "contentView": {
+      "type": "object",
+      "description": "List-view configuration for a collection: which projected field values the entry list shows, sorts, and searches. Dotted paths (author.name) are allowed; unknown paths render as empty cells.",
+      "additionalProperties": true,
+      "required": ["fields"],
+      "properties": {
+        "fields": {
+          "type": "array",
+          "description": "Columns of the entry list, as field names or dotted paths.",
+          "items": { "type": "string" }
+        },
+        "primary": {
+          "type": "string",
+          "description": "Column that opens the entry. Defaults to title when listed in fields, else the entry id."
+        },
+        "sort": {
+          "type": "array",
+          "description": "Fields the list may be sorted by. Defaults to fields.",
+          "items": { "type": "string" }
+        },
+        "search": {
+          "type": "array",
+          "description": "Fields the list search matches against. Defaults to fields plus the entry id.",
+          "items": { "type": "string" }
+        },
+        "default": { "$ref": "#/$defs/contentViewDefault" }
+      }
+    },
+    "contentViewDefault": {
+      "type": "object",
+      "description": "Initial list state for a collection.",
+      "additionalProperties": true,
+      "properties": {
+        "sort": { "type": "string", "description": "Field the list is initially sorted by." },
+        "order": { "type": "string", "description": "Initial sort order: asc or desc." },
+        "search": { "type": "string", "description": "Initial search text." }
+      }
+    },
+    "field": {
+      "type": "object",
+      "description": "One editor field. Exactly one of type or component must be set: component references a reusable definition in the top-level components object (which must exist and must not be cyclic; the daemon checks both). Known types are string, text, rich-text (only on the field named body), number, boolean, date, literal, enum, select (shown as enum), array (with items), object and union (with nested fields), reference (with collection), image, block (with blocks), code, file, uuid, and unsupported. Unknown type names are preserved in the file and shown read-only in the entry form, so type is deliberately not an enum here. Extra properties (for example values for enum/select, items, collection, description, pattern, language, blocks) are stored and passed through, so they are allowed.",
+      "additionalProperties": true,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Field name as stored in frontmatter or the document. Every usable field needs one; the daemon skips nameless fields when building the editor schema."
+        },
+        "type": {
+          "type": "string",
+          "description": "Field type (see the field description for the known set)."
+        },
+        "component": {
+          "type": "string",
+          "description": "Name of a reusable definition in the top-level components object. Must not be combined with type."
+        },
+        "label": { "type": "string", "description": "Form label. Defaults to the field name." },
+        "description": { "type": "string", "description": "Help text stored with the field." },
+        "required": { "type": "boolean", "description": "Whether the entry form requires a value. Defaults to true." },
+        "hidden": { "type": "boolean", "description": "Omit this field from the entry form." },
+        "readonly": { "type": "boolean", "description": "Show this field read-only in the entry form." },
+        "pattern": { "type": "string", "description": "Validation pattern stored with the field." },
+        "values": {
+          "type": "array",
+          "description": "Allowed values for enum/select fields.",
+          "items": {}
+        },
+        "collection": {
+          "type": "string",
+          "description": "For reference fields, the collection entry ids are picked from."
+        },
+        "items": {
+          "description": "For array fields, the definition of each item (a nested field definition).",
+          "allOf": [{ "$ref": "#/$defs/field" }]
+        },
+        "fields": {
+          "type": "array",
+          "description": "Nested fields for object and union fields.",
+          "items": { "$ref": "#/$defs/field" }
+        },
+        "properties": {
+          "type": "object",
+          "description": "Nested field definitions by name, in descriptor shape.",
+          "additionalProperties": { "$ref": "#/$defs/field" }
+        },
+        "language": {
+          "type": "string",
+          "description": "Language hint for a code field."
+        },
+        "blocks": {
+          "type": "array",
+          "description": "Shapes allowed in a block field. Each entry has a name and fields. Stored as a list of objects with a type discriminator.",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "label": { "type": "string" },
+              "fields": { "type": "array", "items": { "$ref": "#/$defs/field" } }
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "anyOf": [{ "required": ["type"] }, { "required": ["component"] }]
+        },
+        {
+          "not": { "required": ["type", "component"] }
+        },
+        {
+          "if": {
+            "properties": { "type": { "const": "rich-text" } },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": { "name": { "const": "body" } },
+            "required": ["name"]
+          }
+        }
+      ]
+    },
+    "componentDefinition": {
+      "description": "A reusable field definition stored in the top-level components object. Same shape as a field; typically type object with nested fields, and usually without a name of its own.",
+      "allOf": [{ "$ref": "#/$defs/field" }]
+    },
+    "filenameConfig": {
+      "type": "object",
+      "required": ["template"],
+      "additionalProperties": false,
+      "properties": {
+        "template": {
+          "type": "string",
+          "minLength": 1,
+          "description": "File name template. Tokens: {primary}, {slug}, {year}, {month}, {day}, {hour}, {minute}, {second}, {fields.name}, and {name}."
+        },
+        "field": {
+          "description": "false hides the name, \"create\" shows it only while creating, true shows it while creating and editing.",
+          "oneOf": [{ "type": "boolean" }, { "const": "create" }]
+        }
+      }
+    },
+    "contentOperations": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Which entry actions the editor offers. A collection defaults to all true. A file defaults to create true, rename false, delete true.",
+      "properties": {
+        "create": { "type": "boolean" },
+        "rename": { "type": "boolean" },
+        "delete": { "type": "boolean" }
+      }
+    }
+  }
+}

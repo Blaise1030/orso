@@ -2,6 +2,7 @@
 
 pub mod acp;
 pub mod chunk;
+pub mod durable_batch;
 pub mod history;
 pub mod manager;
 pub mod models;

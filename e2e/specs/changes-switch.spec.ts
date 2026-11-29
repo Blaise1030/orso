@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { startChange, chatCheckpoint } from "../fixtures/daemon";
-import { expect, test } from "../fixtures/orso";
+import { expect, openChangePanel, test } from "../fixtures/orso";
 
 function git(cwd: string, args: string[]): string {
   return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
@@ -49,6 +49,7 @@ test("lists open changes newest first and switches working tree", async ({ page,
   commitDistinctEdit(projectDir, "content-from-second-change\n");
 
   // Menu: both listed, newest first.
+  await openChangePanel(page);
   await page.getByTestId("changes-menu").click();
   const items = page.getByTestId("change-item");
   await expect(items).toHaveCount(2);

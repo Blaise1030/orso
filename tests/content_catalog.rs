@@ -1,6 +1,6 @@
 mod common;
 
-use orso::content::catalog::{list_collections, list_entries, read_entry};
+use orso::content::catalog::{list_catalog, list_collections, list_entries, read_entry};
 use serde_json::{json, Value};
 use std::path::Path;
 
@@ -415,4 +415,492 @@ async fn content_routes_require_project_and_share_auth_boundary() {
         .await
         .unwrap();
     assert_eq!(response.status(), 401);
+}
+
+#[tokio::test]
+async fn collections_from_orso_json_content() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{
+          "content": [{
+            "name": "posts",
+            "path": "src/content/posts",
+            "pattern": "*.md",
+            "kind": "markdown",
+            "fields": [{ "name": "title", "type": "string", "required": true }]
+          }]
+        }"#,
+    );
+    git_init(root);
+    let collections = list_collections(root).await.unwrap();
+    assert_eq!(
+        collections
+            .iter()
+            .map(|c| c.name.as_str())
+            .collect::<Vec<_>>(),
+        ["posts"]
+    );
+    assert_eq!(collections[0].loader["base"], "src/content/posts");
+    assert_eq!(collections[0].loader["pattern"], "*.md");
+    assert!(collections[0].editable);
+    assert_eq!(
+        collections[0].fields["properties"]["title"]["type"],
+        "string"
+    );
+    assert_eq!(
+        collections[0].fields["properties"]["title"]["required"],
+        true
+    );
+}
+
+#[tokio::test]
+async fn settings_collection_preview_sets_has_preview_path() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{
+          "content": [{
+            "name": "helpDocs",
+            "path": "src/content/help",
+            "pattern": "*.md",
+            "kind": "markdown",
+            "preview": "/help/{slug}/"
+          }]
+        }"#,
+    );
+    git_init(root);
+    let collections = list_collections(root).await.unwrap();
+    assert_eq!(collections.len(), 1);
+    assert!(collections[0].has_preview_path);
+    let json = serde_json::to_value(&collections).unwrap();
+    assert_eq!(json[0]["hasPreviewPath"], true);
+}
+
+#[tokio::test]
+async fn omitted_required_defaults_true_in_descriptor() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{"content":[{"name":"posts","path":"src/content/posts","pattern":"*.md","kind":"markdown","fields":[{"name":"date","type":"date"}]}]}"#,
+    );
+    git_init(root);
+    let collections = list_collections(root).await.unwrap();
+    assert_eq!(
+        collections[0].fields["properties"]["date"]["required"],
+        true
+    );
+}
+
+#[tokio::test]
+async fn collections_prefer_content_over_manifest() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{"content":[{"name":"from-json","path":"src/content/posts","pattern":"*.md","kind":"markdown"}]}"#,
+    );
+    manifest(
+        root,
+        vec![common::manifest_collection(
+            "from-manifest",
+            "src/content/blog",
+            "*.md",
+            "markdown",
+            json!({ "type": "object", "properties": {} }),
+        )],
+    );
+    git_init(root);
+    let names: Vec<_> = list_collections(root)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|c| c.name)
+        .collect();
+    assert_eq!(names, vec!["from-json"]);
+}
+
+#[tokio::test]
+async fn empty_content_array_uses_manifest() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(&root.join("orso.json"), r#"{"content":[]}"#);
+    manifest(
+        root,
+        vec![common::manifest_collection(
+            "blog",
+            "src/content/blog",
+            "*.md",
+            "markdown",
+            json!({ "type": "object", "properties": {} }),
+        )],
+    );
+    git_init(root);
+    let (collections, nav) = list_catalog(root).await.unwrap();
+    let names: Vec<_> = collections.into_iter().map(|c| c.name).collect();
+    assert_eq!(names, vec!["blog"]);
+    assert_eq!(nav.len(), 1);
+    assert_eq!(nav[0].name, "blog");
+    assert_eq!(nav[0].node_type, "collection");
+}
+
+#[tokio::test]
+async fn invalid_content_does_not_fall_back_to_manifest() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{"content":[{"name":"posts","path":"src/content/posts","pattern":"**/*.md","kind":"markdown"}]}"#,
+    );
+    manifest(
+        root,
+        vec![common::manifest_collection(
+            "from-manifest",
+            "src/content/blog",
+            "*.md",
+            "markdown",
+            json!({ "type": "object", "properties": {} }),
+        )],
+    );
+    git_init(root);
+    let err = list_collections(root).await.unwrap_err();
+    assert_eq!(err.reason, Some("invalid_settings"));
+    assert!(err.message.to_lowercase().contains("content"), "{err:?}");
+}
+
+#[tokio::test]
+async fn yaml_kind_is_supported() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{"content":[{"name":"authors","path":"src/data","pattern":"*.yml","kind":"yaml"}]}"#,
+    );
+    git_init(root);
+    let collections = list_collections(root).await.unwrap();
+    assert_eq!(collections.len(), 1);
+    let json = serde_json::to_value(&collections[0]).unwrap();
+    assert_eq!(json["supportedForEditing"], true);
+    assert!(collections[0].editable);
+}
+
+#[tokio::test]
+async fn summary_values_from_markdown_frontmatter() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{
+          "content": [{
+            "name": "posts",
+            "path": "src/content/posts",
+            "pattern": "*.md",
+            "kind": "markdown",
+            "view": { "fields": ["title", "date"] }
+          }]
+        }"#,
+    );
+    write(
+        &root.join("src/content/posts/hello.md"),
+        "---\ntitle: Hello\ndate: 2026-01-02\n---\nBody\n",
+    );
+    git_init(root);
+    let entries = list_entries(root, "posts").await.unwrap();
+    assert_eq!(entries.len(), 1);
+    let values = serde_json::to_value(&entries[0].values).unwrap();
+    assert_eq!(values["title"], "Hello");
+    assert_eq!(values["date"], "2026-01-02");
+}
+
+#[tokio::test]
+async fn summary_values_dotted_path() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{
+          "content": [{
+            "name": "posts",
+            "path": "src/content/posts",
+            "pattern": "*.md",
+            "kind": "markdown",
+            "view": { "fields": ["author.name"] }
+          }]
+        }"#,
+    );
+    write(
+        &root.join("src/content/posts/hello.md"),
+        "---\nauthor:\n  name: Ada\n---\nBody\n",
+    );
+    git_init(root);
+    let entries = list_entries(root, "posts").await.unwrap();
+    assert_eq!(entries[0].values.get("author.name"), Some(&json!("Ada")));
+}
+
+#[tokio::test]
+async fn summary_values_empty_on_bad_file() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{
+          "content": [{
+            "name": "data",
+            "path": "src/data",
+            "pattern": "*.json",
+            "kind": "json",
+            "view": { "fields": ["title"] }
+          }]
+        }"#,
+    );
+    write(&root.join("src/data/good.json"), r#"{"title":"ok"}"#);
+    write(&root.join("src/data/bad.json"), "{not json");
+    git_init(root);
+    let mut entries = list_entries(root, "data").await.unwrap();
+    entries.sort_by(|a, b| a.id.cmp(&b.id));
+    assert_eq!(entries.len(), 2);
+    let bad = entries.iter().find(|e| e.id == "bad").unwrap();
+    let good = entries.iter().find(|e| e.id == "good").unwrap();
+    assert!(bad.values.is_empty());
+    assert_eq!(good.values.get("title"), Some(&json!("ok")));
+}
+
+#[tokio::test]
+async fn yaml_build_entry_fields() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{"content":[{"name":"authors","path":"src/data","pattern":"*.yml","kind":"yaml"}]}"#,
+    );
+    write(&root.join("src/data/ada.yml"), "key: value\n");
+    git_init(root);
+    let entry = read_entry(root, "authors", "ada").await.unwrap();
+    assert_eq!(entry.fields["key"], "value");
+    assert_eq!(entry.body, "");
+}
+
+#[tokio::test]
+async fn descriptor_resolves_component_ref() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{
+          "components": {
+            "seo": {
+              "type": "object",
+              "fields": [
+                { "name": "title", "type": "string" },
+                { "name": "description", "type": "text" }
+              ]
+            }
+          },
+          "content": [{
+            "name": "posts",
+            "path": "src/content/posts",
+            "pattern": "*.md",
+            "kind": "markdown",
+            "fields": [
+              { "name": "seo", "component": "seo", "label": "Meta" }
+            ]
+          }]
+        }"#,
+    );
+    git_init(root);
+    let collections = list_collections(root).await.unwrap();
+    let seo = &collections[0].fields["properties"]["seo"];
+    assert_eq!(seo["type"], "object");
+    assert_eq!(seo["properties"]["title"]["type"], "string");
+    assert_eq!(seo["properties"]["description"]["type"], "string");
+    assert_eq!(seo["label"], "Meta");
+}
+
+#[tokio::test]
+async fn descriptor_nests_object_fields() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{
+          "content": [{
+            "name": "posts",
+            "path": "src/content/posts",
+            "pattern": "*.md",
+            "kind": "markdown",
+            "fields": [{
+              "name": "author",
+              "type": "object",
+              "fields": [
+                { "name": "name", "type": "string" },
+                { "name": "email", "type": "string" }
+              ]
+            }]
+          }]
+        }"#,
+    );
+    git_init(root);
+    let collections = list_collections(root).await.unwrap();
+    let author = &collections[0].fields["properties"]["author"];
+    assert_eq!(author["type"], "object");
+    assert_eq!(author["properties"]["name"]["type"], "string");
+    assert_eq!(author["properties"]["email"]["type"], "string");
+}
+
+#[tokio::test]
+async fn descriptor_omits_hidden_fields() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{
+          "content": [{
+            "name": "posts",
+            "path": "src/content/posts",
+            "pattern": "*.md",
+            "kind": "markdown",
+            "fields": [
+              { "name": "title", "type": "string" },
+              { "name": "internal", "type": "string", "hidden": true }
+            ]
+          }]
+        }"#,
+    );
+    git_init(root);
+    let collections = list_collections(root).await.unwrap();
+    let props = collections[0].fields["properties"].as_object().unwrap();
+    assert!(props.contains_key("title"));
+    assert!(!props.contains_key("internal"));
+}
+
+#[tokio::test]
+async fn catalog_flattens_group_children() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{
+          "content": [{
+            "name": "blog",
+            "type": "group",
+            "content": [
+              { "name": "posts", "type": "collection", "path": "src/content/posts", "pattern": "*.md", "kind": "markdown" },
+              { "name": "notes", "type": "collection", "path": "src/content/notes", "pattern": "*.md", "kind": "markdown" }
+            ]
+          }]
+        }"#,
+    );
+    git_init(root);
+    let names: Vec<_> = list_collections(root)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|c| c.name)
+        .collect();
+    assert_eq!(names, vec!["posts", "notes"]);
+}
+
+#[tokio::test]
+async fn catalog_file_is_singleton() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{"content":[{"name":"about","type":"file","path":"src/data/about.json","kind":"json"}]}"#,
+    );
+    git_init(root);
+    let c = &list_collections(root).await.unwrap()[0];
+    assert_eq!(c.singleton.as_deref(), Some("about"));
+    assert_eq!(c.loader["base"], "src/data");
+    assert_eq!(c.loader["pattern"], "about.json");
+}
+
+#[tokio::test]
+async fn catalog_nav_preserves_groups() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{
+          "content": [{
+            "name": "blog",
+            "label": "Blog",
+            "type": "group",
+            "content": [
+              { "name": "posts", "type": "collection", "path": "src/content/posts", "pattern": "*.md" },
+              { "name": "about", "type": "file", "path": "src/data/about.json" }
+            ]
+          }]
+        }"#,
+    );
+    git_init(root);
+    let (_collections, nav) = list_catalog(root).await.unwrap();
+    assert_eq!(nav.len(), 1);
+    assert_eq!(nav[0].name, "blog");
+    assert_eq!(nav[0].node_type, "group");
+    assert_eq!(nav[0].label.as_deref(), Some("Blog"));
+    let children = nav[0].children.as_ref().unwrap();
+    assert_eq!(children.len(), 2);
+    assert_eq!(children[0].name, "posts");
+    assert_eq!(children[0].node_type, "collection");
+    assert!(children[0].children.is_none());
+    assert_eq!(children[1].name, "about");
+    assert_eq!(children[1].node_type, "file");
+}
+
+#[tokio::test]
+async fn unknown_field_type_stays_editable() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{"content":[{"name":"posts","path":"src/content/posts","pattern":"*.md","kind":"markdown","fields":[{"name":"title","type":"string"},{"name":"weird","type":"widget"}]}]}"#,
+    );
+    git_init(root);
+    let c = &list_collections(root).await.unwrap()[0];
+    assert_eq!(c.fields["properties"]["weird"]["type"], "unsupported");
+    assert!(c.editable, "unknown optional/unsupported fields must not lock the collection");
+}
+
+#[tokio::test]
+async fn descriptor_missing_component_errors() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.json"),
+        r#"{
+          "content": [{
+            "name": "posts",
+            "path": "src/content/posts",
+            "pattern": "*.md",
+            "kind": "markdown",
+            "fields": [{ "name": "seo", "component": "missing" }]
+          }]
+        }"#,
+    );
+    git_init(root);
+    let err = list_collections(root).await.unwrap_err();
+    assert_eq!(err.reason.as_deref(), Some("invalid_settings"));
 }

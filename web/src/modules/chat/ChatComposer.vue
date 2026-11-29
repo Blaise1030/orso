@@ -12,8 +12,7 @@ import UIcon from "@nuxt/ui/components/Icon.vue";
 import UTextarea from "@nuxt/ui/components/Textarea.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import { pageContextBadge, viewportBadge, type PageContext } from "./pageContext";
-import { groupModels, type GroupedModel } from "./modelGroups";
-import ProviderIcon from "./ProviderIcon.vue";
+import ModelPicker from "./ModelPicker.vue";
 
 export type ChatAttachment = { name: string; path: string };
 /** An element picked from the preview, carried with the next message. */
@@ -27,6 +26,8 @@ const props = defineProps<{
   providerLocked: boolean;
   /** A turn is in flight: offer Stop instead of Send. */
   streaming: boolean;
+  /** Held queue after Stop: empty draft offers Resume thread instead of Send. */
+  canResume?: boolean;
   /** Why sending is unavailable right now, if it is. */
   blocked: string | null;
   /** Why the input is replaced by a stage line (a sync chat while the site is checked). */
@@ -51,6 +52,8 @@ const VIEWPORT_ICON: Record<string, string> = {
 const emit = defineEmits<{
   submit: [text: string];
   stop: [];
+  /** Release a held queue and start the next turn (T3 “Resume thread”). */
+  resume: [];
   attach: [files: File[]];
   removeAttachment: [index: number];
   removeReference: [index: number];
@@ -65,89 +68,9 @@ const provider = defineModel<string | null>("provider", { required: true });
 /** `null` keeps the assistant's own default. */
 const model = defineModel<string | null>("model", { required: true });
 
-const labels: Record<string, string> = { cursor: "Cursor", claude: "Claude", codex: "Codex", opencode: "OpenCode" };
-/** List items are `{provider}:{model}`, with this standing for the assistant's own default. */
-const DEFAULT_MODEL = "default";
 const pickerOpen = ref(false);
-const labelOf = (p: string) => labels[p] ?? p;
-const shownProviders = computed(() => (props.providerLocked && provider.value ? [provider.value] : props.providers));
-const choices = (p: string) => [{ id: DEFAULT_MODEL, name: "Default" }, ...(props.models[p] ?? [])];
-const selected = computed(() => (provider.value ? `${provider.value}:${model.value ?? DEFAULT_MODEL}` : ""));
-const pickerLabel = computed(() => {
-  if (!provider.value) return "Assistant";
-  return props.models[provider.value]?.find((m) => m.id === model.value)?.name ?? labelOf(provider.value);
-});
-/** Vitest: open every provider flyout with the menu so picks don't need real hover. */
-const forceSubMount = import.meta.env.MODE === "test";
 
-/** One model row; `data-*` keys land on the menu item element (Nuxt UI forwards them). */
-function modelItem(p: string, m: GroupedModel, testid: string, search: string): MenuItem {
-  return {
-    label: m.label,
-    slot: "model" as const,
-    search,
-    selected: selected.value === `${p}:${m.id}`,
-    "data-testid": testid,
-    "data-provider": p,
-    "data-value": `${p}:${m.id}`,
-    onSelect: () => pickModel(p, m.id),
-  };
-}
-
-/** A provider's flyout: direct picks first, then one labelled group per `provider/model` prefix. */
-function modelGroups(p: string): MenuItem[][] {
-  const direct: MenuItem[] = [];
-  const groups: MenuItem[][] = [];
-  for (const g of groupModels(choices(p))) {
-    if (g.heading === null) {
-      direct.push(...g.items.map((m) => modelItem(p, m, "chat-model-item", `${m.id} ${m.label}`)));
-    } else {
-      const heading = g.heading;
-      groups.push([
-        { type: "label", label: heading, slot: "model-group" as const, provider: p },
-        ...g.items.map((m) => modelItem(p, m, "chat-model-sub-item", `${m.id} ${heading} ${m.label}`)),
-      ]);
-    }
-  }
-  return direct.length ? [direct, ...groups] : groups;
-}
-
-/** Slot props of custom-slot rows (Nuxt UI types them from literal slot names only). */
-const row = (item: unknown) => item as MenuItem;
-
-/** Providers on the first layer; each opens a searchable flyout of its models. */
-const pickerItems = computed<MenuItem[][]>(() => [
-  shownProviders.value.map((p) => ({
-    label: labelOf(p),
-    slot: "provider" as const,
-    provider: p,
-    children: modelGroups(p),
-    filter: { placeholder: "Search models…", "data-testid": "chat-model-search" },
-    filterFields: ["search"],
-    open: forceSubMount || undefined,
-    // The tick and chevron centre on the row too, not on its top edge.
-    ui: { content: "w-72", itemTrailing: "self-center" },
-    content: { onCloseAutoFocus: (e: Event) => e.preventDefault() },
-  })),
-  [
-    {
-      label: "Set up another assistant…",
-      icon: "i-hugeicons-settings-04",
-      "data-testid": "chat-agent-setup",
-      onSelect: setupAnother,
-    },
-  ],
-]);
-
-function pickModel(p: string, id: string) {
-  provider.value = p;
-  model.value = id === DEFAULT_MODEL ? null : id;
-  pickerOpen.value = false;
-}
-
-/** The setup row is an action, not a pick: close the list and let the caller open setup. */
 function setupAnother() {
-  pickerOpen.value = false;
   emit("setup");
 }
 /** Tool approvals: an ask/auto pair; the mode in force shows a check (see `#item-trailing`). */
@@ -179,14 +102,27 @@ const canSend = computed(
     (!!text.value.trim() || props.attachments.length > 0 || props.references.length > 0) &&
     !!provider.value,
 );
+/** Empty draft + held queue: primary action resumes instead of sending. */
+const showResume = computed(
+  () => !!props.canResume && !props.streaming && !canSend.value && !props.blocked && !props.locked,
+);
 
 function submit() {
   if (canSend.value) emit("submit", text.value);
 }
 
+function resume() {
+  if (showResume.value) emit("resume");
+}
+
 function onKeydown(e: KeyboardEvent) {
+  // Enter submits — with Cmd/Ctrl held too; Shift+Enter is a newline.
   if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
   e.preventDefault();
+  if (showResume.value) {
+    resume();
+    return;
+  }
   submit();
 }
 
@@ -386,50 +322,15 @@ defineExpose({ focus: () => textarea.value?.textareaRef?.focus() });
                 @click="open()"
               />
             </UFileUpload>
-            <UDropdownMenu
+            <ModelPicker
               v-model:open="pickerOpen"
-              :items="pickerItems"
-              :content="{ align: 'start' }"
-              :ui="{ content: 'min-w-48' }"
-            >
-              <UButton
-                color="neutral"
-                variant="outline"
-                size="xs"
-                trailing-icon="i-hugeicons-arrow-down-01"
-                data-testid="chat-agent"
-                :data-provider="provider ?? undefined"
-                aria-label="Assistant and model"
-                class="h-7 max-w-56 min-w-0 whitespace-nowrap"
-                :ui="{ trailingIcon: 'text-dimmed' }"
-              >
-                <ProviderIcon v-if="provider" :provider="provider" class="size-3.5 text-current" />
-                <span class="min-w-0 truncate">{{ pickerLabel }}</span>
-              </UButton>
-              <template #provider-leading="{ item }">
-                <!-- Menu rows align to the top (items-start); centre the 14px mark on the 20px label line. -->
-                <ProviderIcon :provider="row(item).provider" class="size-3.5 self-center text-current" />
-              </template>
-              <template #provider-label="{ item }">
-                <!-- Sub triggers take no attrs; the label carries the flyout's testid (hovering it opens the flyout). -->
-                <span data-testid="chat-agent-sub" :data-provider="row(item).provider">{{ row(item).label }}</span>
-              </template>
-              <template #provider-trailing="{ item }">
-                <UIcon v-if="provider === row(item).provider" name="i-hugeicons-tick-02" class="size-4" aria-hidden="true" />
-                <UIcon name="i-hugeicons-arrow-right-01" class="text-dimmed size-4" aria-hidden="true" />
-              </template>
-              <template #model-group="{ item }">
-                <span data-testid="chat-model-sub" :data-provider="row(item).provider" :data-model-provider="row(item).label">
-                  {{ row(item).label }}
-                </span>
-              </template>
-              <template #model-label="{ item }">
-                <span data-testid="chat-model-label">{{ row(item).label }}</span>
-              </template>
-              <template #model-trailing="{ item }">
-                <UIcon v-if="row(item).selected" name="i-hugeicons-tick-02" class="size-4" aria-hidden="true" />
-              </template>
-            </UDropdownMenu>
+              v-model:provider="provider"
+              v-model:model="model"
+              :providers="providers"
+              :models="models"
+              :provider-locked="providerLocked"
+              @setup="setupAnother"
+            />
             <UDropdownMenu :items="approvalItems" :content="{ align: 'start' }" :ui="{ content: 'w-56' }">
               <UButton
                 color="neutral"
@@ -451,7 +352,7 @@ defineExpose({ focus: () => textarea.value?.textareaRef?.focus() });
             </UDropdownMenu>
           </div>
           <div class="flex shrink-0 items-center gap-1">
-            <UTooltip :text="blocked ?? (streaming ? 'Queue message' : 'Send')">
+            <UTooltip :text="blocked ?? (streaming ? 'Queue message' : showResume ? 'Resume thread' : 'Send')">
               <!-- The span keeps the tooltip reachable while the button is disabled. -->
               <span tabindex="0" class="shrink-0 rounded-md">
                 <!-- While a turn runs, a new message is queued (UChatPromptSubmit has no queue state). -->
@@ -463,6 +364,15 @@ defineExpose({ focus: () => textarea.value?.textareaRef?.focus() });
                   data-testid="chat-queue"
                   :disabled="!canSend"
                   @click="submit"
+                />
+                <UButton
+                  v-else-if="showResume"
+                  size="sm"
+                  icon="i-hugeicons-play"
+                  label="Resume thread"
+                  :aria-label="blocked ?? 'Resume thread'"
+                  data-testid="chat-resume"
+                  @click="resume"
                 />
                 <UChatPromptSubmit
                   v-else

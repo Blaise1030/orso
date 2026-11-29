@@ -4,7 +4,7 @@ import path from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import { expect, test } from "../fixtures/orso";
+import { expect, openChangePanel, test } from "../fixtures/orso";
 
 /** A real 8x8 RGB PNG (decodable, so the daemon's byte inspection accepts it). */
 const TINY_PNG = Buffer.from(
@@ -202,6 +202,7 @@ test("content editor saves a posts article with an image on a change branch and 
   ]);
   git(projectDir, ["branch", "content/other-idea", otherTip]);
   git(projectDir, ["config", "branch.content/other-idea.description", "Other idea"]);
+  await openChangePanel(page);
   await page.getByTestId("changes-menu").click();
   await page.getByTestId("change-item").filter({ hasText: "Other idea" }).click();
   await expect(page.getByTestId("active-change")).toHaveText("Other idea");
@@ -218,6 +219,7 @@ test("content editor saves a posts article with an image on a change branch and 
   expect(git(projectDir, ["status", "--porcelain", "--untracked-files=no"])).toBe("");
 
   // Back on its own branch the flag clears and the same draft saves there; main keeps its copy.
+  await openChangePanel(page);
   await page.getByTestId("changes-menu").click();
   await page.getByTestId("change-item").filter({ hasText: "Spring launch" }).click();
   await expect(page.getByTestId("active-change")).toHaveText("Spring launch");
@@ -254,6 +256,7 @@ test("content editor saves a posts article with an image on a change branch and 
   await expect(frame(page).getByRole("link", { name: SAMPLE_TITLE })).toBeVisible();
 
   // Switch back through the picker: Content and Preview follow, and the article is still there.
+  await openChangePanel(page);
   await page.getByTestId("changes-menu").click();
   await page.getByTestId("change-item").filter({ hasText: "Spring launch" }).click();
   await expect(page.getByTestId("active-change")).toHaveText("Spring launch");

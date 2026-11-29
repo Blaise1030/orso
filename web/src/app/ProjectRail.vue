@@ -1,21 +1,57 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { TooltipProvider } from "reka-ui";
 import UButton from "@nuxt/ui/components/Button.vue";
+import UFieldGroup from "@nuxt/ui/components/FieldGroup.vue";
+import USeparator from "@nuxt/ui/components/Separator.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
-import { isMacDesktop } from "@/lib/desktop";
 import { cn } from "@/lib/utils";
 import { loadTabOrder, saveTabOrder, tabOrderChanged } from "@/lib/tabOrder";
 import { useInbox } from "@/modules/review/queries";
 import { projectPath, projectTabFromRoute, type ProjectTab } from "@/router";
-
 const props = defineProps<{ projectId: string }>();
 
 const route = useRoute();
+const router = useRouter();
 // The Review badge counts changes waiting on you; the shared inbox query keeps it fresh.
 const review = useInbox(() => props.projectId);
 const active = computed(() => projectTabFromRoute(route.name));
+
+/** App session trail (tab + nested routes), not the preview iframe stack. */
+const trail = ref<string[]>([route.fullPath]);
+const trailAt = ref(0);
+watch(
+  () => route.fullPath,
+  (path) => {
+    if (trail.value[trailAt.value] === path) return;
+    if (trailAt.value > 0 && trail.value[trailAt.value - 1] === path) {
+      trailAt.value -= 1;
+      return;
+    }
+    if (trailAt.value < trail.value.length - 1 && trail.value[trailAt.value + 1] === path) {
+      trailAt.value += 1;
+      return;
+    }
+    trail.value = [...trail.value.slice(0, trailAt.value + 1), path];
+    trailAt.value = trail.value.length - 1;
+  },
+);
+watch(
+  () => props.projectId,
+  () => {
+    trail.value = [route.fullPath];
+    trailAt.value = 0;
+  },
+);
+const canGoBack = computed(() => trailAt.value > 0);
+const canGoForward = computed(() => trailAt.value < trail.value.length - 1);
+function goBack() {
+  if (canGoBack.value) router.back();
+}
+function goForward() {
+  if (canGoForward.value) router.forward();
+}
 
 /** `icon` is an Iconify Lucide name. */
 const defaultTabs: { id: ProjectTab; label: string; icon: string }[] = [
@@ -28,7 +64,7 @@ const defaultTabs: { id: ProjectTab; label: string; icon: string }[] = [
   { id: "settings", label: "Settings", icon: "i-hugeicons-settings-01" },
 ];
 
-// Tabs can be dragged (or moved with Alt+Up/Down) into the viewer's own order; see
+// Tabs can be dragged (or moved with Alt+Left/Right) into the viewer's own order; see
 // lib/tabOrder.ts, which also makes opening a project land on the first tab.
 const order = ref<ProjectTab[]>(loadTabOrder());
 // The daemon's saved order arrived after this rail was drawn (a fresh desktop launch).
@@ -84,28 +120,33 @@ function onKeyMove(event: KeyboardEvent, id: ProjectTab, delta: number) {
   );
 }
 
-const onSettings = computed(() => route.path === "/settings");
+/** Rail links: 28px square icon buttons. */
+const ui = { base: "size-7 justify-center rounded-md", leadingIcon: "size-4" };
 
-// On desktop the rail starts at the top bar's height (pt-11), below the traffic lights, except
-// in full screen where they are hidden.
-const macDesktop = isMacDesktop();
-
-/** Rail links: 36px square icon buttons. */
-const ui = { base: "size-9 justify-center rounded-lg", leadingIcon: "size-5" };
+/** The selected tab grows to show its label; the width animates so neighbouring tabs slide over. */
+function tabUi(tab: (typeof defaultTabs)[number], isActive: boolean) {
+  return {
+    base: cn(
+      "h-7 justify-center rounded-md transition-all duration-200 ease-out motion-reduce:transition-none",
+      isActive ? "gap-1.5 px-2 py-0" : "size-7 gap-0 p-0",
+      tab.id === "review" && "relative",
+    ),
+    leadingIcon: "size-4",
+  };
+}
 /** Selected tab: primary tint. */
 const current = "dark:bg-primary/25 dark:text-highlighted dark:hover:bg-primary/30";
-const tooltipContent = { side: "right" } as const;
+const tooltipContent = { side: "bottom" } as const;
 </script>
 
 <template>
   <TooltipProvider :delay-duration="300">
     <nav
-      :class="['flex h-full w-14 shrink-0 flex-col items-center gap-1 bg-background pb-2', macDesktop ? 'pt-11 fullscreen:pt-2' : 'pt-2']"
+      class="flex w-full min-w-0 shrink-0 items-center justify-between gap-0.5"
       aria-label="Project"
-      :data-tauri-drag-region="macDesktop ? 'deep' : undefined"
       data-testid="project-rail"
     >
-      <!-- The home link sits raised, like the app's other buttons. -->
+      <div class="flex items-center gap-0.5">
       <UTooltip text="All projects" :content="tooltipContent">
         <UButton
           to="/"
@@ -115,11 +156,47 @@ const tooltipContent = { side: "right" } as const;
           icon="i-hugeicons-home-01"
           :active="false"
           :ui="ui"
-          class="mb-2 shadow-xs"
           aria-label="All projects"
           data-testid="project-rail-home"
         />
       </UTooltip>
+
+      <!-- Buttons must be direct FieldGroup children so -space-x-px can collapse the shared edge. -->
+      <UFieldGroup data-testid="project-rail-history">
+        <UButton
+          type="button"
+          color="neutral"
+          variant="outline"
+          square
+          icon="i-hugeicons-arrow-left-01"
+          :ui="ui"
+          :disabled="!canGoBack"
+          title="Back"
+          aria-label="Back"
+          data-testid="project-rail-back"
+          @click="goBack"
+        />
+        <UButton
+          type="button"
+          color="neutral"
+          variant="outline"
+          square
+          icon="i-hugeicons-arrow-right-01"
+          :ui="ui"
+          :disabled="!canGoForward"
+          title="Forward"
+          aria-label="Forward"
+          data-testid="project-rail-forward"
+          @click="goForward"
+        />
+      </UFieldGroup>
+
+      <USeparator
+        orientation="vertical"
+        class="mx-1 h-4"
+        decorative
+        data-testid="project-rail-home-divider"
+      />
 
       <div
         v-for="(tab, index) in tabs"
@@ -132,26 +209,34 @@ const tooltipContent = { side: "right" } as const;
         @drop.prevent
         @dragend="onDragEnd"
       >
-      <UTooltip :text="tab.label" :content="tooltipContent" :disabled="dragging !== null">
+      <UTooltip :text="tab.label" :content="tooltipContent" :disabled="dragging !== null || active === tab.id">
         <UButton
           :to="projectPath(props.projectId, tab.id)"
           color="neutral"
           variant="ghost"
           active-color="primary"
           active-variant="soft"
-          square
           :icon="tab.icon"
           :active="active === tab.id"
           :class="cn(active === tab.id && current)"
           :aria-label="tab.label"
           :aria-current="active === tab.id ? 'page' : undefined"
           :data-testid="`workspace-tab-${tab.id}`"
-          :ui="tab.id === 'review' ? { ...ui, base: cn(ui.base, 'relative') } : ui"
-          aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+          :ui="tabUi(tab, active === tab.id)"
+          aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
           draggable="false"
+          @keydown.left="onKeyMove($event, tab.id, -1)"
+          @keydown.right="onKeyMove($event, tab.id, 1)"
           @keydown.up="onKeyMove($event, tab.id, -1)"
           @keydown.down="onKeyMove($event, tab.id, 1)"
         >
+          <span
+            aria-hidden="true"
+            class="overflow-hidden text-xs whitespace-nowrap transition-all duration-200 ease-out motion-reduce:transition-none"
+            :class="active === tab.id ? 'max-w-24 opacity-100' : 'max-w-0 opacity-0'"
+            data-testid="rail-tab-label"
+            :data-tab="tab.id"
+          >{{ tab.label }}</span>
           <!-- Review counts the changes waiting on you. -->
           <span
             v-if="tab.id === 'review' && review.waitingCount > 0"
@@ -161,25 +246,9 @@ const tooltipContent = { side: "right" } as const;
         </UButton>
       </UTooltip>
       </div>
+      </div>
 
-      <div class="mt-auto flex flex-col items-center gap-1">
-        <UTooltip text="App settings" :content="tooltipContent">
-          <UButton
-            to="/settings"
-            color="neutral"
-            variant="ghost"
-            square
-            icon="i-hugeicons-settings-02"
-            active-color="primary"
-            active-variant="soft"
-            :active="onSettings"
-            :ui="ui"
-            :class="cn(onSettings && current)"
-            :aria-current="onSettings ? 'page' : undefined"
-            aria-label="App settings"
-            data-testid="project-rail-app-settings"
-          />
-        </UTooltip>
+      <div class="ml-1 flex shrink-0 items-center gap-1.5" data-testid="project-rail-footer">
         <slot name="footer" />
       </div>
     </nav>

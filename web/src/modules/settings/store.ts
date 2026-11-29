@@ -2,7 +2,7 @@ import { defineStore } from "pinia";
 import { computed, onScopeDispose, ref } from "vue";
 import { useDaemon } from "@/core/daemon";
 import { ApiError } from "@/core/api";
-import type { SettingsDoc } from "@/core/types";
+import type { ContentNode, SettingsDoc } from "@/core/types";
 import { errorMessage } from "@orso/utils";
 
 export interface SettingsConflict { reason: "stale_content" | "branch_changed"; message: string }
@@ -14,6 +14,34 @@ export type SettingsField = TextField | "mergeMethod" | "prLabels";
  * `prLabels` uses `null` for unset, so `[]` (labelling turned off) stays distinct.
  */
 export type SettingsDraft = Record<TextField, string> & { mergeMethod: string; prLabels: string[] | null };
+
+/** `null` means leave the file key untouched; a value (including `[]` / `{}`) is written on save. */
+type ContentDraft = ContentNode[] | null;
+type ComponentsDraft = Record<string, unknown> | null;
+
+function contentFromDoc(d: SettingsDoc | null): ContentNode[] | undefined {
+  const v = d?.settings.content;
+  return Array.isArray(v) ? (v as ContentNode[]) : undefined;
+}
+/** Effective merge flag: contentMerge, else settings.content.merge, else keep unknown keys. */
+function mergeFromDoc(d: SettingsDoc | null): boolean {
+  const top = d?.settings.contentMerge;
+  if (typeof top === "boolean") return top;
+  const nested = d?.settings.settings;
+  if (nested && typeof nested === "object" && !Array.isArray(nested)) {
+    const content = (nested as Record<string, unknown>).content;
+    if (content && typeof content === "object" && !Array.isArray(content)) {
+      const merge = (content as Record<string, unknown>).merge;
+      if (typeof merge === "boolean") return merge;
+    }
+  }
+  return true;
+}
+
+function componentsFromDoc(d: SettingsDoc | null): Record<string, unknown> | undefined {
+  const v = d?.settings.components;
+  return v && typeof v === "object" && !Array.isArray(v) ? { ...(v as Record<string, unknown>) } : undefined;
+}
 
 export const SETTINGS_FILE = "orso.json";
 export const SETTINGS_FIELDS: readonly SettingsField[] = ["root", "installDir", "install", "dev", "mergeMethod", "prLabels"];
@@ -40,6 +68,11 @@ export const useSettingsStore = defineStore("settings", () => {
   const projectId = ref("");
   const doc = ref<SettingsDoc | null>(null);
   const draft = ref<SettingsDraft>(draftOf(null));
+  /** null = not editing content; preserve file value on save. */
+  const contentDraft = ref<ContentDraft>(null);
+  const componentsDraft = ref<ComponentsDraft>(null);
+  /** null = leave contentMerge as the file has it. */
+  const contentMergeDraft = ref<boolean | null>(null);
   const loading = ref(false);
   const saving = ref(false);
   const error = ref<string | null>(null);
@@ -56,14 +89,28 @@ export const useSettingsStore = defineStore("settings", () => {
     const d = doc.value;
     if (!d) return false;
     const base = draftOf(d);
-    return SETTINGS_FIELDS.some(key => !same(draft.value[key], base[key]));
+    if (SETTINGS_FIELDS.some(key => !same(draft.value[key], base[key]))) return true;
+    if (contentDraft.value !== null && JSON.stringify(contentDraft.value) !== JSON.stringify(contentFromDoc(d) ?? [])) return true;
+    if (componentsDraft.value !== null && JSON.stringify(componentsDraft.value) !== JSON.stringify(componentsFromDoc(d) ?? {})) return true;
+    if (contentMergeDraft.value !== null && contentMergeDraft.value !== mergeFromDoc(d)) return true;
+    return false;
   });
   /** A broken file can be overwritten even when the draft shows only defaults. */
   const canSave = computed(() => dirty.value || (!!doc.value?.exists && Object.keys(doc.value.errors).length > 0));
   const fieldErrors = computed<Record<string, string>>(() => saveErrors.value ?? doc.value?.errors ?? {});
 
+  /** Effective content for the builder: draft override or file value or []. */
+  const content = computed<ContentNode[]>(() => contentDraft.value ?? contentFromDoc(doc.value) ?? []);
+  const components = computed<Record<string, unknown>>(() => componentsDraft.value ?? componentsFromDoc(doc.value) ?? {});
+  const contentMerge = computed(() => contentMergeDraft.value ?? mergeFromDoc(doc.value));
+
   function clearSaveState() { error.value = null; conflict.value = null; needsChange.value = false; saveErrors.value = null; }
-  function resetDraft(d: SettingsDoc | null) { draft.value = draftOf(d); }
+  function resetDraft(d: SettingsDoc | null) {
+    draft.value = draftOf(d);
+    contentDraft.value = null;
+    componentsDraft.value = null;
+    contentMergeDraft.value = null;
+  }
   function apply(next: SettingsDoc) {
     doc.value = next; resetDraft(next); changedOnDisk.value = false; clearSaveState();
   }
@@ -80,15 +127,37 @@ export const useSettingsStore = defineStore("settings", () => {
   }
 
   function setField<K extends SettingsField>(key: K, value: SettingsDraft[K]) { draft.value = { ...draft.value, [key]: value }; }
+  function setContent(nodes: ContentNode[]) { contentDraft.value = nodes; }
+  function setComponents(map: Record<string, unknown>) { componentsDraft.value = map; }
+  function setContentMerge(value: boolean) { contentMergeDraft.value = value; }
 
   /** The file's keys in order with the draft's fields in place of the known ones; unset fields are left out. */
   function payload(d: SettingsDoc): Record<string, unknown> {
     const out: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(d.settings)) {
+      if (key === "content" || key === "components") {
+        // Applied below from drafts; skip so null drafts still preserve via re-add.
+        continue;
+      }
       if (!isField(key)) out[key] = value;
       else if (isSet(draft.value[key])) out[key] = draft.value[key];
     }
     for (const key of SETTINGS_FIELDS) if (isSet(draft.value[key]) && !(key in out)) out[key] = draft.value[key];
+    if (contentDraft.value !== null) out.content = contentDraft.value;
+    else if ("content" in d.settings) out.content = d.settings.content;
+    if (componentsDraft.value !== null) out.components = componentsDraft.value;
+    else if ("components" in d.settings) out.components = d.settings.components;
+    if (contentMergeDraft.value !== null) {
+      out.contentMerge = contentMergeDraft.value;
+      const nested = out.settings;
+      if (nested && typeof nested === "object" && !Array.isArray(nested)) {
+        const box = nested as Record<string, unknown>;
+        const content = box.content;
+        if (content && typeof content === "object" && !Array.isArray(content) && "merge" in content) {
+          box.content = { ...(content as Record<string, unknown>), merge: contentMergeDraft.value };
+        }
+      }
+    }
     return out;
   }
 
@@ -154,7 +223,7 @@ export const useSettingsStore = defineStore("settings", () => {
   let generation = 0;
   let flight: { generation: number; promise: Promise<SettingsDoc> } | null = null;
   async function write(d: SettingsDoc, branch: string | undefined, gen: number): Promise<SettingsDoc> {
-    const submitted = JSON.stringify(draft.value);
+    const submitted = JSON.stringify({ draft: draft.value, content: contentDraft.value, components: componentsDraft.value, contentMerge: contentMergeDraft.value });
     saving.value = true; clearSaveState();
     try {
       const next = await daemon.api.saveSettings({
@@ -162,7 +231,8 @@ export const useSettingsStore = defineStore("settings", () => {
       });
       if (gen !== generation) return next;
       // Edits typed while the request was in flight stay in the draft, rebased on the saved file.
-      if (JSON.stringify(draft.value) === submitted) apply(next);
+      const now = JSON.stringify({ draft: draft.value, content: contentDraft.value, components: componentsDraft.value, contentMerge: contentMergeDraft.value });
+      if (now === submitted) apply(next);
       else { doc.value = next; changedOnDisk.value = false; clearSaveState(); }
       return next;
     } catch (err) {
@@ -199,7 +269,7 @@ export const useSettingsStore = defineStore("settings", () => {
   onScopeDispose(() => offs.forEach(off => off()));
 
   return {
-    projectId, doc, draft, dirty, canSave, loading, saving, error, conflict, needsChange, changedOnDisk, fieldErrors,
-    open, setField, save, resumeSave, discard, reload, reloadFromDisk, refreshForBranch, canLeave,
+    projectId, doc, draft, content, components, contentMerge, dirty, canSave, loading, saving, error, conflict, needsChange, changedOnDisk, fieldErrors,
+    open, setField, setContent, setComponents, setContentMerge, save, resumeSave, discard, reload, reloadFromDisk, refreshForBranch, canLeave,
   };
 });

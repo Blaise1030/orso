@@ -186,6 +186,8 @@ const SHOTS = [
       await page.goto(origin + p("preview"));
       await previewReady(page);
       // The changes menu, opened but never confirmed. (share-preview would push the branch.)
+      const trigger = page.getByTestId("change-panel-trigger");
+      if (await trigger.isVisible()) await trigger.click();
       const menu = page.getByTestId("changes-menu");
       if (await menu.isVisible()) await menu.click();
       await settle(page);
@@ -238,6 +240,8 @@ const SHOTS = [
     prepare: async (page) => {
       await page.goto(origin + p("preview"));
       await previewReady(page);
+      const trigger = page.getByTestId("change-panel-trigger");
+      if (await trigger.isVisible()) await trigger.click();
       const menu = page.getByTestId("changes-menu");
       if (await menu.isVisible()) await menu.click();
       await settle(page);

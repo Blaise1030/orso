@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { startChange, chatCheckpoint } from "../fixtures/daemon";
-import { expect, openPrMenu, test } from "../fixtures/orso";
+import { expect, openChangePanel, openPrMenu, test } from "../fixtures/orso";
 
 const BRANCH = "content/merged-post";
 const FILE = "merged-post.md";
@@ -53,6 +53,7 @@ test("merged change shows as merged; Clean up returns to updated main", async ({
   git(projectDir, ["add", FILE]);
   git(projectDir, ["commit", "-m", "checkpoint: merged post"]);
 
+  await openChangePanel(page);
   await page.getByTestId("share-preview").click();
   await expect(page.getByTestId("pr-menu")).toBeVisible({ timeout: 30_000 });
   await openPrMenu(page);
@@ -85,6 +86,7 @@ test("merged change shows as merged; Clean up returns to updated main", async ({
   expect(git(bareRemote, ["branch", "--list", BRANCH])).toBe("");
 
   // The changes menu no longer lists it.
+  await openChangePanel(page);
   await page.getByTestId("changes-menu").click();
   await expect(page.getByTestId("changes-menu-content")).toBeVisible();
   await expect(page.locator(`[data-testid="change-item"][data-branch="${BRANCH}"]`)).toHaveCount(0);

@@ -56,15 +56,15 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload));
       variant="naked"
       icon="i-hugeicons-paint-board"
       description="This project has no DESIGN.md yet."
-      class="h-full pb-11"
+      class="h-full"
     >
       <template #actions>
         <UButton type="button" label="Create design" data-testid="design-create" @click="store.create()" />
       </template>
     </UEmpty>
     <template v-else-if="store.doc">
-      <header class="relative z-10 flex h-11 shrink-0 items-center gap-1 bg-background px-2">
-        <div class="pointer-events-none absolute inset-x-0 top-full h-6 bg-linear-to-b from-background to-transparent" aria-hidden="true" />
+      <header class="relative z-10 flex h-11 shrink-0 items-center gap-1 bg-sidebar px-2">
+        <div class="pointer-events-none absolute inset-x-0 top-full h-6 bg-linear-to-b from-sidebar to-transparent" aria-hidden="true" />
         <h2 class="text-highlighted truncate px-1 text-sm font-medium">DESIGN.md</h2>
         <UBadge color="neutral" variant="subtle" size="sm" icon="i-hugeicons-git-branch" :label="store.doc.branch" class="min-w-0 truncate" />
         <div class="ml-auto flex shrink-0 items-center gap-2">

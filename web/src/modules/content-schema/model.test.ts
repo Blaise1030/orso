@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import {
+  addChild,
+  emptyCollection,
+  emptyField,
+  emptyFile,
+  emptyGroup,
+  moveNode,
+  removeNode,
+  updateField,
+  updateNode,
+  validateClient,
+} from "./model";
+
+describe("content-schema model", () => {
+  it("empty helpers return shaped nodes", () => {
+    expect(emptyCollection()).toMatchObject({ type: "collection", name: "", path: "" });
+    expect(emptyFile()).toMatchObject({ type: "file", name: "", path: "" });
+    expect(emptyGroup()).toMatchObject({ type: "group", name: "", content: [] });
+    expect(emptyField()).toMatchObject({ name: "", type: "string" });
+  });
+
+  it("addChild appends under a group", () => {
+    const group = emptyGroup();
+    group.name = "blog";
+    const next = addChild(group, { ...emptyCollection(), name: "posts", path: "a" });
+    expect(next.content).toHaveLength(1);
+    expect(next.content![0]!.name).toBe("posts");
+  });
+
+  it("updateNode patches by path", () => {
+    const tree = [{ ...emptyGroup(), name: "blog", content: [{ ...emptyCollection(), name: "posts", path: "a" }] }];
+    const next = updateNode(tree, [0, 0], { path: "b" });
+    expect(next[0]!.content![0]!.path).toBe("b");
+    expect(tree[0]!.content![0]!.path).toBe("a");
+  });
+
+  it("removeNode drops by path", () => {
+    const tree = [
+      { ...emptyGroup(), name: "blog", content: [
+        { ...emptyCollection(), name: "posts", path: "a" },
+        { ...emptyCollection(), name: "notes", path: "b" },
+      ] },
+    ];
+    const next = removeNode(tree, [0, 0]);
+    expect(next[0]!.content!.map(c => c.name)).toEqual(["notes"]);
+  });
+
+  it("moveNode reorders siblings", () => {
+    const tree = [
+      { ...emptyCollection(), name: "a", path: "a" },
+      { ...emptyCollection(), name: "b", path: "b" },
+    ];
+    const next = moveNode(tree, [0], [1]);
+    expect(next.map(n => n.name)).toEqual(["b", "a"]);
+  });
+
+  it("updateField patches a field row", () => {
+    const fields = [emptyField(), { ...emptyField(), name: "date", type: "date" }];
+    expect(updateField(fields, 1, { required: false })[1]).toMatchObject({ name: "date", required: false });
+  });
+
+  it("validateClient reports duplicate names", () => {
+    const errors = validateClient([
+      { ...emptyGroup(), name: "blog", content: [
+        { ...emptyCollection(), name: "posts", path: "a" },
+        { ...emptyCollection(), name: "posts", path: "b" },
+      ] },
+    ], {});
+    expect(errors.some(e => e.message.includes("duplicate"))).toBe(true);
+  });
+
+  it("validateClient reports missing path and type+component", () => {
+    const errors = validateClient([
+      { ...emptyCollection(), name: "posts", path: "", fields: [{ name: "x", type: "string", component: "seo" }] },
+    ], { seo: { type: "object", fields: [] } });
+    expect(errors.some(e => e.message.includes("path"))).toBe(true);
+    expect(errors.some(e => e.message.includes("type and component"))).toBe(true);
+  });
+});

@@ -1,6 +1,6 @@
 [package]
 name = "orso"
-version = "0.1.16"
+version = "0.1.19"
 edition = "2021"
 description = "Local site builder daemon"
 license = "MIT"
@@ -29,12 +29,14 @@ tokio = { version = "1.53.1", features = ["rt-multi-thread", "macros", "net", "s
 tower-http = { version = "0.7.1", features = ["cors"] }
 notify = "8.2.0"
 bytes = "1"
-reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls", "stream"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls", "stream", "blocking"] }
 base64 = "0.22"
 futures-util = "0.3"
 
 sha2 = "0.10"
 serde_yaml = "0.9"
+toml = "0.8"
+regex = "1"
 flate2 = "1.1"
 tar = "0.4"
 zip = { version = "9.3", default-features = false, features = ["deflate"] }

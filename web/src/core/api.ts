@@ -5,6 +5,7 @@ import {
   type ChatHistory,
   type ChatSummary,
   type ContentCollection,
+  type ContentNavNode,
   type ContentEntrySummary,
   type ContentEntry,
   type ContentEntryUpdate,
@@ -50,8 +51,11 @@ import {
   type ReviewPreview,
   type TimelineItem,
   type RuntimeStatus,
+  type SetupProvider,
   type SetupSnapshot,
   type SetupStatus,
+  type AcpRegistryAgent,
+  type ChatProviderInfo,
   type Tree,
   type ReviewWithShots,
 } from "./types";
@@ -205,8 +209,10 @@ export function createApi(
   const enc = encodeURIComponent;
 
   return {
+    listContentCatalog: (project: string) =>
+      json<{ collections: ContentCollection[]; nav?: ContentNavNode[] }>("GET", "/api/content/collections", { query: { project } }),
     listContentCollections: async (project: string): Promise<ContentCollection[]> =>
-      (await json<{collections: ContentCollection[]}>("GET", "/api/content/collections", {query:{project}})).collections,
+      (await json<{ collections: ContentCollection[]; nav?: ContentNavNode[] }>("GET", "/api/content/collections", { query: { project } })).collections,
     listContentEntries: async (project: string, collection: string): Promise<ContentEntrySummary[]> =>
       (await json<{entries: ContentEntrySummary[]}>("GET", "/api/content/entries", {query:{project,collection}})).entries,
     contentEntry: (project: string, collection: string, id: string) =>
@@ -297,6 +303,17 @@ export function createApi(
       json<ProviderSignInState>("POST", `/api/setup/providers/${enc(id)}/cancel`),
     signOutProvider: (id: string) =>
       json<{ signedOut: true }>("POST", `/api/setup/providers/${enc(id)}/sign-out`),
+    /** Cached ACP Registry agents available on this host. */
+    acpRegistry: async (): Promise<AcpRegistryAgent[]> =>
+      (await json<{ agents: AcpRegistryAgent[] }>("GET", "/api/setup/acp-registry")).agents,
+    addAcpRegistryAgent: (id: string, acceptLicense: boolean) =>
+      json<SetupProvider>("POST", `/api/setup/acp-registry/${enc(id)}/add`, {
+        body: { acceptLicense },
+      }),
+    addLocalAgent: (body: { id: string; displayName: string; acp: string[] }) =>
+      json<SetupProvider>("POST", "/api/setup/agents/local", { body }),
+    removeAgent: (id: string) =>
+      json<{ deleted: string }>("DELETE", `/api/setup/agents/${enc(id)}`),
     githubDeviceStart: () => json<DeviceStart>("POST", "/api/github/device"),
     githubDevicePoll: () => json<DevicePoll>("POST", "/api/github/device/poll"),
     githubSignOut: () => json<{ signedOut: true }>("POST", "/api/github/signout"),
@@ -304,16 +321,13 @@ export function createApi(
       (await json<{ repos: GithubRepo[] }>("GET", "/api/github/repos")).repos,
     dismissProtectionHint: (id: string) =>
       json<{ dismissed: true }>("POST", `/api/projects/${enc(id)}/protection-hint/dismiss`),
+    /** Write starter `orso.json` + skills, then start the preview. */
+    initProject: (id: string) => json<Project>("POST", `/api/projects/${enc(id)}/init`),
     restartDevserver: (id: string) =>
       json<unknown>("POST", `/api/projects/${enc(id)}/devserver/restart`),
 
-    chatProviders: async (): Promise<{ id: string; command: string[]; acp: string[] }[]> =>
-      (
-        await json<{ providers: { id: string; command: string[]; acp: string[] }[] }>(
-          "GET",
-          "/api/chat/providers",
-        )
-      ).providers,
+    chatProviders: async (): Promise<ChatProviderInfo[]> =>
+      (await json<{ providers: ChatProviderInfo[] }>("GET", "/api/chat/providers")).providers,
     /** The models an agent CLI offers; `id` is what its model flag takes. */
     agentModels: async (provider: string): Promise<{ id: string; name: string }[]> =>
       (

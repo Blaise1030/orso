@@ -12,6 +12,7 @@ import GithubAccount from "@/modules/github/GithubAccount.vue";
 import ProjectRail from "@/app/ProjectRail.vue";
 import { isMacDesktop } from "@/lib/desktop";
 import { openOnboarding } from "@/app/setup";
+import { insetShellClass } from "@/lib/insetShell";
 import { APP_SETTINGS_TABS, type AppSettingsTab } from "@/router";
 import AboutSettings from "./AboutSettings.vue";
 import AppearanceSettings from "./AppearanceSettings.vue";
@@ -70,6 +71,11 @@ const ABOUT = SECTIONS.find((section) => section.id === "about")!;
 const route = useRoute();
 const router = useRouter();
 const macDesktop = isMacDesktop();
+/** Same layout as the project page with a docked agent: flush inset, square bottom corners. */
+const insetShell = insetShellClass(false, {
+  light: true,
+  extra: "flex min-h-0 min-w-0 flex-1 overflow-hidden",
+});
 
 const query = ref("");
 const searchWrap = ref<HTMLElement | null>(null);
@@ -202,20 +208,29 @@ function goBack() {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 overflow-hidden" data-testid="app-settings-page">
-    <ProjectRail v-if="fromProject" :project-id="fromProject" />
-    <aside
-      class="bg-background flex h-full min-h-0 w-64 shrink-0 flex-col"
-      data-testid="app-settings-sidebar"
+  <div class="bg-background flex h-full min-h-0 flex-col overflow-hidden" data-testid="app-settings-page">
+    <header
+      v-if="fromProject"
+      :class="['bg-background flex h-9 shrink-0 items-center pt-0.5', macDesktop ? 'pr-3 pl-24 fullscreen:px-3' : 'px-3']"
+      :data-tauri-drag-region="macDesktop ? 'deep' : undefined"
+      data-testid="app-settings-top-bar"
     >
-      <nav
-        aria-label="Settings"
-        data-testid="app-settings-nav"
-        :class="[
-          'flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-3',
-          macDesktop ? 'pt-11 fullscreen:pt-3' : '',
-        ]"
-      >
+      <ProjectRail :project-id="fromProject" class="min-w-0 flex-1" />
+    </header>
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col px-0 pb-0" data-testid="app-settings-canvas">
+      <div :class="insetShell" data-testid="app-settings-inset">
+        <aside
+          class="flex h-full min-h-0 w-64 shrink-0 flex-col"
+          data-testid="app-settings-sidebar"
+        >
+          <nav
+            aria-label="Settings"
+            data-testid="app-settings-nav"
+            :class="[
+              'flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-3',
+              macDesktop && !fromProject ? 'pt-11 fullscreen:pt-3' : '',
+            ]"
+          >
         <UButton
           color="neutral"
           variant="ghost"
@@ -293,16 +308,16 @@ function goBack() {
             @click="setTab(ABOUT.id)"
           />
         </div>
-      </nav>
-    </aside>
+          </nav>
+        </aside>
 
-    <main
-      ref="scroller"
-      class="bg-background h-full min-h-0 min-w-0 flex-1 overflow-y-auto"
-      data-testid="app-settings-content"
-      @scroll.passive="onScroll"
-    >
-      <div class="mx-auto flex w-full max-w-3xl flex-col gap-12 px-6 py-8 sm:px-8">
+        <main
+          ref="scroller"
+          class="min-h-0 min-w-0 flex-1 overflow-y-auto"
+          data-testid="app-settings-content"
+          @scroll.passive="onScroll"
+        >
+          <div class="mx-auto flex w-full max-w-3xl flex-col gap-12 px-6 py-8 sm:px-8">
         <div class="flex items-center justify-between gap-3">
           <h1 class="text-highlighted text-2xl font-semibold tracking-tight">Settings</h1>
           <div class="flex shrink-0 items-center gap-2" data-testid="app-settings-account">
@@ -330,8 +345,10 @@ function goBack() {
           :data-testid="`app-settings-section-${section.id}`"
         >
           <component :is="section.component" />
-        </section>
+          </section>
+          </div>
+        </main>
       </div>
-    </main>
+    </div>
   </div>
 </template>

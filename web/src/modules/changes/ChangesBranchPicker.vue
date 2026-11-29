@@ -1,24 +1,33 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { toast } from "@/lib/toast";
-import type { CommandPaletteGroup, CommandPaletteItem, InputProps, PopoverProps } from "@nuxt/ui";
-import UBadge from "@nuxt/ui/components/Badge.vue";
+import type { CommandPaletteGroup, CommandPaletteItem, PopoverProps } from "@nuxt/ui";
 import UButton from "@nuxt/ui/components/Button.vue";
-import UCommandPalette from "@nuxt/ui/components/CommandPalette.vue";
-import UIcon from "@nuxt/ui/components/Icon.vue";
+import UFieldGroup from "@nuxt/ui/components/FieldGroup.vue";
 import UPopover from "@nuxt/ui/components/Popover.vue";
+import ChangeMenu from "./ChangeMenu.vue";
 import { errorMessage } from "@orso/utils";
+import { cn } from "@/lib/utils";
 import NewChangeDialog from "./NewChangeDialog.vue";
 import ConfirmSwitchDialog from "./ConfirmSwitchDialog.vue";
 import DeleteChangeDialog from "./DeleteChangeDialog.vue";
-import type { Change } from "@/core/types";
-import { PR_STATE_LABEL } from "./prStatus";
+import type { Change, PrState } from "@/core/types";
 import { useChangesStore } from "./store";
 
-const props = defineProps<{ projectId: string }>();
+/**
+ * `embedded` draws the change list in the page (rail panel) instead of a second popup.
+ * `split` is the live-site control: New change + a joined changes dropdown.
+ */
+const props = defineProps<{
+  projectId: string;
+  buttonClass?: string;
+  embedded?: boolean;
+  split?: boolean;
+}>();
 const store = useChangesStore();
 
-const open = ref(false);
+/** Parent (ChangePanel) can bind this to swap the whole panel into the picker. */
+const open = defineModel<boolean>("open", { default: false });
 const showNewChange = ref(false);
 /** The change awaiting delete confirmation. */
 const toDelete = ref<Change | null>(null);
@@ -81,18 +90,13 @@ function onNewChange() {
   showNewChange.value = true;
 }
 
-/** Popover panel and search field keep the testids the e2e specs drive. */
+/** Popover panel keeps the testid the e2e specs drive. */
 const popoverContent = { align: "start", "data-testid": "changes-menu-content" } as PopoverProps["content"];
-const searchInput = { "data-testid": "changes-search" } as Omit<InputProps, "modelValue" | "defaultValue">;
-
-function prStateLabel(state: keyof typeof PR_STATE_LABEL): string {
-  return PR_STATE_LABEL[state];
-}
 
 /** A row in the menu: Live site, an open change, or the list's loading/empty note. */
 interface ChangeRow extends CommandPaletteItem {
   checked?: boolean;
-  prState?: keyof typeof PR_STATE_LABEL;
+  prState?: PrState;
   /** Set on change rows (not Live site), which can be deleted. */
   branch?: string;
 }
@@ -128,84 +132,122 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
       onSelect: () => void onSelect(c.branch),
     });
   }
-  return [
-    { id: "changes", items: rows },
-    {
+  const groupsList: CommandPaletteGroup<ChangeRow>[] = [{ id: "changes", items: rows }];
+  // Split mode puts New change on the primary segment while closed; once the list is open, offer it here.
+  if (!props.split || open.value) {
+    groupsList.push({
       id: "actions",
       items: [{ label: "New change", icon: "i-hugeicons-plus-sign", "data-testid": "new-change", onSelect: onNewChange }],
-    },
-  ];
+    });
+  }
+  return groupsList;
 });
 </script>
 
 <template>
-  <UPopover v-model:open="open" :content="popoverContent" :ui="{ content: 'w-72' }">
+  <div v-if="embedded" class="flex min-w-0 flex-1 flex-col gap-1.5">
+    <!-- Open list replaces the current-change row instead of expanding under it. -->
+    <div v-if="!open" class="flex items-center gap-1.5">
+      <UFieldGroup v-if="split" class="flex w-full min-w-0 flex-1 items-center" data-testid="changes-split">
+        <UButton
+          type="button"
+          color="neutral"
+          variant="outline"
+          size="sm"
+          icon="i-hugeicons-plus-sign"
+          label="New change"
+          class="min-w-0 flex-1 justify-center"
+          data-testid="new-change"
+          @click="showNewChange = true"
+        />
+        <UButton
+          type="button"
+          color="neutral"
+          variant="outline"
+          size="sm"
+          icon="i-hugeicons-unfold-more"
+          label="Changes"
+          class="min-w-0 flex-1 justify-center"
+          :ui="{ leadingIcon: 'size-3.5 text-dimmed' }"
+          :aria-expanded="false"
+          aria-label="Open changes"
+          title="Changes"
+          data-testid="changes-menu"
+          @click="open = true"
+        />
+      </UFieldGroup>
+      <UButton
+        v-else
+        color="neutral"
+        variant="outline"
+        size="sm"
+        icon="i-hugeicons-git-branch"
+        trailing-icon="i-hugeicons-unfold-more"
+        :class="cn('max-w-56', props.buttonClass)"
+        :ui="{ leadingIcon: 'text-muted', trailingIcon: 'size-3.5 text-dimmed' }"
+        :aria-expanded="false"
+        data-testid="changes-menu"
+        @click="open = true"
+      >
+        <span class="truncate">{{ triggerLabel }}</span>
+      </UButton>
+      <slot name="aside" />
+    </div>
+    <div v-else data-testid="changes-menu-content">
+      <ChangeMenu :groups="groups" @delete="onDelete" />
+    </div>
+  </div>
+  <!-- In the header on the live site: the segmented control itself, with the list as its own dropdown. -->
+  <div v-else-if="split" class="flex items-center">
+    <UFieldGroup class="flex w-60 items-center" data-testid="changes-split">
+      <UButton
+        type="button"
+        color="neutral"
+        variant="outline"
+        size="sm"
+        icon="i-hugeicons-plus-sign"
+        label="New change"
+        class="min-w-0 flex-1 justify-center"
+        data-testid="new-change"
+        @click="showNewChange = true"
+      />
+      <UPopover v-model:open="open" :content="popoverContent" :ui="{ content: 'w-72' }">
+        <UButton
+          type="button"
+          color="neutral"
+          variant="outline"
+          size="sm"
+          icon="i-hugeicons-unfold-more"
+          label="Changes"
+          class="min-w-0 flex-1 justify-center"
+          :ui="{ leadingIcon: 'size-3.5 text-dimmed' }"
+          :aria-expanded="open"
+          aria-label="Open changes"
+          title="Changes"
+          data-testid="changes-menu"
+        />
+        <template #content>
+          <ChangeMenu :groups="groups" @delete="onDelete" />
+        </template>
+      </UPopover>
+    </UFieldGroup>
+  </div>
+  <UPopover v-else v-model:open="open" :content="popoverContent" :ui="{ content: 'w-72' }">
     <UButton
       color="neutral"
       variant="outline"
       size="sm"
       icon="i-hugeicons-git-branch"
       trailing-icon="i-hugeicons-unfold-more"
-      class="max-w-56"
+      :class="cn('max-w-56', props.buttonClass)"
       :ui="{ leadingIcon: 'text-muted', trailingIcon: 'size-3.5 text-dimmed' }"
       data-testid="changes-menu"
     >
-      <span class="truncate" data-testid="active-change">{{ triggerLabel }}</span>
+      <span class="truncate">{{ triggerLabel }}</span>
     </UButton>
 
     <template #content>
-      <UCommandPalette
-        :groups="groups"
-        placeholder="Search changes…"
-        :input="searchInput"
-        size="sm"
-        :ui="{ viewport: 'max-h-64 divide-y divide-default' }"
-      >
-        <!-- Label and description come from the palette's own item layout; only the check and the
-             PR badge are custom. -->
-        <template #change-leading="{ item }">
-          <UIcon
-            name="i-hugeicons-checkmark-circle-02"
-            class="text-primary mt-0.5 size-4 shrink-0"
-            :class="item.checked ? 'opacity-100' : 'opacity-0'"
-          />
-        </template>
-        <template #change-trailing="{ item }">
-          <UBadge
-            v-if="item.prState"
-            color="neutral"
-            variant="outline"
-            size="sm"
-            class="shrink-0"
-            :data-state="item.prState"
-            data-testid="change-pr-state"
-            :label="prStateLabel(item.prState)"
-          />
-          <!-- Its own action: stop the click (and the key/pointer events) from selecting the row. -->
-          <UButton
-            v-if="item.branch"
-            color="neutral"
-            variant="ghost"
-            size="xs"
-            icon="i-hugeicons-delete-02"
-            class="text-dimmed hover:text-error -my-1 shrink-0"
-            :aria-label="`Delete ${item.label}`"
-            title="Delete this change"
-            data-testid="change-delete"
-            :disabled="item.disabled"
-            @pointerdown.stop
-            @pointerup.stop
-            @keydown.stop
-            @click.stop="onDelete(item.branch)"
-          />
-        </template>
-        <template #note="{ item }">
-          <span class="text-muted text-xs">{{ item.label }}</span>
-        </template>
-        <template #empty>
-          <span class="text-sm">No matching changes</span>
-        </template>
-      </UCommandPalette>
+      <ChangeMenu :groups="groups" @delete="onDelete" />
     </template>
   </UPopover>
 

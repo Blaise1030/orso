@@ -105,35 +105,6 @@ describe("ReviewInbox", () => {
     expect(rows[2]!.text()).toContain("You greenlit");
   });
 
-  it("titles the page and names the repository and labels it lists", async () => {
-    const { w } = await mountInbox([], { repo: "acme/site", labels: ["orso", "content"] });
-    expect(w.get("[data-testid='review-inbox-header'] h1").text()).toBe("Changes for review");
-    expect(w.get("[data-testid='review-inbox-subtitle']").text()).toBe(
-      "Shared changes on acme/site labelled orso, content",
-    );
-  });
-
-  it("keeps the title and drops the subtitle parts it can't know", async () => {
-    const bare = await mountInbox([]);
-    expect(bare.w.get("[data-testid='review-inbox-header'] h1").text()).toBe("Changes for review");
-    expect(bare.w.find("[data-testid='review-inbox-subtitle']").exists()).toBe(false);
-    const labelsOnly = await mountInbox([], { labels: ["orso"] });
-    expect(labelsOnly.w.get("[data-testid='review-inbox-subtitle']").text()).toBe("Shared changes labelled orso");
-  });
-
-  it("clears the macOS desktop traffic lights and drags the window from its header", async () => {
-    document.documentElement.dataset.desktop = "macos";
-    try {
-      const { w } = await mountInbox([]);
-      const header = w.get("[data-testid='review-inbox-header']");
-      expect(header.classes()).toContain("pl-7");
-      expect(header.attributes("data-tauri-drag-region")).toBe("deep");
-    } finally {
-      delete document.documentElement.dataset.desktop;
-    }
-    const { w } = await mountInbox([]);
-    expect(w.get("[data-testid='review-inbox-header']").attributes("data-tauri-drag-region")).toBeUndefined();
-  });
 
   it("shows the empty copy", async () => {
     const { w } = await mountInbox([]);

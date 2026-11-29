@@ -139,6 +139,19 @@ describe("AppSettingsPage", () => {
     expect(w.findAll("[data-testid^='app-settings-tab-']")).toHaveLength(5);
     expect(w.find("[data-testid='app-settings-tab-about']").exists()).toBe(true);
     expect(w.find("[data-testid='app-settings-account']").exists()).toBe(true);
+    const inset = w.get("[data-testid='app-settings-inset']");
+    expect(inset.classes()).toContain("border-default");
+    expect(inset.classes()).not.toContain("ring-inset");
+    expect(inset.classes()).not.toContain("shadow-sm");
+    expect(inset.classes()).toContain("rounded-t-xl");
+    expect(inset.classes()).toContain("rounded-b-none");
+    expect(inset.classes()).not.toContain("rounded-xl");
+    const canvas = w.get("[data-testid='app-settings-canvas']");
+    expect(canvas.classes()).toContain("px-0");
+    expect(canvas.classes()).toContain("pb-0");
+    expect(canvas.classes()).not.toContain("pt-1");
+    expect(canvas.classes()).not.toContain("px-2");
+    expect(canvas.classes()).not.toContain("pb-2");
   });
 
   it("adds room for the traffic lights on the macOS desktop", async () => {
@@ -267,10 +280,11 @@ describe("Project rail", () => {
     return w;
   }
 
-  it("shows the rail of the project Settings was opened from, with App settings current", async () => {
+  it("shows the rail of the project Settings was opened from", async () => {
     const w = await openFrom("/p/my%20site/content/blog");
     expect(w.get("[data-testid='workspace-tab-code']").attributes("href")).toBe("/p/my%20site/code");
-    expect(w.get("[data-testid='project-rail-app-settings']").attributes("aria-current")).toBe("page");
+    expect(w.find("[data-testid='project-rail-app-settings']").exists()).toBe(false);
+    expect(w.get("[data-testid='app-settings-top-bar']").classes()).toContain("px-3");
   });
 
   it("has no rail when opened from the projects list", async () => {

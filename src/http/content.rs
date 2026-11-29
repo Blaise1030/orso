@@ -23,14 +23,17 @@ pub async fn collections(
 ) -> Result<Json<Value>, ApiError> {
     let q = query_or_badreq(q)?;
     let root = project_dir(&state, &q.project).await?;
-    let mut collections = catalog::list_collections(&root).await?;
+    let (mut collections, nav) = catalog::list_catalog(&root).await?;
     if state.content_endpoint(&q.project).await?.is_none() {
-        for c in collections.iter_mut().filter(|c| c.editable) {
+        for c in collections
+            .iter_mut()
+            .filter(|c| c.editable && !c.from_settings)
+        {
             c.editable = false;
             c.reason = Some(PREVIEW_REASON.into());
         }
     }
-    Ok(Json(json!({ "collections": collections })))
+    Ok(Json(json!({ "collections": collections, "nav": nav })))
 }
 pub async fn entries(
     State(state): State<AppState>,
@@ -66,6 +69,8 @@ struct CreateBody {
     branch: String,
     fields: Map<String, Value>,
     #[serde(default)]
+    items: Option<Vec<Value>>,
+    #[serde(default)]
     body: Option<String>,
     #[serde(default)]
     unset: Vec<String>,
@@ -80,6 +85,8 @@ struct UpdateBody {
     branch: String,
     hash: String,
     fields: Map<String, Value>,
+    #[serde(default)]
+    items: Option<Vec<Value>>,
     #[serde(default)]
     body: Option<String>,
     #[serde(default)]
@@ -194,6 +201,7 @@ pub async fn create(
         branch: b.branch,
         target: SaveTarget::Create { slug: b.slug },
         fields: b.fields,
+        items: b.items,
         body: b.body,
         unset: b.unset,
         images,
@@ -220,6 +228,7 @@ pub async fn update(
             hash: b.hash,
         },
         fields: b.fields,
+        items: b.items,
         body: b.body,
         unset: b.unset,
         images,
@@ -258,6 +267,24 @@ pub async fn preview_path(
     let b: EntryRef = parse(&body, "project, collection, id")?;
     let root = project_dir(&state, &b.project).await?;
     let entry = catalog::read_entry(&root, &b.collection, &b.id).await?;
+    let collection = catalog::collection(&root, &b.collection).await?;
+    if let Some(template) = collection.preview.as_deref() {
+        let fields = entry.fields.as_object().cloned().unwrap_or_default();
+        let primary = collection
+            .view
+            .as_ref()
+            .and_then(|view| view.get("primary"))
+            .and_then(|value| value.as_str());
+        let path = crate::content::shape::preview_link(
+            template,
+            &entry.id,
+            primary,
+            &fields,
+            std::time::SystemTime::now(),
+        )
+        .map_err(ApiError::badreq)?;
+        return Ok(Json(json!({ "path": path })));
+    }
     let endpoint = state
         .content_endpoint(&b.project)
         .await?

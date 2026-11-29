@@ -83,6 +83,15 @@ describe("ChatTranscript", () => {
     expect(el.scrollTop).toBe(2000 - 970);
   });
 
+  it("keeps the visible messages in place when history is prepended with the tail trimmed", async () => {
+    const { w, el } = await mountTranscript(range(20, 80));
+    await scrollTo(el, 30);
+    // Window slides up: 10 older in, 10 newest out — mounted count unchanged at 60.
+    await w.setProps({ messages: range(10, 70) });
+    await nextTick();
+    expect(el.scrollTop).toBe(6000 - 5970);
+  });
+
   it("keeps up with new content while the viewport is at the bottom", async () => {
     const { w, el } = await mountTranscript(range(0, 5));
     await scrollTo(el, 500 - VIEW);

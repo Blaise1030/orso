@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import UIcon from "@nuxt/ui/components/Icon.vue";
+import UBadge from "@nuxt/ui/components/Badge.vue";
 import { titleParts } from "./references";
 
 /**
@@ -14,14 +14,17 @@ const parts = computed(() => titleParts(props.title));
 
 <template>
   <span class="flex min-w-0 items-center gap-1.5" :title="title">
-    <span
+    <UBadge
       v-if="parts.elements.length"
-      class="border-default bg-default/60 inline-flex max-w-32 shrink-0 items-center gap-1 rounded-sm border px-1 font-mono text-[11px]"
+      color="neutral"
+      variant="outline"
+      size="sm"
+      :icon="parts.icons[0]"
+      :label="parts.elements[0]"
       data-testid="chat-title-tag"
-    >
-      <UIcon :name="parts.icons[0]!" class="size-3 shrink-0" aria-hidden="true" />
-      <span class="truncate">{{ parts.elements[0] }}</span>
-    </span>
+      class="max-w-32 shrink-0 font-mono"
+      :ui="{ label: 'truncate', leadingIcon: 'size-3' }"
+    />
     <span v-if="parts.text || !parts.elements.length" class="min-w-0 truncate">{{ parts.text || title }}</span>
   </span>
 </template>

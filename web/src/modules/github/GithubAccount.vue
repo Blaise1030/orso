@@ -10,7 +10,7 @@ import { errorMessage } from "@orso/utils";
 import { useGithubStore } from "./store";
 
 /**
- * `rail`: a larger avatar, an icon-only button, and a menu opening to the right, for the project sidebar.
+ * `rail`: a larger avatar and an icon-only button, for the project rail in the top bar.
  * Signed out, the button opens Settings → GitHub, whose guide walks through installing the GitHub
  * CLI and running `gh auth login` in Terminal (orso has no GitHub sign-in of its own).
  */
@@ -71,7 +71,7 @@ const menuItems = computed<DropdownMenuItem[]>(() => {
 });
 
 const menuContent = computed(() => ({
-  side: props.rail ? ("right" as const) : ("bottom" as const),
+  side: "bottom" as const,
   align: "end" as const,
 }));
 </script>
@@ -82,14 +82,27 @@ const menuContent = computed(() => ({
       <UButton
         color="neutral"
         variant="ghost"
-        square
-        class="justify-center rounded-full p-0"
-        :class="rail ? 'size-9' : 'size-7'"
+        :square="!rail"
+        class="justify-center"
+        :class="
+          rail
+            ? 'h-7 items-center gap-1.5 rounded-md py-0 pr-2 pl-0.5 transition-all duration-200 ease-out motion-reduce:transition-none'
+            : 'size-7 rounded-full p-0'
+        "
         :title="gh.user.name || gh.user.login"
         data-testid="github-account"
       >
-        <UAvatar :src="gh.user.avatarUrl" alt="" :size="rail ? 'sm' : '2xs'" />
-        <span class="sr-only">{{ gh.user.name || gh.user.login }}</span>
+        <UAvatar
+          :src="gh.user.avatarUrl"
+          alt=""
+          :size="rail ? undefined : '2xs'"
+          :ui="
+            rail
+              ? { root: 'size-5 shrink-0 rounded-md', image: 'size-5 rounded-md object-cover' }
+              : undefined
+          "
+        />
+        <span :class="rail ? 'max-w-24 truncate text-xs' : 'sr-only'" data-testid="github-account-label">{{ gh.user.name || gh.user.login }}</span>
       </UButton>
     </UDropdownMenu>
     <UButton
@@ -97,7 +110,7 @@ const menuContent = computed(() => ({
       color="neutral"
       variant="ghost"
       square
-      class="size-9 justify-center"
+      class="size-7 justify-center"
       icon="i-hugeicons-login-03"
       title="Connect GitHub"
       aria-label="Connect GitHub"

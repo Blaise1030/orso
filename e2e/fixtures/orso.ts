@@ -29,15 +29,26 @@ export const test = base.extend<{ orso: orsoEnv; templateProject: TemplateProjec
       });
       if (!res.ok) throw new Error(`template project create failed: ${await res.text()}`);
       const { id } = (await res.json()) as { id: string };
+      // Template ships without orso.json (ask-first). Init writes it and starts preview.
+      const init = await api(orso.origin, orso.token, "POST", `/api/projects/${id}/init`);
+      if (!init.ok) throw new Error(`template project init failed: ${await init.text()}`);
       await use({ id, dir: path.join(orso.tmp, "projects", id) });
     },
     { timeout: 600_000 },
   ],
 });
 
-/** Open the header's pull request menu (status, GitHub link, Ready for review). Escape closes it. */
+/** The change, review, and publish controls open from the navigation rail. */
+export async function openChangePanel(page: Page) {
+  const panel = page.getByTestId("change-panel");
+  if (await panel.isVisible()) return;
+  await page.getByTestId("change-panel-trigger").click();
+  await expect(panel).toBeVisible();
+}
+
+/** Open the rail's change panel, where the pull request status and links are shown. */
 export async function openPrMenu(page: Page) {
-  await page.getByTestId("pr-menu").click();
+  await openChangePanel(page);
   await expect(page.getByTestId("pr-link")).toBeVisible();
 }
 

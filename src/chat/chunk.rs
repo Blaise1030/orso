@@ -4,6 +4,10 @@
 //! by `type` (snake_case). CMS adds `checkpoint` and `sync_status`; `blocked`
 //! is the reason a commit did not happen, not a boolean.
 
+use std::sync::Arc;
+#[cfg(test)]
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use serde::{Deserialize, Serialize};
 
 /// One line of the chat transcript / one SSE `data:` payload.
@@ -66,10 +70,37 @@ pub enum UiChunk {
     },
 }
 
+/// Live fanout item: typed chunk plus SSE JSON built once for every subscriber.
+#[derive(Debug, Clone)]
+pub struct WiredChunk {
+    pub chunk: UiChunk,
+    /// JSON body for axum `Event::data` (no `data: ` prefix / blank line).
+    pub sse_data: Arc<str>,
+}
+
+#[cfg(test)]
+static SSE_WIRE_BUILDS: AtomicUsize = AtomicUsize::new(0);
+
+/// Serialize once; clones share the same `sse_data` allocation.
+pub fn wire_chunk(chunk: UiChunk) -> WiredChunk {
+    #[cfg(test)]
+    SSE_WIRE_BUILDS.fetch_add(1, Ordering::SeqCst);
+    let json = serde_json::to_string(&chunk).expect("UiChunk serializes");
+    WiredChunk {
+        chunk,
+        sse_data: Arc::from(json),
+    }
+}
+
 /// `data: {json}\n\n`.
 pub fn sse_frame(chunk: &UiChunk) -> String {
     let json = serde_json::to_string(chunk).expect("UiChunk serializes");
     format!("data: {json}\n\n")
+}
+
+/// Frame from a prebuilt wire payload (no second serialize).
+pub fn sse_frame_wired(wired: &WiredChunk) -> String {
+    format!("data: {}\n\n", wired.sse_data.as_ref())
 }
 
 #[cfg(test)]
@@ -140,5 +171,30 @@ mod tests {
             message: "nope".into(),
         });
         assert_eq!(frame, "data: {\"type\":\"error\",\"message\":\"nope\"}\n\n");
+    }
+
+    #[test]
+    fn wire_chunk_shares_one_build_across_broadcast_clones() {
+        SSE_WIRE_BUILDS.store(0, Ordering::SeqCst);
+        let (tx, mut rx1) = tokio::sync::broadcast::channel(8);
+        let mut rx2 = tx.subscribe();
+        let wired = wire_chunk(UiChunk::Error {
+            message: "nope".into(),
+        });
+        assert_eq!(SSE_WIRE_BUILDS.load(Ordering::SeqCst), 1);
+        assert_eq!(
+            sse_frame_wired(&wired),
+            sse_frame(&UiChunk::Error {
+                message: "nope".into(),
+            })
+        );
+        tx.send(wired).unwrap();
+        let a = rx1.try_recv().unwrap();
+        let b = rx2.try_recv().unwrap();
+        assert!(
+            Arc::ptr_eq(&a.sse_data, &b.sse_data),
+            "subscribers must share one SSE allocation"
+        );
+        assert_eq!(SSE_WIRE_BUILDS.load(Ordering::SeqCst), 1);
     }
 }

@@ -11,7 +11,10 @@ import { useProjectsStore } from "@/modules/projects/store";
 import type { Project } from "@/core/types";
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon, toastError: vi.fn() }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
-vi.mock("@/lib/toast", () => ({ toast: { warning: vi.fn(), success: vi.fn(), error: h.toastError } }));
+vi.mock("@/lib/toast", () => ({ toast: { warning: vi.fn(), success: vi.fn(), info: vi.fn(), error: h.toastError } }));
+import { toast } from "@/lib/toast";
+import { useAgentOutboxStore } from "@/modules/chat/outbox";
+import { SETUP_TOOLKIT_PROMPT } from "./agentRequests";
 import { REFRESH_DELAY_MS, useContentStore } from "./store";
 /** A Nuxt UI component wrapper; its generic props type does not survive `findComponent`. */
 type AnyWrapper = Omit<VueWrapper, "props"> & { props(key: string): unknown };
@@ -43,6 +46,83 @@ it("lists collections, then entries, then opens the editor", async () => {
  expect(w.vm.$route.path).toBe("/p/p/content/blog/welcome");
  expect(w.get('[data-testid="content-entry-title"]').text()).toBe("Welcome");
  expect(w.find('[data-testid="content-collections"]').exists()).toBe(false);
+ w.unmount();
+});
+it("puts the collection title at the top when the sidebar is open", async () => {
+ const w = await setup(); await flushPromises();
+ const list = w.get('[data-testid="content-entry-list"]').element as HTMLElement;
+ const prev = list.previousElementSibling as HTMLElement | null;
+ expect(prev?.classList.contains("h-11")).not.toBe(true);
+ w.unmount();
+});
+it("sidebar renders nested group", async () => {
+ const posts = { name: "posts", kind: "markdown", editable: true, reason: null, label: "Posts" };
+ const w = await setup({
+  listContentCatalog: async () => ({
+   collections: [posts],
+   nav: [{ name: "blog", label: "Blog", type: "group", children: [{ name: "posts", label: "Posts", type: "collection" }] }],
+  }),
+  listContentCollections: async () => [posts],
+  listContentEntries: async () => [],
+ }); await flushPromises();
+ expect(w.get('[data-testid="content-nav-group"]').text()).toContain("Blog");
+ expect(w.get('[data-collection-name="posts"]').text()).toContain("Posts");
+ w.unmount();
+});
+it("clicking file leaf opens entry", async () => {
+ const about = { collection: "about", id: "about", path: "src/data/about.json", kind: "json", source: "{}", fields: { title: "About" }, branch: "main", hash: "h1" };
+ const blogCol = { name: "blog", kind: "markdown", editable: true, reason: null };
+ const w = await setup({
+  listContentCatalog: async () => ({
+   collections: [blogCol, { name: "about", kind: "json", singleton: "about", editable: true, reason: null }],
+   nav: [
+    { name: "blog", type: "collection" },
+    { name: "about", type: "file" },
+   ],
+  }),
+  listContentCollections: async () => [blogCol, { name: "about", kind: "json", singleton: "about", editable: true, reason: null }],
+  listContentEntries: async (_p: string, c: string) => (c === "about" ? [about] : [welcome, spring]),
+  contentEntry: async () => about,
+ }, "/p/p/content/blog"); await flushPromises();
+ expect(w.vm.$route.path).toBe("/p/p/content/blog");
+ await w.get('[data-collection-name="about"]').trigger("click"); await flushPromises();
+ expect(w.vm.$route.path).toBe("/p/p/content/about/about");
+ w.unmount();
+});
+it("missing nav falls back to flat collections list", async () => {
+ const w = await setup({ listContentCollections: async () => [blog] }); await flushPromises();
+ expect(w.get('[data-collection-name="blog"]').exists()).toBe(true);
+ expect(w.find('[data-testid="content-nav-group"]').exists()).toBe(false);
+ w.unmount();
+});
+it("empty group still appears in the sidebar", async () => {
+ const w = await setup({
+  listContentCatalog: async () => ({
+   collections: [blog],
+   nav: [
+    { name: "empty", label: "Empty", type: "group", children: [] },
+    { name: "blog", type: "collection" },
+   ],
+  }),
+  listContentCollections: async () => [blog],
+ }); await flushPromises();
+ expect(w.get('[data-testid="content-nav-group"]').text()).toContain("Empty");
+ w.unmount();
+});
+it("nested group leaves are reachable", async () => {
+ const notes = { name: "notes", kind: "markdown", editable: true, reason: null, label: "Notes" };
+ const w = await setup({
+  listContentCatalog: async () => ({
+   collections: [notes],
+   nav: [{
+    name: "outer", label: "Outer", type: "group",
+    children: [{ name: "inner", label: "Inner", type: "group", children: [{ name: "notes", label: "Notes", type: "collection" }] }],
+   }],
+  }),
+  listContentCollections: async () => [notes],
+  listContentEntries: async () => [],
+ }); await flushPromises();
+ expect(w.get('[data-collection-name="notes"]').exists()).toBe(true);
  w.unmount();
 });
 it("selects the first collection when entering content with none chosen", async () => {
@@ -129,7 +209,7 @@ it("offers create in an empty list and opens a read-only collection", async () =
 it("labels the collection list and filters it as you type", async () => {
  const help = { ...blog, name: "helpDocs" };
  const w = await setup({ listContentCollections: async () => [blog, help] }); await flushPromises();
- expect(w.text()).toContain("Collections");
+ expect(w.get('[aria-label="Content collections"]').exists()).toBe(true);
  expect((w.findAllComponents(UInput).find(i => i.find('[data-testid="content-collection-filter"]').exists()) as unknown as AnyWrapper).props("icon")).toBe("i-hugeicons-search-01");
  await w.get('[data-testid="content-collection-filter"]').setValue("help");
  expect(w.findAll("[data-collection-name]").map(c => c.attributes("data-collection-name"))).toEqual(["helpDocs"]);
@@ -296,11 +376,24 @@ it("explains an empty catalog: the site needs the orso-astro integration", async
  const w = await setup({ listContentCollections: async () => [] }); await flushPromises();
  const empty = w.get('[data-testid="content-empty-catalog"]').text();
  for (const part of ["orso-astro", "orso()", "astro.config", "orsoGlob", "src/content.config.ts", "preview starts"]) expect(empty).toContain(part);
+ expect(w.get('[data-testid="content-setup-toolkit"]').text()).toMatch(/Set up with assistant/i);
  expect(w.text()).not.toContain("Select a collection and entry");
  w.unmount();
  const listed = await setup(); await flushPromises();
  expect(listed.find('[data-testid="content-empty-catalog"]').exists()).toBe(false);
  listed.unmount();
+});
+
+it("asks the agent to set up the toolkit from the empty catalog", async () => {
+ const w = await setup({ listContentCollections: async () => [] }); await flushPromises();
+ await w.get('[data-testid="content-setup-toolkit"]').trigger("click");
+ expect(useAgentOutboxStore().messages[0]).toEqual({
+  kind: "text",
+  text: SETUP_TOOLKIT_PROMPT,
+  submit: true,
+ });
+ expect(toast.info).toHaveBeenCalledWith("Asked the agent to set up the toolkit");
+ w.unmount();
 });
 const blogPreview = { ...blog, hasPreviewPath: true };
 function withDevserver(devserver: Project["devserver"]) {
@@ -310,6 +403,30 @@ function withDevserver(devserver: Project["devserver"]) {
 it("hides Open in preview when the collection has no previewPath flag", async () => {
  const w = await setup({}, "/p/p/content/blog/welcome"); withDevserver("ready"); await flushPromises();
  expect(w.find('[data-testid="content-open-preview"]').exists()).toBe(false);
+ expect(w.find('[data-testid="content-preview"]').exists()).toBe(false);
+ w.unmount();
+});
+
+it("shows the entry's page in a frame beside the markdown editor", async () => {
+ const fields = { type: "object", required: true, properties: { title: { type: "string", required: true } } };
+ const resolveContentPreviewPath = vi.fn(async () => ({ path: "/blog/welcome/" }));
+ const w = await setup({
+  listContentCollections: async () => [{ ...blogPreview, fields, editable: true, reason: null }],
+  resolveContentPreviewPath,
+  previewAccess: async () => ({ port: 4999, token: "pt" }),
+ }, "/p/p/content/blog/welcome");
+ h.daemon.config.value = { origin: window.location.origin };
+ withDevserver("ready");
+ await flushPromises();
+ expect(w.find('[data-testid="content-preview"]').exists()).toBe(false);
+ await w.get('[data-testid="content-toggle-preview"]').trigger("click");
+ await flushPromises();
+ const column = w.get('[data-testid="content-editor-column"]');
+ expect(column.find('[data-testid="content-preview"]').exists()).toBe(true);
+ expect(w.get('[data-testid="content-side"]').find('[data-testid="content-preview"]').exists()).toBe(false);
+ expect(w.get('[data-testid="content-preview-frame"]').attributes("src")).toBe(`http://${window.location.hostname}:4999/blog/welcome/?t=pt`);
+ await w.get('[data-testid="content-toggle-preview"]').trigger("click");
+ expect(w.find('[data-testid="content-preview"]').exists()).toBe(false);
  w.unmount();
 });
 

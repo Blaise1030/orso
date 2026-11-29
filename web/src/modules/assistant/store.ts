@@ -316,23 +316,40 @@ export const useAssistantStore = defineStore("assistant", () => {
   );
 
   // A guided assistant that turns ready closes its guide and says so.
+  // OpenCode can report chatReady while Console still needs reconnect — only
+  // celebrate when signedIn is true for that assistant.
   watch(providers, (next) => {
     for (const id of guides.value) {
-      if (next.find((p) => p.id === id)?.chatReady === true) {
-        closeGuide(id);
-        toast.success(`${nameOf(id)} is ready`, { id: `guide-${id}` });
-      }
+      const provider = next.find((p) => p.id === id);
+      if (!provider?.chatReady) continue;
+      if (id === "opencode" && provider.signedIn !== true) continue;
+      closeGuide(id);
+      toast.success(`${nameOf(id)} is ready`, { id: `guide-${id}` });
     }
   });
+
+  async function addLocalAgent(body: { id: string; displayName: string; acp: string[] }) {
+    await daemon.api.addLocalAgent(body);
+    await load();
+  }
+
+  async function addRegistryAgent(id: string, acceptLicense: boolean) {
+    await daemon.api.addAcpRegistryAgent(id, acceptLicense);
+    await load();
+  }
+
+  async function removeAgent(id: string) {
+    await daemon.api.removeAgent(id);
+    await load();
+  }
 
   async function signOut(id: string) {
     try {
       await daemon.api.signOutProvider(id);
-      const provider = providers.value.find((p) => p.id === id);
       patchProvider(id, {
         signedIn: false,
-        // OpenCode keeps working on free models; the others need a sign-in.
-        chatReady: provider?.freeModels ? provider.chatReady : false,
+        // OpenCode free models still need Console login before chat works.
+        chatReady: false,
         reason: null,
       });
     } catch (e) {
@@ -418,6 +435,9 @@ export const useAssistantStore = defineStore("assistant", () => {
     retry,
     cancel,
     verify,
+    addLocalAgent,
+    addRegistryAgent,
+    removeAgent,
     signOut,
     openGuide,
     closeGuide,

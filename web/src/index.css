@@ -209,121 +209,16 @@
   }
 }
 
+/* The chat working indicator must not spin for users who prefer reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  [data-testid="chat-working"] *, [data-testid="chat-working"] {
+    animation: none !important;
+  }
+}
+
 /* Pierre trees set `color-scheme: light dark` on :host, which makes their light-dark() colors follow the OS. */
 file-tree-container {
   color-scheme: inherit;
-}
-
-/* Button depth for Nuxt UI buttons (wired in vite.config.ts), after Medusa's: a hairline darker
-   edge, a 1px drop and a thin lit top edge, with only a faint sheen. Shadows go through Tailwind's
-   shadow variables so Nuxt UI's outline rings and focus rings still stack on top. */
-@utility btn-depth {
-  background-image: linear-gradient(to bottom, rgb(255 255 255 / var(--depth-sheen)), transparent 70%);
-  --tw-inset-shadow: inset 0 0.75px 0 rgb(255 255 255 / var(--depth-highlight));
-  --tw-shadow:
-    0 0 0 1px color-mix(in oklch, black 16%, transparent),
-    0 1px 2px color-mix(in oklch, black var(--depth-drop), transparent);
-  box-shadow:
-    var(--tw-inset-shadow), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000),
-    var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
-  &:active:not(:disabled) {
-    background-image: none;
-    --tw-inset-shadow: inset 0 1px 1px color-mix(in oklch, black 14%, transparent);
-  }
-  &:disabled {
-    --tw-shadow: 0 0 #0000;
-  }
-}
-@utility btn-depth-soft {
-  --tw-inset-shadow: inset 0 0.75px 0 rgb(255 255 255 / var(--depth-soft-highlight));
-  --tw-shadow: 0 1px 2px color-mix(in oklch, black var(--depth-soft-drop), transparent);
-  box-shadow:
-    var(--tw-inset-shadow), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000),
-    var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
-  &:active:not(:disabled) {
-    --tw-inset-shadow: inset 0 1px 1px color-mix(in oklch, black 10%, transparent);
-    --tw-shadow: 0 0 #0000;
-  }
-  &:disabled {
-    --tw-shadow: 0 0 #0000;
-  }
-}
-
-/* Text fields: a soft 1px drop under Nuxt UI's hairline ring, no lit edge (a field is a place to
-   type, not a control to press). Through `--tw-shadow`, so the ring and the focus ring stack. */
-@utility field-depth {
-  --tw-shadow: 0 1px 2px color-mix(in oklch, black var(--depth-soft-drop), transparent);
-  box-shadow:
-    var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000),
-    var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
-  &:disabled {
-    --tw-shadow: 0 0 #0000;
-  }
-}
-
-/* Raised buttons. Shadows go through Tailwind's shadow variables so focus rings still stack on top.
-   `btn-raised` is for filled buttons and tints its drop shadow with `--raised-tint` (the fill);
-   `btn-raised-soft` is the light pill for outline/secondary ones. Pressing sinks either. */
-@utility btn-raised {
-  background-image: linear-gradient(
-    to bottom,
-    color-mix(in oklch, white var(--raised-gloss), transparent),
-    transparent 55%,
-    color-mix(in oklch, black 6%, transparent)
-  );
-  --tw-inset-shadow:
-    inset 0 1px 0 color-mix(in oklch, white calc(var(--raised-gloss) * 1.4), transparent),
-    inset 0 -1px 0 color-mix(in oklch, black 10%, transparent);
-  --tw-shadow:
-    0 1px 1px color-mix(in oklch, var(--raised-tint, black) 20%, transparent),
-    0 2px 6px -2px color-mix(in oklch, var(--raised-tint, black) 25%, transparent);
-  box-shadow:
-    var(--tw-inset-shadow), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000),
-    var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
-  &:active {
-    --tw-inset-shadow: inset 0 1px 2px color-mix(in oklch, black 15%, transparent);
-    --tw-shadow: 0 1px 1px color-mix(in oklch, var(--raised-tint, black) 15%, transparent);
-  }
-}
-@utility btn-raised-soft {
-  background-image: linear-gradient(
-    to bottom,
-    color-mix(in oklch, white var(--raised-soft-gloss), transparent),
-    transparent
-  );
-  --tw-inset-shadow: inset 0 1px 0 color-mix(in oklch, white var(--raised-soft-gloss), transparent);
-  --tw-shadow:
-    0 0 0 1px color-mix(in oklch, var(--foreground) 7%, transparent),
-    0 1px 1px color-mix(in oklch, var(--foreground) 5%, transparent),
-    0 2px 4px -2px color-mix(in oklch, var(--foreground) 6%, transparent);
-  box-shadow:
-    var(--tw-inset-shadow), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000),
-    var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
-  &:active {
-    --tw-inset-shadow: inset 0 1px 2px color-mix(in oklch, var(--foreground) 8%, transparent);
-    --tw-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground) 7%, transparent);
-  }
-}
-/* Soft raised pill with the filled-button gloss→shade gradient (nav selected states). */
-@utility btn-raised-nav {
-  background-image: linear-gradient(
-    to bottom,
-    color-mix(in oklch, white var(--raised-gloss), transparent),
-    transparent 55%,
-    color-mix(in oklch, black 6%, transparent)
-  );
-  --tw-inset-shadow: inset 0 1px 0 color-mix(in oklch, white var(--raised-soft-gloss), transparent);
-  --tw-shadow:
-    0 0 0 1px color-mix(in oklch, var(--foreground) 7%, transparent),
-    0 1px 1px color-mix(in oklch, var(--foreground) 5%, transparent),
-    0 2px 4px -2px color-mix(in oklch, var(--foreground) 6%, transparent);
-  box-shadow:
-    var(--tw-inset-shadow), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000),
-    var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
-  &:active {
-    --tw-inset-shadow: inset 0 1px 2px color-mix(in oklch, var(--foreground) 8%, transparent);
-    --tw-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground) 7%, transparent);
-  }
 }
 
 /* Fades a scroll container's top and bottom edges while there is more content that way. Driven by

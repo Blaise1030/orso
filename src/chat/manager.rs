@@ -14,7 +14,7 @@ use serde_json::json;
 use tokio::sync::{broadcast, watch, Notify};
 
 use super::acp::{AcpClient, AcpEvent};
-use super::chunk::UiChunk;
+use super::chunk::{wire_chunk, UiChunk, WiredChunk};
 use super::models::ModelConfig;
 use super::normalize::to_chunks;
 use super::transcript;
@@ -80,7 +80,7 @@ pub type TurnEndHook = Arc<dyn Fn(TurnEnded) + Send + Sync>;
 /// Replay of chunks already recorded, then the live ones.
 pub struct Subscription {
     pub replay: Vec<UiChunk>,
-    pub rx: broadcast::Receiver<UiChunk>,
+    pub rx: broadcast::Receiver<WiredChunk>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -99,10 +99,9 @@ struct LiveChat {
     /// Bumped for every prompt dispatched. A watchdog armed for one turn can
     /// tell that a newer turn has started, so it never stops that newer turn.
     generation: AtomicU64,
-    tx: broadcast::Sender<UiChunk>,
+    tx: broadcast::Sender<WiredChunk>,
     history: Mutex<Vec<UiChunk>>,
     models: Mutex<Option<ModelConfig>>,
-    state_dir: PathBuf,
     project_id: String,
     chat_id: String,
     cwd: PathBuf,
@@ -119,6 +118,8 @@ struct LiveChat {
     /// Hidden turn-end ask for a checkpoint subject: buffer text, skip UI + hook.
     drafting: AtomicBool,
     draft_buf: Mutex<String>,
+    /// Hot deltas wait here; boundaries flush. Drop flushes any remainder.
+    durable: Mutex<super::durable_batch::DurableBatch>,
 }
 
 impl Drop for LiveChat {
@@ -127,25 +128,30 @@ impl Drop for LiveChat {
         for task in prompts.drain(..) {
             task.abort();
         }
+        // Field drop also flushes; flush here so a poison lock still tries.
+        if let Ok(durable) = self.durable.get_mut() {
+            durable.flush();
+        }
     }
 }
 
 impl LiveChat {
-    /// One chunk, in order: written to the transcript, kept for SSE replay,
-    /// then sent to live subscribers. Push and broadcast share the history
-    /// lock with [`ChatManager::subscribe`], so a chunk is in exactly one
-    /// of a subscriber's replay or live stream.
+    /// One chunk, in order: kept for SSE replay, sent to live subscribers, then
+    /// queued or written to the transcript. History push and broadcast share the
+    /// lock with [`ChatManager::subscribe`], so a chunk is in exactly one of a
+    /// subscriber's replay or live stream. Disk may lag until a flush boundary.
     fn record(&self, chunk: UiChunk) {
-        if let Err(e) = transcript::append(&self.state_dir, &self.project_id, &self.chat_id, &chunk)
-        {
-            eprintln!(
-                "orso: failed to write transcript of {}/{}: {e}",
-                self.project_id, self.chat_id
-            );
-        }
-        let mut history = self.history.lock().unwrap_or_else(|e| e.into_inner());
-        history.push(chunk.clone());
-        let _ = self.tx.send(chunk);
+        let wired = {
+            let mut history = self.history.lock().unwrap_or_else(|e| e.into_inner());
+            history.push(chunk.clone());
+            let wired = wire_chunk(chunk);
+            let _ = self.tx.send(wired.clone());
+            wired
+        };
+        self.durable
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .note(wired.chunk);
     }
 }
 
@@ -208,6 +214,8 @@ struct Inner {
     /// Set by [`ChatManager::shutdown`]. A handshake that finishes after
     /// this does not publish a live chat.
     shutdown: AtomicBool,
+    /// SSE idle waiters: woken when a chat becomes live or is forgotten.
+    stream_wake: Mutex<HashMap<Key, Arc<Notify>>>,
     #[cfg(test)]
     stop_gate: Mutex<Option<StopGate>>,
 }
@@ -242,6 +250,7 @@ impl ChatManager {
                 on_turn_end: Mutex::new(None),
                 auto_approve: Mutex::new(HashSet::new()),
                 shutdown: AtomicBool::new(false),
+                stream_wake: Mutex::new(HashMap::new()),
                 #[cfg(test)]
                 stop_gate: Mutex::new(None),
             }),
@@ -441,7 +450,6 @@ impl ChatManager {
             tx: broadcast::channel(BROADCAST_CAPACITY).0,
             history: Mutex::new(transcript::load(&self.inner.state_dir, project_id, chat_id)),
             models: Mutex::new(created.models),
-            state_dir: self.inner.state_dir.clone(),
             project_id: project_id.to_string(),
             chat_id: chat_id.to_string(),
             cwd: cwd.to_path_buf(),
@@ -450,6 +458,11 @@ impl ChatManager {
             prompts: Mutex::new(Vec::new()),
             drafting: AtomicBool::new(false),
             draft_buf: Mutex::new(String::new()),
+            durable: Mutex::new(super::durable_batch::DurableBatch::new(
+                self.inner.state_dir.clone(),
+                project_id.to_string(),
+                chat_id.to_string(),
+            )),
         });
 
         let publish = {
@@ -471,8 +484,10 @@ impl ChatManager {
         if !publish {
             drop(live);
             let _ = starting.done.send(true);
+            self.wake_stream(&key);
             return Err(ChatError::Failed("chat start was cancelled".into()));
         }
+        self.wake_stream(&key);
 
         let weak = Arc::downgrade(&live);
         let mgr = self.clone();
@@ -938,18 +953,52 @@ impl ChatManager {
     /// whose reservation was removed does not publish, including when
     /// `forget` wins the race against the publish lock.
     pub fn forget(&self, project_id: &str, chat_id: &str) {
+        let key = Key {
+            project_id: project_id.to_string(),
+            chat_id: chat_id.to_string(),
+        };
         let removed = {
             let mut slots = self.slots();
-            slots.chats.remove(&Key {
-                project_id: project_id.to_string(),
-                chat_id: chat_id.to_string(),
-            })
+            slots.chats.remove(&key)
         };
         if let Some(Entry::Starting(starting)) = removed {
             starting.abandoned.store(true, Ordering::SeqCst);
             starting.cancel.store(true, Ordering::SeqCst);
             let _ = starting.done.send(true);
         }
+        self.wake_stream(&key);
+    }
+
+    /// Register (or reuse) the notify that idle SSE streams wait on for this chat.
+    pub fn stream_notify(&self, project_id: &str, chat_id: &str) -> Arc<Notify> {
+        let key = Key {
+            project_id: project_id.to_string(),
+            chat_id: chat_id.to_string(),
+        };
+        let mut map = self
+            .inner
+            .stream_wake
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        map.entry(key)
+            .or_insert_with(|| Arc::new(Notify::new()))
+            .clone()
+    }
+
+    fn wake_stream(&self, key: &Key) {
+        let map = self
+            .inner
+            .stream_wake
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        if let Some(n) = map.get(key) {
+            n.notify_waiters();
+        }
+    }
+
+    /// Idle until this chat becomes live, is forgotten, or another waiter is woken.
+    pub async fn wait_for_stream_change(&self, project_id: &str, chat_id: &str) {
+        self.stream_notify(project_id, chat_id).notified().await;
     }
 
     /// Live history when a chat is running, otherwise the transcript file.
@@ -1309,6 +1358,29 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let chats = ChatManager::new(EventBus::new(), dir.path().join("state"));
         (chats, dir)
+    }
+
+    #[tokio::test]
+    async fn stream_waiter_wakes_without_100ms_poll() {
+        let (chats, _dir) = manager();
+        let started = std::time::Instant::now();
+        let notify = chats.stream_notify("proj", "chat-1");
+        let waiter = tokio::spawn(async move {
+            notify.notified().await;
+        });
+        tokio::task::yield_now().await;
+        chats.wake_stream(&Key {
+            project_id: "proj".into(),
+            chat_id: "chat-1".into(),
+        });
+        tokio::time::timeout(Duration::from_millis(80), waiter)
+            .await
+            .expect("waiter should wake well under 100ms")
+            .unwrap();
+        assert!(
+            started.elapsed() < Duration::from_millis(100),
+            "idle wake must not wait out the old 100ms poll"
+        );
     }
 
     async fn wait_until(

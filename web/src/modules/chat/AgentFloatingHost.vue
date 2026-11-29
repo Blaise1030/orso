@@ -129,7 +129,7 @@ async function confirmDelete() {
     try {
       await store.remove(props.projectId, target.id);
     } catch {
-      // Daemon refuses (e.g. still running).
+      // Daemon refused (missing chat, network, …).
       return;
     }
   } else if (activeId.value === target.id) {
@@ -188,7 +188,7 @@ defineExpose({ expand, minimize, close: closePanel });
 </script>
 
 <template>
-  <div data-testid="agent-floating-host" class="pointer-events-none fixed inset-0 z-40">
+  <div data-testid="agent-floating-host" class="pointer-events-none absolute inset-0 z-40">
     <div
       v-if="mounted"
       v-show="expanded"
@@ -205,12 +205,12 @@ defineExpose({ expand, minimize, close: closePanel });
     </div>
 
     <div
-      class="pointer-events-auto absolute right-0 bottom-0 left-14 flex h-11 items-stretch bg-background"
+      class="pointer-events-auto absolute inset-x-0 bottom-0 flex h-9 items-stretch gap-1.5 px-4"
       data-testid="agent-session-bar"
       role="tablist"
       aria-label="Agent sessions"
     >
-      <div class="flex min-w-0 flex-1 items-center justify-end gap-1.5 overflow-x-auto px-2">
+      <div class="flex min-w-0 flex-1 items-center justify-end gap-1.5 overflow-x-auto">
         <UButton
           v-for="tab in tabs"
           :key="tab.id"
@@ -227,9 +227,9 @@ defineExpose({ expand, minimize, close: closePanel });
           :title="`${readableTitle(tab.title)}: ${STATUS[tab.status].label}. Drag, or Alt+←/→, to reorder`"
           :class="
             cn(
-              'group relative flex h-7 max-w-48 shrink-0 items-center gap-1.5 rounded-full py-0 pl-3 pr-3 text-left text-xs font-normal transition-all active:translate-y-px',
+              'group relative flex h-7 max-w-48 shrink-0 items-center gap-1 rounded-full py-0 pl-1.5 pr-1.5 text-left text-xs font-normal transition-all active:translate-y-px',
               // Close control is absolutely positioned so it does not reserve width when hidden.
-              !tab.running && 'hover:pr-6 focus-within:pr-6',
+              'hover:pr-6 focus-within:pr-6',
               tab.active
                 ? 'bg-elevated text-highlighted font-medium'
                 : 'text-muted hover:bg-elevated hover:text-highlighted',
@@ -261,7 +261,6 @@ defineExpose({ expand, minimize, close: closePanel });
           <!-- A picked element or selection shows as its tag, like in the chat, not raw markup. -->
           <ChatTitle class="min-w-0 flex-1" :title="tab.title" />
           <UButton
-            v-if="!tab.running"
             type="button"
             color="neutral"
             variant="ghost"
@@ -278,10 +277,11 @@ defineExpose({ expand, minimize, close: closePanel });
       <UButton
         type="button"
         color="neutral"
-        variant="ghost"
-        size="sm"
+        variant="outline"
+        square
         icon="i-hugeicons-plus-sign"
-        class="m-1 shrink-0 self-center rounded-full"
+        :ui="{ base: 'size-7 justify-center rounded-full', leadingIcon: 'size-3.5' }"
+        class="shrink-0 self-center"
         data-testid="agent-new-tab"
         aria-label="New agent session"
         @click="newTab"

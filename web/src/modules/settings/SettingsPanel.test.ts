@@ -70,6 +70,13 @@ describe("SettingsPanel", () => {
     w.unmount();
   });
 
+  it("shows the content schema builder section", async () => {
+    const { w } = await setup();
+    expect(el(w, "settings-content-section").text()).toContain("Content");
+    expect(w.find('[data-testid="content-schema-builder"]').exists()).toBe(true);
+    w.unmount();
+  });
+
   it("shows merge method and pull request labels with their defaults", async () => {
     const { w } = await setup();
     expect(el(w, "settings-mergeMethod").text()).toContain("Squash (recommended)");

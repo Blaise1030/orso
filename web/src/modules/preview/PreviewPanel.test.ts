@@ -34,7 +34,7 @@ function mountPreview(options: { props: InstanceType<typeof PreviewPanel>["$prop
  * iframe); attached frames get a `srcdoc` window the tests can post from and spy on.
  */
 async function mountPanel(
-  devserver: "starting" | "ready" | "crashed" = "ready",
+  devserver: "starting" | "ready" | "crashed" | "needsSetup" = "ready",
   api: Record<string, unknown> = {},
   opts: { attach?: boolean; path?: string } = {},
 ) {
@@ -203,18 +203,18 @@ describe("PreviewPanel", () => {
     w.unmount();
   });
 
-  it("uses a full radius when the agent sits in the bottom chrome", async () => {
+  it("uses a full radius only when the agent sits in the bottom chrome", async () => {
     useChatPanelLayout().set("sidebar");
     const docked = await mountPanel();
     expect(docked.get("[data-testid='preview-shell']").classes()).toContain("rounded-t-xl");
-    expect(docked.get("[data-testid='preview-shell']").classes()).toContain("border-b-0");
+    expect(docked.get("[data-testid='preview-shell']").classes()).toContain("rounded-b-none");
+    expect(docked.get("[data-testid='preview-shell']").classes()).not.toContain("rounded-xl");
     docked.unmount();
 
     const floating = await mountPanel();
     useChatPanelLayout().set("floating");
     await flushPromises();
     expect(floating.get("[data-testid='preview-shell']").classes()).toContain("rounded-xl");
-    expect(floating.get("[data-testid='preview-shell']").classes()).not.toContain("border-b-0");
     useChatPanelLayout().set("sidebar");
     floating.unmount();
   });

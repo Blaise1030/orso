@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DynamicToolUIPart, UIMessage } from "ai";
-import { groupSteps, stepsTitle, toolLabel, type StepPart } from "./parts";
+import { groupSteps, groupStepsMemoized, stepsTitle, toolLabel, type StepPart } from "./parts";
 
 const tool = (toolName: string, input: Record<string, unknown>) =>
   ({ type: "dynamic-tool", toolName, toolCallId: "t1", state: "input-available", input }) as DynamicToolUIPart;
@@ -37,6 +37,23 @@ describe("groupSteps", () => {
       "Worked through 2 steps",
     );
     expect(stepsTitle({ kind: "steps", steps: [thought()], working: true })).toBe("Working…");
+  });
+});
+
+describe("groupStepsMemoized", () => {
+  const msg = (parts: Part[]): UIMessage => ({ id: "m1", role: "assistant", parts }) as UIMessage;
+
+  it("returns the identical groups for the same message object", () => {
+    const m = msg([thought("done"), text("hi")]);
+    expect(groupStepsMemoized(m)).toBe(groupStepsMemoized(m));
+    expect(groupStepsMemoized(m)).toEqual(groupSteps(m.parts));
+  });
+
+  it("recomputes for a cloned message, as the streaming clone requires", () => {
+    const m = msg([text("a")]);
+    const clone = { ...m, parts: [text("ab")] } as UIMessage;
+    expect(groupStepsMemoized(clone)).not.toBe(groupStepsMemoized(m));
+    expect(groupStepsMemoized(clone)).toEqual(groupSteps(clone.parts));
   });
 });
 
