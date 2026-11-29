@@ -69,6 +69,11 @@ function menuItems(actions: EntryAction[]): DropdownMenuItem[] {
       });
 }
 
+/** A column header in normal (sentence) case: `pubDate` → "Pub date", `author.name` → "Author name". */
+function columnLabel(field: string): string {
+  return humanize(field.replaceAll(".", " "));
+}
+
 function cellValue(entry: ContentEntrySummary, field: string): string {
   if (field === "id") return humanize(entry.id);
   return formatCell(entry.values?.[field]);
@@ -142,7 +147,7 @@ watch(() => props.collection.name, resetViewState, { immediate: true });
               :class="{ 'cursor-pointer select-none': (view?.sort ?? view?.fields)?.includes(col) }"
               @click="toggleSort(col)"
             >
-              {{ col }}
+              {{ columnLabel(col) }}
             </th>
             <th class="w-10 px-2 py-2" />
           </tr>
@@ -178,7 +183,10 @@ watch(() => props.collection.name, resetViewState, { immediate: true });
                   :aria-label="`Actions for ${r.entry.id}`"
                 />
                 <template #item-leading="{ item }">
-                  <component :is="item.actionIcon" v-if="item.actionIcon" class="size-4 shrink-0" />
+                  <!-- A text-line-high box, so the icon centres on the label's line. -->
+                  <span v-if="item.actionIcon" class="flex size-5 shrink-0 items-center justify-center" aria-hidden="true">
+                    <component :is="item.actionIcon" class="size-4 shrink-0" />
+                  </span>
                 </template>
               </UDropdownMenu>
             </td>
@@ -213,7 +221,10 @@ watch(() => props.collection.name, resetViewState, { immediate: true });
             :aria-label="`Actions for ${r.entry.id}`"
           />
           <template #item-leading="{ item }">
-            <component :is="item.actionIcon" v-if="item.actionIcon" class="size-4 shrink-0" />
+            <!-- A text-line-high box, so the icon centres on the label's line. -->
+            <span v-if="item.actionIcon" class="flex size-5 shrink-0 items-center justify-center" aria-hidden="true">
+              <component :is="item.actionIcon" class="size-4 shrink-0" />
+            </span>
           </template>
         </UDropdownMenu>
       </li>

@@ -1,6 +1,9 @@
 //! `orso init` — vendor `integrations/orso`, bundled agent skills, and write a starter `orso.json`.
 
-use crate::settings::{self, ProjectSettings, DEFAULT_DEV, DEFAULT_INSTALL, SETTINGS_FILE};
+use crate::settings::{
+    self, ProjectSettings, DEFAULT_DEV, DEFAULT_INSTALL, SCHEMA_JSON, SCHEMA_PATH, SCHEMA_REF,
+    SETTINGS_FILE,
+};
 use crate::static_files;
 use serde_json::json;
 use std::path::{Path, PathBuf};
@@ -16,6 +19,7 @@ integrations: [/* existing integrations */, orso()],"#
 /// Starter `orso.json` body (pretty-printed JSON + trailing newline).
 pub fn starter_orso_json() -> String {
     let value = json!({
+        "$schema": SCHEMA_REF,
         "install": DEFAULT_INSTALL,
         "dev": DEFAULT_DEV,
         "content": [{
@@ -66,6 +70,16 @@ pub fn run(dir: &Path, force: bool) -> Result<String, String> {
         false
     };
 
+    // The schema sits next to `orso.json` (under `schemas/`), so the starter's relative
+    // `$schema` resolves in the project. Always refreshed, like the integration below.
+    let schema_path = dir.join(SCHEMA_PATH);
+    if let Some(parent) = schema_path.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("could not write {SCHEMA_PATH}: {e}"))?;
+    }
+    std::fs::write(&schema_path, SCHEMA_JSON)
+        .map_err(|e| format!("could not write {SCHEMA_PATH}: {e}"))?;
+
     let (site_root, root_label) = site_root_for_init(&dir)?;
 
     static_files::extract_orso_integration(&site_root)
@@ -88,6 +102,7 @@ pub fn run(dir: &Path, force: bool) -> Result<String, String> {
             "  {site_label}.agents/skills/{name}/  (refreshed)\n"
         ));
     }
+    msg.push_str(&format!("  {SCHEMA_PATH}  (refreshed)\n"));
     if wrote_settings {
         msg.push_str(&format!("  {SETTINGS_FILE}            (written)\n"));
     } else {
@@ -185,6 +200,10 @@ mod tests {
             );
         }
         let settings = fs::read_to_string(tmp.path().join("orso.json")).unwrap();
+        assert!(settings.contains(SCHEMA_REF), "{settings}");
+        let shipped = fs::read_to_string(tmp.path().join(SCHEMA_PATH)).unwrap();
+        assert_eq!(shipped, SCHEMA_JSON);
+        assert!(msg.contains(SCHEMA_PATH), "{msg}");
         assert!(settings.contains(DEFAULT_INSTALL));
         assert!(settings.contains("{port}"));
         assert!(settings.contains("{host}"));
@@ -196,6 +215,7 @@ mod tests {
     fn starter_orso_json_includes_content_posts() {
         let value: serde_json::Value =
             serde_json::from_str(&starter_orso_json()).expect("valid json");
+        assert_eq!(value["$schema"], SCHEMA_REF);
         let posts = &value["content"][0];
         assert_eq!(posts["name"], "posts");
         assert_eq!(posts["view"]["fields"], json!(["title", "date"]));

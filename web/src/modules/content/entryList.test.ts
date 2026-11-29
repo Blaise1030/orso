@@ -117,18 +117,19 @@ it("keeps the filter when the same collection reloads but clears it on a new col
 
 it("with view.fields renders column headers and cell text from values", () => {
   const w = mountList({
-    collection: { ...blog, view: { fields: ["title", "date"] } },
+    collection: { ...blog, view: { fields: ["title", "pubDate"] } },
     entries: [{
       collection: "blog",
       id: "hello",
       path: "src/content/blog/hello.md",
       kind: "markdown",
-      values: { title: "Hello World", date: "2026-01-02" },
+      values: { title: "Hello World", pubDate: "2026-01-02" },
     }],
   });
   const table = w.get('[data-testid="content-entry-table"]');
-  expect(table.text()).toContain("title");
-  expect(table.text()).toContain("date");
+  const headers = table.findAll("th").map(th => th.text());
+  expect(headers).toContain("Title");
+  expect(headers).toContain("Pub date");
   expect(table.text()).toContain("Hello World");
   expect(w.get('[data-entry-id="hello"]').exists()).toBe(true);
 });

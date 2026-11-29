@@ -382,17 +382,18 @@ function askAI(text: string) {
     >
       <template #collections>
         <nav class="bg-background flex h-full min-h-0 w-full min-w-0 flex-col gap-2 px-1.5 py-2" aria-label="Content collections" data-testid="content-collections-sidebar">
-          <UFormField label="Collections" :ui="{ label: 'text-dimmed text-xs font-normal tracking-wide px-1', container: 'mt-2' }" class="shrink-0">
+          <div class="flex shrink-0 items-center gap-1.5">
             <UInput
               v-model="collectionQuery"
               icon="i-hugeicons-search-01"
               size="sm"
-              class="w-full"
+              class="min-w-0 flex-1"
               data-testid="content-collection-filter"
               placeholder="Filter collections"
               aria-label="Filter collections"
             />
-          </UFormField>
+            <UButton type="button" color="neutral" variant="ghost" square icon="i-hugeicons-sidebar-left" class="text-muted shrink-0" :aria-label="sidebarOpen ? 'Hide collections' : 'Show collections'" :title="sidebarOpen ? 'Hide collections' : 'Show collections'" data-testid="content-toggle-sidebar" @click="toggleSidebar" />
+          </div>
           <div data-testid="content-collections" aria-label="Collections" class="min-h-0 flex-1 overflow-y-auto p-0.5">
             <ContentNavNodes
               :nodes="filteredNav"
@@ -413,7 +414,9 @@ function askAI(text: string) {
       <div class="@container/inset bg-background h-full min-h-0 w-full min-w-0 overflow-hidden">
       <div v-if="!editing" class="flex h-full min-h-0 flex-col">
         <div class="flex h-11 shrink-0 items-center px-2">
-          <UButton type="button" color="neutral" variant="ghost" square icon="i-hugeicons-sidebar-left" class="text-muted" :aria-label="sidebarOpen ? 'Hide collections' : 'Show collections'" :title="sidebarOpen ? 'Hide collections' : 'Show collections'" data-testid="content-toggle-sidebar" @click="toggleSidebar" />
+          <!-- The toggle lives beside the collections filter while the sidebar is open;
+               it is only needed here to bring the sidebar back once collapsed. -->
+          <UButton v-if="!sidebarOpen" type="button" color="neutral" variant="ghost" square icon="i-hugeicons-sidebar-left" class="text-muted" aria-label="Show collections" title="Show collections" data-testid="content-toggle-sidebar" @click="toggleSidebar" />
         </div>
         <UAlert v-if="store.error" role="alert" color="error" variant="subtle" icon="i-hugeicons-alert-circle" :description="store.error" class="mx-4 mb-2 w-auto" />
         <UAlert v-if="store.needsChange" role="alert" color="neutral" variant="outline" orientation="horizontal" class="mx-4 mb-2 w-auto" data-testid="content-needs-change" :description="`Content cannot be edited on the live site. Create a change to ${store.creation ? 'create this entry' : 'save your edits'}.`">
