@@ -139,6 +139,10 @@ describe("AppSettingsPage", () => {
     expect(w.findAll("[data-testid^='app-settings-tab-']")).toHaveLength(5);
     expect(w.find("[data-testid='app-settings-tab-about']").exists()).toBe(true);
     expect(w.find("[data-testid='app-settings-account']").exists()).toBe(true);
+    const inset = w.get("[data-testid='app-settings-inset']");
+    expect(inset.classes()).toContain("border-default");
+    expect(inset.classes()).not.toContain("ring-inset");
+    expect(inset.classes()).not.toContain("shadow-sm");
   });
 
   it("adds room for the traffic lights on the macOS desktop", async () => {

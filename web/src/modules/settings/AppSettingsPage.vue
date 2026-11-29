@@ -71,7 +71,10 @@ const ABOUT = SECTIONS.find((section) => section.id === "about")!;
 const route = useRoute();
 const router = useRouter();
 const macDesktop = isMacDesktop();
-const insetShell = insetShellClass(true, { extra: "flex min-h-0 min-w-0 flex-1 overflow-hidden" });
+const insetShell = insetShellClass(true, {
+  light: true,
+  extra: "flex min-h-0 min-w-0 flex-1 overflow-hidden",
+});
 
 const query = ref("");
 const searchWrap = ref<HTMLElement | null>(null);
