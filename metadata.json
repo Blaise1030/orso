@@ -3,7 +3,7 @@
   "checkpoint_id": "01M8KVDBWGD801Z4Y766CFKQH2",
   "strategy": "manual-commit",
   "branch": "main",
-  "checkpoints_count": 8,
+  "checkpoints_count": 15,
   "files_touched": [
     "web/src/app/ProjectPage.test.ts",
     "web/src/app/ProjectPage.vue",
@@ -57,14 +57,21 @@
       "compact_transcript": "/1/transcript.jsonl",
       "content_hash": "/1/content_hash.txt",
       "prompt": "/1/prompt.txt"
+    },
+    {
+      "metadata": "/2/metadata.json",
+      "transcript": "/2/full.jsonl",
+      "compact_transcript": "/2/transcript.jsonl",
+      "content_hash": "/2/content_hash.txt",
+      "prompt": "/2/prompt.txt"
     }
   ],
   "token_usage": {
-    "input_tokens": 237051,
+    "input_tokens": 311495,
     "cache_creation_tokens": 0,
-    "cache_read_tokens": 4145792,
-    "output_tokens": 32048,
-    "api_call_count": 7
+    "cache_read_tokens": 6446592,
+    "output_tokens": 44293,
+    "api_call_count": 12
   },
   "redaction": {
     "replacements": 0,

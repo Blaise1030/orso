@@ -1,0 +1,21 @@
+[Image #1] Gap required here
+
+---
+
+[Image #1] When in docked mode, the chat panel backgorund should be bg-sidebar
+
+---
+
+[Image #1] Agent button needs to be smaller
+
+---
+
+On agent docked sidebar mode, padding is missing from bottom of the inset to the bottom of the screen
+
+---
+
+[Image #1] Align the top of the entry to the top of the screen
+
+---
+
+Remove the shadow from the page inset
