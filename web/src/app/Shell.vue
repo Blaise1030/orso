@@ -15,10 +15,12 @@ const props = withDefaults(
   { showChat: true, chatDetached: false },
 );
 
-// The traffic lights end ~80px from the window's left edge; the padding leaves a clear gap after them (the 56px rail covers most of it).
+// The traffic lights end ~80px from the window's left edge; the rail now sits inside the top
+// bar at its left edge, so the padding clears them before the first rail button.
 const slots = useSlots();
+const hasRail = !!slots.rail;
 const macDesktop = isMacDesktop();
-const topBarPadding = !macDesktop ? "px-3" : slots.rail ? "pr-3 pl-10 fullscreen:pl-3" : "pr-3 pl-24 fullscreen:pl-3";
+const topBarPadding = !macDesktop ? "px-3" : "pr-3 pl-24 fullscreen:pl-3";
 
 // Panel ids and the auto-save id match the old resizable layout, so saved widths carry over.
 const panels = computed<SplitterItem[]>(() => [
@@ -89,7 +91,6 @@ watch(
 
 <template>
   <div class="flex h-full overflow-hidden">
-    <slot name="rail" />
     <div class="flex min-w-0 flex-1 flex-col overflow-hidden">
       <USplitter
         ref="splitter"
@@ -108,15 +109,17 @@ watch(
         <template #workspace-panel>
           <div class="flex h-full min-h-0 w-full flex-col overflow-hidden">
             <header
-              v-if="!hideTopBar"
+              v-if="!hideTopBar || hasRail"
               :class="['bg-background flex h-11 shrink-0 items-center gap-3', topBarPadding]"
               :data-tauri-drag-region="macDesktop ? 'deep' : undefined"
               data-testid="top-bar"
             >
-              <div class="flex min-w-0 flex-1 items-center gap-3">
+              <slot name="rail" />
+              <div v-if="!hideTopBar" class="flex min-w-0 flex-1 items-center gap-3">
                 <slot name="menubar" />
               </div>
-              <div class="flex shrink-0 items-center gap-3">
+              <div v-else class="min-w-0 flex-1" />
+              <div v-if="!hideTopBar" class="flex shrink-0 items-center gap-3">
                 <slot name="actions" />
                 <UButton
                   v-if="showChat && !chatDetached"

@@ -14,7 +14,7 @@ function statusLabel(status: ConnectionStatus) {
 <template>
   <!-- Own provider: UApp's covers the app, this one keeps the status dot working when mounted alone. -->
   <TooltipProvider>
-    <UTooltip :text="statusLabel(status)" :content="{ side: 'right' }">
+    <UTooltip :text="statusLabel(status)" :content="{ side: 'bottom' }">
       <span
         role="status"
         tabindex="0"

@@ -202,8 +202,16 @@ function goBack() {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 overflow-hidden" data-testid="app-settings-page">
-    <ProjectRail v-if="fromProject" :project-id="fromProject" />
+  <div class="flex h-full min-h-0 flex-col overflow-hidden" data-testid="app-settings-page">
+    <header
+      v-if="fromProject"
+      :class="['bg-background flex h-11 shrink-0 items-center', macDesktop ? 'pr-3 pl-24 fullscreen:pl-3' : 'px-3']"
+      :data-tauri-drag-region="macDesktop ? 'deep' : undefined"
+      data-testid="app-settings-top-bar"
+    >
+      <ProjectRail :project-id="fromProject" />
+    </header>
+    <div class="flex min-h-0 flex-1 overflow-hidden">
     <aside
       class="bg-background flex h-full min-h-0 w-64 shrink-0 flex-col"
       data-testid="app-settings-sidebar"
@@ -213,7 +221,7 @@ function goBack() {
         data-testid="app-settings-nav"
         :class="[
           'flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-3',
-          macDesktop ? 'pt-11 fullscreen:pt-3' : '',
+          macDesktop && !fromProject ? 'pt-11 fullscreen:pt-3' : '',
         ]"
       >
         <UButton
@@ -333,5 +341,6 @@ function goBack() {
         </section>
       </div>
     </main>
+    </div>
   </div>
 </template>

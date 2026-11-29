@@ -4,7 +4,6 @@ import { useRoute } from "vue-router";
 import { TooltipProvider } from "reka-ui";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
-import { isMacDesktop } from "@/lib/desktop";
 import { cn } from "@/lib/utils";
 import { loadTabOrder, saveTabOrder, tabOrderChanged } from "@/lib/tabOrder";
 import { useInbox } from "@/modules/review/queries";
@@ -28,7 +27,7 @@ const defaultTabs: { id: ProjectTab; label: string; icon: string }[] = [
   { id: "settings", label: "Settings", icon: "i-hugeicons-settings-01" },
 ];
 
-// Tabs can be dragged (or moved with Alt+Up/Down) into the viewer's own order; see
+// Tabs can be dragged (or moved with Alt+Left/Right) into the viewer's own order; see
 // lib/tabOrder.ts, which also makes opening a project land on the first tab.
 const order = ref<ProjectTab[]>(loadTabOrder());
 // The daemon's saved order arrived after this rail was drawn (a fresh desktop launch).
@@ -86,23 +85,18 @@ function onKeyMove(event: KeyboardEvent, id: ProjectTab, delta: number) {
 
 const onSettings = computed(() => route.path === "/settings");
 
-// On desktop the rail starts at the top bar's height (pt-11), below the traffic lights, except
-// in full screen where they are hidden.
-const macDesktop = isMacDesktop();
-
 /** Rail links: 36px square icon buttons. */
 const ui = { base: "size-9 justify-center rounded-lg", leadingIcon: "size-5" };
 /** Selected tab: primary tint. */
 const current = "dark:bg-primary/25 dark:text-highlighted dark:hover:bg-primary/30";
-const tooltipContent = { side: "right" } as const;
+const tooltipContent = { side: "bottom" } as const;
 </script>
 
 <template>
   <TooltipProvider :delay-duration="300">
     <nav
-      :class="['flex h-full w-14 shrink-0 flex-col items-center gap-1 bg-background pb-2', macDesktop ? 'pt-11 fullscreen:pt-2' : 'pt-2']"
+      class="flex shrink-0 items-center gap-1"
       aria-label="Project"
-      :data-tauri-drag-region="macDesktop ? 'deep' : undefined"
       data-testid="project-rail"
     >
       <!-- The home link sits raised, like the app's other buttons. -->
@@ -115,7 +109,7 @@ const tooltipContent = { side: "right" } as const;
           icon="i-hugeicons-home-01"
           :active="false"
           :ui="ui"
-          class="mb-2 shadow-xs"
+          class="mr-1 shadow-xs"
           aria-label="All projects"
           data-testid="project-rail-home"
         />
@@ -147,8 +141,10 @@ const tooltipContent = { side: "right" } as const;
           :aria-current="active === tab.id ? 'page' : undefined"
           :data-testid="`workspace-tab-${tab.id}`"
           :ui="tab.id === 'review' ? { ...ui, base: cn(ui.base, 'relative') } : ui"
-          aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+          aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
           draggable="false"
+          @keydown.left="onKeyMove($event, tab.id, -1)"
+          @keydown.right="onKeyMove($event, tab.id, 1)"
           @keydown.up="onKeyMove($event, tab.id, -1)"
           @keydown.down="onKeyMove($event, tab.id, 1)"
         >
@@ -162,7 +158,7 @@ const tooltipContent = { side: "right" } as const;
       </UTooltip>
       </div>
 
-      <div class="mt-auto flex flex-col items-center gap-1">
+      <div class="border-accented ml-1 flex items-center gap-1 border-l pl-1">
         <UTooltip text="App settings" :content="tooltipContent">
           <UButton
             to="/settings"
