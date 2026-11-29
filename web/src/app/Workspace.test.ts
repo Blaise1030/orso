@@ -107,7 +107,7 @@ describe("Workspace", () => {
     const { w, router } = await setup("/p/site/content");
     const surface = () => w.get("[data-testid='workspace-surface']");
     expect(surface().classes()).toContain("border-x");
-    expect(surface().classes()).toContain("border-accented");
+    expect(surface().classes()).toContain("border-default");
     expect(surface().classes()).toContain("border-t-0");
     expect(surface().classes()).toContain("border-b-0");
     expect(surface().classes()).toContain("rounded-t-none");
