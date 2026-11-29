@@ -1,0 +1,97 @@
+---
+title: Define content structures in orso.json
+description: Define collections, single files and reusable fields with content and components in orso.json.
+category: existing-site
+order: 6
+---
+
+Besides install and dev settings, `orso.json` can describe your content itself: which collections and single files orso shows in the Content tab, which fields each entry has, and how the entry list is sorted and searched. When `content` is set, orso uses it instead of the collections it would otherwise read from your Astro content config. When it is empty or missing, nothing changes. For the other `orso.json` fields, see [Configure orso.json](/help/configure-orso-json/).
+
+## Define a collection
+
+Add a `content` list at the top level of `orso.json`. Paths are relative to the folder named by `root`.
+
+```json
+{
+  "$schema": "./schemas/orso.schema.json",
+  "root": "site",
+  "content": [
+    {
+      "name": "posts",
+      "label": "Posts",
+      "type": "collection",
+      "path": "src/content/posts",
+      "pattern": "*.md",
+      "kind": "markdown",
+      "fields": [
+        { "name": "title", "type": "string", "required": true },
+        { "name": "date", "type": "date", "required": true },
+        { "name": "body", "type": "rich-text" }
+      ],
+      "view": {
+        "fields": ["title", "date"],
+        "primary": "title",
+        "default": { "sort": "date", "order": "desc" }
+      }
+    }
+  ]
+}
+```
+
+There are three kinds of node:
+
+| `type`       | What it is                                                        |
+| ------------ | ----------------------------------------------------------------- |
+| `collection` | Many files in `path` matching `pattern` (the default)              |
+| `file`       | One single file at `path`, opened straight in the editor           |
+| `group`      | A heading in the Content sidebar that nests other nodes in `content` |
+
+A collection needs a `name` (unique across the whole list) and a `path`. `kind` is `markdown`, `mdx`, `json` or `yaml`, and is worked out from `pattern` when you leave it out. Supported patterns are `*.md`, `*.mdx`, `*.json`, `*.yml` and `*.yaml`. Each field needs a `name` and a `type` such as `string`, `text`, `number`, `boolean`, `date`, `select`, `image`, `reference`, `array` or `object`. A field named `body` with type `rich-text` is the Markdown body. The optional `view` chooses the columns of the entry list, the column that opens an entry (`primary`), and the first sort and search.
+
+Defining a structure does not create any files. Add entries afterwards in the Content tab.
+
+## Reuse fields with components
+
+If the same group of fields turns up in several collections — SEO fields are the usual case — define it once in the top-level `components` object, then refer to it from any field list. A component is just a field definition with a name of its own, most often an `object` with nested `fields`.
+
+```json
+{
+  "components": {
+    "seo": {
+      "type": "object",
+      "label": "SEO",
+      "fields": [
+        { "name": "title", "type": "string" },
+        { "name": "description", "type": "text" }
+      ]
+    }
+  },
+  "content": [
+    {
+      "name": "posts",
+      "path": "src/content/posts",
+      "pattern": "*.md",
+      "kind": "markdown",
+      "fields": [
+        { "name": "title", "type": "string", "required": true },
+        { "name": "seo", "component": "seo" }
+      ]
+    }
+  ]
+}
+```
+
+When orso loads the collection, it expands each `component` reference into the fields it names, so the entry form shows the SEO title and description as if you had written them inline. A `label` or `required` on the referring field overrides the component's own, so one component can be optional in one collection and required in another.
+
+Rules orso checks when it saves:
+
+- A field sets exactly one of `type` or `component`, never both.
+- The named component must exist in `components`. An unknown name is an error, not a silent skip.
+- Components must not refer to themselves, directly or in a circle.
+- Each value in `components` must be a field definition object.
+
+## Edit the structure in Settings
+
+You do not have to write this JSON by hand. Open **Settings** for the project and use the **Content** section: add collections, files and groups, edit their fields and list view, and manage reusable definitions on the **Components** tab. Saving writes `content` and `components` back to `orso.json`, and the Content tab reloads.
+
+If you do edit `orso.json` by hand, keep the `$schema` line shown above. `orso init` writes it and puts the schema at `schemas/orso.schema.json`, so editors such as VS Code complete field names and flag bad values (an unknown `kind`, a group with a path, a field with both `type` and `component`) while you type. The daemon still checks the rules a schema cannot express, such as duplicate names and component circles, and reports them when the file is saved.

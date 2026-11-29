@@ -10,6 +10,7 @@ By default, orso runs `npm install` and `npm run dev` at the root of your repo. 
 
 ```json
 {
+  "$schema": "./schemas/orso.schema.json",
   "root": "site",
   "installDir": ".",
   "install": "pnpm install",
@@ -29,6 +30,11 @@ Every field is optional.
 | `install`    | The install command                              | `npm install`                           |
 | `dev`        | The dev server command. It must contain `{port}` | `npm run dev` with orso's port and host |
 | `prLabels`   | Labels added to pull requests orso opens         | `["orso"]`. Use `[]` for none           |
+| `$schema`    | Editor schema for this file. Written by `orso init` with the schema at `schemas/orso.schema.json` | None |
+| `content`    | Collections, single files and sidebar groups orso shows in the Content tab, with their fields and list view | Read from your Astro content config |
+| `components` | Reusable field definitions that fields in `content` refer to by name | None |
+
+To define collections and reusable fields, see [Define content structures in orso.json](/help/define-content-structures/).
 
 ## When you need it
 
