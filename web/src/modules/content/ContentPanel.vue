@@ -549,7 +549,7 @@ function askAI(text: string) {
           <div class="flex min-h-full w-full flex-col gap-3 @3xl:flex-row">
           <aside
             v-show="!hasFieldsPanel || fieldsOpen"
-            class="bg-sidebar border border-sidebar-border min-w-0 rounded-lg px-2 pt-3 pb-2 @3xl:sticky @3xl:top-0 @3xl:order-2 @3xl:max-h-[100cqh] @3xl:w-80 @3xl:shrink-0 @3xl:self-start @3xl:overflow-y-auto"
+            class="bg-sidebar border border-sidebar-border mt-2 min-w-0 rounded-lg px-2 pt-4 pb-2 @3xl:sticky @3xl:top-2 @3xl:order-2 @3xl:max-h-[100cqh] @3xl:w-80 @3xl:shrink-0 @3xl:self-start @3xl:overflow-y-auto"
             :class="{ 'order-2': !hasFieldsPanel }"
             data-testid="content-side"
           >
