@@ -9,24 +9,25 @@ import { useChangesStore } from "@/modules/changes/store";
 import { useChatPanelLayout } from "@/lib/chatPanelLayout";
 import { insetShellClass } from "@/lib/insetShell";
 
-const props = defineProps<{ project: Project; floatingChat?: boolean }>();
+const props = defineProps<{ project: Project }>();
 
 const route = useRoute();
 const tab = computed(() => projectTabFromRoute(route.name));
 const changes = useChangesStore();
 const panelLayout = useChatPanelLayout();
-/** Leave room for the floating agent session bar only on pages where the chat is shown. */
-const floatingChrome = computed(() => props.floatingChat === true);
 /** No project menubar: every inset card is rounded on top. */
 const insetShell = computed(() =>
   insetShellClass(panelLayout.floating.value, { flushTop: true, extra: "min-h-0" }),
 );
-const rootPad = computed(() => (floatingChrome.value ? undefined : "px-2 pb-2"));
+/** pb-11 clears the h-9 session bar plus the bottom canvas gutter (pb-2). */
+const rootPad = computed(() =>
+  panelLayout.floating.value ? "px-2 pt-2 pb-11" : "px-2 pt-2 pb-2",
+);
 </script>
 
 <template>
   <div
-    class="bg-sidebar flex h-full min-h-0 flex-col"
+    class="bg-muted flex h-full min-h-0 flex-col"
     :class="rootPad"
     data-testid="workspace-root"
   >
@@ -45,9 +46,7 @@ const rootPad = computed(() => (floatingChrome.value ? undefined : "px-2 pb-2"))
         :class="insetShell"
         data-testid="workspace-surface"
       >
-        <div class="flex min-h-0 min-w-0 flex-1 flex-col" :class="floatingChrome ? 'pb-11' : undefined">
-          <RouterView />
-        </div>
+        <RouterView />
       </div>
       <ConflictView v-if="changes.selectedConflictId" :project-id="project.id" />
     </div>

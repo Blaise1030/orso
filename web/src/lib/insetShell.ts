@@ -10,16 +10,11 @@ export type InsetShellOptions = {
 export function insetShellClass(floating: boolean, extraOrOptions?: string | InsetShellOptions) {
   const { flushTop, extra } =
     typeof extraOrOptions === "string" ? { extra: extraOrOptions } : (extraOrOptions ?? {});
-  const frame = "bg-background overflow-hidden border-x border-default border-t-0 border-b-0";
-  const depth = flushTop
-    ? undefined
-    : "shadow-sm ring-1 ring-inset ring-black/5 dark:ring-white/10";
-  const radius = flushTop
-    ? floating
-      ? "rounded-t-none rounded-b-none"
-      : "rounded-t-none rounded-b-xl"
-    : floating
-      ? "rounded-xl"
-      : "rounded-t-xl rounded-b-none";
-  return cn(frame, depth, radius, extra);
+  const fullTop = floating || flushTop;
+  return cn(
+    "bg-background overflow-hidden border border-default shadow-sm ring-1 ring-inset ring-black/5 dark:ring-white/10",
+    fullTop ? "rounded-xl" : "rounded-t-xl",
+    floating || flushTop ? undefined : "border-b-0",
+    extra,
+  );
 }

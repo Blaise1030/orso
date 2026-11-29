@@ -11,7 +11,7 @@ import GetLatestButton from "./GetLatestButton.vue";
 import SharePreviewButton from "./SharePreviewButton.vue";
 import { useChangesStore } from "./store";
 
-const props = defineProps<{ projectId: string }>();
+const props = defineProps<{ projectId: string; railEnd?: boolean }>();
 
 const store = useChangesStore();
 const projects = useProjectsStore();
@@ -43,11 +43,13 @@ watch(open, (isOpen) => {
   void store.load(props.projectId).catch(() => undefined);
 });
 
-const popoverContent = {
-  side: "bottom",
-  align: "start",
-  sideOffset: 8,
-} as PopoverProps["content"];
+const popoverContent = computed(
+  (): PopoverProps["content"] => ({
+    side: "bottom",
+    align: props.railEnd ? "end" : "start",
+    sideOffset: 8,
+  }),
+);
 
 const ui = { base: "size-7 justify-center rounded-md", leadingIcon: "size-4" };
 </script>
@@ -63,7 +65,8 @@ const ui = { base: "size-7 justify-center rounded-md", leadingIcon: "size-4" };
       active-color="primary"
       active-variant="soft"
       :ui="{ ...ui, base: cn(ui.base, 'relative') }"
-      class="mr-1 shadow-xs"
+      :class="railEnd ? undefined : 'mr-1 shadow-xs'"
+      :variant="railEnd ? 'ghost' : 'outline'"
       :title="label === 'main' ? 'Live site' : label"
       :aria-label="label === 'main' ? 'Live site' : `Change: ${label}`"
       :aria-expanded="open"

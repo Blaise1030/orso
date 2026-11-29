@@ -25,7 +25,6 @@ import EntryList from "./EntryList.vue";
 import ContentNavNodes from "./ContentNavNodes.vue";
 import { entryActions, type EntryAction } from "./entryList";
 import { humanize } from "./labels";
-import EntryPreview from "./EntryPreview.vue";
 import FrontmatterForm from "./FrontmatterForm.vue";
 import { diffDraft, sameValue } from "./draft";
 import { useContentHistoryStore } from "./history/store";
@@ -172,12 +171,6 @@ const sideTabs = computed<TabsItem[]>(() => [
   ...(hasFieldsPanel.value ? [{ label: "Fields", icon: "i-hugeicons-text-creation", value: "fields", slot: "fields" }] : []),
   { label: "History", icon: "i-hugeicons-clock-04", value: "history", slot: "history" },
 ]);
-const previewOpen = ref(false);
-/** The live page beside the markdown, for an entry that publishes to a path. */
-const canPreviewEntry = computed(() =>
-  hasFieldsPanel.value && openEntryCollection.value?.hasPreviewPath === true && !store.creating && !history.version,
-);
-const showEntryPreview = computed(() => canPreviewEntry.value && previewOpen.value);
 const entryKey = computed(() => (store.entry ? `${store.entry.collection}/${store.entry.id}` : null));
 /** The URL slug is the entry's file name; saving a new one renames the document. */
 const slugDraft = ref("");
@@ -377,19 +370,19 @@ function askAI(text: string) {
 }
 </script>
 <template>
-  <div class="bg-background h-full min-h-0" data-testid="content-panel">
+  <div class="h-full min-h-0" data-testid="content-panel">
     <USplitter
       ref="splitter"
       :items="panels"
       auto-save-id="content-sidebar"
-      class="bg-background h-full min-h-0 overflow-hidden"
+      class="h-full min-h-0 overflow-hidden"
       :ui="{ handle: 'flex items-center justify-center' }"
       @collapse="panelToggled($event, false)"
       @expand="panelToggled($event, true)"
     >
       <template #collections>
         <nav class="bg-background flex h-full min-h-0 w-full min-w-0 flex-col gap-2 px-1.5 py-2" aria-label="Content collections" data-testid="content-collections-sidebar">
-          <div class="flex shrink-0 items-center gap-1">
+          <div class="flex shrink-0 items-center gap-1.5">
             <UInput
               v-model="collectionQuery"
               icon="i-hugeicons-search-01"
@@ -399,18 +392,7 @@ function askAI(text: string) {
               placeholder="Filter collections"
               aria-label="Filter collections"
             />
-            <UButton
-              type="button"
-              color="neutral"
-              variant="ghost"
-              square
-              icon="i-hugeicons-sidebar-left"
-              class="text-muted shrink-0"
-              :aria-label="sidebarOpen ? 'Hide collections' : 'Show collections'"
-              :title="sidebarOpen ? 'Hide collections' : 'Show collections'"
-              data-testid="content-toggle-sidebar"
-              @click="toggleSidebar"
-            />
+            <UButton type="button" color="neutral" variant="ghost" square icon="i-hugeicons-sidebar-left" class="text-muted shrink-0" :aria-label="sidebarOpen ? 'Hide collections' : 'Show collections'" :title="sidebarOpen ? 'Hide collections' : 'Show collections'" data-testid="content-toggle-sidebar" @click="toggleSidebar" />
           </div>
           <div data-testid="content-collections" aria-label="Collections" class="min-h-0 flex-1 overflow-y-auto p-0.5">
             <ContentNavNodes
@@ -431,19 +413,10 @@ function askAI(text: string) {
       <template #editor>
       <div class="@container/inset bg-background h-full min-h-0 w-full min-w-0 overflow-hidden">
       <div v-if="!editing" class="flex h-full min-h-0 flex-col">
-        <div v-if="!sidebarOpen" class="flex h-11 shrink-0 items-center px-2">
-          <UButton
-            type="button"
-            color="neutral"
-            variant="ghost"
-            square
-            icon="i-hugeicons-sidebar-left"
-            class="text-muted"
-            aria-label="Show collections"
-            title="Show collections"
-            data-testid="content-toggle-sidebar"
-            @click="toggleSidebar"
-          />
+        <div class="flex h-11 shrink-0 items-center px-2">
+          <!-- The toggle lives beside the collections filter while the sidebar is open;
+               it is only needed here to bring the sidebar back once collapsed. -->
+          <UButton v-if="!sidebarOpen" type="button" color="neutral" variant="ghost" square icon="i-hugeicons-sidebar-left" class="text-muted" aria-label="Show collections" title="Show collections" data-testid="content-toggle-sidebar" @click="toggleSidebar" />
         </div>
         <UAlert v-if="store.error" role="alert" color="error" variant="subtle" icon="i-hugeicons-alert-circle" :description="store.error" class="mx-4 mb-2 w-auto" />
         <UAlert v-if="store.needsChange" role="alert" color="neutral" variant="outline" orientation="horizontal" class="mx-4 mb-2 w-auto" data-testid="content-needs-change" :description="`Content cannot be edited on the live site. Create a change to ${store.creation ? 'create this entry' : 'save your edits'}.`">
@@ -502,20 +475,6 @@ function askAI(text: string) {
               :disabled="!previewReady || !store.entry"
               @click="previewEntry"
             />
-            <UButton
-              v-if="canPreviewEntry"
-              type="button"
-              color="neutral"
-              variant="ghost"
-              square
-              icon="i-hugeicons-computer"
-              class="text-muted"
-              :aria-label="previewOpen ? 'Hide page preview' : 'Show page preview'"
-              :title="previewOpen ? 'Hide page preview' : 'Show page preview'"
-              :aria-pressed="previewOpen"
-              data-testid="content-toggle-preview"
-              @click="previewOpen = !previewOpen"
-            />
             <UButton v-if="canRemove" type="button" color="neutral" variant="ghost" square icon="i-hugeicons-delete-02" class="text-muted hover:text-error hover:bg-error/10" aria-label="Delete" data-testid="content-delete" :disabled="store.dirty" :title="store.dirty ? 'Save or discard your changes first' : 'Delete'" @click="store.startLifecycle()" />
             <UButton v-if="hasFieldsPanel" type="button" color="neutral" variant="ghost" square icon="i-hugeicons-sidebar-right" class="text-muted" :aria-label="fieldsOpen ? 'Hide fields' : 'Show fields'" :title="fieldsOpen ? 'Hide fields' : 'Show fields'" :aria-pressed="fieldsOpen" data-testid="content-toggle-fields" @click="fieldsOpen = !fieldsOpen" />
           </div>
@@ -550,15 +509,7 @@ function askAI(text: string) {
                 <UButton type="button" color="neutral" variant="outline" size="sm" label="Reload entry" data-testid="content-reload" @click="store.reload()" />
                 <UButton type="button" color="neutral" variant="outline" size="sm" label="Compare" data-testid="content-compare" @click="store.compare()" />
               </div>
-              <UTable
-                v-if="store.current"
-                :data="differences"
-                :columns="differenceColumns"
-                empty="No differences from the current file."
-                class="mt-2 text-xs"
-                data-testid="content-compare-table"
-                :ui="{ thead: 'sticky top-0 z-[1]', th: 'bg-background' }"
-              />
+              <UTable v-if="store.current" :data="differences" :columns="differenceColumns" empty="No differences from the current file." class="mt-2 text-xs" data-testid="content-compare-table" />
             </template>
           </UAlert>
         </template>
@@ -568,7 +519,7 @@ function askAI(text: string) {
           <div class="flex min-h-full w-full flex-col gap-3 @3xl:flex-row">
           <aside
             v-show="!hasFieldsPanel || fieldsOpen"
-            class="bg-sidebar border border-sidebar-border min-w-0 rounded-lg px-4 pt-3 pb-4 @3xl:sticky @3xl:top-0 @3xl:order-2 @3xl:max-h-[100cqh] @3xl:w-80 @3xl:shrink-0 @3xl:self-start @3xl:overflow-y-auto"
+            class="bg-sidebar border border-sidebar-border min-w-0 rounded-lg px-2 pt-3 pb-2 @3xl:sticky @3xl:top-0 @3xl:order-2 @3xl:max-h-[100cqh] @3xl:w-80 @3xl:shrink-0 @3xl:self-start @3xl:overflow-y-auto"
             :class="{ 'order-2': !hasFieldsPanel }"
             data-testid="content-side"
           >
@@ -608,23 +559,12 @@ function askAI(text: string) {
               </template>
             </UTabs>
           </aside>
-          <div class="flex min-w-0 flex-1 flex-col @3xl:order-1 @3xl:flex-row @3xl:items-start" data-testid="content-editor-column">
-          <div class="min-w-0 flex-1 px-4 pt-2 pb-8 @3xl:px-6">
+          <div class="min-w-0 flex-1 px-4 pt-2 pb-8 @3xl:order-1 @3xl:px-6">
           <div class="mx-auto w-full" :class="{ 'max-w-3xl': !history.version }">
           <VersionDiff v-if="history.version" :path="history.version.path" :old-source="history.version.source" :new-source="store.entry.source" :dirty="versionDirty" :can-restore="!restoreReason" :restore-reason="restoreReason" @back="history.select(null)" @restore="restore" />
           <MarkdownBodyEditor v-else-if="hasFieldsPanel" :key="`${store.entry.collection}/${store.entry.id}`" :body="store.draftBody" :original="store.entry.body ?? ''" :kind="store.entry.kind as 'markdown' | 'mdx'" :rich="store.richBody" :resolve-image="resolveImage" @change="store.setBody($event.body)" @ask="askAI" />
           <FrontmatterForm v-else data-testid="content-fields" :descriptor="store.descriptor" :model-value="store.draftFields" :errors="store.fieldErrors" @update:model-value="store.draftFields = $event as Record<string, unknown>" />
           </div>
-          </div>
-          <EntryPreview
-            v-if="showEntryPreview"
-            :key="`${store.entry.collection}/${store.entry.id}`"
-            :project-id="props.projectId"
-            :collection="store.entry.collection"
-            :entry-id="store.entry.id"
-            :ready="previewReady"
-            :refresh-key="store.entry.hash"
-          />
           </div>
           </div>
         </div>

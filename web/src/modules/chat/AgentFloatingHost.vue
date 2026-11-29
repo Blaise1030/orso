@@ -193,7 +193,7 @@ defineExpose({ expand, minimize, close: closePanel });
       v-if="mounted"
       v-show="expanded"
       data-testid="agent-floating-panel"
-      class="border-default bg-background pointer-events-auto absolute right-4 bottom-10 flex h-[min(40rem,calc(100vh-5rem))] w-[24rem] flex-col overflow-hidden rounded-xl border shadow-lg"
+      class="border-default bg-background pointer-events-auto absolute right-4 bottom-14 flex h-[min(40rem,calc(100vh-5rem))] w-[24rem] flex-col overflow-hidden rounded-xl border shadow-lg"
     >
       <AgentPanel
         class="min-h-0 flex-1"
@@ -205,7 +205,7 @@ defineExpose({ expand, minimize, close: closePanel });
     </div>
 
     <div
-      class="bg-sidebar pointer-events-auto absolute inset-x-0 bottom-0 flex h-11 items-stretch"
+      class="bg-sidebar border-default pointer-events-auto absolute right-2 bottom-2 left-2 flex h-9 items-stretch rounded-lg border"
       data-testid="agent-session-bar"
       role="tablist"
       aria-label="Agent sessions"
@@ -227,7 +227,7 @@ defineExpose({ expand, minimize, close: closePanel });
           :title="`${readableTitle(tab.title)}: ${STATUS[tab.status].label}. Drag, or Alt+←/→, to reorder`"
           :class="
             cn(
-              'group relative flex h-6 max-w-48 shrink-0 items-center gap-1.5 rounded-full py-0 pl-3 pr-3 text-left text-xs font-normal transition-all active:translate-y-px',
+              'group relative flex h-7 max-w-48 shrink-0 items-center gap-1.5 rounded-full py-0 pl-3 pr-3 text-left text-xs font-normal transition-all active:translate-y-px',
               // Close control is absolutely positioned so it does not reserve width when hidden.
               'hover:pr-6 focus-within:pr-6',
               tab.active
@@ -277,11 +277,10 @@ defineExpose({ expand, minimize, close: closePanel });
       <UButton
         type="button"
         color="neutral"
-        variant="outline"
-        square
+        variant="ghost"
         size="sm"
         icon="i-hugeicons-plus-sign"
-        class="ml-1 mr-2 shrink-0 self-center"
+        class="m-1 shrink-0 self-center rounded-full"
         data-testid="agent-new-tab"
         aria-label="New agent session"
         @click="newTab"
