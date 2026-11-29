@@ -10,7 +10,7 @@ import { errorMessage } from "@orso/utils";
 import { useGithubStore } from "./store";
 
 /**
- * `rail`: a larger avatar, an icon-only button, and a menu opening to the right, for the project sidebar.
+ * `rail`: a larger avatar and an icon-only button, for the project rail in the top bar.
  * Signed out, the button opens Settings → GitHub, whose guide walks through installing the GitHub
  * CLI and running `gh auth login` in Terminal (orso has no GitHub sign-in of its own).
  */
@@ -71,7 +71,7 @@ const menuItems = computed<DropdownMenuItem[]>(() => {
 });
 
 const menuContent = computed(() => ({
-  side: props.rail ? ("right" as const) : ("bottom" as const),
+  side: "bottom" as const,
   align: "end" as const,
 }));
 </script>

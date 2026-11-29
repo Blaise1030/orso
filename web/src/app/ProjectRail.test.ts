@@ -78,28 +78,21 @@ it("links to app settings from the rail footer, apart from the project tabs", as
   expect(router.currentRoute.value.path).toBe("/settings");
 });
 
-it("keeps its buttons below the macOS traffic lights and drags the window from above them", async () => {
-  const rail = async () => (await setup("/p/site/preview")).w.get('[data-testid="project-rail"]');
-
-  const browser = await rail();
-  expect(browser.attributes("data-tauri-drag-region")).toBeUndefined();
-  expect(browser.classes()).not.toContain("pt-11");
-
-  document.documentElement.dataset.desktop = "macos";
-  try {
-    const desktop = await rail();
-    expect(desktop.attributes("data-tauri-drag-region")).toBe("deep");
-    expect(desktop.classes()).toContain("pt-11");
-  } finally {
-    delete document.documentElement.dataset.desktop;
-  }
+it("is a horizontal strip for the top bar, not a full-height column", async () => {
+  const { w } = await setup("/p/site/preview");
+  const rail = w.get('[data-testid="project-rail"]');
+  expect(rail.classes()).toContain("items-center");
+  expect(rail.classes()).not.toContain("flex-col");
+  expect(rail.classes()).not.toContain("w-14");
+  expect(rail.classes()).not.toContain("h-full");
+  expect(rail.attributes("data-tauri-drag-region")).toBeUndefined();
 });
 
 it("shows the Review tab with a badge of changes waiting for you", async () => {
   const { w } = await setup("/p/site/preview", 2);
   // One of the project tabs (reorderable), between History and Settings by default.
   expect(order(w)).toEqual(["preview", "content", "design", "code", "history", "review", "settings"]);
-  const footer = w.get('[data-testid="project-rail-app-settings"]').element.closest("div.mt-auto")!;
+  const footer = w.get('[data-testid="project-rail-app-settings"]').element.closest("div.border-l")!;
   expect(footer.querySelector('[data-testid="workspace-tab-review"]')).toBeNull();
   expect(w.get('[data-testid="workspace-tab-review"]').attributes("href")).toBe("/p/site/review");
   expect(w.get('[data-testid="workspace-tab-review"]').attributes("aria-label")).toBe("Review");
@@ -158,14 +151,14 @@ it("puts the order back when a drag is cancelled", async () => {
   expect(localStorage.getItem("orso.rail.order")).toBeNull();
 });
 
-it("moves a focused tab with Alt+Up and Alt+Down, and ignores plain arrows", async () => {
+it("moves a focused tab with Alt+Left and Alt+Right, and ignores plain arrows", async () => {
   const { w } = await setup("/p/site/preview");
-  await w.get('[data-testid="workspace-tab-content"]').trigger("keydown", { key: "ArrowDown" });
+  await w.get('[data-testid="workspace-tab-content"]').trigger("keydown", { key: "ArrowRight" });
   expect(order(w)[1]).toBe("content");
 
-  await w.get('[data-testid="workspace-tab-content"]').trigger("keydown", { key: "ArrowDown", altKey: true });
+  await w.get('[data-testid="workspace-tab-content"]').trigger("keydown", { key: "ArrowRight", altKey: true });
   expect(order(w).slice(0, 3)).toEqual(["preview", "design", "content"]);
-  await w.get('[data-testid="workspace-tab-preview"]').trigger("keydown", { key: "ArrowUp", altKey: true });
+  await w.get('[data-testid="workspace-tab-preview"]').trigger("keydown", { key: "ArrowLeft", altKey: true });
   expect(order(w)[0]).toBe("preview");
 });
 
