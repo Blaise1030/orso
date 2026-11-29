@@ -9,11 +9,16 @@ defineProps<{
   selected: boolean;
   favorited: boolean;
   nested: boolean;
-  /** Rows on the Favorites tab use the strikethrough star (remove from list). */
+  /** On the Favorites tab, pins show on row hover only (still a normal star). */
   favoritesTab?: boolean;
 }>();
 
 const emit = defineEmits<{ pick: []; toggleFavorite: [] }>();
+
+const starVisible = (favorited: boolean, favoritesTab: boolean | undefined) =>
+  favoritesTab || !favorited
+    ? "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+    : "text-default opacity-100";
 </script>
 
 <template>
@@ -38,7 +43,7 @@ const emit = defineEmits<{ pick: []; toggleFavorite: [] }>();
     <button
       type="button"
       class="text-muted hover:text-default mr-1 shrink-0 rounded p-1 transition-opacity"
-      :class="favorited ? 'text-default opacity-100' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'"
+      :class="[favorited && !favoritesTab ? 'text-default' : '', starVisible(favorited, favoritesTab)]"
       :aria-label="favorited ? 'Remove from favorites' : 'Add to favorites'"
       :aria-pressed="favorited"
       data-testid="chat-model-favorite"
@@ -46,12 +51,7 @@ const emit = defineEmits<{ pick: []; toggleFavorite: [] }>();
       :data-favorited="favorited ? 'true' : 'false'"
       @click.stop="emit('toggleFavorite')"
     >
-      <UIcon
-        :name="favoritesTab ? 'i-hugeicons-star-off' : 'i-hugeicons-star'"
-        class="size-4"
-        :class="favorited ? 'fill-current' : ''"
-        aria-hidden="true"
-      />
+      <UIcon name="i-hugeicons-star" class="size-4" :class="favorited ? 'fill-current' : ''" aria-hidden="true" />
     </button>
   </div>
 </template>
