@@ -267,10 +267,10 @@ describe("Project rail", () => {
     return w;
   }
 
-  it("shows the rail of the project Settings was opened from, with App settings current", async () => {
+  it("shows the rail of the project Settings was opened from", async () => {
     const w = await openFrom("/p/my%20site/content/blog");
     expect(w.get("[data-testid='workspace-tab-code']").attributes("href")).toBe("/p/my%20site/code");
-    expect(w.get("[data-testid='project-rail-app-settings']").attributes("aria-current")).toBe("page");
+    expect(w.find("[data-testid='project-rail-app-settings']").exists()).toBe(false);
   });
 
   it("has no rail when opened from the projects list", async () => {

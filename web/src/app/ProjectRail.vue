@@ -84,8 +84,6 @@ function onKeyMove(event: KeyboardEvent, id: ProjectTab, delta: number) {
   );
 }
 
-const onSettings = computed(() => route.path === "/settings");
-
 /** Rail links: 36px square icon buttons. */
 const ui = { base: "size-9 justify-center rounded-lg", leadingIcon: "size-5" };
 /** Selected tab: primary tint. */
@@ -162,24 +160,7 @@ const tooltipContent = { side: "bottom" } as const;
       </UTooltip>
       </div>
 
-      <div class="border-accented ml-1 flex items-center gap-1 border-l pl-1">
-        <UTooltip text="App settings" :content="tooltipContent">
-          <UButton
-            to="/settings"
-            color="neutral"
-            variant="ghost"
-            square
-            icon="i-hugeicons-settings-02"
-            active-color="primary"
-            active-variant="soft"
-            :active="onSettings"
-            :ui="ui"
-            :class="cn(onSettings && current)"
-            :aria-current="onSettings ? 'page' : undefined"
-            aria-label="App settings"
-            data-testid="project-rail-app-settings"
-          />
-        </UTooltip>
+      <div class="ml-1 flex items-center gap-1" data-testid="project-rail-footer">
         <slot name="footer" />
       </div>
     </nav>

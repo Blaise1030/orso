@@ -35,6 +35,11 @@ async function setup(start: string) {
         component: { template: '<div data-testid="content-surface" />' },
       },
       {
+        path: "/p/:id/design",
+        name: "project-design",
+        component: { template: '<div data-testid="design-surface" />' },
+      },
+      {
         path: "/p/:id/history",
         name: "project-history",
         component: { template: '<div data-testid="history-surface" />' },
@@ -75,17 +80,21 @@ describe("Workspace", () => {
   });
 
   it("pads the workspace when the floating chat is shown", async () => {
-    const { w } = await setup("/p/site/preview");
+    const { w, router } = await setup("/p/site/content");
     const root = () => w.get("[data-testid='workspace-root']");
     expect(root().classes()).not.toContain("pb-11");
     expect(root().classes()).toContain("px-2");
-    expect(root().classes()).toContain("pt-1");
-    expect(root().classes()).toContain("bg-muted");
+    expect(root().classes()).not.toContain("pt-1");
+    expect(root().classes()).not.toContain("pt-2");
+    expect(root().classes()).toContain("bg-sidebar");
 
+    await router.push("/p/site/design");
+    await flushPromises();
     await w.setProps({ floatingChat: true });
     await flushPromises();
-    expect(root().classes()).toContain("pb-11");
-    expect(root().classes()).toContain("px-2");
+    expect(root().classes()).not.toContain("pb-11");
+    expect(root().classes()).not.toContain("px-2");
+    expect(w.get("[data-testid='workspace-surface']").find("> div").classes()).toContain("pb-11");
 
     await w.setProps({ floatingChat: false });
     await flushPromises();
@@ -97,11 +106,12 @@ describe("Workspace", () => {
   it("outlines non-preview tabs with the inset shell", async () => {
     const { w, router } = await setup("/p/site/content");
     const surface = () => w.get("[data-testid='workspace-surface']");
-    expect(surface().classes()).toContain("border");
+    expect(surface().classes()).toContain("border-x");
     expect(surface().classes()).toContain("border-accented");
-    expect(surface().classes()).toContain("shadow-sm");
-    expect(surface().classes()).toContain("rounded-xl");
+    expect(surface().classes()).toContain("border-t-0");
     expect(surface().classes()).toContain("border-b-0");
+    expect(surface().classes()).toContain("rounded-t-none");
+    expect(surface().classes()).not.toContain("shadow-sm");
 
     await router.push("/p/site/preview");
     await flushPromises();
@@ -109,7 +119,7 @@ describe("Workspace", () => {
     w.unmount();
   });
 
-  it("uses full top rounding on History and Review", async () => {
+  it("uses flush top docking on History and Review", async () => {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
@@ -124,12 +134,12 @@ describe("Workspace", () => {
       global: { plugins: [router], stubs: { PreviewPanel: PreviewStub } },
     });
     await flushPromises();
-    expect(w.get("[data-testid='workspace-root']").classes()).toContain("pt-1");
-    expect(w.get("[data-testid='workspace-surface']").classes()).toContain("rounded-xl");
+    expect(w.get("[data-testid='workspace-root']").classes()).not.toContain("pt-1");
+    expect(w.get("[data-testid='workspace-surface']").classes()).toContain("rounded-t-none");
 
     await router.push("/p/site/review");
     await flushPromises();
-    expect(w.get("[data-testid='workspace-surface']").classes()).toContain("rounded-xl");
+    expect(w.get("[data-testid='workspace-surface']").classes()).toContain("rounded-t-none");
     w.unmount();
   });
 });

@@ -37,7 +37,7 @@ const store = usePreviewStore();
 const panelLayout = useChatPanelLayout();
 /** Floating agent chrome sits under the preview, so the shell gets a full radius again. */
 const shellClass = computed(() =>
-  insetShellClass(panelLayout.floating.value, "flex min-h-0 flex-1 flex-col"),
+  insetShellClass(panelLayout.floating.value, { flushTop: true, extra: "flex min-h-0 flex-1 flex-col" }),
 );
 const daemon = useDaemon();
 

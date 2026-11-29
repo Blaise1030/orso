@@ -2,7 +2,6 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { toast } from "@/lib/toast";
-import ConnectionStatus from "@/app/ConnectionStatus.vue";
 import ProjectRail from "@/app/ProjectRail.vue";
 import Shell from "@/app/Shell.vue";
 import Workspace from "@/app/Workspace.vue";
@@ -129,7 +128,6 @@ watch(
               @click="shell?.toggleChat()"
             />
           </UTooltip>
-          <ConnectionStatus :status="daemon.status.value" />
           <GithubAccount rail />
         </template>
       </ProjectRail>
