@@ -20,7 +20,7 @@ import { frameHref, framePath } from "@orso/utils";
 import { type PickedElement, relativeFile } from "./elementPicker";
 import { BRIDGE_TYPE, dataUrlToBlob, isBridgeMessage } from "./frameBridge";
 import { useChatPanelLayout } from "@/lib/chatPanelLayout";
-import { cn } from "@/lib/utils";
+import { insetShellClass } from "@/lib/insetShell";
 import { auditHtml, type PageAudit } from "./checks/auditDocument";
 import type { Finding } from "./checks/findings";
 import type { PageMeta } from "./checks/meta";
@@ -37,10 +37,7 @@ const store = usePreviewStore();
 const panelLayout = useChatPanelLayout();
 /** Floating agent chrome sits under the preview, so the shell gets a full radius again. */
 const shellClass = computed(() =>
-  cn(
-    "bg-background flex min-h-0 flex-1 flex-col overflow-hidden border border-default shadow-sm",
-    panelLayout.floating.value ? "rounded-xl" : "rounded-t-xl border-b-0",
-  ),
+  insetShellClass(panelLayout.floating.value, "flex min-h-0 flex-1 flex-col"),
 );
 const daemon = useDaemon();
 

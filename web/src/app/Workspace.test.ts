@@ -34,6 +34,11 @@ async function setup(start: string) {
         name: "project-content",
         component: { template: '<div data-testid="content-surface" />' },
       },
+      {
+        path: "/p/:id/history",
+        name: "project-history",
+        component: { template: '<div data-testid="history-surface" />' },
+      },
     ],
   });
   await router.push(start);
@@ -69,24 +74,62 @@ describe("Workspace", () => {
     w.unmount();
   });
 
-  it("pads the workspace bottom and right only when the floating chat is shown", async () => {
+  it("pads the workspace when the floating chat is shown", async () => {
     const { w } = await setup("/p/site/preview");
     const root = () => w.get("[data-testid='workspace-root']");
     expect(root().classes()).not.toContain("pb-11");
-    expect(root().classes()).not.toContain("pr-2");
-    expect(root().classes()).not.toContain("px-2");
+    expect(root().classes()).toContain("px-2");
+    expect(root().classes()).toContain("pt-2");
+    expect(root().classes()).toContain("bg-muted");
 
     await w.setProps({ floatingChat: true });
     await flushPromises();
     expect(root().classes()).toContain("pb-11");
-    expect(root().classes()).toContain("pr-2");
-    expect(root().classes()).not.toContain("px-2");
-    expect(root().classes()).not.toContain("pl-2");
+    expect(root().classes()).toContain("px-2");
 
     await w.setProps({ floatingChat: false });
     await flushPromises();
     expect(root().classes()).not.toContain("pb-11");
-    expect(root().classes()).not.toContain("pr-2");
+    expect(root().classes()).toContain("px-2");
+    w.unmount();
+  });
+
+  it("outlines non-preview tabs with the inset shell", async () => {
+    const { w, router } = await setup("/p/site/content");
+    const surface = () => w.get("[data-testid='workspace-surface']");
+    expect(surface().classes()).toContain("border");
+    expect(surface().classes()).toContain("border-accented");
+    expect(surface().classes()).toContain("shadow-sm");
+    expect(surface().classes()).toContain("rounded-t-xl");
+    expect(surface().classes()).toContain("border-b-0");
+
+    await router.push("/p/site/preview");
+    await flushPromises();
+    expect((surface().element as HTMLElement).style.display).toBe("none");
+    w.unmount();
+  });
+
+  it("uses full top rounding on History and Review", async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: "/p/:id/history", name: "project-history", component: empty },
+        { path: "/p/:id/review", name: "project-review", component: empty },
+      ],
+    });
+    await router.push("/p/site/history");
+    await router.isReady();
+    const w = mount(Workspace, {
+      props: { project },
+      global: { plugins: [router], stubs: { PreviewPanel: PreviewStub } },
+    });
+    await flushPromises();
+    expect(w.get("[data-testid='workspace-root']").classes()).toContain("pt-2");
+    expect(w.get("[data-testid='workspace-surface']").classes()).toContain("rounded-xl");
+
+    await router.push("/p/site/review");
+    await flushPromises();
+    expect(w.get("[data-testid='workspace-surface']").classes()).toContain("rounded-xl");
     w.unmount();
   });
 });
