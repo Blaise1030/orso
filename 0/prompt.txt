@@ -1,0 +1,45 @@
+Do review how t3 chat is creating the daemoen for the performance, when using the local subscrptions.
+
+---
+
+T3code
+
+---
+
+Can we please make this change
+
+---
+
+1
+
+---
+
+The shale we continue on the backend changes ?
+
+---
+
+1
+
+---
+
+C
+
+---
+
+Ok
+
+---
+
+Ok
+
+---
+
+ok native
+
+---
+
+1
+
+---
+
+Do I need to restart to pick up the change
