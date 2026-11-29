@@ -1,5 +1,5 @@
 import { startChange, chatCheckpoint } from "../fixtures/daemon";
-import { expect, openPrMenu, test } from "../fixtures/orso";
+import { expect, openChangePanel, openPrMenu, test } from "../fixtures/orso";
 
 test("browser bar shows PR state, checks and preview link; changes menu shows PR state", async ({
   page,
@@ -20,6 +20,7 @@ test("browser bar shows PR state, checks and preview link; changes menu shows PR
 
   // Draft PR, checks pending, nothing deployed.
   github.setPrStatus({ checkRuns: [{ status: "in_progress", conclusion: null }] });
+  await openChangePanel(page);
   await page.getByTestId("share-preview").click();
   await expect(page.getByTestId("pr-menu")).toBeVisible({ timeout: 30_000 });
 
@@ -49,6 +50,7 @@ test("browser bar shows PR state, checks and preview link; changes menu shows PR
   await page.keyboard.press("Escape");
 
   // The changes menu shows each change's PR state.
+  await openChangePanel(page);
   await page.getByTestId("changes-menu").click();
   const item = page.locator('[data-testid="change-item"][data-branch="content/launch-week"]');
   await expect(item.getByTestId("change-pr-state")).toHaveText("Greenlit");

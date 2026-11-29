@@ -100,7 +100,7 @@ describe("Workspace", () => {
     expect(surface().classes()).toContain("border");
     expect(surface().classes()).toContain("border-accented");
     expect(surface().classes()).toContain("shadow-sm");
-    expect(surface().classes()).toContain("rounded-t-xl");
+    expect(surface().classes()).toContain("rounded-xl");
     expect(surface().classes()).toContain("border-b-0");
 
     await router.push("/p/site/preview");

@@ -3,12 +3,12 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { toast } from "@/lib/toast";
 import ConnectionStatus from "@/app/ConnectionStatus.vue";
-import EditorMenubar from "@/app/EditorMenubar.vue";
 import ProjectRail from "@/app/ProjectRail.vue";
 import Shell from "@/app/Shell.vue";
 import Workspace from "@/app/Workspace.vue";
 import { useDaemon } from "@/core/daemon";
-import SharePreviewButton from "@/modules/changes/SharePreviewButton.vue";
+import UButton from "@nuxt/ui/components/Button.vue";
+import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import { report } from "@/modules/changes/getLatest";
 import { useChangesStore } from "@/modules/changes/store";
 import GithubAccount from "@/modules/github/GithubAccount.vue";
@@ -30,13 +30,13 @@ const changes = useChangesStore();
 const outbox = useAgentOutboxStore();
 const panelLayout = useChatPanelLayout();
 const shell = ref<InstanceType<typeof Shell> | null>(null);
+/** Mirrors the docked chat column, so the rail can hide and show it. */
+const dockedChatOpen = ref(true);
 const floatingHost = ref<InstanceType<typeof AgentFloatingHost> | null>(null);
 
 const project = computed(() => projects.projects.find((p) => p.id === props.id) ?? null);
 /** No `orso.json` yet — ask before writing one and starting the preview. */
 const needsSetup = computed(() => project.value?.devserver === "needsSetup");
-/** Review and History bring their own header row; the change picker and Publish aren't needed there. */
-const TABS_WITHOUT_TOP_BAR = new Set(["review", "history"]);
 /** Something was sent to the agent from a tab that normally hides it. */
 const chatRequested = ref(false);
 const showChat = computed(() => {
@@ -111,24 +111,28 @@ watch(
 </script>
 
 <template>
-  <Shell ref="shell" :show-chat="sidebarChat" :hide-top-bar="TABS_WITHOUT_TOP_BAR.has(projectTabFromRoute(route.name))">
+  <Shell ref="shell" :show-chat="sidebarChat" hide-top-bar @chat-open="dockedChatOpen = $event">
     <template #rail>
       <ProjectRail v-if="project" :project-id="project.id">
         <template #footer>
+          <UTooltip v-if="sidebarChat" :text="dockedChatOpen ? 'Hide chat' : 'Show chat'" :content="{ side: 'right' }">
+            <UButton
+              type="button"
+              color="neutral"
+              variant="ghost"
+              square
+              icon="i-hugeicons-chat-bot"
+              :aria-label="dockedChatOpen ? 'Hide chat' : 'Show chat'"
+              :aria-pressed="dockedChatOpen"
+              data-testid="chat-toggle"
+              :ui="{ base: 'size-9 justify-center rounded-lg', leadingIcon: 'size-5' }"
+              @click="shell?.toggleChat()"
+            />
+          </UTooltip>
           <ConnectionStatus :status="daemon.status.value" />
           <GithubAccount rail />
         </template>
       </ProjectRail>
-    </template>
-    <template #menubar>
-      <EditorMenubar v-if="project" :project-id="project.id" />
-    </template>
-    <template #actions>
-      <SharePreviewButton
-        v-if="project && !needsSetup"
-        :project-id="project.id"
-        :repo="project.repo"
-      />
     </template>
     <template #workspace>
       <ProjectSetupPrompt v-if="project && needsSetup" :project-id="project.id" />

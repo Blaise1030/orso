@@ -59,7 +59,7 @@ describe("ChangesBranchPicker", () => {
 
   it("marks Live site selected when there is no active change", async () => {
     const { wrapper } = mountPicker({ active: null });
-    expect(wrapper.get('[data-testid="active-change"]').text()).toBe("main");
+    expect(wrapper.get('[data-testid="changes-menu"]').text()).toContain("main");
     await openMenu(wrapper);
     const check = document.body.querySelector('[data-testid="live-site"] svg');
     expect(check?.classList.contains("opacity-100")).toBe(true);

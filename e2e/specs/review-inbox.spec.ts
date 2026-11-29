@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 import { chatCheckpoint, pushPullHead, startChange } from "../fixtures/daemon";
-import { expect, openPrMenu, test } from "../fixtures/orso";
+import { expect, openChangePanel, openPrMenu, test } from "../fixtures/orso";
 
 function git(cwd: string, args: string[]): string {
   return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
@@ -153,6 +153,7 @@ test("reviewer sends a change back and the author sees why", async ({ page, orso
   await page.reload();
   await expect(page.getByTestId("active-change")).toHaveText("Launch week");
   await chatCheckpoint(orso, "edit the notes");
+  await openChangePanel(page);
   await page.getByTestId("share-preview").click();
   await expect(page.getByTestId("pr-menu")).toBeVisible({ timeout: 30_000 });
 
@@ -163,6 +164,7 @@ test("reviewer sends a change back and the author sees why", async ({ page, orso
     ],
   });
   await page.reload();
+  await openChangePanel(page);
   await expect(page.getByTestId("pr-menu")).toBeVisible({ timeout: 30_000 });
   await openPrMenu(page);
   await expect(page.getByTestId("pr-status")).toHaveText("Sent back", { timeout: 30_000 });

@@ -33,7 +33,6 @@ const stubs = {
     template:
       "<div data-testid='shell' :data-show-chat='showChat'><slot name='menubar' /><slot name='workspace' /><slot name='chat' /></div>",
   },
-  EditorMenubar: true,
   Workspace: { props: ["project"], template: "<div data-testid='workspace'>{{ project.id }}</div>" },
   AgentPanel: {
     props: ["projectId"],

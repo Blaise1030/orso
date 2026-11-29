@@ -10,7 +10,7 @@ import { errorMessage } from "@orso/utils";
 import { prStatusLabel } from "./prStatus";
 import { useChangesStore } from "./store";
 
-const props = defineProps<{ variant: "default" | "secondary" }>();
+const props = defineProps<{ variant: "default" | "secondary"; inline?: boolean }>();
 
 const store = useChangesStore();
 const status = computed(() => store.status);
@@ -43,6 +43,7 @@ function statusIcon(s: Pick<PrStatus, "state" | "checks">) {
   return s.checks === "none" ? STATE_ICON[s.state] : CHECK_ICON[s.checks];
 }
 const icon = computed(() => (status.value ? statusIcon(status.value) : null));
+const prHref = computed(() => status.value?.url || store.prUrl || "");
 
 /**
  * Route a menu link out to the browser ourselves. Selecting an item closes the menu, which
@@ -129,8 +130,94 @@ const items = computed<DropdownMenuItem[][]>(() => {
 </script>
 
 <template>
+  <!-- In the rail panel the status and actions are the panel, not another menu. -->
+  <div v-if="inline" class="flex flex-col gap-2" data-testid="pr-menu">
+    <div v-if="status" class="bg-elevated flex flex-col gap-1.5 rounded-lg px-3 py-2.5">
+      <span
+        class="text-muted flex items-center gap-2 text-xs"
+        data-testid="pr-status"
+        :data-state="status.state"
+        :data-checks="status.checks"
+      >
+        <UIcon
+          v-if="icon"
+          :name="icon.name"
+          class="size-3.5 shrink-0"
+          :class="icon.class"
+          data-testid="pr-status-icon"
+          aria-hidden="true"
+        />
+        {{ prStatusLabel(status) }}
+      </span>
+      <div
+        v-if="status.state === 'changes_requested' && status.sentBack"
+        class="text-default space-y-0.5 text-xs"
+      >
+        <p class="text-muted" data-testid="pr-sent-back-reviewer">Sent back by {{ status.sentBack.reviewer }}</p>
+        <p class="whitespace-pre-wrap" data-testid="pr-sent-back-comment">{{ status.sentBack.comment }}</p>
+      </div>
+    </div>
+    <div class="flex flex-col gap-0.5">
+      <UButton
+        v-if="prHref"
+        color="neutral"
+        variant="ghost"
+        size="sm"
+        icon="i-hugeicons-git-pull-request"
+        trailing-icon="i-hugeicons-link-square-02"
+        class="justify-start"
+        :ui="{ trailingIcon: 'ms-auto size-3.5 opacity-60' }"
+        label="Open on GitHub"
+        :to="prHref"
+        target="_blank"
+        rel="noopener noreferrer"
+        data-testid="pr-link"
+        @click="openExternal"
+      />
+      <UButton
+        v-if="previewHref"
+        color="neutral"
+        variant="ghost"
+        size="sm"
+        icon="i-hugeicons-globe-02"
+        trailing-icon="i-hugeicons-link-square-02"
+        class="justify-start"
+        :ui="{ trailingIcon: 'ms-auto size-3.5 opacity-60' }"
+        label="Open deployed preview"
+        :to="previewHref"
+        target="_blank"
+        rel="noopener noreferrer"
+        data-testid="preview-deploy-link"
+        @click="openExternal"
+      />
+      <UButton
+        v-if="status?.state === 'draft'"
+        color="neutral"
+        variant="ghost"
+        size="sm"
+        icon="i-hugeicons-checkmark-circle-02"
+        class="justify-start"
+        :label="store.markingReady ? 'Asking…' : 'Ask for a greenlight'"
+        :disabled="store.markingReady"
+        data-testid="ready-for-review"
+        @click="onReady"
+      />
+      <UButton
+        v-else-if="status?.state === 'open'"
+        color="neutral"
+        variant="ghost"
+        size="sm"
+        icon="i-hugeicons-dashed-line-circle"
+        class="justify-start"
+        :label="store.convertingToDraft ? 'Converting…' : 'Convert to draft'"
+        :disabled="store.convertingToDraft"
+        data-testid="convert-to-draft"
+        @click="onConvertToDraft"
+      />
+    </div>
+  </div>
   <!-- Links out show their arrow at the item's end, not straight after the label. -->
-  <UDropdownMenu :items="items" :content="{ align: 'end' }" :ui="{ content: 'min-w-56' }" :external-icon="false">
+  <UDropdownMenu v-else :items="items" :content="{ align: 'end' }" :ui="{ content: 'min-w-56' }" :external-icon="false">
     <UButton
       :color="props.variant === 'default' ? 'primary' : 'neutral'"
       :variant="props.variant === 'default' ? 'solid' : 'outline'"

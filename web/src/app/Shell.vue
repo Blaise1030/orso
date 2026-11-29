@@ -5,6 +5,8 @@ import UButton from "@nuxt/ui/components/Button.vue";
 import USplitter from "@nuxt/ui/components/Splitter.vue";
 import { isMacDesktop } from "@/lib/desktop";
 
+const emit = defineEmits<{ chatOpen: [open: boolean] }>();
+
 const props = withDefaults(
   defineProps<{
     showChat?: boolean;
@@ -47,6 +49,7 @@ const chatPanel = computed(() => (props.showChat ? splitter.value?.panelsRef[1] 
 /** The workspace's split before a page without chat takes the full width. */
 let workspaceSize = 65;
 const chatOpen = ref(true);
+watch(chatOpen, (open) => emit("chatOpen", open), { immediate: true });
 
 // Pages without an agent drop the chat column; a saved 65/35 split would leave its space empty.
 watch(
@@ -76,7 +79,7 @@ function toggleChat() {
 function openChat() {
   if (!props.chatDetached) chatPanel.value?.expand();
 }
-defineExpose({ openChat });
+defineExpose({ openChat, toggleChat, chatOpen });
 
 watch(
   () => props.chatDetached,

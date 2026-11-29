@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { loadTabOrder, saveTabOrder, tabOrderChanged } from "@/lib/tabOrder";
 import { useInbox } from "@/modules/review/queries";
 import { projectPath, projectTabFromRoute, type ProjectTab } from "@/router";
+import ChangePanel from "@/modules/changes/ChangePanel.vue";
 
 const props = defineProps<{ projectId: string }>();
 
@@ -120,6 +121,9 @@ const tooltipContent = { side: "right" } as const;
           data-testid="project-rail-home"
         />
       </UTooltip>
+
+      <!-- The open change, review, and publish live here instead of a top bar. -->
+      <ChangePanel :project-id="projectId" />
 
       <div
         v-for="(tab, index) in tabs"

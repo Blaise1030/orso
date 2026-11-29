@@ -38,9 +38,17 @@ export const test = base.extend<{ orso: orsoEnv; templateProject: TemplateProjec
   ],
 });
 
-/** Open the header's pull request menu (status, GitHub link, Ready for review). Escape closes it. */
+/** The change, review, and publish controls open from the navigation rail. */
+export async function openChangePanel(page: Page) {
+  const panel = page.getByTestId("change-panel");
+  if (await panel.isVisible()) return;
+  await page.getByTestId("change-panel-trigger").click();
+  await expect(panel).toBeVisible();
+}
+
+/** Open the rail's change panel, where the pull request status and links are shown. */
 export async function openPrMenu(page: Page) {
-  await page.getByTestId("pr-menu").click();
+  await openChangePanel(page);
   await expect(page.getByTestId("pr-link")).toBeVisible();
 }
 
