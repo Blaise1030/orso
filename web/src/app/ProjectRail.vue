@@ -86,8 +86,8 @@ function onKeyMove(event: KeyboardEvent, id: ProjectTab, delta: number) {
 
 const onSettings = computed(() => route.path === "/settings");
 
-/** Rail links: 36px square icon buttons. */
-const ui = { base: "size-9 justify-center rounded-lg", leadingIcon: "size-5" };
+/** Rail links: 28px square icon buttons. */
+const ui = { base: "size-7 justify-center rounded-md", leadingIcon: "size-4" };
 /** Selected tab: primary tint. */
 const current = "dark:bg-primary/25 dark:text-highlighted dark:hover:bg-primary/30";
 const tooltipContent = { side: "bottom" } as const;
@@ -96,11 +96,11 @@ const tooltipContent = { side: "bottom" } as const;
 <template>
   <TooltipProvider :delay-duration="300">
     <nav
-      class="flex shrink-0 items-center gap-1"
+      class="flex w-full min-w-0 shrink-0 items-center justify-between gap-0.5"
       aria-label="Project"
       data-testid="project-rail"
     >
-      <!-- The home link sits raised, like the app's other buttons. -->
+      <div class="flex items-center gap-0.5">
       <UTooltip text="All projects" :content="tooltipContent">
         <UButton
           to="/"
@@ -110,7 +110,7 @@ const tooltipContent = { side: "bottom" } as const;
           icon="i-hugeicons-home-01"
           :active="false"
           :ui="ui"
-          class="mr-1 shadow-xs"
+          class="mr-1"
           aria-label="All projects"
           data-testid="project-rail-home"
         />
@@ -161,8 +161,9 @@ const tooltipContent = { side: "bottom" } as const;
         </UButton>
       </UTooltip>
       </div>
+      </div>
 
-      <div class="border-accented ml-1 flex items-center gap-1 border-l pl-1">
+      <div class="border-accented flex shrink-0 items-center gap-0.5 border-l pl-1">
         <UTooltip text="App settings" :content="tooltipContent">
           <UButton
             to="/settings"

@@ -82,6 +82,7 @@ it("is a horizontal strip for the top bar, not a full-height column", async () =
   const { w } = await setup("/p/site/preview");
   const rail = w.get('[data-testid="project-rail"]');
   expect(rail.classes()).toContain("items-center");
+  expect(rail.classes()).toContain("justify-between");
   expect(rail.classes()).not.toContain("flex-col");
   expect(rail.classes()).not.toContain("w-14");
   expect(rail.classes()).not.toContain("h-full");

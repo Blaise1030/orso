@@ -110,18 +110,19 @@ watch(
         @expand="onExpand"
       >
         <template #workspace-panel>
-          <div class="flex h-full min-h-0 w-full flex-col overflow-hidden">
+          <div class="bg-sidebar flex h-full min-h-0 w-full flex-col overflow-hidden">
             <header
               v-if="!hideTopBar || hasRail"
-              :class="['bg-background flex h-11 shrink-0 items-center gap-3', topBarPadding]"
+              :class="['bg-sidebar flex h-9 shrink-0 items-center gap-3', topBarPadding]"
               :data-tauri-drag-region="macDesktop ? 'deep' : undefined"
               data-testid="top-bar"
             >
-              <slot name="rail" />
+              <div :class="hideTopBar ? 'flex min-w-0 flex-1 items-center' : ''">
+                <slot name="rail" />
+              </div>
               <div v-if="!hideTopBar" class="flex min-w-0 flex-1 items-center gap-3">
                 <slot name="menubar" />
               </div>
-              <div v-else class="min-w-0 flex-1" />
               <div v-if="!hideTopBar" class="flex shrink-0 items-center gap-3">
                 <slot name="actions" />
                 <UButton
@@ -137,7 +138,7 @@ watch(
                 />
               </div>
             </header>
-            <div class="min-h-0 flex-1 overflow-hidden">
+            <div class="bg-sidebar min-h-0 flex-1 overflow-hidden">
               <slot name="workspace" />
             </div>
           </div>
