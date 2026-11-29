@@ -84,24 +84,25 @@ describe("Workspace", () => {
     w.unmount();
   });
 
-  it("reserves space for the floating session bar without a canvas gutter", async () => {
+  it("frames the inset with horizontal padding and clears the floating session bar", async () => {
     floatingLayout.value = false;
     const { w } = await setup("/p/site/preview");
     const root = () => w.get("[data-testid='workspace-root']");
-    expect(root().classes()).not.toContain("px-2");
+    expect(root().classes()).toContain("px-2");
     expect(root().classes()).not.toContain("pb-2");
-    expect(root().classes()).not.toContain("pb-11");
+    expect(root().classes()).not.toContain("pb-9");
     expect(root().classes()).toContain("bg-sidebar");
 
     floatingLayout.value = true;
     await flushPromises();
-    expect(root().classes()).not.toContain("px-2");
-    expect(root().classes()).toContain("pb-11");
+    expect(root().classes()).toContain("px-2");
+    expect(root().classes()).toContain("pb-9");
     expect(w.get("[data-testid='workspace-surface']").classes()).not.toContain("pb-11");
 
     floatingLayout.value = false;
     await flushPromises();
-    expect(root().classes()).not.toContain("pb-11");
+    expect(root().classes()).toContain("px-2");
+    expect(root().classes()).not.toContain("pb-9");
     w.unmount();
   });
 
@@ -139,14 +140,24 @@ describe("Workspace", () => {
 
     await router.push("/p/site/review");
     await flushPromises();
-    expect(w.get("[data-testid='workspace-surface']").classes()).toContain("rounded-xl");
+    const reviewSurface = w.get("[data-testid='workspace-surface']");
+    expect(reviewSurface.classes()).toContain("rounded-xl");
+    expect(reviewSurface.classes()).not.toContain("ring-inset");
+
+    await router.push("/p/site/history");
+    await flushPromises();
+    expect(w.get("[data-testid='workspace-surface']").classes()).not.toContain("ring-inset");
+
+    await router.push("/p/site/content");
+    await flushPromises();
+    expect(w.get("[data-testid='workspace-surface']").classes()).toContain("ring-inset");
     w.unmount();
   });
 
   it("reserves bottom inset on History when floating layout is active", async () => {
     floatingLayout.value = true;
     const { w } = await setup("/p/site/history");
-    expect(w.get("[data-testid='workspace-root']").classes()).toContain("pb-11");
+    expect(w.get("[data-testid='workspace-root']").classes()).toContain("pb-9");
     floatingLayout.value = false;
     w.unmount();
   });

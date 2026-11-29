@@ -3,18 +3,25 @@ import { cn } from "@/lib/utils";
 export type InsetShellOptions = {
   /** Menubar hidden (Review, History): full card rounding on top. */
   flushTop?: boolean;
+  /** Single hairline border without the inset ring (History, Review). */
+  light?: boolean;
   extra?: string;
 };
 
 /** Border and radius for project panels inset inside the shell (preview, content, design, …). */
 export function insetShellClass(floating: boolean, extraOrOptions?: string | InsetShellOptions) {
-  const { flushTop, extra } =
+  const { flushTop, light, extra } =
     typeof extraOrOptions === "string" ? { extra: extraOrOptions } : (extraOrOptions ?? {});
-  const fullTop = floating || flushTop;
-  return cn(
-    "bg-background overflow-hidden border border-default shadow-sm ring-1 ring-inset ring-black/5 dark:ring-white/10",
-    fullTop ? "rounded-xl" : "rounded-t-xl",
-    floating || flushTop ? undefined : "border-b-0",
-    extra,
-  );
+  const radius = floating
+    ? flushTop
+      ? "rounded-t-xl rounded-b-none"
+      : "rounded-xl"
+    : flushTop
+      ? "rounded-xl"
+      : "rounded-t-xl rounded-b-none";
+  const bottomBorder = floating || !flushTop ? "border-b-0" : undefined;
+  const frame = light
+    ? "border border-default"
+    : "border border-default shadow-sm ring-1 ring-inset ring-black/5 dark:ring-white/10";
+  return cn("bg-background overflow-hidden", frame, radius, bottomBorder, extra);
 }

@@ -15,15 +15,18 @@ const route = useRoute();
 const tab = computed(() => projectTabFromRoute(route.name));
 const changes = useChangesStore();
 const panelLayout = useChatPanelLayout();
+const lightInset = computed(() => tab.value === "history" || tab.value === "review");
 /** No project menubar: every inset card is rounded on top. */
 const insetShell = computed(() =>
   insetShellClass(panelLayout.floating.value, {
     flushTop: true,
+    light: lightInset.value,
     extra: "min-h-0",
   }),
 );
-/** Floating chat reserves space below the inset for the session bar (no side canvas gutter). */
-const rootPad = computed(() => (panelLayout.floating.value ? "pb-11" : ""));
+/** Side gutter frames the inset; floating chat reserves space below for the session bar. */
+/** pb-9 matches the floating agent session bar (h-9). */
+const rootPad = computed(() => (panelLayout.floating.value ? "px-2 pb-9" : "px-2"));
 </script>
 
 <template>
