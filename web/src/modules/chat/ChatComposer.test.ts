@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import ChatComposer from "./ChatComposer.vue";
 
@@ -275,6 +275,46 @@ describe("ChatComposer model groups", () => {
     inBody("[data-testid='chat-agent-sub'][data-provider='opencode']")[0]!.click();
     await flushPromises();
     expect(inBody("[data-testid='chat-model-sub'][data-model-provider='deepseek']")).toHaveLength(1);
+  });
+});
+
+describe("ChatComposer model favorites", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("lists starred models on the favorites tab", async () => {
+    const w = mount(ChatComposer, {
+      props: {
+        modelValue: "",
+        provider: "claude",
+        model: "sonnet",
+        providers: ["cursor", "claude"],
+        models: {
+          cursor: [{ id: "cursor-smart", name: "Smart" }],
+          claude: [{ id: "sonnet", name: "Sonnet" }],
+        },
+        providerLocked: false,
+        streaming: false,
+        blocked: null,
+        attachments: [],
+        attaching: false,
+        references: [],
+        autoApprove: false,
+      },
+      attachTo: document.body,
+    });
+    await openPicker(w);
+    inBody("[data-testid='chat-agent-sub'][data-provider='cursor']")[0]!.click();
+    await flushPromises();
+    const star = inBody("[data-testid='chat-model-favorite'][data-value='cursor:cursor-smart']")[0]!;
+    star.click();
+    await flushPromises();
+    inBody("[data-testid='chat-model-tab-favorites']")[0]!.click();
+    await flushPromises();
+    expect(
+      inBody("[data-testid='chat-model-item'], [data-testid='chat-model-sub-item']").map((el) => el.dataset.value),
+    ).toEqual(["cursor:cursor-smart"]);
+    const search = inBody("input[data-testid='chat-model-search']")[0] as HTMLInputElement;
+    expect(search.placeholder).toBe("Search favorites…");
   });
 });
 
