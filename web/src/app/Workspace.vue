@@ -21,12 +21,12 @@ const floatingChrome = computed(() => props.floatingChat === true);
 const insetShell = computed(() =>
   insetShellClass(panelLayout.floating.value, { flushTop: true, extra: "min-h-0" }),
 );
-const rootPad = computed(() => (floatingChrome.value ? "px-2 pt-1 pb-11" : "px-2 pt-1 pb-2"));
+const rootPad = computed(() => (floatingChrome.value ? "px-2 pb-11" : "px-2 pb-2"));
 </script>
 
 <template>
   <div
-    class="bg-muted flex h-full min-h-0 flex-col"
+    class="bg-sidebar flex h-full min-h-0 flex-col"
     :class="rootPad"
     data-testid="workspace-root"
   >

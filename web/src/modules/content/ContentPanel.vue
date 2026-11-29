@@ -370,19 +370,19 @@ function askAI(text: string) {
 }
 </script>
 <template>
-  <div class="h-full min-h-0" data-testid="content-panel">
+  <div class="bg-background h-full min-h-0" data-testid="content-panel">
     <USplitter
       ref="splitter"
       :items="panels"
       auto-save-id="content-sidebar"
-      class="h-full min-h-0 overflow-hidden"
+      class="bg-background h-full min-h-0 overflow-hidden"
       :ui="{ handle: 'flex items-center justify-center' }"
       @collapse="panelToggled($event, false)"
       @expand="panelToggled($event, true)"
     >
       <template #collections>
         <nav class="bg-background flex h-full min-h-0 w-full min-w-0 flex-col gap-2 px-1.5 py-2" aria-label="Content collections" data-testid="content-collections-sidebar">
-          <div class="flex shrink-0 items-center gap-1.5">
+          <div class="flex shrink-0 items-center gap-1">
             <UInput
               v-model="collectionQuery"
               icon="i-hugeicons-search-01"
@@ -392,7 +392,18 @@ function askAI(text: string) {
               placeholder="Filter collections"
               aria-label="Filter collections"
             />
-            <UButton type="button" color="neutral" variant="ghost" square icon="i-hugeicons-sidebar-left" class="text-muted shrink-0" :aria-label="sidebarOpen ? 'Hide collections' : 'Show collections'" :title="sidebarOpen ? 'Hide collections' : 'Show collections'" data-testid="content-toggle-sidebar" @click="toggleSidebar" />
+            <UButton
+              type="button"
+              color="neutral"
+              variant="ghost"
+              square
+              icon="i-hugeicons-sidebar-left"
+              class="text-muted shrink-0"
+              :aria-label="sidebarOpen ? 'Hide collections' : 'Show collections'"
+              :title="sidebarOpen ? 'Hide collections' : 'Show collections'"
+              data-testid="content-toggle-sidebar"
+              @click="toggleSidebar"
+            />
           </div>
           <div data-testid="content-collections" aria-label="Collections" class="min-h-0 flex-1 overflow-y-auto p-0.5">
             <ContentNavNodes
@@ -413,10 +424,19 @@ function askAI(text: string) {
       <template #editor>
       <div class="@container/inset bg-background h-full min-h-0 w-full min-w-0 overflow-hidden">
       <div v-if="!editing" class="flex h-full min-h-0 flex-col">
-        <div class="flex h-11 shrink-0 items-center px-2">
-          <!-- The toggle lives beside the collections filter while the sidebar is open;
-               it is only needed here to bring the sidebar back once collapsed. -->
-          <UButton v-if="!sidebarOpen" type="button" color="neutral" variant="ghost" square icon="i-hugeicons-sidebar-left" class="text-muted" aria-label="Show collections" title="Show collections" data-testid="content-toggle-sidebar" @click="toggleSidebar" />
+        <div v-if="!sidebarOpen" class="flex h-11 shrink-0 items-center px-2">
+          <UButton
+            type="button"
+            color="neutral"
+            variant="ghost"
+            square
+            icon="i-hugeicons-sidebar-left"
+            class="text-muted"
+            aria-label="Show collections"
+            title="Show collections"
+            data-testid="content-toggle-sidebar"
+            @click="toggleSidebar"
+          />
         </div>
         <UAlert v-if="store.error" role="alert" color="error" variant="subtle" icon="i-hugeicons-alert-circle" :description="store.error" class="mx-4 mb-2 w-auto" />
         <UAlert v-if="store.needsChange" role="alert" color="neutral" variant="outline" orientation="horizontal" class="mx-4 mb-2 w-auto" data-testid="content-needs-change" :description="`Content cannot be edited on the live site. Create a change to ${store.creation ? 'create this entry' : 'save your edits'}.`">
@@ -455,7 +475,6 @@ function askAI(text: string) {
       </div>
       <form v-else ref="editorForm" class="relative flex h-full min-h-0 flex-col" :data-testid="store.entry && store.descriptor ? 'content-form' : undefined" @submit.prevent="store.entry && store.descriptor && !store.readOnlyReason && save()" @keydown.esc="history.selectedSha && history.select(null)">
       <header class="bg-background relative z-10 flex h-11 shrink-0 items-center gap-1 px-2">
-        <div class="from-background pointer-events-none absolute inset-x-0 top-full h-6 bg-linear-to-b to-transparent" aria-hidden="true" />
         <UButton type="button" color="neutral" variant="outline" square icon="i-hugeicons-arrow-left-01" :aria-label="backLabel" :title="backLabel" data-testid="content-back" @click="backToList" />
         <template v-if="store.entry">
           <div class="flex min-w-0 items-center gap-1 px-1">
@@ -482,6 +501,7 @@ function askAI(text: string) {
         </template>
       </header>
       <div class="relative min-h-0 flex-1">
+      <div class="from-background pointer-events-none absolute inset-x-0 top-0 z-10 h-5 bg-linear-to-b to-transparent" aria-hidden="true" />
       <div class="h-full overflow-auto [container-type:size]">
       <div class="flex flex-col gap-3 px-4 empty:hidden">
         <UAlert v-if="store.error" role="alert" color="error" variant="subtle" icon="i-hugeicons-alert-circle" :description="store.error" />
@@ -509,7 +529,15 @@ function askAI(text: string) {
                 <UButton type="button" color="neutral" variant="outline" size="sm" label="Reload entry" data-testid="content-reload" @click="store.reload()" />
                 <UButton type="button" color="neutral" variant="outline" size="sm" label="Compare" data-testid="content-compare" @click="store.compare()" />
               </div>
-              <UTable v-if="store.current" :data="differences" :columns="differenceColumns" empty="No differences from the current file." class="mt-2 text-xs" data-testid="content-compare-table" />
+              <UTable
+                v-if="store.current"
+                :data="differences"
+                :columns="differenceColumns"
+                empty="No differences from the current file."
+                class="mt-2 text-xs"
+                data-testid="content-compare-table"
+                :ui="{ thead: 'sticky top-0 z-[1]', th: 'bg-background' }"
+              />
             </template>
           </UAlert>
         </template>
@@ -517,7 +545,7 @@ function askAI(text: string) {
       <template v-if="store.entry">
         <div v-if="store.descriptor" class="@container flex min-h-full">
           <div class="flex min-h-full w-full flex-col @3xl:flex-row">
-          <aside v-show="!hasFieldsPanel || fieldsOpen" class="min-w-0 px-4 pt-6 pb-4 @3xl:sticky @3xl:top-0 @3xl:order-2 @3xl:max-h-[100cqh] @3xl:w-80 @3xl:shrink-0 @3xl:self-start @3xl:overflow-y-auto" :class="{ 'order-2': !hasFieldsPanel }" data-testid="content-side">
+          <aside v-show="!hasFieldsPanel || fieldsOpen" class="min-w-0 px-4 pt-3 pb-4 @3xl:sticky @3xl:top-0 @3xl:order-2 @3xl:max-h-[100cqh] @3xl:w-80 @3xl:shrink-0 @3xl:self-start @3xl:overflow-y-auto" :class="{ 'order-2': !hasFieldsPanel }" data-testid="content-side">
             <UTabs :items="sideTabs" :model-value="sideTab" size="sm" color="neutral" variant="pill" class="w-full" :ui="{ root: 'items-stretch', trigger: 'flex-1 justify-center data-[state=active]:text-highlighted' }" @update:model-value="tab = $event as 'fields' | 'history'">
               <template #fields>
                 <div data-testid="content-fields">
@@ -554,7 +582,7 @@ function askAI(text: string) {
               </template>
             </UTabs>
           </aside>
-          <div class="min-w-0 flex-1 px-4 pt-4 pb-8 @3xl:order-1 @3xl:px-6">
+          <div class="min-w-0 flex-1 px-4 pt-2 pb-8 @3xl:order-1 @3xl:px-6">
           <div class="mx-auto w-full" :class="{ 'max-w-3xl': !history.version }">
           <VersionDiff v-if="history.version" :path="history.version.path" :old-source="history.version.source" :new-source="store.entry.source" :dirty="versionDirty" :can-restore="!restoreReason" :restore-reason="restoreReason" @back="history.select(null)" @restore="restore" />
           <MarkdownBodyEditor v-else-if="hasFieldsPanel" :key="`${store.entry.collection}/${store.entry.id}`" :body="store.draftBody" :original="store.entry.body ?? ''" :kind="store.entry.kind as 'markdown' | 'mdx'" :rich="store.richBody" :resolve-image="resolveImage" @change="store.setBody($event.body)" @ask="askAI" />
