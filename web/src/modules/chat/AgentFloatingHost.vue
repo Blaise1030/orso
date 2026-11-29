@@ -188,7 +188,7 @@ defineExpose({ expand, minimize, close: closePanel });
 </script>
 
 <template>
-  <div data-testid="agent-floating-host" class="pointer-events-none fixed inset-0 z-40">
+  <div data-testid="agent-floating-host" class="pointer-events-none absolute inset-0 z-40">
     <div
       v-if="mounted"
       v-show="expanded"
@@ -205,12 +205,12 @@ defineExpose({ expand, minimize, close: closePanel });
     </div>
 
     <div
-      class="bg-sidebar pointer-events-auto absolute right-2 bottom-2 left-2 flex h-9 items-stretch rounded-lg"
+      class="pointer-events-auto absolute inset-x-0 bottom-0 flex h-9 items-stretch gap-1.5 px-4"
       data-testid="agent-session-bar"
       role="tablist"
       aria-label="Agent sessions"
     >
-      <div class="flex min-w-0 flex-1 items-center justify-end gap-1.5 overflow-x-auto px-2">
+      <div class="flex min-w-0 flex-1 items-center justify-end gap-1.5 overflow-x-auto">
         <UButton
           v-for="tab in tabs"
           :key="tab.id"
@@ -227,7 +227,7 @@ defineExpose({ expand, minimize, close: closePanel });
           :title="`${readableTitle(tab.title)}: ${STATUS[tab.status].label}. Drag, or Alt+←/→, to reorder`"
           :class="
             cn(
-              'group relative flex h-7 max-w-48 shrink-0 items-center gap-1.5 rounded-full py-0 pl-3 pr-3 text-left text-xs font-normal transition-all active:translate-y-px',
+              'group relative flex h-7 max-w-48 shrink-0 items-center gap-1 rounded-full py-0 pl-1.5 pr-1.5 text-left text-xs font-normal transition-all active:translate-y-px',
               // Close control is absolutely positioned so it does not reserve width when hidden.
               'hover:pr-6 focus-within:pr-6',
               tab.active
@@ -277,10 +277,11 @@ defineExpose({ expand, minimize, close: closePanel });
       <UButton
         type="button"
         color="neutral"
-        variant="ghost"
-        size="sm"
+        variant="outline"
+        square
         icon="i-hugeicons-plus-sign"
-        class="m-1 shrink-0 self-center rounded-full"
+        :ui="{ base: 'size-7 justify-center rounded-full', leadingIcon: 'size-3.5' }"
+        class="shrink-0 self-center"
         data-testid="agent-new-tab"
         aria-label="New agent session"
         @click="newTab"

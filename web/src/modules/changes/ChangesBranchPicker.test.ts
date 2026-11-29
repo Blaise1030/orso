@@ -18,7 +18,12 @@ afterEach(() => {
 });
 
 function mountPicker(
-  opts: { active?: { branch: string; title: string } | null; api?: Record<string, unknown> } = {},
+  opts: {
+    active?: { branch: string; title: string } | null;
+    api?: Record<string, unknown>;
+    split?: boolean;
+    embedded?: boolean;
+  } = {},
 ) {
   h.daemon = createFakeDaemon({
     listChanges: vi.fn(async () => []),
@@ -28,7 +33,11 @@ function mountPicker(
   const store = useChangesStore();
   store.active = opts.active === undefined ? { branch: "content/lw", title: "LW" } : opts.active;
   const wrapper = mount(ChangesBranchPicker, {
-    props: { projectId: "site" },
+    props: {
+      projectId: "site",
+      split: opts.split,
+      embedded: opts.embedded,
+    },
     attachTo: document.body,
   });
   return { store, wrapper };
@@ -40,6 +49,45 @@ async function openMenu(wrapper: ReturnType<typeof mount>) {
 }
 
 describe("ChangesBranchPicker", () => {
+  it("on live site shows a New change split with a changes dropdown", async () => {
+    const { wrapper } = mountPicker({ active: null, split: true, embedded: true });
+    expect(wrapper.get('[data-testid="new-change"]').text()).toContain("New change");
+    expect(wrapper.get('[data-testid="changes-menu"]').text()).toContain("Changes");
+    expect(wrapper.get('[data-testid="changes-menu"]').classes()).toContain("flex-1");
+    expect(wrapper.get('[data-testid="changes-split"]').classes()).toEqual(
+      expect.arrayContaining(["flex", "w-full", "items-center"]),
+    );
+    expect(wrapper.find('[data-testid="changes-menu-content"]').exists()).toBe(false);
+    await wrapper.get('[data-testid="changes-menu"]').trigger("click");
+    await flushPromises();
+    // The list replaces the split row in place; New change moves into the menu.
+    expect(wrapper.find('[data-testid="changes-menu"]').exists()).toBe(false);
+    expect(document.body.querySelector('[data-testid="changes-menu-content"]')).toBeTruthy();
+    expect(document.body.querySelector('[data-testid="live-site"]')).toBeTruthy();
+    expect(document.body.querySelector('[data-testid="changes-menu-content"] [data-testid="new-change"]')).toBeTruthy();
+    wrapper.unmount();
+  });
+
+  it("in the header on live site, the segmented Changes segment opens its own dropdown", async () => {
+    const { wrapper } = mountPicker({ active: null, split: true });
+    expect(wrapper.get('[data-testid="new-change"]').text()).toContain("New change");
+    expect(wrapper.get('[data-testid="changes-menu"]').text()).toContain("Changes");
+    expect(wrapper.get('[data-testid="changes-split"]').classes()).toContain("w-60");
+    await openMenu(wrapper);
+    expect(document.body.querySelector('[data-testid="changes-menu-content"]')).toBeTruthy();
+    expect(document.body.querySelector('[data-testid="live-site"]')).toBeTruthy();
+    wrapper.unmount();
+  });
+
+  it("replaces the current change row when the embedded menu opens", async () => {
+    const { wrapper } = mountPicker({ embedded: true });
+    expect(wrapper.get('[data-testid="changes-menu"]').text()).toContain("LW");
+    await openMenu(wrapper);
+    expect(wrapper.find('[data-testid="changes-menu"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="changes-menu-content"]').exists()).toBe(true);
+    wrapper.unmount();
+  });
+
   it("always offers Live site in the menu", async () => {
     const { wrapper } = mountPicker();
     await openMenu(wrapper);
@@ -71,6 +119,8 @@ describe("ChangesBranchPicker", () => {
     const search = document.body.querySelector<HTMLInputElement>('[data-testid="changes-search"]');
     expect(search).toBeTruthy();
     expect(search?.placeholder).toBe("Search changes…");
+    // The search field is shorter than the palette's default input height.
+    expect(search?.parentElement?.classList.contains("[&>input]:h-9")).toBe(true);
     // The search field filters a listbox of changes (the command palette).
     expect(search?.closest('[role="listbox"], :has([role="listbox"])')?.querySelector('[data-testid="change-item"], [data-testid="live-site"]')).toBeTruthy();
   });

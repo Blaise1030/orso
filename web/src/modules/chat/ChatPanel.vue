@@ -863,7 +863,11 @@ defineExpose({ insert, insertReference, send: sendWithPageContext, busy });
 </script>
 
 <template>
-  <div data-testid="chat-panel" class="bg-background text-default flex h-full min-h-0 flex-col">
+  <div
+    data-testid="chat-panel"
+    :class="layout === 'floating' ? 'bg-background' : 'bg-card'"
+    class="text-default flex h-full min-h-0 flex-col"
+  >
     <div
       data-testid="chat-header"
       class="flex h-11 shrink-0 items-center gap-1 px-1.5"

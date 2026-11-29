@@ -31,7 +31,7 @@ const stubs = {
     props: ["showChat", "hideTopBar"],
     methods: { openChat: () => h.openChat() },
     template:
-      "<div data-testid='shell' :data-show-chat='showChat' :data-hide-top-bar='hideTopBar'><slot v-if='!hideTopBar' name='menubar' /><slot name='workspace' /><slot name='chat' /></div>",
+      "<div data-testid='shell' :data-show-chat='showChat' :data-hide-top-bar='hideTopBar'><slot name='rail' /><slot v-if='!hideTopBar' name='menubar' /><slot name='workspace' /><slot name='chat' /></div>",
   },
   EditorMenubar: { props: ["projectId"], template: "<div data-testid='branch-menubar' />" },
   ProjectPageHeading: {
@@ -39,12 +39,15 @@ const stubs = {
     template:
       "<div data-testid='page-heading'><span v-if='icon' data-testid='page-heading-icon'>{{ icon }}</span><h1>{{ title }}</h1><p v-if='description'>{{ description }}</p></div>",
   },
+  ProjectRail: { template: "<div data-testid='project-rail'><slot name='footer' /></div>" },
+  UTooltip: { template: "<div><slot /></div>" },
+  ChangePanel: { template: "<div data-testid='change-panel-trigger' />" },
   Workspace: { props: ["project"], template: "<div data-testid='workspace'>{{ project.id }}</div>" },
   AgentPanel: {
     props: ["projectId"],
     template: "<div data-testid='chat'>{{ projectId }}</div>",
   },
-  GithubAccount: true,
+  GithubAccount: { template: "<div data-testid='github-account' />" },
 };
 
 let router: Router;
@@ -104,6 +107,23 @@ describe("ProjectPage", () => {
   it("shows the agent beside the design editor", async () => {
     const w = await mountAt("/p/a/design");
     expect(w.find("[data-testid='shell']").attributes("data-show-chat")).toBe("true");
+  });
+
+  it("sizes the docked chat toggle like the other rail controls", async () => {
+    const w = await mountAt("/p/a/preview");
+    const toggle = w.get("[data-testid='chat-toggle']");
+    expect(toggle.classes()).toContain("size-7");
+    expect(toggle.classes()).not.toContain("size-9");
+  });
+
+  it("places the docked agent toggle to the right of the avatar", async () => {
+    const w = await mountAt("/p/a/preview");
+    const footer = w.get("[data-testid='project-rail']");
+    const ids = [...footer.element.querySelectorAll("[data-testid]")].map(
+      (el) => el.getAttribute("data-testid"),
+    );
+    expect(ids.indexOf("change-panel-trigger")).toBeLessThan(ids.indexOf("github-account"));
+    expect(ids.indexOf("github-account")).toBeLessThan(ids.indexOf("chat-toggle"));
   });
 
   it("uses the branch picker on editor tabs and a page title on review and history", async () => {

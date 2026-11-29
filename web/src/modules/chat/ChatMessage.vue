@@ -207,7 +207,7 @@ function act(action: "setup" | "signIn" | "retry", data: unknown) {
         color="primary"
         compact
         data-testid="chat-bubble"
-        :ui="{ container: 'pb-0', content: 'text-sm whitespace-pre-wrap' }"
+        :ui="{ container: 'pb-0', content: 'min-h-0 space-y-0 text-sm whitespace-pre-wrap' }"
       >
         <template #content>
           <template v-for="(seg, j) in segmentReferences(sent.text)" :key="j">

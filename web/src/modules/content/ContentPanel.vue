@@ -411,8 +411,8 @@ function askAI(text: string) {
       @expand="panelToggled($event, true)"
     >
       <template #collections>
-        <nav class="bg-background flex h-full min-h-0 w-full min-w-0 flex-col gap-2 px-1.5 py-2" aria-label="Content collections" data-testid="content-collections-sidebar">
-          <div class="flex shrink-0 items-center gap-1.5">
+        <nav class="bg-background flex h-full min-h-0 w-full min-w-0 flex-col gap-2 px-1.5 pb-2" aria-label="Content collections" data-testid="content-collections-sidebar">
+          <div class="flex h-11 shrink-0 items-center gap-1.5">
             <UInput
               v-model="collectionQuery"
               icon="i-hugeicons-search-01"
@@ -443,11 +443,6 @@ function askAI(text: string) {
       <template #editor>
       <div class="@container/inset bg-background h-full min-h-0 w-full min-w-0 overflow-hidden">
       <div v-if="!editing" class="flex h-full min-h-0 flex-col">
-        <div class="flex h-11 shrink-0 items-center px-2">
-          <!-- The toggle lives beside the collections filter while the sidebar is open;
-               it is only needed here to bring the sidebar back once collapsed. -->
-          <UButton v-if="!sidebarOpen" type="button" color="neutral" variant="ghost" square icon="i-hugeicons-sidebar-left" class="text-muted" aria-label="Show collections" title="Show collections" data-testid="content-toggle-sidebar" @click="toggleSidebar" />
-        </div>
         <UAlert v-if="store.error" role="alert" color="error" variant="subtle" icon="i-hugeicons-alert-circle" :description="store.error" class="mx-4 mb-2 w-auto" />
         <UAlert v-if="store.needsChange" role="alert" color="neutral" variant="outline" orientation="horizontal" class="mx-4 mb-2 w-auto" data-testid="content-needs-change" :description="`Content cannot be edited on the live site. Create a change to ${store.creation ? 'create this entry' : 'save your edits'}.`">
           <template #actions>
@@ -464,24 +459,33 @@ function askAI(text: string) {
           :actions="rowActions"
           @open="openEntry(activeCollection.name, $event)"
           @create="newEntry(activeCollection.name)"
-        />
-        <UEmpty v-else-if="!store.loading && !store.error && !store.collections.length" variant="naked" icon="i-hugeicons-file-01" title="No content collections" class="h-full" data-testid="content-empty-catalog">
-          <template #description>
-            Content editing needs the orso-astro integration: <code>orso()</code> in astro.config and <code>orsoGlob</code> loaders in src/content.config.ts. Collections appear once the preview starts.
+        >
+          <template v-if="!sidebarOpen" #leading>
+            <UButton type="button" color="neutral" variant="ghost" square icon="i-hugeicons-sidebar-left" class="text-muted shrink-0" aria-label="Show collections" title="Show collections" data-testid="content-toggle-sidebar" @click="toggleSidebar" />
           </template>
-          <template #actions>
-            <UButton
-              color="neutral"
-              variant="outline"
-              icon="i-hugeicons-sparkles"
-              label="Set up with assistant"
-              data-testid="content-setup-toolkit"
-              @click="askAgentToSetupToolkit"
-            />
-          </template>
-        </UEmpty>
-        <p v-else-if="store.loading" class="text-muted px-4 text-sm">Loading content…</p>
-        <UEmpty v-else variant="naked" icon="i-hugeicons-file-01" description="Choose a collection." class="h-full" data-testid="content-choose-collection" />
+        </EntryList>
+        <template v-else>
+          <div v-if="!sidebarOpen" class="flex shrink-0 items-center px-2 pt-1.5">
+            <UButton type="button" color="neutral" variant="ghost" square icon="i-hugeicons-sidebar-left" class="text-muted" aria-label="Show collections" title="Show collections" data-testid="content-toggle-sidebar" @click="toggleSidebar" />
+          </div>
+          <UEmpty v-if="!store.loading && !store.error && !store.collections.length" variant="naked" icon="i-hugeicons-file-01" title="No content collections" class="h-full" data-testid="content-empty-catalog">
+            <template #description>
+              Content editing needs the orso-astro integration: <code>orso()</code> in astro.config and <code>orsoGlob</code> loaders in src/content.config.ts. Collections appear once the preview starts.
+            </template>
+            <template #actions>
+              <UButton
+                color="neutral"
+                variant="outline"
+                icon="i-hugeicons-sparkles"
+                label="Set up with assistant"
+                data-testid="content-setup-toolkit"
+                @click="askAgentToSetupToolkit"
+              />
+            </template>
+          </UEmpty>
+          <p v-else-if="store.loading" class="text-muted px-4 text-sm">Loading content…</p>
+          <UEmpty v-else variant="naked" icon="i-hugeicons-file-01" description="Choose a collection." class="h-full" data-testid="content-choose-collection" />
+        </template>
       </div>
       <form v-else ref="editorForm" class="relative flex h-full min-h-0 flex-col" :data-testid="store.entry && store.descriptor ? 'content-form' : undefined" @submit.prevent="store.entry && store.descriptor && !store.readOnlyReason && save()" @keydown.esc="history.selectedSha && history.select(null)">
       <header class="bg-background relative z-10 flex h-11 shrink-0 items-center gap-1 px-2">

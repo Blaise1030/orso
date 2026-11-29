@@ -203,10 +203,12 @@ describe("PreviewPanel", () => {
     w.unmount();
   });
 
-  it("uses a full radius when the agent sits in the bottom chrome", async () => {
+  it("uses a full radius only when the agent sits in the bottom chrome", async () => {
     useChatPanelLayout().set("sidebar");
     const docked = await mountPanel();
-    expect(docked.get("[data-testid='preview-shell']").classes()).toContain("rounded-xl");
+    expect(docked.get("[data-testid='preview-shell']").classes()).toContain("rounded-t-xl");
+    expect(docked.get("[data-testid='preview-shell']").classes()).toContain("rounded-b-none");
+    expect(docked.get("[data-testid='preview-shell']").classes()).not.toContain("rounded-xl");
     docked.unmount();
 
     const floating = await mountPanel();

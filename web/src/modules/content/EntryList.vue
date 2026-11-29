@@ -97,14 +97,17 @@ watch(() => props.collection.name, resetViewState, { immediate: true });
 
 <template>
   <section data-testid="content-entry-list" class="flex h-full min-h-0 flex-col">
-    <header class="flex shrink-0 flex-nowrap items-center gap-3 px-4 pt-2 pb-3">
-      <div class="flex min-w-0 shrink-0 items-baseline gap-2">
-        <h2 class="text-highlighted truncate text-sm font-medium">
-          {{ humanize(collection.label || collection.name) }}
-        </h2>
-        <span class="text-muted shrink-0 text-xs">
-          {{ visible.length }} {{ visible.length === 1 ? "entry" : "entries" }}
-        </span>
+    <header class="flex h-11 shrink-0 flex-nowrap items-center gap-3 px-4">
+      <div class="flex min-w-0 shrink-0 items-center gap-2">
+        <slot name="leading" />
+        <div class="flex min-w-0 items-center gap-2">
+          <h2 class="text-highlighted truncate text-sm font-medium">
+            {{ humanize(collection.label || collection.name) }}
+          </h2>
+          <span class="text-muted shrink-0 text-xs">
+            {{ visible.length }} {{ visible.length === 1 ? "entry" : "entries" }}
+          </span>
+        </div>
       </div>
       <div class="ml-auto flex shrink-0 items-center gap-2">
         <UInput

@@ -58,6 +58,20 @@ it("links each tab and marks the current one, including nested pages", async () 
   expect(router.currentRoute.value.path).toBe("/");
 });
 
+it("shows the label only on the selected tab, animated open", async () => {
+  const { w } = await setup("/p/site/content");
+  const label = (id: string) => w.get(`[data-testid="rail-tab-label"][data-tab="${id}"]`);
+  expect(label("content").text()).toBe("Content");
+  expect(label("content").classes()).toEqual(expect.arrayContaining(["opacity-100", "max-w-24", "transition-all", "text-xs"]));
+  expect(label("preview").classes()).toEqual(expect.arrayContaining(["opacity-0", "max-w-0"]));
+  expect(w.get('[data-testid="workspace-tab-content"]').classes()).toContain("transition-all");
+
+  await w.get('[data-testid="workspace-tab-history"]').trigger("click");
+  await flushPromises();
+  expect(label("history").classes()).toContain("opacity-100");
+  expect(label("content").classes()).toContain("opacity-0");
+});
+
 it("renders Settings as the last tab, linking to the project's settings", async () => {
   const { w } = await setup("/p/my%20site/preview");
   // Review lives in the footer, so it is left out here.
@@ -76,6 +90,38 @@ it("is a horizontal strip for the top bar, not a full-height column", async () =
   expect(rail.classes()).not.toContain("w-14");
   expect(rail.classes()).not.toContain("h-full");
   expect(rail.attributes("data-tauri-drag-region")).toBeUndefined();
+});
+
+it("divides the home button from the first tab", async () => {
+  const { w } = await setup("/p/site/preview");
+  const home = w.get('[data-testid="project-rail-home"]').element;
+  const history = w.get('[data-testid="project-rail-history"]').element;
+  const divider = w.get('[data-testid="project-rail-home-divider"]').element;
+  const first = w.get('[data-testid="rail-tab-item-preview"]').element;
+  // Home → history → divider → first tab.
+  expect(home.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(history.compareDocumentPosition(divider) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(divider.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it("goes back and forward through app history", async () => {
+  const { w, router } = await setup("/p/site/preview");
+  expect(w.get('[data-testid="project-rail-back"]').attributes("disabled")).toBeDefined();
+  expect(w.get('[data-testid="project-rail-forward"]').attributes("disabled")).toBeDefined();
+
+  await router.push("/p/site/content");
+  await flushPromises();
+  expect(w.get('[data-testid="project-rail-back"]').attributes("disabled")).toBeUndefined();
+  expect(w.get('[data-testid="project-rail-forward"]').attributes("disabled")).toBeDefined();
+
+  await w.get('[data-testid="project-rail-back"]').trigger("click");
+  await flushPromises();
+  expect(router.currentRoute.value.path).toBe("/p/site/preview");
+  expect(w.get('[data-testid="project-rail-forward"]').attributes("disabled")).toBeUndefined();
+
+  await w.get('[data-testid="project-rail-forward"]').trigger("click");
+  await flushPromises();
+  expect(router.currentRoute.value.path).toBe("/p/site/content");
 });
 
 it("shows the Review tab with a badge of changes waiting for you", async () => {

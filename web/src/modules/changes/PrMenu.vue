@@ -131,8 +131,8 @@ const items = computed<DropdownMenuItem[][]>(() => {
 
 <template>
   <!-- In the rail panel the status and actions are the panel, not another menu. -->
-  <div v-if="inline" class="flex flex-col gap-2" data-testid="pr-menu">
-    <div v-if="status" class="bg-elevated flex flex-col gap-1.5 rounded-lg px-3 py-2.5">
+  <div v-if="inline" class="flex flex-col gap-1" data-testid="pr-menu">
+    <div v-if="status" class="bg-elevated flex flex-col gap-1 rounded-md px-2 py-1.5">
       <span
         class="text-muted flex items-center gap-2 text-xs"
         data-testid="pr-status"

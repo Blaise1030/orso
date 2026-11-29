@@ -71,7 +71,8 @@ const ABOUT = SECTIONS.find((section) => section.id === "about")!;
 const route = useRoute();
 const router = useRouter();
 const macDesktop = isMacDesktop();
-const insetShell = insetShellClass(true, {
+/** Same layout as the project page with a docked agent: flush inset, square bottom corners. */
+const insetShell = insetShellClass(false, {
   light: true,
   extra: "flex min-h-0 min-w-0 flex-1 overflow-hidden",
 });
@@ -210,13 +211,13 @@ function goBack() {
   <div class="bg-sidebar flex h-full min-h-0 flex-col overflow-hidden" data-testid="app-settings-page">
     <header
       v-if="fromProject"
-      :class="['bg-sidebar flex h-9 shrink-0 items-center', macDesktop ? 'pr-4 pl-24 fullscreen:px-4' : 'px-4']"
+      :class="['bg-sidebar flex h-9 shrink-0 items-center pt-0.5', macDesktop ? 'pr-3 pl-24 fullscreen:px-3' : 'px-3']"
       :data-tauri-drag-region="macDesktop ? 'deep' : undefined"
       data-testid="app-settings-top-bar"
     >
       <ProjectRail :project-id="fromProject" class="min-w-0 flex-1" />
     </header>
-    <div class="flex min-h-0 min-w-0 flex-1 flex-col px-4" data-testid="app-settings-canvas">
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col px-0 pb-0" data-testid="app-settings-canvas">
       <div :class="insetShell" data-testid="app-settings-inset">
         <aside
           class="flex h-full min-h-0 w-64 shrink-0 flex-col"

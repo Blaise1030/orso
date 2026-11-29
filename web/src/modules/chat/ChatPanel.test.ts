@@ -1624,6 +1624,25 @@ describe("ChatPanel", () => {
     expect(w.findAll("[data-testid='chat-suggestion']")).toHaveLength(3);
   });
 
+  it("uses the card surface when docked and the page surface when floating", async () => {
+    const docked = mount(ChatPanel, {
+      props: { projectId: "p1", active: true, layout: "sidebar" },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    expect(docked.get("[data-testid='chat-panel']").classes()).toContain("bg-card");
+    expect(docked.get("[data-testid='chat-panel']").classes()).not.toContain("bg-background");
+    docked.unmount();
+
+    const floating = mount(ChatPanel, {
+      props: { projectId: "p1", active: true, layout: "floating" },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    expect(floating.get("[data-testid='chat-panel']").classes()).toContain("bg-background");
+    floating.unmount();
+  });
+
   it("shows a close button instead of new-chat when floating", async () => {
     const w = mount(ChatPanel, {
       props: { projectId: "p1", active: true, layout: "floating" },

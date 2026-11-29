@@ -67,6 +67,10 @@ describe("AgentFloatingHost", () => {
     store.setChatRunning("p1", "c2", true);
     await nextTick();
 
+    // Horizontal gutter from the screen edge; gap between last tab and new-session +.
+    const bar = w.get("[data-testid='agent-session-bar']");
+    expect(bar.classes()).toContain("px-4");
+    expect(bar.classes()).toContain("gap-1.5");
     const tabs = w.findAll("[data-testid='agent-session-tab']");
     expect(tabs).toHaveLength(2);
     expect(tabs[0]!.text()).toContain("SEO audit");

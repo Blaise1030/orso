@@ -13,7 +13,7 @@ import GithubAccount from "./GithubAccount.vue";
 const empty = { render: () => null };
 let router: Router;
 
-function mountWith(status: unknown, api: Record<string, unknown> = {}) {
+function mountWith(status: unknown, api: Record<string, unknown> = {}, rail = false) {
   h.daemon = createFakeDaemon({ githubStatus: vi.fn(async () => status), ...api });
   setActivePinia(createPinia());
   router = createRouter({
@@ -23,7 +23,7 @@ function mountWith(status: unknown, api: Record<string, unknown> = {}) {
       { path: "/settings", component: empty },
     ],
   });
-  return mount(GithubAccount, { attachTo: document.body, global: { plugins: [router] } });
+  return mount(GithubAccount, { props: { rail }, attachTo: document.body, global: { plugins: [router] } });
 }
 
 enableAutoUnmount(afterEach);
@@ -60,6 +60,22 @@ describe("GithubAccount", () => {
     await w.find("[data-testid='github-account']").trigger("click");
     await flushPromises();
     expect(document.body.textContent).toContain("Sign out");
+  });
+
+  it("in the rail, shows the account name as a small label beside the avatar", async () => {
+    const w = mountWith(
+      {
+        configured: true, deviceFlow: true, source: "oauth",
+        user: { login: "ada", id: 1, name: "Ada", avatarUrl: "a.png" },
+      },
+      {},
+      true,
+    );
+    await flushPromises();
+    const label = w.get("[data-testid='github-account-label']");
+    expect(label.text()).toBe("Ada");
+    expect(label.classes()).toEqual(expect.arrayContaining(["text-xs", "truncate"]));
+    expect(w.get("[data-testid='github-account']").classes()).toContain("h-7");
   });
 
   it("offers Settings in the account menu", async () => {

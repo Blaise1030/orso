@@ -123,6 +123,15 @@ describe("ChatMessage", () => {
     w.unmount();
   });
 
+  it("does not force a tall min-height on the user text bubble", async () => {
+    const w = await render([{ type: "text", text: "Create a PR to main again" }], "user");
+    const content = w.get("[data-testid='chat-bubble'] [data-slot='content']");
+    // Nuxt UI compact soft bubbles ship min-h-8; that leaves empty space under one line of text.
+    expect(content.classes()).not.toContain("min-h-8");
+    expect(content.classes()).toContain("min-h-0");
+    w.unmount();
+  });
+
   it("shows attached images as previews and other files as chips instead of their paths", async () => {
     const dir = "/Users/me/orso-projects/.orso/p/attachments";
     const w = await render(

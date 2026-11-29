@@ -110,10 +110,18 @@ watch(
 </script>
 
 <template>
-  <Shell ref="shell" :show-chat="sidebarChat" hide-top-bar @chat-open="dockedChatOpen = $event">
+  <Shell
+    ref="shell"
+    :show-chat="sidebarChat"
+    :floating-agent-chrome="!!(project && !needsSetup && panelLayout.floating.value)"
+    hide-top-bar
+    @chat-open="dockedChatOpen = $event"
+  >
     <template #rail>
       <ProjectRail v-if="project" :project-id="project.id">
         <template #footer>
+          <ChangePanel :project-id="project.id" rail-end />
+          <GithubAccount rail />
           <UTooltip v-if="sidebarChat" :text="dockedChatOpen ? 'Hide chat' : 'Show chat'" :content="{ side: 'bottom' }">
             <UButton
               type="button"
@@ -124,12 +132,10 @@ watch(
               :aria-label="dockedChatOpen ? 'Hide chat' : 'Show chat'"
               :aria-pressed="dockedChatOpen"
               data-testid="chat-toggle"
-              :ui="{ base: 'size-9 justify-center rounded-lg', leadingIcon: 'size-5' }"
+              :ui="{ base: 'size-7 justify-center rounded-md', leadingIcon: 'size-4' }"
               @click="shell?.toggleChat()"
             />
           </UTooltip>
-          <ChangePanel :project-id="project.id" rail-end />
-          <GithubAccount rail />
         </template>
       </ProjectRail>
     </template>
@@ -144,11 +150,13 @@ watch(
         :project-id="project.id"
       />
     </template>
+    <template #floating-agent>
+      <AgentFloatingHost
+        v-if="project && !needsSetup && panelLayout.floating.value"
+        ref="floatingHost"
+        :key="`float-${project.id}`"
+        :project-id="project.id"
+      />
+    </template>
   </Shell>
-  <AgentFloatingHost
-    v-if="project && !needsSetup && panelLayout.floating.value"
-    ref="floatingHost"
-    :key="`float-${project.id}`"
-    :project-id="project.id"
-  />
 </template>

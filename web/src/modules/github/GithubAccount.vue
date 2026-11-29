@@ -82,9 +82,13 @@ const menuContent = computed(() => ({
       <UButton
         color="neutral"
         variant="ghost"
-        square
+        :square="!rail"
         class="justify-center"
-        :class="rail ? 'size-7 overflow-hidden rounded-md p-0' : 'size-7 rounded-full p-0'"
+        :class="
+          rail
+            ? 'h-7 items-center gap-1.5 rounded-md py-0 pr-2 pl-0.5 transition-all duration-200 ease-out motion-reduce:transition-none'
+            : 'size-7 rounded-full p-0'
+        "
         :title="gh.user.name || gh.user.login"
         data-testid="github-account"
       >
@@ -94,11 +98,11 @@ const menuContent = computed(() => ({
           :size="rail ? undefined : '2xs'"
           :ui="
             rail
-              ? { root: 'size-7 shrink-0 rounded-md', image: 'size-7 rounded-md object-cover' }
+              ? { root: 'size-5 shrink-0 rounded-md', image: 'size-5 rounded-md object-cover' }
               : undefined
           "
         />
-        <span class="sr-only">{{ gh.user.name || gh.user.login }}</span>
+        <span :class="rail ? 'max-w-24 truncate text-xs' : 'sr-only'" data-testid="github-account-label">{{ gh.user.name || gh.user.login }}</span>
       </UButton>
     </UDropdownMenu>
     <UButton

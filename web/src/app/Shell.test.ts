@@ -29,6 +29,15 @@ describe("Shell", () => {
     w.unmount();
   });
 
+  it("paints the docked chat column with the sidebar surface", async () => {
+    const w = mountShell(false);
+    await flushPromises();
+    const surface = chatPanel(w).find("div");
+    expect(surface.classes()).toContain("bg-sidebar");
+    expect(surface.classes()).not.toContain("bg-background");
+    w.unmount();
+  });
+
   it("collapses the chat column and hides its toggle while the chat is detached", async () => {
     const w = mountShell(false);
     await flushPromises();
@@ -78,6 +87,7 @@ describe("Shell", () => {
       const w = mountShell(false);
       expect(topBar(w).attributes("data-tauri-drag-region")).toBeUndefined();
       expect(topBar(w).classes()).not.toContain("pl-24");
+      expect(topBar(w).classes()).toContain("px-3");
       w.unmount();
     });
 
@@ -115,5 +125,18 @@ describe("Shell", () => {
       expect(w.find("[data-testid='chat-toggle']").exists()).toBe(false);
       w.unmount();
     });
+  });
+
+  it("reserves space below the workspace for the floating agent bar", async () => {
+    const w = mount(Shell, {
+      props: { hideTopBar: true, floatingAgentChrome: true },
+      slots: { workspace: "<div data-testid='ws' class='h-full' />" },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    expect(w.get("[data-testid='workspace-stack']").classes()).not.toContain("pb-10");
+    expect(w.get("[data-testid='workspace-stack']").classes()).not.toContain("pb-9");
+    expect(w.get("[data-testid='workspace-frame']").classes()).toContain("pb-9");
+    w.unmount();
   });
 });

@@ -14,7 +14,7 @@ const props = withDefaults(
     /** The chat floats over the page, so its column collapses (but stays mounted). */
     chatDetached?: boolean;
     hideTopBar?: boolean;
-    /** Room for the floating agent session bar (h-9) below the workspace inset. */
+    /** Inset the page by the floating session bar (h-9) so the bar can sit on the window edge. */
     floatingAgentChrome?: boolean;
   }>(),
   { showChat: true, chatDetached: false, floatingAgentChrome: false },
@@ -25,8 +25,8 @@ const props = withDefaults(
 const slots = useSlots();
 const hasRail = !!slots.rail;
 const macDesktop = isMacDesktop();
-/** Match the workspace canvas gutter (`px-4`). */
-const topBarPadding = !macDesktop ? "px-4" : "pr-4 pl-24 fullscreen:px-4";
+/** Header gutter to the screen edge (`px-3`); workspace outlet uses `px-2`. */
+const topBarPadding = !macDesktop ? "px-3" : "pr-3 pl-24 fullscreen:px-3";
 
 // Panel ids and the auto-save id match the old resizable layout, so saved widths carry over.
 const panels = computed<SplitterItem[]>(() => [
@@ -103,10 +103,10 @@ watch(
         ref="splitter"
         :items="panels"
         auto-save-id="orso-shell"
-        class="min-h-0 flex-1"
+        class="bg-sidebar min-h-0 flex-1"
         :ui="{
           handle: [
-            'flex w-px items-center justify-center bg-transparent after:absolute after:inset-y-0 after:left-1/2 after:w-2 after:-translate-x-1/2',
+            'flex w-px items-center justify-center bg-sidebar after:absolute after:inset-y-0 after:left-1/2 after:w-2 after:-translate-x-1/2',
             chatDetached ? 'hidden' : '',
           ].join(' '),
         }"
@@ -117,7 +117,7 @@ watch(
           <div class="bg-sidebar flex h-full min-h-0 w-full flex-col overflow-hidden">
             <header
               v-if="!hideTopBar || hasRail"
-              :class="['bg-sidebar flex h-9 shrink-0 items-center gap-3', topBarPadding]"
+              :class="['bg-sidebar flex h-9 shrink-0 items-center gap-3 pt-0.5', topBarPadding]"
               :data-tauri-drag-region="macDesktop ? 'deep' : undefined"
               data-testid="top-bar"
             >
@@ -143,15 +143,13 @@ watch(
               </div>
             </header>
             <div
-              :class="
-                cn(
-                  'bg-sidebar relative flex min-h-0 flex-1 flex-col overflow-hidden',
-                  props.floatingAgentChrome && 'pb-10',
-                )
-              "
+              class="bg-sidebar relative flex min-h-0 flex-1 flex-col overflow-hidden"
               data-testid="workspace-stack"
             >
-              <div class="min-h-0 flex-1 overflow-hidden">
+              <div
+                :class="cn('min-h-0 flex-1 overflow-hidden', props.floatingAgentChrome && 'pb-9')"
+                data-testid="workspace-frame"
+              >
                 <slot name="workspace" />
               </div>
               <slot name="floating-agent" />
@@ -165,7 +163,7 @@ watch(
           />
         </template>
         <template #chat-panel>
-          <div class="bg-background h-full min-h-0 w-full overflow-hidden">
+          <div class="bg-sidebar h-full min-h-0 w-full overflow-hidden">
             <slot name="chat" />
           </div>
         </template>

@@ -48,6 +48,13 @@ it("lists collections, then entries, then opens the editor", async () => {
  expect(w.find('[data-testid="content-collections"]').exists()).toBe(false);
  w.unmount();
 });
+it("puts the collection title at the top when the sidebar is open", async () => {
+ const w = await setup(); await flushPromises();
+ const list = w.get('[data-testid="content-entry-list"]').element as HTMLElement;
+ const prev = list.previousElementSibling as HTMLElement | null;
+ expect(prev?.classList.contains("h-11")).not.toBe(true);
+ w.unmount();
+});
 it("sidebar renders nested group", async () => {
  const posts = { name: "posts", kind: "markdown", editable: true, reason: null, label: "Posts" };
  const w = await setup({

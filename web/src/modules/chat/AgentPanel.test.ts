@@ -68,6 +68,12 @@ describe("AgentPanel", () => {
     expect(w.find("[data-testid='agent-tab-terminal']").exists()).toBe(false);
   });
 
+  it("uses the card surface when docked", async () => {
+    const w = await mountPanel();
+    expect(w.get("[data-testid='agent-panel']").classes()).toContain("bg-card");
+    expect(w.get("[data-testid='agent-panel']").classes()).not.toContain("bg-background");
+  });
+
   it("forwards floating layout and close from the chat", async () => {
     const w = mount(AgentPanel, {
       props: { projectId: "p", layout: "floating" },
@@ -75,6 +81,7 @@ describe("AgentPanel", () => {
     });
     await flushPromises();
     expect(stub(w, "chat-stub").attributes("data-layout")).toBe("floating");
+    expect(w.get("[data-testid='agent-panel']").classes()).toContain("bg-background");
     await stub(w, "chat-stub-close").trigger("click");
     expect(w.emitted("close")).toHaveLength(1);
   });

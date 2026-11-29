@@ -84,19 +84,20 @@ describe("Workspace", () => {
     w.unmount();
   });
 
-  it("frames the inset with horizontal padding only", async () => {
+  it("frames the inset with side and bottom canvas gutters only when the agent floats", async () => {
     floatingLayout.value = false;
     const { w } = await setup("/p/site/preview");
     const root = () => w.get("[data-testid='workspace-root']");
-    expect(root().classes()).toContain("px-4");
+    expect(root().classes()).toContain("px-0");
+    expect(root().classes()).toContain("pb-0");
+    expect(root().classes()).not.toContain("px-2");
     expect(root().classes()).not.toContain("pb-2");
-    expect(root().classes()).not.toContain("pb-9");
-    expect(root().classes()).not.toContain("pb-10");
     expect(root().classes()).toContain("bg-sidebar");
 
     floatingLayout.value = true;
     await flushPromises();
-    expect(root().classes()).toContain("px-4");
+    expect(root().classes()).toContain("px-2");
+    expect(root().classes()).toContain("pb-2");
     expect(root().classes()).not.toContain("pb-9");
     expect(root().classes()).not.toContain("pb-10");
 
@@ -110,9 +111,10 @@ describe("Workspace", () => {
     const surface = () => w.get("[data-testid='workspace-surface']");
     expect(surface().classes()).toContain("border");
     expect(surface().classes()).toContain("border-default");
-    expect(surface().classes()).toContain("shadow-sm");
-    expect(surface().classes()).toContain("rounded-xl");
-    expect(surface().classes()).not.toContain("border-b-0");
+    expect(surface().classes()).not.toContain("shadow-sm");
+    expect(surface().classes()).toContain("rounded-t-xl");
+    expect(surface().classes()).toContain("rounded-b-none");
+    expect(surface().classes()).not.toContain("rounded-xl");
 
     await router.push("/p/site/preview");
     await flushPromises();
@@ -120,7 +122,7 @@ describe("Workspace", () => {
     w.unmount();
   });
 
-  it("uses full top rounding on History and Review", async () => {
+  it("uses top-only rounding on History and Review when docked", async () => {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
@@ -135,12 +137,14 @@ describe("Workspace", () => {
       global: { plugins: [router], stubs: { PreviewPanel: PreviewStub } },
     });
     await flushPromises();
-    expect(w.get("[data-testid='workspace-surface']").classes()).toContain("rounded-xl");
+    expect(w.get("[data-testid='workspace-surface']").classes()).toContain("rounded-t-xl");
+    expect(w.get("[data-testid='workspace-surface']").classes()).toContain("rounded-b-none");
 
     await router.push("/p/site/review");
     await flushPromises();
     const reviewSurface = w.get("[data-testid='workspace-surface']");
-    expect(reviewSurface.classes()).toContain("rounded-xl");
+    expect(reviewSurface.classes()).toContain("rounded-t-xl");
+    expect(reviewSurface.classes()).toContain("rounded-b-none");
     expect(reviewSurface.classes()).not.toContain("ring-inset");
 
     await router.push("/p/site/history");

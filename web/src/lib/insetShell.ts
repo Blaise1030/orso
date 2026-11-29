@@ -12,16 +12,15 @@ export type InsetShellOptions = {
 export function insetShellClass(floating: boolean, extraOrOptions?: string | InsetShellOptions) {
   const { flushTop, light, extra } =
     typeof extraOrOptions === "string" ? { extra: extraOrOptions } : (extraOrOptions ?? {});
-  const radius = floating
-    ? flushTop
-      ? "rounded-t-xl rounded-b-none"
-      : "rounded-xl"
-    : flushTop
+  const radius = flushTop
+    ? "rounded-xl"
+    : floating
       ? "rounded-xl"
       : "rounded-t-xl rounded-b-none";
-  const bottomBorder = floating || !flushTop ? "border-b-0" : undefined;
+  /** Docked under the menubar: flat bottom edge into the chat column. */
+  const bottomBorder = !floating && !flushTop ? "border-b-0" : undefined;
   const frame = light
     ? "border border-default"
-    : "border border-default shadow-sm ring-1 ring-inset ring-black/5 dark:ring-white/10";
+    : "border border-default ring-1 ring-inset ring-black/5 dark:ring-white/10";
   return cn("bg-background overflow-hidden", frame, radius, bottomBorder, extra);
 }

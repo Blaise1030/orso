@@ -22,7 +22,7 @@ function prStateLabel(state: keyof typeof PR_STATE_LABEL): string {
     placeholder="Search changes…"
     :input="searchInput"
     size="sm"
-    :ui="{ viewport: 'max-h-64 divide-y divide-default' }"
+    :ui="{ viewport: 'max-h-64 divide-y divide-default', input: '[&>input]:h-9' }"
   >
     <!-- Label and description come from the palette's own item layout; only the check and the
          PR badge are custom. -->

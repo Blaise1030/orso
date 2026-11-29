@@ -75,10 +75,10 @@ async function onShare() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-3">
+  <div class="flex flex-col gap-1.5">
     <PrMenu v-if="changes.prUrl" :variant="variant" inline />
 
-    <div v-if="showShare || showPublish" class="flex flex-col gap-2">
+    <div v-if="showShare || showPublish" class="flex flex-col gap-1.5">
       <!--
         Blocked only before a pull request exists. A disabled button gets no pointer events;
         the span keeps the tooltip working. Unblocked, the button stays a direct child of the group.

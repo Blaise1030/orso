@@ -52,7 +52,9 @@ async function onPublish() {
   <UButton
     v-if="visible"
     size="sm"
+    block
     icon="i-hugeicons-rocket-01"
+    class="justify-center"
     data-testid="publish-change"
     :title="canMerge ? undefined : disabledReason"
     :loading="store.publishing"

@@ -48,6 +48,22 @@ it("puts a search icon in the filter and matches the visible names", () => {
   expect(w.get('[data-testid="content-filter"]').attributes("placeholder")).toBe("Filter entries");
 });
 
+it("renders a leading slot in front of the collection title", () => {
+  const w = mount(EntryList, {
+    props: { collection: blog, entries: [row("welcome")], loading: false, createHint: null, actions: () => menu },
+    slots: { leading: "<button data-testid='content-toggle-sidebar'>Show</button>" },
+    global: { stubs },
+  });
+  const header = w.get("header").element;
+  const leading = header.querySelector('[data-testid="content-toggle-sidebar"]');
+  const title = header.querySelector("h2");
+  expect(leading).toBeTruthy();
+  expect(title).toBeTruthy();
+  expect(
+    !!(leading && title && Boolean(leading.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING)),
+  ).toBe(true);
+});
+
 it("shows the collection name and the number of rows on screen", async () => {
   const w = mountList();
   expect(w.text()).toContain("Blog");

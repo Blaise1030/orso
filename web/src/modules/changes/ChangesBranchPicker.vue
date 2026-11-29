@@ -3,6 +3,7 @@ import { computed, ref, watch } from "vue";
 import { toast } from "@/lib/toast";
 import type { CommandPaletteGroup, CommandPaletteItem, PopoverProps } from "@nuxt/ui";
 import UButton from "@nuxt/ui/components/Button.vue";
+import UFieldGroup from "@nuxt/ui/components/FieldGroup.vue";
 import UPopover from "@nuxt/ui/components/Popover.vue";
 import ChangeMenu from "./ChangeMenu.vue";
 import { errorMessage } from "@orso/utils";
@@ -13,11 +14,20 @@ import DeleteChangeDialog from "./DeleteChangeDialog.vue";
 import type { Change, PrState } from "@/core/types";
 import { useChangesStore } from "./store";
 
-/** `embedded` draws the change list in the page, for the rail panel, instead of a second popup. */
-const props = defineProps<{ projectId: string; buttonClass?: string; embedded?: boolean }>();
+/**
+ * `embedded` draws the change list in the page (rail panel) instead of a second popup.
+ * `split` is the live-site control: New change + a joined changes dropdown.
+ */
+const props = defineProps<{
+  projectId: string;
+  buttonClass?: string;
+  embedded?: boolean;
+  split?: boolean;
+}>();
 const store = useChangesStore();
 
-const open = ref(false);
+/** Parent (ChangePanel) can bind this to swap the whole panel into the picker. */
+const open = defineModel<boolean>("open", { default: false });
 const showNewChange = ref(false);
 /** The change awaiting delete confirmation. */
 const toDelete = ref<Change | null>(null);
@@ -122,20 +132,52 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
       onSelect: () => void onSelect(c.branch),
     });
   }
-  return [
-    { id: "changes", items: rows },
-    {
+  const groupsList: CommandPaletteGroup<ChangeRow>[] = [{ id: "changes", items: rows }];
+  // Split mode puts New change on the primary segment while closed; once the list is open, offer it here.
+  if (!props.split || open.value) {
+    groupsList.push({
       id: "actions",
       items: [{ label: "New change", icon: "i-hugeicons-plus-sign", "data-testid": "new-change", onSelect: onNewChange }],
-    },
-  ];
+    });
+  }
+  return groupsList;
 });
 </script>
 
 <template>
-  <div v-if="embedded" class="flex min-w-0 flex-1 flex-col gap-2">
-    <div class="flex items-center gap-2">
+  <div v-if="embedded" class="flex min-w-0 flex-1 flex-col gap-1.5">
+    <!-- Open list replaces the current-change row instead of expanding under it. -->
+    <div v-if="!open" class="flex items-center gap-1.5">
+      <UFieldGroup v-if="split" class="flex w-full min-w-0 flex-1 items-center" data-testid="changes-split">
+        <UButton
+          type="button"
+          color="neutral"
+          variant="outline"
+          size="sm"
+          icon="i-hugeicons-plus-sign"
+          label="New change"
+          class="min-w-0 flex-1 justify-center"
+          data-testid="new-change"
+          @click="showNewChange = true"
+        />
+        <UButton
+          type="button"
+          color="neutral"
+          variant="outline"
+          size="sm"
+          icon="i-hugeicons-unfold-more"
+          label="Changes"
+          class="min-w-0 flex-1 justify-center"
+          :ui="{ leadingIcon: 'size-3.5 text-dimmed' }"
+          :aria-expanded="false"
+          aria-label="Open changes"
+          title="Changes"
+          data-testid="changes-menu"
+          @click="open = true"
+        />
+      </UFieldGroup>
       <UButton
+        v-else
         color="neutral"
         variant="outline"
         size="sm"
@@ -143,17 +185,52 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
         trailing-icon="i-hugeicons-unfold-more"
         :class="cn('max-w-56', props.buttonClass)"
         :ui="{ leadingIcon: 'text-muted', trailingIcon: 'size-3.5 text-dimmed' }"
-        :aria-expanded="open"
+        :aria-expanded="false"
         data-testid="changes-menu"
-        @click="open = !open"
+        @click="open = true"
       >
         <span class="truncate">{{ triggerLabel }}</span>
       </UButton>
       <slot name="aside" />
     </div>
-    <div v-if="open" data-testid="changes-menu-content">
+    <div v-else data-testid="changes-menu-content">
       <ChangeMenu :groups="groups" @delete="onDelete" />
     </div>
+  </div>
+  <!-- In the header on the live site: the segmented control itself, with the list as its own dropdown. -->
+  <div v-else-if="split" class="flex items-center">
+    <UFieldGroup class="flex w-60 items-center" data-testid="changes-split">
+      <UButton
+        type="button"
+        color="neutral"
+        variant="outline"
+        size="sm"
+        icon="i-hugeicons-plus-sign"
+        label="New change"
+        class="min-w-0 flex-1 justify-center"
+        data-testid="new-change"
+        @click="showNewChange = true"
+      />
+      <UPopover v-model:open="open" :content="popoverContent" :ui="{ content: 'w-72' }">
+        <UButton
+          type="button"
+          color="neutral"
+          variant="outline"
+          size="sm"
+          icon="i-hugeicons-unfold-more"
+          label="Changes"
+          class="min-w-0 flex-1 justify-center"
+          :ui="{ leadingIcon: 'size-3.5 text-dimmed' }"
+          :aria-expanded="open"
+          aria-label="Open changes"
+          title="Changes"
+          data-testid="changes-menu"
+        />
+        <template #content>
+          <ChangeMenu :groups="groups" @delete="onDelete" />
+        </template>
+      </UPopover>
+    </UFieldGroup>
   </div>
   <UPopover v-else v-model:open="open" :content="popoverContent" :ui="{ content: 'w-72' }">
     <UButton

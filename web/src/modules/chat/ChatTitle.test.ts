@@ -8,7 +8,9 @@ describe("ChatTitle", () => {
     const w = mount(ChatTitle, {
       props: { title: '[selection in site/src/content/blog/en/how-we-run-design-reviews.md: "Feedback comes' },
     });
-    expect(w.get("[data-testid='chat-title-tag']").text()).toBe("how-we-run-design-reviews.md");
+    const tag = w.get("[data-testid='chat-title-tag']");
+    expect(tag.text()).toBe("how-we-run-design-reviews.md");
+    expect(tag.attributes("data-slot")).toBe("base");
     expect(w.text()).not.toContain("[selection");
   });
 
