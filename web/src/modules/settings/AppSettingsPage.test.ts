@@ -144,7 +144,7 @@ describe("AppSettingsPage", () => {
     expect(inset.classes()).not.toContain("ring-inset");
     expect(inset.classes()).not.toContain("shadow-sm");
     const canvas = w.get("[data-testid='app-settings-canvas']");
-    expect(canvas.classes()).toContain("px-2");
+    expect(canvas.classes()).toContain("px-4");
     expect(canvas.classes()).not.toContain("pt-1");
     expect(canvas.classes()).not.toContain("pb-2");
   });
@@ -279,7 +279,7 @@ describe("Project rail", () => {
     const w = await openFrom("/p/my%20site/content/blog");
     expect(w.get("[data-testid='workspace-tab-code']").attributes("href")).toBe("/p/my%20site/code");
     expect(w.find("[data-testid='project-rail-app-settings']").exists()).toBe(false);
-    expect(w.get("[data-testid='app-settings-top-bar']").classes()).toContain("px-2");
+    expect(w.get("[data-testid='app-settings-top-bar']").classes()).toContain("px-4");
   });
 
   it("has no rail when opened from the projects list", async () => {

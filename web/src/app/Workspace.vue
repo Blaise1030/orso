@@ -24,15 +24,11 @@ const insetShell = computed(() =>
     extra: "min-h-0",
   }),
 );
-/** Side gutter frames the inset; floating chat reserves space below for the session bar. */
-/** pb-9 matches the floating agent session bar (h-9). */
-const rootPad = computed(() => (panelLayout.floating.value ? "px-2 pb-9" : "px-2"));
 </script>
 
 <template>
   <div
-    class="bg-sidebar flex h-full min-h-0 flex-col"
-    :class="rootPad"
+    class="bg-sidebar flex h-full min-h-0 flex-col px-4"
     data-testid="workspace-root"
   >
     <div class="relative flex min-h-0 flex-1 flex-col">

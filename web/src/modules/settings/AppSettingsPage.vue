@@ -210,13 +210,13 @@ function goBack() {
   <div class="bg-sidebar flex h-full min-h-0 flex-col overflow-hidden" data-testid="app-settings-page">
     <header
       v-if="fromProject"
-      :class="['bg-sidebar flex h-9 shrink-0 items-center', macDesktop ? 'pr-2 pl-24 fullscreen:px-2' : 'px-2']"
+      :class="['bg-sidebar flex h-9 shrink-0 items-center', macDesktop ? 'pr-4 pl-24 fullscreen:px-4' : 'px-4']"
       :data-tauri-drag-region="macDesktop ? 'deep' : undefined"
       data-testid="app-settings-top-bar"
     >
       <ProjectRail :project-id="fromProject" class="min-w-0 flex-1" />
     </header>
-    <div class="flex min-h-0 min-w-0 flex-1 flex-col px-2" data-testid="app-settings-canvas">
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col px-4" data-testid="app-settings-canvas">
       <div :class="insetShell" data-testid="app-settings-inset">
         <aside
           class="flex h-full min-h-0 w-64 shrink-0 flex-col"

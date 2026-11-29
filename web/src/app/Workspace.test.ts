@@ -84,25 +84,24 @@ describe("Workspace", () => {
     w.unmount();
   });
 
-  it("frames the inset with horizontal padding and clears the floating session bar", async () => {
+  it("frames the inset with horizontal padding only", async () => {
     floatingLayout.value = false;
     const { w } = await setup("/p/site/preview");
     const root = () => w.get("[data-testid='workspace-root']");
-    expect(root().classes()).toContain("px-2");
+    expect(root().classes()).toContain("px-4");
     expect(root().classes()).not.toContain("pb-2");
     expect(root().classes()).not.toContain("pb-9");
+    expect(root().classes()).not.toContain("pb-10");
     expect(root().classes()).toContain("bg-sidebar");
 
     floatingLayout.value = true;
     await flushPromises();
-    expect(root().classes()).toContain("px-2");
-    expect(root().classes()).toContain("pb-9");
-    expect(w.get("[data-testid='workspace-surface']").classes()).not.toContain("pb-11");
+    expect(root().classes()).toContain("px-4");
+    expect(root().classes()).not.toContain("pb-9");
+    expect(root().classes()).not.toContain("pb-10");
 
     floatingLayout.value = false;
     await flushPromises();
-    expect(root().classes()).toContain("px-2");
-    expect(root().classes()).not.toContain("pb-9");
     w.unmount();
   });
 
@@ -154,11 +153,4 @@ describe("Workspace", () => {
     w.unmount();
   });
 
-  it("reserves bottom inset on History when floating layout is active", async () => {
-    floatingLayout.value = true;
-    const { w } = await setup("/p/site/history");
-    expect(w.get("[data-testid='workspace-root']").classes()).toContain("pb-9");
-    floatingLayout.value = false;
-    w.unmount();
-  });
 });

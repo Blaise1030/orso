@@ -25,8 +25,8 @@ const props = withDefaults(
 const slots = useSlots();
 const hasRail = !!slots.rail;
 const macDesktop = isMacDesktop();
-/** Match the workspace canvas gutter (`px-2`). */
-const topBarPadding = !macDesktop ? "px-2" : "pr-2 pl-24 fullscreen:px-2";
+/** Match the workspace canvas gutter (`px-4`). */
+const topBarPadding = !macDesktop ? "px-4" : "pr-4 pl-24 fullscreen:px-4";
 
 // Panel ids and the auto-save id match the old resizable layout, so saved widths carry over.
 const panels = computed<SplitterItem[]>(() => [
