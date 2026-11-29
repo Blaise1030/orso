@@ -29,7 +29,7 @@ const insetShell = computed(() =>
 <template>
   <div
     class="bg-sidebar flex h-full min-h-0 flex-col"
-    :class="panelLayout.floating.value ? 'px-2 pb-2' : 'px-0 pb-0'"
+    :class="panelLayout.floating.value ? 'px-2 pb-1' : 'px-0 pb-0'"
     data-testid="workspace-root"
   >
     <div class="relative flex min-h-0 flex-1 flex-col">

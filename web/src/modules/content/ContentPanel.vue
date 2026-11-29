@@ -489,7 +489,7 @@ function askAI(text: string) {
       </div>
       <form v-else ref="editorForm" class="relative flex h-full min-h-0 flex-col" :data-testid="store.entry && store.descriptor ? 'content-form' : undefined" @submit.prevent="store.entry && store.descriptor && !store.readOnlyReason && save()" @keydown.esc="history.selectedSha && history.select(null)">
       <header class="bg-background relative z-10 flex h-11 shrink-0 items-center gap-1 px-2">
-        <UButton type="button" color="neutral" variant="outline" square icon="i-hugeicons-arrow-left-01" :aria-label="backLabel" :title="backLabel" data-testid="content-back" @click="backToList" />
+        <UButton type="button" color="neutral" variant="outline" size="sm" square icon="i-hugeicons-arrow-left-01" :aria-label="backLabel" :title="backLabel" data-testid="content-back" @click="backToList" />
         <template v-if="store.entry">
           <div class="flex min-w-0 items-center gap-1 px-1">
             <h2 class="text-highlighted truncate text-sm font-medium" data-testid="content-entry-title">{{ humanize(store.entry.id) }}</h2>
@@ -502,6 +502,7 @@ function askAI(text: string) {
               type="button"
               color="neutral"
               variant="outline"
+              size="sm"
               icon="i-hugeicons-link-square-02"
               label="Open preview"
               data-testid="content-open-preview"
@@ -509,8 +510,8 @@ function askAI(text: string) {
               :disabled="!previewReady || !store.entry"
               @click="previewEntry"
             />
-            <UButton v-if="canRemove" type="button" color="neutral" variant="ghost" square icon="i-hugeicons-delete-02" class="text-muted hover:text-error hover:bg-error/10" aria-label="Delete" data-testid="content-delete" :disabled="store.dirty" :title="store.dirty ? 'Save or discard your changes first' : 'Delete'" @click="store.startLifecycle()" />
-            <UButton v-if="hasFieldsPanel" type="button" color="neutral" variant="ghost" square icon="i-hugeicons-sidebar-right" class="text-muted" :aria-label="fieldsOpen ? 'Hide fields' : 'Show fields'" :title="fieldsOpen ? 'Hide fields' : 'Show fields'" :aria-pressed="fieldsOpen" data-testid="content-toggle-fields" @click="fieldsOpen = !fieldsOpen" />
+            <UButton v-if="canRemove" type="button" color="neutral" variant="ghost" size="sm" square icon="i-hugeicons-delete-02" class="text-muted hover:text-error hover:bg-error/10" aria-label="Delete" data-testid="content-delete" :disabled="store.dirty" :title="store.dirty ? 'Save or discard your changes first' : 'Delete'" @click="store.startLifecycle()" />
+            <UButton v-if="hasFieldsPanel" type="button" color="neutral" variant="ghost" size="sm" square icon="i-hugeicons-sidebar-right" class="text-muted" :aria-label="fieldsOpen ? 'Hide fields' : 'Show fields'" :title="fieldsOpen ? 'Hide fields' : 'Show fields'" :aria-pressed="fieldsOpen" data-testid="content-toggle-fields" @click="fieldsOpen = !fieldsOpen" />
           </div>
         </template>
       </header>
@@ -553,7 +554,7 @@ function askAI(text: string) {
           <div class="flex min-h-full w-full flex-col gap-3 @3xl:flex-row">
           <aside
             v-show="!hasFieldsPanel || fieldsOpen"
-            class="bg-sidebar border border-sidebar-border mt-4 min-w-0 rounded-lg px-2 pt-6 pb-2 @3xl:sticky @3xl:top-4 @3xl:order-2 @3xl:max-h-[100cqh] @3xl:w-80 @3xl:shrink-0 @3xl:self-start @3xl:overflow-y-auto"
+            class="bg-sidebar border border-sidebar-border mt-4 mr-2 min-w-0 rounded-lg px-2 pt-3 pb-2 @3xl:sticky @3xl:top-4 @3xl:order-2 @3xl:max-h-[100cqh] @3xl:w-80 @3xl:shrink-0 @3xl:self-start @3xl:overflow-y-auto"
             :class="{ 'order-2': !hasFieldsPanel }"
             data-testid="content-side"
           >
@@ -566,7 +567,7 @@ function askAI(text: string) {
                     required
                     :help="store.creating ? 'The page\'s address. Nothing is saved until you save.' : 'The page\'s address. Renaming moves the file and updates links.'"
                     :ui="{ label: 'text-xs' }"
-                    class="mb-4"
+                    class="mb-2"
                     data-testid="content-slug-field"
                   >
                     <div class="flex gap-1">
@@ -585,7 +586,7 @@ function askAI(text: string) {
                       <UButton v-if="!store.creating && slugDirty" type="button" size="sm" label="Rename" data-testid="content-slug-apply" :disabled="store.saving || !slugDraft.trim()" @click="commitSlug" />
                     </div>
                   </UFormField>
-                  <p v-else-if="showGeneratedName" class="text-muted mb-4 text-xs" data-testid="content-filename">{{ store.entry?.id }}</p>
+                  <p v-else-if="showGeneratedName" class="text-muted mb-2 text-xs" data-testid="content-filename">{{ store.entry?.id }}</p>
                   <FrontmatterForm :descriptor="store.descriptor" :model-value="store.draftFields" :errors="store.fieldErrors" @update:model-value="store.draftFields = $event as Record<string, unknown>" />
                 </div>
               </template>
