@@ -230,7 +230,7 @@ function setupAnother() {
             @click="selectTab(FAVORITES_TAB)"
           >
             <UIcon
-              name="i-hugeicons-star"
+              name="i-hugeicons-star-off"
               class="mx-auto size-4"
               :class="onFavoritesTab ? 'fill-current' : ''"
               aria-hidden="true"
@@ -299,13 +299,14 @@ function setupAnother() {
             </p>
             <ModelPickerRow
               v-else
-              v-memo="[row.value, row.selected, row.favorited, row.label]"
+              v-memo="[row.value, row.selected, row.favorited, row.label, onFavoritesTab]"
               :provider="row.provider"
               :label="row.label"
               :value="row.value"
               :selected="row.selected"
               :favorited="row.favorited"
               :nested="row.nested"
+              :favorites-tab="onFavoritesTab"
               @pick="pickModel(row.provider, row.id)"
               @toggle-favorite="toggleFavorite(row.value)"
             />

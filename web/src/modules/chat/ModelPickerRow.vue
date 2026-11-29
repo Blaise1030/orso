@@ -9,6 +9,8 @@ defineProps<{
   selected: boolean;
   favorited: boolean;
   nested: boolean;
+  /** Rows on the Favorites tab use the strikethrough star (remove from list). */
+  favoritesTab?: boolean;
 }>();
 
 const emit = defineEmits<{ pick: []; toggleFavorite: [] }>();
@@ -45,7 +47,7 @@ const emit = defineEmits<{ pick: []; toggleFavorite: [] }>();
       @click.stop="emit('toggleFavorite')"
     >
       <UIcon
-        name="i-hugeicons-star"
+        :name="favoritesTab ? 'i-hugeicons-star-off' : 'i-hugeicons-star'"
         class="size-4"
         :class="favorited ? 'fill-current' : ''"
         aria-hidden="true"
