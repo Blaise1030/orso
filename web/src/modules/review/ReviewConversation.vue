@@ -312,7 +312,7 @@ const copied = ref<string | null>(null);
                   leading: 'min-h-0 pt-0.5',
                   leadingAvatarSize: 'sm',
                   content: 'flex flex-col gap-0.5 space-y-0 text-sm',
-                  actions: 'border-default bg-default top-0 right-1 bottom-auto -translate-y-1/2 rounded-md border shadow-xs',
+                  actions: 'border-default bg-default top-0 right-1 bottom-auto -translate-y-1/2 rounded-md border',
                 }"
               >
                 <!-- Follow-ups keep the avatar's width, showing their time on hover instead. -->

@@ -12,7 +12,7 @@ export function insetShellClass(floating: boolean, extraOrOptions?: string | Ins
     typeof extraOrOptions === "string" ? { extra: extraOrOptions } : (extraOrOptions ?? {});
   const fullTop = floating || flushTop;
   return cn(
-    "bg-background overflow-hidden border border-accented shadow-sm ring-1 ring-inset ring-black/5 dark:ring-white/10",
+    "bg-background overflow-hidden border border-default",
     fullTop ? "rounded-xl" : "rounded-t-xl",
     floating ? undefined : "border-b-0",
     extra,

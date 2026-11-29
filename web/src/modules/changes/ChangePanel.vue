@@ -49,7 +49,7 @@ const popoverContent = {
   sideOffset: 8,
 } as PopoverProps["content"];
 
-const ui = { base: "size-9 justify-center rounded-lg", leadingIcon: "size-5" };
+const ui = { base: "size-7 justify-center rounded-md", leadingIcon: "size-4" };
 </script>
 
 <template>

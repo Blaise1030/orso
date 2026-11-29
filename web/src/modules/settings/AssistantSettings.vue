@@ -136,27 +136,31 @@ onBeforeUnmount(() => {
 <template>
   <SettingsSection label="Assistants" icon="i-hugeicons-chat-bot" data-testid="assistant-settings">
     <template #actions>
-      <UButton
-        color="neutral"
-        variant="outline"
-        size="sm"
-        icon="i-hugeicons-add-01"
-        label="Add assistant"
-        data-testid="assistant-settings-add"
-        @click="showAdd = true"
-      />
-      <UButton
-        color="neutral"
-        variant="outline"
-        size="sm"
-        icon="i-hugeicons-refresh"
-        loading-icon="i-hugeicons-refresh"
-        label="Recheck"
-        :loading="rechecking"
-        :disabled="rechecking"
-        data-testid="assistant-settings-recheck"
-        @click="recheck"
-      />
+      <div class="flex items-center gap-1.5">
+        <UButton
+          color="neutral"
+          variant="outline"
+          size="sm"
+          icon="i-hugeicons-add-01"
+          label="Add assistant"
+          data-testid="assistant-settings-add"
+          @click="showAdd = true"
+        />
+        <UButton
+          color="neutral"
+          variant="outline"
+          size="sm"
+          square
+          icon="i-hugeicons-refresh"
+          loading-icon="i-hugeicons-refresh"
+          aria-label="Recheck"
+          title="Recheck"
+          :loading="rechecking"
+          :disabled="rechecking"
+          data-testid="assistant-settings-recheck"
+          @click="recheck"
+        />
+      </div>
     </template>
 
     <p

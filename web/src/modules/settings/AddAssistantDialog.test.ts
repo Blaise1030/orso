@@ -50,6 +50,24 @@ function mountDialog(api: Record<string, unknown> = {}) {
 }
 
 describe("AddAssistantDialog", () => {
+  it("opens as a right-side sheet", async () => {
+    mountDialog();
+    await flushPromises();
+    const sheet = q('[data-testid="add-assistant-sheet"]');
+    expect(sheet).toBeTruthy();
+    expect(q('[data-side="right"]')).toBeTruthy();
+    expect(q('[data-testid="add-assistant-sheet-overlay"]')).toBeTruthy();
+  });
+
+  it("puts Add in the sheet footer", async () => {
+    mountDialog();
+    await flushPromises();
+    const footer = q('[data-testid="add-assistant-sheet-footer"]');
+    expect(footer).toBeTruthy();
+    expect(footer!.querySelector('[data-testid="add-assistant-local-submit"]')).toBeTruthy();
+    expect(q('[data-testid="add-assistant-local"]')!.querySelector('[data-testid="add-assistant-local-submit"]')).toBeNull();
+  });
+
   it("submits a local assistant", async () => {
     const addLocalAgent = vi.fn(async () => ({ id: "dsh", name: "DSH" }));
     mountDialog({ addLocalAgent });

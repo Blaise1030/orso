@@ -83,8 +83,7 @@ const menuContent = computed(() => ({
         color="neutral"
         variant="ghost"
         square
-        class="justify-center rounded-full p-0"
-        :class="rail ? 'size-9' : 'size-7'"
+        class="size-7 justify-center rounded-full p-0"
         :title="gh.user.name || gh.user.login"
         data-testid="github-account"
       >
@@ -97,7 +96,7 @@ const menuContent = computed(() => ({
       color="neutral"
       variant="ghost"
       square
-      class="size-9 justify-center"
+      class="size-7 justify-center"
       icon="i-hugeicons-login-03"
       title="Connect GitHub"
       aria-label="Connect GitHub"

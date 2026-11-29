@@ -193,7 +193,7 @@ defineExpose({ expand, minimize, close: closePanel });
       v-if="mounted"
       v-show="expanded"
       data-testid="agent-floating-panel"
-      class="border-default bg-background pointer-events-auto absolute right-4 bottom-14 flex h-[min(40rem,calc(100vh-5rem))] w-[24rem] flex-col overflow-hidden rounded-xl border shadow-lg"
+      class="border-default bg-background pointer-events-auto absolute right-4 bottom-10 flex h-[min(40rem,calc(100vh-5rem))] w-[24rem] flex-col overflow-hidden rounded-xl border shadow-lg"
     >
       <AgentPanel
         class="min-h-0 flex-1"
@@ -227,7 +227,7 @@ defineExpose({ expand, minimize, close: closePanel });
           :title="`${readableTitle(tab.title)}: ${STATUS[tab.status].label}. Drag, or Alt+←/→, to reorder`"
           :class="
             cn(
-              'group relative flex h-7 max-w-48 shrink-0 items-center gap-1.5 rounded-full py-0 pl-3 pr-3 text-left text-xs font-normal transition-all active:translate-y-px',
+              'group relative flex h-6 max-w-48 shrink-0 items-center gap-1.5 rounded-full py-0 pl-3 pr-3 text-left text-xs font-normal transition-all active:translate-y-px',
               // Close control is absolutely positioned so it does not reserve width when hidden.
               'hover:pr-6 focus-within:pr-6',
               tab.active
@@ -277,10 +277,11 @@ defineExpose({ expand, minimize, close: closePanel });
       <UButton
         type="button"
         color="neutral"
-        variant="ghost"
+        variant="outline"
+        square
         size="sm"
         icon="i-hugeicons-plus-sign"
-        class="m-1 shrink-0 self-center rounded-full"
+        class="ml-1 mr-2 shrink-0 self-center"
         data-testid="agent-new-tab"
         aria-label="New agent session"
         @click="newTab"

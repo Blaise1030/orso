@@ -28,10 +28,16 @@ const project = (id: string): Project => ({
 // The page's children have their own tests; stubs keep this one about routing.
 const stubs = {
   Shell: {
-    props: ["showChat"],
+    props: ["showChat", "hideTopBar"],
     methods: { openChat: () => h.openChat() },
     template:
-      "<div data-testid='shell' :data-show-chat='showChat'><slot name='menubar' /><slot name='workspace' /><slot name='chat' /></div>",
+      "<div data-testid='shell' :data-show-chat='showChat' :data-hide-top-bar='hideTopBar'><slot v-if='!hideTopBar' name='menubar' /><slot name='workspace' /><slot name='chat' /></div>",
+  },
+  EditorMenubar: { props: ["projectId"], template: "<div data-testid='branch-menubar' />" },
+  ProjectPageHeading: {
+    props: ["title", "icon", "description"],
+    template:
+      "<div data-testid='page-heading'><span v-if='icon' data-testid='page-heading-icon'>{{ icon }}</span><h1>{{ title }}</h1><p v-if='description'>{{ description }}</p></div>",
   },
   Workspace: { props: ["project"], template: "<div data-testid='workspace'>{{ project.id }}</div>" },
   AgentPanel: {
@@ -98,6 +104,25 @@ describe("ProjectPage", () => {
   it("shows the agent beside the design editor", async () => {
     const w = await mountAt("/p/a/design");
     expect(w.find("[data-testid='shell']").attributes("data-show-chat")).toBe("true");
+  });
+
+  it("uses the branch picker on editor tabs and a page title on review and history", async () => {
+    const preview = await mountAt("/p/a/preview");
+    expect(preview.find("[data-testid='branch-menubar']").exists()).toBe(true);
+    expect(preview.find("[data-testid='page-heading']").exists()).toBe(false);
+    preview.unmount();
+
+    const review = await mountAt("/p/a/review");
+    expect(review.find("[data-testid='branch-menubar']").exists()).toBe(false);
+    expect(review.find("[data-testid='page-heading'] h1").text()).toBe("Changes for review");
+    expect(review.get("[data-testid='page-heading-icon']").text()).toBe("i-hugeicons-task-done-01");
+    review.unmount();
+
+    const history = await mountAt("/p/a/history");
+    expect(history.find("[data-testid='branch-menubar']").exists()).toBe(false);
+    expect(history.find("[data-testid='page-heading'] h1").text()).toBe("History");
+    expect(history.get("[data-testid='page-heading-icon']").text()).toBe("i-hugeicons-clock-04");
+    history.unmount();
   });
 
   it("opens the agent when something is sent to it, even from a tab that hides it", async () => {

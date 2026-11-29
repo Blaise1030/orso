@@ -93,7 +93,7 @@ describe("CheckpointsPanel", () => {
   it("shows the timeline newest first", async () => {
     const w = await mountPanel();
     await flushPromises();
-    expect(w.get("h1").text()).toBe("History");
+    expect(w.find("h1").exists()).toBe(false);
     expect(w.find("[data-testid='history-scope']").exists()).toBe(false);
     const items = w.findAll("[data-testid='checkpoint-item']");
     expect(items.map((i) => i.text())).toEqual([
@@ -322,7 +322,7 @@ describe("CheckpointsPanel", () => {
     it("labels the timeline and marks no checkpoint current when HEAD is outside the site", async () => {
       const w = await mountPanel("/p/p/history", scoped);
       await flushPromises();
-      expect(w.get("[data-testid='history-scope']").text()).toBe("Changes to site/");
+      expect(w.find("[data-testid='history-scope']").exists()).toBe(false);
       expect(w.findAll("[data-testid='checkpoint-item']")).toHaveLength(2);
       expect(w.text()).not.toContain("Current");
       await w.findAll("[data-testid='checkpoint-item']")[0]!.trigger("click");
