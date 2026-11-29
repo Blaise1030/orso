@@ -279,6 +279,7 @@ describe("Project rail", () => {
     const w = await openFrom("/p/my%20site/content/blog");
     expect(w.get("[data-testid='workspace-tab-code']").attributes("href")).toBe("/p/my%20site/code");
     expect(w.find("[data-testid='project-rail-app-settings']").exists()).toBe(false);
+    expect(w.get("[data-testid='app-settings-top-bar']").classes()).toContain("px-2");
   });
 
   it("has no rail when opened from the projects list", async () => {

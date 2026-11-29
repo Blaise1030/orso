@@ -4,6 +4,7 @@ import type { SplitterItem } from "@nuxt/ui";
 import UButton from "@nuxt/ui/components/Button.vue";
 import USplitter from "@nuxt/ui/components/Splitter.vue";
 import { isMacDesktop } from "@/lib/desktop";
+import { cn } from "@/lib/utils";
 
 const emit = defineEmits<{ chatOpen: [open: boolean] }>();
 
@@ -13,8 +14,10 @@ const props = withDefaults(
     /** The chat floats over the page, so its column collapses (but stays mounted). */
     chatDetached?: boolean;
     hideTopBar?: boolean;
+    /** Room for the floating agent session bar (h-9) below the workspace inset. */
+    floatingAgentChrome?: boolean;
   }>(),
-  { showChat: true, chatDetached: false },
+  { showChat: true, chatDetached: false, floatingAgentChrome: false },
 );
 
 // The traffic lights end ~80px from the window's left edge; the rail now sits inside the top
@@ -22,7 +25,8 @@ const props = withDefaults(
 const slots = useSlots();
 const hasRail = !!slots.rail;
 const macDesktop = isMacDesktop();
-const topBarPadding = !macDesktop ? "px-3" : "pr-3 pl-24 fullscreen:pl-3";
+/** Match the workspace canvas gutter (`px-2`). */
+const topBarPadding = !macDesktop ? "px-2" : "pr-2 pl-24 fullscreen:px-2";
 
 // Panel ids and the auto-save id match the old resizable layout, so saved widths carry over.
 const panels = computed<SplitterItem[]>(() => [
@@ -138,8 +142,19 @@ watch(
                 />
               </div>
             </header>
-            <div class="bg-sidebar min-h-0 flex-1 overflow-hidden">
-              <slot name="workspace" />
+            <div
+              :class="
+                cn(
+                  'bg-sidebar relative flex min-h-0 flex-1 flex-col overflow-hidden',
+                  props.floatingAgentChrome && 'pb-10',
+                )
+              "
+              data-testid="workspace-stack"
+            >
+              <div class="min-h-0 flex-1 overflow-hidden">
+                <slot name="workspace" />
+              </div>
+              <slot name="floating-agent" />
             </div>
           </div>
         </template>

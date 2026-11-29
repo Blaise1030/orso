@@ -210,7 +210,7 @@ function goBack() {
   <div class="bg-sidebar flex h-full min-h-0 flex-col overflow-hidden" data-testid="app-settings-page">
     <header
       v-if="fromProject"
-      :class="['bg-sidebar flex h-9 shrink-0 items-center', macDesktop ? 'pr-3 pl-24 fullscreen:pl-3' : 'px-3']"
+      :class="['bg-sidebar flex h-9 shrink-0 items-center', macDesktop ? 'pr-2 pl-24 fullscreen:px-2' : 'px-2']"
       :data-tauri-drag-region="macDesktop ? 'deep' : undefined"
       data-testid="app-settings-top-bar"
     >
