@@ -25,6 +25,7 @@ import EntryList from "./EntryList.vue";
 import ContentNavNodes from "./ContentNavNodes.vue";
 import { entryActions, type EntryAction } from "./entryList";
 import { humanize } from "./labels";
+import EntryPreview from "./EntryPreview.vue";
 import FrontmatterForm from "./FrontmatterForm.vue";
 import { diffDraft, sameValue } from "./draft";
 import { useContentHistoryStore } from "./history/store";
@@ -171,6 +172,12 @@ const sideTabs = computed<TabsItem[]>(() => [
   ...(hasFieldsPanel.value ? [{ label: "Fields", icon: "i-hugeicons-text-creation", value: "fields", slot: "fields" }] : []),
   { label: "History", icon: "i-hugeicons-clock-04", value: "history", slot: "history" },
 ]);
+const previewOpen = ref(false);
+/** The live page beside the markdown, for an entry that publishes to a path. */
+const canPreviewEntry = computed(() =>
+  hasFieldsPanel.value && openEntryCollection.value?.hasPreviewPath === true && !store.creating && !history.version,
+);
+const showEntryPreview = computed(() => canPreviewEntry.value && previewOpen.value);
 const entryKey = computed(() => (store.entry ? `${store.entry.collection}/${store.entry.id}` : null));
 /** The URL slug is the entry's file name; saving a new one renames the document. */
 const slugDraft = ref("");
@@ -495,6 +502,20 @@ function askAI(text: string) {
               :disabled="!previewReady || !store.entry"
               @click="previewEntry"
             />
+            <UButton
+              v-if="canPreviewEntry"
+              type="button"
+              color="neutral"
+              variant="ghost"
+              square
+              icon="i-hugeicons-computer"
+              class="text-muted"
+              :aria-label="previewOpen ? 'Hide page preview' : 'Show page preview'"
+              :title="previewOpen ? 'Hide page preview' : 'Show page preview'"
+              :aria-pressed="previewOpen"
+              data-testid="content-toggle-preview"
+              @click="previewOpen = !previewOpen"
+            />
             <UButton v-if="canRemove" type="button" color="neutral" variant="ghost" square icon="i-hugeicons-delete-02" class="text-muted hover:text-error hover:bg-error/10" aria-label="Delete" data-testid="content-delete" :disabled="store.dirty" :title="store.dirty ? 'Save or discard your changes first' : 'Delete'" @click="store.startLifecycle()" />
             <UButton v-if="hasFieldsPanel" type="button" color="neutral" variant="ghost" square icon="i-hugeicons-sidebar-right" class="text-muted" :aria-label="fieldsOpen ? 'Hide fields' : 'Show fields'" :title="fieldsOpen ? 'Hide fields' : 'Show fields'" :aria-pressed="fieldsOpen" data-testid="content-toggle-fields" @click="fieldsOpen = !fieldsOpen" />
           </div>
@@ -544,8 +565,13 @@ function askAI(text: string) {
       </div>
       <template v-if="store.entry">
         <div v-if="store.descriptor" class="@container flex min-h-full">
-          <div class="flex min-h-full w-full flex-col @3xl:flex-row">
-          <aside v-show="!hasFieldsPanel || fieldsOpen" class="min-w-0 px-4 pt-3 pb-4 @3xl:sticky @3xl:top-0 @3xl:order-2 @3xl:max-h-[100cqh] @3xl:w-80 @3xl:shrink-0 @3xl:self-start @3xl:overflow-y-auto" :class="{ 'order-2': !hasFieldsPanel }" data-testid="content-side">
+          <div class="flex min-h-full w-full flex-col gap-3 @3xl:flex-row">
+          <aside
+            v-show="!hasFieldsPanel || fieldsOpen"
+            class="bg-sidebar border border-sidebar-border min-w-0 rounded-lg px-4 pt-3 pb-4 @3xl:sticky @3xl:top-0 @3xl:order-2 @3xl:max-h-[100cqh] @3xl:w-80 @3xl:shrink-0 @3xl:self-start @3xl:overflow-y-auto"
+            :class="{ 'order-2': !hasFieldsPanel }"
+            data-testid="content-side"
+          >
             <UTabs :items="sideTabs" :model-value="sideTab" size="sm" color="neutral" variant="pill" class="w-full" :ui="{ root: 'items-stretch', trigger: 'flex-1 justify-center data-[state=active]:text-highlighted' }" @update:model-value="tab = $event as 'fields' | 'history'">
               <template #fields>
                 <div data-testid="content-fields">
@@ -582,12 +608,23 @@ function askAI(text: string) {
               </template>
             </UTabs>
           </aside>
-          <div class="min-w-0 flex-1 px-4 pt-2 pb-8 @3xl:order-1 @3xl:px-6">
+          <div class="flex min-w-0 flex-1 flex-col @3xl:order-1 @3xl:flex-row @3xl:items-start" data-testid="content-editor-column">
+          <div class="min-w-0 flex-1 px-4 pt-2 pb-8 @3xl:px-6">
           <div class="mx-auto w-full" :class="{ 'max-w-3xl': !history.version }">
           <VersionDiff v-if="history.version" :path="history.version.path" :old-source="history.version.source" :new-source="store.entry.source" :dirty="versionDirty" :can-restore="!restoreReason" :restore-reason="restoreReason" @back="history.select(null)" @restore="restore" />
           <MarkdownBodyEditor v-else-if="hasFieldsPanel" :key="`${store.entry.collection}/${store.entry.id}`" :body="store.draftBody" :original="store.entry.body ?? ''" :kind="store.entry.kind as 'markdown' | 'mdx'" :rich="store.richBody" :resolve-image="resolveImage" @change="store.setBody($event.body)" @ask="askAI" />
           <FrontmatterForm v-else data-testid="content-fields" :descriptor="store.descriptor" :model-value="store.draftFields" :errors="store.fieldErrors" @update:model-value="store.draftFields = $event as Record<string, unknown>" />
           </div>
+          </div>
+          <EntryPreview
+            v-if="showEntryPreview"
+            :key="`${store.entry.collection}/${store.entry.id}`"
+            :project-id="props.projectId"
+            :collection="store.entry.collection"
+            :entry-id="store.entry.id"
+            :ready="previewReady"
+            :refresh-key="store.entry.hash"
+          />
           </div>
           </div>
         </div>
