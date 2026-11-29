@@ -3,7 +3,7 @@
   "checkpoint_id": "01M8K42VH0B170KMYRZ7EBTR39",
   "strategy": "manual-commit",
   "branch": "main",
-  "checkpoints_count": 25,
+  "checkpoints_count": 28,
   "files_touched": [
     "web/src/modules/chat/ChatMessage.vue",
     "web/src/modules/checkpoints/CheckpointsPanel.test.ts",
@@ -55,6 +55,13 @@
       "compact_transcript": "/5/transcript.jsonl",
       "content_hash": "/5/content_hash.txt",
       "prompt": "/5/prompt.txt"
+    },
+    {
+      "metadata": "/6/metadata.json",
+      "transcript": "/6/full.jsonl",
+      "compact_transcript": "/6/transcript.jsonl",
+      "content_hash": "/6/content_hash.txt",
+      "prompt": "/6/prompt.txt"
     }
   ],
   "token_usage": {
