@@ -1,0 +1,13 @@
+Do we really need pinia store /
+
+---
+
+Can we just use useQuery
+
+---
+
+Can we remove pinia store and use vue query entirely ?
+
+---
+
+Because short lived states can live in composables, or in component code, and the file and content queries from vue query
