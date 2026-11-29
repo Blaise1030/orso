@@ -143,6 +143,10 @@ describe("AppSettingsPage", () => {
     expect(inset.classes()).toContain("border-default");
     expect(inset.classes()).not.toContain("ring-inset");
     expect(inset.classes()).not.toContain("shadow-sm");
+    const canvas = w.get("[data-testid='app-settings-canvas']");
+    expect(canvas.classes()).toContain("px-2");
+    expect(canvas.classes()).not.toContain("pt-1");
+    expect(canvas.classes()).not.toContain("pb-2");
   });
 
   it("adds room for the traffic lights on the macOS desktop", async () => {

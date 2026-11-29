@@ -216,7 +216,7 @@ function goBack() {
     >
       <ProjectRail :project-id="fromProject" class="min-w-0 flex-1" />
     </header>
-    <div class="flex min-h-0 min-w-0 flex-1 flex-col px-2 pt-1 pb-2">
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col px-2" data-testid="app-settings-canvas">
       <div :class="insetShell" data-testid="app-settings-inset">
         <aside
           class="flex h-full min-h-0 w-64 shrink-0 flex-col"
