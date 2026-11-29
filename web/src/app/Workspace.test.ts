@@ -79,7 +79,7 @@ describe("Workspace", () => {
     const root = () => w.get("[data-testid='workspace-root']");
     expect(root().classes()).not.toContain("pb-11");
     expect(root().classes()).toContain("px-2");
-    expect(root().classes()).toContain("pt-2");
+    expect(root().classes()).toContain("pt-1");
     expect(root().classes()).toContain("bg-muted");
 
     await w.setProps({ floatingChat: true });
@@ -124,7 +124,7 @@ describe("Workspace", () => {
       global: { plugins: [router], stubs: { PreviewPanel: PreviewStub } },
     });
     await flushPromises();
-    expect(w.get("[data-testid='workspace-root']").classes()).toContain("pt-2");
+    expect(w.get("[data-testid='workspace-root']").classes()).toContain("pt-1");
     expect(w.get("[data-testid='workspace-surface']").classes()).toContain("rounded-xl");
 
     await router.push("/p/site/review");
