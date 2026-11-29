@@ -44,7 +44,7 @@ watch(open, (isOpen) => {
 });
 
 const popoverContent = {
-  side: "right",
+  side: "bottom",
   align: "start",
   sideOffset: 8,
 } as PopoverProps["content"];
@@ -63,7 +63,7 @@ const ui = { base: "size-9 justify-center rounded-lg", leadingIcon: "size-5" };
       active-color="primary"
       active-variant="soft"
       :ui="{ ...ui, base: cn(ui.base, 'relative') }"
-      class="mb-1 shadow-xs"
+      class="mr-1 shadow-xs"
       :title="label === 'main' ? 'Live site' : label"
       :aria-label="label === 'main' ? 'Live site' : `Change: ${label}`"
       :aria-expanded="open"

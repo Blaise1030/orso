@@ -115,7 +115,7 @@ watch(
     <template #rail>
       <ProjectRail v-if="project" :project-id="project.id">
         <template #footer>
-          <UTooltip v-if="sidebarChat" :text="dockedChatOpen ? 'Hide chat' : 'Show chat'" :content="{ side: 'right' }">
+          <UTooltip v-if="sidebarChat" :text="dockedChatOpen ? 'Hide chat' : 'Show chat'" :content="{ side: 'bottom' }">
             <UButton
               type="button"
               color="neutral"

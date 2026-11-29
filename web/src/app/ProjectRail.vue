@@ -116,7 +116,7 @@ const tooltipContent = { side: "bottom" } as const;
         />
       </UTooltip>
 
-      <!-- The open change, review, and publish live here instead of a top bar. -->
+      <!-- The open change, review, and publish live here instead of a menubar. -->
       <ChangePanel :project-id="projectId" />
 
       <div
