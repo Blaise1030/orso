@@ -156,7 +156,7 @@ const tooltipContent = { side: "bottom" } as const;
       </div>
       </div>
 
-      <div class="ml-1 flex shrink-0 items-center gap-0.5" data-testid="project-rail-footer">
+      <div class="ml-1 flex shrink-0 items-center gap-1.5" data-testid="project-rail-footer">
         <slot name="footer" />
       </div>
     </nav>

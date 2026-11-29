@@ -58,7 +58,6 @@ const ui = { base: "size-7 justify-center rounded-md", leadingIcon: "size-4" };
   <UPopover v-model:open="open" :content="popoverContent" :ui="{ content: 'w-80 p-0' }">
     <UButton
       color="neutral"
-      variant="outline"
       square
       :icon="triggerIcon"
       :active="open"

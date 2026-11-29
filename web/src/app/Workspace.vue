@@ -17,17 +17,18 @@ const changes = useChangesStore();
 const panelLayout = useChatPanelLayout();
 /** No project menubar: every inset card is rounded on top. */
 const insetShell = computed(() =>
-  insetShellClass(panelLayout.floating.value, { flushTop: true, extra: "min-h-0" }),
+  insetShellClass(panelLayout.floating.value, {
+    flushTop: true,
+    extra: "min-h-0",
+  }),
 );
-/** pb-11 clears the h-9 session bar plus the bottom canvas gutter (pb-2). */
-const rootPad = computed(() =>
-  panelLayout.floating.value ? "px-2 pt-2 pb-11" : "px-2 pt-2 pb-2",
-);
+/** Floating chat reserves space below the inset for the session bar (no side canvas gutter). */
+const rootPad = computed(() => (panelLayout.floating.value ? "pb-11" : ""));
 </script>
 
 <template>
   <div
-    class="bg-muted flex h-full min-h-0 flex-col"
+    class="bg-sidebar flex h-full min-h-0 flex-col"
     :class="rootPad"
     data-testid="workspace-root"
   >

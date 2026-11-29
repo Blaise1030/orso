@@ -18,5 +18,6 @@ describe("insetShellClass", () => {
   it("rounds the top when the menubar is hidden", () => {
     expect(insetShellClass(false, { flushTop: true })).toContain("rounded-xl");
     expect(insetShellClass(false, { flushTop: true })).not.toContain("border-b-0");
+    expect(insetShellClass(true, { flushTop: true })).toContain("rounded-xl");
   });
 });

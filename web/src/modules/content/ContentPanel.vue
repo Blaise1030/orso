@@ -465,7 +465,7 @@ function askAI(text: string) {
           @open="openEntry(activeCollection.name, $event)"
           @create="newEntry(activeCollection.name)"
         />
-        <UEmpty v-else-if="!store.loading && !store.error && !store.collections.length" variant="naked" icon="i-hugeicons-file-01" title="No content collections" class="h-full pb-11" data-testid="content-empty-catalog">
+        <UEmpty v-else-if="!store.loading && !store.error && !store.collections.length" variant="naked" icon="i-hugeicons-file-01" title="No content collections" class="h-full" data-testid="content-empty-catalog">
           <template #description>
             Content editing needs the orso-astro integration: <code>orso()</code> in astro.config and <code>orsoGlob</code> loaders in src/content.config.ts. Collections appear once the preview starts.
           </template>
@@ -481,7 +481,7 @@ function askAI(text: string) {
           </template>
         </UEmpty>
         <p v-else-if="store.loading" class="text-muted px-4 text-sm">Loading content…</p>
-        <UEmpty v-else variant="naked" icon="i-hugeicons-file-01" description="Choose a collection." class="h-full pb-11" data-testid="content-choose-collection" />
+        <UEmpty v-else variant="naked" icon="i-hugeicons-file-01" description="Choose a collection." class="h-full" data-testid="content-choose-collection" />
       </div>
       <form v-else ref="editorForm" class="relative flex h-full min-h-0 flex-col" :data-testid="store.entry && store.descriptor ? 'content-form' : undefined" @submit.prevent="store.entry && store.descriptor && !store.readOnlyReason && save()" @keydown.esc="history.selectedSha && history.select(null)">
       <header class="bg-background relative z-10 flex h-11 shrink-0 items-center gap-1 px-2">

@@ -2,15 +2,14 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { toast } from "@/lib/toast";
-import ConnectionStatus from "@/app/ConnectionStatus.vue";
 import ProjectRail from "@/app/ProjectRail.vue";
 import Shell from "@/app/Shell.vue";
 import Workspace from "@/app/Workspace.vue";
 import { useDaemon } from "@/core/daemon";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
-import ChangePanel from "@/modules/changes/ChangePanel.vue";
 import { report } from "@/modules/changes/getLatest";
+import ChangePanel from "@/modules/changes/ChangePanel.vue";
 import { useChangesStore } from "@/modules/changes/store";
 import GithubAccount from "@/modules/github/GithubAccount.vue";
 import ProjectSetupPrompt from "@/modules/projects/ProjectSetupPrompt.vue";
@@ -129,7 +128,6 @@ watch(
               @click="shell?.toggleChat()"
             />
           </UTooltip>
-          <ConnectionStatus :status="daemon.status.value" />
           <ChangePanel :project-id="project.id" rail-end />
           <GithubAccount rail />
         </template>

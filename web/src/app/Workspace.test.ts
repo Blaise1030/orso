@@ -1,13 +1,19 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
-import { computed, defineComponent, h, ref } from "vue";
+import { computed, defineComponent, h } from "vue";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createMemoryHistory, createRouter } from "vue-router";
 vi.mock("@/modules/changes/store", () => ({ useChangesStore: () => ({ selectedConflictId: null }) }));
-const floatingLayout = vi.hoisted(() => ref(false));
-vi.mock("@/lib/chatPanelLayout", () => ({
-  useChatPanelLayout: () => ({ floating: computed(() => floatingLayout.value) }),
-}));
+const floatingLayout = vi.hoisted(() => {
+  const { ref } = require("vue") as typeof import("vue");
+  return ref(false);
+});
+vi.mock("@/lib/chatPanelLayout", () => {
+  const { computed } = require("vue") as typeof import("vue");
+  return {
+    useChatPanelLayout: () => ({ floating: computed(() => floatingLayout.value) }),
+  };
+});
 import Workspace from "./Workspace.vue";
 
 const empty = { render: () => null };
@@ -78,24 +84,24 @@ describe("Workspace", () => {
     w.unmount();
   });
 
-  it("pads the workspace when the floating agent layout is active", async () => {
+  it("reserves space for the floating session bar without a canvas gutter", async () => {
     floatingLayout.value = false;
     const { w } = await setup("/p/site/preview");
     const root = () => w.get("[data-testid='workspace-root']");
+    expect(root().classes()).not.toContain("px-2");
+    expect(root().classes()).not.toContain("pb-2");
     expect(root().classes()).not.toContain("pb-11");
-    expect(root().classes()).toContain("px-2");
-    expect(root().classes()).toContain("pt-2");
-    expect(root().classes()).toContain("bg-muted");
+    expect(root().classes()).toContain("bg-sidebar");
 
     floatingLayout.value = true;
     await flushPromises();
+    expect(root().classes()).not.toContain("px-2");
     expect(root().classes()).toContain("pb-11");
-    expect(root().classes()).toContain("px-2");
+    expect(w.get("[data-testid='workspace-surface']").classes()).not.toContain("pb-11");
 
     floatingLayout.value = false;
     await flushPromises();
     expect(root().classes()).not.toContain("pb-11");
-    expect(root().classes()).toContain("px-2");
     w.unmount();
   });
 
@@ -129,7 +135,6 @@ describe("Workspace", () => {
       global: { plugins: [router], stubs: { PreviewPanel: PreviewStub } },
     });
     await flushPromises();
-    expect(w.get("[data-testid='workspace-root']").classes()).toContain("pt-2");
     expect(w.get("[data-testid='workspace-surface']").classes()).toContain("rounded-xl");
 
     await router.push("/p/site/review");
