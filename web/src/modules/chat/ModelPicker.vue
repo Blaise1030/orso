@@ -230,7 +230,7 @@ function setupAnother() {
             @click="selectTab(FAVORITES_TAB)"
           >
             <UIcon
-              name="i-hugeicons-star-off"
+              name="i-hugeicons-star"
               class="mx-auto size-4"
               :class="onFavoritesTab ? 'fill-current' : ''"
               aria-hidden="true"
