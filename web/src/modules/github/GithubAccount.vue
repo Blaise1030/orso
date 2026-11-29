@@ -83,12 +83,21 @@ const menuContent = computed(() => ({
         color="neutral"
         variant="ghost"
         square
-        class="justify-center rounded-full p-0"
-        :class="rail ? 'size-9' : 'size-7'"
+        class="justify-center"
+        :class="rail ? 'size-9 overflow-hidden rounded-md p-0' : 'size-7 rounded-full p-0'"
         :title="gh.user.name || gh.user.login"
         data-testid="github-account"
       >
-        <UAvatar :src="gh.user.avatarUrl" alt="" :size="rail ? 'sm' : '2xs'" />
+        <UAvatar
+          :src="gh.user.avatarUrl"
+          alt=""
+          :size="rail ? undefined : '2xs'"
+          :ui="
+            rail
+              ? { root: 'size-9 shrink-0 rounded-md', image: 'size-9 rounded-md object-cover' }
+              : undefined
+          "
+        />
         <span class="sr-only">{{ gh.user.name || gh.user.login }}</span>
       </UButton>
     </UDropdownMenu>

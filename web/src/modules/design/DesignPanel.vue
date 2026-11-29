@@ -56,7 +56,7 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload));
       variant="naked"
       icon="i-hugeicons-paint-board"
       description="This project has no DESIGN.md yet."
-      class="h-full pb-11"
+      class="h-full"
     >
       <template #actions>
         <UButton type="button" label="Create design" data-testid="design-create" @click="store.create()" />

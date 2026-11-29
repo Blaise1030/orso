@@ -8,8 +8,6 @@ import { cn } from "@/lib/utils";
 import { loadTabOrder, saveTabOrder, tabOrderChanged } from "@/lib/tabOrder";
 import { useInbox } from "@/modules/review/queries";
 import { projectPath, projectTabFromRoute, type ProjectTab } from "@/router";
-import ChangePanel from "@/modules/changes/ChangePanel.vue";
-
 const props = defineProps<{ projectId: string }>();
 
 const route = useRoute();
@@ -114,9 +112,6 @@ const tooltipContent = { side: "bottom" } as const;
         />
       </UTooltip>
 
-      <!-- The open change, review, and publish live here instead of a menubar. -->
-      <ChangePanel :project-id="projectId" />
-
       <div
         v-for="(tab, index) in tabs"
         :key="tab.id"
@@ -160,7 +155,7 @@ const tooltipContent = { side: "bottom" } as const;
       </UTooltip>
       </div>
 
-      <div class="ml-1 flex items-center gap-1" data-testid="project-rail-footer">
+      <div class="ml-1 flex items-center gap-1.5" data-testid="project-rail-footer">
         <slot name="footer" />
       </div>
     </nav>

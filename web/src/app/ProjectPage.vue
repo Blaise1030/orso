@@ -9,6 +9,7 @@ import { useDaemon } from "@/core/daemon";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import { report } from "@/modules/changes/getLatest";
+import ChangePanel from "@/modules/changes/ChangePanel.vue";
 import { useChangesStore } from "@/modules/changes/store";
 import GithubAccount from "@/modules/github/GithubAccount.vue";
 import ProjectSetupPrompt from "@/modules/projects/ProjectSetupPrompt.vue";
@@ -128,6 +129,7 @@ watch(
               @click="shell?.toggleChat()"
             />
           </UTooltip>
+          <ChangePanel :project-id="project.id" rail-end />
           <GithubAccount rail />
         </template>
       </ProjectRail>
