@@ -18,6 +18,15 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 pub const SETTINGS_FILE: &str = "orso.json";
+/// Canonical JSON Schema for `orso.json`, shipped in the repo and copied next to a
+/// project's `orso.json` by `orso init` (see [`SCHEMA_REF`]).
+pub const SCHEMA_PATH: &str = "schemas/orso.schema.json";
+/// The `$schema` value written into starter `orso.json` files: the schema file sits in
+/// `schemas/` under the same repo root as `orso.json`.
+pub const SCHEMA_REF: &str = "./schemas/orso.schema.json";
+/// The schema document itself, embedded so `orso init` can ship it and tests can keep
+/// it in sync with the validation below.
+pub const SCHEMA_JSON: &str = include_str!("../schemas/orso.schema.json");
 pub const HOST: &str = "127.0.0.1";
 
 /// Default `orso.json` `install` when the field is omitted (and for `orso init`).
@@ -1544,5 +1553,85 @@ mod tests {
         write_astro(tmp.path(), "astro.config.mjs");
         let err = validate(tmp.path(), &map).unwrap_err();
         assert!(err.contains_key("content") || err.contains_key("components"), "{err:?}");
+    }
+
+    fn schema() -> Value {
+        serde_json::from_str(SCHEMA_JSON).expect("schemas/orso.schema.json is valid JSON")
+    }
+
+    #[test]
+    fn schema_declares_draft_and_stays_permissive() {
+        let schema = schema();
+        assert_eq!(
+            schema["$schema"],
+            "https://json-schema.org/draft/2020-12/schema"
+        );
+        assert_eq!(schema["type"], "object");
+        // The daemon preserves unknown top-level keys on save, so the schema must too.
+        assert_ne!(schema["additionalProperties"], Value::Bool(false));
+        for key in [
+            "$schema",
+            "root",
+            "installDir",
+            "install",
+            "dev",
+            "mergeMethod",
+            "prLabels",
+            "content",
+            "components",
+        ] {
+            assert!(
+                schema["properties"].get(key).is_some(),
+                "schema is missing top-level {key}"
+            );
+        }
+    }
+
+    #[test]
+    fn schema_enums_match_daemon_validation() {
+        let schema = schema();
+        let node = &schema["$defs"]["contentNode"];
+        fn strings<'a>(v: &'a Value) -> Vec<&'a str> {
+            v.as_array()
+                .expect("enum is an array")
+                .iter()
+                .map(|s| s.as_str().expect("enum entries are strings"))
+                .collect()
+        }
+        fn sorted<'a>(v: &'a Value) -> Vec<&'a str> {
+            let mut out = strings(v);
+            out.sort_unstable();
+            out
+        }
+        assert_eq!(
+            sorted(&node["properties"]["kind"]["enum"]),
+            sorted(&json!(CONTENT_KINDS))
+        );
+        assert_eq!(
+            sorted(&node["properties"]["type"]["enum"]),
+            sorted(&json!(CONTENT_NODE_TYPES))
+        );
+        let merge = strings(&schema["properties"]["mergeMethod"]["enum"]);
+        assert!(merge.contains(&"squash") && merge.contains(&"merge"), "{merge:?}");
+        assert_eq!(node["required"], json!(["name"]));
+        // Unknown field types are preserved and shown read-only, never rejected,
+        // so `type` on a field must stay a free string rather than an enum.
+        assert!(schema["$defs"]["field"]["properties"]["type"]
+            .get("enum")
+            .is_none());
+    }
+
+    #[test]
+    fn repo_orso_json_references_the_shipped_schema() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let text = fs::read_to_string(root.join(SETTINGS_FILE)).unwrap();
+        let value: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(value["$schema"], SCHEMA_REF);
+        let referenced = root.join(SCHEMA_REF.trim_start_matches("./"));
+        assert_eq!(
+            fs::read_to_string(&referenced).unwrap(),
+            SCHEMA_JSON,
+            "{SCHEMA_REF} must resolve to {SCHEMA_PATH}"
+        );
     }
 }
