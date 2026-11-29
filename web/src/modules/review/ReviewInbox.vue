@@ -147,7 +147,7 @@ const open = (number: number) => router.push(reviewPath(props.projectId, number)
 
 <template>
   <div class="min-h-0 flex-1 overflow-y-auto" data-testid="review-inbox">
-    <div class="flex min-h-full flex-col gap-2 p-3">
+    <div class="flex min-h-full flex-col gap-2 px-3 pt-2 pb-3">
       <form class="flex shrink-0" role="search" @submit.prevent="draft !== null && setQ(draft)">
         <UInput
           :model-value="draft ?? q"

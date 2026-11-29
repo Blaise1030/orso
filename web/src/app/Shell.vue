@@ -103,10 +103,10 @@ watch(
         ref="splitter"
         :items="panels"
         auto-save-id="orso-shell"
-        class="bg-sidebar min-h-0 flex-1"
+        class="bg-background min-h-0 flex-1"
         :ui="{
           handle: [
-            'flex w-px items-center justify-center bg-sidebar after:absolute after:inset-y-0 after:left-1/2 after:w-2 after:-translate-x-1/2',
+            'flex w-px items-center justify-center bg-background after:absolute after:inset-y-0 after:left-1/2 after:w-2 after:-translate-x-1/2',
             chatDetached ? 'hidden' : '',
           ].join(' '),
         }"
@@ -114,10 +114,10 @@ watch(
         @expand="onExpand"
       >
         <template #workspace-panel>
-          <div class="bg-sidebar flex h-full min-h-0 w-full flex-col overflow-hidden">
+          <div class="bg-background flex h-full min-h-0 w-full flex-col overflow-hidden">
             <header
               v-if="!hideTopBar || hasRail"
-              :class="['bg-sidebar flex h-9 shrink-0 items-center gap-3 pt-0.5', topBarPadding]"
+              :class="['bg-background flex h-9 shrink-0 items-center gap-3 pt-0.5', topBarPadding]"
               :data-tauri-drag-region="macDesktop ? 'deep' : undefined"
               data-testid="top-bar"
             >
@@ -143,7 +143,7 @@ watch(
               </div>
             </header>
             <div
-              class="bg-sidebar relative flex min-h-0 flex-1 flex-col overflow-hidden"
+              class="bg-background relative flex min-h-0 flex-1 flex-col overflow-hidden"
               data-testid="workspace-stack"
             >
               <div
@@ -163,7 +163,7 @@ watch(
           />
         </template>
         <template #chat-panel>
-          <div class="bg-sidebar h-full min-h-0 w-full overflow-hidden">
+          <div class="bg-background h-full min-h-0 w-full overflow-hidden">
             <slot name="chat" />
           </div>
         </template>

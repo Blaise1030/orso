@@ -85,8 +85,8 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
 <template>
   <div class="flex h-full min-h-0 flex-col" data-testid="settings-panel">
     <template v-if="store.doc">
-      <header class="bg-background relative z-10 flex h-11 shrink-0 items-center gap-1 px-2">
-        <div class="from-background pointer-events-none absolute inset-x-0 top-full h-6 bg-linear-to-b to-transparent" aria-hidden="true" />
+      <header class="bg-sidebar relative z-10 flex h-11 shrink-0 items-center gap-1 px-2">
+        <div class="from-sidebar pointer-events-none absolute inset-x-0 top-full h-6 bg-linear-to-b to-transparent" aria-hidden="true" />
         <h2 class="text-highlighted truncate px-1 text-sm font-medium">orso.json</h2>
         <p class="text-muted truncate text-xs">{{ store.doc.branch }}</p>
         <div class="ml-auto flex shrink-0 items-center gap-2">

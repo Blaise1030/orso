@@ -22,5 +22,5 @@ export function insetShellClass(floating: boolean, extraOrOptions?: string | Ins
   const frame = light
     ? "border border-default"
     : "border border-default ring-1 ring-inset ring-black/5 dark:ring-white/10";
-  return cn("bg-background overflow-hidden", frame, radius, bottomBorder, extra);
+  return cn("bg-sidebar overflow-hidden", frame, radius, bottomBorder, extra);
 }

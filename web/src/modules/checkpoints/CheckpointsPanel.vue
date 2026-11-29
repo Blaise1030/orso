@@ -290,7 +290,7 @@ async function restore() {
           </aside>
         </template>
         <template #diffs>
-          <div class="bg-background h-full min-h-0 w-full overflow-y-auto">
+          <div class="bg-sidebar h-full min-h-0 w-full overflow-y-auto">
             <div ref="diffs" class="flex flex-col gap-3 p-3">
               <section
                 v-for="file in store.diff.files"
@@ -345,7 +345,7 @@ async function restore() {
         </template>
       </div>
       <div class="relative min-h-0 flex-1">
-      <div class="pointer-events-none absolute inset-x-0 top-0 z-10 h-4 bg-linear-to-b from-background to-transparent" aria-hidden="true" />
+      <div class="pointer-events-none absolute inset-x-0 top-0 z-10 h-4 bg-linear-to-b from-sidebar to-transparent" aria-hidden="true" />
       <div class="h-full overflow-y-auto">
         <!-- pt-4 clears the top fade, so the first day heading is not washed out. -->
         <div class="px-3 pt-4 pb-3">

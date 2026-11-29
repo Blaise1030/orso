@@ -140,7 +140,7 @@ watch(() => props.collection.name, resetViewState, { immediate: true });
       <div class="border-default overflow-hidden rounded-md border">
         <table data-testid="content-entry-table" class="w-full border-collapse text-left text-sm">
           <thead class="sticky top-0 z-10">
-            <tr class="text-muted border-default bg-background border-b text-xs">
+            <tr class="text-muted border-default bg-sidebar border-b text-xs">
               <th
                 v-for="col in columns"
                 :key="col"

@@ -411,7 +411,7 @@ function askAI(text: string) {
       @expand="panelToggled($event, true)"
     >
       <template #collections>
-        <nav class="bg-background flex h-full min-h-0 w-full min-w-0 flex-col gap-2 px-1.5 pb-2" aria-label="Content collections" data-testid="content-collections-sidebar">
+        <nav class="bg-sidebar flex h-full min-h-0 w-full min-w-0 flex-col gap-2 px-1.5 pb-2" aria-label="Content collections" data-testid="content-collections-sidebar">
           <div class="flex h-11 shrink-0 items-center gap-1.5">
             <UInput
               v-model="collectionQuery"
@@ -441,7 +441,7 @@ function askAI(text: string) {
         />
       </template>
       <template #editor>
-      <div class="@container/inset bg-background h-full min-h-0 w-full min-w-0 overflow-hidden">
+      <div class="@container/inset bg-sidebar h-full min-h-0 w-full min-w-0 overflow-hidden">
       <div v-if="!editing" class="flex h-full min-h-0 flex-col">
         <UAlert v-if="store.error" role="alert" color="error" variant="subtle" icon="i-hugeicons-alert-circle" :description="store.error" class="mx-4 mb-2 w-auto" />
         <UAlert v-if="store.needsChange" role="alert" color="neutral" variant="outline" orientation="horizontal" class="mx-4 mb-2 w-auto" data-testid="content-needs-change" :description="`Content cannot be edited on the live site. Create a change to ${store.creation ? 'create this entry' : 'save your edits'}.`">
@@ -488,7 +488,7 @@ function askAI(text: string) {
         </template>
       </div>
       <form v-else ref="editorForm" class="relative flex h-full min-h-0 flex-col" :data-testid="store.entry && store.descriptor ? 'content-form' : undefined" @submit.prevent="store.entry && store.descriptor && !store.readOnlyReason && save()" @keydown.esc="history.selectedSha && history.select(null)">
-      <header class="bg-background relative z-10 flex h-11 shrink-0 items-center gap-1 px-2">
+      <header class="bg-sidebar relative z-10 flex h-11 shrink-0 items-center gap-1 px-2">
         <UButton type="button" color="neutral" variant="outline" size="sm" square icon="i-hugeicons-arrow-left-01" :aria-label="backLabel" :title="backLabel" data-testid="content-back" @click="backToList" />
         <template v-if="store.entry">
           <div class="flex min-w-0 items-center gap-1 px-1">
@@ -516,7 +516,7 @@ function askAI(text: string) {
         </template>
       </header>
       <div class="relative min-h-0 flex-1">
-      <div class="from-background pointer-events-none absolute inset-x-0 top-0 z-10 h-5 bg-linear-to-b to-transparent" aria-hidden="true" />
+      <div class="from-sidebar pointer-events-none absolute inset-x-0 top-0 z-10 h-5 bg-linear-to-b to-transparent" aria-hidden="true" />
       <div class="h-full overflow-auto [container-type:size]">
       <div class="flex flex-col gap-3 px-4 empty:hidden">
         <UAlert v-if="store.error" role="alert" color="error" variant="subtle" icon="i-hugeicons-alert-circle" :description="store.error" />
@@ -622,7 +622,7 @@ function askAI(text: string) {
       </template>
       <div v-if="store.entry && store.descriptor" class="h-24" aria-hidden="true" />
       </div>
-      <div class="from-background via-background/60 pointer-events-none absolute inset-x-0 bottom-0 z-10 h-10 bg-linear-to-t to-transparent" aria-hidden="true" />
+      <div class="from-sidebar via-sidebar/60 pointer-events-none absolute inset-x-0 bottom-0 z-10 h-10 bg-linear-to-t to-transparent" aria-hidden="true" />
       </div>
       <Transition enter-active-class="transition duration-150 ease-out" enter-from-class="translate-y-2 opacity-0" leave-active-class="transition duration-100 ease-in" leave-to-class="translate-y-2 opacity-0">
         <div v-if="store.creating || (store.entry && store.descriptor && (store.dirty || store.saving))" role="status" class="absolute bottom-4 z-20 w-[min(28rem,calc(100%-2rem))] -translate-x-1/2" :style="{ left: `${unsavedCentre}px` }" data-testid="content-unsaved">

@@ -92,7 +92,7 @@ describe("Workspace", () => {
     expect(root().classes()).toContain("pb-0");
     expect(root().classes()).not.toContain("px-2");
     expect(root().classes()).not.toContain("pb-2");
-    expect(root().classes()).toContain("bg-sidebar");
+    expect(root().classes()).toContain("bg-background");
 
     floatingLayout.value = true;
     await flushPromises();

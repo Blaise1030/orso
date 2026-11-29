@@ -208,10 +208,10 @@ function goBack() {
 </script>
 
 <template>
-  <div class="bg-sidebar flex h-full min-h-0 flex-col overflow-hidden" data-testid="app-settings-page">
+  <div class="bg-background flex h-full min-h-0 flex-col overflow-hidden" data-testid="app-settings-page">
     <header
       v-if="fromProject"
-      :class="['bg-sidebar flex h-9 shrink-0 items-center pt-0.5', macDesktop ? 'pr-3 pl-24 fullscreen:px-3' : 'px-3']"
+      :class="['bg-background flex h-9 shrink-0 items-center pt-0.5', macDesktop ? 'pr-3 pl-24 fullscreen:px-3' : 'px-3']"
       :data-tauri-drag-region="macDesktop ? 'deep' : undefined"
       data-testid="app-settings-top-bar"
     >
