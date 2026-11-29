@@ -21,7 +21,7 @@ const floatingChrome = computed(() => props.floatingChat === true);
 const insetShell = computed(() =>
   insetShellClass(panelLayout.floating.value, { flushTop: true, extra: "min-h-0" }),
 );
-const rootPad = computed(() => (floatingChrome.value ? "px-2 pb-11" : "px-2 pb-2"));
+const rootPad = computed(() => (floatingChrome.value ? undefined : "px-2 pb-2"));
 </script>
 
 <template>
@@ -45,7 +45,9 @@ const rootPad = computed(() => (floatingChrome.value ? "px-2 pb-11" : "px-2 pb-2
         :class="insetShell"
         data-testid="workspace-surface"
       >
-        <RouterView />
+        <div class="flex min-h-0 min-w-0 flex-1 flex-col" :class="floatingChrome ? 'pb-11' : undefined">
+          <RouterView />
+        </div>
       </div>
       <ConflictView v-if="changes.selectedConflictId" :project-id="project.id" />
     </div>

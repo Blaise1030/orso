@@ -67,17 +67,6 @@ it("renders Settings as the last tab, linking to the project's settings", async 
   expect(tabs.at(-1)!.attributes("aria-label")).toBe("Settings");
 });
 
-it("links to app settings from the rail footer, apart from the project tabs", async () => {
-  const { w, router } = await setup("/p/my%20site/preview");
-  const link = w.get('[data-testid="project-rail-app-settings"]');
-  expect(link.attributes("href")).toBe("/settings");
-  expect(link.attributes("aria-label")).toBe("App settings");
-  expect(w.findAll('[data-testid^="workspace-tab-"]')).toHaveLength(7);
-  await link.trigger("click");
-  await flushPromises();
-  expect(router.currentRoute.value.path).toBe("/settings");
-});
-
 it("is a horizontal strip for the top bar, not a full-height column", async () => {
   const { w } = await setup("/p/site/preview");
   const rail = w.get('[data-testid="project-rail"]');
@@ -93,8 +82,8 @@ it("shows the Review tab with a badge of changes waiting for you", async () => {
   const { w } = await setup("/p/site/preview", 2);
   // One of the project tabs (reorderable), between History and Settings by default.
   expect(order(w)).toEqual(["preview", "content", "design", "code", "history", "review", "settings"]);
-  const footer = w.get('[data-testid="project-rail-app-settings"]').element.closest("div.border-l")!;
-  expect(footer.querySelector('[data-testid="workspace-tab-review"]')).toBeNull();
+  const footer = w.get('[data-testid="project-rail-footer"]');
+  expect(footer.find('[data-testid="workspace-tab-review"]').exists()).toBe(false);
   expect(w.get('[data-testid="workspace-tab-review"]').attributes("href")).toBe("/p/site/review");
   expect(w.get('[data-testid="workspace-tab-review"]').attributes("aria-label")).toBe("Review");
   expect(w.get('[data-testid="review-badge"]').text()).toBe("2");
