@@ -1,0 +1,25 @@
+Divider between home button and the first item in the app sidbear
+
+---
+
+Divider between home button and the first item in the app sidbear
+
+---
+
+Before the USeparator, add a button group for left and right button to go back and forth
+
+---
+
+[Image #1] Extra padding at the bottom of the user chat bubble
+
+---
+
+[Image #1] Do use the nuxt ui badge component
+
+---
+
+Can add a border around ?
+
+---
+
+[Image #1] For example the markdown code here be a Ubadge as well
