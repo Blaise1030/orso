@@ -31,6 +31,7 @@ import { useContentHistoryStore } from "./history/store";
 import VersionDiff from "./history/VersionDiff.vue";
 import VersionsList from "./history/VersionsList.vue";
 import { startingFields } from "./create";
+import { filenameId, filenameSpec, patternExtension, primaryKey } from "./filename";
 import { entryAssetPath } from "./markdown";
 import { useContentStore } from "./store";
 import { IMAGE_REGISTRY } from "./ImageDialog.vue";
@@ -67,7 +68,11 @@ function showInUrl() {
 function removable(collection: string) {
   return !store.collections.find(x => x.name === collection)?.singleton;
 }
-const canRemove = computed(() => !!store.entry && !store.creating && !!store.descriptor && !store.readOnlyReason && removable(store.entry.collection));
+const canRemove = computed(() => {
+  const entry = store.entry;
+  if (!entry || store.creating || !store.descriptor || store.readOnlyReason || !removable(entry.collection)) return false;
+  return openEntryCollection.value?.operations?.delete !== false;
+});
 const openEntryCollection = computed(() => store.collections.find(c => c.name === store.entry?.collection));
 const previewReady = computed(
   () => projects.projects.find((p) => p.id === props.projectId)?.devserver === "ready",
@@ -161,8 +166,15 @@ function toggleSidebar() {
 }
 const panels = computed<SplitterItem[]>(() => (editing.value ? [EDITOR_PANEL] : [COLLECTIONS_PANEL, EDITOR_PANEL]));
 function panelToggled(index: number, open: boolean) { if (!editing.value && index === 0) sidebarOpen.value = open; }
-/** Markdown and MDX entries edit the body in the page and the fields beside it. */
-const hasFieldsPanel = computed(() => !!store.descriptor && !!store.entry && store.entry.kind !== "json");
+/** JSON, TOML, datagrid, and list files edit structured fields in the page. Code and raw edit the whole file. */
+const listing = computed(() => !!openEntryCollection.value?.list || store.entry?.kind === "datagrid");
+const codeFile = computed(() => store.entry?.kind === "code" || store.entry?.kind === "raw");
+const pageFields = computed(() => {
+  const kind = store.entry?.kind;
+  return kind === "json" || kind === "toml" || kind === "datagrid" || listing.value;
+});
+/** Markdown, MDX, and YAML edit the body in the page and the fields beside it. */
+const hasFieldsPanel = computed(() => !!store.descriptor && !!store.entry && !pageFields.value && !codeFile.value);
 const history = useContentHistoryStore();
 const tab = ref<"fields" | "history">("fields");
 /** JSON entries edit their fields in the page, so their side panel only has History. */
@@ -177,8 +189,24 @@ const slugDraft = ref("");
 const slugDirty = computed(() => !!store.entry && slugDraft.value.trim() !== store.entry.id);
 /** A collection that declares its own `slug` field uses that as the address, so do not show two. */
 const schemaHasSlug = computed(() => !!store.descriptor?.properties?.slug);
-const canRenameEntry = computed(() => !!store.entry && removable(store.entry.collection) && !schemaHasSlug.value);
+const nameVisibility = computed(() => filenameSpec(openEntryCollection.value?.filename)?.field ?? "always");
+const canRenameEntry = computed(() => {
+  if (!store.entry || !removable(store.entry.collection) || schemaHasSlug.value) return false;
+  if (openEntryCollection.value?.operations?.rename === false && !store.creating) return false;
+  if (nameVisibility.value === "hidden") return false;
+  if (nameVisibility.value === "create" && !store.creating) return false;
+  return true;
+});
+const showGeneratedName = computed(() => !!store.entry && nameVisibility.value === "hidden" || (nameVisibility.value === "create" && !store.creating && !!store.entry));
 watch(entryKey, () => { slugDraft.value = store.entry?.id ?? ""; }, { immediate: true });
+watch(() => store.draftFields, fields => {
+  if (!store.creating) return;
+  const c = openEntryCollection.value;
+  const spec = filenameSpec(c?.filename);
+  if (!c || spec?.field !== "hidden") return;
+  const next = filenameId(spec.template, patternExtension(c.loader.pattern), primaryKey(c.view), store.creation?.slug ?? "untitled", fields);
+  if (next && next !== store.creation?.slug) store.setCreateSlug(next);
+}, { deep: true });
 /** Rename from the slug field; a dirty draft is saved first, and Create Change resumes it. */
 async function commitSlug() {
   const entry = store.entry;
@@ -277,6 +305,7 @@ function rowActions(id: string): EntryAction[] {
     singleton: !!singletonOf(collection),
     path,
     dirty: store.dirty,
+    allowDelete: store.collections.find(c => c.name === collection)?.operations?.delete !== false,
     handlers: {
       open: () => openEntry(collection, id),
       copyLink: () => void copy(new URL(contentPath(props.projectId, collection, id), location.origin).href, "Link"),
@@ -317,6 +346,7 @@ async function copy(text: string, what: string) {
 /** Create is offered for multi-entry collections; this is why it is disabled, or null when it is not. */
 function createBlocked(collection: ContentCollection): string | null {
   if (collection.singleton) return null;
+  if (collection.operations?.create === false) return "Creating entries is turned off";
   if (!collection.editable || !collection.fields) return collection.reason ?? "This collection is read only";
   const start = startingFields(collection.fields, "");
   return "reason" in start ? start.reason : null;
@@ -546,6 +576,7 @@ function askAI(text: string) {
                       <UButton v-if="!store.creating && slugDirty" type="button" size="sm" label="Rename" data-testid="content-slug-apply" :disabled="store.saving || !slugDraft.trim()" @click="commitSlug" />
                     </div>
                   </UFormField>
+                  <p v-else-if="showGeneratedName" class="text-muted mb-4 text-xs" data-testid="content-filename">{{ store.entry?.id }}</p>
                   <FrontmatterForm :descriptor="store.descriptor" :model-value="store.draftFields" :errors="store.fieldErrors" @update:model-value="store.draftFields = $event as Record<string, unknown>" />
                 </div>
               </template>
@@ -558,6 +589,20 @@ function askAI(text: string) {
           <div class="mx-auto w-full" :class="{ 'max-w-3xl': !history.version }">
           <VersionDiff v-if="history.version" :path="history.version.path" :old-source="history.version.source" :new-source="store.entry.source" :dirty="versionDirty" :can-restore="!restoreReason" :restore-reason="restoreReason" @back="history.select(null)" @restore="restore" />
           <MarkdownBodyEditor v-else-if="hasFieldsPanel" :key="`${store.entry.collection}/${store.entry.id}`" :body="store.draftBody" :original="store.entry.body ?? ''" :kind="store.entry.kind as 'markdown' | 'mdx'" :rich="store.richBody" :resolve-image="resolveImage" @change="store.setBody($event.body)" @ask="askAI" />
+          <textarea
+            v-else-if="codeFile"
+            class="border-default bg-default min-h-80 w-full rounded-md border p-3 font-mono text-sm"
+            data-testid="content-code"
+            :value="store.draftBody"
+            @input="store.setBody(($event.target as HTMLTextAreaElement).value)"
+          />
+          <div v-else-if="listing" class="grid gap-4" data-testid="content-list">
+            <div v-for="(item, index) in store.draftItems ?? []" :key="index" class="border-default rounded-md border p-3">
+              <FrontmatterForm :descriptor="store.descriptor" :model-value="item" :errors="store.fieldErrors" @update:model-value="store.setItem(index, $event)" />
+              <UButton type="button" size="xs" color="neutral" variant="outline" label="Remove" @click="store.removeItem(index)" />
+            </div>
+            <UButton type="button" size="sm" color="neutral" variant="outline" label="Add entry" data-testid="content-list-add" @click="store.addItem()" />
+          </div>
           <FrontmatterForm v-else data-testid="content-fields" :descriptor="store.descriptor" :model-value="store.draftFields" :errors="store.fieldErrors" @update:model-value="store.draftFields = $event as Record<string, unknown>" />
           </div>
           </div>

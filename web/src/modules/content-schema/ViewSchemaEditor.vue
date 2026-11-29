@@ -26,6 +26,16 @@ function setDefaultOrder(v: string) {
   const cur = ensure();
   emit("update:modelValue", { ...cur, default: { ...cur.default, order: v || undefined } });
 }
+
+function setList(key: "sort" | "search", raw: string) {
+  const items = raw.split(",").map(s => s.trim()).filter(Boolean);
+  emit("update:modelValue", { ...ensure(), [key]: items.length ? items : undefined });
+}
+
+function setDefaultSearch(v: string) {
+  const cur = ensure();
+  emit("update:modelValue", { ...cur, default: { ...cur.default, search: v || undefined } });
+}
 </script>
 
 <template>
@@ -41,6 +51,22 @@ function setDefaultOrder(v: string) {
     <UFormField label="Primary" size="sm">
       <UInput :model-value="modelValue?.primary ?? ''" data-testid="schema-view-primary" @update:model-value="setPrimary(String($event))" />
     </UFormField>
+    <UFormField label="Sort fields (comma-separated)" size="sm">
+      <UInput
+        :model-value="(modelValue?.sort ?? []).join(', ')"
+        placeholder="date, title"
+        data-testid="schema-view-sort"
+        @update:model-value="setList('sort', String($event))"
+      />
+    </UFormField>
+    <UFormField label="Search fields (comma-separated)" size="sm">
+      <UInput
+        :model-value="(modelValue?.search ?? []).join(', ')"
+        placeholder="title, id"
+        data-testid="schema-view-search"
+        @update:model-value="setList('search', String($event))"
+      />
+    </UFormField>
     <div class="grid grid-cols-2 gap-2">
       <UFormField label="Default sort" size="sm">
         <UInput :model-value="modelValue?.default?.sort ?? ''" @update:model-value="setDefaultSort(String($event))" />
@@ -54,5 +80,12 @@ function setDefaultOrder(v: string) {
         />
       </UFormField>
     </div>
+    <UFormField label="Default search" size="sm">
+      <UInput
+        :model-value="modelValue?.default?.search ?? ''"
+        data-testid="schema-view-default-search"
+        @update:model-value="setDefaultSearch(String($event))"
+      />
+    </UFormField>
   </div>
 </template>

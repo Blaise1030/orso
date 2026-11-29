@@ -740,13 +740,25 @@ export interface ContentCollection {
   name: string;
   label?: string;
   loader: { base?: string; pattern?: string };
-  kind: "json" | "markdown" | "mdx" | "yaml";
+  kind: "json" | "markdown" | "mdx" | "yaml" | "toml" | "datagrid" | "code" | "raw";
   singleton?: string | null;
   editable: boolean;
   /** False when the integration cannot edit this collection at all; `editable` also drops while the preview is down. */
   supportedForEditing?: boolean;
   /** True when the live preview can resolve a path. Omitted means false. */
   hasPreviewPath?: boolean;
+  /** Filename template from `orso.json`. A string hides the name field. */
+  filename?: string | { template: string; field?: boolean | "create" };
+  /** Site-path template for Open preview. */
+  preview?: string;
+  /** Missing means every action is allowed. A file's rename defaults to false. */
+  operations?: { create: boolean; rename: boolean; delete: boolean };
+  /** The file is a top-level array of the field schema. */
+  list?: boolean;
+  /** Entry ids may include a folder path. */
+  subfolders?: boolean;
+  /** Pages-style format when it differs from kind. */
+  format?: string;
   /** Hidden on purpose by the site (`orso({ hide })`): left out of the app without a warning. */
   hidden?: boolean;
   reason: string | null;
@@ -757,8 +769,14 @@ export interface ContentCollection {
 }
 /** Limited projection of a template schema node; `type` may also be an editor type such as image. */
 export interface FieldDescriptor {
-  type: "string" | "boolean" | "number" | "date" | "literal" | "enum" | "array" | "object" | "union" | "reference" | "image" | "unsupported";
+  type: "string" | "boolean" | "number" | "date" | "literal" | "enum" | "array" | "object" | "union" | "reference" | "image" | "code" | "uuid" | "file" | "unsupported";
   required: boolean;
+  label?: string;
+  description?: string;
+  pattern?: string;
+  patternMessage?: string;
+  language?: string;
+  readonly?: boolean;
   default?: unknown;
   values?: unknown[];
   items?: FieldDescriptor;
@@ -770,11 +788,11 @@ export interface FieldDescriptor {
 }
 export interface ContentEntryUpdate {
   project: string; collection: string; id: string; branch: string; hash: string;
-  fields: Record<string, unknown>; body?: string; unset?: string[];
+  fields: Record<string, unknown>; items?: unknown[]; body?: string; unset?: string[];
 }
 export interface ContentEntryCreate {
   project: string; collection: string; slug: string; branch: string;
-  fields: Record<string, unknown>; body?: string;
+  fields: Record<string, unknown>; items?: unknown[]; body?: string;
 }
 export interface ContentEntryRename {
   project: string; collection: string; id: string; slug: string; branch: string; hash: string;
@@ -790,7 +808,7 @@ export interface ContentEntrySummary {
   collection: string;
   id: string;
   path: string;
-  kind: "json" | "markdown" | "mdx" | "yaml";
+  kind: "json" | "markdown" | "mdx" | "yaml" | "toml" | "datagrid" | "code" | "raw";
   /** Projected list-view field values (dotted paths as keys). */
   values?: Record<string, unknown>;
 }
@@ -839,6 +857,14 @@ export interface ContentNode {
   fields?: unknown;
   view?: ContentView;
   content?: ContentNode[];
+  filename?: string | { template: string; field?: boolean | "create" };
+  exclude?: string[];
+  subfolders?: boolean;
+  format?: string;
+  delimiters?: string | [string, string];
+  list?: boolean;
+  operations?: { create?: boolean; rename?: boolean; delete?: boolean };
+  preview?: string;
 }
 
 /** @deprecated Prefer ContentNode; kept for call sites that mean a leaf collection. */
@@ -847,6 +873,8 @@ export type ContentCollectionConfig = ContentNode;
 export interface ProjectSettings {
   root: string; installDir: string; install: string; dev: string;
   mergeMethod: "squash" | "merge"; prLabels: string[];
+  /** When false, saves drop keys the schema does not define. Omitted means keep them. */
+  contentMerge?: boolean;
   /** When non-empty, CMS catalog comes from orso.json instead of the Astro manifest. */
   content?: ContentNode[];
   /** Reusable field defs referenced by field `component`. */

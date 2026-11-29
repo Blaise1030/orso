@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from "vue-router";
 import UAlert from "@nuxt/ui/components/Alert.vue";
 import UButton from "@nuxt/ui/components/Button.vue";
+import UCheckbox from "@nuxt/ui/components/Checkbox.vue";
 import UFormField from "@nuxt/ui/components/FormField.vue";
 import UInput from "@nuxt/ui/components/Input.vue";
 import UInputTags from "@nuxt/ui/components/InputTags.vue";
@@ -221,6 +222,13 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
               </template>
               <p v-if="errorFor('prLabels')" role="alert" class="text-error mt-1 text-xs" data-testid="settings-error-prLabels">{{ errorFor("prLabels") }}</p>
             </UFormField>
+
+            <UCheckbox
+              :model-value="store.contentMerge"
+              label="Keep fields that are not in the schema"
+              data-testid="settings-content-merge"
+              @update:model-value="store.setContentMerge(!!$event)"
+            />
 
             <div class="border-default border-t pt-4" data-testid="settings-content-section">
               <h3 class="text-highlighted mb-2 text-sm font-medium">Content</h3>

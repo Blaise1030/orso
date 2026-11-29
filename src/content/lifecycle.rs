@@ -186,18 +186,21 @@ pub(super) async fn check_references(
     fields: &Value,
 ) -> Result<(), ApiError> {
     let mut leaves: Vec<(Vec<Value>, String, Value)> = vec![];
-    rewrite(
-        &collection.fields,
-        fields,
-        &mut vec![],
-        &mut |desc, value, path| {
-            if desc["type"] == "reference" {
-                let target = desc["collection"].as_str().unwrap_or_default().to_string();
-                leaves.push((path.to_vec(), target, value.clone()));
-            }
-            None
-        },
-    );
+    let mut note = |desc: &Value, value: &Value, path: &[Value]| {
+        if desc["type"] == "reference" {
+            let target = desc["collection"].as_str().unwrap_or_default().to_string();
+            leaves.push((path.to_vec(), target, value.clone()));
+        }
+        None
+    };
+    if let Some(items) = fields.as_array() {
+        for (index, item) in items.iter().enumerate() {
+            let mut path = vec![Value::from(index)];
+            rewrite(&collection.fields, item, &mut path, &mut note);
+        }
+    } else {
+        rewrite(&collection.fields, fields, &mut vec![], &mut note);
+    }
     if leaves.is_empty() {
         return Ok(());
     }
@@ -307,11 +310,10 @@ async fn scan(
     for c in collections.iter().filter(|c| c.editable) {
         for e in catalog::entries(root, c).await? {
             let source = m::read_current(&m::resolve(root, &e.path)?)?;
-            let parsed = catalog::build_entry(
+            let parsed = c.parse_source(
                 c.name.clone(),
                 e.id.clone(),
                 e.path.clone(),
-                &c.kind,
                 source.clone(),
                 String::new(),
             );
@@ -415,6 +417,29 @@ pub async fn inspect_impact(
 fn guard_lifecycle(c: &catalog::ContentCollection, verb: &str) -> Result<(), ApiError> {
     if c.singleton.is_some() {
         return Err(m::protected(format!("{} cannot be {verb}", c.name)));
+    }
+    let allowed = match verb {
+        "renamed" => c.operations.rename,
+        "deleted" => c.operations.delete,
+        _ => true,
+    };
+    if !allowed {
+        return Err(m::protected(format!(
+            "{} does not allow entries to be {verb}",
+            c.name
+        )));
+    }
+    if verb == "renamed" {
+        if let Some(filename) = c.filename.as_ref() {
+            if let Ok(spec) = crate::content::shape::filename_spec(filename) {
+                if spec.field == crate::content::shape::FilenameVisibility::Hidden {
+                    return Err(m::protected(format!(
+                        "{} names files from a template",
+                        c.name
+                    )));
+                }
+            }
+        }
     }
     Ok(())
 }
@@ -535,8 +560,20 @@ pub async fn rename_entry(
         .ok_or_else(|| ApiError::devserver(PREVIEW_SAVE_REASON))?;
     let (id, slug) = (request.id.as_str(), request.slug.as_str());
     guard_lifecycle(&c, "renamed")?;
-    m::validate_id(id)?;
-    m::validate_slug(slug)?;
+    if c.subfolders {
+        let safe = |part: &str| !part.is_empty() && part != "." && part != ".." && !part.contains('\\');
+        if id.is_empty() || id.split('/').any(|part| !safe(part)) {
+            return Err(m::invalid_slug("invalid entry id"));
+        }
+        if !crate::content::shape::valid_rel_id(slug, true) {
+            return Err(m::invalid_slug(
+                "Slugs use lowercase letters, digits, and single hyphens",
+            ));
+        }
+    } else {
+        m::validate_id(id)?;
+        m::validate_slug(slug)?;
+    }
     if slug == id {
         return Err(m::invalid_slug("Choose a different slug"));
     }

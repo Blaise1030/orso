@@ -28,6 +28,8 @@ function mountBuilder(over: { content?: ContentNode[]; components?: Record<strin
         USelect: { props: ["modelValue", "items"], emits: ["update:modelValue"], template: `<select :value="modelValue" @change="$emit('update:modelValue', ($event.target).value)"><option v-for="i in items" :key="i.value ?? i" :value="i.value ?? i">{{ i.label ?? i }}</option></select>` },
         UTabs: { props: ["items", "modelValue"], emits: ["update:modelValue"], template: `<div><button v-for="i in items" :key="i.value" type="button" @click="$emit('update:modelValue', i.value)">{{ i.label }}</button><slot /></div>` },
         UFormField: { props: ["label"], template: `<label>{{ label }}<slot /></label>` },
+        UCheckbox: { props: ["modelValue", "label"], template: `<label><input type="checkbox" :checked="modelValue" @change="$emit('update:modelValue', $event.target.checked)" />{{ label }}</label>` },
+        UTextarea: { props: ["modelValue"], template: `<textarea :value="modelValue" @input="$emit('update:modelValue', $event.target.value)" />` },
       },
     },
   });

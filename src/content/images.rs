@@ -30,6 +30,7 @@ pub const MAX_SAVE_BYTES: usize = 6 * MAX_IMAGE_BYTES;
 pub const MAX_IMAGES: usize = 20;
 /// URL scheme the client uses for a pending image in the entry it submits.
 pub const TOKEN_PREFIX: &str = "orso-image:";
+pub const FILE_PREFIX: &str = "orso-file:";
 const STAGING: &str = ".git/orso-staging";
 const TEMP_SUFFIX: &str = ".orso-tmp";
 /// Suffix of an asset folder a delete set aside (`.<id>.<pid>-<n>.orso-trash`).
@@ -371,16 +372,32 @@ pub fn asset_name(filename: &str, format: ImageFormat) -> String {
 
 // ---- Tokens -----------------------------------------------------------------------------------
 
-/// Every client ID named by a token in `text`.
+const TOKEN_PREFIXES: &[&str] = &[TOKEN_PREFIX, FILE_PREFIX];
+
+fn next_token(text: &str) -> Option<(usize, &'static str, &str, usize)> {
+    let mut best: Option<(usize, &'static str)> = None;
+    for prefix in TOKEN_PREFIXES {
+        if let Some(at) = text.find(prefix) {
+            if best.map(|(i, _)| at < i).unwrap_or(true) {
+                best = Some((at, prefix));
+            }
+        }
+    }
+    let (at, prefix) = best?;
+    let rest = &text[at + prefix.len()..];
+    let end = rest
+        .find(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+        .unwrap_or(rest.len());
+    Some((at, prefix, &rest[..end], end))
+}
+
+/// Every client ID named by an image or file token in `text`.
 fn tokens(text: &str) -> Vec<&str> {
     let mut out = vec![];
     let mut rest = text;
-    while let Some(at) = rest.find(TOKEN_PREFIX) {
-        rest = &rest[at + TOKEN_PREFIX.len()..];
-        let end = rest
-            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
-            .unwrap_or(rest.len());
-        out.push(&rest[..end]);
+    while let Some((at, prefix, id, end)) = next_token(rest) {
+        out.push(id);
+        rest = &rest[at + prefix.len() + end..];
     }
     out
 }
@@ -388,17 +405,43 @@ fn tokens(text: &str) -> Vec<&str> {
 fn substitute(text: &str, links: &HashMap<&str, String>) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
-    while let Some(at) = rest.find(TOKEN_PREFIX) {
+    while let Some((at, prefix, id, end)) = next_token(rest) {
         out.push_str(&rest[..at]);
-        rest = &rest[at + TOKEN_PREFIX.len()..];
-        let end = rest
-            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
-            .unwrap_or(rest.len());
-        out.push_str(&links[&rest[..end]]);
-        rest = &rest[end..];
+        out.push_str(&links[id]);
+        rest = &rest[at + prefix.len() + end..];
     }
     out.push_str(rest);
     out
+}
+
+fn raw_asset_name(filename: &str) -> String {
+    let base = filename.rsplit(['/', '\\']).next().unwrap_or(filename);
+    let (stem, ext) = match base.rsplit_once('.') {
+        Some((stem, ext))
+            if !ext.is_empty()
+                && ext.len() <= 8
+                && ext.chars().all(|c| c.is_ascii_alphanumeric()) =>
+        {
+            (stem, ext.to_ascii_lowercase())
+        }
+        _ => (base, "bin".into()),
+    };
+    let mut slug: String = stem
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() {
+                c.to_ascii_lowercase()
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    while slug.contains("--") {
+        slug = slug.replace("--", "-");
+    }
+    let slug = slug.trim_matches('-');
+    let slug = if slug.is_empty() { "file" } else { slug };
+    format!("{slug}.{ext}")
 }
 
 fn strings_mut(value: &mut Value, visit: &mut dyn FnMut(&mut String)) {
@@ -488,6 +531,30 @@ pub(super) fn prepare(
     if uploads.is_empty() {
         return Ok(None);
     }
+    let mut file_ids = HashSet::new();
+    let mut note_files = |text: &str| {
+        let mut rest = text;
+        while let Some((at, prefix, id, end)) = next_token(rest) {
+            if prefix == FILE_PREFIX {
+                file_ids.insert(id.to_string());
+            }
+            rest = &rest[at + prefix.len() + end..];
+        }
+    };
+    if let Some(body) = body.as_deref() {
+        note_files(body);
+    }
+    fn walk(value: &Value, note: &mut dyn FnMut(&str)) {
+        match value {
+            Value::String(text) => note(text),
+            Value::Array(items) => items.iter().for_each(|item| walk(item, note)),
+            Value::Object(map) => map.values().for_each(|item| walk(item, note)),
+            _ => {}
+        }
+    }
+    for value in fields.values() {
+        walk(value, &mut note_files);
+    }
     let mut formats = Vec::with_capacity(uploads.len());
     let mut ids = HashSet::new();
     for u in uploads {
@@ -496,6 +563,13 @@ pub(super) fn prepare(
                 "duplicate image client ID {}",
                 u.client_id
             )));
+        }
+        if file_ids.contains(&u.client_id) {
+            if u.bytes.len() as u64 > MAX_IMAGE_BYTES as u64 {
+                return Err(too_large(&u.filename));
+            }
+            formats.push(None);
+            continue;
         }
         if u.alt.trim().is_empty() {
             return Err(
@@ -507,7 +581,7 @@ pub(super) fn prepare(
             e.message = format!("{}: {}", u.filename, e.message);
             e
         })?;
-        formats.push(format);
+        formats.push(Some(format));
     }
 
     // Every token names an upload and every upload is used, so no orphan asset is written.
@@ -557,7 +631,10 @@ pub(super) fn prepare(
     let mut names = Vec::with_capacity(uploads.len());
     let mut links = HashMap::new();
     for (u, format) in uploads.iter().zip(&formats) {
-        let base = asset_name(&u.filename, *format);
+        let base = match format {
+            Some(format) => asset_name(&u.filename, *format),
+            None => raw_asset_name(&u.filename),
+        };
         let (stem, ext) = base.rsplit_once('.').unwrap();
         let name = (1..)
             .map(|n| {

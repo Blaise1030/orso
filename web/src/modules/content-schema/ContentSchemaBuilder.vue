@@ -12,7 +12,11 @@ import {
   type FieldAuthoring,
 } from "./model";
 import FieldSchemaEditor from "./FieldSchemaEditor.vue";
+import PreviewLinkBuilder from "./PreviewLinkBuilder.vue";
 import ViewSchemaEditor from "./ViewSchemaEditor.vue";
+
+const KINDS = ["markdown", "mdx", "json", "yaml", "toml", "datagrid", "code", "raw"];
+const FORMATS = ["", "yaml-frontmatter", "json-frontmatter", "toml-frontmatter", "yaml", "json", "toml", "datagrid", "code", "raw"];
 
 const props = defineProps<{
   content: ContentNode[];
@@ -132,6 +136,56 @@ function removeComponent(name: string) {
 function nodeType(n: ContentNode) {
   return n.type ?? "collection";
 }
+
+function filenameTemplate(node: ContentNode): string {
+  if (typeof node.filename === "string") return node.filename;
+  return node.filename?.template ?? "";
+}
+
+function filenameField(node: ContentNode): string {
+  if (typeof node.filename === "string" || !node.filename) return "hidden";
+  const field = node.filename.field;
+  return field === true ? "always" : field === "create" ? "create" : "hidden";
+}
+
+function setFilename(template: string, field: string) {
+  const trimmed = template.trim();
+  if (!trimmed) {
+    patchSelected({ filename: undefined });
+    return;
+  }
+  const visibility = field === "always" ? true : field === "create" ? "create" : false;
+  patchSelected({ filename: visibility === false ? trimmed : { template: trimmed, field: visibility } });
+}
+
+function opsOf(node: ContentNode) {
+  const file = nodeType(node) === "file";
+  return {
+    create: node.operations?.create ?? true,
+    rename: node.operations?.rename ?? !file,
+    delete: node.operations?.delete ?? true,
+  };
+}
+
+function setOp(node: ContentNode, key: "create" | "rename" | "delete", value: boolean) {
+  patchSelected({ operations: { ...opsOf(node), [key]: value } });
+}
+
+function delimiterOpen(node: ContentNode): string {
+  if (typeof node.delimiters === "string") return node.delimiters;
+  return node.delimiters?.[0] ?? "";
+}
+
+function delimiterClose(node: ContentNode): string {
+  if (typeof node.delimiters === "string") return node.delimiters;
+  return node.delimiters?.[1] ?? "";
+}
+
+function setDelimiters(open: string, close: string) {
+  if (!open && !close) patchSelected({ delimiters: undefined });
+  else if (open === close) patchSelected({ delimiters: open });
+  else patchSelected({ delimiters: [open, close] });
+}
 </script>
 
 <template>
@@ -212,12 +266,84 @@ function nodeType(n: ContentNode) {
             <UFormField v-if="nodeType(selectedNode) === 'collection'" label="Pattern" size="sm">
               <UInput :model-value="selectedNode.pattern ?? ''" @update:model-value="patchSelected({ pattern: String($event) || undefined })" />
             </UFormField>
+            <UFormField v-if="nodeType(selectedNode) === 'collection'" label="Subfolders" size="sm">
+              <UCheckbox
+                :model-value="!!selectedNode.subfolders"
+                label="Allow nested folders"
+                data-testid="schema-subfolders"
+                @update:model-value="patchSelected({ subfolders: $event ? true : undefined })"
+              />
+            </UFormField>
+            <UFormField label="Exclude (one path per line)" size="sm">
+              <UTextarea
+                :model-value="(selectedNode.exclude ?? []).join('\n')"
+                :rows="2"
+                data-testid="schema-exclude"
+                @update:model-value="patchSelected({ exclude: String($event).split('\n').map(s => s.trim()).filter(Boolean) })"
+              />
+            </UFormField>
             <UFormField label="Kind" size="sm">
               <USelect
                 :model-value="selectedNode.kind ?? 'markdown'"
-                :items="['markdown', 'mdx', 'json', 'yaml'].map(v => ({ label: v, value: v }))"
+                :items="KINDS.map(v => ({ label: v, value: v }))"
                 class="w-full"
+                data-testid="schema-kind"
                 @update:model-value="patchSelected({ kind: String($event) })"
+              />
+            </UFormField>
+            <UFormField label="Format" size="sm">
+              <USelect
+                :model-value="selectedNode.format ?? ''"
+                :items="FORMATS.map(v => ({ label: v || '(from kind)', value: v }))"
+                class="w-full"
+                data-testid="schema-format"
+                @update:model-value="patchSelected({ format: String($event) || undefined })"
+              />
+            </UFormField>
+            <div class="grid grid-cols-2 gap-2">
+              <UFormField label="Opening delimiter" size="sm">
+                <UInput :model-value="delimiterOpen(selectedNode)" placeholder="---" @update:model-value="setDelimiters(String($event), delimiterClose(selectedNode))" />
+              </UFormField>
+              <UFormField label="Closing delimiter" size="sm">
+                <UInput :model-value="delimiterClose(selectedNode)" placeholder="---" @update:model-value="setDelimiters(delimiterOpen(selectedNode), String($event))" />
+              </UFormField>
+            </div>
+            <UFormField v-if="nodeType(selectedNode) === 'file'" label="List" size="sm">
+              <UCheckbox
+                :model-value="!!selectedNode.list || selectedNode.format === 'datagrid'"
+                label="This file is a list of entries"
+                data-testid="schema-list"
+                :disabled="selectedNode.format === 'datagrid'"
+                @update:model-value="patchSelected({ list: $event ? true : undefined })"
+              />
+            </UFormField>
+            <UFormField label="Filename template" size="sm">
+              <UInput
+                :model-value="filenameTemplate(selectedNode)"
+                placeholder="{year}-{primary}.md"
+                data-testid="schema-filename"
+                @update:model-value="setFilename(String($event), filenameField(selectedNode))"
+              />
+            </UFormField>
+            <UFormField label="Show the file name" size="sm">
+              <USelect
+                :model-value="filenameField(selectedNode)"
+                :items="[{ label: 'Hidden', value: 'hidden' }, { label: 'While creating', value: 'create' }, { label: 'Always', value: 'always' }]"
+                class="w-full"
+                data-testid="schema-filename-field"
+                @update:model-value="setFilename(filenameTemplate(selectedNode), String($event))"
+              />
+            </UFormField>
+            <div class="flex flex-wrap gap-3 text-sm">
+              <UCheckbox :model-value="opsOf(selectedNode).create" label="Create" @update:model-value="setOp(selectedNode, 'create', !!$event)" />
+              <UCheckbox :model-value="opsOf(selectedNode).rename" label="Rename" @update:model-value="setOp(selectedNode, 'rename', !!$event)" />
+              <UCheckbox :model-value="opsOf(selectedNode).delete" label="Delete" @update:model-value="setOp(selectedNode, 'delete', !!$event)" />
+            </div>
+            <UFormField label="Preview link" size="sm">
+              <PreviewLinkBuilder
+                :model-value="selectedNode.preview"
+                :fields="fieldNames(selectedNode)"
+                @update:model-value="patchSelected({ preview: $event })"
               />
             </UFormField>
             <p class="text-sm font-medium">Fields</p>

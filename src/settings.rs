@@ -126,6 +126,36 @@ pub struct ContentNode {
     pub view: Option<ContentView>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content: Option<Vec<ContentNode>>,
+    /// Template string, or `{ template, field }`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filename: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exclude: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subfolders: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub format: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delimiters: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub list: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub operations: Option<ContentOperations>,
+    /// Site-path template for Open preview, for example `/blog/{slug}/`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preview: Option<String>,
+}
+
+/// Per-entry create / rename / delete switches. Missing keys use the type's default.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContentOperations {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub create: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rename: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delete: Option<bool>,
 }
 
 fn is_default_collection_type(t: &str) -> bool {
@@ -168,6 +198,13 @@ pub struct ProjectSettings {
     /// Reusable field definitions referenced by `component` on fields.
     #[serde(default, skip_serializing_if = "Map::is_empty")]
     pub components: Map<String, Value>,
+    /// When true, saves keep keys the schema does not define. Omitted means true.
+    #[serde(default = "content_merge_default")]
+    pub content_merge: bool,
+}
+
+fn content_merge_default() -> bool {
+    true
 }
 
 impl ProjectSettings {
@@ -181,6 +218,7 @@ impl ProjectSettings {
             pr_labels: default_pr_labels(),
             content: Vec::new(),
             components: Map::new(),
+            content_merge: content_merge_default(),
         }
     }
 
@@ -361,6 +399,7 @@ pub fn validate(project: &Path, raw: &Map<String, Value>) -> Result<ProjectSetti
 
     let components = components_of(raw, &mut errors);
     let content = content_of(raw, &components, &mut errors);
+    let content_merge = content_merge_of(raw, &mut errors);
 
     if !errors.is_empty() {
         return Err(errors);
@@ -374,10 +413,42 @@ pub fn validate(project: &Path, raw: &Map<String, Value>) -> Result<ProjectSetti
         pr_labels: pr_labels_of(raw),
         content,
         components,
+        content_merge,
     })
 }
 
-const CONTENT_KINDS: &[&str] = &["markdown", "mdx", "json", "yaml"];
+fn content_merge_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> bool {
+    let direct = raw.get("contentMerge");
+    let nested = raw
+        .get("settings")
+        .and_then(Value::as_object)
+        .and_then(|s| s.get("content"))
+        .and_then(Value::as_object)
+        .and_then(|c| c.get("merge"));
+    match (direct, nested) {
+        (None, None) => true,
+        (Some(Value::Bool(value)), None) | (None, Some(Value::Bool(value))) => *value,
+        (Some(Value::Bool(a)), Some(Value::Bool(b))) if a == b => *a,
+        (Some(Value::Bool(_)), Some(Value::Bool(_))) => {
+            errors.insert(
+                "contentMerge".into(),
+                "contentMerge and settings.content.merge disagree".into(),
+            );
+            true
+        }
+        _ => {
+            errors.insert(
+                "contentMerge".into(),
+                "must be a boolean (or settings.content.merge)".into(),
+            );
+            true
+        }
+    }
+}
+
+const CONTENT_KINDS: &[&str] = &[
+    "markdown", "mdx", "json", "yaml", "toml", "datagrid", "code", "raw",
+];
 const CONTENT_NODE_TYPES: &[&str] = &["group", "collection", "file"];
 
 fn components_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> Map<String, Value> {
@@ -517,41 +588,9 @@ fn parse_content_nodes(
                 return Vec::new();
             }
         }
-        if let Some(pattern) = obj.get("pattern").and_then(Value::as_str) {
-            let kind = kind.unwrap_or_else(|| {
-                if pattern.ends_with(".mdx") {
-                    "mdx"
-                } else if pattern.ends_with(".json") {
-                    "json"
-                } else if pattern.ends_with(".yml") || pattern.ends_with(".yaml") {
-                    "yaml"
-                } else {
-                    "markdown"
-                }
-            });
-            let ok = match kind {
-                "json" => {
-                    pattern == "*.json" || (!pattern.contains('*') && pattern.ends_with(".json"))
-                }
-                "markdown" => pattern == "*.md",
-                "mdx" => pattern == "*.mdx",
-                "yaml" => {
-                    pattern == "*.yml"
-                        || pattern == "*.yaml"
-                        || (!pattern.contains('*')
-                            && (pattern.ends_with(".yml") || pattern.ends_with(".yaml")))
-                }
-                _ => false,
-            };
-            if !ok {
-                errors.insert(
-                    "content".into(),
-                    format!(
-                        "{name:?} pattern {pattern:?} is not supported for kind {kind:?} (use *.md, *.mdx, *.json, *.yml, or *.yaml)"
-                    ),
-                );
-                return Vec::new();
-            }
+        if let Err(message) = node_extras(&name, node_type, obj, kind) {
+            errors.insert("content".into(), message);
+            return Vec::new();
         }
         if let Some(fields) = obj.get("fields") {
             if let Err(msg) = validate_fields_array(&name, fields, components, &mut Vec::new()) {
@@ -568,6 +607,92 @@ fn parse_content_nodes(
         }
     }
     out
+}
+
+fn node_extras(
+    name: &str,
+    node_type: &str,
+    obj: &Map<String, Value>,
+    kind: Option<&str>,
+) -> Result<(), String> {
+    let subfolders = match obj.get("subfolders") {
+        None => false,
+        Some(Value::Bool(value)) => *value,
+        Some(_) => return Err(format!("{name:?} subfolders must be a boolean")),
+    };
+    let format = match obj.get("format") {
+        None => None,
+        Some(Value::String(value)) => Some(value.as_str()),
+        Some(_) => return Err(format!("{name:?} format must be a string")),
+    };
+    let effective = if let Some(format) = format {
+        Some(crate::content::shape::kind_for_format(format, kind).map_err(|message| {
+            format!("{name:?} {message}")
+        })?)
+    } else {
+        kind.map(str::to_string)
+    };
+    if let Some(pattern) = obj.get("pattern").and_then(Value::as_str) {
+        let kind = effective
+            .clone()
+            .unwrap_or_else(|| crate::content::shape::infer_kind(pattern));
+        if !crate::content::shape::pattern_ok(&kind, pattern, subfolders) {
+            return Err(format!(
+                "{name:?} pattern {pattern:?} is not supported for kind {kind:?}"
+            ));
+        }
+    }
+    if let Some(filename) = obj.get("filename") {
+        crate::content::shape::filename_spec(filename)
+            .map_err(|message| format!("{name:?} {message}"))?;
+    }
+    match obj.get("exclude") {
+        None => {}
+        Some(Value::Array(items))
+            if items.iter().all(|item| {
+                item.as_str()
+                    .is_some_and(|s| !s.is_empty() && !s.contains('\0') && !s.contains(".."))
+            }) => {}
+        Some(_) => return Err(format!("{name:?} exclude must be a list of file names")),
+    }
+    crate::content::shape::delimiters_of(obj.get("delimiters"))
+        .map_err(|message| format!("{name:?} {message}"))?;
+    let list = match obj.get("list") {
+        None => false,
+        Some(Value::Bool(value)) => *value,
+        Some(_) => return Err(format!("{name:?} list must be a boolean")),
+    };
+    if list || format == Some("datagrid") {
+        let kind = effective.as_deref().unwrap_or(kind.unwrap_or(""));
+        if !crate::content::shape::list_format_ok(kind, format) {
+            return Err(format!(
+                "{name:?} list is only supported for JSON, YAML, and datagrid files"
+            ));
+        }
+    }
+    match obj.get("operations") {
+        None => {}
+        Some(Value::Object(ops)) => {
+            for key in ["create", "rename", "delete"] {
+                if let Some(value) = ops.get(key) {
+                    if !value.is_boolean() {
+                        return Err(format!("{name:?} operations.{key} must be a boolean"));
+                    }
+                }
+            }
+        }
+        Some(_) => return Err(format!("{name:?} operations must be an object")),
+    }
+    match obj.get("preview") {
+        None => {}
+        Some(Value::String(value))
+            if !value.is_empty() && !value.contains('\n') && !value.contains("..") => {}
+        Some(_) => return Err(format!(
+            "{name:?} preview must be a site path template"
+        )),
+    }
+    let _ = node_type;
+    Ok(())
 }
 
 fn validate_fields_array(
@@ -622,6 +747,19 @@ fn validate_fields_array(
         }
         if let Some(nested) = f.get("fields") {
             validate_fields_array(owner, nested, components, stack)?;
+        }
+        if let Some(blocks) = f.get("blocks").and_then(Value::as_array) {
+            for block in blocks {
+                let Some(block) = block.as_object() else {
+                    return Err(format!("{owner:?} blocks must be objects"));
+                };
+                if block.get("name").and_then(Value::as_str).filter(|s| !s.is_empty()).is_none() {
+                    return Err(format!("{owner:?} each block needs a name"));
+                }
+                if let Some(nested) = block.get("fields") {
+                    validate_fields_array(owner, nested, components, stack)?;
+                }
+            }
         }
     }
     Ok(())
@@ -1355,6 +1493,37 @@ mod tests {
     }
 
     #[test]
+    fn content_allows_globstar_when_subfolders() {
+        let raw = serde_json::json!({
+            "content": [{
+                "name": "posts",
+                "path": "src/content/posts",
+                "pattern": "**/*.md",
+                "kind": "markdown",
+                "subfolders": true,
+                "filename": "{year}-{primary}.md",
+                "preview": "/blog/{slug}/",
+                "exclude": ["README.md"]
+            }]
+        });
+        let Value::Object(map) = raw else { panic!() };
+        let tmp = tempfile::tempdir().unwrap();
+        write_astro(tmp.path(), "astro.config.mjs");
+        let settings = validate(tmp.path(), &map).unwrap();
+        assert!(settings.content[0].subfolders == Some(true));
+        assert_eq!(settings.content_merge, true);
+    }
+
+    #[test]
+    fn content_merge_false_is_read() {
+        let raw = serde_json::json!({ "contentMerge": false });
+        let Value::Object(map) = raw else { panic!() };
+        let tmp = tempfile::tempdir().unwrap();
+        write_astro(tmp.path(), "astro.config.mjs");
+        let settings = validate(tmp.path(), &map).unwrap();
+        assert!(!settings.content_merge);
+    }
+
     fn content_rejects_globstar_pattern() {
         let raw = serde_json::json!({
             "content": [{
@@ -1579,6 +1748,7 @@ mod tests {
             "prLabels",
             "content",
             "components",
+            "contentMerge",
         ] {
             assert!(
                 schema["properties"].get(key).is_some(),

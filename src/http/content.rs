@@ -69,6 +69,8 @@ struct CreateBody {
     branch: String,
     fields: Map<String, Value>,
     #[serde(default)]
+    items: Option<Vec<Value>>,
+    #[serde(default)]
     body: Option<String>,
     #[serde(default)]
     unset: Vec<String>,
@@ -83,6 +85,8 @@ struct UpdateBody {
     branch: String,
     hash: String,
     fields: Map<String, Value>,
+    #[serde(default)]
+    items: Option<Vec<Value>>,
     #[serde(default)]
     body: Option<String>,
     #[serde(default)]
@@ -197,6 +201,7 @@ pub async fn create(
         branch: b.branch,
         target: SaveTarget::Create { slug: b.slug },
         fields: b.fields,
+        items: b.items,
         body: b.body,
         unset: b.unset,
         images,
@@ -223,6 +228,7 @@ pub async fn update(
             hash: b.hash,
         },
         fields: b.fields,
+        items: b.items,
         body: b.body,
         unset: b.unset,
         images,
@@ -261,6 +267,24 @@ pub async fn preview_path(
     let b: EntryRef = parse(&body, "project, collection, id")?;
     let root = project_dir(&state, &b.project).await?;
     let entry = catalog::read_entry(&root, &b.collection, &b.id).await?;
+    let collection = catalog::collection(&root, &b.collection).await?;
+    if let Some(template) = collection.preview.as_deref() {
+        let fields = entry.fields.as_object().cloned().unwrap_or_default();
+        let primary = collection
+            .view
+            .as_ref()
+            .and_then(|view| view.get("primary"))
+            .and_then(|value| value.as_str());
+        let path = crate::content::shape::preview_link(
+            template,
+            &entry.id,
+            primary,
+            &fields,
+            std::time::SystemTime::now(),
+        )
+        .map_err(ApiError::badreq)?;
+        return Ok(Json(json!({ "path": path })));
+    }
     let endpoint = state
         .content_endpoint(&b.project)
         .await?

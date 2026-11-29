@@ -850,7 +850,7 @@ async fn unknown_field_type_stays_editable() {
     write(&root.join("astro.config.mjs"), "export default {}");
     write(
         &root.join("orso.json"),
-        r#"{"content":[{"name":"posts","path":"src/content/posts","pattern":"*.md","kind":"markdown","fields":[{"name":"title","type":"string"},{"name":"weird","type":"uuid"}]}]}"#,
+        r#"{"content":[{"name":"posts","path":"src/content/posts","pattern":"*.md","kind":"markdown","fields":[{"name":"title","type":"string"},{"name":"weird","type":"widget"}]}]}"#,
     );
     git_init(root);
     let c = &list_collections(root).await.unwrap()[0];

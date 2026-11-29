@@ -92,6 +92,8 @@ Rules orso checks when it saves:
 
 ## Edit the structure in Settings
 
-You do not have to write this JSON by hand. Open **Settings** for the project and use the **Content** section: add collections, files and groups, edit their fields and list view, and manage reusable definitions on the **Components** tab. Saving writes `content` and `components` back to `orso.json`, and the Content tab reloads.
+You do not have to write this JSON by hand. Open **Settings** for the project and use the **Content** section: add collections, files and groups, edit their fields and list view, and manage reusable definitions on the **Components** tab. The same form sets the filename template, exclude list, subfolders, format, frontmatter delimiters, list mode, create/rename/delete, and a preview link such as `/blog/{slug}/`. Saving writes `content` and `components` back to `orso.json`, and the Content tab reloads.
+
+**Keep fields that are not in the schema** (on by default) leaves extra keys in the file when you save. Turn it off to rewrite each entry from the schema only.
 
 If you do edit `orso.json` by hand, keep the `$schema` line shown above. `orso init` writes it and puts the schema at `schemas/orso.schema.json`, so editors such as VS Code complete field names and flag bad values (an unknown `kind`, a group with a path, a field with both `type` and `component`) while you type. The daemon still checks the rules a schema cannot express, such as duplicate names and component circles, and reports them when the file is saved.

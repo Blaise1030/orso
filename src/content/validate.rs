@@ -21,6 +21,24 @@ pub fn validate_fields(schema: &Value, fields: &Map<String, Value>) -> Result<()
                     "message": format!("expected {}", desc.get("type").and_then(Value::as_str).unwrap_or("value"))
                 }));
             }
+            Some(Value::String(text)) => {
+                if let Some(pattern) = desc.get("pattern").and_then(Value::as_str) {
+                    match regex::Regex::new(pattern) {
+                        Ok(re) if !re.is_match(text) => {
+                            let message = desc
+                                .get("patternMessage")
+                                .and_then(Value::as_str)
+                                .unwrap_or("does not match the pattern");
+                            issues.push(json!({ "path": [name], "message": message }));
+                        }
+                        Err(_) => issues.push(json!({
+                            "path": [name],
+                            "message": "pattern is not a valid regular expression"
+                        })),
+                        _ => {}
+                    }
+                }
+            }
             _ => {}
         }
     }
@@ -39,7 +57,9 @@ fn type_ok(desc: &Value, value: &Value) -> bool {
         return true;
     };
     match t {
-        "string" | "date" | "image" | "literal" | "enum" | "reference" => value.is_string(),
+        "string" | "date" | "image" | "literal" | "enum" | "reference" | "code" | "uuid" | "file" => {
+            value.is_string()
+        }
         "number" => value.is_number(),
         "boolean" => value.is_boolean(),
         "array" => value.is_array(),

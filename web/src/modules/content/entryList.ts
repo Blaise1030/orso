@@ -120,9 +120,12 @@ export function entryActions(ctx: {
   singleton: boolean;
   path?: string;
   dirty: boolean;
+  /** Omitted means delete is offered. */
+  allowDelete?: boolean;
   handlers: EntryActionHandlers;
 }): EntryAction[] {
   const { singleton, path, dirty, handlers } = ctx;
+  const allowDelete = ctx.allowDelete !== false;
   const blocked = dirty ? PENDING : null;
   const actions: EntryAction[] = [
     { id: "open", label: "Open", icon: FileText, run: handlers.open },
@@ -130,7 +133,7 @@ export function entryActions(ctx: {
     { id: "copy-link", label: "Copy link", icon: Link, run: handlers.copyLink },
   ];
   if (path) actions.push({ id: "copy-path", label: "Copy file path", icon: Copy, run: handlers.copyPath });
-  if (!singleton) actions.push(
+  if (!singleton && allowDelete) actions.push(
     "separator",
     { id: "delete", label: "Delete", icon: Trash2, destructive: true, disabled: dirty, hint: blocked, run: handlers.remove },
   );

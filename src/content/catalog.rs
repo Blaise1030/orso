@@ -1,6 +1,9 @@
 //! Project-scoped read-only content inventory. Collection metadata comes from
 //! `orso.json` `content` when set, otherwise `.astro/orso-content.json`.
-use crate::settings::{flatten_content, ContentCollectionConfig, ContentNode, ProjectSettings};
+use crate::settings::{
+    flatten_content, ContentCollectionConfig, ContentNode, ContentOperations, ProjectSettings,
+};
+use super::shape;
 use crate::{error::ApiError, fs};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -50,9 +53,69 @@ pub struct ContentCollection {
     /// List-view config from `orso.json` (or absent for manifest collections).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view: Option<Value>,
+    /// Filename template from `orso.json`, when set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filename: Option<Value>,
+    /// Site-path template for Open preview.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preview: Option<String>,
+    /// Resolved create/rename/delete switches. Omitted when every action is allowed.
+    #[serde(default, skip_serializing_if = "ops_are_open")]
+    pub operations: ContentOps,
+    /// The document is a top-level array of the field schema.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub list: bool,
+    /// Nested files are entries. Ids may contain `/`.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub subfolders: bool,
+    #[serde(default, skip_serializing)]
+    pub exclude: Vec<String>,
+    /// Pages-style format, when set (`json-frontmatter`, `datagrid`, …).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub format: Option<String>,
+    #[serde(default, skip_serializing)]
+    pub delimiters: Option<(String, String)>,
     /// True when this collection was defined in `orso.json` `content`.
     #[serde(default, skip_serializing)]
     pub from_settings: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
+fn ops_are_open(ops: &ContentOps) -> bool {
+    ops.create && ops.rename && ops.delete
+}
+
+/// Create, rename, and delete as the editor should offer them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContentOps {
+    pub create: bool,
+    pub rename: bool,
+    pub delete: bool,
+}
+
+impl Default for ContentOps {
+    fn default() -> Self {
+        Self {
+            create: true,
+            rename: true,
+            delete: true,
+        }
+    }
+}
+
+impl ContentOps {
+    fn resolve(node_type: &str, ops: Option<&ContentOperations>) -> Self {
+        let file = node_type == "file";
+        Self {
+            create: ops.and_then(|o| o.create).unwrap_or(true),
+            rename: ops.and_then(|o| o.rename).unwrap_or(!file),
+            delete: ops.and_then(|o| o.delete).unwrap_or(true),
+        }
+    }
 }
 #[derive(Debug, Clone, Serialize)]
 pub struct ContentEntrySummary {
@@ -120,22 +183,13 @@ pub(crate) fn supported(c: &ContentCollection) -> bool {
         && !path
             .components()
             .any(|v| matches!(v, std::path::Component::ParentDir))
-        && match (c.kind.as_str(), pattern) {
-            ("json", p) => p == "*.json" || (!p.contains('*') && p.ends_with(".json")),
-            ("markdown", p) => p == "*.md",
-            ("mdx", p) => p == "*.mdx",
-            ("yaml", p) => {
-                p == "*.yml"
-                    || p == "*.yaml"
-                    || (!p.contains('*') && (p.ends_with(".yml") || p.ends_with(".yaml")))
-            }
-            _ => false,
-        }
+        && shape::pattern_ok(&c.kind, pattern, c.subfolders)
 }
 
 const KNOWN_FIELD_TYPES: &[&str] = &[
     "string", "boolean", "number", "date", "literal", "enum", "array", "object", "union",
-    "reference", "image", "select", "text", "rich-text", "unsupported",
+    "reference", "image", "select", "text", "rich-text", "unsupported", "block", "code", "file",
+    "uuid",
 ];
 
 /// Flat `[{name,type,...}]` from `orso.json` → FieldDescriptor object tree for the editor.
@@ -207,6 +261,10 @@ fn field_authoring_to_descriptor_inner(
     let raw_type = obj.get("type").and_then(Value::as_str).unwrap_or("string");
     let required = obj.get("required").and_then(Value::as_bool).unwrap_or(true);
 
+    if raw_type == "block" {
+        return block_descriptor(obj, components, stack, required);
+    }
+
     if !KNOWN_FIELD_TYPES.contains(&raw_type) {
         // Keep the collection editable; the entry form shows this field read-only.
         return Ok(json!({
@@ -225,9 +283,7 @@ fn field_authoring_to_descriptor_inner(
     let mut desc = Map::new();
     desc.insert("type".into(), Value::String(mapped.into()));
     desc.insert("required".into(), Value::Bool(required));
-    if let Some(label) = obj.get("label") {
-        desc.insert("label".into(), label.clone());
-    }
+    copy_field_meta(obj, &mut desc);
     if let Some(values) = obj.get("values") {
         desc.insert("values".into(), values.clone());
     }
@@ -255,25 +311,80 @@ fn field_authoring_to_descriptor_inner(
     Ok(Value::Object(desc))
 }
 
-fn default_pattern(kind: &str) -> &'static str {
-    match kind {
-        "mdx" => "*.mdx",
-        "json" => "*.json",
-        "yaml" => "*.yml",
-        _ => "*.md",
+fn copy_field_meta(obj: &Map<String, Value>, desc: &mut Map<String, Value>) {
+    if let Some(label) = obj.get("label") {
+        if !label.is_null() {
+            desc.insert("label".into(), label.clone());
+        }
+    }
+    if let Some(description) = obj.get("description").and_then(Value::as_str) {
+        desc.insert("description".into(), Value::String(description.to_string()));
+    }
+    match obj.get("pattern") {
+        Some(Value::String(pattern)) => {
+            desc.insert("pattern".into(), Value::String(pattern.clone()));
+        }
+        Some(Value::Object(pattern)) => {
+            if let Some(regex) = pattern.get("regex") {
+                desc.insert("pattern".into(), regex.clone());
+            }
+            if let Some(message) = pattern.get("message").and_then(Value::as_str) {
+                desc.insert("patternMessage".into(), Value::String(message.to_string()));
+            }
+        }
+        _ => {}
+    }
+    if let Some(language) = obj.get("language").and_then(Value::as_str) {
+        desc.insert("language".into(), Value::String(language.to_string()));
+    }
+    if obj.get("readonly").and_then(Value::as_bool) == Some(true) {
+        desc.insert("readonly".into(), Value::Bool(true));
     }
 }
 
-fn infer_kind(pattern_or_path: &str) -> String {
-    if pattern_or_path.ends_with(".mdx") {
-        "mdx".into()
-    } else if pattern_or_path.ends_with(".json") {
-        "json".into()
-    } else if pattern_or_path.ends_with(".yml") || pattern_or_path.ends_with(".yaml") {
-        "yaml".into()
-    } else {
-        "markdown".into()
+fn block_descriptor(
+    obj: &Map<String, Value>,
+    components: &Map<String, Value>,
+    stack: &mut Vec<String>,
+    required: bool,
+) -> Result<Value, String> {
+    let Some(blocks) = obj.get("blocks").and_then(Value::as_array) else {
+        return Err("block field needs a blocks array".into());
+    };
+    let mut variants = Vec::new();
+    for block in blocks {
+        let Some(block) = block.as_object() else {
+            return Err("block entries must be objects".into());
+        };
+        let name = block
+            .get("name")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| "each block needs a name".to_string())?;
+        let fields = block.get("fields").cloned().unwrap_or_else(|| json!([]));
+        let mut nested = fields_to_descriptor_inner(&fields, components, stack)?;
+        if let Some(props) = nested.get_mut("properties").and_then(Value::as_object_mut) {
+            props.insert(
+                "type".into(),
+                json!({ "type": "literal", "required": true, "values": [name] }),
+            );
+        }
+        variants.push(nested);
     }
+    let mut desc = Map::new();
+    desc.insert("type".into(), Value::String("array".into()));
+    desc.insert("required".into(), Value::Bool(required));
+    copy_field_meta(obj, &mut desc);
+    desc.insert(
+        "items".into(),
+        json!({
+            "type": "union",
+            "required": true,
+            "discriminator": "type",
+            "variants": variants
+        }),
+    );
+    Ok(Value::Object(desc))
 }
 
 fn collection_from_config(
@@ -282,14 +393,18 @@ fn collection_from_config(
     components: &Map<String, Value>,
 ) -> Result<ContentCollection, String> {
     let path = cfg.path.as_deref().unwrap_or("");
-    let kind = cfg.kind.clone().unwrap_or_else(|| {
-        if cfg.node_type == "file" {
-            infer_kind(path)
-        } else {
-            infer_kind(cfg.pattern.as_deref().unwrap_or(""))
-        }
-    });
-    let default_pattern = default_pattern(&kind).to_string();
+    let kind = if let Some(format) = cfg.format.as_deref() {
+        shape::kind_for_format(format, cfg.kind.as_deref())?
+    } else {
+        cfg.kind.clone().unwrap_or_else(|| {
+            if cfg.node_type == "file" {
+                shape::infer_kind(path)
+            } else {
+                shape::infer_kind(cfg.pattern.as_deref().unwrap_or(""))
+            }
+        })
+    };
+    let default_pattern = shape::default_pattern(&kind).to_string();
     let (base_rel, pattern) = if cfg.node_type == "file" {
         let p = Path::new(path);
         let parent = p
@@ -326,6 +441,9 @@ fn collection_from_config(
         .view
         .as_ref()
         .and_then(|v| serde_json::to_value(v).ok());
+    let delimiters = shape::delimiters_of(cfg.delimiters.as_ref())?;
+    let list = cfg.list.unwrap_or(false) || cfg.format.as_deref() == Some("datagrid") || kind == "datagrid";
+    let preview = cfg.preview.clone().filter(|s| !s.is_empty());
     Ok(ContentCollection {
         name: cfg.name.clone(),
         label: cfg.label.clone(),
@@ -336,9 +454,17 @@ fn collection_from_config(
         supported_for_editing: true,
         reason: None,
         hidden: false,
-        has_preview_path: false,
+        has_preview_path: preview.is_some(),
         fields,
         view,
+        filename: cfg.filename.clone(),
+        preview,
+        operations: ContentOps::resolve(&cfg.node_type, cfg.operations.as_ref()),
+        list,
+        subfolders: cfg.subfolders.unwrap_or(false),
+        exclude: cfg.exclude.clone().unwrap_or_default(),
+        format: cfg.format.clone(),
+        delimiters,
         from_settings: true,
     })
 }
@@ -608,9 +734,10 @@ pub fn invalidate_entry_values(project_root: &Path, rel: Option<&str>) {
 fn cached_values(
     project_root: &Path,
     rel: &str,
-    kind: &str,
+    collection: &ContentCollection,
     paths: &[String],
 ) -> Map<String, Value> {
+    let kind = collection.kind.as_str();
     if paths.is_empty() {
         return Map::new();
     }
@@ -633,22 +760,18 @@ fn cached_values(
     let Ok(source) = String::from_utf8(bytes) else {
         return Map::new();
     };
-    let entry = build_entry(
+    let entry = collection.parse_source(
         String::new(),
         String::new(),
         rel.to_string(),
-        kind,
         source,
         String::new(),
     );
-    // Invalid / empty parse → empty values (still list the row).
-    let values = if entry.fields.is_null()
-        || (kind == "json" && entry.fields.as_object().is_none())
-        || (kind == "yaml" && entry.fields.as_object().is_none())
-    {
-        Map::new()
-    } else {
+    // Invalid / empty parse → empty values (still list the row). Arrays (list files) have no columns.
+    let values = if entry.fields.is_object() {
         project_values(&entry.fields, paths)
+    } else {
+        Map::new()
     };
     ENTRY_VALUES
         .lock()
@@ -667,36 +790,61 @@ pub(crate) async fn entries(
     let base = c.loader["base"].as_str().unwrap();
     let pattern = c.loader["pattern"].as_str().unwrap();
     let paths = view_paths(c);
-    let tree = match fs::tree(root, base).await {
-        Ok(v) => v,
-        Err(e) if e.code == crate::error::ErrorCode::Enoent => return Ok(vec![]),
-        Err(e) => return Err(e),
-    };
-    Ok(tree
+    let files = collect_files(root, base, pattern, c.subfolders, &c.exclude).await?;
+    Ok(files
         .into_iter()
-        .filter(|e| {
-            e.kind == fs::EntryKind::File
-                && if let Some(suffix) = pattern.strip_prefix('*') {
-                    e.name.ends_with(suffix)
-                } else {
-                    e.name == pattern
-                }
-        })
-        .map(|e| {
-            let values = cached_values(root, &e.path, &c.kind, &paths);
+        .map(|(id, path)| {
+            let values = cached_values(root, &path, c, &paths);
             ContentEntrySummary {
                 collection: c.name.clone(),
-                id: Path::new(&e.name)
-                    .file_stem()
-                    .unwrap()
-                    .to_string_lossy()
-                    .into_owned(),
-                path: e.path,
+                id,
+                path,
                 kind: c.kind.clone(),
                 values,
             }
         })
         .collect())
+}
+
+async fn collect_files(
+    root: &Path,
+    base: &str,
+    pattern: &str,
+    subfolders: bool,
+    exclude: &[String],
+) -> Result<Vec<(String, String)>, ApiError> {
+    let mut out = Vec::new();
+    let mut stack = vec![base.to_string()];
+    let recursive = subfolders || pattern.starts_with("**/");
+    let mut first = true;
+    while let Some(dir) = stack.pop() {
+        let tree = match fs::tree(root, &dir).await {
+            Ok(v) => v,
+            Err(e) if first && e.code == crate::error::ErrorCode::Enoent => return Ok(vec![]),
+            Err(e) => return Err(e),
+        };
+        first = false;
+        for entry in tree {
+            if entry.kind == fs::EntryKind::Dir {
+                if recursive {
+                    stack.push(entry.path);
+                }
+                continue;
+            }
+            if entry.kind != fs::EntryKind::File {
+                continue;
+            }
+            let rel = entry
+                .path
+                .strip_prefix(base)
+                .unwrap_or(&entry.path)
+                .trim_start_matches('/');
+            if shape::listed(rel, pattern, subfolders, exclude) {
+                out.push((shape::id_of(rel), entry.path));
+            }
+        }
+    }
+    Ok(out)
 }
 pub async fn list_entries(root: &Path, name: &str) -> Result<Vec<ContentEntrySummary>, ApiError> {
     entries(root, &collection(root, name).await?).await
@@ -717,14 +865,7 @@ pub async fn read_entry(
         .content
         .ok_or_else(|| ApiError::badreq("content entry is not UTF-8"))?;
     let branch = current_branch(project_root).await?;
-    Ok(build_entry(
-        e.collection,
-        e.id,
-        e.path,
-        &c.kind,
-        source,
-        branch,
-    ))
+    Ok(c.parse_source(e.collection, e.id, e.path, source, branch))
 }
 /// The checked-out branch name (empty when detached).
 pub(crate) async fn current_branch(project_root: &Path) -> Result<String, ApiError> {
@@ -738,6 +879,33 @@ pub(crate) async fn current_branch(project_root: &Path) -> Result<String, ApiErr
 pub(crate) fn hash(source: &str) -> String {
     format!("{:x}", Sha256::digest(source.as_bytes()))
 }
+impl ContentCollection {
+    /// Parse `source` with this collection's format and delimiters.
+    pub(crate) fn parse_source(
+        &self,
+        collection: String,
+        id: String,
+        path: String,
+        source: String,
+        branch: String,
+    ) -> ContentEntry {
+        let delimiters = self
+            .delimiters
+            .as_ref()
+            .map(|(open, close)| (open.as_str(), close.as_str()));
+        parsed_entry(
+            collection,
+            id,
+            path,
+            &self.kind,
+            self.format.as_deref(),
+            delimiters,
+            source,
+            branch,
+        )
+    }
+}
+
 pub(crate) fn build_entry(
     collection: String,
     id: String,
@@ -746,17 +914,20 @@ pub(crate) fn build_entry(
     source: String,
     branch: String,
 ) -> ContentEntry {
-    let (fields, body) = match kind {
-        "json" => (
-            serde_json::from_str(&source).unwrap_or(Value::Null),
-            String::new(),
-        ),
-        "yaml" => (
-            serde_yaml::from_str(&source).unwrap_or(Value::Null),
-            String::new(),
-        ),
-        _ => parse_frontmatter(&source),
-    };
+    parsed_entry(collection, id, path, kind, None, None, source, branch)
+}
+
+fn parsed_entry(
+    collection: String,
+    id: String,
+    path: String,
+    kind: &str,
+    format: Option<&str>,
+    delimiters: Option<(&str, &str)>,
+    source: String,
+    branch: String,
+) -> ContentEntry {
+    let (fields, body) = shape::parse_document(kind, format, delimiters, &source);
     ContentEntry {
         collection,
         id,
@@ -768,26 +939,4 @@ pub(crate) fn build_entry(
         body,
         branch,
     }
-}
-fn parse_frontmatter(source: &str) -> (Value, String) {
-    let mut offset = 0;
-    let mut lines = source.split_inclusive('\n');
-    let Some(first) = lines.next() else {
-        return (Value::Null, source.into());
-    };
-    if first.trim_end() != "---" {
-        return (Value::Null, source.into());
-    }
-    offset += first.len();
-    let start = offset;
-    for line in lines {
-        if line.trim_end() == "---" {
-            return (
-                serde_yaml::from_str::<Value>(&source[start..offset]).unwrap_or(Value::Null),
-                source[offset + line.len()..].into(),
-            );
-        }
-        offset += line.len();
-    }
-    (Value::Null, source.into())
 }
