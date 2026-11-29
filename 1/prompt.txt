@@ -1,0 +1,13 @@
+The padding from the edge of the screen to the agent theme bottom rail should be px-6 as well
+
+---
+
+The padding from the edge of the screen to the agent theme bottom rail should be px-6 as well
+
+---
+
+Plus button should be outline button
+
+---
+
+Need some padding between the plus button and the agnet panel
