@@ -2,7 +2,5 @@
   "$schema": "./schemas/orso.schema.json",
   "root": "site",
   "installDir": "site",
-  "prLabels": [
-    "mmm"
-  ]
+  "prLabels": []
 }
