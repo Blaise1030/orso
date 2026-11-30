@@ -92,8 +92,8 @@ const legal = defineCollection({
  * Only the text fields are read from a translation (see src/lib/localized.ts); dates,
  * categories and images always come from the English file. The schema is loose on purpose, so
  * a translator's slip in a locked field can't break the build. A collection with no translated
- * files yet isn't defined at all, so the build doesn't warn about empty folders. astro.config.mjs
- * hides them from orso (`orso({ hide })`), so the app doesn't warn about them either.
+ * files yet isn't defined at all, so the build doesn't warn about empty folders. orso.yml lists
+ * only the English folders, so the editor never sees them.
  */
 const folders = translatedLocales.length === 1 ? translatedLocales[0] : `{${translatedLocales.join(",")}}`;
 const translations = (name: string) =>
