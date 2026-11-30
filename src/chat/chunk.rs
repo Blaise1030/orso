@@ -4,9 +4,9 @@
 //! by `type` (snake_case). CMS adds `checkpoint` and `sync_status`; `blocked`
 //! is the reason a commit did not happen, not a boolean.
 
-use std::sync::Arc;
 #[cfg(test)]
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 

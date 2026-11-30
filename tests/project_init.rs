@@ -40,9 +40,11 @@ fn script(body: &'static str) -> DevServerOptions {
 async fn missing_settings_skips_devserver_until_init() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().to_path_buf();
-    let state = AppState::with_options(config(&root), false, script(
-        r#"echo "ready on http://127.0.0.1:$PORT"; sleep 60"#,
-    ));
+    let state = AppState::with_options(
+        config(&root),
+        false,
+        script(r#"echo "ready on http://127.0.0.1:$PORT"; sleep 60"#),
+    );
 
     let info = state.projects.create("Bare").await.unwrap();
     let dir = root.join(&info.id);
@@ -90,9 +92,7 @@ async fn resume_all_skips_projects_without_orso_json() {
     let state = AppState::with_options(
         config(&root),
         false,
-        script(
-            r#"echo "ready on http://127.0.0.1:$PORT"; sleep 60"#,
-        ),
+        script(r#"echo "ready on http://127.0.0.1:$PORT"; sleep 60"#),
     );
     let mut events = state.events.subscribe();
     state.devservers.resume_all().await;
@@ -102,9 +102,7 @@ async fn resume_all_skips_projects_without_orso_json() {
 
     let start = Instant::now();
     while start.elapsed() < Duration::from_millis(400) {
-        if let Ok(Ok(raw)) =
-            tokio::time::timeout(Duration::from_millis(50), events.recv()).await
-        {
+        if let Ok(Ok(raw)) = tokio::time::timeout(Duration::from_millis(50), events.recv()).await {
             let ev: Value = serde_json::from_str(&raw).unwrap();
             if ev["type"] == "devserver.status" && ev["state"] == "ready" {
                 panic!("devserver must not become ready without a settings file: {ev}");
@@ -144,8 +142,8 @@ async fn init_http_writes_orso_yml_and_starts_preview() {
         .await
         .unwrap();
     assert_eq!(res.status(), StatusCode::OK);
-    let body: Value = serde_json::from_slice(&res.into_body().collect().await.unwrap().to_bytes())
-        .unwrap();
+    let body: Value =
+        serde_json::from_slice(&res.into_body().collect().await.unwrap().to_bytes()).unwrap();
     assert_eq!(body["id"], info.id);
     assert!(root.join(&info.id).join("orso.yml").is_file());
     assert_ne!(body["devserver"], "needsSetup");

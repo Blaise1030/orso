@@ -22,7 +22,10 @@ pub fn document_kind(kind: &str) -> bool {
 }
 
 pub fn infer_kind(pattern_or_path: &str) -> String {
-    let name = pattern_or_path.rsplit('/').next().unwrap_or(pattern_or_path);
+    let name = pattern_or_path
+        .rsplit('/')
+        .next()
+        .unwrap_or(pattern_or_path);
     if name.ends_with(".mdx") {
         "mdx".into()
     } else if name.ends_with(".json") {
@@ -81,7 +84,10 @@ pub fn list_format_ok(kind: &str, format: Option<&str>) -> bool {
 }
 
 pub fn pattern_ok(kind: &str, pattern: &str, subfolders: bool) -> bool {
-    if pattern.is_empty() || pattern.contains('\0') || pattern.contains("..") || pattern.contains('\\')
+    if pattern.is_empty()
+        || pattern.contains('\0')
+        || pattern.contains("..")
+        || pattern.contains('\\')
     {
         return false;
     }
@@ -226,11 +232,7 @@ pub fn filename_spec(value: &Value) -> Result<FilenameSpec, String> {
                 None | Some(Value::Bool(false)) => FilenameVisibility::Hidden,
                 Some(Value::Bool(true)) => FilenameVisibility::Always,
                 Some(Value::String(s)) if s == "create" => FilenameVisibility::Create,
-                Some(_) => {
-                    return Err(
-                        "filename.field must be false, true, or \"create\"".into(),
-                    )
-                }
+                Some(_) => return Err("filename.field must be false, true, or \"create\"".into()),
             };
             Ok(FilenameSpec {
                 template: template.to_string(),
@@ -535,7 +537,7 @@ pub fn render_document(
             if !body.is_empty() {
                 return Err("TOML entries have no body".into());
             }
-            let value = json_to_toml(fields).map_err(|e| e)?;
+            let value = json_to_toml(fields)?;
             toml::to_string(&value).map_err(|e| e.to_string())
         }
         "datagrid" => {
@@ -661,7 +663,10 @@ fn parse_csv(source: &str) -> Vec<Value> {
                 if key.is_empty() {
                     continue;
                 }
-                map.insert(key.clone(), Value::String(row.get(i).cloned().unwrap_or_default()));
+                map.insert(
+                    key.clone(),
+                    Value::String(row.get(i).cloned().unwrap_or_default()),
+                );
             }
             Value::Object(map)
         })
@@ -720,7 +725,10 @@ fn write_csv(rows: &[Value]) -> String {
         }
     }
     let mut out = String::new();
-    push_csv_row(&mut out, &headers.iter().map(|h| h.as_str()).collect::<Vec<_>>());
+    push_csv_row(
+        &mut out,
+        &headers.iter().map(|h| h.as_str()).collect::<Vec<_>>(),
+    );
     for row in rows {
         let map = row.as_object();
         let cells: Vec<String> = headers
@@ -874,8 +882,7 @@ mod tests {
     #[test]
     fn frontmatter_delimiters_and_csv_round_trip() {
         let source = "+++\ntitle: Hi\n+++\nBody\n";
-        let (fields, body) =
-            parse_document("markdown", None, Some(("+++", "+++")), source);
+        let (fields, body) = parse_document("markdown", None, Some(("+++", "+++")), source);
         assert_eq!(fields["title"], "Hi");
         assert_eq!(body, "Body\n");
         let csv = "title,note\nHello,\"a, b\"\n";
@@ -897,8 +904,8 @@ mod tests {
 
     #[test]
     fn toml_object_round_trips() {
-        let rendered = render_document("toml", None, None, &json!({"title": "Hi", "n": 2}), "")
-            .unwrap();
+        let rendered =
+            render_document("toml", None, None, &json!({"title": "Hi", "n": 2}), "").unwrap();
         let parsed = parse_document("toml", None, None, &rendered).0;
         assert_eq!(parsed["title"], "Hi");
         assert_eq!(parsed["n"], 2);

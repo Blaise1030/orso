@@ -176,7 +176,10 @@ pub(super) fn entry_path(c: &catalog::ContentCollection, id: &str) -> Result<Str
     if nested && !c.subfolders && !pattern.starts_with("**/") {
         return Err(unsafe_path("content path escapes the collection"));
     }
-    if id.split('/').any(|part| part.is_empty() || part == "." || part == "..") {
+    if id
+        .split('/')
+        .any(|part| part.is_empty() || part == "." || part == "..")
+    {
         return Err(unsafe_path("content path escapes the collection"));
     }
     let name = if !ext.is_empty() {
@@ -313,6 +316,7 @@ pub(crate) fn write_atomic(target: &Path, bytes: &[u8], mode: u32) -> Result<(),
 }
 
 /// Merge, validate, and render without `/__orso` for `orso.json`-backed collections.
+#[allow(clippy::too_many_arguments)]
 fn save_local(
     c: &catalog::ContentCollection,
     target: &Path,
@@ -407,7 +411,11 @@ fn save_local(
     Ok((Some(old), mode, source))
 }
 
-fn render_value(c: &catalog::ContentCollection, fields: &Value, body: &str) -> Result<String, ApiError> {
+fn render_value(
+    c: &catalog::ContentCollection,
+    fields: &Value,
+    body: &str,
+) -> Result<String, ApiError> {
     let delimiters = c
         .delimiters
         .as_ref()
@@ -533,7 +541,9 @@ pub async fn save_entry(state: &AppState, request: SaveEntry) -> Result<SavedEnt
                 if !super::shape::valid_rel_id(id, true)
                     && (id.is_empty()
                         || id.contains(['\\', '\0'])
-                        || id.split('/').any(|part| part.is_empty() || part.starts_with('.')))
+                        || id
+                            .split('/')
+                            .any(|part| part.is_empty() || part.starts_with('.')))
                 {
                     return Err(invalid_slug("invalid entry id"));
                 }

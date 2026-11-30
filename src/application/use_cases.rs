@@ -49,8 +49,9 @@ mod tests {
         fn project_dir<'a>(
             &'a self,
             id: &'a ProjectId,
-        ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<PathBuf, ApiError>> + Send + 'a>>
-        {
+        ) -> std::pin::Pin<
+            Box<dyn std::future::Future<Output = Result<PathBuf, ApiError>> + Send + 'a>,
+        > {
             let id = id.as_str().to_owned();
             Box::pin(async move {
                 if id == "known" {
@@ -67,14 +68,16 @@ mod tests {
         fn changed_paths<'a>(
             &'a self,
             _dir: &'a Path,
-        ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Vec<String>, ApiError>> + Send + 'a>>
-        {
+        ) -> std::pin::Pin<
+            Box<dyn std::future::Future<Output = Result<Vec<String>, ApiError>> + Send + 'a>,
+        > {
             Box::pin(async { Ok(vec!["src/index.astro".to_string()]) })
         }
         fn head<'a>(
             &'a self,
             _dir: &'a Path,
-        ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Option<String>> + Send + 'a>> {
+        ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Option<String>> + Send + 'a>>
+        {
             Box::pin(async { Some("abc123".to_string()) })
         }
     }
@@ -89,7 +92,9 @@ mod tests {
     #[tokio::test]
     async fn unknown_project_is_enoent() {
         let id = ProjectId::parse("nope").unwrap();
-        let err = changed_paths(&FakeGit, &FakeProjects, &id).await.unwrap_err();
+        let err = changed_paths(&FakeGit, &FakeProjects, &id)
+            .await
+            .unwrap_err();
         assert_eq!(err.code.as_str(), "ENOENT");
     }
 }

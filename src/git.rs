@@ -586,7 +586,10 @@ pub async fn branch_diff(dir: &Path) -> Result<BranchDiff, ApiError> {
     let mut base_ref = None;
     for candidate in ["origin/main", "main"] {
         let spec = format!("{candidate}^{{commit}}");
-        if run(dir, &["rev-parse", "--verify", "--quiet", &spec]).await.is_ok() {
+        if run(dir, &["rev-parse", "--verify", "--quiet", &spec])
+            .await
+            .is_ok()
+        {
             base_ref = Some(candidate);
             break;
         }
@@ -596,11 +599,19 @@ pub async fn branch_diff(dir: &Path) -> Result<BranchDiff, ApiError> {
         branch: branch.clone(),
         diff: String::new(),
     };
-    let Some(base_ref) = base_ref else { return Ok(empty(None)) };
-    if run(dir, &["rev-parse", "--verify", "--quiet", "HEAD^{commit}"]).await.is_err() {
+    let Some(base_ref) = base_ref else {
+        return Ok(empty(None));
+    };
+    if run(dir, &["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])
+        .await
+        .is_err()
+    {
         return Ok(empty(Some(base_ref)));
     }
-    let base = run(dir, &["merge-base", base_ref, "HEAD"]).await?.trim().to_string();
+    let base = run(dir, &["merge-base", base_ref, "HEAD"])
+        .await?
+        .trim()
+        .to_string();
     /// Removes the throwaway index (and its lock) however the diff ends.
     struct TempIndex(PathBuf);
     impl Drop for TempIndex {
@@ -622,11 +633,23 @@ pub async fn branch_diff(dir: &Path) -> Result<BranchDiff, ApiError> {
     run_with_index(dir, &["add", "-A", "--", "."], Some(&index)).await?;
     let diff = run_with_index(
         dir,
-        &["diff", "--cached", "--no-color", "--no-ext-diff", "--no-textconv", "-M", &base],
+        &[
+            "diff",
+            "--cached",
+            "--no-color",
+            "--no-ext-diff",
+            "--no-textconv",
+            "-M",
+            &base,
+        ],
         Some(&index),
     )
     .await?;
-    Ok(BranchDiff { base: Some(base_ref.to_string()), branch, diff })
+    Ok(BranchDiff {
+        base: Some(base_ref.to_string()),
+        branch,
+        diff,
+    })
 }
 
 /// One commit in a file's history. `path` is the file's name at that commit (it differs from
@@ -754,7 +777,14 @@ mod tests {
 
     fn git(dir: &std::path::Path, args: &[&str]) {
         let ok = std::process::Command::new("git")
-            .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"])
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "commit.gpgsign=false",
+            ])
             .args(args)
             .current_dir(dir)
             .output()
@@ -787,7 +817,12 @@ mod tests {
         std::fs::write(dir.join("new.md"), "fresh\n").unwrap();
         std::fs::write(dir.join("ignored.txt"), "no\n").unwrap();
 
-        let before = std::process::Command::new("git").args(["status", "--porcelain"]).current_dir(dir).output().unwrap().stdout;
+        let before = std::process::Command::new("git")
+            .args(["status", "--porcelain"])
+            .current_dir(dir)
+            .output()
+            .unwrap()
+            .stdout;
         let out = super::branch_diff(dir).await.unwrap();
         assert_eq!(out.base.as_deref(), Some("main"));
         assert_eq!(out.branch.as_deref(), Some("content/x"));
@@ -797,7 +832,12 @@ mod tests {
         assert!(!out.diff.contains("ignored.txt"));
         assert!(!out.diff.contains("main-only.md"));
         // The real index and working tree are untouched.
-        let after = std::process::Command::new("git").args(["status", "--porcelain"]).current_dir(dir).output().unwrap().stdout;
+        let after = std::process::Command::new("git")
+            .args(["status", "--porcelain"])
+            .current_dir(dir)
+            .output()
+            .unwrap()
+            .stdout;
         assert_eq!(before, after);
     }
 

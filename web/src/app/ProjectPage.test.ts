@@ -151,23 +151,13 @@ describe("ProjectPage", () => {
     expect(w.find("[data-testid='github-account']").exists()).toBe(false);
   });
 
-  it("uses the branch picker on editor tabs and a page title on review and history", async () => {
-    const preview = await mountAt("/p/a/preview");
-    expect(preview.find("[data-testid='branch-menubar']").exists()).toBe(true);
-    expect(preview.find("[data-testid='page-heading']").exists()).toBe(false);
-    preview.unmount();
-
-    const review = await mountAt("/p/a/review");
-    expect(review.find("[data-testid='branch-menubar']").exists()).toBe(false);
-    expect(review.find("[data-testid='page-heading'] h1").text()).toBe("Changes for review");
-    expect(review.get("[data-testid='page-heading-icon']").text()).toBe("i-hugeicons-task-done-01");
-    review.unmount();
-
-    const history = await mountAt("/p/a/history");
-    expect(history.find("[data-testid='branch-menubar']").exists()).toBe(false);
-    expect(history.find("[data-testid='page-heading'] h1").text()).toBe("History");
-    expect(history.get("[data-testid='page-heading-icon']").text()).toBe("i-hugeicons-clock-04");
-    history.unmount();
+  it("shows the task picker in the top bar on every page", async () => {
+    for (const path of ["/p/a/preview", "/p/a/review", "/p/a/history"]) {
+      const w = await mountAt(path);
+      expect(w.find("[data-testid='task-picker-group']").exists()).toBe(true);
+      expect(w.find("[data-testid='page-heading']").exists()).toBe(false);
+      w.unmount();
+    }
   });
 
   it("opens the agent when something is sent to it, even from a tab that hides it", async () => {

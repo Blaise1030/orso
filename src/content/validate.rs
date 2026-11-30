@@ -45,10 +45,12 @@ pub fn validate_fields(schema: &Value, fields: &Map<String, Value>) -> Result<()
     if issues.is_empty() {
         Ok(())
     } else {
-        Err(ApiError::badreq("Content does not match the collection schema")
-            .with_status(422)
-            .with_reason("invalid_schema")
-            .with_details(Value::Array(issues)))
+        Err(
+            ApiError::badreq("Content does not match the collection schema")
+                .with_status(422)
+                .with_reason("invalid_schema")
+                .with_details(Value::Array(issues)),
+        )
     }
 }
 
@@ -57,9 +59,8 @@ fn type_ok(desc: &Value, value: &Value) -> bool {
         return true;
     };
     match t {
-        "string" | "date" | "image" | "literal" | "enum" | "reference" | "code" | "uuid" | "file" => {
-            value.is_string()
-        }
+        "string" | "date" | "image" | "literal" | "enum" | "reference" | "code" | "uuid"
+        | "file" => value.is_string(),
         "number" => value.is_number(),
         "boolean" => value.is_boolean(),
         "array" => value.is_array(),

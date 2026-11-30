@@ -801,7 +801,11 @@ async fn catalog_rejects_groups() {
     );
     git_init(root);
     let err = list_collections(root).await.unwrap_err();
-    assert!(err.message.contains("groups are not supported"), "{}", err.message);
+    assert!(
+        err.message.contains("groups are not supported"),
+        "{}",
+        err.message
+    );
     assert!(err.message.starts_with("orso.yml: "), "{}", err.message);
 }
 
@@ -832,7 +836,10 @@ async fn catalog_nav_is_one_flat_list_in_order() {
     );
     git_init(root);
     let (_collections, nav) = list_catalog(root).await.unwrap();
-    let names: Vec<_> = nav.iter().map(|n| (n.name.as_str(), n.node_type.as_str())).collect();
+    let names: Vec<_> = nav
+        .iter()
+        .map(|n| (n.name.as_str(), n.node_type.as_str()))
+        .collect();
     assert_eq!(names, vec![("posts", "collection"), ("about", "file")]);
     assert_eq!(nav[0].label.as_deref(), Some("Posts"));
     assert!(nav.iter().all(|n| n.children.is_none()));
@@ -850,7 +857,10 @@ async fn unknown_field_type_stays_editable() {
     git_init(root);
     let c = &list_collections(root).await.unwrap()[0];
     assert_eq!(c.fields["properties"]["weird"]["type"], "unsupported");
-    assert!(c.editable, "unknown optional/unsupported fields must not lock the collection");
+    assert!(
+        c.editable,
+        "unknown optional/unsupported fields must not lock the collection"
+    );
 }
 
 #[tokio::test]
@@ -872,5 +882,5 @@ async fn descriptor_missing_component_errors() {
     );
     git_init(root);
     let err = list_collections(root).await.unwrap_err();
-    assert_eq!(err.reason.as_deref(), Some("invalid_settings"));
+    assert_eq!(err.reason, Some("invalid_settings"));
 }

@@ -11,7 +11,9 @@ fn read(rel: &str) -> String {
 }
 
 fn layer_files(layer: &str) -> Vec<PathBuf> {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join(layer);
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("src")
+        .join(layer);
     let mut out = Vec::new();
     let mut stack = vec![dir];
     while let Some(d) = stack.pop() {
@@ -80,9 +82,17 @@ fn interfaces_do_not_reach_into_infrastructure_internals() {
     // must not import adapter implementations directly.
     let hits = contains_any(
         &layer_files("interfaces"),
-        &["GitAdapter", "FileAdapter", "ProjectAdapter", "GithubAdapter"],
+        &[
+            "GitAdapter",
+            "FileAdapter",
+            "ProjectAdapter",
+            "GithubAdapter",
+        ],
     );
-    assert!(hits.is_empty(), "interfaces->infrastructure leaks: {hits:?}");
+    assert!(
+        hits.is_empty(),
+        "interfaces->infrastructure leaks: {hits:?}"
+    );
 }
 
 #[test]

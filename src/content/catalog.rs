@@ -1,9 +1,9 @@
 //! Project-scoped read-only content inventory. Collection metadata comes from
 //! `orso.json` `content` when set, otherwise `.astro/orso-content.json`.
+use super::shape;
 use crate::settings::{
     flatten_content, ContentCollectionConfig, ContentNode, ContentOperations, ProjectSettings,
 };
-use super::shape;
 use crate::{error::ApiError, fs};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -187,8 +187,24 @@ pub(crate) fn supported(c: &ContentCollection) -> bool {
 }
 
 const KNOWN_FIELD_TYPES: &[&str] = &[
-    "string", "boolean", "number", "date", "literal", "enum", "array", "object", "union",
-    "reference", "image", "select", "text", "rich-text", "unsupported", "block", "code", "file",
+    "string",
+    "boolean",
+    "number",
+    "date",
+    "literal",
+    "enum",
+    "array",
+    "object",
+    "union",
+    "reference",
+    "image",
+    "select",
+    "text",
+    "rich-text",
+    "unsupported",
+    "block",
+    "code",
+    "file",
     "uuid",
 ];
 
@@ -237,9 +253,9 @@ fn field_authoring_to_descriptor_inner(
         if stack.iter().any(|s| s == comp) {
             return Err(format!("component cycle involving {comp:?}"));
         }
-        let def = components.get(comp).ok_or_else(|| {
-            format!("unknown component {comp:?}")
-        })?;
+        let def = components
+            .get(comp)
+            .ok_or_else(|| format!("unknown component {comp:?}"))?;
         let Some(def_obj) = def.as_object() else {
             return Err(format!("component {comp:?} must be an object"));
         };
@@ -441,12 +457,11 @@ fn collection_from_config(
             _ => None,
         }
     };
-    let view = cfg
-        .view
-        .as_ref()
-        .and_then(|v| serde_json::to_value(v).ok());
+    let view = cfg.view.as_ref().and_then(|v| serde_json::to_value(v).ok());
     let delimiters = shape::delimiters_of(cfg.delimiters.as_ref())?;
-    let list = cfg.list.unwrap_or(false) || cfg.format.as_deref() == Some("datagrid") || kind == "datagrid";
+    let list = cfg.list.unwrap_or(false)
+        || cfg.format.as_deref() == Some("datagrid")
+        || kind == "datagrid";
     let preview = cfg.preview.clone().filter(|s| !s.is_empty());
     Ok(ContentCollection {
         name: cfg.name.clone(),
@@ -548,13 +563,16 @@ fn settings_for_catalog(project_root: &Path) -> Result<crate::settings::ProjectS
     let raw: Value = match settings::parse_source(file, &text) {
         Ok(v) => v,
         Err(message) => {
-            return Err(ApiError::badreq(format!("{file}: {message}"))
-                .with_reason("invalid_settings"));
+            return Err(
+                ApiError::badreq(format!("{file}: {message}")).with_reason("invalid_settings")
+            );
         }
     };
     let Some(map) = raw.as_object() else {
-        return Err(ApiError::badreq(format!("{file}: must be a map of settings"))
-            .with_reason("invalid_settings"));
+        return Err(
+            ApiError::badreq(format!("{file}: must be a map of settings"))
+                .with_reason("invalid_settings"),
+        );
     };
     let has_content = map
         .get("content")
@@ -562,10 +580,10 @@ fn settings_for_catalog(project_root: &Path) -> Result<crate::settings::ProjectS
         .is_some_and(|a| !a.is_empty());
     match settings::validate(project_root, map) {
         Ok(s) => Ok(s),
-        Err(errors) if has_content || errors.contains_key("content") => Err(ApiError::badreq(
-            settings::describe(project_root, &errors),
-        )
-        .with_reason("invalid_settings")),
+        Err(errors) if has_content || errors.contains_key("content") => {
+            Err(ApiError::badreq(settings::describe(project_root, &errors))
+                .with_reason("invalid_settings"))
+        }
         Err(_) => Ok(settings::ProjectSettings::defaults()),
     }
 }
@@ -627,7 +645,11 @@ pub async fn list_catalog(
     }
     let (collections, nav) = if from_settings {
         let built = collections_from_settings(&settings, &prefix).map_err(|message| {
-            ApiError::badreq(format!("{}: {message}", crate::settings::settings_file(project_root))).with_reason("invalid_settings")
+            ApiError::badreq(format!(
+                "{}: {message}",
+                crate::settings::settings_file(project_root)
+            ))
+            .with_reason("invalid_settings")
         })?;
         let collections = finish(built);
         let nav = nav_from_settings(&settings.content);
@@ -637,13 +659,10 @@ pub async fn list_catalog(
         let nav = nav_from_collections(&collections);
         (collections, nav)
     };
-    CATALOG
-        .lock()
-        .unwrap_or_else(|p| p.into_inner())
-        .insert(
-            project_root.to_path_buf(),
-            (key, (collections.clone(), nav.clone())),
-        );
+    CATALOG.lock().unwrap_or_else(|p| p.into_inner()).insert(
+        project_root.to_path_buf(),
+        (key, (collections.clone(), nav.clone())),
+    );
     Ok((collections, nav))
 }
 
@@ -916,6 +935,7 @@ pub(crate) fn build_entry(
     parsed_entry(collection, id, path, kind, None, None, source, branch)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn parsed_entry(
     collection: String,
     id: String,

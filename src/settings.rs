@@ -40,7 +40,9 @@ pub fn settings_file(project: &Path) -> &'static str {
 
 /// Whether the project has a settings file at all.
 pub fn has_settings_file(project: &Path) -> bool {
-    SETTINGS_FILES.iter().any(|name| project.join(name).is_file())
+    SETTINGS_FILES
+        .iter()
+        .any(|name| project.join(name).is_file())
 }
 
 fn is_yaml(file: &str) -> bool {
@@ -64,7 +66,11 @@ pub fn parse_source(file: &str, text: &str) -> Result<Value, String> {
 pub fn render_source(file: &str, value: &Value) -> Result<String, String> {
     if is_yaml(file) {
         let body = serde_yaml::to_string(value).map_err(|e| e.to_string())?;
-        Ok(if body.trim() == "{}" { "{}\n".to_string() } else { body })
+        Ok(if body.trim() == "{}" {
+            "{}\n".to_string()
+        } else {
+            body
+        })
     } else {
         serde_json::to_string_pretty(value)
             .map(|s| format!("{s}\n"))
@@ -75,7 +81,9 @@ pub fn render_source(file: &str, value: &Value) -> Result<String, String> {
 /// The project's settings file name and text; `None` when there is none or it can't be read.
 fn read_raw(project: &Path) -> Option<(&'static str, String)> {
     let file = settings_file(project);
-    std::fs::read_to_string(project.join(file)).ok().map(|text| (file, text))
+    std::fs::read_to_string(project.join(file))
+        .ok()
+        .map(|text| (file, text))
 }
 /// Canonical JSON Schema for `orso.json`, shipped in the repo and copied next to a
 /// project's `orso.json` by `orso init` (see [`SCHEMA_REF`]).
@@ -504,7 +512,10 @@ fn components_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> Map<Stri
         return Map::new();
     };
     let Some(obj) = value.as_object() else {
-        errors.insert("components".into(), "must be an object of field definitions".into());
+        errors.insert(
+            "components".into(),
+            "must be an object of field definitions".into(),
+        );
         return Map::new();
     };
     for (name, def) in obj {
@@ -577,7 +588,10 @@ fn parse_content_nodes(
         if !CONTENT_NODE_TYPES.contains(&node_type) {
             errors.insert(
                 "content".into(),
-                format!("{name:?} type must be one of {}", CONTENT_NODE_TYPES.join(", ")),
+                format!(
+                    "{name:?} type must be one of {}",
+                    CONTENT_NODE_TYPES.join(", ")
+                ),
             );
             return Vec::new();
         }
@@ -638,9 +652,10 @@ fn node_extras(
         Some(_) => return Err(format!("{name:?} format must be a string")),
     };
     let effective = if let Some(format) = format {
-        Some(crate::content::shape::kind_for_format(format, kind).map_err(|message| {
-            format!("{name:?} {message}")
-        })?)
+        Some(
+            crate::content::shape::kind_for_format(format, kind)
+                .map_err(|message| format!("{name:?} {message}"))?,
+        )
     } else {
         kind.map(str::to_string)
     };
@@ -699,9 +714,7 @@ fn node_extras(
         None => {}
         Some(Value::String(value))
             if !value.is_empty() && !value.contains('\n') && !value.contains("..") => {}
-        Some(_) => return Err(format!(
-            "{name:?} preview must be a site path template"
-        )),
+        Some(_) => return Err(format!("{name:?} preview must be a site path template")),
     }
     let _ = node_type;
     Ok(())
@@ -741,13 +754,11 @@ fn validate_fields_array(
         }
         if let Some(comp) = f.get("component").and_then(Value::as_str) {
             if stack.iter().any(|s| s == comp) {
-                return Err(format!(
-                    "{owner:?}: component cycle involving {comp:?}"
-                ));
+                return Err(format!("{owner:?}: component cycle involving {comp:?}"));
             }
-            let def = components.get(comp).ok_or_else(|| {
-                format!("{owner:?}: unknown component {comp:?}")
-            })?;
+            let def = components
+                .get(comp)
+                .ok_or_else(|| format!("{owner:?}: unknown component {comp:?}"))?;
             let Some(def_obj) = def.as_object() else {
                 return Err(format!("component {comp:?} must be an object"));
             };
@@ -765,7 +776,12 @@ fn validate_fields_array(
                 let Some(block) = block.as_object() else {
                     return Err(format!("{owner:?} blocks must be objects"));
                 };
-                if block.get("name").and_then(Value::as_str).filter(|s| !s.is_empty()).is_none() {
+                if block
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.is_empty())
+                    .is_none()
+                {
                     return Err(format!("{owner:?} each block needs a name"));
                 }
                 if let Some(nested) = block.get("fields") {
@@ -1053,13 +1069,7 @@ pub async fn save(state: &AppState, req: SaveSettings) -> Result<SettingsDoc, Ap
     } else {
         ("Updated project settings", vec![PathBuf::from(file)])
     };
-    let checkpoint = match git::checkpoint_paths(
-        &root,
-        summary,
-        &paths,
-    )
-    .await
-    {
+    let checkpoint = match git::checkpoint_paths(&root, summary, &paths).await {
         Ok(cp) => cp,
         Err(e) => return Err(journal.fail(e)),
     };
@@ -1467,9 +1477,15 @@ mod tests {
         let mut errors = FieldErrors::new();
         errors.insert("dev".to_string(), "must contain {port}".to_string());
         errors.insert("root".to_string(), "must exist".to_string());
-        assert_eq!(describe(tmp.path(), &errors), "orso.yml: dev must contain {port}; root must exist");
+        assert_eq!(
+            describe(tmp.path(), &errors),
+            "orso.yml: dev must contain {port}; root must exist"
+        );
         write_settings(tmp.path(), "{}");
-        assert_eq!(describe(tmp.path(), &errors), "orso.json: dev must contain {port}; root must exist");
+        assert_eq!(
+            describe(tmp.path(), &errors),
+            "orso.json: dev must contain {port}; root must exist"
+        );
     }
 
     #[test]
@@ -1478,7 +1494,10 @@ mod tests {
         let mut errors = FieldErrors::new();
         errors.insert("_file".to_string(), "invalid JSON: eof".to_string());
         write_settings(tmp.path(), "{");
-        assert_eq!(describe(tmp.path(), &errors), "orso.json: invalid JSON: eof");
+        assert_eq!(
+            describe(tmp.path(), &errors),
+            "orso.json: invalid JSON: eof"
+        );
     }
 
     #[test]
@@ -1605,7 +1624,7 @@ mod tests {
         write_astro(tmp.path(), "astro.config.mjs");
         let settings = validate(tmp.path(), &map).unwrap();
         assert!(settings.content[0].subfolders == Some(true));
-        assert_eq!(settings.content_merge, true);
+        assert!(settings.content_merge);
     }
 
     #[test]
@@ -1618,6 +1637,7 @@ mod tests {
         assert!(!settings.content_merge);
     }
 
+    #[test]
     fn content_rejects_globstar_pattern() {
         let raw = serde_json::json!({
             "content": [{
@@ -1704,7 +1724,10 @@ mod tests {
         );
         let settings = load(tmp.path()).unwrap();
         assert_eq!(settings.content[0].node_type, "collection");
-        assert_eq!(settings.content[0].path.as_deref(), Some("src/content/posts"));
+        assert_eq!(
+            settings.content[0].path.as_deref(),
+            Some("src/content/posts")
+        );
     }
 
     #[test]
@@ -1715,9 +1738,14 @@ mod tests {
             json!({ "name": "blog", "type": "group", "content": [{ "name": "posts", "path": "a" }] }),
             json!({ "name": "blog", "path": "a", "content": [{ "name": "posts", "path": "b" }] }),
         ] {
-            let Value::Object(map) = json!({ "content": [node] }) else { panic!() };
+            let Value::Object(map) = json!({ "content": [node] }) else {
+                panic!()
+            };
             let err = validate(tmp.path(), &map).unwrap_err();
-            assert!(err["content"].contains("groups are not supported"), "{err:?}");
+            assert!(
+                err["content"].contains("groups are not supported"),
+                "{err:?}"
+            );
         }
     }
 
@@ -1763,7 +1791,10 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         write_astro(tmp.path(), "astro.config.mjs");
         let err = validate(tmp.path(), &map).unwrap_err();
-        assert!(err.get("content").is_some_and(|m| m.contains("missing")), "{err:?}");
+        assert!(
+            err.get("content").is_some_and(|m| m.contains("missing")),
+            "{err:?}"
+        );
     }
 
     #[test]
@@ -1783,7 +1814,10 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         write_astro(tmp.path(), "astro.config.mjs");
         let err = validate(tmp.path(), &map).unwrap_err();
-        assert!(err.contains_key("content") || err.contains_key("components"), "{err:?}");
+        assert!(
+            err.contains_key("content") || err.contains_key("components"),
+            "{err:?}"
+        );
     }
 
     fn schema() -> Value {
@@ -1823,14 +1857,14 @@ mod tests {
     fn schema_enums_match_daemon_validation() {
         let schema = schema();
         let node = &schema["$defs"]["contentNode"];
-        fn strings<'a>(v: &'a Value) -> Vec<&'a str> {
+        fn strings(v: &Value) -> Vec<&str> {
             v.as_array()
                 .expect("enum is an array")
                 .iter()
                 .map(|s| s.as_str().expect("enum entries are strings"))
                 .collect()
         }
-        fn sorted<'a>(v: &'a Value) -> Vec<&'a str> {
+        fn sorted(v: &Value) -> Vec<&str> {
             let mut out = strings(v);
             out.sort_unstable();
             out
@@ -1844,7 +1878,10 @@ mod tests {
             sorted(&json!(CONTENT_NODE_TYPES))
         );
         let merge = strings(&schema["properties"]["mergeMethod"]["enum"]);
-        assert!(merge.contains(&"squash") && merge.contains(&"merge"), "{merge:?}");
+        assert!(
+            merge.contains(&"squash") && merge.contains(&"merge"),
+            "{merge:?}"
+        );
         assert_eq!(node["required"], json!(["name", "path"]));
         // Unknown field types are preserved and shown read-only, never rejected,
         // so `type` on a field must stay a free string rather than an enum.
@@ -1878,21 +1915,30 @@ mod tests {
         assert_eq!(settings_file(tmp.path()), SETTINGS_JSON);
         assert!(has_settings_file(tmp.path()));
         assert_eq!(load(tmp.path()).unwrap().install, "json");
-        fs::write(tmp.path().join(SETTINGS_YAML), "install: yaml # a comment\n").unwrap();
+        fs::write(
+            tmp.path().join(SETTINGS_YAML),
+            "install: yaml # a comment\n",
+        )
+        .unwrap();
         assert_eq!(settings_file(tmp.path()), SETTINGS_YAML);
         assert_eq!(load(tmp.path()).unwrap().install, "yaml");
     }
 
     #[test]
     fn parse_source_reads_each_format_and_names_the_error() {
-        let yaml = "# settings\nprLabels:\n- orso\ncontent:\n- name: posts\n  path: src/content/posts\n";
+        let yaml =
+            "# settings\nprLabels:\n- orso\ncontent:\n- name: posts\n  path: src/content/posts\n";
         assert_eq!(
             parse_source("orso.yml", yaml).unwrap(),
             json!({"prLabels": ["orso"], "content": [{"name": "posts", "path": "src/content/posts"}]})
         );
         assert_eq!(parse_source("orso.yml", "  \n").unwrap(), json!({}));
-        assert!(parse_source("orso.yml", "a: [").unwrap_err().starts_with("invalid YAML: "));
-        assert!(parse_source("orso.json", "{").unwrap_err().starts_with("invalid JSON: "));
+        assert!(parse_source("orso.yml", "a: [")
+            .unwrap_err()
+            .starts_with("invalid YAML: "));
+        assert!(parse_source("orso.json", "{")
+            .unwrap_err()
+            .starts_with("invalid JSON: "));
     }
 
     #[test]

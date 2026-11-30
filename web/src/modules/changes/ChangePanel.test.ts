@@ -92,14 +92,15 @@ describe("ChangePanel", () => {
     expect(document.body.querySelector('[data-testid="share-preview-panel"]')).toBeTruthy();
     expect(document.body.querySelector('[data-testid="changes-back"]')).toBeNull();
 
-    await wrapper.get('[data-testid="changes-menu"]').trigger("click");
+    // The panel is a popover, so its content lives in the document body, not in the wrapper.
+    (document.body.querySelector('[data-testid="changes-menu"]') as HTMLElement).click();
     await flushPromises();
 
     expect(document.body.querySelector('[data-testid="changes-back"]')).toBeTruthy();
     expect(document.body.querySelector('[data-testid="share-preview-panel"]')).toBeNull();
-    expect(document.body.textContent).toContain("Switch change");
+    expect(document.body.textContent).toContain("Switch task");
 
-    await wrapper.get('[data-testid="changes-back"]').trigger("click");
+    (document.body.querySelector('[data-testid="changes-back"]') as HTMLElement).click();
     await flushPromises();
     expect(document.body.querySelector('[data-testid="share-preview-panel"]')).toBeTruthy();
     expect(document.body.querySelector('[data-testid="changes-back"]')).toBeNull();

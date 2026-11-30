@@ -88,7 +88,8 @@ fn deps_fingerprint(project: &std::path::Path) -> Option<String> {
     if install_manifest.is_none() && site_manifest.is_none() {
         return None;
     }
-    let settings = std::fs::read(project.join(crate::settings::settings_file(project))).unwrap_or_default();
+    let settings =
+        std::fs::read(project.join(crate::settings::settings_file(project))).unwrap_or_default();
     let lock = LOCKFILES
         .iter()
         .map(|name| install_dir.join(name))

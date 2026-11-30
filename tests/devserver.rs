@@ -146,7 +146,11 @@ impl Env {
         let id = v["id"].as_str().unwrap();
         std::fs::write(self.root.join(id).join("orso.json"), "{}\n").unwrap();
         let (s, v) = self
-            .call("POST", &format!("/api/projects/{id}/devserver/restart"), None)
+            .call(
+                "POST",
+                &format!("/api/projects/{id}/devserver/restart"),
+                None,
+            )
             .await;
         assert_eq!(s, StatusCode::OK, "{v}");
         v

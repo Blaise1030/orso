@@ -745,7 +745,10 @@ async fn save_settings_backed_without_preview() {
     .await;
     assert_eq!(s, StatusCode::OK, "{v}");
     let text = std::fs::read_to_string(e.dir.join("src/content/posts/hello.md")).unwrap();
-    assert!(text.contains("title: \"Updated\"") || text.contains("title: Updated"), "{text}");
+    assert!(
+        text.contains("title: \"Updated\"") || text.contains("title: Updated"),
+        "{text}"
+    );
 }
 
 #[tokio::test]

@@ -9,8 +9,8 @@
 use std::fmt;
 use std::path::PathBuf;
 
-pub mod adapter;
 pub mod acp_registry;
+pub mod adapter;
 pub mod archive;
 pub mod descriptors;
 pub mod login;

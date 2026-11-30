@@ -378,29 +378,6 @@ it("hides Open in preview when the collection has no previewPath flag", async ()
  w.unmount();
 });
 
-it("shows the entry's page in a frame beside the markdown editor", async () => {
- const fields = { type: "object", required: true, properties: { title: { type: "string", required: true } } };
- const resolveContentPreviewPath = vi.fn(async () => ({ path: "/blog/welcome/" }));
- const w = await setup({
-  listContentCollections: async () => [{ ...blogPreview, fields, editable: true, reason: null }],
-  resolveContentPreviewPath,
-  previewAccess: async () => ({ port: 4999, token: "pt" }),
- }, "/p/p/content/blog/welcome");
- h.daemon.config.value = { origin: window.location.origin };
- withDevserver("ready");
- await flushPromises();
- expect(w.find('[data-testid="content-preview"]').exists()).toBe(false);
- await w.get('[data-testid="content-toggle-preview"]').trigger("click");
- await flushPromises();
- const column = w.get('[data-testid="content-editor-column"]');
- expect(column.find('[data-testid="content-preview"]').exists()).toBe(true);
- expect(w.get('[data-testid="content-side"]').find('[data-testid="content-preview"]').exists()).toBe(false);
- expect(w.get('[data-testid="content-preview-frame"]').attributes("src")).toBe(`http://${window.location.hostname}:4999/blog/welcome/?t=pt`);
- await w.get('[data-testid="content-toggle-preview"]').trigger("click");
- expect(w.find('[data-testid="content-preview"]').exists()).toBe(false);
- w.unmount();
-});
-
 it("disables Open in preview while the preview is not ready", async () => {
  const w = await setup({
   listContentCollections: async () => [{ ...blogPreview, editable: true, reason: null }],

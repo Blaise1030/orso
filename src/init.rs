@@ -107,9 +107,7 @@ pub fn run(dir: &Path, force: bool) -> Result<String, String> {
     };
 
     let mut msg = format!("Initialized Orso in {}\n", dir.display());
-    msg.push_str(&format!(
-        "  {site_label}integrations/orso/  (refreshed)\n"
-    ));
+    msg.push_str(&format!("  {site_label}integrations/orso/  (refreshed)\n"));
     for name in static_files::BUNDLED_SKILL_NAMES {
         msg.push_str(&format!(
             "  {site_label}.agents/skills/{name}/  (refreshed)\n"
@@ -228,9 +226,14 @@ mod tests {
 
     #[test]
     fn starter_settings_include_content_posts_in_both_formats() {
-        let yaml = settings::parse_source("orso.yml", &starter_settings("orso.yml")).expect("valid yaml");
-        assert!(yaml.get("$schema").is_none(), "YAML points at the schema with a comment");
-        let json = settings::parse_source("orso.json", &starter_settings("orso.json")).expect("valid json");
+        let yaml =
+            settings::parse_source("orso.yml", &starter_settings("orso.yml")).expect("valid yaml");
+        assert!(
+            yaml.get("$schema").is_none(),
+            "YAML points at the schema with a comment"
+        );
+        let json = settings::parse_source("orso.json", &starter_settings("orso.json"))
+            .expect("valid json");
         assert_eq!(json["$schema"], SCHEMA_REF);
         for value in [&yaml, &json] {
             let posts = &value["content"][0];
@@ -323,7 +326,10 @@ mod tests {
         let settings = fs::read_to_string(tmp.path().join("orso.json")).unwrap();
         assert!(settings.contains(DEFAULT_INSTALL));
         assert!(!settings.contains("\"x\""));
-        assert!(!tmp.path().join("orso.yml").exists(), "a project on orso.json keeps it");
+        assert!(
+            !tmp.path().join("orso.yml").exists(),
+            "a project on orso.json keeps it"
+        );
     }
 
     #[test]

@@ -221,9 +221,8 @@ pub fn extract_bundled_skills(site_root: &Path) -> io::Result<()> {
         if !BUNDLED_SKILL_NAMES.contains(&skill) {
             continue;
         }
-        let file_data = BundledSkills::get(rel).ok_or_else(|| {
-            io::Error::new(io::ErrorKind::NotFound, rel.to_string())
-        })?;
+        let file_data = BundledSkills::get(rel)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, rel.to_string()))?;
         for tree in SITE_SKILL_TREES {
             let target = safe_join(site_root, &format!("{tree}/{skill}/{file}"))?;
             if let Some(parent) = target.parent() {
@@ -396,8 +395,16 @@ mod tests {
         extract_bundled_skills(tmp.path()).unwrap();
 
         for name in BUNDLED_SKILL_NAMES {
-            let agents = tmp.path().join(".agents/skills").join(name).join("SKILL.md");
-            let claude = tmp.path().join(".claude/skills").join(name).join("SKILL.md");
+            let agents = tmp
+                .path()
+                .join(".agents/skills")
+                .join(name)
+                .join("SKILL.md");
+            let claude = tmp
+                .path()
+                .join(".claude/skills")
+                .join(name)
+                .join("SKILL.md");
             assert!(agents.is_file(), "missing {name}");
             assert!(claude.is_file(), "missing claude {name}");
             let body = std::fs::read_to_string(&agents).unwrap();
@@ -413,7 +420,8 @@ mod tests {
         .unwrap();
         assert!(landing.contains("frontend-design-landing-page"));
         assert_eq!(
-            std::fs::read_to_string(tmp.path().join(".agents/skills/custom-keep/SKILL.md")).unwrap(),
+            std::fs::read_to_string(tmp.path().join(".agents/skills/custom-keep/SKILL.md"))
+                .unwrap(),
             "# keep\n"
         );
     }
@@ -429,8 +437,9 @@ mod tests {
             );
         }
         assert!(
-            !paths.iter().any(|p| p.contains("app-file-structure")
-                || p.contains("app-ai-binding")),
+            !paths
+                .iter()
+                .any(|p| p.contains("app-file-structure") || p.contains("app-ai-binding")),
             "CF-only VibeSDK skills must not be bundled: {paths:?}"
         );
     }

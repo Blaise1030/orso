@@ -527,7 +527,9 @@ async fn supervision_opens_the_origin_and_stopping_closes_it() {
         c
     });
     let state = AppState::with_options(config(tmp.path(), Some(TOKEN)), false, opts);
-    state.projects.create("site").await.unwrap();
+    let site = state.projects.create("site").await.unwrap();
+    // The starter has no settings file; without one the preview waits for setup instead of starting.
+    std::fs::write(tmp.path().join(&site.id).join("orso.yml"), "{}\n").unwrap();
     state.devservers.start("site").await.unwrap();
     let port = state
         .preview_origins
