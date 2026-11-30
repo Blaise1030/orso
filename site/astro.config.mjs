@@ -4,12 +4,8 @@ import mdx from "@astrojs/mdx";
 import ui from "@nuxt/ui/vite";
 import { defineConfig, fontProviders } from "astro/config";
 import { orso } from "./integrations/orso/index.js";
-import { collections } from "./src/content/collections.js";
 import { pagefindIndex } from "./integrations/pagefind.js";
-import { legal } from "./integrations/legal.js";
-import { help } from "./integrations/help.js";
 import { site } from "./src/site.ts";
-import { collectionsWithTranslations } from "./src/lib/translatedFiles.ts";
 
 import vue from "@astrojs/vue";
 
@@ -52,13 +48,9 @@ export default defineConfig({
   ],
   integrations: [
     mdx(),
-    // The blog from the site's collections (src/content/collections.js), Orso's own help centre
-    // (integrations/help.js) and the privacy policy and terms (integrations/legal.js). Crowdin
-    // owns the translations (src/content.config.ts), so orso hides them on purpose.
-    orso({
-      collections: { blog: collections.blog, blogCategories: collections.blogCategories, ...help, legal },
-      hide: collectionsWithTranslations().map((name) => `${name}I18n`),
-    }),
+    // Orso's preview bridge only. The collections are plain Astro ones (src/content.config.ts) and
+    // the editor reads its content model from orso.yml.
+    orso(),
     // Nuxt UI components (Vue), rendered to static HTML in .astro files and hydrated as islands.
     vue({ appEntrypoint: "/src/vue-app.ts" }),
     // Search indexes for the blog and help search boxes (build only; see integrations/pagefind.js).
