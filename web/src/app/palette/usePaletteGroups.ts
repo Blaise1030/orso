@@ -109,8 +109,8 @@ export function usePaletteGroups(ui: { showChanges(): void; showNewChange(): voi
         heading: "Actions",
         items: [
           { id: "action:get-latest", label: "Sync with live site", icon: RefreshCw, run: () => getLatest(id) },
-          { id: "action:switch-change", label: "Switch change…", hint: "branch", icon: GitBranch, stay: true, run: ui.showChanges },
-          { id: "action:new-change", label: "New change…", hint: "branch", icon: Plus, run: ui.showNewChange },
+          { id: "action:switch-change", label: "Switch task…", hint: "branch", icon: GitBranch, stay: true, run: ui.showChanges },
+          { id: "action:new-change", label: "New task…", hint: "branch", icon: Plus, run: ui.showNewChange },
         ],
       });
 

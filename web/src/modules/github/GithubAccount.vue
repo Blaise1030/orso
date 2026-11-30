@@ -10,7 +10,7 @@ import { errorMessage } from "@orso/utils";
 import { useGithubStore } from "./store";
 
 /**
- * `rail`: a larger avatar and an icon-only button, for the project rail in the top bar.
+ * `rail`: a larger avatar (no name label) and an icon-only button, for the project rail in the top bar.
  * Signed out, the button opens Settings → GitHub, whose guide walks through installing the GitHub
  * CLI and running `gh auth login` in Terminal (orso has no GitHub sign-in of its own).
  */
@@ -82,13 +82,8 @@ const menuContent = computed(() => ({
       <UButton
         color="neutral"
         variant="ghost"
-        :square="!rail"
-        class="justify-center"
-        :class="
-          rail
-            ? 'h-7 items-center gap-1.5 rounded-md py-0 pr-2 pl-0.5 transition-all duration-200 ease-out motion-reduce:transition-none'
-            : 'size-7 rounded-full p-0'
-        "
+        square
+        class="size-7 justify-center rounded-full p-0"
         :title="gh.user.name || gh.user.login"
         data-testid="github-account"
       >
@@ -96,13 +91,10 @@ const menuContent = computed(() => ({
           :src="gh.user.avatarUrl"
           alt=""
           :size="rail ? undefined : '2xs'"
-          :ui="
-            rail
-              ? { root: 'size-5 shrink-0 rounded-md', image: 'size-5 rounded-md object-cover' }
-              : undefined
-          "
+          :ui="rail ? { root: 'size-6 shrink-0 rounded-full', image: 'size-6 rounded-full object-cover' } : undefined"
         />
-        <span :class="rail ? 'max-w-24 truncate text-xs' : 'sr-only'" data-testid="github-account-label">{{ gh.user.name || gh.user.login }}</span>
+        <!-- Avatar only; the name stays for screen readers and in the hover title. -->
+        <span class="sr-only" data-testid="github-account-label">{{ gh.user.name || gh.user.login }}</span>
       </UButton>
     </UDropdownMenu>
     <UButton

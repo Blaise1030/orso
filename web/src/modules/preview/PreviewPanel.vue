@@ -28,6 +28,8 @@ import type { ResourceSummary } from "./checks/resourceSummary";
 import { DESKTOP_MIN_WIDTH, frameFit } from "./frameFit";
 import { useFrameHistory } from "./frameHistory";
 import PageDetailsSidebar from "./PageDetailsSidebar.vue";
+import { newPagePrompt } from "./newPage";
+import { useAgentOutboxStore } from "@/modules/chat/outbox";
 import type { PageError } from "./pageErrors";
 import { DEVICE_WIDTH, type Device, usePreviewStore } from "./store";
 
@@ -499,6 +501,11 @@ function openExternal() {
   if (href) window.open(href, "_blank", "noopener");
 }
 
+// New page: the agent interviews the person (purpose, address, sections) and builds it.
+function newPage() {
+  useAgentOutboxStore().send({ kind: "text", text: newPagePrompt(currentPath.value), submit: true, newChat: true });
+}
+
 </script>
 
 <template>
@@ -643,6 +650,19 @@ function openExternal() {
             icon="i-hugeicons-link-square-02"
             aria-label="Open in new tab"
             @click="openExternal"
+          />
+        </UTooltip>
+        <UTooltip text="New page">
+          <UButton
+            color="primary"
+            variant="solid"
+            size="sm"
+            square
+            icon="i-hugeicons-plus-sign"
+            class="ms-0.5"
+            aria-label="New page"
+            data-testid="preview-new-page"
+            @click="newPage"
           />
         </UTooltip>
       </div>

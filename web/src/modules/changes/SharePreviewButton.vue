@@ -30,7 +30,7 @@ const showShare = computed(() => changes.active !== null && !changes.status?.upT
  * first share waits for an edit. Once a PR exists, updating it stays open.
  */
 const shareBlocked = computed(() => !changes.prUrl && !changes.hasEdits);
-const blockedReason = "Make an edit first: there's nothing in this change to share yet.";
+const blockedReason = "Make an edit first: there's nothing in this task to share yet.";
 
 /** Publish sits beside the group when this is a GitHub-backed draft that isn't live. */
 const showPublish = computed(

@@ -88,7 +88,7 @@ fn deps_fingerprint(project: &std::path::Path) -> Option<String> {
     if install_manifest.is_none() && site_manifest.is_none() {
         return None;
     }
-    let settings = std::fs::read(project.join(crate::settings::SETTINGS_FILE)).unwrap_or_default();
+    let settings = std::fs::read(project.join(crate::settings::settings_file(project))).unwrap_or_default();
     let lock = LOCKFILES
         .iter()
         .map(|name| install_dir.join(name))
@@ -298,11 +298,7 @@ impl DevServerManager {
         let Some(project) = self.shared.projects.get(id).await else {
             return Err(ApiError::enoent(format!("no such project: {id}")));
         };
-        if !project
-            .dir
-            .join(crate::settings::SETTINGS_FILE)
-            .is_file()
-        {
+        if !crate::settings::has_settings_file(&project.dir) {
             let old = {
                 let mut running = self.running.lock().await;
                 self.tokens().remove(id);
@@ -489,14 +485,14 @@ async fn supervise(
         let outcome = match shared.projects.ensure_free_port(&id).await {
             Ok(p) => {
                 port = p;
-                // A bad orso.json is not fixed by retrying: park as crashed
+                // A bad settings file is not fixed by retrying: park as crashed
                 // without spending the crash budget or scheduling a backoff,
                 // until the file loads.
                 let settings = match &shared.opts.launcher {
                     Launcher::Configured => match crate::settings::load(&project.dir) {
                         Ok(s) => Some(s),
                         Err(e) => {
-                            let message = crate::settings::describe(&e);
+                            let message = crate::settings::describe(&project.dir, &e);
                             shared
                                 .set_state(&id, DevserverStatus::Crashed, port, Some(&message))
                                 .await;
@@ -643,7 +639,7 @@ async fn await_valid_settings(
             _ = tokio::time::sleep(DEPS_POLL) => match crate::settings::load(dir) {
                 Ok(_) => return true,
                 Err(e) => {
-                    let now = crate::settings::describe(&e);
+                    let now = crate::settings::describe(dir, &e);
                     if now != message {
                         shared
                             .set_state(id, DevserverStatus::Crashed, port, Some(&now))

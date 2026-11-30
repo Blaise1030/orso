@@ -195,6 +195,26 @@ describe("ChatMessage", () => {
     w.unmount();
   });
 
+  it("collapses a long user message behind Show more, and keeps a short one open", async () => {
+    const long = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join("\n");
+    const w = await render([{ type: "text", text: long }], "user");
+    const bubble = () => w.get("[data-testid='chat-bubble']");
+    expect(bubble().attributes("data-collapsed")).toBe("true");
+    expect(w.text()).toContain("line 30");
+    const toggle = w.get("[data-testid='chat-message-expand']");
+    expect(toggle.text()).toBe("Show more");
+    await toggle.trigger("click");
+    expect(bubble().attributes("data-collapsed")).toBeUndefined();
+    expect(w.get("[data-testid='chat-message-expand']").text()).toBe("Show less");
+    expect(w.get("[data-testid='chat-message-expand']").attributes("aria-expanded")).toBe("true");
+    w.unmount();
+
+    const short = await render([{ type: "text", text: "Make the hero bigger" }], "user");
+    expect(short.find("[data-testid='chat-message-expand']").exists()).toBe(false);
+    expect(short.get("[data-testid='chat-bubble']").attributes("data-collapsed")).toBeUndefined();
+    short.unmount();
+  });
+
   it("opens a website link in the default browser instead of navigating the app", async () => {
     const open = vi.fn();
     window.open = open;

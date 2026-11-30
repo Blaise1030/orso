@@ -729,11 +729,11 @@ export interface GithubRepo {
   pushedAt: string | null;
 }
 
+/** One sidebar entry. The sidebar is one flat list: settings files have no groups. */
 export interface ContentNavNode {
   name: string;
   label?: string;
-  type: "group" | "collection" | "file";
-  children?: ContentNavNode[];
+  type: "collection" | "file";
 }
 
 export interface ContentCollection {
@@ -769,7 +769,7 @@ export interface ContentCollection {
 }
 /** Limited projection of a template schema node; `type` may also be an editor type such as image. */
 export interface FieldDescriptor {
-  type: "string" | "boolean" | "number" | "date" | "literal" | "enum" | "array" | "object" | "union" | "reference" | "image" | "code" | "uuid" | "file" | "unsupported";
+  type: "string" | "boolean" | "number" | "date" | "literal" | "enum" | "array" | "object" | "union" | "reference" | "image" | "code" | "uuid" | "file" | "color" | "unsupported";
   required: boolean;
   label?: string;
   description?: string;
@@ -881,9 +881,13 @@ export interface ProjectSettings {
   /** Reusable field defs referenced by field `component`. */
   components?: Record<string, unknown>;
 }
-/** `settings` is the file as written (unknown keys included); `errors` is keyed by field, `_file` when it is not a JSON object. */
+/**
+ * The project's settings file: `orso.yml`, or `orso.json` in a project that still uses it.
+ * `source` is its text as written; `settings` the parsed value (unknown keys included);
+ * `errors` is keyed by field, `_file` when it doesn't parse or isn't a map.
+ */
 export interface SettingsDoc {
-  exists: boolean; settings: Record<string, unknown>; defaults: ProjectSettings; hash?: string; branch: string;
+  exists: boolean; file: string; source: string; settings: Record<string, unknown>; defaults: ProjectSettings; hash?: string; branch: string;
   errors: Record<string, string>;
   /** The site folder the daemon uses: the normalized `root`, or `.` when the file is missing or invalid. */
   siteRoot: string;

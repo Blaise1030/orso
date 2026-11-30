@@ -193,7 +193,7 @@ async function abandon() {
             <UButton color="neutral" variant="ghost" size="sm" label="Cancel" data-testid="abandon-conflict" @click="confirmAbandon = true" />
           </template>
           <template v-else>
-            <span class="text-muted text-sm">Stop and keep your change as it is?</span>
+            <span class="text-muted text-sm">Stop and keep your task as it is?</span>
             <UButton color="neutral" variant="ghost" size="sm" label="Go back" @click="confirmAbandon = false" />
             <UButton color="error" variant="soft" size="sm" label="Yes, stop" data-testid="confirm-abandon" :disabled="busy" @click="abandon" />
           </template>

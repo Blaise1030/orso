@@ -92,14 +92,14 @@ describe("Workspace", () => {
     expect(root().classes()).toContain("pb-0");
     expect(root().classes()).not.toContain("px-2");
     expect(root().classes()).not.toContain("pb-2");
-    expect(root().classes()).toContain("bg-background");
+    expect(root().classes()).toContain("bg-shell");
 
     floatingLayout.value = true;
     await flushPromises();
     expect(root().classes()).toContain("px-2");
     expect(root().classes()).toContain("pb-1");
     expect(root().classes()).not.toContain("pb-2");
-    expect(root().classes()).not.toContain("pb-9");
+    expect(root().classes()).not.toContain("pb-10");
     expect(root().classes()).not.toContain("pb-10");
 
     floatingLayout.value = false;
@@ -150,11 +150,11 @@ describe("Workspace", () => {
 
     await router.push("/p/site/history");
     await flushPromises();
-    expect(w.get("[data-testid='workspace-surface']").classes()).not.toContain("ring-inset");
+    expect(w.get("[data-testid='workspace-surface']").classes()).not.toContain("after:ring-inset");
 
     await router.push("/p/site/content");
     await flushPromises();
-    expect(w.get("[data-testid='workspace-surface']").classes()).toContain("ring-inset");
+    expect(w.get("[data-testid='workspace-surface']").classes()).toContain("border-default");
     w.unmount();
   });
 

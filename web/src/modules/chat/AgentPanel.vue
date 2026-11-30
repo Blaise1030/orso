@@ -28,7 +28,10 @@ function deliverToChat() {
   for (const message of outbox.drain()) {
     if (isReference(message)) panel.insertReference(agentPrompt(message));
     else if (!isRequest(message)) panel.insert(agentPrompt(message));
-    else void panel.send(agentPrompt(message));
+    else {
+      if (message.kind === "text" && message.newChat) panel.startNew();
+      void panel.send(agentPrompt(message));
+    }
   }
 }
 
@@ -38,7 +41,10 @@ watch([() => outbox.messages.length, chat], deliverToChat, {
 </script>
 
 <template>
-  <div class="bg-background h-full min-h-0" data-testid="agent-panel">
+  <div
+    :class="['h-full min-h-0', props.layout === 'floating' ? 'bg-background' : 'bg-shell']"
+    data-testid="agent-panel"
+  >
     <ChatPanel
       ref="chat"
       :project-id="props.projectId"

@@ -181,7 +181,7 @@ it("disables create when a required field cannot be edited at all", async () => 
 
 it("on main offers Create Change when saving a draft", async () => {
   const createContentEntry = vi.fn()
-    .mockRejectedValueOnce(new ApiError("CHANGE_REQUIRED", "Start a change first", 409))
+    .mockRejectedValueOnce(new ApiError("CHANGE_REQUIRED", "Start a task first", 409))
     .mockResolvedValueOnce(untitled);
   await setup({ createContentEntry }, [blog], null);
   await choose("blog");

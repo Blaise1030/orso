@@ -640,7 +640,7 @@ impl ProjectRegistry {
                         Err(e) => eprintln!(
                             "orso: skipping install for {}: {}",
                             dir.display(),
-                            crate::settings::describe(&e)
+                            crate::settings::describe(dir, &e)
                         ),
                     }
                 }
@@ -788,7 +788,7 @@ pub(crate) async fn install_with_path(
     path: Option<&std::ffi::OsStr>,
 ) -> Result<(), ApiError> {
     let settings = crate::settings::load(project)
-        .map_err(|e| ApiError::badreq(crate::settings::describe(&e)))?;
+        .map_err(|e| ApiError::badreq(crate::settings::describe(project, &e)))?;
     let command = settings.install.clone();
     let mut child = Command::new("sh");
     child

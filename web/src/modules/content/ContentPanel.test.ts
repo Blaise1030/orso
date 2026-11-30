@@ -55,18 +55,19 @@ it("puts the collection title at the top when the sidebar is open", async () => 
  expect(prev?.classList.contains("h-11")).not.toBe(true);
  w.unmount();
 });
-it("sidebar renders nested group", async () => {
+it("sidebar is one flat list in the order the catalog gives", async () => {
  const posts = { name: "posts", kind: "markdown", editable: true, reason: null, label: "Posts" };
+ const legal = { name: "legal", kind: "markdown", editable: true, reason: null, label: "Legal" };
  const w = await setup({
   listContentCatalog: async () => ({
-   collections: [posts],
-   nav: [{ name: "blog", label: "Blog", type: "group", children: [{ name: "posts", label: "Posts", type: "collection" }] }],
+   collections: [posts, legal],
+   nav: [{ name: "legal", label: "Legal", type: "collection" }, { name: "posts", label: "Posts", type: "collection" }],
   }),
-  listContentCollections: async () => [posts],
+  listContentCollections: async () => [posts, legal],
   listContentEntries: async () => [],
  }); await flushPromises();
- expect(w.get('[data-testid="content-nav-group"]').text()).toContain("Blog");
- expect(w.get('[data-collection-name="posts"]').text()).toContain("Posts");
+ expect(w.findAll('[data-testid="content-collection"]').map(b => b.attributes("data-collection-name"))).toEqual(["legal", "posts"]);
+ expect(w.find('[data-testid="content-nav-group"]').exists()).toBe(false);
  w.unmount();
 });
 it("clicking file leaf opens entry", async () => {
@@ -93,36 +94,6 @@ it("missing nav falls back to flat collections list", async () => {
  const w = await setup({ listContentCollections: async () => [blog] }); await flushPromises();
  expect(w.get('[data-collection-name="blog"]').exists()).toBe(true);
  expect(w.find('[data-testid="content-nav-group"]').exists()).toBe(false);
- w.unmount();
-});
-it("empty group still appears in the sidebar", async () => {
- const w = await setup({
-  listContentCatalog: async () => ({
-   collections: [blog],
-   nav: [
-    { name: "empty", label: "Empty", type: "group", children: [] },
-    { name: "blog", type: "collection" },
-   ],
-  }),
-  listContentCollections: async () => [blog],
- }); await flushPromises();
- expect(w.get('[data-testid="content-nav-group"]').text()).toContain("Empty");
- w.unmount();
-});
-it("nested group leaves are reachable", async () => {
- const notes = { name: "notes", kind: "markdown", editable: true, reason: null, label: "Notes" };
- const w = await setup({
-  listContentCatalog: async () => ({
-   collections: [notes],
-   nav: [{
-    name: "outer", label: "Outer", type: "group",
-    children: [{ name: "inner", label: "Inner", type: "group", children: [{ name: "notes", label: "Notes", type: "collection" }] }],
-   }],
-  }),
-  listContentCollections: async () => [notes],
-  listContentEntries: async () => [],
- }); await flushPromises();
- expect(w.get('[data-collection-name="notes"]').exists()).toBe(true);
  w.unmount();
 });
 it("selects the first collection when entering content with none chosen", async () => {
@@ -241,7 +212,7 @@ it("renames the document from its slug field", async () => {
 
 it("resumes a slug rename on the new change after Create Change", async () => {
  const fields = { type: "object", required: true, properties: { title: { type: "string", required: true } } };
- const onMain = new ApiError("CHANGE_REQUIRED", "Start a change first", 409);
+ const onMain = new ApiError("CHANGE_REQUIRED", "Start a task first", 409);
  const renamed = { ...welcome, id: "welcome-again", branch: "content/b", hash: "h2" };
  const rename = vi.fn().mockRejectedValueOnce(onMain).mockResolvedValue({ entry: renamed, entries: [renamed] });
  const w = await setup({

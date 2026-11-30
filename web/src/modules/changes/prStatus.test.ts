@@ -17,7 +17,7 @@ describe("prStatusLabel", () => {
   it("joins PR state and checks", () => {
     expect(prStatusLabel(base)).toBe("Draft · Checks pending");
     expect(prStatusLabel({ ...base, state: "open", checks: "passing" })).toBe(
-      "Waiting for greenlight · Checks passing",
+      "Waiting for review · Checks passing",
     );
     expect(prStatusLabel({ ...base, state: "approved", checks: "failing" })).toBe(
       "Greenlit · Checks failing",
@@ -25,7 +25,7 @@ describe("prStatusLabel", () => {
   });
 
   it("omits checks when there are none, and for merged or closed PRs", () => {
-    expect(prStatusLabel({ ...base, state: "open", checks: "none" })).toBe("Waiting for greenlight");
+    expect(prStatusLabel({ ...base, state: "open", checks: "none" })).toBe("Waiting for review");
     expect(prStatusLabel({ ...base, state: "merged", checks: "passing" })).toBe("Published");
     expect(prStatusLabel({ ...base, state: "closed", checks: "failing" })).toBe("Closed");
   });

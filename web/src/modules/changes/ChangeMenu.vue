@@ -19,7 +19,7 @@ function prStateLabel(state: keyof typeof PR_STATE_LABEL): string {
 <template>
   <UCommandPalette
     :groups="groups"
-    placeholder="Search changes…"
+    placeholder="Search tasks…"
     :input="searchInput"
     size="sm"
     :ui="{ viewport: 'max-h-64 divide-y divide-default', input: '[&>input]:h-9' }"
@@ -53,7 +53,7 @@ function prStateLabel(state: keyof typeof PR_STATE_LABEL): string {
         icon="i-hugeicons-delete-02"
         class="text-dimmed hover:text-error -my-1 shrink-0"
         :aria-label="`Delete ${item.label}`"
-        title="Delete this change"
+        title="Delete this task"
         data-testid="change-delete"
         :disabled="item.disabled"
         @pointerdown.stop
@@ -66,7 +66,7 @@ function prStateLabel(state: keyof typeof PR_STATE_LABEL): string {
       <span class="text-muted text-xs">{{ item.label }}</span>
     </template>
     <template #empty>
-      <span class="text-sm">No matching changes</span>
+      <span class="text-sm">No matching tasks</span>
     </template>
   </UCommandPalette>
 </template>

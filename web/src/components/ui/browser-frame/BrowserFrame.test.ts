@@ -36,7 +36,7 @@ vi.mock("@nuxt/ui/components/DropdownMenu.vue", async () => {
   };
 });
 
-const CHANGE: BrowserFrameSide = { key: "change", label: "This change", url: "https://pr-7.site.test/" };
+const CHANGE: BrowserFrameSide = { key: "change", label: "This task", url: "https://pr-7.site.test/" };
 const LIVE: BrowserFrameSide = { key: "live", label: "Live site", url: "https://site.test/docs/" };
 
 function mountFrame(frames: BrowserFrameSide[]) {

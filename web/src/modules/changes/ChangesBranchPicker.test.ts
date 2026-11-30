@@ -23,6 +23,7 @@ function mountPicker(
     api?: Record<string, unknown>;
     split?: boolean;
     embedded?: boolean;
+    badge?: boolean;
   } = {},
 ) {
   h.daemon = createFakeDaemon({
@@ -37,6 +38,7 @@ function mountPicker(
       projectId: "site",
       split: opts.split,
       embedded: opts.embedded,
+      badge: opts.badge,
     },
     attachTo: document.body,
   });
@@ -49,10 +51,49 @@ async function openMenu(wrapper: ReturnType<typeof mount>) {
 }
 
 describe("ChangesBranchPicker", () => {
+  it("shows LIVE or TASK inside the button in place of the branch icon", async () => {
+    const { store, wrapper } = mountPicker({ active: null, badge: true });
+    const button = () => wrapper.get('[data-testid="changes-menu"]');
+    expect(button().get('[data-testid="on-live"]').text()).toBe("LIVE");
+    expect(button().find(".i-hugeicons-git-branch, [class*='git-branch']").exists()).toBe(false);
+    store.active = { branch: "content/pricing", title: "Pricing" };
+    await flushPromises();
+    expect(button().get('[data-testid="working-on"]').text()).toBe("TASK");
+    expect(button().text()).toContain("Pricing");
+  });
+
+  it("keeps the branch icon without the badge", () => {
+    const { wrapper } = mountPicker({ active: null });
+    expect(wrapper.find('[data-testid="on-live"]').exists()).toBe(false);
+  });
+
+  it("lists tasks under a Tasks heading, after the live site", async () => {
+    const { wrapper } = mountPicker({
+      api: { listChanges: vi.fn(async () => [{ branch: "content/a", title: "A task" }]) },
+    });
+    await openMenu(wrapper);
+    const content = document.body.querySelector('[data-testid="changes-menu-content"]')!;
+    const text = content.textContent ?? "";
+    expect(text.indexOf("Live site")).toBeLessThan(text.indexOf("Tasks"));
+    expect(text.indexOf("Tasks")).toBeLessThan(text.indexOf("A task"));
+  });
+
+  it("keeps listed tasks on screen while the list refreshes, without a Loading row", async () => {
+    const { store, wrapper } = mountPicker({
+      api: { listChanges: vi.fn(async () => [{ branch: "content/a", title: "A task" }]) },
+    });
+    await openMenu(wrapper);
+    store.listing = true; // a background refresh
+    await flushPromises();
+    const content = document.body.querySelector('[data-testid="changes-menu-content"]')?.textContent ?? "";
+    expect(content).toContain("A task");
+    expect(content).not.toContain("Loading…");
+  });
+
   it("on live site shows a New change split with a changes dropdown", async () => {
     const { wrapper } = mountPicker({ active: null, split: true, embedded: true });
-    expect(wrapper.get('[data-testid="new-change"]').text()).toContain("New change");
-    expect(wrapper.get('[data-testid="changes-menu"]').text()).toContain("Changes");
+    expect(wrapper.get('[data-testid="new-change"]').text()).toContain("New task");
+    expect(wrapper.get('[data-testid="changes-menu"]').text()).toContain("Tasks");
     expect(wrapper.get('[data-testid="changes-menu"]').classes()).toContain("flex-1");
     expect(wrapper.get('[data-testid="changes-split"]').classes()).toEqual(
       expect.arrayContaining(["flex", "w-full", "items-center"]),
@@ -70,8 +111,8 @@ describe("ChangesBranchPicker", () => {
 
   it("in the header on live site, the segmented Changes segment opens its own dropdown", async () => {
     const { wrapper } = mountPicker({ active: null, split: true });
-    expect(wrapper.get('[data-testid="new-change"]').text()).toContain("New change");
-    expect(wrapper.get('[data-testid="changes-menu"]').text()).toContain("Changes");
+    expect(wrapper.get('[data-testid="new-change"]').text()).toContain("New task");
+    expect(wrapper.get('[data-testid="changes-menu"]').text()).toContain("Tasks");
     expect(wrapper.get('[data-testid="changes-split"]').classes()).toContain("w-60");
     await openMenu(wrapper);
     expect(document.body.querySelector('[data-testid="changes-menu-content"]')).toBeTruthy();
@@ -118,7 +159,7 @@ describe("ChangesBranchPicker", () => {
     await openMenu(wrapper);
     const search = document.body.querySelector<HTMLInputElement>('[data-testid="changes-search"]');
     expect(search).toBeTruthy();
-    expect(search?.placeholder).toBe("Search changes…");
+    expect(search?.placeholder).toBe("Search tasks…");
     // The search field is shorter than the palette's default input height.
     expect(search?.parentElement?.classList.contains("[&>input]:h-9")).toBe(true);
     // The search field filters a listbox of changes (the command palette).
@@ -225,7 +266,7 @@ describe("ChangesBranchPicker", () => {
 
     it("keeps the dialog open and reports a refusal", async () => {
       const refuse = vi.fn(async () => {
-        throw new Error("You don't have permission to close this change's pull request");
+        throw new Error("You don't have permission to close this task's pull request");
       });
       const { store, wrapper } = mountWithChanges(refuse);
       await openMenu(wrapper);
@@ -233,7 +274,7 @@ describe("ChangesBranchPicker", () => {
       await flushPromises();
       document.body.querySelector<HTMLElement>('[data-testid="delete-change-confirm"]')!.click();
       await flushPromises();
-      expect(h.toastError).toHaveBeenCalledWith("You don't have permission to close this change's pull request");
+      expect(h.toastError).toHaveBeenCalledWith("You don't have permission to close this task's pull request");
       expect(document.body.querySelector('[data-testid="delete-change"]')).not.toBeNull();
       expect(store.items.map((c) => c.branch)).toContain("content/draft");
     });

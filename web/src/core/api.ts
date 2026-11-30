@@ -251,7 +251,8 @@ export function createApi(
       json<DesignDoc>("PUT", "/api/design", { body }),
     settings: (project: string) => json<SettingsDoc>("GET", "/api/settings", { query: { project } }),
     /** Omit `hash` to create the file; the daemon refuses a stale hash with 409 and invalid fields with 400. */
-    saveSettings: (body: { project: string; branch: string; hash?: string; settings: Record<string, unknown> }) =>
+    /** `source` is the file's new text, written as typed; `settings` is the older value form. */
+    saveSettings: (body: { project: string; branch: string; hash?: string; source?: string; settings?: Record<string, unknown>; file?: string }) =>
       json<SettingsDoc>("PUT", "/api/settings", { body }),
     health: () => json<Health>("GET", "/api/health"),
 

@@ -39,7 +39,10 @@ const stubs = {
     template:
       "<div data-testid='page-heading'><span v-if='icon' data-testid='page-heading-icon'>{{ icon }}</span><h1>{{ title }}</h1><p v-if='description'>{{ description }}</p></div>",
   },
-  ProjectRail: { template: "<div data-testid='project-rail'><slot name='footer' /></div>" },
+  ProjectRail: { template: "<div data-testid='project-rail'><slot name='start' /><slot name='footer' /></div>" },
+  ChangesBranchPicker: { template: "<div data-testid='changes-menu' />" },
+  GetLatestButton: { template: "<div data-testid='get-latest' />" },
+  TaskActions: { template: "<div data-testid='task-actions' />" },
   UTooltip: { template: "<div><slot /></div>" },
   ChangePanel: { template: "<div data-testid='change-panel-trigger' />" },
   Workspace: { props: ["project"], template: "<div data-testid='workspace'>{{ project.id }}</div>" },
@@ -70,6 +73,22 @@ beforeEach(() => {
 });
 
 describe("ProjectPage", () => {
+  it("shows get latest only inside a task, with no back button", async () => {
+    const w = await mountAt("/p/a/preview");
+    const changes = useChangesStore();
+    expect(w.find("[data-testid='leave-task']").exists()).toBe(false);
+    expect(w.find("[data-testid='get-latest']").exists()).toBe(false);
+    expect(w.get("[data-testid='shell']").classes()).not.toContain("shell-in-task");
+
+    changes.active = { branch: "content/pricing", title: "Pricing refresh" };
+    await flushPromises();
+    // Pulling the latest live site sits right after the task picker.
+    expect(w.get("[data-testid='changes-menu']").element.nextElementSibling?.getAttribute("data-testid")).toBe("get-latest");
+    // The frame around the inset takes the task tint only inside a task.
+    expect(w.get("[data-testid='shell']").classes()).toContain("shell-in-task");
+    expect(w.find("[data-testid='leave-task']").exists()).toBe(false);
+  });
+
   it("shows the project named by the route", async () => {
     const w = await mountAt("/p/a");
     expect(w.find("[data-testid='workspace']").text()).toBe("a");
@@ -116,14 +135,20 @@ describe("ProjectPage", () => {
     expect(toggle.classes()).not.toContain("size-9");
   });
 
-  it("places the docked agent toggle to the right of the avatar", async () => {
+  it("places the docked agent toggle to the right of the settings button", async () => {
     const w = await mountAt("/p/a/preview");
     const footer = w.get("[data-testid='project-rail']");
     const ids = [...footer.element.querySelectorAll("[data-testid]")].map(
       (el) => el.getAttribute("data-testid"),
     );
-    expect(ids.indexOf("change-panel-trigger")).toBeLessThan(ids.indexOf("github-account"));
-    expect(ids.indexOf("github-account")).toBeLessThan(ids.indexOf("chat-toggle"));
+    expect(ids.indexOf("change-panel-trigger")).toBeLessThan(ids.indexOf("app-settings"));
+    expect(ids.indexOf("app-settings")).toBeLessThan(ids.indexOf("chat-toggle"));
+  });
+
+  it("links the settings button to app settings instead of showing the GitHub avatar", async () => {
+    const w = await mountAt("/p/a/preview");
+    expect(w.get("[data-testid='app-settings']").attributes("href")).toBe("/settings");
+    expect(w.find("[data-testid='github-account']").exists()).toBe(false);
   });
 
   it("uses the branch picker on editor tabs and a page title on review and history", async () => {
@@ -171,8 +196,8 @@ describe("ProjectPage", () => {
 
   it("toasts checkpoint.blocked for the open project", async () => {
     await mountAt("/p/a");
-    h.daemon.emit({ type: "checkpoint.blocked", projectId: "a", reason: "Start a change first" });
-    expect(h.toastError).toHaveBeenCalledWith("Start a change first");
+    h.daemon.emit({ type: "checkpoint.blocked", projectId: "a", reason: "Start a task first" });
+    expect(h.toastError).toHaveBeenCalledWith("Start a task first");
   });
 
   it("ignores checkpoint.blocked for another project", async () => {

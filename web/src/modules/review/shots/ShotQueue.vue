@@ -82,7 +82,7 @@ function revisit(item: ShotItem) {
           v-if="item.imageDataUrl"
           type="button"
           class="block overflow-hidden rounded-md"
-          :aria-label="`Open ${item.path} on ${item.side === 'live' ? 'the live site' : 'this change'}`"
+          :aria-label="`Open ${item.path} on ${item.side === 'live' ? 'the live site' : 'this task'}`"
           data-testid="shot-queue-revisit"
           @click="revisit(item)"
         >
@@ -105,7 +105,7 @@ function revisit(item: ShotItem) {
             data-testid="shot-queue-page"
             @click="revisit(item)"
           >
-            <code>{{ item.path }}</code> · {{ item.side === "live" ? "Live site" : "This change" }} · {{ item.viewport }}
+            <code>{{ item.path }}</code> · {{ item.side === "live" ? "Live site" : "This task" }} · {{ item.viewport }}
           </button>
           <UButton
             color="neutral"

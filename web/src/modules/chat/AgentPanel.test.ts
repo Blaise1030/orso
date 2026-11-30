@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
   insert: null as any,
   insertReference: null as any,
   send: null as any,
+  startNew: null as any,
   busy: null as unknown as Ref<boolean>,
 }));
 
@@ -21,7 +22,7 @@ vi.mock("./ChatPanel.vue", async () => {
       props: { projectId: String, active: Boolean, layout: { type: String, default: "sidebar" } },
       emits: ["close"],
       setup(props, { emit, expose }) {
-        expose({ insert: h.insert, insertReference: h.insertReference, send: h.send, busy: h.busy });
+        expose({ insert: h.insert, insertReference: h.insertReference, send: h.send, startNew: h.startNew, busy: h.busy });
         return () =>
           render("div", { "data-testid": "chat-stub", "data-active": String(props.active), "data-layout": props.layout }, [
             render("button", {
@@ -47,6 +48,7 @@ beforeEach(() => {
   h.insert = vi.fn();
   h.insertReference = vi.fn();
   h.send = vi.fn(async () => undefined);
+  h.startNew = vi.fn();
   h.busy = ref(false);
   setActivePinia(createPinia());
 });
@@ -68,9 +70,9 @@ describe("AgentPanel", () => {
     expect(w.find("[data-testid='agent-tab-terminal']").exists()).toBe(false);
   });
 
-  it("uses the app background when docked", async () => {
+  it("uses the shell background when docked", async () => {
     const w = await mountPanel();
-    expect(w.get("[data-testid='agent-panel']").classes()).toContain("bg-background");
+    expect(w.get("[data-testid='agent-panel']").classes()).toContain("bg-shell");
     expect(w.get("[data-testid='agent-panel']").classes()).not.toContain("bg-card");
   });
 
@@ -110,6 +112,22 @@ describe("AgentPanel", () => {
     expect(h.send).toHaveBeenCalledWith("Sync please");
     expect(h.insert).not.toHaveBeenCalled();
     expect(useAgentOutboxStore().messages).toEqual([]);
+  });
+
+  it("starts a new chat before sending a request that asks for one", async () => {
+    await mountPanel();
+    useAgentOutboxStore().send({ kind: "text", text: "I want to create a page.", submit: true, newChat: true });
+    await flushPromises();
+    expect(h.startNew).toHaveBeenCalledTimes(1);
+    expect(h.startNew.mock.invocationCallOrder[0]).toBeLessThan(h.send.mock.invocationCallOrder[0]);
+    expect(h.send).toHaveBeenCalledWith("I want to create a page.");
+  });
+
+  it("keeps a plain request in the open chat", async () => {
+    await mountPanel();
+    useAgentOutboxStore().send({ kind: "text", text: "Sync please", submit: true });
+    await flushPromises();
+    expect(h.startNew).not.toHaveBeenCalled();
   });
 
   it("forwards a busy chat request into the visible chat queue", async () => {

@@ -3,45 +3,23 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from "vue-router";
 import UAlert from "@nuxt/ui/components/Alert.vue";
 import UButton from "@nuxt/ui/components/Button.vue";
-import UCheckbox from "@nuxt/ui/components/Checkbox.vue";
-import UFormField from "@nuxt/ui/components/FormField.vue";
-import UInput from "@nuxt/ui/components/Input.vue";
-import UInputTags from "@nuxt/ui/components/InputTags.vue";
-import USelect from "@nuxt/ui/components/Select.vue";
+import UIcon from "@nuxt/ui/components/Icon.vue";
 import { useDaemon } from "@/core/daemon";
 import NewChangeDialog from "@/modules/changes/NewChangeDialog.vue";
 import { useProjectsStore } from "@/modules/projects/store";
 import type { Change } from "@/core/types";
-import ContentSchemaBuilder from "@/modules/content-schema/ContentSchemaBuilder.vue";
-import { PUBLISH_FIELDS, useSettingsStore, type SettingsField, type TextField } from "./store";
+import SettingsEditor from "./SettingsEditor.vue";
+import { PUBLISH_FIELDS, useSettingsStore } from "./store";
 
 const props = defineProps<{ projectId: string }>();
 const store = useSettingsStore();
 const projects = useProjectsStore();
 const showNewChange = ref(false);
 
-const FIELDS: { key: TextField; label: string }[] = [
-  { key: "root", label: "Astro project folder" },
-  { key: "installDir", label: "Install folder" },
-  { key: "install", label: "Install command" },
-  { key: "dev", label: "Dev command" },
-];
-const MERGE_METHODS = [
-  { label: "Squash (recommended)", value: "squash" },
-  { label: "Merge commit", value: "merge" },
-];
+/** Problems the editor marks inline: its own checks, then what the daemon reported. */
+const problems = computed(() => [...store.localProblems, ...store.daemonProblems]);
+const problemCount = computed(() => problems.value.length);
 
-/** An unset method shows the default; picking the default keeps it unset, so the file only changes when it must. */
-const mergeMethod = computed(() => store.draft.mergeMethod || store.doc?.defaults.mergeMethod);
-function setMergeMethod(value: string) {
-  const unset = typeof store.doc?.settings.mergeMethod !== "string" || store.doc.settings.mergeMethod === "";
-  store.setField("mergeMethod", unset && value === store.doc?.defaults.mergeMethod ? "" : value);
-}
-/** No labels typed means the default ones; `[]` written in the file (labelling off) reads as "No labels". */
-function setPrLabels(labels: string[]) { store.setField("prLabels", labels.length ? labels : null); }
-const prLabelsPlaceholder = computed(() => store.draft.prLabels === null && store.doc?.defaults.prLabels.length
-  ? `${store.doc.defaults.prLabels.join(", ")} (default)`
-  : "No labels");
 
 /** Set once a save lands: the dev server restarts with the new settings, and its status is shown from then on. */
 const saved = ref(false);
@@ -62,15 +40,7 @@ onBeforeRouteUpdate(() => store.canLeave());
 
 /** Errors that stop the dev server; the publishing fields fall back to their defaults instead. */
 const fileErrors = computed(() => store.doc ? Object.keys(store.doc.errors).some(key => !PUBLISH_FIELDS.includes(key)) : false);
-const devMissingPort = computed(() => !!store.draft.dev && !store.draft.dev.includes("{port}"));
-const devHint = computed(() => /\bastro\s+dev\b/.test(store.draft.dev) && !store.draft.dev.includes("--ignore-lock"));
-function errorFor(key: SettingsField) {
-  if (key === "dev" && devMissingPort.value) return "must contain {port}";
-  return store.fieldErrors[key];
-}
-
 async function save() {
-  if (devMissingPort.value) return;
   try { await store.save(); landed(); } catch { /* recorded on the store; the draft stays */ }
 }
 async function resume(change: Change) {
@@ -87,9 +57,28 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
     <template v-if="store.doc">
       <header class="bg-sidebar relative z-10 flex h-11 shrink-0 items-center gap-1 px-2">
         <div class="from-sidebar pointer-events-none absolute inset-x-0 top-full h-6 bg-linear-to-b to-transparent" aria-hidden="true" />
-        <h2 class="text-highlighted truncate px-1 text-sm font-medium">orso.json</h2>
+        <h2 class="text-highlighted truncate px-1 text-sm font-medium" data-testid="settings-file">{{ store.file }}</h2>
         <p class="text-muted truncate text-xs">{{ store.doc.branch }}</p>
         <div class="ml-auto flex shrink-0 items-center gap-2">
+          <span
+            v-if="problemCount"
+            class="text-error flex items-center gap-1 text-xs"
+            data-testid="settings-problem-count"
+          >
+            <UIcon name="i-hugeicons-alert-circle" class="size-3.5" aria-hidden="true" />
+            {{ problemCount === 1 ? "1 problem" : `${problemCount} problems` }}
+          </span>
+          <UButton
+            v-if="store.canConvert"
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            icon="i-hugeicons-file-sync"
+            label="Convert to orso.yml"
+            data-testid="settings-convert"
+            :disabled="store.saving || store.localProblems.length > 0"
+            @click="store.convertToYaml()"
+          />
           <UButton
             color="neutral"
             variant="ghost"
@@ -105,13 +94,12 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
             size="sm"
             :label="store.saving ? 'Saving…' : 'Save'"
             data-testid="settings-save"
-            :disabled="!store.canSave || store.saving || devMissingPort"
+            :disabled="!store.canSave || store.saving"
             @click="save"
           />
         </div>
       </header>
-      <div class="min-h-0 flex-1 overflow-auto">
-        <div class="mx-auto flex w-full max-w-2xl flex-col gap-3 px-4 pt-4 pb-8">
+      <div class="mx-auto flex w-full max-w-3xl shrink-0 flex-col gap-2 px-4 pt-4 empty:hidden">
           <p v-if="store.error" role="alert" class="text-error text-sm" data-testid="settings-error">{{ store.error }}</p>
           <UAlert
             v-if="store.needsChange"
@@ -119,7 +107,7 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
             color="neutral"
             variant="outline"
             icon="i-hugeicons-git-branch"
-            description="Settings can't be edited on the live site. Create a change."
+            description="Settings can't be edited on the live site. Create a task."
             data-testid="settings-needs-change"
           >
             <template #actions>
@@ -132,7 +120,7 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
             color="error"
             variant="subtle"
             icon="i-hugeicons-alert-circle"
-            title="orso.json has errors — the dev server won't start until they're fixed."
+            :title="`${store.file} has errors — the dev server won't start until they're fixed.`"
             :description="store.doc.errors._file"
             data-testid="settings-file-errors"
           />
@@ -142,7 +130,7 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
             color="neutral"
             variant="outline"
             icon="i-hugeicons-git-compare"
-            description="orso.json changed on disk. Your unsaved draft is preserved."
+            :description="`${store.file} changed on disk. Your unsaved draft is preserved.`"
             data-testid="settings-changed-on-disk"
           >
             <template #actions>
@@ -163,89 +151,19 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
             </template>
           </UAlert>
 
-          <form class="mt-1 grid gap-4" @submit.prevent="save">
-            <UFormField
-              v-for="field in FIELDS"
-              :key="field.key"
-              :label="field.label"
-              :name="field.key"
-              size="sm"
-            >
-              <UInput
-                :id="`settings-${field.key}`"
-                :data-testid="`settings-${field.key}`"
-                type="text"
-                class="w-full"
-                :ui="{ base: 'font-mono' }"
-                :placeholder="store.doc.defaults[field.key]"
-                :model-value="store.draft[field.key]"
-                @update:model-value="store.setField(field.key, String($event))"
-              />
-              <template v-if="field.key === 'dev'" #help>
-                <span class="block">
-                  <code>{port}</code> is replaced with the preview port and <code>{host}</code> with 127.0.0.1. The command must contain <code>{port}</code>.
-                </span>
-                <span v-if="devHint" class="mt-1 block" data-testid="settings-dev-hint">
-                  This looks like Astro without <code>--ignore-lock</code>; without it a restart can be blocked by the previous dev server.
-                </span>
-              </template>
-              <p v-if="errorFor(field.key)" role="alert" class="text-error mt-1 text-xs" :data-testid="`settings-error-${field.key}`">{{ errorFor(field.key) }}</p>
-            </UFormField>
-
-            <UFormField label="Merge method" name="mergeMethod" size="sm">
-              <USelect
-                id="settings-mergeMethod"
-                data-testid="settings-mergeMethod"
-                class="w-full"
-                :items="MERGE_METHODS"
-                :model-value="mergeMethod"
-                @update:model-value="setMergeMethod(String($event))"
-              />
-              <template #help>
-                <span class="block">How Publish adds a change to the live site. Squash adds it as one commit; a merge commit keeps every checkpoint.</span>
-              </template>
-              <p v-if="errorFor('mergeMethod')" role="alert" class="text-error mt-1 text-xs" data-testid="settings-error-mergeMethod">{{ errorFor("mergeMethod") }}</p>
-            </UFormField>
-
-            <UFormField label="Pull request labels" name="prLabels" size="sm">
-              <UInputTags
-                id="settings-prLabels"
-                data-testid="settings-prLabels"
-                class="w-full"
-                add-on-blur
-                :placeholder="prLabelsPlaceholder"
-                :model-value="store.draft.prLabels ?? []"
-                @update:model-value="setPrLabels($event.map(String))"
-              />
-              <template #help>
-                <span class="block">Added to the pull requests orso opens, so reviewers can find them. Type a label and press Enter.</span>
-              </template>
-              <p v-if="errorFor('prLabels')" role="alert" class="text-error mt-1 text-xs" data-testid="settings-error-prLabels">{{ errorFor("prLabels") }}</p>
-            </UFormField>
-
-            <UCheckbox
-              :model-value="store.contentMerge"
-              label="Keep fields that are not in the schema"
-              data-testid="settings-content-merge"
-              @update:model-value="store.setContentMerge(!!$event)"
-            />
-
-            <div class="border-default border-t pt-4" data-testid="settings-content-section">
-              <h3 class="text-highlighted mb-2 text-sm font-medium">Content</h3>
-              <p class="text-muted mb-3 text-xs">Collections, files, groups, and field schemas written to <code>orso.json</code>.</p>
-              <ContentSchemaBuilder
-                :content="store.content"
-                :components="store.components"
-                :errors="store.fieldErrors"
-                @update:content="store.setContent"
-                @update:components="store.setComponents"
-              />
-            </div>
-          </form>
-
-          <p v-if="saved && devserver" role="status" class="text-muted mt-3 text-sm" data-testid="settings-devserver">
+          <p v-if="saved && devserver" role="status" class="text-muted text-sm" data-testid="settings-devserver">
             Dev server: {{ devserver }}<template v-if="devserver === 'crashed' && message"> — {{ message }}</template>
           </p>
+      </div>
+      <div class="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col px-4 pt-4 pb-4">
+        <div class="border-default bg-default min-h-0 flex-1 overflow-hidden rounded-md border" data-testid="settings-frame">
+          <SettingsEditor
+            :model-value="store.text"
+            :file="store.file"
+            :problems="store.daemonProblems"
+            :readonly="store.saving"
+            @update:model-value="store.setText"
+          />
         </div>
       </div>
       <NewChangeDialog v-model:open="showNewChange" :project-id="props.projectId" @created="resume" />

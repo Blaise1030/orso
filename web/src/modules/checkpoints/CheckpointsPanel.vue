@@ -51,7 +51,7 @@ type PublishFilter = "all" | "published" | "unpublished";
 const publish = ref<PublishFilter>("all");
 const PUBLISH_FILTERS: { id: PublishFilter; label: string }[] = [
   { id: "all", label: "All" },
-  { id: "unpublished", label: "In this change" },
+  { id: "unpublished", label: "In this task" },
   { id: "published", label: "Live" },
 ];
 /** Only a change mixes its own checkpoints with live ones; on `main` everything is live. */

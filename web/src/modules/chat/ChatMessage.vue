@@ -58,6 +58,17 @@ const userTexts = computed(() =>
   }),
 );
 const groups = computed(() => groupStepsMemoized(props.message));
+/** A sent text this long starts collapsed to a few lines, with Show more under it. */
+const LONG_LINES = 12;
+const LONG_CHARS = 800;
+const isLong = (text: string) => text.length > LONG_CHARS || text.split("\n").length > LONG_LINES;
+/** Indexes of long texts in this turn the writer expanded. */
+const expanded = reactive(new Set<number>());
+function toggleExpanded(i: number) {
+  if (expanded.has(i)) expanded.delete(i);
+  else expanded.add(i);
+}
+
 /** Clean text for copy/edit: user text without attachment paths or page-context blocks. */
 const plainText = computed(() =>
   props.message.role === "user"
@@ -207,7 +218,14 @@ function act(action: "setup" | "signIn" | "retry", data: unknown) {
         color="primary"
         compact
         data-testid="chat-bubble"
-        :ui="{ container: 'pb-0', content: 'min-h-0 space-y-0 text-sm whitespace-pre-wrap' }"
+        :data-collapsed="isLong(sent.text) && !expanded.has(i) ? 'true' : undefined"
+        :ui="{
+          container: 'pb-0',
+          content: [
+            'min-h-0 space-y-0 text-sm whitespace-pre-wrap',
+            isLong(sent.text) && !expanded.has(i) && 'max-h-52 overflow-hidden mask-b-from-60% mask-b-to-100%',
+          ],
+        }"
       >
         <template #content>
           <template v-for="(seg, j) in segmentReferences(sent.text)" :key="j">
@@ -227,6 +245,18 @@ function act(action: "setup" | "signIn" | "retry", data: unknown) {
           </template>
         </template>
       </UChatMessage>
+      <UButton
+        v-if="sent.text && isLong(sent.text)"
+        color="neutral"
+        variant="link"
+        size="xs"
+        :trailing-icon="expanded.has(i) ? 'i-hugeicons-arrow-up-01' : 'i-hugeicons-arrow-down-01'"
+        :label="expanded.has(i) ? 'Show less' : 'Show more'"
+        :aria-expanded="expanded.has(i)"
+        data-testid="chat-message-expand"
+        class="mt-1"
+        @click="toggleExpanded(i)"
+      />
     </template>
     <div
       v-if="!streaming && plainText"

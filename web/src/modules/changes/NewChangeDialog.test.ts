@@ -34,7 +34,7 @@ describe("NewChangeDialog", () => {
     });
     await flushPromises();
 
-    const input = document.querySelector<HTMLInputElement>("[aria-label='Change title']")!;
+    const input = document.querySelector<HTMLInputElement>("[aria-label='Task title']")!;
     input.value = "Launch week";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     await flushPromises();
@@ -66,8 +66,8 @@ describe("NewChangeDialog", () => {
       el.value = value;
       el.dispatchEvent(new Event("input", { bubbles: true }));
     };
-    fill("Change title", "Launch week");
-    fill("Change description", "New hero copy and a launch-week banner.");
+    fill("Task title", "Launch week");
+    fill("Task description", "New hero copy and a launch-week banner.");
     await flushPromises();
     document.querySelector<HTMLFormElement>("[role='dialog'] form")!.requestSubmit();
     await flushPromises();

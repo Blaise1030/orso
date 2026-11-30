@@ -174,7 +174,7 @@ const { preview, error: previewError, loading: previewLoading, reload: reloadPre
 );
 const previewLive = computed(() => preview.value?.liveUrl ?? liveUrl.value);
 
-const CHANGE_LABEL = "This change";
+const CHANGE_LABEL = "This task";
 const LIVE_LABEL = "Live site";
 const COLLAPSED_KEY = "orso.review.collapsed";
 /** The side this browser last folded ("change" / "live" / none). Storage may be unavailable. */
@@ -370,7 +370,7 @@ const macDesktop = isMacDesktop();
       v-else-if="store.gone"
       variant="naked"
       icon="i-hugeicons-task-done-01"
-      title="This change is no longer waiting"
+      title="This task is no longer waiting"
     >
       <template #actions>
         <UButton color="neutral" variant="outline" label="Back to inbox" data-testid="review-gone-back" @click="back()" />

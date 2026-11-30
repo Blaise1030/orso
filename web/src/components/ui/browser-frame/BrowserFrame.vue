@@ -53,7 +53,7 @@ const collapsed = defineModel<string | null>("collapsed", { default: null });
 /** The side being picked on (its frame dimmed, a crosshair to drag an area), or null. */
 const picking = defineModel<string | null>("picking", { default: null });
 const isCollapsed = (frame: BrowserFrameSide) => props.frames.length > 1 && collapsed.value === frame.key;
-/** "This change" → "this change", for "Hide this change". */
+/** "This task" → "this task", for "Hide this task". */
 const lower = (label: string) => label.charAt(0).toLowerCase() + label.slice(1);
 
 /** Paths opened from the address bar, with the one shown at `at`. */

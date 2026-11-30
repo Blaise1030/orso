@@ -151,7 +151,7 @@ it("restore is disabled on main", async () => {
   await setup({}, { loaded: entry({ branch: "main" }) });
   await openHistory(); await selectOld();
   expect(button("Restore this version")!.disabled).toBe(true);
-  expect(w.text()).toContain("Start a change to restore this version.");
+  expect(w.text()).toContain("Start a task to restore this version.");
 });
 
 it("restore is disabled for a version that could not be parsed", async () => {

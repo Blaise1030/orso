@@ -113,7 +113,7 @@ it("treats a stale hash as a conflict that retains input", async () => {
 });
 
 it("offers Create Change on main and resumes the pending save on the new branch", async () => {
-  const needs = new ApiError("CHANGE_REQUIRED", "Start a change first", 409);
+  const needs = new ApiError("CHANGE_REQUIRED", "Start a task first", 409);
   const saved = vi.fn()
     .mockRejectedValueOnce(needs)
     .mockResolvedValueOnce(entry({ branch: "content/new", hash: "h2" }));
@@ -121,7 +121,7 @@ it("offers Create Change on main and resumes the pending save on the new branch"
   await setup({ updateContentEntry: saved, createChange, listChanges: async () => [], activeChange: async () => null }, entry({ branch: "main" }));
   await w.get('[data-testid="field-title"]').setValue("Mine");
   await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
-  expect(w.get('[data-testid="content-needs-change"]').text()).toContain("Create a change");
+  expect(w.get('[data-testid="content-needs-change"]').text()).toContain("Create a task");
   await w.get('[data-testid="content-create-change"]').trigger("click"); await flushPromises();
   const input = document.body.querySelector("[role=dialog] input") as HTMLInputElement;
   input.value = "My change"; input.dispatchEvent(new Event("input", { bubbles: true })); await flushPromises();
@@ -150,7 +150,7 @@ it("keeps edits typed while a save is in flight", async () => {
 
 it("keeps the draft and reports the new branch when the resumed save conflicts", async () => {
   const stale = new ApiError("CONFLICT", "The entry changed since it was opened; reload to compare", 409, { reason: "stale_content" });
-  const saved = vi.fn().mockRejectedValueOnce(new ApiError("CHANGE_REQUIRED", "Start a change first", 409)).mockRejectedValueOnce(stale);
+  const saved = vi.fn().mockRejectedValueOnce(new ApiError("CHANGE_REQUIRED", "Start a task first", 409)).mockRejectedValueOnce(stale);
   const createChange = vi.fn(async (_p: string, title: string) => ({ branch: "content/new", title }));
   const disk = entry({ branch: "content/new", hash: "h9", fields: { title: "Disk", subtitle: "Sub" } });
   let reads = 0;

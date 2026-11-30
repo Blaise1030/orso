@@ -791,31 +791,18 @@ async fn descriptor_omits_hidden_fields() {
 }
 
 #[tokio::test]
-async fn catalog_flattens_group_children() {
+async fn catalog_rejects_groups() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     write(&root.join("astro.config.mjs"), "export default {}");
     write(
-        &root.join("orso.json"),
-        r#"{
-          "content": [{
-            "name": "blog",
-            "type": "group",
-            "content": [
-              { "name": "posts", "type": "collection", "path": "src/content/posts", "pattern": "*.md", "kind": "markdown" },
-              { "name": "notes", "type": "collection", "path": "src/content/notes", "pattern": "*.md", "kind": "markdown" }
-            ]
-          }]
-        }"#,
+        &root.join("orso.yml"),
+        "content:\n  - name: blog\n    type: group\n    content:\n      - name: posts\n        path: src/content/posts\n",
     );
     git_init(root);
-    let names: Vec<_> = list_collections(root)
-        .await
-        .unwrap()
-        .into_iter()
-        .map(|c| c.name)
-        .collect();
-    assert_eq!(names, vec!["posts", "notes"]);
+    let err = list_collections(root).await.unwrap_err();
+    assert!(err.message.contains("groups are not supported"), "{}", err.message);
+    assert!(err.message.starts_with("orso.yml: "), "{}", err.message);
 }
 
 #[tokio::test]
@@ -835,37 +822,20 @@ async fn catalog_file_is_singleton() {
 }
 
 #[tokio::test]
-async fn catalog_nav_preserves_groups() {
+async fn catalog_nav_is_one_flat_list_in_order() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     write(&root.join("astro.config.mjs"), "export default {}");
     write(
-        &root.join("orso.json"),
-        r#"{
-          "content": [{
-            "name": "blog",
-            "label": "Blog",
-            "type": "group",
-            "content": [
-              { "name": "posts", "type": "collection", "path": "src/content/posts", "pattern": "*.md" },
-              { "name": "about", "type": "file", "path": "src/data/about.json" }
-            ]
-          }]
-        }"#,
+        &root.join("orso.yml"),
+        "content:\n  - name: posts\n    label: Posts\n    path: src/content/posts\n    pattern: '*.md'\n  - name: about\n    type: file\n    path: src/data/about.json\n",
     );
     git_init(root);
     let (_collections, nav) = list_catalog(root).await.unwrap();
-    assert_eq!(nav.len(), 1);
-    assert_eq!(nav[0].name, "blog");
-    assert_eq!(nav[0].node_type, "group");
-    assert_eq!(nav[0].label.as_deref(), Some("Blog"));
-    let children = nav[0].children.as_ref().unwrap();
-    assert_eq!(children.len(), 2);
-    assert_eq!(children[0].name, "posts");
-    assert_eq!(children[0].node_type, "collection");
-    assert!(children[0].children.is_none());
-    assert_eq!(children[1].name, "about");
-    assert_eq!(children[1].node_type, "file");
+    let names: Vec<_> = nav.iter().map(|n| (n.name.as_str(), n.node_type.as_str())).collect();
+    assert_eq!(names, vec![("posts", "collection"), ("about", "file")]);
+    assert_eq!(nav[0].label.as_deref(), Some("Posts"));
+    assert!(nav.iter().all(|n| n.children.is_none()));
 }
 
 #[tokio::test]

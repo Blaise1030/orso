@@ -9,9 +9,10 @@ import { useDaemon } from "@/core/daemon";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import { report } from "@/modules/changes/getLatest";
-import ChangePanel from "@/modules/changes/ChangePanel.vue";
+import ChangesBranchPicker from "@/modules/changes/ChangesBranchPicker.vue";
+import GetLatestButton from "@/modules/changes/GetLatestButton.vue";
+import TaskActions from "@/modules/changes/TaskActions.vue";
 import { useChangesStore } from "@/modules/changes/store";
-import GithubAccount from "@/modules/github/GithubAccount.vue";
 import ProjectSetupPrompt from "@/modules/projects/ProjectSetupPrompt.vue";
 import { useProjectsStore } from "@/modules/projects/store";
 import AgentFloatingHost from "@/modules/chat/AgentFloatingHost.vue";
@@ -112,6 +113,7 @@ watch(
 <template>
   <Shell
     ref="shell"
+    :class="changes.active ? 'shell-in-task' : undefined"
     :show-chat="sidebarChat"
     :floating-agent-chrome="!!(project && !needsSetup && panelLayout.floating.value)"
     hide-top-bar
@@ -119,14 +121,40 @@ watch(
   >
     <template #rail>
       <ProjectRail v-if="project" :project-id="project.id">
+        <template #start>
+          <!-- One segmented control inside a task: the task picker, then pull the latest live site in. -->
+          <div class="flex items-center" data-testid="task-picker-group">
+            <ChangesBranchPicker
+              :project-id="project.id"
+              badge
+              :button-class="changes.active ? 'h-7 max-w-48 rounded-e-none' : 'h-7 max-w-48'"
+            />
+            <GetLatestButton
+              v-if="changes.active"
+              :project-id="project.id"
+              button-class="size-7 justify-center rounded-s-none -ms-px"
+            />
+          </div>
+        </template>
         <template #footer>
-          <ChangePanel :project-id="project.id" rail-end />
-          <GithubAccount rail />
+          <TaskActions :project-id="project.id" :repo="project.repo ?? null" />
+          <UTooltip text="Settings" :content="{ side: 'bottom' }">
+            <UButton
+              color="neutral"
+              variant="outline"
+              square
+              icon="i-hugeicons-settings-01"
+              aria-label="Settings"
+              to="/settings"
+              data-testid="app-settings"
+              :ui="{ base: 'size-7 justify-center rounded-md', leadingIcon: 'size-4' }"
+            />
+          </UTooltip>
           <UTooltip v-if="sidebarChat" :text="dockedChatOpen ? 'Hide chat' : 'Show chat'" :content="{ side: 'bottom' }">
             <UButton
               type="button"
               color="neutral"
-              variant="ghost"
+              variant="outline"
               square
               icon="i-hugeicons-chat-bot"
               :aria-label="dockedChatOpen ? 'Hide chat' : 'Show chat'"

@@ -108,7 +108,7 @@ describe("ReviewInbox", () => {
 
   it("shows the empty copy", async () => {
     const { w } = await mountInbox([]);
-    expect(w.text()).toContain("No changes waiting for review.");
+    expect(w.text()).toContain("No tasks waiting for review.");
   });
 
   it("opens a change by routing to project-review", async () => {
@@ -270,14 +270,14 @@ describe("ReviewInbox like GitHub's list", () => {
 
   it("tells an empty search from an empty list", async () => {
     const { w, router } = await mountInbox(ITEMS, { q: "is:open nothing-like-this" });
-    expect(w.get("[data-testid='review-empty-search']").text()).toContain("No changes match your search.");
+    expect(w.get("[data-testid='review-empty-search']").text()).toContain("No tasks match your search.");
     await w.get("[data-testid='review-clear-filters']").trigger("click");
     await flushPromises();
     expect(q(router)).toBe("is:open");
     expect(rows(w)).toHaveLength(3);
     w.unmount();
     const none = await mountInbox([], { q: "is:closed" });
-    expect(none.w.get("[data-testid='review-empty']").text()).toContain("No closed changes.");
+    expect(none.w.get("[data-testid='review-empty']").text()).toContain("No closed tasks.");
     expect(none.w.get("[data-testid='review-empty']").classes()).toContain("m-auto");
   });
 });

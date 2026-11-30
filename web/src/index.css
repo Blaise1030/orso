@@ -271,3 +271,30 @@ file-tree-container {
   inherits: false;
   initial-value: 0px;
 }
+
+/*
+ * The shell frame around the inset. Inside a task (a change, not the live site) it takes a
+ * light primary tint, so it is always clear you are working on a draft.
+ */
+@utility bg-shell {
+  background-color: var(--shell-bg, var(--background));
+}
+.shell-in-task {
+  --shell-bg: color-mix(in oklab, var(--primary) 3%, var(--background));
+}
+/* A dark background hides a faint tint, so dark mode mixes in more. */
+.dark .shell-in-task {
+  --shell-bg: color-mix(in oklab, var(--primary) 12%, var(--background));
+}
+
+/* Inline code in chat answers reads as a small outlined badge (Nuxt UI's neutral outline badge). */
+.stream-markdown :not(pre) > code {
+  border: 1px solid var(--ui-border-accented);
+  border-radius: calc(var(--ui-radius) * 1.5);
+  background-color: var(--ui-bg-elevated);
+  color: var(--ui-text-highlighted, inherit);
+  padding: 0.0625rem 0.375rem;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+}

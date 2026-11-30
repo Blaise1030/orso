@@ -62,7 +62,7 @@ describe("ChangePanel", () => {
     expect(triggerLabel.classes()).not.toContain("sr-only");
     const panel = document.body.querySelector('[data-testid="change-panel"]');
     expect(panel?.textContent).toContain("You are currently working on");
-    expect(panel?.textContent).not.toContain("This change");
+    expect(panel?.textContent).not.toContain("This task");
     wrapper.unmount();
   });
 

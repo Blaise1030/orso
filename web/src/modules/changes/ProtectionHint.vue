@@ -31,7 +31,7 @@ async function onDismiss() {
   >
     <template #description>
       <p>
-        Anyone with push access can merge this change straight to <code>main</code>. Add a branch
+        Anyone with push access can merge this task straight to <code>main</code>. Add a branch
         protection rule that requires a pull request review.
       </p>
       <p class="mt-2 flex gap-3">

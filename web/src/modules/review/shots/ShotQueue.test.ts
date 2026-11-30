@@ -67,7 +67,7 @@ describe("ShotQueue", () => {
     const q = useShotQueue(() => "site", () => 7);
     q.add(item("Hero cut off"));
     const reviewWithShots = vi.fn(async () => {
-      throw new ApiError("UNKNOWN", "This change was updated since you opened it", 409, { reason: "head_moved" });
+      throw new ApiError("UNKNOWN", "This task was updated since you opened it", 409, { reason: "head_moved" });
     });
     const w = await mountQueue(reviewWithShots);
     await w.get("[data-testid='shot-queue-send']").trigger("click");

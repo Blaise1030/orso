@@ -859,17 +859,21 @@ function loadEarlierMessages() {
   if (messages.value.length - windowStart.value > WINDOW_MAX) windowEnd.value = windowStart.value + WINDOW_MAX;
 }
 
-defineExpose({ insert, insertReference, send: sendWithPageContext, busy });
+defineExpose({ insert, insertReference, send: sendWithPageContext, startNew, busy });
 </script>
 
 <template>
   <div
     data-testid="chat-panel"
-    class="bg-background text-default flex h-full min-h-0 flex-col"
+    :class="[
+      'text-default flex h-full min-h-0 flex-col',
+      // Docked, the chat shares the shell surface (primary tint inside a task).
+      layout === 'floating' ? 'bg-background' : 'bg-shell',
+    ]"
   >
     <div
       data-testid="chat-header"
-      class="flex h-11 shrink-0 items-center gap-1 px-1.5"
+      class="flex h-10 shrink-0 items-center gap-1 px-1.5"
       :data-tauri-drag-region="macDesktop && layout !== 'floating' ? 'deep' : undefined"
     >
       <ChatHistory
@@ -1188,8 +1192,8 @@ defineExpose({ insert, insertReference, send: sendWithPageContext, busy });
     <NewChangeDialog
       v-model:open="showStartChange"
       :project-id="projectId"
-      heading="Start a change first"
-      description="The live site can't be edited directly. Name this change to continue with your prompt."
+      heading="Start a task first"
+      description="The live site can't be edited directly. Name this task to continue with your prompt."
       @created="onChangeCreated"
     />
   </div>

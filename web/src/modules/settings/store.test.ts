@@ -7,12 +7,17 @@ import type { SettingsDoc } from "@/core/types";
 
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
-import { useSettingsStore } from "./store";
+import { parse, stringify } from "yaml";
+import { jsonToYaml, settingsText, useSettingsStore, YAML_SCHEMA_COMMENT } from "./store";
 
 const defaults = { root: ".", installDir: ".", install: "npm install --no-audit --no-fund --no-progress", dev: "npm run dev -- --port {port} --host {host} --ignore-lock", mergeMethod: "squash" as const, prLabels: ["orso"] };
-const doc = (over: Partial<SettingsDoc> = {}): SettingsDoc => ({
-  exists: true, settings: { root: "apps/web", extra: { keep: true } }, defaults, hash: "h1", branch: "content/a", errors: {}, siteRoot: "apps/web", ...over,
-});
+/** A project on `orso.yml`; `source` follows `settings` unless given. */
+const doc = (over: Partial<SettingsDoc> = {}): SettingsDoc => {
+  const settings = over.settings ?? { root: "apps/web", extra: { keep: true } };
+  return {
+    exists: true, file: "orso.yml", source: `# site\n${stringify(settings)}`, settings, defaults, hash: "h1", branch: "content/a", errors: {}, siteRoot: "apps/web", ...over,
+  };
+};
 
 function setup(api: Record<string, unknown> = {}) {
   h.daemon = createFakeDaemon({ settings: vi.fn(async () => doc()), saveSettings: vi.fn(async () => doc({ hash: "h2" })), ...api });
@@ -26,61 +31,86 @@ const checkpoint = { type: "checkpoint.created", projectId: "p", sha: "s", summa
 
 beforeEach(() => { vi.restoreAllMocks(); });
 
-describe("settings store", () => {
-  it("open loads the doc and drafts the known fields", async () => {
-    const { store, fns } = setup();
-    await store.open("p");
-    expect(fns.settings).toHaveBeenCalledWith("p");
-    expect(store.doc?.hash).toBe("h1");
-    expect(store.draft).toEqual({ root: "apps/web", installDir: "", install: "", dev: "", mergeMethod: "", prLabels: null });
-    expect(store.dirty).toBe(false);
-  });
+/** Type a whole new file into the editor. */
+const edit = (store: ReturnType<typeof useSettingsStore>, settings: Record<string, unknown>) =>
+  store.setText(stringify(settings));
+const base = { root: "apps/web", extra: { keep: true } };
 
-  it("setField makes the draft dirty until it matches the file again", async () => {
+describe("settings store", () => {
+  it("open shows the file's text as written, comments included", async () => {
     const { store } = setup();
     await store.open("p");
-    store.setField("dev", "pnpm dev --port {port}");
-    expect(store.dirty).toBe(true);
-    store.setField("dev", "");
+    expect(store.text).toBe(settingsText(doc()));
+    expect(store.text.startsWith("# site\n")).toBe(true);
+    expect(parse(store.text)).toEqual(base);
+    expect(store.file).toBe("orso.yml");
     expect(store.dirty).toBe(false);
   });
 
-  it("save sends only set fields plus unknown keys and the hash", async () => {
+  it("a missing orso.yml starts empty; a missing orso.json as {}", async () => {
+    const { store } = setup({ settings: vi.fn(async () => doc({ exists: false, settings: {}, source: "", hash: undefined })) });
+    await store.open("p");
+    expect(store.text).toBe("");
+    expect(settingsText(doc({ exists: false, file: "orso.json", source: "" }))).toBe("{}\n");
+  });
+
+  it("an older daemon without file or source shows its settings as orso.json", async () => {
+    const old = { ...doc({ settings: { root: "site" } }) } as Partial<SettingsDoc>;
+    delete old.file; delete old.source;
+    const { store } = setup({ settings: vi.fn(async () => old) });
+    await store.open("p");
+    expect(store.file).toBe("orso.json");
+    expect(JSON.parse(store.text)).toEqual({ root: "site" });
+    expect(store.localProblems).toEqual([]);
+  });
+
+  it("edits make the draft dirty until the text matches the file again", async () => {
+    const { store } = setup();
+    await store.open("p");
+    edit(store, { ...base, install: "pnpm install" });
+    expect(store.dirty).toBe(true);
+    store.setText(settingsText(doc()));
+    expect(store.dirty).toBe(false);
+  });
+
+  it("save sends the text as typed, with the hash", async () => {
     const { store, fns } = setup();
     await store.open("p");
-    store.setField("root", "");
-    store.setField("dev", "pnpm dev --port {port}");
+    const text = "# why: pnpm\nroot: apps/web\ninstall: pnpm install\n";
+    store.setText(text);
     await store.save();
-    expect(fns.saveSettings).toHaveBeenCalledWith({
-      project: "p", branch: "content/a", hash: "h1", settings: { extra: { keep: true }, dev: "pnpm dev --port {port}" },
-    });
-    expect(store.doc?.hash).toBe("h2");
+    expect(fns.saveSettings).toHaveBeenCalledWith({ project: "p", branch: "content/a", hash: "h1", source: text });
     expect(store.dirty).toBe(false);
   });
 
-  it("drafts and saves the publishing fields, keeping [] apart from unset labels", async () => {
-    const { store, fns } = setup({ settings: vi.fn(async () => doc({ settings: { mergeMethod: "merge", prLabels: [] } })) });
+  it("a project on orso.json is parsed as strict JSON", async () => {
+    const { store } = setup({ settings: vi.fn(async () => doc({ file: "orso.json", source: '{"root":"apps/web"}\n' })) });
     await store.open("p");
-    expect(store.draft.mergeMethod).toBe("merge");
-    expect(store.draft.prLabels).toEqual([]);
-    store.setField("install", "pnpm install");
-    await store.save();
-    expect(fns.saveSettings).toHaveBeenLastCalledWith(expect.objectContaining({
-      settings: { mergeMethod: "merge", prLabels: [], install: "pnpm install" },
-    }));
+    store.setText("root: site\n");
+    expect(store.localProblems[0]!.message).toMatch(/^invalid JSON/);
+    store.setText('{"root":"site"}');
+    expect(store.localProblems).toEqual([]);
   });
 
-  it("labels set to unset are left out of the file; new labels are added", async () => {
-    const { store, fns } = setup({ settings: vi.fn(async () => doc({ settings: { prLabels: ["orso"] } })) });
+  it("invalid YAML can't be saved and is reported as a problem", async () => {
+    const { store, fns } = setup();
     await store.open("p");
-    store.setField("prLabels", ["orso", "blog"]);
-    expect(store.dirty).toBe(true);
-    store.setField("prLabels", ["orso"]);
-    expect(store.dirty).toBe(false);
-    store.setField("prLabels", null);
-    store.setField("mergeMethod", "merge");
+    store.setText("root: [");
+    expect(store.canSave).toBe(false);
+    expect(store.localProblems).toHaveLength(1);
     await store.save();
-    expect(fns.saveSettings).toHaveBeenLastCalledWith(expect.objectContaining({ settings: { mergeMethod: "merge" } }));
+    expect(fns.saveSettings).not.toHaveBeenCalled();
+  });
+
+  it("a schema problem blocks saving and names its path", async () => {
+    const { store } = setup();
+    await store.open("p");
+    edit(store, { ...base, dev: "pnpm dev", content: [{ name: "posts" }] });
+    expect(store.canSave).toBe(false);
+    expect(store.localProblems).toEqual(expect.arrayContaining([
+      { path: ["dev"], message: "must contain {port}" },
+      { path: ["content", 0], message: "a collection needs a path" },
+    ]));
   });
 
   it("a clean draft has nothing to save for a valid file", async () => {
@@ -91,44 +121,33 @@ describe("settings store", () => {
     expect(fns.saveSettings).not.toHaveBeenCalled();
   });
 
-  it("a file with errors can be saved from a clean draft, overwriting it", async () => {
-    const { store, fns } = setup({ settings: vi.fn(async () => doc({ settings: {}, errors: { _file: "invalid JSON" } })) });
+  it("a file with daemon errors can be saved from a clean draft, overwriting it", async () => {
+    const { store, fns } = setup({ settings: vi.fn(async () => doc({ errors: { root: "must be a relative path" } })) });
     await store.open("p");
-    expect(store.dirty).toBe(false);
     expect(store.canSave).toBe(true);
     await store.save();
-    expect(fns.saveSettings).toHaveBeenCalledWith({ project: "p", branch: "content/a", hash: "h1", settings: {} });
-  });
-
-  it("a wrong-type known field is dropped by a repair save", async () => {
-    const { store, fns } = setup({ settings: vi.fn(async () => doc({ settings: { root: 1, extra: "" }, errors: { root: "must be a string" } })) });
-    await store.open("p");
-    expect(store.draft.root).toBe("");
-    expect(store.canSave).toBe(true);
-    await store.save();
-    expect(fns.saveSettings).toHaveBeenCalledWith({ project: "p", branch: "content/a", hash: "h1", settings: { extra: "" } });
+    expect(fns.saveSettings).toHaveBeenCalledTimes(1);
   });
 
   it("save on a missing file omits the hash", async () => {
-    const { store, fns } = setup({ settings: vi.fn(async () => doc({ exists: false, settings: {}, hash: undefined })) });
+    const { store, fns } = setup({ settings: vi.fn(async () => doc({ exists: false, settings: {}, source: "", hash: undefined })) });
     await store.open("p");
-    store.setField("install", "pnpm install");
+    edit(store, { install: "pnpm install" });
     await store.save();
     const sent = fns.saveSettings.mock.calls[0]![0] as Record<string, unknown>;
-    expect(sent).toEqual({ project: "p", branch: "content/a", settings: { install: "pnpm install" } });
-    expect("hash" in sent).toBe(false);
+    expect(sent).toEqual({ project: "p", branch: "content/a", source: stringify({ install: "pnpm install" }) });
   });
 
   it("CHANGE_REQUIRED sets needsChange and keeps the draft; resumeSave retries on the new branch", async () => {
     const saveSettings = vi.fn()
       .mockRejectedValueOnce(new ApiError("CHANGE_REQUIRED", "create a change", 409))
-      .mockResolvedValueOnce(doc({ settings: { root: "apps/web", extra: { keep: true }, dev: "x {port}" }, hash: "h2", branch: "change/x" }));
+      .mockResolvedValueOnce(doc({ settings: { ...base, dev: "x {port}" }, hash: "h2", branch: "change/x" }));
     const { store } = setup({ saveSettings });
     await store.open("p");
-    store.setField("dev", "x {port}");
+    edit(store, { ...base, dev: "x {port}" });
     await expect(store.save()).rejects.toBeInstanceOf(ApiError);
     expect(store.needsChange).toBe(true);
-    expect(store.draft.dev).toBe("x {port}");
+    expect(parse(store.text).dev).toBe("x {port}");
     await store.resumeSave("change/x");
     expect(saveSettings).toHaveBeenLastCalledWith(expect.objectContaining({ branch: "change/x", hash: "h1" }));
     expect(store.needsChange).toBe(false);
@@ -140,25 +159,26 @@ describe("settings store", () => {
     const saveSettings = vi.fn().mockRejectedValue(new ApiError("CONFLICT", "file changed", 409, { reason: "stale_content" }));
     const { store } = setup({ saveSettings });
     await store.open("p");
-    store.setField("dev", "x {port}");
+    edit(store, { ...base, dev: "x {port}" });
     await expect(store.save()).rejects.toBeInstanceOf(ApiError);
     expect(store.conflict).toEqual({ reason: "stale_content", message: "file changed" });
-    expect(store.draft.dev).toBe("x {port}");
+    expect(parse(store.text).dev).toBe("x {port}");
   });
 
-  it("fieldErrors come from the doc and are overridden by invalid_settings details", async () => {
+  it("daemon problems come from the file, then from a refused save, and clear on the next edit", async () => {
     const saveSettings = vi.fn().mockRejectedValue(new ApiError("BADREQ", "invalid settings", 400, {
-      reason: "invalid_settings", details: [{ path: ["dev"], message: "must contain {port}" }],
+      reason: "invalid_settings", details: [{ path: ["content", 0, "path"], message: "folder does not exist" }],
     }));
-    const { store } = setup({ saveSettings, settings: vi.fn(async () => doc({ errors: { root: "must be a relative path" } })) });
+    const { store } = setup({ saveSettings, settings: vi.fn(async () => doc({ errors: { root: "must be a relative path", _file: "broken" } })) });
     await store.open("p");
-    expect(store.fieldErrors).toEqual({ root: "must be a relative path" });
-    store.setField("dev", "pnpm dev");
+    expect(store.daemonProblems).toEqual([{ path: ["root"], message: "must be a relative path" }, { path: [], message: "broken" }]);
+    edit(store, { ...base, content: [{ name: "posts", path: "nope" }] });
+    expect(store.daemonProblems).toEqual([]);
     await expect(store.save()).rejects.toBeInstanceOf(ApiError);
-    expect(store.fieldErrors).toEqual({ dev: "must contain {port}" });
+    expect(store.daemonProblems).toEqual([{ path: ["content", 0, "path"], message: "folder does not exist" }]);
     expect(store.error).toBeNull();
-    store.discard();
-    expect(store.fieldErrors).toEqual({ root: "must be a relative path" });
+    edit(store, { ...base, root: "site" });
+    expect(store.daemonProblems).toEqual([]);
   });
 
   it("an fs.change for orso.json reloads a clean draft and ignores other paths", async () => {
@@ -170,7 +190,7 @@ describe("settings store", () => {
     await Promise.resolve();
     expect(settings).toHaveBeenCalledTimes(1);
     h.daemon.emit(fsChange("orso.json"));
-    await vi.waitFor(() => expect(store.draft.root).toBe("site"));
+    await vi.waitFor(() => expect(parse(store.text)).toEqual({ root: "site" }));
     expect(store.changedOnDisk).toBe(false);
   });
 
@@ -178,10 +198,10 @@ describe("settings store", () => {
     const settings = vi.fn().mockResolvedValueOnce(doc()).mockResolvedValue(doc({ settings: { root: "site" }, hash: "h9" }));
     const { store } = setup({ settings });
     await store.open("p");
-    store.setField("dev", "x {port}");
+    edit(store, { ...base, dev: "x {port}" });
     h.daemon.emit(fsChange("orso.json"));
     await vi.waitFor(() => expect(store.changedOnDisk).toBe(true));
-    expect(store.draft.dev).toBe("x {port}");
+    expect(parse(store.text).dev).toBe("x {port}");
     expect(store.doc?.hash).toBe("h1");
   });
 
@@ -189,7 +209,7 @@ describe("settings store", () => {
     const settings = vi.fn().mockResolvedValueOnce(doc()).mockResolvedValueOnce(doc()).mockResolvedValue(doc({ hash: "h9" }));
     const { store } = setup({ settings });
     await store.open("p");
-    store.setField("dev", "x {port}");
+    edit(store, { ...base, dev: "x {port}" });
     h.daemon.emit(checkpoint);
     await vi.waitFor(() => expect(settings).toHaveBeenCalledTimes(2));
     await Promise.resolve();
@@ -202,14 +222,14 @@ describe("settings store", () => {
     const settings = vi.fn().mockResolvedValueOnce(doc()).mockResolvedValue(doc({ settings: { root: "site" }, hash: "h9" }));
     const { store } = setup({ settings });
     await store.open("p");
-    store.setField("dev", "x {port}");
+    edit(store, { ...base, dev: "x {port}" });
     window.confirm = vi.fn(() => false);
     await store.reloadFromDisk();
     expect(window.confirm).toHaveBeenCalledWith("Discard unsaved settings changes?");
-    expect(store.draft.dev).toBe("x {port}");
+    expect(parse(store.text).dev).toBe("x {port}");
     window.confirm = vi.fn(() => true);
     await store.reloadFromDisk();
-    expect(store.draft).toEqual({ root: "site", installDir: "", install: "", dev: "", mergeMethod: "", prLabels: null });
+    expect(parse(store.text)).toEqual({ root: "site" });
     expect(store.doc?.hash).toBe("h9");
   });
 
@@ -219,7 +239,7 @@ describe("settings store", () => {
     await store.open("p");
     await store.refreshForBranch("content/b");
     expect(store.doc?.branch).toBe("content/b");
-    store.setField("dev", "x {port}");
+    edit(store, { ...base, dev: "x {port}" });
     await store.refreshForBranch("content/c");
     expect(store.changedOnDisk).toBe(true);
     expect(settings).toHaveBeenCalledTimes(2);
@@ -229,58 +249,47 @@ describe("settings store", () => {
     const { store } = setup();
     await store.open("p");
     expect(store.canLeave()).toBe(true);
-    store.setField("dev", "x {port}");
+    edit(store, { ...base, dev: "x {port}" });
     window.confirm = vi.fn(() => false);
     expect(store.canLeave()).toBe(false);
     window.confirm = vi.fn(() => true);
     expect(store.canLeave()).toBe(true);
-    expect(store.draft.dev).toBe("");
-  });
-
-  it("payload_preserves_content_when_draft_null", async () => {
-    const content = [{ name: "posts", path: "src/content/posts" }];
-    const { store, fns } = setup({
-      settings: vi.fn(async () => doc({ settings: { root: "apps/web", content, extra: 1 } })),
-    });
-    await store.open("p");
-    store.setField("dev", "pnpm dev --port {port}");
-    await store.save();
-    expect(fns.saveSettings).toHaveBeenCalledWith(expect.objectContaining({
-      settings: expect.objectContaining({ content, extra: 1, dev: "pnpm dev --port {port}" }),
-    }));
-  });
-
-  it("payload_writes_content_tree_when_set", async () => {
-    const { store, fns } = setup();
-    await store.open("p");
-    const tree = [{ name: "blog", type: "group" as const, content: [{ name: "posts", type: "collection" as const, path: "a" }] }];
-    store.setContent(tree);
-    await store.save();
-    expect(fns.saveSettings).toHaveBeenCalledWith(expect.objectContaining({
-      settings: expect.objectContaining({ content: tree }),
-    }));
-  });
-
-  it("payload_preserves_components_when_unchanged", async () => {
-    const components = { seo: { type: "object", fields: [] } };
-    const { store, fns } = setup({
-      settings: vi.fn(async () => doc({ settings: { components, root: "apps/web" } })),
-    });
-    await store.open("p");
-    store.setField("dev", "x {port}");
-    await store.save();
-    expect(fns.saveSettings).toHaveBeenCalledWith(expect.objectContaining({
-      settings: expect.objectContaining({ components }),
-    }));
-  });
-
-  it("dirty_when_content_edited", async () => {
-    const { store } = setup({
-      settings: vi.fn(async () => doc({ settings: { content: [{ name: "posts", path: "a" }] } })),
-    });
-    await store.open("p");
     expect(store.dirty).toBe(false);
-    store.setContent([{ name: "posts", path: "b" }]);
+  });
+
+  it("converts an orso.json project to orso.yml as a draft, saved in one request", async () => {
+    const json = { $schema: "./schemas/orso.schema.json", root: "site", prLabels: [] };
+    const { store, fns } = setup({ settings: vi.fn(async () => doc({ file: "orso.json", source: `${JSON.stringify(json, null, 2)}\n`, settings: json })) });
+    await store.open("p");
+    expect(store.canConvert).toBe(true);
+    expect(store.convertToYaml()).toBe(true);
+    expect(store.file).toBe("orso.yml");
     expect(store.dirty).toBe(true);
+    expect(store.canConvert).toBe(false);
+    expect(store.text.startsWith(`${YAML_SCHEMA_COMMENT}\n`)).toBe(true);
+    expect(parse(store.text)).toEqual({ root: "site", prLabels: [] });
+    expect(store.localProblems).toEqual([]);
+    const yaml = store.text;
+    await store.save();
+    expect(fns.saveSettings).toHaveBeenCalledWith({ project: "p", branch: "content/a", hash: "h1", source: yaml, file: "orso.yml" });
+  });
+
+  it("Discard undoes a conversion; a YAML project has nothing to convert", async () => {
+    const { store } = setup({ settings: vi.fn(async () => doc({ file: "orso.json", source: '{"root":"site"}\n', settings: { root: "site" } })) });
+    await store.open("p");
+    store.convertToYaml();
+    store.discard();
+    expect(store.file).toBe("orso.json");
+    expect(store.dirty).toBe(false);
+    const yml = setup();
+    await yml.store.open("p");
+    expect(yml.store.canConvert).toBe(false);
+    expect(yml.store.convertToYaml()).toBe(false);
+  });
+
+  it("jsonToYaml drops $schema and keeps key order", () => {
+    expect(jsonToYaml({ $schema: "x", root: "site", content: [{ name: "posts", path: "a" }] }))
+      .toBe(`${YAML_SCHEMA_COMMENT}\nroot: site\ncontent:\n  - name: posts\n    path: a\n`);
+    expect(jsonToYaml({})).toBe(`${YAML_SCHEMA_COMMENT}\n`);
   });
 });

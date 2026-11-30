@@ -9,7 +9,6 @@ import UButton from "@nuxt/ui/components/Button.vue";
 import UInput from "@nuxt/ui/components/Input.vue";
 import UKbd from "@nuxt/ui/components/Kbd.vue";
 import GithubAccount from "@/modules/github/GithubAccount.vue";
-import ProjectRail from "@/app/ProjectRail.vue";
 import { isMacDesktop } from "@/lib/desktop";
 import { openOnboarding } from "@/app/setup";
 import { insetShellClass } from "@/lib/insetShell";
@@ -187,17 +186,6 @@ onMounted(async () => {
 });
 onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 
-/**
- * The project Settings was opened from (the page we would go back to), so its rail stays in
- * reach. None when opened from the projects list or a deep link.
- */
-const fromProject: string | null = (() => {
-  const back = router.options.history.state.back;
-  if (typeof back !== "string" || back.length === 0) return null;
-  const target = router.resolve(back);
-  return target.matched.some((r) => r.path === "/p/:id") ? String(target.params.id) : null;
-})();
-
 /** Back to the previous page when the browser has one; a deep link falls back home. */
 function goBack() {
   const back = router.options.history.state.back;
@@ -208,14 +196,28 @@ function goBack() {
 </script>
 
 <template>
-  <div class="bg-background flex h-full min-h-0 flex-col overflow-hidden" data-testid="app-settings-page">
+  <div class="bg-shell flex h-full min-h-0 flex-col overflow-hidden" data-testid="app-settings-page">
+    <!-- Same height and gutters as the project page's top bar, so the inset lines up. -->
     <header
-      v-if="fromProject"
-      :class="['bg-background flex h-9 shrink-0 items-center pt-0.5', macDesktop ? 'pr-3 pl-24 fullscreen:px-3' : 'px-3']"
+      :class="[
+        'bg-shell flex h-10 shrink-0 items-center gap-2 py-1',
+        macDesktop ? 'pr-3 pl-24 fullscreen:px-3' : 'px-3',
+      ]"
       :data-tauri-drag-region="macDesktop ? 'deep' : undefined"
-      data-testid="app-settings-top-bar"
+      data-testid="app-settings-header"
     >
-      <ProjectRail :project-id="fromProject" class="min-w-0 flex-1" />
+      <UButton
+        color="neutral"
+        variant="outline"
+        size="sm"
+        square
+        icon="i-hugeicons-arrow-left-01"
+        aria-label="Back to app"
+        title="Back to app"
+        data-testid="app-settings-back"
+        @click="goBack"
+      />
+      <span class="text-highlighted text-sm font-medium" data-testid="app-settings-header-title">Settings</span>
     </header>
     <div class="flex min-h-0 min-w-0 flex-1 flex-col px-0 pb-0" data-testid="app-settings-canvas">
       <div :class="insetShell" data-testid="app-settings-inset">
@@ -226,22 +228,8 @@ function goBack() {
           <nav
             aria-label="Settings"
             data-testid="app-settings-nav"
-            :class="[
-              'flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-3',
-              macDesktop && !fromProject ? 'pt-11 fullscreen:pt-3' : '',
-            ]"
+            class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-3"
           >
-        <UButton
-          color="neutral"
-          variant="ghost"
-          size="sm"
-          block
-          class="justify-start"
-          icon="i-hugeicons-arrow-left-01"
-          label="Back to app"
-          data-testid="app-settings-back"
-          @click="goBack"
-        />
 
         <div class="flex flex-col gap-2" data-testid="app-settings-sidebar-header">
           <p class="text-dimmed px-2 text-xs font-medium">Settings</p>

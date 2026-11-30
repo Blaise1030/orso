@@ -58,7 +58,7 @@ const changeGroups = computed<PaletteGroup[]>(() => {
   const id = projectId.value;
   if (!id) return [];
   return [{
-    heading: changes.listing ? "Changes (loading…)" : "Changes",
+    heading: changes.listing ? "Tasks (loading…)" : "Tasks",
     items: changes.items.map((c) => ({
       id: `change:${c.branch}`,
       label: c.title,
@@ -129,7 +129,7 @@ const inputProps = {
         :fuse="{ resultLimit: Infinity }"
         preserve-group-order
         :input="inputProps"
-        :placeholder="page === 'changes' ? 'Switch to change…' : 'Type a command or search…'"
+        :placeholder="page === 'changes' ? 'Switch to task…' : 'Type a command or search…'"
         :ui="{ content: 'max-h-[min(480px,60vh)]', itemLabelSuffix: 'text-xs' }"
       >
         <template #empty>

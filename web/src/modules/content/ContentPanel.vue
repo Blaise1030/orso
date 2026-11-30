@@ -115,20 +115,7 @@ const collectionQuery = ref("");
 const validNames = computed(() => new Set(validCollections.value.map(c => c.name)));
 
 function filterNav(nodes: ContentNavNode[], q: string): ContentNavNode[] {
-  const out: ContentNavNode[] = [];
-  for (const n of nodes) {
-    if (n.type === "group") {
-      const rawChildren = n.children ?? [];
-      const children = filterNav(rawChildren, q);
-      if (children.length) out.push({ ...n, children });
-      else if (!q && rawChildren.length === 0) out.push({ ...n, children: [] });
-      continue;
-    }
-    if (!validNames.value.has(n.name)) continue;
-    const label = (n.label || humanize(n.name)).toLowerCase();
-    if (!q || label.includes(q)) out.push(n);
-  }
-  return out;
+  return nodes.filter(n => validNames.value.has(n.name) && (!q || (n.label || humanize(n.name)).toLowerCase().includes(q)));
 }
 
 const filteredNav = computed(() => {
@@ -146,16 +133,10 @@ const filteredNav = computed(() => {
 /** Flat leaves for default selection (first navigable collection/file). */
 const filteredCollections = computed(() => {
   const leaves: ContentCollection[] = [];
-  const walk = (nodes: ContentNavNode[]) => {
-    for (const n of nodes) {
-      if (n.type === "group") walk(n.children ?? []);
-      else {
-        const c = validCollections.value.find(x => x.name === n.name);
-        if (c) leaves.push(c);
-      }
-    }
-  };
-  walk(filteredNav.value);
+  for (const n of filteredNav.value) {
+    const c = validCollections.value.find(x => x.name === n.name);
+    if (c) leaves.push(c);
+  }
   return leaves;
 });
 const sidebarOpen = ref(true);
@@ -228,7 +209,7 @@ watch([entryKey, () => store.entry?.branch, () => store.entry?.hash], ([key], [o
 onBeforeUnmount(() => history.close());
 const versionDirty = computed(() => !!store.entry && diffDraft(store.entry, store.draftFields, store.draftBody, store.descriptor).changed);
 const restoreReason = computed(() => {
-  if (store.entry?.branch === "main") return "Start a change to restore this version.";
+  if (store.entry?.branch === "main") return "Start a task to restore this version.";
   if (history.version && !history.version.parseable) return "This version can't be restored because it couldn't be parsed.";
   return undefined;
 });
@@ -444,9 +425,9 @@ function askAI(text: string) {
       <div class="@container/inset bg-sidebar h-full min-h-0 w-full min-w-0 overflow-hidden">
       <div v-if="!editing" class="flex h-full min-h-0 flex-col">
         <UAlert v-if="store.error" role="alert" color="error" variant="subtle" icon="i-hugeicons-alert-circle" :description="store.error" class="mx-4 mb-2 w-auto" />
-        <UAlert v-if="store.needsChange" role="alert" color="neutral" variant="outline" orientation="horizontal" class="mx-4 mb-2 w-auto" data-testid="content-needs-change" :description="`Content cannot be edited on the live site. Create a change to ${store.creation ? 'create this entry' : 'save your edits'}.`">
+        <UAlert v-if="store.needsChange" role="alert" color="neutral" variant="outline" orientation="horizontal" class="mx-4 mb-2 w-auto" data-testid="content-needs-change" :description="`Content cannot be edited on the live site. Create a task to ${store.creation ? 'create this entry' : 'save your edits'}.`">
           <template #actions>
-            <UButton type="button" size="sm" label="Create change" data-testid="content-create-change" @click="showNewChange = true" />
+            <UButton type="button" size="sm" label="Create task" data-testid="content-create-change" @click="showNewChange = true" />
           </template>
         </UAlert>
         <EntryList
@@ -521,9 +502,9 @@ function askAI(text: string) {
       <div class="flex flex-col gap-3 px-4 empty:hidden">
         <UAlert v-if="store.error" role="alert" color="error" variant="subtle" icon="i-hugeicons-alert-circle" :description="store.error" />
         <p v-if="store.loading" class="text-muted text-sm">Loading content…</p>
-        <UAlert v-if="store.needsChange" role="alert" color="neutral" variant="outline" orientation="horizontal" data-testid="content-needs-change" :description="`Content cannot be edited on the live site. Create a change to ${store.creation ? 'create this entry' : 'save your edits'}.`">
+        <UAlert v-if="store.needsChange" role="alert" color="neutral" variant="outline" orientation="horizontal" data-testid="content-needs-change" :description="`Content cannot be edited on the live site. Create a task to ${store.creation ? 'create this entry' : 'save your edits'}.`">
           <template #actions>
-            <UButton type="button" size="sm" label="Create change" data-testid="content-create-change" @click="showNewChange = true" />
+            <UButton type="button" size="sm" label="Create task" data-testid="content-create-change" @click="showNewChange = true" />
           </template>
         </UAlert>
         <UAlert v-if="store.entry && store.changedOnDisk" role="status" color="warning" variant="subtle" icon="i-hugeicons-information-circle" description="Content changed on disk. Your unsaved draft is preserved." />

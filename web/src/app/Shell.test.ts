@@ -29,11 +29,11 @@ describe("Shell", () => {
     w.unmount();
   });
 
-  it("paints the docked chat column with the app background", async () => {
+  it("paints the docked chat column with the shell background", async () => {
     const w = mountShell(false);
     await flushPromises();
     const surface = chatPanel(w).find("div");
-    expect(surface.classes()).toContain("bg-background");
+    expect(surface.classes()).toContain("bg-shell");
     expect(surface.classes()).not.toContain("bg-sidebar");
     w.unmount();
   });
@@ -135,8 +135,8 @@ describe("Shell", () => {
     });
     await flushPromises();
     expect(w.get("[data-testid='workspace-stack']").classes()).not.toContain("pb-10");
-    expect(w.get("[data-testid='workspace-stack']").classes()).not.toContain("pb-9");
-    expect(w.get("[data-testid='workspace-frame']").classes()).toContain("pb-9");
+    expect(w.get("[data-testid='workspace-stack']").classes()).not.toContain("pb-10");
+    expect(w.get("[data-testid='workspace-frame']").classes()).toContain("pb-10");
     w.unmount();
   });
 });

@@ -18,8 +18,8 @@ const props = withDefaults(
     description?: string;
   }>(),
   {
-    heading: "New change",
-    description: "Starts from the latest version of the site. Your assistant's saves go on this change.",
+    heading: "New task",
+    description: "Starts from the latest version of the site. Your assistant's saves go on this task.",
   },
 );
 const emit = defineEmits<{ created: [change: Change] }>();
@@ -58,7 +58,7 @@ async function submit() {
             v-model="title"
             class="w-full"
             placeholder="New post: Launch week"
-            aria-label="Change title"
+            aria-label="Task title"
             data-testid="new-change-title"
             autofocus
           />
@@ -67,7 +67,7 @@ async function submit() {
           label="Description"
           name="description"
           hint="Optional"
-          help="Whoever greenlights this change sees it."
+          help="Whoever greenlights this task sees it."
         >
           <UTextarea
             v-model="details"
@@ -76,7 +76,7 @@ async function submit() {
             autoresize
             :maxrows="8"
             placeholder="What's changing and why"
-            aria-label="Change description"
+            aria-label="Task description"
             data-testid="new-change-description"
             @keydown.meta.enter.prevent="submit"
             @keydown.ctrl.enter.prevent="submit"
@@ -87,7 +87,7 @@ async function submit() {
           <UButton
             type="submit"
             :disabled="!title.trim() || store.creating"
-            :label="store.creating ? 'Creating…' : 'Create change'"
+            :label="store.creating ? 'Creating…' : 'Create task'"
           />
         </div>
       </form>

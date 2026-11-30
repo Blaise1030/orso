@@ -82,7 +82,7 @@ describe("DesignPanel", () => {
     await flushPromises();
     expect(w.find('[data-testid="design-create"]').exists()).toBe(false);
     expect(w.get('[data-testid="body-text"]').text()).toBe("# Starter");
-    expect(w.find('[data-testid="design-brand-name"]').exists()).toBe(true);
+    expect(w.find('[data-testid="field-brand.name"]').exists()).toBe(true);
     expect(useDesignStore().draftTokens).toEqual({ colors: { primary: "#111" } });
     w.unmount();
   });
@@ -155,13 +155,13 @@ describe("DesignPanel", () => {
   it("a save refused on main asks for a change, then saves on the branch it creates", async () => {
     const { ApiError } = await import("@/core/api");
     const saveDesign = vi.fn()
-      .mockRejectedValueOnce(new ApiError("CHANGE_REQUIRED", "Start a change first", 409))
+      .mockRejectedValueOnce(new ApiError("CHANGE_REQUIRED", "Start a task first", 409))
       .mockResolvedValueOnce(doc({ body: "# Edited", hash: "h2", branch: "content/new" }));
     const { w } = await setup({ saveDesign });
     await button(w, "body-edit").trigger("click");
     await button(w, "design-save").trigger("click");
     await flushPromises();
-    expect(button(w, "design-needs-change").text()).toContain("Create change");
+    expect(button(w, "design-needs-change").text()).toContain("Create task");
     await button(w, "design-create-change").trigger("click");
     await button(w, "new-change-stub").trigger("click");
     await flushPromises();

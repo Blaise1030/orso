@@ -330,7 +330,7 @@ export const useChangesStore = defineStore("changes", () => {
   /** `description` says what the change is for; it becomes the body of its GitHub page. */
   async function create(id: string, title: string, description?: string): Promise<Change> {
     const trimmed = title.trim();
-    if (!trimmed) throw new Error("Change title is required");
+    if (!trimmed) throw new Error("Task title is required");
     creating.value = true;
     error.value = null;
     needsSignIn.value = false;

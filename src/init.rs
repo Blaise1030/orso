@@ -1,8 +1,8 @@
-//! `orso init` — vendor `integrations/orso`, bundled agent skills, and write a starter `orso.json`.
+//! `orso init` — vendor `integrations/orso`, bundled agent skills, and write a starter `orso.yml`.
 
 use crate::settings::{
     self, ProjectSettings, DEFAULT_DEV, DEFAULT_INSTALL, SCHEMA_JSON, SCHEMA_PATH, SCHEMA_REF,
-    SETTINGS_FILE,
+    YAML_SCHEMA_COMMENT,
 };
 use crate::static_files;
 use serde_json::json;
@@ -16,10 +16,25 @@ pub fn orso_config_snippet() -> &'static str {
 integrations: [/* existing integrations */, orso()],"#
 }
 
-/// Starter `orso.json` body (pretty-printed JSON + trailing newline).
-pub fn starter_orso_json() -> String {
-    let value = json!({
-        "$schema": SCHEMA_REF,
+/// Starter settings for `file`: YAML led by the schema comment for `orso.yml`, or JSON with
+/// `$schema` for a project that keeps `orso.json`. Ends in a newline.
+pub fn starter_settings(file: &str) -> String {
+    let mut value = starter_value();
+    if file.ends_with(".json") {
+        let mut with_schema = serde_json::Map::new();
+        with_schema.insert("$schema".into(), json!(SCHEMA_REF));
+        with_schema.extend(value.as_object_mut().expect("object").clone());
+        value = serde_json::Value::Object(with_schema);
+        return settings::render_source(file, &value).expect("starter settings");
+    }
+    format!(
+        "{YAML_SCHEMA_COMMENT}\n{}",
+        settings::render_source(file, &value).expect("starter settings")
+    )
+}
+
+fn starter_value() -> serde_json::Value {
+    json!({
         "install": DEFAULT_INSTALL,
         "dev": DEFAULT_DEV,
         "content": [{
@@ -41,11 +56,7 @@ pub fn starter_orso_json() -> String {
                 "default": { "sort": "date", "order": "desc" }
             }
         }]
-    });
-    format!(
-        "{}\n",
-        serde_json::to_string_pretty(&value).expect("starter orso.json")
-    )
+    })
 }
 
 /// Copy the Orso Astro integration and bundled skills into the site root, and ensure a starter
@@ -61,10 +72,12 @@ pub fn starter_orso_json() -> String {
 pub fn run(dir: &Path, force: bool) -> Result<String, String> {
     let dir = resolve_dir(dir)?;
 
-    let settings_path = dir.join(SETTINGS_FILE);
+    // An existing `orso.json` keeps its format; a new project gets `orso.yml`.
+    let settings_file = settings::settings_file(&dir);
+    let settings_path = dir.join(settings_file);
     let wrote_settings = if force || !settings_path.exists() {
-        std::fs::write(&settings_path, starter_orso_json())
-            .map_err(|e| format!("could not write {SETTINGS_FILE}: {e}"))?;
+        std::fs::write(&settings_path, starter_settings(settings_file))
+            .map_err(|e| format!("could not write {settings_file}: {e}"))?;
         true
     } else {
         false
@@ -104,10 +117,10 @@ pub fn run(dir: &Path, force: bool) -> Result<String, String> {
     }
     msg.push_str(&format!("  {SCHEMA_PATH}  (refreshed)\n"));
     if wrote_settings {
-        msg.push_str(&format!("  {SETTINGS_FILE}            (written)\n"));
+        msg.push_str(&format!("  {settings_file}            (written)\n"));
     } else {
         msg.push_str(&format!(
-            "  {SETTINGS_FILE}            (kept existing; pass --force to replace)\n"
+            "  {settings_file}            (kept existing; pass --force to replace)\n"
         ));
     }
     msg.push_str("\nAdd orso() to astro.config (last among integrations):\n\n");
@@ -144,10 +157,11 @@ fn site_root_for_init(project: &Path) -> Result<(PathBuf, String), String> {
         ));
     }
     let defaults = ProjectSettings::defaults();
-    let Ok(raw) = std::fs::read_to_string(project.join(SETTINGS_FILE)) else {
+    let file = settings::settings_file(project);
+    let Ok(raw) = std::fs::read_to_string(project.join(file)) else {
         return Ok((project.to_path_buf(), defaults.root));
     };
-    let Ok(value) = serde_json::from_str::<serde_json::Value>(&raw) else {
+    let Ok(value) = settings::parse_source(file, &raw) else {
         return Ok((project.to_path_buf(), defaults.root));
     };
     let Some(root) = value.get("root").and_then(|v| v.as_str()) else {
@@ -199,8 +213,9 @@ mod tests {
                 "{name}"
             );
         }
-        let settings = fs::read_to_string(tmp.path().join("orso.json")).unwrap();
-        assert!(settings.contains(SCHEMA_REF), "{settings}");
+        let settings = fs::read_to_string(tmp.path().join("orso.yml")).unwrap();
+        assert!(settings.starts_with(YAML_SCHEMA_COMMENT), "{settings}");
+        assert!(!tmp.path().join("orso.json").exists());
         let shipped = fs::read_to_string(tmp.path().join(SCHEMA_PATH)).unwrap();
         assert_eq!(shipped, SCHEMA_JSON);
         assert!(msg.contains(SCHEMA_PATH), "{msg}");
@@ -212,13 +227,17 @@ mod tests {
     }
 
     #[test]
-    fn starter_orso_json_includes_content_posts() {
-        let value: serde_json::Value =
-            serde_json::from_str(&starter_orso_json()).expect("valid json");
-        assert_eq!(value["$schema"], SCHEMA_REF);
-        let posts = &value["content"][0];
-        assert_eq!(posts["name"], "posts");
-        assert_eq!(posts["view"]["fields"], json!(["title", "date"]));
+    fn starter_settings_include_content_posts_in_both_formats() {
+        let yaml = settings::parse_source("orso.yml", &starter_settings("orso.yml")).expect("valid yaml");
+        assert!(yaml.get("$schema").is_none(), "YAML points at the schema with a comment");
+        let json = settings::parse_source("orso.json", &starter_settings("orso.json")).expect("valid json");
+        assert_eq!(json["$schema"], SCHEMA_REF);
+        for value in [&yaml, &json] {
+            let posts = &value["content"][0];
+            assert_eq!(posts["name"], "posts");
+            assert_eq!(posts["view"]["fields"], json!(["title", "date"]));
+        }
+        assert_eq!(json.as_object().unwrap().keys().next().unwrap(), "$schema");
     }
 
     #[test]
@@ -272,11 +291,11 @@ mod tests {
     }
 
     #[test]
-    fn init_preserves_orso_json_without_force() {
+    fn init_preserves_orso_yml_without_force() {
         let tmp = tempfile::tempdir().unwrap();
         run(tmp.path(), false).unwrap();
-        let custom = "{\n  \"install\": \"pnpm install\"\n}\n";
-        fs::write(tmp.path().join("orso.json"), custom).unwrap();
+        let custom = "# mine\ninstall: pnpm install\n";
+        fs::write(tmp.path().join("orso.yml"), custom).unwrap();
         // Drop a stale file that refresh should remove.
         fs::write(
             tmp.path().join("integrations/orso/stale-marker.js"),
@@ -285,7 +304,7 @@ mod tests {
         .unwrap();
         let msg = run(tmp.path(), false).unwrap();
         assert_eq!(
-            fs::read_to_string(tmp.path().join("orso.json")).unwrap(),
+            fs::read_to_string(tmp.path().join("orso.yml")).unwrap(),
             custom
         );
         assert!(msg.contains("kept existing"));
@@ -304,6 +323,7 @@ mod tests {
         let settings = fs::read_to_string(tmp.path().join("orso.json")).unwrap();
         assert!(settings.contains(DEFAULT_INSTALL));
         assert!(!settings.contains("\"x\""));
+        assert!(!tmp.path().join("orso.yml").exists(), "a project on orso.json keeps it");
     }
 
     #[test]
