@@ -179,7 +179,7 @@ it("disables create when a required field cannot be edited at all", async () => 
   expect(el<HTMLButtonElement>("content-new-entry")!.title).toContain("custom");
 });
 
-it("on main offers Create Change when saving a draft", async () => {
+it("on main opens the New task dialog when saving a draft", async () => {
   const createContentEntry = vi.fn()
     .mockRejectedValueOnce(new ApiError("CHANGE_REQUIRED", "Start a task first", 409))
     .mockResolvedValueOnce(untitled);
@@ -188,10 +188,12 @@ it("on main offers Create Change when saving a draft", async () => {
   el("content-new-entry")!.click(); await flushPromises();
   el("content-save")!.click(); await flushPromises();
   expect(createContentEntry).toHaveBeenLastCalledWith(expect.objectContaining({ branch: "main", slug: "untitled" }));
-  expect(el("content-needs-change")).not.toBeNull();
+  expect(useContentStore().needsChange).toBe(true);
+  expect(document.body.querySelector("[role=dialog]")?.textContent).toContain("Create a task to save");
   await useContentStore().resumeSave("content/spring-launch");
   await flushPromises();
   expect(createContentEntry).toHaveBeenLastCalledWith(expect.objectContaining({ branch: "content/spring-launch", slug: "untitled" }));
   expect(useContentStore().entry?.id).toBe("untitled");
+  expect(useContentStore().needsChange).toBe(false);
   expect(el("content-needs-change")).toBeNull();
 });

@@ -485,6 +485,9 @@ export function createApi(
     deployStatus: (project: string, sha: string): Promise<DeployStatus> =>
       json<DeployStatus>("GET", `/api/projects/${enc(project)}/deploy`, { query: { sha } }),
 
+    /** What the checked-out branch changes against `origin/main` (or `main`), uncommitted and new files included. */
+    branchDiff: (project: string) =>
+      json<{ base: string | null; branch: string | null; diff: string }>("GET", "/api/branch-diff", { query: { project } }),
     listCheckpoints: (project: string) => json<CheckpointLog>("GET", "/api/checkpoints", { query: { project } }),
     checkpointDiff: async (project: string, sha: string): Promise<string> =>
       (await send("GET", `/api/checkpoints/${enc(sha)}/diff`, { query: { project } })).text(),

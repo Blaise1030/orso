@@ -161,8 +161,8 @@ describe("DesignPanel", () => {
     await button(w, "body-edit").trigger("click");
     await button(w, "design-save").trigger("click");
     await flushPromises();
-    expect(button(w, "design-needs-change").text()).toContain("Create task");
-    await button(w, "design-create-change").trigger("click");
+    // No inline alert: the New task dialog opens by itself.
+    expect(w.find('[data-testid="design-needs-change"]').exists()).toBe(false);
     await button(w, "new-change-stub").trigger("click");
     await flushPromises();
     expect(saveDesign).toHaveBeenLastCalledWith(expect.objectContaining({ branch: "content/new", body: "# Edited" }));

@@ -50,9 +50,9 @@ it("links each tab and marks the current one, including nested pages", async () 
   expect(w.get('[data-testid="workspace-tab-preview"]').attributes("aria-current")).toBeUndefined();
   expect(w.get('[data-testid="workspace-tab-code"]').attributes("href")).toBe("/p/my%20site/code");
 
-  await w.get('[data-testid="workspace-tab-history"]').trigger("click"); await flushPromises();
-  expect(router.currentRoute.value.name).toBe("project-history");
-  expect(w.get('[data-testid="workspace-tab-history"]').attributes("aria-current")).toBe("page");
+  await w.get('[data-testid="workspace-tab-code"]').trigger("click"); await flushPromises();
+  expect(router.currentRoute.value.name).toBe("project-code");
+  expect(w.get('[data-testid="workspace-tab-code"]').attributes("aria-current")).toBe("page");
 
 });
 
@@ -64,9 +64,9 @@ it("shows the label only on the selected tab, animated open", async () => {
   expect(label("preview").classes()).toEqual(expect.arrayContaining(["opacity-0", "max-w-0"]));
   expect(w.get('[data-testid="workspace-tab-content"]').classes()).toContain("transition-all");
 
-  await w.get('[data-testid="workspace-tab-history"]').trigger("click");
+  await w.get('[data-testid="workspace-tab-code"]').trigger("click");
   await flushPromises();
-  expect(label("history").classes()).toContain("opacity-100");
+  expect(label("code").classes()).toContain("opacity-100");
   expect(label("content").classes()).toContain("opacity-0");
 });
 
@@ -103,10 +103,11 @@ it("starts with what you're working on, then the tabs", async () => {
   expect(w.find('[data-testid="project-rail-forward"]').exists()).toBe(false);
 });
 
-it("leaves the Review tab out for now", async () => {
+it("leaves the Review and History tabs out", async () => {
   const { w } = await setup("/p/site/preview", 2);
-  expect(order(w)).toEqual(["preview", "content", "design", "code", "history", "settings"]);
+  expect(order(w)).toEqual(["preview", "content", "design", "code", "settings"]);
   expect(w.find('[data-testid="workspace-tab-review"]').exists()).toBe(false);
+  expect(w.find('[data-testid="workspace-tab-history"]').exists()).toBe(false);
   expect(w.find('[data-testid="review-badge"]').exists()).toBe(false);
 });
 
@@ -134,14 +135,14 @@ it("reorders tabs by dragging and remembers the order", async () => {
   const item = (id: string) => w.get(`[data-testid="rail-tab-item-${id}"]`);
   const dataTransfer = transfer();
 
-  await item("history").trigger("dragstart", { dataTransfer });
+  await item("code").trigger("dragstart", { dataTransfer });
   await item("preview").trigger("dragover", { dataTransfer });
-  expect(order(w)).toEqual(["history", "preview", "content", "design", "code", "settings"]);
-  await item("history").trigger("dragend", { dataTransfer });
+  expect(order(w)).toEqual(["code", "preview", "content", "design", "settings"]);
+  await item("code").trigger("dragend", { dataTransfer });
 
   expect(JSON.parse(localStorage.getItem("orso.rail.order")!)).toEqual(order(w));
   const again = await setup("/p/site/preview");
-  expect(order(again.w)[0]).toBe("history");
+  expect(order(again.w)[0]).toBe("code");
 });
 
 it("puts the order back when a drag is cancelled", async () => {
@@ -152,7 +153,7 @@ it("puts the order back when a drag is cancelled", async () => {
   // Escape, or a drop outside the rail: the browser reports no drop effect.
   await item("code").trigger("dragend", { dataTransfer: transfer("none") });
 
-  expect(order(w)).toEqual(["preview", "content", "design", "code", "history", "settings"]);
+  expect(order(w)).toEqual(["preview", "content", "design", "code", "settings"]);
   expect(localStorage.getItem("orso.rail.order")).toBeNull();
 });
 
@@ -170,5 +171,5 @@ it("moves a focused tab with Alt+Left and Alt+Right, and ignores plain arrows", 
 it("keeps tabs missing from a saved order, and drops unknown ones", async () => {
   localStorage.setItem("orso.rail.order", JSON.stringify(["code", "gone", "preview"]));
   const { w } = await setup("/p/site/preview");
-  expect(order(w)).toEqual(["code", "preview", "content", "design", "history", "settings"]);
+  expect(order(w)).toEqual(["code", "preview", "content", "design", "settings"]);
 });

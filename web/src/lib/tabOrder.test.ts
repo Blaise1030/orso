@@ -57,10 +57,10 @@ describe("tab order kept by the daemon", () => {
 
   it("takes the daemon's order over a fresh origin's empty local copy", async () => {
     const before = tabOrderChanged.value;
-    const daemon = store(["history", "code"]);
+    const daemon = store(["design", "code"]);
     await connectTabOrder(daemon);
-    expect(loadTabOrder().slice(0, 2)).toEqual(["history", "code"]);
-    expect(firstTab()).toBe("history");
+    expect(loadTabOrder().slice(0, 2)).toEqual(["design", "code"]);
+    expect(firstTab()).toBe("design");
     expect(tabOrderChanged.value).toBe(before + 1);
     expect(daemon.save).not.toHaveBeenCalled();
   });

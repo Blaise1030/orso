@@ -18,8 +18,8 @@ export const DEFAULT_TAB_ORDER: readonly ProjectTab[] = [
   "settings",
 ];
 
-/** Tabs left out of the rail for now (Review is paused while the task flow is reworked). */
-export const HIDDEN_TABS: ReadonlySet<ProjectTab> = new Set<ProjectTab>(["review"]);
+/** Tabs left out of the rail for now (Review is paused while the task flow is reworked; History is removed). */
+export const HIDDEN_TABS: ReadonlySet<ProjectTab> = new Set<ProjectTab>(["review", "history"]);
 
 function readSaved(): unknown {
   try {

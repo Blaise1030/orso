@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ContentEntrySummary, ContentView } from "@/core/types";
-import { applyFilters, cellTags, withDefaults, tagColor, filterEntries, filterGroups, formatCell, opLabel, primaryField, sortEntries, columnLabel, fieldAt } from "./entryList";
+import { applyFilters, cellTags, fillDefaults, tagColor, filterEntries, filterGroups, formatCell, opLabel, primaryField, sortEntries, columnLabel, fieldAt } from "./entryList";
 import { humanize } from "./labels";
 import type { FieldDescriptor } from "@/core/types";
 
@@ -164,7 +164,7 @@ describe("column defaults", () => {
   it("fills a configured default where the entry leaves the field out", () => {
     const status: FieldDescriptor = { type: "enum", required: false, values: ["published", "draft"], default: "published" };
     const e = (id: string, values: Record<string, unknown>): ContentEntrySummary => ({ collection: "c", id, path: id, kind: "markdown", values });
-    const out = withDefaults([e("a", {}), e("b", { status: "draft" })], [{ path: "status", field: status }, { path: "title" }]);
+    const out = fillDefaults([e("a", {}), e("b", { status: "draft" })], [{ path: "status", field: status }, { path: "title" }]);
     expect(out.map(x => x.values?.status)).toEqual(["published", "draft"]);
   });
 });

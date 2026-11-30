@@ -287,7 +287,6 @@ const errorRecovery = computed<RecoveryAction | null>(() => spawnRecovery(errorT
 const lastPrompt = ref<string | null>(null);
 
 /** Chunks already rendered; the SSE replays the transcript, so its first frames are duplicates. */
-let renderedChunks = 0;
 let transcript: Transcript | null = null;
 /** Every chunk in the open transcript, so it can be rebuilt once the chat's kind is known. */
 let chunkLog: UiChunk[] = [];
@@ -298,7 +297,6 @@ let streamChatId: string | null = null;
 function buildTranscript() {
   transcript = createTranscript({ hideSteps: isSync.value });
   for (const chunk of chunkLog) transcript.push(chunk);
-  renderedChunks = chunkLog.length;
   publishTranscript();
 }
 
@@ -356,7 +354,7 @@ function startStream(id: string, restart = false) {
   stopStream();
   const next = createChatStream({
     // Server `after=` skips already-applied chunks on connect and reconnect.
-    // Prefer chunkLog: renderedChunks only updates on setTranscript, not live applyChunk.
+    // Prefer chunkLog: it updates on live applyChunk, not only on setTranscript.
     initialApplied: () => chunkLog.length,
     url: (applied) => buildChatStreamUrl(daemon.config.value, props.projectId, id, applied),
     onChunk: (chunk) => applyChunk(id, chunk),

@@ -92,7 +92,7 @@ it("clicking file leaf opens entry", async () => {
 });
 it("missing nav falls back to flat collections list", async () => {
  const w = await setup({ listContentCollections: async () => [blog] }); await flushPromises();
- expect(w.get('[data-collection-name="blog"]').exists()).toBe(true);
+ expect(w.find('[data-collection-name="blog"]').exists()).toBe(true);
  expect(w.find('[data-testid="content-nav-group"]').exists()).toBe(false);
  w.unmount();
 });
@@ -180,7 +180,7 @@ it("offers create in an empty list and opens a read-only collection", async () =
 it("labels the collection list and filters it as you type", async () => {
  const help = { ...blog, name: "helpDocs" };
  const w = await setup({ listContentCollections: async () => [blog, help] }); await flushPromises();
- expect(w.get('[aria-label="Content collections"]').exists()).toBe(true);
+ expect(w.find('[aria-label="Content collections"]').exists()).toBe(true);
  expect((w.findAllComponents(UInput).find(i => i.find('[data-testid="content-collection-filter"]').exists()) as unknown as AnyWrapper).props("icon")).toBe("i-hugeicons-search-01");
  await w.get('[data-testid="content-collection-filter"]').setValue("help");
  expect(w.findAll("[data-collection-name]").map(c => c.attributes("data-collection-name"))).toEqual(["helpDocs"]);

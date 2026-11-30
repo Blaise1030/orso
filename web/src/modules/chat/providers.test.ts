@@ -161,7 +161,7 @@ describe("useAgentProvidersStore", () => {
     it("lists a user-added chat-ready assistant in ready", async () => {
       api.chatProviders.mockResolvedValueOnce([
         { id: "opencode", command: ["opencode"], acp: ["opencode", "acp"] },
-        { id: "dsh", command: ["dsh"], acp: ["dsh", "acp"], displayName: "DSH" },
+        { id: "dsh", command: ["dsh"], acp: ["dsh", "acp"], displayName: "DSH" } as { id: string; command: string[]; acp: string[] },
       ]);
       const store = useAgentProvidersStore();
       await store.loadProviders();

@@ -15,7 +15,7 @@ const route = useRoute();
 const tab = computed(() => projectTabFromRoute(route.name));
 const changes = useChangesStore();
 const panelLayout = useChatPanelLayout();
-const lightInset = computed(() => tab.value === "history" || tab.value === "review");
+const lightInset = computed(() => tab.value === "history" || tab.value === "review" || tab.value === "changes");
 /** With a docked agent the inset runs flush to the panel edges; floating keeps the card gutter. */
 const insetShell = computed(() =>
   insetShellClass(panelLayout.floating.value, {

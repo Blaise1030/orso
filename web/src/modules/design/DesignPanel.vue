@@ -17,6 +17,11 @@ const MarkdownBodyEditor = defineAsyncComponent(() => import("@/modules/content/
 const props = defineProps<{ projectId: string }>();
 const store = useDesignStore();
 const showNewChange = ref(false);
+// Saving on the live site asks for a task through the New task dialog (no inline alert); closing it
+// without creating one leaves the draft as it is.
+watch(() => store.needsChange, needs => { if (needs) showNewChange.value = true; });
+watch(showNewChange, open => { if (!open && store.needsChange) store.needsChange = false; });
+
 
 watch(() => props.projectId, id => void store.open(id), { immediate: true });
 onBeforeRouteLeave(() => store.canLeave());
@@ -104,19 +109,6 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload));
         <div class="flex flex-col gap-3 px-4">
           <p v-if="store.error" role="alert" class="text-error text-sm" data-testid="design-error">{{ store.error }}</p>
           <UAlert
-            v-if="store.needsChange"
-            role="alert"
-            color="warning"
-            variant="subtle"
-            icon="i-hugeicons-git-branch"
-            description="The design cannot be edited on the live site. Create a task to save your edits."
-            data-testid="design-needs-change"
-          >
-            <template #actions>
-              <UButton type="button" size="sm" label="Create task" data-testid="design-create-change" @click="showNewChange = true" />
-            </template>
-          </UAlert>
-          <UAlert
             v-if="store.changedOnDisk"
             role="status"
             color="neutral"
@@ -156,7 +148,7 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload));
           </div>
         </div>
       </div>
-      <NewChangeDialog v-model:open="showNewChange" :project-id="props.projectId" @created="resume" />
+      <NewChangeDialog v-model:open="showNewChange" :project-id="props.projectId" :heading="store.needsChange ? 'Create a task to save' : undefined" :description="store.needsChange ? 'The live site can\'t be edited directly. Your design edits are kept and saved on the new task.' : undefined" @created="resume" />
     </template>
     <p v-else-if="store.loading" class="text-muted flex items-center gap-2 p-4 text-sm">
       <UIcon name="i-hugeicons-loading-03" class="size-4 animate-spin" /> Loading design…

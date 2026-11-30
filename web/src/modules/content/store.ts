@@ -452,7 +452,8 @@ export const useContentStore = defineStore("content", () => {
     draftBody.value = "";
     entry.value = {
       collection, id: slug, path: "", kind: c.kind, source: "",
-      fields: listing ? cloneValue(draftItems.value) : cloneValue(start.fields),
+      // A listing entry holds its rows where an entry holds fields.
+      fields: listing ? (cloneValue(draftItems.value) as unknown as Record<string, unknown>) : cloneValue(start.fields),
       body: "", branch: "", hash: "",
     };
     changedOnDisk.value = false;
@@ -494,7 +495,7 @@ export const useContentStore = defineStore("content", () => {
       const saved = await daemon.api.createContentEntry({
         project: id, collection: c.collection, slug, branch,
         fields: listing ? {} : cloneValue(draftFields.value),
-        ...(listing ? { items: cloneValue(draftItems.value) } : {}),
+        ...(listing ? { items: cloneValue(draftItems.value) ?? [] } : {}),
         ...(!structured ? { body: draftBody.value } : {}),
       });
       resumeAction = "save";

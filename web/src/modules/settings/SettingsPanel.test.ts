@@ -124,8 +124,8 @@ describe("SettingsPanel", () => {
     await type(w, { root: "site" });
     await el(w, "settings-save").trigger("click");
     await flushPromises();
-    expect(w.get('[data-testid="settings-needs-change"]').text()).toContain("Settings can't be edited on the live site. Create a task.");
-    await el(w, "settings-create-change").trigger("click");
+    // No inline alert: the New task dialog opens by itself.
+    expect(w.find('[data-testid="settings-needs-change"]').exists()).toBe(false);
     await el(w, "new-change-stub").trigger("click");
     await flushPromises();
     expect(saveSettings).toHaveBeenLastCalledWith(expect.objectContaining({ branch: "content/new", source: stringify({ root: "site" }) }));

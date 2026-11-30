@@ -100,7 +100,7 @@ export function formatCell(value: unknown, field?: FieldDescriptor): string {
 }
 
 /** Entries with each column's configured `default` filled in where the entry leaves it out. */
-export function withDefaults(
+export function fillDefaults(
   entries: readonly ContentEntrySummary[],
   columns: readonly { path: string; field?: FieldDescriptor }[],
 ): ContentEntrySummary[] {

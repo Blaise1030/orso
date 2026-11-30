@@ -165,6 +165,7 @@ function pickerValue(value: unknown) {
 }
 const cardItems = computed(() => props.descriptor.items?.type === "object" || props.descriptor.items?.type === "union");
 const addLabel = computed(() => (props.descriptor.items?.label ? `Add ${props.descriptor.items.label.toLowerCase()}` : "Add item"));
+const newId = () => set(crypto.randomUUID());
 const locked = computed(() => props.descriptor.readonly === true);
 const title = computed(() => {
   if (props.descriptor.label) return props.descriptor.label;
@@ -278,7 +279,7 @@ const placeholder = computed(() => (phrase.value ? `Enter ${phrase.value}` : "En
 
       <div v-else-if="descriptor.type === 'uuid'" class="flex gap-1">
         <UInput :id="id" :data-testid="id" class="flex-1" :disabled="locked" :model-value="modelValue as string | undefined" @update:model-value="setText" />
-        <UButton v-if="!locked" type="button" size="sm" color="neutral" variant="outline" label="New id" @click="set(crypto.randomUUID())" />
+        <UButton v-if="!locked" type="button" size="sm" color="neutral" variant="outline" label="New id" @click="newId" />
       </div>
 
       <div v-else-if="descriptor.type === 'file'" class="grid gap-2">

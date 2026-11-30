@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
+import { useRouter } from "vue-router";
 import { toast } from "@/lib/toast";
 import type { DropdownMenuItem } from "@nuxt/ui";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UDropdownMenu from "@nuxt/ui/components/DropdownMenu.vue";
+import UFieldGroup from "@nuxt/ui/components/FieldGroup.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import type { ChecksState, PrState, PrStatus } from "@/core/types";
@@ -12,6 +14,8 @@ import NewChangeDialog from "./NewChangeDialog.vue";
 import { PR_STATE_LABEL } from "./prStatus";
 import { useChangesStore } from "./store";
 import { usePublish } from "./usePublish";
+import { useBranchChangesStore } from "@/modules/diff/store";
+import { changesPath } from "@/router";
 
 /**
  * The task's status and every action on it, laid out in the header (no popup): status,
@@ -173,6 +177,18 @@ async function onBackToDraft() {
 }
 
 
+/** The task's line counts against the live site, beside its status; opens the Changes page. */
+const router = useRouter();
+const diff = useBranchChangesStore();
+watch(
+  [() => props.projectId, () => store.active?.branch],
+  ([id, branch]) => { if (branch) void diff.load(id); },
+  { immediate: true },
+);
+function openChanges() {
+  void router.push(changesPath(props.projectId));
+}
+
 /** On the live site the only action is starting a task. */
 const showNewTask = ref(false);
 </script>
@@ -181,9 +197,10 @@ const showNewTask = ref(false);
   <template v-if="!store.active">
     <UButton
       color="primary"
-      size="sm"
+      size="xs"
       icon="i-hugeicons-plus-sign"
       label="New task"
+      class="h-7"
       data-testid="header-new-task"
       @click="showNewTask = true"
     />
@@ -211,6 +228,24 @@ const showNewTask = ref(false);
       </span>
     </UTooltip>
 
+    <!-- Changes and status as one segmented control: what this task changes, then where it stands. -->
+    <UFieldGroup size="sm" data-testid="task-status-group">
+    <UTooltip :text="`${diff.files.length} ${diff.files.length === 1 ? 'file' : 'files'} changed from the live site`" :content="{ side: 'bottom' }">
+      <UButton
+        color="neutral"
+        variant="outline"
+        size="sm"
+        icon="i-hugeicons-git-compare"
+        :ui="{ leadingIcon: 'size-3.5 text-muted' }"
+        aria-label="Changes"
+        data-testid="task-changes"
+        @click="openChanges"
+      >
+        <span class="text-xs">Changes</span>
+        <span class="text-success text-xs tabular-nums" data-testid="task-changes-added">+{{ diff.added }}</span>
+        <span class="text-error text-xs tabular-nums" data-testid="task-changes-removed">−{{ diff.removed }}</span>
+      </UButton>
+    </UTooltip>
     <!-- Status is a button: its menu holds the links out, the review step and Publish. -->
     <UDropdownMenu :items="statusItems" :content="{ align: 'end' }" :ui="{ content: 'min-w-60' }">
       <UButton
@@ -236,6 +271,7 @@ const showNewTask = ref(false);
         <span class="text-default max-w-64 text-xs font-normal whitespace-pre-wrap" data-testid="task-sent-back">{{ sentBack }}</span>
       </template>
     </UDropdownMenu>
+    </UFieldGroup>
 
     <UButton
       v-if="store.needsSignIn"

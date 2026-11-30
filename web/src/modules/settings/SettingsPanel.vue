@@ -15,6 +15,11 @@ const props = defineProps<{ projectId: string }>();
 const store = useSettingsStore();
 const projects = useProjectsStore();
 const showNewChange = ref(false);
+// Saving on the live site asks for a task through the New task dialog (no inline alert); closing it
+// without creating one leaves the draft as it is.
+watch(() => store.needsChange, needs => { if (needs) showNewChange.value = true; });
+watch(showNewChange, open => { if (!open && store.needsChange) store.needsChange = false; });
+
 
 /** Problems the editor marks inline: its own checks, then what the daemon reported. */
 const problems = computed(() => [...store.localProblems, ...store.daemonProblems]);
@@ -102,19 +107,6 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
       <div class="mx-auto flex w-full max-w-3xl shrink-0 flex-col gap-2 px-4 pt-4 empty:hidden">
           <p v-if="store.error" role="alert" class="text-error text-sm" data-testid="settings-error">{{ store.error }}</p>
           <UAlert
-            v-if="store.needsChange"
-            role="alert"
-            color="neutral"
-            variant="outline"
-            icon="i-hugeicons-git-branch"
-            description="Settings can't be edited on the live site. Create a task."
-            data-testid="settings-needs-change"
-          >
-            <template #actions>
-              <UButton size="sm" label="Create change" data-testid="settings-create-change" @click="showNewChange = true" />
-            </template>
-          </UAlert>
-          <UAlert
             v-if="fileErrors"
             role="alert"
             color="error"
@@ -166,7 +158,7 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
           />
         </div>
       </div>
-      <NewChangeDialog v-model:open="showNewChange" :project-id="props.projectId" @created="resume" />
+      <NewChangeDialog v-model:open="showNewChange" :project-id="props.projectId" :heading="store.needsChange ? 'Create a task to save' : undefined" :description="store.needsChange ? 'The live site can\'t be edited directly. Your settings edits are kept and saved on the new task.' : undefined" @created="resume" />
     </template>
     <p v-else-if="store.loading" class="text-muted p-4 text-sm">Loading settings…</p>
     <p v-else-if="store.error" role="alert" class="text-error p-4 text-sm" data-testid="settings-error">{{ store.error }}</p>

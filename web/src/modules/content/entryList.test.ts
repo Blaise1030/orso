@@ -147,7 +147,7 @@ it("with view.fields renders column headers and cell text from values", () => {
   expect(headers).toContain("Title");
   expect(headers).toContain("Pub date");
   expect(table.text()).toContain("Hello World");
-  expect(w.get('[data-entry-id="hello"]').exists()).toBe(true);
+  expect(w.find('[data-entry-id="hello"]').exists()).toBe(true);
 });
 
 it("without view still shows humanized id rows (no table)", () => {

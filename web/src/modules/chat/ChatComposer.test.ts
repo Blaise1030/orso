@@ -432,6 +432,6 @@ describe("ChatComposer send and stop", () => {
       props: { ...base, modelValue: "hi", streaming: false, canResume: true },
     });
     expect(w.find("[data-testid='chat-resume']").exists()).toBe(false);
-    expect(w.get("[data-testid='chat-send']").exists()).toBe(true);
+    expect(w.find("[data-testid='chat-send']").exists()).toBe(true);
   });
 });

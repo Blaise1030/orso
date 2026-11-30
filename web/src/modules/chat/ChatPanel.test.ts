@@ -1328,7 +1328,7 @@ describe("ChatPanel", () => {
     finish(id, [{ type: "turn_end", session_id: "s", stop_reason: "cancelled" }]);
     await flushPromises();
     expect(messagePosts()).toHaveLength(1);
-    expect(w.get("[data-testid='chat-resume']").exists()).toBe(true);
+    expect(w.find("[data-testid='chat-resume']").exists()).toBe(true);
     await w.get("[data-testid='chat-resume']").trigger("click");
     await vi.waitFor(() => expect(messagePosts()).toHaveLength(2));
     expect(textOf(messagePosts()[1]!)).toBe("second");

@@ -11,7 +11,7 @@ import type { ContentCollection, ContentEntrySummary, FieldDescriptor } from "@/
 import {
   applyFilters,
   cellTags,
-  withDefaults,
+  fillDefaults,
   tagColor,
   filterEntries,
   filterGroups,
@@ -75,7 +75,7 @@ const activeSort = computed(() => {
 });
 const primary = computed(() => (view.value ? primaryField(view.value) : "id"));
 /** What the table shows and filters: entries with column defaults filled in. */
-const entries = computed(() => withDefaults(props.entries, columns.value));
+const entries = computed(() => fillDefaults(props.entries, columns.value));
 
 /** Filters come from the table's columns and the values the entries actually hold. */
 const groups = computed(() => (useTable.value ? filterGroups(entries.value, columns.value, primary.value) : []));
@@ -134,12 +134,12 @@ function opItems(path: string, count: number): DropdownMenuItem[] {
   }));
 }
 
-const KIND_ICON = {
+const KIND_ICON: Partial<Record<ContentEntrySummary["kind"], string>> = {
   markdown: "i-hugeicons-file-01",
   mdx: "i-hugeicons-file-01",
   json: "i-hugeicons-file-script",
   yaml: "i-hugeicons-file-script",
-} as const;
+};
 
 /**
  * Menu rows for UDropdownMenu. Action icons are components (owned by `entryList.ts`), so they are

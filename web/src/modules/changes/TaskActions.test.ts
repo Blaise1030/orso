@@ -7,8 +7,15 @@ import { createFakeDaemon } from "@/test/fakeDaemon";
 import TaskActions from "./TaskActions.vue";
 import { useChangesStore } from "./store";
 
+const routerPush = vi.hoisted(() => vi.fn());
+vi.mock("vue-router", async (orig) => ({ ...(await orig<typeof import("vue-router")>()), useRouter: () => ({ push: routerPush }) }));
+const DIFF = "diff --git a/a.md b/a.md\n--- a/a.md\n+++ b/a.md\n@@ -1 +1,2 @@\n-old\n+new\n+more\n";
 vi.mock("@/core/daemon", () => ({
-  useDaemon: () => createFakeDaemon({ listChanges: vi.fn(async () => []), getActiveChange: vi.fn(async () => null) }),
+  useDaemon: () => createFakeDaemon({
+    listChanges: vi.fn(async () => []),
+    getActiveChange: vi.fn(async () => null),
+    branchDiff: vi.fn(async () => ({ base: "origin/main", branch: "content/pricing", diff: DIFF })),
+  }),
 }));
 vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }));
 
@@ -44,6 +51,22 @@ async function mountActions(active: { branch: string; title: string } | null, st
 const task = { branch: "content/pricing", title: "Pricing refresh" };
 
 describe("TaskActions", () => {
+  it("shows the task's line counts beside its status, opening the Changes page", async () => {
+    const { wrapper } = await mountActions(task, pr("open"));
+    const group = wrapper.get('[data-testid="task-status-group"]');
+    expect(group.find('[data-testid="task-changes"]').exists()).toBe(true);
+    expect(group.find('[data-testid="task-status"]').exists()).toBe(true);
+    expect(wrapper.get('[data-testid="task-changes-added"]').text()).toBe("+2");
+    expect(wrapper.get('[data-testid="task-changes-removed"]').text()).toBe("−1");
+    await wrapper.get('[data-testid="task-changes"]').trigger("click");
+    expect(routerPush).toHaveBeenCalledWith("/p/site/changes");
+  });
+
+  it("has no Changes button on the live site", async () => {
+    const { wrapper } = await mountActions(null);
+    expect(wrapper.find('[data-testid="task-changes"]').exists()).toBe(false);
+  });
+
   it("on the live site offers only New task, which opens the new task dialog", async () => {
     const { wrapper } = await mountActions(null);
     expect(wrapper.find('[data-testid="task-actions"]').exists()).toBe(false);

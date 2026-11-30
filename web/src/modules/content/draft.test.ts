@@ -112,7 +112,7 @@ it("treats a stale hash as a conflict that retains input", async () => {
   expect(useContentStore().draftFields.title).toBe("Mine");
 });
 
-it("offers Create Change on main and resumes the pending save on the new branch", async () => {
+it("opens the New task dialog on main and resumes the pending save on the new branch", async () => {
   const needs = new ApiError("CHANGE_REQUIRED", "Start a task first", 409);
   const saved = vi.fn()
     .mockRejectedValueOnce(needs)
@@ -121,8 +121,8 @@ it("offers Create Change on main and resumes the pending save on the new branch"
   await setup({ updateContentEntry: saved, createChange, listChanges: async () => [], activeChange: async () => null }, entry({ branch: "main" }));
   await w.get('[data-testid="field-title"]').setValue("Mine");
   await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
-  expect(w.get('[data-testid="content-needs-change"]').text()).toContain("Create a task");
-  await w.get('[data-testid="content-create-change"]').trigger("click"); await flushPromises();
+  expect(w.find('[data-testid="content-needs-change"]').exists()).toBe(false);
+  expect(document.body.querySelector("[role=dialog]")?.textContent).toContain("Create a task to save");
   const input = document.body.querySelector("[role=dialog] input") as HTMLInputElement;
   input.value = "My change"; input.dispatchEvent(new Event("input", { bubbles: true })); await flushPromises();
   (document.body.querySelector("[role=dialog] button[type=submit]") as HTMLButtonElement).click(); await flushPromises();
@@ -157,7 +157,6 @@ it("keeps the draft and reports the new branch when the resumed save conflicts",
   await setup({ updateContentEntry: saved, createChange, contentEntry: async () => (reads++ ? disk : entry({ branch: "main" })) }, entry({ branch: "main" }));
   await w.get('[data-testid="field-title"]').setValue("Mine");
   await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
-  await w.get('[data-testid="content-create-change"]').trigger("click"); await flushPromises();
   const input = document.body.querySelector("[role=dialog] input") as HTMLInputElement;
   input.value = "C"; input.dispatchEvent(new Event("input", { bubbles: true })); await flushPromises();
   (document.body.querySelector("[role=dialog] button[type=submit]") as HTMLButtonElement).click(); await flushPromises();

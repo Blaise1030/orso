@@ -788,6 +788,17 @@ pub async fn edits(
     Ok(Json(json!({ "hasEdits": has_edits })))
 }
 
+/// `GET /api/branch-diff?project=` → `{ base, branch, diff }`: what the checked-out branch
+/// changes against `origin/main` (or `main`), including uncommitted and new files.
+pub async fn branch_diff(
+    State(state): State<AppState>,
+    q: Result<Query<ProjectQuery>, QueryRejection>,
+) -> Result<Json<crate::git::BranchDiff>, ApiError> {
+    let q = query_or_badreq(q)?;
+    let dir = project_dir(&state, &q.project).await?;
+    Ok(Json(crate::git::branch_diff(&dir).await?))
+}
+
 /// `GET /api/changes/{branch}/status?project=` → `{ pr: { number, url, state, checks,
 /// previewUrl } | null }`. `null` when the project has no GitHub remote or the branch no PR.
 pub async fn status(
