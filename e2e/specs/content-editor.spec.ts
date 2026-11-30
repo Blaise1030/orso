@@ -59,8 +59,8 @@ async function previewAt(page: Page, route: string) {
 /** Create a change from the open New change dialog. */
 async function createChangeInDialog(page: Page, title: string) {
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Change title").fill(title);
-  await dialog.getByRole("button", { name: "Create change" }).click();
+  await dialog.getByLabel("Task title").fill(title);
+  await dialog.getByRole("button", { name: "Create task" }).click();
 }
 
 async function saveAndExpect(page: Page, status: number) {
@@ -122,8 +122,6 @@ test("content editor saves a posts article with an image on a change branch and 
   await expect(page.getByTestId("field-title")).toHaveValue("Untitled");
   await page.getByTestId("field-title").fill(TITLE);
   await page.getByTestId("content-save").click();
-  await expect(page.getByTestId("content-needs-change")).toBeVisible();
-  await page.getByTestId("content-create-change").click();
   await createChangeInDialog(page, "New post: Spring launch");
   await expect(page.getByTestId("active-change")).toHaveText("Spring launch");
   const branch = git(projectDir, ["branch", "--show-current"]);

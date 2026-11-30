@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import path from "node:path";
 
 import { expect, test as base, type Page } from "@playwright/test";
@@ -32,24 +33,29 @@ export const test = base.extend<{ orso: orsoEnv; templateProject: TemplateProjec
       // Template ships without orso.json (ask-first). Init writes it and starts preview.
       const init = await api(orso.origin, orso.token, "POST", `/api/projects/${id}/init`);
       if (!init.ok) throw new Error(`template project init failed: ${await init.text()}`);
-      await use({ id, dir: path.join(orso.tmp, "projects", id) });
+      const dir = path.join(orso.tmp, "projects", id);
+      // Specs expect a clean tree on main; commit what init wrote, as a site owner would.
+      const git = (...args: string[]) =>
+        execFileSync("git", ["-c", "user.name=E2E", "-c", "user.email=e2e@example.com", "-c", "commit.gpgsign=false", ...args], { cwd: dir, stdio: "pipe" });
+      git("add", "-A");
+      git("commit", "-q", "-m", "Set up orso");
+      await use({ id, dir });
     },
     { timeout: 600_000 },
   ],
 });
 
-/** The change, review, and publish controls open from the navigation rail. */
+/** The task controls (picker, share, status) sit in the project header; wait for them. */
 export async function openChangePanel(page: Page) {
-  const panel = page.getByTestId("change-panel");
-  if (await panel.isVisible()) return;
-  await page.getByTestId("change-panel-trigger").click();
-  await expect(panel).toBeVisible();
+  await expect(page.getByTestId("changes-menu").first()).toBeVisible({ timeout: 60_000 });
 }
 
-/** Open the rail's change panel, where the pull request status and links are shown. */
+/** Open the header's task status menu, where the pull request status and links are shown. */
 export async function openPrMenu(page: Page) {
-  await openChangePanel(page);
-  await expect(page.getByTestId("pr-link")).toBeVisible();
+  const link = page.getByTestId("pr-link");
+  if (await link.isVisible()) return;
+  await page.getByTestId("task-status").click();
+  await expect(link).toBeVisible();
 }
 
 export { expect };

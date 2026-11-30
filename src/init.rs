@@ -44,6 +44,7 @@ fn starter_value() -> serde_json::Value {
             "path": "src/content/posts",
             "pattern": "*.md",
             "kind": "markdown",
+            "preview": "/posts/{slug}/",
             "fields": [
                 { "name": "title", "type": "string", "required": true },
                 { "name": "date", "type": "date", "required": true },
@@ -239,6 +240,7 @@ mod tests {
             let posts = &value["content"][0];
             assert_eq!(posts["name"], "posts");
             assert_eq!(posts["view"]["fields"], json!(["title", "date"]));
+            assert_eq!(posts["preview"], "/posts/{slug}/");
         }
         assert_eq!(json.as_object().unwrap().keys().next().unwrap(), "$schema");
     }

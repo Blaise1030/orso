@@ -94,6 +94,9 @@ async fn save_through_the_integration(state: &AppState, app: &axum::Router) {
     let id = created["id"].as_str().unwrap().to_string();
     let project_dir = state.projects.get(&id).await.unwrap().dir;
     let dir = project_dir.as_path();
+    // The template ships without orso.yml (ask-first setup); init writes it and starts the preview.
+    let (s, init) = call(app, "POST", &format!("/api/projects/{id}/init"), None).await;
+    assert!(s.is_success(), "init: {s} {init}");
     wait_ready(state, &id).await;
 
     assert!(dir.join("integrations/orso/index.js").is_file());

@@ -113,6 +113,10 @@ async function expectPreview(page: import("@playwright/test").Page) {
   await expect(page.getByTestId("browser-frame-strip-live")).toContainText("Not found");
 }
 
+// The Review tab is hidden from the rail for now (HIDDEN_TABS in web/src/lib/tabOrder.ts), so these
+// flows have no way in. Remove this skip when the tab comes back.
+test.skip(true, "Review tab is hidden");
+
 test("reviewer greenlights a change without touching the checkout", async ({ page, orso }) => {
   const { projectDir, github } = orso;
   const branchBefore = git(projectDir, ["branch", "--show-current"]);

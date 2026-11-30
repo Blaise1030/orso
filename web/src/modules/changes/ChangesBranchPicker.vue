@@ -197,7 +197,7 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
         data-testid="changes-menu"
         @click="open = true"
       >
-        <span class="truncate">{{ triggerLabel }}</span>
+        <span class="truncate" data-testid="active-change">{{ triggerLabel }}</span>
       </UButton>
       <slot name="aside" />
     </div>
@@ -261,7 +261,7 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
           :data-testid="store.active ? 'working-on' : 'on-live'"
         />
       </template>
-      <span class="truncate">{{ triggerLabel }}</span>
+      <span class="truncate" data-testid="active-change">{{ triggerLabel }}</span>
     </UButton>
 
     <template #content>

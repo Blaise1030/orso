@@ -84,6 +84,8 @@ export function createBareRemote(root: string, repo = DEFAULT_REPO): string {
   fs.writeFileSync(path.join(src, "package.json"), PACKAGE_JSON);
   fs.writeFileSync(path.join(src, "serve.mjs"), SERVE_MJS);
   fs.writeFileSync(path.join(src, "orso-bridge.js"), bridgeSource());
+  // Without a settings file the preview waits for setup instead of starting.
+  fs.writeFileSync(path.join(src, "orso.yml"), "{}\n");
   // So `npm install` / the stubbing `dev` script leave the tree clean for change create.
   fs.writeFileSync(
     path.join(src, ".gitignore"),
