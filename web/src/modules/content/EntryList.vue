@@ -6,11 +6,14 @@ import UDropdownMenu from "@nuxt/ui/components/DropdownMenu.vue";
 import UInput from "@nuxt/ui/components/Input.vue";
 import type { ContentCollection, ContentEntrySummary } from "@/core/types";
 import {
+  applyFacets,
+  entryFacets,
   filterEntries,
   formatCell,
   primaryField,
   sortEntries,
   type EntryAction,
+  type EntryFacet,
 } from "./entryList";
 import { humanize } from "./labels";
 
@@ -32,9 +35,14 @@ const query = ref("");
 const sortKey = ref<string | undefined>(undefined);
 const sortOrder = ref<"asc" | "desc" | undefined>(undefined);
 
+/** Checked values per filtered column; an empty or missing list means the column is not filtered. */
+const selected = ref<Record<string, unknown[]>>({});
+const facets = computed(() => entryFacets(props.collection, props.entries));
+const filtering = computed(() => !!query.value.trim() || Object.values(selected.value).some(v => v.length));
+
 const visible = computed(() =>
   sortEntries(
-    filterEntries(props.entries, query.value, view.value),
+    applyFacets(filterEntries(props.entries, query.value, view.value), selected.value),
     view.value,
     sortKey.value,
     sortOrder.value,
@@ -69,6 +77,42 @@ function menuItems(actions: EntryAction[]): DropdownMenuItem[] {
       });
 }
 
+function toggleFacet(field: string, value: unknown, checked: boolean) {
+  const current = selected.value[field] ?? [];
+  const next = checked ? [...current, value] : current.filter(v => v !== value);
+  selected.value = { ...selected.value, [field]: next };
+}
+
+function facetItems(facet: EntryFacet): DropdownMenuItem[] {
+  const current = selected.value[facet.field] ?? [];
+  const items: DropdownMenuItem[] = facet.options.map(option => ({
+    type: "checkbox",
+    label: option.label,
+    checked: current.includes(option.value),
+    onUpdateChecked: (checked: boolean) => toggleFacet(facet.field, option.value, checked),
+    // Keep the menu open so several values can be ticked in a row.
+    onSelect: (e: Event) => e.preventDefault(),
+  }));
+  if (current.length) {
+    items.push({ type: "separator" }, {
+      label: "Clear",
+      onSelect: () => { selected.value = { ...selected.value, [facet.field]: [] }; },
+    });
+  }
+  return items;
+}
+
+/** "Status", "Status: Draft", or "Status · 2" for several values. */
+function facetLabel(facet: EntryFacet): string {
+  const current = selected.value[facet.field] ?? [];
+  if (!current.length) return facet.label;
+  if (current.length === 1) {
+    const option = facet.options.find(o => o.value === current[0]);
+    return `${facet.label}: ${option?.label ?? String(current[0])}`;
+  }
+  return `${facet.label} · ${current.length}`;
+}
+
 function cellValue(entry: ContentEntrySummary, field: string): string {
   if (field === "id") return humanize(entry.id);
   return formatCell(entry.values?.[field]);
@@ -87,6 +131,7 @@ function toggleSort(field: string) {
 
 function resetViewState() {
   query.value = view.value?.default?.search ?? "";
+  selected.value = {};
   sortKey.value = undefined;
   sortOrder.value = undefined;
 }
@@ -110,6 +155,24 @@ watch(() => props.collection.name, resetViewState, { immediate: true });
         </div>
       </div>
       <div class="ml-auto flex shrink-0 items-center gap-2">
+        <UDropdownMenu
+          v-for="facet in facets"
+          :key="facet.field"
+          :items="facetItems(facet)"
+          :content="{ align: 'end' }"
+          :ui="{ content: 'w-48' }"
+        >
+          <UButton
+            type="button"
+            size="sm"
+            color="neutral"
+            :variant="selected[facet.field]?.length ? 'soft' : 'outline'"
+            trailing-icon="i-hugeicons-arrow-down-01"
+            :label="facetLabel(facet)"
+            data-testid="content-facet"
+            :data-facet="facet.field"
+          />
+        </UDropdownMenu>
         <UInput
           v-model="query"
           icon="i-hugeicons-search-01"
@@ -134,7 +197,7 @@ watch(() => props.collection.name, resetViewState, { immediate: true });
     </header>
     <p v-if="loading" class="text-muted px-4 text-sm">Loading content…</p>
     <div v-else-if="!visible.length" class="text-muted px-4 py-10 text-center text-sm" data-testid="content-entry-empty">
-      {{ query.trim() ? "No matches" : "No entries yet" }}
+      {{ filtering ? "No matches" : "No entries yet" }}
     </div>
     <div v-else-if="useTable" class="min-h-0 flex-1 overflow-auto px-4 pb-4">
       <div class="border-default overflow-hidden rounded-md border">

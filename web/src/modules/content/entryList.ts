@@ -1,6 +1,6 @@
 import type { Component } from "vue";
 import { hugeicon } from "@/lib/hugeicon";
-import type { ContentEntrySummary, ContentView } from "@/core/types";
+import type { ContentCollection, ContentEntrySummary, ContentView, FieldDescriptor } from "@/core/types";
 import { humanize } from "./labels";
 
 const Copy = hugeicon("i-hugeicons-copy-01");
@@ -78,6 +78,71 @@ export function filterEntries(
   const needle = query.trim().toLowerCase();
   if (!needle) return entries.slice();
   return entries.filter(e => searchHaystack(e, view).toLowerCase().includes(needle));
+}
+
+/** A column the list can be narrowed by, with the values offered as checkboxes. */
+export interface EntryFacet {
+  field: string;
+  label: string;
+  options: { value: unknown; label: string }[];
+}
+
+const FACET_TYPES = new Set(["enum", "boolean", "reference"]);
+
+function facetDescriptor(descriptor?: FieldDescriptor): FieldDescriptor | undefined {
+  if (!descriptor) return undefined;
+  if (FACET_TYPES.has(descriptor.type)) return descriptor;
+  if (descriptor.type === "array" && descriptor.items && FACET_TYPES.has(descriptor.items.type)) return descriptor.items;
+  return undefined;
+}
+
+/** Values in one cell; array fields (multi-references) contribute each item. */
+function cellValues(entry: ContentEntrySummary, field: string): unknown[] {
+  const v = entry.values?.[field];
+  if (v === null || v === undefined || v === "") return [];
+  return Array.isArray(v) ? v : [v];
+}
+
+/**
+ * Filters for a view's columns, from the collection schema: enum, boolean and reference columns
+ * (or arrays of them). Options are the schema's values plus any value found in the entries.
+ */
+export function entryFacets(
+  collection: Pick<ContentCollection, "view" | "fields">,
+  entries: readonly ContentEntrySummary[],
+): EntryFacet[] {
+  const view = collection.view;
+  if (!view?.fields?.length) return [];
+  const primary = primaryField(view);
+  const facets: EntryFacet[] = [];
+  for (const field of view.fields) {
+    if (field === primary || field === "id") continue;
+    const descriptor = collection.fields?.properties?.[field];
+    const kind = facetDescriptor(descriptor);
+    if (!kind) continue;
+    const values: unknown[] = kind.type === "boolean" ? [true, false] : [...(kind.values ?? [])];
+    for (const entry of entries) {
+      for (const v of cellValues(entry, field)) if (!values.includes(v)) values.push(v);
+    }
+    if (!values.length) continue;
+    facets.push({
+      field,
+      label: descriptor?.label ?? humanize(field),
+      options: values.map(value => ({ value, label: kind.type === "reference" ? humanize(String(value)) : formatCell(value) })),
+    });
+  }
+  return facets;
+}
+
+/** Entries whose every filtered column holds one of its selected values. Empty selections are ignored. */
+export function applyFacets(
+  entries: readonly ContentEntrySummary[],
+  selected: Readonly<Record<string, readonly unknown[]>>,
+): ContentEntrySummary[] {
+  const active = Object.entries(selected).filter(([, values]) => values.length);
+  if (!active.length) return entries.slice();
+  return entries.filter(entry =>
+    active.every(([field, values]) => cellValues(entry, field).some(v => values.includes(v))));
 }
 
 function cellSortKey(entry: ContentEntrySummary, key: string): string | number {

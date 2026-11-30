@@ -62,6 +62,7 @@ const helpDocs = defineCollection({
     description: z.string(),
     category: z.string(),
     order: z.number().default(0),
+    status: z.enum(["published", "draft"]).default("published"),
   }),
 });
 

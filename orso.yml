@@ -107,12 +107,21 @@ content:
       - name: order
         type: number
         required: false
+      - name: status
+        type: enum
+        values:
+          - published
+          - draft
+        default: published
+        required: false
+        description: Drafts show in previews but not on the live site.
       - name: body
         type: rich-text
     view:
       fields:
         - title
         - category
+        - status
         - order
       primary: title
       search:
