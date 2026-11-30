@@ -138,11 +138,23 @@ content:
       - name: order
         type: number
         required: false
+      - name: status
+        type: enum
+        values:
+          - published
+          - draft
+        required: true
+      - name: publishedDate
+        label: Published date
+        type: date
+        required: false
       - name: body
         type: rich-text
     view:
       fields:
         - title
+        - status
+        - publishedDate
         - order
       primary: title
       default:

@@ -72,6 +72,8 @@ const helpCategories = defineCollection({
     title: z.string(),
     description: z.string().optional(),
     order: z.number().default(0),
+    status: z.enum(["published", "draft"]).default("published"),
+    publishedDate: isoDate().optional(),
   }),
 });
 

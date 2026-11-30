@@ -8,7 +8,7 @@ Static Astro site. The landing page, navigation and footer are written directly 
   - `blog` ← `src/content/blog/en/*.md`: `title`, `description`, `pubDate` (`YYYY-MM-DD`), optional `coverImage` + `coverAlt`, `categories[]` (`blogCategories` ids), `tags[]`, `relatedPosts[]` (`blog` ids).
   - `blogCategories` ← `src/content/blogCategories/en/*.md`: `title`, optional `description`. Page: `/blog/categories/{id}/`.
   - `helpDocs` ← `src/content/helpDocs/en/*.md` (defined in `integrations/help.js`): `title`, `description`, `category` (a `helpCategories` id), `order`.
-  - `helpCategories` ← `src/content/helpCategories/en/*.md` (defined in `integrations/help.js`): `title`, optional `description`, `order`. Page: `/help/category/{id}/`. A `category` value that names no file (free text) still gets a category of that name.
+  - `helpCategories` ← `src/content/helpCategories/en/*.md` (defined in `integrations/help.js`): `title`, optional `description`, `order`, `status` (`published` | `draft`, default `published`), optional `publishedDate` (`YYYY-MM-DD`). Page: `/help/category/{id}/`. A `category` value that names no file (free text) still gets a category of that name.
   - An entry's id is its file name without `.md`; reference fields and URLs use that id.
 
 ## File map
