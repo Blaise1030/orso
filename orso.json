@@ -2,5 +2,146 @@
   "$schema": "./schemas/orso.schema.json",
   "root": "site",
   "installDir": "site",
-  "prLabels": []
+  "prLabels": [],
+  "content": [
+    {
+      "name": "blogGroup",
+      "label": "Blog",
+      "type": "group",
+      "content": [
+        {
+          "name": "blog",
+          "label": "Posts",
+          "type": "collection",
+          "path": "src/content/blog/en",
+          "pattern": "*.md",
+          "kind": "markdown",
+          "preview": "/blog/{slug}/",
+          "fields": [
+            { "name": "title", "type": "string", "required": true },
+            { "name": "description", "type": "text", "required": true },
+            { "name": "pubDate", "label": "Publish date", "type": "date", "required": true },
+            { "name": "coverImage", "label": "Cover image", "type": "image", "required": false },
+            {
+              "name": "coverAlt",
+              "label": "Cover image description",
+              "type": "string",
+              "required": false,
+              "description": "Required when a cover image is set."
+            },
+            {
+              "name": "categories",
+              "type": "array",
+              "required": false,
+              "items": { "type": "reference", "collection": "blogCategories" }
+            },
+            { "name": "tags", "type": "array", "required": false, "items": { "type": "string" } },
+            {
+              "name": "relatedPosts",
+              "label": "Related posts",
+              "type": "array",
+              "required": false,
+              "items": { "type": "reference", "collection": "blog" }
+            },
+            { "name": "body", "type": "rich-text" }
+          ],
+          "view": {
+            "fields": ["title", "pubDate", "categories"],
+            "primary": "title",
+            "search": ["title", "description", "tags"],
+            "default": { "sort": "pubDate", "order": "desc" }
+          }
+        },
+        {
+          "name": "blogCategories",
+          "label": "Categories",
+          "type": "collection",
+          "path": "src/content/blogCategories/en",
+          "pattern": "*.md",
+          "kind": "markdown",
+          "preview": "/blog/categories/{slug}/",
+          "fields": [
+            { "name": "title", "type": "string", "required": true },
+            { "name": "description", "type": "text", "required": false },
+            { "name": "body", "type": "rich-text" }
+          ],
+          "view": {
+            "fields": ["title", "description"],
+            "primary": "title",
+            "default": { "sort": "title", "order": "asc" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "helpGroup",
+      "label": "Help",
+      "type": "group",
+      "content": [
+        {
+          "name": "helpDocs",
+          "label": "Articles",
+          "type": "collection",
+          "path": "src/content/helpDocs/en",
+          "pattern": "*.md",
+          "kind": "markdown",
+          "preview": "/help/{slug}/",
+          "fields": [
+            { "name": "title", "type": "string", "required": true },
+            { "name": "description", "type": "text", "required": true },
+            { "name": "category", "type": "reference", "collection": "helpCategories", "required": true },
+            { "name": "order", "type": "number", "required": false },
+            { "name": "body", "type": "rich-text" }
+          ],
+          "view": {
+            "fields": ["title", "category", "order"],
+            "primary": "title",
+            "search": ["title", "description"],
+            "default": { "sort": "order", "order": "asc" }
+          }
+        },
+        {
+          "name": "helpCategories",
+          "label": "Categories",
+          "type": "collection",
+          "path": "src/content/helpCategories/en",
+          "pattern": "*.md",
+          "kind": "markdown",
+          "preview": "/help/category/{slug}/",
+          "fields": [
+            { "name": "title", "type": "string", "required": true },
+            { "name": "description", "type": "text", "required": false },
+            { "name": "order", "type": "number", "required": false },
+            { "name": "body", "type": "rich-text" }
+          ],
+          "view": {
+            "fields": ["title", "order"],
+            "primary": "title",
+            "default": { "sort": "order", "order": "asc" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "legal",
+      "label": "Legal",
+      "type": "collection",
+      "path": "src/content/legal/en",
+      "pattern": "*.md",
+      "kind": "markdown",
+      "preview": "/{slug}/",
+      "operations": { "create": false, "rename": false, "delete": false },
+      "fields": [
+        { "name": "title", "type": "string", "required": true },
+        { "name": "description", "type": "text", "required": true },
+        { "name": "updated", "label": "Last updated", "type": "date", "required": true },
+        { "name": "body", "type": "rich-text" }
+      ],
+      "view": {
+        "fields": ["title", "updated"],
+        "primary": "title",
+        "default": { "sort": "title", "order": "asc" }
+      }
+    }
+  ]
 }
