@@ -23,7 +23,6 @@ orso creates the repo on GitHub, installs the site's dependencies and starts the
 
 ## Next steps
 
-asdasdasd
-
 - [Edit your first page](/help/edit-your-first-page/) to make a change.
+
 - [Publish your site to Cloudflare](/help/publish-to-cloudflare/) so it goes live.
