@@ -1,5 +1,5 @@
 import { startChange, chatCheckpoint } from "../fixtures/daemon";
-import { expect, openChangePanel, test } from "../fixtures/orso";
+import { expect, expectShared, openChangePanel, test } from "../fixtures/orso";
 
 async function startChangeAndCheckpoint(
   page: import("@playwright/test").Page,
@@ -27,8 +27,11 @@ test("unprotected main: hint after share, dismissal survives reload", async ({
 
   await openChangePanel(page);
   await page.getByTestId("share-preview").click();
-  await expect(page.getByTestId("pr-menu")).toBeVisible({ timeout: 30_000 });
+  await expectShared(page);
 
+  // The suggestion waits in the task status menu; a dot on the button points to it.
+  await expect(page.getByTestId("task-status-hint")).toBeVisible();
+  await page.getByTestId("task-status").click();
   const hint = page.getByTestId("protection-hint");
   await expect(hint).toBeVisible();
   await expect(hint).toContainText("Protect main so merges need review");
@@ -45,19 +48,20 @@ test("unprotected main: hint after share, dismissal survives reload", async ({
 
   await hint.getByTestId("protection-hint-dismiss").click();
   await expect(hint).toBeHidden();
+  await expect(page.getByTestId("task-status-hint")).toBeHidden();
 
   await page.reload();
   await expect(page.getByTestId("active-change")).toHaveText("Launch week", { timeout: 60_000 });
-  await expect(page.getByTestId("protection-hint")).toBeHidden();
+  await expect(page.getByTestId("task-status-hint")).toBeHidden();
 
   // Sharing again on the same project does not bring the hint back.
   await chatCheckpoint(orso, "edit again");
   await openChangePanel(page);
   await page.getByTestId("share-preview").click();
-  await expect(page.getByTestId("pr-menu")).toBeVisible({ timeout: 30_000 });
+  await expectShared(page);
   // Shared and up to date: there is nothing left to push, so Share steps aside.
   await expect(page.getByTestId("share-preview")).toBeHidden();
-  await expect(page.getByTestId("protection-hint")).toBeHidden();
+  await expect(page.getByTestId("task-status-hint")).toBeHidden();
   // Dismissed: the daemon no longer asks GitHub at all.
   expect(github.protectionGets()).toBe(1);
 });
@@ -68,10 +72,10 @@ test("protected main: no hint after share", async ({ page, orso }) => {
 
   await openChangePanel(page);
   await page.getByTestId("share-preview").click();
-  await expect(page.getByTestId("pr-menu")).toBeVisible({ timeout: 30_000 });
+  await expectShared(page);
   // Shared and up to date: there is nothing left to push, so Share steps aside.
   await expect(page.getByTestId("share-preview")).toBeHidden();
-  await expect(page.getByTestId("protection-hint")).toBeHidden();
+  await expect(page.getByTestId("task-status-hint")).toBeHidden();
   expect(orso.github.protectionGets()).toBeGreaterThan(0);
 });
 
@@ -85,9 +89,9 @@ test("main protected by a ruleset requiring PRs: no hint after share", async ({
 
   await openChangePanel(page);
   await page.getByTestId("share-preview").click();
-  await expect(page.getByTestId("pr-menu")).toBeVisible({ timeout: 30_000 });
+  await expectShared(page);
   // Shared and up to date: there is nothing left to push, so Share steps aside.
   await expect(page.getByTestId("share-preview")).toBeHidden();
-  await expect(page.getByTestId("protection-hint")).toBeHidden();
+  await expect(page.getByTestId("task-status-hint")).toBeHidden();
   expect(orso.github.protectionGets()).toBeGreaterThan(0);
 });

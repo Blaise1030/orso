@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 
-import { expect, test as base, type Page } from "@playwright/test";
+import { expect, test as base, type Locator, type Page } from "@playwright/test";
 
 import type { orsoEnv } from "./daemon";
 import { api, startorso } from "./daemon";
@@ -56,6 +56,34 @@ export async function openPrMenu(page: Page) {
   if (await link.isVisible()) return;
   await page.getByTestId("task-status").click();
   await expect(link).toBeVisible();
+}
+
+/** Sharing finished: the header's task status shows a pull request state. */
+export async function expectShared(page: Page) {
+  await expect(page.getByTestId("task-status")).not.toHaveAttribute("data-state", "unshared", {
+    timeout: 30_000,
+  });
+}
+
+/**
+ * Click a menu item that opens an outside link in a new window and return that window's address.
+ * Outside sites are answered locally so specs never reach the network.
+ */
+export async function openedUrl(page: Page, item: Locator): Promise<string> {
+  const local = (host: string) =>
+    host === "127.0.0.1" || host === "localhost" || host.endsWith(".localhost") || host === "[::1]";
+  const outside = (url: URL) => !local(url.hostname);
+  const answer = (route: import("@playwright/test").Route) => route.fulfill({ body: "" });
+  await page.context().route(outside, answer);
+  try {
+    const [popup] = await Promise.all([page.waitForEvent("popup"), item.click()]);
+    await popup.waitForLoadState();
+    const url = popup.url();
+    await popup.close();
+    return url;
+  } finally {
+    await page.context().unroute(outside, answer);
+  }
 }
 
 export { expect };

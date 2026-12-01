@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { startChange, chatCheckpoint } from "../fixtures/daemon";
-import { expect, openChangePanel, openPrMenu, test } from "../fixtures/orso";
+import { expect, expectShared, openChangePanel, test } from "../fixtures/orso";
 
 const BRANCH = "content/merged-post";
 const FILE = "merged-post.md";
@@ -55,10 +55,8 @@ test("merged change shows as merged; Clean up returns to updated main", async ({
 
   await openChangePanel(page);
   await page.getByTestId("share-preview").click();
-  await expect(page.getByTestId("pr-menu")).toBeVisible({ timeout: 30_000 });
-  await openPrMenu(page);
-  await expect(page.getByTestId("pr-status")).toHaveText("Draft");
-  await page.keyboard.press("Escape");
+  await expectShared(page);
+  await expect(page.getByTestId("task-status")).toHaveText("Draft");
   await expect(page.getByTestId("cleanup-change")).toHaveCount(0);
 
   // The PR is merged on GitHub.
@@ -66,10 +64,7 @@ test("merged change shows as merged; Clean up returns to updated main", async ({
   github.setPrStatus({ draft: false, state: "closed", merged: true });
   await page.reload();
 
-  await openPrMenu(page);
-  const pill = page.getByTestId("pr-status");
-  await expect(pill).toHaveText("Published", { timeout: 30_000 });
-  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("task-status")).toHaveText("Published", { timeout: 30_000 });
   const cleanup = page.getByTestId("cleanup-change");
   await expect(cleanup).toBeVisible();
   await expect(cleanup).toHaveText(/Clean up/);
@@ -78,7 +73,7 @@ test("merged change shows as merged; Clean up returns to updated main", async ({
 
   // Back on updated main; the branch is gone locally and, now merged, on the remote too.
   await expect(page.getByTestId("active-change")).toHaveText("main", { timeout: 30_000 });
-  await expect(page.getByTestId("pr-status")).toHaveCount(0);
+  await expect(page.getByTestId("task-status")).toHaveCount(0);
   await expect(page.getByTestId("cleanup-change")).toHaveCount(0);
   expect(git(projectDir, ["branch", "--show-current"])).toBe("main");
   expect(git(projectDir, ["branch", "--list", BRANCH])).toBe("");
@@ -90,5 +85,5 @@ test("merged change shows as merged; Clean up returns to updated main", async ({
   await page.getByTestId("changes-menu").click();
   await expect(page.getByTestId("changes-menu-content")).toBeVisible();
   await expect(page.locator(`[data-testid="change-item"][data-branch="${BRANCH}"]`)).toHaveCount(0);
-  await expect(page.getByText("No open changes")).toBeVisible();
+  await expect(page.getByText("No open tasks")).toBeVisible();
 });

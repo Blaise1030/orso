@@ -11,6 +11,7 @@ import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import type { ChecksState, PrState, PrStatus } from "@/core/types";
 import { errorMessage } from "@orso/utils";
 import NewChangeDialog from "./NewChangeDialog.vue";
+import ProtectionHint from "./ProtectionHint.vue";
 import { PR_STATE_LABEL } from "./prStatus";
 import { useChangesStore } from "./store";
 import { usePublish } from "./usePublish";
@@ -74,10 +75,11 @@ const previewHref = computed(() => webUrl(status.value?.previewUrl));
 function openUrl(href: string) {
   window.open(href, "_blank", "noopener,noreferrer");
 }
-
 /** The status menu: who sent it back, the deployed preview, the PR on GitHub, the review step, Publish. */
 const statusItems = computed<DropdownMenuItem[][]>(() => {
   const groups: DropdownMenuItem[][] = [];
+  // After the first share to an unprotected main: suggest branch protection, until dismissed.
+  if (store.protectionHint) groups.push([{ type: "label", slot: "protection" as const }]);
   if (checks.value) groups.push([{ type: "label", slot: "checks" as const }]);
   if (sentBack.value) groups.push([{ type: "label", slot: "sent-back" as const }]);
   const links: DropdownMenuItem[] = [];
@@ -255,17 +257,29 @@ const showNewTask = ref(false);
         trailing-icon="i-hugeicons-arrow-down-01"
         :ui="{ trailingIcon: 'size-3.5 text-dimmed' }"
         :aria-label="`Task status: ${label}`"
+        class="relative"
         data-testid="task-status"
         :data-state="status?.state ?? 'unshared'"
       >
         <UIcon :name="icon.name" class="size-3.5 shrink-0" :class="icon.class" aria-hidden="true" />
         <span class="text-xs whitespace-nowrap">{{ label }}</span>
+        <span
+          v-if="store.protectionHint"
+          class="bg-warning ring-background absolute -top-0.5 -right-0.5 size-2 rounded-full ring-2"
+          aria-hidden="true"
+          data-testid="task-status-hint"
+        />
       </UButton>
       <template #checks>
         <span v-if="checks" class="flex items-center gap-2 text-xs font-normal" data-testid="task-checks">
           <UIcon :name="checks.icon.name" class="size-3.5 shrink-0" :class="checks.icon.class" aria-hidden="true" />
           <span :class="status?.checks === 'failing' ? 'text-error' : 'text-muted'">{{ checks.text }}</span>
         </span>
+      </template>
+      <template #protection>
+        <div class="max-w-72 font-normal" @click.stop @keydown.stop>
+          <ProtectionHint :project-id="projectId" flow />
+        </div>
       </template>
       <template #sent-back>
         <span class="text-default max-w-64 text-xs font-normal whitespace-pre-wrap" data-testid="task-sent-back">{{ sentBack }}</span>

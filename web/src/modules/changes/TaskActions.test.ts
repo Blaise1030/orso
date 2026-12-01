@@ -41,6 +41,7 @@ async function mountActions(active: { branch: string; title: string } | null, st
         NewChangeDialog: { props: ["open"], template: '<div data-testid="new-change-dialog" :data-open="open" />' },
         // The header's TooltipProvider supplies tooltips in the app.
         UTooltip: { template: "<div><slot /></div>" },
+        ProtectionHint: { template: '<div data-testid="protection-hint">Protect main so merges need review</div>' },
       },
     },
   });
@@ -103,6 +104,19 @@ describe("TaskActions", () => {
     expect(wrapper.get('[data-testid="task-status"]').text()).toContain("Draft");
     expect(wrapper.get('[data-testid="share-preview"]').text()).toContain("Share preview");
     expect(wrapper.get('[data-testid="task-status"]').attributes("data-state")).toBe("unshared");
+  });
+
+  it("suggests protecting main from the status menu, with a dot on the button", async () => {
+    const { wrapper, store } = await mountActions(task, pr("draft"));
+    expect(wrapper.find('[data-testid="task-status-hint"]').exists()).toBe(false);
+    store.protectionHint = { settingsUrl: "https://github.com/acme/site/settings/branches", docsUrl: "/api/docs/branch-protection" } as never;
+    await flushPromises();
+    expect(wrapper.find('[data-testid="task-status-hint"]').exists()).toBe(true);
+    await wrapper.get('[data-testid="task-status"]').trigger("keydown", { key: "Enter" });
+    await flushPromises();
+    const hint = new DOMWrapper(document.body).get('[data-testid="protection-hint"]');
+    expect(hint.text()).toContain("Protect main so merges need review");
+    wrapper.unmount();
   });
 
   it("offers Back to draft in the status menu while waiting for review", async () => {
