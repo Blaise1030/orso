@@ -653,7 +653,7 @@ function askAI(text: string) {
           </div>
         </template>
       </UModal>
-      <NewChangeDialog v-model:open="showNewChange" :project-id="props.projectId" :heading="store.needsChange ? 'Create a task to save' : undefined" :description="store.needsChange ? 'The live site can\'t be edited directly. Your edits are kept and saved on the new task.' : undefined" @created="resume" />
+      <NewChangeDialog v-model:open="showNewChange" :project-id="props.projectId" :heading="store.needsChange ? 'Create a task to save' : undefined" :notice="store.needsChange ? 'You\'re on the live site, which can\'t be edited directly. Your edits are kept and saved on the new task.' : undefined" @created="resume" />
       </div>
       </template>
     </USplitter>

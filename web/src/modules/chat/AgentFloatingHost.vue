@@ -1,90 +1,44 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import UButton from "@nuxt/ui/components/Button.vue";
+import { useElementSize } from "@vueuse/core";
 import UIcon from "@nuxt/ui/components/Icon.vue";
-import UModal from "@nuxt/ui/components/Modal.vue";
-import {
-  applySessionOrder,
-  moveSessionId,
-  moveSessionToIndex,
-  readSessionOrder,
-  writeSessionOrder,
-} from "@/lib/sessionOrder";
 import { cn } from "@/lib/utils";
-import ChatTitle from "./ChatTitle.vue";
-import { readableTitle } from "./references";
 import AgentPanel from "./AgentPanel.vue";
+import { FAB_SIZE, fabBox, panelBox, readFab, snap, writeFab, type FabPosition } from "./fabPosition";
 import { useChatStore } from "./store";
 
+/**
+ * The floating assistant: a button on an edge of the workspace (drag it, it snaps to the nearest
+ * edge) that opens the chat as a card beside it. Sessions are switched from the chat's header.
+ */
 const props = defineProps<{ projectId: string }>();
-
 const store = useChatStore();
 
-/** Expanded floating card vs collapsed to the session bar. */
+const host = ref<HTMLElement | null>(null);
+const { width, height } = useElementSize(host);
+
 const expanded = ref(false);
 /** Keep the panel mounted after the first open so in-flight turns survive minimize. */
 const mounted = ref(false);
-/** Local drag-reorder preference; unknown chats append at the end. */
-const order = ref<string[]>(readSessionOrder(props.projectId));
-const pendingDelete = ref<{ id: string; title: string } | null>(null);
-const dragId = ref<string | null>(null);
+const position = ref<FabPosition>(readFab());
+
+/** While dragging, the button follows the pointer; it snaps to an edge on release. */
+const drag = ref<{ x: number; y: number } | null>(null);
+let start: { px: number; py: number; x: number; y: number; id: number } | null = null;
+let moved = false;
+
+const fab = computed(() => drag.value ?? fabBox(position.value, width.value, height.value));
+const panel = computed(() => panelBox(position.value, width.value, height.value));
 
 const chats = computed(() => store.chats[props.projectId] ?? []);
-const activeId = computed(() => store.activeChatId(props.projectId));
-
-const tabIds = computed(() => {
-  const ids = chats.value.map((c) => c.id);
-  const active = activeId.value;
-  if (active && !ids.includes(active)) ids.push(active);
-  return applySessionOrder(ids, order.value);
-});
-
-/**
- * What a session is doing, from what the chat store knows: a turn in flight, a sync chat
- * combining, a queue stopped until the user resumes it, or nothing.
- */
-type TabStatus = "running" | "combining" | "paused" | "idle";
-
-const STATUS: Record<TabStatus, { label: string; icon?: string; class: string }> = {
-  running: { label: "Working…", icon: "i-hugeicons-loading-03", class: "text-primary animate-spin" },
-  combining: { label: "Combining…", icon: "i-hugeicons-refresh", class: "text-primary animate-spin" },
-  paused: { label: "Queue paused, needs you", icon: "i-hugeicons-pause-circle", class: "text-warning" },
-  idle: { label: "Idle", class: "bg-accented" },
-};
-
-function statusOf(id: string): TabStatus {
-  const summary = chats.value.find((c) => c.id === id);
-  if (store.isChatRunning(props.projectId, id) || summary?.running) return "running";
-  if (summary?.kind === "sync" && (summary.sync?.phase === "working" || summary.sync?.phase === "checking"))
-    return "combining";
-  if (store.isQueuePaused(props.projectId, id) && store.queued[props.projectId]?.[id]?.length) return "paused";
+/** What the button shows while the panel is closed: work in flight, or a queue that needs you. */
+const status = computed<"running" | "paused" | "idle">(() => {
+  if (chats.value.some(c => c.running || store.isChatRunning(props.projectId, c.id))) return "running";
+  if (chats.value.some(c => store.isQueuePaused(props.projectId, c.id) && store.queued[props.projectId]?.[c.id]?.length)) return "paused";
   return "idle";
-}
-
-/** Every available session, plus a draft tab when the active id is not in the list yet. */
-const tabs = computed(() =>
-  tabIds.value.map((id) => {
-    const summary = chats.value.find((c) => c.id === id);
-    const status = statusOf(id);
-    const title = summary?.title?.trim() || "New chat";
-    return {
-      id,
-      title,
-      status,
-      running: status === "running",
-      active: activeId.value === id,
-    };
-  }),
-);
-
-onMounted(() => {
-  void store.load(props.projectId);
 });
 
-function persistOrder(ids: string[]) {
-  order.value = ids;
-  writeSessionOrder(props.projectId, ids);
-}
+onMounted(() => { void store.load(props.projectId); });
 
 function expand() {
   let id = store.activeChatId(props.projectId);
@@ -93,215 +47,105 @@ function expand() {
   mounted.value = true;
   expanded.value = true;
 }
+function minimize() { expanded.value = false; }
+function toggle() { if (expanded.value) minimize(); else expand(); }
 
-function openTab(id: string) {
-  store.setActive(props.projectId, id);
-  mounted.value = true;
-  expanded.value = true;
+function onPointerDown(e: PointerEvent) {
+  if (e.button !== 0) return;
+  start = { px: e.clientX, py: e.clientY, x: fab.value.x, y: fab.value.y, id: e.pointerId };
+  moved = false;
+  (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+}
+function onPointerMove(e: PointerEvent) {
+  if (!start || e.pointerId !== start.id) return;
+  const dx = e.clientX - start.px;
+  const dy = e.clientY - start.py;
+  if (!moved && Math.hypot(dx, dy) < 4) return;
+  moved = true;
+  const max = (n: number) => Math.max(0, n - FAB_SIZE);
+  drag.value = {
+    x: Math.min(max(width.value), Math.max(0, start.x + dx)),
+    y: Math.min(max(height.value), Math.max(0, start.y + dy)),
+  };
+}
+function onPointerUp(e: PointerEvent) {
+  if (!start || e.pointerId !== start.id) return;
+  start = null;
+  if (moved && drag.value) {
+    position.value = snap(drag.value.x + FAB_SIZE / 2, drag.value.y + FAB_SIZE / 2, width.value, height.value);
+    writeFab(position.value);
+    drag.value = null;
+  } else toggle();
+}
+function onPointerCancel() { start = null; drag.value = null; }
+
+/** Arrow keys move the button to another edge, for keyboard users. */
+function onKeydown(e: KeyboardEvent) {
+  const edge = ({ ArrowLeft: "left", ArrowRight: "right", ArrowUp: "top", ArrowDown: "bottom" } as const)[e.key as "ArrowLeft"];
+  if (!edge || !e.altKey) return;
+  e.preventDefault();
+  position.value = { edge, along: position.value.along };
+  writeFab(position.value);
 }
 
-function newTab() {
-  const id = store.newChat(props.projectId);
-  persistOrder([...tabIds.value.filter((tabId) => tabId !== id), id]);
-  mounted.value = true;
-  expanded.value = true;
-}
-
-function minimize() {
-  expanded.value = false;
-}
-
-function closePanel() {
-  expanded.value = false;
-}
-
-function requestDelete(event: Event, tab: { id: string; title: string }) {
-  event.stopPropagation();
-  pendingDelete.value = tab;
-}
-
-async function confirmDelete() {
-  const target = pendingDelete.value;
-  pendingDelete.value = null;
-  if (!target) return;
-  const saved = chats.value.some((c) => c.id === target.id);
-  if (saved) {
-    try {
-      await store.remove(props.projectId, target.id);
-    } catch {
-      // Daemon refused (missing chat, network, …).
-      return;
-    }
-  } else if (activeId.value === target.id) {
-    // Unsaved draft — just open a fresh session.
-    store.newChat(props.projectId);
-  }
-  persistOrder(tabIds.value.filter((id) => id !== target.id));
-  if (tabIds.value.filter((id) => id !== target.id).length === 0) expanded.value = false;
-}
-
-/** The order before a drag, restored when the drag ends anywhere but on a tab. */
-let beforeDrag: string[] = [];
-let dropped = false;
-
-function onDragStart(event: DragEvent, id: string) {
-  dragId.value = id;
-  beforeDrag = tabIds.value;
-  dropped = false;
-  event.dataTransfer?.setData("text/plain", id);
-  if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
-}
-
-/** Reorder live as the dragged tab passes over another, so the landing spot is always visible. */
-function onDragOver(event: DragEvent, overId: string) {
-  if (!dragId.value) return;
-  event.preventDefault();
-  if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
-  if (overId !== dragId.value) order.value = moveSessionId(tabIds.value, dragId.value, overId);
-}
-
-function onDrop(event: DragEvent) {
-  event.preventDefault();
-  dropped = true;
-  persistOrder(tabIds.value);
-}
-
-function onDragEnd() {
-  if (dragId.value && !dropped) order.value = beforeDrag;
-  dragId.value = null;
-}
-
-/** Alt+Left / Alt+Right move the focused tab, for keyboard users. */
-function onTabKeydown(event: KeyboardEvent, id: string) {
-  if (!event.altKey || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
-  event.preventDefault();
-  const ids = tabIds.value;
-  const to = ids.indexOf(id) + (event.key === "ArrowLeft" ? -1 : 1);
-  if (to < 0 || to >= ids.length) return;
-  persistOrder(moveSessionToIndex(ids, id, to));
-  requestAnimationFrame(() =>
-    (document.querySelector(`[data-testid="agent-session-tab"][data-id="${CSS.escape(id)}"]`) as HTMLElement | null)?.focus(),
-  );
-}
-
-defineExpose({ expand, minimize, close: closePanel });
+defineExpose({ expand, minimize, close: minimize });
 </script>
 
 <template>
-  <div data-testid="agent-floating-host" class="pointer-events-none absolute inset-0 z-40">
-    <div
-      v-if="mounted"
-      v-show="expanded"
-      data-testid="agent-floating-panel"
-      class="border-default bg-background pointer-events-auto absolute right-4 bottom-14 flex h-[min(40rem,calc(100vh-5rem))] w-[24rem] flex-col overflow-hidden rounded-xl border shadow-lg"
+  <div ref="host" data-testid="agent-floating-host" class="pointer-events-none absolute inset-0 z-40 overflow-hidden">
+    <Transition
+      enter-active-class="transition duration-150 ease-out"
+      enter-from-class="scale-90 opacity-0"
+      leave-active-class="transition duration-100 ease-in"
+      leave-to-class="scale-90 opacity-0"
     >
-      <AgentPanel
-        class="min-h-0 flex-1"
-        :project-id="projectId"
-        layout="floating"
-        @minimize="minimize"
-        @close="closePanel"
-      />
-    </div>
-
-    <div
-      class="pointer-events-auto absolute inset-x-0 bottom-0 flex h-10 items-stretch gap-1.5 px-4 pb-1"
-      data-testid="agent-session-bar"
-      role="tablist"
-      aria-label="Agent sessions"
-    >
-      <div class="flex min-w-0 flex-1 items-center justify-end gap-1.5 overflow-x-auto">
-        <UButton
-          v-for="tab in tabs"
-          :key="tab.id"
-          color="neutral"
-          :variant="tab.active ? 'outline' : 'ghost'"
-          role="tab"
-          draggable="true"
-          data-testid="agent-session-tab"
-          :data-id="tab.id"
-          :data-status="tab.status"
-          :aria-selected="tab.active"
-          :aria-current="tab.active ? 'page' : undefined"
-          :aria-label="`${readableTitle(tab.title)}, ${STATUS[tab.status].label}`"
-          :title="`${readableTitle(tab.title)}: ${STATUS[tab.status].label}. Drag, or Alt+←/→, to reorder`"
-          :class="
-            cn(
-              'group relative flex h-7 max-w-48 shrink-0 items-center gap-1 rounded-full py-0 pl-1.5 pr-1.5 text-left text-xs font-normal transition-all active:translate-y-px',
-              // Close control is absolutely positioned so it does not reserve width when hidden.
-              'hover:pr-6 focus-within:pr-6',
-              tab.active
-                ? 'bg-elevated text-highlighted font-medium'
-                : 'text-muted hover:bg-elevated hover:text-highlighted',
-              dragId === tab.id && 'opacity-60',
-            )
-          "
-          @click="openTab(tab.id)"
-          @dragstart="onDragStart($event, tab.id)"
-          @dragover="onDragOver($event, tab.id)"
-          @drop="onDrop"
-          @dragend="onDragEnd"
-          @keydown="onTabKeydown($event, tab.id)"
-        >
-          <UIcon
-            v-if="STATUS[tab.status].icon"
-            :name="STATUS[tab.status].icon!"
-            data-testid="agent-tab-status"
-            :data-state="tab.status"
-            :class="cn('size-3.5 shrink-0', STATUS[tab.status].class)"
-            aria-hidden="true"
-          />
-          <span
-            v-else
-            data-testid="agent-tab-status"
-            :data-state="tab.status"
-            :class="cn('size-1.5 shrink-0 rounded-full', STATUS[tab.status].class)"
-            aria-hidden="true"
-          />
-          <!-- A picked element or selection shows as its tag, like in the chat, not raw markup. -->
-          <ChatTitle class="min-w-0 flex-1" :title="tab.title" />
-          <UButton
-            type="button"
-            color="neutral"
-            variant="ghost"
-            size="xs"
-            icon="i-hugeicons-cancel-01"
-            class="text-muted hover:text-error absolute top-1/2 right-0.5 size-5 -translate-y-1/2 justify-center rounded-full p-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"
-            :ui="{ leadingIcon: 'size-3' }"
-            data-testid="agent-tab-delete"
-            :aria-label="`Delete ${tab.title}`"
-            @click="requestDelete($event, tab)"
-          />
-        </UButton>
+      <div
+        v-if="mounted"
+        v-show="expanded"
+        data-testid="agent-floating-panel"
+        :data-edge="position.edge"
+        class="border-default bg-background pointer-events-auto absolute flex flex-col overflow-hidden rounded-xl border shadow-xl"
+        :style="{
+          left: `${panel.x}px`,
+          top: `${panel.y}px`,
+          width: `${panel.width}px`,
+          height: `${panel.height}px`,
+          transformOrigin: panel.origin,
+        }"
+      >
+        <AgentPanel class="min-h-0 flex-1" :project-id="projectId" layout="floating" @minimize="minimize" @close="minimize" />
       </div>
-      <UButton
-        type="button"
-        color="neutral"
-        variant="outline"
-        square
-        icon="i-hugeicons-plus-sign"
-        :ui="{ base: 'size-7 justify-center rounded-full', leadingIcon: 'size-3.5' }"
-        class="shrink-0 self-center"
-        data-testid="agent-new-tab"
-        aria-label="New agent session"
-        @click="newTab"
-      />
-    </div>
+    </Transition>
 
-    <UModal
-      :open="pendingDelete !== null"
-      title="Delete this chat?"
-      :description="`“${pendingDelete?.title ?? ''}” and its messages will be removed. Changes your assistant made to your site stay.`"
-      :close="false"
-      :ui="{ content: 'pointer-events-auto' }"
-      @update:open="(o) => !o && (pendingDelete = null)"
+    <button
+      type="button"
+      data-testid="agent-fab"
+      :data-edge="position.edge"
+      :data-status="status"
+      :aria-expanded="expanded"
+      :aria-label="expanded ? 'Hide assistant' : status === 'running' ? 'Open assistant, working' : status === 'paused' ? 'Open assistant, queue paused' : 'Open assistant'"
+      title="Assistant — drag to move it to another edge"
+      :class="cn(
+        'pointer-events-auto absolute flex touch-none items-center justify-center rounded-full ring-1 select-none',
+        'bg-default text-muted ring-accented shadow-sm hover:bg-elevated hover:text-highlighted focus-visible:outline-primary focus-visible:outline-2 focus-visible:outline-offset-2',
+        drag ? 'cursor-grabbing scale-105' : 'cursor-grab transition-[left,top,transform] duration-200 ease-out hover:scale-105 active:scale-95',
+      )"
+      :style="{ left: `${fab.x}px`, top: `${fab.y}px`, width: `${FAB_SIZE}px`, height: `${FAB_SIZE}px` }"
+      @pointerdown="onPointerDown"
+      @pointermove="onPointerMove"
+      @pointerup="onPointerUp"
+      @pointercancel="onPointerCancel"
+      @keydown.enter.prevent="toggle"
+      @keydown.space.prevent="toggle"
+      @keydown="onKeydown"
     >
-      <template #footer>
-        <div class="flex w-full justify-end gap-2">
-          <UButton color="neutral" variant="outline" label="Cancel" @click="pendingDelete = null" />
-          <UButton color="error" label="Delete chat" data-testid="agent-tab-delete-confirm" @click="confirmDelete" />
-        </div>
-      </template>
-    </UModal>
+      <UIcon :name="expanded ? 'i-hugeicons-arrow-down-01' : 'i-hugeicons-chat-bot'" class="size-3.5" aria-hidden="true" />
+      <span
+        v-if="!expanded && status !== 'idle'"
+        data-testid="agent-fab-status"
+        :class="cn('ring-background absolute -top-0.5 -right-0.5 size-2.5 rounded-full ring-2', status === 'running' ? 'bg-primary animate-pulse' : 'bg-warning')"
+        aria-hidden="true"
+      />
+    </button>
   </div>
 </template>

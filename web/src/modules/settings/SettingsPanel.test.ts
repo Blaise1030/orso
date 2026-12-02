@@ -58,7 +58,7 @@ const doc = (over: Partial<SettingsDoc> = {}): SettingsDoc => {
 };
 const project: Project = { id: "site", name: "Site", port: 4321, devserver: "ready", autoApprove: false, repo: null };
 
-async function setup(api: Record<string, unknown> = {}) {
+async function setup(api: Record<string, unknown> = {}, opts: { view?: "form" | "code" } = {}) {
   h.daemon = createFakeDaemon({ settings: vi.fn(async () => doc()), saveSettings: vi.fn(async () => doc({ hash: "h2" })), ...api });
   setActivePinia(createPinia());
   useProjectsStore().projects = [project];
@@ -73,6 +73,9 @@ async function setup(api: Record<string, unknown> = {}) {
   await router.isReady();
   const w = mount(RouterView, { global: { plugins: [router] } });
   await flushPromises();
+  // The form opens first; most of these tests are about the text editor behind it.
+  const toggle = w.find('[data-testid="settings-mode-code"]');
+  if ((opts.view ?? "code") === "code" && toggle.exists()) { await toggle.trigger("click"); await flushPromises(); }
   const fns = h.daemon.api as unknown as Record<"settings" | "saveSettings", ReturnType<typeof vi.fn>>;
   return { w, router, fns };
 }
@@ -85,6 +88,20 @@ const shown = (w: Wrapper) => parse((el(w, "settings-input").element as HTMLText
 beforeEach(() => { vi.clearAllMocks(); });
 
 describe("SettingsPanel", () => {
+  it("opens on a form generated from the schema, and edits go into the text", async () => {
+    const { w } = await setup({}, { view: "form" });
+    expect(w.find('[data-testid="settings-form"]').exists()).toBe(true);
+    const root = el(w, "setting-root").get("input");
+    expect((root.element as HTMLInputElement).value).toBe("apps/web");
+    await root.setValue("site");
+    await el(w, "setting-add-content").trigger("click");
+    await flushPromises();
+    const store = useSettingsStore();
+    expect(store.text).toContain("root: site");
+    expect(store.text).toContain("content: []");
+    expect(store.dirty).toBe(true);
+  });
+
   it("shows the settings file's text and name", async () => {
     const { w } = await setup();
     expect(shown(w)).toEqual({ root: "apps/web" });

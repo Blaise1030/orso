@@ -875,7 +875,6 @@ defineExpose({ insert, insertReference, send: sendWithPageContext, startNew, bus
       :data-tauri-drag-region="macDesktop && layout !== 'floating' ? 'deep' : undefined"
     >
       <ChatHistory
-        v-if="layout !== 'floating'"
         v-model:open="historyOpen"
         :chats="chats"
         :active-id="activeId"
@@ -902,7 +901,6 @@ defineExpose({ insert, insertReference, send: sendWithPageContext, startNew, bus
         @click="changes.endSyncChat(projectId, activeSyncSessionId, activeId ?? undefined)"
       />
       <UButton
-        v-if="layout !== 'floating'"
         color="neutral"
         variant="ghost"
         size="sm"
@@ -920,15 +918,6 @@ defineExpose({ insert, insertReference, send: sendWithPageContext, startNew, bus
           aria-label="Minimize agent"
           data-testid="agent-minimize"
           @click="emit('minimize')"
-        />
-        <UButton
-          color="neutral"
-          variant="ghost"
-          size="sm"
-          icon="i-hugeicons-cancel-01"
-          aria-label="Close agent"
-          data-testid="agent-close"
-          @click="emit('close')"
         />
       </template>
     </div>
@@ -1191,7 +1180,7 @@ defineExpose({ insert, insertReference, send: sendWithPageContext, startNew, bus
       v-model:open="showStartChange"
       :project-id="projectId"
       heading="Start a task first"
-      description="The live site can't be edited directly. Name this task to continue with your prompt."
+      notice="You're on the live site, which can't be edited directly. Name this task to continue with your prompt."
       @created="onChangeCreated"
     />
   </div>

@@ -68,6 +68,8 @@ async function mountAt(path: string) {
 }
 
 beforeEach(() => {
+  // These cover the docked chat; floating is the default.
+  localStorage.setItem("orso.chat.panelLayout", "sidebar");
   h.toastError.mockClear();
   h.openChat.mockClear();
 });

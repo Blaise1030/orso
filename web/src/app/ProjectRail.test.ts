@@ -103,12 +103,22 @@ it("starts with what you're working on, then the tabs", async () => {
   expect(w.find('[data-testid="project-rail-forward"]').exists()).toBe(false);
 });
 
-it("leaves the Review and History tabs out", async () => {
+it("keeps Review out of the edit tabs, in a Review | Build switch with its count", async () => {
   const { w } = await setup("/p/site/preview", 2);
   expect(order(w)).toEqual(["preview", "content", "design", "code", "settings"]);
   expect(w.find('[data-testid="workspace-tab-review"]').exists()).toBe(false);
   expect(w.find('[data-testid="workspace-tab-history"]').exists()).toBe(false);
-  expect(w.find('[data-testid="review-badge"]').exists()).toBe(false);
+  expect(w.get('[data-testid="mode-switch"]').text()).toMatch(/Review\s*2\s*Build/);
+  expect(w.get('[data-testid="place-build"]').attributes("aria-current")).toBe("page");
+});
+
+it("in Review hides the task picker and edit tabs, and Build goes back to the last tab", async () => {
+  const { w, router } = await setup("/p/site/content", 2);
+  await router.push("/p/site/review"); await flushPromises();
+  expect(w.get('[data-testid="place-review"]').attributes("aria-current")).toBe("page");
+  expect(w.find('[data-testid="project-rail-start"]').exists()).toBe(false);
+  expect(order(w)).toEqual([]);
+  expect(w.get('[data-testid="place-build"]').attributes("href")).toBe("/p/site/content");
 });
 
 it("reloads the review inbox when the project changes", async () => {

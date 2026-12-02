@@ -227,6 +227,18 @@ describe("ChangesBranchPicker", () => {
       );
     }
 
+    it("shows every task's status: not shared, or its review state", async () => {
+      const { wrapper } = mountWithChanges();
+      await openMenu(wrapper);
+      const state = (branch: string) =>
+        document.body.querySelector<HTMLElement>(`[data-testid="change-item"][data-branch="${branch}"] [data-testid="change-pr-state"]`);
+      expect(state("content/lw")?.textContent?.trim()).toBe("Not shared");
+      expect(state("content/lw")?.dataset.state).toBe("unshared");
+      expect(state("content/draft")?.textContent?.trim()).toBe("Draft");
+      expect(document.body.querySelector('[data-testid="live-site"] [data-testid="change-pr-state"]')).toBeNull();
+      wrapper.unmount();
+    });
+
     it("offers delete on change rows only, not on Live site", async () => {
       const { wrapper } = mountWithChanges();
       await openMenu(wrapper);

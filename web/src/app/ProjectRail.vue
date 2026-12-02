@@ -6,6 +6,7 @@ import UButton from "@nuxt/ui/components/Button.vue";
 import USeparator from "@nuxt/ui/components/Separator.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import { cn } from "@/lib/utils";
+import SegmentedControl, { type Segment } from "@/components/ui/SegmentedControl.vue";
 import { HIDDEN_TABS, loadTabOrder, saveTabOrder, tabOrderChanged } from "@/lib/tabOrder";
 import { useInbox } from "@/modules/review/queries";
 import { projectPath, projectTabFromRoute, type ProjectTab } from "@/router";
@@ -15,6 +16,14 @@ const route = useRoute();
 // The Review badge counts changes waiting on you; the shared inbox query keeps it fresh.
 const review = useInbox(() => props.projectId);
 const active = computed(() => projectTabFromRoute(route.name));
+/**
+ * Reviews is its own place, not one of the editing tabs: reviewing other people's tasks has
+ * nothing to do with the task you are working on, so the task picker and edit tabs step aside.
+ */
+const reviewing = computed(() => active.value === "review");
+/** Where Build returns to: the last editing tab, else the first in the viewer's order. */
+const lastBuildTab = ref<ProjectTab | null>(null);
+watch(active, tab => { if (tab !== "review") lastBuildTab.value = tab; }, { immediate: true });
 
 /** `icon` is an Iconify Lucide name. */
 const defaultTabs: { id: ProjectTab; label: string; icon: string }[] = [
@@ -38,6 +47,19 @@ const byId = new Map(defaultTabs.map((t) => [t.id, t]));
 const tabs = computed(() =>
   order.value.filter((id) => !HIDDEN_TABS.has(id)).map((id) => byId.get(id)!),
 );
+const buildTab = computed(() => lastBuildTab.value ?? tabs.value[0]?.id ?? "preview");
+const modes = computed<Segment<"review" | "build">[]>(() => [
+  {
+    value: "review",
+    label: "Review",
+    icon: "i-hugeicons-task-done-01",
+    to: projectPath(props.projectId, "review"),
+    badge: review.waitingCount,
+    ariaLabel: review.waitingCount > 0 ? `Review, ${review.waitingCount} waiting for you` : undefined,
+    testid: "place-review",
+  },
+  { value: "build", label: "Build", icon: "i-hugeicons-wrench-01", to: projectPath(props.projectId, buildTab.value), testid: "place-build" },
+]);
 
 function move(id: ProjectTab, to: number) {
   const ids = tabs.value.map((t) => t.id);
@@ -87,12 +109,11 @@ function onKeyMove(event: KeyboardEvent, id: ProjectTab, delta: number) {
 
 
 /** The selected tab grows to show its label; the width animates so neighbouring tabs slide over. */
-function tabUi(tab: (typeof defaultTabs)[number], isActive: boolean) {
+function tabUi(isActive: boolean) {
   return {
     base: cn(
       "h-7 justify-center rounded-md transition-all duration-200 ease-out motion-reduce:transition-none",
       isActive ? "gap-1.5 px-2 py-0" : "size-7 gap-0 p-0",
-      tab.id === "review" && "relative",
     ),
     leadingIcon: "size-4",
   };
@@ -110,6 +131,11 @@ const tooltipContent = { side: "bottom" } as const;
       data-testid="project-rail"
     >
       <div class="flex min-w-0 items-center gap-0.5">
+      <!-- Two modes: Review (other people's tasks) and Build (your task and the edit tabs). -->
+      <SegmentedControl :items="modes" :model-value="reviewing ? 'review' : 'build'" label="Mode" data-testid="mode-switch" />
+
+      <template v-if="!reviewing">
+      <USeparator orientation="vertical" class="mx-1 h-4" decorative />
       <!-- What you are working on: the task (change) picker. -->
       <div class="flex min-w-0 items-center gap-1.5" data-testid="project-rail-start">
         <slot name="start" />
@@ -146,7 +172,7 @@ const tooltipContent = { side: "bottom" } as const;
           :aria-label="tab.label"
           :aria-current="active === tab.id ? 'page' : undefined"
           :data-testid="`workspace-tab-${tab.id}`"
-          :ui="tabUi(tab, active === tab.id)"
+          :ui="tabUi(active === tab.id)"
           aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
           draggable="false"
           @keydown.left="onKeyMove($event, tab.id, -1)"
@@ -161,19 +187,14 @@ const tooltipContent = { side: "bottom" } as const;
             data-testid="rail-tab-label"
             :data-tab="tab.id"
           >{{ tab.label }}</span>
-          <!-- Review counts the changes waiting on you. -->
-          <span
-            v-if="tab.id === 'review' && review.waitingCount > 0"
-            class="bg-primary text-inverted absolute -top-0.5 -right-0.5 flex min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-4 font-medium"
-            data-testid="review-badge"
-          >{{ review.waitingCount }}</span>
         </UButton>
       </UTooltip>
       </div>
+      </template>
       </div>
 
       <div class="ml-1 flex shrink-0 items-center gap-1.5" data-testid="project-rail-footer">
-        <slot name="footer" />
+        <slot name="footer" :reviewing="reviewing" />
       </div>
     </nav>
   </TooltipProvider>

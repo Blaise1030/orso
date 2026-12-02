@@ -4,7 +4,6 @@ import type { SplitterItem } from "@nuxt/ui";
 import UButton from "@nuxt/ui/components/Button.vue";
 import USplitter from "@nuxt/ui/components/Splitter.vue";
 import { isMacDesktop } from "@/lib/desktop";
-import { cn } from "@/lib/utils";
 
 const emit = defineEmits<{ chatOpen: [open: boolean] }>();
 
@@ -14,10 +13,8 @@ const props = withDefaults(
     /** The chat floats over the page, so its column collapses (but stays mounted). */
     chatDetached?: boolean;
     hideTopBar?: boolean;
-    /** Inset the page by the floating session bar (h-10) so the bar can sit on the window edge. */
-    floatingAgentChrome?: boolean;
   }>(),
-  { showChat: true, chatDetached: false, floatingAgentChrome: false },
+  { showChat: true, chatDetached: false },
 );
 
 // The traffic lights end ~80px from the window's left edge; the rail now sits inside the top
@@ -147,7 +144,7 @@ watch(
               data-testid="workspace-stack"
             >
               <div
-                :class="cn('min-h-0 flex-1 overflow-hidden', props.floatingAgentChrome && 'pb-10')"
+                class="min-h-0 flex-1 overflow-hidden"
                 data-testid="workspace-frame"
               >
                 <slot name="workspace" />

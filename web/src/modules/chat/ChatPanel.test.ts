@@ -1643,17 +1643,16 @@ describe("ChatPanel", () => {
     floating.unmount();
   });
 
-  it("shows a close button instead of new-chat when floating", async () => {
+  it("keeps history and new-chat when floating, with minimize instead of close", async () => {
     const w = mount(ChatPanel, {
       props: { projectId: "p1", active: true, layout: "floating" },
       attachTo: document.body,
     });
     await flushPromises();
-    expect(w.find("[data-testid='chat-new']").exists()).toBe(false);
+    expect(w.find("[data-testid='chat-new']").exists()).toBe(true);
+    expect(w.find("[data-testid='agent-close']").exists()).toBe(false);
     await w.find("[data-testid='agent-minimize']").trigger("click");
     expect(w.emitted("minimize")).toHaveLength(1);
-    await w.find("[data-testid='agent-close']").trigger("click");
-    expect(w.emitted("close")).toHaveLength(1);
   });
 
   it("loads a chat picked from the history", async () => {

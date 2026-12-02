@@ -58,9 +58,10 @@ onMounted(() => {
         EditorView.contentAttributes.of({ "aria-label": props.file, "data-testid": "settings-input" }),
         // Highest precedence, so the app's chrome wins over basicSetup and the color theme.
         Prec.highest(EditorView.theme({
-          "&": { height: "100%", fontSize: "12px", backgroundColor: "transparent !important" },
+          "&": { fontSize: "12px", backgroundColor: "transparent !important" },
           "&.cm-focused": { outline: "none" },
-          ".cm-scroller": { overflow: "auto", fontFamily: "var(--font-mono, ui-monospace, monospace)" },
+          // The panel scrolls vertically; the editor grows with its text and only scrolls long lines sideways.
+          ".cm-scroller": { overflowX: "auto", overflowY: "visible", fontFamily: "var(--font-mono, ui-monospace, monospace)" },
           ".cm-gutters": { backgroundColor: "transparent", border: "none" },
           // basicSetup brings line numbers; only the lint and fold gutters stay.
           ".cm-gutter.cm-lineNumbers": { display: "none !important" },
@@ -87,7 +88,7 @@ defineExpose({ focus: () => view?.focus() });
 </script>
 
 <template>
-  <div ref="host" class="settings-editor h-full min-h-0 w-full overflow-hidden" data-testid="settings-editor" />
+  <div ref="host" class="settings-editor w-full" data-testid="settings-editor" />
 </template>
 
 <style scoped>

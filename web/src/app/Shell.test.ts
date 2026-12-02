@@ -127,16 +127,14 @@ describe("Shell", () => {
     });
   });
 
-  it("reserves space below the workspace for the floating agent bar", async () => {
+  it("lets the workspace run to the window edge: the floating assistant is a button over it", async () => {
     const w = mount(Shell, {
-      props: { hideTopBar: true, floatingAgentChrome: true },
+      props: { hideTopBar: true },
       slots: { workspace: "<div data-testid='ws' class='h-full' />" },
       attachTo: document.body,
     });
     await flushPromises();
-    expect(w.get("[data-testid='workspace-stack']").classes()).not.toContain("pb-10");
-    expect(w.get("[data-testid='workspace-stack']").classes()).not.toContain("pb-10");
-    expect(w.get("[data-testid='workspace-frame']").classes()).toContain("pb-10");
+    expect(w.get("[data-testid='workspace-frame']").classes()).not.toContain("pb-10");
     w.unmount();
   });
 });

@@ -566,11 +566,11 @@ describe("Appearance settings", () => {
       s.find("[data-testid='appearance-panel-layout']").exists(),
     );
     expect(panelSelect).toBeTruthy();
-    panelSelect!.vm.$emit("update:model-value", "floating");
-    await flushPromises();
-    expect(localStorage.getItem("orso.chat.panelLayout")).toBe("floating");
-
     panelSelect!.vm.$emit("update:model-value", "sidebar");
+    await flushPromises();
+    expect(localStorage.getItem("orso.chat.panelLayout")).toBe("sidebar");
+
+    panelSelect!.vm.$emit("update:model-value", "floating");
     await flushPromises();
     expect(localStorage.getItem("orso.chat.panelLayout")).toBeNull();
   });

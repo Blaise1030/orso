@@ -44,7 +44,7 @@ test("task status shows the PR state, checks and deployed preview link", async (
   await openPrMenu(page);
   await expect(page.getByTestId("task-checks")).toHaveText("Checks passing");
   expect(await openedUrl(page, page.getByTestId("preview-deploy-link"))).toBe(
-    "https://content-launch-week.site.pages.dev/",
+    "https://content-launch-week.site.pages.dev",
   );
 
   // An approving review.

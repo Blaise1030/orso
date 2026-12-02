@@ -8,11 +8,23 @@ import { useDaemon } from "@/core/daemon";
 import NewChangeDialog from "@/modules/changes/NewChangeDialog.vue";
 import { useProjectsStore } from "@/modules/projects/store";
 import type { Change } from "@/core/types";
+import SegmentedControl from "@/components/ui/SegmentedControl.vue";
 import SettingsEditor from "./SettingsEditor.vue";
+import SchemaField from "./SchemaField.vue";
+import { orsoSchema } from "./orsoSchema";
+import { editSettingsText } from "./schemaForm";
+import type { JsonPath } from "./settingsLint";
 import { PUBLISH_FIELDS, useSettingsStore } from "./store";
 
 const props = defineProps<{ projectId: string }>();
 const store = useSettingsStore();
+
+/** The form is generated from `orsoSchema`; YAML stays one click away for anything it can't show. */
+const mode = ref<"form" | "code">("form");
+const formValue = computed(() => (store.parsed.ok ? store.parsed.value : null));
+function setSetting(path: JsonPath, value: unknown) {
+  store.setText(editSettingsText(store.text, store.file, path, value));
+}
 const projects = useProjectsStore();
 const showNewChange = ref(false);
 // Saving on the live site asks for a task through the New task dialog (no inline alert); closing it
@@ -65,6 +77,14 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
         <h2 class="text-highlighted truncate px-1 text-sm font-medium" data-testid="settings-file">{{ store.file }}</h2>
         <p class="text-muted truncate text-xs">{{ store.doc.branch }}</p>
         <div class="ml-auto flex shrink-0 items-center gap-2">
+          <SegmentedControl
+            v-model="mode"
+            label="Editor"
+            :items="[
+              { value: 'form', label: 'Form', icon: 'i-hugeicons-left-to-right-list-bullet', testid: 'settings-mode-form' },
+              { value: 'code', label: store.file.endsWith('.json') ? 'JSON' : 'YAML', icon: 'i-hugeicons-source-code', testid: 'settings-mode-code' },
+            ]"
+          />
           <span
             v-if="problemCount"
             class="text-error flex items-center gap-1 text-xs"
@@ -104,7 +124,10 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
           />
         </div>
       </header>
-      <div class="mx-auto flex w-full max-w-3xl shrink-0 flex-col gap-2 px-4 pt-4 empty:hidden">
+      <!-- The whole area scrolls (wheel anywhere, scrollbar at the edge); only the centred column holds content. -->
+      <div class="relative min-h-0 flex-1">
+      <div class="h-full overflow-y-auto" data-testid="settings-scroll">
+      <div class="mx-auto flex w-full max-w-2xl flex-col gap-2 px-4 pt-4 empty:hidden">
           <p v-if="store.error" role="alert" class="text-error text-sm" data-testid="settings-error">{{ store.error }}</p>
           <UAlert
             v-if="fileErrors"
@@ -147,8 +170,29 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
             Dev server: {{ devserver }}<template v-if="devserver === 'crashed' && message"> — {{ message }}</template>
           </p>
       </div>
-      <div class="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col px-4 pt-4 pb-4">
-        <div class="border-default bg-default min-h-0 flex-1 overflow-hidden rounded-md border" data-testid="settings-frame">
+      <div class="mx-auto w-full max-w-2xl px-4 pt-2 pb-8">
+        <template v-if="mode === 'form'">
+          <SchemaField
+            v-if="formValue && typeof formValue === 'object' && !Array.isArray(formValue)"
+            :schema="orsoSchema"
+            :value="formValue"
+            :path="[]"
+            :problems="problems"
+            :disabled="store.saving"
+            data-testid="settings-form"
+            @set="setSetting"
+          />
+          <UAlert
+            v-else
+            role="alert"
+            color="error"
+            variant="subtle"
+            icon="i-hugeicons-alert-circle"
+            :description="`${store.file} can't be read as settings. Fix it in the ${store.file.endsWith('.json') ? 'JSON' : 'YAML'} view first.`"
+            data-testid="settings-form-unreadable"
+          />
+        </template>
+        <div v-else data-testid="settings-frame">
           <SettingsEditor
             :model-value="store.text"
             :file="store.file"
@@ -158,7 +202,10 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
           />
         </div>
       </div>
-      <NewChangeDialog v-model:open="showNewChange" :project-id="props.projectId" :heading="store.needsChange ? 'Create a task to save' : undefined" :description="store.needsChange ? 'The live site can\'t be edited directly. Your settings edits are kept and saved on the new task.' : undefined" @created="resume" />
+      </div>
+      <div class="from-sidebar pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-linear-to-t to-transparent" aria-hidden="true" />
+      </div>
+      <NewChangeDialog v-model:open="showNewChange" :project-id="props.projectId" :heading="store.needsChange ? 'Create a task to save' : undefined" :notice="store.needsChange ? 'You\'re on the live site, which can\'t be edited directly. Your settings edits are kept and saved on the new task.' : undefined" @created="resume" />
     </template>
     <p v-else-if="store.loading" class="text-muted p-4 text-sm">Loading settings…</p>
     <p v-else-if="store.error" role="alert" class="text-error p-4 text-sm" data-testid="settings-error">{{ store.error }}</p>

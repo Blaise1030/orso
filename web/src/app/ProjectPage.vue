@@ -115,8 +115,7 @@ watch(
     ref="shell"
     :class="changes.active ? 'shell-in-task' : undefined"
     :show-chat="sidebarChat"
-    :floating-agent-chrome="!!(project && !needsSetup && panelLayout.floating.value)"
-    hide-top-bar
+        hide-top-bar
     @chat-open="dockedChatOpen = $event"
   >
     <template #rail>
@@ -136,8 +135,9 @@ watch(
             />
           </div>
         </template>
-        <template #footer>
-          <TaskActions :project-id="project.id" :repo="project.repo ?? null" />
+        <template #footer="{ reviewing }">
+          <!-- Reviewing keeps only app settings: task controls and the chat belong to your own work. -->
+          <TaskActions v-if="!reviewing" :project-id="project.id" :repo="project.repo ?? null" />
           <UTooltip text="Settings" :content="{ side: 'bottom' }">
             <UButton
               color="neutral"
@@ -150,7 +150,7 @@ watch(
               :ui="{ base: 'size-7 justify-center rounded-md', leadingIcon: 'size-4' }"
             />
           </UTooltip>
-          <UTooltip v-if="sidebarChat" :text="dockedChatOpen ? 'Hide chat' : 'Show chat'" :content="{ side: 'bottom' }">
+          <UTooltip v-if="sidebarChat && !reviewing" :text="dockedChatOpen ? 'Hide chat' : 'Show chat'" :content="{ side: 'bottom' }">
             <UButton
               type="button"
               color="neutral"

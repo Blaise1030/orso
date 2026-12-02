@@ -129,7 +129,8 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
       description: `${c.branch}${c.lastEdited != null ? ` · ${formatEdited(c.lastEdited)}` : ""}`,
       slot: "change",
       checked: c.branch === store.active?.branch,
-      prState: c.prState ?? undefined,
+      // The active task's status is polled for the header; use it so the two never disagree.
+      prState: (c.branch === store.active?.branch && store.status ? store.status.state : c.prState) ?? undefined,
       branch: c.branch,
       disabled: busy,
       "data-testid": "change-item",

@@ -97,10 +97,8 @@ describe("Workspace", () => {
     floatingLayout.value = true;
     await flushPromises();
     expect(root().classes()).toContain("px-2");
-    expect(root().classes()).toContain("pb-1");
-    expect(root().classes()).not.toContain("pb-2");
-    expect(root().classes()).not.toContain("pb-10");
-    expect(root().classes()).not.toContain("pb-10");
+    // The bottom gutter matches the sides, so the card floats evenly inside the window.
+    expect(root().classes()).toContain("pb-2");
 
     floatingLayout.value = false;
     await flushPromises();

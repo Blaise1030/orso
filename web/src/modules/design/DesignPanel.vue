@@ -148,7 +148,7 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload));
           </div>
         </div>
       </div>
-      <NewChangeDialog v-model:open="showNewChange" :project-id="props.projectId" :heading="store.needsChange ? 'Create a task to save' : undefined" :description="store.needsChange ? 'The live site can\'t be edited directly. Your design edits are kept and saved on the new task.' : undefined" @created="resume" />
+      <NewChangeDialog v-model:open="showNewChange" :project-id="props.projectId" :heading="store.needsChange ? 'Create a task to save' : undefined" :notice="store.needsChange ? 'You\'re on the live site, which can\'t be edited directly. Your design edits are kept and saved on the new task.' : undefined" @created="resume" />
     </template>
     <p v-else-if="store.loading" class="text-muted flex items-center gap-2 p-4 text-sm">
       <UIcon name="i-hugeicons-loading-03" class="size-4 animate-spin" /> Loading design…

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
 import { toast } from "@/lib/toast";
+import UAlert from "@nuxt/ui/components/Alert.vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UFormField from "@nuxt/ui/components/FormField.vue";
 import UInput from "@nuxt/ui/components/Input.vue";
-import UModal from "@nuxt/ui/components/Modal.vue";
+import USlideover from "@nuxt/ui/components/Slideover.vue";
 import UTextarea from "@nuxt/ui/components/Textarea.vue";
 import { errorMessage } from "@orso/utils";
 import type { Change } from "@/core/types";
@@ -16,6 +17,8 @@ const props = withDefaults(
     projectId: string;
     heading?: string;
     description?: string;
+    /** Why a task is needed (e.g. a save on the live site), shown as a callout above the form. */
+    notice?: string;
   }>(),
   {
     heading: "New task",
@@ -49,10 +52,19 @@ async function submit() {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="heading" :description="description">
+  <USlideover v-model:open="open" side="right" inset :title="heading" :description="description" data-testid="new-change-sheet">
     <template #body>
       <!-- The form holds the actions too, so Enter in the field and the submit button both create. -->
       <form class="grid gap-4" @submit.prevent="submit">
+        <UAlert
+          v-if="notice"
+          role="status"
+          color="neutral"
+          variant="outline"
+          icon="i-hugeicons-square-lock-02"
+          :description="notice"
+          data-testid="new-change-notice"
+        />
         <UFormField label="Title" name="title" required>
           <UInput
             v-model="title"
@@ -92,5 +104,5 @@ async function submit() {
         </div>
       </form>
     </template>
-  </UModal>
+  </USlideover>
 </template>

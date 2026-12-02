@@ -14,7 +14,11 @@ export const test = base.extend<{ orso: orsoEnv; templateProject: TemplateProjec
   // check in front of the app. Start as a user who already moved past it; the check itself is
   // covered by the web unit tests.
   context: async ({ context }, use) => {
-    await context.addInitScript(() => localStorage.setItem("cms:setup-dismissed", "1"));
+    await context.addInitScript(() => {
+      localStorage.setItem("cms:setup-dismissed", "1");
+      // The chat specs drive the docked chat; the floating button is covered by the web unit tests.
+      localStorage.setItem("orso.chat.panelLayout", "sidebar");
+    });
     await use(context);
   },
   orso: async ({}, use) => {
@@ -66,24 +70,31 @@ export async function expectShared(page: Page) {
 }
 
 /**
- * Click a menu item that opens an outside link in a new window and return that window's address.
- * Outside sites are answered locally so specs never reach the network.
+ * Click a menu item that opens an outside link in a new window and return the address it asked
+ * for. `window.open` is recorded instead of followed, so specs never reach the network.
  */
 export async function openedUrl(page: Page, item: Locator): Promise<string> {
-  const local = (host: string) =>
-    host === "127.0.0.1" || host === "localhost" || host.endsWith(".localhost") || host === "[::1]";
-  const outside = (url: URL) => !local(url.hostname);
-  const answer = (route: import("@playwright/test").Route) => route.fulfill({ body: "" });
-  await page.context().route(outside, answer);
-  try {
-    const [popup] = await Promise.all([page.waitForEvent("popup"), item.click()]);
-    await popup.waitForLoadState();
-    const url = popup.url();
-    await popup.close();
-    return url;
-  } finally {
-    await page.context().unroute(outside, answer);
-  }
+  await page.evaluate(() => {
+    const w = window as unknown as { __opened: string[] };
+    w.__opened = [];
+    window.open = ((url?: string | URL) => {
+      w.__opened.push(String(url));
+      return null;
+    }) as typeof window.open;
+  });
+  // A status refresh can re-render the header and close the menu; reopen it and try again.
+  await expect(async () => {
+    if (!(await item.isVisible())) await page.getByTestId("task-status").click();
+    await item.click({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  let url = "";
+  await expect
+    .poll(async () => {
+      url = await page.evaluate(() => (window as unknown as { __opened: string[] }).__opened[0] ?? "");
+      return url;
+    })
+    .not.toBe("");
+  return url;
 }
 
 export { expect };
