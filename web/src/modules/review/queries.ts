@@ -153,7 +153,7 @@ export function useChange(projectId: () => string, number: () => number) {
       const err = e as { status?: number; reason?: string };
       if (err.status === 409 && err.reason === "head_moved") {
         await client.invalidateQueries({ queryKey: reviewKeys.change(id, detail.number) });
-        decideError.value = "This change was updated since you opened it";
+        decideError.value = "This task was updated since you opened it";
         return "head_moved";
       }
       decideError.value = errorMessage(e);

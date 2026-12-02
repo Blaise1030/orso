@@ -561,7 +561,8 @@ pub async fn rename_entry(
     let (id, slug) = (request.id.as_str(), request.slug.as_str());
     guard_lifecycle(&c, "renamed")?;
     if c.subfolders {
-        let safe = |part: &str| !part.is_empty() && part != "." && part != ".." && !part.contains('\\');
+        let safe =
+            |part: &str| !part.is_empty() && part != "." && part != ".." && !part.contains('\\');
         if id.is_empty() || id.split('/').any(|part| !safe(part)) {
             return Err(m::invalid_slug("invalid entry id"));
         }

@@ -154,10 +154,14 @@ describe("AppSettingsPage", () => {
     expect(canvas.classes()).not.toContain("pb-2");
   });
 
-  it("adds room for the traffic lights on the macOS desktop", async () => {
+  it("has a header with a back button, clear of the macOS traffic lights", async () => {
     document.documentElement.dataset.desktop = "macos";
     const { w } = await mountPage();
-    expect(w.get("[data-testid='app-settings-nav']").classes()).toContain("pt-11");
+    const header = w.get("[data-testid='app-settings-header']");
+    expect(header.classes()).toContain("h-10");
+    expect(header.classes()).toContain("pl-24");
+    expect(header.find("[data-testid='app-settings-back']").exists()).toBe(true);
+    expect(w.get("[data-testid='app-settings-nav']").classes()).not.toContain("pt-11");
   });
 
   it("defaults to the Assistant section with its nav row active", async () => {
@@ -280,11 +284,10 @@ describe("Project rail", () => {
     return w;
   }
 
-  it("shows the rail of the project Settings was opened from", async () => {
+  it("has no project header, even when opened from a project", async () => {
     const w = await openFrom("/p/my%20site/content/blog");
-    expect(w.get("[data-testid='workspace-tab-code']").attributes("href")).toBe("/p/my%20site/code");
-    expect(w.find("[data-testid='project-rail-app-settings']").exists()).toBe(false);
-    expect(w.get("[data-testid='app-settings-top-bar']").classes()).toContain("px-3");
+    expect(w.find("[data-testid='project-rail']").exists()).toBe(false);
+    expect(w.find("[data-testid='app-settings-top-bar']").exists()).toBe(false);
   });
 
   it("has no rail when opened from the projects list", async () => {
@@ -563,11 +566,11 @@ describe("Appearance settings", () => {
       s.find("[data-testid='appearance-panel-layout']").exists(),
     );
     expect(panelSelect).toBeTruthy();
-    panelSelect!.vm.$emit("update:model-value", "floating");
-    await flushPromises();
-    expect(localStorage.getItem("orso.chat.panelLayout")).toBe("floating");
-
     panelSelect!.vm.$emit("update:model-value", "sidebar");
+    await flushPromises();
+    expect(localStorage.getItem("orso.chat.panelLayout")).toBe("sidebar");
+
+    panelSelect!.vm.$emit("update:model-value", "floating");
     await flushPromises();
     expect(localStorage.getItem("orso.chat.panelLayout")).toBeNull();
   });

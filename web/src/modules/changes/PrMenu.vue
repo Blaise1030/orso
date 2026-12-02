@@ -107,7 +107,7 @@ const items = computed<DropdownMenuItem[][]>(() => {
   if (status.value?.state === "draft") {
     groups.push([
       {
-        label: store.markingReady ? "Asking…" : "Ask for a greenlight",
+        label: store.markingReady ? "Asking…" : "Ask for review",
         icon: "i-hugeicons-checkmark-circle-02",
         disabled: store.markingReady,
         "data-testid": "ready-for-review",
@@ -197,7 +197,7 @@ const items = computed<DropdownMenuItem[][]>(() => {
         size="sm"
         icon="i-hugeicons-checkmark-circle-02"
         class="justify-start"
-        :label="store.markingReady ? 'Asking…' : 'Ask for a greenlight'"
+        :label="store.markingReady ? 'Asking…' : 'Ask for review'"
         :disabled="store.markingReady"
         data-testid="ready-for-review"
         @click="onReady"

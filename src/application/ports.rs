@@ -14,7 +14,9 @@ pub trait GitPort: Send + Sync {
     fn changed_paths<'a>(
         &'a self,
         dir: &'a Path,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Vec<String>, ApiError>> + Send + 'a>>;
+    ) -> std::pin::Pin<
+        Box<dyn std::future::Future<Output = Result<Vec<String>, ApiError>> + Send + 'a>,
+    >;
 
     fn head<'a>(
         &'a self,

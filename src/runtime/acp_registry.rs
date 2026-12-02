@@ -67,7 +67,9 @@ impl AcpRegistry {
     }
 
     fn cache_path(&self) -> PathBuf {
-        self.runtime_dir.join("acp-registry").join("index-cache.json")
+        self.runtime_dir
+            .join("acp-registry")
+            .join("index-cache.json")
     }
 
     pub fn list_cached_or_fetch(&self) -> Result<Vec<RegistryAgent>, ApiError> {
@@ -83,7 +85,11 @@ impl AcpRegistry {
             .collect())
     }
 
-    pub fn install(&self, agent_id: &str, accept_license: bool) -> Result<InstalledAgent, ApiError> {
+    pub fn install(
+        &self,
+        agent_id: &str,
+        accept_license: bool,
+    ) -> Result<InstalledAgent, ApiError> {
         let raw = self.load_index_json()?;
         let entry = find_raw_agent(&raw, agent_id)
             .ok_or_else(|| ApiError::badreq(format!("unknown registry agent {agent_id}")))?;
@@ -142,9 +148,8 @@ impl AcpRegistry {
                 .join("acp-registry")
                 .join(id_seg)
                 .join(ver_seg);
-            fs::create_dir_all(&dest).map_err(|e| {
-                ApiError::io(format!("could not create {}: {e}", dest.display()))
-            })?;
+            fs::create_dir_all(&dest)
+                .map_err(|e| ApiError::io(format!("could not create {}: {e}", dest.display())))?;
             let manifest = serde_json::json!({
                 "id": agent_id,
                 "version": version,
@@ -152,9 +157,8 @@ impl AcpRegistry {
                 "package": package,
                 "acp": acp,
             });
-            fs::write(dest.join("orso-install.json"), manifest.to_string()).map_err(|e| {
-                ApiError::io(format!("could not write install manifest: {e}"))
-            })?;
+            fs::write(dest.join("orso-install.json"), manifest.to_string())
+                .map_err(|e| ApiError::io(format!("could not write install manifest: {e}")))?;
             return Ok(InstalledAgent {
                 id: agent_id.to_string(),
                 version,
@@ -385,7 +389,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let reg = AcpRegistry::from_index_json_for_test(dir.path(), fixture());
         let err = reg.install("unpinned-bad", true).unwrap_err();
-        assert!(err.message.contains("@latest") || err.message.contains("pin"), "{}", err.message);
+        assert!(
+            err.message.contains("@latest") || err.message.contains("pin"),
+            "{}",
+            err.message
+        );
     }
 
     #[test]
@@ -393,7 +401,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let reg = AcpRegistry::from_index_json_for_test(dir.path(), fixture());
         let installed = reg.install("npx-agent", true).unwrap();
-        assert_eq!(installed.acp, ["npx", "--yes", "@example/npx-agent@1.2.3", "--acp"]);
+        assert_eq!(
+            installed.acp,
+            ["npx", "--yes", "@example/npx-agent@1.2.3", "--acp"]
+        );
         assert!(dir
             .path()
             .join("acp-registry/npx-agent/1.2.3/orso-install.json")

@@ -16,7 +16,7 @@ function updatedSummary(result: ChangesUpdate): string | undefined {
   const parts: string[] = [];
   if (result.mainUpdated) parts.push("your copy of the live site");
   if (result.updated.length) {
-    parts.push(`${plural(result.updated.length, "change")} (${titles(result.updated)})`);
+    parts.push(`${plural(result.updated.length, "task")} (${titles(result.updated)})`);
   }
   return parts.length ? `Updated ${parts.join(" and ")}.` : undefined;
 }
@@ -25,7 +25,7 @@ const DIVERGED =
   "Your copy of the live site has edits that are not on GitHub, so it was left as is. Ask a developer to bring it back in line with GitHub.";
 
 function skippedNote(result: ChangesUpdate): string | undefined {
-  return result.skipped ? "Your current change will update when your assistant finishes." : undefined;
+  return result.skipped ? "Your current task will update when your assistant finishes." : undefined;
 }
 
 export function report(result: ChangesUpdate) {
@@ -50,7 +50,7 @@ export function report(result: ChangesUpdate) {
   }
   toast.success("Up to date with the live site", {
     description: result.updated.length
-      ? `Brought the live site into ${plural(result.updated.length, "change")}.`
+      ? `Brought the live site into ${plural(result.updated.length, "task")}.`
       : "Everything was already up to date.",
   });
 }

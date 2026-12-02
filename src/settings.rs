@@ -1,4 +1,7 @@
-//! Per-project settings from `orso.json` at the repo root.
+//! Per-project settings from `orso.yml` (or the older `orso.json`) at the repo root.
+//!
+//! A project uses `orso.yml` when it exists, else `orso.json`; a new file is written as
+//! `orso.yml`. Both hold the same document: YAML is parsed into the same JSON value.
 //!
 //! The file and every field are optional. Missing fields fall back to the
 //! defaults, empty strings mean "unset", and validation reports per-field
@@ -17,7 +20,71 @@ use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-pub const SETTINGS_FILE: &str = "orso.json";
+/// The settings file a new project gets, and the one read first.
+pub const SETTINGS_YAML: &str = "orso.yml";
+/// The older JSON settings file, still read when there is no `orso.yml`.
+pub const SETTINGS_JSON: &str = "orso.json";
+/// Settings file names in the order they are looked for.
+pub const SETTINGS_FILES: [&str; 2] = [SETTINGS_YAML, SETTINGS_JSON];
+/// The `# yaml-language-server` line that points editors at the schema from a YAML file.
+pub const YAML_SCHEMA_COMMENT: &str = "# yaml-language-server: $schema=./schemas/orso.schema.json";
+
+/// The settings file this project uses: the first of [`SETTINGS_FILES`] that exists, else
+/// [`SETTINGS_YAML`] (where a new file goes).
+pub fn settings_file(project: &Path) -> &'static str {
+    SETTINGS_FILES
+        .into_iter()
+        .find(|name| std::fs::symlink_metadata(project.join(name)).is_ok())
+        .unwrap_or(SETTINGS_YAML)
+}
+
+/// Whether the project has a settings file at all.
+pub fn has_settings_file(project: &Path) -> bool {
+    SETTINGS_FILES
+        .iter()
+        .any(|name| project.join(name).is_file())
+}
+
+fn is_yaml(file: &str) -> bool {
+    file.ends_with(".yml") || file.ends_with(".yaml")
+}
+
+/// Parse a settings file's text as its format (YAML for `.yml`, else JSON). The error is the
+/// message shown for the whole file, e.g. "invalid YAML: …".
+pub fn parse_source(file: &str, text: &str) -> Result<Value, String> {
+    if is_yaml(file) {
+        if text.trim().is_empty() {
+            return Ok(Value::Object(Map::new()));
+        }
+        serde_yaml::from_str::<Value>(text).map_err(|e| format!("invalid YAML: {e}"))
+    } else {
+        serde_json::from_str::<Value>(text).map_err(|e| format!("invalid JSON: {e}"))
+    }
+}
+
+/// A settings document as text in `file`'s format, ending in a newline.
+pub fn render_source(file: &str, value: &Value) -> Result<String, String> {
+    if is_yaml(file) {
+        let body = serde_yaml::to_string(value).map_err(|e| e.to_string())?;
+        Ok(if body.trim() == "{}" {
+            "{}\n".to_string()
+        } else {
+            body
+        })
+    } else {
+        serde_json::to_string_pretty(value)
+            .map(|s| format!("{s}\n"))
+            .map_err(|e| e.to_string())
+    }
+}
+
+/// The project's settings file name and text; `None` when there is none or it can't be read.
+fn read_raw(project: &Path) -> Option<(&'static str, String)> {
+    let file = settings_file(project);
+    std::fs::read_to_string(project.join(file))
+        .ok()
+        .map(|text| (file, text))
+}
 /// Canonical JSON Schema for `orso.json`, shipped in the repo and copied next to a
 /// project's `orso.json` by `orso init` (see [`SCHEMA_REF`]).
 pub const SCHEMA_PATH: &str = "schemas/orso.schema.json";
@@ -98,14 +165,14 @@ fn default_collection_type() -> String {
     "collection".into()
 }
 
-/// One node in `orso.json` `content` (group, collection, or file).
+/// One entry in the settings `content` list: a collection, or a single file.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ContentNode {
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
-    /// `group` | `collection` | `file`. Omitted → `collection`.
+    /// `collection` | `file`. Omitted → `collection`.
     #[serde(
         rename = "type",
         default = "default_collection_type",
@@ -127,8 +194,6 @@ pub struct ContentNode {
     /// Site-path template for Open preview (e.g. `/help/{slug}/`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preview: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub content: Option<Vec<ContentNode>>,
     /// Template string, or `{ template, field }`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub filename: Option<Value>,
@@ -165,19 +230,10 @@ fn is_default_collection_type(t: &str) -> bool {
 /// Back-compat alias for collection/file-shaped nodes.
 pub type ContentCollectionConfig = ContentNode;
 
-/// Editable leaves (collection + file), depth-first.
+/// Editable entries (collections and files), in order. `content` is one flat list: groups
+/// are not supported.
 pub fn flatten_content(nodes: &[ContentNode]) -> Vec<&ContentNode> {
-    let mut out = Vec::new();
-    for n in nodes {
-        if n.node_type == "group" {
-            if let Some(children) = &n.content {
-                out.extend(flatten_content(children));
-            }
-        } else {
-            out.push(n);
-        }
-    }
-    out
+    nodes.iter().collect()
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -449,14 +505,17 @@ fn content_merge_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> bool 
 const CONTENT_KINDS: &[&str] = &[
     "markdown", "mdx", "json", "yaml", "toml", "datagrid", "code", "raw",
 ];
-const CONTENT_NODE_TYPES: &[&str] = &["group", "collection", "file"];
+const CONTENT_NODE_TYPES: &[&str] = &["collection", "file"];
 
 fn components_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> Map<String, Value> {
     let Some(value) = raw.get("components") else {
         return Map::new();
     };
     let Some(obj) = value.as_object() else {
-        errors.insert("components".into(), "must be an object of field definitions".into());
+        errors.insert(
+            "components".into(),
+            "must be an object of field definitions".into(),
+        );
         return Map::new();
     };
     for (name, def) in obj {
@@ -519,10 +578,20 @@ fn parse_content_nodes(
             .get("type")
             .and_then(Value::as_str)
             .unwrap_or("collection");
+        if node_type == "group" || obj.contains_key("content") {
+            errors.insert(
+                "content".into(),
+                format!("{name:?}: groups are not supported; list its collections directly under content"),
+            );
+            return Vec::new();
+        }
         if !CONTENT_NODE_TYPES.contains(&node_type) {
             errors.insert(
                 "content".into(),
-                format!("{name:?} type must be one of {}", CONTENT_NODE_TYPES.join(", ")),
+                format!(
+                    "{name:?} type must be one of {}",
+                    CONTENT_NODE_TYPES.join(", ")
+                ),
             );
             return Vec::new();
         }
@@ -531,49 +600,6 @@ fn parse_content_nodes(
             .and_then(Value::as_str)
             .filter(|s| !s.is_empty())
             .is_some();
-        if node_type == "group" {
-            if has_path {
-                errors.insert(
-                    "content".into(),
-                    format!("{name:?} group must not have a path"),
-                );
-                return Vec::new();
-            }
-            if let Some(fields) = obj.get("fields") {
-                if !fields.is_null() {
-                    errors.insert(
-                        "content".into(),
-                        format!("{name:?} group must not have fields"),
-                    );
-                    return Vec::new();
-                }
-            }
-            let children = match obj.get("content") {
-                None => Vec::new(),
-                Some(Value::Array(arr)) => parse_content_nodes(arr, names, components, errors),
-                Some(_) => {
-                    errors.insert(
-                        "content".into(),
-                        format!("{name:?} group content must be an array"),
-                    );
-                    return Vec::new();
-                }
-            };
-            if errors.contains_key("content") {
-                return Vec::new();
-            }
-            match serde_json::from_value::<ContentNode>(Value::Object(obj.clone())) {
-                Ok(mut cfg) => {
-                    cfg.content = Some(children);
-                    out.push(cfg);
-                }
-                Err(e) => {
-                    errors.insert("content".into(), format!("{name:?}: {e}"));
-                    return Vec::new();
-                }
-            }
-            continue;
-        }
         if !has_path {
             errors.insert("content".into(), format!("{name:?} needs a path"));
             return Vec::new();
@@ -626,9 +652,10 @@ fn node_extras(
         Some(_) => return Err(format!("{name:?} format must be a string")),
     };
     let effective = if let Some(format) = format {
-        Some(crate::content::shape::kind_for_format(format, kind).map_err(|message| {
-            format!("{name:?} {message}")
-        })?)
+        Some(
+            crate::content::shape::kind_for_format(format, kind)
+                .map_err(|message| format!("{name:?} {message}"))?,
+        )
     } else {
         kind.map(str::to_string)
     };
@@ -687,9 +714,7 @@ fn node_extras(
         None => {}
         Some(Value::String(value))
             if !value.is_empty() && !value.contains('\n') && !value.contains("..") => {}
-        Some(_) => return Err(format!(
-            "{name:?} preview must be a site path template"
-        )),
+        Some(_) => return Err(format!("{name:?} preview must be a site path template")),
     }
     let _ = node_type;
     Ok(())
@@ -729,13 +754,11 @@ fn validate_fields_array(
         }
         if let Some(comp) = f.get("component").and_then(Value::as_str) {
             if stack.iter().any(|s| s == comp) {
-                return Err(format!(
-                    "{owner:?}: component cycle involving {comp:?}"
-                ));
+                return Err(format!("{owner:?}: component cycle involving {comp:?}"));
             }
-            let def = components.get(comp).ok_or_else(|| {
-                format!("{owner:?}: unknown component {comp:?}")
-            })?;
+            let def = components
+                .get(comp)
+                .ok_or_else(|| format!("{owner:?}: unknown component {comp:?}"))?;
             let Some(def_obj) = def.as_object() else {
                 return Err(format!("component {comp:?} must be an object"));
             };
@@ -753,7 +776,12 @@ fn validate_fields_array(
                 let Some(block) = block.as_object() else {
                     return Err(format!("{owner:?} blocks must be objects"));
                 };
-                if block.get("name").and_then(Value::as_str).filter(|s| !s.is_empty()).is_none() {
+                if block
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.is_empty())
+                    .is_none()
+                {
                     return Err(format!("{owner:?} each block needs a name"));
                 }
                 if let Some(nested) = block.get("fields") {
@@ -807,7 +835,8 @@ pub fn publish_errors(raw: &Map<String, Value>) -> FieldErrors {
 }
 
 pub fn load(project: &Path) -> Result<ProjectSettings, FieldErrors> {
-    let path = project.join(SETTINGS_FILE);
+    let file = settings_file(project);
+    let path = project.join(file);
     let content = match std::fs::read_to_string(&path) {
         Ok(content) => content,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -819,11 +848,11 @@ pub fn load(project: &Path) -> Result<ProjectSettings, FieldErrors> {
             return Err(errors);
         }
     };
-    let value: Value = match serde_json::from_str(&content) {
+    let value: Value = match parse_source(file, &content) {
         Ok(value) => value,
-        Err(e) => {
+        Err(message) => {
             let mut errors = FieldErrors::new();
-            errors.insert("_file".to_string(), format!("invalid JSON: {e}"));
+            errors.insert("_file".to_string(), message);
             return Err(errors);
         }
     };
@@ -831,16 +860,22 @@ pub fn load(project: &Path) -> Result<ProjectSettings, FieldErrors> {
         Value::Object(map) => validate(project, &map),
         _ => {
             let mut errors = FieldErrors::new();
-            errors.insert("_file".to_string(), "must be a JSON object".to_string());
+            errors.insert("_file".to_string(), NOT_A_MAP.to_string());
             Err(errors)
         }
     }
 }
 
+const NOT_A_MAP: &str = "must be a map of settings (a JSON object)";
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SettingsDoc {
     pub exists: bool,
+    /// The settings file name: `orso.yml`, or `orso.json` in a project that still uses it.
+    pub file: String,
+    /// The file's text as written, comments and layout included; empty when it is missing.
+    pub source: String,
     pub settings: Map<String, Value>,
     pub defaults: ProjectSettings,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -857,16 +892,30 @@ pub struct SaveSettings {
     pub project: String,
     pub branch: String,
     pub hash: Option<String>,
+    /// The settings as a value, written in the file's format.
+    #[serde(default)]
     pub settings: Map<String, Value>,
+    /// The file's new text, written as is once it parses and validates; takes the place of
+    /// `settings`, so comments and layout survive the save.
+    #[serde(default)]
+    pub source: Option<String>,
+    /// The file to save as. Omitted means the project's current file. `orso.yml` on a project
+    /// that uses `orso.json` converts it: `orso.yml` is written and `orso.json` removed in one
+    /// checkpoint.
+    #[serde(default)]
+    pub file: Option<String>,
 }
 
 pub async fn read(state: &AppState, project: &str) -> Result<SettingsDoc, ApiError> {
     let root = project_root(state, project).await?;
-    let path = resolve(&root, SETTINGS_FILE)?;
+    let file = settings_file(&root);
+    let path = resolve(&root, file)?;
     let branch = catalog::current_branch(&root).await?;
     if std::fs::symlink_metadata(&path).is_err() {
         return Ok(SettingsDoc {
             exists: false,
+            file: file.to_string(),
+            source: String::new(),
             settings: Map::new(),
             defaults: ProjectSettings::defaults(),
             hash: None,
@@ -877,7 +926,7 @@ pub async fn read(state: &AppState, project: &str) -> Result<SettingsDoc, ApiErr
     }
     let source = read_current(&path)?;
     let mut site_root = ProjectSettings::defaults().root;
-    let (settings, errors) = match serde_json::from_str::<Value>(&source) {
+    let (settings, errors) = match parse_source(file, &source) {
         Ok(Value::Object(map)) => {
             let mut errors = match validate(&root, &map) {
                 Ok(valid) => {
@@ -891,20 +940,22 @@ pub async fn read(state: &AppState, project: &str) -> Result<SettingsDoc, ApiErr
         }
         Ok(_) => {
             let mut errors = FieldErrors::new();
-            errors.insert("_file".to_string(), "must be a JSON object".to_string());
+            errors.insert("_file".to_string(), NOT_A_MAP.to_string());
             (Map::new(), errors)
         }
-        Err(e) => {
+        Err(message) => {
             let mut errors = FieldErrors::new();
-            errors.insert("_file".to_string(), format!("invalid JSON: {e}"));
+            errors.insert("_file".to_string(), message);
             (Map::new(), errors)
         }
     };
     Ok(SettingsDoc {
         exists: true,
+        file: file.to_string(),
         settings,
         defaults: ProjectSettings::defaults(),
         hash: Some(catalog::hash(&source)),
+        source,
         branch,
         errors,
         site_root,
@@ -916,10 +967,31 @@ pub async fn save(state: &AppState, req: SaveSettings) -> Result<SettingsDoc, Ap
     let lock = lock_for(&root);
     let _guard = lock.lock().await;
     require_content_change(&root, &req.branch).await?;
+    let current = settings_file(&root);
+    let file = match req.file.as_deref() {
+        None => current,
+        Some(f) if f == current => current,
+        Some(SETTINGS_YAML) if current == SETTINGS_JSON => SETTINGS_YAML,
+        Some(f) => {
+            return Err(ApiError::badreq(format!(
+                "settings can't be saved as {f}: this project uses {current}"
+            )))
+        }
+    };
+    // Converting reads the hash and old bytes from the file being replaced.
+    let converting = file != current;
 
+    // Raw text is parsed in the file's format; it must hold a map of settings.
+    let settings = match &req.source {
+        Some(text) => match parse_source(file, text) {
+            Ok(Value::Object(map)) => map,
+            Ok(_) => return Err(invalid_file(file, NOT_A_MAP.to_string())),
+            Err(message) => return Err(invalid_file(file, message)),
+        },
+        None => req.settings.clone(),
+    };
     // Empty-string known fields mean "unset": drop them before validating/writing.
-    let cleaned: Map<String, Value> = req
-        .settings
+    let cleaned: Map<String, Value> = settings
         .iter()
         .filter(|(k, v)| {
             !(matches!(
@@ -936,21 +1008,23 @@ pub async fn save(state: &AppState, req: SaveSettings) -> Result<SettingsDoc, Ap
             .iter()
             .map(|(field, message)| json!({ "path": [field], "message": message }))
             .collect();
-        return Err(ApiError::badreq(describe(&errors))
+        return Err(ApiError::badreq(describe(&root, &errors))
             .with_reason("invalid_settings")
             .with_details(json!(details)));
     }
-    let source = format!(
-        "{}\n",
-        serde_json::to_string_pretty(&Value::Object(cleaned))
-            .map_err(|e| ApiError::badreq(e.to_string()))?
-    );
+    let source = match &req.source {
+        // Written as typed: comments and layout are the writer's.
+        Some(text) if text.ends_with('\n') => text.clone(),
+        Some(text) => format!("{text}\n"),
+        None => render_source(file, &Value::Object(cleaned)).map_err(ApiError::badreq)?,
+    };
 
-    let path = resolve(&root, SETTINGS_FILE)?;
-    let (old, mode) = match (std::fs::symlink_metadata(&path), &req.hash) {
+    let path = resolve(&root, file)?;
+    let current_path = resolve(&root, current)?;
+    let (old, mode) = match (std::fs::symlink_metadata(&current_path), &req.hash) {
         (Err(_), None) => (None, 0o644),
         (Ok(meta), Some(hash)) if meta.is_file() => {
-            let old = read_current(&path)?;
+            let old = read_current(&current_path)?;
             if &catalog::hash(&old) != hash {
                 return Err(stale());
             }
@@ -960,23 +1034,42 @@ pub async fn save(state: &AppState, req: SaveSettings) -> Result<SettingsDoc, Ap
         }
         _ => return Err(stale()),
     };
+    if converting && std::fs::symlink_metadata(&path).is_ok() {
+        return Err(stale());
+    }
     write_atomic(&path, source.as_bytes(), mode)?;
     let mut journal = Journal::default();
-    journal.0.push(match old {
-        Some(bytes) => Undo::Write {
-            path: path.clone(),
-            bytes,
-            mode,
-        },
-        None => Undo::Remove(path.clone()),
-    });
-    let checkpoint = match git::checkpoint_paths(
-        &root,
-        "Updated project settings",
-        &[PathBuf::from(SETTINGS_FILE)],
-    )
-    .await
-    {
+    if converting {
+        journal.0.push(Undo::Remove(path.clone()));
+        if let Some(bytes) = old {
+            if let Err(e) = std::fs::remove_file(&current_path) {
+                return Err(journal.fail(e.into()));
+            }
+            journal.0.push(Undo::Write {
+                path: current_path.clone(),
+                bytes,
+                mode,
+            });
+        }
+    } else {
+        journal.0.push(match old {
+            Some(bytes) => Undo::Write {
+                path: path.clone(),
+                bytes,
+                mode,
+            },
+            None => Undo::Remove(path.clone()),
+        });
+    }
+    let (summary, paths) = if converting {
+        (
+            "Moved project settings to orso.yml",
+            vec![PathBuf::from(file), PathBuf::from(current)],
+        )
+    } else {
+        ("Updated project settings", vec![PathBuf::from(file)])
+    };
+    let checkpoint = match git::checkpoint_paths(&root, summary, &paths).await {
         Ok(cp) => cp,
         Err(e) => return Err(journal.fail(e)),
     };
@@ -984,9 +1077,18 @@ pub async fn save(state: &AppState, req: SaveSettings) -> Result<SettingsDoc, Ap
     read(state, &req.project).await
 }
 
-pub fn describe(errors: &FieldErrors) -> String {
+fn invalid_file(file: &str, message: String) -> ApiError {
+    ApiError::badreq(format!("{file}: {message}"))
+        .with_reason("invalid_settings")
+        .with_details(json!([{ "path": [], "message": message }]))
+}
+
+/// One line for a project's settings errors, named after its file, e.g.
+/// "orso.yml: dev must contain {port}".
+pub fn describe(project: &Path, errors: &FieldErrors) -> String {
+    let file = settings_file(project);
     if errors.is_empty() {
-        return format!("{SETTINGS_FILE}: invalid settings");
+        return format!("{file}: invalid settings");
     }
     let parts: Vec<String> = errors
         .iter()
@@ -995,7 +1097,7 @@ pub fn describe(errors: &FieldErrors) -> String {
             _ => format!("{field} {message}"),
         })
         .collect();
-    format!("{SETTINGS_FILE}: {}", parts.join("; "))
+    format!("{file}: {}", parts.join("; "))
 }
 
 /// The configured `installDir` when that field validates on its own, else
@@ -1003,10 +1105,10 @@ pub fn describe(errors: &FieldErrors) -> String {
 /// dependency poll) so a valid install folder is still honoured.
 pub fn install_dir_lenient(project: &Path) -> PathBuf {
     let fallback = || project.to_path_buf();
-    let Ok(content) = std::fs::read_to_string(project.join(SETTINGS_FILE)) else {
+    let Some((file, content)) = read_raw(project) else {
         return fallback();
     };
-    let Ok(Value::Object(map)) = serde_json::from_str::<Value>(&content) else {
+    let Ok(Value::Object(map)) = parse_source(file, &content) else {
         return fallback();
     };
     let mut errors = FieldErrors::new();
@@ -1066,8 +1168,8 @@ fn merge_method_of(raw: &Map<String, Value>) -> MergeMethod {
 
 /// `orso.json` as a JSON object; `None` when it is missing, unreadable or not an object.
 fn raw_settings(project: &Path) -> Option<Map<String, Value>> {
-    let content = std::fs::read_to_string(project.join(SETTINGS_FILE)).ok()?;
-    match serde_json::from_str::<Value>(&content).ok()? {
+    let (file, content) = read_raw(project)?;
+    match parse_source(file, &content).ok()? {
         Value::Object(map) => Some(map),
         _ => None,
     }
@@ -1084,7 +1186,7 @@ mod tests {
     use std::path::Path;
 
     fn write_settings(dir: &Path, content: &str) {
-        fs::write(dir.join(SETTINGS_FILE), content).unwrap();
+        fs::write(dir.join(SETTINGS_JSON), content).unwrap();
     }
 
     fn write_astro(dir: &Path, name: &str) {
@@ -1370,21 +1472,32 @@ mod tests {
     }
 
     #[test]
-    fn describe_joins() {
+    fn describe_joins_and_names_the_file() {
+        let tmp = tempfile::tempdir().unwrap();
         let mut errors = FieldErrors::new();
         errors.insert("dev".to_string(), "must contain {port}".to_string());
         errors.insert("root".to_string(), "must exist".to_string());
-        let text = describe(&errors);
-        assert!(text.starts_with("orso.json: "), "{text}");
-        assert!(text.contains("; "), "{text}");
-        assert_eq!(text, "orso.json: dev must contain {port}; root must exist");
+        assert_eq!(
+            describe(tmp.path(), &errors),
+            "orso.yml: dev must contain {port}; root must exist"
+        );
+        write_settings(tmp.path(), "{}");
+        assert_eq!(
+            describe(tmp.path(), &errors),
+            "orso.json: dev must contain {port}; root must exist"
+        );
     }
 
     #[test]
     fn describe_file_error_without_key() {
+        let tmp = tempfile::tempdir().unwrap();
         let mut errors = FieldErrors::new();
         errors.insert("_file".to_string(), "invalid JSON: eof".to_string());
-        assert_eq!(describe(&errors), "orso.json: invalid JSON: eof");
+        write_settings(tmp.path(), "{");
+        assert_eq!(
+            describe(tmp.path(), &errors),
+            "orso.json: invalid JSON: eof"
+        );
     }
 
     #[test]
@@ -1488,7 +1601,7 @@ mod tests {
         );
         let settings = load(tmp.path()).unwrap();
         assert_eq!(settings.content.len(), 1);
-        let text = fs::read_to_string(tmp.path().join(SETTINGS_FILE)).unwrap();
+        let text = fs::read_to_string(tmp.path().join(SETTINGS_JSON)).unwrap();
         assert!(text.contains("customFlag"), "{text}");
     }
 
@@ -1511,7 +1624,7 @@ mod tests {
         write_astro(tmp.path(), "astro.config.mjs");
         let settings = validate(tmp.path(), &map).unwrap();
         assert!(settings.content[0].subfolders == Some(true));
-        assert_eq!(settings.content_merge, true);
+        assert!(settings.content_merge);
     }
 
     #[test]
@@ -1524,6 +1637,7 @@ mod tests {
         assert!(!settings.content_merge);
     }
 
+    #[test]
     fn content_rejects_globstar_pattern() {
         let raw = serde_json::json!({
             "content": [{
@@ -1541,7 +1655,7 @@ mod tests {
     }
 
     #[test]
-    fn content_group_and_file_parse() {
+    fn content_collection_and_file_parse() {
         let tmp = tempfile::tempdir().unwrap();
         write_astro(tmp.path(), "astro.config.mjs");
         write_settings(
@@ -1557,11 +1671,7 @@ mod tests {
                   ]
                 }
               },
-              "content": [{
-                "name": "blog",
-                "label": "Blog",
-                "type": "group",
-                "content": [
+              "content": [
                   {
                     "name": "posts",
                     "label": "Posts",
@@ -1590,16 +1700,10 @@ mod tests {
                     "fields": [{ "name": "title", "type": "string" }]
                   }
                 ]
-              }]
             }"#,
         );
         let settings = load(tmp.path()).unwrap();
-        assert_eq!(settings.content.len(), 1);
-        let blog = &settings.content[0];
-        assert_eq!(blog.name, "blog");
-        assert_eq!(blog.node_type, "group");
-        assert!(blog.path.is_none());
-        let children = blog.content.as_ref().unwrap();
+        let children = &settings.content;
         assert_eq!(children.len(), 2);
         assert_eq!(children[0].name, "posts");
         assert_eq!(children[0].node_type, "collection");
@@ -1620,43 +1724,29 @@ mod tests {
         );
         let settings = load(tmp.path()).unwrap();
         assert_eq!(settings.content[0].node_type, "collection");
-        assert_eq!(settings.content[0].path.as_deref(), Some("src/content/posts"));
+        assert_eq!(
+            settings.content[0].path.as_deref(),
+            Some("src/content/posts")
+        );
     }
 
     #[test]
-    fn content_rejects_group_with_path() {
-        let raw = serde_json::json!({
-            "content": [{
-                "name": "blog",
-                "type": "group",
-                "path": "src/content",
-                "content": []
-            }]
-        });
-        let Value::Object(map) = raw else { panic!() };
+    fn content_rejects_groups() {
         let tmp = tempfile::tempdir().unwrap();
         write_astro(tmp.path(), "astro.config.mjs");
-        let err = validate(tmp.path(), &map).unwrap_err();
-        assert!(err.contains_key("content"), "{err:?}");
-    }
-
-    #[test]
-    fn content_rejects_duplicate_names_nested() {
-        let raw = serde_json::json!({
-            "content": [{
-                "name": "blog",
-                "type": "group",
-                "content": [
-                    { "name": "posts", "type": "collection", "path": "a" },
-                    { "name": "posts", "type": "collection", "path": "b" }
-                ]
-            }]
-        });
-        let Value::Object(map) = raw else { panic!() };
-        let tmp = tempfile::tempdir().unwrap();
-        write_astro(tmp.path(), "astro.config.mjs");
-        let err = validate(tmp.path(), &map).unwrap_err();
-        assert!(err.contains_key("content"), "{err:?}");
+        for node in [
+            json!({ "name": "blog", "type": "group", "content": [{ "name": "posts", "path": "a" }] }),
+            json!({ "name": "blog", "path": "a", "content": [{ "name": "posts", "path": "b" }] }),
+        ] {
+            let Value::Object(map) = json!({ "content": [node] }) else {
+                panic!()
+            };
+            let err = validate(tmp.path(), &map).unwrap_err();
+            assert!(
+                err["content"].contains("groups are not supported"),
+                "{err:?}"
+            );
+        }
     }
 
     #[test]
@@ -1701,7 +1791,10 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         write_astro(tmp.path(), "astro.config.mjs");
         let err = validate(tmp.path(), &map).unwrap_err();
-        assert!(err.get("content").is_some_and(|m| m.contains("missing")), "{err:?}");
+        assert!(
+            err.get("content").is_some_and(|m| m.contains("missing")),
+            "{err:?}"
+        );
     }
 
     #[test]
@@ -1721,7 +1814,10 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         write_astro(tmp.path(), "astro.config.mjs");
         let err = validate(tmp.path(), &map).unwrap_err();
-        assert!(err.contains_key("content") || err.contains_key("components"), "{err:?}");
+        assert!(
+            err.contains_key("content") || err.contains_key("components"),
+            "{err:?}"
+        );
     }
 
     fn schema() -> Value {
@@ -1761,14 +1857,14 @@ mod tests {
     fn schema_enums_match_daemon_validation() {
         let schema = schema();
         let node = &schema["$defs"]["contentNode"];
-        fn strings<'a>(v: &'a Value) -> Vec<&'a str> {
+        fn strings(v: &Value) -> Vec<&str> {
             v.as_array()
                 .expect("enum is an array")
                 .iter()
                 .map(|s| s.as_str().expect("enum entries are strings"))
                 .collect()
         }
-        fn sorted<'a>(v: &'a Value) -> Vec<&'a str> {
+        fn sorted(v: &Value) -> Vec<&str> {
             let mut out = strings(v);
             out.sort_unstable();
             out
@@ -1782,8 +1878,11 @@ mod tests {
             sorted(&json!(CONTENT_NODE_TYPES))
         );
         let merge = strings(&schema["properties"]["mergeMethod"]["enum"]);
-        assert!(merge.contains(&"squash") && merge.contains(&"merge"), "{merge:?}");
-        assert_eq!(node["required"], json!(["name"]));
+        assert!(
+            merge.contains(&"squash") && merge.contains(&"merge"),
+            "{merge:?}"
+        );
+        assert_eq!(node["required"], json!(["name", "path"]));
         // Unknown field types are preserved and shown read-only, never rejected,
         // so `type` on a field must stay a free string rather than an enum.
         assert!(schema["$defs"]["field"]["properties"]["type"]
@@ -1792,16 +1891,72 @@ mod tests {
     }
 
     #[test]
-    fn repo_orso_json_references_the_shipped_schema() {
+    fn repo_orso_yml_references_the_shipped_schema() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let text = fs::read_to_string(root.join(SETTINGS_FILE)).unwrap();
-        let value: Value = serde_json::from_str(&text).unwrap();
-        assert_eq!(value["$schema"], SCHEMA_REF);
+        assert_eq!(settings_file(root), SETTINGS_YAML);
+        let text = fs::read_to_string(root.join(SETTINGS_YAML)).unwrap();
+        assert!(text.starts_with(YAML_SCHEMA_COMMENT), "{text}");
+        assert!(YAML_SCHEMA_COMMENT.ends_with(SCHEMA_REF));
+        parse_source(SETTINGS_YAML, &text).unwrap();
         let referenced = root.join(SCHEMA_REF.trim_start_matches("./"));
         assert_eq!(
             fs::read_to_string(&referenced).unwrap(),
             SCHEMA_JSON,
             "{SCHEMA_REF} must resolve to {SCHEMA_PATH}"
         );
+    }
+
+    #[test]
+    fn orso_yml_is_preferred_and_new_files_are_yaml() {
+        let tmp = tempfile::tempdir().unwrap();
+        assert_eq!(settings_file(tmp.path()), SETTINGS_YAML);
+        assert!(!has_settings_file(tmp.path()));
+        fs::write(tmp.path().join(SETTINGS_JSON), r#"{"install":"json"}"#).unwrap();
+        assert_eq!(settings_file(tmp.path()), SETTINGS_JSON);
+        assert!(has_settings_file(tmp.path()));
+        assert_eq!(load(tmp.path()).unwrap().install, "json");
+        fs::write(
+            tmp.path().join(SETTINGS_YAML),
+            "install: yaml # a comment\n",
+        )
+        .unwrap();
+        assert_eq!(settings_file(tmp.path()), SETTINGS_YAML);
+        assert_eq!(load(tmp.path()).unwrap().install, "yaml");
+    }
+
+    #[test]
+    fn parse_source_reads_each_format_and_names_the_error() {
+        let yaml =
+            "# settings\nprLabels:\n- orso\ncontent:\n- name: posts\n  path: src/content/posts\n";
+        assert_eq!(
+            parse_source("orso.yml", yaml).unwrap(),
+            json!({"prLabels": ["orso"], "content": [{"name": "posts", "path": "src/content/posts"}]})
+        );
+        assert_eq!(parse_source("orso.yml", "  \n").unwrap(), json!({}));
+        assert!(parse_source("orso.yml", "a: [")
+            .unwrap_err()
+            .starts_with("invalid YAML: "));
+        assert!(parse_source("orso.json", "{")
+            .unwrap_err()
+            .starts_with("invalid JSON: "));
+    }
+
+    #[test]
+    fn a_broken_orso_yml_is_a_file_error() {
+        let tmp = tempfile::tempdir().unwrap();
+        fs::write(tmp.path().join(SETTINGS_YAML), "- just\n- a list\n").unwrap();
+        let errors = load(tmp.path()).unwrap_err();
+        assert_eq!(errors["_file"], NOT_A_MAP);
+        fs::write(tmp.path().join(SETTINGS_YAML), "dev: [\n").unwrap();
+        assert!(load(tmp.path()).unwrap_err()["_file"].starts_with("invalid YAML"));
+    }
+
+    #[test]
+    fn render_source_round_trips_yaml() {
+        let value = json!({"root": "site", "prLabels": ["orso"], "content": [{"name": "posts", "path": "x"}]});
+        let text = render_source("orso.yml", &value).unwrap();
+        assert!(text.ends_with('\n'));
+        assert_eq!(parse_source("orso.yml", &text).unwrap(), value);
+        assert_eq!(render_source("orso.yml", &json!({})).unwrap(), "{}\n");
     }
 }

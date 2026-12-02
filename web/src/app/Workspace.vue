@@ -15,7 +15,7 @@ const route = useRoute();
 const tab = computed(() => projectTabFromRoute(route.name));
 const changes = useChangesStore();
 const panelLayout = useChatPanelLayout();
-const lightInset = computed(() => tab.value === "history" || tab.value === "review");
+const lightInset = computed(() => tab.value === "history" || tab.value === "review" || tab.value === "changes");
 /** With a docked agent the inset runs flush to the panel edges; floating keeps the card gutter. */
 const insetShell = computed(() =>
   insetShellClass(panelLayout.floating.value, {
@@ -28,8 +28,8 @@ const insetShell = computed(() =>
 
 <template>
   <div
-    class="bg-background flex h-full min-h-0 flex-col"
-    :class="panelLayout.floating.value ? 'px-2 pb-1' : 'px-0 pb-0'"
+    class="bg-shell flex h-full min-h-0 flex-col"
+    :class="panelLayout.floating.value ? 'px-2 pb-2' : 'px-0 pb-0'"
     data-testid="workspace-root"
   >
     <div class="relative flex min-h-0 flex-1 flex-col">

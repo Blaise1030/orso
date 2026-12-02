@@ -15,7 +15,8 @@ describe("insetShellClass", () => {
 
   it("keeps the default frame free of drop shadow", () => {
     expect(insetShellClass(true)).not.toContain("shadow-sm");
-    expect(insetShellClass(true)).toContain("ring-inset");
+    expect(insetShellClass(true)).not.toContain("ring-inset");
+    expect(insetShellClass(true)).toContain("border-default");
   });
 
   it("floats as a full card when not flush", () => {

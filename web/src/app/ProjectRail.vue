@@ -1,57 +1,29 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { useRoute } from "vue-router";
 import { TooltipProvider } from "reka-ui";
 import UButton from "@nuxt/ui/components/Button.vue";
-import UFieldGroup from "@nuxt/ui/components/FieldGroup.vue";
 import USeparator from "@nuxt/ui/components/Separator.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import { cn } from "@/lib/utils";
-import { loadTabOrder, saveTabOrder, tabOrderChanged } from "@/lib/tabOrder";
+import SegmentedControl, { type Segment } from "@/components/ui/SegmentedControl.vue";
+import { HIDDEN_TABS, loadTabOrder, saveTabOrder, tabOrderChanged } from "@/lib/tabOrder";
 import { useInbox } from "@/modules/review/queries";
 import { projectPath, projectTabFromRoute, type ProjectTab } from "@/router";
 const props = defineProps<{ projectId: string }>();
 
 const route = useRoute();
-const router = useRouter();
 // The Review badge counts changes waiting on you; the shared inbox query keeps it fresh.
 const review = useInbox(() => props.projectId);
 const active = computed(() => projectTabFromRoute(route.name));
-
-/** App session trail (tab + nested routes), not the preview iframe stack. */
-const trail = ref<string[]>([route.fullPath]);
-const trailAt = ref(0);
-watch(
-  () => route.fullPath,
-  (path) => {
-    if (trail.value[trailAt.value] === path) return;
-    if (trailAt.value > 0 && trail.value[trailAt.value - 1] === path) {
-      trailAt.value -= 1;
-      return;
-    }
-    if (trailAt.value < trail.value.length - 1 && trail.value[trailAt.value + 1] === path) {
-      trailAt.value += 1;
-      return;
-    }
-    trail.value = [...trail.value.slice(0, trailAt.value + 1), path];
-    trailAt.value = trail.value.length - 1;
-  },
-);
-watch(
-  () => props.projectId,
-  () => {
-    trail.value = [route.fullPath];
-    trailAt.value = 0;
-  },
-);
-const canGoBack = computed(() => trailAt.value > 0);
-const canGoForward = computed(() => trailAt.value < trail.value.length - 1);
-function goBack() {
-  if (canGoBack.value) router.back();
-}
-function goForward() {
-  if (canGoForward.value) router.forward();
-}
+/**
+ * Reviews is its own place, not one of the editing tabs: reviewing other people's tasks has
+ * nothing to do with the task you are working on, so the task picker and edit tabs step aside.
+ */
+const reviewing = computed(() => active.value === "review");
+/** Where Build returns to: the last editing tab, else the first in the viewer's order. */
+const lastBuildTab = ref<ProjectTab | null>(null);
+watch(active, tab => { if (tab !== "review") lastBuildTab.value = tab; }, { immediate: true });
 
 /** `icon` is an Iconify Lucide name. */
 const defaultTabs: { id: ProjectTab; label: string; icon: string }[] = [
@@ -72,7 +44,22 @@ watch(tabOrderChanged, () => {
   if (dragging.value === null) order.value = loadTabOrder();
 });
 const byId = new Map(defaultTabs.map((t) => [t.id, t]));
-const tabs = computed(() => order.value.map((id) => byId.get(id)!));
+const tabs = computed(() =>
+  order.value.filter((id) => !HIDDEN_TABS.has(id)).map((id) => byId.get(id)!),
+);
+const buildTab = computed(() => lastBuildTab.value ?? tabs.value[0]?.id ?? "preview");
+const modes = computed<Segment<"review" | "build">[]>(() => [
+  {
+    value: "review",
+    label: "Review",
+    icon: "i-hugeicons-task-done-01",
+    to: projectPath(props.projectId, "review"),
+    badge: review.waitingCount,
+    ariaLabel: review.waitingCount > 0 ? `Review, ${review.waitingCount} waiting for you` : undefined,
+    testid: "place-review",
+  },
+  { value: "build", label: "Build", icon: "i-hugeicons-wrench-01", to: projectPath(props.projectId, buildTab.value), testid: "place-build" },
+]);
 
 function move(id: ProjectTab, to: number) {
   const ids = tabs.value.map((t) => t.id);
@@ -120,22 +107,19 @@ function onKeyMove(event: KeyboardEvent, id: ProjectTab, delta: number) {
   );
 }
 
-/** Rail links: 28px square icon buttons. */
-const ui = { base: "size-7 justify-center rounded-md", leadingIcon: "size-4" };
 
 /** The selected tab grows to show its label; the width animates so neighbouring tabs slide over. */
-function tabUi(tab: (typeof defaultTabs)[number], isActive: boolean) {
+function tabUi(isActive: boolean) {
   return {
     base: cn(
       "h-7 justify-center rounded-md transition-all duration-200 ease-out motion-reduce:transition-none",
       isActive ? "gap-1.5 px-2 py-0" : "size-7 gap-0 p-0",
-      tab.id === "review" && "relative",
     ),
     leadingIcon: "size-4",
   };
 }
-/** Selected tab: primary tint. */
-const current = "dark:bg-primary/25 dark:text-highlighted dark:hover:bg-primary/30";
+/** Selected tab: a primary tint with primary text. */
+const current = "bg-primary/15 text-primary font-medium hover:bg-primary/20";
 const tooltipContent = { side: "bottom" } as const;
 </script>
 
@@ -146,50 +130,16 @@ const tooltipContent = { side: "bottom" } as const;
       aria-label="Project"
       data-testid="project-rail"
     >
-      <div class="flex items-center gap-0.5">
-      <UTooltip text="All projects" :content="tooltipContent">
-        <UButton
-          to="/"
-          color="neutral"
-          variant="outline"
-          square
-          icon="i-hugeicons-home-01"
-          :active="false"
-          :ui="ui"
-          aria-label="All projects"
-          data-testid="project-rail-home"
-        />
-      </UTooltip>
+      <div class="flex min-w-0 items-center gap-0.5">
+      <!-- Two modes: Review (other people's tasks) and Build (your task and the edit tabs). -->
+      <SegmentedControl :items="modes" :model-value="reviewing ? 'review' : 'build'" label="Mode" data-testid="mode-switch" />
 
-      <!-- Buttons must be direct FieldGroup children so -space-x-px can collapse the shared edge. -->
-      <UFieldGroup data-testid="project-rail-history">
-        <UButton
-          type="button"
-          color="neutral"
-          variant="outline"
-          square
-          icon="i-hugeicons-arrow-left-01"
-          :ui="ui"
-          :disabled="!canGoBack"
-          title="Back"
-          aria-label="Back"
-          data-testid="project-rail-back"
-          @click="goBack"
-        />
-        <UButton
-          type="button"
-          color="neutral"
-          variant="outline"
-          square
-          icon="i-hugeicons-arrow-right-01"
-          :ui="ui"
-          :disabled="!canGoForward"
-          title="Forward"
-          aria-label="Forward"
-          data-testid="project-rail-forward"
-          @click="goForward"
-        />
-      </UFieldGroup>
+      <template v-if="!reviewing">
+      <USeparator orientation="vertical" class="mx-1 h-4" decorative />
+      <!-- What you are working on: the task (change) picker. -->
+      <div class="flex min-w-0 items-center gap-1.5" data-testid="project-rail-start">
+        <slot name="start" />
+      </div>
 
       <USeparator
         orientation="vertical"
@@ -222,7 +172,7 @@ const tooltipContent = { side: "bottom" } as const;
           :aria-label="tab.label"
           :aria-current="active === tab.id ? 'page' : undefined"
           :data-testid="`workspace-tab-${tab.id}`"
-          :ui="tabUi(tab, active === tab.id)"
+          :ui="tabUi(active === tab.id)"
           aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
           draggable="false"
           @keydown.left="onKeyMove($event, tab.id, -1)"
@@ -237,19 +187,14 @@ const tooltipContent = { side: "bottom" } as const;
             data-testid="rail-tab-label"
             :data-tab="tab.id"
           >{{ tab.label }}</span>
-          <!-- Review counts the changes waiting on you. -->
-          <span
-            v-if="tab.id === 'review' && review.waitingCount > 0"
-            class="bg-primary text-inverted absolute -top-0.5 -right-0.5 flex min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-4 font-medium"
-            data-testid="review-badge"
-          >{{ review.waitingCount }}</span>
         </UButton>
       </UTooltip>
       </div>
+      </template>
       </div>
 
       <div class="ml-1 flex shrink-0 items-center gap-1.5" data-testid="project-rail-footer">
-        <slot name="footer" />
+        <slot name="footer" :reviewing="reviewing" />
       </div>
     </nav>
   </TooltipProvider>

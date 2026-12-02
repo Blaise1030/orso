@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { toast } from "@/lib/toast";
 import type { CommandPaletteGroup, CommandPaletteItem, PopoverProps } from "@nuxt/ui";
+import UBadge from "@nuxt/ui/components/Badge.vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UFieldGroup from "@nuxt/ui/components/FieldGroup.vue";
 import UPopover from "@nuxt/ui/components/Popover.vue";
@@ -23,6 +24,8 @@ const props = defineProps<{
   buttonClass?: string;
   embedded?: boolean;
   split?: boolean;
+  /** Show LIVE / TASK inside the trigger in place of the branch icon. */
+  badge?: boolean;
 }>();
 const store = useChangesStore();
 
@@ -114,17 +117,20 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
       onSelect: () => void onLiveSite(),
     },
   ];
-  if (store.listing || store.items.length === 0) {
-    rows.push({ label: store.listing ? "Loading…" : "No open changes", slot: "note", disabled: true });
+  // Already-listed tasks stay on screen while the list refreshes; "Loading…" only on the first load.
+  const tasks: ChangeRow[] = [];
+  if (store.items.length === 0) {
+    tasks.push({ label: store.listing ? "Loading…" : "No open tasks", slot: "note", disabled: true });
   }
   for (const c of store.items) {
-    rows.push({
+    tasks.push({
       label: c.title,
       // The branch is searchable too, as before.
       description: `${c.branch}${c.lastEdited != null ? ` · ${formatEdited(c.lastEdited)}` : ""}`,
       slot: "change",
       checked: c.branch === store.active?.branch,
-      prState: c.prState ?? undefined,
+      // The active task's status is polled for the header; use it so the two never disagree.
+      prState: (c.branch === store.active?.branch && store.status ? store.status.state : c.prState) ?? undefined,
       branch: c.branch,
       disabled: busy,
       "data-testid": "change-item",
@@ -132,12 +138,15 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
       onSelect: () => void onSelect(c.branch),
     });
   }
-  const groupsList: CommandPaletteGroup<ChangeRow>[] = [{ id: "changes", items: rows }];
+  const groupsList: CommandPaletteGroup<ChangeRow>[] = [
+    { id: "changes", items: rows },
+    { id: "tasks", label: "Tasks", items: tasks },
+  ];
   // Split mode puts New change on the primary segment while closed; once the list is open, offer it here.
   if (!props.split || open.value) {
     groupsList.push({
       id: "actions",
-      items: [{ label: "New change", icon: "i-hugeicons-plus-sign", "data-testid": "new-change", onSelect: onNewChange }],
+      items: [{ label: "New task", icon: "i-hugeicons-plus-sign", "data-testid": "new-change", onSelect: onNewChange }],
     });
   }
   return groupsList;
@@ -155,7 +164,7 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
           variant="outline"
           size="sm"
           icon="i-hugeicons-plus-sign"
-          label="New change"
+          label="New task"
           class="min-w-0 flex-1 justify-center"
           data-testid="new-change"
           @click="showNewChange = true"
@@ -166,12 +175,12 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
           variant="outline"
           size="sm"
           icon="i-hugeicons-unfold-more"
-          label="Changes"
+          label="Tasks"
           class="min-w-0 flex-1 justify-center"
           :ui="{ leadingIcon: 'size-3.5 text-dimmed' }"
           :aria-expanded="false"
-          aria-label="Open changes"
-          title="Changes"
+          aria-label="Open tasks"
+          title="Tasks"
           data-testid="changes-menu"
           @click="open = true"
         />
@@ -189,7 +198,7 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
         data-testid="changes-menu"
         @click="open = true"
       >
-        <span class="truncate">{{ triggerLabel }}</span>
+        <span class="truncate" data-testid="active-change">{{ triggerLabel }}</span>
       </UButton>
       <slot name="aside" />
     </div>
@@ -206,7 +215,7 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
         variant="outline"
         size="sm"
         icon="i-hugeicons-plus-sign"
-        label="New change"
+        label="New task"
         class="min-w-0 flex-1 justify-center"
         data-testid="new-change"
         @click="showNewChange = true"
@@ -218,12 +227,12 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
           variant="outline"
           size="sm"
           icon="i-hugeicons-unfold-more"
-          label="Changes"
+          label="Tasks"
           class="min-w-0 flex-1 justify-center"
           :ui="{ leadingIcon: 'size-3.5 text-dimmed' }"
           :aria-expanded="open"
-          aria-label="Open changes"
-          title="Changes"
+          aria-label="Open tasks"
+          title="Tasks"
           data-testid="changes-menu"
         />
         <template #content>
@@ -237,13 +246,23 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
       color="neutral"
       variant="outline"
       size="sm"
-      icon="i-hugeicons-git-branch"
+      :icon="badge ? undefined : 'i-hugeicons-git-branch'"
       trailing-icon="i-hugeicons-unfold-more"
-      :class="cn('max-w-56', props.buttonClass)"
+      :class="cn('max-w-56', badge && 'ps-1.5', props.buttonClass)"
       :ui="{ leadingIcon: 'text-muted', trailingIcon: 'size-3.5 text-dimmed' }"
       data-testid="changes-menu"
     >
-      <span class="truncate">{{ triggerLabel }}</span>
+      <template v-if="badge" #leading>
+        <UBadge
+          :color="store.active ? 'neutral' : 'success'"
+          variant="subtle"
+          size="sm"
+          :label="store.active ? 'TASK' : 'LIVE'"
+          class="shrink-0 px-1.5 py-0 text-[10px] font-semibold tracking-wide"
+          :data-testid="store.active ? 'working-on' : 'on-live'"
+        />
+      </template>
+      <span class="truncate" data-testid="active-change">{{ triggerLabel }}</span>
     </UButton>
 
     <template #content>

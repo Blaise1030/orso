@@ -1,8 +1,14 @@
 # web module: settings
 
 App + project settings pages (appearance, assistants, GitHub, about).
-Project Settings also mounts the Content schema builder (`modules/content-schema/`) for
-`orso.json` `content` / `components`.
+Project Settings edits `orso.yml` (or an older `orso.json`) through a form generated from the zod
+schema in `orsoSchema.ts` (`schemaForm.ts` + `SchemaField.vue`), with a YAML/JSON text view
+(`SettingsEditor.vue`, CodeMirror) one click away. The form knows no setting by name: labels,
+help text, placeholders and hidden keys come from each schema node's `.meta()`
+(`title`, `description`, `default`, `examples`, `hidden`). To add or change a setting, change
+`orsoSchema.ts` (with its `.meta()`), `schemas/orso.schema.json` and `src/settings.rs` together;
+`schemaForm.test.ts` fails when the zod keys or help text drift from the JSON Schema.
+`settingsLint.ts` turns syntax, schema and daemon problems into inline diagnostics.
 State lives in the colocated `store.ts` (Pinia) where present; components render store state and dispatch actions — no direct daemon calls (use `@/infrastructure`). Colocated `*.test.ts` files are the contract.
 
 ## Autonomous workflow

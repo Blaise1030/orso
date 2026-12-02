@@ -8,13 +8,14 @@ import { firstTab } from "@/lib/tabOrder";
 const CheckpointsPanel = () => import("@/modules/checkpoints/CheckpointsPanel.vue");
 const ContentPanel = () => import("@/modules/content/ContentPanel.vue");
 const DesignPanel = () => import("@/modules/design/DesignPanel.vue");
+const ChangesPage = () => import("@/modules/diff/ChangesPage.vue");
 const FilesPanel = () => import("@/modules/files/FilesPanel.vue");
 const ReviewPanel = () => import("@/modules/review/ReviewPanel.vue");
 const AppSettingsPage = () => import("@/modules/settings/AppSettingsPage.vue");
 const SettingsPanel = () => import("@/modules/settings/SettingsPanel.vue");
 
 /** URL segment for a project workspace page (matches the tab labels). */
-export type ProjectTab = "preview" | "content" | "design" | "code" | "history" | "review" | "settings";
+export type ProjectTab = "preview" | "content" | "design" | "code" | "changes" | "history" | "review" | "settings";
 
 /** App-level settings tabs, kept in the URL so a section can be linked to directly. */
 export type AppSettingsTab = "assistant" | "builder" | "github" | "appearance" | "about";
@@ -63,6 +64,13 @@ export const routes: RouteRecordRaw[] = [
         name: "project-code",
         component: FilesPanel,
         props: (r) => ({ projectId: r.params.id as string, path: (r.params.path as string) || undefined }),
+      },
+      {
+        // What the open task changes against the live site; opened from the header's Changes button.
+        path: "changes",
+        name: "project-changes",
+        component: ChangesPage,
+        props: (r) => ({ projectId: r.params.id as string }),
       },
       {
         path: "history/:sha?",
@@ -121,6 +129,10 @@ export function codePath(id: string, path?: string | null) {
   return path ? `${base}/${segments(path)}` : base;
 }
 
+export function changesPath(id: string) {
+  return projectPath(id, "changes");
+}
+
 export function historyPath(id: string, sha?: string | null) {
   const base = projectPath(id, "history");
   return sha ? `${base}/${encodeURIComponent(sha)}` : base;
@@ -139,6 +151,7 @@ export function projectTabFromRoute(name: string | symbol | null | undefined): P
   if (name === "project-content") return "content";
   if (name === "project-design") return "design";
   if (name === "project-code") return "code";
+  if (name === "project-changes") return "changes";
   if (name === "project-history") return "history";
   if (name === "project-review" || name === "project-review-files") return "review";
   if (name === "project-settings") return "settings";

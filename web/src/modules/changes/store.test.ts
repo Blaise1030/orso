@@ -407,7 +407,7 @@ describe("changes store", () => {
     await vi.waitFor(() => expect(store.hasEdits).toBe(false));
     expect(changeHasEdits).toHaveBeenCalledWith("site", "content/lw");
 
-    // Another project's save says nothing about this change.
+    // Another project's save says nothing about this task.
     const saved = { type: "checkpoint.created", sha: "abc", summary: "s", author: "a", ts: 1 } as const;
     h.daemon.emit({ ...saved, projectId: "other" });
     await flushPromises();
@@ -904,7 +904,7 @@ describe("changes store deleteChange", () => {
       activeChange: vi.fn(async () => ({ branch: "content/lw", title: "LW" })),
       changeStatus: vi.fn(async () => null),
       deleteChange: vi.fn(async () => {
-        throw new ApiError("SANDBOX", "You don't have permission to close this change's pull request", 403);
+        throw new ApiError("SANDBOX", "You don't have permission to close this task's pull request", 403);
       }),
     });
     await store.load("site");
@@ -965,7 +965,7 @@ describe("changes store cleanup", () => {
       activeChange: vi.fn(async () => ({ branch: "content/lw", title: "LW" })),
       changeStatus: vi.fn(async () => merged),
       cleanupChange: vi.fn(async () => {
-        throw new ApiError("CONFLICT", "This change has not been merged yet", 409);
+        throw new ApiError("CONFLICT", "This task has not been merged yet", 409);
       }),
     });
     await store.load("site");
@@ -1189,7 +1189,7 @@ describe("changes store publish", () => {
   it("keeps the merged change when cleanup fails after publish", async () => {
     const store = publishStore({
       cleanupChange: vi.fn(async () => {
-        throw new ApiError("CONFLICT", "This change has not been merged yet", 409);
+        throw new ApiError("CONFLICT", "This task has not been merged yet", 409);
       }),
     });
     store.active = { branch: "content/lw", title: "LW" };

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { getLatest, startChange, chatCheckpoint, type orsoEnv } from "../fixtures/daemon";
-import { expect, openChangePanel, test } from "../fixtures/orso";
+import { expect, expectShared, openChangePanel, test } from "../fixtures/orso";
 
 function git(cwd: string, args: string[]): string {
   return execFileSync("git", args, { cwd, encoding: "utf8", stdio: "pipe" }).trim();
@@ -65,7 +65,7 @@ test("get latest merges new main into every open change without force-pushing", 
   await chatCheckpoint(orso, "edit the notes");
   await openChangePanel(page);
   await page.getByTestId("share-preview").click();
-  await expect(page.getByTestId("pr-menu")).toBeVisible({ timeout: 30_000 });
+  await expectShared(page);
   const sharedTip = git(bareRemote, ["rev-parse", "refs/heads/content/first-change"]);
 
   // Second change (active from here on).

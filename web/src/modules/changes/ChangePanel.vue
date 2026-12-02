@@ -78,7 +78,7 @@ const ui = { base: "size-7 justify-center rounded-md", leadingIcon: "size-4" };
       :class="railEnd ? undefined : 'mr-1 shadow-xs'"
       :variant="railEnd ? 'ghost' : 'outline'"
       :title="label === 'main' ? 'Live site' : label"
-      :aria-label="label === 'main' ? 'Live site' : `Change: ${label}`"
+      :aria-label="label === 'main' ? 'Live site' : `Task: ${label}`"
       :aria-expanded="open"
       data-testid="change-panel-trigger"
     >
@@ -109,7 +109,7 @@ const ui = { base: "size-7 justify-center rounded-md", leadingIcon: "size-4" };
               data-testid="changes-back"
               @click="picking = false"
             />
-            <p class="text-muted text-xs font-medium">Switch change</p>
+            <p class="text-muted text-xs font-medium">Switch task</p>
           </div>
           <p v-else class="text-muted text-xs font-medium">{{ heading }}</p>
           <ChangesBranchPicker

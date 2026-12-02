@@ -251,7 +251,8 @@ export function createApi(
       json<DesignDoc>("PUT", "/api/design", { body }),
     settings: (project: string) => json<SettingsDoc>("GET", "/api/settings", { query: { project } }),
     /** Omit `hash` to create the file; the daemon refuses a stale hash with 409 and invalid fields with 400. */
-    saveSettings: (body: { project: string; branch: string; hash?: string; settings: Record<string, unknown> }) =>
+    /** `source` is the file's new text, written as typed; `settings` is the older value form. */
+    saveSettings: (body: { project: string; branch: string; hash?: string; source?: string; settings?: Record<string, unknown>; file?: string }) =>
       json<SettingsDoc>("PUT", "/api/settings", { body }),
     health: () => json<Health>("GET", "/api/health"),
 
@@ -484,6 +485,9 @@ export function createApi(
     deployStatus: (project: string, sha: string): Promise<DeployStatus> =>
       json<DeployStatus>("GET", `/api/projects/${enc(project)}/deploy`, { query: { sha } }),
 
+    /** What the checked-out branch changes against `origin/main` (or `main`), uncommitted and new files included. */
+    branchDiff: (project: string) =>
+      json<{ base: string | null; branch: string | null; diff: string }>("GET", "/api/branch-diff", { query: { project } }),
     listCheckpoints: (project: string) => json<CheckpointLog>("GET", "/api/checkpoints", { query: { project } }),
     checkpointDiff: async (project: string, sha: string): Promise<string> =>
       (await send("GET", `/api/checkpoints/${enc(sha)}/diff`, { query: { project } })).text(),

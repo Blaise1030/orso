@@ -1,6 +1,7 @@
 import { computed, shallowRef, type Component } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { hugeicon } from "@/lib/hugeicon";
+import { HIDDEN_TABS } from "@/lib/tabOrder";
 import { useDaemon } from "@/core/daemon";
 import type { ContentEntrySummary } from "@/core/types";
 import { THEME_LABELS, useTheme, type ThemePreference } from "@/lib/theme";
@@ -92,7 +93,7 @@ export function usePaletteGroups(ui: { showChanges(): void; showNewChange(): voi
     const navigate: PaletteItem[] = [];
     if (id) {
       navigate.push({ id: "nav:home", label: "Go to Home", icon: House, run: go("/") });
-      for (const tab of TABS) navigate.push({ id: `nav:${tab.id}`, label: `Go to ${tab.label}`, icon: tab.icon, run: go(projectPath(id, tab.id)) });
+      for (const tab of TABS.filter(t => !HIDDEN_TABS.has(t.id))) navigate.push({ id: `nav:${tab.id}`, label: `Go to ${tab.label}`, icon: tab.icon, run: go(projectPath(id, tab.id)) });
     }
     if (navigate.length) out.push({ heading: "Navigate", items: navigate });
 
@@ -109,8 +110,8 @@ export function usePaletteGroups(ui: { showChanges(): void; showNewChange(): voi
         heading: "Actions",
         items: [
           { id: "action:get-latest", label: "Sync with live site", icon: RefreshCw, run: () => getLatest(id) },
-          { id: "action:switch-change", label: "Switch change…", hint: "branch", icon: GitBranch, stay: true, run: ui.showChanges },
-          { id: "action:new-change", label: "New change…", hint: "branch", icon: Plus, run: ui.showNewChange },
+          { id: "action:switch-change", label: "Switch task…", hint: "branch", icon: GitBranch, stay: true, run: ui.showChanges },
+          { id: "action:new-change", label: "New task…", hint: "branch", icon: Plus, run: ui.showNewChange },
         ],
       });
 

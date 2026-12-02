@@ -1,5 +1,5 @@
 import { startChange, chatCheckpoint } from "../fixtures/daemon";
-import { expect, openChangePanel, openPrMenu, test } from "../fixtures/orso";
+import { expect, expectShared, openChangePanel, openPrMenu, openedUrl, test } from "../fixtures/orso";
 
 test("writer marks a shared draft change ready for review", async ({ page, orso }) => {
   const { origin, token, projectId, github } = orso;
@@ -15,10 +15,10 @@ test("writer marks a shared draft change ready for review", async ({ page, orso 
   // Share → draft PR.
   await openChangePanel(page);
   await page.getByTestId("share-preview").click();
-  await expect(page.getByTestId("pr-menu")).toBeVisible({ timeout: 30_000 });
+  await expectShared(page);
+  const status = page.getByTestId("task-status");
+  await expect(status).toHaveText("Draft", { timeout: 30_000 });
   await openPrMenu(page);
-  const pill = page.getByTestId("pr-status");
-  await expect(pill).toHaveText("Draft", { timeout: 30_000 });
 
   const ready = page.getByTestId("ready-for-review");
   await expect(ready).toBeVisible();
@@ -27,11 +27,11 @@ test("writer marks a shared draft change ready for review", async ({ page, orso 
   // The daemon marked the PR ready through GitHub's GraphQL API, by node id.
   await expect.poll(() => github.readyForReviewCalls()).toEqual(["PR_kwStub1"]);
 
+  await expect(status).toHaveText("Waiting for review", { timeout: 30_000 });
   await openPrMenu(page);
-  await expect(pill).toHaveText("Waiting for greenlight", { timeout: 30_000 });
   await expect(ready).toHaveCount(0);
+  await expect(page.getByTestId("convert-to-draft")).toBeVisible();
   const open = page.getByTestId("pr-link");
-  await expect(open).toHaveText("Open on GitHub");
-  await expect(open).toHaveAttribute("href", "https://github.com/acme/site/pull/1");
-  await expect(open).toHaveAttribute("target", "_blank");
+  await expect(open).toHaveText("View on GitHub");
+  expect(await openedUrl(page, open)).toBe("https://github.com/acme/site/pull/1");
 });

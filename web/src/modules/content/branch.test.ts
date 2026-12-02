@@ -134,7 +134,7 @@ it("after Create Change, a resumed save that fails keeps the new change as the d
   let branch = "main";
   const onMain = entry({ branch: "main" });
   const updateContentEntry = vi.fn(async (body: { branch: string; fields: Record<string, unknown> }) => {
-    if (branch === "main") throw new ApiError("CHANGE_REQUIRED", "Start a change first", 409);
+    if (branch === "main") throw new ApiError("CHANGE_REQUIRED", "Start a task first", 409);
     if (body.branch !== branch) throw branchChanged();
     if (body.fields.title === "") throw new ApiError("BADREQ", "invalid entry", 400, { reason: "invalid_schema", details: [{ path: ["title"], message: "Required" }] });
     return { ...entry({ branch, hash: "h2", source: "S2" }), fields: body.fields };

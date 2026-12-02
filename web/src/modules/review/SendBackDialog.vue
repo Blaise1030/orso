@@ -24,7 +24,7 @@ function submit() {
 </script>
 
 <template>
-  <UModal v-model:open="open" title="Send back" description="Tell the author what to change. They see this note on their change.">
+  <UModal v-model:open="open" title="Send back" description="Tell the author what to change. They see this note on their task.">
     <template #body>
       <form class="grid gap-4" @submit.prevent="submit">
         <UFormField label="What needs to change?" name="comment" required>

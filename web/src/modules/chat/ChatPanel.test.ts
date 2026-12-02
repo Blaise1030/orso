@@ -942,7 +942,7 @@ describe("ChatPanel", () => {
         {
           error: {
             code: "CHANGE_REQUIRED",
-            message: "Start a change first — GitHub projects cannot be edited on main",
+            message: "Start a task first — GitHub projects cannot be edited on main",
           },
         },
         409,
@@ -954,7 +954,7 @@ describe("ChatPanel", () => {
       expect(w.find("[data-testid='chat-error']").exists()).toBe(false);
       const dialog = document.body.querySelector<HTMLElement>("[role=dialog]");
       expect(dialog).toBeTruthy();
-      expect(dialog!.textContent).toContain("Start a change first");
+      expect(dialog!.textContent).toContain("Start a task first");
       expect(messagePosts()).toHaveLength(1);
 
       messageFailure = null;
@@ -973,7 +973,7 @@ describe("ChatPanel", () => {
         {
           error: {
             code: "CHANGE_REQUIRED",
-            message: "Start a change first — GitHub projects cannot be edited on main",
+            message: "Start a task first — GitHub projects cannot be edited on main",
           },
         },
         409,
@@ -1328,7 +1328,7 @@ describe("ChatPanel", () => {
     finish(id, [{ type: "turn_end", session_id: "s", stop_reason: "cancelled" }]);
     await flushPromises();
     expect(messagePosts()).toHaveLength(1);
-    expect(w.get("[data-testid='chat-resume']").exists()).toBe(true);
+    expect(w.find("[data-testid='chat-resume']").exists()).toBe(true);
     await w.get("[data-testid='chat-resume']").trigger("click");
     await vi.waitFor(() => expect(messagePosts()).toHaveLength(2));
     expect(textOf(messagePosts()[1]!)).toBe("second");
@@ -1573,17 +1573,17 @@ describe("ChatPanel", () => {
 
   it("opens Start a change first on CHANGE_REQUIRED and resends after create", async () => {
     messageFailure = json(
-      { error: { code: "CHANGE_REQUIRED", message: "Start a change first — the live site can't be edited directly" } },
+      { error: { code: "CHANGE_REQUIRED", message: "Start a task first — the live site can't be edited directly" } },
       409,
     );
     const w = await mountPanel();
     await send(w, "edit the notes");
     expect(messagePosts()).toHaveLength(1);
     expect(w.find("[data-testid='chat-error']").exists()).toBe(false);
-    await vi.waitFor(() => expect(document.body.textContent).toContain("Start a change first"));
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Start a task first"));
 
     messageFailure = null;
-    const input = document.querySelector<HTMLInputElement>("[aria-label='Change title']")!;
+    const input = document.querySelector<HTMLInputElement>("[aria-label='Task title']")!;
     expect(input).toBeTruthy();
     input.value = "New post: Launch week";
     input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -1624,13 +1624,13 @@ describe("ChatPanel", () => {
     expect(w.findAll("[data-testid='chat-suggestion']")).toHaveLength(3);
   });
 
-  it("uses the app background when docked and when floating", async () => {
+  it("uses the shell background when docked and the app background when floating", async () => {
     const docked = mount(ChatPanel, {
       props: { projectId: "p1", active: true, layout: "sidebar" },
       attachTo: document.body,
     });
     await flushPromises();
-    expect(docked.get("[data-testid='chat-panel']").classes()).toContain("bg-background");
+    expect(docked.get("[data-testid='chat-panel']").classes()).toContain("bg-shell");
     expect(docked.get("[data-testid='chat-panel']").classes()).not.toContain("bg-card");
     docked.unmount();
 
@@ -1643,17 +1643,16 @@ describe("ChatPanel", () => {
     floating.unmount();
   });
 
-  it("shows a close button instead of new-chat when floating", async () => {
+  it("keeps history and new-chat when floating, with minimize instead of close", async () => {
     const w = mount(ChatPanel, {
       props: { projectId: "p1", active: true, layout: "floating" },
       attachTo: document.body,
     });
     await flushPromises();
-    expect(w.find("[data-testid='chat-new']").exists()).toBe(false);
+    expect(w.find("[data-testid='chat-new']").exists()).toBe(true);
+    expect(w.find("[data-testid='agent-close']").exists()).toBe(false);
     await w.find("[data-testid='agent-minimize']").trigger("click");
     expect(w.emitted("minimize")).toHaveLength(1);
-    await w.find("[data-testid='agent-close']").trigger("click");
-    expect(w.emitted("close")).toHaveLength(1);
   });
 
   it("loads a chat picked from the history", async () => {

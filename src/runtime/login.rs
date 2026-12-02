@@ -829,7 +829,10 @@ fn opencode_has_usable_auth(value: &serde_json::Value) -> bool {
 fn opencode_console_usable(provider: &serde_json::Value) -> bool {
     let Some(connections) = provider.get("connections").and_then(|c| c.as_array()) else {
         // Older list shapes used a bare provider id with no connections array.
-        return provider.get("id").or_else(|| provider.get("provider")).is_some();
+        return provider
+            .get("id")
+            .or_else(|| provider.get("provider"))
+            .is_some();
     };
     if connections.is_empty() {
         return false;

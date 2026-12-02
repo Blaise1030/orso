@@ -1,7 +1,7 @@
 import { startChange, chatCheckpoint } from "../fixtures/daemon";
-import { expect, openChangePanel, openPrMenu, test } from "../fixtures/orso";
+import { expect, expectShared, openChangePanel, openPrMenu, openedUrl, test } from "../fixtures/orso";
 
-test("browser bar shows PR state, checks and preview link; changes menu shows PR state", async ({
+test("task status shows the PR state, checks and deployed preview link", async ({
   page,
   orso,
 }) => {
@@ -15,19 +15,23 @@ test("browser bar shows PR state, checks and preview link; changes menu shows PR
   await expect(page.getByTestId("active-change")).toHaveText("Launch week");
   await chatCheckpoint(orso, "edit the notes");
 
-  // No PR yet: no status pill.
-  await expect(page.getByTestId("pr-status")).toHaveCount(0);
+  // No PR yet: the status says Draft and nothing is shared.
+  const status = page.getByTestId("task-status");
+  await expect(status).toHaveAttribute("data-state", "unshared");
 
   // Draft PR, checks pending, nothing deployed.
   github.setPrStatus({ checkRuns: [{ status: "in_progress", conclusion: null }] });
   await openChangePanel(page);
   await page.getByTestId("share-preview").click();
-  await expect(page.getByTestId("pr-menu")).toBeVisible({ timeout: 30_000 });
+  await expectShared(page);
 
   await openPrMenu(page);
-  const pill = page.getByTestId("pr-status");
-  await expect(pill).toHaveText("Draft · Checks pending");
+  await expect(status).toHaveAttribute("data-state", "draft");
+  await expect(status).toHaveText("Draft");
+  await expect(page.getByTestId("task-checks")).toHaveText("Checks running");
   await expect(page.getByTestId("preview-deploy-link")).toHaveCount(0);
+  await expect(page.getByTestId("preview-deploy-pending")).toBeVisible();
+  await page.keyboard.press("Escape");
 
   // PR opened, checks green, preview deployed for the head SHA.
   github.setPrStatus({
@@ -36,22 +40,16 @@ test("browser bar shows PR state, checks and preview link; changes menu shows PR
     deployment: { environment_url: "https://content-launch-week.site.pages.dev" },
   });
   await page.reload();
+  await expect(status).toHaveText("Waiting for review", { timeout: 30_000 });
   await openPrMenu(page);
-  await expect(pill).toHaveText("Waiting for greenlight · Checks passing", { timeout: 30_000 });
-  const link = page.getByTestId("preview-deploy-link");
-  await expect(link).toHaveAttribute("href", "https://content-launch-week.site.pages.dev");
-  await expect(link).toHaveAttribute("target", "_blank");
+  await expect(page.getByTestId("task-checks")).toHaveText("Checks passing");
+  expect(await openedUrl(page, page.getByTestId("preview-deploy-link"))).toBe(
+    "https://content-launch-week.site.pages.dev",
+  );
 
   // An approving review.
   github.setPrStatus({ reviews: [{ user: { login: "grace" }, state: "APPROVED" }] });
   await page.reload();
-  await openPrMenu(page);
-  await expect(pill).toHaveText("Greenlit · Checks passing", { timeout: 30_000 });
-  await page.keyboard.press("Escape");
-
-  // The changes menu shows each change's PR state.
-  await openChangePanel(page);
-  await page.getByTestId("changes-menu").click();
-  const item = page.locator('[data-testid="change-item"][data-branch="content/launch-week"]');
-  await expect(item.getByTestId("change-pr-state")).toHaveText("Greenlit");
+  await expect(status).toHaveText("Greenlit", { timeout: 30_000 });
+  await expect(status).toHaveAttribute("data-state", "approved");
 });

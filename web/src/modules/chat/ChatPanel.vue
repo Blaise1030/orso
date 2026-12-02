@@ -287,7 +287,6 @@ const errorRecovery = computed<RecoveryAction | null>(() => spawnRecovery(errorT
 const lastPrompt = ref<string | null>(null);
 
 /** Chunks already rendered; the SSE replays the transcript, so its first frames are duplicates. */
-let renderedChunks = 0;
 let transcript: Transcript | null = null;
 /** Every chunk in the open transcript, so it can be rebuilt once the chat's kind is known. */
 let chunkLog: UiChunk[] = [];
@@ -298,7 +297,6 @@ let streamChatId: string | null = null;
 function buildTranscript() {
   transcript = createTranscript({ hideSteps: isSync.value });
   for (const chunk of chunkLog) transcript.push(chunk);
-  renderedChunks = chunkLog.length;
   publishTranscript();
 }
 
@@ -356,7 +354,7 @@ function startStream(id: string, restart = false) {
   stopStream();
   const next = createChatStream({
     // Server `after=` skips already-applied chunks on connect and reconnect.
-    // Prefer chunkLog: renderedChunks only updates on setTranscript, not live applyChunk.
+    // Prefer chunkLog: it updates on live applyChunk, not only on setTranscript.
     initialApplied: () => chunkLog.length,
     url: (applied) => buildChatStreamUrl(daemon.config.value, props.projectId, id, applied),
     onChunk: (chunk) => applyChunk(id, chunk),
@@ -859,21 +857,24 @@ function loadEarlierMessages() {
   if (messages.value.length - windowStart.value > WINDOW_MAX) windowEnd.value = windowStart.value + WINDOW_MAX;
 }
 
-defineExpose({ insert, insertReference, send: sendWithPageContext, busy });
+defineExpose({ insert, insertReference, send: sendWithPageContext, startNew, busy });
 </script>
 
 <template>
   <div
     data-testid="chat-panel"
-    class="bg-background text-default flex h-full min-h-0 flex-col"
+    :class="[
+      'text-default flex h-full min-h-0 flex-col',
+      // Docked, the chat shares the shell surface (primary tint inside a task).
+      layout === 'floating' ? 'bg-background' : 'bg-shell',
+    ]"
   >
     <div
       data-testid="chat-header"
-      class="flex h-11 shrink-0 items-center gap-1 px-1.5"
+      class="flex h-10 shrink-0 items-center gap-1 px-1.5"
       :data-tauri-drag-region="macDesktop && layout !== 'floating' ? 'deep' : undefined"
     >
       <ChatHistory
-        v-if="layout !== 'floating'"
         v-model:open="historyOpen"
         :chats="chats"
         :active-id="activeId"
@@ -900,7 +901,6 @@ defineExpose({ insert, insertReference, send: sendWithPageContext, busy });
         @click="changes.endSyncChat(projectId, activeSyncSessionId, activeId ?? undefined)"
       />
       <UButton
-        v-if="layout !== 'floating'"
         color="neutral"
         variant="ghost"
         size="sm"
@@ -918,15 +918,6 @@ defineExpose({ insert, insertReference, send: sendWithPageContext, busy });
           aria-label="Minimize agent"
           data-testid="agent-minimize"
           @click="emit('minimize')"
-        />
-        <UButton
-          color="neutral"
-          variant="ghost"
-          size="sm"
-          icon="i-hugeicons-cancel-01"
-          aria-label="Close agent"
-          data-testid="agent-close"
-          @click="emit('close')"
         />
       </template>
     </div>
@@ -1188,8 +1179,8 @@ defineExpose({ insert, insertReference, send: sendWithPageContext, busy });
     <NewChangeDialog
       v-model:open="showStartChange"
       :project-id="projectId"
-      heading="Start a change first"
-      description="The live site can't be edited directly. Name this change to continue with your prompt."
+      heading="Start a task first"
+      notice="You're on the live site, which can't be edited directly. Name this task to continue with your prompt."
       @created="onChangeCreated"
     />
   </div>

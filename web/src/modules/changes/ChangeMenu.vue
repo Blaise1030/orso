@@ -4,28 +4,29 @@ import UBadge from "@nuxt/ui/components/Badge.vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UCommandPalette from "@nuxt/ui/components/CommandPalette.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
-import { PR_STATE_LABEL } from "./prStatus";
+import { TASK_STATE_BADGE, type TaskState } from "./prStatus";
 
 defineProps<{ groups: CommandPaletteGroup[] }>();
 const emit = defineEmits<{ delete: [branch: string] }>();
 
 const searchInput = { "data-testid": "changes-search" } as Omit<InputProps, "modelValue" | "defaultValue">;
 
-function prStateLabel(state: keyof typeof PR_STATE_LABEL): string {
-  return PR_STATE_LABEL[state];
+/** Every task row says where it stands; one with no PR yet is not shared. */
+function badge(item: object) {
+  return TASK_STATE_BADGE[(item as { prState?: TaskState }).prState ?? "unshared"];
 }
 </script>
 
 <template>
   <UCommandPalette
     :groups="groups"
-    placeholder="Search changes…"
+    placeholder="Search tasks…"
     :input="searchInput"
     size="sm"
     :ui="{ viewport: 'max-h-64 divide-y divide-default', input: '[&>input]:h-9' }"
   >
     <!-- Label and description come from the palette's own item layout; only the check and the
-         PR badge are custom. -->
+         status badge are custom. -->
     <template #change-leading="{ item }">
       <UIcon
         name="i-hugeicons-checkmark-circle-02"
@@ -35,14 +36,14 @@ function prStateLabel(state: keyof typeof PR_STATE_LABEL): string {
     </template>
     <template #change-trailing="{ item }">
       <UBadge
-        v-if="item.prState"
-        color="neutral"
-        variant="outline"
+        v-if="item.branch"
+        :color="badge(item).color"
+        variant="subtle"
         size="sm"
-        class="shrink-0"
-        :data-state="item.prState"
+        class="shrink-0 whitespace-nowrap"
+        :data-state="item.prState ?? 'unshared'"
         data-testid="change-pr-state"
-        :label="prStateLabel(item.prState)"
+        :label="badge(item).label"
       />
       <!-- Its own action: stop the click (and the key/pointer events) from selecting the row. -->
       <UButton
@@ -53,7 +54,7 @@ function prStateLabel(state: keyof typeof PR_STATE_LABEL): string {
         icon="i-hugeicons-delete-02"
         class="text-dimmed hover:text-error -my-1 shrink-0"
         :aria-label="`Delete ${item.label}`"
-        title="Delete this change"
+        title="Delete this task"
         data-testid="change-delete"
         :disabled="item.disabled"
         @pointerdown.stop
@@ -66,7 +67,7 @@ function prStateLabel(state: keyof typeof PR_STATE_LABEL): string {
       <span class="text-muted text-xs">{{ item.label }}</span>
     </template>
     <template #empty>
-      <span class="text-sm">No matching changes</span>
+      <span class="text-sm">No matching tasks</span>
     </template>
   </UCommandPalette>
 </template>

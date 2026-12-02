@@ -1,4 +1,4 @@
-//! Read and save of the project's `orso.json` over HTTP.
+//! Read and save of the project's `orso.yml` (or older `orso.json`) over HTTP.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -44,8 +44,13 @@ struct Env {
 }
 
 impl Env {
+    /// The older JSON file; tests that write it first exercise a project still on JSON.
     fn file(&self) -> PathBuf {
         self.dir.join("orso.json")
+    }
+    /// Where a project without a settings file gets one.
+    fn yml(&self) -> PathBuf {
+        self.dir.join("orso.yml")
     }
 }
 
@@ -186,8 +191,10 @@ async fn save_on_change_writes_and_checkpoints() {
     .await;
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(v["exists"], true);
-    let text = std::fs::read_to_string(e.file()).unwrap();
-    let parsed: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(v["file"], "orso.yml");
+    assert!(!e.file().exists());
+    let text = std::fs::read_to_string(e.yml()).unwrap();
+    let parsed: Value = serde_yaml::from_str(&text).unwrap();
     assert_eq!(
         parsed,
         json!({"install": "pnpm install", "custom": 1, "note": ""})
@@ -199,9 +206,9 @@ async fn save_on_change_writes_and_checkpoints() {
     );
     assert_eq!(
         git_cli(&e.dir, &["show", "--pretty=format:", "--name-only", "HEAD"]),
-        "orso.json"
+        "orso.yml"
     );
-    assert_eq!(git_cli(&e.dir, &["status", "--porcelain", "orso.json"]), "");
+    assert_eq!(git_cli(&e.dir, &["status", "--porcelain", "orso.yml"]), "");
 }
 
 #[tokio::test]
@@ -230,7 +237,7 @@ async fn save_on_main_requires_change() {
     .await;
     assert!(s.is_client_error(), "{s} {v}");
     assert_eq!(v["error"]["code"], "CHANGE_REQUIRED");
-    assert!(!e.file().exists());
+    assert!(!e.file().exists() && !e.yml().exists());
 }
 
 #[tokio::test]
@@ -311,7 +318,7 @@ async fn save_writes_publishing_fields_and_rejects_bad_ones() {
         json!(["mergeMethod"]),
         "{v}"
     );
-    assert!(!e.file().exists());
+    assert!(!e.yml().exists());
 
     let (s, v) = put(
         &e,
@@ -319,7 +326,7 @@ async fn save_writes_publishing_fields_and_rejects_bad_ones() {
     )
     .await;
     assert_eq!(s, StatusCode::OK, "{v}");
-    let parsed: Value = serde_json::from_str(&std::fs::read_to_string(e.file()).unwrap()).unwrap();
+    let parsed: Value = serde_yaml::from_str(&std::fs::read_to_string(e.yml()).unwrap()).unwrap();
     assert_eq!(
         parsed,
         json!({"mergeMethod": "merge", "prLabels": ["blog", "orso"]})
@@ -333,7 +340,7 @@ async fn save_writes_publishing_fields_and_rejects_bad_ones() {
     )
     .await;
     assert_eq!(s, StatusCode::OK, "{v}");
-    let parsed: Value = serde_json::from_str(&std::fs::read_to_string(e.file()).unwrap()).unwrap();
+    let parsed: Value = serde_yaml::from_str(&std::fs::read_to_string(e.yml()).unwrap()).unwrap();
     assert_eq!(parsed, json!({}));
 }
 
@@ -353,4 +360,160 @@ async fn save_repairs_invalid_json() {
     assert_eq!(v["exists"], true);
     let parsed: Value = serde_json::from_str(&std::fs::read_to_string(e.file()).unwrap()).unwrap();
     assert_eq!(parsed, json!({"install": "pnpm install"}));
+}
+
+#[tokio::test]
+async fn get_returns_the_file_text_and_name() {
+    let e = env(false).await;
+    let text = "# Site settings\ninstall: pnpm install # fast\nprLabels:\n- orso\n";
+    std::fs::write(e.yml(), text).unwrap();
+    std::fs::write(e.file(), r#"{"install":"ignored"}"#).unwrap();
+    let (s, v) = get(&e).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["file"], "orso.yml", "orso.yml wins over orso.json");
+    assert_eq!(v["source"], text);
+    assert_eq!(
+        v["settings"],
+        json!({"install": "pnpm install", "prLabels": ["orso"]})
+    );
+    assert_eq!(v["errors"], json!({}));
+}
+
+#[tokio::test]
+async fn get_reports_broken_yaml_as_a_file_error() {
+    let e = env(false).await;
+    std::fs::write(e.yml(), "install: [\n").unwrap();
+    let (s, v) = get(&e).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(
+        v["errors"]["_file"]
+            .as_str()
+            .unwrap()
+            .starts_with("invalid YAML"),
+        "{v}"
+    );
+}
+
+#[tokio::test]
+async fn save_source_keeps_comments_and_layout() {
+    let e = env(true).await;
+    std::fs::write(e.yml(), "install: a\n").unwrap();
+    let (_, v) = get(&e).await;
+    let text =
+        "# Why: pnpm is faster\ninstall: pnpm install   # keep\n\ndev: pnpm dev --port {port}";
+    let (s, v) = put(
+        &e,
+        json!({"branch": branch(&e), "hash": v["hash"], "source": text}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        std::fs::read_to_string(e.yml()).unwrap(),
+        format!("{text}\n")
+    );
+    assert_eq!(v["source"], format!("{text}\n"));
+    assert_eq!(v["settings"]["install"], "pnpm install");
+}
+
+#[tokio::test]
+async fn save_source_rejects_bad_yaml_and_bad_values() {
+    let e = env(true).await;
+    std::fs::write(e.yml(), "install: a\n").unwrap();
+    let (_, v) = get(&e).await;
+    let hash = v["hash"].clone();
+    let (s, v) = put(
+        &e,
+        json!({"branch": branch(&e), "hash": hash, "source": "install: [\n"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert_eq!(v["error"]["reason"], "invalid_settings");
+    assert_eq!(v["error"]["details"][0]["path"], json!([]), "{v}");
+    let (s, v) = put(
+        &e,
+        json!({"branch": branch(&e), "hash": hash, "source": "- a list\n"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    let (s, v) = put(
+        &e,
+        json!({"branch": branch(&e), "hash": hash, "source": "dev: x\n"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert_eq!(v["error"]["details"][0]["path"], json!(["dev"]), "{v}");
+    assert!(
+        v["error"]["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("orso.yml: "),
+        "{v}"
+    );
+    assert_eq!(std::fs::read_to_string(e.yml()).unwrap(), "install: a\n");
+}
+
+#[tokio::test]
+async fn save_source_to_a_json_project_stays_json() {
+    let e = env(true).await;
+    std::fs::write(e.file(), r#"{"install":"a"}"#).unwrap();
+    let (_, v) = get(&e).await;
+    assert_eq!(v["file"], "orso.json");
+    let text = "{\n  \"install\": \"b\"\n}\n";
+    let (s, v) = put(
+        &e,
+        json!({"branch": branch(&e), "hash": v["hash"], "source": text}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(std::fs::read_to_string(e.file()).unwrap(), text);
+    assert!(!e.yml().exists());
+}
+
+#[tokio::test]
+async fn save_as_orso_yml_converts_a_json_project() {
+    let e = env(true).await;
+    std::fs::write(e.file(), r#"{"install":"a"}"#).unwrap();
+    git_cli(&e.dir, &["add", "orso.json"]);
+    git_cli(&e.dir, &["commit", "-qm", "json settings"]);
+    let (_, v) = get(&e).await;
+    let text = "# yaml-language-server: $schema=./schemas/orso.schema.json\ninstall: a\n";
+    let (s, v) = put(
+        &e,
+        json!({"branch": branch(&e), "hash": v["hash"], "file": "orso.yml", "source": text}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["file"], "orso.yml");
+    assert_eq!(std::fs::read_to_string(e.yml()).unwrap(), text);
+    assert!(!e.file().exists(), "orso.json is removed");
+    assert_eq!(
+        git_cli(&e.dir, &["log", "-1", "--format=%s"]),
+        "checkpoint: Moved project settings to orso.yml"
+    );
+    let mut changed: Vec<String> = git_cli(
+        &e.dir,
+        &["show", "--pretty=format:", "--name-status", "HEAD"],
+    )
+    .lines()
+    .map(str::to_string)
+    .collect();
+    changed.sort();
+    assert_eq!(
+        changed,
+        vec!["A\torso.yml".to_string(), "D\torso.json".to_string()]
+    );
+}
+
+#[tokio::test]
+async fn save_as_another_file_is_refused() {
+    let e = env(true).await;
+    std::fs::write(e.yml(), "install: a\n").unwrap();
+    let (_, v) = get(&e).await;
+    let (s, v) = put(
+        &e,
+        json!({"branch": branch(&e), "hash": v["hash"], "file": "orso.json", "source": "{}"}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert!(!e.file().exists());
 }

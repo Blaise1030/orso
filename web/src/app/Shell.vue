@@ -4,7 +4,6 @@ import type { SplitterItem } from "@nuxt/ui";
 import UButton from "@nuxt/ui/components/Button.vue";
 import USplitter from "@nuxt/ui/components/Splitter.vue";
 import { isMacDesktop } from "@/lib/desktop";
-import { cn } from "@/lib/utils";
 
 const emit = defineEmits<{ chatOpen: [open: boolean] }>();
 
@@ -14,10 +13,8 @@ const props = withDefaults(
     /** The chat floats over the page, so its column collapses (but stays mounted). */
     chatDetached?: boolean;
     hideTopBar?: boolean;
-    /** Inset the page by the floating session bar (h-9) so the bar can sit on the window edge. */
-    floatingAgentChrome?: boolean;
   }>(),
-  { showChat: true, chatDetached: false, floatingAgentChrome: false },
+  { showChat: true, chatDetached: false },
 );
 
 // The traffic lights end ~80px from the window's left edge; the rail now sits inside the top
@@ -103,10 +100,10 @@ watch(
         ref="splitter"
         :items="panels"
         auto-save-id="orso-shell"
-        class="bg-background min-h-0 flex-1"
+        class="bg-shell min-h-0 flex-1"
         :ui="{
           handle: [
-            'flex w-px items-center justify-center bg-background after:absolute after:inset-y-0 after:left-1/2 after:w-2 after:-translate-x-1/2',
+            'flex w-px items-center justify-center bg-shell after:absolute after:inset-y-0 after:left-1/2 after:w-2 after:-translate-x-1/2',
             chatDetached ? 'hidden' : '',
           ].join(' '),
         }"
@@ -114,10 +111,10 @@ watch(
         @expand="onExpand"
       >
         <template #workspace-panel>
-          <div class="bg-background flex h-full min-h-0 w-full flex-col overflow-hidden">
+          <div class="bg-shell flex h-full min-h-0 w-full flex-col overflow-hidden">
             <header
               v-if="!hideTopBar || hasRail"
-              :class="['bg-background flex h-9 shrink-0 items-center gap-3 pt-0.5', topBarPadding]"
+              :class="['bg-shell flex h-10 shrink-0 items-center gap-3 py-1', topBarPadding]"
               :data-tauri-drag-region="macDesktop ? 'deep' : undefined"
               data-testid="top-bar"
             >
@@ -143,11 +140,11 @@ watch(
               </div>
             </header>
             <div
-              class="bg-background relative flex min-h-0 flex-1 flex-col overflow-hidden"
+              class="bg-shell relative flex min-h-0 flex-1 flex-col overflow-hidden"
               data-testid="workspace-stack"
             >
               <div
-                :class="cn('min-h-0 flex-1 overflow-hidden', props.floatingAgentChrome && 'pb-9')"
+                class="min-h-0 flex-1 overflow-hidden"
                 data-testid="workspace-frame"
               >
                 <slot name="workspace" />
@@ -163,7 +160,7 @@ watch(
           />
         </template>
         <template #chat-panel>
-          <div class="bg-background h-full min-h-0 w-full overflow-hidden">
+          <div class="bg-shell h-full min-h-0 w-full overflow-hidden">
             <slot name="chat" />
           </div>
         </template>

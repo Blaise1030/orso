@@ -62,7 +62,7 @@ describe("GithubAccount", () => {
     expect(document.body.textContent).toContain("Sign out");
   });
 
-  it("in the rail, shows the account name as a small label beside the avatar", async () => {
+  it("in the rail, shows only the avatar, with the name for screen readers and on hover", async () => {
     const w = mountWith(
       {
         configured: true, deviceFlow: true, source: "oauth",
@@ -74,8 +74,10 @@ describe("GithubAccount", () => {
     await flushPromises();
     const label = w.get("[data-testid='github-account-label']");
     expect(label.text()).toBe("Ada");
-    expect(label.classes()).toEqual(expect.arrayContaining(["text-xs", "truncate"]));
-    expect(w.get("[data-testid='github-account']").classes()).toContain("h-7");
+    expect(label.classes()).toContain("sr-only");
+    const button = w.get("[data-testid='github-account']");
+    expect(button.classes()).toEqual(expect.arrayContaining(["size-7", "rounded-full"]));
+    expect(button.attributes("title")).toBe("Ada");
   });
 
   it("offers Settings in the account menu", async () => {

@@ -674,10 +674,7 @@ pub async fn stream_chat(
                     }
                     // Register before re-checking so a Live publish between the
                     // checks cannot be missed.
-                    let wake = state
-                        .st
-                        .chats
-                        .stream_notify(&state.project, &state.chat);
+                    let wake = state.st.chats.stream_notify(&state.project, &state.chat);
                     let notified = wake.notified();
                     if let Some(sub) = state.st.chats.subscribe(&state.project, &state.chat) {
                         state.replay = sub.replay.into_iter().skip(state.seen).collect();

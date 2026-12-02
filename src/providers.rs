@@ -165,11 +165,7 @@ pub struct Provider {
     pub accepted_license_at: Option<String>,
 }
 
-fn provider_fields(
-    id: String,
-    command: Vec<String>,
-    acp: Vec<String>,
-) -> Provider {
+fn provider_fields(id: String, command: Vec<String>, acp: Vec<String>) -> Provider {
     Provider {
         id,
         command,
@@ -254,9 +250,8 @@ fn looks_unpinned_package(arg: &str) -> bool {
 }
 
 fn split_npm_spec(arg: &str) -> Option<(&str, &str)> {
-    if arg.starts_with('@') {
+    if let Some(rest) = arg.strip_prefix('@') {
         // @scope/name@version
-        let rest = &arg[1..];
         let slash = rest.find('/')?;
         let after_slash = &rest[slash + 1..];
         match after_slash.find('@') {
@@ -265,7 +260,11 @@ fn split_npm_spec(arg: &str) -> Option<(&str, &str)> {
         }
     } else if let Some(at) = arg.find('@') {
         Some((&arg[..at], &arg[at + 1..]))
-    } else if arg.contains('/') || arg.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.') {
+    } else if arg.contains('/')
+        || arg
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.')
+    {
         // Bare package name without version — only treat as package if it looks like one
         // and appears as an npx package argument (contains a slash for scopes already handled).
         if arg.contains('/') {
@@ -365,9 +364,8 @@ pub fn save(path: &Path, providers: &[Provider]) -> Result<(), ApiError> {
         map.insert(provider.id.clone(), provider_to_json(provider));
     }
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| {
-            ApiError::io(format!("could not create {}: {e}", parent.display()))
-        })?;
+        std::fs::create_dir_all(parent)
+            .map_err(|e| ApiError::io(format!("could not create {}: {e}", parent.display())))?;
     }
     let text = serde_json::to_string_pretty(&serde_json::Value::Object(map))
         .map_err(|e| ApiError::agent(format!("could not encode agents.json: {e}")))?;
@@ -1152,7 +1150,9 @@ mod tests {
         assert!(
             reject_unpinned_acp(&["npx".into(), "--yes".into(), "@x/y@latest".into()]).is_err()
         );
-        assert!(reject_unpinned_acp(&["npx".into(), "--yes".into(), "@x/y@^1.0.0".into()]).is_err());
+        assert!(
+            reject_unpinned_acp(&["npx".into(), "--yes".into(), "@x/y@^1.0.0".into()]).is_err()
+        );
         assert!(reject_unpinned_acp(&["npx".into(), "--yes".into(), "@x/y@1.2.3".into()]).is_ok());
     }
 
@@ -1381,11 +1381,7 @@ mod tests {
     #[test]
     fn unknown_provider_gets_base_argv_only() {
         let s = launch_spec(
-            &provider_fields(
-                "mine".into(),
-                vec!["/bin/a".into(), "-v".into()],
-                vec![],
-            ),
+            &provider_fields("mine".into(), vec!["/bin/a".into(), "-v".into()], vec![]),
             Path::new("/x"),
             true,
             Path::new("/nope"),

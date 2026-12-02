@@ -457,9 +457,7 @@ async fn provider_status(
     }
 
     let runnable = acp.is_some()
-        && (user_agent
-            || explicit_override
-            || ((available || managed) && runtime.is_ready()))
+        && (user_agent || explicit_override || ((available || managed) && runtime.is_ready()))
         && (user_agent || native_acp || adapter_ready);
 
     let signed_in = if available || managed {
@@ -773,11 +771,10 @@ pub async fn acp_registry_add(
     AxumPath(id): AxumPath<String>,
     body: Bytes,
 ) -> Result<Json<ProviderStatus>, ApiError> {
-    let AcceptLicenseBody { accept_license } = serde_json::from_slice(&body).unwrap_or(
-        AcceptLicenseBody {
+    let AcceptLicenseBody { accept_license } =
+        serde_json::from_slice(&body).unwrap_or(AcceptLicenseBody {
             accept_license: false,
-        },
-    );
+        });
     let path = agents_path(&state)?;
     let reg = crate::runtime::AcpRegistry::from_runtime_dir(&state.config.runtime_dir);
     let installed = reg.install(&id, accept_license)?;

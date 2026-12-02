@@ -1,0 +1,86 @@
+import { describe, expect, it } from "vitest";
+import { parseDocument } from "yaml";
+import { parseSettings, rangeForPath, schemaProblems, settingsDiagnostics } from "./settingsLint";
+
+describe("orso.json schema", () => {
+  it("accepts a full valid file and unknown keys", () => {
+    expect(schemaProblems({
+      root: "site", dev: "pnpm dev --port {port}", mergeMethod: "merge", prLabels: ["orso"], future: 1,
+      components: { seo: { type: "object", fields: [{ name: "title", type: "string" }] } },
+      content: [
+        { name: "posts", path: "src/content/posts", pattern: "*.md", fields: [{ name: "seo", component: "seo" }, { name: "body", type: "rich-text" }], view: { fields: ["title"] } },
+        { name: "home", type: "file", path: "src/home.json" },
+      ],
+    })).toEqual([]);
+  });
+
+  it("reports wrong values, missing paths, and cross-field rules at their paths", () => {
+    const problems = schemaProblems({
+      dev: "pnpm dev", mergeMethod: "rebase",
+      components: { a: { component: "b" }, b: { component: "a" } },
+      content: [
+        { name: "posts" },
+        { name: "posts", path: "x", fields: [{ name: "x", component: "missing" }, { name: "intro", type: "rich-text" }, { name: "y" }] },
+        { name: "g", type: "group", path: "nope", content: [] },
+      ],
+    });
+    const at = (path: (string | number)[]) => problems.filter(p => JSON.stringify(p.path) === JSON.stringify(path)).map(p => p.message);
+    expect(at(["dev"])).toEqual(["must contain {port}"]);
+    expect(at(["mergeMethod"])).toEqual(['use "squash" or "merge"']);
+    expect(at(["content", 0])).toEqual(["a collection needs a path"]);
+    expect(at(["content", 1, "name"])).toEqual(['duplicate content name "posts"']);
+    expect(at(["content", 1, "fields", 0, "component"])).toEqual(['unknown component "missing"']);
+    expect(at(["content", 1, "fields", 1, "type"])).toEqual(["rich-text is only allowed on the field named body"]);
+    expect(at(["content", 1, "fields", 2])).toEqual(["needs a type or a component"]);
+    expect(at(["content", 2, "type"])).toEqual(['use "collection" or "file" (groups are not supported)']);
+    expect(at(["content", 2, "content"])).toEqual(["groups are not supported: list these entries directly under content"]);
+    expect(at(["components", "a"])).toContain('component "a" refers back to itself');
+  });
+
+  it("must be an object", () => {
+    expect(schemaProblems([])).toEqual([{ path: [], message: "must be a map of settings" }]);
+  });
+});
+
+describe("inline lint", () => {
+  const yml = "# settings\ndev: pnpm dev\ncontent:\n  - name: posts\n    label: Posts\n";
+  const marked = (text: string, d: { from: number; to: number }) => text.slice(d.from, d.to);
+
+  it("points a path at its value, and a missing key at the entry's own key", () => {
+    const doc = parseDocument(yml);
+    expect(marked(yml, rangeForPath(doc, ["dev"], yml.length))).toBe("pnpm dev");
+    expect(marked(yml, rangeForPath(doc, ["content"], yml.length))).toBe("content");
+    expect(marked(yml, rangeForPath(doc, ["content", 0, "path"], yml.length))).toBe("n");
+    expect(marked(yml, rangeForPath(doc, ["content", 0, "label"], yml.length))).toBe("Posts");
+  });
+
+  it("marks schema errors, daemon problems and warnings in YAML", () => {
+    const found = settingsDiagnostics(yml, "orso.yml", [{ path: ["content", 0, "name"], message: "folder does not exist" }]);
+    expect(found.map(d => [d.severity, d.message, marked(yml, d)])).toEqual([
+      ["error", "dev: must contain {port}", "pnpm dev"],
+      ["error", "content.0: a collection needs a path", "n"],
+      ["error", "content.0.name: folder does not exist", "posts"],
+    ]);
+    expect(settingsDiagnostics("dev: astro dev --port {port}\n", "orso.yml").map(d => d.severity)).toEqual(["warning"]);
+  });
+
+  it("marks positions in a JSON file too", () => {
+    const text = '{\n  "dev": "pnpm dev"\n}\n';
+    const found = settingsDiagnostics(text, "orso.json");
+    expect(found.map(d => marked(text, d))).toEqual(['"pnpm dev"']);
+  });
+
+  it("marks only the syntax error when the text doesn't parse", () => {
+    const broken = "root: site\ndev: [\n";
+    expect(parseSettings(broken, "orso.yml").ok).toBe(false);
+    const found = settingsDiagnostics(broken, "orso.yml");
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toMatch(/^invalid YAML/);
+    expect(settingsDiagnostics('{ "root": "site", }', "orso.json")[0]!.message).toMatch(/^invalid JSON/);
+  });
+
+  it("an empty orso.yml is an empty map; a list is not settings", () => {
+    expect(settingsDiagnostics("", "orso.yml")).toEqual([]);
+    expect(settingsDiagnostics("- a\n", "orso.yml")[0]!.message).toBe("must be a map of settings");
+  });
+});

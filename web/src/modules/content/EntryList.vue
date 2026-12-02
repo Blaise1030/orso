@@ -3,17 +3,28 @@ import { computed, ref, watch } from "vue";
 import type { DropdownMenuItem } from "@nuxt/ui";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UDropdownMenu from "@nuxt/ui/components/DropdownMenu.vue";
+import UFieldGroup from "@nuxt/ui/components/FieldGroup.vue";
+import UBadge from "@nuxt/ui/components/Badge.vue";
+import UIcon from "@nuxt/ui/components/Icon.vue";
 import UInput from "@nuxt/ui/components/Input.vue";
-import type { ContentCollection, ContentEntrySummary } from "@/core/types";
+import type { ContentCollection, ContentEntrySummary, FieldDescriptor } from "@/core/types";
 import {
-  applyFacets,
-  entryFacets,
+  applyFilters,
+  cellTags,
+  fillDefaults,
+  tagColor,
   filterEntries,
+  filterGroups,
+  opLabel,
+  type EntryFilters,
+  type FilterGroup,
+  type FilterOp,
   formatCell,
+  columnLabel,
+  fieldAt,
   primaryField,
   sortEntries,
   type EntryAction,
-  type EntryFacet,
 } from "./entryList";
 import { humanize } from "./labels";
 
@@ -35,29 +46,100 @@ const query = ref("");
 const sortKey = ref<string | undefined>(undefined);
 const sortOrder = ref<"asc" | "desc" | undefined>(undefined);
 
-/** Checked values per filtered column; an empty or missing list means the column is not filtered. */
-const selected = ref<Record<string, unknown[]>>({});
-const facets = computed(() => entryFacets(props.collection, props.entries));
-const filtering = computed(() => !!query.value.trim() || Object.values(selected.value).some(v => v.length));
+/** Chosen values per column, from the Filter menu. */
+const filters = ref<EntryFilters>({});
 
 const visible = computed(() =>
   sortEntries(
-    applyFacets(filterEntries(props.entries, query.value, view.value), selected.value),
+    filterEntries(applyFilters(entries.value, filters.value, dateColumns.value), query.value, view.value),
     view.value,
     sortKey.value,
     sortOrder.value,
   ),
 );
 const rows = computed(() => visible.value.map(entry => ({ entry, menu: menuItems(props.actions(entry.id)) })));
-const columns = computed(() => view.value?.fields ?? []);
+const columns = computed(() => (view.value?.fields ?? []).map(path => ({
+  path,
+  label: columnLabel(props.collection.fields, path),
+  field: fieldAt(props.collection.fields, path),
+  sortable: (view.value?.sort ?? view.value?.fields ?? []).includes(path),
+})));
+/** The sort on screen: a clicked column, else the view's default, else the primary column ascending. */
+const activeSort = computed(() => {
+  const v = view.value;
+  if (!v) return null;
+  return {
+    key: sortKey.value ?? v.default?.sort ?? primaryField(v),
+    order: sortOrder.value ?? (v.default?.order === "desc" ? "desc" : "asc"),
+  };
+});
 const primary = computed(() => (view.value ? primaryField(view.value) : "id"));
+/** What the table shows and filters: entries with column defaults filled in. */
+const entries = computed(() => fillDefaults(props.entries, columns.value));
 
-const KIND_ICON = {
+/** Filters come from the table's columns and the values the entries actually hold. */
+const groups = computed(() => (useTable.value ? filterGroups(entries.value, columns.value, primary.value) : []));
+const dateColumns = computed(() => new Set(groups.value.filter(g => g.kind === "date").map(g => g.path)));
+/** The chips row, in the order the filters were added. */
+const activeFilters = computed(() => Object.entries(filters.value).flatMap(([path, f]) => {
+  const group = groups.value.find(g => g.path === path);
+  if (!group || !f.values.length) return [];
+  const labels = f.values.map(v => group.options.find(o => o.value === v)?.label ?? v);
+  return [{ group, op: f.op, count: f.values.length, opText: opLabel(f.op, f.values.length), text: labels.length > 2 ? `${labels.length} ${group.kind === "date" ? "ranges" : "values"}` : labels.join(", ") }];
+}));
+const activeCount = computed(() => activeFilters.value.length);
+const filtering = computed(() => !!query.value.trim() || activeCount.value > 0);
+
+function toggleFilter(path: string, value: string) {
+  const current = filters.value[path] ?? { op: "is" as FilterOp, values: [] };
+  const values = current.values.includes(value) ? current.values.filter(v => v !== value) : [...current.values, value];
+  // Spreading keeps a filter's place in the row while it changes; a new one goes at the end.
+  if (values.length) filters.value = { ...filters.value, [path]: { ...current, values } };
+  else clearFilter(path);
+}
+function setOp(path: string, op: FilterOp) {
+  const current = filters.value[path];
+  if (current) filters.value = { ...filters.value, [path]: { ...current, op } };
+}
+function clearFilter(path: string) {
+  const { [path]: _old, ...rest } = filters.value;
+  filters.value = rest;
+}
+
+/** A column's values as checkboxes; picking one keeps the menu open so several can be chosen. */
+function optionItems(g: FilterGroup): DropdownMenuItem[] {
+  const chosen = filters.value[g.path]?.values ?? [];
+  return g.options.map(o => ({
+    type: "checkbox" as const,
+    label: o.label,
+    count: o.count,
+    checked: chosen.includes(o.value),
+    disabled: o.count === 0 && !chosen.includes(o.value),
+    "data-testid": `content-filter-option-${g.path}-${o.value}`,
+    onSelect: (e: Event) => e.preventDefault(),
+    onUpdateChecked: () => toggleFilter(g.path, o.value),
+  }));
+}
+/** The Filter button: one submenu per column. */
+const filterMenu = computed<DropdownMenuItem[]>(() => groups.value.map(g => ({
+  label: g.label,
+  "data-testid": `content-filter-group-${g.path}`,
+  children: optionItems(g),
+})));
+function opItems(path: string, count: number): DropdownMenuItem[] {
+  return (["is", "not"] as const).map(op => ({
+    label: opLabel(op, count),
+    "data-testid": `content-filter-op-${path}-${op}`,
+    onSelect: () => setOp(path, op),
+  }));
+}
+
+const KIND_ICON: Partial<Record<ContentEntrySummary["kind"], string>> = {
   markdown: "i-hugeicons-file-01",
   mdx: "i-hugeicons-file-01",
   json: "i-hugeicons-file-script",
   yaml: "i-hugeicons-file-script",
-} as const;
+};
 
 /**
  * Menu rows for UDropdownMenu. Action icons are components (owned by `entryList.ts`), so they are
@@ -77,61 +159,22 @@ function menuItems(actions: EntryAction[]): DropdownMenuItem[] {
       });
 }
 
-function toggleFacet(field: string, value: unknown, checked: boolean) {
-  const current = selected.value[field] ?? [];
-  const next = checked ? [...current, value] : current.filter(v => v !== value);
-  selected.value = { ...selected.value, [field]: next };
-}
-
-function facetItems(facet: EntryFacet): DropdownMenuItem[] {
-  const current = selected.value[facet.field] ?? [];
-  const items: DropdownMenuItem[] = facet.options.map(option => ({
-    type: "checkbox",
-    label: option.label,
-    checked: current.includes(option.value),
-    onUpdateChecked: (checked: boolean) => toggleFacet(facet.field, option.value, checked),
-    // Keep the menu open so several values can be ticked in a row.
-    onSelect: (e: Event) => e.preventDefault(),
-  }));
-  if (current.length) {
-    items.push({ type: "separator" }, {
-      label: "Clear",
-      onSelect: () => { selected.value = { ...selected.value, [facet.field]: [] }; },
-    });
-  }
-  return items;
-}
-
-/** "Status", "Status: Draft", or "Status · 2" for several values. */
-function facetLabel(facet: EntryFacet): string {
-  const current = selected.value[facet.field] ?? [];
-  if (!current.length) return facet.label;
-  if (current.length === 1) {
-    const option = facet.options.find(o => o.value === current[0]);
-    return `${facet.label}: ${option?.label ?? String(current[0])}`;
-  }
-  return `${facet.label} · ${current.length}`;
-}
-
-function cellValue(entry: ContentEntrySummary, field: string): string {
-  if (field === "id") return humanize(entry.id);
-  return formatCell(entry.values?.[field]);
+function cellValue(entry: ContentEntrySummary, col: { path: string; field?: FieldDescriptor }): string {
+  if (col.path === "id") return humanize(entry.id);
+  return formatCell(entry.values?.[col.path], col.field);
 }
 
 function toggleSort(field: string) {
   const sortable = view.value?.sort ?? view.value?.fields ?? [];
   if (!sortable.includes(field)) return;
-  if (sortKey.value !== field) {
-    sortKey.value = field;
-    sortOrder.value = "asc";
-    return;
-  }
-  sortOrder.value = sortOrder.value === "asc" ? "desc" : "asc";
+  const current = activeSort.value;
+  sortKey.value = field;
+  sortOrder.value = current?.key === field && current.order === "asc" ? "desc" : "asc";
 }
 
 function resetViewState() {
   query.value = view.value?.default?.search ?? "";
-  selected.value = {};
+  filters.value = {};
   sortKey.value = undefined;
   sortOrder.value = undefined;
 }
@@ -155,24 +198,6 @@ watch(() => props.collection.name, resetViewState, { immediate: true });
         </div>
       </div>
       <div class="ml-auto flex shrink-0 items-center gap-2">
-        <UDropdownMenu
-          v-for="facet in facets"
-          :key="facet.field"
-          :items="facetItems(facet)"
-          :content="{ align: 'end' }"
-          :ui="{ content: 'w-48' }"
-        >
-          <UButton
-            type="button"
-            size="sm"
-            color="neutral"
-            :variant="selected[facet.field]?.length ? 'soft' : 'outline'"
-            trailing-icon="i-hugeicons-arrow-down-01"
-            :label="facetLabel(facet)"
-            data-testid="content-facet"
-            :data-facet="facet.field"
-          />
-        </UDropdownMenu>
         <UInput
           v-model="query"
           icon="i-hugeicons-search-01"
@@ -182,6 +207,21 @@ watch(() => props.collection.name, resetViewState, { immediate: true });
           placeholder="Filter entries"
           aria-label="Filter entries"
         />
+        <UDropdownMenu v-if="groups.length" :items="filterMenu" :content="{ align: 'end' }" :ui="{ content: 'min-w-48' }">
+          <UButton
+            type="button"
+            color="neutral"
+            variant="outline"
+            size="sm"
+            icon="i-hugeicons-filter"
+            :label="activeCount ? `Filter · ${activeCount}` : 'Filter'"
+            class="shrink-0"
+            data-testid="content-filter-menu"
+          />
+          <template #item-trailing="{ item }">
+            <span v-if="typeof item.count === 'number'" class="text-muted text-xs tabular-nums">{{ item.count }}</span>
+          </template>
+        </UDropdownMenu>
         <UButton
           type="button"
           size="sm"
@@ -195,6 +235,30 @@ watch(() => props.collection.name, resetViewState, { immediate: true });
         />
       </div>
     </header>
+    <!-- Linear-style filter chips on their own row: field · condition · values · remove. -->
+    <div v-if="activeFilters.length" class="flex flex-wrap items-center gap-1.5 px-4 pb-2" data-testid="content-active-filters">
+      <UFieldGroup v-for="f in activeFilters" :key="f.group.path" size="xs" :data-testid="`content-active-filter-${f.group.path}`">
+        <UButton color="neutral" variant="outline" :label="f.group.label" class="text-highlighted pointer-events-none font-medium" tabindex="-1" />
+        <UDropdownMenu :items="opItems(f.group.path, f.count)" :content="{ align: 'start' }">
+          <UButton color="neutral" variant="outline" :label="f.opText" class="text-muted" :data-testid="`content-filter-op-${f.group.path}`" />
+        </UDropdownMenu>
+        <UDropdownMenu :items="optionItems(f.group)" :content="{ align: 'start' }" :ui="{ content: 'min-w-48' }">
+          <UButton color="neutral" variant="outline" :label="f.text" :data-testid="`content-filter-values-${f.group.path}`" />
+          <template #item-trailing="{ item }">
+            <span v-if="typeof item.count === 'number'" class="text-muted text-xs tabular-nums">{{ item.count }}</span>
+          </template>
+        </UDropdownMenu>
+        <UButton
+          color="neutral"
+          variant="outline"
+          icon="i-hugeicons-cancel-01"
+          :aria-label="`Remove filter ${f.group.label}`"
+          :data-testid="`content-filter-remove-${f.group.path}`"
+          @click="clearFilter(f.group.path)"
+        />
+      </UFieldGroup>
+      <UButton type="button" color="neutral" variant="ghost" size="xs" label="Clear" data-testid="content-clear-filters" @click="filters = {}" />
+    </div>
     <p v-if="loading" class="text-muted px-4 text-sm">Loading content…</p>
     <div v-else-if="!visible.length" class="text-muted px-4 py-10 text-center text-sm" data-testid="content-entry-empty">
       {{ filtering ? "No matches" : "No entries yet" }}
@@ -206,12 +270,22 @@ watch(() => props.collection.name, resetViewState, { immediate: true });
             <tr class="text-muted border-default bg-sidebar border-b text-xs">
               <th
                 v-for="col in columns"
-                :key="col"
+                :key="col.path"
                 class="px-3 py-2 font-medium"
-                :class="{ 'cursor-pointer select-none': (view?.sort ?? view?.fields)?.includes(col) }"
-                @click="toggleSort(col)"
+                :class="{ 'hover:text-default cursor-pointer select-none': col.sortable }"
+                :aria-sort="activeSort?.key === col.path ? (activeSort.order === 'asc' ? 'ascending' : 'descending') : undefined"
+                :data-testid="`content-column-${col.path}`"
+                @click="toggleSort(col.path)"
               >
-                {{ col }}
+                <span class="inline-flex items-center gap-1">
+                  {{ col.label }}
+                  <UIcon
+                    v-if="activeSort?.key === col.path"
+                    :name="activeSort.order === 'asc' ? 'i-hugeicons-arrow-up-01' : 'i-hugeicons-arrow-down-01'"
+                    class="size-3.5"
+                    aria-hidden="true"
+                  />
+                </span>
               </th>
               <th class="w-10 px-2 py-2" />
             </tr>
@@ -227,11 +301,21 @@ watch(() => props.collection.name, resetViewState, { immediate: true });
             >
               <td
                 v-for="col in columns"
-                :key="col"
+                :key="col.path"
                 class="px-3 py-2"
-                :class="{ 'font-medium': col === primary }"
+                :class="col.path === primary ? 'font-medium' : 'text-muted'"
               >
-                {{ cellValue(r.entry, col) }}
+                <span v-if="col.path !== primary && cellTags(r.entry.values?.[col.path], col.field)" class="flex flex-wrap gap-1" :data-testid="`content-cell-tags-${col.path}`">
+                  <UBadge
+                    v-for="tag in cellTags(r.entry.values?.[col.path], col.field)"
+                    :key="tag"
+                    :color="tagColor(tag)"
+                    :variant="tagColor(tag) === 'neutral' ? 'outline' : 'soft'"
+                    size="sm"
+                    :label="tag"
+                  />
+                </span>
+                <template v-else>{{ cellValue(r.entry, col) }}</template>
               </td>
               <td class="px-1 py-1" @click.stop>
               <UDropdownMenu v-if="r.menu.length" :items="r.menu" :content="{ align: 'end' }" :ui="{ content: 'w-48' }">

@@ -201,11 +201,11 @@ describe("ReviewChange", () => {
   it("shows the gone copy with a way back on 404", async () => {
     const { w, router } = await mountChange({
       review: vi.fn(async () => {
-        throw new ApiError("UNKNOWN", "This change is no longer waiting", 404);
+        throw new ApiError("UNKNOWN", "This task is no longer waiting", 404);
       }),
       reviewDiff: vi.fn(async () => diffOf(DIFF)),
     });
-    expect(w.text()).toContain("This change is no longer waiting");
+    expect(w.text()).toContain("This task is no longer waiting");
     await w.get("[data-testid='review-back']").trigger("click");
     await flushPromises();
     expect(router.currentRoute.value.path).toBe("/p/site/review");
@@ -394,7 +394,7 @@ describe("ReviewChange", () => {
       expect(reviews[0]!.text()).toContain("bo sent this back");
       // The send-back's comment is quoted under it.
       await vi.waitFor(() => expect(reviews[0]!.get("[data-testid='review-verdict-comment']").text()).toContain("Fix the title"));
-      expect(reviews[1]!.text()).toContain("bo greenlit this change");
+      expect(reviews[1]!.text()).toContain("bo greenlit this task");
       expect(w.get("[data-testid='review-timeline-state']").text()).toContain("Merged");
     });
 
@@ -812,12 +812,12 @@ describe("ReviewChange", () => {
     it("folds one side at a time and remembers it in this browser", async () => {
       const { w } = await mountChange({ ...base(), reviewPreview: vi.fn(async () => READY) });
       const hideChange = w.get("[data-testid='browser-frame-collapse-change']");
-      expect(hideChange.attributes("aria-label")).toBe("Hide this change");
+      expect(hideChange.attributes("aria-label")).toBe("Hide this task");
       expect(w.get("[data-testid='browser-frame-collapse-live']").attributes("aria-label")).toBe("Hide live site");
       await hideChange.trigger("click");
       await flushPromises();
       expect(shown(w, "change")).toBe(false);
-      expect(strip(w, "change").text()).toContain("This change");
+      expect(strip(w, "change").text()).toContain("This task");
       expect(shown(w, "live")).toBe(true);
       expect(localStorage.getItem("orso.review.collapsed")).toBe("change");
       // Folding the other side unfolds this one.
@@ -1009,7 +1009,7 @@ describe("ReviewChange", () => {
 
     it("says the change was updated and reloads detail and diff on head_moved", async () => {
       const decideReview = vi.fn(async () => {
-        throw new ApiError("UNKNOWN", "This change was updated since you opened it", 409, { reason: "head_moved" });
+        throw new ApiError("UNKNOWN", "This task was updated since you opened it", 409, { reason: "head_moved" });
       });
       const review = vi.fn(async () => ({ ...DETAIL }));
       const reviewDiff = vi.fn(async () => diffOf(DIFF));
@@ -1019,7 +1019,7 @@ describe("ReviewChange", () => {
       await flushPromises();
       await vi.waitFor(() => expect(review).toHaveBeenCalledTimes(2));
       expect(reviewDiff).toHaveBeenCalledTimes(2);
-      expect(w.text()).toContain("This change was updated since you opened it");
+      expect(w.text()).toContain("This task was updated since you opened it");
       expect(client.getQueryData<ReviewItem[]>(reviewKeys.inbox("site"))?.[0]?.myState).toBe("new");
     });
 
@@ -1050,12 +1050,12 @@ describe("ReviewChange", () => {
 
       it("closes on head_moved and shows the message on the page", async () => {
         const decideReview = vi.fn(async () => {
-          throw new ApiError("UNKNOWN", "This change was updated since you opened it", 409, { reason: "head_moved" });
+          throw new ApiError("UNKNOWN", "This task was updated since you opened it", 409, { reason: "head_moved" });
         });
         const { w } = await openDialog({ decideReview });
         await submit();
         await vi.waitFor(() => expect(dialog().find("[data-testid='send-back-comment']").exists()).toBe(false));
-        expect(w.get("[data-testid='review-decide-error']").text()).toContain("This change was updated since you opened it");
+        expect(w.get("[data-testid='review-decide-error']").text()).toContain("This task was updated since you opened it");
       });
 
       it("keeps the dialog open and shows another failure inside it", async () => {

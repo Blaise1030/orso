@@ -52,7 +52,7 @@ it("add collection emits updated tree", async () => {
 it("selecting collection shows path input", async () => {
   const w = mountBuilder();
   await w.get('[data-testid="schema-tree-node"]').trigger("click");
-  expect(w.get('[data-testid="schema-node-path"]').exists()).toBe(true);
+  expect(w.find('[data-testid="schema-node-path"]').exists()).toBe(true);
 });
 
 it("components tab add emits components update", async () => {

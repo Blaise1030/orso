@@ -67,7 +67,6 @@ export function createChatStream(opts: ChatStreamOptions): ChatStream {
   const createSource: ChatStreamFactory =
     opts.createSource ?? ((url) => new EventSource(url) as unknown as ChatStreamSource);
   let source: ChatStreamSource | null = null;
-  let opened = false;
   let applied = opts.initialApplied?.() ?? 0;
   /** EventSource retried the previous URL; replace it with `after=applied`. */
   let replaceStaleUrl = false;
@@ -95,7 +94,6 @@ export function createChatStream(opts: ChatStreamOptions): ChatStream {
         connect();
         return;
       }
-      opened = true;
     };
     s.onmessage = (ev) => {
       if (source !== s) return;

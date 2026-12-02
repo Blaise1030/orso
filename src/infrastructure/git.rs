@@ -12,8 +12,9 @@ impl GitPort for GitAdapter {
     fn changed_paths<'a>(
         &'a self,
         dir: &'a Path,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Vec<String>, ApiError>> + Send + 'a>>
-    {
+    ) -> std::pin::Pin<
+        Box<dyn std::future::Future<Output = Result<Vec<String>, ApiError>> + Send + 'a>,
+    > {
         Box::pin(crate::git::changed_paths(dir))
     }
 

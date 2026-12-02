@@ -221,7 +221,7 @@ fn provider<'a>(body: &'a Value, id: &str) -> &'a Value {
 }
 
 #[tokio::test]
-async fn status_reports_runtime_and_opencode_free_models_signed_out() {
+async fn status_reports_runtime_and_opencode_needs_sign_in_for_free_models() {
     let tmp = tempfile::tempdir().unwrap();
     let runtime_dir = tmp.path().join("runtimes");
     let bytes = archive(VERSION);
@@ -247,8 +247,14 @@ async fn status_reports_runtime_and_opencode_free_models_signed_out() {
     assert_eq!(opencode["installed"], true);
     assert_eq!(opencode["signedIn"], false);
     assert_eq!(opencode["freeModels"], true);
-    assert_eq!(opencode["chatReady"], true);
-    assert!(opencode["reason"].is_null());
+    // Free models still need a working OpenCode login, so signed out it isn't chat-ready yet.
+    assert_eq!(opencode["chatReady"], false);
+    assert!(
+        opencode["reason"]
+            .as_str()
+            .is_some_and(|r| r.starts_with("Sign in to") && r.ends_with("to use free models.")),
+        "{opencode}"
+    );
 
     let claude = provider(&body, "claude");
     assert_eq!(claude["chatReady"], false);

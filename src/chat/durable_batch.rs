@@ -48,9 +48,7 @@ impl DurableBatch {
             self.since = Some(Instant::now());
         }
         self.pending.push(chunk);
-        let aged = self
-            .since
-            .is_some_and(|t| t.elapsed() >= FLUSH_AFTER);
+        let aged = self.since.is_some_and(|t| t.elapsed() >= FLUSH_AFTER);
         if self.pending_bytes >= FLUSH_BYTES || aged {
             self.flush();
         }
@@ -79,7 +77,9 @@ impl Drop for DurableBatch {
 }
 
 fn chunk_bytes(chunk: &UiChunk) -> usize {
-    serde_json::to_string(chunk).map(|s| s.len() + 1).unwrap_or(0)
+    serde_json::to_string(chunk)
+        .map(|s| s.len() + 1)
+        .unwrap_or(0)
 }
 
 #[cfg(test)]
@@ -121,7 +121,11 @@ mod tests {
         batch.note(delta("a"));
         batch.note(delta("b"));
         batch.note(delta("c"));
-        assert_eq!(disk_len(dir.path(), "c1"), 0, "hot deltas must not hit disk yet");
+        assert_eq!(
+            disk_len(dir.path(), "c1"),
+            0,
+            "hot deltas must not hit disk yet"
+        );
         batch.note(turn_end());
         let on_disk = load(dir.path(), "proj", "c1");
         assert_eq!(on_disk.len(), 4);

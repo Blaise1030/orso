@@ -82,7 +82,7 @@ describe("PrMenu", () => {
 
   it("shows a red cross for an open PR with failing checks", async () => {
     const { w } = await mountWith({ ...draft, state: "open", checks: "failing" });
-    expect(w.find("[data-testid='pr-status']").text()).toBe("Waiting for greenlight · Checks failing");
+    expect(w.find("[data-testid='pr-status']").text()).toBe("Waiting for review · Checks failing");
     expect(w.find("[data-testid='pr-status-icon']").classes()).toContain("text-error");
   });
 

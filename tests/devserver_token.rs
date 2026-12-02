@@ -59,6 +59,8 @@ async fn each_start_injects_a_fresh_token_and_resolves_the_endpoint() {
     let state = AppState::with_options(config(tmp.path()), false, options());
     let id = state.projects.create("Site").await.unwrap().id;
     let dir = state.projects.get(&id).await.unwrap().dir;
+    // The starter has no settings file; without one the preview waits for setup instead of starting.
+    std::fs::write(dir.join("orso.yml"), "{}\n").unwrap();
 
     assert!(state.content_endpoint(&id).await.unwrap().is_none());
     assert!(state.content_endpoint("missing").await.is_err());

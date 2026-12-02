@@ -136,7 +136,7 @@ function playSample() {
       <SettingsRow
         icon="i-hugeicons-sidebar-right"
         title="Agent panel"
-        description="Dock the chat in a sidebar, or float it over the page with a bottom bar like Linear."
+        description="Float the chat from a button you can drag to any edge, or dock it in a sidebar."
       >
         <template #actions>
           <USelect

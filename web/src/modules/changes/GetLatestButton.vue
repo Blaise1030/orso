@@ -5,7 +5,7 @@ import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import { getLatest } from "./getLatest";
 import { useChangesStore } from "./store";
 
-defineProps<{ projectId: string }>();
+defineProps<{ projectId: string; buttonClass?: string }>();
 const store = useChangesStore();
 
 /** Null while the daemon hasn't said — keep it enabled rather than wrongly disabling. */
@@ -27,6 +27,7 @@ const disabled = computed(
         square
         icon="i-hugeicons-cloud-download"
         :loading="store.updating"
+        :class="buttonClass"
         data-testid="get-latest"
         :aria-label="title"
         :disabled="disabled"

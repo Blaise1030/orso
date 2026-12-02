@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 
 import { startChange, chatCheckpoint } from "../fixtures/daemon";
-import { expect, openChangePanel, openPrMenu, test } from "../fixtures/orso";
+import { expect, expectShared, openChangePanel, openPrMenu, openedUrl, test } from "../fixtures/orso";
 
 function git(cwd: string, args: string[]): string {
   return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
@@ -34,12 +34,9 @@ test("shares a preview: push, draft PR, link; re-share advances remote without s
   await openChangePanel(page);
   await page.getByTestId("share-preview").click();
 
-  await expect(page.getByTestId("pr-menu")).toBeVisible({ timeout: 30_000 });
+  await expectShared(page);
   await openPrMenu(page);
-  await expect(page.getByTestId("pr-link")).toHaveAttribute(
-    "href",
-    "https://github.com/acme/site/pull/1",
-  );
+  expect(await openedUrl(page, page.getByTestId("pr-link"))).toBe("https://github.com/acme/site/pull/1");
   await page.keyboard.press("Escape");
 
   expect(git(bareRemote, ["rev-parse", "refs/heads/content/launch-week"])).toBe(
@@ -74,10 +71,7 @@ test("shares a preview: push, draft PR, link; re-share advances remote without s
   // Shared and up to date: there is nothing left to push, so Share steps aside.
   await expect(page.getByTestId("share-preview")).toBeHidden();
   await openPrMenu(page);
-  await expect(page.getByTestId("pr-link")).toHaveAttribute(
-    "href",
-    "https://github.com/acme/site/pull/1",
-  );
+  expect(await openedUrl(page, page.getByTestId("pr-link"))).toBe("https://github.com/acme/site/pull/1");
 });
 
 test("share preview shows push-access error on 403", async ({ page, orso }) => {

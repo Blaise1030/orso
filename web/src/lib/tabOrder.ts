@@ -18,6 +18,9 @@ export const DEFAULT_TAB_ORDER: readonly ProjectTab[] = [
   "settings",
 ];
 
+/** Tabs left out of the editing tabs: Review has its own Site | Reviews switch; History is removed. */
+export const HIDDEN_TABS: ReadonlySet<ProjectTab> = new Set<ProjectTab>(["review", "history"]);
+
 function readSaved(): unknown {
   try {
     return JSON.parse(localStorage.getItem(TAB_ORDER_KEY) ?? "null");
@@ -85,5 +88,5 @@ export function saveTabOrder(ids: ProjectTab[]) {
 
 /** The tab a project opens on. */
 export function firstTab(): ProjectTab {
-  return loadTabOrder()[0]!;
+  return loadTabOrder().find((id) => !HIDDEN_TABS.has(id)) ?? "preview";
 }

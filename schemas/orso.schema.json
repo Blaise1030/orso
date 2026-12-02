@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "orso.json",
-  "description": "Per-project settings for the orso daemon, read from orso.json at the repo root. Every field is optional: missing fields fall back to the defaults noted below, and empty strings mean unset for the string settings. This schema mirrors the daemon's validation in src/settings.rs permissively: unknown top-level keys and unknown extra properties are preserved by the daemon on save, so they are allowed here; cross-field rules JSON Schema cannot express (duplicate content names, unknown or cyclic component references, whether root/installDir exist on disk) are still checked by the daemon and reported as invalid_settings.",
+  "title": "orso.yml / orso.json",
+  "description": "Per-project settings for the orso daemon, read from orso.yml (or the older orso.json) at the repo root; both hold this same document. Every field is optional: missing fields fall back to the defaults noted below, and empty strings mean unset for the string settings. This schema mirrors the daemon's validation in src/settings.rs permissively: unknown top-level keys and unknown extra properties are preserved by the daemon on save, so they are allowed here; cross-field rules JSON Schema cannot express (duplicate content names, unknown or cyclic component references, whether root/installDir exist on disk) are still checked by the daemon and reported as invalid_settings.",
   "type": "object",
   "additionalProperties": true,
   "properties": {
@@ -40,7 +40,7 @@
     },
     "content": {
       "type": "array",
-      "description": "CMS content structures (collections, files, and nav groups). When this is a non-empty array the daemon builds its content catalog from orso.json alone and ignores the Astro manifest (.astro/orso-content.json); when omitted or empty, the manifest path is used unchanged.",
+      "description": "CMS content: one flat list of collections and single files (groups are not supported). When this is a non-empty array the daemon builds its content catalog from the settings file alone and ignores the Astro manifest (.astro/orso-content.json); when omitted or empty, the manifest path is used unchanged.",
       "items": { "$ref": "#/$defs/contentNode" }
     },
     "components": {
@@ -56,9 +56,9 @@
   "$defs": {
     "contentNode": {
       "type": "object",
-      "description": "One node in the content tree: a collection (the default when type is omitted), a single file, or a nav-only group nesting other nodes under content.",
+      "description": "One entry in content: a collection (the default when type is omitted) or a single file.",
       "additionalProperties": true,
-      "required": ["name"],
+      "required": ["name", "path"],
       "properties": {
         "name": {
           "type": "string",
@@ -71,14 +71,14 @@
         },
         "type": {
           "type": "string",
-          "enum": ["collection", "file", "group"],
+          "enum": ["collection", "file"],
           "default": "collection",
-          "description": "collection: many files under path matching pattern. file: the single file at path, edited as a singleton. group: nav only, nests nodes under content and must not have a path or fields."
+          "description": "collection: many files under path matching pattern. file: the single file at path, edited as a singleton."
         },
         "path": {
           "type": "string",
           "minLength": 1,
-          "description": "Directory (collection) or file (file) under the root folder. Required for collection and file nodes; a group must not set a non-empty path."
+          "description": "Directory (collection) or file (file) under the root folder. Required."
         },
         "pattern": {
           "type": "string",
@@ -142,35 +142,9 @@
           "description": "Editor field schema for entries in this node. A field named body with type rich-text (or string) is the markdown/mdx body and is kept out of frontmatter.",
           "items": { "$ref": "#/$defs/field" }
         },
-        "view": { "$ref": "#/$defs/contentView" },
-        "content": {
-          "type": "array",
-          "description": "Child nodes of a group.",
-          "items": { "$ref": "#/$defs/contentNode" }
-        }
+        "view": { "$ref": "#/$defs/contentView" }
       },
-      "allOf": [
-        {
-          "if": {
-            "properties": { "type": { "const": "group" } },
-            "required": ["type"]
-          },
-          "then": {
-            "allOf": [
-              {
-                "not": {
-                  "properties": { "path": { "minLength": 1 } },
-                  "required": ["path"]
-                }
-              },
-              {
-                "properties": { "fields": { "type": "null" } }
-              }
-            ]
-          },
-          "else": { "required": ["path"] }
-        }
-      ]
+      "not": { "required": ["content"] }
     },
     "contentView": {
       "type": "object",

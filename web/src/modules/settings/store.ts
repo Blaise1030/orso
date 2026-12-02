@@ -2,77 +2,50 @@ import { defineStore } from "pinia";
 import { computed, onScopeDispose, ref } from "vue";
 import { useDaemon } from "@/core/daemon";
 import { ApiError } from "@/core/api";
-import type { ContentNode, SettingsDoc } from "@/core/types";
+import type { SettingsDoc } from "@/core/types";
+import { stringify } from "yaml";
+import { parseSettings, schemaProblems, type SettingsProblem } from "./settingsLint";
 import { errorMessage } from "@orso/utils";
 
 export interface SettingsConflict { reason: "stale_content" | "branch_changed"; message: string }
-/** The known fields typed as text. */
-export type TextField = "root" | "installDir" | "install" | "dev";
-export type SettingsField = TextField | "mergeMethod" | "prLabels";
-/**
- * The known fields as the form edits them. Text fields and `mergeMethod` use `""` for unset;
- * `prLabels` uses `null` for unset, so `[]` (labelling turned off) stays distinct.
- */
-export type SettingsDraft = Record<TextField, string> & { mergeMethod: string; prLabels: string[] | null };
 
-/** `null` means leave the file key untouched; a value (including `[]` / `{}`) is written on save. */
-type ContentDraft = ContentNode[] | null;
-type ComponentsDraft = Record<string, unknown> | null;
-
-function contentFromDoc(d: SettingsDoc | null): ContentNode[] | undefined {
-  const v = d?.settings.content;
-  return Array.isArray(v) ? (v as ContentNode[]) : undefined;
-}
-/** Effective merge flag: contentMerge, else settings.content.merge, else keep unknown keys. */
-function mergeFromDoc(d: SettingsDoc | null): boolean {
-  const top = d?.settings.contentMerge;
-  if (typeof top === "boolean") return top;
-  const nested = d?.settings.settings;
-  if (nested && typeof nested === "object" && !Array.isArray(nested)) {
-    const content = (nested as Record<string, unknown>).content;
-    if (content && typeof content === "object" && !Array.isArray(content)) {
-      const merge = (content as Record<string, unknown>).merge;
-      if (typeof merge === "boolean") return merge;
-    }
-  }
-  return true;
-}
-
-function componentsFromDoc(d: SettingsDoc | null): Record<string, unknown> | undefined {
-  const v = d?.settings.components;
-  return v && typeof v === "object" && !Array.isArray(v) ? { ...(v as Record<string, unknown>) } : undefined;
-}
-
-export const SETTINGS_FILE = "orso.json";
-export const SETTINGS_FIELDS: readonly SettingsField[] = ["root", "installDir", "install", "dev", "mergeMethod", "prLabels"];
+/** The settings files, in the order the daemon looks for them. */
+export const SETTINGS_FILES = ["orso.yml", "orso.json"] as const;
 /** Fields only Publish and Share read: a problem with them doesn't stop the dev server. */
 export const PUBLISH_FIELDS: readonly string[] = ["mergeMethod", "prLabels"];
-const isField = (key: string): key is SettingsField => (SETTINGS_FIELDS as readonly string[]).includes(key);
-const isSet = (value: SettingsDraft[SettingsField]) => Array.isArray(value) || !!value;
-const same = (a: SettingsDraft[SettingsField], b: SettingsDraft[SettingsField]) => JSON.stringify(a) === JSON.stringify(b);
 
-/** The known fields as the file sets them; a value of the wrong type reads as unset. */
-function draftOf(d: SettingsDoc | null): SettingsDraft {
-  const value = (key: TextField | "mergeMethod") => { const v = d?.settings[key]; return typeof v === "string" ? v : ""; };
-  const labels = d?.settings.prLabels;
-  return {
-    root: value("root"), installDir: value("installDir"), install: value("install"), dev: value("dev"),
-    mergeMethod: value("mergeMethod"),
-    prLabels: Array.isArray(labels) && labels.every(l => typeof l === "string") ? [...labels] : null,
-  };
+/** The file's text as written; a missing file starts empty (`orso.yml`) or as `{}` (`orso.json`). */
+export function settingsText(d: SettingsDoc | null): string {
+  // A daemon from before orso.yml sends neither `file` nor `source`: show its settings as JSON.
+  if (d?.exists) return d.source ?? `${JSON.stringify(d.settings, null, 2)}\n`;
+  return settingsFile(d).endsWith(".json") ? "{}\n" : "";
 }
 
-/** The repo-root `orso.json`: the known fields edited in a form, unknown keys kept as they are. */
+/** The file being edited; an older daemon that doesn't name it only knew `orso.json`. */
+/** Points editors at the schema from YAML, where `$schema` isn't a setting. */
+export const YAML_SCHEMA_COMMENT = "# yaml-language-server: $schema=./schemas/orso.schema.json";
+
+/** JSON settings text as the `orso.yml` it becomes: the schema comment, then the same keys in order. */
+export function jsonToYaml(value: Record<string, unknown>): string {
+  const { $schema: _schema, ...rest } = value;
+  const body = Object.keys(rest).length ? stringify(rest, { lineWidth: 0 }) : "";
+  return `${YAML_SCHEMA_COMMENT}\n${body}`;
+}
+
+export function settingsFile(d: SettingsDoc | null): string {
+  if (!d) return "orso.yml";
+  return d.file ?? "orso.json";
+}
+
+/** The repo-root settings file (`orso.yml`, or an older `orso.json`), edited as text and saved as typed. */
 export const useSettingsStore = defineStore("settings", () => {
   const daemon = useDaemon();
   const projectId = ref("");
   const doc = ref<SettingsDoc | null>(null);
-  const draft = ref<SettingsDraft>(draftOf(null));
-  /** null = not editing content; preserve file value on save. */
-  const contentDraft = ref<ContentDraft>(null);
-  const componentsDraft = ref<ComponentsDraft>(null);
-  /** null = leave contentMerge as the file has it. */
-  const contentMergeDraft = ref<boolean | null>(null);
+  /** The editor text; null until it is edited, so the loaded file shows through. */
+  const textDraft = ref<string | null>(null);
+  /** Set after Convert to orso.yml: the draft is YAML and Save moves the file. */
+  const convertTo = ref<string | null>(null);
   const loading = ref(false);
   const saving = ref(false);
   const error = ref<string | null>(null);
@@ -81,84 +54,65 @@ export const useSettingsStore = defineStore("settings", () => {
   const needsChange = ref(false);
   /** The file changed on disk while the draft was being edited. */
   const changedOnDisk = ref(false);
-  /** Per-field problems from the last refused save; they replace the file's own errors until cleared. */
-  const saveErrors = ref<Record<string, string> | null>(null);
+  /** Problems from the last refused save; they replace the file's own errors until cleared. */
+  const saveErrors = ref<SettingsProblem[] | null>(null);
   let request = 0;
 
-  const dirty = computed(() => {
-    const d = doc.value;
-    if (!d) return false;
-    const base = draftOf(d);
-    if (SETTINGS_FIELDS.some(key => !same(draft.value[key], base[key]))) return true;
-    if (contentDraft.value !== null && JSON.stringify(contentDraft.value) !== JSON.stringify(contentFromDoc(d) ?? [])) return true;
-    if (componentsDraft.value !== null && JSON.stringify(componentsDraft.value) !== JSON.stringify(componentsFromDoc(d) ?? {})) return true;
-    if (contentMergeDraft.value !== null && contentMergeDraft.value !== mergeFromDoc(d)) return true;
-    return false;
+  const text = computed(() => textDraft.value ?? settingsText(doc.value));
+  const dirty = computed(() => !!doc.value && (convertTo.value !== null || (textDraft.value !== null && textDraft.value !== settingsText(doc.value))));
+  const file = computed(() => convertTo.value ?? settingsFile(doc.value));
+  /** A project still on `orso.json` can move to `orso.yml`. */
+  const canConvert = computed(() => !convertTo.value && !!doc.value?.exists && settingsFile(doc.value) === "orso.json");
+  const parsed = computed(() => parseSettings(text.value, file.value));
+  /** What the editor checks itself: JSON syntax, then the zod schema. */
+  const localProblems = computed<SettingsProblem[]>(() => {
+    const p = parsed.value;
+    return p.ok ? schemaProblems(p.value) : [{ path: [], message: p.message }];
   });
-  /** A broken file can be overwritten even when the draft shows only defaults. */
-  const canSave = computed(() => dirty.value || (!!doc.value?.exists && Object.keys(doc.value.errors).length > 0));
-  const fieldErrors = computed<Record<string, string>>(() => saveErrors.value ?? doc.value?.errors ?? {});
-
-  /** Effective content for the builder: draft override or file value or []. */
-  const content = computed<ContentNode[]>(() => contentDraft.value ?? contentFromDoc(doc.value) ?? []);
-  const components = computed<Record<string, unknown>>(() => componentsDraft.value ?? componentsFromDoc(doc.value) ?? {});
-  const contentMerge = computed(() => contentMergeDraft.value ?? mergeFromDoc(doc.value));
+  /** What the daemon said: the last refused save, else the saved file's errors while the text is unedited. */
+  const daemonProblems = computed<SettingsProblem[]>(() => {
+    if (saveErrors.value) return saveErrors.value;
+    if (dirty.value) return [];
+    return Object.entries(doc.value?.errors ?? {}).map(([key, message]) => ({ path: key === "_file" ? [] : [key], message }));
+  });
+  /** A broken file can be overwritten even when the text is unedited, once the text itself is valid. */
+  const canSave = computed(() =>
+    (dirty.value || (!!doc.value?.exists && Object.keys(doc.value.errors).length > 0)) && localProblems.value.length === 0);
 
   function clearSaveState() { error.value = null; conflict.value = null; needsChange.value = false; saveErrors.value = null; }
-  function resetDraft(d: SettingsDoc | null) {
-    draft.value = draftOf(d);
-    contentDraft.value = null;
-    componentsDraft.value = null;
-    contentMergeDraft.value = null;
-  }
+  function resetDraft() { textDraft.value = null; convertTo.value = null; }
   function apply(next: SettingsDoc) {
-    doc.value = next; resetDraft(next); changedOnDisk.value = false; clearSaveState();
+    doc.value = next; resetDraft(); changedOnDisk.value = false; clearSaveState();
   }
-  /** Map a refused read or write onto Create Change, conflict, field errors, or an error message; the draft stays. */
+  /** Map a refused read or write onto Create Change, conflict, problems, or an error message; the draft stays. */
   function recordFailure(err: unknown) {
     if (err instanceof ApiError) {
       if (err.code === "CHANGE_REQUIRED") needsChange.value = true;
       else if (err.reason === "stale_content" || err.reason === "branch_changed") conflict.value = { reason: err.reason, message: err.message };
       else if (err.reason === "invalid_settings" && err.details?.length) {
-        saveErrors.value = Object.fromEntries(err.details.map(d => [String(d.path[0] ?? "_file"), d.message]));
+        saveErrors.value = err.details.map(d => ({ path: d.path, message: d.message }));
       }
       else error.value = err.message;
     } else error.value = errorMessage(err);
   }
 
-  function setField<K extends SettingsField>(key: K, value: SettingsDraft[K]) { draft.value = { ...draft.value, [key]: value }; }
-  function setContent(nodes: ContentNode[]) { contentDraft.value = nodes; }
-  function setComponents(map: Record<string, unknown>) { componentsDraft.value = map; }
-  function setContentMerge(value: boolean) { contentMergeDraft.value = value; }
+  /**
+   * Rewrite the draft as `orso.yml`: the same settings as YAML, unsaved, so they can be checked
+   * first. Save then writes `orso.yml` and removes `orso.json` in one checkpoint; Discard undoes it.
+   */
+  function convertToYaml(): boolean {
+    const p = parsed.value;
+    if (!canConvert.value || !p.ok || !p.value || typeof p.value !== "object" || Array.isArray(p.value)) return false;
+    const yaml = jsonToYaml(p.value as Record<string, unknown>);
+    convertTo.value = "orso.yml";
+    textDraft.value = yaml;
+    saveErrors.value = null;
+    return true;
+  }
 
-  /** The file's keys in order with the draft's fields in place of the known ones; unset fields are left out. */
-  function payload(d: SettingsDoc): Record<string, unknown> {
-    const out: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(d.settings)) {
-      if (key === "content" || key === "components") {
-        // Applied below from drafts; skip so null drafts still preserve via re-add.
-        continue;
-      }
-      if (!isField(key)) out[key] = value;
-      else if (isSet(draft.value[key])) out[key] = draft.value[key];
-    }
-    for (const key of SETTINGS_FIELDS) if (isSet(draft.value[key]) && !(key in out)) out[key] = draft.value[key];
-    if (contentDraft.value !== null) out.content = contentDraft.value;
-    else if ("content" in d.settings) out.content = d.settings.content;
-    if (componentsDraft.value !== null) out.components = componentsDraft.value;
-    else if ("components" in d.settings) out.components = d.settings.components;
-    if (contentMergeDraft.value !== null) {
-      out.contentMerge = contentMergeDraft.value;
-      const nested = out.settings;
-      if (nested && typeof nested === "object" && !Array.isArray(nested)) {
-        const box = nested as Record<string, unknown>;
-        const content = box.content;
-        if (content && typeof content === "object" && !Array.isArray(content) && "merge" in content) {
-          box.content = { ...(content as Record<string, unknown>), merge: contentMergeDraft.value };
-        }
-      }
-    }
-    return out;
+  function setText(value: string) {
+    textDraft.value = value;
+    saveErrors.value = null;
   }
 
   /** Re-read the file. A draft is never replaced; it is flagged when the file is no longer the one it started from. */
@@ -200,13 +154,13 @@ export const useSettingsStore = defineStore("settings", () => {
   function canLeave() {
     if (!dirty.value) return true;
     if (!window.confirm("Discard unsaved settings changes?")) return false;
-    resetDraft(doc.value);
+    resetDraft();
     return true;
   }
   /** Put the draft back to the loaded file; a file known to have changed on disk is re-read. */
   function discard() {
     const stale = changedOnDisk.value;
-    resetDraft(doc.value); changedOnDisk.value = false; clearSaveState();
+    resetDraft(); changedOnDisk.value = false; clearSaveState();
     if (stale) void reload();
   }
 
@@ -215,7 +169,7 @@ export const useSettingsStore = defineStore("settings", () => {
     if (id === projectId.value) return reload();
     if (!canLeave()) return;
     ++request; ++generation; saving.value = false;
-    projectId.value = id; doc.value = null; resetDraft(null); changedOnDisk.value = false; clearSaveState();
+    projectId.value = id; doc.value = null; resetDraft(); changedOnDisk.value = false; clearSaveState();
     await reload();
   }
 
@@ -223,17 +177,19 @@ export const useSettingsStore = defineStore("settings", () => {
   let generation = 0;
   let flight: { generation: number; promise: Promise<SettingsDoc> } | null = null;
   async function write(d: SettingsDoc, branch: string | undefined, gen: number): Promise<SettingsDoc> {
-    const submitted = JSON.stringify({ draft: draft.value, content: contentDraft.value, components: componentsDraft.value, contentMerge: contentMergeDraft.value });
+    const p = parsed.value;
+    if (!p.ok) throw new Error(p.message);
+    const submitted = text.value;
     saving.value = true; clearSaveState();
     try {
       const next = await daemon.api.saveSettings({
-        project: projectId.value, branch: branch ?? d.branch, ...(d.exists ? { hash: d.hash } : {}), settings: payload(d),
+        project: projectId.value, branch: branch ?? d.branch, ...(d.exists ? { hash: d.hash } : {}), source: text.value,
+        ...(convertTo.value ? { file: convertTo.value } : {}),
       });
       if (gen !== generation) return next;
       // Edits typed while the request was in flight stay in the draft, rebased on the saved file.
-      const now = JSON.stringify({ draft: draft.value, content: contentDraft.value, components: componentsDraft.value, contentMerge: contentMergeDraft.value });
-      if (now === submitted) apply(next);
-      else { doc.value = next; changedOnDisk.value = false; clearSaveState(); }
+      if (text.value === submitted) apply(next);
+      else { doc.value = next; convertTo.value = null; changedOnDisk.value = false; clearSaveState(); }
       return next;
     } catch (err) {
       if (gen === generation) recordFailure(err);
@@ -261,7 +217,7 @@ export const useSettingsStore = defineStore("settings", () => {
 
   const resync = () => { void reload(); };
   const offs = [
-    daemon.on("fs.change", (e) => { if (e.projectId === projectId.value && e.path === SETTINGS_FILE) resync(); }),
+    daemon.on("fs.change", (e) => { if (e.projectId === projectId.value && (SETTINGS_FILES as readonly string[]).includes(e.path)) resync(); }),
     daemon.on("checkpoint.created", (e) => { if (e.projectId === projectId.value) resync(); }),
     daemon.on("events.lagged", resync),
     daemon.onReconnected(resync),
@@ -269,7 +225,7 @@ export const useSettingsStore = defineStore("settings", () => {
   onScopeDispose(() => offs.forEach(off => off()));
 
   return {
-    projectId, doc, draft, content, components, contentMerge, dirty, canSave, loading, saving, error, conflict, needsChange, changedOnDisk, fieldErrors,
-    open, setField, setContent, setComponents, setContentMerge, save, resumeSave, discard, reload, reloadFromDisk, refreshForBranch, canLeave,
+    projectId, doc, file, canConvert, text, parsed, dirty, canSave, localProblems, daemonProblems, loading, saving, error, conflict, needsChange, changedOnDisk,
+    open, setText, convertToYaml, save, resumeSave, discard, reload, reloadFromDisk, refreshForBranch, canLeave,
   };
 });

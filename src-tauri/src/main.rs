@@ -114,7 +114,8 @@ fn build_window(app: &tauri::App) -> tauri::Result<WebviewWindow> {
     let builder = builder
         .title_bar_style(tauri::TitleBarStyle::Overlay)
         .hidden_title(true)
-        .traffic_light_position(tauri::LogicalPosition::new(14.0, 22.0));
+        // Measured, not derived: 13 sat the buttons ~7px above the 40px (h-10) header's centre, 22 below it.
+        .traffic_light_position(tauri::LogicalPosition::new(14.0, 20.0));
     let window = builder.build()?;
     let w = window.clone();
     window.on_window_event(move |event| {

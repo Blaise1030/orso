@@ -244,7 +244,7 @@ describe("CheckpointsPanel", () => {
       .findAllComponents(UAvatar)
       .filter((a) => a.props("alt") !== undefined);
     expect(avatars.map((a) => a.props("src"))).toEqual([undefined, "https://avatars.githubusercontent.com/u/42?v=4"]);
-    expect(w.findAll("[data-testid^='history-filter-']").map((b) => b.text())).toEqual(["All", "In this change", "Live"]);
+    expect(w.findAll("[data-testid^='history-filter-']").map((b) => b.text())).toEqual(["All", "In this task", "Live"]);
     await w.get("[data-testid='history-filter-published']").trigger("click");
     expect(authors()).toEqual(["Ada"]);
     await w.get("[data-testid='history-filter-unpublished']").trigger("click");
