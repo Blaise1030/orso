@@ -15,7 +15,7 @@ We wanted a third option: the content team edits the site directly, and the repo
 
 
 
-What Orso is
+## What Orso is
 
 Orso is a site builder that runs on your own computer. It is a single program that serves its editor in your browser and works on the Astro project in your Git repo.
 
