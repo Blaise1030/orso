@@ -13,9 +13,9 @@ A hosted CMS fixes the wait, but it takes the content out of the repo. You get a
 
 We wanted a third option: the content team edits the site directly, and the repo stays exactly as it is.
 
-What is this about ? 
 
-## What Orso is
+
+What Orso is
 
 Orso is a site builder that runs on your own computer. It is a single program that serves its editor in your browser and works on the Astro project in your Git repo.
 
