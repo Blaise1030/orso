@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::providers::Provider;
+use crate::assistant::providers::Provider;
 
 use super::descriptors::{
     read_manifest, version_cmp, version_meets_minimum, LockFile, RuntimeId, RuntimeSpec,
@@ -221,7 +221,7 @@ impl RuntimeResolver {
             git_shim: None,
             acp_env: parse_acp_override(std::env::var("ORSO_ACP_ARGV").ok().as_deref()),
             agents_acp: AgentAcpOverrides::new(),
-            providers: crate::providers::default_providers(),
+            providers: crate::assistant::providers::default_providers(),
         }
     }
 
@@ -595,7 +595,9 @@ async fn run_cli_version(executable: &Path) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::runtime::descriptors::{write_manifest, InstallFile, RuntimeArtifact, RuntimeLock};
+    use crate::assistant::runtime::descriptors::{
+        write_manifest, InstallFile, RuntimeArtifact, RuntimeLock,
+    };
     use std::collections::BTreeMap;
 
     fn lock() -> LockFile {

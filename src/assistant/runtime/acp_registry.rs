@@ -7,8 +7,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::assistant::providers::reject_unpinned_acp;
 use crate::error::ApiError;
-use crate::providers::reject_unpinned_acp;
 
 /// Official registry index.
 pub const REGISTRY_INDEX_URL: &str =

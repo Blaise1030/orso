@@ -6,9 +6,8 @@ import UAlert from "@nuxt/ui/components/Alert.vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UEmpty from "@nuxt/ui/components/Empty.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
-import ProviderRow from "@/modules/assistant/ProviderRow.vue";
-import { useAssistantStore } from "@/modules/assistant/store";
-import type { AssistantRow, RowAction } from "@/modules/assistant/rows";
+import { ProviderRow, useAssistantStore } from "@/modules/assistant";
+import type { AssistantRow, RowAction } from "@/modules/assistant";
 import SettingsSection from "./SettingsSection.vue";
 
 const store = useAssistantStore();

@@ -8,7 +8,7 @@
 
 import { reactive, ref } from "vue";
 import type { SetupProvider, SetupStatus } from "@/core/types";
-import { installGuide } from "@/modules/assistant/install";
+import { installGuide } from "@/modules/assistant";
 import { GH_COMMANDS } from "@/modules/github/guide";
 
 export const freshSetup = ref(false);

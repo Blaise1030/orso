@@ -13,7 +13,7 @@ vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 vi.mock("@/lib/toast", () => ({ toast: { error: h.toastError } }));
 
 import CommandBlock from "./CommandBlock.vue";
-import { INSTALL_GUIDES } from "@/modules/assistant/install";
+import { INSTALL_GUIDES } from "@/modules/assistant";
 import { GH_COMMANDS } from "@/modules/github/guide";
 
 enableAutoUnmount(afterEach);

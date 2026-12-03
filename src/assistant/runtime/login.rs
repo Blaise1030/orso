@@ -914,8 +914,8 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::runtime::descriptors::LockFile;
-    use crate::runtime::RuntimeTarget;
+    use crate::assistant::runtime::descriptors::LockFile;
+    use crate::assistant::runtime::RuntimeTarget;
 
     fn empty_lock() -> LockFile {
         LockFile {

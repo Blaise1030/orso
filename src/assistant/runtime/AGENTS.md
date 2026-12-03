@@ -1,4 +1,4 @@
-# Infrastructure — managed runtimes/providers
+# Module — assistant: managed runtimes
 
 Owns downloading/resolving Node & agent CLIs (`manager.rs`, `resolve.rs`, `descriptors.rs`, `adapter.rs`, `archive.rs`, `login.rs`). Resolution order is managed-first, then login-shell PATH.
 
@@ -10,7 +10,7 @@ Owns downloading/resolving Node & agent CLIs (`manager.rs`, `resolve.rs`, `descr
 
 ## Verify
 ```sh
-cargo test --lib            # unit tests
+cargo test --lib assistant::runtime   # unit tests
 cargo test --test architecture
 ```
 Run the integration test file that names this area (e.g. `cargo test --test changes`) before claiming done.

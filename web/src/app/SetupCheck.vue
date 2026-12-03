@@ -18,15 +18,7 @@ import { useDaemon } from "@/core/daemon";
 import type { RuntimeStatus, SetupProvider, SetupStatus } from "@/core/types";
 import BearMark from "@/app/BearMark.vue";
 import { ProviderIcon } from "@/modules/chat";
-import {
-  PROVIDER_NAMES,
-  deriveRow,
-  type AssistantRow,
-  type RowTone,
-} from "@/modules/assistant/rows";
-import { formatDownloadSize, sourceLabel } from "@/modules/assistant/presentation";
-import CliGuide from "@/modules/assistant/CliGuide.vue";
-import { toastSetupCheckFailed, useAssistantStore } from "@/modules/assistant/store";
+import { PROVIDER_NAMES, deriveRow, type AssistantRow, type RowTone, formatDownloadSize, sourceLabel, CliGuide, toastSetupCheckFailed, useAssistantStore, installGuide } from "@/modules/assistant";
 import GhGuide from "@/modules/github/GhGuide.vue";
 import { SettingsRow } from "@/modules/settings";
 import { useGithubStore } from "@/modules/github/store";
@@ -40,7 +32,6 @@ import {
 } from "@/app/freshSetup";
 import SetupTerminal from "@/app/SetupTerminal.vue";
 import { COMMAND_RUNNER } from "@/components/commandRunner";
-import { installGuide } from "@/modules/assistant/install";
 import { GH_COMMANDS } from "@/modules/github/guide";
 
 /** `initial`: a status the caller already fetched; without it the check fetches its own. */

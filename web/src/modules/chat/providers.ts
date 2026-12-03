@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { useDaemon } from "@/core/daemon";
-import { useAssistantStore } from "@/modules/assistant/store";
+import { useAssistantStore } from "@/modules/assistant";
 import { readPref, writePref } from "@orso/utils";
 
 /** Built-in assistants (order hint only — not an allowlist). */

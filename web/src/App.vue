@@ -22,7 +22,7 @@ import { connectTabOrder } from "@/lib/tabOrder";
 import type { SetupStatus } from "@/core/types";
 import { useTheme } from "@/lib/theme";
 import { installToast } from "@/lib/toast";
-import AssistantDialog from "@/modules/assistant/AssistantDialog.vue";
+import { AssistantDialog } from "@/modules/assistant";
 import { useProjectsStore } from "@/modules/projects";
 
 const daemon = useDaemon();

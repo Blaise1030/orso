@@ -19,11 +19,11 @@ use axum::http::StatusCode;
 use axum::Json;
 use serde::{Deserialize, Serialize};
 
+use crate::assistant::providers;
+use crate::assistant::runtime::login::{SignInReply, SignInState};
+use crate::assistant::runtime::manager::RuntimePhaseKind;
+use crate::assistant::runtime::{RuntimeId, RuntimePhase, RuntimeSnapshot};
 use crate::error::ApiError;
-use crate::providers;
-use crate::runtime::login::{SignInReply, SignInState};
-use crate::runtime::manager::RuntimePhaseKind;
-use crate::runtime::{RuntimeId, RuntimePhase, RuntimeSnapshot};
 use crate::state::AppState;
 
 /// How long a probe (auth, version) stays fresh.
@@ -129,8 +129,8 @@ impl RuntimeStatus {
             version: phase.version.clone(),
             source: phase.source.map(|source| {
                 match source {
-                    crate::runtime::RuntimeSource::Managed => "managed",
-                    crate::runtime::RuntimeSource::System => "system",
+                    crate::assistant::runtime::RuntimeSource::Managed => "managed",
+                    crate::assistant::runtime::RuntimeSource::System => "system",
                 }
                 .to_string()
             }),
@@ -363,7 +363,7 @@ async fn action<F, Fut>(
 ) -> Result<(StatusCode, Json<RuntimeStatus>), ApiError>
 where
     F: FnOnce(AppState, RuntimeId) -> Fut,
-    Fut: std::future::Future<Output = crate::runtime::Result<RuntimeSnapshot>>,
+    Fut: std::future::Future<Output = crate::assistant::runtime::Result<RuntimeSnapshot>>,
 {
     let id = runtime_id(id)?;
     if state.runtime_target.is_none() {
@@ -382,7 +382,7 @@ where
                 Json(RuntimeStatus::from_snapshot(&snapshot)),
             ))
         }
-        Err(crate::runtime::RuntimeError::Busy(_)) => Err(ApiError::conflict(
+        Err(crate::assistant::runtime::RuntimeError::Busy(_)) => Err(ApiError::conflict(
             "that download is already running; wait for it or cancel it",
         )),
         Err(_) => {
@@ -467,14 +467,17 @@ async fn provider_status(
         || explicit_override
         || adapter_state
             .as_ref()
-            .is_some_and(crate::runtime::AdapterState::is_ready);
+            .is_some_and(crate::assistant::runtime::AdapterState::is_ready);
 
     // Once the managed provider and Node are ready, install the pinned adapter
     // in the background. The next poll reports chatReady.
     if let Some(runtime_id) = adapter_provider {
         if !explicit_override
             && (runtime.is_ready() || available)
-            && matches!(adapter_state, Some(crate::runtime::AdapterState::Missing))
+            && matches!(
+                adapter_state,
+                Some(crate::assistant::runtime::AdapterState::Missing)
+            )
             && !state.runtimes.adapter_needs_node(runtime_id)
         {
             spawn_adapter_setup(state, runtime_id);
@@ -745,10 +748,10 @@ fn agents_path(state: &AppState) -> Result<&Path, ApiError> {
         .ok_or_else(|| ApiError::agent("agents.json path is not configured"))
 }
 
-fn registry_platform(target: crate::runtime::RuntimeTarget) -> &'static str {
+fn registry_platform(target: crate::assistant::runtime::RuntimeTarget) -> &'static str {
     match target {
-        crate::runtime::RuntimeTarget::DarwinArm64 => "darwin-aarch64",
-        crate::runtime::RuntimeTarget::DarwinX64 => "darwin-x86_64",
+        crate::assistant::runtime::RuntimeTarget::DarwinArm64 => "darwin-aarch64",
+        crate::assistant::runtime::RuntimeTarget::DarwinX64 => "darwin-x86_64",
     }
 }
 
@@ -781,7 +784,7 @@ fn accepted_now() -> String {
 pub async fn acp_registry_list(
     State(state): State<AppState>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    let reg = crate::runtime::AcpRegistry::from_runtime_dir(&state.config.runtime_dir);
+    let reg = crate::assistant::runtime::AcpRegistry::from_runtime_dir(&state.config.runtime_dir);
     let platform = state
         .runtime_target
         .map(registry_platform)
@@ -801,7 +804,7 @@ pub async fn acp_registry_add(
             accept_license: false,
         });
     let path = agents_path(&state)?;
-    let reg = crate::runtime::AcpRegistry::from_runtime_dir(&state.config.runtime_dir);
+    let reg = crate::assistant::runtime::AcpRegistry::from_runtime_dir(&state.config.runtime_dir);
     let installed = reg.install(&id, accept_license)?;
     let entry = providers::Provider {
         id: installed.id.clone(),
@@ -1002,8 +1005,9 @@ mod tests {
     #[test]
     fn registry_add_without_license_ack_fails() {
         let dir = tempfile::tempdir().unwrap();
-        let fixture = include_str!("../../runtime/testdata/acp-registry-fixture.json");
-        let reg = crate::runtime::AcpRegistry::from_index_json_for_test(dir.path(), fixture);
+        let fixture = include_str!("../../assistant/runtime/testdata/acp-registry-fixture.json");
+        let reg =
+            crate::assistant::runtime::AcpRegistry::from_index_json_for_test(dir.path(), fixture);
         let err = reg.install("npx-agent", false).unwrap_err();
         assert!(err.message.contains("acceptLicense"), "{}", err.message);
     }

@@ -22,6 +22,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use tokio::sync::broadcast;
 
+use crate::assistant::providers;
 use crate::chat::chunk::{sse_frame, UiChunk, WiredChunk};
 use crate::chat::history::{self, RecordKind, SessionRecord, SyncPhase};
 use crate::chat::manager::ChatError;
@@ -30,7 +31,6 @@ use crate::chat::transcript;
 use crate::config::random_token;
 use crate::error::ApiError;
 use crate::projects::STATE_DIR;
-use crate::providers;
 use crate::state::AppState;
 
 const TITLE_MAX: usize = 72;
@@ -141,12 +141,12 @@ pub(crate) fn acp_argv_for(
     }
     if let Some(acp) = state.resolver.acp(provider_id) {
         let unpinned_adapter = matches!(provider_id, "claude" | "codex")
-            && acp.source == crate::runtime::AcpSource::System;
+            && acp.source == crate::assistant::runtime::AcpSource::System;
         if !unpinned_adapter {
             return Ok(Some(acp.argv));
         }
     }
-    if crate::runtime::RuntimeId::from_provider(provider_id).is_some() {
+    if crate::assistant::runtime::RuntimeId::from_provider(provider_id).is_some() {
         // A built-in provider with no managed copy and no explicit override is
         // not chat-ready; never silently run an unpinned npx adapter.
         return Ok(None);
@@ -164,7 +164,8 @@ pub(crate) fn has_explicit_acp(state: &AppState, provider_id: &str) -> bool {
     providers::acp_argv(provider_id).is_some()
         || matches!(
             state.resolver.acp(provider_id).map(|acp| acp.source),
-            Some(crate::runtime::AcpSource::Env) | Some(crate::runtime::AcpSource::AgentsConfig)
+            Some(crate::assistant::runtime::AcpSource::Env)
+                | Some(crate::assistant::runtime::AcpSource::AgentsConfig)
         )
 }
 
@@ -175,7 +176,7 @@ pub(crate) fn acp_unavailable_reason(state: &AppState, provider_id: &str) -> Opt
         return None;
     }
     let name = providers::display_name(provider_id);
-    let Some(runtime) = crate::runtime::RuntimeId::from_provider(provider_id) else {
+    let Some(runtime) = crate::assistant::runtime::RuntimeId::from_provider(provider_id) else {
         return Some(format!("Chat isn't set up for {name} yet."));
     };
     if has_explicit_acp(state, provider_id) {
@@ -183,7 +184,7 @@ pub(crate) fn acp_unavailable_reason(state: &AppState, provider_id: &str) -> Opt
     }
     if !matches!(
         runtime,
-        crate::runtime::RuntimeId::Claude | crate::runtime::RuntimeId::Codex
+        crate::assistant::runtime::RuntimeId::Claude | crate::assistant::runtime::RuntimeId::Codex
     ) {
         return Some(format!("Chat isn't set up for {name} yet."));
     }
@@ -193,17 +194,20 @@ pub(crate) fn acp_unavailable_reason(state: &AppState, provider_id: &str) -> Opt
         return Some(format!("Download {name} to finish setting up chat."));
     }
     Some(match state.runtimes.adapter_state(runtime) {
-        crate::runtime::AdapterState::Installing => {
+        crate::assistant::runtime::AdapterState::Installing => {
             format!("Getting chat with {name} ready…")
         }
-        crate::runtime::AdapterState::Failed { message } => message,
-        crate::runtime::AdapterState::Missing if state.runtimes.adapter_needs_node(runtime) => {
+        crate::assistant::runtime::AdapterState::Failed { message } => message,
+        crate::assistant::runtime::AdapterState::Missing
+            if state.runtimes.adapter_needs_node(runtime) =>
+        {
             format!("Set up the site builder to finish chat with {name}.")
         }
-        crate::runtime::AdapterState::Missing => {
+        crate::assistant::runtime::AdapterState::Missing => {
             format!("Getting chat with {name} ready…")
         }
-        crate::runtime::AdapterState::Ready { .. } | crate::runtime::AdapterState::NotNeeded => {
+        crate::assistant::runtime::AdapterState::Ready { .. }
+        | crate::assistant::runtime::AdapterState::NotNeeded => {
             format!("Chat with {name} is not ready yet.")
         }
     })

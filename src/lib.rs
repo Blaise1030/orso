@@ -1,6 +1,9 @@
 //! orso daemon library.
 
 pub mod application;
+pub mod assistant;
+// Providers and managed runtimes live with the assistant module; these paths stay for the tests.
+pub use assistant::{providers, runtime};
 pub mod auth;
 pub mod changes;
 // Conflict previews live with the changes module; `orso::conflict_preview` stays for the tests.
@@ -31,9 +34,7 @@ pub use preview::{devserver, snapshot_build, watch};
 pub mod projects;
 // `orso init` lives with the projects module; `orso::init` stays for the CLI and tests.
 pub use projects::init;
-pub mod providers;
 pub mod review;
-pub mod runtime;
 pub mod settings;
 pub mod setup_prefs;
 pub mod shell;

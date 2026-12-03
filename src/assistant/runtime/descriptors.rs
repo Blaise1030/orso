@@ -977,7 +977,7 @@ mod tests {
 
     #[test]
     fn the_committed_lock_covers_every_runtime_and_target() {
-        let lock = LockFile::parse(include_str!("../../agent-runtime.lock.json")).unwrap();
+        let lock = LockFile::parse(include_str!("../../../agent-runtime.lock.json")).unwrap();
         for id in RuntimeId::ALL {
             for target in [RuntimeTarget::DarwinArm64, RuntimeTarget::DarwinX64] {
                 let spec = RuntimeSpec::for_target(id, target, &lock)
@@ -1181,7 +1181,7 @@ mod tests {
         let Ok(directory) = std::env::var("ORSO_RUNTIME_ARCHIVE_DIR") else {
             return;
         };
-        let lock = LockFile::parse(include_str!("../../agent-runtime.lock.json")).unwrap();
+        let lock = LockFile::parse(include_str!("../../../agent-runtime.lock.json")).unwrap();
         let target = RuntimeTarget::current().unwrap();
         let out = tempfile::tempdir().unwrap();
         for id in RuntimeId::ALL {

@@ -14,7 +14,7 @@ A team owns its **modules**, and a module owns everything under its folders: com
 | Editing | `content`, `content-schema`, `design`, `files` |
 | Tasks & publishing | `changes` (the web `diff/` folder joins it), `checkpoints` |
 | Review & collaboration | `review`, `github` |
-| Assistant | `chat`, `assistant` (Rust `runtime/` and `providers.rs` move into it), `terminal` |
+| Assistant | `chat`, `assistant` (Rust `runtime/` and `providers.rs` moved into it), `terminal` |
 | Sites & onboarding | `projects`, `preview`, `settings` |
 | Growth & docs | `site/` (not a module) |
 | Platform | Layer folders, shared `web/src/lib/`, `components/`, `core/`, `app/`, `src/http/mod.rs`, startup and security files, `src-tauri/`, `.github/` |
@@ -28,7 +28,7 @@ Once every module has moved, each team's CODEOWNERS block is just its module fol
 | Editing | Content forms, schema, design tokens, files, the Astro integration (`packages/astro`, the `integrations/orso` bridge) | `content`, `content-schema`, `design`, `files` | **`content/`, `design/`, `files/` (moved)** |
 | Tasks & publishing | Tasks (branches), checkpoints, get latest, conflicts, publish | `changes`, `checkpoints` | **`changes/`, `checkpoints/` (moved)**; `git.rs` (shared, stays at `src/`) |
 | Review & collaboration | Review inbox, Approve / Send back, screenshots, share preview, GitHub, invites | `review`, `github` | **`review/` (moved)**; `github.rs`, `github_cache.rs`; `http/github` |
-| Assistant | Chat, providers, agent installs, terminal | `chat`, `assistant` | **`chat/`, `terminal/` (moved)**; `runtime/`, `providers.rs` |
+| Assistant | Chat, providers, agent installs, terminal | `chat`, `assistant` | **`assistant/`, `chat/`, `terminal/` (moved)** |
 | Sites & onboarding | Projects home, new site from `templates/astro-starter`, dev server, preview, setup, settings | `projects`, `preview`, `settings` | **`preview/`, `projects/`, `settings/` (moved)**; `setup_prefs.rs` |
 | Growth & docs | Homepage, help centre, blog (`site/`) | — | — |
 | Platform | Layers, wiring, security, desktop app, CI and release | `app/`, `core/`, `components/`, `ui/`, `lib/`, `test/`, the layer folders | `domain/`, `application/`, `infrastructure/`, `interfaces/`, `http/mod.rs`, `auth.rs`, `git_shim.rs`, `shell.rs`, `composition.rs`, startup files; `src-tauri/`, `.github/` |

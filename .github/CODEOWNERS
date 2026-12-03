@@ -53,9 +53,9 @@
 /tests/github.rs                     @Blaise1030
 
 # ── Assistant: chat, providers, agent installs, terminal ──
+# assistant (moved to the module layout: runtime/ and providers.rs)
 /web/src/modules/assistant/          @Blaise1030
-/src/runtime/                        @Blaise1030
-/src/providers.rs                    @Blaise1030
+/src/assistant/                      @Blaise1030
 # chat (moved to the module layout)
 /web/src/modules/chat/               @Blaise1030
 /src/chat/                           @Blaise1030

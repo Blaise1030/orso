@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { SetupProvider, SetupStatus } from "@/core/types";
 import { enableFreshSetup, freshProvider, freshStatus, markRan } from "./freshSetup";
-import { INSTALL_GUIDES } from "@/modules/assistant/install";
+import { INSTALL_GUIDES } from "@/modules/assistant";
 import { GH_COMMANDS } from "@/modules/github/guide";
 
 const claude: SetupProvider = {

@@ -9,7 +9,7 @@ import UIcon from "@nuxt/ui/components/Icon.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
 import { errorMessage } from "@orso/utils";
 import { NewChangeDialog, useChangesStore } from "@/modules/changes";
-import { openAssistantSetup } from "@/modules/assistant/dialog";
+import { openAssistantSetup } from "@/modules/assistant";
 import { filterGroups, type PaletteGroup, type PaletteItem } from "./palette/filter";
 import { usePaletteGroups } from "./palette/usePaletteGroups";
 

@@ -27,7 +27,7 @@ const COMMIT_PREFIX: &str = "COMMIT:";
 
 /// One-line commit subject for turn-end checkpoints.
 ///
-/// Prefers a trailing `COMMIT: …` line from the agent reply (see [`crate::providers::ORSO_GUIDE`]),
+/// Prefers a trailing `COMMIT: …` line from the agent reply (see [`crate::assistant::providers::ORSO_GUIDE`]),
 /// then the first reply line, then a short list of changed paths.
 pub fn commit_message(summary: Option<&str>, changed: &[String]) -> String {
     let text = summary.map(str::trim).filter(|s| !s.is_empty());

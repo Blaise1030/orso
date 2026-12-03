@@ -6,7 +6,7 @@ import UInput from "@nuxt/ui/components/Input.vue";
 import UTabs from "@nuxt/ui/components/Tabs.vue";
 import { useDaemon } from "@/core/daemon";
 import type { AcpRegistryAgent } from "@/core/types";
-import { useAssistantStore } from "@/modules/assistant/store";
+import { useAssistantStore } from "@/modules/assistant";
 
 const open = defineModel<boolean>("open", { default: false });
 const store = useAssistantStore();

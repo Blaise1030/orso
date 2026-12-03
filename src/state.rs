@@ -7,6 +7,8 @@ use tokio::sync::Mutex;
 
 use serde_json::json;
 
+use crate::assistant::runtime::login::LoginManager;
+use crate::assistant::runtime::{LockFile, RuntimeManager, RuntimeResolver, RuntimeTarget};
 use crate::changes::conflict_preview::ConflictPreviewManager;
 use crate::changes::conflict_sessions::ConflictSessions;
 use crate::chat::manager::ChatManager;
@@ -20,8 +22,6 @@ use crate::preview::devserver::{DevServerManager, DevServerOptions};
 use crate::preview::watch::WatchManager;
 use crate::preview::{self, PreviewOrigins, UpstreamClient};
 use crate::projects::{DevserverStatus, ProjectRegistry};
-use crate::runtime::login::LoginManager;
-use crate::runtime::{LockFile, RuntimeManager, RuntimeResolver, RuntimeTarget};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -67,7 +67,7 @@ fn git_shim_dir(config: &Config) -> Option<std::path::PathBuf> {
 fn cached_login_path() -> OsString {
     static LOGIN_PATH: OnceLock<OsString> = OnceLock::new();
     LOGIN_PATH
-        .get_or_init(crate::runtime::resolve::login_shell_path)
+        .get_or_init(crate::assistant::runtime::resolve::login_shell_path)
         .clone()
 }
 
@@ -103,7 +103,7 @@ fn bridge_runtime_events(runtimes: &RuntimeManager, events: &EventBus) {
             match rx.recv().await {
                 Ok(event) => {
                     if let Ok(value) = serde_json::to_value(&event) {
-                        events.emit(crate::runtime::manager::RUNTIME_EVENT, value);
+                        events.emit(crate::assistant::runtime::manager::RUNTIME_EVENT, value);
                     }
                 }
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
@@ -197,11 +197,13 @@ impl AppState {
             .with_login_shell_path(cached_login_path())
             .with_daemon_path(std::env::var_os("PATH").unwrap_or_default())
             .with_git_shim(git_shim_dir(&config));
-        match crate::providers::load(config.agents_config.as_deref()) {
+        match crate::assistant::providers::load(config.agents_config.as_deref()) {
             Ok(providers) => resolver = resolver.with_providers(providers),
             Err(error) => eprintln!("orso: {}", error.message),
         }
-        if let Ok(overrides) = crate::providers::acp_overrides(config.agents_config.as_deref()) {
+        if let Ok(overrides) =
+            crate::assistant::providers::acp_overrides(config.agents_config.as_deref())
+        {
             resolver = resolver.with_agents_acp(overrides);
         }
         let node_path = resolver.child_path(None);

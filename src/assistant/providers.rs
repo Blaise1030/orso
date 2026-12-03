@@ -510,8 +510,10 @@ fn validate_user_id(id: &str) -> Result<(), ApiError> {
 
 /// The explicit `acp` arrays in `agents.json`. Built-in defaults are not
 /// overrides, so they never outrank a managed runtime.
-pub fn acp_overrides(path: Option<&Path>) -> Result<crate::runtime::AgentAcpOverrides, ApiError> {
-    let mut overrides = crate::runtime::AgentAcpOverrides::new();
+pub fn acp_overrides(
+    path: Option<&Path>,
+) -> Result<crate::assistant::runtime::AgentAcpOverrides, ApiError> {
+    let mut overrides = crate::assistant::runtime::AgentAcpOverrides::new();
     let Some(path) = path else {
         return Ok(overrides);
     };

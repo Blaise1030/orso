@@ -694,7 +694,9 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::runtime::descriptors::{write_manifest, InstallFile, RuntimeArtifact, RuntimeLock};
+    use crate::assistant::runtime::descriptors::{
+        write_manifest, InstallFile, RuntimeArtifact, RuntimeLock,
+    };
     use std::collections::BTreeMap;
 
     const CLAUDE_VERSION: &str = "2.1.318";
