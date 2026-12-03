@@ -84,25 +84,17 @@ describe("Workspace", () => {
     w.unmount();
   });
 
-  it("frames the inset with side and bottom canvas gutters only when the agent floats", async () => {
+  it("frames the inset the same whether the agent is docked or floating", async () => {
+    for (const floating of [false, true]) {
+      floatingLayout.value = floating;
+      const { w } = await setup("/p/site/content");
+      const root = w.get("[data-testid='workspace-root']");
+      expect(root.classes()).toContain("px-0");
+      expect(root.classes()).toContain("pb-0");
+      expect(w.get("[data-testid='workspace-surface']").classes()).toContain("rounded-t-xl");
+      w.unmount();
+    }
     floatingLayout.value = false;
-    const { w } = await setup("/p/site/preview");
-    const root = () => w.get("[data-testid='workspace-root']");
-    expect(root().classes()).toContain("px-0");
-    expect(root().classes()).toContain("pb-0");
-    expect(root().classes()).not.toContain("px-2");
-    expect(root().classes()).not.toContain("pb-2");
-    expect(root().classes()).toContain("bg-shell");
-
-    floatingLayout.value = true;
-    await flushPromises();
-    expect(root().classes()).toContain("px-2");
-    // The bottom gutter matches the sides, so the card floats evenly inside the window.
-    expect(root().classes()).toContain("pb-2");
-
-    floatingLayout.value = false;
-    await flushPromises();
-    w.unmount();
   });
 
   it("outlines non-preview tabs with the inset shell", async () => {

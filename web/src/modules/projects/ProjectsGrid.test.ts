@@ -83,7 +83,7 @@ describe("ProjectsGrid", () => {
     expect(brand.get("p").text()).toBe("Build and edit your sites with your assistant");
     expect(brand.element.nextElementSibling?.querySelector("h2")?.textContent).toBe("Recent");
     const header = w.get("[data-testid='page-header']");
-    expect(header.classes()).toEqual(expect.arrayContaining(["relative", "z-10", "bg-background"]));
+    expect(header.classes()).toEqual(expect.arrayContaining(["relative", "z-10", "bg-canvas"]));
     expect(header.find("[aria-hidden='true'].bg-linear-to-b").exists()).toBe(true);
     expect(header.find("[data-testid='account-slot'] [data-testid='github-account']").exists()).toBe(true);
     expect(header.find("svg.bear-mark").exists()).toBe(false);

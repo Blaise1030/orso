@@ -21,7 +21,7 @@ const active = computed(() => projectTabFromRoute(route.name));
  * nothing to do with the task you are working on, so the task picker and edit tabs step aside.
  */
 const reviewing = computed(() => active.value === "review");
-/** Where Build returns to: the last editing tab, else the first in the viewer's order. */
+/** Where My work returns to: the last editing tab, else the first in the viewer's order. */
 const lastBuildTab = ref<ProjectTab | null>(null);
 watch(active, tab => { if (tab !== "review") lastBuildTab.value = tab; }, { immediate: true });
 
@@ -58,7 +58,7 @@ const modes = computed<Segment<"review" | "build">[]>(() => [
     ariaLabel: review.waitingCount > 0 ? `Review, ${review.waitingCount} waiting for you` : undefined,
     testid: "place-review",
   },
-  { value: "build", label: "Build", icon: "i-hugeicons-wrench-01", to: projectPath(props.projectId, buildTab.value), testid: "place-build" },
+  { value: "build", label: "My work", icon: "i-hugeicons-wrench-01", to: projectPath(props.projectId, buildTab.value), testid: "place-build" },
 ]);
 
 function move(id: ProjectTab, to: number) {
@@ -115,7 +115,7 @@ function tabUi(isActive: boolean) {
       "h-7 justify-center rounded-md transition-all duration-200 ease-out motion-reduce:transition-none",
       isActive ? "gap-1.5 px-2 py-0" : "size-7 gap-0 p-0",
     ),
-    leadingIcon: "size-4",
+    leadingIcon: "size-4.5",
   };
 }
 /** Selected tab: a primary tint with primary text. */
@@ -131,7 +131,7 @@ const tooltipContent = { side: "bottom" } as const;
       data-testid="project-rail"
     >
       <div class="flex min-w-0 items-center gap-0.5">
-      <!-- Two modes: Review (other people's tasks) and Build (your task and the edit tabs). -->
+      <!-- Two modes: Review (other people's tasks) and My work (your task and the edit tabs). -->
       <SegmentedControl :items="modes" :model-value="reviewing ? 'review' : 'build'" label="Mode" data-testid="mode-switch" />
 
       <template v-if="!reviewing">
@@ -182,7 +182,7 @@ const tooltipContent = { side: "bottom" } as const;
         >
           <span
             aria-hidden="true"
-            class="overflow-hidden text-xs whitespace-nowrap transition-all duration-200 ease-out motion-reduce:transition-none"
+            class="overflow-hidden text-sm whitespace-nowrap transition-all duration-200 ease-out motion-reduce:transition-none"
             :class="active === tab.id ? 'max-w-24 opacity-100' : 'max-w-0 opacity-0'"
             data-testid="rail-tab-label"
             :data-tab="tab.id"

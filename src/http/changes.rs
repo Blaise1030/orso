@@ -912,7 +912,7 @@ pub async fn live(
     let Some(repo) = project.repo.as_deref() else {
         return Ok(Json(json!({ "url": null })));
     };
-    let worker = github::worker_name_from_wrangler(&project.dir);
+    let worker = github::project_worker_name(&project.dir);
     let url = state
         .github
         .live_url(repo, worker.as_deref())

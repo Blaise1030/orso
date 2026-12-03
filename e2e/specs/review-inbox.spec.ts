@@ -53,11 +53,11 @@ async function openReview(
   await expect(item).toContainText("Fix the hero copy");
   // The search narrows the list and stays in the URL.
   const search = page.getByTestId("review-search");
-  await search.fill("is:open pricing");
+  await search.fill("pricing");
   await expect(item).toHaveCount(0);
   await expect(page.getByTestId("review-empty-search")).toBeVisible();
   await expect(page).toHaveURL(/[?&]q=is(%3A|:)open(\+|%20)pricing/);
-  await search.fill("is:open hero");
+  await search.fill("hero");
   await expect(item).toHaveCount(1);
   await item.click();
   // A change opens on its Conversation: description, the teammate's comment, a comment box.
@@ -124,7 +124,7 @@ test("reviewer greenlights a change without touching the checkout", async ({ pag
 
   const sha = await openReview(page, orso);
   await expectPreview(page);
-  await page.getByRole("button", { name: "Give greenlight" }).click();
+  await page.getByRole("button", { name: "Approve" }).click();
 
   await expect.poll(() => github.reviewPosts().length).toBe(1);
   const post = github.reviewPosts()[0]!;

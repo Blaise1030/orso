@@ -94,7 +94,7 @@ watch(
 </script>
 
 <template>
-  <div class="flex h-full overflow-hidden">
+  <div class="app-shell flex h-full overflow-hidden">
     <div class="flex min-w-0 flex-1 flex-col overflow-hidden">
       <USplitter
         ref="splitter"
@@ -114,7 +114,7 @@ watch(
           <div class="bg-shell flex h-full min-h-0 w-full flex-col overflow-hidden">
             <header
               v-if="!hideTopBar || hasRail"
-              :class="['bg-shell flex h-10 shrink-0 items-center gap-3 py-1', topBarPadding]"
+              :class="['bg-shell flex h-12 shrink-0 items-center gap-3 py-1.5', topBarPadding]"
               :data-tauri-drag-region="macDesktop ? 'deep' : undefined"
               data-testid="top-bar"
             >

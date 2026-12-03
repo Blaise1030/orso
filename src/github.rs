@@ -238,6 +238,24 @@ struct ApiLabel {
 struct ApiPullHead {
     #[serde(default)]
     sha: String,
+    /// The head branch name (`content/<slug>` for an orso task).
+    #[serde(default, rename = "ref")]
+    ref_name: String,
+}
+
+/// Branches orso opens for tasks; a pull request from one is a task even when the project
+/// turned labelling off (`prLabels: []`).
+pub const TASK_BRANCH_PREFIX: &str = "content/";
+
+/// Whether a pull request is one this project reviews: it carries one of `labels`, or it comes
+/// from an orso task branch.
+fn is_task_pull(p: &ApiPull, labels: &[String]) -> bool {
+    p.labels
+        .iter()
+        .any(|l| labels.iter().any(|w| w.eq_ignore_ascii_case(&l.name)))
+        || p.head
+            .as_ref()
+            .is_some_and(|h| h.ref_name.starts_with(TASK_BRANCH_PREFIX))
 }
 
 /// Response of `PUT /repos/{repo}/pulls/{number}/merge`.
@@ -540,6 +558,9 @@ pub struct ReviewDetail {
     /// The pull request's label names (server-side gating; the UI reads `item.labels`).
     #[serde(skip)]
     pub labels: Vec<String>,
+    /// The head branch (server-side gating: an orso task branch counts without a label).
+    #[serde(skip)]
+    pub branch: String,
 }
 
 /// A label on a pull request, with its GitHub colour (hex, no `#`).
@@ -936,6 +957,15 @@ fn production_url_from_preview(preview: &str, worker: &str) -> Option<String> {
         return None;
     }
     Some(format!("{scheme}://{prod_host}"))
+}
+
+/// The project's Cloudflare worker name: `wrangler.toml` at the repo root, else in the site
+/// folder (`root` in orso.yml), where a site in a subfolder keeps it.
+pub fn project_worker_name(project: &std::path::Path) -> Option<String> {
+    worker_name_from_wrangler(project).or_else(|| {
+        let site = crate::settings::load(project).ok()?.site_dir(project);
+        worker_name_from_wrangler(&site)
+    })
 }
 
 /// `name = "..."` from a project's `wrangler.toml`, when present.
@@ -2076,12 +2106,7 @@ impl GithubAuth {
         let open: Vec<u64> = pulls.iter().map(|p| p.number).collect();
         let kept: Vec<ApiPull> = pulls
             .into_iter()
-            .filter(|p| {
-                !p.draft
-                    && p.labels
-                        .iter()
-                        .any(|l| labels.iter().any(|w| w.eq_ignore_ascii_case(&l.name)))
-            })
+            .filter(|p| !p.draft && is_task_pull(p, labels))
             .collect();
         // Bounded, so a busy repository does not fire every PR's requests at once; `buffered`
         // keeps the results in the listing's order.
@@ -2114,11 +2139,7 @@ impl GithubAuth {
         let more = pulls.len() >= CLOSED_PAGE;
         let kept: Vec<ApiPull> = pulls
             .into_iter()
-            .filter(|p| {
-                p.labels
-                    .iter()
-                    .any(|l| labels.iter().any(|w| w.eq_ignore_ascii_case(&l.name)))
-            })
+            .filter(|p| is_task_pull(p, labels))
             .collect();
         let reviews = futures_util::stream::iter(kept)
             .map(|p| self.review_item(repo, p, me))
@@ -2167,6 +2188,11 @@ impl GithubAuth {
         let (draft, description, merged) =
             (pull.draft, pull.body.clone(), pull.merged_at.is_some());
         let labels = pull.labels.iter().map(|l| l.name.clone()).collect();
+        let branch = pull
+            .head
+            .as_ref()
+            .map(|h| h.ref_name.clone())
+            .unwrap_or_default();
         let item = self.review_item(repo, pull, me).await?;
         Ok(ReviewDetail {
             item,
@@ -2175,6 +2201,7 @@ impl GithubAuth {
             draft,
             merged,
             labels,
+            branch,
         })
     }
 
@@ -2762,9 +2789,11 @@ impl GithubAuth {
         Ok(branch.commit.sha)
     }
 
-    /// Production site URL. Prefers a successful deployment of GitHub's `main` tip; when the
-    /// template only records PR previews (Cloudflare Workers), derives production from a recent
-    /// preview URL and the project's worker `name`.
+    /// Production site URL. Prefers a successful deployment of GitHub's `main` tip, then the
+    /// newest successful `production` deployment (a deploy that only runs when the site
+    /// changes leaves later `main` commits without one); when the template only records PR
+    /// previews (Cloudflare Workers), derives production from a recent preview URL and the
+    /// project's worker `name`.
     pub async fn live_url(
         &self,
         repo: &str,
@@ -2775,10 +2804,43 @@ impl GithubAuth {
                 return Ok(Some(url));
             }
         }
+        if let Some(url) = self.production_deployment_url(repo).await? {
+            return Ok(Some(url));
+        }
         let Some(worker) = worker_name.filter(|n| !n.is_empty()) else {
             return Ok(None);
         };
         self.live_url_from_previews(repo, worker).await
+    }
+
+    /// The newest successful `production` deployment's `environment_url`, for any commit.
+    async fn production_deployment_url(&self, repo: &str) -> Result<Option<String>, ApiError> {
+        let deployments: Vec<ApiDeployment> = self
+            .get_json(&format!(
+                "/repos/{repo}/deployments?environment=production&per_page=10"
+            ))
+            .await?;
+        for d in deployments {
+            let Ok(statuses) = self
+                .get_json::<Vec<ApiDeploymentStatus>>(&format!(
+                    "/repos/{repo}/deployments/{}/statuses?per_page=1",
+                    d.id
+                ))
+                .await
+            else {
+                continue;
+            };
+            let Some(latest) = statuses.into_iter().next() else {
+                continue;
+            };
+            if latest.state != "success" {
+                continue;
+            }
+            if let Some(url) = latest.environment_url.filter(|u| is_http_url(u)) {
+                return Ok(Some(url));
+            }
+        }
+        Ok(None)
     }
 
     /// Newest successful preview deployment's `environment_url`, rewritten to the production
@@ -5609,7 +5671,13 @@ esac"#,
                         { "number": 4, "html_url": "u4", "title": "mine", "draft": false,
                           "labels": [{ "name": "orso" }], "user": { "login": "ADA" } },
                         { "number": 5, "html_url": "u5", "title": "ghost", "draft": false,
-                          "labels": [{ "name": "orso" }], "user": null }
+                          "labels": [{ "name": "orso" }], "user": null },
+                        { "number": 6, "html_url": "u6", "title": "task, labels off", "draft": false,
+                          "labels": [], "user": { "login": "bob" },
+                          "head": { "sha": "h6", "ref": "content/launch-week" } },
+                        { "number": 7, "html_url": "u7", "title": "other branch", "draft": false,
+                          "labels": [], "user": { "login": "bob" },
+                          "head": { "sha": "h7", "ref": "fix/ci" } }
                     ]))
                 }),
             )
@@ -5630,6 +5698,10 @@ esac"#,
                 get(|| async { Json(serde_json::json!([])) }),
             )
             .route(
+                "/repos/acme/site/pulls/6/reviews",
+                get(|| async { Json(serde_json::json!([])) }),
+            )
+            .route(
                 "/repos/acme/site/commits/h1/check-runs",
                 get(|| async {
                     Json(serde_json::json!({
@@ -5643,9 +5715,11 @@ esac"#,
             .review_inbox("acme/site", &["orso".to_string()], "ada")
             .await
             .unwrap();
-        assert_eq!(inbox.open, vec![1, 2, 3, 4, 5]);
+        assert_eq!(inbox.open, vec![1, 2, 3, 4, 5, 6, 7]);
         let items = inbox.reviews;
-        assert_eq!(items.len(), 3);
+        // #6 has no label but comes from an orso task branch; #7 is neither.
+        assert_eq!(items.len(), 4);
+        assert_eq!(items[3].number, 6);
         assert_eq!(items[0].number, 1);
         assert!(!items[0].mine);
         assert_eq!(items[0].author, "bob");
@@ -5853,6 +5927,49 @@ esac"#,
     }
 
     #[tokio::test]
+    async fn live_url_is_the_newest_production_deployment_when_main_tip_has_none() {
+        use axum::extract::{Path as AxPath, Query};
+        use axum::routing::get;
+        use axum::{Json, Router};
+        use std::collections::HashMap;
+
+        let routes = Router::new()
+            .route(
+                "/repos/acme/site/branches/main",
+                get(|| async {
+                    Json(serde_json::json!({ "name": "main", "commit": { "sha": "mainsha" } }))
+                }),
+            )
+            .route(
+                "/repos/acme/site/deployments",
+                get(|Query(q): Query<HashMap<String, String>>| async move {
+                    // The latest main commit didn't touch the site, so it was never deployed.
+                    if q.contains_key("sha") {
+                        return Json(serde_json::json!([]));
+                    }
+                    assert_eq!(q.get("environment").map(String::as_str), Some("production"));
+                    Json(serde_json::json!([{ "id": 7, "sha": "oldsha" }, { "id": 6, "sha": "older" }]))
+                }),
+            )
+            .route(
+                "/repos/acme/site/deployments/{id}/statuses",
+                get(|AxPath(id): AxPath<u64>| async move {
+                    Json(serde_json::json!([{
+                        "state": "success",
+                        "environment_url": format!("https://site-{id}.acct.workers.dev")
+                    }]))
+                }),
+            );
+        let (base, stop) = mock_api(routes).await;
+        let auth = status_auth(base, "liveprod");
+        assert_eq!(
+            auth.live_url("acme/site", None).await.unwrap().as_deref(),
+            Some("https://site-7.acct.workers.dev")
+        );
+        stop();
+    }
+
+    #[tokio::test]
     async fn live_url_derives_production_from_a_preview_when_main_has_none() {
         use axum::extract::{Path as AxPath, Query};
         use axum::routing::get;
@@ -5869,8 +5986,9 @@ esac"#,
             .route(
                 "/repos/acme/site/deployments",
                 get(|Query(q): Query<HashMap<String, String>>| async move {
-                    // Main tip has no deployment; unfiltered list still has PR previews.
-                    if q.contains_key("sha") {
+                    // Main tip has no deployment, nor is there a production one; the
+                    // unfiltered list still has PR previews.
+                    if q.contains_key("sha") || q.contains_key("environment") {
                         return Json(serde_json::json!([]));
                     }
                     Json(serde_json::json!([{ "id": 1, "sha": "previewsha" }]))

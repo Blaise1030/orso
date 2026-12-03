@@ -6,7 +6,6 @@ import { projectTabFromRoute } from "@/router";
 import PreviewPanel from "@/modules/preview/PreviewPanel.vue";
 import ConflictView from "@/modules/changes/ConflictView.vue";
 import { useChangesStore } from "@/modules/changes/store";
-import { useChatPanelLayout } from "@/lib/chatPanelLayout";
 import { insetShellClass } from "@/lib/insetShell";
 
 const props = defineProps<{ project: Project }>();
@@ -14,22 +13,16 @@ const props = defineProps<{ project: Project }>();
 const route = useRoute();
 const tab = computed(() => projectTabFromRoute(route.name));
 const changes = useChangesStore();
-const panelLayout = useChatPanelLayout();
 const lightInset = computed(() => tab.value === "history" || tab.value === "review" || tab.value === "changes");
-/** With a docked agent the inset runs flush to the panel edges; floating keeps the card gutter. */
+/** The inset runs flush to the window edges in both layouts; a floating agent sits over it. */
 const insetShell = computed(() =>
-  insetShellClass(panelLayout.floating.value, {
-    flushTop: panelLayout.floating.value,
-    light: lightInset.value,
-    extra: "min-h-0",
-  }),
+  insetShellClass(false, { light: lightInset.value, extra: "min-h-0" }),
 );
 </script>
 
 <template>
   <div
-    class="bg-shell flex h-full min-h-0 flex-col"
-    :class="panelLayout.floating.value ? 'px-2 pb-2' : 'px-0 pb-0'"
+    class="bg-shell flex h-full min-h-0 flex-col px-0 pb-0"
     data-testid="workspace-root"
   >
     <div class="relative flex min-h-0 flex-1 flex-col">

@@ -270,13 +270,15 @@ async fn labelled_detail(
     Ok(detail)
 }
 
-/// 404 unless `detail` carries one of the project's review labels.
+/// 404 unless `detail` carries one of the project's review labels or comes from an orso task
+/// branch (so turning labels off with `prLabels: []` doesn't hide every task).
 fn labelled(project: &Project, detail: &ReviewDetail) -> Result<(), ApiError> {
     let labels = settings::pr_labels(&project.dir);
     let ok = detail
         .labels
         .iter()
-        .any(|l| labels.iter().any(|w| w.eq_ignore_ascii_case(l)));
+        .any(|l| labels.iter().any(|w| w.eq_ignore_ascii_case(l)))
+        || detail.branch.starts_with(crate::github::TASK_BRANCH_PREFIX);
     if ok {
         Ok(())
     } else {
@@ -468,7 +470,7 @@ pub async fn preview(
         return Err(ApiError::enoent(GONE));
     }
     let sha = detail.item.head_sha;
-    let worker = crate::github::worker_name_from_wrangler(&project.dir);
+    let worker = crate::github::project_worker_name(&project.dir);
     let change = async {
         if sha.is_empty() {
             return Ok((None, DeployState::Unknown));

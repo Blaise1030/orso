@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CoachMarks, { type CoachStep } from "./CoachMarks.vue";
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { toast } from "@/lib/toast";
@@ -108,6 +109,24 @@ watch(
   },
   { immediate: true },
 );
+
+const TOUR: CoachStep[] = [
+  {
+    anchors: ['[data-testid="task-picker-group"]'],
+    title: "Edits happen on a task",
+    body: "The live site can't be edited directly. Start a task, or pick one here, and every save goes on it.",
+  },
+  {
+    anchors: ['[data-testid="task-status-group"]', '[data-testid="task-actions"]', '[data-testid="header-new-task"]'],
+    title: "Send it for review",
+    body: "When the task looks right, send it from here. A teammate checks the preview and greenlights it, or sends it back with notes.",
+  },
+  {
+    anchors: ['[data-testid="mode-switch"]'],
+    title: "Review, then publish",
+    body: "Tasks sent to you land in Review. Once a task is greenlit, publish it and it goes live. Your own tasks stay in My work.",
+  },
+];
 </script>
 
 <template>
@@ -126,7 +145,7 @@ watch(
             <ChangesBranchPicker
               :project-id="project.id"
               badge
-              :button-class="changes.active ? 'h-7 max-w-48 rounded-e-none' : 'h-7 max-w-48'"
+              :button-class="changes.active ? 'h-7 max-w-56 rounded-e-none' : 'h-7 max-w-56'"
             />
             <GetLatestButton
               v-if="changes.active"
@@ -136,20 +155,8 @@ watch(
           </div>
         </template>
         <template #footer="{ reviewing }">
-          <!-- Reviewing keeps only app settings: task controls and the chat belong to your own work. -->
+          <!-- Task controls and the chat belong to your own work, so they step aside while reviewing. App settings live in the app menu (⌘,). -->
           <TaskActions v-if="!reviewing" :project-id="project.id" :repo="project.repo ?? null" />
-          <UTooltip text="Settings" :content="{ side: 'bottom' }">
-            <UButton
-              color="neutral"
-              variant="outline"
-              square
-              icon="i-hugeicons-settings-01"
-              aria-label="Settings"
-              to="/settings"
-              data-testid="app-settings"
-              :ui="{ base: 'size-7 justify-center rounded-md', leadingIcon: 'size-4' }"
-            />
-          </UTooltip>
           <UTooltip v-if="sidebarChat && !reviewing" :text="dockedChatOpen ? 'Hide chat' : 'Show chat'" :content="{ side: 'bottom' }">
             <UButton
               type="button"
@@ -160,7 +167,7 @@ watch(
               :aria-label="dockedChatOpen ? 'Hide chat' : 'Show chat'"
               :aria-pressed="dockedChatOpen"
               data-testid="chat-toggle"
-              :ui="{ base: 'size-7 justify-center rounded-md', leadingIcon: 'size-4' }"
+              :ui="{ base: 'size-7 justify-center rounded-md', leadingIcon: 'size-4.5' }"
               @click="shell?.toggleChat()"
             />
           </UTooltip>
@@ -168,6 +175,8 @@ watch(
       </ProjectRail>
     </template>
     <template #workspace>
+      <!-- First visit: three steps through the model (task → review → publish). -->
+      <CoachMarks v-if="project && !needsSetup" :steps="TOUR" tour-id="modes" />
       <ProjectSetupPrompt v-if="project && needsSetup" :project-id="project.id" />
       <Workspace v-else-if="project" :project="project" />
     </template>

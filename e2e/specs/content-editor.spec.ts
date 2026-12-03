@@ -267,7 +267,7 @@ test("content editor saves a posts article with an image on a change branch and 
   await expect(page.getByTestId("content-unsaved")).toHaveCount(0);
 });
 
-test("hello-orso entry Open preview opens /posts/hello-orso/ in a new tab", async ({
+test("hello-orso entry shows /posts/hello-orso/ in the split preview beside the editor", async ({
   page,
   orso,
   templateProject,
@@ -278,24 +278,18 @@ test("hello-orso entry Open preview opens /posts/hello-orso/ in a new tab", asyn
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto(`${origin}/?t=${token}`);
   await page.goto(`${origin}/p/${projectId}`);
+  // The Preview tab loads first, which gives the preview origin its cookie for the split frame.
   await expect(page.getByTestId("preview-panel")).toBeVisible({ timeout: 60_000 });
 
   await openPosts(page);
   await entryRow(page, SAMPLE).click();
   await expect(page.getByTestId("body-rich")).toBeVisible();
-  await expect(page.getByTestId("content-open-preview")).toBeVisible({ timeout: 120_000 });
+  await page.getByTestId("content-split-preview").click();
 
-  // The entry opens in its own browser tab, so the writer keeps their place in the editor.
-  const [tab] = await Promise.all([
-    page.context().waitForEvent("page"),
-    page.getByTestId("content-open-preview").click(),
-  ]);
-  await tab.waitForLoadState();
-  // At the root of the project's own preview origin; the first-load token is gone from the address.
-  const url = new URL(tab.url());
-  expect(url.pathname).toBe(`/posts/${SAMPLE}/`);
-  expect(url.searchParams.has("t")).toBe(false);
-  await expect(tab.getByRole("heading", { level: 1 })).toHaveText(SAMPLE_TITLE, {
-    timeout: 180_000,
-  });
+  // The entry's page, beside the editor, so the writer keeps their place.
+  const frame = page.getByTestId("content-split-pane").locator("iframe");
+  await expect(frame).toHaveAttribute("src", new RegExp(`/posts/${SAMPLE}/$`), { timeout: 120_000 });
+  await expect(page.getByTestId("content-split-pane").frameLocator("iframe").getByRole("heading", { level: 1 }))
+    .toHaveText(SAMPLE_TITLE, { timeout: 180_000 });
+});
 });

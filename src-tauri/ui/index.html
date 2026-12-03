@@ -4,20 +4,52 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>orso</title>
+    <!--
+      Shown while the daemon starts. It matches the web app's own loading state ("Loading…" in
+      App.vue): the same spinning hugeicons loading-03 icon, 14px muted text, centred, on the
+      same see-through canvas as the app (the window is translucent, a blurred desktop behind).
+    -->
     <style>
-      :root { color-scheme: light dark; }
-      body {
-        margin: 0; height: 100vh; display: grid; place-items: center;
-        font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        background: #faf9f7; color: #555;
+      :root {
+        color-scheme: light dark;
+        --canvas: oklch(0.98 0 0 / 0.08);
+        --muted: oklch(0.556 0 0);
       }
-      @media (prefers-color-scheme: dark) { body { background: #1c1b1a; color: #aaa; } }
-      #error { display: none; max-width: 36rem; white-space: pre-wrap; color: #b42318; }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --canvas: oklch(0.18 0 0 / 0.06);
+          --muted: oklch(0.708 0 0);
+        }
+      }
+      html { background: transparent; }
+      body {
+        margin: 0;
+        height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--canvas);
+        color: var(--muted);
+        font: 14px/20px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        cursor: default;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      #pending { display: flex; align-items: center; gap: 8px; }
+      #pending svg { width: 16px; height: 16px; animation: spin 1s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { #pending svg { animation: none; } }
+      #error { display: none; max-width: 36rem; padding: 0 24px; white-space: pre-wrap; color: #e5484d; }
     </style>
   </head>
   <body>
     <div>
-      <p id="status">Starting orso…</p>
+      <div id="pending" role="status" aria-busy="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.5" d="M12 3v3m0 12v3m9-9h-3M6 12H3m15.364-6.363l-2.122 2.121m-8.484 8.484l-2.121 2.121m12.727.001l-2.122-2.122M7.758 7.758L5.637 5.637" />
+        </svg>
+        <span id="status">Starting orso…</span>
+      </div>
       <p id="error"></p>
     </div>
   </body>

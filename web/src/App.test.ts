@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { ref } from "vue";
+import { createMemoryHistory, createRouter } from "vue-router";
 import { createFakeDaemon } from "@/test/fakeDaemon";
 import type { SetupStatus } from "@/core/types";
 
@@ -167,5 +168,47 @@ describe("App setup gate", () => {
     await flushPromises();
     expect(w.find("[data-testid='shell']").exists()).toBe(true);
     expect(localStorage.length).toBe(1);
+  });
+});
+
+describe("App menu shortcuts", () => {
+  async function mountRouted() {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: "/", component: { template: "<p />" } }, { path: "/settings", component: { template: "<p />" } }],
+    });
+    await router.push("/");
+    const { w } = mountWith(complete);
+    w.unmount();
+    const app = mount(App, {
+      global: { plugins: [router], stubs: { RouterView: true, CommandPalette: true, AssistantDialog: true, Toaster: true } },
+    });
+    await flushPromises();
+    return { app, router };
+  }
+
+  it("opens app settings with ⌘, and from the app menu's Settings…", async () => {
+    const { router } = await mountRouted();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: ",", metaKey: true }));
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/settings");
+
+    await router.push("/");
+    window.dispatchEvent(new Event("orso:open-settings"));
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/settings");
+  });
+
+  it("opens the projects page with ⇧⌘O and from the app menu's Projects", async () => {
+    const { router } = await mountRouted();
+    await router.push("/settings");
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "O", metaKey: true, shiftKey: true }));
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/");
+
+    await router.push("/settings");
+    window.dispatchEvent(new Event("orso:open-projects"));
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/");
   });
 });

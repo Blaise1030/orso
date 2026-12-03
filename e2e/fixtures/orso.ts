@@ -18,6 +18,8 @@ export const test = base.extend<{ orso: orsoEnv; templateProject: TemplateProjec
       localStorage.setItem("cms:setup-dismissed", "1");
       // The chat specs drive the docked chat; the floating button is covered by the web unit tests.
       localStorage.setItem("orso.chat.panelLayout", "sidebar");
+      // The first-run tour points at the top bar; specs start past it.
+      localStorage.setItem("orso.tour.modes", "done");
     });
     await use(context);
   },

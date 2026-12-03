@@ -137,19 +137,9 @@ describe("ProjectPage", () => {
     expect(toggle.classes()).not.toContain("size-9");
   });
 
-  it("places the docked agent toggle to the right of the settings button", async () => {
+  it("keeps app settings out of the top bar: they open from the app menu or ⌘,", async () => {
     const w = await mountAt("/p/a/preview");
-    const footer = w.get("[data-testid='project-rail']");
-    const ids = [...footer.element.querySelectorAll("[data-testid]")].map(
-      (el) => el.getAttribute("data-testid"),
-    );
-    expect(ids.indexOf("change-panel-trigger")).toBeLessThan(ids.indexOf("app-settings"));
-    expect(ids.indexOf("app-settings")).toBeLessThan(ids.indexOf("chat-toggle"));
-  });
-
-  it("links the settings button to app settings instead of showing the GitHub avatar", async () => {
-    const w = await mountAt("/p/a/preview");
-    expect(w.get("[data-testid='app-settings']").attributes("href")).toBe("/settings");
+    expect(w.find("[data-testid='app-settings']").exists()).toBe(false);
     expect(w.find("[data-testid='github-account']").exists()).toBe(false);
   });
 

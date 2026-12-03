@@ -60,7 +60,7 @@ it("shows the label only on the selected tab, animated open", async () => {
   const { w } = await setup("/p/site/content");
   const label = (id: string) => w.get(`[data-testid="rail-tab-label"][data-tab="${id}"]`);
   expect(label("content").text()).toBe("Content");
-  expect(label("content").classes()).toEqual(expect.arrayContaining(["opacity-100", "max-w-24", "transition-all", "text-xs"]));
+  expect(label("content").classes()).toEqual(expect.arrayContaining(["opacity-100", "max-w-24", "transition-all", "text-sm"]));
   expect(label("preview").classes()).toEqual(expect.arrayContaining(["opacity-0", "max-w-0"]));
   expect(w.get('[data-testid="workspace-tab-content"]').classes()).toContain("transition-all");
 
@@ -103,16 +103,16 @@ it("starts with what you're working on, then the tabs", async () => {
   expect(w.find('[data-testid="project-rail-forward"]').exists()).toBe(false);
 });
 
-it("keeps Review out of the edit tabs, in a Review | Build switch with its count", async () => {
+it("keeps Review out of the edit tabs, in a Review | My work switch with its count", async () => {
   const { w } = await setup("/p/site/preview", 2);
   expect(order(w)).toEqual(["preview", "content", "design", "code", "settings"]);
   expect(w.find('[data-testid="workspace-tab-review"]').exists()).toBe(false);
   expect(w.find('[data-testid="workspace-tab-history"]').exists()).toBe(false);
-  expect(w.get('[data-testid="mode-switch"]').text()).toMatch(/Review\s*2\s*Build/);
+  expect(w.get('[data-testid="mode-switch"]').text()).toMatch(/Review\s*2\s*My work/);
   expect(w.get('[data-testid="place-build"]').attributes("aria-current")).toBe("page");
 });
 
-it("in Review hides the task picker and edit tabs, and Build goes back to the last tab", async () => {
+it("in Review hides the task picker and edit tabs, and My work goes back to the last tab", async () => {
   const { w, router } = await setup("/p/site/content", 2);
   await router.push("/p/site/review"); await flushPromises();
   expect(w.get('[data-testid="place-review"]').attributes("aria-current")).toBe("page");

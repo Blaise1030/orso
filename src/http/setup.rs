@@ -236,6 +236,31 @@ pub async fn save_rail_order(body: Bytes) -> Result<Json<AssistantOrder>, ApiErr
     Ok(Json(AssistantOrder { order }))
 }
 
+/// `GET /api/setup/tours` → `{ seen }`: ids of the first-run tours already finished or
+/// skipped, kept by the daemon so a tour doesn't come back on every desktop launch.
+pub async fn tours_seen() -> Json<serde_json::Value> {
+    let seen = crate::setup_prefs::tours_seen(&crate::setup_prefs::prefs_dir());
+    Json(serde_json::json!({ "seen": seen }))
+}
+
+#[derive(serde::Deserialize)]
+pub struct TourSeen {
+    tour: String,
+}
+
+/// `POST /api/setup/tours` `{ tour }` → `{ seen }`: mark one tour as seen.
+pub async fn mark_tour_seen(body: Bytes) -> Result<Json<serde_json::Value>, ApiError> {
+    let TourSeen { tour } = serde_json::from_slice(&body)
+        .map_err(|e| ApiError::badreq(format!("expected JSON body {{ tour }}: {e}")))?;
+    let dir = crate::setup_prefs::prefs_dir();
+    let mut seen = crate::setup_prefs::tours_seen(&dir);
+    seen.push(tour);
+    let seen = clean_order(seen)?;
+    crate::setup_prefs::save_tours_seen(&dir, &seen)
+        .map_err(|e| ApiError::io(format!("could not save the tours seen: {e}")))?;
+    Ok(Json(serde_json::json!({ "seen": seen })))
+}
+
 /// Drop repeats and refuse anything that is not a short list of short ids.
 fn clean_order(order: Vec<String>) -> Result<Vec<String>, ApiError> {
     if order.len() > MAX_ORDER_LEN {

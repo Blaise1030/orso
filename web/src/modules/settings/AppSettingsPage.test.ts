@@ -158,7 +158,7 @@ describe("AppSettingsPage", () => {
     document.documentElement.dataset.desktop = "macos";
     const { w } = await mountPage();
     const header = w.get("[data-testid='app-settings-header']");
-    expect(header.classes()).toContain("h-10");
+    expect(header.classes()).toContain("h-12");
     expect(header.classes()).toContain("pl-24");
     expect(header.find("[data-testid='app-settings-back']").exists()).toBe(true);
     expect(w.get("[data-testid='app-settings-nav']").classes()).not.toContain("pt-11");

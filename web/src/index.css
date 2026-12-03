@@ -176,6 +176,31 @@
   body {
     @apply bg-background text-foreground;
   }
+  /* An app, not a document: no rubber-band bounce past the edges, horizontally or vertically,
+     and a scroller that hits its end doesn't drag the page (or the window) along with it. */
+  html,
+  body,
+  * {
+    overscroll-behavior: none;
+  }
+  /* Buttons and button-like controls (Nuxt UI link buttons are `a[data-slot=base]`, segmented
+     links `a[data-segment]`) use the normal arrow, like a native Mac app; the hand stays for text links. `!important` because components set `cursor-pointer` as a utility. */
+  button,
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="menuitemcheckbox"],
+  [role="menuitemradio"],
+  [role="option"],
+  [role="switch"],
+  [role="checkbox"],
+  [role="radio"],
+  summary,
+  select,
+  a[data-slot="base"],
+  a[data-segment] {
+    cursor: default !important;
+  }
   /* macOS draws thick, track-lined scrollbars when the system is set to always show them. Keep
      every scroller thin and track-free, and show the thumb only while its scroller moves
      (`lib/scrollbars.ts` marks it). The chat's auto-scroll hides even that. */
@@ -285,6 +310,40 @@ file-tree-container {
 /* A dark background hides a faint tint, so dark mode mixes in more. */
 .dark .shell-in-task {
   --shell-bg: color-mix(in oklab, var(--primary) 12%, var(--background));
+}
+
+/*
+ * The window's backdrop: the projects page and a page's frame (top bar, gutters). Solid in a
+ * browser. In the macOS desktop app the window is translucent (a blurred desktop behind it) and
+ * the canvas is see-through, so only the backdrop shows it: cards, inputs, menus, panels and
+ * button text keep the solid `--background` and stay readable.
+ */
+@utility bg-canvas {
+  background-color: var(--canvas, var(--background));
+}
+html[data-desktop="macos"] {
+  --canvas: oklch(0.98 0 0 / 0.08);
+}
+html[data-desktop="macos"].dark {
+  --canvas: oklch(0.18 0 0 / 0.06);
+}
+html[data-desktop="macos"],
+html[data-desktop="macos"] body {
+  background-color: transparent;
+}
+/* The shell paints its tint once on its root; its nested frame layers are clear (stacked
+   see-through layers would add up to opaque). Inside a task the tint mixes into the canvas. */
+html[data-desktop="macos"] .app-shell {
+  background-color: color-mix(in oklab, var(--primary) var(--shell-tint, 0%), var(--canvas));
+}
+html[data-desktop="macos"] .app-shell.shell-in-task {
+  --shell-tint: 3%;
+}
+html[data-desktop="macos"].dark .app-shell.shell-in-task {
+  --shell-tint: 12%;
+}
+html[data-desktop="macos"] .app-shell .bg-shell {
+  background-color: transparent;
 }
 
 /* Inline code in chat answers reads as a small outlined badge (Nuxt UI's neutral outline badge).

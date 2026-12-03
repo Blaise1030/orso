@@ -98,11 +98,11 @@ describe("ReviewInbox", () => {
     expect(rows[0]!.text()).toContain("Fresh homepage hero");
     expect(rows[0]!.text()).toContain("Ada");
     expect(rows[0]!.text()).toContain("3 hours ago");
-    expect(rows[0]!.text()).toContain("New");
+    expect(rows[0]!.text()).toContain("Needs review");
     expect(rows[0]!.find("[data-testid='review-checks']").attributes("data-checks")).toBe("passing");
     expect(rows[1]!.text()).toContain("You sent back");
     expect(rows[1]!.find("[data-testid='review-checks']").attributes("data-checks")).toBe("failing");
-    expect(rows[2]!.text()).toContain("You greenlit");
+    expect(rows[2]!.text()).toContain("You approved");
   });
 
 
@@ -127,7 +127,7 @@ describe("ReviewInbox", () => {
     const mine = rows.find((r) => r.text().includes("Mine"))!;
     const theirs = rows.find((r) => !r.text().includes("Mine"))!;
     expect(mine.find("[data-testid='review-mine']").text()).toBe("Yours");
-    expect(mine.text()).not.toContain("New");
+    expect(mine.text()).not.toContain("Needs review");
     expect(theirs.find("[data-testid='review-mine']").exists()).toBe(false);
   });
 
@@ -166,9 +166,10 @@ describe("ReviewInbox like GitHub's list", () => {
 
   it("renders rows with label colours, checks passed/total, comments and the review tag", async () => {
     const { w } = await mountInbox(ITEMS);
-    // The list sits on the page: no card background or border around it.
-    expect(w.get("[data-testid='review-list-card']").classes()).not.toContain("bg-default");
-    expect(w.get("[data-testid='review-list-card']").classes()).not.toContain("rounded-lg");
+    // GitHub's layout: one bordered box around the header bar and the rows.
+    expect(w.get("[data-testid='review-list-card']").classes()).toEqual(
+      expect.arrayContaining(["border", "rounded-lg", "bg-default"]),
+    );
     expect(w.find("input[type='checkbox']").exists()).toBe(false);
     // Newest first.
     expect(rows(w)).toEqual(["Blog post", "Landing page update", "Pricing"]);
@@ -179,15 +180,16 @@ describe("ReviewInbox like GitHub's list", () => {
     expect((chips[0]!.element as HTMLElement).style.color).toBe("#ffffff");
     expect((chips[1]!.element as HTMLElement).style.color).toBe("#1f2328");
     const meta = row.get("[data-testid='review-item-meta']").text();
-    expect(meta).toContain("#83");
-    expect(meta).toContain("bob opened 19 hours ago");
-    expect(row.get("[data-testid='review-checks']").text()).toBe("8/9");
+    // Plain words: no PR number, no "8/9".
+    expect(meta).not.toContain("#83");
+    expect(meta).toContain("Started 19 hours ago by bob");
+    expect(row.get("[data-testid='review-checks']").text()).toBe("8 of 9 checks passed");
     expect(row.get("[data-testid='review-checks']").attributes("data-checks")).toBe("failing");
     expect(row.get("[data-testid='review-comments']").text()).toBe("2");
-    expect(row.text()).toContain("New");
+    expect(row.text()).toContain("Needs review");
     const pricing = w.findAll("[data-testid='review-item']")[2]!;
     expect(pricing.find("[data-testid='review-comments']").exists()).toBe(false);
-    expect(pricing.text()).toContain("You greenlit");
+    expect(pricing.text()).toContain("You approved");
     const mine = w.findAll("[data-testid='review-item']")[0]!;
     expect(mine.get("[data-testid='review-mine']").text()).toBe("Yours");
     expect(mine.get("[data-testid='review-item-icon']").attributes("aria-label")).toBe("Draft");
@@ -195,7 +197,9 @@ describe("ReviewInbox like GitHub's list", () => {
 
   it("searches by text and keeps the search in ?q=", async () => {
     const { w, router } = await mountInbox(ITEMS);
-    await w.get("[data-testid='review-search']").setValue("is:open landing");
+    // The box shows only the words; the open/closed tab stays in the query.
+    expect((w.get("[data-testid='review-search']").element as HTMLInputElement).value).toBe("");
+    await w.get("[data-testid='review-search']").setValue("landing");
     await flushPromises();
     expect(q(router)).toBe("is:open landing");
     expect(rows(w)).toEqual(["Landing page update"]);
@@ -261,7 +265,7 @@ describe("ReviewInbox like GitHub's list", () => {
     const icons = w.findAll("[data-testid='review-item-icon']").map((i) => i.attributes("aria-label"));
     expect(icons).toEqual(["Merged", "Closed"]);
     // Closed changes carry no review tag.
-    expect(w.findAll("[data-testid='review-item']")[0]!.text()).not.toContain("New");
+    expect(w.findAll("[data-testid='review-item']")[0]!.text()).not.toContain("Needs review");
     await w.get("[data-testid='review-show-open']").trigger("click");
     await flushPromises();
     expect(q(router)).toBe("is:open");
@@ -278,6 +282,7 @@ describe("ReviewInbox like GitHub's list", () => {
     w.unmount();
     const none = await mountInbox([], { q: "is:closed" });
     expect(none.w.get("[data-testid='review-empty']").text()).toContain("No closed tasks.");
-    expect(none.w.get("[data-testid='review-empty']").classes()).toContain("m-auto");
+    // Inside the box, with room around it, like GitHub's empty list.
+    expect(none.w.get("[data-testid='review-empty']").classes()).toContain("p-10");
   });
 });

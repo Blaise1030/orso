@@ -49,7 +49,7 @@ const diffOf = (text: string, headSha: string | null = null) => ({ text, headSha
 const emptyTalk = () => ({ items: [], checks: [], reviewers: [] });
 
 async function openChanges(w: { findAll: (s: string) => { trigger: (e: string, o?: object) => Promise<void> }[] }) {
-  await w.findAll("[data-testid='review-view-tabs'] [role='tab']")[1]!.trigger("mousedown", { button: 0 });
+  await w.findAll("[data-testid='review-view-tabs'] button")[1]!.trigger("click");
   await flushPromises();
 }
 
@@ -124,18 +124,24 @@ describe("ReviewChange", () => {
     expect(talk.w.find("[data-testid='review-refresh']").exists()).toBe(true);
   });
 
+  it("offers to copy the task's GitHub link from beside its title", async () => {
+    const { w } = await mountChange({ review: vi.fn(async () => DETAIL), reviewDiff: vi.fn(async () => diffOf(DIFF)) });
+    expect(w.find("[data-testid='review-copy-link']").exists()).toBe(true);
+    expect(w.get("[data-testid='review-copy-link']").attributes("aria-label")).toBe("Copy link");
+  });
+
   it("fills the view with the preview by default and switches to what changed", async () => {
     const { w } = await mountChange({
       review: vi.fn(async () => DETAIL),
       reviewDiff: vi.fn(async () => diffOf(DIFF)),
     });
     const shown = (id: string) => (w.get(`[data-testid='${id}']`).element as HTMLElement).style.display !== "none";
-    const tabs = w.findAll("[data-testid='review-view-tabs'] [role='tab']");
+    const tabs = w.findAll("[data-testid='review-view-tabs'] button");
     expect(tabs.map((t) => t.text())).toEqual(["Preview", "What changed"]);
     expect(w.get("[data-testid='review-preview']").classes()).toContain("flex-1");
     expect(shown("review-preview")).toBe(true);
     expect(shown("review-changes")).toBe(false);
-    await tabs[1]!.trigger("mousedown", { button: 0 });
+    await tabs[1]!.trigger("click");
     await flushPromises();
     expect(shown("review-preview")).toBe(false);
     expect(shown("review-changes")).toBe(true);
@@ -173,7 +179,7 @@ describe("ReviewChange", () => {
     resetShotQueuesForTest();
   });
 
-  it("clears the macOS desktop traffic lights and drags the window from its header", async () => {
+  it("lines its header up with the card, below the project top bar, on the macOS desktop too", async () => {
     document.documentElement.dataset.desktop = "macos";
     try {
       const { w } = await mountChange({
@@ -181,8 +187,8 @@ describe("ReviewChange", () => {
         reviewDiff: vi.fn(async () => diffOf(DIFF)),
       });
       const header = w.get("[data-testid='review-change-header']");
-      expect(header.classes()).toContain("pl-10");
-      expect(header.attributes("data-tauri-drag-region")).toBe("deep");
+      expect(header.classes()).not.toContain("pl-10");
+      expect(header.attributes("data-tauri-drag-region")).toBeUndefined();
     } finally {
       delete document.documentElement.dataset.desktop;
     }
@@ -947,11 +953,11 @@ describe("ReviewChange", () => {
   describe("decision", () => {
     const base = () => ({ review: vi.fn(async () => ({ ...DETAIL })), reviewDiff: vi.fn(async () => diffOf(DIFF)) });
 
-    it("offers Give greenlight and Send back", async () => {
+    it("offers Approve and Send back", async () => {
       const { w } = await mountChange(base());
       const green = w.get("[data-testid='review-greenlight']");
       const back = w.get("[data-testid='review-send-back']");
-      expect(green.text()).toBe("Give greenlight");
+      expect(green.text()).toBe("Approve");
       expect(back.text()).toBe("Send back");
       expect(green.attributes("disabled")).toBeUndefined();
       expect(back.attributes("disabled")).toBeUndefined();
