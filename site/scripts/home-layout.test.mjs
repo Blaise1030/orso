@@ -46,3 +46,11 @@ test("task story has four ordered steps with real shots", () => {
 test("how-it-works anchor appears exactly once on the built page", () => {
   assert.equal(built().match(/id="how-it-works"/g)?.length, 1);
 });
+
+test("repo-as-CMS section makes the agent argument", () => {
+  const s = messages().home.repoCms;
+  assert.equal(s.title, "GitHub is the CMS. Agents are the editors.");
+  assert.deepEqual(Object.values(s.points).map((p) => p.title), ["Agents already speak Git.", "Every edit is a diff.", "More agents, more opportunity."]);
+  assert.match(read("src/components/sections/RepoCms.astro"), /landingShot\("changes-diff"\)/);
+  assert.match(built(), /GitHub is the CMS\. Agents are the editors\./);
+});

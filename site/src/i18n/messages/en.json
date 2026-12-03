@@ -262,6 +262,24 @@
         "title": "Your stack",
         "body": "Astro for the site, Markdown for the words, GitHub for review and deploy. Orso does not replace your host or ask you to move the content elsewhere."
       }
+    },
+    "repoCms": {
+      "title": "GitHub is the CMS. Agents are the editors.",
+      "points": {
+        "git": {
+          "title": "Agents already speak Git.",
+          "body": "Content is Markdown and code in a repo, which is the format coding agents are built to edit. No CMS API, no plugin, no export."
+        },
+        "diff": {
+          "title": "Every edit is a diff.",
+          "body": "Whether a person or an agent made it, you review it in a pull request, with a preview deploy, checks and history. A bad change is one revert away."
+        },
+        "agents": {
+          "title": "More agents, more opportunity.",
+          "body": "Writers bring the agent they already pay for, and the same repo works with whatever agent comes next. Anything that can open a pull request can edit your site."
+        }
+      },
+      "shotAlt": "The Orso Changes view showing a diff of the edited page, ready to review as a pull request."
     }
   },
   "blog": {
