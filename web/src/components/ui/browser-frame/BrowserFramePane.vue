@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useElementSize } from "@vueuse/core";
-import { frameFit } from "@/modules/preview";
-import type { Device } from "@/modules/preview";
+import { frameFit, type Device } from "./devices";
 
 /**
  * One side of a BrowserFrame: the page is laid out at the device width (desktop: 1440 px) and,

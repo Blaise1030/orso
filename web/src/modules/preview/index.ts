@@ -6,6 +6,4 @@ export { default as PreviewPanel } from "./PreviewPanel.vue";
 export { sectionIdForFile } from "./conflictHighlight";
 export { elementPrompt } from "./elementPicker";
 export type { PickedElement } from "./elementPicker";
-export { DESKTOP_MIN_WIDTH, frameFit } from "./frameFit";
-export { DEVICE_WIDTH, usePreviewStore } from "./store";
-export type { Device } from "./store";
+export { usePreviewStore } from "./store";

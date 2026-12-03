@@ -5,7 +5,7 @@ import UButton from "@nuxt/ui/components/Button.vue";
 import UDropdownMenu from "@nuxt/ui/components/DropdownMenu.vue";
 import UInput from "@nuxt/ui/components/Input.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
-import { DESKTOP_MIN_WIDTH, DEVICE_WIDTH, type Device } from "@/modules/preview";
+import { DESKTOP_MIN_WIDTH, DEVICE_WIDTH, type Device } from "./devices";
 import BrowserFramePane from "./BrowserFramePane.vue";
 import { frameUrl, normalizePath } from "./frameUrl";
 

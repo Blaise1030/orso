@@ -1,4 +1,15 @@
-import { DEVICE_WIDTH, type Device } from "./store";
+/**
+ * Preview devices and how a framed page fits its panel. Shared (Platform): the preview module,
+ * chat, review screenshots and BrowserFrame all size frames with these.
+ */
+export type Device = "desktop" | "tablet" | "mobile";
+
+/** Viewport width per device; `null` fills the panel. */
+export const DEVICE_WIDTH: Record<Device, number | null> = {
+  desktop: null,
+  tablet: 768,
+  mobile: 390,
+};
 
 /** Desktop renders at least this wide; a narrower panel shows it scaled down instead of reflowed. */
 export const DESKTOP_MIN_WIDTH = 1440;

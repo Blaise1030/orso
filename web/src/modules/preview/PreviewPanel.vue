@@ -25,13 +25,13 @@ import { auditHtml, type PageAudit } from "./checks/auditDocument";
 import type { Finding } from "./checks/findings";
 import type { PageMeta } from "./checks/meta";
 import type { ResourceSummary } from "./checks/resourceSummary";
-import { DESKTOP_MIN_WIDTH, frameFit } from "./frameFit";
+import { DESKTOP_MIN_WIDTH, DEVICE_WIDTH, frameFit, type Device } from "@/components/ui/browser-frame";
 import { useFrameHistory } from "./frameHistory";
 import PageDetailsSidebar from "./PageDetailsSidebar.vue";
 import { newPagePrompt } from "./newPage";
 import { useAgentOutboxStore } from "@/modules/chat";
 import type { PageError } from "./pageErrors";
-import { DEVICE_WIDTH, type Device, usePreviewStore } from "./store";
+import { usePreviewStore } from "./store";
 
 const props = defineProps<{ projectId: string; devserver?: DevserverState }>();
 

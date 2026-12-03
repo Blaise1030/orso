@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DESKTOP_MIN_WIDTH, frameFit } from "./frameFit";
+import { DESKTOP_MIN_WIDTH, frameFit } from "./devices";
 
 describe("frameFit", () => {
   it("fills a panel at least as wide as a desktop", () => {

@@ -6,16 +6,9 @@ import type { DevserverState } from "@/core/types";
 import { errorMessage, readPref, writePref } from "@orso/utils";
 import { useAgentOutboxStore } from "@/modules/chat";
 import type { PickedElement } from "./elementPicker";
+import type { Device } from "@/components/ui/browser-frame";
 import { crashPrompt, pageErrorPrompt, type PageError } from "./pageErrors";
 
-export type Device = "desktop" | "tablet" | "mobile";
-
-/** Viewport width per device; `null` fills the panel. */
-export const DEVICE_WIDTH: Record<Device, number | null> = {
-  desktop: null,
-  tablet: 768,
-  mobile: 390,
-};
 
 export const usePreviewStore = defineStore("preview", () => {
   const daemon = useDaemon();
