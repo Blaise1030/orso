@@ -6,6 +6,7 @@ import Logos from "../../components/sections/Logos.astro";
 import TaskStory from "../../components/sections/TaskStory.astro";
 import RepoCms from "../../components/sections/RepoCms.astro";
 import Keep from "../../components/sections/Keep.astro";
+import Setup from "../../components/sections/Setup.astro";
 import Base from "../../layouts/Base.astro";
 import { organization, website } from "../../lib/seo";
 import { getI18n, localeStaticPaths } from "../../i18n";
@@ -21,6 +22,7 @@ const { t } = getI18n(Astro.url);
     <TaskStory />
     <RepoCms />
     <Keep />
+    <Setup />
     <Bands />
     <Faq />
   </div>

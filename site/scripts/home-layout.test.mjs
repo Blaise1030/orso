@@ -61,3 +61,13 @@ test("keep grid lists six things the developer keeps", () => {
   assert.deepEqual(Object.values(k.items).map((i) => i.title), ["Your repo.", "Your deploy.", "Your rules.", "Your agent plan.", "Nothing to host.", "Nothing to undo."]);
   assert.match(read("src/components/sections/Keep.astro"), /grid-cols-1[^"]*sm:grid-cols-2[^"]*lg:grid-cols-3/);
 });
+
+test("setup shows three steps, download button and requirements", () => {
+  const s = messages().home.setup;
+  assert.equal(s.title, "Set it up in an afternoon");
+  assert.deepEqual(Object.values(s.steps).map((x) => x.title), ["Download the Mac app.", "Open your repo.", "Run the setup skill."]);
+  assert.equal(s.requirements, "macOS 11 or later · Astro 7 · a GitHub repo");
+  const src = read("src/components/sections/Setup.astro");
+  assert.match(src, /DownloadButton/);
+  assert.match(src, /\/help\/is-my-site-compatible\//);
+});

@@ -106,9 +106,23 @@
       }
     },
     "setup": {
-      "title": "Cost and setup",
-      "body": "Orso is free and open source. Connect your own AI coding agent and use your existing account and plan. You pay the agent provider directly; Orso adds no AI usage charges.",
-      "detail": "Install the Mac app, open a repo, and your Markdown collections show up. There is nothing to migrate and no content database to leave behind. Teammates get tasks, previews and Publish; developers keep the same Git history and deploy path."
+      "title": "Set it up in an afternoon",
+      "steps": {
+        "download": {
+          "title": "Download the Mac app.",
+          "body": "Free and open source."
+        },
+        "open": {
+          "title": "Open your repo.",
+          "body": "Sign in with GitHub, pick the repo, and Orso starts the preview."
+        },
+        "skill": {
+          "title": "Run the setup skill.",
+          "body": "It adds the integration and `orso.yml` on a branch you review. Starting from scratch instead? Use the built-in Astro template."
+        }
+      },
+      "requirements": "macOS 11 or later · Astro 7 · a GitHub repo",
+      "requirementsLink": "Is my site compatible?"
     },
     "proof": {
       "eyebrow": "Delete the CMS. Keep the editors.",
