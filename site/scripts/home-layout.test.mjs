@@ -71,3 +71,13 @@ test("setup shows three steps, download button and requirements", () => {
   assert.match(src, /DownloadButton/);
   assert.match(src, /\/help\/is-my-site-compatible\//);
 });
+
+test("FAQ keeps the developer questions and JSON-LD matches", () => {
+  assert.deepEqual(Object.keys(messages().home.faq.items), ["sites", "live", "break", "agent", "requirements", "free", "stop"]);
+  const ld = [...built().matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1])).find((j) => j["@type"] === "FAQPage");
+  assert.equal(ld.mainEntity.length, 7);
+});
+
+test("closing CTA hands the site to the content team", () => {
+  assert.equal(messages().home.cta.title, "Give your content team the site. Keep the pull requests.");
+});
