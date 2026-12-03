@@ -52,7 +52,6 @@
     "thanksDescription": "Your download should start in a moment.",
     "macSteps": "Open the DMG and drag Orso to Applications. Orso isn't notarized by Apple yet, so macOS blocks it the first time: open System Settings → Privacy & Security and click Open Anyway, or run this once:",
     "macCost": "Notarizing costs $99 a year. If Orso is useful to you, a coffee helps cover it.",
-    "otherNote": "Orso is free and built in my spare time. If it's useful to you, a coffee helps keep it going.",
     "coffee": "Buy me a coffee",
     "later": "Maybe later"
   },
@@ -68,9 +67,9 @@
   "home": {
     "hero": {
       "headline": "Your repository is already a CMS.",
-      "body": "Give marketers and writers an editor for the Markdown you already have. Every change is a pull request you review. Nothing goes live until you Publish. Developers keep the repo, the history and the deploy; the rest of the team gets drafts, previews and a Publish button.",
+      "body": "Give marketers and writers an editor for the Markdown you already have. Every change is a pull request you review. Nothing goes live until you Publish. Developers keep the repo, the history and the deploy; the rest of the team gets tasks, previews and a Publish button.",
       "secondary": "See what it does",
-      "note": "Free and open source. Runs on your machine. Content stays in your repo.",
+      "note": "Free, open-source Mac app. Content stays in your repo.",
       "shotAlt": "Orso previewing a blog post on the draft site, with the agent panel open beside it."
     },
     "logos": {
@@ -84,7 +83,7 @@
     "setup": {
       "title": "Cost and setup",
       "body": "Orso is free and open source. Connect your own AI coding agent and use your existing account and plan. You pay the agent provider directly; Orso adds no AI usage charges.",
-      "detail": "Install on your machine, open a repo, and your Markdown collections show up. There is nothing to migrate and no content database to leave behind. Teammates get drafts, previews and Publish; developers keep the same Git history and deploy path."
+      "detail": "Install the Mac app, open a repo, and your Markdown collections show up. There is nothing to migrate and no content database to leave behind. Teammates get tasks, previews and Publish; developers keep the same Git history and deploy path."
     },
     "proof": {
       "eyebrow": "Delete the CMS. Keep the editors.",
@@ -102,9 +101,13 @@
           "question": "Who is Project Orso for?",
           "answer": "Teams where developers own the repo but marketers, writers and founders own the words. It gives the second group the tools the first already uses — drafts, previews, reviews and a coding agent — without asking them to learn any of it."
         },
+        "requirements": {
+          "question": "What does my team need to run it?",
+          "answer": "A Mac with macOS 11 or later, a GitHub account with access to the repo, and an agent seat you already pay for (or OpenCode, which is free). Orso is a desktop app: there is nothing to host and no server to run. Windows and Linux aren't supported yet."
+        },
         "git": {
           "question": "Does my team need to know Git or code?",
-          "answer": "No. Copy, posts and help articles have forms, and anything bigger can go to the agent in plain English. They see drafts, previews and a Publish button, never branches or commits."
+          "answer": "No. Copy, posts and help articles have forms, and anything bigger can go to the agent in plain English. They see tasks, previews and a Publish button, never branches or commits."
         },
         "github": {
           "question": "Does everyone need a GitHub account?",
@@ -128,7 +131,7 @@
         },
         "break": {
           "question": "Can someone break the live site?",
-          "answer": "Not by accident. Every change lands in a draft with its own preview, nothing goes live until someone hits Publish, and every save is a checkpoint you can roll back in one click."
+          "answer": "Not by accident. Every edit lands on a task with its own preview, a teammate approves it, nothing goes live until someone hits Publish, and every save is a checkpoint you can roll back in one click."
         },
         "agent": {
           "question": "Which AI agent do I need?",
@@ -146,9 +149,9 @@
     },
     "cta": {
       "title": "Ready for your team to run the site?",
-      "body": "Install Orso once and connect the repo. After that, your team edits with drafts, previews and Publish.",
+      "body": "Install the Mac app once and connect the repo. After that, your team edits with tasks, previews, reviews and Publish.",
       "github": "View on GitHub",
-      "platforms": "macOS and Linux."
+      "platforms": "For macOS 11 or later, on Apple Silicon and Intel."
     },
     "howItWorks": {
       "title": "How it works",
@@ -199,14 +202,14 @@
           }
         },
         "publish": {
-          "title": "Review the draft, then Publish",
-          "body": "Compare the draft against live, keep or undo changes, and Publish when you are ready. Nothing merges until someone decides.",
+          "title": "Review the task, then Publish",
+          "body": "Send the task for review. A teammate checks the preview and what changed, then approves it or sends it back with notes. Publish once it's approved: nothing merges until someone decides.",
           "picker": {
             "trigger": "FAQ on pricing",
             "liveLabel": "Live site",
             "draftLabel": "FAQ on pricing",
             "draftDescription": "change/faq-pricing · 2h ago",
-            "newChange": "New change"
+            "newChange": "New task"
           }
         }
       }
@@ -220,14 +223,14 @@
         "statementMeta": "a3f81d2 · welcome.md"
       },
       "branches": {
-        "title": "Draft branches",
-        "body": "Each change lands on its own draft branch with a live preview. Review the page, then Publish to merge into main. Branch protection still applies.",
+        "title": "A task for every change",
+        "body": "Each task is its own branch with a live preview. Teammates review it from their Reviews inbox, then Publish merges it into main. Branch protection still applies.",
         "picker": {
           "trigger": "FAQ on pricing",
           "liveLabel": "Live site",
           "draftLabel": "FAQ on pricing",
           "draftDescription": "change/faq-pricing · 2h ago",
-          "newChange": "New change"
+          "newChange": "New task"
         }
       },
       "stack": {
