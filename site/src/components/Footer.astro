@@ -1,5 +1,7 @@
 ---
-// Site footer: wordmark, closing CTA, then link columns. Group and link data live in `src/site.ts`.
+// Site footer: the closing CTA in an arch at the page's lifted bottom edge, then a band with the
+// link columns and a large wordmark that the page slides off as you reach the end. Group and link data live in `src/site.ts`.
+import Arch from "./Arch.astro";
 import BearMark from "./BearMark.astro";
 import UButton from "@nuxt/ui/components/Button.vue";
 import DownloadButton from "./vue/DownloadButton.vue";
@@ -24,54 +26,68 @@ const groups = [
     links: [...group.links, ...(site.footer.extra[group.title] ?? []).map(footerLink)],
   }))
   .filter((group) => group.links.length > 0);
+// The watermark shows the last word of the name ("Orso"), large enough to bleed off the band.
+const watermark = site.name.split(" ").at(-1);
 ---
 
-<footer class="relative mx-auto w-full max-w-6xl" id="site-footer">
-  <div class="page pt-section pb-section">
-    <a class="inline-flex items-center gap-2.5 text-ink" href={path("/")} aria-label={t("site.homeLabel", { name: site.name })}>
-      <BearMark class="h-5 w-auto" />
-      <span class="text-body font-medium tracking-tight">{site.name}</span>
-    </a>
-
-    <div class="mt-10 flex flex-col gap-4" id="cta">
-      <h2 class="text-heading tracking-normal text-ink">{t("home.cta.title")}</h2>
-      <p class="text-muted">{t("home.cta.body")}</p>
-      <div id="get-orso" class="mt-2 flex flex-wrap items-center gap-3">
-        <DownloadButton client:visible labels={group("download")} />
-        <UButton
-          color="neutral"
-          variant="outline"
-          size="lg"
-          icon="i-hugeicons-github"
-          label={t("home.cta.github")}
-          to="https://github.com/Blaise1030/cms"
-          rel="noopener noreferrer"
-          target="_blank"
-        />
-      </div>
-      <p class="text-small text-muted">{t("home.cta.platforms")}</p>
-    </div>
-
-    <nav class="mt-12 grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4" aria-label={t("footer.label")}>
-      {groups.map((group) => (
-        <div>
-          <p class="text-small font-medium text-ink">{group.label}</p>
-          <ul class="mt-4 -ml-2.5 space-y-1 text-small text-muted">
-            {group.links.map((link) => (
-              <li>
-                <UButton
-                  color="neutral"
-                  variant="ghost"
-                  class="text-muted"
-                  label={link.label}
-                  to={path(link.href)}
-                  rel={external(link.href) ? "noopener noreferrer" : undefined}
-                />
-              </li>
-            ))}
-          </ul>
+<footer class="relative w-full" id="site-footer">
+  <!-- The page's bottom edge: rounded and lifted, so the band below appears from under it. -->
+  <div class="relative z-10 rounded-b-xl bg-surface pb-section shadow-soft">
+    <div class="frame frame-end">
+      <Arch>
+        <div class="flex flex-col items-center gap-4" id="cta">
+          <h2 class="text-title tracking-display text-ink">{t("home.cta.title")}</h2>
+          <p class="text-muted">{t("home.cta.body")}</p>
+          <div id="get-orso" class="mt-2 flex flex-wrap items-center justify-center gap-3">
+            <DownloadButton client:visible labels={group("download")} />
+            <UButton
+              color="neutral"
+              variant="outline"
+              size="lg"
+              icon="i-hugeicons-github"
+              label={t("home.cta.github")}
+              to="https://github.com/Blaise1030/cms"
+              rel="noopener noreferrer"
+              target="_blank"
+            />
+          </div>
+          <p class="text-small text-muted">{t("home.cta.platforms")}</p>
         </div>
-      ))}
-    </nav>
+      </Arch>
+    </div>
+  </div>
+
+  <div class="sticky bottom-0 overflow-hidden bg-sand">
+    <div class="page mx-auto max-w-6xl pt-section">
+      <div class="grid gap-10 md:grid-cols-5">
+        <a class="inline-flex items-center gap-2.5 self-start text-ink" href={path("/")} aria-label={t("site.homeLabel", { name: site.name })}>
+          <BearMark class="h-6 w-auto" />
+          <span class="text-body font-medium tracking-tight">{site.name}</span>
+        </a>
+
+        <nav class="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4 md:col-span-4" aria-label={t("footer.label")}>
+          {groups.map((group) => (
+            <div>
+              <p class="text-label tracking-label text-muted uppercase">{group.label}</p>
+              <ul class="mt-4 -ml-2.5 space-y-1 text-small">
+                {group.links.map((link) => (
+                  <li>
+                    <UButton
+                      color="neutral"
+                      variant="ghost"
+                      class="text-ink"
+                      label={link.label}
+                      to={path(link.href)}
+                      rel={external(link.href) ? "noopener noreferrer" : undefined}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </nav>
+      </div>
+    </div>
+    <p class="pointer-events-none mx-auto mt-12 max-w-6xl text-center font-medium text-watermark tracking-display text-mist select-none" aria-hidden="true">{watermark}</p>
   </div>
 </footer>

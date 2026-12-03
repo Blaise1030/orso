@@ -29,17 +29,17 @@ const words = locale === "zh" ? [headline] : headline.split(" ");
       </div>
       <p class="rise-3 mt-4 text-small text-muted">{t("home.hero.note")}</p>
     </div>
-
-    {/* Single product shot — Gui-style, inset, not a multi-tab grid. */}
-    <figure class="rise-3 m-0 mt-12 w-full md:mt-16">
-      <AppShot
-        client:load
-        shot={shot}
-        alt={t("home.hero.shotAlt")}
-        sizes="(min-width: 72rem) 72rem, 100vw"
-        eager
-        play
-      />
-    </figure>
   </div>
+
+  {/* One product shot spanning the frame's full width; the railed frame starts right below it. */}
+  <figure class="rise-3 m-0 mt-12 w-full px-gutter md:mt-16 md:px-0">
+    <AppShot
+      client:load
+      shot={shot}
+      alt={t("home.hero.shotAlt")}
+      sizes="(min-width: 72rem) 72rem, 100vw"
+      eager
+      play
+    />
+  </figure>
 </section>
