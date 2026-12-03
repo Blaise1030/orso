@@ -30,7 +30,7 @@ Open your coding agent (such as Claude Code, Codex or Cursor) in the repo and as
    - routes `base` and the HMR socket through orso's settings
    - makes links base-aware
    - switches the collections you want to edit to `orsoGlob` ([see how](/help/make-collections-editable/))
-   - adds `DESIGN.md` and, if needed, `orso.json`
+   - adds `DESIGN.md` and, if needed, `orso.yml`
 3. **Migrates older sites** that still use the `orso-astro` package.
 4. **Verifies** that the dev server starts and the content manifest builds before it reports back.
 

@@ -48,10 +48,10 @@ There's nothing to change: write links the plain way (`/about/`, `/help/install-
 
 See [Make your content collections editable](/help/make-collections-editable/).
 
-## 5. Add `DESIGN.md` and, if needed, `orso.json`
+## 5. Add `DESIGN.md` and, if needed, `orso.yml`
 
 - Put a `DESIGN.md` at the repo root. It holds your colours, fonts and spacing in YAML front matter, followed by a short description of the look.
-- Add `orso.json` only when the defaults don't fit. See [Configure orso.json](/help/configure-orso-json/).
+- Add `orso.yml` only when the defaults don't fit. See [Configure orso.yml](/help/configure-orso-yml/).
 
 ## 6. Check it
 
