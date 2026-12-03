@@ -6,7 +6,7 @@ import UEmpty from "@nuxt/ui/components/Empty.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import USplitter from "@nuxt/ui/components/Splitter.vue";
 import { useChangesStore } from "@/modules/changes/store";
-import { useBranchChangesStore } from "./store";
+import { useBranchChangesStore } from "./branchChanges";
 
 // The tree and diff renderers come from the History page; they load with this page.
 const ChangedFilesTree = defineAsyncComponent(() => import("@/modules/checkpoints").then((m) => m.loadChangedFilesTree()));

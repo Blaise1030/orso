@@ -12,7 +12,7 @@ vi.mock("@/core/daemon", () => ({ useDaemon: () => hDaemon.daemon }));
 
 import PreviewPanel from "./PreviewPanel.vue";
 import { usePreviewStore } from "./store";
-import { useChangesStore } from "@/modules/changes/store";
+import { useChangesStore } from "@/modules/changes";
 import { useAgentOutboxStore } from "@/modules/chat";
 import { useChatPanelLayout } from "@/lib/chatPanelLayout";
 

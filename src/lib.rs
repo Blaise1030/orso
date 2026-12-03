@@ -3,11 +3,12 @@
 pub mod application;
 pub mod auth;
 pub mod changes;
+// Conflict previews live with the changes module; `orso::conflict_preview` stays for the tests.
+pub use changes::conflict_preview;
 pub mod chat;
 pub mod checkpoints;
 pub mod composition;
 pub mod config;
-pub mod conflict_preview;
 pub mod content;
 pub mod ctl;
 pub mod design;

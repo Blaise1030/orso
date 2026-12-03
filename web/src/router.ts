@@ -8,7 +8,7 @@ import { firstTab } from "@/lib/tabOrder";
 import { CheckpointsPanel } from "@/modules/checkpoints";
 import { ContentPanel } from "@/modules/content";
 import { DesignPanel } from "@/modules/design";
-const ChangesPage = () => import("@/modules/diff/ChangesPage.vue");
+import { ChangesPage } from "@/modules/changes";
 import { FilesPanel } from "@/modules/files";
 import { ReviewPanel } from "@/modules/review";
 import { AppSettingsPage, SettingsPanel } from "@/modules/settings";

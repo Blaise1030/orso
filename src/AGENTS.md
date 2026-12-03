@@ -5,14 +5,10 @@ Single crate: lib (`lib.rs`) + bin (`main.rs`). Layer dirs: `domain/`, `applicat
 ## Single-file modules
 ### `auth`
 Token auth + Host allowlist middleware (`require_auth`, `check_host`).
-### `changes`
-Change branches: `content/<slug>` from latest `main`; create/switch/share/publish/leave.
 ### `composition`
 Composition root: wires adapters -> use-cases -> router. Only wiring place.
 ### `config`
 `orso serve` runtime configuration + token parsing/validation.
-### `conflict_preview`
-Immutable built previews of the three sides of a conflict, one origin each.
 ### `ctl`
 `orso ctl`: agent-facing app state; posts hook token to `/api/ctl/*`, prints JSON.
 ### `error`
@@ -22,7 +18,7 @@ Shared `ApiError` + envelope; `ErrorCode` itself lives in `src/domain/error.rs`.
 ### `fs`
 Sandboxed read-only project file access (tree/file/raw); all paths relative + checked. Shared (Platform): `files`, `content` and the `FilePort` adapter use it.
 ### `git`
-Git checkpoints, log/diff/restore, identity; one commit per settled turn.
+Git checkpoints, log/diff/restore, identity; one commit per settled turn. Shared (Platform): most modules use it.
 ### `git_shim`
 Agent `git` PATH shim: default-deny allowlist for chat agents.
 ### `github`

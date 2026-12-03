@@ -4,8 +4,7 @@ import { RouterView, useRoute } from "vue-router";
 import type { Project } from "@/core/types";
 import { projectTabFromRoute } from "@/router";
 import { PreviewPanel } from "@/modules/preview";
-import ConflictView from "@/modules/changes/ConflictView.vue";
-import { useChangesStore } from "@/modules/changes/store";
+import { ConflictView, useChangesStore } from "@/modules/changes";
 import { insetShellClass } from "@/lib/insetShell";
 
 const props = defineProps<{ project: Project }>();

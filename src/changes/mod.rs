@@ -1,4 +1,8 @@
 //! Change branches: `content/<slug>` created from latest `main`.
+//!
+//! The module also owns conflict sessions and previews (`conflicts`, `conflict_sessions`,
+//! `conflict_preview`), the sync helper chat (`sync_chat`) and `http`, the `/api/changes/*`
+//! routes re-exported as `crate::http::changes`.
 
 use std::path::Path;
 
@@ -8,8 +12,10 @@ use tokio::process::Command;
 use crate::error::ApiError;
 use crate::projects;
 
+pub mod conflict_preview;
 pub mod conflict_sessions;
 pub mod conflicts;
+pub mod http;
 pub mod sync_chat;
 
 /// An open change branch plus its display title.

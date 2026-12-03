@@ -7,10 +7,10 @@ use tokio::sync::Mutex;
 
 use serde_json::json;
 
+use crate::changes::conflict_preview::ConflictPreviewManager;
 use crate::changes::conflict_sessions::ConflictSessions;
 use crate::chat::manager::ChatManager;
 use crate::config::Config;
-use crate::conflict_preview::ConflictPreviewManager;
 use crate::content::integration::ContentEndpoint;
 use crate::error::ApiError;
 use crate::events::EventBus;

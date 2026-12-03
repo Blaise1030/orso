@@ -1,9 +1,9 @@
-import { startChange, chatCheckpoint } from "../fixtures/daemon";
-import { expect, expectShared, openChangePanel, test } from "../fixtures/orso";
+import { startChange, chatCheckpoint } from "../../fixtures/daemon";
+import { expect, expectShared, openChangePanel, test } from "../../fixtures/orso";
 
 async function startChangeAndCheckpoint(
   page: import("@playwright/test").Page,
-  orso: import("../fixtures/daemon").orsoEnv,
+  orso: import("../../fixtures/daemon").orsoEnv,
 ) {
   const { origin, token, projectId } = orso;
   await page.goto(`${origin}/?t=${token}`);

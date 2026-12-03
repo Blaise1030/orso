@@ -1,6 +1,7 @@
 //! HTTP layer: router, middleware wiring.
 
-pub mod changes;
+// Changes routes live with their module (src/changes/http.rs).
+pub use crate::changes::http as changes;
 // Chat routes live with their module (src/chat/http.rs).
 pub use crate::chat::http as chat;
 // Checkpoints routes live with their module (src/checkpoints/http.rs).

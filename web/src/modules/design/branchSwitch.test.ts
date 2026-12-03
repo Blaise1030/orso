@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 import { useFilesStore } from "@/modules/files";
 import { useContentStore } from "@/modules/content";
-import { useChangesStore } from "@/modules/changes/store";
+import { useChangesStore } from "@/modules/changes";
 import { useDesignStore } from "./store";
 
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));

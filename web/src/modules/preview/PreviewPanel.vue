@@ -15,7 +15,7 @@ import { isCrossSite } from "@/core/config";
 import { useDaemon } from "@/core/daemon";
 import { type PreviewAccess, previewHref, previewOrigin } from "@/core/previewOrigin";
 import type { DevserverState } from "@/core/types";
-import CleanupChangeButton from "@/modules/changes/CleanupChangeButton.vue";
+import { CleanupChangeButton } from "@/modules/changes";
 import { frameHref, framePath } from "@orso/utils";
 import { type PickedElement, relativeFile } from "./elementPicker";
 import { BRIDGE_TYPE, dataUrlToBlob, isBridgeMessage } from "./frameBridge";

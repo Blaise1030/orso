@@ -4,8 +4,8 @@ import path from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import { startChange } from "../fixtures/daemon";
-import { expect, openChangePanel, test } from "../fixtures/orso";
+import { startChange } from "../../fixtures/daemon";
+import { expect, openChangePanel, test } from "../../fixtures/orso";
 
 function git(cwd: string, args: string[]): string {
   return execFileSync("git", ["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd, encoding: "utf8", stdio: "pipe" }).trim();

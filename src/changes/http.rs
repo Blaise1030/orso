@@ -14,15 +14,15 @@ use axum::Json;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use super::chat::state_dir;
-use super::{project_dir, query_or_badreq};
+use crate::changes::conflict_preview::{PreviewState, Source};
 use crate::changes::conflicts::{self, Choice};
 use crate::changes::sync_chat;
 use crate::changes::{self, PrMerge};
 use crate::chat::history::{self, SyncPhase};
-use crate::conflict_preview::{PreviewState, Source};
 use crate::error::ApiError;
 use crate::github::{self, pr_body, pr_title, BranchProtection, DeployState, PrRef, PrState};
+use crate::http::chat::state_dir;
+use crate::http::{project_dir, query_or_badreq};
 use crate::state::AppState;
 
 /// Upper bound on each change's PR-state lookup in `GET /api/changes` (they run concurrently),
@@ -1064,7 +1064,7 @@ pub async fn publish(
         .map_err(|e| publish_step_error(e, false))?;
     // The published change's review images aren't needed any more.
     let merged = pr.number;
-    super::reviews::clean_assets_soon(&state, &repo, move |n| n != merged, false);
+    crate::http::reviews::clean_assets_soon(&state, &repo, move |n| n != merged, false);
     Ok(Json(json!({ "pr": pr })))
 }
 

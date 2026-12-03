@@ -4,7 +4,7 @@ Entry: `main.ts` (composition root) -> `App.vue` + `router.ts`. Layer barrels: `
 
 ## Feature modules (`modules/`)
 - `assistant/` — Assistant/agent setup dialog, provider rows, install & CLI guides.
-- `changes/` — Change (branch) picker, create/switch/cleanup dialogs, conflict files UI.
+- `changes/` — Change (branch) picker, create/switch/cleanup dialogs, conflict files UI, branch changes page.
 - `chat/` — Chat panel: composer, attachments, checkpoints, provider models, floating host.
 - `checkpoints/` — Checkpoint history panel, changed-files tree, diff view.
 - `content/` — Content collections editor: panel, entry forms, history, image handling.

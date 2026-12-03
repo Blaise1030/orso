@@ -19,7 +19,7 @@ import { useChatSteps } from "@/lib/chatSteps";
 import { useAgentProvidersStore } from "./providers";
 import { useChatStore } from "./store";
 import { useProjectsStore } from "@/modules/projects";
-import { useChangesStore } from "@/modules/changes/store";
+import { useChangesStore } from "@/modules/changes";
 import { usePreviewStore } from "@/modules/preview";
 import { routes } from "@/router";
 import { formatPageContext, splitPageContext } from "./pageContext";

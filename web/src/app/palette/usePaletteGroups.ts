@@ -6,7 +6,7 @@ import { useDaemon } from "@/core/daemon";
 import type { ContentEntrySummary } from "@/core/types";
 import { THEME_LABELS, useTheme, type ThemePreference } from "@/lib/theme";
 import { SOUND_PACKS, useTypingSound, type SoundPack, type TypingSoundSetting } from "@/lib/typingSound";
-import { getLatest } from "@/modules/changes/getLatest";
+import { getLatest } from "@/modules/changes";
 import { useFilesStore } from "@/modules/files";
 import { useProjectsStore } from "@/modules/projects";
 import { codePath, contentPath, projectPath, settingsPath, type ProjectTab } from "@/router";

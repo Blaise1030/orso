@@ -135,3 +135,43 @@ path = "tests/settings/setup.rs"
 [[test]]
 name = "setup_status"
 path = "tests/settings/setup_status.rs"
+
+[[test]]
+name = "change_guard"
+path = "tests/changes/change_guard.rs"
+
+[[test]]
+name = "changes"
+path = "tests/changes/changes.rs"
+
+[[test]]
+name = "changes_cleanup"
+path = "tests/changes/changes_cleanup.rs"
+
+[[test]]
+name = "changes_conflicts"
+path = "tests/changes/changes_conflicts.rs"
+
+[[test]]
+name = "changes_leave"
+path = "tests/changes/changes_leave.rs"
+
+[[test]]
+name = "conflict_preview"
+path = "tests/changes/conflict_preview.rs"
+
+[[test]]
+name = "get_latest"
+path = "tests/changes/get_latest.rs"
+
+[[test]]
+name = "sync_chat"
+path = "tests/changes/sync_chat.rs"
+
+[[test]]
+name = "sync_watchdog"
+path = "tests/changes/sync_watchdog.rs"
+
+[[test]]
+name = "push_shared"
+path = "tests/changes/push_shared.rs"

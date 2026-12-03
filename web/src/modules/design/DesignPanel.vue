@@ -6,7 +6,7 @@ import UBadge from "@nuxt/ui/components/Badge.vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UEmpty from "@nuxt/ui/components/Empty.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
-import NewChangeDialog from "@/modules/changes/NewChangeDialog.vue";
+import { NewChangeDialog } from "@/modules/changes";
 import type { Change } from "@/core/types";
 import { askAgentToApplyDesign } from "./agentRequests";
 import DesignTokensForm from "./DesignTokensForm.vue";

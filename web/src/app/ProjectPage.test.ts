@@ -6,7 +6,7 @@ import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 import type { Project } from "@/core/types";
 import { useProjectsStore } from "@/modules/projects";
-import { useChangesStore } from "@/modules/changes/store";
+import { useChangesStore } from "@/modules/changes";
 import { useAgentOutboxStore } from "@/modules/chat";
 import { routes } from "@/router";
 

@@ -15,7 +15,7 @@ import ProtectionHint from "./ProtectionHint.vue";
 import { PR_STATE_LABEL } from "./prStatus";
 import { useChangesStore } from "./store";
 import { usePublish } from "./usePublish";
-import { useBranchChangesStore } from "@/modules/diff/store";
+import { useBranchChangesStore } from "./branchChanges";
 import { changesPath } from "@/router";
 
 /**

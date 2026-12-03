@@ -1,5 +1,5 @@
-import { startChange, chatCheckpoint } from "../fixtures/daemon";
-import { expect, expectShared, openChangePanel, openPrMenu, openedUrl, test } from "../fixtures/orso";
+import { startChange, chatCheckpoint } from "../../fixtures/daemon";
+import { expect, expectShared, openChangePanel, openPrMenu, openedUrl, test } from "../../fixtures/orso";
 
 test("task status shows the PR state, checks and deployed preview link", async ({
   page,

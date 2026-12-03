@@ -2,8 +2,8 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-import { startChange, chatCheckpoint } from "../fixtures/daemon";
-import { expect, openChangePanel, test } from "../fixtures/orso";
+import { startChange, chatCheckpoint } from "../../fixtures/daemon";
+import { expect, openChangePanel, test } from "../../fixtures/orso";
 
 function git(cwd: string, args: string[]): string {
   return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();

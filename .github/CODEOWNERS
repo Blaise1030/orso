@@ -28,26 +28,13 @@
 /tests/design/                       @Blaise1030
 
 # ── Tasks & publishing: tasks (branches), checkpoints, get latest, conflicts, publish ──
-/web/src/modules/changes/            @Blaise1030
-/web/src/modules/diff/               @Blaise1030
-/src/changes/                        @Blaise1030
-/src/changes.rs                      @Blaise1030
+# git.rs is shared by most modules but stays with this team for now (not moved; see src/changes/AGENTS.md)
 /src/git.rs                          @Blaise1030
-/src/conflict_preview.rs             @Blaise1030
-/src/http/changes.rs                 @Blaise1030
-/tests/change_guard.rs               @Blaise1030
-/tests/changes*.rs                   @Blaise1030
-/tests/conflict_preview.rs           @Blaise1030
-/tests/get_latest.rs                 @Blaise1030
-/tests/sync_*.rs                     @Blaise1030
-/tests/push_shared.rs                @Blaise1030
-/e2e/specs/changes-*.spec.ts         @Blaise1030
-/e2e/specs/conflicts.spec.ts         @Blaise1030
-/e2e/specs/get-latest.spec.ts        @Blaise1030
-/e2e/specs/merged-cleanup.spec.ts    @Blaise1030
-/e2e/specs/sync-auto-resolve.spec.ts @Blaise1030
-/e2e/specs/pr-status.spec.ts         @Blaise1030
-/e2e/specs/branch-protection-hint.spec.ts  @Blaise1030
+# changes (moved to the module layout; the web diff/ folder merged into changes/)
+/web/src/modules/changes/            @Blaise1030
+/src/changes/                        @Blaise1030
+/tests/changes/                      @Blaise1030
+/e2e/specs/changes/                  @Blaise1030
 # checkpoints (moved to the module layout)
 /web/src/modules/checkpoints/        @Blaise1030
 /src/checkpoints/                    @Blaise1030
