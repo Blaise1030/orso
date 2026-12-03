@@ -5,7 +5,7 @@ category: review-publish
 order: 5
 ---
 
-orso publishes every change as a pull request into `main`. Without branch protection, anyone with push access can merge a pull request, or push to `main` directly, without a review.
+orso publishes every task as a pull request into `main`. Without branch protection, anyone with push access can merge a pull request, or push to `main` directly, without a review.
 
 orso never changes this for you. A repo admin sets it up once on GitHub.
 
