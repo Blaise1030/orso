@@ -1,4 +1,5 @@
 <script setup lang="ts" generic="T extends string | number">
+import { computed, useAttrs } from "vue";
 import { RouterLink, type RouteLocationRaw } from "vue-router";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import { cn } from "@/lib/utils";
@@ -24,6 +25,14 @@ export interface Segment<V> {
 const props = defineProps<{ items: Segment<T>[]; modelValue: T; label: string; disabled?: boolean; size?: "xs" | "sm" }>();
 const emit = defineEmits<{ "update:modelValue": [value: T] }>();
 
+// A caller's class merges into the track's (e.g. more padding), rather than fighting it.
+defineOptions({ inheritAttrs: false });
+const attrs = useAttrs();
+const rest = computed(() => {
+  const { class: _class, ...others } = attrs;
+  return others;
+});
+
 const segmentClass = (active: boolean) =>
   cn(
     "inline-flex items-center gap-1.5 rounded-[5px] px-2 font-medium whitespace-nowrap transition-colors",
@@ -39,7 +48,8 @@ const segmentClass = (active: boolean) =>
 <template>
   <!-- 28px tall overall at the default size, like the header's buttons (24px segments, 1px inset, 1px border). -->
   <div
-    :class="cn('bg-elevated border-default inline-flex shrink-0 items-center gap-0.5 rounded-md border', size === 'sm' ? 'p-0.5' : 'p-px')"
+    v-bind="rest"
+    :class="cn('bg-elevated border-default inline-flex shrink-0 items-center gap-0.5 rounded-md border', size === 'sm' ? 'p-0.5' : 'p-px', attrs.class as string)"
     role="group"
     :aria-label="label"
   >

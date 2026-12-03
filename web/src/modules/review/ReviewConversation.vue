@@ -17,6 +17,7 @@ import { checkState, checkSummary } from "./checks";
 import { useDaemon } from "@/core/daemon";
 import { ASSET_IMAGES, repoOfPullUrl, rewriteAssetImages } from "./assetImages";
 import { buildFeed, clockTime, exactTime } from "./feed";
+import { useGithubStore } from "@/modules/github";
 import { copyImageToClipboard, IMAGE_TYPES, pickImages, readImage } from "./attachments";
 import type { AttachedImage } from "./queries";
 import { labelStyle } from "./labels";
@@ -46,7 +47,8 @@ provide(ASSET_IMAGES, (markdown: string) => {
     ? rewriteAssetImages(markdown, repo, (sha, path) => daemon.api.reviewAssetUrl(props.projectId, sha, path))
     : markdown;
 });
-const rows = computed(() => buildFeed(conversation.value?.items ?? []));
+const github = useGithubStore();
+const rows = computed(() => buildFeed(conversation.value?.items ?? [], new Date(), github.user?.login));
 const checks = computed(() => conversation.value?.checks ?? []);
 const summary = computed(() => checkSummary(checks.value));
 const checksOpen = ref(false);
@@ -288,35 +290,55 @@ const copied = ref<string | null>(null);
                 <UBadge color="neutral" variant="soft" size="sm" :label="row.label" />
               </div>
 
+              <template v-else-if="row.type === 'message'">
+              <!-- Your bubble carries only what you wrote: its time (or Sending…) sits above it. -->
+              <p
+                v-if="row.mine && (!row.grouped || row.pending === 'sending')"
+                class="mt-1.5 flex justify-end px-1"
+                data-testid="review-message-meta"
+              >
+                <span v-if="row.pending === 'sending'" class="text-muted text-xs" data-testid="review-message-sending">Sending…</span>
+                <UTooltip v-else-if="!row.pending" :text="exactTime(row.at)">
+                  <time :datetime="row.at" class="text-muted text-xs">{{ clockTime(row.at) }}</time>
+                </UTooltip>
+              </p>
               <UChatMessage
-                v-else-if="row.type === 'message'"
                 :id="row.key"
-                role="assistant"
+                :role="row.mine ? 'user' : 'assistant'"
                 :parts="[]"
-                side="left"
-                variant="naked"
+                :side="row.mine ? 'right' : 'left'"
+                :variant="row.mine ? 'soft' : 'naked'"
                 compact
-                :avatar="{ src: row.avatarUrl, alt: row.author }"
+                :avatar="row.mine ? undefined : { src: row.avatarUrl, alt: row.author }"
                 :actions="openOnGitHub(row.url)"
                 data-kind="comment"
                 :data-grouped="row.grouped || undefined"
+                :data-mine="row.mine || undefined"
                 data-testid="review-timeline-comment"
                 :data-pending="row.pending"
                 :class="[
-                  'hover:bg-elevated/50 rounded-md px-1',
-                  row.grouped ? 'py-0.5' : 'mt-1.5 py-1',
+                  'rounded-md px-1',
+                  !row.mine && 'hover:bg-elevated/50',
+                  row.grouped || row.mine ? 'py-0.5' : 'mt-1.5 py-1',
                   row.pending === 'sending' && 'opacity-60',
                 ]"
-                :ui="{
-                  container: 'gap-2.5 pb-0',
-                  leading: 'min-h-0 pt-0.5',
-                  leadingAvatarSize: 'sm',
-                  content: 'flex flex-col gap-0.5 space-y-0 text-sm',
-                  actions: 'border-default bg-default top-0 right-1 bottom-auto -translate-y-1/2 rounded-md border',
-                }"
+                :ui="row.mine
+                  ? {
+                    // Your own messages read like yours in the assistant chat: a soft bubble on the right.
+                    container: 'pb-0',
+                    content: 'flex flex-col gap-0.5 space-y-0 text-sm',
+                    actions: 'border-default bg-default top-0 bottom-auto left-auto right-1 -translate-y-1/2 rounded-md border',
+                  }
+                  : {
+                    container: 'gap-2.5 pb-0',
+                    leading: 'min-h-0 pt-0.5',
+                    leadingAvatarSize: 'sm',
+                    content: 'flex flex-col gap-0.5 space-y-0 text-sm',
+                    actions: 'border-default bg-default top-0 right-1 bottom-auto -translate-y-1/2 rounded-md border',
+                  }"
               >
                 <!-- Follow-ups keep the avatar's width, showing their time on hover instead. -->
-                <template v-if="row.grouped" #leading>
+                <template v-if="row.grouped && !row.mine" #leading>
                   <UTooltip :text="exactTime(row.at)">
                     <time
                       :datetime="row.at"
@@ -325,7 +347,7 @@ const copied = ref<string | null>(null);
                   </UTooltip>
                 </template>
                 <template #content>
-                  <p v-if="!row.grouped" class="flex items-baseline gap-2" data-testid="review-message-header">
+                  <p v-if="!row.grouped && !row.mine" class="flex items-baseline gap-2" data-testid="review-message-header">
                     <span class="text-highlighted font-semibold">{{ row.author }}</span>
                     <span v-if="row.pending === 'sending'" class="text-muted text-xs" data-testid="review-message-sending">Sending…</span>
                     <UTooltip v-else-if="!row.pending" :text="exactTime(row.at)">
@@ -355,7 +377,7 @@ const copied = ref<string | null>(null);
                       </UTooltip>
                     </div>
                   </div>
-                  <p v-if="row.grouped && row.pending === 'sending'" class="text-muted text-xs" data-testid="review-message-sending">
+                  <p v-if="row.grouped && !row.mine && row.pending === 'sending'" class="text-muted text-xs" data-testid="review-message-sending">
                     Sending…
                   </p>
                   <!-- The repository won't store images: send the text alone, or paste them on GitHub. -->
@@ -429,6 +451,7 @@ const copied = ref<string | null>(null);
                   </p>
                 </template>
               </UChatMessage>
+              </template>
 
             <div v-else :data-kind="row.item.kind" class="px-1 py-1.5" data-testid="review-feed-row">
               <div

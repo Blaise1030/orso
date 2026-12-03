@@ -51,11 +51,11 @@ const buildTab = computed(() => lastBuildTab.value ?? tabs.value[0]?.id ?? "prev
 const modes = computed<Segment<"review" | "build">[]>(() => [
   {
     value: "review",
-    label: "Review",
+    label: "Reviews",
     icon: "i-hugeicons-task-done-01",
     to: projectPath(props.projectId, "review"),
     badge: review.waitingCount,
-    ariaLabel: review.waitingCount > 0 ? `Review, ${review.waitingCount} waiting for you` : undefined,
+    ariaLabel: review.waitingCount > 0 ? `Reviews, ${review.waitingCount} waiting for you` : undefined,
     testid: "place-review",
   },
   { value: "build", label: "My work", icon: "i-hugeicons-wrench-01", to: projectPath(props.projectId, buildTab.value), testid: "place-build" },
@@ -131,8 +131,8 @@ const tooltipContent = { side: "bottom" } as const;
       data-testid="project-rail"
     >
       <div class="flex min-w-0 items-center gap-0.5">
-      <!-- Two modes: Review (other people's tasks) and My work (your task and the edit tabs). -->
-      <SegmentedControl :items="modes" :model-value="reviewing ? 'review' : 'build'" label="Mode" data-testid="mode-switch" />
+      <!-- Two modes: Reviews (other people's tasks) and My work (your task and the edit tabs). -->
+      <SegmentedControl :items="modes" :model-value="reviewing ? 'review' : 'build'" label="Mode" class="gap-1 p-1" data-testid="mode-switch" />
 
       <template v-if="!reviewing">
       <USeparator orientation="vertical" class="mx-1 h-4" decorative />

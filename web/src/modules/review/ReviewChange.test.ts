@@ -626,9 +626,12 @@ describe("ReviewChange", () => {
         await flushPromises();
         const row = last(w);
         expect(row.attributes("data-pending")).toBe("sending");
-        expect(row.get("[data-testid='review-message-sending']").text()).toBe("Sending…");
-        expect(row.text()).toContain("me");
-        expect(row.get("img").attributes("src")).toBe("https://avatars.example/me");
+        // Its status sits above the bubble, not inside it.
+        expect(row.find("[data-testid='review-message-sending']").exists()).toBe(false);
+        expect(w.get("[data-testid='review-message-meta']").text()).toBe("Sending…");
+        // Your own message is a bubble on the right, like the assistant chat: no name or avatar.
+        expect(row.attributes("data-mine")).toBe("true");
+        expect(row.find("img").exists()).toBe(false);
         await vi.waitFor(() => expect(row.find("strong").exists()).toBe(true));
         expect(((w.get("[data-testid='review-comment-input']").element) as HTMLTextAreaElement).value).toBe("");
 
@@ -636,7 +639,8 @@ describe("ReviewChange", () => {
         await flushPromises();
         const after = last(w);
         expect(after.attributes("data-pending")).toBeUndefined();
-        expect(after.find("[data-testid='review-message-sending']").exists()).toBe(false);
+        expect(w.find("[data-testid='review-message-sending']").exists()).toBe(false);
+        expect(w.find("[data-testid='review-message-meta'] time").exists()).toBe(true);
         // Same element: keyed by the client id, so it wasn't remounted.
         expect(after.element).toBe(row.element);
       });

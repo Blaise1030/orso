@@ -81,6 +81,7 @@ const authorItems = computed<DropdownMenuItem[]>(() =>
   authors.value.map((a) => ({
     type: "checkbox",
     label: a,
+    icon: "i-hugeicons-user-circle",
     checked: query.value.author?.toLowerCase() === a.toLowerCase(),
     testid: `review-filter-author-${a}`,
     onUpdateChecked: () => toggle("author", query.value.author, a),
@@ -96,30 +97,32 @@ const labelItems = computed<DropdownMenuItem[]>(() =>
     onUpdateChecked: () => toggle("label", query.value.label, l.name),
   })),
 );
-const REVIEW_FILTERS: { id: ReviewFilter; label: string }[] = [
-  { id: "new", label: "Needs your review" },
-  { id: "greenlit", label: "You approved" },
-  { id: "sent_back", label: "You sent back" },
-  { id: "yours", label: "Made by you" },
+const REVIEW_FILTERS: { id: ReviewFilter; label: string; icon: string }[] = [
+  { id: "new", label: "Needs your review", icon: "i-hugeicons-view" },
+  { id: "greenlit", label: "You approved", icon: "i-hugeicons-checkmark-circle-02" },
+  { id: "sent_back", label: "You sent back", icon: "i-hugeicons-arrow-turn-backward" },
+  { id: "yours", label: "Made by you", icon: "i-hugeicons-user-edit-01" },
 ];
 const reviewItems = computed<DropdownMenuItem[]>(() =>
   REVIEW_FILTERS.map((r) => ({
     type: "checkbox",
     label: r.label,
+    icon: r.icon,
     checked: query.value.review === r.id,
     testid: `review-filter-review-${r.id}`,
     onUpdateChecked: () => toggle("review", query.value.review, r.id),
   })),
 );
-const SORTS: { id: InboxSort; label: string }[] = [
-  { id: "newest", label: "Newest" },
-  { id: "oldest", label: "Oldest" },
-  { id: "updated", label: "Recently updated" },
+const SORTS: { id: InboxSort; label: string; icon: string }[] = [
+  { id: "newest", label: "Newest", icon: "i-hugeicons-sort-by-down-01" },
+  { id: "oldest", label: "Oldest", icon: "i-hugeicons-sort-by-up-01" },
+  { id: "updated", label: "Recently updated", icon: "i-hugeicons-refresh" },
 ];
 const sortItems = computed<DropdownMenuItem[]>(() =>
   SORTS.map((s) => ({
     type: "checkbox",
     label: s.label,
+    icon: s.icon,
     checked: query.value.sort === s.id,
     testid: `review-sort-${s.id}`,
     // Newest is the default, so it leaves no qualifier behind.
@@ -262,6 +265,8 @@ const open = (number: number) => router.push(reviewPath(props.projectId, number)
                     :style="{ backgroundColor: labelStyle(String(item.color)).backgroundColor }"
                   />
                 </span>
+                <!-- This slot replaces Nuxt UI's default leading icon, so render it ourselves. -->
+                <UIcon v-else-if="item.icon" :name="item.icon" class="size-5 shrink-0 text-dimmed" aria-hidden="true" />
               </template>
             </UDropdownMenu>
             <UDropdownMenu :items="sortItems" :content="{ align: 'end', side: 'bottom' }">

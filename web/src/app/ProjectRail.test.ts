@@ -103,12 +103,12 @@ it("starts with what you're working on, then the tabs", async () => {
   expect(w.find('[data-testid="project-rail-forward"]').exists()).toBe(false);
 });
 
-it("keeps Review out of the edit tabs, in a Review | My work switch with its count", async () => {
+it("keeps Review out of the edit tabs, in a Reviews | My work switch with its count", async () => {
   const { w } = await setup("/p/site/preview", 2);
   expect(order(w)).toEqual(["preview", "content", "design", "code", "settings"]);
   expect(w.find('[data-testid="workspace-tab-review"]').exists()).toBe(false);
   expect(w.find('[data-testid="workspace-tab-history"]').exists()).toBe(false);
-  expect(w.get('[data-testid="mode-switch"]').text()).toMatch(/Review\s*2\s*My work/);
+  expect(w.get('[data-testid="mode-switch"]').text()).toMatch(/Reviews\s*2\s*My work/);
   expect(w.get('[data-testid="place-build"]').attributes("aria-current")).toBe("page");
 });
 
