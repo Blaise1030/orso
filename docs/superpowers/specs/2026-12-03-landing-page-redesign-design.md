@@ -47,14 +47,14 @@ Delete `HowItWorks.astro` and `Bands.astro` and the Vue mocks only they use (`Be
 ### 1. Hero
 - Headline: "Your repository is already a CMS." (same `.word` animation as now).
 - Subhead: "Orso is a Mac app that lets your content team edit the site in your repo, with forms, a live preview and their own AI agent. Every edit is a pull request you review. Nothing goes live until someone clicks Publish."
-- Buttons: `DownloadButton` (main) and "See how it works", which links to `#how`.
+- Buttons: `DownloadButton` (main) and "See how it works", which links to `#how-it-works` (the anchor the header nav already uses).
 - Note: "Free, open-source Mac app. Content stays in your repo."
 - Image: the `hero-workspace` shot.
 
 ### 2. Works with your stack
 Keep the current component and copy. Reduce the vertical padding so it reads as a strip, not a full section.
 
-### 3. One task, start to finish (`id="how"`)
+### 3. One task, start to finish (`id="how-it-works"`)
 - Title: "From request to live page, without you writing a line."
 - Four steps that alternate text and screenshot (screenshot on the right for steps 1 and 3, on the left for 2 and 4; stacked on mobile). Each step has a number, a heading, a body and a shot. The captions follow one example task, "New post: Launch week".
 
@@ -117,7 +117,7 @@ The user captures these in the Mac app, using the starter template site and a ta
 
 - `npm test` in `site/`: the build plus `scripts/*.test.mjs`. The design-token test, the sample-articles test and the manifest test already fail on `main` (the coffee button colours, among others), so check that nothing new fails.
 - Check the page in `astro dev` at 375 px, 768 px and 1280 px, in light and dark, and with reduced motion on.
-- Check that `#how` scrolls from the hero's second button, and that the FAQ JSON-LD matches the visible questions.
+- Check that `#how-it-works` scrolls from the hero's second button, and that the FAQ JSON-LD matches the visible questions.
 
 ## Out of scope
 
