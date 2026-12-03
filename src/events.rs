@@ -8,6 +8,10 @@ use std::sync::Arc;
 use serde_json::{Map, Value};
 use tokio::sync::broadcast;
 
+/// A change's pull request was merged: `{ projectId, repo, pr }`. Published by `changes`; `review`
+/// subscribes to tidy that change's screenshot assets.
+pub const CHANGE_MERGED: &str = "change.merged";
+
 /// Events buffered per subscriber before a slow consumer starts lagging.
 const CAPACITY: usize = 1024;
 

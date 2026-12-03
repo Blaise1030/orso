@@ -98,6 +98,7 @@ pub async fn serve_until(
             }
         }
     });
+    composition::start_subscribers(&state);
     let app = composition::build_router(state);
     // Graceful shutdown waits for open responses, and a chat turn's SSE body only ends with
     // the turn: end the turns first.

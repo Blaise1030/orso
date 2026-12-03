@@ -192,7 +192,7 @@ const CLEANUP_EVERY: std::time::Duration = std::time::Duration::from_secs(5 * 60
 /// repository's `orso-review-assets` branch (deleting the branch once no open change has any).
 /// Best effort: a failure is logged and tried again later. `throttle` skips a repository
 /// tidied in the last 5 minutes.
-pub(crate) fn clean_assets_soon(
+fn clean_assets_soon(
     state: &AppState,
     repo: &str,
     keep: impl Fn(u64) -> bool + Send + 'static,
@@ -214,6 +214,37 @@ pub(crate) fn clean_assets_soon(
             .await
         {
             eprintln!("orso: couldn't tidy {repo}'s review images: {}", e.message);
+        }
+    });
+}
+
+/// Tidy a change's review images once it merges ([`crate::events::CHANGE_MERGED`]). Wired once
+/// at daemon start by `composition::start_subscribers`.
+pub fn clean_assets_on_merge(state: &AppState) {
+    if tokio::runtime::Handle::try_current().is_err() {
+        return;
+    }
+    let mut rx = state.events.subscribe();
+    let state = state.clone();
+    tokio::spawn(async move {
+        loop {
+            match rx.recv().await {
+                Ok(text) => {
+                    let Ok(event) = serde_json::from_str::<Value>(&text) else {
+                        continue;
+                    };
+                    if event["type"] != crate::events::CHANGE_MERGED {
+                        continue;
+                    }
+                    let (Some(repo), Some(merged)) = (event["repo"].as_str(), event["pr"].as_u64())
+                    else {
+                        continue;
+                    };
+                    clean_assets_soon(&state, repo, move |n| n != merged, false);
+                }
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+            }
         }
     });
 }

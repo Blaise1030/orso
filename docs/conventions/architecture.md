@@ -50,7 +50,7 @@ A module may use another in four ways. Each one has its own job:
 |---|---|---|
 | Read data or run an action in another module | Its `pub` items in `mod.rs`, never its internal files | `review` calls `github::project_worker_name` |
 | A capability Platform provides (git, files, GitHub API, projects, events) | A **port**: a trait in `src/application/ports.rs` (`GitPort`, `FilePort`, `ProjectPort`, `GithubPort`, `EventPort`), wired in `src/composition.rs` | A module takes `&dyn GitPort`, so tests pass a fake |
-| React when something happens in another module | An **event** on the `EventBus`. The module where it happens publishes it; any module subscribes | `changes` publishes "change merged"; `review` cleans its screenshot assets. `changes` doesn't need to know `review` exists |
+| React when something happens in another module | An **event** on the `EventBus`. The module where it happens publishes it; any module subscribes | `changes` emits `change.merged`; `review` cleans its screenshot assets. `changes` doesn't need to know `review` exists |
 | Long-lived state (managers, caches, sessions) | One field per module on `AppState` (`src/state.rs`), created in `composition.rs`. A new field goes through Platform | `chats`, `devservers`, `conflicts` |
 
 Dependency rules:
@@ -59,7 +59,7 @@ Dependency rules:
 2. **No cycles.** If two modules need each other, one direction becomes an event.
 3. A new port, a new event type or a new `AppState` field goes through Platform review ([ownership.md](ownership.md#shared-seams)).
 
-Known exception, to be replaced with an event: after a merge, `changes` calls `http::reviews::clean_assets_soon` directly.
+Event names are constants in `src/events.rs`, next to the payload they carry. A subscriber that reacts in the background is started once from `composition::start_subscribers`. Example: `changes` emits `CHANGE_MERGED`; `review::http::clean_assets_on_merge` subscribes.
 
 ## Configuration
 

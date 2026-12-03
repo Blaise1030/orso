@@ -1062,9 +1062,11 @@ pub async fn publish(
         .merge_pr(&repo, &branch, method)
         .await
         .map_err(|e| publish_step_error(e, false))?;
-    // The published change's review images aren't needed any more.
-    let merged = pr.number;
-    crate::http::reviews::clean_assets_soon(&state, &repo, move |n| n != merged, false);
+    // Modules that keep per-change data (review images) tidy it up on this event.
+    state.events.emit(
+        crate::events::CHANGE_MERGED,
+        json!({ "projectId": project.id, "repo": repo, "pr": pr.number }),
+    );
     Ok(Json(json!({ "pr": pr })))
 }
 
