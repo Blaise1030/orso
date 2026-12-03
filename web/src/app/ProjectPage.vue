@@ -134,16 +134,16 @@ const TOUR: CoachStep[] = [
       <ProjectRail v-if="project" :project-id="project.id">
         <template #start>
           <!-- One segmented control inside a task: the task picker, then pull the latest live site in. -->
-          <div class="flex items-center" data-testid="task-picker-group">
+          <div class="flex min-w-0 items-center" data-testid="task-picker-group">
             <ChangesBranchPicker
               :project-id="project.id"
               badge
-              :button-class="changes.active ? 'h-7 max-w-56 rounded-e-none' : 'h-7 max-w-56'"
+              :button-class="changes.active ? 'h-7 min-w-0 max-w-56 rounded-e-none' : 'h-7 min-w-0 max-w-56'"
             />
             <GetLatestButton
               v-if="changes.active"
               :project-id="project.id"
-              button-class="size-7 justify-center rounded-s-none -ms-px"
+              button-class="size-7 shrink-0 justify-center rounded-s-none -ms-px"
             />
           </div>
         </template>
