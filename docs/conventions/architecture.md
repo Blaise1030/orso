@@ -39,7 +39,40 @@ This layout is the target. Today:
 
 Moved so far: `review`.
 
-Move one module per PR, without changing behaviour: the contract tests in `tests/` pass unchanged. That PR adds the module's `index.ts` and switches other modules to import from it. Once every module has moved, the web architecture test enforces rule 3. Until then, new code follows the target layout.
+Move one module per commit, without changing behaviour: the contract tests in `tests/` pass unchanged. That commit adds the module's `index.ts` and switches other modules to import from it. Once every module has moved, the web architecture test enforces rule 3. Until then, new code follows the target layout.
+
+## How modules work together (Rust)
+
+A module may use another in four ways. Each one has its own job:
+
+| Need | Use | Example |
+|---|---|---|
+| Read data or run an action in another module | Its `pub` items in `mod.rs`, never its internal files | `review` calls `github::project_worker_name` |
+| A capability Platform provides (git, files, GitHub API, projects, events) | A **port**: a trait in `src/application/ports.rs` (`GitPort`, `FilePort`, `ProjectPort`, `GithubPort`, `EventPort`), wired in `src/composition.rs` | A module takes `&dyn GitPort`, so tests pass a fake |
+| React when something happens in another module | An **event** on the `EventBus`. The module where it happens publishes it; any module subscribes | `changes` publishes "change merged"; `review` cleans its screenshot assets. `changes` doesn't need to know `review` exists |
+| Long-lived state (managers, caches, sessions) | One field per module on `AppState` (`src/state.rs`), created in `composition.rs`. A new field goes through Platform | `chats`, `devservers`, `conflicts` |
+
+Dependency rules:
+
+1. Feature modules may depend on Platform, and on another module's `pub` API.
+2. **No cycles.** If two modules need each other, one direction becomes an event.
+3. A new port, a new event type or a new `AppState` field goes through Platform review ([ownership.md](ownership.md#shared-seams)).
+
+Known exception, to be replaced with an event: after a merge, `changes` calls `http::reviews::clean_assets_soon` directly.
+
+## Configuration
+
+Each kind of configuration has one owner:
+
+| Kind | Where | Owner | How modules use it |
+|---|---|---|---|
+| Daemon config (`orso serve` flags, env) | `src/config.rs` | Platform | Read `state.config` |
+| App preferences (setup, assistant and rail order) | `src/setup_prefs.rs` | Platform owns the file | Each module owns its own keys |
+| Project settings (`orso.json`) | `src/settings.rs` | `settings` owns reading, writing and the shared validation helpers | Each module owns **its section** |
+
+A module's `orso.json` section is a struct with its defaults, a `validate` function and its JSON-schema fragment, in `src/<module>/settings.rs`. The module registers the section in `composition.rs`. `settings` merges every registered section, and the schema-driven settings form shows a new section without UI changes. Adding a setting then changes one module, and that module's team reviews it.
+
+Today `src/settings.rs` still validates every section itself. Move a section out when its module next changes its settings.
 
 ## Other code
 
