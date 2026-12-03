@@ -152,7 +152,7 @@ const tooltipContent = { side: "bottom" } as const;
         v-for="(tab, index) in tabs"
         :key="tab.id"
         draggable="true"
-        :class="cn('cursor-grab active:cursor-grabbing', dragging === tab.id && 'opacity-40')"
+        :class="cn('shrink-0 cursor-grab active:cursor-grabbing', dragging === tab.id && 'opacity-40')"
         :data-testid="`rail-tab-item-${tab.id}`"
         @dragstart="onDragStart($event, tab.id)"
         @dragover="onDragOver($event, index)"

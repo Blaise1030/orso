@@ -118,19 +118,7 @@ fn build_window(app: &tauri::App) -> tauri::Result<WebviewWindow> {
         .hidden_title(true)
         // Measured, not derived: 20 centred the buttons on the old 40px (h-10) header; the 48px
         // (h-12) header's centre is 4px lower.
-        .traffic_light_position(tauri::LogicalPosition::new(14.0, 24.0))
-        // Translucent: the desktop shows through, blurred, behind the app's frame (the web UI
-        // keeps its panels opaque and makes only the frame see-through; see `index.css`).
-        // A transparent webview needs the `macos-private-api` feature (fine outside the App Store).
-        .transparent(true)
-        .effects(
-            tauri::window::EffectsBuilder::new()
-                // The heaviest behind-window blur, kept on when the window is not focused (the
-                // default turns it into a flat grey the moment another app is in front).
-                .effect(tauri::window::Effect::UnderWindowBackground)
-                .state(tauri::window::EffectState::Active)
-                .build(),
-        );
+        .traffic_light_position(tauri::LogicalPosition::new(14.0, 24.0));
     let window = builder.build()?;
     let w = window.clone();
     window.on_window_event(move |event| {
