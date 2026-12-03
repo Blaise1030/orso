@@ -37,7 +37,7 @@ This layout is the target. Today:
 - Integration tests and e2e specs are flat in `tests/` and `e2e/specs/`.
 - No web module has an `index.ts` yet, so modules import each other's files directly.
 
-Moved so far: `review`, `design`, `terminal`, `chat`, `files`, `content`, `checkpoints`, `projects`, `preview`.
+Moved so far: `review`, `design`, `terminal`, `chat`, `files`, `content`, `checkpoints`, `projects`, `preview`, `settings`.
 
 Move one module per commit, without changing behaviour: the contract tests in `tests/` pass unchanged. That commit adds the module's `index.ts` and switches other modules to import from it. Once every module has moved, the web architecture test enforces rule 3. Until then, new code follows the target layout.
 
@@ -68,11 +68,11 @@ Each kind of configuration has one owner:
 |---|---|---|---|
 | Daemon config (`orso serve` flags, env) | `src/config.rs` | Platform | Read `state.config` |
 | App preferences (setup, assistant and rail order) | `src/setup_prefs.rs` | Platform owns the file | Each module owns its own keys |
-| Project settings (`orso.json`) | `src/settings.rs` | `settings` owns reading, writing and the shared validation helpers | Each module owns **its section** |
+| Project settings (`orso.json`) | `src/settings/mod.rs` | `settings` owns reading, writing and the shared validation helpers | Each module owns **its section** |
 
 A module's `orso.json` section is a struct with its defaults, a `validate` function and its JSON-schema fragment, in `src/<module>/settings.rs`. The module registers the section in `composition.rs`. `settings` merges every registered section, and the schema-driven settings form shows a new section without UI changes. Adding a setting then changes one module, and that module's team reviews it.
 
-Today `src/settings.rs` still validates every section itself. Move a section out when its module next changes its settings.
+Today `src/settings/mod.rs` still validates every section itself. Move a section out when its module next changes its settings.
 
 ## Other code
 

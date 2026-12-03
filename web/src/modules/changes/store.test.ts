@@ -31,7 +31,7 @@ import { usePreviewStore } from "@/modules/preview";
 import { useContentStore } from "@/modules/content";
 import { useAgentProvidersStore, useChatStore } from "@/modules/chat";
 import { useDesignStore } from "@/modules/design";
-import { useSettingsStore } from "@/modules/settings/store";
+import { useSettingsStore } from "@/modules/settings";
 
 function setup(api: Record<string, unknown> = {}) {
   h.daemon = createFakeDaemon(api);

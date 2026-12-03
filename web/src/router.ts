@@ -11,8 +11,7 @@ import { DesignPanel } from "@/modules/design";
 const ChangesPage = () => import("@/modules/diff/ChangesPage.vue");
 import { FilesPanel } from "@/modules/files";
 import { ReviewPanel } from "@/modules/review";
-const AppSettingsPage = () => import("@/modules/settings/AppSettingsPage.vue");
-const SettingsPanel = () => import("@/modules/settings/SettingsPanel.vue");
+import { AppSettingsPage, SettingsPanel } from "@/modules/settings";
 
 /** URL segment for a project workspace page (matches the tab labels). */
 export type ProjectTab = "preview" | "content" | "design" | "code" | "changes" | "history" | "review" | "settings";

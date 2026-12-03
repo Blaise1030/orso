@@ -23,8 +23,9 @@ pub use crate::content::http::history;
 pub use crate::projects::http as projects;
 // Review routes live with their module (src/review/http.rs).
 pub use crate::review::http as reviews;
-pub mod settings;
-pub mod setup;
+// Settings and setup routes live with their module (src/settings/http/).
+pub use crate::settings::http as settings;
+pub use crate::settings::http::setup;
 // Terminal routes live with their module (src/terminal/http.rs).
 pub use crate::terminal::http as terminal;
 

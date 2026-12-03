@@ -9,7 +9,7 @@ import { useFilesStore } from "@/modules/files";
 import { usePreviewStore } from "@/modules/preview";
 import { useContentStore } from "@/modules/content";
 import { useDesignStore } from "@/modules/design";
-import { useSettingsStore } from "@/modules/settings/store";
+import { useSettingsStore } from "@/modules/settings";
 import { useAgentProvidersStore, useChatStore } from "@/modules/chat";
 
 const SYNC_UNAVAILABLE = "Your assistant isn't available.";

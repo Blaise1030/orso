@@ -28,7 +28,7 @@ import { formatDownloadSize, sourceLabel } from "@/modules/assistant/presentatio
 import CliGuide from "@/modules/assistant/CliGuide.vue";
 import { toastSetupCheckFailed, useAssistantStore } from "@/modules/assistant/store";
 import GhGuide from "@/modules/github/GhGuide.vue";
-import SettingsRow from "@/modules/settings/SettingsRow.vue";
+import { SettingsRow } from "@/modules/settings";
 import { useGithubStore } from "@/modules/github/store";
 import { onboardingStartStep } from "@/app/setup";
 import {

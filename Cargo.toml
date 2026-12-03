@@ -123,3 +123,15 @@ path = "tests/preview/devserver_token.rs"
 [[test]]
 name = "watch"
 path = "tests/preview/watch.rs"
+
+[[test]]
+name = "settings"
+path = "tests/settings/settings.rs"
+
+[[test]]
+name = "setup"
+path = "tests/settings/setup.rs"
+
+[[test]]
+name = "setup_status"
+path = "tests/settings/setup_status.rs"

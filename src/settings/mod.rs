@@ -6,6 +6,11 @@
 //! The file and every field are optional. Missing fields fall back to the
 //! defaults, empty strings mean "unset", and validation reports per-field
 //! errors so the UI can point at the broken field.
+//!
+//! `http` holds the `/api/settings` and `/api/setup/*` routes, re-exported as
+//! `crate::http::settings` and `crate::http::setup`.
+
+pub mod http;
 
 use crate::content::catalog;
 use crate::content::lifecycle::{Journal, Undo};
@@ -93,7 +98,7 @@ pub const SCHEMA_PATH: &str = "schemas/orso.schema.json";
 pub const SCHEMA_REF: &str = "./schemas/orso.schema.json";
 /// The schema document itself, embedded so `orso init` can ship it and tests can keep
 /// it in sync with the validation below.
-pub const SCHEMA_JSON: &str = include_str!("../schemas/orso.schema.json");
+pub const SCHEMA_JSON: &str = include_str!("../../schemas/orso.schema.json");
 pub const HOST: &str = "127.0.0.1";
 
 /// Default `orso.json` `install` when the field is omitted (and for `orso init`).

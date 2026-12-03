@@ -1,6 +1,6 @@
 # Rust daemon (`src/`)
 
-Single crate: lib (`lib.rs`) + bin (`main.rs`). Layer dirs: `domain/`, `application/`, `infrastructure/`, `interfaces/` — each has its own `AGENTS.md`. Subsystem and module dirs `http/ chat/ changes/ checkpoints/ content/ design/ files/ preview/ projects/ review/ runtime/ terminal/` likewise. A module dir owns its logic, helpers and route handlers (`http.rs`); see `docs/conventions/architecture.md`.
+Single crate: lib (`lib.rs`) + bin (`main.rs`). Layer dirs: `domain/`, `application/`, `infrastructure/`, `interfaces/` — each has its own `AGENTS.md`. Subsystem and module dirs `http/ chat/ changes/ checkpoints/ content/ design/ files/ preview/ projects/ review/ runtime/ settings/ terminal/` likewise. A module dir owns its logic, helpers and route handlers (`http.rs`); see `docs/conventions/architecture.md`.
 
 ## Single-file modules
 ### `auth`
@@ -31,8 +31,6 @@ GitHub device-flow sign-in, session, repos/PRs (large: prefer adding behind `Git
 TTL/ETag cache for token GitHub GETs.
 ### `providers`
 Coding-CLI provider registry + turn-end hook injection.
-### `settings`
-Per-project `orso.json` settings with defaults.
 ### `setup_prefs`
 Durable app prefs: setup dismissal, assistant/rail order.
 ### `shell`

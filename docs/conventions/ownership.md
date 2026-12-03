@@ -29,7 +29,7 @@ Once every module has moved, each team's CODEOWNERS block is just its module fol
 | Tasks & publishing | Tasks (branches), checkpoints, get latest, conflicts, publish | `changes`, `diff`, `checkpoints` | **`checkpoints/` (moved)**; `changes/`, `changes.rs`, `git.rs`, `conflict_preview.rs`; `http/changes` |
 | Review & collaboration | Review inbox, Approve / Send back, screenshots, share preview, GitHub, invites | `review`, `github` | **`review/` (moved)**; `github.rs`, `github_cache.rs`; `http/github` |
 | Assistant | Chat, providers, agent installs, terminal | `chat`, `assistant` | **`chat/`, `terminal/` (moved)**; `runtime/`, `providers.rs` |
-| Sites & onboarding | Projects home, new site from `templates/astro-starter`, dev server, preview, setup, settings | `projects`, `preview`, `settings` | **`preview/`, `projects/` (moved)**; `settings.rs`, `setup_prefs.rs`; `http/setup`, `settings` |
+| Sites & onboarding | Projects home, new site from `templates/astro-starter`, dev server, preview, setup, settings | `projects`, `preview`, `settings` | **`preview/`, `projects/`, `settings/` (moved)**; `setup_prefs.rs` |
 | Growth & docs | Homepage, help centre, blog (`site/`) | — | — |
 | Platform | Layers, wiring, security, desktop app, CI and release | `app/`, `core/`, `components/`, `ui/`, `lib/`, `test/`, the layer folders | `domain/`, `application/`, `infrastructure/`, `interfaces/`, `http/mod.rs`, `auth.rs`, `git_shim.rs`, `shell.rs`, `composition.rs`, startup files; `src-tauri/`, `.github/` |
 

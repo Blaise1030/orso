@@ -192,7 +192,7 @@ pub async fn status(State(state): State<AppState>) -> Result<Json<SetupStatus>, 
     let search = search_path(&state).await;
     let found = |program: &str| on_path(program, &search);
     let providers = provider_statuses(&state, &found).await?;
-    let github = super::github::status(State(state.clone())).await.0;
+    let github = crate::http::github::status(State(state.clone())).await.0;
     Ok(Json(SetupStatus {
         git: found("git") && !is_macos_git_stub(&search),
         gh: found("gh"),
@@ -453,7 +453,7 @@ async fn provider_status(
     } else {
         provider_runtime(state, id, available)
     };
-    let acp = super::chat::acp_argv_for(state, id).ok().flatten();
+    let acp = crate::http::chat::acp_argv_for(state, id).ok().flatten();
     let free_models = id == "opencode";
     let native_acp = matches!(id, "opencode" | "cursor");
     let adapter_provider = match id {
@@ -461,7 +461,7 @@ async fn provider_status(
         "codex" => Some(RuntimeId::Codex),
         _ => None,
     };
-    let explicit_override = super::chat::has_explicit_acp(state, id) || user_agent;
+    let explicit_override = crate::http::chat::has_explicit_acp(state, id) || user_agent;
     let adapter_state = adapter_provider.map(|runtime| state.runtimes.adapter_state(runtime));
     let adapter_ready = adapter_provider.is_none()
         || explicit_override
@@ -506,14 +506,14 @@ async fn provider_status(
     } else if !runtime.is_ready() && !available {
         Some(format!("Install {} to start chatting.", display(id)))
     } else if !native_acp && !adapter_ready {
-        super::chat::acp_unavailable_reason(state, id).or_else(|| {
+        crate::http::chat::acp_unavailable_reason(state, id).or_else(|| {
             Some(format!(
                 "Chat with {} isn't ready yet. Check its setup and try again.",
                 display(id)
             ))
         })
     } else if acp.is_none() {
-        super::chat::acp_unavailable_reason(state, id)
+        crate::http::chat::acp_unavailable_reason(state, id)
             .or_else(|| Some(format!("Chat isn't set up for {} yet.", display(id))))
     } else if signed_in == Some(false) {
         Some(if free_models {
@@ -599,7 +599,7 @@ pub async fn verify(
     // starting the ACP handshake.
     if let Some(runtime) = RuntimeId::from_provider(&provider) {
         if matches!(runtime, RuntimeId::Claude | RuntimeId::Codex)
-            && !super::chat::has_explicit_acp(&state, &provider)
+            && !crate::http::chat::has_explicit_acp(&state, &provider)
         {
             if let Err(error) = state.runtimes.ensure_adapter(runtime).await {
                 return Ok(Json(VerifyResult {
@@ -610,10 +610,10 @@ pub async fn verify(
             state.setup_probes.clear(&provider);
         }
     }
-    let Some(argv) = super::chat::acp_argv_for(&state, &provider)? else {
+    let Some(argv) = crate::http::chat::acp_argv_for(&state, &provider)? else {
         return Ok(Json(VerifyResult {
             chat_ready: false,
-            reason: super::chat::acp_unavailable_reason(&state, &provider)
+            reason: crate::http::chat::acp_unavailable_reason(&state, &provider)
                 .or_else(|| Some(format!("Chat isn't set up for {} yet.", display(&provider)))),
         }));
     };
@@ -625,7 +625,7 @@ pub async fn verify(
     };
     let dir = std::env::temp_dir().join(format!("orso-verify-{}", crate::config::random_token()));
     tokio::fs::create_dir_all(&dir).await?;
-    let env = super::chat::agent_env(&state, "");
+    let env = crate::http::chat::agent_env(&state, "");
     let env: Vec<(&str, &str)> = env
         .iter()
         .map(|(key, value)| (key.as_str(), value.as_str()))
@@ -1002,7 +1002,7 @@ mod tests {
     #[test]
     fn registry_add_without_license_ack_fails() {
         let dir = tempfile::tempdir().unwrap();
-        let fixture = include_str!("../runtime/testdata/acp-registry-fixture.json");
+        let fixture = include_str!("../../runtime/testdata/acp-registry-fixture.json");
         let reg = crate::runtime::AcpRegistry::from_index_json_for_test(dir.path(), fixture);
         let err = reg.install("npx-agent", false).unwrap_err();
         assert!(err.message.contains("acceptLicense"), "{}", err.message);

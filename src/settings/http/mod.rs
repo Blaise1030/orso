@@ -1,4 +1,9 @@
-use super::query_or_badreq;
+//! The project settings routes, re-exported as `crate::http::settings`. `setup` holds the
+//! onboarding and app setup routes (`/api/setup/*`), re-exported as `crate::http::setup`.
+
+pub mod setup;
+
+use crate::http::query_or_badreq;
 use crate::settings::{self, SaveSettings, SettingsDoc};
 use crate::{error::ApiError, state::AppState};
 use axum::body::Bytes;
