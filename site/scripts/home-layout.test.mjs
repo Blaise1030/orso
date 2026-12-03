@@ -81,3 +81,18 @@ test("FAQ keeps the developer questions and JSON-LD matches", () => {
 test("closing CTA hands the site to the content team", () => {
   assert.equal(messages().home.cta.title, "Give your content team the site. Keep the pull requests.");
 });
+
+test("landing renders the sections in the agreed order", () => {
+  const home = read("src/pages/[...locale]/index.astro");
+  const order = ["<Hero", "<Logos", "<TaskStory", "<RepoCms", "<Keep", "<Setup", "<Faq"].map((tag) => home.indexOf(tag));
+  assert.ok(order.every((i) => i >= 0), "every section rendered");
+  assert.deepEqual([...order].sort((a, b) => a - b), order);
+  assert.match(home, /max-w-5xl/);
+  assert.ok(!home.includes("<Bands"));
+});
+
+test("old sections and mocks are gone, with their copy", () => {
+  for (const f of ["sections/HowItWorks.astro", "sections/Bands.astro", "vue/BentoHeroEditor.vue", "vue/GitDiffMock.vue", "vue/OpsCarousel.vue"]) assert.ok(!existsSync(resolve(root, `src/components/${f}`)), f);
+  const home = messages().home;
+  for (const k of ["howItWorks", "bands"]) assert.equal(home[k], undefined, k);
+});

@@ -124,13 +124,6 @@
       "requirements": "macOS 11 or later · Astro 7 · a GitHub repo",
       "requirementsLink": "Is my site compatible?"
     },
-    "proof": {
-      "eyebrow": "Delete the CMS. Keep the editors.",
-      "quote": "“With AI and coding agents, the cost of an abstraction has never been higher.”",
-      "source": "Coding Agents & Complexity Budgets",
-      "noteTitle": "A note from the maker",
-      "note": "That move works when everyone editing the site already works like a developer. Most marketing teams don't. Orso gives them forms, drafts and a Publish button — while the content stays in your repo. If it isn't simple enough for my own non-technical teammates, it isn't done."
-    },
     "faq": {
       "title": "Questions, answered.",
       "intro": "Anything else, write to the team. A person replies, not a ticket bot. The {link} has step-by-step guides.",
@@ -171,91 +164,6 @@
       "body": "Install the Mac app once and connect the repo. After that, your team edits with tasks, previews, reviews and Publish.",
       "github": "View on GitHub",
       "platforms": "For macOS 11 or later, on Apple Silicon and Intel."
-    },
-    "howItWorks": {
-      "title": "How it works",
-      "body": "Give teammates a GitHub account, access to the repo, and an agent seat you already subscribe to. They edit real pages and write content in real Markdown — the same proven workflow developers have used forever. Publish is still a human decision.",
-      "steps": {
-        "edit": {
-          "title": "Edit the Markdown in your repo",
-          "body": "Forms and rich text for the posts, pages and docs already in your repo. Editors never have to open a code editor for day-to-day copy.",
-          "editor": {
-            "demoTitle": "A fresh start for our website",
-            "demoBody": [
-              "We're rebuilding the marketing site around the content we already keep in Git — posts, pages and docs in Markdown.",
-              "Editors get forms and a live preview. Every save is a commit on a draft branch, and nothing goes live until someone clicks Publish."
-            ]
-          }
-        },
-        "preview": {
-          "title": "Ask the agent — pages update directly",
-          "body": "Describe a change in plain English. The agent edits the Markdown while you watch the real page update in the preview — desktop or phone.",
-          "frame": {
-            "desktopLabel": "Desktop",
-            "mobileLabel": "Mobile",
-            "headline": "Your repository is already a CMS.",
-            "chatUser": "Tighten the hero and add a how-it-works grid",
-            "chatStatus": "Worked through 3 steps",
-            "chatReply": "Updated the landing draft — check the preview.",
-            "chatPrompt": "Ask your assistant to change your site"
-          }
-        },
-        "agent": {
-          "title": "Keep editing beside the preview",
-          "body": "The chat stays open next to the live draft. Point at a section, ask for another pass, and the page updates again before anyone Publishes.",
-          "composer": {
-            "userMessage": "Add an FAQ section to the pricing page",
-            "assistantMessage": "Added an FAQ section on the pricing draft — review the preview, then Publish when you are ready.",
-            "statusMessage": "Editing pricing.md and opening a draft preview.",
-            "prompt": "Ask your assistant to change your site",
-            "placeholder": "Ask your assistant to change your site",
-            "previewContext": "Preview · /pricing",
-            "viewport": "Desktop",
-            "elementLabel": "section#pricing",
-            "stepsWorking": "Worked through 1 step",
-            "stepsDone": "Worked through 4 steps",
-            "modelLabel": "Claude",
-            "autoLabel": "Auto",
-            "sendLabel": "Send",
-            "attachLabel": "Attach image or file"
-          }
-        },
-        "publish": {
-          "title": "Review the task, then Publish",
-          "body": "Send the task for review. A teammate checks the preview and what changed, then approves it or sends it back with notes. Publish once it's approved: nothing merges until someone decides.",
-          "picker": {
-            "trigger": "FAQ on pricing",
-            "liveLabel": "Live site",
-            "draftLabel": "FAQ on pricing",
-            "draftDescription": "change/faq-pricing · 2h ago",
-            "newChange": "New task"
-          }
-        }
-      }
-    },
-    "bands": {
-      "label": "What you get",
-      "git": {
-        "title": "Stays in Git",
-        "body": "Your content is Markdown in your repo — not a proprietary database. Every save is a commit with a real author, a message and a history you can roll back.",
-        "statement": "Every save is a commit.",
-        "statementMeta": "a3f81d2 · welcome.md"
-      },
-      "branches": {
-        "title": "A task for every change",
-        "body": "Each task is its own branch with a live preview. Teammates review it from their Reviews inbox, then Publish merges it into main. Branch protection still applies.",
-        "picker": {
-          "trigger": "FAQ on pricing",
-          "liveLabel": "Live site",
-          "draftLabel": "FAQ on pricing",
-          "draftDescription": "change/faq-pricing · 2h ago",
-          "newChange": "New task"
-        }
-      },
-      "stack": {
-        "title": "Your stack",
-        "body": "Astro for the site, Markdown for the words, GitHub for review and deploy. Orso does not replace your host or ask you to move the content elsewhere."
-      }
     },
     "repoCms": {
       "title": "GitHub is the CMS. Agents are the editors.",
