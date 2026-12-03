@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UInput from "@nuxt/ui/components/Input.vue";
-import { previewLink } from "@/modules/content/filename";
+import { previewLink } from "@/modules/content";
 
 const props = defineProps<{ modelValue?: string; fields: string[] }>();
 const emit = defineEmits<{ "update:modelValue": [string | undefined] }>();

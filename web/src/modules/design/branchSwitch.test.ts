@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 import { useFilesStore } from "@/modules/files";
-import { useContentStore } from "@/modules/content/store";
+import { useContentStore } from "@/modules/content";
 import { useChangesStore } from "@/modules/changes/store";
 import { useDesignStore } from "./store";
 

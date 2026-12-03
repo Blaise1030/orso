@@ -11,9 +11,10 @@ import type { Change } from "@/core/types";
 import { askAgentToApplyDesign } from "./agentRequests";
 import DesignTokensForm from "./DesignTokensForm.vue";
 import { useDesignStore } from "./store";
+import { loadMarkdownBodyEditor } from "@/modules/content";
 
 // Tiptap and CodeMirror load with the first design, not with the app shell.
-const MarkdownBodyEditor = defineAsyncComponent(() => import("@/modules/content/MarkdownBodyEditor.vue"));
+const MarkdownBodyEditor = defineAsyncComponent(loadMarkdownBodyEditor);
 const props = defineProps<{ projectId: string }>();
 const store = useDesignStore();
 const showNewChange = ref(false);

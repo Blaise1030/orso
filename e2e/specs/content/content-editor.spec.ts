@@ -4,7 +4,7 @@ import path from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import { expect, openChangePanel, test } from "../fixtures/orso";
+import { expect, openChangePanel, test } from "../../fixtures/orso";
 
 /** A real 8x8 RGB PNG (decodable, so the daemon's byte inspection accepts it). */
 const TINY_PNG = Buffer.from(

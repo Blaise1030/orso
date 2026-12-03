@@ -7,7 +7,7 @@ import type { Change, ChangesUpdate, ConflictCandidate, ConflictChoice, Conflict
 import { errorMessage } from "@orso/utils";
 import { useFilesStore } from "@/modules/files";
 import { usePreviewStore } from "@/modules/preview/store";
-import { useContentStore } from "@/modules/content/store";
+import { useContentStore } from "@/modules/content";
 import { useDesignStore } from "@/modules/design";
 import { useSettingsStore } from "@/modules/settings/store";
 import { useAgentProvidersStore, useChatStore } from "@/modules/chat";

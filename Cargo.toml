@@ -55,3 +55,39 @@ path = "tests/design/design.rs"
 [[test]]
 name = "chat"
 path = "tests/chat/chat.rs"
+
+[[test]]
+name = "content_catalog"
+path = "tests/content/content_catalog.rs"
+
+[[test]]
+name = "content_checkpoint"
+path = "tests/content/content_checkpoint.rs"
+
+[[test]]
+name = "content_e2e"
+path = "tests/content/content_e2e.rs"
+
+[[test]]
+name = "content_endpoint"
+path = "tests/content/content_endpoint.rs"
+
+[[test]]
+name = "content_history"
+path = "tests/content/content_history.rs"
+
+[[test]]
+name = "content_images"
+path = "tests/content/content_images.rs"
+
+[[test]]
+name = "content_integration"
+path = "tests/content/content_integration.rs"
+
+[[test]]
+name = "content_lifecycle"
+path = "tests/content/content_lifecycle.rs"
+
+[[test]]
+name = "content_mutation"
+path = "tests/content/content_mutation.rs"

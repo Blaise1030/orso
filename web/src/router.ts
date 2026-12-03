@@ -6,7 +6,7 @@ import { firstTab } from "@/lib/tabOrder";
 // Each tab's panel loads when it is first opened, so start-up doesn't pay for the editor,
 // the file trees and every other panel at once. The shell and the home page stay in the app chunk.
 const CheckpointsPanel = () => import("@/modules/checkpoints/CheckpointsPanel.vue");
-const ContentPanel = () => import("@/modules/content/ContentPanel.vue");
+import { ContentPanel } from "@/modules/content";
 import { DesignPanel } from "@/modules/design";
 const ChangesPage = () => import("@/modules/diff/ChangesPage.vue");
 import { FilesPanel } from "@/modules/files";

@@ -1,8 +1,13 @@
-use super::{project_dir, query_or_badreq};
+//! The content routes (`/api/content/*`), re-exported as `crate::http::content`.
+//! `history` holds the content history routes, re-exported as `crate::http::history`.
+
+pub mod history;
+
 use crate::content::catalog;
 use crate::content::images::{self, ImageMeta, Upload};
 use crate::content::integration::{self, PREVIEW_REASON};
 use crate::content::mutation::{self, DeleteEntry, RenameEntry, SaveEntry, SaveTarget};
+use crate::http::{project_dir, query_or_badreq};
 use crate::{error::ApiError, state::AppState};
 use axum::body::Bytes;
 use axum::extract::{rejection::QueryRejection, FromRequest, Multipart, Query, Request, State};

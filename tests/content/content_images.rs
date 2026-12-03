@@ -1,5 +1,6 @@
 //! Task 9: transactional image save through multipart create/update.
 
+#[path = "../common/mod.rs"]
 mod common;
 
 use std::os::unix::fs::PermissionsExt;
@@ -17,11 +18,11 @@ use serde_json::{json, Value};
 use tower::ServiceExt;
 
 const WELCOME: &str = "src/content/blog/en/welcome.md";
-const PNG: &[u8] = include_bytes!("fixtures/images/pixel.png");
-const JPEG: &[u8] = include_bytes!("fixtures/images/pixel.jpg");
-const WEBP: &[u8] = include_bytes!("fixtures/images/pixel.webp");
-const WEBP_LOSSLESS: &[u8] = include_bytes!("fixtures/images/pixel-lossless.webp");
-const GIF: &[u8] = include_bytes!("fixtures/images/pixel.gif");
+const PNG: &[u8] = include_bytes!("../fixtures/images/pixel.png");
+const JPEG: &[u8] = include_bytes!("../fixtures/images/pixel.jpg");
+const WEBP: &[u8] = include_bytes!("../fixtures/images/pixel.webp");
+const WEBP_LOSSLESS: &[u8] = include_bytes!("../fixtures/images/pixel-lossless.webp");
+const GIF: &[u8] = include_bytes!("../fixtures/images/pixel.gif");
 const SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" width="4" height="3"><script>alert(1)</script></svg>"#;
 
 fn git_cli(dir: &Path, args: &[&str]) -> String {

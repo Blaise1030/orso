@@ -4,7 +4,8 @@ pub mod changes;
 // Chat routes live with their module (src/chat/http.rs).
 pub use crate::chat::http as chat;
 pub mod checkpoints;
-pub mod content;
+// Content routes live with their module (src/content/http/).
+pub use crate::content::http as content;
 pub mod ctl;
 // Design routes live with their module (src/design/http.rs).
 pub use crate::design::http as design;
@@ -15,7 +16,7 @@ pub mod events;
 pub use crate::files::http as files;
 pub mod github;
 pub mod health;
-pub mod history;
+pub use crate::content::http::history;
 pub mod projects;
 // Review routes live with their module (src/review/http.rs).
 pub use crate::review::http as reviews;

@@ -1,6 +1,6 @@
-use super::content::ContentQuery;
-use super::{project_dir, query_or_badreq};
 use crate::content::catalog;
+use crate::http::content::ContentQuery;
+use crate::http::{project_dir, query_or_badreq};
 use crate::{error::ApiError, git, state::AppState};
 use axum::extract::{rejection::QueryRejection, Path, Query, State};
 use axum::Json;

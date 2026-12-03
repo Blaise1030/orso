@@ -1,4 +1,5 @@
 pub mod catalog;
+pub mod http;
 pub mod images;
 pub mod integration;
 pub mod lifecycle;

@@ -1,5 +1,6 @@
 //! The daemon's save path against the fake dev server serving the real `POST /__orso`.
 
+#[path = "../common/mod.rs"]
 mod common;
 
 use orso::config::Config;

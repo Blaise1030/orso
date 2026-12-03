@@ -1,5 +1,6 @@
 //! Task 5: safe structured content create/update over HTTP.
 
+#[path = "../common/mod.rs"]
 mod common;
 
 use std::path::{Path, PathBuf};

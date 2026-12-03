@@ -1,3 +1,4 @@
+#[path = "../common/mod.rs"]
 mod common;
 
 use orso::content::catalog::{list_catalog, list_collections, list_entries, read_entry};

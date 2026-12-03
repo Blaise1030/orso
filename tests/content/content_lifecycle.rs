@@ -1,5 +1,6 @@
 //! Task 7: rename and delete content entries with references, owned assets, and checkpoints.
 
+#[path = "../common/mod.rs"]
 mod common;
 
 use std::path::{Path, PathBuf};
