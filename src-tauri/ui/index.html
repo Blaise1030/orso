@@ -7,21 +7,20 @@
     <!--
       Shown while the daemon starts. It matches the web app's own loading state ("Loading…" in
       App.vue): the same spinning hugeicons loading-03 icon, 14px muted text, centred, on the
-      same see-through canvas as the app (the window is translucent, a blurred desktop behind).
+      same solid canvas as the app.
     -->
     <style>
       :root {
         color-scheme: light dark;
-        --canvas: oklch(0.98 0 0 / 0.08);
+        --canvas: oklch(0.98 0 0);
         --muted: oklch(0.556 0 0);
       }
       @media (prefers-color-scheme: dark) {
         :root {
-          --canvas: oklch(0.18 0 0 / 0.06);
+          --canvas: oklch(0.18 0 0);
           --muted: oklch(0.708 0 0);
         }
       }
-      html { background: transparent; }
       body {
         margin: 0;
         height: 100vh;

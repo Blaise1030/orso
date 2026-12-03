@@ -9,7 +9,6 @@
     "beforeBuildCommand": "./scripts/prepare-sidecar.sh release"
   },
   "app": {
-    "macOSPrivateApi": true,
     "windows": [],
     "security": {
       "csp": null

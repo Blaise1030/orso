@@ -312,38 +312,9 @@ file-tree-container {
   --shell-bg: color-mix(in oklab, var(--primary) 12%, var(--background));
 }
 
-/*
- * The window's backdrop: the projects page and a page's frame (top bar, gutters). Solid in a
- * browser. In the macOS desktop app the window is translucent (a blurred desktop behind it) and
- * the canvas is see-through, so only the backdrop shows it: cards, inputs, menus, panels and
- * button text keep the solid `--background` and stay readable.
- */
+/* The window's backdrop: the projects page and a page's frame (top bar, gutters). Solid. */
 @utility bg-canvas {
-  background-color: var(--canvas, var(--background));
-}
-html[data-desktop="macos"] {
-  --canvas: oklch(0.98 0 0 / 0.08);
-}
-html[data-desktop="macos"].dark {
-  --canvas: oklch(0.18 0 0 / 0.06);
-}
-html[data-desktop="macos"],
-html[data-desktop="macos"] body {
-  background-color: transparent;
-}
-/* The shell paints its tint once on its root; its nested frame layers are clear (stacked
-   see-through layers would add up to opaque). Inside a task the tint mixes into the canvas. */
-html[data-desktop="macos"] .app-shell {
-  background-color: color-mix(in oklab, var(--primary) var(--shell-tint, 0%), var(--canvas));
-}
-html[data-desktop="macos"] .app-shell.shell-in-task {
-  --shell-tint: 3%;
-}
-html[data-desktop="macos"].dark .app-shell.shell-in-task {
-  --shell-tint: 12%;
-}
-html[data-desktop="macos"] .app-shell .bg-shell {
-  background-color: transparent;
+  background-color: var(--background);
 }
 
 /* Inline code in chat answers reads as a small outlined badge (Nuxt UI's neutral outline badge).

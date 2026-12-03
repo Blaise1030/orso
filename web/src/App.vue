@@ -172,7 +172,6 @@ onBeforeUnmount(() => {
       :initial="setup ?? undefined"
       @continue="continueFromSetup"
     />
-    <!-- The window's canvas: see-through in the macOS app, so the blurred desktop shows. -->
     <div v-else class="bg-canvas text-foreground h-svh overflow-hidden">
       <RouterView />
       <CommandPalette />
