@@ -36,13 +36,13 @@ You can also ask for changes in plain words. Connect a coding agent such as Open
 
 ## What it doesn't do
 
-Orso is not a hosted service, and it doesn't try to be one. You need a Mac or Linux computer, a GitHub account, and write access to the repo you want to edit. Windows isn't supported yet. Orso is in alpha, so expect rough edges.
+Orso is not a hosted service, and it doesn't try to be one. You need a Mac, a GitHub account, and write access to the repo you want to edit. Windows and Linux aren't supported. Orso is in alpha, so expect rough edges.
 
 It is free and open source under the MIT licence. There is no paid plan, and no part of your site is locked behind Orso.
 
 ## Try it
 
-Download Orso for macOS or Linux from [the download section](/#get-orso). On a Mac, open the DMG and drag Orso to Applications, then launch it.
+Download Orso for macOS from [the download section](/#get-orso). On a Mac, open the DMG and drag Orso to Applications, then launch it.
 
 If you prefer the terminal, Homebrew works too:
 
