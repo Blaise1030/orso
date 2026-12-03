@@ -4,7 +4,9 @@ import type { AppShotData, AppShotSource } from "./appShotTypes";
 
 export type { AppShotData } from "./appShotTypes";
 
-// Captured by e2e/scripts/landing-shots.mjs as <id>-<light|dark>.png (2x device pixels).
+// Landing shots are captured by hand into src/assets/app/<id>-light.png / -dark.png at 3200x1800
+// (see docs/superpowers/specs/2026-12-03-landing-page-redesign-design.md). e2e/scripts/landing-shots.mjs
+// still produces the older ids.
 const files = import.meta.glob<ImageMetadata>("../assets/app/*.png", { eager: true, import: "default" });
 // Clips the script recorded for some shots, served as-is from public/app/.
 const clips = new Set(
@@ -15,7 +17,7 @@ const WIDTHS = [640, 960, 1280, 1600, 2400];
 
 function file(id: string, scheme: "light" | "dark"): ImageMetadata {
   const image = files[`../assets/app/${id}-${scheme}.png`];
-  if (!image) throw new Error(`Missing app shot ${id}-${scheme}.png — run e2e/scripts/landing-shots.mjs`);
+  if (!image) throw new Error(`Missing app shot ${id}-${scheme}.png — capture it into src/assets/app/`);
   return image;
 }
 

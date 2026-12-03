@@ -102,3 +102,8 @@ test("setup help link points at the compatibility article when it exists", () =>
   assert.match(built(), /href="\/help\/is-my-site-compatible\/"/);
   assert.match(read("src/components/sections/Setup.astro"), /loadHelp/);
 });
+
+test("landing copy shows no literal backticks outside scripts and code", () => {
+  const visible = built().replace(/<script[\s\S]*?<\/script>/g, "").replace(/<code[\s\S]*?<\/code>/g, "").replace(/<style[\s\S]*?<\/style>/g, "");
+  assert.ok(!visible.includes("`"), "no backtick in rendered landing HTML");
+});
