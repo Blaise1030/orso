@@ -175,7 +175,7 @@ There is one orchestrated page-load moment: the hero headline arrives word by wo
 - **Header**: wordmark plus name, language menu, and the segmented download control — no nav links, no bottom border. Background is a `from-surface` → transparent vertical fade (not frosted glass) so page content softens under the sticky bar. Omitted on the landing page; Blog, Help and other interiors keep it. Full nav and download also remain in the footer.
 - **Hero**: ASCII bear mascot, then left-aligned display headline, lead, dual CTAs, then one inset product shot.
 - **Logos**: section title, short body, then two labeled rows — Stack (Astro, Markdown, GitHub, plus a stacked Next/Nuxt/Remix/Svelte cluster with a Coming soon badge) and Agents (Claude, Cursor, Codex icon+caption, OpenCode). Marks sit at `h-8`; no bordered cells on the lockups.
-- **TaskStory** (`#how-it-works`): a numbered list of four task steps (new, edit, review, publish). Each step is a text column (step number, `text-heading` title, body) beside an app shot figure; the shot alternates sides on desktop.
+- **TaskStory** (`#how-it-works`): a numbered list of four task steps (start, edit, review, publish). Each step is a text column (step number, `text-heading` title, body) beside an app shot figure; the shot alternates sides on desktop.
 - **RepoCms**: title, three icon points (git, diff, agents) in open columns, then one wide changes-diff shot.
 - **Keep**: title and a square-edged hairline grid (`gap-px` on `bg-line`) of icon, title and body cells — one column on mobile, two at `sm`, three at `lg`.
 - **Setup**: three numbered steps (download with the download button, open, skill) in open columns, then a requirements line linking to the compatibility Help article.
