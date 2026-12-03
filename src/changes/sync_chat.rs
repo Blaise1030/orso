@@ -295,7 +295,8 @@ pub async fn end(
     else {
         return Ok(());
     };
-    emit(state, &updated);
+    // The closing line before the event: a UI that reloads the chat on `sync.changed` must
+    // already find it in the transcript.
     state.chats.record(
         project,
         chat,
@@ -304,6 +305,7 @@ pub async fn end(
             text: copy.to_string(),
         },
     );
+    emit(state, &updated);
     let _ = state.chats.cancel(project, chat).await;
     state.chats.forget(project, chat);
     discard_worktree(state, project, &dir.join("sync").join(chat)).await;
