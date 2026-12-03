@@ -14,7 +14,7 @@ const { categories } = await loadBlog(locale);
   description={t("blog.categories.description")}
   jsonLd={[{ "@context": "https://schema.org", "@type": "WebPage", name: t("blog.categories.title") }, breadcrumbs([{ name: t("common.home"), path: sitePath("/") }, { name: t("blog.title"), path: sitePath("/blog/") }, { name: t("blog.categories.crumb"), path: sitePath("/blog/categories/") }])]}
 >
-  <div class="page mx-auto w-full max-w-5xl flex-1 pb-section" data-fill>
+  <div class="page mx-auto w-full max-w-6xl flex-1 pb-section" data-fill>
     <PageHeader title={t("blog.categories.title")} back={{ label: t("blog.categories.back"), href: "/blog/" }} />
     <div class="mt-12">
       {categories.length === 0 ? <p class="text-muted">{t("blog.categories.empty")}</p> : (

@@ -138,11 +138,11 @@ The scale has six roles (`--text-*`): `label` 0.75rem/1.5, `small` 0.875rem/1.55
 
 ## Layout
 
-The home page is an **open canvas**: product-first, airy, Gui-inspired craft on Orso tokens. Landing sections sit in a centred `max-w-5xl` column (`mx-auto`) on `bg-surface` and separate with one `--spacing-section` gap each (`pt-section`), not stacked `py-section` pairs and not `max-w-7xl border-x` document frames. The `page` utility supplies gutters for copy and product panels. Blog, Help and legal share the same `page mx-auto max-w-5xl` column as home — no outer `border-x` desk frames; interiors use stacked hairline lists and a quiet help nav instead of bordered card grids.
+The home page is an **open canvas**: product-first, airy, Gui-inspired craft on Orso tokens. Landing sections sit in a centred `max-w-6xl` column (`mx-auto`) on `bg-surface` and separate with one `--spacing-section` gap each (`pt-section`), not stacked `py-section` pairs and not `max-w-7xl border-x` document frames. The `page` utility supplies gutters for copy and product panels. Blog, Help and legal share the same `page mx-auto max-w-6xl` column as home — no outer `border-x` desk frames; interiors use stacked hairline lists and a quiet help nav instead of bordered card grids.
 
 Home order: hero (left-aligned headline, lead, dual CTAs, one inset product shot) → logos (title, body, marks) → task story (four steps; from `md` up a sticky scroll: steps scroll on the left, each `min-h-story-step`, while one pinned shot on the right cross-fades to the step crossing the middle of the viewport; below `md` each step shows its shot inline) → repo-as-CMS → what you keep → setup → FAQ → footer CTA. Sections use `pt-section` (`--spacing-section`, 4.5rem) so the gap between any two is one token; the Logos stack strip deliberately uses the smaller `pt-12 md:pt-16`; the hero may use `pt-section-wide` (7rem) for page top only; the footer adds `pb-section` for the page bottom.
 
-The hero shows a single product capture (preview shot, with clip when available) filling the `max-w-5xl` column — Gui-style, not a multi-tab grid. No sand plate and no `shadow-raised` on the shot.
+The hero shows a single product capture (preview shot, with clip when available) filling the `max-w-6xl` column — Gui-style, not a multi-tab grid. No sand plate and no `shadow-raised` on the shot.
 
 ## Elevation & Depth
 
@@ -150,7 +150,7 @@ Depth comes from tone (surface, sand, night), 1px hairlines, and a black-tinted 
 
 ## Art
 
-The home page does **not** use painting stages or raised shadows on product plates. Product shots sit in the `max-w-5xl` column: the hero fills that width; TaskStory step shots sit in half-width columns (`32rem` sizes), alternating sides; the RepoCms diff shot runs wide at the full column. Public-domain Renaissance landscapes remain available for future non-home surfaces — files, sources and licences in `public/paintings/CREDITS.md`; ids in `src/lib/paintings.ts` via `Painting.astro`. When a painting is used, crop to fill, add a flat `bg-night` scrim (20–30%), and never use it for meaning.
+The home page does **not** use painting stages or raised shadows on product plates. Product shots sit in the `max-w-6xl` column: the hero fills that width; TaskStory step shots sit in half-width columns (`32rem` sizes), alternating sides; the RepoCms diff shot runs wide at the full column. Public-domain Renaissance landscapes remain available for future non-home surfaces — files, sources and licences in `public/paintings/CREDITS.md`; ids in `src/lib/paintings.ts` via `Painting.astro`. When a painting is used, crop to fill, add a flat `bg-night` scrim (20–30%), and never use it for meaning.
 
 
 ## Shapes
@@ -183,8 +183,8 @@ There is one orchestrated page-load moment: the hero headline arrives word by wo
 - **Setup**: three numbered steps (download with the download button, open, skill) in open columns, then a requirements line linking to the compatibility Help article.
 - **FAQ**: stacked title, intro and hairline accordion inside `max-w-measure`, with FAQPage JSON-LD.
 - **Blog**: one featured post with cover (or proof-sheet artwork) on the left and date · category, headline and excerpt on the right (stacked on small screens) — above a "Recent posts" bar with rounded category filters and a client-side search. Other posts are stacked hairline list rows (date, category, title, excerpt) — no bordered grid cells. A post is a single `max-w-measure` column: back link, meta, title, lead, cover or proof-sheet artwork, inline TOC when needed, then prose. Keep-reading below uses the same list rows.
-- **Help**: `HelpShell` — sticky left nav (search + collapsible categories) beside a `max-w-measure` article column inside `max-w-5xl`. Articles put "On this page" in a collapsible under the lead (same as blog posts). Overview and category pages use stacked hairline lists, not card grids. Prev/next at the foot of an article are plain text links.
-- **Footer**: centred `max-w-5xl` column with no outer border frame. Wordmark, then stacked closing CTA (`#cta` / `#get-orso`: title, body, download + GitHub, platforms), then a four-column link grid (Product, Resources, More, Legal).
+- **Help**: `HelpShell` — sticky left nav (search + collapsible categories) beside a `max-w-measure` article column inside `max-w-6xl`. Articles put "On this page" in a collapsible under the lead (same as blog posts). Overview and category pages use stacked hairline lists, not card grids. Prev/next at the foot of an article are plain text links.
+- **Footer**: centred `max-w-6xl` column with no outer border frame. Wordmark, then stacked closing CTA (`#cta` / `#get-orso`: title, body, download + GitHub, platforms), then a four-column link grid (Product, Resources, More, Legal).
 
 ## Do's and Don'ts
 
