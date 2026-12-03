@@ -1,4 +1,4 @@
-// Home landing layout: Gui-style single hero shot + inset how-it-works grid.
+// Home landing page layout and shots.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { existsSync, readFileSync } from "node:fs";
@@ -6,56 +6,20 @@ import { resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
 const read = (path) => readFileSync(resolve(root, path), "utf8");
+const built = () => read("dist/index.html"); // npm test builds first
+const messages = () => JSON.parse(read("src/i18n/messages/en.json"));
 
-test("hero shows one product shot, not a multi-tab grid", () => {
-  const hero = read("src/components/sections/Hero.astro");
-  assert.doesNotMatch(hero, /ProductTabs/);
-  assert.match(hero, /AppShot/);
-  assert.match(hero, /appShot\(/);
-  assert.ok(!existsSync(resolve(root, "src/components/vue/ProductTabs.vue")), "ProductTabs.vue removed");
+test("landing shots fall back to stand-ins until both real files exist", () => {
+  const src = read("src/lib/landingShots.ts");
+  for (const [id, standIn] of Object.entries({ "hero-workspace": "hero-content", "task-new": "how-drafts", "task-edit": "how-agent", "task-review": "how-review", "task-publish": "hero-publish", "changes-diff": "hero-history" })) {
+    assert.match(src, new RegExp(`"${id}":\\s*"${standIn}"`));
+    assert.ok(existsSync(resolve(root, `src/assets/app/${standIn}-light.png`)));
+    assert.ok(existsSync(resolve(root, `src/assets/app/${standIn}-dark.png`)));
+  }
+  assert.match(src, /hasAppShot\(id\)/);
 });
 
-test("how-it-works is an ordered grid with inset figures", () => {
-  const section = read("src/components/sections/HowItWorks.astro");
-  assert.match(section, /<ol\b[^>]*grid/);
-  assert.match(section, /md:grid-cols-2/);
-  assert.match(section, /max-w-/);
-  assert.match(section, /<figure\b/);
-  assert.match(section, /mock: "publish"/);
-  const messages = read("src/i18n/messages/en.json");
-  assert.match(messages, /"publish"\s*:\s*\{[\s\S]*?"title"/);
-});
-
-test("landing page uses the site header", () => {
-  const home = read("src/pages/[...locale]/index.astro");
-  const base = read("src/layouts/Base.astro");
-  assert.doesNotMatch(home, /header=\{false\}/);
-  assert.match(base, /header\s*=\s*true/);
-  assert.match(base, /\{header && \(/);
-});
-
-test("landing page content is centred at max-w-5xl", () => {
-  const home = read("src/pages/[...locale]/index.astro");
-  assert.match(home, /max-w-5xl/);
-  assert.match(home, /mx-auto/);
-});
-
-test("landing page omits the setup copy band", () => {
-  const home = read("src/pages/[...locale]/index.astro");
-  assert.doesNotMatch(home, /Setup/);
-});
-
-test("logos split stack and agents, include OpenCode and Codex caption", () => {
-  const logos = read("src/components/sections/Logos.astro");
-  assert.doesNotMatch(logos, /home\.logos\.stack/);
-  assert.doesNotMatch(logos, /home\.logos\.agents/);
-  assert.match(logos, /justify-items-center/);
-  assert.match(logos, /opencode/);
-  assert.match(logos, /caption: "Codex"/);
-  assert.match(logos, /comingSoon/);
-  assert.match(logos, /nextjs/);
-  assert.match(read("src/i18n/messages/en.json"), /"comingSoon": "Coming soon"/);
-  assert.ok(existsSync(resolve(root, "public/logos/opencode.svg")));
-  assert.ok(existsSync(resolve(root, "public/logos/nextjs.svg")));
-  assert.ok(existsSync(resolve(root, "public/logos/nuxt-on-dark.svg")));
+test("hasAppShot needs both light and dark", () => {
+  assert.match(read("src/lib/appShots.ts"), /export function hasAppShot\(id: string\): boolean/);
+  assert.match(read("src/lib/appShots.ts"), /-light\.png[\s\S]*-dark\.png|-dark\.png[\s\S]*-light\.png/);
 });

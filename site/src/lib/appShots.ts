@@ -19,6 +19,11 @@ function file(id: string, scheme: "light" | "dark"): ImageMetadata {
   return image;
 }
 
+/** True only when both the light and dark PNG of a shot exist. */
+export function hasAppShot(id: string): boolean {
+  return `../assets/app/${id}-light.png` in files && `../assets/app/${id}-dark.png` in files;
+}
+
 async function variant(image: ImageMetadata): Promise<AppShotSource> {
   const widths = WIDTHS.filter((w) => w <= image.width);
   const result = await getImage({ src: image, format: "webp", quality: 82, widths });
