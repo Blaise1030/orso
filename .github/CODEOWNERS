@@ -1,0 +1,7 @@
+# repo-conventions v2
+# Who reviews what in this repo. GitHub requests these owners on every PR that touches their paths,
+# and flight-dev reads this file to suggest reviewers. The last matching line wins, so the default
+# owner goes first and specific paths after it.
+
+# Default owner (also owns every "Escalate to a human" path in REVIEW.md)
+*    @Blaise1030

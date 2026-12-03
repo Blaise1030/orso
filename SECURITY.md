@@ -1,0 +1,46 @@
+<!-- repo-conventions v2 -->
+# Security policy
+
+How a security review of this repo judges a change: what must always hold, what to report, and how severe it is. Read by the code review agent, `review-loop` and anyone reviewing a change for security. The threat model below says what the system is; this file says how to judge it.
+
+## Threat model
+
+- None written down yet.
+
+## Invariants
+
+Rules that must hold on every change. A change that breaks one is a finding, whatever else it does.
+
+- Every daemon route except `GET /api/health` requires the token (`Authorization: Bearer`, the `wb_session` cookie, or `?t=` on first visit) and passes the Host-header allowlist (`src/auth.rs`).
+- Chat agents' `git` stays default-deny: only the allowlist in `src/git_shim.rs` reaches the real git.
+- Tokens and secrets never appear in logs or in the web client bundle.
+- File paths from requests and agents stay inside the project folder.
+
+## Report
+
+The kinds of violation a review reports.
+
+- Authentication bypass (token or Host allowlist).
+- Token or secret leaks (logs, bundle, URLs beyond first visit, CI output).
+- Path traversal out of the project folder.
+- Agent sandbox escape (git commands outside the allowlist, shell escapes).
+- Secrets exposed in CI workflows.
+
+## Severity
+
+What sets the rating, so two reviews rate the same finding the same way.
+
+- Critical: another site or process on the machine can call the daemon without the token, or an agent can escape its sandbox.
+- High: a token or secret leaks, or files outside the project can be read or written.
+- Medium: information leak that needs another bug to exploit.
+- Low: hardening with no known exploit.
+
+## Out of scope
+
+- The marketing site in `site/`.
+- Documentation in `docs/`.
+- Test fixtures.
+
+## Reporting a vulnerability
+
+- Report suspected vulnerabilities privately through GitHub: the repository's **Security** tab → **Report a vulnerability**. Don't open a public issue.

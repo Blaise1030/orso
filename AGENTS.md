@@ -5,7 +5,7 @@ Local site-builder daemon: Rust daemon (`src/`, binary `orso`) with embedded Vue
 **Read the nearest `AGENTS.md` before editing a directory.** Root rules here; each module directory has its own.
 
 ## Clean architecture (enforced by tests)
-`domain -> application (ports/use-cases) -> {infrastructure adapters, interfaces}`; wiring only in `src/composition.rs` (Rust) / `web/src/main.ts` (web). See [architecture](docs/architecture.md). Run `cargo test --test architecture` and `pnpm -C web test src/architecture.test.ts` after structural changes.
+Moved to [docs/conventions/architecture.md](docs/conventions/architecture.md).
 
 ## Commands
 | Task | Command |
@@ -17,11 +17,26 @@ Local site-builder daemon: Rust daemon (`src/`, binary `orso`) with embedded Vue
 | Web tests | `pnpm -C web test` |
 | E2E (Playwright) | `just e2e` |
 
+What must pass before a PR: [docs/conventions/verification.md](docs/conventions/verification.md).
+
 ## Repo rules
-- Tracker: GitHub Issues, `Blaise1030/orso`. Branch/PR only when asked.
-- Behaviour-preserving by default: routes, wire types, and the `{error:{code,message}}` envelope are contracts — integration tests in `tests/` assert them unmodified.
-- Worktrees are temporary: remove after merge/push/PR (`git worktree remove` + `prune`) unless it has uncommitted changes — then ask.
+- Tracker and commit/PR rules: [docs/conventions/git.md](docs/conventions/git.md).
+- Contracts (routes, wire types, error envelope): [docs/conventions/testing.md](docs/conventions/testing.md).
+- Worktrees and branches: [docs/conventions/branching.md](docs/conventions/branching.md).
 - Do not edit `web/dist`, `target/`, or generated lockfiles by hand.
+
+## Conventions
+<!-- repo-conventions v2 -->
+
+- Code review: [REVIEW.md](REVIEW.md). Read before reviewing a change.
+- Security: [SECURITY.md](SECURITY.md). Read before reviewing a change for security, or changing auth, permissions or how user input is handled.
+- Code owners: [.github/CODEOWNERS](.github/CODEOWNERS). Who reviews each path.
+- Pull requests: [.github/pull_request_template.md](.github/pull_request_template.md). Fill every section when opening a PR.
+- Git: [docs/conventions/git.md](docs/conventions/git.md). Read before committing or opening a PR, especially when passing the PR body yourself.
+- Branching: [docs/conventions/branching.md](docs/conventions/branching.md). Read before creating a branch or opening a PR.
+- Verification: [docs/conventions/verification.md](docs/conventions/verification.md). Run before opening a PR.
+- Testing: [docs/conventions/testing.md](docs/conventions/testing.md). Read before writing or changing tests.
+- Architecture: [docs/conventions/architecture.md](docs/conventions/architecture.md). Read before adding a file or module.
 
 ## Claude Code
 
