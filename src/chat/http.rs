@@ -105,7 +105,7 @@ fn parse_json<T: for<'de> Deserialize<'de>>(body: &Bytes, what: &str) -> Result<
 }
 
 async fn project_cwd(state: &AppState, project: &str) -> Result<PathBuf, ApiError> {
-    super::project_dir(state, project).await
+    crate::http::project_dir(state, project).await
 }
 
 /// The working directory a chat's agent gets. A sync chat lives in its merge
@@ -432,7 +432,7 @@ pub async fn start_chat(
     if state.chats.is_live(&project, &chat) {
         return Ok(StatusCode::NO_CONTENT);
     }
-    super::checkpoints::require_change(&state, &project).await?;
+    crate::http::checkpoints::require_change(&state, &project).await?;
     let cwd = agent_cwd(project_dir, &record)?;
     ensure_agent(&state, &project, &chat, &cwd, &record).await?;
     Ok(StatusCode::ACCEPTED)
@@ -466,7 +466,7 @@ pub async fn post_message(
     {
         return Err(ApiError::conflict("Checking the site still works."));
     }
-    super::checkpoints::require_change(&state, &project).await?;
+    crate::http::checkpoints::require_change(&state, &project).await?;
     if let Some(p) = state.projects.get(&project).await {
         state.chats.set_auto_approve(&project, p.auto_approve);
     }
@@ -530,8 +530,8 @@ pub async fn approve_chat(
 
 /// The transcript chunk for a turn-end checkpoint, or `None` when the turn
 /// changed nothing (no commit, no block).
-pub fn checkpoint_chunk(outcome: &super::checkpoints::TurnOutcome) -> Option<UiChunk> {
-    use super::checkpoints::TurnOutcome;
+pub fn checkpoint_chunk(outcome: &crate::http::checkpoints::TurnOutcome) -> Option<UiChunk> {
+    use crate::http::checkpoints::TurnOutcome;
     match outcome {
         TurnOutcome::Committed { checkpoint, files } => Some(UiChunk::Checkpoint {
             sha: Some(checkpoint.sha.clone()),

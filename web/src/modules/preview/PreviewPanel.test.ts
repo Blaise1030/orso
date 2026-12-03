@@ -13,7 +13,7 @@ vi.mock("@/core/daemon", () => ({ useDaemon: () => hDaemon.daemon }));
 import PreviewPanel from "./PreviewPanel.vue";
 import { usePreviewStore } from "./store";
 import { useChangesStore } from "@/modules/changes/store";
-import { useAgentOutboxStore } from "@/modules/chat/outbox";
+import { useAgentOutboxStore } from "@/modules/chat";
 import { useChatPanelLayout } from "@/lib/chatPanelLayout";
 
 /** The project's preview origin: the daemon's host (the test page's), its own port. */

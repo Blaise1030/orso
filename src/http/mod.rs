@@ -1,7 +1,8 @@
 //! HTTP layer: router, middleware wiring.
 
 pub mod changes;
-pub mod chat;
+// Chat routes live with their module (src/chat/http.rs).
+pub use crate::chat::http as chat;
 pub mod checkpoints;
 pub mod content;
 pub mod ctl;

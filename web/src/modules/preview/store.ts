@@ -4,7 +4,7 @@ import { useLocalStorage } from "@vueuse/core";
 import { useDaemon } from "@/core/daemon";
 import type { DevserverState } from "@/core/types";
 import { errorMessage, readPref, writePref } from "@orso/utils";
-import { useAgentOutboxStore } from "@/modules/chat/outbox";
+import { useAgentOutboxStore } from "@/modules/chat";
 import type { PickedElement } from "./elementPicker";
 import { crashPrompt, pageErrorPrompt, type PageError } from "./pageErrors";
 

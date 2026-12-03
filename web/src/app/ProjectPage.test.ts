@@ -7,7 +7,7 @@ import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 import type { Project } from "@/core/types";
 import { useProjectsStore } from "@/modules/projects/store";
 import { useChangesStore } from "@/modules/changes/store";
-import { useAgentOutboxStore } from "@/modules/chat/outbox";
+import { useAgentOutboxStore } from "@/modules/chat";
 import { routes } from "@/router";
 
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon, toastError: vi.fn(), openChat: vi.fn() }));

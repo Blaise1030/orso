@@ -65,14 +65,14 @@
 /tests/github.rs                     @Blaise1030
 
 # ── Assistant: chat, providers, agent installs, terminal ──
-/web/src/modules/chat/               @Blaise1030
 /web/src/modules/assistant/          @Blaise1030
-/src/chat/                           @Blaise1030
 /src/runtime/                        @Blaise1030
 /src/providers.rs                    @Blaise1030
-/src/http/chat.rs                    @Blaise1030
-/tests/chat.rs                       @Blaise1030
-/e2e/specs/chat.spec.ts              @Blaise1030
+# chat (moved to the module layout)
+/web/src/modules/chat/               @Blaise1030
+/src/chat/                           @Blaise1030
+/tests/chat/                         @Blaise1030
+/e2e/specs/chat/                     @Blaise1030
 # terminal (moved to the module layout)
 /src/terminal/                       @Blaise1030
 

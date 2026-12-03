@@ -11,7 +11,7 @@ import ProviderRow from "@/modules/assistant/ProviderRow.vue";
 import CliGuide from "@/modules/assistant/CliGuide.vue";
 import { useAssistantStore } from "@/modules/assistant/store";
 import type { AssistantRow, RowAction } from "@/modules/assistant/rows";
-import { useAgentProvidersStore } from "@/modules/chat/providers";
+import { useAgentProvidersStore } from "@/modules/chat";
 import { cn } from "@/lib/utils";
 import SettingsSection from "./SettingsSection.vue";
 import AddAssistantDialog from "./AddAssistantDialog.vue";

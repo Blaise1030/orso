@@ -29,8 +29,7 @@ import { DEPLOY_POLL_MS, DEPLOY_TIMEOUT_MS, SQUASH_NOTE_KEY, SQUASH_UNAVAILABLE,
 import { useFilesStore } from "@/modules/files/store";
 import { usePreviewStore } from "@/modules/preview/store";
 import { useContentStore } from "@/modules/content/store";
-import { useAgentProvidersStore } from "@/modules/chat/providers";
-import { useChatStore } from "@/modules/chat/store";
+import { useAgentProvidersStore, useChatStore } from "@/modules/chat";
 import { useDesignStore } from "@/modules/design";
 import { useSettingsStore } from "@/modules/settings/store";
 

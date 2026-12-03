@@ -16,9 +16,7 @@ import TaskActions from "@/modules/changes/TaskActions.vue";
 import { useChangesStore } from "@/modules/changes/store";
 import ProjectSetupPrompt from "@/modules/projects/ProjectSetupPrompt.vue";
 import { useProjectsStore } from "@/modules/projects/store";
-import AgentFloatingHost from "@/modules/chat/AgentFloatingHost.vue";
-import AgentPanel from "@/modules/chat/AgentPanel.vue";
-import { useAgentOutboxStore } from "@/modules/chat/outbox";
+import { AgentFloatingHost, AgentPanel, useAgentOutboxStore } from "@/modules/chat";
 import { useChatPanelLayout } from "@/lib/chatPanelLayout";
 import { projectTabFromRoute } from "@/router";
 

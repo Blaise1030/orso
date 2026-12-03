@@ -29,7 +29,7 @@ import { DESKTOP_MIN_WIDTH, frameFit } from "./frameFit";
 import { useFrameHistory } from "./frameHistory";
 import PageDetailsSidebar from "./PageDetailsSidebar.vue";
 import { newPagePrompt } from "./newPage";
-import { useAgentOutboxStore } from "@/modules/chat/outbox";
+import { useAgentOutboxStore } from "@/modules/chat";
 import type { PageError } from "./pageErrors";
 import { DEVICE_WIDTH, type Device, usePreviewStore } from "./store";
 

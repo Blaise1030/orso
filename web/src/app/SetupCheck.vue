@@ -17,7 +17,7 @@ import UProgress from "@nuxt/ui/components/Progress.vue";
 import { useDaemon } from "@/core/daemon";
 import type { RuntimeStatus, SetupProvider, SetupStatus } from "@/core/types";
 import BearMark from "@/app/BearMark.vue";
-import ProviderIcon from "@/modules/chat/ProviderIcon.vue";
+import { ProviderIcon } from "@/modules/chat";
 import {
   PROVIDER_NAMES,
   deriveRow,

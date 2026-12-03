@@ -5,7 +5,7 @@ import UButton from "@nuxt/ui/components/Button.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import UInput from "@nuxt/ui/components/Input.vue";
 import UPopover from "@nuxt/ui/components/Popover.vue";
-import { loadModelFavorites, toggleModelFavorite } from "@/lib/modelFavorites";
+import { loadModelFavorites, toggleModelFavorite } from "./modelFavorites";
 import ProviderIcon from "./ProviderIcon.vue";
 import { groupModels } from "./modelGroups";
 import { buildModelCatalog } from "./modelPickerCatalog";

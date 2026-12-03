@@ -10,8 +10,7 @@ import { usePreviewStore } from "@/modules/preview/store";
 import { useContentStore } from "@/modules/content/store";
 import { useDesignStore } from "@/modules/design";
 import { useSettingsStore } from "@/modules/settings/store";
-import { useAgentProvidersStore } from "@/modules/chat/providers";
-import { useChatStore } from "@/modules/chat/store";
+import { useAgentProvidersStore, useChatStore } from "@/modules/chat";
 
 const SYNC_UNAVAILABLE = "Your assistant isn't available.";
 const SYNC_START_FAILED = "Couldn't start combining. Please try again.";

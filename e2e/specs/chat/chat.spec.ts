@@ -2,12 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { CURSOR_TURN_FIXTURE, startChange } from "../fixtures/daemon";
-import { expect, test } from "../fixtures/orso";
+import { CURSOR_TURN_FIXTURE, startChange } from "../../fixtures/daemon";
+import { expect, test } from "../../fixtures/orso";
 
 /** The fixture turn's final assistant text, which is both the reply and the checkpoint summary. */
 function fixtureReply(): string {
-  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
   const lines = fs.readFileSync(path.join(root, CURSOR_TURN_FIXTURE), "utf8").trim().split("\n");
   const assistant = lines.map((l) => JSON.parse(l)).filter((e) => e.type === "assistant").at(-1);
   return assistant.message.content.map((c: { text: string }) => c.text).join("");

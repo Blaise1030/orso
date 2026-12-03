@@ -9,7 +9,7 @@ vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 
 import ConfirmSwitchDialog from "./ConfirmSwitchDialog.vue";
 import { useChangesStore } from "./store";
-import { useChatStore } from "@/modules/chat/store";
+import { useChatStore } from "@/modules/chat";
 import { useFilesStore } from "@/modules/files/store";
 import { usePreviewStore } from "@/modules/preview/store";
 

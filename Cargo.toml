@@ -51,3 +51,7 @@ tokio-tungstenite = "0.29"
 [[test]]
 name = "design"
 path = "tests/design/design.rs"
+
+[[test]]
+name = "chat"
+path = "tests/chat/chat.rs"
