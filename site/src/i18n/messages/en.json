@@ -166,7 +166,9 @@
       "platforms": "For macOS 11 or later, on Apple Silicon and Intel."
     },
     "repoCms": {
+      "label": "Under the hood",
       "title": "GitHub is the CMS. Agents are the editors.",
+      "body": "Your site's content lives in your repo as Markdown and code. Any coding agent can edit it, and every change comes back as a pull request you review.",
       "points": {
         "git": {
           "title": "Agents already speak Git.",
