@@ -12,16 +12,16 @@ use crate::chat::manager::ChatManager;
 use crate::config::Config;
 use crate::conflict_preview::ConflictPreviewManager;
 use crate::content::integration::ContentEndpoint;
-use crate::devserver::{DevServerManager, DevServerOptions};
 use crate::error::ApiError;
 use crate::events::EventBus;
 use crate::github::GithubAuth;
 use crate::http::setup::SetupProbes;
+use crate::preview::devserver::{DevServerManager, DevServerOptions};
+use crate::preview::watch::WatchManager;
 use crate::preview::{self, PreviewOrigins, UpstreamClient};
 use crate::projects::{DevserverStatus, ProjectRegistry};
 use crate::runtime::login::LoginManager;
 use crate::runtime::{LockFile, RuntimeManager, RuntimeResolver, RuntimeTarget};
-use crate::watch::WatchManager;
 
 #[derive(Clone)]
 pub struct AppState {

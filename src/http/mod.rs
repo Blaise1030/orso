@@ -10,7 +10,8 @@ pub use crate::content::http as content;
 pub mod ctl;
 // Design routes live with their module (src/design/http.rs).
 pub use crate::design::http as design;
-pub mod devserver;
+// Devserver routes live with their module (src/preview/http.rs).
+pub use crate::preview::http as devserver;
 pub mod error;
 pub mod events;
 // Files routes live with their module (src/files/http.rs).

@@ -6,7 +6,7 @@ import { useDaemon } from "@/core/daemon";
 import type { Change, ChangesUpdate, ConflictCandidate, ConflictChoice, ConflictSession, DeployState, PrStatus, ProtectionHint, SyncChangedEvent } from "@/core/types";
 import { errorMessage } from "@orso/utils";
 import { useFilesStore } from "@/modules/files";
-import { usePreviewStore } from "@/modules/preview/store";
+import { usePreviewStore } from "@/modules/preview";
 import { useContentStore } from "@/modules/content";
 import { useDesignStore } from "@/modules/design";
 import { useSettingsStore } from "@/modules/settings/store";

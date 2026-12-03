@@ -2,7 +2,7 @@
 //!
 //! `create` copies the embedded template, runs `npm install`, then `git init` + initial
 //! commit. `delete` removes the project directory (the HTTP layer guards it with an
-//! explicit confirm flag). Every project gets an unused port; `crate::devserver` supervises
+//! explicit confirm flag). Every project gets an unused port; `crate::preview::devserver` supervises
 //! the dev server on it and reports status back through [`ProjectRegistry::set_devserver`].
 //!
 //! `init` is `orso init` (vendor the integration into an existing site), and `http` holds the
@@ -816,7 +816,7 @@ pub(crate) async fn install_with_path(
             tail(&String::from_utf8_lossy(&out.stderr))
         )));
     }
-    crate::devserver::record_deps(project);
+    crate::preview::devserver::record_deps(project);
     Ok(())
 }
 

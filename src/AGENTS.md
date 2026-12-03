@@ -1,6 +1,6 @@
 # Rust daemon (`src/`)
 
-Single crate: lib (`lib.rs`) + bin (`main.rs`). Layer dirs: `domain/`, `application/`, `infrastructure/`, `interfaces/` — each has its own `AGENTS.md`. Subsystem and module dirs `http/ chat/ changes/ checkpoints/ content/ design/ files/ projects/ review/ runtime/ terminal/` likewise. A module dir owns its logic, helpers and route handlers (`http.rs`); see `docs/conventions/architecture.md`.
+Single crate: lib (`lib.rs`) + bin (`main.rs`). Layer dirs: `domain/`, `application/`, `infrastructure/`, `interfaces/` — each has its own `AGENTS.md`. Subsystem and module dirs `http/ chat/ changes/ checkpoints/ content/ design/ files/ preview/ projects/ review/ runtime/ terminal/` likewise. A module dir owns its logic, helpers and route handlers (`http.rs`); see `docs/conventions/architecture.md`.
 
 ## Single-file modules
 ### `auth`
@@ -15,8 +15,6 @@ Composition root: wires adapters -> use-cases -> router. Only wiring place.
 Immutable built previews of the three sides of a conflict, one origin each.
 ### `ctl`
 `orso ctl`: agent-facing app state; posts hook token to `/api/ctl/*`, prints JSON.
-### `devserver`
-Per-project `npm run dev` supervision, ports, readiness, preview tokens.
 ### `error`
 Shared `ApiError` + envelope; `ErrorCode` itself lives in `src/domain/error.rs`.
 ### `events`
@@ -31,8 +29,6 @@ Agent `git` PATH shim: default-deny allowlist for chat agents.
 GitHub device-flow sign-in, session, repos/PRs (large: prefer adding behind `GithubPort`).
 ### `github_cache`
 TTL/ETag cache for token GitHub GETs.
-### `preview`
-Per-project preview origins: loopback proxy to the dev server.
 ### `providers`
 Coding-CLI provider registry + turn-end hook injection.
 ### `settings`
@@ -41,14 +37,10 @@ Per-project `orso.json` settings with defaults.
 Durable app prefs: setup dismissal, assistant/rail order.
 ### `shell`
 Login-shell PATH helpers for spawned agents.
-### `snapshot_build`
-Build one revision in a throwaway worktree to a static snapshot.
 ### `state`
 `AppState`: runtime registry + turn-end wiring. Wiring only — no new business rules here; add ports in `src/composition.rs`.
 ### `static_files (`static.rs`)`
 Embedded web build, template and integration assets (rust-embed).
-### `watch`
-Per-project fs watcher -> `fs.change` events.
 ### `main (bin)`
 CLI entry: `serve` / `ctl` / `init` / hidden `git-shim`. Parsing only; delegate to lib.
 ### `lib`

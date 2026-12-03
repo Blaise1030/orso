@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
-import { elementPrompt, type PickedElement } from "@/modules/preview/elementPicker";
+import { elementPrompt, type PickedElement } from "@/modules/preview";
 import { selectionPrompt } from "./references";
 
 /** Something another panel wants to put in front of the agent. `submit` sends it as a request

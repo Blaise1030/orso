@@ -20,9 +20,9 @@ use tokio::sync::Mutex;
 
 use crate::config::Config;
 use crate::error::ApiError;
+use crate::preview::snapshot_build::{self, BuildError};
+pub(crate) use crate::preview::snapshot_build::{link_node_modules, BuildGroup};
 use crate::preview::OriginServer;
-use crate::snapshot_build::{self, BuildError};
-pub(crate) use crate::snapshot_build::{link_node_modules, BuildGroup};
 
 /// How long one side's preview build may run.
 const BUILD_TIMEOUT: Duration = Duration::from_secs(90);

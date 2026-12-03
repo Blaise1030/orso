@@ -3,7 +3,7 @@ import { computed } from "vue";
 import { RouterView, useRoute } from "vue-router";
 import type { Project } from "@/core/types";
 import { projectTabFromRoute } from "@/router";
-import PreviewPanel from "@/modules/preview/PreviewPanel.vue";
+import { PreviewPanel } from "@/modules/preview";
 import ConflictView from "@/modules/changes/ConflictView.vue";
 import { useChangesStore } from "@/modules/changes/store";
 import { insetShellClass } from "@/lib/insetShell";

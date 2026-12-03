@@ -18,6 +18,16 @@
 //! Upgrade requests (Vite/Astro HMR WebSocket) are tunnelled at the byte level: the upgrade
 //! handshake is forwarded, and after the dev server answers `101` both connections are
 //! spliced together, so subprotocols, extensions and frames pass through exactly as sent.
+//!
+//! The module also owns what feeds those origins: `devserver` (supervising each project's
+//! `npm run dev`), `snapshot_build` (building one revision to static files), `watch` (the
+//! per-project file watcher) and `http` (the dev server routes, re-exported as
+//! `crate::http::devserver`).
+
+pub mod devserver;
+pub mod http;
+pub mod snapshot_build;
+pub mod watch;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;

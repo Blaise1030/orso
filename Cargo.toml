@@ -107,3 +107,19 @@ path = "tests/projects/project_init.rs"
 [[test]]
 name = "template_deploy"
 path = "tests/projects/template_deploy.rs"
+
+[[test]]
+name = "preview"
+path = "tests/preview/preview.rs"
+
+[[test]]
+name = "devserver"
+path = "tests/preview/devserver.rs"
+
+[[test]]
+name = "devserver_token"
+path = "tests/preview/devserver_token.rs"
+
+[[test]]
+name = "watch"
+path = "tests/preview/watch.rs"

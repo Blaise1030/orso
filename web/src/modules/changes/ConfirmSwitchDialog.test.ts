@@ -11,7 +11,7 @@ import ConfirmSwitchDialog from "./ConfirmSwitchDialog.vue";
 import { useChangesStore } from "./store";
 import { useChatStore } from "@/modules/chat";
 import { useFilesStore } from "@/modules/files";
-import { usePreviewStore } from "@/modules/preview/store";
+import { usePreviewStore } from "@/modules/preview";
 
 function setup(api: Record<string, unknown> = {}) {
   h.daemon = createFakeDaemon(api);

@@ -11,7 +11,6 @@ pub mod conflict_preview;
 pub mod content;
 pub mod ctl;
 pub mod design;
-pub mod devserver;
 pub mod domain;
 pub mod error;
 pub mod events;
@@ -25,6 +24,9 @@ pub mod http;
 pub mod infrastructure;
 pub mod interfaces;
 pub mod preview;
+// The dev server, snapshot builds and the watcher live with the preview module; these paths
+// stay for the tests and other callers.
+pub use preview::{devserver, snapshot_build, watch};
 pub mod projects;
 // `orso init` lives with the projects module; `orso::init` stays for the CLI and tests.
 pub use projects::init;
@@ -34,10 +36,8 @@ pub mod runtime;
 pub mod settings;
 pub mod setup_prefs;
 pub mod shell;
-pub mod snapshot_build;
 pub mod state;
 pub mod terminal;
-pub mod watch;
 // `static` is a keyword, so the file `static.rs` is exposed as `static_files`.
 #[path = "static.rs"]
 pub mod static_files;

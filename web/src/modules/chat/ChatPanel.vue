@@ -20,7 +20,7 @@ import { openAssistantSetup } from "@/modules/assistant/dialog";
 import NewChangeDialog from "@/modules/changes/NewChangeDialog.vue";
 import { useAgentProvidersStore } from "@/modules/chat/providers";
 import { useChangesStore } from "@/modules/changes/store";
-import { DEVICE_WIDTH, usePreviewStore } from "@/modules/preview/store";
+import { DEVICE_WIDTH, usePreviewStore } from "@/modules/preview";
 import { isMacDesktop } from "@/lib/desktop";
 import { projectTabFromRoute, type ProjectTab } from "@/router";
 import ChatComposer, { type ChatAttachment, type ChatReference } from "./ChatComposer.vue";

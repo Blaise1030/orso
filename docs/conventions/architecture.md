@@ -37,7 +37,7 @@ This layout is the target. Today:
 - Integration tests and e2e specs are flat in `tests/` and `e2e/specs/`.
 - No web module has an `index.ts` yet, so modules import each other's files directly.
 
-Moved so far: `review`, `design`, `terminal`, `chat`, `files`, `content`, `checkpoints`, `projects`.
+Moved so far: `review`, `design`, `terminal`, `chat`, `files`, `content`, `checkpoints`, `projects`, `preview`.
 
 Move one module per commit, without changing behaviour: the contract tests in `tests/` pass unchanged. That commit adds the module's `index.ts` and switches other modules to import from it. Once every module has moved, the web architecture test enforces rule 3. Until then, new code follows the target layout.
 

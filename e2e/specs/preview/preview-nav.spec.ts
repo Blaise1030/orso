@@ -1,4 +1,4 @@
-import { expect, test } from "../fixtures/orso";
+import { expect, test } from "../../fixtures/orso";
 
 test("preview back and forward move through the frame's history", async ({ page, orso }) => {
   const { origin, token, projectId } = orso;
