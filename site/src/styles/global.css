@@ -80,6 +80,7 @@
   --spacing-header: 3.25rem;
   --spacing-rise: 0.75rem;
   --spacing-handle: 0.5rem;
+  --spacing-grid: 2.5rem;
   --container-page: 80rem;
   --container-prose: 42rem;
   --container-measure: 38rem;
@@ -263,6 +264,16 @@
 }
 @utility frame-end {
   border-bottom: 1px solid var(--color-line);
+}
+
+/* A hairline square grid (--spacing-grid cells in --color-line), fading out toward the edges. */
+@utility bg-grid {
+  background-image:
+    linear-gradient(to right, var(--color-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--color-line) 1px, transparent 1px);
+  background-size: var(--spacing-grid) var(--spacing-grid);
+  background-position: center top;
+  mask-image: radial-gradient(ellipse at 50% 30%, black 40%, transparent 85%);
 }
 
 /* A quiet text link: hairline underline that darkens on hover. */

@@ -169,6 +169,7 @@ Buttons use `--radius-md` (0.5rem) and are compact, never pills. Product panels,
 | `--motion-stagger` | 45ms | Delay between hero words |
 | `--spacing-rise` | 0.75rem | Entrance travel |
 | `--spacing-handle` | 0.5rem | Side of the square handles on frame rules |
+| `--spacing-grid` | 2.5rem | Cell size of the `bg-grid` hairline grid behind the footer band |
 
 There is one orchestrated page-load moment: the hero headline arrives word by word with a short blur, followed by the lead, actions and product panel. Nothing fades in on scroll. Motion after load answers an action (a tab click, an FAQ opening, a page change), or follows the reader's scroll position in the task story's pinned shot; that is a scroll-linked swap, not a reveal. Under `prefers-reduced-motion: reduce` every animation, transition, view transition and smooth scroll is switched off.
 
@@ -184,7 +185,7 @@ There is one orchestrated page-load moment: the hero headline arrives word by wo
 - **FAQ**: one row split 2:3 — title and intro on the left, hairline accordion on the right (stacked below `md`) — with FAQPage JSON-LD.
 - **Blog**: one featured post with cover (or proof-sheet artwork) on the left and date · category, headline and excerpt on the right (stacked on small screens) — above a "Recent posts" bar with rounded category filters and a client-side search. Other posts are stacked hairline list rows (date, category, title, excerpt) — no bordered grid cells. A post is a single `max-w-measure` column: back link, meta, title, lead, cover or proof-sheet artwork, inline TOC when needed, then prose. Keep-reading below uses the same list rows.
 - **Help**: `HelpShell` — sticky left nav (search + collapsible categories) beside a `max-w-measure` article column inside `max-w-6xl`. Articles put "On this page" in a collapsible under the lead (same as blog posts). Overview and category pages use stacked hairline lists, not card grids. Prev/next at the foot of an article are plain text links.
-- **Footer**: two parts. First the closing CTA (`#cta` / `#get-orso`: title, body, download + GitHub, platforms) centred in an `Arch` inside a railed frame; this block is the page's bottom edge, `rounded-b-xl` with `shadow-soft`, lifted over what follows. Then a `bg-sand` band, `sticky bottom-0` so the page slides off it as you reach the end: wordmark on the left, a four-column link grid (Product, Resources, More, Legal) with uppercase `text-label` group names, and a huge `text-watermark` "Orso" in `text-mist` at the foot. On every page, not just home.
+- **Footer**: two parts. First the closing CTA (`#cta` / `#get-orso`: title, body, download + GitHub, platforms) centred in an `Arch` inside a railed frame; this block is the page's bottom edge, `rounded-b-xl` with `shadow-soft`, lifted over what follows. Then a `bg-sand` band with a `bg-grid` layer behind it (hairline `line` squares that fade out toward the edges, like a design canvas), `sticky bottom-0` so the page slides off it as you reach the end: wordmark on the left, a four-column link grid (Product, Resources, More, Legal) with uppercase `text-label` group names, and a huge `text-watermark` "Orso" in `text-mist` at the foot. On every page, not just home.
 
 ## Do's and Don'ts
 
