@@ -3,6 +3,10 @@
 //! Tokens are kept as an order-preserving JSON object so keys the editor does not know
 //! about survive a round trip. Saves follow the content-edit rules: an active change, the
 //! branch the editor opened, and the hash of the file it read.
+//!
+//! `http` holds the `/api/design` routes, re-exported as `crate::http::design`.
+
+pub mod http;
 
 use crate::content::catalog;
 use crate::content::lifecycle::{Journal, Undo};

@@ -5,7 +5,8 @@ pub mod chat;
 pub mod checkpoints;
 pub mod content;
 pub mod ctl;
-pub mod design;
+// Design routes live with their module (src/design/http.rs).
+pub use crate::design::http as design;
 pub mod devserver;
 pub mod error;
 pub mod events;

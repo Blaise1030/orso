@@ -31,7 +31,7 @@ import { usePreviewStore } from "@/modules/preview/store";
 import { useContentStore } from "@/modules/content/store";
 import { useAgentProvidersStore } from "@/modules/chat/providers";
 import { useChatStore } from "@/modules/chat/store";
-import { useDesignStore } from "@/modules/design/store";
+import { useDesignStore } from "@/modules/design";
 import { useSettingsStore } from "@/modules/settings/store";
 
 function setup(api: Record<string, unknown> = {}) {

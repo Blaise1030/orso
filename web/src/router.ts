@@ -7,7 +7,7 @@ import { firstTab } from "@/lib/tabOrder";
 // the file trees and every other panel at once. The shell and the home page stay in the app chunk.
 const CheckpointsPanel = () => import("@/modules/checkpoints/CheckpointsPanel.vue");
 const ContentPanel = () => import("@/modules/content/ContentPanel.vue");
-const DesignPanel = () => import("@/modules/design/DesignPanel.vue");
+import { DesignPanel } from "@/modules/design";
 const ChangesPage = () => import("@/modules/diff/ChangesPage.vue");
 const FilesPanel = () => import("@/modules/files/FilesPanel.vue");
 import { ReviewPanel } from "@/modules/review";

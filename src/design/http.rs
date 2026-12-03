@@ -1,5 +1,5 @@
-use super::query_or_badreq;
 use crate::design::{self, DesignDoc, SaveDesign};
+use crate::http::query_or_badreq;
 use crate::{error::ApiError, state::AppState};
 use axum::body::Bytes;
 use axum::extract::{rejection::QueryRejection, Query, State};

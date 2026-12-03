@@ -1,6 +1,6 @@
 # Rust daemon (`src/`)
 
-Single crate: lib (`lib.rs`) + bin (`main.rs`). Layer dirs: `domain/`, `application/`, `infrastructure/`, `interfaces/` — each has its own `AGENTS.md`. Subsystem and module dirs `http/ chat/ changes/ content/ review/ runtime/ terminal/` likewise. A module dir owns its logic, helpers and route handlers (`http.rs`); see `docs/conventions/architecture.md`.
+Single crate: lib (`lib.rs`) + bin (`main.rs`). Layer dirs: `domain/`, `application/`, `infrastructure/`, `interfaces/` — each has its own `AGENTS.md`. Subsystem and module dirs `http/ chat/ changes/ content/ design/ review/ runtime/ terminal/` likewise. A module dir owns its logic, helpers and route handlers (`http.rs`); see `docs/conventions/architecture.md`.
 
 ## Single-file modules
 ### `auth`
@@ -15,8 +15,6 @@ Composition root: wires adapters -> use-cases -> router. Only wiring place.
 Immutable built previews of the three sides of a conflict, one origin each.
 ### `ctl`
 `orso ctl`: agent-facing app state; posts hook token to `/api/ctl/*`, prints JSON.
-### `design`
-Project `DESIGN.md`: YAML tokens (order-preserving) + Markdown body.
 ### `devserver`
 Per-project `npm run dev` supervision, ports, readiness, preview tokens.
 ### `error`

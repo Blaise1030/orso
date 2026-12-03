@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 import { useFilesStore } from "@/modules/files/store";
 import { useContentStore } from "@/modules/content/store";
-import { useDesignStore } from "@/modules/design/store";
+import { useDesignStore } from "@/modules/design";
 import { useChangesStore } from "@/modules/changes/store";
 import { useSettingsStore } from "./store";
 
