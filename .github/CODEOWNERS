@@ -1,0 +1,130 @@
+# repo-conventions v2
+# Who reviews what in this repo. GitHub requests these owners on every PR that touches their paths,
+# and flight-dev reads this file to suggest reviewers. The last matching line wins, so the default
+# owner goes first and specific paths after it.
+#
+# Paths are grouped by the team that owns them end to end (docs/conventions/ownership.md).
+# This repo is owned by a user account, so GitHub teams can't be used yet: every group points at
+# @Blaise1030. To hand a group to a team, move the repo to an organisation and replace the handle
+# under that group's header with the team (e.g. @orso/editing).
+
+# Default owner (also owns every "Escalate to a human" path in REVIEW.md)
+*    @Blaise1030
+
+# ── Editing: content forms, schema, design tokens, files, the Astro integration ──
+/web/src/modules/content-schema/     @Blaise1030
+/packages/astro/                     @Blaise1030
+# content (moved to the module layout)
+/web/src/modules/content/            @Blaise1030
+/src/content/                        @Blaise1030
+/tests/content/                      @Blaise1030
+/e2e/specs/content/                  @Blaise1030
+# files (moved to the module layout)
+/web/src/modules/files/              @Blaise1030
+/src/files/                          @Blaise1030
+# design (moved to the module layout)
+/web/src/modules/design/             @Blaise1030
+/src/design/                         @Blaise1030
+/tests/design/                       @Blaise1030
+
+# ── Tasks & publishing: tasks (branches), checkpoints, get latest, conflicts, publish ──
+# git.rs is shared by most modules but stays with this team for now (not moved; see src/changes/AGENTS.md)
+/src/git.rs                          @Blaise1030
+# changes (moved to the module layout; the web diff/ folder merged into changes/)
+/web/src/modules/changes/            @Blaise1030
+/src/changes/                        @Blaise1030
+/tests/changes/                      @Blaise1030
+/e2e/specs/changes/                  @Blaise1030
+# checkpoints (moved to the module layout)
+/web/src/modules/checkpoints/        @Blaise1030
+/src/checkpoints/                    @Blaise1030
+/tests/checkpoints/                  @Blaise1030
+
+# ── Review & collaboration: review inbox, approve / send back, screenshots, share preview, GitHub ──
+# review (moved to the module layout)
+/web/src/modules/review/             @Blaise1030
+/src/review/                         @Blaise1030
+/e2e/specs/review/                   @Blaise1030
+# github (moved to the module layout)
+/web/src/modules/github/             @Blaise1030
+/src/github/                         @Blaise1030
+/tests/github/                       @Blaise1030
+
+# ── Assistant: chat, providers, agent installs, terminal ──
+# assistant (moved to the module layout: runtime/ and providers.rs)
+/web/src/modules/assistant/          @Blaise1030
+/src/assistant/                      @Blaise1030
+# chat (moved to the module layout)
+/web/src/modules/chat/               @Blaise1030
+/src/chat/                           @Blaise1030
+/tests/chat/                         @Blaise1030
+/e2e/specs/chat/                     @Blaise1030
+# terminal (moved to the module layout)
+/src/terminal/                       @Blaise1030
+
+# ── Sites & onboarding: projects home, new site, dev server, preview, setup, settings ──
+/templates/astro-starter/            @Blaise1030
+# settings (moved to the module layout); src/setup_prefs.rs is a Platform file (settings and terminal use it)
+/web/src/modules/settings/           @Blaise1030
+/src/settings/                       @Blaise1030
+/tests/settings/                     @Blaise1030
+# preview (moved to the module layout)
+/web/src/modules/preview/            @Blaise1030
+/src/preview/                        @Blaise1030
+/tests/preview/                      @Blaise1030
+/e2e/specs/preview/                  @Blaise1030
+# projects (moved to the module layout)
+/web/src/modules/projects/           @Blaise1030
+/src/projects/                       @Blaise1030
+/tests/projects/                     @Blaise1030
+
+# ── Growth & docs: homepage, help centre, blog ──
+/site/                               @Blaise1030
+# The bridge inside site/ and the starter belongs to Editing (after the two folders above).
+/site/integrations/orso/             @Blaise1030
+/templates/astro-starter/integrations/orso/  @Blaise1030
+
+# ── Platform: layers, wiring, security, desktop app, CI and release ──
+# Listed last so shared seams stay with Platform even inside a feature team's folder.
+/web/src/app/                        @Blaise1030
+/web/src/core/                       @Blaise1030
+/web/src/components/                 @Blaise1030
+/web/src/ui/                         @Blaise1030
+/web/src/lib/                        @Blaise1030
+/web/src/test/                       @Blaise1030
+/web/src/domain/                     @Blaise1030
+/web/src/application/                @Blaise1030
+/web/src/infrastructure/             @Blaise1030
+/web/src/architecture.test.ts        @Blaise1030
+/src/domain/                         @Blaise1030
+/src/application/                    @Blaise1030
+/src/infrastructure/                 @Blaise1030
+/src/interfaces/                     @Blaise1030
+/src/http/mod.rs                     @Blaise1030
+/src/http/error.rs                   @Blaise1030
+/src/http/events.rs                  @Blaise1030
+/src/http/health.rs                  @Blaise1030
+/src/http/ctl.rs                     @Blaise1030
+/src/auth.rs                         @Blaise1030
+/src/git_shim.rs                     @Blaise1030
+/src/shell.rs                        @Blaise1030
+/src/composition.rs                  @Blaise1030
+/src/config.rs                       @Blaise1030
+/src/setup_prefs.rs                  @Blaise1030
+/src/state.rs                        @Blaise1030
+/src/error.rs                        @Blaise1030
+/src/events.rs                       @Blaise1030
+/src/static.rs                       @Blaise1030
+/src/ctl.rs                          @Blaise1030
+/src/main.rs                         @Blaise1030
+/src/lib.rs                          @Blaise1030
+/src-tauri/                          @Blaise1030
+/.github/                            @Blaise1030
+/e2e/fixtures/                       @Blaise1030
+/e2e/specs/smoke.spec.ts             @Blaise1030
+/tests/common/                       @Blaise1030
+/tests/architecture.rs               @Blaise1030
+/tests/health.rs                     @Blaise1030
+/tests/git_shim.rs                   @Blaise1030
+/tests/static.rs                     @Blaise1030
+/tests/ctl.rs                        @Blaise1030

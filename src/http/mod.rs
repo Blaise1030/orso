@@ -1,23 +1,35 @@
 //! HTTP layer: router, middleware wiring.
 
-pub mod changes;
-pub mod chat;
-pub mod checkpoints;
-pub mod content;
+// Changes routes live with their module (src/changes/http.rs).
+pub use crate::changes::http as changes;
+// Chat routes live with their module (src/chat/http.rs).
+pub use crate::chat::http as chat;
+// Checkpoints routes live with their module (src/checkpoints/http.rs).
+pub use crate::checkpoints::http as checkpoints;
+// Content routes live with their module (src/content/http/).
+pub use crate::content::http as content;
 pub mod ctl;
-pub mod design;
-pub mod devserver;
+// Design routes live with their module (src/design/http.rs).
+pub use crate::design::http as design;
+// Devserver routes live with their module (src/preview/http.rs).
+pub use crate::preview::http as devserver;
 pub mod error;
 pub mod events;
-pub mod files;
-pub mod github;
+// Files routes live with their module (src/files/http.rs).
+pub use crate::files::http as files;
+// Github routes live with their module (src/github/http.rs).
+pub use crate::github::http as github;
 pub mod health;
-pub mod history;
-pub mod projects;
-pub mod reviews;
-pub mod settings;
-pub mod setup;
-pub mod terminal;
+pub use crate::content::http::history;
+// Projects routes live with their module (src/projects/http.rs).
+pub use crate::projects::http as projects;
+// Review routes live with their module (src/review/http.rs).
+pub use crate::review::http as reviews;
+// Settings and setup routes live with their module (src/settings/http/).
+pub use crate::settings::http as settings;
+pub use crate::settings::http::setup;
+// Terminal routes live with their module (src/terminal/http.rs).
+pub use crate::terminal::http as terminal;
 
 use std::path::PathBuf;
 
@@ -73,6 +85,10 @@ pub fn router(state: AppState) -> Router {
             "/api/setup/rail-order",
             get(setup::rail_order).put(setup::save_rail_order),
         )
+        .route(
+            "/api/setup/tours",
+            get(setup::tours_seen).post(setup::mark_tour_seen),
+        )
         .route("/api/setup/runtimes", get(setup::runtimes))
         .route("/api/setup/runtimes/{id}/download", post(setup::download))
         .route("/api/setup/runtimes/{id}/cancel", post(setup::cancel))
@@ -124,7 +140,7 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/api/projects/{id}/reviews/{n}/comments",
             post(reviews::comment).layer(DefaultBodyLimit::max(
-                crate::review_shots::MAX_COMMENT_BODY_BYTES,
+                crate::review::shots::MAX_COMMENT_BODY_BYTES,
             )),
         )
         .route(
@@ -134,7 +150,7 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/api/projects/{id}/reviews/{n}/review-with-shots",
             post(reviews::review_with_shots)
-                .layer(DefaultBodyLimit::max(crate::review_shots::MAX_BODY_BYTES)),
+                .layer(DefaultBodyLimit::max(crate::review::shots::MAX_BODY_BYTES)),
         )
         .route(
             "/api/projects/{id}/devserver/restart",

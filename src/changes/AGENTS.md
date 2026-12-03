@@ -1,6 +1,8 @@
-# Infrastructure/domain — change branches
+# Module — changes
 
-Owns conflict sessions (`conflict_sessions.rs`), conflict logic (`conflicts.rs`) and agent-assisted sync (`sync_chat.rs`); branch model in parent `src/changes.rs`. Never mutate a branch on conflict-preview paths.
+Owns change branches end to end on the daemon side: the branch model (`mod.rs`), conflict sessions (`conflict_sessions.rs`), conflict logic (`conflicts.rs`), built conflict previews (`conflict_preview.rs`), agent-assisted sync (`sync_chat.rs`, reviewed by Assistant) and `http.rs`, the `/api/changes/*` routes (`src/http/mod.rs` wires them as `http::changes`). Never mutate a branch on conflict-preview paths.
+
+`src/git.rs` stays a Platform file: checkpoints, content, design, review, projects and settings use it too. `lib.rs` re-exports `conflict_preview` as `orso::conflict_preview` for the tests. The web side is `web/src/modules/changes/` (the old `diff/` folder merged into it), the integration tests are in `tests/changes/` and the e2e specs in `e2e/specs/changes/`.
 
 ## Autonomous workflow
 1. Read this file, the module's `mod.rs` (or the file named below), and its tests first.
@@ -10,7 +12,7 @@ Owns conflict sessions (`conflict_sessions.rs`), conflict logic (`conflicts.rs`)
 
 ## Verify
 ```sh
-cargo test --lib            # unit tests
+cargo test --lib changes        # this module's unit tests
+cargo test --test changes       # or any tests/changes/<name>.rs
 cargo test --test architecture
 ```
-Run the integration test file that names this area (e.g. `cargo test --test changes`) before claiming done.

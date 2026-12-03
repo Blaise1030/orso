@@ -5,11 +5,11 @@ category: review-publish
 order: 4
 ---
 
-When other people publish to the same site, your change can fall behind `main`. **Get latest** brings their published work into your change.
+When other people publish to the same site, your task can fall behind `main`. **Get latest** brings their published work into your task.
 
 ## Get latest
 
-Choose **Get latest**. orso pulls in everything published to `main` since you started your change. Most of the time this happens without any questions.
+Choose **Get latest**. orso pulls in everything published to `main` since you started your task. Most of the time this happens without any questions.
 
 Do this before you [share a preview](/help/share-a-preview/), and before you [publish](/help/publish-your-changes/), so you are testing your change against the current site.
 
@@ -24,5 +24,5 @@ After the conflict is resolved, check the preview, then carry on.
 
 ## Avoiding conflicts
 
-- Keep changes small and publish them often.
+- Keep tasks small and publish them often.
 - Let teammates know when you are reworking a page that others edit too.

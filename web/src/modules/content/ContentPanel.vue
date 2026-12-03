@@ -15,11 +15,13 @@ import USplitter from "@nuxt/ui/components/Splitter.vue";
 import UTable from "@nuxt/ui/components/Table.vue";
 import UTabs from "@nuxt/ui/components/Tabs.vue";
 import { contentPath } from "@/router";
-import { useProjectsStore } from "@/modules/projects/store";
-import { openInPreview } from "./openInPreview";
+import { useProjectsStore } from "@/modules/projects";
+import { previewHref } from "@/core/previewOrigin";
+import { BrowserFrame } from "@/components/ui/browser-frame";
+import { TooltipProvider } from "reka-ui";
+import { readPref, writePref } from "@orso/utils";
 import { useDaemon } from "@/core/daemon";
-import NewChangeDialog from "@/modules/changes/NewChangeDialog.vue";
-import { useChangesStore } from "@/modules/changes/store";
+import { NewChangeDialog, useChangesStore } from "@/modules/changes";
 import type { Change, ContentCollection, ContentNavNode } from "@/core/types";
 import EntryList from "./EntryList.vue";
 import ContentNavNodes from "./ContentNavNodes.vue";
@@ -36,7 +38,7 @@ import { entryAssetPath } from "./markdown";
 import { useContentStore } from "./store";
 import { IMAGE_REGISTRY } from "./ImageDialog.vue";
 import { REFERENCE_ENTRIES } from "./references";
-import { useAgentOutboxStore } from "@/modules/chat/outbox";
+import { useAgentOutboxStore } from "@/modules/chat";
 import { askAgentToSetupToolkit } from "./agentRequests";
 // Tiptap and CodeMirror load with the first Markdown/MDX entry, not with the app shell.
 const MarkdownBodyEditor = defineAsyncComponent(() => import("./MarkdownBodyEditor.vue"));
@@ -86,18 +88,42 @@ const canOpenInPreview = computed(() => {
   const c = openEntryCollection.value;
   return !!store.entry && c?.hasPreviewPath === true && previewReady.value;
 });
-function previewEntry() {
-  const e = store.entry;
-  if (!e || !canOpenInPreview.value) return;
-  void openInPreview({
-    projectId: props.projectId,
-    collection: e.collection,
-    id: e.id,
-    resolve: daemon.api.resolveContentPreviewPath,
-    access: daemon.api.previewAccess,
-    daemonOrigin: daemon.config.value.origin,
-  });
-}
+/**
+ * Split preview: the entry's page on the live preview beside the editor. The preview's dev
+ * server reloads the page when a save lands, so the frame follows saved edits on its own.
+ */
+const SPLIT_KEY = "orso.content.splitPreview";
+const splitPreview = ref(readPref(SPLIT_KEY) === "1");
+watch(splitPreview, on => writePref(SPLIT_KEY, on ? "1" : null));
+/** The preview's origin (framed as a browser), and the entry's page on it. */
+const splitBase = ref<string | null>(null);
+const splitPath = ref<string | null>(null);
+const splitError = ref<string | null>(null);
+const splitFrame = ref<{ open: (path: string) => void } | null>(null);
+watch(
+  () => [splitPreview.value, canOpenInPreview.value, store.entry?.collection, store.entry?.id] as const,
+  async ([on, ready, collection, id]) => {
+    splitError.value = null;
+    if (!on || !ready || !collection || !id) { splitPath.value = null; return; }
+    try {
+      const [{ path }, access] = await Promise.all([
+        daemon.api.resolveContentPreviewPath(props.projectId, collection, id),
+        daemon.api.previewAccess(props.projectId),
+      ]);
+      if (store.entry?.collection !== collection || store.entry?.id !== id) return;
+      // No token in the frame's address: the Preview tab (always loaded) already holds the cookie.
+      splitBase.value = previewHref(access, daemon.config.value.origin, "/");
+      splitPath.value = path;
+    } catch (e) {
+      splitPath.value = null;
+      splitError.value = e instanceof Error ? e.message : "Couldn't open the preview.";
+    }
+  },
+  { immediate: true },
+);
+/** Open the entry's page in the frame whenever the entry (or the frame) changes. */
+watch([splitFrame, splitPath], ([frame, path]) => { if (frame && path) frame.open(path); });
+
 const lifecycleOpen = computed({
   // Hidden while waiting for Create Change so the form's prompt is reachable.
   get: () => !!store.lifecycle && !store.needsChange,
@@ -141,7 +167,14 @@ function toggleSidebar() {
   const panel = splitter.value?.panelsRef[0];
   if (sidebarOpen.value) panel?.collapse?.(); else panel?.expand?.();
 }
-const panels = computed<SplitterItem[]>(() => (editing.value ? [EDITOR_PANEL] : [COLLECTIONS_PANEL, EDITOR_PANEL]));
+/** Split preview: the entry's page, full height beside the editor, with the same drag handle. */
+const PREVIEW_PANEL: SplitterItem = { id: "content-split-preview", slot: "split-preview", order: 3, defaultSize: 45, minSize: 25 };
+const showSplit = computed(() => splitPreview.value && !!store.entry && openEntryCollection.value?.hasPreviewPath === true);
+const panels = computed<SplitterItem[]>(() => [
+  ...(editing.value ? [] : [COLLECTIONS_PANEL]),
+  EDITOR_PANEL,
+  ...(showSplit.value ? [PREVIEW_PANEL] : []),
+]);
 function panelToggled(index: number, open: boolean) { if (!editing.value && index === 0) sidebarOpen.value = open; }
 /** JSON, TOML, datagrid, and list files edit structured fields in the page. Code and raw edit the whole file. */
 const listing = computed(() => !!openEntryCollection.value?.list || store.entry?.kind === "datagrid");
@@ -473,14 +506,16 @@ function askAI(text: string) {
               v-if="openEntryCollection?.hasPreviewPath === true"
               type="button"
               color="neutral"
-              variant="outline"
+              :variant="splitPreview ? 'soft' : 'ghost'"
               size="sm"
-              icon="i-hugeicons-link-square-02"
-              label="Open preview"
-              data-testid="content-open-preview"
-              :title="previewReady ? 'Open in new tab' : 'Start the preview to open this entry'"
-              :disabled="!previewReady || !store.entry"
-              @click="previewEntry"
+              square
+              icon="i-hugeicons-layout-2-column"
+              class="text-muted"
+              :aria-label="splitPreview ? 'Hide preview' : 'Show preview beside the editor'"
+              :title="splitPreview ? 'Hide preview' : 'Show preview beside the editor'"
+              :aria-pressed="splitPreview"
+              data-testid="content-split-preview"
+              @click="splitPreview = !splitPreview"
             />
             <UButton v-if="canRemove" type="button" color="neutral" variant="ghost" size="sm" square icon="i-hugeicons-delete-02" class="text-muted hover:text-error hover:bg-error/10" aria-label="Delete" data-testid="content-delete" :disabled="store.dirty" :title="store.dirty ? 'Save or discard your changes first' : 'Delete'" @click="store.startLifecycle()" />
             <UButton v-if="hasFieldsPanel" type="button" color="neutral" variant="ghost" size="sm" square icon="i-hugeicons-sidebar-right" class="text-muted" :aria-label="fieldsOpen ? 'Hide fields' : 'Show fields'" :title="fieldsOpen ? 'Hide fields' : 'Show fields'" :aria-pressed="fieldsOpen" data-testid="content-toggle-fields" @click="fieldsOpen = !fieldsOpen" />
@@ -655,6 +690,23 @@ function askAI(text: string) {
       </UModal>
       <NewChangeDialog v-model:open="showNewChange" :project-id="props.projectId" :heading="store.needsChange ? 'Create a task to save' : undefined" :notice="store.needsChange ? 'You\'re on the live site, which can\'t be edited directly. Your edits are kept and saved on the new task.' : undefined" @created="resume" />
       </div>
+      </template>
+      <template #split-preview>
+        <!-- The entry's page on the live preview, in the review page's browser frame (fits the width). -->
+        <aside class="bg-sidebar border-default flex h-full min-h-0 w-full flex-col border-l p-1.5 pt-0" data-testid="content-split-pane">
+          <TooltipProvider v-if="splitPath && splitBase" :delay-duration="300">
+          <BrowserFrame
+            ref="splitFrame"
+            :key="`${projectId}:${splitBase}`"
+            :frames="[{ key: 'preview', label: 'Preview', url: splitBase }]"
+            class="min-h-0 flex-1"
+            data-testid="content-split-frame"
+          />
+          </TooltipProvider>
+          <div v-else class="text-muted flex h-full items-center justify-center p-6 text-center text-sm" role="status">
+            {{ splitError ?? (previewReady ? "Loading preview…" : "Start the preview to see this entry here.") }}
+          </div>
+        </aside>
       </template>
     </USplitter>
   </div>

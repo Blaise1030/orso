@@ -1,0 +1,37 @@
+---
+import UIcon from "@nuxt/ui/components/Icon.vue";
+import AppShot from "../vue/AppShot.vue";
+import { getI18n } from "../../i18n";
+import { landingShot } from "../../lib/landingShots";
+
+const { t } = getI18n(Astro.url);
+
+const points = [
+  { key: "git", icon: "i-hugeicons-git-branch" },
+  { key: "diff", icon: "i-hugeicons-git-compare" },
+  { key: "agents", icon: "i-hugeicons-ai-magic" },
+];
+const shot = await landingShot("changes-diff");
+---
+
+<section class="pt-section" id="repo-cms" aria-labelledby="repo-cms-title">
+  <div class="page">
+    <h2 id="repo-cms-title" class="w-full text-title tracking-display text-ink md:max-w-3/4">
+      {t("home.repoCms.title")}
+    </h2>
+
+    <ul class="mt-10 grid list-none gap-8 p-0 md:mt-12 md:grid-cols-3">
+      {points.map((point) => (
+        <li class="min-w-0">
+          <UIcon name={point.icon} class="size-6 text-ink" aria-hidden="true" />
+          <h3 class="mt-4 text-body font-medium text-ink">{t(`home.repoCms.points.${point.key}.title`)}</h3>
+          <p class="mt-2 text-small text-muted">{t(`home.repoCms.points.${point.key}.body`)}</p>
+        </li>
+      ))}
+    </ul>
+
+    <figure class="m-0 mt-12 min-w-0">
+      <AppShot shot={shot} alt={t("home.repoCms.shotAlt")} sizes="(min-width: 64rem) 64rem, 100vw" />
+    </figure>
+  </div>
+</section>

@@ -44,8 +44,7 @@ const toastMock = vi.hoisted(() => ({
 vi.mock("@/lib/toast", () => ({ toast: toastMock }));
 
 import SetupCheck from "./SetupCheck.vue";
-import { useAssistantStore } from "@/modules/assistant/store";
-import { PROVIDER_NAMES } from "@/modules/assistant/rows";
+import { useAssistantStore, PROVIDER_NAMES } from "@/modules/assistant";
 
 const runtime = (over: Partial<RuntimeStatus> = {}): RuntimeStatus => ({
   phase: "ready",

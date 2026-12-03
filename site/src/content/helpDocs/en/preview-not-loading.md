@@ -7,9 +7,9 @@ order: 4
 
 ## The preview never loads
 
-- **Install failed.** When you open a project, orso installs the site's dependencies first. If the install fails, the preview can't start. Check the message orso shows, and make sure `orso.json` ([Configure orso.json](/help/configure-orso-json/)) uses the right install command if you use pnpm or yarn.
+- **Install failed.** When you open a project, orso installs the site's dependencies first. If the install fails, the preview can't start. Check the message orso shows, and make sure `orso.yml` ([Configure orso.yml](/help/configure-orso-yml/)) uses the right install command if you use pnpm or yarn.
 - **No `dev` script.** The site's `package.json` needs a `dev` script that runs `astro dev`.
-- **The site isn't at the repo root.** Set `root` in `orso.json` to the folder that holds `astro.config.*`.
+- **The site isn't at the repo root.** Set `root` in `orso.yml` to the folder that holds `astro.config.*`.
 
 ## The page loads without styles, or links go to the wrong place
 

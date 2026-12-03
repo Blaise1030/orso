@@ -7,9 +7,8 @@ import { computed, onMounted, ref, watch } from "vue";
 import UBadge from "@nuxt/ui/components/Badge.vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
-import GhGuide from "@/modules/github/GhGuide.vue";
+import { GhGuide, useGithubStore } from "@/modules/github";
 import { toast } from "@/lib/toast";
-import { useGithubStore } from "@/modules/github/store";
 import SettingsRow from "./SettingsRow.vue";
 import SettingsSection from "./SettingsSection.vue";
 

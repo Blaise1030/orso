@@ -1,6 +1,11 @@
-# Infrastructure — content collections
+# Module — content
 
 Owns catalog, lifecycle, mutation, images and the `/__orso` integration endpoint for Astro collections. Saves go through checkpoints; respect `MAX_SAVE_BYTES` and stale-content reasons.
+
+- `http/mod.rs`: the `/api/content/*` routes. `src/http/mod.rs` wires them as `http::content`.
+- `http/history.rs`: the content history routes, wired as `http::history`.
+
+The web side is `web/src/modules/content/`, the integration tests are in `tests/content/` and the e2e spec in `e2e/specs/content/`.
 
 ## Autonomous workflow
 1. Read this file, the module's `mod.rs` (or the file named below), and its tests first.
@@ -10,7 +15,7 @@ Owns catalog, lifecycle, mutation, images and the `/__orso` integration endpoint
 
 ## Verify
 ```sh
-cargo test --lib            # unit tests
+cargo test --lib content             # this module's unit tests
+cargo test --test content_endpoint   # or any tests/content/<name>.rs
 cargo test --test architecture
 ```
-Run the integration test file that names this area (e.g. `cargo test --test changes`) before claiming done.

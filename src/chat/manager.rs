@@ -435,7 +435,7 @@ impl ChatManager {
         };
 
         // Cursor has no system-prompt flag; the guide lives in a git-excluded project rule.
-        if let Err(e) = crate::providers::write_cursor_rule(cwd) {
+        if let Err(e) = crate::assistant::providers::write_cursor_rule(cwd) {
             eprintln!("orso: cursor rule unavailable for {project_id} ({e})");
         }
 

@@ -52,7 +52,6 @@
     "thanksDescription": "Your download should start in a moment.",
     "macSteps": "Open the DMG and drag Orso to Applications. Orso isn't notarized by Apple yet, so macOS blocks it the first time: open System Settings → Privacy & Security and click Open Anyway, or run this once:",
     "macCost": "Notarizing costs $99 a year. If Orso is useful to you, a coffee helps cover it.",
-    "otherNote": "Orso is free and built in my spare time. If it's useful to you, a coffee helps keep it going.",
     "coffee": "Buy me a coffee",
     "later": "Maybe later"
   },
@@ -68,10 +67,10 @@
   "home": {
     "hero": {
       "headline": "Your repository is already a CMS.",
-      "body": "Give marketers and writers an editor for the Markdown you already have. Every change is a pull request you review. Nothing goes live until you Publish. Developers keep the repo, the history and the deploy; the rest of the team gets drafts, previews and a Publish button.",
-      "secondary": "See what it does",
-      "note": "Free and open source. Runs on your machine. Content stays in your repo.",
-      "shotAlt": "Orso previewing a blog post on the draft site, with the agent panel open beside it."
+      "body": "Orso is a Mac app that lets your content team edit the site in your repo, with forms, a live preview and their own AI agent. Every edit is a pull request you review. Nothing goes live until someone clicks Publish.",
+      "secondary": "See how it works",
+      "note": "Free, open-source Mac app. Content stays in your repo.",
+      "shotAlt": "Orso with a blog post open in the editor, the live preview beside it and the assistant open."
     },
     "logos": {
       "label": "Works with your stack",
@@ -81,39 +80,55 @@
       "agents": "Agents",
       "comingSoon": "Coming soon"
     },
-    "setup": {
-      "title": "Cost and setup",
-      "body": "Orso is free and open source. Connect your own AI coding agent and use your existing account and plan. You pay the agent provider directly; Orso adds no AI usage charges.",
-      "detail": "Install on your machine, open a repo, and your Markdown collections show up. There is nothing to migrate and no content database to leave behind. Teammates get drafts, previews and Publish; developers keep the same Git history and deploy path."
+    "taskStory": {
+      "title": "From request to live page, without you writing a line.",
+      "steps": {
+        "start": {
+          "title": "Start a task",
+          "body": "The live site can't be edited directly. A writer clicks New task, gives it a title, and every save after that goes on its own branch.",
+          "shotAlt": "The Orso New task dialog with the title \"New post: Launch week\" typed in."
+        },
+        "edit": {
+          "title": "Edit, or ask the agent",
+          "body": "Forms and rich text for posts and pages. For anything a form can't do, such as a new section or a layout change, they ask their own agent in plain English and watch the preview update.",
+          "shotAlt": "The Orso editor beside a live preview, with an agent chat asking for a new section on the \"Launch week\" post."
+        },
+        "review": {
+          "title": "You review it",
+          "body": "The task lands in your Reviews inbox. Check the preview and What changed, then Approve or Send back with notes, the same as any pull request, because it is one.",
+          "shotAlt": "The Orso Reviews inbox showing the \"Launch week\" task with its preview, What changed, and Approve and Send back buttons."
+        },
+        "publish": {
+          "title": "Publish",
+          "body": "Once it's approved, Publish merges to main and your existing deploy puts it live. Branch protection still applies.",
+          "shotAlt": "The Orso Publish control for the approved \"Launch week\" task, ready to merge to main."
+        }
+      }
     },
-    "proof": {
-      "eyebrow": "Delete the CMS. Keep the editors.",
-      "quote": "“With AI and coding agents, the cost of an abstraction has never been higher.”",
-      "source": "Coding Agents & Complexity Budgets",
-      "noteTitle": "A note from the maker",
-      "note": "That move works when everyone editing the site already works like a developer. Most marketing teams don't. Orso gives them forms, drafts and a Publish button — while the content stays in your repo. If it isn't simple enough for my own non-technical teammates, it isn't done."
+    "setup": {
+      "title": "Set it up in an afternoon",
+      "steps": {
+        "download": {
+          "title": "Download the Mac app.",
+          "body": "Free and open source."
+        },
+        "open": {
+          "title": "Open your repo.",
+          "body": "Sign in with GitHub, pick the repo, and Orso starts the preview."
+        },
+        "skill": {
+          "title": "Run the setup skill.",
+          "body": "It adds the integration and orso.yml on a branch you review. Starting from scratch instead? Use the built-in Astro template."
+        }
+      },
+      "requirements": "macOS 11 or later · Astro 7 · a GitHub repo",
+      "requirementsLink": "Is my site compatible?"
     },
     "faq": {
       "title": "Questions, answered.",
       "intro": "Anything else, write to the team. A person replies, not a ticket bot. The {link} has step-by-step guides.",
       "introLink": "help centre",
       "items": {
-        "who": {
-          "question": "Who is Project Orso for?",
-          "answer": "Teams where developers own the repo but marketers, writers and founders own the words. It gives the second group the tools the first already uses — drafts, previews, reviews and a coding agent — without asking them to learn any of it."
-        },
-        "git": {
-          "question": "Does my team need to know Git or code?",
-          "answer": "No. Copy, posts and help articles have forms, and anything bigger can go to the agent in plain English. They see drafts, previews and a Publish button, never branches or commits."
-        },
-        "github": {
-          "question": "Does everyone need a GitHub account?",
-          "answer": "Yes, and that's the only GitHub they'll touch. Access is your GitHub team, so there's no second login to manage and no separate list of who can publish."
-        },
-        "migrate": {
-          "question": "Do I have to migrate my content?",
-          "answer": "No. Orso reads the Markdown already in your repo. Open the repo and your posts and docs show up as collections."
-        },
         "sites": {
           "question": "Which sites does it work with, and what does it add to my repo?",
           "answer": "Astro 7 sites with a main branch. New sites start from Orso's template. For an existing site, Orso adds a small integration and loads your collections through it. A setup skill makes those changes on a branch for you to review."
@@ -122,17 +137,17 @@
           "question": "Who decides what goes live?",
           "answer": "You do, through GitHub. Every change is a pull request into main, and Publish merges it once it's approved. Turn on branch protection and nothing merges without a review."
         },
-        "cms": {
-          "question": "How is this different from a hosted or Git-based CMS?",
-          "answer": "A hosted CMS keeps your content in its own database. A Git-based CMS keeps it in your repo and gives editors forms for the fields you configure. Orso also keeps it in your repo, then adds live previews of the real site, pull-request review and a coding agent for changes a form can't make."
-        },
         "break": {
           "question": "Can someone break the live site?",
-          "answer": "Not by accident. Every change lands in a draft with its own preview, nothing goes live until someone hits Publish, and every save is a checkpoint you can roll back in one click."
+          "answer": "Not by accident. Every edit lands on a task with its own preview, a teammate approves it, nothing goes live until someone hits Publish, and every save is a checkpoint you can roll back in one click."
         },
         "agent": {
           "question": "Which AI agent do I need?",
           "answer": "Claude, Cursor, Codex or OpenCode. If your team already pays for one of the first three, that's everything Orso needs. OpenCode runs free models and needs no account."
+        },
+        "requirements": {
+          "question": "What does my team need to run it?",
+          "answer": "A Mac with macOS 11 or later, a GitHub account with access to the repo, and an agent seat you already pay for (or OpenCode, which is free). Orso is a desktop app: there is nothing to host and no server to run. Windows and Linux aren't supported yet."
         },
         "free": {
           "question": "How is this free?",
@@ -145,94 +160,56 @@
       }
     },
     "cta": {
-      "title": "Ready for your team to run the site?",
-      "body": "Install Orso once and connect the repo. After that, your team edits with drafts, previews and Publish.",
+      "title": "Give your content team the site. Keep the pull requests.",
+      "body": "Install the Mac app once and connect the repo. After that, your team edits with tasks, previews, reviews and Publish.",
       "github": "View on GitHub",
-      "platforms": "macOS and Linux."
+      "platforms": "For macOS 11 or later, on Apple Silicon and Intel."
     },
-    "howItWorks": {
-      "title": "How it works",
-      "body": "Give teammates a GitHub account, access to the repo, and an agent seat you already subscribe to. They edit real pages and write content in real Markdown — the same proven workflow developers have used forever. Publish is still a human decision.",
-      "steps": {
-        "edit": {
-          "title": "Edit the Markdown in your repo",
-          "body": "Forms and rich text for the posts, pages and docs already in your repo. Editors never have to open a code editor for day-to-day copy.",
-          "editor": {
-            "demoTitle": "A fresh start for our website",
-            "demoBody": [
-              "We're rebuilding the marketing site around the content we already keep in Git — posts, pages and docs in Markdown.",
-              "Editors get forms and a live preview. Every save is a commit on a draft branch, and nothing goes live until someone clicks Publish."
-            ]
-          }
+    "repoCms": {
+      "title": "GitHub is the CMS. Agents are the editors.",
+      "points": {
+        "git": {
+          "title": "Agents already speak Git.",
+          "body": "Content is Markdown and code in a repo, which is the format coding agents are built to edit. No CMS API, no plugin, no export."
         },
-        "preview": {
-          "title": "Ask the agent — pages update directly",
-          "body": "Describe a change in plain English. The agent edits the Markdown while you watch the real page update in the preview — desktop or phone.",
-          "frame": {
-            "desktopLabel": "Desktop",
-            "mobileLabel": "Mobile",
-            "headline": "Your repository is already a CMS.",
-            "chatUser": "Tighten the hero and add a how-it-works grid",
-            "chatStatus": "Worked through 3 steps",
-            "chatReply": "Updated the landing draft — check the preview.",
-            "chatPrompt": "Ask your assistant to change your site"
-          }
+        "diff": {
+          "title": "Every edit is a diff.",
+          "body": "Whether a person or an agent made it, you review it in a pull request, with a preview deploy, checks and history. A bad change is one revert away."
+        },
+        "agents": {
+          "title": "More agents, more opportunity.",
+          "body": "Writers bring the agent they already pay for, and the same repo works with whatever agent comes next. Anything that can open a pull request can edit your site."
+        }
+      },
+      "shotAlt": "The Orso Changes view showing a diff of the edited page, ready to review as a pull request."
+    },
+    "keep": {
+      "title": "What you keep",
+      "items": {
+        "repo": {
+          "title": "Your repo.",
+          "body": "Content stays as Markdown in Git. There's nothing to migrate."
+        },
+        "deploy": {
+          "title": "Your deploy.",
+          "body": "Cloudflare, Netlify or anything else that builds from main."
+        },
+        "rules": {
+          "title": "Your rules.",
+          "body": "Branch protection, required reviews and CODEOWNERS all apply to Orso's pull requests."
         },
         "agent": {
-          "title": "Keep editing beside the preview",
-          "body": "The chat stays open next to the live draft. Point at a section, ask for another pass, and the page updates again before anyone Publishes.",
-          "composer": {
-            "userMessage": "Add an FAQ section to the pricing page",
-            "assistantMessage": "Added an FAQ section on the pricing draft — review the preview, then Publish when you are ready.",
-            "statusMessage": "Editing pricing.md and opening a draft preview.",
-            "prompt": "Ask your assistant to change your site",
-            "placeholder": "Ask your assistant to change your site",
-            "previewContext": "Preview · /pricing",
-            "viewport": "Desktop",
-            "elementLabel": "section#pricing",
-            "stepsWorking": "Worked through 1 step",
-            "stepsDone": "Worked through 4 steps",
-            "modelLabel": "Claude",
-            "autoLabel": "Auto",
-            "sendLabel": "Send",
-            "attachLabel": "Attach image or file"
-          }
+          "title": "Your agent plan.",
+          "body": "Writers use the agent subscription they already pay for. Orso adds no AI charges."
         },
-        "publish": {
-          "title": "Review the draft, then Publish",
-          "body": "Compare the draft against live, keep or undo changes, and Publish when you are ready. Nothing merges until someone decides.",
-          "picker": {
-            "trigger": "FAQ on pricing",
-            "liveLabel": "Live site",
-            "draftLabel": "FAQ on pricing",
-            "draftDescription": "change/faq-pricing · 2h ago",
-            "newChange": "New change"
-          }
+        "host": {
+          "title": "Nothing to host.",
+          "body": "It's a Mac app with no server and no database."
+        },
+        "undo": {
+          "title": "Nothing to undo.",
+          "body": "Uninstall it and the site still builds, deploys and keeps its full history."
         }
-      }
-    },
-    "bands": {
-      "label": "What you get",
-      "git": {
-        "title": "Stays in Git",
-        "body": "Your content is Markdown in your repo — not a proprietary database. Every save is a commit with a real author, a message and a history you can roll back.",
-        "statement": "Every save is a commit.",
-        "statementMeta": "a3f81d2 · welcome.md"
-      },
-      "branches": {
-        "title": "Draft branches",
-        "body": "Each change lands on its own draft branch with a live preview. Review the page, then Publish to merge into main. Branch protection still applies.",
-        "picker": {
-          "trigger": "FAQ on pricing",
-          "liveLabel": "Live site",
-          "draftLabel": "FAQ on pricing",
-          "draftDescription": "change/faq-pricing · 2h ago",
-          "newChange": "New change"
-        }
-      },
-      "stack": {
-        "title": "Your stack",
-        "body": "Astro for the site, Markdown for the words, GitHub for review and deploy. Orso does not replace your host or ask you to move the content elsewhere."
       }
     }
   },

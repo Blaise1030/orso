@@ -280,6 +280,10 @@ export function createApi(
     /** Save the rail's tab order app-wide (the desktop UI's localStorage doesn't survive relaunch). */
     saveRailOrder: (order: string[]) =>
       json<{ order: string[] }>("PUT", "/api/setup/rail-order", { body: { order } }),
+    /** First-run tours already finished or skipped (kept by the daemon, not this browser). */
+    toursSeen: async (): Promise<string[]> =>
+      (await json<{ seen: string[] }>("GET", "/api/setup/tours")).seen,
+    markTourSeen: (tour: string) => json<{ seen: string[] }>("POST", "/api/setup/tours", { body: { tour } }),
     /** Save the assistant order app-wide (it lives with the daemon, not this browser). */
     saveAssistantOrder: (order: string[]) =>
       json<{ order: string[] }>("PUT", "/api/setup/assistant-order", { body: { order } }),

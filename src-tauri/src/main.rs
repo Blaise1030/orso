@@ -42,6 +42,8 @@ fn show_error(window: &WebviewWindow, message: &str) {
     let msg = serde_json_string(message);
     let _ = window.eval(format!(
         "document.getElementById('status').textContent='orso could not start';\
+         document.querySelector('#pending svg').style.display='none';\
+         document.getElementById('pending').setAttribute('aria-busy','false');\
          const e=document.getElementById('error');e.style.display='block';e.textContent={msg};"
     ));
 }
@@ -83,7 +85,7 @@ const EXTERNAL_LINKS: &str = r#"document.addEventListener("click", (event) => {
   window.open(url.href, "_blank");
 }, true);"#;
 
-/// No title bar: the traffic lights float over the web UI's 44px top bar, vertically centred.
+/// No title bar: the traffic lights float over the web UI's 48px top bar, vertically centred.
 fn build_window(app: &tauri::App) -> tauri::Result<WebviewWindow> {
     let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("orso")
@@ -114,8 +116,21 @@ fn build_window(app: &tauri::App) -> tauri::Result<WebviewWindow> {
     let builder = builder
         .title_bar_style(tauri::TitleBarStyle::Overlay)
         .hidden_title(true)
-        // Measured, not derived: 13 sat the buttons ~7px above the 40px (h-10) header's centre, 22 below it.
-        .traffic_light_position(tauri::LogicalPosition::new(14.0, 20.0));
+        // Measured, not derived: 20 centred the buttons on the old 40px (h-10) header; the 48px
+        // (h-12) header's centre is 4px lower.
+        .traffic_light_position(tauri::LogicalPosition::new(14.0, 24.0))
+        // Translucent: the desktop shows through, blurred, behind the app's frame (the web UI
+        // keeps its panels opaque and makes only the frame see-through; see `index.css`).
+        // A transparent webview needs the `macos-private-api` feature (fine outside the App Store).
+        .transparent(true)
+        .effects(
+            tauri::window::EffectsBuilder::new()
+                // The heaviest behind-window blur, kept on when the window is not focused (the
+                // default turns it into a flat grey the moment another app is in front).
+                .effect(tauri::window::Effect::UnderWindowBackground)
+                .state(tauri::window::EffectState::Active)
+                .build(),
+        );
     let window = builder.build()?;
     let w = window.clone();
     window.on_window_event(move |event| {
@@ -261,6 +276,49 @@ async fn capture_region(window: WebviewWindow, region: snapshot::Region) -> Resu
     snapshot::capture(&window, region).await
 }
 
+/// App menu items the web UI handles, as (menu id, label, shortcut, event the page listens for).
+const APP_MENU_ITEMS: [(&str, &str, &str, &str); 2] = [
+    (
+        "projects",
+        "Projects",
+        "CmdOrCtrl+Shift+O",
+        "orso:open-projects",
+    ),
+    ("settings", "Settings…", "CmdOrCtrl+,", "orso:open-settings"),
+];
+
+/// The standard app menu, plus orso → Projects (⇧⌘O) and Settings… (⌘,), which open the
+/// projects page and App settings in the web UI.
+fn install_menu(app: &tauri::App) -> tauri::Result<()> {
+    use tauri::menu::{Menu, MenuItem, MenuItemKind, PredefinedMenuItem};
+    let handle = app.handle();
+    let menu = Menu::default(handle)?;
+    // macOS puts the app's own menu first (About, Services, Hide, Quit); these sit after About.
+    if let Some(MenuItemKind::Submenu(app_menu)) = menu.items()?.into_iter().next() {
+        let mut at = 1;
+        for (id, label, accel, _) in APP_MENU_ITEMS {
+            app_menu.insert(
+                &MenuItem::with_id(handle, id, label, true, Some(accel))?,
+                at,
+            )?;
+            at += 1;
+        }
+        app_menu.insert(&PredefinedMenuItem::separator(handle)?, at)?;
+    }
+    app.set_menu(menu)?;
+    app.on_menu_event(|app, event| {
+        let Some((_, _, _, page_event)) = APP_MENU_ITEMS.iter().find(|(id, ..)| event.id() == *id)
+        else {
+            return;
+        };
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.eval(format!("window.dispatchEvent(new Event('{page_event}'))"));
+            let _ = window.set_focus();
+        }
+    });
+    Ok(())
+}
+
 fn main() {
     let app = tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![capture_region])
@@ -272,6 +330,7 @@ fn main() {
         })
         .setup(|app| {
             let window = build_window(app)?;
+            install_menu(app)?;
             let child = match start_daemon(window.clone()) {
                 Ok(child) => Some(child),
                 Err(e) => {

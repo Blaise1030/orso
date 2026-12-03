@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, toRaw, watch } from "vue";
 import type { DesignTokens } from "@/core/types";
-import FrontmatterForm from "@/modules/content/FrontmatterForm.vue";
+import { FrontmatterForm } from "@/modules/content";
 import { DESIGN_FIELDS, formErrors, fromForm, toForm } from "./tokenFields";
 
 /**

@@ -1,15 +1,40 @@
 ---
+import DownloadButton from "../vue/DownloadButton.vue";
 import { getI18n } from "../../i18n";
+import { loadHelp } from "../../lib/help";
 
-const { t } = getI18n(Astro.url);
+const { t, group, path, locale } = getI18n(Astro.url);
+
+// Link the compatibility article only when it exists; otherwise the Help home.
+const { docs } = await loadHelp(locale);
+const requirementsHref = docs.some((doc) => doc.id === "is-my-site-compatible") ? "/help/is-my-site-compatible/" : "/help/";
+
+const steps = ["download", "open", "skill"];
 ---
 
-<section class="pt-section" id="setup">
+<section class="pt-section" id="setup" aria-labelledby="setup-title">
   <div class="page">
-    <div class="max-w-measure">
-      <h2 class="text-heading tracking-normal text-ink">{t("home.setup.title")}</h2>
-      <p class="mt-4 text-small leading-6 text-muted">{t("home.setup.body")}</p>
-      <p class="mt-4 text-small leading-6 text-muted">{t("home.setup.detail")}</p>
-    </div>
+    <h2 id="setup-title" class="w-full text-title tracking-display text-ink md:max-w-3/4">{t("home.setup.title")}</h2>
+
+    <ol class="mt-10 grid list-none gap-6 p-0 md:mt-12 md:grid-cols-3">
+      {steps.map((key, index) => (
+        <li class="min-w-0">
+          <p class="font-mono text-label text-muted">{String(index + 1).padStart(2, "0")}</p>
+          <h3 class="mt-2 text-body font-medium text-ink">{t(`home.setup.steps.${key}.title`)}</h3>
+          <p class="mt-2 text-small text-muted">{t(`home.setup.steps.${key}.body`)}</p>
+          {key === "download" && (
+            <div class="mt-4">
+              <DownloadButton client:visible labels={group("download")} />
+            </div>
+          )}
+        </li>
+      ))}
+    </ol>
+
+    <p class="mt-8 text-small text-muted">
+      {t("home.setup.requirements")}
+      {" "}
+      <a class="link text-ink" href={path(requirementsHref)}>{t("home.setup.requirementsLink")}</a>
+    </p>
   </div>
 </section>

@@ -8,7 +8,7 @@ import { useRoute, useRouter } from "vue-router";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UInput from "@nuxt/ui/components/Input.vue";
 import UKbd from "@nuxt/ui/components/Kbd.vue";
-import GithubAccount from "@/modules/github/GithubAccount.vue";
+import { GithubAccount } from "@/modules/github";
 import { isMacDesktop } from "@/lib/desktop";
 import { openOnboarding } from "@/app/setup";
 import { insetShellClass } from "@/lib/insetShell";
@@ -196,11 +196,12 @@ function goBack() {
 </script>
 
 <template>
-  <div class="bg-shell flex h-full min-h-0 flex-col overflow-hidden" data-testid="app-settings-page">
-    <!-- Same height and gutters as the project page's top bar, so the inset lines up. -->
+  <!-- `app-shell`: the same frame as a project page, see-through in the macOS window. -->
+  <div class="app-shell bg-shell flex h-full min-h-0 flex-col overflow-hidden" data-testid="app-settings-page">
+    <!-- Same height, gutters and button size as the project page's top bar, so the two match. -->
     <header
       :class="[
-        'bg-shell flex h-10 shrink-0 items-center gap-2 py-1',
+        'bg-shell flex h-12 shrink-0 items-center gap-2 py-1.5',
         macDesktop ? 'pr-3 pl-24 fullscreen:px-3' : 'px-3',
       ]"
       :data-tauri-drag-region="macDesktop ? 'deep' : undefined"
@@ -214,6 +215,7 @@ function goBack() {
         icon="i-hugeicons-arrow-left-01"
         aria-label="Back to app"
         title="Back to app"
+        :ui="{ base: 'size-7 justify-center rounded-md', leadingIcon: 'size-4.5' }"
         data-testid="app-settings-back"
         @click="goBack"
       />

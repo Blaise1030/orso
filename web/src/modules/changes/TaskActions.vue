@@ -15,7 +15,7 @@ import ProtectionHint from "./ProtectionHint.vue";
 import { PR_STATE_LABEL } from "./prStatus";
 import { useChangesStore } from "./store";
 import { usePublish } from "./usePublish";
-import { useBranchChangesStore } from "@/modules/diff/store";
+import { useBranchChangesStore } from "./branchChanges";
 import { changesPath } from "@/router";
 
 /**
@@ -199,10 +199,9 @@ const showNewTask = ref(false);
   <template v-if="!store.active">
     <UButton
       color="primary"
-      size="xs"
+      size="sm"
       icon="i-hugeicons-plus-sign"
       label="New task"
-      class="h-7"
       data-testid="header-new-task"
       @click="showNewTask = true"
     />

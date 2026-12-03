@@ -10,7 +10,7 @@ import type { FieldDescriptor } from "@/core/types";
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 import { useContentStore } from "./store";
-import { useChangesStore } from "@/modules/changes/store";
+import { useChangesStore } from "@/modules/changes";
 import { startingFields, today } from "./create";
 
 const blogFields: FieldDescriptor = { type: "object", required: true, properties: {

@@ -9,11 +9,14 @@
 //! Only the commands in [`ALLOWED`] can run: the web UI names one, the daemon
 //! checks it word for word. These must match the guides' commands
 //! (`web/src/modules/assistant/install.ts`, `web/src/modules/github/guide.ts`).
+//!
+//! `http` holds the `WS /ws/terminal` route, re-exported as `crate::http::terminal`.
 
 use std::path::{Path, PathBuf};
 
 use crate::error::ApiError;
 
+pub mod http;
 pub mod pty;
 
 /// Every command a setup guide may ask the daemon to run, exactly as the guide shows it.

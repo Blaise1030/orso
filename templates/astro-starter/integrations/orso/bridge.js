@@ -408,6 +408,10 @@
     reportError(error);
   });
   addEventListener("unhandledrejection", (e) => reportError(fromThrown(e.reason, "Unhandled promise rejection")));
+  // Inside orso's frame the page is part of an app: no rubber-band bounce past its edges (the
+  // app's own scrollers turn it off too). Opened on its own, the page keeps the browser's default.
+  const root = document.documentElement;
+  if (window.parent !== window && root && root.style) root.style.overscrollBehavior = "none";
   if (typeof MutationObserver === "function" && document.documentElement) {
     new MutationObserver(scanOverlay).observe(document.documentElement, { childList: true, subtree: true });
     scanOverlay();

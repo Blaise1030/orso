@@ -26,13 +26,12 @@ vi.mock("@/lib/toast", () => ({
 }));
 
 import { DEPLOY_POLL_MS, DEPLOY_TIMEOUT_MS, SQUASH_NOTE_KEY, SQUASH_UNAVAILABLE, STATUS_POLL_MS, useChangesStore } from "./store";
-import { useFilesStore } from "@/modules/files/store";
-import { usePreviewStore } from "@/modules/preview/store";
-import { useContentStore } from "@/modules/content/store";
-import { useAgentProvidersStore } from "@/modules/chat/providers";
-import { useChatStore } from "@/modules/chat/store";
-import { useDesignStore } from "@/modules/design/store";
-import { useSettingsStore } from "@/modules/settings/store";
+import { useFilesStore } from "@/modules/files";
+import { usePreviewStore } from "@/modules/preview";
+import { useContentStore } from "@/modules/content";
+import { useAgentProvidersStore, useChatStore } from "@/modules/chat";
+import { useDesignStore } from "@/modules/design";
+import { useSettingsStore } from "@/modules/settings";
 
 function setup(api: Record<string, unknown> = {}) {
   h.daemon = createFakeDaemon(api);

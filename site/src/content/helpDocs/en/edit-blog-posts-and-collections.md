@@ -15,7 +15,7 @@ The **Content** tab lists your site's content collections, such as blog posts, b
 
 ![A blog post open in the Content tab: the body in the rich-text editor, and its fields, such as slug, title, date and cover image, on the right](../../../assets/helpDocs/edit-blog-posts-and-collections/content-entry.png)
 
-If you haven't started a change yet, orso asks you to start one first. See [Edit your first page](/help/edit-your-first-page/).
+If you're on the live site, orso asks you to create a task first. See [Edit your first page](/help/edit-your-first-page/).
 
 ## Fields
 

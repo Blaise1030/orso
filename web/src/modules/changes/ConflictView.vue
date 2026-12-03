@@ -9,7 +9,7 @@ import type { SplitterItem } from "@nuxt/ui";
 import type { ConflictChoice, ConflictPreviews, ConflictPreviewState } from "@/core/types";
 import { useDaemon } from "@/core/daemon";
 import { previewHref } from "@/core/previewOrigin";
-import { sectionIdForFile } from "@/modules/preview/conflictHighlight";
+import { sectionIdForFile } from "@/modules/preview";
 import ConflictFile from "./ConflictFile.vue";
 import { CHOICE_LABEL, conflictLabel, conflictSubject } from "./conflictLabels";
 import { useChangesStore } from "./store";

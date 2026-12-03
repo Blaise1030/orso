@@ -1,41 +1,34 @@
 ---
-title: Define content structures in orso.json
-description: Define collections, single files and reusable fields with content and components in orso.json.
+title: Define content structures in orso.yml
+description: Define collections, single files and reusable fields with content and components in orso.yml.
 category: existing-site
 order: 6
 ---
 
-Besides install and dev settings, `orso.json` can describe your content itself: which collections and single files orso shows in the Content tab, which fields each entry has, and how the entry list is sorted and searched. When `content` is set, orso uses it instead of the collections it would otherwise read from your Astro content config. When it is empty or missing, nothing changes. For the other `orso.json` fields, see [Configure orso.json](/help/configure-orso-json/).
+Besides install and dev settings, `orso.yml` can describe your content itself: which collections and single files orso shows in the Content tab, which fields each entry has, and how the entry list is sorted and searched. When `content` is set, orso uses it instead of the collections it would otherwise read from your Astro content config. When it is empty or missing, nothing changes. For the other `orso.yml` fields, see [Configure orso.yml](/help/configure-orso-yml/).
 
 ## Define a collection
 
-Add a `content` list at the top level of `orso.json`. Paths are relative to the folder named by `root`.
+Add a `content` list at the top level of `orso.yml`. Paths are relative to the folder named by `root`.
 
-```json
-{
-  "$schema": "./schemas/orso.schema.json",
-  "root": "site",
-  "content": [
-    {
-      "name": "posts",
-      "label": "Posts",
-      "type": "collection",
-      "path": "src/content/posts",
-      "pattern": "*.md",
-      "kind": "markdown",
-      "fields": [
-        { "name": "title", "type": "string", "required": true },
-        { "name": "date", "type": "date", "required": true },
-        { "name": "body", "type": "rich-text" }
-      ],
-      "view": {
-        "fields": ["title", "date"],
-        "primary": "title",
-        "default": { "sort": "date", "order": "desc" }
-      }
-    }
-  ]
-}
+```yaml
+# yaml-language-server: $schema=./schemas/orso.schema.json
+root: site
+content:
+  - name: posts
+    label: Posts
+    type: collection
+    path: src/content/posts
+    pattern: "*.md"
+    kind: markdown
+    fields:
+      - { name: title, type: string, required: true }
+      - { name: date, type: date, required: true }
+      - { name: body, type: rich-text }
+    view:
+      fields: [title, date]
+      primary: title
+      default: { sort: date, order: desc }
 ```
 
 There are three kinds of node:
@@ -54,31 +47,22 @@ Defining a structure does not create any files. Add entries afterwards in the Co
 
 If the same group of fields turns up in several collections — SEO fields are the usual case — define it once in the top-level `components` object, then refer to it from any field list. A component is just a field definition with a name of its own, most often an `object` with nested `fields`.
 
-```json
-{
-  "components": {
-    "seo": {
-      "type": "object",
-      "label": "SEO",
-      "fields": [
-        { "name": "title", "type": "string" },
-        { "name": "description", "type": "text" }
-      ]
-    }
-  },
-  "content": [
-    {
-      "name": "posts",
-      "path": "src/content/posts",
-      "pattern": "*.md",
-      "kind": "markdown",
-      "fields": [
-        { "name": "title", "type": "string", "required": true },
-        { "name": "seo", "component": "seo" }
-      ]
-    }
-  ]
-}
+```yaml
+components:
+  seo:
+    type: object
+    label: SEO
+    fields:
+      - { name: title, type: string }
+      - { name: description, type: text }
+content:
+  - name: posts
+    path: src/content/posts
+    pattern: "*.md"
+    kind: markdown
+    fields:
+      - { name: title, type: string, required: true }
+      - { name: seo, component: seo }
 ```
 
 When orso loads the collection, it expands each `component` reference into the fields it names, so the entry form shows the SEO title and description as if you had written them inline. A `label` or `required` on the referring field overrides the component's own, so one component can be optional in one collection and required in another.
@@ -92,8 +76,8 @@ Rules orso checks when it saves:
 
 ## Edit the structure in Settings
 
-You do not have to write this JSON by hand. Open **Settings** for the project and use the **Content** section: add collections, files and groups, edit their fields and list view, and manage reusable definitions on the **Components** tab. The same form sets the filename template, exclude list, subfolders, format, frontmatter delimiters, list mode, create/rename/delete, and a preview link such as `/blog/{slug}/`. Saving writes `content` and `components` back to `orso.json`, and the Content tab reloads.
+You do not have to write this YAML by hand. Open **Settings** for the project and use the **Content** section: add collections, files and groups, edit their fields and list view, and manage reusable definitions on the **Components** tab. The same form sets the filename template, exclude list, subfolders, format, frontmatter delimiters, list mode, create/rename/delete, and a preview link such as `/blog/{slug}/`. Saving writes `content` and `components` back to `orso.yml`, and the Content tab reloads. Prefer typing? Switch the settings to the YAML view and edit the file there.
 
 **Keep fields that are not in the schema** (on by default) leaves extra keys in the file when you save. Turn it off to rewrite each entry from the schema only.
 
-If you do edit `orso.json` by hand, keep the `$schema` line shown above. `orso init` writes it and puts the schema at `schemas/orso.schema.json`, so editors such as VS Code complete field names and flag bad values (an unknown `kind`, a group with a path, a field with both `type` and `component`) while you type. The daemon still checks the rules a schema cannot express, such as duplicate names and component circles, and reports them when the file is saved.
+If you do edit `orso.yml` by hand, keep the `# yaml-language-server` comment on the first line. orso writes it when it sets up a repo and puts the schema at `schemas/orso.schema.json`, so editors such as VS Code complete field names and flag bad values (an unknown `kind`, a group with a path, a field with both `type` and `component`) while you type. orso still checks the rules a schema cannot express, such as duplicate names and component circles, and reports them when the file is saved.

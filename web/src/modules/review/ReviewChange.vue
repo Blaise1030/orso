@@ -1,30 +1,30 @@
 <script setup lang="ts">
+import SegmentedControl, { type Segment } from "@/components/ui/SegmentedControl.vue";
 import { computed, defineAsyncComponent, nextTick, ref, watch } from "vue";
 import { useRouter } from "vue-router";
-import type { SplitterItem, TabsItem } from "@nuxt/ui";
+import type { SplitterItem } from "@nuxt/ui";
 import UAlert from "@nuxt/ui/components/Alert.vue";
 import UBadge from "@nuxt/ui/components/Badge.vue";
 import UButton from "@nuxt/ui/components/Button.vue";
+import UDropdownMenu from "@nuxt/ui/components/DropdownMenu.vue";
 import UEmpty from "@nuxt/ui/components/Empty.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import USplitter from "@nuxt/ui/components/Splitter.vue";
-import UTabs from "@nuxt/ui/components/Tabs.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import { useDaemon } from "@/core/daemon";
 import { BrowserFrame, isHttpUrl, type BrowserFramePick, type BrowserFrameSide } from "@/components/ui/browser-frame";
 import { useShotQueue, type ShotItem } from "./shots/queue";
 import type { ReviewPreview } from "@/core/types";
 import { relativeTime } from "@/lib/relativeTime";
+import { toast } from "@/lib/toast";
 import { reviewPath, type ReviewPage } from "@/router";
-import { RouterLink } from "vue-router";
 import SendBackDialog from "./SendBackDialog.vue";
 import { useChange, useConversation, usePreview } from "./queries";
 import { labelStyle } from "./labels";
-import { isMacDesktop } from "@/lib/desktop";
 
 // Lazy: the Pierre renderers bring Shiki along, which must stay out of the precached app shell.
-const ChangedFilesTree = defineAsyncComponent(() => import("../checkpoints/ChangedFilesTree.vue"));
-const DiffView = defineAsyncComponent(() => import("../checkpoints/DiffView.vue"));
+const ChangedFilesTree = defineAsyncComponent(() => import("@/modules/checkpoints").then((m) => m.loadChangedFilesTree()));
+const DiffView = defineAsyncComponent(() => import("@/modules/checkpoints").then((m) => m.loadDiffView()));
 // Lazy too: the chat feed keeps the precached app shell under its 2.5 MiB cap.
 const ReviewConversation = defineAsyncComponent(() => import("./ReviewConversation.vue"));
 // Lazy as well: the screenshot picker and queue (capture, popover, slideover).
@@ -94,9 +94,6 @@ async function refresh() {
     refreshing.value = false;
   }
 }
-const PAGE_TAB =
-  "text-muted hover:text-highlighted -mb-px flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2 text-sm font-medium";
-const PAGE_TAB_ACTIVE = "text-highlighted border-primary";
 const back = () => router.push(reviewPath(props.projectId));
 
 function openSendBack() {
@@ -216,6 +213,28 @@ const CHANGE_STATUS: Record<ReviewPreview["state"], string> = {
   none: "No preview",
   ready: "",
 };
+/** Links to this task to share: its pull request on GitHub, and its preview once deployed. */
+async function copyLink(url: string, what: string) {
+  try {
+    await navigator.clipboard.writeText(url);
+    toast.success(`${what} copied`);
+  } catch {
+    toast.error("Couldn't copy the link");
+  }
+}
+const copyItems = computed(() => {
+  const items = [];
+  if (change.value?.url) {
+    const url = change.value.url;
+    items.push({ label: "Copy GitHub link", icon: "i-hugeicons-github", onSelect: () => copyLink(url, "GitHub link") });
+  }
+  const previewUrl = preview.value?.url;
+  if (previewUrl && isHttpUrl(previewUrl)) {
+    items.push({ label: "Copy preview link", icon: "i-hugeicons-computer-video", onSelect: () => copyLink(previewUrl, "Preview link") });
+  }
+  return items;
+});
+
 const frames = computed<BrowserFrameSide[]>(() => [
   {
     key: "change",
@@ -234,9 +253,9 @@ const checksUrl = computed(() => (change.value?.url ? `${change.value.url.replac
 
 /** The rendered change fills the view by default; What changed is one click away. */
 type View = "preview" | "changes";
-const VIEWS: TabsItem[] = [
-  { label: "Preview", value: "preview", icon: "i-hugeicons-computer-video" },
-  { label: "What changed", value: "changes", icon: "i-hugeicons-file-validation" },
+const VIEWS: Segment<View>[] = [
+  { label: "Preview", value: "preview", icon: "i-hugeicons-computer-video", testid: "review-view-preview" },
+  { label: "What changed", value: "changes", icon: "i-hugeicons-file-validation", testid: "review-view-changes" },
 ];
 const view = ref<View>("preview");
 /** What changed is built the first time it's opened: highlighting every file's diff up front
@@ -263,22 +282,12 @@ function reveal(path: string) {
   );
   section?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
-/** The macOS desktop app's traffic lights sit over this page's top-left corner. */
-const macDesktop = isMacDesktop();
 </script>
 
 <template>
   <div class="relative flex h-full min-h-0 flex-col" data-testid="review-change">
-    <!-- No project top bar here: on the macOS desktop app this row clears the traffic lights and
-         is where the window is dragged from; its back button and title centre on them (22px down). -->
-    <div
-      :class="[
-        'flex min-h-10 shrink-0 items-center gap-3 px-3 pb-3',
-        macDesktop ? 'pt-2 pl-10 fullscreen:pl-3' : 'pt-2',
-      ]"
-      :data-tauri-drag-region="macDesktop ? 'deep' : undefined"
-      data-testid="review-change-header"
-    >
+    <!-- The project top bar (Review | My work) sits above, so this row starts at the card's edge. -->
+    <div class="flex min-h-10 shrink-0 items-center gap-3 px-3 pt-2 pb-3" data-testid="review-change-header">
       <UTooltip text="Back to inbox">
         <UButton
           color="neutral"
@@ -292,9 +301,20 @@ const macDesktop = isMacDesktop();
         />
       </UTooltip>
       <div v-if="change" class="min-w-0 flex-1 space-y-1">
-        <p class="truncate text-base font-medium">
-          <span class="text-highlighted" data-testid="review-title">{{ change.title }}</span>
-          <span class="text-muted font-normal" data-testid="review-number"> #{{ change.number }}</span>
+        <p class="flex min-w-0 items-center text-base font-medium">
+          <span class="text-highlighted truncate" data-testid="review-title">{{ change.title }}</span>
+          <span class="text-muted ml-1.5 shrink-0 font-normal" data-testid="review-number">#{{ change.number }}</span>
+          <UDropdownMenu v-if="copyItems.length" :items="copyItems" :content="{ align: 'start' }">
+            <UButton
+              color="neutral"
+              variant="ghost"
+              size="xs"
+              icon="i-hugeicons-link-01"
+              class="ml-1 shrink-0"
+              aria-label="Copy link"
+              data-testid="review-copy-link"
+            />
+          </UDropdownMenu>
         </p>
         <div class="flex min-w-0 flex-wrap items-center gap-1.5">
           <UBadge
@@ -332,7 +352,7 @@ const macDesktop = isMacDesktop();
         />
         <UButton
           size="sm"
-          label="Give greenlight"
+          label="Approve"
           :loading="store.deciding"
           :disabled="!change.canDecide || store.deciding"
           data-testid="review-greenlight"
@@ -385,27 +405,32 @@ const macDesktop = isMacDesktop();
         class="border-default bg-default mx-3 mb-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border"
         data-testid="review-card"
       >
-        <nav class="border-default flex shrink-0 gap-1 border-b px-2" aria-label="Change pages" data-testid="review-pages">
-          <RouterLink
-            :to="reviewPath(projectId, number)"
-            :class="[PAGE_TAB, page === 'conversation' && PAGE_TAB_ACTIVE]"
-            :aria-current="page === 'conversation' ? 'page' : undefined"
-            data-testid="review-tab-conversation"
-          >
-            <UIcon name="i-hugeicons-message-multiple-01" class="size-4" />
-            Conversation
-            <UBadge v-if="talk.count.value !== null" color="neutral" variant="soft" size="sm" :label="String(talk.count.value)" />
-          </RouterLink>
-          <RouterLink
-            :to="reviewPath(projectId, number, 'files')"
-            :class="[PAGE_TAB, page === 'files' && PAGE_TAB_ACTIVE]"
-            :aria-current="page === 'files' ? 'page' : undefined"
-            data-testid="review-tab-files"
-          >
-            <UIcon name="i-hugeicons-file-validation" class="size-4" />
-            Review
-            <UBadge v-if="filesCount !== null" color="neutral" variant="soft" size="sm" :label="String(filesCount)" />
-          </RouterLink>
+        <nav class="bg-sidebar border-default flex shrink-0 items-center gap-1 border-b px-2 py-1.5" aria-label="Change pages" data-testid="review-pages">
+          <SegmentedControl
+            class="self-center"
+            label="Change pages"
+            :model-value="page"
+            :items="[
+              {
+                value: 'conversation',
+                label: 'Conversation',
+                icon: 'i-hugeicons-message-multiple-01',
+                to: reviewPath(projectId, number),
+                badge: talk.count.value,
+                badgeTone: 'neutral',
+                testid: 'review-tab-conversation',
+              },
+              {
+                value: 'files',
+                label: 'Review',
+                icon: 'i-hugeicons-file-validation',
+                to: reviewPath(projectId, number, 'files'),
+                badge: filesCount,
+                badgeTone: 'neutral',
+                testid: 'review-tab-files',
+              },
+            ]"
+          />
           <!-- Queued screenshot comments, when there are any: shows or hides their pane. -->
           <UButton
             v-if="change && shotQueue.items.value.length"
@@ -420,16 +445,12 @@ const macDesktop = isMacDesktop();
             @click="toggleQueue"
           />
           <!-- Review only: what the card below shows, as a compact switch beside Refresh. -->
-          <UTabs
+          <SegmentedControl
             v-if="page === 'files'"
             v-model="view"
             :items="VIEWS"
-            :content="false"
-            size="xs"
-            variant="pill"
-            color="neutral"
-            :class="['w-auto self-center', !shotQueue.items.value.length && 'ml-auto']"
-            :ui="{ trigger: 'data-[state=active]:text-highlighted' }"
+            label="Show"
+            :class="['self-center', !shotQueue.items.value.length && 'ml-auto']"
             data-testid="review-view-tabs"
           />
           <UTooltip text="Refresh">
@@ -465,7 +486,7 @@ const macDesktop = isMacDesktop();
               :items="previewSplit"
               auto-save-id="review-shot-queue"
               class="min-h-0 flex-1"
-              :ui="{ handle: 'flex items-center justify-center' }"
+              :ui="{ handle: 'bg-background flex items-center justify-center' }"
             >
               <template #resize-handle>
                 <div
@@ -607,7 +628,7 @@ const macDesktop = isMacDesktop();
               :items="SPLIT"
               auto-save-id="review-files-sidebar"
               class="min-h-0 flex-1"
-              :ui="{ handle: 'flex items-center justify-center' }"
+              :ui="{ handle: 'bg-background flex items-center justify-center' }"
             >
               <template #resize-handle>
                 <div
@@ -616,7 +637,7 @@ const macDesktop = isMacDesktop();
                 />
               </template>
               <template #tree>
-                <aside class="flex h-full w-full flex-col overflow-hidden px-1 pt-1">
+                <aside class="bg-background flex h-full w-full flex-col overflow-hidden px-1 pt-1">
                   <ChangedFilesTree fill :files="store.diff.files" @select="reveal" />
                 </aside>
               </template>

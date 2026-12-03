@@ -89,3 +89,53 @@ describe("clean architecture (web)", () => {
     ).resolves.toBe(false);
   });
 });
+
+/**
+ * Rule 3 of docs/conventions/architecture.md: other modules and the app import a module only
+ * through its `index.ts` (`@/modules/review`, never `@/modules/review/store`). `vi.mock(...)`
+ * calls in tests are exempt: stubbing one component or store needs its file path.
+ */
+describe("modules (web)", () => {
+  const MODULES = readdirSync(path.join(SRC, "modules")).filter((n) =>
+    statSync(path.join(SRC, "modules", n)).isDirectory(),
+  );
+
+  it("every module has an index.ts", () => {
+    const missing = MODULES.filter((m) => {
+      try {
+        return !statSync(path.join(SRC, "modules", m, "index.ts")).isFile();
+      } catch {
+        return true;
+      }
+    });
+    expect(missing).toEqual([]);
+  });
+
+  it("modules import each other only through index.ts", () => {
+    const hits: string[] = [];
+    for (const f of filesUnder(".")) {
+      const rel = path.relative(SRC, f);
+      const own = rel.startsWith("modules/") ? rel.split("/")[1] : null;
+      readFileSync(f, "utf8")
+        .split("\n")
+        .forEach((line, i) => {
+          if (/\bvi\.(mock|doMock)\(/.test(line)) return;
+          // `@/modules/<m>/<file>` from outside <m>, in static and dynamic imports alike.
+          for (const m of line.matchAll(/["']@\/modules\/([a-z-]+)\/[^"']*["']/g)) {
+            if (m[1] !== own) hits.push(`${rel}:${i + 1} imports ${m[0]}`);
+          }
+          // A relative path that climbs out of the module into another one.
+          if (own) {
+            for (const m of line.matchAll(/(?:from\s+|import\()["'](\.\.\/[^"']*)["']/g)) {
+              const target = path.relative(SRC, path.resolve(path.dirname(f), m[1]!));
+              const other = target.startsWith("modules/") ? target.split("/")[1]! : null;
+              if (other && other !== own && MODULES.includes(other)) {
+                hits.push(`${rel}:${i + 1} imports ${m[1]}`);
+              }
+            }
+          }
+        });
+    }
+    expect(hits).toEqual([]);
+  });
+});

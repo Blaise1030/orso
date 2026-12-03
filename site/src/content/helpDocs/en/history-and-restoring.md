@@ -1,27 +1,31 @@
 ---
-title: Use history to restore earlier versions
-description: See what changed and go back to an earlier version.
+title: Restore earlier versions
+description: See what changed and go back to an earlier version of a post, page or the whole task.
 category: review-publish
 order: 6
 ---
 
-orso saves versions of your work as you edit. The **History** tab lists them, newest first, with who made each one and what it changed.
+orso saves versions of your work as you edit. There are three places to look back at them.
 
-![The History tab listing saved versions, newest first, each with its title, author and time](../../../assets/helpDocs/history-and-restoring/history-list.png)
+## See everything a task changed
 
-## See what changed
+Choose **Changes** in the header, next to the task's status. It lists every file the task changed compared with the live site, and shows what was added and removed in each one.
 
-Choose a version to see the files it changed, and what was added and removed in each.
+## Restore an earlier version of an entry
 
-![A version opened in the History tab: its changed files on the left, and the lines added in one file highlighted on the right](../../../assets/helpDocs/history-and-restoring/version-diff.png)
+Each blog post, help article or other content entry keeps its own history.
 
-## Restore a version
+1. Open the entry in the **Content** tab.
+2. In the side panel, choose **History**. Versions are listed newest first.
+3. Choose a version to see how it differs from what you have now.
+4. Choose **Restore this version** to put the entry back to that version.
 
-1. Find the version you want to go back to.
-2. Choose **Restore this version** and confirm.
+Restoring only fills the editor with the old version. Save to keep it. If you have unsaved edits, orso asks before replacing them. You can't restore while you're on the live site: start a task first.
 
-orso puts your change back to how it was at that point. Versions saved after it, and any edits you haven't saved yet, are discarded, so check you've picked the right one.
+## Undo what the assistant did
+
+Each time the assistant saves, the chat shows a checkpoint line with the files it touched. Choose **Restore** on a checkpoint and confirm to put the task back to how it was at that point. Anything saved after it is discarded, so check you've picked the right one.
 
 ## Restore versus undo
 
-Restoring only affects your current change. It doesn't touch the live site or other people's changes. To undo something that is already live, make a new change that reverses it and [publish that](/help/publish-your-changes/).
+Restoring only affects your current task. It doesn't touch the live site or other people's tasks. To undo something that is already live, start a new task that reverses it and [publish that](/help/publish-your-changes/).

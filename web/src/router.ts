@@ -5,14 +5,13 @@ import { firstTab } from "@/lib/tabOrder";
 
 // Each tab's panel loads when it is first opened, so start-up doesn't pay for the editor,
 // the file trees and every other panel at once. The shell and the home page stay in the app chunk.
-const CheckpointsPanel = () => import("@/modules/checkpoints/CheckpointsPanel.vue");
-const ContentPanel = () => import("@/modules/content/ContentPanel.vue");
-const DesignPanel = () => import("@/modules/design/DesignPanel.vue");
-const ChangesPage = () => import("@/modules/diff/ChangesPage.vue");
-const FilesPanel = () => import("@/modules/files/FilesPanel.vue");
-const ReviewPanel = () => import("@/modules/review/ReviewPanel.vue");
-const AppSettingsPage = () => import("@/modules/settings/AppSettingsPage.vue");
-const SettingsPanel = () => import("@/modules/settings/SettingsPanel.vue");
+import { CheckpointsPanel } from "@/modules/checkpoints";
+import { ContentPanel } from "@/modules/content";
+import { DesignPanel } from "@/modules/design";
+import { ChangesPage } from "@/modules/changes";
+import { FilesPanel } from "@/modules/files";
+import { ReviewPanel } from "@/modules/review";
+import { AppSettingsPage, SettingsPanel } from "@/modules/settings";
 
 /** URL segment for a project workspace page (matches the tab labels). */
 export type ProjectTab = "preview" | "content" | "design" | "code" | "changes" | "history" | "review" | "settings";

@@ -6,7 +6,7 @@ import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 
-import { useAssistantStore } from "@/modules/assistant/store";
+import { useAssistantStore } from "@/modules/assistant";
 import { useAgentProvidersStore } from "./providers";
 
 const KEY = "orso.chat.provider";

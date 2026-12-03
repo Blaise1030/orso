@@ -3,11 +3,13 @@
 Entry: `main.ts` (composition root) -> `App.vue` + `router.ts`. Layer barrels: `domain/`, `application/`, `infrastructure/`, `ui/` — each has its own `AGENTS.md`, as do `core/ app/ components/ lib/ test/` and every `modules/*/` feature.
 
 ## Feature modules (`modules/`)
+Each module's `index.ts` is its public API: code outside `modules/<m>/` imports `@/modules/<m>` only, never a file inside it (`architecture.test.ts` enforces this; `vi.mock` paths in tests are exempt). Route pages are exported as lazy loaders.
 - `assistant/` — Assistant/agent setup dialog, provider rows, install & CLI guides.
-- `changes/` — Change (branch) picker, create/switch/cleanup dialogs, conflict files UI.
+- `changes/` — Change (branch) picker, create/switch/cleanup dialogs, conflict files UI, branch changes page.
 - `chat/` — Chat panel: composer, attachments, checkpoints, provider models, floating host.
 - `checkpoints/` — Checkpoint history panel, changed-files tree, diff view.
 - `content/` — Content collections editor: panel, entry forms, history, image handling.
+- `content-schema/` — Content schema builder: field, view and preview-link editors.
 - `design/` — Design tokens panel/form syncing `DESIGN.md`.
 - `files/` — Project file tree, CodeMirror viewer/editor, language detection.
 - `github/` — GitHub sign-in/account UI, `gh` guide, repo browser support.

@@ -18,6 +18,12 @@ pub fn use_cases(state: &AppState) -> UseCases {
     }
 }
 
+/// Start the in-process event subscribers: modules reacting to another module's events
+/// (docs/conventions/architecture.md, "How modules work together"). Called once at daemon start.
+pub fn start_subscribers(state: &AppState) {
+    crate::review::http::clean_assets_on_merge(state);
+}
+
 /// Build the HTTP router (interfaces layer) for a fully wired state.
 pub fn build_router(state: AppState) -> axum::Router {
     crate::interfaces::http::router(state)

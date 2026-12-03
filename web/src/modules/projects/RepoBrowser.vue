@@ -6,12 +6,11 @@ import UCard from "@nuxt/ui/components/Card.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import UInput from "@nuxt/ui/components/Input.vue";
 import { errorMessage } from "@orso/utils";
-import { useGithubStore } from "@/modules/github/store";
+import { useGithubStore, GhGuide } from "@/modules/github";
 import { projectPath } from "@/router";
 import { relativeTime } from "@/lib/relativeTime";
 import { openErrorMessage } from "./invite";
 import { useProjectsStore } from "./store";
-import GhGuide from "@/modules/github/GhGuide.vue";
 
 const gh = useGithubStore();
 const projects = useProjectsStore();

@@ -17,6 +17,8 @@ export interface FeedMessage {
   url?: string;
   /** Follows a message by the same author within 5 minutes: no avatar or name of its own. */
   grouped: boolean;
+  /** Written by the signed-in viewer: shown as a bubble on the right, like the assistant chat. */
+  mine: boolean;
   /** Still being sent, or it didn't get there (the client id is then in `key`). */
   pending?: "sending" | "failed";
   /** Images it is sending (data URLs). */
@@ -56,7 +58,8 @@ export function dayLabel(at: Date, now = new Date()): string {
 }
 
 /** The conversation, oldest first, as rows: a divider before each new day, messages grouped. */
-export function buildFeed(items: TimelineItem[], now = new Date()): FeedRow[] {
+export function buildFeed(items: TimelineItem[], now = new Date(), me?: string | null): FeedRow[] {
+  const viewer = me?.toLowerCase();
   const rows: FeedRow[] = [];
   let day: number | null = null;
   let last: FeedMessage | null = null;
@@ -90,6 +93,8 @@ export function buildFeed(items: TimelineItem[], now = new Date()): FeedRow[] {
       body: message.body ?? "",
       url: message.url || undefined,
       grouped,
+      // A comment still on its way is always the viewer's, even before GitHub says who they are.
+      mine: (!!viewer && message.author.toLowerCase() === viewer) || (message.kind === "comment" && !!message.pending),
       pending: message.kind === "comment" ? message.pending : undefined,
       images: message.kind === "comment" ? message.images : undefined,
       imagesRefused: message.kind === "comment" ? message.imagesRefused : undefined,

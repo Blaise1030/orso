@@ -1,6 +1,6 @@
 # web module: changes
 
-Change (branch) picker, create/switch/cleanup dialogs, conflict files UI.
+Change (branch) picker, create/switch/cleanup dialogs, conflict files UI, and the branch changes page (`ChangesPage.vue`, `branchChanges.ts`; formerly the `diff/` module).
 State lives in the colocated `store.ts` (Pinia) where present; components render store state and dispatch actions — no direct daemon calls (use `@/infrastructure`). Colocated `*.test.ts` files are the contract.
 
 ## Autonomous workflow

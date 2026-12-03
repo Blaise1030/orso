@@ -1,41 +1,44 @@
 //! orso daemon library.
 
 pub mod application;
+pub mod assistant;
+// Providers and managed runtimes live with the assistant module; these paths stay for the tests.
+pub use assistant::{providers, runtime};
 pub mod auth;
 pub mod changes;
+// Conflict previews live with the changes module; `orso::conflict_preview` stays for the tests.
+pub use changes::conflict_preview;
 pub mod chat;
+pub mod checkpoints;
 pub mod composition;
 pub mod config;
-pub mod conflict_preview;
 pub mod content;
 pub mod ctl;
 pub mod design;
-pub mod devserver;
 pub mod domain;
 pub mod error;
 pub mod events;
+pub mod files;
 pub mod fs;
 pub mod git;
 pub mod git_shim;
 pub mod github;
-pub mod github_cache;
 pub mod http;
 pub mod infrastructure;
-pub mod init;
 pub mod interfaces;
 pub mod preview;
+// The dev server, snapshot builds and the watcher live with the preview module; these paths
+// stay for the tests and other callers.
+pub use preview::{devserver, snapshot_build, watch};
 pub mod projects;
-pub mod providers;
+// `orso init` lives with the projects module; `orso::init` stays for the CLI and tests.
+pub use projects::init;
 pub mod review;
-pub mod review_shots;
-pub mod runtime;
 pub mod settings;
 pub mod setup_prefs;
 pub mod shell;
-pub mod snapshot_build;
 pub mod state;
 pub mod terminal;
-pub mod watch;
 // `static` is a keyword, so the file `static.rs` is exposed as `static_files`.
 #[path = "static.rs"]
 pub mod static_files;
@@ -95,6 +98,7 @@ pub async fn serve_until(
             }
         }
     });
+    composition::start_subscribers(&state);
     let app = composition::build_router(state);
     // Graceful shutdown waits for open responses, and a chat turn's SSE body only ends with
     // the turn: end the turns first.

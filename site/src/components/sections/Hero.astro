@@ -3,9 +3,9 @@ import UButton from "@nuxt/ui/components/Button.vue";
 import AppShot from "../vue/AppShot.vue";
 import DownloadButton from "../vue/DownloadButton.vue";
 import { getI18n } from "../../i18n";
-import { appShot } from "../../lib/appShots";
+import { landingShot } from "../../lib/landingShots";
 
-const shot = await appShot("hero-preview");
+const shot = await landingShot("hero-workspace");
 const { t, group, path, locale } = getI18n(Astro.url);
 const headline = t("home.hero.headline");
 // Chinese has no spaces between words, so it animates as one phrase.

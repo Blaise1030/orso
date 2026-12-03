@@ -10,8 +10,8 @@ vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 
 import CommandPalette from "./CommandPalette.vue";
-import { assistantDialogOpen } from "@/modules/assistant/dialog";
-import { useProjectsStore } from "@/modules/projects/store";
+import { assistantDialogOpen } from "@/modules/assistant";
+import { useProjectsStore } from "@/modules/projects";
 
 const empty = { render: () => null };
 
