@@ -15,7 +15,7 @@ import USplitter from "@nuxt/ui/components/Splitter.vue";
 import UTable from "@nuxt/ui/components/Table.vue";
 import UTabs from "@nuxt/ui/components/Tabs.vue";
 import { contentPath } from "@/router";
-import { useProjectsStore } from "@/modules/projects/store";
+import { useProjectsStore } from "@/modules/projects";
 import { previewHref } from "@/core/previewOrigin";
 import { BrowserFrame } from "@/components/ui/browser-frame";
 import { TooltipProvider } from "reka-ui";

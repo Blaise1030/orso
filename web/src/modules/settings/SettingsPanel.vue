@@ -6,7 +6,7 @@ import UButton from "@nuxt/ui/components/Button.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import { useDaemon } from "@/core/daemon";
 import NewChangeDialog from "@/modules/changes/NewChangeDialog.vue";
-import { useProjectsStore } from "@/modules/projects/store";
+import { useProjectsStore } from "@/modules/projects";
 import type { Change } from "@/core/types";
 import SegmentedControl from "@/components/ui/SegmentedControl.vue";
 import SettingsEditor from "./SettingsEditor.vue";

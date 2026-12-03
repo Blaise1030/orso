@@ -4,7 +4,7 @@ import type { PopoverProps } from "@nuxt/ui";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UPopover from "@nuxt/ui/components/Popover.vue";
 import type { PrStatus } from "@/core/types";
-import { useProjectsStore } from "@/modules/projects/store";
+import { useProjectsStore } from "@/modules/projects";
 import ChangesBranchPicker from "./ChangesBranchPicker.vue";
 import GetLatestButton from "./GetLatestButton.vue";
 import SharePreviewButton from "./SharePreviewButton.vue";

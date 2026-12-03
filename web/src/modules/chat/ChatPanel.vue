@@ -14,7 +14,7 @@ import UCard from "@nuxt/ui/components/Card.vue";
 import UEmpty from "@nuxt/ui/components/Empty.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import UChatShimmer from "@nuxt/ui/components/ChatShimmer.vue";
-import { useProjectsStore } from "@/modules/projects/store";
+import { useProjectsStore } from "@/modules/projects";
 import { useAssistantStore } from "@/modules/assistant/store";
 import { openAssistantSetup } from "@/modules/assistant/dialog";
 import NewChangeDialog from "@/modules/changes/NewChangeDialog.vue";

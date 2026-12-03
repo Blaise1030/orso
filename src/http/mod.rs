@@ -18,7 +18,8 @@ pub use crate::files::http as files;
 pub mod github;
 pub mod health;
 pub use crate::content::http::history;
-pub mod projects;
+// Projects routes live with their module (src/projects/http.rs).
+pub use crate::projects::http as projects;
 // Review routes live with their module (src/review/http.rs).
 pub use crate::review::http as reviews;
 pub mod settings;

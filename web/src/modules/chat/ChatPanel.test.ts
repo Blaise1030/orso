@@ -18,7 +18,7 @@ import { PHASE_LABEL, SYNC_ACTIONS } from "./parts";
 import { useChatSteps } from "@/lib/chatSteps";
 import { useAgentProvidersStore } from "./providers";
 import { useChatStore } from "./store";
-import { useProjectsStore } from "@/modules/projects/store";
+import { useProjectsStore } from "@/modules/projects";
 import { useChangesStore } from "@/modules/changes/store";
 import { usePreviewStore } from "@/modules/preview/store";
 import { routes } from "@/router";

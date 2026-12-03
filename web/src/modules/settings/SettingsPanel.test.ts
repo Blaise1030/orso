@@ -49,7 +49,7 @@ vi.mock("./SettingsEditor.vue", async () => {
 
 import SettingsPanel from "./SettingsPanel.vue";
 import { useSettingsStore } from "./store";
-import { useProjectsStore } from "@/modules/projects/store";
+import { useProjectsStore } from "@/modules/projects";
 
 const defaults = { root: ".", installDir: ".", install: "npm install --no-audit --no-fund --no-progress", dev: "npm run dev -- --port {port} --host {host} --ignore-lock", mergeMethod: "squash" as const, prLabels: ["orso"] };
 const doc = (over: Partial<SettingsDoc> = {}): SettingsDoc => {

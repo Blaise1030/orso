@@ -78,32 +78,29 @@
 /src/terminal/                       @Blaise1030
 
 # ── Sites & onboarding: projects home, new site, dev server, preview, setup, settings ──
-/web/src/modules/projects/           @Blaise1030
 /web/src/modules/preview/            @Blaise1030
 /web/src/modules/settings/           @Blaise1030
-/src/projects.rs                     @Blaise1030
-/src/init.rs                         @Blaise1030
 /src/devserver.rs                    @Blaise1030
 /src/preview.rs                      @Blaise1030
 /src/snapshot_build.rs               @Blaise1030
 /src/watch.rs                        @Blaise1030
 /src/settings.rs                     @Blaise1030
 /src/setup_prefs.rs                  @Blaise1030
-/src/http/projects.rs                @Blaise1030
 /src/http/devserver.rs               @Blaise1030
 /src/http/setup.rs                   @Blaise1030
 /src/http/settings.rs                @Blaise1030
 /templates/astro-starter/            @Blaise1030
-/tests/projects.rs                   @Blaise1030
-/tests/project_init.rs               @Blaise1030
 /tests/devserver*.rs                 @Blaise1030
 /tests/preview.rs                    @Blaise1030
 /tests/watch.rs                      @Blaise1030
 /tests/setup*.rs                     @Blaise1030
 /tests/settings.rs                   @Blaise1030
-/tests/template_deploy.rs            @Blaise1030
 /e2e/specs/preview-nav.spec.ts       @Blaise1030
 /e2e/specs/smoke.spec.ts             @Blaise1030
+# projects (moved to the module layout)
+/web/src/modules/projects/           @Blaise1030
+/src/projects/                       @Blaise1030
+/tests/projects/                     @Blaise1030
 
 # ── Growth & docs: homepage, help centre, blog ──
 /site/                               @Blaise1030

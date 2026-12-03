@@ -4,6 +4,12 @@
 //! commit. `delete` removes the project directory (the HTTP layer guards it with an
 //! explicit confirm flag). Every project gets an unused port; `crate::devserver` supervises
 //! the dev server on it and reports status back through [`ProjectRegistry::set_devserver`].
+//!
+//! `init` is `orso init` (vendor the integration into an existing site), and `http` holds the
+//! `/api/projects/*` routes, re-exported as `crate::http::projects`.
+
+pub mod http;
+pub mod init;
 
 use std::collections::HashSet;
 use std::net::TcpListener;

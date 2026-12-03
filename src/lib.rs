@@ -23,10 +23,11 @@ pub mod github;
 pub mod github_cache;
 pub mod http;
 pub mod infrastructure;
-pub mod init;
 pub mod interfaces;
 pub mod preview;
 pub mod projects;
+// `orso init` lives with the projects module; `orso::init` stays for the CLI and tests.
+pub use projects::init;
 pub mod providers;
 pub mod review;
 pub mod runtime;

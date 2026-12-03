@@ -163,7 +163,7 @@ pub async fn init(
         .await
         .ok_or_else(|| ApiError::enoent(format!("no such project: {id}")))?;
     let dir = project.dir.clone();
-    tokio::task::spawn_blocking(move || crate::init::run(&dir, false))
+    tokio::task::spawn_blocking(move || crate::projects::init::run(&dir, false))
         .await
         .map_err(|e| ApiError::io(format!("init task failed: {e}")))?
         .map_err(ApiError::badreq)?;

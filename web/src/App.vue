@@ -23,7 +23,7 @@ import type { SetupStatus } from "@/core/types";
 import { useTheme } from "@/lib/theme";
 import { installToast } from "@/lib/toast";
 import AssistantDialog from "@/modules/assistant/AssistantDialog.vue";
-import { useProjectsStore } from "@/modules/projects/store";
+import { useProjectsStore } from "@/modules/projects";
 
 const daemon = useDaemon();
 const projects = useProjectsStore();

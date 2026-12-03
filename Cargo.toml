@@ -95,3 +95,15 @@ path = "tests/content/content_mutation.rs"
 [[test]]
 name = "checkpoints"
 path = "tests/checkpoints/checkpoints.rs"
+
+[[test]]
+name = "projects"
+path = "tests/projects/projects.rs"
+
+[[test]]
+name = "project_init"
+path = "tests/projects/project_init.rs"
+
+[[test]]
+name = "template_deploy"
+path = "tests/projects/template_deploy.rs"

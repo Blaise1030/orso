@@ -11,7 +11,7 @@ vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warni
 
 import CommandPalette from "./CommandPalette.vue";
 import { assistantDialogOpen } from "@/modules/assistant/dialog";
-import { useProjectsStore } from "@/modules/projects/store";
+import { useProjectsStore } from "@/modules/projects";
 
 const empty = { render: () => null };
 

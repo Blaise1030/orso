@@ -37,7 +37,7 @@ vi.mock("@nuxt/ui/components/DropdownMenu.vue", async () => {
 
 import ReviewInbox from "./ReviewInbox.vue";
 import { reviewKeys } from "./queries";
-import { useProjectsStore } from "@/modules/projects/store";
+import { useProjectsStore } from "@/modules/projects";
 import { queryPlugin } from "@/test/queryClient";
 
 /**

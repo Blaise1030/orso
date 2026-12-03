@@ -117,7 +117,7 @@ async fn main() -> ExitCode {
     else {
         return match command {
             Command::Ctl { command } => orso::ctl::run(command).await,
-            Command::Init { dir, force } => match orso::init::run(&dir, force) {
+            Command::Init { dir, force } => match orso::projects::init::run(&dir, force) {
                 Ok(msg) => {
                     print!("{msg}");
                     ExitCode::SUCCESS
