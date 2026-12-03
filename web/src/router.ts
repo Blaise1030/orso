@@ -9,7 +9,7 @@ const CheckpointsPanel = () => import("@/modules/checkpoints/CheckpointsPanel.vu
 const ContentPanel = () => import("@/modules/content/ContentPanel.vue");
 import { DesignPanel } from "@/modules/design";
 const ChangesPage = () => import("@/modules/diff/ChangesPage.vue");
-const FilesPanel = () => import("@/modules/files/FilesPanel.vue");
+import { FilesPanel } from "@/modules/files";
 import { ReviewPanel } from "@/modules/review";
 const AppSettingsPage = () => import("@/modules/settings/AppSettingsPage.vue");
 const SettingsPanel = () => import("@/modules/settings/SettingsPanel.vue");

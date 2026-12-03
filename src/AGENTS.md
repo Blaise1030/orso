@@ -1,6 +1,6 @@
 # Rust daemon (`src/`)
 
-Single crate: lib (`lib.rs`) + bin (`main.rs`). Layer dirs: `domain/`, `application/`, `infrastructure/`, `interfaces/` — each has its own `AGENTS.md`. Subsystem and module dirs `http/ chat/ changes/ content/ design/ review/ runtime/ terminal/` likewise. A module dir owns its logic, helpers and route handlers (`http.rs`); see `docs/conventions/architecture.md`.
+Single crate: lib (`lib.rs`) + bin (`main.rs`). Layer dirs: `domain/`, `application/`, `infrastructure/`, `interfaces/` — each has its own `AGENTS.md`. Subsystem and module dirs `http/ chat/ changes/ content/ design/ files/ review/ runtime/ terminal/` likewise. A module dir owns its logic, helpers and route handlers (`http.rs`); see `docs/conventions/architecture.md`.
 
 ## Single-file modules
 ### `auth`
@@ -22,7 +22,7 @@ Shared `ApiError` + envelope; `ErrorCode` itself lives in `src/domain/error.rs`.
 ### `events`
 `EventBus` -> `WS /ws/events`; flat JSON tagged by `type`.
 ### `fs`
-Sandboxed read-only project file access (tree/file/raw); all paths relative + checked.
+Sandboxed read-only project file access (tree/file/raw); all paths relative + checked. Shared (Platform): `files`, `content` and the `FilePort` adapter use it.
 ### `git`
 Git checkpoints, log/diff/restore, identity; one commit per settled turn.
 ### `git_shim`

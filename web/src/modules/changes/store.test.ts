@@ -26,7 +26,7 @@ vi.mock("@/lib/toast", () => ({
 }));
 
 import { DEPLOY_POLL_MS, DEPLOY_TIMEOUT_MS, SQUASH_NOTE_KEY, SQUASH_UNAVAILABLE, STATUS_POLL_MS, useChangesStore } from "./store";
-import { useFilesStore } from "@/modules/files/store";
+import { useFilesStore } from "@/modules/files";
 import { usePreviewStore } from "@/modules/preview/store";
 import { useContentStore } from "@/modules/content/store";
 import { useAgentProvidersStore, useChatStore } from "@/modules/chat";

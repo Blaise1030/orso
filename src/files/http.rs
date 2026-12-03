@@ -8,9 +8,9 @@ use axum::Json;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use super::{project_dir, query_or_badreq};
 use crate::error::ApiError;
 use crate::fs;
+use crate::http::{project_dir, query_or_badreq};
 use crate::state::AppState;
 
 #[derive(Deserialize)]

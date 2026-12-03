@@ -14,14 +14,15 @@
 # ── Editing: content forms, schema, design tokens, files, the Astro integration ──
 /web/src/modules/content/            @Blaise1030
 /web/src/modules/content-schema/     @Blaise1030
-/web/src/modules/files/              @Blaise1030
 /src/content/                        @Blaise1030
 /src/http/content.rs                 @Blaise1030
-/src/http/files.rs                   @Blaise1030
 /src/http/history.rs                 @Blaise1030
 /packages/astro/                     @Blaise1030
 /tests/content_*.rs                  @Blaise1030
 /e2e/specs/content-editor.spec.ts    @Blaise1030
+# files (moved to the module layout)
+/web/src/modules/files/              @Blaise1030
+/src/files/                          @Blaise1030
 # design (moved to the module layout)
 /web/src/modules/design/             @Blaise1030
 /src/design/                         @Blaise1030

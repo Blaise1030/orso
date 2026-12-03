@@ -5,7 +5,7 @@ import { ApiError } from "@/core/api";
 import { useDaemon } from "@/core/daemon";
 import type { Change, ChangesUpdate, ConflictCandidate, ConflictChoice, ConflictSession, DeployState, PrStatus, ProtectionHint, SyncChangedEvent } from "@/core/types";
 import { errorMessage } from "@orso/utils";
-import { useFilesStore } from "@/modules/files/store";
+import { useFilesStore } from "@/modules/files";
 import { usePreviewStore } from "@/modules/preview/store";
 import { useContentStore } from "@/modules/content/store";
 import { useDesignStore } from "@/modules/design";

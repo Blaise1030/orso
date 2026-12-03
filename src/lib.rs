@@ -14,6 +14,7 @@ pub mod devserver;
 pub mod domain;
 pub mod error;
 pub mod events;
+pub mod files;
 pub mod fs;
 pub mod git;
 pub mod git_shim;

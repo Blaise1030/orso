@@ -11,7 +11,8 @@ pub use crate::design::http as design;
 pub mod devserver;
 pub mod error;
 pub mod events;
-pub mod files;
+// Files routes live with their module (src/files/http.rs).
+pub use crate::files::http as files;
 pub mod github;
 pub mod health;
 pub mod history;

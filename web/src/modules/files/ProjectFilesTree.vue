@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { FileTree, type FileTreeDirectoryHandle } from "@pierre/trees";
-import { savedExpanded, trackExpanded } from "@/lib/treeExpansion";
+import { savedExpanded, trackExpanded } from "./treeExpansion";
 import { TREE_SCROLL_FADE_CSS } from "@/lib/treeScrollFade";
 
 const props = defineProps<{
