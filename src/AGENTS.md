@@ -1,6 +1,6 @@
 # Rust daemon (`src/`)
 
-Single crate: lib (`lib.rs`) + bin (`main.rs`). Layer dirs: `domain/`, `application/`, `infrastructure/`, `interfaces/` — each has its own `AGENTS.md`. Subsystem and module dirs `http/ chat/ changes/ content/ design/ files/ review/ runtime/ terminal/` likewise. A module dir owns its logic, helpers and route handlers (`http.rs`); see `docs/conventions/architecture.md`.
+Single crate: lib (`lib.rs`) + bin (`main.rs`). Layer dirs: `domain/`, `application/`, `infrastructure/`, `interfaces/` — each has its own `AGENTS.md`. Subsystem and module dirs `http/ chat/ changes/ checkpoints/ content/ design/ files/ review/ runtime/ terminal/` likewise. A module dir owns its logic, helpers and route handlers (`http.rs`); see `docs/conventions/architecture.md`.
 
 ## Single-file modules
 ### `auth`

@@ -30,16 +30,13 @@
 # ── Tasks & publishing: tasks (branches), checkpoints, get latest, conflicts, publish ──
 /web/src/modules/changes/            @Blaise1030
 /web/src/modules/diff/               @Blaise1030
-/web/src/modules/checkpoints/        @Blaise1030
 /src/changes/                        @Blaise1030
 /src/changes.rs                      @Blaise1030
 /src/git.rs                          @Blaise1030
 /src/conflict_preview.rs             @Blaise1030
 /src/http/changes.rs                 @Blaise1030
-/src/http/checkpoints.rs             @Blaise1030
 /tests/change_guard.rs               @Blaise1030
 /tests/changes*.rs                   @Blaise1030
-/tests/checkpoints.rs                @Blaise1030
 /tests/conflict_preview.rs           @Blaise1030
 /tests/get_latest.rs                 @Blaise1030
 /tests/sync_*.rs                     @Blaise1030
@@ -51,6 +48,10 @@
 /e2e/specs/sync-auto-resolve.spec.ts @Blaise1030
 /e2e/specs/pr-status.spec.ts         @Blaise1030
 /e2e/specs/branch-protection-hint.spec.ts  @Blaise1030
+# checkpoints (moved to the module layout)
+/web/src/modules/checkpoints/        @Blaise1030
+/src/checkpoints/                    @Blaise1030
+/tests/checkpoints/                  @Blaise1030
 
 # ── Review & collaboration: review inbox, approve / send back, screenshots, share preview, GitHub ──
 # review (moved to the module layout)

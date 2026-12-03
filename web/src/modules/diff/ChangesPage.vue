@@ -9,8 +9,8 @@ import { useChangesStore } from "@/modules/changes/store";
 import { useBranchChangesStore } from "./store";
 
 // The tree and diff renderers come from the History page; they load with this page.
-const ChangedFilesTree = defineAsyncComponent(() => import("@/modules/checkpoints/ChangedFilesTree.vue"));
-const DiffView = defineAsyncComponent(() => import("@/modules/checkpoints/DiffView.vue"));
+const ChangedFilesTree = defineAsyncComponent(() => import("@/modules/checkpoints").then((m) => m.loadChangedFilesTree()));
+const DiffView = defineAsyncComponent(() => import("@/modules/checkpoints").then((m) => m.loadDiffView()));
 
 /** What the open task changes against the live site: its files on the left, their diffs on the right. */
 const props = defineProps<{ projectId: string }>();

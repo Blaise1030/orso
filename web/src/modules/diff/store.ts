@@ -2,7 +2,7 @@ import { defineStore } from "pinia";
 import { computed, onScopeDispose, ref } from "vue";
 import { useDaemon } from "@/core/daemon";
 import { errorMessage } from "@orso/utils";
-import { parseUnifiedDiff, type FileDiff } from "@/modules/checkpoints/diff";
+import { parseUnifiedDiff, type FileDiff } from "@/modules/checkpoints";
 
 /**
  * What the checked-out branch changes against the live site (`origin/main`, else `main`):

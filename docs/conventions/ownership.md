@@ -26,7 +26,7 @@ Once every module has moved, each team's CODEOWNERS block is just its module fol
 | Team | Owns | Web (`web/src/modules/`) | Rust (`src/`) |
 |---|---|---|---|
 | Editing | Content forms, schema, design tokens, files, the Astro integration (`packages/astro`, the `integrations/orso` bridge) | `content`, `content-schema`, `design`, `files` | **`content/`, `design/`, `files/` (moved)** |
-| Tasks & publishing | Tasks (branches), checkpoints, get latest, conflicts, publish | `changes`, `diff`, `checkpoints` | `changes/`, `changes.rs`, `git.rs`, `conflict_preview.rs`; `http/changes`, `checkpoints` |
+| Tasks & publishing | Tasks (branches), checkpoints, get latest, conflicts, publish | `changes`, `diff`, `checkpoints` | **`checkpoints/` (moved)**; `changes/`, `changes.rs`, `git.rs`, `conflict_preview.rs`; `http/changes` |
 | Review & collaboration | Review inbox, Approve / Send back, screenshots, share preview, GitHub, invites | `review`, `github` | **`review/` (moved)**; `github.rs`, `github_cache.rs`; `http/github` |
 | Assistant | Chat, providers, agent installs, terminal | `chat`, `assistant` | **`chat/`, `terminal/` (moved)**; `runtime/`, `providers.rs` |
 | Sites & onboarding | Projects home, new site from `templates/astro-starter`, dev server, preview, setup, settings | `projects`, `preview`, `settings` | `projects.rs`, `init.rs`, `devserver.rs`, `preview.rs`, `snapshot_build.rs`, `watch.rs`, `settings.rs`, `setup_prefs.rs`; `http/projects`, `devserver`, `setup`, `settings` |

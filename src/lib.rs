@@ -4,6 +4,7 @@ pub mod application;
 pub mod auth;
 pub mod changes;
 pub mod chat;
+pub mod checkpoints;
 pub mod composition;
 pub mod config;
 pub mod conflict_preview;

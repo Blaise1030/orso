@@ -5,7 +5,7 @@ import UButton from "@nuxt/ui/components/Button.vue";
 import { versionDiff } from "./history";
 
 // Lazy: the Pierre renderers bring Shiki along, which must stay out of the precached app shell.
-const DiffView = defineAsyncComponent(() => import("@/modules/checkpoints/DiffView.vue"));
+const DiffView = defineAsyncComponent(() => import("@/modules/checkpoints").then((m) => m.loadDiffView()));
 
 const props = defineProps<{
   path: string;

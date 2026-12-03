@@ -3,7 +3,8 @@
 pub mod changes;
 // Chat routes live with their module (src/chat/http.rs).
 pub use crate::chat::http as chat;
-pub mod checkpoints;
+// Checkpoints routes live with their module (src/checkpoints/http.rs).
+pub use crate::checkpoints::http as checkpoints;
 // Content routes live with their module (src/content/http/).
 pub use crate::content::http as content;
 pub mod ctl;

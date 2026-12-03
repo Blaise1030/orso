@@ -16,10 +16,10 @@ use axum::Json;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use super::{project_dir, query_or_badreq};
 use crate::changes;
 use crate::error::ApiError;
 use crate::git;
+use crate::http::{project_dir, query_or_badreq};
 use crate::state::AppState;
 
 const SUMMARY_MAX: usize = 72;
@@ -184,7 +184,7 @@ pub async fn finish_turn(
         }
         None => TurnOutcome::Unchanged,
     };
-    tokio::spawn(super::changes::finish_pending_update(
+    tokio::spawn(crate::http::changes::finish_pending_update(
         state.clone(),
         project_id.to_string(),
     ));
