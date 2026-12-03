@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
-import { chatCheckpoint, pushPullHead, startChange } from "../fixtures/daemon";
-import { expect, openChangePanel, openPrMenu, test } from "../fixtures/orso";
+import { chatCheckpoint, pushPullHead, startChange } from "../../fixtures/daemon";
+import { expect, openChangePanel, openPrMenu, test } from "../../fixtures/orso";
 
 function git(cwd: string, args: string[]): string {
   return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
@@ -12,13 +12,13 @@ const PR = 3;
 
 /** orso's preview bridge with self-capture, as `astro build` injects it with ORSO_PREVIEW=1. */
 function previewBridge(): string {
-  const src = (f: string) => readFileSync(new URL(`../../packages/astro/src/${f}`, import.meta.url), "utf8");
+  const src = (f: string) => readFileSync(new URL(`../../../packages/astro/src/${f}`, import.meta.url), "utf8");
   return `(() => {\n${src("capture.js")}\n${src("bridge.js")}\n})();`;
 }
 
 async function openReview(
   page: import("@playwright/test").Page,
-  orso: import("../fixtures/daemon").orsoEnv,
+  orso: import("../../fixtures/daemon").orsoEnv,
   { bridge = false }: { bridge?: boolean } = {},
 ) {
   const { origin, token, projectId, bareRemote, github } = orso;

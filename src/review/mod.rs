@@ -1,6 +1,12 @@
 //! Reviewing teammates' changes without touching the checkout: a change's head is fetched
 //! into a private `refs/orso/review/<n>` ref (by pull-request number, so forks work) and
 //! diffed straight from the object database. No working-tree change, no branch switch.
+//!
+//! The module owns everything about reviews: `shots` (screenshot comments stored on the repo)
+//! and `http` (the review routes, re-exported as `crate::http::reviews`).
+
+pub mod http;
+pub mod shots;
 
 use std::path::Path;
 

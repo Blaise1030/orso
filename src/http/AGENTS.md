@@ -1,6 +1,6 @@
 # Interfaces — axum HTTP handlers
 
-One file per resource (`changes`, `chat`, `content`, `projects`, `reviews`, `setup`, ...); `mod.rs` is the router + host/auth middleware wiring. Handlers: parse query/body, call state/subsystems, return `ApiError` envelope. Add routes in `mod.rs` and a handler file; keep rules out (push them to the owning subsystem).
+One file per resource (`changes`, `chat`, `content`, `projects`, `setup`, ...), or a re-export of a module's own `http.rs` (`reviews` = `crate::review::http`; new modules follow that); `mod.rs` is the router + host/auth middleware wiring. Handlers: parse query/body, call state/subsystems, return `ApiError` envelope. Add routes in `mod.rs` and a handler file; keep rules out (push them to the owning subsystem).
 
 ## Autonomous workflow
 1. Read this file, the module's `mod.rs` (or the file named below), and its tests first.

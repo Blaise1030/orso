@@ -8,7 +8,7 @@ import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import { cn } from "@/lib/utils";
 import SegmentedControl, { type Segment } from "@/components/ui/SegmentedControl.vue";
 import { HIDDEN_TABS, loadTabOrder, saveTabOrder, tabOrderChanged } from "@/lib/tabOrder";
-import { useInbox } from "@/modules/review/queries";
+import { useInbox } from "@/modules/review";
 import { projectPath, projectTabFromRoute, type ProjectTab } from "@/router";
 const props = defineProps<{ projectId: string }>();
 

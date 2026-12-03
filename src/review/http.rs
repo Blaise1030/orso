@@ -210,7 +210,7 @@ pub(crate) fn clean_assets_soon(
     let repo = repo.to_string();
     tokio::spawn(async move {
         if let Err(e) = github
-            .clean_review_assets(&repo, crate::review_shots::ASSETS_BRANCH, keep)
+            .clean_review_assets(&repo, crate::review::shots::ASSETS_BRANCH, keep)
             .await
         {
             eprintln!("orso: couldn't tidy {repo}'s review images: {}", e.message);
@@ -233,12 +233,12 @@ pub async fn asset(
     Path(id): Path<String>,
     Query(q): Query<AssetQuery>,
 ) -> Result<Response, ApiError> {
-    if !crate::review_shots::is_asset_path(&q.path) || !crate::review_shots::is_sha(&q.sha) {
+    if !crate::review::shots::is_asset_path(&q.path) || !crate::review::shots::is_sha(&q.sha) {
         return Err(ApiError::badreq("Not a review image"));
     }
     let (_, repo) = project_repo(&state, &id).await?;
     let bytes = state.github.raw_file(&repo, &q.sha, &q.path).await?;
-    let Some(mime) = crate::review_shots::image_mime(&bytes) else {
+    let Some(mime) = crate::review::shots::image_mime(&bytes) else {
         return Err(ApiError::badreq("Not a review image"));
     };
     Ok((
@@ -305,7 +305,7 @@ pub struct CommentBody {
     body: String,
     /// Attached images (PNG, JPEG, GIF or WebP; at most 10 of 5 MB).
     #[serde(default)]
-    images: Vec<crate::review_shots::UploadIn>,
+    images: Vec<crate::review::shots::UploadIn>,
 }
 
 /// Stores `images` on the repo's `orso-review-assets` branch under `{folder}/{pr}/{date}/`, in
@@ -317,7 +317,7 @@ async fn store_images(
     pr: u64,
     images: Vec<(Vec<u8>, &'static str)>,
 ) -> Result<Vec<String>, ApiError> {
-    use crate::review_shots::{asset_path, new_id, ASSETS_BRANCH};
+    use crate::review::shots::{asset_path, new_id, ASSETS_BRANCH};
     if images.is_empty() {
         return Ok(Vec::new());
     }
@@ -353,7 +353,7 @@ pub async fn comment(
     Json(body): Json<CommentBody>,
 ) -> Result<Json<TimelineItem>, ApiError> {
     let text = body.body.trim();
-    let images = crate::review_shots::validate_uploads(&body.images)?;
+    let images = crate::review::shots::validate_uploads(&body.images)?;
     if text.is_empty() && images.is_empty() {
         return Err(ApiError::badreq("Write a comment first"));
     }
@@ -364,7 +364,7 @@ pub async fn comment(
         return Err(ApiError::enoent(GONE));
     }
     let urls = store_images(&state, &repo, "uploads", number, images).await?;
-    let markdown = crate::review_shots::comment_markdown(text, &urls);
+    let markdown = crate::review::shots::comment_markdown(text, &urls);
     Ok(Json(
         state.github.add_comment(&repo, number, &markdown).await?,
     ))
@@ -377,9 +377,9 @@ pub async fn comment(
 pub async fn review_with_shots(
     State(state): State<AppState>,
     Path((id, number)): Path<(String, u64)>,
-    Json(req): Json<crate::review_shots::ShotReviewIn>,
+    Json(req): Json<crate::review::shots::ShotReviewIn>,
 ) -> Result<StatusCode, ApiError> {
-    use crate::review_shots::{review_markdown, validate, ReviewEvent};
+    use crate::review::shots::{review_markdown, validate, ReviewEvent};
     let items = validate(&req)?;
     let (project, repo) = project_repo(&state, &id).await?;
     let me = state.github.signed_in_login().await?;
@@ -562,7 +562,7 @@ mod tests {
         body: &str,
         head: &str,
         items: Value,
-    ) -> Json<crate::review_shots::ShotReviewIn> {
+    ) -> Json<crate::review::shots::ShotReviewIn> {
         Json(
             serde_json::from_value(
                 json!({ "event": event, "body": body, "headSha": head, "items": items }),
@@ -1250,7 +1250,7 @@ mod tests {
         let png = base64::engine::general_purpose::STANDARD.encode(b"\x89PNG\r\n\x1a\nrest");
         let body = Json(CommentBody {
             body: "".into(),
-            images: vec![crate::review_shots::UploadIn {
+            images: vec![crate::review::shots::UploadIn {
                 base64: png,
                 mime: "image/png".into(),
                 name: "hero.png".into(),
@@ -1274,7 +1274,7 @@ mod tests {
         let (state, id) = setup(tmp.path(), false, Some("acme/site")).await;
         let body = Json(CommentBody {
             body: "look".into(),
-            images: vec![crate::review_shots::UploadIn {
+            images: vec![crate::review::shots::UploadIn {
                 base64: "PHN2Zz4=".into(),
                 mime: "image/png".into(),
                 name: "x.png".into(),

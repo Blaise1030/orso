@@ -10,7 +10,7 @@ const ContentPanel = () => import("@/modules/content/ContentPanel.vue");
 const DesignPanel = () => import("@/modules/design/DesignPanel.vue");
 const ChangesPage = () => import("@/modules/diff/ChangesPage.vue");
 const FilesPanel = () => import("@/modules/files/FilesPanel.vue");
-const ReviewPanel = () => import("@/modules/review/ReviewPanel.vue");
+import { ReviewPanel } from "@/modules/review";
 const AppSettingsPage = () => import("@/modules/settings/AppSettingsPage.vue");
 const SettingsPanel = () => import("@/modules/settings/SettingsPanel.vue");
 

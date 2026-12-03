@@ -2385,7 +2385,7 @@ impl GithubAuth {
         files: &[(String, Vec<u8>)],
     ) -> Result<String, ApiError> {
         use base64::Engine;
-        // The blobs are independent, so they upload at once (at most `review_shots::MAX_ITEMS`);
+        // The blobs are independent, so they upload at once (at most `review::shots::MAX_ITEMS`);
         // the first failure fails the whole commit, as before.
         let blobs =
             futures_util::future::try_join_all(files.iter().map(|(path, bytes)| async move {

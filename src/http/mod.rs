@@ -14,7 +14,8 @@ pub mod github;
 pub mod health;
 pub mod history;
 pub mod projects;
-pub mod reviews;
+// Review routes live with their module (src/review/http.rs).
+pub use crate::review::http as reviews;
 pub mod settings;
 pub mod setup;
 pub mod terminal;
@@ -128,7 +129,7 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/api/projects/{id}/reviews/{n}/comments",
             post(reviews::comment).layer(DefaultBodyLimit::max(
-                crate::review_shots::MAX_COMMENT_BODY_BYTES,
+                crate::review::shots::MAX_COMMENT_BODY_BYTES,
             )),
         )
         .route(
@@ -138,7 +139,7 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/api/projects/{id}/reviews/{n}/review-with-shots",
             post(reviews::review_with_shots)
-                .layer(DefaultBodyLimit::max(crate::review_shots::MAX_BODY_BYTES)),
+                .layer(DefaultBodyLimit::max(crate::review::shots::MAX_BODY_BYTES)),
         )
         .route(
             "/api/projects/{id}/devserver/restart",

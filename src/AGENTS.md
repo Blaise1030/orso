@@ -1,6 +1,6 @@
 # Rust daemon (`src/`)
 
-Single crate: lib (`lib.rs`) + bin (`main.rs`). Layer dirs: `domain/`, `application/`, `infrastructure/`, `interfaces/` — each has its own `AGENTS.md`. Subsystem dirs `http/ chat/ changes/ content/ runtime/ terminal/` likewise.
+Single crate: lib (`lib.rs`) + bin (`main.rs`). Layer dirs: `domain/`, `application/`, `infrastructure/`, `interfaces/` — each has its own `AGENTS.md`. Subsystem and module dirs `http/ chat/ changes/ content/ review/ runtime/ terminal/` likewise. A module dir owns its logic, helpers and route handlers (`http.rs`); see `docs/conventions/architecture.md`.
 
 ## Single-file modules
 ### `auth`
@@ -41,10 +41,6 @@ Per-project preview origins: loopback proxy to the dev server.
 Project registry id->dir; create/clone/init, state dir.
 ### `providers`
 Coding-CLI provider registry + turn-end hook injection.
-### `review`
-Fetch a change head into `refs/orso/review/<n>`; review without touching checkout.
-### `review_shots`
-Screenshot review comments stored on the repo.
 ### `settings`
 Per-project `orso.json` settings with defaults.
 ### `setup_prefs`

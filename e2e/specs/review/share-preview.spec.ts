@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 
-import { startChange, chatCheckpoint } from "../fixtures/daemon";
-import { expect, expectShared, openChangePanel, openPrMenu, openedUrl, test } from "../fixtures/orso";
+import { startChange, chatCheckpoint } from "../../fixtures/daemon";
+import { expect, expectShared, openChangePanel, openPrMenu, openedUrl, test } from "../../fixtures/orso";
 
 function git(cwd: string, args: string[]): string {
   return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
@@ -9,7 +9,7 @@ function git(cwd: string, args: string[]): string {
 
 async function startChangeAndCheckpoint(
   page: import("@playwright/test").Page,
-  orso: import("../fixtures/daemon").orsoEnv,
+  orso: import("../../fixtures/daemon").orsoEnv,
   title = "New post: Launch week",
 ) {
   const { origin, token, projectId } = orso;

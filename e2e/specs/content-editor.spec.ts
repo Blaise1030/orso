@@ -292,4 +292,3 @@ test("hello-orso entry shows /posts/hello-orso/ in the split preview beside the 
   await expect(page.getByTestId("content-split-pane").frameLocator("iframe").getByRole("heading", { level: 1 }))
     .toHaveText(SAMPLE_TITLE, { timeout: 180_000 });
 });
-});

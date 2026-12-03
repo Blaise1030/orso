@@ -1,5 +1,5 @@
-import { startChange, chatCheckpoint } from "../fixtures/daemon";
-import { expect, expectShared, openChangePanel, openPrMenu, openedUrl, test } from "../fixtures/orso";
+import { startChange, chatCheckpoint } from "../../fixtures/daemon";
+import { expect, expectShared, openChangePanel, openPrMenu, openedUrl, test } from "../../fixtures/orso";
 
 test("writer marks a shared draft change ready for review", async ({ page, orso }) => {
   const { origin, token, projectId, github } = orso;

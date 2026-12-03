@@ -53,18 +53,16 @@
 /e2e/specs/branch-protection-hint.spec.ts  @Blaise1030
 
 # ── Review & collaboration: review inbox, approve / send back, screenshots, share preview, GitHub ──
+# review (moved to the module layout)
 /web/src/modules/review/             @Blaise1030
+/src/review/                         @Blaise1030
+/e2e/specs/review/                   @Blaise1030
+# github (not moved yet)
 /web/src/modules/github/             @Blaise1030
-/src/review.rs                       @Blaise1030
-/src/review_shots.rs                 @Blaise1030
 /src/github.rs                       @Blaise1030
 /src/github_cache.rs                 @Blaise1030
-/src/http/reviews.rs                 @Blaise1030
 /src/http/github.rs                  @Blaise1030
 /tests/github.rs                     @Blaise1030
-/e2e/specs/review-inbox.spec.ts      @Blaise1030
-/e2e/specs/ready-for-review.spec.ts  @Blaise1030
-/e2e/specs/share-preview.spec.ts     @Blaise1030
 
 # ── Assistant: chat, providers, agent installs, terminal ──
 /web/src/modules/chat/               @Blaise1030
