@@ -6,7 +6,7 @@ import { useGithubStore } from "@/modules/github";
 import type { ShotItem } from "./shots/queue";
 import { shotItemsForReview } from "./shots/send";
 import { errorMessage } from "@orso/utils";
-import type { ParsedDiff } from "../checkpoints/diff";
+import type { ParsedDiff } from "@/modules/checkpoints";
 
 /**
  * The review module's server state, held in TanStack Query: data is shared between the rail,

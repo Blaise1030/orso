@@ -7,7 +7,7 @@
  * doesn't pull them into the importer's bundle.
  */
 export { parseUnifiedDiff } from "./diff";
-export type { FileDiff } from "./diff";
+export type { FileDiff, ParsedDiff } from "./diff";
 
 export const CheckpointsPanel = () => import("./CheckpointsPanel.vue");
 export const loadDiffView = () => import("./DiffView.vue");
