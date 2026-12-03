@@ -31,15 +31,16 @@ Rules:
 
 ### Moving there
 
-This layout is the target. Today:
+Every product module has moved: `review`, `design`, `terminal`, `chat`, `files`, `content`, `checkpoints`, `projects`, `preview`, `settings`, `changes`, `assistant`, `github`, plus `content-schema` (web only). Each has its folders, an `AGENTS.md` and its CODEOWNERS lines, and every web module has an `index.ts`. Rule 3 is now enforced on the web: `web/src/architecture.test.ts` fails when a file outside a module imports one of its files (`vi.mock(...)` in tests is exempt).
 
-- About 30 Rust files sit loose in `src/*.rs`, and the route handlers are in `src/http/*.rs`.
-- Integration tests and e2e specs are flat in `tests/` and `e2e/specs/`.
-- No web module has an `index.ts` yet, so modules import each other's files directly.
+What's left:
 
-Moved so far: `review`, `design`, `terminal`, `chat`, `files`, `content`, `checkpoints`, `projects`, `preview`, `settings`, `changes`, `assistant`, `github`.
+- Platform files stay loose in `src/*.rs`: `git.rs` (most modules use it), `fs.rs` (files, content and the `FilePort` adapter), `setup_prefs.rs` (settings and terminal), plus the startup and security files.
+- A few moved files keep a crate-root re-export (`orso::init`, `orso::devserver`, `orso::snapshot_build`, `orso::watch`, `orso::conflict_preview`, `orso::providers`, `orso::runtime`) so the contract tests stay unchanged. New code uses the module path.
+- `src/http/mod.rs` still re-exports each module's `http` under its old name (`http::reviews`, `http::content`, ...), so handlers can call each other through `crate::http::`.
+- Shared tests (`architecture`, `health`, `static`, `ctl`, `git_shim`) and `e2e/specs/smoke.spec.ts` stay at the top of `tests/` and `e2e/specs/`, owned by Platform.
 
-Move one module per commit, without changing behaviour: the contract tests in `tests/` pass unchanged. That commit adds the module's `index.ts` and switches other modules to import from it. Once every module has moved, the web architecture test enforces rule 3. Until then, new code follows the target layout.
+A new module follows the layout from the start: its folders, an `AGENTS.md`, an `index.ts` and its CODEOWNERS lines, in the same PR.
 
 ## How modules work together (Rust)
 

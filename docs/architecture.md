@@ -28,11 +28,17 @@ systems can change without touching domain rules or use-cases.
 | domain | [domain/mod.rs](/Users/blaise/Developer/cms/src/domain/mod.rs) | `ErrorCode`, `ProjectId`, `ChatId`, `ChangeBranch` + invariants. No I/O. |
 | application | [application/mod.rs](/Users/blaise/Developer/cms/src/application/mod.rs) | Port traits (`GitPort`, `FilePort`, `ProjectPort`, `GithubPort`, `EventPort`) and use-cases over them. |
 | infrastructure | [infrastructure/mod.rs](/Users/blaise/Developer/cms/src/infrastructure/mod.rs) | Adapters (`GitAdapter`, `FileAdapter`, `ProjectAdapter`, `GithubAdapter`, `EventAdapter`) over the existing subsystem modules (`git`, `fs`, `github`, `projects`, `events`, `runtime`, `chat`, `devserver`, `watch`, `terminal`), which are infrastructure by classification. |
-| interfaces | [interfaces/mod.rs](/Users/blaise/Developer/cms/src/interfaces/mod.rs) | HTTP (`http/` handlers + router), CLI (`main.rs`), ctl. Only transport translation. |
+| interfaces | [interfaces/mod.rs](/Users/blaise/Developer/cms/src/interfaces/mod.rs) | HTTP (`http/mod.rs` router + middleware; each module's handlers in `src/<module>/http.rs`), CLI (`main.rs`), ctl. Only transport translation. |
 | composition | [composition.rs](/Users/blaise/Developer/cms/src/composition.rs) | `build_router`, `use_cases`: the one place adapters meet use-cases. `AppState` is the runtime registry it wires. |
 
 Legacy paths (`orso::error`, `orso::http`, `orso::git`, ...) remain as
 re-export shims; new code imports the layer paths.
+
+Product modules (`assistant`, `changes`, `chat`, `checkpoints`, `content`, `design`, `files`,
+`github`, `preview`, `projects`, `review`, `settings`, `terminal`) each live in `src/<module>/`,
+with their route handlers in `http.rs` ([conventions/architecture.md](conventions/architecture.md#modules)).
+A few moved files keep a crate-root re-export for the tests (`orso::init`, `orso::devserver`,
+`orso::snapshot_build`, `orso::watch`, `orso::conflict_preview`, `orso::providers`, `orso::runtime`).
 
 ## Web UI (`web/src/`)
 
@@ -46,7 +52,7 @@ re-export shims; new code imports the layer paths.
 ## Rules (enforced by tests)
 
 - [tests/architecture.rs](/Users/blaise/Developer/cms/tests/architecture.rs): domain has no tokio/axum/reqwest/fs/process; application imports no infrastructure/interfaces; the router is built via the composition root; `ErrorCode` is owned by domain.
-- [architecture.test.ts](/Users/blaise/Developer/cms/web/src/architecture.test.ts): same checks for the web layers, plus use-cases proven against a fake port.
+- [architecture.test.ts](/Users/blaise/Developer/cms/web/src/architecture.test.ts): same checks for the web layers, plus use-cases proven against a fake port; every web module has an `index.ts`, and modules import each other only through it.
 
 Run: `cargo test --test architecture` and `pnpm --dir web test src/architecture.test.ts`.
 
@@ -54,4 +60,4 @@ Run: `cargo test --test architecture` and `pnpm --dir web test src/architecture.
 
 1. **Done (strangler skeleton):** layers, ports, adapters, composition root, conformance tests.
 2. Move `http/` handlers behind application use-cases slice by slice (changes, content, chat); delete shims as callers migrate.
-3. Split `github.rs` behind `GithubPort`; shrink `AppState` to `Arc<dyn Port>` fields.
+3. Split `github/mod.rs` behind `GithubPort`; shrink `AppState` to `Arc<dyn Port>` fields.
