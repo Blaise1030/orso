@@ -96,3 +96,9 @@ test("old sections and mocks are gone, with their copy", () => {
   const home = messages().home;
   for (const k of ["howItWorks", "bands"]) assert.equal(home[k], undefined, k);
 });
+
+test("setup help link points at the compatibility article when it exists", () => {
+  assert.ok(existsSync(resolve(root, "src/content/helpDocs/en/is-my-site-compatible.md")));
+  assert.match(built(), /href="\/help\/is-my-site-compatible\/"/);
+  assert.match(read("src/components/sections/Setup.astro"), /loadHelp/);
+});

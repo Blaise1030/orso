@@ -1,8 +1,13 @@
 ---
 import DownloadButton from "../vue/DownloadButton.vue";
 import { getI18n } from "../../i18n";
+import { loadHelp } from "../../lib/help";
 
-const { t, group, path } = getI18n(Astro.url);
+const { t, group, path, locale } = getI18n(Astro.url);
+
+// Link the compatibility article only when it exists; otherwise the Help home.
+const { docs } = await loadHelp(locale);
+const requirementsHref = docs.some((doc) => doc.id === "is-my-site-compatible") ? "/help/is-my-site-compatible/" : "/help/";
 
 const steps = ["download", "open", "skill"];
 ---
@@ -29,7 +34,7 @@ const steps = ["download", "open", "skill"];
     <p class="mt-8 text-small text-muted">
       {t("home.setup.requirements")}
       {" "}
-      <a class="link text-ink" href={path("/help/is-my-site-compatible/")}>{t("home.setup.requirementsLink")}</a>
+      <a class="link text-ink" href={path(requirementsHref)}>{t("home.setup.requirementsLink")}</a>
     </p>
   </div>
 </section>
