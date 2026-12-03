@@ -32,3 +32,17 @@ test("hero keeps the headline and speaks to the developer", () => {
   assert.match(read("src/components/sections/Hero.astro"), /landingShot\("hero-workspace"\)/);
   assert.match(read("src/components/sections/Hero.astro"), /#how-it-works/);
 });
+
+test("task story has four ordered steps with real shots", () => {
+  const story = messages().home.taskStory;
+  assert.equal(story.title, "From request to live page, without you writing a line.");
+  assert.deepEqual(Object.values(story.steps).map((s) => s.title), ["Start a task", "Edit, or ask the agent", "You review it", "Publish"]);
+  const src = read("src/components/sections/TaskStory.astro");
+  assert.match(src, /<ol\b/);
+  assert.match(src, /md:grid-cols-2/);
+  for (const id of ["task-new", "task-edit", "task-review", "task-publish"]) assert.match(src, new RegExp(`landingShot\\("${id}"\\)`));
+});
+
+test("how-it-works anchor appears exactly once on the built page", () => {
+  assert.equal(built().match(/id="how-it-works"/g)?.length, 1);
+});

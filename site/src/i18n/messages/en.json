@@ -80,6 +80,31 @@
       "agents": "Agents",
       "comingSoon": "Coming soon"
     },
+    "taskStory": {
+      "title": "From request to live page, without you writing a line.",
+      "steps": {
+        "start": {
+          "title": "Start a task",
+          "body": "The live site can't be edited directly. A writer clicks New task, gives it a title, and every save after that goes on its own branch.",
+          "shotAlt": "The Orso New task dialog with the title \"New post: Launch week\" typed in."
+        },
+        "edit": {
+          "title": "Edit, or ask the agent",
+          "body": "Forms and rich text for posts and pages. For anything a form can't do, such as a new section or a layout change, they ask their own agent in plain English and watch the preview update.",
+          "shotAlt": "The Orso editor beside a live preview, with an agent chat asking for a new section on the \"Launch week\" post."
+        },
+        "review": {
+          "title": "You review it",
+          "body": "The task lands in your Reviews inbox. Check the preview and What changed, then Approve or Send back with notes, the same as any pull request, because it is one.",
+          "shotAlt": "The Orso Reviews inbox showing the \"Launch week\" task with its preview, What changed, and Approve and Send back buttons."
+        },
+        "publish": {
+          "title": "Publish",
+          "body": "Once it's approved, Publish merges to `main` and your existing deploy puts it live. Branch protection still applies.",
+          "shotAlt": "The Orso Publish control for the approved \"Launch week\" task, ready to merge to main."
+        }
+      }
+    },
     "setup": {
       "title": "Cost and setup",
       "body": "Orso is free and open source. Connect your own AI coding agent and use your existing account and plan. You pay the agent provider directly; Orso adds no AI usage charges.",
