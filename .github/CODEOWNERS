@@ -63,9 +63,8 @@
 /src/terminal/                       @Blaise1030
 
 # ── Sites & onboarding: projects home, new site, dev server, preview, setup, settings ──
-/src/setup_prefs.rs                  @Blaise1030
 /templates/astro-starter/            @Blaise1030
-# settings (moved to the module layout); src/setup_prefs.rs above is shared with terminal
+# settings (moved to the module layout); src/setup_prefs.rs is a Platform file (settings and terminal use it)
 /web/src/modules/settings/           @Blaise1030
 /src/settings/                       @Blaise1030
 /tests/settings/                     @Blaise1030
@@ -111,6 +110,7 @@
 /src/shell.rs                        @Blaise1030
 /src/composition.rs                  @Blaise1030
 /src/config.rs                       @Blaise1030
+/src/setup_prefs.rs                  @Blaise1030
 /src/state.rs                        @Blaise1030
 /src/error.rs                        @Blaise1030
 /src/events.rs                       @Blaise1030

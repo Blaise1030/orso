@@ -29,9 +29,9 @@ Once every module has moved, each team's CODEOWNERS block is just its module fol
 | Tasks & publishing | Tasks (branches), checkpoints, get latest, conflicts, publish | `changes`, `checkpoints` | **`changes/`, `checkpoints/` (moved)**; `git.rs` (shared, stays at `src/`) |
 | Review & collaboration | Review inbox, Approve / Send back, screenshots, share preview, GitHub, invites | `review`, `github` | **`github/`, `review/` (moved)** |
 | Assistant | Chat, providers, agent installs, terminal | `chat`, `assistant` | **`assistant/`, `chat/`, `terminal/` (moved)** |
-| Sites & onboarding | Projects home, new site from `templates/astro-starter`, dev server, preview, setup, settings | `projects`, `preview`, `settings` | **`preview/`, `projects/`, `settings/` (moved)**; `setup_prefs.rs` |
+| Sites & onboarding | Projects home, new site from `templates/astro-starter`, dev server, preview, setup, settings | `projects`, `preview`, `settings` | **`preview/`, `projects/`, `settings/` (moved)**. `setup_prefs.rs` is Platform's file; each module owns its own keys in it |
 | Growth & docs | Homepage, help centre, blog (`site/`) | — | — |
-| Platform | Layers, wiring, security, desktop app, CI and release | `app/`, `core/`, `components/`, `ui/`, `lib/`, `test/`, the layer folders | `domain/`, `application/`, `infrastructure/`, `interfaces/`, `http/mod.rs`, `auth.rs`, `git_shim.rs`, `shell.rs`, `composition.rs`, startup files; `src-tauri/`, `.github/` |
+| Platform | Layers, wiring, security, desktop app, CI and release | `app/`, `core/`, `components/`, `ui/`, `lib/`, `test/`, the layer folders | `domain/`, `application/`, `infrastructure/`, `interfaces/`, `http/mod.rs`, `auth.rs`, `git_shim.rs`, `shell.rs`, `composition.rs`, `setup_prefs.rs`, startup files; `src-tauri/`, `.github/` |
 
 ## Shared seams
 
