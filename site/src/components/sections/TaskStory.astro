@@ -13,31 +13,91 @@ const steps = [
 ];
 ---
 
-<section class="pt-section" id="how-it-works" aria-labelledby="taskstory-title">
+<!--
+  Sticky scroll from md up: the steps scroll on the left while one pinned panel on the right shows
+  the shot of the step in the middle of the viewport. Below md each step shows its own shot inline.
+  Without JavaScript the first shot stays pinned and every step reads at full strength.
+-->
+<section class="group pt-section" id="how-it-works" aria-labelledby="taskstory-title" data-task-story>
   <div class="page">
     <h2 id="taskstory-title" class="w-full text-title tracking-display text-ink md:max-w-3/4">{t("home.taskStory.title")}</h2>
 
-    <ol class="mt-10 grid list-none gap-12 p-0 md:mt-12 md:gap-16">
-      {steps.map((step, index) => (
-        <li class="grid min-w-0 gap-8 md:grid-cols-2 md:items-center">
-          <div>
-            <p class="font-mono text-label text-muted">{String(index + 1).padStart(2, "0")}</p>
-            <h3 class="mt-2 max-w-measure text-heading tracking-normal text-ink">
-              {t(`home.taskStory.steps.${step.key}.title`)}
-            </h3>
-            <p class="mt-3 max-w-measure text-body text-muted">
-              {t(`home.taskStory.steps.${step.key}.body`)}
-            </p>
+    <div class="mt-10 grid gap-8 md:mt-12 md:grid-cols-2 md:gap-16">
+      <ol class="m-0 grid list-none gap-12 p-0 md:gap-0">
+        {steps.map((step, index) => (
+          <li
+            class="flex min-w-0 flex-col justify-center gap-8 transition-opacity duration-gentle ease-gentle md:min-h-story-step md:group-data-ready:not-data-active:opacity-40"
+            data-task-step={index}
+            data-active={index === 0 ? "" : undefined}
+          >
+            <div>
+              <p class="font-mono text-label text-muted">{String(index + 1).padStart(2, "0")}</p>
+              <h3 class="mt-2 max-w-measure text-heading tracking-normal text-ink">
+                {t(`home.taskStory.steps.${step.key}.title`)}
+              </h3>
+              <p class="mt-3 max-w-measure text-body text-muted">
+                {t(`home.taskStory.steps.${step.key}.body`)}
+              </p>
+            </div>
+            <figure class="m-0 min-w-0 md:hidden">
+              <AppShot
+                shot={step.shot}
+                alt={t(`home.taskStory.steps.${step.key}.shotAlt`)}
+                sizes="100vw"
+              />
+            </figure>
+          </li>
+        ))}
+      </ol>
+
+      <div class="hidden min-w-0 md:block">
+        <div class="sticky top-0 flex h-dvh items-center">
+          <div class="grid w-full">
+            {steps.map((step, index) => (
+              <figure
+                class="col-start-1 row-start-1 m-0 min-w-0 opacity-0 transition-opacity duration-gentle ease-gentle data-active:opacity-100"
+                data-task-shot={index}
+                data-active={index === 0 ? "" : undefined}
+              >
+                <AppShot
+                  shot={step.shot}
+                  alt={t(`home.taskStory.steps.${step.key}.shotAlt`)}
+                  sizes="(min-width: 48rem) 32rem, 100vw"
+                />
+              </figure>
+            ))}
           </div>
-          <figure class={`m-0 min-w-0 ${index % 2 === 1 ? "md:order-first" : ""}`}>
-            <AppShot
-              shot={step.shot}
-              alt={t(`home.taskStory.steps.${step.key}.shotAlt`)}
-              sizes="(min-width: 48rem) 32rem, 100vw"
-            />
-          </figure>
-        </li>
-      ))}
-    </ol>
+        </div>
+      </div>
+    </div>
   </div>
 </section>
+
+<script>
+  let observer: IntersectionObserver | undefined;
+
+  document.addEventListener("astro:page-load", () => {
+    observer?.disconnect();
+    const section = document.querySelector<HTMLElement>("[data-task-story]");
+    if (!section) return;
+
+    const steps = [...section.querySelectorAll<HTMLElement>("[data-task-step]")];
+    const shots = [...section.querySelectorAll<HTMLElement>("[data-task-shot]")];
+    const activate = (index: string) => {
+      for (const el of steps) el.toggleAttribute("data-active", el.dataset.taskStep === index);
+      for (const el of shots) el.toggleAttribute("data-active", el.dataset.taskShot === index);
+    };
+
+    // A step is active while it crosses the middle line of the viewport.
+    observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) activate((entry.target as HTMLElement).dataset.taskStep ?? "0");
+        }
+      },
+      { rootMargin: "-50% 0px -50% 0px" },
+    );
+    for (const step of steps) observer.observe(step);
+    section.toggleAttribute("data-ready", true);
+  });
+</script>

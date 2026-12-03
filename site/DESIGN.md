@@ -89,6 +89,7 @@ spacing:
   section-wide: 7rem
   header: 3.25rem
   rise: 0.75rem
+  story-step: 80vh
 ---
 
 ## Overview
@@ -139,7 +140,7 @@ The scale has six roles (`--text-*`): `label` 0.75rem/1.5, `small` 0.875rem/1.55
 
 The home page is an **open canvas**: product-first, airy, Gui-inspired craft on Orso tokens. Landing sections sit in a centred `max-w-5xl` column (`mx-auto`) on `bg-surface` and separate with one `--spacing-section` gap each (`pt-section`), not stacked `py-section` pairs and not `max-w-7xl border-x` document frames. The `page` utility supplies gutters for copy and product panels. Blog, Help and legal share the same `page mx-auto max-w-5xl` column as home — no outer `border-x` desk frames; interiors use stacked hairline lists and a quiet help nav instead of bordered card grids.
 
-Home order: hero (left-aligned headline, lead, dual CTAs, one inset product shot) → logos (title, body, marks) → task story (four steps) → repo-as-CMS → what you keep → setup → FAQ → footer CTA. Sections use `pt-section` (`--spacing-section`, 4.5rem) so the gap between any two is one token; the Logos stack strip deliberately uses the smaller `pt-12 md:pt-16`; the hero may use `pt-section-wide` (7rem) for page top only; the footer adds `pb-section` for the page bottom.
+Home order: hero (left-aligned headline, lead, dual CTAs, one inset product shot) → logos (title, body, marks) → task story (four steps; from `md` up a sticky scroll: steps scroll on the left, each `min-h-story-step`, while one pinned shot on the right cross-fades to the step crossing the middle of the viewport; below `md` each step shows its shot inline) → repo-as-CMS → what you keep → setup → FAQ → footer CTA. Sections use `pt-section` (`--spacing-section`, 4.5rem) so the gap between any two is one token; the Logos stack strip deliberately uses the smaller `pt-12 md:pt-16`; the hero may use `pt-section-wide` (7rem) for page top only; the footer adds `pb-section` for the page bottom.
 
 The hero shows a single product capture (preview shot, with clip when available) filling the `max-w-5xl` column — Gui-style, not a multi-tab grid. No sand plate and no `shadow-raised` on the shot.
 
@@ -167,8 +168,9 @@ Buttons use `--radius-md` (0.5rem) and are compact, never pills. Product panels,
 | `--ease-settle` | cubic-bezier(0.16, 1, 0.3, 1) | The hero sequence |
 | `--motion-stagger` | 45ms | Delay between hero words |
 | `--spacing-rise` | 0.75rem | Entrance travel |
+| `--spacing-story-step` | 80vh | Height of each task-story step in the sticky scroll |
 
-There is one orchestrated page-load moment: the hero headline arrives word by word with a short blur, followed by the lead, actions and product panel. Nothing fades in on scroll. Motion after load answers an action (a tab click, an FAQ opening, a page change). Under `prefers-reduced-motion: reduce` every animation, transition, view transition and smooth scroll is switched off.
+There is one orchestrated page-load moment: the hero headline arrives word by word with a short blur, followed by the lead, actions and product panel. Nothing fades in on scroll. Motion after load answers an action (a tab click, an FAQ opening, a page change), or follows the reader's scroll position in the task story's pinned shot; that is a scroll-linked swap, not a reveal. Under `prefers-reduced-motion: reduce` every animation, transition, view transition and smooth scroll is switched off.
 
 ## Components
 
