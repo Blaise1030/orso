@@ -23,3 +23,12 @@ test("hasAppShot needs both light and dark", () => {
   assert.match(read("src/lib/appShots.ts"), /export function hasAppShot\(id: string\): boolean/);
   assert.match(read("src/lib/appShots.ts"), /-light\.png[\s\S]*-dark\.png|-dark\.png[\s\S]*-light\.png/);
 });
+
+test("hero keeps the headline and speaks to the developer", () => {
+  const hero = messages().home.hero;
+  assert.equal(hero.headline, "Your repository is already a CMS.");
+  assert.equal(hero.body, "Orso is a Mac app that lets your content team edit the site in your repo, with forms, a live preview and their own AI agent. Every edit is a pull request you review. Nothing goes live until someone clicks Publish.");
+  assert.equal(hero.note, "Free, open-source Mac app. Content stays in your repo.");
+  assert.match(read("src/components/sections/Hero.astro"), /landingShot\("hero-workspace"\)/);
+  assert.match(read("src/components/sections/Hero.astro"), /#how-it-works/);
+});

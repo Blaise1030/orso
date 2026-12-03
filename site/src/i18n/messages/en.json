@@ -67,10 +67,10 @@
   "home": {
     "hero": {
       "headline": "Your repository is already a CMS.",
-      "body": "Give marketers and writers an editor for the Markdown you already have. Every change is a pull request you review. Nothing goes live until you Publish. Developers keep the repo, the history and the deploy; the rest of the team gets tasks, previews and a Publish button.",
+      "body": "Orso is a Mac app that lets your content team edit the site in your repo, with forms, a live preview and their own AI agent. Every edit is a pull request you review. Nothing goes live until someone clicks Publish.",
       "secondary": "See what it does",
       "note": "Free, open-source Mac app. Content stays in your repo.",
-      "shotAlt": "Orso previewing a blog post on the draft site, with the agent panel open beside it."
+      "shotAlt": "Orso with a blog post open in the editor, the live preview beside it and the assistant open."
     },
     "logos": {
       "label": "Works with your stack",
