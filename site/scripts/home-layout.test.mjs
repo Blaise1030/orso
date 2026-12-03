@@ -54,3 +54,10 @@ test("repo-as-CMS section makes the agent argument", () => {
   assert.match(read("src/components/sections/RepoCms.astro"), /landingShot\("changes-diff"\)/);
   assert.match(built(), /GitHub is the CMS\. Agents are the editors\./);
 });
+
+test("keep grid lists six things the developer keeps", () => {
+  const k = messages().home.keep;
+  assert.equal(k.title, "What you keep");
+  assert.deepEqual(Object.values(k.items).map((i) => i.title), ["Your repo.", "Your deploy.", "Your rules.", "Your agent plan.", "Nothing to host.", "Nothing to undo."]);
+  assert.match(read("src/components/sections/Keep.astro"), /grid-cols-1[^"]*sm:grid-cols-2[^"]*lg:grid-cols-3/);
+});

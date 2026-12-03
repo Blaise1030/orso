@@ -280,6 +280,35 @@
         }
       },
       "shotAlt": "The Orso Changes view showing a diff of the edited page, ready to review as a pull request."
+    },
+    "keep": {
+      "title": "What you keep",
+      "items": {
+        "repo": {
+          "title": "Your repo.",
+          "body": "Content stays as Markdown in Git. There's nothing to migrate."
+        },
+        "deploy": {
+          "title": "Your deploy.",
+          "body": "Cloudflare, Netlify or anything else that builds from `main`."
+        },
+        "rules": {
+          "title": "Your rules.",
+          "body": "Branch protection, required reviews and CODEOWNERS all apply to Orso's pull requests."
+        },
+        "agent": {
+          "title": "Your agent plan.",
+          "body": "Writers use the agent subscription they already pay for. Orso adds no AI charges."
+        },
+        "host": {
+          "title": "Nothing to host.",
+          "body": "It's a Mac app with no server and no database."
+        },
+        "undo": {
+          "title": "Nothing to undo.",
+          "body": "Uninstall it and the site still builds, deploys and keeps its full history."
+        }
+      }
     }
   },
   "blog": {
