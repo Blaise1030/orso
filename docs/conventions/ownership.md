@@ -28,7 +28,7 @@ Once every module has moved, each team's CODEOWNERS block is just its module fol
 | Editing | Content forms, schema, design tokens, files, the Astro integration (`packages/astro`, the `integrations/orso` bridge) | `content`, `content-schema`, `design`, `files` | **`design/` (moved)**; `content/`; `http/content`, `files`, `history` |
 | Tasks & publishing | Tasks (branches), checkpoints, get latest, conflicts, publish | `changes`, `diff`, `checkpoints` | `changes/`, `changes.rs`, `git.rs`, `conflict_preview.rs`; `http/changes`, `checkpoints` |
 | Review & collaboration | Review inbox, Approve / Send back, screenshots, share preview, GitHub, invites | `review`, `github` | **`review/` (moved)**; `github.rs`, `github_cache.rs`; `http/github` |
-| Assistant | Chat, providers, agent installs, terminal | `chat`, `assistant` | `chat/`, `runtime/`, `terminal/`, `providers.rs`; `http/chat`, `terminal` |
+| Assistant | Chat, providers, agent installs, terminal | `chat`, `assistant` | **`terminal/` (moved)**; `chat/`, `runtime/`, `providers.rs`; `http/chat` |
 | Sites & onboarding | Projects home, new site from `templates/astro-starter`, dev server, preview, setup, settings | `projects`, `preview`, `settings` | `projects.rs`, `init.rs`, `devserver.rs`, `preview.rs`, `snapshot_build.rs`, `watch.rs`, `settings.rs`, `setup_prefs.rs`; `http/projects`, `devserver`, `setup`, `settings` |
 | Growth & docs | Homepage, help centre, blog (`site/`) | — | — |
 | Platform | Layers, wiring, security, desktop app, CI and release | `app/`, `core/`, `components/`, `ui/`, `lib/`, `test/`, the layer folders | `domain/`, `application/`, `infrastructure/`, `interfaces/`, `http/mod.rs`, `auth.rs`, `git_shim.rs`, `shell.rs`, `composition.rs`, startup files; `src-tauri/`, `.github/` |

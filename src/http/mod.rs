@@ -19,7 +19,8 @@ pub mod projects;
 pub use crate::review::http as reviews;
 pub mod settings;
 pub mod setup;
-pub mod terminal;
+// Terminal routes live with their module (src/terminal/http.rs).
+pub use crate::terminal::http as terminal;
 
 use std::path::PathBuf;
 

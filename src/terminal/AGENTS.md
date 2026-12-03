@@ -1,6 +1,6 @@
-# Infrastructure — PTY terminal
+# Module — terminal
 
-Owns `pty.rs` portable-pty sessions behind `WS /ws/terminal`. Only allowlisted guide commands may auto-run (see tests in `mod.rs`).
+Owns `pty.rs` portable-pty sessions behind `WS /ws/terminal`, and `http.rs`, the `WS /ws/terminal` route (`src/http/mod.rs` wires it as `http::terminal`). Only allowlisted guide commands may auto-run (see tests in `mod.rs`). This is a security path ([SECURITY.md](../../SECURITY.md)): Platform reviews changes.
 
 ## Autonomous workflow
 1. Read this file, the module's `mod.rs` (or the file named below), and its tests first.
@@ -10,7 +10,7 @@ Owns `pty.rs` portable-pty sessions behind `WS /ws/terminal`. Only allowlisted g
 
 ## Verify
 ```sh
-cargo test --lib            # unit tests
+cargo test --lib terminal   # this module's unit tests (mod, pty, http)
 cargo test --test architecture
 ```
 Run the integration test file that names this area (e.g. `cargo test --test changes`) before claiming done.

@@ -69,12 +69,12 @@
 /web/src/modules/assistant/          @Blaise1030
 /src/chat/                           @Blaise1030
 /src/runtime/                        @Blaise1030
-/src/terminal/                       @Blaise1030
 /src/providers.rs                    @Blaise1030
 /src/http/chat.rs                    @Blaise1030
-/src/http/terminal.rs                @Blaise1030
 /tests/chat.rs                       @Blaise1030
 /e2e/specs/chat.spec.ts              @Blaise1030
+# terminal (moved to the module layout)
+/src/terminal/                       @Blaise1030
 
 # ── Sites & onboarding: projects home, new site, dev server, preview, setup, settings ──
 /web/src/modules/projects/           @Blaise1030
