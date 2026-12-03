@@ -8,7 +8,7 @@ import { useRoute, useRouter } from "vue-router";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UInput from "@nuxt/ui/components/Input.vue";
 import UKbd from "@nuxt/ui/components/Kbd.vue";
-import GithubAccount from "@/modules/github/GithubAccount.vue";
+import { GithubAccount } from "@/modules/github";
 import { isMacDesktop } from "@/lib/desktop";
 import { openOnboarding } from "@/app/setup";
 import { insetShellClass } from "@/lib/insetShell";

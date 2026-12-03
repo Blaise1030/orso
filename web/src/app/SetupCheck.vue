@@ -19,9 +19,8 @@ import type { RuntimeStatus, SetupProvider, SetupStatus } from "@/core/types";
 import BearMark from "@/app/BearMark.vue";
 import { ProviderIcon } from "@/modules/chat";
 import { PROVIDER_NAMES, deriveRow, type AssistantRow, type RowTone, formatDownloadSize, sourceLabel, CliGuide, toastSetupCheckFailed, useAssistantStore, installGuide } from "@/modules/assistant";
-import GhGuide from "@/modules/github/GhGuide.vue";
+import { GhGuide, useGithubStore, GH_COMMANDS } from "@/modules/github";
 import { SettingsRow } from "@/modules/settings";
-import { useGithubStore } from "@/modules/github/store";
 import { onboardingStartStep } from "@/app/setup";
 import {
   freshHidesGithubUser,
@@ -32,7 +31,6 @@ import {
 } from "@/app/freshSetup";
 import SetupTerminal from "@/app/SetupTerminal.vue";
 import { COMMAND_RUNNER } from "@/components/commandRunner";
-import { GH_COMMANDS } from "@/modules/github/guide";
 
 /** `initial`: a status the caller already fetched; without it the check fetches its own. */
 const props = defineProps<{ initial?: SetupStatus }>();

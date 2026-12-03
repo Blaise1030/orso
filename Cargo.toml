@@ -175,3 +175,7 @@ path = "tests/changes/sync_watchdog.rs"
 [[test]]
 name = "push_shared"
 path = "tests/changes/push_shared.rs"
+
+[[test]]
+name = "github"
+path = "tests/github/github.rs"

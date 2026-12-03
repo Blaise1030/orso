@@ -7,6 +7,12 @@
 //! The session (token + profile) lives in `{projects-dir}/.orso/github.json`, mode 0600.
 //! The token is sent to the GitHub API as a bearer token and to git per command through
 //! `GIT_CONFIG_*` environment variables, so it never appears in argv or in a repo's config.
+//!
+//! `cache` is the TTL/ETag cache for token GitHub GETs, and `http` holds the `/api/github/*`
+//! routes, re-exported as `crate::http::github`.
+
+pub mod cache;
+pub mod http;
 
 use std::collections::HashMap;
 use std::io::Write;
@@ -1198,8 +1204,8 @@ pub struct GithubAuth {
     cli: Mutex<Option<CliState>>,
     /// The identity last written to the projects, to notice changes (see `identity_change`).
     applied: Mutex<Option<Identity>>,
-    /// Token-made REST GETs, reused briefly and revalidated with ETags (see `github_cache`).
-    get_cache: crate::github_cache::GetCache,
+    /// Token-made REST GETs, reused briefly and revalidated with ETags (see `cache`).
+    get_cache: crate::github::cache::GetCache,
     /// Review images by `repo@sha:path`: a commit's file never changes, so they're kept as is.
     raw_files: std::sync::Mutex<std::collections::VecDeque<(String, bytes::Bytes)>>,
 }
@@ -1227,7 +1233,7 @@ impl GithubAuth {
             }),
             cli: Mutex::new(None),
             applied: Mutex::new(None),
-            get_cache: crate::github_cache::GetCache::new(cfg_ttl),
+            get_cache: crate::github::cache::GetCache::new(cfg_ttl),
             raw_files: std::sync::Mutex::default(),
         }
     }
@@ -3044,7 +3050,7 @@ impl GithubAuth {
     /// fetched once for concurrent identical calls.
     async fn cached_get(&self, token: &str, path: &str) -> Result<bytes::Bytes, ApiError> {
         let url = format!("{}{path}", self.api());
-        let key = crate::github_cache::GetCache::key(token, &url);
+        let key = crate::github::cache::GetCache::key(token, &url);
         let flight = self.get_cache.flight(&key).await;
         let out = self.cached_get_in_flight(token, &url, &key).await;
         self.get_cache.land(flight).await;
@@ -3057,7 +3063,7 @@ impl GithubAuth {
         url: &str,
         key: &str,
     ) -> Result<bytes::Bytes, ApiError> {
-        use crate::github_cache::Lookup;
+        use crate::github::cache::Lookup;
         use reqwest::header::{IF_MODIFIED_SINCE, IF_NONE_MATCH};
         let (etag, last_modified) = match self.get_cache.lookup(key) {
             Lookup::Fresh(body) => return Ok(body),
@@ -3127,7 +3133,7 @@ impl GithubAuth {
     /// After a write to `path`, cached GETs of its repository (or, for a path that names
     /// none, every cached GET) may be out of date.
     fn forget_after_write(&self, path: &str) {
-        match crate::github_cache::repo_prefix(path) {
+        match crate::github::cache::repo_prefix(path) {
             Some(repo) => self.get_cache.invalidate(&format!("{}{repo}", self.api())),
             None => self.get_cache.clear(),
         }

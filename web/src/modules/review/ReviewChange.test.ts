@@ -620,7 +620,7 @@ describe("ReviewChange", () => {
         const reply = deferred<unknown>();
         const commentOnReview = vi.fn(() => reply.promise);
         const { w } = await mountChange({ ...base(), reviewConversation: vi.fn(async () => TALK), commentOnReview }, "conversation");
-        const { useGithubStore } = await import("@/modules/github/store");
+        const { useGithubStore } = await import("@/modules/github");
         useGithubStore().user = { login: "me", id: 1, name: null, avatarUrl: "https://avatars.example/me" };
         await send(w, "Ship **it**");
         await flushPromises();

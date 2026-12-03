@@ -17,7 +17,8 @@ pub mod error;
 pub mod events;
 // Files routes live with their module (src/files/http.rs).
 pub use crate::files::http as files;
-pub mod github;
+// Github routes live with their module (src/github/http.rs).
+pub use crate::github::http as github;
 pub mod health;
 pub use crate::content::http::history;
 // Projects routes live with their module (src/projects/http.rs).

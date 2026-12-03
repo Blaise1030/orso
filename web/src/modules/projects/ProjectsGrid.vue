@@ -13,7 +13,7 @@ import BearMark from "@/app/BearMark.vue";
 import type { Project } from "@/core/types";
 import { isMacDesktop } from "@/lib/desktop";
 import { errorMessage } from "@orso/utils";
-import GithubAccount from "@/modules/github/GithubAccount.vue";
+import { GithubAccount } from "@/modules/github";
 import InviteDialog from "./InviteDialog.vue";
 import NewProjectDialog from "./NewProjectDialog.vue";
 import RepoBrowser from "./RepoBrowser.vue";

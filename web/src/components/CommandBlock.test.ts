@@ -14,7 +14,7 @@ vi.mock("@/lib/toast", () => ({ toast: { error: h.toastError } }));
 
 import CommandBlock from "./CommandBlock.vue";
 import { INSTALL_GUIDES } from "@/modules/assistant";
-import { GH_COMMANDS } from "@/modules/github/guide";
+import { GH_COMMANDS } from "@/modules/github";
 
 enableAutoUnmount(afterEach);
 afterEach(() => h.toastError.mockReset());

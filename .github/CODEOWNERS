@@ -45,12 +45,10 @@
 /web/src/modules/review/             @Blaise1030
 /src/review/                         @Blaise1030
 /e2e/specs/review/                   @Blaise1030
-# github (not moved yet)
+# github (moved to the module layout)
 /web/src/modules/github/             @Blaise1030
-/src/github.rs                       @Blaise1030
-/src/github_cache.rs                 @Blaise1030
-/src/http/github.rs                  @Blaise1030
-/tests/github.rs                     @Blaise1030
+/src/github/                         @Blaise1030
+/tests/github/                       @Blaise1030
 
 # ── Assistant: chat, providers, agent installs, terminal ──
 # assistant (moved to the module layout: runtime/ and providers.rs)

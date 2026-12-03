@@ -27,7 +27,7 @@ Once every module has moved, each team's CODEOWNERS block is just its module fol
 |---|---|---|---|
 | Editing | Content forms, schema, design tokens, files, the Astro integration (`packages/astro`, the `integrations/orso` bridge) | `content`, `content-schema`, `design`, `files` | **`content/`, `design/`, `files/` (moved)** |
 | Tasks & publishing | Tasks (branches), checkpoints, get latest, conflicts, publish | `changes`, `checkpoints` | **`changes/`, `checkpoints/` (moved)**; `git.rs` (shared, stays at `src/`) |
-| Review & collaboration | Review inbox, Approve / Send back, screenshots, share preview, GitHub, invites | `review`, `github` | **`review/` (moved)**; `github.rs`, `github_cache.rs`; `http/github` |
+| Review & collaboration | Review inbox, Approve / Send back, screenshots, share preview, GitHub, invites | `review`, `github` | **`github/`, `review/` (moved)** |
 | Assistant | Chat, providers, agent installs, terminal | `chat`, `assistant` | **`assistant/`, `chat/`, `terminal/` (moved)** |
 | Sites & onboarding | Projects home, new site from `templates/astro-starter`, dev server, preview, setup, settings | `projects`, `preview`, `settings` | **`preview/`, `projects/`, `settings/` (moved)**; `setup_prefs.rs` |
 | Growth & docs | Homepage, help centre, blog (`site/`) | — | — |

@@ -2,7 +2,7 @@ import { computed, reactive, ref } from "vue";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { useDaemon } from "@/core/daemon";
 import type { ReviewConversation, ReviewDetail, ReviewItem, ReviewPreview, TimelineItem } from "@/core/types";
-import { useGithubStore } from "@/modules/github/store";
+import { useGithubStore } from "@/modules/github";
 import type { ShotItem } from "./shots/queue";
 import { shotItemsForReview } from "./shots/send";
 import { errorMessage } from "@orso/utils";
