@@ -68,7 +68,7 @@ const watermark = site.name.split(" ").at(-1);
         <nav class="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4 md:col-span-4" aria-label={t("footer.label")}>
           {groups.map((group) => (
             <div>
-              <p class="text-label tracking-label text-muted uppercase">{group.label}</p>
+              <p class="text-label text-muted">{group.label}</p>
               <ul class="mt-4 -ml-2.5 space-y-1 text-small">
                 {group.links.map((link) => (
                   <li>
