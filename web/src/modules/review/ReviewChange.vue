@@ -23,8 +23,8 @@ import { useChange, useConversation, usePreview } from "./queries";
 import { labelStyle } from "./labels";
 
 // Lazy: the Pierre renderers bring Shiki along, which must stay out of the precached app shell.
-const ChangedFilesTree = defineAsyncComponent(() => import("../checkpoints/ChangedFilesTree.vue"));
-const DiffView = defineAsyncComponent(() => import("../checkpoints/DiffView.vue"));
+const ChangedFilesTree = defineAsyncComponent(() => import("@/modules/checkpoints").then((m) => m.loadChangedFilesTree()));
+const DiffView = defineAsyncComponent(() => import("@/modules/checkpoints").then((m) => m.loadDiffView()));
 // Lazy too: the chat feed keeps the precached app shell under its 2.5 MiB cap.
 const ReviewConversation = defineAsyncComponent(() => import("./ReviewConversation.vue"));
 // Lazy as well: the screenshot picker and queue (capture, popover, slideover).

@@ -91,7 +91,7 @@ export function useChange(projectId: () => string, number: () => number) {
     const n = number();
     // Lazy: the parser lives in `@pierre/diffs`, kept out of the app shell with the renderer.
     const [{ parseUnifiedDiff }, detail, { text, headSha }] = await Promise.all([
-      import("../checkpoints/diff"),
+      import("@/modules/checkpoints"),
       daemon.api.review(id, n),
       daemon.api.reviewDiff(id, n),
     ]);
