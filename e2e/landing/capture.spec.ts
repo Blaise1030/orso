@@ -1,0 +1,418 @@
+/**
+ * Captures every landing-page visual from the staged demo, once per colour scheme.
+ *
+ *   just landing-shots     (or: pnpm -C e2e exec playwright test -c landing/playwright.config.ts)
+ *   SCHEMES=dark … / ONLY=task-new,hero-workspace … / ORSO_BIN=<another orso build> …
+ *
+ * Writes site/src/assets/app/<id>-<scheme>.png (2x stills) and site/public/app/<id>-<scheme>.webm
+ * (clips, trimmed to the action). Every step waits for the state it shows, so a capture never
+ * lands half-staged: a missing state fails the run instead.
+ */
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+import { test, type Browser, type Page } from "@playwright/test";
+
+import { pushPullHead, type orsoEnv } from "../fixtures/daemon";
+import {
+  IMG_DIR,
+  openContext,
+  POST,
+  POST_FILE,
+  previewReady,
+  project,
+  settle,
+  startDemo,
+  TASK,
+  VIDEO_DIR,
+  type Scheme,
+} from "./demo";
+
+const WIDE = { width: 1600, height: 900 };
+const CARD = { width: 1200, height: 900 };
+const SMALL_CARD = { width: 800, height: 600 };
+const SCHEMES = (process.env.SCHEMES ?? "light,dark").split(",") as Scheme[];
+const ONLY = process.env.ONLY?.split(",");
+const want = (id: string) => !ONLY || ONLY.includes(id);
+const FAILURES = process.env.LANDING_SCRATCH ?? os.tmpdir();
+const REVIEW_PR = 7;
+const TIMELINE = "Launch timeline";
+const EDITED = "Five days of releases, walkthroughs and office hours, and where to find each one.";
+
+/** The section the demo assistant adds, as it lands in the post (for the reviewer's copy). */
+const SECTION = fs
+  .readFileSync(path.join(import.meta.dirname, "demo_agent.py"), "utf8")
+  .match(/SECTION = """([\s\S]*?)"""/)![1]!;
+
+/** A 4:3 crop of the window's top-right corner, where the task status menu opens. */
+const STATUS_CORNER = { x: WIDE.width - 720, y: 0, width: 720, height: 540 };
+
+async function still(page: Page, id: string, scheme: Scheme, clip?: { x: number; y: number; width: number; height: number }): Promise<void> {
+  if (!want(id)) return;
+  fs.mkdirSync(IMG_DIR, { recursive: true });
+  const file = path.join(IMG_DIR, `${id}-${scheme}.png`);
+  await page.screenshot({ path: file, animations: "disabled", caret: "hide", ...(clip ? { clip } : {}) });
+  console.log(`✓ ${path.relative(process.cwd(), file)}`);
+}
+
+/**
+ * Record `act` in a fresh tab and keep only the part after `prepare`, re-encoded small. The
+ * still for the same id is taken separately at 2x.
+ */
+async function clip(
+  browser: Browser,
+  env: orsoEnv,
+  scheme: Scheme,
+  id: string,
+  viewport: { width: number; height: number },
+  prepare: (page: Page) => Promise<void>,
+  act: (page: Page) => Promise<void>,
+  setup?: (page: Page) => Promise<void>,
+): Promise<boolean> {
+  if (!want(id)) return false;
+  const tmp = fs.mkdtempSync(path.join(env.tmp, "clip-"));
+  const { context, page, started } = await openContext(browser, env, scheme, viewport, tmp, setup);
+  page.setDefaultTimeout(60_000);
+  let from = 0;
+  try {
+    await prepare(page);
+    from = (Date.now() - started) / 1000;
+    await act(page);
+    await page.waitForTimeout(1500);
+  } catch (error) {
+    await page.screenshot({ path: path.join(FAILURES, `failure-${id}-${scheme}.png`) }).catch(() => {});
+    throw error;
+  } finally {
+    await closeWithin(context);
+  }
+  const raw = await page.video()!.path();
+  fs.mkdirSync(VIDEO_DIR, { recursive: true });
+  const out = path.join(VIDEO_DIR, `${id}-${scheme}.webm`);
+  execFileSync(
+    "ffmpeg",
+    [
+      "-nostdin", "-y", "-loglevel", "error", "-ss", from.toFixed(2), "-i", raw,
+      "-c:v", "libvpx-vp9", "-crf", "38", "-b:v", "0", "-row-mt", "1", "-deadline", "realtime", "-cpu-used", "8", "-an", out,
+    ],
+    { stdio: ["ignore", "inherit", "inherit"], timeout: 300_000 },
+  );
+  console.log(`✓ ${path.relative(process.cwd(), out)} (${(fs.statSync(out).size / 1e6).toFixed(1)} MB)`);
+  return true;
+}
+
+/** Wait until the post's page (the preview beside the Content editor) shows `text`. */
+const postShows = (page: Page, text: string, timeout = 120_000) => frameShows(page, `/blog/${TASK.slug}/`, text, timeout);
+
+/**
+ * Wait until a preview frame at `urlPart` shows `text`. Frames are found by URL rather than by
+ * locator: the Preview tab keeps a hidden frame mounted and previews re-key their iframe on save.
+ */
+async function frameShows(page: Page, urlPart: string, text: string, timeout = 120_000): Promise<void> {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    for (const frame of page.frames()) {
+      if (!new URL(frame.url(), "http://x").pathname.endsWith(urlPart)) continue;
+      const found = await frame
+        .evaluate((t) => (document.body?.innerText ?? "").includes(t), text)
+        .catch(() => false);
+      if (found) return;
+    }
+    await page.waitForTimeout(250);
+  }
+  throw new Error(`the preview at ${urlPart} never showed "${text}"`);
+}
+
+/** Close a context, but never wait on a wedged one for more than a minute. */
+async function closeWithin(context: import("@playwright/test").BrowserContext): Promise<void> {
+  await Promise.race([
+    context.close(),
+    new Promise((_, reject) => setTimeout(() => reject(new Error("closing the browser context took over a minute")), 60_000)),
+  ]);
+}
+
+/** Docked assistant beside the workspace (the hero), instead of the floating button. */
+async function docked(page: Page): Promise<void> {
+  await page.addInitScript(() => localStorage.setItem("orso.chat.panelLayout", "sidebar"));
+}
+
+/** Refuse to send unless the composer is on the scripted demo assistant, never a real one. */
+async function scriptedAssistantOnly(page: Page): Promise<void> {
+  const text = await page.getByTestId("chat-panel").innerText();
+  const real = text.match(/\b(Claude|Codex|Cursor|OpenCode|Gemini|Copilot)\b/);
+  if (real) throw new Error(`the composer offers a real assistant (${real[1]}); the demo only drives the scripted one`);
+}
+
+async function openEntry(env: orsoEnv, page: Page, split: boolean): Promise<void> {
+  await page.goto(project(env, `content/blog/${TASK.slug}`));
+  await page.getByTestId("content-form").waitFor();
+  const toggle = page.getByTestId("content-split-preview");
+  if (split && (await toggle.getAttribute("aria-pressed")) !== "true") await toggle.click();
+  if (split) {
+    await postShows(page, "What’s shipping");
+  }
+  await settle(page, 1500);
+}
+
+/** The Preview tab on the Launch week post. */
+async function openPost(env: orsoEnv, page: Page): Promise<void> {
+  await page.goto(project(env, "preview"));
+  await previewReady(page);
+  const address = page.getByTestId("preview-address");
+  await address.fill(`/blog/${TASK.slug}/`);
+  await address.press("Enter");
+  await postShows(page, "What’s shipping");
+  await settle(page, 1200);
+}
+
+/** Reload the frame showing the post. */
+async function reloadPost(page: Page): Promise<void> {
+  for (const frame of page.frames()) {
+    if (frame.url().includes(`/blog/${TASK.slug}/`)) await frame.evaluate(() => location.reload()).catch(() => {});
+  }
+}
+
+/** Scroll the post so `heading` sits near the top of the preview. */
+async function scrollPostTo(page: Page, heading: string): Promise<void> {
+  for (const frame of page.frames()) {
+    if (!frame.url().includes(`/blog/${TASK.slug}/`)) continue;
+    await frame
+      .evaluate((h) => {
+        const el = [...document.querySelectorAll("h2")].find((n) => n.textContent?.includes(h));
+        el?.scrollIntoView({ block: "start" });
+        window.scrollBy(0, -120);
+      }, heading)
+      .catch(() => {});
+  }
+  await page.waitForTimeout(600);
+}
+
+/** Show the last conversation in the docked chat instead of a fresh one. */
+async function reopenLatestChat(page: Page): Promise<void> {
+  const history = page.getByTestId("chat-history-toggle");
+  await history.click();
+  await page.getByTestId("chat-history-item").first().click();
+  await page.getByTestId("chat-message").filter({ hasText: "Check the preview" }).waitFor();
+  await settle(page, 1000);
+}
+
+/** Point the Preview tab at the blog, so panels open over a page of posts, not this landing page. */
+async function showBlog(page: Page): Promise<void> {
+  const address = page.getByTestId("preview-address");
+  await address.fill("/blog/");
+  await address.press("Enter");
+  await frameShows(page, "/blog/", "Introducing Orso");
+  await settle(page, 1200);
+}
+
+async function openStatus(page: Page, state: string): Promise<void> {
+  await page.locator(`[data-testid="task-status"][data-state="${state}"]`).waitFor({ timeout: 60_000 });
+  await page.getByTestId("task-status").click();
+  await settle(page, 800);
+}
+
+async function createTask(page: Page): Promise<void> {
+  await page.getByTestId("header-new-task").click();
+  await page.getByTestId("new-change-title").fill(TASK.title);
+  await page.getByTestId("new-change-description").fill(TASK.description);
+  await page.getByRole("button", { name: "Create task", exact: true }).click();
+  await page.getByTestId("task-picker-group").getByText("Launch week").waitFor();
+}
+
+async function capture(browser: Browser, scheme: Scheme): Promise<void> {
+  const env = await startDemo();
+  const { context, page } = await openContext(browser, env, scheme, WIDE);
+  page.setDefaultTimeout(60_000);
+  const began = Date.now();
+  const stage = (name: string) => console.log(`· ${scheme} ${Math.round((Date.now() - began) / 1000)}s ${name}`);
+  try {
+    stage("projects");
+    // Setup: the Projects screen, where you open the repo.
+    await page.setViewportSize(CARD);
+    await page.goto(env.origin + "/");
+    await settle(page, 2500);
+    await still(page, "setup-projects", scheme);
+
+    await page.setViewportSize(WIDE);
+    await page.goto(project(env, "preview"));
+    await previewReady(page);
+    await showBlog(page);
+    const previewOrigin = new URL((await page.getByTestId("preview-frame").getAttribute("src"))!).origin;
+
+    stage("start a task");
+    // 1. Start a task.
+    await page.setViewportSize(CARD);
+    await page.getByTestId("header-new-task").click();
+    await page.getByTestId("new-change-title").fill(TASK.title);
+    await page.getByTestId("new-change-description").fill(TASK.description);
+    await settle(page, 600);
+    await still(page, "task-new", scheme);
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await page.getByTestId("new-change-title").waitFor({ state: "hidden" });
+    const recorded = await clip(browser, env, scheme, "task-new", CARD,
+      async (p) => {
+        await p.goto(project(env, "preview"));
+        await previewReady(p);
+        await showBlog(p);
+      },
+      async (p) => {
+        await p.getByTestId("header-new-task").click();
+        await p.waitForTimeout(500);
+        await p.getByTestId("new-change-title").pressSequentially(TASK.title, { delay: 45 });
+        await p.getByTestId("new-change-description").pressSequentially(TASK.description, { delay: 12 });
+        await p.waitForTimeout(400);
+        await p.getByRole("button", { name: "Create task", exact: true }).click();
+        await p.getByTestId("task-picker-group").getByText("Launch week").waitFor();
+      });
+    if (!recorded) await createTask(page);
+    await page.reload();
+    await page.getByTestId("task-picker-group").getByText("Launch week").waitFor();
+
+    stage("edit");
+    // 2. Edit: the post on the task, with the preview beside the form.
+    fs.writeFileSync(path.join(env.projectDir, POST_FILE), POST);
+    await page.setViewportSize(WIDE);
+    await openEntry(env, page, true);
+    await still(page, "task-edit", scheme);
+    await clip(browser, env, scheme, "task-edit", WIDE,
+      (p) => openEntry(env, p, true),
+      async (p) => {
+        const description = p.getByTestId("content-fields").getByRole("textbox", { name: /Description/ }).first();
+        await description.click();
+        await p.keyboard.press("ControlOrMeta+A");
+        await p.keyboard.type(EDITED, { delay: 40 });
+        await p.waitForTimeout(600);
+        await p.getByTestId("content-save").click();
+        // Astro's dev server sometimes misses a content save; reload the post's frame then.
+        await postShows(p, EDITED, 20_000).catch(async () => {
+          await reloadPost(p);
+          await postShows(p, EDITED, 60_000);
+        });
+        await p.waitForTimeout(1500);
+      });
+
+    stage("hero");
+    // Hero: ask the assistant; the preview shows the new section.
+    const asked = await clip(browser, env, scheme, "hero-workspace", WIDE,
+      (p) => openPost(env, p),
+      async (p) => {
+        await p.getByTestId("chat-input").click();
+        await scriptedAssistantOnly(p);
+        await p.keyboard.type("Add a launch timeline section after the intro", { delay: 35 });
+        await p.keyboard.press("Enter");
+        await p.getByTestId("chat-message").filter({ hasText: "Check the preview" }).waitFor();
+        await postShows(p, TIMELINE, 60_000);
+        await scrollPostTo(p, TIMELINE);
+        await p.waitForTimeout(2000);
+      },
+      docked);
+    if (!asked) {
+      // Without the assistant's turn nothing on the task is committed yet, and Share preview
+      // needs a commit: save the post the way a checkpoint would.
+      fs.appendFileSync(path.join(env.projectDir, POST_FILE), SECTION);
+      const git = (...args: string[]) =>
+        execFileSync("git", ["-c", "user.name=Demo", "-c", "user.email=demo@example.com", "-c", "commit.gpgsign=false", ...args], { cwd: env.projectDir });
+      git("add", "-A");
+      git("commit", "-q", "-m", "Add the Launch week post");
+    }
+    if (asked) {
+      const hero = await openContext(browser, env, scheme, WIDE, undefined, docked);
+      hero.page.setDefaultTimeout(60_000);
+      await openPost(env, hero.page);
+      await postShows(hero.page, TIMELINE, 60_000);
+      await reopenLatestChat(hero.page);
+      await scrollPostTo(hero.page, TIMELINE);
+      await still(hero.page, "hero-workspace", scheme);
+      await hero.context.close();
+    }
+
+    stage("review");
+    env.github.setPrStatus({ draft: false, deployment: { environment_url: `${previewOrigin}/blog/${TASK.slug}/` } });
+    // 3. You review it: a teammate's task in the Reviews inbox.
+    const sha = pushPullHead(env, REVIEW_PR, POST_FILE, POST + SECTION);
+    env.github.addReviewPr({
+      number: REVIEW_PR,
+      title: TASK.title,
+      author: "maya",
+      labels: ["orso"],
+      headSha: sha,
+      body: TASK.description,
+      comments: [{ author: "maya", body: "Ready for a look. The timeline section is new, and the preview has it at the top of the post." }],
+    });
+    // A second teammate's task, so the inbox reads like a team's.
+    const pricing = pushPullHead(env, REVIEW_PR + 1, "src/content/blog/en/introducing-orso.md", "\n");
+    env.github.addReviewPr({ number: REVIEW_PR + 1, title: "Update the pricing FAQ", author: "sam", headSha: pricing, labels: ["orso"] });
+    await page.setViewportSize(CARD);
+    await page.goto(project(env, "preview"));
+    await previewReady(page);
+    // As the e2e review spec does: wait for the badge to count the task, then open Reviews.
+    await page.getByTestId("mode-switch").getByText("Reviews").click();
+    await page.getByTestId("review-item").filter({ hasText: "Launch week" }).waitFor({ timeout: 180_000 });
+    // A smaller 4:3 window, so two rows fill the slide instead of floating in empty space.
+    await page.setViewportSize(SMALL_CARD);
+    await settle(page, 1200);
+    await still(page, "review-inbox", scheme);
+    await page.setViewportSize(CARD);
+    await page.getByTestId("review-item").filter({ hasText: "Launch week" }).click();
+    await page.getByTestId("review-timeline-comment").first().waitFor();
+    await settle(page, 1200);
+    await still(page, "review-conversation", scheme);
+    await page.goto(project(env, `review/${REVIEW_PR}/files`));
+    await page.getByText("What changed", { exact: true }).click();
+    await page.getByText("launch-week.md").first().waitFor();
+    await settle(page, 1500);
+    await still(page, "review-changes", scheme);
+    // Every edit is a diff: the same view, wide, for "GitHub is the CMS".
+    await page.setViewportSize(WIDE);
+    await settle(page, 1200);
+    await still(page, "repo-diff", scheme);
+
+    stage("share preview");
+    // Share preview: the task becomes a pull request.
+    await page.goto(project(env, "preview"));
+    await previewReady(page);
+    await page.getByTestId("share-preview").click();
+    await page
+      .locator('[data-testid="task-status"]:not([data-state="unshared"])')
+      .waitFor({ timeout: 60_000 })
+      .catch(async (error) => {
+        console.log("PULLS", JSON.stringify(env.github.pullsPosts()).slice(0, 300));
+        throw error;
+      });
+
+    stage("publish");
+    await page.setViewportSize(WIDE);
+    // 4. Publish: approved, then merged.
+    // Approved at the task branch's tip (an approval of an older commit reads as stale).
+    const tip = execFileSync("git", ["rev-parse", `refs/heads/content/${TASK.slug}`], { cwd: env.bareRemote, encoding: "utf8" }).trim();
+    env.github.setPrStatus({
+      draft: false,
+      reviews: [{ user: { login: "maya" }, state: "APPROVED", body: "Looks great.", commit_id: tip }],
+    });
+    await page.goto(project(env, "preview"));
+    await previewReady(page);
+    await openStatus(page, "approved");
+    await still(page, "task-publish", scheme, STATUS_CORNER);
+    await page.keyboard.press("Escape");
+    env.github.setPrStatus({ merged: true, state: "closed" });
+    await page.reload();
+    await previewReady(page);
+    await openStatus(page, "merged");
+    await still(page, "task-merged", scheme, STATUS_CORNER);
+  } catch (error) {
+    const file = path.join(FAILURES, `failure-${scheme}.png`);
+    await page.screenshot({ path: file }).catch(() => {});
+    console.error(`failure screenshot: ${file}`);
+    throw error;
+  } finally {
+    await context.close();
+    await env.stop();
+  }
+}
+
+for (const scheme of SCHEMES) {
+  test(`landing captures (${scheme})`, async ({ browser }) => {
+    await capture(browser, scheme);
+  });
+}

@@ -50,6 +50,15 @@ e2e:
     pnpm -C e2e test
     pnpm -C e2e e2e
 
+# Re-capture the landing page's screenshots, slideshows and clips from a staged local demo
+# (needs ffmpeg). SCHEMES=dark or ONLY=task-new,hero-workspace narrow it.
+landing-shots:
+    pnpm -C web install --frozen-lockfile
+    pnpm -C web build
+    cargo build --release
+    pnpm -C e2e install
+    pnpm -C e2e exec playwright test -c landing/playwright.config.ts
+
 
 # Desktop app (Tauri): a window that runs the daemon and loads its UI; quitting stops the daemon.
 desktop-dev:
