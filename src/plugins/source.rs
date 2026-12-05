@@ -1,7 +1,7 @@
 //! Where the catalog comes from: the signed remote, the last verified cache, or the bundled copy.
 
 use std::path::PathBuf;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use ed25519_dalek::VerifyingKey;
 use serde::{Deserialize, Serialize};
@@ -10,6 +10,8 @@ use super::catalog::{compiled_public_key, decode_public_key, parse_entries, veri
 use crate::config::Config;
 
 const CACHE_TTL_SECS: u64 = 24 * 60 * 60;
+/// After a failed refresh, skip the network for this long.
+const RETRY_AFTER: Duration = Duration::from_secs(5 * 60);
 const BUNDLED: &str = include_str!("bundled-catalog.json");
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,6 +42,8 @@ pub struct PluginCatalog {
     cache_path: PathBuf,
     app_version: String,
     client: reqwest::Client,
+    /// Held across a refresh so only one runs; holds when the last one failed.
+    refresh: tokio::sync::Mutex<Option<Instant>>,
 }
 
 fn now_secs() -> u64 {
@@ -67,6 +71,7 @@ impl PluginCatalog {
             cache_path: config.runtime_dir.join("plugins/catalog-cache.json"),
             app_version: crate::version().to_string(),
             client,
+            refresh: tokio::sync::Mutex::new(None),
         }
     }
 
@@ -75,9 +80,12 @@ impl PluginCatalog {
         let (Some(url), Some(key)) = (&self.url, &self.key) else {
             return self.bundled(false);
         };
+        let mut last_failed = self.refresh.lock().await;
         let cached = self.read_cache(key);
         if let Some((fetched_at, entries)) = &cached {
-            if now_secs().saturating_sub(*fetched_at) < CACHE_TTL_SECS {
+            let now = now_secs();
+            // A `fetched_at` in the future (clock skew, edited file) is never fresh.
+            if *fetched_at <= now && now - *fetched_at < CACHE_TTL_SECS {
                 return CatalogView {
                     source: Source::Cache,
                     stale: false,
@@ -85,12 +93,16 @@ impl PluginCatalog {
                 };
             }
         }
-        if let Some(entries) = self.fetch(url, key).await {
-            return CatalogView {
-                source: Source::Remote,
-                stale: false,
-                entries,
-            };
+        if last_failed.is_none_or(|at| at.elapsed() >= RETRY_AFTER) {
+            if let Some(entries) = self.fetch(url, key).await {
+                *last_failed = None;
+                return CatalogView {
+                    source: Source::Remote,
+                    stale: false,
+                    entries,
+                };
+            }
+            *last_failed = Some(Instant::now());
         }
         match cached {
             Some((_, entries)) => CatalogView {

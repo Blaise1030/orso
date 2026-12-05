@@ -238,3 +238,46 @@ async fn fresh_cache_skips_network() {
     assert_eq!(v["entries"][0]["id"], "cached");
     assert_eq!(fake.requests.load(Ordering::SeqCst), 0);
 }
+
+#[tokio::test]
+async fn future_dated_cache_is_refreshed() {
+    let tmp = tempfile::tempdir().unwrap();
+    let k = key(1);
+    let old = catalog_body("cached");
+    write_cache(tmp.path(), now() + 2 * 86_400, &old, &sign(&k, &old));
+    let body = catalog_body("fresh");
+    let (url, fake) = fake_server(&body, &sign(&k, &body), 200).await;
+    let app = app(tmp.path(), Some(url), Some(pub_b64(&k)));
+    let (_, v) = get_catalog(&app).await;
+    assert_eq!(v["source"], "remote");
+    assert_eq!(v["entries"][0]["id"], "fresh");
+    assert!(fake.requests.load(Ordering::SeqCst) >= 1);
+}
+
+#[tokio::test]
+async fn failed_refresh_backs_off() {
+    let tmp = tempfile::tempdir().unwrap();
+    let k = key(1);
+    let (url, fake) = fake_server("", "", 500).await;
+    let app = app(tmp.path(), Some(url), Some(pub_b64(&k)));
+    let (_, first) = get_catalog(&app).await;
+    assert_eq!(first["source"], "bundled");
+    assert_eq!(first["stale"], true);
+    let count = fake.requests.load(Ordering::SeqCst);
+    assert!(count >= 1);
+    let (_, second) = get_catalog(&app).await;
+    assert_eq!(second, first);
+    assert_eq!(fake.requests.load(Ordering::SeqCst), count);
+}
+
+#[tokio::test]
+async fn concurrent_requests_refresh_once() {
+    let tmp = tempfile::tempdir().unwrap();
+    let k = key(1);
+    let body = catalog_body("acme");
+    let (url, fake) = fake_server(&body, &sign(&k, &body), 200).await;
+    let app = app(tmp.path(), Some(url), Some(pub_b64(&k)));
+    let results = futures_util::future::join_all((0..5).map(|_| get_catalog(&app))).await;
+    assert!(results.iter().all(|(s, _)| *s == StatusCode::OK));
+    assert_eq!(fake.requests.load(Ordering::SeqCst), 2);
+}
