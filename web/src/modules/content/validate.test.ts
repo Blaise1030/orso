@@ -39,6 +39,19 @@ it("lets a field required by default be empty, but not missing", () => {
   expect(fieldErrors(d, {})).toEqual({ summary: "required" });
 });
 
+it("checks a list's length against minItems and maxItems", () => {
+  const faq: FieldDescriptor = { type: "object", required: true, properties: {
+    faq: { type: "array", required: true, minItems: 1, maxItems: 2, items: { type: "string", required: true } },
+  } };
+  expect(fieldErrors(faq, { faq: [] })).toEqual({ faq: "add at least 1 item" });
+  expect(fieldErrors(faq, { faq: ["a", "b", "c"] })).toEqual({ faq: "use at most 2 items" });
+  expect(fieldErrors(faq, { faq: ["a"] })).toEqual({});
+  const optional: FieldDescriptor = { type: "object", required: true, properties: {
+    faq: { type: "array", required: false, minItems: 1, items: { type: "string", required: true } },
+  } };
+  expect(fieldErrors(optional, {})).toEqual({});
+});
+
 it("uses the default message when a pattern without its own message fails", () => {
   expect(fieldErrors(product, { sku: "AB-123", note: "y", seo: { title: "Hi" } })).toEqual({ note: "does not match the pattern" });
 });

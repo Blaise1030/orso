@@ -3,7 +3,7 @@ import type { FieldDescriptor } from "@/core/types";
 /**
  * Check a draft against its field descriptors before saving, as the daemon does on save:
  * required values present (and not empty for `notEmpty` fields), string patterns matched, nested objects, list items
- * and block/union items included. Keys are field paths joined with "." (`seo.title`,
+ * and block/union items included, and list lengths against `minItems`/`maxItems`. Keys are field paths joined with "." (`seo.title`,
  * `faq.1.question`), the same keys the form and the daemon's `invalid_schema` details use.
  */
 export function fieldErrors(descriptor: FieldDescriptor | null | undefined, value: unknown): Record<string, string> {
@@ -50,6 +50,8 @@ function checkValue(d: FieldDescriptor, value: unknown, path: (string | number)[
     return;
   }
   if (Array.isArray(value)) {
+    if (d.minItems !== undefined && value.length < d.minItems) errors[key] = `add at least ${d.minItems} ${d.minItems === 1 ? "item" : "items"}`;
+    else if (d.maxItems !== undefined && value.length > d.maxItems) errors[key] = `use at most ${d.maxItems} ${d.maxItems === 1 ? "item" : "items"}`;
     if (d.type === "array" && d.items) value.forEach((item, index) => checkValue(d.items!, item, [...path, index], errors));
     return;
   }

@@ -848,6 +848,42 @@ async fn hidden_fields_survive_a_save_without_content_merge() {
 }
 
 #[tokio::test]
+async fn a_list_outside_its_min_and_max_is_refused_on_save() {
+    let e = settings_env_with(
+        r#"{
+          "content": [{
+            "name": "posts",
+            "path": "src/content/posts",
+            "pattern": "*.md",
+            "kind": "markdown",
+            "fields": [
+              { "name": "title", "type": "string" },
+              { "name": "faq", "type": "string", "required": false, "list": { "min": 1, "max": 2 } }
+            ]
+          }]
+        }"#,
+        "---\ntitle: Hello\nfaq:\n  - One\n---\nBody\n",
+    )
+    .await;
+    let file = e.dir.join("src/content/posts/hello.md");
+    let before = std::fs::read_to_string(&file).unwrap();
+    for (faq, message) in [
+        (json!([]), "add at least 1 item"),
+        (json!(["a", "b", "c"]), "use at most 2 items"),
+    ] {
+        let (s, v) = put_hello(&e, json!({ "faq": faq })).await;
+        assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+        assert_eq!(
+            v["error"]["details"],
+            json!([{ "path": ["faq"], "message": message }])
+        );
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
+    }
+    let (s, v) = put_hello(&e, json!({ "faq": ["a", "b"] })).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+}
+
+#[tokio::test]
 async fn list_file_problems_are_reported_at_the_item_index() {
     let e = settings_env_with(
         r#"{

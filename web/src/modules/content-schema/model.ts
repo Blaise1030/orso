@@ -165,3 +165,108 @@ export function validateClient(
   walk(tree, []);
   return issues;
 }
+
+// Lists and options: both spellings are read, and each field is written back in its own.
+// orso's spelling is `type: array` + `items` (limits on the array); Pages CMS's is
+// `list: true | {min, max, default, collapsible}` on the field itself.
+
+/** A list's limits and collapsible cards, from either spelling. */
+export type ListSettings = { min?: number; max?: number; collapsed?: boolean; summary?: string };
+
+/** Keys that describe the field itself and stay on the outside of a list. */
+const OUTER_KEYS = ["name", "label", "description", "required", "hidden"] as const;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+function defined<T extends Record<string, unknown>>(value: T): T {
+  return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T;
+}
+
+function limitsOf(source: Record<string, unknown>): ListSettings {
+  const c = source.collapsible;
+  return defined({
+    min: typeof source.min === "number" ? source.min : undefined,
+    max: typeof source.max === "number" ? source.max : undefined,
+    collapsed: c === true ? false : isRecord(c) && typeof c.collapsed === "boolean" ? c.collapsed : undefined,
+    summary: isRecord(c) && typeof c.summary === "string" ? c.summary : undefined,
+  });
+}
+
+/** The limits as written: `{min, max, collapsible: {collapsed, summary}}`, unset keys left out. */
+function limitsValue(s: ListSettings): Record<string, unknown> {
+  const collapsible = s.collapsed !== undefined || s.summary ? defined({ collapsed: s.collapsed, summary: s.summary || undefined }) : undefined;
+  return defined({ min: s.min, max: s.max, collapsible });
+}
+
+/** `list: …` → `type: array` with the field (less its name and label) as `items`. */
+export function listToArray(f: FieldAuthoring): FieldAuthoring {
+  if (f.list === undefined || f.list === false) return f;
+  const { list, ...rest } = f;
+  const outer: Record<string, unknown> = {};
+  for (const key of OUTER_KEYS) if (key in rest) { outer[key] = rest[key]; delete rest[key]; }
+  // As the daemon reads `list:`: a required list's items must each be filled in too.
+  if (outer.required === true) rest.required = true;
+  const limits = isRecord(list) ? defined({ min: list.min, max: list.max, collapsible: list.collapsible, default: list.default }) : {};
+  return { ...outer, type: "array", ...limits, items: rest } as unknown as FieldAuthoring;
+}
+
+/** `type: array` + `items` → the item field with `list: true` (or `list: {limits}`). */
+export function arrayToList(f: FieldAuthoring): FieldAuthoring {
+  if (f.type !== "array" || !isRecord(f.items)) return f;
+  const { type: _type, items, min, max, collapsible, default: def, ...outer } = f;
+  const limits = defined({ min, max, collapsible, default: def });
+  return { ...items, ...outer, list: Object.keys(limits).length ? limits : true } as FieldAuthoring;
+}
+
+/** The field's list settings, or `null` when it is not a list. */
+export function listOf(f: FieldAuthoring): ListSettings | null {
+  if (f.list === true) return {};
+  if (isRecord(f.list)) return limitsOf(f.list);
+  if (f.type === "array" && isRecord(f.items)) return limitsOf(f);
+  return null;
+}
+
+/** New list settings, written where the field keeps them now. */
+export function withList(f: FieldAuthoring, s: ListSettings): FieldAuthoring {
+  const limits = limitsValue(s);
+  if (f.type === "array") {
+    const { min: _min, max: _max, collapsible: _c, ...rest } = f;
+    return { ...rest, ...limits };
+  }
+  const keep = isRecord(f.list) && f.list.default !== undefined ? { default: f.list.default } : {};
+  const list = { ...limits, ...keep };
+  return { ...f, list: Object.keys(list).length ? list : true };
+}
+
+/** Turn a field into a list of itself (orso's spelling) or back into a single value. */
+export function setRepeatable(f: FieldAuthoring, on: boolean): FieldAuthoring {
+  if (on) return listOf(f) ? f : listToArray({ ...f, list: true });
+  const single = f.type === "array" ? arrayToList(f) : f;
+  const { list: _list, ...rest } = single;
+  return rest;
+}
+
+/** Choice and reference settings, from `options` or the flat keys. */
+export type FieldOptions = { values?: unknown[]; multiple?: boolean; collection?: string };
+
+export function optionsOf(f: FieldAuthoring): FieldOptions {
+  const src = isRecord(f.options) ? f.options : f;
+  return defined({
+    values: Array.isArray(src.values) ? src.values : undefined,
+    multiple: typeof src.multiple === "boolean" ? src.multiple : undefined,
+    collection: typeof src.collection === "string" ? src.collection : undefined,
+  });
+}
+
+/** Set options in `options` when the field uses it, else as flat keys; `undefined` removes one. */
+export function withOptions(f: FieldAuthoring, patch: FieldOptions): FieldAuthoring {
+  const nested = isRecord(f.options);
+  const target: Record<string, unknown> = nested ? { ...(f.options as Record<string, unknown>) } : { ...f };
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined) delete target[key];
+    else target[key] = value;
+  }
+  return nested ? { ...f, options: target } : (target as FieldAuthoring);
+}
