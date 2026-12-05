@@ -21,10 +21,10 @@ SPEC🧑 → PLAN🧑 → [/buildkit: BUILD → REVIEW ↺]🧑merge × slices (
 |---|---|
 | Tracker | GitHub Issues, `Blaise1030/orso` (`gh issue …`) |
 | Labels | ready: `agent-ready` · blocked: `needs-your-input` · lane: `lane:*` |
-| Specs | `docs/superpowers/specs/<YYYY-MM-DD>-<slug>.md` |
-| Plans | `docs/superpowers/plans/<YYYY-MM-DD>-<slug>.md` |
-| Demos | `docs/superpowers/demos/<issue>-<slug>.mp4`, which the user drags into the PR. Record with `demokit` on `e2e/landing/`: `openContext` gives a staged demo daemon plus recording, `clip()` in `capture.spec.ts` trims and encodes, and `Demo` comes from `e2e/landing/demokit/`. Run `just landing-shots` (add `ONLY=<id>`) |
-| Retros and trial log | `docs/superpowers/retros/<YYYY-MM-DD>-<slug>.md`, `docs/superpowers/retros/trial-log.md` |
+| Specs | `docs/specs/<YYYY-MM-DD>-<slug>.md` |
+| Plans | `docs/plans/<YYYY-MM-DD>-<slug>.md` |
+| Demos | `docs/demos/<issue>-<slug>.mp4`, which the user drags into the PR. Record with `demokit` on `e2e/landing/`: `openContext` gives a staged demo daemon plus recording, `clip()` in `capture.spec.ts` trims and encodes, and `Demo` comes from `e2e/landing/demokit/`. Run `just landing-shots` (add `ONLY=<id>`) |
+| Retros and trial log | `docs/retros/<YYYY-MM-DD>-<slug>.md`, `docs/retros/trial-log.md` |
 | Integration: branch names, base, building on unmerged work, PR target | [branching.md](branching.md) |
 | Commit and PR format, requesting review | [git.md](git.md), `.github/pull_request_template.md`. Link the issue with `Fixes #N` |
 | Required checks and known-flaky tests | [verification.md](verification.md) |
