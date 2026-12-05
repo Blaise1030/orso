@@ -3,7 +3,7 @@
 **Goal:** proof that the slice works: required checks green, a demo for UI changes, and a draft PR.
 **In:** a built branch.
 **Out:** a draft PR whose evidence is real command output.
-**Gate:** none. Go straight to REVIEW.md.
+**Gate:** none. Go straight to review.md.
 
 1. **REQUIRED SUB-SKILL:** `verification-before-completion`.
    - Run every check the project requires, plus this slice's end-to-end test, on the current commit.

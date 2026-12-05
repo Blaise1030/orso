@@ -3,7 +3,7 @@
 **Goal:** the slice working, with a test written first for every acceptance criterion.
 **In:** a ready slice with no open blockers. Its base and branch come from the project's integration rules.
 **Out:** commits on the slice's branch, with every acceptance criterion covered by a passing test.
-**Gate:** none. Go straight to VALIDATE.md.
+**Gate:** none. Go straight to validate.md.
 
 1. Read the slice's tracker item and the spec and plan sections it links to. If the acceptance criteria are missing or a blocker is still open, mark the item blocked and stop.
 2. Claim the item: remove the ready label and comment which branch you're working on.

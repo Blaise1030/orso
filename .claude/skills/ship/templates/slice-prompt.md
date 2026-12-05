@@ -13,9 +13,9 @@ Branch: <name>   Base: <base>   PR target: <target>
 
 ## How
 Follow these files in order, exactly:
-1. .claude/skills/ship/BUILD.md
-2. .claude/skills/ship/VALIDATE.md
-3. .claude/skills/ship/REVIEW.md  (stop at its gate: don't merge, don't ask the human)
+1. .claude/skills/ship/build.md
+2. .claude/skills/ship/validate.md
+3. .claude/skills/ship/review.md  (stop at its gate: don't merge, don't ask the human)
 Project rules: <path to the project's SDLC conventions doc>. They win over any skill.
 
 ## Done (every item, with evidence)

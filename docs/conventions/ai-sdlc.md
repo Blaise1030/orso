@@ -2,7 +2,7 @@
 
 How a feature goes from idea to release when agents do the work. Agents run locally, with no cloud agent. 🧑 marks a gate, where the agent stops and waits for a human.
 
-Run it with the `/ship` skill (`.claude/skills/ship/`). The skill holds the process, one file per phase (`SPEC.md`, `PLAN.md`, `BUILD.md`, `VALIDATE.md`, `REVIEW.md`, `RELEASE.md`, `RETRO.md`). This doc holds **this repo's rules**, which the skill looks up here.
+Run it with the `/ship` skill (`.claude/skills/ship/`). The skill holds the process, one file per phase (`spec.md`, `plan.md`, `build.md`, `validate.md`, `review.md`, `release.md`, `retro.md`). This doc holds **this repo's rules**, which the skill looks up here.
 
 ```
 SPEC🧑 → PLAN🧑 → [BUILD → VALIDATE → REVIEW ↺]🧑merge × slices (parallel) → RELEASE🧑 → RETRO🧑

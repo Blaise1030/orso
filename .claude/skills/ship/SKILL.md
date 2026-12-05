@@ -32,17 +32,17 @@ Nothing is stored except the artifacts: the spec, the plan, tracker items and PR
 
 | Check | Next |
 |---|---|
-| No spec | SPEC.md |
+| No spec | spec.md |
 | Spec or plan `Status: draft` | Present it at its gate, stop |
-| Spec approved, no plan | PLAN.md |
-| Plan approved, slices have no tracker id | PLAN.md, "Track" section |
+| Spec approved, no plan | plan.md |
+| Plan approved, slices have no tracker id | plan.md, "Track" section |
 | A slice is ready and not running | Dispatch (below) |
-| A slice PR is draft, red, or has unaddressed findings | REVIEW.md on it |
+| A slice PR is draft, red, or has unaddressed findings | review.md on it |
 | Slice PRs ready, not merged | Merge gate |
 | Only blocked slices left | List the blockers, stop |
 | All slices merged | Close the parent. Ask whether to release now |
-| Release PR open, no release report | RELEASE.md |
-| Released, no retro | RETRO.md |
+| Release PR open, no release report | release.md |
+| Released, no retro | retro.md |
 
 Report:
 ```
