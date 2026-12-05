@@ -6,7 +6,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "test": "node --test 'scripts/**/*.test.ts'",
+    "test": "node --test 'scripts/**/*.test.ts' && vitest run",
     "check": "node scripts/build-catalog.ts --check",
     "build": "node scripts/build-catalog.ts",
     "keygen": "node scripts/keygen.ts",
