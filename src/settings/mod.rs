@@ -1072,6 +1072,13 @@ fn validate_fields_array(
         if let Some(nested) = f.get("fields") {
             validate_fields_array(owner, nested, components, stack)?;
         }
+        // An array's `items` is one more field (Repeatable writes nested fields there).
+        if let Some(items) = f
+            .get("items")
+            .filter(|i| i.get("type").is_some() || i.get("component").is_some())
+        {
+            validate_fields_array(owner, &Value::Array(vec![items.clone()]), components, stack)?;
+        }
         if let Some(blocks) = f.get("blocks").and_then(Value::as_array) {
             for block in blocks {
                 let Some(block) = block.as_object() else {
@@ -2159,6 +2166,20 @@ mod tests {
         validate_content(json!([{ "name": "posts", "path": "src/content/posts",
             "fields": [{ "name": "sku", "type": "string",
                 "pattern": { "regex": "^[A-Z]{2}-\\d{3}$", "message": "m" } }] }]))
+        .unwrap();
+    }
+
+    #[test]
+    fn array_items_are_checked_like_other_fields() {
+        let errors = validate_content(json!([{ "name": "posts", "path": "src/content/posts",
+            "fields": [{ "name": "faq", "type": "array", "items": { "type": "object", "fields": [
+                { "name": "slug", "type": "string", "pattern": "^(?!admin)[a-z]+$" }
+            ] } }] }]))
+        .unwrap_err();
+        let message = errors.get("content").unwrap();
+        assert!(message.contains("\"slug\" pattern"), "{message}");
+        validate_content(json!([{ "name": "posts", "path": "src/content/posts",
+            "fields": [{ "name": "tags", "type": "array", "items": { "type": "string" } }] }]))
         .unwrap();
     }
 

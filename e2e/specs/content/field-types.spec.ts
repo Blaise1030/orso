@@ -4,7 +4,7 @@ import path from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import { startChange } from "../../fixtures/daemon";
+import { api, startChange } from "../../fixtures/daemon";
 import { expect, test } from "../../fixtures/orso";
 
 function git(cwd: string, args: string[]): string {
@@ -127,6 +127,11 @@ About us.
     // Collapsed items show the summary, not their fields.
     await expect(page.getByTestId("field-faq-summary-0")).toHaveText("1. Question");
     await expect(page.getByTestId("field-faq.0.question")).toBeHidden();
+    // Opening the card shows its fields; closing it again keeps the summary.
+    await page.getByTestId("field-faq-summary-0").click();
+    await expect(page.getByTestId("field-faq.0.question")).toHaveValue("Question");
+    await page.getByTestId("field-faq-summary-0").click();
+    await expect(page.getByTestId("field-faq.0.question")).toBeHidden();
 
     // `min: 1`: the last item can't be removed.
     await expect(page.getByTestId("field-faq-remove-0")).toBeDisabled();
@@ -158,15 +163,16 @@ About us.
     await page.getByTestId("content-save").click();
     const saved = await response;
     expect(saved.status()).toBe(200);
-    // The entry as the daemon parsed it back from the file it wrote.
-    const { fields } = (await saved.json()) as { fields: Record<string, unknown> };
+    await expect.poll(() => fs.readFileSync(file, "utf8")).toContain("Third");
+    // Read the file back through the daemon's parser, separately from the save's reply.
+    const read = await api(orso.origin, orso.token, "GET", `/api/content/entry?project=${orso.projectId}&collection=pages&id=about`);
+    const { fields } = (await read.json()) as { fields: Record<string, unknown> };
     expect(fields.faq).toEqual([
       { question: "Third", answer: "Three" },
       { question: "Question", answer: "Answer" },
       { question: "Second", answer: "Two" },
     ]);
     expect(fields.tags).toEqual(["news", "guide"]);
-    await expect.poll(() => fs.readFileSync(file, "utf8")).toContain("Third");
   });
 });
 

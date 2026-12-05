@@ -46,6 +46,10 @@ it("checks a list's length against minItems and maxItems", () => {
   expect(fieldErrors(faq, { faq: [] })).toEqual({ faq: "add at least 1 item" });
   expect(fieldErrors(faq, { faq: ["a", "b", "c"] })).toEqual({ faq: "use at most 2 items" });
   expect(fieldErrors(faq, { faq: ["a"] })).toEqual({});
+  const optional: FieldDescriptor = { type: "object", required: true, properties: {
+    faq: { type: "array", required: false, minItems: 1, items: { type: "string", required: true } },
+  } };
+  expect(fieldErrors(optional, {})).toEqual({});
 });
 
 it("uses the default message when a pattern without its own message fails", () => {

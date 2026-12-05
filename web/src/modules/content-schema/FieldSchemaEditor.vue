@@ -51,9 +51,9 @@ function setValues(index: number, raw: string) {
   replace(index, withOptions(asField(props.fields[index]), { values: values.length ? values : undefined }));
 }
 
-/** A field can repeat unless it already is a list of blocks or the body. */
+/** A field can repeat unless it already holds several values (an array, a multiple select, blocks) or is the body. */
 function canRepeat(field: FieldAuthoring): boolean {
-  return field.type !== "block" && field.type !== "rich-text" && !field.component;
+  return field.type !== "block" && field.type !== "rich-text" && field.type !== "array" && !field.component && !optionsOf(field).multiple;
 }
 
 function setListSetting(index: number, next: Partial<ListSettings>) {

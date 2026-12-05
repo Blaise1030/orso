@@ -198,6 +198,18 @@ describe("lists and options", () => {
     expect(w.get('[data-testid="field-faq-summary-0"]').text()).toBe("1. B");
   });
 
+  it("keeps focus on the moved item's handle, so Alt+Up can repeat", async () => {
+    const w = mount(FrontmatterForm, { attachTo: document.body, props: { descriptor: faqList, modelValue: { faq: [{ question: "A" }, { question: "B" }] }, errors: {}, "onUpdate:modelValue": (v: unknown) => w.setProps({ modelValue: v }) } });
+    (w.get('[data-testid="field-faq-handle-1"]').element as HTMLElement).focus();
+    await w.get('[data-testid="field-faq-handle-1"]').trigger("keydown", { key: "ArrowUp", altKey: true });
+    await nextTick();
+    expect(document.activeElement?.getAttribute("data-testid")).toBe("field-faq-handle-0");
+    // At the top already: a further Alt+Up changes nothing.
+    await w.get('[data-testid="field-faq-handle-0"]').trigger("keydown", { key: "ArrowUp", altKey: true });
+    expect(last(w).faq).toEqual([{ question: "B" }, { question: "A" }]);
+    w.unmount();
+  });
+
   it("a multiple select stores a list, and none left unsets an optional one", async () => {
     const w = renderList({ faq: [{ question: "Q" }] });
     const select = w.findAllComponents(USelect).find(c => c.find('[data-testid="field-tags"]').exists()) as unknown as AnyWrapper;

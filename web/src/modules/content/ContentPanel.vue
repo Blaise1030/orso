@@ -605,7 +605,7 @@ function askAI(text: string) {
                     </div>
                   </UFormField>
                   <p v-else-if="showGeneratedName" class="text-muted mb-2 text-xs" data-testid="content-filename">{{ store.entry?.id }}</p>
-                  <FrontmatterForm :descriptor="store.descriptor" :model-value="store.draftFields" :errors="store.fieldErrors" @update:model-value="store.draftFields = $event as Record<string, unknown>" />
+                  <FrontmatterForm :key="store.entry?.path" :descriptor="store.descriptor" :model-value="store.draftFields" :errors="store.fieldErrors" @update:model-value="store.draftFields = $event as Record<string, unknown>" />
                 </div>
               </template>
               <template #history>
@@ -631,7 +631,7 @@ function askAI(text: string) {
             </div>
             <UButton type="button" size="sm" color="neutral" variant="outline" label="Add entry" data-testid="content-list-add" @click="store.addItem()" />
           </div>
-          <FrontmatterForm v-else data-testid="content-fields" :descriptor="store.descriptor" :model-value="store.draftFields" :errors="store.fieldErrors" @update:model-value="store.draftFields = $event as Record<string, unknown>" />
+          <FrontmatterForm v-else :key="store.entry?.path" data-testid="content-fields" :descriptor="store.descriptor" :model-value="store.draftFields" :errors="store.fieldErrors" @update:model-value="store.draftFields = $event as Record<string, unknown>" />
           </div>
           </div>
           </div>

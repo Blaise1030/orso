@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, defineComponent, inject, ref, watchEffect } from "vue";
+import { computed, defineAsyncComponent, defineComponent, inject, nextTick, ref, watchEffect } from "vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UCheckbox from "@nuxt/ui/components/Checkbox.vue";
 import UFormField from "@nuxt/ui/components/FormField.vue";
@@ -190,8 +190,14 @@ function onDrop(index: number) {
 }
 function onHandleKey(event: KeyboardEvent, index: number) {
   if (!event.altKey) return;
-  if (event.key === "ArrowUp") { event.preventDefault(); move(index, index - 1); }
-  else if (event.key === "ArrowDown") { event.preventDefault(); move(index, index + 1); }
+  const to = event.key === "ArrowUp" ? index - 1 : event.key === "ArrowDown" ? index + 1 : null;
+  if (to === null) return;
+  event.preventDefault();
+  if (to < 0 || to >= listValue.value.length) return;
+  move(index, to);
+  // Items are keyed by position, so keep focus on the moved item's handle at its new place.
+  const doc = (event.currentTarget as HTMLElement | null)?.ownerDocument;
+  void nextTick(() => doc?.querySelector<HTMLElement>(`[data-testid="${id.value}-handle-${to}"]`)?.focus());
 }
 function empty(d: FieldDescriptor | undefined): unknown {
   if (!d) return "";

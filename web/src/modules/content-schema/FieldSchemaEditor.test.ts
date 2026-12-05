@@ -33,3 +33,12 @@ it("several values is written into `options` when the field uses it", async () =
   await w.get('[data-testid="schema-field-multiple"]').setValue(true);
   expect(w.emitted("update:fields")!.at(-1)![0]).toEqual([{ name: "tags", type: "select", options: { values: ["a"], multiple: true } }]);
 });
+
+it("doesn't offer Repeatable on a field that already holds several values", () => {
+  const w = mountEditor([
+    { name: "tags", type: "array" },
+    { name: "topics", type: "select", options: { values: ["a"], multiple: true } },
+    { name: "title", type: "string" },
+  ]);
+  expect(w.findAll('[data-testid="schema-field-repeatable"]')).toHaveLength(1);
+});
