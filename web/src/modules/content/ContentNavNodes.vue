@@ -3,6 +3,7 @@ import { reactive, watch } from "vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import type { ContentNavNode } from "@/core/types";
 import { humanize } from "./labels";
+import { iconNames, loadHugeicons, navIcon, wantsIcons } from "./hugeicons";
 
 defineOptions({ name: "ContentNavNodes" });
 const props = defineProps<{
@@ -12,6 +13,10 @@ const props = defineProps<{
   filtering?: boolean;
 }>();
 const emit = defineEmits<{ open: [ContentNavNode] }>();
+
+// The Hugeicons set loads only once an entry names an icon; until then entries show the default.
+watch(() => props.nodes, nodes => { if (wantsIcons(nodes)) void loadHugeicons(); }, { immediate: true });
+const iconOf = (node: ContentNavNode) => navIcon(node, iconNames.value);
 
 /** Groups the writer has folded away; every group starts open. */
 const collapsed = reactive(new Set<string>());
@@ -43,12 +48,14 @@ function open(node: ContentNavNode) {
           variant="link"
           size="xs"
           block
+          :icon="iconOf(node)"
           :trailing-icon="open(node) ? 'i-hugeicons-arrow-down-01' : 'i-hugeicons-arrow-right-01'"
           :label="node.label || humanize(node.name)"
           class="text-muted justify-between px-2.5 pt-2 font-medium"
           :aria-expanded="open(node) ? 'true' : 'false'"
           data-testid="content-nav-group"
           :data-group-name="node.name"
+          :data-icon="iconOf(node)"
           @click="toggle(node.name)"
         />
         <ContentNavNodes
@@ -69,13 +76,14 @@ function open(node: ContentNavNode) {
         active-variant="soft"
         size="sm"
         block
-        :icon="node.type === 'file' ? 'i-hugeicons-file-01' : 'i-hugeicons-folder-01'"
+        :icon="iconOf(node)"
         :label="node.label || humanize(node.name)"
         class="justify-start"
         :active="selected === node.name"
         :aria-current="selected === node.name ? 'page' : undefined"
         data-testid="content-collection"
         :data-collection-name="node.name"
+        :data-icon="iconOf(node)"
         @click="emit('open', node)"
       />
     </li>

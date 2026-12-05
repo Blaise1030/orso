@@ -215,6 +215,13 @@ pub struct ContentNode {
     pub list: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub operations: Option<ContentOperations>,
+    /// Hugeicons name in PascalCase (`News01`), as Pages CMS writes it. Passed through as is: the
+    /// app shows the default icon for a name Hugeicons does not have.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    /// New-entry options; `label` is the create button's text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub create: Option<ContentCreate>,
     /// A group's entries, as Pages CMS spells it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub items: Option<Vec<ContentNode>>,
@@ -248,6 +255,14 @@ pub struct ContentOperations {
     pub rename: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub delete: Option<bool>,
+}
+
+/// A collection's `create` options.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContentCreate {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
 }
 
 fn is_default_collection_type(t: &str) -> bool {
@@ -545,7 +560,7 @@ const CONTENT_NODE_TYPES: &[&str] = &["collection", "file", "group"];
 const GROUP_KEYS: [&str; 2] = ["items", "content"];
 /// Keys that describe a collection's or file's entries; a group, which has none, must not set them.
 /// Kept in step with `contentNodeSchema` (web) and `schemas/orso.schema.json`.
-const COLLECTION_ONLY_KEYS: [&str; 12] = [
+const COLLECTION_ONLY_KEYS: [&str; 13] = [
     "kind",
     "pattern",
     "format",
@@ -558,6 +573,7 @@ const COLLECTION_ONLY_KEYS: [&str; 12] = [
     "preview",
     "singleton",
     "view",
+    "create",
 ];
 
 fn components_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> Map<String, Value> {
@@ -724,6 +740,9 @@ fn parse_group(
             format!("{name:?} group must not have {key}: a group is only a sidebar heading"),
         );
     }
+    if let Err(message) = node_display(name, obj) {
+        return fail(errors, message);
+    }
     let present: Vec<&str> = GROUP_KEYS
         .into_iter()
         .filter(|key| obj.contains_key(*key))
@@ -760,6 +779,25 @@ fn parse_group(
         }
         Err(e) => fail(errors, format!("{name:?}: {e}")),
     }
+}
+
+/// `icon` and `create`, which every entry (groups included) may set.
+fn node_display(name: &str, obj: &Map<String, Value>) -> Result<(), String> {
+    match obj.get("icon") {
+        None => {}
+        Some(Value::String(icon)) if !icon.is_empty() => {}
+        Some(_) => return Err(format!("{name:?} icon must be a Hugeicons name")),
+    }
+    match obj.get("create") {
+        None => {}
+        Some(Value::Object(create)) => match create.get("label") {
+            None => {}
+            Some(Value::String(label)) if !label.is_empty() => {}
+            Some(_) => return Err(format!("{name:?} create.label must be text")),
+        },
+        Some(_) => return Err(format!("{name:?} create must be an object")),
+    }
+    Ok(())
 }
 
 fn node_extras(
@@ -844,7 +882,7 @@ fn node_extras(
         Some(_) => return Err(format!("{name:?} preview must be a site path template")),
     }
     let _ = node_type;
-    Ok(())
+    node_display(name, obj)
 }
 
 fn validate_fields_array(
@@ -2034,6 +2072,74 @@ mod tests {
         ]))
         .unwrap_err();
         assert_eq!(err["content"], "\"guides\" needs a path");
+    }
+
+    #[test]
+    fn content_keeps_icons_and_create_labels() {
+        let settings = validate_content(json!([
+            { "name": "news", "path": "src/content/news", "icon": "News01",
+              "create": { "label": "Add a newsletter" } },
+            { "name": "about", "type": "file", "path": "src/data/about.json", "icon": "Unknown" },
+            { "name": "media", "type": "group", "icon": "Image01", "items": [
+                { "name": "photos", "path": "src/content/photos", "icon": "Camera01" },
+            ] },
+        ]))
+        .unwrap();
+        let news = &settings.content[0];
+        assert_eq!(news.icon.as_deref(), Some("News01"));
+        assert_eq!(
+            news.create.as_ref().and_then(|c| c.label.as_deref()),
+            Some("Add a newsletter")
+        );
+        // The daemon passes any name through; the app falls back to the default icon.
+        assert_eq!(settings.content[1].icon.as_deref(), Some("Unknown"));
+        assert_eq!(settings.content[2].icon.as_deref(), Some("Image01"));
+        assert_eq!(
+            settings.content[2].children()[0].icon.as_deref(),
+            Some("Camera01")
+        );
+        let saved = serde_json::to_value(news).unwrap();
+        assert_eq!(saved["icon"], "News01");
+        assert_eq!(saved["create"], json!({ "label": "Add a newsletter" }));
+        let plain = serde_json::to_value(&settings.content[2].children()[0]).unwrap();
+        assert!(plain.get("create").is_none(), "{plain}");
+    }
+
+    #[test]
+    fn content_rejects_bad_icons_and_create_labels() {
+        for (node, message) in [
+            (
+                json!({ "name": "news", "path": "a", "icon": 3 }),
+                "\"news\" icon must be a Hugeicons name",
+            ),
+            (
+                json!({ "name": "news", "path": "a", "icon": "" }),
+                "\"news\" icon must be a Hugeicons name",
+            ),
+            (
+                json!({ "name": "news", "path": "a", "create": "Add" }),
+                "\"news\" create must be an object",
+            ),
+            (
+                json!({ "name": "news", "path": "a", "create": { "label": 1 } }),
+                "\"news\" create.label must be text",
+            ),
+            (
+                json!({ "name": "news", "path": "a", "create": { "label": "" } }),
+                "\"news\" create.label must be text",
+            ),
+            (
+                json!({ "name": "docs", "type": "group", "icon": false, "items": [] }),
+                "\"docs\" icon must be a Hugeicons name",
+            ),
+            (
+                json!({ "name": "docs", "type": "group", "create": { "label": "Add" }, "items": [] }),
+                "\"docs\" group must not have create: a group is only a sidebar heading",
+            ),
+        ] {
+            let err = validate_content(json!([node])).unwrap_err();
+            assert_eq!(err["content"], message);
+        }
     }
 
     #[test]

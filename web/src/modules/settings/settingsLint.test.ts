@@ -83,6 +83,28 @@ describe("orso.json schema", () => {
       .toEqual(["a group must not have a path", "a group must not have fields"]);
   });
 
+  it("accepts icons on any entry and a create label, and checks their types", () => {
+    expect(schemaProblems({
+      content: [
+        { name: "news", path: "a", icon: "News01", create: { label: "Add a newsletter" } },
+        { name: "media", type: "group", icon: "Image01", items: [{ name: "about", type: "file", path: "b.json", icon: "Unknown" }] },
+      ],
+    })).toEqual([]);
+    const problems = schemaProblems({
+      content: [
+        { name: "news", path: "a", icon: 3, create: { label: "" } },
+        { name: "blog", path: "b", icon: "", create: { title: "x" } },
+      ],
+    });
+    const at = (path: (string | number)[]) => problems.filter(p => JSON.stringify(p.path) === JSON.stringify(path)).map(p => p.message);
+    expect(at(["content", 0, "icon"])).toHaveLength(1);
+    expect(at(["content", 0, "create", "label"])).toEqual(["must not be empty"]);
+    expect(at(["content", 1, "icon"])).toEqual(["must not be empty"]);
+    expect(problems.some(p => p.path.join(".").startsWith("content.1.create"))).toBe(true);
+    expect(schemaProblems({ content: [{ name: "media", type: "group", create: { label: "Add" }, items: [] }] }).map(p => p.message))
+      .toEqual(["a group must not have create: it is only a sidebar heading"]);
+  });
+
   it("must be an object", () => {
     expect(schemaProblems([])).toEqual([{ path: [], message: "must be a map of settings" }]);
   });

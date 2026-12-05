@@ -69,6 +69,9 @@ importers:
       '@iconify-json/hugeicons':
         specifier: ^1.2.36
         version: 1.2.36
+      '@iconify/vue':
+        specifier: 5.0.5
+        version: 5.0.5(vue@3.5.43(typescript@6.0.3))
       '@internationalized/date':
         specifier: ^3.12.4
         version: 3.12.4

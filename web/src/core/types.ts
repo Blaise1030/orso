@@ -734,6 +734,8 @@ export interface ContentNavNode {
   name: string;
   label?: string;
   type: "collection" | "file" | "group";
+  /** Hugeicons name from the settings file, as Pages CMS writes it (`News01`). */
+  icon?: string;
   /** A group's entries, in the order the settings file gives. */
   children?: ContentNavNode[];
 }
@@ -755,6 +757,8 @@ export interface ContentCollection {
   preview?: string;
   /** Missing means every action is allowed. A file's rename defaults to false. */
   operations?: { create: boolean; rename: boolean; delete: boolean };
+  /** From `orso.json` `create`: `label` is the new-entry button's text. */
+  create?: { label?: string };
   /** The file is a top-level array of the field schema. */
   list?: boolean;
   /** Entry ids may include a folder path. */
@@ -860,6 +864,10 @@ export interface ContentNode {
   view?: ContentView;
   /** Site-relative Open preview template, e.g. `/help/{slug}/`. */
   preview?: string;
+  /** Hugeicons name in PascalCase (`News01`); an unknown name shows the default icon. */
+  icon?: string;
+  /** `label` is the new-entry button's text. */
+  create?: { label?: string };
   /** A group's entries, as Pages CMS spells it; `content` is orso's older name for the same list. */
   items?: ContentNode[];
   content?: ContentNode[];
