@@ -172,6 +172,23 @@ const cardItems = computed(() => props.descriptor.items?.type === "object" || pr
 const addLabel = computed(() => (props.descriptor.items?.label ? `Add ${props.descriptor.items.label.toLowerCase()}` : "Add item"));
 const newId = () => set(crypto.randomUUID());
 const locked = computed(() => props.readonly || props.descriptor.readonly === true);
+/** Whether `value` holds a read-only value the daemon would refuse to drop (absent, null, "", [] and {} hold none). */
+function holdsReadonly(d: FieldDescriptor | undefined, value: unknown): boolean {
+  if (!d) return false;
+  if (d.readonly) {
+    if (value === undefined || value === null || value === "") return false;
+    return typeof value !== "object" || Object.keys(value).length > 0;
+  }
+  const record = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  if (Object.entries(d.properties ?? {}).some(([name, child]) => holdsReadonly(child, record[name]))) return true;
+  if (d.type === "union" && d.discriminator) {
+    const held = d.variants?.find(v => v.properties?.[d.discriminator!]?.values?.[0] === record[d.discriminator!]);
+    if (holdsReadonly(held, value)) return true;
+  }
+  return Array.isArray(value) && value.some(item => holdsReadonly(d.items, item));
+}
+/** Switching type drops the current block's fields, so a block holding a read-only value keeps its type. */
+const variantLocked = computed(() => locked.value || (variant.value !== null && holdsReadonly(variant.value, props.modelValue)));
 const title = computed(() => {
   if (props.descriptor.label) return props.descriptor.label;
   if (!props.label) return undefined;
@@ -224,7 +241,7 @@ const placeholder = computed(() => (phrase.value ? `Enter ${phrase.value}` : "En
             <FrontmatterForm :descriptor="descriptor.items!" :model-value="item" :path="[...path, index]" :errors="errors" :readonly="locked" @update:model-value="setItem(index, $event)" />
           </div>
           <UButton
-            v-if="!locked"
+            v-if="!locked && !holdsReadonly(descriptor.items, item)"
             type="button"
             color="neutral"
             :variant="cardItems ? 'ghost' : 'outline'"
@@ -245,7 +262,7 @@ const placeholder = computed(() => (phrase.value ? `Enter ${phrase.value}` : "En
       </fieldset>
 
       <fieldset v-else-if="descriptor.type === 'union'" class="rounded-md border border-default p-3">
-        <USelect :id="id" :data-testid="id" class="w-full" :disabled="locked" :items="variantItems" :placeholder="`Choose ${descriptor.discriminator}`" :model-value="choice(objectValue[descriptor.discriminator!])" @update:model-value="chooseVariant" />
+        <USelect :id="id" :data-testid="id" class="w-full" :disabled="variantLocked" :items="variantItems" :placeholder="`Choose ${descriptor.discriminator}`" :model-value="choice(objectValue[descriptor.discriminator!])" @update:model-value="chooseVariant" />
         <template v-if="variant">
           <template v-for="(child, name) in variant.properties" :key="name">
             <FrontmatterForm v-if="name !== descriptor.discriminator" :descriptor="child" :label="String(name)" :model-value="objectValue[name]" :path="[...path, name]" :errors="errors" :readonly="locked" class="mt-3" @update:model-value="setChild(String(name), $event)" @image="setImage(String(name), $event, variant.properties)" />

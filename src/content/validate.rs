@@ -79,6 +79,21 @@ fn field<'a>(value: Option<&'a Value>, name: &str) -> Option<&'a Value> {
     value.and_then(Value::as_object).and_then(|m| m.get(name))
 }
 
+fn is_readonly(desc: &Value) -> bool {
+    desc.get("readonly").and_then(Value::as_bool) == Some(true)
+}
+
+/// The union variant `value` is an instance of, picked by its discriminator.
+fn variant_of<'a>(desc: &'a Value, value: Option<&Value>) -> Option<&'a Value> {
+    let key = desc.get("discriminator")?.as_str()?;
+    let tag = value?.get(key)?;
+    desc.get("variants")?.as_array()?.iter().find(|v| {
+        v["properties"][key]["values"]
+            .as_array()
+            .is_some_and(|values| values.contains(tag))
+    })
+}
+
 fn readonly_changes(
     desc: &Value,
     old: Option<&Value>,
@@ -86,42 +101,89 @@ fn readonly_changes(
     path: &mut Vec<String>,
     changed: &mut Vec<Vec<String>>,
 ) {
-    if desc.get("readonly").and_then(Value::as_bool) == Some(true) {
+    if is_readonly(desc) {
         if old != new {
             changed.push(path.clone());
         }
         return;
     }
-    // Object fields, and the fields of every union variant (a variant's own fields only appear
-    // in values of that variant, so the others compare as absent on both sides).
-    let mut properties: Vec<&Map<String, Value>> = Vec::new();
-    if let Some(props) = desc.get("properties").and_then(Value::as_object) {
-        properties.push(props);
-    }
-    for variant in desc
-        .get("variants")
-        .and_then(Value::as_array)
+    for (name, child) in desc
+        .get("properties")
+        .and_then(Value::as_object)
         .into_iter()
         .flatten()
     {
-        if let Some(props) = variant.get("properties").and_then(Value::as_object) {
-            properties.push(props);
+        path.push(name.clone());
+        readonly_changes(child, field(old, name), field(new, name), path, changed);
+        path.pop();
+    }
+    // A union item is checked against its own variant. Switching variant drops the old
+    // variant's fields, so it is refused while any of its read-only fields holds a value.
+    if let Some(before) = variant_of(desc, old) {
+        match variant_of(desc, new) {
+            Some(after) if std::ptr::eq(before, after) => {
+                readonly_changes(before, old, new, path, changed)
+            }
+            _ => held_readonly(before, old, path, changed),
         }
     }
-    for props in properties {
-        for (name, child) in props {
-            path.push(name.clone());
-            readonly_changes(child, field(old, name), field(new, name), path, changed);
-            path.pop();
-        }
-    }
-    // List items present on both sides; added and removed items carry no earlier value.
+    // Items are matched by position: an item can't be removed or moved while it holds a
+    // read-only value, and items added at the end carry no earlier value.
     if let (Some(items), Some(Value::Array(before)), Some(Value::Array(after))) =
         (desc.get("items"), old, new)
     {
-        for (index, (a, b)) in before.iter().zip(after).enumerate() {
+        for (index, a) in before.iter().enumerate() {
             path.push(index.to_string());
-            readonly_changes(items, Some(a), Some(b), path, changed);
+            match after.get(index) {
+                Some(b) => readonly_changes(items, Some(a), Some(b), path, changed),
+                None => held_readonly(items, Some(a), path, changed),
+            }
+            path.pop();
+        }
+    }
+}
+
+/// Whether a read-only value is set: absent, null, `""`, `[]` and `{}` hold nothing.
+fn holds_value(value: Option<&Value>) -> bool {
+    match value {
+        None | Some(Value::Null) => false,
+        Some(Value::String(s)) => !s.is_empty(),
+        Some(Value::Array(a)) => !a.is_empty(),
+        Some(Value::Object(o)) => !o.is_empty(),
+        Some(_) => true,
+    }
+}
+
+/// Collects the read-only fields of `value` that hold a value, for a value being removed.
+fn held_readonly(
+    desc: &Value,
+    value: Option<&Value>,
+    path: &mut Vec<String>,
+    changed: &mut Vec<Vec<String>>,
+) {
+    if is_readonly(desc) {
+        if holds_value(value) {
+            changed.push(path.clone());
+        }
+        return;
+    }
+    for (name, child) in desc
+        .get("properties")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+    {
+        path.push(name.clone());
+        held_readonly(child, field(value, name), path, changed);
+        path.pop();
+    }
+    if let Some(variant) = variant_of(desc, value) {
+        held_readonly(variant, value, path, changed);
+    }
+    if let (Some(items), Some(Value::Array(list))) = (desc.get("items"), value) {
+        for (index, item) in list.iter().enumerate() {
+            path.push(index.to_string());
+            held_readonly(items, Some(item), path, changed);
             path.pop();
         }
     }
@@ -161,13 +223,14 @@ mod tests {
             "links": { "type": "array", "items": { "type": "object", "properties": {
                 "url": { "type": "string", "readonly": true },
                 "label": { "type": "string" }
-            }}}
+            }}},
+            "tags": { "type": "array", "readonly": true, "items": { "type": "string" } }
         }})
     }
 
     fn old() -> Value {
         json!({ "title": "A", "date": "2026-01-01", "seo": { "canonical": "c", "summary": "s" },
-            "meta": { "id": "1" }, "links": [{ "url": "u", "label": "l" }] })
+            "meta": { "id": "1" }, "links": [{ "url": "u", "label": "l" }], "tags": ["a"] })
     }
 
     #[test]
@@ -192,10 +255,12 @@ mod tests {
     fn readonly_removed_or_added_value_is_a_change() {
         let mut new = old();
         new.as_object_mut().unwrap().remove("date");
-        assert!(check_readonly(&schema(), &old(), &new).is_err());
+        let err = check_readonly(&schema(), &old(), &new).unwrap_err();
+        assert_eq!(err.message, "date is read-only");
         let mut before = old();
         before.as_object_mut().unwrap().remove("date");
-        assert!(check_readonly(&schema(), &before, &old()).is_err());
+        let err = check_readonly(&schema(), &before, &old()).unwrap_err();
+        assert_eq!(err.message, "date is read-only");
     }
 
     #[test]
@@ -233,8 +298,8 @@ mod tests {
     fn readonly_field_of_a_union_variant_is_checked() {
         let schema = json!({ "type": "object", "properties": { "blocks": { "type": "array",
         "items": { "type": "union", "discriminator": "type", "variants": [
-            { "type": "object", "properties": { "type": { "type": "literal" }, "id": { "type": "string", "readonly": true } } },
-            { "type": "object", "properties": { "type": { "type": "literal" }, "text": { "type": "string" } } }
+            { "type": "object", "properties": { "type": { "type": "literal", "values": ["hero"] }, "id": { "type": "string", "readonly": true } } },
+            { "type": "object", "properties": { "type": { "type": "literal", "values": ["copy"] }, "text": { "type": "string" } } }
         ]}}}});
         let old =
             json!({ "blocks": [{ "type": "hero", "id": "a" }, { "type": "copy", "text": "x" }] });
@@ -244,5 +309,96 @@ mod tests {
         new["blocks"][0]["id"] = json!("b");
         let err = check_readonly(&schema, &old, &new).unwrap_err();
         assert_eq!(err.message, "blocks.0.id is read-only");
+    }
+
+    #[test]
+    fn readonly_changes_are_named_together() {
+        let mut new = old();
+        new["date"] = json!("2027-01-01");
+        new["seo"]["canonical"] = json!("d");
+        let err = check_readonly(&schema(), &old(), &new).unwrap_err();
+        assert_eq!(err.message, "date, seo.canonical are read-only");
+        assert_eq!(err.details.unwrap()[1]["path"], json!(["seo", "canonical"]));
+    }
+
+    #[test]
+    fn readonly_list_refuses_added_and_removed_items() {
+        let mut new = old();
+        new["tags"] = json!(["a", "b"]);
+        let err = check_readonly(&schema(), &old(), &new).unwrap_err();
+        assert_eq!(err.message, "tags is read-only");
+        new["tags"] = json!([]);
+        let err = check_readonly(&schema(), &old(), &new).unwrap_err();
+        assert_eq!(err.message, "tags is read-only");
+    }
+
+    fn two_links() -> Value {
+        let mut v = old();
+        v["links"] = json!([{ "url": "u0", "label": "a" }, { "url": "u1", "label": "b" }]);
+        v
+    }
+
+    #[test]
+    fn readonly_list_item_holding_a_value_cannot_be_removed() {
+        let mut new = two_links();
+        new["links"].as_array_mut().unwrap().remove(1);
+        let err = check_readonly(&schema(), &two_links(), &new).unwrap_err();
+        assert_eq!(err.message, "links.1.url is read-only");
+        // Removing the first item shifts the second into its place.
+        let mut new = two_links();
+        new["links"].as_array_mut().unwrap().remove(0);
+        let err = check_readonly(&schema(), &two_links(), &new).unwrap_err();
+        assert_eq!(err.message, "links.0.url, links.1.url are read-only");
+    }
+
+    #[test]
+    fn readonly_list_items_cannot_be_reordered() {
+        let mut new = two_links();
+        new["links"].as_array_mut().unwrap().swap(0, 1);
+        let err = check_readonly(&schema(), &two_links(), &new).unwrap_err();
+        assert_eq!(err.message, "links.0.url, links.1.url are read-only");
+    }
+
+    #[test]
+    fn readonly_list_item_with_no_value_can_be_removed() {
+        let mut before = two_links();
+        before["links"][1] = json!({ "url": "", "label": "b" });
+        let mut new = before.clone();
+        new["links"].as_array_mut().unwrap().remove(1);
+        assert!(check_readonly(&schema(), &before, &new).is_ok());
+        before["links"][1] = json!({ "label": "b" });
+        assert!(check_readonly(&schema(), &before, &new).is_ok());
+    }
+
+    fn blocks_schema() -> Value {
+        json!({ "type": "object", "properties": { "blocks": { "type": "array",
+        "items": { "type": "union", "discriminator": "type", "variants": [
+            { "type": "object", "properties": { "type": { "type": "literal", "values": ["hero"] },
+                "title": { "type": "string", "readonly": true } } },
+            { "type": "object", "properties": { "type": { "type": "literal", "values": ["copy"] },
+                "title": { "type": "string" } } }
+        ]}}}})
+    }
+
+    #[test]
+    fn readonly_union_uses_the_variant_of_each_item() {
+        let old = json!({ "blocks": [{ "type": "hero", "title": "a" }, { "type": "copy", "title": "x" }] });
+        // `title` is only read-only on hero blocks.
+        let mut new = old.clone();
+        new["blocks"][1]["title"] = json!("y");
+        assert!(check_readonly(&blocks_schema(), &old, &new).is_ok());
+        new["blocks"][0]["title"] = json!("b");
+        let err = check_readonly(&blocks_schema(), &old, &new).unwrap_err();
+        assert_eq!(err.message, "blocks.0.title is read-only");
+    }
+
+    #[test]
+    fn readonly_union_item_holding_a_value_cannot_switch_variant() {
+        let old = json!({ "blocks": [{ "type": "hero", "title": "a" }] });
+        let new = json!({ "blocks": [{ "type": "copy", "title": "a" }] });
+        let err = check_readonly(&blocks_schema(), &old, &new).unwrap_err();
+        assert_eq!(err.message, "blocks.0.title is read-only");
+        let empty = json!({ "blocks": [{ "type": "hero", "title": "" }] });
+        assert!(check_readonly(&blocks_schema(), &empty, &new).is_ok());
     }
 }

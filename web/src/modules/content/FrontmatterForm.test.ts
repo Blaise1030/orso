@@ -189,6 +189,39 @@ describe("readonly", () => {
     expect(w.find('[data-testid="field-related-remove-0"]').exists()).toBe(false);
   });
 
+  it("lets the image be cleared and the tags be deleted by no button", async () => {
+    const onUpdate = vi.fn();
+    const w = mount(FrontmatterForm, { props: { descriptor: everyType, modelValue: value(), "onUpdate:modelValue": onUpdate } });
+    await flushPromises();
+    const clear = w.find('[data-testid="field-coverImage-uploader"] [data-slot="fileTrailingButton"]');
+    if (clear.exists()) await clear.trigger("click");
+    for (const del of tagsOf(w).findAll('[data-slot="itemDelete"]')) await del.trigger("click");
+    await tagsOf(w).get('input[data-testid="field-tags"]').trigger("keydown", { key: "Backspace" });
+    await flushPromises();
+    expect(onUpdate).not.toHaveBeenCalled();
+  });
+
+  it("keeps the remove button only on list items holding no read-only value", async () => {
+    const links: FieldDescriptor = { type: "array", required: true, items: { type: "object", required: true, properties: { url: locked(str), label: str } } };
+    const w = mount(FrontmatterForm, { props: { descriptor: links, path: ["links"], modelValue: [{ url: "u", label: "a" }, { url: "", label: "b" }] } });
+    await flushPromises();
+    expect(w.find('[data-testid="field-links-remove-0"]').exists()).toBe(false);
+    expect(w.find('[data-testid="field-links-remove-1"]').exists()).toBe(true);
+    expect(w.find('[data-testid="field-links-add"]').exists()).toBe(true);
+  });
+
+  it("does not let a block holding a read-only value switch to another type", async () => {
+    const blocks: FieldDescriptor = { type: "union", required: true, discriminator: "type", variants: [
+      { type: "object", required: true, properties: { type: { type: "literal", required: true, values: ["hero"] }, id: locked(str), heading: str } },
+      { type: "object", required: true, properties: { type: { type: "literal", required: true, values: ["cta"] }, label: str } },
+    ] };
+    const held = mount(FrontmatterForm, { props: { descriptor: blocks, path: ["section"], modelValue: { type: "hero", id: "x", heading: "H" } } });
+    expect(isDisabled(held, '[data-testid="field-section"]')).toBe(true);
+    expect(isDisabled(held, '[data-testid="field-section.heading"]')).toBe(false);
+    const empty = mount(FrontmatterForm, { props: { descriptor: blocks, path: ["section"], modelValue: { type: "hero", id: "", heading: "H" } } });
+    expect(isDisabled(empty, '[data-testid="field-section"]')).toBe(false);
+  });
+
   it("disables the reference select", async () => {
     const w = mount(FrontmatterForm, {
       props: { descriptor: locked({ type: "reference", required: true, collection: "blog" }), modelValue: "welcome", path: ["author"] },

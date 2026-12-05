@@ -649,7 +649,7 @@ pub async fn save_entry(state: &AppState, request: SaveEntry) -> Result<SavedEnt
         source.clone(),
         String::new(),
     );
-    // A read-only field keeps the value it has on disk, whatever the request sent.
+    // A save that changes a read-only field from its value in the file on disk is refused.
     if let Some(old) = &old {
         let before = c.parse_source(
             c.name.clone(),

@@ -900,3 +900,21 @@ async fn readonly_values_sent_unchanged_do_not_block_a_save() {
     assert!(text.contains("Updated"), "{text}");
     assert!(text.contains("https://example.com/a"), "{text}");
 }
+
+#[tokio::test]
+async fn readonly_is_compared_with_the_working_file_not_head() {
+    let e = readonly_env().await;
+    let path = e.dir.join("src/content/posts/hello.md");
+    // Changed on disk by another tool, not committed.
+    let text = std::fs::read_to_string(&path)
+        .unwrap()
+        .replace("2026-01-01", "2026-03-03");
+    write_file(&path, &text);
+
+    let (s, v) = put_hello(&e, json!({ "date": "2026-01-01" })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert_eq!(v["error"]["message"], "date is read-only");
+
+    let (s, v) = put_hello(&e, json!({ "title": "Updated", "date": "2026-03-03" })).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+}

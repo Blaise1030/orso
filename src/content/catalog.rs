@@ -277,6 +277,9 @@ fn field_authoring_to_descriptor_inner(
         let required = obj.get("required").and_then(Value::as_bool).unwrap_or(true);
         if let Some(m) = desc.as_object_mut() {
             m.insert("required".into(), Value::Bool(required));
+            if obj.get("readonly").and_then(Value::as_bool) == Some(true) {
+                m.insert("readonly".into(), Value::Bool(true));
+            }
         }
         return Ok(desc);
     }
