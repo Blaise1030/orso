@@ -63,7 +63,9 @@ Actors: **author** (edits content in orso), **developer** (writes `orso.yml` or 
 - F1. Developer sets `i18n: {default: en, locales: [en, fr]}` and a collection with `i18n: {scheme: files, path: {type: filename, position: suffix}}` (or `folder`) → author switches language on an entry, sees which translations exist, and creates a missing one from the default.
 - F2. Collection with `scheme: fields` and `localized: true` fields → author edits one value per language in the same file; shared fields edit once.
 
-### G. Actions
+### G. Actions (dropped)
+Out of scope as of 2026-12-06 (#153 closed as not planned): workflow buttons add GitHub Actions integration that would complicate the rest of the work. Kept for reference.
+
 - G1. Developer adds `actions: [{name, label, workflow, fields?, confirm?}]` at the root, on a collection (`scope: collection|entry`), file or media library → author clicks the button, fills the form, confirms, and sees the run's status with a link to GitHub. The workflow gets a `payload` input.
 
 ### H. Commits
@@ -86,4 +88,4 @@ Each flow has an e2e spec under `e2e/specs/content/` (stubbed GitHub, bare remot
 
 1. **Media path base with `root`:** resolve `input` from the repo root (Pages CMS meaning) or from `root` (orso's convention for content paths)? Proposed: repo root.
 2. **Default `rename`:** Pages CMS keeps original names; orso today slugifies. Proposed: keep orso's slug behaviour when `media` is absent, Pages CMS's default when it's present.
-3. **Actions permission:** dispatching workflows needs the `workflow` scope or `actions:write`; sign-in via `gh` may already have it, device flow asks for `repo` only. Proposed: request it only when a project defines actions.
+3. **Actions permission** (moot, actions dropped): dispatching workflows needs the `workflow` scope or `actions:write`; sign-in via `gh` may already have it, device flow asks for `repo` only. Proposed: request it only when a project defines actions.
