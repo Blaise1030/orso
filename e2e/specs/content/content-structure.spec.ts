@@ -119,14 +119,30 @@ test("groups", async ({ page, orso }) => {
   const yml = fs.readFileSync(path.join(projectDir, "orso.yml"), "utf8");
   expect(yml).toContain("type: group");
   expect(yml).toMatch(/name: help[\s\S]*items:[\s\S]*name: faq/);
+  // The group the form didn't touch keeps the key it was written with.
+  expect(yml).toMatch(/name: docs[\s\S]*?items:[\s\S]*?name: guides/);
+  expect(yml).not.toMatch(/name: docs[\s\S]*?content:[\s\S]*?name: guides/);
 
-  // After a reload the new heading and its collection are in the sidebar.
+  // Back in Content after the save, the new heading and its collection are in the sidebar.
   await page.goto(`${origin}/p/${projectId}/content`);
-  await page.reload();
   await expect(groupHeading(page, "help")).toBeVisible({ timeout: 60_000 });
   await expect(groupHeading(page, "help")).toHaveText(/Help/);
   await expect(collectionRow(page, "faq")).toBeVisible();
   await expect(groupHeading(page, "docs")).toBeVisible();
   await collectionRow(page, "faq").click();
   await expect(page.locator('[data-entry-id="shipping"]')).toBeVisible();
+
+  // A folded group still shows the collection opened from its address (here a history step in
+  // the same page, so the fold is kept), selected.
+  await groupHeading(page, "docs").click();
+  await expect(collectionRow(page, "reference")).toBeHidden();
+  await page.evaluate((url) => {
+    history.pushState(history.state, "", url);
+    dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+  }, `/p/${projectId}/content/reference`);
+  await expect(page).toHaveURL(new RegExp(`/p/${projectId}/content/reference$`));
+  await expect(groupHeading(page, "docs")).toHaveAttribute("aria-expanded", "true", { timeout: 60_000 });
+  await expect(collectionRow(page, "reference")).toBeVisible();
+  await expect(collectionRow(page, "reference")).toHaveAttribute("aria-current", "page");
+  await expect(page.locator('[data-entry-id="api"]')).toBeVisible();
 });
