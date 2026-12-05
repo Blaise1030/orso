@@ -20,5 +20,5 @@ export function insetShellClass(floating: boolean, extraOrOptions?: string | Ins
   /** Docked under the menubar: flat bottom edge into the chat column. */
   const bottomBorder = !floating && !flushTop ? "border-b-0" : undefined;
   // One hairline on every edge. (An inner highlight ring made the frame read heavy.)
-  return cn("bg-sidebar overflow-hidden border border-default", radius, bottomBorder, extra);
+  return cn("bg-default overflow-hidden border border-default", radius, bottomBorder, extra);
 }

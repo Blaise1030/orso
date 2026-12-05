@@ -72,8 +72,8 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
 <template>
   <div class="flex h-full min-h-0 flex-col" data-testid="settings-panel">
     <template v-if="store.doc">
-      <header class="bg-sidebar relative z-10 flex h-11 shrink-0 items-center gap-1 px-2">
-        <div class="from-sidebar pointer-events-none absolute inset-x-0 top-full h-6 bg-linear-to-b to-transparent" aria-hidden="true" />
+      <header class="bg-default relative z-10 flex h-11 shrink-0 items-center gap-1 px-2">
+        <div class="from-(--ui-bg) pointer-events-none absolute inset-x-0 top-full h-6 bg-linear-to-b to-transparent" aria-hidden="true" />
         <h2 class="text-highlighted truncate px-1 text-sm font-medium" data-testid="settings-file">{{ store.file }}</h2>
         <p class="text-muted truncate text-xs">{{ store.doc.branch }}</p>
         <div class="ml-auto flex shrink-0 items-center gap-2">
@@ -203,7 +203,7 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
         </div>
       </div>
       </div>
-      <div class="from-sidebar pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-linear-to-t to-transparent" aria-hidden="true" />
+      <div class="from-(--ui-bg) pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-linear-to-t to-transparent" aria-hidden="true" />
       </div>
       <NewChangeDialog v-model:open="showNewChange" :project-id="props.projectId" :heading="store.needsChange ? 'Create a task to save' : undefined" :notice="store.needsChange ? 'You\'re on the live site, which can\'t be edited directly. Your settings edits are kept and saved on the new task.' : undefined" @created="resume" />
     </template>

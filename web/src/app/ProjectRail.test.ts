@@ -56,18 +56,17 @@ it("links each tab and marks the current one, including nested pages", async () 
 
 });
 
-it("shows the label only on the selected tab, animated open", async () => {
+it("shows the label only on the selected tab, without animating", async () => {
   const { w } = await setup("/p/site/content");
-  const label = (id: string) => w.get(`[data-testid="rail-tab-label"][data-tab="${id}"]`);
+  const label = (id: string) => w.find(`[data-testid="rail-tab-label"][data-tab="${id}"]`);
   expect(label("content").text()).toBe("Content");
-  expect(label("content").classes()).toEqual(expect.arrayContaining(["opacity-100", "max-w-24", "transition-all", "text-sm"]));
-  expect(label("preview").classes()).toEqual(expect.arrayContaining(["opacity-0", "max-w-0"]));
-  expect(w.get('[data-testid="workspace-tab-content"]').classes()).toContain("transition-all");
+  expect(label("preview").exists()).toBe(false);
+  expect(w.get('[data-testid="workspace-tab-content"]').classes()).not.toContain("transition-all");
 
   await w.get('[data-testid="workspace-tab-code"]').trigger("click");
   await flushPromises();
-  expect(label("code").classes()).toContain("opacity-100");
-  expect(label("content").classes()).toContain("opacity-0");
+  expect(label("code").text()).toBe("Code");
+  expect(label("content").exists()).toBe(false);
 });
 
 it("renders Settings as the last tab, linking to the project's settings", async () => {
@@ -135,47 +134,14 @@ const order = (w: Awaited<ReturnType<typeof setup>>["w"]) =>
     .findAll('[data-testid^="workspace-tab-"]')
     .map((t) => t.attributes("data-testid")!.slice("workspace-tab-".length));
 
-/** happy-dom has no DataTransfer; the rail only needs these fields. */
-const transfer = (dropEffect = "move") => ({ setData() {}, effectAllowed: "", dropEffect });
-
 afterEach(() => localStorage.clear());
 
-it("reorders tabs by dragging and remembers the order", async () => {
+it("cannot be reordered: tabs are not draggable and Alt+arrows do nothing", async () => {
   const { w } = await setup("/p/site/preview");
-  const item = (id: string) => w.get(`[data-testid="rail-tab-item-${id}"]`);
-  const dataTransfer = transfer();
-
-  await item("code").trigger("dragstart", { dataTransfer });
-  await item("preview").trigger("dragover", { dataTransfer });
-  expect(order(w)).toEqual(["code", "preview", "content", "design", "plugins", "settings"]);
-  await item("code").trigger("dragend", { dataTransfer });
-
-  expect(JSON.parse(localStorage.getItem("orso.rail.order")!)).toEqual(order(w));
-  const again = await setup("/p/site/preview");
-  expect(order(again.w)[0]).toBe("code");
-});
-
-it("puts the order back when a drag is cancelled", async () => {
-  const { w } = await setup("/p/site/preview");
-  const item = (id: string) => w.get(`[data-testid="rail-tab-item-${id}"]`);
-  await item("code").trigger("dragstart", { dataTransfer: transfer() });
-  await item("preview").trigger("dragover", { dataTransfer: transfer() });
-  // Escape, or a drop outside the rail: the browser reports no drop effect.
-  await item("code").trigger("dragend", { dataTransfer: transfer("none") });
-
+  expect(w.find('[draggable="true"]').exists()).toBe(false);
+  await w.get('[data-testid="workspace-tab-content"]').trigger("keydown", { key: "ArrowRight", altKey: true });
   expect(order(w)).toEqual(["preview", "content", "design", "code", "plugins", "settings"]);
   expect(localStorage.getItem("orso.rail.order")).toBeNull();
-});
-
-it("moves a focused tab with Alt+Left and Alt+Right, and ignores plain arrows", async () => {
-  const { w } = await setup("/p/site/preview");
-  await w.get('[data-testid="workspace-tab-content"]').trigger("keydown", { key: "ArrowRight" });
-  expect(order(w)[1]).toBe("content");
-
-  await w.get('[data-testid="workspace-tab-content"]').trigger("keydown", { key: "ArrowRight", altKey: true });
-  expect(order(w).slice(0, 3)).toEqual(["preview", "design", "content"]);
-  await w.get('[data-testid="workspace-tab-preview"]').trigger("keydown", { key: "ArrowLeft", altKey: true });
-  expect(order(w)[0]).toBe("preview");
 });
 
 it("keeps tabs missing from a saved order, and drops unknown ones", async () => {
