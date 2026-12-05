@@ -43,6 +43,21 @@ A collection needs a `name` (unique across the whole list) and a `path`. `kind` 
 
 Defining a structure does not create any files. Add entries afterwards in the Content tab.
 
+## Read-only fields
+
+Add `readonly: true` to a field that editors should see but not change, such as a publish date or an id set by another tool:
+
+```yaml
+fields:
+  - { name: date, type: date, readonly: true }
+  - name: seo
+    type: object
+    fields:
+      - { name: canonical, type: string, readonly: true }
+```
+
+The entry form shows the field greyed out, whatever its type. On an `object`, a list or a block, every field inside it is read-only too. If a save tries to change a read-only value anyway, orso refuses it with "date is read-only" (naming the field) and leaves the file as it was. The value can still be changed by editing the file directly.
+
 ## Reuse fields with components
 
 If the same group of fields turns up in several collections — SEO fields are the usual case — define it once in the top-level `components` object, then refer to it from any field list. A component is just a field definition with a name of its own, most often an `object` with nested `fields`.

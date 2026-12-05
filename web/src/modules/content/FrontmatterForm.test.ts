@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { nextTick, reactive } from "vue";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import DatePicker from "./DatePicker.vue";
@@ -158,4 +158,61 @@ it("offers existing target entries for reference fields and keeps a missing valu
   expect(select(w, "field-related.2").items()).toEqual(["welcome", "launch-week", "gone"]);
   await select(w, "field-related.1").choose("launch-week");
   expect((w.props("modelValue") as { related: string[] }).related).toEqual(["welcome", "launch-week", "gone"]);
+});
+
+describe("readonly", () => {
+  /** Every field type, each marked read-only. */
+  const locked = (d: FieldDescriptor): FieldDescriptor => ({ ...d, readonly: true });
+  const everyType: FieldDescriptor = {
+    type: "object", required: true,
+    properties: Object.fromEntries(Object.entries<FieldDescriptor>({ ...descriptor.properties!, code: { type: "code", required: false }, color: { type: "color", required: false }, refText: { type: "reference", required: false, collection: "blog" } }).map(([n, d]) => [n, locked(d)])),
+  };
+  const isDisabled = (w: VueWrapper, selector: string) => w.get(selector).attributes("disabled") !== undefined;
+
+  it("disables every input type", async () => {
+    const loaded = reactive<Record<string, string[]>>({ blog: ["welcome"] });
+    const w = mount(FrontmatterForm, {
+      props: { descriptor: everyType, modelValue: { ...value(), code: "a {}", color: "#ff0000", refText: "welcome" } },
+      global: { provide: { [REFERENCE_ENTRIES as symbol]: { entries: (c: string) => (c === "blog" ? undefined : loaded[c]), load: () => {} } } },
+    });
+    await flushPromises();
+    for (const id of ["field-title", "field-nick", "field-pubDate", "field-kind", "field-featured", "field-order", "field-tags", "field-seo.noindex", "field-section", "field-section.heading", "field-related.0", "field-code", "field-color", "field-color-picker", "field-refText"]) {
+      expect(isDisabled(w, `[data-testid="${id}"]`), id).toBe(true);
+    }
+    expect(isDisabled(w, '[data-testid="field-coverImage-uploader"] input[type="file"]')).toBe(true);
+    // Lists offer no way to add or remove items.
+    expect(w.find('[data-testid="field-related-add"]').exists()).toBe(false);
+    expect(w.find('[data-testid="field-related-remove-0"]').exists()).toBe(false);
+  });
+
+  it("disables the reference select", async () => {
+    const w = mount(FrontmatterForm, {
+      props: { descriptor: locked({ type: "reference", required: true, collection: "blog" }), modelValue: "welcome", path: ["author"] },
+      global: { provide: { [REFERENCE_ENTRIES as symbol]: { entries: () => ["welcome"], load: () => {} } } },
+    });
+    await flushPromises();
+    expect(isDisabled(w, '[data-testid="field-author"]')).toBe(true);
+  });
+
+  it("is inherited by nested fields of a read-only object, list or union", async () => {
+    const w = mount(FrontmatterForm, {
+      props: {
+        descriptor: {
+          type: "object", required: true, properties: {
+            seo: locked({ type: "object", required: true, properties: { canonical: str, noindex: { type: "boolean", required: true } } }),
+            links: locked({ type: "array", required: true, items: { type: "object", required: true, properties: { url: str } } }),
+            section: locked(descriptor.properties!.section!),
+            title: str,
+          },
+        },
+        modelValue: { seo: { canonical: "x", noindex: false }, links: [{ url: "u" }], section: { type: "hero", heading: "H" }, title: "T" },
+      },
+    });
+    await flushPromises();
+    for (const id of ["field-seo.canonical", "field-seo.noindex", "field-links.0.url", "field-section", "field-section.heading"]) {
+      expect(isDisabled(w, `[data-testid="${id}"]`), id).toBe(true);
+    }
+    expect(w.find('[data-testid="field-links-add"]').exists()).toBe(false);
+    expect(isDisabled(w, '[data-testid="field-title"]')).toBe(false);
+  });
 });

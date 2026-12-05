@@ -30,6 +30,8 @@ const props = withDefaults(defineProps<{
   path?: (string | number)[];
   label?: string;
   errors?: Record<string, string>;
+  /** A read-only parent (object, list or union) makes every field inside it read-only too. */
+  readonly?: boolean;
 }>(), { path: () => [], errors: () => ({}) });
 const emit = defineEmits<{
   "update:modelValue": [value: unknown];
@@ -104,6 +106,7 @@ const imageItem = computed(() => imageSrc.value
   : null);
 /** A new file goes to the dialog for its alt text; clearing the upload clears the field. */
 function onImageChange(value: unknown) {
+  if (locked.value) return;
   if (value instanceof File) { imageFile.value = value; imageOpen.value = true; }
   else if (!value) setText("");
 }
@@ -166,7 +169,7 @@ function pickerValue(value: unknown) {
 const cardItems = computed(() => props.descriptor.items?.type === "object" || props.descriptor.items?.type === "union");
 const addLabel = computed(() => (props.descriptor.items?.label ? `Add ${props.descriptor.items.label.toLowerCase()}` : "Add item"));
 const newId = () => set(crypto.randomUUID());
-const locked = computed(() => props.descriptor.readonly === true);
+const locked = computed(() => props.readonly || props.descriptor.readonly === true);
 const title = computed(() => {
   if (props.descriptor.label) return props.descriptor.label;
   if (!props.label) return undefined;
@@ -205,20 +208,21 @@ const placeholder = computed(() => (phrase.value ? `Enter ${phrase.value}` : "En
       <UInput v-else-if="descriptor.type === 'number'" :id="id" :data-testid="id" type="number" class="w-full" :disabled="locked" :placeholder="placeholder" :model-value="modelValue as number | undefined" @update:model-value="setNumber" />
 
       <LabelTarget v-else-if="descriptor.type === 'date'" :id="id">
-        <DatePicker :id="id" :data-testid="id" :model-value="modelValue as string | undefined" :clearable="optional" @update:model-value="setText" />
+        <DatePicker :id="id" :data-testid="id" :disabled="locked" :model-value="modelValue as string | undefined" :clearable="optional" @update:model-value="setText" />
       </LabelTarget>
 
-      <USelect v-else-if="descriptor.type === 'enum'" :id="id" :data-testid="id" class="w-full" :items="enumItems" :placeholder="optional ? 'Not set' : phrase ? `Choose ${phrase}` : 'Choose a value'" :model-value="choice(modelValue)" @update:model-value="setChoice" />
+      <USelect v-else-if="descriptor.type === 'enum'" :id="id" :data-testid="id" :disabled="locked" class="w-full" :items="enumItems" :placeholder="optional ? 'Not set' : phrase ? `Choose ${phrase}` : 'Choose a value'" :model-value="choice(modelValue)" @update:model-value="setChoice" />
 
-      <UInputTags v-else-if="stringList" :id="id" :data-testid="id" class="w-full" :model-value="listValue.map(String)" :placeholder="`Add ${phrase ?? 'items'}, press Enter`" add-on-blur @update:model-value="setTags" />
+      <UInputTags v-else-if="stringList" :id="id" :data-testid="id" :disabled="locked" class="w-full" :model-value="listValue.map(String)" :placeholder="`Add ${phrase ?? 'items'}, press Enter`" add-on-blur @update:model-value="setTags" />
 
       <template v-else-if="descriptor.type === 'array'">
         <!-- Object items are cards, so their remove button sits inside the card's top-right corner. -->
         <div v-for="(item, index) in listValue" :key="index" :class="cardItems ? 'relative mb-1.5' : 'mb-2 flex items-start gap-1'" :data-testid="`${id}-item`">
           <div :class="cardItems ? '[&>*]:mb-0' : 'min-w-0 flex-1 [&>*]:mb-0'">
-            <FrontmatterForm :descriptor="descriptor.items!" :model-value="item" :path="[...path, index]" :errors="errors" @update:model-value="setItem(index, $event)" />
+            <FrontmatterForm :descriptor="descriptor.items!" :model-value="item" :path="[...path, index]" :errors="errors" :readonly="locked" @update:model-value="setItem(index, $event)" />
           </div>
           <UButton
+            v-if="!locked"
             type="button"
             color="neutral"
             :variant="cardItems ? 'ghost' : 'outline'"
@@ -231,24 +235,24 @@ const placeholder = computed(() => (phrase.value ? `Enter ${phrase.value}` : "En
             @click="set(listValue.filter((_, i) => i !== index))"
           />
         </div>
-        <UButton type="button" color="neutral" variant="outline" size="sm" icon="i-hugeicons-plus-sign" :label="addLabel" :data-testid="`${id}-add`" @click="set([...listValue, empty(descriptor.items)])" />
+        <UButton v-if="!locked" type="button" color="neutral" variant="outline" size="sm" icon="i-hugeicons-plus-sign" :label="addLabel" :data-testid="`${id}-add`" @click="set([...listValue, empty(descriptor.items)])" />
       </template>
 
       <fieldset v-else-if="descriptor.type === 'object'" :class="path.length ? 'rounded-md border border-default p-3 [&>*:last-child]:mb-0' : ''">
-        <FrontmatterForm v-for="(child, name) in descriptor.properties" :key="name" :descriptor="child" :label="String(name)" :model-value="objectValue[name]" :path="[...path, name]" :errors="errors" @update:model-value="setChild(String(name), $event)" @image="setImage(String(name), $event, descriptor.properties)" />
+        <FrontmatterForm v-for="(child, name) in descriptor.properties" :key="name" :descriptor="child" :label="String(name)" :model-value="objectValue[name]" :path="[...path, name]" :errors="errors" :readonly="locked" @update:model-value="setChild(String(name), $event)" @image="setImage(String(name), $event, descriptor.properties)" />
       </fieldset>
 
       <fieldset v-else-if="descriptor.type === 'union'" class="rounded-md border border-default p-3">
-        <USelect :id="id" :data-testid="id" class="w-full" :items="variantItems" :placeholder="`Choose ${descriptor.discriminator}`" :model-value="choice(objectValue[descriptor.discriminator!])" @update:model-value="chooseVariant" />
+        <USelect :id="id" :data-testid="id" class="w-full" :disabled="locked" :items="variantItems" :placeholder="`Choose ${descriptor.discriminator}`" :model-value="choice(objectValue[descriptor.discriminator!])" @update:model-value="chooseVariant" />
         <template v-if="variant">
           <template v-for="(child, name) in variant.properties" :key="name">
-            <FrontmatterForm v-if="name !== descriptor.discriminator" :descriptor="child" :label="String(name)" :model-value="objectValue[name]" :path="[...path, name]" :errors="errors" class="mt-3" @update:model-value="setChild(String(name), $event)" @image="setImage(String(name), $event, variant.properties)" />
+            <FrontmatterForm v-if="name !== descriptor.discriminator" :descriptor="child" :label="String(name)" :model-value="objectValue[name]" :path="[...path, name]" :errors="errors" :readonly="locked" class="mt-3" @update:model-value="setChild(String(name), $event)" @image="setImage(String(name), $event, variant.properties)" />
           </template>
         </template>
       </fieldset>
 
-      <USelect v-else-if="descriptor.type === 'reference' && referenceIds" :id="id" :data-testid="id" class="w-full" :items="referenceItems" :placeholder="optional ? 'Not set' : `Choose a ${descriptor.collection} entry`" :model-value="choice(modelValue)" @update:model-value="setChoice" />
-      <UInput v-else-if="descriptor.type === 'reference'" :id="id" :data-testid="id" type="text" class="w-full" :placeholder="`${descriptor.collection} entry`" :model-value="modelValue as string | undefined" @update:model-value="setText" />
+      <USelect v-else-if="descriptor.type === 'reference' && referenceIds" :id="id" :data-testid="id" :disabled="locked" class="w-full" :items="referenceItems" :placeholder="optional ? 'Not set' : `Choose a ${descriptor.collection} entry`" :model-value="choice(modelValue)" @update:model-value="setChoice" />
+      <UInput v-else-if="descriptor.type === 'reference'" :id="id" :data-testid="id" type="text" class="w-full" :disabled="locked" :placeholder="`${descriptor.collection} entry`" :model-value="modelValue as string | undefined" @update:model-value="setText" />
       <LabelTarget v-else-if="descriptor.type === 'image'" :id="id">
         <!-- UFileUpload binds its attrs to the hidden input, so the test id sits on a wrapper. -->
         <div :data-testid="`${id}-uploader`">
@@ -262,6 +266,7 @@ const placeholder = computed(() => (phrase.value ? `Enter ${phrase.value}` : "En
             label="Click to upload or drag an image here"
             description="PNG, JPEG, WebP, or GIF up to 10 MiB"
             :accept="ACCEPTED_IMAGES"
+            :disabled="locked"
             :model-value="imageItem"
             :ui="{ base: 'aspect-video', files: 'size-full', file: 'size-full', fileLeadingAvatar: 'rounded-md bg-muted/30 [&>img]:object-contain' }"
             @update:model-value="onImageChange"
