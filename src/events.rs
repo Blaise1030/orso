@@ -12,6 +12,13 @@ use tokio::sync::broadcast;
 /// subscribes to tidy that change's screenshot assets.
 pub const CHANGE_MERGED: &str = "change.merged";
 
+/// A partner plugin's skill was installed in a project: `{ projectId, pluginId }`. Published by
+/// `plugins`.
+pub const PLUGIN_INSTALLED: &str = "plugin.installed";
+
+/// A partner plugin was removed from a project: `{ projectId, pluginId }`. Published by `plugins`.
+pub const PLUGIN_REMOVED: &str = "plugin.removed";
+
 /// Events buffered per subscriber before a slow consumer starts lagging.
 const CAPACITY: usize = 1024;
 

@@ -1,7 +1,7 @@
 // Home landing page layout and shots.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
@@ -9,19 +9,31 @@ const read = (path) => readFileSync(resolve(root, path), "utf8");
 const built = () => read("dist/index.html"); // npm test builds first
 const messages = () => JSON.parse(read("src/i18n/messages/en.json"));
 
-test("landing shots fall back to stand-ins until both real files exist", () => {
-  const src = read("src/lib/landingShots.ts");
-  for (const [id, standIn] of Object.entries({ "hero-workspace": "hero-content", "task-new": "how-drafts", "task-edit": "how-agent", "task-review": "how-review", "task-publish": "hero-publish", "changes-diff": "hero-history" })) {
-    assert.match(src, new RegExp(`"${id}":\\s*"${standIn}"`));
-    assert.ok(existsSync(resolve(root, `src/assets/app/${standIn}-light.png`)));
-    assert.ok(existsSync(resolve(root, `src/assets/app/${standIn}-dark.png`)));
+/** The ids landingShots.ts lists, read from its LANDING_SHOTS array. */
+const landingIds = () => [...read("src/lib/landingShots.ts").match(/LANDING_SHOTS = \[([\s\S]*?)\]/)[1].matchAll(/"([a-z-]+)"/g)].map((m) => m[1]);
+
+test("every landing shot exists in light and dark", () => {
+  const ids = landingIds();
+  assert.ok(ids.length >= 8, "landingShots.ts lists the landing captures");
+  for (const id of ids) {
+    for (const scheme of ["light", "dark"]) {
+      assert.ok(existsSync(resolve(root, `src/assets/app/${id}-${scheme}.png`)), `${id}-${scheme}.png`);
+    }
   }
-  assert.match(src, /hasAppShot\(id\)/);
 });
 
-test("hasAppShot needs both light and dark", () => {
-  assert.match(read("src/lib/appShots.ts"), /export function hasAppShot\(id: string\): boolean/);
-  assert.match(read("src/lib/appShots.ts"), /-light\.png[\s\S]*-dark\.png|-dark\.png[\s\S]*-light\.png/);
+test("app captures and clips are all in use", () => {
+  const ids = new Set(landingIds());
+  const stem = (file) => file.replace(/-(light|dark)\.(png|webm)$/, "");
+  const stray = [
+    ...readdirSync(resolve(root, "src/assets/app")).filter((f) => f.endsWith(".png")),
+    ...readdirSync(resolve(root, "public/app")).filter((f) => f.endsWith(".webm")),
+  ].filter((f) => !ids.has(stem(f)));
+  assert.deepEqual(stray, [], "delete captures nothing on the page uses");
+  for (const f of readdirSync(resolve(root, "public/app")).filter((f) => f.endsWith(".webm"))) {
+    const twin = f.includes("-light.") ? f.replace("-light.", "-dark.") : f.replace("-dark.", "-light.");
+    assert.ok(existsSync(resolve(root, "public/app", twin)), `${f} has its other scheme`);
+  }
 });
 
 test("hero keeps the headline and speaks to the developer", () => {
@@ -35,12 +47,32 @@ test("hero keeps the headline and speaks to the developer", () => {
 
 test("task story has four ordered steps with real shots", () => {
   const story = messages().home.taskStory;
-  assert.equal(story.title, "From request to live page, without you writing a line.");
+  assert.equal(story.title, "From request to live page, using the proven workflow developers rely on.");
   assert.deepEqual(Object.values(story.steps).map((s) => s.title), ["Start a task", "Edit, or ask the agent", "You review it", "Publish"]);
   const src = read("src/components/sections/TaskStory.astro");
-  assert.match(src, /<ol\b/);
+  // Each step is its own block: intro, full-width visual, then two points side by side.
+  assert.match(src, /<article\b/);
   assert.match(src, /md:grid-cols-2/);
-  for (const id of ["task-new", "task-edit", "task-review", "task-publish"]) assert.match(src, new RegExp(`landingShot\\("${id}"\\)`));
+  for (const id of ["task-new", "task-edit", "review-inbox", "review-conversation", "review-changes", "task-publish", "task-merged"]) {
+    assert.match(src, new RegExp(`"${id}"`), `${id} is shown`);
+  }
+  // Steps 1 and 2 play a clip of the action; 3 and 4 step through it as slides.
+  assert.match(src, /ShotSlideshow/);
+  const html = built();
+  for (const clip of ["task-new", "task-edit"]) assert.match(html, new RegExp(`/app/${clip}-light\\.webm`));
+});
+
+test("every slide and clip has its own alt text", () => {
+  const steps = messages().home.taskStory.steps;
+  for (const key of ["review", "publish"]) {
+    const slides = Object.values(steps[key].slides);
+    assert.ok(slides.length >= 2, `${key} has slides`);
+    for (const slide of slides) {
+      assert.ok(slide.alt.length > 20, `${key} slide alt`);
+      assert.ok(slide.caption.length > 10, `${key} slide caption`);
+    }
+  }
+  for (const key of ["start", "edit"]) assert.ok(steps[key].shotAlt.length > 20, `${key} alt`);
 });
 
 test("how-it-works anchor appears exactly once on the built page", () => {
@@ -51,7 +83,7 @@ test("repo-as-CMS section makes the agent argument", () => {
   const s = messages().home.repoCms;
   assert.equal(s.title, "GitHub is the CMS. Agents are the editors.");
   assert.deepEqual(Object.values(s.points).map((p) => p.title), ["Agents already speak Git.", "Every edit is a diff.", "More agents, more opportunity."]);
-  assert.match(read("src/components/sections/RepoCms.astro"), /landingShot\("changes-diff"\)/);
+  assert.match(read("src/components/sections/RepoCms.astro"), /landingShot\("repo-diff"\)/);
   assert.match(built(), /GitHub is the CMS\. Agents are the editors\./);
 });
 

@@ -57,7 +57,7 @@ watch(
   <USplitter
     :items="panels"
     auto-save-id="files-sidebar"
-    class="bg-sidebar h-full min-h-0"
+    class="bg-default h-full min-h-0"
     :ui="{ handle: 'flex items-center justify-center' }"
     data-testid="files-panel"
   >

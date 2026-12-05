@@ -69,8 +69,8 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload));
       </template>
     </UEmpty>
     <template v-else-if="store.doc">
-      <header class="relative z-10 flex h-11 shrink-0 items-center gap-1 bg-sidebar px-2">
-        <div class="pointer-events-none absolute inset-x-0 top-full h-6 bg-linear-to-b from-sidebar to-transparent" aria-hidden="true" />
+      <header class="relative z-10 flex h-11 shrink-0 items-center gap-1 bg-default px-2">
+        <div class="pointer-events-none absolute inset-x-0 top-full h-6 bg-linear-to-b from-(--ui-bg) to-transparent" aria-hidden="true" />
         <h2 class="text-highlighted truncate px-1 text-sm font-medium">DESIGN.md</h2>
         <UBadge color="neutral" variant="subtle" size="sm" icon="i-hugeicons-git-branch" :label="store.doc.branch" class="min-w-0 truncate" />
         <div class="ml-auto flex shrink-0 items-center gap-2">
@@ -138,7 +138,7 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload));
         </div>
         <div class="@container flex min-h-full">
           <div class="flex min-h-full w-full flex-col @3xl:flex-row">
-            <aside class="bg-sidebar border-sidebar-border mx-2 mt-4 min-w-0 rounded-lg border px-2 pt-3 pb-2 @3xl:sticky @3xl:top-4 @3xl:order-2 @3xl:ms-0 @3xl:max-h-[calc(100cqh-2rem)] @3xl:w-80 @3xl:shrink-0 @3xl:self-start @3xl:overflow-y-auto" data-testid="design-side">
+            <aside class="bg-default border-default mx-2 mt-4 min-w-0 rounded-lg border px-2 pt-3 pb-2 @3xl:sticky @3xl:top-4 @3xl:order-2 @3xl:ms-0 @3xl:max-h-[calc(100cqh-2rem)] @3xl:w-80 @3xl:shrink-0 @3xl:self-start @3xl:overflow-y-auto" data-testid="design-side">
               <DesignTokensForm :model-value="store.draftTokens" @update:model-value="store.setTokens" />
             </aside>
             <div class="min-w-0 flex-1 px-4 pt-4 pb-8 @3xl:order-1 @3xl:px-6">

@@ -16,6 +16,28 @@ export interface BrowserFramePick {
   path: string;
   device: Device;
   rect: { x: number; y: number; width: number; height: number };
+  /**
+   * The same area on the whole page (the page's own CSS px, scroll included), when the page's
+   * bridge could say where it is scrolled to.
+   */
+  area?: { x: number; y: number; width: number; height: number };
+}
+
+/** A comment pinned to an area of one side's page, drawn by that page's bridge. */
+export interface BrowserFramePin {
+  id: string;
+  /** Shown on the pin, e.g. its number. */
+  label: string;
+  side: string;
+  path: string;
+  device: Device;
+  /** The area, in the page's own CSS px. */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Shown when hovering the pin. */
+  title: string;
 }
 
 /** A drag smaller than this on either side is a click, not an area. */
@@ -40,8 +62,10 @@ const props = defineProps<{
   frames: BrowserFrameSide[];
   /** Offer "Pick an area to comment on" on each side's header. */
   pickable?: boolean;
+  /** Comments to pin on the pages: each side shows its own, for the device being shown. */
+  pins?: BrowserFramePin[];
 }>();
-const emit = defineEmits<{ pick: [area: BrowserFramePick] }>();
+const emit = defineEmits<{ pick: [area: BrowserFramePick]; pin: [id: string] }>();
 defineSlots<{ placeholder(props: { frame: BrowserFrameSide }): unknown }>();
 const device = defineModel<Device>("device", { default: "desktop" });
 /**
@@ -131,13 +155,9 @@ async function onPickUp(e: PointerEvent, side: string) {
   if (!area || area.width < MIN_PICK || area.height < MIN_PICK) return;
   // The overlay leaves first, so a screenshot of the page shows the page, not the dimming.
   picking.value = null;
-  await nextTick();
-  emit("pick", {
-    side,
-    path: path.value,
-    device: device.value,
-    rect: { x: box.left + area.left, y: box.top + area.top, width: area.width, height: area.height },
-  });
+  const rect = { x: box.left + area.left, y: box.top + area.top, width: area.width, height: area.height };
+  const [onPage] = await Promise.all([pageArea(side, rect), nextTick()]);
+  emit("pick", { side, path: path.value, device: device.value, rect, ...(onPage ? { area: onPage } : {}) });
 }
 function onPickKey(e: KeyboardEvent) {
   if (e.key === "Escape" && picking.value) {
@@ -157,8 +177,10 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onPickKey));
  */
 const BRIDGE = "orso:preview";
 const root = ref<HTMLElement | null>(null);
-const bridges = ref<Record<string, { capture: boolean }>>({});
+const bridges = ref<Record<string, { capture: boolean; pins: boolean }>>({});
 const waiting = new Map<number, { resolve: (url: string) => void; reject: (e: Error) => void }>();
+/** `where` questions waiting for the page's scroll position. */
+const asking = new Map<number, (at: { x: number; y: number } | null) => void>();
 let nextCapture = 0;
 const frameOf = (key: string) =>
   root.value?.querySelector<HTMLIFrameElement>(`iframe[data-testid='browser-frame-iframe-${key}']`) ?? null;
@@ -182,13 +204,31 @@ function onFrameLoad(key: string, frame: HTMLIFrameElement) {
   if (origin) frame.contentWindow?.postMessage({ type: BRIDGE, op: "hello" }, origin);
 }
 function onBridgeMessage(e: MessageEvent) {
-  const data = e.data as { type?: string; op?: string; id?: number; capture?: boolean; ok?: boolean; dataUrl?: string; error?: string };
+  const data = e.data as {
+    type?: string;
+    op?: string;
+    id?: number | string;
+    capture?: boolean;
+    pins?: boolean;
+    ok?: boolean;
+    dataUrl?: string;
+    error?: string;
+    x?: number;
+    y?: number;
+  };
   if (!data || data.type !== BRIDGE) return;
   // Only the frames this component shows.
   const key = props.frames.find((f) => frameOf(f.key)?.contentWindow === e.source)?.key;
   if (!key || e.origin !== originOf(key)) return;
-  if (data.op === "ready") bridges.value = { ...bridges.value, [key]: { capture: !!data.capture } };
-  else if (data.op === "capture" && typeof data.id === "number") {
+  if (data.op === "ready") bridges.value = { ...bridges.value, [key]: { capture: !!data.capture, pins: !!data.pins } };
+  else if (data.op === "where" && typeof data.id === "number") {
+    const answer = asking.get(data.id);
+    asking.delete(data.id);
+    const ok = Number.isFinite(data.x) && Number.isFinite(data.y);
+    answer?.(ok ? { x: data.x!, y: data.y! } : null);
+  } else if (data.op === "pin" && typeof data.id === "string") {
+    if (props.pins?.some((p) => p.id === data.id && p.side === key)) emit("pin", data.id);
+  } else if (data.op === "capture" && typeof data.id === "number") {
     const pending = waiting.get(data.id);
     waiting.delete(data.id);
     if (!pending) return;
@@ -201,6 +241,8 @@ onBeforeUnmount(() => {
   window.removeEventListener("message", onBridgeMessage);
   for (const p of waiting.values()) p.reject(new Error("The frame went away."));
   waiting.clear();
+  for (const answer of asking.values()) answer(null);
+  asking.clear();
 });
 
 /** Whether `side`'s page can screenshot itself (its bridge said so). */
@@ -214,14 +256,8 @@ function captureSide(side: string, rect: BrowserFramePick["rect"], timeoutMs = 1
   const frame = frameOf(side);
   const origin = originOf(side);
   if (!frame?.contentWindow || !origin || !canCapture(side)) return Promise.reject(new Error("No preview bridge."));
-  const box = frame.getBoundingClientRect();
-  const k = (frame.offsetWidth || box.width) / (box.width || 1);
-  const x0 = Math.max(rect.x, box.left);
-  const y0 = Math.max(rect.y, box.top);
-  const x1 = Math.min(rect.x + rect.width, box.right);
-  const y1 = Math.min(rect.y + rect.height, box.bottom);
-  if (x1 - x0 < 1 || y1 - y0 < 1) return Promise.reject(new Error("The area is outside the page."));
-  const local = { x: (x0 - box.left) * k, y: (y0 - box.top) * k, width: (x1 - x0) * k, height: (y1 - y0) * k };
+  const local = toFrame(frame, rect);
+  if (!local) return Promise.reject(new Error("The area is outside the page."));
   const id = ++nextCapture;
   return new Promise<string>((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -236,12 +272,69 @@ function captureSide(side: string, rect: BrowserFramePick["rect"], timeoutMs = 1
   });
 }
 
+/**
+ * `rect` (CSS px of the app) in `frame`'s own CSS px, clipped to it (allowing for its zoom);
+ * null when it misses the frame.
+ */
+function toFrame(frame: HTMLIFrameElement, rect: BrowserFramePick["rect"]) {
+  const box = frame.getBoundingClientRect();
+  const k = (frame.offsetWidth || box.width) / (box.width || 1);
+  const x0 = Math.max(rect.x, box.left);
+  const y0 = Math.max(rect.y, box.top);
+  const x1 = Math.min(rect.x + rect.width, box.right);
+  const y1 = Math.min(rect.y + rect.height, box.bottom);
+  if (x1 - x0 < 1 || y1 - y0 < 1) return null;
+  return { x: (x0 - box.left) * k, y: (y0 - box.top) * k, width: (x1 - x0) * k, height: (y1 - y0) * k };
+}
+
+/**
+ * Where `rect` lies on `side`'s whole page: in its own CSS px, plus how far it is scrolled (its
+ * bridge is asked). Null when the page has no bridge that pins, or doesn't answer quickly.
+ */
+function pageArea(side: string, rect: BrowserFramePick["rect"], timeoutMs = 1_000) {
+  const frame = frameOf(side);
+  const origin = originOf(side);
+  if (!frame?.contentWindow || !origin || !bridges.value[side]?.pins) return Promise.resolve(null);
+  const local = toFrame(frame, rect);
+  if (!local) return Promise.resolve(null);
+  const id = ++nextCapture;
+  return new Promise<BrowserFramePick["area"] | null>((resolve) => {
+    const timer = setTimeout(() => {
+      asking.delete(id);
+      resolve(null);
+    }, timeoutMs);
+    asking.set(id, (at) => {
+      clearTimeout(timer);
+      resolve(at ? { ...local, x: local.x + at.x, y: local.y + at.y } : null);
+    });
+    frame.contentWindow!.postMessage({ type: BRIDGE, op: "where", id }, origin);
+  });
+}
+
+/** Each side's bridge draws that side's pins for the device shown; it follows the page itself. */
+watch(
+  [() => props.pins, bridges, device],
+  () => {
+    for (const f of props.frames) {
+      if (!bridges.value[f.key]?.pins) continue;
+      const origin = originOf(f.key);
+      const win = frameOf(f.key)?.contentWindow;
+      if (!origin || !win) continue;
+      const pins = (props.pins ?? [])
+        .filter((p) => p.side === f.key && p.device === device.value)
+        .map((p) => ({ id: p.id, n: p.label, path: p.path, x: p.x, y: p.y, w: p.width, h: p.height, title: p.title }));
+      win.postMessage({ type: BRIDGE, op: "pins", pins }, origin);
+    }
+  },
+  { deep: true },
+);
+
 defineExpose({ open, canCapture, captureSide });
 </script>
 
 <template>
   <div ref="root" class="flex h-full min-h-0 flex-col" data-testid="browser-frame">
-    <div class="bg-background border-default flex h-10 shrink-0 items-center gap-0.5 border-b px-1.5">
+    <div class="bg-default border-default flex h-10 shrink-0 items-center gap-0.5 border-b px-1.5">
       <UTooltip text="Back">
         <UButton
           color="neutral"
@@ -330,7 +423,7 @@ defineExpose({ open, canCapture, captureSide });
       <!-- A folded side: a narrow strip with its label, state and a way back. -->
       <div
         v-if="isCollapsed(frame)"
-        class="bg-background flex w-9 shrink-0 flex-col items-center gap-2 py-1"
+        class="bg-default flex w-9 shrink-0 flex-col items-center gap-2 py-1"
         :data-testid="`browser-frame-strip-${frame.key}`"
       >
         <UTooltip :text="`Show ${lower(frame.label)}`">
@@ -359,7 +452,7 @@ defineExpose({ open, canCapture, captureSide });
       >
         <div
           v-if="frames.length > 1"
-          class="bg-background border-default flex h-8 shrink-0 items-center gap-1 border-b pr-1 pl-3"
+          class="bg-default border-default flex h-8 shrink-0 items-center gap-1 border-b pr-1 pl-3"
         >
           <span class="text-muted min-w-0 flex-1 truncate text-xs font-medium">{{ frame.label }}</span>
           <UTooltip v-if="pickable" :text="picking === frame.key ? 'Stop picking (Esc)' : 'Pick an area to comment on'">

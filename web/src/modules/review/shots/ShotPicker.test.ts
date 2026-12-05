@@ -25,7 +25,13 @@ vi.mock("./capture", async (orig) => {
   return { ...actual, TabCapture, fitShot };
 });
 
-const AREA = { side: "change", path: "/pricing", device: "mobile" as const, rect: { x: 10, y: 20, width: 100, height: 50 } };
+const AREA = {
+  side: "change",
+  path: "/pricing",
+  device: "mobile" as const,
+  rect: { x: 10, y: 20, width: 100, height: 50 },
+  area: { x: 10, y: 1520, width: 100, height: 50 },
+};
 const body = () => new DOMWrapper(document.body);
 
 beforeEach(() => {
@@ -123,6 +129,7 @@ describe("ShotPicker", () => {
       side: "change",
       path: "/pricing",
       viewport: "mobile 390px",
+      area: { x: 10, y: 1520, width: 100, height: 50 },
       note: "Price is cut off",
       imageDataUrl: "data:image/png;base64,AAA=",
     });
