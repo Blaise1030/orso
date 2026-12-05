@@ -29,6 +29,10 @@ export const pwaOptions: Partial<VitePWAOptions> = {
   manifest: false,
   workbox: {
     globPatterns: SHELL_GLOB_PATTERNS,
+    // Workbox checks sizes before `manifestTransforms` drops the lazy chunks, and the full Hugeicons
+    // set (loaded only for `icon:` in orso.yml) is ~3.4 MB. It is never precached: the transform
+    // below keeps the shell only, and scripts/check-pwa.mjs holds the shell to its byte budget.
+    maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
     navigateFallback: "/index.html",
     navigateFallbackDenylist: DAEMON_NAVIGATION_DENYLIST,
     manifestTransforms: [

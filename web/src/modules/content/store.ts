@@ -2,7 +2,7 @@ import { defineStore } from "pinia";
 import { computed, onScopeDispose, ref, shallowRef } from "vue";
 import { useDaemon } from "@/core/daemon";
 import { ApiError } from "@/core/api";
-import type { ContentCollection, ContentEntry, ContentEntrySummary, ContentImpact, ContentNavNode, ContentVersion, FieldDescriptor } from "@/core/types";
+import type { ContentCollection, ContentEntry, ContentEntrySummary, ContentImpact, ContentNavNode, ContentVersion, FieldDescriptor, MediaConfig } from "@/core/types";
 import { errorMessage } from "@orso/utils";
 import { diffDraft, cloneValue, sameValue } from "./draft";
 import { startingFields } from "./create";
@@ -38,6 +38,8 @@ export const useContentStore = defineStore("content", () => {
   const projectId = ref("");
   const collections = ref<ContentCollection[]>([]);
   const nav = ref<ContentNavNode[]>([]);
+  /** The project's media library (`media` in `orso.yml`); null keeps uploads beside the entry. */
+  const media = ref<MediaConfig | null>(null);
   const entries = ref<ContentEntrySummary[]>([]);
   const selectedCollection = ref<string | null>(null);
   const entry = ref<ContentEntry | null>(null);
@@ -114,12 +116,19 @@ export const useContentStore = defineStore("content", () => {
    * Problems show under their fields and the save stops with the draft kept.
    */
   function checkDraft(fields: FieldDescriptor | null | undefined = descriptor.value) {
-    const values = draftItems.value ?? [draftFields.value];
-    const found = Object.assign({}, ...values.map(v => draftFieldErrors(fields, v))) as Record<string, string>;
+    // In a list file each key starts with the item's index (`1.sku`), as in the daemon's details.
+    const found = draftItems.value
+      ? Object.fromEntries(draftItems.value.flatMap((item, i) => Object.entries(draftFieldErrors(fields, item)).map(([k, m]) => [`${i}.${k}`, m])))
+      : draftFieldErrors(fields, draftFields.value);
     if (!Object.keys(found).length) return;
     fieldErrors.value = found;
     saveError.value = INVALID_DRAFT;
     throw new Error(INVALID_DRAFT);
+  }
+  /** The field errors of item `index` in a list file, keyed from inside the item. */
+  function itemErrors(index: number): Record<string, string> {
+    const prefix = `${index}.`;
+    return Object.fromEntries(Object.entries(fieldErrors.value).filter(([k]) => k.startsWith(prefix)).map(([k, m]) => [k.slice(prefix.length), m]));
   }
   function clearSaveState() { saveError.value = null; fieldErrors.value = {}; conflict.value = null; needsChange.value = false; current.value = null; }
   function loadEntry(next: ContentEntry) {
@@ -233,17 +242,18 @@ export const useContentStore = defineStore("content", () => {
     loading.value = true; error.value = null;
     try {
       const catalogApi = daemon.api as {
-        listContentCatalog?: (project: string) => Promise<{ collections: ContentCollection[]; nav?: ContentNavNode[] }>;
+        listContentCatalog?: (project: string) => Promise<{ collections: ContentCollection[]; nav?: ContentNavNode[]; media?: MediaConfig | null }>;
         listContentCollections: (project: string) => Promise<ContentCollection[]>;
       };
       const catalog = catalogApi.listContentCatalog
         ? await catalogApi.listContentCatalog(id)
-        : { collections: await catalogApi.listContentCollections(id), nav: undefined as ContentNavNode[] | undefined };
+        : { collections: await catalogApi.listContentCollections(id), nav: undefined as ContentNavNode[] | undefined, media: null };
       const nextCollections = catalog.collections;
       const nextEntries = name ? await daemon.api.listContentEntries(id, name) : [];
       if (version !== refreshRequest) return;
       // Hidden on purpose (`orso({ hide })`): not listed, and not reported as unsupported either.
       collections.value = nextCollections.filter(c => !c.hidden);
+      media.value = catalog.media ?? null;
       nav.value = catalog.nav?.length
         ? catalog.nav
         : collections.value.map(c => ({
@@ -568,6 +578,13 @@ export const useContentStore = defineStore("content", () => {
   }
   function removeItem(index: number) {
     draftItems.value = (draftItems.value ?? []).filter((_, i) => i !== index);
+    // Keep each message on its item: drop the removed item's, move later ones up by one.
+    fieldErrors.value = Object.fromEntries(Object.entries(fieldErrors.value).flatMap(([k, m]) => {
+      const [head, ...rest] = k.split(".");
+      const i = Number(head);
+      if (!rest.length || !Number.isInteger(i) || i < index) return [[k, m]];
+      return i === index ? [] : [[[i - 1, ...rest].join("."), m]];
+    }));
   }
-  return { discard, suspend, referenceEntries, loadReferenceEntries, pendingImages, addImage, projectId, collections, nav, entries, selectedCollection, entry, draftSource, draftFields, draftItems, draftBody, richBody, setBody, restoreVersion, descriptor, readOnlyReason, saving, saveError, fieldErrors, conflict, needsChange, current, dirty, changedOnDisk, error, loading, open, refresh, refreshForBranch, selectCollection, selectEntry, canLeave, saveDraft, renameEntry, resumeSave, compare, reload, lifecycle, startLifecycle, cancelLifecycle, confirmLifecycle, creation, creating, startCreate, setCreateSlug, discardCreate, confirmCreate, setItem, addItem, removeItem };
+  return { discard, suspend, referenceEntries, loadReferenceEntries, pendingImages, addImage, projectId, collections, nav, media, entries, selectedCollection, entry, draftSource, draftFields, draftItems, draftBody, richBody, setBody, restoreVersion, descriptor, readOnlyReason, saving, saveError, fieldErrors, itemErrors, conflict, needsChange, current, dirty, changedOnDisk, error, loading, open, refresh, refreshForBranch, selectCollection, selectEntry, canLeave, saveDraft, renameEntry, resumeSave, compare, reload, lifecycle, startLifecycle, cancelLifecycle, confirmLifecycle, creation, creating, startCreate, setCreateSlug, discardCreate, confirmCreate, setItem, addItem, removeItem };
 });

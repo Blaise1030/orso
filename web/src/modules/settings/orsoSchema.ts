@@ -84,7 +84,7 @@ export const fieldSchema: z.ZodType<OrsoField> = z.lazy(() =>
     items: fieldSchema.optional().meta(meta({ help: "Each item of the list.", description: "For array fields, the definition of each item (a nested field definition)." })),
     fields: z.array(fieldSchema).optional().meta(meta({ help: "Fields inside this one.", description: "Nested fields for object and union fields." })),
     properties: z.record(z.string(), fieldSchema).optional().meta(meta({ description: "Nested field definitions by name, in descriptor shape." })),
-    language: z.string().optional().meta(meta({ description: "Language hint for a code field.", examples: ["html"], options: ["html", "css", "javascript", "typescript", "json", "yaml", "markdown", "astro", "vue", "svelte", "shell"] })),
+    language: z.string().optional().meta(meta({ description: "Language a code field is highlighted in, such as css, javascript, typescript, json, yaml, html or markdown. Unknown names show as plain text. options.format (the Pages CMS spelling) is read the same way when language is not set.", examples: ["html"], options: ["html", "css", "javascript", "typescript", "json", "yaml", "markdown", "astro", "vue", "svelte", "shell"] })),
     blocks: z.array(z.looseObject({
       name: nonEmpty.meta(meta({ examples: ["hero"] })),
       label: z.string().optional().meta(meta({ examples: ["Hero"] })),
@@ -121,18 +121,23 @@ const PATTERN = /^(\*\*\/)?\*\.[A-Za-z0-9]+$|^[^*\s/]+\.[A-Za-z0-9]+$/;
 
 export type OrsoContentNode = {
   name: string;
-  type?: "collection" | "file";
+  type?: "collection" | "file" | "group";
   path?: string;
   fields?: OrsoField[];
+  items?: OrsoContentNode[];
+  content?: OrsoContentNode[];
   [key: string]: unknown;
 };
 
-/** One entry in `content`: a collection or a single file. Groups are not supported: the list is flat. */
-export const contentNodeSchema: z.ZodType<OrsoContentNode> = z.looseObject({
-  name: nonEmpty.meta(meta({ help: "Unique id, used in links.", description: "Stable id for the node (API and routes). Must be unique across the whole flattened tree; the daemon rejects duplicates.", examples: ["posts"] })),
+/** Keys that describe a collection's or file's entries; a group must not set them. Matches the daemon. */
+const COLLECTION_ONLY_KEYS = ["kind", "pattern", "format", "delimiters", "subfolders", "exclude", "filename", "list", "operations", "preview", "singleton", "view", "create"] as const;
+
+/** One entry in `content`: a collection, a single file, or a group nesting entries under `items` (or `content`). */
+export const contentNodeSchema: z.ZodType<OrsoContentNode> = z.lazy(() => z.looseObject({
+  name: nonEmpty.meta(meta({ help: "Unique id, used in links.", description: "Stable id for the node (API and routes). Must be unique across the whole tree, groups included; the daemon rejects duplicates.", examples: ["posts"] })),
   label: z.string().optional().meta(meta({ help: "Shown in the sidebar.", description: "Sidebar label. Defaults to name.", examples: ["Posts"] })),
-  type: z.enum(["collection", "file"], { error: "use \"collection\" or \"file\" (groups are not supported)" }).optional().meta(meta({ help: "Many files, or one file.", description: "collection: many files under path matching pattern. file: the single file at path, edited as a singleton.", default: "collection" })),
-  path: nonEmpty.optional().meta(meta({ help: "Folder, or file, under the site folder.", description: "Directory (collection) or file (file) under the root folder. Required.", examples: ["src/content/posts"] })),
+  type: z.enum(["collection", "file", "group"], { error: "use \"collection\", \"file\" or \"group\"" }).optional().meta(meta({ help: "Many files, one file, or a heading over other entries.", description: "collection: many files under path matching pattern. file: the single file at path, edited as a singleton. group: a heading in the Content sidebar that nests other entries under items (or content); it has no path or fields.", default: "collection" })),
+  path: nonEmpty.optional().meta(meta({ help: "Folder, or file, under the site folder.", description: "Directory (collection) or file (file) under the root folder. Required for collection and file entries; a group must not have one.", examples: ["src/content/posts"] })),
   pattern: z.string().regex(PATTERN, "use a glob like *.md, **/*.md or a file name").optional().meta(meta({ help: "Which files to list, like *.md.", description: "Glob under path for a collection. Flat forms are *.md, *.mdx, *.json, *.yml, *.yaml, *.toml, *.csv, or *.ext for code and raw. **/*.ext is allowed when subfolders is true. A literal filename is allowed for a single data file. The daemon checks the pattern against kind.", examples: ["*.md"] })),
   kind: z.enum(["markdown", "mdx", "json", "yaml", "toml", "datagrid", "code", "raw"]).optional().meta(meta({ help: "Worked out from the pattern when not set.", description: "Entry format. Inferred from pattern (or, for a file, from path) when omitted. format can name a frontmatter variant or an alternate encoding of the same kind." })),
   format: z.enum(["yaml-frontmatter", "json-frontmatter", "toml-frontmatter", "yaml", "json", "toml", "datagrid", "code", "raw"]).optional().meta(meta({ help: "How the file is read and written.", description: "How the file is parsed and written. Frontmatter formats use kind markdown (or mdx). datagrid is CSV. code and raw store the whole file as text." })),
@@ -150,12 +155,30 @@ export const contentNodeSchema: z.ZodType<OrsoContentNode> = z.looseObject({
     delete: z.boolean().optional().meta(meta({ default: true })),
   }).optional().meta(meta({ help: "Actions editors can take.", description: "Which entry actions the editor offers. A collection defaults to all true. A file defaults to create true, rename false, delete true." })),
   preview: nonEmpty.optional().meta(meta({ title: "Preview path", help: "Page to open, like /blog/{slug}/.", description: "Site path template for Open preview. Tokens: {slug}, {primary}, {year}, {month}, {day}, and {fieldName} for a top-level field. Example: /blog/{slug}/.", examples: ["/posts/{slug}/"] })),
+  icon: nonEmpty.optional().meta(meta({ help: "A Hugeicons name, like News01.", description: "Hugeicons name in PascalCase, as Pages CMS writes it (for example News01 or Image01), shown next to the entry in the Content sidebar. Works on collections, files and groups. A name Hugeicons does not have shows the default icon.", examples: ["News01"] })),
+  create: z.strictObject({
+    label: nonEmpty.optional().meta(meta({ help: "Text of the new-entry button.", description: "Text of the new-entry button, for example Add a newsletter. Defaults to New entry.", examples: ["Add a newsletter"] })),
+  }).optional().meta(meta({ title: "Create", help: "How the new-entry button reads.", description: "Options for creating entries in a collection. label is the text of the new-entry button (default New entry)." })),
   singleton: z.boolean().optional().meta(meta({ help: "Only one entry.", description: "Treat a collection as a single-entry collection. File nodes are always singletons.", default: false })),
   fields: z.array(fieldSchema).optional().meta(meta({ help: "Fields editors fill in.", description: "Editor field schema for entries in this node. A field named body with type rich-text (or string) is the markdown/mdx body and is kept out of frontmatter." })),
   view: viewSchema.optional().meta(meta({ title: "Entry list", description: "Columns, sorting and search of the entry list." })),
+  items: z.array(contentNodeSchema).optional().meta(meta({ help: "Entries under this group's heading.", description: "Entries nested under a group (type group): collections, files or other groups. Pages CMS calls this list items; orso also reads content." })),
+  content: z.array(contentNodeSchema).optional().meta(meta({ title: "Items (as content)", help: "Same as items; use one of the two.", description: "orso's older name for a group's items. A group lists its entries under items or content, not both." })),
 }).superRefine((n, ctx) => {
+  if (n.type === "group") {
+    if ("path" in n) ctx.addIssue({ code: "custom", message: "a group must not have a path", path: ["path"] });
+    if ("fields" in n) ctx.addIssue({ code: "custom", message: "a group must not have fields", path: ["fields"] });
+    for (const key of COLLECTION_ONLY_KEYS) {
+      if (key in n) ctx.addIssue({ code: "custom", message: `a group must not have ${key}: it is only a sidebar heading`, path: [key] });
+    }
+    if (n.items !== undefined && n.content !== undefined) ctx.addIssue({ code: "custom", message: "list the group's entries under items or content, not both", path: ["content"] });
+    return;
+  }
   if (n.path === undefined) ctx.addIssue({ code: "custom", message: `a ${n.type ?? "collection"} needs a path`, path: [] });
-});
+  for (const key of ["items", "content"] as const) {
+    if (n[key] !== undefined) ctx.addIssue({ code: "custom", message: "only a group can nest entries: set type to group", path: [key] });
+  }
+}));
 
 export const orsoSchema = z.looseObject({
   $schema: z.string().optional().meta(meta({ description: "JSON Schema reference for editors. Ignored (preserved) by the daemon.", hidden: true })),
@@ -165,9 +188,16 @@ export const orsoSchema = z.looseObject({
   dev: z.string().refine(v => v === "" || v.includes("{port}"), "must contain {port}").optional().meta(meta({ title: "Dev command", help: "Must include {port}.", description: "Dev-server command; must contain {port} (replaced with the preview port; {host} is replaced with 127.0.0.1). Default \"npm run dev -- --port {port} --host {host} --ignore-lock\". An empty string means unset.", default: "npm run dev -- --port {port} --host {host} --ignore-lock" })),
   mergeMethod: z.enum(["squash", "merge", ""], { error: "use \"squash\" or \"merge\"" }).optional().meta(meta({ help: "How Publish merges a pull request.", description: "How Publish merges a change's pull request: squash (default) or merge. An empty string means unset. Read leniently by the daemon; a bad value is flagged by the settings form and refused on save.", default: "squash" })),
   prLabels: z.array(z.string().max(50, "at most 50 characters").meta(meta({ examples: ["orso"] }))).optional().meta(meta({ title: "PR labels", help: "Added to pull requests orso opens.", description: "Labels added to the pull requests orso opens. Default [\"orso\"]; an empty array turns labelling off.", default: ["orso"] })),
-  content: z.array(contentNodeSchema).optional().meta(meta({ help: "Collections and single files editors can edit.", description: "CMS content: one flat list of collections and single files (groups are not supported). When this is a non-empty array the daemon builds its content catalog from the settings file alone and ignores the Astro manifest (.astro/orso-content.json); when omitted or empty, the manifest path is used unchanged." })),
+  content: z.array(contentNodeSchema).optional().meta(meta({ help: "Collections and single files editors can edit.", description: "CMS content: collections, single files, and groups that nest them under a sidebar heading. When this is a non-empty array the daemon builds its content catalog from the settings file alone and ignores the Astro manifest (.astro/orso-content.json); when omitted or empty, the manifest path is used unchanged." })),
   components: z.record(z.string(), fieldSchema).optional().meta(meta({ help: "Field groups you can reuse by name.", description: "Reusable field definitions, referenced by a field's component property and resolved by the daemon at catalog time. Each value is a field definition (typically type object with nested fields)." })),
   contentMerge: z.boolean().optional().meta(meta({ title: "Keep unknown keys", help: "Keep keys that are not in the schema when saving.", description: "When true (the default when omitted), saving an entry keeps keys that are not in the schema. When false, the save rewrites the document from the schema only.", default: true })),
+  media: z.union([
+    nonEmpty.meta(meta({ title: "Folder", help: "Short for the same folder as input and output.", examples: ["uploads"] })),
+    z.strictObject({
+      input: nonEmpty.meta(meta({ help: "Folder the files are saved in, from the repo root.", description: "Folder the files are saved in, relative to the repository root, e.g. public/uploads.", examples: ["public/uploads"] })),
+      output: z.string().meta(meta({ help: "Path or URL your site serves the folder at.", description: "Public path or URL the site serves the folder at, e.g. /uploads.", examples: ["/uploads"] })),
+    }).meta(meta({ title: "Input and output" })),
+  ]).optional().meta(meta({ title: "Media folder", help: "Where uploaded images are saved.", description: "Where uploaded images go. input is a folder relative to the repository root (even when root is set); entries store output + \"/\" + the file name. A string is short for { input: <string>, output: /<string> }. When omitted, uploads go to src/assets/<collection>/<entry>/ with paths relative to the entry." })),
 });
 
 type Issue = { path: (string | number)[]; message: string };
@@ -195,15 +225,16 @@ export function crossFieldIssues(doc: unknown): Issue[] {
     if (isObj(f.properties)) for (const [k, p] of Object.entries(f.properties)) walkField(p, [...path, "properties", k]);
     arr(f.blocks).forEach((b, i) => { if (isObj(b)) walkFields(b.fields, [...path, "blocks", i, "fields"]); });
   }
-  const walkNodes = (nodes: unknown, path: (string | number)[]) => arr(nodes).forEach((node, i) => {
+  const walkNodes = (nodes: unknown, path: (string | number)[]): void => arr(nodes).forEach((node, i) => {
     if (!isObj(node)) return;
     const at = [...path, i];
     if (typeof node.name === "string" && node.name) {
       if (seen.has(node.name)) issues.push({ path: [...at, "name"], message: `duplicate content name "${node.name}"` });
       seen.add(node.name);
     }
-    if ("content" in node) issues.push({ path: [...at, "content"], message: "groups are not supported: list these entries directly under content" });
     walkFields(node.fields, [...at, "fields"]);
+    walkNodes(node.items, [...at, "items"]);
+    walkNodes(node.content, [...at, "content"]);
   });
   walkNodes(doc.content, ["content"]);
 

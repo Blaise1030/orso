@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
+import { EditorView } from "@codemirror/view";
 import { nextTick, reactive } from "vue";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import DatePicker from "./DatePicker.vue";
@@ -207,5 +208,52 @@ describe("lists and options", () => {
     select.vm.$emit("update:modelValue", []);
     await nextTick();
     expect("tags" in last(w)).toBe(false);
+  });
+});
+
+describe("text and code fields", () => {
+  /** The CodeMirror view inside a code field, once its lazy editor has mounted. */
+  async function codeView(w: VueWrapper, id: string) {
+    await vi.waitFor(async () => { await flushPromises(); expect(w.find(`[data-testid="${id}"] .cm-content`).exists()).toBe(true); });
+    return EditorView.findFromDOM(w.get(`[data-testid="${id}"] .cm-editor`).element as HTMLElement)!;
+  }
+  const one = (name: string, d: FieldDescriptor, modelValue: unknown) => {
+    const descriptor: FieldDescriptor = { type: "object", required: true, properties: { [name]: d } };
+    const w = mount(FrontmatterForm, { props: { descriptor, modelValue, "onUpdate:modelValue": (v: unknown) => w.setProps({ modelValue: v }) } });
+    return w;
+  };
+
+  it("edits a multiline string in a textarea and keeps its newlines", async () => {
+    const w = one("summary", { type: "string", required: true, multiline: true }, { summary: "First" });
+    const box = w.get('[data-testid="field-summary"]');
+    expect(box.element.tagName).toBe("TEXTAREA");
+    await box.setValue("First\nSecond");
+    expect(w.props("modelValue")).toEqual({ summary: "First\nSecond" });
+  });
+
+  it("keeps a plain string on one line", () => {
+    const w = one("title", str, { title: "Hi" });
+    expect(w.get('[data-testid="field-title"]').element.tagName).toBe("INPUT");
+  });
+
+  it("highlights a code field in its language and writes edits back", async () => {
+    const w = one("css", { type: "code", required: true, language: "css" }, { css: "a { color: red; }" });
+    const view = await codeView(w, "field-css");
+    await vi.waitFor(() => expect(w.find('[data-testid="field-css"] .tok-propertyName').text()).toBe("color"));
+    view.dispatch({ changes: { from: view.state.doc.length, insert: "\nb { margin: 0; }" } });
+    await flushPromises();
+    expect(w.props("modelValue")).toEqual({ css: "a { color: red; }\nb { margin: 0; }" });
+  });
+
+  it("shows a code field without a known language as plain text", async () => {
+    const w = one("snippet", { type: "code", required: true, language: "cobol" }, { snippet: "a { color: red; }" });
+    await codeView(w, "field-snippet");
+    expect(w.find('[data-testid="field-snippet"] .tok-propertyName').exists()).toBe(false);
+  });
+
+  it("does not let a readonly code field be edited", async () => {
+    const w = one("css", { type: "code", required: true, language: "css", readonly: true }, { css: "a {}" });
+    const view = await codeView(w, "field-css");
+    expect(view.state.readOnly).toBe(true);
   });
 });

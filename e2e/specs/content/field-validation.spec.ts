@@ -4,7 +4,7 @@ import path from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import { startChange } from "../../fixtures/daemon";
+import { api, startChange } from "../../fixtures/daemon";
 import { expect, test } from "../../fixtures/orso";
 
 const ENTRY = "content/products/widget.md";
@@ -44,6 +44,7 @@ const WIDGET = `---
 title: Widget
 sku: AB-123
 legacyId: 42
+stray: not in the schema
 seo:
   title: Widget for sale
 ---
@@ -86,6 +87,10 @@ test("required and pattern: a nested empty field and a bad value block the save 
   await openWidget(page, orso.origin, orso.token, orso.projectId);
   const file = path.join(orso.projectDir, ENTRY);
 
+  const puts: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/api/content/entry") && r.method() === "PUT") puts.push(r.url());
+  });
   await page.getByTestId("field-seo.title").fill("");
   await page.getByTestId("field-sku").fill("abc");
   await page.getByTestId("content-save").click();
@@ -93,6 +98,8 @@ test("required and pattern: a nested empty field and a bad value block the save 
   await expect(page.getByTestId("field-seo.title-error")).toContainText("required");
   await expect(page.getByTestId("field-sku-error")).toContainText("Use two capital letters, a dash and three digits");
   expect(fs.readFileSync(file, "utf8")).toBe(WIDGET);
+  // Stopped in the browser: no save request went out.
+  expect(puts).toEqual([]);
 
   // Fixing both clears the messages and saves.
   await page.getByTestId("field-seo.title").fill("Widget, now on sale");
@@ -103,8 +110,10 @@ test("required and pattern: a nested empty field and a bad value block the save 
   await expect(page.getByTestId("field-seo.title-error")).toHaveText("");
   await expect(page.getByTestId("field-sku-error")).toHaveText("");
   await expect.poll(() => fs.readFileSync(file, "utf8")).toContain("WD-042");
-  const saved = fs.readFileSync(file, "utf8");
-  expect(saved).toContain("Widget, now on sale");
+  // Read back through the daemon's parser: the fix landed in `seo.title`, not a top-level key.
+  const read = await api(orso.origin, orso.token, "GET", `/api/content/entry?project=${orso.projectId}&collection=products&id=widget`);
+  const { fields } = (await read.json()) as { fields: Record<string, unknown> };
+  expect(fields).toMatchObject({ title: "Widget", sku: "WD-042", seo: { title: "Widget, now on sale" } });
 });
 
 test("hidden: with contentMerge false a hidden field survives a save", async ({ page, orso }) => {
@@ -119,5 +128,8 @@ test("hidden: with contentMerge false a hidden field survives a save", async ({ 
   expect((await response).status()).toBe(200);
 
   await expect.poll(() => fs.readFileSync(file, "utf8")).toContain("Widget deluxe");
-  expect(fs.readFileSync(file, "utf8")).toMatch(/^legacyId: 42$/m);
+  const saved = fs.readFileSync(file, "utf8");
+  expect(saved).toMatch(/^legacyId: 42$/m);
+  // contentMerge: false still drops keys the schema doesn't declare.
+  expect(saved).not.toContain("stray");
 });

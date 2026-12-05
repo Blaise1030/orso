@@ -37,9 +37,21 @@ There are three kinds of node:
 | ------------ | ----------------------------------------------------------------- |
 | `collection` | Many files in `path` matching `pattern` (the default)              |
 | `file`       | One single file at `path`, opened straight in the editor           |
-| `group`      | A heading in the Content sidebar that nests other nodes in `content` |
+| `group`      | A heading in the Content sidebar that nests other nodes in `items` (or `content`) |
 
-A collection needs a `name` (unique across the whole list) and a `path`. `kind` is `markdown`, `mdx`, `json` or `yaml`, and is worked out from `pattern` when you leave it out. Supported patterns are `*.md`, `*.mdx`, `*.json`, `*.yml` and `*.yaml`. Each field needs a `name` and a `type` such as `string`, `text`, `number`, `boolean`, `date`, `select`, `image`, `reference`, `array` or `object`. A field named `body` with type `rich-text` is the Markdown body. The optional `view` chooses the columns of the entry list, the column that opens an entry (`primary`), and the first sort and search.
+A collection needs a `name` (unique across the whole list, groups included) and a `path`. `kind` is `markdown`, `mdx`, `json` or `yaml`, and is worked out from `pattern` when you leave it out. Supported patterns are `*.md`, `*.mdx`, `*.json`, `*.yml` and `*.yaml`. Each field needs a `name` and a `type` such as `string`, `text`, `number`, `boolean`, `date`, `select`, `image`, `reference`, `array` or `object`. A field named `body` with type `rich-text` is the Markdown body. The optional `view` chooses the columns of the entry list, the column that opens an entry (`primary`), and the first sort and search.
+
+A group has a `name`, an optional `label`, and its nodes under `items`, the name Pages CMS uses, or `content`. Use one of the two. A group has no `path` or `fields`, and groups can nest inside groups. In the Content sidebar the label is a heading that folds its collections away when you click it.
+
+```yaml
+content:
+  - name: docs
+    label: Docs
+    type: group
+    items:
+      - { name: guides, label: Guides, path: src/content/guides }
+      - { name: reference, label: Reference, path: src/content/reference }
+```
 
 Defining a structure does not create any files. Add entries afterwards in the Content tab.
 
@@ -48,7 +60,7 @@ Defining a structure does not create any files. Add entries afterwards in the Co
 These rules apply to every field, including fields inside an `object`, list items and blocks. orso checks them when a writer saves; if one fails, the message shows under that field and nothing is saved.
 
 - `required: true` means the field must be filled in. An empty text counts as missing. A field without `required` must be present but may be empty; `required: false` makes it optional.
-- `pattern` is a regular expression the value must match. Write it as `pattern: "^[A-Z]{2}-[0-9]{3}$"`, or as `pattern: { regex: "^[A-Z]{2}-[0-9]{3}$", message: "Use two capital letters, a dash and three digits" }` to show your own message. An optional field left empty is not checked.
+- `pattern` is a regular expression the value must match. Write it as `pattern: "^[A-Z]{2}-[0-9]{3}$"`, or as `pattern: { regex: "^[A-Z]{2}-[0-9]{3}$", message: "Use two capital letters, a dash and three digits" }` to show your own message. An optional field left empty is not checked. Lookahead, lookbehind and backreferences are not supported: orso refuses a configuration that uses them, and names the field.
 - `hidden: true` leaves the field out of the form. Its value stays in the file when the entry is saved, even with `contentMerge: false`.
 
 ## Let writers add several
@@ -96,6 +108,26 @@ A `select` field takes its choices in `values`, and a `reference` field takes th
 
 A `code` field's `options.format` is the same as `language`.
 
+## Icons and the create button
+
+Give any collection, file or group an `icon` to show next to its name in the Content sidebar. Use a [Hugeicons](https://hugeicons.com/icons) name in PascalCase, as Pages CMS does: `News01`, `Image01`, `Calendar03`. A name Hugeicons does not have shows the default icon instead. On a collection, `create.label` changes the text of the **New entry** button.
+
+```yaml
+content:
+  - name: newsletters
+    label: Newsletters
+    path: src/content/newsletters
+    icon: News01
+    create:
+      label: Add a newsletter
+  - name: media
+    label: Media
+    type: group
+    icon: Image01
+    items:
+      - { name: photos, label: Photos, path: src/content/photos }
+```
+
 ## Reuse fields with components
 
 If the same group of fields turns up in several collections — SEO fields are the usual case — define it once in the top-level `components` object, then refer to it from any field list. A component is just a field definition with a name of its own, most often an `object` with nested `fields`.
@@ -129,7 +161,7 @@ Rules orso checks when it saves:
 
 ## Edit the structure in Settings
 
-You do not have to write this YAML by hand. Open **Settings** for the project and use the **Content** section: add collections, files and groups, edit their fields and list view, and manage reusable definitions on the **Components** tab. The same form sets the filename template, exclude list, subfolders, format, frontmatter delimiters, list mode, create/rename/delete, and a preview link such as `/blog/{slug}/`. Saving writes `content` and `components` back to `orso.yml`, and the Content tab reloads. Prefer typing? Switch the settings to the YAML view and edit the file there.
+You do not have to write this YAML by hand. Open **Settings** for the project and use the **Content** section: add collections, files and groups, edit their fields and list view, and manage reusable definitions on the **Components** tab. The same form sets the filename template, exclude list, subfolders, format, frontmatter delimiters, list mode, create/rename/delete, the sidebar icon, the create button's label, and a preview link such as `/blog/{slug}/`. Saving writes `content` and `components` back to `orso.yml`, and the Content tab reloads. Prefer typing? Switch the settings to the YAML view and edit the file there.
 
 **Keep fields that are not in the schema** (on by default) leaves extra keys in the file when you save. Turn it off to rewrite each entry from the schema only.
 

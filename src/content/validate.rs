@@ -9,7 +9,11 @@ use serde_json::{json, Map, Value};
 /// Required values present (and not empty when `notEmpty`), JSON types match, string patterns match.
 /// Returns `invalid_schema` (422) with one `{path, message}` per problem.
 pub fn validate_fields(schema: &Value, fields: &Map<String, Value>) -> Result<(), ApiError> {
-    let issues = field_issues(schema, fields);
+    refuse(field_issues(schema, fields))
+}
+
+/// `invalid_schema` (422) carrying `issues`, or `Ok` when there are none.
+pub fn refuse(issues: Vec<Value>) -> Result<(), ApiError> {
     if issues.is_empty() {
         Ok(())
     } else {
@@ -27,6 +31,14 @@ pub fn field_issues(schema: &Value, fields: &Map<String, Value>) -> Vec<Value> {
     let mut issues = Vec::new();
     check_object(schema, fields, &mut Vec::new(), &mut issues);
     issues
+}
+
+/// `issue` with `index` put in front of its path (an item of a list file).
+pub fn prefix_path(mut issue: Value, index: usize) -> Value {
+    if let Some(path) = issue.get_mut("path").and_then(Value::as_array_mut) {
+        path.insert(0, Value::from(index));
+    }
+    issue
 }
 
 fn check_object(

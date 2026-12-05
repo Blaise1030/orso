@@ -47,3 +47,17 @@ it("checks a list's length against minItems and maxItems", () => {
   expect(fieldErrors(faq, { faq: ["a", "b", "c"] })).toEqual({ faq: "use at most 2 items" });
   expect(fieldErrors(faq, { faq: ["a"] })).toEqual({});
 });
+
+it("uses the default message when a pattern without its own message fails", () => {
+  expect(fieldErrors(product, { sku: "AB-123", note: "y", seo: { title: "Hi" } })).toEqual({ note: "does not match the pattern" });
+});
+
+it("leaves a pattern JavaScript can't read the daemon's way to the daemon", () => {
+  const d: FieldDescriptor = { type: "object", required: true, properties: {
+    code: { type: "string", required: true, pattern: "(?i)^ab$" },
+    num: { type: "string", required: true, pattern: "^\\d+\\z" },
+    word: { type: "string", required: true, pattern: "^\\w+$" },
+    digits: { type: "string", required: true, pattern: "^\\d+$" },
+  } };
+  expect(fieldErrors(d, { code: "AB", num: "12", word: "café", digits: "١٢" })).toEqual({});
+});

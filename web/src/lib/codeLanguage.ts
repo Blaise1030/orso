@@ -9,7 +9,7 @@ import { xml } from "@codemirror/lang-xml";
 import { yaml } from "@codemirror/lang-yaml";
 import type { Extension } from "@codemirror/state";
 
-/** CodeMirror language support for a project file path (best-effort). */
+/** CodeMirror language support for a project file path (best-effort). Shared by the files viewer and content code fields. */
 export function languageForPath(path: string): Extension | null {
   const name = path.split("/").pop() ?? path;
   if (name === "Dockerfile") return null;
@@ -53,4 +53,21 @@ export function languageForPath(path: string): Extension | null {
     default:
       return null;
   }
+}
+
+/** File extensions for language names a config may spell out (`language: css`, `options.format: javascript`). */
+const NAMED: Record<string, string> = {
+  javascript: "js",
+  typescript: "ts",
+  markdown: "md",
+  python: "py",
+  rust: "rs",
+  yaml: "yml",
+};
+
+/** CodeMirror language support for a language name or extension, such as `css` or `javascript`. */
+export function languageForName(name: string | undefined): Extension | null {
+  const key = name?.trim().toLowerCase();
+  if (!key) return null;
+  return languageForPath(`code.${NAMED[key] ?? key}`);
 }

@@ -796,8 +796,7 @@ const PRODUCT_SETTINGS: &str = r#"{
     ]
   }]
 }"#;
-const PRODUCT: &str =
-    "---\ntitle: Hello\nsku: AB-123\nlegacyId: 42\nseo:\n  title: Hello SEO\n---\nBody\n";
+const PRODUCT: &str = "---\ntitle: Hello\nsku: AB-123\nlegacyId: 42\nstray: old\nseo:\n  title: Hello SEO\n---\nBody\n";
 
 async fn put_hello(e: &Env, fields: Value) -> (StatusCode, Value) {
     let branch = git_cli(&e.dir, &["branch", "--show-current"]);
@@ -844,6 +843,62 @@ async fn hidden_fields_survive_a_save_without_content_merge() {
     let text = std::fs::read_to_string(e.dir.join("src/content/posts/hello.md")).unwrap();
     assert!(text.contains("Renamed"), "{text}");
     assert!(text.contains("legacyId: 42"), "{text}");
+    // `contentMerge: false` still drops keys the schema doesn't declare.
+    assert!(!text.contains("stray"), "{text}");
+}
+
+#[tokio::test]
+async fn list_file_problems_are_reported_at_the_item_index() {
+    let e = settings_env_with(
+        r#"{
+          "content": [{
+            "name": "posts",
+            "path": "src/content/posts",
+            "pattern": "*.md",
+            "kind": "markdown",
+            "fields": [{ "name": "title", "type": "string" }]
+          }, {
+            "name": "products",
+            "type": "file",
+            "path": "src/data/products.json",
+            "kind": "json",
+            "list": true,
+            "fields": [
+              { "name": "sku", "type": "string", "required": true,
+                "pattern": { "regex": "^[A-Z]{2}-[0-9]{3}$", "message": "Use two capitals, a dash and three digits" } }
+            ]
+          }]
+        }"#,
+        "---\ntitle: Hello\n---\nBody\n",
+    )
+    .await;
+    let file = e.dir.join("src/data/products.json");
+    let seed = "[{\"sku\":\"AB-123\"},{\"sku\":\"CD-456\"}]\n";
+    write_file(&file, seed);
+    git_cli(&e.dir, &["add", "-A"]);
+    git_cli(&e.dir, &["commit", "-m", "products"]);
+    let branch = git_cli(&e.dir, &["branch", "--show-current"]);
+    let entry = read(&e, "products", "products").await;
+    let (s, v) = call(
+        &e.app,
+        "PUT",
+        "/api/content/entry",
+        Some(json!({
+            "project": e.id, "collection": "products", "id": "products",
+            "branch": branch, "hash": entry["hash"],
+            "fields": {}, "items": [{ "sku": "AB-123" }, { "sku": "abc" }, { "sku": "" }]
+        })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(
+        v["error"]["details"],
+        json!([
+            { "path": [1, "sku"], "message": "Use two capitals, a dash and three digits" },
+            { "path": [2, "sku"], "message": "required" }
+        ])
+    );
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), seed);
 }
 
 #[tokio::test]

@@ -306,6 +306,251 @@ fn asset_names_are_sanitized_and_use_the_detected_extension() {
     );
 }
 
+#[test]
+fn media_names_keep_the_original_name_with_an_extension_that_matches_the_bytes() {
+    assert_eq!(
+        images::media_name("My Photo (1).PNG", Some(ImageFormat::Png)),
+        "My Photo (1).PNG"
+    );
+    assert_eq!(
+        images::media_name("pic.jpeg", Some(ImageFormat::Jpeg)),
+        "pic.jpeg"
+    );
+    assert_eq!(
+        images::media_name("pic.JPG", Some(ImageFormat::Jpeg)),
+        "pic.JPG"
+    );
+    // Named .gif, actually a WebP: the bytes decide the extension.
+    assert_eq!(
+        images::media_name("photo.gif", Some(ImageFormat::Webp)),
+        "photo.webp"
+    );
+    assert_eq!(
+        images::media_name("photo", Some(ImageFormat::Gif)),
+        "photo.gif"
+    );
+    // Only the last path part is kept; hidden or empty names fall back to a safe one.
+    assert_eq!(
+        images::media_name("../../etc/passwd.png", Some(ImageFormat::Png)),
+        "passwd.png"
+    );
+    assert_eq!(
+        images::media_name("C:\\x\\y.png", Some(ImageFormat::Png)),
+        "y.png"
+    );
+    assert_eq!(
+        images::media_name(".hidden.png", Some(ImageFormat::Png)),
+        "hidden.png"
+    );
+    assert_eq!(images::media_name("", Some(ImageFormat::Png)), "image.png");
+    assert_eq!(
+        images::media_name("a\nb.png", Some(ImageFormat::Png)),
+        "ab.png"
+    );
+    assert_eq!(
+        images::media_name("Report 2026.pdf", None),
+        "Report 2026.pdf"
+    );
+    assert_eq!(images::media_name("notes", None), "notes.bin");
+}
+
+/// Set `media` in the project's settings file (`orso.yml` or `orso.json`), keeping the rest.
+fn set_media(dir: &Path, media: Value) {
+    let file = orso::settings::settings_file(dir);
+    let path = dir.join(file);
+    let text = std::fs::read_to_string(&path).unwrap_or_default();
+    let mut settings = orso::settings::parse_source(file, &text).unwrap();
+    settings["media"] = media;
+    let text = orso::settings::render_source(file, &settings).unwrap();
+    std::fs::write(&path, text).unwrap();
+}
+
+async fn catalog(e: &Env) -> Value {
+    let req = Request::builder()
+        .uri(format!("/api/content/collections?project={}", e.id))
+        .header(header::HOST, "localhost")
+        .body(Body::empty())
+        .unwrap();
+    let (s, v) = send(&e.app, req).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    v
+}
+
+#[tokio::test]
+async fn catalog_names_the_media_library_only_when_configured() {
+    let e = env().await;
+    assert!(catalog(&e).await.get("media").is_none());
+    set_media(&e.dir, json!("/public/uploads/"));
+    assert_eq!(
+        catalog(&e).await["media"],
+        json!({"input": "public/uploads", "output": "/public/uploads"})
+    );
+}
+
+#[tokio::test]
+async fn media_uploads_go_to_input_and_the_entry_stores_output_urls() {
+    let e = env().await;
+    set_media(
+        &e.dir,
+        json!({"input": "public/uploads", "output": "/uploads"}),
+    );
+    let library = e.dir.join("public/uploads");
+    std::fs::create_dir_all(&library).unwrap();
+    std::fs::write(library.join("photo.png"), b"existing").unwrap();
+    let opened = read(&e, "blog", "welcome").await;
+    let body = format!(
+        "{}\n![One](orso-image:a)\n![Two](orso-image:b)\n",
+        opened["body"].as_str().unwrap()
+    );
+    let entry = update(
+        &e,
+        &opened,
+        json!({"coverImage": "orso-image:cover", "coverAlt": "Cover"}),
+        Some(&body),
+        json!([
+            image("a", "One", "Photo.png"),
+            image("b", "Two", "My Photo.png"),
+            image("cover", "Cover", "cover.png")
+        ]),
+    );
+    let (s, v) = save(
+        &e,
+        "PUT",
+        entry,
+        &[
+            png_part("a", "Photo.png", PNG),
+            png_part("b", "My Photo.png", PNG),
+            png_part("cover", "cover.png", PNG),
+        ],
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    // The library's existing file is kept; a same-named upload (any case) gets `-2`.
+    assert_eq!(
+        std::fs::read(library.join("photo.png")).unwrap(),
+        b"existing"
+    );
+    assert_eq!(std::fs::read(library.join("Photo-2.png")).unwrap(), PNG);
+    assert_eq!(std::fs::read(library.join("My Photo.png")).unwrap(), PNG);
+    assert_eq!(std::fs::read(library.join("cover.png")).unwrap(), PNG);
+    assert!(!e.dir.join("src/assets/blog/welcome").exists());
+    assert_eq!(
+        v["images"]["a"],
+        json!({"path": "public/uploads/Photo-2.png", "link": "/uploads/Photo-2.png"})
+    );
+    let body = v["body"].as_str().unwrap();
+    assert!(body.contains("![One](/uploads/Photo-2.png)"), "{body}");
+    assert!(body.contains("![Two](/uploads/My%20Photo.png)"), "{body}");
+    assert_eq!(v["fields"]["coverImage"], "/uploads/cover.png");
+
+    let committed = git_cli(&e.dir, &["show", "--format=", "--name-only", "HEAD"]);
+    let mut committed: Vec<_> = committed.lines().collect();
+    committed.sort();
+    assert_eq!(
+        committed,
+        vec![
+            "public/uploads/My Photo.png",
+            "public/uploads/Photo-2.png",
+            "public/uploads/cover.png",
+            WELCOME
+        ]
+    );
+    assert!(staging_is_empty(&e.dir));
+}
+
+#[tokio::test]
+async fn media_shorthand_and_full_url_output() {
+    let e = env().await;
+    set_media(&e.dir, json!("/public/img/"));
+    let opened = read(&e, "blog", "welcome").await;
+    let body = "![One](orso-image:a)\n";
+    let entry = update(
+        &e,
+        &opened,
+        json!({}),
+        Some(body),
+        json!([image("a", "One", "a.png")]),
+    );
+    let (s, v) = save(&e, "PUT", entry, &[png_part("a", "a.png", PNG)]).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(std::fs::read(e.dir.join("public/img/a.png")).unwrap(), PNG);
+    assert!(v["body"]
+        .as_str()
+        .unwrap()
+        .contains("![One](/public/img/a.png)"));
+
+    set_media(
+        &e.dir,
+        json!({"input": "public/img", "output": "https://cdn.example.com/img/"}),
+    );
+    let opened = read(&e, "blog", "welcome").await;
+    let entry = update(
+        &e,
+        &opened,
+        json!({}),
+        Some("![Two](orso-image:b)\n"),
+        json!([image("b", "Two", "a.png")]),
+    );
+    let (s, v) = save(&e, "PUT", entry, &[png_part("b", "a.png", PNG)]).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(v["body"]
+        .as_str()
+        .unwrap()
+        .contains("![Two](https://cdn.example.com/img/a-2.png)"));
+}
+
+#[tokio::test]
+async fn media_input_is_relative_to_the_repository_root_even_with_root_set() {
+    let e = env_under_subfolder_root().await;
+    set_media(
+        &e.dir,
+        json!({"input": "public/uploads", "output": "/uploads"}),
+    );
+    let opened = read(&e, "blog", "welcome").await;
+    let entry = update(
+        &e,
+        &opened,
+        json!({}),
+        Some("![A pixel](orso-image:img-1)\n"),
+        json!([image("img-1", "A pixel", "pixel.png")]),
+    );
+    let (s, v) = save(&e, "PUT", entry, &[png_part("img-1", "pixel.png", PNG)]).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        std::fs::read(e.dir.join("public/uploads/pixel.png")).unwrap(),
+        PNG
+    );
+    assert!(!e.dir.join("site/public/uploads").exists());
+    assert_eq!(
+        v["images"]["img-1"],
+        json!({"path": "public/uploads/pixel.png", "link": "/uploads/pixel.png"})
+    );
+}
+
+#[tokio::test]
+async fn media_folder_that_is_a_symlink_is_refused() {
+    let e = env().await;
+    set_media(
+        &e.dir,
+        json!({"input": "public/uploads", "output": "/uploads"}),
+    );
+    let outside = e.tmp.path().join("outside");
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::create_dir_all(e.dir.join("public")).unwrap();
+    std::os::unix::fs::symlink(&outside, e.dir.join("public/uploads")).unwrap();
+    let opened = read(&e, "blog", "welcome").await;
+    let entry = update(
+        &e,
+        &opened,
+        json!({}),
+        Some("![A](orso-image:a)\n"),
+        json!([image("a", "A", "a.png")]),
+    );
+    let (s, v) = save(&e, "PUT", entry, &[png_part("a", "a.png", PNG)]).await;
+    assert_ne!(s, StatusCode::OK, "{v}");
+    assert!(std::fs::read_dir(&outside).unwrap().next().is_none());
+}
+
 #[tokio::test]
 async fn markdown_image_saves_entry_and_asset_in_one_scoped_checkpoint() {
     let e = env().await;

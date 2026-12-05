@@ -3,6 +3,8 @@ import { computed, ref } from "vue";
 import type { ContentNode } from "@/core/types";
 import {
   addChild,
+  childKey,
+  childrenOf,
   emptyCollection,
   emptyComponentDef,
   emptyFile,
@@ -43,7 +45,7 @@ const selectedNode = computed(() => {
   for (const i of selected.value) {
     node = nodes[i];
     if (!node) return undefined;
-    nodes = node.content ?? [];
+    nodes = childrenOf(node);
   }
   return node;
 });
@@ -86,9 +88,10 @@ function addChildToSelected(kind: "collection" | "file" | "group") {
   const child = kind === "group" ? emptyGroup() : kind === "file" ? emptyFile() : emptyCollection();
   child.name = kind;
   const path = selected.value;
+  const key = childKey(parent);
   const nextParent = addChild(parent, child);
-  emitTree(updateNode(props.content, path, { content: nextParent.content }));
-  selected.value = [...path, (nextParent.content?.length ?? 1) - 1];
+  emitTree(updateNode(props.content, path, { [key]: nextParent[key] }));
+  selected.value = [...path, childrenOf(nextParent).length - 1];
 }
 
 function fieldNames(node: ContentNode): string[] {
@@ -225,8 +228,8 @@ function setDelimiters(open: string, close: string) {
                   {{ labelOf(node) }}
                   <span class="text-muted text-xs"> · {{ nodeType(node) }}</span>
                 </button>
-                <ul v-if="nodeType(node) === 'group' && node.content?.length" class="ml-3 border-l border-default pl-2">
-                  <li v-for="(child, j) in node.content" :key="j">
+                <ul v-if="nodeType(node) === 'group' && childrenOf(node).length" class="ml-3 border-l border-default pl-2">
+                  <li v-for="(child, j) in childrenOf(node)" :key="j">
                     <button
                       type="button"
                       class="hover:bg-elevated w-full rounded px-2 py-1 text-left text-sm"

@@ -338,14 +338,21 @@ fn save_local(
                 super::shape::retain_schema(&c.fields, item);
             }
         }
-        for item in &items {
+        // Each problem's path starts with the item's index, so the editor shows it on that item.
+        let mut issues = Vec::new();
+        for (index, item) in items.iter().enumerate() {
             let Some(map) = item.as_object() else {
                 return Err(ApiError::badreq("each list item must be an object")
                     .with_status(422)
                     .with_reason("invalid_schema"));
             };
-            super::validate::validate_fields(&c.fields, map)?;
+            issues.extend(
+                super::validate::field_issues(&c.fields, map)
+                    .into_iter()
+                    .map(|issue| super::validate::prefix_path(issue, index)),
+            );
         }
+        super::validate::refuse(issues)?;
         let source = render_value(c, &Value::Array(items), body.as_deref().unwrap_or(""))?;
         if !created {
             let old = read_current(target)?;
