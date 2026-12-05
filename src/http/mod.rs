@@ -76,6 +76,11 @@ pub fn router(state: AppState) -> Router {
         .route("/api/github/signout", post(github::sign_out))
         .route("/api/github/repos", get(github::repos))
         .route("/api/plugins/catalog", get(plugins::catalog))
+        .route("/api/projects/{id}/plugins", get(plugins::installed))
+        .route(
+            "/api/projects/{id}/plugins/{plugin}",
+            post(plugins::install).delete(plugins::uninstall),
+        )
         .route("/api/setup/status", get(setup::status))
         .route("/api/setup/dismiss", post(setup::dismiss))
         .route("/api/setup/terminal", post(setup::run_in_terminal))

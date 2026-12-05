@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 
 use super::catalog::{compiled_public_key, decode_public_key, parse_entries, verify, CatalogEntry};
 use crate::config::Config;
+use crate::error::ApiError;
+use crate::error::ErrorCode;
 
 const CACHE_TTL_SECS: u64 = 24 * 60 * 60;
 /// After a failed refresh, skip the network for this long.
@@ -160,20 +162,45 @@ impl PluginCatalog {
         res.text().await.ok()
     }
 
+    /// GET `url` as bytes, refusing more than `max` bytes. Failures are `AGENT_ERR` with reason
+    /// `skill_download_failed`: none of the error codes is about a third-party host, and this
+    /// is the one that maps to 502 (bad gateway).
+    pub async fn download(&self, url: &str, max: u64) -> Result<Vec<u8>, ApiError> {
+        let fail = |why: String| {
+            ApiError::new(
+                ErrorCode::AgentErr,
+                format!("could not download the skill: {why}"),
+            )
+            .with_reason("skill_download_failed")
+        };
+        let mut res = self
+            .client
+            .get(url)
+            .send()
+            .await
+            .map_err(|e| fail(e.without_url().to_string()))?;
+        if res.status() != reqwest::StatusCode::OK {
+            return Err(fail(format!("server returned {}", res.status())));
+        }
+        let mut out = Vec::new();
+        while let Some(chunk) = res
+            .chunk()
+            .await
+            .map_err(|e| fail(e.without_url().to_string()))?
+        {
+            if out.len() as u64 + chunk.len() as u64 > max {
+                return Err(fail("download is too large".into()));
+            }
+            out.extend_from_slice(&chunk);
+        }
+        Ok(out)
+    }
+
     /// Best effort: a cache that cannot be written only costs a refetch.
     fn write_cache(&self, cache: &CacheFile) {
         let Ok(bytes) = serde_json::to_vec(cache) else {
             return;
         };
-        let Some(dir) = self.cache_path.parent() else {
-            return;
-        };
-        if std::fs::create_dir_all(dir).is_err() {
-            return;
-        }
-        let tmp = self.cache_path.with_extension("json.tmp");
-        if std::fs::write(&tmp, bytes).is_ok() && std::fs::rename(&tmp, &self.cache_path).is_err() {
-            let _ = std::fs::remove_file(&tmp);
-        }
+        let _ = crate::fs::write_private(&self.cache_path, &bytes);
     }
 }

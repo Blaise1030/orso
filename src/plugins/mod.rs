@@ -2,6 +2,7 @@
 
 pub mod catalog;
 pub mod http;
+pub mod install;
 pub mod source;
 
 pub use catalog::{

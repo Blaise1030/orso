@@ -25,6 +25,9 @@ struct Fake {
     status: Arc<Mutex<u16>>,
     body: Arc<Mutex<String>>,
     sig: Arc<Mutex<String>>,
+    skill: Arc<Mutex<Vec<u8>>>,
+    skill_requests: Arc<AtomicUsize>,
+    skill_status: Arc<Mutex<u16>>,
 }
 
 fn key(seed: u8) -> SigningKey {
@@ -59,6 +62,9 @@ async fn fake_server(body: &str, sig: &str, status: u16) -> (String, Fake) {
         status: Arc::new(Mutex::new(status)),
         body: Arc::new(Mutex::new(body.to_string())),
         sig: Arc::new(Mutex::new(sig.to_string())),
+        skill: Arc::new(Mutex::new(Vec::new())),
+        skill_requests: Arc::new(AtomicUsize::new(0)),
+        skill_status: Arc::new(Mutex::new(200)),
     };
     async fn serve(State(f): State<Fake>, which: bool) -> (StatusCode, String) {
         f.requests.fetch_add(1, Ordering::SeqCst);
@@ -78,6 +84,14 @@ async fn fake_server(body: &str, sig: &str, status: u16) -> (String, Fake) {
         .route(
             "/v1/catalog.sig",
             get(|s: State<Fake>| async move { serve(s, false).await }),
+        )
+        .route(
+            "/v1/skills/resend/skill.tgz",
+            get(|State(f): State<Fake>| async move {
+                f.skill_requests.fetch_add(1, Ordering::SeqCst);
+                let status = StatusCode::from_u16(*f.skill_status.lock().unwrap()).unwrap();
+                (status, f.skill.lock().unwrap().clone())
+            }),
         )
         .with_state(fake.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -280,4 +294,285 @@ async fn concurrent_requests_refresh_once() {
     let results = futures_util::future::join_all((0..5).map(|_| get_catalog(&app))).await;
     assert!(results.iter().all(|(s, _)| *s == StatusCode::OK));
     assert_eq!(fake.requests.load(Ordering::SeqCst), 2);
+}
+
+// --- install, uninstall and the project's install list ---
+
+use flate2::write::GzEncoder;
+use flate2::Compression;
+use sha2::{Digest, Sha256};
+
+fn tgz(entries: &[(&str, &[u8])], symlink: Option<(&str, &str)>) -> Vec<u8> {
+    let mut b = tar::Builder::new(Vec::new());
+    for (path, data) in entries {
+        let mut h = tar::Header::new_gnu();
+        h.set_size(data.len() as u64);
+        h.set_mode(0o644);
+        b.append_data(&mut h, path, *data).unwrap();
+    }
+    if let Some((path, target)) = symlink {
+        let mut h = tar::Header::new_gnu();
+        h.set_entry_type(tar::EntryType::Symlink);
+        h.set_size(0);
+        b.append_link(&mut h, path, target).unwrap();
+    }
+    let mut gz = GzEncoder::new(Vec::new(), Compression::fast());
+    std::io::Write::write_all(&mut gz, &b.into_inner().unwrap()).unwrap();
+    gz.finish().unwrap()
+}
+
+fn sha_hex(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+struct Env {
+    _tmp: tempfile::TempDir,
+    app: Router,
+    fake: Fake,
+    id: String,
+    dir: std::path::PathBuf,
+}
+
+impl Env {
+    fn skills(&self) -> std::path::PathBuf {
+        self.dir.join(".agents/skills/resend")
+    }
+    fn installs(&self, tmp: &Path) -> std::path::PathBuf {
+        tmp.join(format!("rt/plugins/projects/{}/installs.json", self.id))
+    }
+}
+
+/// A project plus a signed catalog offering `resend`, whose skill tarball is `tarball`.
+/// `sha` overrides the hash the catalog declares.
+async fn env(tarball: Vec<u8>, sha: Option<String>) -> Env {
+    let tmp = tempfile::tempdir().unwrap();
+    let k = key(1);
+    let (url, fake) = fake_server("", "", 200).await;
+    let skill_url = url.replace("/v1/catalog", "/v1/skills/resend/skill.tgz");
+    let body = json!({
+        "schema": 1,
+        "generated_at": "2026-01-01T00:00:00.000Z",
+        "entries": [{
+            "id": "resend", "name": "Resend", "category": "email",
+            "summary": "s", "when_to_suggest": "w", "logo": "https://x.example/l.svg",
+            "skill": { "url": skill_url, "sha256": sha.unwrap_or_else(|| sha_hex(&tarball)) },
+            "min_app_version": "0.0.1"
+        }]
+    })
+    .to_string();
+    *fake.sig.lock().unwrap() = sign(&k, &body);
+    *fake.body.lock().unwrap() = body;
+    *fake.skill.lock().unwrap() = tarball;
+    let state = AppState::with_scaffold_install(
+        Config {
+            runtime_dir: tmp.path().join("rt"),
+            projects_dir: tmp.path().join("projects"),
+            plugins_catalog_url: Some(url),
+            plugins_public_key: Some(pub_b64(&k)),
+            no_auth: true,
+            ..Default::default()
+        },
+        false,
+    );
+    let info = state.projects.create("Site").await.unwrap();
+    let dir = tmp.path().join("projects").join(&info.id);
+    Env {
+        app: http::router(state),
+        _tmp: tmp,
+        fake,
+        id: info.id,
+        dir,
+    }
+}
+
+async fn call(app: &Router, method: &str, uri: &str) -> (StatusCode, Value) {
+    let req = Request::builder()
+        .method(method)
+        .uri(uri)
+        .header("host", "localhost")
+        .body(Body::empty())
+        .unwrap();
+    let res = app.clone().oneshot(req).await.unwrap();
+    let status = res.status();
+    let bytes = res.into_body().collect().await.unwrap().to_bytes();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
+}
+
+fn good() -> Vec<u8> {
+    tgz(&[("SKILL.md", b"# resend"), ("refs/a.md", b"a")], None)
+}
+
+fn downloads(e: &Env) -> usize {
+    e.fake.skill_requests.load(Ordering::SeqCst)
+}
+
+#[tokio::test]
+async fn install_writes_skill_and_record() {
+    let e = env(good(), None).await;
+    let uri = format!("/api/projects/{}/plugins/resend", e.id);
+    let (s, v) = call(&e.app, "POST", &uri).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(v["id"], "resend");
+    assert!(v["installedAt"].as_u64().unwrap() > 0);
+    assert_eq!(
+        std::fs::read_to_string(e.skills().join("SKILL.md")).unwrap(),
+        "# resend"
+    );
+    let (s, v) = call(&e.app, "GET", &format!("/api/projects/{}/plugins", e.id)).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(v["installed"][0]["id"], "resend");
+    assert_eq!(v["skillFolders"], json!(["resend"]));
+}
+
+#[tokio::test]
+async fn install_is_idempotent() {
+    let e = env(good(), None).await;
+    let uri = format!("/api/projects/{}/plugins/resend", e.id);
+    let (_, first) = call(&e.app, "POST", &uri).await;
+    let (s, second) = call(&e.app, "POST", &uri).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(first["installedAt"], second["installedAt"]);
+    assert_eq!(downloads(&e), 1);
+}
+
+#[tokio::test]
+async fn existing_folder_is_kept() {
+    let e = env(good(), None).await;
+    std::fs::create_dir_all(e.skills()).unwrap();
+    std::fs::write(e.skills().join("SKILL.md"), "mine").unwrap();
+    let (s, _) = call(
+        &e.app,
+        "POST",
+        &format!("/api/projects/{}/plugins/resend", e.id),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(
+        std::fs::read_to_string(e.skills().join("SKILL.md")).unwrap(),
+        "mine"
+    );
+    assert_eq!(downloads(&e), 0);
+    let (_, v) = call(&e.app, "GET", &format!("/api/projects/{}/plugins", e.id)).await;
+    assert_eq!(v["installed"][0]["id"], "resend");
+}
+
+#[tokio::test]
+async fn hash_mismatch_writes_nothing() {
+    let e = env(good(), Some("0".repeat(64))).await;
+    let (s, v) = call(
+        &e.app,
+        "POST",
+        &format!("/api/projects/{}/plugins/resend", e.id),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    assert_eq!(v["error"]["code"], "BADREQ");
+    assert_eq!(v["error"]["reason"], "skill_hash_mismatch");
+    assert!(!e.dir.join(".agents/skills/resend").exists());
+    assert!(!e.installs(e._tmp.path()).exists());
+    let (_, v) = call(&e.app, "GET", &format!("/api/projects/{}/plugins", e.id)).await;
+    assert_eq!(v["installed"], json!([]));
+}
+
+#[tokio::test]
+async fn unsafe_tarball_writes_nothing() {
+    let evil = tgz(&[("SKILL.md", b"x")], Some(("link", "/etc/passwd")));
+    let e = env(evil, None).await;
+    let (s, v) = call(
+        &e.app,
+        "POST",
+        &format!("/api/projects/{}/plugins/resend", e.id),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    assert_eq!(v["error"]["reason"], "unsafe_skill");
+    assert!(!e.dir.join(".agents/skills/resend").exists());
+    // No `.resend.partial-*` temp dir left beside it either.
+    let skills = e.dir.join(".agents/skills");
+    for entry in std::fs::read_dir(skills).unwrap() {
+        let name = entry.unwrap().file_name().to_string_lossy().into_owned();
+        assert!(!name.contains("resend"), "{name}");
+    }
+    assert!(!e.installs(e._tmp.path()).exists());
+}
+
+#[tokio::test]
+async fn failed_download_is_a_gateway_error_and_writes_nothing() {
+    let e = env(good(), None).await;
+    *e.fake.skill_status.lock().unwrap() = 500;
+    let (s, v) = call(
+        &e.app,
+        "POST",
+        &format!("/api/projects/{}/plugins/resend", e.id),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_GATEWAY);
+    assert_eq!(v["error"]["code"], "AGENT_ERR");
+    assert_eq!(v["error"]["reason"], "skill_download_failed");
+    assert!(!e.skills().exists());
+    assert!(!e.installs(e._tmp.path()).exists());
+}
+
+#[tokio::test]
+async fn unknown_plugin_404() {
+    let e = env(good(), None).await;
+    let (s, v) = call(
+        &e.app,
+        "POST",
+        &format!("/api/projects/{}/plugins/nope", e.id),
+    )
+    .await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    assert_eq!(v["error"]["code"], "ENOENT");
+}
+
+#[tokio::test]
+async fn bad_plugin_id_400() {
+    let e = env(good(), None).await;
+    for (m, q) in [("POST", ""), ("DELETE", "?removeSkill=true")] {
+        let (s, v) = call(
+            &e.app,
+            m,
+            &format!("/api/projects/{}/plugins/Bad%21{q}", e.id),
+        )
+        .await;
+        assert_eq!(s, StatusCode::BAD_REQUEST, "{m}");
+        assert_eq!(v["error"]["code"], "BADREQ");
+    }
+}
+
+#[tokio::test]
+async fn uninstall_keeps_skill_by_default() {
+    let e = env(good(), None).await;
+    let uri = format!("/api/projects/{}/plugins/resend", e.id);
+    call(&e.app, "POST", &uri).await;
+    let (s, _) = call(&e.app, "DELETE", &uri).await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let (_, v) = call(&e.app, "GET", &format!("/api/projects/{}/plugins", e.id)).await;
+    assert_eq!(v["installed"], json!([]));
+    assert!(e.skills().join("SKILL.md").exists());
+}
+
+#[tokio::test]
+async fn uninstall_remove_skill() {
+    let e = env(good(), None).await;
+    let uri = format!("/api/projects/{}/plugins/resend", e.id);
+    call(&e.app, "POST", &uri).await;
+    let (s, _) = call(&e.app, "DELETE", &format!("{uri}?removeSkill=true")).await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    assert!(!e.skills().exists());
+}
+
+#[tokio::test]
+async fn unknown_project_404() {
+    let e = env(good(), None).await;
+    let (s, v) = call(&e.app, "GET", "/api/projects/nope/plugins").await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    assert_eq!(v["error"]["code"], "ENOENT");
 }

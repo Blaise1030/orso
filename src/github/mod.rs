@@ -15,8 +15,6 @@ pub mod cache;
 pub mod http;
 
 use std::collections::HashMap;
-use std::io::Write;
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::{Duration, Instant};
@@ -1691,7 +1689,7 @@ impl GithubAuth {
         {
             return Ok(false);
         }
-        write_private(&self.path, &bytes)?;
+        crate::fs::write_private(&self.path, &bytes)?;
         inner.session = Some(session);
         inner.pending = None;
         Ok(true)
@@ -3393,29 +3391,6 @@ impl GithubAuth {
     }
 }
 
-/// Write `bytes` to `path` readable only by this user, atomically.
-fn write_private(path: &Path, bytes: &[u8]) -> Result<(), ApiError> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let tmp = path.with_extension("json.tmp");
-    // A leftover file could carry looser permissions; `create_new` also refuses a symlink.
-    match std::fs::remove_file(&tmp) {
-        Ok(()) => {}
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-        Err(e) => return Err(e.into()),
-    }
-    let mut f = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(&tmp)?;
-    f.write_all(bytes)?;
-    f.sync_all()?;
-    std::fs::rename(&tmp, path)?;
-    Ok(())
-}
-
 async fn parse<T: DeserializeOwned>(res: reqwest::Response) -> Result<T, ApiError> {
     let status = res.status();
     let body = res.bytes().await.map_err(unreachable)?;
@@ -3917,20 +3892,6 @@ esac"#,
             name: Some("Ada Lovelace".into()),
             avatar_url: "https://a/x.png".into(),
         }
-    }
-
-    #[test]
-    fn write_private_resets_permissions_of_a_stale_tmp_file() {
-        use std::os::unix::fs::PermissionsExt;
-        let dir = tmp_dir("perm");
-        let path = dir.join("github.json");
-        let tmp = path.with_extension("json.tmp");
-        std::fs::write(&tmp, "old").unwrap();
-        std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o644)).unwrap();
-        write_private(&path, b"secret").unwrap();
-        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
-        assert_eq!(mode, 0o600);
-        assert_eq!(std::fs::read(&path).unwrap(), b"secret");
     }
 
     #[tokio::test]
