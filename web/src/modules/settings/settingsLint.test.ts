@@ -65,6 +65,24 @@ describe("orso.json schema", () => {
     expect(at(["content", 3, "items"])).toEqual(["only a group can nest entries: set type to group"]);
   });
 
+  it("flags entry settings on a group, and an empty path or null fields", () => {
+    const problems = schemaProblems({
+      content: [
+        { name: "docs", type: "group", kind: "markdown", view: { fields: ["title"] }, icon: "book", items: [] },
+        { name: "help", type: "group", path: "", fields: null, items: [] },
+      ],
+    });
+    const at = (path: (string | number)[]) => problems.filter(p => JSON.stringify(p.path) === JSON.stringify(path)).map(p => p.message);
+    expect(at(["content", 0, "kind"])).toEqual(["a group must not have kind: it is only a sidebar heading"]);
+    expect(at(["content", 0, "view"])).toEqual(["a group must not have view: it is only a sidebar heading"]);
+    expect(at(["content", 0, "icon"])).toEqual([]);
+    // An empty path and null fields already fail their own types, so the group rules add nothing.
+    expect(at(["content", 1, "path"])).toEqual(["must not be empty"]);
+    expect(at(["content", 1, "fields"])).not.toEqual([]);
+    expect(schemaProblems({ content: [{ name: "a", type: "group", path: "x", fields: [] }] }).map(p => p.message))
+      .toEqual(["a group must not have a path", "a group must not have fields"]);
+  });
+
   it("must be an object", () => {
     expect(schemaProblems([])).toEqual([{ path: [], message: "must be a map of settings" }]);
   });

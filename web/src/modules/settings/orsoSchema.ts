@@ -92,6 +92,9 @@ export type OrsoContentNode = {
   [key: string]: unknown;
 };
 
+/** Keys that describe a collection's or file's entries; a group must not set them. Matches the daemon. */
+const COLLECTION_ONLY_KEYS = ["kind", "pattern", "format", "delimiters", "subfolders", "exclude", "filename", "list", "operations", "preview", "singleton", "view"] as const;
+
 /** One entry in `content`: a collection, a single file, or a group nesting entries under `items` (or `content`). */
 export const contentNodeSchema: z.ZodType<OrsoContentNode> = z.lazy(() => z.looseObject({
   name: nonEmpty.meta(meta({ help: "Unique id, used in links.", description: "Stable id for the node (API and routes). Must be unique across the whole tree, groups included; the daemon rejects duplicates.", examples: ["posts"] })),
@@ -122,8 +125,11 @@ export const contentNodeSchema: z.ZodType<OrsoContentNode> = z.lazy(() => z.loos
   content: z.array(contentNodeSchema).optional().meta(meta({ title: "Items (as content)", help: "Same as items; use one of the two.", description: "orso's older name for a group's items. A group lists its entries under items or content, not both." })),
 }).superRefine((n, ctx) => {
   if (n.type === "group") {
-    if (n.path !== undefined) ctx.addIssue({ code: "custom", message: "a group must not have a path", path: ["path"] });
-    if (n.fields !== undefined) ctx.addIssue({ code: "custom", message: "a group must not have fields", path: ["fields"] });
+    if ("path" in n) ctx.addIssue({ code: "custom", message: "a group must not have a path", path: ["path"] });
+    if ("fields" in n) ctx.addIssue({ code: "custom", message: "a group must not have fields", path: ["fields"] });
+    for (const key of COLLECTION_ONLY_KEYS) {
+      if (key in n) ctx.addIssue({ code: "custom", message: `a group must not have ${key}: it is only a sidebar heading`, path: [key] });
+    }
     if (n.items !== undefined && n.content !== undefined) ctx.addIssue({ code: "custom", message: "list the group's entries under items or content, not both", path: ["content"] });
     return;
   }

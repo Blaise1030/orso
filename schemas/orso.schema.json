@@ -163,7 +163,19 @@
           "anyOf": [
             { "required": ["path"] },
             { "required": ["fields"] },
-            { "required": ["items", "content"] }
+            { "required": ["items", "content"] },
+            { "required": ["kind"] },
+            { "required": ["pattern"] },
+            { "required": ["format"] },
+            { "required": ["delimiters"] },
+            { "required": ["subfolders"] },
+            { "required": ["exclude"] },
+            { "required": ["filename"] },
+            { "required": ["list"] },
+            { "required": ["operations"] },
+            { "required": ["preview"] },
+            { "required": ["singleton"] },
+            { "required": ["view"] }
           ]
         }
       },
