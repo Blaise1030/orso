@@ -576,3 +576,20 @@ async fn unknown_project_404() {
     assert_eq!(s, StatusCode::NOT_FOUND);
     assert_eq!(v["error"]["code"], "ENOENT");
 }
+
+#[tokio::test]
+async fn rejected_install_leaves_a_project_without_agents_untouched() {
+    let evil = tgz(&[("SKILL.md", b"x")], Some(("link", "/etc/passwd")));
+    let e = env(evil, None).await;
+    let _ = std::fs::remove_dir_all(e.dir.join(".agents"));
+    let (s, v) = call(
+        &e.app,
+        "POST",
+        &format!("/api/projects/{}/plugins/resend", e.id),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    assert_eq!(v["error"]["reason"], "unsafe_skill");
+    assert!(!e.dir.join(".agents").exists());
+    assert!(!e.installs(e._tmp.path()).exists());
+}

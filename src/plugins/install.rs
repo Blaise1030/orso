@@ -54,18 +54,43 @@ pub fn unpack_skill(tar_gz: &[u8], dest: &Path) -> Result<(), ApiError> {
         .file_name()
         .and_then(|n| n.to_str())
         .ok_or_else(|| ApiError::badreq("bad skill destination"))?;
-    std::fs::create_dir_all(parent)?;
-    let tmp = parent.join(format!(".{id}.partial-{:016x}", rand::random::<u64>()));
+    // Missing parents (e.g. `.agents/skills`) are only created once the archive has passed, so
+    // a rejected skill leaves the project untouched. The temp dir goes in the nearest existing
+    // ancestor, which is on the same filesystem as `dest`.
+    let mut missing = Vec::new();
+    let mut base = parent;
+    while !base.exists() {
+        missing.push(base.to_path_buf());
+        base = base
+            .parent()
+            .ok_or_else(|| ApiError::badreq("bad skill destination"))?;
+    }
+    let tmp = base.join(format!(".{id}.partial-{:016x}", rand::random::<u64>()));
     std::fs::create_dir(&tmp)?;
     let mut guard = Partial(Some(tmp.clone()));
     unpack_into(tar_gz, &tmp)?;
-    std::fs::rename(&tmp, dest)?;
+    std::fs::create_dir_all(parent)?;
+    if let Err(e) = std::fs::rename(&tmp, dest) {
+        for dir in &missing {
+            let _ = std::fs::remove_dir(dir);
+        }
+        return Err(e.into());
+    }
     guard.0 = None;
     Ok(())
 }
 
+/// Hard cap on decompressed bytes read from the archive: the content cap, plus a 1 KiB
+/// allowance per entry for headers and padding, plus 1 MiB for long-name/pax records. It bounds
+/// everything the tar reader consumes, including entries it buffers or skips.
+const MAX_STREAM_BYTES: u64 = MAX_UNPACKED_BYTES + MAX_ENTRIES as u64 * 1024 + 1024 * 1024;
+
 fn unpack_into(tar_gz: &[u8], root: &Path) -> Result<(), ApiError> {
-    let mut archive = tar::Archive::new(flate2::read::GzDecoder::new(tar_gz));
+    let limited = flate2::read::GzDecoder::new(tar_gz).take(MAX_STREAM_BYTES);
+    let mut archive = tar::Archive::new(limited);
+    // Filesystem errors here are caused by the archive's contents (duplicate or clashing
+    // names), so they are the archive's fault, not an internal error.
+    let fs_err = |e: std::io::Error| unsafe_skill(format!("cannot unpack entry ({e})"));
     let entries = archive
         .entries()
         .map_err(|e| unsafe_skill(format!("not a gzip tarball ({e})")))?;
@@ -76,6 +101,10 @@ fn unpack_into(tar_gz: &[u8], root: &Path) -> Result<(), ApiError> {
         }
         let mut entry = entry.map_err(|e| unsafe_skill(format!("unreadable entry ({e})")))?;
         let kind = entry.header().entry_type();
+        // Pax global headers are metadata only (`git archive` writes one).
+        if kind == tar::EntryType::XGlobalHeader {
+            continue;
+        }
         let raw = entry
             .path()
             .map_err(|e| unsafe_skill(format!("bad entry path ({e})")))?
@@ -96,7 +125,7 @@ fn unpack_into(tar_gz: &[u8], root: &Path) -> Result<(), ApiError> {
         let target = root.join(&rel);
         if kind.is_dir() {
             if !rel.as_os_str().is_empty() {
-                std::fs::create_dir_all(&target)?;
+                std::fs::create_dir_all(&target).map_err(fs_err)?;
             }
             continue;
         }
@@ -112,27 +141,32 @@ fn unpack_into(tar_gz: &[u8], root: &Path) -> Result<(), ApiError> {
             return Err(unsafe_skill("unpacked size over the limit"));
         }
         if let Some(dir) = target.parent() {
-            std::fs::create_dir_all(dir)?;
+            std::fs::create_dir_all(dir).map_err(fs_err)?;
         }
         let exec = entry.header().mode().unwrap_or(0) & 0o100 != 0;
-        let mut out = open_new(&target, if exec { 0o755 } else { 0o644 })?;
+        let mut out = open_new(&target, if exec { 0o755 } else { 0o644 }).map_err(fs_err)?;
         // Count what is really read: a header may under-declare.
-        let copied = std::io::copy(&mut (&mut entry).take(declared + 1), &mut out)?;
+        let copied =
+            std::io::copy(&mut (&mut entry).take(declared + 1), &mut out).map_err(fs_err)?;
         if copied != declared {
             return Err(unsafe_skill("entry size does not match its header"));
         }
     }
+    // Hitting the byte cap truncates the stream, which can look like a clean end of archive.
+    if archive.into_inner().limit() == 0 {
+        return Err(unsafe_skill("archive expands past the size limit"));
+    }
     Ok(())
 }
 
-fn open_new(path: &Path, mode: u32) -> Result<std::fs::File, ApiError> {
+fn open_new(path: &Path, mode: u32) -> std::io::Result<std::fs::File> {
     use std::os::unix::fs::OpenOptionsExt;
     // `create_new` refuses an existing file or symlink, so a repeated name cannot redirect a write.
-    Ok(std::fs::OpenOptions::new()
+    std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .mode(mode)
-        .open(path)?)
+        .open(path)
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -412,6 +446,81 @@ mod tests {
         assert_eq!(std::fs::read(dest.join("SKILL.md")).unwrap(), b"hi");
         assert_eq!(std::fs::read(dest.join("refs/a.md")).unwrap(), b"a");
         assert_eq!(leftovers(tmp.path()), ["resend"]);
+    }
+
+    #[test]
+    fn duplicate_name_is_rejected_as_unsafe() {
+        rejected(&[E::File("SKILL.md", b"a"), E::File("SKILL.md", b"b")]);
+        rejected(&[E::File("a", b"a"), E::File("a/b", b"b")]);
+    }
+
+    #[test]
+    fn oversized_long_name_or_directory_payload_is_rejected() {
+        // A GNU long-name record the tar reader would buffer whole.
+        let mut b = Builder::new(Vec::new());
+        let mut h = Header::new_gnu();
+        h.set_entry_type(EntryType::GNULongName);
+        h.set_size(MAX_STREAM_BYTES + 1);
+        h.set_cksum();
+        b.append(&h, std::io::repeat(b'a').take(MAX_STREAM_BYTES + 1))
+            .unwrap();
+        let mut gz = GzEncoder::new(Vec::new(), Compression::fast());
+        std::io::Write::write_all(&mut gz, &b.into_inner().unwrap()).unwrap();
+        let tgz = gz.finish().unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        let dest = tmp.path().join("resend");
+        let err = unpack_skill(&tgz, &dest).unwrap_err();
+        assert_eq!(err.reason, Some("unsafe_skill"));
+        assert!(leftovers(tmp.path()).is_empty());
+
+        // A directory entry with a huge payload the reader would skip uncounted.
+        let mut b = Builder::new(Vec::new());
+        let mut h = Header::new_gnu();
+        h.set_entry_type(EntryType::Directory);
+        h.set_path("d/").unwrap();
+        h.set_size(MAX_STREAM_BYTES + 1);
+        h.set_cksum();
+        b.append(&h, std::io::repeat(0).take(MAX_STREAM_BYTES + 1))
+            .unwrap();
+        let mut gz = GzEncoder::new(Vec::new(), Compression::fast());
+        std::io::Write::write_all(&mut gz, &b.into_inner().unwrap()).unwrap();
+        let err = unpack_skill(&gz.finish().unwrap(), &dest).unwrap_err();
+        assert_eq!(err.reason, Some("unsafe_skill"));
+        assert!(leftovers(tmp.path()).is_empty());
+    }
+
+    #[test]
+    fn missing_parents_are_not_left_behind_on_rejection() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dest = tmp.path().join(".agents/skills/resend");
+        let tgz = tarball(&[E::File("SKILL.md", b"x"), E::Sym("l", "/etc/passwd")]);
+        assert!(unpack_skill(&tgz, &dest).is_err());
+        assert!(leftovers(tmp.path()).is_empty());
+        unpack_skill(&tarball(&[E::File("SKILL.md", b"x")]), &dest).unwrap();
+        assert!(dest.join("SKILL.md").exists());
+    }
+
+    #[test]
+    fn pax_global_header_is_skipped() {
+        let mut b = Builder::new(Vec::new());
+        let payload = b"52 comment=0123456789abcdef0123456789abcdef01234567\n";
+        let mut h = Header::new_ustar();
+        h.set_entry_type(EntryType::XGlobalHeader);
+        h.set_path("pax_global_header").unwrap();
+        h.set_size(payload.len() as u64);
+        h.set_cksum();
+        b.append(&h, &payload[..]).unwrap();
+        let mut f = Header::new_gnu();
+        f.set_size(2);
+        f.set_mode(0o644);
+        b.append_data(&mut f, "SKILL.md", &b"hi"[..]).unwrap();
+        let mut gz = GzEncoder::new(Vec::new(), Compression::fast());
+        std::io::Write::write_all(&mut gz, &b.into_inner().unwrap()).unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        let dest = tmp.path().join("resend");
+        unpack_skill(&gz.finish().unwrap(), &dest).unwrap();
+        assert_eq!(std::fs::read(dest.join("SKILL.md")).unwrap(), b"hi");
+        assert_eq!(std::fs::read_dir(&dest).unwrap().count(), 1);
     }
 
     #[test]
