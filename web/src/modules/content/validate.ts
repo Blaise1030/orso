@@ -15,6 +15,9 @@ export function fieldErrors(descriptor: FieldDescriptor | null | undefined, valu
 /** Types whose empty string means "not filled in". */
 const TEXT_TYPES = new Set(["string", "date", "image", "enum", "reference", "code", "uuid", "file", "color"]);
 
+/** `\w`, `\d`, `\b` (and negations): Unicode in Rust's `regex`, ASCII-only in JavaScript. */
+const RUST_UNICODE_CLASS = /(?<!\\)(?:\\\\)*\\[wWdDbB]/;
+
 function isObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
@@ -35,10 +38,13 @@ function checkValue(d: FieldDescriptor, value: unknown, path: (string | number)[
       return;
     }
     if (d.pattern) {
-      // The daemon checks patterns with Rust's `regex` (Unicode-aware, like the `u` flag). A pattern
-      // JavaScript reads differently or can't compile (`(?i)`, `\z`, `\pL`) is left to the daemon.
+      // The daemon checks patterns with Rust's `regex`. A pattern JavaScript can't compile the same
+      // way (`(?i)`, `\z`, `\pL`), or whose `\w`, `\d`, `\b` are ASCII-only in JavaScript but
+      // Unicode in Rust, is left to the daemon rather than blocking a save it would accept.
       let re: RegExp | null = null;
-      try { re = new RegExp(d.pattern, "u"); } catch { re = null; }
+      if (!RUST_UNICODE_CLASS.test(d.pattern)) {
+        try { re = new RegExp(d.pattern, "u"); } catch { re = null; }
+      }
       if (re && !re.test(value)) errors[key] = d.patternMessage ?? "does not match the pattern";
     }
     return;

@@ -47,6 +47,8 @@ it("leaves a pattern JavaScript can't read the daemon's way to the daemon", () =
   const d: FieldDescriptor = { type: "object", required: true, properties: {
     code: { type: "string", required: true, pattern: "(?i)^ab$" },
     num: { type: "string", required: true, pattern: "^\\d+\\z" },
+    word: { type: "string", required: true, pattern: "^\\w+$" },
+    digits: { type: "string", required: true, pattern: "^\\d+$" },
   } };
-  expect(fieldErrors(d, { code: "AB", num: "12" })).toEqual({});
+  expect(fieldErrors(d, { code: "AB", num: "12", word: "café", digits: "١٢" })).toEqual({});
 });
