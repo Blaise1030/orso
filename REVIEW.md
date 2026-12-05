@@ -15,6 +15,10 @@ One reviewer per lens. Correctness and Tests are in every repo; the rest are thi
 - CI test selection: a new dependency that isn't an import or an event (a test reading a file outside its module, a new re-export alias, a new Platform folder in `src/`, a new web test config file) is registered in `.github/scripts/ci-select.mjs`, so CI still runs the tests it can break; see [docs/conventions/testing.md](docs/conventions/testing.md#which-tests-ci-runs).
 - Agent sandbox and security: token auth, the Host allowlist and the agent `git` allowlist still hold; see [SECURITY.md](SECURITY.md).
 
+## Fresh eyes
+
+The agent that wrote a spec, plan or PR reviews it last, not first. `/ship` runs the `elephant-goldfish-review` skill before each gate: read-only reviewers that see only the artifact, never the author's reasoning. Its findings and their resolutions go in the PR's Review section.
+
 ## Ignore
 
 - Build output and generated lockfiles: `web/dist`, `target/`, lockfiles.

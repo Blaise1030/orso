@@ -15,7 +15,9 @@ A slice is one flow from the spec, end to end: from the entry point to the obser
 - **No end-to-end harness yet?** Then slice 0 sets one up: a runner, one smoke test that runs in CI, and a short conventions note. Every other slice depends on it.
 - **Fill in for each slice:** the owner and any shared seams, from the project's ownership rules.
 
-Present the plan and ask for approval. Stop. On approval, set `Status: approved (<date>)`.
+**REQUIRED SUB-SKILL:** `elephant-goldfish-review` on the plan (`zoom_out`, `design_critic`), with the project's architecture rules as the rules it must follow. Resolve every finding.
+
+Present the plan, with the goldfish findings and their resolutions, and ask for approval. Stop. On approval, set `Status: approved (<date>)`.
 
 ## Track
 

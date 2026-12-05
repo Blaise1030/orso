@@ -67,13 +67,6 @@
       "source": "obra/superpowers",
       "sourceType": "github"
     },
-    "web-design-craft": {
-      "commit": "c22394a80a057ff5caf7727142ea26d8bc538634",
-      "computedHash": "90b33035f60f124e18c7628a0ad2c3d98a37889cb4fd644cc539b52139ab1648",
-      "skillPath": "skills/web-design-craft/SKILL.md",
-      "source": "muhammadmahindar/web-design-craft",
-      "sourceType": "github"
-    },
     "writing-skills": {
       "computedHash": "52cdfda22598fcdb50374e7ef51fc8c1122dd1a36aa609a437b2662d500104e8",
       "skillPath": "skills/writing-skills/SKILL.md",
