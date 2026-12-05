@@ -163,7 +163,7 @@
     const r = el.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) return null;
     try {
-      return await __orsoCaptureRect({ x: r.left, y: r.top, width: r.width, height: r.height });
+      return await withoutPins(() => __orsoCaptureRect({ x: r.left, y: r.top, width: r.width, height: r.height }));
     } catch {
       // The mention is still useful without the picture.
       return null;
@@ -275,9 +275,93 @@
     try {
       const r = rect || {};
       const area = { x: +r.x || 0, y: +r.y || 0, width: +r.width || 0, height: +r.height || 0 };
-      post("capture", { id, ok: true, dataUrl: await __orsoCaptureRect(area) });
+      post("capture", { id, ok: true, dataUrl: await withoutPins(() => __orsoCaptureRect(area)) });
     } catch (err) {
       post("capture", { id, ok: false, error: String((err && err.message) || err) });
+    }
+  }
+
+  // --- Comment pins (review) -----------------------------------------------------------------
+  // The app sends the review's pinned comments for this device; each is drawn over the area it
+  // was left on, in the page's own px, so it scrolls with the page. Only the current page's are
+  // shown, and they follow navigation. Clicking one tells the app which.
+
+  const PINS_ID = "__orso-pins";
+  const MAX_PINS = 200;
+  let pins = [];
+
+  const trimSlash = (p) => String(p || "/").replace(/\/+$/, "") || "/";
+  const px = (v) => {
+    const n = +v;
+    return Number.isFinite(n) && n >= 0 ? Math.round(n) : 0;
+  };
+
+  function setPins(list) {
+    pins = (Array.isArray(list) ? list : []).slice(0, MAX_PINS).map((p) => ({
+      id: String(p && p.id),
+      n: String(p && p.n),
+      path: trimSlash(p && p.path),
+      x: px(p && p.x),
+      y: px(p && p.y),
+      w: Math.max(1, px(p && p.w)),
+      h: Math.max(1, px(p && p.h)),
+      title: String((p && p.title) || ""),
+    }));
+    drawPins();
+  }
+
+  function drawPins() {
+    const old = document.getElementById(PINS_ID);
+    if (old) old.remove();
+    const here = trimSlash(location.pathname);
+    const shown = pins.filter((p) => p.path === here);
+    if (!shown.length || !document.createElement) return;
+    const layer = document.createElement("div");
+    layer.id = PINS_ID;
+    layer.setAttribute(
+      "style",
+      "position:absolute;top:0;left:0;width:0;height:0;overflow:visible;z-index:2147483646;pointer-events:none;",
+    );
+    for (const p of shown) {
+      const box = document.createElement("div");
+      box.setAttribute(
+        "style",
+        `position:absolute;left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;box-sizing:border-box;` +
+          "border:2px solid rgba(245,158,11,.95);background:rgba(245,158,11,.10);border-radius:4px;",
+      );
+      const dot = document.createElement("button");
+      dot.setAttribute("type", "button");
+      dot.setAttribute("title", p.title);
+      dot.setAttribute("aria-label", `Comment ${p.n}${p.title ? `: ${p.title}` : ""}`);
+      dot.setAttribute(
+        "style",
+        "position:absolute;left:-13px;top:-13px;min-width:26px;height:26px;padding:0 6px;box-sizing:border-box;" +
+          "border:2px solid #fff;border-radius:13px 13px 13px 3px;background:#f59e0b;color:#1c1917;" +
+          "font:700 12px/22px ui-sans-serif,system-ui,sans-serif;text-align:center;cursor:pointer;" +
+          "pointer-events:auto;box-shadow:0 1px 4px rgba(0,0,0,.3);",
+      );
+      dot.textContent = p.n;
+      dot.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        post("pin", { id: p.id });
+      });
+      box.append(dot);
+      layer.append(box);
+    }
+    document.documentElement.append(layer);
+  }
+
+  /** Runs `take` (a screenshot) with the pins hidden, so they never end up in the picture. */
+  async function withoutPins(take) {
+    const layer = document.getElementById ? document.getElementById(PINS_ID) : null;
+    if (!layer) return take();
+    const before = layer.style.display;
+    layer.style.display = "none";
+    try {
+      return await take();
+    } finally {
+      layer.style.display = before;
     }
   }
 
@@ -288,10 +372,87 @@
     });
   }
 
+  // --- Full-page frames (the app's canvas) ---------------------------------------------------
+  // The canvas sizes a frame to the whole page. Viewport units would then grow with the frame
+  // (a 100vh hero as tall as the page, forever), so they are first pinned to the device's real
+  // height in px; then the page's height is reported whenever it changes.
+
+  const VH = /(-?\d*\.?\d+)(?:d|s|l)?vh\b/g;
+  let fullPageBase = 0;
+  let lastHeight = 0;
+  let measureQueued = false;
+  let sizeObserver = null;
+  let styleObserver = null;
+
+  const pinVh = (value) => value.replace(VH, (_, n) => `${(parseFloat(n) * fullPageBase) / 100}px`);
+
+  function pinDeclarations(style) {
+    for (let i = 0; i < style.length; i++) {
+      const prop = style[i];
+      const value = style.getPropertyValue(prop);
+      if (value.includes("vh")) style.setProperty(prop, pinVh(value), style.getPropertyPriority(prop));
+    }
+  }
+
+  function pinRules(rules) {
+    for (const rule of rules) {
+      if (rule.style) pinDeclarations(rule.style);
+      // Media and supports blocks: their conditions stay, their declarations are pinned.
+      if (rule.cssRules) pinRules(rule.cssRules);
+    }
+  }
+
+  function pinViewportUnits() {
+    for (const sheet of document.styleSheets) {
+      try {
+        pinRules(sheet.cssRules);
+      } catch {
+        // A cross-origin stylesheet hides its rules; leave it be.
+      }
+    }
+    for (const el of document.querySelectorAll('[style*="vh"]')) pinDeclarations(el.style);
+  }
+
+  function measure() {
+    measureQueued = false;
+    const height = Math.ceil(document.documentElement.scrollHeight);
+    if (height === lastHeight) return;
+    lastHeight = height;
+    post("size", { height });
+  }
+  const queueMeasure = () => {
+    if (measureQueued) return;
+    measureQueued = true;
+    requestAnimationFrame(measure);
+  };
+
+  function startFullPage(base) {
+    fullPageBase = base;
+    lastHeight = 0;
+    pinViewportUnits();
+    if (!sizeObserver && typeof ResizeObserver === "function") {
+      sizeObserver = new ResizeObserver(queueMeasure);
+      sizeObserver.observe(document.documentElement);
+      if (document.body) sizeObserver.observe(document.body);
+    }
+    // Styles the dev server swaps in (hot reload) need pinning too.
+    if (!styleObserver && typeof MutationObserver === "function") {
+      styleObserver = new MutationObserver(() => {
+        pinViewportUnits();
+        queueMeasure();
+      });
+      styleObserver.observe(document.head, { childList: true, subtree: true, characterData: true });
+    }
+    queueMeasure();
+  }
+
   addEventListener("message", (e) => {
     if (e.source !== parent || !trusted(e.origin) || !e.data || e.data.type !== TYPE) return;
     parentOrigin = e.origin;
-    if (e.data.op === "pick:start") start();
+    if (e.data.op === "fullpage") {
+      const base = +e.data.height;
+      if (base > 0) startFullPage(base);
+    } else if (e.data.op === "pick:start") start();
     else if (e.data.op === "pick:stop") stop();
     else if (e.data.op === "appearance") {
       applyAppearance({ rtl: !!e.data.rtl, dark: !!e.data.dark });
@@ -301,11 +462,20 @@
       // The handshake: orso learns the bridge is here and whether it can capture itself, then
       // where the page is and what went wrong so far (earlier reports may have had no origin
       // to go to).
-      post("ready", { version: 2, capture: typeof __orsoCaptureRect === "function" });
+      post("ready", { version: 3, capture: typeof __orsoCaptureRect === "function", pins: true });
       reportPath();
       if (lastError) post("error", { error: lastError });
     } else if (e.data.op === "capture") {
       captureArea(e.data.id, e.data.rect);
+    } else if (e.data.op === "where") {
+      // How far the page is scrolled, so the app can place a picked area on the whole page.
+      post("where", {
+        id: e.data.id,
+        x: typeof scrollX === "number" ? scrollX : 0,
+        y: typeof scrollY === "number" ? scrollY : 0,
+      });
+    } else if (e.data.op === "pins") {
+      setPins(e.data.pins);
     }
   });
 
@@ -320,6 +490,7 @@
   // page across a reload unless the page says where it is. Report on every navigation.
   function reportPath() {
     post("path", { url: location.href });
+    if (pins.length) drawPins();
   }
   addEventListener("load", reportPath);
   addEventListener("popstate", reportPath);

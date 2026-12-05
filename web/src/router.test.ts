@@ -82,6 +82,10 @@ describe("router", () => {
     expect(projectPath("x", "design")).toBe("/p/x/design");
   });
 
+  it("maps the plugins route to the plugins tab", () => {
+    expect(projectTabFromRoute("project-plugins")).toBe("plugins");
+  });
+
   it("resolves the project settings tab", () => {
     const r = router().resolve("/p/a/settings");
     expect(r.name).toBe("project-settings");

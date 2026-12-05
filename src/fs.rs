@@ -397,10 +397,57 @@ fn content_type(path: &Path) -> &'static str {
     }
 }
 
+/// Write `bytes` to `path` readable only by this user, atomically: a `<file_name>.tmp`
+/// sibling is created `0600`, synced and renamed over `path`.
+pub fn write_private(path: &Path, bytes: &[u8]) -> Result<(), ApiError> {
+    use std::io::Write;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let mut name = path
+        .file_name()
+        .ok_or_else(|| ApiError::badreq("path has no file name"))?
+        .to_os_string();
+    name.push(".tmp");
+    let tmp = path.with_file_name(name);
+    // A leftover file could carry looser permissions; `create_new` also refuses a symlink.
+    match std::fs::remove_file(&tmp) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e.into()),
+    }
+    let mut f = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&tmp)?;
+    f.write_all(bytes)?;
+    f.sync_all()?;
+    std::fs::rename(&tmp, path)?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
+
+    #[test]
+    fn write_private_resets_permissions_of_a_stale_tmp_file() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["github.json", "installs.dat"] {
+            let path = dir.path().join(name);
+            let tmp = dir.path().join(format!("{name}.tmp"));
+            std::fs::write(&tmp, "old").unwrap();
+            std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o644)).unwrap();
+            write_private(&path, b"secret").unwrap();
+            let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode, 0o600, "{name}");
+            assert_eq!(std::fs::read(&path).unwrap(), b"secret");
+            assert!(!tmp.exists());
+        }
+    }
 
     #[test]
     fn vcs_names_match_case_insensitively() {

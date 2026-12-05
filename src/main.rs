@@ -59,6 +59,12 @@ enum Command {
         /// Directory for managed Node and assistant builds (default: app support dir).
         #[arg(long, env = "ORSO_RUNTIME_DIR")]
         runtime_dir: Option<PathBuf>,
+        /// Full URL of the signed partner-plugin catalog, e.g. `https://…/v1/catalog`; the signature is fetched from `<url>.sig` (default: the one compiled in, if any).
+        #[arg(long, env = "ORSO_PLUGINS_CATALOG_URL")]
+        plugins_catalog_url: Option<String>,
+        /// Base64 ed25519 public key that verifies the plugin catalog (default: compiled in).
+        #[arg(long, env = "ORSO_PLUGINS_PUBLIC_KEY")]
+        plugins_public_key: Option<String>,
         /// Open the ready URL in the system browser after the daemon binds.
         #[arg(long)]
         open: bool,
@@ -111,6 +117,8 @@ async fn main() -> ExitCode {
         github_cache_ttl_ms,
         ui_url,
         runtime_dir,
+        plugins_catalog_url,
+        plugins_public_key,
         open,
         hostname,
     } = command
@@ -163,6 +171,9 @@ async fn main() -> ExitCode {
         runtime_lock: None,
         open_browser: open,
         hostname,
+        plugins_catalog_url: plugins_catalog_url
+            .or_else(|| orso::config::Config::default().plugins_catalog_url),
+        plugins_public_key,
     };
     match orso::serve(config).await {
         Ok(()) => ExitCode::SUCCESS,

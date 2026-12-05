@@ -54,8 +54,8 @@ async function submit() {
 <template>
   <USlideover v-model:open="open" side="right" inset :title="heading" :description="description" data-testid="new-change-sheet">
     <template #body>
-      <!-- The form holds the actions too, so Enter in the field and the submit button both create. -->
-      <form class="grid gap-4" @submit.prevent="submit">
+      <!-- The footer's submit button targets this form by id, so Enter in the field and the button both create. -->
+      <form id="new-change-form" class="grid gap-4" @submit.prevent="submit">
         <UAlert
           v-if="notice"
           role="status"
@@ -94,15 +94,19 @@ async function submit() {
             @keydown.ctrl.enter.prevent="submit"
           />
         </UFormField>
-        <div class="flex justify-end gap-2">
-          <UButton type="button" color="neutral" variant="outline" label="Cancel" @click="open = false" />
-          <UButton
-            type="submit"
-            :disabled="!title.trim() || store.creating"
-            :label="store.creating ? 'Creating…' : 'Create task'"
-          />
-        </div>
       </form>
+    </template>
+    <template #footer>
+      <div class="flex w-full justify-end gap-2">
+        <UButton type="button" color="neutral" variant="outline" label="Cancel" @click="open = false" />
+        <UButton
+          type="submit"
+          form="new-change-form"
+          :disabled="!title.trim() || store.creating"
+          :label="store.creating ? 'Creating…' : 'Create task'"
+          data-testid="new-change-submit"
+        />
+      </div>
     </template>
   </USlideover>
 </template>
