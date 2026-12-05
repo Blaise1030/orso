@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive } from "vue";
+import { reactive, watch } from "vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import type { ContentNavNode } from "@/core/types";
 import { humanize } from "./labels";
@@ -22,9 +22,13 @@ function toggle(name: string) {
 function holds(node: ContentNavNode, name: string | null): boolean {
   return !!name && (node.children ?? []).some(c => c.name === name || holds(c, name));
 }
-/** Folded only by the writer's own click, and never over the open collection or a filter's matches. */
+/** Opening a collection (from the list or its address) unfolds the groups around it. */
+watch(() => [props.selected, props.nodes] as const, ([selected]) => {
+  for (const node of props.nodes) if (holds(node, selected)) collapsed.delete(node.name);
+}, { immediate: true });
+/** Folded by the writer's own click; a filter shows every group's matches. */
 function open(node: ContentNavNode) {
-  return !collapsed.has(node.name) || !!props.filtering || holds(node, props.selected);
+  return !collapsed.has(node.name) || !!props.filtering;
 }
 </script>
 

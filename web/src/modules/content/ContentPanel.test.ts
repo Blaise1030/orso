@@ -124,6 +124,14 @@ it("a collapsed group opens when one of its collections is selected", async () =
  expect(w.get('[data-collection-name="endpoints"]').attributes("aria-current")).toBe("page");
  w.unmount();
 });
+it("the writer can still fold the group holding the open collection", async () => {
+ const w = await groupedSetup(); await flushPromises();
+ await (w.vm.$router as { push(p: string): Promise<unknown> }).push("/p/p/content/guides"); await flushPromises();
+ await w.get('[data-group-name="docs"]').trigger("click");
+ expect(w.get('[data-group-name="docs"]').attributes("aria-expanded")).toBe("false");
+ expect(names(w)).toEqual(["posts"]);
+ w.unmount();
+});
 it("a collapsed group shows its matching collections while filtering, then folds again", async () => {
  const w = await groupedSetup(); await flushPromises();
  await w.get('[data-group-name="docs"]').trigger("click");
