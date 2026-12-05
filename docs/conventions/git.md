@@ -20,3 +20,4 @@ How commits and PRs are written in this repo. Agents creating a PR with an expli
 - Description: follow the top-level headings of [`.github/pull_request_template.md`](../../.github/pull_request_template.md) even when passing the body yourself; a skill's own sections go under these headings.
 - Linking: GitHub closing keywords, `Fixes #<issue>`.
 - Open as a draft until [verification](verification.md) passes.
+- Request review: mark the PR ready, then add the `review` label.

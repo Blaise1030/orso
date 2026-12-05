@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowReactive, watch } from "vue";
 import { useLocalStorage, useResizeObserver } from "@vueuse/core";
 import UButton from "@nuxt/ui/components/Button.vue";
+import UIcon from "@nuxt/ui/components/Icon.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import type { Device } from "@/components/ui/browser-frame";
 import { BRIDGE_TYPE, isBridgeMessage } from "./frameBridge";
@@ -47,6 +48,12 @@ const view: CanvasView = { x: 0, y: 0, scale: 1 };
 const zoomPercent = ref(100);
 /** The frame taking pointer input, if any. */
 const active = ref<Device | null>(null);
+/** Same icons as the viewport switcher in the preview toolbar. */
+const DEVICE_ICONS: Record<Device, string> = {
+  desktop: "i-hugeicons-computer",
+  tablet: "i-hugeicons-tablet-01",
+  mobile: "i-hugeicons-smart-phone-01",
+};
 /** Frames that have come into view at least once. */
 const loaded = reactive<Record<string, boolean>>({});
 /** Frames grow to their page's full height (reported by the bridge), up to this. */
@@ -295,12 +302,13 @@ const frameStyle = computed(() => ({
       >
         <button
           type="button"
-          class="preview-board-label text-muted hover:text-highlighted absolute bottom-full left-0 flex items-baseline gap-2 whitespace-nowrap"
+          class="preview-board-label text-muted hover:text-highlighted absolute bottom-full left-0 flex items-center gap-[0.5em] whitespace-nowrap"
           :title="`Open ${f.label} on its own`"
           :data-testid="`board-label-${f.device}`"
           @dblclick="emit('open', f.device)"
           @click="active = f.device"
         >
+          <UIcon :name="DEVICE_ICONS[f.device]" class="size-[1.15em] shrink-0" aria-hidden="true" />
           <span class="text-highlighted font-medium">{{ f.label }}</span>
           <span class="tabular-nums">{{ f.width }} × {{ f.height }}</span>
         </button>

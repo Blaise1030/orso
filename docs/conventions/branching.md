@@ -7,7 +7,7 @@ The rules skills follow when they create a branch or open a PR in this repo. Lon
 - Start from: `main` for all work, hotfixes included.
 - Branch names: `feat/`, `fix/`, `ui/`, `ci/`, `hotfix/` + a short name, for people and agents. `content/*` branches are made by the orso app when editing `site/`; `release/next` is kept by the release workflow. Don't create either by hand.
 - PRs go into: `main`, for every kind of work. Never push to `main` directly.
-- Slices of a feature (`/ship`): one branch and one PR per slice, named `feat/<feature-slug>-<issue>-<short>` (`fix/` for a fix).
+- Slices of a feature (`/shipkit`): one branch and one PR per slice, named `feat/<feature-slug>-<issue>-<short>` (`fix/` for a fix).
   - Base it on `main` once its dependencies are merged.
   - If a dependency's PR is still open, branch from that PR's head and point the PR at that branch. When the dependency merges, retarget it to `main` (`gh pr edit <n> --base main`) and rebase.
   - A slice with two unmerged dependencies waits until one of them merges.

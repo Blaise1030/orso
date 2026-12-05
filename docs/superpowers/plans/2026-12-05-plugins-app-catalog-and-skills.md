@@ -89,7 +89,7 @@
   - Also skip entries whose `id` fails the regex, and entries whose `min_app_version` doesn't parse or is greater than `app_version` (`semver`).
   - Keep catalog order.
 
-- [ ] **Step 1: Write the failing unit tests** in `catalog.rs` (`#[cfg(test)]`). Use the committed test keypair in `services/plugins-api/test/fixtures/`. The tests verify against `test-public-key.txt`, and sign with `ed25519_dalek::SigningKey` built from a fixed seed made inside the test. Don't parse the PEM.
+- [x] **Step 1: Write the failing unit tests** in `catalog.rs` (`#[cfg(test)]`). Use the committed test keypair in `services/plugins-api/test/fixtures/`. The tests verify against `test-public-key.txt`, and sign with `ed25519_dalek::SigningKey` built from a fixed seed made inside the test. Don't parse the PEM.
   - `decode_public_key`: the placeholder → `None`; `""` → `None`; base64 of 31 bytes → `None`; the test public key → `Some`.
   - `compiled_public_key()` → `None`. This pins today's placeholder. Comment that this test changes when the real key lands.
   - `verify`:
@@ -111,10 +111,10 @@
     - `min_app_version: "1.2"` → skipped
     - `partner: null` → kept, with `partner` `None`
     - `{ "referral_url": null, "disclosure": "" }` → kept
-- [ ] **Step 2: Run `cargo test --lib plugins::`.** Expected: FAIL (module missing).
-- [ ] **Step 3: Implement the types and functions above.** Write `AGENTS.md` (short): what the module owns, the data locations from "Decisions", that the catalog body is verified as received bytes, and that the bundled catalog comes from `bundled-catalog.json`.
-- [ ] **Step 4: Run `cargo test --lib plugins:: && cargo clippy --all-targets --locked -- -D warnings`.** Expected: PASS. The `Cargo.lock` update comes from `cargo build`; never edit it by hand.
-- [ ] **Step 5: Commit.** Message: `feat(plugins): catalog types, signature check and entry filtering`
+- [x] **Step 2: Run `cargo test --lib plugins::`.** Expected: FAIL (module missing).
+- [x] **Step 3: Implement the types and functions above.** Write `AGENTS.md` (short): what the module owns, the data locations from "Decisions", that the catalog body is verified as received bytes, and that the bundled catalog comes from `bundled-catalog.json`.
+- [x] **Step 4: Run `cargo test --lib plugins:: && cargo clippy --all-targets --locked -- -D warnings`.** Expected: PASS. The `Cargo.lock` update comes from `cargo build`; never edit it by hand.
+- [x] **Step 5: Commit.** Message: `feat(plugins): catalog types, signature check and entry filtering`
 
 ---
 
@@ -152,7 +152,7 @@
   - Bundled entries: `parse_entries(include_str!("bundled-catalog.json"), app_version)`, with no signature check.
 - Produces, in `src/plugins/http.rs`: `pub async fn catalog(State(state): State<AppState>) -> Json<CatalogView>`.
 
-- [ ] **Step 1: Write the failing integration tests** in `tests/plugins/plugins.rs`. Follow `tests/github/github.rs`:
+- [x] **Step 1: Write the failing integration tests** in `tests/plugins/plugins.rs`. Follow `tests/github/github.rs`:
   - Inline `AppState::with_scaffold_install(Config { runtime_dir: tmp, plugins_catalog_url: Some(..), plugins_public_key: Some(test_pub_b64), no_auth: true, ..Default::default() }, false)`.
   - A local `call(...)` helper.
   - A fake catalog server: an axum `Router` on `127.0.0.1:0` serving `/v1/catalog` and `/v1/catalog.sig`. The test controls the bodies and status through shared state, and counts requests.
@@ -169,10 +169,10 @@
     3. Expect `source: "cache"`, `stale: true`, and the seeded entry (Review Focus 2).
   - `tampered_cache_is_ignored`: a cache whose body was edited after signing, and the server is down → `bundled`.
   - `fresh_cache_skips_network`: a cache `fetched_at` now → `cache`, `stale: false`, and 0 requests.
-- [ ] **Step 2: Run `cargo test --test plugins`.** Expected: FAIL (route missing).
-- [ ] **Step 3: Implement** `source.rs`, `http.rs`, the config and flags, the `AppState` field and the route.
-- [ ] **Step 4: Run `cargo test --test plugins && cargo test --lib plugins:: && cargo clippy --all-targets --locked -- -D warnings && cargo test --test architecture`.** Expected: PASS.
-- [ ] **Step 5: Commit.** Message: `feat(plugins): fetch, verify and cache the catalog with a bundled fallback`
+- [x] **Step 2: Run `cargo test --test plugins`.** Expected: FAIL (route missing).
+- [x] **Step 3: Implement** `source.rs`, `http.rs`, the config and flags, the `AppState` field and the route.
+- [x] **Step 4: Run `cargo test --test plugins && cargo test --lib plugins:: && cargo clippy --all-targets --locked -- -D warnings && cargo test --test architecture`.** Expected: PASS.
+- [x] **Step 5: Commit.** Message: `feat(plugins): fetch, verify and cache the catalog with a bundled fallback`
 
 ---
 
@@ -223,7 +223,7 @@
   - `uninstall`: `DELETE`, `Path((id, plugin))`, `Query` `{ removeSkill: Option<bool> }` (via `crate::http::query_or_badreq`) → `204`.
   - Every handler validates `plugin` with the id regex first, so a bad id → `BADREQ`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - **Unit tests in `install.rs`.** Build tarballs in memory with `tar::Builder` and `flate2`:
     - a valid tree (`SKILL.md`, `refs/a.md`) unpacks
     - a symlink entry → `Err`, and `dest` doesn't exist
@@ -244,10 +244,10 @@
     - `uninstall_remove_skill`: DELETE `?removeSkill=true` → 204, and the folder is gone.
     - `unknown_project_404`: GET `/api/projects/nope/plugins` → 404.
   - **Move `write_private`'s unit test to `src/fs.rs`,** and add a case for a non-`.json` target.
-- [ ] **Step 2: Run `cargo test --test plugins && cargo test --lib plugins::`.** Expected: the new cases FAIL.
-- [ ] **Step 3: Implement** the code above.
-- [ ] **Step 4: Run `cargo test --test plugins && cargo test --test github && cargo test --lib && cargo clippy --all-targets --locked -- -D warnings && cargo fmt --check`.** Expected: PASS.
-- [ ] **Step 5: Commit.** Message: `feat(plugins): install and remove plugin skills in a project`
+- [x] **Step 2: Run `cargo test --test plugins && cargo test --lib plugins::`.** Expected: the new cases FAIL.
+- [x] **Step 3: Implement** the code above.
+- [x] **Step 4: Run `cargo test --test plugins && cargo test --test github && cargo test --lib && cargo clippy --all-targets --locked -- -D warnings && cargo fmt --check`.** Expected: PASS.
+- [x] **Step 5: Commit.** Message: `feat(plugins): install and remove plugin skills in a project`
 
 ---
 
@@ -311,7 +311,7 @@
   - Installed records whose id isn't in the catalog get a plain row: the id, "No longer offered", and **Disconnect**.
   - Each card's `data-testid` is `plugin-card-<id>`.
 
-- [ ] **Step 1: Write the failing tests** (vitest, happy-dom). Follow the `createFakeDaemon` and `queryPlugin()` patterns in `modules/github/store.test.ts` and `settings/AppSettingsPage.test.ts`.
+- [x] **Step 1: Write the failing tests** (vitest, happy-dom). Follow the `createFakeDaemon` and `queryPlugin()` patterns in `modules/github/store.test.ts` and `settings/AppSettingsPage.test.ts`.
   - **`PluginCard.test.ts`:**
     - with a `referral_url` → "Partner" and the disclosure text are rendered
     - with `partner: null` → neither is rendered
@@ -333,10 +333,10 @@
     - disconnect, then "Remove files" → `uninstallPlugin(projectId, id, true)`
     - an installed record whose id isn't in the catalog → a row with the id, the label "No longer offered" and a Disconnect button (spec Errors: plugin removed from catalog)
   - **Router and tab tests:** `projectTabFromRoute("project-plugins") === "plugins"`, and `"plugins"` is in `DEFAULT_TAB_ORDER` before `"settings"`.
-- [ ] **Step 2: Run `pnpm -C web test -- modules/plugins`.** Expected: FAIL.
-- [ ] **Step 3: Implement** the code above. The copy must match the strings above exactly.
-- [ ] **Step 4: Run `pnpm -C web test && pnpm -C web build && pnpm -C web test src/architecture.test.ts`.** Expected: PASS.
-- [ ] **Step 5: Commit.** Message: `feat(plugins): Plugins tab with partner disclosure and skill connect`
+- [x] **Step 2: Run `pnpm -C web test -- modules/plugins`.** Expected: FAIL.
+- [x] **Step 3: Implement** the code above. The copy must match the strings above exactly.
+- [x] **Step 4: Run `pnpm -C web test && pnpm -C web build && pnpm -C web test src/architecture.test.ts`.** Expected: PASS.
+- [x] **Step 5: Commit.** Message: `feat(plugins): Plugins tab with partner disclosure and skill connect`
 
 ---
 
@@ -350,15 +350,15 @@
 **Interfaces:**
 - Consumes: the Task 4 test ids (`workspace-tab-plugins` is assumed to follow the existing `workspace-tab-<id>` pattern; check `ProjectRail.vue`) and `plugin-card-resend`.
 
-- [ ] **Step 1: Write the spec.**
+- [x] **Step 1: Write the spec.**
   1. Start the stub and pass its env to the orso fixture. If the fixture can't take env per test, add a `plugins` option to the fixture following `github`'s pattern.
   2. Open `/p/<projectId>`, then click the Plugins tab.
   3. Expect `plugin-card-resend` to be visible with the text "Partner".
   4. Click Connect, then the dialog's Connect.
   5. Expect "Connected — applies to new chats".
   6. Expect the file `<projectDir>/.agents/skills/resend/SKILL.md` to exist (read it with `fs`).
-- [ ] **Step 2: Run `just e2e` (or `pnpm -C e2e test -- specs/plugins`).** Expected: PASS. E2E isn't a must-pass check in `verification.md`. If the environment can't run Playwright, say so in the report with the error, and don't weaken the spec.
-- [ ] **Step 3: Commit.** Message: `test(e2e): connect a partner plugin from the Plugins tab`
+- [x] **Step 2: Run `just e2e` (or `pnpm -C e2e test -- specs/plugins`).** Expected: PASS. E2E isn't a must-pass check in `verification.md`. If the environment can't run Playwright, say so in the report with the error, and don't weaken the spec.
+- [x] **Step 3: Commit.** Message: `test(e2e): connect a partner plugin from the Plugins tab`
 
 ---
 

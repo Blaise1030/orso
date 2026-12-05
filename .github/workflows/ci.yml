@@ -2,6 +2,10 @@ name: CI
 
 # Every push and pull request checks the daemon, the web app, the template and the
 # orso-astro package, then runs the Playwright smoke e2e against a real daemon.
+# The `changes` job skips jobs whose folders a change does not touch, and inside the daemon,
+# web and e2e jobs picks only the affected modules' tests (.github/scripts/ci-select.mjs).
+# Skipped jobs count as passed for required checks. A change to this file, or a manual run,
+# runs every job and every test.
 on:
   push:
     branches: [main]
@@ -19,8 +23,89 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  changes:
+    name: Detect changed folders
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      daemon: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.daemon == 'true' }}
+      desktop: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.desktop == 'true' }}
+      e2e: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.e2e == 'true' }}
+      web: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.web == 'true' }}
+      template: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.template == 'true' }}
+      package: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.package == 'true' }}
+      plugins-api: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.plugins-api == 'true' }}
+      # Which tests to run inside the jobs above (.github/scripts/ci-select.mjs).
+      rust_all: ${{ steps.select.outputs.rust_all }}
+      rust_lib_filters: ${{ steps.select.outputs.rust_lib_filters }}
+      rust_test_targets: ${{ steps.select.outputs.rust_test_targets }}
+      web_all: ${{ steps.select.outputs.web_all }}
+      web_related: ${{ steps.select.outputs.web_related }}
+      e2e_all: ${{ steps.select.outputs.e2e_all }}
+      e2e_specs: ${{ steps.select.outputs.e2e_specs }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The selection diffs the change against its base, so it needs the history.
+          fetch-depth: 0
+      - name: Test the test selection
+        run: node --test .github/scripts/ci-select.test.mjs
+      # A change inside one module runs that module's tests, plus the tests of every module
+      # that imports it. Shared code, a manual run, or a change to CI itself runs everything.
+      - name: Select tests
+        id: select
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || 'ALL' }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: node .github/scripts/ci-select.mjs "$BASE" "$HEAD"
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            workflow: &workflow
+              - .github/workflows/ci.yml
+            # Everything the daemon compiles, embeds or reads in its tests: web/dist is embedded,
+            # the tests copy templates/astro-starter and run packages/astro, and include_str!
+            # pulls in schemas/, docs/branch-protection.md and the plugins-api test key.
+            daemon: &daemon
+              - *workflow
+              - src/**
+              - tests/**
+              - build.rs
+              - Cargo.toml
+              - Cargo.lock
+              - agent-runtime.lock.json
+              - schemas/**
+              - docs/branch-protection.md
+              - services/plugins-api/test/fixtures/**
+              - web/**
+              - packages/astro/**
+              - templates/astro-starter/**
+            desktop:
+              - *daemon
+              - src-tauri/**
+            e2e:
+              - *daemon
+              - e2e/**
+            web:
+              - *workflow
+              - web/**
+            template:
+              - *workflow
+              - templates/astro-starter/**
+            package:
+              - *workflow
+              - packages/astro/**
+            plugins-api:
+              - *workflow
+              - services/plugins-api/**
+
   daemon:
     name: Daemon (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.daemon == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -57,13 +142,31 @@ jobs:
         run: npm --prefix packages/astro ci
       - name: Install template deps
         run: npm --prefix templates/astro-starter ci
-      - name: Test
+      - name: Test (all)
+        if: needs.changes.outputs.rust_all == 'true'
         run: cargo test --locked
+      # Unit tests filtered to the affected modules, then their integration test targets plus
+      # the shared ones (architecture, health, static, ...).
+      - name: Test (affected modules)
+        if: needs.changes.outputs.rust_all != 'true'
+        env:
+          LIB_FILTERS: ${{ needs.changes.outputs.rust_lib_filters }}
+          TEST_TARGETS: ${{ needs.changes.outputs.rust_test_targets }}
+        run: |
+          if [ -n "$LIB_FILTERS" ]; then
+            # shellcheck disable=SC2086 # word splitting is intended: one filter per module
+            cargo test --locked --lib -- $LIB_FILTERS
+          fi
+          args=()
+          for t in $TEST_TARGETS; do args+=(--test "$t"); done
+          cargo test --locked "${args[@]}"
 
   # The desktop app (src-tauri): bundles orso.app with the release daemon as its sidecar, then
   # lints the shell. Unsigned and not published: CI only proves it still builds.
   desktop:
     name: Desktop (macOS)
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -101,6 +204,8 @@ jobs:
   # through a real Astro dev server's `orso()` integration. Other ignored tests stay out.
   real-astro:
     name: Real Astro (scaffold + content save)
+    needs: changes
+    if: needs.changes.outputs.daemon == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -129,6 +234,8 @@ jobs:
 
   web:
     name: Web
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -143,10 +250,23 @@ jobs:
       - run: pnpm -C web install --frozen-lockfile
       # vue-tsc type check, Vite build and the PWA check.
       - run: pnpm -C web build
-      - run: pnpm -C web test
+      - name: Test (all)
+        if: needs.changes.outputs.web_all == 'true'
+        run: pnpm -C web test
+      # Vitest follows the import graph from the changed files to the tests that use them.
+      # The architecture test reads files from disk rather than importing them, so it always runs.
+      - name: Test (affected)
+        if: needs.changes.outputs.web_all != 'true'
+        env:
+          RELATED: ${{ needs.changes.outputs.web_related }}
+        run: |
+          # shellcheck disable=SC2086 # word splitting is intended: one path per changed file
+          pnpm -C web exec vitest related --run --passWithNoTests src/architecture.test.ts $RELATED
 
   template:
     name: Template (astro-starter)
+    needs: changes
+    if: needs.changes.outputs.template == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -164,6 +284,8 @@ jobs:
 
   package:
     name: orso-astro package
+    needs: changes
+    if: needs.changes.outputs.package == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -180,6 +302,8 @@ jobs:
 
   plugins-api:
     name: plugins-api worker
+    needs: changes
+    if: needs.changes.outputs.plugins-api == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -210,6 +334,8 @@ jobs:
 
   e2e:
     name: e2e
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -231,7 +357,17 @@ jobs:
       - run: pnpm -C e2e install --frozen-lockfile
       - run: pnpm -C e2e exec playwright install --with-deps chromium
       - run: pnpm -C e2e test
-      - run: pnpm -C e2e e2e
+      - name: e2e (all)
+        if: needs.changes.outputs.e2e_all == 'true'
+        run: pnpm -C e2e e2e
+      # The smoke spec plus the spec folders of the affected modules.
+      - name: e2e (affected modules)
+        if: needs.changes.outputs.e2e_all != 'true'
+        env:
+          SPECS: ${{ needs.changes.outputs.e2e_specs }}
+        run: |
+          # shellcheck disable=SC2086 # word splitting is intended: one path per spec folder
+          pnpm -C e2e e2e $SPECS
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
