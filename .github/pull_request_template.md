@@ -22,7 +22,14 @@ Open as a draft until verification passes; mark ready for review after.
 
 ## Evidence
 
-<!-- Screenshots or a video for UI changes; logs or output for daemon changes. -->
+<!--
+UI changes (web/, src-tauri/ windows, packages/astro/ overlays): embed a demo recorded with `/demokit <what to show>`
+(cursor, clicks, zooms, captions) inline here, plus screenshots of any states the video doesn't reach (empty, error, loading).
+Agents: reference the file in this section, e.g. `![demo](./docs/demos/145-readonly.mp4)`, and pass it with
+`gh pr create --attach` or `gh pr edit --attach` (gh 2.105+). gh uploads it and rewrites the reference to the hosted
+asset, so the video plays inline. Don't commit the video. Paste a link only if the upload fails, and say why.
+Daemon changes: logs or command output. Write "none" only if nothing user-visible changed.
+-->
 
 ## Risk and rollback
 
