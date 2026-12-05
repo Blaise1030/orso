@@ -30,7 +30,7 @@ SPEC🧑 → PLAN🧑 → [BUILD → REVIEW ↺]🧑merge × slices (parallel) �
 | Tests and end-to-end location | [testing.md](testing.md), `e2e/AGENTS.md`. Specs go in `e2e/specs/<module>/` |
 | Area conventions | the nearest `AGENTS.md`, plus [architecture.md](architecture.md) before adding a file or module |
 | Owners and shared seams | [ownership.md](ownership.md). In a PR, a shared seam is flagged as `Platform review needed: <files>` |
-| Fresh-eyes review | `elephant-goldfish-review` (`.claude/skills/`): reviewers with no context read the spec, the plan and each PR before its gate |
+| Fresh-eyes review | `elephant-goldfish-review` (`.claude/skills/`): reviewers with no context read the spec, the plan, each slice's tests and each PR before its gate |
 | Code review | root `REVIEW.md`, via `/code-review` |
 | Security | `SECURITY.md`, via `security-review` |
 | Release checklist | [Release](#release) below |

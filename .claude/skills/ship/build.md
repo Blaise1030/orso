@@ -15,6 +15,7 @@
    3. The end-to-end test passes last.
 6. When something breaks, follow **When something breaks** below rather than guessing.
 7. Make small commits in the project's commit format.
+8. **Before handing over to review.md,** run `elephant-goldfish-review` on the slice's tests (`test_critic`). Give it the acceptance criteria and the changed test files only, never the production code or your reasoning. Fix every criterion with no test and every test that couldn't fail, through the cycle below: the test must fail first.
 
 ## The rule
 

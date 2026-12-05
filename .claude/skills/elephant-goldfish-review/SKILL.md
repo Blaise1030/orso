@@ -19,17 +19,19 @@ Each persona is a file in [personas/](personas/). Pick by what's being reviewed:
 | Idea or rough concept, before a spec exists | `zoom_out`, `inventive_catalyst` | `BRAINSTORM` |
 | Spec | `comprehension`, `zoom_out` | `REVIEW` |
 | Slice plan or design doc | `zoom_out`, `design_critic` | `REVIEW` |
-| PR (its description and diff) | `comprehension`, `design_critic` | `REVIEW` |
+| A change's tests, before the PR | `test_critic` | `REVIEW` |
+| PR (its description and diff) | `comprehension`, `design_critic`, `test_critic` | `REVIEW` |
 
 - `comprehension`: a new team member with no project knowledge. Flags undefined terms and parts that don't connect.
 - `zoom_out`: the simplest solution to the root problem. Flags over-building, YAGNI and missed reuse (with `zoom-out-standard.md`).
 - `design_critic`: a sceptical senior engineer. Flags risks, scale, cost and missing failure handling.
 - `inventive_catalyst`: finds the contradiction behind a trade-off and a way out of it instead of a compromise.
+- `test_critic`: a sceptical tester. Gets the acceptance criteria, the test files and the testing standard, never the production code. Flags criteria with no test and tests that would still pass with the behaviour broken.
 
 ## Run it
 
 1. **Spawn one fresh read-only subagent per persona** (Claude Code: `Agent`, `subagent_type: "Explore"`, which can't edit files), in parallel. Give each one only:
-   - the path to the artifact (spec, plan, or `gh pr diff <n>` saved to a file plus the PR body),
+   - the path to the artifact (spec, plan, or `gh pr diff <n>` saved to a file plus the PR body; for `test_critic`, the acceptance criteria and the changed test files),
    - the path to its persona file, and the mode,
    - the project rules the artifact must follow, as paths (for example `docs/conventions/architecture.md` for a plan).
 

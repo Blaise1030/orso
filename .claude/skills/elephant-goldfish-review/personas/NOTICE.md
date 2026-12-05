@@ -7,3 +7,5 @@ personas, licensed under the Apache License 2.0 (`LICENSE`). They were copied fr
 
 Changed here: `zoom_out.md` points to `zoom-out-standard.md` in this folder instead of
 `resources/document_standards/`.
+
+`test_critic.md` was written for this repo (not part of Google's bundle), in the same format.
