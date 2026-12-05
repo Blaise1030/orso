@@ -718,7 +718,8 @@ async fn descriptor_resolves_component_ref() {
             "pattern": "*.md",
             "kind": "markdown",
             "fields": [
-              { "name": "seo", "component": "seo", "label": "Meta" }
+              { "name": "seo", "component": "seo", "label": "Meta" },
+              { "name": "lockedSeo", "component": "seo", "readonly": true }
             ]
           }]
         }"#,
@@ -730,6 +731,12 @@ async fn descriptor_resolves_component_ref() {
     assert_eq!(seo["properties"]["title"]["type"], "string");
     assert_eq!(seo["properties"]["description"]["type"], "string");
     assert_eq!(seo["label"], "Meta");
+    assert_eq!(seo.get("readonly"), None);
+    // `readonly` where the component is used applies to it, as on any other field.
+    assert_eq!(
+        collections[0].fields["properties"]["lockedSeo"]["readonly"],
+        true
+    );
 }
 
 #[tokio::test]

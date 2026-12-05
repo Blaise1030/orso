@@ -275,7 +275,7 @@
         "description": { "type": "string", "description": "Help text stored with the field." },
         "required": { "type": "boolean", "description": "Whether the entry form requires a value. Defaults to true." },
         "hidden": { "type": "boolean", "description": "Omit this field from the entry form." },
-        "readonly": { "type": "boolean", "description": "Show this field read-only in the entry form." },
+        "readonly": { "type": "boolean", "description": "Show this field read-only in the entry form, along with every field inside it. A save that changes it is refused." },
         "pattern": { "type": "string", "description": "Validation pattern stored with the field." },
         "values": {
           "type": "array",

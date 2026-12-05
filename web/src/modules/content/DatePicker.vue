@@ -14,6 +14,8 @@ const props = defineProps<{
   placeholder?: string;
   /** Offers Clear, which emits `undefined`. */
   clearable?: boolean;
+  /** A read-only field shows its date but does not open the calendar. */
+  disabled?: boolean;
   id?: string;
 }>();
 const emit = defineEmits<{ "update:modelValue": [value: string | undefined] }>();
@@ -49,6 +51,7 @@ function clear() {
     <UButton
       v-bind="$attrs"
       :id="id"
+      :disabled="disabled"
       color="neutral"
       variant="outline"
       block

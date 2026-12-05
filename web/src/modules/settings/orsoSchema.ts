@@ -40,7 +40,7 @@ export const fieldSchema: z.ZodType<OrsoField> = z.lazy(() =>
     description: z.string().optional().meta(meta({ description: "Help text stored with the field.", examples: ["Shown under the field"] })),
     required: z.boolean().optional().meta(meta({ help: "Editors must fill it in.", description: "Whether the entry form requires a value. Defaults to true.", default: true })),
     hidden: z.boolean().optional().meta(meta({ help: "Hide it from editors.", description: "Omit this field from the entry form.", default: false })),
-    readonly: z.boolean().optional().meta(meta({ title: "Read-only", help: "Editors can see it but not change it.", description: "Show this field read-only in the entry form.", default: false })),
+    readonly: z.boolean().optional().meta(meta({ title: "Read-only", help: "Editors can see it but not change it.", description: "Show this field read-only in the entry form, along with every field inside it. A save that changes it is refused.", default: false })),
     pattern: z.string().optional().meta(meta({ description: "Validation pattern stored with the field.", examples: ["^[a-z0-9-]+$"] })),
     values: z.array(z.unknown()).optional().meta(meta({ help: "Choices for enum and select fields.", description: "Allowed values for enum/select fields." })),
     collection: z.string().optional().meta(meta({ help: "Collection to pick entries from.", description: "For reference fields, the collection entry ids are picked from.", examples: ["authors"] })),

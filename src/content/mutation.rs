@@ -649,6 +649,22 @@ pub async fn save_entry(state: &AppState, request: SaveEntry) -> Result<SavedEnt
         source.clone(),
         String::new(),
     );
+    // A save that changes a read-only field from its value in the file on disk is refused.
+    if let Some(old) = &old {
+        let before = c.parse_source(
+            c.name.clone(),
+            String::new(),
+            String::new(),
+            old.clone(),
+            String::new(),
+        );
+        let schema = if c.list {
+            json!({ "type": "array", "items": c.fields })
+        } else {
+            c.fields.clone()
+        };
+        super::validate::check_readonly(&schema, &before.fields, &saved.fields)?;
+    }
     super::lifecycle::check_references(&root, &c, &id, &saved.fields).await?;
 
     // Re-verify immediately before mutating: the endpoint ran outside git's view.

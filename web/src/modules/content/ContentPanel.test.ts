@@ -238,6 +238,19 @@ it("opens a singleton's entry and returns to the collection index", async () => 
  expect(w.vm.$route.path).toBe("/p/p/content");
  w.unmount();
 });
+it("offers Remove on a list collection's items only after the last one holding a read-only value", async () => {
+ const fields = { type: "object", required: true, properties: { id: { type: "string", required: true, readonly: true }, name: { type: "string", required: true } } };
+ const team = { collection: "team", id: "team", path: "src/content/team.json", kind: "json", source: "[]", fields: [{ id: "", name: "a" }, { id: "x", name: "b" }, { id: "", name: "c" }], branch: "main", hash: "h1" };
+ const w = await setup({
+  listContentCollections: async () => [{ name: "team", kind: "json", singleton: "team", list: true, fields, editable: true, reason: null }],
+  listContentEntries: async () => [team],
+  contentEntry: async () => team,
+ }, "/p/p/content/team"); await flushPromises();
+ expect(w.find('[data-testid="content-list"]').exists()).toBe(true);
+ // The daemon matches items by position, so removing item 0 would move item 1's id.
+ expect(w.findAll('[data-testid^="content-list-remove-"]').map(b => b.attributes("data-testid"))).toEqual(["content-list-remove-2"]);
+ w.unmount();
+});
 function deferred<T>() {
  let resolve!: (value: T) => void;
  const promise = new Promise<T>(done => { resolve = done; });
