@@ -11,6 +11,23 @@ const PINNED_PACKAGE_RE =
 const FILE_RE = /^[A-Za-z0-9._-]+\.tar\.gz$/;
 const SEMVER_RE = /^\d+\.\d+\.\d+$/;
 const ENV_NAME_RE = /^[A-Z][A-Z0-9_]*$/;
+const ENTRY_KEYS = [
+  "id", "name", "category", "summary", "when_to_suggest", "logo", "partner", "skill", "mcp", "min_app_version",
+];
+const PARTNER_KEYS = ["referral_url", "disclosure"];
+const TEXT_FIELDS = ["name", "summary", "when_to_suggest"] as const;
+
+function isNonEmptyString(value: unknown): boolean {
+  return typeof value === "string" && value.trim() !== "";
+}
+
+// catalog.ts is type-stripped, not type-checked, when the build runs, so a typo such as
+// `referal_url` would otherwise drop silently out of the signed catalog.
+function unknownKeys(value: object, allowed: string[], where: string): string[] {
+  return Object.keys(value)
+    .filter((k) => !allowed.includes(k))
+    .map((k) => `unknown ${where} key "${k}"`);
+}
 
 function isHttps(value: unknown): boolean {
   if (typeof value !== "string") return false;
@@ -22,9 +39,13 @@ function isHttps(value: unknown): boolean {
 }
 
 function validateEnv(env: EnvVar[] | undefined): string[] {
-  return (env ?? [])
-    .filter((v) => !ENV_NAME_RE.test(v.name))
-    .map((v) => `env name "${v.name}" must match ${ENV_NAME_RE}`);
+  const errors: string[] = [];
+  for (const v of env ?? []) {
+    if (!ENV_NAME_RE.test(v.name)) errors.push(`env name "${v.name}" must match ${ENV_NAME_RE}`);
+    if (!isNonEmptyString(v.label)) errors.push(`env "${v.name}" needs a non-empty label`);
+    if (typeof v.secret !== "boolean") errors.push(`env "${v.name}" secret must be true or false`);
+  }
+  return errors;
 }
 
 function validateEntry(entry: SourceEntry, skillsDir: string): string[] {
@@ -33,6 +54,14 @@ function validateEntry(entry: SourceEntry, skillsDir: string): string[] {
   if (!ID_RE.test(entry.id)) {
     // The id is joined into a filesystem path below, so stop here.
     return [`id "${entry.id}" must match ${ID_RE}`];
+  }
+  errors.push(...unknownKeys(entry, ENTRY_KEYS, "entry"));
+  for (const field of TEXT_FIELDS) {
+    if (!isNonEmptyString(entry[field])) errors.push(`${field} must be a non-empty string`);
+  }
+  // A remote logo URL would let a partner see who opens the Plugins page.
+  if (typeof entry.logo !== "string" || !entry.logo.startsWith("data:image/")) {
+    errors.push("logo must be a data:image/ URI, not a URL");
   }
   if (!CATEGORIES.includes(entry.category)) {
     errors.push(`category "${entry.category}" must be one of ${CATEGORIES.join(", ")}`);
@@ -59,6 +88,7 @@ function validateEntry(entry: SourceEntry, skillsDir: string): string[] {
   }
 
   const partner = entry.partner;
+  if (partner) errors.push(...unknownKeys(partner, PARTNER_KEYS, "partner"));
   if (partner?.referral_url != null) {
     if (!isHttps(partner.referral_url)) errors.push("partner referral_url must be https");
     if (!partner.disclosure?.trim()) errors.push("partner referral_url requires a disclosure");

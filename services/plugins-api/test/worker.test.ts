@@ -13,7 +13,10 @@ test("GET /v1/catalog serves the signed bytes verbatim", async () => {
   expect(res.status).toBe(200);
   expect(res.headers.get("content-type")).toMatch(/^application\/json/);
   expect(res.headers.get("cache-control")).toBe("public, max-age=3600");
-  expect(await res.text()).toBe(inject("catalogJson"));
+  const body = await res.text();
+  expect(body).toBe(inject("catalogJson"));
+  // The fixture build, served through vitest.config.ts's alias, not a stale src/generated/.
+  expect(JSON.parse(body).entries.map((e: { id: string }) => e.id)).toEqual(["resend"]);
 });
 
 test("GET /v1/catalog.sig verifies against the catalog", async () => {

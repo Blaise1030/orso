@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import type { SourceEntry } from "../src/catalog-types.ts";
+import type { EnvVar, SourceEntry } from "../src/catalog-types.ts";
 import { validateCatalog } from "./validate.ts";
 
 const skillsDir = join(dirname(fileURLToPath(import.meta.url)), "../test/fixtures/skills");
@@ -20,7 +20,7 @@ function valid(): SourceEntry {
     category: "email",
     summary: "Send transactional email.",
     when_to_suggest: "The site needs a contact form.",
-    logo: "resend.svg",
+    logo: "data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27/%3E",
     partner: { referral_url: "https://resend.com/?ref=orso", disclosure: "Orso earns a referral fee." },
     skill: { file: "skill-1.0.0.tar.gz", sha256: sha },
     mcp: {
@@ -171,4 +171,47 @@ test("env names must be upper snake case", () => {
     e.mcp = { transport: "stdio", package: "resend-mcp@1.4.2", env: [{ name: "resend_key", label: "Key", secret: true }] };
   });
   assert.ok(errs.some((m) => m.includes('env name "resend_key"')));
+});
+
+test("name, summary and when_to_suggest must be non-empty strings", () => {
+  for (const field of ["name", "summary", "when_to_suggest"] as const) {
+    for (const bad of ["", "   ", undefined, 3]) {
+      const errs = errorsFor((e) => ((e as Record<string, unknown>)[field] = bad));
+      assert.ok(errs.some((m) => m.includes(`${field} must be a non-empty string`)), `${field}=${String(bad)}`);
+    }
+  }
+});
+
+test("env entries need a non-empty label and a boolean secret", () => {
+  const noLabel = errorsFor((e) => {
+    e.mcp = { transport: "stdio", package: "resend-mcp@1.4.2", env: [{ name: "RESEND_KEY", label: " ", secret: true }] };
+  });
+  assert.ok(noLabel.some((m) => m.includes('env "RESEND_KEY" needs a non-empty label')));
+  const badSecret = errorsFor((e) => {
+    e.mcp = {
+      transport: "stdio",
+      package: "resend-mcp@1.4.2",
+      env: [{ name: "RESEND_KEY", label: "Key", secret: "yes" } as unknown as EnvVar],
+    };
+  });
+  assert.ok(badSecret.some((m) => m.includes('env "RESEND_KEY" secret must be true or false')));
+});
+
+test("unknown entry keys are rejected", () => {
+  const errs = errorsFor((e) => ((e as Record<string, unknown>).min_app_verison = "1.2.3"));
+  assert.ok(errs.some((m) => m.includes('unknown entry key "min_app_verison"')));
+});
+
+test("unknown partner keys are rejected, so a referral_url typo is not featured-only", () => {
+  const errs = errorsFor((e) => {
+    e.partner = { referal_url: "https://resend.com/?ref=orso", disclosure: "x" } as unknown as SourceEntry["partner"];
+  });
+  assert.ok(errs.some((m) => m.includes('unknown partner key "referal_url"')));
+});
+
+test("logo must be a data:image/ URI", () => {
+  for (const bad of ["https://resend.com/logo.svg", "resend.svg", ""]) {
+    const errs = errorsFor((e) => (e.logo = bad));
+    assert.ok(errs.some((m) => m.includes("logo must be a data:image/ URI")), bad);
+  }
 });

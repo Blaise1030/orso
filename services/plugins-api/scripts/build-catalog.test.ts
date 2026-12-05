@@ -1,12 +1,12 @@
 import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { buildDocument } from "./build-catalog.ts";
+import { buildDocument, originError } from "./build-catalog.ts";
 import { verifyBytes } from "./sign.ts";
 import { catalog as fixture } from "../test/fixtures/catalog.ts";
 
@@ -81,9 +81,35 @@ test("missing or non-https origin fails", () => {
   }
 });
 
-test("http://localhost origin is allowed", () => {
-  const r = run(fixtureArgs, { PLUGINS_API_ORIGIN: "http://localhost:8787" });
+test("http://localhost and http://127.0.0.1 origins are allowed", () => {
+  for (const origin of ["http://localhost:8787", "http://127.0.0.1:8787"]) {
+    const r = run(fixtureArgs, { PLUGINS_API_ORIGIN: origin });
+    assert.equal(r.status, 0, r.stderr);
+  }
+});
+
+test("an origin with a path, query or hash fails with a named error and writes nothing", () => {
+  const cases: [string, RegExp][] = [
+    ["https://x.workers.dev/api", /PLUGINS_API_ORIGIN must not have a path/],
+    ["https://x.workers.dev/?a=1", /PLUGINS_API_ORIGIN must not have a query string/],
+    ["https://x.workers.dev?", /PLUGINS_API_ORIGIN must not have a query string/],
+    ["https://x.workers.dev/#top", /PLUGINS_API_ORIGIN must not have a hash/],
+  ];
+  for (const [origin, message] of cases) {
+    const r = run(fixtureArgs, { PLUGINS_API_ORIGIN: origin });
+    assert.notEqual(r.status, 0, origin);
+    assert.match(r.stderr, message, origin);
+    assert.equal(existsSync(join(r.out, "generated")), false, origin);
+    assert.equal(existsSync(join(r.out, "src")), false, origin);
+  }
+});
+
+test("a trailing slash on the origin is accepted and not doubled", () => {
+  assert.equal(originError("https://p.example/"), null);
+  const r = run(fixtureArgs, { PLUGINS_API_ORIGIN: "https://p.example/" });
   assert.equal(r.status, 0, r.stderr);
+  const doc = JSON.parse(readFileSync(join(r.out, "generated/catalog.json"), "utf8"));
+  assert.equal(doc.entries[0].skill.url, "https://p.example/v1/skills/resend/skill-1.0.0.tar.gz");
 });
 
 test("a key that does not match the public key file is rejected", () => {
@@ -125,6 +151,24 @@ test("--check prints validation errors one per line", () => {
   assert.notEqual(r.status, 0);
   const lines = r.stderr.trim().split("\n");
   assert.ok(lines.length >= 2, r.stderr);
+});
+
+// npm scripts run the CLI by a relative path. If the entry-script check failed (as
+// `import.meta.main` does before Node 24.2) the CLI would do nothing and exit 0.
+test("the CLI runs when started by a relative path or a symlink", () => {
+  const dir = mkdtempSync(join(tmpdir(), "catalog-src-"));
+  writeFileSync(join(dir, "bad.ts"), `export const catalog = ${JSON.stringify([{ ...fixture[0], id: "Bad!" }])};\n`);
+  const link = join(dir, "cli-link.ts");
+  symlinkSync(cli, link);
+  for (const entry of ["scripts/build-catalog.ts", link]) {
+    const r = spawnSync(process.execPath, [entry, "--check", "--source", join(dir, "bad.ts")], {
+      cwd: root,
+      env: { PATH: process.env.PATH },
+      encoding: "utf8",
+    });
+    assert.notEqual(r.status, 0, entry);
+    assert.match(r.stderr, /Bad!/, entry);
+  }
 });
 
 test("buildDocument is compact and keeps generated_at", () => {

@@ -1,9 +1,10 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { TestProject } from "vitest/node";
+import { testBuildDir } from "./test-build-dir.ts";
 
 declare module "vitest" {
   export interface ProvidedContext {
@@ -41,11 +42,16 @@ export default function setup({ provide }: TestProject) {
     const r = build(out, source);
     if (r.status !== 0) throw new Error(`build-catalog failed: ${r.stderr}`);
   };
-  run(".", join(fixtures, "catalog.ts"));
+  // Never build into the package itself: generated/ and src/generated/ are what deploys.
+  rmSync(testBuildDir, { recursive: true, force: true });
+  run(testBuildDir, join(fixtures, "catalog.ts"));
   const emptyOut = mkdtempSync(join(tmpdir(), "empty-catalog-"));
   run(emptyOut, join(root, "src/catalog.ts"));
   provide("emptyCatalogJson", readFileSync(join(emptyOut, "generated/catalog.json"), "utf8"));
   provide("emptyCatalogSig", readFileSync(join(emptyOut, "generated/catalog.json.sig"), "utf8"));
-  provide("catalogJson", readFileSync(join(root, "generated/catalog.json"), "utf8"));
+  provide("catalogJson", readFileSync(join(testBuildDir, "generated/catalog.json"), "utf8"));
   provide("publicKey", readFileSync(join(fixtures, "test-public-key.txt"), "utf8").trim());
+  rmSync(emptyOut, { recursive: true, force: true });
+
+  return () => rmSync(testBuildDir, { recursive: true, force: true });
 }

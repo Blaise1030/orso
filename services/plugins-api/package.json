@@ -3,14 +3,15 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=24"
+    "node": ">=24.2"
   },
   "scripts": {
     "test": "node --test 'scripts/**/*.test.ts' && vitest run",
+    "typecheck": "tsc --noEmit",
     "check": "node scripts/build-catalog.ts --check",
     "build": "node scripts/build-catalog.ts",
     "keygen": "node scripts/keygen.ts",
-    "deploy": "wrangler deploy"
+    "deploy": "npm run build && wrangler deploy"
   },
   "devDependencies": {
     "@cloudflare/vitest-pool-workers": "^0.23.0",

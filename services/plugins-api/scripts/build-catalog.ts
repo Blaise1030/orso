@@ -1,13 +1,13 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import type { CatalogDocument, SourceEntry } from "../src/catalog-types.ts";
 import { publicKeyRawB64, signBytes } from "./sign.ts";
 import { validateCatalog } from "./validate.ts";
 
 export function buildDocument(entries: SourceEntry[], origin: string, generatedAt: string): string {
-  const base = origin.replace(/\/+$/, "");
+  const base = new URL(origin).origin;
   const doc: CatalogDocument = {
     schema: 1,
     generated_at: generatedAt,
@@ -24,10 +24,33 @@ function fail(message: string): never {
   process.exit(1);
 }
 
-function isAllowedOrigin(origin: string): boolean {
+const LOCAL_HOSTS = ["localhost", "127.0.0.1"];
+
+/** Returns why `origin` can't prefix the skill URLs, or null when it can. */
+export function originError(origin: string | undefined): string | null {
+  const name = "PLUGINS_API_ORIGIN";
+  if (!origin) return `${name} is not set`;
+  let u: URL;
   try {
-    const u = new URL(origin);
-    return u.protocol === "https:" || (u.protocol === "http:" && u.hostname === "localhost");
+    u = new URL(origin);
+  } catch {
+    return `${name} must be an https:// origin, got "${origin}"`;
+  }
+  const local = u.protocol === "http:" && LOCAL_HOSTS.includes(u.hostname);
+  if (u.protocol !== "https:" && !local) return `${name} must be an https:// origin, got "${origin}"`;
+  if (u.username || u.password) return `${name} must not contain credentials`;
+  if (u.pathname !== "/" && u.pathname !== "") return `${name} must not have a path, got "${u.pathname}"`;
+  if (u.search || origin.includes("?")) return `${name} must not have a query string`;
+  if (u.hash || origin.includes("#")) return `${name} must not have a hash`;
+  return null;
+}
+
+// `import.meta.main` is undefined before Node 24.2, so compare the entry script instead.
+function isEntryScript(): boolean {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try {
+    return realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url));
   } catch {
     return false;
   }
@@ -53,7 +76,8 @@ async function main() {
   const keyPem = process.env.PLUGINS_CATALOG_SIGNING_KEY;
   if (!keyPem) fail("PLUGINS_CATALOG_SIGNING_KEY is not set");
   const origin = process.env.PLUGINS_API_ORIGIN;
-  if (!origin || !isAllowedOrigin(origin)) fail("PLUGINS_API_ORIGIN must be an https:// origin");
+  const badOrigin = originError(origin);
+  if (badOrigin) fail(badOrigin);
 
   let actual: string;
   try {
@@ -80,4 +104,4 @@ async function main() {
   }
 }
 
-if (import.meta.main) await main();
+if (isEntryScript()) await main();
