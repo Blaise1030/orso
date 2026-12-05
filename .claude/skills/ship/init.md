@@ -1,6 +1,6 @@
 # INIT
 
-**Goal:** a project whose rules answer every question the other phases ask, so `/ship` never has to stop for a missing rule.
+**Goal:** a project whose rules answer every question `/ship` and `/implement` ask, so neither has to stop for a missing rule.
 **In:** a repo. New to `/ship`, partly set up, or with rules that went stale.
 **Out:** the project's SDLC conventions doc, from [templates/sdlc-conventions.md](templates/sdlc-conventions.md), plus any rule files it points to, in one draft PR.
 **Gate:** 🧑 confirm the configuration before anything is written. Merging the PR is the human's.
@@ -24,7 +24,7 @@ Stop and tell the human if any of these fail:
 
 ## 2. Audit
 
-Read-only. Find the SDLC conventions doc: the file the root agent instructions link as the SDLC, delivery or `/ship` rules. Then, for each rule in the table below, record one status:
+Read-only. Find the root agent instructions and the SDLC conventions doc: the file they link as the SDLC, delivery or `/ship` rules. Then, for each rule in the table below, record one status:
 
 - **set**: the SDLC doc names it and the file it points to exists and answers it.
 - **found**: the repo states it somewhere, but the SDLC doc doesn't point there (or there is no SDLC doc).
@@ -32,20 +32,24 @@ Read-only. Find the SDLC conventions doc: the file the root agent instructions l
 
 Also collect the facts the wizard needs for defaults: package scripts, task-runner targets, CI jobs, long-lived branches, recent branch names, the last 50 commit subjects, the last 20 merged PR titles and bodies, tracker labels, test folders and frameworks, existing docs folders, installed review and security skills.
 
-| # | Rule | Needed by | Where it's usually found |
-|---|---|---|---|
-| 1 | Tracker, and how to reach it | plan, build, review | agent instructions, issue templates, PR bodies |
-| 2 | Labels: ready, blocked, any lanes | plan, build, SKILL | tracker labels, existing docs |
-| 3 | Where specs, plans, demos, retros and the trial log live | spec, plan, review, retro | existing docs folders |
-| 4 | Integration: branch names, base, building on unmerged work, PR target | build, SKILL dispatch | branching docs, recent branches |
-| 5 | Commit and PR format, and how a PR links its tracker item | build, review | git docs, PR template, commit history |
-| 6 | Required checks, and known-flaky tests | build, review | verification docs, CI jobs, scripts |
-| 7 | Test levels and where tests live, end-to-end included | build, plan | testing docs, test folders |
-| 8 | Area conventions | spec, build | nested agent instructions, architecture docs |
-| 9 | Owners and shared seams | review | CODEOWNERS, ownership docs |
-| 10 | Code review rules | review | `REVIEW.md`, review skills |
-| 11 | Security rules | review, release | `SECURITY.md`, security skills |
-| 12 | Release checklist | release | release docs, release workflows |
+The rules, and where `/ship` and `/implement` expect to find them. A rule the repo already holds somewhere else keeps its place; the **default path** is only where a rule written fresh goes.
+
+| # | Rule | Default path | Read by | Where it's usually found |
+|---|---|---|---|---|
+| 0 | Root agent instructions: how to build and run the repo, and a link to the SDLC doc | `AGENTS.md` (`CLAUDE.md` a symlink to it) | every phase | the repo root |
+| — | **SDLC conventions doc:** one row per rule below, linking where it lives | `docs/conventions/ai-sdlc.md`, from [templates/sdlc-conventions.md](templates/sdlc-conventions.md) | every phase | linked from the root agent instructions |
+| 1 | Tracker, and how agents reach it | a row in the SDLC doc | plan, implement | agent instructions, issue templates, PR bodies |
+| 2 | Labels: ready, blocked, any lanes | a row in the SDLC doc | plan, implement, dispatch | tracker labels, existing docs |
+| 3 | Where artifacts live | `docs/specs/`, `docs/plans/`, `docs/demos/`, `docs/retros/`, and `docs/retros/trial-log.md` | spec, plan, implement, retro | existing docs folders |
+| 4 | Integration: branch names, base, building on unmerged work, PR target | `docs/conventions/branching.md` | implement, dispatch | branching docs, recent branches |
+| 5 | Commit and PR format, and how a PR links its tracker item | `docs/conventions/git.md`, `.github/pull_request_template.md` | implement | git docs, PR template, commit history |
+| 6 | Required checks, and known-flaky tests | `docs/conventions/verification.md` | implement | verification docs, CI jobs, scripts |
+| 7 | Test levels and where tests live, end-to-end included | `docs/conventions/testing.md` | plan, implement | testing docs, test folders |
+| 8 | Area conventions: layers, where new code goes | `docs/conventions/architecture.md`, plus an `AGENTS.md` in any folder with its own rules | spec, implement | nested agent instructions, architecture docs |
+| 9 | Owners and shared seams | `.github/CODEOWNERS`, `docs/conventions/ownership.md` | implement | CODEOWNERS, ownership docs |
+| 10 | Code review rules | `REVIEW.md` | implement | `REVIEW.md`, review skills |
+| 11 | Security rules | `SECURITY.md` | implement, release | `SECURITY.md`, security skills |
+| 12 | Release checklist | a Release section in the SDLC doc | release | release docs, release workflows |
 
 Show a scorecard: one row per rule with its status, the evidence (path and line) and the default the wizard will offer. If every rule is **set** and every link resolves, say so and stop. `report` ends here.
 
@@ -61,6 +65,7 @@ Go through the rules that aren't **set**, in table order. For each:
 
 | # | Ask | Defaults from |
 |---|---|---|
+| 0 | No root agent instructions: create `AGENTS.md` with the build and run commands found? Two copies (`AGENTS.md` and `CLAUDE.md`) that differ: which is current? | The scripts and README; `git log -1` on each |
 | 1 | Which tracker, which project or repo in it, and how agents reach it (CLI, API, MCP)? | The git remote, issue templates, links in recent PRs |
 | 2 | The label that marks an item ready for an agent, the one that marks it blocked, and any lane labels | Existing tracker labels |
 | 3 | A folder and file-name pattern for each of specs, plans, demos, retros, and the trial log file | Existing docs folders and their naming |
@@ -74,7 +79,7 @@ Go through the rules that aren't **set**, in table order. For each:
 | 11 | Which security rules and tool, and which changes always get a security review | `SECURITY.md`, installed security skills |
 | 12 | The release checklist: security audits, full regression, announcements and docs, and who merges and publishes | Release workflows, existing release docs |
 
-Only offer commands, paths and labels that exist. When the owner picks "Other", take their words as written.
+For a rule written fresh, offer its default path from the audit table first. Only offer commands, paths and labels that exist. When the owner picks "Other", take their words as written.
 
 Then show the whole configuration as one table (rule, choice, what gets written or linked) and ask: "Write these rules, or what should change?" Stop until they confirm.
 
@@ -83,7 +88,7 @@ Then show the whole configuration as one table (rule, choice, what gets written 
 Branch and commit in the project's format if rule 4 and 5 are now set. Otherwise use `docs/ship-init` and `docs: …`.
 
 1. **SDLC doc.** Fill [templates/sdlc-conventions.md](templates/sdlc-conventions.md): one row per rule, pointing at the file that holds it, or stating it inline when it's one line. If the doc exists, update only the rows that changed.
-2. **Rule files.** For each rule the owner chose to write fresh, add a short section or file where the project keeps conventions, holding exactly the confirmed answers.
+2. **Rule files.** For each rule the owner chose to write fresh, create it at its default path (or the path the owner picked), holding exactly the confirmed answers. Create the artifact folders from rule 3 with a `.gitkeep`, and the trial log with a one-line header.
 3. **Link it.** Make sure the root agent instructions link the SDLC doc, so the next `/ship` finds it.
 4. **Check.** Every link in the SDLC doc resolves, and every command it names exists.
 

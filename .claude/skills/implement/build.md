@@ -1,21 +1,21 @@
 # BUILD
 
-**Goal:** the slice working, with a test written first for every acceptance criterion.
-**In:** a ready slice with no open blockers. Its base and branch come from the project's integration rules.
-**Out:** commits on the slice's branch, with every acceptance criterion covered by a passing test.
+**Goal:** the work working, with a test written first for every acceptance criterion.
+**In:** one item (a tracker item, a `/ship` slice, or a confirmed task) with acceptance criteria and no open blockers. Its base and branch come from the project's integration rules.
+**Out:** commits on the item's branch, with every acceptance criterion covered by a passing test.
 **Gate:** none. Go straight to review.md.
 
-1. Read the slice's tracker item and the spec and plan sections it links to. If the acceptance criteria are missing or a blocker is still open, mark the item blocked and stop.
-2. Claim the item: remove the ready label and comment which branch you're working on.
+1. Read the item and any spec and plan sections it links to. If the acceptance criteria are missing or a blocker is still open, mark the item blocked and stop. (A task from chat gets its criteria confirmed first: see SKILL.md.)
+2. If it's a tracker item, claim it: remove the ready label and comment which branch you're working on.
 3. Work in an isolated workspace on the branch the project's integration rules give you.
 4. Read the conventions for every area you'll touch, including where tests live.
 5. Build test first, in this order:
-   1. Write the slice's end-to-end test and watch it fail.
+   1. Write the item's end-to-end test and watch it fail.
    2. For each acceptance criterion, run the cycle below.
    3. The end-to-end test passes last.
 6. When something breaks, follow **When something breaks** below rather than guessing.
 7. Make small commits in the project's commit format.
-8. **Before handing over to review.md,** run `elephant-goldfish-review` on the slice's tests (`test_critic`). Give it the acceptance criteria and the changed test files only, never the production code or your reasoning. Fix every criterion with no test and every test that couldn't fail, through the cycle below: the test must fail first.
+8. **Before handing over to review.md,** run `elephant-goldfish-review` on the item's tests (`test_critic`). Give it the acceptance criteria and the changed test files only, never the production code or your reasoning. Fix every criterion with no test and every test that couldn't fail, through the cycle below: the test must fail first.
 
 ## The rule
 
@@ -31,7 +31,7 @@ For each behaviour:
 4. **Watch it pass.** Run it again, with the tests around it. A test that still fails means fix the code, not the test.
 5. **Refactor.** Remove duplication, improve names, extract helpers. No new behaviour. Stay green.
 
-Run the narrowest tests while you iterate: the one test, then its file. Before moving on to REVIEW, run the tests the project's verification rules require before a PR. That is the project's suite for this slice, not necessarily every test: CI runs the rest. Report any failure by name, even one you didn't cause.
+Run the narrowest tests while you iterate: the one test, then its file. Before moving on to REVIEW, run the tests the project's verification rules require before a PR. That is the project's suite for this change, not necessarily every test: CI runs the rest. Report any failure by name, even one you didn't cause.
 
 ## When something breaks
 
@@ -63,6 +63,6 @@ Stop and go back to step 1 if you catch yourself trying "just one more fix", cha
 | "I already tested it by hand" | A manual check leaves no record and can't be re-run. Write the test |
 | "Deleting what I wrote wastes time" | That time is spent either way. Keeping code you can't trust is the waste |
 | "The demo is in 20 minutes" | One test per criterion takes minutes. A demo without tests is a claim, not evidence |
-| "The human said tests can come later" | If they waive tests, the slice isn't done. Say so in the item and the PR; don't call it done |
+| "The human said tests can come later" | If they waive tests, the work isn't done. Say so in the item and the PR; don't call it done |
 
 **Start over** if you notice any of these: code before its test, a new test that passed at once, a failure you can't explain, or "just this once".

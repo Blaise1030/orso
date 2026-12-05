@@ -16,12 +16,14 @@ One skill folder, with one plain file per phase. There are no sub-skills.
   SKILL.md      orchestrator: state, loop, gates, parallel dispatch
   spec.md       idea → approved spec
   plan.md       spec → approved slice plan → tracker items
-  build.md      one slice → working change, test-first
   init.md       repo → the project rules every phase reads (once)
-  review.md     change → evidence (checks, demo) → draft PR → review loop until clean
   release.md    merged work → release checks → release gate
   retro.md      finished feature → fixes to the process
   templates/    spec.md, plan.md, retro.md, slice-prompt.md, sdlc-conventions.md
+.claude/skills/implement/   one item → ready PR; /ship runs it per slice, and it works alone
+  SKILL.md      state, done, report
+  build.md      one item → working change, test-first (writing-good-tests.md)
+  review.md     change → evidence (checks, demo) → draft PR → review loop until clean
 ```
 
 The four copied slice skills and `slice-driven-development` are deleted. Their useful parts move into plan.md (what a slice is) and SKILL.md (dispatching and accepting slices).
@@ -49,7 +51,7 @@ The four copied slice skills and `slice-driven-development` are deleted. Their u
 
 ## Rules in SKILL.md (generic)
 
-- **Ready slice:** a slice is ready when its dependencies are available under the project's integration rules. `/ship` dispatches up to 3 at once, each to its own agent with an isolated workspace, running BUILD → REVIEW.
+- **Ready slice:** a slice is ready when its dependencies are available under the project's integration rules. `/ship` dispatches up to 3 at once, each to its own agent with an isolated workspace, running `/implement`.
 - **Accept a slice** only when it meets the definition of done. Send it back once; after a second failure, mark it blocked.
 - **Gates:** present the artifact, ask one question, end the turn.
 
@@ -77,3 +79,7 @@ The scenarios:
 
 1. ~~Keep validate.md separate, or fold it into build.md?~~ Folded into review.md as its first section, "Prove it" (2026-12-05): the review loop already re-ran its evidence step after every fix.
 2. The staged `landing/` deletion in this worktree: keep it as its own commit, or unstage it?
+
+## Changes after approval
+
+- 2026-12-05: BUILD and REVIEW moved into their own skill, `implement`, so one issue can go to a ready PR without the rest of `/ship`. `/ship` dispatches each slice to it; its Done list and Report line moved out of the slice prompt.

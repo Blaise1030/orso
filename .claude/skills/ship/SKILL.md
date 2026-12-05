@@ -5,10 +5,10 @@ description: Use when the user types /ship, or asks to take a feature from idea 
 
 # Ship
 
-Runs a feature from idea to release in six phases, one file each, after a one-time init.md that sets up the project's rules. A phase is read only when it runs.
+Runs a feature from idea to release. Each phase is one file, read only when it runs. Building and reviewing each slice is the `implement` skill (`/implement`), so it can also be used on its own. init.md sets up the project's rules once.
 
 ```
-SPEC🧑 → PLAN🧑 → [BUILD → REVIEW ↺]🧑merge × slices (parallel) → RELEASE🧑 → RETRO🧑
+SPEC🧑 → PLAN🧑 → [/implement: BUILD → REVIEW ↺]🧑merge × slices (parallel) → RELEASE🧑 → RETRO🧑
 ```
 
 ## Project rules
@@ -25,7 +25,8 @@ Read them from the project's SDLC conventions doc. In this repo that's `docs/con
 | `/ship` | Resume: works out the state (below), reports it in 3 lines, continues |
 | `/ship status` | Reports the state only |
 | `/ship init [report]` | Audits the project's rules and sets up the missing ones (init.md). `report` stops after the audit |
-| `/ship spec\|plan\|build <slice>\|review <PR>\|release\|retro` | Runs that phase only, then stops |
+| `/ship spec\|plan\|release\|retro` | Runs that phase only, then stops |
+| `/ship build <slice>`, `/ship review <PR>` | Same as `/implement build <slice>` and `/implement review <PR>` |
 
 ## State
 
@@ -39,7 +40,7 @@ Nothing is stored except the artifacts: the spec, the plan, tracker items and PR
 | Spec approved, no plan | plan.md |
 | Plan approved, slices have no tracker id | plan.md, "Track" section |
 | A slice is ready and not running | Dispatch (below) |
-| A slice PR is draft, red, or has unaddressed findings | review.md on it |
+| A slice PR is draft, red, or has unaddressed findings | `/implement review` on it |
 | Slice PRs ready, not merged | Merge gate |
 | Only blocked slices left | List the blockers, stop |
 | All slices merged | Close the parent. Ask whether to release now |
@@ -57,8 +58,8 @@ Next: <what /ship does on continue>
 
 1. **Ready:** every dependency is either merged or available in a form the project's integration rules allow building on.
 2. **The integration fields come from the project's rules:** the slice's branch name, base and PR target. Copy them into the slice prompt. If the rules don't say how to build on unmerged work, the slice waits and you ask the human. Don't invent a branch scheme.
-3. Run at most 3 slices at once. Each gets its own agent in an isolated workspace, briefed with [templates/slice-prompt.md](templates/slice-prompt.md), and runs BUILD → REVIEW.
-4. **Accept** a slice only when every definition-of-done item has evidence. If it's short, send it back once, naming the missing item. If it's short again, mark it blocked.
+3. Run at most 3 slices at once. Each gets its own agent in an isolated workspace, briefed with [templates/slice-prompt.md](templates/slice-prompt.md), and runs `/implement` on it.
+4. **Accept** a slice only when every item of `implement`'s **Done** list has evidence. If it's short, send it back once, naming the missing item. If it's short again, mark it blocked.
 5. Mark a `BLOCKED` report blocked in the tracker and carry on with the other slices.
 6. When nothing is ready or running, go to the merge gate.
 

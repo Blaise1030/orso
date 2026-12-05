@@ -3,22 +3,22 @@
 **Goal:** a PR with real evidence, green CI and no unaddressed findings, ready for a human to merge.
 **In:** a built branch.
 **Out:** a ready-for-review PR and a summary comment.
-**Gate:** 🧑 merge. When run alone, ask the human to merge. When run as a slice, report `DONE` to the orchestrator. Never merge it yourself.
+**Gate:** 🧑 merge. When run alone, ask the human to merge. When called by an orchestrator such as `/ship`, end with the Report line from SKILL.md instead. Never merge it yourself.
 
 ## Prove it
 
 Once, before the first pass:
 
 1. **Evidence before claims.** Never say a check passes unless you ran it in this phase and read its output.
-   - Run every check the project requires, plus this slice's end-to-end test, on the current commit.
+   - Run every check the project requires, plus this item's end-to-end test, on the current commit.
    - For each one: run the whole command, read the output and the exit code, count the failures. Then report what it showed: "34/34 pass", or the failures by name.
    - Output from before your last change doesn't count. Neither does a subagent's report that something passed: check it yourself.
    - Not "should pass", "looks fine" or "probably". If you didn't run it, say it wasn't run.
 2. If a check fails, go back to build.md for that failure. A test the project lists as known-flaky gets one rerun on its own first.
-3. **If the slice changes UI,** record a short demo of the flow with `record-product-video` and save it where the project keeps demos.
+3. **If the change touches UI,** record a short demo of the flow with `record-product-video` and save it where the project keeps demos.
 4. Open a **draft** PR against the target from the integration rules.
    - Write the title and body in the project's PR format, and fill every section of its template.
-   - Link the slice's tracker item.
+   - Link the tracker item, if there is one.
    - Under testing, put the commands and their real results. List anything you didn't run as not run.
 
 ## One pass

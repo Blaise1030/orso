@@ -7,6 +7,6 @@
 
 1. Run each item of the project's release checklist on the release candidate. Record the real result of each one, or "skipped: <reason>" when a tool is missing.
 2. **Security:** a high or critical finding marks the release blocked. Stop there.
-3. **Regression:** a failure becomes a tracker item with the ready label, so BUILD can fix it. Stop there.
+3. **Regression:** a failure becomes a tracker item with the ready label, so `/implement` can fix it. Stop there.
 4. **Announcements and docs:** make the changes the checklist names in one PR, using the demos from the merged slices.
 5. Post the report on the release (checks, results, the follow-up PR) and ask the human to merge. Stop.
