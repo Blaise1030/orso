@@ -1,0 +1,26 @@
+# Module — plugins
+
+Owns the partner-plugin catalog on the daemon side:
+
+- `catalog.rs`: the catalog wire types (mirroring `services/plugins-api/src/catalog-types.ts`), the ed25519 signature check, and entry filtering. Pure: no network, no disk.
+
+Data locations:
+
+- The Worker in `services/plugins-api/` builds and signs the catalog. The public key is `services/plugins-api/catalog-public-key.txt` (compiled in; a placeholder until the production key lands).
+- The catalog body is verified as the received bytes, before it is parsed.
+- The bundled fallback catalog comes from `bundled-catalog.json`.
+- Entries that are unknown (category, transport), malformed, have a bad `id`, or need a newer app are hidden, not errors.
+
+The web side is `web/src/modules/plugins/`, and the integration tests are in `tests/plugins/`.
+
+## Autonomous workflow
+1. Read this file, `mod.rs` and the file you're changing, plus its tests.
+2. State the change in one sentence; keep it inside this module. Use other modules only through their `pub` items, never their internals.
+3. Reproduce first (failing test or command), make the smallest fix, then verify.
+4. Never commit, push, or open a PR unless the user asked in this session. Leave unrelated/untracked files alone.
+
+## Verify
+```sh
+cargo test --lib plugins
+cargo test --test architecture
+```
