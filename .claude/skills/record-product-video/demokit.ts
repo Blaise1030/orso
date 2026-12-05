@@ -1,5 +1,5 @@
 /**
- * demo-kit — make a Playwright video read like a product demo: a visible cursor that glides
+ * demokit — make a Playwright video read like a product demo: a visible cursor that glides
  * between targets, a ripple on every click, smooth zoom/pan onto the part that matters, and an
  * optional caption pill. No dependencies beyond @playwright/test.
  *

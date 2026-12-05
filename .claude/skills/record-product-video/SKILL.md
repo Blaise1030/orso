@@ -6,7 +6,7 @@ description: Use when asked for a product demo video, walkthrough clip, feature 
 # Recording product demos
 
 ## Overview
-Script the demo in Playwright and record it with `recordVideo`. Headless Chromium draws no cursor and doesn't zoom, so `demo-kit.ts` (in this directory) draws them into the page: a cursor that glides between targets, a ripple on each click, CSS zoom/pan that stays sharp (the page is re-rendered, not upscaled), and caption pills. Then trim and encode with ffmpeg.
+Script the demo in Playwright and record it with `recordVideo`. Headless Chromium draws no cursor and doesn't zoom, so `demokit.ts` (in this directory) draws them into the page: a cursor that glides between targets, a ripple on each click, CSS zoom/pan that stays sharp (the page is re-rendered, not upscaled), and caption pills. Then trim and encode with ffmpeg.
 
 ## Look and feel: the wizard
 Cursor style, click effect, easing, zoom depth, caption style and typing speed all come from a theme. If the project has no `demo-theme.json` yet, or the user wants to change how demos look, run the designer and let them pick:
@@ -17,7 +17,7 @@ It goes step by step (Cursor → Clicks → Motion & zoom → Captions → Save)
 
 ## Setup
 ```ts
-import { Demo, loadTheme } from "<this skill dir>/demo-kit"; // needs overlay.js beside it
+import { Demo, loadTheme } from "<this skill dir>/demokit"; // needs overlay.js beside it
 const vp = { width: 1280, height: 720 };           // the size it will be shown at, not a big desktop
 const context = await browser.newContext({
   viewport: vp, deviceScaleFactor: 1, reducedMotion: "no-preference",

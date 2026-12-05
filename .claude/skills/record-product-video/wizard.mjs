@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Demo kit designer: a local wizard to style the demo overlay (cursor, clicks, zoom, captions)
- * with a live preview, saving the result as a theme file that demo-kit.ts loads.
+ * with a live preview, saving the result as a theme file that demokit.ts loads.
  *
  *   node wizard.mjs [theme-file]      # default: ./demo-theme.json (relative to where you run it)
  *   node wizard.mjs --no-open ...     # don't open a browser

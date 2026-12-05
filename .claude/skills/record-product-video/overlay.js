@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * The demo overlay, shared by demo-kit.ts (Playwright recordings) and wizard.html (live preview),
+ * The demo overlay, shared by demokit.ts (Playwright recordings) and wizard.html (live preview),
  * so the wizard shows exactly what a recording will look like.
  *
  * `installOverlay` is serialised and run inside the page (Playwright's page.evaluate, or eval in

@@ -143,7 +143,7 @@ const $ = (id) => document.getElementById(id);
 const get = (path) => path.split(".").reduce((o, k) => o[k], theme);
 const set = (path, v) => { const [a, b] = path.split("."); theme[a][b] = v; };
 
-// --- preview driver: the browser twin of demo-kit.ts's Demo -------------------------------------
+// --- preview driver: the browser twin of demokit.ts's Demo -------------------------------------
 
 class Cancelled extends Error {}
 
