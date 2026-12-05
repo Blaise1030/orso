@@ -12,12 +12,6 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
-    "diagnosing-superpowers": {
-      "computedHash": "dfe7cdf5d0f9410eb71febb08253d6b66508befab513616ae25e7e5094a6b645",
-      "skillPath": "skills/diagnosing-superpowers/SKILL.md",
-      "source": "obra/superpowers",
-      "sourceType": "github"
-    },
     "domain-modeling": {
       "computedHash": "b78689833404148c769077355e12dbe5ad996a158a1e21e58ddf169e439d9d8c",
       "skillPath": "skills/engineering/domain-modeling/SKILL.md",
