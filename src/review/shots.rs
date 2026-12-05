@@ -675,7 +675,12 @@ mod tests {
     fn areas_are_checked_and_rounded() {
         let with = |x: f64, y: f64, w: f64, h: f64| {
             let mut i = item(None, "x");
-            i.area = Some(AreaIn { x, y, width: w, height: h });
+            i.area = Some(AreaIn {
+                x,
+                y,
+                width: w,
+                height: h,
+            });
             validate(&req(ReviewEvent::Comment, "", vec![i]))
         };
         let ok = with(10.4, 2400.6, 200.0, 99.5).unwrap();
@@ -718,7 +723,10 @@ mod tests {
             }),
         }];
         let md = review_markdown("", &items, &[None]);
-        let line = md.lines().find(|l| l.starts_with("<!-- orso:pin ")).unwrap();
+        let line = md
+            .lines()
+            .find(|l| l.starts_with("<!-- orso:pin "))
+            .unwrap();
         assert!(line.ends_with(" -->"));
         let json = &line["<!-- orso:pin ".len()..line.len() - " -->".len()];
         // Nothing in the page path can end the comment early or open a tag.
