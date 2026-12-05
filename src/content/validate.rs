@@ -129,9 +129,12 @@ fn readonly_changes(
     }
     // Items are matched by position: an item can't be removed or moved while it holds a
     // read-only value, and items added at the end carry no earlier value.
-    if let (Some(items), Some(Value::Array(before)), Some(Value::Array(after))) =
-        (desc.get("items"), old, new)
-    {
+    if let (Some(items), Some(Value::Array(before))) = (desc.get("items"), old) {
+        // A list dropped or replaced by something else removes every item.
+        let after = match new {
+            Some(Value::Array(after)) => after.as_slice(),
+            _ => &[],
+        };
         for (index, a) in before.iter().enumerate() {
             path.push(index.to_string());
             match after.get(index) {
@@ -368,6 +371,24 @@ mod tests {
         assert!(check_readonly(&schema(), &before, &new).is_ok());
         before["links"][1] = json!({ "label": "b" });
         assert!(check_readonly(&schema(), &before, &new).is_ok());
+    }
+
+    #[test]
+    fn readonly_values_in_a_dropped_or_replaced_list_are_a_change() {
+        let mut new = two_links();
+        new.as_object_mut().unwrap().remove("links");
+        let err = check_readonly(&schema(), &two_links(), &new).unwrap_err();
+        assert_eq!(err.message, "links.0.url, links.1.url are read-only");
+        new["links"] = json!(null);
+        assert!(check_readonly(&schema(), &two_links(), &new).is_err());
+        new["links"] = json!("x");
+        assert!(check_readonly(&schema(), &two_links(), &new).is_err());
+        // A list with nothing read-only in it may still be dropped.
+        let mut empty = two_links();
+        empty["links"] = json!([{ "url": "", "label": "a" }]);
+        let mut gone = empty.clone();
+        gone.as_object_mut().unwrap().remove("links");
+        assert!(check_readonly(&schema(), &empty, &gone).is_ok());
     }
 
     fn blocks_schema() -> Value {

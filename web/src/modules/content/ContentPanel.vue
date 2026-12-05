@@ -39,6 +39,7 @@ import { mediaAssetPath } from "./media";
 import { useContentStore } from "./store";
 import { IMAGE_REGISTRY } from "./ImageDialog.vue";
 import { REFERENCE_ENTRIES } from "./references";
+import { canRemoveItem } from "./readonly";
 import { useAgentOutboxStore } from "@/modules/chat";
 import { askAgentToSetupToolkit } from "./agentRequests";
 // Tiptap and CodeMirror load with the first Markdown/MDX entry, not with the app shell.
@@ -627,7 +628,7 @@ function askAI(text: string) {
           <div v-else-if="listing" class="grid gap-4" data-testid="content-list">
             <div v-for="(item, index) in store.draftItems ?? []" :key="index" class="border-default rounded-md border p-3">
               <FrontmatterForm :descriptor="store.descriptor" :model-value="item" :errors="store.fieldErrors" @update:model-value="store.setItem(index, $event)" />
-              <UButton type="button" size="xs" color="neutral" variant="outline" label="Remove" @click="store.removeItem(index)" />
+              <UButton v-if="canRemoveItem(store.descriptor ?? undefined, store.draftItems ?? [], index)" type="button" size="xs" color="neutral" variant="outline" label="Remove" :data-testid="`content-list-remove-${index}`" @click="store.removeItem(index)" />
             </div>
             <UButton type="button" size="sm" color="neutral" variant="outline" label="Add entry" data-testid="content-list-add" @click="store.addItem()" />
           </div>

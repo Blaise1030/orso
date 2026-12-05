@@ -70,7 +70,7 @@ fields:
 
 The entry form shows the field greyed out, whatever its type. On an `object`, a list or a block, every field inside it is read-only too, and `readonly: true` works the same on a field that uses a component. If a save tries to change a read-only value anyway, orso refuses it with "date is read-only" (naming the field) and leaves the file as it was. The value can still be changed by editing the file directly.
 
-A read-only value can be set when an entry is created, or in a list item or block that is new. After that, a list item that holds a read-only value can't be removed or moved, and a block that holds one can't be switched to another type, because either would change it. Items and blocks whose read-only fields are empty can still be removed or switched.
+A read-only value can be set when an entry is created, or in a list item or block that is new. After that, a list item that holds a read-only value can't be removed or moved, and neither can an item above it, because the items below would shift up a place. A block that holds one can't be switched to another type. Items below the last one holding a read-only value, and blocks whose read-only fields are empty, can still be removed or switched.
 
 ## Icons and the create button
 

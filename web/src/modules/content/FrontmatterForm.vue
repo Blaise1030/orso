@@ -17,6 +17,7 @@ const DatePicker = defineAsyncComponent(() => import("./DatePicker.vue"));
 const CodeField = defineAsyncComponent(() => import("./CodeField.vue"));
 import ImageDialog, { ACCEPTED_IMAGES, IMAGE_REGISTRY, type PendingImage } from "./ImageDialog.vue";
 import { REFERENCE_ENTRIES } from "./references";
+import { canRemoveItem, holdsReadonly } from "./readonly";
 
 defineOptions({ name: "FrontmatterForm" });
 
@@ -172,21 +173,6 @@ const cardItems = computed(() => props.descriptor.items?.type === "object" || pr
 const addLabel = computed(() => (props.descriptor.items?.label ? `Add ${props.descriptor.items.label.toLowerCase()}` : "Add item"));
 const newId = () => set(crypto.randomUUID());
 const locked = computed(() => props.readonly || props.descriptor.readonly === true);
-/** Whether `value` holds a read-only value the daemon would refuse to drop (absent, null, "", [] and {} hold none). */
-function holdsReadonly(d: FieldDescriptor | undefined, value: unknown): boolean {
-  if (!d) return false;
-  if (d.readonly) {
-    if (value === undefined || value === null || value === "") return false;
-    return typeof value !== "object" || Object.keys(value).length > 0;
-  }
-  const record = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
-  if (Object.entries(d.properties ?? {}).some(([name, child]) => holdsReadonly(child, record[name]))) return true;
-  if (d.type === "union" && d.discriminator) {
-    const held = d.variants?.find(v => v.properties?.[d.discriminator!]?.values?.[0] === record[d.discriminator!]);
-    if (holdsReadonly(held, value)) return true;
-  }
-  return Array.isArray(value) && value.some(item => holdsReadonly(d.items, item));
-}
 /** Switching type drops the current block's fields, so a block holding a read-only value keeps its type. */
 const variantLocked = computed(() => locked.value || (variant.value !== null && holdsReadonly(variant.value, props.modelValue)));
 const title = computed(() => {
@@ -241,7 +227,7 @@ const placeholder = computed(() => (phrase.value ? `Enter ${phrase.value}` : "En
             <FrontmatterForm :descriptor="descriptor.items!" :model-value="item" :path="[...path, index]" :errors="errors" :readonly="locked" @update:model-value="setItem(index, $event)" />
           </div>
           <UButton
-            v-if="!locked && !holdsReadonly(descriptor.items, item)"
+            v-if="!locked && canRemoveItem(descriptor.items, listValue, index)"
             type="button"
             color="neutral"
             :variant="cardItems ? 'ghost' : 'outline'"

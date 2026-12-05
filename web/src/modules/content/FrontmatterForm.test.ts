@@ -201,12 +201,14 @@ describe("readonly", () => {
     expect(onUpdate).not.toHaveBeenCalled();
   });
 
-  it("keeps the remove button only on list items holding no read-only value", async () => {
+  it("keeps the remove button only after the last list item holding a read-only value", async () => {
     const links: FieldDescriptor = { type: "array", required: true, items: { type: "object", required: true, properties: { url: locked(str), label: str } } };
-    const w = mount(FrontmatterForm, { props: { descriptor: links, path: ["links"], modelValue: [{ url: "u", label: "a" }, { url: "", label: "b" }] } });
+    const w = mount(FrontmatterForm, { props: { descriptor: links, path: ["links"], modelValue: [{ url: "", label: "a" }, { url: "u", label: "b" }, { url: "", label: "c" }] } });
     await flushPromises();
+    // Removing item 0 would move item 1's value into its place.
     expect(w.find('[data-testid="field-links-remove-0"]').exists()).toBe(false);
-    expect(w.find('[data-testid="field-links-remove-1"]').exists()).toBe(true);
+    expect(w.find('[data-testid="field-links-remove-1"]').exists()).toBe(false);
+    expect(w.find('[data-testid="field-links-remove-2"]').exists()).toBe(true);
     expect(w.find('[data-testid="field-links-add"]').exists()).toBe(true);
   });
 
