@@ -14,7 +14,7 @@ How a feature goes from idea to release when agents do the work, with the `/ship
 | Demos | `<folder>/<file pattern>` |
 | Retros and trial log | `<folder>/<file pattern>`, `<trial log file>` |
 | Integration: branch names, base, building on unmerged work, PR target | <link> |
-| Commit and PR format, tracker linking | <link> |
+| Commit and PR format, tracker linking, how a PR requests review | <link> |
 | Required checks and known-flaky tests | <link> |
 | Tests and end-to-end location | <link> |
 | Area conventions | <link> |

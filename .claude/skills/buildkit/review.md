@@ -64,5 +64,5 @@ How to reply:
 ## Finish
 
 - If the diff touches a shared seam from the project's ownership rules, say which seam and why under the PR's review section.
-- Mark the PR ready for review.
+- Mark the PR ready for review, then request review the way the project's PR rules say: the file the SDLC doc links for commit and PR format (in this repo, `docs/conventions/git.md`). It may be a label, assigned reviewers, a comment or a message. If those rules don't say how, ask the human and stop. Don't pick a common convention.
 - Comment a summary: how many passes ran, the goldfish findings and their resolutions, the findings fixed, the findings rejected with reasons, and anything left for the human.

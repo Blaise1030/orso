@@ -26,7 +26,7 @@ SPEC🧑 → PLAN🧑 → [/buildkit: BUILD → REVIEW ↺]🧑merge × slices (
 | Demos | `docs/superpowers/demos/<issue>-<slug>.mp4`, which the user drags into the PR |
 | Retros and trial log | `docs/superpowers/retros/<YYYY-MM-DD>-<slug>.md`, `docs/superpowers/retros/trial-log.md` |
 | Integration: branch names, base, building on unmerged work, PR target | [branching.md](branching.md) |
-| Commit and PR format | [git.md](git.md), `.github/pull_request_template.md`. Link the issue with `Fixes #N` |
+| Commit and PR format, requesting review | [git.md](git.md), `.github/pull_request_template.md`. Link the issue with `Fixes #N` |
 | Required checks and known-flaky tests | [verification.md](verification.md) |
 | Tests and end-to-end location | [testing.md](testing.md), `e2e/AGENTS.md`. Specs go in `e2e/specs/<module>/` |
 | Area conventions | the nearest `AGENTS.md`, plus [architecture.md](architecture.md) before adding a file or module |

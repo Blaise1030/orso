@@ -44,7 +44,7 @@ The rules, and where `/shipkit` and `/buildkit` expect to find them. A rule the 
 | 2 | Labels: ready, blocked, any lanes | a row in the SDLC doc | plan, buildkit, dispatch | tracker labels, existing docs |
 | 3 | Where artifacts live | `docs/specs/`, `docs/plans/`, `docs/demos/`, `docs/retros/`, and `docs/retros/trial-log.md` | spec, plan, buildkit, retro | existing docs folders |
 | 4 | Integration: branch names, base, building on unmerged work, PR target | `docs/conventions/branching.md` | buildkit, dispatch | branching docs, recent branches |
-| 5 | Commit and PR format, and how a PR links its tracker item | `docs/conventions/git.md`, `.github/pull_request_template.md` | buildkit | git docs, PR template, commit history |
+| 5 | Commit and PR format, how a PR links its tracker item, and how it requests review | `docs/conventions/git.md`, `.github/pull_request_template.md` | buildkit | git docs, PR template, commit history |
 | 6 | Required checks, and known-flaky tests | `docs/conventions/verification.md` | buildkit | verification docs, CI jobs, scripts |
 | 7 | Test levels and where tests live, end-to-end included | `docs/conventions/testing.md` | plan, buildkit | testing docs, test folders |
 | 8 | Area conventions: layers, where new code goes | `docs/conventions/architecture.md`, plus an `AGENTS.md` in any folder with its own rules | spec, buildkit | nested agent instructions, architecture docs |
@@ -72,7 +72,7 @@ Go through the rules that aren't **set**, in table order. For each:
 | 2 | The label that marks an item ready for an agent, the one that marks it blocked, and any lane labels | Existing tracker labels |
 | 3 | A folder and file-name pattern for each of specs, plans, demos, retros, and the trial log file | Existing docs folders and their naming |
 | 4 | Branch name pattern, base branch, PR target, and how a slice builds on a dependency's open PR (stack on its branch and retarget once it merges, or wait for the merge) | Recent branch names, the default branch, existing docs |
-| 5 | Commit format, PR title format, how a PR links its tracker item | The last 50 commits, the last 20 merged PRs, the PR template |
+| 5 | Commit format, PR title format, how a PR links its tracker item, and how a PR requests review (a label, assigned reviewers, a comment) | The last 50 commits, the last 20 merged PRs (their titles, labels and reviewers), the PR template |
 | 6 | The checks that must pass before a PR (each with its exact command), and any tests known to be flaky | Scripts, task-runner targets, CI jobs |
 | 7 | Test levels in use, where each one lives, and where a slice's end-to-end test goes | Test folders, dev dependencies, test configs |
 | 8 | Where area conventions live (nested agent instructions, an architecture doc) | The tree |

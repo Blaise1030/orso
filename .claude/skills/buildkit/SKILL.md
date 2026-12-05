@@ -27,7 +27,7 @@ Tools: git, and a subagent tool for the fresh code and security reviewers. Witho
 
 ## Project rules
 
-The phase files hold the process. The project's own rules decide the rest: tracker and labels, integration (branch names, bases, building on unmerged work), commit and PR format, required checks, test locations, ownership, review and security rules, and where demos go.
+The phase files hold the process. The project's own rules decide the rest: tracker and labels, integration (branch names, bases, building on unmerged work), commit and PR format, how a PR requests review, required checks, test locations, ownership, review and security rules, and where demos go.
 
 Read them from the project's SDLC conventions doc. In this repo that's `docs/conventions/ai-sdlc.md`. If the project has none, suggest `/shipkit init` and stop. When a phase needs a rule the project doesn't state, **ask the human and stop that piece of work.** Don't fill the gap with a common convention.
 
