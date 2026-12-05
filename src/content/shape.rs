@@ -764,11 +764,13 @@ fn push_csv_row(out: &mut String, cells: &[&str]) {
 }
 
 /// Drop keys the schema does not define. Objects and arrays of objects are walked.
-/// A schema without `properties` is left alone.
+/// A schema without `properties` is left alone. Keys named in `hiddenKeys` (fields declared
+/// `hidden`, so not in `properties`) are kept as they are.
 pub fn retain_schema(schema: &Value, value: &mut Value) {
     let kind = schema.get("type").and_then(Value::as_str);
     if kind == Some("union") && value.is_object() {
         let mut allowed = Map::new();
+        let mut hidden = Vec::new();
         if let Some(variants) = schema.get("variants").and_then(Value::as_array) {
             for variant in variants {
                 if let Some(props) = variant.get("properties").and_then(Value::as_object) {
@@ -776,11 +778,15 @@ pub fn retain_schema(schema: &Value, value: &mut Value) {
                         allowed.insert(k.clone(), v.clone());
                     }
                 }
+                if let Some(keys) = variant.get("hiddenKeys").and_then(Value::as_array) {
+                    hidden.extend(keys.iter().cloned());
+                }
             }
         }
         let mut wrapper_map = Map::new();
         wrapper_map.insert("type".into(), Value::String("object".into()));
         wrapper_map.insert("properties".into(), Value::Object(allowed));
+        wrapper_map.insert("hiddenKeys".into(), Value::Array(hidden));
         retain_schema(&Value::Object(wrapper_map), value);
         return;
     }
@@ -789,8 +795,12 @@ pub fn retain_schema(schema: &Value, value: &mut Value) {
             let Some(props) = schema.get("properties").and_then(Value::as_object) else {
                 return;
             };
+            let hidden = schema.get("hiddenKeys").and_then(Value::as_array);
             let keys: Vec<String> = map.keys().cloned().collect();
             for key in keys {
+                if hidden.is_some_and(|h| h.iter().any(|k| k.as_str() == Some(key.as_str()))) {
+                    continue;
+                }
                 match props.get(&key) {
                     Some(child) => {
                         if let Some(slot) = map.get_mut(&key) {
@@ -900,6 +910,48 @@ mod tests {
         let mut value = json!({"title": "Hi", "extra": 1});
         retain_schema(&schema, &mut value);
         assert_eq!(value, json!({"title": "Hi"}));
+    }
+
+    #[test]
+    fn retain_schema_keeps_hidden_keys_at_every_level() {
+        let schema = json!({
+            "type": "object",
+            "hiddenKeys": ["legacyId"],
+            "properties": {
+                "title": { "type": "string" },
+                "seo": {
+                    "type": "object",
+                    "hiddenKeys": ["tracking"],
+                    "properties": { "title": { "type": "string" } }
+                },
+                "blocks": {
+                    "type": "array",
+                    "items": {
+                        "type": "union",
+                        "discriminator": "type",
+                        "variants": [{
+                            "type": "object",
+                            "hiddenKeys": ["key"],
+                            "properties": { "type": { "type": "literal" } }
+                        }]
+                    }
+                }
+            }
+        });
+        let mut value = json!({
+            "title": "Hi", "legacyId": 42, "extra": 1,
+            "seo": { "title": "S", "tracking": "t", "junk": true },
+            "blocks": [{ "type": "hero", "key": "k", "junk": 1 }]
+        });
+        retain_schema(&schema, &mut value);
+        assert_eq!(
+            value,
+            json!({
+                "title": "Hi", "legacyId": 42,
+                "seo": { "title": "S", "tracking": "t" },
+                "blocks": [{ "type": "hero", "key": "k" }]
+            })
+        );
     }
 
     #[test]

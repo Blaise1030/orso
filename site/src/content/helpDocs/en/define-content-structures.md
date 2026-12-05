@@ -43,6 +43,14 @@ A collection needs a `name` (unique across the whole list) and a `path`. `kind` 
 
 Defining a structure does not create any files. Add entries afterwards in the Content tab.
 
+## Check what writers enter
+
+These rules apply to every field, including fields inside an `object`, list items and blocks. orso checks them when a writer saves; if one fails, the message shows under that field and nothing is saved.
+
+- `required: true` means the field must be filled in. An empty text counts as missing. A field without `required` must be present but may be empty; `required: false` makes it optional.
+- `pattern` is a regular expression the value must match. Write it as `pattern: "^[A-Z]{2}-[0-9]{3}$"`, or as `pattern: { regex: "^[A-Z]{2}-[0-9]{3}$", message: "Use two capital letters, a dash and three digits" }` to show your own message. An optional field left empty is not checked.
+- `hidden: true` leaves the field out of the form. Its value stays in the file when the entry is saved, even with `contentMerge: false`.
+
 ## Reuse fields with components
 
 If the same group of fields turns up in several collections — SEO fields are the usual case — define it once in the top-level `components` object, then refer to it from any field list. A component is just a field definition with a name of its own, most often an `object` with nested `fields`.

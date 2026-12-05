@@ -85,6 +85,26 @@ it("shows validation helper paths and keeps the draft", async () => {
   expect((w.get('[data-testid="field-title"]').element as HTMLInputElement).value).toBe("x");
 });
 
+it("checks required and pattern rules before sending, showing each message under its field", async () => {
+  const strict = { ...collection, fields: { type: "object", required: true, properties: {
+    title: { type: "string", required: true, notEmpty: true },
+    subtitle: { type: "string", required: false, pattern: "^[A-Z]", patternMessage: "Start with a capital" },
+  } } };
+  await setup({ listContentCollections: async () => [strict] });
+  await w.get('[data-testid="field-title"]').setValue("");
+  await w.get('[data-testid="field-subtitle"]').setValue("lower");
+  await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
+  expect(update()).not.toHaveBeenCalled();
+  expect(w.get('[data-testid="field-title-error"]').text()).toBe("title: required");
+  expect(w.get('[data-testid="field-subtitle-error"]').text()).toBe("subtitle: Start with a capital");
+  await w.get('[data-testid="field-title"]').setValue("Fixed");
+  await w.get('[data-testid="field-subtitle"]').setValue("Upper");
+  await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
+  expect(update()).toHaveBeenCalledOnce();
+  expect(useContentStore().fieldErrors).toEqual({});
+  expect(w.find('[data-testid="field-title-error"]').text()).toBe("");
+});
+
 it("keeps the draft on a branch change and offers reload and compare", async () => {
   const conflict = new ApiError("CONFLICT", "The project is now on content/b; the entry was opened on content/a", 409, { reason: "branch_changed" });
   const disk = entry({ branch: "content/b", hash: "h9", fields: { title: "Disk", subtitle: "Sub" } });

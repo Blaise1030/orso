@@ -1,0 +1,40 @@
+import { expect, it } from "vitest";
+import type { FieldDescriptor } from "@/core/types";
+import { fieldErrors } from "./validate";
+
+const product: FieldDescriptor = {
+  type: "object", required: true, properties: {
+    sku: { type: "string", required: true, notEmpty: true, pattern: "^[A-Z]{2}-[0-9]{3}$", patternMessage: "Use two capitals, a dash and three digits" },
+    note: { type: "string", required: false, pattern: "^x" },
+    seo: { type: "object", required: true, properties: { title: { type: "string", required: true, notEmpty: true } } },
+    faq: { type: "array", required: false, items: { type: "object", required: true, properties: { question: { type: "string", required: true, notEmpty: true } } } },
+    blocks: { type: "array", required: false, items: { type: "union", required: true, discriminator: "type", variants: [
+      { type: "object", required: true, properties: { type: { type: "literal", required: true, values: ["hero"] }, heading: { type: "string", required: true, notEmpty: true } } },
+    ] } },
+  },
+};
+
+it("passes valid nested content, optional empty values, and empty values a field allows", () => {
+  expect(fieldErrors(product, { sku: "AB-123", note: "", seo: { title: "Hi" }, faq: [{ question: "Why?" }], blocks: [{ type: "hero", heading: "Hello" }] })).toEqual({});
+});
+
+it("reports a nested empty required field and a pattern's own message at their paths", () => {
+  expect(fieldErrors(product, { sku: "abc", seo: { title: "" } })).toEqual({
+    "seo.title": "required",
+    sku: "Use two capitals, a dash and three digits",
+  });
+  expect(fieldErrors(product, { sku: "AB-123", seo: {} })).toEqual({ "seo.title": "required" });
+});
+
+it("checks list and block items with indexed paths", () => {
+  expect(fieldErrors(product, { sku: "AB-123", seo: { title: "Hi" }, faq: [{ question: "a" }, { question: "" }], blocks: [{ type: "hero", heading: "" }] })).toEqual({
+    "faq.1.question": "required",
+    "blocks.0.heading": "required",
+  });
+});
+
+it("lets a field required by default be empty, but not missing", () => {
+  const d: FieldDescriptor = { type: "object", required: true, properties: { summary: { type: "string", required: true } } };
+  expect(fieldErrors(d, { summary: "" })).toEqual({});
+  expect(fieldErrors(d, {})).toEqual({ summary: "required" });
+});

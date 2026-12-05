@@ -222,6 +222,7 @@ fn fields_to_descriptor_inner(
     stack: &mut Vec<String>,
 ) -> Result<Value, String> {
     let mut properties = Map::new();
+    let mut hidden = Vec::new();
     let Some(arr) = fields.as_array() else {
         return Ok(json!({ "type": "object", "required": true, "properties": {} }));
     };
@@ -235,13 +236,20 @@ fn fields_to_descriptor_inner(
         if name == "body" {
             continue;
         }
+        // Not shown in the form, but named so a save with `contentMerge: false` keeps its value.
         if obj.get("hidden").and_then(Value::as_bool) == Some(true) {
+            hidden.push(Value::String(name.into()));
             continue;
         }
         let desc = field_authoring_to_descriptor_inner(obj, components, stack)?;
         properties.insert(name.into(), desc);
     }
-    Ok(json!({ "type": "object", "required": true, "properties": Value::Object(properties) }))
+    let mut desc =
+        json!({ "type": "object", "required": true, "properties": Value::Object(properties) });
+    if !hidden.is_empty() {
+        desc["hiddenKeys"] = Value::Array(hidden);
+    }
+    Ok(desc)
 }
 
 fn field_authoring_to_descriptor_inner(
@@ -267,9 +275,18 @@ fn field_authoring_to_descriptor_inner(
                 m.insert("label".into(), label.clone());
             }
         }
-        let required = obj.get("required").and_then(Value::as_bool).unwrap_or(true);
+        let declared = obj.get("required").and_then(Value::as_bool);
         if let Some(m) = desc.as_object_mut() {
-            m.insert("required".into(), Value::Bool(required));
+            m.insert("required".into(), Value::Bool(declared.unwrap_or(true)));
+            match declared {
+                Some(true) => {
+                    m.insert("notEmpty".into(), Value::Bool(true));
+                }
+                Some(false) => {
+                    m.remove("notEmpty");
+                }
+                None => {}
+            }
         }
         return Ok(desc);
     }
@@ -278,7 +295,9 @@ fn field_authoring_to_descriptor_inner(
     let required = obj.get("required").and_then(Value::as_bool).unwrap_or(true);
 
     if raw_type == "block" {
-        return block_descriptor(obj, components, stack, required);
+        let mut desc = block_descriptor(obj, components, stack, required)?;
+        mark_not_empty(obj, &mut desc);
+        return Ok(desc);
     }
 
     if !KNOWN_FIELD_TYPES.contains(&raw_type) {
@@ -299,6 +318,9 @@ fn field_authoring_to_descriptor_inner(
     let mut desc = Map::new();
     desc.insert("type".into(), Value::String(mapped.into()));
     desc.insert("required".into(), Value::Bool(required));
+    if obj.get("required").and_then(Value::as_bool) == Some(true) {
+        desc.insert("notEmpty".into(), Value::Bool(true));
+    }
     copy_field_meta(obj, &mut desc);
     if let Some(values) = obj.get("values") {
         desc.insert("values".into(), values.clone());
@@ -318,6 +340,9 @@ fn field_authoring_to_descriptor_inner(
         if let Some(props) = nested.get("properties") {
             desc.insert("properties".into(), props.clone());
         }
+        if let Some(hidden) = nested.get("hiddenKeys") {
+            desc.insert("hiddenKeys".into(), hidden.clone());
+        }
     } else if let Some(properties_nested) = obj.get("properties") {
         desc.insert("properties".into(), properties_nested.clone());
     }
@@ -325,6 +350,16 @@ fn field_authoring_to_descriptor_inner(
         desc.insert("collection".into(), collection.clone());
     }
     Ok(Value::Object(desc))
+}
+
+/// A field the author marked `required: true` refuses empty values too, as in Pages CMS; an
+/// unmarked field (required by default) only needs to be present.
+fn mark_not_empty(obj: &Map<String, Value>, desc: &mut Value) {
+    if obj.get("required").and_then(Value::as_bool) == Some(true) {
+        if let Some(m) = desc.as_object_mut() {
+            m.insert("notEmpty".into(), Value::Bool(true));
+        }
+    }
 }
 
 fn copy_field_meta(obj: &Map<String, Value>, desc: &mut Map<String, Value>) {
@@ -957,5 +992,59 @@ fn parsed_entry(
         fields,
         body,
         branch,
+    }
+}
+
+#[cfg(test)]
+mod field_descriptor_tests {
+    use super::*;
+
+    #[test]
+    fn hidden_fields_leave_the_form_but_are_named_as_hidden_keys() {
+        let fields = json!([
+            { "name": "title", "type": "string" },
+            { "name": "legacyId", "type": "number", "hidden": true },
+            { "name": "seo", "type": "object", "fields": [
+                { "name": "title", "type": "string" },
+                { "name": "tracking", "type": "string", "hidden": true }
+            ] }
+        ]);
+        let desc = fields_to_descriptor(&fields, &Map::new()).unwrap();
+        assert!(desc["properties"].get("legacyId").is_none());
+        assert_eq!(desc["hiddenKeys"], json!(["legacyId"]));
+        assert_eq!(desc["properties"]["seo"]["hiddenKeys"], json!(["tracking"]));
+        assert!(desc["properties"]["seo"]["properties"]
+            .get("tracking")
+            .is_none());
+    }
+
+    #[test]
+    fn only_declared_required_refuses_empty_values() {
+        let mut components = Map::new();
+        components.insert("seo".into(), json!({ "type": "string", "required": true }));
+        let fields = json!([
+            { "name": "title", "type": "string", "required": true },
+            { "name": "summary", "type": "string" },
+            { "name": "note", "type": "string", "required": false },
+            { "name": "seoTitle", "component": "seo" },
+            { "name": "seoOptional", "component": "seo", "required": false }
+        ]);
+        let desc = fields_to_descriptor(&fields, &components).unwrap();
+        let p = &desc["properties"];
+        assert_eq!(p["title"]["notEmpty"], true);
+        assert!(p["summary"].get("notEmpty").is_none());
+        assert!(p["note"].get("notEmpty").is_none());
+        assert_eq!(p["seoTitle"]["notEmpty"], true);
+        assert!(p["seoOptional"].get("notEmpty").is_none());
+        assert_eq!(p["seoOptional"]["required"], false);
+    }
+
+    #[test]
+    fn pattern_object_gives_regex_and_message() {
+        let fields = json!([{ "name": "sku", "type": "string",
+            "pattern": { "regex": "^[A-Z]+$", "message": "Capitals only" } }]);
+        let desc = fields_to_descriptor(&fields, &Map::new()).unwrap();
+        assert_eq!(desc["properties"]["sku"]["pattern"], "^[A-Z]+$");
+        assert_eq!(desc["properties"]["sku"]["patternMessage"], "Capitals only");
     }
 }

@@ -203,10 +203,24 @@
         },
         "label": { "type": "string", "description": "Form label. Defaults to the field name." },
         "description": { "type": "string", "description": "Help text stored with the field." },
-        "required": { "type": "boolean", "description": "Whether the entry form requires a value. Defaults to true." },
-        "hidden": { "type": "boolean", "description": "Omit this field from the entry form." },
+        "required": { "type": "boolean", "description": "Whether a value is needed to save. Defaults to true (present, may be empty); true written out also refuses an empty value." },
+        "hidden": { "type": "boolean", "description": "Omit this field from the entry form. Its value is kept on save." },
         "readonly": { "type": "boolean", "description": "Show this field read-only in the entry form." },
-        "pattern": { "type": "string", "description": "Validation pattern stored with the field." },
+        "pattern": {
+          "description": "Regular expression the value must match before saving, or { regex, message } to show your own message.",
+          "oneOf": [
+            { "type": "string" },
+            {
+              "type": "object",
+              "required": ["regex"],
+              "properties": {
+                "regex": { "type": "string" },
+                "message": { "type": "string" }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "values": {
           "type": "array",
           "description": "Allowed values for enum/select fields.",

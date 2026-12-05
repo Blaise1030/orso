@@ -661,6 +661,27 @@ fn write_file(path: &Path, contents: &str) {
 
 /// Project with `orso.json` `content` and no preview server.
 async fn settings_env() -> Env {
+    settings_env_with(
+        r#"{
+          "content": [{
+            "name": "posts",
+            "path": "src/content/posts",
+            "pattern": "*.md",
+            "kind": "markdown",
+            "fields": [
+              { "name": "title", "type": "string", "required": true },
+              { "name": "date", "type": "date" }
+            ],
+            "view": { "fields": ["title", "date"] }
+          }]
+        }"#,
+        "---\ntitle: Hello\ndate: 2026-01-01\n---\nBody\n",
+    )
+    .await
+}
+
+/// Project with these `orso.json` settings and `src/content/posts/hello.md`, on a change.
+async fn settings_env_with(settings: &str, hello: &str) -> Env {
     let tmp = tempfile::tempdir().unwrap();
     let state = AppState::with_scaffold_install(
         Config {
@@ -677,26 +698,8 @@ async fn settings_env() -> Env {
     let info = state.projects.create("Site").await.unwrap();
     let dir = tmp.path().join(&info.id);
     write_file(&dir.join("astro.config.mjs"), "export default {}\n");
-    write_file(
-        &dir.join("orso.json"),
-        r#"{
-          "content": [{
-            "name": "posts",
-            "path": "src/content/posts",
-            "pattern": "*.md",
-            "kind": "markdown",
-            "fields": [
-              { "name": "title", "type": "string", "required": true },
-              { "name": "date", "type": "date" }
-            ],
-            "view": { "fields": ["title", "date"] }
-          }]
-        }"#,
-    );
-    write_file(
-        &dir.join("src/content/posts/hello.md"),
-        "---\ntitle: Hello\ndate: 2026-01-01\n---\nBody\n",
-    );
+    write_file(&dir.join("orso.json"), settings);
+    write_file(&dir.join("src/content/posts/hello.md"), hello);
     git_cli(&dir, &["add", "-A"]);
     git_cli(&dir, &["commit", "-m", "seed", "--allow-empty"]);
     changes::create(&dir, "Edit content").await.unwrap();
@@ -773,6 +776,74 @@ async fn save_settings_backed_requires_title() {
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
     assert_eq!(v["error"]["reason"], "invalid_schema");
     assert!(!e.dir.join("src/content/posts/missing-title.md").exists());
+}
+
+const PRODUCT_SETTINGS: &str = r#"{
+  "contentMerge": false,
+  "content": [{
+    "name": "posts",
+    "path": "src/content/posts",
+    "pattern": "*.md",
+    "kind": "markdown",
+    "fields": [
+      { "name": "title", "type": "string", "required": true },
+      { "name": "sku", "type": "string", "required": true,
+        "pattern": { "regex": "^[A-Z]{2}-[0-9]{3}$", "message": "Use two capitals, a dash and three digits" } },
+      { "name": "legacyId", "type": "number", "hidden": true },
+      { "name": "seo", "type": "object", "required": true, "fields": [
+        { "name": "title", "type": "string", "required": true }
+      ] }
+    ]
+  }]
+}"#;
+const PRODUCT: &str =
+    "---\ntitle: Hello\nsku: AB-123\nlegacyId: 42\nseo:\n  title: Hello SEO\n---\nBody\n";
+
+async fn put_hello(e: &Env, fields: Value) -> (StatusCode, Value) {
+    let branch = git_cli(&e.dir, &["branch", "--show-current"]);
+    let entry = read(e, "posts", "hello").await;
+    call(
+        &e.app,
+        "PUT",
+        "/api/content/entry",
+        Some(json!({
+            "project": e.id, "collection": "posts", "id": "hello",
+            "branch": branch, "hash": entry["hash"], "fields": fields
+        })),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn nested_required_and_pattern_messages_refuse_the_save_at_their_paths() {
+    let e = settings_env_with(PRODUCT_SETTINGS, PRODUCT).await;
+    let file = e.dir.join("src/content/posts/hello.md");
+    let (s, v) = put_hello(&e, json!({ "sku": "abc", "seo": { "title": "" } })).await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(v["error"]["reason"], "invalid_schema");
+    assert_eq!(
+        v["error"]["details"],
+        json!([
+            { "path": ["sku"], "message": "Use two capitals, a dash and three digits" },
+            { "path": ["seo", "title"], "message": "required" }
+        ])
+    );
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), PRODUCT);
+
+    let (s, v) = put_hello(&e, json!({ "sku": "WD-042", "seo": { "title": "Fixed" } })).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let text = std::fs::read_to_string(&file).unwrap();
+    assert!(text.contains("WD-042") && text.contains("Fixed"), "{text}");
+}
+
+#[tokio::test]
+async fn hidden_fields_survive_a_save_without_content_merge() {
+    let e = settings_env_with(PRODUCT_SETTINGS, PRODUCT).await;
+    let (s, v) = put_hello(&e, json!({ "title": "Renamed" })).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let text = std::fs::read_to_string(e.dir.join("src/content/posts/hello.md")).unwrap();
+    assert!(text.contains("Renamed"), "{text}");
+    assert!(text.contains("legacyId: 42"), "{text}");
 }
 
 #[tokio::test]

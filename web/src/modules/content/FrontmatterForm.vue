@@ -287,7 +287,8 @@ const placeholder = computed(() => (phrase.value ? `Enter ${phrase.value}` : "En
         <input v-if="!locked" type="file" :data-testid="`${id}-file`" @change="onFile" />
       </div>
 
-      <UInput v-else :id="id" :data-testid="id" type="text" class="w-full" :disabled="locked" :pattern="descriptor.pattern" :placeholder="placeholder" :model-value="modelValue as string | undefined" @update:model-value="setText" />
+      <!-- No native `pattern`: the save checks it (./validate.ts) and shows the author's message here. -->
+      <UInput v-else :id="id" :data-testid="id" type="text" class="w-full" :disabled="locked" :placeholder="placeholder" :model-value="modelValue as string | undefined" @update:model-value="setText" />
     </UFormField>
   </div>
 </template>

@@ -771,6 +771,10 @@ export interface ContentCollection {
 export interface FieldDescriptor {
   type: "string" | "boolean" | "number" | "date" | "literal" | "enum" | "array" | "object" | "union" | "reference" | "image" | "code" | "uuid" | "file" | "color" | "unsupported";
   required: boolean;
+  /** `required: true` in `orso.yml`: an empty string counts as missing too (Pages CMS). */
+  notEmpty?: boolean;
+  /** Fields declared `hidden`: left out of the form, kept in the file on save. */
+  hiddenKeys?: string[];
   label?: string;
   description?: string;
   pattern?: string;

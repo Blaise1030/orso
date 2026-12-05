@@ -9,10 +9,24 @@ export type FieldAuthoring = {
   required?: boolean;
   hidden?: boolean;
   readonly?: boolean;
-  pattern?: string;
+  /** A regular expression, or `{ regex, message }` with the message shown when it fails. */
+  pattern?: string | { regex: string; message?: string };
   fields?: FieldAuthoring[];
   [key: string]: unknown;
 };
+
+/** The field's pattern as its regex and optional message. */
+export function patternParts(f: FieldAuthoring): { regex: string; message: string } {
+  const p = f.pattern;
+  if (typeof p === "string") return { regex: p, message: "" };
+  return { regex: p?.regex ?? "", message: p?.message ?? "" };
+}
+
+/** The `pattern` value for a regex and message: a plain string when there is no message. */
+export function patternValue(regex: string, message: string): FieldAuthoring["pattern"] {
+  if (!regex && !message) return undefined;
+  return message ? { regex, message } : regex;
+}
 
 export function emptyCollection(): ContentNode {
   return { name: "", type: "collection", path: "", pattern: "*.md", kind: "markdown", fields: [] };

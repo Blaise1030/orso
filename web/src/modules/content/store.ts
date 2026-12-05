@@ -7,10 +7,12 @@ import { errorMessage } from "@orso/utils";
 import { diffDraft, cloneValue, sameValue } from "./draft";
 import { startingFields } from "./create";
 import { filenameId, filenameSpec, patternExtension, primaryKey } from "./filename";
+import { fieldErrors as draftFieldErrors } from "./validate";
 import type { PendingImage } from "./ImageDialog.vue";
 
 /** How a submitted entry names a pending image; the daemon swaps in the saved path. */
 const IMAGE_TOKEN = "orso-image:";
+const INVALID_DRAFT = "Some fields need fixing before this can be saved";
 
 export interface ContentConflict { reason: "branch_changed" | "stale_content"; message: string; branch?: string }
 /** A new entry being named in the Create dialog. */
@@ -107,6 +109,18 @@ export const useContentStore = defineStore("content", () => {
     return diffDraft(e, draftFields.value, draftBody.value, descriptor.value);
   });
   const dirty = computed(() => !!entry.value && (draftSource.value !== entry.value.source || !!pending.value?.changed || usedImages.value.length > 0));
+  /**
+   * Check the draft against the field rules before sending it; the daemon checks again on save.
+   * Problems show under their fields and the save stops with the draft kept.
+   */
+  function checkDraft(fields: FieldDescriptor | null | undefined = descriptor.value) {
+    const values = draftItems.value ?? [draftFields.value];
+    const found = Object.assign({}, ...values.map(v => draftFieldErrors(fields, v))) as Record<string, string>;
+    if (!Object.keys(found).length) return;
+    fieldErrors.value = found;
+    saveError.value = INVALID_DRAFT;
+    throw new Error(INVALID_DRAFT);
+  }
   function clearSaveState() { saveError.value = null; fieldErrors.value = {}; conflict.value = null; needsChange.value = false; current.value = null; }
   function loadEntry(next: ContentEntry) {
     releaseImages();
@@ -314,7 +328,8 @@ export const useContentStore = defineStore("content", () => {
     const submitted = { fields: JSON.stringify(draftFields.value), body: draftBody.value, items: JSON.stringify(draftItems.value) };
     const images = usedImages.value;
     const tokens = (text: string) => images.reduce((t, i) => t.split(i.previewUrl).join(IMAGE_TOKEN + i.clientId), text);
-    saving.value = true; clearSaveState(); resumeAction = "save";
+    clearSaveState(); checkDraft();
+    saving.value = true; resumeAction = "save";
     try {
       const update = {
         project: saved.id, collection: e.collection, id: e.id, branch: branch ?? boundBranch(e), hash: e.hash,
@@ -483,7 +498,8 @@ export const useContentStore = defineStore("content", () => {
     const collection = collections.value.find(x => x.name === c?.collection);
     if (!c || c.busy || !collection?.fields) return;
     resumeAction = "create";
-    c.busy = true; c.error = null; clearSaveState();
+    c.error = null; clearSaveState(); checkDraft(collection.fields);
+    c.busy = true;
     try {
       const spec = filenameSpec(collection.filename);
       const nameFields = draftItems.value?.[0] && typeof draftItems.value[0] === "object" && !Array.isArray(draftItems.value[0])

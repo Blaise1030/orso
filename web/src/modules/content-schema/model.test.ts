@@ -6,6 +6,8 @@ import {
   emptyFile,
   emptyGroup,
   moveNode,
+  patternParts,
+  patternValue,
   removeNode,
   updateField,
   updateNode,
@@ -77,4 +79,13 @@ describe("content-schema model", () => {
     expect(errors.some(e => e.message.includes("path"))).toBe(true);
     expect(errors.some(e => e.message.includes("type and component"))).toBe(true);
   });
+});
+
+it("reads and writes a pattern as a string or { regex, message }", () => {
+  expect(patternParts({ name: "a", pattern: "^x" })).toEqual({ regex: "^x", message: "" });
+  expect(patternParts({ name: "a", pattern: { regex: "^x", message: "Start with x" } })).toEqual({ regex: "^x", message: "Start with x" });
+  expect(patternParts({ name: "a" })).toEqual({ regex: "", message: "" });
+  expect(patternValue("^x", "")).toBe("^x");
+  expect(patternValue("^x", "Start with x")).toEqual({ regex: "^x", message: "Start with x" });
+  expect(patternValue("", "")).toBeUndefined();
 });

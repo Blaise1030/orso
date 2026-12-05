@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { emptyField, updateField, type FieldAuthoring } from "./model";
+import { emptyField, patternParts, patternValue, updateField, type FieldAuthoring } from "./model";
 
 const props = defineProps<{ fields: unknown[] }>();
 const emit = defineEmits<{ "update:fields": [unknown[]] }>();
@@ -88,9 +88,14 @@ function setBlocks(index: number, blocks: FieldAuthoring[]) {
           <UInput :model-value="asField(raw).description ?? ''" @update:model-value="patch(index, { description: String($event) || undefined })" />
         </UFormField>
       </div>
-      <UFormField v-if="asField(raw).type === 'string' || asField(raw).type === 'text' || asField(raw).type === 'code'" label="Pattern" size="sm">
-        <UInput :model-value="asField(raw).pattern ?? ''" placeholder="^[a-z0-9-]+$" @update:model-value="patch(index, { pattern: String($event) || undefined })" />
-      </UFormField>
+      <div v-if="asField(raw).type === 'string' || asField(raw).type === 'text' || asField(raw).type === 'code'" class="grid gap-2 sm:grid-cols-2">
+        <UFormField label="Pattern" size="sm">
+          <UInput :model-value="patternParts(asField(raw)).regex" placeholder="^[a-z0-9-]+$" @update:model-value="patch(index, { pattern: patternValue(String($event), patternParts(asField(raw)).message) })" />
+        </UFormField>
+        <UFormField label="Pattern message" size="sm">
+          <UInput :model-value="patternParts(asField(raw)).message" placeholder="Use lowercase letters, digits and dashes" @update:model-value="patch(index, { pattern: patternValue(patternParts(asField(raw)).regex, String($event)) })" />
+        </UFormField>
+      </div>
       <UFormField v-if="asField(raw).type === 'select'" label="Values (one per line)" size="sm">
         <UTextarea :model-value="valuesOf(asField(raw))" :rows="3" @update:model-value="setValues(index, String($event))" />
       </UFormField>
