@@ -1,0 +1,35 @@
+---
+title: Media
+description: Choose the folder uploaded images are saved in, and the path your pages use for them.
+category: existing-site
+order: 7
+---
+By default, orso saves an image you upload next to its entry, in `src/assets/<collection>/<entry>/`, and links it with a path relative to the entry. Astro then optimises it when it builds your site.
+
+Set `media` in `orso.yml` to save every upload in one folder instead, the way Pages CMS does.
+
+## Set up a media folder
+
+```yaml
+media:
+  input: public/uploads
+  output: /uploads
+```
+
+- `input` is the folder the files are saved in. It's relative to the repo root, even when `root` points at a subfolder. For a site in `site/`, write `input: site/public/uploads`.
+- `output` is the path (or full URL) your site serves that folder at. Entries store `output` followed by the file name, such as `/uploads/team.png`.
+
+A folder name on its own is short for the same name in both places: `media: uploads` means `input: uploads` and `output: /uploads`. Slashes at the start or end of `input`, and at the end of `output`, are ignored.
+
+Files in an Astro site's `public/` folder are served as they are, so `public/uploads` with `/uploads` works without any other setup.
+
+## What happens when you upload
+
+- The file keeps its own name. If the folder already has a file with that name, orso adds `-2`, `-3` and so on. It never replaces a file.
+- An image's extension follows what the file really is, so a WebP named `photo.gif` is saved as `photo.webp`.
+- Spaces and other special characters in the name are encoded in the link, such as `/uploads/My%20photo.png`.
+- The file is saved on your change with the entry, in the same commit.
+
+The editor shows saved images from the media folder, and Preview shows them as your site serves them.
+
+Without `media`, nothing changes: uploads keep going to the entry's asset folder. See [Add images](/help/add-images/) for how to upload, and [Configure orso.yml](/help/configure-orso-yml/) for the other settings.

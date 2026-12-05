@@ -51,6 +51,20 @@
     "contentMerge": {
       "type": "boolean",
       "description": "When true (the default when omitted), saving an entry keeps keys that are not in the schema. When false, the save rewrites the document from the schema only."
+    },
+    "media": {
+      "description": "Where uploaded images go. input is a folder relative to the repository root (even when root is set); entries store output + \"/\" + the file name. A string is short for { input: <string>, output: /<string> }. When omitted, uploads go to src/assets/<collection>/<entry>/ with paths relative to the entry.",
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        {
+          "type": "object",
+          "required": ["input", "output"],
+          "properties": {
+            "input": { "type": "string", "minLength": 1, "description": "Folder the files are saved in, relative to the repository root, e.g. public/uploads." },
+            "output": { "type": "string", "description": "Public path or URL the site serves the folder at, e.g. /uploads." }
+          }
+        }
+      ]
     }
   },
   "$defs": {

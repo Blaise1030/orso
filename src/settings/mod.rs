@@ -292,6 +292,72 @@ pub struct ProjectSettings {
     /// When true, saves keep keys the schema does not define. Omitted means true.
     #[serde(default = "content_merge_default")]
     pub content_merge: bool,
+    /// Where uploads go (`media`). `None` keeps them next to their entry under `src/assets/`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub media: Option<MediaConfig>,
+}
+
+/// The media library (`media` in `orso.yml`, as in Pages CMS): uploads are written to `input`,
+/// a folder relative to the repository root (even when `root` is set), and entries store
+/// `output` + `/` + the file name. `media: uploads` is short for
+/// `{ input: uploads, output: /uploads }`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct MediaConfig {
+    /// Repository-relative folder, without leading or trailing slashes.
+    pub input: String,
+    /// Public path or URL prefix, without a trailing slash (`""` for the site root).
+    pub output: String,
+}
+
+/// The project's media library, or `None` when `media` is unset or the settings don't load.
+pub fn media(project: &Path) -> Option<MediaConfig> {
+    load(project).ok().and_then(|s| s.media)
+}
+
+fn media_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> Option<MediaConfig> {
+    const SHAPE: &str = "must be a folder name or { input, output }";
+    let (input, output) = match raw.get("media")? {
+        Value::String(input) => (input.as_str(), None),
+        Value::Object(obj) => {
+            let input = obj.get("input").and_then(Value::as_str);
+            let output = obj.get("output").and_then(Value::as_str);
+            match (input, output) {
+                (Some(input), Some(output)) => (input, Some(output)),
+                _ => {
+                    errors.insert(
+                        "media".into(),
+                        "needs input (a folder) and output (its public path), both strings".into(),
+                    );
+                    return None;
+                }
+            }
+        }
+        _ => {
+            errors.insert("media".into(), SHAPE.into());
+            return None;
+        }
+    };
+    let input = input.trim_matches('/');
+    if input.is_empty()
+        || input.contains(['\\', '\0'])
+        || input
+            .split('/')
+            .any(|part| matches!(part, "" | "." | "..") || part.eq_ignore_ascii_case(".git"))
+    {
+        errors.insert(
+            "media".into(),
+            "input must be a folder inside the repository, like public/uploads".into(),
+        );
+        return None;
+    }
+    let output = match output {
+        Some(output) => output.trim_end_matches('/').to_string(),
+        None => format!("/{input}"),
+    };
+    Some(MediaConfig {
+        input: input.to_string(),
+        output,
+    })
 }
 
 fn content_merge_default() -> bool {
@@ -310,6 +376,7 @@ impl ProjectSettings {
             content: Vec::new(),
             components: Map::new(),
             content_merge: content_merge_default(),
+            media: None,
         }
     }
 
@@ -491,6 +558,7 @@ pub fn validate(project: &Path, raw: &Map<String, Value>) -> Result<ProjectSetti
     let components = components_of(raw, &mut errors);
     let content = content_of(raw, &components, &mut errors);
     let content_merge = content_merge_of(raw, &mut errors);
+    let media = media_of(raw, &mut errors);
 
     if !errors.is_empty() {
         return Err(errors);
@@ -505,6 +573,7 @@ pub fn validate(project: &Path, raw: &Map<String, Value>) -> Result<ProjectSetti
         content,
         components,
         content_merge,
+        media,
     })
 }
 
@@ -1764,6 +1833,107 @@ mod tests {
         assert!(!settings.content_merge);
     }
 
+    fn media_from(raw: Value) -> Result<Option<MediaConfig>, FieldErrors> {
+        let Value::Object(map) = raw else { panic!() };
+        let tmp = tempfile::tempdir().unwrap();
+        write_astro(tmp.path(), "astro.config.mjs");
+        validate(tmp.path(), &map).map(|s| s.media)
+    }
+
+    #[test]
+    fn media_is_absent_by_default() {
+        assert_eq!(media_from(json!({})).unwrap(), None);
+        assert_eq!(ProjectSettings::defaults().media, None);
+    }
+
+    #[test]
+    fn media_object_is_read() {
+        let media =
+            media_from(json!({ "media": { "input": "public/uploads", "output": "/uploads" } }))
+                .unwrap()
+                .unwrap();
+        assert_eq!(media.input, "public/uploads");
+        assert_eq!(media.output, "/uploads");
+    }
+
+    #[test]
+    fn media_string_is_shorthand_for_input_and_output() {
+        let media = media_from(json!({ "media": "uploads" })).unwrap().unwrap();
+        assert_eq!(
+            media,
+            MediaConfig {
+                input: "uploads".into(),
+                output: "/uploads".into()
+            }
+        );
+        let media = media_from(json!({ "media": "/public/media/" }))
+            .unwrap()
+            .unwrap();
+        assert_eq!(media.input, "public/media");
+        assert_eq!(media.output, "/public/media");
+    }
+
+    #[test]
+    fn media_paths_are_normalised() {
+        let media =
+            media_from(json!({ "media": { "input": "/public/uploads/", "output": "/uploads/" } }))
+                .unwrap()
+                .unwrap();
+        assert_eq!(media.input, "public/uploads");
+        assert_eq!(media.output, "/uploads");
+        // `output` may be a full URL; a bare `/` serves from the site root.
+        let media = media_from(
+            json!({ "media": { "input": "public", "output": "https://cdn.example.com/img/" } }),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(media.output, "https://cdn.example.com/img");
+        let media = media_from(json!({ "media": { "input": "public", "output": "/" } }))
+            .unwrap()
+            .unwrap();
+        assert_eq!(media.output, "");
+    }
+
+    #[test]
+    fn media_errors_are_reported_under_media() {
+        for raw in [
+            json!({ "media": 3 }),
+            json!({ "media": "" }),
+            json!({ "media": "/" }),
+            json!({ "media": "../outside" }),
+            json!({ "media": { "output": "/uploads" } }),
+            json!({ "media": { "input": "public/uploads" } }),
+            json!({ "media": { "input": "public/../../x", "output": "/x" } }),
+            json!({ "media": { "input": 1, "output": "/uploads" } }),
+            json!({ "media": { "input": "public/uploads", "output": false } }),
+            json!({ "media": [{ "input": "a", "output": "/a" }] }),
+            // Uploads never go into git's own folder.
+            json!({ "media": ".git/hooks" }),
+            json!({ "media": { "input": "public/.GIT", "output": "/x" } }),
+        ] {
+            let err = media_from(raw.clone()).unwrap_err();
+            assert!(err.contains_key("media"), "{raw}: {err:?}");
+        }
+    }
+
+    #[test]
+    fn media_is_read_from_orso_yml() {
+        let tmp = tempfile::tempdir().unwrap();
+        write_astro(tmp.path(), "astro.config.mjs");
+        fs::write(
+            tmp.path().join(SETTINGS_YAML),
+            "media:\n  input: public/uploads\n  output: /uploads\n",
+        )
+        .unwrap();
+        assert_eq!(
+            media(tmp.path()),
+            Some(MediaConfig {
+                input: "public/uploads".into(),
+                output: "/uploads".into()
+            })
+        );
+    }
+
     #[test]
     fn content_rejects_globstar_pattern() {
         let raw = serde_json::json!({
@@ -2132,6 +2302,7 @@ mod tests {
             "content",
             "components",
             "contentMerge",
+            "media",
         ] {
             assert!(
                 schema["properties"].get(key).is_some(),
