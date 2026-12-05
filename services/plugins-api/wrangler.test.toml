@@ -1,0 +1,9 @@
+name = "orso-plugins-api"
+main = "src/index.ts"
+compatibility_date = "2026-08-22"
+workers_dev = true
+
+[assets]
+directory = "./test/fixtures/skills"
+binding = "ASSETS"
+run_worker_first = true

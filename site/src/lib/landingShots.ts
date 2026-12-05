@@ -1,27 +1,23 @@
-import { appShot, hasAppShot, type AppShotData } from "./appShots";
-
-export type LandingShotId =
-  | "hero-workspace"
-  | "task-new"
-  | "task-edit"
-  | "task-review"
-  | "task-publish"
-  | "changes-diff";
+import { appShot, type AppShotData } from "./appShots";
 
 /**
- * Existing shots shown until the real landing shot is captured by hand.
- * Delete STAND_INS (and the fallback in landingShot) once all six real shots
- * are in src/assets/app/ as <id>-light.png and <id>-dark.png.
+ * Every capture the landing page shows. They come from a staged local demo
+ * (`just landing-shots`, see e2e/landing/capture.spec.ts), in light and dark, and
+ * the clips from the same run land in public/app/.
  */
-export const STAND_INS: Record<LandingShotId, string> = {
-  "hero-workspace": "hero-content",
-  "task-new": "how-drafts",
-  "task-edit": "how-agent",
-  "task-review": "how-review",
-  "task-publish": "hero-publish",
-  "changes-diff": "hero-history",
-};
+export const LANDING_SHOTS = [
+  "hero-workspace",
+  "task-new",
+  "task-edit",
+  "review-inbox",
+  "review-conversation",
+  "review-changes",
+  "task-publish",
+  "task-merged",
+  "repo-diff",
+  "setup-projects",
+] as const;
 
-/** A landing shot, or its stand-in pair when light and dark are not both there yet. */
-export const landingShot = (id: LandingShotId): Promise<AppShotData> =>
-  appShot(hasAppShot(id) ? id : STAND_INS[id]);
+export type LandingShotId = (typeof LANDING_SHOTS)[number];
+
+export const landingShot = (id: LandingShotId): Promise<AppShotData> => appShot(id);

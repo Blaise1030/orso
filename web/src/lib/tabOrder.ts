@@ -15,6 +15,7 @@ export const DEFAULT_TAB_ORDER: readonly ProjectTab[] = [
   "code",
   "history",
   "review",
+  "plugins",
   "settings",
 ];
 

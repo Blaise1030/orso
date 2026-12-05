@@ -62,6 +62,52 @@ pub struct ShotItemIn {
     pub image_base64: Option<String>,
     #[serde(default)]
     pub mime: Option<String>,
+    /// The picked area in the page's own CSS px (scroll included), when the page could say.
+    #[serde(default)]
+    pub area: Option<AreaIn>,
+}
+
+/// A picked area as the web sends it: CSS px of the whole page, from its top-left corner.
+#[derive(Debug, Clone, Copy, Deserialize)]
+pub struct AreaIn {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+/// A checked area, in whole CSS px of the page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Area {
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// Furthest an area may reach on either axis: well past any real page.
+const MAX_AREA_PX: f64 = 1_000_000.0;
+
+/// `a` rounded to whole px: every value finite and in the page, the size not empty.
+fn check_area(a: &AreaIn, n: usize) -> Result<Area, ApiError> {
+    let ok = [a.x, a.y, a.width, a.height]
+        .iter()
+        .all(|v| v.is_finite() && (0.0..=MAX_AREA_PX).contains(v))
+        && a.width >= 1.0
+        && a.height >= 1.0;
+    if !ok {
+        return Err(ApiError::badreq(format!(
+            "Comment {n} has an area that isn't on the page"
+        )));
+    }
+    // In range, so the casts can't overflow.
+    let px = |v: f64| v.round() as u32;
+    Ok(Area {
+        x: px(a.x),
+        y: px(a.y),
+        width: px(a.width),
+        height: px(a.height),
+    })
 }
 
 /// Body of `POST /api/projects/{id}/reviews/{n}/review-with-shots`.
@@ -84,6 +130,7 @@ pub struct ShotItem {
     pub side: Side,
     pub viewport: String,
     pub image: Option<(Vec<u8>, &'static str)>,
+    pub area: Option<Area>,
 }
 
 const PNG_MAGIC: &[u8] = &[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
@@ -247,6 +294,7 @@ pub fn validate(req: &ShotReviewIn) -> Result<Vec<ShotItem>, ApiError> {
                 side: item.side,
                 viewport: one_line(&item.viewport),
                 image,
+                area: item.area.as_ref().map(|a| check_area(a, n)).transpose()?,
             })
         })
         .collect()
@@ -350,6 +398,31 @@ fn civil_date(days: u64) -> (i64, u32, u32) {
     (y, m, d)
 }
 
+/// Where an item's area is, as an HTML comment GitHub doesn't show:
+/// `<!-- orso:pin {"n":1,"path":…,"side":…,"viewport":…,"x":…,"y":…,"w":…,"h":…} -->`.
+/// orso reads these back to pin each comment on its page. `<` and `>` are escaped in the JSON,
+/// so nothing in it can close the comment early.
+fn pin_comment(n: usize, item: &ShotItem, area: Area) -> String {
+    let side = match item.side {
+        Side::Change => "change",
+        Side::Live => "live",
+    };
+    let json = serde_json::json!({
+        "n": n,
+        "path": item.path,
+        "side": side,
+        "viewport": item.viewport,
+        "x": area.x,
+        "y": area.y,
+        "w": area.width,
+        "h": area.height,
+    })
+    .to_string()
+    .replace('<', "\\u003c")
+    .replace('>', "\\u003e");
+    format!("<!-- orso:pin {json} -->")
+}
+
 /// The review body: the summary, then each item as a numbered section with its note, where it
 /// was taken, and its screenshot (`image_urls[i]`, when it has one).
 pub fn review_markdown(summary: &str, items: &[ShotItem], image_urls: &[Option<String>]) -> String {
@@ -380,6 +453,9 @@ pub fn review_markdown(summary: &str, items: &[ShotItem], image_urls: &[Option<S
             format!("{side}, {}", item.viewport)
         };
         out.push_str(&format!("\nPage: `{}` ({place})\n", item.path));
+        if let Some(area) = item.area {
+            out.push_str(&format!("{}\n", pin_comment(i + 1, item, area)));
+        }
         if let Some(Some(url)) = image_urls.get(i) {
             out.push_str(&format!("\n![screenshot]({url})\n"));
         }
@@ -407,6 +483,7 @@ mod tests {
             viewport: "desktop".into(),
             image_base64: image.map(|(b, _)| b64(b)),
             mime: image.map(|(_, m)| m.to_string()),
+            area: None,
         }
     }
     fn req(event: ReviewEvent, body: &str, items: Vec<ShotItemIn>) -> ShotReviewIn {
@@ -496,6 +573,7 @@ mod tests {
                 side: Side::Change,
                 viewport: "mobile 390px".into(),
                 image: Some((png(), "png")),
+                area: None,
             },
             ShotItem {
                 note: "Old copy here".into(),
@@ -503,6 +581,7 @@ mod tests {
                 side: Side::Live,
                 viewport: "desktop".into(),
                 image: None,
+                area: None,
             },
         ];
         let md = review_markdown(
@@ -590,6 +669,78 @@ mod tests {
             "Look\n\n![image](https://u/1)\n\n![image](https://u/2)"
         );
         assert_eq!(comment_markdown("", &urls[..1]), "![image](https://u/1)");
+    }
+
+    #[test]
+    fn areas_are_checked_and_rounded() {
+        let with = |x: f64, y: f64, w: f64, h: f64| {
+            let mut i = item(None, "x");
+            i.area = Some(AreaIn {
+                x,
+                y,
+                width: w,
+                height: h,
+            });
+            validate(&req(ReviewEvent::Comment, "", vec![i]))
+        };
+        let ok = with(10.4, 2400.6, 200.0, 99.5).unwrap();
+        assert_eq!(
+            ok[0].area,
+            Some(Area {
+                x: 10,
+                y: 2401,
+                width: 200,
+                height: 100
+            })
+        );
+        for (x, y, w, h) in [
+            (f64::NAN, 0.0, 10.0, 10.0),
+            (-1.0, 0.0, 10.0, 10.0),
+            (0.0, 0.0, 0.0, 10.0),
+            (0.0, 1e9, 10.0, 10.0),
+            (0.0, 0.0, f64::INFINITY, 10.0),
+        ] {
+            assert!(
+                with(x, y, w, h).unwrap_err().message.contains("area"),
+                "{x} {y} {w} {h}"
+            );
+        }
+    }
+
+    #[test]
+    fn markdown_keeps_each_area_in_a_hidden_pin() {
+        let items = vec![ShotItem {
+            note: "Hero".into(),
+            path: "/a-->b<script>".into(),
+            side: Side::Live,
+            viewport: "mobile 390px".into(),
+            image: None,
+            area: Some(Area {
+                x: 1,
+                y: 2,
+                width: 3,
+                height: 4,
+            }),
+        }];
+        let md = review_markdown("", &items, &[None]);
+        let line = md
+            .lines()
+            .find(|l| l.starts_with("<!-- orso:pin "))
+            .unwrap();
+        assert!(line.ends_with(" -->"));
+        let json = &line["<!-- orso:pin ".len()..line.len() - " -->".len()];
+        // Nothing in the page path can end the comment early or open a tag.
+        assert!(!json.contains('<') && !json.contains('>'));
+        let pin: serde_json::Value = serde_json::from_str(json).unwrap();
+        assert_eq!(
+            pin,
+            serde_json::json!({ "n": 1, "path": "/a-->b<script>", "side": "live",
+                "viewport": "mobile 390px", "x": 1, "y": 2, "w": 3, "h": 4 })
+        );
+        // No area, no pin.
+        let mut plain = items.clone();
+        plain[0].area = None;
+        assert!(!review_markdown("", &plain, &[None]).contains("orso:pin"));
     }
 
     #[test]

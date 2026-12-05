@@ -4,7 +4,7 @@ import { insetShellClass } from "./insetShell";
 describe("insetShellClass", () => {
   it("docks under the menubar with a flat bottom edge", () => {
     const docked = insetShellClass(false);
-    expect(docked).toContain("bg-sidebar");
+    expect(docked).toContain("bg-default");
     expect(docked).not.toContain("bg-background");
     expect(docked).toContain("rounded-t-xl");
     expect(docked).toContain("border-b-0");

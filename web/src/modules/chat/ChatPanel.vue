@@ -868,11 +868,7 @@ defineExpose({ insert, insertReference, send: sendWithPageContext, startNew, bus
 <template>
   <div
     data-testid="chat-panel"
-    :class="[
-      'text-default flex h-full min-h-0 flex-col',
-      // Docked, the chat shares the shell surface (primary tint inside a task).
-      layout === 'floating' ? 'bg-background' : 'bg-shell',
-    ]"
+    class="text-default bg-background flex h-full min-h-0 flex-col"
   >
     <div
       data-testid="chat-header"
