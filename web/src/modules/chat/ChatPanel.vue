@@ -477,9 +477,15 @@ watch(
   { immediate: true },
 );
 
-/** The sync just ended (or landed): stop following its now-final transcript. */
+/**
+ * The sync just ended (or landed): stop following its now-final transcript, then read the saved
+ * copy once. The event announcing the end can beat the closing status line down the stream, and
+ * that line ("Done. Your changes and the latest site are combined.") must still show.
+ */
 watch(syncFinished, (done) => {
-  if (done) stopStream();
+  if (!done) return;
+  stopStream();
+  if (activeId.value) void reload(activeId.value);
 });
 
 async function removeChat(id: string) {
