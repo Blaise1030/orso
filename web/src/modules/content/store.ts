@@ -578,6 +578,13 @@ export const useContentStore = defineStore("content", () => {
   }
   function removeItem(index: number) {
     draftItems.value = (draftItems.value ?? []).filter((_, i) => i !== index);
+    // Keep each message on its item: drop the removed item's, move later ones up by one.
+    fieldErrors.value = Object.fromEntries(Object.entries(fieldErrors.value).flatMap(([k, m]) => {
+      const [head, ...rest] = k.split(".");
+      const i = Number(head);
+      if (!rest.length || !Number.isInteger(i) || i < index) return [[k, m]];
+      return i === index ? [] : [[[i - 1, ...rest].join("."), m]];
+    }));
   }
   return { discard, suspend, referenceEntries, loadReferenceEntries, pendingImages, addImage, projectId, collections, nav, media, entries, selectedCollection, entry, draftSource, draftFields, draftItems, draftBody, richBody, setBody, restoreVersion, descriptor, readOnlyReason, saving, saveError, fieldErrors, itemErrors, conflict, needsChange, current, dirty, changedOnDisk, error, loading, open, refresh, refreshForBranch, selectCollection, selectEntry, canLeave, saveDraft, renameEntry, resumeSave, compare, reload, lifecycle, startLifecycle, cancelLifecycle, confirmLifecycle, creation, creating, startCreate, setCreateSlug, discardCreate, confirmCreate, setItem, addItem, removeItem };
 });

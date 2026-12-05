@@ -35,8 +35,10 @@ function checkValue(d: FieldDescriptor, value: unknown, path: (string | number)[
       return;
     }
     if (d.pattern) {
+      // The daemon checks patterns with Rust's `regex` (Unicode-aware, like the `u` flag). A pattern
+      // JavaScript reads differently or can't compile (`(?i)`, `\z`, `\pL`) is left to the daemon.
       let re: RegExp | null = null;
-      try { re = new RegExp(d.pattern); } catch { errors[key] = "pattern is not a valid regular expression"; }
+      try { re = new RegExp(d.pattern, "u"); } catch { re = null; }
       if (re && !re.test(value)) errors[key] = d.patternMessage ?? "does not match the pattern";
     }
     return;

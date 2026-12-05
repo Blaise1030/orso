@@ -42,3 +42,11 @@ it("lets a field required by default be empty, but not missing", () => {
 it("uses the default message when a pattern without its own message fails", () => {
   expect(fieldErrors(product, { sku: "AB-123", note: "y", seo: { title: "Hi" } })).toEqual({ note: "does not match the pattern" });
 });
+
+it("leaves a pattern JavaScript can't read the daemon's way to the daemon", () => {
+  const d: FieldDescriptor = { type: "object", required: true, properties: {
+    code: { type: "string", required: true, pattern: "(?i)^ab$" },
+    num: { type: "string", required: true, pattern: "^\\d+\\z" },
+  } };
+  expect(fieldErrors(d, { code: "AB", num: "12" })).toEqual({});
+});

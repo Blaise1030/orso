@@ -130,6 +130,10 @@ it("shows a list file's problems under the item that has them", async () => {
   expect(useContentStore().fieldErrors).toEqual({ "1.sku": "Use two capitals, a dash and three digits" });
   expect(items()[0].find('[data-testid="field-sku-error"]').text()).toBe("");
   expect(items()[1].get('[data-testid="field-sku-error"]').text()).toBe("sku: Use two capitals, a dash and three digits");
+  // Removing the first item moves the message up with its item.
+  await items()[0].get("button").trigger("click"); await flushPromises();
+  expect(useContentStore().fieldErrors).toEqual({ "0.sku": "Use two capitals, a dash and three digits" });
+  expect(items()[0].get('[data-testid="field-sku-error"]').text()).toBe("sku: Use two capitals, a dash and three digits");
 });
 
 it("keeps the draft on a branch change and offers reload and compare", async () => {
