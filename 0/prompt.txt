@@ -1,0 +1,93 @@
+[Image #1] Add the title of the change in the pull request dropdown
+
+---
+
+[Image #1] Add the title of the change in the pull request dropdown
+
+---
+
+Ok
+
+---
+
+The popup should show the name of the change
+
+---
+
+[Image #1] Do reduce the gap between the dropdown items and the edge
+
+---
+
+Add a divider between the home icon and the preview button, on the left of the divider, add ghost button for back and forth to navigate within the app
+
+---
+
+On agent docked mode, please move the agent on the right side of the avatar
+
+---
+
+Ok
+
+---
+
+[Image #1] For each content collection page, align the title to the top of the page, no extra heading
+
+---
+
+Ok
+
+---
+
+Need slight padding top
+
+---
+
+If sidebar needs to be shown, show it infront of the title
+
+---
+
+[Image #1] Align these items in 1 line
+
+---
+
+[Image #1] For the agent bottom panel reduce the padding between the inset and the badge element
+
+---
+
+[Image #1] Extra brder between element back and forth button
+
+---
+
+[Image #1] On checkout to main please change the buttons to add change button segmeented with a changes dropdown button
+
+---
+
+ok
+
+---
+
+[Image #1] Center the publish button
+
+---
+
+[Image #1] Change the extra label to you are currently working on
+
+---
+
+Reduce the padding around the popup and gaps between the dropdown items
+
+---
+
+[Image #1] Do reduce the padding around the change listing here
+
+---
+
+Instead of expanding the branch, replace the current change info directly
+
+---
+
+[Image #1] Swap the content here, make it into a full branch picker with a back button
+
+---
+
+[Image #1] Remove padding top and horiontally
