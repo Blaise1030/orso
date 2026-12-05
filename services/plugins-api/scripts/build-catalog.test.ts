@@ -53,8 +53,10 @@ test("builds, signs and writes the fixture catalog", async () => {
 });
 
 test("empty source builds an empty signed catalog", () => {
+  const source = join(mkdtempSync(join(tmpdir(), "catalog-src-")), "catalog.ts");
+  writeFileSync(source, "export const catalog = [];\n");
   const r = run(
-    ["--skills-dir", join(fixtures, "skills"), "--public-key-file", join(fixtures, "test-public-key.txt")],
+    ["--source", source, "--skills-dir", join(fixtures, "skills"), "--public-key-file", join(fixtures, "test-public-key.txt")],
     {},
   );
   assert.equal(r.status, 0, r.stderr);

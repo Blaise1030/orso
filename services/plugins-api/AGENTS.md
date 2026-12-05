@@ -5,7 +5,9 @@ catalog (`/v1/catalog`, `/v1/catalog.sig`) and the partners' skill tarballs. Dep
 `.github/workflows/deploy-plugins-api.yml` on merge to `main`.
 
 ## Rules
-- `src/catalog.ts` is the only place partners are defined.
+- `src/catalog.ts` is the only place partners are defined. First-party plugins the app also bundles
+  (`contact-form`) are mirrored in `src/plugins/bundled-catalog.json` and `src/plugins/bundled-skills/`
+  at the repo root: change both together, tarball and `sha256` included.
 - Never edit `src/generated/` or `generated/`. `npm run build` writes them. `npm test` never does:
   it builds the fixture catalog into a temp folder (`test/test-build-dir.ts`).
 - `types/generated/signed.d.ts` types `src/generated/signed.ts` for `npm run typecheck`. Keep the two
