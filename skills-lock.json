@@ -18,28 +18,10 @@
       "source": "obra/superpowers",
       "sourceType": "github"
     },
-    "dispatching-parallel-agents": {
-      "computedHash": "d799e464fdfb0edc80b3b7ad7cce03e64ee07fc5db231c988688a81438503659",
-      "skillPath": "skills/dispatching-parallel-agents/SKILL.md",
-      "source": "obra/superpowers",
-      "sourceType": "github"
-    },
     "domain-modeling": {
       "computedHash": "b78689833404148c769077355e12dbe5ad996a158a1e21e58ddf169e439d9d8c",
       "skillPath": "skills/engineering/domain-modeling/SKILL.md",
       "source": "mattpocock/skills",
-      "sourceType": "github"
-    },
-    "executing-plans": {
-      "computedHash": "81e01e598f433bf20e857a6bf79c93c5bde656596084296645a7e921d20018d7",
-      "skillPath": "skills/executing-plans/SKILL.md",
-      "source": "obra/superpowers",
-      "sourceType": "github"
-    },
-    "finishing-a-development-branch": {
-      "computedHash": "7e24d821d45b8f10773edd9f1a4be2fac90eedae4f8fc8e70e34e27e44d3f3c0",
-      "skillPath": "skills/finishing-a-development-branch/SKILL.md",
-      "source": "obra/superpowers",
       "sourceType": "github"
     },
     "grilling": {
@@ -60,23 +42,11 @@
       "source": "obra/superpowers",
       "sourceType": "github"
     },
-    "requesting-code-review": {
-      "computedHash": "f6a532d71e6854d65aa61cfb093b6702177c67b68ca0045fe383680f5ea71989",
-      "skillPath": "skills/requesting-code-review/SKILL.md",
-      "source": "obra/superpowers",
-      "sourceType": "github"
-    },
     "stageshow": {
       "commit": "299140fafd08df55a9c234e610c3f64af3f45531",
       "computedHash": "faaf72b41c206b98da5788093eb07fcdceb80dee90b5dc6dd921048196279474",
       "skillPath": "stageshow/SKILL.md",
       "source": "benjitaylor/skills",
-      "sourceType": "github"
-    },
-    "subagent-driven-development": {
-      "computedHash": "ed60879592a02e8416cadf41d1c71613a19e9c1ccd71f42af1abaf51e9f3483a",
-      "skillPath": "skills/subagent-driven-development/SKILL.md",
-      "source": "obra/superpowers",
       "sourceType": "github"
     },
     "systematic-debugging": {
@@ -91,18 +61,6 @@
       "source": "obra/superpowers",
       "sourceType": "github"
     },
-    "using-git-worktrees": {
-      "computedHash": "b69324cb5e5ba5b846fc2ae2811616008dc6f19858245100e472713190d4c9e4",
-      "skillPath": "skills/using-git-worktrees/SKILL.md",
-      "source": "obra/superpowers",
-      "sourceType": "github"
-    },
-    "using-superpowers": {
-      "computedHash": "6a9104fac7e16c3cec2bc118943aefd331cac35b4cfabd427cea4dc16337c6a5",
-      "skillPath": "skills/using-superpowers/SKILL.md",
-      "source": "obra/superpowers",
-      "sourceType": "github"
-    },
     "verification-before-completion": {
       "computedHash": "09b0e3a4689c1c38a3b8fc6ef57a1d4165aa33c0013d546dbde9dd348941a319",
       "skillPath": "skills/verification-before-completion/SKILL.md",
@@ -114,12 +72,6 @@
       "computedHash": "90b33035f60f124e18c7628a0ad2c3d98a37889cb4fd644cc539b52139ab1648",
       "skillPath": "skills/web-design-craft/SKILL.md",
       "source": "muhammadmahindar/web-design-craft",
-      "sourceType": "github"
-    },
-    "writing-plans": {
-      "computedHash": "ef082ddb5354d736059397133b3682e8a0c85c57906affe47c9da354cbb7c91e",
-      "skillPath": "skills/writing-plans/SKILL.md",
-      "source": "obra/superpowers",
       "sourceType": "github"
     },
     "writing-skills": {

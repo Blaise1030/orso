@@ -13,6 +13,8 @@
    1. Write the slice's end-to-end test and watch it fail.
    2. For each acceptance criterion: write a failing unit test, then the least code that passes it, then refactor.
    3. The end-to-end test passes last.
+
+   Where `test-driven-development` says to run the project's suite, run the tests the project's verification rules require before a PR (in orso, `just test-affected`), not every test. CI runs the rest.
 6. When you hit a bug, use `systematic-debugging` rather than guessing.
 7. Make small commits in the project's commit format.
 

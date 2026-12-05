@@ -3,7 +3,7 @@
 
 Run these before opening a PR. A PR isn't ready until every **Must pass** command passes. CI (`.github/workflows/ci.yml`) runs the same checks; this file is so an agent runs them first.
 
-**Test only what the change affects.** `just test-affected` runs the tests CI would pick for your checkout, including uncommitted changes ([testing.md](testing.md#which-tests-ci-runs)). It runs the full suite only when the change touches shared code. Don't run the full suite locally otherwise: it takes 5–10 minutes on a quiet machine and much longer next to other builds, and CI runs everything the change can break.
+**Test only what the change affects.** `just test-affected` runs the tests CI would pick for your checkout, including uncommitted changes ([testing.md](testing.md#which-tests-ci-runs)). It runs the full suite only when the change touches shared code. Don't run the full suite locally otherwise: it takes 5–10 minutes on a quiet machine and much longer next to other builds, and CI runs everything the change can break. This overrides any skill, plan or brief that says to run the full test suite locally.
 
 | Check | Command | Must pass |
 |---|---|---|
