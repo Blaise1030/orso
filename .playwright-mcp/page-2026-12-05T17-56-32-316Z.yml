@@ -1,0 +1,309 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - banner [ref=e3]:
+      - img "Scootch" [ref=e4]
+      - navigation "Scootch" [ref=e6]:
+        - link "Documentation ↗" [ref=e7] [cursor=pointer]:
+          - /url: https://github.com/saniaio/scootch#readme
+        - link "Changelog ↗" [ref=e8] [cursor=pointer]:
+          - /url: https://github.com/saniaio/scootch/commits/main
+        - link "Install" [ref=e9] [cursor=pointer]:
+          - /url: "#install"
+      - generic [ref=e10]:
+        - paragraph [aria-hidden] [ref=e11]:
+          - generic [ref=e12]: +
+          - generic [ref=e13]: +
+          - generic [ref=e14]: +
+          - generic [ref=e15]: +
+        - heading "Precision design feedback for agent- built projects⁠" [level=1] [ref=e16]
+        - generic [ref=e18]:
+          - list [ref=e19]:
+            - listitem [ref=e20]:
+              - link "( A ) Fine-tune values intuitively" [ref=e21] [cursor=pointer]:
+                - /url: "#fine-tune"
+                - generic [ref=e22]: ( A )
+                - generic [ref=e23]: Fine-tune values intuitively
+            - listitem [ref=e24]:
+              - link "( B ) See your tokens in context" [ref=e25] [cursor=pointer]:
+                - /url: "#tokens"
+                - generic [ref=e26]: ( B )
+                - generic [ref=e27]: See your tokens in context
+            - listitem [ref=e28]:
+              - link "( C ) Measure and mark up easily" [ref=e29] [cursor=pointer]:
+                - /url: "#measure"
+                - generic [ref=e30]: ( C )
+                - generic [ref=e31]: Measure and mark up easily
+            - listitem [ref=e32]:
+              - link "( D ) Leave comments with context" [ref=e33] [cursor=pointer]:
+                - /url: "#comments"
+                - generic [ref=e34]: ( D )
+                - generic [ref=e35]: Leave comments with context
+          - paragraph [ref=e36]: Scootch cuts design QA in half by bringing the design environment into your code. Change spacing, type, colour and more straight on the page, checked against your own tokens. No more round-tripping when you can just have accurate, contextual feedback.
+    - generic [ref=e38]:
+      - generic [ref=e39]:
+        - generic [ref=e40]:
+          - generic [ref=e41]:
+            - 'img "A magazine home page: Finite Bliss" [ref=e42]'
+            - generic [aria-hidden]:
+              - generic: "92"
+              - generic: "56"
+          - generic [ref=e48]:
+            - paragraph [ref=e49]: Spacing
+            - generic [ref=e50]:
+              - generic [ref=e51]: Margin
+              - generic "Not a token value" [ref=e53]:
+                - textbox "margin top" [ref=e54]: "92"
+                - button "Pick a token for margin top" [ref=e55] [cursor=pointer]
+              - generic "Not set" [ref=e60]:
+                - textbox "margin right" [ref=e61]: "0"
+                - button "Pick a token for margin right" [ref=e62] [cursor=pointer]
+              - generic "Not a token value" [ref=e67]:
+                - textbox "margin bottom" [ref=e68]: "56"
+                - button "Pick a token for margin bottom" [ref=e69] [cursor=pointer]
+              - generic "Not set" [ref=e74]:
+                - textbox "margin left" [ref=e75]: "0"
+                - button "Pick a token for margin left" [ref=e76] [cursor=pointer]
+              - generic [ref=e80]:
+                - generic [ref=e81]: Padding
+                - generic "Not set" [ref=e83]:
+                  - textbox "padding top" [ref=e84]: "0"
+                  - button "Pick a token for padding top" [ref=e85] [cursor=pointer]
+                - generic "Not set" [ref=e90]:
+                  - textbox "padding right" [ref=e91]: "0"
+                  - button "Pick a token for padding right" [ref=e92] [cursor=pointer]
+                - generic "Not set" [ref=e97]:
+                  - textbox "padding bottom" [ref=e98]: "0"
+                  - button "Pick a token for padding bottom" [ref=e99] [cursor=pointer]
+                - generic "Not set" [ref=e104]:
+                  - textbox "padding left" [ref=e105]: "0"
+                  - button "Pick a token for padding left" [ref=e106] [cursor=pointer]
+                - generic [ref=e110]: 518 × 195
+        - generic [ref=e111]:
+          - paragraph [ref=e112]: ( A )
+          - paragraph [ref=e113]: Fine-tune values intuitively
+          - heading "Tweak your code like a design file" [level=2] [ref=e114]
+          - paragraph [aria-hidden] [ref=e115]:
+            - generic [ref=e116]: +
+            - generic [ref=e117]: +
+            - generic [ref=e118]: +
+            - generic [ref=e119]: +
+          - paragraph [ref=e120]: Click any element and change its spacing, layout, type, fill and more. Drag a value, type one, or pick a token; it all renders live on the page, and registers as a note for your agent to pick up. You can now use years of design-tool muscle memory straight in the build.
+      - generic [ref=e121]:
+        - generic [ref=e122]:
+          - img "A portrait with a dotted mark and a title over it" [ref=e124]
+          - generic [ref=e127]:
+            - paragraph [ref=e128]: Type
+            - generic [ref=e129]:
+              - generic "Uses title-display" [ref=e130]:
+                - button "Type style" [ref=e134] [cursor=pointer]: .title-display
+                - button "Pick a token for Type style" [ref=e136]
+              - generic [ref=e140]:
+                - textbox "Search tokens" [ref=e142]
+                - generic [ref=e143]:
+                  - generic [ref=e144]:
+                    - generic [ref=e145]: title-display
+                    - generic [ref=e146]: 120/100
+                  - generic [ref=e147]:
+                    - generic [ref=e148]: title-blocky
+                    - generic [ref=e149]: 120/100
+                  - generic [ref=e150]:
+                    - generic [ref=e151]: title-grotesk
+                    - generic [ref=e152]: 120/100
+        - generic [ref=e153]:
+          - paragraph [ref=e154]: ( B )
+          - paragraph [ref=e155]: See your tokens in context
+          - heading "Use your design system to catch outliers" [level=2] [ref=e156]
+          - paragraph [aria-hidden] [ref=e157]:
+            - generic [ref=e158]: +
+            - generic [ref=e159]: +
+            - generic [ref=e160]: +
+            - generic [ref=e161]: +
+          - paragraph [ref=e162]: Scootch pulls your actual CSS tokens and checks every value on the page against them, so you can tell at a glance what belongs and what your agent just... made up. Works with Tailwind v4 and most token conventions out of the box. You can also use this freely even if you don’t have a system (I won’t judge).
+      - generic [ref=e163]:
+        - generic [ref=e164]:
+          - img "A poster for the Lifebuilding series, batch 26" [ref=e166]
+          - generic:
+            - generic:
+              - paragraph: Strokes
+              - generic:
+                - generic:
+                  - paragraph: Stroke 1
+                  - generic:
+                    - textbox "Comment on stroke 1":
+                      - /placeholder: Comment
+        - generic [ref=e175]:
+          - paragraph [ref=e176]: ( C )
+          - paragraph [ref=e177]: Measure and mark up easily
+          - heading "A squiggle is worth a thousand words" [level=2] [ref=e178]
+          - paragraph [aria-hidden] [ref=e179]:
+            - generic [ref=e180]: +
+            - generic [ref=e181]: +
+            - generic [ref=e182]: +
+            - generic [ref=e183]: +
+          - paragraph [ref=e184]: You know the primal designer urge to drag a ruler out and check if everything aligns... well, you can just do that now. Also, mark up anything you need and attach a comment to it so you can easily tell your robot what on earth you’re actually talking about.
+      - generic [ref=e185]:
+        - generic [ref=e186]:
+          - 'img "Two phone screens: a question card above an essay" [ref=e188]'
+          - generic:
+            - generic:
+              - paragraph: Comment
+              - generic:
+                - textbox "Comment":
+                  - /placeholder: Add a note. Enter to save
+        - generic [ref=e198]:
+          - paragraph [ref=e199]: ( D )
+          - paragraph [ref=e200]: Leave comments with context
+          - heading "Stick a note on simply anything" [level=2] [ref=e201]
+          - paragraph [aria-hidden] [ref=e202]:
+            - generic [ref=e203]: +
+            - generic [ref=e204]: +
+            - generic [ref=e205]: +
+            - generic [ref=e206]: +
+          - paragraph [ref=e207]: Drop a comment pinned to any element, with or without value changes attached. Every note gets a numbered marker on the page, and your tweaks save themselves. Hit ‘Copy’ to hand them all to your agent as text, or it can read straight from .notes/notes.json when you give it a nudge.
+    - generic [ref=e208]:
+      - generic [ref=e209]:
+        - heading "See what’s off and fix it fast" [level=2] [ref=e210]:
+          - generic [ref=e211]: See what’s off
+          - generic [ref=e212]: and fix it fast
+        - paragraph [ref=e213]: "Keep the speed of building with an agent, without losing the fidelity. Here’s how to add it to your project:"
+        - region "Install" [ref=e214]:
+          - generic [ref=e217]:
+            - tablist [ref=e218]:
+              - tab "Prompt" [selected] [ref=e219]
+              - tab "npm" [ref=e220]
+              - tab "Next.js" [ref=e221]
+              - tab "Vite" [ref=e222]
+            - tabpanel "Prompt" [ref=e223]:
+              - generic [ref=e225]:
+                - generic [ref=e226]: "Add Scootch to this project. It is a dev-only inspector for React apps: it renders nothing in production. 1. Install it as a dev dependency: npm install -D scootch 2. Find where the app is mounted (Next.js: the root layout; Vite: main.tsx). Import Scootch from 'scootch' and render <Scootch /> once, next to the app. It brings its own styles: there is no CSS file to import. 3. Make notes save to .notes/notes.json. Next.js: add app/api/notes/route.js that re-exports GET, POST, PATCH and DELETE from 'scootch/next'. Vite: add scootchNotes() from 'scootch/vite' to the plugins. 4. Add .notes/ to .gitignore. 5. Start the dev server and check that Scootch's bar shows at the bottom of the page. 6. From now on, when I say \"sc\": read .notes/notes.json, act on every open note, then mark each one resolved with a one-line reply. Save that to your project instructions file (AGENTS.md, CLAUDE.md or the like) so it holds in every future session, for you and for any other agent. 7. When it all works, tell me: \"Scootch is installed. Click anything on the page to inspect it, and type sc whenever you want me to check your notes.\""
+                - button "Copy" [ref=e227]
+      - generic:
+        - generic:
+          - generic [ref=e233]:
+            - paragraph [ref=e234]: Fill
+            - generic "Uses --ss-foreground" [ref=e235]:
+              - button "Colour" [ref=e237] [cursor=pointer]: ss-foreground
+              - button "Pick a token for Colour" [ref=e239]
+          - button "Switch to dark mode" [ref=e245] [cursor=pointer]
+        - generic:
+          - generic [ref=e249]:
+            - paragraph [ref=e250]: Comment
+            - textbox "Comment" [ref=e252]:
+              - /placeholder: Add a note. Enter to save
+              - text: The headline sits too close to the image. Open the gap to 40.
+          - generic:
+            - generic [ref=e254]:
+              - paragraph [ref=e255]: Border
+              - generic [ref=e256]:
+                - group "Sides" [ref=e257]:
+                  - button "Top" [pressed] [ref=e259]
+                  - button "Left" [ref=e262]
+                  - button "All sides" [ref=e264]
+                  - button "Right" [ref=e267]
+                  - button "Bottom" [ref=e270]
+                - generic [ref=e273]:
+                  - group "Style" [ref=e275]:
+                    - button [ref=e276]:
+                      - img "None" [ref=e277]
+                    - button [pressed] [ref=e280]:
+                      - img "Solid" [ref=e281]
+                    - button [ref=e282]:
+                      - img "Dashed" [ref=e283]
+                    - button [ref=e284]:
+                      - img "Dotted" [ref=e285]
+                  - generic "Uses --ss-foreground" [ref=e287]:
+                    - button "Colour" [ref=e289] [cursor=pointer]: ss-foreground
+                    - button "Pick a token for Colour" [ref=e291]
+                  - generic "Uses --border-width" [ref=e295]:
+                    - textbox "Width" [ref=e298]: "1"
+                    - generic [ref=e299]:
+                      - generic [ref=e300]: px
+                      - button "Pick a token for Width" [ref=e301]
+            - generic [ref=e306]:
+              - paragraph [ref=e307]: Type
+              - generic "Uses ss-display" [ref=e308]:
+                - button "Type style" [ref=e312] [cursor=pointer]: .ss-display
+                - button "Pick a token for Type style" [ref=e314]
+          - generic:
+            - generic [ref=e319]:
+              - paragraph [ref=e320]: Spacing
+              - generic [ref=e321]:
+                - generic [ref=e322]: Margin
+                - generic "Not set" [ref=e324]:
+                  - textbox "margin top" [ref=e325]: "0"
+                  - button "Pick a token for margin top" [ref=e326] [cursor=pointer]
+                - generic "Not set" [ref=e331]:
+                  - textbox "margin right" [ref=e332]: "0"
+                  - button "Pick a token for margin right" [ref=e333] [cursor=pointer]
+                - generic "Uses --space-24" [ref=e338]:
+                  - textbox "margin bottom" [ref=e339]: "24"
+                  - button "Pick a token for margin bottom" [ref=e340] [cursor=pointer]
+                - generic "Not set" [ref=e345]:
+                  - textbox "margin left" [ref=e346]: "0"
+                  - button "Pick a token for margin left" [ref=e347] [cursor=pointer]
+                - generic [ref=e351]:
+                  - generic [ref=e352]: Padding
+                  - generic "Uses --space-12" [ref=e354]:
+                    - textbox "padding top" [ref=e355]: "12"
+                    - button "Pick a token for padding top" [ref=e356] [cursor=pointer]
+                  - generic "Uses --space-16" [ref=e361]:
+                    - textbox "padding right" [ref=e362]: "16"
+                    - button "Pick a token for padding right" [ref=e363] [cursor=pointer]
+                  - generic "Uses --space-12" [ref=e368]:
+                    - textbox "padding bottom" [ref=e369]: "12"
+                    - button "Pick a token for padding bottom" [ref=e370] [cursor=pointer]
+                  - generic "Uses --space-16" [ref=e375]:
+                    - textbox "padding left" [ref=e376]: "16"
+                    - button "Pick a token for padding left" [ref=e377] [cursor=pointer]
+                  - generic [ref=e381]: 485 × 88
+            - generic [ref=e383]:
+              - paragraph [ref=e384]: Fill
+              - generic "Uses foreground to background, which isn't in the token list" [ref=e385]:
+                - button "Gradient" [ref=e387] [cursor=pointer]: Linear 90°
+                - button "Pick a token for Gradient" [ref=e389]
+        - generic [ref=e394]:
+          - paragraph [ref=e395]: sc
+          - generic [ref=e397]:
+            - button "Working" [expanded] [ref=e398]
+            - list [ref=e402]
+    - contentinfo [ref=e404]:
+      - generic [ref=e405]:
+        - generic [ref=e406]:
+          - generic [ref=e407]:
+            - img "Scootch" [ref=e408]
+            - paragraph [ref=e410]: v1.0.0
+          - generic [ref=e411]:
+            - list [ref=e412]:
+              - listitem [ref=e413]:
+                - link "Documentation" [ref=e414] [cursor=pointer]:
+                  - /url: https://github.com/saniaio/scootch#readme
+                  - text: Documentation ↗
+              - listitem [ref=e415]:
+                - link "Changelog" [ref=e416] [cursor=pointer]:
+                  - /url: https://github.com/saniaio/scootch/commits/main
+                  - text: Changelog ↗
+              - listitem [ref=e417]:
+                - link "MIT Licence" [ref=e418] [cursor=pointer]:
+                  - /url: https://github.com/saniaio/scootch/blob/main/LICENSE
+                  - text: MIT Licence ↗
+            - paragraph [ref=e419]: Time to build (well).
+        - region "Questions" [ref=e420]:
+          - heading "Questions" [level=2] [ref=e421]
+          - generic [ref=e423]:
+            - heading [level=3] [ref=e425]:
+              - button "Is Scootch free to use?" [ref=e426]
+            - heading [level=3] [ref=e431]:
+              - button "Who is this for?" [ref=e432]
+            - heading [level=3] [ref=e437]:
+              - button "Does it change my code?" [ref=e438]
+            - heading [level=3] [ref=e443]:
+              - button "How do my notes get to my agent?" [ref=e444]
+            - heading [level=3] [ref=e449]:
+              - button "What does it work with?" [ref=e450]
+            - heading [level=3] [ref=e455]:
+              - button "Do I need a design system first?" [ref=e456]
+            - heading [level=3] [ref=e461]:
+              - button "Who built it?" [ref=e462]
+            - heading [level=3] [ref=e467]:
+              - button "How can I give feedback?" [ref=e468]
+  - alert [ref=e474]
