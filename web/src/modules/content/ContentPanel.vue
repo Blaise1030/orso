@@ -146,8 +146,19 @@ const EDITOR_PANEL: SplitterItem = { id: "content-editor", slot: "editor", order
 const collectionQuery = ref("");
 const validNames = computed(() => new Set(validCollections.value.map(c => c.name)));
 
+/**
+ * Keep the collections the catalog lists that match. A group stays while it holds any: whole when
+ * its own name matches, else with just its matching entries.
+ */
 function filterNav(nodes: ContentNavNode[], q: string): ContentNavNode[] {
-  return nodes.filter(n => validNames.value.has(n.name) && (!q || (n.label || humanize(n.name)).toLowerCase().includes(q)));
+  const matches = (n: ContentNavNode) => !q || (n.label || humanize(n.name)).toLowerCase().includes(q);
+  return nodes.flatMap((n): ContentNavNode[] => {
+    if (n.type === "group") {
+      const children = filterNav(n.children ?? [], matches(n) ? "" : q);
+      return children.length ? [{ ...n, children }] : [];
+    }
+    return validNames.value.has(n.name) && matches(n) ? [n] : [];
+  });
 }
 
 const filteredNav = computed(() => {
@@ -442,6 +453,7 @@ function askAI(text: string) {
             <ContentNavNodes
               :nodes="filteredNav"
               :selected="store.selectedCollection"
+              :filtering="!!collectionQuery.trim()"
               @open="openNavLeaf"
             />
             <p v-if="!filteredNav.length" class="text-dimmed px-3 py-2 text-xs" data-testid="content-collections-empty">No matches</p>

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { ContentNode } from "@/core/types";
 import {
   addChild,
   emptyCollection,
@@ -26,6 +27,20 @@ describe("content-schema model", () => {
     const next = addChild(group, { ...emptyCollection(), name: "posts", path: "a" });
     expect(next.content).toHaveLength(1);
     expect(next.content![0]!.name).toBe("posts");
+  });
+
+  it("a group that uses items keeps its children there", () => {
+    const group: ContentNode = { name: "docs", type: "group", items: [{ ...emptyCollection(), name: "guides", path: "a" }] };
+    const next = addChild(group, { ...emptyCollection(), name: "api", path: "b" });
+    expect(next.items!.map(n => n.name)).toEqual(["guides", "api"]);
+    expect(next.content).toBeUndefined();
+    const tree = updateNode([group], [0, 0], { path: "c" });
+    expect(tree[0]!.items![0]!.path).toBe("c");
+    expect(tree[0]!.content).toBeUndefined();
+    expect(removeNode([group], [0, 0])[0]!.items).toEqual([]);
+    expect(validateClient([{ ...group, items: [{ name: "guides" }] }], {})).toEqual([
+      { path: ["docs", "guides"], message: "needs a path" },
+    ]);
   });
 
   it("updateNode patches by path", () => {

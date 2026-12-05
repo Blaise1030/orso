@@ -588,7 +588,7 @@ fn settings_for_catalog(project_root: &Path) -> Result<crate::settings::ProjectS
     }
 }
 
-/// The sidebar: one flat list in the order `content` gives.
+/// The sidebar, in the order `content` gives: a group is a heading over its own entries.
 fn nav_from_settings(nodes: &[ContentNode]) -> Vec<ContentNavNode> {
     nodes
         .iter()
@@ -596,7 +596,7 @@ fn nav_from_settings(nodes: &[ContentNode]) -> Vec<ContentNavNode> {
             name: n.name.clone(),
             label: n.label.clone(),
             node_type: n.node_type.clone(),
-            children: None,
+            children: n.is_group().then(|| nav_from_settings(n.children())),
         })
         .collect()
 }

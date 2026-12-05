@@ -170,14 +170,15 @@ fn default_collection_type() -> String {
     "collection".into()
 }
 
-/// One entry in the settings `content` list: a collection, or a single file.
+/// One entry in the settings `content` tree: a collection, a single file, or a group that nests
+/// other entries under a sidebar heading.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ContentNode {
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
-    /// `collection` | `file`. Omitted → `collection`.
+    /// `collection` | `file` | `group`. Omitted → `collection`.
     #[serde(
         rename = "type",
         default = "default_collection_type",
@@ -214,6 +215,27 @@ pub struct ContentNode {
     pub list: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub operations: Option<ContentOperations>,
+    /// A group's entries, as Pages CMS spells it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub items: Option<Vec<ContentNode>>,
+    /// A group's entries, as orso spelled it first. A group sets `items` or `content`, never both,
+    /// and keeps the one it was written with.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content: Option<Vec<ContentNode>>,
+}
+
+impl ContentNode {
+    pub fn is_group(&self) -> bool {
+        self.node_type == "group"
+    }
+
+    /// A group's entries, from `items` or `content`; empty for a collection or file.
+    pub fn children(&self) -> &[ContentNode] {
+        self.items
+            .as_deref()
+            .or(self.content.as_deref())
+            .unwrap_or(&[])
+    }
 }
 
 /// Per-entry create / rename / delete switches. Missing keys use the type's default.
@@ -235,10 +257,18 @@ fn is_default_collection_type(t: &str) -> bool {
 /// Back-compat alias for collection/file-shaped nodes.
 pub type ContentCollectionConfig = ContentNode;
 
-/// Editable entries (collections and files), in order. `content` is one flat list: groups
-/// are not supported.
+/// Editable entries (collections and files), depth-first in the order the file gives. Groups are
+/// sidebar headings only, so they are left out and their entries take their place.
 pub fn flatten_content(nodes: &[ContentNode]) -> Vec<&ContentNode> {
-    nodes.iter().collect()
+    let mut out = Vec::new();
+    for node in nodes {
+        if node.is_group() {
+            out.extend(flatten_content(node.children()));
+        } else {
+            out.push(node);
+        }
+    }
+    out
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -579,7 +609,25 @@ fn content_merge_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> bool 
 const CONTENT_KINDS: &[&str] = &[
     "markdown", "mdx", "json", "yaml", "toml", "datagrid", "code", "raw",
 ];
-const CONTENT_NODE_TYPES: &[&str] = &["collection", "file"];
+const CONTENT_NODE_TYPES: &[&str] = &["collection", "file", "group"];
+/// The keys a group lists its entries under: Pages CMS's `items`, or orso's `content`.
+const GROUP_KEYS: [&str; 2] = ["items", "content"];
+/// Keys that describe a collection's or file's entries; a group, which has none, must not set them.
+/// Kept in step with `contentNodeSchema` (web) and `schemas/orso.schema.json`.
+const COLLECTION_ONLY_KEYS: [&str; 12] = [
+    "kind",
+    "pattern",
+    "format",
+    "delimiters",
+    "subfolders",
+    "exclude",
+    "filename",
+    "list",
+    "operations",
+    "preview",
+    "singleton",
+    "view",
+];
 
 fn components_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> Map<String, Value> {
     let Some(value) = raw.get("components") else {
@@ -652,13 +700,6 @@ fn parse_content_nodes(
             .get("type")
             .and_then(Value::as_str)
             .unwrap_or("collection");
-        if node_type == "group" || obj.contains_key("content") {
-            errors.insert(
-                "content".into(),
-                format!("{name:?}: groups are not supported; list its collections directly under content"),
-            );
-            return Vec::new();
-        }
         if !CONTENT_NODE_TYPES.contains(&node_type) {
             errors.insert(
                 "content".into(),
@@ -674,6 +715,20 @@ fn parse_content_nodes(
             .and_then(Value::as_str)
             .filter(|s| !s.is_empty())
             .is_some();
+        if node_type == "group" {
+            match parse_group(&name, obj, names, components, errors) {
+                Some(group) => out.push(group),
+                None => return Vec::new(),
+            }
+            continue;
+        }
+        if GROUP_KEYS.iter().any(|key| obj.contains_key(*key)) {
+            errors.insert(
+                "content".into(),
+                format!("{name:?} only a group can nest entries; set type: group"),
+            );
+            return Vec::new();
+        }
         if !has_path {
             errors.insert("content".into(), format!("{name:?} needs a path"));
             return Vec::new();
@@ -707,6 +762,73 @@ fn parse_content_nodes(
         }
     }
     out
+}
+
+/// A group: a sidebar heading with no path or fields, nesting entries under `items` or `content`.
+/// Its entries share `names` with the rest of the tree. `None` once an error is recorded.
+fn parse_group(
+    name: &str,
+    obj: &Map<String, Value>,
+    names: &mut BTreeMap<String, ()>,
+    components: &Map<String, Value>,
+    errors: &mut FieldErrors,
+) -> Option<ContentNode> {
+    fn fail(errors: &mut FieldErrors, message: String) -> Option<ContentNode> {
+        errors.insert("content".into(), message);
+        None
+    }
+    // Present at all, even empty or null: the schemas reject the key, so the daemon does too.
+    if obj.contains_key("path") {
+        return fail(errors, format!("{name:?} group must not have a path"));
+    }
+    if obj.contains_key("fields") {
+        return fail(errors, format!("{name:?} group must not have fields"));
+    }
+    if let Some(key) = COLLECTION_ONLY_KEYS
+        .iter()
+        .find(|key| obj.contains_key(**key))
+    {
+        return fail(
+            errors,
+            format!("{name:?} group must not have {key}: a group is only a sidebar heading"),
+        );
+    }
+    let present: Vec<&str> = GROUP_KEYS
+        .into_iter()
+        .filter(|key| obj.contains_key(*key))
+        .collect();
+    if present.len() > 1 {
+        return fail(
+            errors,
+            format!("{name:?} group lists its entries under items or content, not both"),
+        );
+    }
+    let children = match present.first().map(|key| (*key, &obj[*key])) {
+        None => Vec::new(),
+        Some((_, Value::Array(items))) => {
+            let children = parse_content_nodes(items, names, components, errors);
+            if errors.contains_key("content") {
+                return None;
+            }
+            children
+        }
+        Some((key, _)) => return fail(errors, format!("{name:?} group {key} must be a list")),
+    };
+    let mut head = obj.clone();
+    for key in GROUP_KEYS {
+        head.remove(key);
+    }
+    match serde_json::from_value::<ContentNode>(Value::Object(head)) {
+        Ok(mut group) => {
+            if present.first() == Some(&"content") {
+                group.content = Some(children);
+            } else {
+                group.items = Some(children);
+            }
+            Some(group)
+        }
+        Err(e) => fail(errors, format!("{name:?}: {e}")),
+    }
 }
 
 fn node_extras(
@@ -1905,23 +2027,183 @@ mod tests {
         );
     }
 
-    #[test]
-    fn content_rejects_groups() {
+    fn validate_content(content: Value) -> Result<ProjectSettings, FieldErrors> {
         let tmp = tempfile::tempdir().unwrap();
         write_astro(tmp.path(), "astro.config.mjs");
-        for node in [
-            json!({ "name": "blog", "type": "group", "content": [{ "name": "posts", "path": "a" }] }),
-            json!({ "name": "blog", "path": "a", "content": [{ "name": "posts", "path": "b" }] }),
+        let Value::Object(map) = json!({ "content": content }) else {
+            panic!()
+        };
+        validate(tmp.path(), &map)
+    }
+
+    #[test]
+    fn content_group_nests_items_or_content() {
+        for key in ["items", "content"] {
+            let settings = validate_content(json!([
+                { "name": "docs", "label": "Docs", "type": "group",
+                  key: [{ "name": "guides", "path": "src/content/guides" }] },
+                { "name": "posts", "path": "src/content/posts" },
+            ]))
+            .unwrap();
+            let group = &settings.content[0];
+            assert_eq!(group.node_type, "group");
+            assert_eq!(group.label.as_deref(), Some("Docs"));
+            let children = group.children();
+            assert_eq!(children.len(), 1, "{key}");
+            assert_eq!(children[0].name, "guides");
+            let leaves: Vec<_> = flatten_content(&settings.content)
+                .iter()
+                .map(|n| n.name.as_str())
+                .collect();
+            assert_eq!(leaves, vec!["guides", "posts"]);
+        }
+    }
+
+    #[test]
+    fn content_group_keeps_the_key_it_was_written_with() {
+        for key in ["items", "content"] {
+            let settings = validate_content(json!([
+                { "name": "docs", "type": "group", key: [{ "name": "guides", "path": "a" }] },
+            ]))
+            .unwrap();
+            let saved = serde_json::to_value(&settings.content[0]).unwrap();
+            assert!(saved.get(key).is_some(), "{key}: {saved}");
+            let other = if key == "items" { "content" } else { "items" };
+            assert!(saved.get(other).is_none(), "{key}: {saved}");
+        }
+    }
+
+    #[test]
+    fn content_groups_nest_inside_groups() {
+        let settings = validate_content(json!([
+            { "name": "docs", "type": "group", "items": [
+                { "name": "api", "type": "group", "content": [
+                    { "name": "endpoints", "path": "src/content/endpoints" },
+                ] },
+                { "name": "guides", "path": "src/content/guides" },
+            ] },
+        ]))
+        .unwrap();
+        let leaves: Vec<_> = flatten_content(&settings.content)
+            .iter()
+            .map(|n| n.name.as_str())
+            .collect();
+        assert_eq!(leaves, vec!["endpoints", "guides"]);
+    }
+
+    #[test]
+    fn content_names_are_unique_across_groups() {
+        let err = validate_content(json!([
+            { "name": "posts", "path": "a" },
+            { "name": "docs", "type": "group", "items": [{ "name": "posts", "path": "b" }] },
+        ]))
+        .unwrap_err();
+        assert!(
+            err["content"].contains("duplicate name \"posts\""),
+            "{err:?}"
+        );
+        let err = validate_content(json!([
+            { "name": "docs", "type": "group", "items": [{ "name": "docs", "path": "b" }] },
+        ]))
+        .unwrap_err();
+        assert!(
+            err["content"].contains("duplicate name \"docs\""),
+            "{err:?}"
+        );
+    }
+
+    #[test]
+    fn content_group_rejects_path_fields_and_both_keys() {
+        for (node, message) in [
+            (
+                json!({ "name": "docs", "type": "group", "path": "a", "items": [] }),
+                "\"docs\" group must not have a path",
+            ),
+            (
+                json!({ "name": "docs", "type": "group", "fields": [], "items": [] }),
+                "\"docs\" group must not have fields",
+            ),
+            (
+                json!({ "name": "docs", "type": "group", "items": [], "content": [] }),
+                "\"docs\" group lists its entries under items or content, not both",
+            ),
+            (
+                json!({ "name": "docs", "type": "group", "items": "x" }),
+                "\"docs\" group items must be a list",
+            ),
+            (
+                json!({ "name": "posts", "path": "a", "items": [{ "name": "x", "path": "b" }] }),
+                "\"posts\" only a group can nest entries; set type: group",
+            ),
         ] {
-            let Value::Object(map) = json!({ "content": [node] }) else {
-                panic!()
-            };
-            let err = validate(tmp.path(), &map).unwrap_err();
-            assert!(
-                err["content"].contains("groups are not supported"),
-                "{err:?}"
+            let err = validate_content(json!([node])).unwrap_err();
+            assert_eq!(err["content"], message);
+        }
+    }
+
+    #[test]
+    fn content_group_rejects_path_and_fields_keys_even_when_empty() {
+        for (node, message) in [
+            (
+                json!({ "name": "docs", "type": "group", "path": "", "items": [] }),
+                "\"docs\" group must not have a path",
+            ),
+            (
+                json!({ "name": "docs", "type": "group", "path": null, "items": [] }),
+                "\"docs\" group must not have a path",
+            ),
+            (
+                json!({ "name": "docs", "type": "group", "fields": null, "items": [] }),
+                "\"docs\" group must not have fields",
+            ),
+        ] {
+            let err = validate_content(json!([node])).unwrap_err();
+            assert_eq!(err["content"], message);
+        }
+    }
+
+    #[test]
+    fn content_group_rejects_collection_only_keys() {
+        for key in [
+            "kind",
+            "pattern",
+            "format",
+            "delimiters",
+            "subfolders",
+            "exclude",
+            "filename",
+            "list",
+            "operations",
+            "preview",
+            "singleton",
+            "view",
+        ] {
+            let mut node = json!({ "name": "docs", "type": "group", "items": [] });
+            node[key] = json!("x");
+            let err = validate_content(json!([node])).unwrap_err();
+            assert_eq!(
+                err["content"],
+                format!("\"docs\" group must not have {key}: a group is only a sidebar heading"),
             );
         }
+    }
+
+    #[test]
+    fn content_group_keeps_unknown_keys() {
+        let settings = validate_content(json!([
+            { "name": "docs", "type": "group", "icon": "book", "items": [] },
+        ]))
+        .unwrap();
+        assert_eq!(settings.content[0].name, "docs");
+    }
+
+    #[test]
+    fn content_group_child_errors_name_the_child() {
+        let err = validate_content(json!([
+            { "name": "docs", "type": "group", "items": [{ "name": "guides" }] },
+        ]))
+        .unwrap_err();
+        assert_eq!(err["content"], "\"guides\" needs a path");
     }
 
     #[test]
@@ -2058,7 +2340,25 @@ mod tests {
             merge.contains(&"squash") && merge.contains(&"merge"),
             "{merge:?}"
         );
-        assert_eq!(node["required"], json!(["name", "path"]));
+        // A group has no path; collections and files must have one.
+        assert_eq!(node["required"], json!(["name"]));
+        assert_eq!(node["else"]["required"], json!(["path"]));
+        assert_eq!(node["if"]["properties"]["type"]["const"], "group");
+        // The keys a group must not set are the ones the daemon rejects.
+        let mut banned: Vec<&str> = node["then"]["not"]["anyOf"]
+            .as_array()
+            .expect("group rule lists banned keys")
+            .iter()
+            .filter_map(|rule| match rule["required"].as_array()?.as_slice() {
+                [only] => only.as_str(),
+                _ => None,
+            })
+            .collect();
+        banned.sort_unstable();
+        let mut expected: Vec<&str> = COLLECTION_ONLY_KEYS.to_vec();
+        expected.extend(["path", "fields"]);
+        expected.sort_unstable();
+        assert_eq!(banned, expected);
         // Unknown field types are preserved and shown read-only, never rejected,
         // so `type` on a field must stay a free string rather than an enum.
         assert!(schema["$defs"]["field"]["properties"]["type"]
