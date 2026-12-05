@@ -1,0 +1,46 @@
+// Runs locally the tests CI would pick for this checkout (ci-select.mjs), instead of the full
+// suite. Includes uncommitted and untracked changes. `just test-affected [base]` calls it.
+//
+// Usage: node .github/scripts/test-affected.mjs [base=origin/main] [--e2e] [--dry-run]
+import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { changedFiles, select } from "./ci-select.mjs";
+
+const args = process.argv.slice(2);
+const base = args.find((a) => !a.startsWith("--")) ?? "origin/main";
+const withE2e = args.includes("--e2e");
+const dryRun = args.includes("--dry-run");
+const words = (s) => s.split(" ").filter(Boolean);
+
+const changed = changedFiles(base, "WORKTREE");
+const pick = select(changed);
+console.log(`Changed since ${base}: ${changed === "ALL" ? "everything" : `${changed.length} files`}`);
+
+const steps = [];
+const rustTests = pick.rust_all || pick.rust_lib_filters || pick.rust_test_targets;
+// The daemon embeds web/dist, so cargo needs a web build first.
+if (rustTests && !existsSync("web/dist/index.html")) steps.push(["pnpm", "-C", "web", "build"]);
+if (pick.rust_all) steps.push(["cargo", "test"]);
+else {
+  if (pick.rust_lib_filters) steps.push(["cargo", "test", "--lib", "--", ...words(pick.rust_lib_filters)]);
+  if (pick.rust_test_targets) {
+    steps.push(["cargo", "test", ...words(pick.rust_test_targets).flatMap((t) => ["--test", t])]);
+  }
+}
+if (pick.web_all) steps.push(["pnpm", "-C", "web", "test"]);
+else if (pick.web_related) {
+  steps.push(["pnpm", "-C", "web", "exec", "vitest", "related", "--run", "--passWithNoTests",
+    "src/architecture.test.ts", ...words(pick.web_related)]);
+}
+const e2e = pick.e2e_all ? ["pnpm", "-C", "e2e", "e2e"] : ["pnpm", "-C", "e2e", "e2e", ...words(pick.e2e_specs)];
+// e2e needs a release build with the current web/dist embedded (`just e2e` does the full run).
+if (withE2e) steps.push(["pnpm", "-C", "web", "build"], ["cargo", "build", "--release"], e2e);
+
+for (const step of steps) {
+  console.log(`\n$ ${step.join(" ")}`);
+  if (dryRun) continue;
+  const { status } = spawnSync(step[0], step.slice(1), { stdio: "inherit" });
+  if (status !== 0) process.exit(status ?? 1);
+}
+if (!withE2e) console.log(`\ne2e for this change (run with --e2e): ${e2e.join(" ")}`);
+if (!steps.length) console.log("Nothing to test for these changes.");

@@ -425,7 +425,7 @@ function askAI(text: string) {
       @expand="panelToggled($event, true)"
     >
       <template #collections>
-        <nav class="bg-sidebar flex h-full min-h-0 w-full min-w-0 flex-col gap-2 px-1.5 pb-2" aria-label="Content collections" data-testid="content-collections-sidebar">
+        <nav class="bg-default flex h-full min-h-0 w-full min-w-0 flex-col gap-2 px-1.5 pb-2" aria-label="Content collections" data-testid="content-collections-sidebar">
           <div class="flex h-11 shrink-0 items-center gap-1.5">
             <UInput
               v-model="collectionQuery"
@@ -455,7 +455,7 @@ function askAI(text: string) {
         />
       </template>
       <template #editor>
-      <div class="@container/inset bg-sidebar h-full min-h-0 w-full min-w-0 overflow-hidden">
+      <div class="@container/inset bg-default h-full min-h-0 w-full min-w-0 overflow-hidden">
       <div v-if="!editing" class="flex h-full min-h-0 flex-col">
         <UAlert v-if="store.error" role="alert" color="error" variant="subtle" icon="i-hugeicons-alert-circle" :description="store.error" class="mx-4 mb-2 w-auto" />
         <EntryList
@@ -497,7 +497,7 @@ function askAI(text: string) {
         </template>
       </div>
       <form v-else ref="editorForm" class="relative flex h-full min-h-0 flex-col" :data-testid="store.entry && store.descriptor ? 'content-form' : undefined" @submit.prevent="store.entry && store.descriptor && !store.readOnlyReason && save()" @keydown.esc="history.selectedSha && history.select(null)">
-      <header class="bg-sidebar relative z-10 flex h-11 shrink-0 items-center gap-1 px-2">
+      <header class="bg-default relative z-10 flex h-11 shrink-0 items-center gap-1 px-2">
         <UButton type="button" color="neutral" variant="outline" size="sm" square icon="i-hugeicons-arrow-left-01" :aria-label="backLabel" :title="backLabel" data-testid="content-back" @click="backToList" />
         <template v-if="store.entry">
           <div class="flex min-w-0 items-center gap-1 px-1">
@@ -527,7 +527,7 @@ function askAI(text: string) {
         </template>
       </header>
       <div class="relative min-h-0 flex-1">
-      <div class="from-sidebar pointer-events-none absolute inset-x-0 top-0 z-10 h-5 bg-linear-to-b to-transparent" aria-hidden="true" />
+      <div class="from-(--ui-bg) pointer-events-none absolute inset-x-0 top-0 z-10 h-5 bg-linear-to-b to-transparent" aria-hidden="true" />
       <div class="h-full overflow-auto [container-type:size]">
       <div class="flex flex-col gap-3 px-4 empty:hidden">
         <UAlert v-if="store.error" role="alert" color="error" variant="subtle" icon="i-hugeicons-alert-circle" :description="store.error" />
@@ -560,7 +560,7 @@ function askAI(text: string) {
           <div class="flex min-h-full w-full flex-col gap-3 @3xl:flex-row">
           <aside
             v-show="!hasFieldsPanel || fieldsOpen"
-            class="bg-sidebar border border-sidebar-border mt-4 mr-2 min-w-0 rounded-lg px-2 pt-3 pb-2 @3xl:sticky @3xl:top-4 @3xl:order-2 @3xl:max-h-[100cqh] @3xl:w-80 @3xl:shrink-0 @3xl:self-start @3xl:overflow-y-auto"
+            class="bg-default border border-default mt-4 mr-2 min-w-0 rounded-lg px-2 pt-3 pb-2 @3xl:sticky @3xl:top-4 @3xl:order-2 @3xl:max-h-[100cqh] @3xl:w-80 @3xl:shrink-0 @3xl:self-start @3xl:overflow-y-auto"
             :class="{ 'order-2': !hasFieldsPanel }"
             data-testid="content-side"
           >
@@ -628,7 +628,7 @@ function askAI(text: string) {
       </template>
       <div v-if="store.entry && store.descriptor" class="h-24" aria-hidden="true" />
       </div>
-      <div class="from-sidebar via-sidebar/60 pointer-events-none absolute inset-x-0 bottom-0 z-10 h-10 bg-linear-to-t to-transparent" aria-hidden="true" />
+      <div class="from-(--ui-bg) via-(--ui-bg)/60 pointer-events-none absolute inset-x-0 bottom-0 z-10 h-10 bg-linear-to-t to-transparent" aria-hidden="true" />
       </div>
       <Transition enter-active-class="transition duration-150 ease-out" enter-from-class="translate-y-2 opacity-0" leave-active-class="transition duration-100 ease-in" leave-to-class="translate-y-2 opacity-0">
         <div v-if="store.creating || (store.entry && store.descriptor && (store.dirty || store.saving))" role="status" class="absolute bottom-4 z-20 w-[min(28rem,calc(100%-2rem))] -translate-x-1/2" :style="{ left: `${unsavedCentre}px` }" data-testid="content-unsaved">
@@ -697,7 +697,7 @@ function askAI(text: string) {
       </template>
       <template #split-preview>
         <!-- The entry's page on the live preview, in the review page's browser frame (fits the width). -->
-        <aside class="bg-sidebar border-default flex h-full min-h-0 w-full flex-col border-l p-1.5 pt-0" data-testid="content-split-pane">
+        <aside class="bg-default border-default flex h-full min-h-0 w-full flex-col border-l p-1.5 pt-0" data-testid="content-split-pane">
           <TooltipProvider v-if="splitPath && splitBase" :delay-duration="300">
           <BrowserFrame
             ref="splitFrame"

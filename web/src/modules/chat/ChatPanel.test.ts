@@ -1623,13 +1623,13 @@ describe("ChatPanel", () => {
     expect(w.findAll("[data-testid='chat-suggestion']")).toHaveLength(3);
   });
 
-  it("uses the shell background when docked and the app background when floating", async () => {
+  it("uses the app background whether docked or floating", async () => {
     const docked = mount(ChatPanel, {
       props: { projectId: "p1", active: true, layout: "sidebar" },
       attachTo: document.body,
     });
     await flushPromises();
-    expect(docked.get("[data-testid='chat-panel']").classes()).toContain("bg-shell");
+    expect(docked.get("[data-testid='chat-panel']").classes()).toContain("bg-background");
     expect(docked.get("[data-testid='chat-panel']").classes()).not.toContain("bg-card");
     docked.unmount();
 

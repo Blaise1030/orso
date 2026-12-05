@@ -1,0 +1,130 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DOMWrapper, flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
+import type { PluginCatalogEntry, PluginCatalogView, ProjectPlugins } from "@/core/types";
+
+const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
+vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
+
+import PluginsPanel from "./PluginsPanel.vue";
+import { queryPlugin } from "@/test/queryClient";
+import { entry, uiGlobal } from "./fixtures";
+
+let mounted: VueWrapper | null = null;
+afterEach(() => {
+  mounted?.unmount();
+  mounted = null;
+  document.body.innerHTML = "";
+});
+
+async function setup(
+  entries: PluginCatalogEntry[],
+  project: ProjectPlugins = { installed: [], skillFolders: [] },
+  api: Record<string, unknown> = {},
+  stale = false,
+) {
+  const fns = {
+    pluginCatalog: vi.fn(async (): Promise<PluginCatalogView> => ({ source: "remote", stale, entries })),
+    projectPlugins: vi.fn(async () => project),
+    installPlugin: vi.fn(async (_p: string, id: string) => ({ id, installedAt: 1 })),
+    uninstallPlugin: vi.fn(async () => undefined),
+    ...api,
+  };
+  h.daemon = createFakeDaemon(fns);
+  mounted = mount(PluginsPanel, {
+    props: { projectId: "site" },
+    global: uiGlobal([queryPlugin().plugin]),
+    attachTo: document.body,
+  });
+  await flushPromises();
+  return { w: mounted, body: new DOMWrapper(document.body), fns };
+}
+const btn = (root: DOMWrapper<HTMLElement>, text: string) =>
+  root.findAll("button").find((b) => b.text().trim() === text);
+
+describe("PluginsPanel", () => {
+  it("shows the empty state for an empty catalog, with no error", async () => {
+    const { body } = await setup([]);
+    expect(body.text()).toContain("No plugins yet. Partner plugins will appear here.");
+    expect(body.find("[role='alert']").exists()).toBe(false);
+  });
+
+  it("shows a quiet notice when the catalog is stale", async () => {
+    const { body } = await setup([entry()], undefined, {}, true);
+    expect(body.text()).toContain("Catalog may be out of date");
+  });
+
+  it("groups by category in the order email, hosting, analytics, design", async () => {
+    const { w } = await setup([
+      entry({ id: "figma", name: "Figma", category: "design" }),
+      entry({ id: "vercel", name: "Vercel", category: "hosting" }),
+      entry({ id: "resend" }),
+    ]);
+    const ids = w.findAll("[data-testid^='plugin-card-']").map((c) => c.attributes("data-testid"));
+    expect(ids).toEqual(["plugin-card-resend", "plugin-card-vercel", "plugin-card-figma"]);
+  });
+
+  it("connect installs, then confirms", async () => {
+    const { w, body, fns } = await setup([entry()]);
+    await btn(w as never, "Connect")!.trigger("click");
+    await flushPromises();
+    await body.get("[data-testid='connect-confirm']").trigger("click");
+    await flushPromises();
+    expect(fns.installPlugin).toHaveBeenCalledWith("site", "resend");
+    expect(body.text()).toContain("Connected — applies to new chats");
+  });
+
+  it("clears the connected banner when the project changes", async () => {
+    const { w, body } = await setup([entry()]);
+    await btn(w as never, "Connect")!.trigger("click");
+    await flushPromises();
+    await body.get("[data-testid='connect-confirm']").trigger("click");
+    await flushPromises();
+    expect(body.text()).toContain("Connected — applies to new chats");
+    await w.setProps({ projectId: "other" });
+    await flushPromises();
+    expect(body.text()).not.toContain("Connected — applies");
+  });
+
+  it("shows mapped copy when install fails with skill_hash_mismatch", async () => {
+    const installPlugin = vi.fn(async () => {
+      throw Object.assign(new Error("raw"), { reason: "skill_hash_mismatch" });
+    });
+    const { w, body } = await setup([entry()], undefined, { installPlugin });
+    await btn(w as never, "Connect")!.trigger("click");
+    await flushPromises();
+    await body.get("[data-testid='connect-confirm']").trigger("click");
+    await flushPromises();
+    expect(body.text()).toContain("The plugin download didn't match the catalog.");
+    expect(body.text()).not.toContain("Connected — applies");
+  });
+
+  it("a skill folder without a record reads Connect to enable tools", async () => {
+    const { w } = await setup([entry()], { installed: [], skillFolders: ["resend"] });
+    expect(w.get("[data-testid='plugin-card-resend']").text()).toContain("Connect to enable tools");
+  });
+
+  it.each([
+    ["Keep files", false],
+    ["Remove files", true],
+  ])("disconnect then %s", async (label, remove) => {
+    const { w, body, fns } = await setup([entry()], { installed: [{ id: "resend", installedAt: 5 }], skillFolders: ["resend"] });
+    await btn(w as never, "Disconnect")!.trigger("click");
+    await flushPromises();
+    expect(body.text()).toContain("Also remove `.agents/skills/resend/`? It's committed, so teammates may use it.");
+    await btn(body, label)!.trigger("click");
+    await flushPromises();
+    expect(fns.uninstallPlugin).toHaveBeenCalledWith("site", "resend", remove);
+  });
+
+  it("lists an installed record that is no longer in the catalog", async () => {
+    const { w, fns } = await setup([], { installed: [{ id: "gone", installedAt: 5 }], skillFolders: [] });
+    const row = w.get("[data-testid='plugin-orphan-gone']");
+    expect(row.text()).toContain("gone");
+    expect(row.text()).toContain("No longer offered");
+    await btn(row as never, "Disconnect")!.trigger("click");
+    await flushPromises();
+    expect(fns.uninstallPlugin).not.toHaveBeenCalled(); // asks first
+  });
+});

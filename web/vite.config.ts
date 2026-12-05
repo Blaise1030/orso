@@ -21,7 +21,7 @@ export default defineConfig({
       autoImport: false,
       components: false,
       ui: {
-        colors: { primary: "blue", neutral: "neutral" },
+        colors: { primary: "neutral", neutral: "neutral" },
         // Splitter panels are flex rows; make each panel's content fill it, as the old shadcn
         // resizable panels did, so views that measure their own size (the preview fit) see the
         // real panel width instead of their content's.

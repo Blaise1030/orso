@@ -19,6 +19,7 @@ pub mod events;
 pub use crate::files::http as files;
 // Github routes live with their module (src/github/http.rs).
 pub use crate::github::http as github;
+pub use crate::plugins::http as plugins;
 pub mod health;
 pub use crate::content::http::history;
 // Projects routes live with their module (src/projects/http.rs).
@@ -74,6 +75,12 @@ pub fn router(state: AppState) -> Router {
         .route("/api/github/device/poll", post(github::device_poll))
         .route("/api/github/signout", post(github::sign_out))
         .route("/api/github/repos", get(github::repos))
+        .route("/api/plugins/catalog", get(plugins::catalog))
+        .route("/api/projects/{id}/plugins", get(plugins::installed))
+        .route(
+            "/api/projects/{id}/plugins/{plugin}",
+            post(plugins::install).delete(plugins::uninstall),
+        )
         .route("/api/setup/status", get(setup::status))
         .route("/api/setup/dismiss", post(setup::dismiss))
         .route("/api/setup/terminal", post(setup::run_in_terminal))

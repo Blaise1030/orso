@@ -59,6 +59,9 @@ import {
   type ChatProviderInfo,
   type Tree,
   type ReviewWithShots,
+  type PluginCatalogView,
+  type PluginInstallRecord,
+  type ProjectPlugins,
 } from "./types";
 
 export interface ApiErrorDetail { path: (string | number)[]; message: string }
@@ -246,6 +249,12 @@ export function createApi(
       json<{ entry: ContentEntry; entries: ContentEntrySummary[] }>("POST", "/api/content/entry/rename", { body }),
     deleteContentEntry: (body: ContentEntryDelete) =>
       json<{ entries: ContentEntrySummary[] }>("DELETE", "/api/content/entry", { body }),
+    pluginCatalog: () => json<PluginCatalogView>("GET", "/api/plugins/catalog"),
+    projectPlugins: (projectId: string) => json<ProjectPlugins>("GET", `/api/projects/${enc(projectId)}/plugins`),
+    installPlugin: (projectId: string, pluginId: string) =>
+      json<PluginInstallRecord>("POST", `/api/projects/${enc(projectId)}/plugins/${enc(pluginId)}`),
+    uninstallPlugin: (projectId: string, pluginId: string, removeSkill: boolean) =>
+      empty("DELETE", `/api/projects/${enc(projectId)}/plugins/${enc(pluginId)}`, { query: { removeSkill } }),
     design: (project: string) => json<DesignDoc>("GET", "/api/design", { query: { project } }),
     /** Omit `hash` to create the file; the daemon refuses a stale hash or changed branch with 409. */
     saveDesign: (body: { project: string; branch: string; hash?: string; tokens: DesignTokens; body: string }) =>
