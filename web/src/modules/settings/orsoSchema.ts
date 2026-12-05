@@ -131,6 +131,13 @@ export const orsoSchema = z.looseObject({
   content: z.array(contentNodeSchema).optional().meta(meta({ help: "Collections and single files editors can edit.", description: "CMS content: one flat list of collections and single files (groups are not supported). When this is a non-empty array the daemon builds its content catalog from the settings file alone and ignores the Astro manifest (.astro/orso-content.json); when omitted or empty, the manifest path is used unchanged." })),
   components: z.record(z.string(), fieldSchema).optional().meta(meta({ help: "Field groups you can reuse by name.", description: "Reusable field definitions, referenced by a field's component property and resolved by the daemon at catalog time. Each value is a field definition (typically type object with nested fields)." })),
   contentMerge: z.boolean().optional().meta(meta({ title: "Keep unknown keys", help: "Keep keys that are not in the schema when saving.", description: "When true (the default when omitted), saving an entry keeps keys that are not in the schema. When false, the save rewrites the document from the schema only.", default: true })),
+  media: z.union([
+    nonEmpty.meta(meta({ title: "Folder", help: "Short for the same folder as input and output.", examples: ["uploads"] })),
+    z.strictObject({
+      input: nonEmpty.meta(meta({ help: "Folder the files are saved in, from the repo root.", description: "Folder the files are saved in, relative to the repository root, e.g. public/uploads.", examples: ["public/uploads"] })),
+      output: z.string().meta(meta({ help: "Path or URL your site serves the folder at.", description: "Public path or URL the site serves the folder at, e.g. /uploads.", examples: ["/uploads"] })),
+    }).meta(meta({ title: "Input and output" })),
+  ]).optional().meta(meta({ title: "Media folder", help: "Where uploaded images are saved.", description: "Where uploaded images go. input is a folder relative to the repository root (even when root is set); entries store output + \"/\" + the file name. A string is short for { input: <string>, output: /<string> }. When omitted, uploads go to src/assets/<collection>/<entry>/ with paths relative to the entry." })),
 });
 
 type Issue = { path: (string | number)[]; message: string };

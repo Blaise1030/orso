@@ -427,3 +427,17 @@ it("clears the previous project's catalog while the next project loads", async (
  expect(store.collections).toEqual([]);
  await opening; w.unmount();
 });
+it("shows saved media library images from the project's media folder", async () => {
+ const fields = { type: "object", required: true, properties: { title: { type: "string", required: true }, image: { type: "image", required: false } } };
+ const withImage = { ...welcome, fields: { title: "Welcome", image: "/uploads/cover.png" }, body: "![Team](/uploads/team.png)\n" };
+ const raw = (project: string, path: string) => `http://daemon/raw/${project}/${path}`;
+ const w = await setup({
+  listContentCatalog: async () => ({ collections: [{ ...blog, fields }], media: { input: "public/uploads", output: "/uploads" } }),
+  listContentCollections: async () => [{ ...blog, fields }],
+  contentEntry: async () => withImage,
+  rawFileUrl: raw,
+ }, "/p/p/content/blog/welcome"); await flushPromises();
+ expect(w.get('[data-testid="field-image-uploader"] img').attributes("src")).toBe(raw("p", "public/uploads/cover.png"));
+ expect(w.get('[data-testid="body-rich"] img').attributes("src")).toBe(raw("p", "public/uploads/team.png"));
+ w.unmount();
+});
