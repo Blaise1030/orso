@@ -181,3 +181,7 @@ path = "tests/changes/push_shared.rs"
 [[test]]
 name = "github"
 path = "tests/github/github.rs"
+
+[[test]]
+name = "plugins"
+path = "tests/plugins/plugins.rs"

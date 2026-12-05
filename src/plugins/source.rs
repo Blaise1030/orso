@@ -1,0 +1,167 @@
+//! Where the catalog comes from: the signed remote, the last verified cache, or the bundled copy.
+
+use std::path::PathBuf;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use ed25519_dalek::VerifyingKey;
+use serde::{Deserialize, Serialize};
+
+use super::catalog::{compiled_public_key, decode_public_key, parse_entries, verify, CatalogEntry};
+use crate::config::Config;
+
+const CACHE_TTL_SECS: u64 = 24 * 60 * 60;
+const BUNDLED: &str = include_str!("bundled-catalog.json");
+
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Source {
+    Remote,
+    Cache,
+    Bundled,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct CatalogView {
+    pub source: Source,
+    pub stale: bool,
+    pub entries: Vec<CatalogEntry>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct CacheFile {
+    fetched_at: u64,
+    body: String,
+    sig: String,
+}
+
+pub struct PluginCatalog {
+    url: Option<String>,
+    key: Option<VerifyingKey>,
+    cache_path: PathBuf,
+    app_version: String,
+    client: reqwest::Client,
+}
+
+fn now_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+impl PluginCatalog {
+    pub fn new(config: &Config) -> Self {
+        let key = config
+            .plugins_public_key
+            .as_deref()
+            .and_then(decode_public_key)
+            .or_else(compiled_public_key);
+        let client = reqwest::Client::builder()
+            .user_agent(concat!("orso/", env!("CARGO_PKG_VERSION")))
+            .timeout(Duration::from_secs(15))
+            .build()
+            .unwrap_or_default();
+        Self {
+            url: config.plugins_catalog_url.clone(),
+            key,
+            cache_path: config.runtime_dir.join("plugins/catalog-cache.json"),
+            app_version: crate::version().to_string(),
+            client,
+        }
+    }
+
+    /// The catalog to show. Never fails.
+    pub async fn view(&self) -> CatalogView {
+        let (Some(url), Some(key)) = (&self.url, &self.key) else {
+            return self.bundled(false);
+        };
+        let cached = self.read_cache(key);
+        if let Some((fetched_at, entries)) = &cached {
+            if now_secs().saturating_sub(*fetched_at) < CACHE_TTL_SECS {
+                return CatalogView {
+                    source: Source::Cache,
+                    stale: false,
+                    entries: entries.clone(),
+                };
+            }
+        }
+        if let Some(entries) = self.fetch(url, key).await {
+            return CatalogView {
+                source: Source::Remote,
+                stale: false,
+                entries,
+            };
+        }
+        match cached {
+            Some((_, entries)) => CatalogView {
+                source: Source::Cache,
+                stale: true,
+                entries,
+            },
+            None => self.bundled(true),
+        }
+    }
+
+    pub async fn entry(&self, id: &str) -> Option<CatalogEntry> {
+        self.view().await.entries.into_iter().find(|e| e.id == id)
+    }
+
+    fn bundled(&self, stale: bool) -> CatalogView {
+        CatalogView {
+            source: Source::Bundled,
+            stale,
+            entries: parse_entries(BUNDLED, &self.app_version).unwrap_or_default(),
+        }
+    }
+
+    /// The cache, only if its signature verifies and its body parses.
+    fn read_cache(&self, key: &VerifyingKey) -> Option<(u64, Vec<CatalogEntry>)> {
+        let raw = std::fs::read_to_string(&self.cache_path).ok()?;
+        let cache: CacheFile = serde_json::from_str(&raw).ok()?;
+        if !verify(cache.body.as_bytes(), &cache.sig, key) {
+            return None;
+        }
+        let entries = parse_entries(&cache.body, &self.app_version).ok()?;
+        Some((cache.fetched_at, entries))
+    }
+
+    async fn fetch(&self, url: &str, key: &VerifyingKey) -> Option<Vec<CatalogEntry>> {
+        let body = self.get_text(url).await?;
+        let sig = self.get_text(&format!("{url}.sig")).await?;
+        if !verify(body.as_bytes(), &sig, key) {
+            return None;
+        }
+        let entries = parse_entries(&body, &self.app_version).ok()?;
+        self.write_cache(&CacheFile {
+            fetched_at: now_secs(),
+            body,
+            sig: sig.trim().to_string(),
+        });
+        Some(entries)
+    }
+
+    async fn get_text(&self, url: &str) -> Option<String> {
+        let res = self.client.get(url).send().await.ok()?;
+        if !res.status().is_success() {
+            return None;
+        }
+        res.text().await.ok()
+    }
+
+    /// Best effort: a cache that cannot be written only costs a refetch.
+    fn write_cache(&self, cache: &CacheFile) {
+        let Ok(bytes) = serde_json::to_vec(cache) else {
+            return;
+        };
+        let Some(dir) = self.cache_path.parent() else {
+            return;
+        };
+        if std::fs::create_dir_all(dir).is_err() {
+            return;
+        }
+        let tmp = self.cache_path.with_extension("json.tmp");
+        if std::fs::write(&tmp, bytes).is_ok() && std::fs::rename(&tmp, &self.cache_path).is_err() {
+            let _ = std::fs::remove_file(&tmp);
+        }
+    }
+}

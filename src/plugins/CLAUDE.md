@@ -3,12 +3,14 @@
 Owns the partner-plugin catalog on the daemon side:
 
 - `catalog.rs`: the catalog wire types (mirroring `services/plugins-api/src/catalog-types.ts`), the ed25519 signature check, and entry filtering. Pure: no network, no disk.
+- `source.rs`: `PluginCatalog` (on `AppState.plugins`): fetches `<url>/v1/catalog` and `.sig`, verifies, caches under `<runtime_dir>/plugins/catalog-cache.json` (24h), and falls back to the last verified cache, then the bundled copy.
+- `http.rs`: `GET /api/plugins/catalog` → `{source, stale, entries}`.
 
 Data locations:
 
 - The Worker in `services/plugins-api/` builds and signs the catalog. The public key is `services/plugins-api/catalog-public-key.txt` (compiled in; a placeholder until the production key lands).
 - The catalog body is verified as the received bytes, before it is parsed.
-- The bundled fallback catalog comes from `bundled-catalog.json`.
+- The bundled fallback catalog comes from `bundled-catalog.json`. With no URL or no usable key the daemon never fetches.
 - Entries that are unknown (category, transport), malformed, have a bad `id`, or need a newer app are hidden, not errors.
 
 The web side is `web/src/modules/plugins/`, and the integration tests are in `tests/plugins/`.
