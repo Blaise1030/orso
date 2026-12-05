@@ -1,7 +1,7 @@
 <!-- repo-conventions v2 -->
 <!--
 Title and body rules: docs/conventions/git.md. Creating a PR with an explicit body skips this template, so follow these headings by hand.
-Open as a draft until verification passes; mark ready for review after.
+Open as a draft until verification passes; mark ready for review only once CI is green on the latest commit (Crowdin pr-sync excepted).
 -->
 
 ## Issue

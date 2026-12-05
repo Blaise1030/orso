@@ -21,4 +21,5 @@ How commits and PRs are written in this repo. Agents creating a PR with an expli
 - Evidence: a PR that changes UI embeds a demo video recorded with `/demokit` inline under **Evidence**: reference it in the body (`![demo](./docs/demos/<issue>-<slug>.mp4)`) and upload it with `gh pr create --attach <file>` or `gh pr edit <N> --attach <file>` (gh 2.105+), which rewrites the reference to the hosted video. Don't commit the video.
 - Linking: GitHub closing keywords, `Fixes #<issue>`.
 - Open as a draft until [verification](verification.md) passes.
+- Mark ready only when CI is green on the PR's latest commit: wait for every CI job to finish (`gh pr checks <N> --watch`), and don't mark it ready while one is failing, pending or cancelled, or while a test you ran locally is failing or was killed before it finished. Crowdin's `pr-sync` fails on every PR (not available on the account's plan) and doesn't count. If CI fails after the PR is marked ready, move it back to draft (`gh pr ready <N> --undo`) and remove the `review` label until it's green again.
 - Request review: mark the PR ready, then add the `review` label.
