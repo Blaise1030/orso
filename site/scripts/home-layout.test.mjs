@@ -84,7 +84,7 @@ test("closing CTA hands the site to the content team", () => {
 
 test("landing renders the sections in the agreed order", () => {
   const home = read("src/pages/[...locale]/index.astro");
-  const order = ["<Hero", "<Logos", "<TaskStory", "<RepoCms", "<Keep", "<Setup", "<Faq"].map((tag) => home.indexOf(tag));
+  const order = ["<Hero", "<TaskStory", "<Logos", "<RepoCms", "<Keep", "<Setup", "<Faq"].map((tag) => home.indexOf(tag));
   assert.ok(order.every((i) => i >= 0), "every section rendered");
   assert.deepEqual([...order].sort((a, b) => a - b), order);
   assert.match(home, /max-w-6xl/);
