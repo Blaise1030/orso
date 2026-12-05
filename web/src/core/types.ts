@@ -908,3 +908,40 @@ export interface ReviewWithShots {
     mime?: string;
   }[];
 }
+
+/** A plugin catalog entry, snake_case exactly as the daemon relays it (`GET /api/plugins/catalog`). */
+export interface PluginCatalogEntry {
+  id: string;
+  name: string;
+  category: "email" | "hosting" | "analytics" | "design";
+  summary: string;
+  when_to_suggest: string;
+  logo: string;
+  /** Null: featured only, no Partner badge or disclosure. */
+  partner: { referral_url: string | null; disclosure: string } | null;
+  skill: { url: string; sha256: string };
+  mcp?: {
+    transport: "stdio" | "http";
+    package?: string;
+    url?: string;
+    env: { name: string; label: string; secret: boolean }[];
+  } | null;
+  min_app_version: string;
+}
+
+export interface PluginCatalogView {
+  source: "remote" | "cache" | "bundled";
+  stale: boolean;
+  entries: PluginCatalogEntry[];
+}
+
+export interface PluginInstallRecord {
+  id: string;
+  /** Unix seconds. */
+  installedAt: number;
+}
+
+export interface ProjectPlugins {
+  installed: PluginInstallRecord[];
+  skillFolders: string[];
+}

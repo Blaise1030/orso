@@ -33,6 +33,7 @@ const defaultTabs: { id: ProjectTab; label: string; icon: string }[] = [
   { id: "code", label: "Code", icon: "i-hugeicons-source-code" },
   { id: "history", label: "History", icon: "i-hugeicons-clock-04" },
   { id: "review", label: "Review", icon: "i-hugeicons-task-done-01" },
+  { id: "plugins", label: "Plugins", icon: "i-hugeicons-puzzle" },
   { id: "settings", label: "Settings", icon: "i-hugeicons-settings-01" },
 ];
 

@@ -105,7 +105,7 @@ it("starts with what you're working on, then the tabs", async () => {
 
 it("keeps Review out of the edit tabs, in a Reviews | My work switch with its count", async () => {
   const { w } = await setup("/p/site/preview", 2);
-  expect(order(w)).toEqual(["preview", "content", "design", "code", "settings"]);
+  expect(order(w)).toEqual(["preview", "content", "design", "code", "plugins", "settings"]);
   expect(w.find('[data-testid="workspace-tab-review"]').exists()).toBe(false);
   expect(w.find('[data-testid="workspace-tab-history"]').exists()).toBe(false);
   expect(w.get('[data-testid="mode-switch"]').text()).toMatch(/Reviews\s*2\s*My work/);
@@ -147,7 +147,7 @@ it("reorders tabs by dragging and remembers the order", async () => {
 
   await item("code").trigger("dragstart", { dataTransfer });
   await item("preview").trigger("dragover", { dataTransfer });
-  expect(order(w)).toEqual(["code", "preview", "content", "design", "settings"]);
+  expect(order(w)).toEqual(["code", "preview", "content", "design", "plugins", "settings"]);
   await item("code").trigger("dragend", { dataTransfer });
 
   expect(JSON.parse(localStorage.getItem("orso.rail.order")!)).toEqual(order(w));
@@ -163,7 +163,7 @@ it("puts the order back when a drag is cancelled", async () => {
   // Escape, or a drop outside the rail: the browser reports no drop effect.
   await item("code").trigger("dragend", { dataTransfer: transfer("none") });
 
-  expect(order(w)).toEqual(["preview", "content", "design", "code", "settings"]);
+  expect(order(w)).toEqual(["preview", "content", "design", "code", "plugins", "settings"]);
   expect(localStorage.getItem("orso.rail.order")).toBeNull();
 });
 
@@ -181,5 +181,5 @@ it("moves a focused tab with Alt+Left and Alt+Right, and ignores plain arrows", 
 it("keeps tabs missing from a saved order, and drops unknown ones", async () => {
   localStorage.setItem("orso.rail.order", JSON.stringify(["code", "gone", "preview"]));
   const { w } = await setup("/p/site/preview");
-  expect(order(w)).toEqual(["code", "preview", "content", "design", "settings"]);
+  expect(order(w)).toEqual(["code", "preview", "content", "design", "plugins", "settings"]);
 });
