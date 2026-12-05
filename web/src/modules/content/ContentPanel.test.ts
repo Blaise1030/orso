@@ -152,6 +152,31 @@ it("the filter keeps a group for a matching collection, and a matching group who
  expect(names(w)).toEqual(["guides", "endpoints"]);
  w.unmount();
 });
+it("sidebar entries show their icon, the default for an unknown one, and create uses its label", async () => {
+ const news = { name: "news", label: "News", kind: "markdown", editable: true, reason: null, create: { label: "Add a newsletter" } };
+ const photos = { name: "photos", label: "Photos", kind: "markdown", editable: true, reason: null };
+ const w = await setup({
+  listContentCatalog: async () => ({
+   collections: [news, photos],
+   nav: [
+    { name: "news", label: "News", type: "collection", icon: "News01" },
+    { name: "media", label: "Media", type: "group", icon: "Image01", children: [{ name: "photos", label: "Photos", type: "collection", icon: "NotAnIcon" }] },
+   ],
+  }),
+  listContentCollections: async () => [news, photos],
+  listContentEntries: async () => [],
+ }, "/p/p/content/news");
+ await vi.waitFor(async () => {
+  await flushPromises();
+  expect(w.get('[data-collection-name="news"]').attributes("data-icon")).toBe("i-hugeicons-news-01");
+ }, { timeout: 10_000 });
+ expect(w.get('[data-group-name="media"]').attributes("data-icon")).toBe("i-hugeicons-image-01");
+ expect(w.get('[data-collection-name="photos"]').attributes("data-icon")).toBe("i-hugeicons-folder-01");
+ expect(w.get('[data-testid="content-new-entry"]').text()).toBe("Add a newsletter");
+ await w.get('[data-collection-name="photos"]').trigger("click"); await flushPromises();
+ expect(w.get('[data-testid="content-new-entry"]').text()).toBe("New entry");
+ w.unmount();
+});
 it("clicking file leaf opens entry", async () => {
  const about = { collection: "about", id: "about", path: "src/data/about.json", kind: "json", source: "{}", fields: { title: "About" }, branch: "main", hash: "h1" };
  const blogCol = { name: "blog", kind: "markdown", editable: true, reason: null };

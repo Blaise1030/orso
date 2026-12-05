@@ -146,3 +146,61 @@ test("groups", async ({ page, orso }) => {
   await expect(collectionRow(page, "reference")).toHaveAttribute("aria-current", "page");
   await expect(page.locator('[data-entry-id="api"]')).toBeVisible();
 });
+
+test("icons", async ({ page, orso }) => {
+  const { origin, token, projectId, projectDir } = orso;
+  await startChange(orso, "Sidebar icons");
+
+  // A developer gives entries Hugeicons names (PascalCase, as Pages CMS does) and the
+  // newsletters collection a create-button label. An unknown name falls back to the default.
+  write(
+    projectDir,
+    "orso.yml",
+    [
+      "content:",
+      "  - name: newsletters",
+      "    label: Newsletters",
+      "    path: src/content/newsletters",
+      "    icon: News01",
+      "    create:",
+      "      label: Add a newsletter",
+      "  - name: media",
+      "    label: Media",
+      "    type: group",
+      "    icon: Image01",
+      "    items:",
+      "      - name: photos",
+      "        label: Photos",
+      "        path: src/content/photos",
+      "        icon: NotAnIconAtAll",
+      "",
+    ].join("\n"),
+  );
+  write(projectDir, "src/content/newsletters/june.md", "---\ntitle: June\n---\nNews.\n");
+  write(projectDir, "src/content/photos/beach.md", "---\ntitle: Beach\n---\nSand.\n");
+  git(projectDir, ["add", "-A"]);
+  git(projectDir, ["commit", "-q", "-m", "Give the sidebar icons"]);
+
+  await page.goto(`${origin}/?t=${token}`);
+  await page.goto(`${origin}/p/${projectId}/content`);
+  await expect(page.getByTestId("content-panel")).toBeVisible({ timeout: 60_000 });
+
+  // The sidebar draws the configured icons, and the default one for a name Hugeicons lacks.
+  const newsletters = collectionRow(page, "newsletters");
+  await expect(newsletters).toHaveAttribute("data-icon", "i-hugeicons-news-01");
+  await expect(newsletters.locator("svg").first()).toBeVisible();
+  const media = groupHeading(page, "media");
+  await expect(media).toHaveAttribute("data-icon", "i-hugeicons-image-01");
+  await expect(media.locator("svg").first()).toBeVisible();
+  const photos = collectionRow(page, "photos");
+  await expect(photos).toHaveAttribute("data-icon", "i-hugeicons-folder-01");
+  await expect(photos.locator("svg").first()).toBeVisible();
+
+  // The create button uses the collection's label, and the default text elsewhere.
+  await newsletters.click();
+  await expect(page.locator('[data-entry-id="june"]')).toBeVisible();
+  await expect(page.getByTestId("content-new-entry")).toHaveText("Add a newsletter");
+  await photos.click();
+  await expect(page.locator('[data-entry-id="beach"]')).toBeVisible();
+  await expect(page.getByTestId("content-new-entry")).toHaveText("New entry");
+});

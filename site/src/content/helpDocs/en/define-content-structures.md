@@ -55,6 +55,26 @@ content:
 
 Defining a structure does not create any files. Add entries afterwards in the Content tab.
 
+## Icons and the create button
+
+Give any collection, file or group an `icon` to show next to its name in the Content sidebar. Use a [Hugeicons](https://hugeicons.com/icons) name in PascalCase, as Pages CMS does: `News01`, `Image01`, `Calendar03`. A name Hugeicons does not have shows the default icon instead. On a collection, `create.label` changes the text of the **New entry** button.
+
+```yaml
+content:
+  - name: newsletters
+    label: Newsletters
+    path: src/content/newsletters
+    icon: News01
+    create:
+      label: Add a newsletter
+  - name: media
+    label: Media
+    type: group
+    icon: Image01
+    items:
+      - { name: photos, label: Photos, path: src/content/photos }
+```
+
 ## Reuse fields with components
 
 If the same group of fields turns up in several collections — SEO fields are the usual case — define it once in the top-level `components` object, then refer to it from any field list. A component is just a field definition with a name of its own, most often an `object` with nested `fields`.
@@ -88,7 +108,7 @@ Rules orso checks when it saves:
 
 ## Edit the structure in Settings
 
-You do not have to write this YAML by hand. Open **Settings** for the project and use the **Content** section: add collections, files and groups, edit their fields and list view, and manage reusable definitions on the **Components** tab. The same form sets the filename template, exclude list, subfolders, format, frontmatter delimiters, list mode, create/rename/delete, and a preview link such as `/blog/{slug}/`. Saving writes `content` and `components` back to `orso.yml`, and the Content tab reloads. Prefer typing? Switch the settings to the YAML view and edit the file there.
+You do not have to write this YAML by hand. Open **Settings** for the project and use the **Content** section: add collections, files and groups, edit their fields and list view, and manage reusable definitions on the **Components** tab. The same form sets the filename template, exclude list, subfolders, format, frontmatter delimiters, list mode, create/rename/delete, the sidebar icon, the create button's label, and a preview link such as `/blog/{slug}/`. Saving writes `content` and `components` back to `orso.yml`, and the Content tab reloads. Prefer typing? Switch the settings to the YAML view and edit the file there.
 
 **Keep fields that are not in the schema** (on by default) leaves extra keys in the file when you save. Turn it off to rewrite each entry from the schema only.
 

@@ -147,6 +147,23 @@
           "minLength": 1,
           "description": "Site path template for Open preview. Tokens: {slug}, {primary}, {year}, {month}, {day}, and {fieldName} for a top-level field. Example: /blog/{slug}/."
         },
+        "icon": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Hugeicons name in PascalCase, as Pages CMS writes it (for example News01 or Image01), shown next to the entry in the Content sidebar. Works on collections, files and groups. A name Hugeicons does not have shows the default icon."
+        },
+        "create": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Options for creating entries in a collection. label is the text of the new-entry button (default New entry).",
+          "properties": {
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Text of the new-entry button, for example Add a newsletter. Defaults to New entry."
+            }
+          }
+        },
         "singleton": {
           "type": "boolean",
           "description": "Treat a collection as a single-entry collection. File nodes are always singletons."
@@ -189,7 +206,8 @@
             { "required": ["operations"] },
             { "required": ["preview"] },
             { "required": ["singleton"] },
-            { "required": ["view"] }
+            { "required": ["view"] },
+            { "required": ["create"] }
           ]
         }
       },

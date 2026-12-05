@@ -820,6 +820,31 @@ async fn catalog_nav_nests_groups_and_lists_their_collections() {
 }
 
 #[tokio::test]
+async fn catalog_carries_icons_and_create_labels() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.yml"),
+        "content:\n  - name: news\n    path: src/content/news\n    icon: News01\n    create:\n      label: Add a newsletter\n  - name: media\n    type: group\n    icon: Image01\n    items:\n      - name: photos\n        path: src/content/photos\n",
+    );
+    git_init(root);
+    let (collections, nav) = list_catalog(root).await.unwrap();
+    let wire = serde_json::to_value(&collections).unwrap();
+    assert_eq!(wire[0]["create"], json!({ "label": "Add a newsletter" }));
+    assert!(wire[1].get("create").is_none(), "{}", wire[1]);
+    assert_eq!(
+        serde_json::to_value(&nav).unwrap(),
+        json!([
+            { "name": "news", "type": "collection", "icon": "News01" },
+            { "name": "media", "type": "group", "icon": "Image01", "children": [
+                { "name": "photos", "type": "collection" },
+            ] },
+        ])
+    );
+}
+
+#[tokio::test]
 async fn catalog_rejects_a_group_with_a_path() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();

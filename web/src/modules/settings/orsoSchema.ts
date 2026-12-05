@@ -93,7 +93,7 @@ export type OrsoContentNode = {
 };
 
 /** Keys that describe a collection's or file's entries; a group must not set them. Matches the daemon. */
-const COLLECTION_ONLY_KEYS = ["kind", "pattern", "format", "delimiters", "subfolders", "exclude", "filename", "list", "operations", "preview", "singleton", "view"] as const;
+const COLLECTION_ONLY_KEYS = ["kind", "pattern", "format", "delimiters", "subfolders", "exclude", "filename", "list", "operations", "preview", "singleton", "view", "create"] as const;
 
 /** One entry in `content`: a collection, a single file, or a group nesting entries under `items` (or `content`). */
 export const contentNodeSchema: z.ZodType<OrsoContentNode> = z.lazy(() => z.looseObject({
@@ -118,6 +118,10 @@ export const contentNodeSchema: z.ZodType<OrsoContentNode> = z.lazy(() => z.loos
     delete: z.boolean().optional().meta(meta({ default: true })),
   }).optional().meta(meta({ help: "Actions editors can take.", description: "Which entry actions the editor offers. A collection defaults to all true. A file defaults to create true, rename false, delete true." })),
   preview: nonEmpty.optional().meta(meta({ title: "Preview path", help: "Page to open, like /blog/{slug}/.", description: "Site path template for Open preview. Tokens: {slug}, {primary}, {year}, {month}, {day}, and {fieldName} for a top-level field. Example: /blog/{slug}/.", examples: ["/posts/{slug}/"] })),
+  icon: nonEmpty.optional().meta(meta({ help: "A Hugeicons name, like News01.", description: "Hugeicons name in PascalCase, as Pages CMS writes it (for example News01 or Image01), shown next to the entry in the Content sidebar. Works on collections, files and groups. A name Hugeicons does not have shows the default icon.", examples: ["News01"] })),
+  create: z.strictObject({
+    label: nonEmpty.optional().meta(meta({ help: "Text of the new-entry button.", description: "Text of the new-entry button, for example Add a newsletter. Defaults to New entry.", examples: ["Add a newsletter"] })),
+  }).optional().meta(meta({ title: "Create", help: "How the new-entry button reads.", description: "Options for creating entries in a collection. label is the text of the new-entry button (default New entry)." })),
   singleton: z.boolean().optional().meta(meta({ help: "Only one entry.", description: "Treat a collection as a single-entry collection. File nodes are always singletons.", default: false })),
   fields: z.array(fieldSchema).optional().meta(meta({ help: "Fields editors fill in.", description: "Editor field schema for entries in this node. A field named body with type rich-text (or string) is the markdown/mdx body and is kept out of frontmatter." })),
   view: viewSchema.optional().meta(meta({ title: "Entry list", description: "Columns, sorting and search of the entry list." })),
