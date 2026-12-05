@@ -1,5 +1,6 @@
 //! Project-scoped read-only content inventory. Collection metadata comes from
 //! `orso.json` `content` when set, otherwise `.astro/orso-content.json`.
+use super::i18n::CollectionI18n;
 use super::shape;
 use crate::settings::{
     flatten_content, ContentCollectionConfig, ContentCreate, ContentNode, ContentOperations,
@@ -85,6 +86,9 @@ pub struct ContentCollection {
     /// True when this collection was defined in `orso.json` `content`.
     #[serde(default, skip_serializing)]
     pub from_settings: bool,
+    /// Translations stored as separate files; the wire shows the languages only.
+    #[serde(default, skip_deserializing, skip_serializing_if = "Option::is_none")]
+    pub i18n: Option<CollectionI18n>,
 }
 
 fn is_false(value: &bool) -> bool {
@@ -145,6 +149,19 @@ pub struct ContentEntry {
     pub body: String,
     pub branch: String,
     pub hash: String,
+    /// In a translated collection: this file's language.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub locale: Option<String>,
+    /// In a translated collection: every language of the entry and whether its file exists.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub translations: Option<Vec<Translation>>,
+}
+
+/// One language of a translated entry.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct Translation {
+    pub locale: String,
+    pub exists: bool,
 }
 /// Written by the orso Astro integration during `astro dev` and `astro sync`.
 const MANIFEST: &str = ".astro/orso-content.json";
@@ -349,6 +366,9 @@ fn field_authoring_to_descriptor_inner(
                     m.remove("notEmpty");
                 }
                 None => {}
+            }
+            if obj.get("readonly").and_then(Value::as_bool) == Some(true) {
+                m.insert("readonly".into(), Value::Bool(true));
             }
         }
         return Ok(desc);
@@ -621,6 +641,7 @@ fn collection_from_config(
         format: cfg.format.clone(),
         delimiters,
         from_settings: true,
+        i18n: None,
     })
 }
 
@@ -639,7 +660,16 @@ fn collections_from_settings(
 ) -> Result<Vec<ContentCollection>, String> {
     flatten_content(&settings.content)
         .into_iter()
-        .map(|c: &ContentNode| collection_from_config(c, prefix, &settings.components))
+        .map(|c: &ContentNode| {
+            let mut out = collection_from_config(c, prefix, &settings.components)?;
+            if let Some(value) = &c.i18n {
+                out.i18n = Some(
+                    super::i18n::collection_config(settings.i18n.as_ref(), value)
+                        .map_err(|message| format!("{:?} {message}", c.name))?,
+                );
+            }
+            Ok(out)
+        })
         .collect()
 }
 fn required_unsupported(field: &Value) -> bool {
@@ -946,7 +976,10 @@ pub(crate) async fn entries(
     let base = c.loader["base"].as_str().unwrap();
     let pattern = c.loader["pattern"].as_str().unwrap();
     let paths = view_paths(c);
-    let files = collect_files(root, base, pattern, c.subfolders, &c.exclude).await?;
+    let files = match &c.i18n {
+        Some(i18n) => translated_files(root, base, pattern, c.subfolders, &c.exclude, i18n).await?,
+        None => collect_files(root, base, pattern, c.subfolders, &c.exclude).await?,
+    };
     Ok(files
         .into_iter()
         .map(|(id, path)| {
@@ -1002,6 +1035,106 @@ async fn collect_files(
     }
     Ok(out)
 }
+/// A translated collection's entries: its default-language files, named as if untranslated.
+async fn translated_files(
+    root: &Path,
+    base: &str,
+    pattern: &str,
+    subfolders: bool,
+    exclude: &[String],
+    i18n: &CollectionI18n,
+) -> Result<Vec<(String, String)>, ApiError> {
+    let scan = i18n.scan_base(base);
+    let mut out = Vec::new();
+    let mut stack = vec![scan];
+    let mut first = true;
+    while let Some(dir) = stack.pop() {
+        let tree = match fs::tree(root, &dir).await {
+            Ok(v) => v,
+            Err(e) if first && e.code == crate::error::ErrorCode::Enoent => return Ok(vec![]),
+            Err(e) => return Err(e),
+        };
+        first = false;
+        for entry in tree {
+            match entry.kind {
+                fs::EntryKind::Dir => stack.push(entry.path),
+                fs::EntryKind::File => {
+                    let Some((rel, locale)) = i18n.classify(base, &entry.path) else {
+                        continue;
+                    };
+                    if locale == i18n.default && shape::listed(&rel, pattern, subfolders, exclude) {
+                        out.push((shape::id_of(&rel), entry.path));
+                    }
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// The entry's path relative to the collection folder, untranslated (`about.md`), from its
+/// default-language file's path.
+pub(crate) fn entry_rel(c: &ContentCollection, default_path: &str) -> Option<String> {
+    let base = c.loader["base"].as_str().unwrap_or_default();
+    c.i18n
+        .as_ref()?
+        .classify(base, default_path)
+        .map(|(rel, _)| rel)
+}
+
+/// Path of `locale`'s file of the entry at `rel` (see [`entry_rel`]). Refuses a language the
+/// collection does not have.
+pub(crate) fn locale_path(
+    c: &ContentCollection,
+    rel: &str,
+    locale: &str,
+) -> Result<String, ApiError> {
+    let i18n = c
+        .i18n
+        .as_ref()
+        .ok_or_else(|| ApiError::badreq(format!("{} is not translated", c.name)))?;
+    if !i18n.locales.iter().any(|l| l == locale) {
+        return Err(
+            ApiError::badreq(format!("{} has no language {locale:?}", c.name))
+                .with_reason("invalid_locale"),
+        );
+    }
+    let base = c.loader["base"].as_str().unwrap_or_default();
+    let path = i18n.path_for(base, rel, locale);
+    if path.split('/').any(super::i18n::version_control) {
+        return Err(super::mutation::unsafe_path(
+            "content path enters version-control metadata",
+        ));
+    }
+    Ok(path)
+}
+
+/// Mark `entry` as `locale`'s file of the entry at `rel` and list which languages exist.
+pub(crate) fn with_translations(
+    root: &Path,
+    c: &ContentCollection,
+    rel: &str,
+    locale: &str,
+    mut entry: ContentEntry,
+) -> ContentEntry {
+    let Some(i18n) = c.i18n.as_ref() else {
+        return entry;
+    };
+    let base = c.loader["base"].as_str().unwrap_or_default();
+    entry.translations = Some(
+        i18n.locales
+            .iter()
+            .map(|l| Translation {
+                locale: l.clone(),
+                exists: std::fs::symlink_metadata(root.join(i18n.path_for(base, rel, l)))
+                    .is_ok_and(|m| m.is_file()),
+            })
+            .collect(),
+    );
+    entry.locale = Some(locale.to_string());
+    entry
+}
+
 pub async fn list_entries(root: &Path, name: &str) -> Result<Vec<ContentEntrySummary>, ApiError> {
     entries(root, &collection(root, name).await?).await
 }
@@ -1010,18 +1143,48 @@ pub async fn read_entry(
     collection_name: &str,
     id: &str,
 ) -> Result<ContentEntry, ApiError> {
+    read_entry_in(project_root, collection_name, id, None).await
+}
+
+/// [`read_entry`] in `locale` (the default when `None`) for a translated collection.
+pub async fn read_entry_in(
+    project_root: &Path,
+    collection_name: &str,
+    id: &str,
+    locale: Option<&str>,
+) -> Result<ContentEntry, ApiError> {
     let c = collection(project_root, collection_name).await?;
+    if locale.is_some() && c.i18n.is_none() {
+        return Err(ApiError::badreq(format!("{} is not translated", c.name)));
+    }
     let e = entries(project_root, &c)
         .await?
         .into_iter()
         .find(|e| e.id == id)
         .ok_or_else(|| ApiError::enoent("no such content entry"))?;
-    let source = fs::read_file(project_root, &e.path)
-        .await?
+    let default_locale = c.i18n.as_ref().map(|i| i.default.clone());
+    let locale = locale.map(str::to_string).or(default_locale);
+    let rel = entry_rel(&c, &e.path).unwrap_or_default();
+    let path = match &locale {
+        Some(l) => locale_path(&c, &rel, l)?,
+        None => e.path.clone(),
+    };
+    let source = fs::read_file(project_root, &path)
+        .await
+        .map_err(|e| match e.code {
+            crate::error::ErrorCode::Enoent => {
+                ApiError::enoent("this entry has no translation in that language")
+            }
+            _ => e,
+        })?
         .content
         .ok_or_else(|| ApiError::badreq("content entry is not UTF-8"))?;
     let branch = current_branch(project_root).await?;
-    Ok(c.parse_source(e.collection, e.id, e.path, source, branch))
+    let entry = c.parse_source(e.collection, e.id, path, source, branch);
+    Ok(match &locale {
+        Some(l) => with_translations(project_root, &c, &rel, l, entry),
+        None => entry,
+    })
 }
 /// The checked-out branch name (empty when detached).
 pub(crate) async fn current_branch(project_root: &Path) -> Result<String, ApiError> {
@@ -1095,6 +1258,8 @@ fn parsed_entry(
         fields,
         body,
         branch,
+        locale: None,
+        translations: None,
     }
 }
 

@@ -52,6 +52,25 @@
       "type": "boolean",
       "description": "When true (the default when omitted), saving an entry keeps keys that are not in the schema. When false, the save rewrites the document from the schema only."
     },
+    "i18n": {
+      "type": "object",
+      "description": "The site's languages. Collections with their own i18n are translated: each entry has one file per language, and editors switch language on the entry.",
+      "additionalProperties": true,
+      "required": ["locales"],
+      "properties": {
+        "locales": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Language codes, like en, fr or pt-BR.",
+          "items": { "type": "string", "pattern": "^[A-Za-z]{2,3}([-_][A-Za-z0-9]{1,8})*$" }
+        },
+        "default": {
+          "type": "string",
+          "description": "The language new entries are written in and translations are copied from. One of locales; defaults to the first."
+        }
+      }
+    },
     "media": {
       "description": "Where uploaded images go. input is a folder relative to the repository root (even when root is set); entries store output + \"/\" + the file name. A string is short for { input: <string>, output: /<string> }. When omitted, uploads go to src/assets/<collection>/<entry>/ with paths relative to the entry.",
       "oneOf": [
@@ -68,6 +87,70 @@
     }
   },
   "$defs": {
+    "contentI18n": {
+      "description": "Translate this collection. true uses the root i18n with translations named like about.fr.md. An object sets how translations are stored; locales and default override the root's.",
+      "oneOf": [
+        { "const": true },
+        {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "scheme": {
+              "enum": ["files"],
+              "description": "files: one file per language. Default files."
+            },
+            "locales": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "description": "This collection's languages, instead of the root's.",
+              "items": { "type": "string", "pattern": "^[A-Za-z]{2,3}([-_][A-Za-z0-9]{1,8})*$" }
+            },
+            "default": {
+              "type": "string",
+              "description": "This collection's default language, instead of the root's."
+            },
+            "path": {
+              "type": "object",
+              "additionalProperties": true,
+              "description": "Where each language's file lives.",
+              "properties": {
+                "type": {
+                  "enum": ["filename", "folder"],
+                  "description": "filename: the language is in the file name (about.fr.md). folder: each language has a folder (fr/about.md). Default filename."
+                },
+                "position": {
+                  "enum": ["prefix", "suffix", "root", "collection", "parent", "custom"],
+                  "description": "For filename: suffix (about.fr.md, the default) or prefix (fr.about.md). For folder: collection (the collection's path/fr/about.md, the default), root (fr/ before the collection's path), parent (a fr folder beside the file, for nested entries) or custom (template)."
+                },
+                "separator": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[^/\\\\]+$",
+                  "description": "For filename: what joins the language and the name. Default \".\"."
+                },
+                "default": {
+                  "enum": ["omit", "explicit"],
+                  "description": "omit (the default): the default language's file has the plain name (about.md). explicit: it carries the language too (about.en.md, en/about.md)."
+                },
+                "template": {
+                  "type": "string",
+                  "pattern": "\\{locale\\}",
+                  "not": { "pattern": "(^|/)(\\.\\.|\\.[Gg][Ii][Tt]|\\.[Hh][Gg]|\\.[Ss][Vv][Nn]|\\.[Bb][Zz][Rr]|_[Dd][Aa][Rr][Cc][Ss]|\\.[Ff][Oo][Ss][Ss][Ii][Ll]|\\.[Jj][Jj])(/|$)" },
+                  "description": "For position custom: the folder of each language's files, containing {locale}, like src/content/{locale}/blog."
+                }
+              },
+              "if": {
+                "properties": { "type": { "const": "folder" } },
+                "required": ["type"]
+              },
+              "then": { "properties": { "position": { "enum": ["root", "collection", "parent", "custom"] } } },
+              "else": { "properties": { "position": { "enum": ["prefix", "suffix"] } } }
+            }
+          }
+        }
+      ]
+    },
     "contentNode": {
       "type": "object",
       "description": "One entry in content: a collection (the default when type is omitted), a single file, or a group: a heading in the Content sidebar that nests other entries under items (or content) and has no path or fields.",
@@ -142,6 +225,7 @@
           "description": "When true on a JSON, YAML, or datagrid file, the document is an array of objects using fields as each item. datagrid is always a list."
         },
         "operations": { "$ref": "#/$defs/contentOperations" },
+        "i18n": { "$ref": "#/$defs/contentI18n" },
         "preview": {
           "type": "string",
           "minLength": 1,
@@ -207,14 +291,25 @@
             { "required": ["preview"] },
             { "required": ["singleton"] },
             { "required": ["view"] },
-            { "required": ["create"] }
+            { "required": ["create"] },
+            { "required": ["i18n"] }
           ]
         }
       },
       "else": {
         "required": ["path"],
         "not": { "anyOf": [{ "required": ["items"] }, { "required": ["content"] }] }
-      }
+      },
+      "allOf": [
+        {
+          "description": "Only a collection can be translated.",
+          "if": {
+            "properties": { "type": { "const": "file" } },
+            "required": ["type"]
+          },
+          "then": { "not": { "required": ["i18n"] } }
+        }
+      ]
     },
     "contentView": {
       "type": "object",
@@ -275,7 +370,7 @@
         "description": { "type": "string", "description": "Help text stored with the field." },
         "required": { "type": "boolean", "description": "Whether a value is needed to save. Defaults to true (present, may be empty); true written out also refuses an empty value." },
         "hidden": { "type": "boolean", "description": "Omit this field from the entry form. Its value is kept on save." },
-        "readonly": { "type": "boolean", "description": "Show this field read-only in the entry form." },
+        "readonly": { "type": "boolean", "description": "Show this field read-only in the entry form, along with every field inside it. A save that changes it is refused." },
         "pattern": {
           "description": "Regular expression the value must match before saving, or { regex, message } to show your own message.",
           "oneOf": [

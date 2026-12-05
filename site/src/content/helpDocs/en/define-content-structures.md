@@ -108,6 +108,23 @@ A `select` field takes its choices in `values`, and a `reference` field takes th
 
 A `code` field's `options.format` is the same as `language`.
 
+## Read-only fields
+
+Add `readonly: true` to a field that editors should see but not change, such as a publish date or an id set by another tool:
+
+```yaml
+fields:
+  - { name: date, type: date, readonly: true }
+  - name: seo
+    type: object
+    fields:
+      - { name: canonical, type: string, readonly: true }
+```
+
+The entry form shows the field greyed out, whatever its type. On an `object`, a list or a block, every field inside it is read-only too, and `readonly: true` works the same on a field that uses a component. If a save tries to change a read-only value anyway, orso refuses it with "date is read-only" (naming the field) and leaves the file as it was. The value can still be changed by editing the file directly.
+
+A read-only value can be set when an entry is created, or in a list item or block that is new. After that, a list item that holds a read-only value can't be removed or moved, and neither can an item above it, because the items below would shift up a place. A block that holds one can't be switched to another type. Items below the last one holding a read-only value, and blocks whose read-only fields are empty, can still be removed or switched.
+
 ## Icons and the create button
 
 Give any collection, file or group an `icon` to show next to its name in the Content sidebar. Use a [Hugeicons](https://hugeicons.com/icons) name in PascalCase, as Pages CMS does: `News01`, `Image01`, `Calendar03`. A name Hugeicons does not have shows the default icon instead. On a collection, `create.label` changes the text of the **New entry** button.

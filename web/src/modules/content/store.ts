@@ -72,7 +72,7 @@ export const useContentStore = defineStore("content", () => {
     pendingImages.value = pendingImages.value.filter(i => !done.includes(i));
   }
   /** Which mutation a Create Change resumes. */
-  let resumeAction: "save" | "rename" | "lifecycle" | "create" = "save";
+  let resumeAction: "save" | "rename" | "lifecycle" | "create" | "translate" = "save";
   /** The slug of a rename refused on main, kept so Create Change can retry it. */
   let renameSlug: string | null = null;
   const openCollection = computed(() => collections.value.find(x => x.name === entry.value?.collection));
@@ -282,7 +282,7 @@ export const useContentStore = defineStore("content", () => {
   async function reconcileEntry(id: string, branch: string | null, opened: ContentEntry, current: () => boolean) {
     let next: ContentEntry | null = null;
     let missing: unknown = null;
-    try { next = await daemon.api.contentEntry(id, opened.collection, opened.id); }
+    try { next = await readEntry(id, opened); }
     catch (e) { if (!(e instanceof ApiError && e.code === "ENOENT")) throw e; missing = e; }
     if (!current() || entry.value !== opened) return;
     if (branch !== null && switchedTo === branch) switchedTo = null;
@@ -338,11 +338,14 @@ export const useContentStore = defineStore("content", () => {
     const submitted = { fields: JSON.stringify(draftFields.value), body: draftBody.value, items: JSON.stringify(draftItems.value) };
     const images = usedImages.value;
     const tokens = (text: string) => images.reduce((t, i) => t.split(i.previewUrl).join(IMAGE_TOKEN + i.clientId), text);
-    clearSaveState(); checkDraft();
+    clearSaveState();
+    // On main the daemon asks for a change first, before it checks fields; the check runs once the change exists.
+    if ((branch ?? boundBranch(e)) !== "main") checkDraft();
     saving.value = true; resumeAction = "save";
     try {
       const update = {
         project: saved.id, collection: e.collection, id: e.id, branch: branch ?? boundBranch(e), hash: e.hash,
+        ...(translated(e) ? { locale: e.locale } : {}),
         fields: images.length ? JSON.parse(tokens(JSON.stringify(change.fields))) as Record<string, unknown> : change.fields,
         ...(change.items ? { items: JSON.parse(tokens(JSON.stringify(change.items))) as unknown[] } : {}),
         ...(change.body !== undefined ? { body: tokens(change.body) } : {}), ...(change.unset.length ? { unset: change.unset } : {}),
@@ -508,7 +511,8 @@ export const useContentStore = defineStore("content", () => {
     const collection = collections.value.find(x => x.name === c?.collection);
     if (!c || c.busy || !collection?.fields) return;
     resumeAction = "create";
-    c.error = null; clearSaveState(); checkDraft(collection.fields);
+    c.error = null; clearSaveState();
+    if (branch !== "main") checkDraft(collection.fields);
     c.busy = true;
     try {
       const spec = filenameSpec(collection.filename);
@@ -544,17 +548,54 @@ export const useContentStore = defineStore("content", () => {
     // The writer created this change for the open draft: it stays the target even if this try fails.
     if (entry.value) { targetBranch = branch; changedOnDisk.value = false; }
     if (resumeAction === "rename" && renameSlug) return renameEntry(renameSlug, branch);
+    if (resumeAction === "translate" && translateTo) return createTranslation(translateTo, branch);
     return resumeAction === "lifecycle" && lifecycle.value ? confirmLifecycle(branch) : saveDraft(branch);
   }
   async function compare() {
     const e = entry.value; if (!e) return;
-    try { current.value = await daemon.api.contentEntry(projectId.value, e.collection, e.id); }
+    try { current.value = await readEntry(projectId.value, e); }
     catch (err) { saveError.value = errorMessage(err); }
+  }
+  /** Whether `e` is a translation (not the default-language file) of a translated entry. */
+  function translated(e: ContentEntry): boolean {
+    const i18n = collections.value.find(c => c.name === e.collection)?.i18n;
+    return !!e.locale && !!i18n && e.locale !== i18n.default;
+  }
+  /** Read `e` again from disk, in the same language. */
+  function readEntry(project: string, e: ContentEntry) {
+    return translated(e) ? daemon.api.contentEntry(project, e.collection, e.id, e.locale) : daemon.api.contentEntry(project, e.collection, e.id);
+  }
+  /** Open the open entry's file in `locale` (an unsaved draft asks first). */
+  async function switchLocale(locale: string) {
+    const e = entry.value;
+    if (!e || e.locale === locale || !canLeave()) return;
+    const version = ++selectionRequest; selectionPending = true; error.value = null;
+    try {
+      const next = await daemon.api.contentEntry(projectId.value, e.collection, e.id, locale);
+      if (version !== selectionRequest) return;
+      lifecycle.value = null; loadEntry(next);
+    } catch (err) { if (version === selectionRequest) error.value = errorMessage(err); }
+    finally { if (version === selectionRequest) selectionPending = false; }
+  }
+  /** The language a refused Create translation resumes with after Create Change. */
+  let translateTo: string | null = null;
+  /** Create the open entry's missing `locale` file as a copy of the default language, then open it. */
+  async function createTranslation(locale: string, branch?: string) {
+    const e = entry.value;
+    if (!e || (!branch && !canLeave())) return;
+    const project = projectId.value;
+    saving.value = true; clearSaveState(); resumeAction = "translate"; translateTo = locale;
+    try {
+      const next = await daemon.api.createContentTranslation({ project, collection: e.collection, id: e.id, locale, branch: branch ?? boundBranch(e) });
+      resumeAction = "save"; translateTo = null;
+      if (projectId.value === project && entry.value?.id === e.id) { lifecycle.value = null; loadEntry(next); }
+    } catch (err) { recordFailure(err, branch); }
+    finally { saving.value = false; }
   }
   /** Discard the draft in favour of the on-disk entry. */
   async function reload() {
     const e = entry.value; if (!e) return;
-    try { loadEntry(await daemon.api.contentEntry(projectId.value, e.collection, e.id)); }
+    try { loadEntry(await readEntry(projectId.value, e)); }
     catch (err) { saveError.value = errorMessage(err); }
   }
   const offs = [
@@ -586,5 +627,5 @@ export const useContentStore = defineStore("content", () => {
       return i === index ? [] : [[[i - 1, ...rest].join("."), m]];
     }));
   }
-  return { discard, suspend, referenceEntries, loadReferenceEntries, pendingImages, addImage, projectId, collections, nav, media, entries, selectedCollection, entry, draftSource, draftFields, draftItems, draftBody, richBody, setBody, restoreVersion, descriptor, readOnlyReason, saving, saveError, fieldErrors, itemErrors, conflict, needsChange, current, dirty, changedOnDisk, error, loading, open, refresh, refreshForBranch, selectCollection, selectEntry, canLeave, saveDraft, renameEntry, resumeSave, compare, reload, lifecycle, startLifecycle, cancelLifecycle, confirmLifecycle, creation, creating, startCreate, setCreateSlug, discardCreate, confirmCreate, setItem, addItem, removeItem };
+  return { discard, suspend, referenceEntries, loadReferenceEntries, pendingImages, addImage, projectId, collections, nav, media, entries, selectedCollection, entry, draftSource, draftFields, draftItems, draftBody, richBody, setBody, restoreVersion, descriptor, readOnlyReason, saving, saveError, fieldErrors, itemErrors, conflict, needsChange, current, dirty, changedOnDisk, error, loading, open, refresh, refreshForBranch, selectCollection, selectEntry, canLeave, saveDraft, renameEntry, resumeSave, compare, reload, lifecycle, startLifecycle, cancelLifecycle, confirmLifecycle, creation, creating, startCreate, setCreateSlug, discardCreate, confirmCreate, setItem, addItem, removeItem, switchLocale, createTranslation };
 });

@@ -3,10 +3,11 @@ import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, provide, re
 import { useElementBounding, useWindowSize } from "@vueuse/core";
 import { toast } from "@/lib/toast";
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter } from "vue-router";
-import type { ModalProps, SplitterItem, TableColumn, TabsItem } from "@nuxt/ui";
+import type { DropdownMenuItem, ModalProps, SplitterItem, TableColumn, TabsItem } from "@nuxt/ui";
 import UAlert from "@nuxt/ui/components/Alert.vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UCard from "@nuxt/ui/components/Card.vue";
+import UDropdownMenu from "@nuxt/ui/components/DropdownMenu.vue";
 import UEmpty from "@nuxt/ui/components/Empty.vue";
 import UFormField from "@nuxt/ui/components/FormField.vue";
 import UInput from "@nuxt/ui/components/Input.vue";
@@ -37,8 +38,10 @@ import { filenameId, filenameSpec, patternExtension, primaryKey } from "./filena
 import { entryAssetPath } from "./markdown";
 import { mediaAssetPath } from "./media";
 import { useContentStore } from "./store";
+import { localeItems } from "./translations";
 import { IMAGE_REGISTRY } from "./ImageDialog.vue";
 import { REFERENCE_ENTRIES } from "./references";
+import { canRemoveItem } from "./readonly";
 import { useAgentOutboxStore } from "@/modules/chat";
 import { askAgentToSetupToolkit } from "./agentRequests";
 // Tiptap and CodeMirror load with the first Markdown/MDX entry, not with the app shell.
@@ -79,9 +82,25 @@ function removable(collection: string) {
 const canRemove = computed(() => {
   const entry = store.entry;
   if (!entry || store.creating || !store.descriptor || store.readOnlyReason || !removable(entry.collection)) return false;
+  // Delete acts on the default-language file; a translation's file is not deleted on its own.
+  if (translationOpen.value) return false;
   return openEntryCollection.value?.operations?.delete !== false;
 });
 const openEntryCollection = computed(() => store.collections.find(c => c.name === store.entry?.collection));
+/** A translated entry's languages: an existing one opens, a missing one is created from the default. */
+const locales = computed(() => (store.entry ? localeItems(store.entry, openEntryCollection.value?.i18n) : []));
+const currentLocale = computed(() => locales.value.find(l => l.current));
+const localeMenu = computed<DropdownMenuItem[]>(() => {
+  const from = locales.value.find(l => l.isDefault)?.label ?? "";
+  return locales.value.map(l => ({
+    label: l.exists ? `${l.label} ✓` : `${l.label} – create from ${from}`,
+    icon: l.current ? "i-hugeicons-tick-02" : undefined,
+    disabled: store.saving,
+    "data-testid": `content-locale-${l.locale}`,
+    "data-exists": String(l.exists),
+    onSelect: () => void (l.exists ? store.switchLocale(l.locale) : store.createTranslation(l.locale)),
+  }));
+});
 const previewReady = computed(
   () => projects.projects.find((p) => p.id === props.projectId)?.devserver === "ready",
 );
@@ -214,14 +233,17 @@ const slugDirty = computed(() => !!store.entry && slugDraft.value.trim() !== sto
 /** A collection that declares its own `slug` field uses that as the address, so do not show two. */
 const schemaHasSlug = computed(() => !!store.descriptor?.properties?.slug);
 const nameVisibility = computed(() => filenameSpec(openEntryCollection.value?.filename)?.field ?? "always");
+/** A translation (not the default language) is open: rename and delete act on the default's file. */
+const translationOpen = computed(() => !!currentLocale.value && !currentLocale.value.isDefault);
 const canRenameEntry = computed(() => {
   if (!store.entry || !removable(store.entry.collection) || schemaHasSlug.value) return false;
+  if (translationOpen.value) return false;
   if (openEntryCollection.value?.operations?.rename === false && !store.creating) return false;
   if (nameVisibility.value === "hidden") return false;
   if (nameVisibility.value === "create" && !store.creating) return false;
   return true;
 });
-const showGeneratedName = computed(() => !!store.entry && nameVisibility.value === "hidden" || (nameVisibility.value === "create" && !store.creating && !!store.entry));
+const showGeneratedName = computed(() => !!store.entry && (nameVisibility.value === "hidden" || translationOpen.value) || (nameVisibility.value === "create" && !store.creating && !!store.entry));
 watch(entryKey, () => { slugDraft.value = store.entry?.id ?? ""; }, { immediate: true });
 watch(() => store.draftFields, fields => {
   if (!store.creating) return;
@@ -518,6 +540,20 @@ function askAI(text: string) {
             <h2 class="text-highlighted truncate text-sm font-medium" data-testid="content-entry-title">{{ humanize(store.entry.id) }}</h2>
             <p class="text-muted hidden truncate text-xs @xl/inset:block" :title="`${store.entry.path} · ${store.entry.branch || 'No branch'}`">{{ store.entry.branch || 'No branch' }}</p>
           </div>
+          <UDropdownMenu v-if="locales.length" :items="localeMenu" :content="{ align: 'start' }" :ui="{ content: 'min-w-48' }">
+            <UButton
+              type="button"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              icon="i-hugeicons-translate"
+              trailing-icon="i-hugeicons-arrow-down-01"
+              :ui="{ trailingIcon: 'size-3.5 text-dimmed' }"
+              :label="currentLocale?.label"
+              :aria-label="`Language: ${currentLocale?.label ?? ''}`"
+              data-testid="content-locale-menu"
+            />
+          </UDropdownMenu>
           <div class="ml-auto flex shrink-0 items-center gap-1">
             <span v-if="wordCount !== null" class="text-muted hidden px-2 text-xs @lg/inset:inline" data-testid="content-word-count">{{ wordCount }} {{ wordCount === 1 ? "word" : "words" }}</span>
             <UButton
@@ -629,7 +665,7 @@ function askAI(text: string) {
           <div v-else-if="listing" class="grid gap-4" data-testid="content-list">
             <div v-for="(item, index) in store.draftItems ?? []" :key="index" class="border-default rounded-md border p-3">
               <FrontmatterForm :descriptor="store.descriptor" :model-value="item" :errors="store.itemErrors(index)" @update:model-value="store.setItem(index, $event)" />
-              <UButton type="button" size="xs" color="neutral" variant="outline" label="Remove" @click="store.removeItem(index)" />
+              <UButton v-if="canRemoveItem(store.descriptor ?? undefined, store.draftItems ?? [], index)" type="button" size="xs" color="neutral" variant="outline" label="Remove" :data-testid="`content-list-remove-${index}`" @click="store.removeItem(index)" />
             </div>
             <UButton type="button" size="sm" color="neutral" variant="outline" label="Add entry" data-testid="content-list-add" @click="store.addItem()" />
           </div>
