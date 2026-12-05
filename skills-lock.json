@@ -36,12 +36,6 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
-    "receiving-code-review": {
-      "computedHash": "528d336858d6f7d22cfcb887a249409ce682cb7d37a939cb15a82f2576a35876",
-      "skillPath": "skills/receiving-code-review/SKILL.md",
-      "source": "obra/superpowers",
-      "sourceType": "github"
-    },
     "stageshow": {
       "commit": "299140fafd08df55a9c234e610c3f64af3f45531",
       "computedHash": "faaf72b41c206b98da5788093eb07fcdceb80dee90b5dc6dd921048196279474",
