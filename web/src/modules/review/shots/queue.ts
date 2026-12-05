@@ -10,6 +10,8 @@ export interface ShotItem {
   /** "desktop", "tablet 768px"…, as the frame was showing it. */
   viewport: string;
   rect: CssRect;
+  /** The area on the whole page (its own CSS px, scroll included), when the page could say: pins the comment there. */
+  area?: CssRect | null;
   /** `data:image/png;base64,…`; null for a note added without a screenshot. */
   imageDataUrl: string | null;
   note: string;

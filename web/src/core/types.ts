@@ -903,6 +903,8 @@ export interface ReviewWithShots {
     path: string;
     side: "change" | "live";
     viewport: string;
+    /** The picked area on the whole page, in its CSS px: the review keeps it as a hidden pin. */
+    area?: { x: number; y: number; width: number; height: number };
     /** Base64 without the `data:` prefix; absent for a note without a screenshot. */
     imageBase64?: string;
     mime?: string;
