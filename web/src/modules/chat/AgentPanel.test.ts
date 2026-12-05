@@ -70,9 +70,9 @@ describe("AgentPanel", () => {
     expect(w.find("[data-testid='agent-tab-terminal']").exists()).toBe(false);
   });
 
-  it("uses the shell background when docked", async () => {
+  it("uses the app background when docked", async () => {
     const w = await mountPanel();
-    expect(w.get("[data-testid='agent-panel']").classes()).toContain("bg-shell");
+    expect(w.get("[data-testid='agent-panel']").classes()).toContain("bg-background");
     expect(w.get("[data-testid='agent-panel']").classes()).not.toContain("bg-card");
   });
 

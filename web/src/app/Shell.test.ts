@@ -29,11 +29,11 @@ describe("Shell", () => {
     w.unmount();
   });
 
-  it("paints the docked chat column with the shell background", async () => {
+  it("paints the docked chat column with the app background", async () => {
     const w = mountShell(false);
     await flushPromises();
     const surface = chatPanel(w).find("div");
-    expect(surface.classes()).toContain("bg-shell");
+    expect(surface.classes()).toContain("bg-background");
     expect(surface.classes()).not.toContain("bg-sidebar");
     w.unmount();
   });
