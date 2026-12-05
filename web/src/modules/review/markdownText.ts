@@ -16,6 +16,16 @@ export function stripHtmlComments(markdown: string): string {
   );
 }
 
+/** The text inside each HTML comment (`<!-- text -->`) outside code, in order. */
+export function htmlComments(markdown: string): string[] {
+  if (!markdown.includes("<!--")) return [];
+  const out: string[] = [];
+  for (const m of markdown.matchAll(CODE_OR_COMMENT)) {
+    if (m[1] === undefined && m[3] === undefined) out.push(m[0].slice(4, -3));
+  }
+  return out;
+}
+
 export type MarkdownBlock = { kind: "text"; text: string } | { kind: "images"; images: { alt: string; url: string }[] };
 
 /** A line holding only images, e.g. `![a](x.png) ![b](y.png)`. */

@@ -2,10 +2,11 @@ import { defineStore } from "pinia";
 import { computed, onScopeDispose, ref, shallowRef } from "vue";
 import { useDaemon } from "@/core/daemon";
 import { ApiError } from "@/core/api";
-import type { ContentCollection, ContentEntry, ContentEntrySummary, ContentImpact, ContentVersion, FieldDescriptor } from "@/core/types";
+import type { ContentCollection, ContentEntry, ContentEntrySummary, ContentImpact, ContentNavNode, ContentVersion, FieldDescriptor } from "@/core/types";
 import { errorMessage } from "@orso/utils";
-import { diffDraft, cloneValue } from "./draft";
+import { diffDraft, cloneValue, sameValue } from "./draft";
 import { startingFields } from "./create";
+import { filenameId, filenameSpec, patternExtension, primaryKey } from "./filename";
 import type { PendingImage } from "./ImageDialog.vue";
 
 /** How a submitted entry names a pending image; the daemon swaps in the saved path. */
@@ -34,12 +35,15 @@ export const useContentStore = defineStore("content", () => {
   const daemon = useDaemon();
   const projectId = ref("");
   const collections = ref<ContentCollection[]>([]);
+  const nav = ref<ContentNavNode[]>([]);
   const entries = ref<ContentEntrySummary[]>([]);
   const selectedCollection = ref<string | null>(null);
   const entry = ref<ContentEntry | null>(null);
   const draftSource = ref("");
   /** Editable copy of the loaded entry's fields/body; `entry` itself stays the loaded value. */
   const draftFields = ref<Record<string, unknown>>({});
+  /** Set when the open file is a top-level list; otherwise null. */
+  const draftItems = ref<unknown[] | null>(null);
   const draftBody = ref("");
   const saving = ref(false);
   const saveError = ref<string | null>(null);
@@ -54,8 +58,8 @@ export const useContentStore = defineStore("content", () => {
   const pendingImages = shallowRef<PendingImage[]>([]);
   /** Pending images the draft still uses; one the writer deleted again is not uploaded. */
   const usedImages = computed(() => {
-    const text = draftBody.value + JSON.stringify(draftFields.value);
-    return pendingImages.value.filter(i => text.includes(i.previewUrl));
+    const text = draftBody.value + JSON.stringify(draftFields.value) + JSON.stringify(draftItems.value);
+    return pendingImages.value.filter(i => text.includes(i.previewUrl) || text.includes(IMAGE_TOKEN + i.clientId) || text.includes(`orso-file:${i.clientId}`));
   });
   function addImage(image: PendingImage) { pendingImages.value = [...pendingImages.value, image]; }
   /** Revoke the previews of `done` (default: all) and stop tracking them. */
@@ -84,10 +88,24 @@ export const useContentStore = defineStore("content", () => {
   function setBody(body: string) { draftBody.value = body; }
   /** Put an earlier version into the draft; nothing is written until Save. */
   function restoreVersion(v: ContentVersion) {
-    draftFields.value = cloneValue(v.fields);
-    if (entry.value?.kind !== "json") setBody(v.body);
+    if (Array.isArray(v.fields)) {
+      draftItems.value = cloneValue(v.fields);
+      draftFields.value = {};
+    } else {
+      draftItems.value = null;
+      draftFields.value = cloneValue(v.fields);
+    }
+    if (entry.value?.kind !== "json" && entry.value?.kind !== "toml" && entry.value?.kind !== "datagrid") setBody(v.body);
   }
-  const pending = computed(() => entry.value ? diffDraft(entry.value, draftFields.value, draftBody.value, descriptor.value) : null);
+  const pending = computed(() => {
+    const e = entry.value;
+    if (!e) return null;
+    if (draftItems.value) {
+      const changed = !sameValue(draftItems.value, e.fields);
+      return { changed, fields: {} as Record<string, unknown>, unset: [] as string[], items: draftItems.value };
+    }
+    return diffDraft(e, draftFields.value, draftBody.value, descriptor.value);
+  });
   const dirty = computed(() => !!entry.value && (draftSource.value !== entry.value.source || !!pending.value?.changed || usedImages.value.length > 0));
   function clearSaveState() { saveError.value = null; fieldErrors.value = {}; conflict.value = null; needsChange.value = false; current.value = null; }
   function loadEntry(next: ContentEntry) {
@@ -96,7 +114,14 @@ export const useContentStore = defineStore("content", () => {
     // A freshly read entry belongs to the current branch.
     switchedTo = null;
     entry.value = next; draftSource.value = next.source;
-    draftFields.value = cloneValue(next.fields ?? {}); draftBody.value = next.body ?? "";
+    if (Array.isArray(next.fields)) {
+      draftItems.value = cloneValue(next.fields);
+      draftFields.value = {};
+    } else {
+      draftItems.value = null;
+      draftFields.value = cloneValue(next.fields ?? {});
+    }
+    draftBody.value = next.body ?? "";
     changedOnDisk.value = false; clearSaveState();
   }
   const changedOnDisk = ref(false);
@@ -162,8 +187,8 @@ export const useContentStore = defineStore("content", () => {
     switchedTo = null;
     targetBranch = null;
     referenceEntries.value = {};
-    projectId.value = id; selectedCollection.value = null; entry.value = null; lifecycle.value = null; entries.value = []; collections.value = [];
-    draftSource.value = ""; draftFields.value = {}; draftBody.value = ""; changedOnDisk.value = false; clearSaveState();
+    projectId.value = id; selectedCollection.value = null; entry.value = null; lifecycle.value = null; entries.value = []; collections.value = []; nav.value = [];
+    draftSource.value = ""; draftFields.value = {}; draftItems.value = null; draftBody.value = ""; changedOnDisk.value = false; clearSaveState();
     await refresh();
   }
   /** Entry ids per target collection for reference pickers, reloaded in place by each refresh. */
@@ -193,11 +218,25 @@ export const useContentStore = defineStore("content", () => {
     const canRefreshEntry = !selectionPending && !lifecycle.value?.busy;
     loading.value = true; error.value = null;
     try {
-      const nextCollections = await daemon.api.listContentCollections(id);
+      const catalogApi = daemon.api as {
+        listContentCatalog?: (project: string) => Promise<{ collections: ContentCollection[]; nav?: ContentNavNode[] }>;
+        listContentCollections: (project: string) => Promise<ContentCollection[]>;
+      };
+      const catalog = catalogApi.listContentCatalog
+        ? await catalogApi.listContentCatalog(id)
+        : { collections: await catalogApi.listContentCollections(id), nav: undefined as ContentNavNode[] | undefined };
+      const nextCollections = catalog.collections;
       const nextEntries = name ? await daemon.api.listContentEntries(id, name) : [];
       if (version !== refreshRequest) return;
       // Hidden on purpose (`orso({ hide })`): not listed, and not reported as unsupported either.
       collections.value = nextCollections.filter(c => !c.hidden);
+      nav.value = catalog.nav?.length
+        ? catalog.nav
+        : collections.value.map(c => ({
+            name: c.name,
+            label: c.label,
+            type: c.singleton ? "file" as const : "collection" as const,
+          }));
       for (const target of Object.keys(referenceEntries.value)) void fetchReferenceEntries(target);
       // A refresh owns catalog loading; a user selection owns the detail view.
       if (selectionVersion !== selectionRequest) return;
@@ -231,7 +270,7 @@ export const useContentStore = defineStore("content", () => {
   /** Leave the detail view empty (no entry, no draft). */
   function closeEntry() {
     releaseImages(); targetBranch = null;
-    entry.value = null; lifecycle.value = null; draftSource.value = ""; draftFields.value = {}; draftBody.value = ""; changedOnDisk.value = false; clearSaveState();
+    entry.value = null; lifecycle.value = null; draftSource.value = ""; draftFields.value = {}; draftItems.value = null; draftBody.value = ""; changedOnDisk.value = false; clearSaveState();
   }
   /** After the project switched to `branch` (change created or switched): reload Content from it. */
   async function refreshForBranch(branch: string) {
@@ -243,7 +282,7 @@ export const useContentStore = defineStore("content", () => {
     if (!canLeave()) return;
     const version = ++selectionRequest; selectionPending = true;
     releaseImages();
-    creation.value = null; selectedCollection.value = name; targetBranch = null; entry.value = null; lifecycle.value = null; draftSource.value = ""; draftFields.value = {}; draftBody.value = ""; entries.value = []; changedOnDisk.value = false; error.value = null; clearSaveState();
+    creation.value = null; selectedCollection.value = name; targetBranch = null; entry.value = null; lifecycle.value = null; draftSource.value = ""; draftFields.value = {}; draftItems.value = null; draftBody.value = ""; entries.value = []; changedOnDisk.value = false; error.value = null; clearSaveState();
     try { const next = await daemon.api.listContentEntries(projectId.value, name); if (version === selectionRequest) entries.value = next; }
     catch(e) { if (version === selectionRequest) error.value = errorMessage(e); }
     finally { if (version === selectionRequest) selectionPending = false; }
@@ -272,7 +311,7 @@ export const useContentStore = defineStore("content", () => {
     if (!e) throw new Error("No entry is open");
     if (!change?.changed) return e;
     const saved = { id: projectId.value, entryId: e.id };
-    const submitted = { fields: JSON.stringify(draftFields.value), body: draftBody.value };
+    const submitted = { fields: JSON.stringify(draftFields.value), body: draftBody.value, items: JSON.stringify(draftItems.value) };
     const images = usedImages.value;
     const tokens = (text: string) => images.reduce((t, i) => t.split(i.previewUrl).join(IMAGE_TOKEN + i.clientId), text);
     saving.value = true; clearSaveState(); resumeAction = "save";
@@ -280,6 +319,7 @@ export const useContentStore = defineStore("content", () => {
       const update = {
         project: saved.id, collection: e.collection, id: e.id, branch: branch ?? boundBranch(e), hash: e.hash,
         fields: images.length ? JSON.parse(tokens(JSON.stringify(change.fields))) as Record<string, unknown> : change.fields,
+        ...(change.items ? { items: JSON.parse(tokens(JSON.stringify(change.items))) as unknown[] } : {}),
         ...(change.body !== undefined ? { body: tokens(change.body) } : {}), ...(change.unset.length ? { unset: change.unset } : {}),
       };
       const uploads = images.map(({ clientId, alt, filename, file }) => ({ clientId, alt, filename, file }));
@@ -287,11 +327,12 @@ export const useContentStore = defineStore("content", () => {
       if (projectId.value === saved.id && entry.value?.id === saved.entryId) {
         // Edits typed while the request was in flight stay in the draft, rebased on the saved entry;
         // the uploaded images' previews in it become their saved links.
-        if (JSON.stringify(draftFields.value) === submitted.fields && draftBody.value === submitted.body) loadEntry(next);
+        if (JSON.stringify(draftFields.value) === submitted.fields && draftBody.value === submitted.body && JSON.stringify(draftItems.value) === submitted.items) loadEntry(next);
         else {
           const links = (text: string) => images.reduce((t, i) => placed?.[i.clientId] ? t.split(i.previewUrl).join(placed[i.clientId]!.link) : t, text);
           draftBody.value = links(draftBody.value);
           draftFields.value = JSON.parse(links(JSON.stringify(draftFields.value))) as Record<string, unknown>;
+          if (draftItems.value) draftItems.value = JSON.parse(links(JSON.stringify(draftItems.value))) as unknown[];
           releaseImages(images);
           entry.value = next; targetBranch = null; draftSource.value = next.source; changedOnDisk.value = false; clearSaveState();
         }
@@ -387,20 +428,34 @@ export const useContentStore = defineStore("content", () => {
    * required fields are marked by the descriptor, and Save creates the file. A taken slug walks
    * `untitled-2`, `untitled-3`, ….
    */
+  function namedSlug(c: ContentCollection, fields: Record<string, unknown>, fallback: string): string {
+    const spec = filenameSpec(c.filename);
+    if (!spec) return fallback;
+    return filenameId(spec.template, patternExtension(c.loader.pattern), primaryKey(c.view), fallback, fields) || fallback;
+  }
   function startCreate(collection: string) {
     if (!canLeave()) return;
     const c = collections.value.find(x => x.name === collection);
     if (!c?.fields || !c.editable) return;
-    const slug = untitledSlug(entries.value.map(e => e.id));
-    const start = startingFields(c.fields, "Untitled", undefined, slug);
+    if (c.operations?.create === false) return;
+    const fallback = untitledSlug(entries.value.map(e => e.id));
+    const start = startingFields(c.fields, "Untitled", undefined, fallback);
     if ("reason" in start) return;
+    const slug = namedSlug(c, start.fields, fallback);
     releaseImages();
     clearSaveState();
     creation.value = { collection, title: "Untitled", slug, busy: false, error: null };
     draftSource.value = "";
-    draftFields.value = cloneValue(start.fields);
+    const listing = !!c.list || c.kind === "datagrid";
+    draftItems.value = listing ? [cloneValue(start.fields)] : null;
+    draftFields.value = listing ? {} : cloneValue(start.fields);
     draftBody.value = "";
-    entry.value = { collection, id: slug, path: "", kind: c.kind, source: "", fields: cloneValue(start.fields), body: "", branch: "", hash: "" };
+    entry.value = {
+      collection, id: slug, path: "", kind: c.kind, source: "",
+      // A listing entry holds its rows where an entry holds fields.
+      fields: listing ? (cloneValue(draftItems.value) as unknown as Record<string, unknown>) : cloneValue(start.fields),
+      body: "", branch: "", hash: "",
+    };
     changedOnDisk.value = false;
   }
   /** Rename the not-yet-saved document; the header and the URL follow. */
@@ -416,7 +471,7 @@ export const useContentStore = defineStore("content", () => {
     releaseImages();
     creation.value = null;
     entry.value = null;
-    draftSource.value = ""; draftFields.value = {}; draftBody.value = "";
+    draftSource.value = ""; draftFields.value = {}; draftItems.value = null; draftBody.value = "";
     clearSaveState();
   }
   /**
@@ -430,10 +485,18 @@ export const useContentStore = defineStore("content", () => {
     resumeAction = "create";
     c.busy = true; c.error = null; clearSaveState();
     try {
+      const spec = filenameSpec(collection.filename);
+      const nameFields = draftItems.value?.[0] && typeof draftItems.value[0] === "object" && !Array.isArray(draftItems.value[0])
+        ? draftItems.value[0] as Record<string, unknown>
+        : draftFields.value;
+      const slug = spec?.field === "hidden" ? namedSlug(collection, nameFields, c.slug.trim()) : c.slug.trim();
+      const listing = !!draftItems.value;
+      const structured = collection.kind === "json" || collection.kind === "toml" || collection.kind === "datagrid";
       const saved = await daemon.api.createContentEntry({
-        project: id, collection: c.collection, slug: c.slug.trim(), branch,
-        fields: cloneValue(draftFields.value),
-        ...(collection.kind !== "json" ? { body: draftBody.value } : {}),
+        project: id, collection: c.collection, slug, branch,
+        fields: listing ? {} : cloneValue(draftFields.value),
+        ...(listing ? { items: cloneValue(draftItems.value) ?? [] } : {}),
+        ...(!structured ? { body: draftBody.value } : {}),
       });
       resumeAction = "save";
       if (projectId.value !== id) return saved;
@@ -478,5 +541,17 @@ export const useContentStore = defineStore("content", () => {
     daemon.onReconnected(scheduleRefresh),
   ];
   onScopeDispose(() => { suspend(); offs.forEach(off => off()); });
-  return { discard, suspend, referenceEntries, loadReferenceEntries, pendingImages, addImage, projectId, collections, entries, selectedCollection, entry, draftSource, draftFields, draftBody, richBody, setBody, restoreVersion, descriptor, readOnlyReason, saving, saveError, fieldErrors, conflict, needsChange, current, dirty, changedOnDisk, error, loading, open, refresh, refreshForBranch, selectCollection, selectEntry, canLeave, saveDraft, renameEntry, resumeSave, compare, reload, lifecycle, startLifecycle, cancelLifecycle, confirmLifecycle, creation, creating, startCreate, setCreateSlug, discardCreate, confirmCreate };
+  function setItem(index: number, value: unknown) {
+    draftItems.value = (draftItems.value ?? []).map((item, i) => (i === index ? value : item));
+  }
+  function addItem() {
+    const d = descriptor.value;
+    const start = d ? startingFields(d, "") : { fields: {} as Record<string, unknown> };
+    const item = "fields" in start ? start.fields : {};
+    draftItems.value = [...(draftItems.value ?? []), item];
+  }
+  function removeItem(index: number) {
+    draftItems.value = (draftItems.value ?? []).filter((_, i) => i !== index);
+  }
+  return { discard, suspend, referenceEntries, loadReferenceEntries, pendingImages, addImage, projectId, collections, nav, entries, selectedCollection, entry, draftSource, draftFields, draftItems, draftBody, richBody, setBody, restoreVersion, descriptor, readOnlyReason, saving, saveError, fieldErrors, conflict, needsChange, current, dirty, changedOnDisk, error, loading, open, refresh, refreshForBranch, selectCollection, selectEntry, canLeave, saveDraft, renameEntry, resumeSave, compare, reload, lifecycle, startLifecycle, cancelLifecycle, confirmLifecycle, creation, creating, startCreate, setCreateSlug, discardCreate, confirmCreate, setItem, addItem, removeItem };
 });

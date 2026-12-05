@@ -9,7 +9,7 @@ vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 vi.mock("@/lib/toast", () => ({ toast: { info: vi.fn(), error: vi.fn(), success: vi.fn() } }));
 
 import NewChangeDialog from "./NewChangeDialog.vue";
-import { useAgentOutboxStore } from "@/modules/chat/outbox";
+import { useAgentOutboxStore } from "@/modules/chat";
 
 describe("NewChangeDialog", () => {
   beforeEach(() => {
@@ -34,7 +34,7 @@ describe("NewChangeDialog", () => {
     });
     await flushPromises();
 
-    const input = document.querySelector<HTMLInputElement>("[aria-label='Change title']")!;
+    const input = document.querySelector<HTMLInputElement>("[aria-label='Task title']")!;
     input.value = "Launch week";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     await flushPromises();
@@ -49,6 +49,33 @@ describe("NewChangeDialog", () => {
     });
     w.unmount();
   });
+
+  it("creates from the footer's Create task button", async () => {
+    const createChange = vi.fn(async (_p: string, title: string) => ({ branch: "content/launch-week", title }));
+    h.daemon = createFakeDaemon({
+      createChange,
+      listChanges: async () => [],
+      activeChange: async () => null,
+      tree: async () => ({ entries: [] }),
+    });
+    const w = mount(NewChangeDialog, { props: { projectId: "site", open: true }, attachTo: document.body });
+    await flushPromises();
+
+    const input = document.querySelector<HTMLInputElement>("[aria-label='Task title']")!;
+    input.value = "Launch week";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await flushPromises();
+    const button = document.querySelector<HTMLButtonElement>("[data-testid='new-change-submit']")!;
+    // The button sits in the sheet footer, outside the form, and is tied to it by id.
+    expect(button.closest("form")).toBeNull();
+    expect(button.getAttribute("form")).toBe("new-change-form");
+    button.click();
+    await flushPromises();
+
+    expect(createChange).toHaveBeenCalledWith("site", "Launch week");
+    w.unmount();
+  });
+
   it("sends the description along with the title", async () => {
     const createChange = vi.fn(async (_p: string, title: string) => ({ branch: "content/launch-week", title }));
     h.daemon = createFakeDaemon({
@@ -66,8 +93,8 @@ describe("NewChangeDialog", () => {
       el.value = value;
       el.dispatchEvent(new Event("input", { bubbles: true }));
     };
-    fill("Change title", "Launch week");
-    fill("Change description", "New hero copy and a launch-week banner.");
+    fill("Task title", "Launch week");
+    fill("Task description", "New hero copy and a launch-week banner.");
     await flushPromises();
     document.querySelector<HTMLFormElement>("[role='dialog'] form")!.requestSubmit();
     await flushPromises();

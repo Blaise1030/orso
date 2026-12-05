@@ -1,22 +1,22 @@
 ---
 title: What is orso?
-description: A site builder that runs on your computer and keeps your site in your own Git repo.
+description: A Mac app for editing your site, which stays in your own Git repo.
 category: getting-started
 order: 1
 ---
 
-orso is a site builder you run on your own computer. You edit your site's pages in a visual editor, ask a coding agent to make changes, see every change in a live preview, and publish through an ordinary GitHub pull request.
+orso is a Mac app for editing your website. You edit pages in a visual editor, ask a coding agent to make changes, check everything in a live preview, and publish through an ordinary GitHub pull request.
 
 ## How it works
 
 - **Your site is a plain Astro project.** It lives in a Git repo on GitHub that you own. If you stop using orso, the site still builds and deploys without it.
-- **orso runs locally.** It is a single program, `orso`, that serves its editor in your browser, or in the macOS app. It only listens on your own computer.
-- **Every edit happens on a change.** A change is a Git branch with a readable title. Your live site never changes until you publish.
-- **Publishing is a pull request.** You [share a preview](/help/share-a-preview/), someone [reviews it](/help/review-a-change/), and [publishing](/help/publish-your-changes/) merges it into `main`, which deploys your live site.
+- **orso runs on your Mac.** Your repo, its preview and the assistant all run on your own computer. orso hosts nothing.
+- **Every edit happens on a task.** A task is a Git branch with a readable title, such as "Update pricing page". Your live site never changes until you publish.
+- **Publishing is a pull request.** You [share a preview](/help/share-a-preview/), a teammate [reviews it](/help/review-a-change/) and approves it, and [publishing](/help/publish-your-changes/) merges it into `main`, which deploys your live site.
 
 ## What you need
 
-- A Mac or a Linux computer. Windows is not supported yet.
+- A Mac with macOS 11 or later, on Apple Silicon or Intel. Windows and Linux are not supported.
 - A GitHub account.
 
 orso downloads its own copy of Node and the assistant tools the first time it runs, so you don't need to install anything else.

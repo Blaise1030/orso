@@ -89,6 +89,7 @@ spacing:
   section-wide: 7rem
   header: 3.25rem
   rise: 0.75rem
+  handle: 0.5rem
 ---
 
 ## Overview
@@ -116,8 +117,8 @@ Light mode is the default; dark mode follows the visitor's system setting by giv
 | `--color-accent` | `bg-accent`, `text-accent`, `bg-primary` | `#2663eb` | `#60a5fa` | App blue primary (Nuxt UI `--ui-primary`), focus ring, links |
 | `--color-accent-hover` | `hover:bg-accent-hover` | `#1d4ed8` | `#93c5fd` | Accent hover |
 | `--color-on-accent` | `text-on-accent` | `#ffffff` | `#0c0c0d` | Text on accent |
-| `--color-night` | `bg-night` | `#18181b` | `#1b1b1e` | The proof band and code-style surfaces |
-| `--color-night-raised` | `bg-night-raised` | `#242427` | `#232326` | Raised detail inside the proof band |
+| `--color-night` | `bg-night` | `#18181b` | `#1b1b1e` | Code-style surfaces |
+| `--color-night-raised` | `bg-night-raised` | `#242427` | `#232326` | Raised detail on night surfaces |
 | `--color-night-line` | `border-night-line` | `#3f3f46` | `#3f3f46` | Hairlines on night |
 | `--color-night-ghost` | `text-night-ghost` | `#2f2f36` | `#2f2f36` | The oversized wordmark behind the footer |
 | `--color-on-night` | `text-on-night` | `#fafafa` | `#fafafa` | Type on night |
@@ -137,24 +138,24 @@ The scale has six roles (`--text-*`): `label` 0.75rem/1.5, `small` 0.875rem/1.55
 
 ## Layout
 
-The home page follows Medusa's section map with Orso copy and tokens. The `page` utility spans the full viewport with token gutters, so sections keep their side padding. Sections that look best at the edge omit `page` and keep their copy in a nested `page` wrapper; the hero's product rail and app window break out that way. Interiors cap themselves where the copy needs a measure (`max-w-prose`, `max-w-measure`, `max-w-3xl`). `--container-page` (80rem) stays available for sections that want a narrower centred column. Landing sections are full-bleed bands; interiors use the 12-column grid where needed.
+The home page is a **framed canvas**: product-first, on Orso tokens. The hero sits open in the centred `max-w-6xl` column; below it every section is a row of one railed frame (`frame`: `max-w-6xl` with hairline `border-x` from `md` up). Rows are `frame-cell`s: a hairline top rule plus a small square handle (`--spacing-handle`, `line-strong` outline on `surface`) where the rule meets each rail, like a selected frame on a design canvas. Rows carry their own padding (`px-6 py-16`, `md:px-10 md:py-20`) instead of `pt-section` gaps. Side-by-side cells inside a row use a `gap-px` grid on `bg-line`, so the splits are hairlines too. Centred statements sit in an `Arch` (`src/components/Arch.astro`): a half-circle on `surface-raised` that fills a 2:1 row from `md` up, with the text at its foot; below `md` the arch is dropped. The footer's closing CTA continues the frame and `frame-end` closes it. Blog, Help and legal keep the open `page mx-auto max-w-6xl` column — no rails; interiors use stacked hairline lists and a quiet help nav instead of bordered card grids.
 
-Order: hero (left-aligned headline, lead, dual CTAs, five product tabs switching one panel) → bordered logo grid → horizontal ops carousel → three feature cards → agent product band → night proof → FAQ → centred closing CTA. Sections use `--spacing-section` (4.5rem); the proof band may use `--spacing-section-wide` (7rem).
+Home order: hero (left-aligned headline, lead, dual CTAs, one inset product shot) → logos (title, body, marks) → task story (centred title, then each of the four steps as its own block of three frame rows: number, title and one-line intro; the full-width shot; two explanation points side by side from `md` up; no scroll behaviour) → repo-as-CMS → what you keep → setup → FAQ → footer CTA. The hero uses `pt-section` (`md:pt-section-wide` at the page top); every other section is frame rows, so the rules, not gaps, separate them.
 
-The hero tab rail is five equal columns of title and one-line description, hairline dividers, a 2px ink underline on the active tab, and one large product panel underneath. On narrow screens the rail wraps to two columns.
+The hero shows a single product capture (preview shot, with clip when available) spanning the full `max-w-6xl` column, edge to edge with the rails that start below it — not a multi-tab grid. No sand plate and no `shadow-raised` on the shot.
 
 ## Elevation & Depth
 
-Depth comes from tone (surface, sand, night), 1px hairlines, and a black-tinted raised shadow. `--shadow-soft` is a light lift; `--shadow-raised` is the stronger lift used on the hero product frame and the agent window. Carousel cards stay flat with a hairline ring, and shadows never tint with the text colour so dark mode shows a shadow rather than a glow.
+Depth comes from tone (surface, sand, night), 1px hairlines, and a black-tinted raised shadow. `--shadow-soft` is a light lift; `--shadow-raised` is the stronger lift used on agent windows and raised chrome, not on home product figures. Carousel cards stay flat with a hairline ring, and shadows never tint with the text colour so dark mode shows a shadow rather than a glow.
 
 ## Art
 
-Public-domain Renaissance landscapes sit behind the product previews, so the app windows read as objects in front of a picture. The hero uses Altdorfer's *Danube Landscape with Wörth Castle* as the stage behind the tab panels, not as a band around the tabs. The three feature cards use Altdorfer's *Landscape with a Footbridge*, El Greco's *View of Toledo* and Valckenborch's *Mountainous Landscape*; the ops carousel cycles all five; the agent band uses Verhaecht's *Alpine Landscape*. Every image is a landscape with no figures (some are cropped details), cropped to fill its frame, covered by a flat `bg-night` scrim (20–30%) so the interface keeps contrast, and never used for meaning. Files, sources and licences are in `public/paintings/CREDITS.md`; the ids live in `src/lib/paintings.ts` and render through `Painting.astro`.
+The home page does **not** use painting stages or raised shadows on product plates. Product shots sit in the `max-w-6xl` column: the hero fills that width; each TaskStory step shows its visual full width in its own frame row (`68rem` sizes); the RepoCms diff shot runs wide in its own frame row; the Setup Projects shot sits in its own row at `42rem`. Every capture comes from the staged demo (`just landing-shots`) in light and dark. Clips (hero, steps 1–2) autoplay muted and loop, and show the still under `prefers-reduced-motion`; flows with several screens (steps 3–4) use `ShotSlideshow`: slides stacked in one place that cross-fade with a CSS opacity transition (`duration-slow`, `ease-gentle`) and advance on their own every 4.5 s while on screen, pausing on hover, focus or the pause button, never autoplaying under `prefers-reduced-motion`; dots, arrows and a caption under each slide. Public-domain Renaissance landscapes remain available for future non-home surfaces — files, sources and licences in `public/paintings/CREDITS.md`; ids in `src/lib/paintings.ts` via `Painting.astro`. When a painting is used, crop to fill, add a flat `bg-night` scrim (20–30%), and never use it for meaning.
 
 
 ## Shapes
 
-Buttons use `--radius-md` (0.5rem) and are compact, never pills. Product panels, carousel cards and the tab frame use `--radius-md`; large bands and the three feature cards are square-edged frames. `full` is reserved for status pills, tags, avatars, carousel arrows and the blog category filters.
+Buttons use `--radius-md` (0.5rem) and are compact, never pills. Product panels, carousel cards and the tab frame use `--radius-md`; large bands and the three feature cards are square-edged frames. `full` is reserved for status pills, tags, avatars, carousel arrows, the blog category filters and the top of the `Arch` half-circle.
 
 ## Motion
 
@@ -167,27 +168,29 @@ Buttons use `--radius-md` (0.5rem) and are compact, never pills. Product panels,
 | `--ease-settle` | cubic-bezier(0.16, 1, 0.3, 1) | The hero sequence |
 | `--motion-stagger` | 45ms | Delay between hero words |
 | `--spacing-rise` | 0.75rem | Entrance travel |
+| `--spacing-handle` | 0.5rem | Side of the square handles on frame rules |
+| `--spacing-grid` | 2.5rem | Cell size of the `bg-grid` hairline grid behind the footer band |
 
-There is one orchestrated page-load moment: the hero headline arrives word by word with a short blur, followed by the lead, actions and product panel. Nothing fades in on scroll. Motion after load answers an action (a tab click, an FAQ opening, a page change). Under `prefers-reduced-motion: reduce` every animation, transition, view transition and smooth scroll is switched off.
+There is one orchestrated page-load moment: the hero headline arrives word by word with a short blur, followed by the lead, actions and product panel. Nothing fades in on scroll. Motion after load answers an action (a tab click, an FAQ opening, a page change), or follows the reader's scroll position in the task story's pinned shot; that is a scroll-linked swap, not a reveal. Under `prefers-reduced-motion: reduce` every animation, transition, view transition and smooth scroll is switched off.
 
 ## Components
 
-- **Header**: wordmark plus name, plain muted nav, outline secondary CTA and ink primary CTA. No pill buttons.
-- **Hero**: left-aligned display headline, lead, dual CTAs, then five product tabs (Content, Preview, Publish, Agent, History) that switch one large product panel underneath. The tab rail sits in a framed surface, and the panels float on a single painted stage that stays put while the tabs change.
-- **Logo grid**: bordered cells for Astro, Markdown, GitHub, Claude, Cursor, Codex, plus a one-line git vocabulary note.
-- **Ops carousel**: “Handle content work at scale” with prev/next controls and horizontal product slides (collections, preview, publish, agent, history), each floating on its own painting.
-- **Feature cards**: three equal frames — Drafts and checkpoints, Previews and review, Agent in plain English — each holding a mini preview over a painting.
-- **Agent band**: a 16:9 frame on desktop, with an agent transcript mock floating 16:9 over a painting and a draft summary; below `lg` the window sizes to its content.
-- **Proof**: the one night band — Lee Robinson's quote and a note from the maker.
-- **FAQ**: hairline `<details>` accordion with FAQPage JSON-LD.
-- **Blog**: one text-only featured post (date · category, large headline, excerpt) above a "Recent posts" bar with rounded category filters and a client-side search. Posts sit in a hairline grid — three columns on wide screens, two on tablet, one on mobile — with the cover or proof-sheet artwork at the top of each padded cell. A post opens with a wide hero (the cover image, or proof-sheet artwork when there is none) and, when it has several sections, a sticky "On this page" rail on desktop that collapses into a disclosure above the body on mobile.
-- **Closing CTA**: left-aligned headline and supporting copy on a 12-column split, one action, and three plain facts in a hairline-divided strip, each led by a small monochrome icon in a hairline tile.
-- **Footer**: an inset sand panel with a large corner radius. The bear lockup and a two-line statement (the offer in ink, the detail in muted) sit on the left with one outline action; three link columns (Product, Resources, More) sit on the right; a hairline row underneath holds the copyright and the legal links.
+- **Header**: wordmark plus name, language menu, and the segmented download control — no nav links, no bottom border. Background is a `from-surface` → transparent vertical fade (not frosted glass) so page content softens under the sticky bar. Omitted on the landing page; Blog, Help and other interiors keep it. Full nav and download also remain in the footer.
+- **Hero**: ASCII bear mascot, then left-aligned display headline, lead, dual CTAs, then one inset product shot.
+- **Logos**: one centred frame row — section title, short body, then two rows — Stack (Astro, Markdown, GitHub, plus a stacked Next/Nuxt/Remix/Svelte cluster with a Coming soon badge) and Agents (Claude, Cursor, Codex icon+caption, OpenCode). Marks sit at `h-8`; no bordered cells on the lockups.
+- **TaskStory** (`#how-it-works`): a centred title row, then four task steps (start, edit, review, publish), each its own block of three frame rows: step number, title and one-line intro; the step's visual full width (a clip for start and edit, a slideshow for review — inbox, conversation, what changed — and publish — greenlit, published); two explanation points as hairline-split cells.
+- **RepoCms**: the title in an `Arch`, then the changes-diff shot in its own row, then three icon points (git, diff, agents) as hairline-split cells.
+- **Keep**: a title row, then a square-edged hairline grid (`gap-px` on `bg-line`) of icon, title and body cells — one column on mobile, two at `sm`, three at `lg`.
+- **Setup**: a title row, three numbered steps (download with the download button, open, skill) as hairline-split cells, the Projects screen capture with a caption in its own row, then a requirements row linking to the compatibility Help article.
+- **FAQ**: one row split 2:3 — title and intro on the left, hairline accordion on the right (stacked below `md`) — with FAQPage JSON-LD.
+- **Blog**: one featured post with cover (or proof-sheet artwork) on the left and date · category, headline and excerpt on the right (stacked on small screens) — above a "Recent posts" bar with rounded category filters and a client-side search. Other posts are stacked hairline list rows (date, category, title, excerpt) — no bordered grid cells. A post is a single `max-w-measure` column: back link, meta, title, lead, cover or proof-sheet artwork, inline TOC when needed, then prose. Keep-reading below uses the same list rows.
+- **Help**: `HelpShell` — sticky left nav (search + collapsible categories) beside a `max-w-measure` article column inside `max-w-6xl`. Articles put "On this page" in a collapsible under the lead (same as blog posts). Overview and category pages use stacked hairline lists, not card grids. Prev/next at the foot of an article are plain text links.
+- **Footer**: two parts. First the closing CTA (`#cta` / `#get-orso`: title, body, download + GitHub, platforms) centred in an `Arch` inside a railed frame; this block is the page's bottom edge, `rounded-b-xl` with `shadow-soft`, lifted over what follows. Then a `bg-sand` band with a `bg-grid` layer behind it (hairline `line` squares that fade out toward the edges, like a design canvas), `sticky bottom-0` so the page slides off it as you reach the end: wordmark on the left, a four-column link grid (Product, Resources, More, Legal) with uppercase `text-label` group names, and a huge `text-watermark` "Orso" in `text-mist` at the foot. On every page, not just home.
 
 ## Do's and Don'ts
 
-Do use the tokens and shared utilities (`page`, `label`, `link`, `button`, `button-quiet`, `chip`). Keep every new product mock monochrome apart from the four status colours. Don't add hex values, Tailwind palette classes, arbitrary colour values or `dark:` colour variants outside the token file. Don't add decorative gradients, stock photography, rounded feature cards, shadows on every card, or scroll-triggered reveals.
+Do use the tokens and shared utilities (`page`, `label`, `link`, `button`, `button-quiet`, `chip`). Keep every new product mock monochrome apart from the four status colours. Don't add hex values, Tailwind palette classes, arbitrary colour values or `dark:` colour variants outside the token file. Don't add decorative gradients, stock photography, rounded feature cards, raised shadows on home product figures, or scroll-triggered reveals.
 
 ## Voice & Tone
 
-Calm, plain and specific. Say what happens: a draft, a preview, a Publish button. Headlines in sentence case and outcome-led; buttons name the outcome ("Get Orso", "See what it does"). No cleverness that hides the point.
+Calm, plain and specific. Lead with the repo reframe and the team handoff; treat the agent as a supporting capability. Say what happens: a draft, a preview, a Publish button. Headlines in sentence case and outcome-led; buttons name the outcome ("Get Orso", "See what it does"). No cleverness that hides the point.

@@ -29,6 +29,15 @@ describe("Shell", () => {
     w.unmount();
   });
 
+  it("paints the docked chat column with the app background", async () => {
+    const w = mountShell(false);
+    await flushPromises();
+    const surface = chatPanel(w).find("div");
+    expect(surface.classes()).toContain("bg-background");
+    expect(surface.classes()).not.toContain("bg-sidebar");
+    w.unmount();
+  });
+
   it("collapses the chat column and hides its toggle while the chat is detached", async () => {
     const w = mountShell(false);
     await flushPromises();
@@ -78,6 +87,7 @@ describe("Shell", () => {
       const w = mountShell(false);
       expect(topBar(w).attributes("data-tauri-drag-region")).toBeUndefined();
       expect(topBar(w).classes()).not.toContain("pl-24");
+      expect(topBar(w).classes()).toContain("px-3");
       w.unmount();
     });
 
@@ -95,12 +105,36 @@ describe("Shell", () => {
       w.unmount();
     });
 
-    it("leaves less room for the traffic lights beside the project rail", () => {
+    it("renders the rail inside the top bar and clears the traffic lights before it", () => {
       document.documentElement.dataset.desktop = "macos";
-      const w = mount(Shell, { slots: { rail: "<nav class='w-14' />" } });
-      expect(topBar(w).classes()).not.toContain("pl-24");
-      expect(topBar(w).classes()).toContain("pl-10");
+      const w = mount(Shell, { slots: { rail: "<nav data-testid='rail-nav' />" } });
+      expect(topBar(w).classes()).toContain("pl-24");
+      expect(topBar(w).find("[data-testid='rail-nav']").exists()).toBe(true);
       w.unmount();
     });
+
+    it("keeps the rail in the top bar when the rest of the top bar is hidden", async () => {
+      const w = mount(Shell, {
+        props: { hideTopBar: true },
+        slots: { rail: "<nav data-testid='rail-nav' />", workspace: "<div data-testid='ws' />" },
+        attachTo: document.body,
+      });
+      await flushPromises();
+      expect(w.find("[data-testid='top-bar']").exists()).toBe(true);
+      expect(w.find("[data-testid='rail-nav']").exists()).toBe(true);
+      expect(w.find("[data-testid='chat-toggle']").exists()).toBe(false);
+      w.unmount();
+    });
+  });
+
+  it("lets the workspace run to the window edge: the floating assistant is a button over it", async () => {
+    const w = mount(Shell, {
+      props: { hideTopBar: true },
+      slots: { workspace: "<div data-testid='ws' class='h-full' />" },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    expect(w.get("[data-testid='workspace-frame']").classes()).not.toContain("pb-10");
+    w.unmount();
   });
 });

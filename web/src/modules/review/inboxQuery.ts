@@ -86,3 +86,16 @@ export function applyQuery(items: ReviewItem[], query: InboxQuery): ReviewItem[]
   };
   return [...kept].sort(by[query.sort]);
 }
+
+/** Qualifiers the inbox's menus and tabs own: the search box hides them and keeps them as typed. */
+const isQualifier = (token: string) => /^(is|author|label|review|sort):/i.test(token);
+
+/** The plain words in `q`, without the qualifiers: what the search box shows. */
+export function searchWords(q: string): string {
+  return tokens(q).filter((t) => !isQualifier(t)).join(" ");
+}
+
+/** `q` with its plain words replaced by `words`; tabs and menu picks stay. */
+export function withSearchWords(q: string, words: string): string {
+  return [...tokens(q).filter(isQualifier), words.trim()].filter(Boolean).join(" ");
+}

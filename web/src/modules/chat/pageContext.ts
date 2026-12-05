@@ -20,8 +20,10 @@ const TAB_LABEL: Record<ProjectTab, string> = {
   content: "Content",
   design: "Design",
   code: "Code",
+  changes: "Changes",
   history: "History",
   review: "Review",
+  plugins: "Plugins",
   settings: "Settings",
 };
 

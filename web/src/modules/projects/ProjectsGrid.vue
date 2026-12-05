@@ -13,7 +13,7 @@ import BearMark from "@/app/BearMark.vue";
 import type { Project } from "@/core/types";
 import { isMacDesktop } from "@/lib/desktop";
 import { errorMessage } from "@orso/utils";
-import GithubAccount from "@/modules/github/GithubAccount.vue";
+import { GithubAccount } from "@/modules/github";
 import InviteDialog from "./InviteDialog.vue";
 import NewProjectDialog from "./NewProjectDialog.vue";
 import RepoBrowser from "./RepoBrowser.vue";
@@ -35,6 +35,7 @@ const STATUS_COLOR = {
   starting: "warning",
   ready: "success",
   crashed: "error",
+  needsSetup: "neutral",
 } as const satisfies Record<Project["devserver"], string>;
 
 const showNew = ref(false);
@@ -80,16 +81,17 @@ function open(project: Project) {
 </script>
 
 <template>
-  <div class="flex h-full flex-col">
+  <!-- The window's canvas: see-through in the macOS app, so the desktop blur shows. -->
+  <div class="bg-canvas flex h-full flex-col">
     <!-- One title-bar row. On macOS it is the drag region and clears the traffic lights. -->
     <div
-      class="relative z-10 flex h-11 shrink-0 items-start justify-end bg-background pt-1"
+      class="relative z-10 flex h-11 shrink-0 items-start justify-end bg-canvas pt-1"
       :class="macDesktop ? 'pr-3 fullscreen:hidden' : 'px-3'"
       :data-tauri-drag-region="macDesktop ? '' : undefined"
       data-testid="page-header"
     >
       <div
-        class="pointer-events-none absolute inset-x-0 top-full h-6 bg-linear-to-b from-background to-transparent"
+        class="pointer-events-none absolute inset-x-0 top-full h-6 bg-linear-to-b from-[var(--canvas,var(--background))] to-transparent"
         aria-hidden="true"
       />
       <div class="flex items-center gap-2" data-testid="account-slot">

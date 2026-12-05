@@ -1,21 +1,17 @@
 <script setup lang="ts">
+import CoachMarks, { type CoachStep } from "./CoachMarks.vue";
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { toast } from "@/lib/toast";
-import ConnectionStatus from "@/app/ConnectionStatus.vue";
-import EditorMenubar from "@/app/EditorMenubar.vue";
 import ProjectRail from "@/app/ProjectRail.vue";
 import Shell from "@/app/Shell.vue";
 import Workspace from "@/app/Workspace.vue";
 import { useDaemon } from "@/core/daemon";
-import SharePreviewButton from "@/modules/changes/SharePreviewButton.vue";
-import { report } from "@/modules/changes/getLatest";
-import { useChangesStore } from "@/modules/changes/store";
-import GithubAccount from "@/modules/github/GithubAccount.vue";
-import { useProjectsStore } from "@/modules/projects/store";
-import AgentFloatingHost from "@/modules/chat/AgentFloatingHost.vue";
-import AgentPanel from "@/modules/chat/AgentPanel.vue";
-import { useAgentOutboxStore } from "@/modules/chat/outbox";
+import UButton from "@nuxt/ui/components/Button.vue";
+import UTooltip from "@nuxt/ui/components/Tooltip.vue";
+import { report, ChangesBranchPicker, GetLatestButton, TaskActions, useChangesStore } from "@/modules/changes";
+import { ProjectSetupPrompt, useProjectsStore } from "@/modules/projects";
+import { AgentFloatingHost, AgentPanel, useAgentOutboxStore } from "@/modules/chat";
 import { useChatPanelLayout } from "@/lib/chatPanelLayout";
 import { projectTabFromRoute } from "@/router";
 
@@ -29,18 +25,20 @@ const changes = useChangesStore();
 const outbox = useAgentOutboxStore();
 const panelLayout = useChatPanelLayout();
 const shell = ref<InstanceType<typeof Shell> | null>(null);
+/** Mirrors the docked chat column, so the rail can hide and show it. */
+const dockedChatOpen = ref(true);
 const floatingHost = ref<InstanceType<typeof AgentFloatingHost> | null>(null);
 
 const project = computed(() => projects.projects.find((p) => p.id === props.id) ?? null);
-/** Review and History bring their own header row; the change picker and Publish aren't needed there. */
-const TABS_WITHOUT_TOP_BAR = new Set(["review", "history"]);
+/** No `orso.json` yet — ask before writing one and starting the preview. */
+const needsSetup = computed(() => project.value?.devserver === "needsSetup");
 /** Something was sent to the agent from a tab that normally hides it. */
 const chatRequested = ref(false);
 const showChat = computed(() => {
+  if (needsSetup.value) return false;
   const tab = projectTabFromRoute(route.name);
   return chatRequested.value || tab === "preview" || tab === "content" || tab === "design" || tab === "code";
 });
-const floatingChat = computed(() => showChat.value && panelLayout.floating.value);
 const sidebarChat = computed(() => showChat.value && !panelLayout.floating.value);
 
 watch(
@@ -104,43 +102,91 @@ watch(
   },
   { immediate: true },
 );
+
+const TOUR: CoachStep[] = [
+  {
+    anchors: ['[data-testid="task-picker-group"]'],
+    title: "Edits happen on a task",
+    body: "The live site can't be edited directly. Start a task, or pick one here, and every save goes on it.",
+  },
+  {
+    anchors: ['[data-testid="task-status-group"]', '[data-testid="task-actions"]', '[data-testid="header-new-task"]'],
+    title: "Send it for review",
+    body: "When the task looks right, send it from here. A teammate checks the preview and greenlights it, or sends it back with notes.",
+  },
+  {
+    anchors: ['[data-testid="mode-switch"]'],
+    title: "Review, then publish",
+    body: "Tasks sent to you land in Review. Once a task is greenlit, publish it and it goes live. Your own tasks stay in My work.",
+  },
+];
 </script>
 
 <template>
-  <Shell ref="shell" :show-chat="sidebarChat" :hide-top-bar="TABS_WITHOUT_TOP_BAR.has(projectTabFromRoute(route.name))">
+  <Shell
+    ref="shell"
+    :class="changes.active ? 'shell-in-task' : undefined"
+    :show-chat="sidebarChat"
+        hide-top-bar
+    @chat-open="dockedChatOpen = $event"
+  >
     <template #rail>
       <ProjectRail v-if="project" :project-id="project.id">
-        <template #footer>
-          <ConnectionStatus :status="daemon.status.value" />
-          <GithubAccount rail />
+        <template #start>
+          <!-- One segmented control inside a task: the task picker, then pull the latest live site in. -->
+          <div class="flex min-w-0 items-center" data-testid="task-picker-group">
+            <ChangesBranchPicker
+              :project-id="project.id"
+              badge
+              :button-class="changes.active ? 'h-7 min-w-0 max-w-56 rounded-e-none' : 'h-7 min-w-0 max-w-56'"
+            />
+            <GetLatestButton
+              v-if="changes.active"
+              :project-id="project.id"
+              button-class="size-7 shrink-0 justify-center rounded-s-none -ms-px"
+            />
+          </div>
+        </template>
+        <template #footer="{ reviewing }">
+          <!-- Task controls and the chat belong to your own work, so they step aside while reviewing. App settings live in the app menu (⌘,). -->
+          <TaskActions v-if="!reviewing" :project-id="project.id" :repo="project.repo ?? null" />
+          <UTooltip v-if="sidebarChat && !reviewing" :text="dockedChatOpen ? 'Hide chat' : 'Show chat'" :content="{ side: 'bottom' }">
+            <UButton
+              type="button"
+              color="neutral"
+              variant="outline"
+              square
+              icon="i-hugeicons-chat-bot"
+              :aria-label="dockedChatOpen ? 'Hide chat' : 'Show chat'"
+              :aria-pressed="dockedChatOpen"
+              data-testid="chat-toggle"
+              :ui="{ base: 'size-7 justify-center rounded-md', leadingIcon: 'size-4.5' }"
+              @click="shell?.toggleChat()"
+            />
+          </UTooltip>
         </template>
       </ProjectRail>
     </template>
-    <template #menubar>
-      <EditorMenubar v-if="project" :project-id="project.id" />
-    </template>
-    <template #actions>
-      <SharePreviewButton
-        v-if="project"
-        :project-id="project.id"
-        :repo="project.repo"
-      />
-    </template>
     <template #workspace>
-      <Workspace v-if="project" :project="project" :floating-chat="floatingChat" />
+      <!-- First visit: three steps through the model (task → review → publish). -->
+      <CoachMarks v-if="project && !needsSetup" :steps="TOUR" tour-id="modes" />
+      <ProjectSetupPrompt v-if="project && needsSetup" :project-id="project.id" />
+      <Workspace v-else-if="project" :project="project" />
     </template>
     <template #chat>
       <AgentPanel
-        v-if="project"
+        v-if="project && !needsSetup"
         :key="project.id"
         :project-id="project.id"
       />
     </template>
+    <template #floating-agent>
+      <AgentFloatingHost
+        v-if="project && !needsSetup && panelLayout.floating.value"
+        ref="floatingHost"
+        :key="`float-${project.id}`"
+        :project-id="project.id"
+      />
+    </template>
   </Shell>
-  <AgentFloatingHost
-    v-if="project && floatingChat"
-    ref="floatingHost"
-    :key="`float-${project.id}`"
-    :project-id="project.id"
-  />
 </template>

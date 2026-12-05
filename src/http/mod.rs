@@ -1,23 +1,36 @@
 //! HTTP layer: router, middleware wiring.
 
-pub mod changes;
-pub mod chat;
-pub mod checkpoints;
-pub mod content;
+// Changes routes live with their module (src/changes/http.rs).
+pub use crate::changes::http as changes;
+// Chat routes live with their module (src/chat/http.rs).
+pub use crate::chat::http as chat;
+// Checkpoints routes live with their module (src/checkpoints/http.rs).
+pub use crate::checkpoints::http as checkpoints;
+// Content routes live with their module (src/content/http/).
+pub use crate::content::http as content;
 pub mod ctl;
-pub mod design;
-pub mod devserver;
+// Design routes live with their module (src/design/http.rs).
+pub use crate::design::http as design;
+// Devserver routes live with their module (src/preview/http.rs).
+pub use crate::preview::http as devserver;
 pub mod error;
 pub mod events;
-pub mod files;
-pub mod github;
+// Files routes live with their module (src/files/http.rs).
+pub use crate::files::http as files;
+// Github routes live with their module (src/github/http.rs).
+pub use crate::github::http as github;
+pub use crate::plugins::http as plugins;
 pub mod health;
-pub mod history;
-pub mod projects;
-pub mod reviews;
-pub mod settings;
-pub mod setup;
-pub mod terminal;
+pub use crate::content::http::history;
+// Projects routes live with their module (src/projects/http.rs).
+pub use crate::projects::http as projects;
+// Review routes live with their module (src/review/http.rs).
+pub use crate::review::http as reviews;
+// Settings and setup routes live with their module (src/settings/http/).
+pub use crate::settings::http as settings;
+pub use crate::settings::http::setup;
+// Terminal routes live with their module (src/terminal/http.rs).
+pub use crate::terminal::http as terminal;
 
 use std::path::PathBuf;
 
@@ -62,6 +75,12 @@ pub fn router(state: AppState) -> Router {
         .route("/api/github/device/poll", post(github::device_poll))
         .route("/api/github/signout", post(github::sign_out))
         .route("/api/github/repos", get(github::repos))
+        .route("/api/plugins/catalog", get(plugins::catalog))
+        .route("/api/projects/{id}/plugins", get(plugins::installed))
+        .route(
+            "/api/projects/{id}/plugins/{plugin}",
+            post(plugins::install).delete(plugins::uninstall),
+        )
         .route("/api/setup/status", get(setup::status))
         .route("/api/setup/dismiss", post(setup::dismiss))
         .route("/api/setup/terminal", post(setup::run_in_terminal))
@@ -72,6 +91,10 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/api/setup/rail-order",
             get(setup::rail_order).put(setup::save_rail_order),
+        )
+        .route(
+            "/api/setup/tours",
+            get(setup::tours_seen).post(setup::mark_tour_seen),
         )
         .route("/api/setup/runtimes", get(setup::runtimes))
         .route("/api/setup/runtimes/{id}/download", post(setup::download))
@@ -91,6 +114,13 @@ pub fn router(state: AppState) -> Router {
             post(setup::cancel_sign_in),
         )
         .route("/api/setup/providers/{id}/sign-out", post(setup::sign_out))
+        .route("/api/setup/acp-registry", get(setup::acp_registry_list))
+        .route(
+            "/api/setup/acp-registry/{id}/add",
+            post(setup::acp_registry_add),
+        )
+        .route("/api/setup/agents/local", post(setup::add_local_agent))
+        .route("/api/setup/agents/{id}", delete(setup::remove_agent))
         .route(
             "/api/projects/{id}",
             delete(projects::remove).patch(projects::update),
@@ -99,6 +129,7 @@ pub fn router(state: AppState) -> Router {
             "/api/projects/{id}/protection-hint/dismiss",
             post(projects::dismiss_protection_hint),
         )
+        .route("/api/projects/{id}/init", post(projects::init))
         .route("/api/projects/{id}/deploy", get(changes::deploy))
         .route("/api/projects/{id}/deploy-url", get(changes::deploy_url))
         .route("/api/projects/{id}/reviews", get(reviews::list))
@@ -116,7 +147,7 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/api/projects/{id}/reviews/{n}/comments",
             post(reviews::comment).layer(DefaultBodyLimit::max(
-                crate::review_shots::MAX_COMMENT_BODY_BYTES,
+                crate::review::shots::MAX_COMMENT_BODY_BYTES,
             )),
         )
         .route(
@@ -126,7 +157,7 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/api/projects/{id}/reviews/{n}/review-with-shots",
             post(reviews::review_with_shots)
-                .layer(DefaultBodyLimit::max(crate::review_shots::MAX_BODY_BYTES)),
+                .layer(DefaultBodyLimit::max(crate::review::shots::MAX_BODY_BYTES)),
         )
         .route(
             "/api/projects/{id}/devserver/restart",
@@ -220,6 +251,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/changes/{branch}/share", post(changes::share))
         .route("/api/changes/{branch}/status", get(changes::status))
         .route("/api/changes/{branch}/edits", get(changes::edits))
+        .route("/api/branch-diff", get(changes::branch_diff))
         .route("/api/changes/sync", get(changes::sync))
         .route("/api/changes/live", get(changes::live))
         .route(

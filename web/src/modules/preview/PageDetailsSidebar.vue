@@ -133,10 +133,10 @@ const tabs = computed<TabsItem[]>(() => [
 
 <template>
   <aside
-    class="bg-background flex h-full min-h-0 w-full min-w-0 flex-col"
+    class="bg-default flex h-full min-h-0 w-full min-w-0 flex-col"
     data-testid="page-details-sidebar"
   >
-    <header class="bg-background shrink-0 px-3 pt-2">
+    <header class="bg-default shrink-0 px-3 pt-2">
       <div class="flex items-center justify-between gap-2 pb-2">
         <div class="text-highlighted text-sm font-medium tracking-tight">Page details</div>
         <div class="flex items-center gap-1">

@@ -5,7 +5,7 @@ import UButton from "@nuxt/ui/components/Button.vue";
 import UPopover from "@nuxt/ui/components/Popover.vue";
 import UTextarea from "@nuxt/ui/components/Textarea.vue";
 import type { BrowserFramePick } from "@/components/ui/browser-frame";
-import { DEVICE_WIDTH } from "@/modules/preview/store";
+import { DEVICE_WIDTH } from "@/components/ui/browser-frame";
 import { CaptureUnavailable, fitShot, TabCapture } from "./capture";
 import type { CssRect } from "./crop";
 import { desktopCapture, desktopCaptureAvailable } from "./desktop";
@@ -124,6 +124,7 @@ function add() {
     path: d.area.path,
     viewport: viewport(d.area),
     rect: d.area.rect,
+    area: d.area.area ?? null,
     imageDataUrl: d.image,
     note: note.value.trim(),
     createdAt: new Date().toISOString(),

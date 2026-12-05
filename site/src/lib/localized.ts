@@ -15,7 +15,8 @@ const TEXT_FIELDS = ["title", "description", "coverAlt"] as const;
  * every page exists in every language and ids, URLs and references never change.
  */
 export async function getLocalizedCollection<C extends TranslatedCollection>(name: C, locale: Locale): Promise<CollectionEntry<C>[]> {
-  const source = (await getCollection(name)) as CollectionEntry<C>[];
+  // Drafts show in dev and orso previews but never in the built site.
+  const source = ((await getCollection(name)) as CollectionEntry<C>[]).filter((entry) => !import.meta.env.PROD || (entry.data as { status?: string }).status !== "draft");
   if (locale === defaultLocale) return source;
 
   // Collections with no translated files have no `<name>I18n` collection (see content.config.ts).

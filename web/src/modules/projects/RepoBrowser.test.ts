@@ -9,7 +9,7 @@ const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 
 import { ApiError } from "@/core/api";
-import { useGithubStore } from "@/modules/github/store";
+import { useGithubStore } from "@/modules/github";
 import type { GithubStatus, Project } from "@/core/types";
 import { useProjectsStore } from "./store";
 import RepoBrowser from "./RepoBrowser.vue";

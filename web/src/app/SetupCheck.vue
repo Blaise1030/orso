@@ -17,19 +17,10 @@ import UProgress from "@nuxt/ui/components/Progress.vue";
 import { useDaemon } from "@/core/daemon";
 import type { RuntimeStatus, SetupProvider, SetupStatus } from "@/core/types";
 import BearMark from "@/app/BearMark.vue";
-import ProviderIcon from "@/modules/chat/ProviderIcon.vue";
-import {
-  PROVIDER_NAMES,
-  deriveRow,
-  type AssistantRow,
-  type RowTone,
-} from "@/modules/assistant/rows";
-import { formatDownloadSize, sourceLabel } from "@/modules/assistant/presentation";
-import CliGuide from "@/modules/assistant/CliGuide.vue";
-import { toastSetupCheckFailed, useAssistantStore } from "@/modules/assistant/store";
-import GhGuide from "@/modules/github/GhGuide.vue";
-import SettingsRow from "@/modules/settings/SettingsRow.vue";
-import { useGithubStore } from "@/modules/github/store";
+import { ProviderIcon } from "@/modules/chat";
+import { PROVIDER_NAMES, deriveRow, type AssistantRow, type RowTone, formatDownloadSize, sourceLabel, CliGuide, toastSetupCheckFailed, useAssistantStore, installGuide } from "@/modules/assistant";
+import { GhGuide, useGithubStore, GH_COMMANDS } from "@/modules/github";
+import { SettingsRow } from "@/modules/settings";
 import { onboardingStartStep } from "@/app/setup";
 import {
   freshHidesGithubUser,
@@ -40,8 +31,6 @@ import {
 } from "@/app/freshSetup";
 import SetupTerminal from "@/app/SetupTerminal.vue";
 import { COMMAND_RUNNER } from "@/components/commandRunner";
-import { installGuide } from "@/modules/assistant/install";
-import { GH_COMMANDS } from "@/modules/github/guide";
 
 /** `initial`: a status the caller already fetched; without it the check fetches its own. */
 const props = defineProps<{ initial?: SetupStatus }>();
@@ -152,13 +141,16 @@ const selectedCardId = computed(() =>
 );
 
 /**
- * The selected assistant's install guide shows until it can chat. Opening it in
- * the store starts the status polling, so the steps tick off and onboarding
- * moves on by itself once the user has run the commands in Terminal.
+ * The selected assistant's install guide shows until it can chat (and, for
+ * OpenCode, until Console sign-in is done). Opening it in the store starts the
+ * status polling, so the steps tick off once the user has run the commands.
  */
-const guideRow = computed<AssistantRow | null>(() =>
-  step.value === 1 && selectedRow.value && !selectedRow.value.chatReady ? selectedRow.value : null,
-);
+const guideRow = computed<AssistantRow | null>(() => {
+  if (step.value !== 1 || !selectedRow.value) return null;
+  const row = selectedRow.value;
+  if (row.chatReady && !row.signInRequired) return null;
+  return row;
+});
 
 watch(
   () => guideRow.value?.id ?? null,
@@ -183,18 +175,13 @@ function hasDetails(row: AssistantRow): boolean {
   return row.phase === "ready" && row.version != null;
 }
 
-/** Picking an assistant that isn't ready starts its next step in the terminal. */
+/** Picking an assistant only shows its guide; a command runs only from its Run button. */
 function select(id: string) {
-  if (id === selectedId.value) return;
   selectedId.value = id;
-  void nextTick(() => {
-    const cmd = nextCommand.value;
-    if (cmd && terminal.value?.state !== "running") runCommand(cmd);
-  });
 }
 
-// The built-in terminal (steps 1 and 3): each guide's "Run" button and each
-// finished command feed it, so the user watches every step happen here.
+// The built-in terminal (steps 1 and 3): only a guide's "Run" button feeds
+// it, so the user watches the step they chose happen here.
 const terminal = ref<InstanceType<typeof SetupTerminal> | null>(null);
 const terminalLabel = ref<string | null>(null);
 
@@ -219,33 +206,12 @@ function runCommand(cmd: string) {
 
 provide(COMMAND_RUNNER, runCommand);
 
-/** What the current step still needs, as the command that does it; null when nothing. */
-const nextCommand = computed<string | null>(() => {
-  if (step.value === 1) {
-    const row = guideRow.value;
-    const guide = row ? installGuide(row.id) : null;
-    if (!row || !guide) return null;
-    const installed = row.phase === "ready" || row.phase === "updateAvailable";
-    if (!installed) return guide.install;
-    if (guide.signIn && row.provider.signedIn !== true) return guide.signIn;
-    return null;
-  }
-  if (step.value === 3) {
-    if (view.value?.git === false) return GH_COMMANDS.git;
-    if (view.value?.gh !== true) return GH_COMMANDS.install;
-    if (!githubSignedIn.value) return GH_COMMANDS.signIn;
-  }
-  return null;
-});
-
-/** A command finished: check what changed, then start the next step's command by itself. */
+/** A command finished: check what changed. The next command waits for its own Run button. */
 async function onTerminalExit(cmd: string, code: number | null) {
   if (code !== 0) return;
   markRan(cmd);
   await recheck();
   if (step.value === 3) await gh.loadSetup().catch(() => {});
-  const next = nextCommand.value;
-  if (next && next !== cmd) runCommand(next);
 }
 
 /** The terminal's run state and status line, shown in the form's footer. */
@@ -468,7 +434,10 @@ const nextLabel = computed(() => {
 });
 
 const nextDisabled = computed(() => {
-  if (step.value === 1) return !selectedRow.value?.chatReady;
+  if (step.value === 1) {
+    const row = selectedRow.value;
+    return !row?.chatReady || row.signInRequired;
+  }
   if (step.value === 2) return !siteReady.value;
   return false;
 });

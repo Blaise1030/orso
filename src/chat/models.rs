@@ -12,7 +12,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::providers::Provider;
+use crate::assistant::providers::Provider;
 use crate::shell::login_command;
 
 const LIST_TIMEOUT: Duration = Duration::from_secs(20);

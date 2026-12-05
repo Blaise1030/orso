@@ -9,11 +9,14 @@
 //! Only the commands in [`ALLOWED`] can run: the web UI names one, the daemon
 //! checks it word for word. These must match the guides' commands
 //! (`web/src/modules/assistant/install.ts`, `web/src/modules/github/guide.ts`).
+//!
+//! `http` holds the `WS /ws/terminal` route, re-exported as `crate::http::terminal`.
 
 use std::path::{Path, PathBuf};
 
 use crate::error::ApiError;
 
+pub mod http;
 pub mod pty;
 
 /// Every command a setup guide may ask the daemon to run, exactly as the guide shows it.
@@ -24,6 +27,7 @@ pub const ALLOWED: &[&str] = &[
     "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
     "curl https://cursor.com/install -fsS | bash",
     // Assistants: sign in
+    "opencode auth login",
     "claude auth login",
     "codex login",
     "cursor-agent login",
@@ -132,6 +136,7 @@ mod tests {
 
     #[test]
     fn only_the_guides_commands_are_allowed() {
+        assert!(is_allowed("opencode auth login"));
         assert!(is_allowed("claude auth login"));
         assert!(is_allowed("gh auth login --web"));
         assert!(!is_allowed("claude auth login; rm -rf ~"));

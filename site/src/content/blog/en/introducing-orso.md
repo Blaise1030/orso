@@ -1,11 +1,10 @@
 ---
-title: Introducing Orso
-description: A site builder that runs on your machine, lets your content team make changes themselves, and publishes through the pull request you already review.
+title: "Introducing Orso"
+description: "A site builder that runs on your machine, lets your content team make changes themselves, and publishes through the pull request you already review."
 pubDate: "2026-11-22"
-categories: [announcements]
-tags: [announcement, astro, open source]
+categories: ["announcements"]
+tags: ["announcement","astro","open source"]
 ---
-
 ## The "can you change the pricing?" problem
 
 On most teams, a small copy change follows a long route. Someone posts in a chat, a developer finds the file, edits it, and deploys. The content team waits, and the developer loses an afternoon to work that isn't theirs.
@@ -13,6 +12,8 @@ On most teams, a small copy change follows a long route. Someone posts in a chat
 A hosted CMS fixes the wait, but it takes the content out of the repo. You get a subscription, a second place to look, and a site that is harder for everyone else to change.
 
 We wanted a third option: the content team edits the site directly, and the repo stays exactly as it is.
+
+
 
 ## What Orso is
 
@@ -36,13 +37,13 @@ You can also ask for changes in plain words. Connect a coding agent such as Open
 
 ## What it doesn't do
 
-Orso is not a hosted service, and it doesn't try to be one. You need a Mac or Linux computer, a GitHub account, and write access to the repo you want to edit. Windows isn't supported yet. Orso is in alpha, so expect rough edges.
+Orso is not a hosted service, and it doesn't try to be one. You need a Mac, a GitHub account, and write access to the repo you want to edit. Windows and Linux aren't supported. Orso is in alpha, so expect rough edges.
 
 It is free and open source under the MIT licence. There is no paid plan, and no part of your site is locked behind Orso.
 
 ## Try it
 
-Download Orso for macOS or Linux from [the download section](/#get-orso). On a Mac, open the DMG and drag Orso to Applications, then launch it.
+Download Orso for macOS from [the download section](/#get-orso). On a Mac, open the DMG and drag Orso to Applications, then launch it.
 
 If you prefer the terminal, Homebrew works too:
 

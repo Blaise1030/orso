@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import UApp from "@nuxt/ui/components/App.vue";
-import { RouterView } from "vue-router";
+import { RouterView, useRouter } from "vue-router";
 import CommandPalette from "@/app/CommandPalette.vue";
 import DaemonUnreachable from "@/app/DaemonUnreachable.vue";
 import SetupCheck from "@/app/SetupCheck.vue";
@@ -22,8 +22,8 @@ import { connectTabOrder } from "@/lib/tabOrder";
 import type { SetupStatus } from "@/core/types";
 import { useTheme } from "@/lib/theme";
 import { installToast } from "@/lib/toast";
-import AssistantDialog from "@/modules/assistant/AssistantDialog.vue";
-import { useProjectsStore } from "@/modules/projects/store";
+import { AssistantDialog } from "@/modules/assistant";
+import { useProjectsStore } from "@/modules/projects";
 
 const daemon = useDaemon();
 const projects = useProjectsStore();
@@ -106,12 +106,39 @@ function connect(link: string) {
   retrying.value = daemon.connectTo(link);
 }
 
+/**
+ * The app menu's Projects (⇧⌘O) and Settings… (⌘,): the desktop shell turns them into
+ * `orso:open-projects` / `orso:open-settings` events, and the shortcuts work in a browser too.
+ */
+const router = useRouter();
+function go(path: string) {
+  if (router.currentRoute.value.path !== path) void router.push(path);
+}
+const openAppSettings = () => go("/settings");
+const openProjects = () => go("/");
+function onSettingsKey(e: KeyboardEvent) {
+  if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+  if (!e.shiftKey && e.key === ",") {
+    e.preventDefault();
+    openAppSettings();
+  } else if (e.shiftKey && e.key.toLowerCase() === "o") {
+    e.preventDefault();
+    openProjects();
+  }
+}
+
 onMounted(() => {
+  window.addEventListener("orso:open-settings", openAppSettings);
+  window.addEventListener("orso:open-projects", openProjects);
+  window.addEventListener("keydown", onSettingsKey);
   daemon.start();
   // The rail's tab order lives with the daemon; bring it into this (possibly fresh) origin.
   void connectTabOrder({ load: daemon.api.railOrder, save: daemon.api.saveRailOrder });
 });
 onBeforeUnmount(() => {
+  window.removeEventListener("orso:open-settings", openAppSettings);
+  window.removeEventListener("orso:open-projects", openProjects);
+  window.removeEventListener("keydown", onSettingsKey);
   clearTimeout(setupTimer);
   daemon.stop();
 });
@@ -131,7 +158,7 @@ onBeforeUnmount(() => {
     />
     <div
       v-else-if="setupPending"
-      class="bg-background text-muted-foreground flex h-svh items-center justify-center gap-2 text-sm"
+      class="bg-canvas text-muted-foreground flex h-svh items-center justify-center gap-2 text-sm"
       role="status"
       aria-busy="true"
       data-testid="setup-pending"
@@ -145,7 +172,7 @@ onBeforeUnmount(() => {
       :initial="setup ?? undefined"
       @continue="continueFromSetup"
     />
-    <div v-else class="bg-background text-foreground h-svh overflow-hidden">
+    <div v-else class="bg-canvas text-foreground h-svh overflow-hidden">
       <RouterView />
       <CommandPalette />
       <AssistantDialog />

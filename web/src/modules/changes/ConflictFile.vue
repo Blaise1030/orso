@@ -3,18 +3,18 @@ import { defineAsyncComponent, shallowRef, watch } from "vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UCollapsible from "@nuxt/ui/components/Collapsible.vue";
 import type { ConflictFile } from "@/core/types";
-import type { FileDiff } from "@/modules/checkpoints/diff";
+import type { FileDiff } from "@/modules/checkpoints";
 
 /** The text comparison behind a combine choice, collapsed by default: writers decide from the previews. */
 const props = defineProps<{ file: ConflictFile }>();
-const DiffView = defineAsyncComponent(() => import("@/modules/checkpoints/DiffView.vue"));
+const DiffView = defineAsyncComponent(() => import("@/modules/checkpoints").then((m) => m.loadDiffView()));
 const parsed = shallowRef<FileDiff | null>(null);
 let parseRun = 0;
 watch(() => props.file.patch, async (patch) => {
   const run = ++parseRun;
   parsed.value = null;
   if (!patch) return;
-  const { parseUnifiedDiff } = await import("@/modules/checkpoints/diff");
+  const { parseUnifiedDiff } = await import("@/modules/checkpoints");
   if (run === parseRun) parsed.value = parseUnifiedDiff(patch).files[0] ?? null;
 }, { immediate: true });
 </script>

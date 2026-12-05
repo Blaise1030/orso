@@ -1,0 +1,17 @@
+/**
+ * The changes module's public API. Other modules and the app shell import from `@/modules/changes`
+ * only, never from a file inside this folder (docs/conventions/architecture.md, rule 3).
+ *
+ * Route components are exported as lazy loaders so importing this file doesn't pull the changes
+ * page into the main bundle.
+ */
+export { default as ChangesBranchPicker } from "./ChangesBranchPicker.vue";
+export { default as CleanupChangeButton } from "./CleanupChangeButton.vue";
+export { default as ConflictView } from "./ConflictView.vue";
+export { default as GetLatestButton } from "./GetLatestButton.vue";
+export { default as NewChangeDialog } from "./NewChangeDialog.vue";
+export { default as TaskActions } from "./TaskActions.vue";
+export { report, getLatest } from "./getLatest";
+export { useChangesStore } from "./store";
+
+export const ChangesPage = () => import("./ChangesPage.vue");

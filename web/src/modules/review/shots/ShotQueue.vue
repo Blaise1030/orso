@@ -12,7 +12,7 @@ import { shotItemsForReview } from "./send";
 
 /**
  * The screenshot comments queued on this change, as a pane beside the preview: edit, remove,
- * revisit (opens the page it was taken on) and send as one review comment. Give greenlight and
+ * revisit (opens the page it was taken on) and send as one review comment. Approve and
  * Send back also carry the queue.
  */
 const props = defineProps<{ projectId: string; number: number; headSha: string; open: boolean }>();
@@ -82,7 +82,7 @@ function revisit(item: ShotItem) {
           v-if="item.imageDataUrl"
           type="button"
           class="block overflow-hidden rounded-md"
-          :aria-label="`Open ${item.path} on ${item.side === 'live' ? 'the live site' : 'this change'}`"
+          :aria-label="`Open ${item.path} on ${item.side === 'live' ? 'the live site' : 'this task'}`"
           data-testid="shot-queue-revisit"
           @click="revisit(item)"
         >
@@ -105,7 +105,7 @@ function revisit(item: ShotItem) {
             data-testid="shot-queue-page"
             @click="revisit(item)"
           >
-            <code>{{ item.path }}</code> · {{ item.side === "live" ? "Live site" : "This change" }} · {{ item.viewport }}
+            <code>{{ item.path }}</code> · {{ item.side === "live" ? "Live site" : "This task" }} · {{ item.viewport }}
           </button>
           <UButton
             color="neutral"
@@ -121,7 +121,7 @@ function revisit(item: ShotItem) {
     </div>
     <footer class="border-default flex shrink-0 flex-col gap-2 border-t p-3">
       <UAlert v-if="error" color="error" variant="subtle" icon="i-hugeicons-alert-circle" :description="error" data-testid="shot-queue-error" />
-      <p class="text-muted text-xs">Give greenlight and Send back include these too.</p>
+      <p class="text-muted text-xs">Approve and Send back include these too.</p>
       <UButton
         block
         label="Send comments"

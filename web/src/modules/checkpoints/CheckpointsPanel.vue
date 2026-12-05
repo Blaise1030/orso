@@ -51,7 +51,7 @@ type PublishFilter = "all" | "published" | "unpublished";
 const publish = ref<PublishFilter>("all");
 const PUBLISH_FILTERS: { id: PublishFilter; label: string }[] = [
   { id: "all", label: "All" },
-  { id: "unpublished", label: "In this change" },
+  { id: "unpublished", label: "In this task" },
   { id: "published", label: "Live" },
 ];
 /** Only a change mixes its own checkpoints with live ones; on `main` everything is live. */
@@ -290,7 +290,7 @@ async function restore() {
           </aside>
         </template>
         <template #diffs>
-          <div class="bg-background h-full min-h-0 w-full overflow-y-auto">
+          <div class="bg-default h-full min-h-0 w-full overflow-y-auto">
             <div ref="diffs" class="flex flex-col gap-3 p-3">
               <section
                 v-for="file in store.diff.files"
@@ -315,19 +315,7 @@ async function restore() {
     <template v-else>
       <!-- No project top bar here: like the Review inbox, the header clears the macOS traffic
            lights and is where the window is dragged from. The list scrolls beneath it. -->
-      <div
-        :class="['flex shrink-0 flex-col gap-2 px-3 pb-1', macDesktop ? 'pt-2 fullscreen:pt-3' : 'pt-3']"
-        :data-tauri-drag-region="macDesktop ? 'deep' : undefined"
-        data-testid="history-toolbar"
-      >
-        <header
-          :class="['flex flex-col gap-0.5', macDesktop && 'pl-7 fullscreen:pl-0']"
-          :data-tauri-drag-region="macDesktop ? 'deep' : undefined"
-        >
-          <h1 class="text-highlighted text-lg font-semibold">History</h1>
-          <!-- A site folder is set in orso.json: only commits touching it are listed. -->
-          <p v-if="root !== '.'" class="text-muted truncate text-sm" data-testid="history-scope">Changes to {{ root }}/</p>
-        </header>
+      <div class="flex shrink-0 flex-col gap-2 px-3 pt-2 pb-1" data-testid="history-toolbar">
         <template v-if="list.length > 0">
           <UInput
             v-model="search"
@@ -357,7 +345,7 @@ async function restore() {
         </template>
       </div>
       <div class="relative min-h-0 flex-1">
-      <div class="pointer-events-none absolute inset-x-0 top-0 z-10 h-4 bg-linear-to-b from-background to-transparent" aria-hidden="true" />
+      <div class="pointer-events-none absolute inset-x-0 top-0 z-10 h-4 bg-linear-to-b from-(--ui-bg) to-transparent" aria-hidden="true" />
       <div class="h-full overflow-y-auto">
         <!-- pt-4 clears the top fade, so the first day heading is not washed out. -->
         <div class="px-3 pt-4 pb-3">

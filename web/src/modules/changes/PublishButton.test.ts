@@ -74,7 +74,7 @@ describe("PublishButton", () => {
     });
     const button = wrapper.get('[data-testid="publish-change"]');
     expect(button.attributes("disabled")).toBeDefined();
-    expect(button.attributes("title")).toBe("This change can't be published yet.");
+    expect(button.attributes("title")).toBe("This task can't be published yet.");
   });
 
   it("is disabled when branch protection blocks the merge", async () => {
@@ -90,14 +90,14 @@ describe("PublishButton", () => {
     });
     const button = wrapper.get('[data-testid="publish-change"]');
     expect(button.attributes("disabled")).toBeDefined();
-    expect(button.attributes("title")).toBe("A reviewer sent this change back.");
+    expect(button.attributes("title")).toBe("A reviewer sent this task back.");
   });
 
   it("is disabled once the pull request is closed", async () => {
     const { wrapper } = mountWith({ status: { ...open, state: "closed" } });
     const button = wrapper.get('[data-testid="publish-change"]');
     expect(button.attributes("disabled")).toBeDefined();
-    expect(button.attributes("title")).toBe("This change was closed without publishing.");
+    expect(button.attributes("title")).toBe("This task was closed without publishing.");
   });
 
   it("stays enabled for a draft, which Publish marks ready itself", async () => {

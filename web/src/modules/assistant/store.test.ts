@@ -438,7 +438,7 @@ describe("assistant store", () => {
     }
   });
 
-  it("signs out and keeps OpenCode usable on free models", async () => {
+  it("disables OpenCode chat after signing out", async () => {
     const store = setup({
       setupStatus: vi.fn(async () =>
         status({
@@ -452,7 +452,7 @@ describe("assistant store", () => {
 
     await store.signOut("opencode");
 
-    expect(store.providers[0]).toMatchObject({ signedIn: false, chatReady: true });
+    expect(store.providers[0]).toMatchObject({ signedIn: false, chatReady: false });
   });
 
   it("disables chat after signing out of an account-only assistant", async () => {
@@ -538,5 +538,31 @@ describe("assistant store", () => {
     save.mockRejectedValueOnce(new Error("disk full"));
     await store.setOrder(["opencode", "claude"]);
     expect(store.order).toEqual(["claude", "opencode"]);
+  });
+
+  it("adds a local agent then reloads setup status", async () => {
+    const addLocalAgent = vi.fn(async () => provider("dsh", { source: "local", name: "DSH" }));
+    const setupStatus = vi.fn(async () => status());
+    const store = setup({ addLocalAgent, setupStatus, setupRuntimes: vi.fn(async () => snapshot()) });
+    await store.load();
+    const loads = setupStatus.mock.calls.length;
+    await store.addLocalAgent({ id: "dsh", displayName: "DSH", acp: ["dsh", "acp"] });
+    expect(addLocalAgent).toHaveBeenCalledWith({
+      id: "dsh",
+      displayName: "DSH",
+      acp: ["dsh", "acp"],
+    });
+    expect(setupStatus.mock.calls.length).toBeGreaterThan(loads);
+  });
+
+  it("removes an agent then reloads setup status", async () => {
+    const removeAgent = vi.fn(async () => ({ deleted: "dsh" }));
+    const setupStatus = vi.fn(async () => status());
+    const store = setup({ removeAgent, setupStatus, setupRuntimes: vi.fn(async () => snapshot()) });
+    await store.load();
+    const loads = setupStatus.mock.calls.length;
+    await store.removeAgent("dsh");
+    expect(removeAgent).toHaveBeenCalledWith("dsh");
+    expect(setupStatus.mock.calls.length).toBeGreaterThan(loads);
   });
 });

@@ -36,6 +36,8 @@ pub struct SaveEntry {
     pub target: SaveTarget,
     /// Partial top-level update (complete starting fields for create).
     pub fields: Map<String, Value>,
+    /// The whole document when the collection is a list (`list: true` or datagrid).
+    pub items: Option<Vec<Value>>,
     /// Markdown/MDX body; `None` keeps the current body on update.
     pub body: Option<String>,
     /// Optional top-level fields to remove.
@@ -117,16 +119,75 @@ pub(super) fn validate_id(id: &str) -> Result<(), ApiError> {
     Ok(())
 }
 
+fn entry_id_for_create(
+    c: &catalog::ContentCollection,
+    slug: &str,
+    fields: &Map<String, Value>,
+) -> Result<String, ApiError> {
+    if let Some(filename) = c.filename.as_ref() {
+        let spec = super::shape::filename_spec(filename).map_err(ApiError::badreq)?;
+        if spec.field == super::shape::FilenameVisibility::Hidden {
+            let primary = c
+                .view
+                .as_ref()
+                .and_then(|v| v.get("primary"))
+                .and_then(Value::as_str);
+            let ext = super::shape::pattern_extension(c.loader["pattern"].as_str().unwrap_or(""));
+            let id = super::shape::filename_id(
+                &spec.template,
+                &ext,
+                primary,
+                slug,
+                fields,
+                std::time::SystemTime::now(),
+            );
+            let nested = id.contains('/');
+            if nested && !c.subfolders {
+                return Err(invalid_slug(
+                    "The filename template uses folders; turn on subfolders",
+                ));
+            }
+            if !super::shape::valid_rel_id(&id, c.subfolders) {
+                return Err(invalid_slug(
+                    "The filename template did not produce a usable name",
+                ));
+            }
+            return Ok(id);
+        }
+    }
+    if c.subfolders {
+        if !super::shape::valid_rel_id(slug, true) {
+            return Err(invalid_slug(
+                "Slugs use lowercase letters, digits, and single hyphens",
+            ));
+        }
+        return Ok(slug.to_string());
+    }
+    validate_slug(slug)?;
+    Ok(slug.to_string())
+}
+
 /// Project-relative path of `id` under the collection's declared loader.
 pub(super) fn entry_path(c: &catalog::ContentCollection, id: &str) -> Result<String, ApiError> {
     let base = c.loader["base"].as_str().unwrap_or_default();
     let pattern = c.loader["pattern"].as_str().unwrap_or_default();
-    let name = match pattern.strip_prefix('*') {
-        Some(ext) => format!("{id}{ext}"),
-        None if Path::new(pattern).file_stem().and_then(|s| s.to_str()) == Some(id) => {
-            pattern.to_string()
-        }
-        None => return Err(ApiError::enoent("no such content entry")),
+    let ext = super::shape::pattern_extension(pattern);
+    let nested = id.contains('/');
+    if nested && !c.subfolders && !pattern.starts_with("**/") {
+        return Err(unsafe_path("content path escapes the collection"));
+    }
+    if id
+        .split('/')
+        .any(|part| part.is_empty() || part == "." || part == "..")
+    {
+        return Err(unsafe_path("content path escapes the collection"));
+    }
+    let name = if !ext.is_empty() {
+        format!("{id}{ext}")
+    } else if Path::new(pattern).file_stem().and_then(|s| s.to_str()) == Some(id) {
+        pattern.to_string()
+    } else {
+        return Err(ApiError::enoent("no such content entry"));
     };
     let mut parts = vec![];
     for part in Path::new(base).join(&name).components() {
@@ -254,33 +315,119 @@ pub(crate) fn write_atomic(target: &Path, bytes: &[u8], mode: u32) -> Result<(),
     result.map_err(ApiError::from)
 }
 
+/// Merge, validate, and render without `/__orso` for `orso.json`-backed collections.
+#[allow(clippy::too_many_arguments)]
+fn save_local(
+    c: &catalog::ContentCollection,
+    target: &Path,
+    created: bool,
+    id: &str,
+    fields: Map<String, Value>,
+    items: Option<Vec<Value>>,
+    body: Option<String>,
+    unset: &[String],
+    merge: bool,
+) -> Result<(Option<String>, u32, String), ApiError> {
+    let _ = id;
+    if c.list {
+        let mut items = items.ok_or_else(|| {
+            ApiError::badreq("this file is a list of entries").with_reason("invalid_schema")
+        })?;
+        if !merge {
+            for item in &mut items {
+                super::shape::retain_schema(&c.fields, item);
+            }
+        }
+        for item in &items {
+            let Some(map) = item.as_object() else {
+                return Err(ApiError::badreq("each list item must be an object")
+                    .with_status(422)
+                    .with_reason("invalid_schema"));
+            };
+            super::validate::validate_fields(&c.fields, map)?;
+        }
+        let source = render_value(c, &Value::Array(items), body.as_deref().unwrap_or(""))?;
+        if !created {
+            let old = read_current(target)?;
+            let mode = std::fs::metadata(target)?.permissions().mode() & 0o7777;
+            if source == old {
+                return Ok((Some(old.clone()), mode, old));
+            }
+            return Ok((Some(old), mode, source));
+        }
+        return Ok((None, 0o644, source));
+    }
+    if created {
+        let mut merged = fields;
+        for key in unset {
+            merged.remove(key);
+        }
+        if !merge {
+            let mut value = Value::Object(merged);
+            super::shape::retain_schema(&c.fields, &mut value);
+            merged = value.as_object().cloned().unwrap_or_default();
+        }
+        super::validate::validate_fields(&c.fields, &merged)?;
+        let source = render_value(c, &Value::Object(merged), body.as_deref().unwrap_or(""))?;
+        return Ok((None, 0o644, source));
+    }
+    let old = read_current(target)?;
+    // Hash checked by caller via SaveTarget — re-read request isn't available here;
+    // caller already compared when using the patch path. For local path, compare here
+    // only after we get hash from outside — see save_entry match below.
+    let mode = std::fs::metadata(target)?.permissions().mode() & 0o7777;
+    let parsed = c.parse_source(
+        c.name.clone(),
+        String::new(),
+        String::new(),
+        old.clone(),
+        String::new(),
+    );
+    let mut merged = match &parsed.fields {
+        Value::Object(map) => map.clone(),
+        _ => Map::new(),
+    };
+    for (k, v) in fields {
+        merged.insert(k, v);
+    }
+    for key in unset {
+        merged.remove(key);
+    }
+    if !merge {
+        let mut value = Value::Object(merged);
+        super::shape::retain_schema(&c.fields, &mut value);
+        merged = value.as_object().cloned().unwrap_or_default();
+    }
+    super::validate::validate_fields(&c.fields, &merged)?;
+    let next_body = if super::shape::document_kind(&c.kind) {
+        ""
+    } else {
+        body.as_deref().unwrap_or(parsed.body.as_str())
+    };
+    let source = render_value(c, &Value::Object(merged), next_body)?;
+    if source == old {
+        return Ok((Some(old.clone()), mode, old));
+    }
+    Ok((Some(old), mode, source))
+}
+
+fn render_value(
+    c: &catalog::ContentCollection,
+    fields: &Value,
+    body: &str,
+) -> Result<String, ApiError> {
+    let delimiters = c
+        .delimiters
+        .as_ref()
+        .map(|(open, close)| (open.as_str(), close.as_str()));
+    super::shape::render_document(&c.kind, c.format.as_deref(), delimiters, fields, body)
+        .map_err(ApiError::badreq)
+}
+
 /// Initial source for a new entry; the endpoint validates exactly these bytes.
 fn render(kind: &str, fields: &Map<String, Value>, body: &str) -> Result<String, ApiError> {
-    if kind == "json" {
-        if !body.is_empty() {
-            return Err(ApiError::badreq("JSON entries have no body"));
-        }
-        let text =
-            serde_json::to_string_pretty(fields).map_err(|e| ApiError::badreq(e.to_string()))?;
-        return Ok(format!("{text}\n"));
-    }
-    // JSON flow values are valid YAML and keep strings quoted, so YAML 1.1 parsers
-    // (e.g. Astro's) never reinterpret values such as dates.
-    let mut yaml = String::new();
-    for (key, value) in fields {
-        let plain = key
-            .chars()
-            .next()
-            .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
-            && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-        let key = if plain {
-            key.clone()
-        } else {
-            Value::from(key.as_str()).to_string()
-        };
-        yaml.push_str(&format!("{key}: {value}\n"));
-    }
-    Ok(format!("---\n{yaml}---\n{body}"))
+    super::shape::render_document(kind, None, None, &Value::Object(fields.clone()), body)
+        .map_err(ApiError::badreq)
 }
 
 pub(crate) fn read_current(target: &Path) -> Result<String, ApiError> {
@@ -365,8 +512,14 @@ pub async fn save_entry(state: &AppState, request: SaveEntry) -> Result<SavedEnt
     images::cleanup_orphans(&root);
     let branch = require_content_change(&root, &request.branch).await?;
     let c = editable_collection(&root, &request.collection).await?;
-    if request.body.is_some() && c.kind == "json" && request.body.as_deref() != Some("") {
-        return Err(ApiError::badreq("JSON entries have no body"));
+    if request.body.is_some()
+        && super::shape::document_kind(&c.kind)
+        && request.body.as_deref() != Some("")
+    {
+        return Err(ApiError::badreq(format!(
+            "{} entries have no body",
+            c.kind.to_uppercase()
+        )));
     }
 
     let (id, created) = match &request.target {
@@ -374,11 +527,29 @@ pub async fn save_entry(state: &AppState, request: SaveEntry) -> Result<SavedEnt
             if c.singleton.is_some() {
                 return Err(protected(format!("{} is update-only", c.name)));
             }
-            validate_slug(slug)?;
-            (slug.clone(), true)
+            if !c.operations.create {
+                return Err(protected(format!(
+                    "{} does not allow creating entries",
+                    c.name
+                )));
+            }
+            let id = entry_id_for_create(&c, slug, &request.fields)?;
+            (id, true)
         }
         SaveTarget::Update { id, .. } => {
-            validate_id(id)?;
+            if c.subfolders {
+                if !super::shape::valid_rel_id(id, true)
+                    && (id.is_empty()
+                        || id.contains(['\\', '\0'])
+                        || id
+                            .split('/')
+                            .any(|part| part.is_empty() || part.starts_with('.')))
+                {
+                    return Err(invalid_slug("invalid entry id"));
+                }
+            } else {
+                validate_id(id)?;
+            }
             (id.clone(), false)
         }
     };
@@ -387,10 +558,6 @@ pub async fn save_entry(state: &AppState, request: SaveEntry) -> Result<SavedEnt
     if created && std::fs::symlink_metadata(&target).is_ok() {
         return Err(duplicate_slug(&c, &id));
     }
-    let endpoint = state
-        .content_endpoint(&request.project)
-        .await?
-        .ok_or_else(|| ApiError::devserver(PREVIEW_SAVE_REASON))?;
     // Validate and stage attached images, turning their tokens into relative paths.
     let (mut fields, mut body) = (request.fields, request.body);
     let prepared = images::prepare(
@@ -403,46 +570,82 @@ pub async fn save_entry(state: &AppState, request: SaveEntry) -> Result<SavedEnt
         &mut body,
     )?;
 
-    let (old, mode, source) = if created {
-        let mut fields = fields.clone();
-        for key in &request.unset {
-            fields.remove(key);
+    let (old, mode, source) = if c.from_settings {
+        if !created {
+            let SaveTarget::Update { hash, .. } = &request.target else {
+                unreachable!()
+            };
+            let current = read_current(&target)?;
+            if &catalog::hash(&current) != hash {
+                return Err(stale());
+            }
         }
-        let initial = render(&c.kind, &fields, body.as_deref().unwrap_or(""))?;
-        let source =
-            integration::patch(&endpoint, &c.name, &initial, &Map::new(), &[], None).await?;
-        (None, 0o644, source)
-    } else {
-        let SaveTarget::Update { hash, .. } = &request.target else {
-            unreachable!()
-        };
-        let old = read_current(&target)?;
-        if &catalog::hash(&old) != hash {
-            return Err(stale());
-        }
-        let mode = std::fs::metadata(&target)?.permissions().mode() & 0o7777;
-        let body = if c.kind == "json" {
-            None
-        } else {
-            body.as_deref()
-        };
-        let source =
-            integration::patch(&endpoint, &c.name, &old, &fields, &request.unset, body).await?;
-        if source == old {
+        let merge = crate::settings::load(&root)
+            .map(|s| s.content_merge)
+            .unwrap_or(true);
+        let (old, mode, source) = save_local(
+            &c,
+            &target,
+            created,
+            &id,
+            fields,
+            request.items.clone(),
+            body,
+            &request.unset,
+            merge,
+        )?;
+        if !created && old.as_ref() == Some(&source) {
             return Ok(SavedEntry {
-                entry: catalog::build_entry(c.name, id, rel, &c.kind, old, branch),
+                entry: c.parse_source(c.name.clone(), id, rel, source, branch),
                 images: BTreeMap::new(),
             });
         }
-        (Some(old), mode, source)
+        (old, mode, source)
+    } else {
+        let endpoint = state
+            .content_endpoint(&request.project)
+            .await?
+            .ok_or_else(|| ApiError::devserver(PREVIEW_SAVE_REASON))?;
+        if created {
+            let mut fields = fields.clone();
+            for key in &request.unset {
+                fields.remove(key);
+            }
+            let initial = render(&c.kind, &fields, body.as_deref().unwrap_or(""))?;
+            let source =
+                integration::patch(&endpoint, &c.name, &initial, &Map::new(), &[], None).await?;
+            (None, 0o644, source)
+        } else {
+            let SaveTarget::Update { hash, .. } = &request.target else {
+                unreachable!()
+            };
+            let old = read_current(&target)?;
+            if &catalog::hash(&old) != hash {
+                return Err(stale());
+            }
+            let mode = std::fs::metadata(&target)?.permissions().mode() & 0o7777;
+            let body = if super::shape::document_kind(&c.kind) {
+                None
+            } else {
+                body.as_deref()
+            };
+            let source =
+                integration::patch(&endpoint, &c.name, &old, &fields, &request.unset, body).await?;
+            if source == old {
+                return Ok(SavedEntry {
+                    entry: c.parse_source(c.name.clone(), id, rel, old, branch),
+                    images: BTreeMap::new(),
+                });
+            }
+            (Some(old), mode, source)
+        }
     };
 
     // Every reference in the saved entry must name an existing entry of its target.
-    let saved = catalog::build_entry(
+    let saved = c.parse_source(
         c.name.clone(),
         id.clone(),
         rel.clone(),
-        &c.kind,
         source.clone(),
         String::new(),
     );
@@ -511,8 +714,9 @@ pub async fn save_entry(state: &AppState, request: SaveEntry) -> Result<SavedEnt
         );
     }
     emit_checkpoint(state, &request.project, checkpoint);
+    catalog::invalidate_entry_values(&root, Some(&rel));
     Ok(SavedEntry {
-        entry: catalog::build_entry(c.name, id, rel, &c.kind, source, branch),
+        entry: c.parse_source(c.name.clone(), id, rel, source, branch),
         images: prepared.as_ref().map(|p| p.saved()).unwrap_or_default(),
     })
 }

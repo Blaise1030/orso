@@ -1,17 +1,15 @@
 ---
-// Site footer: an inset sand panel. The brand statement sits on the left and the link columns,
-// ending with Legal, on the right. Group and link data live in `src/site.ts`.
+// Site footer: the closing CTA in an arch at the page's lifted bottom edge, then a band with the
+// link columns and a large wordmark that the page slides off as you reach the end. Group and link data live in `src/site.ts`.
+import Arch from "./Arch.astro";
 import BearMark from "./BearMark.astro";
 import UButton from "@nuxt/ui/components/Button.vue";
+import DownloadButton from "./vue/DownloadButton.vue";
 import { getI18n } from "../i18n";
 import { site, type FooterLink } from "../site";
 
-const { t, path } = getI18n(Astro.url);
+const { t, path, group } = getI18n(Astro.url);
 const external = (link: string) => /^https?:\/\//.test(link);
-// The description's first sentence is the headline; the rest sits under it. Chinese ends
-// sentences with "。" and no space.
-const description = t("site.description");
-const [lead, ...tail] = description.split(/(?<=[.。])\s*/).filter(Boolean);
 const navLink = (link: (typeof site.nav)[number]) => ({ label: t(`nav.${link.key}`), href: link.href });
 const footerLink = (link: FooterLink) => ({
   label: t(`footer.links.${link.key}`),
@@ -28,59 +26,69 @@ const groups = [
     links: [...group.links, ...(site.footer.extra[group.title] ?? []).map(footerLink)],
   }))
   .filter((group) => group.links.length > 0);
+// The watermark shows the last word of the name ("Orso"), large enough to bleed off the band.
+const watermark = site.name.split(" ").at(-1);
 ---
 
-<footer class="relative mx-auto -mt-px w-full max-w-7xl border-x border-t border-line" id="site-footer">
-  <div class="px-5 py-10 md:px-10 md:py-12 lg:px-14 lg:py-16">
-    <div class="grid gap-12 md:grid-cols-12 md:gap-10">
-      <div class="md:col-span-5">
-        <a class="inline-flex items-center gap-2.5 text-ink" href={path("/")} aria-label={t("site.homeLabel", { name: site.name })}>
-          <BearMark class="h-5 w-auto" />
+<footer class="relative w-full" id="site-footer">
+  <!-- The page's bottom edge: rounded and lifted, so the band below appears from under it. -->
+  <div class="relative z-10 rounded-b-xl bg-surface pb-section shadow-soft">
+    <div class="frame frame-end">
+      <Arch>
+        <div class="flex flex-col items-center gap-4" id="cta">
+          <h2 class="text-title tracking-display text-ink">{t("home.cta.title")}</h2>
+          <p class="text-muted">{t("home.cta.body")}</p>
+          <div id="get-orso" class="mt-2 flex flex-wrap items-center justify-center gap-3">
+            <DownloadButton client:visible labels={group("download")} />
+            <UButton
+              color="neutral"
+              variant="outline"
+              size="lg"
+              icon="i-hugeicons-github"
+              label={t("home.cta.github")}
+              to="https://github.com/Blaise1030/cms"
+              rel="noopener noreferrer"
+              target="_blank"
+            />
+          </div>
+          <p class="text-small text-muted">{t("home.cta.platforms")}</p>
+        </div>
+      </Arch>
+    </div>
+  </div>
+
+  <div class="sticky bottom-0 overflow-hidden bg-sand">
+    <div class="bg-grid pointer-events-none absolute inset-0" aria-hidden="true"></div>
+    <div class="page relative mx-auto max-w-6xl pt-section">
+      <div class="grid gap-10 md:grid-cols-5">
+        <a class="inline-flex items-center gap-2.5 self-start text-ink" href={path("/")} aria-label={t("site.homeLabel", { name: site.name })}>
+          <BearMark class="h-6 w-auto" />
           <span class="text-body font-medium tracking-tight">{site.name}</span>
         </a>
 
-        <p class="mt-8 max-w-md text-heading leading-snug font-medium tracking-display text-ink md:mt-10">
-          {lead}
-        </p>
-        {tail.length > 0 && (
-          <p class="mt-2 max-w-md text-heading leading-snug font-medium tracking-display text-muted">
-            {tail.join(" ")}
-          </p>
-        )}
-
-        <UButton
-          color="neutral"
-          variant="outline"
-          size="lg"
-          class="mt-8"
-          label={t("nav.getOrso")}
-          trailing-icon="i-hugeicons-arrow-up-right-01"
-          to={path(site.cta.href)}
-          rel={/^https?:\/\//.test(site.cta.href) ? "noopener noreferrer" : undefined}
-        />
+        <nav class="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4 md:col-span-4" aria-label={t("footer.label")}>
+          {groups.map((group) => (
+            <div>
+              <p class="text-label text-muted">{group.label}</p>
+              <ul class="mt-4 -ml-2.5 space-y-1 text-small">
+                {group.links.map((link) => (
+                  <li>
+                    <UButton
+                      color="neutral"
+                      variant="ghost"
+                      class="text-ink"
+                      label={link.label}
+                      to={path(link.href)}
+                      rel={external(link.href) ? "noopener noreferrer" : undefined}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </nav>
       </div>
-
-      <nav class="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4 md:col-span-7" aria-label={t("footer.label")}>
-        {groups.map((group) => (
-          <div>
-            <p class="text-small font-medium text-ink">{group.label}</p>
-            <ul class="mt-4 -ml-2.5 space-y-1 text-small text-muted">
-              {group.links.map((link) => (
-                <li>
-                  <UButton
-                    color="neutral"
-                    variant="ghost"
-                    class="text-muted"
-                    label={link.label}
-                    to={path(link.href)}
-                    rel={external(link.href) ? "noopener noreferrer" : undefined}
-                  />
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </nav>
     </div>
+    <p class="pointer-events-none relative mx-auto mt-12 max-w-6xl text-center font-medium text-watermark tracking-display text-mist select-none" aria-hidden="true">{watermark}</p>
   </div>
 </footer>

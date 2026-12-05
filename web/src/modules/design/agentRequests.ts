@@ -1,5 +1,5 @@
 import { toast } from "@/lib/toast";
-import { useAgentOutboxStore } from "@/modules/chat/outbox";
+import { useAgentOutboxStore } from "@/modules/chat";
 
 /** The site's `@theme` follows DESIGN.md through the agent, not through the daemon. */
 export function askAgentToApplyDesign() {

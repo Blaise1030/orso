@@ -42,9 +42,22 @@ runtimes/
   cursor/<version>/bin/cursor-agent
   acp/claude/…                  # pinned adapter + node_modules
   acp/codex/…
+  acp-registry/                 # ACP Registry installs (Settings → Add assistant)
+    index-cache.json            # cached registry index (≤24h; unit tests never hit the CDN)
+    <id>/<version>/orso-install.json
   .downloads/                   # resumable partial downloads
   .staging-… / .replaced-…      # transient, swept by age
 ```
+
+### ACP Registry (user-added)
+
+Settings → Assistants → **Add assistant** can install agents from the official
+ACP Registry (`cdn.agentclientprotocol.com/.../registry.json`) or register a
+local ACP argv. Registry adds require a license ack when the entry has
+`license_url`, pin npx package versions (never `@latest`), and write metadata
+into `~/.config/orso/agents.json` (`source: "registry"` or `"local"`). Built-in
+managed assistants are unchanged. See
+`docs/superpowers/specs/2026-11-28-acp-multi-agent-settings-design.md`.
 
 Every completed install has `orso-install.json` beside its files, naming the
 version, target, source URL and a SHA-256 for every installed file. The runtime

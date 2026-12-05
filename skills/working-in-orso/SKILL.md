@@ -74,6 +74,21 @@ Do **not** run `npm run build` / `astro build` after ordinary edits — preview 
 
 **Cursor** has no turn-end hook: before saying done, still run `refresh-content` then `refresh-preview`. Other agents also get a refresh when the turn ends; calling ctl yourself is still fine.
 
+## New pages
+
+The app's **New page** button (the + at the end of the preview toolbar) opens a new chat with "I want to create a page". Treat it as the start of a short interview, not a build order.
+
+1. **On the live site?** Ask them to create a change first (propose a title, e.g. "Add pricing page"). Don't edit until they have.
+2. **Check the address** once you have one (from the interview below). Look for a route that already serves it: `src/pages/**` (including `[slug]` routes) and content collections with a `preview` URL in `orso.yml`. If it's taken, say so and suggest another.
+3. **Interview — one message, at most four short questions**, only what they haven't already told you:
+   - What is the page for, who is it for, and what should they do next (the main call to action)? Suggest an address from the answer.
+   - Which sections, in order? Offer the ones the site already has (look in `src/components`), e.g. hero, features, FAQ, pricing table.
+   - Should it appear in the navigation or footer?
+   - Is there copy or images to use, or should you draft them?
+4. **Outline, then wait.** Reply with a short outline (sections and one line each) and wait for their OK.
+5. **Build it the site's way.** Reuse the site's layout and section components; follow `DESIGN.md` and `AGENTS.md`. Keep wording in content files or the site's translation strings, the same way existing pages do, so it can be edited in the app later. Add the navigation link if they asked.
+6. **Hand over.** Run `refresh-content` and `refresh-preview`, then tell them the address to open in the preview. Don't publish.
+
 ## After a greenlight
 
 Edits after a greenlight void it. Tell them it needs a **new greenlight** before publish.

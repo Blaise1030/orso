@@ -13,7 +13,7 @@ vi.mock("@/lib/toast", () => ({ toast: { info: vi.fn(), success: vi.fn(), warnin
 
 import GetLatestButton from "./GetLatestButton.vue";
 import { useChangesStore } from "./store";
-import { useAgentOutboxStore } from "@/modules/chat/outbox";
+import { useAgentOutboxStore } from "@/modules/chat";
 
 function mountButton() {
   const updateChanges = vi.fn();

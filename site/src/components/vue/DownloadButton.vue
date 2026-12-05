@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, ref } from "vue";
 import type { DropdownMenuItem } from "@nuxt/ui";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UDropdownMenu from "@nuxt/ui/components/DropdownMenu.vue";
@@ -12,31 +12,29 @@ const { repo, coffeeUrl, downloads } = site.release;
 /** The button's copy, from `download` in src/i18n/messages (`{platform}` is filled in here). */
 export type DownloadLabels = {
   button: string;
+  short: string;
   otherPlatform: string;
   allReleases: string;
   thanksTitle: string;
   thanksDescription: string;
   macSteps: string;
   macCost: string;
-  otherNote: string;
   coffee: string;
   later: string;
 };
-const props = defineProps<{ labels: DownloadLabels }>();
+const props = withDefaults(defineProps<{ labels: DownloadLabels; /** Shorter control for tight chrome (header). */ compact?: boolean }>(), {
+  compact: false,
+});
 type Download = (typeof downloads)[number];
 
 /** `releases/latest/download` redirects to the newest release's asset, so no version is in the URL. */
 const assetUrl = (d: { target: string; ext: string }) => `${repo}/releases/latest/download/orso-${d.target}.${d.ext}`;
 
-/** Picks the build for the visitor's OS after hydration; macOS Apple Silicon is the server-rendered default. */
-function detectDownload(): Download {
-  const ua = navigator.userAgent.toLowerCase();
-  if (ua.includes("linux") && !ua.includes("android")) return downloads.find((d) => d.os === "linux") ?? downloads[0];
-  return downloads[0];
-}
-
+/** Orso is a Mac app: Apple Silicon is the default, and Intel is in the menu. */
 const primary = ref<Download>(downloads[0]);
-onMounted(() => (primary.value = detectDownload()));
+
+const size = computed(() => (props.compact ? "sm" : "lg"));
+const fullLabel = computed(() => props.labels.button.replace("{platform}", primary.value.label));
 
 /** The link still downloads the file; the thank-you popup opens alongside it. */
 const downloaded = ref<Download | null>(null);
@@ -60,19 +58,25 @@ const items = computed<DropdownMenuItem[][]>(() => [
 </script>
 
 <template>
-  <UFieldGroup>
+  <UFieldGroup class="min-w-0">
     <UButton
-      size="lg"
+      :size="size"
       icon="i-hugeicons-download-04"
-      :label="props.labels.button.replace('{platform}', primary.label)"
       :to="assetUrl(primary)"
       target="_self"
       rel="noopener noreferrer"
+      class="min-w-0"
       @click="downloaded = primary"
-    />
+    >
+      <template v-if="compact">
+        <span class="sm:hidden">{{ props.labels.short }}</span>
+        <span class="hidden sm:inline">{{ fullLabel }}</span>
+      </template>
+      <template v-else>{{ fullLabel }}</template>
+    </UButton>
     <UDropdownMenu :items="items" :content="{ align: 'end' }" :ui="{ content: 'w-64' }">
       <UButton
-        size="lg"
+        :size="size"
         icon="i-hugeicons-arrow-down-01"
         :aria-label="props.labels.otherPlatform"
         class="border-l border-on-accent/20"
@@ -94,14 +98,11 @@ const items = computed<DropdownMenuItem[][]>(() => [
   >
     <template #body>
       <div class="space-y-3 text-small text-muted">
-        <template v-if="downloaded?.os === 'mac'">
-          <p>{{ props.labels.macSteps }}</p>
-          <code class="block overflow-x-auto rounded-md border border-line bg-surface px-3 py-2 whitespace-nowrap text-ink">
-            xattr -dr com.apple.quarantine /Applications/orso.app
-          </code>
-          <p>{{ props.labels.macCost }}</p>
-        </template>
-        <p v-else>{{ props.labels.otherNote }}</p>
+        <p>{{ props.labels.macSteps }}</p>
+        <code class="block overflow-x-auto rounded-md border border-line bg-surface px-3 py-2 whitespace-nowrap text-ink">
+          xattr -dr com.apple.quarantine /Applications/orso.app
+        </code>
+        <p>{{ props.labels.macCost }}</p>
       </div>
     </template>
     <template #footer="{ close }">

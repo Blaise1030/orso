@@ -1,5 +1,121 @@
 # Changelog
 
+## v0.1.20
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.19...v0.1.20)
+
+### Features
+
+- **chat:** Batch durable writes and share SSE fanout ([da87ef69](https://github.com/Blaise1030/CMS/commit/da87ef69))
+- **web:** World-class chat render path and stream resume ([4449931b](https://github.com/Blaise1030/CMS/commit/4449931b))
+- **providers:** Merge agents.json metadata onto built-in defaults ([4016df89](https://github.com/Blaise1030/CMS/commit/4016df89))
+- **runtime:** Cache and install ACP Registry agents ([ca8d88b3](https://github.com/Blaise1030/CMS/commit/ca8d88b3))
+- **setup:** APIs to add local and ACP Registry assistants ([a96f499c](https://github.com/Blaise1030/CMS/commit/a96f499c))
+- **web:** API client for ACP Registry and local assistants ([1c3db4b0](https://github.com/Blaise1030/CMS/commit/1c3db4b0))
+- **assistant:** Store actions for adding and removing user agents ([00d3cc1a](https://github.com/Blaise1030/CMS/commit/00d3cc1a))
+- **settings:** Add assistant dialog for local and registry agents ([11d642a0](https://github.com/Blaise1030/CMS/commit/11d642a0))
+- **chat:** List user-added ACP assistants in the provider picker ([609e393c](https://github.com/Blaise1030/CMS/commit/609e393c))
+- **settings:** Parse orso.json content collections ([4c914387](https://github.com/Blaise1030/CMS/commit/4c914387))
+- **content:** Build catalog from orso.json content ([0d327f67](https://github.com/Blaise1030/CMS/commit/0d327f67))
+- **content:** Project list values and support yaml entries ([a81ab85e](https://github.com/Blaise1030/CMS/commit/a81ab85e))
+- **content:** Save orso.json collections without preview endpoint ([899b6258](https://github.com/Blaise1030/CMS/commit/899b6258))
+- **content:** View-aware entry list helpers ([8844e29a](https://github.com/Blaise1030/CMS/commit/8844e29a))
+- **content:** Configurable entry list table from view ([36358eb7](https://github.com/Blaise1030/CMS/commit/36358eb7))
+- **init:** Seed orso.json content catalog example ([23856ece](https://github.com/Blaise1030/CMS/commit/23856ece))
+- **settings:** Parse content tree and components in orso.json ([39e2d103](https://github.com/Blaise1030/CMS/commit/39e2d103))
+- **content:** Resolve orso.json components into field descriptors ([922d216e](https://github.com/Blaise1030/CMS/commit/922d216e))
+- **content:** Catalog nav tree and file singletons ([ac24492c](https://github.com/Blaise1030/CMS/commit/ac24492c))
+- **settings:** Round-trip content and components in settings draft ([09f44e1f](https://github.com/Blaise1030/CMS/commit/09f44e1f))
+- **content-schema:** Pure tree and field model helpers ([ddbb593c](https://github.com/Blaise1030/CMS/commit/ddbb593c))
+- **settings:** Mount content schema builder for orso.json ([0e62e93c](https://github.com/Blaise1030/CMS/commit/0e62e93c))
+- **content:** Nested nav for groups and file singletons ([1acdd4f0](https://github.com/Blaise1030/CMS/commit/1acdd4f0))
+- **settings:** Add JSON Schema for orso.json ([598c7b58](https://github.com/Blaise1030/CMS/commit/598c7b58))
+- **web:** Move project rail into top bar to save horizontal space ([f3d51202](https://github.com/Blaise1030/CMS/commit/f3d51202))
+- **content:** Show entry page preview beside the editor ([679d0dba](https://github.com/Blaise1030/CMS/commit/679d0dba))
+- **content:** Resolve preview paths from orso.json templates ([a6a0743a](https://github.com/Blaise1030/CMS/commit/a6a0743a))
+- **content:** Configure filename, preview, and document shape in orso.json ([5a3d0e40](https://github.com/Blaise1030/CMS/commit/5a3d0e40))
+- **changes:** Live-site callout above every editing page ([76b6d043](https://github.com/Blaise1030/CMS/commit/76b6d043))
+- **ui:** Schema-driven settings form, floating assistant button, Review ([ Build switch](https://github.com/Blaise1030/CMS/commit/ Build switch))
+- **ui:** GitHub-style review inbox, coach-mark tour, translucent macOS window ([9a03df67](https://github.com/Blaise1030/CMS/commit/9a03df67))
+- **site:** Landing shot helper with stand-ins ([d3b1b75a](https://github.com/Blaise1030/CMS/commit/d3b1b75a))
+- **site:** Hero speaks to the developer handing off the site ([bf37f6e1](https://github.com/Blaise1030/CMS/commit/bf37f6e1))
+- **site:** One-task story section ([a2f74365](https://github.com/Blaise1030/CMS/commit/a2f74365))
+- **site:** Why the repo makes a better CMS ([34e1ebc0](https://github.com/Blaise1030/CMS/commit/34e1ebc0))
+- **site:** What you keep grid ([e96918b4](https://github.com/Blaise1030/CMS/commit/e96918b4))
+- **site:** Setup in three steps ([00fc6e31](https://github.com/Blaise1030/CMS/commit/00fc6e31))
+- **site:** Trim FAQ and sharpen the closing CTA ([633d28e0](https://github.com/Blaise1030/CMS/commit/633d28e0))
+- **site:** New landing page order and remove old sections ([2a5b8b2b](https://github.com/Blaise1030/CMS/commit/2a5b8b2b))
+- **ui:** Chat-style review conversation and a Reviews mode label ([75d3f38e](https://github.com/Blaise1030/CMS/commit/75d3f38e))
+- **desktop:** Solid window background instead of the translucent one ([2ff2a82e](https://github.com/Blaise1030/CMS/commit/2ff2a82e))
+
+### Performance
+
+- **chat:** Lighten model picker and fix favorite star icons ([4cbd3a55](https://github.com/Blaise1030/CMS/commit/4cbd3a55))
+
+### Fixes
+
+- **e2e:** Init orso.json after creating template projects ([943b55cd](https://github.com/Blaise1030/CMS/commit/943b55cd))
+- **chat:** Restore providers tests and keep custom preferred picks ([c39c9a8d](https://github.com/Blaise1030/CMS/commit/c39c9a8d))
+- **setup:** Mark local/registry agents chat-ready without managed runtimes ([68ee07e9](https://github.com/Blaise1030/CMS/commit/68ee07e9))
+- **content:** Harden orso.json catalog validation ([7bccf55d](https://github.com/Blaise1030/CMS/commit/7bccf55d))
+- **content:** Validate component refs and recursive nav ([31cfc06c](https://github.com/Blaise1030/CMS/commit/31cfc06c))
+- **content:** Centre row-menu icons, normal-case table headers, sidebar toggle by filter ([660a0c54](https://github.com/Blaise1030/CMS/commit/660a0c54))
+- Keep main's model picker favorites after the merge ([fe7e897d](https://github.com/Blaise1030/CMS/commit/fe7e897d))
+- **ci:** Get fmt, clippy and the test suites green ([fe538705](https://github.com/Blaise1030/CMS/commit/fe538705))
+- **e2e:** Start previews in fixtures and follow the header task controls ([f8582833](https://github.com/Blaise1030/CMS/commit/f8582833))
+- **changes:** Bring back the branch-protection hint; e2e follows the header ([73c79c9f](https://github.com/Blaise1030/CMS/commit/73c79c9f))
+- **site:** Offer the Mac app only and talk about tasks on the landing page ([28963bc6](https://github.com/Blaise1030/CMS/commit/28963bc6))
+- **site:** Keep the setup help link valid without help articles ([a6a71b49](https://github.com/Blaise1030/CMS/commit/a6a71b49))
+- **site:** Final review fixes for tests, copy and markup ([18055e2c](https://github.com/Blaise1030/CMS/commit/18055e2c))
+- **ui:** Keep the task picker from sliding under the rail tabs ([934bc50e](https://github.com/Blaise1030/CMS/commit/934bc50e))
+- **changes:** Write a sync's closing line before announcing it ended ([45185015](https://github.com/Blaise1030/CMS/commit/45185015))
+
+## v0.1.19
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.16...v0.1.19)
+
+### Features
+
+- Ask-first project setup, assistant auth, and content toolkit help ([d03ac2b](https://github.com/Blaise1030/CMS/commit/d03ac2b))
+
+### Fixes
+
+- **assistant:** Drop unused provider binding that broke the release build ([415f60c](https://github.com/Blaise1030/CMS/commit/415f60c))
+- **init:** Vendor VibeSDK frontend-design skills for release embeds ([5f1dbda](https://github.com/Blaise1030/CMS/commit/5f1dbda))
+
+## v0.1.18
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.16...v0.1.18)
+
+### Features
+
+- Ask-first project setup, assistant auth, and content toolkit help ([d03ac2b](https://github.com/Blaise1030/CMS/commit/d03ac2b))
+
+### Fixes
+
+- **assistant:** Drop unused provider binding that broke the release build ([415f60c](https://github.com/Blaise1030/CMS/commit/415f60c))
+
+## v0.1.17
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.16...v0.1.17)
+
+### Features
+
+- Ask-first project setup, assistant auth, and content toolkit help ([d03ac2b](https://github.com/Blaise1030/CMS/commit/d03ac2b))
+
+## v0.1.16
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.15...v0.1.16)
+
+### Features
+
+- **setup:** Guided onboarding with a built-in terminal; delete a change ([224a92f](https://github.com/Blaise1030/CMS/commit/224a92f))
+
+### Fixes
+
+- **publish:** Only a change's own open combine blocks publishing it ([2b3082c](https://github.com/Blaise1030/CMS/commit/2b3082c))
+- **ci:** Format terminal module; merged cleanup now deletes the remote branch ([0b1da77](https://github.com/Blaise1030/CMS/commit/0b1da77))
+
 ## v0.1.15
 
 [compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.12...v0.1.15)

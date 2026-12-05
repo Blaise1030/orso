@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { onScopeDispose, ref } from "vue";
 import { useDaemon } from "@/core/daemon";
-import type { ChatSummary } from "@/core/types";
+import type { ChatSummary, UiChunk } from "@/core/types";
 import { readPref, writePref } from "@orso/utils";
 
 const activeKey = (projectId: string) => `orso.chat.active.${projectId}`;
@@ -23,6 +23,70 @@ export const useChatStore = defineStore("chat", () => {
   const queued = ref<Record<string, Record<string, QueuedPrompt[]>>>({});
   /** A stopped or failed queue stays paused while its panel is closed. */
   const queuePaused = ref<Record<string, Record<string, boolean>>>({});
+  /** Last-rendered chunk log per chat, for instant reopen (stale-while-revalidate). LRU, 8 chats. */
+  const transcriptCache = new Map<string, UiChunk[]>();
+  const transcriptCacheOrder: string[] = [];
+  const CACHE_MAX = 8;
+
+  function cacheTranscript(projectId: string, chatId: string, chunks: UiChunk[]) {
+    const key = chatKey(projectId, chatId);
+    transcriptCache.set(key, chunks.slice());
+    const at = transcriptCacheOrder.indexOf(key);
+    if (at >= 0) transcriptCacheOrder.splice(at, 1);
+    transcriptCacheOrder.push(key);
+    while (transcriptCacheOrder.length > CACHE_MAX) transcriptCache.delete(transcriptCacheOrder.shift()!);
+  }
+
+  function cachedChunks(projectId: string, chatId: string): UiChunk[] | null {
+    const key = chatKey(projectId, chatId);
+    const chunks = transcriptCache.get(key);
+    if (!chunks) return null;
+    const at = transcriptCacheOrder.indexOf(key);
+    if (at >= 0) { transcriptCacheOrder.splice(at, 1); transcriptCacheOrder.push(key); }
+    return chunks;
+  }
+
+  /** Composer text per chat, kept so switching chats never loses typing. */
+  const drafts = ref<Record<string, Record<string, string>>>({});
+  const draftTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  const draftPrefKey = (projectId: string, chatId: string) => `orso.chat.draft.${projectId}.${chatId}`;
+
+  function draft(projectId: string, chatId: string): string {
+    const held = drafts.value[projectId]?.[chatId];
+    if (held !== undefined) return held;
+    const saved = readPref(draftPrefKey(projectId, chatId)) ?? "";
+    if (saved) (drafts.value[projectId] ??= {})[chatId] = saved;
+    return saved;
+  }
+
+  function setDraft(projectId: string, chatId: string, text: string) {
+    (drafts.value[projectId] ??= {})[chatId] = text;
+    const key = chatKey(projectId, chatId);
+    const pending = draftTimers.get(key);
+    if (pending) clearTimeout(pending);
+    draftTimers.set(key, setTimeout(() => {
+      draftTimers.delete(key);
+      writePref(draftPrefKey(projectId, chatId), text || null);
+    }, 300));
+  }
+
+  function clearDraft(projectId: string, chatId: string) {
+    if (drafts.value[projectId]) delete drafts.value[projectId]![chatId];
+    const key = chatKey(projectId, chatId);
+    const pending = draftTimers.get(key);
+    if (pending) { clearTimeout(pending); draftTimers.delete(key); }
+    writePref(draftPrefKey(projectId, chatId), null);
+  }
+
+  /** Forget everything held for one chat: transcript cache, draft, and (in `remove`) its queue. */
+  function dropChatData(projectId: string, chatId: string) {
+    const key = chatKey(projectId, chatId);
+    transcriptCache.delete(key);
+    const at = transcriptCacheOrder.indexOf(key);
+    if (at >= 0) transcriptCacheOrder.splice(at, 1);
+    clearDraft(projectId, chatId);
+  }
+
   const backgroundSending = new Set<string>();
   /** Keep a just-posted turn running until its turn event, despite older list responses. */
   const pendingSend = new Set<string>();
@@ -143,6 +207,7 @@ export const useChatStore = defineStore("chat", () => {
   /** Delete a chat; the active one is replaced by a new chat. Throws when the daemon refuses. */
   async function remove(projectId: string, chatId: string) {
     await daemon.api.deleteChat(projectId, chatId);
+    dropChatData(projectId, chatId);
     if (queued.value[projectId]) delete queued.value[projectId][chatId];
     if (queuePaused.value[projectId]) delete queuePaused.value[projectId][chatId];
     if (runningChats.value[projectId]) delete runningChats.value[projectId][chatId];
@@ -208,5 +273,5 @@ export const useChatStore = defineStore("chat", () => {
   ];
   onScopeDispose(() => offs.forEach((off) => off()));
 
-  return { chats, running, queued, enqueue, removeQueued, prioritizeQueued, restoreQueued, moveQueued, isQueuePaused, setQueuePaused, runningChatIds, isChatRunning, setChatRunning, markChatSending, clearChatSending, activeChatId, setActive, setRunning, newChat, load, remove };
+  return { chats, running, queued, enqueue, removeQueued, prioritizeQueued, restoreQueued, moveQueued, isQueuePaused, setQueuePaused, runningChatIds, isChatRunning, setChatRunning, markChatSending, clearChatSending, activeChatId, setActive, setRunning, newChat, load, remove, cacheTranscript, cachedChunks, dropChatData, draft, setDraft, clearDraft };
 });
