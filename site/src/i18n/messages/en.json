@@ -81,26 +81,66 @@
       "comingSoon": "Coming soon"
     },
     "taskStory": {
-      "title": "From request to live page, without you writing a line.",
+      "title": "From request to live page, using the proven workflow developers rely on.",
       "steps": {
         "start": {
           "title": "Start a task",
-          "body": "The live site can't be edited directly. A writer clicks New task, gives it a title, and every save after that goes on its own branch.",
+          "body": "The live site can't be edited directly. Every change begins as a task.",
+          "points": {
+            "first": {
+              "title": "Name the change",
+              "body": "A writer clicks New task and gives it a title, such as “New post: Launch week”."
+            },
+            "second": {
+              "title": "Its own branch",
+              "body": "Every save after that goes on the task's own branch, so main stays exactly as it was."
+            }
+          },
           "shotAlt": "The Orso New task dialog with the title \"New post: Launch week\" typed in."
         },
         "edit": {
           "title": "Edit, or ask the agent",
-          "body": "Forms and rich text for posts and pages. For anything a form can't do, such as a new section or a layout change, they ask their own agent in plain English and watch the preview update.",
+          "body": "Forms for everyday edits, an agent for everything else.",
+          "points": {
+            "first": {
+              "title": "Forms and rich text",
+              "body": "Posts and pages open as forms with a rich-text editor, so writers change copy without touching code."
+            },
+            "second": {
+              "title": "Ask the agent",
+              "body": "For anything a form can't do, such as a new section or a layout change, they ask their own agent in plain English and watch the preview update."
+            }
+          },
           "shotAlt": "The Orso editor beside a live preview, with an agent chat asking for a new section on the \"Launch week\" post."
         },
         "review": {
           "title": "You review it",
-          "body": "The task lands in your Reviews inbox. Check the preview and What changed, then Approve or Send back with notes, the same as any pull request, because it is one.",
+          "body": "The task lands in your Reviews inbox.",
+          "points": {
+            "first": {
+              "title": "Check the preview",
+              "body": "See the page as it will look, and open What changed to see every edit."
+            },
+            "second": {
+              "title": "Approve or send back",
+              "body": "Approve it, or Send back with notes. It works like any pull request, because it is one."
+            }
+          },
           "shotAlt": "The Orso Reviews inbox showing the \"Launch week\" task with its preview, What changed, and Approve and Send back buttons."
         },
         "publish": {
           "title": "Publish",
-          "body": "Once it's approved, Publish merges to main and your existing deploy puts it live. Branch protection still applies.",
+          "body": "Once it's approved, going live is one click.",
+          "points": {
+            "first": {
+              "title": "Merge to main",
+              "body": "Publish merges the task's branch into main."
+            },
+            "second": {
+              "title": "Your deploy, your rules",
+              "body": "Your existing deploy puts it live, and branch protection still applies."
+            }
+          },
           "shotAlt": "The Orso Publish control for the approved \"Launch week\" task, ready to merge to main."
         }
       }
@@ -166,7 +206,9 @@
       "platforms": "For macOS 11 or later, on Apple Silicon and Intel."
     },
     "repoCms": {
+      "label": "Under the hood",
       "title": "GitHub is the CMS. Agents are the editors.",
+      "body": "Your site's content lives in your repo as Markdown and code. Any coding agent can edit it, and every change comes back as a pull request you review.",
       "points": {
         "git": {
           "title": "Agents already speak Git.",

@@ -18,17 +18,15 @@ const jsonLd = {
 };
 ---
 
-<section class="page pt-section" id="faq" aria-labelledby="faq-title">
-  <div class="max-w-measure">
-    <div class="flex flex-col gap-4">
-      <h2 id="faq-title" class="text-title tracking-display text-ink">{t("home.faq.title")}</h2>
-      <p class="text-muted">
-        {introBefore}<a class="link text-ink" href={path("/help/")}>{t("home.faq.introLink")}</a>{introAfter}
-      </p>
-    </div>
-    <div class="mt-10">
-      <FaqAccordion client:visible items={faqs} />
-    </div>
+<section class="frame-cell grid gap-px bg-line md:grid-cols-5" id="faq" aria-labelledby="faq-title">
+  <div class="flex flex-col gap-4 bg-surface px-6 py-16 md:col-span-2 md:px-10 md:py-20">
+    <h2 id="faq-title" class="text-title tracking-display text-ink">{t("home.faq.title")}</h2>
+    <p class="text-muted">
+      {introBefore}<a class="link text-ink" href={path("/help/")}>{t("home.faq.introLink")}</a>{introAfter}
+    </p>
+  </div>
+  <div class="min-w-0 bg-surface px-6 pb-16 md:col-span-3 md:px-10 md:py-20">
+    <FaqAccordion client:visible items={faqs} />
   </div>
   <script type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, "\\u003c")} />
 </section>

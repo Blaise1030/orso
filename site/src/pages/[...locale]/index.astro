@@ -15,8 +15,12 @@ const { t } = getI18n(Astro.url);
 ---
 
 <Base description={t("site.description")} jsonLd={[website(), organization()]}>
-  <div class="mx-auto w-full max-w-5xl">
+  <div class="mx-auto w-full max-w-6xl">
     <Hero />
+  </div>
+  <!-- Below the hero the page is one railed frame; each section is a row (see `frame` in global.css).
+       The footer's closing CTA continues the frame and closes it. -->
+  <div class="frame">
     <Logos />
     <TaskStory />
     <RepoCms />

@@ -89,6 +89,7 @@ spacing:
   section-wide: 7rem
   header: 3.25rem
   rise: 0.75rem
+  handle: 0.5rem
 ---
 
 ## Overview
@@ -137,11 +138,11 @@ The scale has six roles (`--text-*`): `label` 0.75rem/1.5, `small` 0.875rem/1.55
 
 ## Layout
 
-The home page is an **open canvas**: product-first, airy, Gui-inspired craft on Orso tokens. Landing sections sit in a centred `max-w-5xl` column (`mx-auto`) on `bg-surface` and separate with one `--spacing-section` gap each (`pt-section`), not stacked `py-section` pairs and not `max-w-7xl border-x` document frames. The `page` utility supplies gutters for copy and product panels. Blog, Help and legal share the same `page mx-auto max-w-5xl` column as home — no outer `border-x` desk frames; interiors use stacked hairline lists and a quiet help nav instead of bordered card grids.
+The home page is a **framed canvas**: product-first, on Orso tokens. The hero sits open in the centred `max-w-6xl` column; below it every section is a row of one railed frame (`frame`: `max-w-6xl` with hairline `border-x` from `md` up). Rows are `frame-cell`s: a hairline top rule plus a small square handle (`--spacing-handle`, `line-strong` outline on `surface`) where the rule meets each rail, like a selected frame on a design canvas. Rows carry their own padding (`px-6 py-16`, `md:px-10 md:py-20`) instead of `pt-section` gaps. Side-by-side cells inside a row use a `gap-px` grid on `bg-line`, so the splits are hairlines too. Centred statements sit in an `Arch` (`src/components/Arch.astro`): a half-circle on `surface-raised` that fills a 2:1 row from `md` up, with the text at its foot; below `md` the arch is dropped. The footer's closing CTA continues the frame and `frame-end` closes it. Blog, Help and legal keep the open `page mx-auto max-w-6xl` column — no rails; interiors use stacked hairline lists and a quiet help nav instead of bordered card grids.
 
-Home order: hero (left-aligned headline, lead, dual CTAs, one inset product shot) → logos (title, body, marks) → task story (four steps) → repo-as-CMS → what you keep → setup → FAQ → footer CTA. Sections use `pt-section` (`--spacing-section`, 4.5rem) so the gap between any two is one token; the Logos stack strip deliberately uses the smaller `pt-12 md:pt-16`; the hero may use `pt-section-wide` (7rem) for page top only; the footer adds `pb-section` for the page bottom.
+Home order: hero (left-aligned headline, lead, dual CTAs, one inset product shot) → logos (title, body, marks) → task story (centred title, then each of the four steps as its own block of three frame rows: number, title and one-line intro; the full-width shot; two explanation points side by side from `md` up; no scroll behaviour) → repo-as-CMS → what you keep → setup → FAQ → footer CTA. The hero uses `pt-section` (`md:pt-section-wide` at the page top); every other section is frame rows, so the rules, not gaps, separate them.
 
-The hero shows a single product capture (preview shot, with clip when available) filling the `max-w-5xl` column — Gui-style, not a multi-tab grid. No sand plate and no `shadow-raised` on the shot.
+The hero shows a single product capture (preview shot, with clip when available) spanning the full `max-w-6xl` column, edge to edge with the rails that start below it — not a multi-tab grid. No sand plate and no `shadow-raised` on the shot.
 
 ## Elevation & Depth
 
@@ -149,12 +150,12 @@ Depth comes from tone (surface, sand, night), 1px hairlines, and a black-tinted 
 
 ## Art
 
-The home page does **not** use painting stages or raised shadows on product plates. Product shots sit in the `max-w-5xl` column: the hero fills that width; TaskStory step shots sit in half-width columns (`32rem` sizes), alternating sides; the RepoCms diff shot runs wide at the full column. Public-domain Renaissance landscapes remain available for future non-home surfaces — files, sources and licences in `public/paintings/CREDITS.md`; ids in `src/lib/paintings.ts` via `Painting.astro`. When a painting is used, crop to fill, add a flat `bg-night` scrim (20–30%), and never use it for meaning.
+The home page does **not** use painting stages or raised shadows on product plates. Product shots sit in the `max-w-6xl` column: the hero fills that width; TaskStory step shots sit in half-width columns (`32rem` sizes), alternating sides; the RepoCms diff shot runs wide in its own frame row. Public-domain Renaissance landscapes remain available for future non-home surfaces — files, sources and licences in `public/paintings/CREDITS.md`; ids in `src/lib/paintings.ts` via `Painting.astro`. When a painting is used, crop to fill, add a flat `bg-night` scrim (20–30%), and never use it for meaning.
 
 
 ## Shapes
 
-Buttons use `--radius-md` (0.5rem) and are compact, never pills. Product panels, carousel cards and the tab frame use `--radius-md`; large bands and the three feature cards are square-edged frames. `full` is reserved for status pills, tags, avatars, carousel arrows and the blog category filters.
+Buttons use `--radius-md` (0.5rem) and are compact, never pills. Product panels, carousel cards and the tab frame use `--radius-md`; large bands and the three feature cards are square-edged frames. `full` is reserved for status pills, tags, avatars, carousel arrows, the blog category filters and the top of the `Arch` half-circle.
 
 ## Motion
 
@@ -167,22 +168,24 @@ Buttons use `--radius-md` (0.5rem) and are compact, never pills. Product panels,
 | `--ease-settle` | cubic-bezier(0.16, 1, 0.3, 1) | The hero sequence |
 | `--motion-stagger` | 45ms | Delay between hero words |
 | `--spacing-rise` | 0.75rem | Entrance travel |
+| `--spacing-handle` | 0.5rem | Side of the square handles on frame rules |
+| `--spacing-grid` | 2.5rem | Cell size of the `bg-grid` hairline grid behind the footer band |
 
-There is one orchestrated page-load moment: the hero headline arrives word by word with a short blur, followed by the lead, actions and product panel. Nothing fades in on scroll. Motion after load answers an action (a tab click, an FAQ opening, a page change). Under `prefers-reduced-motion: reduce` every animation, transition, view transition and smooth scroll is switched off.
+There is one orchestrated page-load moment: the hero headline arrives word by word with a short blur, followed by the lead, actions and product panel. Nothing fades in on scroll. Motion after load answers an action (a tab click, an FAQ opening, a page change), or follows the reader's scroll position in the task story's pinned shot; that is a scroll-linked swap, not a reveal. Under `prefers-reduced-motion: reduce` every animation, transition, view transition and smooth scroll is switched off.
 
 ## Components
 
 - **Header**: wordmark plus name, language menu, and the segmented download control — no nav links, no bottom border. Background is a `from-surface` → transparent vertical fade (not frosted glass) so page content softens under the sticky bar. Omitted on the landing page; Blog, Help and other interiors keep it. Full nav and download also remain in the footer.
 - **Hero**: ASCII bear mascot, then left-aligned display headline, lead, dual CTAs, then one inset product shot.
-- **Logos**: section title, short body, then two labeled rows — Stack (Astro, Markdown, GitHub, plus a stacked Next/Nuxt/Remix/Svelte cluster with a Coming soon badge) and Agents (Claude, Cursor, Codex icon+caption, OpenCode). Marks sit at `h-8`; no bordered cells on the lockups.
+- **Logos**: one centred frame row — section title, short body, then two rows — Stack (Astro, Markdown, GitHub, plus a stacked Next/Nuxt/Remix/Svelte cluster with a Coming soon badge) and Agents (Claude, Cursor, Codex icon+caption, OpenCode). Marks sit at `h-8`; no bordered cells on the lockups.
 - **TaskStory** (`#how-it-works`): a numbered list of four task steps (start, edit, review, publish). Each step is a text column (step number, `text-heading` title, body) beside an app shot figure; the shot alternates sides on desktop.
-- **RepoCms**: title, three icon points (git, diff, agents) in open columns, then one wide changes-diff shot.
-- **Keep**: title and a square-edged hairline grid (`gap-px` on `bg-line`) of icon, title and body cells — one column on mobile, two at `sm`, three at `lg`.
-- **Setup**: three numbered steps (download with the download button, open, skill) in open columns, then a requirements line linking to the compatibility Help article.
-- **FAQ**: stacked title, intro and hairline accordion inside `max-w-measure`, with FAQPage JSON-LD.
+- **RepoCms**: the title in an `Arch`, then the changes-diff shot in its own row, then three icon points (git, diff, agents) as hairline-split cells.
+- **Keep**: a title row, then a square-edged hairline grid (`gap-px` on `bg-line`) of icon, title and body cells — one column on mobile, two at `sm`, three at `lg`.
+- **Setup**: a title row, three numbered steps (download with the download button, open, skill) as hairline-split cells, then a requirements row linking to the compatibility Help article.
+- **FAQ**: one row split 2:3 — title and intro on the left, hairline accordion on the right (stacked below `md`) — with FAQPage JSON-LD.
 - **Blog**: one featured post with cover (or proof-sheet artwork) on the left and date · category, headline and excerpt on the right (stacked on small screens) — above a "Recent posts" bar with rounded category filters and a client-side search. Other posts are stacked hairline list rows (date, category, title, excerpt) — no bordered grid cells. A post is a single `max-w-measure` column: back link, meta, title, lead, cover or proof-sheet artwork, inline TOC when needed, then prose. Keep-reading below uses the same list rows.
-- **Help**: `HelpShell` — sticky left nav (search + collapsible categories) beside a `max-w-measure` article column inside `max-w-5xl`. Articles put "On this page" in a collapsible under the lead (same as blog posts). Overview and category pages use stacked hairline lists, not card grids. Prev/next at the foot of an article are plain text links.
-- **Footer**: centred `max-w-5xl` column with no outer border frame. Wordmark, then stacked closing CTA (`#cta` / `#get-orso`: title, body, download + GitHub, platforms), then a four-column link grid (Product, Resources, More, Legal).
+- **Help**: `HelpShell` — sticky left nav (search + collapsible categories) beside a `max-w-measure` article column inside `max-w-6xl`. Articles put "On this page" in a collapsible under the lead (same as blog posts). Overview and category pages use stacked hairline lists, not card grids. Prev/next at the foot of an article are plain text links.
+- **Footer**: two parts. First the closing CTA (`#cta` / `#get-orso`: title, body, download + GitHub, platforms) centred in an `Arch` inside a railed frame; this block is the page's bottom edge, `rounded-b-xl` with `shadow-soft`, lifted over what follows. Then a `bg-sand` band with a `bg-grid` layer behind it (hairline `line` squares that fade out toward the edges, like a design canvas), `sticky bottom-0` so the page slides off it as you reach the end: wordmark on the left, a four-column link grid (Product, Resources, More, Legal) with uppercase `text-label` group names, and a huge `text-watermark` "Orso" in `text-mist` at the foot. On every page, not just home.
 
 ## Do's and Don'ts
 

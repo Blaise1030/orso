@@ -1,10 +1,9 @@
 ---
-title: Create your first site
-description: Start a new site from the built-in Astro template.
-category: new-site
+title: "Create your first site"
+description: "Start a new site from the built-in Astro template."
+category: "new-site"
 order: 1
 ---
-
 The quickest way to start is the built-in marketing template. It comes with a home page, a blog, a help centre and a deploy workflow, all set up for orso.
 
 ## Create the project
@@ -25,4 +24,5 @@ orso creates the repo on GitHub, installs the site's dependencies and starts the
 ## Next steps
 
 - [Edit your first page](/help/edit-your-first-page/) to make a change.
+
 - [Publish your site to Cloudflare](/help/publish-to-cloudflare/) so it goes live.

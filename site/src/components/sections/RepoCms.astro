@@ -1,5 +1,6 @@
 ---
 import UIcon from "@nuxt/ui/components/Icon.vue";
+import Arch from "../Arch.astro";
 import AppShot from "../vue/AppShot.vue";
 import { getI18n } from "../../i18n";
 import { landingShot } from "../../lib/landingShots";
@@ -14,24 +15,26 @@ const points = [
 const shot = await landingShot("changes-diff");
 ---
 
-<section class="pt-section" id="repo-cms" aria-labelledby="repo-cms-title">
-  <div class="page">
-    <h2 id="repo-cms-title" class="w-full text-title tracking-display text-ink md:max-w-3/4">
+<section id="repo-cms" aria-labelledby="repo-cms-title">
+  <Arch align="center">
+    <p class="font-mono text-label text-muted">{t("home.repoCms.label")}</p>
+    <h2 id="repo-cms-title" class="mt-4 text-title tracking-display text-ink">
       {t("home.repoCms.title")}
     </h2>
+    <p class="mt-4 text-body text-muted">{t("home.repoCms.body")}</p>
+  </Arch>
 
-    <ul class="mt-10 grid list-none gap-8 p-0 md:mt-12 md:grid-cols-3">
-      {points.map((point) => (
-        <li class="min-w-0">
-          <UIcon name={point.icon} class="size-6 text-ink" aria-hidden="true" />
-          <h3 class="mt-4 text-body font-medium text-ink">{t(`home.repoCms.points.${point.key}.title`)}</h3>
-          <p class="mt-2 text-small text-muted">{t(`home.repoCms.points.${point.key}.body`)}</p>
-        </li>
-      ))}
-    </ul>
+  <figure class="frame-cell m-0 min-w-0 px-6 py-8 md:px-8">
+    <AppShot shot={shot} alt={t("home.repoCms.shotAlt")} sizes="(min-width: 72rem) 68rem, 100vw" />
+  </figure>
 
-    <figure class="m-0 mt-12 min-w-0">
-      <AppShot shot={shot} alt={t("home.repoCms.shotAlt")} sizes="(min-width: 64rem) 64rem, 100vw" />
-    </figure>
-  </div>
+  <ul class="frame-cell m-0 grid list-none gap-px bg-line p-0 md:grid-cols-3">
+    {points.map((point) => (
+      <li class="min-w-0 bg-surface px-6 py-10 md:px-10">
+        <UIcon name={point.icon} class="size-6 text-ink" aria-hidden="true" />
+        <h3 class="mt-4 text-body font-medium text-ink">{t(`home.repoCms.points.${point.key}.title`)}</h3>
+        <p class="mt-2 text-small text-muted">{t(`home.repoCms.points.${point.key}.body`)}</p>
+      </li>
+    ))}
+  </ul>
 </section>
