@@ -43,7 +43,7 @@ export type orsoEnv = {
   stop: () => Promise<void>;
 };
 
-function repoRoot(): string {
+export function repoRoot(): string {
   return path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 }
 
