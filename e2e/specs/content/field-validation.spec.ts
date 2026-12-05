@@ -7,9 +7,6 @@ import type { Page } from "@playwright/test";
 import { api, startChange } from "../../fixtures/daemon";
 import { expect, test } from "../../fixtures/orso";
 
-// Template scaffolding and the Astro dev server are slow here.
-test.describe.configure({ timeout: 900_000 });
-
 function git(cwd: string, args: string[]): string {
   return execFileSync(
     "git",

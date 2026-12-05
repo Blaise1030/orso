@@ -16,9 +16,6 @@ const SAMPLE_PATH = `src/content/posts/${SAMPLE}.md`;
 const COVER_ALT = "Cover for the launch";
 const BODY_ALT = "Team at the spring launch";
 
-// Template scaffolding, the Astro dev server, and its first route builds are slow here.
-test.describe.configure({ timeout: 900_000 });
-
 function git(cwd: string, args: string[]): string {
   return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 }
