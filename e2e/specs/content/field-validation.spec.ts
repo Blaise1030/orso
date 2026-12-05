@@ -134,9 +134,6 @@ test("hidden: with contentMerge false a hidden field survives a save", async ({ 
   expect(saved).not.toContain("stray");
 });
 
-// Template scaffolding and the Astro dev server are slow here.
-test.describe.configure({ timeout: 900_000 });
-
 const collectionRow = (page: Page, name: string) => page.locator(`[data-collection-name="${name}"]`);
 const entryRow = (page: Page, id: string) => page.locator(`[data-entry-id="${id}"]`);
 
