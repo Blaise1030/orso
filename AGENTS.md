@@ -38,6 +38,7 @@ What must pass before a PR: [docs/conventions/verification.md](docs/conventions/
 - Verification: [docs/conventions/verification.md](docs/conventions/verification.md). Run before opening a PR.
 - Testing: [docs/conventions/testing.md](docs/conventions/testing.md). Read before writing or changing tests.
 - Architecture: [docs/conventions/architecture.md](docs/conventions/architecture.md). Read before adding a file or module.
+- AI SDLC: [docs/conventions/ai-sdlc.md](docs/conventions/ai-sdlc.md). Steps and human gates from spec to release; read before starting feature work.
 - Ownership: [docs/conventions/ownership.md](docs/conventions/ownership.md). Which team owns each part of the product, and the shared seams Platform reviews.
 
 ## Claude Code
