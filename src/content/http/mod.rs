@@ -21,6 +21,9 @@ pub struct ContentQuery {
     pub(crate) project: String,
     pub(crate) collection: Option<String>,
     pub(crate) id: Option<String>,
+    /// A translated entry's language; the default when omitted.
+    #[serde(default)]
+    pub(crate) locale: Option<String>,
 }
 pub async fn collections(
     State(state): State<AppState>,
@@ -63,7 +66,9 @@ pub async fn entry(
         .collection
         .ok_or_else(|| ApiError::badreq("collection is required"))?;
     let id = q.id.ok_or_else(|| ApiError::badreq("id is required"))?;
-    Ok(Json(catalog::read_entry(&root, &name, &id).await?))
+    Ok(Json(
+        catalog::read_entry_in(&root, &name, &id, q.locale.as_deref()).await?,
+    ))
 }
 
 #[derive(Deserialize)]
@@ -89,6 +94,8 @@ struct UpdateBody {
     id: String,
     branch: String,
     hash: String,
+    #[serde(default)]
+    locale: Option<String>,
     fields: Map<String, Value>,
     #[serde(default)]
     items: Option<Vec<Value>>,
@@ -210,6 +217,7 @@ pub async fn create(
         body: b.body,
         unset: b.unset,
         images,
+        locale: None,
     };
     Ok(Json(mutation::save_entry(&state, request).await?))
 }
@@ -237,8 +245,34 @@ pub async fn update(
         body: b.body,
         unset: b.unset,
         images,
+        locale: b.locale,
     };
     Ok(Json(mutation::save_entry(&state, request).await?))
+}
+
+#[derive(Deserialize)]
+struct TranslationBody {
+    project: String,
+    collection: String,
+    id: String,
+    locale: String,
+    branch: String,
+}
+/// `POST /api/content/entry/translation` copies an entry's default-language file to a missing
+/// language on the active change.
+pub async fn create_translation(
+    State(state): State<AppState>,
+    body: Bytes,
+) -> Result<Json<catalog::ContentEntry>, ApiError> {
+    let b: TranslationBody = parse(&body, "project, collection, id, locale, branch")?;
+    let request = mutation::CreateTranslation {
+        project: b.project,
+        collection: b.collection,
+        id: b.id,
+        locale: b.locale,
+        branch: b.branch,
+    };
+    Ok(Json(mutation::create_translation(&state, request).await?))
 }
 
 #[derive(Deserialize)]

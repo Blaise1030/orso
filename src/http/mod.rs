@@ -53,6 +53,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/content/entries", get(content::entries))
         .route("/api/content/entry/rename", post(content::rename))
         .route("/api/content/entry/impact", post(content::impact))
+        .route(
+            "/api/content/entry/translation",
+            post(content::create_translation),
+        )
         .route("/api/design", get(design::get).put(design::put))
         .route("/api/settings", get(settings::get).put(settings::put))
         .route("/api/content/history", get(history::list))

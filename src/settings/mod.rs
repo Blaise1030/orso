@@ -214,6 +214,9 @@ pub struct ContentNode {
     pub list: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub operations: Option<ContentOperations>,
+    /// Translations: `{scheme: files, path: {...}}` (see `crate::content::i18n`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub i18n: Option<Value>,
 }
 
 /// Per-entry create / rename / delete switches. Missing keys use the type's default.
@@ -262,6 +265,9 @@ pub struct ProjectSettings {
     /// When true, saves keep keys the schema does not define. Omitted means true.
     #[serde(default = "content_merge_default")]
     pub content_merge: bool,
+    /// Root `i18n`: the project's languages, which translated collections inherit.
+    #[serde(skip)]
+    pub i18n: Option<crate::content::i18n::RootI18n>,
 }
 
 fn content_merge_default() -> bool {
@@ -280,6 +286,7 @@ impl ProjectSettings {
             content: Vec::new(),
             components: Map::new(),
             content_merge: content_merge_default(),
+            i18n: None,
         }
     }
 
@@ -461,6 +468,7 @@ pub fn validate(project: &Path, raw: &Map<String, Value>) -> Result<ProjectSetti
     let components = components_of(raw, &mut errors);
     let content = content_of(raw, &components, &mut errors);
     let content_merge = content_merge_of(raw, &mut errors);
+    let i18n = i18n_of(raw, &content, &mut errors);
 
     if !errors.is_empty() {
         return Err(errors);
@@ -475,7 +483,40 @@ pub fn validate(project: &Path, raw: &Map<String, Value>) -> Result<ProjectSetti
         content,
         components,
         content_merge,
+        i18n,
     })
+}
+
+/// Root `i18n`, and each translated collection's `i18n` checked against it.
+fn i18n_of(
+    raw: &Map<String, Value>,
+    content: &[ContentNode],
+    errors: &mut FieldErrors,
+) -> Option<crate::content::i18n::RootI18n> {
+    use crate::content::i18n;
+    let root = match raw.get("i18n") {
+        None => None,
+        Some(value) => match i18n::root_config(value) {
+            Ok(root) => Some(root),
+            Err(message) => {
+                errors.insert("i18n".into(), message);
+                return None;
+            }
+        },
+    };
+    for node in content {
+        if let Some(value) = &node.i18n {
+            if node.node_type == "file" {
+                errors.insert(
+                    "content".into(),
+                    format!("{:?}: i18n is only supported on collections", node.name),
+                );
+            } else if let Err(message) = i18n::collection_config(root.as_ref(), value) {
+                errors.insert("content".into(), format!("{:?} {message}", node.name));
+            }
+        }
+    }
+    root
 }
 
 fn content_merge_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> bool {

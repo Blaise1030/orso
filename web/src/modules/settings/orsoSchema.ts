@@ -80,6 +80,43 @@ const viewSchema = z.looseObject({
   }).optional().meta(meta({ title: "Initial view" })),
 });
 
+const LOCALE = /^[A-Za-z]{2,3}([-_][A-Za-z0-9]{1,8})*$/;
+const localeList = (description: string) => z.array(z.string().regex(LOCALE, "use a language code like en or pt-BR").meta(meta({ examples: ["en"] })))
+  .min(1, "list at least one language")
+  .refine(list => new Set(list).size === list.length, "lists a language twice")
+  .meta(meta({ help: "Language codes, like en or fr.", description }));
+
+/** Root `i18n`: the site's languages. */
+const i18nSchema = z.looseObject({
+  locales: localeList("Language codes, like en, fr or pt-BR."),
+  default: z.string().optional().meta(meta({ help: "Translations are copied from it.", description: "The language new entries are written in and translations are copied from. One of locales; defaults to the first.", examples: ["en"] })),
+}).superRefine((v, ctx) => {
+  if (v.default !== undefined && Array.isArray(v.locales) && !v.locales.includes(v.default)) ctx.addIssue({ code: "custom", message: "must be one of locales", path: ["default"] });
+});
+
+const i18nPathSchema = z.looseObject({
+  type: z.enum(["filename", "folder"]).optional().meta(meta({ help: "In the file name, or a folder per language.", description: "filename: the language is in the file name (about.fr.md). folder: each language has a folder (fr/about.md). Default filename.", default: "filename" })),
+  position: z.enum(["prefix", "suffix", "root", "collection", "parent", "custom"]).optional().meta(meta({ help: "Where the language goes.", description: "For filename: suffix (about.fr.md, the default) or prefix (fr.about.md). For folder: collection (the collection's path/fr/about.md, the default), root (fr/ before the collection's path), parent (a fr folder beside the file, for nested entries) or custom (template)." })),
+  separator: nonEmpty.optional().meta(meta({ help: "Joins the language and the name.", description: "For filename: what joins the language and the name. Default \".\".", default: "." })),
+  default: z.enum(["omit", "explicit"]).optional().meta(meta({ title: "Default language file", help: "Plain name, or with the language too.", description: "omit (the default): the default language's file has the plain name (about.md). explicit: it carries the language too (about.en.md, en/about.md).", default: "omit" })),
+  template: z.string().regex(/\{locale\}/, "must contain {locale}").optional().meta(meta({ help: "Folder per language, with {locale}.", description: "For position custom: the folder of each language's files, containing {locale}, like src/content/{locale}/blog.", examples: ["src/content/{locale}/blog"] })),
+}).superRefine((v, ctx) => {
+  if (v.position === "custom" && v.template === undefined) ctx.addIssue({ code: "custom", message: "a custom position needs a template", path: ["template"] });
+  const filename = v.type === undefined || v.type === "filename";
+  if (v.position !== undefined && filename !== ["prefix", "suffix"].includes(v.position)) ctx.addIssue({ code: "custom", message: filename ? "use prefix or suffix for filename" : "use root, collection, parent or custom for folder", path: ["position"] });
+});
+
+/** A collection's `i18n`: `true`, or how its translations are stored. */
+const contentI18nSchema = z.union([
+  z.literal(true).meta(meta({ title: "Use the site languages" })),
+  z.looseObject({
+    scheme: z.enum(["files"]).optional().meta(meta({ help: "One file per language.", description: "files: one file per language. Default files.", default: "files" })),
+    locales: localeList("This collection's languages, instead of the root's.").optional(),
+    default: z.string().optional().meta(meta({ help: "Instead of the site's default.", description: "This collection's default language, instead of the root's.", examples: ["en"] })),
+    path: i18nPathSchema.optional().meta(meta({ title: "Files", help: "Where each language's file lives.", description: "Where each language's file lives." })),
+  }).meta(meta({ title: "Settings" })),
+]);
+
 const PATTERN = /^(\*\*\/)?\*\.[A-Za-z0-9]+$|^[^*\s/]+\.[A-Za-z0-9]+$/;
 
 export type OrsoContentNode = {
@@ -116,6 +153,7 @@ export const contentNodeSchema: z.ZodType<OrsoContentNode> = z.looseObject({
   singleton: z.boolean().optional().meta(meta({ help: "Only one entry.", description: "Treat a collection as a single-entry collection. File nodes are always singletons.", default: false })),
   fields: z.array(fieldSchema).optional().meta(meta({ help: "Fields editors fill in.", description: "Editor field schema for entries in this node. A field named body with type rich-text (or string) is the markdown/mdx body and is kept out of frontmatter." })),
   view: viewSchema.optional().meta(meta({ title: "Entry list", description: "Columns, sorting and search of the entry list." })),
+  i18n: contentI18nSchema.optional().meta(meta({ title: "Translations", help: "One file per language.", description: "Translate this collection. true uses the root i18n with translations named like about.fr.md. An object sets how translations are stored; locales and default override the root's." })),
 }).superRefine((n, ctx) => {
   if (n.path === undefined) ctx.addIssue({ code: "custom", message: `a ${n.type ?? "collection"} needs a path`, path: [] });
 });
@@ -130,6 +168,7 @@ export const orsoSchema = z.looseObject({
   prLabels: z.array(z.string().max(50, "at most 50 characters").meta(meta({ examples: ["orso"] }))).optional().meta(meta({ title: "PR labels", help: "Added to pull requests orso opens.", description: "Labels added to the pull requests orso opens. Default [\"orso\"]; an empty array turns labelling off.", default: ["orso"] })),
   content: z.array(contentNodeSchema).optional().meta(meta({ help: "Collections and single files editors can edit.", description: "CMS content: one flat list of collections and single files (groups are not supported). When this is a non-empty array the daemon builds its content catalog from the settings file alone and ignores the Astro manifest (.astro/orso-content.json); when omitted or empty, the manifest path is used unchanged." })),
   components: z.record(z.string(), fieldSchema).optional().meta(meta({ help: "Field groups you can reuse by name.", description: "Reusable field definitions, referenced by a field's component property and resolved by the daemon at catalog time. Each value is a field definition (typically type object with nested fields)." })),
+  i18n: i18nSchema.optional().meta(meta({ title: "Languages", help: "The languages translated collections use.", description: "The site's languages. Collections with their own i18n are translated: each entry has one file per language, and editors switch language on the entry." })),
   contentMerge: z.boolean().optional().meta(meta({ title: "Keep unknown keys", help: "Keep keys that are not in the schema when saving.", description: "When true (the default when omitted), saving an entry keeps keys that are not in the schema. When false, the save rewrites the document from the schema only.", default: true })),
 });
 

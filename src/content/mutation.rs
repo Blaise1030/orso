@@ -44,6 +44,8 @@ pub struct SaveEntry {
     pub unset: Vec<String>,
     /// Images named by `orso-image:<clientId>` tokens in `fields` or `body`.
     pub images: Vec<images::Upload>,
+    /// In a translated collection, the language's file to update (default when `None`).
+    pub locale: Option<String>,
 }
 
 /// A saved entry and, for each attached image, where it was placed.
@@ -554,6 +556,13 @@ pub async fn save_entry(state: &AppState, request: SaveEntry) -> Result<SavedEnt
         }
     };
     let rel = entry_path(&c, &id)?;
+    let (rel, translation) = translated_rel(&c, &id, rel, created, request.locale.as_deref())?;
+    let finish = |entry: catalog::ContentEntry| match &translation {
+        Some((entry_rel, locale)) => {
+            catalog::with_translations(&root, &c, entry_rel, locale, entry)
+        }
+        None => entry,
+    };
     let target = resolve(&root, &rel)?;
     if created && std::fs::symlink_metadata(&target).is_ok() {
         return Err(duplicate_slug(&c, &id));
@@ -596,7 +605,7 @@ pub async fn save_entry(state: &AppState, request: SaveEntry) -> Result<SavedEnt
         )?;
         if !created && old.as_ref() == Some(&source) {
             return Ok(SavedEntry {
-                entry: c.parse_source(c.name.clone(), id, rel, source, branch),
+                entry: finish(c.parse_source(c.name.clone(), id, rel, source, branch)),
                 images: BTreeMap::new(),
             });
         }
@@ -633,7 +642,7 @@ pub async fn save_entry(state: &AppState, request: SaveEntry) -> Result<SavedEnt
                 integration::patch(&endpoint, &c.name, &old, &fields, &request.unset, body).await?;
             if source == old {
                 return Ok(SavedEntry {
-                    entry: c.parse_source(c.name.clone(), id, rel, old, branch),
+                    entry: finish(c.parse_source(c.name.clone(), id, rel, old, branch)),
                     images: BTreeMap::new(),
                 });
             }
@@ -716,7 +725,146 @@ pub async fn save_entry(state: &AppState, request: SaveEntry) -> Result<SavedEnt
     emit_checkpoint(state, &request.project, checkpoint);
     catalog::invalidate_entry_values(&root, Some(&rel));
     Ok(SavedEntry {
-        entry: c.parse_source(c.name.clone(), id, rel, source, branch),
+        entry: finish(c.parse_source(c.name.clone(), id, rel, source, branch)),
         images: prepared.as_ref().map(|p| p.saved()).unwrap_or_default(),
     })
+}
+
+/// The entry's path relative to its collection folder, untranslated (`about.md`).
+fn untranslated_rel(c: &catalog::ContentCollection, id: &str) -> String {
+    let pattern = c.loader["pattern"].as_str().unwrap_or_default();
+    let ext = super::shape::pattern_extension(pattern);
+    if ext.is_empty() {
+        pattern.to_string()
+    } else {
+        format!("{id}{ext}")
+    }
+}
+
+/// In a translated collection, the file of `locale` (default when `None`) for `id`, plus the
+/// entry's untranslated path and the language. A new entry must be created in the default
+/// language under a name that cannot read as a translation.
+fn translated_rel(
+    c: &catalog::ContentCollection,
+    id: &str,
+    rel: String,
+    created: bool,
+    locale: Option<&str>,
+) -> Result<(String, Option<(String, String)>), ApiError> {
+    let Some(i18n) = c.i18n.as_ref() else {
+        if locale.is_some() {
+            return Err(ApiError::badreq(format!("{} is not translated", c.name)));
+        }
+        return Ok((rel, None));
+    };
+    let entry_rel = untranslated_rel(c, id);
+    if created {
+        if locale.is_some_and(|l| l != i18n.default) {
+            return Err(ApiError::badreq(
+                "Create the entry in the default language, then add its translations",
+            ));
+        }
+        let base = c.loader["base"].as_str().unwrap_or_default();
+        if i18n.reserved(base, &entry_rel) {
+            return Err(invalid_slug(&format!(
+                "{id} reads as a translation of another entry; choose another name"
+            )));
+        }
+    }
+    let locale = locale.unwrap_or(&i18n.default).to_string();
+    let path = catalog::locale_path(c, &entry_rel, &locale)?;
+    Ok((path, Some((entry_rel, locale))))
+}
+
+/// A request to copy an entry's default-language file to a missing language.
+pub struct CreateTranslation {
+    pub project: String,
+    pub collection: String,
+    pub id: String,
+    pub locale: String,
+    /// Branch the editor opened the entry on.
+    pub branch: String,
+}
+
+/// Create `locale`'s file of a translated entry as a copy of its default-language file, on the
+/// active change, and checkpoint it.
+pub async fn create_translation(
+    state: &AppState,
+    request: CreateTranslation,
+) -> Result<catalog::ContentEntry, ApiError> {
+    let root = project_root(state, &request.project).await?;
+    let lock = lock_for(&root);
+    let _guard = lock.lock().await;
+    let branch = require_content_change(&root, &request.branch).await?;
+    let c = editable_collection(&root, &request.collection).await?;
+    let i18n = c
+        .i18n
+        .clone()
+        .ok_or_else(|| ApiError::badreq(format!("{} is not translated", c.name)))?;
+    if request.locale == i18n.default {
+        return Err(ApiError::badreq(format!(
+            "{} is the default language; it is not a translation",
+            request.locale
+        ))
+        .with_reason("invalid_locale"));
+    }
+    validate_id(&request.id).or_else(|e| {
+        if c.subfolders && super::shape::valid_rel_id(&request.id, true) {
+            Ok(())
+        } else {
+            Err(e)
+        }
+    })?;
+    let entry_rel = untranslated_rel(&c, &request.id);
+    let rel = catalog::locale_path(&c, &entry_rel, &request.locale)?;
+    let from = catalog::locale_path(&c, &entry_rel, &i18n.default)?;
+    let source_path = resolve(&root, &from)?;
+    if std::fs::symlink_metadata(&source_path).is_err() {
+        return Err(ApiError::enoent("no such content entry"));
+    }
+    let source = read_current(&source_path)?;
+    if std::fs::symlink_metadata(resolve(&root, &rel)?).is_ok() {
+        return Err(ApiError::conflict(format!(
+            "{}/{} already has a {} translation",
+            c.name, request.id, request.locale
+        ))
+        .with_reason("translation_exists"));
+    }
+    let mode = std::fs::metadata(&source_path)?.permissions().mode() & 0o7777;
+
+    let mut journal = Journal::default();
+    let applied = (|| {
+        let mut dirs = vec![];
+        let target = create_parents(&root, &rel, &mut dirs);
+        journal.0.extend(dirs.into_iter().map(Undo::RemoveDir));
+        let target = target?;
+        write_atomic(&target, source.as_bytes(), mode)?;
+        journal.0.push(Undo::Remove(target));
+        Ok::<_, ApiError>(())
+    })();
+    if let Err(e) = applied {
+        return Err(journal.fail(e));
+    }
+    let summary = format!(
+        "Translate {}/{} into {}",
+        c.name, request.id, request.locale
+    );
+    let checkpoint = match git::checkpoint_paths(&root, &summary, &[PathBuf::from(&rel)]).await {
+        Ok(cp) => cp,
+        Err(e) => return Err(journal.fail(e)),
+    };
+    state.events.emit(
+        "fs.change",
+        json!({ "projectId": request.project, "path": rel, "kind": "create" }),
+    );
+    emit_checkpoint(state, &request.project, checkpoint);
+    catalog::invalidate_entry_values(&root, Some(&rel));
+    let entry = c.parse_source(c.name.clone(), request.id, rel, source, branch);
+    Ok(catalog::with_translations(
+        &root,
+        &c,
+        &entry_rel,
+        &request.locale,
+        entry,
+    ))
 }

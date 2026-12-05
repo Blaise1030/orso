@@ -102,6 +102,15 @@ describe("orso.schema.json parity", () => {
     ["filenameConfig", defs.filenameConfig!, filename.kind === "union" ? filename.options[1]! : z.never()],
     ["contentOperations", defs.contentOperations!, shapeOf(contentNodeSchema).operations!],
   ];
+  // Translations: the root languages, a collection's i18n object, and its path.
+  const contentI18n = (defs.contentI18n as { oneOf: Json[] }).oneOf[1]!;
+  const nodeI18n = at(contentNodeSchema, "i18n");
+  const nodeI18nObject = nodeI18n.kind === "union" ? nodeI18n.options[1]! : z.never();
+  pairs.push(
+    ["i18n", json.properties!.i18n as Json, shapeOf(orsoSchema).i18n!],
+    ["contentI18n", contentI18n, nodeI18nObject],
+    ["contentI18n.path", contentI18n.properties!.path as Json, shapeOf(nodeI18nObject).path!],
+  );
 
   it.each(pairs)("%s has the same keys and help text", (_name, js, zod) => {
     const shape = shapeOf(zod);

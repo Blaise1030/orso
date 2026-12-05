@@ -10,6 +10,7 @@ import {
   type ContentEntry,
   type ContentEntryUpdate,
   type ContentEntryCreate,
+  type ContentTranslationCreate,
   type ContentImageUpload,
   type SavedContentEntry,
   type ContentEntryRename,
@@ -215,8 +216,12 @@ export function createApi(
       (await json<{ collections: ContentCollection[]; nav?: ContentNavNode[] }>("GET", "/api/content/collections", { query: { project } })).collections,
     listContentEntries: async (project: string, collection: string): Promise<ContentEntrySummary[]> =>
       (await json<{entries: ContentEntrySummary[]}>("GET", "/api/content/entries", {query:{project,collection}})).entries,
-    contentEntry: (project: string, collection: string, id: string) =>
-      json<ContentEntry>("GET", "/api/content/entry", {query:{project,collection,id}}),
+    /** `locale` opens that language's file of a translated entry; omitted means the default. */
+    contentEntry: (project: string, collection: string, id: string, locale?: string) =>
+      json<ContentEntry>("GET", "/api/content/entry", {query:{project,collection,id,locale}}),
+    /** Copy the default-language file to `locale` on the active change. */
+    createContentTranslation: (body: ContentTranslationCreate) =>
+      json<ContentEntry>("POST", "/api/content/entry/translation", { body }),
     resolveContentPreviewPath: (project: string, collection: string, id: string) =>
       json<{ path: string }>("POST", "/api/content/preview-path", { body: { project, collection, id } }),
     contentHistory: async (project: string, collection: string, id: string): Promise<FileVersion[]> =>
