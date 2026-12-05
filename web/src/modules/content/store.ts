@@ -2,7 +2,7 @@ import { defineStore } from "pinia";
 import { computed, onScopeDispose, ref, shallowRef } from "vue";
 import { useDaemon } from "@/core/daemon";
 import { ApiError } from "@/core/api";
-import type { ContentCollection, ContentEntry, ContentEntrySummary, ContentImpact, ContentNavNode, ContentVersion, FieldDescriptor } from "@/core/types";
+import type { ContentCollection, ContentEntry, ContentEntrySummary, ContentImpact, ContentNavNode, ContentVersion, FieldDescriptor, MediaConfig } from "@/core/types";
 import { errorMessage } from "@orso/utils";
 import { diffDraft, cloneValue, sameValue } from "./draft";
 import { startingFields } from "./create";
@@ -36,6 +36,8 @@ export const useContentStore = defineStore("content", () => {
   const projectId = ref("");
   const collections = ref<ContentCollection[]>([]);
   const nav = ref<ContentNavNode[]>([]);
+  /** The project's media library (`media` in `orso.yml`); null keeps uploads beside the entry. */
+  const media = ref<MediaConfig | null>(null);
   const entries = ref<ContentEntrySummary[]>([]);
   const selectedCollection = ref<string | null>(null);
   const entry = ref<ContentEntry | null>(null);
@@ -219,17 +221,18 @@ export const useContentStore = defineStore("content", () => {
     loading.value = true; error.value = null;
     try {
       const catalogApi = daemon.api as {
-        listContentCatalog?: (project: string) => Promise<{ collections: ContentCollection[]; nav?: ContentNavNode[] }>;
+        listContentCatalog?: (project: string) => Promise<{ collections: ContentCollection[]; nav?: ContentNavNode[]; media?: MediaConfig | null }>;
         listContentCollections: (project: string) => Promise<ContentCollection[]>;
       };
       const catalog = catalogApi.listContentCatalog
         ? await catalogApi.listContentCatalog(id)
-        : { collections: await catalogApi.listContentCollections(id), nav: undefined as ContentNavNode[] | undefined };
+        : { collections: await catalogApi.listContentCollections(id), nav: undefined as ContentNavNode[] | undefined, media: null };
       const nextCollections = catalog.collections;
       const nextEntries = name ? await daemon.api.listContentEntries(id, name) : [];
       if (version !== refreshRequest) return;
       // Hidden on purpose (`orso({ hide })`): not listed, and not reported as unsupported either.
       collections.value = nextCollections.filter(c => !c.hidden);
+      media.value = catalog.media ?? null;
       nav.value = catalog.nav?.length
         ? catalog.nav
         : collections.value.map(c => ({
@@ -553,5 +556,5 @@ export const useContentStore = defineStore("content", () => {
   function removeItem(index: number) {
     draftItems.value = (draftItems.value ?? []).filter((_, i) => i !== index);
   }
-  return { discard, suspend, referenceEntries, loadReferenceEntries, pendingImages, addImage, projectId, collections, nav, entries, selectedCollection, entry, draftSource, draftFields, draftItems, draftBody, richBody, setBody, restoreVersion, descriptor, readOnlyReason, saving, saveError, fieldErrors, conflict, needsChange, current, dirty, changedOnDisk, error, loading, open, refresh, refreshForBranch, selectCollection, selectEntry, canLeave, saveDraft, renameEntry, resumeSave, compare, reload, lifecycle, startLifecycle, cancelLifecycle, confirmLifecycle, creation, creating, startCreate, setCreateSlug, discardCreate, confirmCreate, setItem, addItem, removeItem };
+  return { discard, suspend, referenceEntries, loadReferenceEntries, pendingImages, addImage, projectId, collections, nav, media, entries, selectedCollection, entry, draftSource, draftFields, draftItems, draftBody, richBody, setBody, restoreVersion, descriptor, readOnlyReason, saving, saveError, fieldErrors, conflict, needsChange, current, dirty, changedOnDisk, error, loading, open, refresh, refreshForBranch, selectCollection, selectEntry, canLeave, saveDraft, renameEntry, resumeSave, compare, reload, lifecycle, startLifecycle, cancelLifecycle, confirmLifecycle, creation, creating, startCreate, setCreateSlug, discardCreate, confirmCreate, setItem, addItem, removeItem };
 });

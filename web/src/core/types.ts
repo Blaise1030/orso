@@ -729,6 +729,14 @@ export interface GithubRepo {
   pushedAt: string | null;
 }
 
+/** The project's media library (`media` in `orso.yml`): files in `input`, linked as `output/<name>`. */
+export interface MediaConfig {
+  /** Folder relative to the repository root, e.g. `public/uploads`. */
+  input: string;
+  /** Public path or URL prefix without a trailing slash, e.g. `/uploads`. */
+  output: string;
+}
+
 /** One sidebar entry. The sidebar is one flat list: settings files have no groups. */
 export interface ContentNavNode {
   name: string;

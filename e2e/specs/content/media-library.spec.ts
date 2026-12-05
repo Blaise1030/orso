@@ -1,0 +1,182 @@
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+
+import type { Locator, Page } from "@playwright/test";
+
+import { expect, test } from "../../fixtures/orso";
+
+/** A real 8x8 RGB PNG (decodable, so the daemon's byte inspection accepts it). */
+const TINY_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGO4Y6OBFTEMLQkAb5lQAdZVdE8AAAAASUVORK5CYII=",
+  "base64",
+);
+const SAMPLE = "hello-orso";
+const SAMPLE_PATH = `src/content/posts/${SAMPLE}.md`;
+const COVER_ALT = "Cover for the launch";
+const BODY_ALT = "Team at the spring launch";
+
+// Template scaffolding, the Astro dev server, and its first route builds are slow here.
+test.describe.configure({ timeout: 900_000 });
+
+function git(cwd: string, args: string[]): string {
+  return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+}
+
+/**
+ * The starter's posts collection plus an `image` field, and `media` when given. Committed on
+ * main, as a developer would set it up before an author edits.
+ */
+function seedSettings(dir: string, media: string | null) {
+  const yml = [
+    "# yaml-language-server: $schema=./schemas/orso.schema.json",
+    ...(media ? [media] : []),
+    "content:",
+    "  - name: posts",
+    "    label: Posts",
+    "    path: src/content/posts",
+    '    pattern: "*.md"',
+    "    kind: markdown",
+    "    preview: /posts/{slug}/",
+    "    fields:",
+    "      - { name: title, type: string, required: true }",
+    "      - { name: date, type: date, required: true }",
+    "      - { name: image, label: Image, type: image }",
+    "      - { name: body, type: rich-text }",
+    "",
+  ].join("\n");
+  fs.writeFileSync(path.join(dir, "orso.yml"), yml);
+  git(dir, ["-c", "user.name=E2E", "-c", "user.email=e2e@example.com", "-c", "commit.gpgsign=false", "commit", "-qam", "Configure media"]);
+}
+
+const collectionRow = (page: Page, name: string) => page.locator(`[data-collection-name="${name}"]`);
+const entryRow = (page: Page, id: string) => page.locator(`[data-entry-id="${id}"]`);
+const frame = (page: Page) => page.frameLocator('[data-testid="preview-frame"]');
+
+/** The image has loaded real pixels, not a broken link that merely has alt text. */
+async function expectLoaded(image: Locator) {
+  await expect(image).toBeVisible();
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(8);
+}
+
+async function saveAndExpect(page: Page, status: number) {
+  const response = page.waitForResponse(
+    (r) => r.url().includes("/api/content/entry") && r.request().method() === "PUT",
+  );
+  await page.getByTestId("content-save").click();
+  expect((await response).status()).toBe(status);
+}
+
+/**
+ * Open the sample post and start a change from its first Save, so the uploads below save onto a
+ * change branch. Returns the branch.
+ */
+async function openSampleOnChange(page: Page, origin: string, token: string, projectId: string, projectDir: string) {
+  await page.goto(`${origin}/?t=${token}`);
+  await page.goto(`${origin}/p/${projectId}`);
+  await expect(page.getByTestId("preview-panel")).toBeVisible({ timeout: 60_000 });
+  await page.getByTestId("workspace-tab-content").click();
+  await expect(collectionRow(page, "posts")).toBeVisible({ timeout: 60_000 });
+  await collectionRow(page, "posts").click();
+  await entryRow(page, SAMPLE).click();
+  await expect(page.getByTestId("body-rich")).toBeVisible();
+  await page.getByTestId("field-title").fill("Hello with pictures");
+  await page.getByTestId("content-save").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Task title").fill("Add pictures");
+  await dialog.getByRole("button", { name: "Create task" }).click();
+  await expect(page.getByTestId("active-change")).toHaveText("Add pictures");
+  // The title edit stays a draft on the new change and is saved with the images below.
+  return git(projectDir, ["branch", "--show-current"]);
+}
+
+/** Upload a cover into the image field and a body image through the slash menu, then Save. */
+async function addImagesAndSave(page: Page) {
+  await page.getByTestId("field-image-uploader").locator('input[type="file"]').setInputFiles({
+    name: "Cover Photo.png",
+    mimeType: "image/png",
+    buffer: TINY_PNG,
+  });
+  await page.getByTestId("image-alt").fill(COVER_ALT);
+  await page.getByTestId("image-insert").click();
+
+  await page.getByTestId("body-rich").locator(".ProseMirror").click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/");
+  await page.getByTestId("slash-menu").getByRole("option", { name: "Image" }).click();
+  await page.getByTestId("image-file").setInputFiles({ name: "team.png", mimeType: "image/png", buffer: TINY_PNG });
+  await expect(page.getByTestId("image-preview")).toBeVisible();
+  await page.getByTestId("image-alt").fill(BODY_ALT);
+  await page.getByTestId("image-insert").click();
+  await saveAndExpect(page, 200);
+  await expect(page.getByTestId("content-unsaved")).toHaveCount(0);
+  await expect(page.getByTestId("content-save-error")).toHaveCount(0);
+}
+
+test("uploads go to the configured media folder and the entry stores its public URL", async ({
+  page,
+  orso,
+  templateProject,
+}) => {
+  const { id: projectId, dir: projectDir } = templateProject;
+  // A file already in the library keeps its name; a new upload with the same name gets `-2`.
+  fs.mkdirSync(path.join(projectDir, "public/uploads"), { recursive: true });
+  fs.writeFileSync(path.join(projectDir, "public/uploads/team.png"), TINY_PNG);
+  git(projectDir, ["add", "public/uploads/team.png"]);
+  seedSettings(projectDir, "media:\n  input: /public/uploads/\n  output: /uploads/");
+
+  const branch = await openSampleOnChange(page, orso.origin, orso.token, projectId, projectDir);
+  await addImagesAndSave(page);
+
+  // On the change branch: the files sit in the media folder under their own names, and the
+  // entry stores public URLs.
+  expect(git(projectDir, ["status", "--porcelain"])).toBe("");
+  for (const name of ["Cover Photo.png", "team-2.png"]) {
+    const committed = execFileSync("git", ["show", `${branch}:public/uploads/${name}`], { cwd: projectDir });
+    expect(committed.equals(TINY_PNG)).toBe(true);
+  }
+  expect(fs.existsSync(path.join(projectDir, "src/assets/posts"))).toBe(false);
+  const source = git(projectDir, ["show", `${branch}:${SAMPLE_PATH}`]);
+  expect(source).toMatch(/^image: "?\/uploads\/Cover%20Photo\.png"?$/m);
+  expect(source).toContain(`![${BODY_ALT}](/uploads/team-2.png)`);
+
+  // The editor shows both saved images from their public URLs.
+  await expectLoaded(page.getByTestId("field-image-uploader").locator("img"));
+  await expectLoaded(page.getByTestId("body-rich").getByAltText(BODY_ALT));
+
+  // The site serves the media folder, so Preview shows the body image.
+  await page.getByTestId("workspace-tab-preview").click();
+  const address = page.getByTestId("preview-address");
+  await expect(async () => {
+    await address.fill(`/posts/${SAMPLE}/`);
+    await address.press("Enter");
+    await expect(address).toHaveValue(`/posts/${SAMPLE}/`, { timeout: 10_000 });
+  }).toPass({ timeout: 180_000 });
+  await expect(frame(page).getByRole("heading", { level: 1 })).toHaveText("Hello with pictures", {
+    timeout: 180_000,
+  });
+  await expectLoaded(frame(page).getByAltText(BODY_ALT));
+});
+
+test("without media, uploads keep going to the entry's asset folder with relative links", async ({
+  page,
+  orso,
+  templateProject,
+}) => {
+  const { id: projectId, dir: projectDir } = templateProject;
+  seedSettings(projectDir, null);
+
+  const branch = await openSampleOnChange(page, orso.origin, orso.token, projectId, projectDir);
+  await addImagesAndSave(page);
+
+  expect(git(projectDir, ["status", "--porcelain"])).toBe("");
+  const assets = git(projectDir, ["ls-tree", "--name-only", `${branch}:src/assets/posts/${SAMPLE}`]).split("\n");
+  expect(assets.sort()).toEqual(["cover-photo.png", "team.png"]);
+  expect(fs.existsSync(path.join(projectDir, "public/uploads"))).toBe(false);
+  const source = git(projectDir, ["show", `${branch}:${SAMPLE_PATH}`]);
+  expect(source).toMatch(new RegExp(`^image: "?\\.\\./\\.\\./assets/posts/${SAMPLE}/cover-photo\\.png"?$`, "m"));
+  expect(source).toContain(`![${BODY_ALT}](../../assets/posts/${SAMPLE}/team.png)`);
+  await expectLoaded(page.getByTestId("field-image-uploader").locator("img"));
+  await expectLoaded(page.getByTestId("body-rich").getByAltText(BODY_ALT));
+});
