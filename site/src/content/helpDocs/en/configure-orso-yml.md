@@ -37,6 +37,7 @@ Every field is optional.
 | `content`    | Collections, single files and sidebar groups orso shows in the Content tab, with their fields, list view, filename template, and preview link | Read from your Astro content config |
 | `contentMerge` | When `true`, saves keep keys that are not in the schema. When `false`, saves rewrite the document from the schema | `true` |
 | `components` | Reusable field definitions that fields in `content` refer to by name | None |
+| `media`      | The folder uploads are saved in (`input`, from the repo root) and the path entries store for them (`output`). See [Media](/help/media/) | Uploads go to `src/assets/<collection>/<entry>/` |
 
 To define collections and reusable fields, see [Define content structures in orso.yml](/help/define-content-structures/).
 

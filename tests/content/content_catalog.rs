@@ -792,18 +792,46 @@ async fn descriptor_omits_hidden_fields() {
 }
 
 #[tokio::test]
-async fn catalog_rejects_groups() {
+async fn catalog_nav_nests_groups_and_lists_their_collections() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     write(&root.join("astro.config.mjs"), "export default {}");
     write(
         &root.join("orso.yml"),
-        "content:\n  - name: blog\n    type: group\n    content:\n      - name: posts\n        path: src/content/posts\n",
+        "content:\n  - name: docs\n    label: Docs\n    type: group\n    items:\n      - name: guides\n        path: src/content/guides\n      - name: api\n        type: group\n        content:\n          - name: endpoints\n            path: src/content/endpoints\n  - name: posts\n    path: src/content/posts\n",
+    );
+    git_init(root);
+    let (collections, nav) = list_catalog(root).await.unwrap();
+    let names: Vec<_> = collections.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, vec!["guides", "endpoints", "posts"]);
+    let tree = serde_json::to_value(&nav).unwrap();
+    assert_eq!(
+        tree,
+        json!([
+            { "name": "docs", "label": "Docs", "type": "group", "children": [
+                { "name": "guides", "type": "collection" },
+                { "name": "api", "type": "group", "children": [
+                    { "name": "endpoints", "type": "collection" },
+                ] },
+            ] },
+            { "name": "posts", "type": "collection" },
+        ])
+    );
+}
+
+#[tokio::test]
+async fn catalog_rejects_a_group_with_a_path() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.yml"),
+        "content:\n  - name: blog\n    type: group\n    path: src/content\n    items:\n      - name: posts\n        path: src/content/posts\n",
     );
     git_init(root);
     let err = list_collections(root).await.unwrap_err();
     assert!(
-        err.message.contains("groups are not supported"),
+        err.message.contains("group must not have a path"),
         "{}",
         err.message
     );
