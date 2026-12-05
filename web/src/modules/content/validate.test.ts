@@ -38,3 +38,7 @@ it("lets a field required by default be empty, but not missing", () => {
   expect(fieldErrors(d, { summary: "" })).toEqual({});
   expect(fieldErrors(d, {})).toEqual({ summary: "required" });
 });
+
+it("uses the default message when a pattern without its own message fails", () => {
+  expect(fieldErrors(product, { sku: "AB-123", note: "y", seo: { title: "Hi" } })).toEqual({ note: "does not match the pattern" });
+});

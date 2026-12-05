@@ -60,7 +60,7 @@ Defining a structure does not create any files. Add entries afterwards in the Co
 These rules apply to every field, including fields inside an `object`, list items and blocks. orso checks them when a writer saves; if one fails, the message shows under that field and nothing is saved.
 
 - `required: true` means the field must be filled in. An empty text counts as missing. A field without `required` must be present but may be empty; `required: false` makes it optional.
-- `pattern` is a regular expression the value must match. Write it as `pattern: "^[A-Z]{2}-[0-9]{3}$"`, or as `pattern: { regex: "^[A-Z]{2}-[0-9]{3}$", message: "Use two capital letters, a dash and three digits" }` to show your own message. An optional field left empty is not checked.
+- `pattern` is a regular expression the value must match. Write it as `pattern: "^[A-Z]{2}-[0-9]{3}$"`, or as `pattern: { regex: "^[A-Z]{2}-[0-9]{3}$", message: "Use two capital letters, a dash and three digits" }` to show your own message. An optional field left empty is not checked. Lookahead, lookbehind and backreferences are not supported: orso refuses a configuration that uses them, and names the field.
 - `hidden: true` leaves the field out of the form. Its value stays in the file when the entry is saved, even with `contentMerge: false`.
 
 ## Icons and the create button

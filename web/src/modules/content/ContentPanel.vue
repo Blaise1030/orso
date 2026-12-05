@@ -626,7 +626,7 @@ function askAI(text: string) {
           />
           <div v-else-if="listing" class="grid gap-4" data-testid="content-list">
             <div v-for="(item, index) in store.draftItems ?? []" :key="index" class="border-default rounded-md border p-3">
-              <FrontmatterForm :descriptor="store.descriptor" :model-value="item" :errors="store.fieldErrors" @update:model-value="store.setItem(index, $event)" />
+              <FrontmatterForm :descriptor="store.descriptor" :model-value="item" :errors="store.itemErrors(index)" @update:model-value="store.setItem(index, $event)" />
               <UButton type="button" size="xs" color="neutral" variant="outline" label="Remove" @click="store.removeItem(index)" />
             </div>
             <UButton type="button" size="sm" color="neutral" variant="outline" label="Add entry" data-testid="content-list-add" @click="store.addItem()" />

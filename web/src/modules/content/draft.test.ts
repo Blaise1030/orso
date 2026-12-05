@@ -105,6 +105,33 @@ it("checks required and pattern rules before sending, showing each message under
   expect(w.find('[data-testid="field-title-error"]').text()).toBe("");
 });
 
+it("shows a daemon refusal at a nested path under that nested field", async () => {
+  const nested = { ...collection, fields: { type: "object", required: true, properties: {
+    title: { type: "string", required: true },
+    seo: { type: "object", required: true, properties: { title: { type: "string", required: true } } },
+  } } };
+  const bad = new ApiError("BADREQ", "invalid", 422, { reason: "invalid_schema", details: [{ path: ["seo", "title"], message: "required" }] });
+  await setup({ listContentCollections: async () => [nested], updateContentEntry: vi.fn(async () => { throw bad; }) }, entry({ fields: { title: "Welcome", seo: { title: "SEO" } } }));
+  await w.get('[data-testid="field-title"]').setValue("Changed");
+  await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
+  expect(w.get('[data-testid="field-seo.title-error"]').text()).toBe("seo.title: required");
+  expect(w.find('[data-testid="field-title-error"]').text()).toBe("");
+});
+
+it("shows a list file's problems under the item that has them", async () => {
+  const products = { name: "blog", kind: "json", list: true, editable: true, reason: null, fields: { type: "object", required: true, properties: {
+    sku: { type: "string", required: true, notEmpty: true, pattern: "^[A-Z]{2}-[0-9]{3}$", patternMessage: "Use two capitals, a dash and three digits" },
+  } } };
+  await setup({ listContentCollections: async () => [products] }, entry({ kind: "json", fields: [{ sku: "AB-123" }, { sku: "CD-456" }] }));
+  const items = () => w.get('[data-testid="content-list"]').findAll(":scope > div");
+  await items()[1].get('[data-testid="field-sku"]').setValue("abc");
+  await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
+  expect(update()).not.toHaveBeenCalled();
+  expect(useContentStore().fieldErrors).toEqual({ "1.sku": "Use two capitals, a dash and three digits" });
+  expect(items()[0].find('[data-testid="field-sku-error"]').text()).toBe("");
+  expect(items()[1].get('[data-testid="field-sku-error"]').text()).toBe("sku: Use two capitals, a dash and three digits");
+});
+
 it("keeps the draft on a branch change and offers reload and compare", async () => {
   const conflict = new ApiError("CONFLICT", "The project is now on content/b; the entry was opened on content/a", 409, { reason: "branch_changed" });
   const disk = entry({ branch: "content/b", hash: "h9", fields: { title: "Disk", subtitle: "Sub" } });

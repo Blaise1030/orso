@@ -116,12 +116,19 @@ export const useContentStore = defineStore("content", () => {
    * Problems show under their fields and the save stops with the draft kept.
    */
   function checkDraft(fields: FieldDescriptor | null | undefined = descriptor.value) {
-    const values = draftItems.value ?? [draftFields.value];
-    const found = Object.assign({}, ...values.map(v => draftFieldErrors(fields, v))) as Record<string, string>;
+    // In a list file each key starts with the item's index (`1.sku`), as in the daemon's details.
+    const found = draftItems.value
+      ? Object.fromEntries(draftItems.value.flatMap((item, i) => Object.entries(draftFieldErrors(fields, item)).map(([k, m]) => [`${i}.${k}`, m])))
+      : draftFieldErrors(fields, draftFields.value);
     if (!Object.keys(found).length) return;
     fieldErrors.value = found;
     saveError.value = INVALID_DRAFT;
     throw new Error(INVALID_DRAFT);
+  }
+  /** The field errors of item `index` in a list file, keyed from inside the item. */
+  function itemErrors(index: number): Record<string, string> {
+    const prefix = `${index}.`;
+    return Object.fromEntries(Object.entries(fieldErrors.value).filter(([k]) => k.startsWith(prefix)).map(([k, m]) => [k.slice(prefix.length), m]));
   }
   function clearSaveState() { saveError.value = null; fieldErrors.value = {}; conflict.value = null; needsChange.value = false; current.value = null; }
   function loadEntry(next: ContentEntry) {
@@ -572,5 +579,5 @@ export const useContentStore = defineStore("content", () => {
   function removeItem(index: number) {
     draftItems.value = (draftItems.value ?? []).filter((_, i) => i !== index);
   }
-  return { discard, suspend, referenceEntries, loadReferenceEntries, pendingImages, addImage, projectId, collections, nav, media, entries, selectedCollection, entry, draftSource, draftFields, draftItems, draftBody, richBody, setBody, restoreVersion, descriptor, readOnlyReason, saving, saveError, fieldErrors, conflict, needsChange, current, dirty, changedOnDisk, error, loading, open, refresh, refreshForBranch, selectCollection, selectEntry, canLeave, saveDraft, renameEntry, resumeSave, compare, reload, lifecycle, startLifecycle, cancelLifecycle, confirmLifecycle, creation, creating, startCreate, setCreateSlug, discardCreate, confirmCreate, setItem, addItem, removeItem };
+  return { discard, suspend, referenceEntries, loadReferenceEntries, pendingImages, addImage, projectId, collections, nav, media, entries, selectedCollection, entry, draftSource, draftFields, draftItems, draftBody, richBody, setBody, restoreVersion, descriptor, readOnlyReason, saving, saveError, fieldErrors, itemErrors, conflict, needsChange, current, dirty, changedOnDisk, error, loading, open, refresh, refreshForBranch, selectCollection, selectEntry, canLeave, saveDraft, renameEntry, resumeSave, compare, reload, lifecycle, startLifecycle, cancelLifecycle, confirmLifecycle, creation, creating, startCreate, setCreateSlug, discardCreate, confirmCreate, setItem, addItem, removeItem };
 });

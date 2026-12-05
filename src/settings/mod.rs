@@ -986,6 +986,20 @@ fn validate_fields_array(
                 "{owner:?}: rich-text is only allowed on the body field"
             ));
         }
+        // Saves check `pattern` with the `regex` crate, so a pattern it can't compile (lookaround,
+        // backreferences) would refuse every save of that field; refuse the config instead.
+        let regex = match f.get("pattern") {
+            Some(Value::String(p)) => Some(p.as_str()),
+            Some(Value::Object(p)) => p.get("regex").and_then(Value::as_str),
+            _ => None,
+        };
+        if let Some(regex) = regex.filter(|r| !r.is_empty()) {
+            if regex::Regex::new(regex).is_err() {
+                return Err(format!(
+                    "{owner:?}: field {fname:?} pattern {regex:?} is not a regular expression orso can check (lookaround and backreferences are not supported)"
+                ));
+            }
+        }
         if let Some(comp) = f.get("component").and_then(Value::as_str) {
             if stack.iter().any(|s| s == comp) {
                 return Err(format!("{owner:?}: component cycle involving {comp:?}"));
@@ -2072,6 +2086,27 @@ mod tests {
             panic!()
         };
         validate(tmp.path(), &map)
+    }
+
+    #[test]
+    fn field_pattern_the_daemon_cannot_compile_is_refused() {
+        for pattern in [
+            json!("^(?!admin)[a-z]+$"),
+            json!({ "regex": "(a)\\1", "message": "m" }),
+        ] {
+            let errors = validate_content(json!([{ "name": "posts", "path": "src/content/posts",
+                "fields": [{ "name": "seo", "type": "object", "fields": [
+                    { "name": "slug", "type": "string", "pattern": pattern }
+                ] }] }]))
+            .unwrap_err();
+            let message = errors.get("content").unwrap();
+            assert!(message.contains("\"slug\" pattern"), "{message}");
+            assert!(message.contains("lookaround"), "{message}");
+        }
+        validate_content(json!([{ "name": "posts", "path": "src/content/posts",
+            "fields": [{ "name": "sku", "type": "string",
+                "pattern": { "regex": "^[A-Z]{2}-\\d{3}$", "message": "m" } }] }]))
+        .unwrap();
     }
 
     #[test]
