@@ -70,6 +70,113 @@ it("sidebar is one flat list in the order the catalog gives", async () => {
  expect(w.find('[data-testid="content-nav-group"]').exists()).toBe(false);
  w.unmount();
 });
+function groupedSetup() {
+ const col = (name: string, label: string) => ({ name, label, kind: "markdown", editable: true, reason: null });
+ const collections = [col("guides", "Guides"), col("endpoints", "Endpoints"), col("posts", "Posts")];
+ return setup({
+  listContentCatalog: async () => ({
+   collections,
+   nav: [
+    { name: "docs", label: "Docs", type: "group", children: [
+     { name: "guides", label: "Guides", type: "collection" },
+     { name: "api", label: "API", type: "group", children: [{ name: "endpoints", label: "Endpoints", type: "collection" }] },
+     { name: "gone", type: "collection" },
+    ] },
+    { name: "empty", label: "Empty", type: "group", children: [{ name: "missing", type: "collection" }] },
+    { name: "posts", label: "Posts", type: "collection" },
+   ],
+  }),
+  listContentCollections: async () => collections,
+  listContentEntries: async () => [],
+ }, "/p/p/content/posts");
+}
+const names = (w: VueWrapper) => w.findAll("[data-collection-name]").map(c => c.attributes("data-collection-name"));
+it("groups show as headings with their collections under them", async () => {
+ const w = await groupedSetup(); await flushPromises();
+ const docs = w.get('[data-group-name="docs"]');
+ expect(docs.attributes("data-testid")).toBe("content-nav-group");
+ expect(docs.text()).toContain("Docs");
+ expect(docs.attributes("aria-expanded")).toBe("true");
+ expect(w.get('[data-group-name="api"]').text()).toContain("API");
+ // Entries the catalog does not list are left out, and a group left with nothing is dropped.
+ expect(names(w)).toEqual(["guides", "endpoints", "posts"]);
+ expect(w.find('[data-group-name="empty"]').exists()).toBe(false);
+ await w.get('[data-collection-name="endpoints"]').trigger("click"); await flushPromises();
+ expect(w.vm.$route.path).toBe("/p/p/content/endpoints");
+ w.unmount();
+});
+it("a group heading collapses and expands its collections", async () => {
+ const w = await groupedSetup(); await flushPromises();
+ await w.get('[data-group-name="docs"]').trigger("click");
+ expect(w.get('[data-group-name="docs"]').attributes("aria-expanded")).toBe("false");
+ expect(names(w)).toEqual(["posts"]);
+ await w.get('[data-group-name="docs"]').trigger("click");
+ expect(w.get('[data-group-name="docs"]').attributes("aria-expanded")).toBe("true");
+ expect(names(w)).toEqual(["guides", "endpoints", "posts"]);
+ w.unmount();
+});
+it("a collapsed group opens when one of its collections is selected", async () => {
+ const w = await groupedSetup(); await flushPromises();
+ await w.get('[data-group-name="docs"]').trigger("click");
+ expect(names(w)).toEqual(["posts"]);
+ await (w.vm.$router as { push(p: string): Promise<unknown> }).push("/p/p/content/endpoints"); await flushPromises();
+ expect(w.get('[data-group-name="docs"]').attributes("aria-expanded")).toBe("true");
+ expect(w.get('[data-collection-name="endpoints"]').attributes("aria-current")).toBe("page");
+ w.unmount();
+});
+it("the writer can still fold the group holding the open collection", async () => {
+ const w = await groupedSetup(); await flushPromises();
+ await (w.vm.$router as { push(p: string): Promise<unknown> }).push("/p/p/content/guides"); await flushPromises();
+ await w.get('[data-group-name="docs"]').trigger("click");
+ expect(w.get('[data-group-name="docs"]').attributes("aria-expanded")).toBe("false");
+ expect(names(w)).toEqual(["posts"]);
+ w.unmount();
+});
+it("a collapsed group shows its matching collections while filtering, then folds again", async () => {
+ const w = await groupedSetup(); await flushPromises();
+ await w.get('[data-group-name="docs"]').trigger("click");
+ await w.get('[data-testid="content-collection-filter"]').setValue("guides");
+ expect(w.get('[data-group-name="docs"]').attributes("aria-expanded")).toBe("true");
+ expect(names(w)).toEqual(["guides"]);
+ await w.get('[data-testid="content-collection-filter"]').setValue("");
+ expect(w.get('[data-group-name="docs"]').attributes("aria-expanded")).toBe("false");
+ expect(names(w)).toEqual(["posts"]);
+ w.unmount();
+});
+it("the filter keeps a group for a matching collection, and a matching group whole", async () => {
+ const w = await groupedSetup(); await flushPromises();
+ await w.get('[data-testid="content-collection-filter"]').setValue("endpoints");
+ expect(names(w)).toEqual(["endpoints"]);
+ expect(w.find('[data-group-name="docs"]').exists()).toBe(true);
+ await w.get('[data-testid="content-collection-filter"]').setValue("docs");
+ expect(names(w)).toEqual(["guides", "endpoints"]);
+ w.unmount();
+});
+it("sidebar entries show their icon, the default for an unknown one, and create uses its label", async () => {
+ const news = { name: "news", label: "News", kind: "markdown", editable: true, reason: null, create: { label: "Add a newsletter" } };
+ const photos = { name: "photos", label: "Photos", kind: "markdown", editable: true, reason: null };
+ const w = await setup({
+  listContentCatalog: async () => ({
+   collections: [news, photos],
+   nav: [
+    { name: "news", label: "News", type: "collection", icon: "News01" },
+    { name: "media", label: "Media", type: "group", icon: "Image01", children: [{ name: "photos", label: "Photos", type: "collection", icon: "NotAnIcon" }] },
+   ],
+  }),
+  listContentCollections: async () => [news, photos],
+  listContentEntries: async () => [],
+ }, "/p/p/content/news");
+ await vi.waitFor(async () => {
+  await flushPromises();
+  expect(w.get('[data-collection-name="news"]').attributes("data-icon")).toBe("i-hugeicons-news-01");
+ }, { timeout: 10_000 });
+ expect(w.get('[data-group-name="media"]').attributes("data-icon")).toBe("i-hugeicons-image-01");
+ expect(w.get('[data-collection-name="photos"]').attributes("data-icon")).toBe("i-hugeicons-folder-01");
+ expect(w.get('[data-testid="content-new-entry"]').text()).toBe("Add a newsletter");
+ await w.get('[data-collection-name="photos"]').trigger("click"); await flushPromises();
+ expect(w.get('[data-testid="content-new-entry"]').text()).toBe("New entry");
+ w.unmount();
+});
 it("clicking file leaf opens entry", async () => {
  const about = { collection: "about", id: "about", path: "src/data/about.json", kind: "json", source: "{}", fields: { title: "About" }, branch: "main", hash: "h1" };
  const blogCol = { name: "blog", kind: "markdown", editable: true, reason: null };
@@ -426,4 +533,18 @@ it("clears the previous project's catalog while the next project loads", async (
  const opening = store.open("other");
  expect(store.collections).toEqual([]);
  await opening; w.unmount();
+});
+it("shows saved media library images from the project's media folder", async () => {
+ const fields = { type: "object", required: true, properties: { title: { type: "string", required: true }, image: { type: "image", required: false } } };
+ const withImage = { ...welcome, fields: { title: "Welcome", image: "/uploads/cover.png" }, body: "![Team](/uploads/team.png)\n" };
+ const raw = (project: string, path: string) => `http://daemon/raw/${project}/${path}`;
+ const w = await setup({
+  listContentCatalog: async () => ({ collections: [{ ...blog, fields }], media: { input: "public/uploads", output: "/uploads" } }),
+  listContentCollections: async () => [{ ...blog, fields }],
+  contentEntry: async () => withImage,
+  rawFileUrl: raw,
+ }, "/p/p/content/blog/welcome"); await flushPromises();
+ expect(w.get('[data-testid="field-image-uploader"] img').attributes("src")).toBe(raw("p", "public/uploads/cover.png"));
+ expect(w.get('[data-testid="body-rich"] img').attributes("src")).toBe(raw("p", "public/uploads/team.png"));
+ w.unmount();
 });

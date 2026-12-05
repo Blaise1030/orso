@@ -5,7 +5,7 @@ import { EditorView, lineNumbers } from "@codemirror/view";
 import { defaultHighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { oneDark } from "@codemirror/theme-one-dark";
 import { useTheme } from "@/lib/theme";
-import { languageForPath } from "./language";
+import { languageForPath } from "@/lib/codeLanguage";
 
 const props = defineProps<{ code: string; path: string }>();
 

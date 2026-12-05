@@ -35,6 +35,7 @@ import VersionsList from "./history/VersionsList.vue";
 import { startingFields } from "./create";
 import { filenameId, filenameSpec, patternExtension, primaryKey } from "./filename";
 import { entryAssetPath } from "./markdown";
+import { mediaAssetPath } from "./media";
 import { useContentStore } from "./store";
 import { IMAGE_REGISTRY } from "./ImageDialog.vue";
 import { REFERENCE_ENTRIES } from "./references";
@@ -145,8 +146,19 @@ const EDITOR_PANEL: SplitterItem = { id: "content-editor", slot: "editor", order
 const collectionQuery = ref("");
 const validNames = computed(() => new Set(validCollections.value.map(c => c.name)));
 
+/**
+ * Keep the collections the catalog lists that match. A group stays while it holds any: whole when
+ * its own name matches, else with just its matching entries.
+ */
 function filterNav(nodes: ContentNavNode[], q: string): ContentNavNode[] {
-  return nodes.filter(n => validNames.value.has(n.name) && (!q || (n.label || humanize(n.name)).toLowerCase().includes(q)));
+  const matches = (n: ContentNavNode) => !q || (n.label || humanize(n.name)).toLowerCase().includes(q);
+  return nodes.flatMap((n): ContentNavNode[] => {
+    if (n.type === "group") {
+      const children = filterNav(n.children ?? [], matches(n) ? "" : q);
+      return children.length ? [{ ...n, children }] : [];
+    }
+    return validNames.value.has(n.name) && matches(n) ? [n] : [];
+  });
 }
 
 const filteredNav = computed(() => {
@@ -363,9 +375,12 @@ function createBlocked(collection: ContentCollection): string | null {
 }
 /** A new entry opens as an unsaved draft; Save creates the file. */
 function newEntry(name: string) { store.startCreate(name); }
-/** Entry-relative image links shown in the rich editor are read from the project's files. */
+/**
+ * Saved image links are shown from the project's files: media library URLs (`/uploads/a.png`)
+ * from the media folder, entry-relative links from beside the entry.
+ */
 function resolveImage(src: string): string {
-  const e = store.entry; const path = e ? entryAssetPath(e.path, src) : null;
+  const e = store.entry; const path = mediaAssetPath(store.media, src) ?? (e ? entryAssetPath(e.path, src) : null);
   return path ? daemon.api.rawFileUrl(props.projectId, path) : src;
 }
 async function resume(change: Change) { try { await store.resumeSave(change.branch); showInUrl(); } catch { /* recorded on the store */ } }
@@ -438,6 +453,7 @@ function askAI(text: string) {
             <ContentNavNodes
               :nodes="filteredNav"
               :selected="store.selectedCollection"
+              :filtering="!!collectionQuery.trim()"
               @open="openNavLeaf"
             />
             <p v-if="!filteredNav.length" class="text-dimmed px-3 py-2 text-xs" data-testid="content-collections-empty">No matches</p>

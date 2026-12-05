@@ -2,7 +2,8 @@
 //! `orso.json` `content` when set, otherwise `.astro/orso-content.json`.
 use super::shape;
 use crate::settings::{
-    flatten_content, ContentCollectionConfig, ContentNode, ContentOperations, ProjectSettings,
+    flatten_content, ContentCollectionConfig, ContentCreate, ContentNode, ContentOperations,
+    ProjectSettings,
 };
 use crate::{error::ApiError, fs};
 use serde::{Deserialize, Serialize};
@@ -21,6 +22,9 @@ pub struct ContentNavNode {
     pub label: Option<String>,
     #[serde(rename = "type")]
     pub node_type: String,
+    /// Hugeicons name from `orso.yml` (`News01`); the app maps it, or shows the default icon.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub children: Option<Vec<ContentNavNode>>,
 }
@@ -59,6 +63,9 @@ pub struct ContentCollection {
     /// Site-path template for Open preview.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preview: Option<String>,
+    /// `create` options from `orso.yml`: `label` is the new-entry button's text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub create: Option<ContentCreate>,
     /// Resolved create/rename/delete switches. Omitted when every action is allowed.
     #[serde(default, skip_serializing_if = "ops_are_open")]
     pub operations: ContentOps,
@@ -321,6 +328,9 @@ fn field_authoring_to_descriptor_inner(
     if obj.get("required").and_then(Value::as_bool) == Some(true) {
         desc.insert("notEmpty".into(), Value::Bool(true));
     }
+    if raw_type == "text" {
+        desc.insert("multiline".into(), Value::Bool(true));
+    }
     copy_field_meta(obj, &mut desc);
     if let Some(values) = obj.get("values") {
         desc.insert("values".into(), values.clone());
@@ -389,7 +399,13 @@ fn copy_field_meta(obj: &Map<String, Value>, desc: &mut Map<String, Value>) {
         }
         _ => {}
     }
-    if let Some(language) = obj.get("language").and_then(Value::as_str) {
+    // `language` is orso's key; `options.format` is the Pages CMS spelling of the same thing.
+    let language = obj.get("language").and_then(Value::as_str).or_else(|| {
+        obj.get("options")
+            .and_then(|o| o.get("format"))
+            .and_then(Value::as_str)
+    });
+    if let Some(language) = language {
         desc.insert("language".into(), Value::String(language.to_string()));
     }
     if obj.get("readonly").and_then(Value::as_bool) == Some(true) {
@@ -513,6 +529,7 @@ fn collection_from_config(
         view,
         filename: cfg.filename.clone(),
         preview,
+        create: cfg.create.clone(),
         operations: ContentOps::resolve(&cfg.node_type, cfg.operations.as_ref()),
         list,
         subfolders: cfg.subfolders.unwrap_or(false),
@@ -623,7 +640,7 @@ fn settings_for_catalog(project_root: &Path) -> Result<crate::settings::ProjectS
     }
 }
 
-/// The sidebar: one flat list in the order `content` gives.
+/// The sidebar, in the order `content` gives: a group is a heading over its own entries.
 fn nav_from_settings(nodes: &[ContentNode]) -> Vec<ContentNavNode> {
     nodes
         .iter()
@@ -631,7 +648,8 @@ fn nav_from_settings(nodes: &[ContentNode]) -> Vec<ContentNavNode> {
             name: n.name.clone(),
             label: n.label.clone(),
             node_type: n.node_type.clone(),
-            children: None,
+            icon: n.icon.clone(),
+            children: n.is_group().then(|| nav_from_settings(n.children())),
         })
         .collect()
 }
@@ -647,6 +665,7 @@ fn nav_from_collections(collections: &[ContentCollection]) -> Vec<ContentNavNode
             } else {
                 "collection".into()
             },
+            icon: None,
             children: None,
         })
         .collect()
