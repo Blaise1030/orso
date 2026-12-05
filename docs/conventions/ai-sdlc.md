@@ -12,7 +12,7 @@ SPEC🧑 → PLAN🧑 → [/buildkit: BUILD → REVIEW ↺]🧑merge × slices (
 - `/shipkit` on its own resumes from the spec, the plan and GitHub.
 - `/shipkit status` reports where things stand.
 - `/shipkit spec|plan|release|retro` runs one phase.
-- `/buildkit #N` takes one issue to a ready PR (build, then review); `/buildkit review <PR>` reviews only.
+- `/buildkit #N` takes one issue to a ready PR (build, then review). It first confirms the expected outcome with you if the issue doesn't make it clear, and sends anything bigger than one PR to `/shipkit`; `/buildkit review <PR>` reviews only.
 - `/shipkit init report` checks that every rule below is still stated and its links resolve.
 
 ## Project rules

@@ -33,12 +33,27 @@ Read them from the project's SDLC conventions doc. In this repo that's `docs/con
 
 | Invocation | Does |
 |---|---|
-| `/buildkit <item or task>` | build.md, then review.md, then stops at the merge gate |
+| `/buildkit <item or task>` | **Before building**, then build.md, then review.md, then stops at the merge gate |
 | `/buildkit` | Resume: the first matching row of **State** decides |
-| `/buildkit build <item>` | build.md only |
+| `/buildkit build <item>` | **Before building**, then build.md only |
 | `/buildkit review <PR>` | review.md only, on an existing PR or branch |
 
-The work needs acceptance criteria. A tracker item or slice links them. For a task given in chat with none, write the criteria back as Given/When/Then and ask the human to confirm them before building. Anything bigger than one reviewable PR goes to `/shipkit` instead.
+## Before building
+
+Do both checks before build.md, every time. Neither one can be skipped because the work looks obvious.
+
+**1. Is it small enough?** Send it to `/shipkit` instead, and stop, if any of these is true:
+
+- It won't fit in one reviewable PR.
+- It has more than one user-visible outcome that could ship on its own.
+- It needs a product or design decision nobody has made yet.
+- It changes an interface other code depends on (an API, a data format, a schema), or code more than one owner reviews.
+
+Say which of these applies and suggest `/shipkit spec <idea>`. Don't trim the work to make it fit unless the human asks you to.
+
+**2. Is the expected outcome clear?** You must be able to write each acceptance criterion as Given/When/Then, with an outcome a test can check. If the item has criteria, read them back and check. If they're missing, vague ("works well", "handles errors", "faster") or say what to build but not what should happen, ask the human what the expected outcome is. Use the human-question tool if there is one. Propose criteria as Given/When/Then for them to confirm or correct, and start building only once they confirm. Don't guess an outcome.
+
+When `/shipkit` calls buildkit on a slice, the slice was already sized and its criteria approved. If one is still unclear, don't ask: end with `BLOCKED` and the question.
 
 ## State
 

@@ -5,7 +5,7 @@
 **Out:** commits on the item's branch, with every acceptance criterion covered by a passing test.
 **Gate:** none. Go straight to review.md.
 
-1. Read the item and any spec and plan sections it links to. If the acceptance criteria are missing or a blocker is still open, mark the item blocked and stop. (A task from chat gets its criteria confirmed first: see SKILL.md.)
+1. Read the item and any spec and plan sections it links to. SKILL.md's **Before building** checks have already run, so the work fits one PR and its expected outcome is confirmed. If a blocker is still open, mark the item blocked and stop.
 2. If it's a tracker item, claim it: remove the ready label and comment which branch you're working on.
 3. Work in an isolated workspace on the branch the project's integration rules give you.
 4. Read the conventions for every area you'll touch, including where tests live.
