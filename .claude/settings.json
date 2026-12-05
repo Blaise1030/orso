@@ -117,5 +117,16 @@
         ]
       }
     ]
+  },
+  "extraKnownMarketplaces": {
+    "shipit": {
+      "source": {
+        "source": "github",
+        "repo": "Blaise1030/shipit"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "shipit@shipit": true
   }
 }

@@ -80,6 +80,12 @@
 
 # ── Growth & docs: homepage, help centre, blog ──
 /site/                               @Blaise1030
+/services/plugins-api/               @Blaise1030
+# plugins
+/web/src/modules/plugins/            @Blaise1030
+/src/plugins/                        @Blaise1030
+/tests/plugins/                      @Blaise1030
+/e2e/specs/plugins/                  @Blaise1030
 # The bridge inside site/ and the starter belongs to Editing (after the two folders above).
 /site/integrations/orso/             @Blaise1030
 /templates/astro-starter/integrations/orso/  @Blaise1030

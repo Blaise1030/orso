@@ -32,7 +32,7 @@ The live site can't be edited directly. To start something new, choose **New tas
 
 Everything you edit, and everything the assistant edits, goes onto the current task. To work on something unrelated, start another task so the two can be reviewed and published separately.
 
-Next to the task, its status button shows where it is in review: **Not shared**, **Draft**, **Open**, **Approved**, **Changes requested** or **Merged**. Its menu has the links to the deployed preview and to GitHub, **Ask for review**, and **Publish**. The **Changes** button beside it shows how many lines the task adds and removes. Choose it to see every changed file and what changed in each one.
+Next to the task, its status button shows where it is in review: **Draft** (not shared yet, or shared as a draft), **Waiting for review**, **Greenlit**, **Sent back** or **Published**. Its menu has the links to the deployed preview and to GitHub, **Ask for review**, and **Publish**. The **Changes** button beside it shows how many lines the task adds and removes. Choose it to see every changed file and what changed in each one.
 
 ## The assistant
 

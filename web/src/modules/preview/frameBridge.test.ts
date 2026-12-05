@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isBridgeMessage } from "./frameBridge";
+import { BRIDGE_TYPE, isBridgeMessage } from "./frameBridge";
 
 const element = {
   label: "h1#title",
@@ -51,5 +51,13 @@ describe("isBridgeMessage", () => {
       isBridgeMessage({ type: "orso:preview", op: "pick", element: { ...element, file: 3 } }),
     ).toBe(false);
     expect(isBridgeMessage({ type: "orso:preview", op: "scroll" })).toBe(false);
+  });
+});
+
+describe("isBridgeMessage: size", () => {
+  it("accepts a positive finite page height and nothing else", () => {
+    const size = (height: unknown) => isBridgeMessage({ type: BRIDGE_TYPE, op: "size", height });
+    expect(size(3200)).toBe(true);
+    expect([size(0), size(-1), size(Infinity), size(Number.NaN), size("3200")]).toEqual([false, false, false, false, false]);
   });
 });

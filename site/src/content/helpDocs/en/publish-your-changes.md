@@ -7,7 +7,7 @@ order: 3
 
 ## Publish
 
-Once the task is **Approved**, open its status menu in the header and choose **Publish**. orso merges the pull request into `main`. Your deploy then builds the site from `main` and puts it live.
+Once the task is **Greenlit**, open its status menu in the header and choose **Publish**. orso merges the pull request into `main`. Your deploy then builds the site from `main` and puts it live.
 
 With the template's [Cloudflare workflow](/help/publish-to-cloudflare/), the live site usually updates within a few minutes. Choose **Open live site** to check it.
 
