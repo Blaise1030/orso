@@ -46,10 +46,15 @@ async function openEntry(page: Page, env: Env, collection: string, id: string) {
 const entryBinding = (page: Page, file: string, branch: string) =>
   page.getByTestId("content-panel").getByTitle(`${file} · ${branch}`);
 
-/** Open the language menu and return its item for `locale`. */
+/**
+ * Open the language menu and return its item for `locale`. Whether the menu is open is read from
+ * its button: just after a pick the items are still fading out, so their visibility would say
+ * "open" for a menu that is closing.
+ */
 async function localeItem(page: Page, locale: string) {
   const item = page.getByTestId(`content-locale-${locale}`);
-  if (!(await item.isVisible())) await page.getByTestId("content-locale-menu").click();
+  const menu = page.getByTestId("content-locale-menu");
+  if ((await menu.getAttribute("aria-expanded")) !== "true") await menu.click();
   await expect(item).toBeVisible();
   return item;
 }
