@@ -19,6 +19,7 @@
 
 Stop and tell the human if any of these fail:
 - Inside a git repo.
+- The skills in `/shipkit`'s and `/buildkit`'s **Requires** tables are installed.
 - Working tree clean. If it isn't, offer an isolated workspace; never stash someone's work.
 - The tracker's CLI or API is reachable, if a tracker is already known.
 

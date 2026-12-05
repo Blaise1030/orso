@@ -14,6 +14,15 @@ BUILD → REVIEW ↺ → 🧑merge
 - [build.md](build.md): test-first, until every acceptance criterion has a passing test. Tests follow [writing-good-tests.md](writing-good-tests.md).
 - [review.md](review.md): prove it with real check output, open a draft PR, then loop on fresh-eyes, code and security review and CI until clean.
 
+## Requires
+
+These skills must be installed beside this one. Check before starting; if one is missing, say which and stop. Don't substitute a self-review or skip the step.
+
+| Skill | Used in |
+|---|---|
+| `elephant-goldfish-review` | build.md (`test_critic` on the tests) and review.md (pass 1 on the PR) |
+| `record-product-video` | review.md, only when the change touches UI |
+
 ## Project rules
 
 The phase files hold the process. The project's own rules decide the rest: tracker and labels, integration (branch names, bases, building on unmerged work), commit and PR format, required checks, test locations, ownership, review and security rules, and where demos go.

@@ -5,6 +5,8 @@ description: Use when a spec, plan, design doc, PR description or diff needs a f
 
 # Elephant-Goldfish review
 
+Used by `/shipkit` (spec, plan) and `/buildkit` (tests, PR), which require it.
+
 The agent that wrote something is the worst reader of it. It remembers what it meant, so it can't see an undefined term, a gap between sections, a default it never chose or a feature nobody needs. This is Google's Elephant-Goldfish Model:
 
 - **Elephant:** you, the agent holding the context. You write the work, and you resolve the findings.

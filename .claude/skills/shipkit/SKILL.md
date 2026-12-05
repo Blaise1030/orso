@@ -11,6 +11,16 @@ Runs a feature from idea to release. Each phase is one file, read only when it r
 SPEC🧑 → PLAN🧑 → [/buildkit: BUILD → REVIEW ↺]🧑merge × slices (parallel) → RELEASE🧑 → RETRO🧑
 ```
 
+## Requires
+
+These skills must be installed beside this one. Check before starting; if one is missing, say which and stop. Don't substitute a self-review or skip the step.
+
+| Skill | Used in |
+|---|---|
+| `buildkit` | every slice: build and review, and the Done list and Report line |
+| `elephant-goldfish-review` | spec.md and plan.md, before their gates (and inside `buildkit`) |
+| `record-product-video` | inside `buildkit`, for slices that touch UI |
+
 ## Project rules
 
 The phase files hold the process. The project's own rules decide everything else: tracker and labels, where artifacts live, integration (branch names, bases, building on unmerged work), commit and PR format, required checks, test locations, ownership, review and security rules, and the release checklist.
