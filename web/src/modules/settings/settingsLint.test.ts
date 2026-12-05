@@ -32,8 +32,7 @@ describe("orso.json schema", () => {
     expect(at(["content", 1, "fields", 0, "component"])).toEqual(['unknown component "missing"']);
     expect(at(["content", 1, "fields", 1, "type"])).toEqual(["rich-text is only allowed on the field named body"]);
     expect(at(["content", 1, "fields", 2])).toEqual(["needs a type or a component"]);
-    expect(at(["content", 2, "type"])).toEqual(['use "collection" or "file" (groups are not supported)']);
-    expect(at(["content", 2, "content"])).toEqual(["groups are not supported: list these entries directly under content"]);
+    expect(at(["content", 2, "path"])).toEqual(["a group must not have a path"]);
     expect(at(["components", "a"])).toContain('component "a" refers back to itself');
   });
 
@@ -58,6 +57,77 @@ describe("orso.json schema", () => {
     expect(paths).toContain(JSON.stringify(["i18n", "locales", 1]));
     expect(paths.some(p => p.startsWith(JSON.stringify(["content", 0, "i18n"]).slice(0, -1)))).toBe(true);
     expect(paths.some(p => p.startsWith(JSON.stringify(["content", 1, "i18n"]).slice(0, -1)))).toBe(true);
+    expect(schemaProblems({ content: [{ name: "docs", type: "group", i18n: true, items: [{ name: "guides", path: "g", i18n: true }] }] }).map(p => p.message))
+      .toEqual(["a group must not have i18n: it is only a sidebar heading"]);
+  });
+
+  it("accepts groups nesting entries under items or content", () => {
+    expect(schemaProblems({
+      content: [
+        { name: "docs", label: "Docs", type: "group", items: [
+          { name: "guides", path: "src/content/guides" },
+          { name: "api", type: "group", content: [{ name: "endpoints", path: "src/content/endpoints" }] },
+        ] },
+        { name: "posts", path: "src/content/posts" },
+      ],
+    })).toEqual([]);
+  });
+
+  it("checks entries inside groups, and names across the whole tree", () => {
+    const problems = schemaProblems({
+      content: [
+        { name: "posts", path: "a" },
+        { name: "docs", type: "group", items: [{ name: "posts", path: "b" }, { name: "guides" }] },
+        { name: "help", type: "group", fields: [], items: [], content: [] },
+        { name: "blog", path: "c", items: [] },
+      ],
+    });
+    const at = (path: (string | number)[]) => problems.filter(p => JSON.stringify(p.path) === JSON.stringify(path)).map(p => p.message);
+    expect(at(["content", 1, "items", 0, "name"])).toEqual(['duplicate content name "posts"']);
+    expect(at(["content", 1, "items", 1])).toEqual(["a collection needs a path"]);
+    expect(at(["content", 2, "fields"])).toEqual(["a group must not have fields"]);
+    expect(at(["content", 2, "content"])).toEqual(["list the group's entries under items or content, not both"]);
+    expect(at(["content", 3, "items"])).toEqual(["only a group can nest entries: set type to group"]);
+  });
+
+  it("flags entry settings on a group, and an empty path or null fields", () => {
+    const problems = schemaProblems({
+      content: [
+        { name: "docs", type: "group", kind: "markdown", view: { fields: ["title"] }, icon: "book", items: [] },
+        { name: "help", type: "group", path: "", fields: null, items: [] },
+      ],
+    });
+    const at = (path: (string | number)[]) => problems.filter(p => JSON.stringify(p.path) === JSON.stringify(path)).map(p => p.message);
+    expect(at(["content", 0, "kind"])).toEqual(["a group must not have kind: it is only a sidebar heading"]);
+    expect(at(["content", 0, "view"])).toEqual(["a group must not have view: it is only a sidebar heading"]);
+    expect(at(["content", 0, "icon"])).toEqual([]);
+    // An empty path and null fields already fail their own types, so the group rules add nothing.
+    expect(at(["content", 1, "path"])).toEqual(["must not be empty"]);
+    expect(at(["content", 1, "fields"])).not.toEqual([]);
+    expect(schemaProblems({ content: [{ name: "a", type: "group", path: "x", fields: [] }] }).map(p => p.message))
+      .toEqual(["a group must not have a path", "a group must not have fields"]);
+  });
+
+  it("accepts icons on any entry and a create label, and checks their types", () => {
+    expect(schemaProblems({
+      content: [
+        { name: "news", path: "a", icon: "News01", create: { label: "Add a newsletter" } },
+        { name: "media", type: "group", icon: "Image01", items: [{ name: "about", type: "file", path: "b.json", icon: "Unknown" }] },
+      ],
+    })).toEqual([]);
+    const problems = schemaProblems({
+      content: [
+        { name: "news", path: "a", icon: 3, create: { label: "" } },
+        { name: "blog", path: "b", icon: "", create: { title: "x" } },
+      ],
+    });
+    const at = (path: (string | number)[]) => problems.filter(p => JSON.stringify(p.path) === JSON.stringify(path)).map(p => p.message);
+    expect(at(["content", 0, "icon"])).toHaveLength(1);
+    expect(at(["content", 0, "create", "label"])).toEqual(["must not be empty"]);
+    expect(at(["content", 1, "icon"])).toEqual(["must not be empty"]);
+    expect(problems.some(p => p.path.join(".").startsWith("content.1.create"))).toBe(true);
+    expect(schemaProblems({ content: [{ name: "media", type: "group", create: { label: "Add" }, items: [] }] }).map(p => p.message))
+      .toEqual(["a group must not have create: it is only a sidebar heading"]);
   });
 
   it("must be an object", () => {

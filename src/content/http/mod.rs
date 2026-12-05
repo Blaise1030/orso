@@ -41,7 +41,12 @@ pub async fn collections(
             c.reason = Some(PREVIEW_REASON.into());
         }
     }
-    Ok(Json(json!({ "collections": collections, "nav": nav })))
+    let mut body = json!({ "collections": collections, "nav": nav });
+    // Where saved uploads live, so the editor can show `output` URLs from the project's files.
+    if let Some(media) = crate::settings::media(&root) {
+        body["media"] = json!(media);
+    }
+    Ok(Json(body))
 }
 pub async fn entries(
     State(state): State<AppState>,

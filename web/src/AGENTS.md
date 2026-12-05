@@ -11,7 +11,7 @@ Each module's `index.ts` is its public API: code outside `modules/<m>/` imports 
 - `content/` — Content collections editor: panel, entry forms, history, image handling.
 - `content-schema/` — Content schema builder: field, view and preview-link editors.
 - `design/` — Design tokens panel/form syncing `DESIGN.md`.
-- `files/` — Project file tree, CodeMirror viewer/editor, language detection.
+- `files/` — Project file tree, CodeMirror viewer/editor (language detection is shared, in `@/lib/codeLanguage`).
 - `github/` — GitHub sign-in/account UI, `gh` guide, repo browser support.
 - `preview/` — Site preview frame: fit, element picker, conflict highlight, checks.
 - `projects/` — Project grid, new-project/clone dialogs, repo browser, invites.
