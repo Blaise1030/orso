@@ -1,0 +1,9 @@
+The padding between the outlet to the edge of the screen should be px-2 the header to the edge orizontally should be px-6
+
+---
+
+Change the plus button for the agent bototm rail to be ouline
+
+---
+
+The agent bottom rail horizontal padding to the edge should be px-4 instead
