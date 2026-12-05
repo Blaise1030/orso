@@ -246,6 +246,7 @@ fn fields_to_descriptor_inner(
     stack: &mut Vec<String>,
 ) -> Result<Value, String> {
     let mut properties = Map::new();
+    let mut hidden = Vec::new();
     let Some(arr) = fields.as_array() else {
         return Ok(json!({ "type": "object", "required": true, "properties": {} }));
     };
@@ -259,13 +260,74 @@ fn fields_to_descriptor_inner(
         if name == "body" {
             continue;
         }
+        // Not shown in the form, but named so a save with `contentMerge: false` keeps its value.
         if obj.get("hidden").and_then(Value::as_bool) == Some(true) {
+            hidden.push(Value::String(name.into()));
             continue;
         }
         let desc = field_authoring_to_descriptor_inner(obj, components, stack)?;
         properties.insert(name.into(), desc);
     }
-    Ok(json!({ "type": "object", "required": true, "properties": Value::Object(properties) }))
+    let mut desc =
+        json!({ "type": "object", "required": true, "properties": Value::Object(properties) });
+    if !hidden.is_empty() {
+        desc["hiddenKeys"] = Value::Array(hidden);
+    }
+    Ok(desc)
+}
+
+/// Pages CMS spellings in orso's: `options.{values,collection,format}` become the flat
+/// `values`/`collection`/`language`, and `list: true | {min, max, default, collapsible}` (or
+/// `multiple: true`) becomes `type: array` with the field itself as `items`.
+pub(crate) fn normalize_field(obj: &Map<String, Value>) -> Map<String, Value> {
+    let mut field = obj.clone();
+    if let Some(Value::Object(options)) = field.get("options").cloned() {
+        let renames = [
+            ("values", "values"),
+            ("collection", "collection"),
+            ("format", "language"),
+            ("multiple", "multiple"),
+        ];
+        for (from, to) in renames {
+            if let Some(value) = options.get(from) {
+                field.entry(to).or_insert_with(|| value.clone());
+            }
+        }
+    }
+    let multiple = field.get("multiple").and_then(Value::as_bool) == Some(true);
+    let list = match field.get("list") {
+        Some(Value::Bool(true)) => Some(Map::new()),
+        Some(Value::Object(list)) => Some(list.clone()),
+        _ if multiple => Some(Map::new()),
+        _ => None,
+    };
+    let Some(list) = list else {
+        return field;
+    };
+    let mut outer = Map::new();
+    outer.insert("type".into(), Value::String("array".into()));
+    for key in ["name", "label", "description", "required", "hidden"] {
+        if let Some(value) = field.remove(key) {
+            outer.insert(key.into(), value);
+        }
+    }
+    // `required: true` on the field means each item must be filled in too.
+    if outer.get("required").and_then(Value::as_bool) == Some(true) {
+        field.insert("required".into(), Value::Bool(true));
+    }
+    for key in ["min", "max", "default", "collapsible"] {
+        if let Some(value) = list.get(key) {
+            outer.insert(key.into(), value.clone());
+        }
+    }
+    field.remove("list");
+    field.remove("multiple");
+    // Other options (a media library, say) still apply to each item.
+    if let Some(Value::Object(options)) = field.get_mut("options") {
+        options.remove("multiple");
+    }
+    outer.insert("items".into(), Value::Object(field));
+    outer
 }
 
 fn field_authoring_to_descriptor_inner(
@@ -273,6 +335,8 @@ fn field_authoring_to_descriptor_inner(
     components: &Map<String, Value>,
     stack: &mut Vec<String>,
 ) -> Result<Value, String> {
+    let normalized = normalize_field(obj);
+    let obj = &normalized;
     if let Some(comp) = obj.get("component").and_then(Value::as_str) {
         if stack.iter().any(|s| s == comp) {
             return Err(format!("component cycle involving {comp:?}"));
@@ -291,9 +355,18 @@ fn field_authoring_to_descriptor_inner(
                 m.insert("label".into(), label.clone());
             }
         }
-        let required = obj.get("required").and_then(Value::as_bool).unwrap_or(true);
+        let declared = obj.get("required").and_then(Value::as_bool);
         if let Some(m) = desc.as_object_mut() {
-            m.insert("required".into(), Value::Bool(required));
+            m.insert("required".into(), Value::Bool(declared.unwrap_or(true)));
+            match declared {
+                Some(true) => {
+                    m.insert("notEmpty".into(), Value::Bool(true));
+                }
+                Some(false) => {
+                    m.remove("notEmpty");
+                }
+                None => {}
+            }
             if obj.get("readonly").and_then(Value::as_bool) == Some(true) {
                 m.insert("readonly".into(), Value::Bool(true));
             }
@@ -305,7 +378,9 @@ fn field_authoring_to_descriptor_inner(
     let required = obj.get("required").and_then(Value::as_bool).unwrap_or(true);
 
     if raw_type == "block" {
-        return block_descriptor(obj, components, stack, required);
+        let mut desc = block_descriptor(obj, components, stack, required)?;
+        mark_not_empty(obj, &mut desc);
+        return Ok(desc);
     }
 
     if !KNOWN_FIELD_TYPES.contains(&raw_type) {
@@ -326,6 +401,9 @@ fn field_authoring_to_descriptor_inner(
     let mut desc = Map::new();
     desc.insert("type".into(), Value::String(mapped.into()));
     desc.insert("required".into(), Value::Bool(required));
+    if obj.get("required").and_then(Value::as_bool) == Some(true) {
+        desc.insert("notEmpty".into(), Value::Bool(true));
+    }
     if raw_type == "text" {
         desc.insert("multiline".into(), Value::Bool(true));
     }
@@ -348,13 +426,29 @@ fn field_authoring_to_descriptor_inner(
         if let Some(props) = nested.get("properties") {
             desc.insert("properties".into(), props.clone());
         }
+        if let Some(hidden) = nested.get("hiddenKeys") {
+            desc.insert("hiddenKeys".into(), hidden.clone());
+        }
     } else if let Some(properties_nested) = obj.get("properties") {
         desc.insert("properties".into(), properties_nested.clone());
     }
     if let Some(collection) = obj.get("collection") {
         desc.insert("collection".into(), collection.clone());
     }
+    if mapped == "array" {
+        list_meta(obj, &mut desc);
+    }
     Ok(Value::Object(desc))
+}
+
+/// A field the author marked `required: true` refuses empty values too, as in Pages CMS; an
+/// unmarked field (required by default) only needs to be present.
+fn mark_not_empty(obj: &Map<String, Value>, desc: &mut Value) {
+    if obj.get("required").and_then(Value::as_bool) == Some(true) {
+        if let Some(m) = desc.as_object_mut() {
+            m.insert("notEmpty".into(), Value::Bool(true));
+        }
+    }
 }
 
 fn copy_field_meta(obj: &Map<String, Value>, desc: &mut Map<String, Value>) {
@@ -398,6 +492,30 @@ fn copy_field_meta(obj: &Map<String, Value>, desc: &mut Map<String, Value>) {
     }
 }
 
+/// A list's item limits and collapsible cards: `min`/`max` → `minItems`/`maxItems`,
+/// `collapsible: true | {collapsed, summary}` → `collapsed` and `summary`.
+fn list_meta(obj: &Map<String, Value>, desc: &mut Map<String, Value>) {
+    if let Some(min) = obj.get("min").and_then(Value::as_u64) {
+        desc.insert("minItems".into(), Value::from(min));
+    }
+    if let Some(max) = obj.get("max").and_then(Value::as_u64) {
+        desc.insert("maxItems".into(), Value::from(max));
+    }
+    match obj.get("collapsible") {
+        Some(Value::Bool(true)) => {
+            desc.insert("collapsed".into(), Value::Bool(false));
+        }
+        Some(Value::Object(c)) => {
+            let collapsed = c.get("collapsed").and_then(Value::as_bool).unwrap_or(false);
+            desc.insert("collapsed".into(), Value::Bool(collapsed));
+            if let Some(summary) = c.get("summary").and_then(Value::as_str) {
+                desc.insert("summary".into(), Value::String(summary.to_string()));
+            }
+        }
+        _ => {}
+    }
+}
+
 fn block_descriptor(
     obj: &Map<String, Value>,
     components: &Map<String, Value>,
@@ -431,6 +549,7 @@ fn block_descriptor(
     desc.insert("type".into(), Value::String("array".into()));
     desc.insert("required".into(), Value::Bool(required));
     copy_field_meta(obj, &mut desc);
+    list_meta(obj, &mut desc);
     desc.insert(
         "items".into(),
         json!({
@@ -1141,5 +1260,172 @@ fn parsed_entry(
         branch,
         locale: None,
         translations: None,
+    }
+}
+
+#[cfg(test)]
+mod field_descriptor_tests {
+    use super::*;
+
+    #[test]
+    fn hidden_fields_leave_the_form_but_are_named_as_hidden_keys() {
+        let fields = json!([
+            { "name": "title", "type": "string" },
+            { "name": "legacyId", "type": "number", "hidden": true },
+            { "name": "seo", "type": "object", "fields": [
+                { "name": "title", "type": "string" },
+                { "name": "tracking", "type": "string", "hidden": true }
+            ] }
+        ]);
+        let desc = fields_to_descriptor(&fields, &Map::new()).unwrap();
+        assert!(desc["properties"].get("legacyId").is_none());
+        assert_eq!(desc["hiddenKeys"], json!(["legacyId"]));
+        assert_eq!(desc["properties"]["seo"]["hiddenKeys"], json!(["tracking"]));
+        assert!(desc["properties"]["seo"]["properties"]
+            .get("tracking")
+            .is_none());
+    }
+
+    #[test]
+    fn only_declared_required_refuses_empty_values() {
+        let mut components = Map::new();
+        components.insert("seo".into(), json!({ "type": "string", "required": true }));
+        let fields = json!([
+            { "name": "title", "type": "string", "required": true },
+            { "name": "summary", "type": "string" },
+            { "name": "note", "type": "string", "required": false },
+            { "name": "seoTitle", "component": "seo" },
+            { "name": "seoOptional", "component": "seo", "required": false }
+        ]);
+        let desc = fields_to_descriptor(&fields, &components).unwrap();
+        let p = &desc["properties"];
+        assert_eq!(p["title"]["notEmpty"], true);
+        assert!(p["summary"].get("notEmpty").is_none());
+        assert!(p["note"].get("notEmpty").is_none());
+        assert_eq!(p["seoTitle"]["notEmpty"], true);
+        assert!(p["seoOptional"].get("notEmpty").is_none());
+        assert_eq!(p["seoOptional"]["required"], false);
+    }
+
+    #[test]
+    fn pattern_object_gives_regex_and_message() {
+        let fields = json!([{ "name": "sku", "type": "string",
+            "pattern": { "regex": "^[A-Z]+$", "message": "Capitals only" } }]);
+        let desc = fields_to_descriptor(&fields, &Map::new()).unwrap();
+        assert_eq!(desc["properties"]["sku"]["pattern"], "^[A-Z]+$");
+        assert_eq!(desc["properties"]["sku"]["patternMessage"], "Capitals only");
+    }
+
+    fn field(fields: Value) -> Value {
+        let desc = fields_to_descriptor(&fields, &Map::new()).unwrap();
+        let name = fields[0]["name"].as_str().unwrap().to_string();
+        desc["properties"][name].clone()
+    }
+
+    #[test]
+    fn list_true_is_an_array_of_the_field() {
+        let listed = field(json!([{ "name": "tags", "type": "string", "list": true }]));
+        let flat =
+            field(json!([{ "name": "tags", "type": "array", "items": { "type": "string" } }]));
+        assert_eq!(listed["type"], "array");
+        assert_eq!(listed["items"]["type"], "string");
+        assert_eq!(listed, flat);
+    }
+
+    #[test]
+    fn list_object_gives_limits_and_collapsible_summary() {
+        let listed = field(json!([{
+            "name": "faq", "label": "FAQ", "type": "object",
+            "list": { "min": 1, "max": 3, "collapsible": { "collapsed": true, "summary": "{index}. {fields.question}" } },
+            "fields": [{ "name": "question", "type": "string" }]
+        }]));
+        assert_eq!(listed["type"], "array");
+        assert_eq!(listed["label"], "FAQ");
+        assert_eq!(listed["minItems"], 1);
+        assert_eq!(listed["maxItems"], 3);
+        assert_eq!(listed["collapsed"], true);
+        assert_eq!(listed["summary"], "{index}. {fields.question}");
+        assert_eq!(listed["items"]["type"], "object");
+        assert!(listed["items"].get("label").is_none());
+        assert_eq!(listed["items"]["properties"]["question"]["type"], "string");
+    }
+
+    #[test]
+    fn array_spelling_with_min_max_matches_the_list_spelling() {
+        let listed = field(json!([{
+            "name": "faq", "type": "object",
+            "list": { "min": 1, "max": 3, "collapsible": { "collapsed": false, "summary": "{fields.q}" } },
+            "fields": [{ "name": "q", "type": "string" }]
+        }]));
+        let flat = field(json!([{
+            "name": "faq", "type": "array", "min": 1, "max": 3,
+            "collapsible": { "collapsed": false, "summary": "{fields.q}" },
+            "items": { "type": "object", "fields": [{ "name": "q", "type": "string" }] }
+        }]));
+        assert_eq!(listed, flat);
+    }
+
+    #[test]
+    fn a_listed_component_is_an_array_of_the_component() {
+        let mut components = Map::new();
+        components.insert(
+            "link".into(),
+            json!({ "type": "object", "fields": [{ "name": "url", "type": "string" }] }),
+        );
+        let desc = fields_to_descriptor(
+            &json!([{ "name": "links", "component": "link", "list": true }]),
+            &components,
+        )
+        .unwrap();
+        assert_eq!(desc["properties"]["links"]["type"], "array");
+        assert_eq!(
+            desc["properties"]["links"]["items"]["properties"]["url"]["type"],
+            "string"
+        );
+    }
+
+    #[test]
+    fn options_object_matches_the_flat_keys() {
+        let nested = field(
+            json!([{ "name": "kind", "type": "select", "options": { "values": ["a", "b"] } }]),
+        );
+        let flat = field(json!([{ "name": "kind", "type": "select", "values": ["a", "b"] }]));
+        assert_eq!(nested, flat);
+        assert_eq!(nested["values"], json!(["a", "b"]));
+
+        let nested = field(
+            json!([{ "name": "author", "type": "reference", "options": { "collection": "authors" } }]),
+        );
+        let flat =
+            field(json!([{ "name": "author", "type": "reference", "collection": "authors" }]));
+        assert_eq!(nested, flat);
+        assert_eq!(nested["collection"], "authors");
+
+        let nested =
+            field(json!([{ "name": "snippet", "type": "code", "options": { "format": "ts" } }]));
+        assert_eq!(nested["language"], "ts");
+    }
+
+    #[test]
+    fn multiple_stores_a_list_of_choices() {
+        let nested = field(
+            json!([{ "name": "tags", "type": "select", "required": false,
+            "options": { "values": ["news", "guide"], "multiple": true } }]),
+        );
+        let flat = field(
+            json!([{ "name": "tags", "type": "select", "required": false,
+            "values": ["news", "guide"], "multiple": true }]),
+        );
+        assert_eq!(nested, flat);
+        assert_eq!(nested["type"], "array");
+        assert_eq!(nested["required"], false);
+        assert_eq!(nested["items"]["type"], "enum");
+        assert_eq!(nested["items"]["values"], json!(["news", "guide"]));
+
+        let refs = field(json!([{ "name": "authors", "type": "reference",
+            "options": { "collection": "people", "multiple": true } }]));
+        assert_eq!(refs["type"], "array");
+        assert_eq!(refs["items"]["type"], "reference");
+        assert_eq!(refs["items"]["collection"], "people");
     }
 }

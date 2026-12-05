@@ -787,6 +787,10 @@ export interface ContentCollection {
 export interface FieldDescriptor {
   type: "string" | "boolean" | "number" | "date" | "literal" | "enum" | "array" | "object" | "union" | "reference" | "image" | "code" | "uuid" | "file" | "color" | "unsupported";
   required: boolean;
+  /** `required: true` in `orso.yml`: an empty string counts as missing too (Pages CMS). */
+  notEmpty?: boolean;
+  /** Fields declared `hidden`: left out of the form, kept in the file on save. */
+  hiddenKeys?: string[];
   label?: string;
   description?: string;
   pattern?: string;
@@ -799,6 +803,12 @@ export interface FieldDescriptor {
   default?: unknown;
   values?: unknown[];
   items?: FieldDescriptor;
+  /** List limits (`list: {min, max}`): the form won't go past them and a save checks them. */
+  minItems?: number;
+  maxItems?: number;
+  /** Collapsible list items: whether they start closed, and the template each closed card shows. */
+  collapsed?: boolean;
+  summary?: string;
   properties?: Record<string, FieldDescriptor>;
   discriminator?: string;
   variants?: FieldDescriptor[];

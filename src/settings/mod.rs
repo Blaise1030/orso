@@ -998,6 +998,58 @@ fn node_extras(
     node_display(name, obj)
 }
 
+/// `list: true | {min, max, default, collapsible}`, `min`/`max`/`collapsible` on an array, and
+/// `options: {values, multiple, …}`: the shapes the editor reads (see `content::catalog`).
+fn list_and_options_ok(f: &Map<String, Value>) -> Result<(), String> {
+    let limits = match f.get("list") {
+        None | Some(Value::Bool(_)) => {
+            (f.get("type").and_then(Value::as_str) == Some("array")).then_some(f)
+        }
+        Some(Value::Object(list)) => Some(list),
+        Some(_) => return Err("list must be true, false or an object".into()),
+    };
+    if let Some(limits) = limits {
+        let count = |key: &str| match limits.get(key) {
+            None => Ok(None),
+            Some(v) => v
+                .as_u64()
+                .map(Some)
+                .ok_or_else(|| format!("{key} must be a whole number, 0 or more")),
+        };
+        if let (Some(min), Some(max)) = (count("min")?, count("max")?) {
+            if min > max {
+                return Err("min must not be more than max".into());
+            }
+        }
+        match limits.get("collapsible") {
+            None | Some(Value::Bool(_)) => {}
+            Some(Value::Object(c)) => {
+                if c.get("collapsed").is_some_and(|v| !v.is_boolean()) {
+                    return Err("collapsible.collapsed must be a boolean".into());
+                }
+                if c.get("summary").is_some_and(|v| !v.is_string()) {
+                    return Err("collapsible.summary must be a string".into());
+                }
+            }
+            Some(_) => return Err("collapsible must be a boolean or an object".into()),
+        }
+    }
+    let options = match f.get("options") {
+        None => None,
+        Some(Value::Object(options)) => Some(options),
+        Some(_) => return Err("options must be an object".into()),
+    };
+    for map in [Some(f), options].into_iter().flatten() {
+        if map.get("values").is_some_and(|v| !v.is_array()) {
+            return Err("values must be a list".into());
+        }
+        if map.get("multiple").is_some_and(|v| !v.is_boolean()) {
+            return Err("multiple must be a boolean".into());
+        }
+    }
+    Ok(())
+}
+
 fn validate_fields_array(
     owner: &str,
     fields: &Value,
@@ -1024,11 +1076,26 @@ fn validate_fields_array(
                 "{owner:?}: field {fname:?} needs a type or component"
             ));
         }
+        list_and_options_ok(f).map_err(|m| format!("{owner:?}: field {fname:?} {m}"))?;
         let ftype = f.get("type").and_then(Value::as_str).unwrap_or("");
         if ftype == "rich-text" && fname != "body" {
             return Err(format!(
                 "{owner:?}: rich-text is only allowed on the body field"
             ));
+        }
+        // Saves check `pattern` with the `regex` crate, so a pattern it can't compile (lookaround,
+        // backreferences) would refuse every save of that field; refuse the config instead.
+        let regex = match f.get("pattern") {
+            Some(Value::String(p)) => Some(p.as_str()),
+            Some(Value::Object(p)) => p.get("regex").and_then(Value::as_str),
+            _ => None,
+        };
+        if let Some(regex) = regex.filter(|r| !r.is_empty()) {
+            if regex::Regex::new(regex).is_err() {
+                return Err(format!(
+                    "{owner:?}: field {fname:?} pattern {regex:?} is not a regular expression orso can check (lookaround and backreferences are not supported)"
+                ));
+            }
         }
         if let Some(comp) = f.get("component").and_then(Value::as_str) {
             if stack.iter().any(|s| s == comp) {
@@ -1048,6 +1115,19 @@ fn validate_fields_array(
         }
         if let Some(nested) = f.get("fields") {
             validate_fields_array(owner, nested, components, stack)?;
+        }
+        // An array's `items` is one more field (Repeatable writes nested fields there).
+        if let Some(items) = f
+            .get("items")
+            .filter(|i| i.get("type").is_some() || i.get("component").is_some())
+        {
+            // Named after its list, so a problem names the field the author wrote.
+            let mut items = items.clone();
+            if let (Some(item), false) = (items.as_object_mut(), fname.is_empty()) {
+                item.entry("name")
+                    .or_insert_with(|| Value::String(fname.to_string()));
+            }
+            validate_fields_array(owner, &Value::Array(vec![items]), components, stack)?;
         }
         if let Some(blocks) = f.get("blocks").and_then(Value::as_array) {
             for block in blocks {
@@ -2119,6 +2199,47 @@ mod tests {
     }
 
     #[test]
+    fn field_pattern_the_daemon_cannot_compile_is_refused() {
+        for pattern in [
+            json!("^(?!admin)[a-z]+$"),
+            json!({ "regex": "(a)\\1", "message": "m" }),
+        ] {
+            let errors = validate_content(json!([{ "name": "posts", "path": "src/content/posts",
+                "fields": [{ "name": "seo", "type": "object", "fields": [
+                    { "name": "slug", "type": "string", "pattern": pattern }
+                ] }] }]))
+            .unwrap_err();
+            let message = errors.get("content").unwrap();
+            assert!(message.contains("\"slug\" pattern"), "{message}");
+            assert!(message.contains("lookaround"), "{message}");
+        }
+        validate_content(json!([{ "name": "posts", "path": "src/content/posts",
+            "fields": [{ "name": "sku", "type": "string",
+                "pattern": { "regex": "^[A-Z]{2}-\\d{3}$", "message": "m" } }] }]))
+        .unwrap();
+    }
+
+    #[test]
+    fn array_items_are_checked_like_other_fields() {
+        let errors = validate_content(json!([{ "name": "posts", "path": "src/content/posts",
+            "fields": [{ "name": "faq", "type": "array", "items": { "type": "object", "fields": [
+                { "name": "slug", "type": "string", "pattern": "^(?!admin)[a-z]+$" }
+            ] } }] }]))
+        .unwrap_err();
+        let message = errors.get("content").unwrap();
+        assert!(message.contains("\"slug\" pattern"), "{message}");
+        // An item with no name of its own is named after its list.
+        let errors = validate_content(json!([{ "name": "posts", "path": "src/content/posts",
+            "fields": [{ "name": "tags", "type": "array", "items": { "type": "string", "pattern": "(?!x)" } }] }]))
+        .unwrap_err();
+        let message = errors.get("content").unwrap();
+        assert!(message.contains("\"tags\" pattern"), "{message}");
+        validate_content(json!([{ "name": "posts", "path": "src/content/posts",
+            "fields": [{ "name": "tags", "type": "array", "items": { "type": "string" } }] }]))
+        .unwrap();
+    }
+
+    #[test]
     fn content_group_nests_items_or_content() {
         for key in ["items", "content"] {
             let settings = validate_content(json!([
@@ -2401,6 +2522,76 @@ mod tests {
         );
         let settings = load(tmp.path()).unwrap();
         assert!(settings.components.get("seo").is_some());
+    }
+
+    fn field_error(field: Value) -> Option<String> {
+        let raw = serde_json::json!({
+            "content": [{ "name": "posts", "path": "src/content/posts", "fields": [field] }]
+        });
+        let Value::Object(map) = raw else { panic!() };
+        let tmp = tempfile::tempdir().unwrap();
+        write_astro(tmp.path(), "astro.config.mjs");
+        validate(tmp.path(), &map)
+            .err()
+            .and_then(|e| e.get("content").cloned())
+    }
+
+    #[test]
+    fn content_accepts_list_and_options_spellings() {
+        let ok = [
+            serde_json::json!({ "name": "tags", "type": "string", "list": true }),
+            serde_json::json!({ "name": "faq", "type": "object", "fields": [],
+                "list": { "min": 1, "max": 3, "collapsible": { "collapsed": true, "summary": "{index}" } } }),
+            serde_json::json!({ "name": "faq", "type": "array", "min": 0, "max": 2, "collapsible": true,
+                "items": { "type": "string" } }),
+            serde_json::json!({ "name": "kind", "type": "select", "options": { "values": ["a"], "multiple": true } }),
+            serde_json::json!({ "name": "author", "type": "reference", "options": { "collection": "people" } }),
+        ];
+        for field in ok {
+            assert_eq!(field_error(field.clone()), None, "{field}");
+        }
+    }
+
+    #[test]
+    fn content_rejects_bad_list_and_options() {
+        let bad = [
+            (
+                serde_json::json!({ "name": "t", "type": "string", "list": "yes" }),
+                "list must be",
+            ),
+            (
+                serde_json::json!({ "name": "t", "type": "string", "list": { "min": -1 } }),
+                "min must be",
+            ),
+            (
+                serde_json::json!({ "name": "t", "type": "string", "list": { "min": 3, "max": 2 } }),
+                "min must not be more than max",
+            ),
+            (
+                serde_json::json!({ "name": "t", "type": "array", "max": "2" }),
+                "max must be",
+            ),
+            (
+                serde_json::json!({ "name": "t", "type": "string", "list": { "collapsible": "no" } }),
+                "collapsible must be",
+            ),
+            (
+                serde_json::json!({ "name": "t", "type": "select", "options": ["a"] }),
+                "options must be",
+            ),
+            (
+                serde_json::json!({ "name": "t", "type": "select", "options": { "values": "a" } }),
+                "values must be",
+            ),
+            (
+                serde_json::json!({ "name": "t", "type": "select", "options": { "multiple": "yes" } }),
+                "multiple must be",
+            ),
+        ];
+        for (field, expected) in bad {
+            let err = field_error(field.clone()).unwrap_or_default();
+            assert!(err.contains(expected), "{field}: {err}");
+        }
     }
 
     #[test]

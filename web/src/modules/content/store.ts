@@ -7,10 +7,12 @@ import { errorMessage } from "@orso/utils";
 import { diffDraft, cloneValue, sameValue } from "./draft";
 import { startingFields } from "./create";
 import { filenameId, filenameSpec, patternExtension, primaryKey } from "./filename";
+import { fieldErrors as draftFieldErrors } from "./validate";
 import type { PendingImage } from "./ImageDialog.vue";
 
 /** How a submitted entry names a pending image; the daemon swaps in the saved path. */
 const IMAGE_TOKEN = "orso-image:";
+const INVALID_DRAFT = "Some fields need fixing before this can be saved";
 
 export interface ContentConflict { reason: "branch_changed" | "stale_content"; message: string; branch?: string }
 /** A new entry being named in the Create dialog. */
@@ -109,6 +111,25 @@ export const useContentStore = defineStore("content", () => {
     return diffDraft(e, draftFields.value, draftBody.value, descriptor.value);
   });
   const dirty = computed(() => !!entry.value && (draftSource.value !== entry.value.source || !!pending.value?.changed || usedImages.value.length > 0));
+  /**
+   * Check the draft against the field rules before sending it; the daemon checks again on save.
+   * Problems show under their fields and the save stops with the draft kept.
+   */
+  function checkDraft(fields: FieldDescriptor | null | undefined = descriptor.value) {
+    // In a list file each key starts with the item's index (`1.sku`), as in the daemon's details.
+    const found = draftItems.value
+      ? Object.fromEntries(draftItems.value.flatMap((item, i) => Object.entries(draftFieldErrors(fields, item)).map(([k, m]) => [`${i}.${k}`, m])))
+      : draftFieldErrors(fields, draftFields.value);
+    if (!Object.keys(found).length) return;
+    fieldErrors.value = found;
+    saveError.value = INVALID_DRAFT;
+    throw new Error(INVALID_DRAFT);
+  }
+  /** The field errors of item `index` in a list file, keyed from inside the item. */
+  function itemErrors(index: number): Record<string, string> {
+    const prefix = `${index}.`;
+    return Object.fromEntries(Object.entries(fieldErrors.value).filter(([k]) => k.startsWith(prefix)).map(([k, m]) => [k.slice(prefix.length), m]));
+  }
   function clearSaveState() { saveError.value = null; fieldErrors.value = {}; conflict.value = null; needsChange.value = false; current.value = null; }
   function loadEntry(next: ContentEntry) {
     releaseImages();
@@ -317,7 +338,10 @@ export const useContentStore = defineStore("content", () => {
     const submitted = { fields: JSON.stringify(draftFields.value), body: draftBody.value, items: JSON.stringify(draftItems.value) };
     const images = usedImages.value;
     const tokens = (text: string) => images.reduce((t, i) => t.split(i.previewUrl).join(IMAGE_TOKEN + i.clientId), text);
-    saving.value = true; clearSaveState(); resumeAction = "save";
+    clearSaveState();
+    // On main the daemon asks for a change first, before it checks fields; the check runs once the change exists.
+    if ((branch ?? boundBranch(e)) !== "main") checkDraft();
+    saving.value = true; resumeAction = "save";
     try {
       const update = {
         project: saved.id, collection: e.collection, id: e.id, branch: branch ?? boundBranch(e), hash: e.hash,
@@ -487,7 +511,9 @@ export const useContentStore = defineStore("content", () => {
     const collection = collections.value.find(x => x.name === c?.collection);
     if (!c || c.busy || !collection?.fields) return;
     resumeAction = "create";
-    c.busy = true; c.error = null; clearSaveState();
+    c.error = null; clearSaveState();
+    if (branch !== "main") checkDraft(collection.fields);
+    c.busy = true;
     try {
       const spec = filenameSpec(collection.filename);
       const nameFields = draftItems.value?.[0] && typeof draftItems.value[0] === "object" && !Array.isArray(draftItems.value[0])
@@ -593,6 +619,13 @@ export const useContentStore = defineStore("content", () => {
   }
   function removeItem(index: number) {
     draftItems.value = (draftItems.value ?? []).filter((_, i) => i !== index);
+    // Keep each message on its item: drop the removed item's, move later ones up by one.
+    fieldErrors.value = Object.fromEntries(Object.entries(fieldErrors.value).flatMap(([k, m]) => {
+      const [head, ...rest] = k.split(".");
+      const i = Number(head);
+      if (!rest.length || !Number.isInteger(i) || i < index) return [[k, m]];
+      return i === index ? [] : [[[i - 1, ...rest].join("."), m]];
+    }));
   }
-  return { discard, suspend, referenceEntries, loadReferenceEntries, pendingImages, addImage, projectId, collections, nav, media, entries, selectedCollection, entry, draftSource, draftFields, draftItems, draftBody, richBody, setBody, restoreVersion, descriptor, readOnlyReason, saving, saveError, fieldErrors, conflict, needsChange, current, dirty, changedOnDisk, error, loading, open, refresh, refreshForBranch, selectCollection, selectEntry, canLeave, saveDraft, renameEntry, resumeSave, switchLocale, createTranslation, compare, reload, lifecycle, startLifecycle, cancelLifecycle, confirmLifecycle, creation, creating, startCreate, setCreateSlug, discardCreate, confirmCreate, setItem, addItem, removeItem };
+  return { discard, suspend, referenceEntries, loadReferenceEntries, pendingImages, addImage, projectId, collections, nav, media, entries, selectedCollection, entry, draftSource, draftFields, draftItems, draftBody, richBody, setBody, restoreVersion, descriptor, readOnlyReason, saving, saveError, fieldErrors, itemErrors, conflict, needsChange, current, dirty, changedOnDisk, error, loading, open, refresh, refreshForBranch, selectCollection, selectEntry, canLeave, saveDraft, renameEntry, resumeSave, compare, reload, lifecycle, startLifecycle, cancelLifecycle, confirmLifecycle, creation, creating, startCreate, setCreateSlug, discardCreate, confirmCreate, setItem, addItem, removeItem, switchLocale, createTranslation };
 });
