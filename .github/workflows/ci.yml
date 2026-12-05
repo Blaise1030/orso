@@ -2,6 +2,8 @@ name: CI
 
 # Every push and pull request checks the daemon, the web app, the template and the
 # orso-astro package, then runs the Playwright smoke e2e against a real daemon.
+# The `changes` job skips jobs whose folders a change does not touch. Skipped jobs count as
+# passed for required checks. A change to this file, or a manual run, runs every job.
 on:
   push:
     branches: [main]
@@ -19,8 +21,68 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  changes:
+    name: Detect changed folders
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      daemon: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.daemon == 'true' }}
+      desktop: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.desktop == 'true' }}
+      e2e: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.e2e == 'true' }}
+      web: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.web == 'true' }}
+      template: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.template == 'true' }}
+      package: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.package == 'true' }}
+      plugins-api: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.plugins-api == 'true' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            workflow: &workflow
+              - .github/workflows/ci.yml
+            # Everything the daemon compiles, embeds or reads in its tests: web/dist is embedded,
+            # the tests copy templates/astro-starter and run packages/astro, and include_str!
+            # pulls in schemas/, docs/branch-protection.md and the plugins-api test key.
+            daemon: &daemon
+              - *workflow
+              - src/**
+              - tests/**
+              - build.rs
+              - Cargo.toml
+              - Cargo.lock
+              - agent-runtime.lock.json
+              - schemas/**
+              - docs/branch-protection.md
+              - services/plugins-api/test/fixtures/**
+              - web/**
+              - packages/astro/**
+              - templates/astro-starter/**
+            desktop:
+              - *daemon
+              - src-tauri/**
+            e2e:
+              - *daemon
+              - e2e/**
+            web:
+              - *workflow
+              - web/**
+            template:
+              - *workflow
+              - templates/astro-starter/**
+            package:
+              - *workflow
+              - packages/astro/**
+            plugins-api:
+              - *workflow
+              - services/plugins-api/**
+
   daemon:
     name: Daemon (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.daemon == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -64,6 +126,8 @@ jobs:
   # lints the shell. Unsigned and not published: CI only proves it still builds.
   desktop:
     name: Desktop (macOS)
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -101,6 +165,8 @@ jobs:
   # through a real Astro dev server's `orso()` integration. Other ignored tests stay out.
   real-astro:
     name: Real Astro (scaffold + content save)
+    needs: changes
+    if: needs.changes.outputs.daemon == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -129,6 +195,8 @@ jobs:
 
   web:
     name: Web
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -147,6 +215,8 @@ jobs:
 
   template:
     name: Template (astro-starter)
+    needs: changes
+    if: needs.changes.outputs.template == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -164,6 +234,8 @@ jobs:
 
   package:
     name: orso-astro package
+    needs: changes
+    if: needs.changes.outputs.package == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -180,6 +252,8 @@ jobs:
 
   plugins-api:
     name: plugins-api worker
+    needs: changes
+    if: needs.changes.outputs.plugins-api == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -210,6 +284,8 @@ jobs:
 
   e2e:
     name: e2e
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
