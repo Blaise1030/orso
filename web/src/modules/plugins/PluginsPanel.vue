@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import UAlert from "@nuxt/ui/components/Alert.vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
@@ -41,8 +41,16 @@ const connecting = ref<PluginCatalogEntry | null>(null);
 const connectOpen = ref(false);
 const connected = ref(false);
 
+watch(
+  () => props.projectId,
+  () => {
+    connected.value = false;
+  },
+);
+
 function startConnect(e: PluginCatalogEntry) {
   install.reset();
+  connected.value = false;
   connecting.value = e;
   connectOpen.value = true;
 }
@@ -50,6 +58,7 @@ function startConnect(e: PluginCatalogEntry) {
 async function confirmConnect() {
   const e = connecting.value;
   if (!e) return;
+  connected.value = false;
   try {
     await install.mutateAsync(e.id);
   } catch {

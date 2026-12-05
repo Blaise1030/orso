@@ -45,8 +45,8 @@ impl Drop for Partial {
 
 /// Unpack a skill `.tar.gz` into `dest` (which must not exist yet). Only regular files and
 /// directories are accepted; absolute paths, `..`, links and anything else are refused, as is a
-/// total over [`MAX_UNPACKED_BYTES`]. Nothing is left at `dest` or beside it on error.
-pub fn unpack_skill(tar_gz: &[u8], dest: &Path) -> Result<(), ApiError> {
+/// total over [`MAX_UNPACKED_BYTES`]. `root` is the project folder: nothing is created above it. Nothing is left at `dest` or beside it on error.
+pub fn unpack_skill(tar_gz: &[u8], dest: &Path, root: &Path) -> Result<(), ApiError> {
     let parent = dest
         .parent()
         .ok_or_else(|| ApiError::badreq("bad skill destination"))?;
@@ -56,10 +56,17 @@ pub fn unpack_skill(tar_gz: &[u8], dest: &Path) -> Result<(), ApiError> {
         .ok_or_else(|| ApiError::badreq("bad skill destination"))?;
     // Missing parents (e.g. `.agents/skills`) are only created once the archive has passed, so
     // a rejected skill leaves the project untouched. The temp dir goes in the nearest existing
-    // ancestor, which is on the same filesystem as `dest`.
+    // ancestor, which is on the same filesystem as `dest`. The walk never goes above `root`
+    // (the project folder), which must already exist.
+    if !dest.starts_with(root) || !root.is_dir() {
+        return Err(ApiError::badreq("bad skill destination"));
+    }
     let mut missing = Vec::new();
     let mut base = parent;
     while !base.exists() {
+        if base == root {
+            return Err(ApiError::badreq("bad skill destination"));
+        }
         missing.push(base.to_path_buf());
         base = base
             .parent()
@@ -250,6 +257,18 @@ fn sha256_hex(bytes: &[u8]) -> String {
         .collect()
 }
 
+/// The registered project folder, which must still exist: nothing is created above it.
+async fn existing_project_dir(state: &AppState, project_id: &str) -> Result<PathBuf, ApiError> {
+    let dir = crate::http::project_dir(state, project_id).await?;
+    if dir.is_dir() {
+        Ok(dir)
+    } else {
+        Err(ApiError::enoent(format!(
+            "project folder is missing: {project_id}"
+        )))
+    }
+}
+
 pub async fn install(
     state: &AppState,
     project_id: &str,
@@ -261,7 +280,7 @@ pub async fn install(
         .entry(plugin_id)
         .await
         .ok_or_else(|| ApiError::enoent(format!("no such plugin: {plugin_id}")))?;
-    let project = crate::http::project_dir(state, project_id).await?;
+    let project = existing_project_dir(state, project_id).await?;
     let _guard = LOCK.lock().await;
 
     let list_path = installs_path(state, project_id);
@@ -285,7 +304,8 @@ pub async fn install(
             );
         }
         let to = dest.clone();
-        tokio::task::spawn_blocking(move || unpack_skill(&bytes, &to))
+        let root_dir = project.clone();
+        tokio::task::spawn_blocking(move || unpack_skill(&bytes, &to, &root_dir))
             .await
             .map_err(|e| ApiError::new(ErrorCode::Io, e.to_string()))??;
         created = true;
@@ -316,7 +336,7 @@ pub async fn uninstall(
     remove_skill: bool,
 ) -> Result<(), ApiError> {
     check_id(plugin_id)?;
-    let project = crate::http::project_dir(state, project_id).await?;
+    let project = existing_project_dir(state, project_id).await?;
     let _guard = LOCK.lock().await;
 
     let list_path = installs_path(state, project_id);
@@ -343,7 +363,7 @@ pub async fn uninstall(
 }
 
 pub async fn installed(state: &AppState, project_id: &str) -> Result<InstalledView, ApiError> {
-    let project = crate::http::project_dir(state, project_id).await?;
+    let project = existing_project_dir(state, project_id).await?;
     let installed = read_installs(&installs_path(state, project_id));
     let root = skills_root(&project)?;
     let skill_folders = state
@@ -427,7 +447,7 @@ mod tests {
     fn rejected(entries: &[E]) {
         let tmp = tempfile::tempdir().unwrap();
         let dest = tmp.path().join("resend");
-        let err = unpack_skill(&tarball(entries), &dest).unwrap_err();
+        let err = unpack_skill(&tarball(entries), &dest, tmp.path()).unwrap_err();
         assert_eq!(err.reason, Some("unsafe_skill"));
         assert!(!dest.exists());
         assert!(
@@ -442,7 +462,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let dest = tmp.path().join("resend");
         let tgz = tarball(&[E::File("SKILL.md", b"hi"), E::File("refs/a.md", b"a")]);
-        unpack_skill(&tgz, &dest).unwrap();
+        unpack_skill(&tgz, &dest, tmp.path()).unwrap();
         assert_eq!(std::fs::read(dest.join("SKILL.md")).unwrap(), b"hi");
         assert_eq!(std::fs::read(dest.join("refs/a.md")).unwrap(), b"a");
         assert_eq!(leftovers(tmp.path()), ["resend"]);
@@ -469,7 +489,7 @@ mod tests {
         let tgz = gz.finish().unwrap();
         let tmp = tempfile::tempdir().unwrap();
         let dest = tmp.path().join("resend");
-        let err = unpack_skill(&tgz, &dest).unwrap_err();
+        let err = unpack_skill(&tgz, &dest, tmp.path()).unwrap_err();
         assert_eq!(err.reason, Some("unsafe_skill"));
         assert!(leftovers(tmp.path()).is_empty());
 
@@ -484,7 +504,7 @@ mod tests {
             .unwrap();
         let mut gz = GzEncoder::new(Vec::new(), Compression::fast());
         std::io::Write::write_all(&mut gz, &b.into_inner().unwrap()).unwrap();
-        let err = unpack_skill(&gz.finish().unwrap(), &dest).unwrap_err();
+        let err = unpack_skill(&gz.finish().unwrap(), &dest, tmp.path()).unwrap_err();
         assert_eq!(err.reason, Some("unsafe_skill"));
         assert!(leftovers(tmp.path()).is_empty());
     }
@@ -494,9 +514,9 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let dest = tmp.path().join(".agents/skills/resend");
         let tgz = tarball(&[E::File("SKILL.md", b"x"), E::Sym("l", "/etc/passwd")]);
-        assert!(unpack_skill(&tgz, &dest).is_err());
+        assert!(unpack_skill(&tgz, &dest, tmp.path()).is_err());
         assert!(leftovers(tmp.path()).is_empty());
-        unpack_skill(&tarball(&[E::File("SKILL.md", b"x")]), &dest).unwrap();
+        unpack_skill(&tarball(&[E::File("SKILL.md", b"x")]), &dest, tmp.path()).unwrap();
         assert!(dest.join("SKILL.md").exists());
     }
 
@@ -518,7 +538,7 @@ mod tests {
         std::io::Write::write_all(&mut gz, &b.into_inner().unwrap()).unwrap();
         let tmp = tempfile::tempdir().unwrap();
         let dest = tmp.path().join("resend");
-        unpack_skill(&gz.finish().unwrap(), &dest).unwrap();
+        unpack_skill(&gz.finish().unwrap(), &dest, tmp.path()).unwrap();
         assert_eq!(std::fs::read(dest.join("SKILL.md")).unwrap(), b"hi");
         assert_eq!(std::fs::read_dir(&dest).unwrap().count(), 1);
     }
@@ -559,7 +579,7 @@ mod tests {
     fn not_a_gzip_tarball_is_rejected() {
         let tmp = tempfile::tempdir().unwrap();
         let dest = tmp.path().join("resend");
-        let err = unpack_skill(b"nope", &dest).unwrap_err();
+        let err = unpack_skill(b"nope", &dest, tmp.path()).unwrap_err();
         assert_eq!(err.reason, Some("unsafe_skill"));
         assert!(leftovers(tmp.path()).is_empty());
     }

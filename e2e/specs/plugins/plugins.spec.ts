@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 import { startorso } from "../../fixtures/daemon";
@@ -9,10 +10,13 @@ import { startPluginsCatalogStub } from "../../fixtures/pluginsCatalogStub";
 const test = base.extend({
   orso: async ({}, use) => {
     const stub = await startPluginsCatalogStub();
-    const env = await startorso({ env: stub.env });
+    // Install records live in the runtime dir; keep them out of the user's real one.
+    const runtime = fs.mkdtempSync(path.join(os.tmpdir(), "orso-e2e-runtime-"));
+    const env = await startorso({ env: { ...stub.env, ORSO_RUNTIME_DIR: runtime } });
     await use(env);
     await env.stop();
     await stub.close();
+    fs.rmSync(runtime, { recursive: true, force: true });
   },
 });
 
@@ -31,9 +35,10 @@ test("connect a partner plugin from the Plugins tab", async ({ page, orso }) => 
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("button", { name: "Sign up with Resend" })).toBeVisible();
   await dialog.getByRole("button", { name: "I already have an account" }).click();
+  await expect(dialog.getByRole("button", { name: "Sign up with Resend" })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Connect", exact: true }).click();
 
-  await expect(page.getByText("Connected — applies to new chats")).toBeVisible();
+  await expect(page.getByTestId("plugins-connected")).toHaveText("Connected — applies to new chats");
   const skill = path.join(projectDir, ".agents/skills/resend/SKILL.md");
   await expect.poll(() => fs.existsSync(skill)).toBe(true);
 });

@@ -593,3 +593,28 @@ async fn rejected_install_leaves_a_project_without_agents_untouched() {
     assert!(!e.dir.join(".agents").exists());
     assert!(!e.installs(e._tmp.path()).exists());
 }
+
+#[tokio::test]
+async fn install_into_a_deleted_project_folder_is_404_and_writes_nothing() {
+    let e = env(good(), None).await;
+    let parent = e.dir.parent().unwrap().to_path_buf();
+    std::fs::remove_dir_all(&e.dir).unwrap();
+    let (s, v) = call(
+        &e.app,
+        "POST",
+        &format!("/api/projects/{}/plugins/resend", e.id),
+    )
+    .await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    assert_eq!(v["error"]["code"], "ENOENT");
+    assert!(!e.dir.exists());
+    let names: Vec<_> = std::fs::read_dir(&parent)
+        .map(|d| d.map(|x| x.unwrap().file_name()).collect())
+        .unwrap_or_default();
+    // Only the project registry may live beside the (deleted) project; no `.partial-*` temp dir.
+    assert!(
+        names.iter().all(|n| n.to_string_lossy() == ".orso"),
+        "{names:?}"
+    );
+    assert_eq!(downloads(&e), 0);
+}

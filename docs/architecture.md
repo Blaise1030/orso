@@ -29,7 +29,7 @@ systems can change without touching domain rules or use-cases.
 | application | [application/mod.rs](/Users/blaise/Developer/cms/src/application/mod.rs) | Port traits (`GitPort`, `FilePort`, `ProjectPort`, `GithubPort`, `EventPort`) and use-cases over them. |
 | infrastructure | [infrastructure/mod.rs](/Users/blaise/Developer/cms/src/infrastructure/mod.rs) | Adapters (`GitAdapter`, `FileAdapter`, `ProjectAdapter`, `GithubAdapter`, `EventAdapter`) over the existing subsystem modules (`git`, `fs`, `github`, `projects`, `events`, `runtime`, `chat`, `devserver`, `watch`, `terminal`), which are infrastructure by classification. |
 | interfaces | [interfaces/mod.rs](/Users/blaise/Developer/cms/src/interfaces/mod.rs) | HTTP (`http/mod.rs` router + middleware; each module's handlers in `src/<module>/http.rs`), CLI (`main.rs`), ctl. Only transport translation. |
-| composition | [composition.rs](/Users/blaise/Developer/cms/src/composition.rs) | `build_router`, `use_cases`: the one place adapters meet use-cases. `AppState` is the runtime registry it wires. `AppState.plugins` (`Arc<PluginCatalog>`, a Platform seam) holds the signed partner-plugin catalog source: remote, 24h cache, bundled fallback. |
+| composition | [composition.rs](/Users/blaise/Developer/cms/src/composition.rs) | `build_router`, `use_cases`: the one place adapters meet use-cases. `AppState` is the runtime registry it wires. `AppState.plugins` (`Arc<PluginCatalog>`, a Platform seam) holds the signed partner-plugin catalog source: remote (the configured value is the full catalog URL; the signature is at `<url>.sig`), 24h cache, bundled fallback. |
 
 Legacy paths (`orso::error`, `orso::http`, `orso::git`, ...) remain as
 re-export shims; new code imports the layer paths.

@@ -85,7 +85,8 @@ pub struct Config {
     /// Hostname used in the ready URL (default [`crate::DEFAULT_HOSTNAME`]).
     /// The daemon still binds `127.0.0.1`; this only changes the advertised link.
     pub hostname: String,
-    /// Origin of the signed partner-plugin catalog (`<url>/v1/catalog`). `None` = bundled only.
+    /// Full URL of the signed partner-plugin catalog (e.g. `https://…/v1/catalog`; the signature is
+    /// fetched from `<url>.sig`). `None` = bundled only.
     pub plugins_catalog_url: Option<String>,
     /// Base64 ed25519 public key overriding the compiled one (tests, staging).
     pub plugins_public_key: Option<String>,

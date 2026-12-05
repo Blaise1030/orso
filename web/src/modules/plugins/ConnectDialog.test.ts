@@ -43,6 +43,16 @@ describe("ConnectDialog", () => {
     expect(w.emitted("confirm")).toHaveLength(1);
   });
 
+  it("I already have an account hides the signup buttons without confirming", async () => {
+    const { w, body } = await open(entry());
+    await btn(body, "I already have an account")!.trigger("click");
+    expect(w.emitted("confirm")).toBeUndefined();
+    expect(btn(body, "Sign up with")).toBeUndefined();
+    expect(btn(body, "I already have an account")).toBeUndefined();
+    await btn(body, "Connect")!.trigger("click");
+    expect(w.emitted("confirm")).toHaveLength(1);
+  });
+
   it("shows the MCP line only for entries with mcp", async () => {
     const line = "Agent tools for this plugin arrive in a later update.";
     const a = await open(entry({ mcp: { transport: "http", url: "https://x", env: [] } }));

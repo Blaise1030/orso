@@ -3,8 +3,8 @@
 Owns the partner-plugin catalog on the daemon side:
 
 - `catalog.rs`: the catalog wire types (mirroring `services/plugins-api/src/catalog-types.ts`), the ed25519 signature check, and entry filtering. Pure: no network, no disk.
-- `source.rs`: `PluginCatalog` (on `AppState.plugins`): fetches `<url>/v1/catalog` and `.sig`, verifies, caches under `<runtime_dir>/plugins/catalog-cache.json` (24h), and falls back to the last verified cache, then the bundled copy.
-- `install.rs`: downloads a skill tarball, checks its sha256, unpacks it (regular files and dirs only, 5 MB cap) into `<project>/.agents/skills/<id>/`, and keeps the per-project list at `<runtime_dir>/plugins/projects/<project-id>/installs.json`. Emits `plugin.installed` / `plugin.removed`.
+- `source.rs`: `PluginCatalog` (on `AppState.plugins`): fetches the catalog from the configured full URL (e.g. `https://…/v1/catalog`) and its signature from `<url>.sig`, verifies, caches under `<runtime_dir>/plugins/catalog-cache.json` (24h), and falls back to the last verified cache, then the bundled copy.
+- `install.rs`: downloads a skill tarball, checks its sha256, unpacks it (regular files and dirs only, 5 MB cap) into `<project>/.agents/skills/<id>/` (the project folder must exist, else 404 ENOENT; nothing is written above it), and keeps the per-project list at `<runtime_dir>/plugins/projects/<project-id>/installs.json`. Emits `plugin.installed` / `plugin.removed`.
 - `http.rs`: `GET /api/plugins/catalog` → `{source, stale, entries}`; `GET /api/projects/{id}/plugins`, `POST`/`DELETE /api/projects/{id}/plugins/{plugin}`.
 
 Data locations:

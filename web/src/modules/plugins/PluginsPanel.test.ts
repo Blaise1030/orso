@@ -75,6 +75,18 @@ describe("PluginsPanel", () => {
     expect(body.text()).toContain("Connected — applies to new chats");
   });
 
+  it("clears the connected banner when the project changes", async () => {
+    const { w, body } = await setup([entry()]);
+    await btn(w as never, "Connect")!.trigger("click");
+    await flushPromises();
+    await body.get("[data-testid='connect-confirm']").trigger("click");
+    await flushPromises();
+    expect(body.text()).toContain("Connected — applies to new chats");
+    await w.setProps({ projectId: "other" });
+    await flushPromises();
+    expect(body.text()).not.toContain("Connected — applies");
+  });
+
   it("shows mapped copy when install fails with skill_hash_mismatch", async () => {
     const installPlugin = vi.fn(async () => {
       throw Object.assign(new Error("raw"), { reason: "skill_hash_mismatch" });

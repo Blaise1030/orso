@@ -59,7 +59,7 @@ enum Command {
         /// Directory for managed Node and assistant builds (default: app support dir).
         #[arg(long, env = "ORSO_RUNTIME_DIR")]
         runtime_dir: Option<PathBuf>,
-        /// Partner-plugin catalog URL (default: the one compiled in, if any).
+        /// Full URL of the signed partner-plugin catalog, e.g. `https://…/v1/catalog`; the signature is fetched from `<url>.sig` (default: the one compiled in, if any).
         #[arg(long, env = "ORSO_PLUGINS_CATALOG_URL")]
         plugins_catalog_url: Option<String>,
         /// Base64 ed25519 public key that verifies the plugin catalog (default: compiled in).

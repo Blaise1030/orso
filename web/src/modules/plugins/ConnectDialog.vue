@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import UAlert from "@nuxt/ui/components/Alert.vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
@@ -38,6 +38,12 @@ const errorText = computed(() => {
 
 // Disclosure is drawn from catalog data only, and only for entries with a referral link.
 const partner = computed(() => (props.entry.partner?.referral_url ? props.entry.partner : null));
+
+// "I already have an account" only dismisses the signup prompt; Connect is the one install action.
+const hasAccount = ref(false);
+watch([() => props.entry.id, open], () => {
+  hasAccount.value = false;
+});
 </script>
 
 <template>
@@ -53,10 +59,12 @@ const partner = computed(() => (props.entry.partner?.referral_url ? props.entry.
     </template>
     <template #footer>
       <div class="flex flex-wrap justify-end gap-2">
-        <UButton v-if="partner" color="neutral" variant="outline" @click="props.openUrl(partner.referral_url!)">
-          Sign up with {{ entry.name }}
-        </UButton>
-        <UButton color="neutral" variant="ghost" @click="$emit('confirm')">I already have an account</UButton>
+        <template v-if="partner && !hasAccount">
+          <UButton color="neutral" variant="outline" @click="props.openUrl(partner.referral_url!)">
+            Sign up with {{ entry.name }}
+          </UButton>
+          <UButton color="neutral" variant="ghost" @click="hasAccount = true">I already have an account</UButton>
+        </template>
         <UButton :loading="busy" data-testid="connect-confirm" @click="$emit('confirm')">Connect</UButton>
       </div>
     </template>
