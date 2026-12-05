@@ -1,7 +1,7 @@
 /**
  * Records one product-demo video of the whole orso journey from the staged demo (see demo.ts):
  * start a task → edit the post → ask the assistant → share for review → see what changed →
- * publish. Cursor, click ripples, zoom and captions come from the recording-product-demos skill.
+ * publish. Cursor, click ripples, zoom and captions come from the record-product-video skill.
  *
  *   pnpm -C e2e exec playwright test -c landing/journey.config.ts
  *   OUT=~/Desktop/orso-journey.mp4 SCHEME=dark …
@@ -16,7 +16,7 @@ import path from "node:path";
 
 import { test, type Frame, type Page } from "@playwright/test";
 
-import { Demo, loadTheme } from "../../.claude/skills/recording-product-demos/demo-kit";
+import { Demo, loadTheme } from "../../.claude/skills/record-product-video/demo-kit";
 import { pushPullHead } from "../fixtures/daemon";
 import { openContext, POST, POST_FILE, previewReady, project, settle, startDemo, TASK, type Scheme } from "./demo";
 
