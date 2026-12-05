@@ -20,6 +20,7 @@ Run these before opening a PR. A PR isn't ready until every **Must pass** comman
 | E2E (Playwright) | `just e2e` | no |
 
 - Run a subset for a small change: `cargo test --test <name>`, or `pnpm -C web test -- <file>.test.ts`.
+- CI runs only the tests a change affects ([testing.md](testing.md#which-tests-ci-runs)). See its pick with `node .github/scripts/ci-select.mjs origin/main HEAD`. The commands above still run everything locally.
 - After structural changes: `cargo test --test architecture` and `pnpm -C web test src/architecture.test.ts`.
 - Known flaky: `snapshot_build::tests::build_removes_worktree_after_timeout` can fail under full-suite load; rerun it alone (`cargo test build_removes_worktree_after_timeout`) before treating it as a failure.
 - Needs before running: `pnpm -C web install --frozen-lockfile`, `npm --prefix packages/astro ci`, `npm --prefix templates/astro-starter ci` and `npm --prefix services/plugins-api ci` (`just test` does these).

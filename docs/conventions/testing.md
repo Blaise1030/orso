@@ -17,3 +17,26 @@
 - Bug fixes start with a failing test that reproduces the bug.
 - Tests assert behaviour, not implementation: they would fail if the code were wrong.
 - Don't: edit the contract tests in `tests/` to fit a refactor (change the code; see [tests/AGENTS.md](../../tests/AGENTS.md)), or weaken an e2e assertion to make a run green (see [e2e/AGENTS.md](../../e2e/AGENTS.md)).
+
+## Which tests CI runs
+
+CI doesn't run every test on every PR. `.github/workflows/ci.yml` skips jobs whose folders a change doesn't touch (the `changes` job's path filters). Inside the daemon, web and e2e jobs, [`.github/scripts/ci-select.mjs`](../../.github/scripts/ci-select.mjs) picks the tests:
+
+| Change | Runs |
+|---|---|
+| Module `m` (`src/m/`, `tests/m/`) | `cargo test --lib -- m::`, the `[[test]]` targets under `tests/m/`, the same for every module that imports `m` or listens for an event `m` emits, and always the shared targets (`architecture`, `health`, `static`, `ctl`, `git_shim`) |
+| Web (`web/src/`, `web/packages/`) | `vitest related <changed files>` plus `src/architecture.test.ts`. Vitest follows imports itself |
+| e2e | `specs/smoke.spec.ts` plus `specs/<m>/` for every affected module, Rust or web |
+| Shared code (`src/*.rs`, `src/{application,domain,infrastructure,interfaces,http}/`, `tests/common/`, `tests/fixtures/`, `Cargo.*`, `schemas/`, web config, shared web folders, e2e fixtures) | Everything |
+| `ci.yml`, `ci-select*`, a manual run (Actions → CI → Run workflow) | Everything |
+
+The selector reads dependencies from the code: `crate::m` / `orso::m` paths and their re-export aliases, `@/modules/m` imports, and `events::X` constants. Imports and events need no upkeep. Keep it accurate when a dependency is something else:
+
+- **A test reads a file outside its module** (`include_str!`, a fixture path, a template or package folder): add the path and the module whose tests read it to `RUST_INPUTS`.
+- **A new re-export** under another name (`pub use crate::m::x as y` in `src/lib.rs` or `src/http/mod.rs`): add `y: "m"` to `RUST_ALIASES`.
+- **A new Platform folder in `src/`**: add it to `RUST_SHARED_DIRS`, so a change there runs everything.
+- **A new web file that changes how every test runs** (config, setup): add it to `WEB_ALL`.
+- **A test for module `m`** goes in `tests/m/` or `e2e/specs/m/`. A test at the top of `tests/` or `e2e/specs/` is shared: it runs on every PR.
+- **A new module** needs nothing: its folders are found by name.
+
+Change the selector with its tests: `node --test .github/scripts/ci-select.test.mjs`. To see what CI would run for your branch: `node .github/scripts/ci-select.mjs origin/main HEAD`.

@@ -2,8 +2,9 @@
 //
 // A product module lives in the same-named folder everywhere (docs/conventions/architecture.md):
 // src/<m>/, tests/<m>/, web/src/modules/<m>/, e2e/specs/<m>/. A change inside a module runs that
-// module's tests plus those of every module that imports it (worked out from the code, so the
-// graph never goes stale). Anything shared, or anything this script does not recognise, runs
+// module's tests plus those of every module that imports it or listens for an event it emits (worked
+// out from the code, so the graph never goes stale). How to keep it accurate:
+// docs/conventions/testing.md#which-tests-ci-runs. Anything shared, or anything this script does not recognise, runs
 // everything: when in doubt, test more.
 //
 // Usage: node .github/scripts/ci-select.mjs <base-ref|ALL> <head-ref>
@@ -85,11 +86,19 @@ function rustImports(root) {
     }
     return cache.get(m);
   };
+  // Event constants (`events::CHANGE_MERGED`) a module emits, and ones it only listens for.
+  const constants = (text) => new Set([...text.matchAll(/events::([A-Z][A-Z0-9_]+)/g)].map((x) => x[1]));
+  const emits = (m) => constants([...source(m).matchAll(/\.emit\(\s*(?:crate::)?events::[A-Z0-9_]+/g)].join(" "));
+  const listens = (m) => new Set([...constants(source(m))].filter((e) => !emits(m).has(e)));
   return (user, m) => {
     const names = [m, ...Object.keys(RUST_ALIASES).filter((a) => RUST_ALIASES[a] === m)];
     const re = new RegExp(`\\b(crate|orso)::(http::)?(${names.join("|")})\\b`);
-    return re.test(source(user));
+    if (re.test(source(user))) return true;
+    // A subscriber depends on the module that emits its event, though it imports nothing from it.
+    const emitted = emits(m);
+    return [...listens(user)].some((e) => emitted.has(e));
   };
+
 }
 
 function webImports(root) {

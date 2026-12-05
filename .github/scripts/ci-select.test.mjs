@@ -25,6 +25,8 @@ function fixture() {
     "src/github/mod.rs": "",
     "src/review/mod.rs": "use crate::github::client;",
     "src/chat/mod.rs": "",
+    "src/changes/mod.rs": "state.events.emit(\n  crate::events::CHANGE_MERGED,\n  x,\n);",
+    "src/cleanup/mod.rs": 'if event["type"] != crate::events::CHANGE_MERGED { continue; }',
     "src/http/mod.rs": "",
     "web/src/modules/preview/index.ts": "",
     "web/src/modules/chat/index.ts": "import { x } from '@/modules/preview';",
@@ -53,6 +55,11 @@ test("a leaf module runs only its own tests", () => {
   assert.equal(out.rust_lib_filters, "chat::");
   assert.equal(out.rust_test_targets, "architecture chat health");
   assert.equal(out.e2e_specs, "specs/smoke.spec.ts specs/chat/");
+});
+
+test("a module that emits an event runs its subscribers' tests, not the other way round", () => {
+  assert.equal(select(["src/changes/mod.rs"], fixture()).rust_lib_filters, "changes:: cleanup::");
+  assert.equal(select(["src/cleanup/mod.rs"], fixture()).rust_lib_filters, "cleanup::");
 });
 
 test("shared Rust code runs everything", () => {
