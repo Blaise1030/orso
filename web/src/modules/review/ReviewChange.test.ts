@@ -179,6 +179,36 @@ describe("ReviewChange", () => {
     resetShotQueuesForTest();
   });
 
+  it("pins sent screenshot comments on the preview, and a clicked pin opens the conversation", async () => {
+    const { BrowserFrame } = await import("@/components/ui/browser-frame");
+    const pin = { n: 1, path: "/pricing", side: "change", viewport: "desktop", x: 10, y: 1800, w: 300, h: 120 };
+    const talk = {
+      items: [
+        {
+          kind: "review",
+          author: "bo",
+          at: "2026-12-05T10:00:00Z",
+          verdict: "commented",
+          body: `### 1. Hero is cut off\n\n<!-- orso:pin ${JSON.stringify(pin)} -->`,
+        },
+      ],
+      checks: [],
+      reviewers: [],
+    };
+    const { w, router } = await mountChange({
+      review: vi.fn(async () => DETAIL),
+      reviewDiff: vi.fn(async () => diffOf(DIFF)),
+      reviewConversation: vi.fn(async () => talk),
+    });
+    const frame = w.getComponent(BrowserFrame);
+    expect(frame.props("pins")).toEqual([
+      expect.objectContaining({ label: "1", side: "change", path: "/pricing", device: "desktop", y: 1800, title: "bo: Hero is cut off" }),
+    ]);
+    frame.vm.$emit("pin", "0-1");
+    await flushPromises();
+    expect(router.currentRoute.value.fullPath).toBe("/p/site/review/7");
+  });
+
   it("lines its header up with the card, below the project top bar, on the macOS desktop too", async () => {
     document.documentElement.dataset.desktop = "macos";
     try {

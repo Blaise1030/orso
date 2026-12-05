@@ -124,6 +124,7 @@ function add() {
     path: d.area.path,
     viewport: viewport(d.area),
     rect: d.area.rect,
+    area: d.area.area ?? null,
     imageDataUrl: d.image,
     note: note.value.trim(),
     createdAt: new Date().toISOString(),

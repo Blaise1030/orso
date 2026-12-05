@@ -10,11 +10,12 @@ import { ContentPanel } from "@/modules/content";
 import { DesignPanel } from "@/modules/design";
 import { ChangesPage } from "@/modules/changes";
 import { FilesPanel } from "@/modules/files";
+import { PluginsPanel } from "@/modules/plugins";
 import { ReviewPanel } from "@/modules/review";
 import { AppSettingsPage, SettingsPanel } from "@/modules/settings";
 
 /** URL segment for a project workspace page (matches the tab labels). */
-export type ProjectTab = "preview" | "content" | "design" | "code" | "changes" | "history" | "review" | "settings";
+export type ProjectTab = "preview" | "content" | "design" | "code" | "changes" | "history" | "review" | "settings" | "plugins";
 
 /** App-level settings tabs, kept in the URL so a section can be linked to directly. */
 export type AppSettingsTab = "assistant" | "builder" | "github" | "appearance" | "about";
@@ -94,6 +95,12 @@ export const routes: RouteRecordRaw[] = [
         props: (r) => ({ projectId: r.params.id as string, number: Number(r.params.number), page: "files" }),
       },
       {
+        path: "plugins",
+        name: "project-plugins",
+        component: PluginsPanel,
+        props: (r) => ({ projectId: r.params.id as string }),
+      },
+      {
         path: "settings",
         name: "project-settings",
         component: SettingsPanel,
@@ -154,6 +161,7 @@ export function projectTabFromRoute(name: string | symbol | null | undefined): P
   if (name === "project-history") return "history";
   if (name === "project-review" || name === "project-review-files") return "review";
   if (name === "project-settings") return "settings";
+  if (name === "project-plugins") return "plugins";
   return "preview";
 }
 
