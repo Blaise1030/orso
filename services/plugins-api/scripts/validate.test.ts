@@ -53,11 +53,24 @@ test("errors are prefixed with the entry id", () => {
 
 test("rejects a malformed id", () => {
   const errs = errorsFor((e) => (e.id = "Resend!"));
-  assert.ok(errs.some((m) => m.includes("id")));
+  assert.ok(errs.some((m) => m.includes("id must match") || m.includes('id "Resend!" must match')));
 });
 
 test("rejects an id of 41 chars", () => {
-  assert.ok(errorsFor((e) => (e.id = "a".repeat(41))).length > 0);
+  const id = "a".repeat(41);
+  const errs = errorsFor((e) => (e.id = id));
+  assert.deepEqual(errs.map((m) => m.includes(`id "${id}" must match`)), [true]);
+});
+
+test("an invalid id yields only the id error and never touches the filesystem", () => {
+  const errs = errorsFor((e) => (e.id = "../.."));
+  assert.equal(errs.length, 1);
+  assert.ok(errs[0].includes('id "../.." must match'));
+});
+
+test("accepts a leading hyphen and a 40 char id", () => {
+  const errs = errorsFor((e) => (e.id = "-" + "a".repeat(39)));
+  assert.ok(!errs.some((m) => m.includes("must match")));
 });
 
 test("rejects an unknown category", () => {
@@ -79,15 +92,30 @@ test("http transport needs an https url", () => {
   const noUrl = errorsFor((e) => {
     e.mcp = { transport: "http", env: [] } as unknown as SourceEntry["mcp"];
   });
-  assert.ok(noUrl.length > 0);
+  assert.ok(noUrl.some((m) => m.includes("requires an https url")));
   const insecure = errorsFor((e) => {
     e.mcp = { transport: "http", url: "http://mcp.example.com", env: [] };
   });
-  assert.ok(insecure.length > 0);
+  assert.ok(insecure.some((m) => m.includes("requires an https url")));
   const ok = errorsFor((e) => {
     e.mcp = { transport: "http", url: "https://mcp.example.com", env: [] };
   });
   assert.deepEqual(ok, []);
+});
+
+test("transport fields are exclusive", () => {
+  const httpPkg = errorsFor((e) => {
+    e.mcp = { transport: "http", url: "https://mcp.example.com", package: "x@1.0.0", env: [] } as unknown as SourceEntry["mcp"];
+  });
+  assert.ok(httpPkg.some((m) => m.includes("must not have a package")));
+  const stdioUrl = errorsFor((e) => {
+    e.mcp = { transport: "stdio", package: "resend-mcp@1.4.2", url: "https://x.com", env: [] } as unknown as SourceEntry["mcp"];
+  });
+  assert.ok(stdioUrl.some((m) => m.includes("must not have a url")));
+  const noPkg = errorsFor((e) => {
+    e.mcp = { transport: "stdio", env: [] } as unknown as SourceEntry["mcp"];
+  });
+  assert.ok(noPkg.some((m) => m.includes("pinned")));
 });
 
 test("referral_url must be https", () => {
@@ -115,8 +143,8 @@ test("sha256 must match the file", () => {
 });
 
 test("skill file name is restricted", () => {
-  assert.ok(errorsFor((e) => (e.skill.file = "../x.tar.gz")).length > 0);
-  assert.ok(errorsFor((e) => (e.skill.file = "skill.zip")).length > 0);
+  assert.ok(errorsFor((e) => (e.skill.file = "../x.tar.gz")).some((m) => m.includes("skill.file")));
+  assert.ok(errorsFor((e) => (e.skill.file = "skill.zip")).some((m) => m.includes("skill.file")));
 });
 
 test("tarball over 5 MB is rejected", () => {
@@ -134,12 +162,13 @@ test("duplicate ids are rejected", () => {
 });
 
 test("min_app_version must be semver", () => {
-  assert.ok(errorsFor((e) => (e.min_app_version = "1.2")).length > 0);
+  const errs = errorsFor((e) => (e.min_app_version = "1.2"));
+  assert.ok(errs.some((m) => m.includes("min_app_version")));
 });
 
 test("env names must be upper snake case", () => {
   const errs = errorsFor((e) => {
     e.mcp = { transport: "stdio", package: "resend-mcp@1.4.2", env: [{ name: "resend_key", label: "Key", secret: true }] };
   });
-  assert.ok(errs.length > 0);
+  assert.ok(errs.some((m) => m.includes('env name "resend_key"')));
 });

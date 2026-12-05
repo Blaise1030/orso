@@ -5,7 +5,7 @@ import type { EnvVar, SourceEntry } from "../src/catalog-types.ts";
 
 const MAX_TARBALL_BYTES = 5 * 1024 * 1024;
 const CATEGORIES = ["email", "hosting", "analytics", "design"];
-const ID_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const ID_RE = /^[a-z0-9-]{1,40}$/;
 const PINNED_PACKAGE_RE =
   /^(@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*@\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 const FILE_RE = /^[A-Za-z0-9._-]+\.tar\.gz$/;
@@ -30,7 +30,10 @@ function validateEnv(env: EnvVar[] | undefined): string[] {
 function validateEntry(entry: SourceEntry, skillsDir: string): string[] {
   const errors: string[] = [];
 
-  if (!ID_RE.test(entry.id)) errors.push(`id must match ${ID_RE}`);
+  if (!ID_RE.test(entry.id)) {
+    // The id is joined into a filesystem path below, so stop here.
+    return [`id "${entry.id}" must match ${ID_RE}`];
+  }
   if (!CATEGORIES.includes(entry.category)) {
     errors.push(`category "${entry.category}" must be one of ${CATEGORIES.join(", ")}`);
   }
@@ -40,11 +43,14 @@ function validateEntry(entry: SourceEntry, skillsDir: string): string[] {
 
   const mcp = entry.mcp;
   if (mcp) {
+    const fields = mcp as { package?: unknown; url?: unknown };
     if (mcp.transport === "stdio") {
+      if (fields.url !== undefined) errors.push("mcp stdio transport must not have a url");
       if (!PINNED_PACKAGE_RE.test(mcp.package ?? "")) {
         errors.push(`mcp package "${mcp.package}" must be pinned to an exact version (name@1.2.3)`);
       }
     } else if (mcp.transport === "http") {
+      if (fields.package !== undefined) errors.push("mcp http transport must not have a package");
       if (!isHttps(mcp.url)) errors.push("mcp http transport requires an https url");
     } else {
       errors.push("mcp transport must be stdio or http");
