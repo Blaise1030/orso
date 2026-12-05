@@ -28,6 +28,7 @@ import type { ResourceSummary } from "./checks/resourceSummary";
 import { DESKTOP_MIN_WIDTH, DEVICE_WIDTH, frameFit, type Device } from "@/components/ui/browser-frame";
 import { useFrameHistory } from "./frameHistory";
 import PageDetailsSidebar from "./PageDetailsSidebar.vue";
+import PreviewCanvas from "./PreviewCanvas.vue";
 import { newPagePrompt } from "./newPage";
 import { useAgentOutboxStore } from "@/modules/chat";
 import type { PageError } from "./pageErrors";
@@ -123,18 +124,34 @@ const DEVICES: { id: Device; label: string; icon: string }[] = [
   { id: "tablet", label: "Tablet", icon: "i-hugeicons-tablet-01" },
   { id: "mobile", label: "Mobile", icon: "i-hugeicons-smart-phone-01" },
 ];
-const device = computed(() => DEVICES.find((d) => d.id === store.device) ?? DEVICES[0]!);
+const CANVAS = { label: "Canvas", icon: "i-hugeicons-artboard" };
+const device = computed(() =>
+  store.canvas ? CANVAS : (DEVICES.find((d) => d.id === store.device) ?? DEVICES[0]!),
+);
+/** The single frame's zoom readout; the board has its own. */
+const showZoom = computed(() => zoomed.value && !store.canvas);
 
-const deviceItems = computed<DropdownMenuItem[]>(() =>
+const deviceItems = computed<DropdownMenuItem[][]>(() => [
   DEVICES.map((d) => ({
     type: "checkbox",
     label: d.label,
     icon: d.icon,
-    checked: store.device === d.id,
+    checked: !store.canvas && store.device === d.id,
     width: DEVICE_WIDTH[d.id] ? `${DEVICE_WIDTH[d.id]}px` : `${DESKTOP_MIN_WIDTH}px+`,
     onUpdateChecked: () => store.setDevice(d.id),
   })),
-);
+  [
+    {
+      type: "checkbox",
+      label: CANVAS.label,
+      icon: CANVAS.icon,
+      checked: store.canvas,
+      width: "All",
+      testid: "viewport-canvas",
+      onUpdateChecked: () => store.setCanvas(true),
+    },
+  ],
+]);
 
 /** Light/dark behave as a radio pair; right-to-left is an independent toggle. */
 const appearanceItems = computed<DropdownMenuItem[][]>(() => [
@@ -184,6 +201,13 @@ const LABEL: Record<DevserverState, string> = {
 // --- Browser shell ---------------------------------------------------------------------------
 
 const frame = ref<HTMLIFrameElement | null>(null);
+/**
+ * On the canvas: the frame the bridge drives (the one you clicked into, else Desktop). Picking,
+ * page details and the address bar follow it; appearance goes to every canvas frame.
+ */
+const canvasTarget = ref<HTMLIFrameElement | null>(null);
+const canvasFrames = new Set<HTMLIFrameElement>();
+const bridgeFrame = computed(() => (store.canvas ? canvasTarget.value : frame.value));
 const history = useFrameHistory();
 /** The last path the frame showed, per project, so the preview reopens where the user left it. */
 const lastPath = computed(() => store.framePathFor(props.projectId));
@@ -261,15 +285,32 @@ watch(
 // --- Bridge ------------------------------------------------------------------------------------
 
 /** Drive the framed page over `postMessage`, addressed to its origin only. */
-function postToFrame(op: string, extra: Record<string, unknown> = {}) {
+function postToFrame(op: string, extra: Record<string, unknown> = {}, to = bridgeFrame.value) {
   const origin = frameOrigin.value;
   if (!origin) return;
-  frame.value?.contentWindow?.postMessage({ type: BRIDGE_TYPE, op, ...extra }, origin);
+  to?.contentWindow?.postMessage({ type: BRIDGE_TYPE, op, ...extra }, origin);
 }
+
+/** A canvas frame finished loading: introduce the app; the bridged one gets the full setup. */
+function onCanvasLoad(el: HTMLIFrameElement) {
+  canvasFrames.add(el);
+  if (el === canvasTarget.value) return onLoad();
+  postToFrame("hello", {}, el);
+  postToFrame("appearance", { rtl: store.rtl, dark: store.dark }, el);
+}
+
+/** The canvas moved the bridge to another frame: picking (if on) moves with it. */
+watch(canvasTarget, (now, before) => {
+  if (before && store.picking) postToFrame("pick:stop", {}, before);
+  if (!now) return;
+  postToFrame("hello", {}, now);
+  syncPicker();
+  refreshPageDetails();
+});
 
 function onFrameMessage(e: MessageEvent) {
   // Only the framed page, and only while it is on the preview origin.
-  if (!e.source || e.source !== frame.value?.contentWindow) return;
+  if (!e.source || e.source !== bridgeFrame.value?.contentWindow) return;
   if (!frameOrigin.value || e.origin !== frameOrigin.value) return;
   if (!isBridgeMessage(e.data)) return;
   switch (e.data.op) {
@@ -415,7 +456,12 @@ function fixPageError() {
 // --- RTL / dark mode -----------------------------------------------------------------------------
 
 function syncAppearance() {
-  postToFrame("appearance", { rtl: store.rtl, dark: store.dark });
+  const extra = { rtl: store.rtl, dark: store.dark };
+  if (!store.canvas) return postToFrame("appearance", extra);
+  for (const el of canvasFrames) {
+    if (el.isConnected) postToFrame("appearance", extra, el);
+    else canvasFrames.delete(el);
+  }
 }
 
 watch(() => [store.rtl, store.dark], () => syncAppearance());
@@ -511,7 +557,7 @@ function newPage() {
 <template>
   <div class="flex h-full min-h-0 flex-col" data-testid="preview-panel">
     <div data-testid="preview-shell" :class="shellClass">
-      <div class="bg-background flex h-10 shrink-0 items-center gap-0.5 border-b border-default px-1.5">
+      <div class="bg-default flex h-10 shrink-0 items-center gap-0.5 border-b border-default px-1.5">
         <UTooltip text="Back">
           <UButton
             color="neutral"
@@ -582,14 +628,17 @@ function newPage() {
             variant="ghost"
             size="sm"
             :icon="device.icon"
-            :square="!zoomed"
-            :aria-label="`Viewport: ${device.label}${zoomed ? `, ${zoomPercent}%` : ''}`"
+            :square="!showZoom"
+            :aria-label="`Viewport: ${device.label}${showZoom ? `, ${zoomPercent}%` : ''}`"
             data-testid="viewport-size"
           >
-            <span v-if="zoomed" class="text-muted text-xs tabular-nums">{{ zoomPercent }}%</span>
+            <span v-if="showZoom" class="text-muted text-xs tabular-nums">{{ zoomPercent }}%</span>
           </UButton>
           <template #item-trailing="{ item }">
             <span class="text-muted pl-3 text-xs">{{ item.width }}</span>
+          </template>
+          <template #item-label="{ item }">
+            <span :data-testid="item.testid">{{ item.label }}</span>
           </template>
         </UDropdownMenu>
         <UDropdownMenu :items="appearanceItems" :content="{ align: 'end', side: 'bottom' }">
@@ -682,7 +731,7 @@ function newPage() {
         </template>
         <template #frame>
           <div class="relative flex h-full min-h-0 min-w-0 flex-col">
-            <div ref="viewport" class="bg-background flex min-h-0 flex-1 justify-center overflow-clip">
+            <div ref="viewport" class="bg-default flex min-h-0 flex-1 justify-center overflow-clip">
               <UEmpty
                 v-if="state === 'crashed'"
                 variant="naked"
@@ -750,6 +799,17 @@ function newPage() {
                   <UButton color="neutral" variant="outline" size="sm" label="Try again" @click="loadAccess()" />
                 </template>
               </UEmpty>
+              <PreviewCanvas
+                v-else-if="store.canvas"
+                :href="startHref"
+                :dark="store.dark"
+                :reload-key="`${projectId}:${store.reloadNonce}:${store.navigateNonce}`"
+                :picking="store.picking"
+                :origin="frameOrigin"
+                @open="store.setDevice($event)"
+                @target="canvasTarget = $event"
+                @load="onCanvasLoad"
+              />
               <!-- Sized to the scaled frame, so the panel centres and clips what is actually shown.
                    `overflow-clip` (here and on the viewport), not hidden/auto: a focus or
                    scrollIntoView inside the framed page also scrolls the parent's scroll
