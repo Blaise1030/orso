@@ -2,7 +2,7 @@
 
 How a feature goes from idea to release when agents do the work. Agents run locally, with no cloud agent. 🧑 marks a gate, where the agent stops and waits for a human.
 
-Run it with the `/shipkit` skill (`.claude/skills/shipkit/`). The skill holds the process, one file per phase (`spec.md`, `plan.md`, `release.md`, `retro.md`), plus `init.md`, which sets up the rules below. Each slice is built and reviewed by the `/buildkit` skill (`.claude/skills/buildkit/`: `build.md`, `review.md`), which also works on its own for a single issue. This doc holds **this repo's rules**, which the skill looks up here.
+Run it with the `/shipkit` skill from the [shipit](https://github.com/Blaise1030/shipit) plugin, which `.claude/settings.json` installs for this repo (accept the plugin prompt when you trust the folder, or run `/plugin install shipit@shipit`). The skill holds the process, one file per phase (`spec.md`, `plan.md`, `release.md`, `retro.md`), plus `init.md`, which sets up the rules below. Each slice is built and reviewed by the plugin's `/buildkit` skill (`build.md`, `review.md`), which also works on its own for a single issue. This doc holds **this repo's rules**, which the skill looks up here.
 
 ```
 SPEC🧑 → PLAN🧑 → [/buildkit: BUILD → REVIEW ↺]🧑merge × slices (parallel) → RELEASE🧑 → RETRO🧑
@@ -23,7 +23,7 @@ SPEC🧑 → PLAN🧑 → [/buildkit: BUILD → REVIEW ↺]🧑merge × slices (
 | Labels | ready: `agent-ready` · blocked: `needs-your-input` · lane: `lane:*` |
 | Specs | `docs/superpowers/specs/<YYYY-MM-DD>-<slug>.md` |
 | Plans | `docs/superpowers/plans/<YYYY-MM-DD>-<slug>.md` |
-| Demos | `docs/superpowers/demos/<issue>-<slug>.mp4`, which the user drags into the PR |
+| Demos | `docs/superpowers/demos/<issue>-<slug>.mp4`, which the user drags into the PR. Record with `demokit` on `e2e/landing/`: `openContext` gives a staged demo daemon plus recording, `clip()` in `capture.spec.ts` trims and encodes, and `Demo` comes from `e2e/landing/demokit/`. Run `just landing-shots` (add `ONLY=<id>`) |
 | Retros and trial log | `docs/superpowers/retros/<YYYY-MM-DD>-<slug>.md`, `docs/superpowers/retros/trial-log.md` |
 | Integration: branch names, base, building on unmerged work, PR target | [branching.md](branching.md) |
 | Commit and PR format, requesting review | [git.md](git.md), `.github/pull_request_template.md`. Link the issue with `Fixes #N` |
@@ -31,7 +31,7 @@ SPEC🧑 → PLAN🧑 → [/buildkit: BUILD → REVIEW ↺]🧑merge × slices (
 | Tests and end-to-end location | [testing.md](testing.md), `e2e/AGENTS.md`. Specs go in `e2e/specs/<module>/` |
 | Area conventions | the nearest `AGENTS.md`, plus [architecture.md](architecture.md) before adding a file or module |
 | Owners and shared seams | [ownership.md](ownership.md). In a PR, a shared seam is flagged as `Platform review needed: <files>` |
-| Fresh-eyes review | `elephant-goldfish-review` (`.claude/skills/`): reviewers with no context read the spec, the plan, each slice's tests and each PR before its gate |
+| Fresh-eyes review | `elephant-goldfish-review` (shipit plugin): reviewers with no context read the spec, the plan, each slice's tests and each PR before its gate |
 | Code review | root `REVIEW.md`, via `/code-review` |
 | Security | `SECURITY.md`, via `security-review` |
 | Release checklist | [Release](#release) below |

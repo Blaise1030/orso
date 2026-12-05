@@ -16,7 +16,7 @@ import path from "node:path";
 
 import { test, type Frame, type Page } from "@playwright/test";
 
-import { Demo, loadTheme } from "../../.claude/skills/demokit/demokit";
+import { Demo, loadTheme } from "./demokit/demokit";
 import { pushPullHead } from "../fixtures/daemon";
 import { openContext, POST, POST_FILE, previewReady, project, settle, startDemo, TASK, type Scheme } from "./demo";
 
