@@ -3,7 +3,7 @@
 - Spec: `docs/superpowers/specs/2026-12-05-pages-cms-parity-design.md`
 - Feature branch: features/pages-cms-parity   # spec + plan committed here; final PR → main
 - Base SHA: caee73ea (origin/main)
-- Tracker: GitHub Issues, Blaise1030/orso — parent: <created in Phase 3>
+- Tracker: GitHub Issues, Blaise1030/orso — parent: #138 (https://github.com/Blaise1030/orso/issues/138)
 - CI checks on PR: `.github/workflows/ci.yml` → Daemon, Web, Template (astro-starter), orso-astro package, Real Astro, e2e
 - E2E: Playwright, specs in `e2e/specs/content/`, run with `just e2e`, conventions doc at `e2e/README.md` (+ `e2e/AGENTS.md`)
 - Conventions source: `CLAUDE.md`, `docs/conventions/*.md`, `src/settings/AGENTS.md`, `web/src/modules/content/AGENTS.md`; exemplar spec `e2e/specs/content/content-editor.spec.ts`
@@ -17,6 +17,7 @@ Every slice also updates `schemas/orso.schema.json` (synced to templates) and th
 ---
 
 ## Slice 1: Upload an image into the configured media folder (walking skeleton)
+- Issue: #139 (https://github.com/Blaise1030/orso/issues/139)
 - Depends on: none
 - Flow: developer sets `media: {input: public/uploads, output: /uploads}` → author uploads an image in an entry and saves → file committed at `public/uploads/<name>`, field stores `/uploads/<name>`, preview shows it.
 - E2E spec: `e2e/specs/content/media-library.spec.ts` — seed `orso.yml` with `media`; open posts entry; upload PNG to `image` field; save; assert file in the change branch at `public/uploads/`, frontmatter value `/uploads/…`; body image via the editor gets the same treatment. Second test: no `media` → old `src/assets/…` relative path.
@@ -26,6 +27,7 @@ Every slice also updates `schemas/orso.schema.json` (synced to templates) and th
 - Done when: e2e + unit tests pass locally, all CI checks green, PR closes the issue
 
 ## Slice 2: Browse and reuse files in the media library
+- Issue: #140 (https://github.com/Blaise1030/orso/issues/140)
 - Depends on: 1
 - Flow: author opens **Media** in the Content sidebar, or **Choose existing** in an image field → sees the library's files with thumbnails, uploads, deletes, and inserts an existing file.
 - E2E spec: `e2e/specs/content/media-library.spec.ts` — "browse": seed two images in `public/uploads`; open Media; see both; delete one (confirm); open an entry's image field → Choose existing → pick → save → value is `/uploads/b.png`.
@@ -35,6 +37,7 @@ Every slice also updates `schemas/orso.schema.json` (synced to templates) and th
 - Done when: e2e + unit tests pass locally, all CI checks green, PR closes the issue
 
 ## Slice 3: Separate media libraries with file-type and naming rules
+- Issue: #141 (https://github.com/Blaise1030/orso/issues/141)
 - Depends on: 2
 - Flow: developer lists `media` libraries (`name`, `label`, `categories`/`extensions`, `rename`) and a `file` field sets `options.media: docs` → that field browses/uploads only the docs library and refuses other types; names follow `rename` (`false`/`safe`/`random`).
 - E2E spec: `e2e/specs/content/media-library.spec.ts` — "libraries": two libraries; upload PDF to `brochure` (docs) → lands in docs folder with original name; PNG into it is refused with a message; `options.media: false` hides browse/upload.
@@ -44,6 +47,7 @@ Every slice also updates `schemas/orso.schema.json` (synced to templates) and th
 - Done when: e2e + unit tests pass locally, all CI checks green, PR closes the issue
 
 ## Slice 4: Group collections under headings in the Content sidebar
+- Issue: #142 (https://github.com/Blaise1030/orso/issues/142)
 - Depends on: none
 - Flow: developer adds `type: group` with nested entries (`items`, or orso's `content`) → author sees a collapsible heading with those collections; Settings can create groups.
 - E2E spec: `e2e/specs/content/content-structure.spec.ts` — "groups": seed a group "Docs" holding two collections; sidebar shows heading and both; collapse/expand; open one; Settings → add group → reload shows it.
@@ -53,6 +57,7 @@ Every slice also updates `schemas/orso.schema.json` (synced to templates) and th
 - Done when: e2e + unit tests pass locally, all CI checks green, PR closes the issue
 
 ## Slice 5: Edit multi-line text and highlighted code
+- Issue: #143 (https://github.com/Blaise1030/orso/issues/143)
 - Depends on: none
 - Flow: author edits a `text` field in a multi-line box and a `code` field (`language` or `options.format`) with syntax highlighting.
 - E2E spec: `e2e/specs/content/field-types.spec.ts` — "text and code": entry with `summary: text` and `css: code`; type a newline in summary, save, value keeps the newline; code editor shows CSS tokens.
@@ -62,6 +67,7 @@ Every slice also updates `schemas/orso.schema.json` (synced to templates) and th
 - Done when: e2e + unit tests pass locally, all CI checks green, PR closes the issue
 
 ## Slice 6: Edit union and colour fields defined in orso.yml
+- Issue: #144 (https://github.com/Blaise1030/orso/issues/144)
 - Depends on: none
 - Flow: developer defines `type: union` with variants (and `type: color`) → author picks a variant and edits its fields, and picks a colour.
 - E2E spec: `e2e/specs/content/field-types.spec.ts` — "union and color": choose variant "video", fill `url`, save → file has `{type: video, url}`; switch variant keeps nothing stale; colour picker writes `#rrggbb`.
@@ -71,6 +77,7 @@ Every slice also updates `schemas/orso.schema.json` (synced to templates) and th
 - Done when: e2e + unit tests pass locally, all CI checks green, PR closes the issue
 
 ## Slice 7: Read-only fields can't be changed
+- Issue: #145 (https://github.com/Blaise1030/orso/issues/145)
 - Depends on: none
 - Flow: field has `readonly: true` → every input type (incl. enum, date, reference, image, lists, union, nested) is disabled; a save that changes it anyway is refused with "<field> is read-only".
 - E2E spec: `e2e/specs/content/field-validation.spec.ts` — "readonly": readonly date + nested readonly string are disabled; API save changing them returns 400 and the file is unchanged.
@@ -80,6 +87,7 @@ Every slice also updates `schemas/orso.schema.json` (synced to templates) and th
 - Done when: e2e + unit tests pass locally, all CI checks green, PR closes the issue
 
 ## Slice 8: Required and pattern rules everywhere, hidden values kept
+- Issue: #146 (https://github.com/Blaise1030/orso/issues/146)
 - Depends on: none
 - Flow: author saves with an empty nested required field or a value failing `pattern: {regex, message}` → the message shows on that field, nothing is written; with `contentMerge: false`, hidden fields survive saves.
 - E2E spec: `e2e/specs/content/field-validation.spec.ts` — "required and pattern": nested `seo.title` empty → error under it; `sku` = "abc" → custom message; fix both → saves. "hidden": `contentMerge: false`, hidden `legacyId` still in file after save.
@@ -89,6 +97,7 @@ Every slice also updates `schemas/orso.schema.json` (synced to templates) and th
 - Done when: e2e + unit tests pass locally, all CI checks green, PR closes the issue
 
 ## Slice 9: Repeatable fields and the `options` object
+- Issue: #147 (https://github.com/Blaise1030/orso/issues/147)
 - Depends on: 8 (shares field error display)
 - Flow: field has `list: true` or `{min, max, collapsible: {collapsed, summary}}`; select has `options: {values, multiple}`; reference has `options.collection` → author adds/removes/reorders within limits, collapsed items show the summary, multi-select stores a list.
 - E2E spec: `e2e/specs/content/field-types.spec.ts` — "lists and options": `faq` object list with min 1 / max 3 → can't remove the last or add a 4th; summary "1. Question"; drag to reorder; `tags` select multiple → saved as list.
@@ -98,6 +107,7 @@ Every slice also updates `schemas/orso.schema.json` (synced to templates) and th
 - Done when: e2e + unit tests pass locally, all CI checks green, PR closes the issue
 
 ## Slice 10: Browse a collection as a folder tree
+- Issue: #148 (https://github.com/Blaise1030/orso/issues/148)
 - Depends on: none
 - Flow: developer sets `view: {layout: tree, node: index.md, foldersFirst: true}` and `filename: '/{year}/{primary}.md'` → author browses folders, opens a folder's node entry, and creates entries whose names follow the template.
 - E2E spec: `e2e/specs/content/content-structure.spec.ts` — "tree": seed `docs/a/index.md`, `docs/a/b.md`; tree shows folder a (folders first), node opens; New entry "Hello" → `docs/2026/hello.md`.
@@ -107,6 +117,7 @@ Every slice also updates `schemas/orso.schema.json` (synced to templates) and th
 - Done when: e2e + unit tests pass locally, all CI checks green, PR closes the issue
 
 ## Slice 11: Icons and create labels in the sidebar
+- Issue: #149 (https://github.com/Blaise1030/orso/issues/149)
 - Depends on: 4
 - Flow: node has `icon: News01` and `create: {label: Add a newsletter}` → sidebar shows the icon, the create button says "Add a newsletter".
 - E2E spec: `e2e/specs/content/content-structure.spec.ts` — "icons": assert icon element and button text.
@@ -116,6 +127,7 @@ Every slice also updates `schemas/orso.schema.json` (synced to templates) and th
 - Done when: e2e + unit tests pass locally, all CI checks green, PR closes the issue
 
 ## Slice 12: Open a repo that only has `.pages.yml`
+- Issue: #150 (https://github.com/Blaise1030/orso/issues/150)
 - Depends on: 1, 3, 4, 9, 10 (the keys it maps must exist)
 - Flow: developer opens a repo with `.pages.yml` and no `orso.yml` → Content works from it; Settings shows "Using .pages.yml" and **Save as orso.yml** writes an equivalent `orso.yml`.
 - E2E spec: `e2e/specs/content/pages-yml.spec.ts` — seed the Pages CMS docs' example config; collections, media upload and a list field work; Save as orso.yml → file exists, Content unchanged.
@@ -125,6 +137,7 @@ Every slice also updates `schemas/orso.schema.json` (synced to templates) and th
 - Done when: e2e + unit tests pass locally, all CI checks green, PR closes the issue
 
 ## Slice 13: Translate entries stored as separate files
+- Issue: #151 (https://github.com/Blaise1030/orso/issues/151)
 - Depends on: none
 - Flow: developer sets root `i18n` and a collection `i18n: {scheme: files, path: {type: filename|folder, …}}` → author switches language on an entry, sees which translations exist, and creates a missing one from the default language.
 - E2E spec: `e2e/specs/content/translations.spec.ts` — "files": `about.md` + `about.fr.md`; language menu shows EN ✓ FR ✓ DE –; create DE → `about.de.md` copied from EN; folder scheme variant.
@@ -134,6 +147,7 @@ Every slice also updates `schemas/orso.schema.json` (synced to templates) and th
 - Done when: e2e + unit tests pass locally, all CI checks green, PR closes the issue
 
 ## Slice 14: Translate fields inside one file
+- Issue: #152 (https://github.com/Blaise1030/orso/issues/152)
 - Depends on: 13 (locale config + switcher), 9 (localized lists)
 - Flow: collection with `scheme: fields` and `localized: true` fields → author edits one value per language; shared fields edit once.
 - E2E spec: `e2e/specs/content/translations.spec.ts` — "fields": switch to FR, edit localized `title`, shared `price` unchanged → file has `title: {en, fr}`.
@@ -143,6 +157,7 @@ Every slice also updates `schemas/orso.schema.json` (synced to templates) and th
 - Done when: e2e + unit tests pass locally, all CI checks green, PR closes the issue
 
 ## Slice 15: Run a GitHub Actions workflow from a button
+- Issue: #153 (https://github.com/Blaise1030/orso/issues/153)
 - Depends on: none (per-library placement after 3)
 - Flow: developer adds `actions` (root, collection `scope: collection|entry`, file, media library) → author clicks, fills the form, confirms → sees the run's status and a link to GitHub; workflow receives `payload`.
 - E2E spec: `e2e/specs/content/actions.spec.ts` — stub `workflow_dispatch` + runs API in `fixtures/githubStub.ts`; click "Deploy site", fill a select, confirm → stub received payload JSON with inputs/context; status goes queued → success.
@@ -152,6 +167,7 @@ Every slice also updates `schemas/orso.schema.json` (synced to templates) and th
 - Done when: e2e + unit tests pass locally, all CI checks green, PR closes the issue
 
 ## Slice 16: Commit messages from templates
+- Issue: #154 (https://github.com/Blaise1030/orso/issues/154)
 - Depends on: none
 - Flow: `settings.commit.templates` (tokens `{action}`, `{path}`, `{filename}`, `{oldPath}`…, `{name}`, `{owner}`, `{repo}`, `{branch}`, `{userName}`, `{userEmail}`) and per-node `commit` → content create/update/rename/delete commits use them; `allowCustomMessage: true` adds a message box on save.
 - E2E spec: `e2e/specs/content/commit-messages.spec.ts` — template "content: {action} {filename}"; create + rename → `git log` on the change branch shows both messages; custom message used when typed.
