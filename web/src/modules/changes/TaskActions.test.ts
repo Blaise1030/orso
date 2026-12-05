@@ -60,7 +60,7 @@ describe("TaskActions", () => {
     expect(wrapper.get('[data-testid="task-changes-added"]').text()).toBe("+2");
     expect(wrapper.get('[data-testid="task-changes-removed"]').text()).toBe("−1");
     await wrapper.get('[data-testid="task-changes"]').trigger("click");
-    expect(routerPush).toHaveBeenCalledWith("/p/site/changes");
+    expect(routerPush).toHaveBeenCalledWith({ name: "project-changes", params: { id: "site" } });
   });
 
   it("has no Changes button on the live site", async () => {

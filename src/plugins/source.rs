@@ -15,6 +15,13 @@ const CACHE_TTL_SECS: u64 = 24 * 60 * 60;
 /// After a failed refresh, skip the network for this long.
 const RETRY_AFTER: Duration = Duration::from_secs(5 * 60);
 const BUNDLED: &str = include_str!("bundled-catalog.json");
+/// Skill URL scheme for a tarball compiled into the app, so a built-in plugin installs offline.
+const BUNDLED_SKILL_SCHEME: &str = "bundled:";
+/// Skill tarballs compiled into the app, keyed by the path after `bundled:`. Still hash-checked.
+const BUNDLED_SKILLS: &[(&str, &[u8])] = &[(
+    "contact-form/skill-1.0.0.tar.gz",
+    include_bytes!("bundled-skills/contact-form/skill-1.0.0.tar.gz"),
+)];
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -173,6 +180,11 @@ impl PluginCatalog {
             )
             .with_reason("skill_download_failed")
         };
+        if let Some(path) = url.strip_prefix(BUNDLED_SKILL_SCHEME) {
+            return bundled_skill(path)
+                .map(<[u8]>::to_vec)
+                .ok_or_else(|| fail(format!("no bundled skill {path}")));
+        }
         let mut res = self
             .client
             .get(url)
@@ -203,4 +215,12 @@ impl PluginCatalog {
         };
         let _ = crate::fs::write_private(&self.cache_path, &bytes);
     }
+}
+
+/// A skill tarball compiled into the app, by its path after `bundled:`.
+fn bundled_skill(path: &str) -> Option<&'static [u8]> {
+    BUNDLED_SKILLS
+        .iter()
+        .find(|(p, _)| *p == path)
+        .map(|(_, bytes)| *bytes)
 }

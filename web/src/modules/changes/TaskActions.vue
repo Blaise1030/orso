@@ -16,7 +16,6 @@ import { PR_STATE_LABEL } from "./prStatus";
 import { useChangesStore } from "./store";
 import { usePublish } from "./usePublish";
 import { useBranchChangesStore } from "./branchChanges";
-import { changesPath } from "@/router";
 
 /**
  * The task's status and every action on it, laid out in the header (no popup): status,
@@ -188,7 +187,8 @@ watch(
   { immediate: true },
 );
 function openChanges() {
-  void router.push(changesPath(props.projectId));
+  // By route name, not changesPath: importing @/router here is a cycle that leaves the Changes route without a component.
+  void router.push({ name: "project-changes", params: { id: props.projectId } });
 }
 
 /** On the live site the only action is starting a task. */
