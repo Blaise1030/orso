@@ -6,17 +6,23 @@ import UBadge from "@nuxt/ui/components/Badge.vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UEmpty from "@nuxt/ui/components/Empty.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
-import NewChangeDialog from "@/modules/changes/NewChangeDialog.vue";
+import { NewChangeDialog } from "@/modules/changes";
 import type { Change } from "@/core/types";
 import { askAgentToApplyDesign } from "./agentRequests";
 import DesignTokensForm from "./DesignTokensForm.vue";
 import { useDesignStore } from "./store";
+import { loadMarkdownBodyEditor } from "@/modules/content";
 
 // Tiptap and CodeMirror load with the first design, not with the app shell.
-const MarkdownBodyEditor = defineAsyncComponent(() => import("@/modules/content/MarkdownBodyEditor.vue"));
+const MarkdownBodyEditor = defineAsyncComponent(loadMarkdownBodyEditor);
 const props = defineProps<{ projectId: string }>();
 const store = useDesignStore();
 const showNewChange = ref(false);
+// Saving on the live site asks for a task through the New task dialog (no inline alert); closing it
+// without creating one leaves the draft as it is.
+watch(() => store.needsChange, needs => { if (needs) showNewChange.value = true; });
+watch(showNewChange, open => { if (!open && store.needsChange) store.needsChange = false; });
+
 
 watch(() => props.projectId, id => void store.open(id), { immediate: true });
 onBeforeRouteLeave(() => store.canLeave());
@@ -56,15 +62,15 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload));
       variant="naked"
       icon="i-hugeicons-paint-board"
       description="This project has no DESIGN.md yet."
-      class="h-full pb-11"
+      class="h-full"
     >
       <template #actions>
         <UButton type="button" label="Create design" data-testid="design-create" @click="store.create()" />
       </template>
     </UEmpty>
     <template v-else-if="store.doc">
-      <header class="relative z-10 flex h-11 shrink-0 items-center gap-1 bg-background px-2">
-        <div class="pointer-events-none absolute inset-x-0 top-full h-6 bg-linear-to-b from-background to-transparent" aria-hidden="true" />
+      <header class="relative z-10 flex h-11 shrink-0 items-center gap-1 bg-default px-2">
+        <div class="pointer-events-none absolute inset-x-0 top-full h-6 bg-linear-to-b from-(--ui-bg) to-transparent" aria-hidden="true" />
         <h2 class="text-highlighted truncate px-1 text-sm font-medium">DESIGN.md</h2>
         <UBadge color="neutral" variant="subtle" size="sm" icon="i-hugeicons-git-branch" :label="store.doc.branch" class="min-w-0 truncate" />
         <div class="ml-auto flex shrink-0 items-center gap-2">
@@ -104,19 +110,6 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload));
         <div class="flex flex-col gap-3 px-4">
           <p v-if="store.error" role="alert" class="text-error text-sm" data-testid="design-error">{{ store.error }}</p>
           <UAlert
-            v-if="store.needsChange"
-            role="alert"
-            color="warning"
-            variant="subtle"
-            icon="i-hugeicons-git-branch"
-            description="The design cannot be edited on the live site. Create a change to save your edits."
-            data-testid="design-needs-change"
-          >
-            <template #actions>
-              <UButton type="button" size="sm" label="Create change" data-testid="design-create-change" @click="showNewChange = true" />
-            </template>
-          </UAlert>
-          <UAlert
             v-if="store.changedOnDisk"
             role="status"
             color="neutral"
@@ -145,7 +138,7 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload));
         </div>
         <div class="@container flex min-h-full">
           <div class="flex min-h-full w-full flex-col @3xl:flex-row">
-            <aside class="min-w-0 px-4 pt-6 pb-4 @3xl:sticky @3xl:top-0 @3xl:order-2 @3xl:max-h-[100cqh] @3xl:w-80 @3xl:shrink-0 @3xl:self-start @3xl:overflow-y-auto" data-testid="design-side">
+            <aside class="bg-default border-default mx-2 mt-4 min-w-0 rounded-lg border px-2 pt-3 pb-2 @3xl:sticky @3xl:top-4 @3xl:order-2 @3xl:ms-0 @3xl:max-h-[calc(100cqh-2rem)] @3xl:w-80 @3xl:shrink-0 @3xl:self-start @3xl:overflow-y-auto" data-testid="design-side">
               <DesignTokensForm :model-value="store.draftTokens" @update:model-value="store.setTokens" />
             </aside>
             <div class="min-w-0 flex-1 px-4 pt-4 pb-8 @3xl:order-1 @3xl:px-6">
@@ -156,7 +149,7 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload));
           </div>
         </div>
       </div>
-      <NewChangeDialog v-model:open="showNewChange" :project-id="props.projectId" @created="resume" />
+      <NewChangeDialog v-model:open="showNewChange" :project-id="props.projectId" :heading="store.needsChange ? 'Create a task to save' : undefined" :notice="store.needsChange ? 'You\'re on the live site, which can\'t be edited directly. Your design edits are kept and saved on the new task.' : undefined" @created="resume" />
     </template>
     <p v-else-if="store.loading" class="text-muted flex items-center gap-2 p-4 text-sm">
       <UIcon name="i-hugeicons-loading-03" class="size-4 animate-spin" /> Loading design…

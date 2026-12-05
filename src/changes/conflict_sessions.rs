@@ -9,7 +9,7 @@ use serde::Serialize;
 use tokio::sync::Mutex;
 
 use super::conflicts::{self, Candidate, Choice, ConflictFile};
-use crate::conflict_preview::{ConflictPreviewManager, PreviewState, Source};
+use crate::changes::conflict_preview::{ConflictPreviewManager, PreviewState, Source};
 use crate::error::ApiError;
 use crate::git::{self, Identity};
 

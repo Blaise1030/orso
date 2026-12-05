@@ -1,5 +1,5 @@
-//! Durable app-wide preferences: the first-run dismissal, the assistant order and the
-//! project rail's tab order.
+//! Durable app-wide preferences: the first-run dismissal, the assistant order, the
+//! project rail's tab order and the first-run tours already seen.
 //!
 //! The desktop UI is served from an ephemeral `http://127.0.0.1:<port>` origin, so
 //! `localStorage` does not survive relaunch. Store these next to managed runtimes
@@ -15,6 +15,8 @@ const DISMISS_FILE: &str = "setup-dismissed";
 const ASSISTANT_ORDER_FILE: &str = "assistant-order.json";
 /// The user's project tab order (the rail's drag-to-reorder), as a JSON array of tab ids.
 const RAIL_ORDER_FILE: &str = "rail-order.json";
+/// Ids of the first-run tours the user finished or skipped, as a JSON array.
+const TOURS_SEEN_FILE: &str = "tours-seen.json";
 
 /// Directory that holds app-wide prefs (parent of `runtimes/`).
 pub fn prefs_dir() -> PathBuf {
@@ -60,6 +62,16 @@ pub fn save_rail_order(dir: &Path, order: &[String]) -> std::io::Result<()> {
     write_list(dir, RAIL_ORDER_FILE, order)
 }
 
+/// The first-run tours already seen; empty until one is finished or skipped.
+pub fn tours_seen(dir: &Path) -> Vec<String> {
+    read_list(dir, TOURS_SEEN_FILE).unwrap_or_default()
+}
+
+/// Persist the tours already seen.
+pub fn save_tours_seen(dir: &Path, tours: &[String]) -> std::io::Result<()> {
+    write_list(dir, TOURS_SEEN_FILE, tours)
+}
+
 fn read_list(dir: &Path, file: &str) -> Option<Vec<String>> {
     let bytes = std::fs::read(dir.join(file)).ok()?;
     serde_json::from_slice(&bytes).ok()
@@ -93,6 +105,14 @@ mod tests {
         let order = vec!["claude".to_string(), "opencode".to_string()];
         save_assistant_order(dir.path(), &order).unwrap();
         assert_eq!(assistant_order(dir.path()), Some(order));
+    }
+
+    #[test]
+    fn tours_seen_round_trip_and_start_empty() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(tours_seen(dir.path()).is_empty());
+        save_tours_seen(dir.path(), &["modes".to_string()]).unwrap();
+        assert_eq!(tours_seen(dir.path()), vec!["modes".to_string()]);
     }
 
     #[test]

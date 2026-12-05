@@ -96,7 +96,7 @@ fn non_checkout_commands_pass_through() {
             vec!["fetch", "origin", "main"],
         ),
         (&["merge", "origin/main"][..], vec!["merge", "origin/main"]),
-        (&["push"][..], vec!["push"]),
+        // `push` is not here: the shim denies it (the app shares changes, the agent doesn't).
     ] {
         std::fs::remove_file(&log).ok();
         let out = run_shim(&log, args, false);

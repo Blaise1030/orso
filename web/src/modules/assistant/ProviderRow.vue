@@ -24,6 +24,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   action: [action: RowAction];
+  remove: [];
 }>();
 
 /** Only the site builder downloads; an assistant row never shows download states. */
@@ -149,6 +150,20 @@ const actionAria = computed(() => {
             label="Default"
             :data-testid="`assistant-default-${row.id}`"
           />
+          <UBadge
+            v-if="row.agentSource === 'local'"
+            color="neutral"
+            variant="outline"
+            label="Local"
+            :data-testid="`assistant-badge-${row.id}`"
+          />
+          <UBadge
+            v-else-if="row.agentSource === 'registry'"
+            color="neutral"
+            variant="outline"
+            label="Registry"
+            :data-testid="`assistant-badge-${row.id}`"
+          />
         </div>
         <p v-if="row.description" class="text-muted text-sm">{{ row.description }}</p>
         <p v-if="size" class="text-muted text-xs" :data-testid="`assistant-size-${row.id}`">
@@ -180,6 +195,15 @@ const actionAria = computed(() => {
           {{ row.status }}
         </span>
 
+        <UButton
+          v-if="row.removable"
+          size="sm"
+          color="neutral"
+          variant="ghost"
+          label="Remove"
+          :data-testid="`assistant-remove-${row.id}`"
+          @click="emit('remove')"
+        />
         <UButton
           v-if="showAction"
           size="sm"

@@ -29,7 +29,10 @@ function start(d: FieldDescriptor, key: string, title: string, date: string, slu
     // A required reference or image starts empty: the form marks it and the writer fills it in,
     // and nothing is written until they save.
     case "reference":
-    case "image": return { value: "" };
+    case "image":
+    case "file":
+    case "code": return { value: "" };
+    case "uuid": return { value: crypto.randomUUID() };
     default:
       return { reason: `${key || "This entry"} is required and has no default, so it cannot be created here` };
   }

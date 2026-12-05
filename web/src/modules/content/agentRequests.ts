@@ -1,5 +1,5 @@
 import { toast } from "@/lib/toast";
-import { useAgentOutboxStore } from "@/modules/chat/outbox";
+import { useAgentOutboxStore } from "@/modules/chat";
 
 /** Prompt the agent to wire orso into the Astro site so Content can list collections. */
 export const SETUP_TOOLKIT_PROMPT =

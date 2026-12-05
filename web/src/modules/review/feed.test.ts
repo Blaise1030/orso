@@ -62,6 +62,19 @@ describe("buildFeed", () => {
     expect(rows[0]).toMatchObject({ type: "message", author: "cy", body: "Nit", url: "https://gh/r/1" });
     expect(rows[1]).toMatchObject({ type: "event", item: { verdict: "sent_back", body: "Fix it" } });
   });
+
+  it("marks the viewer's messages, case-insensitively, and any still being sent", () => {
+    const rows = buildFeed(
+      [
+        comment(1, "Ada", NOW),
+        comment(2, "bo", NOW),
+        { kind: "comment", id: -1, author: "You", at: at(NOW), body: "hi", url: "", clientId: "c1", pending: "sending" },
+      ],
+      NOW,
+      "ada",
+    ).filter((r) => r.type === "message");
+    expect(rows.map((r) => r.type === "message" && r.mine)).toEqual([true, false, true]);
+  });
 });
 
 describe("dayLabel", () => {

@@ -5,7 +5,7 @@ export interface AppShotSource {
 }
 
 /**
- * A light/dark pair of real Orso app captures (from e2e/scripts/landing-shots.mjs), resolved at
+ * A light/dark pair of real Orso app captures (captured by e2e/landing/capture.spec.ts), resolved at
  * build time by `appShot()` in `lib/appShots.ts`. Plain data so it can be passed to React islands.
  */
 export interface AppShotData {

@@ -14,11 +14,11 @@ function statusLabel(status: ConnectionStatus) {
 <template>
   <!-- Own provider: UApp's covers the app, this one keeps the status dot working when mounted alone. -->
   <TooltipProvider>
-    <UTooltip :text="statusLabel(status)" :content="{ side: 'right' }">
+    <UTooltip :text="statusLabel(status)" :content="{ side: 'bottom' }">
       <span
         role="status"
         tabindex="0"
-        class="focus-visible:ring-primary flex size-9 items-center justify-center rounded-lg outline-none focus-visible:ring-2"
+        class="focus-visible:ring-primary flex size-7 items-center justify-center rounded-md outline-none focus-visible:ring-2"
         :data-status="status"
         :aria-label="statusLabel(status)"
       >

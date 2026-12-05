@@ -139,12 +139,29 @@ describe("AppSettingsPage", () => {
     expect(w.findAll("[data-testid^='app-settings-tab-']")).toHaveLength(5);
     expect(w.find("[data-testid='app-settings-tab-about']").exists()).toBe(true);
     expect(w.find("[data-testid='app-settings-account']").exists()).toBe(true);
+    const inset = w.get("[data-testid='app-settings-inset']");
+    expect(inset.classes()).toContain("border-default");
+    expect(inset.classes()).not.toContain("ring-inset");
+    expect(inset.classes()).not.toContain("shadow-sm");
+    expect(inset.classes()).toContain("rounded-t-xl");
+    expect(inset.classes()).toContain("rounded-b-none");
+    expect(inset.classes()).not.toContain("rounded-xl");
+    const canvas = w.get("[data-testid='app-settings-canvas']");
+    expect(canvas.classes()).toContain("px-0");
+    expect(canvas.classes()).toContain("pb-0");
+    expect(canvas.classes()).not.toContain("pt-1");
+    expect(canvas.classes()).not.toContain("px-2");
+    expect(canvas.classes()).not.toContain("pb-2");
   });
 
-  it("adds room for the traffic lights on the macOS desktop", async () => {
+  it("has a header with a back button, clear of the macOS traffic lights", async () => {
     document.documentElement.dataset.desktop = "macos";
     const { w } = await mountPage();
-    expect(w.get("[data-testid='app-settings-nav']").classes()).toContain("pt-11");
+    const header = w.get("[data-testid='app-settings-header']");
+    expect(header.classes()).toContain("h-12");
+    expect(header.classes()).toContain("pl-24");
+    expect(header.find("[data-testid='app-settings-back']").exists()).toBe(true);
+    expect(w.get("[data-testid='app-settings-nav']").classes()).not.toContain("pt-11");
   });
 
   it("defaults to the Assistant section with its nav row active", async () => {
@@ -267,10 +284,10 @@ describe("Project rail", () => {
     return w;
   }
 
-  it("shows the rail of the project Settings was opened from, with App settings current", async () => {
+  it("has no project header, even when opened from a project", async () => {
     const w = await openFrom("/p/my%20site/content/blog");
-    expect(w.get("[data-testid='workspace-tab-code']").attributes("href")).toBe("/p/my%20site/code");
-    expect(w.get("[data-testid='project-rail-app-settings']").attributes("aria-current")).toBe("page");
+    expect(w.find("[data-testid='project-rail']").exists()).toBe(false);
+    expect(w.find("[data-testid='app-settings-top-bar']").exists()).toBe(false);
   });
 
   it("has no rail when opened from the projects list", async () => {
@@ -549,11 +566,11 @@ describe("Appearance settings", () => {
       s.find("[data-testid='appearance-panel-layout']").exists(),
     );
     expect(panelSelect).toBeTruthy();
-    panelSelect!.vm.$emit("update:model-value", "floating");
-    await flushPromises();
-    expect(localStorage.getItem("orso.chat.panelLayout")).toBe("floating");
-
     panelSelect!.vm.$emit("update:model-value", "sidebar");
+    await flushPromises();
+    expect(localStorage.getItem("orso.chat.panelLayout")).toBe("sidebar");
+
+    panelSelect!.vm.$emit("update:model-value", "floating");
     await flushPromises();
     expect(localStorage.getItem("orso.chat.panelLayout")).toBeNull();
   });

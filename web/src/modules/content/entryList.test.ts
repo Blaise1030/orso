@@ -48,6 +48,22 @@ it("puts a search icon in the filter and matches the visible names", () => {
   expect(w.get('[data-testid="content-filter"]').attributes("placeholder")).toBe("Filter entries");
 });
 
+it("renders a leading slot in front of the collection title", () => {
+  const w = mount(EntryList, {
+    props: { collection: blog, entries: [row("welcome")], loading: false, createHint: null, actions: () => menu },
+    slots: { leading: "<button data-testid='content-toggle-sidebar'>Show</button>" },
+    global: { stubs },
+  });
+  const header = w.get("header").element;
+  const leading = header.querySelector('[data-testid="content-toggle-sidebar"]');
+  const title = header.querySelector("h2");
+  expect(leading).toBeTruthy();
+  expect(title).toBeTruthy();
+  expect(
+    !!(leading && title && Boolean(leading.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING)),
+  ).toBe(true);
+});
+
 it("shows the collection name and the number of rows on screen", async () => {
   const w = mountList();
   expect(w.text()).toContain("Blog");
@@ -113,4 +129,47 @@ it("keeps the filter when the same collection reloads but clears it on a new col
   expect((w.get('[data-testid="content-filter"]').element as HTMLInputElement).value).toBe("spring");
   await w.setProps({ collection: { ...blog, name: "notes" } });
   expect((w.get('[data-testid="content-filter"]').element as HTMLInputElement).value).toBe("");
+});
+
+it("with view.fields renders column headers and cell text from values", () => {
+  const w = mountList({
+    collection: { ...blog, view: { fields: ["title", "pubDate"] } },
+    entries: [{
+      collection: "blog",
+      id: "hello",
+      path: "src/content/blog/hello.md",
+      kind: "markdown",
+      values: { title: "Hello World", pubDate: "2026-01-02" },
+    }],
+  });
+  const table = w.get('[data-testid="content-entry-table"]');
+  const headers = table.findAll("th").map(th => th.text());
+  expect(headers).toContain("Title");
+  expect(headers).toContain("Pub date");
+  expect(table.text()).toContain("Hello World");
+  expect(w.find('[data-entry-id="hello"]').exists()).toBe(true);
+});
+
+it("without view still shows humanized id rows (no table)", () => {
+  const w = mountList();
+  expect(w.find('[data-testid="content-entry-table"]').exists()).toBe(false);
+  expect(w.findAll('[data-testid="content-entry"]').map(r => r.text().trim())).toEqual([
+    "Spring launch",
+    "Welcome",
+  ]);
+});
+
+it("clicking a table row emits open with id", async () => {
+  const w = mountList({
+    collection: { ...blog, view: { fields: ["title"] } },
+    entries: [{
+      collection: "blog",
+      id: "hello",
+      path: "src/content/blog/hello.md",
+      kind: "markdown",
+      values: { title: "Hello" },
+    }],
+  });
+  await w.get('[data-entry-id="hello"]').trigger("click");
+  expect(w.emitted("open")?.[0]).toEqual(["hello"]);
 });

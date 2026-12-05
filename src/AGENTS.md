@@ -1,0 +1,48 @@
+# Rust daemon (`src/`)
+
+Single crate: lib (`lib.rs`) + bin (`main.rs`). Layer dirs: `domain/`, `application/`, `infrastructure/`, `interfaces/` — each has its own `AGENTS.md`. Subsystem and module dirs `http/ assistant/ chat/ changes/ checkpoints/ content/ design/ files/ github/ preview/ projects/ review/ settings/ terminal/` likewise. A module dir owns its logic, helpers and route handlers (`http.rs`); see `docs/conventions/architecture.md`.
+
+## Single-file modules
+### `auth`
+Token auth + Host allowlist middleware (`require_auth`, `check_host`).
+### `composition`
+Composition root: wires adapters -> use-cases -> router. Only wiring place.
+### `config`
+`orso serve` runtime configuration + token parsing/validation.
+### `ctl`
+`orso ctl`: agent-facing app state; posts hook token to `/api/ctl/*`, prints JSON.
+### `error`
+Shared `ApiError` + envelope; `ErrorCode` itself lives in `src/domain/error.rs`.
+### `events`
+`EventBus` -> `WS /ws/events`; flat JSON tagged by `type`.
+### `fs`
+Sandboxed read-only project file access (tree/file/raw); all paths relative + checked. Shared (Platform): `files`, `content` and the `FilePort` adapter use it.
+### `git`
+Git checkpoints, log/diff/restore, identity; one commit per settled turn. Shared (Platform): most modules use it.
+### `git_shim`
+Agent `git` PATH shim: default-deny allowlist for chat agents.
+### `setup_prefs`
+Durable app prefs: setup dismissal, assistant/rail order.
+### `shell`
+Login-shell PATH helpers for spawned agents.
+### `state`
+`AppState`: runtime registry + turn-end wiring. Wiring only — no new business rules here; add ports in `src/composition.rs`.
+### `static_files (`static.rs`)`
+Embedded web build, template and integration assets (rust-embed).
+### `main (bin)`
+CLI entry: `serve` / `ctl` / `init` / hidden `git-shim`. Parsing only; delegate to lib.
+### `lib`
+Daemon library + `serve`/`serve_until` lifecycle. Keep public modules re-exported for tests.
+
+## Autonomous workflow
+1. Read this file, the module's `mod.rs` (or the file named below), and its tests first.
+2. State the change in one sentence; keep it inside this module's seam. Cross a seam via `src/application/ports.rs`, never by reaching into another module's internals.
+3. Reproduce first (failing test or command), make the smallest fix, then verify.
+4. Never commit, push, or open a PR unless the user asked in this session. Leave unrelated/untracked files alone.
+
+## Verify
+```sh
+cargo test --lib            # unit tests
+cargo test --test architecture
+```
+Run the integration test file that names this area (e.g. `cargo test --test changes`) before claiming done.

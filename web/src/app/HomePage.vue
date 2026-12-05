@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import ProjectsGrid from "@/modules/projects/ProjectsGrid.vue";
+import { ProjectsGrid } from "@/modules/projects";
 </script>
 
 <template>

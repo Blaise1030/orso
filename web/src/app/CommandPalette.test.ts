@@ -10,8 +10,8 @@ vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 
 import CommandPalette from "./CommandPalette.vue";
-import { assistantDialogOpen } from "@/modules/assistant/dialog";
-import { useProjectsStore } from "@/modules/projects/store";
+import { assistantDialogOpen } from "@/modules/assistant";
+import { useProjectsStore } from "@/modules/projects";
 
 const empty = { render: () => null };
 
@@ -101,9 +101,10 @@ it("navigates to tabs, entries and files inside a project", async () => {
   expect(item("project:site")).toBeNull();
   expect(item("entry:blog/launch-week")).toBeNull();
 
-  item("nav:history")!.click();
+  expect(item("nav:history")).toBeNull();
+  item("nav:design")!.click();
   await flushPromises();
-  expect(router.currentRoute.value.path).toBe("/p/site/history");
+  expect(router.currentRoute.value.path).toBe("/p/site/design");
 
   press({ ctrlKey: true, metaKey: true });
   await flushPromises();

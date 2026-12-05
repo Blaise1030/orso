@@ -18,4 +18,4 @@ Cloudflare creates the DNS record and certificate for you. It can take a few min
 
 Set your site's public address so links, the sitemap and social cards use the new domain. In the template, that is the `url` in `src/site.ts`. You can ask the assistant to "change the site URL to https://www.example.com".
 
-[Publish the change](/help/publish-your-changes/), and **Open live site** will use the new address after the next deploy.
+[Publish the task](/help/publish-your-changes/), and **Open live site** will use the new address after the next deploy.

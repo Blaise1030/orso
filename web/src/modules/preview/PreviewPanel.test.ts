@@ -12,8 +12,8 @@ vi.mock("@/core/daemon", () => ({ useDaemon: () => hDaemon.daemon }));
 
 import PreviewPanel from "./PreviewPanel.vue";
 import { usePreviewStore } from "./store";
-import { useChangesStore } from "@/modules/changes/store";
-import { useAgentOutboxStore } from "@/modules/chat/outbox";
+import { useChangesStore } from "@/modules/changes";
+import { useAgentOutboxStore } from "@/modules/chat";
 import { useChatPanelLayout } from "@/lib/chatPanelLayout";
 
 /** The project's preview origin: the daemon's host (the test page's), its own port. */
@@ -203,18 +203,18 @@ describe("PreviewPanel", () => {
     w.unmount();
   });
 
-  it("uses a full radius when the agent sits in the bottom chrome", async () => {
+  it("uses a full radius only when the agent sits in the bottom chrome", async () => {
     useChatPanelLayout().set("sidebar");
     const docked = await mountPanel();
     expect(docked.get("[data-testid='preview-shell']").classes()).toContain("rounded-t-xl");
-    expect(docked.get("[data-testid='preview-shell']").classes()).toContain("border-b-0");
+    expect(docked.get("[data-testid='preview-shell']").classes()).toContain("rounded-b-none");
+    expect(docked.get("[data-testid='preview-shell']").classes()).not.toContain("rounded-xl");
     docked.unmount();
 
     const floating = await mountPanel();
     useChatPanelLayout().set("floating");
     await flushPromises();
     expect(floating.get("[data-testid='preview-shell']").classes()).toContain("rounded-xl");
-    expect(floating.get("[data-testid='preview-shell']").classes()).not.toContain("border-b-0");
     useChatPanelLayout().set("sidebar");
     floating.unmount();
   });
@@ -397,6 +397,28 @@ describe("PreviewPanel", () => {
     store.setDevice("mobile");
     await flushPromises();
     expect(width()).toBe("390px");
+    w.unmount();
+  });
+
+  it("swaps the single frame for the device canvas, and back when a device is picked", async () => {
+    const w = await mountPanel();
+    const store = usePreviewStore();
+    store.setPicking(true);
+    store.setCanvas(true);
+    await flushPromises();
+    expect(w.find("[data-testid='preview-board']").exists()).toBe(true);
+    expect(w.find("[data-testid='preview-frame']").exists()).toBe(false);
+    // Switching modes stops picking; the picker stays available and drives the board's frame.
+    expect(store.picking).toBe(false);
+    expect(w.get("[data-testid='element-picker']").attributes("disabled")).toBeUndefined();
+    expect(w.get("[data-testid='viewport-size']").attributes("aria-label")).toBe("Viewport: Canvas");
+    // The choice survives a reload of the app.
+    expect(localStorage.getItem("orso.preview.canvas")).toBe("true");
+
+    store.setDevice("mobile");
+    await flushPromises();
+    expect(w.find("[data-testid='preview-board']").exists()).toBe(false);
+    expect(frameEl(w).style.width).toBe("390px");
     w.unmount();
   });
 

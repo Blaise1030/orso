@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useElementSize } from "@vueuse/core";
-import { frameFit } from "@/modules/preview/frameFit";
-import type { Device } from "@/modules/preview/store";
+import { frameFit, type Device } from "./devices";
 
 /**
  * One side of a BrowserFrame: the page is laid out at the device width (desktop: 1440 px) and,
@@ -25,7 +24,7 @@ watch(
 </script>
 
 <template>
-  <div ref="viewport" class="bg-background flex min-h-0 flex-1 justify-center overflow-auto">
+  <div ref="viewport" class="bg-default flex min-h-0 flex-1 justify-center overflow-auto">
     <slot v-if="!src" />
     <!-- Sized to the scaled frame, so the pane centres and clips what is actually shown. -->
     <div

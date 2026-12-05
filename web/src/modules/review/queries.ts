@@ -2,11 +2,11 @@ import { computed, reactive, ref } from "vue";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { useDaemon } from "@/core/daemon";
 import type { ReviewConversation, ReviewDetail, ReviewItem, ReviewPreview, TimelineItem } from "@/core/types";
-import { useGithubStore } from "@/modules/github/store";
+import { useGithubStore } from "@/modules/github";
 import type { ShotItem } from "./shots/queue";
 import { shotItemsForReview } from "./shots/send";
 import { errorMessage } from "@orso/utils";
-import type { ParsedDiff } from "../checkpoints/diff";
+import type { ParsedDiff } from "@/modules/checkpoints";
 
 /**
  * The review module's server state, held in TanStack Query: data is shared between the rail,
@@ -91,7 +91,7 @@ export function useChange(projectId: () => string, number: () => number) {
     const n = number();
     // Lazy: the parser lives in `@pierre/diffs`, kept out of the app shell with the renderer.
     const [{ parseUnifiedDiff }, detail, { text, headSha }] = await Promise.all([
-      import("../checkpoints/diff"),
+      import("@/modules/checkpoints"),
       daemon.api.review(id, n),
       daemon.api.reviewDiff(id, n),
     ]);
@@ -153,7 +153,7 @@ export function useChange(projectId: () => string, number: () => number) {
       const err = e as { status?: number; reason?: string };
       if (err.status === 409 && err.reason === "head_moved") {
         await client.invalidateQueries({ queryKey: reviewKeys.change(id, detail.number) });
-        decideError.value = "This change was updated since you opened it";
+        decideError.value = "This task was updated since you opened it";
         return "head_moved";
       }
       decideError.value = errorMessage(e);

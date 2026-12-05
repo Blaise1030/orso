@@ -1,0 +1,194 @@
+import { z } from "zod";
+
+/**
+ * `orso.json` as zod, mirroring `schemas/orso.schema.json` and the daemon's checks in
+ * `src/settings.rs`. Objects are loose: the daemon keeps unknown keys, so they are allowed here.
+ * The daemon stays the authority on save; this schema drives the editor's inline lint.
+ */
+
+const nonEmpty = z.string().min(1, "must not be empty");
+
+/**
+ * Form metadata lives on the schema (`.meta()`), so the settings form is generated from this file
+ * alone: `title` labels a field (else its key), `help` is the one line shown under it, `description`
+ * is the full text (behind an info icon) and matches `schemas/orso.schema.json`, `options` lists
+ * known values for a free-text setting (picked from a dropdown, other values still allowed), `default` is what the daemon uses when the key is missing, and
+ * `examples[0]` is the placeholder when there is no default. `hidden` keeps a key out of the form.
+ */
+export type FormMeta = { title?: string; description?: string; help?: string; default?: unknown; examples?: unknown[]; options?: string[]; hidden?: boolean };
+const meta = (m: FormMeta) => m;
+
+export type OrsoField = {
+  name?: string;
+  type?: string;
+  component?: string;
+  items?: OrsoField;
+  fields?: OrsoField[];
+  properties?: Record<string, OrsoField>;
+  blocks?: { name: string; label?: string; fields?: OrsoField[] }[];
+  [key: string]: unknown;
+};
+
+const FIELD_TYPES = ["string", "text", "rich-text", "number", "boolean", "date", "literal", "enum", "select", "array", "object", "union", "reference", "image", "block", "code", "file", "uuid"];
+
+export const fieldSchema: z.ZodType<OrsoField> = z.lazy(() =>
+  z.looseObject({
+    name: z.string().optional().meta(meta({ help: "Key in the file.", description: "Field name as stored in frontmatter or the document. Every usable field needs one; the daemon skips nameless fields when building the editor schema.", examples: ["title"] })),
+    type: z.string().optional().meta(meta({ help: "How editors fill it in.", description: "Field type (see the field description for the known set).", examples: ["string"], options: FIELD_TYPES })),
+    component: z.string().optional().meta(meta({ help: "Use a component instead of a type.", description: "Name of a reusable definition in the top-level components object. Must not be combined with type.", examples: ["seo"] })),
+    label: z.string().optional().meta(meta({ help: "Shown above the field.", description: "Form label. Defaults to the field name.", examples: ["Title"] })),
+    description: z.string().optional().meta(meta({ description: "Help text stored with the field.", examples: ["Shown under the field"] })),
+    required: z.boolean().optional().meta(meta({ help: "Editors must fill it in.", description: "Whether the entry form requires a value. Defaults to true.", default: true })),
+    hidden: z.boolean().optional().meta(meta({ help: "Hide it from editors.", description: "Omit this field from the entry form.", default: false })),
+    readonly: z.boolean().optional().meta(meta({ title: "Read-only", help: "Editors can see it but not change it.", description: "Show this field read-only in the entry form.", default: false })),
+    pattern: z.string().optional().meta(meta({ description: "Validation pattern stored with the field.", examples: ["^[a-z0-9-]+$"] })),
+    values: z.array(z.unknown()).optional().meta(meta({ help: "Choices for enum and select fields.", description: "Allowed values for enum/select fields." })),
+    collection: z.string().optional().meta(meta({ help: "Collection to pick entries from.", description: "For reference fields, the collection entry ids are picked from.", examples: ["authors"] })),
+    items: fieldSchema.optional().meta(meta({ help: "Each item of the list.", description: "For array fields, the definition of each item (a nested field definition)." })),
+    fields: z.array(fieldSchema).optional().meta(meta({ help: "Fields inside this one.", description: "Nested fields for object and union fields." })),
+    properties: z.record(z.string(), fieldSchema).optional().meta(meta({ description: "Nested field definitions by name, in descriptor shape." })),
+    language: z.string().optional().meta(meta({ description: "Language hint for a code field.", examples: ["html"], options: ["html", "css", "javascript", "typescript", "json", "yaml", "markdown", "astro", "vue", "svelte", "shell"] })),
+    blocks: z.array(z.looseObject({
+      name: nonEmpty.meta(meta({ examples: ["hero"] })),
+      label: z.string().optional().meta(meta({ examples: ["Hero"] })),
+      fields: z.array(fieldSchema).optional(),
+    })).optional().meta(meta({ description: "Shapes allowed in a block field. Each entry has a name and fields. Stored as a list of objects with a type discriminator." })),
+  }).superRefine((f, ctx) => {
+    if (f.type === undefined && f.component === undefined) ctx.addIssue({ code: "custom", message: "needs a type or a component", path: [] });
+    if (f.type !== undefined && f.component !== undefined) ctx.addIssue({ code: "custom", message: "set type or component, not both", path: ["component"] });
+    if (f.type === "rich-text" && f.name !== "body") ctx.addIssue({ code: "custom", message: "rich-text is only allowed on the field named body", path: ["type"] });
+  }),
+);
+
+const filenameSchema = z.union([
+  nonEmpty.meta(meta({ title: "Template", examples: ["{year}-{slug}"] })),
+  z.strictObject({
+    template: nonEmpty.meta(meta({ help: "Like {year}-{slug}.", description: "File name template. Tokens: {primary}, {slug}, {year}, {month}, {day}, {hour}, {minute}, {second}, {fields.name}, and {name}.", examples: ["{year}-{slug}"] })),
+    field: z.union([z.boolean(), z.literal("create")]).optional().meta(meta({ title: "Name field", help: "When editors can edit the name.", description: "false hides the name, \"create\" shows it only while creating, true shows it while creating and editing.", default: false })),
+  }).meta(meta({ title: "Template and name field" })),
+]);
+
+const viewSchema = z.looseObject({
+  fields: z.array(z.string().meta(meta({ examples: ["title"] }))).meta(meta({ title: "Columns", help: "Fields shown as columns.", description: "Columns of the entry list, as field names or dotted paths." })),
+  primary: z.string().optional().meta(meta({ help: "Column that opens the entry.", description: "Column that opens the entry. Defaults to title when listed in fields, else the entry id.", examples: ["title"] })),
+  sort: z.array(z.string().meta(meta({ examples: ["title"] }))).optional().meta(meta({ help: "Columns you can sort by.", description: "Fields the list may be sorted by. Defaults to fields." })),
+  search: z.array(z.string().meta(meta({ examples: ["title"] }))).optional().meta(meta({ help: "Fields search looks in.", description: "Fields the list search matches against. Defaults to fields plus the entry id." })),
+  default: z.looseObject({
+    sort: z.string().optional().meta(meta({ description: "Field the list is initially sorted by.", examples: ["title"] })),
+    order: z.enum(["asc", "desc"]).optional().meta(meta({ description: "Initial sort order: asc or desc.", default: "asc" })),
+    search: z.string().optional().meta(meta({ description: "Initial search text." })),
+  }).optional().meta(meta({ title: "Initial view" })),
+});
+
+const PATTERN = /^(\*\*\/)?\*\.[A-Za-z0-9]+$|^[^*\s/]+\.[A-Za-z0-9]+$/;
+
+export type OrsoContentNode = {
+  name: string;
+  type?: "collection" | "file";
+  path?: string;
+  fields?: OrsoField[];
+  [key: string]: unknown;
+};
+
+/** One entry in `content`: a collection or a single file. Groups are not supported: the list is flat. */
+export const contentNodeSchema: z.ZodType<OrsoContentNode> = z.looseObject({
+  name: nonEmpty.meta(meta({ help: "Unique id, used in links.", description: "Stable id for the node (API and routes). Must be unique across the whole flattened tree; the daemon rejects duplicates.", examples: ["posts"] })),
+  label: z.string().optional().meta(meta({ help: "Shown in the sidebar.", description: "Sidebar label. Defaults to name.", examples: ["Posts"] })),
+  type: z.enum(["collection", "file"], { error: "use \"collection\" or \"file\" (groups are not supported)" }).optional().meta(meta({ help: "Many files, or one file.", description: "collection: many files under path matching pattern. file: the single file at path, edited as a singleton.", default: "collection" })),
+  path: nonEmpty.optional().meta(meta({ help: "Folder, or file, under the site folder.", description: "Directory (collection) or file (file) under the root folder. Required.", examples: ["src/content/posts"] })),
+  pattern: z.string().regex(PATTERN, "use a glob like *.md, **/*.md or a file name").optional().meta(meta({ help: "Which files to list, like *.md.", description: "Glob under path for a collection. Flat forms are *.md, *.mdx, *.json, *.yml, *.yaml, *.toml, *.csv, or *.ext for code and raw. **/*.ext is allowed when subfolders is true. A literal filename is allowed for a single data file. The daemon checks the pattern against kind.", examples: ["*.md"] })),
+  kind: z.enum(["markdown", "mdx", "json", "yaml", "toml", "datagrid", "code", "raw"]).optional().meta(meta({ help: "Worked out from the pattern when not set.", description: "Entry format. Inferred from pattern (or, for a file, from path) when omitted. format can name a frontmatter variant or an alternate encoding of the same kind." })),
+  format: z.enum(["yaml-frontmatter", "json-frontmatter", "toml-frontmatter", "yaml", "json", "toml", "datagrid", "code", "raw"]).optional().meta(meta({ help: "How the file is read and written.", description: "How the file is parsed and written. Frontmatter formats use kind markdown (or mdx). datagrid is CSV. code and raw store the whole file as text." })),
+  delimiters: z.union([
+    nonEmpty.meta(meta({ title: "Same marker", examples: ["+++"] })),
+    z.tuple([nonEmpty.meta(meta({ title: "Open", examples: ["---"] })), nonEmpty.meta(meta({ title: "Close", examples: ["---"] }))]).meta(meta({ title: "Open and close" })),
+  ]).optional().meta(meta({ help: "Markers around the frontmatter.", description: "Custom frontmatter delimiters. A string uses the same marker to open and close (for example \"+++\"). A pair is [open, close]." })),
+  subfolders: z.boolean().optional().meta(meta({ help: "List files in nested folders too.", description: "When true, a collection lists files in nested folders. **/*.ext requires this. Entry ids then include the folder path (2026/hello).", default: false })),
+  exclude: z.array(nonEmpty.meta(meta({ examples: ["README.md"] }))).optional().meta(meta({ help: "Files to leave out of the list.", description: "File names or paths relative to the collection to leave out of the list (for example README.md)." })),
+  filename: filenameSchema.optional().meta(meta({ help: "How new entries are named.", description: "How new collection entries are named. A string is a template and the name is not edited. An object sets the template and when the name field is shown: false hides it, \"create\" shows it only while creating, true shows it while creating and editing." })),
+  list: z.boolean().optional().meta(meta({ help: "The file holds a list of items.", description: "When true on a JSON, YAML, or datagrid file, the document is an array of objects using fields as each item. datagrid is always a list.", default: false })),
+  operations: z.strictObject({
+    create: z.boolean().optional().meta(meta({ default: true })),
+    rename: z.boolean().optional().meta(meta({ default: true })),
+    delete: z.boolean().optional().meta(meta({ default: true })),
+  }).optional().meta(meta({ help: "Actions editors can take.", description: "Which entry actions the editor offers. A collection defaults to all true. A file defaults to create true, rename false, delete true." })),
+  preview: nonEmpty.optional().meta(meta({ title: "Preview path", help: "Page to open, like /blog/{slug}/.", description: "Site path template for Open preview. Tokens: {slug}, {primary}, {year}, {month}, {day}, and {fieldName} for a top-level field. Example: /blog/{slug}/.", examples: ["/posts/{slug}/"] })),
+  singleton: z.boolean().optional().meta(meta({ help: "Only one entry.", description: "Treat a collection as a single-entry collection. File nodes are always singletons.", default: false })),
+  fields: z.array(fieldSchema).optional().meta(meta({ help: "Fields editors fill in.", description: "Editor field schema for entries in this node. A field named body with type rich-text (or string) is the markdown/mdx body and is kept out of frontmatter." })),
+  view: viewSchema.optional().meta(meta({ title: "Entry list", description: "Columns, sorting and search of the entry list." })),
+}).superRefine((n, ctx) => {
+  if (n.path === undefined) ctx.addIssue({ code: "custom", message: `a ${n.type ?? "collection"} needs a path`, path: [] });
+});
+
+export const orsoSchema = z.looseObject({
+  $schema: z.string().optional().meta(meta({ description: "JSON Schema reference for editors. Ignored (preserved) by the daemon.", hidden: true })),
+  root: z.string().optional().meta(meta({ title: "Site folder", help: "Folder with your astro.config file.", description: "Site folder relative to the repo root, containing an astro.config.* file. Default \".\" (the repo root itself). An empty string means unset.", default: "." })),
+  installDir: z.string().optional().meta(meta({ title: "Install folder", help: "Where the install command runs.", description: "Folder relative to the repo root where the install command runs. Default \".\". An empty string means unset.", default: "." })),
+  install: z.string().optional().meta(meta({ title: "Install command", help: "Runs before the dev server starts.", description: "Install command. Default \"npm install --no-audit --no-fund --no-progress\". An empty string means unset.", default: "npm install --no-audit --no-fund --no-progress" })),
+  dev: z.string().refine(v => v === "" || v.includes("{port}"), "must contain {port}").optional().meta(meta({ title: "Dev command", help: "Must include {port}.", description: "Dev-server command; must contain {port} (replaced with the preview port; {host} is replaced with 127.0.0.1). Default \"npm run dev -- --port {port} --host {host} --ignore-lock\". An empty string means unset.", default: "npm run dev -- --port {port} --host {host} --ignore-lock" })),
+  mergeMethod: z.enum(["squash", "merge", ""], { error: "use \"squash\" or \"merge\"" }).optional().meta(meta({ help: "How Publish merges a pull request.", description: "How Publish merges a change's pull request: squash (default) or merge. An empty string means unset. Read leniently by the daemon; a bad value is flagged by the settings form and refused on save.", default: "squash" })),
+  prLabels: z.array(z.string().max(50, "at most 50 characters").meta(meta({ examples: ["orso"] }))).optional().meta(meta({ title: "PR labels", help: "Added to pull requests orso opens.", description: "Labels added to the pull requests orso opens. Default [\"orso\"]; an empty array turns labelling off.", default: ["orso"] })),
+  content: z.array(contentNodeSchema).optional().meta(meta({ help: "Collections and single files editors can edit.", description: "CMS content: one flat list of collections and single files (groups are not supported). When this is a non-empty array the daemon builds its content catalog from the settings file alone and ignores the Astro manifest (.astro/orso-content.json); when omitted or empty, the manifest path is used unchanged." })),
+  components: z.record(z.string(), fieldSchema).optional().meta(meta({ help: "Field groups you can reuse by name.", description: "Reusable field definitions, referenced by a field's component property and resolved by the daemon at catalog time. Each value is a field definition (typically type object with nested fields)." })),
+  contentMerge: z.boolean().optional().meta(meta({ title: "Keep unknown keys", help: "Keep keys that are not in the schema when saving.", description: "When true (the default when omitted), saving an entry keeps keys that are not in the schema. When false, the save rewrites the document from the schema only.", default: true })),
+});
+
+type Issue = { path: (string | number)[]; message: string };
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+
+/**
+ * Rules across the file that JSON Schema can't express: unique node names, known and acyclic
+ * components. They run on the raw value, so they still report while other parts are invalid.
+ */
+export function crossFieldIssues(doc: unknown): Issue[] {
+  if (!isObj(doc)) return [];
+  const issues: Issue[] = [];
+  const components = isObj(doc.components) ? doc.components : {};
+  const seen = new Set<string>();
+
+  const walkFields = (fields: unknown, path: (string | number)[]) => arr(fields).forEach((f, i) => walkField(f, [...path, i]));
+  function walkField(f: unknown, path: (string | number)[]) {
+    if (!isObj(f)) return;
+    if (typeof f.component === "string" && !(f.component in components)) {
+      issues.push({ path: [...path, "component"], message: `unknown component "${f.component}"` });
+    }
+    if (isObj(f.items)) walkField(f.items, [...path, "items"]);
+    walkFields(f.fields, [...path, "fields"]);
+    if (isObj(f.properties)) for (const [k, p] of Object.entries(f.properties)) walkField(p, [...path, "properties", k]);
+    arr(f.blocks).forEach((b, i) => { if (isObj(b)) walkFields(b.fields, [...path, "blocks", i, "fields"]); });
+  }
+  const walkNodes = (nodes: unknown, path: (string | number)[]) => arr(nodes).forEach((node, i) => {
+    if (!isObj(node)) return;
+    const at = [...path, i];
+    if (typeof node.name === "string" && node.name) {
+      if (seen.has(node.name)) issues.push({ path: [...at, "name"], message: `duplicate content name "${node.name}"` });
+      seen.add(node.name);
+    }
+    if ("content" in node) issues.push({ path: [...at, "content"], message: "groups are not supported: list these entries directly under content" });
+    walkFields(node.fields, [...at, "fields"]);
+  });
+  walkNodes(doc.content, ["content"]);
+
+  const refs = (f: unknown): string[] => !isObj(f) ? [] : [
+    ...(typeof f.component === "string" ? [f.component] : []),
+    ...refs(f.items),
+    ...arr(f.fields).flatMap(refs),
+    ...(isObj(f.properties) ? Object.values(f.properties).flatMap(refs) : []),
+    ...arr(f.blocks).flatMap(b => (isObj(b) ? arr(b.fields).flatMap(refs) : [])),
+  ];
+  for (const name of Object.keys(components)) {
+    walkField(components[name], ["components", name]);
+    const visited = new Set([name]);
+    const loops = (current: string): boolean => refs(components[current]).some(next => {
+      if (next === name) return true;
+      if (visited.has(next) || !(next in components)) return false;
+      visited.add(next);
+      return loops(next);
+    });
+    if (loops(name)) issues.push({ path: ["components", name], message: `component "${name}" refers back to itself` });
+  }
+  return issues;
+}
+
+export type OrsoSettings = z.infer<typeof orsoSchema>;

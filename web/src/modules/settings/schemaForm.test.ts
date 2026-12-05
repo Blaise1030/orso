@@ -1,0 +1,113 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { contentNodeSchema, fieldSchema, orsoSchema } from "./orsoSchema";
+import {
+  activeVariant, editSettingsText, emptyValue, formNode, humanize, itemTitle, labelFor, placeholderOf, type FormNode,
+} from "./schemaForm";
+
+const shapeOf = (s: z.ZodType) => {
+  const n = formNode(s);
+  if (n.kind !== "object") throw new Error(`expected an object, got ${n.kind}`);
+  return n.shape;
+};
+const at = (s: z.ZodType, key: string): FormNode => formNode(shapeOf(s)[key]!);
+
+describe("formNode", () => {
+  it("reads every kind of input from the schema", () => {
+    expect(at(orsoSchema, "dev").kind).toBe("string");
+    expect(at(orsoSchema, "contentMerge").kind).toBe("boolean");
+    expect(at(orsoSchema, "mergeMethod")).toMatchObject({ kind: "enum", options: ["squash", "merge", ""], required: false });
+    expect(at(orsoSchema, "content").kind).toBe("array");
+    expect(at(orsoSchema, "components").kind).toBe("record");
+    expect(at(contentNodeSchema, "delimiters").kind).toBe("union");
+    expect(at(contentNodeSchema, "name").required).toBe(true);
+    expect(formNode(z.number()).kind).toBe("number");
+    expect(formNode(z.tuple([z.string(), z.string()])).kind).toBe("tuple");
+    expect(formNode(z.unknown()).kind).toBe("raw");
+  });
+
+  it("turns a union of fixed values into one choice", () => {
+    const filename = at(contentNodeSchema, "filename");
+    if (filename.kind !== "union") throw new Error("filename is a union");
+    expect(at(filename.options[1]!, "field")).toMatchObject({ kind: "enum", options: [true, false, "create"] });
+  });
+
+  it("takes labels, help and placeholders from the schema's metadata", () => {
+    const dev = at(orsoSchema, "dev");
+    expect(labelFor("dev", dev)).toBe("Dev command");
+    expect(dev.meta.description).toContain("must contain {port}");
+    expect(placeholderOf(dev)).toBe("npm run dev -- --port {port} --host {host} --ignore-lock");
+    expect(placeholderOf(at(contentNodeSchema, "path"))).toBe("src/content/posts");
+    expect(labelFor("mergeMethod", at(orsoSchema, "mergeMethod"))).toBe("Merge method");
+    expect(at(orsoSchema, "$schema").meta.hidden).toBe(true);
+    // A free-text setting with known values is picked from a dropdown.
+    expect(at(fieldSchema, "type")).toMatchObject({ kind: "string", meta: { options: expect.arrayContaining(["string", "image", "reference"]) } });
+  });
+});
+
+describe("values", () => {
+  it("starts new items from the schema, and picks the variant a value matches", () => {
+    expect(emptyValue(contentNodeSchema)).toEqual({});
+    expect(emptyValue(z.tuple([z.string(), z.string()]))).toEqual(["", ""]);
+    const delimiters = at(contentNodeSchema, "delimiters");
+    if (delimiters.kind !== "union") throw new Error("delimiters is a union");
+    expect(activeVariant(delimiters.options, "+++")).toBe(0);
+    expect(activeVariant(delimiters.options, ["---", "---"])).toBe(1);
+    expect(itemTitle(contentNodeSchema, { name: "posts", label: "Posts" }, 0)).toBe("posts");
+    expect(itemTitle(fieldSchema, {}, 2)).toBe("Item 3");
+    expect(humanize("installDir")).toBe("Install dir");
+  });
+});
+
+describe("editSettingsText", () => {
+  it("sets and removes YAML keys, keeping comments", () => {
+    const text = "# my site\ndev: astro dev --port {port}\n";
+    const set = editSettingsText(text, "orso.yml", ["mergeMethod"], "squash");
+    expect(set).toContain("# my site");
+    expect(set).toContain("mergeMethod: squash");
+    expect(editSettingsText(set, "orso.yml", ["mergeMethod"], undefined)).not.toContain("mergeMethod");
+  });
+
+  it("adds list items and nested keys into an empty file", () => {
+    const text = editSettingsText("", "orso.yml", ["content", 0], { name: "posts", path: "src/content/posts" });
+    expect(text).toContain("content:\n  - name: posts");
+    expect(editSettingsText(text, "orso.yml", ["content", 0, "label"], "Posts")).toContain("label: Posts");
+    expect(editSettingsText(text, "orso.yml", ["content", 0], undefined)).toContain("content: []");
+  });
+
+  it("re-serialises JSON settings", () => {
+    expect(JSON.parse(editSettingsText('{"dev":"x {port}"}', "orso.json", ["prLabels"], ["cms"]))).toEqual({ dev: "x {port}", prLabels: ["cms"] });
+  });
+});
+
+/**
+ * The form is generated from the zod schema, and editors read `schemas/orso.schema.json`. Keep
+ * them describing the same settings: same keys, and the same help text wherever the JSON Schema
+ * has some.
+ */
+describe("orso.schema.json parity", () => {
+  type Json = { properties?: Record<string, { description?: string; $ref?: string }>; $defs?: Record<string, Json> };
+  const json = JSON.parse(readFileSync(new URL("../../../../schemas/orso.schema.json", import.meta.url), "utf8")) as Json;
+  const defs = json.$defs!;
+
+  const view = at(contentNodeSchema, "view");
+  const filename = at(contentNodeSchema, "filename");
+  const pairs: [string, Json, z.ZodType][] = [
+    ["top level", json, orsoSchema],
+    ["contentNode", defs.contentNode!, contentNodeSchema],
+    ["field", defs.field!, fieldSchema],
+    ["contentView", defs.contentView!, shapeOf(contentNodeSchema).view!],
+    ["contentViewDefault", defs.contentViewDefault!, view.kind === "object" ? view.shape.default! : z.never()],
+    ["filenameConfig", defs.filenameConfig!, filename.kind === "union" ? filename.options[1]! : z.never()],
+    ["contentOperations", defs.contentOperations!, shapeOf(contentNodeSchema).operations!],
+  ];
+
+  it.each(pairs)("%s has the same keys and help text", (_name, js, zod) => {
+    const shape = shapeOf(zod);
+    expect(Object.keys(shape).sort()).toEqual(Object.keys(js.properties ?? {}).sort());
+    for (const [key, prop] of Object.entries(js.properties ?? {})) {
+      if (prop.description) expect(formNode(shape[key]!).meta.description, key).toBe(prop.description);
+    }
+  });
+});

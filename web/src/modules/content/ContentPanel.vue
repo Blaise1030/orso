@@ -15,13 +15,16 @@ import USplitter from "@nuxt/ui/components/Splitter.vue";
 import UTable from "@nuxt/ui/components/Table.vue";
 import UTabs from "@nuxt/ui/components/Tabs.vue";
 import { contentPath } from "@/router";
-import { useProjectsStore } from "@/modules/projects/store";
-import { openInPreview } from "./openInPreview";
+import { useProjectsStore } from "@/modules/projects";
+import { previewHref } from "@/core/previewOrigin";
+import { BrowserFrame } from "@/components/ui/browser-frame";
+import { TooltipProvider } from "reka-ui";
+import { readPref, writePref } from "@orso/utils";
 import { useDaemon } from "@/core/daemon";
-import NewChangeDialog from "@/modules/changes/NewChangeDialog.vue";
-import { useChangesStore } from "@/modules/changes/store";
-import type { Change, ContentCollection } from "@/core/types";
+import { NewChangeDialog, useChangesStore } from "@/modules/changes";
+import type { Change, ContentCollection, ContentNavNode } from "@/core/types";
 import EntryList from "./EntryList.vue";
+import ContentNavNodes from "./ContentNavNodes.vue";
 import { entryActions, type EntryAction } from "./entryList";
 import { humanize } from "./labels";
 import FrontmatterForm from "./FrontmatterForm.vue";
@@ -30,11 +33,12 @@ import { useContentHistoryStore } from "./history/store";
 import VersionDiff from "./history/VersionDiff.vue";
 import VersionsList from "./history/VersionsList.vue";
 import { startingFields } from "./create";
+import { filenameId, filenameSpec, patternExtension, primaryKey } from "./filename";
 import { entryAssetPath } from "./markdown";
 import { useContentStore } from "./store";
 import { IMAGE_REGISTRY } from "./ImageDialog.vue";
 import { REFERENCE_ENTRIES } from "./references";
-import { useAgentOutboxStore } from "@/modules/chat/outbox";
+import { useAgentOutboxStore } from "@/modules/chat";
 import { askAgentToSetupToolkit } from "./agentRequests";
 // Tiptap and CodeMirror load with the first Markdown/MDX entry, not with the app shell.
 const MarkdownBodyEditor = defineAsyncComponent(() => import("./MarkdownBodyEditor.vue"));
@@ -51,6 +55,11 @@ watch(() => props.projectId, id => void store.open(id), {immediate:true});
 onBeforeRouteLeave(() => store.canLeave());
 onBeforeRouteUpdate(() => store.canLeave());
 const showNewChange = ref(false);
+// Saving on the live site asks for a task through the New task dialog (no inline alert); closing it
+// without creating one leaves the draft as it is.
+watch(() => store.needsChange, needs => { if (needs) showNewChange.value = true; });
+watch(showNewChange, open => { if (!open && store.needsChange) store.needsChange = false; });
+
 async function save() {
   try {
     await store.saveDraft(store.creating ? currentBranch() : undefined);
@@ -66,7 +75,11 @@ function showInUrl() {
 function removable(collection: string) {
   return !store.collections.find(x => x.name === collection)?.singleton;
 }
-const canRemove = computed(() => !!store.entry && !store.creating && !!store.descriptor && !store.readOnlyReason && removable(store.entry.collection));
+const canRemove = computed(() => {
+  const entry = store.entry;
+  if (!entry || store.creating || !store.descriptor || store.readOnlyReason || !removable(entry.collection)) return false;
+  return openEntryCollection.value?.operations?.delete !== false;
+});
 const openEntryCollection = computed(() => store.collections.find(c => c.name === store.entry?.collection));
 const previewReady = computed(
   () => projects.projects.find((p) => p.id === props.projectId)?.devserver === "ready",
@@ -75,18 +88,42 @@ const canOpenInPreview = computed(() => {
   const c = openEntryCollection.value;
   return !!store.entry && c?.hasPreviewPath === true && previewReady.value;
 });
-function previewEntry() {
-  const e = store.entry;
-  if (!e || !canOpenInPreview.value) return;
-  void openInPreview({
-    projectId: props.projectId,
-    collection: e.collection,
-    id: e.id,
-    resolve: daemon.api.resolveContentPreviewPath,
-    access: daemon.api.previewAccess,
-    daemonOrigin: daemon.config.value.origin,
-  });
-}
+/**
+ * Split preview: the entry's page on the live preview beside the editor. The preview's dev
+ * server reloads the page when a save lands, so the frame follows saved edits on its own.
+ */
+const SPLIT_KEY = "orso.content.splitPreview";
+const splitPreview = ref(readPref(SPLIT_KEY) === "1");
+watch(splitPreview, on => writePref(SPLIT_KEY, on ? "1" : null));
+/** The preview's origin (framed as a browser), and the entry's page on it. */
+const splitBase = ref<string | null>(null);
+const splitPath = ref<string | null>(null);
+const splitError = ref<string | null>(null);
+const splitFrame = ref<{ open: (path: string) => void } | null>(null);
+watch(
+  () => [splitPreview.value, canOpenInPreview.value, store.entry?.collection, store.entry?.id] as const,
+  async ([on, ready, collection, id]) => {
+    splitError.value = null;
+    if (!on || !ready || !collection || !id) { splitPath.value = null; return; }
+    try {
+      const [{ path }, access] = await Promise.all([
+        daemon.api.resolveContentPreviewPath(props.projectId, collection, id),
+        daemon.api.previewAccess(props.projectId),
+      ]);
+      if (store.entry?.collection !== collection || store.entry?.id !== id) return;
+      // No token in the frame's address: the Preview tab (always loaded) already holds the cookie.
+      splitBase.value = previewHref(access, daemon.config.value.origin, "/");
+      splitPath.value = path;
+    } catch (e) {
+      splitPath.value = null;
+      splitError.value = e instanceof Error ? e.message : "Couldn't open the preview.";
+    }
+  },
+  { immediate: true },
+);
+/** Open the entry's page in the frame whenever the entry (or the frame) changes. */
+watch([splitFrame, splitPath], ([frame, path]) => { if (frame && path) frame.open(path); });
+
 const lifecycleOpen = computed({
   // Hidden while waiting for Create Change so the form's prompt is reachable.
   get: () => !!store.lifecycle && !store.needsChange,
@@ -106,20 +143,48 @@ const COLLECTIONS_PANEL: SplitterItem = { id: "content-collections", slot: "coll
 const EDITOR_PANEL: SplitterItem = { id: "content-editor", slot: "editor", order: 2, defaultSize: 80, minSize: 40 };
 /** The sidebar's filter; it matches the name the writer reads, not the raw collection id. */
 const collectionQuery = ref("");
-const filteredCollections = computed(() => {
+const validNames = computed(() => new Set(validCollections.value.map(c => c.name)));
+
+function filterNav(nodes: ContentNavNode[], q: string): ContentNavNode[] {
+  return nodes.filter(n => validNames.value.has(n.name) && (!q || (n.label || humanize(n.name)).toLowerCase().includes(q)));
+}
+
+const filteredNav = computed(() => {
   const q = collectionQuery.value.trim().toLowerCase();
-  return q ? validCollections.value.filter(c => humanize(c.name).toLowerCase().includes(q)) : validCollections.value;
+  const source = store.nav.length
+    ? store.nav
+    : validCollections.value.map(c => ({
+        name: c.name,
+        label: c.label,
+        type: (c.singleton ? "file" : "collection") as ContentNavNode["type"],
+      }));
+  return filterNav(source, q);
 });
+
 const sidebarOpen = ref(true);
 const fieldsOpen = ref(true);
 function toggleSidebar() {
   const panel = splitter.value?.panelsRef[0];
   if (sidebarOpen.value) panel?.collapse?.(); else panel?.expand?.();
 }
-const panels = computed<SplitterItem[]>(() => (editing.value ? [EDITOR_PANEL] : [COLLECTIONS_PANEL, EDITOR_PANEL]));
+/** Split preview: the entry's page, full height beside the editor, with the same drag handle. */
+const PREVIEW_PANEL: SplitterItem = { id: "content-split-preview", slot: "split-preview", order: 3, defaultSize: 45, minSize: 25 };
+const showSplit = computed(() => splitPreview.value && !!store.entry && openEntryCollection.value?.hasPreviewPath === true);
+const panels = computed<SplitterItem[]>(() => [
+  ...(editing.value ? [] : [COLLECTIONS_PANEL]),
+  EDITOR_PANEL,
+  ...(showSplit.value ? [PREVIEW_PANEL] : []),
+]);
 function panelToggled(index: number, open: boolean) { if (!editing.value && index === 0) sidebarOpen.value = open; }
-/** Markdown and MDX entries edit the body in the page and the fields beside it. */
-const hasFieldsPanel = computed(() => !!store.descriptor && !!store.entry && store.entry.kind !== "json");
+/** JSON, TOML, datagrid, and list files edit structured fields in the page. Code and raw edit the whole file. */
+const listing = computed(() => !!openEntryCollection.value?.list || store.entry?.kind === "datagrid");
+const codeFile = computed(() => store.entry?.kind === "code" || store.entry?.kind === "raw");
+const pageFields = computed(() => {
+  const kind = store.entry?.kind;
+  return kind === "json" || kind === "toml" || kind === "datagrid" || listing.value;
+});
+/** Markdown, MDX, and YAML edit the body in the page and the fields beside it. */
+const hasFieldsPanel = computed(() => !!store.descriptor && !!store.entry && !pageFields.value && !codeFile.value);
 const history = useContentHistoryStore();
 const tab = ref<"fields" | "history">("fields");
 /** JSON entries edit their fields in the page, so their side panel only has History. */
@@ -134,8 +199,24 @@ const slugDraft = ref("");
 const slugDirty = computed(() => !!store.entry && slugDraft.value.trim() !== store.entry.id);
 /** A collection that declares its own `slug` field uses that as the address, so do not show two. */
 const schemaHasSlug = computed(() => !!store.descriptor?.properties?.slug);
-const canRenameEntry = computed(() => !!store.entry && removable(store.entry.collection) && !schemaHasSlug.value);
+const nameVisibility = computed(() => filenameSpec(openEntryCollection.value?.filename)?.field ?? "always");
+const canRenameEntry = computed(() => {
+  if (!store.entry || !removable(store.entry.collection) || schemaHasSlug.value) return false;
+  if (openEntryCollection.value?.operations?.rename === false && !store.creating) return false;
+  if (nameVisibility.value === "hidden") return false;
+  if (nameVisibility.value === "create" && !store.creating) return false;
+  return true;
+});
+const showGeneratedName = computed(() => !!store.entry && nameVisibility.value === "hidden" || (nameVisibility.value === "create" && !store.creating && !!store.entry));
 watch(entryKey, () => { slugDraft.value = store.entry?.id ?? ""; }, { immediate: true });
+watch(() => store.draftFields, fields => {
+  if (!store.creating) return;
+  const c = openEntryCollection.value;
+  const spec = filenameSpec(c?.filename);
+  if (!c || spec?.field !== "hidden") return;
+  const next = filenameId(spec.template, patternExtension(c.loader.pattern), primaryKey(c.view), store.creation?.slug ?? "untitled", fields);
+  if (next && next !== store.creation?.slug) store.setCreateSlug(next);
+}, { deep: true });
 /** Rename from the slug field; a dirty draft is saved first, and Create Change resumes it. */
 async function commitSlug() {
   const entry = store.entry;
@@ -157,7 +238,7 @@ watch([entryKey, () => store.entry?.branch, () => store.entry?.hash], ([key], [o
 onBeforeUnmount(() => history.close());
 const versionDirty = computed(() => !!store.entry && diffDraft(store.entry, store.draftFields, store.draftBody, store.descriptor).changed);
 const restoreReason = computed(() => {
-  if (store.entry?.branch === "main") return "Start a change to restore this version.";
+  if (store.entry?.branch === "main") return "Start a task to restore this version.";
   if (history.version && !history.version.parseable) return "This version can't be restored because it couldn't be parsed.";
   return undefined;
 });
@@ -221,6 +302,11 @@ function openEntry(collection: string, id: string) {
 function openCollection(c: ContentCollection) {
   void router.push(contentPath(props.projectId, c.name, c.singleton ?? undefined));
 }
+function openNavLeaf(node: ContentNavNode) {
+  const c = store.collections.find(x => x.name === node.name);
+  if (c) openCollection(c);
+  else void router.push(contentPath(props.projectId, node.name));
+}
 /** The row menu: the entry opens, shares, or deletes exactly as it did in the tree. */
 function rowActions(id: string): EntryAction[] {
   const collection = props.collection ?? "";
@@ -229,6 +315,7 @@ function rowActions(id: string): EntryAction[] {
     singleton: !!singletonOf(collection),
     path,
     dirty: store.dirty,
+    allowDelete: store.collections.find(c => c.name === collection)?.operations?.delete !== false,
     handlers: {
       open: () => openEntry(collection, id),
       copyLink: () => void copy(new URL(contentPath(props.projectId, collection, id), location.origin).href, "Link"),
@@ -269,6 +356,7 @@ async function copy(text: string, what: string) {
 /** Create is offered for multi-entry collections; this is why it is disabled, or null when it is not. */
 function createBlocked(collection: ContentCollection): string | null {
   if (collection.singleton) return null;
+  if (collection.operations?.create === false) return "Creating entries is turned off";
   if (!collection.editable || !collection.fields) return collection.reason ?? "This collection is read only";
   const start = startingFields(collection.fields, "");
   return "reason" in start ? start.reason : null;
@@ -333,40 +421,27 @@ function askAI(text: string) {
       @expand="panelToggled($event, true)"
     >
       <template #collections>
-        <nav class="bg-background flex h-full min-h-0 w-full min-w-0 flex-col gap-2 px-1.5 py-2" aria-label="Content collections" data-testid="content-collections-sidebar">
-          <UFormField label="Collections" :ui="{ label: 'text-dimmed text-xs font-normal tracking-wide px-1', container: 'mt-2' }" class="shrink-0">
+        <nav class="bg-default flex h-full min-h-0 w-full min-w-0 flex-col gap-2 px-1.5 pb-2" aria-label="Content collections" data-testid="content-collections-sidebar">
+          <div class="flex h-11 shrink-0 items-center gap-1.5">
             <UInput
               v-model="collectionQuery"
               icon="i-hugeicons-search-01"
               size="sm"
-              class="w-full"
+              class="min-w-0 flex-1"
               data-testid="content-collection-filter"
               placeholder="Filter collections"
               aria-label="Filter collections"
             />
-          </UFormField>
-          <ul data-testid="content-collections" aria-label="Collections" class="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-0.5">
-            <li v-for="c in filteredCollections" :key="c.name">
-              <UButton
-                type="button"
-                color="neutral"
-                variant="ghost"
-                active-color="primary"
-                active-variant="soft"
-                size="sm"
-                block
-                icon="i-hugeicons-folder-01"
-                :label="humanize(c.name)"
-                class="justify-start"
-                :active="store.selectedCollection === c.name"
-                :aria-current="store.selectedCollection === c.name ? 'page' : undefined"
-                data-testid="content-collection"
-                :data-collection-name="c.name"
-                @click="openCollection(c)"
-              />
-            </li>
-            <li v-if="!filteredCollections.length" class="text-dimmed px-3 py-2 text-xs" data-testid="content-collections-empty">No matches</li>
-          </ul>
+            <UButton type="button" color="neutral" variant="ghost" square icon="i-hugeicons-sidebar-left" class="text-muted shrink-0" :aria-label="sidebarOpen ? 'Hide collections' : 'Show collections'" :title="sidebarOpen ? 'Hide collections' : 'Show collections'" data-testid="content-toggle-sidebar" @click="toggleSidebar" />
+          </div>
+          <div data-testid="content-collections" aria-label="Collections" class="min-h-0 flex-1 overflow-y-auto p-0.5">
+            <ContentNavNodes
+              :nodes="filteredNav"
+              :selected="store.selectedCollection"
+              @open="openNavLeaf"
+            />
+            <p v-if="!filteredNav.length" class="text-dimmed px-3 py-2 text-xs" data-testid="content-collections-empty">No matches</p>
+          </div>
         </nav>
       </template>
       <template #resize-handle>
@@ -376,17 +451,9 @@ function askAI(text: string) {
         />
       </template>
       <template #editor>
-      <div class="@container/inset bg-background h-full min-h-0 w-full min-w-0 overflow-hidden">
+      <div class="@container/inset bg-default h-full min-h-0 w-full min-w-0 overflow-hidden">
       <div v-if="!editing" class="flex h-full min-h-0 flex-col">
-        <div class="flex h-11 shrink-0 items-center px-2">
-          <UButton type="button" color="neutral" variant="ghost" square icon="i-hugeicons-sidebar-left" class="text-muted" :aria-label="sidebarOpen ? 'Hide collections' : 'Show collections'" :title="sidebarOpen ? 'Hide collections' : 'Show collections'" data-testid="content-toggle-sidebar" @click="toggleSidebar" />
-        </div>
         <UAlert v-if="store.error" role="alert" color="error" variant="subtle" icon="i-hugeicons-alert-circle" :description="store.error" class="mx-4 mb-2 w-auto" />
-        <UAlert v-if="store.needsChange" role="alert" color="neutral" variant="outline" orientation="horizontal" class="mx-4 mb-2 w-auto" data-testid="content-needs-change" :description="`Content cannot be edited on the live site. Create a change to ${store.creation ? 'create this entry' : 'save your edits'}.`">
-          <template #actions>
-            <UButton type="button" size="sm" label="Create change" data-testid="content-create-change" @click="showNewChange = true" />
-          </template>
-        </UAlert>
         <EntryList
           v-if="activeCollection"
           class="min-h-0 flex-1"
@@ -397,29 +464,37 @@ function askAI(text: string) {
           :actions="rowActions"
           @open="openEntry(activeCollection.name, $event)"
           @create="newEntry(activeCollection.name)"
-        />
-        <UEmpty v-else-if="!store.loading && !store.error && !store.collections.length" variant="naked" icon="i-hugeicons-file-01" title="No content collections" class="h-full pb-11" data-testid="content-empty-catalog">
-          <template #description>
-            Content editing needs the orso-astro integration: <code>orso()</code> in astro.config and <code>orsoGlob</code> loaders in src/content.config.ts. Collections appear once the preview starts.
+        >
+          <template v-if="!sidebarOpen" #leading>
+            <UButton type="button" color="neutral" variant="ghost" square icon="i-hugeicons-sidebar-left" class="text-muted shrink-0" aria-label="Show collections" title="Show collections" data-testid="content-toggle-sidebar" @click="toggleSidebar" />
           </template>
-          <template #actions>
-            <UButton
-              color="neutral"
-              variant="outline"
-              icon="i-hugeicons-sparkles"
-              label="Set up with assistant"
-              data-testid="content-setup-toolkit"
-              @click="askAgentToSetupToolkit"
-            />
-          </template>
-        </UEmpty>
-        <p v-else-if="store.loading" class="text-muted px-4 text-sm">Loading content…</p>
-        <UEmpty v-else variant="naked" icon="i-hugeicons-file-01" description="Choose a collection." class="h-full pb-11" data-testid="content-choose-collection" />
+        </EntryList>
+        <template v-else>
+          <div v-if="!sidebarOpen" class="flex shrink-0 items-center px-2 pt-1.5">
+            <UButton type="button" color="neutral" variant="ghost" square icon="i-hugeicons-sidebar-left" class="text-muted" aria-label="Show collections" title="Show collections" data-testid="content-toggle-sidebar" @click="toggleSidebar" />
+          </div>
+          <UEmpty v-if="!store.loading && !store.error && !store.collections.length" variant="naked" icon="i-hugeicons-file-01" title="No content collections" class="h-full" data-testid="content-empty-catalog">
+            <template #description>
+              Content editing needs the orso-astro integration: <code>orso()</code> in astro.config and <code>orsoGlob</code> loaders in src/content.config.ts. Collections appear once the preview starts.
+            </template>
+            <template #actions>
+              <UButton
+                color="neutral"
+                variant="outline"
+                icon="i-hugeicons-sparkles"
+                label="Set up with assistant"
+                data-testid="content-setup-toolkit"
+                @click="askAgentToSetupToolkit"
+              />
+            </template>
+          </UEmpty>
+          <p v-else-if="store.loading" class="text-muted px-4 text-sm">Loading content…</p>
+          <UEmpty v-else variant="naked" icon="i-hugeicons-file-01" description="Choose a collection." class="h-full" data-testid="content-choose-collection" />
+        </template>
       </div>
       <form v-else ref="editorForm" class="relative flex h-full min-h-0 flex-col" :data-testid="store.entry && store.descriptor ? 'content-form' : undefined" @submit.prevent="store.entry && store.descriptor && !store.readOnlyReason && save()" @keydown.esc="history.selectedSha && history.select(null)">
-      <header class="bg-background relative z-10 flex h-11 shrink-0 items-center gap-1 px-2">
-        <div class="from-background pointer-events-none absolute inset-x-0 top-full h-6 bg-linear-to-b to-transparent" aria-hidden="true" />
-        <UButton type="button" color="neutral" variant="outline" square icon="i-hugeicons-arrow-left-01" :aria-label="backLabel" :title="backLabel" data-testid="content-back" @click="backToList" />
+      <header class="bg-default relative z-10 flex h-11 shrink-0 items-center gap-1 px-2">
+        <UButton type="button" color="neutral" variant="outline" size="sm" square icon="i-hugeicons-arrow-left-01" :aria-label="backLabel" :title="backLabel" data-testid="content-back" @click="backToList" />
         <template v-if="store.entry">
           <div class="flex min-w-0 items-center gap-1 px-1">
             <h2 class="text-highlighted truncate text-sm font-medium" data-testid="content-entry-title">{{ humanize(store.entry.id) }}</h2>
@@ -431,29 +506,28 @@ function askAI(text: string) {
               v-if="openEntryCollection?.hasPreviewPath === true"
               type="button"
               color="neutral"
-              variant="outline"
-              icon="i-hugeicons-link-square-02"
-              label="Open preview"
-              data-testid="content-open-preview"
-              :title="previewReady ? 'Open in new tab' : 'Start the preview to open this entry'"
-              :disabled="!previewReady || !store.entry"
-              @click="previewEntry"
+              :variant="splitPreview ? 'soft' : 'ghost'"
+              size="sm"
+              square
+              icon="i-hugeicons-layout-2-column"
+              class="text-muted"
+              :aria-label="splitPreview ? 'Hide preview' : 'Show preview beside the editor'"
+              :title="splitPreview ? 'Hide preview' : 'Show preview beside the editor'"
+              :aria-pressed="splitPreview"
+              data-testid="content-split-preview"
+              @click="splitPreview = !splitPreview"
             />
-            <UButton v-if="canRemove" type="button" color="neutral" variant="ghost" square icon="i-hugeicons-delete-02" class="text-muted hover:text-error hover:bg-error/10" aria-label="Delete" data-testid="content-delete" :disabled="store.dirty" :title="store.dirty ? 'Save or discard your changes first' : 'Delete'" @click="store.startLifecycle()" />
-            <UButton v-if="hasFieldsPanel" type="button" color="neutral" variant="ghost" square icon="i-hugeicons-sidebar-right" class="text-muted" :aria-label="fieldsOpen ? 'Hide fields' : 'Show fields'" :title="fieldsOpen ? 'Hide fields' : 'Show fields'" :aria-pressed="fieldsOpen" data-testid="content-toggle-fields" @click="fieldsOpen = !fieldsOpen" />
+            <UButton v-if="canRemove" type="button" color="neutral" variant="ghost" size="sm" square icon="i-hugeicons-delete-02" class="text-muted hover:text-error hover:bg-error/10" aria-label="Delete" data-testid="content-delete" :disabled="store.dirty" :title="store.dirty ? 'Save or discard your changes first' : 'Delete'" @click="store.startLifecycle()" />
+            <UButton v-if="hasFieldsPanel" type="button" color="neutral" variant="ghost" size="sm" square icon="i-hugeicons-sidebar-right" class="text-muted" :aria-label="fieldsOpen ? 'Hide fields' : 'Show fields'" :title="fieldsOpen ? 'Hide fields' : 'Show fields'" :aria-pressed="fieldsOpen" data-testid="content-toggle-fields" @click="fieldsOpen = !fieldsOpen" />
           </div>
         </template>
       </header>
       <div class="relative min-h-0 flex-1">
+      <div class="from-(--ui-bg) pointer-events-none absolute inset-x-0 top-0 z-10 h-5 bg-linear-to-b to-transparent" aria-hidden="true" />
       <div class="h-full overflow-auto [container-type:size]">
       <div class="flex flex-col gap-3 px-4 empty:hidden">
         <UAlert v-if="store.error" role="alert" color="error" variant="subtle" icon="i-hugeicons-alert-circle" :description="store.error" />
         <p v-if="store.loading" class="text-muted text-sm">Loading content…</p>
-        <UAlert v-if="store.needsChange" role="alert" color="neutral" variant="outline" orientation="horizontal" data-testid="content-needs-change" :description="`Content cannot be edited on the live site. Create a change to ${store.creation ? 'create this entry' : 'save your edits'}.`">
-          <template #actions>
-            <UButton type="button" size="sm" label="Create change" data-testid="content-create-change" @click="showNewChange = true" />
-          </template>
-        </UAlert>
         <UAlert v-if="store.entry && store.changedOnDisk" role="status" color="warning" variant="subtle" icon="i-hugeicons-information-circle" description="Content changed on disk. Your unsaved draft is preserved." />
         <template v-if="store.entry && store.descriptor">
           <UAlert v-if="store.readOnlyReason" role="status" color="neutral" variant="subtle" icon="i-hugeicons-square-lock-02" :description="store.readOnlyReason" data-testid="content-read-only" />
@@ -479,8 +553,13 @@ function askAI(text: string) {
       </div>
       <template v-if="store.entry">
         <div v-if="store.descriptor" class="@container flex min-h-full">
-          <div class="flex min-h-full w-full flex-col @3xl:flex-row">
-          <aside v-show="!hasFieldsPanel || fieldsOpen" class="min-w-0 px-4 pt-6 pb-4 @3xl:sticky @3xl:top-0 @3xl:order-2 @3xl:max-h-[100cqh] @3xl:w-80 @3xl:shrink-0 @3xl:self-start @3xl:overflow-y-auto" :class="{ 'order-2': !hasFieldsPanel }" data-testid="content-side">
+          <div class="flex min-h-full w-full flex-col gap-3 @3xl:flex-row">
+          <aside
+            v-show="!hasFieldsPanel || fieldsOpen"
+            class="bg-default border border-default mt-4 mr-2 min-w-0 rounded-lg px-2 pt-3 pb-2 @3xl:sticky @3xl:top-4 @3xl:order-2 @3xl:max-h-[100cqh] @3xl:w-80 @3xl:shrink-0 @3xl:self-start @3xl:overflow-y-auto"
+            :class="{ 'order-2': !hasFieldsPanel }"
+            data-testid="content-side"
+          >
             <UTabs :items="sideTabs" :model-value="sideTab" size="sm" color="neutral" variant="pill" class="w-full" :ui="{ root: 'items-stretch', trigger: 'flex-1 justify-center data-[state=active]:text-highlighted' }" @update:model-value="tab = $event as 'fields' | 'history'">
               <template #fields>
                 <div data-testid="content-fields">
@@ -490,7 +569,7 @@ function askAI(text: string) {
                     required
                     :help="store.creating ? 'The page\'s address. Nothing is saved until you save.' : 'The page\'s address. Renaming moves the file and updates links.'"
                     :ui="{ label: 'text-xs' }"
-                    class="mb-4"
+                    class="mb-2"
                     data-testid="content-slug-field"
                   >
                     <div class="flex gap-1">
@@ -509,6 +588,7 @@ function askAI(text: string) {
                       <UButton v-if="!store.creating && slugDirty" type="button" size="sm" label="Rename" data-testid="content-slug-apply" :disabled="store.saving || !slugDraft.trim()" @click="commitSlug" />
                     </div>
                   </UFormField>
+                  <p v-else-if="showGeneratedName" class="text-muted mb-2 text-xs" data-testid="content-filename">{{ store.entry?.id }}</p>
                   <FrontmatterForm :descriptor="store.descriptor" :model-value="store.draftFields" :errors="store.fieldErrors" @update:model-value="store.draftFields = $event as Record<string, unknown>" />
                 </div>
               </template>
@@ -517,10 +597,24 @@ function askAI(text: string) {
               </template>
             </UTabs>
           </aside>
-          <div class="min-w-0 flex-1 px-4 pt-4 pb-8 @3xl:order-1 @3xl:px-6">
+          <div class="min-w-0 flex-1 px-4 pt-2 pb-8 @3xl:order-1 @3xl:px-6">
           <div class="mx-auto w-full" :class="{ 'max-w-3xl': !history.version }">
           <VersionDiff v-if="history.version" :path="history.version.path" :old-source="history.version.source" :new-source="store.entry.source" :dirty="versionDirty" :can-restore="!restoreReason" :restore-reason="restoreReason" @back="history.select(null)" @restore="restore" />
           <MarkdownBodyEditor v-else-if="hasFieldsPanel" :key="`${store.entry.collection}/${store.entry.id}`" :body="store.draftBody" :original="store.entry.body ?? ''" :kind="store.entry.kind as 'markdown' | 'mdx'" :rich="store.richBody" :resolve-image="resolveImage" @change="store.setBody($event.body)" @ask="askAI" />
+          <textarea
+            v-else-if="codeFile"
+            class="border-default bg-default min-h-80 w-full rounded-md border p-3 font-mono text-sm"
+            data-testid="content-code"
+            :value="store.draftBody"
+            @input="store.setBody(($event.target as HTMLTextAreaElement).value)"
+          />
+          <div v-else-if="listing" class="grid gap-4" data-testid="content-list">
+            <div v-for="(item, index) in store.draftItems ?? []" :key="index" class="border-default rounded-md border p-3">
+              <FrontmatterForm :descriptor="store.descriptor" :model-value="item" :errors="store.fieldErrors" @update:model-value="store.setItem(index, $event)" />
+              <UButton type="button" size="xs" color="neutral" variant="outline" label="Remove" @click="store.removeItem(index)" />
+            </div>
+            <UButton type="button" size="sm" color="neutral" variant="outline" label="Add entry" data-testid="content-list-add" @click="store.addItem()" />
+          </div>
           <FrontmatterForm v-else data-testid="content-fields" :descriptor="store.descriptor" :model-value="store.draftFields" :errors="store.fieldErrors" @update:model-value="store.draftFields = $event as Record<string, unknown>" />
           </div>
           </div>
@@ -530,7 +624,7 @@ function askAI(text: string) {
       </template>
       <div v-if="store.entry && store.descriptor" class="h-24" aria-hidden="true" />
       </div>
-      <div class="from-background via-background/60 pointer-events-none absolute inset-x-0 bottom-0 z-10 h-10 bg-linear-to-t to-transparent" aria-hidden="true" />
+      <div class="from-(--ui-bg) via-(--ui-bg)/60 pointer-events-none absolute inset-x-0 bottom-0 z-10 h-10 bg-linear-to-t to-transparent" aria-hidden="true" />
       </div>
       <Transition enter-active-class="transition duration-150 ease-out" enter-from-class="translate-y-2 opacity-0" leave-active-class="transition duration-100 ease-in" leave-to-class="translate-y-2 opacity-0">
         <div v-if="store.creating || (store.entry && store.descriptor && (store.dirty || store.saving))" role="status" class="absolute bottom-4 z-20 w-[min(28rem,calc(100%-2rem))] -translate-x-1/2" :style="{ left: `${unsavedCentre}px` }" data-testid="content-unsaved">
@@ -594,8 +688,25 @@ function askAI(text: string) {
           </div>
         </template>
       </UModal>
-      <NewChangeDialog v-model:open="showNewChange" :project-id="props.projectId" @created="resume" />
+      <NewChangeDialog v-model:open="showNewChange" :project-id="props.projectId" :heading="store.needsChange ? 'Create a task to save' : undefined" :notice="store.needsChange ? 'You\'re on the live site, which can\'t be edited directly. Your edits are kept and saved on the new task.' : undefined" @created="resume" />
       </div>
+      </template>
+      <template #split-preview>
+        <!-- The entry's page on the live preview, in the review page's browser frame (fits the width). -->
+        <aside class="bg-default border-default flex h-full min-h-0 w-full flex-col border-l p-1.5 pt-0" data-testid="content-split-pane">
+          <TooltipProvider v-if="splitPath && splitBase" :delay-duration="300">
+          <BrowserFrame
+            ref="splitFrame"
+            :key="`${projectId}:${splitBase}`"
+            :frames="[{ key: 'preview', label: 'Preview', url: splitBase }]"
+            class="min-h-0 flex-1"
+            data-testid="content-split-frame"
+          />
+          </TooltipProvider>
+          <div v-else class="text-muted flex h-full items-center justify-center p-6 text-center text-sm" role="status">
+            {{ splitError ?? (previewReady ? "Loading preview…" : "Start the preview to see this entry here.") }}
+          </div>
+        </aside>
       </template>
     </USplitter>
   </div>

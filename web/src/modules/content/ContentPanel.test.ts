@@ -7,13 +7,13 @@ import { mount, flushPromises, type VueWrapper } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 import { ApiError } from "@/core/api";
-import { useProjectsStore } from "@/modules/projects/store";
+import { useProjectsStore } from "@/modules/projects";
 import type { Project } from "@/core/types";
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon, toastError: vi.fn() }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 vi.mock("@/lib/toast", () => ({ toast: { warning: vi.fn(), success: vi.fn(), info: vi.fn(), error: h.toastError } }));
 import { toast } from "@/lib/toast";
-import { useAgentOutboxStore } from "@/modules/chat/outbox";
+import { useAgentOutboxStore } from "@/modules/chat";
 import { SETUP_TOOLKIT_PROMPT } from "./agentRequests";
 import { REFRESH_DELAY_MS, useContentStore } from "./store";
 /** A Nuxt UI component wrapper; its generic props type does not survive `findComponent`. */
@@ -46,6 +46,54 @@ it("lists collections, then entries, then opens the editor", async () => {
  expect(w.vm.$route.path).toBe("/p/p/content/blog/welcome");
  expect(w.get('[data-testid="content-entry-title"]').text()).toBe("Welcome");
  expect(w.find('[data-testid="content-collections"]').exists()).toBe(false);
+ w.unmount();
+});
+it("puts the collection title at the top when the sidebar is open", async () => {
+ const w = await setup(); await flushPromises();
+ const list = w.get('[data-testid="content-entry-list"]').element as HTMLElement;
+ const prev = list.previousElementSibling as HTMLElement | null;
+ expect(prev?.classList.contains("h-11")).not.toBe(true);
+ w.unmount();
+});
+it("sidebar is one flat list in the order the catalog gives", async () => {
+ const posts = { name: "posts", kind: "markdown", editable: true, reason: null, label: "Posts" };
+ const legal = { name: "legal", kind: "markdown", editable: true, reason: null, label: "Legal" };
+ const w = await setup({
+  listContentCatalog: async () => ({
+   collections: [posts, legal],
+   nav: [{ name: "legal", label: "Legal", type: "collection" }, { name: "posts", label: "Posts", type: "collection" }],
+  }),
+  listContentCollections: async () => [posts, legal],
+  listContentEntries: async () => [],
+ }); await flushPromises();
+ expect(w.findAll('[data-testid="content-collection"]').map(b => b.attributes("data-collection-name"))).toEqual(["legal", "posts"]);
+ expect(w.find('[data-testid="content-nav-group"]').exists()).toBe(false);
+ w.unmount();
+});
+it("clicking file leaf opens entry", async () => {
+ const about = { collection: "about", id: "about", path: "src/data/about.json", kind: "json", source: "{}", fields: { title: "About" }, branch: "main", hash: "h1" };
+ const blogCol = { name: "blog", kind: "markdown", editable: true, reason: null };
+ const w = await setup({
+  listContentCatalog: async () => ({
+   collections: [blogCol, { name: "about", kind: "json", singleton: "about", editable: true, reason: null }],
+   nav: [
+    { name: "blog", type: "collection" },
+    { name: "about", type: "file" },
+   ],
+  }),
+  listContentCollections: async () => [blogCol, { name: "about", kind: "json", singleton: "about", editable: true, reason: null }],
+  listContentEntries: async (_p: string, c: string) => (c === "about" ? [about] : [welcome, spring]),
+  contentEntry: async () => about,
+ }, "/p/p/content/blog"); await flushPromises();
+ expect(w.vm.$route.path).toBe("/p/p/content/blog");
+ await w.get('[data-collection-name="about"]').trigger("click"); await flushPromises();
+ expect(w.vm.$route.path).toBe("/p/p/content/about/about");
+ w.unmount();
+});
+it("missing nav falls back to flat collections list", async () => {
+ const w = await setup({ listContentCollections: async () => [blog] }); await flushPromises();
+ expect(w.find('[data-collection-name="blog"]').exists()).toBe(true);
+ expect(w.find('[data-testid="content-nav-group"]').exists()).toBe(false);
  w.unmount();
 });
 it("selects the first collection when entering content with none chosen", async () => {
@@ -132,7 +180,7 @@ it("offers create in an empty list and opens a read-only collection", async () =
 it("labels the collection list and filters it as you type", async () => {
  const help = { ...blog, name: "helpDocs" };
  const w = await setup({ listContentCollections: async () => [blog, help] }); await flushPromises();
- expect(w.text()).toContain("Collections");
+ expect(w.find('[aria-label="Content collections"]').exists()).toBe(true);
  expect((w.findAllComponents(UInput).find(i => i.find('[data-testid="content-collection-filter"]').exists()) as unknown as AnyWrapper).props("icon")).toBe("i-hugeicons-search-01");
  await w.get('[data-testid="content-collection-filter"]').setValue("help");
  expect(w.findAll("[data-collection-name]").map(c => c.attributes("data-collection-name"))).toEqual(["helpDocs"]);
@@ -164,7 +212,7 @@ it("renames the document from its slug field", async () => {
 
 it("resumes a slug rename on the new change after Create Change", async () => {
  const fields = { type: "object", required: true, properties: { title: { type: "string", required: true } } };
- const onMain = new ApiError("CHANGE_REQUIRED", "Start a change first", 409);
+ const onMain = new ApiError("CHANGE_REQUIRED", "Start a task first", 409);
  const renamed = { ...welcome, id: "welcome-again", branch: "content/b", hash: "h2" };
  const rename = vi.fn().mockRejectedValueOnce(onMain).mockResolvedValue({ entry: renamed, entries: [renamed] });
  const w = await setup({
@@ -323,71 +371,53 @@ function withDevserver(devserver: Project["devserver"]) {
  useProjectsStore().projects = [{ id: "p", name: "P", port: 4321, devserver, autoApprove: false, repo: null }];
 }
 
-it("hides Open in preview when the collection has no previewPath flag", async () => {
+it("offers the split preview only when the collection has a preview path", async () => {
  const w = await setup({}, "/p/p/content/blog/welcome"); withDevserver("ready"); await flushPromises();
+ expect(w.find('[data-testid="content-split-preview"]').exists()).toBe(false);
  expect(w.find('[data-testid="content-open-preview"]').exists()).toBe(false);
  w.unmount();
 });
 
-it("disables Open in preview while the preview is not ready", async () => {
+it("asks to start the preview in the split pane while it isn't ready", async () => {
+ localStorage.setItem("orso.content.splitPreview", "1");
  const w = await setup({
   listContentCollections: async () => [{ ...blogPreview, editable: true, reason: null }],
  }, "/p/p/content/blog/welcome");
- withDevserver("ready"); await flushPromises();
- expect(w.get('[data-testid="content-open-preview"]').attributes("disabled")).toBeUndefined();
  withDevserver("crashed"); await flushPromises();
- expect(w.get('[data-testid="content-open-preview"]').attributes("disabled")).toBeDefined();
+ expect(w.get('[data-testid="content-split-pane"]').text()).toContain("Start the preview");
+ localStorage.removeItem("orso.content.splitPreview");
  w.unmount();
 });
 
-it("opens a read-only collection in a new tab when the dev server is ready", async () => {
- const resolveContentPreviewPath = vi.fn(async () => ({ path: "/blog/welcome/" }));
- const open = vi.spyOn(window, "open").mockReturnValue(null);
- const w = await setup({
-  listContentCollections: async () => [{ ...blogPreview, editable: false, supportedForEditing: true, reason: "This collection is read-only" }],
-  resolveContentPreviewPath,
-  previewAccess: async () => ({ port: 4999, token: "pt" }),
- }, "/p/p/content/blog/welcome");
- withDevserver("ready"); await flushPromises();
- await w.get('[data-testid="content-open-preview"]').trigger("click"); await flushPromises();
- expect(resolveContentPreviewPath).toHaveBeenCalledWith("p", "blog", "welcome");
- expect(open).toHaveBeenCalledWith("http://127.0.0.1:4999/blog/welcome/?t=pt", "_blank", "noopener");
- expect(w.vm.$route.path).toBe("/p/p/content/blog/welcome");
- open.mockRestore();
- w.unmount();
-});
-
-it("resolves the preview path and opens it in a new tab when ready", async () => {
- const resolveContentPreviewPath = vi.fn(async () => ({ path: "/blog/welcome/" }));
- const open = vi.spyOn(window, "open").mockReturnValue(null);
+it("shows the entry's preview beside the editor, and remembers the choice", async () => {
+ localStorage.removeItem("orso.content.splitPreview");
  const w = await setup({
   listContentCollections: async () => [{ ...blogPreview, editable: true, reason: null }],
-  resolveContentPreviewPath,
+  resolveContentPreviewPath: vi.fn(async () => ({ path: "/blog/welcome/" })),
   previewAccess: async () => ({ port: 4999, token: "pt" }),
  }, "/p/p/content/blog/welcome");
  withDevserver("ready"); await flushPromises();
- await w.get('[data-testid="content-open-preview"]').trigger("click"); await flushPromises();
- expect(resolveContentPreviewPath).toHaveBeenCalledWith("p", "blog", "welcome");
- expect(open).toHaveBeenCalledWith("http://127.0.0.1:4999/blog/welcome/?t=pt", "_blank", "noopener");
- expect(w.vm.$route.path).toBe("/p/p/content/blog/welcome");
- open.mockRestore();
+ expect(w.find('[data-testid="content-split-pane"]').exists()).toBe(false);
+ await w.get('[data-testid="content-split-preview"]').trigger("click"); await flushPromises();
+ // Full height beside the editor, in the browser frame, on the entry's page.
+ const pane = w.get('[data-testid="content-split-pane"]');
+ expect(pane.get("iframe").attributes("src")).toBe("http://127.0.0.1:4999/blog/welcome/");
+ expect(localStorage.getItem("orso.content.splitPreview")).toBe("1");
+ await w.get('[data-testid="content-split-preview"]').trigger("click"); await flushPromises();
+ expect(w.find('[data-testid="content-split-pane"]').exists()).toBe(false);
  w.unmount();
 });
 
-it("toasts on preview-path failure without opening a tab", async () => {
- const resolveContentPreviewPath = vi.fn(async () => { throw new ApiError("UNKNOWN", "preview path failed", 502); });
- const open = vi.spyOn(window, "open").mockReturnValue(null);
+it("says why in the split pane when the entry's page can't be found", async () => {
+ localStorage.setItem("orso.content.splitPreview", "1");
  const w = await setup({
   listContentCollections: async () => [{ ...blogPreview, editable: true, reason: null }],
-  resolveContentPreviewPath,
+  resolveContentPreviewPath: vi.fn(async () => { throw new ApiError("UNKNOWN", "preview path failed", 502); }),
   previewAccess: async () => ({ port: 4999, token: "pt" }),
  }, "/p/p/content/blog/welcome");
  withDevserver("ready"); await flushPromises();
- await w.get('[data-testid="content-open-preview"]').trigger("click"); await flushPromises();
- expect(h.toastError).toHaveBeenCalledWith("preview path failed");
- expect(open).not.toHaveBeenCalled();
- expect(w.vm.$route.path).toBe("/p/p/content/blog/welcome");
- open.mockRestore();
+ expect(w.get('[data-testid="content-split-pane"]').text()).toContain("preview path failed");
+ localStorage.removeItem("orso.content.splitPreview");
  w.unmount();
 });
 

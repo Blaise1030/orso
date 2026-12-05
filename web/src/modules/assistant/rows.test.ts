@@ -264,4 +264,29 @@ describe("copy", () => {
     });
     expect(rows[1]!.recommended).toBe(false);
   });
+
+  it("marks local and registry assistants removable with plain descriptions", () => {
+    const local = deriveRow(
+      provider("dsh", { name: "DSH", source: "local", chatReady: true, signedIn: true }),
+    );
+    expect(local).toMatchObject({
+      agentSource: "local",
+      removable: true,
+      description: "Local command.",
+    });
+    const registry = deriveRow(
+      provider("copilot", {
+        name: "Copilot",
+        source: "registry",
+        chatReady: true,
+        signedIn: true,
+      }),
+    );
+    expect(registry).toMatchObject({
+      agentSource: "registry",
+      removable: true,
+      description: "Third-party assistant.",
+    });
+    expect(deriveRow(provider("claude")).removable).toBe(false);
+  });
 });

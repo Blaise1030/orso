@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
 import { toast } from "@/lib/toast";
+import UAlert from "@nuxt/ui/components/Alert.vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UFormField from "@nuxt/ui/components/FormField.vue";
 import UInput from "@nuxt/ui/components/Input.vue";
-import UModal from "@nuxt/ui/components/Modal.vue";
+import USlideover from "@nuxt/ui/components/Slideover.vue";
 import UTextarea from "@nuxt/ui/components/Textarea.vue";
 import { errorMessage } from "@orso/utils";
 import type { Change } from "@/core/types";
@@ -16,10 +17,12 @@ const props = withDefaults(
     projectId: string;
     heading?: string;
     description?: string;
+    /** Why a task is needed (e.g. a save on the live site), shown as a callout above the form. */
+    notice?: string;
   }>(),
   {
-    heading: "New change",
-    description: "Starts from the latest version of the site. Your assistant's saves go on this change.",
+    heading: "New task",
+    description: "Starts from the latest version of the site. Your assistant's saves go on this task.",
   },
 );
 const emit = defineEmits<{ created: [change: Change] }>();
@@ -49,16 +52,25 @@ async function submit() {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="heading" :description="description">
+  <USlideover v-model:open="open" side="right" inset :title="heading" :description="description" data-testid="new-change-sheet">
     <template #body>
-      <!-- The form holds the actions too, so Enter in the field and the submit button both create. -->
-      <form class="grid gap-4" @submit.prevent="submit">
+      <!-- The footer's submit button targets this form by id, so Enter in the field and the button both create. -->
+      <form id="new-change-form" class="grid gap-4" @submit.prevent="submit">
+        <UAlert
+          v-if="notice"
+          role="status"
+          color="neutral"
+          variant="outline"
+          icon="i-hugeicons-square-lock-02"
+          :description="notice"
+          data-testid="new-change-notice"
+        />
         <UFormField label="Title" name="title" required>
           <UInput
             v-model="title"
             class="w-full"
             placeholder="New post: Launch week"
-            aria-label="Change title"
+            aria-label="Task title"
             data-testid="new-change-title"
             autofocus
           />
@@ -67,7 +79,7 @@ async function submit() {
           label="Description"
           name="description"
           hint="Optional"
-          help="Whoever greenlights this change sees it."
+          help="Whoever greenlights this task sees it."
         >
           <UTextarea
             v-model="details"
@@ -76,21 +88,25 @@ async function submit() {
             autoresize
             :maxrows="8"
             placeholder="What's changing and why"
-            aria-label="Change description"
+            aria-label="Task description"
             data-testid="new-change-description"
             @keydown.meta.enter.prevent="submit"
             @keydown.ctrl.enter.prevent="submit"
           />
         </UFormField>
-        <div class="flex justify-end gap-2">
-          <UButton type="button" color="neutral" variant="outline" label="Cancel" @click="open = false" />
-          <UButton
-            type="submit"
-            :disabled="!title.trim() || store.creating"
-            :label="store.creating ? 'Creating…' : 'Create change'"
-          />
-        </div>
       </form>
     </template>
-  </UModal>
+    <template #footer>
+      <div class="flex w-full justify-end gap-2">
+        <UButton type="button" color="neutral" variant="outline" label="Cancel" @click="open = false" />
+        <UButton
+          type="submit"
+          form="new-change-form"
+          :disabled="!title.trim() || store.creating"
+          :label="store.creating ? 'Creating…' : 'Create task'"
+          data-testid="new-change-submit"
+        />
+      </div>
+    </template>
+  </USlideover>
 </template>

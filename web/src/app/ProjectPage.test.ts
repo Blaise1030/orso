@@ -5,9 +5,9 @@ import { createPinia, setActivePinia } from "pinia";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 import type { Project } from "@/core/types";
-import { useProjectsStore } from "@/modules/projects/store";
-import { useChangesStore } from "@/modules/changes/store";
-import { useAgentOutboxStore } from "@/modules/chat/outbox";
+import { useProjectsStore } from "@/modules/projects";
+import { useChangesStore } from "@/modules/changes";
+import { useAgentOutboxStore } from "@/modules/chat";
 import { routes } from "@/router";
 
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon, toastError: vi.fn(), openChat: vi.fn() }));
@@ -28,18 +28,29 @@ const project = (id: string): Project => ({
 // The page's children have their own tests; stubs keep this one about routing.
 const stubs = {
   Shell: {
-    props: ["showChat"],
+    props: ["showChat", "hideTopBar"],
     methods: { openChat: () => h.openChat() },
     template:
-      "<div data-testid='shell' :data-show-chat='showChat'><slot name='menubar' /><slot name='workspace' /><slot name='chat' /></div>",
+      "<div data-testid='shell' :data-show-chat='showChat' :data-hide-top-bar='hideTopBar'><slot name='rail' /><slot v-if='!hideTopBar' name='menubar' /><slot name='workspace' /><slot name='chat' /></div>",
   },
-  EditorMenubar: true,
+  EditorMenubar: { props: ["projectId"], template: "<div data-testid='branch-menubar' />" },
+  ProjectPageHeading: {
+    props: ["title", "icon", "description"],
+    template:
+      "<div data-testid='page-heading'><span v-if='icon' data-testid='page-heading-icon'>{{ icon }}</span><h1>{{ title }}</h1><p v-if='description'>{{ description }}</p></div>",
+  },
+  ProjectRail: { template: "<div data-testid='project-rail'><slot name='start' /><slot name='footer' /></div>" },
+  ChangesBranchPicker: { template: "<div data-testid='changes-menu' />" },
+  GetLatestButton: { template: "<div data-testid='get-latest' />" },
+  TaskActions: { template: "<div data-testid='task-actions' />" },
+  UTooltip: { template: "<div><slot /></div>" },
+  ChangePanel: { template: "<div data-testid='change-panel-trigger' />" },
   Workspace: { props: ["project"], template: "<div data-testid='workspace'>{{ project.id }}</div>" },
   AgentPanel: {
     props: ["projectId"],
     template: "<div data-testid='chat'>{{ projectId }}</div>",
   },
-  GithubAccount: true,
+  GithubAccount: { template: "<div data-testid='github-account' />" },
 };
 
 let router: Router;
@@ -57,11 +68,29 @@ async function mountAt(path: string) {
 }
 
 beforeEach(() => {
+  // These cover the docked chat; floating is the default.
+  localStorage.setItem("orso.chat.panelLayout", "sidebar");
   h.toastError.mockClear();
   h.openChat.mockClear();
 });
 
 describe("ProjectPage", () => {
+  it("shows get latest only inside a task, with no back button", async () => {
+    const w = await mountAt("/p/a/preview");
+    const changes = useChangesStore();
+    expect(w.find("[data-testid='leave-task']").exists()).toBe(false);
+    expect(w.find("[data-testid='get-latest']").exists()).toBe(false);
+    expect(w.get("[data-testid='shell']").classes()).not.toContain("shell-in-task");
+
+    changes.active = { branch: "content/pricing", title: "Pricing refresh" };
+    await flushPromises();
+    // Pulling the latest live site sits right after the task picker.
+    expect(w.get("[data-testid='changes-menu']").element.nextElementSibling?.getAttribute("data-testid")).toBe("get-latest");
+    // The frame around the inset takes the task tint only inside a task.
+    expect(w.get("[data-testid='shell']").classes()).toContain("shell-in-task");
+    expect(w.find("[data-testid='leave-task']").exists()).toBe(false);
+  });
+
   it("shows the project named by the route", async () => {
     const w = await mountAt("/p/a");
     expect(w.find("[data-testid='workspace']").text()).toBe("a");
@@ -101,6 +130,28 @@ describe("ProjectPage", () => {
     expect(w.find("[data-testid='shell']").attributes("data-show-chat")).toBe("true");
   });
 
+  it("sizes the docked chat toggle like the other rail controls", async () => {
+    const w = await mountAt("/p/a/preview");
+    const toggle = w.get("[data-testid='chat-toggle']");
+    expect(toggle.classes()).toContain("size-7");
+    expect(toggle.classes()).not.toContain("size-9");
+  });
+
+  it("keeps app settings out of the top bar: they open from the app menu or ⌘,", async () => {
+    const w = await mountAt("/p/a/preview");
+    expect(w.find("[data-testid='app-settings']").exists()).toBe(false);
+    expect(w.find("[data-testid='github-account']").exists()).toBe(false);
+  });
+
+  it("shows the task picker in the top bar on every page", async () => {
+    for (const path of ["/p/a/preview", "/p/a/review", "/p/a/history"]) {
+      const w = await mountAt(path);
+      expect(w.find("[data-testid='task-picker-group']").exists()).toBe(true);
+      expect(w.find("[data-testid='page-heading']").exists()).toBe(false);
+      w.unmount();
+    }
+  });
+
   it("opens the agent when something is sent to it, even from a tab that hides it", async () => {
     const w = await mountAt("/p/a/history");
     const shell = () => w.find("[data-testid='shell']");
@@ -127,8 +178,8 @@ describe("ProjectPage", () => {
 
   it("toasts checkpoint.blocked for the open project", async () => {
     await mountAt("/p/a");
-    h.daemon.emit({ type: "checkpoint.blocked", projectId: "a", reason: "Start a change first" });
-    expect(h.toastError).toHaveBeenCalledWith("Start a change first");
+    h.daemon.emit({ type: "checkpoint.blocked", projectId: "a", reason: "Start a task first" });
+    expect(h.toastError).toHaveBeenCalledWith("Start a task first");
   });
 
   it("ignores checkpoint.blocked for another project", async () => {

@@ -2,9 +2,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
-import { useFilesStore } from "@/modules/files/store";
-import { useContentStore } from "@/modules/content/store";
-import { useChangesStore } from "@/modules/changes/store";
+import { useFilesStore } from "@/modules/files";
+import { useContentStore } from "@/modules/content";
+import { useChangesStore } from "@/modules/changes";
 import { useDesignStore } from "./store";
 
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));

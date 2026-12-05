@@ -1,9 +1,11 @@
 ---
-import Bands from "../../components/sections/Bands.astro";
 import Faq from "../../components/sections/Faq.astro";
 import Hero from "../../components/sections/Hero.astro";
-import HowItWorks from "../../components/sections/HowItWorks.astro";
 import Logos from "../../components/sections/Logos.astro";
+import TaskStory from "../../components/sections/TaskStory.astro";
+import RepoCms from "../../components/sections/RepoCms.astro";
+import Keep from "../../components/sections/Keep.astro";
+import Setup from "../../components/sections/Setup.astro";
 import Base from "../../layouts/Base.astro";
 import { organization, website } from "../../lib/seo";
 import { getI18n, localeStaticPaths } from "../../i18n";
@@ -13,11 +15,17 @@ const { t } = getI18n(Astro.url);
 ---
 
 <Base description={t("site.description")} jsonLd={[website(), organization()]}>
-  <div class="mx-auto w-full max-w-5xl">
+  <div class="mx-auto w-full max-w-6xl">
     <Hero />
+  </div>
+  <!-- Below the hero the page is one railed frame; each section is a row (see `frame` in global.css).
+       The footer's closing CTA continues the frame and closes it. -->
+  <div class="frame">
     <Logos />
-    <HowItWorks />
-    <Bands />
+    <TaskStory />
+    <RepoCms />
+    <Keep />
+    <Setup />
     <Faq />
   </div>
 </Base>

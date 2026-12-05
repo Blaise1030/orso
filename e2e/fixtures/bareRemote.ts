@@ -76,19 +76,16 @@ function git(cwd: string, args: string[]) {
   execFileSync("git", args, { cwd, stdio: "pipe" });
 }
 
-/** `{root}/acme/site.git` — bare remote with a seeded `main` branch. */
-export function createBareRemote(root: string, repo = DEFAULT_REPO): string {
+/**
+ * `{root}/acme/site.git` — bare remote with a seeded `main` branch. `seed` writes the first
+ * commit's files instead of the stub site (the landing-page demo seeds a real Astro site).
+ */
+export function createBareRemote(root: string, repo = DEFAULT_REPO, seed?: (dir: string) => void): string {
   const [owner, name] = repo.split("/");
   const src = path.join(root, "src-repo");
   fs.mkdirSync(src, { recursive: true });
-  fs.writeFileSync(path.join(src, "package.json"), PACKAGE_JSON);
-  fs.writeFileSync(path.join(src, "serve.mjs"), SERVE_MJS);
-  fs.writeFileSync(path.join(src, "orso-bridge.js"), bridgeSource());
-  // So `npm install` / the stubbing `dev` script leave the tree clean for change create.
-  fs.writeFileSync(
-    path.join(src, ".gitignore"),
-    ["node_modules/", "package-lock.json", "dist/", ".astro/", ".DS_Store", ""].join("\n"),
-  );
+  if (seed) seed(src);
+  else writeStubSite(src);
   git(src, ["init", "-b", "main"]);
   git(src, ["-c", "user.name=Grace", "-c", "user.email=g@example.com", "add", "-A"]);
   git(src, [
@@ -104,6 +101,20 @@ export function createBareRemote(root: string, repo = DEFAULT_REPO): string {
   const bare = path.join(root, owner, `${name}.git`);
   git(root, ["clone", "--bare", src, path.join(owner, `${name}.git`)]);
   return bare;
+}
+
+/** The tiny stand-in site most e2e specs run against: a static server with orso's bridge. */
+function writeStubSite(src: string): void {
+  fs.writeFileSync(path.join(src, "package.json"), PACKAGE_JSON);
+  fs.writeFileSync(path.join(src, "serve.mjs"), SERVE_MJS);
+  fs.writeFileSync(path.join(src, "orso-bridge.js"), bridgeSource());
+  // Without a settings file the preview waits for setup instead of starting.
+  fs.writeFileSync(path.join(src, "orso.yml"), "{}\n");
+  // So `npm install` / the stubbing `dev` script leave the tree clean for change create.
+  fs.writeFileSync(
+    path.join(src, ".gitignore"),
+    ["node_modules/", "package-lock.json", "dist/", ".astro/", ".DS_Store", ""].join("\n"),
+  );
 }
 
 /** `file://` URL base pointing at `root` (no trailing slash). */

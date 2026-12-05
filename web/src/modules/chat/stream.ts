@@ -6,12 +6,14 @@ export function buildChatStreamUrl(
   config: DaemonConfig,
   projectId: string,
   chatId: string,
+  after?: number,
 ): string {
   const url = new URL(
     `/api/chat/${encodeURIComponent(projectId)}/${encodeURIComponent(chatId)}/stream`,
     config.origin,
   );
   if (config.token) url.searchParams.set("t", config.token);
+  if (after !== undefined && after > 0) url.searchParams.set("after", String(after));
   return url.toString();
 }
 
@@ -25,15 +27,16 @@ export interface ChatStreamSource {
 export type ChatStreamFactory = (url: string) => ChatStreamSource;
 
 export interface ChatStreamOptions {
-  /** Evaluated on connect, so origin/token changes are picked up. */
-  url: () => string;
   /**
-   * Chunks already rendered before the first connection. The daemon replays the whole
-   * transcript on every connection, so these leading frames are duplicates.
+   * Evaluated on connect, so origin/token/`after` changes are picked up.
+   * `applied` is how many chunks this stream has already delivered.
    */
-  skipOnFirstOpen?: () => number;
-  /** Fired before a reconnected stream replays from the start: rebuild local state here. */
-  onReset?: () => void;
+  url: (applied: number) => string;
+  /**
+   * How many chunks are already on screen before connect (passed as `after=`
+   * and used as the starting applied count).
+   */
+  initialApplied?: () => number;
   onChunk?: (chunk: UiChunk) => void;
   onError?: () => void;
   createSource?: ChatStreamFactory;
@@ -64,49 +67,51 @@ export function createChatStream(opts: ChatStreamOptions): ChatStream {
   const createSource: ChatStreamFactory =
     opts.createSource ?? ((url) => new EventSource(url) as unknown as ChatStreamSource);
   let source: ChatStreamSource | null = null;
-  let opened = false;
-  let skip = 0;
+  let applied = opts.initialApplied?.() ?? 0;
+  /** EventSource retried the previous URL; replace it with `after=applied`. */
+  let replaceStaleUrl = false;
 
   function detach(s: ChatStreamSource) {
     s.onopen = s.onmessage = s.onerror = null;
   }
 
-  return {
-    connect() {
-      if (source) return true;
-      let s: ChatStreamSource;
-      try {
-        s = createSource(opts.url());
-      } catch {
-        return false;
+  function connect(): boolean {
+    if (source) return true;
+    let s: ChatStreamSource;
+    try {
+      s = createSource(opts.url(applied));
+    } catch {
+      return false;
+    }
+    source = s;
+    s.onopen = () => {
+      if (source !== s) return;
+      if (replaceStaleUrl) {
+        replaceStaleUrl = false;
+        detach(s);
+        s.close();
+        if (source === s) source = null;
+        connect();
+        return;
       }
-      source = s;
-      s.onopen = () => {
-        if (source !== s) return;
-        if (opened) {
-          skip = 0;
-          opts.onReset?.();
-        } else {
-          opened = true;
-          skip = opts.skipOnFirstOpen?.() ?? 0;
-        }
-      };
-      s.onmessage = (ev) => {
-        if (source !== s) return;
-        const chunk = decodeChunk(ev.data);
-        if (!chunk) return;
-        if (skip > 0) {
-          skip -= 1;
-          return;
-        }
-        opts.onChunk?.(chunk);
-      };
-      s.onerror = () => {
-        if (source !== s) return;
-        opts.onError?.();
-      };
-      return true;
-    },
+    };
+    s.onmessage = (ev) => {
+      if (source !== s) return;
+      const chunk = decodeChunk(ev.data);
+      if (!chunk) return;
+      applied += 1;
+      opts.onChunk?.(chunk);
+    };
+    s.onerror = () => {
+      if (source !== s) return;
+      replaceStaleUrl = true;
+      opts.onError?.();
+    };
+    return true;
+  }
+
+  return {
+    connect,
     close() {
       if (!source) return;
       detach(source);

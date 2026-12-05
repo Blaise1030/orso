@@ -9,9 +9,9 @@ vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 
 import ConfirmSwitchDialog from "./ConfirmSwitchDialog.vue";
 import { useChangesStore } from "./store";
-import { useChatStore } from "@/modules/chat/store";
-import { useFilesStore } from "@/modules/files/store";
-import { usePreviewStore } from "@/modules/preview/store";
+import { useChatStore } from "@/modules/chat";
+import { useFilesStore } from "@/modules/files";
+import { usePreviewStore } from "@/modules/preview";
 
 function setup(api: Record<string, unknown> = {}) {
   h.daemon = createFakeDaemon(api);

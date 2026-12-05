@@ -5,6 +5,8 @@ export interface DraftChange {
   fields: Record<string, unknown>;
   unset: string[];
   body?: string;
+  /** Present when the file is a top-level list. */
+  items?: unknown[];
 }
 
 export function cloneValue<T>(value: T): T {
@@ -29,6 +31,7 @@ export function diffDraft(
   const result: DraftChange = { changed: false, fields: {}, unset: [] };
   if (!descriptor) return result;
   const loaded = entry.fields ?? {};
+  if (Array.isArray(loaded)) return result;
   for (const key of new Set([...Object.keys(loaded), ...Object.keys(fields)])) {
     const before = loaded[key], after = fields[key];
     if (sameValue(before, after)) continue;
@@ -38,7 +41,8 @@ export function diffDraft(
       else result.fields[key] = null;
     } else result.fields[key] = after;
   }
-  if (entry.kind !== "json" && body !== (entry.body ?? "")) result.body = body;
+  const structured = entry.kind === "json" || entry.kind === "toml" || entry.kind === "datagrid";
+  if (!structured && body !== (entry.body ?? "")) result.body = body;
   result.changed = !!Object.keys(result.fields).length || !!result.unset.length || result.body !== undefined;
   return result;
 }

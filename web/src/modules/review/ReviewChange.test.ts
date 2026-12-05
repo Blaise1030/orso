@@ -49,7 +49,7 @@ const diffOf = (text: string, headSha: string | null = null) => ({ text, headSha
 const emptyTalk = () => ({ items: [], checks: [], reviewers: [] });
 
 async function openChanges(w: { findAll: (s: string) => { trigger: (e: string, o?: object) => Promise<void> }[] }) {
-  await w.findAll("[data-testid='review-view-tabs'] [role='tab']")[1]!.trigger("mousedown", { button: 0 });
+  await w.findAll("[data-testid='review-view-tabs'] button")[1]!.trigger("click");
   await flushPromises();
 }
 
@@ -124,18 +124,24 @@ describe("ReviewChange", () => {
     expect(talk.w.find("[data-testid='review-refresh']").exists()).toBe(true);
   });
 
+  it("offers to copy the task's GitHub link from beside its title", async () => {
+    const { w } = await mountChange({ review: vi.fn(async () => DETAIL), reviewDiff: vi.fn(async () => diffOf(DIFF)) });
+    expect(w.find("[data-testid='review-copy-link']").exists()).toBe(true);
+    expect(w.get("[data-testid='review-copy-link']").attributes("aria-label")).toBe("Copy link");
+  });
+
   it("fills the view with the preview by default and switches to what changed", async () => {
     const { w } = await mountChange({
       review: vi.fn(async () => DETAIL),
       reviewDiff: vi.fn(async () => diffOf(DIFF)),
     });
     const shown = (id: string) => (w.get(`[data-testid='${id}']`).element as HTMLElement).style.display !== "none";
-    const tabs = w.findAll("[data-testid='review-view-tabs'] [role='tab']");
+    const tabs = w.findAll("[data-testid='review-view-tabs'] button");
     expect(tabs.map((t) => t.text())).toEqual(["Preview", "What changed"]);
     expect(w.get("[data-testid='review-preview']").classes()).toContain("flex-1");
     expect(shown("review-preview")).toBe(true);
     expect(shown("review-changes")).toBe(false);
-    await tabs[1]!.trigger("mousedown", { button: 0 });
+    await tabs[1]!.trigger("click");
     await flushPromises();
     expect(shown("review-preview")).toBe(false);
     expect(shown("review-changes")).toBe(true);
@@ -173,7 +179,37 @@ describe("ReviewChange", () => {
     resetShotQueuesForTest();
   });
 
-  it("clears the macOS desktop traffic lights and drags the window from its header", async () => {
+  it("pins sent screenshot comments on the preview, and a clicked pin opens the conversation", async () => {
+    const { BrowserFrame } = await import("@/components/ui/browser-frame");
+    const pin = { n: 1, path: "/pricing", side: "change", viewport: "desktop", x: 10, y: 1800, w: 300, h: 120 };
+    const talk = {
+      items: [
+        {
+          kind: "review",
+          author: "bo",
+          at: "2026-12-05T10:00:00Z",
+          verdict: "commented",
+          body: `### 1. Hero is cut off\n\n<!-- orso:pin ${JSON.stringify(pin)} -->`,
+        },
+      ],
+      checks: [],
+      reviewers: [],
+    };
+    const { w, router } = await mountChange({
+      review: vi.fn(async () => DETAIL),
+      reviewDiff: vi.fn(async () => diffOf(DIFF)),
+      reviewConversation: vi.fn(async () => talk),
+    });
+    const frame = w.getComponent(BrowserFrame);
+    expect(frame.props("pins")).toEqual([
+      expect.objectContaining({ label: "1", side: "change", path: "/pricing", device: "desktop", y: 1800, title: "bo: Hero is cut off" }),
+    ]);
+    frame.vm.$emit("pin", "0-1");
+    await flushPromises();
+    expect(router.currentRoute.value.fullPath).toBe("/p/site/review/7");
+  });
+
+  it("lines its header up with the card, below the project top bar, on the macOS desktop too", async () => {
     document.documentElement.dataset.desktop = "macos";
     try {
       const { w } = await mountChange({
@@ -181,8 +217,8 @@ describe("ReviewChange", () => {
         reviewDiff: vi.fn(async () => diffOf(DIFF)),
       });
       const header = w.get("[data-testid='review-change-header']");
-      expect(header.classes()).toContain("pl-10");
-      expect(header.attributes("data-tauri-drag-region")).toBe("deep");
+      expect(header.classes()).not.toContain("pl-10");
+      expect(header.attributes("data-tauri-drag-region")).toBeUndefined();
     } finally {
       delete document.documentElement.dataset.desktop;
     }
@@ -201,11 +237,11 @@ describe("ReviewChange", () => {
   it("shows the gone copy with a way back on 404", async () => {
     const { w, router } = await mountChange({
       review: vi.fn(async () => {
-        throw new ApiError("UNKNOWN", "This change is no longer waiting", 404);
+        throw new ApiError("UNKNOWN", "This task is no longer waiting", 404);
       }),
       reviewDiff: vi.fn(async () => diffOf(DIFF)),
     });
-    expect(w.text()).toContain("This change is no longer waiting");
+    expect(w.text()).toContain("This task is no longer waiting");
     await w.get("[data-testid='review-back']").trigger("click");
     await flushPromises();
     expect(router.currentRoute.value.path).toBe("/p/site/review");
@@ -394,7 +430,7 @@ describe("ReviewChange", () => {
       expect(reviews[0]!.text()).toContain("bo sent this back");
       // The send-back's comment is quoted under it.
       await vi.waitFor(() => expect(reviews[0]!.get("[data-testid='review-verdict-comment']").text()).toContain("Fix the title"));
-      expect(reviews[1]!.text()).toContain("bo greenlit this change");
+      expect(reviews[1]!.text()).toContain("bo greenlit this task");
       expect(w.get("[data-testid='review-timeline-state']").text()).toContain("Merged");
     });
 
@@ -614,15 +650,18 @@ describe("ReviewChange", () => {
         const reply = deferred<unknown>();
         const commentOnReview = vi.fn(() => reply.promise);
         const { w } = await mountChange({ ...base(), reviewConversation: vi.fn(async () => TALK), commentOnReview }, "conversation");
-        const { useGithubStore } = await import("@/modules/github/store");
+        const { useGithubStore } = await import("@/modules/github");
         useGithubStore().user = { login: "me", id: 1, name: null, avatarUrl: "https://avatars.example/me" };
         await send(w, "Ship **it**");
         await flushPromises();
         const row = last(w);
         expect(row.attributes("data-pending")).toBe("sending");
-        expect(row.get("[data-testid='review-message-sending']").text()).toBe("Sending…");
-        expect(row.text()).toContain("me");
-        expect(row.get("img").attributes("src")).toBe("https://avatars.example/me");
+        // Its status sits above the bubble, not inside it.
+        expect(row.find("[data-testid='review-message-sending']").exists()).toBe(false);
+        expect(w.get("[data-testid='review-message-meta']").text()).toBe("Sending…");
+        // Your own message is a bubble on the right, like the assistant chat: no name or avatar.
+        expect(row.attributes("data-mine")).toBe("true");
+        expect(row.find("img").exists()).toBe(false);
         await vi.waitFor(() => expect(row.find("strong").exists()).toBe(true));
         expect(((w.get("[data-testid='review-comment-input']").element) as HTMLTextAreaElement).value).toBe("");
 
@@ -630,7 +669,8 @@ describe("ReviewChange", () => {
         await flushPromises();
         const after = last(w);
         expect(after.attributes("data-pending")).toBeUndefined();
-        expect(after.find("[data-testid='review-message-sending']").exists()).toBe(false);
+        expect(w.find("[data-testid='review-message-sending']").exists()).toBe(false);
+        expect(w.find("[data-testid='review-message-meta'] time").exists()).toBe(true);
         // Same element: keyed by the client id, so it wasn't remounted.
         expect(after.element).toBe(row.element);
       });
@@ -812,12 +852,12 @@ describe("ReviewChange", () => {
     it("folds one side at a time and remembers it in this browser", async () => {
       const { w } = await mountChange({ ...base(), reviewPreview: vi.fn(async () => READY) });
       const hideChange = w.get("[data-testid='browser-frame-collapse-change']");
-      expect(hideChange.attributes("aria-label")).toBe("Hide this change");
+      expect(hideChange.attributes("aria-label")).toBe("Hide this task");
       expect(w.get("[data-testid='browser-frame-collapse-live']").attributes("aria-label")).toBe("Hide live site");
       await hideChange.trigger("click");
       await flushPromises();
       expect(shown(w, "change")).toBe(false);
-      expect(strip(w, "change").text()).toContain("This change");
+      expect(strip(w, "change").text()).toContain("This task");
       expect(shown(w, "live")).toBe(true);
       expect(localStorage.getItem("orso.review.collapsed")).toBe("change");
       // Folding the other side unfolds this one.
@@ -947,11 +987,11 @@ describe("ReviewChange", () => {
   describe("decision", () => {
     const base = () => ({ review: vi.fn(async () => ({ ...DETAIL })), reviewDiff: vi.fn(async () => diffOf(DIFF)) });
 
-    it("offers Give greenlight and Send back", async () => {
+    it("offers Approve and Send back", async () => {
       const { w } = await mountChange(base());
       const green = w.get("[data-testid='review-greenlight']");
       const back = w.get("[data-testid='review-send-back']");
-      expect(green.text()).toBe("Give greenlight");
+      expect(green.text()).toBe("Approve");
       expect(back.text()).toBe("Send back");
       expect(green.attributes("disabled")).toBeUndefined();
       expect(back.attributes("disabled")).toBeUndefined();
@@ -1009,7 +1049,7 @@ describe("ReviewChange", () => {
 
     it("says the change was updated and reloads detail and diff on head_moved", async () => {
       const decideReview = vi.fn(async () => {
-        throw new ApiError("UNKNOWN", "This change was updated since you opened it", 409, { reason: "head_moved" });
+        throw new ApiError("UNKNOWN", "This task was updated since you opened it", 409, { reason: "head_moved" });
       });
       const review = vi.fn(async () => ({ ...DETAIL }));
       const reviewDiff = vi.fn(async () => diffOf(DIFF));
@@ -1019,7 +1059,7 @@ describe("ReviewChange", () => {
       await flushPromises();
       await vi.waitFor(() => expect(review).toHaveBeenCalledTimes(2));
       expect(reviewDiff).toHaveBeenCalledTimes(2);
-      expect(w.text()).toContain("This change was updated since you opened it");
+      expect(w.text()).toContain("This task was updated since you opened it");
       expect(client.getQueryData<ReviewItem[]>(reviewKeys.inbox("site"))?.[0]?.myState).toBe("new");
     });
 
@@ -1050,12 +1090,12 @@ describe("ReviewChange", () => {
 
       it("closes on head_moved and shows the message on the page", async () => {
         const decideReview = vi.fn(async () => {
-          throw new ApiError("UNKNOWN", "This change was updated since you opened it", 409, { reason: "head_moved" });
+          throw new ApiError("UNKNOWN", "This task was updated since you opened it", 409, { reason: "head_moved" });
         });
         const { w } = await openDialog({ decideReview });
         await submit();
         await vi.waitFor(() => expect(dialog().find("[data-testid='send-back-comment']").exists()).toBe(false));
-        expect(w.get("[data-testid='review-decide-error']").text()).toContain("This change was updated since you opened it");
+        expect(w.get("[data-testid='review-decide-error']").text()).toContain("This task was updated since you opened it");
       });
 
       it("keeps the dialog open and shows another failure inside it", async () => {

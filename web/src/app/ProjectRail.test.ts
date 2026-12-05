@@ -50,12 +50,23 @@ it("links each tab and marks the current one, including nested pages", async () 
   expect(w.get('[data-testid="workspace-tab-preview"]').attributes("aria-current")).toBeUndefined();
   expect(w.get('[data-testid="workspace-tab-code"]').attributes("href")).toBe("/p/my%20site/code");
 
-  await w.get('[data-testid="workspace-tab-history"]').trigger("click"); await flushPromises();
-  expect(router.currentRoute.value.name).toBe("project-history");
-  expect(w.get('[data-testid="workspace-tab-history"]').attributes("aria-current")).toBe("page");
+  await w.get('[data-testid="workspace-tab-code"]').trigger("click"); await flushPromises();
+  expect(router.currentRoute.value.name).toBe("project-code");
+  expect(w.get('[data-testid="workspace-tab-code"]').attributes("aria-current")).toBe("page");
 
-  await w.get('[data-testid="project-rail-home"]').trigger("click"); await flushPromises();
-  expect(router.currentRoute.value.path).toBe("/");
+});
+
+it("shows the label only on the selected tab, without animating", async () => {
+  const { w } = await setup("/p/site/content");
+  const label = (id: string) => w.find(`[data-testid="rail-tab-label"][data-tab="${id}"]`);
+  expect(label("content").text()).toBe("Content");
+  expect(label("preview").exists()).toBe(false);
+  expect(w.get('[data-testid="workspace-tab-content"]').classes()).not.toContain("transition-all");
+
+  await w.get('[data-testid="workspace-tab-code"]').trigger("click");
+  await flushPromises();
+  expect(label("code").text()).toBe("Code");
+  expect(label("content").exists()).toBe(false);
 });
 
 it("renders Settings as the last tab, linking to the project's settings", async () => {
@@ -67,49 +78,46 @@ it("renders Settings as the last tab, linking to the project's settings", async 
   expect(tabs.at(-1)!.attributes("aria-label")).toBe("Settings");
 });
 
-it("links to app settings from the rail footer, apart from the project tabs", async () => {
-  const { w, router } = await setup("/p/my%20site/preview");
-  const link = w.get('[data-testid="project-rail-app-settings"]');
-  expect(link.attributes("href")).toBe("/settings");
-  expect(link.attributes("aria-label")).toBe("App settings");
-  expect(w.findAll('[data-testid^="workspace-tab-"]')).toHaveLength(7);
-  await link.trigger("click");
-  await flushPromises();
-  expect(router.currentRoute.value.path).toBe("/settings");
+it("is a horizontal strip for the top bar, not a full-height column", async () => {
+  const { w } = await setup("/p/site/preview");
+  const rail = w.get('[data-testid="project-rail"]');
+  expect(rail.classes()).toContain("items-center");
+  expect(rail.classes()).toContain("justify-between");
+  expect(rail.classes()).not.toContain("flex-col");
+  expect(rail.classes()).not.toContain("w-14");
+  expect(rail.classes()).not.toContain("h-full");
+  expect(rail.attributes("data-tauri-drag-region")).toBeUndefined();
 });
 
-it("keeps its buttons below the macOS traffic lights and drags the window from above them", async () => {
-  const rail = async () => (await setup("/p/site/preview")).w.get('[data-testid="project-rail"]');
-
-  const browser = await rail();
-  expect(browser.attributes("data-tauri-drag-region")).toBeUndefined();
-  expect(browser.classes()).not.toContain("pt-11");
-
-  document.documentElement.dataset.desktop = "macos";
-  try {
-    const desktop = await rail();
-    expect(desktop.attributes("data-tauri-drag-region")).toBe("deep");
-    expect(desktop.classes()).toContain("pt-11");
-  } finally {
-    delete document.documentElement.dataset.desktop;
-  }
+it("starts with what you're working on, then the tabs", async () => {
+  const { w } = await setup("/p/site/preview");
+  const start = w.get('[data-testid="project-rail-start"]').element;
+  const divider = w.get('[data-testid="project-rail-home-divider"]').element;
+  const first = w.get('[data-testid="rail-tab-item-preview"]').element;
+  // Working on (with back, inside a task) → divider → first tab.
+  expect(w.find('[data-testid="project-rail-home"]').exists()).toBe(false);
+  expect(start.compareDocumentPosition(divider) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(divider.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(w.find('[data-testid="project-rail-back"]').exists()).toBe(false);
+  expect(w.find('[data-testid="project-rail-forward"]').exists()).toBe(false);
 });
 
-it("shows the Review tab with a badge of changes waiting for you", async () => {
+it("keeps Review out of the edit tabs, in a Reviews | My work switch with its count", async () => {
   const { w } = await setup("/p/site/preview", 2);
-  // One of the project tabs (reorderable), between History and Settings by default.
-  expect(order(w)).toEqual(["preview", "content", "design", "code", "history", "review", "settings"]);
-  const footer = w.get('[data-testid="project-rail-app-settings"]').element.closest("div.mt-auto")!;
-  expect(footer.querySelector('[data-testid="workspace-tab-review"]')).toBeNull();
-  expect(w.get('[data-testid="workspace-tab-review"]').attributes("href")).toBe("/p/site/review");
-  expect(w.get('[data-testid="workspace-tab-review"]').attributes("aria-label")).toBe("Review");
-  expect(w.get('[data-testid="review-badge"]').text()).toBe("2");
+  expect(order(w)).toEqual(["preview", "content", "design", "code", "plugins", "settings"]);
+  expect(w.find('[data-testid="workspace-tab-review"]').exists()).toBe(false);
+  expect(w.find('[data-testid="workspace-tab-history"]').exists()).toBe(false);
+  expect(w.get('[data-testid="mode-switch"]').text()).toMatch(/Reviews\s*2\s*My work/);
+  expect(w.get('[data-testid="place-build"]').attributes("aria-current")).toBe("page");
 });
 
-it("hides the Review badge when nothing is waiting", async () => {
-  const { w } = await setup("/p/site/preview", 0);
-  expect(w.find('[data-testid="workspace-tab-review"]').exists()).toBe(true);
-  expect(w.find('[data-testid="review-badge"]').exists()).toBe(false);
+it("in Review hides the task picker and edit tabs, and My work goes back to the last tab", async () => {
+  const { w, router } = await setup("/p/site/content", 2);
+  await router.push("/p/site/review"); await flushPromises();
+  expect(w.get('[data-testid="place-review"]').attributes("aria-current")).toBe("page");
+  expect(w.find('[data-testid="project-rail-start"]').exists()).toBe(false);
+  expect(order(w)).toEqual([]);
+  expect(w.get('[data-testid="place-build"]').attributes("href")).toBe("/p/site/content");
 });
 
 it("reloads the review inbox when the project changes", async () => {
@@ -126,51 +134,18 @@ const order = (w: Awaited<ReturnType<typeof setup>>["w"]) =>
     .findAll('[data-testid^="workspace-tab-"]')
     .map((t) => t.attributes("data-testid")!.slice("workspace-tab-".length));
 
-/** happy-dom has no DataTransfer; the rail only needs these fields. */
-const transfer = (dropEffect = "move") => ({ setData() {}, effectAllowed: "", dropEffect });
-
 afterEach(() => localStorage.clear());
 
-it("reorders tabs by dragging and remembers the order", async () => {
+it("cannot be reordered: tabs are not draggable and Alt+arrows do nothing", async () => {
   const { w } = await setup("/p/site/preview");
-  const item = (id: string) => w.get(`[data-testid="rail-tab-item-${id}"]`);
-  const dataTransfer = transfer();
-
-  await item("history").trigger("dragstart", { dataTransfer });
-  await item("preview").trigger("dragover", { dataTransfer });
-  expect(order(w)).toEqual(["history", "preview", "content", "design", "code", "review", "settings"]);
-  await item("history").trigger("dragend", { dataTransfer });
-
-  expect(JSON.parse(localStorage.getItem("orso.rail.order")!)).toEqual(order(w));
-  const again = await setup("/p/site/preview");
-  expect(order(again.w)[0]).toBe("history");
-});
-
-it("puts the order back when a drag is cancelled", async () => {
-  const { w } = await setup("/p/site/preview");
-  const item = (id: string) => w.get(`[data-testid="rail-tab-item-${id}"]`);
-  await item("code").trigger("dragstart", { dataTransfer: transfer() });
-  await item("preview").trigger("dragover", { dataTransfer: transfer() });
-  // Escape, or a drop outside the rail: the browser reports no drop effect.
-  await item("code").trigger("dragend", { dataTransfer: transfer("none") });
-
-  expect(order(w)).toEqual(["preview", "content", "design", "code", "history", "review", "settings"]);
+  expect(w.find('[draggable="true"]').exists()).toBe(false);
+  await w.get('[data-testid="workspace-tab-content"]').trigger("keydown", { key: "ArrowRight", altKey: true });
+  expect(order(w)).toEqual(["preview", "content", "design", "code", "plugins", "settings"]);
   expect(localStorage.getItem("orso.rail.order")).toBeNull();
-});
-
-it("moves a focused tab with Alt+Up and Alt+Down, and ignores plain arrows", async () => {
-  const { w } = await setup("/p/site/preview");
-  await w.get('[data-testid="workspace-tab-content"]').trigger("keydown", { key: "ArrowDown" });
-  expect(order(w)[1]).toBe("content");
-
-  await w.get('[data-testid="workspace-tab-content"]').trigger("keydown", { key: "ArrowDown", altKey: true });
-  expect(order(w).slice(0, 3)).toEqual(["preview", "design", "content"]);
-  await w.get('[data-testid="workspace-tab-preview"]').trigger("keydown", { key: "ArrowUp", altKey: true });
-  expect(order(w)[0]).toBe("preview");
 });
 
 it("keeps tabs missing from a saved order, and drops unknown ones", async () => {
   localStorage.setItem("orso.rail.order", JSON.stringify(["code", "gone", "preview"]));
   const { w } = await setup("/p/site/preview");
-  expect(order(w)).toEqual(["code", "preview", "content", "design", "history", "review", "settings"]);
+  expect(order(w)).toEqual(["code", "preview", "content", "design", "plugins", "settings"]);
 });

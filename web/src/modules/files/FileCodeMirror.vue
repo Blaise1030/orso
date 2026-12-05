@@ -94,7 +94,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     ref="host"
-    class="file-codemirror bg-background h-full min-h-0 w-full overflow-hidden"
+    class="file-codemirror bg-default h-full min-h-0 w-full overflow-hidden"
     data-testid="file-content"
   />
 </template>

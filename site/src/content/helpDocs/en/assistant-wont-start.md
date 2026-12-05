@@ -18,10 +18,7 @@ Claude Code, Codex and Cursor need an account with that provider. Make sure you 
 
 ## Where orso keeps the tools
 
-orso stores its copies of the assistant tools here:
-
-- **macOS:** `~/Library/Application Support/orso/runtimes`
-- **Linux:** orso's folder in your XDG data directory
+orso stores its copies of the assistant tools in `~/Library/Application Support/orso/runtimes`.
 
 orso checks these files every time it starts and refuses to use a damaged copy. Reinstalling from the setup screen replaces it.
 
