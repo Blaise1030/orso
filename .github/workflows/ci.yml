@@ -193,8 +193,20 @@ jobs:
           cache-dependency-path: services/plugins-api/package-lock.json
       - run: npm ci
       - run: npm test
+      # catalog.ts is only type-stripped when it is built, so typos are caught here.
+      - run: npm run typecheck
       # Validates catalog.ts and the skill tarballs. Needs no secrets.
       - run: npm run check
+      # Bundles the Worker so bundling errors show on PRs. It bundles src/catalog.ts signed with
+      # the TEST key into $RUNNER_TEMP, and --alias points the Worker's ./generated/signed.ts
+      # import there, so nothing is written into the package and nothing is uploaded.
+      - name: wrangler deploy --dry-run
+        run: |
+          out="$RUNNER_TEMP/plugins-api-dry-run"
+          PLUGINS_CATALOG_SIGNING_KEY="$(cat test/fixtures/test-key.pem)" \
+          PLUGINS_API_ORIGIN=https://dry-run.invalid \
+            node scripts/build-catalog.ts --out "$out" --public-key-file test/fixtures/test-public-key.txt
+          npx wrangler deploy --dry-run --outdir "$out/dist" --alias "./generated/signed.ts:$out/src/generated/signed.ts"
 
   e2e:
     name: e2e

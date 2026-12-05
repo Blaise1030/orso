@@ -7,10 +7,22 @@
 #              CLOUDFLARE_API_TOKEN        (token with "Workers Scripts: Edit")
 #              CLOUDFLARE_ACCOUNT_ID
 #   variables: PLUGINS_API_ORIGIN          (the Worker's https://orso-plugins-api.<subdomain>.workers.dev
-#                                           or a custom domain)
+#                                           or a custom domain; an origin only, no path)
 #
-# Until services/plugins-api/catalog-public-key.txt holds the real public key, the build step
-# fails with `public key mismatch` by design (see AGENTS.md for keygen).
+# Until that setup is complete, this workflow fails on every push to main (after the merge):
+#   - `sign` fails with `public key mismatch` until services/plugins-api/catalog-public-key.txt holds
+#     the public half of PLUGINS_CATALOG_SIGNING_KEY, and with a PLUGINS_API_ORIGIN error until
+#     that variable is set;
+#   - `deploy` fails until CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are set.
+#
+# catalog-public-key.txt is set ONCE. Shipped apps compile it in, so replacing it (for example
+# re-running keygen to "fix" a public key mismatch) breaks catalog verification in every installed
+# app. Fix a mismatch by setting the secret to the private half of the committed key. Change the
+# key only through a planned rotation shipped with an app release (services/plugins-api/AGENTS.md).
+#
+# The signing key is used only in the `sign` job, which installs no npm packages: the build script
+# uses Node built-ins only, so no dependency's install script or code can run next to the key.
+# `test` and `deploy` run `npm ci` and never see the key.
 #
 # The signed catalog is also uploaded as the `plugins-catalog` artifact, which the app's release
 # build can bundle as its fallback.
@@ -27,16 +39,19 @@ concurrency:
   group: deploy-plugins-api
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
-  deploy:
+  test:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
     defaults:
       run:
         working-directory: services/plugins-api
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -44,11 +59,64 @@ jobs:
           cache-dependency-path: services/plugins-api/package-lock.json
       - run: npm ci
       - run: npm test
+      - run: npm run typecheck
+
+  sign:
+    needs: test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/plugins-api
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # No npm cache and no `npm ci`: nothing from npm runs in the job that holds the key.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
       # Validates, signs, and writes generated/ and src/generated/signed.ts.
-      - run: npm run build
+      - run: node scripts/build-catalog.ts
         env:
           PLUGINS_CATALOG_SIGNING_KEY: ${{ secrets.PLUGINS_CATALOG_SIGNING_KEY }}
           PLUGINS_API_ORIGIN: ${{ vars.PLUGINS_API_ORIGIN }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: signed-catalog
+          path: |
+            services/plugins-api/generated/
+            services/plugins-api/src/generated/
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: plugins-catalog
+          path: services/plugins-api/generated/
+          if-no-files-found: error
+          retention-days: 90
+
+  deploy:
+    needs: sign
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/plugins-api
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: services/plugins-api/package-lock.json
+      - run: npm ci
+      # Puts generated/ and src/generated/ back in place (paths are relative to services/plugins-api).
+      - uses: actions/download-artifact@v8
+        with:
+          name: signed-catalog
+          path: services/plugins-api
+      - run: test -s src/generated/signed.ts && test -s generated/catalog.json && test -s generated/catalog.json.sig
       - uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -56,8 +124,3 @@ jobs:
           wranglerVersion: "4.149.0"
           workingDirectory: services/plugins-api
           command: deploy
-      - uses: actions/upload-artifact@v7
-        with:
-          name: plugins-catalog
-          path: services/plugins-api/generated/
-          retention-days: 90
