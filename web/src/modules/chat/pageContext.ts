@@ -23,6 +23,7 @@ const TAB_LABEL: Record<ProjectTab, string> = {
   changes: "Changes",
   history: "History",
   review: "Review",
+  plugins: "Plugins",
   settings: "Settings",
 };
 

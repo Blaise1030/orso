@@ -12,13 +12,20 @@ import UIcon from "@nuxt/ui/components/Icon.vue";
 import USplitter from "@nuxt/ui/components/Splitter.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import { useDaemon } from "@/core/daemon";
-import { BrowserFrame, isHttpUrl, type BrowserFramePick, type BrowserFrameSide } from "@/components/ui/browser-frame";
+import {
+  BrowserFrame,
+  isHttpUrl,
+  type BrowserFramePick,
+  type BrowserFramePin,
+  type BrowserFrameSide,
+} from "@/components/ui/browser-frame";
 import { useShotQueue, type ShotItem } from "./shots/queue";
 import type { ReviewPreview } from "@/core/types";
 import { relativeTime } from "@/lib/relativeTime";
 import { toast } from "@/lib/toast";
 import { reviewPath, type ReviewPage } from "@/router";
 import SendBackDialog from "./SendBackDialog.vue";
+import { reviewPins } from "./pins";
 import { useChange, useConversation, usePreview } from "./queries";
 import { labelStyle } from "./labels";
 
@@ -153,6 +160,11 @@ const previewSplit = computed<SplitterItem[]>(() => [
     ? [{ id: "review-shot-queue", slot: "queue", defaultSize: 28, minSize: 18, maxSize: 50 } as SplitterItem]
     : []),
 ]);
+
+/** Comments already sent, pinned where they were left on the preview (their pages draw them). */
+const pins = computed<BrowserFramePin[]>(() => reviewPins(talk.conversation.value?.items ?? []));
+/** A pin was clicked: its review is in the conversation. */
+const openPin = () => router.push(reviewPath(props.projectId, props.number, "conversation"));
 
 /** Opens a queued comment's page, on the Review page's preview, with its side showing. */
 async function revisitShot(item: ShotItem) {
@@ -405,7 +417,7 @@ function reveal(path: string) {
         class="border-default bg-default mx-3 mb-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border"
         data-testid="review-card"
       >
-        <nav class="bg-sidebar border-default flex shrink-0 items-center gap-1 border-b px-2 py-1.5" aria-label="Change pages" data-testid="review-pages">
+        <nav class="bg-default border-default flex shrink-0 items-center gap-1 border-b px-2 py-1.5" aria-label="Change pages" data-testid="review-pages">
           <SegmentedControl
             class="self-center"
             label="Change pages"
@@ -486,7 +498,7 @@ function reveal(path: string) {
               :items="previewSplit"
               auto-save-id="review-shot-queue"
               class="min-h-0 flex-1"
-              :ui="{ handle: 'bg-background flex items-center justify-center' }"
+              :ui="{ handle: 'bg-default flex items-center justify-center' }"
             >
               <template #resize-handle>
                 <div
@@ -513,7 +525,9 @@ function reveal(path: string) {
                   v-model:picking="picking"
                   :pickable="!!change?.open"
                   :frames="frames"
+                  :pins="pins"
                   @pick="pickedArea = $event"
+                  @pin="openPin"
                   class="min-h-0 flex-1"
                 >
                   <template #placeholder="{ frame }">
@@ -628,7 +642,7 @@ function reveal(path: string) {
               :items="SPLIT"
               auto-save-id="review-files-sidebar"
               class="min-h-0 flex-1"
-              :ui="{ handle: 'bg-background flex items-center justify-center' }"
+              :ui="{ handle: 'bg-default flex items-center justify-center' }"
             >
               <template #resize-handle>
                 <div
@@ -637,12 +651,12 @@ function reveal(path: string) {
                 />
               </template>
               <template #tree>
-                <aside class="bg-background flex h-full w-full flex-col overflow-hidden px-1 pt-1">
+                <aside class="bg-default flex h-full w-full flex-col overflow-hidden px-1 pt-1">
                   <ChangedFilesTree fill :files="store.diff.files" @select="reveal" />
                 </aside>
               </template>
               <template #diffs>
-                <div class="bg-background h-full min-h-0 w-full overflow-y-auto">
+                <div class="bg-default h-full min-h-0 w-full overflow-y-auto">
                   <div ref="diffs" class="flex flex-col gap-3 p-3">
                     <section
                       v-for="file in store.diff.files"

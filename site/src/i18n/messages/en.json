@@ -70,7 +70,7 @@
       "body": "Orso is a Mac app that lets your content team edit the site in your repo, with forms, a live preview and their own AI agent. Every edit is a pull request you review. Nothing goes live until someone clicks Publish.",
       "secondary": "See how it works",
       "note": "Free, open-source Mac app. Content stays in your repo.",
-      "shotAlt": "Orso with a blog post open in the editor, the live preview beside it and the assistant open."
+      "shotAlt": "Orso previewing the site's home page: the intro paragraph was picked with the element picker, and the assistant beside it has shortened it on request."
     },
     "logos": {
       "label": "Works with your stack",
@@ -96,7 +96,7 @@
               "body": "Every save after that goes on the task's own branch, so main stays exactly as it was."
             }
           },
-          "shotAlt": "The Orso New task dialog with the title \"New post: Launch week\" typed in."
+          "shotAlt": "The New task panel in Orso, with the title \"New post: Launch week\" and a short description typed in."
         },
         "edit": {
           "title": "Edit, or ask the agent",
@@ -111,7 +111,7 @@
               "body": "For anything a form can't do, such as a new section or a layout change, they ask their own agent in plain English and watch the preview update."
             }
           },
-          "shotAlt": "The Orso editor beside a live preview, with an agent chat asking for a new section on the \"Launch week\" post."
+          "shotAlt": "The Launch week post open in Orso's Content editor: its fields on the left, the live preview of the page on the right."
         },
         "review": {
           "title": "You review it",
@@ -126,7 +126,20 @@
               "body": "Approve it, or Send back with notes. It works like any pull request, because it is one."
             }
           },
-          "shotAlt": "The Orso Reviews inbox showing the \"Launch week\" task with its preview, What changed, and Approve and Send back buttons."
+          "slides": {
+            "inbox": {
+              "alt": "The Reviews inbox listing two teammates' tasks, with \"New post: Launch week\" by Maya marked Needs review.",
+              "caption": "Tasks your teammates send you land in Reviews."
+            },
+            "conversation": {
+              "alt": "Maya's task open on its Conversation tab: her description, a pushed commit and her note, with Send back and Approve at the top.",
+              "caption": "Read the description and notes, then Approve or Send back."
+            },
+            "changes": {
+              "alt": "What changed for the task: the new launch-week.md post, every added line highlighted.",
+              "caption": "What changed is the same diff the pull request holds."
+            }
+          }
         },
         "publish": {
           "title": "Publish",
@@ -141,7 +154,16 @@
               "body": "Your existing deploy puts it live, and branch protection still applies."
             }
           },
-          "shotAlt": "The Orso Publish control for the approved \"Launch week\" task, ready to merge to main."
+          "slides": {
+            "approved": {
+              "alt": "The task's status menu showing Greenlit, with links to the deployed preview and GitHub and a Publish button.",
+              "caption": "Once a task is greenlit, Publish merges it into main."
+            },
+            "merged": {
+              "alt": "The same task marked Published, with links to its deployed preview and its pull request on GitHub.",
+              "caption": "Published. Your existing deploy takes it live."
+            }
+          }
         }
       }
     },
@@ -162,7 +184,9 @@
         }
       },
       "requirements": "macOS 11 or later · Astro 7 · a GitHub repo",
-      "requirementsLink": "Is my site compatible?"
+      "requirementsLink": "Is my site compatible?",
+      "shotAlt": "Orso's Projects screen, with the acme/site repository ready to open.",
+      "shotCaption": "Open any repo you can push to, or start from the Astro template."
     },
     "faq": {
       "title": "Questions, answered.",
@@ -223,7 +247,7 @@
           "body": "Writers bring the agent they already pay for, and the same repo works with whatever agent comes next. Anything that can open a pull request can edit your site."
         }
       },
-      "shotAlt": "The Orso Changes view showing a diff of the edited page, ready to review as a pull request."
+      "shotAlt": "What changed for a task: the launch-week.md post as a diff, with every added line highlighted."
     },
     "keep": {
       "title": "What you keep",

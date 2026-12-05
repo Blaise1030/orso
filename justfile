@@ -31,10 +31,17 @@ test:
     pnpm -C web build
     npm --prefix packages/astro ci
     npm --prefix templates/astro-starter ci
+    npm --prefix services/plugins-api ci
     cargo test
     pnpm -C web test
     npm --prefix packages/astro test
     npm --prefix templates/astro-starter test
+    npm --prefix services/plugins-api test
+
+# Only the tests this change affects, as CI picks them (docs/conventions/testing.md#which-tests-ci-runs).
+# Includes uncommitted changes. `just test-affected origin/main --e2e` adds the affected e2e specs.
+test-affected *args:
+    node .github/scripts/test-affected.mjs {{args}}
 
 # Copy `packages/astro/src` runtime files into the template integrations/orso copy.
 sync-orso-integration:
@@ -49,6 +56,15 @@ e2e:
     pnpm -C e2e exec playwright install chromium
     pnpm -C e2e test
     pnpm -C e2e e2e
+
+# Re-capture the landing page's screenshots, slideshows and clips from a staged local demo
+# (needs ffmpeg). SCHEMES=dark or ONLY=task-new,hero-workspace narrow it.
+landing-shots:
+    pnpm -C web install --frozen-lockfile
+    pnpm -C web build
+    cargo build --release
+    pnpm -C e2e install
+    pnpm -C e2e exec playwright test -c landing/playwright.config.ts
 
 
 # Desktop app (Tauri): a window that runs the daemon and loads its UI; quitting stops the daemon.

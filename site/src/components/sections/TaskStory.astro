@@ -1,22 +1,38 @@
 ---
 import AppShot from "../vue/AppShot.vue";
+import ShotSlideshow from "../vue/ShotSlideshow.vue";
 import { getI18n } from "../../i18n";
-import { landingShot } from "../../lib/landingShots";
+import { landingShot, type LandingShotId } from "../../lib/landingShots";
 
-const { t } = getI18n(Astro.url);
+const { t, group } = getI18n(Astro.url);
 
+type SlideCopy = { alt: string; caption: string };
+
+/** A slideshow's slides, in order, each with its alt text and caption from `home.taskStory.steps.<step>.slides`. */
+async function slides(step: string, ids: Record<string, LandingShotId>) {
+  const copy = group<Record<string, SlideCopy>>(`home.taskStory.steps.${step}.slides`);
+  return Promise.all(Object.entries(ids).map(async ([key, id]) => ({ shot: await landingShot(id), ...copy[key]! })));
+}
+
+// Steps 1 and 2 play a short clip of the action (the still shows with reduced motion);
+// 3 and 4 step through the screens a reviewer and a publisher see.
 const steps = [
   { key: "start", shot: await landingShot("task-new") },
   { key: "edit", shot: await landingShot("task-edit") },
-  { key: "review", shot: await landingShot("task-review") },
-  { key: "publish", shot: await landingShot("task-publish") },
+  {
+    key: "review",
+    slides: await slides("review", { inbox: "review-inbox", conversation: "review-conversation", changes: "review-changes" }),
+  },
+  { key: "publish", slides: await slides("publish", { approved: "task-publish", merged: "task-merged" }) },
 ];
 const points = ["first", "second"];
+const sizes = "(min-width: 72rem) 68rem, 100vw";
 ---
 
 <!--
   A centred section title, then each step as its own block of three frame rows: number, title and
-  a one-line intro; the step's shot full width; two explanation points side by side (stacked below md).
+  a one-line intro; the step's visual full width (a clip, or a slideshow of screens); two explanation
+  points side by side (stacked below md).
 -->
 <section id="how-it-works" aria-labelledby="taskstory-title">
   <div class="frame-cell px-6 py-16 text-center md:px-10 md:py-24">
@@ -33,13 +49,15 @@ const points = ["first", "second"];
         <p class="mt-4 max-w-measure text-body text-muted">{t(`home.taskStory.steps.${step.key}.body`)}</p>
       </header>
 
-      <figure class="frame-cell m-0 min-w-0 px-6 py-8 md:px-8">
-        <AppShot
-          shot={step.shot}
-          alt={t(`home.taskStory.steps.${step.key}.shotAlt`)}
-          sizes="(min-width: 72rem) 68rem, 100vw"
-        />
-      </figure>
+      <div class="frame-cell min-w-0 px-6 py-8 md:px-8">
+        {step.slides ? (
+          <ShotSlideshow client:visible slides={step.slides} label={t(`home.taskStory.steps.${step.key}.title`)} sizes={sizes} />
+        ) : (
+          <figure class="m-0">
+            <AppShot shot={step.shot!} alt={t(`home.taskStory.steps.${step.key}.shotAlt`)} sizes={sizes} play />
+          </figure>
+        )}
+      </div>
 
       <ul class="frame-cell m-0 grid list-none gap-px bg-line p-0 md:grid-cols-2">
         {points.map((point) => (
