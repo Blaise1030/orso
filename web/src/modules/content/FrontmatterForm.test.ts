@@ -161,6 +161,82 @@ it("offers existing target entries for reference fields and keeps a missing valu
   expect((w.props("modelValue") as { related: string[] }).related).toEqual(["welcome", "launch-week", "gone"]);
 });
 
+describe("lists and options", () => {
+  const faqList: FieldDescriptor = { type: "object", required: true, properties: {
+    faq: { type: "array", required: true, minItems: 1, maxItems: 2, collapsed: true, summary: "{index}. {fields.question}",
+      items: { type: "object", required: true, properties: { question: str } } },
+    tags: { type: "array", required: false, items: { type: "enum", required: true, values: ["news", "guide"] } },
+  } };
+  function renderList(value: Record<string, unknown>) {
+    const w = mount(FrontmatterForm, { props: { descriptor: faqList, modelValue: value, errors: {}, "onUpdate:modelValue": (v: unknown) => w.setProps({ modelValue: v }) } });
+    return w;
+  }
+  const last = (w: VueWrapper) => (w as unknown as AnyWrapper).props("modelValue") as Record<string, unknown>;
+
+  it("collapsed items show the summary and open on click", async () => {
+    const w = renderList({ faq: [{ question: "Question" }] });
+    expect(w.get('[data-testid="field-faq-summary-0"]').text()).toBe("1. Question");
+    expect(w.get('[data-testid="field-faq-body-0"]').attributes("style")).toContain("display: none");
+    await w.get('[data-testid="field-faq-summary-0"]').trigger("click");
+    expect(w.get('[data-testid="field-faq-body-0"]').attributes("style") ?? "").not.toContain("display: none");
+  });
+
+  it("keeps the list within min and max, and a new item opens", async () => {
+    const w = renderList({ faq: [{ question: "Q" }] });
+    expect(w.get('[data-testid="field-faq-remove-0"]').attributes("disabled")).toBeDefined();
+    await w.get('[data-testid="field-faq-add"]').trigger("click");
+    expect((last(w).faq as unknown[]).length).toBe(2);
+    expect(w.get('[data-testid="field-faq-body-1"]').attributes("style") ?? "").not.toContain("display: none");
+    expect(w.get('[data-testid="field-faq-add"]').attributes("disabled")).toBeDefined();
+    expect(w.get('[data-testid="field-faq-remove-0"]').attributes("disabled")).toBeUndefined();
+  });
+
+  it("moves an item with Alt+Up on its handle", async () => {
+    const w = renderList({ faq: [{ question: "A" }, { question: "B" }] });
+    await w.get('[data-testid="field-faq-handle-1"]').trigger("keydown", { key: "ArrowUp", altKey: true });
+    expect(last(w).faq).toEqual([{ question: "B" }, { question: "A" }]);
+    expect(w.get('[data-testid="field-faq-summary-0"]').text()).toBe("1. B");
+  });
+
+  it("keeps focus on the moved item's handle, so Alt+Up can repeat", async () => {
+    const w = mount(FrontmatterForm, { attachTo: document.body, props: { descriptor: faqList, modelValue: { faq: [{ question: "A" }, { question: "B" }] }, errors: {}, "onUpdate:modelValue": (v: unknown) => w.setProps({ modelValue: v }) } });
+    (w.get('[data-testid="field-faq-handle-1"]').element as HTMLElement).focus();
+    await w.get('[data-testid="field-faq-handle-1"]').trigger("keydown", { key: "ArrowUp", altKey: true });
+    await nextTick();
+    expect(document.activeElement?.getAttribute("data-testid")).toBe("field-faq-handle-0");
+    // At the top already: a further Alt+Up changes nothing.
+    await w.get('[data-testid="field-faq-handle-0"]').trigger("keydown", { key: "ArrowUp", altKey: true });
+    expect(last(w).faq).toEqual([{ question: "B" }, { question: "A" }]);
+    w.unmount();
+  });
+
+  it("keeps focus in its own form when forms side by side share test ids", async () => {
+    const mountOne = () => {
+      const w = mount(FrontmatterForm, { attachTo: document.body, props: { descriptor: faqList, modelValue: { faq: [{ question: "A" }, { question: "B" }] }, errors: {}, "onUpdate:modelValue": (v: unknown) => w.setProps({ modelValue: v }) } });
+      return w;
+    };
+    const first = mountOne();
+    const second = mountOne();
+    await second.get('[data-testid="field-faq-handle-1"]').trigger("keydown", { key: "ArrowUp", altKey: true });
+    await nextTick();
+    expect(document.activeElement).toBe(second.get('[data-testid="field-faq-handle-0"]').element);
+    expect(last(first).faq).toEqual([{ question: "A" }, { question: "B" }]);
+    first.unmount(); second.unmount();
+  });
+
+  it("a multiple select stores a list, and none left unsets an optional one", async () => {
+    const w = renderList({ faq: [{ question: "Q" }] });
+    const select = w.findAllComponents(USelect).find(c => c.find('[data-testid="field-tags"]').exists()) as unknown as AnyWrapper;
+    expect(select.props("multiple")).toBe(true);
+    select.vm.$emit("update:modelValue", ["news", "guide"]);
+    await nextTick();
+    expect(last(w).tags).toEqual(["news", "guide"]);
+    select.vm.$emit("update:modelValue", []);
+    await nextTick();
+    expect("tags" in last(w)).toBe(false);
+  });
+});
+
 describe("readonly", () => {
   /** Every field type, each marked read-only. */
   const locked = (d: FieldDescriptor): FieldDescriptor => ({ ...d, readonly: true });

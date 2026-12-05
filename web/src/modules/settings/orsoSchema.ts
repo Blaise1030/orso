@@ -50,6 +50,37 @@ export const fieldSchema: z.ZodType<OrsoField> = z.lazy(() =>
     ]).optional().meta(meta({ help: "Values must match it to save.", description: "Regular expression the value must match before saving, or { regex, message } to show your own message.", examples: ["^[a-z0-9-]+$"] })),
     values: z.array(z.unknown()).optional().meta(meta({ help: "Choices for enum and select fields.", description: "Allowed values for enum/select fields." })),
     collection: z.string().optional().meta(meta({ help: "Collection to pick entries from.", description: "For reference fields, the collection entry ids are picked from.", examples: ["authors"] })),
+    list: z.union([
+      z.boolean().meta(meta({ title: "Repeat" })),
+      z.strictObject({
+        min: z.number().int().min(0).optional().meta(meta({ help: "Fewest items." })),
+        max: z.number().int().min(0).optional().meta(meta({ help: "Most items." })),
+        default: z.array(z.unknown()).optional().meta(meta({ help: "Items a new entry starts with." })),
+        collapsible: z.union([
+      z.boolean().meta(meta({ title: "Collapsible" })),
+      z.strictObject({
+        collapsed: z.boolean().optional().meta(meta({ help: "Start each item closed." })),
+        summary: z.string().optional().meta(meta({ help: "Text on each card.", examples: ["{index}. {fields.title}"] })),
+      }).meta(meta({ title: "Collapsible with summary" })),
+    ]).optional(),
+      }).meta(meta({ title: "Repeat with limits" })),
+    ]).optional().meta(meta({ help: "Editors can add several.", description: "Repeat this field: true, or { min, max, default, collapsible: { collapsed, summary } }. The value is stored as a list; the same as type array with this field as items." })),
+    min: z.number().int().min(0).optional().meta(meta({ help: "Fewest items.", description: "For array fields, the fewest items an entry may save with." })),
+    max: z.number().int().min(0).optional().meta(meta({ help: "Most items.", description: "For array fields, the most items an entry may save with." })),
+    collapsible: z.union([
+      z.boolean().meta(meta({ title: "Collapsible" })),
+      z.strictObject({
+        collapsed: z.boolean().optional().meta(meta({ help: "Start each item closed." })),
+        summary: z.string().optional().meta(meta({ help: "Text on each card.", examples: ["{index}. {fields.title}"] })),
+      }).meta(meta({ title: "Collapsible with summary" })),
+    ]).optional().meta(meta({ help: "Items open and close.", description: "For array fields, show items as cards that open and close: true, or { collapsed, summary }. summary is shown on each card, with {index} (from 1) and {fields.name}." })),
+    multiple: z.boolean().optional().meta(meta({ help: "Editors can choose several.", description: "For select and reference fields, choose several values; the value is stored as a list.", default: false })),
+    options: z.looseObject({
+      values: z.array(z.unknown()).optional(),
+      multiple: z.boolean().optional(),
+      collection: z.string().optional(),
+      format: z.string().optional(),
+    }).optional().meta(meta({ help: "Pages CMS settings for the type.", description: "Pages CMS spelling of the type's settings: values and multiple (select), collection and multiple (reference), format (code). The same as the flat keys." })),
     items: fieldSchema.optional().meta(meta({ help: "Each item of the list.", description: "For array fields, the definition of each item (a nested field definition)." })),
     fields: z.array(fieldSchema).optional().meta(meta({ help: "Fields inside this one.", description: "Nested fields for object and union fields." })),
     properties: z.record(z.string(), fieldSchema).optional().meta(meta({ description: "Nested field definitions by name, in descriptor shape." })),

@@ -63,6 +63,51 @@ These rules apply to every field, including fields inside an `object`, list item
 - `pattern` is a regular expression the value must match. Write it as `pattern: "^[A-Z]{2}-[0-9]{3}$"`, or as `pattern: { regex: "^[A-Z]{2}-[0-9]{3}$", message: "Use two capital letters, a dash and three digits" }` to show your own message. An optional field left empty is not checked. Lookahead, lookbehind and backreferences are not supported: orso refuses a configuration that uses them, and names the field.
 - `hidden: true` leaves the field out of the form. Its value stays in the file when the entry is saved, even with `contentMerge: false`.
 
+## Let writers add several
+
+Add `list: true` to any field and writers can add, remove and reorder as many as they like. The value is saved as a list. Give `list` an object to set limits and show the items as cards:
+
+```yaml
+- name: faq
+  label: FAQ
+  type: object
+  list:
+    min: 1
+    max: 3
+    collapsible:
+      collapsed: true
+      summary: "{index}. {fields.question}"
+  fields:
+    - name: question
+      type: string
+    - name: answer
+      type: text
+```
+
+- `min` and `max` are the fewest and most items. The form won't remove the last allowed item or add one past the limit, and a save outside them is refused.
+- `collapsible` shows each item as a card that opens and closes. `collapsed: true` starts them closed; `summary` is the text on each card, with `{index}` for its position (from 1) and `{fields.name}` for one of its fields. New items open so they can be filled in.
+- Drag an item by its handle to move it, or focus the handle and press Alt+Up or Alt+Down.
+
+`list` is the same as `type: array` with the field as `items`; orso reads both, and `min`, `max` and `collapsible` work on an `array` field too. Turning on **Repeatable** in Settings writes the `array` form; a field already written with `list` keeps it.
+
+## Choices and references
+
+A `select` field takes its choices in `values`, and a `reference` field takes the collection to pick from in `collection`. Add `multiple: true` to either to let writers choose several; the value is saved as a list. You can also write these the Pages CMS way, inside `options`:
+
+```yaml
+- name: tags
+  type: select
+  options:
+    values: [news, guide, release]
+    multiple: true
+- name: author
+  type: reference
+  options:
+    collection: authors
+```
+
+A `code` field's `options.format` is the same as `language`.
+
 ## Read-only fields
 
 Add `readonly: true` to a field that editors should see but not change, such as a publish date or an id set by another tool:
