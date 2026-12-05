@@ -1,0 +1,35 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M934JWEGFFVTHB9A4V307WHR",
+  "session_id": "18964d84-c56b-4e1e-a22b-89605b483357",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-05T12:59:08.226668Z",
+  "branch": "main",
+  "checkpoints_count": 2,
+  "save_step_count": 1,
+  "files_touched": [
+    "web/src/modules/content/MarkdownBodyEditor.test.ts",
+    "web/src/modules/content/markdown.ts"
+  ],
+  "agent": "Cursor",
+  "model": "default",
+  "turn_id": "bbbccca73ba2",
+  "compact_transcript_start": 0,
+  "redaction": {
+    "replacements": 0,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 15
+  }
+}
