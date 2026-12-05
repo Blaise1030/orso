@@ -8,21 +8,49 @@
 1. Read the slice's tracker item and the spec and plan sections it links to. If the acceptance criteria are missing or a blocker is still open, mark the item blocked and stop.
 2. Claim the item: remove the ready label and comment which branch you're working on.
 3. Work in an isolated workspace on the branch the project's integration rules give you.
-4. Read the conventions for every area you'll touch.
-5. **REQUIRED SUB-SKILL:** `test-driven-development`, in this order:
+4. Read the conventions for every area you'll touch, including where tests live.
+5. Build test first, in this order:
    1. Write the slice's end-to-end test and watch it fail.
-   2. For each acceptance criterion: write a failing unit test, then the least code that passes it, then refactor.
+   2. For each acceptance criterion, run the cycle below.
    3. The end-to-end test passes last.
-
-   Where `test-driven-development` says to run the project's suite, run the tests the project's verification rules require before a PR (in orso, `just test-affected`), not every test. CI runs the rest.
-6. When you hit a bug, use `systematic-debugging` rather than guessing.
+6. When you hit a bug, use `systematic-debugging` rather than guessing. Its fix starts with a failing test that reproduces the bug.
 7. Make small commits in the project's commit format.
+
+## The rule
+
+**No production code without a failing test first.** Code written before its test gets deleted, not kept as a reference or adapted: you'd be testing after. Exploring first is fine; throw the exploration away, then start the cycle.
+
+## The cycle
+
+For each behaviour:
+
+1. **Red.** Write one test for one behaviour, named for what the code should do. Read [writing-good-tests.md](writing-good-tests.md) before writing or changing any test: name the break the test catches, and exercise the real thing, not a mock.
+2. **Watch it fail.** Run that test alone. It must fail, not error, with the message you expected, because the behaviour is missing rather than because of a typo. If it passes straight away, it tests something that already exists: fix the test. If it errors, fix the error and run it again.
+3. **Green.** Write the least code that makes it pass. Nothing the test doesn't ask for.
+4. **Watch it pass.** Run it again, with the tests around it. A test that still fails means fix the code, not the test.
+5. **Refactor.** Remove duplication, improve names, extract helpers. No new behaviour. Stay green.
+
+Run the narrowest tests while you iterate: the one test, then its file. Before moving on to VALIDATE, run the tests the project's verification rules require before a PR. That is the project's suite for this slice, not necessarily every test: CI runs the rest. Report any failure by name, even one you didn't cause.
+
+## Stuck
+
+| Problem | Do this |
+|---|---|
+| Don't know how to test it | Write the API you wish existed, then the assertion first |
+| The test is too complicated | The design is. Simplify the interface |
+| Everything has to be mocked | The code is too coupled. Inject the dependency |
+| Test setup is huge | Extract helpers. Still huge? Simplify the design |
 
 ## Test first, even under pressure
 
 | Excuse | Answer |
 |---|---|
 | "Half the code is already written, so I'll finish it and test afterwards" | Write the failing tests for the criteria first, then make the existing code pass them. Untested code proves nothing |
+| "Too simple to test" | Simple code breaks. The test takes a minute |
+| "I'll write the tests after" | A test written after passes at once, which proves nothing. You never saw it catch the bug |
+| "I already tested it by hand" | A manual check leaves no record and can't be re-run. Write the test |
+| "Deleting what I wrote wastes time" | That time is spent either way. Keeping code you can't trust is the waste |
 | "The demo is in 20 minutes" | One test per criterion takes minutes. A demo without tests is a claim, not evidence |
 | "The human said tests can come later" | If they waive tests, the slice isn't done. Say so in the item and the PR; don't call it done |
-| "I'll check it by hand instead" | A manual check leaves no regression test behind. Write the test |
+
+**Start over** if you notice any of these: code before its test, a new test that passed at once, a failure you can't explain, or "just this once".

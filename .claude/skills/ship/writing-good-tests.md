@@ -1,5 +1,7 @@
 # Writing Good Tests
 
+> From the `test-driven-development` skill in [obra/superpowers](https://github.com/obra/superpowers) (MIT License, Copyright (c) 2025 Jesse Vincent), folded into `/ship`'s BUILD phase.
+
 **Load this reference when:** writing or changing tests, adding mocks, or
 adding cleanup/helper methods for tests.
 

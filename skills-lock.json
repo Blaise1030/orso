@@ -55,12 +55,6 @@
       "source": "obra/superpowers",
       "sourceType": "github"
     },
-    "test-driven-development": {
-      "computedHash": "2782702b2cf69ace085ed30d067b6f8bfd2d777ad51770fc5bdae9cb5c1b5c04",
-      "skillPath": "skills/test-driven-development/SKILL.md",
-      "source": "obra/superpowers",
-      "sourceType": "github"
-    },
     "verification-before-completion": {
       "computedHash": "09b0e3a4689c1c38a3b8fc6ef57a1d4165aa33c0013d546dbde9dd348941a319",
       "skillPath": "skills/verification-before-completion/SKILL.md",
