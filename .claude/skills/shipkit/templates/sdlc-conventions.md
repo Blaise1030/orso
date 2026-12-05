@@ -1,7 +1,7 @@
-<!-- /ship SDLC conventions. Written by /ship init; edit freely. -->
+<!-- /shipkit SDLC conventions. Written by /shipkit init; edit freely. -->
 # SDLC
 
-How a feature goes from idea to release when agents do the work, with the `/ship` and `/implement` skills. The skills hold the process; this doc holds **this project's rules**, which they look up here. 🧑 marks a gate, where the agent stops for a human.
+How a feature goes from idea to release when agents do the work, with the `/shipkit` and `/buildkit` skills. The skills hold the process; this doc holds **this project's rules**, which they look up here. 🧑 marks a gate, where the agent stops for a human.
 
 ## Project rules
 

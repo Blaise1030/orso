@@ -1,14 +1,14 @@
 ---
-name: ship
-description: Use when the user types /ship, or asks to take a feature from idea to release — spec it, plan it into tracked slices, build slices test-first (in parallel), validate, review, release, or run a retro — or to resume or report on a feature already in flight.
+name: shipkit
+description: Use when the user types /shipkit, or asks to take a feature from idea to release — spec it, plan it into tracked slices, build and review slices test-first (in parallel), release, or run a retro — or to resume or report on a feature already in flight.
 ---
 
-# Ship
+# Shipkit
 
-Runs a feature from idea to release. Each phase is one file, read only when it runs. Building and reviewing each slice is the `implement` skill (`/implement`), so it can also be used on its own. init.md sets up the project's rules once.
+Runs a feature from idea to release. Each phase is one file, read only when it runs. Building and reviewing each slice is the `buildkit` skill (`/buildkit`), so it can also be used on its own. init.md sets up the project's rules once.
 
 ```
-SPEC🧑 → PLAN🧑 → [/implement: BUILD → REVIEW ↺]🧑merge × slices (parallel) → RELEASE🧑 → RETRO🧑
+SPEC🧑 → PLAN🧑 → [/buildkit: BUILD → REVIEW ↺]🧑merge × slices (parallel) → RELEASE🧑 → RETRO🧑
 ```
 
 ## Project rules
@@ -21,12 +21,12 @@ Read them from the project's SDLC conventions doc. In this repo that's `docs/con
 
 | Invocation | Does |
 |---|---|
-| `/ship <idea or issue>` | Starts at SPEC, then keeps going until a gate |
-| `/ship` | Resume: works out the state (below), reports it in 3 lines, continues |
-| `/ship status` | Reports the state only |
-| `/ship init [report]` | Audits the project's rules and sets up the missing ones (init.md). `report` stops after the audit |
-| `/ship spec\|plan\|release\|retro` | Runs that phase only, then stops |
-| `/ship build <slice>`, `/ship review <PR>` | Same as `/implement build <slice>` and `/implement review <PR>` |
+| `/shipkit <idea or issue>` | Starts at SPEC, then keeps going until a gate |
+| `/shipkit` | Resume: works out the state (below), reports it in 3 lines, continues |
+| `/shipkit status` | Reports the state only |
+| `/shipkit init [report]` | Audits the project's rules and sets up the missing ones (init.md). `report` stops after the audit |
+| `/shipkit spec\|plan\|release\|retro` | Runs that phase only, then stops |
+| `/shipkit build <slice>`, `/shipkit review <PR>` | Same as `/buildkit build <slice>` and `/buildkit review <PR>` |
 
 ## State
 
@@ -40,7 +40,7 @@ Nothing is stored except the artifacts: the spec, the plan, tracker items and PR
 | Spec approved, no plan | plan.md |
 | Plan approved, slices have no tracker id | plan.md, "Track" section |
 | A slice is ready and not running | Dispatch (below) |
-| A slice PR is draft, red, or has unaddressed findings | `/implement review` on it |
+| A slice PR is draft, red, or has unaddressed findings | `/buildkit review` on it |
 | Slice PRs ready, not merged | Merge gate |
 | Only blocked slices left | List the blockers, stop |
 | All slices merged | Close the parent. Ask whether to release now |
@@ -51,15 +51,15 @@ Report:
 ```
 Feature: <name> (<spec>)  ·  Slices: <n> (<merged>, <in review>, <building>, <blocked>)
 Waiting on you: <gates and blocked items, or "nothing">
-Next: <what /ship does on continue>
+Next: <what /shipkit does on continue>
 ```
 
 ## Dispatch (parallel slices)
 
 1. **Ready:** every dependency is either merged or available in a form the project's integration rules allow building on.
 2. **The integration fields come from the project's rules:** the slice's branch name, base and PR target. Copy them into the slice prompt. If the rules don't say how to build on unmerged work, the slice waits and you ask the human. Don't invent a branch scheme.
-3. Run at most 3 slices at once. Each gets its own agent in an isolated workspace, briefed with [templates/slice-prompt.md](templates/slice-prompt.md), and runs `/implement` on it.
-4. **Accept** a slice only when every item of `implement`'s **Done** list has evidence. If it's short, send it back once, naming the missing item. If it's short again, mark it blocked.
+3. Run at most 3 slices at once. Each gets its own agent in an isolated workspace, briefed with [templates/slice-prompt.md](templates/slice-prompt.md), and runs `/buildkit` on it.
+4. **Accept** a slice only when every item of `buildkit`'s **Done** list has evidence. If it's short, send it back once, naming the missing item. If it's short again, mark it blocked.
 5. Mark a `BLOCKED` report blocked in the tracker and carry on with the other slices.
 6. When nothing is ready or running, go to the merge gate.
 
@@ -77,13 +77,13 @@ At every gate, present the artifact, ask one question, and end the turn. Never a
 |---|---|---|
 | Spec | the spec | set `Status: approved (<date>)` |
 | Plan | the plan | set `Status: approved (<date>)`, then track it |
-| Merge | table: slice, PR, CI, review passes, demo, needs owner review? | nothing; the human merges, then runs `/ship` |
+| Merge | table: slice, PR, CI, review passes, demo, needs owner review? | nothing; the human merges, then runs `/shipkit` |
 | Release | security and regression results | nothing; the human merges |
 | Retro | proposed fixes | apply the approved ones |
 
 ## Always
 
-- `/ship` counts as permission to commit, push and open PRs for the work it runs. It never merges, tags or deploys.
+- `/shipkit` counts as permission to commit, push and open PRs for the work it runs. It never merges, tags or deploys.
 - When an item is blocked, comment the blocker on it, mark it blocked, and carry on with everything else.
 - After each phase, say in one line what finished and what runs next.
 - Append one line to the project's trial log for anything that needed a human, failed or was slow: date, phase, item, what happened.

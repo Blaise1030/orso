@@ -17,7 +17,7 @@ One reviewer per lens. Correctness and Tests are in every repo; the rest are thi
 
 ## Fresh eyes
 
-The agent that wrote a spec, plan or PR reviews it last, not first. `/ship` runs the `elephant-goldfish-review` skill before each gate, and `test_critic` checks a slice's tests against the spec without seeing the code: read-only reviewers that see only the artifact, never the author's reasoning. A finding is never resolved by weakening a test. Its findings and their resolutions go in the PR's Review section.
+The agent that wrote a spec, plan or PR reviews it last, not first. `/shipkit` runs the `elephant-goldfish-review` skill before each gate, and `test_critic` checks a slice's tests against the spec without seeing the code: read-only reviewers that see only the artifact, never the author's reasoning. A finding is never resolved by weakening a test. Its findings and their resolutions go in the PR's Review section.
 
 ## Ignore
 

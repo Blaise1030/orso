@@ -3,7 +3,7 @@
 **Goal:** a PR with real evidence, green CI and no unaddressed findings, ready for a human to merge.
 **In:** a built branch.
 **Out:** a ready-for-review PR and a summary comment.
-**Gate:** 🧑 merge. When run alone, ask the human to merge. When called by an orchestrator such as `/ship`, end with the Report line from SKILL.md instead. Never merge it yourself.
+**Gate:** 🧑 merge. When run alone, ask the human to merge. When called by an orchestrator such as `/shipkit`, end with the Report line from SKILL.md instead. Never merge it yourself.
 
 ## Prove it
 

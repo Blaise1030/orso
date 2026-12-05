@@ -1,7 +1,7 @@
 # BUILD
 
 **Goal:** the work working, with a test written first for every acceptance criterion.
-**In:** one item (a tracker item, a `/ship` slice, or a confirmed task) with acceptance criteria and no open blockers. Its base and branch come from the project's integration rules.
+**In:** one item (a tracker item, a `/shipkit` slice, or a confirmed task) with acceptance criteria and no open blockers. Its base and branch come from the project's integration rules.
 **Out:** commits on the item's branch, with every acceptance criterion covered by a passing test.
 **Gate:** none. Go straight to review.md.
 

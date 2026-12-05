@@ -1,9 +1,9 @@
 ---
-name: implement
-description: Use when the user types /implement, or asks to take one tracker item, issue, slice or well-defined task to a ready-for-review PR — build it test-first, prove it, and loop on review — or to resume or re-review a PR already in progress. /ship calls it once per slice.
+name: buildkit
+description: Use when the user types /buildkit, or asks to take one tracker item, issue, slice or well-defined task to a ready-for-review PR — build it test-first, prove it, and loop on review — or to resume or re-review a PR already in progress. /shipkit calls it once per slice.
 ---
 
-# Implement
+# Buildkit
 
 Takes one piece of work to a PR a human can merge, in two phases, one file each. A phase is read only when it runs.
 
@@ -18,18 +18,18 @@ BUILD → REVIEW ↺ → 🧑merge
 
 The phase files hold the process. The project's own rules decide the rest: tracker and labels, integration (branch names, bases, building on unmerged work), commit and PR format, required checks, test locations, ownership, review and security rules, and where demos go.
 
-Read them from the project's SDLC conventions doc. In this repo that's `docs/conventions/ai-sdlc.md`. If the project has none, suggest `/ship init` and stop. When a phase needs a rule the project doesn't state, **ask the human and stop that piece of work.** Don't fill the gap with a common convention.
+Read them from the project's SDLC conventions doc. In this repo that's `docs/conventions/ai-sdlc.md`. If the project has none, suggest `/shipkit init` and stop. When a phase needs a rule the project doesn't state, **ask the human and stop that piece of work.** Don't fill the gap with a common convention.
 
 ## Invocations
 
 | Invocation | Does |
 |---|---|
-| `/implement <item or task>` | build.md, then review.md, then stops at the merge gate |
-| `/implement` | Resume: the first matching row of **State** decides |
-| `/implement build <item>` | build.md only |
-| `/implement review <PR>` | review.md only, on an existing PR or branch |
+| `/buildkit <item or task>` | build.md, then review.md, then stops at the merge gate |
+| `/buildkit` | Resume: the first matching row of **State** decides |
+| `/buildkit build <item>` | build.md only |
+| `/buildkit review <PR>` | review.md only, on an existing PR or branch |
 
-The work needs acceptance criteria. A tracker item or slice links them. For a task given in chat with none, write the criteria back as Given/When/Then and ask the human to confirm them before building. Anything bigger than one reviewable PR goes to `/ship` instead.
+The work needs acceptance criteria. A tracker item or slice links them. For a task given in chat with none, write the criteria back as Given/When/Then and ask the human to confirm them before building. Anything bigger than one reviewable PR goes to `/shipkit` instead.
 
 ## State
 
@@ -55,7 +55,7 @@ Every item, with evidence:
 
 ## Report
 
-When called by an orchestrator such as `/ship`, end with exactly one line:
+When called by an orchestrator such as `/shipkit`, end with exactly one line:
 
 ```
 DONE: PR <url>; e2e <path>; review passes <k>; fixed/rejected <n>/<m>; shared seams <list|none>; demo <path|n/a>
@@ -66,6 +66,6 @@ When run alone, present the PR and ask the human to merge it.
 
 ## Always
 
-- `/implement` counts as permission to commit, push and open a PR for this work. It never merges, tags or deploys.
+- `/buildkit` counts as permission to commit, push and open a PR for this work. It never merges, tags or deploys.
 - When the item is blocked, comment the blocker on it, mark it blocked, and stop.
 - Append one line to the project's trial log for anything that needed a human, failed or was slow: date, phase, item, what happened.
