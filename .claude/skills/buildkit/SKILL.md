@@ -21,7 +21,7 @@ These skills must be installed beside this one. Check before starting; if one is
 | Skill | Used in |
 |---|---|
 | `elephant-goldfish-review` | build.md (`test_critic` on the tests) and review.md (pass 1 on the PR) |
-| `record-product-video` | review.md, only when the change touches UI |
+| `demokit` | review.md, only when the change touches UI |
 
 ## Project rules
 

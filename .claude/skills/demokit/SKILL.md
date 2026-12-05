@@ -1,5 +1,5 @@
 ---
-name: record-product-video
+name: demokit
 description: Use when asked for a product demo video, walkthrough clip, feature GIF, marketing or landing-page recording, or a "Screen Studio style" capture of a web app, with a visible cursor, click effects, zoom-ins or captions. Also when a Playwright recording looks lifeless because headless Chromium shows no cursor.
 ---
 

@@ -19,7 +19,7 @@ These skills must be installed beside this one. Check before starting; if one is
 |---|---|
 | `buildkit` | every slice: build and review, and the Done list and Report line |
 | `elephant-goldfish-review` | spec.md and plan.md, before their gates (and inside `buildkit`) |
-| `record-product-video` | inside `buildkit`, for slices that touch UI |
+| `demokit` | inside `buildkit`, for slices that touch UI |
 
 ## Project rules
 

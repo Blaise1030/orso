@@ -35,7 +35,7 @@ The four copied slice skills and `slice-driven-development` are deleted. Their u
 3. **One file per phase, one input and one output.** Each file starts with `Goal / In / Out / Gate`. Read only the file for the phase you're running.
 4. **The artifacts and the tracker are the state.** There's no state file. `/shipkit` resumes by reading them.
 5. **Evidence over claims, and fail closed.** If an approval, a check's output or a convention is missing, stop and ask.
-6. **DRY.** Call existing skills (`elephant-goldfish-review`, `record-product-video`) instead of restating them. Skills only one phase uses are folded into that phase instead: brainstorming and grilling into spec.md (the interview), test-driven development and systematic debugging into build.md (with `writing-good-tests.md`, since the skill's "run the full suite" rule fought the project's verification rules), and evidence before claims and triaging review findings into review.md.
+6. **DRY.** Call existing skills (`elephant-goldfish-review`, `demokit`) instead of restating them. Skills only one phase uses are folded into that phase instead: brainstorming and grilling into spec.md (the interview), test-driven development and systematic debugging into build.md (with `writing-good-tests.md`, since the skill's "run the full suite" rule fought the project's verification rules), and evidence before claims and triaging review findings into review.md.
 
 ## Each file
 
