@@ -5,10 +5,32 @@
 **Out:** a spec from [templates/spec.md](templates/spec.md), saved where the project keeps specs.
 **Gate:** 🧑 approve the spec.
 
-1. Use the `brainstorming` skill to pin down intent, users and scope. If the idea is still vague after one round, use `grilling`. Stop at its spec: ignore its hand-off to `writing-plans`. The next step is this phase's gate, then PLAN.
-2. Read the conventions for every area the feature touches, and list those areas in the spec.
-3. Write each flow as `actor does X → sees Y`. Every flow must be observable through the product's UI or API.
-4. Give each flow Given/When/Then acceptance criteria that a test can check. Anything that can't be tested goes under Out of scope or Open questions.
-5. If the work started from a tracker item, link the spec on it.
-6. **REQUIRED SUB-SKILL:** `elephant-goldfish-review` on the spec (`comprehension`, `zoom_out`). Resolve every finding, and list them with their resolutions for the human.
-7. Present the spec and ask: "Approve this spec, or what should change?" Stop.
+No code, scaffolding or dependency installs before the spec is approved. Reading the project is fine.
+
+1. **Explore first.** Read the relevant code, docs and recent commits. If the idea covers several independent parts (say chat, billing and analytics), say so now and split it: one spec per part, the first part first.
+2. **Pin down intent** with the interview below: who it's for, what they're trying to do, what success looks like, and the constraints. Don't ask what the request or the code already answers.
+3. **Write your understanding back** in a few lines: the outcome, the constraints, the success criteria. Mark what the human said apart from what you assumed. Let them correct it before you design anything.
+4. **Propose 2–3 approaches** with their trade-offs, recommended one first, with your reason. Cut every feature the goal doesn't need. In an existing codebase, follow its patterns, and fix only the problems that get in the way of this work.
+5. Read the conventions for every area the feature touches, and list those areas in the spec.
+6. Write each flow as `actor does X → sees Y`. Every flow must be observable through the product's UI or API.
+7. Give each flow Given/When/Then acceptance criteria that a test can check. Anything that can't be tested goes under Out of scope or Open questions.
+8. If the work started from a tracker item, link the spec on it.
+9. **REQUIRED SUB-SKILL:** `elephant-goldfish-review` on the spec (`comprehension`, `zoom_out`). Resolve every finding, and list them with their resolutions for the human.
+10. Present the spec and ask: "Approve this spec, or what should change?" Stop. Approving the idea in chat isn't approving the spec: only a reply to the written spec is.
+
+## The interview
+
+Treat the open questions as a tree: each decision opens the ones that depend on it. Work it in rounds.
+
+- **Each round, ask every question you can ask now:** the ones whose prerequisites are settled. A question that depends on another still-open question waits for a later round.
+- **Number each question and give your recommended answer,** worded so "yes" accepts it. Offer choices where you can.
+- **Facts are your job, decisions are theirs.** Never ask the human something you could look up in the code, docs or tools. Look it up, or send a subagent to, and ask the rest of the round meanwhile.
+- **Stop when nothing is left silently assumed:** every branch answered. A clear request may need no rounds at all; just write your understanding back (step 3).
+
+Format a round like this:
+
+```
+❓ **Q1 – <title>**: <question, with the choices if there are any>
+
+➡️ <your recommended answer>
+```
