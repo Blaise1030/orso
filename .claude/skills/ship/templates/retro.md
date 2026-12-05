@@ -9,7 +9,7 @@
 |---|---|---|---|---|
 | Spec | | | | |
 | Plan | | | | |
-| Build/Validate/Review | | | | |
+| Build/Review | | | | |
 | Release | | | | |
 
 ## What went wrong

@@ -5,17 +5,17 @@ description: Use when the user types /ship, or asks to take a feature from idea 
 
 # Ship
 
-Runs a feature from idea to release in seven phases, one file each. A phase is read only when it runs.
+Runs a feature from idea to release in six phases, one file each, after a one-time init.md that sets up the project's rules. A phase is read only when it runs.
 
 ```
-SPEC🧑 → PLAN🧑 → [BUILD → VALIDATE → REVIEW ↺]🧑merge × slices (parallel) → RELEASE🧑 → RETRO🧑
+SPEC🧑 → PLAN🧑 → [BUILD → REVIEW ↺]🧑merge × slices (parallel) → RELEASE🧑 → RETRO🧑
 ```
 
 ## Project rules
 
 The phase files hold the process. The project's own rules decide everything else: tracker and labels, where artifacts live, integration (branch names, bases, building on unmerged work), commit and PR format, required checks, test locations, ownership, review and security rules, and the release checklist.
 
-Read them from the project's SDLC conventions doc. In this repo that's `docs/conventions/ai-sdlc.md`, which maps each rule to the file that holds it. When a phase needs a rule the project doesn't state, **ask the human and stop that piece of work.** Don't fill the gap with a common convention, even when told to keep moving.
+Read them from the project's SDLC conventions doc. In this repo that's `docs/conventions/ai-sdlc.md`, which maps each rule to the file that holds it. If the project has no SDLC conventions doc, run init.md first. When a phase needs a rule the project doesn't state, **ask the human and stop that piece of work.** Don't fill the gap with a common convention, even when told to keep moving.
 
 ## Invocations
 
@@ -24,7 +24,8 @@ Read them from the project's SDLC conventions doc. In this repo that's `docs/con
 | `/ship <idea or issue>` | Starts at SPEC, then keeps going until a gate |
 | `/ship` | Resume: works out the state (below), reports it in 3 lines, continues |
 | `/ship status` | Reports the state only |
-| `/ship spec\|plan\|build <slice>\|validate\|review <PR>\|release\|retro` | Runs that phase only, then stops |
+| `/ship init [report]` | Audits the project's rules and sets up the missing ones (init.md). `report` stops after the audit |
+| `/ship spec\|plan\|build <slice>\|review <PR>\|release\|retro` | Runs that phase only, then stops |
 
 ## State
 
@@ -32,6 +33,7 @@ Nothing is stored except the artifacts: the spec, the plan, tracker items and PR
 
 | Check | Next |
 |---|---|
+| No SDLC conventions doc | init.md |
 | No spec | spec.md |
 | Spec or plan `Status: draft` | Present it at its gate, stop |
 | Spec approved, no plan | plan.md |
@@ -55,7 +57,7 @@ Next: <what /ship does on continue>
 
 1. **Ready:** every dependency is either merged or available in a form the project's integration rules allow building on.
 2. **The integration fields come from the project's rules:** the slice's branch name, base and PR target. Copy them into the slice prompt. If the rules don't say how to build on unmerged work, the slice waits and you ask the human. Don't invent a branch scheme.
-3. Run at most 3 slices at once. Each gets its own agent in an isolated workspace, briefed with [templates/slice-prompt.md](templates/slice-prompt.md), and runs BUILD → VALIDATE → REVIEW.
+3. Run at most 3 slices at once. Each gets its own agent in an isolated workspace, briefed with [templates/slice-prompt.md](templates/slice-prompt.md), and runs BUILD → REVIEW.
 4. **Accept** a slice only when every definition-of-done item has evidence. If it's short, send it back once, naming the missing item. If it's short again, mark it blocked.
 5. Mark a `BLOCKED` report blocked in the tracker and carry on with the other slices.
 6. When nothing is ready or running, go to the merge gate.

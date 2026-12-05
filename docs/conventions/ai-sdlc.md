@@ -2,16 +2,17 @@
 
 How a feature goes from idea to release when agents do the work. Agents run locally, with no cloud agent. 🧑 marks a gate, where the agent stops and waits for a human.
 
-Run it with the `/ship` skill (`.claude/skills/ship/`). The skill holds the process, one file per phase (`spec.md`, `plan.md`, `build.md`, `validate.md`, `review.md`, `release.md`, `retro.md`). This doc holds **this repo's rules**, which the skill looks up here.
+Run it with the `/ship` skill (`.claude/skills/ship/`). The skill holds the process, one file per phase (`spec.md`, `plan.md`, `build.md`, `review.md`, `release.md`, `retro.md`), plus `init.md`, which sets up the rules below. This doc holds **this repo's rules**, which the skill looks up here.
 
 ```
-SPEC🧑 → PLAN🧑 → [BUILD → VALIDATE → REVIEW ↺]🧑merge × slices (parallel) → RELEASE🧑 → RETRO🧑
+SPEC🧑 → PLAN🧑 → [BUILD → REVIEW ↺]🧑merge × slices (parallel) → RELEASE🧑 → RETRO🧑
 ```
 
 - `/ship <idea or issue #>` runs every phase and stops at each gate.
 - `/ship` on its own resumes from the spec, the plan and GitHub.
 - `/ship status` reports where things stand.
-- `/ship spec|plan|build #N|validate|review <PR>|release|retro` runs one phase.
+- `/ship spec|plan|build #N|review <PR>|release|retro` runs one phase.
+- `/ship init report` checks that every rule below is still stated and its links resolve.
 
 ## Project rules
 
