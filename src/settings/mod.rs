@@ -215,6 +215,9 @@ pub struct ContentNode {
     pub list: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub operations: Option<ContentOperations>,
+    /// Translations: `{scheme: files, path: {...}}` (see `crate::content::i18n`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub i18n: Option<Value>,
     /// Hugeicons name in PascalCase (`News01`), as Pages CMS writes it. Passed through as is: the
     /// app shows the default icon for a name Hugeicons does not have.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -307,6 +310,9 @@ pub struct ProjectSettings {
     /// When true, saves keep keys the schema does not define. Omitted means true.
     #[serde(default = "content_merge_default")]
     pub content_merge: bool,
+    /// Root `i18n`: the project's languages, which translated collections inherit.
+    #[serde(skip)]
+    pub i18n: Option<crate::content::i18n::RootI18n>,
     /// Where uploads go (`media`). `None` keeps them next to their entry under `src/assets/`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub media: Option<MediaConfig>,
@@ -391,6 +397,7 @@ impl ProjectSettings {
             content: Vec::new(),
             components: Map::new(),
             content_merge: content_merge_default(),
+            i18n: None,
             media: None,
         }
     }
@@ -573,6 +580,7 @@ pub fn validate(project: &Path, raw: &Map<String, Value>) -> Result<ProjectSetti
     let components = components_of(raw, &mut errors);
     let content = content_of(raw, &components, &mut errors);
     let content_merge = content_merge_of(raw, &mut errors);
+    let i18n = i18n_of(raw, &content, &mut errors);
     let media = media_of(raw, &mut errors);
 
     if !errors.is_empty() {
@@ -588,8 +596,43 @@ pub fn validate(project: &Path, raw: &Map<String, Value>) -> Result<ProjectSetti
         content,
         components,
         content_merge,
+        i18n,
         media,
     })
+}
+
+/// Root `i18n`, and each translated collection's `i18n` checked against it.
+fn i18n_of(
+    raw: &Map<String, Value>,
+    content: &[ContentNode],
+    errors: &mut FieldErrors,
+) -> Option<crate::content::i18n::RootI18n> {
+    use crate::content::i18n;
+    let root = match raw.get("i18n") {
+        None => None,
+        Some(value) => match i18n::root_config(value) {
+            Ok(root) => Some(root),
+            Err(message) => {
+                errors.insert("i18n".into(), message);
+                return None;
+            }
+        },
+    };
+    for node in flatten_content(content) {
+        if let Some(value) = &node.i18n {
+            // Keep the first problem under `content`, which may be from `content_of`.
+            if node.node_type == "file" {
+                errors.entry("content".into()).or_insert_with(|| {
+                    format!("{:?}: i18n is only supported on collections", node.name)
+                });
+            } else if let Err(message) = i18n::collection_config(root.as_ref(), value) {
+                errors
+                    .entry("content".into())
+                    .or_insert_with(|| format!("{:?} {message}", node.name));
+            }
+        }
+    }
+    root
 }
 
 fn content_merge_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> bool {
@@ -629,7 +672,7 @@ const CONTENT_NODE_TYPES: &[&str] = &["collection", "file", "group"];
 const GROUP_KEYS: [&str; 2] = ["items", "content"];
 /// Keys that describe a collection's or file's entries; a group, which has none, must not set them.
 /// Kept in step with `contentNodeSchema` (web) and `schemas/orso.schema.json`.
-const COLLECTION_ONLY_KEYS: [&str; 13] = [
+const COLLECTION_ONLY_KEYS: [&str; 14] = [
     "kind",
     "pattern",
     "format",
@@ -643,6 +686,7 @@ const COLLECTION_ONLY_KEYS: [&str; 13] = [
     "singleton",
     "view",
     "create",
+    "i18n",
 ];
 
 fn components_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> Map<String, Value> {
@@ -2227,6 +2271,41 @@ mod tests {
     }
 
     #[test]
+    fn content_group_rejects_i18n_and_checks_translated_collections_inside_it() {
+        let err = validate_content(json!([
+            { "name": "docs", "type": "group", "i18n": true, "items": [] },
+        ]))
+        .unwrap_err();
+        assert_eq!(
+            err["content"],
+            "\"docs\" group must not have i18n: a group is only a sidebar heading",
+        );
+        let nested = validate_content(json!([
+            { "name": "docs", "type": "group", "items": [
+                { "name": "guides", "path": "src/content/guides", "i18n": { "locales": ["en", "fr"], "path": { "type": "zip" } } },
+            ] },
+        ]))
+        .unwrap_err();
+        let flat = validate_content(json!([
+            { "name": "guides", "path": "src/content/guides", "i18n": { "locales": ["en", "fr"], "path": { "type": "zip" } } },
+        ]))
+        .unwrap_err();
+        assert_eq!(nested["content"], flat["content"]);
+        assert!(nested["content"].starts_with("\"guides\""), "{nested:?}");
+        assert!(nested["content"].contains("i18n.path.type"), "{nested:?}");
+    }
+
+    #[test]
+    fn content_reports_the_first_bad_translated_collection() {
+        let err = validate_content(json!([
+            { "name": "a", "path": "src/content/a", "i18n": { "locales": ["en", "fr"], "path": { "type": "zip" } } },
+            { "name": "b", "path": "src/content/b", "i18n": { "locales": ["en"], "scheme": "other" } },
+        ]))
+        .unwrap_err();
+        assert!(err["content"].starts_with("\"a\""), "{err:?}");
+    }
+
+    #[test]
     fn content_group_keeps_unknown_keys() {
         let settings = validate_content(json!([
             { "name": "docs", "type": "group", "icon": "book", "items": [] },
@@ -2465,6 +2544,26 @@ mod tests {
         expected.extend(["path", "fields"]);
         expected.sort_unstable();
         assert_eq!(banned, expected);
+        // As `i18n_of`: only a collection is translated, and its file names keep separators
+        // and folders inside the site.
+        assert_eq!(
+            node["allOf"][0]["if"]["properties"]["type"]["const"],
+            "file"
+        );
+        assert_eq!(node["allOf"][0]["then"]["not"]["required"], json!(["i18n"]));
+        let path = &schema["$defs"]["contentI18n"]["oneOf"][1]["properties"]["path"];
+        assert_eq!(path["properties"]["separator"]["pattern"], "^[^/\\\\]+$");
+        assert!(path["properties"]["template"]["not"]["pattern"]
+            .as_str()
+            .is_some_and(|p| p.contains("[Gg][Ii][Tt]") && p.contains("\\.\\.")));
+        assert_eq!(
+            path["then"]["properties"]["position"]["enum"],
+            json!(["root", "collection", "parent", "custom"])
+        );
+        assert_eq!(
+            path["else"]["properties"]["position"]["enum"],
+            json!(["prefix", "suffix"])
+        );
         // Unknown field types are preserved and shown read-only, never rejected,
         // so `type` on a field must stay a free string rather than an enum.
         assert!(schema["$defs"]["field"]["properties"]["type"]

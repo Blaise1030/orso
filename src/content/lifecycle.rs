@@ -407,7 +407,7 @@ pub async fn inspect_impact(
     let collections = catalog::list_collections(project_root).await?;
     let c = m::editable_in(&collections, collection)?;
     m::validate_id(id)?;
-    m::read_current(&m::resolve(project_root, &m::entry_path(&c, id)?)?)?;
+    m::read_current(&m::resolve(project_root, &m::default_entry_path(&c, id)?)?)?;
     Ok(analyze(project_root, &collections, &c.name, id, None)
         .await?
         .impact)
@@ -578,7 +578,11 @@ pub async fn rename_entry(
     if slug == id {
         return Err(m::invalid_slug("Choose a different slug"));
     }
-    let (old_rel, new_rel) = (m::entry_path(&c, id)?, m::entry_path(&c, slug)?);
+    m::refuse_translation_name(&c, slug)?;
+    let (old_rel, new_rel) = (
+        m::default_entry_path(&c, id)?,
+        m::default_entry_path(&c, slug)?,
+    );
     let source = m::read_current(&m::resolve(&root, &old_rel)?)?;
     if catalog::hash(&source) != request.hash {
         return Err(m::stale());
@@ -737,7 +741,7 @@ pub async fn delete_entry(state: &AppState, request: DeleteEntry) -> Result<(), 
     let id = request.id.as_str();
     guard_lifecycle(&c, "deleted")?;
     m::validate_id(id)?;
-    let rel = m::entry_path(&c, id)?;
+    let rel = m::default_entry_path(&c, id)?;
     let source = m::read_current(&m::resolve(&root, &rel)?)?;
     if catalog::hash(&source) != request.hash {
         return Err(m::stale());

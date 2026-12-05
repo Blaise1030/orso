@@ -101,6 +101,22 @@ it("offers no delete for a singleton", async () => {
   expect(w.find('[data-testid="content-delete"]').exists()).toBe(false);
 });
 
+it("offers rename and delete only while the default language is open", async () => {
+  const translated = { ...blog, i18n: { default: "en", locales: ["en", "fr"] } };
+  const translations = [{ locale: "en", exists: true }, { locale: "fr", exists: true }];
+  await setup({}, translated, entry({ locale: "en", translations }));
+  expect(w.find('[data-testid="content-delete"]').exists()).toBe(true);
+  expect(w.find('[data-testid="content-slug"]').exists()).toBe(true);
+  mounted.splice(0).forEach(x => x.unmount());
+
+  await setup({}, translated, entry({ locale: "fr", path: "src/content/blog/en/welcome.fr.md", translations }));
+  expect(w.find('[data-testid="field-title"]').exists()).toBe(true);
+  expect(w.find('[data-testid="content-delete"]').exists()).toBe(false);
+  expect(w.find('[data-testid="content-slug"]').exists()).toBe(false);
+  // The entry's name still shows, read-only.
+  expect(w.get('[data-testid="content-filename"]').text()).toBe("welcome");
+});
+
 it("offers Discard beside the blocked message and resets the draft to the loaded entry", async () => {
   await setup();
   await w.get('[data-testid="field-title"]').setValue("Mine");

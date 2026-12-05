@@ -46,6 +46,32 @@ describe("formNode", () => {
   });
 });
 
+describe("translation settings in the form", () => {
+  it("shows the site languages and a collection's translation settings as inputs", () => {
+    const root = at(orsoSchema, "i18n");
+    expect(labelFor("i18n", root)).toBe("Languages");
+    expect(at(shapeOf(orsoSchema).i18n!, "locales")).toMatchObject({ kind: "array", required: true });
+    expect(at(shapeOf(orsoSchema).i18n!, "default").kind).toBe("string");
+    const collection = at(contentNodeSchema, "i18n");
+    if (collection.kind !== "union") throw new Error("a collection's i18n is true or an object");
+    expect(activeVariant(collection.options, true)).toBe(0);
+    expect(activeVariant(collection.options, { path: { type: "folder" } })).toBe(1);
+    const path = formNode(shapeOf(collection.options[1]!).path!);
+    if (path.kind !== "object") throw new Error("path is an object");
+    expect(formNode(path.shape.type!)).toMatchObject({ kind: "enum", options: ["filename", "folder"] });
+    expect(formNode(path.shape.position!)).toMatchObject({ kind: "enum", options: ["prefix", "suffix", "root", "collection", "parent", "custom"] });
+    expect(formNode(path.shape.default!)).toMatchObject({ kind: "enum", options: ["omit", "explicit"] });
+  });
+
+  it("writes the edited translation keys where the daemon reads them", () => {
+    let text = editSettingsText("content:\n  - name: docs\n    path: content/docs\n", "orso.yml", ["i18n"], { locales: ["en", "fr"] });
+    text = editSettingsText(text, "orso.yml", ["content", 0, "i18n", "path", "type"], "folder");
+    text = editSettingsText(text, "orso.yml", ["content", 0, "i18n", "path", "position"], "collection");
+    expect(text).toContain("i18n:\n  locales:\n    - en\n    - fr");
+    expect(text).toContain("    i18n:\n      path:\n        type: folder\n        position: collection");
+  });
+});
+
 describe("values", () => {
   it("starts new items from the schema, and picks the variant a value matches", () => {
     expect(emptyValue(contentNodeSchema)).toEqual({});
@@ -102,6 +128,15 @@ describe("orso.schema.json parity", () => {
     ["filenameConfig", defs.filenameConfig!, filename.kind === "union" ? filename.options[1]! : z.never()],
     ["contentOperations", defs.contentOperations!, shapeOf(contentNodeSchema).operations!],
   ];
+  // Translations: the root languages, a collection's i18n object, and its path.
+  const contentI18n = (defs.contentI18n as { oneOf: Json[] }).oneOf[1]!;
+  const nodeI18n = at(contentNodeSchema, "i18n");
+  const nodeI18nObject = nodeI18n.kind === "union" ? nodeI18n.options[1]! : z.never();
+  pairs.push(
+    ["i18n", json.properties!.i18n as Json, shapeOf(orsoSchema).i18n!],
+    ["contentI18n", contentI18n, nodeI18nObject],
+    ["contentI18n.path", contentI18n.properties!.path as Json, shapeOf(nodeI18nObject).path!],
+  );
 
   it.each(pairs)("%s has the same keys and help text", (_name, js, zod) => {
     const shape = shapeOf(zod);
