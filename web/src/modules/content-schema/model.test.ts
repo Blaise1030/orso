@@ -123,6 +123,9 @@ describe("lists: `list` and `type: array` + `items`", () => {
     expect(listToArray(faqList)).toEqual(faqArray);
     expect(arrayToList(faqArray)).toEqual(faqList);
     expect(listToArray({ name: "tags", type: "string", list: true })).toEqual({ name: "tags", type: "array", items: { type: "string" } });
+    // The daemon makes a required `list:` field's items required too; the array spelling must say so.
+    expect(listToArray({ name: "tags", type: "string", required: true, list: true })).toEqual({ name: "tags", type: "array", required: true, items: { type: "string", required: true } });
+    expect(setRepeatable(setRepeatable({ name: "tags", type: "string", required: true }, true), false)).toEqual({ name: "tags", type: "string", required: true });
     expect(arrayToList({ name: "tags", type: "array", items: { type: "string" } })).toEqual({ name: "tags", type: "string", list: true });
   });
 

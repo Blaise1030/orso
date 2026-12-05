@@ -206,6 +206,8 @@ export function listToArray(f: FieldAuthoring): FieldAuthoring {
   const { list, ...rest } = f;
   const outer: Record<string, unknown> = {};
   for (const key of OUTER_KEYS) if (key in rest) { outer[key] = rest[key]; delete rest[key]; }
+  // As the daemon reads `list:`: a required list's items must each be filled in too.
+  if (outer.required === true) rest.required = true;
   const limits = isRecord(list) ? defined({ min: list.min, max: list.max, collapsible: list.collapsible, default: list.default }) : {};
   return { ...outer, type: "array", ...limits, items: rest } as unknown as FieldAuthoring;
 }
