@@ -449,6 +449,7 @@ function askAI(text: string) {
             <ContentNavNodes
               :nodes="filteredNav"
               :selected="store.selectedCollection"
+              :filtering="!!collectionQuery.trim()"
               @open="openNavLeaf"
             />
             <p v-if="!filteredNav.length" class="text-dimmed px-3 py-2 text-xs" data-testid="content-collections-empty">No matches</p>

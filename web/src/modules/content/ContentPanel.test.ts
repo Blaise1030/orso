@@ -115,6 +115,26 @@ it("a group heading collapses and expands its collections", async () => {
  expect(names(w)).toEqual(["guides", "endpoints", "posts"]);
  w.unmount();
 });
+it("a collapsed group opens when one of its collections is selected", async () => {
+ const w = await groupedSetup(); await flushPromises();
+ await w.get('[data-group-name="docs"]').trigger("click");
+ expect(names(w)).toEqual(["posts"]);
+ await (w.vm.$router as { push(p: string): Promise<unknown> }).push("/p/p/content/endpoints"); await flushPromises();
+ expect(w.get('[data-group-name="docs"]').attributes("aria-expanded")).toBe("true");
+ expect(w.get('[data-collection-name="endpoints"]').attributes("aria-current")).toBe("page");
+ w.unmount();
+});
+it("a collapsed group shows its matching collections while filtering, then folds again", async () => {
+ const w = await groupedSetup(); await flushPromises();
+ await w.get('[data-group-name="docs"]').trigger("click");
+ await w.get('[data-testid="content-collection-filter"]').setValue("guides");
+ expect(w.get('[data-group-name="docs"]').attributes("aria-expanded")).toBe("true");
+ expect(names(w)).toEqual(["guides"]);
+ await w.get('[data-testid="content-collection-filter"]').setValue("");
+ expect(w.get('[data-group-name="docs"]').attributes("aria-expanded")).toBe("false");
+ expect(names(w)).toEqual(["posts"]);
+ w.unmount();
+});
 it("the filter keeps a group for a matching collection, and a matching group whole", async () => {
  const w = await groupedSetup(); await flushPromises();
  await w.get('[data-testid="content-collection-filter"]').setValue("endpoints");

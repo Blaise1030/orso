@@ -5,9 +5,11 @@ import type { ContentNavNode } from "@/core/types";
 import { humanize } from "./labels";
 
 defineOptions({ name: "ContentNavNodes" });
-defineProps<{
+const props = defineProps<{
   nodes: ContentNavNode[];
   selected: string | null;
+  /** The writer is filtering: every group left in the list shows its matches. */
+  filtering?: boolean;
 }>();
 const emit = defineEmits<{ open: [ContentNavNode] }>();
 
@@ -16,6 +18,13 @@ const collapsed = reactive(new Set<string>());
 function toggle(name: string) {
   if (collapsed.has(name)) collapsed.delete(name);
   else collapsed.add(name);
+}
+function holds(node: ContentNavNode, name: string | null): boolean {
+  return !!name && (node.children ?? []).some(c => c.name === name || holds(c, name));
+}
+/** Folded only by the writer's own click, and never over the open collection or a filter's matches. */
+function open(node: ContentNavNode) {
+  return !collapsed.has(node.name) || !!props.filtering || holds(node, props.selected);
 }
 </script>
 
@@ -30,19 +39,20 @@ function toggle(name: string) {
           variant="link"
           size="xs"
           block
-          :trailing-icon="collapsed.has(node.name) ? 'i-hugeicons-arrow-right-01' : 'i-hugeicons-arrow-down-01'"
+          :trailing-icon="open(node) ? 'i-hugeicons-arrow-down-01' : 'i-hugeicons-arrow-right-01'"
           :label="node.label || humanize(node.name)"
           class="text-muted justify-between px-2.5 pt-2 font-medium"
-          :aria-expanded="collapsed.has(node.name) ? 'false' : 'true'"
+          :aria-expanded="open(node) ? 'true' : 'false'"
           data-testid="content-nav-group"
           :data-group-name="node.name"
           @click="toggle(node.name)"
         />
         <ContentNavNodes
-          v-if="!collapsed.has(node.name)"
+          v-if="open(node)"
           class="mt-1"
           :nodes="node.children ?? []"
           :selected="selected"
+          :filtering="filtering"
           @open="emit('open', $event)"
         />
       </template>
