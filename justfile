@@ -31,10 +31,12 @@ test:
     pnpm -C web build
     npm --prefix packages/astro ci
     npm --prefix templates/astro-starter ci
+    npm --prefix services/plugins-api ci
     cargo test
     pnpm -C web test
     npm --prefix packages/astro test
     npm --prefix templates/astro-starter test
+    npm --prefix services/plugins-api test
 
 # Copy `packages/astro/src` runtime files into the template integrations/orso copy.
 sync-orso-integration:

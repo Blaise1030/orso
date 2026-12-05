@@ -178,6 +178,24 @@ jobs:
       - run: npm ci
       - run: npm test
 
+  plugins-api:
+    name: plugins-api worker
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/plugins-api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: services/plugins-api/package-lock.json
+      - run: npm ci
+      - run: npm test
+      # Validates catalog.ts and the skill tarballs. Needs no secrets.
+      - run: npm run check
+
   e2e:
     name: e2e
     runs-on: ubuntu-latest
