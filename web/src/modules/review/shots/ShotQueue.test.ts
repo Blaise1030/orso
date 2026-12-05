@@ -39,7 +39,7 @@ afterEach(() => (document.body.innerHTML = ""));
 describe("ShotQueue", () => {
   it("lists queued comments to edit and remove, and sends them as one comment review", async () => {
     const q = useShotQueue(() => "site", () => 7);
-    q.add(item("Hero cut off"));
+    q.add({ ...item("Hero cut off"), area: { x: 5, y: 1800, width: 300, height: 120 } });
     q.add(item("Old copy", false));
     q.add(item("Remove me"));
     const reviewWithShots = vi.fn(async () => undefined);
@@ -56,7 +56,15 @@ describe("ShotQueue", () => {
       body: "",
       headSha: "abc",
       items: [
-        { note: "Hero is cut off on mobile", path: "/pricing", side: "change", viewport: "desktop", imageBase64: "iVBOR==", mime: "image/png" },
+        {
+          note: "Hero is cut off on mobile",
+          path: "/pricing",
+          side: "change",
+          viewport: "desktop",
+          area: { x: 5, y: 1800, width: 300, height: 120 },
+          imageBase64: "iVBOR==",
+          mime: "image/png",
+        },
         { note: "Old copy", path: "/pricing", side: "change", viewport: "desktop" },
       ],
     });

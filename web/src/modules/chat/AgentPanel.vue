@@ -42,7 +42,7 @@ watch([() => outbox.messages.length, chat], deliverToChat, {
 
 <template>
   <div
-    :class="['h-full min-h-0', props.layout === 'floating' ? 'bg-background' : 'bg-shell']"
+    class="bg-background h-full min-h-0"
     data-testid="agent-panel"
   >
     <ChatPanel

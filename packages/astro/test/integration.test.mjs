@@ -154,7 +154,7 @@ test("a pull request preview build (ORSO_PREVIEW=1) gets the bridge with self-ca
  * Runs bridge `source` in a tiny fake window; returns what it posted to its parent and a way to
  * send it a message from `origin`.
  */
-async function fakeWindow(source) {
+async function fakeWindow(source, extra = {}) {
   const vm = await import("node:vm");
   const posted = [];
   const targets = [];
@@ -171,9 +171,10 @@ async function fakeWindow(source) {
     addEventListener: (type, fn) => (listeners[type] = fn),
     removeEventListener: noop,
     document: doc,
-    location: { href: "https://pr-3.site.test/pricing" },
+    location: { href: "https://pr-3.site.test/pricing", pathname: "/pricing" },
     parent,
     URL,
+    ...extra,
   };
   context.window = context;
   vm.runInNewContext(source, context);
@@ -256,7 +257,7 @@ test("the bridge answers the handshake and captures an area when it can", async 
   // No app origins named (a deployed build): nothing goes out before the handshake.
   assert.deepEqual(page.posted, []);
   await page.send({ op: "hello" });
-  assert.deepEqual(page.posted[0], { type: "orso:preview", op: "ready", version: 2, capture: true });
+  assert.deepEqual(page.posted[0], { type: "orso:preview", op: "ready", version: 3, capture: true, pins: true });
   assert.deepEqual(page.posted[1], { type: "orso:preview", op: "path", url: "https://pr-3.site.test/pricing" });
   assert.deepEqual(page.targets, ["http://orso.localhost:7800", "http://orso.localhost:7800"]);
   await page.send({ op: "capture", id: 7, rect: { x: 1, y: 2, width: 30, height: 40 } });
@@ -278,6 +279,106 @@ test("the bridge answers the handshake and captures an area when it can", async 
     ok: false,
     error: "This preview can't capture itself.",
   });
+});
+
+test("the bridge says how far the page is scrolled", async () => {
+  const page = await fakeWindow(await bridgeSource(), { scrollX: 0, scrollY: 1840.5 });
+  await page.send({ op: "where", id: 4 });
+  assert.deepEqual(page.posted.at(-1), { type: "orso:preview", op: "where", id: 4, x: 0, y: 1840.5 });
+});
+
+/** Just enough DOM for the pin layer: elements with children, styles, text and listeners. */
+function fakeDom() {
+  const byId = {};
+  const make = (tag) => {
+    const el = {
+      tagName: tag.toUpperCase(),
+      children: [],
+      attrs: {},
+      listeners: {},
+      style: {},
+      textContent: "",
+      id: "",
+      setAttribute(k, v) {
+        this.attrs[k] = String(v);
+      },
+      append(...kids) {
+        this.children.push(...kids);
+        for (const k of kids) if (k.id) byId[k.id] = k;
+      },
+      remove() {
+        delete byId[this.id];
+        root.children = root.children.filter((c) => c !== this);
+      },
+      addEventListener(type, fn) {
+        this.listeners[type] = fn;
+      },
+    };
+    return el;
+  };
+  const root = make("html");
+  root.style = {};
+  return {
+    root,
+    document: {
+      addEventListener: noop,
+      removeEventListener: noop,
+      documentElement: root,
+      createElement: make,
+      getElementById: (id) => byId[id] ?? null,
+    },
+  };
+}
+
+test("the bridge pins comments on the page they were left on, and says which was clicked", async () => {
+  const dom = fakeDom();
+  const location = { href: "https://pr-3.site.test/pricing", pathname: "/pricing" };
+  let shotLayerShown = null;
+  const page = await fakeWindow(
+    `(() => {
+      async function __orsoCaptureRect() {
+        const layer = document.getElementById("__orso-pins");
+        shot(layer ? layer.style.display : "none");
+        return "data:image/png;base64,x";
+      }
+      ${await bridgeSource()}
+    })();`,
+    { document: dom.document, location, shot: (d) => (shotLayerShown = d !== "none") },
+  );
+  const layer = () => dom.document.getElementById("__orso-pins");
+  await page.send({
+    op: "pins",
+    pins: [
+      { id: "r1-1", n: 1, path: "/pricing/", x: 10, y: 1800, w: 300, h: 120, title: "Hero is cut off" },
+      { id: "r1-2", n: 2, path: "/", x: 0, y: 0, w: 50, h: 50, title: "Other page" },
+      { id: "bad", n: "<b>3</b>", path: "/pricing", x: "nope", y: -5, w: 10, h: 10, title: "<img src=x>" },
+    ],
+  });
+  const boxes = layer().children;
+  assert.equal(boxes.length, 2, "only this page's pins");
+  assert.match(boxes[0].attrs.style, /left:10px;top:1800px;width:300px;height:120px/);
+  const dot = boxes[0].children[0];
+  assert.equal(dot.textContent, "1");
+  assert.equal(dot.attrs.title, "Hero is cut off");
+  // Bad numbers become 0 and text stays text.
+  assert.match(boxes[1].attrs.style, /left:0px;top:0px;/);
+  assert.equal(boxes[1].children[0].textContent, "<b>3</b>");
+  assert.equal(boxes[1].children[0].attrs.title, "<img src=x>");
+
+  dot.listeners.click({ preventDefault: noop, stopPropagation: noop });
+  assert.deepEqual(page.posted.at(-1), { type: "orso:preview", op: "pin", id: "r1-1" });
+
+  // A screenshot never shows the pins; they come back after.
+  await page.send({ op: "capture", id: 9, rect: { x: 0, y: 0, width: 5, height: 5 } });
+  assert.equal(shotLayerShown, false);
+  assert.notEqual(layer().style.display, "none");
+
+  // Another page: its own pins. None: no layer.
+  location.pathname = "/";
+  page.fire("popstate", {});
+  assert.equal(layer().children.length, 1);
+  await page.send({ op: "pins", pins: [] });
+  assert.equal(layer(), null);
 });
 
 test("a capture that fails says why", async () => {
@@ -422,4 +523,68 @@ test("astro:build:done does not fail on warnings-only findings", async () => {
     process.exitCode = prevExit;
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test("full-page mode pins viewport units to the device height and reports the page height", async () => {
+  const bridge = await bridgeSource();
+  const posted = [];
+  const listeners = {};
+  const parent = { postMessage: (m) => posted.push(JSON.parse(JSON.stringify(m))) };
+  // A stylesheet rule and an inline style, each sized in viewport units.
+  const declarations = (entries) => {
+    const style = Object.assign([...Object.keys(entries)], {
+      getPropertyValue: (p) => entries[p],
+      getPropertyPriority: () => "",
+      setProperty: (p, v) => (entries[p] = v),
+    });
+    return { style, entries };
+  };
+  const hero = declarations({ "min-height": "100vh" });
+  const half = declarations({ height: "calc(50dvh - 2rem)" });
+  const inline = declarations({ height: "25vh" });
+  let observed = null;
+  const context = {
+    addEventListener: (type, fn) => (listeners[type] = fn),
+    removeEventListener: noop,
+    requestAnimationFrame: (fn) => setTimeout(fn, 0),
+    ResizeObserver: class {
+      constructor(fn) {
+        observed = fn;
+      }
+      observe() {}
+    },
+    document: {
+      addEventListener: noop,
+      removeEventListener: noop,
+      head: {},
+      body: {},
+      documentElement: { style: {}, scrollHeight: 3210.4 },
+      styleSheets: [{ cssRules: [{ style: hero.style }, { cssRules: [{ style: half.style }] }] }],
+      querySelectorAll: () => [{ style: inline.style }],
+    },
+    location: { href: "http://127.0.0.1:4321/" },
+    parent,
+    URL,
+  };
+  context.window = context;
+  const vm = await import("node:vm");
+  vm.runInNewContext(`(() => { const __orsoAppOrigins = ["http://127.0.0.1:7800"]; ${bridge} })();`, context);
+  const send = async (data) => {
+    listeners.message({ source: parent, origin: "http://127.0.0.1:7800", data: { type: "orso:preview", ...data } });
+    await new Promise((r) => setTimeout(r, 5));
+  };
+
+  await send({ op: "fullpage", height: 900 });
+  assert.equal(hero.entries["min-height"], "900px");
+  assert.equal(half.entries.height, "calc(450px - 2rem)");
+  assert.equal(inline.entries.height, "225px");
+  assert.deepEqual(posted.at(-1), { type: "orso:preview", op: "size", height: 3211 });
+
+  // The page grows: one more report. Unchanged: none.
+  context.document.documentElement.scrollHeight = 4000;
+  observed();
+  await new Promise((r) => setTimeout(r, 5));
+  observed();
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(posted.filter((m) => m.op === "size").map((m) => m.height), [3211, 4000]);
 });

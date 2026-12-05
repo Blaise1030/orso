@@ -58,6 +58,8 @@ pub struct AppState {
     pub logins: Arc<LoginManager>,
     /// Short cache for provider auth/version probes.
     pub setup_probes: Arc<SetupProbes>,
+    /// Signed partner-plugin catalog: fetch, cache and bundled fallback.
+    pub plugins: Arc<crate::plugins::PluginCatalog>,
 }
 
 fn git_shim_dir(config: &Config) -> Option<std::path::PathBuf> {
@@ -241,6 +243,7 @@ impl AppState {
                 .with_config(config.clone())
                 .with_projects(projects.clone()),
         );
+        let plugins = Arc::new(crate::plugins::PluginCatalog::new(&config));
         let state = Self {
             config: config.clone(),
             projects,
@@ -260,6 +263,7 @@ impl AppState {
             resolver,
             logins,
             setup_probes: Arc::new(SetupProbes::default()),
+            plugins,
         };
         state.wire_chat_turn_end();
         state

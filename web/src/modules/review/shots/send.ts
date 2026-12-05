@@ -11,6 +11,7 @@ export function shotItemsForReview(items: ShotItem[]): ReviewWithShots["items"] 
       path: i.path,
       side: i.side,
       viewport: i.viewport,
+      ...(i.area ? { area: i.area } : {}),
       ...(i.imageDataUrl && comma > 0 ? { imageBase64: i.imageDataUrl.slice(comma + 1), mime } : {}),
     };
   });

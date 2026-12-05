@@ -43,7 +43,7 @@ export type orsoEnv = {
   stop: () => Promise<void>;
 };
 
-function repoRoot(): string {
+export function repoRoot(): string {
   return path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 }
 
@@ -204,13 +204,25 @@ async function signInAndClone(origin: string, token: string): Promise<string> {
   return info.id;
 }
 
+/** Options for the landing-page demo; e2e specs call `startorso()` with none. */
+export type StartOptions = {
+  /** Writes the repo's first commit instead of the stub site. */
+  seed?: (dir: string) => void;
+  /** Assistants to offer instead of the fake ones. */
+  agents?: Record<string, { command: string[]; acp: string[] }>;
+  /** The `orso` binary (default `target/release/orso`). */
+  bin?: string;
+  /** Extra environment for the daemon. */
+  env?: Record<string, string>;
+};
+
 /** Boot release `orso serve`, stub GitHub, bare remote, fake CLI, and a cloned project. */
-export async function startorso(): Promise<orsoEnv> {
+export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "orso-e2e-"));
   const projectsDir = path.join(tmp, "projects");
   const gitRoot = path.join(tmp, "git");
   fs.mkdirSync(projectsDir, { recursive: true });
-  const bareRemote = createBareRemote(gitRoot);
+  const bareRemote = createBareRemote(gitRoot, DEFAULT_REPO, opts.seed);
   // PRs report the branch's real tip in the bare remote, as GitHub does.
   const stub = await startGithubStub("cid", {
     headSha: (ref) => {
@@ -231,7 +243,7 @@ export async function startorso(): Promise<orsoEnv> {
   const acp = fakeAcpPath(root);
   fs.writeFileSync(
     agents,
-    JSON.stringify({
+    JSON.stringify(opts.agents ?? {
       fake: {
         command: ["python3", acp, "edit"],
         acp: ["python3", acp, "edit"],
@@ -252,7 +264,7 @@ export async function startorso(): Promise<orsoEnv> {
   );
 
   const child = spawn(
-    path.join(root, "target/release/orso"),
+    opts.bin ?? path.join(root, "target/release/orso"),
     [
       "serve",
       "--port",
@@ -274,6 +286,7 @@ export async function startorso(): Promise<orsoEnv> {
         ORSO_GITHUB_CACHE_TTL_MS: "0",
         ORSO_GITHUB_WEB_URL: stub.baseUrl,
         ORSO_GITHUB_GIT_URL: gitUrl,
+        ...opts.env,
       },
       stdio: ["ignore", "pipe", "pipe"],
     },

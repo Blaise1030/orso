@@ -7,7 +7,7 @@ import USeparator from "@nuxt/ui/components/Separator.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import { cn } from "@/lib/utils";
 import SegmentedControl, { type Segment } from "@/components/ui/SegmentedControl.vue";
-import { HIDDEN_TABS, loadTabOrder, saveTabOrder, tabOrderChanged } from "@/lib/tabOrder";
+import { HIDDEN_TABS, loadTabOrder, tabOrderChanged } from "@/lib/tabOrder";
 import { useInbox } from "@/modules/review";
 import { projectPath, projectTabFromRoute, type ProjectTab } from "@/router";
 const props = defineProps<{ projectId: string }>();
@@ -33,15 +33,16 @@ const defaultTabs: { id: ProjectTab; label: string; icon: string }[] = [
   { id: "code", label: "Code", icon: "i-hugeicons-source-code" },
   { id: "history", label: "History", icon: "i-hugeicons-clock-04" },
   { id: "review", label: "Review", icon: "i-hugeicons-task-done-01" },
+  { id: "plugins", label: "Plugins", icon: "i-hugeicons-puzzle" },
   { id: "settings", label: "Settings", icon: "i-hugeicons-settings-01" },
 ];
 
-// Tabs can be dragged (or moved with Alt+Left/Right) into the viewer's own order; see
-// lib/tabOrder.ts, which also makes opening a project land on the first tab.
+// Tabs follow the viewer's saved order (lib/tabOrder.ts), which also makes opening a project land
+// on the first tab. The order can no longer be changed from the rail.
 const order = ref<ProjectTab[]>(loadTabOrder());
 // The daemon's saved order arrived after this rail was drawn (a fresh desktop launch).
 watch(tabOrderChanged, () => {
-  if (dragging.value === null) order.value = loadTabOrder();
+  order.value = loadTabOrder();
 });
 const byId = new Map(defaultTabs.map((t) => [t.id, t]));
 const tabs = computed(() =>
@@ -61,65 +62,17 @@ const modes = computed<Segment<"review" | "build">[]>(() => [
   { value: "build", label: "My work", icon: "i-hugeicons-wrench-01", to: projectPath(props.projectId, buildTab.value), testid: "place-build" },
 ]);
 
-function move(id: ProjectTab, to: number) {
-  const ids = tabs.value.map((t) => t.id);
-  const from = ids.indexOf(id);
-  if (from < 0 || to < 0 || to >= ids.length || from === to) return;
-  ids.splice(to, 0, ...ids.splice(from, 1));
-  order.value = ids;
-}
-
-/** The tab being dragged, and the order to restore if the drag is cancelled. */
-const dragging = ref<ProjectTab | null>(null);
-let before: ProjectTab[] = [];
-const DRAG_TYPE = "application/x-orso-rail-tab";
-
-function onDragStart(event: DragEvent, id: ProjectTab) {
-  dragging.value = id;
-  before = order.value;
-  event.dataTransfer?.setData(DRAG_TYPE, id);
-  if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
-}
-
-/** Reorder live as the dragged tab passes over another, so the drop spot is always visible. */
-function onDragOver(event: DragEvent, index: number) {
-  if (!dragging.value) return;
-  event.preventDefault();
-  if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
-  move(dragging.value, index);
-}
-
-function onDragEnd(event: DragEvent) {
-  if (event.dataTransfer?.dropEffect === "none") order.value = before;
-  else saveTabOrder(order.value);
-  dragging.value = null;
-}
-
-function onKeyMove(event: KeyboardEvent, id: ProjectTab, delta: number) {
-  if (!event.altKey) return;
-  event.preventDefault();
-  const index = tabs.value.findIndex((t) => t.id === id);
-  move(id, index + delta);
-  saveTabOrder(order.value);
-  // The tab moved in the DOM; keep focus on it.
-  requestAnimationFrame(() =>
-    (document.querySelector(`[data-testid="workspace-tab-${id}"]`) as HTMLElement | null)?.focus(),
-  );
-}
-
-
-/** The selected tab grows to show its label; the width animates so neighbouring tabs slide over. */
+/** The selected tab shows its label; the others are icon-only. */
 function tabUi(isActive: boolean) {
   return {
-    base: cn(
-      "h-7 justify-center rounded-md transition-all duration-200 ease-out motion-reduce:transition-none",
-      isActive ? "gap-1.5 px-2 py-0" : "size-7 gap-0 p-0",
-    ),
-    leadingIcon: "size-4.5",
+    base: cn("h-6 justify-center rounded-[5px] transition-none", isActive ? "gap-1.5 px-2 py-0" : "size-6 gap-0 p-0"),
+    leadingIcon: "size-3.5",
   };
 }
-/** Selected tab: a primary tint with primary text. */
-const current = "bg-primary/15 text-primary font-medium hover:bg-primary/20";
+/** Tabs sit on a segmented track like the mode switch; the selected one is raised. */
+const current =
+  "bg-white text-highlighted font-medium shadow-xs ring-1 ring-default hover:bg-white dark:bg-accented dark:hover:bg-accented";
+const idle = "text-muted hover:text-highlighted hover:bg-transparent";
 const tooltipContent = { side: "bottom" } as const;
 </script>
 
@@ -132,7 +85,7 @@ const tooltipContent = { side: "bottom" } as const;
     >
       <div class="flex min-w-0 items-center gap-0.5">
       <!-- Two modes: Reviews (other people's tasks) and My work (your task and the edit tabs). -->
-      <SegmentedControl :items="modes" :model-value="reviewing ? 'review' : 'build'" label="Mode" class="gap-1 p-1" data-testid="mode-switch" />
+      <SegmentedControl :items="modes" :model-value="reviewing ? 'review' : 'build'" label="Mode" class="gap-0.5" data-testid="mode-switch" />
 
       <template v-if="!reviewing">
       <USeparator orientation="vertical" class="mx-1 h-4" decorative />
@@ -149,17 +102,18 @@ const tooltipContent = { side: "bottom" } as const;
       />
 
       <div
-        v-for="(tab, index) in tabs"
-        :key="tab.id"
-        draggable="true"
-        :class="cn('shrink-0 cursor-grab active:cursor-grabbing', dragging === tab.id && 'opacity-40')"
-        :data-testid="`rail-tab-item-${tab.id}`"
-        @dragstart="onDragStart($event, tab.id)"
-        @dragover="onDragOver($event, index)"
-        @drop.prevent
-        @dragend="onDragEnd"
+        class="bg-elevated border-default inline-flex shrink-0 items-center gap-0.5 rounded-md border p-px"
+        role="group"
+        aria-label="Edit tabs"
+        data-testid="rail-tabs"
       >
-      <UTooltip :text="tab.label" :content="tooltipContent" :disabled="dragging !== null || active === tab.id">
+      <div
+        v-for="tab in tabs"
+        :key="tab.id"
+        class="flex shrink-0"
+        :data-testid="`rail-tab-item-${tab.id}`"
+      >
+      <UTooltip :text="tab.label" :content="tooltipContent" :disabled="active === tab.id">
         <UButton
           :to="projectPath(props.projectId, tab.id)"
           color="neutral"
@@ -168,27 +122,22 @@ const tooltipContent = { side: "bottom" } as const;
           active-variant="soft"
           :icon="tab.icon"
           :active="active === tab.id"
-          :class="cn(active === tab.id && current)"
+          :class="active === tab.id ? current : idle"
           :aria-label="tab.label"
           :aria-current="active === tab.id ? 'page' : undefined"
           :data-testid="`workspace-tab-${tab.id}`"
           :ui="tabUi(active === tab.id)"
-          aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
-          draggable="false"
-          @keydown.left="onKeyMove($event, tab.id, -1)"
-          @keydown.right="onKeyMove($event, tab.id, 1)"
-          @keydown.up="onKeyMove($event, tab.id, -1)"
-          @keydown.down="onKeyMove($event, tab.id, 1)"
         >
           <span
+            v-if="active === tab.id"
             aria-hidden="true"
-            class="overflow-hidden text-sm whitespace-nowrap transition-all duration-200 ease-out motion-reduce:transition-none"
-            :class="active === tab.id ? 'max-w-24 opacity-100' : 'max-w-0 opacity-0'"
+            class="text-xs whitespace-nowrap"
             data-testid="rail-tab-label"
             :data-tab="tab.id"
           >{{ tab.label }}</span>
         </UButton>
       </UTooltip>
+      </div>
       </div>
       </template>
       </div>

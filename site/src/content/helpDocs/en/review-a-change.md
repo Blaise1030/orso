@@ -25,7 +25,7 @@ Open a task from the inbox. You can:
 ## Approve or send back
 
 - **Approve** when it looks right. The author can then [publish it](/help/publish-your-changes/).
-- **Send back** when something needs fixing. Say which page, what's wrong and what you expected. The author sees your note and the task shows **Changes requested**.
+- **Send back** when something needs fixing. Say which page, what's wrong and what you expected. The author sees your note and the task shows **Sent back**.
 
 Choose **Back to inbox** to move on to the next one.
 
