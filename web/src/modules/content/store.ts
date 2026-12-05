@@ -338,7 +338,9 @@ export const useContentStore = defineStore("content", () => {
     const submitted = { fields: JSON.stringify(draftFields.value), body: draftBody.value, items: JSON.stringify(draftItems.value) };
     const images = usedImages.value;
     const tokens = (text: string) => images.reduce((t, i) => t.split(i.previewUrl).join(IMAGE_TOKEN + i.clientId), text);
-    clearSaveState(); checkDraft();
+    clearSaveState();
+    // On main the daemon asks for a change first, before it checks fields; the check runs once the change exists.
+    if ((branch ?? boundBranch(e)) !== "main") checkDraft();
     saving.value = true; resumeAction = "save";
     try {
       const update = {
@@ -508,7 +510,8 @@ export const useContentStore = defineStore("content", () => {
     const collection = collections.value.find(x => x.name === c?.collection);
     if (!c || c.busy || !collection?.fields) return;
     resumeAction = "create";
-    c.error = null; clearSaveState(); checkDraft(collection.fields);
+    c.error = null; clearSaveState();
+    if (branch !== "main") checkDraft(collection.fields);
     c.busy = true;
     try {
       const spec = filenameSpec(collection.filename);
