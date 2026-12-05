@@ -1,5 +1,5 @@
 //! Field validation against a FieldDescriptor tree (from `orso.yml` or the manifest), run before
-//! every save. Nested objects, list items and block/union items are checked too; each problem is
+//! every save. List lengths are checked against `minItems`/`maxItems`. Nested objects, list items and block/union items are checked too; each problem is
 //! reported with its field path (`["seo", "title"]`, `["faq", 1, "question"]`) so the editor can
 //! show it under that field.
 
@@ -90,6 +90,9 @@ fn check_value(
             }
         }
         Value::Array(items) => {
+            if let Some(message) = count_problem(desc, items.len()) {
+                issue(&message);
+            }
             if let Some(item_desc) = desc.get("items") {
                 for (index, item) in items.iter().enumerate() {
                     path.push(Value::from(index));
@@ -132,6 +135,22 @@ fn pattern_problem(desc: &Value, text: &str) -> Option<String> {
         Ok(_) => None,
         Err(_) => Some("pattern is not a valid regular expression".into()),
     }
+}
+
+/// A list shorter than `minItems` or longer than `maxItems`.
+fn count_problem(desc: &Value, count: usize) -> Option<String> {
+    let plural = |n: u64| if n == 1 { "item" } else { "items" };
+    if let Some(min) = desc.get("minItems").and_then(Value::as_u64) {
+        if (count as u64) < min {
+            return Some(format!("add at least {min} {}", plural(min)));
+        }
+    }
+    if let Some(max) = desc.get("maxItems").and_then(Value::as_u64) {
+        if (count as u64) > max {
+            return Some(format!("use at most {max} {}", plural(max)));
+        }
+    }
+    None
 }
 
 /// The union variant whose discriminator literal matches the item's.
@@ -305,6 +324,32 @@ mod tests {
         assert_eq!(
             issues(schema, json!({})),
             vec![json!({ "path": ["summary"], "message": "required" })]
+        );
+    }
+
+    #[test]
+    fn list_limits_are_checked_on_save() {
+        let schema = json!({
+            "type": "object",
+            "properties": {
+                "faq": { "type": "array", "required": true, "minItems": 1, "maxItems": 2,
+                    "items": { "type": "string", "required": true } }
+            }
+        });
+        assert_eq!(
+            issues(schema.clone(), json!({ "faq": [] })),
+            vec![json!({ "path": ["faq"], "message": "add at least 1 item" })]
+        );
+        assert_eq!(
+            issues(schema.clone(), json!({ "faq": ["a", "b", "c"] })),
+            vec![json!({ "path": ["faq"], "message": "use at most 2 items" })]
+        );
+        assert_eq!(issues(schema, json!({ "faq": ["a"] })), Vec::<Value>::new());
+        let three = json!({ "type": "object", "properties": {
+            "faq": { "type": "array", "required": true, "minItems": 3, "items": { "type": "string" } } } });
+        assert_eq!(
+            issues(three, json!({ "faq": ["a"] })),
+            vec![json!({ "path": ["faq"], "message": "add at least 3 items" })]
         );
     }
 

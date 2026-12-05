@@ -186,7 +186,7 @@
     },
     "field": {
       "type": "object",
-      "description": "One editor field. Exactly one of type or component must be set: component references a reusable definition in the top-level components object (which must exist and must not be cyclic; the daemon checks both). Known types are string, text, rich-text (only on the field named body), number, boolean, date, literal, enum, select (shown as enum), array (with items), object and union (with nested fields), reference (with collection), image, block (with blocks), code, file, uuid, and unsupported. Unknown type names are preserved in the file and shown read-only in the entry form, so type is deliberately not an enum here. Extra properties (for example values for enum/select, items, collection, description, pattern, language, blocks) are stored and passed through, so they are allowed.",
+      "description": "One editor field. Exactly one of type or component must be set: component references a reusable definition in the top-level components object (which must exist and must not be cyclic; the daemon checks both). Known types are string, text, rich-text (only on the field named body), number, boolean, date, literal, enum, select (shown as enum), array (with items), object and union (with nested fields), reference (with collection), image, block (with blocks), code, file, uuid, and unsupported. Unknown type names are preserved in the file and shown read-only in the entry form, so type is deliberately not an enum here. Extra properties (for example values for enum/select, items, collection, description, pattern, language, blocks) are stored and passed through, so they are allowed. Pages CMS spellings are read too: list (a repeatable field, the same as type array with items) and options (the same as the flat values, multiple, collection and language).",
       "additionalProperties": true,
       "properties": {
         "name": {
@@ -229,6 +229,50 @@
         "collection": {
           "type": "string",
           "description": "For reference fields, the collection entry ids are picked from."
+        },
+        "list": {
+          "description": "Repeat this field: true, or { min, max, default, collapsible: { collapsed, summary } }. The value is stored as a list; the same as type array with this field as items.",
+          "oneOf": [
+            { "type": "boolean" },
+            {
+              "type": "object",
+              "properties": {
+                "min": { "type": "integer", "minimum": 0 },
+                "max": { "type": "integer", "minimum": 0 },
+                "default": { "type": "array", "items": {} },
+                "collapsible": { "$ref": "#/$defs/field/properties/collapsible" }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "min": { "type": "integer", "minimum": 0, "description": "For array fields, the fewest items an entry may save with." },
+        "max": { "type": "integer", "minimum": 0, "description": "For array fields, the most items an entry may save with." },
+        "collapsible": {
+          "description": "For array fields, show items as cards that open and close: true, or { collapsed, summary }. summary is shown on each card, with {index} (from 1) and {fields.name}.",
+          "oneOf": [
+            { "type": "boolean" },
+            {
+              "type": "object",
+              "properties": {
+                "collapsed": { "type": "boolean", "description": "Start each item closed." },
+                "summary": { "type": "string", "description": "Text on each card, e.g. {index}. {fields.title}." }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "multiple": { "type": "boolean", "description": "For select and reference fields, choose several values; the value is stored as a list." },
+        "options": {
+          "type": "object",
+          "description": "Pages CMS spelling of the type's settings: values and multiple (select), collection and multiple (reference), format (code). The same as the flat keys.",
+          "additionalProperties": true,
+          "properties": {
+            "values": { "type": "array", "items": {} },
+            "multiple": { "type": "boolean" },
+            "collection": { "type": "string" },
+            "format": { "type": "string" }
+          }
         },
         "items": {
           "description": "For array fields, the definition of each item (a nested field definition).",

@@ -38,3 +38,12 @@ it("lets a field required by default be empty, but not missing", () => {
   expect(fieldErrors(d, { summary: "" })).toEqual({});
   expect(fieldErrors(d, {})).toEqual({ summary: "required" });
 });
+
+it("checks a list's length against minItems and maxItems", () => {
+  const faq: FieldDescriptor = { type: "object", required: true, properties: {
+    faq: { type: "array", required: true, minItems: 1, maxItems: 2, items: { type: "string", required: true } },
+  } };
+  expect(fieldErrors(faq, { faq: [] })).toEqual({ faq: "add at least 1 item" });
+  expect(fieldErrors(faq, { faq: ["a", "b", "c"] })).toEqual({ faq: "use at most 2 items" });
+  expect(fieldErrors(faq, { faq: ["a"] })).toEqual({});
+});

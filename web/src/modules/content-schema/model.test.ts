@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   addChild,
+  arrayToList,
+  listOf,
+  listToArray,
+  optionsOf,
+  setRepeatable,
+  withList,
+  withOptions,
+  type FieldAuthoring,
   emptyCollection,
   emptyField,
   emptyFile,
@@ -88,4 +96,57 @@ it("reads and writes a pattern as a string or { regex, message }", () => {
   expect(patternValue("^x", "")).toBe("^x");
   expect(patternValue("^x", "Start with x")).toEqual({ regex: "^x", message: "Start with x" });
   expect(patternValue("", "")).toBeUndefined();
+});
+
+describe("lists: `list` and `type: array` + `items`", () => {
+  const faqList: FieldAuthoring = { name: "faq", label: "FAQ", type: "object", required: false, fields: [{ name: "q", type: "string" }],
+    list: { min: 1, max: 3, collapsible: { collapsed: true, summary: "{index}. {fields.q}" } } };
+  const faqArray: FieldAuthoring = { name: "faq", label: "FAQ", required: false, type: "array", min: 1, max: 3,
+    collapsible: { collapsed: true, summary: "{index}. {fields.q}" }, items: { type: "object", fields: [{ name: "q", type: "string" }] } };
+
+  it("converts each spelling into the other", () => {
+    expect(listToArray(faqList)).toEqual(faqArray);
+    expect(arrayToList(faqArray)).toEqual(faqList);
+    expect(listToArray({ name: "tags", type: "string", list: true })).toEqual({ name: "tags", type: "array", items: { type: "string" } });
+    expect(arrayToList({ name: "tags", type: "array", items: { type: "string" } })).toEqual({ name: "tags", type: "string", list: true });
+  });
+
+  it("reads the limits from either spelling", () => {
+    const expected = { min: 1, max: 3, collapsed: true, summary: "{index}. {fields.q}" };
+    expect(listOf(faqList)).toEqual(expected);
+    expect(listOf(faqArray)).toEqual(expected);
+    expect(listOf({ name: "tags", type: "string", list: true })).toEqual({});
+    expect(listOf({ name: "title", type: "string" })).toBeNull();
+  });
+
+  it("writes limits back in the field's own spelling", () => {
+    expect(withList(faqList, { max: 5 })).toMatchObject({ list: { max: 5 } });
+    expect(withList(faqArray, { max: 5 })).toMatchObject({ type: "array", max: 5 });
+    expect(withList(faqArray, { max: 5 }).min).toBeUndefined();
+    expect(withList({ name: "tags", type: "string", list: true }, {})).toMatchObject({ list: true });
+  });
+
+  it("makes a field repeatable in orso's spelling and back", () => {
+    const repeatable = setRepeatable({ name: "tags", type: "string", label: "Tags" }, true);
+    expect(repeatable).toEqual({ name: "tags", label: "Tags", type: "array", items: { type: "string" } });
+    expect(setRepeatable(repeatable, false)).toEqual({ name: "tags", label: "Tags", type: "string" });
+    expect(setRepeatable({ name: "tags", type: "string", list: { min: 1 } }, false)).toEqual({ name: "tags", type: "string" });
+  });
+});
+
+describe("options: `options.*` and the flat keys", () => {
+  it("reads values, multiple and collection from either spelling", () => {
+    expect(optionsOf({ name: "k", type: "select", options: { values: ["a"], multiple: true } })).toEqual({ values: ["a"], multiple: true });
+    expect(optionsOf({ name: "k", type: "select", values: ["a"], multiple: true })).toEqual({ values: ["a"], multiple: true });
+    expect(optionsOf({ name: "r", type: "reference", options: { collection: "people" } })).toEqual({ collection: "people" });
+  });
+
+  it("writes into `options` when the field uses it, else the flat keys", () => {
+    expect(withOptions({ name: "k", type: "select", options: { values: ["a"] } }, { multiple: true }))
+      .toEqual({ name: "k", type: "select", options: { values: ["a"], multiple: true } });
+    expect(withOptions({ name: "k", type: "select", values: ["a"] }, { multiple: true }))
+      .toEqual({ name: "k", type: "select", values: ["a"], multiple: true });
+    expect(withOptions({ name: "k", type: "select", values: ["a"], multiple: true }, { multiple: undefined }))
+      .toEqual({ name: "k", type: "select", values: ["a"] });
+  });
 });

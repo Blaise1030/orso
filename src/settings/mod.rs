@@ -725,6 +725,58 @@ fn node_extras(
     Ok(())
 }
 
+/// `list: true | {min, max, default, collapsible}`, `min`/`max`/`collapsible` on an array, and
+/// `options: {values, multiple, …}`: the shapes the editor reads (see `content::catalog`).
+fn list_and_options_ok(f: &Map<String, Value>) -> Result<(), String> {
+    let limits = match f.get("list") {
+        None | Some(Value::Bool(_)) => {
+            (f.get("type").and_then(Value::as_str) == Some("array")).then_some(f)
+        }
+        Some(Value::Object(list)) => Some(list),
+        Some(_) => return Err("list must be true, false or an object".into()),
+    };
+    if let Some(limits) = limits {
+        let count = |key: &str| match limits.get(key) {
+            None => Ok(None),
+            Some(v) => v
+                .as_u64()
+                .map(Some)
+                .ok_or_else(|| format!("{key} must be a whole number, 0 or more")),
+        };
+        if let (Some(min), Some(max)) = (count("min")?, count("max")?) {
+            if min > max {
+                return Err("min must not be more than max".into());
+            }
+        }
+        match limits.get("collapsible") {
+            None | Some(Value::Bool(_)) => {}
+            Some(Value::Object(c)) => {
+                if c.get("collapsed").is_some_and(|v| !v.is_boolean()) {
+                    return Err("collapsible.collapsed must be a boolean".into());
+                }
+                if c.get("summary").is_some_and(|v| !v.is_string()) {
+                    return Err("collapsible.summary must be a string".into());
+                }
+            }
+            Some(_) => return Err("collapsible must be a boolean or an object".into()),
+        }
+    }
+    let options = match f.get("options") {
+        None => None,
+        Some(Value::Object(options)) => Some(options),
+        Some(_) => return Err("options must be an object".into()),
+    };
+    for map in [Some(f), options].into_iter().flatten() {
+        if map.get("values").is_some_and(|v| !v.is_array()) {
+            return Err("values must be a list".into());
+        }
+        if map.get("multiple").is_some_and(|v| !v.is_boolean()) {
+            return Err("multiple must be a boolean".into());
+        }
+    }
+    Ok(())
+}
+
 fn validate_fields_array(
     owner: &str,
     fields: &Value,
@@ -751,6 +803,7 @@ fn validate_fields_array(
                 "{owner:?}: field {fname:?} needs a type or component"
             ));
         }
+        list_and_options_ok(f).map_err(|m| format!("{owner:?}: field {fname:?} {m}"))?;
         let ftype = f.get("type").and_then(Value::as_str).unwrap_or("");
         if ftype == "rich-text" && fname != "body" {
             return Err(format!(
@@ -1764,6 +1817,76 @@ mod tests {
         );
         let settings = load(tmp.path()).unwrap();
         assert!(settings.components.get("seo").is_some());
+    }
+
+    fn field_error(field: Value) -> Option<String> {
+        let raw = serde_json::json!({
+            "content": [{ "name": "posts", "path": "src/content/posts", "fields": [field] }]
+        });
+        let Value::Object(map) = raw else { panic!() };
+        let tmp = tempfile::tempdir().unwrap();
+        write_astro(tmp.path(), "astro.config.mjs");
+        validate(tmp.path(), &map)
+            .err()
+            .and_then(|e| e.get("content").cloned())
+    }
+
+    #[test]
+    fn content_accepts_list_and_options_spellings() {
+        let ok = [
+            serde_json::json!({ "name": "tags", "type": "string", "list": true }),
+            serde_json::json!({ "name": "faq", "type": "object", "fields": [],
+                "list": { "min": 1, "max": 3, "collapsible": { "collapsed": true, "summary": "{index}" } } }),
+            serde_json::json!({ "name": "faq", "type": "array", "min": 0, "max": 2, "collapsible": true,
+                "items": { "type": "string" } }),
+            serde_json::json!({ "name": "kind", "type": "select", "options": { "values": ["a"], "multiple": true } }),
+            serde_json::json!({ "name": "author", "type": "reference", "options": { "collection": "people" } }),
+        ];
+        for field in ok {
+            assert_eq!(field_error(field.clone()), None, "{field}");
+        }
+    }
+
+    #[test]
+    fn content_rejects_bad_list_and_options() {
+        let bad = [
+            (
+                serde_json::json!({ "name": "t", "type": "string", "list": "yes" }),
+                "list must be",
+            ),
+            (
+                serde_json::json!({ "name": "t", "type": "string", "list": { "min": -1 } }),
+                "min must be",
+            ),
+            (
+                serde_json::json!({ "name": "t", "type": "string", "list": { "min": 3, "max": 2 } }),
+                "min must not be more than max",
+            ),
+            (
+                serde_json::json!({ "name": "t", "type": "array", "max": "2" }),
+                "max must be",
+            ),
+            (
+                serde_json::json!({ "name": "t", "type": "string", "list": { "collapsible": "no" } }),
+                "collapsible must be",
+            ),
+            (
+                serde_json::json!({ "name": "t", "type": "select", "options": ["a"] }),
+                "options must be",
+            ),
+            (
+                serde_json::json!({ "name": "t", "type": "select", "options": { "values": "a" } }),
+                "values must be",
+            ),
+            (
+                serde_json::json!({ "name": "t", "type": "select", "options": { "multiple": "yes" } }),
+                "multiple must be",
+            ),
+        ];
+        for (field, expected) in bad {
+            let err = field_error(field.clone()).unwrap_or_default();
+            assert!(err.contains(expected), "{field}: {err}");
+        }
     }
 
     #[test]

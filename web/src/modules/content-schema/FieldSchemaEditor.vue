@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { emptyField, patternParts, patternValue, updateField, type FieldAuthoring } from "./model";
+import { emptyField, listOf, optionsOf, patternParts, patternValue, setRepeatable, updateField, withList, withOptions, type FieldAuthoring, type ListSettings } from "./model";
 
 const props = defineProps<{ fields: unknown[] }>();
 const emit = defineEmits<{ "update:fields": [unknown[]] }>();
@@ -38,13 +38,37 @@ function remove(index: number) {
   emit("update:fields", props.fields.filter((_, i) => i !== index));
 }
 
+function replace(index: number, next: FieldAuthoring) {
+  emit("update:fields", props.fields.map((f, i) => (i === index ? next : f)));
+}
+
 function valuesOf(field: FieldAuthoring): string {
-  return Array.isArray(field.values) ? field.values.map(String).join("\n") : "";
+  return (optionsOf(field).values ?? []).map(String).join("\n");
 }
 
 function setValues(index: number, raw: string) {
   const values = raw.split("\n").map(s => s.trim()).filter(Boolean);
-  patch(index, { values: values.length ? values : undefined });
+  replace(index, withOptions(asField(props.fields[index]), { values: values.length ? values : undefined }));
+}
+
+/** A field can repeat unless it already is a list of blocks or the body. */
+function canRepeat(field: FieldAuthoring): boolean {
+  return field.type !== "block" && field.type !== "rich-text" && !field.component;
+}
+
+function setListSetting(index: number, next: Partial<ListSettings>) {
+  const field = asField(props.fields[index]);
+  replace(index, withList(field, { ...(listOf(field) ?? {}), ...next }));
+}
+
+function count(raw: unknown): number | undefined {
+  const n = Number.parseInt(String(raw), 10);
+  return Number.isFinite(n) && n >= 0 ? n : undefined;
+}
+
+/** `type: array` fields edit their item field in place. */
+function itemOf(field: FieldAuthoring): FieldAuthoring {
+  return (field.items && typeof field.items === "object" ? field.items : { type: "string" }) as FieldAuthoring;
 }
 
 function blocksOf(field: FieldAuthoring): FieldAuthoring[] {
@@ -100,8 +124,33 @@ function setBlocks(index: number, blocks: FieldAuthoring[]) {
         <UTextarea :model-value="valuesOf(asField(raw))" :rows="3" @update:model-value="setValues(index, String($event))" />
       </UFormField>
       <UFormField v-if="asField(raw).type === 'reference'" label="Collection" size="sm">
-        <UInput :model-value="String(asField(raw).collection ?? '')" @update:model-value="patch(index, { collection: String($event) || undefined })" />
+        <UInput :model-value="optionsOf(asField(raw)).collection ?? ''" @update:model-value="replace(index, withOptions(asField(raw), { collection: String($event) || undefined }))" />
       </UFormField>
+      <label v-if="asField(raw).type === 'select' || asField(raw).type === 'reference'" class="flex items-center gap-1 text-sm">
+        <input type="checkbox" :checked="!!optionsOf(asField(raw)).multiple" data-testid="schema-field-multiple" @change="replace(index, withOptions(asField(raw), { multiple: ($event.target as HTMLInputElement).checked || undefined }))" /> Allow several values
+      </label>
+      <UFormField v-if="asField(raw).type === 'array'" label="Item type" size="sm">
+        <USelect
+          :model-value="itemOf(asField(raw)).type ?? 'string'"
+          :items="FIELD_TYPES.filter(t => t.value !== 'array' && t.value !== 'rich-text' && t.value !== 'block')"
+          class="w-full"
+          @update:model-value="(v: string) => patch(index, { items: { ...itemOf(asField(raw)), type: v } })"
+        />
+      </UFormField>
+      <div v-if="listOf(asField(raw))" class="grid gap-2 sm:grid-cols-2" data-testid="schema-field-list">
+        <UFormField label="Fewest items" size="sm">
+          <UInput type="number" min="0" :model-value="listOf(asField(raw))!.min ?? ''" @update:model-value="setListSetting(index, { min: count($event) })" />
+        </UFormField>
+        <UFormField label="Most items" size="sm">
+          <UInput type="number" min="0" :model-value="listOf(asField(raw))!.max ?? ''" @update:model-value="setListSetting(index, { max: count($event) })" />
+        </UFormField>
+        <UFormField label="Item summary" size="sm" description="Shown on each item card, e.g. {index}. {fields.title}">
+          <UInput :model-value="listOf(asField(raw))!.summary ?? ''" @update:model-value="setListSetting(index, { summary: String($event) || undefined })" />
+        </UFormField>
+        <label class="flex items-center gap-1 self-end text-sm">
+          <input type="checkbox" :checked="!!listOf(asField(raw))!.collapsed" @change="setListSetting(index, { collapsed: ($event.target as HTMLInputElement).checked || undefined })" /> Start items collapsed
+        </label>
+      </div>
       <UFormField v-if="asField(raw).type === 'code'" label="Language" size="sm">
         <UInput :model-value="String(asField(raw).language ?? '')" placeholder="ts" @update:model-value="patch(index, { language: String($event) || undefined })" />
       </UFormField>
@@ -109,10 +158,17 @@ function setBlocks(index: number, blocks: FieldAuthoring[]) {
         <label class="flex items-center gap-1"><input type="checkbox" :checked="asField(raw).required !== false" @change="patch(index, { required: ($event.target as HTMLInputElement).checked })" /> Required</label>
         <label class="flex items-center gap-1"><input type="checkbox" :checked="!!asField(raw).hidden" @change="patch(index, { hidden: ($event.target as HTMLInputElement).checked })" /> Hidden</label>
         <label class="flex items-center gap-1"><input type="checkbox" :checked="!!asField(raw).readonly" @change="patch(index, { readonly: ($event.target as HTMLInputElement).checked })" /> Readonly</label>
+        <label v-if="canRepeat(asField(raw)) || listOf(asField(raw))" class="flex items-center gap-1"><input type="checkbox" :checked="!!listOf(asField(raw))" data-testid="schema-field-repeatable" @change="replace(index, setRepeatable(asField(raw), ($event.target as HTMLInputElement).checked))" /> Repeatable</label>
       </div>
       <UButton type="button" color="neutral" variant="ghost" size="xs" label="Remove field" @click="remove(index)" />
       <FieldSchemaEditor
-        v-if="asField(raw).type === 'object'"
+        v-if="asField(raw).type === 'array' && itemOf(asField(raw)).type === 'object'"
+        class="ml-2 border-l border-default pl-3"
+        :fields="Array.isArray(itemOf(asField(raw)).fields) ? itemOf(asField(raw)).fields! : []"
+        @update:fields="patch(index, { items: { ...itemOf(asField(raw)), fields: $event as FieldAuthoring[] } })"
+      />
+      <FieldSchemaEditor
+        v-else-if="asField(raw).type === 'object'"
         class="ml-2 border-l border-default pl-3"
         :fields="Array.isArray(asField(raw).fields) ? asField(raw).fields! : []"
         @update:fields="patch(index, { fields: $event as FieldAuthoring[] })"
