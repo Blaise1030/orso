@@ -775,7 +775,10 @@ export interface FieldDescriptor {
   description?: string;
   pattern?: string;
   patternMessage?: string;
+  /** A `code` field's language (`css`, `javascript`); unknown names show as plain text. */
   language?: string;
+  /** A `string` edited in a multi-line box (`type: text` in orso.json). */
+  multiline?: boolean;
   readonly?: boolean;
   default?: unknown;
   values?: unknown[];

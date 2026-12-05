@@ -1,6 +1,6 @@
 # web module: files
 
-Project file tree, CodeMirror viewer/editor, language detection.
+Project file tree, CodeMirror viewer/editor (language detection is shared, in `@/lib/codeLanguage`).
 State lives in the colocated `store.ts` (Pinia) where present; components render store state and dispatch actions — no direct daemon calls (use `@/infrastructure`). Colocated `*.test.ts` files are the contract.
 
 ## Autonomous workflow
