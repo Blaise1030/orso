@@ -299,6 +299,9 @@ fn field_authoring_to_descriptor_inner(
     let mut desc = Map::new();
     desc.insert("type".into(), Value::String(mapped.into()));
     desc.insert("required".into(), Value::Bool(required));
+    if raw_type == "text" {
+        desc.insert("multiline".into(), Value::Bool(true));
+    }
     copy_field_meta(obj, &mut desc);
     if let Some(values) = obj.get("values") {
         desc.insert("values".into(), values.clone());
@@ -354,7 +357,13 @@ fn copy_field_meta(obj: &Map<String, Value>, desc: &mut Map<String, Value>) {
         }
         _ => {}
     }
-    if let Some(language) = obj.get("language").and_then(Value::as_str) {
+    // `language` is orso's key; `options.format` is the Pages CMS spelling of the same thing.
+    let language = obj.get("language").and_then(Value::as_str).or_else(|| {
+        obj.get("options")
+            .and_then(|o| o.get("format"))
+            .and_then(Value::as_str)
+    });
+    if let Some(language) = language {
         desc.insert("language".into(), Value::String(language.to_string()));
     }
     if obj.get("readonly").and_then(Value::as_bool) == Some(true) {

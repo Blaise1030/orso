@@ -47,7 +47,7 @@ export const fieldSchema: z.ZodType<OrsoField> = z.lazy(() =>
     items: fieldSchema.optional().meta(meta({ help: "Each item of the list.", description: "For array fields, the definition of each item (a nested field definition)." })),
     fields: z.array(fieldSchema).optional().meta(meta({ help: "Fields inside this one.", description: "Nested fields for object and union fields." })),
     properties: z.record(z.string(), fieldSchema).optional().meta(meta({ description: "Nested field definitions by name, in descriptor shape." })),
-    language: z.string().optional().meta(meta({ description: "Language hint for a code field.", examples: ["html"], options: ["html", "css", "javascript", "typescript", "json", "yaml", "markdown", "astro", "vue", "svelte", "shell"] })),
+    language: z.string().optional().meta(meta({ description: "Language a code field is highlighted in, such as css, javascript, typescript, json, yaml, html or markdown. Unknown names show as plain text. options.format (the Pages CMS spelling) is read the same way when language is not set.", examples: ["html"], options: ["html", "css", "javascript", "typescript", "json", "yaml", "markdown", "astro", "vue", "svelte", "shell"] })),
     blocks: z.array(z.looseObject({
       name: nonEmpty.meta(meta({ examples: ["hero"] })),
       label: z.string().optional().meta(meta({ examples: ["Hero"] })),

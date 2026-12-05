@@ -238,7 +238,7 @@
     },
     "field": {
       "type": "object",
-      "description": "One editor field. Exactly one of type or component must be set: component references a reusable definition in the top-level components object (which must exist and must not be cyclic; the daemon checks both). Known types are string, text, rich-text (only on the field named body), number, boolean, date, literal, enum, select (shown as enum), array (with items), object and union (with nested fields), reference (with collection), image, block (with blocks), code, file, uuid, and unsupported. Unknown type names are preserved in the file and shown read-only in the entry form, so type is deliberately not an enum here. Extra properties (for example values for enum/select, items, collection, description, pattern, language, blocks) are stored and passed through, so they are allowed.",
+      "description": "One editor field. Exactly one of type or component must be set: component references a reusable definition in the top-level components object (which must exist and must not be cyclic; the daemon checks both). Known types are string, text (a multi-line string), rich-text (only on the field named body), number, boolean, date, literal, enum, select (shown as enum), array (with items), object and union (with nested fields), reference (with collection), image, block (with blocks), code, file, uuid, and unsupported. Unknown type names are preserved in the file and shown read-only in the entry form, so type is deliberately not an enum here. Extra properties (for example values for enum/select, items, collection, description, pattern, language, blocks) are stored and passed through, so they are allowed.",
       "additionalProperties": true,
       "properties": {
         "name": {
@@ -284,7 +284,7 @@
         },
         "language": {
           "type": "string",
-          "description": "Language hint for a code field."
+          "description": "Language a code field is highlighted in, such as css, javascript, typescript, json, yaml, html or markdown. Unknown names show as plain text. options.format (the Pages CMS spelling) is read the same way when language is not set."
         },
         "blocks": {
           "type": "array",

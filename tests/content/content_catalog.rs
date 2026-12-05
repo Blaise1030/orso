@@ -913,3 +913,46 @@ async fn descriptor_missing_component_errors() {
     let err = list_collections(root).await.unwrap_err();
     assert_eq!(err.reason, Some("invalid_settings"));
 }
+
+/// Field descriptors for a `posts` collection whose `fields` are the given orso.json list.
+async fn post_fields(fields: Value) -> Value {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    let settings = json!({ "content": [{
+        "name": "posts", "path": "src/content/posts", "pattern": "*.md", "kind": "markdown",
+        "fields": fields
+    }] });
+    write(&root.join("orso.json"), &settings.to_string());
+    git_init(root);
+    list_collections(root).await.unwrap()[0].fields["properties"].clone()
+}
+
+#[tokio::test]
+async fn text_field_is_a_multiline_string() {
+    let props = post_fields(json!([
+        { "name": "summary", "type": "text" },
+        { "name": "title", "type": "string" }
+    ]))
+    .await;
+    assert_eq!(props["summary"]["type"], "string");
+    assert_eq!(props["summary"]["multiline"], true);
+    assert_eq!(props["title"].get("multiline"), None);
+}
+
+#[tokio::test]
+async fn code_field_language_from_language_or_options_format() {
+    let props = post_fields(json!([
+        { "name": "css", "type": "code", "language": "css" },
+        { "name": "script", "type": "code", "options": { "format": "javascript" } },
+        { "name": "both", "type": "code", "language": "html", "options": { "format": "css" } },
+        { "name": "plain", "type": "code" }
+    ]))
+    .await;
+    assert_eq!(props["css"]["type"], "code");
+    assert_eq!(props["css"]["language"], "css");
+    assert_eq!(props["script"]["language"], "javascript");
+    // The flat orso key wins over the Pages CMS spelling when both are set.
+    assert_eq!(props["both"]["language"], "html");
+    assert_eq!(props["plain"].get("language"), None);
+}

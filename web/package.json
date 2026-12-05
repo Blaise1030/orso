@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@ai-sdk/vue": "4.0.143",
+    "@codemirror/commands": "^6.11.1",
     "@codemirror/lang-css": "^6.3.1",
     "@codemirror/lang-html": "^6.4.12",
     "@codemirror/lang-javascript": "^6.2.5",
@@ -30,6 +31,7 @@
     "@fontsource-variable/geist-mono": "^5.3.0",
     "@iconify-json/hugeicons": "^1.2.36",
     "@internationalized/date": "^3.12.4",
+    "@lezer/highlight": "^1.2.5",
     "@nuxt/ui": "4.12.0",
     "@orso/utils": "workspace:*",
     "@pierre/diffs": "^1.5.2",
