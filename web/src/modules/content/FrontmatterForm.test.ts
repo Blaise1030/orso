@@ -210,6 +210,20 @@ describe("lists and options", () => {
     w.unmount();
   });
 
+  it("keeps focus in its own form when forms side by side share test ids", async () => {
+    const mountOne = () => {
+      const w = mount(FrontmatterForm, { attachTo: document.body, props: { descriptor: faqList, modelValue: { faq: [{ question: "A" }, { question: "B" }] }, errors: {}, "onUpdate:modelValue": (v: unknown) => w.setProps({ modelValue: v }) } });
+      return w;
+    };
+    const first = mountOne();
+    const second = mountOne();
+    await second.get('[data-testid="field-faq-handle-1"]').trigger("keydown", { key: "ArrowUp", altKey: true });
+    await nextTick();
+    expect(document.activeElement).toBe(second.get('[data-testid="field-faq-handle-0"]').element);
+    expect(last(first).faq).toEqual([{ question: "A" }, { question: "B" }]);
+    first.unmount(); second.unmount();
+  });
+
   it("a multiple select stores a list, and none left unsets an optional one", async () => {
     const w = renderList({ faq: [{ question: "Q" }] });
     const select = w.findAllComponents(USelect).find(c => c.find('[data-testid="field-tags"]').exists()) as unknown as AnyWrapper;

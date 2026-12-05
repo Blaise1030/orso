@@ -1077,7 +1077,13 @@ fn validate_fields_array(
             .get("items")
             .filter(|i| i.get("type").is_some() || i.get("component").is_some())
         {
-            validate_fields_array(owner, &Value::Array(vec![items.clone()]), components, stack)?;
+            // Named after its list, so a problem names the field the author wrote.
+            let mut items = items.clone();
+            if let (Some(item), false) = (items.as_object_mut(), fname.is_empty()) {
+                item.entry("name")
+                    .or_insert_with(|| Value::String(fname.to_string()));
+            }
+            validate_fields_array(owner, &Value::Array(vec![items]), components, stack)?;
         }
         if let Some(blocks) = f.get("blocks").and_then(Value::as_array) {
             for block in blocks {
@@ -2178,6 +2184,12 @@ mod tests {
         .unwrap_err();
         let message = errors.get("content").unwrap();
         assert!(message.contains("\"slug\" pattern"), "{message}");
+        // An item with no name of its own is named after its list.
+        let errors = validate_content(json!([{ "name": "posts", "path": "src/content/posts",
+            "fields": [{ "name": "tags", "type": "array", "items": { "type": "string", "pattern": "(?!x)" } }] }]))
+        .unwrap_err();
+        let message = errors.get("content").unwrap();
+        assert!(message.contains("\"tags\" pattern"), "{message}");
         validate_content(json!([{ "name": "posts", "path": "src/content/posts",
             "fields": [{ "name": "tags", "type": "array", "items": { "type": "string" } }] }]))
         .unwrap();

@@ -196,8 +196,9 @@ function onHandleKey(event: KeyboardEvent, index: number) {
   if (to < 0 || to >= listValue.value.length) return;
   move(index, to);
   // Items are keyed by position, so keep focus on the moved item's handle at its new place.
-  const doc = (event.currentTarget as HTMLElement | null)?.ownerDocument;
-  void nextTick(() => doc?.querySelector<HTMLElement>(`[data-testid="${id.value}-handle-${to}"]`)?.focus());
+  // Look only in this list: forms side by side (items of a list file) share test ids.
+  const list = (event.currentTarget as HTMLElement | null)?.closest(`[data-testid="${id.value}-item"]`)?.parentElement;
+  void nextTick(() => list?.querySelectorAll(`:scope > [data-testid="${id.value}-item"]`)[to]?.querySelector<HTMLElement>(`[data-testid="${id.value}-handle-${to}"]`)?.focus());
 }
 function empty(d: FieldDescriptor | undefined): unknown {
   if (!d) return "";

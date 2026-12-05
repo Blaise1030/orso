@@ -206,6 +206,8 @@ const sideTabs = computed<TabsItem[]>(() => [
   { label: "History", icon: "i-hugeicons-clock-04", value: "history", slot: "history" },
 ]);
 const entryKey = computed(() => (store.entry ? `${store.entry.collection}/${store.entry.id}` : null));
+/** One entry form per entry (a new one per collection, kept while its slug is typed), so open cards don't carry over. */
+const formKey = computed(() => (store.creating ? `new:${store.entry?.collection ?? ""}` : (entryKey.value ?? "")));
 /** The URL slug is the entry's file name; saving a new one renames the document. */
 const slugDraft = ref("");
 const slugDirty = computed(() => !!store.entry && slugDraft.value.trim() !== store.entry.id);
@@ -605,7 +607,7 @@ function askAI(text: string) {
                     </div>
                   </UFormField>
                   <p v-else-if="showGeneratedName" class="text-muted mb-2 text-xs" data-testid="content-filename">{{ store.entry?.id }}</p>
-                  <FrontmatterForm :key="store.entry?.path" :descriptor="store.descriptor" :model-value="store.draftFields" :errors="store.fieldErrors" @update:model-value="store.draftFields = $event as Record<string, unknown>" />
+                  <FrontmatterForm :key="formKey" :descriptor="store.descriptor" :model-value="store.draftFields" :errors="store.fieldErrors" @update:model-value="store.draftFields = $event as Record<string, unknown>" />
                 </div>
               </template>
               <template #history>
@@ -631,7 +633,7 @@ function askAI(text: string) {
             </div>
             <UButton type="button" size="sm" color="neutral" variant="outline" label="Add entry" data-testid="content-list-add" @click="store.addItem()" />
           </div>
-          <FrontmatterForm v-else :key="store.entry?.path" data-testid="content-fields" :descriptor="store.descriptor" :model-value="store.draftFields" :errors="store.fieldErrors" @update:model-value="store.draftFields = $event as Record<string, unknown>" />
+          <FrontmatterForm v-else :key="formKey" data-testid="content-fields" :descriptor="store.descriptor" :model-value="store.draftFields" :errors="store.fieldErrors" @update:model-value="store.draftFields = $event as Record<string, unknown>" />
           </div>
           </div>
           </div>
