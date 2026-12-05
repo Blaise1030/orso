@@ -70,6 +70,60 @@ it("sidebar is one flat list in the order the catalog gives", async () => {
  expect(w.find('[data-testid="content-nav-group"]').exists()).toBe(false);
  w.unmount();
 });
+function groupedSetup() {
+ const col = (name: string, label: string) => ({ name, label, kind: "markdown", editable: true, reason: null });
+ const collections = [col("guides", "Guides"), col("endpoints", "Endpoints"), col("posts", "Posts")];
+ return setup({
+  listContentCatalog: async () => ({
+   collections,
+   nav: [
+    { name: "docs", label: "Docs", type: "group", children: [
+     { name: "guides", label: "Guides", type: "collection" },
+     { name: "api", label: "API", type: "group", children: [{ name: "endpoints", label: "Endpoints", type: "collection" }] },
+     { name: "gone", type: "collection" },
+    ] },
+    { name: "empty", label: "Empty", type: "group", children: [{ name: "missing", type: "collection" }] },
+    { name: "posts", label: "Posts", type: "collection" },
+   ],
+  }),
+  listContentCollections: async () => collections,
+  listContentEntries: async () => [],
+ }, "/p/p/content/posts");
+}
+const names = (w: VueWrapper) => w.findAll("[data-collection-name]").map(c => c.attributes("data-collection-name"));
+it("groups show as headings with their collections under them", async () => {
+ const w = await groupedSetup(); await flushPromises();
+ const docs = w.get('[data-group-name="docs"]');
+ expect(docs.attributes("data-testid")).toBe("content-nav-group");
+ expect(docs.text()).toContain("Docs");
+ expect(docs.attributes("aria-expanded")).toBe("true");
+ expect(w.get('[data-group-name="api"]').text()).toContain("API");
+ // Entries the catalog does not list are left out, and a group left with nothing is dropped.
+ expect(names(w)).toEqual(["guides", "endpoints", "posts"]);
+ expect(w.find('[data-group-name="empty"]').exists()).toBe(false);
+ await w.get('[data-collection-name="endpoints"]').trigger("click"); await flushPromises();
+ expect(w.vm.$route.path).toBe("/p/p/content/endpoints");
+ w.unmount();
+});
+it("a group heading collapses and expands its collections", async () => {
+ const w = await groupedSetup(); await flushPromises();
+ await w.get('[data-group-name="docs"]').trigger("click");
+ expect(w.get('[data-group-name="docs"]').attributes("aria-expanded")).toBe("false");
+ expect(names(w)).toEqual(["posts"]);
+ await w.get('[data-group-name="docs"]').trigger("click");
+ expect(w.get('[data-group-name="docs"]').attributes("aria-expanded")).toBe("true");
+ expect(names(w)).toEqual(["guides", "endpoints", "posts"]);
+ w.unmount();
+});
+it("the filter keeps a group for a matching collection, and a matching group whole", async () => {
+ const w = await groupedSetup(); await flushPromises();
+ await w.get('[data-testid="content-collection-filter"]').setValue("endpoints");
+ expect(names(w)).toEqual(["endpoints"]);
+ expect(w.find('[data-group-name="docs"]').exists()).toBe(true);
+ await w.get('[data-testid="content-collection-filter"]').setValue("docs");
+ expect(names(w)).toEqual(["guides", "endpoints"]);
+ w.unmount();
+});
 it("clicking file leaf opens entry", async () => {
  const about = { collection: "about", id: "about", path: "src/data/about.json", kind: "json", source: "{}", fields: { title: "About" }, branch: "main", hash: "h1" };
  const blogCol = { name: "blog", kind: "markdown", editable: true, reason: null };

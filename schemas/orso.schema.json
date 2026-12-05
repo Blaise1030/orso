@@ -40,7 +40,7 @@
     },
     "content": {
       "type": "array",
-      "description": "CMS content: one flat list of collections and single files (groups are not supported). When this is a non-empty array the daemon builds its content catalog from the settings file alone and ignores the Astro manifest (.astro/orso-content.json); when omitted or empty, the manifest path is used unchanged.",
+      "description": "CMS content: collections, single files, and groups that nest them under a sidebar heading. When this is a non-empty array the daemon builds its content catalog from the settings file alone and ignores the Astro manifest (.astro/orso-content.json); when omitted or empty, the manifest path is used unchanged.",
       "items": { "$ref": "#/$defs/contentNode" }
     },
     "components": {
@@ -56,14 +56,14 @@
   "$defs": {
     "contentNode": {
       "type": "object",
-      "description": "One entry in content: a collection (the default when type is omitted) or a single file.",
+      "description": "One entry in content: a collection (the default when type is omitted), a single file, or a group: a heading in the Content sidebar that nests other entries under items (or content) and has no path or fields.",
       "additionalProperties": true,
-      "required": ["name", "path"],
+      "required": ["name"],
       "properties": {
         "name": {
           "type": "string",
           "minLength": 1,
-          "description": "Stable id for the node (API and routes). Must be unique across the whole flattened tree; the daemon rejects duplicates."
+          "description": "Stable id for the node (API and routes). Must be unique across the whole tree, groups included; the daemon rejects duplicates."
         },
         "label": {
           "type": "string",
@@ -71,14 +71,14 @@
         },
         "type": {
           "type": "string",
-          "enum": ["collection", "file"],
+          "enum": ["collection", "file", "group"],
           "default": "collection",
-          "description": "collection: many files under path matching pattern. file: the single file at path, edited as a singleton."
+          "description": "collection: many files under path matching pattern. file: the single file at path, edited as a singleton. group: a heading in the Content sidebar that nests other entries under items (or content); it has no path or fields."
         },
         "path": {
           "type": "string",
           "minLength": 1,
-          "description": "Directory (collection) or file (file) under the root folder. Required."
+          "description": "Directory (collection) or file (file) under the root folder. Required for collection and file entries; a group must not have one."
         },
         "pattern": {
           "type": "string",
@@ -142,9 +142,35 @@
           "description": "Editor field schema for entries in this node. A field named body with type rich-text (or string) is the markdown/mdx body and is kept out of frontmatter.",
           "items": { "$ref": "#/$defs/field" }
         },
-        "view": { "$ref": "#/$defs/contentView" }
+        "view": { "$ref": "#/$defs/contentView" },
+        "items": {
+          "type": "array",
+          "description": "Entries nested under a group (type group): collections, files or other groups. Pages CMS calls this list items; orso also reads content.",
+          "items": { "$ref": "#/$defs/contentNode" }
+        },
+        "content": {
+          "type": "array",
+          "description": "orso's older name for a group's items. A group lists its entries under items or content, not both.",
+          "items": { "$ref": "#/$defs/contentNode" }
+        }
       },
-      "not": { "required": ["content"] }
+      "if": {
+        "properties": { "type": { "const": "group" } },
+        "required": ["type"]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            { "required": ["path"] },
+            { "required": ["fields"] },
+            { "required": ["items", "content"] }
+          ]
+        }
+      },
+      "else": {
+        "required": ["path"],
+        "not": { "anyOf": [{ "required": ["items"] }, { "required": ["content"] }] }
+      }
     },
     "contentView": {
       "type": "object",

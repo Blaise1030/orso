@@ -32,9 +32,37 @@ describe("orso.json schema", () => {
     expect(at(["content", 1, "fields", 0, "component"])).toEqual(['unknown component "missing"']);
     expect(at(["content", 1, "fields", 1, "type"])).toEqual(["rich-text is only allowed on the field named body"]);
     expect(at(["content", 1, "fields", 2])).toEqual(["needs a type or a component"]);
-    expect(at(["content", 2, "type"])).toEqual(['use "collection" or "file" (groups are not supported)']);
-    expect(at(["content", 2, "content"])).toEqual(["groups are not supported: list these entries directly under content"]);
+    expect(at(["content", 2, "path"])).toEqual(["a group must not have a path"]);
     expect(at(["components", "a"])).toContain('component "a" refers back to itself');
+  });
+
+  it("accepts groups nesting entries under items or content", () => {
+    expect(schemaProblems({
+      content: [
+        { name: "docs", label: "Docs", type: "group", items: [
+          { name: "guides", path: "src/content/guides" },
+          { name: "api", type: "group", content: [{ name: "endpoints", path: "src/content/endpoints" }] },
+        ] },
+        { name: "posts", path: "src/content/posts" },
+      ],
+    })).toEqual([]);
+  });
+
+  it("checks entries inside groups, and names across the whole tree", () => {
+    const problems = schemaProblems({
+      content: [
+        { name: "posts", path: "a" },
+        { name: "docs", type: "group", items: [{ name: "posts", path: "b" }, { name: "guides" }] },
+        { name: "help", type: "group", fields: [], items: [], content: [] },
+        { name: "blog", path: "c", items: [] },
+      ],
+    });
+    const at = (path: (string | number)[]) => problems.filter(p => JSON.stringify(p.path) === JSON.stringify(path)).map(p => p.message);
+    expect(at(["content", 1, "items", 0, "name"])).toEqual(['duplicate content name "posts"']);
+    expect(at(["content", 1, "items", 1])).toEqual(["a collection needs a path"]);
+    expect(at(["content", 2, "fields"])).toEqual(["a group must not have fields"]);
+    expect(at(["content", 2, "content"])).toEqual(["list the group's entries under items or content, not both"]);
+    expect(at(["content", 3, "items"])).toEqual(["only a group can nest entries: set type to group"]);
   });
 
   it("must be an object", () => {

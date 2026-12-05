@@ -729,11 +729,13 @@ export interface GithubRepo {
   pushedAt: string | null;
 }
 
-/** One sidebar entry. The sidebar is one flat list: settings files have no groups. */
+/** One sidebar entry: a collection, a single file, or a group heading nesting other entries. */
 export interface ContentNavNode {
   name: string;
   label?: string;
-  type: "collection" | "file";
+  type: "collection" | "file" | "group";
+  /** A group's entries, in the order the settings file gives. */
+  children?: ContentNavNode[];
 }
 
 export interface ContentCollection {
@@ -858,6 +860,8 @@ export interface ContentNode {
   view?: ContentView;
   /** Site-relative Open preview template, e.g. `/help/{slug}/`. */
   preview?: string;
+  /** A group's entries, as Pages CMS spells it; `content` is orso's older name for the same list. */
+  items?: ContentNode[];
   content?: ContentNode[];
   filename?: string | { template: string; field?: boolean | "create" };
   exclude?: string[];
