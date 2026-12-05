@@ -9,7 +9,7 @@ vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 
 import PluginsPanel from "./PluginsPanel.vue";
 import { queryPlugin } from "@/test/queryClient";
-import { entry } from "./fixtures";
+import { entry, uiGlobal } from "./fixtures";
 
 let mounted: VueWrapper | null = null;
 afterEach(() => {
@@ -34,7 +34,7 @@ async function setup(
   h.daemon = createFakeDaemon(fns);
   mounted = mount(PluginsPanel, {
     props: { projectId: "site" },
-    global: { plugins: [queryPlugin().plugin] },
+    global: uiGlobal([queryPlugin().plugin]),
     attachTo: document.body,
   });
   await flushPromises();

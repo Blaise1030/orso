@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DOMWrapper, flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import ConnectDialog from "./ConnectDialog.vue";
-import { entry } from "./fixtures";
+import { entry, uiGlobal } from "./fixtures";
 import type { PluginCatalogEntry } from "@/core/types";
 
 let mounted: VueWrapper | null = null;
@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 async function open(e: PluginCatalogEntry, extra: Record<string, unknown> = {}) {
-  mounted = mount(ConnectDialog, { props: { entry: e, open: true, ...extra }, attachTo: document.body });
+  mounted = mount(ConnectDialog, { props: { entry: e, open: true, ...extra }, global: uiGlobal(), attachTo: document.body });
   await flushPromises();
   return { w: mounted, body: new DOMWrapper(document.body) };
 }

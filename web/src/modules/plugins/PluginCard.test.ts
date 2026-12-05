@@ -2,10 +2,10 @@
 import { describe, expect, it } from "vitest";
 import { mount } from "@vue/test-utils";
 import PluginCard from "./PluginCard.vue";
-import { entry } from "./fixtures";
+import { entry, uiGlobal } from "./fixtures";
 
 const card = (e = entry(), state: "available" | "installed" | "folder-only" = "available") =>
-  mount(PluginCard, { props: { entry: e, state } });
+  mount(PluginCard, { props: { entry: e, state }, global: uiGlobal() });
 
 describe("PluginCard", () => {
   it("shows the Partner badge and disclosure when there is a referral_url", () => {
@@ -14,7 +14,7 @@ describe("PluginCard", () => {
     expect(w.text()).toContain("orso earns a referral fee.");
     expect(w.text()).toContain("Resend");
     expect(w.text()).toContain("Send email from your site.");
-    expect(w.find("img").attributes("src")).toBe("https://example.com/resend.svg");
+    expect(w.find("img").attributes("src")).toBe(entry().logo);
   });
 
   it("shows neither for a featured-only entry (partner null)", () => {
