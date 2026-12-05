@@ -615,7 +615,8 @@ mod tests {
             "h7",
             json!([
                 { "note": "Hero is cut off", "path": "/pricing", "side": "change", "viewport": "mobile 390px",
-                  "imageBase64": png, "mime": "image/png" },
+                  "imageBase64": png, "mime": "image/png",
+                  "area": { "x": 12.2, "y": 1800, "width": 300, "height": 120.6 } },
                 { "note": "Old copy", "path": "/", "side": "live", "viewport": "desktop" }
             ]),
         );
@@ -641,6 +642,11 @@ mod tests {
         );
         assert!(body.contains("### 2. Old copy"), "{body}");
         assert_eq!(body.matches("![screenshot]").count(), 1, "{body}");
+        // The first item's area rides along as a hidden pin; the second had none.
+        assert_eq!(body.matches("<!-- orso:pin ").count(), 1, "{body}");
+        for field in [r#""x":12"#, r#""y":1800"#, r#""w":300"#, r#""h":121"#] {
+            assert!(body.contains(field), "{field} in {body}");
+        }
     }
 
     #[tokio::test]

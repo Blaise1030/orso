@@ -14,7 +14,9 @@ export type BridgeMessage =
   | { type: typeof BRIDGE_TYPE; op: "fix"; text: string }
   | { type: typeof BRIDGE_TYPE; op: "snapshot"; url: string; html: string }
   | { type: typeof BRIDGE_TYPE; op: "error"; error: PageError }
-  | { type: typeof BRIDGE_TYPE; op: "error-cleared" };
+  | { type: typeof BRIDGE_TYPE; op: "error-cleared" }
+  /** Full-page mode (the canvas): the page's whole height in CSS px. */
+  | { type: typeof BRIDGE_TYPE; op: "size"; height: number };
 
 const isString = (value: unknown): value is string => typeof value === "string";
 const optionalString = (value: unknown) => value === undefined || isString(value);
@@ -30,6 +32,9 @@ export function isBridgeMessage(data: unknown): data is BridgeMessage {
   if (message.type !== BRIDGE_TYPE) return false;
   if (message.op === "cancel" || message.op === "error-cleared") return true;
   if (message.op === "ready") return typeof message.version === "number";
+  if (message.op === "size") {
+    return typeof message.height === "number" && Number.isFinite(message.height) && message.height > 0;
+  }
   // The page's own address; only its path survives `framePath`, so no origin is trusted.
   if (message.op === "path") return isString(message.url) && /^https?:\/\//i.test(message.url);
   // Cross-origin page HTML for Page details (parent runs readPageMeta / auditPage).

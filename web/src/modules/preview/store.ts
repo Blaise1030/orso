@@ -15,6 +15,8 @@ export const usePreviewStore = defineStore("preview", () => {
   const outbox = useAgentOutboxStore();
 
   const device = ref<Device>("desktop");
+  /** Canvas mode: every device side by side on a pan/zoom board, instead of one frame. */
+  const canvas = useLocalStorage("orso.preview.canvas", false);
   /** Force right-to-left layout in the preview. */
   const rtl = ref(false);
   /** Preview in dark mode (`prefers-color-scheme: dark` and a `dark` class on `<html>`). */
@@ -51,6 +53,13 @@ export const usePreviewStore = defineStore("preview", () => {
 
   function setDevice(next: Device) {
     device.value = next;
+    canvas.value = false;
+  }
+
+  function setCanvas(on: boolean) {
+    canvas.value = on;
+    // The picker restarts on whichever frame the board hands the bridge.
+    picking.value = false;
   }
 
   function toggleRtl() {
@@ -137,6 +146,8 @@ export const usePreviewStore = defineStore("preview", () => {
 
   return {
     device,
+    canvas,
+    setCanvas,
     rtl,
     dark,
     reloadNonce,

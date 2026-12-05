@@ -114,7 +114,7 @@ watch(
           <div class="bg-shell flex h-full min-h-0 w-full flex-col overflow-hidden">
             <header
               v-if="!hideTopBar || hasRail"
-              :class="['bg-shell flex h-12 shrink-0 items-center gap-3 py-1.5', topBarPadding]"
+              :class="['bg-sidebar flex h-12 shrink-0 items-center gap-3 py-1.5', topBarPadding]"
               :data-tauri-drag-region="macDesktop ? 'deep' : undefined"
               data-testid="top-bar"
             >
@@ -160,7 +160,7 @@ watch(
           />
         </template>
         <template #chat-panel>
-          <div class="bg-shell h-full min-h-0 w-full overflow-hidden">
+          <div class="bg-background h-full min-h-0 w-full overflow-hidden">
             <slot name="chat" />
           </div>
         </template>

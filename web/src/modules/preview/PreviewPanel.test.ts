@@ -400,6 +400,28 @@ describe("PreviewPanel", () => {
     w.unmount();
   });
 
+  it("swaps the single frame for the device canvas, and back when a device is picked", async () => {
+    const w = await mountPanel();
+    const store = usePreviewStore();
+    store.setPicking(true);
+    store.setCanvas(true);
+    await flushPromises();
+    expect(w.find("[data-testid='preview-board']").exists()).toBe(true);
+    expect(w.find("[data-testid='preview-frame']").exists()).toBe(false);
+    // Switching modes stops picking; the picker stays available and drives the board's frame.
+    expect(store.picking).toBe(false);
+    expect(w.get("[data-testid='element-picker']").attributes("disabled")).toBeUndefined();
+    expect(w.get("[data-testid='viewport-size']").attributes("aria-label")).toBe("Viewport: Canvas");
+    // The choice survives a reload of the app.
+    expect(localStorage.getItem("orso.preview.canvas")).toBe("true");
+
+    store.setDevice("mobile");
+    await flushPromises();
+    expect(w.find("[data-testid='preview-board']").exists()).toBe(false);
+    expect(frameEl(w).style.width).toBe("390px");
+    w.unmount();
+  });
+
   it("outlines a device-sized preview so its edge is visible", async () => {
     const w = await mountPanel();
     const store = usePreviewStore();
