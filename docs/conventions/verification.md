@@ -16,9 +16,10 @@ Run these before opening a PR. A PR isn't ready until every **Must pass** comman
 | Web tests | `pnpm -C web test` | yes |
 | Starter template tests | `npm --prefix templates/astro-starter test` | yes |
 | Astro package tests | `npm --prefix packages/astro test` | yes |
+| Plugins API Worker tests | `npm --prefix services/plugins-api test` | yes |
 | E2E (Playwright) | `just e2e` | no |
 
 - Run a subset for a small change: `cargo test --test <name>`, or `pnpm -C web test -- <file>.test.ts`.
 - After structural changes: `cargo test --test architecture` and `pnpm -C web test src/architecture.test.ts`.
 - Known flaky: `snapshot_build::tests::build_removes_worktree_after_timeout` can fail under full-suite load; rerun it alone (`cargo test build_removes_worktree_after_timeout`) before treating it as a failure.
-- Needs before running: `pnpm -C web install --frozen-lockfile`, `npm --prefix packages/astro ci` and `npm --prefix templates/astro-starter ci` (`just test` does these).
+- Needs before running: `pnpm -C web install --frozen-lockfile`, `npm --prefix packages/astro ci`, `npm --prefix templates/astro-starter ci` and `npm --prefix services/plugins-api ci` (`just test` does these).

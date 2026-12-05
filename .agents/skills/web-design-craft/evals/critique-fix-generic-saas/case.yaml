@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: critique-fix-generic-saas
+expected_outcome: |
+  A written critique that names the specific AI-slop tells in the input page, then a fixed version of the page that removes them while keeping the product facts, rendered and checked, with a fresh-eyes review of the fixed result.
+context:
+  scaffold_script: place-files.sh

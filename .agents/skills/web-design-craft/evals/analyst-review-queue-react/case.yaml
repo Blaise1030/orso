@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: analyst-review-queue-react
+expected_outcome: |
+  An Operate-mode React review queue that opens directly in a browser, with filtering, days-in-stage, and a detail view, following React best practices and modern platform primitives (dialog or popover where fitting), dense but readable, accessible by keyboard, rendered and checked, with plan and result goldfish reviews.

@@ -24,7 +24,7 @@ watch(
 </script>
 
 <template>
-  <div ref="viewport" class="bg-background flex min-h-0 flex-1 justify-center overflow-auto">
+  <div ref="viewport" class="bg-default flex min-h-0 flex-1 justify-center overflow-auto">
     <slot v-if="!src" />
     <!-- Sized to the scaled frame, so the pane centres and clips what is actually shown. -->
     <div

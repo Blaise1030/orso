@@ -74,7 +74,7 @@ watch(
 
 <template>
   <section
-    class="border-default bg-background flex h-[70cqh] min-h-0 w-full shrink-0 flex-col overflow-hidden border-t @3xl:sticky @3xl:top-0 @3xl:h-[100cqh] @3xl:w-1/2 @3xl:self-start @3xl:border-t-0 @3xl:border-l"
+    class="border-default bg-default flex h-[70cqh] min-h-0 w-full shrink-0 flex-col overflow-hidden border-t @3xl:sticky @3xl:top-0 @3xl:h-[100cqh] @3xl:w-1/2 @3xl:self-start @3xl:border-t-0 @3xl:border-l"
     data-testid="content-preview"
   >
     <div class="border-default flex h-9 shrink-0 items-center gap-1 border-b px-2">

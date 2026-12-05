@@ -26,6 +26,7 @@ pub mod github;
 pub mod http;
 pub mod infrastructure;
 pub mod interfaces;
+pub mod plugins;
 pub mod preview;
 // The dev server, snapshot builds and the watcher live with the preview module; these paths
 // stay for the tests and other callers.

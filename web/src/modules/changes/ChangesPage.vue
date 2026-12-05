@@ -33,7 +33,7 @@ async function reveal(path: string) {
 </script>
 
 <template>
-  <div class="bg-sidebar flex h-full min-h-0 flex-col" data-testid="changes-page">
+  <div class="bg-default flex h-full min-h-0 flex-col" data-testid="changes-page">
     <header class="flex h-10 shrink-0 items-center gap-2 px-3 text-xs">
       <span class="text-highlighted font-medium" data-testid="changes-summary">
         {{ diff.files.length }} {{ diff.files.length === 1 ? "file" : "files" }} changed from the live site
@@ -67,7 +67,7 @@ async function reveal(path: string) {
     />
     <div v-else class="relative flex min-h-0 flex-1">
     <!-- Content fades in under the header instead of a hard border. -->
-    <div class="from-sidebar pointer-events-none absolute inset-x-0 top-0 z-10 h-6 bg-gradient-to-b to-transparent" aria-hidden="true" data-testid="changes-top-fade" />
+    <div class="from-(--ui-bg) pointer-events-none absolute inset-x-0 top-0 z-10 h-6 bg-gradient-to-b to-transparent" aria-hidden="true" data-testid="changes-top-fade" />
     <USplitter
       :items="SPLIT"
       auto-save-id="changes-sidebar"

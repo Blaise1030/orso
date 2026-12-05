@@ -1,0 +1,51 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ledgerly</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; transition: all .3s ease; }
+  body { font-family: Inter, sans-serif; background: #0b0b1a; color: #c9c9e0; }
+  nav { display: flex; justify-content: space-between; padding: 24px 48px; }
+  nav a { color: #9a9ac0; margin-left: 24px; text-decoration: none; font-size: 14px; }
+  .hero { text-align: center; padding: 120px 24px; background: radial-gradient(circle at 50% 0%, #6d28d9 0%, transparent 60%); }
+  .eyebrow { display: inline-block; text-transform: uppercase; letter-spacing: .2em; font-size: 11px; padding: 6px 14px; border-radius: 999px; background: rgba(139,92,246,.15); color: #a78bfa; margin-bottom: 24px; }
+  h1 { font-size: 72px; font-weight: 800; letter-spacing: -0.06em; background: linear-gradient(90deg, #a78bfa, #60a5fa); -webkit-background-clip: text; color: transparent; }
+  .hero p { max-width: 900px; margin: 24px auto; font-size: 20px; color: #8888aa; }
+  .btn { display: inline-block; padding: 16px 32px; border-radius: 12px; background: linear-gradient(90deg, #7c3aed, #2563eb); color: white; text-decoration: none; box-shadow: 0 0 40px rgba(124,58,237,.6); }
+  .stats { display: flex; justify-content: center; gap: 64px; padding: 64px 24px; }
+  .stat b { display: block; font-size: 56px; color: white; }
+  .stat span { font-size: 12px; color: #6b6b8a; text-transform: uppercase; }
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; padding: 64px 48px; }
+  .card { background: rgba(255,255,255,.04); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,.08); border-left: 4px solid #8b5cf6; border-radius: 16px; padding: 32px; box-shadow: 0 20px 60px rgba(0,0,0,.4); }
+  .card .icon { font-size: 32px; margin-bottom: 16px; }
+  .card h3 { color: white; margin-bottom: 8px; }
+  .card p { color: #77779a; font-size: 14px; }
+  .quote { text-align: center; padding: 64px 24px; font-size: 24px; font-style: italic; color: #9a9ac0; }
+  footer { text-align: center; padding: 48px; color: #555570; font-size: 12px; }
+</style>
+</head>
+<body>
+<nav><div><b style="color:white">Ledgerly</b></div><div><a href="#">Features</a><a href="#">Pricing</a><a href="#">About</a><a href="#">Login</a></div></nav>
+<section class="hero">
+  <span class="eyebrow">✨ Now with AI</span>
+  <h1>Supercharge your invoicing workflow</h1>
+  <p>Ledgerly is the next-generation, AI-powered platform that empowers freelancers to streamline billing, unlock seamless payments, and revolutionize how they get paid — all in one place.</p>
+  <a class="btn" href="#">Get started</a> <a class="btn" href="#">Learn more</a>
+</section>
+<section class="stats">
+  <div class="stat"><b>10x</b><span>Faster invoicing</span></div>
+  <div class="stat"><b>50k+</b><span>Happy freelancers</span></div>
+  <div class="stat"><b>99.9%</b><span>Uptime</span></div>
+</section>
+<section class="features">
+  <div class="card"><div class="icon">⚡</div><h3>Lightning Fast</h3><p>Create invoices in seconds with our blazing-fast editor.</p></div>
+  <div class="card"><div class="icon">🔒</div><h3>Secure by Default</h3><p>Enterprise-grade security keeps your data safe.</p></div>
+  <div class="card"><div class="icon">🚀</div><h3>Get Paid Faster</h3><p>Automated reminders mean you never chase a payment again.</p></div>
+</section>
+<p class="quote">"Ledgerly changed my life. Not a tool. A partner." — Sarah K., Designer</p>
+<footer>© 2026 Ledgerly. All rights reserved.</footer>
+</body>
+</html>
