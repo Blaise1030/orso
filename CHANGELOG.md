@@ -1,5 +1,39 @@
 # Changelog
 
+## v0.1.21
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.20...v0.1.21)
+
+### Features
+
+- **site:** Fresh landing captures, clips and slideshows ([bdecf9bb](https://github.com/Blaise1030/CMS/commit/bdecf9bb))
+- **plugins-api:** Catalog types and source validation ([ea7162ad](https://github.com/Blaise1030/CMS/commit/ea7162ad))
+- **plugins-api:** Validate, sign and build the catalog ([6d63c046](https://github.com/Blaise1030/CMS/commit/6d63c046))
+- **plugins-api:** Serve the signed catalog and skill tarballs ([3fb70e7e](https://github.com/Blaise1030/CMS/commit/3fb70e7e))
+- **plugins:** Catalog types, signature check and entry filtering ([69c8ab7c](https://github.com/Blaise1030/CMS/commit/69c8ab7c))
+- **plugins:** Fetch, verify and cache the catalog with a bundled fallback ([85950119](https://github.com/Blaise1030/CMS/commit/85950119))
+- **plugins:** Install and remove plugin skills in a project ([76ff1638](https://github.com/Blaise1030/CMS/commit/76ff1638))
+- **plugins:** Plugins tab with partner disclosure and skill connect ([c4bea0cf](https://github.com/Blaise1030/CMS/commit/c4bea0cf))
+- **review:** Pin review comments to the area they were left on ([82369388](https://github.com/Blaise1030/CMS/commit/82369388))
+- **preview:** Full-page preview canvas ([cf90cf51](https://github.com/Blaise1030/CMS/commit/cf90cf51))
+- **ui:** Monochrome palette with white panels on a light canvas ([a786115a](https://github.com/Blaise1030/CMS/commit/a786115a))
+- **ui:** Stop reordering project tabs from the rail ([3105643a](https://github.com/Blaise1030/CMS/commit/3105643a))
+- **preview:** Show the device icon on each board label ([1bacf53b](https://github.com/Blaise1030/CMS/commit/1bacf53b))
+- **skills:** Buildkit confirms the expected outcome and sends large work to shipkit ([fd99585e](https://github.com/Blaise1030/CMS/commit/fd99585e))
+- **skills:** Buildkit requests review the way the project's PR rules say ([6c9463a1](https://github.com/Blaise1030/CMS/commit/6c9463a1))
+- **plugins:** Add a built-in Contact form plugin and a clearer empty state ([0e37190a](https://github.com/Blaise1030/CMS/commit/0e37190a))
+
+### Fixes
+
+- **plugins-api:** Bind id regex, transport exclusivity, tighter validator tests ([64827a6e](https://github.com/Blaise1030/CMS/commit/64827a6e))
+- **plugins-api:** Keep test builds out of generated/ and harden the catalog build ([8d059ca9](https://github.com/Blaise1030/CMS/commit/8d059ca9))
+- **chat:** Show a finished sync's closing line even when the stream missed it ([deea6d13](https://github.com/Blaise1030/CMS/commit/deea6d13))
+- **plugins:** Expire future-dated cache, back off failed refreshes, single-flight refresh ([3d4faaeb](https://github.com/Blaise1030/CMS/commit/3d4faaeb))
+- **plugins:** Bound skill decompression, leave project untouched on rejection ([4ec83191](https://github.com/Blaise1030/CMS/commit/4ec83191))
+- **plugins:** Address final review — catalog URL docs, single install action, project-root bound ([f761fb38](https://github.com/Blaise1030/CMS/commit/f761fb38))
+- **deps:** Patch open Dependabot advisories ([05d6830f](https://github.com/Blaise1030/CMS/commit/05d6830f))
+- **changes:** Render the Changes tab again ([587e6481](https://github.com/Blaise1030/CMS/commit/587e6481))
+
 ## v0.1.20
 
 [compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.19...v0.1.20)
