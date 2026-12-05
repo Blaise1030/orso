@@ -100,7 +100,7 @@
         },
         "edit": {
           "title": "Edit, or ask the agent",
-          "body": "Forms for everyday edits, an agent for everything else.",
+          "body": "Open the Launch week draft in the editor and check your changes in the live preview.",
           "points": {
             "first": {
               "title": "Forms and rich text",
@@ -115,7 +115,7 @@
         },
         "review": {
           "title": "You review it",
-          "body": "The task lands in your Reviews inbox.",
+          "body": "Open the Launch week pull request in your Reviews inbox.",
           "points": {
             "first": {
               "title": "Check the preview",
@@ -143,7 +143,7 @@
         },
         "publish": {
           "title": "Publish",
-          "body": "Once it's approved, going live is one click.",
+          "body": "Once the task is approved, click Publish to send the Launch week post to your existing deploy.",
           "points": {
             "first": {
               "title": "Merge to main",

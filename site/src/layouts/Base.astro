@@ -50,6 +50,7 @@ const jsonLd = Astro.props.jsonLd ?? [
 ];
 // This page's path with no language prefix, e.g. "/blog/welcome/".
 const here = unlocalizedPath(Astro.url);
+const resourceLinks = site.nav.filter(({ key }) => key === "blog" || key === "help");
 // The same page in every language. Pages that exist only in English get none.
 const translated = isLocalized(here);
 const alternates = translated
@@ -106,9 +107,18 @@ const languages = localeKeys.map((key) => ({
     >
     {header && (
       <header class="sticky top-0 z-40 bg-gradient-to-b from-surface from-55% to-transparent pb-6" transition:animate="none">
-        <div class="page mx-auto flex min-h-header w-full max-w-6xl items-center gap-x-4 py-1">
-          <a class="-m-1 shrink-0 rounded-sm p-1" href={path("/")} aria-label={t("site.homeLabel", { name: site.name })}><Wordmark /></a>
-          <div class="ml-auto flex min-w-0 shrink items-center gap-1 sm:gap-2">
+        <div class="page mx-auto grid min-h-header w-full max-w-6xl grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 py-1 sm:flex sm:gap-x-4">
+          <a class="col-span-2 -m-1 w-fit shrink-0 rounded-sm p-1" href={path("/")} aria-label={t("site.homeLabel", { name: site.name })}><Wordmark /></a>
+          <nav aria-label={t("nav.main")} class="flex flex-wrap items-center gap-x-3 sm:ml-auto sm:gap-x-5">
+            {resourceLinks.map(({ key, href }) => (
+              <a
+                class="rounded-sm py-1 text-small text-muted hover:text-ink aria-[current=page]:text-ink"
+                href={path(href)}
+                aria-current={here === href ? "page" : undefined}
+              >{t(`nav.${key}`)}</a>
+            ))}
+          </nav>
+          <div class="flex min-w-0 shrink items-center gap-1 sm:gap-2">
             <LocaleMenu client:idle items={languages} label={t("site.language")} />
             <DownloadButton client:load compact labels={group("download")} />
           </div>

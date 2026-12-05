@@ -1,0 +1,13 @@
+[  582731ms] [ERROR] [vite] Error: WebSocket closed without opened.
+    at WebSocket.<anonymous> (http://127.0.0.1:55610/@vite/client:234:30) @ http://127.0.0.1:55610/@vite/client:1757
+[  582731ms] [ERROR] [vite] Error: WebSocket closed without opened.
+    at WebSocket.<anonymous> (http://127.0.0.1:55610/@vite/client:234:30) @ http://127.0.0.1:55610/@vite/client:1757
+[  582732ms] [ERROR] [vite] Error: WebSocket closed without opened.
+    at WebSocket.<anonymous> (http://127.0.0.1:55610/@vite/client:234:30) @ http://127.0.0.1:55610/@vite/client:1757
+[  582732ms] [ERROR] [vite] Error: WebSocket closed without opened.
+    at WebSocket.<anonymous> (http://127.0.0.1:55610/@vite/client:234:30) @ http://127.0.0.1:55610/@vite/client:1757
+[  582732ms] [ERROR] [vite] Error: WebSocket closed without opened.
+    at WebSocket.<anonymous> (http://127.0.0.1:55610/@vite/client:234:30) @ http://127.0.0.1:55610/@vite/client:1757
+[  582740ms] [WARNING] Failed to execute 'postMessage' on 'DOMWindow': The target origin provided ('http://127.0.0.1:63443') does not match the recipient window's origin ('http://127.0.0.1:55610'). @ http://127.0.0.1:55610/:10013
+[  582740ms] [WARNING] Failed to execute 'postMessage' on 'DOMWindow': The target origin provided ('http://localhost:63443') does not match the recipient window's origin ('http://127.0.0.1:55610'). @ http://127.0.0.1:55610/:10013
+[  582740ms] [WARNING] Failed to execute 'postMessage' on 'DOMWindow': The target origin provided ('http://[::1]:63443') does not match the recipient window's origin ('http://127.0.0.1:55610'). @ http://127.0.0.1:55610/:10013
