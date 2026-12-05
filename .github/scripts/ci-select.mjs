@@ -7,7 +7,8 @@
 // docs/conventions/testing.md#which-tests-ci-runs. Anything shared, or anything this script does not recognise, runs
 // everything: when in doubt, test more.
 //
-// Usage: node .github/scripts/ci-select.mjs <base-ref|ALL> <head-ref>
+// Usage: node .github/scripts/ci-select.mjs <base-ref|ALL> <head-ref|WORKTREE>
+// Locally, `just test-affected` runs what it picks (.github/scripts/test-affected.mjs).
 // Writes rust_all, rust_lib_filters, rust_test_targets, web_all, web_related, e2e_all, e2e_specs
 // to $GITHUB_OUTPUT (or prints them).
 import { execFileSync } from "node:child_process";
@@ -210,14 +211,21 @@ export function select(changed, root = ".") {
   return out;
 }
 
+/**
+ * Files changed between `base` and `head`. head "WORKTREE" means the local checkout: committed,
+ * staged, unstaged and untracked changes since the branch left `base`.
+ */
+export function changedFiles(base, head = "HEAD") {
+  if (!base || base === "ALL" || /^0+$/.test(base)) return "ALL";
+  const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).split("\n").filter(Boolean);
+  if (head !== "WORKTREE") return git("diff", "--name-only", `${base}...${head}`);
+  const [mergeBase] = git("merge-base", base, "HEAD");
+  return [...new Set([...git("diff", "--name-only", mergeBase), ...git("ls-files", "--others", "--exclude-standard")])];
+}
+
 function main() {
   const [base, head = "HEAD"] = process.argv.slice(2);
-  let changed = "ALL";
-  if (base && base !== "ALL" && !/^0+$/.test(base)) {
-    const diff = execFileSync("git", ["diff", "--name-only", `${base}...${head}`], { encoding: "utf8" });
-    changed = diff.split("\n").filter(Boolean);
-  }
-  const result = select(changed);
+  const result = select(changedFiles(base, head));
   const lines = Object.entries(result).map(([k, v]) => `${k}=${v}`);
   console.log(lines.join("\n"));
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, lines.join("\n") + "\n");

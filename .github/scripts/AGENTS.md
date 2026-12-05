@@ -3,6 +3,7 @@
 Helpers run by `.github/workflows/*`. Node built-ins and shell only: no npm packages.
 
 - `ci-select.mjs` picks which tests CI runs from the files a change touches. What it does and how to keep it accurate: [docs/conventions/testing.md](../../docs/conventions/testing.md#which-tests-ci-runs). When unsure, make it run more, never less.
+- `test-affected.mjs` runs that pick locally (`just test-affected`).
 - `homebrew-formula.sh` and `desktop-latest-json.sh` are release helpers used by `release.yml`.
 
 ## Autonomous workflow

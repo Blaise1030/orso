@@ -38,6 +38,11 @@ test:
     npm --prefix templates/astro-starter test
     npm --prefix services/plugins-api test
 
+# Only the tests this change affects, as CI picks them (docs/conventions/testing.md#which-tests-ci-runs).
+# Includes uncommitted changes. `just test-affected origin/main --e2e` adds the affected e2e specs.
+test-affected *args:
+    node .github/scripts/test-affected.mjs {{args}}
+
 # Copy `packages/astro/src` runtime files into the template integrations/orso copy.
 sync-orso-integration:
     ./scripts/sync-orso-integration.sh
