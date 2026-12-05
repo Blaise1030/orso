@@ -95,6 +95,10 @@ name = "content_mutation"
 path = "tests/content/content_mutation.rs"
 
 [[test]]
+name = "content_translations"
+path = "tests/content/content_translations.rs"
+
+[[test]]
 name = "checkpoints"
 path = "tests/checkpoints/checkpoints.rs"
 

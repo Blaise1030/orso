@@ -944,3 +944,88 @@ async fn save_manifest_backed_still_needs_preview() {
     assert_eq!(s, StatusCode::BAD_GATEWAY, "{v}");
     assert_eq!(v["error"]["message"], integration::PREVIEW_SAVE_REASON);
 }
+
+/// Project whose `posts` have a read-only `date` and a read-only `seo.canonical`.
+async fn readonly_env() -> Env {
+    let e = settings_env().await;
+    write_file(
+        &e.dir.join("orso.json"),
+        r#"{
+          "content": [{
+            "name": "posts",
+            "path": "src/content/posts",
+            "pattern": "*.md",
+            "kind": "markdown",
+            "fields": [
+              { "name": "title", "type": "string", "required": true },
+              { "name": "date", "type": "date", "readonly": true },
+              { "name": "seo", "type": "object", "required": false, "fields": [
+                { "name": "canonical", "type": "string", "readonly": true }
+              ]}
+            ]
+          }]
+        }"#,
+    );
+    write_file(
+        &e.dir.join("src/content/posts/hello.md"),
+        "---\ntitle: Hello\ndate: 2026-01-01\nseo:\n  canonical: https://example.com/a\n---\nBody\n",
+    );
+    git_cli(&e.dir, &["add", "-A"]);
+    git_cli(&e.dir, &["commit", "-m", "readonly"]);
+    e
+}
+
+#[tokio::test]
+async fn readonly_change_is_refused_against_the_file_on_disk() {
+    let e = readonly_env().await;
+    let path = e.dir.join("src/content/posts/hello.md");
+    let before = std::fs::read_to_string(&path).unwrap();
+    let head_before = head(&e.dir);
+
+    let (s, v) = put_hello(&e, json!({ "date": "2027-02-02" })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert_eq!(v["error"]["message"], "date is read-only");
+    assert_eq!(v["error"]["reason"], "read_only");
+
+    let (s, v) = put_hello(
+        &e,
+        json!({ "seo": { "canonical": "https://example.com/b" } }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert_eq!(v["error"]["message"], "seo.canonical is read-only");
+
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
+    assert_eq!(head(&e.dir), head_before);
+}
+
+#[tokio::test]
+async fn readonly_values_sent_unchanged_do_not_block_a_save() {
+    let e = readonly_env().await;
+    let entry = read(&e, "posts", "hello").await;
+    let mut fields = entry["fields"].clone();
+    fields["title"] = json!("Updated");
+    let (s, v) = put_hello(&e, fields).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let text = std::fs::read_to_string(e.dir.join("src/content/posts/hello.md")).unwrap();
+    assert!(text.contains("Updated"), "{text}");
+    assert!(text.contains("https://example.com/a"), "{text}");
+}
+
+#[tokio::test]
+async fn readonly_is_compared_with_the_working_file_not_head() {
+    let e = readonly_env().await;
+    let path = e.dir.join("src/content/posts/hello.md");
+    // Changed on disk by another tool, not committed.
+    let text = std::fs::read_to_string(&path)
+        .unwrap()
+        .replace("2026-01-01", "2026-03-03");
+    write_file(&path, &text);
+
+    let (s, v) = put_hello(&e, json!({ "date": "2026-01-01" })).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert_eq!(v["error"]["message"], "date is read-only");
+
+    let (s, v) = put_hello(&e, json!({ "title": "Updated", "date": "2026-03-03" })).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+}

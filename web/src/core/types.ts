@@ -773,6 +773,8 @@ export interface ContentCollection {
   subfolders?: boolean;
   /** Pages-style format when it differs from kind. */
   format?: string;
+  /** Translations stored as separate files: the languages, and which one is the default. */
+  i18n?: ContentI18n;
   /** Hidden on purpose by the site (`orso({ hide })`): left out of the app without a warning. */
   hidden?: boolean;
   reason: string | null;
@@ -807,8 +809,14 @@ export interface FieldDescriptor {
   collection?: string;
   reason?: string;
 }
+/** A collection's languages (`i18n` in `orso.yml`). */
+export interface ContentI18n { default: string; locales: string[] }
+/** One language of an entry, and whether its file exists yet. */
+export interface ContentTranslation { locale: string; exists: boolean }
 export interface ContentEntryUpdate {
   project: string; collection: string; id: string; branch: string; hash: string;
+  /** The language being saved; omitted for the default. */
+  locale?: string;
   fields: Record<string, unknown>; items?: unknown[]; body?: string; unset?: string[];
 }
 export interface ContentEntryCreate {
@@ -835,7 +843,11 @@ export interface ContentEntrySummary {
 }
 export interface ContentEntry extends ContentEntrySummary {
   source: string; fields: Record<string, unknown> | null; body: string; branch: string; hash: string;
+  /** In a translated collection: this file's language and every language of the entry. */
+  locale?: string; translations?: ContentTranslation[];
 }
+/** Create a missing translation of an entry as a copy of its default-language file. */
+export interface ContentTranslationCreate { project: string; collection: string; id: string; locale: string; branch: string }
 /** An image sent with a save; the entry names it with a `orso-image:<clientId>` token. */
 export interface ContentImageUpload { clientId: string; alt: string; filename: string; file: Blob }
 /** A saved entry; a save with images also says where each one went, by client ID. */
