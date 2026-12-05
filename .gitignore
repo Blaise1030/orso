@@ -13,3 +13,7 @@ templates/astro-starter/.astro/
 .pnpm-store/
 node-compile-cache/
 wb-gh-*-*/
+
+# Demo videos are uploaded to PRs with `gh pr edit --attach`, not committed
+docs/demos/*
+!docs/demos/.gitkeep
