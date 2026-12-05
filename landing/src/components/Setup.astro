@@ -1,0 +1,84 @@
+---
+import Shot from "./Shot.astro";
+import { site } from "../site";
+---
+<section id="get-orso" class="mx-auto mt-section max-w-[78rem] px-5 sm:px-8" aria-labelledby="setup-title">
+  <div class="border-t border-rule pt-8">
+    <h2 id="setup-title" class="section-heading">Set it up in an afternoon.</h2>
+  </div>
+
+  <div class="mt-12 grid gap-12 xl:grid-cols-[minmax(0,30rem)_minmax(0,1fr)] xl:gap-20">
+      <div>
+        <ol class="grid gap-7">
+          <li class="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3">
+            <span class="font-display text-heading leading-tight text-mark" aria-hidden="true">1</span>
+            <div>
+              <p class="font-semibold">Download the Mac app.</p>
+              <p class="mt-1 text-ink-muted">Free and open source.</p>
+              <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+                <a class="link inline-flex min-h-11 items-center font-semibold" href={site.download.appleSilicon}>Apple Silicon (.dmg)</a>
+                <a class="link inline-flex min-h-11 items-center text-ink-muted" href={site.download.intel}>Intel (.dmg)</a>
+              </div>
+            </div>
+          </li>
+          <li class="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3">
+            <span class="font-display text-heading leading-tight text-mark" aria-hidden="true">2</span>
+            <div>
+              <p class="font-semibold">Open your repo.</p>
+              <p class="mt-1 text-ink-muted">Sign in with GitHub, pick the repo, and Orso starts the preview.</p>
+            </div>
+          </li>
+          <li class="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3">
+            <span class="font-display text-heading leading-tight text-mark" aria-hidden="true">3</span>
+            <div class="min-w-0">
+              <p class="font-semibold">Run the setup skill.</p>
+              <p class="mt-1 text-ink-muted">
+                It adds the integration and orso.yml on a branch you review. Starting from scratch instead? Use the
+                built-in Astro template.
+              </p>
+              <div class="mt-4 flex items-stretch rounded-control border border-ink-muted bg-paper-raised">
+                <code class="min-w-0 flex-1 px-3 py-2.5 font-mono text-small" translate="no" data-copy-source>{site.setupCommand.split(/ (?=Blaise|--)/).map((part, i) => <>{i > 0 && " "}<span class="whitespace-nowrap">{part}</span></>)}</code>
+                <button
+                  type="button"
+                  class="min-h-11 shrink-0 cursor-pointer border-s border-ink-muted px-3 text-small font-semibold hover:bg-paper focus-visible:outline-offset-[-4px]"
+                  aria-label="Copy setup command"
+                  data-copy>Copy</button>
+              </div>
+              <p class="mt-2 min-h-5 text-small text-insert" role="status" data-copy-status></p>
+            </div>
+          </li>
+        </ol>
+        <p class="mt-8 border-t border-rule pt-4 text-small text-ink-muted">
+          macOS 11 or later · Astro 7 · a GitHub repo.{" "}
+          <a class="link whitespace-nowrap" href={`${site.repo}#use-orso-with-an-existing-site`} rel="noopener noreferrer">Is my site compatible?</a>
+        </p>
+      </div>
+      <figure class="grid content-start gap-3">
+        <Shot
+            name="setup-crop"
+            alt="Orso’s Projects screen, with the acme/site repository ready to open."
+            sizes="(min-width: 1280px) 520px, (min-width: 1024px) 72vw, 100vw"
+          />
+        <figcaption class="text-small text-ink-muted">Open any repo you can push to, or start from the Astro template.</figcaption>
+      </figure>
+  </div>
+</section>
+
+<script>
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-copy]")) {
+    const box = button.parentElement;
+    const source = box?.querySelector<HTMLElement>("[data-copy-source]");
+    const status = box?.parentElement?.querySelector<HTMLElement>("[data-copy-status]");
+    if (!source || !status) continue;
+    button.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(source.textContent ?? "");
+        status.textContent = "Copied. Run it in your site’s folder, then ask your agent to “set up this site for orso”.";
+      } catch {
+        // No clipboard access: select the command so the visitor can copy it themselves.
+        getSelection()?.selectAllChildren(source);
+        status.textContent = "Selected. Press ⌘C to copy.";
+      }
+    });
+  }
+</script>

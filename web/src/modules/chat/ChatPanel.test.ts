@@ -2102,6 +2102,27 @@ describe("ChatPanel", () => {
       await vi.waitFor(() => expect(w.find("[data-testid='sync-pick']").exists()).toBe(true));
     });
 
+    it("shows the closing line the stream never delivered once the sync ends", async () => {
+      const w = await openSync("working");
+      const src = await streamFor("c1");
+      src.open();
+
+      // The daemon saved the closing line, but the event announcing the end beat it down the stream.
+      const done = "Done. Your changes and the latest site are combined.";
+      histories.c1 = {
+        chunks: [{ type: "sync_status", phase: "combined", text: done }],
+        provider: "cursor",
+        model: null,
+        running: false,
+      };
+      chats = [syncChat("combined")];
+      await useChatStore().load("p1");
+
+      await vi.waitFor(() => expect(w.find("[data-testid='sync-status']").text()).toBe(done));
+      await flushPromises();
+      expect(FakeEventSource.forChat("c1").filter((s) => !s.closed)).toHaveLength(0);
+    });
+
     it("keeps its copy free of implementation words", () => {
       const forbidden = /branch|commit|merge|conflict|worktree|checkout|clone|\bgit\b|origin|main|markers|npm|<<<<<<</i;
       const copy = [

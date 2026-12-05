@@ -1,0 +1,187 @@
+@import "tailwindcss";
+@import "@fontsource-variable/newsreader/opsz.css";
+@import "@fontsource-variable/schibsted-grotesk";
+@import "@fontsource-variable/jetbrains-mono";
+
+/* A restrained proof sheet: paper, ink, and a small red review mark. */
+:root {
+  color-scheme: light dark;
+  --paper: #f7f6f2;
+  --paper-raised: #fffefa;
+  --ink: #1d2925;
+  --ink-muted: #52615b;
+  --rule: #d2d9d4;
+  --rule-strong: #aebdb5;
+  --mark: #b04435;
+  --insert: #315e4b;
+  --insert-wash: #e7ece8;
+  --night: #202c27;
+  --on-night: #f7f6f2;
+  --on-night-muted: #cad7cf;
+  --shot-shadow: 0 1px 2px oklch(23% 0.035 170 / 0.08), 0 18px 40px -18px oklch(23% 0.035 170 / 0.28);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #19231f;
+    --paper-raised: #23312a;
+    --ink: #f2f1eb;
+    --ink-muted: #bdcbc2;
+    --rule: #3a4c42;
+    --rule-strong: #607367;
+    --mark: #f19a86;
+    --insert: #b7d9be;
+    --insert-wash: #263c30;
+    --night: #111c17;
+    --on-night: #f7f6f2;
+    --on-night-muted: #cad7cf;
+    --shot-shadow: 0 1px 2px oklch(0% 0 0 / 0.4), 0 18px 40px -18px oklch(0% 0 0 / 0.7);
+  }
+}
+
+@theme {
+  --color-*: initial;
+  --font-*: initial;
+  --font-display: "Newsreader Variable", "Iowan Old Style", Georgia, serif;
+  --font-sans: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.5;
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.55;
+  --text-lede: clamp(1.125rem, 1.05rem + 0.35vw, 1.3125rem);
+  --text-lede--line-height: 1.5;
+  --text-heading: clamp(1.4rem, 1.2rem + 0.8vw, 1.9rem);
+  --text-heading--line-height: 1.2;
+  --text-title: clamp(2.3rem, 1.8rem + 2.1vw, 3.5rem);
+  --text-title--line-height: 1.08;
+  --text-display: clamp(3.05rem, 2.25rem + 3.2vw, 5.1rem);
+  --text-display--line-height: 1.02;
+
+  --radius-control: 2px;
+  --radius-frame: 5px;
+  --shadow-shot: var(--shot-shadow);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --spacing-section: clamp(5rem, 3rem + 6vw, 9rem);
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-paper-raised: var(--paper-raised);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-mark: var(--mark);
+  --color-insert: var(--insert);
+  --color-insert-wash: var(--insert-wash);
+  --color-night: var(--night);
+  --color-on-night: var(--on-night);
+  --color-on-night-muted: var(--on-night-muted);
+}
+
+@layer base {
+  html {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 100%;
+    -webkit-font-smoothing: antialiased;
+    scroll-padding-top: 5rem;
+    scrollbar-color: var(--ink-muted) var(--paper);
+    caret-color: var(--mark);
+    accent-color: var(--insert);
+  }
+  body {
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+  }
+  ::selection {
+    background: var(--insert-wash);
+    color: var(--ink);
+  }
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+  p, li, dd {
+    text-wrap: pretty;
+  }
+  a {
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
+  }
+  :focus-visible {
+    outline: 2px solid var(--mark);
+    outline-offset: 3px;
+    border-radius: var(--radius-control);
+  }
+}
+
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-block-size: 2.875rem;
+    padding-inline: 1.125rem;
+    border-radius: var(--radius-control);
+    font-weight: 700;
+    font-size: var(--text-small);
+    line-height: 1;
+    text-decoration: none;
+    transition: background-color 180ms var(--ease-out-expo), color 180ms var(--ease-out-expo), border-color 180ms var(--ease-out-expo);
+  }
+  .btn-primary {
+    background: var(--ink);
+    color: var(--paper);
+    &:hover { background: color-mix(in oklab, var(--ink), var(--insert) 35%); }
+  }
+  .btn-secondary {
+    border: 1px solid var(--ink-muted);
+    color: var(--ink);
+    &:hover { border-color: var(--ink); background: var(--paper-raised); }
+  }
+  .link {
+    color: var(--ink);
+    text-decoration-line: underline;
+    text-decoration-color: var(--ink-muted);
+    transition: text-decoration-color 180ms var(--ease-out-expo);
+    &:hover { text-decoration-color: var(--mark); }
+  }
+  .ins {
+    color: var(--insert);
+    background: var(--insert-wash);
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+    padding-inline: 0.12em;
+    border-radius: var(--radius-control);
+    text-decoration: none;
+  }
+  .section-heading {
+    max-width: 18ch;
+    font-family: var(--font-display);
+    font-size: var(--text-title);
+    line-height: 1.08;
+    font-weight: 480;
+    letter-spacing: -0.025em;
+  }
+}
+
+/* The one authored moment: the review promise in the hero is marked in like an added diff line. */
+@media (prefers-reduced-motion: no-preference) {
+  .ins-sweep {
+    background-image: linear-gradient(var(--insert-wash), var(--insert-wash));
+    background-repeat: no-repeat;
+    background-color: transparent;
+    animation: sweep 900ms var(--ease-out-expo) 350ms both;
+  }
+}
+@keyframes sweep {
+  from { background-size: 0% 100%; color: var(--ink); }
+  to { background-size: 100% 100%; color: var(--insert); }
+}
+@media (forced-colors: active) {
+  .ins { outline: 1px solid CanvasText; }
+}
+@media (prefers-reduced-motion: reduce) { .btn { transition: none; } }

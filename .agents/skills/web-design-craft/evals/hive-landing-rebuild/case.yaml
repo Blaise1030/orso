@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: hive-landing-rebuild
+expected_outcome: |
+  A rebuilt Hive landing page using shadcn/ui on Tailwind v4 (Next.js), themed from a chosen visual world rather than shadcn presets, keeping only facts from the live site, with a reviewed plan, render checks at phone/tablet/desktop and dark, a goldfish review of the result, and a sources ledger.

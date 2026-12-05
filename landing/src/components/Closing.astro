@@ -1,0 +1,28 @@
+---
+import BearMark from "./BearMark.astro";
+import { site } from "../site";
+
+---
+<section class="mt-section bg-night text-on-night [&_:focus-visible]:outline-on-night" aria-labelledby="closing-title">
+  <div class="mx-auto grid max-w-[78rem] gap-8 px-5 py-section sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.55fr)] lg:items-end lg:gap-16">
+    <div>
+      <BearMark class="mb-8 h-8 w-auto text-on-night-muted" />
+      <h2 id="closing-title" class="max-w-[18ch] font-display text-title font-[470] tracking-[-0.025em]">
+        Give your content team the site. Keep the pull requests.
+      </h2>
+      <p class="mt-5 max-w-[56ch] text-lede text-on-night-muted">
+        Install the Mac app once and connect the repo. After that, your team edits with tasks, previews, reviews and Publish.
+      </p>
+    </div>
+    <div>
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <a class="btn bg-on-night text-night hover:bg-on-night-muted" href={site.download.appleSilicon}>
+          Download for macOS <span class="font-normal opacity-75">Apple Silicon</span>
+        </a>
+        <a class="btn border border-on-night-muted text-on-night hover:border-on-night" href={site.repo} rel="noopener noreferrer">View source on GitHub</a>
+        <a class="link inline-flex min-h-11 items-center text-small text-on-night-muted [text-decoration-color:currentColor]" href={site.download.intel}>Intel Mac download</a>
+      </div>
+      <p class="mt-5 text-small text-on-night-muted">macOS 11 or later.</p>
+    </div>
+  </div>
+</section>

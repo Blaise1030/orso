@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: coffee-roaster-landing
+expected_outcome: |
+  A single index.html landing page in Persuade mode whose look comes from a deliberately chosen visual world rather than SaaS defaults, using only the facts supplied (Tuesday roasting, 250g, RM 48/month, Klang Valley delivery) with any other claims marked as placeholders, rendered and checked at phone/tablet/desktop widths, with the plan reviewed before building and the result reviewed after.

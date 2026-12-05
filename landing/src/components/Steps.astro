@@ -1,0 +1,64 @@
+---
+import Shot from "./Shot.astro";
+
+// The four steps happen in this order, so the numbers show the path to publish.
+const steps: { title: string; before: string; mark: string; after: string; shot: string; alt: string }[] = [
+  {
+    title: "Start a task",
+    before: "The live site can’t be edited directly. A writer clicks New task, gives it a title, and ",
+    mark: "every save after that goes on its own branch.",
+    after: "",
+    shot: "task-dialog",
+    alt: "The New task panel in Orso, with the title “New post: Launch week” and a short description typed in.",
+  },
+  {
+    title: "Edit, or ask the agent",
+    before:
+      "Forms and rich text for posts and pages. For anything a form can’t do, such as a new section or a layout change, they ",
+    mark: "ask their own agent in plain English",
+    after: " and watch the preview update.",
+    shot: "task-edit",
+    alt: "The Launch week post open in Orso’s Content editor: its fields on the left, the live preview of the page on the right.",
+  },
+  {
+    title: "You review it",
+    before:
+      "The task lands in your Reviews inbox. Check the preview and What changed, then Approve or Send back with notes, ",
+    mark: "the same as any pull request, because it is one.",
+    after: "",
+    shot: "review-conversation",
+    alt: "Maya’s task open on its Conversation tab: her description, a pushed commit and her note, with Send back and Approve at the top.",
+  },
+  {
+    title: "Publish",
+    before: "Once it’s approved, Publish merges to main and your existing deploy puts it live. ",
+    mark: "Branch protection still applies.",
+    after: "",
+    shot: "task-publish",
+    alt: "The task’s status menu showing Greenlit, with links to the deployed preview and GitHub and a Publish button.",
+  },
+];
+---
+<section id="how-it-works" class="mx-auto mt-section max-w-[78rem] px-5 sm:px-8" aria-labelledby="steps-title">
+  <div class="flex flex-wrap items-end justify-between gap-6 border-t border-rule pt-8">
+    <h2 id="steps-title" class="section-heading">From idea to live page.</h2>
+    <p class="max-w-[34ch] text-ink-muted">Your team moves the work forward. You stay in control of what ships.</p>
+  </div>
+
+  <ol class="mt-12 grid gap-16 lg:mt-16 lg:gap-20">
+    {steps.map((step, i) => (
+      <li class:list={["grid items-center gap-8 border-t border-rule pt-8 lg:gap-16", i % 2 === 0 ? "lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)]" : "lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]"]}>
+        <div class:list={["max-w-[29rem]", i % 2 === 1 && "lg:order-2 lg:ms-auto"]}>
+          <span class="block font-display text-title font-[480] leading-none text-mark" aria-hidden="true">{i + 1}.</span>
+          <h3 class="mt-6 text-heading font-bold tracking-[-0.025em]">
+            {step.title}
+          </h3>
+          <p class="mt-4 max-w-[48ch] text-ink-muted">
+            {step.before}<span class="font-medium text-ink">{step.mark}</span>{step.after}
+          </p>
+        </div>
+        <Shot name={step.shot} alt={step.alt} sizes="(min-width: 1024px) 720px, 100vw" class:list={["w-full", i % 2 === 1 && "lg:order-1"]} />
+      </li>
+    ))}
+  </ol>
+</section>
