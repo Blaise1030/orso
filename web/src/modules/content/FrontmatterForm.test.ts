@@ -166,7 +166,7 @@ describe("readonly", () => {
   const locked = (d: FieldDescriptor): FieldDescriptor => ({ ...d, readonly: true });
   const everyType: FieldDescriptor = {
     type: "object", required: true,
-    properties: Object.fromEntries(Object.entries<FieldDescriptor>({ ...descriptor.properties!, code: { type: "code", required: false }, color: { type: "color", required: false }, refText: { type: "reference", required: false, collection: "blog" } }).map(([n, d]) => [n, locked(d)])),
+    properties: Object.fromEntries(Object.entries<FieldDescriptor>({ ...descriptor.properties!, code: { type: "code", required: false }, summary: { type: "string", required: false, multiline: true }, color: { type: "color", required: false }, refText: { type: "reference", required: false, collection: "blog" } }).map(([n, d]) => [n, locked(d)])),
   };
   const isDisabled = (w: VueWrapper, selector: string) => w.get(selector).attributes("disabled") !== undefined;
 
@@ -177,10 +177,13 @@ describe("readonly", () => {
       global: { provide: { [REFERENCE_ENTRIES as symbol]: { entries: (c: string) => (c === "blog" ? undefined : loaded[c]), load: () => {} } } },
     });
     await flushPromises();
-    for (const id of ["field-title", "field-nick", "field-pubDate", "field-kind", "field-featured", "field-order", "field-tags", "field-seo.noindex", "field-section", "field-section.heading", "field-related.0", "field-code", "field-color", "field-color-picker", "field-refText"]) {
+    for (const id of ["field-title", "field-nick", "field-pubDate", "field-kind", "field-featured", "field-order", "field-tags", "field-seo.noindex", "field-section", "field-section.heading", "field-related.0", "field-summary", "field-color", "field-color-picker", "field-refText"]) {
       expect(isDisabled(w, `[data-testid="${id}"]`), id).toBe(true);
     }
     expect(isDisabled(w, '[data-testid="field-coverImage-uploader"] input[type="file"]')).toBe(true);
+    // A code field is a CodeMirror editor, not an input: it is read-only rather than disabled.
+    await vi.waitFor(async () => { await flushPromises(); expect(w.find('[data-testid="field-code"] .cm-editor').exists()).toBe(true); });
+    expect(EditorView.findFromDOM(w.get('[data-testid="field-code"] .cm-editor').element as HTMLElement)!.state.readOnly).toBe(true);
     // Lists offer no way to add or remove items.
     expect(w.find('[data-testid="field-related-add"]').exists()).toBe(false);
     expect(w.find('[data-testid="field-related-remove-0"]').exists()).toBe(false);
