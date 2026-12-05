@@ -978,7 +978,13 @@ pub(crate) fn locale_path(
         );
     }
     let base = c.loader["base"].as_str().unwrap_or_default();
-    Ok(i18n.path_for(base, rel, locale))
+    let path = i18n.path_for(base, rel, locale);
+    if path.split('/').any(super::i18n::version_control) {
+        return Err(super::mutation::unsafe_path(
+            "content path enters version-control metadata",
+        ));
+    }
+    Ok(path)
 }
 
 /// Mark `entry` as `locale`'s file of the entry at `rel` and list which languages exist.

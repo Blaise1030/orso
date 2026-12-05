@@ -94,12 +94,17 @@ const i18nSchema = z.looseObject({
   if (v.default !== undefined && Array.isArray(v.locales) && !v.locales.includes(v.default)) ctx.addIssue({ code: "custom", message: "must be one of locales", path: ["default"] });
 });
 
+/** Version-control folders a translation path must not enter. Matches the daemon. */
+const VERSION_CONTROL = [".git", ".hg", ".svn", ".bzr", "_darcs", ".fossil", ".jj"];
+
 const i18nPathSchema = z.looseObject({
   type: z.enum(["filename", "folder"]).optional().meta(meta({ help: "In the file name, or a folder per language.", description: "filename: the language is in the file name (about.fr.md). folder: each language has a folder (fr/about.md). Default filename.", default: "filename" })),
   position: z.enum(["prefix", "suffix", "root", "collection", "parent", "custom"]).optional().meta(meta({ help: "Where the language goes.", description: "For filename: suffix (about.fr.md, the default) or prefix (fr.about.md). For folder: collection (the collection's path/fr/about.md, the default), root (fr/ before the collection's path), parent (a fr folder beside the file, for nested entries) or custom (template)." })),
-  separator: nonEmpty.optional().meta(meta({ help: "Joins the language and the name.", description: "For filename: what joins the language and the name. Default \".\".", default: "." })),
+  separator: nonEmpty.refine(v => !/[/\\\0]/.test(v), "must not contain / or \\").optional().meta(meta({ help: "Joins the language and the name.", description: "For filename: what joins the language and the name. Default \".\".", default: "." })),
   default: z.enum(["omit", "explicit"]).optional().meta(meta({ title: "Default language file", help: "Plain name, or with the language too.", description: "omit (the default): the default language's file has the plain name (about.md). explicit: it carries the language too (about.en.md, en/about.md).", default: "omit" })),
-  template: z.string().regex(/\{locale\}/, "must contain {locale}").optional().meta(meta({ help: "Folder per language, with {locale}.", description: "For position custom: the folder of each language's files, containing {locale}, like src/content/{locale}/blog.", examples: ["src/content/{locale}/blog"] })),
+  template: z.string().regex(/\{locale\}/, "must contain {locale}")
+    .refine(t => !t.replace(/^\/+|\/+$/g, "").split("/").some(p => p === "" || p === ".." || VERSION_CONTROL.includes(p.toLowerCase())), "must be a folder inside the site, not .. or a .git folder")
+    .optional().meta(meta({ help: "Folder per language, with {locale}.", description: "For position custom: the folder of each language's files, containing {locale}, like src/content/{locale}/blog.", examples: ["src/content/{locale}/blog"] })),
 }).superRefine((v, ctx) => {
   if (v.position === "custom" && v.template === undefined) ctx.addIssue({ code: "custom", message: "a custom position needs a template", path: ["template"] });
   const filename = v.type === undefined || v.type === "filename";
@@ -176,6 +181,7 @@ export const contentNodeSchema: z.ZodType<OrsoContentNode> = z.lazy(() => z.loos
     return;
   }
   if (n.path === undefined) ctx.addIssue({ code: "custom", message: `a ${n.type ?? "collection"} needs a path`, path: [] });
+  if (n.type === "file" && n.i18n !== undefined) ctx.addIssue({ code: "custom", message: "only a collection can be translated", path: ["i18n"] });
   for (const key of ["items", "content"] as const) {
     if (n[key] !== undefined) ctx.addIssue({ code: "custom", message: "only a group can nest entries: set type to group", path: [key] });
   }

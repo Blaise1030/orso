@@ -82,7 +82,7 @@ const canRemove = computed(() => {
   const entry = store.entry;
   if (!entry || store.creating || !store.descriptor || store.readOnlyReason || !removable(entry.collection)) return false;
   // Delete acts on the default-language file; a translation's file is not deleted on its own.
-  if (currentLocale.value && !currentLocale.value.isDefault) return false;
+  if (translationOpen.value) return false;
   return openEntryCollection.value?.operations?.delete !== false;
 });
 const openEntryCollection = computed(() => store.collections.find(c => c.name === store.entry?.collection));
@@ -230,14 +230,17 @@ const slugDirty = computed(() => !!store.entry && slugDraft.value.trim() !== sto
 /** A collection that declares its own `slug` field uses that as the address, so do not show two. */
 const schemaHasSlug = computed(() => !!store.descriptor?.properties?.slug);
 const nameVisibility = computed(() => filenameSpec(openEntryCollection.value?.filename)?.field ?? "always");
+/** A translation (not the default language) is open: rename and delete act on the default's file. */
+const translationOpen = computed(() => !!currentLocale.value && !currentLocale.value.isDefault);
 const canRenameEntry = computed(() => {
   if (!store.entry || !removable(store.entry.collection) || schemaHasSlug.value) return false;
+  if (translationOpen.value) return false;
   if (openEntryCollection.value?.operations?.rename === false && !store.creating) return false;
   if (nameVisibility.value === "hidden") return false;
   if (nameVisibility.value === "create" && !store.creating) return false;
   return true;
 });
-const showGeneratedName = computed(() => !!store.entry && nameVisibility.value === "hidden" || (nameVisibility.value === "create" && !store.creating && !!store.entry));
+const showGeneratedName = computed(() => !!store.entry && (nameVisibility.value === "hidden" || translationOpen.value) || (nameVisibility.value === "create" && !store.creating && !!store.entry));
 watch(entryKey, () => { slugDraft.value = store.entry?.id ?? ""; }, { immediate: true });
 watch(() => store.draftFields, fields => {
   if (!store.creating) return;

@@ -175,6 +175,12 @@ content:
     await expect(entryBinding(page, "content/docs/de/intro.md", branch)).toBeAttached();
     await expect(page.getByTestId("field-title")).toHaveValue("Introduction");
     expect(fs.readFileSync(path.join(dir, "content/docs/de/intro.md"), "utf8")).toBe(INTRO_EN);
+    expect(git(dir, ["show", `${branch}:content/docs/de/intro.md`])).toBe(INTRO_EN.trimEnd());
     expect(git(dir, ["status", "--porcelain"])).toBe("");
+    await expect(await localeItem(page, "de")).toHaveText(/DE.*✓/);
+    await closeMenu(page);
+    // A translation is not renamed or deleted on its own.
+    await expect(page.getByTestId("content-slug")).toHaveCount(0);
+    await expect(page.getByTestId("content-delete")).toHaveCount(0);
   });
 });

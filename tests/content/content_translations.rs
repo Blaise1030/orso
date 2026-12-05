@@ -18,6 +18,9 @@ use serde_json::{json, Value};
 use tower::ServiceExt;
 
 const ABOUT_EN: &str = "---\ntitle: About us\n---\nWe make sites.\n";
+/// Valid for the fake dev server's fixture blog schema.
+const POST: &str =
+    "---\ntitle: About us\ndescription: Who we are\npubDate: \"2026-01-01\"\n---\nWe make sites.\n";
 const ABOUT_FR: &str = "---\ntitle: À propos\n---\nNous faisons des sites.\n";
 
 fn git_cli(dir: &Path, args: &[&str]) -> String {
@@ -45,6 +48,8 @@ struct Env {
     id: String,
     dir: PathBuf,
     branch: String,
+    /// `pages`, or `blog` with a dev server: the fake one only knows the fixture blog schema.
+    collection: &'static str,
 }
 
 fn pages_yml(path: &str) -> String {
@@ -55,28 +60,40 @@ fn pages_yml(path: &str) -> String {
 
 /// A project whose `orso.yml` is `yml`, seeded with `files`, on a change branch.
 async fn env(yml: &str, files: &[(&str, &str)]) -> Env {
+    env_with(yml, files, false).await
+}
+
+/// [`env`] with a running (fake) dev server, which rename needs to check the entries it rewrites.
+async fn env_with(yml: &str, files: &[(&str, &str)], preview: bool) -> Env {
     let tmp = tempfile::tempdir().unwrap();
-    let state = AppState::with_scaffold_install(
-        Config {
-            port: 0,
-            origin: None,
-            projects_dir: tmp.path().to_path_buf(),
-            no_auth: true,
-            token: None,
-            agents_config: None,
-            ..Default::default()
-        },
-        false,
-    );
+    let config = Config {
+        port: 0,
+        origin: None,
+        projects_dir: tmp.path().to_path_buf(),
+        no_auth: true,
+        token: None,
+        agents_config: None,
+        ..Default::default()
+    };
+    let collection = if preview { "blog" } else { "pages" };
+    let yml = yml.replace("name: pages", &format!("name: {collection}"));
+    let state = if preview {
+        AppState::with_options(config, false, common::fake_devserver())
+    } else {
+        AppState::with_scaffold_install(config, false)
+    };
     let info = state.projects.create("Site").await.unwrap();
     let dir = tmp.path().join(&info.id);
     write_file(&dir.join("astro.config.mjs"), "export default {}\n");
-    write_file(&dir.join("orso.yml"), yml);
+    write_file(&dir.join("orso.yml"), &yml);
     for (rel, text) in files {
         write_file(&dir.join(rel), text);
     }
     git_cli(&dir, &["add", "-A"]);
     git_cli(&dir, &["commit", "-m", "seed", "--allow-empty"]);
+    if preview {
+        common::start_fake(&state, &info.id).await;
+    }
     changes::create(&dir, "Translate").await.unwrap();
     let branch = git_cli(&dir, &["branch", "--show-current"]);
     Env {
@@ -85,6 +102,7 @@ async fn env(yml: &str, files: &[(&str, &str)]) -> Env {
         id: info.id,
         dir,
         branch,
+        collection,
     }
 }
 
@@ -131,10 +149,41 @@ async fn read(e: &Env, id: &str, locale: Option<&str>) -> (StatusCode, Value) {
         &e.app,
         "GET",
         &format!(
-            "/api/content/entry?project={}&collection=pages&id={id}{locale}",
-            e.id
+            "/api/content/entry?project={}&collection={}&id={id}{locale}",
+            e.id, e.collection
         ),
         None,
+    )
+    .await
+}
+
+async fn entry_ids(e: &Env) -> Vec<String> {
+    let (s, v) = call(
+        &e.app,
+        "GET",
+        &format!(
+            "/api/content/entries?project={}&collection={}",
+            e.id, e.collection
+        ),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    v["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x["id"].as_str().unwrap().to_string())
+        .collect()
+}
+
+async fn rename(e: &Env, id: &str, slug: &str) -> (StatusCode, Value) {
+    let (_, entry) = read(e, id, None).await;
+    call(
+        &e.app,
+        "POST",
+        "/api/content/entry/rename",
+        Some(json!({"project": e.id, "collection": e.collection, "id": id, "slug": slug, "branch": e.branch, "hash": entry["hash"]})),
     )
     .await
 }
@@ -303,6 +352,7 @@ async fn creating_a_translation_needs_a_change() {
         Some(json!({"project": e.id, "collection": "pages", "id": "about", "locale": "de", "branch": "main"})),
     )
     .await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
     assert_eq!(v["error"]["code"], "CHANGE_REQUIRED", "{s} {v}");
     assert!(!e.dir.join("content/pages/about.de.md").exists());
 }
@@ -317,6 +367,7 @@ async fn folder_translations_round_trip() {
         ],
     )
     .await;
+    assert_eq!(entry_ids(&e).await, ["about"]);
     let (s, en) = read(&e, "about", None).await;
     assert_eq!(s, StatusCode::OK, "{en}");
     assert_eq!(
@@ -389,4 +440,146 @@ async fn invalid_i18n_settings_are_reported() {
             .contains("i18n.path.type"),
         "{v}"
     );
+}
+
+#[tokio::test]
+async fn explicit_default_entries_can_be_renamed_and_deleted() {
+    let e = env_with(
+        &pages_yml("{type: filename, default: explicit}"),
+        &[
+            ("content/pages/about.en.md", POST),
+            ("content/pages/about.fr.md", POST),
+        ],
+        true,
+    )
+    .await;
+    assert_eq!(entry_ids(&e).await, ["about"]);
+    let (s, v) = call(
+        &e.app,
+        "POST",
+        "/api/content/entry/impact",
+        Some(json!({"project": e.id, "collection": e.collection, "id": "about"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+
+    let (s, v) = rename(&e, "about", "info").await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        std::fs::read_to_string(e.dir.join("content/pages/info.en.md")).unwrap(),
+        POST
+    );
+    assert!(!e.dir.join("content/pages/about.en.md").exists());
+
+    let (_, info) = read(&e, "info", None).await;
+    let (s, v) = call(
+        &e.app,
+        "DELETE",
+        "/api/content/entry",
+        Some(json!({"project": e.id, "collection": e.collection, "id": "info", "branch": e.branch, "hash": info["hash"]})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(!e.dir.join("content/pages/info.en.md").exists());
+}
+
+#[tokio::test]
+async fn renaming_cannot_take_a_name_that_reads_as_a_translation() {
+    let e = env_with(
+        &pages_yml("{type: filename, separator: \"-\"}"),
+        &[("content/pages/about.md", POST)],
+        true,
+    )
+    .await;
+    let (s, v) = rename(&e, "about", "news-fr").await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert!(
+        v["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("translation"),
+        "{v}"
+    );
+    assert!(e.dir.join("content/pages/about.md").exists());
+    assert!(!e.dir.join("content/pages/news-fr.md").exists());
+}
+
+#[tokio::test]
+async fn a_collection_uses_its_own_languages_over_the_root() {
+    let yml = pages_yml("{type: filename}").replace(
+        "      scheme: files\n",
+        "      scheme: files\n      locales: [es, fr, it]\n      default: es\n",
+    );
+    let e = env(
+        &yml,
+        &[
+            ("content/pages/about.md", ABOUT_EN),
+            ("content/pages/about.fr.md", ABOUT_FR),
+        ],
+    )
+    .await;
+    let (s, v) = call(
+        &e.app,
+        "GET",
+        &format!("/api/content/collections?project={}", e.id),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        v["collections"][0]["i18n"],
+        json!({"default": "es", "locales": ["es", "fr", "it"]})
+    );
+    assert_eq!(entry_ids(&e).await, ["about"]);
+    let (s, about) = read(&e, "about", None).await;
+    assert_eq!(s, StatusCode::OK, "{about}");
+    assert_eq!(about["locale"], "es");
+    assert_eq!(
+        translations(&about),
+        [
+            ("es".into(), true),
+            ("fr".into(), true),
+            ("it".into(), false)
+        ]
+    );
+    // The root's languages are not this collection's.
+    let (s, _) = read(&e, "about", Some("de")).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    let (s, v) = call(
+        &e.app,
+        "POST",
+        "/api/content/entry/translation",
+        Some(json!({"project": e.id, "collection": "pages", "id": "about", "locale": "it", "branch": e.branch})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        std::fs::read_to_string(e.dir.join("content/pages/about.it.md")).unwrap(),
+        ABOUT_EN
+    );
+}
+
+#[tokio::test]
+async fn a_template_into_version_control_metadata_is_refused() {
+    let e = env(
+        &pages_yml("{type: folder, position: custom, template: \".git/{locale}\"}"),
+        &[("content/pages/about.md", ABOUT_EN)],
+    )
+    .await;
+    let (s, v) = call(
+        &e.app,
+        "GET",
+        &format!("/api/content/collections?project={}", e.id),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert!(
+        v["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("i18n.path.template"),
+        "{v}"
+    );
+    assert!(!e.dir.join(".git/fr").exists());
 }

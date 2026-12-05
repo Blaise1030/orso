@@ -126,6 +126,7 @@
                 "separator": {
                   "type": "string",
                   "minLength": 1,
+                  "pattern": "^[^/\\\\]+$",
                   "description": "For filename: what joins the language and the name. Default \".\"."
                 },
                 "default": {
@@ -135,9 +136,16 @@
                 "template": {
                   "type": "string",
                   "pattern": "\\{locale\\}",
+                  "not": { "pattern": "(^|/)(\\.\\.|\\.[Gg][Ii][Tt]|\\.[Hh][Gg]|\\.[Ss][Vv][Nn]|\\.[Bb][Zz][Rr]|_[Dd][Aa][Rr][Cc][Ss]|\\.[Ff][Oo][Ss][Ss][Ii][Ll]|\\.[Jj][Jj])(/|$)" },
                   "description": "For position custom: the folder of each language's files, containing {locale}, like src/content/{locale}/blog."
                 }
-              }
+              },
+              "if": {
+                "properties": { "type": { "const": "folder" } },
+                "required": ["type"]
+              },
+              "then": { "properties": { "position": { "enum": ["root", "collection", "parent", "custom"] } } },
+              "else": { "properties": { "position": { "enum": ["prefix", "suffix"] } } }
             }
           }
         }
@@ -291,7 +299,17 @@
       "else": {
         "required": ["path"],
         "not": { "anyOf": [{ "required": ["items"] }, { "required": ["content"] }] }
-      }
+      },
+      "allOf": [
+        {
+          "description": "Only a collection can be translated.",
+          "if": {
+            "properties": { "type": { "const": "file" } },
+            "required": ["type"]
+          },
+          "then": { "not": { "required": ["i18n"] } }
+        }
+      ]
     },
     "contentView": {
       "type": "object",

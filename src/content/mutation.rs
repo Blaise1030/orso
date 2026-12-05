@@ -203,11 +203,7 @@ pub(super) fn entry_path(c: &catalog::ContentCollection, id: &str) -> Result<Str
             _ => return Err(unsafe_path("content path escapes the project")),
         }
     }
-    if parts.iter().any(|p| {
-        [".git", ".hg", ".svn", ".bzr", "_darcs", ".fossil", ".jj"]
-            .iter()
-            .any(|v| p.eq_ignore_ascii_case(v))
-    }) {
+    if parts.iter().any(|p| super::i18n::version_control(p)) {
         return Err(unsafe_path("content path enters version-control metadata"));
     }
     Ok(parts.join("/"))
@@ -741,6 +737,37 @@ fn untranslated_rel(c: &catalog::ContentCollection, id: &str) -> String {
     }
 }
 
+/// Path of `id`'s default-language file: [`entry_path`], or in a translated collection the
+/// default language's file (`about.en.md` when the default carries its code too).
+pub(super) fn default_entry_path(
+    c: &catalog::ContentCollection,
+    id: &str,
+) -> Result<String, ApiError> {
+    let rel = entry_path(c, id)?;
+    match c.i18n.as_ref() {
+        None => Ok(rel),
+        Some(i18n) => catalog::locale_path(c, &untranslated_rel(c, id), &i18n.default),
+    }
+}
+
+/// Refuse a new entry name (created or renamed to) that would read as a translation of
+/// another entry in a translated collection, like `news-fr` with `-` before suffixed codes.
+pub(super) fn refuse_translation_name(
+    c: &catalog::ContentCollection,
+    id: &str,
+) -> Result<(), ApiError> {
+    let Some(i18n) = c.i18n.as_ref() else {
+        return Ok(());
+    };
+    let base = c.loader["base"].as_str().unwrap_or_default();
+    if i18n.reserved(base, &untranslated_rel(c, id)) {
+        return Err(invalid_slug(&format!(
+            "{id} reads as a translation of another entry; choose another name"
+        )));
+    }
+    Ok(())
+}
+
 /// In a translated collection, the file of `locale` (default when `None`) for `id`, plus the
 /// entry's untranslated path and the language. A new entry must be created in the default
 /// language under a name that cannot read as a translation.
@@ -764,12 +791,7 @@ fn translated_rel(
                 "Create the entry in the default language, then add its translations",
             ));
         }
-        let base = c.loader["base"].as_str().unwrap_or_default();
-        if i18n.reserved(base, &entry_rel) {
-            return Err(invalid_slug(&format!(
-                "{id} reads as a translation of another entry; choose another name"
-            )));
-        }
+        refuse_translation_name(c, id)?;
     }
     let locale = locale.unwrap_or(&i18n.default).to_string();
     let path = catalog::locale_path(c, &entry_rel, &locale)?;

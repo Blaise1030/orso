@@ -59,6 +59,15 @@ describe("orso.json schema", () => {
     expect(paths.some(p => p.startsWith(JSON.stringify(["content", 1, "i18n"]).slice(0, -1)))).toBe(true);
     expect(schemaProblems({ content: [{ name: "docs", type: "group", i18n: true, items: [{ name: "guides", path: "g", i18n: true }] }] }).map(p => p.message))
       .toEqual(["a group must not have i18n: it is only a sidebar heading"]);
+    // As the daemon: translations are per collection, and a separator stays in the file name.
+    expect(schemaProblems({ i18n: { locales: ["en"] }, content: [{ name: "about", type: "file", path: "a.md", i18n: true }] }).map(p => [p.path, p.message]))
+      .toEqual([[["content", 0, "i18n"], "only a collection can be translated"]]);
+    for (const separator of ["/", "a\\b"]) {
+      expect(schemaProblems({ i18n: { locales: ["en"] }, content: [{ name: "p", path: "p", i18n: { path: { separator } } }] }).map(p => p.path.join(".")))
+        .toEqual(["content.0.i18n.path.separator"]);
+    }
+    expect(schemaProblems({ i18n: { locales: ["en"] }, content: [{ name: "p", path: "p", i18n: { path: { type: "folder", position: "custom", template: ".git/{locale}" } } }] }).map(p => p.path.join(".")))
+      .toEqual(["content.0.i18n.path.template"]);
   });
 
   it("accepts groups nesting entries under items or content", () => {

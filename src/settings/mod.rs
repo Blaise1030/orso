@@ -620,13 +620,15 @@ fn i18n_of(
     };
     for node in flatten_content(content) {
         if let Some(value) = &node.i18n {
+            // Keep the first problem under `content`, which may be from `content_of`.
             if node.node_type == "file" {
-                errors.insert(
-                    "content".into(),
-                    format!("{:?}: i18n is only supported on collections", node.name),
-                );
+                errors.entry("content".into()).or_insert_with(|| {
+                    format!("{:?}: i18n is only supported on collections", node.name)
+                });
             } else if let Err(message) = i18n::collection_config(root.as_ref(), value) {
-                errors.insert("content".into(), format!("{:?} {message}", node.name));
+                errors
+                    .entry("content".into())
+                    .or_insert_with(|| format!("{:?} {message}", node.name));
             }
         }
     }
@@ -2280,16 +2282,27 @@ mod tests {
         );
         let nested = validate_content(json!([
             { "name": "docs", "type": "group", "items": [
-                { "name": "guides", "path": "src/content/guides", "i18n": { "path": { "type": "zip" } } },
+                { "name": "guides", "path": "src/content/guides", "i18n": { "locales": ["en", "fr"], "path": { "type": "zip" } } },
             ] },
         ]))
         .unwrap_err();
         let flat = validate_content(json!([
-            { "name": "guides", "path": "src/content/guides", "i18n": { "path": { "type": "zip" } } },
+            { "name": "guides", "path": "src/content/guides", "i18n": { "locales": ["en", "fr"], "path": { "type": "zip" } } },
         ]))
         .unwrap_err();
         assert_eq!(nested["content"], flat["content"]);
         assert!(nested["content"].starts_with("\"guides\""), "{nested:?}");
+        assert!(nested["content"].contains("i18n.path.type"), "{nested:?}");
+    }
+
+    #[test]
+    fn content_reports_the_first_bad_translated_collection() {
+        let err = validate_content(json!([
+            { "name": "a", "path": "src/content/a", "i18n": { "locales": ["en", "fr"], "path": { "type": "zip" } } },
+            { "name": "b", "path": "src/content/b", "i18n": { "locales": ["en"], "scheme": "other" } },
+        ]))
+        .unwrap_err();
+        assert!(err["content"].starts_with("\"a\""), "{err:?}");
     }
 
     #[test]
@@ -2531,6 +2544,26 @@ mod tests {
         expected.extend(["path", "fields"]);
         expected.sort_unstable();
         assert_eq!(banned, expected);
+        // As `i18n_of`: only a collection is translated, and its file names keep separators
+        // and folders inside the site.
+        assert_eq!(
+            node["allOf"][0]["if"]["properties"]["type"]["const"],
+            "file"
+        );
+        assert_eq!(node["allOf"][0]["then"]["not"]["required"], json!(["i18n"]));
+        let path = &schema["$defs"]["contentI18n"]["oneOf"][1]["properties"]["path"];
+        assert_eq!(path["properties"]["separator"]["pattern"], "^[^/\\\\]+$");
+        assert!(path["properties"]["template"]["not"]["pattern"]
+            .as_str()
+            .is_some_and(|p| p.contains("[Gg][Ii][Tt]") && p.contains("\\.\\.")));
+        assert_eq!(
+            path["then"]["properties"]["position"]["enum"],
+            json!(["root", "collection", "parent", "custom"])
+        );
+        assert_eq!(
+            path["else"]["properties"]["position"]["enum"],
+            json!(["prefix", "suffix"])
+        );
         // Unknown field types are preserved and shown read-only, never rejected,
         // so `type` on a field must stay a free string rather than an enum.
         assert!(schema["$defs"]["field"]["properties"]["type"]

@@ -66,6 +66,13 @@ fn valid_locale(code: &str) -> bool {
         && parts.all(|p| (1..=8).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_alphanumeric()))
 }
 
+/// A version-control metadata folder name (`.git`, `.hg`, …), in any case.
+pub(crate) fn version_control(part: &str) -> bool {
+    [".git", ".hg", ".svn", ".bzr", "_darcs", ".fossil", ".jj"]
+        .iter()
+        .any(|v| part.eq_ignore_ascii_case(v))
+}
+
 fn locales_of(obj: &Map<String, Value>) -> Result<Option<Vec<String>>, String> {
     let Some(value) = obj.get("locales") else {
         return Ok(None);
@@ -162,7 +169,9 @@ fn path_rule(value: Option<&Value>) -> Result<(PathRule, bool), String> {
                         .map(|t| t.trim_matches('/'))
                         .filter(|t| {
                             t.contains("{locale}")
-                                && !t.split('/').any(|p| p == ".." || p.is_empty())
+                                && !t
+                                    .split('/')
+                                    .any(|p| p == ".." || p.is_empty() || version_control(p))
                         })
                         .ok_or("i18n.path.template must be a folder path containing {locale}")?;
                     FolderPosition::Custom(template.to_string())
@@ -253,8 +262,11 @@ impl CollectionI18n {
         locale == self.default && !self.explicit
     }
 
+    /// The locales whose files carry their code, longest first so `pt-BR` is tried before `pt`.
     fn translations(&self) -> impl Iterator<Item = &String> {
-        self.locales.iter().filter(|l| !self.plain(l))
+        let mut out: Vec<&String> = self.locales.iter().filter(|l| !self.plain(l)).collect();
+        out.sort_by_key(|l| std::cmp::Reverse(l.len()));
+        out.into_iter()
     }
 
     /// Repo-relative path of `locale`'s copy of the entry at `entry_rel` (relative to `base`,
@@ -451,6 +463,59 @@ mod tests {
     }
 
     #[test]
+    fn a_locale_that_starts_another_does_not_swallow_it() {
+        let c = collection_config(
+            None,
+            &json!({"locales": ["en", "pt", "pt-BR"], "path": {"position": "prefix", "separator": "-"}}),
+        )
+        .unwrap();
+        assert_eq!(
+            c.classify("pages", "pages/pt-BR-about.md"),
+            pair("about.md", "pt-BR")
+        );
+        assert_eq!(
+            c.classify("pages", "pages/pt-about.md"),
+            pair("about.md", "pt")
+        );
+    }
+
+    #[test]
+    fn a_dotted_name_that_is_not_a_locale_is_its_own_entry() {
+        let c = cfg(json!({"type": "filename"}));
+        assert_eq!(
+            c.classify("content/pages", "content/pages/about.es.md"),
+            pair("about.es.md", "en")
+        );
+        assert_eq!(
+            c.classify("pages", "pages/notes.v2.md"),
+            pair("notes.v2.md", "en")
+        );
+    }
+
+    #[test]
+    fn suffix_with_a_separator_and_explicit_prefix() {
+        let suffix = cfg(json!({"type": "filename", "separator": "-"}));
+        assert_eq!(
+            suffix.path_for("pages", "about.md", "fr"),
+            "pages/about-fr.md"
+        );
+        assert_eq!(
+            suffix.classify("pages", "pages/about-fr.md"),
+            pair("about.md", "fr")
+        );
+        let prefix = cfg(json!({"type": "filename", "position": "prefix", "default": "explicit"}));
+        assert_eq!(
+            prefix.path_for("pages", "about.md", "en"),
+            "pages/en.about.md"
+        );
+        assert_eq!(
+            prefix.classify("pages", "pages/en.about.md"),
+            pair("about.md", "en")
+        );
+        assert_eq!(prefix.classify("pages", "pages/about.md"), None);
+    }
+
+    #[test]
     fn explicit_default_names_the_default_locale_too() {
         let c = cfg(json!({"type": "filename", "default": "explicit"}));
         assert_eq!(c.path_for("pages", "about.md", "en"), "pages/about.en.md");
@@ -587,6 +652,9 @@ mod tests {
             json!({"path": {"type": "filename", "separator": "/"}}),
             json!({"path": {"type": "folder", "position": "custom"}}),
             json!({"path": {"type": "folder", "position": "custom", "template": "../{locale}"}}),
+            json!({"path": {"type": "folder", "position": "custom", "template": ".git/{locale}"}}),
+            json!({"path": {"type": "folder", "position": "custom", "template": "vendor/.GIT/{locale}"}}),
+            json!({"path": {"type": "folder", "position": "custom", "template": "{locale}/.hg"}}),
             json!({"path": {"default": "sometimes"}}),
             json!("files"),
         ] {
