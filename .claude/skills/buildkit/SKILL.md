@@ -23,6 +23,8 @@ These skills must be installed beside this one. Check before starting; if one is
 | `elephant-goldfish-review` | build.md (`test_critic` on the tests) and review.md (pass 1 on the PR) |
 | `demokit` | review.md, only when the change touches UI |
 
+Tools: git, and a subagent tool for the fresh code and security reviewers. Without one, say so in the PR and ask a human for those reviews instead of reviewing your own work. The tracker CLI, code review and security review tools come from the project rules.
+
 ## Project rules
 
 The phase files hold the process. The project's own rules decide the rest: tracker and labels, integration (branch names, bases, building on unmerged work), commit and PR format, required checks, test locations, ownership, review and security rules, and where demos go.

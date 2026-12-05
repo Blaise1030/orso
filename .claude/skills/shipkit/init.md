@@ -20,6 +20,7 @@
 Stop and tell the human if any of these fail:
 - Inside a git repo.
 - The skills in `/shipkit`'s and `/buildkit`'s **Requires** tables are installed.
+- The tools those sections list are available (git, a subagent tool, a way to ask the human). Report a missing one; only a missing skill or git stops init. Check `demokit`'s tools only if the project has UI.
 - Working tree clean. If it isn't, offer an isolated workspace; never stash someone's work.
 - The tracker's CLI or API is reachable, if a tracker is already known.
 

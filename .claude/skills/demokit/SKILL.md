@@ -8,6 +8,9 @@ description: Use when asked for a product demo video, walkthrough clip, feature 
 ## Overview
 Script the demo in Playwright and record it with `recordVideo`. Headless Chromium draws no cursor and doesn't zoom, so `demokit.ts` (in this directory) draws them into the page: a cursor that glides between targets, a ripple on each click, CSS zoom/pan that stays sharp (the page is re-rendered, not upscaled), and caption pills. Then trim and encode with ffmpeg.
 
+## Requires
+Node 18 or later, Playwright with Chromium (`npx playwright install chromium`), and `ffmpeg` on the PATH for trimming and encoding. Check with `node -v`, `npx playwright --version` and `ffmpeg -version` before starting; if one is missing, say which and how to install it, and stop.
+
 ## Look and feel: the wizard
 Cursor style, click effect, easing, zoom depth, caption style and typing speed all come from a theme. If the project has no `demo-theme.json` yet, or the user wants to change how demos look, run the designer and let them pick:
 ```bash

@@ -21,6 +21,8 @@ These skills must be installed beside this one. Check before starting; if one is
 | `elephant-goldfish-review` | spec.md and plan.md, before their gates (and inside `buildkit`) |
 | `demokit` | inside `buildkit`, for slices that touch UI |
 
+Tools: git with worktrees (or another way to give each slice its own workspace), a subagent tool to run slices in parallel, and a way to ask the human questions (for init.md and spec.md). Without subagents, build slices one at a time and say so. The tracker CLI and review tools come from the project rules; init.md checks them.
+
 ## Project rules
 
 The phase files hold the process. The project's own rules decide everything else: tracker and labels, where artifacts live, integration (branch names, bases, building on unmerged work), commit and PR format, required checks, test locations, ownership, review and security rules, and the release checklist.

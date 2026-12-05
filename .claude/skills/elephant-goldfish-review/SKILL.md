@@ -33,7 +33,7 @@ Each persona is a file in [personas/](personas/). Pick by what's being reviewed:
 ## Run it
 
 1. **Spawn one fresh read-only subagent per persona** (Claude Code: `Agent`, `subagent_type: "Explore"`, which can't edit files), in parallel. Give each one only:
-   - the path to the artifact (spec, plan, or `gh pr diff <n>` saved to a file plus the PR body; for `test_critic`, the acceptance criteria and the changed test files),
+   - the path to the artifact (spec, plan, or the PR's diff saved to a file (for example `git diff <base>...<head>`, or `gh pr diff <n>` on GitHub) plus the PR body; for `test_critic`, the acceptance criteria and the changed test files),
    - the path to its persona file, and the mode,
    - the project rules the artifact must follow, as paths (for example `docs/conventions/architecture.md` for a plan).
 
