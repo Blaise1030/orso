@@ -126,8 +126,8 @@ Every slice also updates `schemas/orso.schema.json` (synced to templates) and th
 - Out of scope: none.
 - Done when: e2e + unit tests pass locally, all CI checks green, PR closes the issue
 
-## Slice 12: Open a repo that only has `.pages.yml`
-- Issue: #150 (https://github.com/Blaise1030/orso/issues/150)
+## Slice 12: Open a repo that only has `.pages.yml` (dropped)
+- Issue: #150 (https://github.com/Blaise1030/orso/issues/150), closed as not planned on 2026-12-06: not needed. Kept below for reference; don't build it.
 - Depends on: 1, 3, 4, 9, 10 (the keys it maps must exist)
 - Flow: developer opens a repo with `.pages.yml` and no `orso.yml` → Content works from it; Settings shows "Using .pages.yml" and **Save as orso.yml** writes an equivalent `orso.yml`.
 - E2E spec: `e2e/specs/content/pages-yml.spec.ts` — seed the Pages CMS docs' example config; collections, media upload and a list field work; Save as orso.yml → file exists, Content unchanged.
@@ -177,4 +177,4 @@ Every slice also updates `schemas/orso.schema.json` (synced to templates) and th
 - Done when: e2e + unit tests pass locally, all CI checks green, PR closes the issue
 
 ## Parallelism
-Independent from the start: 1, 4, 5, 6, 7, 8, 10, 13, 16 (15 is dropped). Then 2 (after 1), 9 (after 8), 11 (after 4), 3 (after 2), 14 (after 13 and 9), 12 last.
+Independent from the start: 1, 4, 5, 6, 7, 8, 10, 13, 16 (15 is dropped). Then 2 (after 1), 9 (after 8), 11 (after 4), 3 (after 2), 14 (after 13 and 9). 12 is dropped.
