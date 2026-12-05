@@ -13,7 +13,7 @@
    1. Write the slice's end-to-end test and watch it fail.
    2. For each acceptance criterion, run the cycle below.
    3. The end-to-end test passes last.
-6. When you hit a bug, use `systematic-debugging` rather than guessing. Its fix starts with a failing test that reproduces the bug.
+6. When something breaks, follow **When something breaks** below rather than guessing.
 7. Make small commits in the project's commit format.
 
 ## The rule
@@ -31,6 +31,17 @@ For each behaviour:
 5. **Refactor.** Remove duplication, improve names, extract helpers. No new behaviour. Stay green.
 
 Run the narrowest tests while you iterate: the one test, then its file. Before moving on to VALIDATE, run the tests the project's verification rules require before a PR. That is the project's suite for this slice, not necessarily every test: CI runs the rest. Report any failure by name, even one you didn't cause.
+
+## When something breaks
+
+**No fix before you know the root cause.** A test failure, a bug or a build error gets these four steps, in order:
+
+1. **Root cause.** Read the whole error and stack trace. Reproduce it reliably. Check what changed recently. Trace the bad value back to where it came from, not where it surfaced.
+2. **Compare.** Find similar code that works, and list every difference from the broken code.
+3. **One hypothesis.** State it ("X fails because Y"), and test it with the smallest change. One variable at a time. Wrong? Form a new one; don't stack fixes.
+4. **Fix with a test.** Write a failing test that reproduces the bug, then one fix for the root cause, then run the tests again.
+
+Stop and go back to step 1 if you catch yourself trying "just one more fix", changing several things at once, or fixing without understanding why. **After 3 failed fixes, stop:** the design is probably wrong. Say so in the item and ask the human, rather than trying a fourth.
 
 ## Stuck
 

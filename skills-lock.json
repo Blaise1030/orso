@@ -25,12 +25,6 @@
       "source": "benjitaylor/skills",
       "sourceType": "github"
     },
-    "systematic-debugging": {
-      "computedHash": "4d30d3c4f62f4af8e416ce676178c3cfa5393ec4720da3c20f87444877c367b4",
-      "skillPath": "skills/systematic-debugging/SKILL.md",
-      "source": "obra/superpowers",
-      "sourceType": "github"
-    },
     "writing-skills": {
       "computedHash": "52cdfda22598fcdb50374e7ef51fc8c1122dd1a36aa609a437b2662d500104e8",
       "skillPath": "skills/writing-skills/SKILL.md",

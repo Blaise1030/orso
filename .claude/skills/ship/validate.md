@@ -11,7 +11,7 @@
    - Output from before your last change doesn't count. Neither does a subagent's report that something passed: check it yourself.
    - Not "should pass", "looks fine" or "probably". If you didn't run it, say it wasn't run.
 2. If a check fails, go back to BUILD for that failure. A test the project lists as known-flaky gets one rerun on its own first.
-3. **If the slice changes UI,** record a short demo of the flow with `recording-product-demos` and save it where the project keeps demos.
+3. **If the slice changes UI,** record a short demo of the flow with `record-product-video` and save it where the project keeps demos.
 4. Open a **draft** PR against the target from the integration rules.
    - Write the title and body in the project's PR format, and fill every section of its template.
    - Link the slice's tracker item.
