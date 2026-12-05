@@ -792,18 +792,71 @@ async fn descriptor_omits_hidden_fields() {
 }
 
 #[tokio::test]
-async fn catalog_rejects_groups() {
+async fn catalog_nav_nests_groups_and_lists_their_collections() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     write(&root.join("astro.config.mjs"), "export default {}");
     write(
         &root.join("orso.yml"),
-        "content:\n  - name: blog\n    type: group\n    content:\n      - name: posts\n        path: src/content/posts\n",
+        "content:\n  - name: docs\n    label: Docs\n    type: group\n    items:\n      - name: guides\n        path: src/content/guides\n      - name: api\n        type: group\n        content:\n          - name: endpoints\n            path: src/content/endpoints\n  - name: posts\n    path: src/content/posts\n",
+    );
+    git_init(root);
+    let (collections, nav) = list_catalog(root).await.unwrap();
+    let names: Vec<_> = collections.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, vec!["guides", "endpoints", "posts"]);
+    let tree = serde_json::to_value(&nav).unwrap();
+    assert_eq!(
+        tree,
+        json!([
+            { "name": "docs", "label": "Docs", "type": "group", "children": [
+                { "name": "guides", "type": "collection" },
+                { "name": "api", "type": "group", "children": [
+                    { "name": "endpoints", "type": "collection" },
+                ] },
+            ] },
+            { "name": "posts", "type": "collection" },
+        ])
+    );
+}
+
+#[tokio::test]
+async fn catalog_carries_icons_and_create_labels() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.yml"),
+        "content:\n  - name: news\n    path: src/content/news\n    icon: News01\n    create:\n      label: Add a newsletter\n  - name: media\n    type: group\n    icon: Image01\n    items:\n      - name: photos\n        path: src/content/photos\n",
+    );
+    git_init(root);
+    let (collections, nav) = list_catalog(root).await.unwrap();
+    let wire = serde_json::to_value(&collections).unwrap();
+    assert_eq!(wire[0]["create"], json!({ "label": "Add a newsletter" }));
+    assert!(wire[1].get("create").is_none(), "{}", wire[1]);
+    assert_eq!(
+        serde_json::to_value(&nav).unwrap(),
+        json!([
+            { "name": "news", "type": "collection", "icon": "News01" },
+            { "name": "media", "type": "group", "icon": "Image01", "children": [
+                { "name": "photos", "type": "collection" },
+            ] },
+        ])
+    );
+}
+
+#[tokio::test]
+async fn catalog_rejects_a_group_with_a_path() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    write(
+        &root.join("orso.yml"),
+        "content:\n  - name: blog\n    type: group\n    path: src/content\n    items:\n      - name: posts\n        path: src/content/posts\n",
     );
     git_init(root);
     let err = list_collections(root).await.unwrap_err();
     assert!(
-        err.message.contains("groups are not supported"),
+        err.message.contains("group must not have a path"),
         "{}",
         err.message
     );
@@ -884,4 +937,47 @@ async fn descriptor_missing_component_errors() {
     git_init(root);
     let err = list_collections(root).await.unwrap_err();
     assert_eq!(err.reason, Some("invalid_settings"));
+}
+
+/// Field descriptors for a `posts` collection whose `fields` are the given orso.json list.
+async fn post_fields(fields: Value) -> Value {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    write(&root.join("astro.config.mjs"), "export default {}");
+    let settings = json!({ "content": [{
+        "name": "posts", "path": "src/content/posts", "pattern": "*.md", "kind": "markdown",
+        "fields": fields
+    }] });
+    write(&root.join("orso.json"), &settings.to_string());
+    git_init(root);
+    list_collections(root).await.unwrap()[0].fields["properties"].clone()
+}
+
+#[tokio::test]
+async fn text_field_is_a_multiline_string() {
+    let props = post_fields(json!([
+        { "name": "summary", "type": "text" },
+        { "name": "title", "type": "string" }
+    ]))
+    .await;
+    assert_eq!(props["summary"]["type"], "string");
+    assert_eq!(props["summary"]["multiline"], true);
+    assert_eq!(props["title"].get("multiline"), None);
+}
+
+#[tokio::test]
+async fn code_field_language_from_language_or_options_format() {
+    let props = post_fields(json!([
+        { "name": "css", "type": "code", "language": "css" },
+        { "name": "script", "type": "code", "options": { "format": "javascript" } },
+        { "name": "both", "type": "code", "language": "html", "options": { "format": "css" } },
+        { "name": "plain", "type": "code" }
+    ]))
+    .await;
+    assert_eq!(props["css"]["type"], "code");
+    assert_eq!(props["css"]["language"], "css");
+    assert_eq!(props["script"]["language"], "javascript");
+    // The flat orso key wins over the Pages CMS spelling when both are set.
+    assert_eq!(props["both"]["language"], "html");
+    assert_eq!(props["plain"].get("language"), None);
 }

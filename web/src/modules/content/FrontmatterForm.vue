@@ -13,6 +13,8 @@ import type { FieldDescriptor } from "@/core/types";
 import { humanize, humanizeLower } from "@orso/utils";
 // The calendar is only needed for date fields, so it stays out of the startup bundle.
 const DatePicker = defineAsyncComponent(() => import("./DatePicker.vue"));
+// CodeMirror and its languages load only when an entry has a code field.
+const CodeField = defineAsyncComponent(() => import("./CodeField.vue"));
 import ImageDialog, { ACCEPTED_IMAGES, IMAGE_REGISTRY, type PendingImage } from "./ImageDialog.vue";
 import { REFERENCE_ENTRIES } from "./references";
 
@@ -275,7 +277,9 @@ const placeholder = computed(() => (phrase.value ? `Enter ${phrase.value}` : "En
         <ImageDialog v-model:open="imageOpen" :file="imageFile" @insert="chooseImage" />
       </LabelTarget>
 
-      <UTextarea v-else-if="descriptor.type === 'code'" :id="id" :data-testid="id" class="w-full font-mono" :rows="8" :disabled="locked" :placeholder="placeholder" :model-value="modelValue as string | undefined" @update:model-value="setText" />
+      <LabelTarget v-else-if="descriptor.type === 'code'" :id="id">
+        <CodeField :id="id" :data-testid="id" :language="descriptor.language" :readonly="locked" :placeholder="placeholder" :model-value="typeof modelValue === 'string' ? modelValue : ''" @update:model-value="setText" />
+      </LabelTarget>
 
       <div v-else-if="descriptor.type === 'color'" class="flex items-center gap-1">
         <UInput type="color" class="shrink-0" :ui="{ base: 'size-8 cursor-pointer p-0.5' }" :disabled="locked" :aria-label="`Pick ${phrase ?? 'colour'}`" :data-testid="`${id}-picker`" :model-value="pickerValue(modelValue)" @update:model-value="setText" />
@@ -291,6 +295,8 @@ const placeholder = computed(() => (phrase.value ? `Enter ${phrase.value}` : "En
         <UInput :id="id" :data-testid="id" class="w-full" :disabled="locked" :model-value="modelValue as string | undefined" @update:model-value="setText" />
         <input v-if="!locked" type="file" :data-testid="`${id}-file`" @change="onFile" />
       </div>
+
+      <UTextarea v-else-if="descriptor.type === 'string' && descriptor.multiline" :id="id" :data-testid="id" class="w-full" autoresize :rows="3" :disabled="locked" :placeholder="placeholder" :model-value="modelValue as string | undefined" @update:model-value="setText" />
 
       <UInput v-else :id="id" :data-testid="id" type="text" class="w-full" :disabled="locked" :pattern="descriptor.pattern" :placeholder="placeholder" :model-value="modelValue as string | undefined" @update:model-value="setText" />
     </UFormField>

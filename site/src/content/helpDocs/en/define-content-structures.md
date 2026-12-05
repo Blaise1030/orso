@@ -37,9 +37,21 @@ There are three kinds of node:
 | ------------ | ----------------------------------------------------------------- |
 | `collection` | Many files in `path` matching `pattern` (the default)              |
 | `file`       | One single file at `path`, opened straight in the editor           |
-| `group`      | A heading in the Content sidebar that nests other nodes in `content` |
+| `group`      | A heading in the Content sidebar that nests other nodes in `items` (or `content`) |
 
-A collection needs a `name` (unique across the whole list) and a `path`. `kind` is `markdown`, `mdx`, `json` or `yaml`, and is worked out from `pattern` when you leave it out. Supported patterns are `*.md`, `*.mdx`, `*.json`, `*.yml` and `*.yaml`. Each field needs a `name` and a `type` such as `string`, `text`, `number`, `boolean`, `date`, `select`, `image`, `reference`, `array` or `object`. A field named `body` with type `rich-text` is the Markdown body. The optional `view` chooses the columns of the entry list, the column that opens an entry (`primary`), and the first sort and search.
+A collection needs a `name` (unique across the whole list, groups included) and a `path`. `kind` is `markdown`, `mdx`, `json` or `yaml`, and is worked out from `pattern` when you leave it out. Supported patterns are `*.md`, `*.mdx`, `*.json`, `*.yml` and `*.yaml`. Each field needs a `name` and a `type` such as `string`, `text`, `number`, `boolean`, `date`, `select`, `image`, `reference`, `array` or `object`. A field named `body` with type `rich-text` is the Markdown body. The optional `view` chooses the columns of the entry list, the column that opens an entry (`primary`), and the first sort and search.
+
+A group has a `name`, an optional `label`, and its nodes under `items`, the name Pages CMS uses, or `content`. Use one of the two. A group has no `path` or `fields`, and groups can nest inside groups. In the Content sidebar the label is a heading that folds its collections away when you click it.
+
+```yaml
+content:
+  - name: docs
+    label: Docs
+    type: group
+    items:
+      - { name: guides, label: Guides, path: src/content/guides }
+      - { name: reference, label: Reference, path: src/content/reference }
+```
 
 Defining a structure does not create any files. Add entries afterwards in the Content tab.
 
@@ -57,6 +69,26 @@ fields:
 ```
 
 The entry form shows the field greyed out, whatever its type. On an `object`, a list or a block, every field inside it is read-only too. If a save tries to change a read-only value anyway, orso refuses it with "date is read-only" (naming the field) and leaves the file as it was. The value can still be changed by editing the file directly.
+
+## Icons and the create button
+
+Give any collection, file or group an `icon` to show next to its name in the Content sidebar. Use a [Hugeicons](https://hugeicons.com/icons) name in PascalCase, as Pages CMS does: `News01`, `Image01`, `Calendar03`. A name Hugeicons does not have shows the default icon instead. On a collection, `create.label` changes the text of the **New entry** button.
+
+```yaml
+content:
+  - name: newsletters
+    label: Newsletters
+    path: src/content/newsletters
+    icon: News01
+    create:
+      label: Add a newsletter
+  - name: media
+    label: Media
+    type: group
+    icon: Image01
+    items:
+      - { name: photos, label: Photos, path: src/content/photos }
+```
 
 ## Reuse fields with components
 
@@ -91,7 +123,7 @@ Rules orso checks when it saves:
 
 ## Edit the structure in Settings
 
-You do not have to write this YAML by hand. Open **Settings** for the project and use the **Content** section: add collections, files and groups, edit their fields and list view, and manage reusable definitions on the **Components** tab. The same form sets the filename template, exclude list, subfolders, format, frontmatter delimiters, list mode, create/rename/delete, and a preview link such as `/blog/{slug}/`. Saving writes `content` and `components` back to `orso.yml`, and the Content tab reloads. Prefer typing? Switch the settings to the YAML view and edit the file there.
+You do not have to write this YAML by hand. Open **Settings** for the project and use the **Content** section: add collections, files and groups, edit their fields and list view, and manage reusable definitions on the **Components** tab. The same form sets the filename template, exclude list, subfolders, format, frontmatter delimiters, list mode, create/rename/delete, the sidebar icon, the create button's label, and a preview link such as `/blog/{slug}/`. Saving writes `content` and `components` back to `orso.yml`, and the Content tab reloads. Prefer typing? Switch the settings to the YAML view and edit the file there.
 
 **Keep fields that are not in the schema** (on by default) leaves extra keys in the file when you save. Turn it off to rewrite each entry from the schema only.
 

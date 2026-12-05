@@ -34,12 +34,24 @@ export function emptyComponentDef(): FieldAuthoring {
   return { name: "", type: "object", fields: [] };
 }
 
-export function addChild(parent: ContentNode, child: ContentNode): ContentNode {
-  return { ...parent, content: [...(parent.content ?? []), child] };
+/** The key a group lists its entries under: `items` when it uses it, else orso's `content`. */
+export function childKey(group: ContentNode): "items" | "content" {
+  return group.items !== undefined ? "items" : "content";
 }
 
+/** A group's entries, from whichever key it uses. */
+export function childrenOf(node: ContentNode): ContentNode[] {
+  return node[childKey(node)] ?? [];
+}
+
+export function addChild(parent: ContentNode, child: ContentNode): ContentNode {
+  const key = childKey(parent);
+  return { ...parent, [key]: [...childrenOf(parent), child] };
+}
+
+/** A deep copy. The tree is plain settings data, often behind Vue proxies `structuredClone` refuses. */
 function cloneTree(tree: ContentNode[]): ContentNode[] {
-  return structuredClone(tree);
+  return JSON.parse(JSON.stringify(tree)) as ContentNode[];
 }
 
 function at(tree: ContentNode[], path: number[]): { parent: ContentNode[] | ContentNode; index: number } | null {
@@ -49,8 +61,9 @@ function at(tree: ContentNode[], path: number[]): { parent: ContentNode[] | Cont
     const idx = path[i]!;
     const node = nodes[idx];
     if (!node) return null;
-    if (!node.content) node.content = [];
-    nodes = node.content;
+    const key = childKey(node);
+    node[key] ??= [];
+    nodes = node[key]!;
   }
   const index = path[path.length - 1]!;
   return { parent: nodes, index };
@@ -120,7 +133,7 @@ export function validateClient(
       const t = node.type ?? "collection";
       if (t === "group") {
         if (node.path) issues.push({ path: here, message: "group must not have a path" });
-        walk(node.content ?? [], here);
+        walk(childrenOf(node), here);
         continue;
       }
       if (!node.path?.trim()) issues.push({ path: here, message: "needs a path" });

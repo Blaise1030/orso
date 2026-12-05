@@ -63,3 +63,16 @@ it("components tab add emits components update", async () => {
   expect(emitted?.length).toBeGreaterThan(0);
   expect(Object.keys(emitted![emitted!.length - 1]![0] as object).length).toBeGreaterThan(0);
 });
+
+it("a group that uses items lists its children and adds new ones there", async () => {
+  const docs: ContentNode = { name: "docs", label: "Docs", type: "group", items: [{ ...posts, name: "guides", label: "Guides" }] };
+  const w = mountBuilder({ content: [docs] });
+  const nodes = () => w.findAll('[data-testid="schema-tree-node"]');
+  expect(nodes().map(n => n.text().replace(/\s+/g, " "))).toEqual(["Docs · group", "Guides · collection"]);
+  await nodes()[0]!.trigger("click");
+  await w.get('[data-testid="schema-add-child-collection"]').trigger("click");
+  const emitted = w.emitted("update:content")!;
+  const tree = emitted[emitted.length - 1]![0] as ContentNode[];
+  expect(tree[0]!.items!.map(n => n.name)).toEqual(["guides", "collection"]);
+  expect(tree[0]!.content).toBeUndefined();
+});
