@@ -70,6 +70,7 @@ describe("isBridgeMessage: comments", () => {
     expect(isBridgeMessage(ok)).toBe(true);
     expect(isBridgeMessage({ ...ok, point: { ...point, fx: "0.1" } })).toBe(false);
     expect(isBridgeMessage({ ...ok, point: { ...point, cy: Infinity } })).toBe(false);
+    expect(isBridgeMessage({ ...ok, point: { ...point, cx: 1e12 } })).toBe(false);
     expect(isBridgeMessage({ ...ok, point: { x: 1 } })).toBe(false);
     expect(isBridgeMessage({ ...ok, point: null })).toBe(false);
     expect(isBridgeMessage({ ...ok, path: "pricing" })).toBe(false);

@@ -549,6 +549,22 @@ describe("PreviewPanel", () => {
       w.unmount();
     });
 
+    it("F1.1: C and Esc do nothing while the preview is behind another tab (hidden and inert)", async () => {
+      const { w, comments } = await canvasPanel();
+      const root = w.get("[data-testid='preview-panel']").element as HTMLElement;
+      root.parentElement!.setAttribute("inert", "");
+
+      press("c");
+      expect(comments.commenting).toBe(false);
+      root.parentElement!.removeAttribute("inert");
+      press("c");
+      expect(comments.commenting).toBe(true);
+      root.parentElement!.setAttribute("inert", "");
+      press("Escape");
+      expect(comments.commenting).toBe(true);
+      w.unmount();
+    });
+
     it("F1.3: a press anywhere outside the composer closes an empty one, and keeps one with text", async () => {
       const { w, comments } = await canvasPanel();
       const spot = {

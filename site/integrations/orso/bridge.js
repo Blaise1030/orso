@@ -171,7 +171,12 @@
     place();
   }
 
+  /** Whether `el` is part of this bridge's own pin layer. */
+  const isPin = (el) => !!(el && el.closest && el.closest(`#${PINS_ID}`));
+
   async function onClick(e) {
+    // A pin marker takes its own click; it is not an element of the page to comment on.
+    if (isPin(e.target)) return;
     swallow(e);
     const el = target(e);
     if (!el) return;
@@ -205,6 +210,8 @@
 
   function onKey(e) {
     if (e.key !== "Escape") return;
+    // Comment mode leaves Esc to the app, which knows whether a note is half typed.
+    if (commenting) return;
     swallow(e);
     stop();
     post("cancel");
@@ -213,7 +220,11 @@
   const capture = { capture: true };
 
   function start(comment) {
-    if (picking) return;
+    if (picking) {
+      // Already on in the other mode: switch, don't ignore.
+      if (commenting === !!comment) return;
+      stop();
+    }
     picking = true;
     commenting = !!comment;
     document.getElementById(OVERLAY_ID)?.remove();
@@ -531,6 +542,8 @@
   // forwarded, with whether focus is in a field where typing is just typing.
   const FORWARDED_KEYS = { c: "c", v: "v", Escape: "Escape" };
   function isEditable(el) {
+    // Focus inside a shadow tree shows up as its host: look through to the focused element.
+    while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
     if (!el) return false;
     return ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || !!el.isContentEditable;
   }

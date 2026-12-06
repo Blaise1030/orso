@@ -310,3 +310,47 @@ describe("F1.7: a failed submit", () => {
     expect(store.pins["site-1"]).toHaveLength(1);
   });
 });
+
+describe("what the page names is checked before anything is sent", () => {
+  it("a comment the daemon would refuse as too long starts no chat, so a retry can't run the agent twice", async () => {
+    const { store, createChat, sendChatMessage, fetchMock } = setup();
+    store.open(spot);
+    store.setText("x".repeat(4001));
+
+    await expect(store.submit("site-1")).resolves.toBe(false);
+
+    expect(store.error).toMatch(/too long/);
+    expect(store.composer?.text).toHaveLength(4001);
+    expect(createChat).not.toHaveBeenCalled();
+    expect(sendChatMessage).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("a source file outside the project, or a location that isn't line:col, is left out of the pin and the message", async () => {
+    const { store, sendChatMessage, fetchMock } = setup();
+    store.open({ ...spot, element: { ...spot.element, file: "/etc/passwd", loc: "1:2" } });
+    store.setText("hi");
+
+    await expect(store.submit("site-1")).resolves.toBe(true);
+
+    const body = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
+    expect("file" in body || "loc" in body).toBe(false);
+    expect((sendChatMessage.mock.calls[0] as unknown as string[])[2]).not.toContain("Source:");
+  });
+
+  it("closing the tool while a comment is being sent doesn't discard it", async () => {
+    let release!: () => void;
+    const { store } = setup({ sendChatMessage: () => new Promise<void>((r) => (release = r)) });
+    store.setCommenting(true);
+    store.open(spot);
+    store.setText("hi");
+
+    const pending = store.submit("site-1");
+    await vi.waitFor(() => expect(release).toBeTypeOf("function"));
+    store.setCommenting(false);
+    expect(store.composer?.text).toBe("hi");
+    release();
+    await expect(pending).resolves.toBe(true);
+    expect(store.pins["site-1"]).toHaveLength(1);
+  });
+});

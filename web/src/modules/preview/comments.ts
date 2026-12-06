@@ -10,6 +10,17 @@ import { relativeFile, type PickedElement } from "./elementPicker";
 import { dataUrlToBlob, type PickPoint } from "./frameBridge";
 import { createPinClient, type CanvasPin } from "./pinClient";
 
+/** The daemon refuses longer text (`src/preview/http.rs`); check first so no chat starts for a pin it would refuse. */
+const NOTE_MAX_BYTES = 4000;
+const PAGE_TEXT_MAX_BYTES = 4000;
+const bytes = (text: string) => new TextEncoder().encode(text).length;
+
+/** A source file the page named, kept only when it is a short path inside the project. */
+function projectFile(file: string | undefined): string | undefined {
+  if (!file || file.length > 1000 || file.startsWith("/") || file.includes("\\")) return undefined;
+  return file.split("/").includes("..") ? undefined : file;
+}
+
 /** Where a comment-mode click landed: enough to open a composer there and, later, to save a pin. */
 export interface CommentSpot {
   device: Device;
@@ -46,7 +57,8 @@ export const useCommentsStore = defineStore("previewComments", () => {
 
   function setCommenting(on: boolean) {
     commenting.value = on;
-    if (!on) {
+    // A comment being sent finishes and shows its result; the tool just stops taking clicks.
+    if (!on && !submitting.value) {
       composer.value = null;
       error.value = null;
     }
@@ -102,6 +114,12 @@ export const useCommentsStore = defineStore("previewComments", () => {
     submitting.value = true;
     error.value = null;
     try {
+      if (bytes(note) > NOTE_MAX_BYTES) {
+        throw new Error(`That comment is too long. Keep it under ${NOTE_MAX_BYTES} characters of text.`);
+      }
+      if (bytes(current.element.selector) > PAGE_TEXT_MAX_BYTES || bytes(current.path) > PAGE_TEXT_MAX_BYTES) {
+        throw new Error("This element can't be pinned: its address is too long.");
+      }
       if (!providers.providers.length) await providers.loadProviders();
       const provider = providers.preferred;
       if (!provider) throw new Error("Set up your assistant to start chatting");
@@ -119,7 +137,10 @@ export const useCommentsStore = defineStore("previewComments", () => {
         }
       }
       const element: PickedElement = { ...current.element };
-      if (element.file) element.file = relativeFile(element.file, projectId);
+      element.file = projectFile(element.file && relativeFile(element.file, projectId));
+      if (!element.file) delete element.file;
+      // Only `line:col` is kept.
+      if (!element.file || !/^\d{1,9}:\d{1,9}$/.test(element.loc ?? "")) delete element.loc;
 
       const session = await daemon.api.createChat(projectId, provider, model);
       await daemon.api.sendChatMessage(

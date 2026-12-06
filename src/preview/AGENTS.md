@@ -20,7 +20,7 @@ Owns the site preview on the daemon side:
 ## Verify
 ```sh
 cargo test --lib preview        # this module's unit tests
-cargo test --test preview       # or devserver, devserver_token, watch
+cargo test --test preview       # or devserver, devserver_token, watch, pins
 cargo test --test architecture
 ```
 `preview::snapshot_build::...build_removes_worktree_after_timeout` can be flaky under load; rerun it alone.

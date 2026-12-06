@@ -1,4 +1,4 @@
-import { ApiError, NetworkError, mapErrorResponse } from "@/infrastructure";
+import { daemonJson, type FetchLike } from "@/infrastructure";
 import type { DaemonConfig } from "@/core/config";
 import type { Device } from "@/components/ui/browser-frame";
 
@@ -31,43 +31,18 @@ export interface CanvasPin {
 /** What `POST /api/projects/{id}/pins` takes; the daemon adds the number, time and state. */
 export type NewCanvasPin = Omit<CanvasPin, "number" | "createdAt" | "resolved">;
 
-type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
-
 /**
- * Talks to `/api/projects/{id}/pins` with the daemon connection's origin and token, and
- * reports failures the way the shared client does (`ApiError`, `NetworkError`).
+ * Talks to `/api/projects/{id}/pins` through the infrastructure layer's daemon request, which
+ * carries the daemon connection's origin and token and reports failures like the shared client.
  */
-export function createPinClient(
-  config: () => DaemonConfig,
-  fetchImpl: FetchLike = (input, init) => fetch(input, init),
-) {
-  async function send<T>(method: string, projectId: string, body?: unknown): Promise<T> {
-    const { origin, token } = config();
-    const headers: Record<string, string> = {};
-    if (token) headers.Authorization = `Bearer ${token}`;
-    const init: RequestInit = { method, headers };
-    if (body !== undefined) {
-      headers["Content-Type"] = "application/json";
-      init.body = JSON.stringify(body);
-    }
-    let res: Response;
-    try {
-      res = await fetchImpl(`${origin}/api/projects/${encodeURIComponent(projectId)}/pins`, init);
-    } catch (cause) {
-      throw new NetworkError(`cannot reach daemon at ${origin}`, { cause });
-    }
-    if (!res.ok) throw mapErrorResponse(res.status, res.statusText, await res.text().catch(() => ""));
-    try {
-      return (await res.json()) as T;
-    } catch {
-      throw new ApiError("UNKNOWN", "daemon returned invalid JSON", res.status);
-    }
-  }
+export function createPinClient(config: () => DaemonConfig, fetchImpl?: FetchLike) {
+  const path = (projectId: string) => `/api/projects/${encodeURIComponent(projectId)}/pins`;
 
   return {
     list: async (projectId: string): Promise<CanvasPin[]> =>
-      (await send<{ pins: CanvasPin[] }>("GET", projectId)).pins,
-    create: (projectId: string, pin: NewCanvasPin) => send<CanvasPin>("POST", projectId, pin),
+      (await daemonJson<{ pins: CanvasPin[] }>(config, "GET", path(projectId), undefined, fetchImpl)).pins,
+    create: (projectId: string, pin: NewCanvasPin) =>
+      daemonJson<CanvasPin>(config, "POST", path(projectId), pin, fetchImpl),
   };
 }
 

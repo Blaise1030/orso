@@ -88,7 +88,7 @@ export function isBridgeMessage(data: unknown): data is BridgeMessage {
   const point = message.point as Record<string, unknown> | undefined;
   if (point !== undefined) {
     const numbers = ["x", "y", "cx", "cy", "fx", "fy"];
-    if (!point || !numbers.every((k) => typeof point[k] === "number" && Number.isFinite(point[k] as number))) return false;
+    if (!point || !numbers.every((k) => typeof point[k] === "number" && Number.isFinite(point[k] as number) && Math.abs(point[k] as number) <= 1e7)) return false;
   }
   if (!(message.path === undefined || (isString(message.path) && message.path.startsWith("/")))) return false;
   return (

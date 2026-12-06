@@ -32,6 +32,7 @@ import PreviewCanvas from "./PreviewCanvas.vue";
 import { newPagePrompt } from "./newPage";
 import { useCommentsStore, type CommentSpot } from "./comments";
 import { isEditableTarget, type KeyInput } from "./commentKeys";
+import type { CanvasPin } from "./pinClient";
 import { useAgentOutboxStore } from "@/modules/chat";
 import type { PageError } from "./pageErrors";
 import { usePreviewStore } from "./store";
@@ -40,6 +41,8 @@ const props = defineProps<{ projectId: string; devserver?: DevserverState }>();
 
 const store = usePreviewStore();
 const comments = useCommentsStore();
+/** One array for "no pins", so the canvas isn't handed a new one on every render. */
+const NO_PINS: CanvasPin[] = [];
 const panelLayout = useChatPanelLayout();
 /** Floating agent chrome sits under the preview, so the shell gets a full radius again. */
 const shellClass = computed(() =>
@@ -376,9 +379,13 @@ useEventListener(window, "keydown", onKeydown);
 
 // --- Comments ----------------------------------------------------------------------------------
 
+/** The panel stays mounted, hidden and inert, behind another tab. */
+const panelRoot = ref<HTMLElement | null>(null);
+const isShown = () => !!panelRoot.value && !panelRoot.value.closest("[inert]");
+
 /** `C`, `V` and `Esc` drive the comment tool on the canvas, unless the designer is typing. */
 function onCommentKey(e: KeyboardEvent) {
-  if (!store.canvas || state.value !== "ready") return;
+  if (!store.canvas || state.value !== "ready" || !isShown()) return;
   comments.handleKey({
     key: e.key,
     editable: isEditableTarget(e.target) || isEditableTarget(document.activeElement),
@@ -391,7 +398,7 @@ useEventListener(window, "keydown", onCommentKey);
 
 /** A key pressed inside a frame (the bridge forwards it): ignored while the app's own focus is in a field. */
 function onFrameKey(input: KeyInput) {
-  if (state.value !== "ready") return;
+  if (state.value !== "ready" || !isShown()) return;
   comments.handleKey({ ...input, editable: input.editable || isEditableTarget(document.activeElement) });
 }
 
@@ -628,7 +635,7 @@ function newPage() {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col" data-testid="preview-panel">
+  <div ref="panelRoot" class="flex h-full min-h-0 flex-col" data-testid="preview-panel">
     <div data-testid="preview-shell" :class="shellClass">
       <div class="bg-default flex h-10 shrink-0 items-center gap-0.5 border-b border-default px-1.5">
         <UTooltip text="Back">
@@ -880,7 +887,7 @@ function newPage() {
                 :picking="store.picking"
                 :origin="frameOrigin"
                 :commenting="comments.commenting"
-                :pins="comments.pins[projectId] ?? []"
+                :pins="comments.pins[projectId] ?? NO_PINS"
                 :composer="comments.composer"
                 :submitting="comments.submitting"
                 :comment-error="comments.error"

@@ -40,8 +40,11 @@ function fakePage({ scrollX = 0, scrollY = 0, pathname = "/pricing", capture = f
         return attrs[name] ?? null;
       },
       closest(selector) {
+        const byId = selector.startsWith("#");
         const name = selector.replace(/^\[|\]$/g, "");
-        for (let n = el; n; n = n.parentElement) if (n.getAttribute(name) !== null) return n;
+        for (let n = el; n; n = n.parentElement) {
+          if (byId ? n.id === selector.slice(1) : n.getAttribute(name) !== null) return n;
+        }
         return null;
       },
       setAttribute(k, v) {
@@ -245,6 +248,11 @@ test("F1.1: C, V and Esc are forwarded to the app, with whether focus is in an e
   const editable = page.make("div", { parent: page.body, editable: true });
   page.document.activeElement = editable;
   await key({ key: "v" });
+  // Focus inside a component's shadow tree is typing too.
+  const host = page.make("my-field", { parent: page.body });
+  host.shadowRoot = { activeElement: page.make("input", { parent: host }) };
+  page.document.activeElement = host;
+  await key({ key: "c" });
   for (const tag of ["textarea", "select"]) {
     page.document.activeElement = page.make(tag, { parent: page.body });
     await key({ key: "c" });
@@ -252,7 +260,7 @@ test("F1.1: C, V and Esc are forwarded to the app, with whether focus is in an e
 
   assert.deepEqual(
     messages(page, "key").map(({ key, editable }) => [key, editable]),
-    [["c", false], ["v", false], ["Escape", false], ["c", true], ["v", true], ["c", true], ["c", true]],
+    [["c", false], ["v", false], ["Escape", false], ["c", true], ["v", true], ["c", true], ["c", true], ["c", true]],
   );
 });
 
@@ -319,6 +327,55 @@ test("a comment pin undoes the board's zoom so it stays readable; a review pin i
   await page.send({ op: "pins", pins: pin, scale: -3 });
   [, comment] = page.layer().children;
   assert.equal(comment.children[0].style.transform, "scale(1)", "nonsense scale is ignored");
+});
+
+test("switching between the plain picker and comment mode takes effect, whichever is on", async () => {
+  const page = fakePage();
+  const h1 = page.make("h1", { parent: page.body, rect: { left: 0, top: 0, width: 100, height: 40 } });
+
+  await page.send({ op: "pick:start" });
+  await page.send({ op: "pick:start", comment: true });
+  await page.dispatch("click", { target: h1, clientX: 1, clientY: 1 });
+  assert.ok(messages(page, "pick")[0].point, "now in comment mode");
+
+  await page.send({ op: "pick:start" });
+  await page.dispatch("click", { target: h1, clientX: 1, clientY: 1 });
+  assert.equal("point" in messages(page, "pick")[1], false, "back to the plain picker");
+});
+
+test("Esc in comment mode is left to the app: the frame stays armed and says nothing but the key", async () => {
+  const page = fakePage();
+  const h1 = page.make("h1", { parent: page.body, rect: { left: 0, top: 0, width: 100, height: 40 } });
+  await page.send({ op: "pick:start", comment: true });
+
+  await page.dispatch("keydown", { key: "Escape", ctrlKey: false, metaKey: false, altKey: false });
+
+  assert.deepEqual(messages(page, "cancel"), []);
+  assert.equal(messages(page, "key").length, 1);
+  const click = await page.dispatch("click", { target: h1, clientX: 1, clientY: 1 });
+  assert.ok(click.prevented, "still armed");
+  assert.equal(messages(page, "pick").length, 1);
+});
+
+test("the plain picker still ends on Esc and tells the app", async () => {
+  const page = fakePage();
+  await page.send({ op: "pick:start" });
+  await page.dispatch("keydown", { key: "Escape", ctrlKey: false, metaKey: false, altKey: false });
+  assert.equal(messages(page, "cancel").length, 1);
+});
+
+test("a click on a pin marker is the marker's own, not a comment on the bridge's button", async () => {
+  const page = fakePage();
+  await page.send({ op: "pins", pins: [{ id: "c-1", n: 1, path: "/pricing", x: 5, y: 5, kind: "comment", title: "" }] });
+  const marker = page.layer().children[0].children[0];
+  marker.parentElement = page.layer();
+  page.layer().parentElement = page.html;
+  await page.send({ op: "pick:start", comment: true });
+
+  const click = await page.dispatch("click", { target: marker, clientX: 5, clientY: 5 });
+
+  assert.deepEqual(messages(page, "pick"), []);
+  assert.equal(click.prevented, false, "left alone, so the marker's own handler runs");
 });
 
 test("the handshake says this bridge speaks version 4", async () => {

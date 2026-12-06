@@ -51,7 +51,10 @@ pub async fn list_pins(
     Path(id): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
     crate::http::project_dir(&state, &id).await?;
-    let pins = pins::list(&pins_dir(&state), &id);
+    let dir = pins_dir(&state);
+    let pins = tokio::task::spawn_blocking(move || pins::list(&dir, &id))
+        .await
+        .map_err(|e| ApiError::io(format!("reading the pins failed: {e}")))?;
     Ok(Json(json!({ "pins": pins })))
 }
 
@@ -79,6 +82,27 @@ fn pins_dir(state: &AppState) -> PathBuf {
 
 const DEVICES: [&str; 3] = ["desktop", "tablet", "mobile"];
 const TEXT_MAX: usize = 4096;
+const FILE_MAX: usize = 1024;
+/// Page px; far beyond any real page, so nothing absurd is stored.
+const POINT_MAX: f64 = 10_000_000.0;
+
+fn is_relative_file(file: &str) -> bool {
+    !file.is_empty()
+        && file.len() <= FILE_MAX
+        && !file.starts_with('/')
+        && !file.contains('\\')
+        && !file.chars().any(char::is_control)
+        && !file.split('/').any(|part| part == "..")
+}
+
+/// `12:5`: digits, a colon, digits.
+fn is_loc(loc: &str) -> bool {
+    let mut parts = loc.split(':');
+    let digits = |p: Option<&str>| {
+        p.is_some_and(|p| !p.is_empty() && p.len() <= 9 && p.bytes().all(|b| b.is_ascii_digit()))
+    };
+    digits(parts.next()) && digits(parts.next()) && parts.next().is_none()
+}
 
 fn is_token(id: &str) -> bool {
     !id.is_empty()
@@ -112,6 +136,28 @@ fn validate(mut pin: NewPin) -> Result<NewPin, ApiError> {
     let finite = [pin.fx, pin.fy, pin.x, pin.y].iter().all(|n| n.is_finite());
     if !finite {
         return Err(ApiError::badreq("fx, fy, x and y must be numbers"));
+    }
+    if pin.x.abs() > POINT_MAX || pin.y.abs() > POINT_MAX {
+        return Err(ApiError::badreq("x and y are out of range"));
+    }
+    if pin.path.chars().any(char::is_control) || pin.selector.chars().any(char::is_control) {
+        return Err(ApiError::badreq(
+            "path and selector can't hold control characters",
+        ));
+    }
+    // Source locations come from the page, so they're shaped here: a project-relative file and
+    // `line:col`, nothing a later "open this file" could be steered out of the project by.
+    if let Some(file) = &pin.file {
+        if !is_relative_file(file) {
+            return Err(ApiError::badreq(
+                "file must be a relative path inside the project",
+            ));
+        }
+    }
+    if let Some(loc) = &pin.loc {
+        if !is_loc(loc) {
+            return Err(ApiError::badreq("loc must look like line:col"));
+        }
     }
     pin.fx = pin.fx.clamp(0.0, 1.0);
     pin.fy = pin.fy.clamp(0.0, 1.0);

@@ -99,20 +99,19 @@ fn lock_for(file: &Path) -> Arc<Mutex<()>> {
     locks.entry(file.to_path_buf()).or_default().clone()
 }
 
-/// The stored pins. A missing file is empty; an unreadable one is moved to `pins.json.bad`
-/// (replacing an earlier one) and the store starts empty.
-fn read(file: &Path) -> Stored {
+/// The stored pins. A missing file is empty; one that isn't valid JSON is moved to
+/// `pins.json.bad` (replacing an earlier one) and the store starts empty. Any other read error
+/// is returned, so a good file is never moved because of a passing I/O failure.
+fn read(file: &Path) -> std::io::Result<Stored> {
     let bytes = match std::fs::read(file) {
         Ok(bytes) => bytes,
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Stored::default(),
-        Err(_) => return aside(file),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(Stored::default()),
+        Err(err) => return Err(err),
     };
-    serde_json::from_slice(&bytes).unwrap_or_else(|_| aside(file))
-}
-
-fn aside(file: &Path) -> Stored {
-    let _ = std::fs::rename(file, file.with_extension("json.bad"));
-    Stored::default()
+    Ok(serde_json::from_slice(&bytes).unwrap_or_else(|_| {
+        let _ = std::fs::rename(file, file.with_extension("json.bad"));
+        Stored::default()
+    }))
 }
 
 fn write(file: &Path, stored: &Stored) -> std::io::Result<()> {
@@ -131,12 +130,13 @@ fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
-/// The project's pins, in the order they were made.
+/// The project's pins, in the order they were made. A file that can't be read right now lists
+/// as empty and is left as it is.
 pub fn list(state_dir: &Path, project_id: &str) -> Vec<Pin> {
     let file = path(state_dir, project_id);
     let lock = lock_for(&file);
     let _guard = lock.lock().unwrap_or_else(|e| e.into_inner());
-    read(&file).pins
+    read(&file).map(|stored| stored.pins).unwrap_or_default()
 }
 
 /// Save a pin under the project's next number. On an error nothing is saved and the number is
@@ -145,7 +145,7 @@ pub fn create(state_dir: &Path, project_id: &str, new: NewPin) -> std::io::Resul
     let file = path(state_dir, project_id);
     let lock = lock_for(&file);
     let _guard = lock.lock().unwrap_or_else(|e| e.into_inner());
-    let mut stored = read(&file);
+    let mut stored = read(&file)?;
     let pin = Pin {
         number: stored.next,
         path: new.path,
@@ -174,7 +174,7 @@ pub fn delete(state_dir: &Path, project_id: &str, number: u64) -> std::io::Resul
     let file = path(state_dir, project_id);
     let lock = lock_for(&file);
     let _guard = lock.lock().unwrap_or_else(|e| e.into_inner());
-    let mut stored = read(&file);
+    let mut stored = read(&file)?;
     let before = stored.pins.len();
     stored.pins.retain(|p| p.number != number);
     if stored.pins.len() == before {
@@ -270,6 +270,18 @@ mod tests {
         // The store works again from here.
         assert!(create(tmp.path(), "a", new_pin("x")).is_ok());
         assert_eq!(list(tmp.path(), "a").len(), 1);
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_is_left_where_it_is_and_creating_fails() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("a");
+        // A directory where the file should be: reading it fails, and it is not "corrupt JSON".
+        std::fs::create_dir_all(dir.join("pins.json")).unwrap();
+        assert!(list(tmp.path(), "a").is_empty());
+        assert!(create(tmp.path(), "a", new_pin("x")).is_err());
+        assert!(dir.join("pins.json").is_dir());
+        assert!(!dir.join("pins.json.bad").exists());
     }
 
     #[test]
