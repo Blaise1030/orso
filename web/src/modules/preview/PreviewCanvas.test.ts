@@ -272,4 +272,186 @@ describe("PreviewCanvas", () => {
     expect(w.get("[data-testid='board-iframe-desktop']").element).not.toBe(first);
     w.unmount();
   });
+
+  describe("comments", () => {
+    const ORIGIN = "http://localhost:56066";
+    const element = { label: "h1.title", tag: '<h1 class="title">', selector: "body > main > h1", text: "Pricing" };
+    const point = { x: 120, y: 1080, cx: 120, cy: 80, fx: 0.1, fy: 0.5 };
+
+    /** A board whose frames are loaded and whose windows record what the board posts to them. */
+    async function commentBoard(props: Record<string, unknown> = {}) {
+      const emitted: Record<string, unknown[][]> = {};
+      const record = (name: string) => (...args: unknown[]) => (emitted[name] ??= []).push(args);
+      const Host = defineComponent({
+        props: { extra: { type: Object, default: () => ({}) } },
+        setup: (p) => () =>
+          h(TooltipProvider, null, {
+            default: () =>
+              h(PreviewCanvas, {
+                href: HREF,
+                dark: false,
+                reloadKey: "k",
+                origin: ORIGIN,
+                ...props,
+                ...p.extra,
+                onSpot: record("spot"),
+                onKey: record("key"),
+                onToggleComment: record("toggleComment"),
+                onText: record("text"),
+                onSubmit: record("submit"),
+                onDismiss: record("dismiss"),
+                onDiscard: record("discard"),
+              }),
+          }),
+      });
+      const w = mount(Host, { attachTo: document.body });
+      FakeObserver.show("desktop", "tablet", "mobile");
+      await flushPromises();
+      const posted: Record<string, Record<string, unknown>[]> = { desktop: [], tablet: [], mobile: [] };
+      const windows: Record<string, object> = {};
+      for (const d of ["desktop", "tablet", "mobile"]) {
+        windows[d] = { postMessage: (m: Record<string, unknown>, origin: string) => posted[d]!.push({ ...m, origin }) };
+        Object.defineProperty(w.get(`[data-testid='board-iframe-${d}']`).element, "contentWindow", { value: windows[d] });
+      }
+      const send = (d: string, data: Record<string, unknown>, origin = ORIGIN) =>
+        window.dispatchEvent(
+          new MessageEvent("message", { origin, source: windows[d] as Window, data: { type: "orso:preview", ...data } }),
+        );
+      const ops = (d: string) => posted[d]!.map((m) => m.op);
+      return { w, emitted, posted, send, ops };
+    }
+
+    it("F1.1: the toolbar's Comment button shows whether the tool is on and asks to toggle it", async () => {
+      const { w, emitted } = await commentBoard();
+      const button = w.get("[data-testid='board-comment']");
+      expect(button.attributes("aria-pressed")).toBe("false");
+      await button.trigger("click");
+      expect(emitted.toggleComment).toHaveLength(1);
+      await w.setProps({ extra: { commenting: true } });
+      expect(w.get("[data-testid='board-comment']").attributes("aria-pressed")).toBe("true");
+      w.unmount();
+    });
+
+    it("F1.2: with the tool on no frame is covered, so the first click on any frame lands, and every frame is armed", async () => {
+      const { w, ops } = await commentBoard();
+      expect(w.find("[data-testid='board-activate-tablet']").exists()).toBe(true);
+
+      await w.setProps({ extra: { commenting: true } });
+
+      for (const d of ["desktop", "tablet", "mobile"]) {
+        expect(w.find(`[data-testid='board-activate-${d}']`).exists(), d).toBe(false);
+        expect(ops(d), d).toEqual(["pick:start"]);
+      }
+      await w.setProps({ extra: { commenting: false } });
+      for (const d of ["desktop", "tablet", "mobile"]) expect(ops(d), d).toEqual(["pick:start", "pick:stop"]);
+      expect(w.find("[data-testid='board-activate-tablet']").exists()).toBe(true);
+      w.unmount();
+    });
+
+    it("F1.2: the armed frames are told it is comment mode, and only the page's origin is addressed", async () => {
+      const { w, posted } = await commentBoard();
+      await w.setProps({ extra: { commenting: true } });
+      expect(posted.tablet![0]).toMatchObject({ type: "orso:preview", op: "pick:start", comment: true, origin: ORIGIN });
+      w.unmount();
+    });
+
+    it("F1.2: a click in a frame opens a composer for that frame, with its page, element and picture", async () => {
+      const { w, emitted, send } = await commentBoard({ commenting: true });
+
+      send("tablet", {
+        op: "pick",
+        element: { ...element, screenshot: "data:image/png;base64,AAAA" },
+        point,
+        path: "/pricing",
+      });
+
+      expect(emitted.spot).toEqual([
+        [{ device: "tablet", path: "/pricing", element, point }, "data:image/png;base64,AAAA"],
+      ]);
+      w.unmount();
+    });
+
+    it("F1.2: only comment-mode picks from the page's origin, while the tool is on, open a composer", async () => {
+      const { w, emitted, send } = await commentBoard({ commenting: true });
+      send("tablet", { op: "pick", element, point, path: "/" }, "http://evil.test");
+      send("tablet", { op: "pick", element });
+      expect(emitted.spot).toBeUndefined();
+
+      await w.setProps({ extra: { commenting: false } });
+      send("tablet", { op: "pick", element, point, path: "/" });
+      expect(emitted.spot).toBeUndefined();
+      w.unmount();
+    });
+
+    it("F1.1: a shortcut key pressed inside a frame is passed up with whether it was typing", async () => {
+      const { w, emitted, send } = await commentBoard();
+      send("mobile", { op: "key", key: "c", editable: false });
+      send("mobile", { op: "key", key: "v", editable: true });
+      send("mobile", { op: "key", key: "c", editable: false }, "http://evil.test");
+      expect(emitted.key).toEqual([
+        [{ key: "c", editable: false, ctrlKey: false, metaKey: false, altKey: false }],
+        [{ key: "v", editable: true, ctrlKey: false, metaKey: false, altKey: false }],
+      ]);
+      w.unmount();
+    });
+
+    it("a frame that loads while the tool is on is armed, and gets its pins", async () => {
+      const pins = [
+        { number: 1, path: "/pricing", device: "desktop", selector: "h1", fx: 0, fy: 0, x: 10, y: 20, sessionId: "c", note: "bigger", createdAt: 1, resolved: false },
+      ];
+      const { w, ops, posted } = await commentBoard({ commenting: true, pins });
+      await w.get("[data-testid='board-iframe-desktop']").trigger("load");
+      expect(ops("desktop")).toContain("pick:start");
+      expect(posted.desktop!.find((m) => m.op === "pins")).toMatchObject({
+        pins: [{ id: "1", n: 1, path: "/pricing", x: 10, y: 20, kind: "comment", title: "bigger" }],
+      });
+      w.unmount();
+    });
+
+    it("each frame is sent only its own pins, and not resolved ones, whenever they change", async () => {
+      const pin = (number: number, device: string, resolved = false) => ({
+        number, path: "/", device, selector: "h1", fx: 0, fy: 0, x: 1, y: 2, sessionId: "c", note: `n${number}`, createdAt: 1, resolved,
+      });
+      const { w, posted } = await commentBoard();
+      await w.setProps({ extra: { pins: [pin(1, "desktop"), pin(2, "tablet"), pin(3, "tablet", true)] } });
+
+      const last = (d: string) => (posted[d]!.filter((m) => m.op === "pins").at(-1) as { pins: { n: number }[] }).pins.map((p) => p.n);
+      expect(last("desktop")).toEqual([1]);
+      expect(last("tablet")).toEqual([2]);
+      expect(last("mobile")).toEqual([]);
+      w.unmount();
+    });
+
+    it("draws the open composer inside the frame that was clicked, at the click, and reports what is typed, Enter-submit and Esc", async () => {
+      const composer = { device: "tablet", path: "/", element, point, text: "make it bigger" };
+      const { w, emitted } = await commentBoard({ commenting: true, composer });
+
+      expect(w.find("[data-testid='board-frame-desktop'] [data-testid='comment-composer']").exists()).toBe(false);
+      const box = w.get("[data-testid='board-frame-tablet'] [data-testid='comment-composer']");
+      expect(box.attributes("style")).toContain("left: 120px");
+      expect(box.attributes("style")).toContain("top: 80px");
+      expect(w.get("[data-testid='comment-element']").text()).toContain("h1.title");
+
+      const text = w.get("[data-testid='comment-text']");
+      await text.setValue("bigger please");
+      expect(emitted.text).toEqual([["bigger please"]]);
+      await text.trigger("keydown", { key: "Escape" });
+      expect(emitted.dismiss).toHaveLength(1);
+      await w.get("[data-testid='comment-submit']").trigger("click");
+      expect(emitted.submit).toHaveLength(1);
+      await w.get("[data-testid='comment-cancel']").trigger("click");
+      expect(emitted.discard).toHaveLength(1);
+      w.unmount();
+    });
+
+    it("F1.7: shows the error beside the text it kept, and won't submit an empty note", async () => {
+      const composer = { device: "desktop", path: "/", element, point, text: "" };
+      const { w } = await commentBoard({ commenting: true, composer, commentError: "Set up your assistant to start chatting" });
+      expect(w.get("[data-testid='comment-error']").text()).toBe("Set up your assistant to start chatting");
+      expect(w.get("[data-testid='comment-submit']").attributes("disabled")).toBeDefined();
+      await w.setProps({ extra: { composer: { ...composer, text: "hi" }, commenting: true } });
+      expect(w.get("[data-testid='comment-submit']").attributes("disabled")).toBeUndefined();
+      w.unmount();
+    });
+  });
 });

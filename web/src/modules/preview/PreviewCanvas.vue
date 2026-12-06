@@ -5,7 +5,11 @@ import UButton from "@nuxt/ui/components/Button.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import type { Device } from "@/components/ui/browser-frame";
+import CommentComposer from "./CommentComposer.vue";
+import type { CommentSpot, Composer } from "./comments";
+import type { KeyInput } from "./commentKeys";
 import { BRIDGE_TYPE, isBridgeMessage } from "./frameBridge";
+import type { CanvasPin } from "./pinClient";
 import { fitView, frameBounds, layoutFrames, wheelZoomFactor, zoomAt, type CanvasView } from "./canvas";
 
 /**
@@ -29,6 +33,14 @@ const props = defineProps<{
   picking?: boolean;
   /** The framed pages' origin: the only one the board posts to or hears from. */
   origin?: string | null;
+  /** The comment tool is on: every frame takes the pointer, and a click opens a composer. */
+  commenting?: boolean;
+  /** Pins to draw: each frame shows the ones left on it (the bridge keeps to the frame's page). */
+  pins?: CanvasPin[];
+  /** The open comment composer, if any, and whether it is being submitted. */
+  composer?: Composer | null;
+  submitting?: boolean;
+  commentError?: string | null;
 }>();
 const emit = defineEmits<{
   open: [device: Device];
@@ -36,6 +48,16 @@ const emit = defineEmits<{
   target: [frame: HTMLIFrameElement | null];
   /** A frame finished loading a page. */
   load: [frame: HTMLIFrameElement];
+  /** The Comment button in the toolbar. */
+  toggleComment: [];
+  /** Comment mode: a click landed on a frame. `screenshot` is a PNG data URL of the element. */
+  spot: [spot: CommentSpot, screenshot?: string];
+  /** A shortcut key pressed inside a frame (the page is cross-origin, so the app can't hear it). */
+  key: [input: KeyInput];
+  text: [text: string];
+  submit: [];
+  dismiss: [];
+  discard: [];
 }>();
 
 const frames = layoutFrames();
@@ -81,17 +103,63 @@ function onFrameLoad(f: (typeof frames)[number], el: HTMLIFrameElement) {
   if (props.origin && fullHeight.value) {
     el.contentWindow?.postMessage({ type: BRIDGE_TYPE, op: "fullpage", height: f.height }, props.origin);
   }
+  // A fresh page has no pins and no comment mode yet.
+  sendPins(f.device);
+  if (props.commenting) toFrame(el, "pick:start", { comment: true });
+}
+
+function toFrame(el: HTMLIFrameElement | undefined, op: string, extra: Record<string, unknown> = {}) {
+  if (!el || !props.origin) return;
+  el.contentWindow?.postMessage({ type: BRIDGE_TYPE, op, ...extra }, props.origin);
+}
+
+/** The frame a message came from. */
+function frameOf(source: MessageEventSource | null) {
+  return frames.find((f) => iframes[f.device]?.contentWindow === source);
 }
 
 function onMessage(e: MessageEvent) {
-  if (!fullHeight.value || !e.source || !props.origin || e.origin !== props.origin) return;
-  if (!isBridgeMessage(e.data) || e.data.op !== "size") return;
-  for (const f of frames) {
-    if (iframes[f.device]?.contentWindow === e.source) {
-      heights[f.device] = Math.min(MAX_FRAME_HEIGHT, Math.max(f.height, Math.round(e.data.height)));
-    }
+  if (!e.source || !props.origin || e.origin !== props.origin) return;
+  if (!isBridgeMessage(e.data)) return;
+  const frame = frameOf(e.source);
+  if (!frame) return;
+  const data = e.data;
+  if (data.op === "size") {
+    if (!fullHeight.value) return;
+    heights[frame.device] = Math.min(MAX_FRAME_HEIGHT, Math.max(frame.height, Math.round(data.height)));
+  } else if (data.op === "pick" && data.point && props.commenting) {
+    const { screenshot, ...element } = data.element;
+    emit("spot", { device: frame.device, path: data.path ?? "/", element, point: data.point }, screenshot);
+  } else if (data.op === "key") {
+    emit("key", { key: data.key, editable: data.editable, ctrlKey: false, metaKey: false, altKey: false });
   }
 }
+
+// --- Comments --------------------------------------------------------------------------------
+
+/** Every loaded frame is in comment mode while the tool is on, so the first click lands. */
+function armFrames(on: boolean) {
+  for (const el of Object.values(iframes)) toFrame(el, on ? "pick:start" : "pick:stop", on ? { comment: true } : {});
+}
+watch(
+  () => props.commenting,
+  (on, was) => {
+    if (on || was) armFrames(!!on);
+  },
+);
+
+/** The pins left on `device`'s frame, as the bridge draws them. */
+function sendPins(device: Device) {
+  const pins = (props.pins ?? [])
+    .filter((p) => p.device === device && !p.resolved)
+    .map((p) => ({ id: String(p.number), n: p.number, path: p.path, x: p.x, y: p.y, kind: "comment", title: p.note }));
+  toFrame(iframes[device], "pins", { pins });
+}
+watch(
+  () => props.pins,
+  () => frames.forEach((f) => sendPins(f.device)),
+  { deep: true },
+);
 
 /** The mounted iframes, by device. */
 const iframes = shallowReactive<Partial<Record<Device, HTMLIFrameElement>>>({});
@@ -325,9 +393,19 @@ const frameStyle = computed(() => ({
           @load="onFrameLoad(f, $event.target as HTMLIFrameElement)"
         />
         <div v-else class="bg-elevated h-full w-full" aria-hidden="true" />
+        <CommentComposer
+          v-if="composer && composer.device === f.device"
+          :composer="composer"
+          :submitting="!!submitting"
+          :error="commentError ?? null"
+          @update:text="emit('text', $event)"
+          @submit="emit('submit')"
+          @dismiss="emit('dismiss')"
+          @discard="emit('discard')"
+        />
         <!-- Idle frames are covered: the board keeps the wheel and drag, and one click activates. -->
         <button
-          v-if="active !== f.device"
+          v-if="active !== f.device && !commenting"
           type="button"
           class="absolute inset-0 cursor-default"
           :aria-label="`Use the ${f.label} preview`"
@@ -361,6 +439,18 @@ const frameStyle = computed(() => ({
         <UButton color="neutral" variant="ghost" size="xs" icon="i-hugeicons-zoom-in-area" aria-label="Zoom in" @click="zoomBy(1.25)" />
       </UTooltip>
       <div class="bg-accented mx-0.5 h-4 w-px" aria-hidden="true" />
+      <UTooltip :text="commenting ? 'Stop commenting (Esc)' : 'Comment on the page (C)'">
+        <UButton
+          color="neutral"
+          :variant="commenting ? 'soft' : 'ghost'"
+          size="xs"
+          icon="i-hugeicons-comment-add-01"
+          aria-label="Comment"
+          :aria-pressed="!!commenting"
+          data-testid="board-comment"
+          @click="emit('toggleComment')"
+        />
+      </UTooltip>
       <UTooltip :text="fullHeight ? 'Showing full page height: show screen height' : 'Showing screen height: show full page height'">
         <UButton
           color="neutral"

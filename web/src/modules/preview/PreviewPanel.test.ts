@@ -14,6 +14,7 @@ import PreviewPanel from "./PreviewPanel.vue";
 import { usePreviewStore } from "./store";
 import { useChangesStore } from "@/modules/changes";
 import { useAgentOutboxStore } from "@/modules/chat";
+import { useCommentsStore } from "./comments";
 import { useChatPanelLayout } from "@/lib/chatPanelLayout";
 
 /** The project's preview origin: the daemon's host (the test page's), its own port. */
@@ -420,6 +421,111 @@ describe("PreviewPanel", () => {
     expect(w.find("[data-testid='preview-board']").exists()).toBe(false);
     expect(frameEl(w).style.width).toBe("390px");
     w.unmount();
+  });
+
+  describe("canvas comments", () => {
+    const press = (key: string, init: KeyboardEventInit = {}, target: EventTarget = window) =>
+      target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, ...init }));
+
+    async function canvasPanel() {
+      const w = await mountPanel("ready", {}, { attach: false });
+      usePreviewStore().setCanvas(true);
+      await flushPromises();
+      return { w, comments: useCommentsStore() };
+    }
+
+    it("F1.1: C and V and Esc drive the tool on the canvas, and the element picker is turned off by it", async () => {
+      const { w, comments } = await canvasPanel();
+      const store = usePreviewStore();
+      store.setPicking(true);
+      await flushPromises();
+
+      press("c");
+      await flushPromises();
+      expect(comments.commenting).toBe(true);
+      expect(store.picking).toBe(false);
+      expect(w.get("[data-testid='board-comment']").attributes("aria-pressed")).toBe("true");
+
+      press("v");
+      await flushPromises();
+      expect(comments.commenting).toBe(false);
+      press("c");
+      press("Escape");
+      expect(comments.commenting).toBe(false);
+      w.unmount();
+    });
+
+    it("F1.1: C does nothing while typing in an input, in the chat or in the app's own fields", async () => {
+      const { w, comments } = await canvasPanel();
+      const input = document.createElement("textarea");
+      document.body.append(input);
+
+      press("c", {}, input);
+      expect(comments.commenting).toBe(false);
+      input.focus();
+      press("c");
+      expect(comments.commenting).toBe(false);
+      press("c", { metaKey: true });
+      expect(comments.commenting).toBe(false);
+      input.remove();
+      w.unmount();
+    });
+
+    it("F1.1: the toolbar's Comment button turns the tool on and off", async () => {
+      const { w, comments } = await canvasPanel();
+      await w.get("[data-testid='board-comment']").trigger("click");
+      expect(comments.commenting).toBe(true);
+      await w.get("[data-testid='board-comment']").trigger("click");
+      expect(comments.commenting).toBe(false);
+      w.unmount();
+    });
+
+    it("F1.1: C does nothing outside the canvas, and leaving the canvas turns the tool off", async () => {
+      const w = await mountPanel();
+      const comments = useCommentsStore();
+      press("c");
+      expect(comments.commenting).toBe(false);
+
+      usePreviewStore().setCanvas(true);
+      await flushPromises();
+      press("c");
+      expect(comments.commenting).toBe(true);
+      usePreviewStore().setDevice("desktop");
+      await flushPromises();
+      expect(comments.commenting).toBe(false);
+      w.unmount();
+    });
+
+    it("turning the element picker on turns the comment tool off", async () => {
+      const { w, comments } = await canvasPanel();
+      press("c");
+      await flushPromises();
+      expect(comments.commenting).toBe(true);
+      usePreviewStore().setPicking(true);
+      await flushPromises();
+      expect(comments.commenting).toBe(false);
+      w.unmount();
+    });
+
+    it("F1.3: a press anywhere outside the composer closes an empty one, and keeps one with text", async () => {
+      const { w, comments } = await canvasPanel();
+      const spot = {
+        device: "desktop" as const,
+        path: "/",
+        element: { label: "h1", tag: "<h1>", selector: "h1", text: "" },
+        point: { x: 1, y: 2, cx: 1, cy: 2, fx: 0, fy: 0 },
+      };
+      press("c");
+      comments.open(spot);
+      document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      expect(comments.composer).toBeNull();
+
+      comments.open(spot);
+      comments.setText("bigger");
+      document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      expect(comments.composer?.text).toBe("bigger");
+      w.unmount();
+    });
   });
 
   it("outlines a device-sized preview so its edge is visible", async () => {

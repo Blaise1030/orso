@@ -4,11 +4,32 @@ import type { PageError } from "./pageErrors";
 /** Tag on every `postMessage` between the app and the injected preview bridge. */
 export const BRIDGE_TYPE = "orso:preview";
 
+/**
+ * Where a comment-mode click landed: page px (`x`, `y`, scroll included), the frame's viewport
+ * px (`cx`, `cy`, where the composer opens), and fractions (0 to 1) of the element's box.
+ */
+export interface PickPoint {
+  x: number;
+  y: number;
+  cx: number;
+  cy: number;
+  fx: number;
+  fy: number;
+}
+
+/** The keys the bridge forwards from the page, which the app can't hear (it is cross-origin). */
+export type BridgeKey = "c" | "v" | "Escape";
+
 /** Messages the bridge in the framed page sends back to the app. */
 export type BridgeMessage =
   | { type: typeof BRIDGE_TYPE; op: "ready"; version: number; capture: boolean }
-  /** `element.screenshot`, when present, is a PNG data URL the page took of the element. */
-  | { type: typeof BRIDGE_TYPE; op: "pick"; element: PickedElement }
+  /**
+   * `element.screenshot`, when present, is a PNG data URL the page took of the element. Comment
+   * mode adds where the click landed and the page it was on.
+   */
+  | { type: typeof BRIDGE_TYPE; op: "pick"; element: PickedElement; point?: PickPoint; path?: string }
+  /** A shortcut key pressed inside the page, and whether focus was in a field there. */
+  | { type: typeof BRIDGE_TYPE; op: "key"; key: BridgeKey; editable: boolean }
   | { type: typeof BRIDGE_TYPE; op: "cancel" }
   | { type: typeof BRIDGE_TYPE; op: "path"; url: string }
   | { type: typeof BRIDGE_TYPE; op: "fix"; text: string }
@@ -32,6 +53,9 @@ export function isBridgeMessage(data: unknown): data is BridgeMessage {
   if (message.type !== BRIDGE_TYPE) return false;
   if (message.op === "cancel" || message.op === "error-cleared") return true;
   if (message.op === "ready") return typeof message.version === "number";
+  if (message.op === "key") {
+    return (message.key === "c" || message.key === "v" || message.key === "Escape") && typeof message.editable === "boolean";
+  }
   if (message.op === "size") {
     return typeof message.height === "number" && Number.isFinite(message.height) && message.height > 0;
   }
@@ -61,6 +85,12 @@ export function isBridgeMessage(data: unknown): data is BridgeMessage {
   }
   if (message.op !== "pick") return false;
   const element = message.element as Record<string, unknown> | null;
+  const point = message.point as Record<string, unknown> | undefined;
+  if (point !== undefined) {
+    const numbers = ["x", "y", "cx", "cy", "fx", "fy"];
+    if (!point || !numbers.every((k) => typeof point[k] === "number" && Number.isFinite(point[k] as number))) return false;
+  }
+  if (!(message.path === undefined || (isString(message.path) && message.path.startsWith("/")))) return false;
   return (
     !!element &&
     isString(element.label) &&

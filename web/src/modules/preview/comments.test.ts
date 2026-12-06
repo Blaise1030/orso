@@ -1,0 +1,292 @@
+// @vitest-environment happy-dom
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
+import { flushPromises } from "@vue/test-utils";
+import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
+
+const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
+vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
+
+import { useAgentOutboxStore, useAgentProvidersStore, useChatStore } from "@/modules/chat";
+import { useCommentsStore, type CommentSpot } from "./comments";
+
+const spot: CommentSpot = {
+  device: "desktop",
+  path: "/pricing",
+  element: {
+    label: "h1.title",
+    tag: '<h1 class="title">',
+    selector: "body > main > h1",
+    text: "Pricing",
+    file: "/Users/me/orso-projects/site-1/src/pages/pricing.astro",
+    loc: "4:3",
+  },
+  point: { x: 120, y: 80, cx: 120, cy: 80, fx: 0.25, fy: 0.5 },
+};
+
+const key = (k: string, extra: Record<string, unknown> = {}) => ({
+  key: k,
+  editable: false,
+  ctrlKey: false,
+  metaKey: false,
+  altKey: false,
+  ...extra,
+});
+
+const savedPin = (body: Record<string, unknown>) => ({ ...body, number: 1, createdAt: 9, resolved: false });
+
+/** The daemon's chat and pin routes, recorded in the order they are called. */
+function setup(over: { createChat?: () => Promise<unknown>; sendChatMessage?: () => Promise<void>; pin?: (b: Record<string, unknown>) => Response } = {}) {
+  const calls: string[] = [];
+  const createChat = vi.fn(async (...args: unknown[]) => {
+    calls.push("createChat");
+    return over.createChat ? over.createChat() : { id: "chat-new", provider: "claude", updatedAt: 1, args };
+  });
+  const sendChatMessage = vi.fn(async (...args: unknown[]) => {
+    calls.push("sendChatMessage");
+    if (over.sendChatMessage) return over.sendChatMessage();
+    void args;
+  });
+  const attachChatFile = vi.fn(async () => "/tmp/orso/shots/h1.png");
+  const listChats = vi.fn(async () => ({ chats: [], running: null }));
+  h.daemon = createFakeDaemon({ createChat, sendChatMessage, attachChatFile, listChats });
+  const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+    calls.push("POST pin");
+    const body = JSON.parse(init!.body as string);
+    return over.pin ? over.pin(body) : new Response(JSON.stringify(savedPin(body)), { status: 201 });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  setActivePinia(createPinia());
+  const providers = useAgentProvidersStore();
+  providers.providers = [{ id: "claude", command: ["claude"] }];
+  providers.provider = "claude";
+  return { store: useCommentsStore(), chat: useChatStore(), outbox: useAgentOutboxStore(), calls, createChat, sendChatMessage, attachChatFile, fetchMock };
+}
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  window.localStorage.clear();
+});
+
+describe("F1.1: the comment tool's keys", () => {
+  it("C turns it on; Esc or V turn it off", () => {
+    const { store } = setup();
+    store.handleKey(key("c"));
+    expect(store.commenting).toBe(true);
+    store.handleKey(key("Escape"));
+    expect(store.commenting).toBe(false);
+    store.handleKey(key("C"));
+    store.handleKey(key("v"));
+    expect(store.commenting).toBe(false);
+  });
+
+  it("C and V do nothing while typing", () => {
+    const { store } = setup();
+    store.handleKey(key("c", { editable: true }));
+    expect(store.commenting).toBe(false);
+    store.setCommenting(true);
+    store.handleKey(key("v", { editable: true }));
+    expect(store.commenting).toBe(true);
+  });
+});
+
+describe("F1.2 and F1.3: the composer", () => {
+  it("opens at the click with the element, and sends nothing and creates no chat", () => {
+    const { store, createChat, sendChatMessage, fetchMock } = setup();
+    store.setCommenting(true);
+
+    store.open(spot, "data:image/png;base64,AA");
+
+    expect(store.composer).toMatchObject({ device: "desktop", path: "/pricing", text: "" });
+    expect(store.composer?.element.label).toBe("h1.title");
+    expect(createChat).not.toHaveBeenCalled();
+    expect(sendChatMessage).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(store.pins).toEqual({});
+  });
+
+  it("an empty composer closes on Esc or a click away, leaving no pin and no chat", () => {
+    const { store, createChat, fetchMock } = setup();
+    store.setCommenting(true);
+    store.open(spot);
+    expect(store.dismiss()).toBe(true);
+    expect(store.composer).toBeNull();
+
+    store.open(spot);
+    store.handleKey(key("Escape"));
+    expect(store.composer).toBeNull();
+    expect(store.commenting).toBe(false);
+
+    expect(createChat).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(store.pins).toEqual({});
+  });
+
+  it("a composer with text is not thrown away by a click away, Esc or another click on the page", () => {
+    const { store } = setup();
+    store.setCommenting(true);
+    store.open(spot);
+    store.setText("make this bigger");
+
+    expect(store.dismiss()).toBe(false);
+    store.handleKey(key("Escape"));
+    store.open({ ...spot, device: "tablet" });
+
+    expect(store.commenting).toBe(true);
+    expect(store.composer).toMatchObject({ device: "desktop", text: "make this bigger" });
+  });
+
+  it("another click on the page moves an empty composer there", () => {
+    const { store } = setup();
+    store.setCommenting(true);
+    store.open(spot);
+    store.open({ ...spot, device: "tablet", path: "/" });
+    expect(store.composer).toMatchObject({ device: "tablet", path: "/" });
+  });
+});
+
+describe("F1.4: submitting a comment", () => {
+  it("starts a chat, sends the first message, then saves the pin with that session", async () => {
+    const { store, calls, createChat, sendChatMessage, fetchMock } = setup();
+    store.setCommenting(true);
+    store.open(spot, "data:image/png;base64,AAAA");
+    store.setText("  make this bigger ");
+
+    await expect(store.submit("site-1")).resolves.toBe(true);
+
+    expect(calls).toEqual(["createChat", "sendChatMessage", "POST pin"]);
+    expect(createChat).toHaveBeenCalledWith("site-1", "claude", null);
+    const [project, session, text] = sendChatMessage.mock.calls[0] as unknown as [string, string, string];
+    expect([project, session]).toEqual(["site-1", "chat-new"]);
+    expect(text).toContain("make this bigger");
+    expect(text).toContain("Page: /pricing");
+    expect(text).toContain("Frame: Desktop");
+    expect(text).toContain("Element: h1.title");
+    expect(text).toContain("Selector: body > main > h1");
+    expect(text).toContain("Source: src/pages/pricing.astro:4:3");
+    expect(text).toContain("Screenshot of the element: /tmp/orso/shots/h1.png");
+
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("http://127.0.0.1:7800/api/projects/site-1/pins");
+    expect(JSON.parse(init.body as string)).toEqual({
+      path: "/pricing",
+      device: "desktop",
+      selector: "body > main > h1",
+      file: "src/pages/pricing.astro",
+      loc: "4:3",
+      fx: 0.25,
+      fy: 0.5,
+      x: 120,
+      y: 80,
+      sessionId: "chat-new",
+      note: "make this bigger",
+    });
+    expect(store.pins["site-1"]).toHaveLength(1);
+    expect(store.pins["site-1"]![0]).toMatchObject({ number: 1, sessionId: "chat-new", note: "make this bigger" });
+  });
+
+  it("does not submit an empty note", async () => {
+    const { store, createChat } = setup();
+    store.open(spot);
+    store.setText("   ");
+    await expect(store.submit("site-1")).resolves.toBe(false);
+    expect(createChat).not.toHaveBeenCalled();
+    expect(store.composer).not.toBeNull();
+  });
+});
+
+describe("F1.5: after a comment", () => {
+  it("shows the new session, turns the tool off, and leaves the session the designer was in running", async () => {
+    const { store, chat, outbox } = setup();
+    // The daemon's list: the old session mid-turn, the new one just started.
+    (h.daemon.api as Record<string, unknown>).listChats = vi.fn(async () => ({
+      chats: [
+        { id: "chat-new", provider: "claude", updatedAt: 2, running: true },
+        { id: "chat-old", provider: "claude", updatedAt: 1, running: true },
+      ],
+      running: "chat-old",
+    }));
+    chat.setActive("site-1", "chat-old");
+    chat.setChatRunning("site-1", "chat-old", true);
+    const before = outbox.sent;
+    store.setCommenting(true);
+    store.open(spot);
+    store.setText("make this bigger");
+
+    await store.submit("site-1");
+    await flushPromises();
+
+    expect(chat.activeChatId("site-1")).toBe("chat-new");
+    expect(chat.isChatRunning("site-1", "chat-old")).toBe(true);
+    expect(store.commenting).toBe(false);
+    expect(store.composer).toBeNull();
+    // The chat column is asked to show itself.
+    expect(outbox.sent).toBe(before + 1);
+  });
+});
+
+describe("F1.7: a failed submit", () => {
+  it("keeps the composer open with its text and the error when the chat can't be started, and saves no pin", async () => {
+    const { store, chat, fetchMock } = setup({
+      createChat: async () => {
+        throw new Error("Set up your assistant to start chatting");
+      },
+    });
+    chat.setActive("site-1", "chat-old");
+    store.setCommenting(true);
+    store.open(spot);
+    store.setText("make this bigger");
+
+    await expect(store.submit("site-1")).resolves.toBe(false);
+
+    expect(store.composer?.text).toBe("make this bigger");
+    expect(store.error).toBe("Set up your assistant to start chatting");
+    expect(store.commenting).toBe(true);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(store.pins).toEqual({});
+    expect(chat.activeChatId("site-1")).toBe("chat-old");
+  });
+
+  it("keeps the composer open with its text and the error when the first message fails", async () => {
+    const { store, fetchMock } = setup({
+      sendChatMessage: async () => {
+        throw new Error("Start a change first");
+      },
+    });
+    store.open(spot);
+    store.setText("make this bigger");
+
+    await expect(store.submit("site-1")).resolves.toBe(false);
+
+    expect(store.composer?.text).toBe("make this bigger");
+    expect(store.error).toBe("Start a change first");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps the composer open with its text and the error when the pin can't be saved, and leaves no pin; a retry works", async () => {
+    let fail = true;
+    const { store, chat } = setup({
+      pin: (body) =>
+        fail
+          ? new Response(JSON.stringify({ error: { code: "EIO", message: "saving the pin failed: disk full" } }), { status: 500 })
+          : new Response(JSON.stringify(savedPin(body)), { status: 201 }),
+    });
+    chat.setActive("site-1", "chat-old");
+    store.setCommenting(true);
+    store.open(spot);
+    store.setText("make this bigger");
+
+    await expect(store.submit("site-1")).resolves.toBe(false);
+
+    expect(store.composer?.text).toBe("make this bigger");
+    expect(store.error).toBe("saving the pin failed: disk full");
+    expect(store.pins).toEqual({});
+    expect(chat.activeChatId("site-1")).toBe("chat-old");
+
+    fail = false;
+    await expect(store.submit("site-1")).resolves.toBe(true);
+    expect(store.error).toBeNull();
+    expect(store.pins["site-1"]).toHaveLength(1);
+  });
+});

@@ -30,6 +30,8 @@ import { useFrameHistory } from "./frameHistory";
 import PageDetailsSidebar from "./PageDetailsSidebar.vue";
 import PreviewCanvas from "./PreviewCanvas.vue";
 import { newPagePrompt } from "./newPage";
+import { useCommentsStore, type CommentSpot } from "./comments";
+import { isEditableTarget, type KeyInput } from "./commentKeys";
 import { useAgentOutboxStore } from "@/modules/chat";
 import type { PageError } from "./pageErrors";
 import { usePreviewStore } from "./store";
@@ -37,6 +39,7 @@ import { usePreviewStore } from "./store";
 const props = defineProps<{ projectId: string; devserver?: DevserverState }>();
 
 const store = usePreviewStore();
+const comments = useCommentsStore();
 const panelLayout = useChatPanelLayout();
 /** Floating agent chrome sits under the preview, so the shell gets a full radius again. */
 const shellClass = computed(() =>
@@ -355,6 +358,8 @@ function onFrameMessage(e: MessageEvent) {
       if (pageError.value?.kind === "build") pageError.value = null;
       return;
     case "pick":
+      // A comment-mode click belongs to the canvas, not to the chat's input.
+      if (e.data.point) return;
       void pickElement(e.data.element);
       return;
   }
@@ -368,6 +373,72 @@ function onKeydown(e: KeyboardEvent) {
 }
 
 useEventListener(window, "keydown", onKeydown);
+
+// --- Comments ----------------------------------------------------------------------------------
+
+/** `C`, `V` and `Esc` drive the comment tool on the canvas, unless the designer is typing. */
+function onCommentKey(e: KeyboardEvent) {
+  if (!store.canvas || state.value !== "ready") return;
+  comments.handleKey({
+    key: e.key,
+    editable: isEditableTarget(e.target) || isEditableTarget(document.activeElement),
+    ctrlKey: e.ctrlKey,
+    metaKey: e.metaKey,
+    altKey: e.altKey,
+  });
+}
+useEventListener(window, "keydown", onCommentKey);
+
+/** A key pressed inside a frame (the bridge forwards it): ignored while the app's own focus is in a field. */
+function onFrameKey(input: KeyInput) {
+  if (state.value !== "ready") return;
+  comments.handleKey({ ...input, editable: input.editable || isEditableTarget(document.activeElement) });
+}
+
+function toggleComment() {
+  store.setPicking(false);
+  comments.setCommenting(!comments.commenting);
+}
+
+function onSpot(spot: CommentSpot, screenshot?: string) {
+  comments.open(spot, screenshot);
+}
+
+/** A press anywhere in the app but the composer closes an empty composer ("click away"). */
+useEventListener(
+  window,
+  "pointerdown",
+  (e: PointerEvent) => {
+    if (!comments.composer) return;
+    if ((e.target as Element | null)?.closest?.("[data-comment-composer]")) return;
+    comments.dismiss();
+  },
+  { capture: true },
+);
+
+// The tool lives on the canvas, and shares the page with the element picker: one at a time.
+watch(
+  () => [store.canvas, state.value, props.projectId] as const,
+  ([canvas, now]) => {
+    if (!canvas || now !== "ready") comments.setCommenting(false);
+  },
+);
+watch(
+  () => props.projectId,
+  () => comments.setCommenting(false),
+);
+watch(
+  () => store.picking,
+  (on) => {
+    if (on) comments.setCommenting(false);
+  },
+);
+watch(
+  () => comments.commenting,
+  (on) => {
+    if (on) store.setPicking(false);
+  },
+);
 
 function onLoad() {
   // The previous document's error went with it.
@@ -470,6 +541,8 @@ watch(() => [store.rtl, store.dark], () => syncAppearance());
 
 /** Ask the page to start or stop picking to match `store.picking`; the page owns the overlay. */
 function syncPicker() {
+  // The comment tool keeps every frame in its own picker mode; a stop here would end it.
+  if (!store.picking && comments.commenting) return;
   if (store.picking && state.value !== "ready") {
     store.setPicking(false);
     return;
@@ -806,6 +879,18 @@ function newPage() {
                 :reload-key="`${projectId}:${store.reloadNonce}:${store.navigateNonce}`"
                 :picking="store.picking"
                 :origin="frameOrigin"
+                :commenting="comments.commenting"
+                :pins="comments.pins[projectId] ?? []"
+                :composer="comments.composer"
+                :submitting="comments.submitting"
+                :comment-error="comments.error"
+                @toggle-comment="toggleComment"
+                @spot="onSpot"
+                @key="onFrameKey"
+                @text="comments.setText($event)"
+                @submit="comments.submit(projectId)"
+                @dismiss="comments.dismiss()"
+                @discard="comments.discard()"
                 @open="store.setDevice($event)"
                 @target="canvasTarget = $event"
                 @load="onCanvasLoad"

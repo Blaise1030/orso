@@ -61,3 +61,26 @@ describe("isBridgeMessage: size", () => {
     expect([size(0), size(-1), size(Infinity), size(Number.NaN), size("3200")]).toEqual([false, false, false, false, false]);
   });
 });
+
+describe("isBridgeMessage: comments", () => {
+  const point = { x: 120, y: 1080, cx: 120, cy: 80, fx: 0.1, fy: 0.5 };
+
+  it("accepts a comment-mode pick with its point and page, and refuses a malformed point", () => {
+    const ok = { type: "orso:preview", op: "pick", element, point, path: "/pricing" };
+    expect(isBridgeMessage(ok)).toBe(true);
+    expect(isBridgeMessage({ ...ok, point: { ...point, fx: "0.1" } })).toBe(false);
+    expect(isBridgeMessage({ ...ok, point: { ...point, cy: Infinity } })).toBe(false);
+    expect(isBridgeMessage({ ...ok, point: { x: 1 } })).toBe(false);
+    expect(isBridgeMessage({ ...ok, point: null })).toBe(false);
+    expect(isBridgeMessage({ ...ok, path: "pricing" })).toBe(false);
+  });
+
+  it("accepts a forwarded key only for the keys the canvas uses", () => {
+    const key = (k: unknown, editable: unknown = false) => ({ type: "orso:preview", op: "key", key: k, editable });
+    expect(isBridgeMessage(key("c"))).toBe(true);
+    expect(isBridgeMessage(key("v", true))).toBe(true);
+    expect(isBridgeMessage(key("Escape"))).toBe(true);
+    expect(isBridgeMessage(key("a"))).toBe(false);
+    expect(isBridgeMessage(key("c", "yes"))).toBe(false);
+  });
+});
