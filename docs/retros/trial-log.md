@@ -5,3 +5,4 @@ One line per event: `YYYY-MM-DD · phase · issue/PR · what happened`.
 2026-12-05 · init · #166 · audit ran on a stale local main; origin/main already had ai-sdlc.md, so only rule 3 (artifact paths) changed
 2026-12-06 · build · #144 · slice agent's `git fetch` hung on the git-remote-entire helper for minutes; orchestrator told it to use the already-fetched shared ref.
 2026-12-06 · build · #140 #144 #148 · three parallel slices each compiled the Rust workspace cold in their own target/; added sccache through machine-local .cargo/config.toml above the main checkout and the T3 worktrees.
+2026-12-06 · review · #141 / PR #189 · Web CI: schemaForm help-text drift + DesignTokensForm missing Pinia; fixed and pushed b3c3d759
