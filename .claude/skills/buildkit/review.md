@@ -18,8 +18,9 @@ Once, before the first pass:
 3. **If the change touches UI,** record a short demo of the flow with `demokit` and save it where the project keeps demos.
 4. Open a **draft** PR against the target from the integration rules.
    - Write the title and body in the project's PR format, and fill every section of its template.
-   - Link the tracker item, if there is one.
+   - Link the tracker item, if there is one, with the tracker's closing keyword so merging closes it (on GitHub, `Closes #<id>` in the body; one line per item). GitHub only acts on the keyword when the PR targets the default branch: if the target is another branch, keep the line anyway and say in the report that the item must be closed on merge.
    - Under testing, put the commands and their real results. List anything you didn't run as not run.
+   - **When the project's rules say to paste output, paste it:** the runner's own lines (its summary and every failure), copied, not retold. That includes the failing run from build.md if the rules ask for it, so keep that output when you see it. A sentence like "5/5 pass" doesn't replace pasted output; the project's PR rules win over this file's wording.
 
 ## One pass
 
