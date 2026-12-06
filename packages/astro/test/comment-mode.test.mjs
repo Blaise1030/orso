@@ -152,6 +152,7 @@ test("F1.2: in comment mode a click returns the element and the click point, and
     attrs: { "data-astro-source-file": "src/pages/pricing.astro", "data-astro-source-loc": "4:3" },
   });
   await page.send({ op: "pick:start", comment: true });
+  assert.equal(page.html.style.cursor, "crosshair", "the page shows the comment cursor");
 
   // The press that starts the click is kept from the page too, so a first click on a frame
   // that was never clicked into lands on the bridge and does nothing else.
@@ -211,6 +212,7 @@ test("F1.2: comment mode stays on after a click until the app turns it off, and 
   assert.equal(picks[0].element.screenshot, "data:image/png;base64,AA");
 
   await page.send({ op: "pick:stop" });
+  assert.notEqual(page.html.style.cursor, "crosshair", "the cursor goes back");
   const after = await page.dispatch("click", { target: h1, clientX: 3, clientY: 3 });
   assert.equal(after.prevented, false, "once off, clicks reach the page again");
   assert.equal(messages(page, "pick").length, 2);
@@ -243,10 +245,14 @@ test("F1.1: C, V and Esc are forwarded to the app, with whether focus is in an e
   const editable = page.make("div", { parent: page.body, editable: true });
   page.document.activeElement = editable;
   await key({ key: "v" });
+  for (const tag of ["textarea", "select"]) {
+    page.document.activeElement = page.make(tag, { parent: page.body });
+    await key({ key: "c" });
+  }
 
   assert.deepEqual(
     messages(page, "key").map(({ key, editable }) => [key, editable]),
-    [["c", false], ["v", false], ["Escape", false], ["c", true], ["v", true]],
+    [["c", false], ["v", false], ["Escape", false], ["c", true], ["v", true], ["c", true], ["c", true]],
   );
 });
 
@@ -280,7 +286,7 @@ test("a review (area) pin still draws its box and posts pin; a comment pin is a 
   assert.match(area.attrs.style, /border:2px solid/, "the area box is drawn");
   assert.equal(area.children[0].textContent, "1");
 
-  assert.doesNotMatch(comment.attrs.style, /border:2px solid rgba/, "a comment pin has no area box");
+  assert.doesNotMatch(comment.attrs.style, /border|background|width:[1-9]/, "a comment pin has no area box");
   assert.match(comment.attrs.style, /left:640px;top:90px/);
   const dot = comment.children[0];
   assert.equal(dot.textContent, "2");
@@ -292,6 +298,27 @@ test("a review (area) pin still draws its box and posts pin; a comment pin is a 
     messages(page, "pin").map((m) => m.id),
     ["c-2", "r1-1"],
   );
+});
+
+test("a comment pin undoes the board's zoom so it stays readable; a review pin is left alone", async () => {
+  const page = fakePage();
+  const pin = [
+    { id: "r1-1", n: 1, path: "/pricing", x: 10, y: 10, w: 30, h: 30, title: "" },
+    { id: "c-2", n: 2, path: "/pricing", x: 60, y: 60, kind: "comment", title: "" },
+  ];
+
+  await page.send({ op: "pins", pins: pin, scale: 0.25 });
+  let [area, comment] = page.layer().children;
+  assert.equal(comment.children[0].style.transform, "scale(4)");
+  assert.equal(area.children[0].style.transform, undefined);
+
+  await page.send({ op: "pins", pins: pin });
+  [, comment] = page.layer().children;
+  assert.equal(comment.children[0].style.transform, "scale(1)", "no scale given: actual size");
+
+  await page.send({ op: "pins", pins: pin, scale: -3 });
+  [, comment] = page.layer().children;
+  assert.equal(comment.children[0].style.transform, "scale(1)", "nonsense scale is ignored");
 });
 
 test("the handshake says this bridge speaks version 4", async () => {

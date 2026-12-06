@@ -33,10 +33,16 @@ test("leave a comment on the canvas: pin, new chat session, tool off", async ({ 
   await pressOnBoard(page, "c");
   await expect(page.getByTestId("board-comment")).toHaveAttribute("aria-pressed", "true");
 
-  // The heading on the Desktop frame, which was never clicked into: the click opens a composer.
-  await frame(page, "desktop").locator("#main h1").click();
+  // A link on the Desktop frame, which was never clicked into: the click opens a composer, and
+  // the page neither follows the link nor navigates.
+  await frame(page, "desktop").locator("#main a.button").click();
   const composer = page.getByTestId("comment-composer");
   await expect(composer).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("comment-element")).toContainText("a");
+  await expect(page.getByTestId("preview-address")).toHaveValue("/");
+  await expect(frame(page, "desktop").locator("#main h1")).toBeVisible();
+  // The heading: the (empty) composer moves there.
+  await frame(page, "desktop").locator("#main h1").click();
   await expect(page.getByTestId("comment-element")).toContainText("h1");
   await page.getByTestId("comment-text").fill("make this bigger");
   await page.getByTestId("comment-submit").click();

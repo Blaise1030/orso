@@ -276,7 +276,7 @@ describe("PreviewCanvas", () => {
   describe("comments", () => {
     const ORIGIN = "http://localhost:56066";
     const element = { label: "h1.title", tag: '<h1 class="title">', selector: "body > main > h1", text: "Pricing" };
-    const point = { x: 120, y: 1080, cx: 120, cy: 80, fx: 0.1, fy: 0.5 };
+    const point = { x: 120, y: 1080, cx: 100, cy: 80, fx: 0.1, fy: 0.5 };
 
     /** A board whose frames are loaded and whose windows record what the board posts to them. */
     async function commentBoard(props: Record<string, unknown> = {}) {
@@ -422,13 +422,33 @@ describe("PreviewCanvas", () => {
       w.unmount();
     });
 
+    it("tells the frames the board's zoom with the pins, and again after the board is zoomed", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"] });
+      try {
+        const pin = { number: 1, path: "/", device: "desktop", selector: "h1", fx: 0, fy: 0, x: 1, y: 2, sessionId: "c", note: "n", createdAt: 1, resolved: false };
+        const { w, posted } = await commentBoard({ pins: [pin] });
+        const scales = () => posted.desktop!.filter((m) => m.op === "pins").map((m) => m.scale as number);
+        await w.get("[data-testid='board-iframe-desktop']").trigger("load");
+        const first = scales().at(-1)!;
+        expect(first).toBeGreaterThan(0);
+
+        await w.get("button[aria-label='Zoom in']").trigger("click");
+        await vi.advanceTimersByTimeAsync(300);
+
+        expect(scales().at(-1)).toBeCloseTo(first * 1.25, 5);
+        w.unmount();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it("draws the open composer inside the frame that was clicked, at the click, and reports what is typed, Enter-submit and Esc", async () => {
       const composer = { device: "tablet", path: "/", element, point, text: "make it bigger" };
       const { w, emitted } = await commentBoard({ commenting: true, composer });
 
       expect(w.find("[data-testid='board-frame-desktop'] [data-testid='comment-composer']").exists()).toBe(false);
       const box = w.get("[data-testid='board-frame-tablet'] [data-testid='comment-composer']");
-      expect(box.attributes("style")).toContain("left: 120px");
+      expect(box.attributes("style")).toContain("left: 100px");
       expect(box.attributes("style")).toContain("top: 80px");
       expect(w.get("[data-testid='comment-element']").text()).toContain("h1.title");
 

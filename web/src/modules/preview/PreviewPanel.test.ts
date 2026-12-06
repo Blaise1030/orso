@@ -15,6 +15,7 @@ import { usePreviewStore } from "./store";
 import { useChangesStore } from "@/modules/changes";
 import { useAgentOutboxStore } from "@/modules/chat";
 import { useCommentsStore } from "./comments";
+import PreviewCanvas from "./PreviewCanvas.vue";
 import { useChatPanelLayout } from "@/lib/chatPanelLayout";
 
 /** The project's preview origin: the daemon's host (the test page's), its own port. */
@@ -504,6 +505,47 @@ describe("PreviewPanel", () => {
       usePreviewStore().setPicking(true);
       await flushPromises();
       expect(comments.commenting).toBe(false);
+      w.unmount();
+    });
+
+    it("F1.1: a key forwarded from inside a frame drives the tool, unless it was typed in a field of the page", async () => {
+      const { w, comments } = await canvasPanel();
+      const fromPage = (key: string, editable: boolean) =>
+        w.findComponent(PreviewCanvas).vm.$emit("key", { key, editable, ctrlKey: false, metaKey: false, altKey: false });
+
+      fromPage("c", true);
+      expect(comments.commenting).toBe(false);
+      fromPage("c", false);
+      expect(comments.commenting).toBe(true);
+      fromPage("v", true);
+      expect(comments.commenting).toBe(true);
+      fromPage("v", false);
+      expect(comments.commenting).toBe(false);
+
+      // And when the app's own focus is in a field (the chat box), the page's key is ignored too.
+      const input = document.createElement("textarea");
+      document.body.append(input);
+      input.focus();
+      fromPage("c", false);
+      expect(comments.commenting).toBe(false);
+      input.remove();
+      w.unmount();
+    });
+
+    it("F1.3: a press inside the composer doesn't close it", async () => {
+      const { w, comments } = await canvasPanel();
+      press("c");
+      comments.open({
+        device: "desktop",
+        path: "/",
+        element: { label: "h1", tag: "<h1>", selector: "h1", text: "" },
+        point: { x: 1, y: 2, cx: 1, cy: 2, fx: 0, fy: 0 },
+      });
+      await flushPromises();
+
+      w.get("[data-testid='comment-text']").element.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+
+      expect(comments.composer).not.toBeNull();
       w.unmount();
     });
 

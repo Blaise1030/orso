@@ -153,7 +153,15 @@ function sendPins(device: Device) {
   const pins = (props.pins ?? [])
     .filter((p) => p.device === device && !p.resolved)
     .map((p) => ({ id: String(p.number), n: p.number, path: p.path, x: p.x, y: p.y, kind: "comment", title: p.note }));
-  toFrame(iframes[device], "pins", { pins });
+  sentScale = view.scale;
+  toFrame(iframes[device], "pins", { pins, scale: view.scale });
+}
+/** The zoom the frames last heard about; markers undo it, so a new zoom needs telling. */
+let sentScale = 1;
+let scaleTimer: ReturnType<typeof setTimeout> | undefined;
+function sendScaleSoon() {
+  clearTimeout(scaleTimer);
+  scaleTimer = setTimeout(() => frames.forEach((f) => sendPins(f.device)), 120);
 }
 watch(
   () => props.pins,
@@ -204,6 +212,7 @@ function apply() {
   while (step < 12) step *= 2;
   bg.style.backgroundSize = `${step}px ${step}px`;
   bg.style.backgroundPosition = `${view.x}px ${view.y}px`;
+  if (view.scale !== sentScale && props.pins?.length) sendScaleSoon();
   const percent = Math.round(view.scale * 100);
   if (zoomPercent.value !== percent) zoomPercent.value = percent;
 }
@@ -325,6 +334,7 @@ onBeforeUnmount(() => {
   window.removeEventListener("message", onMessage);
   cancelAnimationFrame(frameRequest);
   clearTimeout(settleTimer);
+  clearTimeout(scaleTimer);
 });
 
 useResizeObserver(root, () => {

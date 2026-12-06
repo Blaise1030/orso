@@ -21,7 +21,7 @@ const spot: CommentSpot = {
     file: "/Users/me/orso-projects/site-1/src/pages/pricing.astro",
     loc: "4:3",
   },
-  point: { x: 120, y: 80, cx: 120, cy: 80, fx: 0.25, fy: 0.5 },
+  point: { x: 120, y: 1080, cx: 100, cy: 80, fx: 0.25, fy: 0.5 },
 };
 
 const key = (k: string, extra: Record<string, unknown> = {}) => ({
@@ -148,7 +148,7 @@ describe("F1.2 and F1.3: the composer", () => {
 
 describe("F1.4: submitting a comment", () => {
   it("starts a chat, sends the first message, then saves the pin with that session", async () => {
-    const { store, calls, createChat, sendChatMessage, fetchMock } = setup();
+    const { store, calls, createChat, sendChatMessage, attachChatFile, fetchMock } = setup();
     store.setCommenting(true);
     store.open(spot, "data:image/png;base64,AAAA");
     store.setText("  make this bigger ");
@@ -156,6 +156,12 @@ describe("F1.4: submitting a comment", () => {
     await expect(store.submit("site-1")).resolves.toBe(true);
 
     expect(calls).toEqual(["createChat", "sendChatMessage", "POST pin"]);
+    // The element's picture is uploaded to this project as the PNG the page took.
+    expect(attachChatFile).toHaveBeenCalledTimes(1);
+    const [shotProject, shot] = attachChatFile.mock.calls[0] as unknown as [string, Blob];
+    expect(shotProject).toBe("site-1");
+    expect(shot.type).toBe("image/png");
+    expect(shot.size).toBe(3);
     expect(createChat).toHaveBeenCalledWith("site-1", "claude", null);
     const [project, session, text] = sendChatMessage.mock.calls[0] as unknown as [string, string, string];
     expect([project, session]).toEqual(["site-1", "chat-new"]);
@@ -177,13 +183,25 @@ describe("F1.4: submitting a comment", () => {
       loc: "4:3",
       fx: 0.25,
       fy: 0.5,
+      // The page point (scroll included), not the frame's viewport point the composer used.
       x: 120,
-      y: 80,
+      y: 1080,
       sessionId: "chat-new",
       note: "make this bigger",
     });
     expect(store.pins["site-1"]).toHaveLength(1);
     expect(store.pins["site-1"]![0]).toMatchObject({ number: 1, sessionId: "chat-new", note: "make this bigger" });
+  });
+
+  it("uploads no picture and leaves the screenshot line out when the page took none", async () => {
+    const { store, attachChatFile, sendChatMessage } = setup();
+    store.open(spot);
+    store.setText("make this bigger");
+
+    await store.submit("site-1");
+
+    expect(attachChatFile).not.toHaveBeenCalled();
+    expect((sendChatMessage.mock.calls[0] as unknown as string[])[2]).not.toContain("Screenshot");
   });
 
   it("does not submit an empty note", async () => {
@@ -266,7 +284,7 @@ describe("F1.7: a failed submit", () => {
 
   it("keeps the composer open with its text and the error when the pin can't be saved, and leaves no pin; a retry works", async () => {
     let fail = true;
-    const { store, chat } = setup({
+    const { store, chat, createChat } = setup({
       pin: (body) =>
         fail
           ? new Response(JSON.stringify({ error: { code: "EIO", message: "saving the pin failed: disk full" } }), { status: 500 })
@@ -286,6 +304,8 @@ describe("F1.7: a failed submit", () => {
 
     fail = false;
     await expect(store.submit("site-1")).resolves.toBe(true);
+    // The first chat stays in history; a retry starts a second one.
+    expect(createChat).toHaveBeenCalledTimes(2);
     expect(store.error).toBeNull();
     expect(store.pins["site-1"]).toHaveLength(1);
   });

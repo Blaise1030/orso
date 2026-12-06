@@ -324,6 +324,8 @@
   const PINS_ID = "__orso-pins";
   const MAX_PINS = 200;
   let pins = [];
+  /** How far the app has zoomed this frame out (1 = actual size): comment markers undo it so they stay readable. */
+  let zoom = 1;
 
   const trimSlash = (p) => String(p || "/").replace(/\/+$/, "") || "/";
   const px = (v) => {
@@ -331,7 +333,8 @@
     return Number.isFinite(n) && n >= 0 ? Math.round(n) : 0;
   };
 
-  function setPins(list) {
+  function setPins(list, scale) {
+    zoom = +scale > 0 && +scale <= 8 ? +scale : 1;
     pins = (Array.isArray(list) ? list : []).slice(0, MAX_PINS).map((p) => ({
       id: String(p && p.id),
       n: String(p && p.n),
@@ -380,6 +383,11 @@
           "font:700 12px/22px ui-sans-serif,system-ui,sans-serif;text-align:center;cursor:pointer;" +
           "pointer-events:auto;box-shadow:0 1px 4px rgba(0,0,0,.3);",
       );
+      if (comment) {
+        // The board may be zoomed out far: keep the marker one size on screen, around its point.
+        dot.style.transform = `scale(${Math.round((1 / zoom) * 100) / 100})`;
+        dot.style.transformOrigin = "13px 13px";
+      }
       dot.textContent = p.n;
       dot.addEventListener("click", (e) => {
         e.preventDefault();
@@ -515,7 +523,7 @@
         y: typeof scrollY === "number" ? scrollY : 0,
       });
     } else if (e.data.op === "pins") {
-      setPins(e.data.pins);
+      setPins(e.data.pins, e.data.scale);
     }
   });
 

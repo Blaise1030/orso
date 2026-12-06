@@ -267,7 +267,9 @@ mod tests {
             b"{ not json"
         );
         assert!(!dir.join("pins.json").exists());
-        assert_eq!(create(tmp.path(), "a", new_pin("x")).unwrap().number, 1);
+        // The store works again from here.
+        assert!(create(tmp.path(), "a", new_pin("x")).is_ok());
+        assert_eq!(list(tmp.path(), "a").len(), 1);
     }
 
     #[test]
