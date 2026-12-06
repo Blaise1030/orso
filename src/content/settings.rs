@@ -1471,11 +1471,18 @@ mod tests {
         .unwrap();
         assert_eq!(crate::settings::media(tmp.path()).unwrap().name, "images");
         assert_eq!(
-            crate::settings::media_named(tmp.path(), "docs").unwrap().input,
+            crate::settings::media_named(tmp.path(), "docs")
+                .unwrap()
+                .input,
             "public/docs"
         );
         assert!(crate::settings::media_named(tmp.path(), "missing").is_none());
-        assert_eq!(crate::settings::media_for_field(tmp.path(), None).unwrap().name, "images");
+        assert_eq!(
+            crate::settings::media_for_field(tmp.path(), None)
+                .unwrap()
+                .name,
+            "images"
+        );
         assert_eq!(
             crate::settings::media_for_field(tmp.path(), Some(&json!("docs")))
                 .unwrap()
