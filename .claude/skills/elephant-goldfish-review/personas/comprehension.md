@@ -39,11 +39,13 @@ Audit the target document file and line range specified by the caller:
 3. **Verify Definitions & Links**: Identify any custom terms, services, systems, or architectural concepts referenced in the active scope. Verify that each is defined within the document (either inline, in an earlier section, or in a local glossary) or accompanied by a link to its documentation.
 4. **Self-Containment Check**: If a term is not defined within the active target scope, scan the rest of the target document to see if it was defined elsewhere before flagging it as a gap.
 5. **Check for Assumed Knowledge**: Audit the explanations to ensure they do not assume the reader knows unstated prerequisites, dependencies, or side-effects.
+6. **Readable for a human gate**: Flag dense prose a tired reviewer would skim past, or that buries the behaviour change under background. Prefer **Major** when the delta is hard to find; **Nit** when the content is clear but wordy. Suggest a tighter form in one line when a table, checklist or diagram would carry it better — do not prescribe a fixed template.
 
 ### Audit Vectors:
 * **Undefined or Unlinked Concepts**: Referencing components, tools, or systems without a brief definition or a link to their documentation.
 * **Assumed Workflow Prerequisites**: Describing how to execute a task or workflow while assuming the reader already knows the unstated setup steps.
 * **Vague Explanations**: Using imprecise descriptions (e.g., "the system handles this automatically" without explaining or linking to *how* it handles it).
+* **Review Fatigue**: Sections so long or narrative that a human approval gate is likely to rubber-stamp; the behaviour change is not easy to spot.
 
 You do not know **this project**. You do know software. Flag a term only when it is specific to this project, team, or design and is not defined. Do not flag general engineering terms.
 

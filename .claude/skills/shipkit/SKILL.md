@@ -17,6 +17,7 @@ These skills must be installed beside this one. Check before starting; if one is
 
 | Skill | Used in |
 |---|---|
+| `humanize` | every human-facing message and gate (read it; follow it) |
 | `buildkit` | every slice: build and review, and the Done list and Report line |
 | `elephant-goldfish-review` | spec.md and plan.md, before their gates (and inside `buildkit`) |
 | `demokit` | inside `buildkit`, for slices that touch UI |
@@ -90,11 +91,11 @@ Drop the `This session` line when nothing ran. Never drop `Open questions`: a bl
 
 ## Gates
 
-At every gate, present the artifact, ask one question, and end the turn. Never approve on the human's behalf.
+At every gate, present the artifact, ask one question, and end the turn. Never approve on the human's behalf. How you present it follows `humanize` — not a fixed template per gate.
 
 | Gate | Present | On approval |
 |---|---|---|
-| Spec | the spec | set `Status: approved (<date>)` |
+| Spec | the spec (brief + file path; not a full dump into chat) | set `Status: approved (<date>)` |
 | Plan | the plan | set `Status: approved (<date>)`, then track it |
 | Merge | table: slice, repo (with more than one), PR, CI, review passes, demo, needs owner review? | nothing; the human merges, then runs `/shipkit` |
 | Release | security and regression results, and the deployment steps in order | nothing; the human merges and deploys, ticking each step |
@@ -102,6 +103,7 @@ At every gate, present the artifact, ask one question, and end the turn. Never a
 
 ## Always
 
+- **REQUIRED SUB-SKILL:** `humanize` for every gate, status report and human-facing message.
 - `/shipkit` counts as permission to commit, push and open PRs for the work it runs. It never merges, tags or deploys.
 - A deadline or "skip the process, just code" doesn't skip the spec gate. spec.md's "Under a deadline" makes it fast.
 - When an item is blocked, comment the blocker on it, mark it blocked, and carry on with everything else.

@@ -20,6 +20,7 @@ These skills must be installed beside this one. Check before starting; if one is
 
 | Skill | Used in |
 |---|---|
+| `humanize` | every human-facing message, PR narrative and merge ask (read it; follow it) |
 | `elephant-goldfish-review` | build.md (`test_critic` on the tests) and review.md (pass 1 on the PR) |
 | `demokit` | review.md, only when the change touches UI |
 
@@ -101,10 +102,11 @@ DONE: PR <url>; e2e <path>; review passes <k>; fixed/rejected <n>/<m>; shared se
 BLOCKED: <what blocks you>; <command output>; <what you need from a human>
 ```
 
-When run alone, present the PR and ask the human to merge it.
+When run alone, present the PR per `humanize` (short brief a tired reviewer can act on — not the full body) and ask the human to merge it.
 
 ## Always
 
+- **REQUIRED SUB-SKILL:** `humanize` for PR bodies, summary comments and the merge ask.
 - `/buildkit` counts as permission to commit, push and open a PR for this work. It never merges, tags or deploys.
 - When the item is blocked, comment the blocker on it, mark it blocked, and stop.
 - Append one line to the project's trial log for anything that needed a human, failed or was slow: date, phase, item, what happened.

@@ -7,7 +7,7 @@
 
 ## Problem
 
-<Who has the problem, and what it costs them today. 2–4 sentences.>
+<Who has the problem, and what it costs them today.>
 
 ## Flows
 
