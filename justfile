@@ -32,7 +32,7 @@ test:
     npm --prefix packages/astro ci
     npm --prefix templates/astro-starter ci
     npm --prefix services/plugins-api ci
-    cargo test
+    if cargo nextest --version >/dev/null 2>&1; then cargo nextest run; else cargo test; fi
     pnpm -C web test
     npm --prefix packages/astro test
     npm --prefix templates/astro-starter test
