@@ -605,9 +605,10 @@ pub async fn rename_entry(
     // the preview's `/__orso` endpoint.
     let named = |name: &str| collections.iter().find(|x| x.name == name);
     let needs_endpoint = !c.from_settings
-        || analysis.rewrites.iter().any(|r| {
-            named(&r.entry.collection).is_none_or(|target| !target.from_settings)
-        });
+        || analysis
+            .rewrites
+            .iter()
+            .any(|r| named(&r.entry.collection).is_none_or(|target| !target.from_settings));
     let endpoint = if needs_endpoint {
         Some(
             state
@@ -672,18 +673,16 @@ pub async fn rename_entry(
                 m::patch_local(target, &e.source, &r.fields, None)
                     .map_err(|err| in_entry(err, &e.collection, &e.id))?
             }
-            _ => {
-                integration::patch(
-                    endpoint.as_ref().unwrap(),
-                    &e.collection,
-                    &e.source,
-                    &r.fields,
-                    &[],
-                    None,
-                )
-                .await
-                .map_err(|err| in_entry(err, &e.collection, &e.id))?
-            }
+            _ => integration::patch(
+                endpoint.as_ref().unwrap(),
+                &e.collection,
+                &e.source,
+                &r.fields,
+                &[],
+                None,
+            )
+            .await
+            .map_err(|err| in_entry(err, &e.collection, &e.id))?,
         };
         staged.push((e, next));
     }
