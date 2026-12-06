@@ -3,11 +3,15 @@ import type { InjectionKey } from "vue";
 
 /** An image chosen in the dialog, held in the draft with a local preview until Save. */
 export interface PendingImage { clientId: string; file: File; alt: string; filename: string; previewUrl: string }
+/** A file already in the media library, chosen instead of an upload: inserted by its URL. */
+export interface ExistingImage { url: string; alt: string }
 /** Where editors hand inserted images so the draft can upload them on Save. */
 export interface ImageRegistry {
   add: (image: PendingImage) => void;
   /** A URL that displays an image link as written in the entry (entry-relative paths). */
   resolve?: (src: string) => string;
+  /** The project's media library, when `orso.yml` sets one: the dialog can then choose an existing file. */
+  library?: { projectId: string } | null;
 }
 export const ACCEPTED_IMAGES = "image/png,image/jpeg,image/webp,image/gif";
 export const IMAGE_REGISTRY: InjectionKey<ImageRegistry> = Symbol("content-images");
@@ -34,13 +38,15 @@ function newClientId(): string {
 </script>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, useId, watch } from "vue";
+import { computed, inject, onBeforeUnmount, ref, useId, watch } from "vue";
 import type { AvatarProps, ModalProps } from "@nuxt/ui";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UFileUpload from "@nuxt/ui/components/FileUpload.vue";
 import UFormField from "@nuxt/ui/components/FormField.vue";
 import UInput from "@nuxt/ui/components/Input.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
+import type { MediaFile } from "@/core/types";
+import MediaLibrary from "./MediaLibrary.vue";
 
 /**
  * The one preview and alt-text dialog behind paste, drop, and the file picker. `file` is the
@@ -48,8 +54,14 @@ import UModal from "@nuxt/ui/components/Modal.vue";
  * the alt text is non-empty; the preview URL then belongs to the inserted draft image.
  */
 const open = defineModel<boolean>("open", { default: false });
-const props = defineProps<{ file?: File | null }>();
-const emit = defineEmits<{ insert: [image: PendingImage] }>();
+const props = defineProps<{ file?: File | null; source?: "upload" | "library" }>();
+const emit = defineEmits<{ insert: [image: PendingImage]; pick: [image: ExistingImage] }>();
+const registry = inject(IMAGE_REGISTRY, null);
+/** With a media library the writer can also choose a file already in it (`source: library`). */
+const library = computed(() => registry?.library ?? null);
+const source = ref<"upload" | "library">("upload");
+const picked = ref<MediaFile | null>(null);
+function useSource(next: "upload" | "library") { source.value = next; picked.value = null; }
 
 /** Nuxt UI passes extra `content` keys to the dialog panel as attributes; this one names it for tests. */
 const dialogContent = { "data-testid": "image-dialog" } as ModalProps["content"];
@@ -59,7 +71,8 @@ const chosen = ref<File | null>(null);
 const preview = ref<string | null>(null);
 const alt = ref("");
 const error = computed(() => (chosen.value ? problem(chosen.value) : null));
-const canInsert = computed(() => !!chosen.value && !error.value && !!alt.value.trim());
+const canInsert = computed(() => !!alt.value.trim()
+  && (source.value === "library" ? !!picked.value : !!chosen.value && !error.value));
 
 function release() { if (preview.value) URL.revokeObjectURL(preview.value); preview.value = null; }
 function choose(file: File | null) {
@@ -78,11 +91,20 @@ const chosenItem = computed(() => chosen.value && {
   avatar: preview.value ? { src: preview.value, alt: "", "data-testid": "image-preview" } as AvatarProps : undefined,
 });
 watch([open, () => props.file], ([isOpen]) => {
-  if (isOpen) { alt.value = ""; choose(props.file ?? null); } else release();
+  if (isOpen) {
+    alt.value = ""; choose(props.file ?? null);
+    useSource(!props.file && props.source === "library" && library.value ? "library" : "upload");
+  } else release();
 }, { immediate: true });
 onBeforeUnmount(release);
 
 function insert() {
+  if (source.value === "library") {
+    if (!canInsert.value || !picked.value) return;
+    emit("pick", { url: picked.value.url, alt: alt.value.trim() });
+    open.value = false;
+    return;
+  }
   const file = chosen.value;
   if (!canInsert.value || !file || !preview.value) return;
   const image: PendingImage = { clientId: newClientId(), file, alt: alt.value.trim(), filename: file.name, previewUrl: preview.value };
@@ -96,12 +118,20 @@ function insert() {
   <UModal
     v-model:open="open"
     title="Add image"
-    description="PNG, JPEG, WebP, or GIF up to 10 MiB. It is uploaded when you save."
+    :description="source === 'library' ? 'Choose an image already in the media library.' : 'PNG, JPEG, WebP, or GIF up to 10 MiB. It is uploaded when you save.'"
     :content="dialogContent"
   >
     <template #body>
       <form :id="formId" class="grid gap-4" @submit.prevent="insert">
+        <div v-if="library" class="flex gap-1" role="group" aria-label="Image source">
+          <UButton type="button" size="sm" :color="source === 'upload' ? 'primary' : 'neutral'" :variant="source === 'upload' ? 'soft' : 'ghost'" label="Upload new" :aria-pressed="source === 'upload'" data-testid="image-source-upload" @click="useSource('upload')" />
+          <UButton type="button" size="sm" :color="source === 'library' ? 'primary' : 'neutral'" :variant="source === 'library' ? 'soft' : 'ghost'" label="Choose existing" :aria-pressed="source === 'library'" data-testid="image-source-library" @click="useSource('library')" />
+        </div>
+        <div v-if="library && source === 'library'" class="h-80">
+          <MediaLibrary mode="pick" :project-id="library.projectId" :selected="picked?.path ?? null" @pick="picked = $event" />
+        </div>
         <UFileUpload
+          v-else
           reset
           layout="grid"
           icon="i-hugeicons-image-add-01"
@@ -112,7 +142,7 @@ function insert() {
           data-testid="image-file"
           @update:model-value="onChosen"
         />
-        <p v-if="error" role="alert" class="text-error text-sm" data-testid="image-error">{{ error }}</p>
+        <p v-if="error && source === 'upload'" role="alert" class="text-error text-sm" data-testid="image-error">{{ error }}</p>
         <UFormField label="Alt text" required>
           <UInput v-model="alt" class="w-full" data-testid="image-alt" placeholder="Describe the image" />
         </UFormField>

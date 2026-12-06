@@ -7,6 +7,8 @@ import {
   type ContentCollection,
   type ContentNavNode,
   type MediaConfig,
+  type MediaFile,
+  type MediaListing,
   type ContentEntrySummary,
   type ContentEntry,
   type ContentEntryUpdate,
@@ -254,6 +256,22 @@ export function createApi(
       json<{ entry: ContentEntry; entries: ContentEntrySummary[] }>("POST", "/api/content/entry/rename", { body }),
     deleteContentEntry: (body: ContentEntryDelete) =>
       json<{ entries: ContentEntrySummary[] }>("DELETE", "/api/content/entry", { body }),
+    /** One page of the media library folder `path` (library-relative; the library itself when omitted). */
+    listMedia: (project: string, library: string, opts: { path?: string; page?: number; perPage?: number } = {}) =>
+      json<MediaListing>("GET", `/api/projects/${enc(project)}/media/${enc(library)}`, {
+        query: { path: opts.path || undefined, page: opts.page?.toString(), perPage: opts.perPage?.toString() },
+      }),
+    /** Upload images into the library folder `path`, committed on the active change `branch`. */
+    uploadMedia: (project: string, library: string, body: { branch: string; path?: string; files: File[] }) => {
+      const form = new FormData();
+      form.append("branch", body.branch);
+      if (body.path) form.append("path", body.path);
+      for (const file of body.files) form.append("file", file, file.name);
+      return json<{ files: MediaFile[] }>("POST", `/api/projects/${enc(project)}/media/${enc(library)}`, { form });
+    },
+    /** Delete one library file on the active change `branch`. */
+    deleteMedia: (project: string, library: string, body: { branch: string; path: string }) =>
+      json<{ path: string }>("DELETE", `/api/projects/${enc(project)}/media/${enc(library)}`, { body }),
     pluginCatalog: () => json<PluginCatalogView>("GET", "/api/plugins/catalog"),
     projectPlugins: (projectId: string) => json<ProjectPlugins>("GET", `/api/projects/${enc(projectId)}/plugins`),
     installPlugin: (projectId: string, pluginId: string) =>

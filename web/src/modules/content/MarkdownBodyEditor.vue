@@ -15,7 +15,7 @@ import UEditorToolbar from "@nuxt/ui/components/EditorToolbar.vue";
 import USelect from "@nuxt/ui/components/Select.vue";
 import { bodyExtensions, canRoundTrip, STARTER_KIT } from "./markdown";
 import { listNamedBlocks } from "./namedBlocks";
-import ImageDialog, { IMAGE_REGISTRY, markdownImage, type PendingImage } from "./ImageDialog.vue";
+import ImageDialog, { IMAGE_REGISTRY, markdownImage, type ExistingImage, type PendingImage } from "./ImageDialog.vue";
 import LinkPopover from "./LinkPopover.vue";
 import { keySound, loadPack, playSample, typesText, useTypingSound } from "@/lib/typingSound";
 
@@ -57,9 +57,11 @@ function edited(next: string) {
 const registry = inject(IMAGE_REGISTRY, null);
 const imageOpen = ref(false);
 const imageFile = shallowRef<File | null>(null);
-let placeImage: ((image: PendingImage) => void) | null = null;
+/** What the body places: a pending upload's preview, or a library file's URL. */
+type Placed = Pick<PendingImage, "previewUrl" | "alt">;
+let placeImage: ((image: Placed) => void) | null = null;
 /** Open the one preview/alt dialog; `place` inserts the image once alt text is given. */
-function requestImage(file: File | null, place: (image: PendingImage) => void) {
+function requestImage(file: File | null, place: (image: Placed) => void) {
   if (imageOpen.value) return;
   imageFile.value = file; placeImage = place; imageOpen.value = true;
 }
@@ -67,17 +69,21 @@ function imageInserted(image: PendingImage) {
   registry?.add(image);
   placeImage?.(image); placeImage = null;
 }
-function insertRich(editor: Editor, image: PendingImage) {
+/** A library file goes in by its URL; nothing is uploaded. */
+function imagePicked(image: ExistingImage) {
+  placeImage?.({ previewUrl: image.url, alt: image.alt }); placeImage = null;
+}
+function insertRich(editor: Editor, image: Placed) {
   // The Markdown parser keeps `\\` in alt text as written, so store backslashes the way it would
   // read them back from `escapeAlt` output.
   editor.chain().focus().setImage({ src: image.previewUrl, alt: image.alt.replace(/\\/g, "\\\\") }).run();
 }
-function insertRaw(image: PendingImage) {
+function insertRaw(image: Placed) {
   if (!rawView) return;
   rawView.dispatch(rawView.state.replaceSelection(markdownImage(image.alt, image.previewUrl)), { userEvent: "input" });
   rawView.focus();
 }
-function insertHere(image: PendingImage) {
+function insertHere(image: Placed) {
   if (mode.value === "rich" && richEditor.value) insertRich(richEditor.value, image);
   else insertRaw(image);
 }
@@ -601,7 +607,7 @@ defineExpose({ richEditor: () => richEditor.value, mode, setMode });
       />
     </div>
     <div v-show="mode === 'raw'" ref="rawHost" data-testid="body-raw" />
-    <ImageDialog v-model:open="imageOpen" :file="imageFile" @insert="imageInserted" />
+    <ImageDialog v-model:open="imageOpen" :file="imageFile" @insert="imageInserted" @pick="imagePicked" />
   </div>
 </template>
 

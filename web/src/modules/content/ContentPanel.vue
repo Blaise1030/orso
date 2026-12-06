@@ -25,6 +25,7 @@ import { useDaemon } from "@/core/daemon";
 import { NewChangeDialog, useChangesStore } from "@/modules/changes";
 import type { Change, ContentCollection, ContentNavNode } from "@/core/types";
 import EntryList from "./EntryList.vue";
+import MediaLibrary from "./MediaLibrary.vue";
 import ContentNavNodes from "./ContentNavNodes.vue";
 import { entryActions, type EntryAction } from "./entryList";
 import { humanize } from "./labels";
@@ -53,7 +54,11 @@ const projects = useProjectsStore();
 const daemon = useDaemon();
 const changes = useChangesStore();
 // Images inserted by the form or body editor stay pending in the draft until Save.
-provide(IMAGE_REGISTRY, { add: image => store.addImage(image), resolve: src => resolveImage(src) });
+provide(IMAGE_REGISTRY, {
+  add: image => store.addImage(image),
+  resolve: src => resolveImage(src),
+  get library() { return store.media ? { projectId: props.projectId } : null; },
+});
 provide(REFERENCE_ENTRIES, { entries: collection => store.referenceEntries[collection], load: collection => void store.loadReferenceEntries(collection) });
 watch(() => props.projectId, id => void store.open(id), {immediate:true});
 onBeforeRouteLeave(() => store.canLeave());
@@ -338,7 +343,19 @@ function openEntry(collection: string, id: string) {
 function openCollection(c: ContentCollection) {
   void router.push(contentPath(props.projectId, c.name, c.singleton ?? undefined));
 }
+/** The Media page (the project's media library) shows in place of a collection's list. */
+const mediaOpen = ref(false);
+// It closes when an entry opens or another collection is chosen; the index's redirects keep it.
+watch(editing, open => { if (open) mediaOpen.value = false; });
+watch(() => props.projectId, () => { mediaOpen.value = false; });
+async function openMedia() {
+  if (store.creating) store.discardCreate();
+  // Leave the entry first; a draft that must not be left keeps the editor open.
+  else if (props.entry && await router.push(backTo.value)) return;
+  mediaOpen.value = true;
+}
 function openNavLeaf(node: ContentNavNode) {
+  mediaOpen.value = false;
   const c = store.collections.find(x => x.name === node.name);
   if (c) openCollection(c);
   else void router.push(contentPath(props.projectId, node.name));
@@ -473,6 +490,19 @@ function askAI(text: string) {
             />
             <UButton type="button" color="neutral" variant="ghost" square icon="i-hugeicons-sidebar-left" class="text-muted shrink-0" :aria-label="sidebarOpen ? 'Hide collections' : 'Show collections'" :title="sidebarOpen ? 'Hide collections' : 'Show collections'" data-testid="content-toggle-sidebar" @click="toggleSidebar" />
           </div>
+          <UButton
+            v-if="store.media"
+            type="button"
+            color="neutral"
+            :variant="mediaOpen ? 'soft' : 'ghost'"
+            size="sm"
+            icon="i-hugeicons-image-01"
+            label="Media"
+            class="mx-0.5 justify-start"
+            :aria-current="mediaOpen ? 'page' : undefined"
+            data-testid="content-media"
+            @click="openMedia"
+          />
           <div data-testid="content-collections" aria-label="Collections" class="min-h-0 flex-1 overflow-y-auto p-0.5">
             <ContentNavNodes
               :nodes="filteredNav"
@@ -494,8 +524,13 @@ function askAI(text: string) {
       <div class="@container/inset bg-default h-full min-h-0 w-full min-w-0 overflow-hidden">
       <div v-if="!editing" class="flex h-full min-h-0 flex-col">
         <UAlert v-if="store.error" role="alert" color="error" variant="subtle" icon="i-hugeicons-alert-circle" :description="store.error" class="mx-4 mb-2 w-auto" />
+        <MediaLibrary v-if="mediaOpen && store.media" :project-id="projectId" class="px-4 pt-1.5 pb-4">
+          <template v-if="!sidebarOpen" #leading>
+            <UButton type="button" color="neutral" variant="ghost" square icon="i-hugeicons-sidebar-left" class="text-muted shrink-0" aria-label="Show collections" title="Show collections" data-testid="content-toggle-sidebar" @click="toggleSidebar" />
+          </template>
+        </MediaLibrary>
         <EntryList
-          v-if="activeCollection"
+          v-else-if="activeCollection"
           class="min-h-0 flex-1"
           :collection="activeCollection"
           :entries="store.entries"

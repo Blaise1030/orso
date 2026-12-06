@@ -1,0 +1,92 @@
+import { beforeEach, expect, it, vi } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
+import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
+import { ApiError } from "@/core/api";
+import type { MediaFile, MediaListing } from "@/core/types";
+const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
+vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
+import { useMediaLibraryStore } from "./mediaLibrary";
+
+const file = (name: string, path = name): MediaFile => ({ name, path, url: `/uploads/${path}`, size: 8 });
+const listing = (files: MediaFile[], over: Partial<MediaListing> = {}): MediaListing => ({
+  library: "default", input: "public/uploads", output: "/uploads", path: "", folders: [], files, page: 1, perPage: 2, total: files.length, ...over,
+});
+
+let listMedia: ReturnType<typeof vi.fn>;
+beforeEach(() => {
+  listMedia = vi.fn(async () => listing([file("a.png"), file("b.png")], { total: 3 }));
+  h.daemon = createFakeDaemon({ listMedia });
+  setActivePinia(createPinia());
+});
+
+it("opens a project's library and pages in more files", async () => {
+  const media = useMediaLibraryStore();
+  await media.open("p");
+  expect(listMedia).toHaveBeenCalledWith("p", "default", { path: "", page: 1, perPage: expect.any(Number) });
+  expect(media.files.map(f => f.name)).toEqual(["a.png", "b.png"]);
+  expect(media.hasMore).toBe(true);
+  listMedia.mockResolvedValueOnce(listing([file("c.png")], { page: 2, total: 3 }));
+  await media.more();
+  expect(listMedia).toHaveBeenLastCalledWith("p", "default", { path: "", page: 2, perPage: expect.any(Number) });
+  expect(media.files.map(f => f.name)).toEqual(["a.png", "b.png", "c.png"]);
+  expect(media.hasMore).toBe(false);
+});
+
+it("opens a folder in place of the current one", async () => {
+  const media = useMediaLibraryStore();
+  await media.open("p");
+  listMedia.mockResolvedValueOnce(listing([file("d.png", "sub/d.png")], { path: "sub" }));
+  await media.open("p", "sub");
+  expect(media.path).toBe("sub");
+  expect(media.files.map(f => f.path)).toEqual(["sub/d.png"]);
+});
+
+it("uploads onto the active change, then shows the folder again", async () => {
+  const uploadMedia = vi.fn(async () => ({ files: [file("new.png")] }));
+  h.daemon = createFakeDaemon({ listMedia, uploadMedia });
+  const media = useMediaLibraryStore();
+  await media.open("p");
+  const png = new File([new Uint8Array([1])], "new.png", { type: "image/png" });
+  listMedia.mockResolvedValueOnce(listing([file("a.png"), file("new.png")]));
+  await media.upload([png], "content/a");
+  expect(uploadMedia).toHaveBeenCalledWith("p", "default", { branch: "content/a", path: "", files: [png] });
+  expect(media.files.map(f => f.name)).toEqual(["a.png", "new.png"]);
+  expect(media.error).toBeNull();
+});
+
+it("asks for a change before an upload or delete, without calling the daemon", async () => {
+  const uploadMedia = vi.fn(); const deleteMedia = vi.fn();
+  h.daemon = createFakeDaemon({ listMedia, uploadMedia, deleteMedia });
+  const media = useMediaLibraryStore();
+  await media.open("p");
+  await media.upload([new File(["x"], "x.png")], null);
+  expect(media.error).toMatch(/start a change/i);
+  await media.remove(media.files[0]!, null);
+  expect(uploadMedia).not.toHaveBeenCalled();
+  expect(deleteMedia).not.toHaveBeenCalled();
+  expect(media.files).toHaveLength(2);
+});
+
+it("deletes a file and drops it from the list; a refusal is shown and the file stays", async () => {
+  const deleteMedia = vi.fn(async () => ({ path: "a.png" }));
+  h.daemon = createFakeDaemon({ listMedia, deleteMedia });
+  const media = useMediaLibraryStore();
+  await media.open("p");
+  await media.remove(media.files[0]!, "content/a");
+  expect(deleteMedia).toHaveBeenCalledWith("p", "default", { branch: "content/a", path: "a.png" });
+  expect(media.files.map(f => f.name)).toEqual(["b.png"]);
+  expect(media.total).toBe(2);
+  deleteMedia.mockRejectedValueOnce(new ApiError("CONFLICT", "The project is now on main", 409));
+  await media.remove(media.files[0]!, "content/a");
+  expect(media.error).toBe("The project is now on main");
+  expect(media.files.map(f => f.name)).toEqual(["b.png"]);
+});
+
+it("shows a listing failure and keeps nothing stale", async () => {
+  const media = useMediaLibraryStore();
+  await media.open("p");
+  listMedia.mockRejectedValueOnce(new ApiError("SANDBOX", "media paths stay inside the library", 403));
+  await media.open("p", "x");
+  expect(media.error).toBe("media paths stay inside the library");
+  expect(media.files).toEqual([]);
+});

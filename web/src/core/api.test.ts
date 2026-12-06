@@ -218,3 +218,35 @@ describe("updateContentEntry", () => {
     expect(new Uint8Array(await part.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
   });
 });
+
+describe("media library", () => {
+  it("lists a library folder with paging", async () => {
+    const listing = { library: "default", input: "public/uploads", output: "/uploads", path: "", folders: [], files: [], page: 2, perPage: 50, total: 0 };
+    const fetchImpl = vi.fn<FetchLike>(async () => json(listing));
+    await expect(api(fetchImpl).listMedia("p 1", "default", { path: "sub", page: 2, perPage: 50 })).resolves.toEqual(listing);
+    expect(fetchImpl.mock.calls[0]![0]).toBe("http://127.0.0.1:7800/api/projects/p%201/media/default?path=sub&page=2&perPage=50");
+    expect(fetchImpl.mock.calls[0]![1]!.method).toBe("GET");
+  });
+
+  it("uploads files as multipart with the branch and folder", async () => {
+    const fetchImpl = vi.fn<FetchLike>(async () => json({ files: [] }));
+    const file = new File([new Uint8Array([1])], "a.png", { type: "image/png" });
+    await api(fetchImpl).uploadMedia("p", "default", { branch: "content/a", path: "sub", files: [file] });
+    const [url, init] = fetchImpl.mock.calls[0]!;
+    expect(url).toBe("http://127.0.0.1:7800/api/projects/p/media/default");
+    expect(init!.method).toBe("POST");
+    const form = init!.body as FormData;
+    expect(form.get("branch")).toBe("content/a");
+    expect(form.get("path")).toBe("sub");
+    expect((form.getAll("file")[0] as File).name).toBe("a.png");
+  });
+
+  it("deletes one file on the change", async () => {
+    const fetchImpl = vi.fn<FetchLike>(async () => json({ path: "a.png" }));
+    await api(fetchImpl).deleteMedia("p", "default", { branch: "content/a", path: "a.png" });
+    const [url, init] = fetchImpl.mock.calls[0]!;
+    expect(url).toBe("http://127.0.0.1:7800/api/projects/p/media/default");
+    expect(init!.method).toBe("DELETE");
+    expect(JSON.parse(init!.body as string)).toEqual({ branch: "content/a", path: "a.png" });
+  });
+});

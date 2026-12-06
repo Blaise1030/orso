@@ -15,7 +15,7 @@ import { humanize, humanizeLower } from "@orso/utils";
 const DatePicker = defineAsyncComponent(() => import("./DatePicker.vue"));
 // CodeMirror and its languages load only when an entry has a code field.
 const CodeField = defineAsyncComponent(() => import("./CodeField.vue"));
-import ImageDialog, { ACCEPTED_IMAGES, IMAGE_REGISTRY, type PendingImage } from "./ImageDialog.vue";
+import ImageDialog, { ACCEPTED_IMAGES, IMAGE_REGISTRY, type ExistingImage, type PendingImage } from "./ImageDialog.vue";
 import { REFERENCE_ENTRIES } from "./references";
 import { canAdd, canRemove, itemSummary, moveItem } from "./listItems";
 import { canRemoveItem, holdsReadonly } from "./readonly";
@@ -105,6 +105,9 @@ const registry = inject(IMAGE_REGISTRY, null);
 const imageOpen = ref(false);
 /** A dropped or picked file, handed to the dialog for its alt text. */
 const imageFile = ref<File | null>(null);
+/** Whether the dialog opens on uploading a file or choosing one from the media library. */
+const imageSource = ref<"upload" | "library">("upload");
+function chooseExisting() { if (locked.value) return; imageFile.value = null; imageSource.value = "library"; imageOpen.value = true; }
 const pendingPreview = computed(() => typeof props.modelValue === "string" && props.modelValue.startsWith("blob:"));
 const imageSrc = computed(() => {
   const v = props.modelValue;
@@ -118,8 +121,13 @@ const imageItem = computed(() => imageSrc.value
 /** A new file goes to the dialog for its alt text; clearing the upload clears the field. */
 function onImageChange(value: unknown) {
   if (locked.value) return;
-  if (value instanceof File) { imageFile.value = value; imageOpen.value = true; }
+  if (value instanceof File) { imageFile.value = value; imageSource.value = "upload"; imageOpen.value = true; }
   else if (!value) setText("");
+}
+/** A library file is stored by its URL as written; nothing is uploaded. */
+function pickImage(image: ExistingImage) {
+  set(image.url);
+  emit("image", { value: image.url, alt: image.alt });
 }
 function chooseImage(image: PendingImage) {
   registry?.add(image);
@@ -395,7 +403,8 @@ const placeholder = computed(() => (phrase.value ? `Enter ${phrase.value}` : "En
             @update:model-value="onImageChange"
           />
         </div>
-        <ImageDialog v-model:open="imageOpen" :file="imageFile" @insert="chooseImage" />
+        <UButton v-if="registry?.library && !locked" type="button" color="neutral" variant="link" size="sm" icon="i-hugeicons-image-01" label="Choose existing" class="mt-1 px-0" :data-testid="`${id}-choose`" @click="chooseExisting" />
+        <ImageDialog v-model:open="imageOpen" :file="imageFile" :source="imageSource" @insert="chooseImage" @pick="pickImage" />
       </LabelTarget>
 
       <LabelTarget v-else-if="descriptor.type === 'code'" :id="id">
