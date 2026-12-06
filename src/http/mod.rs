@@ -181,6 +181,10 @@ pub fn router(state: AppState) -> Router {
             "/api/projects/{id}/pins",
             get(devserver::list_pins).post(devserver::create_pin),
         )
+        .route(
+            "/api/projects/{id}/pins/{pin}",
+            delete(devserver::delete_pin),
+        )
         // Previews live on origins of their own now; old links redirect there.
         .route("/preview/{id}", any(preview::redirect_legacy))
         .route("/preview/{id}/", any(preview::redirect_legacy))

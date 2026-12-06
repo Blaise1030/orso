@@ -1,4 +1,4 @@
-//! `/api/projects/{id}/pins`: the canvas comment pins. Criteria F1.4, F1.6, F1.7 and F2.4 of
+//! `/api/projects/{id}/pins`: the canvas comment pins. Criteria F1.4, F1.6, F1.7, F2.2, F2.4 and F4.4 of
 //! `docs/specs/2026-12-06-canvas-comments.md`, exercised through the real router.
 
 use std::path::PathBuf;
@@ -236,4 +236,74 @@ async fn a_pin_the_canvas_could_not_have_made_is_refused_and_not_saved() {
     }
     let (_, listed) = call(&env, "GET", &url, None).await;
     assert_eq!(listed["pins"], json!([]));
+}
+
+#[tokio::test]
+async fn f2_2_the_same_pins_come_back_with_the_same_numbers_and_sessions_after_a_restart() {
+    let env = env().await;
+    let url = pins_url(&env.project);
+    let mut other = body("second");
+    other["sessionId"] = json!("chat-two");
+    other["device"] = json!("mobile");
+    let (_, one) = call(&env, "POST", &url, Some(body("first"))).await;
+    let (_, two) = call(&env, "POST", &url, Some(other)).await;
+
+    // A restart: a new daemon state over the same projects folder.
+    let restarted = Env {
+        state: AppState::with_scaffold_install(
+            Config {
+                projects_dir: env.root.clone(),
+                no_auth: true,
+                ..Default::default()
+            },
+            false,
+        ),
+        _tmp: tempfile::tempdir().unwrap(),
+        root: env.root.clone(),
+        project: env.project.clone(),
+    };
+    let (status, listed) = call(&restarted, "GET", &url, None).await;
+
+    assert_eq!(status, StatusCode::OK, "{listed}");
+    assert_eq!(listed, json!({ "pins": [one, two] }));
+    assert_eq!(listed["pins"][0]["number"], 1);
+    assert_eq!(listed["pins"][0]["sessionId"], "chat-abc");
+    assert_eq!(listed["pins"][1]["number"], 2);
+    assert_eq!(listed["pins"][1]["sessionId"], "chat-two");
+}
+
+#[tokio::test]
+async fn f4_4_deleting_a_pin_removes_that_pin_only_and_the_counter_moves_on() {
+    let env = env().await;
+    let url = pins_url(&env.project);
+    for note in ["one", "two", "three"] {
+        call(&env, "POST", &url, Some(body(note))).await;
+    }
+
+    let (status, deleted) = call(&env, "DELETE", &format!("{url}/2"), None).await;
+
+    assert_eq!(status, StatusCode::OK, "{deleted}");
+    let (_, listed) = call(&env, "GET", &url, None).await;
+    let notes: Vec<&str> = listed["pins"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["note"].as_str().unwrap())
+        .collect();
+    assert_eq!(notes, vec!["one", "three"]);
+    let (_, next) = call(&env, "POST", &url, Some(body("four"))).await;
+    assert_eq!(next["number"], 4, "a deleted number is not handed out again");
+}
+
+#[tokio::test]
+async fn deleting_a_pin_that_does_not_exist_or_in_an_unknown_project_is_404() {
+    let env = env().await;
+    call(&env, "POST", &pins_url(&env.project), Some(body("one"))).await;
+
+    let (status, _) = call(&env, "DELETE", &format!("{}/9", pins_url(&env.project)), None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _) = call(&env, "DELETE", &format!("{}/1", pins_url("nope")), None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (_, listed) = call(&env, "GET", &pins_url(&env.project), None).await;
+    assert_eq!(listed["pins"].as_array().unwrap().len(), 1, "the real pin is untouched");
 }
