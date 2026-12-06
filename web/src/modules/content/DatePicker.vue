@@ -56,7 +56,7 @@ function clear() {
       variant="outline"
       block
       icon="i-hugeicons-calendar-03"
-      class="justify-start font-normal"
+      class="justify-start px-2.5 py-1.5 font-normal"
       :class="!modelValue && 'text-muted'"
       :label="label || placeholder || 'Pick a date'"
     />

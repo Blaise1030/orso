@@ -342,13 +342,14 @@ const placeholder = computed(() => (phrase.value ? `Enter ${phrase.value}` : "En
 </script>
 
 <template>
-  <div class="mb-2" :data-testid="`field-wrap-${key}`">
+  <div class="mb-3" :data-testid="`field-wrap-${key}`">
     <UFormField
+      size="md"
       :label="label && descriptor.type !== 'boolean' ? title : undefined"
       :description="descriptor.description"
       :required="!optional"
       :error="fileError || (message ? `${key}: ${message}` : undefined)"
-      :ui="{ label: 'text-xs', container: 'mt-1' }"
+      :ui="{ label: 'text-xs', container: 'mt-1.5' }"
     >
       <template #error="{ error }">
         <span role="alert" :data-testid="`${id}-error`">{{ error }}</span>
