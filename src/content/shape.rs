@@ -917,10 +917,10 @@ pub fn fields_mark_localized(fields: &Value) -> bool {
             }
         }
         if let Some(items) = obj.get("items") {
-            if items.get("type").is_some() || items.get("component").is_some() {
-                if fields_mark_localized(&Value::Array(vec![items.clone()])) {
-                    return true;
-                }
+            if (items.get("type").is_some() || items.get("component").is_some())
+                && fields_mark_localized(&Value::Array(vec![items.clone()]))
+            {
+                return true;
             }
         }
         if let Some(blocks) = obj.get("blocks").and_then(Value::as_array) {
