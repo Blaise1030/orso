@@ -357,6 +357,8 @@
       title: String((p && p.title) || ""),
       // Review pins mark an area; a canvas comment marks one point.
       kind: p && p.kind === "comment" ? "comment" : "area",
+      // The pin whose menu is open in the app (comment pins only).
+      selected: !!(p && p.kind === "comment" && p.selected === true),
     }));
     drawPins();
   }
@@ -392,8 +394,10 @@
         "position:absolute;left:-13px;top:-13px;min-width:26px;height:26px;padding:0 6px;box-sizing:border-box;" +
           `border:2px solid #fff;border-radius:13px 13px 13px 3px;background:${comment ? "#10b981" : "#f59e0b"};color:#1c1917;` +
           "font:700 12px/22px ui-sans-serif,system-ui,sans-serif;text-align:center;cursor:pointer;" +
-          "pointer-events:auto;box-shadow:0 1px 4px rgba(0,0,0,.3);",
+          "pointer-events:auto;" +
+          (p.selected ? "box-shadow:0 0 0 3px rgba(16,185,129,.55),0 1px 4px rgba(0,0,0,.3);" : "box-shadow:0 1px 4px rgba(0,0,0,.3);"),
       );
+      if (p.selected) dot.setAttribute("data-selected", "true");
       if (comment) {
         // The board may be zoomed out far: keep the marker one size on screen, around its point.
         dot.style.transform = `scale(${Math.round((1 / zoom) * 100) / 100})`;
@@ -403,7 +407,10 @@
       dot.addEventListener("click", (e) => {
         e.preventDefault();
         e.stopPropagation();
-        post("pin", { id: p.id });
+        if (!comment) return post("pin", { id: p.id });
+        // A comment pin also says where its marker is in this frame, so the app can open a menu beside it.
+        const r = dot.getBoundingClientRect();
+        post("pin", { id: p.id, cx: Math.round(r.left + r.width / 2), cy: Math.round(r.top + r.height / 2) });
       });
       box.append(dot);
       layer.append(box);

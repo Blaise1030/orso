@@ -383,3 +383,61 @@ test("the handshake says this bridge speaks version 4", async () => {
   await page.send({ op: "hello" });
   assert.equal(messages(page, "ready")[0].version, 4);
 });
+
+// --- Slice 3: click a pin to reopen its chat --------------------------------------------------
+
+/** The `pin` posts, without the envelope every post carries. */
+const pinPosts = (page) =>
+  messages(page, "pin").map(({ type: _type, op: _op, target: _target, ...rest }) => rest);
+
+test("F2.1: clicking a comment pin tells the app which pin and where it sits in the frame, and the page never sees the click", async () => {
+  const page = fakePage();
+  await page.send({
+    op: "pins",
+    pins: [{ id: "c-2", n: 2, path: "/pricing", x: 640, y: 90, kind: "comment", title: "make this bigger" }],
+  });
+  const dot = page.layer().children[0].children[0];
+  dot.getBoundingClientRect = () => ({ left: 627, top: 77, width: 26, height: 26 });
+  const seen = { prevented: false, stopped: false };
+
+  dot.listeners.click({
+    preventDefault: () => (seen.prevented = true),
+    stopPropagation: () => (seen.stopped = true),
+  });
+
+  assert.deepEqual(pinPosts(page), [{ id: "c-2", cx: 640, cy: 90 }]);
+  assert.deepEqual(seen, { prevented: true, stopped: true }, "no link or button under it fires: the frame does not navigate");
+});
+
+test("F2.1: the selected pin is marked, and only that one; selecting another moves the mark", async () => {
+  const page = fakePage();
+  const pins = (selected) => [
+    { id: "c-1", n: 1, path: "/pricing", x: 5, y: 5, kind: "comment", title: "", selected: selected === 1 },
+    { id: "c-2", n: 2, path: "/pricing", x: 50, y: 50, kind: "comment", title: "", selected: selected === 2 },
+  ];
+  const marked = () => page.layer().children.map((box) => box.children[0].attrs["data-selected"] === "true");
+
+  await page.send({ op: "pins", pins: pins(1) });
+  assert.deepEqual(marked(), [true, false]);
+  await page.send({ op: "pins", pins: pins(2) });
+  assert.deepEqual(marked(), [false, true]);
+  await page.send({ op: "pins", pins: pins(null) });
+  assert.deepEqual(marked(), [false, false]);
+});
+
+test("a review (area) pin still draws its box and posts exactly `pin` with its id, whatever else is sent", async () => {
+  const page = fakePage();
+  await page.send({
+    op: "pins",
+    pins: [{ id: "r1-1", n: 1, path: "/pricing", x: 10, y: 1800, w: 300, h: 120, title: "Hero", selected: true }],
+  });
+  const [area] = page.layer().children;
+  assert.match(area.attrs.style, /left:10px;top:1800px;width:300px;height:120px/);
+  assert.match(area.attrs.style, /border:2px solid/);
+  assert.notEqual(area.children[0].attrs["data-selected"], "true", "selection is a comment-pin idea");
+
+  area.children[0].getBoundingClientRect = () => ({ left: 1, top: 1, width: 26, height: 26 });
+  area.children[0].listeners.click({ preventDefault: noop, stopPropagation: noop });
+
+  assert.deepEqual(pinPosts(page), [{ id: "r1-1" }], "no position: a review pin posts what it always did");
+});
