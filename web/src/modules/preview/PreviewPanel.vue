@@ -947,6 +947,8 @@ function newPage() {
                 :comment-error="comments.error"
                 :menu="pinMenuView"
                 :show-resolved="pinMenu.showResolved"
+                :comment-reason="comments.disabledReason"
+                @reasons="comments.setFrameReasons($event)"
                 @toggle-comment="toggleComment"
                 @pin="onPin"
                 @delete-pin="pinMenu.deletePin()"

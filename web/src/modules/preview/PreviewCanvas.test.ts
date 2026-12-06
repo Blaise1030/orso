@@ -307,6 +307,7 @@ describe("PreviewCanvas", () => {
                 onResolvePin: record("resolvePin"),
                 onReopenPin: record("reopenPin"),
                 onToggleResolved: record("toggleResolved"),
+                onReasons: record("reasons"),
               }),
           }),
       });
@@ -486,6 +487,184 @@ describe("PreviewCanvas", () => {
       await w.setProps({ extra: { composer: { ...composer, text: "hi" }, commenting: true } });
       expect(w.get("[data-testid='comment-submit']").attributes("disabled")).toBeUndefined();
       w.unmount();
+    });
+
+    describe("F1.8: a frame whose page can't take comments says why", () => {
+      const UPDATE = "Update the Orso Astro integration";
+      const BUILD = "This page failed to build. Fix the error to comment.";
+      const NOT_RUNNING = "This page isn't running. Check that the dev server is up.";
+      const ready = (version: number) => ({ op: "ready", version, capture: true });
+      const reason = (w: { find: (s: string) => { exists(): boolean; text(): string } }, d: string) => {
+        const el = w.find(`[data-testid='board-frame-reason-${d}']`);
+        return el.exists() ? el.text() : null;
+      };
+      const lastReasons = (emitted: Record<string, unknown[][]>) => emitted.reasons!.at(-1)![0];
+
+      it("a bridge reporting version 3 disables comments on that frame with exactly the update message; the others stay on", async () => {
+        const { w, send, emitted } = await commentBoard();
+        send("desktop", ready(3));
+        send("tablet", ready(4));
+        await flushPromises();
+
+        expect(reason(w, "desktop")).toBe(UPDATE);
+        expect(reason(w, "tablet")).toBeNull();
+        expect(reason(w, "mobile")).toBeNull();
+        expect(lastReasons(emitted)).toEqual({ desktop: UPDATE, tablet: null, mobile: null });
+        // One frame can still take a comment, so the toolbar button is on.
+        expect(w.get("[data-testid='board-comment']").attributes("disabled")).toBeUndefined();
+        w.unmount();
+      });
+
+      it("when every frame has a reason the Comment button is disabled and the reason is shown beside it", async () => {
+        const { w, send } = await commentBoard({ commentReason: UPDATE });
+        for (const d of ["desktop", "tablet", "mobile"]) send(d, ready(3));
+        await flushPromises();
+
+        const button = w.get("[data-testid='board-comment']");
+        expect(button.attributes("disabled")).toBeDefined();
+        expect(w.get("[data-testid='board-comment-reason']").text()).toBe(UPDATE);
+        w.unmount();
+      });
+
+      it("shows no reason, and an enabled button, when nothing is wrong", async () => {
+        const { w, send } = await commentBoard();
+        for (const d of ["desktop", "tablet", "mobile"]) send(d, ready(4));
+        await flushPromises();
+        expect(w.find("[data-testid='board-comment-reason']").exists()).toBe(false);
+        expect(w.get("[data-testid='board-comment']").attributes("disabled")).toBeUndefined();
+        for (const d of ["desktop", "tablet", "mobile"]) expect(reason(w, d)).toBeNull();
+        w.unmount();
+      });
+
+      it("a build error in a page disables its frame until the error clears", async () => {
+        const { w, send, emitted } = await commentBoard();
+        send("tablet", ready(4));
+        send("tablet", { op: "error", error: { kind: "build", message: "Unexpected token" } });
+        await flushPromises();
+        expect(reason(w, "tablet")).toBe(BUILD);
+
+        send("tablet", { op: "error-cleared" });
+        await flushPromises();
+        expect(reason(w, "tablet")).toBeNull();
+        expect(lastReasons(emitted)).toEqual({ desktop: null, tablet: null, mobile: null });
+        w.unmount();
+      });
+
+      it("an uncaught runtime error doesn't disable the tool: the page is running", async () => {
+        const { w, send } = await commentBoard();
+        send("tablet", ready(4));
+        send("tablet", { op: "error", error: { kind: "runtime", message: "boom" } });
+        await flushPromises();
+        expect(reason(w, "tablet")).toBeNull();
+        w.unmount();
+      });
+
+      it("a page that loads again starts clean: its old build error is gone, and so is a bridge's old version", async () => {
+        const { w, send } = await commentBoard();
+        send("desktop", ready(3));
+        send("tablet", ready(4));
+        send("tablet", { op: "error", error: { kind: "build", message: "x" } });
+        await flushPromises();
+        await w.get("[data-testid='board-iframe-desktop']").trigger("load");
+        await w.get("[data-testid='board-iframe-tablet']").trigger("load");
+        expect(reason(w, "desktop")).toBeNull();
+        expect(reason(w, "tablet")).toBeNull();
+
+        // The reloaded page now has the current bridge.
+        send("desktop", ready(4));
+        await flushPromises();
+        expect(reason(w, "desktop")).toBeNull();
+        w.unmount();
+      });
+
+      it("a page that loaded but whose bridge never answers is disabled as not running, and enabled again when it answers", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"] });
+        try {
+          const { w, send } = await commentBoard();
+          await w.get("[data-testid='board-iframe-mobile']").trigger("load");
+          await vi.advanceTimersByTimeAsync(1_000);
+          expect(reason(w, "mobile")).toBeNull();
+
+          await vi.advanceTimersByTimeAsync(3_000);
+          expect(reason(w, "mobile")).toBe(NOT_RUNNING);
+          expect(reason(w, "desktop")).toBeNull();
+
+          send("mobile", ready(4));
+          await flushPromises();
+          expect(reason(w, "mobile")).toBeNull();
+          w.unmount();
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it("a bridge that answers in time is never marked as not running", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"] });
+        try {
+          const { w, send } = await commentBoard();
+          await w.get("[data-testid='board-iframe-mobile']").trigger("load");
+          send("mobile", ready(4));
+          await vi.advanceTimersByTimeAsync(10_000);
+          expect(reason(w, "mobile")).toBeNull();
+          w.unmount();
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it("only the page's own origin can say a bridge is old or a build failed", async () => {
+        const { w, send } = await commentBoard();
+        send("desktop", ready(1), "http://evil.test");
+        send("desktop", { op: "error", error: { kind: "build", message: "x" } }, "http://evil.test");
+        await flushPromises();
+        expect(reason(w, "desktop")).toBeNull();
+        w.unmount();
+      });
+
+      it("with the tool on, a frame with a reason is not armed and stays covered; the others take clicks", async () => {
+        const { w, send, ops } = await commentBoard();
+        await w.setProps({ extra: { commenting: true } });
+        // Every frame was armed before it had spoken; the old one is told to stop.
+        send("desktop", ready(3));
+        await flushPromises();
+
+        expect(ops("desktop")).toEqual(["pick:start", "pick:stop"]);
+        expect(w.find("[data-testid='board-activate-desktop']").exists()).toBe(true);
+        expect(ops("tablet")).toEqual(["pick:start"]);
+        expect(w.find("[data-testid='board-activate-tablet']").exists()).toBe(false);
+        w.unmount();
+      });
+
+      it("a frame that recovers while the tool is on is armed again", async () => {
+        const { w, send, ops } = await commentBoard();
+        await w.setProps({ extra: { commenting: true } });
+        send("tablet", { op: "error", error: { kind: "build", message: "x" } });
+        await flushPromises();
+        expect(ops("tablet")).toEqual(["pick:start", "pick:stop"]);
+
+        send("tablet", { op: "error-cleared" });
+        await flushPromises();
+        expect(ops("tablet")).toEqual(["pick:start", "pick:stop", "pick:start"]);
+        w.unmount();
+      });
+
+      it("a frame that loads with a reason already is not armed", async () => {
+        const { w, send, ops } = await commentBoard();
+        send("desktop", ready(3));
+        await flushPromises();
+        await w.setProps({ extra: { commenting: true } });
+        expect(ops("desktop")).not.toContain("pick:start");
+        expect(ops("tablet")).toContain("pick:start");
+        w.unmount();
+      });
+
+      it("tells the panel there is nothing to report when the board goes away", async () => {
+        const { w, send, emitted } = await commentBoard();
+        for (const d of ["desktop", "tablet", "mobile"]) send(d, ready(3));
+        await flushPromises();
+        w.unmount();
+        expect(lastReasons(emitted)).toEqual({});
+      });
     });
 
     describe("pins on frames", () => {

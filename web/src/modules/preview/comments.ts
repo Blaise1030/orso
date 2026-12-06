@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { useDaemon } from "@/infrastructure";
 import { errorMessage } from "@orso/utils";
 import type { Device } from "@/components/ui/browser-frame";
@@ -13,6 +13,8 @@ import { createPinClient, type CanvasPin } from "./pinClient";
 /** The daemon refuses longer text (`src/preview/http.rs`); check first so no chat starts for a pin it would refuse. */
 const NOTE_MAX_BYTES = 4000;
 const PAGE_TEXT_MAX_BYTES = 4000;
+/** The frames on the canvas board. */
+const CANVAS_DEVICES: Device[] = ["desktop", "tablet", "mobile"];
 const bytes = (text: string) => new TextEncoder().encode(text).length;
 
 /** A source file the page named, kept only when it is a short path inside the project. */
@@ -59,7 +61,27 @@ export const useCommentsStore = defineStore("previewComments", () => {
   /** Pins left this session, by project. */
   const pins = ref<Record<string, CanvasPin[]>>({});
 
+  /** Why each canvas frame can't take comments right now (`null`: it can). The board reports it. */
+  const frameReasons = ref<Partial<Record<Device, string | null>>>({});
+  /**
+   * Why the tool is disabled, or `null` when some frame can take a comment. The tool is on the
+   * whole board: it is disabled only when every frame has a reason, and the frames that do have
+   * one keep it to themselves (the board says so on each frame).
+   */
+  const disabledReason = computed<string | null>(() => {
+    const reasons = CANVAS_DEVICES.map((d) => frameReasons.value[d]);
+    if (!reasons.every((r): r is string => !!r)) return null;
+    return [...new Set(reasons)].join(" · ");
+  });
+
+  function setFrameReasons(next: Partial<Record<Device, string | null>>) {
+    frameReasons.value = { ...next };
+    // The last frame that could take a comment can't any more: the tool stops, and so does an empty composer.
+    if (disabledReason.value) setCommenting(false);
+  }
+
   function setCommenting(on: boolean) {
+    if (on && disabledReason.value) return;
     commenting.value = on;
     // A comment being sent finishes and shows its result; the tool just stops taking clicks.
     if (!on && !submitting.value) {
@@ -195,5 +217,5 @@ export const useCommentsStore = defineStore("previewComments", () => {
     }
   }
 
-  return { commenting, composer, submitting, error, pins, setCommenting, handleKey, open, setText, dismiss, discard, submit };
+  return { commenting, composer, submitting, error, pins, disabledReason, setFrameReasons, setCommenting, handleKey, open, setText, dismiss, discard, submit };
 });

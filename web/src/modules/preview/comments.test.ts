@@ -91,6 +91,74 @@ describe("F1.1: the comment tool's keys", () => {
   });
 });
 
+const ALL_OFF = { desktop: "This page failed to build. Fix the error to comment.", tablet: "This page failed to build. Fix the error to comment.", mobile: "This page failed to build. Fix the error to comment." };
+
+describe("F1.8: the tool is disabled when no frame's page can take a comment", () => {
+  it("is available until every frame has a reason, and the reason is the frames' own", () => {
+    const { store } = setup();
+    expect(store.disabledReason).toBeNull();
+    store.setFrameReasons({ desktop: "Update the Orso Astro integration" });
+    expect(store.disabledReason).toBeNull();
+    store.setFrameReasons({ desktop: "Update the Orso Astro integration", tablet: "Update the Orso Astro integration", mobile: null });
+    expect(store.disabledReason).toBeNull();
+    store.setFrameReasons({ desktop: "Update the Orso Astro integration", tablet: "Update the Orso Astro integration", mobile: "Update the Orso Astro integration" });
+    expect(store.disabledReason).toBe("Update the Orso Astro integration");
+  });
+
+  it("names each distinct reason once when the frames differ", () => {
+    const { store } = setup();
+    store.setFrameReasons({ desktop: "A", tablet: "B", mobile: "A" });
+    expect(store.disabledReason).toBe("A · B");
+  });
+
+  it("the C shortcut and the toolbar toggle leave the tool off while it is disabled", () => {
+    const { store } = setup();
+    store.setFrameReasons(ALL_OFF);
+    store.handleKey(key("c"));
+    expect(store.commenting).toBe(false);
+    store.setCommenting(true);
+    expect(store.commenting).toBe(false);
+  });
+
+  it("turns the tool off, and closes an empty composer, when the last frame that could comment is disabled", () => {
+    const { store } = setup();
+    store.setCommenting(true);
+    store.open(spot);
+    store.setFrameReasons(ALL_OFF);
+    expect(store.commenting).toBe(false);
+    expect(store.composer).toBeNull();
+  });
+
+  it("is enabled again, without a reload, once the page recovers", () => {
+    const { store } = setup();
+    store.setFrameReasons(ALL_OFF);
+    store.handleKey(key("c"));
+    expect(store.commenting).toBe(false);
+    store.setFrameReasons({ desktop: null, tablet: null, mobile: null });
+    expect(store.disabledReason).toBeNull();
+    store.handleKey(key("c"));
+    expect(store.commenting).toBe(true);
+  });
+
+  it("a frame's reason is dropped when the board goes away, so the next board starts enabled", () => {
+    const { store } = setup();
+    store.setFrameReasons(ALL_OFF);
+    store.setFrameReasons({});
+    expect(store.disabledReason).toBeNull();
+  });
+
+  it("a comment being sent is not thrown away when the pages go down", async () => {
+    const { store } = setup();
+    store.setCommenting(true);
+    store.open(spot);
+    store.setText("make this bigger");
+    const sent = store.submit("site-1");
+    store.setFrameReasons(ALL_OFF);
+    expect(store.composer).not.toBeNull();
+    await sent;
+  });
+});
+
 describe("F1.2 and F1.3: the composer", () => {
   it("opens at the click with the element, and sends nothing and creates no chat", () => {
     const { store, createChat, sendChatMessage, fetchMock } = setup();
