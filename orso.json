@@ -11,37 +11,80 @@
       "pattern": "*.md",
       "kind": "markdown",
       "fields": [
-        { "name": "title", "type": "string", "required": true },
-        { "name": "description", "type": "string", "required": true },
-        { "name": "pubDate", "type": "date", "required": true },
-        { "name": "coverImage", "type": "image", "required": false },
-        { "name": "coverAlt", "type": "string", "required": false },
+        {
+          "name": "title",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "pubDate",
+          "type": "date",
+          "required": true
+        },
+        {
+          "name": "coverImage",
+          "type": "image",
+          "required": false
+        },
+        {
+          "name": "coverAlt",
+          "type": "string",
+          "required": false
+        },
         {
           "name": "categories",
           "type": "array",
           "required": false,
-          "items": { "type": "reference", "collection": "blogCategories" }
+          "items": {
+            "type": "reference",
+            "collection": "blogCategories"
+          }
         },
         {
           "name": "tags",
           "type": "array",
           "required": false,
-          "items": { "type": "string" }
+          "items": {
+            "type": "string"
+          }
         },
         {
           "name": "relatedPosts",
           "type": "array",
           "required": false,
-          "items": { "type": "reference", "collection": "blog" }
+          "items": {
+            "type": "reference",
+            "collection": "blog"
+          }
         },
-        { "name": "body", "type": "rich-text" }
+        {
+          "name": "body",
+          "type": "rich-text"
+        }
       ],
       "view": {
-        "fields": ["title", "pubDate"],
+        "fields": [
+          "title",
+          "pubDate"
+        ],
         "primary": "title",
-        "sort": ["pubDate", "title"],
-        "search": ["title", "description"],
-        "default": { "sort": "pubDate", "order": "desc" }
+        "sort": [
+          "pubDate",
+          "title"
+        ],
+        "search": [
+          "title",
+          "description"
+        ],
+        "default": {
+          "sort": "pubDate",
+          "order": "desc"
+        }
       },
       "preview": "/blog/{slug}/"
     },
@@ -53,16 +96,37 @@
       "pattern": "*.md",
       "kind": "markdown",
       "fields": [
-        { "name": "title", "type": "string", "required": true },
-        { "name": "description", "type": "string", "required": false },
-        { "name": "body", "type": "rich-text" }
+        {
+          "name": "title",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "body",
+          "type": "rich-text"
+        }
       ],
       "view": {
-        "fields": ["title"],
+        "fields": [
+          "title"
+        ],
         "primary": "title",
-        "sort": ["title"],
-        "search": ["title", "description"],
-        "default": { "sort": "title", "order": "asc" }
+        "sort": [
+          "title"
+        ],
+        "search": [
+          "title",
+          "description"
+        ],
+        "default": {
+          "sort": "title",
+          "order": "asc"
+        }
       },
       "preview": "/blog/categories/{slug}/"
     },
@@ -74,18 +138,51 @@
       "pattern": "*.md",
       "kind": "markdown",
       "fields": [
-        { "name": "title", "type": "string", "required": true },
-        { "name": "description", "type": "string", "required": true },
-        { "name": "category", "type": "reference", "collection": "helpCategories", "required": true },
-        { "name": "order", "type": "number", "required": false },
-        { "name": "body", "type": "rich-text" }
+        {
+          "name": "title",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "category",
+          "type": "reference",
+          "collection": "helpCategories",
+          "required": true
+        },
+        {
+          "name": "order",
+          "type": "number",
+          "required": false
+        },
+        {
+          "name": "body",
+          "type": "rich-text"
+        }
       ],
       "view": {
-        "fields": ["title", "category", "order"],
+        "fields": [
+          "title",
+          "category",
+          "order"
+        ],
         "primary": "title",
-        "sort": ["order", "title"],
-        "search": ["title", "description"],
-        "default": { "sort": "order", "order": "asc" }
+        "sort": [
+          "order",
+          "title"
+        ],
+        "search": [
+          "title",
+          "description"
+        ],
+        "default": {
+          "sort": "order",
+          "order": "asc"
+        }
       },
       "preview": "/help/{slug}/"
     },
@@ -97,17 +194,44 @@
       "pattern": "*.md",
       "kind": "markdown",
       "fields": [
-        { "name": "title", "type": "string", "required": true },
-        { "name": "description", "type": "string", "required": false },
-        { "name": "order", "type": "number", "required": false },
-        { "name": "body", "type": "rich-text" }
+        {
+          "name": "title",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "order",
+          "type": "number",
+          "required": false
+        },
+        {
+          "name": "body",
+          "type": "rich-text"
+        }
       ],
       "view": {
-        "fields": ["title", "order"],
+        "fields": [
+          "title",
+          "order"
+        ],
         "primary": "title",
-        "sort": ["order", "title"],
-        "search": ["title", "description"],
-        "default": { "sort": "order", "order": "asc" }
+        "sort": [
+          "order",
+          "title"
+        ],
+        "search": [
+          "title",
+          "description"
+        ],
+        "default": {
+          "sort": "order",
+          "order": "asc"
+        }
       },
       "preview": "/help/section/{slug}/"
     },
@@ -119,19 +243,54 @@
       "pattern": "*.md",
       "kind": "markdown",
       "fields": [
-        { "name": "title", "type": "string", "required": true },
-        { "name": "description", "type": "string", "required": true },
-        { "name": "updated", "type": "date", "required": true },
-        { "name": "body", "type": "rich-text" }
+        {
+          "name": "title",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "updated",
+          "type": "date",
+          "required": true
+        },
+        {
+          "name": "body",
+          "type": "rich-text"
+        }
       ],
       "view": {
-        "fields": ["title", "updated"],
+        "fields": [
+          "title",
+          "updated"
+        ],
         "primary": "title",
-        "sort": ["title", "updated"],
-        "search": ["title", "description"],
-        "default": { "sort": "title", "order": "asc" }
+        "sort": [
+          "title",
+          "updated"
+        ],
+        "search": [
+          "title",
+          "description"
+        ],
+        "default": {
+          "sort": "title",
+          "order": "asc"
+        }
       },
       "preview": "/{slug}/"
     }
-  ]
+  ],
+  "i18n": {
+    "locales": [
+      "en",
+      "ms",
+      "zh"
+    ],
+    "default": "en"
+  }
 }
