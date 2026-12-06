@@ -633,10 +633,14 @@ fn union_variants(
     components: &Map<String, Value>,
     stack: &mut Vec<String>,
 ) -> Result<Result<Vec<Value>, String>, String> {
-    let blocks = obj
-        .get("blocks")
-        .and_then(Value::as_array)
-        .filter(|b| !b.is_empty());
+    // Hidden like any field: not offered in the form.
+    let blocks: Option<Vec<Value>> = obj.get("blocks").and_then(Value::as_array).map(|b| {
+        b.iter()
+            .filter(|b| b.get("hidden").and_then(Value::as_bool) != Some(true))
+            .cloned()
+            .collect()
+    });
+    let blocks = blocks.as_deref().filter(|b| !b.is_empty());
     let fields = obj
         .get("fields")
         .and_then(Value::as_array)
@@ -1737,6 +1741,11 @@ mod field_descriptor_tests {
         let union = field(json!([{ "name": "hero", "type": "union", "fields": [
             { "name": "legacy", "type": "object", "hidden": true, "fields": [] },
             { "name": "video", "type": "object", "fields": [] }
+        ] }]));
+        assert_eq!(variant_names(&union), vec![json!("video")]);
+        let union = field(json!([{ "name": "hero", "type": "union", "blocks": [
+            { "name": "legacy", "hidden": true, "fields": [] },
+            { "name": "video", "fields": [] }
         ] }]));
         assert_eq!(variant_names(&union), vec![json!("video")]);
     }
