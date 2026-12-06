@@ -298,12 +298,15 @@ test("a pin follows its element after the page is edited, and shows Detached whe
       { timeout: 120_000, intervals: [3_000] },
     )
     .toBeGreaterThan(50);
-  const headingAfter = (await centre(heading)).box;
-  const moved = await centre(pin);
-  expect(moved.x).toBeGreaterThanOrEqual(headingAfter.x - 1);
-  expect(moved.x).toBeLessThanOrEqual(headingAfter.x + headingAfter.width + 1);
-  expect(moved.y).toBeGreaterThanOrEqual(headingAfter.y - 1);
-  expect(moved.y).toBeLessThanOrEqual(headingAfter.y + headingAfter.height + 1);
+  // The bridge places the pin when the page loads; give it a moment rather than reading it at once.
+  await expect(async () => {
+    const headingAfter = (await centre(heading)).box;
+    const moved = await centre(pin);
+    expect(moved.x).toBeGreaterThanOrEqual(headingAfter.x - 1);
+    expect(moved.x).toBeLessThanOrEqual(headingAfter.x + headingAfter.width + 1);
+    expect(moved.y).toBeGreaterThanOrEqual(headingAfter.y - 1);
+    expect(moved.y).toBeLessThanOrEqual(headingAfter.y + headingAfter.height + 1);
+  }).toPass({ timeout: 15_000 });
   await expect(pin).not.toHaveAttribute("data-detached", "true");
 
   // F3.2: Given the selector finds nothing, then the pin stays at its last point as Detached. It

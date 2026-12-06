@@ -532,7 +532,11 @@ test("F3.2: when the selector finds nothing, the pin stays at its last point, De
   assert.equal(dot.attrs.title, "Element not found");
   assert.equal(dot.attrs["data-detached"], "true");
   assert.match(dot.attrs["aria-label"], /Element not found/);
-  assert.doesNotMatch(dot.attrs.style, /background:#10b981/, "a different style from an open pin");
+
+  // A different style from the same pin when its element is found.
+  const found = pageWith("body > h1", { left: 0, top: 0, width: 10, height: 10 });
+  await found.send({ op: "pins", pins: [anchored()] });
+  assert.notEqual(dot.attrs.style, found.layer().children[0].children[0].attrs.style, "Detached looks different from Open");
 
   // Click still opens its chat.
   dot.listeners.click({ preventDefault: noop, stopPropagation: noop });
@@ -540,6 +544,21 @@ test("F3.2: when the selector finds nothing, the pin stays at its last point, De
     messages(page, "pin").map((m) => m.id),
     ["c-1"],
   );
+});
+
+test("F3.2: the same pin on another task whose page lacks the element is Detached at its stored point, and found where the element exists", async () => {
+  // Pins belong to the project, so the same pin list reaches every task's page. Task A has the heading, task B does not.
+  const pins = [anchored({ x: 40, y: 60 })];
+  const taskA = pageWith("body > h1", { left: 200, top: 300, width: 100, height: 20 });
+  await taskA.send({ op: "pins", pins });
+  assert.match(taskA.layer().children[0].attrs.style, /left:225px;top:310px/);
+  assert.equal(taskA.layer().children[0].children[0].attrs["data-detached"], undefined);
+
+  const taskB = fakePage();
+  await taskB.send({ op: "pins", pins });
+  assert.equal(taskB.layer().children.length, 1, "not removed");
+  assert.match(taskB.layer().children[0].attrs.style, /left:40px;top:60px/);
+  assert.equal(taskB.layer().children[0].children[0].attrs["data-detached"], "true");
 });
 
 test("F3.2: a selector the page rejects counts as not found; the pin is still drawn", async () => {
