@@ -439,8 +439,12 @@ it("edits one language of a localized field and leaves the others in the map", a
   expect((w.get('[data-testid="field-price"]').element as HTMLInputElement).value).toBe("12");
   await w.get('[data-testid="field-title"]').setValue("Mug rouge");
   expect(onUpdate).toHaveBeenLastCalledWith({ title: { en: "Red mug", fr: "Mug rouge" }, price: 12 });
+  // A shared field stays a scalar even while editing French.
+  await w.get('[data-testid="field-price"]').setValue("15");
+  expect(onUpdate).toHaveBeenLastCalledWith({ title: { en: "Red mug", fr: "Mug rouge" }, price: 15 });
   locale.value = "en";
   await nextTick();
   // Remount is not required: the provided locale drives which slot is shown.
   expect((w.get('[data-testid="field-title"]').element as HTMLInputElement).value).toBe("Red mug");
+  expect((w.get('[data-testid="field-price"]').element as HTMLInputElement).value).toBe("15");
 });

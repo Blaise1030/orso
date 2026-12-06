@@ -47,6 +47,8 @@ it("switching language opens that language's file of the same entry", async () =
   expect(store.draftFields).toEqual({ title: "À propos" });
 });
 
+// Author edits of localized vs shared values are covered in FrontmatterForm.test.ts; this
+// checks that a fields-scheme language switch keeps the in-memory draft (no refetch).
 it("fields scheme keeps one draft and only changes the editing language", async () => {
   const fieldsEntry: ContentEntry = {
     collection: "products",

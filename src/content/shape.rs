@@ -1343,7 +1343,11 @@ mod tests {
     /// Nested `localized: true` inside an already-localized field is refused.
     #[test]
     fn nested_localized_is_rejected() {
-        let fields = json!([
+        assert!(check_localized_fields(&json!([
+            { "name": "title", "type": "string", "localized": true }
+        ]))
+        .is_ok());
+        let nested_object = json!([
             {
                 "name": "hero",
                 "type": "object",
@@ -1353,8 +1357,24 @@ mod tests {
                 ]
             }
         ]);
-        let err = check_localized_fields(&fields).unwrap_err();
-        assert!(err.contains("localized"), "{err}");
+        let err = check_localized_fields(&nested_object).unwrap_err();
+        assert!(
+            err.contains("\"title\"") && err.contains("localized"),
+            "{err}"
+        );
+        let nested_list = json!([
+            {
+                "name": "tags",
+                "type": "array",
+                "localized": true,
+                "items": { "name": "tag", "type": "string", "localized": true }
+            }
+        ]);
+        let err = check_localized_fields(&nested_list).unwrap_err();
+        assert!(
+            err.contains("\"tag\"") && err.contains("localized"),
+            "{err}"
+        );
     }
 
     /// A required localized field needs a value in every language.
@@ -1364,21 +1384,20 @@ mod tests {
             "type": "object",
             "properties": {
                 "title": { "type": "string", "required": true, "notEmpty": true, "localized": true },
+                "blurb": { "type": "string", "required": false, "localized": true },
                 "price": { "type": "number", "required": true }
             }
         });
         let locales = ["en".into(), "fr".into()];
         let missing_fr = json!({ "title": { "en": "Red mug" }, "price": 12 });
-        let issues = localized_required_issues(&schema, &missing_fr, &locales);
-        assert!(
-            issues.iter().any(|i| i["path"] == json!(["title"]) && i["message"] == "required"),
-            "{issues:?}"
+        assert_eq!(
+            localized_required_issues(&schema, &missing_fr, &locales),
+            vec![json!({ "path": ["title"], "message": "required" })]
         );
         let empty_fr = json!({ "title": { "en": "Red mug", "fr": "" }, "price": 12 });
-        let issues = localized_required_issues(&schema, &empty_fr, &locales);
-        assert!(
-            issues.iter().any(|i| i["path"] == json!(["title"]) && i["message"] == "required"),
-            "{issues:?}"
+        assert_eq!(
+            localized_required_issues(&schema, &empty_fr, &locales),
+            vec![json!({ "path": ["title"], "message": "required" })]
         );
         let ok = json!({ "title": { "en": "Red mug", "fr": "Mug rouge" }, "price": 12 });
         assert!(localized_required_issues(&schema, &ok, &locales).is_empty());

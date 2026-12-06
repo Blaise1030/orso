@@ -223,27 +223,28 @@ content:
     await expect(await localeItem(page, "fr")).toHaveText(/FR.*✓/);
     await closeMenu(page);
 
-    // French edits the localized title; the shared price stays one value.
+    // French edits only the localized title; the shared price is left alone.
     await (await localeItem(page, "fr")).click();
     await expect(page.getByTestId("content-locale-menu")).toHaveText(/FR/);
     await expect(entryBinding(page, "content/products/mug.md", branch)).toBeAttached();
     await expect(page.getByTestId("field-title")).toHaveValue("");
     await expect(page.getByTestId("field-price")).toHaveValue("12");
     await page.getByTestId("field-title").fill("Mug rouge");
-    await page.getByTestId("field-price").fill("15");
     const response = page.waitForResponse((r) => r.url().includes("/api/content/entry") && r.request().method() === "PUT");
     await page.getByTestId("content-save").click();
     expect((await response).status()).toBe(200);
     await expect(page.getByTestId("content-unsaved")).toHaveCount(0);
 
-    await expect.poll(() => fs.readFileSync(path.join(dir, "content/products/mug.md"), "utf8")).toMatch(/title:[\s\S]*en:[\s\S]*Red mug[\s\S]*fr:[\s\S]*Mug rouge/);
+    await expect.poll(() => {
+      const text = fs.readFileSync(path.join(dir, "content/products/mug.md"), "utf8");
+      return /title:\n\s+en:\s*Red mug\n\s+fr:\s*Mug rouge/.test(text) && /price:\s*12\b/.test(text);
+    }).toBe(true);
     const saved = fs.readFileSync(path.join(dir, "content/products/mug.md"), "utf8");
-    expect(saved).toMatch(/price:\s*15/);
-    expect(saved).not.toMatch(/price:[\s\S]*en:/);
+    expect(saved).not.toMatch(/price:\s*\n\s+en:/);
 
-    // English still shows its own title; price was shared so FR's edit applies there too.
+    // English still shows its own title; untouched shared price stays 12.
     await (await localeItem(page, "en")).click();
     await expect(page.getByTestId("field-title")).toHaveValue("Red mug");
-    await expect(page.getByTestId("field-price")).toHaveValue("15");
+    await expect(page.getByTestId("field-price")).toHaveValue("12");
   });
 });
