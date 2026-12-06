@@ -94,3 +94,13 @@ describe("treeRows", () => {
     expect(shown(treeRows(tree, new Set(), true))).toEqual(["0:a/", "1:a/c/", "2:a/c/d", "1:a/b", "0:z"]);
   });
 });
+
+describe("buildTree with a filter", () => {
+  it("keeps a shown folder's node entry even when the node itself is filtered out", () => {
+    const all = ids(["a/index", "a/b", "c/index"]);
+    const tree = buildTree(ids(["a/b"]), { node: "index", hideDirs: null, foldersFirst: true }, all);
+    expect(outline(tree)).toEqual([{ "a/*": ["a/b"] }]);
+    const a = tree[0];
+    expect(a.type === "folder" && a.node?.id).toBe("a/index");
+  });
+});

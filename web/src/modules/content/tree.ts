@@ -61,9 +61,11 @@ function items(folder: Folder, opts: TreeOptions): TreeItem[] {
  * Entries as a folder tree, from the `/` in their ids. A folder's node file (`a/index` for
  * `node: index.md`) is the folder's own entry rather than a row inside it; at the collection
  * root it is an ordinary entry. `hideDirs` leaves folders out of the tree: a hidden folder with
- * a node shows as that entry alone, one without a node is not shown.
+ * a node shows as that entry alone, one without a node is not shown. `all` (every entry, when
+ * `entries` is filtered) supplies node entries for the folders shown, so a folder still opens its
+ * node when the filter left the node out.
  */
-export function buildTree(entries: readonly ContentEntrySummary[], opts: TreeOptions): TreeItem[] {
+export function buildTree(entries: readonly ContentEntrySummary[], opts: TreeOptions, all: readonly ContentEntrySummary[] = entries): TreeItem[] {
   const root: Folder = { path: "", name: "", folders: new Map(), entries: [] };
   for (const entry of entries) {
     const parts = entry.id.split("/");
@@ -79,6 +81,15 @@ export function buildTree(entries: readonly ContentEntrySummary[], opts: TreeOpt
     }
     if (folder !== root && opts.node && file === opts.node) folder.node = entry;
     else folder.entries.push(entry);
+  }
+  if (opts.node && all !== entries) {
+    for (const entry of all) {
+      const parts = entry.id.split("/");
+      if (parts.length < 2 || parts.at(-1) !== opts.node) continue;
+      let folder: Folder | undefined = root;
+      for (const part of parts.slice(0, -1)) folder = folder?.folders.get(part);
+      if (folder && !folder.node) folder.node = entry;
+    }
   }
   return items(root, opts);
 }

@@ -2354,6 +2354,14 @@ mod tests {
 
     #[test]
     fn content_rejects_a_filename_template_with_unusable_segments() {
+        // The same node with a usable value is accepted, so each refusal below is the value's.
+        let good = serde_json::json!({
+            "content": [{ "name": "docs", "path": "docs", "filename": serde_json::json!("/{year}/{primary}.md") }]
+        });
+        let Value::Object(map) = good else { panic!() };
+        let tmp = tempfile::tempdir().unwrap();
+        write_astro(tmp.path(), "astro.config.mjs");
+        assert!(validate(tmp.path(), &map).is_ok());
         for filename in [
             serde_json::json!("//{primary}.md"),
             serde_json::json!("../{primary}.md"),
@@ -2372,6 +2380,14 @@ mod tests {
 
     #[test]
     fn content_rejects_an_unknown_layout_or_hide_dirs() {
+        // The same node with a usable value is accepted, so each refusal below is the value's.
+        let good = serde_json::json!({
+            "content": [{ "name": "docs", "path": "docs", "view": serde_json::json!({"layout": "tree", "node": {"filename": "index.md", "hideDirs": "all"}}) }]
+        });
+        let Value::Object(map) = good else { panic!() };
+        let tmp = tempfile::tempdir().unwrap();
+        write_astro(tmp.path(), "astro.config.mjs");
+        assert!(validate(tmp.path(), &map).is_ok());
         for view in [
             serde_json::json!({"layout": "grid"}),
             serde_json::json!({"layout": "tree", "node": ""}),

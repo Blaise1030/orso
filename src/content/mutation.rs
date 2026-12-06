@@ -156,9 +156,13 @@ fn entry_id_for_create(
     folder: Option<&str>,
     fields: &Map<String, Value>,
 ) -> Result<String, ApiError> {
-    let folder = create_folder(c, folder)?;
+    let mut folder = create_folder(c, folder)?;
     if let Some(filename) = c.filename.as_ref() {
         let spec = super::shape::filename_spec(filename).map_err(ApiError::badreq)?;
+        // A leading `/` names the entry from the collection's root, whichever folder it came from.
+        if spec.template.starts_with('/') {
+            folder.clear();
+        }
         if spec.field == super::shape::FilenameVisibility::Hidden {
             let primary = c
                 .view
@@ -166,13 +170,11 @@ fn entry_id_for_create(
                 .and_then(|v| v.get("primary"))
                 .and_then(Value::as_str);
             let ext = super::shape::pattern_extension(c.loader["pattern"].as_str().unwrap_or(""));
-            // The client's slug may carry the folder; only its name stands in for {primary}.
-            let fallback = slug.rsplit('/').next().unwrap_or(slug);
             let id = super::shape::filename_id(
                 &spec.template,
                 &ext,
                 primary,
-                fallback,
+                slug,
                 fields,
                 std::time::SystemTime::now(),
             );
@@ -187,15 +189,7 @@ fn entry_id_for_create(
                     "The filename template did not produce a usable name",
                 ));
             }
-            // A leading `/` names the entry from the collection's root, not the folder.
-            return Ok(in_folder(
-                if spec.template.starts_with('/') {
-                    ""
-                } else {
-                    &folder
-                },
-                &id,
-            ));
+            return Ok(in_folder(&folder, &id));
         }
     }
     if c.subfolders {

@@ -271,7 +271,7 @@ watch(() => store.draftFields, fields => {
   const c = openEntryCollection.value;
   const spec = filenameSpec(c?.filename);
   if (!c || spec?.field !== "hidden") return;
-  const fallback = store.creation?.slug.split("/").at(-1) || "untitled";
+  const fallback = store.creation?.base || "untitled";
   const next = filenameId(spec.template, patternExtension(c.loader.pattern), primaryKey(c.view), fallback, fields, undefined, store.creation?.folder);
   if (next && next !== store.creation?.slug) store.setCreateSlug(next);
 }, { deep: true });

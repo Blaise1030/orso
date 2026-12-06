@@ -66,7 +66,7 @@ const rows = computed(() => visible.value.map(entry => ({ entry, menu: menuItems
 const unfolded = ref<ReadonlySet<string>>(new Set());
 const treeLines = computed(() => {
   if (!tree.value) return [];
-  return treeRows(buildTree(visible.value, tree.value), unfolded.value, filtering.value).map(({ item, depth }) => {
+  return treeRows(buildTree(visible.value, tree.value, props.entries), unfolded.value, filtering.value).map(({ item, depth }) => {
     const id = item.type === "entry" ? item.entry.id : item.node?.id;
     return { item, depth, menu: id ? menuItems(props.actions(id)) : [] };
   });
@@ -301,7 +301,8 @@ watch(() => props.collection.name, resetViewState, { immediate: true });
             square
             :icon="filtering || unfolded.has(line.item.path) ? 'i-hugeicons-arrow-down-01' : 'i-hugeicons-arrow-right-01'"
             class="text-muted shrink-0"
-            :aria-label="`${unfolded.has(line.item.path) ? 'Fold' : 'Unfold'} ${line.item.name}`"
+            :aria-label="`${filtering || unfolded.has(line.item.path) ? 'Fold' : 'Unfold'} ${line.item.name}`"
+            :disabled="filtering"
             data-testid="content-tree-toggle"
             @click="toggleFolder(line.item.path)"
           />

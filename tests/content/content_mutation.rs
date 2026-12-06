@@ -1068,12 +1068,20 @@ async fn readonly_is_compared_with_the_working_file_not_head() {
 
 /// A docs collection drawn as a folder tree, named by `filename`.
 async fn tree_env(filename: &str) -> Env {
+    tree_env_with(json!(filename)).await
+}
+
+/// `tree_env` with `filename` as written (a template, or `{ template, field }`).
+async fn tree_env_with(filename: Value) -> Env {
     let settings = json!({
         "content": [{
             "name": "posts",
             "path": "src/content/posts",
             "filename": filename,
-            "fields": [{ "name": "title", "type": "string", "required": true }],
+            "fields": [
+                { "name": "title", "type": "string", "required": true },
+                { "name": "section", "type": "string", "required": false }
+            ],
             "view": { "layout": "tree", "node": "index.md", "foldersFirst": true }
         }]
     });
@@ -1148,11 +1156,17 @@ async fn a_leading_slash_names_the_entry_from_the_collection_root() {
 #[tokio::test]
 async fn a_folder_that_leaves_the_collection_is_refused() {
     let e = tree_env("{primary}.md").await;
-    for folder in ["../escape", "a/../..", "/abs", "a\\b", ".git"] {
+    for folder in ["../escape", "a/../..", "/abs", "a\\b", ".git", "a/.hidden"] {
         let (s, v) = create_in(&e, Some(folder), "Sneaky").await;
         assert_eq!(s, StatusCode::BAD_REQUEST, "{folder}: {v}");
+        assert_eq!(v["error"]["message"], "invalid folder", "{folder}: {v}");
     }
     assert!(!e.dir.join("src/content/escape").exists());
+    assert!(!e.dir.join("src/content/posts/.git").exists());
+    assert!(!e.dir.join("src/content/posts/a/.hidden").exists());
+    // The same create from a plain folder goes through.
+    let (s, v) = create_in(&e, Some("a"), "Sneaky").await;
+    assert_eq!(s, StatusCode::OK, "{v}");
 }
 
 #[tokio::test]
@@ -1160,4 +1174,31 @@ async fn an_empty_generated_segment_is_refused() {
     let e = tree_env("{fields.section}/{primary}.md").await;
     let (s, v) = create_in(&e, None, "Orphan").await;
     assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert_eq!(
+        v["error"]["message"], "The filename template did not produce a usable name",
+        "{v}"
+    );
+    // With the field filled in, the same template names the entry.
+    let branch = git_cli(&e.dir, &["branch", "--show-current"]);
+    let body = json!({
+        "project": e.id, "collection": "posts", "slug": "untitled", "branch": branch,
+        "fields": { "title": "Orphan", "section": "Guides" }, "body": "Hi\n"
+    });
+    let (s, v) = call(&e.app, "POST", "/api/content/entry", Some(body)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["id"], "guides/orphan");
+}
+
+#[tokio::test]
+async fn a_leading_slash_starts_from_the_root_even_when_the_name_is_typed() {
+    let e = tree_env_with(json!({"template": "/{primary}.md", "field": "create"})).await;
+    let branch = git_cli(&e.dir, &["branch", "--show-current"]);
+    let body = json!({
+        "project": e.id, "collection": "posts", "slug": "typed-name", "folder": "a",
+        "branch": branch, "fields": { "title": "Whatever" }, "body": "Hi\n"
+    });
+    let (s, v) = call(&e.app, "POST", "/api/content/entry", Some(body)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["id"], "typed-name");
+    assert!(e.dir.join("src/content/posts/typed-name.md").exists());
 }

@@ -252,7 +252,7 @@ it("creates an entry inside the folder its New entry button belongs to", async (
   input.dispatchEvent(new Event("input")); await flushPromises();
   expect(useContentStore().entry?.id).toBe("a/hello");
   el("content-save")!.click(); await flushPromises();
-  expect(createContentEntry).toHaveBeenCalledWith(expect.objectContaining({ collection: "docs", folder: "a", slug: "a/hello" }));
+  expect(createContentEntry).toHaveBeenCalledWith(expect.objectContaining({ collection: "docs", folder: "a", slug: "untitled" }));
 });
 
 it("names an entry from the collection's root when the template starts with /, whatever the folder", async () => {
@@ -264,4 +264,38 @@ it("names an entry from the collection's root when the template starts with /, w
   input.value = "Hello";
   input.dispatchEvent(new Event("input")); await flushPromises();
   expect(useContentStore().entry?.id).toBe(`${new Date().getFullYear()}/hello`);
+});
+
+it("offers an untitled name the folder does not have yet", async () => {
+  await setup({ listContentEntries: async () => [doc("a/index"), doc("a/untitled")] }, [docs("")]);
+  await choose("docs");
+  document.body.querySelector<HTMLElement>('[data-tree-folder="a"] [data-testid="content-tree-new-entry"]')!.click(); await flushPromises();
+  expect(el<HTMLInputElement>("content-slug")!.value).toBe("untitled-2");
+});
+
+it("names from the untitled base when the title is cleared, not from the generated path", async () => {
+  const createContentEntry = vi.fn(async () => ({ ...saved, collection: "docs", id: "untitled/index", path: "docs/untitled/index.md" }));
+  await setup({ listContentEntries: docEntries, createContentEntry }, [docs("{primary}/index.md")]);
+  await choose("docs");
+  el("content-new-entry")!.click(); await flushPromises();
+  const input = el<HTMLInputElement>("field-title")!;
+  input.value = "";
+  input.dispatchEvent(new Event("input")); await flushPromises();
+  expect(useContentStore().entry?.id).toBe("untitled/index");
+  el("content-save")!.click(); await flushPromises();
+  expect(createContentEntry).toHaveBeenCalledWith(expect.objectContaining({ slug: "untitled" }));
+});
+
+it("unfolds every folder while filtering, and its toggle says so", async () => {
+  await setup({ listContentEntries: docEntries }, [docs("{primary}.md")]);
+  await choose("docs");
+  const filter = el<HTMLInputElement>("content-filter")!;
+  filter.value = "b";
+  filter.dispatchEvent(new Event("input")); await flushPromises();
+  expect(document.body.querySelector('[data-entry-id="a/b"]')).not.toBeNull();
+  const toggle = document.body.querySelector<HTMLButtonElement>('[data-tree-folder="a"] [data-testid="content-tree-toggle"]')!;
+  expect(toggle.getAttribute("aria-label")).toBe("Fold a");
+  expect(toggle.disabled).toBe(true);
+  // The folder's name still opens its node, which the filter left out.
+  expect(document.body.querySelector('[data-tree-folder="a"] [data-testid="content-tree-node"]')!.getAttribute("data-node-id")).toBe("a/index");
 });
