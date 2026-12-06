@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+
 import type { Page } from "@playwright/test";
 
 import { api, startChange } from "../../fixtures/daemon";
@@ -236,4 +239,106 @@ test("click a pin to reopen its chat; it follows its page, and Delete pin keeps 
   // F1.6: the next comment is numbered 2, not 1 again.
   await leaveComment(page, "and bolder", "2");
   expect((await listed()).map((p) => p.number)).toEqual([2]);
+});
+
+/** The centre of an element's box on screen, and the frame's top-left corner, as plain numbers. */
+async function centre(locator: ReturnType<Page["locator"]>) {
+  const box = (await locator.boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2, box };
+}
+
+test("a pin follows its element after the page is edited, and shows Detached when the element is gone", async ({
+  page,
+  orso,
+  templateProject,
+}) => {
+  const id = templateProject.id;
+  const pagePath = path.join(templateProject.dir, "src/pages/index.astro");
+  const original = fs.readFileSync(pagePath, "utf8");
+  const headingTag = /<h1 [^>]*>[^]*?<\/h1>/;
+  expect(original).toMatch(headingTag);
+
+  await openCanvas(page, orso, id);
+  await expect(frame(page, "desktop").locator("#main h1")).toBeVisible({ timeout: 120_000 });
+  await leaveComment(page, "make this bigger", "1");
+
+  const heading = frame(page, "desktop").locator("#main h1");
+  const pin = pinsIn(page, "desktop").first();
+  const reload = page.getByRole("button", { name: "Reload preview" });
+  const frameBox = async () => (await page.getByTestId("board-iframe-desktop").boundingBox())!;
+  /** The pin's centre, from the frame's top-left corner: it doesn't change when the board moves. */
+  const pinInFrame = async () => {
+    const f = await frameBox();
+    const c = await centre(pin);
+    return { x: Math.round(c.x - f.x), y: Math.round(c.y - f.y) };
+  };
+  const storedPins = async () => {
+    const res = await api(orso.origin, orso.token, "GET", `/api/projects/${id}/pins`);
+    return ((await res.json()) as { pins: { number: number; x: number; y: number; fx: number; fy: number }[] }).pins;
+  };
+  const stored = await storedPins();
+  expect(stored.map((p) => p.number)).toEqual([1]);
+  const headingBefore = (await centre(heading)).box;
+  const leftAt = await pinInFrame();
+
+  // F3.1: Given a pin, when the page reloads and its selector finds an element, then the pin sits
+  // on that element's new position. An edit pushes the heading down; after the reload the pin is
+  // on the heading, which is somewhere else now.
+  fs.writeFileSync(pagePath, original.replace(headingTag, (h) => `<div style="height:420px"></div>\n    ${h}`));
+  await expect
+    .poll(
+      async () => {
+        await reload.click();
+        await expect(heading).toBeVisible({ timeout: 60_000 });
+        await expect(pin).toBeVisible({ timeout: 60_000 });
+        return (await centre(heading)).box.y - headingBefore.y;
+      },
+      { timeout: 120_000, intervals: [3_000] },
+    )
+    .toBeGreaterThan(50);
+  const headingAfter = (await centre(heading)).box;
+  const moved = await centre(pin);
+  expect(moved.x).toBeGreaterThanOrEqual(headingAfter.x - 1);
+  expect(moved.x).toBeLessThanOrEqual(headingAfter.x + headingAfter.width + 1);
+  expect(moved.y).toBeGreaterThanOrEqual(headingAfter.y - 1);
+  expect(moved.y).toBeLessThanOrEqual(headingAfter.y + headingAfter.height + 1);
+  await expect(pin).not.toHaveAttribute("data-detached", "true");
+
+  // F3.2: Given the selector finds nothing, then the pin stays at its last point as Detached. It
+  // is not removed.
+  fs.writeFileSync(pagePath, original.replace(headingTag, ""));
+  await expect
+    .poll(
+      async () => {
+        await reload.click();
+        await expect(frame(page, "desktop").locator("#main")).toBeVisible({ timeout: 60_000 });
+        return await frame(page, "desktop").locator("#main h1").count();
+      },
+      { timeout: 120_000, intervals: [3_000] },
+    )
+    .toBe(0);
+  await expect(pinsIn(page, "desktop")).toHaveText(["1"], { timeout: 60_000 });
+  await expect(pin).toHaveAttribute("data-detached", "true");
+  await expect(pin).toHaveAttribute("title", "Element not found");
+  expect(await pinInFrame()).toEqual(leftAt);
+
+  // Still a pin: it opens its chat and menu, and the menu stays inside the board and its frame.
+  await pin.click();
+  const menu = page.getByTestId("pin-menu");
+  await expect(menu).toBeVisible({ timeout: 30_000 });
+  await expect(menu).toContainText("Delete pin");
+  await expect(page.getByTestId("chat-panel")).toContainText("make this bigger", { timeout: 30_000 });
+  const menuBox = (await menu.boundingBox())!;
+  const board = (await page.getByTestId("preview-board").boundingBox())!;
+  const frameNow = await frameBox();
+  const slack = 1;
+  expect(menuBox.x).toBeGreaterThanOrEqual(board.x - slack);
+  expect(menuBox.y).toBeGreaterThanOrEqual(board.y - slack);
+  expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(board.x + board.width + slack);
+  expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(board.y + board.height + slack);
+  expect(menuBox.x).toBeGreaterThanOrEqual(frameNow.x - slack);
+  expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(frameNow.x + frameNow.width + slack);
+
+  // The stored point is the one it was left at: nothing updated it, so there is no update route.
+  expect(await storedPins()).toEqual(stored);
 });
