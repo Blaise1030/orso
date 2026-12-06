@@ -230,6 +230,7 @@ const KNOWN_FIELD_TYPES: &[&str] = &[
     "code",
     "file",
     "uuid",
+    "color",
 ];
 
 /// Flat `[{name,type,...}]` from `orso.json` → FieldDescriptor object tree for the editor.
@@ -383,6 +384,14 @@ fn field_authoring_to_descriptor_inner(
         return Ok(desc);
     }
 
+    if raw_type == "union" {
+        let mut desc = union_descriptor(obj, components, stack, required)?;
+        if desc["type"] == "union" {
+            mark_not_empty(obj, &mut desc);
+        }
+        return Ok(desc);
+    }
+
     if !KNOWN_FIELD_TYPES.contains(&raw_type) {
         // Keep the collection editable; the entry form shows this field read-only.
         return Ok(json!({
@@ -525,26 +534,7 @@ fn block_descriptor(
     let Some(blocks) = obj.get("blocks").and_then(Value::as_array) else {
         return Err("block field needs a blocks array".into());
     };
-    let mut variants = Vec::new();
-    for block in blocks {
-        let Some(block) = block.as_object() else {
-            return Err("block entries must be objects".into());
-        };
-        let name = block
-            .get("name")
-            .and_then(Value::as_str)
-            .filter(|s| !s.is_empty())
-            .ok_or_else(|| "each block needs a name".to_string())?;
-        let fields = block.get("fields").cloned().unwrap_or_else(|| json!([]));
-        let mut nested = fields_to_descriptor_inner(&fields, components, stack)?;
-        if let Some(props) = nested.get_mut("properties").and_then(Value::as_object_mut) {
-            props.insert(
-                "type".into(),
-                json!({ "type": "literal", "required": true, "values": [name] }),
-            );
-        }
-        variants.push(nested);
-    }
+    let variants = block_variants(blocks, "type", components, stack)?;
     let mut desc = Map::new();
     desc.insert("type".into(), Value::String("array".into()));
     desc.insert("required".into(), Value::Bool(required));
@@ -559,6 +549,109 @@ fn block_descriptor(
             "variants": variants
         }),
     );
+    Ok(Value::Object(desc))
+}
+
+/// One object descriptor per `{name, label?, fields}` block, its `discriminator` key fixed to
+/// the block's name.
+fn block_variants(
+    blocks: &[Value],
+    discriminator: &str,
+    components: &Map<String, Value>,
+    stack: &mut Vec<String>,
+) -> Result<Vec<Value>, String> {
+    let mut variants = Vec::new();
+    for block in blocks {
+        let Some(block) = block.as_object() else {
+            return Err("block entries must be objects".into());
+        };
+        let name = block
+            .get("name")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| "each block needs a name".to_string())?;
+        let fields = block.get("fields").cloned().unwrap_or_else(|| json!([]));
+        let mut nested = fields_to_descriptor_inner(&fields, components, stack)?;
+        if let Some(props) = nested.get_mut("properties").and_then(Value::as_object_mut) {
+            props.insert(
+                discriminator.into(),
+                json!({ "type": "literal", "required": true, "values": [name] }),
+            );
+        }
+        if let Some(label) = block.get("label").filter(|l| l.is_string()) {
+            nested["label"] = label.clone();
+        }
+        variants.push(nested);
+    }
+    Ok(variants)
+}
+
+/// `type: union`: one object the author shapes by picking a variant. Variants are the
+/// `blocks` (as on a block field) or, failing that, the object fields under `fields`, each
+/// named for its variant. The chosen variant's name is stored under `discriminator`
+/// (`type` unless the field names another key).
+fn union_descriptor(
+    obj: &Map<String, Value>,
+    components: &Map<String, Value>,
+    stack: &mut Vec<String>,
+    required: bool,
+) -> Result<Value, String> {
+    let discriminator = obj
+        .get("discriminator")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("type");
+    let variants = match (obj.get("blocks"), obj.get("fields")) {
+        (Some(Value::Array(blocks)), _) => {
+            block_variants(blocks, discriminator, components, stack)?
+        }
+        (_, Some(Value::Array(fields))) => {
+            let mut variants = Vec::new();
+            for field in fields {
+                let Some(field) = field.as_object() else {
+                    return Err("union variants must be objects".into());
+                };
+                let name = field
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.is_empty())
+                    .ok_or_else(|| "each union variant needs a name".to_string())?;
+                let mut variant = field_authoring_to_descriptor_inner(field, components, stack)?;
+                let Some(props) = variant.get_mut("properties").and_then(Value::as_object_mut)
+                else {
+                    return Err(format!(
+                        "union variant {name:?} must be an object with fields"
+                    ));
+                };
+                props.insert(
+                    discriminator.into(),
+                    json!({ "type": "literal", "required": true, "values": [name] }),
+                );
+                variant["type"] = json!("object");
+                variant["required"] = json!(true);
+                variants.push(variant);
+            }
+            variants
+        }
+        _ => Vec::new(),
+    };
+    // Keep the collection editable; the entry form shows this field read-only.
+    if variants.is_empty() {
+        return Ok(json!({
+            "type": "unsupported",
+            "required": false,
+            "reason": "union field needs variants in blocks or fields"
+        }));
+    }
+    let mut desc = Map::new();
+    desc.insert("type".into(), Value::String("union".into()));
+    desc.insert("required".into(), Value::Bool(required));
+    copy_field_meta(obj, &mut desc);
+    desc.insert(
+        "discriminator".into(),
+        Value::String(discriminator.to_string()),
+    );
+    desc.insert("variants".into(), Value::Array(variants));
     Ok(Value::Object(desc))
 }
 
@@ -1404,6 +1497,95 @@ mod field_descriptor_tests {
         let nested =
             field(json!([{ "name": "snippet", "type": "code", "options": { "format": "ts" } }]));
         assert_eq!(nested["language"], "ts");
+    }
+
+    /// Each variant's name, as its discriminator literal says it.
+    fn variant_names(union: &Value) -> Vec<Value> {
+        let key = union["discriminator"].as_str().unwrap();
+        union["variants"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v["properties"][key]["values"][0].clone())
+            .collect()
+    }
+
+    #[test]
+    fn union_with_blocks_gives_one_variant_per_block_keyed_by_type() {
+        let union = field(json!([{ "name": "hero", "type": "union", "blocks": [
+            { "name": "image", "fields": [{ "name": "src", "type": "string" }] },
+            { "name": "video", "label": "Video", "fields": [{ "name": "url", "type": "string" }] }
+        ] }]));
+        assert_eq!(union["type"], "union");
+        assert_eq!(union["discriminator"], "type");
+        assert_eq!(variant_names(&union), vec![json!("image"), json!("video")]);
+        let video = &union["variants"][1];
+        assert_eq!(video["properties"]["url"]["type"], "string");
+        assert_eq!(
+            video["properties"]["type"],
+            json!({ "type": "literal", "required": true, "values": ["video"] })
+        );
+        assert_eq!(video["label"], "Video");
+        assert!(union["variants"][0]["properties"].get("url").is_none());
+    }
+
+    #[test]
+    fn union_with_fields_gives_one_variant_per_object_field() {
+        let union = field(json!([{ "name": "hero", "type": "union", "fields": [
+            { "name": "image", "type": "object", "fields": [{ "name": "src", "type": "image" }] },
+            { "name": "video", "type": "object", "fields": [{ "name": "url", "type": "string" }] }
+        ] }]));
+        assert_eq!(union["type"], "union");
+        assert_eq!(union["discriminator"], "type");
+        assert_eq!(variant_names(&union), vec![json!("image"), json!("video")]);
+        assert_eq!(union["variants"][0]["properties"]["src"]["type"], "image");
+        assert!(union.get("properties").is_none());
+    }
+
+    #[test]
+    fn union_discriminator_can_be_renamed() {
+        let union = field(
+            json!([{ "name": "hero", "type": "union", "discriminator": "kind",
+            "blocks": [{ "name": "video", "fields": [{ "name": "url", "type": "string" }] }] }]),
+        );
+        assert_eq!(union["discriminator"], "kind");
+        assert_eq!(variant_names(&union), vec![json!("video")]);
+        assert!(union["variants"][0]["properties"].get("type").is_none());
+    }
+
+    #[test]
+    fn union_keeps_its_field_meta() {
+        let union = field(json!([{ "name": "hero", "type": "union", "label": "Hero",
+            "required": false, "readonly": true,
+            "blocks": [{ "name": "video", "fields": [] }] }]));
+        assert_eq!(union["label"], "Hero");
+        assert_eq!(union["required"], false);
+        assert_eq!(union["readonly"], true);
+        assert_eq!(variant_names(&union), vec![json!("video")]);
+    }
+
+    #[test]
+    fn listed_union_is_a_list_of_the_union() {
+        let listed = field(json!([{ "name": "media", "type": "union", "list": true,
+            "blocks": [{ "name": "video", "fields": [{ "name": "url", "type": "string" }] }] }]));
+        assert_eq!(listed["type"], "array");
+        assert_eq!(listed["items"]["type"], "union");
+        assert_eq!(variant_names(&listed["items"]), vec![json!("video")]);
+    }
+
+    #[test]
+    fn union_without_variants_is_shown_read_only() {
+        let union = field(json!([{ "name": "hero", "type": "union" }]));
+        assert_eq!(union["type"], "unsupported");
+        assert_eq!(union["required"], false);
+        assert!(union["reason"].as_str().unwrap().contains("variants"));
+    }
+
+    #[test]
+    fn color_is_a_known_type() {
+        let color = field(json!([{ "name": "accent", "type": "color", "label": "Accent" }]));
+        assert_eq!(color["type"], "color");
+        assert_eq!(color["label"], "Accent");
     }
 
     #[test]

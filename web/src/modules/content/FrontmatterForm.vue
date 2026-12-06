@@ -56,7 +56,7 @@ const variant = computed(() => {
   return (d.variants ?? []).find(v => v.properties?.[d.discriminator!]?.values?.[0] === chosen) ?? null;
 });
 const variantNames = computed(() => (props.descriptor.variants ?? []).map(v => String(v.properties?.[props.descriptor.discriminator!]?.values?.[0])));
-const variantItems = computed<Item[]>(() => variantNames.value.map(name => ({ label: name, value: name })));
+const variantItems = computed<Item[]>(() => variantNames.value.map((name, i) => ({ label: props.descriptor.variants?.[i]?.label ?? name, value: name })));
 
 function set(value: unknown) { emit("update:modelValue", value); }
 function setText(value: unknown) {
