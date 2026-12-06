@@ -543,6 +543,11 @@ describe("PreviewCanvas", () => {
         await flushPromises();
         expect(reason(w, "tablet")).toBe(BUILD);
 
+        // Only the frame whose page failed is disabled.
+        expect(reason(w, "desktop")).toBeNull();
+        expect(reason(w, "mobile")).toBeNull();
+        expect(lastReasons(emitted)).toEqual({ desktop: null, tablet: BUILD, mobile: null });
+
         send("tablet", { op: "error-cleared" });
         await flushPromises();
         expect(reason(w, "tablet")).toBeNull();
@@ -596,6 +601,39 @@ describe("PreviewCanvas", () => {
         } finally {
           vi.useRealTimers();
         }
+      });
+
+      it("a page that reloads while the bridge is still being waited on gets a full new wait", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"] });
+        try {
+          const { w } = await commentBoard();
+          const iframe = w.get("[data-testid='board-iframe-mobile']");
+          await iframe.trigger("load");
+          await vi.advanceTimersByTimeAsync(2_000);
+          await iframe.trigger("load");
+          await vi.advanceTimersByTimeAsync(2_000);
+          expect(reason(w, "mobile")).toBeNull();
+          await vi.advanceTimersByTimeAsync(1_500);
+          expect(reason(w, "mobile")).toBe(NOT_RUNNING);
+          // A silent page that loads again starts clean until the new wait is up.
+          await iframe.trigger("load");
+          expect(reason(w, "mobile")).toBeNull();
+          w.unmount();
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it("a message from another origin can't clear a real reason", async () => {
+        const { w, send } = await commentBoard();
+        send("desktop", ready(3));
+        send("tablet", { op: "error", error: { kind: "build", message: "x" } });
+        send("desktop", ready(4), "http://evil.test");
+        send("tablet", { op: "error-cleared" }, "http://evil.test");
+        await flushPromises();
+        expect(reason(w, "desktop")).toBe(UPDATE);
+        expect(reason(w, "tablet")).toBe(BUILD);
+        w.unmount();
       });
 
       it("a bridge that answers in time is never marked as not running", async () => {

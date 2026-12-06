@@ -524,6 +524,18 @@ describe("PreviewPanel", () => {
       w.unmount();
     });
 
+    it("F1.8: while one frame can still take a comment, the button and C work", async () => {
+      const { w, comments } = await canvasPanel();
+      const UPDATE = "Update the Orso Astro integration";
+      w.findComponent(PreviewCanvas).vm.$emit("reasons", { desktop: UPDATE, tablet: null, mobile: UPDATE });
+      await flushPromises();
+      expect(w.get("[data-testid='board-comment']").attributes("disabled")).toBeUndefined();
+      expect(w.find("[data-testid='board-comment-reason']").exists()).toBe(false);
+      press("c");
+      expect(comments.commenting).toBe(true);
+      w.unmount();
+    });
+
     it("F1.8: the tool is turned off when the pages go down while it is on", async () => {
       const { w, comments } = await canvasPanel();
       press("c");
