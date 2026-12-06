@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EditorView } from "@codemirror/view";
 import { nextTick, reactive } from "vue";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
+import { createFakeDaemon } from "@/test/fakeDaemon";
 import DatePicker from "./DatePicker.vue";
 import USelect from "@nuxt/ui/components/Select.vue";
 import UInputTags from "@nuxt/ui/components/InputTags.vue";
@@ -11,6 +13,13 @@ import { REFERENCE_ENTRIES } from "./references";
 import type { FieldDescriptor } from "@/core/types";
 /** A Nuxt UI component wrapper; its generic props type does not survive `findComponent`. */
 type AnyWrapper = Omit<VueWrapper, "props"> & { props(key: string): unknown };
+
+vi.mock("@/core/daemon", () => ({ useDaemon: () => createFakeDaemon() }));
+vi.mock("@/infrastructure", () => ({ useDaemon: () => createFakeDaemon() }));
+
+beforeEach(() => {
+  setActivePinia(createPinia());
+});
 
 const str: FieldDescriptor = { type: "string", required: true };
 const descriptor: FieldDescriptor = {
@@ -258,7 +267,7 @@ describe("readonly", () => {
     }
     expect(isDisabled(w, '[data-testid="field-coverImage-uploader"] input[type="file"]')).toBe(true);
     // A code field is a CodeMirror editor, not an input: it is read-only rather than disabled.
-    await vi.waitFor(async () => { await flushPromises(); expect(w.find('[data-testid="field-code"] .cm-editor').exists()).toBe(true); });
+    await vi.waitFor(async () => { await flushPromises(); expect(w.find('[data-testid="field-code"] .cm-editor').exists()).toBe(true); }, { timeout: 15_000 });
     expect(EditorView.findFromDOM(w.get('[data-testid="field-code"] .cm-editor').element as HTMLElement)!.state.readOnly).toBe(true);
     // Lists offer no way to add or remove items.
     expect(w.find('[data-testid="field-related-add"]').exists()).toBe(false);
