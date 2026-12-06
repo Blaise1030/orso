@@ -1,9 +1,11 @@
-//! Translations stored as separate files (`i18n: {scheme: files}`): which locales a
-//! collection has, and where each locale's copy of an entry lives.
+//! Translations: which locales a collection has, and how they are stored.
 //!
-//! An entry is named by its default-locale path relative to the collection (`about.md`,
-//! `guide/intro.md`); [`CollectionI18n::path_for`] maps it to any locale's file and
-//! [`CollectionI18n::classify`] maps a file back to its entry and locale.
+//! - `scheme: files` — one file per language. An entry is named by its default-locale path
+//!   relative to the collection (`about.md`, `guide/intro.md`); [`CollectionI18n::path_for`]
+//!   maps it to any locale's file and [`CollectionI18n::classify`] maps a file back to its
+//!   entry and locale.
+//! - `scheme: fields` — language keys inside one file (`title: {en, fr}`). Every locale shares
+//!   the same path; the form switches which language's values are edited.
 use serde::Serialize;
 use serde_json::{Map, Value};
 
@@ -12,6 +14,14 @@ use serde_json::{Map, Value};
 pub struct RootI18n {
     pub default: String,
     pub locales: Vec<String>,
+}
+
+/// How a collection stores its translations.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum I18nScheme {
+    Files,
+    Fields,
 }
 
 /// Where the locale goes in a file name.
@@ -50,10 +60,11 @@ pub enum PathRule {
 pub struct CollectionI18n {
     pub default: String,
     pub locales: Vec<String>,
+    pub scheme: I18nScheme,
     #[serde(skip)]
     pub rule: PathRule,
     /// The default locale's file carries the locale too (`about.en.md`), instead of the
-    /// plain name (`about.md`).
+    /// plain name (`about.md`). Only used with [`I18nScheme::Files`].
     #[serde(skip)]
     pub explicit: bool,
 }
@@ -202,14 +213,12 @@ pub fn collection_config(root: Option<&RootI18n>, value: &Value) -> Result<Colle
         Value::Object(obj) => obj,
         _ => return Err("i18n must be true or an object with scheme and path".into()),
     };
-    match obj.get("scheme") {
-        None => {}
-        Some(Value::String(s)) if s == "files" => {}
-        Some(Value::String(s)) if s == "fields" => {
-            return Err("i18n.scheme fields is not supported yet; use files".into())
-        }
-        Some(_) => return Err("i18n.scheme must be files".into()),
-    }
+    let scheme = match obj.get("scheme") {
+        None => I18nScheme::Files,
+        Some(Value::String(s)) if s == "files" => I18nScheme::Files,
+        Some(Value::String(s)) if s == "fields" => I18nScheme::Fields,
+        Some(_) => return Err("i18n.scheme must be files or fields".into()),
+    };
     let locales = match locales_of(obj)? {
         Some(locales) => locales,
         None => root
@@ -230,10 +239,20 @@ pub fn collection_config(root: Option<&RootI18n>, value: &Value) -> Result<Colle
             None => locales[0].clone(),
         }
     };
-    let (rule, explicit) = path_rule(obj.get("path"))?;
+    let (rule, explicit) = match scheme {
+        I18nScheme::Fields => (
+            PathRule::Filename {
+                position: NamePosition::Suffix,
+                separator: ".".into(),
+            },
+            false,
+        ),
+        I18nScheme::Files => path_rule(obj.get("path"))?,
+    };
     Ok(CollectionI18n {
         default,
         locales,
+        scheme,
         rule,
         explicit,
     })
@@ -270,9 +289,9 @@ impl CollectionI18n {
     }
 
     /// Repo-relative path of `locale`'s copy of the entry at `entry_rel` (relative to `base`,
-    /// the collection path).
+    /// the collection path). With [`I18nScheme::Fields`] every language shares that path.
     pub fn path_for(&self, base: &str, entry_rel: &str, locale: &str) -> String {
-        if self.plain(locale) {
+        if self.scheme == I18nScheme::Fields || self.plain(locale) {
             return join(&[base, entry_rel]);
         }
         let (dir, stem, ext) = split_file(entry_rel);
@@ -297,7 +316,8 @@ impl CollectionI18n {
     }
 
     /// The entry (relative to `base`) and locale a repo-relative `path` holds, or `None` when
-    /// it is not one of this collection's files.
+    /// it is not one of this collection's files. With [`I18nScheme::Fields`] the file is the
+    /// default language's entry (every language shares it).
     pub fn classify(&self, base: &str, path: &str) -> Option<(String, String)> {
         let base = join(&[base]);
         let under = |root: &str| -> Option<String> {
@@ -310,6 +330,9 @@ impl CollectionI18n {
                 .filter(|r| !r.is_empty())
                 .map(str::to_string)
         };
+        if self.scheme == I18nScheme::Fields {
+            return under(&base).map(|rel| (rel, self.default.clone()));
+        }
         let fallback = |rel: String| (!self.explicit).then(|| (rel, self.default.clone()));
         match &self.rule {
             PathRule::Filename {
@@ -642,10 +665,27 @@ mod tests {
     }
 
     #[test]
+    fn fields_scheme_keeps_one_file_for_every_language() {
+        let c = collection_config(Some(&root()), &json!({"scheme": "fields"})).unwrap();
+        assert_eq!(c.scheme, I18nScheme::Fields);
+        assert_eq!(
+            c.path_for("content/products", "mug.md", "en"),
+            "content/products/mug.md"
+        );
+        assert_eq!(
+            c.path_for("content/products", "mug.md", "fr"),
+            "content/products/mug.md"
+        );
+        assert_eq!(
+            c.classify("content/products", "content/products/mug.md"),
+            Some(("mug.md".into(), "en".into()))
+        );
+    }
+
+    #[test]
     fn bad_collection_settings_are_refused() {
         let r = root();
         for bad in [
-            json!({"scheme": "fields"}),
             json!({"scheme": "other"}),
             json!({"path": {"type": "zip"}}),
             json!({"path": {"type": "filename", "position": "middle"}}),

@@ -105,6 +105,9 @@ struct CreateBody {
     project: String,
     collection: String,
     slug: String,
+    /// The collection folder New entry was used from; omitted is the collection's root.
+    #[serde(default)]
+    folder: Option<String>,
     branch: String,
     fields: Map<String, Value>,
     #[serde(default)]
@@ -115,6 +118,8 @@ struct CreateBody {
     unset: Vec<String>,
     #[serde(default)]
     images: Vec<ImageMeta>,
+    #[serde(default)]
+    message: Option<String>,
 }
 #[derive(Deserialize)]
 struct UpdateBody {
@@ -134,6 +139,8 @@ struct UpdateBody {
     unset: Vec<String>,
     #[serde(default)]
     images: Vec<ImageMeta>,
+    #[serde(default)]
+    message: Option<String>,
 }
 fn parse<T: serde::de::DeserializeOwned>(body: &Bytes, shape: &str) -> Result<T, ApiError> {
     serde_json::from_slice(body)
@@ -232,7 +239,7 @@ pub async fn create(
 ) -> Result<Json<mutation::SavedEntry>, ApiError> {
     let (b, images): (CreateBody, _) = save_request(
         req,
-        "project, collection, slug, branch, fields, body?, unset?, images?",
+        "project, collection, slug, folder?, branch, fields, body?, unset?, images?, message?",
         |b: &mut CreateBody| std::mem::take(&mut b.images),
     )
     .await?;
@@ -240,13 +247,17 @@ pub async fn create(
         project: b.project,
         collection: b.collection,
         branch: b.branch,
-        target: SaveTarget::Create { slug: b.slug },
+        target: SaveTarget::Create {
+            slug: b.slug,
+            folder: b.folder,
+        },
         fields: b.fields,
         items: b.items,
         body: b.body,
         unset: b.unset,
         images,
         locale: None,
+        message: b.message,
     };
     Ok(Json(mutation::save_entry(&state, request).await?))
 }
@@ -257,7 +268,7 @@ pub async fn update(
 ) -> Result<Json<mutation::SavedEntry>, ApiError> {
     let (b, images): (UpdateBody, _) = save_request(
         req,
-        "project, collection, id, branch, hash, fields, body?, unset?, images?",
+        "project, collection, id, branch, hash, fields, body?, unset?, images?, message?",
         |b: &mut UpdateBody| std::mem::take(&mut b.images),
     )
     .await?;
@@ -275,6 +286,7 @@ pub async fn update(
         unset: b.unset,
         images,
         locale: b.locale,
+        message: b.message,
     };
     Ok(Json(mutation::save_entry(&state, request).await?))
 }
@@ -318,6 +330,8 @@ struct RenameBody {
     slug: String,
     branch: String,
     hash: String,
+    #[serde(default)]
+    message: Option<String>,
 }
 #[derive(Deserialize)]
 struct DeleteBody {
@@ -326,6 +340,8 @@ struct DeleteBody {
     id: String,
     branch: String,
     hash: String,
+    #[serde(default)]
+    message: Option<String>,
 }
 /// `POST /api/content/preview-path` resolves the entry's site-relative preview path.
 pub async fn preview_path(
@@ -384,6 +400,7 @@ pub async fn rename(State(state): State<AppState>, body: Bytes) -> Result<Json<V
         slug: b.slug,
         branch: b.branch,
         hash: b.hash,
+        message: b.message,
     };
     let entry = mutation::rename_entry(&state, request).await?;
     let entries = catalog::list_entries(&root, &collection).await?;
@@ -400,6 +417,7 @@ pub async fn delete(State(state): State<AppState>, body: Bytes) -> Result<Json<V
         id: b.id,
         branch: b.branch,
         hash: b.hash,
+        message: b.message,
     };
     mutation::delete_entry(&state, request).await?;
     let entries = catalog::list_entries(&root, &collection).await?;

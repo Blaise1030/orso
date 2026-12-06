@@ -642,7 +642,7 @@ async fn configured_dev_command_reaches_ready() {
     std::fs::write(dir.join("site/astro.config.mjs"), "export default {};\n").unwrap();
     std::fs::write(
         dir.join("orso.json"),
-        r#"{"root":"site","dev":"pwd > ../cwd.txt; echo Local http://127.0.0.1:{port}/; sleep 30"}"#,
+        r#"{"root":"site","install":"true","dev":"pwd > ../cwd.txt; echo Local http://127.0.0.1:{port}/; sleep 30"}"#,
     )
     .unwrap();
     let mut events = env.events();

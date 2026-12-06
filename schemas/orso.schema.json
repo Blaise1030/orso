@@ -87,9 +87,58 @@
           }
         }
       ]
+    },
+    "settings": {
+      "type": "object",
+      "description": "Pages CMS-compatible repository settings. orso reads settings.commit and settings.content.merge.",
+      "additionalProperties": true,
+      "properties": {
+        "content": {
+          "type": "object",
+          "properties": {
+            "merge": {
+              "type": "boolean",
+              "description": "Keep keys the schema does not define (same as contentMerge)."
+            }
+          },
+          "additionalProperties": true
+        },
+        "commit": { "$ref": "#/$defs/commitSettings" }
+      }
+    },
+    "commit": {
+      "$ref": "#/$defs/commitSettings",
+      "description": "Same as settings.commit."
     }
   },
   "$defs": {
+    "commitTemplates": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "create": { "type": "string" },
+        "update": { "type": "string" },
+        "delete": { "type": "string" },
+        "rename": { "type": "string" }
+      }
+    },
+    "commitSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Commit message templates and options. identity is accepted and ignored: orso always commits as the signed-in user.",
+      "properties": {
+        "identity": {
+          "type": "string",
+          "enum": ["app", "user"],
+          "description": "Accepted for Pages CMS compatibility; ignored. orso always commits as the signed-in user."
+        },
+        "allowCustomMessage": {
+          "type": "boolean",
+          "description": "Show a commit message box on save."
+        },
+        "templates": { "$ref": "#/$defs/commitTemplates" }
+      }
+    },
     "mediaLibrary": {
       "type": "object",
       "required": ["input", "output"],
@@ -127,8 +176,8 @@
           "additionalProperties": true,
           "properties": {
             "scheme": {
-              "enum": ["files"],
-              "description": "files: one file per language. Default files."
+              "enum": ["files", "fields"],
+              "description": "files: one file per language (about.fr.md). fields: language keys inside one file (title: {en, fr}). Default files."
             },
             "locales": {
               "type": "array",
@@ -144,7 +193,7 @@
             "path": {
               "type": "object",
               "additionalProperties": true,
-              "description": "Where each language's file lives.",
+              "description": "Where each language's file lives when scheme is files.",
               "properties": {
                 "type": {
                   "enum": ["filename", "folder"],
@@ -262,6 +311,10 @@
           "minLength": 1,
           "description": "Site path template for Open preview. Tokens: {slug}, {primary}, {year}, {month}, {day}, and {fieldName} for a top-level field. Example: /blog/{slug}/."
         },
+        "commit": {
+          "$ref": "#/$defs/commitSettings",
+          "description": "Per-node override of settings.commit: templates and allowCustomMessage. identity is accepted and ignored."
+        },
         "icon": {
           "type": "string",
           "minLength": 1,
@@ -323,7 +376,8 @@
             { "required": ["singleton"] },
             { "required": ["view"] },
             { "required": ["create"] },
-            { "required": ["i18n"] }
+            { "required": ["i18n"] },
+            { "required": ["commit"] }
           ]
         }
       },
@@ -346,7 +400,6 @@
       "type": "object",
       "description": "List-view configuration for a collection: which projected field values the entry list shows, sorts, and searches. Dotted paths (author.name) are allowed; unknown paths render as empty cells.",
       "additionalProperties": true,
-      "required": ["fields"],
       "properties": {
         "fields": {
           "type": "array",
@@ -367,7 +420,37 @@
           "description": "Fields the list search matches against. Defaults to fields plus the entry id.",
           "items": { "type": "string" }
         },
-        "default": { "$ref": "#/$defs/contentViewDefault" }
+        "default": { "$ref": "#/$defs/contentViewDefault" },
+        "layout": {
+          "enum": ["list", "tree"],
+          "description": "list (the default) shows entries as a flat list or table. tree shows nested folders, which can be folded."
+        },
+        "node": {
+          "description": "Tree layout: the file that stands for its folder (index.md), so a folder's name opens it. A file name, or { filename, hideDirs }.",
+          "oneOf": [
+            { "type": "string", "pattern": "^[^/\\\\]+$" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["filename"],
+              "properties": {
+                "filename": {
+                  "type": "string",
+                  "pattern": "^[^/\\\\]+$",
+                  "description": "The file that stands for its folder, such as index.md or _index.md."
+                },
+                "hideDirs": {
+                  "enum": ["nodes", "others", "all"],
+                  "description": "Folders the tree leaves out: nodes (folders with a node file, shown as that entry), others (folders without one), or all."
+                }
+              }
+            }
+          ]
+        },
+        "foldersFirst": {
+          "type": "boolean",
+          "description": "Tree layout: true lists folders before entries."
+        }
       }
     },
     "contentViewDefault": {
@@ -402,6 +485,7 @@
         "required": { "type": "boolean", "description": "Whether a value is needed to save. Defaults to true (present, may be empty); true written out also refuses an empty value." },
         "hidden": { "type": "boolean", "description": "Omit this field from the entry form. Its value is kept on save." },
         "readonly": { "type": "boolean", "description": "Show this field read-only in the entry form, along with every field inside it. A save that changes it is refused." },
+        "localized": { "type": "boolean", "description": "With i18n.scheme fields: store one value per language (title: {en, fr}). Shared fields omit this. Do not nest localized inside localized." },
         "pattern": {
           "description": "Regular expression the value must match before saving, or { regex, message } to show your own message.",
           "oneOf": [

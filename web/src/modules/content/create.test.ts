@@ -11,7 +11,7 @@ const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 import { useContentStore } from "./store";
 import { useChangesStore } from "@/modules/changes";
-import { startingFields, today } from "./create";
+import { localizeStartingFields, startingFields, today } from "./create";
 
 const blogFields: FieldDescriptor = { type: "object", required: true, properties: {
   title: { type: "string", required: true },
@@ -61,6 +61,18 @@ it("starts required references and images empty, and refuses an unsupported one"
 it("starts a required colour empty", () => {
   expect(startingFields({ type: "object", required: true, properties: { accent: { type: "color", required: true } } }, "T"))
     .toEqual({ fields: { accent: "" } });
+});
+
+it("wraps localized starting values as a map for the default language", () => {
+  const schema = {
+    type: "object" as const, required: true,
+    properties: {
+      title: { type: "string" as const, required: true, localized: true },
+      price: { type: "number" as const, required: true },
+    },
+  };
+  expect(localizeStartingFields(schema, { title: "Untitled", price: 0 }, "en"))
+    .toEqual({ title: { en: "Untitled" }, price: 0 });
 });
 
 let w: VueWrapper | null = null;
@@ -201,4 +213,96 @@ it("on main opens the New task dialog when saving a draft", async () => {
   expect(useContentStore().entry?.id).toBe("untitled");
   expect(useContentStore().needsChange).toBe(false);
   expect(el("content-needs-change")).toBeNull();
+});
+
+const docsFields: FieldDescriptor = { type: "object", required: true, properties: { title: { type: "string", required: true } } };
+const docs = (filename: string) => ({
+  name: "docs", kind: "markdown", editable: true, reason: null, loader: { base: "docs", pattern: "**/*.md" }, fields: docsFields,
+  filename, view: { fields: [], layout: "tree", node: "index.md", foldersFirst: true },
+});
+const doc = (id: string) => ({ collection: "docs", id, path: `docs/${id}.md`, kind: "markdown" });
+const docEntries = async () => [doc("0-start"), doc("a/index"), doc("a/b")];
+
+it("lists a tree collection by folder, folders first, and a folder's name opens its node entry", async () => {
+  const contentEntry = vi.fn(async (_p: string, _c: string, id: string) => ({ ...saved, collection: "docs", id, path: `docs/${id}.md`, fields: { title: "Section A" } }));
+  const w = await setup({ listContentEntries: docEntries, contentEntry }, [docs("{primary}.md")]);
+  await choose("docs");
+  const tree = el("content-entry-tree")!;
+  const top = [...tree.children].map(li => li.getAttribute("data-tree-folder") ?? li.getAttribute("data-entry-id"));
+  expect(top).toEqual(["a", "0-start"]);
+  const folder = tree.querySelector<HTMLElement>('[data-tree-folder="a"]')!;
+  expect(folder.getAttribute("aria-expanded")).toBe("false");
+  expect(document.body.querySelector('[data-entry-id="a/b"]')).toBeNull();
+  folder.querySelector<HTMLElement>('[data-testid="content-tree-toggle"]')!.click(); await flushPromises();
+  expect(folder.getAttribute("aria-expanded")).toBe("true");
+  expect(document.body.querySelector('[data-entry-id="a/b"]')).not.toBeNull();
+  expect(document.body.querySelector('[data-entry-id="a/index"]')).toBeNull();
+  folder.querySelector<HTMLElement>('[data-testid="content-tree-node"]')!.click(); await flushPromises();
+  expect(contentEntry.mock.calls.map(c => c[2])).toContain("a/index");
+  expect(w.vm.$route.path).toBe("/p/p/content/docs/a/index");
+});
+
+it("creates an entry inside the folder its New entry button belongs to", async () => {
+  const createContentEntry = vi.fn(async () => ({ ...saved, collection: "docs", id: "a/hello", path: "docs/a/hello.md" }));
+  await setup({ listContentEntries: docEntries, createContentEntry }, [docs("{primary}.md")]);
+  await choose("docs");
+  document.body.querySelector<HTMLElement>('[data-tree-folder="a"] [data-testid="content-tree-new-entry"]')!.click(); await flushPromises();
+  const input = el<HTMLInputElement>("field-title")!;
+  input.value = "Hello";
+  input.dispatchEvent(new Event("input")); await flushPromises();
+  expect(useContentStore().entry?.id).toBe("a/hello");
+  el("content-save")!.click(); await flushPromises();
+  expect(createContentEntry).toHaveBeenCalledWith(expect.objectContaining({ collection: "docs", folder: "a", slug: "untitled" }));
+});
+
+it("names an entry from the collection's root when the template starts with /, whatever the folder", async () => {
+  const createContentEntry = vi.fn(async () => ({ ...saved, collection: "docs", id: "2026/hello", path: "docs/2026/hello.md" }));
+  await setup({ listContentEntries: docEntries, createContentEntry }, [docs("/{year}/{primary}.md")]);
+  await choose("docs");
+  document.body.querySelector<HTMLElement>('[data-tree-folder="a"] [data-testid="content-tree-new-entry"]')!.click(); await flushPromises();
+  const input = el<HTMLInputElement>("field-title")!;
+  input.value = "Hello";
+  input.dispatchEvent(new Event("input")); await flushPromises();
+  expect(useContentStore().entry?.id).toBe(`${new Date().getFullYear()}/hello`);
+});
+
+it("offers an untitled name the folder does not have yet", async () => {
+  await setup({ listContentEntries: async () => [doc("a/index"), doc("a/untitled")] }, [docs("")]);
+  await choose("docs");
+  document.body.querySelector<HTMLElement>('[data-tree-folder="a"] [data-testid="content-tree-new-entry"]')!.click(); await flushPromises();
+  expect(el<HTMLInputElement>("content-slug")!.value).toBe("untitled-2");
+});
+
+it("names from the untitled base when the title is cleared, not from the generated path", async () => {
+  const createContentEntry = vi.fn(async () => ({ ...saved, collection: "docs", id: "untitled/index", path: "docs/untitled/index.md" }));
+  await setup({ listContentEntries: docEntries, createContentEntry }, [docs("{primary}/index.md")]);
+  await choose("docs");
+  el("content-new-entry")!.click(); await flushPromises();
+  const input = el<HTMLInputElement>("field-title")!;
+  input.value = "";
+  input.dispatchEvent(new Event("input")); await flushPromises();
+  expect(useContentStore().entry?.id).toBe("untitled/index");
+  el("content-save")!.click(); await flushPromises();
+  expect(createContentEntry).toHaveBeenCalledWith(expect.objectContaining({ slug: "untitled" }));
+});
+
+it("unfolds every folder while filtering, and its toggle says so", async () => {
+  await setup({ listContentEntries: docEntries }, [docs("{primary}.md")]);
+  await choose("docs");
+  const filter = el<HTMLInputElement>("content-filter")!;
+  filter.value = "b";
+  filter.dispatchEvent(new Event("input")); await flushPromises();
+  expect(document.body.querySelector('[data-entry-id="a/b"]')).not.toBeNull();
+  const toggle = document.body.querySelector<HTMLButtonElement>('[data-tree-folder="a"] [data-testid="content-tree-toggle"]')!;
+  expect(toggle.getAttribute("aria-label")).toBe("Fold a");
+  expect(toggle.disabled).toBe(true);
+  // The folder's name still opens its node, which the filter left out.
+  expect(document.body.querySelector('[data-tree-folder="a"] [data-testid="content-tree-node"]')!.getAttribute("data-node-id")).toBe("a/index");
+});
+
+it("counts untitled names at the root when the template starts with /", async () => {
+  await setup({ listContentEntries: async () => [doc("a/index"), doc("untitled")] }, [docs("/{primary}.md")]);
+  await choose("docs");
+  document.body.querySelector<HTMLElement>('[data-tree-folder="a"] [data-testid="content-tree-new-entry"]')!.click(); await flushPromises();
+  expect(useContentStore().creation?.base).toBe("untitled-2");
 });

@@ -89,6 +89,14 @@ pub struct ContentCollection {
     /// Translations stored as separate files; the wire shows the languages only.
     #[serde(default, skip_deserializing, skip_serializing_if = "Option::is_none")]
     pub i18n: Option<CollectionI18n>,
+    /// When true, the save bar offers a commit message box (`settings.commit.allowCustomMessage`
+    /// or a per-node `commit` override).
+    #[serde(
+        default,
+        skip_serializing_if = "is_false",
+        rename = "allowCustomMessage"
+    )]
+    pub allow_custom_message: bool,
 }
 
 fn is_false(value: &bool) -> bool {
@@ -307,7 +315,14 @@ pub(crate) fn normalize_field(obj: &Map<String, Value>) -> Map<String, Value> {
     };
     let mut outer = Map::new();
     outer.insert("type".into(), Value::String("array".into()));
-    for key in ["name", "label", "description", "required", "hidden"] {
+    for key in [
+        "name",
+        "label",
+        "description",
+        "required",
+        "hidden",
+        "localized",
+    ] {
         if let Some(value) = field.remove(key) {
             outer.insert(key.into(), value);
         }
@@ -374,6 +389,9 @@ fn field_authoring_to_descriptor_inner(
             }
             if obj.get("readonly").and_then(Value::as_bool) == Some(true) {
                 m.insert("readonly".into(), Value::Bool(true));
+            }
+            if obj.get("localized").and_then(Value::as_bool) == Some(true) {
+                m.insert("localized".into(), Value::Bool(true));
             }
         }
         return Ok(desc);
@@ -502,6 +520,9 @@ fn copy_field_meta(obj: &Map<String, Value>, desc: &mut Map<String, Value>) {
     }
     if obj.get("readonly").and_then(Value::as_bool) == Some(true) {
         desc.insert("readonly".into(), Value::Bool(true));
+    }
+    if obj.get("localized").and_then(Value::as_bool) == Some(true) {
+        desc.insert("localized".into(), Value::Bool(true));
     }
     // A file/image field's media library: a name, or `false` to hide browse/upload.
     if let Some(media) = obj
@@ -812,12 +833,16 @@ fn collection_from_config(
         create: cfg.create.clone(),
         operations: ContentOps::resolve(&cfg.node_type, cfg.operations.as_ref()),
         list,
-        subfolders: cfg.subfolders.unwrap_or(false),
+        // A tree is browsed by folder, so it lists nested entries unless told not to.
+        subfolders: cfg
+            .subfolders
+            .unwrap_or(cfg.view.as_ref().and_then(|v| v.layout.as_deref()) == Some("tree")),
         exclude: cfg.exclude.clone().unwrap_or_default(),
         format: cfg.format.clone(),
         delimiters,
         from_settings: true,
         i18n: None,
+        allow_custom_message: false,
     })
 }
 
@@ -844,6 +869,9 @@ fn collections_from_settings(
                         .map_err(|message| format!("{:?} {message}", c.name))?,
                 );
             }
+            out.allow_custom_message =
+                super::commit_message::resolve_commit(&settings.commit, c.commit.as_ref())
+                    .allows_custom_message();
             Ok(out)
         })
         .collect()

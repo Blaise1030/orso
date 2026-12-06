@@ -146,3 +146,32 @@ describe("orso.schema.json parity", () => {
     }
   });
 });
+
+describe("tree layout and filename templates", () => {
+  const node = (extra: object) => contentNodeSchema.safeParse({ name: "docs", path: "docs", ...extra }).success;
+
+  it("accepts a tree view without columns, with node as a file name or { filename, hideDirs }", () => {
+    expect(node({ view: { layout: "tree", node: "index.md", foldersFirst: true } })).toBe(true);
+    for (const hideDirs of ["nodes", "others", "all"]) {
+      expect(node({ view: { layout: "tree", node: { filename: "_index.md", hideDirs } } }), hideDirs).toBe(true);
+    }
+    expect(node({ view: { layout: "list", fields: ["title"] } })).toBe(true);
+  });
+
+  it("refuses an unknown layout, hideDirs, or a node path", () => {
+    expect(node({ view: { layout: "grid" } })).toBe(false);
+    expect(node({ view: { layout: "tree", node: { filename: "index.md", hideDirs: "some" } } })).toBe(false);
+    expect(node({ view: { layout: "tree", node: "a/index.md" } })).toBe(false);
+  });
+
+  it("refuses filename templates with a second leading slash, backslashes, or empty, . or .. segments", () => {
+    for (const ok of ["{primary}.md", "/{year}/{primary}.md", "{primary}/_index.md"]) {
+      expect(node({ filename: ok }), ok).toBe(true);
+      expect(node({ filename: { template: ok, field: "create" } }), ok).toBe(true);
+    }
+    for (const bad of ["//{primary}.md", "a\\{primary}.md", "../{primary}.md", "a/./{primary}.md", "a//{primary}.md", "{primary}/", "/"]) {
+      expect(node({ filename: bad }), bad).toBe(false);
+      expect(node({ filename: { template: bad, field: "create" } }), bad).toBe(false);
+    }
+  });
+});

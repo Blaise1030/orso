@@ -9,7 +9,7 @@
 use super::integration::{self, PREVIEW_SAVE_REASON};
 use super::mutation::{self as m, Leaf};
 use super::{catalog, images};
-use crate::{error::ApiError, git, state::AppState};
+use crate::{error::ApiError, state::AppState};
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 use std::os::unix::fs::PermissionsExt;
@@ -24,6 +24,8 @@ pub struct RenameEntry {
     /// Branch and content hash the editor opened the entry with.
     pub branch: String,
     pub hash: String,
+    /// Optional custom commit message when `allowCustomMessage` is on.
+    pub message: Option<String>,
 }
 
 pub struct DeleteEntry {
@@ -32,6 +34,8 @@ pub struct DeleteEntry {
     pub id: String,
     pub branch: String,
     pub hash: String,
+    /// Optional custom commit message when `allowCustomMessage` is on.
+    pub message: Option<String>,
 }
 
 /// A schema reference field in another entry that names the inspected entry.
@@ -554,10 +558,6 @@ pub async fn rename_entry(
     let branch = m::require_content_change(&root, &request.branch).await?;
     let collections = catalog::list_collections(&root).await?;
     let c = m::editable_in(&collections, &request.collection)?;
-    let endpoint = state
-        .content_endpoint(&request.project)
-        .await?
-        .ok_or_else(|| ApiError::devserver(PREVIEW_SAVE_REASON))?;
     let (id, slug) = (request.id.as_str(), request.slug.as_str());
     guard_lifecycle(&c, "renamed")?;
     if c.subfolders {
@@ -601,7 +601,24 @@ pub async fn rename_entry(
     let analysis = analyze(&root, &collections, &c.name, id, Some(slug)).await?;
 
     // Stage: the renamed entry's owned image paths and self-references, then every
-    // reference holder, each validated by the endpoint before anything is written.
+    // reference holder. `from_settings` collections are patched locally; others need
+    // the preview's `/__orso` endpoint.
+    let named = |name: &str| collections.iter().find(|x| x.name == name);
+    let needs_endpoint = !c.from_settings
+        || analysis
+            .rewrites
+            .iter()
+            .any(|r| named(&r.entry.collection).is_none_or(|target| !target.from_settings));
+    let endpoint = if needs_endpoint {
+        Some(
+            state
+                .content_endpoint(&request.project)
+                .await?
+                .ok_or_else(|| ApiError::devserver(PREVIEW_SAVE_REASON))?,
+        )
+    } else {
+        None
+    };
     let entry_dir = Path::new(&old_rel).parent().unwrap().to_str().unwrap();
     let old_prefix = format!("{}/", relative(entry_dir, &old_assets));
     let new_prefix = format!("{}/", relative(entry_dir, &new_assets));
@@ -633,15 +650,40 @@ pub async fn rename_entry(
         .body
         .replace(&format!("]({old_prefix}"), &format!("]({new_prefix}"));
     let body = (c.kind != "json" && body != parsed.body).then_some(body);
-    let new_source = integration::patch(&endpoint, &c.name, &source, &fields, &[], body.as_deref())
+    let new_source = if c.from_settings {
+        m::patch_local(&c, &source, &fields, body.as_deref())
+            .map_err(|e| in_entry(e, &c.name, id))?
+    } else {
+        integration::patch(
+            endpoint.as_ref().unwrap(),
+            &c.name,
+            &source,
+            &fields,
+            &[],
+            body.as_deref(),
+        )
         .await
-        .map_err(|e| in_entry(e, &c.name, id))?;
+        .map_err(|e| in_entry(e, &c.name, id))?
+    };
     let mut staged = vec![];
     for r in &analysis.rewrites {
         let e = &r.entry;
-        let next = integration::patch(&endpoint, &e.collection, &e.source, &r.fields, &[], None)
+        let next = match named(&e.collection) {
+            Some(target) if target.from_settings => {
+                m::patch_local(target, &e.source, &r.fields, None)
+                    .map_err(|err| in_entry(err, &e.collection, &e.id))?
+            }
+            _ => integration::patch(
+                endpoint.as_ref().unwrap(),
+                &e.collection,
+                &e.source,
+                &r.fields,
+                &[],
+                None,
+            )
             .await
-            .map_err(|err| in_entry(err, &e.collection, &e.id))?;
+            .map_err(|err| in_entry(err, &e.collection, &e.id))?,
+        };
         staged.push((e, next));
     }
 
@@ -712,7 +754,22 @@ pub async fn rename_entry(
     }
     paths.extend(staged.iter().map(|(e, _)| PathBuf::from(&e.path)));
     let summary = format!("Rename {}/{id} to {slug}", c.name);
-    let checkpoint = match git::checkpoint_paths(&root, &summary, &paths).await {
+    let tokens = super::commit_message::CommitTokens::for_rename(&c.name, &old_rel, &new_rel);
+    let checkpoint = match super::commit_message::commit_content(
+        state,
+        &root,
+        super::commit_message::ContentCommit {
+            project: &request.project,
+            collection: &c.name,
+            branch: &request.branch,
+            fallback: &summary,
+            tokens,
+            custom: request.message.as_deref(),
+            paths: &paths,
+        },
+    )
+    .await
+    {
         Ok(cp) => cp,
         Err(e) => return Err(journal.fail(e)),
     };
@@ -800,7 +857,22 @@ pub async fn delete_entry(state: &AppState, request: DeleteEntry) -> Result<(), 
     let mut paths = vec![PathBuf::from(&rel)];
     paths.extend(analysis.impact.assets.iter().map(PathBuf::from));
     let summary = format!("Delete {}/{id}", c.name);
-    let checkpoint = match git::checkpoint_paths(&root, &summary, &paths).await {
+    let tokens = super::commit_message::CommitTokens::for_path("delete", &c.name, &rel);
+    let checkpoint = match super::commit_message::commit_content(
+        state,
+        &root,
+        super::commit_message::ContentCommit {
+            project: &request.project,
+            collection: &c.name,
+            branch: &request.branch,
+            fallback: &summary,
+            tokens,
+            custom: request.message.as_deref(),
+            paths: &paths,
+        },
+    )
+    .await
+    {
         Ok(cp) => cp,
         Err(e) => return Err(journal.fail(e)),
     };

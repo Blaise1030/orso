@@ -1,9 +1,14 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { mount } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
 import type { DesignTokens } from "@/core/types";
 import DesignTokensForm from "./DesignTokensForm.vue";
 import { formErrors, fromForm, toForm } from "./tokenFields";
+
+beforeEach(() => {
+  setActivePinia(createPinia());
+});
 
 const TOKENS: DesignTokens = {
   version: "alpha",

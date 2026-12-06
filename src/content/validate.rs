@@ -67,6 +67,32 @@ fn check_value(
     let mut issue = |message: &str| {
         issues.push(json!({ "path": path.clone(), "message": message }));
     };
+    // Localized fields store `{en: …, fr: …}`; check each language against the inner type.
+    if super::shape::is_localized(desc) {
+        let value = match value {
+            None | Some(Value::Null) => {
+                if required {
+                    issue("required");
+                }
+                return;
+            }
+            Some(value) => value,
+        };
+        let Some(map) = value.as_object() else {
+            issue("expected object");
+            return;
+        };
+        let mut inner = desc.clone();
+        if let Some(obj) = inner.as_object_mut() {
+            obj.remove("localized");
+        }
+        for (locale, slot) in map {
+            path.push(Value::String(locale.clone()));
+            check_value(&inner, Some(slot), path, issues);
+            path.pop();
+        }
+        return;
+    }
     let value = match value {
         None | Some(Value::Null) => {
             if required {

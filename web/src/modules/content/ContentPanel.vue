@@ -40,6 +40,7 @@ import { entryAssetPath } from "./markdown";
 import { mediaAssetPath } from "./media";
 import { useContentStore } from "./store";
 import { localeItems } from "./translations";
+import { DEFAULT_LOCALE, EDITING_LOCALE } from "./editingLocale";
 import { IMAGE_REGISTRY } from "./ImageDialog.vue";
 import { REFERENCE_ENTRIES } from "./references";
 import { canRemoveItem } from "./readonly";
@@ -234,16 +235,27 @@ const sideTabs = computed<TabsItem[]>(() => [
   { label: "History", icon: "i-hugeicons-clock-04", value: "history", slot: "history" },
 ]);
 const entryKey = computed(() => (store.entry ? `${store.entry.collection}/${store.entry.id}` : null));
-/** One entry form per entry (a new one per collection, kept while its slug is typed), so open cards don't carry over. */
-const formKey = computed(() => (store.creating ? `new:${store.entry?.collection ?? ""}` : (entryKey.value ?? "")));
+/** One entry form per entry (and language for field translations), so controls remount cleanly. */
+const formKey = computed(() => {
+  const base = store.creating ? `new:${store.entry?.collection ?? ""}` : (entryKey.value ?? "");
+  return store.entry?.locale ? `${base}:${store.entry.locale}` : base;
+});
+/** Language the fields form is editing (`scheme: fields` unwraps localized maps to this). */
+const editingLocale = computed(() => store.entry?.locale ?? openEntryCollection.value?.i18n?.default ?? "en");
+const defaultLocale = computed(() => openEntryCollection.value?.i18n?.default ?? "en");
+provide(EDITING_LOCALE, editingLocale);
+provide(DEFAULT_LOCALE, defaultLocale);
 /** The URL slug is the entry's file name; saving a new one renames the document. */
 const slugDraft = ref("");
 const slugDirty = computed(() => !!store.entry && slugDraft.value.trim() !== store.entry.id);
 /** A collection that declares its own `slug` field uses that as the address, so do not show two. */
 const schemaHasSlug = computed(() => !!store.descriptor?.properties?.slug);
 const nameVisibility = computed(() => filenameSpec(openEntryCollection.value?.filename)?.field ?? "always");
-/** A translation (not the default language) is open: rename and delete act on the default's file. */
-const translationOpen = computed(() => !!currentLocale.value && !currentLocale.value.isDefault);
+/** A files-scheme translation file is open: rename and delete act on the default's file. Field-scheme languages share one file. */
+const translationOpen = computed(() => {
+  if (openEntryCollection.value?.i18n?.scheme === "fields") return false;
+  return !!currentLocale.value && !currentLocale.value.isDefault;
+});
 const canRenameEntry = computed(() => {
   if (!store.entry || !removable(store.entry.collection) || schemaHasSlug.value) return false;
   if (translationOpen.value) return false;
@@ -259,7 +271,8 @@ watch(() => store.draftFields, fields => {
   const c = openEntryCollection.value;
   const spec = filenameSpec(c?.filename);
   if (!c || spec?.field !== "hidden") return;
-  const next = filenameId(spec.template, patternExtension(c.loader.pattern), primaryKey(c.view), store.creation?.slug ?? "untitled", fields);
+  const fallback = store.creation?.base || "untitled";
+  const next = filenameId(spec.template, patternExtension(c.loader.pattern), primaryKey(c.view), fallback, fields, undefined, store.creation?.folder);
   if (next && next !== store.creation?.slug) store.setCreateSlug(next);
 }, { deep: true });
 /** Rename from the slug field; a dirty draft is saved first, and Create Change resumes it. */
@@ -419,7 +432,7 @@ function createBlocked(collection: ContentCollection): string | null {
   return "reason" in start ? start.reason : null;
 }
 /** A new entry opens as an unsaved draft; Save creates the file. */
-function newEntry(name: string) { store.startCreate(name); }
+function newEntry(name: string, folder?: string) { store.startCreate(name, folder); }
 /**
  * Saved image links are shown from the project's files: media library URLs (`/uploads/a.png`)
  * from the media folder, entry-relative links from beside the entry.
@@ -548,7 +561,7 @@ function askAI(text: string) {
           :create-hint="createBlocked(activeCollection)"
           :actions="rowActions"
           @open="openEntry(activeCollection.name, $event)"
-          @create="newEntry(activeCollection.name)"
+          @create="newEntry(activeCollection.name, $event)"
         >
           <template v-if="!sidebarOpen" #leading>
             <UButton type="button" color="neutral" variant="ghost" square icon="i-hugeicons-sidebar-left" class="text-muted shrink-0" aria-label="Show collections" title="Show collections" data-testid="content-toggle-sidebar" @click="toggleSidebar" />
@@ -655,7 +668,7 @@ function askAI(text: string) {
           <div class="flex min-h-full w-full flex-col gap-3 @3xl:flex-row">
           <aside
             v-show="!hasFieldsPanel || fieldsOpen"
-            class="bg-default border border-default mt-4 mr-2 min-w-0 rounded-lg px-2 pt-3 pb-2 @3xl:sticky @3xl:top-4 @3xl:order-2 @3xl:max-h-[100cqh] @3xl:w-80 @3xl:shrink-0 @3xl:self-start @3xl:overflow-y-auto"
+            class="bg-default border border-default mt-4 mr-2 min-w-0 rounded-lg px-3 pt-3 pb-3 @3xl:sticky @3xl:top-4 @3xl:order-2 @3xl:max-h-[100cqh] @3xl:w-80 @3xl:shrink-0 @3xl:self-start @3xl:overflow-y-auto"
             :class="{ 'order-2': !hasFieldsPanel }"
             data-testid="content-side"
           >
@@ -727,11 +740,23 @@ function askAI(text: string) {
       </div>
       <Transition enter-active-class="transition duration-150 ease-out" enter-from-class="translate-y-2 opacity-0" leave-active-class="transition duration-100 ease-in" leave-to-class="translate-y-2 opacity-0">
         <div v-if="store.creating || (store.entry && store.descriptor && (store.dirty || store.saving))" role="status" class="absolute bottom-4 z-20 w-[min(28rem,calc(100%-2rem))] -translate-x-1/2" :style="{ left: `${unsavedCentre}px` }" data-testid="content-unsaved">
-          <UCard class="rounded-xl shadow-lg" :ui="{ body: 'flex w-full items-center gap-2 py-2 pr-2 pl-4 sm:py-2 sm:pr-2 sm:pl-4' }">
-            <span class="bg-warning size-2 shrink-0 rounded-full" aria-hidden="true" />
-            <span class="text-highlighted min-w-0 flex-1 truncate text-sm">Unsaved changes</span>
-            <UButton type="button" color="neutral" variant="ghost" size="sm" label="Discard" data-testid="content-discard" :disabled="store.saving" @click="store.discard()" />
-            <UButton type="submit" size="sm" :label="store.saving ? 'Saving…' : 'Save'" data-testid="content-save" :disabled="store.creating ? !!store.readOnlyReason : !store.dirty || store.saving || !!store.readOnlyReason" :title="store.readOnlyReason ?? undefined" />
+          <UCard class="rounded-xl shadow-lg" :ui="{ body: 'flex w-full flex-col gap-2 py-2 pr-2 pl-4 sm:py-2 sm:pr-2 sm:pl-4' }">
+            <UInput
+              v-if="store.allowCustomMessage"
+              v-model="store.commitMessage"
+              data-testid="content-commit-message"
+              size="sm"
+              placeholder="Commit message (optional)"
+              aria-label="Commit message"
+              class="w-full"
+              :disabled="store.saving"
+            />
+            <div class="flex w-full items-center gap-2">
+              <span class="bg-warning size-2 shrink-0 rounded-full" aria-hidden="true" />
+              <span class="text-highlighted min-w-0 flex-1 truncate text-sm">Unsaved changes</span>
+              <UButton type="button" color="neutral" variant="ghost" size="sm" label="Discard" data-testid="content-discard" :disabled="store.saving" @click="store.discard()" />
+              <UButton type="submit" size="sm" :label="store.saving ? 'Saving…' : 'Save'" data-testid="content-save" :disabled="store.creating ? !!store.readOnlyReason : !store.dirty || store.saving || !!store.readOnlyReason" :title="store.readOnlyReason ?? undefined" />
+            </div>
           </UCard>
         </div>
       </Transition>

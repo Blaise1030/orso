@@ -41,6 +41,7 @@ export const fieldSchema: z.ZodType<OrsoField> = z.lazy(() =>
     required: z.boolean().optional().meta(meta({ help: "Editors must fill it in.", description: "Whether a value is needed to save. Defaults to true (present, may be empty); true written out also refuses an empty value.", default: true })),
     hidden: z.boolean().optional().meta(meta({ help: "Hide it from editors.", description: "Omit this field from the entry form. Its value is kept on save.", default: false })),
     readonly: z.boolean().optional().meta(meta({ title: "Read-only", help: "Editors can see it but not change it.", description: "Show this field read-only in the entry form, along with every field inside it. A save that changes it is refused.", default: false })),
+    localized: z.boolean().optional().meta(meta({ title: "Localized", help: "One value per language.", description: "With i18n.scheme fields: store one value per language (title: {en, fr}). Shared fields omit this. Do not nest localized inside localized.", default: false })),
     pattern: z.union([
       z.string().meta(meta({ title: "Pattern", examples: ["^[a-z0-9-]+$"] })),
       z.strictObject({
@@ -82,14 +83,14 @@ export const fieldSchema: z.ZodType<OrsoField> = z.lazy(() =>
       format: z.string().optional(),
     }).optional().meta(meta({ help: "Pages CMS settings for the type.", description: "Pages CMS spelling of the type's settings: values and multiple (select), collection and multiple (reference), format (code). The same as the flat keys." })),
     items: fieldSchema.optional().meta(meta({ help: "Each item of the list.", description: "For array fields, the definition of each item (a nested field definition)." })),
-    fields: z.array(fieldSchema).optional().meta(meta({ help: "Fields inside this one.", description: "Nested fields for object and union fields." })),
+    fields: z.array(fieldSchema).optional().meta(meta({ help: "Fields inside this one.", description: "Nested fields for object fields. On a union field without blocks, each entry is one variant: an object field named for the variant." })),
     properties: z.record(z.string(), fieldSchema).optional().meta(meta({ description: "Nested field definitions by name, in descriptor shape." })),
     language: z.string().optional().meta(meta({ description: "Language a code field is highlighted in, such as css, javascript, typescript, json, yaml, html or markdown. Unknown names show as plain text. options.format (the Pages CMS spelling) is read the same way when language is not set.", examples: ["html"], options: ["html", "css", "javascript", "typescript", "json", "yaml", "markdown", "astro", "vue", "svelte", "shell"] })),
     blocks: z.array(z.looseObject({
       name: nonEmpty.meta(meta({ examples: ["hero"] })),
       label: z.string().optional().meta(meta({ examples: ["Hero"] })),
       fields: z.array(fieldSchema).optional(),
-    })).optional().meta(meta({ description: "Shapes allowed in a block field. Each entry has a name and fields. Stored as a list of objects with a type discriminator." })),
+    })).optional().meta(meta({ description: "Shapes allowed in a block field (stored as a list of objects with a type discriminator) or a union field (one object; its discriminator key is type unless discriminator names another). Each entry has a name and fields. On a union, names must be unique and no field may share the discriminator's name, or the field is shown read-only." })),
   }).superRefine((f, ctx) => {
     if (f.type === undefined && f.component === undefined) ctx.addIssue({ code: "custom", message: "needs a type or a component", path: [] });
     if (f.type !== undefined && f.component !== undefined) ctx.addIssue({ code: "custom", message: "set type or component, not both", path: ["component"] });
@@ -97,16 +98,32 @@ export const fieldSchema: z.ZodType<OrsoField> = z.lazy(() =>
   }),
 );
 
+/** Why a filename template can't name files (the daemon checks the same): one leading `/`, then plain names. */
+function templateProblem(template: string): string | null {
+  if (template.startsWith("//")) return "must not start with more than one /";
+  if (template.includes("\\")) return "use / between folders, not \\";
+  const segments = (template.startsWith("/") ? template.slice(1) : template).split("/");
+  if (segments.some(s => !s)) return "every folder and file name needs a name";
+  if (segments.some(s => s === "." || s === "..")) return "must not use . or .. as a folder";
+  return null;
+}
+const template = nonEmpty.superRefine((v, ctx) => {
+  const problem = templateProblem(v);
+  if (problem) ctx.addIssue({ code: "custom", message: problem });
+});
+
 const filenameSchema = z.union([
-  nonEmpty.meta(meta({ title: "Template", examples: ["{year}-{slug}"] })),
+  template.meta(meta({ title: "Template", examples: ["{year}-{slug}"] })),
   z.strictObject({
-    template: nonEmpty.meta(meta({ help: "Like {year}-{slug}.", description: "File name template. Tokens: {primary}, {slug}, {year}, {month}, {day}, {hour}, {minute}, {second}, {fields.name}, and {name}.", examples: ["{year}-{slug}"] })),
+    template: template.meta(meta({ help: "Like {year}-{slug}.", description: "File name template. Tokens: {primary}, {slug}, {year}, {month}, {day}, {hour}, {minute}, {second}, {fields.name}, and {name}.", examples: ["{year}-{slug}"] })),
     field: z.union([z.boolean(), z.literal("create")]).optional().meta(meta({ title: "Name field", help: "When editors can edit the name.", description: "false hides the name, \"create\" shows it only while creating, true shows it while creating and editing.", default: false })),
   }).meta(meta({ title: "Template and name field" })),
 ]);
 
+const nodeFile = z.string().regex(/^[^/\\\0]+$/, "use a file name such as index.md").refine(v => v !== "." && v !== "..", "use a file name such as index.md");
+
 const viewSchema = z.looseObject({
-  fields: z.array(z.string().meta(meta({ examples: ["title"] }))).meta(meta({ title: "Columns", help: "Fields shown as columns.", description: "Columns of the entry list, as field names or dotted paths." })),
+  fields: z.array(z.string().meta(meta({ examples: ["title"] }))).optional().meta(meta({ title: "Columns", help: "Fields shown as columns.", description: "Columns of the entry list, as field names or dotted paths." })),
   primary: z.string().optional().meta(meta({ help: "Column that opens the entry.", description: "Column that opens the entry. Defaults to title when listed in fields, else the entry id.", examples: ["title"] })),
   sort: z.array(z.string().meta(meta({ examples: ["title"] }))).optional().meta(meta({ help: "Columns you can sort by.", description: "Fields the list may be sorted by. Defaults to fields." })),
   search: z.array(z.string().meta(meta({ examples: ["title"] }))).optional().meta(meta({ help: "Fields search looks in.", description: "Fields the list search matches against. Defaults to fields plus the entry id." })),
@@ -115,6 +132,15 @@ const viewSchema = z.looseObject({
     order: z.enum(["asc", "desc"]).optional().meta(meta({ description: "Initial sort order: asc or desc.", default: "asc" })),
     search: z.string().optional().meta(meta({ description: "Initial search text." })),
   }).optional().meta(meta({ title: "Initial view" })),
+  layout: z.enum(["list", "tree"]).optional().meta(meta({ help: "A flat list, or a folder tree.", description: "list (the default) shows entries as a flat list or table. tree shows nested folders, which can be folded.", default: "list" })),
+  node: z.union([
+    nodeFile.meta(meta({ title: "File name", examples: ["index.md"] })),
+    z.strictObject({
+      filename: nodeFile.meta(meta({ help: "Like index.md.", description: "The file that stands for its folder, such as index.md or _index.md.", examples: ["index.md"] })),
+      hideDirs: z.enum(["nodes", "others", "all"]).optional().meta(meta({ title: "Hide folders", help: "Folders left out of the tree.", description: "Folders the tree leaves out: nodes (folders with a node file, shown as that entry), others (folders without one), or all." })),
+    }).meta(meta({ title: "File name and hidden folders" })),
+  ]).optional().meta(meta({ title: "Folder file", help: "The file that stands for its folder.", description: "Tree layout: the file that stands for its folder (index.md), so a folder's name opens it. A file name, or { filename, hideDirs }." })),
+  foldersFirst: z.boolean().optional().meta(meta({ title: "Folders first", help: "List folders before entries.", description: "Tree layout: true lists folders before entries.", default: false })),
 });
 
 const LOCALE = /^[A-Za-z]{2,3}([-_][A-Za-z0-9]{1,8})*$/;
@@ -152,10 +178,10 @@ const i18nPathSchema = z.looseObject({
 const contentI18nSchema = z.union([
   z.literal(true).meta(meta({ title: "Use the site languages" })),
   z.looseObject({
-    scheme: z.enum(["files"]).optional().meta(meta({ help: "One file per language.", description: "files: one file per language. Default files.", default: "files" })),
+    scheme: z.enum(["files", "fields"]).optional().meta(meta({ help: "One file per language, or language keys inside one file.", description: "files: one file per language (about.fr.md). fields: language keys inside one file (title: {en, fr}). Default files.", default: "files" })),
     locales: localeList("This collection's languages, instead of the root's.").optional(),
     default: z.string().optional().meta(meta({ help: "Instead of the site's default.", description: "This collection's default language, instead of the root's.", examples: ["en"] })),
-    path: i18nPathSchema.optional().meta(meta({ title: "Files", help: "Where each language's file lives.", description: "Where each language's file lives." })),
+    path: i18nPathSchema.optional().meta(meta({ title: "Files", help: "Where each language's file lives (scheme files).", description: "Where each language's file lives when scheme is files." })),
   }).meta(meta({ title: "Settings" })),
 ]);
 
@@ -172,7 +198,27 @@ export type OrsoContentNode = {
 };
 
 /** Keys that describe a collection's or file's entries; a group must not set them. Matches the daemon. */
-const COLLECTION_ONLY_KEYS = ["kind", "pattern", "format", "delimiters", "subfolders", "exclude", "filename", "list", "operations", "preview", "singleton", "view", "create", "i18n"] as const;
+const COLLECTION_ONLY_KEYS = ["kind", "pattern", "format", "delimiters", "subfolders", "exclude", "filename", "list", "operations", "preview", "singleton", "view", "create", "i18n", "commit"] as const;
+
+const commitSettingsSchema = z.strictObject({
+  identity: z.enum(["app", "user"]).optional().meta(meta({
+    help: "Accepted for Pages CMS compatibility; ignored.",
+    description: "Pages CMS app | user. orso always commits as the signed-in user, so this value is ignored.",
+  })),
+  allowCustomMessage: z.boolean().optional().meta(meta({
+    help: "Show a commit message box on save.",
+    description: "When true, authors can type the commit message when saving content.",
+  })),
+  templates: z.strictObject({
+    create: z.string().optional(),
+    update: z.string().optional(),
+    delete: z.string().optional(),
+    rename: z.string().optional(),
+  }).optional().meta(meta({
+    help: "Commit message templates with {action}, {path}, {filename}, …",
+    description: "Per-action templates. Tokens: {action}, {path}, {filename}, {oldPath}, {newPath}, {oldFilename}, {newFilename}, {name}, {owner}, {repo}, {branch}, {userName}, {userEmail}.",
+  })),
+}).meta(meta({ title: "Commit", help: "Commit message templates for content saves." }));
 
 /** One entry in `content`: a collection, a single file, or a group nesting entries under `items` (or `content`). */
 export const contentNodeSchema: z.ZodType<OrsoContentNode> = z.lazy(() => z.looseObject({
@@ -205,6 +251,7 @@ export const contentNodeSchema: z.ZodType<OrsoContentNode> = z.lazy(() => z.loos
   fields: z.array(fieldSchema).optional().meta(meta({ help: "Fields editors fill in.", description: "Editor field schema for entries in this node. A field named body with type rich-text (or string) is the markdown/mdx body and is kept out of frontmatter." })),
   view: viewSchema.optional().meta(meta({ title: "Entry list", description: "Columns, sorting and search of the entry list." })),
   i18n: contentI18nSchema.optional().meta(meta({ title: "Translations", help: "One file per language.", description: "Translate this collection. true uses the root i18n with translations named like about.fr.md. An object sets how translations are stored; locales and default override the root's." })),
+  commit: commitSettingsSchema.optional().meta(meta({ title: "Commit", help: "Override repository commit templates for this collection or file.", description: "Per-node override of settings.commit: templates and allowCustomMessage. identity is accepted and ignored." })),
   items: z.array(contentNodeSchema).optional().meta(meta({ help: "Entries under this group's heading.", description: "Entries nested under a group (type group): collections, files or other groups. Pages CMS calls this list items; orso also reads content." })),
   content: z.array(contentNodeSchema).optional().meta(meta({ title: "Items (as content)", help: "Same as items; use one of the two.", description: "orso's older name for a group's items. A group lists its entries under items or content, not both." })),
 }).superRefine((n, ctx) => {
@@ -256,7 +303,14 @@ export const orsoSchema = z.looseObject({
       extensions: z.array(z.string().min(1)).optional(),
       rename: z.union([z.boolean(), z.enum(["safe", "random"])]).optional(),
     })).min(1).meta(meta({ title: "Named libraries" })),
-  ]).optional().meta(meta({ title: "Media libraries", help: "Where uploaded files are saved.", description: "Where uploaded files go. A string or { input, output } is one library. A list of named libraries lets a file or image field pick one with options.media (or false to hide browse/upload). When omitted, uploads go beside the entry." })),
+  ]).optional().meta(meta({ title: "Media libraries", help: "Where uploaded files are saved.", description: "Where uploaded files go. A string or { input, output } is one library named default. A list of named libraries lets fields pick one with options.media. input is relative to the repository root; entries store output + \"/\" + the file name. When omitted, uploads go to src/assets/<collection>/<entry>/." })),
+  settings: z.looseObject({
+    content: z.looseObject({
+      merge: z.boolean().optional().meta(meta({ help: "Same as contentMerge.", description: "Keep keys the schema does not define when saving (Pages CMS spelling of contentMerge)." })),
+    }).optional(),
+    commit: commitSettingsSchema.optional(),
+  }).optional().meta(meta({ title: "Settings", help: "Pages CMS settings.commit and settings.content.merge.", description: "Pages CMS-compatible repository settings. orso reads settings.commit and settings.content.merge." })),
+  commit: commitSettingsSchema.optional().meta(meta({ title: "Commit", help: "Same as settings.commit.", description: "Same as settings.commit." })),
 });
 
 type Issue = { path: (string | number)[]; message: string };

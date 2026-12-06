@@ -807,6 +807,8 @@ export interface ContentCollection {
   format?: string;
   /** Translations stored as separate files: the languages, and which one is the default. */
   i18n?: ContentI18n;
+  /** When true, Save shows a commit message box (`settings.commit.allowCustomMessage`). */
+  allowCustomMessage?: boolean;
   /** Hidden on purpose by the site (`orso({ hide })`): left out of the app without a warning. */
   hidden?: boolean;
   reason: string | null;
@@ -848,9 +850,16 @@ export interface FieldDescriptor {
   variants?: FieldDescriptor[];
   collection?: string;
   reason?: string;
+  /** One value per language when the collection uses `i18n.scheme: fields`. */
+  localized?: boolean;
 }
 /** A collection's languages (`i18n` in `orso.yml`). */
-export interface ContentI18n { default: string; locales: string[] }
+export interface ContentI18n {
+  default: string;
+  locales: string[];
+  /** `files`: one file per language. `fields`: language keys inside one file. */
+  scheme?: "files" | "fields";
+}
 /** One language of an entry, and whether its file exists yet. */
 export interface ContentTranslation { locale: string; exists: boolean }
 export interface ContentEntryUpdate {
@@ -858,10 +867,16 @@ export interface ContentEntryUpdate {
   /** The language being saved; omitted for the default. */
   locale?: string;
   fields: Record<string, unknown>; items?: unknown[]; body?: string; unset?: string[];
+  /** Custom commit message when the collection allows it. */
+  message?: string;
 }
 export interface ContentEntryCreate {
   project: string; collection: string; slug: string; branch: string;
+  /** The collection folder to create in (`a/b`); omitted is the collection's root. */
+  folder?: string;
   fields: Record<string, unknown>; items?: unknown[]; body?: string;
+  /** Custom commit message when the collection allows it. */
+  message?: string;
 }
 export interface ContentEntryRename {
   project: string; collection: string; id: string; slug: string; branch: string; hash: string;
@@ -915,7 +930,17 @@ export interface ContentView {
   sort?: string[];
   search?: string[];
   default?: ContentViewDefault;
+  /** `tree` lists the collection as folders; `list` (the default) is flat. */
+  layout?: "list" | "tree";
+  /** Tree layout: the file that stands for its folder (`index.md`), or `{ filename, hideDirs }`. */
+  node?: string | ContentViewNode;
+  /** Tree layout: folders before entries. */
+  foldersFirst?: boolean;
 }
+
+/** Which folders a tree leaves out: those with a node file, those without, or all of them. */
+export type HideDirs = "nodes" | "others" | "all";
+export interface ContentViewNode { filename: string; hideDirs?: HideDirs }
 
 /** One node in `orso.json` `content` (group | collection | file). */
 export interface ContentNode {

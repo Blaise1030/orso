@@ -24,8 +24,15 @@ pub use super::lifecycle::{
 };
 
 pub enum SaveTarget {
-    Create { slug: String },
-    Update { id: String, hash: String },
+    /// `folder` is the collection folder New entry was used from (`a/b`); none is the root.
+    Create {
+        slug: String,
+        folder: Option<String>,
+    },
+    Update {
+        id: String,
+        hash: String,
+    },
 }
 
 pub struct SaveEntry {
@@ -46,6 +53,8 @@ pub struct SaveEntry {
     pub images: Vec<images::Upload>,
     /// In a translated collection, the language's file to update (default when `None`).
     pub locale: Option<String>,
+    /// Optional custom commit message when `allowCustomMessage` is on.
+    pub message: Option<String>,
 }
 
 /// A saved entry and, for each attached image, where it was placed.
@@ -121,13 +130,46 @@ pub(super) fn validate_id(id: &str) -> Result<(), ApiError> {
     Ok(())
 }
 
+/// A folder inside the collection to create in: plain names, no dot-files, `..` or backslashes.
+fn create_folder(c: &catalog::ContentCollection, folder: Option<&str>) -> Result<String, ApiError> {
+    let Some(folder) = folder.filter(|f| !f.is_empty()) else {
+        return Ok(String::new());
+    };
+    // A folder already in the collection may have capitals, spaces or accents. Refused: empty
+    // names, dot-folders (`..`, `.git`), a trailing dot, path and wildcard characters, and `~`
+    // (Windows short names such as GIT~1).
+    let plain = folder.len() <= 200
+        && folder.split('/').all(|part| {
+            !part.is_empty()
+                && !part.starts_with('.')
+                && !part.ends_with('.')
+                && !part.contains(['\\', '\0', ':', '*', '?', '"', '<', '>', '|', '~'])
+                && !part.chars().any(char::is_control)
+        });
+    if !plain {
+        return Err(invalid_slug("invalid folder"));
+    }
+    if !c.subfolders {
+        return Err(invalid_slug(
+            "This collection has no folders; turn on subfolders",
+        ));
+    }
+    Ok(folder.to_string())
+}
+
 fn entry_id_for_create(
     c: &catalog::ContentCollection,
     slug: &str,
+    folder: Option<&str>,
     fields: &Map<String, Value>,
 ) -> Result<String, ApiError> {
+    let mut folder = create_folder(c, folder)?;
     if let Some(filename) = c.filename.as_ref() {
         let spec = super::shape::filename_spec(filename).map_err(ApiError::badreq)?;
+        // A leading `/` names the entry from the collection's root, whichever folder it came from.
+        if spec.template.starts_with('/') {
+            folder.clear();
+        }
         if spec.field == super::shape::FilenameVisibility::Hidden {
             let primary = c
                 .view
@@ -135,11 +177,13 @@ fn entry_id_for_create(
                 .and_then(|v| v.get("primary"))
                 .and_then(Value::as_str);
             let ext = super::shape::pattern_extension(c.loader["pattern"].as_str().unwrap_or(""));
+            // Only the slug's last name stands in for {primary}, should a caller send the folder too.
+            let fallback = slug.rsplit('/').next().unwrap_or(slug);
             let id = super::shape::filename_id(
                 &spec.template,
                 &ext,
                 primary,
-                slug,
+                fallback,
                 fields,
                 std::time::SystemTime::now(),
             );
@@ -154,7 +198,7 @@ fn entry_id_for_create(
                     "The filename template did not produce a usable name",
                 ));
             }
-            return Ok(id);
+            return Ok(in_folder(&folder, &id));
         }
     }
     if c.subfolders {
@@ -163,10 +207,18 @@ fn entry_id_for_create(
                 "Slugs use lowercase letters, digits, and single hyphens",
             ));
         }
-        return Ok(slug.to_string());
+        return Ok(in_folder(&folder, slug));
     }
     validate_slug(slug)?;
     Ok(slug.to_string())
+}
+
+fn in_folder(folder: &str, name: &str) -> String {
+    if folder.is_empty() {
+        name.to_string()
+    } else {
+        format!("{folder}/{name}")
+    }
 }
 
 /// Project-relative path of `id` under the collection's declared loader.
@@ -349,6 +401,19 @@ fn save_local(
                     .into_iter()
                     .map(|issue| super::validate::prefix_path(issue, index)),
             );
+            if let Some(i18n) = c.i18n.as_ref() {
+                if i18n.scheme == super::i18n::I18nScheme::Fields {
+                    issues.extend(
+                        super::shape::localized_required_issues(
+                            &c.fields,
+                            &Value::Object(map.clone()),
+                            &i18n.locales,
+                        )
+                        .into_iter()
+                        .map(|issue| super::validate::prefix_path(issue, index)),
+                    );
+                }
+            }
         }
         super::validate::refuse(issues)?;
         let source = render_value(c, &Value::Array(items), body.as_deref().unwrap_or(""))?;
@@ -372,7 +437,7 @@ fn save_local(
             super::shape::retain_schema(&c.fields, &mut value);
             merged = value.as_object().cloned().unwrap_or_default();
         }
-        super::validate::validate_fields(&c.fields, &merged)?;
+        validate_merged(c, &merged)?;
         let source = render_value(c, &Value::Object(merged), body.as_deref().unwrap_or(""))?;
         return Ok((None, 0o644, source));
     }
@@ -403,7 +468,7 @@ fn save_local(
         super::shape::retain_schema(&c.fields, &mut value);
         merged = value.as_object().cloned().unwrap_or_default();
     }
-    super::validate::validate_fields(&c.fields, &merged)?;
+    validate_merged(c, &merged)?;
     let next_body = if super::shape::document_kind(&c.kind) {
         ""
     } else {
@@ -416,7 +481,25 @@ fn save_local(
     Ok((Some(old), mode, source))
 }
 
-fn render_value(
+/// Schema checks, plus every language of a required localized field when `scheme: fields`.
+fn validate_merged(
+    c: &catalog::ContentCollection,
+    merged: &Map<String, Value>,
+) -> Result<(), ApiError> {
+    let mut issues = super::validate::field_issues(&c.fields, merged);
+    if let Some(i18n) = c.i18n.as_ref() {
+        if i18n.scheme == super::i18n::I18nScheme::Fields {
+            issues.extend(super::shape::localized_required_issues(
+                &c.fields,
+                &Value::Object(merged.clone()),
+                &i18n.locales,
+            ));
+        }
+    }
+    super::validate::refuse(issues)
+}
+
+pub(super) fn render_value(
     c: &catalog::ContentCollection,
     fields: &Value,
     body: &str,
@@ -427,6 +510,40 @@ fn render_value(
         .map(|(open, close)| (open.as_str(), close.as_str()));
     super::shape::render_document(&c.kind, c.format.as_deref(), delimiters, fields, body)
         .map_err(ApiError::badreq)
+}
+
+/// Merge field/body patches into `source` for `from_settings` collections (no `/__orso`).
+/// Empty fields and no body keep the original bytes so formatting is preserved.
+pub(super) fn patch_local(
+    c: &catalog::ContentCollection,
+    source: &str,
+    fields: &Map<String, Value>,
+    body: Option<&str>,
+) -> Result<String, ApiError> {
+    if fields.is_empty() && body.is_none() {
+        return Ok(source.to_string());
+    }
+    let parsed = c.parse_source(
+        c.name.clone(),
+        String::new(),
+        String::new(),
+        source.to_string(),
+        String::new(),
+    );
+    let mut merged = match &parsed.fields {
+        Value::Object(map) => map.clone(),
+        _ => Map::new(),
+    };
+    for (k, v) in fields {
+        merged.insert(k.clone(), v.clone());
+    }
+    validate_merged(c, &merged)?;
+    let next_body = if super::shape::document_kind(&c.kind) {
+        ""
+    } else {
+        body.unwrap_or(parsed.body.as_str())
+    };
+    render_value(c, &Value::Object(merged), next_body)
 }
 
 /// Initial source for a new entry; the endpoint validates exactly these bytes.
@@ -528,7 +645,7 @@ pub async fn save_entry(state: &AppState, request: SaveEntry) -> Result<SavedEnt
     }
 
     let (id, created) = match &request.target {
-        SaveTarget::Create { slug } => {
+        SaveTarget::Create { slug, folder } => {
             if c.singleton.is_some() {
                 return Err(protected(format!("{} is update-only", c.name)));
             }
@@ -538,7 +655,12 @@ pub async fn save_entry(state: &AppState, request: SaveEntry) -> Result<SavedEnt
                     c.name
                 )));
             }
-            let id = entry_id_for_create(&c, slug, &request.fields)?;
+            // A list file has no top-level fields; its first item names it.
+            let naming = match request.items.as_ref().and_then(|items| items.first()) {
+                Some(Value::Object(first)) => first,
+                _ => &request.fields,
+            };
+            let id = entry_id_for_create(&c, slug, folder.as_deref(), naming)?;
             (id, true)
         }
         SaveTarget::Update { id, .. } => {
@@ -720,6 +842,7 @@ pub async fn save_entry(state: &AppState, request: SaveEntry) -> Result<SavedEnt
         Err(e) => return Err(journal.fail(e)),
     };
 
+    let action = if created { "create" } else { "update" };
     let summary = format!(
         "{} {}/{id}",
         if created { "Create" } else { "Update" },
@@ -727,7 +850,22 @@ pub async fn save_entry(state: &AppState, request: SaveEntry) -> Result<SavedEnt
     );
     let mut paths = vec![PathBuf::from(&rel)];
     paths.extend(assets.iter().map(PathBuf::from));
-    let checkpoint = match git::checkpoint_paths(&root, &summary, &paths).await {
+    let tokens = super::commit_message::CommitTokens::for_path(action, &c.name, &rel);
+    let checkpoint = match super::commit_message::commit_content(
+        state,
+        &root,
+        super::commit_message::ContentCommit {
+            project: &request.project,
+            collection: &c.name,
+            branch: &branch,
+            fallback: &summary,
+            tokens,
+            custom: request.message.as_deref(),
+            paths: &paths,
+        },
+    )
+    .await
+    {
         Ok(cp) => cp,
         Err(e) => return Err(journal.fail(e)),
     };
@@ -846,6 +984,12 @@ pub async fn create_translation(
         .i18n
         .clone()
         .ok_or_else(|| ApiError::badreq(format!("{} is not translated", c.name)))?;
+    if i18n.scheme == super::i18n::I18nScheme::Fields {
+        return Err(ApiError::badreq(format!(
+            "{} stores every language in one file; switch language to edit a translation",
+            c.name
+        )));
+    }
     if request.locale == i18n.default {
         return Err(ApiError::badreq(format!(
             "{} is the default language; it is not a translation",

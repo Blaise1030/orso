@@ -5,7 +5,7 @@ import { ApiError } from "@/core/api";
 import type { ContentCollection, ContentEntry, ContentEntrySummary, ContentImpact, ContentNavNode, ContentVersion, FieldDescriptor, MediaConfig } from "@/core/types";
 import { errorMessage } from "@orso/utils";
 import { diffDraft, cloneValue, sameValue } from "./draft";
-import { startingFields } from "./create";
+import { localizeStartingFields, startingFields } from "./create";
 import { filenameId, filenameSpec, patternExtension, primaryKey } from "./filename";
 import { fieldErrors as draftFieldErrors } from "./validate";
 import type { PendingImage } from "./ImageDialog.vue";
@@ -16,7 +16,13 @@ const INVALID_DRAFT = "Some fields need fixing before this can be saved";
 
 export interface ContentConflict { reason: "branch_changed" | "stale_content"; message: string; branch?: string }
 /** A new entry being named in the Create dialog. */
-export interface ContentCreation { collection: string; title: string; slug: string; busy: boolean; error: string | null }
+export interface ContentCreation {
+  collection: string; title: string; slug: string; busy: boolean; error: string | null;
+  /** The collection folder New entry was used from (`a/b`); "" is the collection's root. */
+  folder: string;
+  /** The untitled name (`untitled-2`) a template falls back to when the primary field is empty. */
+  base: string;
+}
 /** A delete awaiting confirmation; `impact` is the daemon's dry run. */
 export interface ContentLifecycle {
   collection: string; id: string;
@@ -50,6 +56,8 @@ export const useContentStore = defineStore("content", () => {
   const draftItems = ref<unknown[] | null>(null);
   const draftBody = ref("");
   const saving = ref(false);
+  /** Optional commit subject when the open collection has `allowCustomMessage`. */
+  const commitMessage = ref("");
   const saveError = ref<string | null>(null);
   const fieldErrors = ref<Record<string, string>>({});
   const conflict = ref<ContentConflict | null>(null);
@@ -75,7 +83,10 @@ export const useContentStore = defineStore("content", () => {
   let resumeAction: "save" | "rename" | "lifecycle" | "create" | "translate" = "save";
   /** The slug of a rename refused on main, kept so Create Change can retry it. */
   let renameSlug: string | null = null;
-  const openCollection = computed(() => collections.value.find(x => x.name === entry.value?.collection));
+  const openCollection = computed(() => collections.value.find(x => x.name === entry.value?.collection)
+    ?? collections.value.find(x => x.name === selectedCollection.value));
+  /** Show the commit message box when the open collection allows a custom message. */
+  const allowCustomMessage = computed(() => !!openCollection.value?.allowCustomMessage);
   /** The open entry's schema. A collection that is read only for now (preview not running) keeps it, so its draft stays a draft. */
   const descriptor = computed<FieldDescriptor | null>(() => {
     const c = openCollection.value;
@@ -136,15 +147,31 @@ export const useContentStore = defineStore("content", () => {
     targetBranch = null;
     // A freshly read entry belongs to the current branch.
     switchedTo = null;
-    entry.value = next; draftSource.value = next.source;
-    if (Array.isArray(next.fields)) {
-      draftItems.value = cloneValue(next.fields);
+    // Fields-scheme: keep the language the author was editing across save/reload/refresh/rename.
+    const prev = entry.value;
+    const kept = prev ? keepFieldsEditingLocale(prev, next) : next;
+    draftSource.value = kept.source;
+    const c = collections.value.find(x => x.name === kept.collection);
+    if (Array.isArray(kept.fields)) {
+      const items = cloneValue(kept.fields) as unknown[];
+      draftItems.value = c?.fields && c.i18n?.scheme === "fields"
+        ? items.map(item => (item && typeof item === "object" && !Array.isArray(item)
+          ? localizeStartingFields(c.fields!, item as Record<string, unknown>, c.i18n!.default)
+          : item))
+        : items;
       draftFields.value = {};
+      // Keep entry.fields in sync with promoted maps so opening a legacy scalar is not "dirty".
+      entry.value = { ...kept, fields: cloneValue(draftItems.value) as unknown as Record<string, unknown> };
     } else {
       draftItems.value = null;
-      draftFields.value = cloneValue(next.fields ?? {});
+      const fields = cloneValue(kept.fields ?? {}) as Record<string, unknown>;
+      draftFields.value = c?.fields && c.i18n?.scheme === "fields"
+        ? localizeStartingFields(c.fields, fields, c.i18n.default)
+        : fields;
+      entry.value = { ...kept, fields: cloneValue(draftFields.value) };
     }
-    draftBody.value = next.body ?? "";
+    draftBody.value = kept.body ?? "";
+    commitMessage.value = "";
     changedOnDisk.value = false; clearSaveState();
   }
   const changedOnDisk = ref(false);
@@ -211,7 +238,7 @@ export const useContentStore = defineStore("content", () => {
     targetBranch = null;
     referenceEntries.value = {};
     projectId.value = id; selectedCollection.value = null; entry.value = null; lifecycle.value = null; entries.value = []; collections.value = []; nav.value = [];
-    draftSource.value = ""; draftFields.value = {}; draftItems.value = null; draftBody.value = ""; changedOnDisk.value = false; clearSaveState();
+    draftSource.value = ""; draftFields.value = {}; draftItems.value = null; draftBody.value = ""; commitMessage.value = ""; changedOnDisk.value = false; clearSaveState();
     await refresh();
   }
   /** Entry ids per target collection for reference pickers, reloaded in place by each refresh. */
@@ -295,7 +322,7 @@ export const useContentStore = defineStore("content", () => {
   /** Leave the detail view empty (no entry, no draft). */
   function closeEntry() {
     releaseImages(); targetBranch = null;
-    entry.value = null; lifecycle.value = null; draftSource.value = ""; draftFields.value = {}; draftItems.value = null; draftBody.value = ""; changedOnDisk.value = false; clearSaveState();
+    entry.value = null; lifecycle.value = null; draftSource.value = ""; draftFields.value = {}; draftItems.value = null; draftBody.value = ""; commitMessage.value = ""; changedOnDisk.value = false; clearSaveState();
   }
   /** After the project switched to `branch` (change created or switched): reload Content from it. */
   async function refreshForBranch(branch: string) {
@@ -307,7 +334,7 @@ export const useContentStore = defineStore("content", () => {
     if (!canLeave()) return;
     const version = ++selectionRequest; selectionPending = true;
     releaseImages();
-    creation.value = null; selectedCollection.value = name; targetBranch = null; entry.value = null; lifecycle.value = null; draftSource.value = ""; draftFields.value = {}; draftItems.value = null; draftBody.value = ""; entries.value = []; changedOnDisk.value = false; error.value = null; clearSaveState();
+    creation.value = null; selectedCollection.value = name; targetBranch = null; entry.value = null; lifecycle.value = null; draftSource.value = ""; draftFields.value = {}; draftItems.value = null; draftBody.value = ""; commitMessage.value = ""; entries.value = []; changedOnDisk.value = false; error.value = null; clearSaveState();
     try { const next = await daemon.api.listContentEntries(projectId.value, name); if (version === selectionRequest) entries.value = next; }
     catch(e) { if (version === selectionRequest) error.value = errorMessage(e); }
     finally { if (version === selectionRequest) selectionPending = false; }
@@ -344,27 +371,32 @@ export const useContentStore = defineStore("content", () => {
     if ((branch ?? boundBranch(e)) !== "main") checkDraft();
     saving.value = true; resumeAction = "save";
     try {
+      const message = allowCustomMessage.value ? commitMessage.value.trim() : "";
       const update = {
         project: saved.id, collection: e.collection, id: e.id, branch: branch ?? boundBranch(e), hash: e.hash,
         ...(translated(e) ? { locale: e.locale } : {}),
         fields: images.length ? JSON.parse(tokens(JSON.stringify(change.fields))) as Record<string, unknown> : change.fields,
         ...(change.items ? { items: JSON.parse(tokens(JSON.stringify(change.items))) as unknown[] } : {}),
         ...(change.body !== undefined ? { body: tokens(change.body) } : {}), ...(change.unset.length ? { unset: change.unset } : {}),
+        ...(message ? { message } : {}),
       };
       const uploads = images.map(({ clientId, alt, filename, file }) => ({ clientId, alt, filename, file }));
       const { images: placed, ...next } = await (uploads.length ? daemon.api.updateContentEntry(update, uploads) : daemon.api.updateContentEntry(update));
       if (projectId.value === saved.id && entry.value?.id === saved.entryId) {
+        // `scheme: fields` keeps the editing language on the client; the server always returns the default.
+        const kept = keepFieldsEditingLocale(e, next);
         // Edits typed while the request was in flight stay in the draft, rebased on the saved entry;
         // the uploaded images' previews in it become their saved links.
-        if (JSON.stringify(draftFields.value) === submitted.fields && draftBody.value === submitted.body && JSON.stringify(draftItems.value) === submitted.items) loadEntry(next);
+        if (JSON.stringify(draftFields.value) === submitted.fields && draftBody.value === submitted.body && JSON.stringify(draftItems.value) === submitted.items) loadEntry(kept);
         else {
           const links = (text: string) => images.reduce((t, i) => placed?.[i.clientId] ? t.split(i.previewUrl).join(placed[i.clientId]!.link) : t, text);
           draftBody.value = links(draftBody.value);
           draftFields.value = JSON.parse(links(JSON.stringify(draftFields.value))) as Record<string, unknown>;
           if (draftItems.value) draftItems.value = JSON.parse(links(JSON.stringify(draftItems.value))) as unknown[];
           releaseImages(images);
-          entry.value = next; targetBranch = null; draftSource.value = next.source; changedOnDisk.value = false; clearSaveState();
+          entry.value = kept; targetBranch = null; draftSource.value = kept.source; changedOnDisk.value = false; clearSaveState();
         }
+        commitMessage.value = "";
       }
       return next;
     } catch (err) {
@@ -457,33 +489,45 @@ export const useContentStore = defineStore("content", () => {
    * required fields are marked by the descriptor, and Save creates the file. A taken slug walks
    * `untitled-2`, `untitled-3`, ….
    */
-  function namedSlug(c: ContentCollection, fields: Record<string, unknown>, fallback: string): string {
+  function namedSlug(c: ContentCollection, fields: Record<string, unknown>, fallback: string, folder = ""): string {
     const spec = filenameSpec(c.filename);
+    // A typed name is one name inside the folder; the daemon puts it there.
     if (!spec) return fallback;
-    return filenameId(spec.template, patternExtension(c.loader.pattern), primaryKey(c.view), fallback, fields) || fallback;
+    const where = spec.field === "hidden" ? folder : "";
+    return filenameId(spec.template, patternExtension(c.loader.pattern), primaryKey(c.view), fallback, fields, undefined, where) || fallback;
   }
-  function startCreate(collection: string) {
+  function startCreate(collection: string, folder = "") {
     if (!canLeave()) return;
     const c = collections.value.find(x => x.name === collection);
     if (!c?.fields || !c.editable) return;
     if (c.operations?.create === false) return;
-    const fallback = untitledSlug(entries.value.map(e => e.id));
+    // Names already taken where the entry will go: the folder New entry was used from, or the
+    // collection's root for a template that starts with `/`.
+    const spec = filenameSpec(c.filename);
+    const prefix = folder && !spec?.template.startsWith("/") ? `${folder}/` : "";
+    const fallback = untitledSlug(entries.value.map(e => e.id).filter(id => id.startsWith(prefix)).map(id => id.slice(prefix.length)).filter(name => !name.includes("/")));
     const start = startingFields(c.fields, "Untitled", undefined, fallback);
     if ("reason" in start) return;
-    const slug = namedSlug(c, start.fields, fallback);
+    const locale = c.i18n?.default;
+    const fields = locale ? localizeStartingFields(c.fields, start.fields, locale) : start.fields;
+    const slug = namedSlug(c, fields, fallback, folder);
     releaseImages();
     clearSaveState();
-    creation.value = { collection, title: "Untitled", slug, busy: false, error: null };
+    creation.value = { collection, title: "Untitled", slug, busy: false, error: null, folder, base: fallback };
     draftSource.value = "";
     const listing = !!c.list || c.kind === "datagrid";
-    draftItems.value = listing ? [cloneValue(start.fields)] : null;
-    draftFields.value = listing ? {} : cloneValue(start.fields);
+    draftItems.value = listing ? [cloneValue(fields)] : null;
+    draftFields.value = listing ? {} : cloneValue(fields);
     draftBody.value = "";
     entry.value = {
       collection, id: slug, path: "", kind: c.kind, source: "",
       // A listing entry holds its rows where an entry holds fields.
-      fields: listing ? (cloneValue(draftItems.value) as unknown as Record<string, unknown>) : cloneValue(start.fields),
+      fields: listing ? (cloneValue(draftItems.value) as unknown as Record<string, unknown>) : cloneValue(fields),
       body: "", branch: "", hash: "",
+      ...(c.i18n ? {
+        locale: c.i18n.default,
+        translations: c.i18n.locales.map(l => ({ locale: l, exists: true })),
+      } : {}),
     };
     changedOnDisk.value = false;
   }
@@ -501,6 +545,7 @@ export const useContentStore = defineStore("content", () => {
     creation.value = null;
     entry.value = null;
     draftSource.value = ""; draftFields.value = {}; draftItems.value = null; draftBody.value = "";
+    commitMessage.value = "";
     clearSaveState();
   }
   /**
@@ -517,23 +562,26 @@ export const useContentStore = defineStore("content", () => {
     c.busy = true;
     try {
       const spec = filenameSpec(collection.filename);
-      const nameFields = draftItems.value?.[0] && typeof draftItems.value[0] === "object" && !Array.isArray(draftItems.value[0])
-        ? draftItems.value[0] as Record<string, unknown>
-        : draftFields.value;
-      const slug = spec?.field === "hidden" ? namedSlug(collection, nameFields, c.slug.trim()) : c.slug.trim();
+      // A hidden name is made by the daemon from the template; the slug is only its fallback.
+      const slug = spec?.field === "hidden" ? c.base : c.slug.trim();
       const listing = !!draftItems.value;
       const structured = collection.kind === "json" || collection.kind === "toml" || collection.kind === "datagrid";
+      const message = allowCustomMessage.value ? commitMessage.value.trim() : "";
       const saved = await daemon.api.createContentEntry({
         project: id, collection: c.collection, slug, branch,
+        ...(c.folder ? { folder: c.folder } : {}),
         fields: listing ? {} : cloneValue(draftFields.value),
         ...(listing ? { items: cloneValue(draftItems.value) ?? [] } : {}),
         ...(!structured ? { body: draftBody.value } : {}),
+        ...(message ? { message } : {}),
       });
       resumeAction = "save";
+      commitMessage.value = "";
       if (projectId.value !== id) return saved;
       creation.value = null;
       ++selectionRequest; selectionPending = false;
-      selectedCollection.value = saved.collection; lifecycle.value = null; loadEntry(saved);
+      selectedCollection.value = saved.collection; lifecycle.value = null;
+      loadEntry(entry.value ? keepFieldsEditingLocale(entry.value, saved) : saved);
       try { entries.value = await daemon.api.listContentEntries(id, saved.collection); } catch { /* the next refresh lists it */ }
       return saved;
     } catch (err) {
@@ -560,16 +608,31 @@ export const useContentStore = defineStore("content", () => {
   /** Whether `e` is a translation (not the default-language file) of a translated entry. */
   function translated(e: ContentEntry): boolean {
     const i18n = collections.value.find(c => c.name === e.collection)?.i18n;
-    return !!e.locale && !!i18n && e.locale !== i18n.default;
+    // Field-scheme languages share one file; the locale query is unused.
+    if (!e.locale || !i18n || i18n.scheme === "fields") return false;
+    return e.locale !== i18n.default;
+  }
+  /** Keep the language the author was editing after a fields-scheme save/rename (server returns default). */
+  function keepFieldsEditingLocale(prev: ContentEntry, next: ContentEntry): ContentEntry {
+    const i18n = collections.value.find(c => c.name === next.collection)?.i18n;
+    if (i18n?.scheme !== "fields" || !prev.locale || prev.collection !== next.collection) return next;
+    return { ...next, locale: prev.locale, translations: next.translations ?? prev.translations };
   }
   /** Read `e` again from disk, in the same language. */
   function readEntry(project: string, e: ContentEntry) {
     return translated(e) ? daemon.api.contentEntry(project, e.collection, e.id, e.locale) : daemon.api.contentEntry(project, e.collection, e.id);
   }
-  /** Open the open entry's file in `locale` (an unsaved draft asks first). */
+  /** Open the open entry's file in `locale` (an unsaved draft asks first). With `scheme: fields`,
+   * every language shares one file and one draft, so only the editing language changes. */
   async function switchLocale(locale: string) {
     const e = entry.value;
-    if (!e || e.locale === locale || !canLeave()) return;
+    if (!e || e.locale === locale) return;
+    const i18n = collections.value.find(c => c.name === e.collection)?.i18n;
+    if (i18n?.scheme === "fields") {
+      entry.value = { ...e, locale };
+      return;
+    }
+    if (!canLeave()) return;
     const version = ++selectionRequest; selectionPending = true; error.value = null;
     try {
       const next = await daemon.api.contentEntry(projectId.value, e.collection, e.id, locale);
@@ -615,7 +678,9 @@ export const useContentStore = defineStore("content", () => {
   function addItem() {
     const d = descriptor.value;
     const start = d ? startingFields(d, "") : { fields: {} as Record<string, unknown> };
-    const item = "fields" in start ? start.fields : {};
+    let item = "fields" in start ? start.fields : {};
+    const c = collections.value.find(x => x.name === selectedCollection.value);
+    if (d && c?.i18n?.scheme === "fields") item = localizeStartingFields(d, item, c.i18n.default);
     draftItems.value = [...(draftItems.value ?? []), item];
   }
   function removeItem(index: number) {
@@ -628,5 +693,5 @@ export const useContentStore = defineStore("content", () => {
       return i === index ? [] : [[[i - 1, ...rest].join("."), m]];
     }));
   }
-  return { discard, suspend, referenceEntries, loadReferenceEntries, pendingImages, addImage, projectId, collections, nav, media, entries, selectedCollection, entry, draftSource, draftFields, draftItems, draftBody, richBody, setBody, restoreVersion, descriptor, readOnlyReason, saving, saveError, fieldErrors, itemErrors, conflict, needsChange, current, dirty, changedOnDisk, error, loading, open, refresh, refreshForBranch, selectCollection, selectEntry, canLeave, saveDraft, renameEntry, resumeSave, compare, reload, lifecycle, startLifecycle, cancelLifecycle, confirmLifecycle, creation, creating, startCreate, setCreateSlug, discardCreate, confirmCreate, setItem, addItem, removeItem, switchLocale, createTranslation };
+  return { discard, suspend, referenceEntries, loadReferenceEntries, pendingImages, addImage, projectId, collections, nav, media, entries, selectedCollection, entry, draftSource, draftFields, draftItems, draftBody, richBody, setBody, restoreVersion, descriptor, readOnlyReason, saving, commitMessage, allowCustomMessage, saveError, fieldErrors, itemErrors, conflict, needsChange, current, dirty, changedOnDisk, error, loading, open, refresh, refreshForBranch, selectCollection, selectEntry, canLeave, saveDraft, renameEntry, resumeSave, compare, reload, lifecycle, startLifecycle, cancelLifecycle, confirmLifecycle, creation, creating, startCreate, setCreateSlug, discardCreate, confirmCreate, setItem, addItem, removeItem, switchLocale, createTranslation };
 });

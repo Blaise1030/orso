@@ -239,3 +239,32 @@ it("keeps section MDX bodies raw-only", async () => {
   expect(w.find('[data-testid="body-raw"]').exists()).toBe(true);
   expect(useContentStore().dirty).toBe(false);
 });
+
+it("sends a custom commit message only when the collection allows it", async () => {
+  const allowed = { ...collection, allowCustomMessage: true };
+  await setup({ listContentCollections: async () => [allowed] });
+  useContentStore().commitMessage = "custom: note";
+  await w.get('[data-testid="field-title"]').setValue("Hello");
+  await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
+  expect(update()).toHaveBeenCalledWith(expect.objectContaining({ message: "custom: note" }));
+});
+
+it("does not send a leftover commit message when allowCustomMessage is off", async () => {
+  await setup();
+  useContentStore().commitMessage = "should not send";
+  await w.get('[data-testid="field-title"]').setValue("Hello");
+  await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
+  expect(update()).toHaveBeenCalledWith({
+    project: "p", collection: "blog", id: "welcome", branch: "content/a", hash: "h1", fields: { title: "Hello" },
+  });
+});
+
+it("clears the commit message when discarding", async () => {
+  const allowed = { ...collection, allowCustomMessage: true };
+  await setup({ listContentCollections: async () => [allowed] });
+  const store = useContentStore();
+  store.commitMessage = "typed subject";
+  await w.get('[data-testid="field-title"]').setValue("Hello");
+  expect(store.discard()).toBe(true);
+  expect(store.commitMessage).toBe("");
+});
