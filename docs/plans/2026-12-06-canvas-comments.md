@@ -22,13 +22,13 @@ S2 leave a comment → S3 reopen it → S4 pins follow elements → S5 resolve �
 | Slice | Criteria |
 |---|---|
 | S1 | F5.1, F5.2, F5.3, F5.4, F5.5 |
-| S2 | F1.1, F1.2, F1.3, F1.4, F1.5, F1.6, F1.7, F2.4 |
+| S2 | F1.1, F1.2, F1.3, F1.4, F1.5, F1.6, F1.7, F1.9, F2.4 |
 | S3 | F2.1, F2.2, F2.3, F2.5, F3.3, F4.4 |
 | S4 | F3.1, F3.2 |
 | S5 | F4.1, F4.2, F4.3 |
 | S6 | F1.8 |
 
-25 criteria, each in exactly one slice. F1.6's "even after a pin is deleted" is proven at store level in S2 (the store has a delete function used by its test) and again in S3's e2e, once the Delete pin menu exists.
+26 criteria, each in exactly one slice. F1.6's "even after a pin is deleted" is proven at store level in S2 (the store has a delete function used by its test) and again in S3's e2e, once the Delete pin menu exists.
 
 ## Slice 1: Reopen the preview on the view you left
 
@@ -62,17 +62,18 @@ S2 leave a comment → S3 reopen it → S4 pins follow elements → S5 resolve �
   - F1.5: Given a comment was submitted, then the chat panel shows the new session and the tool turns off. A session the designer was already in keeps running.
   - F1.6: Numbers go up per project and are never reused, even after a pin is deleted.
   - F1.7: Given creating the session or saving the pin fails, then the composer stays open with the text intact and shows the error. No half-made pin is left.
+  - F1.9: Given a submit failed at any step (starting the chat, sending the note, or saving the pin), when the designer submits again, then it continues from the step that failed: the same chat session is used, and the note is not sent twice.
   - F2.4: Given pins saved by the daemon, then no file in the project's working tree changes: `git status` stays clean.
 - How the pieces fit:
   - **Daemon store:** `{state_dir}/{project}/pins.json`, route `/api/projects/{id}/pins` (`POST` create, `GET` list), the project id checked like the other project routes. Writes take a per-project lock and write a temp file, then rename. An unreadable file is moved aside to `pins.json.bad` and the store starts empty.
-  - **Submit order:** start the chat session and send the first message through the existing chat path, then `POST` the pin with that session id. If the `POST` fails, the composer stays open with the text and the error (F1.7). The chat stays in history: that's harmless, and a retry starts a second chat.
+  - **Submit order:** start the chat session and send the first message through the existing chat path, then `POST` the pin with that session id. If the `POST` fails, the composer stays open with the text and the error (F1.7). The composer remembers the chat session id and which step failed, so a retry resumes from that step: it never starts a second chat or sends the note twice (F1.9).
   - **Keys:** the page is cross-origin, so the bridge forwards `C`, `V` and `Esc` keydowns to the app (a new `key` op), with a flag saying whether focus is in an editable field; the app ignores them when it is, or when its own focus is in an input.
   - **Canvas:** `PreviewCanvas.vue`, `PreviewPanel.vue` and `frameBridge.ts` get the comment mode, the `key` op and the `pins` message; with the tool on, every frame takes the pointer so the first click lands.
   - **Bridge:** comment mode is a second mode of the element picker that also returns the click point; `version` goes to 4.
 - End-to-end test: `e2e/specs/preview/canvas-comments.spec.ts`: open the canvas → press `C` → click a heading on the Desktop frame → composer shows `h1…` → type "make this bigger" → submit → pin `1` is on the frame, the chat panel shows a new session whose first message contains the note and the selector → the tool is off → press `C`, click a Tablet frame you hadn't clicked, `Esc` → no second pin. A second test intercepts the pins request to fail (Playwright route interception) → submit → composer keeps the text and shows the error, no pin.
 - Unit tests: one per criterion, by id.
   - Rust: unit tests for the store in `src/preview/pins.rs` (numbering, never reused after its delete function, 20 concurrent creates give 20 distinct numbers, a corrupt file is moved aside, a failed write leaves the old file intact); integration in `tests/preview/pins.rs` (a new `[[test]]` in `Cargo.toml`) for the routes (F1.4, F1.6, F1.7) and a clean `git status` after a create (F2.4).
-  - vitest in `web/src/modules/preview/`: shortcuts and typing guard (F1.1), composer open/close (F1.2, F1.3), first-message text (F1.4), chat switch with a running session left running (F1.5), failed submit keeps the text (F1.7).
+  - vitest in `web/src/modules/preview/`: shortcuts and typing guard (F1.1), composer open/close (F1.2, F1.3), first-message text (F1.4), chat switch with a running session left running (F1.5), failed submit keeps the text (F1.7), and a retry after each failing step (create, send, save pin) reuses the session and sends the note once (F1.9).
   - Bridge tests in `packages/astro/test/`: comment-mode click returns element and click point and swallows links and buttons, including a first click on an unfocused frame (F1.2); `key` forwarding with the editable-focus flag (F1.1); a review (area) pin still draws and posts `pin`.
 - Touches:
   - `src/preview/pins.rs` (new), `src/preview/http.rs`, `src/preview/mod.rs`, `src/preview/AGENTS.md` (file list), `tests/preview/pins.rs`, `Cargo.toml`

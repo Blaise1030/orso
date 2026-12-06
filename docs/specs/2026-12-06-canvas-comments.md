@@ -60,6 +60,7 @@ Acceptance criteria:
 - F1.5: Given a comment was submitted, then the chat panel shows the new session and the tool turns off. A session the designer was already in keeps running.
 - F1.6: Numbers go up per project and are never reused, even after a pin is deleted.
 - F1.7: Given creating the session or saving the pin fails, then the composer stays open with the text intact and shows the error. No half-made pin is left.
+- F1.9: Given a submit failed at any step (starting the chat, sending the note, or saving the pin), when the designer submits again, then it continues from the step that failed: the same chat session is used, and the note is not sent twice.
 - F1.8: Given a frame's page is not running (build error or no dev server), then the tool is disabled for that frame with a reason. Given the page's bridge is too old to support comments, then the tool is disabled with "Update the Orso Astro integration". Neither is silent.
 
 ### F2: Reopen a comment's session
