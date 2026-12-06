@@ -74,3 +74,11 @@ it("picks only images, and leaves uploading to the dialog's own Upload new", asy
   expect($('[data-testid="media-upload"]')).toBeNull();
   expect($('[data-testid="media-delete"]')).toBeNull();
 });
+
+it("keeps Show more in reach when a page of the picker holds no images", async () => {
+  api.listMedia.mockResolvedValue({ ...listing([file("a.pdf"), file("b.pdf")]), total: 3 });
+  w = mount(MediaLibrary, { props: { projectId: "p", mode: "pick" }, attachTo: document.body });
+  await flushPromises();
+  expect($('[data-testid="media-empty"]')).toBeNull();
+  expect($('[data-testid="media-more"]')).not.toBeNull();
+});

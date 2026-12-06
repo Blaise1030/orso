@@ -32,7 +32,7 @@ function thumbnail(file: MediaFile): string | null {
 /** What the grid shows: every file to manage, only images to pick. */
 const shown = computed(() => props.mode === "pick" ? media.files.filter(f => IMAGE.test(f.name)) : media.files);
 const parent = computed(() => media.path.split("/").slice(0, -1).join("/"));
-const empty = computed(() => !media.loading && !media.error && !shown.value.length && !media.folders.length);
+const empty = computed(() => !media.loading && !media.error && !shown.value.length && !media.folders.length && !media.hasMore);
 
 onMounted(() => void media.open(props.projectId));
 watch(() => props.projectId, id => void media.open(id));

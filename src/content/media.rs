@@ -355,7 +355,7 @@ pub async fn delete(
     let status = git::run_env(
         &root,
         &["status", "--porcelain", "--ignored", "--", &file_rel],
-        &[],
+        &[("GIT_LITERAL_PATHSPECS".into(), "1".into())],
     )
     .await?;
     if !status.trim().is_empty() {
@@ -376,6 +376,12 @@ pub async fn delete(
         std::process::id(),
         COUNTER.fetch_add(1, Ordering::Relaxed)
     ));
+    // Resolve again under the lock: the folders on the way could have changed while git ran.
+    if m::resolve(&root, &file_rel)? != target {
+        return Err(m::unsafe_path(
+            "the media folder changed during the delete; try again",
+        ));
+    }
     std::fs::rename(&target, &aside)?;
     let journal = Journal(vec![Undo::Move {
         from: aside.clone(),

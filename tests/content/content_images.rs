@@ -1327,6 +1327,21 @@ async fn media_delete_refuses_files_history_could_not_restore() {
 }
 
 #[tokio::test]
+async fn media_delete_reads_a_file_name_literally_not_as_a_pattern() {
+    let e = env().await;
+    let library = uploads_library(&e);
+    std::fs::write(library.join("[ab].png"), PNG).unwrap();
+    std::fs::write(library.join("a.png"), PNG).unwrap();
+    commit_library(&e);
+    // A sibling the name would match as a glob has edits; the named file itself has none.
+    std::fs::write(library.join("a.png"), b"edited").unwrap();
+    let (s, v) = delete_media(&e, json!({"branch": branch(&e), "path": "[ab].png"})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(!library.join("[ab].png").exists());
+    assert_eq!(std::fs::read(library.join("a.png")).unwrap(), b"edited");
+}
+
+#[tokio::test]
 async fn media_delete_puts_the_file_back_when_the_commit_fails() {
     let e = env().await;
     let library = uploads_library(&e);
@@ -1339,6 +1354,14 @@ async fn media_delete_puts_the_file_back_when_the_commit_fails() {
     let (s, v) = delete_media(&e, json!({"branch": branch(&e), "path": "a.png"})).await;
     std::fs::remove_file(&lock).unwrap();
     assert!(s.is_server_error(), "{s}: {v}");
+    // The commit itself failed (its scoped index lock), so the file was set aside and put back.
+    assert!(
+        v["error"]["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("cannot lock project index"),
+        "{v}"
+    );
     assert_eq!(std::fs::read(library.join("a.png")).unwrap(), PNG);
     assert!(staging_is_empty(&e.dir));
     assert_eq!(head(&e.dir), before);

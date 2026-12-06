@@ -106,3 +106,22 @@ it("lists the folder again after a delete, so paging in more files skips none", 
   expect(media.files.map(f => f.name)).toEqual(["b.png", "c.png"]);
   expect(media.hasMore).toBe(false);
 });
+
+it("uploads many large images in batches each request can carry", async () => {
+  const uploadMedia = vi.fn(async () => ({ files: [] }));
+  h.daemon = createFakeDaemon({ listMedia, uploadMedia });
+  const media = useMediaLibraryStore();
+  await media.open("p");
+  // Eight 8 MiB photos (64 MiB) and 25 small ones: more bytes, and more files, than one request takes.
+  const sized = (name: string, size: number) => { const f = new File(["x"], name, { type: "image/png" }); Object.defineProperty(f, "size", { value: size }); return f; };
+  const big = Array.from({ length: 8 }, (_, i) => sized(`big-${i}.png`, 8 * 1024 * 1024));
+  const small = Array.from({ length: 25 }, (_, i) => sized(`s-${i}.png`, 1024));
+  await media.upload([...big, ...small], "content/a");
+  const batches = uploadMedia.mock.calls.map(c => (c as unknown as [string, string, { files: File[] }])[2].files);
+  expect(batches.flat()).toEqual([...big, ...small]);
+  for (const batch of batches) {
+    expect(batch.length).toBeLessThanOrEqual(20);
+    expect(batch.reduce((n, f) => n + f.size, 0)).toBeLessThanOrEqual(50 * 1024 * 1024);
+  }
+  expect(media.error).toBeNull();
+});
