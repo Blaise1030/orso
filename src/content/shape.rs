@@ -768,26 +768,25 @@ fn push_csv_row(out: &mut String, cells: &[&str]) {
 /// `hidden`, so not in `properties`) are kept as they are.
 pub fn retain_schema(schema: &Value, value: &mut Value) {
     let kind = schema.get("type").and_then(Value::as_str);
+    // A union value is checked against its own variant, picked by its discriminator. A value
+    // of no configured variant (renamed, hidden or removed since) is left as it is.
     if kind == Some("union") && value.is_object() {
-        let mut allowed = Map::new();
-        let mut hidden = Vec::new();
-        if let Some(variants) = schema.get("variants").and_then(Value::as_array) {
-            for variant in variants {
-                if let Some(props) = variant.get("properties").and_then(Value::as_object) {
-                    for (k, v) in props {
-                        allowed.insert(k.clone(), v.clone());
-                    }
-                }
-                if let Some(keys) = variant.get("hiddenKeys").and_then(Value::as_array) {
-                    hidden.extend(keys.iter().cloned());
-                }
-            }
+        let chosen = schema
+            .get("discriminator")
+            .and_then(Value::as_str)
+            .and_then(|key| Some((key, value.get(key)?)))
+            .and_then(|(key, name)| {
+                schema.get("variants")?.as_array()?.iter().find(|v| {
+                    v.get("properties")
+                        .and_then(|p| p.get(key))
+                        .and_then(|d| d.get("values"))
+                        .and_then(|vals| vals.get(0))
+                        == Some(name)
+                })
+            });
+        if let Some(variant) = chosen {
+            retain_schema(variant, value);
         }
-        let mut wrapper_map = Map::new();
-        wrapper_map.insert("type".into(), Value::String("object".into()));
-        wrapper_map.insert("properties".into(), Value::Object(allowed));
-        wrapper_map.insert("hiddenKeys".into(), Value::Array(hidden));
-        retain_schema(&Value::Object(wrapper_map), value);
         return;
     }
     match (kind, &mut *value) {
@@ -932,7 +931,7 @@ mod tests {
                         "variants": [{
                             "type": "object",
                             "hiddenKeys": ["key"],
-                            "properties": { "type": { "type": "literal" } }
+                            "properties": { "type": { "type": "literal", "values": ["hero"] } }
                         }]
                     }
                 }
@@ -952,6 +951,39 @@ mod tests {
                 "blocks": [{ "type": "hero", "key": "k" }]
             })
         );
+    }
+
+    fn hero_union() -> Value {
+        json!({ "type": "object", "properties": { "hero": {
+            "type": "union", "discriminator": "type", "variants": [
+                { "type": "object", "properties": {
+                    "type": { "type": "literal", "values": ["image"] },
+                    "media": { "type": "object", "properties": { "src": {}, "alt": {} } }
+                } },
+                { "type": "object", "properties": {
+                    "type": { "type": "literal", "values": ["video"] },
+                    "media": { "type": "object", "properties": { "url": {} } }
+                } }
+            ]
+        } } })
+    }
+
+    #[test]
+    fn retain_schema_checks_a_union_against_its_own_variant() {
+        // Both variants have `media`, shaped differently: the image's keeps its own keys.
+        let mut value = json!({ "hero": { "type": "image", "media": { "src": "a.png", "alt": "A", "url": "x" } } });
+        retain_schema(&hero_union(), &mut value);
+        assert_eq!(
+            value,
+            json!({ "hero": { "type": "image", "media": { "src": "a.png", "alt": "A" } } })
+        );
+    }
+
+    #[test]
+    fn retain_schema_leaves_a_union_value_of_no_known_variant_alone() {
+        let mut value = json!({ "hero": { "type": "gallery", "items": 3 } });
+        retain_schema(&hero_union(), &mut value);
+        assert_eq!(value, json!({ "hero": { "type": "gallery", "items": 3 } }));
     }
 
     #[test]

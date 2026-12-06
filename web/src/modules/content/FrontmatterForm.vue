@@ -56,7 +56,7 @@ const variant = computed(() => {
   return (d.variants ?? []).find(v => v.properties?.[d.discriminator!]?.values?.[0] === chosen) ?? null;
 });
 const variantNames = computed(() => (props.descriptor.variants ?? []).map(v => String(v.properties?.[props.descriptor.discriminator!]?.values?.[0])));
-const variantItems = computed<Item[]>(() => variantNames.value.map(name => ({ label: name, value: name })));
+const variantItems = computed<Item[]>(() => variantNames.value.map((name, i) => ({ label: props.descriptor.variants?.[i]?.label ?? name, value: name })));
 
 function set(value: unknown) { emit("update:modelValue", value); }
 function setText(value: unknown) {
@@ -369,7 +369,7 @@ const placeholder = computed(() => (phrase.value ? `Enter ${phrase.value}` : "En
         <USelect :id="id" :data-testid="id" class="w-full" :disabled="variantLocked" :items="variantItems" :placeholder="`Choose ${descriptor.discriminator}`" :model-value="choice(objectValue[descriptor.discriminator!])" @update:model-value="chooseVariant" />
         <template v-if="variant">
           <template v-for="(child, name) in variant.properties" :key="name">
-            <FrontmatterForm v-if="name !== descriptor.discriminator" :descriptor="child" :label="String(name)" :model-value="objectValue[name]" :path="[...path, name]" :errors="errors" :readonly="locked" class="mt-3" @update:model-value="setChild(String(name), $event)" @image="setImage(String(name), $event, variant.properties)" />
+            <FrontmatterForm v-if="name !== descriptor.discriminator" :descriptor="child" :label="String(name)" :model-value="objectValue[name]" :path="[...path, name]" :errors="errors" :readonly="locked || variant.readonly === true" class="mt-3" @update:model-value="setChild(String(name), $event)" @image="setImage(String(name), $event, variant.properties)" />
           </template>
         </template>
       </fieldset>

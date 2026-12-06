@@ -58,6 +58,11 @@ it("starts required references and images empty, and refuses an unsupported one"
     .toEqual({ fields: { image: "./a.png" } });
 });
 
+it("starts a required colour empty", () => {
+  expect(startingFields({ type: "object", required: true, properties: { accent: { type: "color", required: true } } }, "T"))
+    .toEqual({ fields: { accent: "" } });
+});
+
 let w: VueWrapper | null = null;
 afterEach(() => { w?.unmount(); w = null; document.body.innerHTML = ""; });
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.body.querySelector(`[data-testid="${id}"]`) as T | null;

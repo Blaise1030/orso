@@ -351,7 +351,7 @@
     },
     "field": {
       "type": "object",
-      "description": "One editor field. Exactly one of type or component must be set: component references a reusable definition in the top-level components object (which must exist and must not be cyclic; the daemon checks both). Known types are string, text (a multi-line string), rich-text (only on the field named body), number, boolean, date, literal, enum, select (shown as enum), array (with items), object and union (with nested fields), reference (with collection), image, block (with blocks), code, file, uuid, and unsupported. Unknown type names are preserved in the file and shown read-only in the entry form, so type is deliberately not an enum here. Extra properties (for example values for enum/select, items, collection, description, pattern, language, blocks) are stored and passed through, so they are allowed. Pages CMS spellings are read too: list (a repeatable field, the same as type array with items) and options (the same as the flat values, multiple, collection and language).",
+      "description": "One editor field. Exactly one of type or component must be set: component references a reusable definition in the top-level components object (which must exist and must not be cyclic; the daemon checks both). Known types are string, text (a multi-line string), rich-text (only on the field named body), number, boolean, date, literal, enum, select (shown as enum), array (with items), object (with nested fields), union (one object of several shapes: its variants are the blocks, or the object fields under fields named for each variant; the chosen variant's name is stored under discriminator, type by default), reference (with collection), image, block (with blocks), code, color (a CSS colour; the picker writes #rrggbb), file, uuid, and unsupported. Unknown type names are preserved in the file and shown read-only in the entry form, so type is deliberately not an enum here. Extra properties (for example values for enum/select, items, collection, description, pattern, language, blocks) are stored and passed through, so they are allowed. Pages CMS spellings are read too: list (a repeatable field, the same as type array with items) and options (the same as the flat values, multiple, collection and language).",
       "additionalProperties": true,
       "properties": {
         "name": {
@@ -445,7 +445,7 @@
         },
         "fields": {
           "type": "array",
-          "description": "Nested fields for object and union fields.",
+          "description": "Nested fields for object fields. On a union field without blocks, each entry is one variant: an object field named for the variant.",
           "items": { "$ref": "#/$defs/field" }
         },
         "properties": {
@@ -459,7 +459,7 @@
         },
         "blocks": {
           "type": "array",
-          "description": "Shapes allowed in a block field. Each entry has a name and fields. Stored as a list of objects with a type discriminator.",
+          "description": "Shapes allowed in a block field (stored as a list of objects with a type discriminator) or a union field (one object; its discriminator key is type unless discriminator names another). Each entry has a name and fields. On a union, names must be unique and no field may share the discriminator's name, or the field is shown read-only.",
           "items": {
             "type": "object",
             "required": ["name"],

@@ -378,3 +378,38 @@ describe("text and code fields", () => {
     expect(view.state.readOnly).toBe(true);
   });
 });
+
+it("names each union variant by its label, and stores its name", async () => {
+  const hero: FieldDescriptor = { type: "union", required: true, discriminator: "type", variants: [
+    { type: "object", required: true, label: "Video clip", properties: { type: { type: "literal", required: true, values: ["video"] }, url: str } },
+    { type: "object", required: true, properties: { type: { type: "literal", required: true, values: ["image"] }, src: str } },
+  ] };
+  const w = mount(FrontmatterForm, { props: { descriptor: hero, path: ["hero"], modelValue: { type: "image", src: "a.png" }, "onUpdate:modelValue": (v: unknown) => w.setProps({ modelValue: v }) } });
+  const found = w.findAllComponents(USelect).find(s => s.find('[data-testid="field-hero"]').exists()) as unknown as AnyWrapper;
+  // A variant without a label is shown by its name.
+  expect(found.props("items")).toEqual([{ label: "Video clip", value: "video" }, { label: "image", value: "image" }]);
+  await select(w, "field-hero").choose("video");
+  // Switching variant drops the old variant's fields.
+  expect(w.props("modelValue")).toEqual({ type: "video", url: "" });
+});
+
+it("locks the fields of a read-only union variant", () => {
+  const hero: FieldDescriptor = { type: "union", required: true, discriminator: "type", variants: [
+    { type: "object", required: true, readonly: true, properties: { type: { type: "literal", required: true, values: ["video"] }, url: str } },
+  ] };
+  const w = mount(FrontmatterForm, { props: { descriptor: hero, path: ["hero"], modelValue: { type: "video", url: "u" } } });
+  expect(w.get('[data-testid="field-hero.url"]').attributes("disabled")).toBeDefined();
+});
+
+it("leaves a stored union value that names no variant as it is", async () => {
+  const hero: FieldDescriptor = { type: "union", required: true, discriminator: "type", variants: [
+    { type: "object", required: true, properties: { type: { type: "literal", required: true, values: ["video"] }, url: str } },
+  ] };
+  const onUpdate = vi.fn();
+  const w = mount(FrontmatterForm, { props: { descriptor: hero, path: ["hero"], modelValue: { type: "gallery", items: 3 }, "onUpdate:modelValue": onUpdate } });
+  await nextTick();
+  // No variant is chosen, so no variant's fields show and nothing is rewritten.
+  expect(select(w, "field-hero").value()).toBe("gallery");
+  expect(w.find('[data-testid="field-hero.url"]').exists()).toBe(false);
+  expect(onUpdate).not.toHaveBeenCalled();
+});
