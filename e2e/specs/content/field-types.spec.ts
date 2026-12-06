@@ -308,18 +308,18 @@ Launch day.
     await expect(page.getByTestId("field-accent")).toHaveValue("#ff8800");
 
     await saveAndExpect(page, 200);
-    // Read the file back through the daemon's parser: nothing of the old variant is left.
-    await expect
-      .poll(async () => {
-        const read = await api(orso.origin, orso.token, "GET", `/api/content/entry?project=${orso.projectId}&collection=posts&id=launch`);
-        return ((await read.json()) as { fields: Record<string, unknown> }).fields;
-      })
-      .toMatchObject({
-        hero: { type: "video", url: "https://example.com/launch.mp4" },
-        accent: "#ff8800",
-      });
+    // On disk: the new variant only, nothing of the old one, and the colour as `#rrggbb`.
+    const file = path.join(orso.projectDir, ENTRY);
+    // (Nested values may be written in YAML flow style, so match the words, not the layout.)
+    await expect.poll(() => fs.readFileSync(file, "utf8")).toContain("https://example.com/launch.mp4");
+    const saved = fs.readFileSync(file, "utf8");
+    expect(saved).toMatch(/\bvideo\b/);
+    expect(saved).not.toMatch(/\bsrc\b|\balt\b|cover\.png|\bimage\b/);
+    expect(saved).toMatch(/accent: ['"]?#ff8800['"]?/);
+    // And read back through the daemon's parser, the union is exactly the new variant.
     const read = await api(orso.origin, orso.token, "GET", `/api/content/entry?project=${orso.projectId}&collection=posts&id=launch`);
     const { fields } = (await read.json()) as { fields: Record<string, unknown> };
     expect(fields.hero).toEqual({ type: "video", url: "https://example.com/launch.mp4" });
+    expect(fields.accent).toBe("#ff8800");
   });
 });

@@ -1539,6 +1539,11 @@ mod field_descriptor_tests {
         assert_eq!(union["discriminator"], "type");
         assert_eq!(variant_names(&union), vec![json!("image"), json!("video")]);
         assert_eq!(union["variants"][0]["properties"]["src"]["type"], "image");
+        assert_eq!(
+            union["variants"][1]["properties"]["type"],
+            json!({ "type": "literal", "required": true, "values": ["video"] })
+        );
+        assert!(union["variants"][1]["properties"].get("src").is_none());
         assert!(union.get("properties").is_none());
     }
 
@@ -1586,6 +1591,9 @@ mod field_descriptor_tests {
         let color = field(json!([{ "name": "accent", "type": "color", "label": "Accent" }]));
         assert_eq!(color["type"], "color");
         assert_eq!(color["label"], "Accent");
+        // An unknown type is not passed through: it is shown read-only.
+        let unknown = field(json!([{ "name": "accent", "type": "colour-wheel" }]));
+        assert_eq!(unknown["type"], "unsupported");
     }
 
     #[test]
