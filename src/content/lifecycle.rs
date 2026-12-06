@@ -720,13 +720,15 @@ pub async fn rename_entry(
     let checkpoint = match super::commit_message::commit_content(
         state,
         &root,
-        &request.project,
-        &c.name,
-        &request.branch,
-        &summary,
-        tokens,
-        request.message.as_deref(),
-        &paths,
+        super::commit_message::ContentCommit {
+            project: &request.project,
+            collection: &c.name,
+            branch: &request.branch,
+            fallback: &summary,
+            tokens,
+            custom: request.message.as_deref(),
+            paths: &paths,
+        },
     )
     .await
     {
@@ -821,13 +823,15 @@ pub async fn delete_entry(state: &AppState, request: DeleteEntry) -> Result<(), 
     let checkpoint = match super::commit_message::commit_content(
         state,
         &root,
-        &request.project,
-        &c.name,
-        &request.branch,
-        &summary,
-        tokens,
-        request.message.as_deref(),
-        &paths,
+        super::commit_message::ContentCommit {
+            project: &request.project,
+            collection: &c.name,
+            branch: &request.branch,
+            fallback: &summary,
+            tokens,
+            custom: request.message.as_deref(),
+            paths: &paths,
+        },
     )
     .await
     {

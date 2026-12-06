@@ -765,13 +765,15 @@ pub async fn save_entry(state: &AppState, request: SaveEntry) -> Result<SavedEnt
     let checkpoint = match super::commit_message::commit_content(
         state,
         &root,
-        &request.project,
-        &c.name,
-        &branch,
-        &summary,
-        tokens,
-        request.message.as_deref(),
-        &paths,
+        super::commit_message::ContentCommit {
+            project: &request.project,
+            collection: &c.name,
+            branch: &branch,
+            fallback: &summary,
+            tokens,
+            custom: request.message.as_deref(),
+            paths: &paths,
+        },
     )
     .await
     {

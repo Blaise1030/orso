@@ -203,24 +203,29 @@ pub async fn with_identity(
     tokens
 }
 
+/// Inputs for a content create/update/rename/delete commit.
+pub struct ContentCommit<'a> {
+    pub project: &'a str,
+    pub collection: &'a str,
+    pub branch: &'a str,
+    pub fallback: &'a str,
+    pub tokens: CommitTokens,
+    pub custom: Option<&'a str>,
+    pub paths: &'a [PathBuf],
+}
+
 /// Commit selected paths with a template/custom message when configured; otherwise the
 /// built-in `checkpoint: <fallback>` summary.
 pub async fn commit_content(
     state: &AppState,
     root: &Path,
-    project: &str,
-    collection: &str,
-    branch: &str,
-    fallback: &str,
-    tokens: CommitTokens,
-    custom: Option<&str>,
-    paths: &[PathBuf],
+    req: ContentCommit<'_>,
 ) -> Result<Option<Checkpoint>, ApiError> {
-    let settings = commit_settings_for(root, collection);
-    let tokens = with_identity(state, project, branch, tokens).await;
-    match content_commit_message(&settings, &tokens, custom) {
-        Some(message) => git::commit_paths(root, &message, paths).await,
-        None => git::checkpoint_paths(root, fallback, paths).await,
+    let settings = commit_settings_for(root, req.collection);
+    let tokens = with_identity(state, req.project, req.branch, req.tokens).await;
+    match content_commit_message(&settings, &tokens, req.custom) {
+        Some(message) => git::commit_paths(root, &message, req.paths).await,
+        None => git::checkpoint_paths(root, req.fallback, req.paths).await,
     }
 }
 
