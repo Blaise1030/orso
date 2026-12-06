@@ -3,6 +3,9 @@ import { commentDisabledReason, COMMENT_BRIDGE_VERSION, type FrameHealth } from 
 
 const healthy: FrameHealth = { version: 4, buildError: false, silent: false };
 
+/**
+ * F1.8: Given a frame's page is not running (build error or no dev server), then the tool is disabled for that frame with a reason. Given the page's bridge is too old to support comments, then the tool is disabled with "Update the Orso Astro integration". Neither is silent.
+ */
 describe("F1.8: why a frame can't take comments", () => {
   it("a healthy frame with a current bridge takes comments", () => {
     expect(commentDisabledReason(healthy)).toBeNull();

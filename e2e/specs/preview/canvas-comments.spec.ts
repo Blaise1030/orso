@@ -455,6 +455,10 @@ test("resolve a pin: it leaves the canvas but its chat stays; Show resolved dims
   expect((await listed()).map((p) => [p.number, p.resolved])).toEqual([[1, true], [2, false]]);
 });
 
+/**
+ * F1.8: Given a frame's page is not running (build error or no dev server), then the tool is disabled for that frame with a reason. Given the page's bridge is too old to support comments, then the tool is disabled with "Update the Orso Astro integration". Neither is silent.
+ * (The "too old" half is in `PreviewCanvas.test.ts`: a bridge reporting version 3.)
+ */
 test("F1.8: a page that fails to build disables the comment tool with a reason, and fixing it enables the tool again", async ({
   page,
   orso,
