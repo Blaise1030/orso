@@ -1,0 +1,52 @@
+{
+  "version": "1.0.0",
+  "agents": [
+    {
+      "id": "npx-agent",
+      "name": "NPX Agent",
+      "version": "1.2.3",
+      "description": "Available everywhere via npx",
+      "license": "MIT",
+      "license_url": "https://example.com/LICENSE",
+      "repository": "https://github.com/example/npx-agent",
+      "distribution": {
+        "npx": {
+          "package": "@example/npx-agent@1.2.3",
+          "args": ["--acp"]
+        }
+      }
+    },
+    {
+      "id": "linux-only",
+      "name": "Linux Only",
+      "version": "0.1.0",
+      "description": "Binary for linux only",
+      "license": "Apache-2.0",
+      "license_url": "https://example.com/LINUX-LICENSE",
+      "distribution": {
+        "binary": {
+          "linux-x86_64": {
+            "archive": "https://example.com/linux.tar.gz",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "cmd": "./linux-only",
+            "args": ["acp"]
+          }
+        }
+      }
+    },
+    {
+      "id": "unpinned-bad",
+      "name": "Unpinned",
+      "version": "9.0.0",
+      "description": "Uses @latest — must reject on install",
+      "license": "MIT",
+      "license_url": "https://example.com/UNPINNED",
+      "distribution": {
+        "npx": {
+          "package": "@example/bad@latest",
+          "args": ["--acp"]
+        }
+      }
+    }
+  ]
+}

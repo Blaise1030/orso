@@ -40,8 +40,6 @@ export const site = {
     downloads: [
       { os: "mac", label: "macOS", detail: "Apple Silicon", target: "aarch64-apple-darwin", ext: "dmg" },
       { os: "mac", label: "macOS", detail: "Intel", target: "x86_64-apple-darwin", ext: "dmg" },
-      { os: "linux", label: "Linux", detail: "x64", target: "x86_64-unknown-linux-gnu", ext: "tar.gz" },
-      { os: "linux", label: "Linux", detail: "ARM64", target: "aarch64-unknown-linux-gnu", ext: "tar.gz" },
     ],
   },
   footer: {

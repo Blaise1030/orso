@@ -5,13 +5,12 @@ import { ApiError } from "@/core/api";
 import { useDaemon } from "@/core/daemon";
 import type { Change, ChangesUpdate, ConflictCandidate, ConflictChoice, ConflictSession, DeployState, PrStatus, ProtectionHint, SyncChangedEvent } from "@/core/types";
 import { errorMessage } from "@orso/utils";
-import { useFilesStore } from "@/modules/files/store";
-import { usePreviewStore } from "@/modules/preview/store";
-import { useContentStore } from "@/modules/content/store";
-import { useDesignStore } from "@/modules/design/store";
-import { useSettingsStore } from "@/modules/settings/store";
-import { useAgentProvidersStore } from "@/modules/chat/providers";
-import { useChatStore } from "@/modules/chat/store";
+import { useFilesStore } from "@/modules/files";
+import { usePreviewStore } from "@/modules/preview";
+import { useContentStore } from "@/modules/content";
+import { useDesignStore } from "@/modules/design";
+import { useSettingsStore } from "@/modules/settings";
+import { useAgentProvidersStore, useChatStore } from "@/modules/chat";
 
 const SYNC_UNAVAILABLE = "Your assistant isn't available.";
 const SYNC_START_FAILED = "Couldn't start combining. Please try again.";
@@ -330,7 +329,7 @@ export const useChangesStore = defineStore("changes", () => {
   /** `description` says what the change is for; it becomes the body of its GitHub page. */
   async function create(id: string, title: string, description?: string): Promise<Change> {
     const trimmed = title.trim();
-    if (!trimmed) throw new Error("Change title is required");
+    if (!trimmed) throw new Error("Task title is required");
     creating.value = true;
     error.value = null;
     needsSignIn.value = false;

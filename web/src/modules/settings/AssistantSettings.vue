@@ -7,17 +7,17 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UEmpty from "@nuxt/ui/components/Empty.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
-import ProviderRow from "@/modules/assistant/ProviderRow.vue";
-import CliGuide from "@/modules/assistant/CliGuide.vue";
-import { useAssistantStore } from "@/modules/assistant/store";
-import type { AssistantRow, RowAction } from "@/modules/assistant/rows";
-import { useAgentProvidersStore } from "@/modules/chat/providers";
+import { ProviderRow, CliGuide, useAssistantStore } from "@/modules/assistant";
+import type { AssistantRow, RowAction } from "@/modules/assistant";
+import { useAgentProvidersStore } from "@/modules/chat";
 import { cn } from "@/lib/utils";
 import SettingsSection from "./SettingsSection.vue";
+import AddAssistantDialog from "./AddAssistantDialog.vue";
 
 const store = useAssistantStore();
 const agentProviders = useAgentProvidersStore();
 
+const showAdd = ref(false);
 const rechecking = ref(false);
 const loading = computed(() => !store.snapshot && !store.error);
 
@@ -134,18 +134,31 @@ onBeforeUnmount(() => {
 <template>
   <SettingsSection label="Assistants" icon="i-hugeicons-chat-bot" data-testid="assistant-settings">
     <template #actions>
-      <UButton
-        color="neutral"
-        variant="outline"
-        size="sm"
-        icon="i-hugeicons-refresh"
-        loading-icon="i-hugeicons-refresh"
-        label="Recheck"
-        :loading="rechecking"
-        :disabled="rechecking"
-        data-testid="assistant-settings-recheck"
-        @click="recheck"
-      />
+      <div class="flex items-center gap-1.5">
+        <UButton
+          color="neutral"
+          variant="outline"
+          size="sm"
+          icon="i-hugeicons-add-01"
+          label="Add assistant"
+          data-testid="assistant-settings-add"
+          @click="showAdd = true"
+        />
+        <UButton
+          color="neutral"
+          variant="outline"
+          size="sm"
+          square
+          icon="i-hugeicons-refresh"
+          loading-icon="i-hugeicons-refresh"
+          aria-label="Recheck"
+          title="Recheck"
+          :loading="rechecking"
+          :disabled="rechecking"
+          data-testid="assistant-settings-recheck"
+          @click="recheck"
+        />
+      </div>
     </template>
 
     <p
@@ -190,6 +203,7 @@ onBeforeUnmount(() => {
           draggable="true"
           :class="cn(dragging === row.id && 'opacity-40')"
           @action="onAction(row, $event)"
+          @remove="store.removeAgent(row.id)"
           @dragstart="onDragStart($event, row.id)"
           @dragover="onDragOver($event, index)"
           @drop.prevent
@@ -225,4 +239,5 @@ onBeforeUnmount(() => {
       Drag to set your order. New chats start with the first connected assistant.
     </p>
   </SettingsSection>
+  <AddAssistantDialog v-model:open="showAdd" />
 </template>

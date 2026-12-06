@@ -28,3 +28,11 @@ objc2-web-kit = { version = "0.3", features = ["WKWebView", "WKSnapshotConfigura
 
 [profile.release]
 strip = true
+
+# Faster debug builds and tests: keep file:line in panics and backtraces, drop
+# variable-level debug info (lldb can't inspect locals), and none for dependencies.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

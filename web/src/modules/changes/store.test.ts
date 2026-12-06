@@ -26,13 +26,12 @@ vi.mock("@/lib/toast", () => ({
 }));
 
 import { DEPLOY_POLL_MS, DEPLOY_TIMEOUT_MS, SQUASH_NOTE_KEY, SQUASH_UNAVAILABLE, STATUS_POLL_MS, useChangesStore } from "./store";
-import { useFilesStore } from "@/modules/files/store";
-import { usePreviewStore } from "@/modules/preview/store";
-import { useContentStore } from "@/modules/content/store";
-import { useAgentProvidersStore } from "@/modules/chat/providers";
-import { useChatStore } from "@/modules/chat/store";
-import { useDesignStore } from "@/modules/design/store";
-import { useSettingsStore } from "@/modules/settings/store";
+import { useFilesStore } from "@/modules/files";
+import { usePreviewStore } from "@/modules/preview";
+import { useContentStore } from "@/modules/content";
+import { useAgentProvidersStore, useChatStore } from "@/modules/chat";
+import { useDesignStore } from "@/modules/design";
+import { useSettingsStore } from "@/modules/settings";
 
 function setup(api: Record<string, unknown> = {}) {
   h.daemon = createFakeDaemon(api);
@@ -407,7 +406,7 @@ describe("changes store", () => {
     await vi.waitFor(() => expect(store.hasEdits).toBe(false));
     expect(changeHasEdits).toHaveBeenCalledWith("site", "content/lw");
 
-    // Another project's save says nothing about this change.
+    // Another project's save says nothing about this task.
     const saved = { type: "checkpoint.created", sha: "abc", summary: "s", author: "a", ts: 1 } as const;
     h.daemon.emit({ ...saved, projectId: "other" });
     await flushPromises();
@@ -904,7 +903,7 @@ describe("changes store deleteChange", () => {
       activeChange: vi.fn(async () => ({ branch: "content/lw", title: "LW" })),
       changeStatus: vi.fn(async () => null),
       deleteChange: vi.fn(async () => {
-        throw new ApiError("SANDBOX", "You don't have permission to close this change's pull request", 403);
+        throw new ApiError("SANDBOX", "You don't have permission to close this task's pull request", 403);
       }),
     });
     await store.load("site");
@@ -965,7 +964,7 @@ describe("changes store cleanup", () => {
       activeChange: vi.fn(async () => ({ branch: "content/lw", title: "LW" })),
       changeStatus: vi.fn(async () => merged),
       cleanupChange: vi.fn(async () => {
-        throw new ApiError("CONFLICT", "This change has not been merged yet", 409);
+        throw new ApiError("CONFLICT", "This task has not been merged yet", 409);
       }),
     });
     await store.load("site");
@@ -1189,7 +1188,7 @@ describe("changes store publish", () => {
   it("keeps the merged change when cleanup fails after publish", async () => {
     const store = publishStore({
       cleanupChange: vi.fn(async () => {
-        throw new ApiError("CONFLICT", "This change has not been merged yet", 409);
+        throw new ApiError("CONFLICT", "This task has not been merged yet", 409);
       }),
     });
     store.active = { branch: "content/lw", title: "LW" };

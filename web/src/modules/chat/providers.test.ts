@@ -6,7 +6,7 @@ import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 
-import { useAssistantStore } from "@/modules/assistant/store";
+import { useAssistantStore } from "@/modules/assistant";
 import { useAgentProvidersStore } from "./providers";
 
 const KEY = "orso.chat.provider";
@@ -156,6 +156,22 @@ describe("useAgentProvidersStore", () => {
       assistant.snapshot = { node: null, providers: [ready("claude", false)] };
       assistant.order = ["claude"];
       expect(store.preferred).toBeNull();
+    });
+
+    it("lists a user-added chat-ready assistant in ready", async () => {
+      api.chatProviders.mockResolvedValueOnce([
+        { id: "opencode", command: ["opencode"], acp: ["opencode", "acp"] },
+        { id: "dsh", command: ["dsh"], acp: ["dsh", "acp"], displayName: "DSH" } as { id: string; command: string[]; acp: string[] },
+      ]);
+      const store = useAgentProvidersStore();
+      await store.loadProviders();
+      const assistant = useAssistantStore();
+      assistant.snapshot = {
+        node: null,
+        providers: [ready("opencode"), ready("dsh")],
+      };
+      assistant.order = ["dsh", "opencode"];
+      expect(store.ready).toEqual(["dsh", "opencode"]);
     });
   });
 });

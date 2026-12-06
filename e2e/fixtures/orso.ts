@@ -1,6 +1,7 @@
+import { execFileSync } from "node:child_process";
 import path from "node:path";
 
-import { expect, test as base, type Page } from "@playwright/test";
+import { expect, test as base, type Locator, type Page } from "@playwright/test";
 
 import type { orsoEnv } from "./daemon";
 import { api, startorso } from "./daemon";
@@ -13,7 +14,13 @@ export const test = base.extend<{ orso: orsoEnv; templateProject: TemplateProjec
   // check in front of the app. Start as a user who already moved past it; the check itself is
   // covered by the web unit tests.
   context: async ({ context }, use) => {
-    await context.addInitScript(() => localStorage.setItem("cms:setup-dismissed", "1"));
+    await context.addInitScript(() => {
+      localStorage.setItem("cms:setup-dismissed", "1");
+      // The chat specs drive the docked chat; the floating button is covered by the web unit tests.
+      localStorage.setItem("orso.chat.panelLayout", "sidebar");
+      // The first-run tour points at the top bar; specs start past it.
+      localStorage.setItem("orso.tour.modes", "done");
+    });
     await use(context);
   },
   orso: async ({}, use) => {
@@ -32,16 +39,64 @@ export const test = base.extend<{ orso: orsoEnv; templateProject: TemplateProjec
       // Template ships without orso.json (ask-first). Init writes it and starts preview.
       const init = await api(orso.origin, orso.token, "POST", `/api/projects/${id}/init`);
       if (!init.ok) throw new Error(`template project init failed: ${await init.text()}`);
-      await use({ id, dir: path.join(orso.tmp, "projects", id) });
+      const dir = path.join(orso.tmp, "projects", id);
+      // Specs expect a clean tree on main; commit what init wrote, as a site owner would.
+      const git = (...args: string[]) =>
+        execFileSync("git", ["-c", "user.name=E2E", "-c", "user.email=e2e@example.com", "-c", "commit.gpgsign=false", ...args], { cwd: dir, stdio: "pipe" });
+      git("add", "-A");
+      git("commit", "-q", "-m", "Set up orso");
+      await use({ id, dir });
     },
     { timeout: 600_000 },
   ],
 });
 
-/** Open the header's pull request menu (status, GitHub link, Ready for review). Escape closes it. */
+/** The task controls (picker, share, status) sit in the project header; wait for them. */
+export async function openChangePanel(page: Page) {
+  await expect(page.getByTestId("changes-menu").first()).toBeVisible({ timeout: 60_000 });
+}
+
+/** Open the header's task status menu, where the pull request status and links are shown. */
 export async function openPrMenu(page: Page) {
-  await page.getByTestId("pr-menu").click();
-  await expect(page.getByTestId("pr-link")).toBeVisible();
+  const link = page.getByTestId("pr-link");
+  if (await link.isVisible()) return;
+  await page.getByTestId("task-status").click();
+  await expect(link).toBeVisible();
+}
+
+/** Sharing finished: the header's task status shows a pull request state. */
+export async function expectShared(page: Page) {
+  await expect(page.getByTestId("task-status")).not.toHaveAttribute("data-state", "unshared", {
+    timeout: 30_000,
+  });
+}
+
+/**
+ * Click a menu item that opens an outside link in a new window and return the address it asked
+ * for. `window.open` is recorded instead of followed, so specs never reach the network.
+ */
+export async function openedUrl(page: Page, item: Locator): Promise<string> {
+  await page.evaluate(() => {
+    const w = window as unknown as { __opened: string[] };
+    w.__opened = [];
+    window.open = ((url?: string | URL) => {
+      w.__opened.push(String(url));
+      return null;
+    }) as typeof window.open;
+  });
+  // A status refresh can re-render the header and close the menu; reopen it and try again.
+  await expect(async () => {
+    if (!(await item.isVisible())) await page.getByTestId("task-status").click();
+    await item.click({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  let url = "";
+  await expect
+    .poll(async () => {
+      url = await page.evaluate(() => (window as unknown as { __opened: string[] }).__opened[0] ?? "");
+      return url;
+    })
+    .not.toBe("");
+  return url;
 }
 
 export { expect };

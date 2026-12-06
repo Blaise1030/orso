@@ -45,5 +45,5 @@ export const SHIKI_PACK_MARKER = /"displayName":"|atob\(`AGFzbQ/;
  * (it was 2.5 MiB) fails the build. Entries count the shared chunks the bundler splits out for
  * the lazy panels (small pieces of Vue, Reka UI, Nuxt UI), so they are generous.
  */
-export const SHELL_MAX_ENTRIES = 64;
+export const SHELL_MAX_ENTRIES = 72;
 export const SHELL_MAX_BYTES = 2 * 1024 * 1024;

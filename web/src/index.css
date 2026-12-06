@@ -2,95 +2,101 @@
 @import "tw-animate-css";
 @import "@nuxt/ui";
 
+/* Nuxt UI Input/Button size variants live in theme objects, not in our Vue class attributes.
+   With `experimental.componentDetection`, those decimal paddings can be dropped from the
+   built CSS — preflight then leaves controls flush to their ring. Keep them always. */
+@source inline("px-2.5 py-1.5 ps-2.5 pe-2.5 px-3 py-2 ps-3 pe-3 gap-1.5 text-sm/4 text-base/5");
+
 @custom-variant dark (&:is(.dark *));
 /* The macOS desktop window is full screen (set by the shell), so there are no traffic lights to clear. */
 @custom-variant fullscreen (&:is([data-fullscreen] *));
 
+/* Monochrome, Vercel-like palette: near-white canvas, white cards, hairline grey borders and an
+   ink-black primary (white in dark mode). No hue anywhere except destructive and charts. */
 :root {
   color-scheme: light;
-  --background: oklch(0.98 0 0);
-  --foreground: oklch(0.145 0 0);
+  --background: oklch(0.985 0 0); /* #fafafa */
+  --foreground: oklch(0.205 0 0); /* #171717 */
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.205 0 0);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.546 0.215 263);
+  --popover-foreground: oklch(0.205 0 0);
+  --primary: oklch(0.205 0 0);
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
+  --muted: oklch(0.967 0 0); /* #f2f2f2 */
+  --muted-foreground: oklch(0.556 0 0); /* #737373 */
+  --accent: oklch(0.967 0 0);
   --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.65 0.18 260);
-  /* How much white the raised buttons' top gloss and edge highlight mix in. */
-  --raised-gloss: 22%;
-  --raised-soft-gloss: 70%;
-  /* Button depth (btn-depth / btn-depth-soft): lit top edge, sheen and drop strength. */
-  --depth-highlight: 0.22;
-  --depth-sheen: 0.08;
-  --depth-drop: 22%;
-  --depth-soft-highlight: 0.7;
-  --depth-soft-drop: 8%;
+  --destructive: oklch(0.577 0.215 27);
+  --border: oklch(0.935 0 0); /* #ebebeb */
+  --input: oklch(0.9 0 0);
+  --ring: oklch(0.708 0 0);
+  /* Flat, Scandinavian surfaces: barely-there gloss and drop on raised buttons. */
+  --raised-gloss: 8%;
+  --raised-soft-gloss: 40%;
+  --depth-highlight: 0.08;
+  --depth-sheen: 0.02;
+  --depth-drop: 10%;
+  --depth-soft-highlight: 0.4;
+  --depth-soft-drop: 4%;
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
-  --radius: 0.625rem;
+  --radius: 0.5rem;
   --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.546 0.215 263);
+  --sidebar-foreground: oklch(0.205 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent: oklch(0.967 0 0);
   --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.65 0.18 260);
+  --sidebar-border: oklch(0.935 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
 }
 
 .dark {
   color-scheme: dark;
-  --background: oklch(0.18 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.62 0.19 260);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  --background: oklch(0.145 0 0); /* #0a0a0a */
+  --foreground: oklch(0.94 0 0); /* #ededed */
+  --card: oklch(0.178 0 0); /* #111 */
+  --card-foreground: oklch(0.94 0 0);
+  --popover: oklch(0.178 0 0);
+  --popover-foreground: oklch(0.94 0 0);
+  --primary: oklch(0.94 0 0);
+  --primary-foreground: oklch(0.145 0 0);
+  --secondary: oklch(0.235 0 0);
+  --secondary-foreground: oklch(0.94 0 0);
+  --muted: oklch(0.235 0 0);
+  --muted-foreground: oklch(0.65 0 0);
+  --accent: oklch(0.235 0 0);
+  --accent-foreground: oklch(0.94 0 0);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.6 0.17 260);
-  --raised-gloss: 14%;
-  --raised-soft-gloss: 6%;
-  --depth-highlight: 0.14;
-  --depth-sheen: 0.05;
-  --depth-drop: 45%;
-  --depth-soft-highlight: 0.06;
-  --depth-soft-drop: 50%;
+  --border: oklch(1 0 0 / 9%);
+  --input: oklch(1 0 0 / 14%);
+  --ring: oklch(0.5 0 0);
+  --raised-gloss: 6%;
+  --raised-soft-gloss: 4%;
+  --depth-highlight: 0.06;
+  --depth-sheen: 0.02;
+  --depth-drop: 30%;
+  --depth-soft-highlight: 0.04;
+  --depth-soft-drop: 30%;
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.62 0.19 260);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.6 0.17 260);
+  --sidebar: oklch(0.145 0 0);
+  --sidebar-foreground: oklch(0.94 0 0);
+  --sidebar-primary: oklch(0.94 0 0);
+  --sidebar-primary-foreground: oklch(0.145 0 0);
+  --sidebar-accent: oklch(0.235 0 0);
+  --sidebar-accent-foreground: oklch(0.94 0 0);
+  --sidebar-border: oklch(1 0 0 / 9%);
+  --sidebar-ring: oklch(0.5 0 0);
 }
 
 /* Nuxt UI reads its own `--ui-*` variables. Point them at the app palette above so Nuxt UI and
@@ -176,6 +182,31 @@
   body {
     @apply bg-background text-foreground;
   }
+  /* An app, not a document: no rubber-band bounce past the edges, horizontally or vertically,
+     and a scroller that hits its end doesn't drag the page (or the window) along with it. */
+  html,
+  body,
+  * {
+    overscroll-behavior: none;
+  }
+  /* Buttons and button-like controls (Nuxt UI link buttons are `a[data-slot=base]`, segmented
+     links `a[data-segment]`) use the normal arrow, like a native Mac app; the hand stays for text links. `!important` because components set `cursor-pointer` as a utility. */
+  button,
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="menuitemcheckbox"],
+  [role="menuitemradio"],
+  [role="option"],
+  [role="switch"],
+  [role="checkbox"],
+  [role="radio"],
+  summary,
+  select,
+  a[data-slot="base"],
+  a[data-segment] {
+    cursor: default !important;
+  }
   /* macOS draws thick, track-lined scrollbars when the system is set to always show them. Keep
      every scroller thin and track-free, and show the thumb only while its scroller moves
      (`lib/scrollbars.ts` marks it). The chat's auto-scroll hides even that. */
@@ -209,121 +240,16 @@
   }
 }
 
+/* The chat working indicator must not spin for users who prefer reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  [data-testid="chat-working"] *, [data-testid="chat-working"] {
+    animation: none !important;
+  }
+}
+
 /* Pierre trees set `color-scheme: light dark` on :host, which makes their light-dark() colors follow the OS. */
 file-tree-container {
   color-scheme: inherit;
-}
-
-/* Button depth for Nuxt UI buttons (wired in vite.config.ts), after Medusa's: a hairline darker
-   edge, a 1px drop and a thin lit top edge, with only a faint sheen. Shadows go through Tailwind's
-   shadow variables so Nuxt UI's outline rings and focus rings still stack on top. */
-@utility btn-depth {
-  background-image: linear-gradient(to bottom, rgb(255 255 255 / var(--depth-sheen)), transparent 70%);
-  --tw-inset-shadow: inset 0 0.75px 0 rgb(255 255 255 / var(--depth-highlight));
-  --tw-shadow:
-    0 0 0 1px color-mix(in oklch, black 16%, transparent),
-    0 1px 2px color-mix(in oklch, black var(--depth-drop), transparent);
-  box-shadow:
-    var(--tw-inset-shadow), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000),
-    var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
-  &:active:not(:disabled) {
-    background-image: none;
-    --tw-inset-shadow: inset 0 1px 1px color-mix(in oklch, black 14%, transparent);
-  }
-  &:disabled {
-    --tw-shadow: 0 0 #0000;
-  }
-}
-@utility btn-depth-soft {
-  --tw-inset-shadow: inset 0 0.75px 0 rgb(255 255 255 / var(--depth-soft-highlight));
-  --tw-shadow: 0 1px 2px color-mix(in oklch, black var(--depth-soft-drop), transparent);
-  box-shadow:
-    var(--tw-inset-shadow), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000),
-    var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
-  &:active:not(:disabled) {
-    --tw-inset-shadow: inset 0 1px 1px color-mix(in oklch, black 10%, transparent);
-    --tw-shadow: 0 0 #0000;
-  }
-  &:disabled {
-    --tw-shadow: 0 0 #0000;
-  }
-}
-
-/* Text fields: a soft 1px drop under Nuxt UI's hairline ring, no lit edge (a field is a place to
-   type, not a control to press). Through `--tw-shadow`, so the ring and the focus ring stack. */
-@utility field-depth {
-  --tw-shadow: 0 1px 2px color-mix(in oklch, black var(--depth-soft-drop), transparent);
-  box-shadow:
-    var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000),
-    var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
-  &:disabled {
-    --tw-shadow: 0 0 #0000;
-  }
-}
-
-/* Raised buttons. Shadows go through Tailwind's shadow variables so focus rings still stack on top.
-   `btn-raised` is for filled buttons and tints its drop shadow with `--raised-tint` (the fill);
-   `btn-raised-soft` is the light pill for outline/secondary ones. Pressing sinks either. */
-@utility btn-raised {
-  background-image: linear-gradient(
-    to bottom,
-    color-mix(in oklch, white var(--raised-gloss), transparent),
-    transparent 55%,
-    color-mix(in oklch, black 6%, transparent)
-  );
-  --tw-inset-shadow:
-    inset 0 1px 0 color-mix(in oklch, white calc(var(--raised-gloss) * 1.4), transparent),
-    inset 0 -1px 0 color-mix(in oklch, black 10%, transparent);
-  --tw-shadow:
-    0 1px 1px color-mix(in oklch, var(--raised-tint, black) 20%, transparent),
-    0 2px 6px -2px color-mix(in oklch, var(--raised-tint, black) 25%, transparent);
-  box-shadow:
-    var(--tw-inset-shadow), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000),
-    var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
-  &:active {
-    --tw-inset-shadow: inset 0 1px 2px color-mix(in oklch, black 15%, transparent);
-    --tw-shadow: 0 1px 1px color-mix(in oklch, var(--raised-tint, black) 15%, transparent);
-  }
-}
-@utility btn-raised-soft {
-  background-image: linear-gradient(
-    to bottom,
-    color-mix(in oklch, white var(--raised-soft-gloss), transparent),
-    transparent
-  );
-  --tw-inset-shadow: inset 0 1px 0 color-mix(in oklch, white var(--raised-soft-gloss), transparent);
-  --tw-shadow:
-    0 0 0 1px color-mix(in oklch, var(--foreground) 7%, transparent),
-    0 1px 1px color-mix(in oklch, var(--foreground) 5%, transparent),
-    0 2px 4px -2px color-mix(in oklch, var(--foreground) 6%, transparent);
-  box-shadow:
-    var(--tw-inset-shadow), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000),
-    var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
-  &:active {
-    --tw-inset-shadow: inset 0 1px 2px color-mix(in oklch, var(--foreground) 8%, transparent);
-    --tw-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground) 7%, transparent);
-  }
-}
-/* Soft raised pill with the filled-button gloss→shade gradient (nav selected states). */
-@utility btn-raised-nav {
-  background-image: linear-gradient(
-    to bottom,
-    color-mix(in oklch, white var(--raised-gloss), transparent),
-    transparent 55%,
-    color-mix(in oklch, black 6%, transparent)
-  );
-  --tw-inset-shadow: inset 0 1px 0 color-mix(in oklch, white var(--raised-soft-gloss), transparent);
-  --tw-shadow:
-    0 0 0 1px color-mix(in oklch, var(--foreground) 7%, transparent),
-    0 1px 1px color-mix(in oklch, var(--foreground) 5%, transparent),
-    0 2px 4px -2px color-mix(in oklch, var(--foreground) 6%, transparent);
-  box-shadow:
-    var(--tw-inset-shadow), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000),
-    var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
-  &:active {
-    --tw-inset-shadow: inset 0 1px 2px color-mix(in oklch, var(--foreground) 8%, transparent);
-    --tw-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground) 7%, transparent);
-  }
 }
 
 /* Fades a scroll container's top and bottom edges while there is more content that way. Driven by
@@ -375,4 +301,37 @@ file-tree-container {
   syntax: "<length>";
   inherits: false;
   initial-value: 0px;
+}
+
+/*
+ * The shell frame around the inset. Inside a task (a change, not the live site) it takes a
+ * light primary tint, so it is always clear you are working on a draft.
+ */
+@utility bg-shell {
+  background-color: var(--shell-bg, var(--background));
+}
+.shell-in-task {
+  --shell-bg: color-mix(in oklab, var(--primary) 2.5%, var(--background));
+}
+/* A dark background hides a faint tint, so dark mode mixes in more. */
+.dark .shell-in-task {
+  --shell-bg: color-mix(in oklab, var(--primary) 5%, var(--background));
+}
+
+/* The window's backdrop: the projects page and a page's frame (top bar, gutters). Solid. */
+@utility bg-canvas {
+  background-color: var(--background);
+}
+
+/* Inline code in chat answers reads as a small outlined badge (Nuxt UI's neutral outline badge).
+   The renderer's own utilities (text-sm, px-1.5, bg-muted) are more specific, so these win with !important. */
+.stream-markdown :not(pre) > code {
+  border: 1px solid var(--ui-border-accented) !important;
+  border-radius: calc(var(--ui-radius) * 1.5) !important;
+  background-color: var(--ui-bg-elevated) !important;
+  color: var(--ui-text-highlighted, inherit);
+  padding: 0 0.3125rem !important;
+  font-size: 0.6875rem !important;
+  line-height: 1.125rem !important;
+  font-weight: 500;
 }

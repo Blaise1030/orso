@@ -539,4 +539,30 @@ describe("assistant store", () => {
     await store.setOrder(["opencode", "claude"]);
     expect(store.order).toEqual(["claude", "opencode"]);
   });
+
+  it("adds a local agent then reloads setup status", async () => {
+    const addLocalAgent = vi.fn(async () => provider("dsh", { source: "local", name: "DSH" }));
+    const setupStatus = vi.fn(async () => status());
+    const store = setup({ addLocalAgent, setupStatus, setupRuntimes: vi.fn(async () => snapshot()) });
+    await store.load();
+    const loads = setupStatus.mock.calls.length;
+    await store.addLocalAgent({ id: "dsh", displayName: "DSH", acp: ["dsh", "acp"] });
+    expect(addLocalAgent).toHaveBeenCalledWith({
+      id: "dsh",
+      displayName: "DSH",
+      acp: ["dsh", "acp"],
+    });
+    expect(setupStatus.mock.calls.length).toBeGreaterThan(loads);
+  });
+
+  it("removes an agent then reloads setup status", async () => {
+    const removeAgent = vi.fn(async () => ({ deleted: "dsh" }));
+    const setupStatus = vi.fn(async () => status());
+    const store = setup({ removeAgent, setupStatus, setupRuntimes: vi.fn(async () => snapshot()) });
+    await store.load();
+    const loads = setupStatus.mock.calls.length;
+    await store.removeAgent("dsh");
+    expect(removeAgent).toHaveBeenCalledWith("dsh");
+    expect(setupStatus.mock.calls.length).toBeGreaterThan(loads);
+  });
 });

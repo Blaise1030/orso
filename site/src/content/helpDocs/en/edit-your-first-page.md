@@ -1,17 +1,21 @@
 ---
 title: Edit your first page
-description: Make a change, see it in the preview and save it.
+description: Start a task, make an edit, check the preview and share it.
 category: new-site
 order: 2
 ---
 
-## Start a change
+## Start a task
 
-orso never edits your live site directly. The first time you edit something, it asks you to start a change. A change is a Git branch with a readable title. Give it a title that says what you are doing, such as "Rewrite the home page headline".
+orso never edits your live site directly. Every edit goes on a task: a Git branch with a readable title.
 
-You can see the current change, switch to another one or start a **New change** from the menu at the top left.
+1. Choose **New task** in the header.
+2. Give it a title that says what you are doing, such as "Rewrite the home page headline". Add a description if it helps your reviewer.
+3. Choose **Create task**.
 
-![The change menu open at the top of the workspace, with the current change ticked and New change at the bottom](../../../assets/helpDocs/edit-your-first-page/change-menu.png)
+If you start editing while you're on the live site, orso opens the same **New task** form when you save.
+
+To switch to another task, or go back to the live site, choose the current task in the header.
 
 ## Make an edit
 
@@ -23,12 +27,12 @@ You can edit in three ways:
 
 ## Check the preview
 
-The **Preview** tab shows your site with your change applied. Click through the pages you touched, and check them in both light and dark mode if your site has both.
+The **Preview** tab shows your site with your task's edits applied. Click through the pages you touched, and check them in both light and dark mode if your site has both.
 
-## Save your work
+## See what you changed
 
-orso saves versions of your work as you go. You can see them in the **History** tab and restore an earlier one if you change your mind. See [Use history to restore earlier versions](/help/history-and-restoring/).
+orso saves your work as you go. Choose **Changes** in the header to see every file the task changed and what was added and removed. To go back to an earlier version of a post or page, see [Restore earlier versions](/help/history-and-restoring/).
 
 ## When you are happy
 
-Choose **Share preview** to push the change and open a pull request. See [Share a preview](/help/share-a-preview/) for what happens next.
+Choose **Share preview** to push the task and open a pull request. See [Share a preview](/help/share-a-preview/) for what happens next.

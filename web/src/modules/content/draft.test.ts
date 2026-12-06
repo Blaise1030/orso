@@ -85,6 +85,57 @@ it("shows validation helper paths and keeps the draft", async () => {
   expect((w.get('[data-testid="field-title"]').element as HTMLInputElement).value).toBe("x");
 });
 
+it("checks required and pattern rules before sending, showing each message under its field", async () => {
+  const strict = { ...collection, fields: { type: "object", required: true, properties: {
+    title: { type: "string", required: true, notEmpty: true },
+    subtitle: { type: "string", required: false, pattern: "^[A-Z]", patternMessage: "Start with a capital" },
+  } } };
+  await setup({ listContentCollections: async () => [strict] });
+  await w.get('[data-testid="field-title"]').setValue("");
+  await w.get('[data-testid="field-subtitle"]').setValue("lower");
+  await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
+  expect(update()).not.toHaveBeenCalled();
+  expect(w.get('[data-testid="field-title-error"]').text()).toBe("title: required");
+  expect(w.get('[data-testid="field-subtitle-error"]').text()).toBe("subtitle: Start with a capital");
+  await w.get('[data-testid="field-title"]').setValue("Fixed");
+  await w.get('[data-testid="field-subtitle"]').setValue("Upper");
+  await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
+  expect(update()).toHaveBeenCalledOnce();
+  expect(useContentStore().fieldErrors).toEqual({});
+  expect(w.find('[data-testid="field-title-error"]').text()).toBe("");
+});
+
+it("shows a daemon refusal at a nested path under that nested field", async () => {
+  const nested = { ...collection, fields: { type: "object", required: true, properties: {
+    title: { type: "string", required: true },
+    seo: { type: "object", required: true, properties: { title: { type: "string", required: true } } },
+  } } };
+  const bad = new ApiError("BADREQ", "invalid", 422, { reason: "invalid_schema", details: [{ path: ["seo", "title"], message: "required" }] });
+  await setup({ listContentCollections: async () => [nested], updateContentEntry: vi.fn(async () => { throw bad; }) }, entry({ fields: { title: "Welcome", seo: { title: "SEO" } } }));
+  await w.get('[data-testid="field-title"]').setValue("Changed");
+  await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
+  expect(w.get('[data-testid="field-seo.title-error"]').text()).toBe("seo.title: required");
+  expect(w.find('[data-testid="field-title-error"]').text()).toBe("");
+});
+
+it("shows a list file's problems under the item that has them", async () => {
+  const products = { name: "blog", kind: "json", list: true, editable: true, reason: null, fields: { type: "object", required: true, properties: {
+    sku: { type: "string", required: true, notEmpty: true, pattern: "^[A-Z]{2}-[0-9]{3}$", patternMessage: "Use two capitals, a dash and three digits" },
+  } } };
+  await setup({ listContentCollections: async () => [products] }, entry({ kind: "json", fields: [{ sku: "AB-123" }, { sku: "CD-456" }] }));
+  const items = () => w.get('[data-testid="content-list"]').findAll(":scope > div");
+  await items()[1].get('[data-testid="field-sku"]').setValue("abc");
+  await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
+  expect(update()).not.toHaveBeenCalled();
+  expect(useContentStore().fieldErrors).toEqual({ "1.sku": "Use two capitals, a dash and three digits" });
+  expect(items()[0].find('[data-testid="field-sku-error"]').text()).toBe("");
+  expect(items()[1].get('[data-testid="field-sku-error"]').text()).toBe("sku: Use two capitals, a dash and three digits");
+  // Removing the first item moves the message up with its item.
+  await items()[0].get("button").trigger("click"); await flushPromises();
+  expect(useContentStore().fieldErrors).toEqual({ "0.sku": "Use two capitals, a dash and three digits" });
+  expect(items()[0].get('[data-testid="field-sku-error"]').text()).toBe("sku: Use two capitals, a dash and three digits");
+});
+
 it("keeps the draft on a branch change and offers reload and compare", async () => {
   const conflict = new ApiError("CONFLICT", "The project is now on content/b; the entry was opened on content/a", 409, { reason: "branch_changed" });
   const disk = entry({ branch: "content/b", hash: "h9", fields: { title: "Disk", subtitle: "Sub" } });
@@ -112,8 +163,8 @@ it("treats a stale hash as a conflict that retains input", async () => {
   expect(useContentStore().draftFields.title).toBe("Mine");
 });
 
-it("offers Create Change on main and resumes the pending save on the new branch", async () => {
-  const needs = new ApiError("CHANGE_REQUIRED", "Start a change first", 409);
+it("opens the New task dialog on main and resumes the pending save on the new branch", async () => {
+  const needs = new ApiError("CHANGE_REQUIRED", "Start a task first", 409);
   const saved = vi.fn()
     .mockRejectedValueOnce(needs)
     .mockResolvedValueOnce(entry({ branch: "content/new", hash: "h2" }));
@@ -121,8 +172,8 @@ it("offers Create Change on main and resumes the pending save on the new branch"
   await setup({ updateContentEntry: saved, createChange, listChanges: async () => [], activeChange: async () => null }, entry({ branch: "main" }));
   await w.get('[data-testid="field-title"]').setValue("Mine");
   await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
-  expect(w.get('[data-testid="content-needs-change"]').text()).toContain("Create a change");
-  await w.get('[data-testid="content-create-change"]').trigger("click"); await flushPromises();
+  expect(w.find('[data-testid="content-needs-change"]').exists()).toBe(false);
+  expect(document.body.querySelector("[role=dialog]")?.textContent).toContain("Create a task to save");
   const input = document.body.querySelector("[role=dialog] input") as HTMLInputElement;
   input.value = "My change"; input.dispatchEvent(new Event("input", { bubbles: true })); await flushPromises();
   (document.body.querySelector("[role=dialog] button[type=submit]") as HTMLButtonElement).click(); await flushPromises();
@@ -150,14 +201,13 @@ it("keeps edits typed while a save is in flight", async () => {
 
 it("keeps the draft and reports the new branch when the resumed save conflicts", async () => {
   const stale = new ApiError("CONFLICT", "The entry changed since it was opened; reload to compare", 409, { reason: "stale_content" });
-  const saved = vi.fn().mockRejectedValueOnce(new ApiError("CHANGE_REQUIRED", "Start a change first", 409)).mockRejectedValueOnce(stale);
+  const saved = vi.fn().mockRejectedValueOnce(new ApiError("CHANGE_REQUIRED", "Start a task first", 409)).mockRejectedValueOnce(stale);
   const createChange = vi.fn(async (_p: string, title: string) => ({ branch: "content/new", title }));
   const disk = entry({ branch: "content/new", hash: "h9", fields: { title: "Disk", subtitle: "Sub" } });
   let reads = 0;
   await setup({ updateContentEntry: saved, createChange, contentEntry: async () => (reads++ ? disk : entry({ branch: "main" })) }, entry({ branch: "main" }));
   await w.get('[data-testid="field-title"]').setValue("Mine");
   await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
-  await w.get('[data-testid="content-create-change"]').trigger("click"); await flushPromises();
   const input = document.body.querySelector("[role=dialog] input") as HTMLInputElement;
   input.value = "C"; input.dispatchEvent(new Event("input", { bubbles: true })); await flushPromises();
   (document.body.querySelector("[role=dialog] button[type=submit]") as HTMLButtonElement).click(); await flushPromises();
@@ -188,4 +238,33 @@ it("keeps section MDX bodies raw-only", async () => {
   expect(w.find('[data-testid="body-rich"]').exists()).toBe(false);
   expect(w.find('[data-testid="body-raw"]').exists()).toBe(true);
   expect(useContentStore().dirty).toBe(false);
+});
+
+it("sends a custom commit message only when the collection allows it", async () => {
+  const allowed = { ...collection, allowCustomMessage: true };
+  await setup({ listContentCollections: async () => [allowed] });
+  useContentStore().commitMessage = "custom: note";
+  await w.get('[data-testid="field-title"]').setValue("Hello");
+  await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
+  expect(update()).toHaveBeenCalledWith(expect.objectContaining({ message: "custom: note" }));
+});
+
+it("does not send a leftover commit message when allowCustomMessage is off", async () => {
+  await setup();
+  useContentStore().commitMessage = "should not send";
+  await w.get('[data-testid="field-title"]').setValue("Hello");
+  await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
+  expect(update()).toHaveBeenCalledWith({
+    project: "p", collection: "blog", id: "welcome", branch: "content/a", hash: "h1", fields: { title: "Hello" },
+  });
+});
+
+it("clears the commit message when discarding", async () => {
+  const allowed = { ...collection, allowCustomMessage: true };
+  await setup({ listContentCollections: async () => [allowed] });
+  const store = useContentStore();
+  store.commitMessage = "typed subject";
+  await w.get('[data-testid="field-title"]').setValue("Hello");
+  expect(store.discard()).toBe(true);
+  expect(store.commitMessage).toBe("");
 });

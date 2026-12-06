@@ -9,7 +9,8 @@ import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 import { ApiError } from "@/core/api";
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
-import ImageDialog, { IMAGE_REGISTRY, escapeAlt, type PendingImage } from "./ImageDialog.vue";
+import ImageDialog, { IMAGE_REGISTRY, escapeAlt, type ExistingImage, type PendingImage } from "./ImageDialog.vue";
+import type { MediaFile } from "@/core/types";
 import MarkdownBodyEditor from "./MarkdownBodyEditor.vue";
 import { useContentStore } from "./store";
 
@@ -100,6 +101,63 @@ describe("ImageDialog", () => {
   });
 });
 
+const mediaFile = (name: string): MediaFile => ({ name, path: name, url: `/uploads/${name}`, size: 8 });
+const mediaApi = () => ({
+  listMedia: vi.fn(async () => ({ library: "default", input: "public/uploads", output: "/uploads", path: "", folders: [], files: [mediaFile("a.png"), mediaFile("b.png")], page: 1, perPage: 60, total: 2 })),
+  rawFileUrl: (project: string, path: string) => `http://127.0.0.1:7800/raw/${project}/${path}`,
+});
+const tile = (name: string) => $(`[data-testid="image-dialog"] [data-testid="media-file"][data-media-name="${name}"]`);
+
+describe("ImageDialog: choose an existing library file", () => {
+  function open(registry: object, source?: "upload" | "library") {
+    h.daemon = createFakeDaemon(mediaApi());
+    setActivePinia(createPinia());
+    const w = mount(ImageDialog, { props: { open: true, file: null, source }, global: { provide: { [IMAGE_REGISTRY as symbol]: registry } }, attachTo: document.body });
+    mounted.push(w);
+    return w;
+  }
+
+  it("lists the library with thumbnails and inserts the picked file's URL once alt text is given", async () => {
+    const w = open({ add: vi.fn(), library: { projectId: "p" } }, "library"); await flushPromises();
+    expect((h.daemon.api as unknown as { listMedia: ReturnType<typeof vi.fn> }).listMedia).toHaveBeenCalledWith("p", "default", expect.objectContaining({ path: "", page: 1 }));
+    expect((tile("b.png")!.querySelector("img") as HTMLImageElement).src).toBe("http://127.0.0.1:7800/raw/p/public/uploads/b.png");
+    expect(insertButton().disabled).toBe(true);
+    tile("b.png")!.click(); await flushPromises();
+    expect(tile("b.png")!.getAttribute("aria-pressed")).toBe("true");
+    expect(tile("a.png")!.getAttribute("aria-pressed")).toBe("false");
+    expect(insertButton().disabled).toBe(true);
+    await insert("Cover");
+    expect(w.emitted("pick")![0]).toEqual([{ url: "/uploads/b.png", alt: "Cover" } satisfies ExistingImage]);
+    expect(w.emitted("insert")).toBeUndefined();
+    expect(w.emitted("update:open")?.at(-1)).toEqual([false]);
+    // Picking never deletes: the picker has no delete buttons.
+    expect($('[data-testid="image-dialog"] [data-testid="media-delete"]')).toBeNull();
+  });
+
+  it("switches between uploading and choosing, and forgets a pick when switching back", async () => {
+    open({ add: vi.fn(), library: { projectId: "p" } }); await flushPromises();
+    expect($('[data-testid="image-file"]')).not.toBeNull();
+    $('[data-testid="image-source-library"]')!.click(); await flushPromises();
+    expect($('[data-testid="image-file"]')).toBeNull();
+    tile("a.png")!.click(); await setAlt("A");
+    expect(insertButton().disabled).toBe(false);
+    $('[data-testid="image-source-upload"]')!.click(); await flushPromises();
+    expect(insertButton().disabled).toBe(true);
+    // Back on the library, the earlier pick is gone: nothing selected, nothing to insert.
+    $('[data-testid="image-source-library"]')!.click(); await flushPromises();
+    expect(tile("a.png")!.getAttribute("aria-pressed")).toBe("false");
+    await setAlt("A");
+    expect(insertButton().disabled).toBe(true);
+  });
+
+  it("offers no library without a configured one", async () => {
+    open({ add: vi.fn(), library: null }, "library"); await flushPromises();
+    expect($('[data-testid="image-source-library"]')).toBeNull();
+    expect($('[data-testid="image-dialog"] [data-testid="media-library"]')).toBeNull();
+    expect($('[data-testid="image-file"]')).not.toBeNull();
+  });
+});
+
 describe("body editor image inputs", () => {
   async function editor(body: string, rich: boolean) {
     const add = vi.fn();
@@ -135,6 +193,25 @@ describe("body editor image inputs", () => {
     await insert("A [cat]");
     expect(rawText(w)).toContain("![A \\[cat\\]](blob:http://localhost/preview-1)");
     expect(add).toHaveBeenCalledTimes(1);
+  });
+
+  it("chooses an existing library file into the body by its URL, uploading nothing", async () => {
+    h.daemon = createFakeDaemon(mediaApi());
+    setActivePinia(createPinia());
+    const add = vi.fn();
+    const w: VueWrapper = mount(MarkdownBodyEditor, {
+      props: { body: "Hello\n", original: "Hello\n", kind: "markdown", rich: false, onChange: (v: { body: string }) => w.setProps({ body: v.body }) },
+      global: { provide: { [IMAGE_REGISTRY as symbol]: { add, library: { projectId: "p" } } } },
+      attachTo: document.body,
+    });
+    mounted.push(w); await flushPromises();
+    w.get('[data-testid="body-raw"] .cm-content').element.dispatchEvent(transfer("drop", png()));
+    await flushPromises();
+    $('[data-testid="image-source-library"]')!.click(); await flushPromises();
+    tile("b.png")!.click(); await flushPromises();
+    await insert("A cat");
+    expect(rawText(w)).toContain("![A cat](/uploads/b.png)");
+    expect(add).not.toHaveBeenCalled();
   });
 
   it("blank alt inserts nothing; cancelling leaves the body alone", async () => {
@@ -228,6 +305,29 @@ describe("pending images in the draft", () => {
     await save();
     const [body, images] = update().mock.calls[0]!;
     expect(body.fields).toEqual({ coverImage: `orso-image:${images[0].clientId}`, coverAlt: "Team photo" });
+  });
+
+  it("an image field reuses a library file: the field stores its URL and nothing is uploaded", async () => {
+    await setup({
+      listContentCatalog: async () => ({ collections: [collection], media: { input: "public/uploads", output: "/uploads" } }),
+      ...mediaApi(),
+    });
+    w.get('[data-testid="field-coverImage-choose"]').element.dispatchEvent(new Event("click")); await flushPromises();
+    tile("b.png")!.click(); await flushPromises();
+    await insert("Team photo");
+    const store = useContentStore();
+    expect(store.draftFields.coverImage).toBe("/uploads/b.png");
+    expect(store.draftFields.coverAlt).toBe("Team photo");
+    await save();
+    const [body, images] = update().mock.calls[0]!;
+    expect(body.fields).toEqual({ coverImage: "/uploads/b.png", coverAlt: "Team photo" });
+    expect(JSON.stringify(body)).not.toMatch(/orso-image:|blob:/);
+    expect(images ?? []).toEqual([]);
+  });
+
+  it("an image field offers no library choice without media", async () => {
+    await setup();
+    expect(w.find('[data-testid="field-coverImage-choose"]').exists()).toBe(false);
   });
 
   it("drops a pending image the writer removed before saving", async () => {

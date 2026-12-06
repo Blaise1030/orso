@@ -1,5 +1,14 @@
 pub mod catalog;
+pub mod commit_message;
+pub mod file_types;
+pub mod http;
+pub mod i18n;
 pub mod images;
 pub mod integration;
 pub mod lifecycle;
+pub mod media;
 pub mod mutation;
+pub mod preview_path;
+pub mod settings;
+pub mod shape;
+pub mod validate;

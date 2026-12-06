@@ -24,11 +24,11 @@ orso works best with sites made from its template, but an existing Astro site wo
 | Collections loaded with `orsoGlob` ([how](/help/make-collections-editable/)) (`*.md`, `*.mdx` or `*.json`, with a schema) | Editable content |
 | A `DESIGN.md` at the repo root | The Design tab |
 | A deploy that records GitHub deployments with an `environment_url` | Preview and **Open live site** links |
-| An `orso.json` ([how](/help/configure-orso-json/)), if you use pnpm or yarn or the site isn't at the repo root | The right install and dev commands |
+| An `orso.yml` ([how](/help/configure-orso-yml/)), if you use pnpm or yarn or the site isn't at the repo root | The right install and dev commands |
 
 ## Optional
 
-- `prLabels` in `orso.json` sets the labels on pull requests orso opens. The default is `["orso"]`. Use `[]` for none.
+- `prLabels` in `orso.yml` sets the labels on pull requests orso opens. The default is `[orso]`. Use `[]` for none.
 - Pull request preview builds with `ORSO_PREVIEW=1` (never in production) let orso take review screenshots without a screen-sharing prompt.
 - Push access to create an `orso-review-assets` branch lets orso attach screenshots to review comments. orso deletes the branch when no open change needs it, and you can delete it at any time.
 

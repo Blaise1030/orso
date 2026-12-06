@@ -194,7 +194,8 @@ fn remote_is_list_only(args: &[String]) -> bool {
         return true;
     }
     // `remote -v` / `remote --verbose` only.
-    args.iter().all(|a| matches!(a.as_str(), "-v" | "--verbose"))
+    args.iter()
+        .all(|a| matches!(a.as_str(), "-v" | "--verbose"))
 }
 
 /// Ensure the `git` launcher exists in [`shim_dir`] and return that dir. `None` when there

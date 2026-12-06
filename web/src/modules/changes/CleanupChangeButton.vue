@@ -32,7 +32,7 @@ async function onCleanup() {
     variant="outline"
     size="sm"
     class="shrink-0"
-    title="Delete this change's local branch and return to the updated main"
+    title="Delete this task's local branch and return to the updated main"
     data-testid="cleanup-change"
     :disabled="store.cleaningUp"
     :label="store.cleaningUp ? 'Cleaning up…' : 'Clean up'"

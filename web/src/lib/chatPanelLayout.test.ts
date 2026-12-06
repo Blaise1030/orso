@@ -18,10 +18,10 @@ async function load() {
   return { layout, PANEL_LAYOUT_KEY, scope };
 }
 
-it("defaults to the docked sidebar", async () => {
+it("defaults to floating", async () => {
   const { layout } = await load();
-  expect(layout.layout.value).toBe("sidebar");
-  expect(layout.floating.value).toBe(false);
+  expect(layout.layout.value).toBe("floating");
+  expect(layout.floating.value).toBe(true);
 });
 
 it("remembers sidebar vs floating", async () => {
@@ -30,20 +30,20 @@ it("remembers sidebar vs floating", async () => {
   await nextTick();
   expect(layout.layout.value).toBe("floating");
   expect(layout.floating.value).toBe(true);
-  expect(localStorage.getItem(PANEL_LAYOUT_KEY)).toBe("floating");
+  expect(localStorage.getItem(PANEL_LAYOUT_KEY)).toBeNull();
 
   layout.set("sidebar");
   await nextTick();
   expect(layout.layout.value).toBe("sidebar");
   expect(layout.floating.value).toBe(false);
-  expect(localStorage.getItem(PANEL_LAYOUT_KEY)).toBeNull();
+  expect(localStorage.getItem(PANEL_LAYOUT_KEY)).toBe("sidebar");
 });
 
-it("restores a stored floating choice and ignores junk", async () => {
-  localStorage.setItem("orso.chat.panelLayout", "floating");
-  expect((await load()).layout.layout.value).toBe("floating");
+it("restores a stored sidebar choice and ignores junk", async () => {
+  localStorage.setItem("orso.chat.panelLayout", "sidebar");
+  expect((await load()).layout.layout.value).toBe("sidebar");
 
   vi.resetModules();
   localStorage.setItem("orso.chat.panelLayout", "maybe");
-  expect((await load()).layout.layout.value).toBe("sidebar");
+  expect((await load()).layout.layout.value).toBe("floating");
 });

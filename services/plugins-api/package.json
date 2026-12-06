@@ -1,0 +1,30 @@
+{
+  "name": "plugins-api",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.2"
+  },
+  "scripts": {
+    "test": "node --test 'scripts/**/*.test.ts' && vitest run",
+    "typecheck": "tsc --noEmit",
+    "check": "node scripts/build-catalog.ts --check",
+    "build": "node scripts/build-catalog.ts",
+    "keygen": "node scripts/keygen.ts",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-pool-workers": "^0.23.0",
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.0",
+    "wrangler": "4.149.0"
+  },
+  "overrides": {
+    "sharp": "^0.35.5",
+    "undici": "^7.30.1",
+    "ws": "^8.23.1",
+    "zod": "^4.6.7"
+  }
+}

@@ -616,6 +616,33 @@ export interface SetupProvider {
   freeModels?: boolean;
   /** Why chat is not ready, in plain language. */
   reason?: string | null;
+  /** How the assistant was added; omitted for built-ins. */
+  source?: "builtin" | "local" | "registry";
+  /** Registry license/terms URL when the agent was added from the ACP Registry. */
+  licenseUrl?: string | null;
+}
+
+/** One agent from `GET /api/setup/acp-registry`. */
+export interface AcpRegistryAgent {
+  id: string;
+  name: string;
+  description: string;
+  version: string;
+  license?: string | null;
+  licenseUrl?: string | null;
+  repository?: string | null;
+  platforms: string[];
+}
+
+/** One row from `GET /api/chat/providers`. */
+export interface ChatProviderInfo {
+  id: string;
+  command: string[];
+  acp: string[];
+  displayName?: string;
+  source?: string;
+  licenseUrl?: string;
+  version?: string;
 }
 
 /** `GET /api/setup/status`: which prerequisites this machine has. */
@@ -702,42 +729,154 @@ export interface GithubRepo {
   pushedAt: string | null;
 }
 
+/** One media library (`media` in `orso.yml`): files in `input`, linked as `output/<name>`. */
+export interface MediaConfig {
+  /** Unique id referenced by a field's `options.media`. `"default"` for a single-object `media`. */
+  name: string;
+  /** Name shown in the sidebar. */
+  label?: string;
+  /** Folder relative to the repository root, e.g. `public/uploads`. */
+  input: string;
+  /** Public path or URL prefix without a trailing slash, e.g. `/uploads`. */
+  output: string;
+  /** Allowed type categories when `extensions` is unset. */
+  categories?: string[];
+  /** Allowed extensions (resolved from categories when the daemon sends them). */
+  extensions?: string[];
+  /** How uploads are named: `false` keeps the original, `safe` slugifies, `random` hashes. */
+  rename?: false | true | "safe" | "random";
+}
+
+/** A file in a media library; `path` is relative to the library's `input` folder. */
+export interface MediaFile {
+  name: string;
+  path: string;
+  /** What an entry stores to link it: `output` + `/` + the encoded path. */
+  url: string;
+  size: number;
+}
+export interface MediaFolder { name: string; path: string }
+/** One page of a media library folder: every subfolder and a page of its files, by name. */
+export interface MediaListing {
+  library: string;
+  input: string;
+  output: string;
+  path: string;
+  folders: MediaFolder[];
+  files: MediaFile[];
+  page: number;
+  perPage: number;
+  total: number;
+}
+
+/** One sidebar entry: a collection, a single file, or a group heading nesting other entries. */
+export interface ContentNavNode {
+  name: string;
+  label?: string;
+  type: "collection" | "file" | "group";
+  /** Hugeicons name from the settings file, as Pages CMS writes it (`News01`). */
+  icon?: string;
+  /** A group's entries, in the order the settings file gives. */
+  children?: ContentNavNode[];
+}
+
 export interface ContentCollection {
   name: string;
+  label?: string;
   loader: { base?: string; pattern?: string };
-  kind: "json" | "markdown" | "mdx";
+  kind: "json" | "markdown" | "mdx" | "yaml" | "toml" | "datagrid" | "code" | "raw";
   singleton?: string | null;
   editable: boolean;
   /** False when the integration cannot edit this collection at all; `editable` also drops while the preview is down. */
   supportedForEditing?: boolean;
   /** True when the live preview can resolve a path. Omitted means false. */
   hasPreviewPath?: boolean;
+  /** Filename template from `orso.json`. A string hides the name field. */
+  filename?: string | { template: string; field?: boolean | "create" };
+  /** Site-path template for Open preview. */
+  preview?: string;
+  /** Missing means every action is allowed. A file's rename defaults to false. */
+  operations?: { create: boolean; rename: boolean; delete: boolean };
+  /** From `orso.json` `create`: `label` is the new-entry button's text. */
+  create?: { label?: string };
+  /** The file is a top-level array of the field schema. */
+  list?: boolean;
+  /** Entry ids may include a folder path. */
+  subfolders?: boolean;
+  /** Pages-style format when it differs from kind. */
+  format?: string;
+  /** Translations stored as separate files: the languages, and which one is the default. */
+  i18n?: ContentI18n;
+  /** When true, Save shows a commit message box (`settings.commit.allowCustomMessage`). */
+  allowCustomMessage?: boolean;
   /** Hidden on purpose by the site (`orso({ hide })`): left out of the app without a warning. */
   hidden?: boolean;
   reason: string | null;
   /** Field descriptors projected from the template schema. */
   fields?: FieldDescriptor;
+  /** List columns / sort / search from `orso.json` `view`. */
+  view?: ContentView;
 }
 /** Limited projection of a template schema node; `type` may also be an editor type such as image. */
 export interface FieldDescriptor {
-  type: "string" | "boolean" | "number" | "date" | "literal" | "enum" | "array" | "object" | "union" | "reference" | "image" | "unsupported";
+  type: "string" | "boolean" | "number" | "date" | "literal" | "enum" | "array" | "object" | "union" | "reference" | "image" | "code" | "uuid" | "file" | "color" | "unsupported";
+  /** A file/image field's media library name, or `false` to hide browse/upload. */
+  media?: string | false;
   required: boolean;
+  /** `required: true` in `orso.yml`: an empty string counts as missing too (Pages CMS). */
+  notEmpty?: boolean;
+  /** Fields declared `hidden`: left out of the form, kept in the file on save. */
+  hiddenKeys?: string[];
+  label?: string;
+  description?: string;
+  pattern?: string;
+  patternMessage?: string;
+  /** A `code` field's language (`css`, `javascript`); unknown names show as plain text. */
+  language?: string;
+  /** A `string` edited in a multi-line box (`type: text` in orso.json). */
+  multiline?: boolean;
+  readonly?: boolean;
   default?: unknown;
   values?: unknown[];
   items?: FieldDescriptor;
+  /** List limits (`list: {min, max}`): the form won't go past them and a save checks them. */
+  minItems?: number;
+  maxItems?: number;
+  /** Collapsible list items: whether they start closed, and the template each closed card shows. */
+  collapsed?: boolean;
+  summary?: string;
   properties?: Record<string, FieldDescriptor>;
   discriminator?: string;
   variants?: FieldDescriptor[];
   collection?: string;
   reason?: string;
+  /** One value per language when the collection uses `i18n.scheme: fields`. */
+  localized?: boolean;
 }
+/** A collection's languages (`i18n` in `orso.yml`). */
+export interface ContentI18n {
+  default: string;
+  locales: string[];
+  /** `files`: one file per language. `fields`: language keys inside one file. */
+  scheme?: "files" | "fields";
+}
+/** One language of an entry, and whether its file exists yet. */
+export interface ContentTranslation { locale: string; exists: boolean }
 export interface ContentEntryUpdate {
   project: string; collection: string; id: string; branch: string; hash: string;
-  fields: Record<string, unknown>; body?: string; unset?: string[];
+  /** The language being saved; omitted for the default. */
+  locale?: string;
+  fields: Record<string, unknown>; items?: unknown[]; body?: string; unset?: string[];
+  /** Custom commit message when the collection allows it. */
+  message?: string;
 }
 export interface ContentEntryCreate {
   project: string; collection: string; slug: string; branch: string;
-  fields: Record<string, unknown>; body?: string;
+  /** The collection folder to create in (`a/b`); omitted is the collection's root. */
+  folder?: string;
+  fields: Record<string, unknown>; items?: unknown[]; body?: string;
+  /** Custom commit message when the collection allows it. */
+  message?: string;
 }
 export interface ContentEntryRename {
   project: string; collection: string; id: string; slug: string; branch: string; hash: string;
@@ -749,10 +888,21 @@ export interface ContentReference { collection: string; id: string; path: string
 export interface ContentProseLink { collection: string; id: string; path: string; url: string; line: number }
 /** Dry-run impact shown before a delete is confirmed. */
 export interface ContentImpact { references: ContentReference[]; assets: string[]; proseLinks: ContentProseLink[] }
-export interface ContentEntrySummary { collection: string; id: string; path: string; kind: "json" | "markdown" | "mdx" }
+export interface ContentEntrySummary {
+  collection: string;
+  id: string;
+  path: string;
+  kind: "json" | "markdown" | "mdx" | "yaml" | "toml" | "datagrid" | "code" | "raw";
+  /** Projected list-view field values (dotted paths as keys). */
+  values?: Record<string, unknown>;
+}
 export interface ContentEntry extends ContentEntrySummary {
   source: string; fields: Record<string, unknown> | null; body: string; branch: string; hash: string;
+  /** In a translated collection: this file's language and every language of the entry. */
+  locale?: string; translations?: ContentTranslation[];
 }
+/** Create a missing translation of an entry as a copy of its default-language file. */
+export interface ContentTranslationCreate { project: string; collection: string; id: string; locale: string; branch: string }
 /** An image sent with a save; the entry names it with a `orso-image:<clientId>` token. */
 export interface ContentImageUpload { clientId: string; alt: string; filename: string; file: Blob }
 /** A saved entry; a save with images also says where each one went, by client ID. */
@@ -768,13 +918,80 @@ export interface DesignDoc {
 }
 /** The fields of the repo-root `orso.json`; each one falls back to its default when unset. */
 /** `orso.json` defaults. `mergeMethod`: how Publish merges; `prLabels`: labels on the pull requests orso opens. */
+export interface ContentViewDefault {
+  sort?: string;
+  order?: "asc" | "desc" | string;
+  search?: string;
+}
+
+export interface ContentView {
+  fields: string[];
+  primary?: string;
+  sort?: string[];
+  search?: string[];
+  default?: ContentViewDefault;
+  /** `tree` lists the collection as folders; `list` (the default) is flat. */
+  layout?: "list" | "tree";
+  /** Tree layout: the file that stands for its folder (`index.md`), or `{ filename, hideDirs }`. */
+  node?: string | ContentViewNode;
+  /** Tree layout: folders before entries. */
+  foldersFirst?: boolean;
+}
+
+/** Which folders a tree leaves out: those with a node file, those without, or all of them. */
+export type HideDirs = "nodes" | "others" | "all";
+export interface ContentViewNode { filename: string; hideDirs?: HideDirs }
+
+/** One node in `orso.json` `content` (group | collection | file). */
+export interface ContentNode {
+  name: string;
+  label?: string;
+  /** Omitted means collection. */
+  type?: "group" | "collection" | "file";
+  path?: string;
+  pattern?: string;
+  kind?: string;
+  singleton?: boolean;
+  fields?: unknown;
+  view?: ContentView;
+  /** Site-relative Open preview template, e.g. `/help/{slug}/`. */
+  preview?: string;
+  /** Hugeicons name in PascalCase (`News01`); an unknown name shows the default icon. */
+  icon?: string;
+  /** `label` is the new-entry button's text. */
+  create?: { label?: string };
+  /** A group's entries, as Pages CMS spells it; `content` is orso's older name for the same list. */
+  items?: ContentNode[];
+  content?: ContentNode[];
+  filename?: string | { template: string; field?: boolean | "create" };
+  exclude?: string[];
+  subfolders?: boolean;
+  format?: string;
+  delimiters?: string | [string, string];
+  list?: boolean;
+  operations?: { create?: boolean; rename?: boolean; delete?: boolean };
+}
+
+/** @deprecated Prefer ContentNode; kept for call sites that mean a leaf collection. */
+export type ContentCollectionConfig = ContentNode;
+
 export interface ProjectSettings {
   root: string; installDir: string; install: string; dev: string;
   mergeMethod: "squash" | "merge"; prLabels: string[];
+  /** When false, saves drop keys the schema does not define. Omitted means keep them. */
+  contentMerge?: boolean;
+  /** When non-empty, CMS catalog comes from orso.json instead of the Astro manifest. */
+  content?: ContentNode[];
+  /** Reusable field defs referenced by field `component`. */
+  components?: Record<string, unknown>;
 }
-/** `settings` is the file as written (unknown keys included); `errors` is keyed by field, `_file` when it is not a JSON object. */
+/**
+ * The project's settings file: `orso.yml`, or `orso.json` in a project that still uses it.
+ * `source` is its text as written; `settings` the parsed value (unknown keys included);
+ * `errors` is keyed by field, `_file` when it doesn't parse or isn't a map.
+ */
 export interface SettingsDoc {
-  exists: boolean; settings: Record<string, unknown>; defaults: ProjectSettings; hash?: string; branch: string;
+  exists: boolean; file: string; source: string; settings: Record<string, unknown>; defaults: ProjectSettings; hash?: string; branch: string;
   errors: Record<string, string>;
   /** The site folder the daemon uses: the normalized `root`, or `.` when the file is missing or invalid. */
   siteRoot: string;
@@ -790,8 +1007,47 @@ export interface ReviewWithShots {
     path: string;
     side: "change" | "live";
     viewport: string;
+    /** The picked area on the whole page, in its CSS px: the review keeps it as a hidden pin. */
+    area?: { x: number; y: number; width: number; height: number };
     /** Base64 without the `data:` prefix; absent for a note without a screenshot. */
     imageBase64?: string;
     mime?: string;
   }[];
+}
+
+/** A plugin catalog entry, snake_case exactly as the daemon relays it (`GET /api/plugins/catalog`). */
+export interface PluginCatalogEntry {
+  id: string;
+  name: string;
+  category: "email" | "hosting" | "analytics" | "design";
+  summary: string;
+  when_to_suggest: string;
+  logo: string;
+  /** Null: featured only, no Partner badge or disclosure. */
+  partner: { referral_url: string | null; disclosure: string } | null;
+  skill: { url: string; sha256: string };
+  mcp?: {
+    transport: "stdio" | "http";
+    package?: string;
+    url?: string;
+    env: { name: string; label: string; secret: boolean }[];
+  } | null;
+  min_app_version: string;
+}
+
+export interface PluginCatalogView {
+  source: "remote" | "cache" | "bundled";
+  stale: boolean;
+  entries: PluginCatalogEntry[];
+}
+
+export interface PluginInstallRecord {
+  id: string;
+  /** Unix seconds. */
+  installedAt: number;
+}
+
+export interface ProjectPlugins {
+  installed: PluginInstallRecord[];
+  skillFolders: string[];
 }

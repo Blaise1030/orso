@@ -8,10 +8,10 @@ import { useRoute, useRouter } from "vue-router";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UInput from "@nuxt/ui/components/Input.vue";
 import UKbd from "@nuxt/ui/components/Kbd.vue";
-import GithubAccount from "@/modules/github/GithubAccount.vue";
-import ProjectRail from "@/app/ProjectRail.vue";
+import { GithubAccount } from "@/modules/github";
 import { isMacDesktop } from "@/lib/desktop";
 import { openOnboarding } from "@/app/setup";
+import { insetShellClass } from "@/lib/insetShell";
 import { APP_SETTINGS_TABS, type AppSettingsTab } from "@/router";
 import AboutSettings from "./AboutSettings.vue";
 import AppearanceSettings from "./AppearanceSettings.vue";
@@ -70,6 +70,11 @@ const ABOUT = SECTIONS.find((section) => section.id === "about")!;
 const route = useRoute();
 const router = useRouter();
 const macDesktop = isMacDesktop();
+/** Same layout as the project page with a docked agent: flush inset, square bottom corners. */
+const insetShell = insetShellClass(false, {
+  light: true,
+  extra: "flex min-h-0 min-w-0 flex-1 overflow-hidden",
+});
 
 const query = ref("");
 const searchWrap = ref<HTMLElement | null>(null);
@@ -181,17 +186,6 @@ onMounted(async () => {
 });
 onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 
-/**
- * The project Settings was opened from (the page we would go back to), so its rail stays in
- * reach. None when opened from the projects list or a deep link.
- */
-const fromProject: string | null = (() => {
-  const back = router.options.history.state.back;
-  if (typeof back !== "string" || back.length === 0) return null;
-  const target = router.resolve(back);
-  return target.matched.some((r) => r.path === "/p/:id") ? String(target.params.id) : null;
-})();
-
 /** Back to the previous page when the browser has one; a deep link falls back home. */
 function goBack() {
   const back = router.options.history.state.back;
@@ -202,31 +196,42 @@ function goBack() {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 overflow-hidden" data-testid="app-settings-page">
-    <ProjectRail v-if="fromProject" :project-id="fromProject" />
-    <aside
-      class="bg-background flex h-full min-h-0 w-64 shrink-0 flex-col"
-      data-testid="app-settings-sidebar"
+  <!-- `app-shell`: the same frame as a project page, see-through in the macOS window. -->
+  <div class="app-shell bg-shell flex h-full min-h-0 flex-col overflow-hidden" data-testid="app-settings-page">
+    <!-- Same height, gutters and button size as the project page's top bar, so the two match. -->
+    <header
+      :class="[
+        'bg-shell flex h-12 shrink-0 items-center gap-2 py-1.5',
+        macDesktop ? 'pr-3 pl-24 fullscreen:px-3' : 'px-3',
+      ]"
+      :data-tauri-drag-region="macDesktop ? 'deep' : undefined"
+      data-testid="app-settings-header"
     >
-      <nav
-        aria-label="Settings"
-        data-testid="app-settings-nav"
-        :class="[
-          'flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-3',
-          macDesktop ? 'pt-11 fullscreen:pt-3' : '',
-        ]"
-      >
-        <UButton
-          color="neutral"
-          variant="ghost"
-          size="sm"
-          block
-          class="justify-start"
-          icon="i-hugeicons-arrow-left-01"
-          label="Back to app"
-          data-testid="app-settings-back"
-          @click="goBack"
-        />
+      <UButton
+        color="neutral"
+        variant="outline"
+        size="sm"
+        square
+        icon="i-hugeicons-arrow-left-01"
+        aria-label="Back to app"
+        title="Back to app"
+        :ui="{ base: 'size-7 justify-center rounded-md', leadingIcon: 'size-4.5' }"
+        data-testid="app-settings-back"
+        @click="goBack"
+      />
+      <span class="text-highlighted text-sm font-medium" data-testid="app-settings-header-title">Settings</span>
+    </header>
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col px-0 pb-0" data-testid="app-settings-canvas">
+      <div :class="insetShell" data-testid="app-settings-inset">
+        <aside
+          class="flex h-full min-h-0 w-64 shrink-0 flex-col"
+          data-testid="app-settings-sidebar"
+        >
+          <nav
+            aria-label="Settings"
+            data-testid="app-settings-nav"
+            class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-3"
+          >
 
         <div class="flex flex-col gap-2" data-testid="app-settings-sidebar-header">
           <p class="text-dimmed px-2 text-xs font-medium">Settings</p>
@@ -293,16 +298,16 @@ function goBack() {
             @click="setTab(ABOUT.id)"
           />
         </div>
-      </nav>
-    </aside>
+          </nav>
+        </aside>
 
-    <main
-      ref="scroller"
-      class="bg-background h-full min-h-0 min-w-0 flex-1 overflow-y-auto"
-      data-testid="app-settings-content"
-      @scroll.passive="onScroll"
-    >
-      <div class="mx-auto flex w-full max-w-3xl flex-col gap-12 px-6 py-8 sm:px-8">
+        <main
+          ref="scroller"
+          class="min-h-0 min-w-0 flex-1 overflow-y-auto"
+          data-testid="app-settings-content"
+          @scroll.passive="onScroll"
+        >
+          <div class="mx-auto flex w-full max-w-3xl flex-col gap-12 px-6 py-8 sm:px-8">
         <div class="flex items-center justify-between gap-3">
           <h1 class="text-highlighted text-2xl font-semibold tracking-tight">Settings</h1>
           <div class="flex shrink-0 items-center gap-2" data-testid="app-settings-account">
@@ -330,8 +335,10 @@ function goBack() {
           :data-testid="`app-settings-section-${section.id}`"
         >
           <component :is="section.component" />
-        </section>
+          </section>
+          </div>
+        </main>
       </div>
-    </main>
+    </div>
   </div>
 </template>

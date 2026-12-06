@@ -15,7 +15,7 @@ const emit = defineEmits<{ create: [] }>();
         variant="outline"
         title="Astro starter"
         description="Get-started Astro site with a sample posts model"
-        class="btn-depth-soft hover:bg-elevated/50 focus-visible:outline-primary text-left transition-colors focus-visible:outline-2"
+        class="border-default hover:bg-elevated/50 focus-visible:outline-primary border text-left transition-colors focus-visible:outline-2"
         :ui="{
           container: 'gap-0 p-0 sm:p-0 lg:flex',
           wrapper: 'px-3 py-2.5 border-t border-default',

@@ -5,10 +5,15 @@ name: Release
 # macOS and Linux, then publishes a GitHub release tagged vX.Y.Z with that
 # version's CHANGELOG.md section. Last, it points the Homebrew tap at the new
 # release, and desktop-release.yml attaches the macOS desktop DMGs to it.
+#
+# Run it by hand (Actions → Release → Run workflow) to retry a release that failed after its
+# version landed: it releases package.json's version from main's latest commit if that version
+# has no tag yet.
 on:
   push:
     branches: [main]
     paths: [package.json]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -31,7 +36,10 @@ jobs:
           version=$(node -p "require('./package.json').version")
           echo "version=$version" >> "$GITHUB_OUTPUT"
           before=$(git show HEAD^:package.json 2>/dev/null | node -p 'JSON.parse(require("fs").readFileSync(0)).version' 2>/dev/null || true)
-          if [ -n "$before" ] && [ "$before" != "$version" ] && [ -z "$(git ls-remote --tags origin "refs/tags/v$version")" ]; then
+          tagged=$(git ls-remote --tags origin "refs/tags/v$version")
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -z "$tagged" ]; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          elif [ -n "$before" ] && [ "$before" != "$version" ] && [ -z "$tagged" ]; then
             echo "release=true" >> "$GITHUB_OUTPUT"
           else
             echo "No new version to release (was ${before:-none}, now $version)."

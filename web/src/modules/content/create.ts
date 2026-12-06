@@ -26,10 +26,14 @@ function start(d: FieldDescriptor, key: string, title: string, date: string, slu
       const first = d.variants?.[0];
       return first ? start({ ...first, required: true }, key, title, date, slug) : { reason: `${key} has no variant to start from` };
     }
-    // A required reference or image starts empty: the form marks it and the writer fills it in,
+    // A required reference, image or colour starts empty: the form marks it and the writer fills it in,
     // and nothing is written until they save.
     case "reference":
-    case "image": return { value: "" };
+    case "image":
+    case "file":
+    case "code":
+    case "color": return { value: "" };
+    case "uuid": return { value: crypto.randomUUID() };
     default:
       return { reason: `${key || "This entry"} is required and has no default, so it cannot be created here` };
   }
@@ -56,4 +60,24 @@ export function startingFields(d: FieldDescriptor, title: string, date = today()
   const value = "value" in result ? result.value : {};
   if (!value || typeof value !== "object" || Array.isArray(value)) return { reason: "This collection's entries are not objects" };
   return { fields: value as Record<string, unknown> };
+}
+
+/**
+ * Wrap each `localized: true` starting value as `{ [locale]: value }` so a new fields-scheme
+ * entry already has maps the form and required-locale checks expect.
+ */
+export function localizeStartingFields(
+  schema: FieldDescriptor,
+  fields: Record<string, unknown>,
+  locale: string,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...fields };
+  for (const [name, child] of Object.entries(schema.properties ?? {})) {
+    if (!child.localized || !(name in out)) continue;
+    const value = out[name];
+    if (value && typeof value === "object" && !Array.isArray(value)) continue;
+    // Promote a legacy scalar (or a starter string) into the default-language slot.
+    out[name] = { [locale]: value };
+  }
+  return out;
 }

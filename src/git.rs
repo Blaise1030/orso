@@ -248,13 +248,31 @@ pub async fn checkpoint(dir: &Path, summary: &str) -> Result<Option<Checkpoint>,
     }))
 }
 
-/// Commit only the selected project-relative files, preserving unrelated index entries
-/// and all working-tree bytes. Paths must identify files, never directories or symlinks.
-/// Like project checkpoints, this requires an existing HEAD.
+/// Commit only the selected project-relative files as `checkpoint: <summary>`.
+/// Paths must identify files, never directories or symlinks. Requires an existing HEAD.
 pub async fn checkpoint_paths(
     dir: &Path,
     summary: &str,
     paths: &[PathBuf],
+) -> Result<Option<Checkpoint>, ApiError> {
+    commit_selected(dir, summary, paths, true).await
+}
+
+/// Like [`checkpoint_paths`], but the commit subject is `message` as given (no `checkpoint:`
+/// prefix). Used for content saves that follow `settings.commit.templates`.
+pub async fn commit_paths(
+    dir: &Path,
+    message: &str,
+    paths: &[PathBuf],
+) -> Result<Option<Checkpoint>, ApiError> {
+    commit_selected(dir, message, paths, false).await
+}
+
+async fn commit_selected(
+    dir: &Path,
+    summary: &str,
+    paths: &[PathBuf],
+    checkpoint_prefix: bool,
 ) -> Result<Option<Checkpoint>, ApiError> {
     let lock = lock_for(dir);
     let _guard = lock.lock().await;
@@ -353,7 +371,11 @@ pub async fn checkpoint_paths(
     reset.extend(selected);
     run_with_index(dir, &reset, Some(&prepared)).await?;
     let summary = clean_summary(summary);
-    let message = format!("{CHECKPOINT_PREFIX}{summary}");
+    let message = if checkpoint_prefix {
+        format!("{CHECKPOINT_PREFIX}{summary}")
+    } else {
+        summary.clone()
+    };
     let sha = run_with_index(
         dir,
         &["commit-tree", tree.trim(), "-p", &head, "-m", &message],
@@ -561,6 +583,97 @@ pub async fn range_diff(
     run(dir, &args).await
 }
 
+/// What the current branch changes against `main`: see [`branch_diff`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BranchDiff {
+    /// The ref compared against: `origin/main` when the project has it, else `main`; `None`
+    /// when there is neither (then `diff` is empty).
+    pub base: Option<String>,
+    /// The checked-out branch; `None` on a detached head.
+    pub branch: Option<String>,
+    /// Unified diff from where the branch left `base` to the working tree.
+    pub diff: String,
+}
+
+/// Everything the current branch changes against `main`: its commits plus uncommitted edits and
+/// new (untracked, not ignored) files, diffed from the merge base. Uses a throwaway index, so
+/// the real index and working tree are left untouched.
+pub async fn branch_diff(dir: &Path) -> Result<BranchDiff, ApiError> {
+    let branch = run(dir, &["symbolic-ref", "--quiet", "--short", "HEAD"])
+        .await
+        .ok()
+        .map(|b| b.trim().to_string())
+        .filter(|b| !b.is_empty());
+    let mut base_ref = None;
+    for candidate in ["origin/main", "main"] {
+        let spec = format!("{candidate}^{{commit}}");
+        if run(dir, &["rev-parse", "--verify", "--quiet", &spec])
+            .await
+            .is_ok()
+        {
+            base_ref = Some(candidate);
+            break;
+        }
+    }
+    let empty = |base: Option<&str>| BranchDiff {
+        base: base.map(str::to_string),
+        branch: branch.clone(),
+        diff: String::new(),
+    };
+    let Some(base_ref) = base_ref else {
+        return Ok(empty(None));
+    };
+    if run(dir, &["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])
+        .await
+        .is_err()
+    {
+        return Ok(empty(Some(base_ref)));
+    }
+    let base = run(dir, &["merge-base", base_ref, "HEAD"])
+        .await?
+        .trim()
+        .to_string();
+    /// Removes the throwaway index (and its lock) however the diff ends.
+    struct TempIndex(PathBuf);
+    impl Drop for TempIndex {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+            let _ = std::fs::remove_file(self.0.with_extension("lock"));
+        }
+    }
+    let unique = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or_default();
+    let tmp = TempIndex(std::env::temp_dir().join(format!(
+        "orso-branch-diff-{}-{unique}.index",
+        std::process::id()
+    )));
+    let index = tmp.0.clone();
+    run_with_index(dir, &["read-tree", "HEAD"], Some(&index)).await?;
+    run_with_index(dir, &["add", "-A", "--", "."], Some(&index)).await?;
+    let diff = run_with_index(
+        dir,
+        &[
+            "diff",
+            "--cached",
+            "--no-color",
+            "--no-ext-diff",
+            "--no-textconv",
+            "-M",
+            &base,
+        ],
+        Some(&index),
+    )
+    .await?;
+    Ok(BranchDiff {
+        base: Some(base_ref.to_string()),
+        branch,
+        diff,
+    })
+}
+
 /// One commit in a file's history. `path` is the file's name at that commit (it differs from
 /// the requested path across renames); `published` means the commit is reachable from `main`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -682,6 +795,72 @@ mod tests {
             b"our index"
         );
         assert!(!temporary.exists());
+    }
+
+    fn git(dir: &std::path::Path, args: &[&str]) {
+        let ok = std::process::Command::new("git")
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "commit.gpgsign=false",
+            ])
+            .args(args)
+            .current_dir(dir)
+            .output()
+            .unwrap()
+            .status
+            .success();
+        assert!(ok, "git {args:?}");
+    }
+
+    #[tokio::test]
+    async fn branch_diff_covers_commits_edits_and_new_files_since_main() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        git(dir, &["init", "-q", "-b", "main"]);
+        std::fs::write(dir.join("a.md"), "one\n").unwrap();
+        std::fs::write(dir.join(".gitignore"), "ignored.txt\n").unwrap();
+        git(dir, &["add", "-A"]);
+        git(dir, &["commit", "-qm", "base"]);
+        git(dir, &["checkout", "-qb", "content/x"]);
+        std::fs::write(dir.join("a.md"), "one\ntwo\n").unwrap();
+        git(dir, &["commit", "-qam", "edit"]);
+        // main moving on later is not part of this branch's changes.
+        git(dir, &["checkout", "-q", "main"]);
+        std::fs::write(dir.join("main-only.md"), "m\n").unwrap();
+        git(dir, &["add", "-A"]);
+        git(dir, &["commit", "-qm", "main moves"]);
+        git(dir, &["checkout", "-q", "content/x"]);
+        // Uncommitted and new files count too; ignored ones don't.
+        std::fs::write(dir.join("a.md"), "one\ntwo\nthree\n").unwrap();
+        std::fs::write(dir.join("new.md"), "fresh\n").unwrap();
+        std::fs::write(dir.join("ignored.txt"), "no\n").unwrap();
+
+        let before = std::process::Command::new("git")
+            .args(["status", "--porcelain"])
+            .current_dir(dir)
+            .output()
+            .unwrap()
+            .stdout;
+        let out = super::branch_diff(dir).await.unwrap();
+        assert_eq!(out.base.as_deref(), Some("main"));
+        assert_eq!(out.branch.as_deref(), Some("content/x"));
+        assert!(out.diff.contains("+two"), "{}", out.diff);
+        assert!(out.diff.contains("+three"));
+        assert!(out.diff.contains("b/new.md"));
+        assert!(!out.diff.contains("ignored.txt"));
+        assert!(!out.diff.contains("main-only.md"));
+        // The real index and working tree are untouched.
+        let after = std::process::Command::new("git")
+            .args(["status", "--porcelain"])
+            .current_dir(dir)
+            .output()
+            .unwrap()
+            .stdout;
+        assert_eq!(before, after);
     }
 
     #[test]

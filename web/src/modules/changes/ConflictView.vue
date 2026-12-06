@@ -9,7 +9,7 @@ import type { SplitterItem } from "@nuxt/ui";
 import type { ConflictChoice, ConflictPreviews, ConflictPreviewState } from "@/core/types";
 import { useDaemon } from "@/core/daemon";
 import { previewHref } from "@/core/previewOrigin";
-import { sectionIdForFile } from "@/modules/preview/conflictHighlight";
+import { sectionIdForFile } from "@/modules/preview";
 import ConflictFile from "./ConflictFile.vue";
 import { CHOICE_LABEL, conflictLabel, conflictSubject } from "./conflictLabels";
 import { useChangesStore } from "./store";
@@ -178,7 +178,7 @@ async function abandon() {
 
 
 <template>
-  <div class="bg-background absolute inset-0 z-20 flex min-h-0 flex-col" data-testid="conflict-view">
+  <div class="bg-default absolute inset-0 z-20 flex min-h-0 flex-col" data-testid="conflict-view">
     <header class="px-4 py-3">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0">
@@ -193,7 +193,7 @@ async function abandon() {
             <UButton color="neutral" variant="ghost" size="sm" label="Cancel" data-testid="abandon-conflict" @click="confirmAbandon = true" />
           </template>
           <template v-else>
-            <span class="text-muted text-sm">Stop and keep your change as it is?</span>
+            <span class="text-muted text-sm">Stop and keep your task as it is?</span>
             <UButton color="neutral" variant="ghost" size="sm" label="Go back" @click="confirmAbandon = false" />
             <UButton color="error" variant="soft" size="sm" label="Yes, stop" data-testid="confirm-abandon" :disabled="busy" @click="abandon" />
           </template>

@@ -5,7 +5,7 @@ import { EditorView, lineNumbers } from "@codemirror/view";
 import { defaultHighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { oneDark } from "@codemirror/theme-one-dark";
 import { useTheme } from "@/lib/theme";
-import { languageForPath } from "./language";
+import { languageForPath } from "@/lib/codeLanguage";
 
 const props = defineProps<{ code: string; path: string }>();
 
@@ -94,7 +94,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     ref="host"
-    class="file-codemirror bg-background h-full min-h-0 w-full overflow-hidden"
+    class="file-codemirror bg-default h-full min-h-0 w-full overflow-hidden"
     data-testid="file-content"
   />
 </template>

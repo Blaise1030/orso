@@ -42,6 +42,31 @@ pub async fn wait_ready(state: &AppState, id: &str) {
 }
 
 pub async fn start_fake(state: &AppState, id: &str) {
+    // The starter template ships no settings file, and without one the preview waits for setup.
+    let dir = state.projects.get(id).await.unwrap().dir;
+    if !orso::settings::has_settings_file(&dir) {
+        std::fs::write(dir.join("orso.yml"), "{}\n").unwrap();
+        for args in [
+            &["add", "orso.yml"][..],
+            &["commit", "-qm", "Add orso settings"][..],
+        ] {
+            let ok = std::process::Command::new("git")
+                .args([
+                    "-c",
+                    "user.name=orso",
+                    "-c",
+                    "user.email=orso@localhost",
+                    "-c",
+                    "commit.gpgsign=false",
+                ])
+                .args(args)
+                .current_dir(&dir)
+                .status()
+                .unwrap()
+                .success();
+            assert!(ok, "git {args:?}");
+        }
+    }
     state.devservers.start(id).await.unwrap();
     wait_ready(state, id).await;
 }

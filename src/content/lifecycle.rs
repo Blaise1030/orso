@@ -9,7 +9,7 @@
 use super::integration::{self, PREVIEW_SAVE_REASON};
 use super::mutation::{self as m, Leaf};
 use super::{catalog, images};
-use crate::{error::ApiError, git, state::AppState};
+use crate::{error::ApiError, state::AppState};
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 use std::os::unix::fs::PermissionsExt;
@@ -24,6 +24,8 @@ pub struct RenameEntry {
     /// Branch and content hash the editor opened the entry with.
     pub branch: String,
     pub hash: String,
+    /// Optional custom commit message when `allowCustomMessage` is on.
+    pub message: Option<String>,
 }
 
 pub struct DeleteEntry {
@@ -32,6 +34,8 @@ pub struct DeleteEntry {
     pub id: String,
     pub branch: String,
     pub hash: String,
+    /// Optional custom commit message when `allowCustomMessage` is on.
+    pub message: Option<String>,
 }
 
 /// A schema reference field in another entry that names the inspected entry.
@@ -186,18 +190,21 @@ pub(super) async fn check_references(
     fields: &Value,
 ) -> Result<(), ApiError> {
     let mut leaves: Vec<(Vec<Value>, String, Value)> = vec![];
-    rewrite(
-        &collection.fields,
-        fields,
-        &mut vec![],
-        &mut |desc, value, path| {
-            if desc["type"] == "reference" {
-                let target = desc["collection"].as_str().unwrap_or_default().to_string();
-                leaves.push((path.to_vec(), target, value.clone()));
-            }
-            None
-        },
-    );
+    let mut note = |desc: &Value, value: &Value, path: &[Value]| {
+        if desc["type"] == "reference" {
+            let target = desc["collection"].as_str().unwrap_or_default().to_string();
+            leaves.push((path.to_vec(), target, value.clone()));
+        }
+        None
+    };
+    if let Some(items) = fields.as_array() {
+        for (index, item) in items.iter().enumerate() {
+            let mut path = vec![Value::from(index)];
+            rewrite(&collection.fields, item, &mut path, &mut note);
+        }
+    } else {
+        rewrite(&collection.fields, fields, &mut vec![], &mut note);
+    }
     if leaves.is_empty() {
         return Ok(());
     }
@@ -307,11 +314,10 @@ async fn scan(
     for c in collections.iter().filter(|c| c.editable) {
         for e in catalog::entries(root, c).await? {
             let source = m::read_current(&m::resolve(root, &e.path)?)?;
-            let parsed = catalog::build_entry(
+            let parsed = c.parse_source(
                 c.name.clone(),
                 e.id.clone(),
                 e.path.clone(),
-                &c.kind,
                 source.clone(),
                 String::new(),
             );
@@ -405,7 +411,7 @@ pub async fn inspect_impact(
     let collections = catalog::list_collections(project_root).await?;
     let c = m::editable_in(&collections, collection)?;
     m::validate_id(id)?;
-    m::read_current(&m::resolve(project_root, &m::entry_path(&c, id)?)?)?;
+    m::read_current(&m::resolve(project_root, &m::default_entry_path(&c, id)?)?)?;
     Ok(analyze(project_root, &collections, &c.name, id, None)
         .await?
         .impact)
@@ -415,6 +421,29 @@ pub async fn inspect_impact(
 fn guard_lifecycle(c: &catalog::ContentCollection, verb: &str) -> Result<(), ApiError> {
     if c.singleton.is_some() {
         return Err(m::protected(format!("{} cannot be {verb}", c.name)));
+    }
+    let allowed = match verb {
+        "renamed" => c.operations.rename,
+        "deleted" => c.operations.delete,
+        _ => true,
+    };
+    if !allowed {
+        return Err(m::protected(format!(
+            "{} does not allow entries to be {verb}",
+            c.name
+        )));
+    }
+    if verb == "renamed" {
+        if let Some(filename) = c.filename.as_ref() {
+            if let Ok(spec) = crate::content::shape::filename_spec(filename) {
+                if spec.field == crate::content::shape::FilenameVisibility::Hidden {
+                    return Err(m::protected(format!(
+                        "{} names files from a template",
+                        c.name
+                    )));
+                }
+            }
+        }
     }
     Ok(())
 }
@@ -529,18 +558,31 @@ pub async fn rename_entry(
     let branch = m::require_content_change(&root, &request.branch).await?;
     let collections = catalog::list_collections(&root).await?;
     let c = m::editable_in(&collections, &request.collection)?;
-    let endpoint = state
-        .content_endpoint(&request.project)
-        .await?
-        .ok_or_else(|| ApiError::devserver(PREVIEW_SAVE_REASON))?;
     let (id, slug) = (request.id.as_str(), request.slug.as_str());
     guard_lifecycle(&c, "renamed")?;
-    m::validate_id(id)?;
-    m::validate_slug(slug)?;
+    if c.subfolders {
+        let safe =
+            |part: &str| !part.is_empty() && part != "." && part != ".." && !part.contains('\\');
+        if id.is_empty() || id.split('/').any(|part| !safe(part)) {
+            return Err(m::invalid_slug("invalid entry id"));
+        }
+        if !crate::content::shape::valid_rel_id(slug, true) {
+            return Err(m::invalid_slug(
+                "Slugs use lowercase letters, digits, and single hyphens",
+            ));
+        }
+    } else {
+        m::validate_id(id)?;
+        m::validate_slug(slug)?;
+    }
     if slug == id {
         return Err(m::invalid_slug("Choose a different slug"));
     }
-    let (old_rel, new_rel) = (m::entry_path(&c, id)?, m::entry_path(&c, slug)?);
+    m::refuse_translation_name(&c, slug)?;
+    let (old_rel, new_rel) = (
+        m::default_entry_path(&c, id)?,
+        m::default_entry_path(&c, slug)?,
+    );
     let source = m::read_current(&m::resolve(&root, &old_rel)?)?;
     if catalog::hash(&source) != request.hash {
         return Err(m::stale());
@@ -559,7 +601,24 @@ pub async fn rename_entry(
     let analysis = analyze(&root, &collections, &c.name, id, Some(slug)).await?;
 
     // Stage: the renamed entry's owned image paths and self-references, then every
-    // reference holder, each validated by the endpoint before anything is written.
+    // reference holder. `from_settings` collections are patched locally; others need
+    // the preview's `/__orso` endpoint.
+    let named = |name: &str| collections.iter().find(|x| x.name == name);
+    let needs_endpoint = !c.from_settings
+        || analysis
+            .rewrites
+            .iter()
+            .any(|r| named(&r.entry.collection).is_none_or(|target| !target.from_settings));
+    let endpoint = if needs_endpoint {
+        Some(
+            state
+                .content_endpoint(&request.project)
+                .await?
+                .ok_or_else(|| ApiError::devserver(PREVIEW_SAVE_REASON))?,
+        )
+    } else {
+        None
+    };
     let entry_dir = Path::new(&old_rel).parent().unwrap().to_str().unwrap();
     let old_prefix = format!("{}/", relative(entry_dir, &old_assets));
     let new_prefix = format!("{}/", relative(entry_dir, &new_assets));
@@ -591,15 +650,40 @@ pub async fn rename_entry(
         .body
         .replace(&format!("]({old_prefix}"), &format!("]({new_prefix}"));
     let body = (c.kind != "json" && body != parsed.body).then_some(body);
-    let new_source = integration::patch(&endpoint, &c.name, &source, &fields, &[], body.as_deref())
+    let new_source = if c.from_settings {
+        m::patch_local(&c, &source, &fields, body.as_deref())
+            .map_err(|e| in_entry(e, &c.name, id))?
+    } else {
+        integration::patch(
+            endpoint.as_ref().unwrap(),
+            &c.name,
+            &source,
+            &fields,
+            &[],
+            body.as_deref(),
+        )
         .await
-        .map_err(|e| in_entry(e, &c.name, id))?;
+        .map_err(|e| in_entry(e, &c.name, id))?
+    };
     let mut staged = vec![];
     for r in &analysis.rewrites {
         let e = &r.entry;
-        let next = integration::patch(&endpoint, &e.collection, &e.source, &r.fields, &[], None)
+        let next = match named(&e.collection) {
+            Some(target) if target.from_settings => {
+                m::patch_local(target, &e.source, &r.fields, None)
+                    .map_err(|err| in_entry(err, &e.collection, &e.id))?
+            }
+            _ => integration::patch(
+                endpoint.as_ref().unwrap(),
+                &e.collection,
+                &e.source,
+                &r.fields,
+                &[],
+                None,
+            )
             .await
-            .map_err(|err| in_entry(err, &e.collection, &e.id))?;
+            .map_err(|err| in_entry(err, &e.collection, &e.id))?,
+        };
         staged.push((e, next));
     }
 
@@ -670,12 +754,29 @@ pub async fn rename_entry(
     }
     paths.extend(staged.iter().map(|(e, _)| PathBuf::from(&e.path)));
     let summary = format!("Rename {}/{id} to {slug}", c.name);
-    let checkpoint = match git::checkpoint_paths(&root, &summary, &paths).await {
+    let tokens = super::commit_message::CommitTokens::for_rename(&c.name, &old_rel, &new_rel);
+    let checkpoint = match super::commit_message::commit_content(
+        state,
+        &root,
+        super::commit_message::ContentCommit {
+            project: &request.project,
+            collection: &c.name,
+            branch: &request.branch,
+            fallback: &summary,
+            tokens,
+            custom: request.message.as_deref(),
+            paths: &paths,
+        },
+    )
+    .await
+    {
         Ok(cp) => cp,
         Err(e) => return Err(journal.fail(e)),
     };
     emit_paths(state, &request.project, &root, &paths);
     m::emit_checkpoint(state, &request.project, checkpoint);
+    catalog::invalidate_entry_values(&root, Some(&old_rel));
+    catalog::invalidate_entry_values(&root, Some(&new_rel));
     Ok(catalog::build_entry(
         c.name,
         slug.into(),
@@ -697,7 +798,7 @@ pub async fn delete_entry(state: &AppState, request: DeleteEntry) -> Result<(), 
     let id = request.id.as_str();
     guard_lifecycle(&c, "deleted")?;
     m::validate_id(id)?;
-    let rel = m::entry_path(&c, id)?;
+    let rel = m::default_entry_path(&c, id)?;
     let source = m::read_current(&m::resolve(&root, &rel)?)?;
     if catalog::hash(&source) != request.hash {
         return Err(m::stale());
@@ -756,7 +857,22 @@ pub async fn delete_entry(state: &AppState, request: DeleteEntry) -> Result<(), 
     let mut paths = vec![PathBuf::from(&rel)];
     paths.extend(analysis.impact.assets.iter().map(PathBuf::from));
     let summary = format!("Delete {}/{id}", c.name);
-    let checkpoint = match git::checkpoint_paths(&root, &summary, &paths).await {
+    let tokens = super::commit_message::CommitTokens::for_path("delete", &c.name, &rel);
+    let checkpoint = match super::commit_message::commit_content(
+        state,
+        &root,
+        super::commit_message::ContentCommit {
+            project: &request.project,
+            collection: &c.name,
+            branch: &request.branch,
+            fallback: &summary,
+            tokens,
+            custom: request.message.as_deref(),
+            paths: &paths,
+        },
+    )
+    .await
+    {
         Ok(cp) => cp,
         Err(e) => return Err(journal.fail(e)),
     };
@@ -772,5 +888,6 @@ pub async fn delete_entry(state: &AppState, request: DeleteEntry) -> Result<(), 
     }
     emit_paths(state, &request.project, &root, &paths);
     m::emit_checkpoint(state, &request.project, checkpoint);
+    catalog::invalidate_entry_values(&root, Some(&rel));
     Ok(())
 }

@@ -36,7 +36,7 @@ vi.mock("@nuxt/ui/components/DropdownMenu.vue", async () => {
   };
 });
 
-const CHANGE: BrowserFrameSide = { key: "change", label: "This change", url: "https://pr-7.site.test/" };
+const CHANGE: BrowserFrameSide = { key: "change", label: "This task", url: "https://pr-7.site.test/" };
 const LIVE: BrowserFrameSide = { key: "live", label: "Live site", url: "https://site.test/docs/" };
 
 function mountFrame(frames: BrowserFrameSide[]) {
@@ -373,6 +373,92 @@ describe("BrowserFrame preview bridge", () => {
     await expect(refused).rejects.toThrow("The capture came out blank.");
     // A side without the bridge doesn't ask at all.
     await expect(bridge().captureSide("live", { x: 0, y: 0, width: 10, height: 10 })).rejects.toThrow("No preview bridge.");
+    w.unmount();
+  });
+
+  const PIN = { label: "1", path: "/pricing", x: 10, y: 1800, width: 300, height: 120, title: "ada: Hero" };
+
+  it("sends each side's bridge its own pins for the device shown, and reports a clicked one", async () => {
+    const pins = ref([
+      { ...PIN, id: "a", side: "change", device: "desktop" as const },
+      { ...PIN, id: "b", side: "change", device: "mobile" as const },
+      { ...PIN, id: "c", side: "live", device: "desktop" as const },
+    ]);
+    const clicked: string[] = [];
+    const device = ref<"desktop" | "mobile">("desktop");
+    const Host = defineComponent({
+      setup: () => () =>
+        h(TooltipProvider, null, {
+          default: () =>
+            h(BrowserFrame, { frames: [CHANGE, LIVE], pins: pins.value, device: device.value, onPin: (id: string) => clicked.push(id) }),
+        }),
+    });
+    const w = mount(Host, { attachTo: document.body });
+    const win = fakeWindow(w.get("iframe[data-testid='browser-frame-iframe-change']").element);
+    const sentPins = () =>
+      win.postMessage.mock.calls.map((c) => c[0] as { op: string; pins?: { id: string }[] }).filter((m) => m.op === "pins");
+    // A bridge that can't pin (an older build) is sent none.
+    reply(win, { op: "ready", capture: true });
+    await flushPromises();
+    expect(sentPins()).toEqual([]);
+    reply(win, { op: "ready", capture: true, pins: true });
+    await flushPromises();
+    expect(sentPins().at(-1)).toEqual({
+      type: "orso:preview",
+      op: "pins",
+      pins: [{ id: "a", n: "1", path: "/pricing", x: 10, y: 1800, w: 300, h: 120, title: "ada: Hero" }],
+    });
+    expect(win.postMessage.mock.calls.at(-1)![1]).toBe("https://pr-7.site.test");
+
+    // Another device: its pins instead.
+    device.value = "mobile";
+    await flushPromises();
+    expect(sentPins().at(-1)!.pins!.map((p) => p.id)).toEqual(["b"]);
+
+    // A click on a pin this side has; another side's pin, or an unknown one, is ignored.
+    reply(win, { op: "pin", id: "b" });
+    reply(win, { op: "pin", id: "c" });
+    reply(win, { op: "pin", id: "zzz" });
+    expect(clicked).toEqual(["b"]);
+    w.unmount();
+  });
+
+  it("asks a pinning page where it is scrolled, so a picked area is placed on the whole page", async () => {
+    const picks: { area?: unknown }[] = [];
+    const picking = ref<string | null>("change");
+    const Host = defineComponent({
+      setup: () => () =>
+        h(TooltipProvider, null, {
+          default: () =>
+            h(BrowserFrame, {
+              frames: [CHANGE, LIVE],
+              pickable: true,
+              picking: picking.value,
+              "onUpdate:picking": (v: string | null) => (picking.value = v),
+              onPick: (a: { area?: unknown }) => picks.push(a),
+            }),
+        }),
+    });
+    const w = mount(Host, { attachTo: document.body });
+    const el = w.get("iframe[data-testid='browser-frame-iframe-change']").element as HTMLIFrameElement;
+    const win = fakeWindow(el);
+    reply(win, { op: "ready", capture: true, pins: true });
+    // Shown at half size at (100, 50).
+    el.getBoundingClientRect = () => DOMRect.fromRect({ x: 100, y: 50, width: 720, height: 450 });
+    Object.defineProperty(el, "offsetWidth", { configurable: true, value: 1440 });
+    await flushPromises();
+    const overlay = w.get("[data-testid='browser-frame-pick-overlay-change']");
+    (overlay.element as HTMLElement).getBoundingClientRect = () => DOMRect.fromRect({ x: 100, y: 50, width: 720, height: 450 });
+    await overlay.trigger("pointerdown", { clientX: 110, clientY: 60, pointerId: 1 });
+    await overlay.trigger("pointermove", { clientX: 210, clientY: 100, pointerId: 1 });
+    await overlay.trigger("pointerup", { clientX: 210, clientY: 100, pointerId: 1 });
+    await flushPromises();
+    expect(picks).toEqual([]);
+    const asked = win.postMessage.mock.calls.map((c) => c[0] as { op: string; id: number }).find((m) => m.op === "where")!;
+    reply(win, { op: "where", id: asked.id, x: 0, y: 1500 });
+    await flushPromises();
+    expect(picks).toHaveLength(1);
+    expect(picks[0]!.area).toEqual({ x: 20, y: 1520, width: 200, height: 80 });
     w.unmount();
   });
 });

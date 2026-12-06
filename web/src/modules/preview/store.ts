@@ -4,24 +4,19 @@ import { useLocalStorage } from "@vueuse/core";
 import { useDaemon } from "@/core/daemon";
 import type { DevserverState } from "@/core/types";
 import { errorMessage, readPref, writePref } from "@orso/utils";
-import { useAgentOutboxStore } from "@/modules/chat/outbox";
+import { useAgentOutboxStore } from "@/modules/chat";
 import type { PickedElement } from "./elementPicker";
+import type { Device } from "@/components/ui/browser-frame";
 import { crashPrompt, pageErrorPrompt, type PageError } from "./pageErrors";
 
-export type Device = "desktop" | "tablet" | "mobile";
-
-/** Viewport width per device; `null` fills the panel. */
-export const DEVICE_WIDTH: Record<Device, number | null> = {
-  desktop: null,
-  tablet: 768,
-  mobile: 390,
-};
 
 export const usePreviewStore = defineStore("preview", () => {
   const daemon = useDaemon();
   const outbox = useAgentOutboxStore();
 
   const device = ref<Device>("desktop");
+  /** Canvas mode: every device side by side on a pan/zoom board, instead of one frame. */
+  const canvas = useLocalStorage("orso.preview.canvas", false);
   /** Force right-to-left layout in the preview. */
   const rtl = ref(false);
   /** Preview in dark mode (`prefers-color-scheme: dark` and a `dark` class on `<html>`). */
@@ -58,6 +53,13 @@ export const usePreviewStore = defineStore("preview", () => {
 
   function setDevice(next: Device) {
     device.value = next;
+    canvas.value = false;
+  }
+
+  function setCanvas(on: boolean) {
+    canvas.value = on;
+    // The picker restarts on whichever frame the board hands the bridge.
+    picking.value = false;
   }
 
   function toggleRtl() {
@@ -144,6 +146,8 @@ export const usePreviewStore = defineStore("preview", () => {
 
   return {
     device,
+    canvas,
+    setCanvas,
     rtl,
     dark,
     reloadNonce,

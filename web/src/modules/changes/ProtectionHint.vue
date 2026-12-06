@@ -6,7 +6,7 @@ import ULink from "@nuxt/ui/components/Link.vue";
 import { errorMessage } from "@orso/utils";
 import { useChangesStore } from "@/modules/changes/store";
 
-const props = defineProps<{ projectId: string }>();
+const props = defineProps<{ projectId: string; flow?: boolean }>();
 const changes = useChangesStore();
 
 async function onDismiss() {
@@ -26,12 +26,12 @@ async function onDismiss() {
     icon="i-hugeicons-shield-alert"
     title="Protect main so merges need review"
     close
-    class="bg-default absolute top-full right-0 z-50 mt-2 w-80 shadow-md"
+    :class="flow ? 'w-full' : 'bg-default absolute top-full right-0 z-50 mt-2 w-80 shadow-md'"
     data-testid="protection-hint"
   >
     <template #description>
       <p>
-        Anyone with push access can merge this change straight to <code>main</code>. Add a branch
+        Anyone with push access can merge this task straight to <code>main</code>. Add a branch
         protection rule that requires a pull request review.
       </p>
       <p class="mt-2 flex gap-3">

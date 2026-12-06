@@ -5,10 +5,15 @@ import {
   type ChatHistory,
   type ChatSummary,
   type ContentCollection,
+  type ContentNavNode,
+  type MediaConfig,
+  type MediaFile,
+  type MediaListing,
   type ContentEntrySummary,
   type ContentEntry,
   type ContentEntryUpdate,
   type ContentEntryCreate,
+  type ContentTranslationCreate,
   type ContentImageUpload,
   type SavedContentEntry,
   type ContentEntryRename,
@@ -50,10 +55,16 @@ import {
   type ReviewPreview,
   type TimelineItem,
   type RuntimeStatus,
+  type SetupProvider,
   type SetupSnapshot,
   type SetupStatus,
+  type AcpRegistryAgent,
+  type ChatProviderInfo,
   type Tree,
   type ReviewWithShots,
+  type PluginCatalogView,
+  type PluginInstallRecord,
+  type ProjectPlugins,
 } from "./types";
 
 export interface ApiErrorDetail { path: (string | number)[]; message: string }
@@ -205,12 +216,18 @@ export function createApi(
   const enc = encodeURIComponent;
 
   return {
+    listContentCatalog: (project: string) =>
+      json<{ collections: ContentCollection[]; nav?: ContentNavNode[]; media?: MediaConfig | null }>("GET", "/api/content/collections", { query: { project } }),
     listContentCollections: async (project: string): Promise<ContentCollection[]> =>
-      (await json<{collections: ContentCollection[]}>("GET", "/api/content/collections", {query:{project}})).collections,
+      (await json<{ collections: ContentCollection[]; nav?: ContentNavNode[] }>("GET", "/api/content/collections", { query: { project } })).collections,
     listContentEntries: async (project: string, collection: string): Promise<ContentEntrySummary[]> =>
       (await json<{entries: ContentEntrySummary[]}>("GET", "/api/content/entries", {query:{project,collection}})).entries,
-    contentEntry: (project: string, collection: string, id: string) =>
-      json<ContentEntry>("GET", "/api/content/entry", {query:{project,collection,id}}),
+    /** `locale` opens that language's file of a translated entry; omitted means the default. */
+    contentEntry: (project: string, collection: string, id: string, locale?: string) =>
+      json<ContentEntry>("GET", "/api/content/entry", {query:{project,collection,id,locale}}),
+    /** Copy the default-language file to `locale` on the active change. */
+    createContentTranslation: (body: ContentTranslationCreate) =>
+      json<ContentEntry>("POST", "/api/content/entry/translation", { body }),
     resolveContentPreviewPath: (project: string, collection: string, id: string) =>
       json<{ path: string }>("POST", "/api/content/preview-path", { body: { project, collection, id } }),
     contentHistory: async (project: string, collection: string, id: string): Promise<FileVersion[]> =>
@@ -239,13 +256,36 @@ export function createApi(
       json<{ entry: ContentEntry; entries: ContentEntrySummary[] }>("POST", "/api/content/entry/rename", { body }),
     deleteContentEntry: (body: ContentEntryDelete) =>
       json<{ entries: ContentEntrySummary[] }>("DELETE", "/api/content/entry", { body }),
+    /** One page of the media library folder `path` (library-relative; the library itself when omitted). */
+    listMedia: (project: string, library: string, opts: { path?: string; page?: number; perPage?: number } = {}) =>
+      json<MediaListing>("GET", `/api/projects/${enc(project)}/media/${enc(library)}`, {
+        query: { path: opts.path || undefined, page: opts.page?.toString(), perPage: opts.perPage?.toString() },
+      }),
+    /** Upload images into the library folder `path`, committed on the active change `branch`. */
+    uploadMedia: (project: string, library: string, body: { branch: string; path?: string; files: File[] }) => {
+      const form = new FormData();
+      form.append("branch", body.branch);
+      if (body.path) form.append("path", body.path);
+      for (const file of body.files) form.append("file", file, file.name);
+      return json<{ files: MediaFile[] }>("POST", `/api/projects/${enc(project)}/media/${enc(library)}`, { form });
+    },
+    /** Delete one library file on the active change `branch`. */
+    deleteMedia: (project: string, library: string, body: { branch: string; path: string }) =>
+      json<{ path: string }>("DELETE", `/api/projects/${enc(project)}/media/${enc(library)}`, { body }),
+    pluginCatalog: () => json<PluginCatalogView>("GET", "/api/plugins/catalog"),
+    projectPlugins: (projectId: string) => json<ProjectPlugins>("GET", `/api/projects/${enc(projectId)}/plugins`),
+    installPlugin: (projectId: string, pluginId: string) =>
+      json<PluginInstallRecord>("POST", `/api/projects/${enc(projectId)}/plugins/${enc(pluginId)}`),
+    uninstallPlugin: (projectId: string, pluginId: string, removeSkill: boolean) =>
+      empty("DELETE", `/api/projects/${enc(projectId)}/plugins/${enc(pluginId)}`, { query: { removeSkill } }),
     design: (project: string) => json<DesignDoc>("GET", "/api/design", { query: { project } }),
     /** Omit `hash` to create the file; the daemon refuses a stale hash or changed branch with 409. */
     saveDesign: (body: { project: string; branch: string; hash?: string; tokens: DesignTokens; body: string }) =>
       json<DesignDoc>("PUT", "/api/design", { body }),
     settings: (project: string) => json<SettingsDoc>("GET", "/api/settings", { query: { project } }),
     /** Omit `hash` to create the file; the daemon refuses a stale hash with 409 and invalid fields with 400. */
-    saveSettings: (body: { project: string; branch: string; hash?: string; settings: Record<string, unknown> }) =>
+    /** `source` is the file's new text, written as typed; `settings` is the older value form. */
+    saveSettings: (body: { project: string; branch: string; hash?: string; source?: string; settings?: Record<string, unknown>; file?: string }) =>
       json<SettingsDoc>("PUT", "/api/settings", { body }),
     health: () => json<Health>("GET", "/api/health"),
 
@@ -273,6 +313,10 @@ export function createApi(
     /** Save the rail's tab order app-wide (the desktop UI's localStorage doesn't survive relaunch). */
     saveRailOrder: (order: string[]) =>
       json<{ order: string[] }>("PUT", "/api/setup/rail-order", { body: { order } }),
+    /** First-run tours already finished or skipped (kept by the daemon, not this browser). */
+    toursSeen: async (): Promise<string[]> =>
+      (await json<{ seen: string[] }>("GET", "/api/setup/tours")).seen,
+    markTourSeen: (tour: string) => json<{ seen: string[] }>("POST", "/api/setup/tours", { body: { tour } }),
     /** Save the assistant order app-wide (it lives with the daemon, not this browser). */
     saveAssistantOrder: (order: string[]) =>
       json<{ order: string[] }>("PUT", "/api/setup/assistant-order", { body: { order } }),
@@ -297,6 +341,17 @@ export function createApi(
       json<ProviderSignInState>("POST", `/api/setup/providers/${enc(id)}/cancel`),
     signOutProvider: (id: string) =>
       json<{ signedOut: true }>("POST", `/api/setup/providers/${enc(id)}/sign-out`),
+    /** Cached ACP Registry agents available on this host. */
+    acpRegistry: async (): Promise<AcpRegistryAgent[]> =>
+      (await json<{ agents: AcpRegistryAgent[] }>("GET", "/api/setup/acp-registry")).agents,
+    addAcpRegistryAgent: (id: string, acceptLicense: boolean) =>
+      json<SetupProvider>("POST", `/api/setup/acp-registry/${enc(id)}/add`, {
+        body: { acceptLicense },
+      }),
+    addLocalAgent: (body: { id: string; displayName: string; acp: string[] }) =>
+      json<SetupProvider>("POST", "/api/setup/agents/local", { body }),
+    removeAgent: (id: string) =>
+      json<{ deleted: string }>("DELETE", `/api/setup/agents/${enc(id)}`),
     githubDeviceStart: () => json<DeviceStart>("POST", "/api/github/device"),
     githubDevicePoll: () => json<DevicePoll>("POST", "/api/github/device/poll"),
     githubSignOut: () => json<{ signedOut: true }>("POST", "/api/github/signout"),
@@ -309,13 +364,8 @@ export function createApi(
     restartDevserver: (id: string) =>
       json<unknown>("POST", `/api/projects/${enc(id)}/devserver/restart`),
 
-    chatProviders: async (): Promise<{ id: string; command: string[]; acp: string[] }[]> =>
-      (
-        await json<{ providers: { id: string; command: string[]; acp: string[] }[] }>(
-          "GET",
-          "/api/chat/providers",
-        )
-      ).providers,
+    chatProviders: async (): Promise<ChatProviderInfo[]> =>
+      (await json<{ providers: ChatProviderInfo[] }>("GET", "/api/chat/providers")).providers,
     /** The models an agent CLI offers; `id` is what its model flag takes. */
     agentModels: async (provider: string): Promise<{ id: string; name: string }[]> =>
       (
@@ -472,6 +522,9 @@ export function createApi(
     deployStatus: (project: string, sha: string): Promise<DeployStatus> =>
       json<DeployStatus>("GET", `/api/projects/${enc(project)}/deploy`, { query: { sha } }),
 
+    /** What the checked-out branch changes against `origin/main` (or `main`), uncommitted and new files included. */
+    branchDiff: (project: string) =>
+      json<{ base: string | null; branch: string | null; diff: string }>("GET", "/api/branch-diff", { query: { project } }),
     listCheckpoints: (project: string) => json<CheckpointLog>("GET", "/api/checkpoints", { query: { project } }),
     checkpointDiff: async (project: string, sha: string): Promise<string> =>
       (await send("GET", `/api/checkpoints/${enc(sha)}/diff`, { query: { project } })).text(),

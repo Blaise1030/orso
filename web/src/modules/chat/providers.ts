@@ -1,10 +1,10 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { useDaemon } from "@/core/daemon";
-import { useAssistantStore } from "@/modules/assistant/store";
+import { useAssistantStore } from "@/modules/assistant";
 import { readPref, writePref } from "@orso/utils";
 
-/** Assistants this UI can drive. */
+/** Built-in assistants (order hint only — not an allowlist). */
 export const CHAT_PROVIDERS = ["cursor", "claude", "codex", "opencode"];
 
 const PROVIDER_KEY = "orso.chat.provider";
@@ -15,6 +15,7 @@ const modelKey = (provider: string) => `orso.chat.model.${provider}`;
 export interface AgentProvider {
   id: string;
   command: string[];
+  displayName?: string;
 }
 
 export interface AgentModel {
@@ -35,10 +36,9 @@ export const useAgentProvidersStore = defineStore("agentProviders", () => {
    * snapshot says which are ready; until it lands, every provider the daemon lists.
    */
   const ready = computed(() =>
-    (assistant.snapshot
+    assistant.snapshot
       ? assistant.chatReadyProviders.map((p) => p.id)
-      : assistant.ordered(providers.value.map((p) => p.id))
-    ).filter((id) => CHAT_PROVIDERS.includes(id)),
+      : assistant.ordered(providers.value.map((p) => p.id)),
   );
 
   /**
@@ -49,14 +49,27 @@ export const useAgentProvidersStore = defineStore("agentProviders", () => {
   const preferred = computed<string | null>(() => {
     // Nothing known yet: the remembered pick, as before.
     if (!assistant.snapshot && !providers.value.length) return provider.value;
-    // A custom assistant (from the agents config) the daemon offers, picked on purpose:
-    // the setup check and the order don't know it, so keep it, as before the order existed.
     const pick = provider.value;
-    if (pick && !CHAT_PROVIDERS.includes(pick) && providers.value.some((p) => p.id === pick)) return pick;
+    // A custom / user-added assistant the daemon lists, picked on purpose:
+    // setup readiness may lag; keep the pick while the daemon still offers it.
+    if (
+      pick &&
+      !CHAT_PROVIDERS.includes(pick) &&
+      providers.value.some((p) => p.id === pick)
+    ) {
+      return pick;
+    }
     const ids = ready.value;
     if (!assistant.order && provider.value && ids.includes(provider.value)) return provider.value;
     return ids[0] ?? null;
   });
+
+  function displayName(id: string): string {
+    const fromChat = providers.value.find((p) => p.id === id);
+    if (fromChat?.displayName) return fromChat.displayName;
+    const fromSetup = assistant.providers.find((p) => p.id === id);
+    return fromSetup?.name || id;
+  }
 
   /** Per provider; absent until asked, empty when the daemon couldn't list them. */
   const models = ref<Record<string, AgentModel[]>>({});
@@ -72,7 +85,12 @@ export const useAgentProvidersStore = defineStore("agentProviders", () => {
 
   async function loadProviders() {
     try {
-      providers.value = await daemon.api.chatProviders();
+      const list = await daemon.api.chatProviders();
+      providers.value = list.map((p) => ({
+        id: p.id,
+        command: p.command,
+        displayName: p.displayName,
+      }));
     } catch {
       // An older daemon, or a transient failure: keep the current pick.
       return;
@@ -116,6 +134,7 @@ export const useAgentProvidersStore = defineStore("agentProviders", () => {
     ready,
     preferred,
     models,
+    displayName,
     setProvider,
     loadProviders,
     loadModels,

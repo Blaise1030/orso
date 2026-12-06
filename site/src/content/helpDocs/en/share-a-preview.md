@@ -1,31 +1,33 @@
 ---
 title: Share a preview
-description: Push your change and open a pull request others can review.
+description: Push your task and open a pull request others can review.
 category: review-publish
 order: 1
 ---
 
-When your change is ready for others to see, choose **Share preview**.
+When your task is ready for others to see, choose **Share preview** in the header. If there's nothing in the task yet, make an edit first.
 
 ## What happens
 
-1. orso pushes your change's branch to GitHub.
-2. It opens a draft pull request into `main`, with the change's title.
-3. If your site uses the template's deploy workflow ([set it up](/help/publish-to-cloudflare/)), the pull request gets its own preview link. orso shows that link once the deploy finishes.
+1. orso pushes your task's branch to GitHub.
+2. It opens a draft pull request into `main`, with the task's title.
+3. If your site uses the template's deploy workflow ([set it up](/help/publish-to-cloudflare/)), the pull request gets its own deployed preview. Once the deploy finishes, **Open deployed preview** appears in the task's status menu.
 
-Send the preview link to anyone who needs to see the change. They don't need orso to open it.
+Send the preview link to anyone who needs to see the task. They don't need orso to open it.
 
 ## Keep working
 
 You can keep editing after you share. Each time you share again, orso pushes your latest work to the same pull request, and the preview updates.
 
-## Mark it ready for review
+## Ask for review
 
-A new pull request starts as a draft. When you are finished, mark it ready for review so your reviewers know to look. See [Review a change](/help/review-a-change/).
+A new pull request starts as a draft. When you are finished, open the task's status menu and choose **Ask for review**. The task then shows up in your reviewers' **Reviews** inbox. See [Review a task](/help/review-a-change/).
+
+Changed your mind? Choose **Back to draft** in the same menu.
 
 ## Labels
 
-orso adds the `orso` label to its pull requests so reviewers can filter them. You can change this with `prLabels` in `orso.json`. See [Configure orso.json](/help/configure-orso-json/).
+orso adds the `orso` label to its pull requests so reviewers can filter them. You can change this with `prLabels` in `orso.yml`. See [Configure orso.yml](/help/configure-orso-yml/).
 
 ## A hint about protecting main
 

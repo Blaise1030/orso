@@ -1,6 +1,6 @@
 //! Per-project chat session records, `{state_dir}/{project}/sessions.json`.
 //!
-//! One record per chat. ACP chats do not store an [`crate::providers::AgentSession`]:
+//! One record per chat. ACP chats do not store an [`crate::assistant::providers::AgentSession`]:
 //! the live process calls `session/new` itself. `agent_session_id` is kept so records
 //! written by the old terminal stay readable. `model` is the optional model id chosen
 //! when the chat was created or last set.

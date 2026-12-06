@@ -14,13 +14,13 @@ import UCard from "@nuxt/ui/components/Card.vue";
 import UEmpty from "@nuxt/ui/components/Empty.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import UChatShimmer from "@nuxt/ui/components/ChatShimmer.vue";
-import { useProjectsStore } from "@/modules/projects/store";
-import { useAssistantStore } from "@/modules/assistant/store";
-import { openAssistantSetup } from "@/modules/assistant/dialog";
-import NewChangeDialog from "@/modules/changes/NewChangeDialog.vue";
+import { useProjectsStore } from "@/modules/projects";
+import { useAssistantStore, openAssistantSetup } from "@/modules/assistant";
+import { NewChangeDialog, useChangesStore } from "@/modules/changes";
 import { useAgentProvidersStore } from "@/modules/chat/providers";
-import { useChangesStore } from "@/modules/changes/store";
-import { DEVICE_WIDTH, usePreviewStore } from "@/modules/preview/store";
+import { DEVICE_WIDTH } from "@/components/ui/browser-frame";
+import { usePreviewStore } from "@/modules/preview";
+import { isMacDesktop } from "@/lib/desktop";
 import { projectTabFromRoute, type ProjectTab } from "@/router";
 import ChatComposer, { type ChatAttachment, type ChatReference } from "./ChatComposer.vue";
 import ChatHistory from "./ChatHistory.vue";
@@ -43,6 +43,7 @@ import { referenceLabel } from "./references";
 import ChatTitle from "./ChatTitle.vue";
 import { spawnRecovery, type RecoveryAction } from "./recovery";
 import { buildChatStreamUrl, createChatStream, type ChatStream } from "./stream";
+import { createStreamBatch } from "./streamBatch";
 import { useChatStore } from "./store";
 
 const props = withDefaults(
@@ -55,6 +56,7 @@ const props = withDefaults(
   { layout: "sidebar" },
 );
 const emit = defineEmits<{ minimize: []; close: [] }>();
+const macDesktop = isMacDesktop();
 const route = useRoute();
 const preview = usePreviewStore();
 
@@ -143,10 +145,31 @@ async function setAutoApprove(on: boolean) {
 }
 
 const messages = ref<UIMessage[]>([]);
-/** Index of the earliest rendered message; older history is available on demand. */
-const firstVisibleMessage = ref(0);
-const visibleMessages = computed(() => messages.value.slice(firstVisibleMessage.value));
-const input = ref("");
+/** Mounted window over the transcript: at most WINDOW_MAX messages render at once. */
+const WINDOW_MAX = 60;
+const windowStart = ref(0);
+/** End of the mounted window; `null` mounts through the latest message. */
+const windowEnd = ref<number | null>(null);
+const visibleMessages = computed(() => messages.value.slice(windowStart.value, windowEnd.value ?? undefined));
+/** Composer text is the active chat's draft; switching chats saves/restores each draft. */
+const input = computed({
+  get: () => (activeId.value ? store.draft(props.projectId, activeId.value) : ""),
+  set: (v: string) => { if (activeId.value) store.setDraft(props.projectId, activeId.value, v); },
+});
+const tailTrimmed = computed(() => windowEnd.value !== null && windowEnd.value < messages.value.length);
+function showLatestWindow() {
+  windowEnd.value = null;
+  windowStart.value = Math.max(0, messages.value.length - WINDOW_MAX);
+}
+function resetWindowToTail(count = 10) {
+  windowEnd.value = null;
+  windowStart.value = Math.max(0, messages.value.length - count);
+}
+/** Keep the mounted set bounded as the tail grows (publishes, optimistic sends, replays). */
+function clampWindow() {
+  if (windowEnd.value === null && messages.value.length - windowStart.value > WINDOW_MAX)
+    windowStart.value = messages.value.length - WINDOW_MAX;
+}
 const composer = ref<InstanceType<typeof ChatComposer> | null>(null);
 const historyOpen = ref(false);
 /** Pending POSTs are tracked per chat, so one session never blocks another. */
@@ -263,7 +286,6 @@ const errorRecovery = computed<RecoveryAction | null>(() => spawnRecovery(errorT
 const lastPrompt = ref<string | null>(null);
 
 /** Chunks already rendered; the SSE replays the transcript, so its first frames are duplicates. */
-let renderedChunks = 0;
 let transcript: Transcript | null = null;
 /** Every chunk in the open transcript, so it can be rebuilt once the chat's kind is known. */
 let chunkLog: UiChunk[] = [];
@@ -274,14 +296,16 @@ let streamChatId: string | null = null;
 function buildTranscript() {
   transcript = createTranscript({ hideSteps: isSync.value });
   for (const chunk of chunkLog) transcript.push(chunk);
-  renderedChunks = chunkLog.length;
   publishTranscript();
 }
 
 /** Rebuild the transcript from a snapshot; streamed chunks then append to it. */
 function setTranscript(chunks: UiChunk[]) {
+  // The rebuild republishes everything, so a pending batched publish is redundant.
+  batch.cancel();
   chunkLog = chunks.slice();
   buildTranscript();
+  if (openId) store.cacheTranscript(props.projectId, openId, chunkLog);
 }
 
 // The chat list can land after the transcript, so the summary's kind may arrive late.
@@ -299,9 +323,19 @@ function publishTranscript() {
   const last = next.length - 1;
   if (last >= 0) next[last] = { ...next[last]! };
   messages.value = next;
+  clampWindow();
+  // A live stream always mounts its tail, even while the user reads history above.
+  if (streaming.value && tailTrimmed.value) showLatestWindow();
 }
 
+/** Streamed chunks fold immediately but publish at frame rate; terminal chunks publish now. */
+const batch = createStreamBatch({
+  publish: publishTranscript,
+  onError: (e) => { errorText.value = errorMessage(e); },
+});
+
 function stopStream() {
+  batch.cancel();
   stream?.close();
   stream = null;
   streamChatId = null;
@@ -318,16 +352,10 @@ function startStream(id: string, restart = false) {
   if (!restart && stream && streamChatId === id) return;
   stopStream();
   const next = createChatStream({
-    url: () => buildChatStreamUrl(daemon.config.value, props.projectId, id),
-    skipOnFirstOpen: () => renderedChunks,
-    onReset: () => {
-      // EventSource reconnected: the daemon replays the transcript from the first chunk.
-      // Keep the last snapshot on screen until the replay's first frame replaces it.
-      chunkLog = [];
-      transcript = createTranscript({ hideSteps: isSync.value });
-      renderedChunks = 0;
-      firstVisibleMessage.value = 0;
-    },
+    // Server `after=` skips already-applied chunks on connect and reconnect.
+    // Prefer chunkLog: it updates on live applyChunk, not only on setTranscript.
+    initialApplied: () => chunkLog.length,
+    url: (applied) => buildChatStreamUrl(daemon.config.value, props.projectId, id, applied),
     onChunk: (chunk) => applyChunk(id, chunk),
   });
   if (!next.connect()) return;
@@ -340,8 +368,9 @@ function applyChunk(id: string, chunk: UiChunk) {
   transcript ??= createTranscript({ hideSteps: isSync.value });
   chunkLog.push(chunk);
   transcript.push(chunk);
-  publishTranscript();
+  batch.schedule(chunk);
   if (chunk.type === "turn_end") {
+    store.cacheTranscript(props.projectId, id, chunkLog);
     // The turn is over even if its `chat.turn` event never arrives.
     store.clearChatSending(props.projectId, id);
     // Nothing can still be waiting once the turn is over.
@@ -363,9 +392,18 @@ function applyChunk(id: string, chunk: UiChunk) {
 /** Fetch one chat's transcript. Draft ids (not saved yet) come back empty. */
 async function loadChat(id: string): Promise<ChatHistoryData | null> {
   const seq = ++opening;
-  loadingChat.value = true;
-  messages.value = [];
-  firstVisibleMessage.value = 0;
+  // Local-first: a visited chat paints from its cached chunks at once and
+  // revalidates below; only a never-seen chat shows the loading state.
+  const cached = store.cachedChunks(props.projectId, id);
+  loadingChat.value = !cached;
+  if (cached) {
+    setTranscript(cached);
+    resetWindowToTail();
+  } else {
+    messages.value = [];
+    windowStart.value = 0;
+    windowEnd.value = null;
+  }
   errorText.value = null;
   chatProvider.value = null;
   chatModel.value = null;
@@ -384,7 +422,7 @@ async function loadChat(id: string): Promise<ChatHistoryData | null> {
   agentProviders.setModel(history.provider, history.model);
   setTranscript(history.chunks);
   permissions.value = pendingPermissions(history);
-  firstVisibleMessage.value = Math.max(0, messages.value.length - 10);
+  resetWindowToTail();
   store.setChatRunning(props.projectId, id, history.running);
   if (id === activeId.value) startStream(id);
   return history;
@@ -439,9 +477,15 @@ watch(
   { immediate: true },
 );
 
-/** The sync just ended (or landed): stop following its now-final transcript. */
+/**
+ * The sync just ended (or landed): stop following its now-final transcript, then read the saved
+ * copy once. The event announcing the end can beat the closing status line down the stream, and
+ * that line ("Done. Your changes and the latest site are combined.") must still show.
+ */
 watch(syncFinished, (done) => {
-  if (done) stopStream();
+  if (!done) return;
+  stopStream();
+  if (activeId.value) void reload(activeId.value);
 });
 
 async function removeChat(id: string) {
@@ -545,11 +589,13 @@ async function sendNow(text: string): Promise<boolean> {
       chatModel.value = requestedModel;
     }
     if (id === activeId.value) {
+      showLatestWindow();
       optimisticId = `u-${crypto.randomUUID()}`;
       messages.value = [
         ...messages.value,
         { id: optimisticId, role: "user", parts: [{ type: "text", text: trimmed }] },
       ];
+      clampWindow();
     }
     await daemon.api.sendChatMessage(props.projectId, id, trimmed);
     // A chat is created by its first message; refresh the list so the new session
@@ -671,7 +717,9 @@ async function send(text: string, previewText = text) {
   const trimmed = text.trim();
   if (!trimmed) return;
   const id = activeId.value ?? store.newChat(props.projectId);
-  if (streaming.value || store.isQueuePaused(props.projectId, id) || store.queued[props.projectId]?.[id]?.length) {
+  // T3: a fresh send releases a held queue so drain can continue after Stop.
+  if (store.isQueuePaused(props.projectId, id)) store.setQueuePaused(props.projectId, id, false);
+  if (streaming.value || store.queued[props.projectId]?.[id]?.length) {
     store.enqueue(props.projectId, id, trimmed, previewText);
     if (!streaming.value) void drainQueue();
     return;
@@ -690,7 +738,10 @@ function submit(text: string) {
   const previewText = typed
     || references.value.map((r) => r.label).join(", ")
     || attachments.value.map((a) => a.name).join(", ");
-  input.value = "";
+  // Clear the draft synchronously (incl. its persisted copy) so a sent text
+  // cannot resurrect as a draft if the app closes before the debounce fires.
+  if (activeId.value) store.clearDraft(props.projectId, activeId.value);
+  else input.value = "";
   references.value = [];
   const paths = attachments.value.map((a) => a.path);
   attachments.value = [];
@@ -807,17 +858,24 @@ function suggest(text: string) {
 }
 
 function loadEarlierMessages() {
-  firstVisibleMessage.value = Math.max(0, firstVisibleMessage.value - 10);
+  windowStart.value = Math.max(0, windowStart.value - 10);
+  if (messages.value.length - windowStart.value > WINDOW_MAX) windowEnd.value = windowStart.value + WINDOW_MAX;
 }
 
-defineExpose({ insert, insertReference, send: sendWithPageContext, busy });
+defineExpose({ insert, insertReference, send: sendWithPageContext, startNew, busy });
 </script>
 
 <template>
-  <div data-testid="chat-panel" class="bg-background text-default flex h-full min-h-0 flex-col">
-    <div data-testid="chat-header" class="flex h-11 shrink-0 items-center gap-1 px-1.5">
+  <div
+    data-testid="chat-panel"
+    class="text-default bg-background flex h-full min-h-0 flex-col"
+  >
+    <div
+      data-testid="chat-header"
+      class="flex h-10 shrink-0 items-center gap-1 px-1.5"
+      :data-tauri-drag-region="macDesktop && layout !== 'floating' ? 'deep' : undefined"
+    >
       <ChatHistory
-        v-if="layout !== 'floating'"
         v-model:open="historyOpen"
         :chats="chats"
         :active-id="activeId"
@@ -844,7 +902,6 @@ defineExpose({ insert, insertReference, send: sendWithPageContext, busy });
         @click="changes.endSyncChat(projectId, activeSyncSessionId, activeId ?? undefined)"
       />
       <UButton
-        v-if="layout !== 'floating'"
         color="neutral"
         variant="ghost"
         size="sm"
@@ -862,15 +919,6 @@ defineExpose({ insert, insertReference, send: sendWithPageContext, busy });
           aria-label="Minimize agent"
           data-testid="agent-minimize"
           @click="emit('minimize')"
-        />
-        <UButton
-          color="neutral"
-          variant="ghost"
-          size="sm"
-          icon="i-hugeicons-cancel-01"
-          aria-label="Close agent"
-          data-testid="agent-close"
-          @click="emit('close')"
         />
       </template>
     </div>
@@ -916,7 +964,7 @@ defineExpose({ insert, insertReference, send: sendWithPageContext, busy });
       v-else
       :messages="visibleMessages"
       :streaming="streaming"
-      :can-load-earlier="firstVisibleMessage > 0"
+      :can-load-earlier="windowStart > 0"
       :list-class="['gap-4 p-3', streaming && 'pb-10']"
       @load-earlier="loadEarlierMessages"
     >
@@ -926,12 +974,25 @@ defineExpose({ insert, insertReference, send: sendWithPageContext, busy });
           :project-id="projectId"
           :message="m"
           :provider="provider"
+          :streaming="streaming && m.id === messages.at(-1)?.id"
           @assistant-action="handleAssistantAction($event.action, $event.provider)"
+          @edit-message="insert"
         />
       </template>
     </ChatTranscript>
 
     <div class="relative flex shrink-0 flex-col gap-2 p-2">
+      <UButton
+        v-if="tailTrimmed"
+        color="neutral"
+        variant="outline"
+        size="xs"
+        icon="i-hugeicons-arrow-down-01"
+        label="Show latest"
+        data-testid="chat-jump-latest"
+        class="self-center"
+        @click="showLatestWindow"
+      />
       <Transition
         enter-active-class="transition duration-200 ease-out"
         enter-from-class="translate-y-2 opacity-0"
@@ -1015,7 +1076,7 @@ defineExpose({ insert, insertReference, send: sendWithPageContext, busy });
         <template #header>
           <span class="text-highlighted text-xs font-semibold">Queued ({{ queued.length }})</span>
           <UButton
-            v-if="queuePaused"
+            v-if="queuePaused && streaming"
             variant="link"
             size="xs"
             class="p-0"
@@ -1095,6 +1156,7 @@ defineExpose({ insert, insertReference, send: sendWithPageContext, busy });
         :models="agentProviders.models"
         :provider-locked="chatProvider !== null"
         :streaming="streaming"
+        :can-resume="queuePaused && queued.length > 0"
         :blocked="composerBlocked"
         :locked="composerLocked"
         :attachments="attachments"
@@ -1104,6 +1166,7 @@ defineExpose({ insert, insertReference, send: sendWithPageContext, busy });
         :auto-approve="autoApprove"
         @submit="submit"
         @stop="stop"
+        @resume="resumeQueue"
         @attach="attach"
         @remove-attachment="attachments.splice($event, 1)"
         @remove-reference="references.splice($event, 1)"
@@ -1117,8 +1180,8 @@ defineExpose({ insert, insertReference, send: sendWithPageContext, busy });
     <NewChangeDialog
       v-model:open="showStartChange"
       :project-id="projectId"
-      heading="Start a change first"
-      description="The live site can't be edited directly. Name this change to continue with your prompt."
+      heading="Start a task first"
+      notice="You're on the live site, which can't be edited directly. Name this task to continue with your prompt."
       @created="onChangeCreated"
     />
   </div>

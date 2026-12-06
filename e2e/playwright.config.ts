@@ -8,6 +8,8 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   use: {
     headless: true,
+    // A click or fill on an element that never appears fails here, not at the test timeout.
+    actionTimeout: 30_000,
     trace: "on-first-retry",
   },
 });

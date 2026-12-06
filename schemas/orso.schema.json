@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "orso.json",
-  "description": "Per-project settings for the orso daemon, read from orso.json at the repo root. Every field is optional: missing fields fall back to the defaults noted below, and empty strings mean unset for the string settings. This schema mirrors the daemon's validation in src/settings.rs permissively: unknown top-level keys and unknown extra properties are preserved by the daemon on save, so they are allowed here; cross-field rules JSON Schema cannot express (duplicate content names, unknown or cyclic component references, whether root/installDir exist on disk) are still checked by the daemon and reported as invalid_settings.",
+  "title": "orso.yml / orso.json",
+  "description": "Per-project settings for the orso daemon, read from orso.yml (or the older orso.json) at the repo root; both hold this same document. Every field is optional: missing fields fall back to the defaults noted below, and empty strings mean unset for the string settings. This schema mirrors the daemon's validation in src/settings.rs permissively: unknown top-level keys and unknown extra properties are preserved by the daemon on save, so they are allowed here; cross-field rules JSON Schema cannot express (duplicate content names, unknown or cyclic component references, whether root/installDir exist on disk) are still checked by the daemon and reported as invalid_settings.",
   "type": "object",
   "additionalProperties": true,
   "properties": {
@@ -40,26 +40,207 @@
     },
     "content": {
       "type": "array",
-      "description": "CMS content structures (collections, files, and nav groups). When this is a non-empty array the daemon builds its content catalog from orso.json alone and ignores the Astro manifest (.astro/orso-content.json); when omitted or empty, the manifest path is used unchanged.",
+      "description": "CMS content: collections, single files, and groups that nest them under a sidebar heading. When this is a non-empty array the daemon builds its content catalog from the settings file alone and ignores the Astro manifest (.astro/orso-content.json); when omitted or empty, the manifest path is used unchanged.",
       "items": { "$ref": "#/$defs/contentNode" }
     },
     "components": {
       "type": "object",
       "description": "Reusable field definitions, referenced by a field's component property and resolved by the daemon at catalog time. Each value is a field definition (typically type object with nested fields).",
       "additionalProperties": { "$ref": "#/$defs/componentDefinition" }
+    },
+    "contentMerge": {
+      "type": "boolean",
+      "description": "When true (the default when omitted), saving an entry keeps keys that are not in the schema. When false, the save rewrites the document from the schema only."
+    },
+    "i18n": {
+      "type": "object",
+      "description": "The site's languages. Collections with their own i18n are translated: each entry has one file per language, and editors switch language on the entry.",
+      "additionalProperties": true,
+      "required": ["locales"],
+      "properties": {
+        "locales": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Language codes, like en, fr or pt-BR.",
+          "items": { "type": "string", "pattern": "^[A-Za-z]{2,3}([-_][A-Za-z0-9]{1,8})*$" }
+        },
+        "default": {
+          "type": "string",
+          "description": "The language new entries are written in and translations are copied from. One of locales; defaults to the first."
+        }
+      }
+    },
+    "media": {
+      "description": "Where uploaded files go. A string or { input, output } is one library named default. A list of named libraries lets fields pick one with options.media. input is relative to the repository root; entries store output + \"/\" + the file name. When omitted, uploads go to src/assets/<collection>/<entry>/.",
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        { "$ref": "#/$defs/mediaLibrary" },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "allOf": [
+              { "$ref": "#/$defs/mediaLibrary" },
+              { "required": ["name", "input", "output"] }
+            ]
+          }
+        }
+      ]
+    },
+    "settings": {
+      "type": "object",
+      "description": "Pages CMS-compatible repository settings. orso reads settings.commit and settings.content.merge.",
+      "additionalProperties": true,
+      "properties": {
+        "content": {
+          "type": "object",
+          "properties": {
+            "merge": {
+              "type": "boolean",
+              "description": "Keep keys the schema does not define (same as contentMerge)."
+            }
+          },
+          "additionalProperties": true
+        },
+        "commit": { "$ref": "#/$defs/commitSettings" }
+      }
+    },
+    "commit": {
+      "$ref": "#/$defs/commitSettings",
+      "description": "Same as settings.commit."
     }
   },
   "$defs": {
+    "commitTemplates": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "create": { "type": "string" },
+        "update": { "type": "string" },
+        "delete": { "type": "string" },
+        "rename": { "type": "string" }
+      }
+    },
+    "commitSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Commit message templates and options. identity is accepted and ignored: orso always commits as the signed-in user.",
+      "properties": {
+        "identity": {
+          "type": "string",
+          "enum": ["app", "user"],
+          "description": "Accepted for Pages CMS compatibility; ignored. orso always commits as the signed-in user."
+        },
+        "allowCustomMessage": {
+          "type": "boolean",
+          "description": "Show a commit message box on save."
+        },
+        "templates": { "$ref": "#/$defs/commitTemplates" }
+      }
+    },
+    "mediaLibrary": {
+      "type": "object",
+      "required": ["input", "output"],
+      "additionalProperties": true,
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "description": "Unique id referenced by a field's options.media. Required in a list." },
+        "label": { "type": "string", "description": "Name shown in the sidebar." },
+        "input": { "type": "string", "minLength": 1, "description": "Folder the files are saved in, relative to the repository root, e.g. public/uploads." },
+        "output": { "type": "string", "description": "Public path or URL the site serves the folder at, e.g. /uploads." },
+        "categories": {
+          "type": "array",
+          "items": { "enum": ["image", "document", "video", "audio", "compressed", "code", "font", "spreadsheet"] },
+          "description": "Allowed file types by category. Ignored when extensions is set."
+        },
+        "extensions": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "description": "Allowed extensions, such as [jpg, png, pdf]. Overrides categories."
+        },
+        "rename": {
+          "description": "How uploads are named: false keeps the original (default), true or safe makes it URL-safe, random generates a unique name.",
+          "oneOf": [
+            { "type": "boolean" },
+            { "enum": ["safe", "random"] }
+          ]
+        }
+      }
+    },
+    "contentI18n": {
+      "description": "Translate this collection. true uses the root i18n with translations named like about.fr.md. An object sets how translations are stored; locales and default override the root's.",
+      "oneOf": [
+        { "const": true },
+        {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "scheme": {
+              "enum": ["files", "fields"],
+              "description": "files: one file per language (about.fr.md). fields: language keys inside one file (title: {en, fr}). Default files."
+            },
+            "locales": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "description": "This collection's languages, instead of the root's.",
+              "items": { "type": "string", "pattern": "^[A-Za-z]{2,3}([-_][A-Za-z0-9]{1,8})*$" }
+            },
+            "default": {
+              "type": "string",
+              "description": "This collection's default language, instead of the root's."
+            },
+            "path": {
+              "type": "object",
+              "additionalProperties": true,
+              "description": "Where each language's file lives when scheme is files.",
+              "properties": {
+                "type": {
+                  "enum": ["filename", "folder"],
+                  "description": "filename: the language is in the file name (about.fr.md). folder: each language has a folder (fr/about.md). Default filename."
+                },
+                "position": {
+                  "enum": ["prefix", "suffix", "root", "collection", "parent", "custom"],
+                  "description": "For filename: suffix (about.fr.md, the default) or prefix (fr.about.md). For folder: collection (the collection's path/fr/about.md, the default), root (fr/ before the collection's path), parent (a fr folder beside the file, for nested entries) or custom (template)."
+                },
+                "separator": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[^/\\\\]+$",
+                  "description": "For filename: what joins the language and the name. Default \".\"."
+                },
+                "default": {
+                  "enum": ["omit", "explicit"],
+                  "description": "omit (the default): the default language's file has the plain name (about.md). explicit: it carries the language too (about.en.md, en/about.md)."
+                },
+                "template": {
+                  "type": "string",
+                  "pattern": "\\{locale\\}",
+                  "not": { "pattern": "(^|/)(\\.\\.|\\.[Gg][Ii][Tt]|\\.[Hh][Gg]|\\.[Ss][Vv][Nn]|\\.[Bb][Zz][Rr]|_[Dd][Aa][Rr][Cc][Ss]|\\.[Ff][Oo][Ss][Ss][Ii][Ll]|\\.[Jj][Jj])(/|$)" },
+                  "description": "For position custom: the folder of each language's files, containing {locale}, like src/content/{locale}/blog."
+                }
+              },
+              "if": {
+                "properties": { "type": { "const": "folder" } },
+                "required": ["type"]
+              },
+              "then": { "properties": { "position": { "enum": ["root", "collection", "parent", "custom"] } } },
+              "else": { "properties": { "position": { "enum": ["prefix", "suffix"] } } }
+            }
+          }
+        }
+      ]
+    },
     "contentNode": {
       "type": "object",
-      "description": "One node in the content tree: a collection (the default when type is omitted), a single file, or a nav-only group nesting other nodes under content.",
+      "description": "One entry in content: a collection (the default when type is omitted), a single file, or a group: a heading in the Content sidebar that nests other entries under items (or content) and has no path or fields.",
       "additionalProperties": true,
       "required": ["name"],
       "properties": {
         "name": {
           "type": "string",
           "minLength": 1,
-          "description": "Stable id for the node (API and routes). Must be unique across the whole flattened tree; the daemon rejects duplicates."
+          "description": "Stable id for the node (API and routes). Must be unique across the whole tree, groups included; the daemon rejects duplicates."
         },
         "label": {
           "type": "string",
@@ -69,22 +250,87 @@
           "type": "string",
           "enum": ["collection", "file", "group"],
           "default": "collection",
-          "description": "collection: many files under path matching pattern. file: the single file at path, edited as a singleton. group: nav only, nests nodes under content and must not have a path or fields."
+          "description": "collection: many files under path matching pattern. file: the single file at path, edited as a singleton. group: a heading in the Content sidebar that nests other entries under items (or content); it has no path or fields."
         },
         "path": {
           "type": "string",
           "minLength": 1,
-          "description": "Directory (collection) or file (file) under the root folder. Required for collection and file nodes; a group must not set a non-empty path."
+          "description": "Directory (collection) or file (file) under the root folder. Required for collection and file entries; a group must not have one."
         },
         "pattern": {
           "type": "string",
-          "pattern": "^(\\*\\.(md|mdx|json|yml|yaml)|[^*]+\\.(json|yml|yaml))$",
-          "description": "Glob under path for a collection. Supported forms are *.md, *.mdx, *.json, *.yml, *.yaml, or one literal .json/.yml/.yaml filename; the daemon also checks the pattern against kind (for example markdown only takes *.md). Defaults from kind when omitted (*.md, *.mdx, *.json, or *.yml)."
+          "pattern": "^(\\*\\*/)?\\*\\.[A-Za-z0-9]+$|^[^*\\s/]+\\.[A-Za-z0-9]+$",
+          "description": "Glob under path for a collection. Flat forms are *.md, *.mdx, *.json, *.yml, *.yaml, *.toml, *.csv, or *.ext for code and raw. **/*.ext is allowed when subfolders is true. A literal filename is allowed for a single data file. The daemon checks the pattern against kind."
         },
         "kind": {
           "type": "string",
-          "enum": ["markdown", "mdx", "json", "yaml"],
-          "description": "Entry format. Inferred from pattern (or, for a file, from path) when omitted."
+          "enum": ["markdown", "mdx", "json", "yaml", "toml", "datagrid", "code", "raw"],
+          "description": "Entry format. Inferred from pattern (or, for a file, from path) when omitted. format can name a frontmatter variant or an alternate encoding of the same kind."
+        },
+        "format": {
+          "type": "string",
+          "enum": ["yaml-frontmatter", "json-frontmatter", "toml-frontmatter", "yaml", "json", "toml", "datagrid", "code", "raw"],
+          "description": "How the file is parsed and written. Frontmatter formats use kind markdown (or mdx). datagrid is CSV. code and raw store the whole file as text."
+        },
+        "delimiters": {
+          "description": "Custom frontmatter delimiters. A string uses the same marker to open and close (for example \"+++\"). A pair is [open, close].",
+          "oneOf": [
+            { "type": "string", "minLength": 1 },
+            {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": { "type": "string", "minLength": 1 }
+            }
+          ]
+        },
+        "subfolders": {
+          "type": "boolean",
+          "description": "When true, a collection lists files in nested folders. **/*.ext requires this. Entry ids then include the folder path (2026/hello)."
+        },
+        "exclude": {
+          "type": "array",
+          "description": "File names or paths relative to the collection to leave out of the list (for example README.md).",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "filename": {
+          "description": "How new collection entries are named. A string is a template and the name is not edited. An object sets the template and when the name field is shown: false hides it, \"create\" shows it only while creating, true shows it while creating and editing.",
+          "oneOf": [
+            { "type": "string", "minLength": 1 },
+            { "$ref": "#/$defs/filenameConfig" }
+          ]
+        },
+        "list": {
+          "type": "boolean",
+          "description": "When true on a JSON, YAML, or datagrid file, the document is an array of objects using fields as each item. datagrid is always a list."
+        },
+        "operations": { "$ref": "#/$defs/contentOperations" },
+        "i18n": { "$ref": "#/$defs/contentI18n" },
+        "preview": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Site path template for Open preview. Tokens: {slug}, {primary}, {year}, {month}, {day}, and {fieldName} for a top-level field. Example: /blog/{slug}/."
+        },
+        "commit": {
+          "$ref": "#/$defs/commitSettings",
+          "description": "Per-node override of settings.commit: templates and allowCustomMessage. identity is accepted and ignored."
+        },
+        "icon": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Hugeicons name in PascalCase, as Pages CMS writes it (for example News01 or Image01), shown next to the entry in the Content sidebar. Works on collections, files and groups. A name Hugeicons does not have shows the default icon."
+        },
+        "create": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Options for creating entries in a collection. label is the text of the new-entry button (default New entry).",
+          "properties": {
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Text of the new-entry button, for example Add a newsletter. Defaults to New entry."
+            }
+          }
         },
         "singleton": {
           "type": "boolean",
@@ -96,32 +342,57 @@
           "items": { "$ref": "#/$defs/field" }
         },
         "view": { "$ref": "#/$defs/contentView" },
+        "items": {
+          "type": "array",
+          "description": "Entries nested under a group (type group): collections, files or other groups. Pages CMS calls this list items; orso also reads content.",
+          "items": { "$ref": "#/$defs/contentNode" }
+        },
         "content": {
           "type": "array",
-          "description": "Child nodes of a group.",
+          "description": "orso's older name for a group's items. A group lists its entries under items or content, not both.",
           "items": { "$ref": "#/$defs/contentNode" }
         }
       },
+      "if": {
+        "properties": { "type": { "const": "group" } },
+        "required": ["type"]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            { "required": ["path"] },
+            { "required": ["fields"] },
+            { "required": ["items", "content"] },
+            { "required": ["kind"] },
+            { "required": ["pattern"] },
+            { "required": ["format"] },
+            { "required": ["delimiters"] },
+            { "required": ["subfolders"] },
+            { "required": ["exclude"] },
+            { "required": ["filename"] },
+            { "required": ["list"] },
+            { "required": ["operations"] },
+            { "required": ["preview"] },
+            { "required": ["singleton"] },
+            { "required": ["view"] },
+            { "required": ["create"] },
+            { "required": ["i18n"] },
+            { "required": ["commit"] }
+          ]
+        }
+      },
+      "else": {
+        "required": ["path"],
+        "not": { "anyOf": [{ "required": ["items"] }, { "required": ["content"] }] }
+      },
       "allOf": [
         {
+          "description": "Only a collection can be translated.",
           "if": {
-            "properties": { "type": { "const": "group" } },
+            "properties": { "type": { "const": "file" } },
             "required": ["type"]
           },
-          "then": {
-            "allOf": [
-              {
-                "not": {
-                  "properties": { "path": { "minLength": 1 } },
-                  "required": ["path"]
-                }
-              },
-              {
-                "properties": { "fields": { "type": "null" } }
-              }
-            ]
-          },
-          "else": { "required": ["path"] }
+          "then": { "not": { "required": ["i18n"] } }
         }
       ]
     },
@@ -129,7 +400,6 @@
       "type": "object",
       "description": "List-view configuration for a collection: which projected field values the entry list shows, sorts, and searches. Dotted paths (author.name) are allowed; unknown paths render as empty cells.",
       "additionalProperties": true,
-      "required": ["fields"],
       "properties": {
         "fields": {
           "type": "array",
@@ -150,7 +420,37 @@
           "description": "Fields the list search matches against. Defaults to fields plus the entry id.",
           "items": { "type": "string" }
         },
-        "default": { "$ref": "#/$defs/contentViewDefault" }
+        "default": { "$ref": "#/$defs/contentViewDefault" },
+        "layout": {
+          "enum": ["list", "tree"],
+          "description": "list (the default) shows entries as a flat list or table. tree shows nested folders, which can be folded."
+        },
+        "node": {
+          "description": "Tree layout: the file that stands for its folder (index.md), so a folder's name opens it. A file name, or { filename, hideDirs }.",
+          "oneOf": [
+            { "type": "string", "pattern": "^[^/\\\\]+$" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["filename"],
+              "properties": {
+                "filename": {
+                  "type": "string",
+                  "pattern": "^[^/\\\\]+$",
+                  "description": "The file that stands for its folder, such as index.md or _index.md."
+                },
+                "hideDirs": {
+                  "enum": ["nodes", "others", "all"],
+                  "description": "Folders the tree leaves out: nodes (folders with a node file, shown as that entry), others (folders without one), or all."
+                }
+              }
+            }
+          ]
+        },
+        "foldersFirst": {
+          "type": "boolean",
+          "description": "Tree layout: true lists folders before entries."
+        }
       }
     },
     "contentViewDefault": {
@@ -165,7 +465,7 @@
     },
     "field": {
       "type": "object",
-      "description": "One editor field. Exactly one of type or component must be set: component references a reusable definition in the top-level components object (which must exist and must not be cyclic; the daemon checks both). Known types are string, text, rich-text (only on the field named body), number, boolean, date, literal, enum, select (shown as enum), array (with items), object and union (with nested fields), reference (with collection), image, and unsupported. Unknown type names are preserved in the file and shown read-only in the entry form, so type is deliberately not an enum here. Extra properties (for example values for enum/select, items, collection, description, pattern) are stored and passed through, so they are allowed.",
+      "description": "One editor field. Exactly one of type or component must be set: component references a reusable definition in the top-level components object (which must exist and must not be cyclic; the daemon checks both). Known types are string, text (a multi-line string), rich-text (only on the field named body), number, boolean, date, literal, enum, select (shown as enum), array (with items), object (with nested fields), union (one object of several shapes: its variants are the blocks, or the object fields under fields named for each variant; the chosen variant's name is stored under discriminator, type by default), reference (with collection), image, block (with blocks), code, color (a CSS colour; the picker writes #rrggbb), file, uuid, and unsupported. Unknown type names are preserved in the file and shown read-only in the entry form, so type is deliberately not an enum here. Extra properties (for example values for enum/select, items, collection, description, pattern, language, blocks) are stored and passed through, so they are allowed. Pages CMS spellings are read too: list (a repeatable field, the same as type array with items) and options (the same as the flat values, multiple, collection and language).",
       "additionalProperties": true,
       "properties": {
         "name": {
@@ -182,10 +482,25 @@
         },
         "label": { "type": "string", "description": "Form label. Defaults to the field name." },
         "description": { "type": "string", "description": "Help text stored with the field." },
-        "required": { "type": "boolean", "description": "Whether the entry form requires a value. Defaults to true." },
-        "hidden": { "type": "boolean", "description": "Omit this field from the entry form." },
-        "readonly": { "type": "boolean", "description": "Show this field read-only in the entry form." },
-        "pattern": { "type": "string", "description": "Validation pattern stored with the field." },
+        "required": { "type": "boolean", "description": "Whether a value is needed to save. Defaults to true (present, may be empty); true written out also refuses an empty value." },
+        "hidden": { "type": "boolean", "description": "Omit this field from the entry form. Its value is kept on save." },
+        "readonly": { "type": "boolean", "description": "Show this field read-only in the entry form, along with every field inside it. A save that changes it is refused." },
+        "localized": { "type": "boolean", "description": "With i18n.scheme fields: store one value per language (title: {en, fr}). Shared fields omit this. Do not nest localized inside localized." },
+        "pattern": {
+          "description": "Regular expression the value must match before saving, or { regex, message } to show your own message.",
+          "oneOf": [
+            { "type": "string" },
+            {
+              "type": "object",
+              "required": ["regex"],
+              "properties": {
+                "regex": { "type": "string" },
+                "message": { "type": "string" }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "values": {
           "type": "array",
           "description": "Allowed values for enum/select fields.",
@@ -195,19 +510,80 @@
           "type": "string",
           "description": "For reference fields, the collection entry ids are picked from."
         },
+        "list": {
+          "description": "Repeat this field: true, or { min, max, default, collapsible: { collapsed, summary } }. The value is stored as a list; the same as type array with this field as items.",
+          "oneOf": [
+            { "type": "boolean" },
+            {
+              "type": "object",
+              "properties": {
+                "min": { "type": "integer", "minimum": 0 },
+                "max": { "type": "integer", "minimum": 0 },
+                "default": { "type": "array", "items": {} },
+                "collapsible": { "$ref": "#/$defs/field/properties/collapsible" }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "min": { "type": "integer", "minimum": 0, "description": "For array fields, the fewest items an entry may save with." },
+        "max": { "type": "integer", "minimum": 0, "description": "For array fields, the most items an entry may save with." },
+        "collapsible": {
+          "description": "For array fields, show items as cards that open and close: true, or { collapsed, summary }. summary is shown on each card, with {index} (from 1) and {fields.name}.",
+          "oneOf": [
+            { "type": "boolean" },
+            {
+              "type": "object",
+              "properties": {
+                "collapsed": { "type": "boolean", "description": "Start each item closed." },
+                "summary": { "type": "string", "description": "Text on each card, e.g. {index}. {fields.title}." }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "multiple": { "type": "boolean", "description": "For select and reference fields, choose several values; the value is stored as a list." },
+        "options": {
+          "type": "object",
+          "description": "Pages CMS spelling of the type's settings: values and multiple (select), collection and multiple (reference), format (code). The same as the flat keys.",
+          "additionalProperties": true,
+          "properties": {
+            "values": { "type": "array", "items": {} },
+            "multiple": { "type": "boolean" },
+            "collection": { "type": "string" },
+            "format": { "type": "string" }
+          }
+        },
         "items": {
           "description": "For array fields, the definition of each item (a nested field definition).",
           "allOf": [{ "$ref": "#/$defs/field" }]
         },
         "fields": {
           "type": "array",
-          "description": "Nested fields for object and union fields.",
+          "description": "Nested fields for object fields. On a union field without blocks, each entry is one variant: an object field named for the variant.",
           "items": { "$ref": "#/$defs/field" }
         },
         "properties": {
           "type": "object",
           "description": "Nested field definitions by name, in descriptor shape.",
           "additionalProperties": { "$ref": "#/$defs/field" }
+        },
+        "language": {
+          "type": "string",
+          "description": "Language a code field is highlighted in, such as css, javascript, typescript, json, yaml, html or markdown. Unknown names show as plain text. options.format (the Pages CMS spelling) is read the same way when language is not set."
+        },
+        "blocks": {
+          "type": "array",
+          "description": "Shapes allowed in a block field (stored as a list of objects with a type discriminator) or a union field (one object; its discriminator key is type unless discriminator names another). Each entry has a name and fields. On a union, names must be unique and no field may share the discriminator's name, or the field is shown read-only.",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "label": { "type": "string" },
+              "fields": { "type": "array", "items": { "$ref": "#/$defs/field" } }
+            }
+          }
         }
       },
       "allOf": [
@@ -232,6 +608,32 @@
     "componentDefinition": {
       "description": "A reusable field definition stored in the top-level components object. Same shape as a field; typically type object with nested fields, and usually without a name of its own.",
       "allOf": [{ "$ref": "#/$defs/field" }]
+    },
+    "filenameConfig": {
+      "type": "object",
+      "required": ["template"],
+      "additionalProperties": false,
+      "properties": {
+        "template": {
+          "type": "string",
+          "minLength": 1,
+          "description": "File name template. Tokens: {primary}, {slug}, {year}, {month}, {day}, {hour}, {minute}, {second}, {fields.name}, and {name}."
+        },
+        "field": {
+          "description": "false hides the name, \"create\" shows it only while creating, true shows it while creating and editing.",
+          "oneOf": [{ "type": "boolean" }, { "const": "create" }]
+        }
+      }
+    },
+    "contentOperations": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Which entry actions the editor offers. A collection defaults to all true. A file defaults to create true, rename false, delete true.",
+      "properties": {
+        "create": { "type": "boolean" },
+        "rename": { "type": "boolean" },
+        "delete": { "type": "boolean" }
+      }
     }
   }
 }

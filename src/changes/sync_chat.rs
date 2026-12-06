@@ -295,7 +295,8 @@ pub async fn end(
     else {
         return Ok(());
     };
-    emit(state, &updated);
+    // The closing line before the event: a UI that reloads the chat on `sync.changed` must
+    // already find it in the transcript.
     state.chats.record(
         project,
         chat,
@@ -304,6 +305,7 @@ pub async fn end(
             text: copy.to_string(),
         },
     );
+    emit(state, &updated);
     let _ = state.chats.cancel(project, chat).await;
     state.chats.forget(project, chat);
     discard_worktree(state, project, &dir.join("sync").join(chat)).await;
@@ -668,7 +670,7 @@ pub async fn build(state: &AppState, record: &SessionRecord) -> Result<(), Build
         .unwrap_or_else(|_| crate::settings::ProjectSettings::defaults());
     let site = settings.site_dir(&worktree);
     // A repair build finds the link already there.
-    match crate::conflict_preview::link_node_modules(
+    match crate::changes::conflict_preview::link_node_modules(
         &settings.install_path(&project_dir),
         &settings.install_path(&worktree),
     ) {
@@ -719,7 +721,7 @@ pub async fn build(state: &AppState, record: &SessionRecord) -> Result<(), Build
         }
     };
     // Dropping the group kills npm and everything it started, including after a timeout.
-    let group = crate::conflict_preview::BuildGroup(child.id().map(|pid| pid as i32));
+    let group = crate::changes::conflict_preview::BuildGroup(child.id().map(|pid| pid as i32));
     let waited = tokio::time::timeout(BUILD_LIMIT, child.wait_with_output()).await;
     drop(group);
     let (failed, output) = match waited {

@@ -1,6 +1,6 @@
 [package]
 name = "orso"
-version = "0.1.19"
+version = "0.1.20"
 edition = "2021"
 description = "Local site builder daemon"
 license = "MIT"
@@ -29,12 +29,16 @@ tokio = { version = "1.53.1", features = ["rt-multi-thread", "macros", "net", "s
 tower-http = { version = "0.7.1", features = ["cors"] }
 notify = "8.2.0"
 bytes = "1"
-reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls", "stream"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls", "stream", "blocking"] }
 base64 = "0.22"
+ed25519-dalek = "2"
+semver = "1"
 futures-util = "0.3"
 
 sha2 = "0.10"
 serde_yaml = "0.9"
+toml = "0.8"
+regex = "1"
 flate2 = "1.1"
 tar = "0.4"
 zip = { version = "9.3", default-features = false, features = ["deflate"] }
@@ -45,3 +49,151 @@ tempfile = "3.27.0"
 tokio = { version = "1.53.1", features = ["io-util"] }
 tower = { version = "0.5.3", features = ["util"] }
 tokio-tungstenite = "0.29"
+
+[[test]]
+name = "design"
+path = "tests/design/design.rs"
+
+[[test]]
+name = "chat"
+path = "tests/chat/chat.rs"
+
+[[test]]
+name = "content_catalog"
+path = "tests/content/content_catalog.rs"
+
+[[test]]
+name = "content_checkpoint"
+path = "tests/content/content_checkpoint.rs"
+
+[[test]]
+name = "content_e2e"
+path = "tests/content/content_e2e.rs"
+
+[[test]]
+name = "content_endpoint"
+path = "tests/content/content_endpoint.rs"
+
+[[test]]
+name = "content_history"
+path = "tests/content/content_history.rs"
+
+[[test]]
+name = "content_images"
+path = "tests/content/content_images.rs"
+
+[[test]]
+name = "content_integration"
+path = "tests/content/content_integration.rs"
+
+[[test]]
+name = "content_lifecycle"
+path = "tests/content/content_lifecycle.rs"
+
+[[test]]
+name = "content_mutation"
+path = "tests/content/content_mutation.rs"
+
+[[test]]
+name = "content_translations"
+path = "tests/content/content_translations.rs"
+
+[[test]]
+name = "checkpoints"
+path = "tests/checkpoints/checkpoints.rs"
+
+[[test]]
+name = "projects"
+path = "tests/projects/projects.rs"
+
+[[test]]
+name = "project_init"
+path = "tests/projects/project_init.rs"
+
+[[test]]
+name = "template_deploy"
+path = "tests/projects/template_deploy.rs"
+
+[[test]]
+name = "preview"
+path = "tests/preview/preview.rs"
+
+[[test]]
+name = "devserver"
+path = "tests/preview/devserver.rs"
+
+[[test]]
+name = "devserver_token"
+path = "tests/preview/devserver_token.rs"
+
+[[test]]
+name = "watch"
+path = "tests/preview/watch.rs"
+
+[[test]]
+name = "settings"
+path = "tests/settings/settings.rs"
+
+[[test]]
+name = "setup"
+path = "tests/settings/setup.rs"
+
+[[test]]
+name = "setup_status"
+path = "tests/settings/setup_status.rs"
+
+[[test]]
+name = "change_guard"
+path = "tests/changes/change_guard.rs"
+
+[[test]]
+name = "changes"
+path = "tests/changes/changes.rs"
+
+[[test]]
+name = "changes_cleanup"
+path = "tests/changes/changes_cleanup.rs"
+
+[[test]]
+name = "changes_conflicts"
+path = "tests/changes/changes_conflicts.rs"
+
+[[test]]
+name = "changes_leave"
+path = "tests/changes/changes_leave.rs"
+
+[[test]]
+name = "conflict_preview"
+path = "tests/changes/conflict_preview.rs"
+
+[[test]]
+name = "get_latest"
+path = "tests/changes/get_latest.rs"
+
+[[test]]
+name = "sync_chat"
+path = "tests/changes/sync_chat.rs"
+
+[[test]]
+name = "sync_watchdog"
+path = "tests/changes/sync_watchdog.rs"
+
+[[test]]
+name = "push_shared"
+path = "tests/changes/push_shared.rs"
+
+[[test]]
+name = "github"
+path = "tests/github/github.rs"
+
+[[test]]
+name = "plugins"
+path = "tests/plugins/plugins.rs"
+
+# Faster debug builds and tests: keep file:line in panics and backtraces, drop
+# variable-level debug info (lldb can't inspect locals), and none for dependencies.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

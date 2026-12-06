@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive } from "vue";
+import { computed, reactive, ref } from "vue";
 import type { DynamicToolUIPart, UIMessage } from "ai";
 import { Markdown, type StreamMarkdownParserOptions } from "vue-stream-markdown";
 import "vue-stream-markdown/index.css";
@@ -19,7 +19,7 @@ import { openWebLink } from "./links";
 import { pageContextBadge, splitPageContext, viewportBadge } from "./pageContext";
 import {
   formatValue,
-  groupSteps,
+  groupStepsMemoized,
   stepsTitle,
   syncIsTerminal,
   syncPhaseData,
@@ -37,9 +37,13 @@ const props = defineProps<{
   message: UIMessage;
   /** The assistant behind the open chat; named by recovery actions. */
   provider?: string | null;
+  /** This message is still streaming: its actions stay hidden until it settles. */
+  streaming?: boolean;
 }>();
 const emit = defineEmits<{
   assistantAction: [{ action: "setup" | "signIn" | "retry"; provider: string }];
+  /** Load this user message's clean text back into the composer. */
+  editMessage: [text: string];
 }>();
 const daemon = useDaemon();
 const chatSteps = useChatSteps();
@@ -53,7 +57,34 @@ const userTexts = computed(() =>
     return [{ text, files: attached.files, context }];
   }),
 );
-const groups = computed(() => groupSteps(props.message.parts));
+const groups = computed(() => groupStepsMemoized(props.message));
+/** A sent text this long starts collapsed to a few lines, with Show more under it. */
+const LONG_LINES = 12;
+const LONG_CHARS = 800;
+const isLong = (text: string) => text.length > LONG_CHARS || text.split("\n").length > LONG_LINES;
+/** Indexes of long texts in this turn the writer expanded. */
+const expanded = reactive(new Set<number>());
+function toggleExpanded(i: number) {
+  if (expanded.has(i)) expanded.delete(i);
+  else expanded.add(i);
+}
+
+/** Clean text for copy/edit: user text without attachment paths or page-context blocks. */
+const plainText = computed(() =>
+  props.message.role === "user"
+    ? userTexts.value.map((t) => t.text).filter(Boolean).join("\n")
+    : props.message.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join(""),
+);
+const copied = ref(false);
+async function copyText() {
+  try {
+    await navigator.clipboard.writeText(plainText.value);
+    copied.value = true;
+    setTimeout(() => (copied.value = false), 1500);
+  } catch {
+    // Clipboard unavailable (permissions/insecure context): copy is best-effort.
+  }
+}
 /** Attached images that failed to load (e.g. a cross-site daemon); shown as file chips. */
 const broken = reactive(new Set<string>());
 
@@ -101,7 +132,7 @@ function act(action: "setup" | "signIn" | "retry", data: unknown) {
 
 <template>
   <!-- One user turn: each image, the file chips and the text are separate right-aligned bubbles. -->
-  <div v-if="message.role === 'user'" class="flex w-full flex-col items-end gap-1.5">
+  <div v-if="message.role === 'user'" class="group flex w-full flex-col items-end gap-1.5">
     <template v-for="(sent, i) in userTexts" :key="i">
       <template v-for="f in sent.files" :key="f.name">
         <UChatMessage
@@ -111,6 +142,7 @@ function act(action: "setup" | "signIn" | "retry", data: unknown) {
           :parts="[]"
           side="right"
           variant="soft"
+          color="primary"
           compact
           data-testid="chat-bubble"
           :ui="{ container: 'pb-0', content: 'overflow-hidden p-1' }"
@@ -142,6 +174,7 @@ function act(action: "setup" | "signIn" | "retry", data: unknown) {
         :parts="[]"
         side="right"
         variant="soft"
+        color="primary"
         compact
         data-testid="chat-bubble"
         :ui="{ container: 'pb-0', content: 'flex flex-wrap justify-end gap-1.5 space-y-0' }"
@@ -182,9 +215,17 @@ function act(action: "setup" | "signIn" | "retry", data: unknown) {
         :parts="[]"
         side="right"
         variant="soft"
+        color="primary"
         compact
         data-testid="chat-bubble"
-        :ui="{ container: 'pb-0', content: 'text-sm whitespace-pre-wrap' }"
+        :data-collapsed="isLong(sent.text) && !expanded.has(i) ? 'true' : undefined"
+        :ui="{
+          container: 'pb-0',
+          content: [
+            'min-h-0 space-y-0 text-sm whitespace-pre-wrap',
+            isLong(sent.text) && !expanded.has(i) && 'max-h-52 overflow-hidden mask-b-from-60% mask-b-to-100%',
+          ],
+        }"
       >
         <template #content>
           <template v-for="(seg, j) in segmentReferences(sent.text)" :key="j">
@@ -204,7 +245,35 @@ function act(action: "setup" | "signIn" | "retry", data: unknown) {
           </template>
         </template>
       </UChatMessage>
+      <UButton
+        v-if="sent.text && isLong(sent.text)"
+        color="neutral"
+        variant="link"
+        size="xs"
+        :trailing-icon="expanded.has(i) ? 'i-hugeicons-arrow-up-01' : 'i-hugeicons-arrow-down-01'"
+        :label="expanded.has(i) ? 'Show less' : 'Show more'"
+        :aria-expanded="expanded.has(i)"
+        data-testid="chat-message-expand"
+        class="mt-1"
+        @click="toggleExpanded(i)"
+      />
     </template>
+    <div
+      v-if="!streaming && plainText"
+      class="flex gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 motion-safe:duration-150"
+    >
+      <UButton
+        color="neutral" variant="ghost" size="xs"
+        :icon="copied ? 'i-hugeicons-tick-02' : 'i-hugeicons-copy-01'"
+        aria-label="Copy message" data-testid="chat-message-copy"
+        @click="copyText"
+      />
+      <UButton
+        color="neutral" variant="ghost" size="xs" icon="i-hugeicons-pencil-edit-02"
+        aria-label="Edit and resend" data-testid="chat-message-edit"
+        @click="emit('editMessage', plainText)"
+      />
+    </div>
   </div>
 
   <UChatMessage
@@ -215,6 +284,7 @@ function act(action: "setup" | "signIn" | "retry", data: unknown) {
     side="left"
     variant="naked"
     compact
+    class="group"
     :ui="{ container: 'pb-0', content: 'flex flex-col gap-2.5 space-y-0 text-sm' }"
   >
     <template #content>
@@ -357,6 +427,17 @@ function act(action: "setup" | "signIn" | "retry", data: unknown) {
             </template>
           </UAlert>
         </template>
+      </div>
+      <div
+        v-if="!streaming && plainText"
+        class="flex gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 motion-safe:duration-150"
+      >
+        <UButton
+          color="neutral" variant="ghost" size="xs"
+          :icon="copied ? 'i-hugeicons-tick-02' : 'i-hugeicons-copy-01'"
+          aria-label="Copy message" data-testid="chat-message-copy"
+          @click="copyText"
+        />
       </div>
     </template>
   </UChatMessage>

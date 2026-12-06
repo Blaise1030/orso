@@ -4,7 +4,7 @@ import UButton from "@nuxt/ui/components/Button.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
 import { Markdown, type StreamMarkdownParserOptions } from "vue-stream-markdown";
 import "vue-stream-markdown/index.css";
-import { openWebLink } from "@/modules/chat/links";
+import { openWebLink } from "@/modules/chat";
 import { ASSET_IMAGES } from "./assetImages";
 import { splitImageRuns, stripHtmlComments } from "./markdownText";
 

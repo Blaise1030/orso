@@ -8,9 +8,8 @@ import UCommandPalette from "@nuxt/ui/components/CommandPalette.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
 import { errorMessage } from "@orso/utils";
-import NewChangeDialog from "@/modules/changes/NewChangeDialog.vue";
-import { useChangesStore } from "@/modules/changes/store";
-import { openAssistantSetup } from "@/modules/assistant/dialog";
+import { NewChangeDialog, useChangesStore } from "@/modules/changes";
+import { openAssistantSetup } from "@/modules/assistant";
 import { filterGroups, type PaletteGroup, type PaletteItem } from "./palette/filter";
 import { usePaletteGroups } from "./palette/usePaletteGroups";
 
@@ -58,7 +57,7 @@ const changeGroups = computed<PaletteGroup[]>(() => {
   const id = projectId.value;
   if (!id) return [];
   return [{
-    heading: changes.listing ? "Changes (loading…)" : "Changes",
+    heading: changes.listing ? "Tasks (loading…)" : "Tasks",
     items: changes.items.map((c) => ({
       id: `change:${c.branch}`,
       label: c.title,
@@ -129,7 +128,7 @@ const inputProps = {
         :fuse="{ resultLimit: Infinity }"
         preserve-group-order
         :input="inputProps"
-        :placeholder="page === 'changes' ? 'Switch to change…' : 'Type a command or search…'"
+        :placeholder="page === 'changes' ? 'Switch to task…' : 'Type a command or search…'"
         :ui="{ content: 'max-h-[min(480px,60vh)]', itemLabelSuffix: 'text-xs' }"
       >
         <template #empty>

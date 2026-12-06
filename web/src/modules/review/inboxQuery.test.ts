@@ -76,3 +76,13 @@ describe("applyQuery", () => {
     expect(numbers("sort:updated-desc")[0]).toBe(1);
   });
 });
+
+describe("searchWords / withSearchWords", () => {
+  it("shows only the plain words and keeps the qualifiers when they change", async () => {
+    const { searchWords, withSearchWords } = await import("./inboxQuery");
+    expect(searchWords("is:open author:bob hero copy sort:created-asc")).toBe("hero copy");
+    expect(searchWords("is:open")).toBe("");
+    expect(withSearchWords("is:open author:bob hero", "pricing page ")).toBe("is:open author:bob pricing page");
+    expect(withSearchWords("is:closed hero", "")).toBe("is:closed");
+  });
+});

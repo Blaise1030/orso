@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, toRefs } from "vue";
+import { computed, reactive, ref, toRefs, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import type { DropdownMenuItem } from "@nuxt/ui";
 import UAlert from "@nuxt/ui/components/Alert.vue";
@@ -12,23 +12,23 @@ import UInput from "@nuxt/ui/components/Input.vue";
 import type { ChecksState, MyReviewState, ReviewItem } from "@/core/types";
 import { relativeTime } from "@/lib/relativeTime";
 import { reviewPath } from "@/router";
-import { applyQuery, DEFAULT_QUERY, parseQuery, setQualifier, SORT_KEY, type InboxSort, type ReviewFilter } from "./inboxQuery";
+import {
+  applyQuery,
+  DEFAULT_QUERY,
+  parseQuery,
+  searchWords,
+  setQualifier,
+  SORT_KEY,
+  withSearchWords,
+  type InboxSort,
+  type ReviewFilter,
+} from "./inboxQuery";
 import { labelStyle } from "./labels";
-import { useProjectsStore } from "@/modules/projects/store";
 import { useClosedInbox, useInbox } from "./queries";
-import { isMacDesktop } from "@/lib/desktop";
 
 const props = defineProps<{ projectId: string }>();
 const inbox = useInbox(() => props.projectId);
 const closed = useClosedInbox(() => props.projectId);
-const projects = useProjectsStore();
-/** "Shared changes on owner/repo labelled orso", leaving out what isn't known. */
-const subtitle = computed(() => {
-  const repo = projects.projects.find((p) => p.id === props.projectId)?.repo;
-  const labels = closed.labels;
-  if (!repo && labels.length === 0) return null;
-  return `Shared changes${repo ? ` on ${repo}` : ""}${labels.length ? ` labelled ${labels.join(", ")}` : ""}`;
-});
 /** One object for the template: open changes (shared with the rail) and closed ones. */
 const store = reactive({ ...toRefs(inbox), ...toRefs(closed) });
 const route = useRoute();
@@ -81,6 +81,7 @@ const authorItems = computed<DropdownMenuItem[]>(() =>
   authors.value.map((a) => ({
     type: "checkbox",
     label: a,
+    icon: "i-hugeicons-user-circle",
     checked: query.value.author?.toLowerCase() === a.toLowerCase(),
     testid: `review-filter-author-${a}`,
     onUpdateChecked: () => toggle("author", query.value.author, a),
@@ -96,30 +97,32 @@ const labelItems = computed<DropdownMenuItem[]>(() =>
     onUpdateChecked: () => toggle("label", query.value.label, l.name),
   })),
 );
-const REVIEW_FILTERS: { id: ReviewFilter; label: string }[] = [
-  { id: "new", label: "New" },
-  { id: "greenlit", label: "You greenlit" },
-  { id: "sent_back", label: "You sent back" },
-  { id: "yours", label: "Yours" },
+const REVIEW_FILTERS: { id: ReviewFilter; label: string; icon: string }[] = [
+  { id: "new", label: "Needs your review", icon: "i-hugeicons-view" },
+  { id: "greenlit", label: "You approved", icon: "i-hugeicons-checkmark-circle-02" },
+  { id: "sent_back", label: "You sent back", icon: "i-hugeicons-arrow-turn-backward" },
+  { id: "yours", label: "Made by you", icon: "i-hugeicons-user-edit-01" },
 ];
 const reviewItems = computed<DropdownMenuItem[]>(() =>
   REVIEW_FILTERS.map((r) => ({
     type: "checkbox",
     label: r.label,
+    icon: r.icon,
     checked: query.value.review === r.id,
     testid: `review-filter-review-${r.id}`,
     onUpdateChecked: () => toggle("review", query.value.review, r.id),
   })),
 );
-const SORTS: { id: InboxSort; label: string }[] = [
-  { id: "newest", label: "Newest" },
-  { id: "oldest", label: "Oldest" },
-  { id: "updated", label: "Recently updated" },
+const SORTS: { id: InboxSort; label: string; icon: string }[] = [
+  { id: "newest", label: "Newest", icon: "i-hugeicons-sort-by-down-01" },
+  { id: "oldest", label: "Oldest", icon: "i-hugeicons-sort-by-up-01" },
+  { id: "updated", label: "Recently updated", icon: "i-hugeicons-refresh" },
 ];
 const sortItems = computed<DropdownMenuItem[]>(() =>
   SORTS.map((s) => ({
     type: "checkbox",
     label: s.label,
+    icon: s.icon,
     checked: query.value.sort === s.id,
     testid: `review-sort-${s.id}`,
     // Newest is the default, so it leaves no qualifier behind.
@@ -128,21 +131,28 @@ const sortItems = computed<DropdownMenuItem[]>(() =>
 );
 const sortLabel = computed(() => SORTS.find((s) => s.id === query.value.sort)!.label);
 const MENUS = computed(() => [
-  { id: "author", label: "Author", items: authorItems.value, active: !!query.value.author },
-  { id: "label", label: "Label", items: labelItems.value, active: !!query.value.label },
-  { id: "reviews", label: "Reviews", items: reviewItems.value, active: !!query.value.review },
+  { id: "author", label: "Person", items: authorItems.value, active: !!query.value.author },
+  { id: "label", label: "Tag", items: labelItems.value, active: !!query.value.label },
+  { id: "reviews", label: "Status", items: reviewItems.value, active: !!query.value.review },
 ]);
 
 const STATE: Record<MyReviewState, { label: string; color: "primary" | "warning" | "success" }> = {
-  new: { label: "New", color: "primary" },
+  new: { label: "Needs review", color: "primary" },
   sent_back: { label: "You sent back", color: "warning" },
-  greenlit: { label: "You greenlit", color: "success" },
+  greenlit: { label: "You approved", color: "success" },
 };
 const CHECKS: Record<Exclude<ChecksState, "none">, { icon: string; class: string; label: string }> = {
   pending: { icon: "i-hugeicons-clock-01", class: "text-warning", label: "Checks running" },
-  passing: { icon: "i-hugeicons-checkmark-circle-02", class: "text-success", label: "Checks passing" },
-  failing: { icon: "i-hugeicons-cancel-circle", class: "text-error", label: "Checks failing" },
+  passing: { icon: "i-hugeicons-checkmark-circle-02", class: "text-success", label: "Checks passed" },
+  failing: { icon: "i-hugeicons-cancel-circle", class: "text-error", label: "Some checks failed" },
 };
+/** Plain words for the automatic checks: "10 of 14 checks passed" rather than "✕ 10/14". */
+function checksText(item: ReviewItem): string {
+  if (item.checks === "none") return "";
+  if (item.checks === "pending") return "Checks running";
+  if (item.checks === "passing") return "Checks passed";
+  return item.checksTotal ? `${item.checksPassed ?? 0} of ${item.checksTotal} checks passed` : "Some checks failed";
+}
 /** GitHub's pull request icon per state. */
 function prIcon(item: ReviewItem) {
   if (item.state === "merged") return { name: "i-hugeicons-git-merge", class: "text-violet-500", label: "Merged" };
@@ -151,39 +161,38 @@ function prIcon(item: ReviewItem) {
   return { name: "i-hugeicons-git-pull-request", class: "text-success", label: "Open" };
 }
 
-const draft = ref<string | null>(null);
+/**
+ * The box shows only the typed words: tabs and menus own the qualifiers (`is:`, `author:` …), so
+ * nobody has to read search syntax. Kept locally so a trailing space survives while typing.
+ */
+const words = ref(searchWords(q.value));
+watch(q, (value) => {
+  if (searchWords(value) !== words.value.trim()) words.value = searchWords(value);
+});
+function setWords(value: string) {
+  words.value = value;
+  setQ(withSearchWords(q.value, value));
+}
 const open = (number: number) => router.push(reviewPath(props.projectId, number));
-/** The macOS desktop app's traffic lights sit over this page's top-left corner. */
-const macDesktop = isMacDesktop();
 </script>
 
 <template>
   <div class="min-h-0 flex-1 overflow-y-auto" data-testid="review-inbox">
-    <div class="flex min-h-full flex-col gap-2 p-3">
-      <!-- No project top bar here: on the macOS desktop app the header clears the traffic lights
-           and is where the window is dragged from; its title centres on them (22px down). -->
-      <header
-        :class="['flex shrink-0 flex-col gap-0.5', macDesktop ? '-mt-1 pl-7 fullscreen:mt-0 fullscreen:pt-1 fullscreen:pl-0' : 'pt-1']"
-        :data-tauri-drag-region="macDesktop ? 'deep' : undefined"
-        data-testid="review-inbox-header"
-      >
-        <h1 class="text-highlighted text-lg font-semibold">Changes for review</h1>
-        <p v-if="subtitle" class="text-muted truncate text-sm" data-testid="review-inbox-subtitle">{{ subtitle }}</p>
-      </header>
-      <form class="flex shrink-0" role="search" @submit.prevent="draft !== null && setQ(draft)">
+    <div class="flex min-h-full flex-col gap-2 px-3 pt-2 pb-3">
+      <form class="flex shrink-0" role="search" @submit.prevent>
         <UInput
-          :model-value="draft ?? q"
+          :model-value="words"
           icon="i-hugeicons-search-01"
           size="md"
           class="w-full"
-          placeholder="Search changes"
-          aria-label="Search changes"
+          placeholder="Search by title or person"
+          aria-label="Search tasks"
           spellcheck="false"
           autocomplete="off"
           data-testid="review-search"
-          @update:model-value="setQ(String($event))"
+          @update:model-value="setWords(String($event))"
         >
-          <template v-if="q" #trailing>
+          <template v-if="words" #trailing>
             <UButton
               color="neutral"
               variant="link"
@@ -191,22 +200,22 @@ const macDesktop = isMacDesktop();
               icon="i-hugeicons-cancel-circle"
               aria-label="Clear search"
               data-testid="review-search-clear"
-              @click="setQ('')"
+              @click="setWords('')"
             />
           </template>
         </UInput>
       </form>
 
+      <!-- GitHub's pull request list: one box, a header bar with the tabs and menus, rows split by lines. -->
       <div
-        class="flex min-h-0 flex-1 flex-col"
+        class="border-default bg-default flex min-h-0 flex-col overflow-hidden rounded-lg border"
         data-testid="review-list-card"
       >
-        <!-- The shown tab is filled and outlined: a soft fill alone vanishes on white. -->
-        <div class="flex shrink-0 flex-wrap items-center gap-1">
+        <div class="bg-muted border-default flex shrink-0 flex-wrap items-center gap-1 border-b px-2 py-1.5">
           <UButton
             color="neutral"
-            :variant="query.state === 'open' ? 'subtle' : 'ghost'"
-            :class="query.state === 'open' ? 'text-highlighted' : 'text-muted'"
+            :variant="query.state === 'open' ? 'outline' : 'ghost'"
+            :class="query.state === 'open' ? 'text-highlighted bg-default font-semibold' : 'text-muted'"
             size="sm"
             icon="i-hugeicons-git-pull-request"
             :aria-pressed="query.state === 'open'"
@@ -217,8 +226,8 @@ const macDesktop = isMacDesktop();
           </UButton>
           <UButton
             color="neutral"
-            :variant="query.state === 'closed' ? 'subtle' : 'ghost'"
-            :class="query.state === 'closed' ? 'text-highlighted' : 'text-muted'"
+            :variant="query.state === 'closed' ? 'outline' : 'ghost'"
+            :class="query.state === 'closed' ? 'text-highlighted bg-default font-semibold' : 'text-muted'"
             size="sm"
             icon="i-hugeicons-checkmark-circle-02"
             :aria-pressed="query.state === 'closed'"
@@ -256,6 +265,8 @@ const macDesktop = isMacDesktop();
                     :style="{ backgroundColor: labelStyle(String(item.color)).backgroundColor }"
                   />
                 </span>
+                <!-- This slot replaces Nuxt UI's default leading icon, so render it ourselves. -->
+                <UIcon v-else-if="item.icon" :name="item.icon" class="size-5 shrink-0 text-dimmed" aria-hidden="true" />
               </template>
             </UDropdownMenu>
             <UDropdownMenu :items="sortItems" :content="{ align: 'end', side: 'bottom' }">
@@ -272,19 +283,19 @@ const macDesktop = isMacDesktop();
           </div>
         </div>
 
-        <div v-if="loading" class="text-muted m-auto flex items-center gap-2 p-6 text-sm">
+        <div v-if="loading" class="text-muted mx-auto flex items-center gap-2 p-6 text-sm">
           <UIcon name="i-hugeicons-loading-03" class="size-4 animate-spin" />
-          Loading changes…
+          Loading tasks…
         </div>
         <div v-else-if="error" class="p-3">
           <UAlert color="error" variant="subtle" icon="i-hugeicons-alert-circle" :description="error" role="alert" />
         </div>
         <UEmpty
           v-else-if="rows.length === 0 && searching"
-          class="m-auto p-6"
+          class="p-10"
           variant="naked"
           icon="i-hugeicons-search-remove"
-          title="No changes match your search."
+          title="No tasks match your search."
           data-testid="review-empty-search"
         >
           <template #actions>
@@ -300,17 +311,17 @@ const macDesktop = isMacDesktop();
         </UEmpty>
         <UEmpty
           v-else-if="rows.length === 0"
-          class="m-auto p-6"
+          class="p-10"
           variant="naked"
           icon="i-hugeicons-task-done-01"
-          :title="query.state === 'closed' ? 'No closed changes.' : 'No changes waiting for review.'"
+          :title="query.state === 'closed' ? 'No closed tasks.' : 'No tasks waiting for review.'"
           data-testid="review-empty"
         />
-        <ul v-else class="m-0 flex list-none flex-col gap-2 overflow-y-auto p-0 pt-2">
+        <ul v-else class="divide-default m-0 flex list-none flex-col divide-y p-0">
           <li
             v-for="item in rows"
             :key="item.number"
-            class="border-default bg-default hover:bg-elevated/50 flex cursor-pointer items-start gap-3 rounded-lg border px-4 py-3"
+            class="hover:bg-elevated/50 flex cursor-pointer items-start gap-3 px-4 py-2.5"
             data-testid="review-item"
             @click="open(item.number)"
           >
@@ -338,9 +349,7 @@ const macDesktop = isMacDesktop();
                 >{{ label.name }}</span>
               </div>
               <p class="text-muted flex flex-wrap items-center gap-1 text-xs" data-testid="review-item-meta">
-                <span>#{{ item.number }}</span>
-                <span>·</span>
-                <span>{{ item.author }} opened {{ relativeTime(item.createdAt ?? item.updatedAt) }}</span>
+                <span>Started {{ relativeTime(item.createdAt ?? item.updatedAt) }} by {{ item.author }}</span>
                 <template v-if="item.checks !== 'none'">
                   <span>·</span>
                   <span
@@ -353,7 +362,7 @@ const macDesktop = isMacDesktop();
                       :class="['size-3.5', CHECKS[item.checks].class]"
                       :aria-label="CHECKS[item.checks].label"
                     />
-                    <span v-if="item.checksTotal" class="tabular-nums">{{ item.checksPassed ?? 0 }}/{{ item.checksTotal }}</span>
+                    <span class="tabular-nums">{{ checksText(item) }}</span>
                   </span>
                 </template>
               </p>
