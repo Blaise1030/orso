@@ -98,16 +98,32 @@ export const fieldSchema: z.ZodType<OrsoField> = z.lazy(() =>
   }),
 );
 
+/** Why a filename template can't name files (the daemon checks the same): one leading `/`, then plain names. */
+function templateProblem(template: string): string | null {
+  if (template.startsWith("//")) return "must not start with more than one /";
+  if (template.includes("\\")) return "use / between folders, not \\";
+  const segments = (template.startsWith("/") ? template.slice(1) : template).split("/");
+  if (segments.some(s => !s)) return "every folder and file name needs a name";
+  if (segments.some(s => s === "." || s === "..")) return "must not use . or .. as a folder";
+  return null;
+}
+const template = nonEmpty.superRefine((v, ctx) => {
+  const problem = templateProblem(v);
+  if (problem) ctx.addIssue({ code: "custom", message: problem });
+});
+
 const filenameSchema = z.union([
-  nonEmpty.meta(meta({ title: "Template", examples: ["{year}-{slug}"] })),
+  template.meta(meta({ title: "Template", examples: ["{year}-{slug}"] })),
   z.strictObject({
-    template: nonEmpty.meta(meta({ help: "Like {year}-{slug}.", description: "File name template. Tokens: {primary}, {slug}, {year}, {month}, {day}, {hour}, {minute}, {second}, {fields.name}, and {name}.", examples: ["{year}-{slug}"] })),
+    template: template.meta(meta({ help: "Like {year}-{slug}.", description: "File name template. Tokens: {primary}, {slug}, {year}, {month}, {day}, {hour}, {minute}, {second}, {fields.name}, and {name}.", examples: ["{year}-{slug}"] })),
     field: z.union([z.boolean(), z.literal("create")]).optional().meta(meta({ title: "Name field", help: "When editors can edit the name.", description: "false hides the name, \"create\" shows it only while creating, true shows it while creating and editing.", default: false })),
   }).meta(meta({ title: "Template and name field" })),
 ]);
 
+const nodeFile = z.string().regex(/^[^/\\\0]+$/, "use a file name such as index.md").refine(v => v !== "." && v !== "..", "use a file name such as index.md");
+
 const viewSchema = z.looseObject({
-  fields: z.array(z.string().meta(meta({ examples: ["title"] }))).meta(meta({ title: "Columns", help: "Fields shown as columns.", description: "Columns of the entry list, as field names or dotted paths." })),
+  fields: z.array(z.string().meta(meta({ examples: ["title"] }))).optional().meta(meta({ title: "Columns", help: "Fields shown as columns.", description: "Columns of the entry list, as field names or dotted paths." })),
   primary: z.string().optional().meta(meta({ help: "Column that opens the entry.", description: "Column that opens the entry. Defaults to title when listed in fields, else the entry id.", examples: ["title"] })),
   sort: z.array(z.string().meta(meta({ examples: ["title"] }))).optional().meta(meta({ help: "Columns you can sort by.", description: "Fields the list may be sorted by. Defaults to fields." })),
   search: z.array(z.string().meta(meta({ examples: ["title"] }))).optional().meta(meta({ help: "Fields search looks in.", description: "Fields the list search matches against. Defaults to fields plus the entry id." })),
@@ -116,6 +132,15 @@ const viewSchema = z.looseObject({
     order: z.enum(["asc", "desc"]).optional().meta(meta({ description: "Initial sort order: asc or desc.", default: "asc" })),
     search: z.string().optional().meta(meta({ description: "Initial search text." })),
   }).optional().meta(meta({ title: "Initial view" })),
+  layout: z.enum(["list", "tree"]).optional().meta(meta({ help: "A flat list, or a folder tree.", description: "list (the default) shows entries as a flat list or table. tree shows nested folders, which can be folded.", default: "list" })),
+  node: z.union([
+    nodeFile.meta(meta({ title: "File name", examples: ["index.md"] })),
+    z.strictObject({
+      filename: nodeFile.meta(meta({ help: "Like index.md.", description: "The file that stands for its folder, such as index.md or _index.md.", examples: ["index.md"] })),
+      hideDirs: z.enum(["nodes", "others", "all"]).optional().meta(meta({ title: "Hide folders", help: "Folders left out of the tree.", description: "Folders the tree leaves out: nodes (folders with a node file, shown as that entry), others (folders without one), or all." })),
+    }).meta(meta({ title: "File name and hidden folders" })),
+  ]).optional().meta(meta({ title: "Folder file", help: "The file that stands for its folder.", description: "Tree layout: the file that stands for its folder (index.md), so a folder's name opens it. A file name, or { filename, hideDirs }." })),
+  foldersFirst: z.boolean().optional().meta(meta({ title: "Folders first", help: "List folders before entries.", description: "Tree layout: true lists folders before entries.", default: false })),
 });
 
 const LOCALE = /^[A-Za-z]{2,3}([-_][A-Za-z0-9]{1,8})*$/;

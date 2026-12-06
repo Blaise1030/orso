@@ -27,6 +27,7 @@ import {
   type EntryAction,
 } from "./entryList";
 import { humanize } from "./labels";
+import { buildTree, treeOptions, treeRows } from "./tree";
 
 const props = defineProps<{
   collection: ContentCollection;
@@ -36,10 +37,13 @@ const props = defineProps<{
   createHint: string | null;
   actions: (id: string) => EntryAction[];
 }>();
-const emit = defineEmits<{ open: [id: string]; create: [] }>();
+/** `create` names the folder New entry was used from; none is the collection's root. */
+const emit = defineEmits<{ open: [id: string]; create: [folder?: string] }>();
 
 const view = computed(() => props.collection.view);
-const useTable = computed(() => !!view.value?.fields?.length);
+/** Tree settings when the view's layout is `tree`; the tree replaces the table. */
+const tree = computed(() => treeOptions(view.value));
+const useTable = computed(() => !tree.value && !!view.value?.fields?.length);
 
 /** The header count follows the rows on screen, so a filter reads as "1 entry". */
 const query = ref("");
@@ -58,6 +62,20 @@ const visible = computed(() =>
   ),
 );
 const rows = computed(() => visible.value.map(entry => ({ entry, menu: menuItems(props.actions(entry.id)) })));
+/** Folders unfolded in the tree, by path. Filtering unfolds every folder so matches show. */
+const unfolded = ref<ReadonlySet<string>>(new Set());
+const treeLines = computed(() => {
+  if (!tree.value) return [];
+  return treeRows(buildTree(visible.value, tree.value, props.entries), unfolded.value, filtering.value).map(({ item, depth }) => {
+    const id = item.type === "entry" ? item.entry.id : item.node?.id;
+    return { item, depth, menu: id ? menuItems(props.actions(id)) : [] };
+  });
+});
+function toggleFolder(path: string) {
+  const next = new Set(unfolded.value);
+  if (!next.delete(path)) next.add(path);
+  unfolded.value = next;
+}
 const columns = computed(() => (view.value?.fields ?? []).map(path => ({
   path,
   label: columnLabel(props.collection.fields, path),
@@ -177,6 +195,7 @@ function resetViewState() {
   filters.value = {};
   sortKey.value = undefined;
   sortOrder.value = undefined;
+  unfolded.value = new Set();
 }
 
 // A filter belongs to the collection it was typed in; another collection starts fresh.
@@ -263,6 +282,112 @@ watch(() => props.collection.name, resetViewState, { immediate: true });
     <div v-else-if="!visible.length" class="text-muted px-4 py-10 text-center text-sm" data-testid="content-entry-empty">
       {{ filtering ? "No matches" : "No entries yet" }}
     </div>
+    <ul v-else-if="tree" role="tree" :aria-label="humanize(collection.label || collection.name)" class="min-h-0 flex-1 overflow-auto px-2 pb-4" data-testid="content-entry-tree">
+      <template v-for="line in treeLines" :key="line.item.type === 'entry' ? `e:${line.item.entry.id}` : `f:${line.item.path}`">
+        <li
+          v-if="line.item.type === 'folder'"
+          role="treeitem"
+          :aria-level="line.depth + 1"
+          :aria-expanded="filtering || unfolded.has(line.item.path)"
+          :data-tree-folder="line.item.path"
+          class="flex items-center gap-1 pr-1"
+          :style="{ paddingLeft: `${line.depth * 1.25}rem` }"
+        >
+          <UButton
+            type="button"
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            square
+            :icon="filtering || unfolded.has(line.item.path) ? 'i-hugeicons-arrow-down-01' : 'i-hugeicons-arrow-right-01'"
+            class="text-muted shrink-0"
+            :aria-label="`${filtering || unfolded.has(line.item.path) ? 'Fold' : 'Unfold'} ${line.item.name}`"
+            :disabled="filtering"
+            data-testid="content-tree-toggle"
+            @click="toggleFolder(line.item.path)"
+          />
+          <!-- A folder's name opens its node entry; a folder without one folds and unfolds. -->
+          <UButton
+            type="button"
+            color="neutral"
+            variant="ghost"
+            :icon="line.item.node ? 'i-hugeicons-folder-file-storage' : 'i-hugeicons-folder-01'"
+            :label="humanize(line.item.name)"
+            class="text-default min-w-0 flex-1 justify-start"
+            :ui="{ leadingIcon: 'text-muted', label: 'truncate' }"
+            data-testid="content-tree-node"
+            :data-node-id="line.item.node?.id"
+            @click="line.item.node ? emit('open', line.item.node.id) : toggleFolder(line.item.path)"
+          />
+          <UButton
+            type="button"
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            square
+            icon="i-hugeicons-plus-sign"
+            class="text-muted shrink-0"
+            :aria-label="`New entry in ${humanize(line.item.name)}`"
+            :title="createHint ?? `New entry in ${humanize(line.item.name)}`"
+            :disabled="!!createHint"
+            data-testid="content-tree-new-entry"
+            @click="emit('create', line.item.path)"
+          />
+          <UDropdownMenu v-if="line.menu.length" :items="line.menu" :content="{ align: 'end' }" :ui="{ content: 'w-48' }">
+            <UButton
+              type="button"
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              square
+              icon="i-hugeicons-more-horizontal"
+              class="text-muted shrink-0"
+              data-testid="content-entry-menu"
+              :aria-label="`Actions for ${line.item.node?.id}`"
+            />
+            <template #item-leading="{ item }">
+              <component :is="item.actionIcon" v-if="item.actionIcon" class="size-4 shrink-0" />
+            </template>
+          </UDropdownMenu>
+        </li>
+        <li
+          v-else
+          role="treeitem"
+          :aria-level="line.depth + 1"
+          :data-entry-id="line.item.entry.id"
+          class="flex items-center gap-1 pr-1"
+          :style="{ paddingLeft: `${line.depth * 1.25 + 2}rem` }"
+        >
+          <UButton
+            type="button"
+            color="neutral"
+            variant="ghost"
+            :icon="KIND_ICON[line.item.entry.kind]"
+            :label="humanize(line.item.entry.id.split('/').at(-1) ?? line.item.entry.id)"
+            class="text-default min-w-0 flex-1 justify-start"
+            :ui="{ leadingIcon: 'text-muted', label: 'truncate' }"
+            data-testid="content-entry"
+            @click="emit('open', line.item.entry.id)"
+          />
+          <UDropdownMenu v-if="line.menu.length" :items="line.menu" :content="{ align: 'end' }" :ui="{ content: 'w-48' }">
+            <UButton
+              type="button"
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              square
+              icon="i-hugeicons-more-horizontal"
+              class="text-muted shrink-0"
+              data-testid="content-entry-menu"
+              :aria-label="`Actions for ${line.item.entry.id}`"
+            />
+            <template #item-leading="{ item }">
+              <component :is="item.actionIcon" v-if="item.actionIcon" class="size-4 shrink-0" />
+            </template>
+          </UDropdownMenu>
+        </li>
+      </template>
+    </ul>
     <div v-else-if="useTable" class="min-h-0 flex-1 overflow-auto px-4 pb-4">
       <div class="border-default overflow-hidden rounded-md border">
         <table data-testid="content-entry-table" class="w-full border-collapse text-left text-sm">

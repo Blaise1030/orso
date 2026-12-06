@@ -24,8 +24,9 @@ export function patternExtension(pattern?: string): string {
   return body.startsWith("*.") ? body.slice(1) : "";
 }
 
+/** `view.primary`, or "" to take the first of title, name and label that has a value. */
 export function primaryKey(view?: ContentView): string {
-  return view?.primary || "title";
+  return view?.primary || "";
 }
 
 function slugify(value: string): string {
@@ -72,10 +73,15 @@ export function filenameId(
   fallback: string,
   fields: Record<string, unknown>,
   now = new Date(),
+  folder = "",
 ): string {
-  const fromField = slugify(fieldString(fields, primary));
+  const fromField = primary
+    ? slugify(fieldString(fields, primary))
+    : ["title", "name", "label"].map(key => slugify(fieldString(fields, key))).find(Boolean) ?? "";
   const primarySlug = fromField || fallback;
-  const rendered = render(template, (key) => {
+  // A leading `/` names the entry from the collection's root; otherwise it goes in `folder`.
+  const fromRoot = template.startsWith("/");
+  const rendered = render(fromRoot ? template.slice(1) : template, (key) => {
     switch (key) {
       case "primary":
       case "slug":
@@ -95,10 +101,19 @@ export function filenameId(
       default:
         return slugify(fieldString(fields, key));
     }
-  }).replace(/^\/+|\/+$/g, "");
-  if (extension && rendered.endsWith(extension)) return rendered.slice(0, -extension.length).replace(/\/+$/g, "");
-  return rendered;
+  });
+  let path = rendered;
+  if (extension && path.endsWith(extension)) path = path.slice(0, -extension.length);
+  const base = fromRoot ? "" : folder.replace(/^\/+|\/+$/g, "");
+  const id = base ? `${base}/${path}` : path;
+  return id.split("/").every(plainSegment) ? id : "";
 }
+
+/** One path segment a file can be named with: not empty, not `.` or `..`, no backslash. */
+function plainSegment(segment: string): boolean {
+  return !!segment && segment !== "." && segment !== ".." && !segment.includes("\\");
+}
+
 
 /** Fill a preview template. Field tokens keep their stored text. */
 export function previewLink(

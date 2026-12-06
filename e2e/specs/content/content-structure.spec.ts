@@ -204,3 +204,76 @@ test("icons", async ({ page, orso }) => {
   await expect(page.locator('[data-entry-id="beach"]')).toBeVisible();
   await expect(page.getByTestId("content-new-entry")).toHaveText("New entry");
 });
+
+test("tree", async ({ page, orso }) => {
+  const { origin, token, projectId, projectDir } = orso;
+  const { branch } = await startChange(orso, "Docs tree");
+
+  // A developer shows the docs as a folder tree: each folder's index.md stands for the folder,
+  // folders come before files, and new entries go under the year from the collection's root.
+  write(
+    projectDir,
+    "orso.yml",
+    [
+      "content:",
+      "  - name: docs",
+      "    label: Docs",
+      "    path: docs",
+      "    filename: '/{year}/{primary}.md'",
+      "    view:",
+      "      layout: tree",
+      "      node: index.md",
+      "      foldersFirst: true",
+      "    fields:",
+      "      - name: title",
+      "        type: string",
+      "        required: true",
+      "",
+    ].join("\n"),
+  );
+  write(projectDir, "docs/a/index.md", "---\ntitle: Section A\n---\nAbout A.\n");
+  write(projectDir, "docs/a/b.md", "---\ntitle: Page B\n---\nB.\n");
+  // Sorts before "a" by name, so it is listed first unless folders come first.
+  write(projectDir, "docs/0-start.md", "---\ntitle: Start\n---\nHi.\n");
+  git(projectDir, ["add", "-A"]);
+  git(projectDir, ["commit", "-q", "-m", "Docs as a tree"]);
+
+  await page.goto(`${origin}/?t=${token}`);
+  await page.goto(`${origin}/p/${projectId}/content`);
+  await expect(page.getByTestId("content-panel")).toBeVisible({ timeout: 60_000 });
+  await collectionRow(page, "docs").click();
+  const tree = page.getByTestId("content-entry-tree");
+  await expect(tree).toBeVisible();
+
+  // Folder a is listed first, folded; its node file is the folder, not a row of its own.
+  const rows = tree.locator(":scope > li");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toHaveAttribute("data-tree-folder", "a");
+  await expect(rows.nth(1)).toHaveAttribute("data-entry-id", "0-start");
+  const folder = tree.locator('[data-tree-folder="a"]');
+  await expect(folder).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator('[data-entry-id="a/b"]')).toBeHidden();
+  await folder.getByTestId("content-tree-toggle").click();
+  await expect(folder).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator('[data-entry-id="a/b"]')).toBeVisible();
+  await expect(page.locator('[data-entry-id="a/index"]')).toHaveCount(0);
+
+  // The folder's name opens its node entry.
+  await folder.getByTestId("content-tree-node").click();
+  await expect(page.getByTestId("field-title")).toHaveValue("Section A");
+  await expect(page.getByTestId("content-panel").getByTitle(`docs/a/index.md · ${branch}`)).toBeAttached();
+
+  // A new entry made from inside folder a still follows the template from the collection's root.
+  await page.goto(`${origin}/p/${projectId}/content/docs`);
+  await tree.locator('[data-tree-folder="a"]').getByTestId("content-tree-new-entry").click();
+  await page.getByTestId("field-title").fill("Hello");
+  const created = page.waitForResponse(
+    (r) => r.url().includes("/api/content/entry") && r.request().method() === "POST",
+  );
+  await page.getByTestId("content-save").click();
+  expect((await created).status()).toBe(200);
+  const year = String(new Date().getFullYear());
+  expect(fs.existsSync(path.join(projectDir, "docs", year, "hello.md"))).toBe(true);
+  expect(fs.readFileSync(path.join(projectDir, "docs", year, "hello.md"), "utf8")).toMatch(/title: "?Hello"?\n/);
+  await expect(page.getByTestId("content-panel").getByTitle(`docs/${year}/hello.md · ${branch}`)).toBeAttached();
+});

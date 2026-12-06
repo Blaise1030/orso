@@ -16,7 +16,13 @@ const INVALID_DRAFT = "Some fields need fixing before this can be saved";
 
 export interface ContentConflict { reason: "branch_changed" | "stale_content"; message: string; branch?: string }
 /** A new entry being named in the Create dialog. */
-export interface ContentCreation { collection: string; title: string; slug: string; busy: boolean; error: string | null }
+export interface ContentCreation {
+  collection: string; title: string; slug: string; busy: boolean; error: string | null;
+  /** The collection folder New entry was used from (`a/b`); "" is the collection's root. */
+  folder: string;
+  /** The untitled name (`untitled-2`) a template falls back to when the primary field is empty. */
+  base: string;
+}
 /** A delete awaiting confirmation; `impact` is the daemon's dry run. */
 export interface ContentLifecycle {
   collection: string; id: string;
@@ -483,25 +489,31 @@ export const useContentStore = defineStore("content", () => {
    * required fields are marked by the descriptor, and Save creates the file. A taken slug walks
    * `untitled-2`, `untitled-3`, ….
    */
-  function namedSlug(c: ContentCollection, fields: Record<string, unknown>, fallback: string): string {
+  function namedSlug(c: ContentCollection, fields: Record<string, unknown>, fallback: string, folder = ""): string {
     const spec = filenameSpec(c.filename);
+    // A typed name is one name inside the folder; the daemon puts it there.
     if (!spec) return fallback;
-    return filenameId(spec.template, patternExtension(c.loader.pattern), primaryKey(c.view), fallback, fields) || fallback;
+    const where = spec.field === "hidden" ? folder : "";
+    return filenameId(spec.template, patternExtension(c.loader.pattern), primaryKey(c.view), fallback, fields, undefined, where) || fallback;
   }
-  function startCreate(collection: string) {
+  function startCreate(collection: string, folder = "") {
     if (!canLeave()) return;
     const c = collections.value.find(x => x.name === collection);
     if (!c?.fields || !c.editable) return;
     if (c.operations?.create === false) return;
-    const fallback = untitledSlug(entries.value.map(e => e.id));
+    // Names already taken where the entry will go: the folder New entry was used from, or the
+    // collection's root for a template that starts with `/`.
+    const spec = filenameSpec(c.filename);
+    const prefix = folder && !spec?.template.startsWith("/") ? `${folder}/` : "";
+    const fallback = untitledSlug(entries.value.map(e => e.id).filter(id => id.startsWith(prefix)).map(id => id.slice(prefix.length)).filter(name => !name.includes("/")));
     const start = startingFields(c.fields, "Untitled", undefined, fallback);
     if ("reason" in start) return;
     const locale = c.i18n?.default;
     const fields = locale ? localizeStartingFields(c.fields, start.fields, locale) : start.fields;
-    const slug = namedSlug(c, fields, fallback);
+    const slug = namedSlug(c, fields, fallback, folder);
     releaseImages();
     clearSaveState();
-    creation.value = { collection, title: "Untitled", slug, busy: false, error: null };
+    creation.value = { collection, title: "Untitled", slug, busy: false, error: null, folder, base: fallback };
     draftSource.value = "";
     const listing = !!c.list || c.kind === "datagrid";
     draftItems.value = listing ? [cloneValue(fields)] : null;
@@ -550,15 +562,14 @@ export const useContentStore = defineStore("content", () => {
     c.busy = true;
     try {
       const spec = filenameSpec(collection.filename);
-      const nameFields = draftItems.value?.[0] && typeof draftItems.value[0] === "object" && !Array.isArray(draftItems.value[0])
-        ? draftItems.value[0] as Record<string, unknown>
-        : draftFields.value;
-      const slug = spec?.field === "hidden" ? namedSlug(collection, nameFields, c.slug.trim()) : c.slug.trim();
+      // A hidden name is made by the daemon from the template; the slug is only its fallback.
+      const slug = spec?.field === "hidden" ? c.base : c.slug.trim();
       const listing = !!draftItems.value;
       const structured = collection.kind === "json" || collection.kind === "toml" || collection.kind === "datagrid";
       const message = allowCustomMessage.value ? commitMessage.value.trim() : "";
       const saved = await daemon.api.createContentEntry({
         project: id, collection: c.collection, slug, branch,
+        ...(c.folder ? { folder: c.folder } : {}),
         fields: listing ? {} : cloneValue(draftFields.value),
         ...(listing ? { items: cloneValue(draftItems.value) ?? [] } : {}),
         ...(!structured ? { body: draftBody.value } : {}),

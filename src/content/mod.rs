@@ -9,5 +9,6 @@ pub mod lifecycle;
 pub mod media;
 pub mod mutation;
 pub mod preview_path;
+pub mod settings;
 pub mod shape;
 pub mod validate;

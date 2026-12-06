@@ -400,7 +400,6 @@
       "type": "object",
       "description": "List-view configuration for a collection: which projected field values the entry list shows, sorts, and searches. Dotted paths (author.name) are allowed; unknown paths render as empty cells.",
       "additionalProperties": true,
-      "required": ["fields"],
       "properties": {
         "fields": {
           "type": "array",
@@ -421,7 +420,37 @@
           "description": "Fields the list search matches against. Defaults to fields plus the entry id.",
           "items": { "type": "string" }
         },
-        "default": { "$ref": "#/$defs/contentViewDefault" }
+        "default": { "$ref": "#/$defs/contentViewDefault" },
+        "layout": {
+          "enum": ["list", "tree"],
+          "description": "list (the default) shows entries as a flat list or table. tree shows nested folders, which can be folded."
+        },
+        "node": {
+          "description": "Tree layout: the file that stands for its folder (index.md), so a folder's name opens it. A file name, or { filename, hideDirs }.",
+          "oneOf": [
+            { "type": "string", "pattern": "^[^/\\\\]+$" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["filename"],
+              "properties": {
+                "filename": {
+                  "type": "string",
+                  "pattern": "^[^/\\\\]+$",
+                  "description": "The file that stands for its folder, such as index.md or _index.md."
+                },
+                "hideDirs": {
+                  "enum": ["nodes", "others", "all"],
+                  "description": "Folders the tree leaves out: nodes (folders with a node file, shown as that entry), others (folders without one), or all."
+                }
+              }
+            }
+          ]
+        },
+        "foldersFirst": {
+          "type": "boolean",
+          "description": "Tree layout: true lists folders before entries."
+        }
       }
     },
     "contentViewDefault": {

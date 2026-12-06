@@ -833,7 +833,10 @@ fn collection_from_config(
         create: cfg.create.clone(),
         operations: ContentOps::resolve(&cfg.node_type, cfg.operations.as_ref()),
         list,
-        subfolders: cfg.subfolders.unwrap_or(false),
+        // A tree is browsed by folder, so it lists nested entries unless told not to.
+        subfolders: cfg
+            .subfolders
+            .unwrap_or(cfg.view.as_ref().and_then(|v| v.layout.as_deref()) == Some("tree")),
         exclude: cfg.exclude.clone().unwrap_or_default(),
         format: cfg.format.clone(),
         delimiters,

@@ -24,8 +24,15 @@ pub use super::lifecycle::{
 };
 
 pub enum SaveTarget {
-    Create { slug: String },
-    Update { id: String, hash: String },
+    /// `folder` is the collection folder New entry was used from (`a/b`); none is the root.
+    Create {
+        slug: String,
+        folder: Option<String>,
+    },
+    Update {
+        id: String,
+        hash: String,
+    },
 }
 
 pub struct SaveEntry {
@@ -123,13 +130,46 @@ pub(super) fn validate_id(id: &str) -> Result<(), ApiError> {
     Ok(())
 }
 
+/// A folder inside the collection to create in: plain names, no dot-files, `..` or backslashes.
+fn create_folder(c: &catalog::ContentCollection, folder: Option<&str>) -> Result<String, ApiError> {
+    let Some(folder) = folder.filter(|f| !f.is_empty()) else {
+        return Ok(String::new());
+    };
+    // A folder already in the collection may have capitals, spaces or accents. Refused: empty
+    // names, dot-folders (`..`, `.git`), a trailing dot, path and wildcard characters, and `~`
+    // (Windows short names such as GIT~1).
+    let plain = folder.len() <= 200
+        && folder.split('/').all(|part| {
+            !part.is_empty()
+                && !part.starts_with('.')
+                && !part.ends_with('.')
+                && !part.contains(['\\', '\0', ':', '*', '?', '"', '<', '>', '|', '~'])
+                && !part.chars().any(char::is_control)
+        });
+    if !plain {
+        return Err(invalid_slug("invalid folder"));
+    }
+    if !c.subfolders {
+        return Err(invalid_slug(
+            "This collection has no folders; turn on subfolders",
+        ));
+    }
+    Ok(folder.to_string())
+}
+
 fn entry_id_for_create(
     c: &catalog::ContentCollection,
     slug: &str,
+    folder: Option<&str>,
     fields: &Map<String, Value>,
 ) -> Result<String, ApiError> {
+    let mut folder = create_folder(c, folder)?;
     if let Some(filename) = c.filename.as_ref() {
         let spec = super::shape::filename_spec(filename).map_err(ApiError::badreq)?;
+        // A leading `/` names the entry from the collection's root, whichever folder it came from.
+        if spec.template.starts_with('/') {
+            folder.clear();
+        }
         if spec.field == super::shape::FilenameVisibility::Hidden {
             let primary = c
                 .view
@@ -137,11 +177,13 @@ fn entry_id_for_create(
                 .and_then(|v| v.get("primary"))
                 .and_then(Value::as_str);
             let ext = super::shape::pattern_extension(c.loader["pattern"].as_str().unwrap_or(""));
+            // Only the slug's last name stands in for {primary}, should a caller send the folder too.
+            let fallback = slug.rsplit('/').next().unwrap_or(slug);
             let id = super::shape::filename_id(
                 &spec.template,
                 &ext,
                 primary,
-                slug,
+                fallback,
                 fields,
                 std::time::SystemTime::now(),
             );
@@ -156,7 +198,7 @@ fn entry_id_for_create(
                     "The filename template did not produce a usable name",
                 ));
             }
-            return Ok(id);
+            return Ok(in_folder(&folder, &id));
         }
     }
     if c.subfolders {
@@ -165,10 +207,18 @@ fn entry_id_for_create(
                 "Slugs use lowercase letters, digits, and single hyphens",
             ));
         }
-        return Ok(slug.to_string());
+        return Ok(in_folder(&folder, slug));
     }
     validate_slug(slug)?;
     Ok(slug.to_string())
+}
+
+fn in_folder(folder: &str, name: &str) -> String {
+    if folder.is_empty() {
+        name.to_string()
+    } else {
+        format!("{folder}/{name}")
+    }
 }
 
 /// Project-relative path of `id` under the collection's declared loader.
@@ -595,7 +645,7 @@ pub async fn save_entry(state: &AppState, request: SaveEntry) -> Result<SavedEnt
     }
 
     let (id, created) = match &request.target {
-        SaveTarget::Create { slug } => {
+        SaveTarget::Create { slug, folder } => {
             if c.singleton.is_some() {
                 return Err(protected(format!("{} is update-only", c.name)));
             }
@@ -605,7 +655,12 @@ pub async fn save_entry(state: &AppState, request: SaveEntry) -> Result<SavedEnt
                     c.name
                 )));
             }
-            let id = entry_id_for_create(&c, slug, &request.fields)?;
+            // A list file has no top-level fields; its first item names it.
+            let naming = match request.items.as_ref().and_then(|items| items.first()) {
+                Some(Value::Object(first)) => first,
+                _ => &request.fields,
+            };
+            let id = entry_id_for_create(&c, slug, folder.as_deref(), naming)?;
             (id, true)
         }
         SaveTarget::Update { id, .. } => {

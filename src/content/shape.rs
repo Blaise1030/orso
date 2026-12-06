@@ -217,6 +217,9 @@ pub struct FilenameSpec {
 pub fn filename_spec(value: &Value) -> Result<FilenameSpec, String> {
     match value {
         Value::String(template) if !template.is_empty() && !template.contains('\n') => {
+            if let Some(problem) = template_problem(template) {
+                return Err(problem.into());
+            }
             Ok(FilenameSpec {
                 template: template.clone(),
                 field: FilenameVisibility::Hidden,
@@ -228,6 +231,9 @@ pub fn filename_spec(value: &Value) -> Result<FilenameSpec, String> {
                 .and_then(Value::as_str)
                 .filter(|s| !s.is_empty() && !s.contains('\n'))
                 .ok_or_else(|| "filename.template must be a non-empty string".to_string())?;
+            if let Some(problem) = template_problem(template) {
+                return Err(problem.into());
+            }
             let field = match obj.get("field") {
                 None | Some(Value::Bool(false)) => FilenameVisibility::Hidden,
                 Some(Value::Bool(true)) => FilenameVisibility::Always,
@@ -370,10 +376,22 @@ pub fn filename_id(
     now: SystemTime,
 ) -> String {
     let clock = clock(now);
-    let primary = primary_key
-        .map(|key| slugify(&field_string(fields, key)))
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| fallback_slug.to_string());
+    // A leading `/` means "from the collection's root"; the caller places other names in a folder.
+    let template = template.strip_prefix('/').unwrap_or(template);
+    // Without `view.primary`, the first of title, name and label that has a value.
+    let primary = match primary_key {
+        Some(key) => slugify(&field_string(fields, key)),
+        None => ["title", "name", "label"]
+            .iter()
+            .map(|key| slugify(&field_string(fields, key)))
+            .find(|s| !s.is_empty())
+            .unwrap_or_default(),
+    };
+    let primary = if primary.is_empty() {
+        fallback_slug.to_string()
+    } else {
+        primary
+    };
     let rendered = render_tokens(template, |key| match key {
         "primary" | "slug" => primary.clone(),
         "year" => clock.year.to_string(),
@@ -384,14 +402,32 @@ pub fn filename_id(
         "second" => pad2(clock.second),
         other => slugify(&lookup_key(other, fields)),
     });
-    let rendered = rendered.trim_matches('/');
-    if !extension.is_empty() && rendered.ends_with(extension) {
-        rendered[..rendered.len() - extension.len()]
-            .trim_end_matches('/')
-            .to_string()
-    } else {
-        rendered.to_string()
+    // Empty segments are kept so `valid_rel_id` refuses the name rather than hiding them.
+    match rendered.strip_suffix(extension) {
+        Some(stem) if !extension.is_empty() => stem.to_string(),
+        _ => rendered,
     }
+}
+
+/// Why a filename template cannot name files: one leading `/` is allowed (start from the
+/// collection's root), and every other segment must be a plain name.
+fn template_problem(template: &str) -> Option<&'static str> {
+    if template.starts_with("//") {
+        return Some("filename template starts with more than one /");
+    }
+    if template.contains('\\') {
+        return Some("filename template uses a backslash; use / between folders");
+    }
+    let segments = template.strip_prefix('/').unwrap_or(template).split('/');
+    for segment in segments {
+        if segment.is_empty() {
+            return Some("filename template has an empty folder or file name");
+        }
+        if segment == "." || segment == ".." {
+            return Some("filename template uses . or .. as a folder");
+        }
+    }
+    None
 }
 
 /// Site path for Open preview. Field tokens keep their stored text.
@@ -1155,6 +1191,106 @@ mod tests {
             filename_id("{year}/{primary}", "", Some("title"), "untitled", &map, now).as_str(),
             true
         ));
+    }
+
+    /// 2026-03-01 09:05:07 UTC.
+    fn march_first() -> SystemTime {
+        UNIX_EPOCH + std::time::Duration::from_secs(1_772_355_907)
+    }
+
+    #[test]
+    fn filename_fills_time_parts_and_fields_by_either_name() {
+        let map = fields(json!({"title": "Hello World", "category": "News / Updates"}));
+        let id = |t: &str| filename_id(t, ".md", Some("title"), "untitled", &map, march_first());
+        assert_eq!(
+            id("{year}{month}{day}-{hour}{minute}{second}-{primary}.md"),
+            "20260301-090507-hello-world"
+        );
+        assert_eq!(
+            id("{fields.category}/{category}-{slug}.md"),
+            "news-updates/news-updates-hello-world"
+        );
+    }
+
+    #[test]
+    fn filename_primary_is_view_primary_else_title_name_or_label() {
+        let id = |primary: Option<&str>, v: Value| {
+            filename_id(
+                "{primary}.md",
+                ".md",
+                primary,
+                "untitled",
+                &fields(v),
+                march_first(),
+            )
+        };
+        assert_eq!(id(None, json!({"name": "Ada Lovelace"})), "ada-lovelace");
+        assert_eq!(
+            id(None, json!({"label": "Big Sale", "name": ""})),
+            "big-sale"
+        );
+        assert_eq!(id(None, json!({"title": "T", "name": "N"})), "t");
+        assert_eq!(id(None, json!({"name": "N", "label": "L"})), "n");
+        assert_eq!(
+            id(Some("sku"), json!({"title": "T", "sku": "AB-1"})),
+            "ab-1"
+        );
+        assert_eq!(id(None, json!({})), "untitled");
+    }
+
+    #[test]
+    fn filename_with_a_leading_slash_starts_from_the_collection_root() {
+        let map = fields(json!({"title": "Hello"}));
+        let id = filename_id(
+            "/{year}/{primary}.md",
+            ".md",
+            Some("title"),
+            "untitled",
+            &map,
+            march_first(),
+        );
+        assert_eq!(id, "2026/hello");
+    }
+
+    #[test]
+    fn filename_keeps_an_empty_generated_segment_so_it_is_refused() {
+        let map = fields(json!({"title": "Hi"}));
+        let id = filename_id(
+            "{fields.missing}/{primary}.md",
+            ".md",
+            Some("title"),
+            "untitled",
+            &map,
+            march_first(),
+        );
+        assert!(!valid_rel_id(&id, true), "{id}");
+    }
+
+    #[test]
+    fn filename_templates_with_unusable_segments_are_rejected() {
+        for ok in [
+            "{primary}.md",
+            "/{year}/{primary}.md",
+            "{primary}/_index.md",
+            "{year}-{month}-{day}-{primary}.md",
+        ] {
+            assert!(filename_spec(&json!(ok)).is_ok(), "{ok}");
+        }
+        for bad in [
+            "//{primary}.md",
+            "a\\{primary}.md",
+            "../{primary}.md",
+            "a/./{primary}.md",
+            "a//{primary}.md",
+            "{primary}/",
+            "/",
+        ] {
+            assert!(filename_spec(&json!(bad)).is_err(), "{bad}");
+            assert!(
+                filename_spec(&json!({"template": bad, "field": "create"})).is_err(),
+                "{bad}"
+            );
+        }
     }
 
     #[test]
