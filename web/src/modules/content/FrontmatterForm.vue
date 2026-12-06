@@ -19,6 +19,7 @@ import ImageDialog, { ACCEPTED_IMAGES, IMAGE_REGISTRY, type ExistingImage, type 
 import { REFERENCE_ENTRIES } from "./references";
 import { canAdd, canRemove, itemSummary, moveItem } from "./listItems";
 import { canRemoveItem, holdsReadonly } from "./readonly";
+import { DEFAULT_LOCALE, EDITING_LOCALE } from "./editingLocale";
 
 defineOptions({ name: "FrontmatterForm" });
 
@@ -45,10 +46,30 @@ const emit = defineEmits<{
 
 const key = computed(() => props.path.join("."));
 const id = computed(() => `field-${key.value}`);
-const message = computed(() => props.errors[key.value]);
 const optional = computed(() => props.descriptor.required === false);
-const objectValue = computed(() => (props.modelValue && typeof props.modelValue === "object" && !Array.isArray(props.modelValue) ? props.modelValue as Record<string, unknown> : {}));
-const listValue = computed(() => (Array.isArray(props.modelValue) ? props.modelValue : []));
+/** Language being edited for `localized: true` fields (`scheme: fields`). */
+const editingLocale = inject(EDITING_LOCALE, ref("en"));
+const defaultLocale = inject(DEFAULT_LOCALE, ref("en"));
+const localized = computed(() => props.descriptor.localized === true);
+/** Errors may be keyed as `title` (required across locales) or `title.fr` (per-locale type). */
+const message = computed(() => props.errors[key.value]
+  ?? (localized.value ? props.errors[`${key.value}.${editingLocale.value}`] : undefined));
+/** Stored map of locale → value when this field is localized. */
+const localeMap = computed(() => {
+  if (!localized.value) return null;
+  return props.modelValue && typeof props.modelValue === "object" && !Array.isArray(props.modelValue)
+    ? props.modelValue as Record<string, unknown>
+    : null;
+});
+/** Value shown in the control: one language's slot, or a legacy scalar before maps existed. */
+const viewValue = computed(() => {
+  if (!localized.value) return props.modelValue;
+  if (localeMap.value && editingLocale.value in localeMap.value) return localeMap.value[editingLocale.value];
+  if (props.modelValue != null && typeof props.modelValue !== "object") return props.modelValue;
+  return localeMap.value?.[editingLocale.value];
+});
+const objectValue = computed(() => (viewValue.value && typeof viewValue.value === "object" && !Array.isArray(viewValue.value) ? viewValue.value as Record<string, unknown> : {}));
+const listValue = computed(() => (Array.isArray(viewValue.value) ? viewValue.value : []));
 const variant = computed(() => {
   const d = props.descriptor;
   if (d.type !== "union" || !d.discriminator) return null;
@@ -58,7 +79,20 @@ const variant = computed(() => {
 const variantNames = computed(() => (props.descriptor.variants ?? []).map(v => String(v.properties?.[props.descriptor.discriminator!]?.values?.[0])));
 const variantItems = computed<Item[]>(() => variantNames.value.map((name, i) => ({ label: props.descriptor.variants?.[i]?.label ?? name, value: name })));
 
-function set(value: unknown) { emit("update:modelValue", value); }
+function set(value: unknown) {
+  if (!localized.value) {
+    emit("update:modelValue", value);
+    return;
+  }
+  const next: Record<string, unknown> = localeMap.value ? { ...localeMap.value } : {};
+  // Promote a pre-migration scalar into the default language, then apply this edit.
+  if (!localeMap.value && props.modelValue != null && typeof props.modelValue !== "object") {
+    next[defaultLocale.value] = props.modelValue;
+  }
+  if (value === undefined) delete next[editingLocale.value];
+  else next[editingLocale.value] = value;
+  emit("update:modelValue", next);
+}
 function setText(value: unknown) {
   const text = String(value ?? "");
   set(text === "" && optional.value ? undefined : text);
@@ -108,15 +142,15 @@ const imageFile = ref<File | null>(null);
 /** Whether the dialog opens on uploading a file or choosing one from the media library. */
 const imageSource = ref<"upload" | "library">("upload");
 function chooseExisting() { if (locked.value) return; imageFile.value = null; imageSource.value = "library"; imageOpen.value = true; }
-const pendingPreview = computed(() => typeof props.modelValue === "string" && props.modelValue.startsWith("blob:"));
+const pendingPreview = computed(() => typeof viewValue.value === "string" && viewValue.value.startsWith("blob:"));
 const imageSrc = computed(() => {
-  const v = props.modelValue;
+  const v = viewValue.value;
   if (typeof v !== "string" || !v) return null;
   return pendingPreview.value || !registry?.resolve ? v : registry.resolve(v);
 });
 /** The saved image as a UFileUpload item: its name plus a preview, not a File. */
 const imageItem = computed(() => imageSrc.value
-  ? { name: String(props.modelValue).split("/").pop() || "Image", avatar: { src: imageSrc.value, alt: "" } }
+  ? { name: String(viewValue.value).split("/").pop() || "Image", avatar: { src: imageSrc.value, alt: "" } }
   : null);
 /** A new file goes to the dialog for its alt text; clearing the upload clears the field. */
 function onImageChange(value: unknown) {
@@ -148,7 +182,7 @@ const references = inject(REFERENCE_ENTRIES, null);
 const referenceIds = computed(() => props.descriptor.type === "reference" && props.descriptor.collection ? references?.entries(props.descriptor.collection) : undefined);
 watchEffect(() => { if (props.descriptor.type === "reference" && props.descriptor.collection && references && referenceIds.value === undefined) references.load(props.descriptor.collection); });
 /** A saved value that names no current entry stays selectable so it is visible, not silently changed. */
-const missingReference = computed(() => typeof props.modelValue === "string" && props.modelValue !== "" && !!referenceIds.value && !referenceIds.value.includes(props.modelValue) ? props.modelValue : null);
+const missingReference = computed(() => typeof viewValue.value === "string" && viewValue.value !== "" && !!referenceIds.value && !referenceIds.value.includes(viewValue.value) ? viewValue.value : null);
 const referenceItems = computed<Item[]>(() => [
   ...notSet.value,
   ...(referenceIds.value ?? []).map(entryId => ({ label: entryId, value: entryId })),
@@ -248,7 +282,7 @@ const addLabel = computed(() => (props.descriptor.items?.label ? `Add ${props.de
 const newId = () => set(crypto.randomUUID());
 const locked = computed(() => props.readonly || props.descriptor.readonly === true);
 /** Switching type drops the current block's fields, so a block holding a read-only value keeps its type. */
-const variantLocked = computed(() => locked.value || (variant.value !== null && holdsReadonly(variant.value, props.modelValue)));
+const variantLocked = computed(() => locked.value || (variant.value !== null && holdsReadonly(variant.value, viewValue.value)));
 const title = computed(() => {
   if (props.descriptor.label) return props.descriptor.label;
   if (!props.label) return undefined;
@@ -275,22 +309,22 @@ const placeholder = computed(() => (phrase.value ? `Enter ${phrase.value}` : "En
 
       <template v-if="descriptor.type === 'unsupported'">
         <p class="text-muted text-xs" :data-testid="`${id}-readonly`">Read only: {{ descriptor.reason }}</p>
-        <pre v-if="modelValue !== undefined" class="whitespace-pre-wrap text-xs">{{ JSON.stringify(modelValue, null, 2) }}</pre>
+        <pre v-if="viewValue !== undefined" class="whitespace-pre-wrap text-xs">{{ JSON.stringify(viewValue, null, 2) }}</pre>
       </template>
 
       <template v-else-if="descriptor.type === 'literal'">
         <p :id="id" class="text-muted text-sm">{{ descriptor.values?.[0] }}</p>
       </template>
 
-      <UCheckbox v-else-if="descriptor.type === 'boolean'" :id="id" :data-testid="id" :label="title" :disabled="locked" :model-value="modelValue === true" @update:model-value="set($event === true)" />
+      <UCheckbox v-else-if="descriptor.type === 'boolean'" :id="id" :data-testid="id" :label="title" :disabled="locked" :model-value="viewValue === true" @update:model-value="set($event === true)" />
 
-      <UInput v-else-if="descriptor.type === 'number'" :id="id" :data-testid="id" type="number" class="w-full" :disabled="locked" :placeholder="placeholder" :model-value="modelValue as number | undefined" @update:model-value="setNumber" />
+      <UInput v-else-if="descriptor.type === 'number'" :id="id" :data-testid="id" type="number" class="w-full" :disabled="locked" :placeholder="placeholder" :model-value="viewValue as number | undefined" @update:model-value="setNumber" />
 
       <LabelTarget v-else-if="descriptor.type === 'date'" :id="id">
-        <DatePicker :id="id" :data-testid="id" :disabled="locked" :model-value="modelValue as string | undefined" :clearable="optional" @update:model-value="setText" />
+        <DatePicker :id="id" :data-testid="id" :disabled="locked" :model-value="viewValue as string | undefined" :clearable="optional" @update:model-value="setText" />
       </LabelTarget>
 
-      <USelect v-else-if="descriptor.type === 'enum'" :id="id" :data-testid="id" :disabled="locked" class="w-full" :items="enumItems" :placeholder="optional ? 'Not set' : phrase ? `Choose ${phrase}` : 'Choose a value'" :model-value="choice(modelValue)" @update:model-value="setChoice" />
+      <USelect v-else-if="descriptor.type === 'enum'" :id="id" :data-testid="id" :disabled="locked" class="w-full" :items="enumItems" :placeholder="optional ? 'Not set' : phrase ? `Choose ${phrase}` : 'Choose a value'" :model-value="choice(viewValue)" @update:model-value="setChoice" />
 
       <USelect v-else-if="choiceList" :id="id" :data-testid="id" :disabled="locked" multiple class="w-full" :items="choiceItems" :placeholder="phrase ? `Choose ${phrase}` : 'Choose values'" :model-value="listValue.map(String)" @update:model-value="setChoices" />
 
@@ -382,8 +416,8 @@ const placeholder = computed(() => (phrase.value ? `Enter ${phrase.value}` : "En
         </template>
       </fieldset>
 
-      <USelect v-else-if="descriptor.type === 'reference' && referenceIds" :id="id" :data-testid="id" :disabled="locked" class="w-full" :items="referenceItems" :placeholder="optional ? 'Not set' : `Choose a ${descriptor.collection} entry`" :model-value="choice(modelValue)" @update:model-value="setChoice" />
-      <UInput v-else-if="descriptor.type === 'reference'" :id="id" :data-testid="id" type="text" class="w-full" :disabled="locked" :placeholder="`${descriptor.collection} entry`" :model-value="modelValue as string | undefined" @update:model-value="setText" />
+      <USelect v-else-if="descriptor.type === 'reference' && referenceIds" :id="id" :data-testid="id" :disabled="locked" class="w-full" :items="referenceItems" :placeholder="optional ? 'Not set' : `Choose a ${descriptor.collection} entry`" :model-value="choice(viewValue)" @update:model-value="setChoice" />
+      <UInput v-else-if="descriptor.type === 'reference'" :id="id" :data-testid="id" type="text" class="w-full" :disabled="locked" :placeholder="`${descriptor.collection} entry`" :model-value="viewValue as string | undefined" @update:model-value="setText" />
       <LabelTarget v-else-if="descriptor.type === 'image'" :id="id">
         <!-- UFileUpload binds its attrs to the hidden input, so the test id sits on a wrapper. -->
         <div :data-testid="`${id}-uploader`">
@@ -408,28 +442,28 @@ const placeholder = computed(() => (phrase.value ? `Enter ${phrase.value}` : "En
       </LabelTarget>
 
       <LabelTarget v-else-if="descriptor.type === 'code'" :id="id">
-        <CodeField :id="id" :data-testid="id" :language="descriptor.language" :readonly="locked" :placeholder="placeholder" :model-value="typeof modelValue === 'string' ? modelValue : ''" @update:model-value="setText" />
+        <CodeField :id="id" :data-testid="id" :language="descriptor.language" :readonly="locked" :placeholder="placeholder" :model-value="typeof viewValue === 'string' ? viewValue : ''" @update:model-value="setText" />
       </LabelTarget>
 
       <div v-else-if="descriptor.type === 'color'" class="flex items-center gap-1">
-        <UInput type="color" class="shrink-0" :ui="{ base: 'size-8 cursor-pointer p-0.5' }" :disabled="locked" :aria-label="`Pick ${phrase ?? 'colour'}`" :data-testid="`${id}-picker`" :model-value="pickerValue(modelValue)" @update:model-value="setText" />
-        <UInput :id="id" :data-testid="id" type="text" class="min-w-0 flex-1" :disabled="locked" placeholder="#000000" :model-value="modelValue as string | undefined" @update:model-value="setText" />
+        <UInput type="color" class="shrink-0" :ui="{ base: 'size-8 cursor-pointer p-0.5' }" :disabled="locked" :aria-label="`Pick ${phrase ?? 'colour'}`" :data-testid="`${id}-picker`" :model-value="pickerValue(viewValue)" @update:model-value="setText" />
+        <UInput :id="id" :data-testid="id" type="text" class="min-w-0 flex-1" :disabled="locked" placeholder="#000000" :model-value="viewValue as string | undefined" @update:model-value="setText" />
       </div>
 
       <div v-else-if="descriptor.type === 'uuid'" class="flex gap-1">
-        <UInput :id="id" :data-testid="id" class="flex-1" :disabled="locked" :model-value="modelValue as string | undefined" @update:model-value="setText" />
+        <UInput :id="id" :data-testid="id" class="flex-1" :disabled="locked" :model-value="viewValue as string | undefined" @update:model-value="setText" />
         <UButton v-if="!locked" type="button" size="sm" color="neutral" variant="outline" label="New id" @click="newId" />
       </div>
 
       <div v-else-if="descriptor.type === 'file'" class="grid gap-2">
-        <UInput :id="id" :data-testid="id" class="w-full" :disabled="locked" :model-value="modelValue as string | undefined" @update:model-value="setText" />
+        <UInput :id="id" :data-testid="id" class="w-full" :disabled="locked" :model-value="viewValue as string | undefined" @update:model-value="setText" />
         <input v-if="!locked" type="file" :data-testid="`${id}-file`" @change="onFile" />
       </div>
 
-      <UTextarea v-else-if="descriptor.type === 'string' && descriptor.multiline" :id="id" :data-testid="id" class="w-full" autoresize :rows="3" :disabled="locked" :placeholder="placeholder" :model-value="modelValue as string | undefined" @update:model-value="setText" />
+      <UTextarea v-else-if="descriptor.type === 'string' && descriptor.multiline" :id="id" :data-testid="id" class="w-full" autoresize :rows="3" :disabled="locked" :placeholder="placeholder" :model-value="viewValue as string | undefined" @update:model-value="setText" />
 
       <!-- No native `pattern`: the save checks it (./validate.ts) and shows the author's message here. -->
-      <UInput v-else :id="id" :data-testid="id" type="text" class="w-full" :disabled="locked" :placeholder="placeholder" :model-value="modelValue as string | undefined" @update:model-value="setText" />
+      <UInput v-else :id="id" :data-testid="id" type="text" class="w-full" :disabled="locked" :placeholder="placeholder" :model-value="viewValue as string | undefined" @update:model-value="setText" />
     </UFormField>
   </div>
 </template>

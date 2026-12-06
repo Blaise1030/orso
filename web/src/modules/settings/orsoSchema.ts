@@ -41,6 +41,7 @@ export const fieldSchema: z.ZodType<OrsoField> = z.lazy(() =>
     required: z.boolean().optional().meta(meta({ help: "Editors must fill it in.", description: "Whether a value is needed to save. Defaults to true (present, may be empty); true written out also refuses an empty value.", default: true })),
     hidden: z.boolean().optional().meta(meta({ help: "Hide it from editors.", description: "Omit this field from the entry form. Its value is kept on save.", default: false })),
     readonly: z.boolean().optional().meta(meta({ title: "Read-only", help: "Editors can see it but not change it.", description: "Show this field read-only in the entry form, along with every field inside it. A save that changes it is refused.", default: false })),
+    localized: z.boolean().optional().meta(meta({ title: "Localized", help: "One value per language.", description: "With i18n.scheme fields: store one value per language (title: {en, fr}). Shared fields omit this. Do not nest localized inside localized.", default: false })),
     pattern: z.union([
       z.string().meta(meta({ title: "Pattern", examples: ["^[a-z0-9-]+$"] })),
       z.strictObject({
@@ -82,14 +83,14 @@ export const fieldSchema: z.ZodType<OrsoField> = z.lazy(() =>
       format: z.string().optional(),
     }).optional().meta(meta({ help: "Pages CMS settings for the type.", description: "Pages CMS spelling of the type's settings: values and multiple (select), collection and multiple (reference), format (code). The same as the flat keys." })),
     items: fieldSchema.optional().meta(meta({ help: "Each item of the list.", description: "For array fields, the definition of each item (a nested field definition)." })),
-    fields: z.array(fieldSchema).optional().meta(meta({ help: "Fields inside this one.", description: "Nested fields for object and union fields." })),
+    fields: z.array(fieldSchema).optional().meta(meta({ help: "Fields inside this one.", description: "Nested fields for object fields. On a union field without blocks, each entry is one variant: an object field named for the variant." })),
     properties: z.record(z.string(), fieldSchema).optional().meta(meta({ description: "Nested field definitions by name, in descriptor shape." })),
     language: z.string().optional().meta(meta({ description: "Language a code field is highlighted in, such as css, javascript, typescript, json, yaml, html or markdown. Unknown names show as plain text. options.format (the Pages CMS spelling) is read the same way when language is not set.", examples: ["html"], options: ["html", "css", "javascript", "typescript", "json", "yaml", "markdown", "astro", "vue", "svelte", "shell"] })),
     blocks: z.array(z.looseObject({
       name: nonEmpty.meta(meta({ examples: ["hero"] })),
       label: z.string().optional().meta(meta({ examples: ["Hero"] })),
       fields: z.array(fieldSchema).optional(),
-    })).optional().meta(meta({ description: "Shapes allowed in a block field. Each entry has a name and fields. Stored as a list of objects with a type discriminator." })),
+    })).optional().meta(meta({ description: "Shapes allowed in a block field (stored as a list of objects with a type discriminator) or a union field (one object; its discriminator key is type unless discriminator names another). Each entry has a name and fields. On a union, names must be unique and no field may share the discriminator's name, or the field is shown read-only." })),
   }).superRefine((f, ctx) => {
     if (f.type === undefined && f.component === undefined) ctx.addIssue({ code: "custom", message: "needs a type or a component", path: [] });
     if (f.type !== undefined && f.component !== undefined) ctx.addIssue({ code: "custom", message: "set type or component, not both", path: ["component"] });
@@ -152,10 +153,10 @@ const i18nPathSchema = z.looseObject({
 const contentI18nSchema = z.union([
   z.literal(true).meta(meta({ title: "Use the site languages" })),
   z.looseObject({
-    scheme: z.enum(["files"]).optional().meta(meta({ help: "One file per language.", description: "files: one file per language. Default files.", default: "files" })),
+    scheme: z.enum(["files", "fields"]).optional().meta(meta({ help: "One file per language, or language keys inside one file.", description: "files: one file per language (about.fr.md). fields: language keys inside one file (title: {en, fr}). Default files.", default: "files" })),
     locales: localeList("This collection's languages, instead of the root's.").optional(),
     default: z.string().optional().meta(meta({ help: "Instead of the site's default.", description: "This collection's default language, instead of the root's.", examples: ["en"] })),
-    path: i18nPathSchema.optional().meta(meta({ title: "Files", help: "Where each language's file lives.", description: "Where each language's file lives." })),
+    path: i18nPathSchema.optional().meta(meta({ title: "Files", help: "Where each language's file lives (scheme files).", description: "Where each language's file lives when scheme is files." })),
   }).meta(meta({ title: "Settings" })),
 ]);
 

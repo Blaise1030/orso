@@ -28,6 +28,17 @@ function checkObject(d: FieldDescriptor, value: Record<string, unknown>, path: (
 
 function checkValue(d: FieldDescriptor, value: unknown, path: (string | number)[], errors: Record<string, string>) {
   const key = path.join(".");
+  // Localized fields store `{en: …, fr: …}`; each language is checked against the inner type.
+  if (d.localized) {
+    if (value === undefined || value === null) {
+      if (d.required !== false) errors[key] = "required";
+      return;
+    }
+    if (!isObject(value)) return;
+    const inner = { ...d, localized: undefined };
+    for (const [locale, slot] of Object.entries(value)) checkValue(inner, slot, [...path, locale], errors);
+    return;
+  }
   if (value === undefined || value === null) {
     if (d.required !== false) errors[key] = "required";
     return;

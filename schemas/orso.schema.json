@@ -96,8 +96,8 @@
           "additionalProperties": true,
           "properties": {
             "scheme": {
-              "enum": ["files"],
-              "description": "files: one file per language. Default files."
+              "enum": ["files", "fields"],
+              "description": "files: one file per language (about.fr.md). fields: language keys inside one file (title: {en, fr}). Default files."
             },
             "locales": {
               "type": "array",
@@ -113,7 +113,7 @@
             "path": {
               "type": "object",
               "additionalProperties": true,
-              "description": "Where each language's file lives.",
+              "description": "Where each language's file lives when scheme is files.",
               "properties": {
                 "type": {
                   "enum": ["filename", "folder"],
@@ -371,6 +371,7 @@
         "required": { "type": "boolean", "description": "Whether a value is needed to save. Defaults to true (present, may be empty); true written out also refuses an empty value." },
         "hidden": { "type": "boolean", "description": "Omit this field from the entry form. Its value is kept on save." },
         "readonly": { "type": "boolean", "description": "Show this field read-only in the entry form, along with every field inside it. A save that changes it is refused." },
+        "localized": { "type": "boolean", "description": "With i18n.scheme fields: store one value per language (title: {en, fr}). Shared fields omit this. Do not nest localized inside localized." },
         "pattern": {
           "description": "Regular expression the value must match before saving, or { regex, message } to show your own message.",
           "oneOf": [

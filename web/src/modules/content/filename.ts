@@ -47,6 +47,12 @@ function fieldString(fields: Record<string, unknown>, key: string): string {
   const name = key.startsWith("fields.") ? key.slice("fields.".length) : key;
   const value = fields[name];
   if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return String(value);
+  // Localized maps (`{en: "Title"}`): use the first string/number/boolean slot for `{primary}`.
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    for (const slot of Object.values(value as Record<string, unknown>)) {
+      if (typeof slot === "string" || typeof slot === "number" || typeof slot === "boolean") return String(slot);
+    }
+  }
   return "";
 }
 

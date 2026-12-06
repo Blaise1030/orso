@@ -307,7 +307,14 @@ pub(crate) fn normalize_field(obj: &Map<String, Value>) -> Map<String, Value> {
     };
     let mut outer = Map::new();
     outer.insert("type".into(), Value::String("array".into()));
-    for key in ["name", "label", "description", "required", "hidden"] {
+    for key in [
+        "name",
+        "label",
+        "description",
+        "required",
+        "hidden",
+        "localized",
+    ] {
         if let Some(value) = field.remove(key) {
             outer.insert(key.into(), value);
         }
@@ -374,6 +381,9 @@ fn field_authoring_to_descriptor_inner(
             }
             if obj.get("readonly").and_then(Value::as_bool) == Some(true) {
                 m.insert("readonly".into(), Value::Bool(true));
+            }
+            if obj.get("localized").and_then(Value::as_bool) == Some(true) {
+                m.insert("localized".into(), Value::Bool(true));
             }
         }
         return Ok(desc);
@@ -502,6 +512,9 @@ fn copy_field_meta(obj: &Map<String, Value>, desc: &mut Map<String, Value>) {
     }
     if obj.get("readonly").and_then(Value::as_bool) == Some(true) {
         desc.insert("readonly".into(), Value::Bool(true));
+    }
+    if obj.get("localized").and_then(Value::as_bool) == Some(true) {
+        desc.insert("localized".into(), Value::Bool(true));
     }
 }
 
