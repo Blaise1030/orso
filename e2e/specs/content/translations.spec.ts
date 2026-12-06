@@ -235,12 +235,14 @@ content:
     expect((await response).status()).toBe(200);
     await expect(page.getByTestId("content-unsaved")).toHaveCount(0);
 
+    // Frontmatter writes localized maps in flow form: title: {"en":"…","fr":"…"}.
     await expect.poll(() => {
       const text = fs.readFileSync(path.join(dir, "content/products/mug.md"), "utf8");
-      return /title:\n\s+en:\s*Red mug\n\s+fr:\s*Mug rouge/.test(text) && /price:\s*12\b/.test(text);
+      return /title:\s*\{[^}]*"en"\s*:\s*"Red mug"[^}]*"fr"\s*:\s*"Mug rouge"/.test(text)
+        && /price:\s*12\b/.test(text);
     }).toBe(true);
     const saved = fs.readFileSync(path.join(dir, "content/products/mug.md"), "utf8");
-    expect(saved).not.toMatch(/price:\s*\n\s+en:/);
+    expect(saved).not.toMatch(/price:\s*\{/);
 
     // English still shows its own title; untouched shared price stays 12.
     await (await localeItem(page, "en")).click();
