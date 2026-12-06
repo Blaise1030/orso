@@ -64,4 +64,29 @@ describe("placeComposer", () => {
       scale: 1,
     });
   });
+
+  describe("a link in the middle of the starter's Desktop frame (1440 x 900), the heading above it", () => {
+    // The e2e page: the link's centre is about (644, 500); the heading's centre is about (720, 272).
+    const frame = { width: 1440, height: 900 };
+    const link = { x: 644, y: 500 };
+    const heading = { x: 720, y: 272 };
+    const covers = (p: { left: number; top: number; scale: number }, at: { x: number; y: number }) =>
+      at.x >= p.left && at.x <= p.left + size.width * p.scale && at.y >= p.top && at.y <= p.top + size.height * p.scale;
+
+    it("opens below the link, clear of the heading, when the board is zoomed in enough for the composer to fit below", () => {
+      // A large window: the board fits at ~70% → inverse 1.43 → a 411 x 243 composer.
+      const p = placeComposer({ point: link, frame, size, scale: 1 / 0.7 });
+      expect(p.top).toBe(link.y);
+      expect(covers(p, heading)).toBe(false);
+    });
+
+    it("flips above the link when it won't fit below, so it covers a heading above the link", () => {
+      // A small window: the board fits at ~25% → inverse 4 → 1152 x 680. It flips up and over the heading,
+      // and a click there lands on the composer, not the page. This is by design (the composer stays one
+      // size on screen), so a test that clicks the heading next needs a board zoomed in far enough.
+      const p = placeComposer({ point: link, frame, size, scale: 4 });
+      expect(p.top + size.height * p.scale).toBeLessThanOrEqual(frame.height);
+      expect(covers(p, heading)).toBe(true);
+    });
+  });
 });

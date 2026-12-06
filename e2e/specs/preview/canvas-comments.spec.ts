@@ -27,6 +27,10 @@ async function pressOnBoard(page: Page, key: string) {
 }
 
 test("leave a comment on the canvas: pin, new chat session, tool off", async ({ page, orso, templateProject }) => {
+  // A designer's monitor. The composer stays one size on screen whatever the zoom, so in a small window
+  // (the board fits at ~25%) it is wider than half the Desktop frame, opens flipped up over the heading
+  // and takes the heading click below; at ~70% it opens below the link and the heading stays clickable.
+  await page.setViewportSize({ width: 2560, height: 1440 });
   await openCanvas(page, orso, templateProject.id);
   await expect(frame(page, "desktop").locator("#main h1")).toBeVisible({ timeout: 120_000 });
 
