@@ -135,16 +135,16 @@ fn create_folder(c: &catalog::ContentCollection, folder: Option<&str>) -> Result
     let Some(folder) = folder.filter(|f| !f.is_empty()) else {
         return Ok(String::new());
     };
-    // Plain folder names: letters, digits, `_`, `-` and inner dots. No spaces, `~` (Windows
-    // short names), wildcards or dot-folders.
+    // A folder already in the collection may have capitals, spaces or accents. Refused: empty
+    // names, dot-folders (`..`, `.git`), a trailing dot, path and wildcard characters, and `~`
+    // (Windows short names such as GIT~1).
     let plain = folder.len() <= 200
         && folder.split('/').all(|part| {
-            part.bytes()
-                .next()
-                .is_some_and(|b| b.is_ascii_alphanumeric())
-                && part
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'))
+            !part.is_empty()
+                && !part.starts_with('.')
+                && !part.ends_with('.')
+                && !part.contains(['\\', '\0', ':', '*', '?', '"', '<', '>', '|', '~'])
+                && !part.chars().any(char::is_control)
         });
     if !plain {
         return Err(invalid_slug("invalid folder"));

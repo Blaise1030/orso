@@ -1166,6 +1166,7 @@ async fn a_folder_that_leaves_the_collection_is_refused() {
         "My Docs/*",
         "GIT~1",
         "a:b",
+        "trailing.",
     ] {
         let (s, v) = create_in(&e, Some(folder), "Sneaky").await;
         assert_eq!(s, StatusCode::BAD_REQUEST, "{folder}: {v}");
@@ -1177,9 +1178,12 @@ async fn a_folder_that_leaves_the_collection_is_refused() {
     // The same create from a plain folder goes through, capitals and underscores included.
     let (s, v) = create_in(&e, Some("a"), "Sneaky").await;
     assert_eq!(s, StatusCode::OK, "{v}");
-    let (s, v) = create_in(&e, Some("Getting_Started/v1.2"), "Sneaky").await;
-    assert_eq!(s, StatusCode::OK, "{v}");
-    assert_eq!(v["id"], "Getting_Started/v1.2/sneaky");
+    // Existing folders the tree shows can be created in: capitals, spaces, accents, `_`.
+    for folder in ["Getting_Started/v1.2", "My Docs", "café", "_drafts"] {
+        let (s, v) = create_in(&e, Some(folder), "Sneaky").await;
+        assert_eq!(s, StatusCode::OK, "{folder}: {v}");
+        assert_eq!(v["id"], format!("{folder}/sneaky"));
+    }
 }
 
 #[tokio::test]
