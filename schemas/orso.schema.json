@@ -459,7 +459,7 @@
         },
         "blocks": {
           "type": "array",
-          "description": "Shapes allowed in a block field (stored as a list of objects with a type discriminator) or a union field (one object; its discriminator key is type unless discriminator names another). Each entry has a unique name and fields; no field may share the discriminator's name.",
+          "description": "Shapes allowed in a block field (stored as a list of objects with a type discriminator) or a union field (one object; its discriminator key is type unless discriminator names another). Each entry has a name and fields. On a union, names must be unique and no field may share the discriminator's name, or the field is shown read-only.",
           "items": {
             "type": "object",
             "required": ["name"],

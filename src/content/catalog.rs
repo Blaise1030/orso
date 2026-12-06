@@ -312,6 +312,10 @@ pub(crate) fn normalize_field(obj: &Map<String, Value>) -> Map<String, Value> {
             outer.insert(key.into(), value);
         }
     }
+    // The item keeps the list's name too, so a problem with it can say which field it is.
+    if let Some(name) = outer.get("name") {
+        field.insert("name".into(), name.clone());
+    }
     // `required: true` on the field means each item must be filled in too.
     if outer.get("required").and_then(Value::as_bool) == Some(true) {
         field.insert("required".into(), Value::Bool(true));
@@ -674,7 +678,10 @@ fn union_variants(
             if !variant["properties"].is_object() {
                 variant["properties"] = json!({});
             }
-            if variant["properties"].get(discriminator).is_some() {
+            let hidden_clash = variant["hiddenKeys"]
+                .as_array()
+                .is_some_and(|keys| keys.iter().any(|k| k == discriminator));
+            if variant["properties"].get(discriminator).is_some() || hidden_clash {
                 return Ok(Err(format!(
                     "variant {name:?} has a field named {discriminator:?}, which the discriminator uses; set discriminator to another key"
                 )));
@@ -1712,6 +1719,24 @@ mod field_descriptor_tests {
             ] }
         ] }));
         assert!(reason.contains("discriminator"), "{reason}");
+    }
+
+    #[test]
+    fn union_variant_hidden_field_named_like_the_discriminator_is_shown_read_only() {
+        let reason = read_only_reason(json!({ "name": "hero", "type": "union", "fields": [
+            { "name": "link", "type": "object", "fields": [
+                { "name": "type", "type": "string", "hidden": true }
+            ] }
+        ] }));
+        assert!(reason.contains("discriminator"), "{reason}");
+    }
+
+    #[test]
+    fn listed_union_reason_names_the_field() {
+        let listed = field(json!([{ "name": "media", "type": "union", "list": true }]));
+        assert_eq!(listed["items"]["type"], "unsupported");
+        let reason = listed["items"]["reason"].as_str().unwrap();
+        assert!(reason.contains("\"media\""), "{reason}");
     }
 
     #[test]
