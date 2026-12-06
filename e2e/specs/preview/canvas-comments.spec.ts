@@ -1,0 +1,91 @@
+import type { Page } from "@playwright/test";
+
+import { api, startChange } from "../../fixtures/daemon";
+import { expect, test } from "../../fixtures/orso";
+
+/** Open the project's preview on the canvas, with the chat on the fake `cursor` assistant. */
+async function openCanvas(page: Page, orso: { origin: string; token: string }, projectId: string) {
+  await page.addInitScript(() => {
+    localStorage.setItem("orso.preview.canvas", "true");
+    localStorage.setItem("orso.chat.provider", "cursor");
+  });
+  await page.goto(`${orso.origin}/?t=${orso.token}`);
+  await startChange({ ...orso, projectId }, "Canvas comments");
+  await page.goto(`${orso.origin}/p/${projectId}`);
+  await page.getByTestId("workspace-tab-preview").click();
+  await expect(page.getByTestId("preview-board")).toBeVisible({ timeout: 60_000 });
+}
+
+const frame = (page: Page, device: string) => page.frameLocator(`[data-testid='board-iframe-${device}']`);
+/** The pins the bridge drew inside a frame. */
+const pinsIn = (page: Page, device: string) => frame(page, device).locator("#__orso-pins button");
+
+/** Keys go to the app, not to a frame or the chat box: press them with the board focused. */
+async function pressOnBoard(page: Page, key: string) {
+  await page.getByTestId("preview-board").focus();
+  await page.keyboard.press(key);
+}
+
+test("leave a comment on the canvas: pin, new chat session, tool off", async ({ page, orso, templateProject }) => {
+  await openCanvas(page, orso, templateProject.id);
+  await expect(frame(page, "desktop").locator("#main h1")).toBeVisible({ timeout: 120_000 });
+
+  await pressOnBoard(page, "c");
+  await expect(page.getByTestId("board-comment")).toHaveAttribute("aria-pressed", "true");
+
+  // The heading on the Desktop frame, which was never clicked into: the click opens a composer.
+  await frame(page, "desktop").locator("#main h1").click();
+  const composer = page.getByTestId("comment-composer");
+  await expect(composer).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("comment-element")).toContainText("h1");
+  await page.getByTestId("comment-text").fill("make this bigger");
+  await page.getByTestId("comment-submit").click();
+
+  // Pin 1 sits on the frame, the chat shows a new session whose first message has the note and
+  // the selector, and the tool is off.
+  await expect(pinsIn(page, "desktop")).toHaveText(["1"], { timeout: 60_000 });
+  const chat = page.getByTestId("chat-panel");
+  await expect(chat).toContainText("make this bigger", { timeout: 60_000 });
+  await expect(chat).toContainText("Selector: #main > section > h1");
+  await expect(composer).toBeHidden();
+  await expect(page.getByTestId("board-comment")).toHaveAttribute("aria-pressed", "false");
+
+  // Again: a frame that was never clicked takes the click, and Esc leaves no second pin.
+  await pressOnBoard(page, "c");
+  await expect(page.getByTestId("board-comment")).toHaveAttribute("aria-pressed", "true");
+  await frame(page, "tablet").locator("#main h1").click();
+  await expect(composer).toBeVisible({ timeout: 30_000 });
+  await page.keyboard.press("Escape");
+  await expect(composer).toBeHidden();
+  await expect(pinsIn(page, "tablet")).toHaveCount(0);
+
+  const res = await api(orso.origin, orso.token, "GET", `/api/projects/${templateProject.id}/pins`);
+  const { pins } = (await res.json()) as { pins: { number: number; note: string; sessionId: string }[] };
+  expect(pins.map((p) => [p.number, p.note])).toEqual([[1, "make this bigger"]]);
+});
+
+test("a pin that can't be saved keeps the composer open with its text and the error", async ({
+  page,
+  orso,
+  templateProject,
+}) => {
+  await page.route("**/api/projects/*/pins", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({ status: 500, json: { error: { code: "EIO", message: "saving the pin failed: disk full" } } })
+      : route.continue(),
+  );
+  await openCanvas(page, orso, templateProject.id);
+  await expect(frame(page, "desktop").locator("#main h1")).toBeVisible({ timeout: 120_000 });
+
+  await pressOnBoard(page, "c");
+  await frame(page, "desktop").locator("#main h1").click();
+  await page.getByTestId("comment-text").fill("make this bigger");
+  await page.getByTestId("comment-submit").click();
+
+  await expect(page.getByTestId("comment-error")).toContainText("saving the pin failed: disk full", { timeout: 60_000 });
+  await expect(page.getByTestId("comment-text")).toHaveValue("make this bigger");
+  await expect(pinsIn(page, "desktop")).toHaveCount(0);
+
+  const res = await api(orso.origin, orso.token, "GET", `/api/projects/${templateProject.id}/pins`);
+  expect(((await res.json()) as { pins: unknown[] }).pins).toEqual([]);
+});
