@@ -35,6 +35,14 @@ describe("mediaAssetPath", () => {
     expect(mediaAssetPath(libraries, "/docs/a.pdf")).toBe("public/docs/a.pdf");
     expect(mediaAssetPath(libraries, "/images/a.png")).toBe("public/images/a.png");
   });
+
+  it("prefers the longest output prefix when libraries overlap", () => {
+    const overlapping = [
+      { name: "short", input: "public/up", output: "/up" },
+      { name: "full", input: "public/uploads", output: "/uploads" },
+    ];
+    expect(mediaAssetPath(overlapping, "/uploads/a.png")).toBe("public/uploads/a.png");
+  });
 });
 
 describe("libraryForField", () => {

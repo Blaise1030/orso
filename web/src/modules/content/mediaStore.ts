@@ -87,17 +87,22 @@ export const useMediaLibraryStore = defineStore("mediaLibrary", () => {
    * Upload into the open folder on the change `branch`, in batches, then list the folder again. A
    * refused batch doesn't stop the others; the first refusal is shown.
    */
-  async function upload(chosen: File[], branch: string | null) {
-    if (!chosen.length) return;
+  /** Upload into the open folder; returns the files the daemon stored (after rename). */
+  async function upload(chosen: File[], branch: string | null): Promise<MediaFile[]> {
+    if (!chosen.length) return [];
+    const uploaded: MediaFile[] = [];
     await mutate(branch, async b => {
       let failure: unknown = null;
-      for (const files of uploadBatches(chosen)) {
-        try { await daemon.api.uploadMedia(projectId.value, library.value, { branch: b, path: path.value, files }); }
-        catch (err) { failure ??= err; }
+      for (const batch of uploadBatches(chosen)) {
+        try {
+          const res = await daemon.api.uploadMedia(projectId.value, library.value, { branch: b, path: path.value, files: batch });
+          uploaded.push(...(res.files ?? []));
+        } catch (err) { failure ??= err; }
       }
       await load(1);
       if (failure) throw failure;
     });
+    return uploaded;
   }
   /**
    * Delete `file` on the change `branch`, then list the folder again from its first page: pages

@@ -18,7 +18,7 @@ pub const EXTENSION_CATEGORIES: &[(&str, &[&str])] = &[
     (
         "document",
         &[
-            "pdf", "doc", "docx", "ppt", "pptx", "vxls", "xlsx", "txt", "rtf",
+            "pdf", "doc", "docx", "ppt", "pptx", "xls", "xlsx", "txt", "rtf",
         ],
     ),
     (

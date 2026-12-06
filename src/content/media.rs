@@ -15,6 +15,7 @@ use crate::settings::MediaConfig;
 use crate::state::AppState;
 use serde::Serialize;
 use serde_json::json;
+use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
@@ -255,7 +256,14 @@ pub async fn upload(
     }
     let mut names = Vec::with_capacity(uploads.len());
     for (u, format) in uploads.iter().zip(&formats) {
-        let renamed = file_types::rename_filename(&u.filename, media.rename, &u.filename);
+        // Seed with name + content hash so identical names in one batch still diverge for `random`.
+        let seed = {
+            let mut hasher = Sha256::new();
+            hasher.update(u.filename.as_bytes());
+            hasher.update(&u.bytes);
+            format!("{:x}", hasher.finalize())
+        };
+        let renamed = file_types::rename_filename(&u.filename, media.rename, &seed);
         // Never hidden: the library neither lists nor deletes a name starting with `.`.
         let base = match media.rename {
             MediaRename::Keep | MediaRename::Safe | MediaRename::Random => {
