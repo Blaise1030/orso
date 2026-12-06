@@ -166,7 +166,8 @@ test("F1.2: in comment mode a click returns the element and the click point, and
   assert.equal(pick.element.file, "src/pages/pricing.astro");
   assert.equal(pick.element.loc, "4:3");
   // The point is in page px (scroll added), with where it sits inside the element's box.
-  assert.deepEqual(pick.point, { x: 120, y: 1080, fx: 0.1, fy: 0.5 });
+  assert.deepEqual(pick.point, { x: 120, y: 1080, cx: 120, cy: 80, fx: 0.1, fy: 0.5 });
+  assert.equal(pick.path, "/pricing");
 });
 
 test("F1.2: a click on a link or a button is swallowed, so it neither navigates nor presses", async () => {
@@ -189,24 +190,30 @@ test("F1.2: blank space uses the element under the click, and body when nothing 
 
   await page.dispatch("click", { target: page.body, clientX: 400, clientY: 500 });
   assert.equal(messages(page, "pick")[0].element.label, "body");
-  assert.deepEqual(messages(page, "pick")[0].point, { x: 400, y: 500, fx: 0.5, fy: 0.25 });
+  assert.deepEqual(messages(page, "pick")[0].point, { x: 400, y: 500, cx: 400, cy: 500, fx: 0.5, fy: 0.25 });
 
   await page.send({ op: "pick:start", comment: true });
   await page.dispatch("click", { target: page.html, clientX: 10, clientY: 10 });
   assert.equal(messages(page, "pick")[1].element.label, "body");
 });
 
-test("F1.2: comment mode takes its click only once, and the picture goes with it when the page can take one", async () => {
+test("F1.2: comment mode stays on after a click until the app turns it off, and carries the picture", async () => {
   const page = fakePage({ capture: true });
   const h1 = page.make("h1", { parent: page.body, rect: { left: 0, top: 0, width: 100, height: 40 } });
   await page.send({ op: "pick:start", comment: true });
 
   await page.dispatch("click", { target: h1, clientX: 1, clientY: 1 });
-  await page.dispatch("click", { target: h1, clientX: 1, clientY: 1 });
+  const second = await page.dispatch("click", { target: h1, clientX: 2, clientY: 2 });
 
+  assert.ok(second.prevented, "the next click still can't reach the page");
   const picks = messages(page, "pick");
-  assert.equal(picks.length, 1, "the tool stops itself after a click");
+  assert.equal(picks.length, 2);
   assert.equal(picks[0].element.screenshot, "data:image/png;base64,AA");
+
+  await page.send({ op: "pick:stop" });
+  const after = await page.dispatch("click", { target: h1, clientX: 3, clientY: 3 });
+  assert.equal(after.prevented, false, "once off, clicks reach the page again");
+  assert.equal(messages(page, "pick").length, 2);
 });
 
 test("the plain element picker still returns just the element, and ignores blank space", async () => {

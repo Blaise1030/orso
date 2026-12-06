@@ -25,8 +25,13 @@
 
   let parentOrigin = null;
   let picking = false;
-  /** Comment mode of the picker: also returns where the click landed, and takes a click on blank space. */
+  /**
+   * Comment mode of the picker: also returns where the click landed, takes a click on blank
+   * space, and stays on after a click (the app turns it off) so the next click can't reach the page.
+   */
   let commenting = false;
+  /** A comment click is still being described (its picture is being taken). */
+  let describing = false;
   let overlay = null;
   let badge = null;
   let hovered = null;
@@ -141,7 +146,7 @@
 
   const clamp01 = (n) => Math.min(1, Math.max(0, n));
 
-  /** Where a click landed: in page px, and as fractions of the element's box. */
+  /** Where a click landed: page px (`x`, `y`), the frame's viewport px (`cx`, `cy`), and fractions of the element's box. */
   function pointOf(e, el) {
     const r = el.getBoundingClientRect();
     const x = +e.clientX || 0;
@@ -149,6 +154,8 @@
     return {
       x: Math.round(x + (typeof scrollX === "number" ? scrollX : 0)),
       y: Math.round(y + (typeof scrollY === "number" ? scrollY : 0)),
+      cx: Math.round(x),
+      cy: Math.round(y),
       fx: r.width > 0 ? clamp01((x - r.left) / r.width) : 0.5,
       fy: r.height > 0 ? clamp01((y - r.top) / r.height) : 0.5,
     };
@@ -168,13 +175,19 @@
     swallow(e);
     const el = target(e);
     if (!el) return;
+    if (describing) return;
     const element = describe(el);
     const point = commenting ? pointOf(e, el) : null;
-    stop();
-    // A picture of the element goes with the mention when the page can take one.
-    const shot = await shoot(el);
-    if (shot) element.screenshot = shot;
-    post("pick", point ? { element, point } : { element });
+    if (!commenting) stop();
+    else describing = true;
+    try {
+      // A picture of the element goes with the mention when the page can take one.
+      const shot = await shoot(el);
+      if (shot) element.screenshot = shot;
+    } finally {
+      describing = false;
+    }
+    post("pick", point ? { element, point, path: location.pathname } : { element });
   }
 
   /** A PNG data URL of the visible part of `el`, or null. */
