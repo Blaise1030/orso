@@ -146,6 +146,16 @@ async fn get_catalog(app: &Router) -> (StatusCode, Value) {
     )
 }
 
+/// The ids of the entries in a catalog view.
+fn ids(v: &Value) -> Vec<&str> {
+    v["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["id"].as_str().unwrap())
+        .collect()
+}
+
 #[tokio::test]
 async fn no_url_serves_bundled() {
     let tmp = tempfile::tempdir().unwrap();
@@ -157,7 +167,7 @@ async fn no_url_serves_bundled() {
     assert_eq!(s, StatusCode::OK);
     assert_eq!(v["source"], "bundled");
     assert_eq!(v["stale"], false);
-    assert_eq!(v["entries"], json!([]));
+    assert_eq!(ids(&v), ["contact-form"]);
     assert_eq!(fake.requests.load(Ordering::SeqCst), 0);
 }
 
@@ -205,7 +215,7 @@ async fn bad_signature_falls_back() {
     assert_eq!(s, StatusCode::OK);
     assert_eq!(v["source"], "bundled");
     assert_eq!(v["stale"], true);
-    assert_eq!(v["entries"], json!([]));
+    assert_eq!(ids(&v), ["contact-form"]);
 }
 
 #[tokio::test]
@@ -235,7 +245,7 @@ async fn tampered_cache_is_ignored() {
     let (_, v) = get_catalog(&app).await;
     assert_eq!(v["source"], "bundled");
     assert_eq!(v["stale"], true);
-    assert_eq!(v["entries"], json!([]));
+    assert_eq!(ids(&v), ["contact-form"]);
 }
 
 #[tokio::test]
@@ -617,4 +627,34 @@ async fn install_into_a_deleted_project_folder_is_404_and_writes_nothing() {
         "{names:?}"
     );
     assert_eq!(downloads(&e), 0);
+}
+
+/// The bundled Contact form plugin installs with no catalog URL and no network: its tarball is
+/// compiled into the app and still checked against the catalog hash.
+#[tokio::test]
+async fn bundled_contact_form_installs_offline() {
+    let tmp = tempfile::tempdir().unwrap();
+    let state = AppState::with_scaffold_install(
+        Config {
+            runtime_dir: tmp.path().join("rt"),
+            projects_dir: tmp.path().join("projects"),
+            no_auth: true,
+            ..Default::default()
+        },
+        false,
+    );
+    let info = state.projects.create("Site").await.unwrap();
+    let app = http::router(state);
+    let uri = format!("/api/projects/{}/plugins/contact-form", info.id);
+    let (s, v) = call(&app, "POST", &uri).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["id"], "contact-form");
+    let skill = tmp
+        .path()
+        .join("projects")
+        .join(&info.id)
+        .join(".agents/skills/contact-form/SKILL.md");
+    let text = std::fs::read_to_string(skill).unwrap();
+    assert!(text.starts_with("---\nname: contact-form\n"));
+    assert!(text.contains("api.web3forms.com/submit"));
 }

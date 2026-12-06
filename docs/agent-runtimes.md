@@ -57,7 +57,7 @@ local ACP argv. Registry adds require a license ack when the entry has
 `license_url`, pin npx package versions (never `@latest`), and write metadata
 into `~/.config/orso/agents.json` (`source: "registry"` or `"local"`). Built-in
 managed assistants are unchanged. See
-`docs/superpowers/specs/2026-11-28-acp-multi-agent-settings-design.md`.
+`docs/specs/2026-11-28-acp-multi-agent-settings-design.md`.
 
 Every completed install has `orso-install.json` beside its files, naming the
 version, target, source URL and a SHA-256 for every installed file. The runtime

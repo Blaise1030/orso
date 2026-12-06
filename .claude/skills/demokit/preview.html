@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Preview app</title>
+<style>
+  :root { --bg:#ffffff; --side:#f6f6f4; --line:#e6e5e1; --text:#1c1b19; --muted:#74726c; --card:#ffffff; --accent:#2f6feb; --chip:#efeee9; }
+  :root.dark { --bg:#141413; --side:#1b1b19; --line:#2c2b28; --text:#ecebe6; --muted:#9a988f; --card:#1d1c1a; --accent:#6b9bff; --chip:#2a2926; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, sans-serif; overflow: hidden; }
+  aside { width: 220px; background: var(--side); border-right: 1px solid var(--line); padding: 18px 14px; }
+  .brand { font-weight: 650; font-size: 15px; margin: 0 6px 22px; }
+  nav a { display: block; padding: 7px 8px; border-radius: 6px; color: var(--muted); text-decoration: none; }
+  nav a.on { background: var(--chip); color: var(--text); }
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 28px; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 17px; margin: 0; flex: 1; }
+  .search { width: 260px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--muted); }
+  button { font: inherit; cursor: pointer; border-radius: 7px; padding: 7px 14px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 550; }
+  .body { display: flex; gap: 24px; padding: 24px 28px; flex: 1; min-height: 0; }
+  .list { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); }
+  .row b { font-weight: 550; flex: 1; }
+  .chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--chip); color: var(--muted); }
+  .chip.new { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+  .panel { width: 360px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); padding: 20px; align-self: flex-start; display: none; }
+  .panel.open { display: block; }
+  .panel h2 { margin: 0 0 14px; font-size: 15px; }
+  label { display: block; color: var(--muted); font-size: 12.5px; margin-bottom: 5px; }
+  input { width: 100%; font: inherit; padding: 8px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg); color: var(--text); margin-bottom: 14px; }
+  input:focus { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); border-color: var(--accent); }
+</style>
+</head>
+<body>
+  <aside>
+    <div class="brand">Acme</div>
+    <nav><a class="on" href="#">Tasks</a><a href="#">Projects</a><a href="#">Published</a><a href="#">Settings</a></nav>
+  </aside>
+  <main>
+    <header>
+      <h1>Tasks</h1>
+      <div class="search" id="search">Search tasks…</div>
+      <button class="primary" id="new">New task</button>
+    </header>
+    <div class="body">
+      <div class="list" id="list">
+        <div class="row"><b>Pricing page refresh</b><span class="chip">In review</span></div>
+        <div class="row"><b>Spring sale banner</b><span class="chip">Draft</span></div>
+        <div class="row"><b>Docs: getting started</b><span class="chip">Published</span></div>
+      </div>
+      <form class="panel" id="panel" onsubmit="return false">
+        <h2>New task</h2>
+        <label for="title">Title</label>
+        <input id="title" autocomplete="off">
+        <button class="primary" id="save" type="submit">Create task</button>
+      </form>
+    </div>
+  </main>
+<script>
+  const panel = document.getElementById("panel");
+  document.getElementById("new").onclick = () => panel.classList.add("open");
+  document.getElementById("save").onclick = () => {
+    const title = document.getElementById("title").value || "Untitled";
+    const row = document.createElement("div");
+    row.className = "row";
+    row.innerHTML = '<b></b><span class="chip new">New</span>';
+    row.querySelector("b").textContent = title;
+    document.getElementById("list").prepend(row);
+    panel.classList.remove("open");
+  };
+</script>
+</body>
+</html>

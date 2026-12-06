@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -46,7 +46,10 @@ export default function setup({ provide }: TestProject) {
   rmSync(testBuildDir, { recursive: true, force: true });
   run(testBuildDir, join(fixtures, "catalog.ts"));
   const emptyOut = mkdtempSync(join(tmpdir(), "empty-catalog-"));
-  run(emptyOut, join(root, "src/catalog.ts"));
+  // An explicit empty source: the real src/catalog.ts has entries.
+  const emptySource = join(emptyOut, "empty-catalog.ts");
+  writeFileSync(emptySource, "export const catalog = [];\n");
+  run(emptyOut, emptySource);
   provide("emptyCatalogJson", readFileSync(join(emptyOut, "generated/catalog.json"), "utf8"));
   provide("emptyCatalogSig", readFileSync(join(emptyOut, "generated/catalog.json.sig"), "utf8"));
   provide("catalogJson", readFileSync(join(testBuildDir, "generated/catalog.json"), "utf8"));

@@ -46,8 +46,19 @@ const btn = (root: DOMWrapper<HTMLElement>, text: string) =>
 describe("PluginsPanel", () => {
   it("shows the empty state for an empty catalog, with no error", async () => {
     const { body } = await setup([]);
-    expect(body.text()).toContain("No plugins yet. Partner plugins will appear here.");
+    const empty = body.get("[data-testid='plugins-empty']");
+    expect(empty.text()).toContain("No plugins yet");
+    expect(empty.text()).toContain("Plugins teach your assistant new skills");
     expect(body.find("[role='alert']").exists()).toBe(false);
+  });
+
+  it("checks the catalog again from the empty state", async () => {
+    const { body, fns } = await setup([]);
+    expect(fns.pluginCatalog).toHaveBeenCalledTimes(1);
+    const again = body.findAll("[data-testid='plugins-empty'] button").find((b) => b.text().trim() === "Check again");
+    await again!.trigger("click");
+    await flushPromises();
+    expect(fns.pluginCatalog).toHaveBeenCalledTimes(2);
   });
 
   it("shows a quiet notice when the catalog is stale", async () => {

@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import UAlert from "@nuxt/ui/components/Alert.vue";
 import UButton from "@nuxt/ui/components/Button.vue";
+import UEmpty from "@nuxt/ui/components/Empty.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
 import { errorMessage } from "@orso/utils";
 import type { PluginCatalogEntry } from "@/core/types";
@@ -107,9 +108,16 @@ async function confirmDisconnect(removeSkill: boolean) {
       data-testid="plugins-connected"
     />
 
-    <p v-if="catalog.data.value && entries.length === 0" class="text-muted text-sm">
-      No plugins yet. Partner plugins will appear here.
-    </p>
+    <UEmpty
+      v-if="catalog.data.value && entries.length === 0"
+      variant="naked"
+      icon="i-hugeicons-puzzle"
+      title="No plugins yet"
+      description="Plugins teach your assistant new skills, like adding a contact form or connecting analytics. New ones show up here as soon as they're available."
+      :actions="[{ label: 'Check again', icon: 'i-hugeicons-refresh', color: 'neutral', variant: 'outline', loading: catalog.isFetching.value, onClick: () => void catalog.refetch() }]"
+      class="m-auto max-w-md"
+      data-testid="plugins-empty"
+    />
 
     <div v-for="g in groups" :key="g.category" class="grid gap-3" :data-testid="`plugin-group-${g.category}`">
       <h2 class="text-muted text-xs font-medium tracking-wide uppercase">{{ g.category }}</h2>
