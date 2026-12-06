@@ -26,4 +26,4 @@ Remove them. See [Set up your site by hand](/help/set-up-by-hand/) for the curre
 
 ## The page shows an error
 
-orso shows build and page errors over the preview. Read the message: it usually names the file and line. You can ask the assistant to fix it: "fix the error shown in the preview".
+orso shows build and page errors over the preview. Read the message: it usually names the file and line. You can ask the assistant to fix it: "fix the error shown in the preview". While a page has an error, the canvas's **Comment** tool is turned off for it, and turns back on once the error is fixed ([Comment on the preview canvas](/help/comment-on-the-preview/)).
