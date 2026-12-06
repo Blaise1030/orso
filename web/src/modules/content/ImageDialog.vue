@@ -46,6 +46,7 @@ import UFormField from "@nuxt/ui/components/FormField.vue";
 import UInput from "@nuxt/ui/components/Input.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
 import type { MediaFile } from "@/core/types";
+import SegmentedControl, { type Segment } from "@/components/ui/SegmentedControl.vue";
 import MediaLibrary from "./MediaLibrary.vue";
 
 /**
@@ -62,6 +63,10 @@ const library = computed(() => registry?.library ?? null);
 const source = ref<"upload" | "library">("upload");
 const picked = ref<MediaFile | null>(null);
 function useSource(next: "upload" | "library") { source.value = next; picked.value = null; }
+const sources: Segment<"upload" | "library">[] = [
+  { value: "upload", label: "Upload new", testid: "image-source-upload" },
+  { value: "library", label: "Choose existing", testid: "image-source-library" },
+];
 
 /** Nuxt UI passes extra `content` keys to the dialog panel as attributes; this one names it for tests. */
 const dialogContent = { "data-testid": "image-dialog" } as ModalProps["content"];
@@ -120,13 +125,18 @@ function insert() {
     title="Add image"
     :description="source === 'library' ? 'Choose an image already in the media library.' : 'PNG, JPEG, WebP, or GIF up to 10 MiB. It is uploaded when you save.'"
     :content="dialogContent"
+    :ui="{ content: 'sm:max-w-3xl' }"
   >
     <template #body>
       <form :id="formId" class="grid gap-4" @submit.prevent="insert">
-        <div v-if="library" class="flex gap-1" role="group" aria-label="Image source">
-          <UButton type="button" size="sm" :color="source === 'upload' ? 'primary' : 'neutral'" :variant="source === 'upload' ? 'soft' : 'ghost'" label="Upload new" :aria-pressed="source === 'upload'" data-testid="image-source-upload" @click="useSource('upload')" />
-          <UButton type="button" size="sm" :color="source === 'library' ? 'primary' : 'neutral'" :variant="source === 'library' ? 'soft' : 'ghost'" label="Choose existing" :aria-pressed="source === 'library'" data-testid="image-source-library" @click="useSource('library')" />
-        </div>
+        <SegmentedControl
+          v-if="library"
+          class="justify-self-start"
+          label="Image source"
+          :items="sources"
+          :model-value="source"
+          @update:model-value="useSource"
+        />
         <div v-if="library && source === 'library'" class="h-80">
           <MediaLibrary mode="pick" :project-id="library.projectId" :selected="picked?.path ?? null" @pick="picked = $event" />
         </div>

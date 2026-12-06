@@ -103,7 +103,7 @@ const confirmContent = { "data-testid": "media-delete-dialog" } as ModalProps["c
             @click="mode === 'pick' && emit('pick', file)"
           >
             <span class="bg-muted/40 flex aspect-square items-center justify-center">
-              <img v-if="thumbnail(file)" :src="thumbnail(file)!" alt="" loading="lazy" class="size-full object-contain">
+              <img v-if="thumbnail(file)" :src="thumbnail(file)!" alt="" loading="lazy" class="size-full object-cover">
               <UIcon v-else name="i-hugeicons-file-01" class="text-muted size-8" />
             </span>
             <span class="truncate px-2 py-1.5 text-xs">{{ file.name }}</span>
