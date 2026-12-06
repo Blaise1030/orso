@@ -208,6 +208,7 @@ describe("F4.1: Resolve", () => {
     expect(menu.selected).toBeNull();
     expect(chat.chats["site-1"]!.map((c) => c.id)).toEqual(["chat-1", "chat-2"]);
     expect(chat.activeChatId("site-1")).toBe("chat-1");
+    expect(requests.filter((r) => r.includes("/chat"))).toEqual([]);
   });
 
   it("a failed resolve keeps the pin open and the menu up, and says why", async () => {
@@ -297,6 +298,6 @@ describe("F4.3: a finished agent turn", () => {
     expect(comments.pins).toEqual(before);
     expect(comments.pins["site-1"]![0]!.resolved).toBe(true);
     expect(comments.pins["site-1"]![1]!.resolved).toBe(false);
-    expect(requests.filter((r) => r.includes("/pins"))).toEqual([]);
+    expect(requests.filter((r) => /^(PATCH|DELETE|POST|PUT)/.test(r))).toEqual([]);
   });
 });

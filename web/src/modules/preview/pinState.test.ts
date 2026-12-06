@@ -44,7 +44,7 @@ describe("F3.3: which pins a frame is sent", () => {
     expect(sent.some((p) => p.number === 1)).toBe(false);
   });
 
-  it("F4.2: with Show resolved on, resolved pins are sent too (open ones first stay in number order)", () => {
+  it("F4.2: with Show resolved on, resolved pins are sent too, in number order", () => {
     const pins = [pin(1, { resolved: true }), pin(2), pin(3, { resolved: true, device: "tablet" })];
     expect(pinsForFrame(pins, "desktop", "/pricing", true).map((p) => p.number)).toEqual([1, 2]);
     expect(pinsForFrame(pins, "desktop", "/pricing", false).map((p) => p.number)).toEqual([2]);

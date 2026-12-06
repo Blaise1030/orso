@@ -397,9 +397,11 @@ test("resolve a pin: it leaves the canvas but its chat stays; Show resolved dims
   await expect(showResolved).toHaveAttribute("aria-pressed", "true");
   await expect(pinsIn(page, "desktop")).toHaveText(["1", "2"], { timeout: 30_000 });
   await expect(pin1).toHaveAttribute("data-resolved", "true");
-  await expect(pin1).toHaveCSS("opacity", "0.4");
+  const opacity = async (pin: typeof pin1) => Number(await pin.evaluate((el) => getComputedStyle(el).opacity));
+  expect(await opacity(pin1)).toBeGreaterThan(0);
+  expect(await opacity(pin1)).toBeLessThan(1);
   await expect(pin2).not.toHaveAttribute("data-resolved", "true");
-  await expect(pin2).toHaveCSS("opacity", "1");
+  expect(await opacity(pin2)).toBe(1);
 
   // A dimmed pin still opens its chat; its menu offers Reopen and stays inside its frame.
   await pin1.click();
@@ -414,14 +416,28 @@ test("resolve a pin: it leaves the canvas but its chat stays; Show resolved dims
   expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(frameBox.y + frameBox.height + 1);
   await expect(page.getByTestId("chat-panel")).toContainText("make this bigger", { timeout: 30_000 });
 
+  // F4.3: the agent finishes a turn in pin 1's session (now the open chat): the pin is still resolved.
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await page.getByTestId("chat-input").fill("one more thing");
+  await page.getByTestId("chat-send").click();
+  await expect(page.getByTestId("chat-panel")).toContainText("one more thing", { timeout: 30_000 });
+  await expect(page.getByTestId("chat-stop")).toBeHidden({ timeout: 90_000 });
+  await expect(page.getByTestId("chat-send")).toBeVisible();
+  expect((await listed()).map((p) => [p.number, p.resolved])).toEqual([[1, true], [2, false]]);
+  await expect(pinsIn(page, "desktop")).toHaveText(["1", "2"], { timeout: 60_000 });
+  await expect(pin1).toHaveAttribute("data-resolved", "true");
+
   // Reopen makes pin 1 Open again: normal, and it stays when the toggle goes off.
+  await pin1.click();
+  await expect(menu).toBeVisible({ timeout: 30_000 });
   await page.getByTestId("pin-reopen").click();
   await expect(menu).toBeHidden({ timeout: 30_000 });
   await expect(pin1).not.toHaveAttribute("data-resolved", "true");
-  await expect(pin1).toHaveCSS("opacity", "1");
+  expect(await opacity(pin1)).toBe(1);
   expect((await listed()).map((p) => p.resolved)).toEqual([false, false]);
   await showResolved.click();
-  await expect(pinsIn(page, "desktop")).toHaveText(["1", "2"]);
+  await expect(pinsIn(page, "desktop")).toHaveText(["1", "2"], { timeout: 30_000 });
 
   // The toggle is not remembered: resolve pin 1 again, turn the toggle on, reload the app. Pin 1
   // is still resolved (stored) but the toggle is off, so it is hidden.

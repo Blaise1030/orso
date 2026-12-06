@@ -671,6 +671,7 @@ describe("PreviewPanel", () => {
       expect((canvas().props("pins") as { number: number; resolved: boolean }[]).map((p) => [p.number, p.resolved])).toEqual([[1, true], [2, false]]);
       expect(canvas().props("showResolved")).toBe(false);
       expect(chat.chats["site-1"]!.map((c) => c.id)).toEqual(["chat-1", "chat-2"]);
+      expect(requests.filter((r) => r.includes("/chat"))).toEqual([]);
       w.unmount();
     });
 
@@ -695,17 +696,34 @@ describe("PreviewPanel", () => {
 
     it("F4.2: Show resolved is not remembered: nothing is saved, and the panel opened again has it off", async () => {
       const first = await pinPanel([stored(1, { resolved: true })], ["chat-1"]);
+      const storageBefore = JSON.stringify({ ...localStorage });
       await first.w.get("[data-testid='board-show-resolved']").trigger("click");
       expect(first.menu.showResolved).toBe(true);
-      expect(Object.keys(localStorage).filter((k) => /resolved/i.test(k))).toEqual([]);
+      expect(JSON.stringify({ ...localStorage })).toBe(storageBefore);
+      expect(sessionStorage.length).toBe(0);
       first.w.unmount();
 
       // The app starts again: a new store, a new panel.
       const second = await pinPanel([stored(1, { resolved: true })], ["chat-1"]);
       expect(second.canvas().props("showResolved")).toBe(false);
       expect(second.w.get("[data-testid='board-show-resolved']").attributes("aria-pressed")).toBe("false");
-      expect(Object.keys(localStorage).filter((k) => /resolved/i.test(k))).toEqual([]);
       second.w.unmount();
+    });
+
+    it("F4.3: a finished turn in a pin's session leaves a resolved pin resolved and an open pin open, in the panel the designer sees", async () => {
+      const { w, canvas, requests } = await pinPanel([stored(1, { resolved: true }), stored(2)], ["chat-1", "chat-2"]);
+      await w.get("[data-testid='board-show-resolved']").trigger("click");
+      const before = JSON.parse(JSON.stringify(canvas().props("pins")));
+      requests.length = 0;
+
+      hDaemon.daemon.emit({ type: "chat.turn", projectId: "site-1", chatId: "chat-1" } as never);
+      await flushPromises();
+
+      expect(canvas().props("pins")).toEqual(before);
+      expect((canvas().props("pins") as { number: number; resolved: boolean }[]).map((p) => [p.number, p.resolved])).toEqual([[1, true], [2, false]]);
+      expect(canvas().props("showResolved")).toBe(true);
+      expect(requests.filter((r) => /^(PATCH|DELETE|POST|PUT)/.test(r))).toEqual([]);
+      w.unmount();
     });
 
     it("the menu closes on Esc, on a press outside it, and when the canvas is left; a press inside it keeps it", async () => {
