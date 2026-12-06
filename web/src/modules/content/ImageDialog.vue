@@ -129,6 +129,9 @@ function insert() {
   >
     <template #body>
       <form :id="formId" class="grid gap-4" @submit.prevent="insert">
+        <UFormField label="Alt text" required>
+          <UInput v-model="alt" class="w-full" data-testid="image-alt" placeholder="Describe the image" />
+        </UFormField>
         <SegmentedControl
           v-if="library"
           class="justify-self-start"
@@ -153,9 +156,6 @@ function insert() {
           @update:model-value="onChosen"
         />
         <p v-if="error && source === 'upload'" role="alert" class="text-error text-sm" data-testid="image-error">{{ error }}</p>
-        <UFormField label="Alt text" required>
-          <UInput v-model="alt" class="w-full" data-testid="image-alt" placeholder="Describe the image" />
-        </UFormField>
       </form>
     </template>
     <template #footer>
