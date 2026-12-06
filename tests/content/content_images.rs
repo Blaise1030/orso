@@ -1494,14 +1494,8 @@ async fn media_named_library_accepts_allowed_types_and_keeps_names() {
     assert_eq!(media[0]["name"], "images");
     assert_eq!(media[1]["name"], "docs");
 
-    let (s, v) = upload_media_named(
-        &e,
-        "docs",
-        &branch(&e),
-        None,
-        &[("Launch Deck.pdf", PDF)],
-    )
-    .await;
+    let (s, v) =
+        upload_media_named(&e, "docs", &branch(&e), None, &[("Launch Deck.pdf", PDF)]).await;
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(names(&v, "files"), ["Launch Deck.pdf"]);
     assert_eq!(

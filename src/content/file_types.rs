@@ -17,7 +17,9 @@ pub const EXTENSION_CATEGORIES: &[(&str, &[&str])] = &[
     ),
     (
         "document",
-        &["pdf", "doc", "docx", "ppt", "pptx", "vxls", "xlsx", "txt", "rtf"],
+        &[
+            "pdf", "doc", "docx", "ppt", "pptx", "vxls", "xlsx", "txt", "rtf",
+        ],
     ),
     (
         "video",
@@ -158,7 +160,10 @@ pub fn rename_filename(filename: &str, rename: MediaRename, seed: &str) -> Strin
                 && (1..=8).contains(&ext.len())
                 && ext.chars().all(|c| c.is_ascii_alphanumeric()) =>
         {
-            (stem.trim().to_string(), format!(".{}", ext.to_ascii_lowercase()))
+            (
+                stem.trim().to_string(),
+                format!(".{}", ext.to_ascii_lowercase()),
+            )
         }
         _ => (base.to_string(), String::new()),
     };
@@ -262,11 +267,7 @@ pub fn bytes_match_extension(bytes: &[u8], ext: &str) -> bool {
 }
 
 /// Refuse an upload whose extension is not allowed, or whose bytes don't match a known type.
-pub fn refuse_disallowed(
-    filename: &str,
-    bytes: &[u8],
-    allowed: &[String],
-) -> Result<(), ApiError> {
+pub fn refuse_disallowed(filename: &str, bytes: &[u8], allowed: &[String]) -> Result<(), ApiError> {
     let ext = file_extension(filename);
     if ext.is_empty() || !allowed.iter().any(|a| a == &ext) {
         let kinds = if allowed.len() <= 8 {
@@ -274,7 +275,12 @@ pub fn refuse_disallowed(
         } else {
             format!(
                 "{}, …",
-                allowed.iter().take(6).cloned().collect::<Vec<_>>().join(", ")
+                allowed
+                    .iter()
+                    .take(6)
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join(", ")
             )
         };
         return Err(ApiError::badreq(format!(
@@ -283,10 +289,10 @@ pub fn refuse_disallowed(
         .with_reason("unsupported_media"));
     }
     if !bytes_match_extension(bytes, &ext) {
-        return Err(ApiError::badreq(format!(
-            "{filename}: the file is not a valid {ext}"
-        ))
-        .with_reason("unsupported_media"));
+        return Err(
+            ApiError::badreq(format!("{filename}: the file is not a valid {ext}"))
+                .with_reason("unsupported_media"),
+        );
     }
     Ok(())
 }
@@ -310,11 +316,8 @@ mod tests {
 
     #[test]
     fn extensions_override_categories() {
-        let allowed = allowed_extensions(
-            &["image".into()],
-            Some(&["pdf".into(), "PDF".into()][..]),
-        )
-        .unwrap();
+        let allowed =
+            allowed_extensions(&["image".into()], Some(&["pdf".into(), "PDF".into()][..])).unwrap();
         assert_eq!(allowed, vec!["pdf".to_string()]);
         assert!(extension_allowed("a.PDF", &allowed));
         assert!(!extension_allowed("a.png", &allowed));
