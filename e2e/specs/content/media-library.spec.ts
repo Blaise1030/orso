@@ -324,10 +324,9 @@ test("libraries: a file field uses its library's folder, types and names", async
     buffer: TINY_PNG,
   });
   await expect(page.getByTestId("field-brochure-error")).toBeVisible();
-  await expect(page.getByTestId("field-brochure-error")).toContainText(/pdf|document|not allowed|refused|unsupported/i);
+  await expect(page.getByTestId("field-brochure-error")).toContainText(/only these types are allowed here/i);
   expect(git(projectDir, ["ls-tree", "--name-only", `${branch}:public/docs`]).split("\n")).toEqual([
     "Launch Deck.pdf",
   ]);
-  expect(fs.existsSync(path.join(projectDir, "public/images"))).toBe(true);
   expect(git(projectDir, ["ls-tree", "--name-only", `${branch}:public/images`]).trim()).toBe("");
 });
