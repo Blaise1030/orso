@@ -136,11 +136,9 @@ export const useContentStore = defineStore("content", () => {
     targetBranch = null;
     // A freshly read entry belongs to the current branch.
     switchedTo = null;
-    // Fields-scheme: keep the language the author was editing across save/reload/refresh.
+    // Fields-scheme: keep the language the author was editing across save/reload/refresh/rename.
     const prev = entry.value;
-    const kept = prev && prev.collection === next.collection && prev.id === next.id
-      ? keepFieldsEditingLocale(prev, next)
-      : next;
+    const kept = prev ? keepFieldsEditingLocale(prev, next) : next;
     draftSource.value = kept.source;
     const c = collections.value.find(x => x.name === kept.collection);
     if (Array.isArray(kept.fields)) {
@@ -589,10 +587,10 @@ export const useContentStore = defineStore("content", () => {
     if (!e.locale || !i18n || i18n.scheme === "fields") return false;
     return e.locale !== i18n.default;
   }
-  /** Keep the language the author was editing after a fields-scheme save (server returns default). */
+  /** Keep the language the author was editing after a fields-scheme save/rename (server returns default). */
   function keepFieldsEditingLocale(prev: ContentEntry, next: ContentEntry): ContentEntry {
     const i18n = collections.value.find(c => c.name === next.collection)?.i18n;
-    if (i18n?.scheme !== "fields" || !prev.locale) return next;
+    if (i18n?.scheme !== "fields" || !prev.locale || prev.collection !== next.collection) return next;
     return { ...next, locale: prev.locale, translations: next.translations ?? prev.translations };
   }
   /** Read `e` again from disk, in the same language. */
