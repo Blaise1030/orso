@@ -89,6 +89,10 @@ pub struct ContentCollection {
     /// Translations stored as separate files; the wire shows the languages only.
     #[serde(default, skip_deserializing, skip_serializing_if = "Option::is_none")]
     pub i18n: Option<CollectionI18n>,
+    /// When true, the save bar offers a commit message box (`settings.commit.allowCustomMessage`
+    /// or a per-node `commit` override).
+    #[serde(default, skip_serializing_if = "is_false", rename = "allowCustomMessage")]
+    pub allow_custom_message: bool,
 }
 
 fn is_false(value: &bool) -> bool {
@@ -823,6 +827,7 @@ fn collection_from_config(
         delimiters,
         from_settings: true,
         i18n: None,
+        allow_custom_message: false,
     })
 }
 
@@ -849,6 +854,9 @@ fn collections_from_settings(
                         .map_err(|message| format!("{:?} {message}", c.name))?,
                 );
             }
+            out.allow_custom_message =
+                super::commit_message::resolve_commit(&settings.commit, c.commit.as_ref())
+                    .allows_custom_message();
             Ok(out)
         })
         .collect()

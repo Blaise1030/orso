@@ -173,7 +173,27 @@ export type OrsoContentNode = {
 };
 
 /** Keys that describe a collection's or file's entries; a group must not set them. Matches the daemon. */
-const COLLECTION_ONLY_KEYS = ["kind", "pattern", "format", "delimiters", "subfolders", "exclude", "filename", "list", "operations", "preview", "singleton", "view", "create", "i18n"] as const;
+const COLLECTION_ONLY_KEYS = ["kind", "pattern", "format", "delimiters", "subfolders", "exclude", "filename", "list", "operations", "preview", "singleton", "view", "create", "i18n", "commit"] as const;
+
+const commitSettingsSchema = z.strictObject({
+  identity: z.enum(["app", "user"]).optional().meta(meta({
+    help: "Accepted for Pages CMS compatibility; ignored.",
+    description: "Pages CMS app | user. orso always commits as the signed-in user, so this value is ignored.",
+  })),
+  allowCustomMessage: z.boolean().optional().meta(meta({
+    help: "Show a commit message box on save.",
+    description: "When true, authors can type the commit message when saving content.",
+  })),
+  templates: z.strictObject({
+    create: z.string().optional(),
+    update: z.string().optional(),
+    delete: z.string().optional(),
+    rename: z.string().optional(),
+  }).optional().meta(meta({
+    help: "Commit message templates with {action}, {path}, {filename}, …",
+    description: "Per-action templates. Tokens: {action}, {path}, {filename}, {oldPath}, {newPath}, {oldFilename}, {newFilename}, {name}, {owner}, {repo}, {branch}, {userName}, {userEmail}.",
+  })),
+}).meta(meta({ title: "Commit", help: "Commit message templates for content saves." }));
 
 /** One entry in `content`: a collection, a single file, or a group nesting entries under `items` (or `content`). */
 export const contentNodeSchema: z.ZodType<OrsoContentNode> = z.lazy(() => z.looseObject({
@@ -206,6 +226,7 @@ export const contentNodeSchema: z.ZodType<OrsoContentNode> = z.lazy(() => z.loos
   fields: z.array(fieldSchema).optional().meta(meta({ help: "Fields editors fill in.", description: "Editor field schema for entries in this node. A field named body with type rich-text (or string) is the markdown/mdx body and is kept out of frontmatter." })),
   view: viewSchema.optional().meta(meta({ title: "Entry list", description: "Columns, sorting and search of the entry list." })),
   i18n: contentI18nSchema.optional().meta(meta({ title: "Translations", help: "One file per language.", description: "Translate this collection. true uses the root i18n with translations named like about.fr.md. An object sets how translations are stored; locales and default override the root's." })),
+  commit: commitSettingsSchema.optional().meta(meta({ title: "Commit", help: "Override repository commit templates for this collection or file.", description: "Per-node override of settings.commit: templates and allowCustomMessage. identity is accepted and ignored." })),
   items: z.array(contentNodeSchema).optional().meta(meta({ help: "Entries under this group's heading.", description: "Entries nested under a group (type group): collections, files or other groups. Pages CMS calls this list items; orso also reads content." })),
   content: z.array(contentNodeSchema).optional().meta(meta({ title: "Items (as content)", help: "Same as items; use one of the two.", description: "orso's older name for a group's items. A group lists its entries under items or content, not both." })),
 }).superRefine((n, ctx) => {
@@ -244,6 +265,13 @@ export const orsoSchema = z.looseObject({
       output: z.string().meta(meta({ help: "Path or URL your site serves the folder at.", description: "Public path or URL the site serves the folder at, e.g. /uploads.", examples: ["/uploads"] })),
     }).meta(meta({ title: "Input and output" })),
   ]).optional().meta(meta({ title: "Media folder", help: "Where uploaded images are saved.", description: "Where uploaded images go. input is a folder relative to the repository root (even when root is set); entries store output + \"/\" + the file name. A string is short for { input: <string>, output: /<string> }. When omitted, uploads go to src/assets/<collection>/<entry>/ with paths relative to the entry." })),
+  settings: z.looseObject({
+    content: z.looseObject({
+      merge: z.boolean().optional().meta(meta({ help: "Same as contentMerge.", description: "Keep keys the schema does not define when saving (Pages CMS spelling of contentMerge)." })),
+    }).optional(),
+    commit: commitSettingsSchema.optional(),
+  }).optional().meta(meta({ title: "Settings", help: "Pages CMS settings.commit and settings.content.merge.", description: "Pages CMS-compatible repository settings. orso reads settings.commit and settings.content.merge." })),
+  commit: commitSettingsSchema.optional().meta(meta({ title: "Commit", help: "Same as settings.commit.", description: "Same as settings.commit." })),
 });
 
 type Issue = { path: (string | number)[]; message: string };

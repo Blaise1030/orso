@@ -225,6 +225,9 @@ pub struct ContentNode {
     /// New-entry options; `label` is the create button's text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub create: Option<ContentCreate>,
+    /// Per-node commit templates / allowCustomMessage (overrides `settings.commit`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commit: Option<CommitSettings>,
     /// A group's entries, as Pages CMS spells it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub items: Option<Vec<ContentNode>>,
@@ -316,6 +319,47 @@ pub struct ProjectSettings {
     /// Where uploads go (`media`). `None` keeps them next to their entry under `src/assets/`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub media: Option<MediaConfig>,
+    /// `settings.commit` (Pages CMS): templates and allowCustomMessage for content saves.
+    /// `identity` is accepted and ignored — orso always commits as the signed-in user.
+    #[serde(default, skip_serializing_if = "CommitSettings::is_empty")]
+    pub commit: CommitSettings,
+}
+
+/// Commit message settings (`settings.commit` or per-node `commit`), as in Pages CMS.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct CommitSettings {
+    /// Pages CMS `app` | `user`. Accepted for compatibility; orso ignores it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub identity: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allow_custom_message: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub templates: Option<CommitTemplates>,
+}
+
+impl CommitSettings {
+    pub fn is_empty(&self) -> bool {
+        self.identity.is_none() && self.allow_custom_message.is_none() && self.templates.is_none()
+    }
+
+    pub fn allows_custom_message(&self) -> bool {
+        self.allow_custom_message.unwrap_or(false)
+    }
+}
+
+/// Per-action commit message templates (`create` / `update` / `delete` / `rename`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct CommitTemplates {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub create: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub update: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delete: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rename: Option<String>,
 }
 
 /// The media library (`media` in `orso.yml`, as in Pages CMS): uploads are written to `input`,
@@ -399,6 +443,7 @@ impl ProjectSettings {
             content_merge: content_merge_default(),
             i18n: None,
             media: None,
+            commit: CommitSettings::default(),
         }
     }
 
@@ -582,6 +627,7 @@ pub fn validate(project: &Path, raw: &Map<String, Value>) -> Result<ProjectSetti
     let content_merge = content_merge_of(raw, &mut errors);
     let i18n = i18n_of(raw, &content, &mut errors);
     let media = media_of(raw, &mut errors);
+    let commit = commit_of(raw, &mut errors);
 
     if !errors.is_empty() {
         return Err(errors);
@@ -598,7 +644,70 @@ pub fn validate(project: &Path, raw: &Map<String, Value>) -> Result<ProjectSetti
         content_merge,
         i18n,
         media,
+        commit,
     })
+}
+
+/// `settings.commit` from Pages CMS. Unknown keys are ignored; bad shapes are reported.
+fn commit_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> CommitSettings {
+    let Some(value) = raw
+        .get("settings")
+        .and_then(Value::as_object)
+        .and_then(|s| s.get("commit"))
+        .or_else(|| raw.get("commit"))
+    else {
+        return CommitSettings::default();
+    };
+    match parse_commit_settings(value) {
+        Ok(settings) => settings,
+        Err(message) => {
+            errors.insert("settings.commit".into(), message);
+            CommitSettings::default()
+        }
+    }
+}
+
+/// Parse a `commit` map (`identity`, `allowCustomMessage`, `templates`).
+pub fn parse_commit_settings(value: &Value) -> Result<CommitSettings, String> {
+    let obj = value
+        .as_object()
+        .ok_or_else(|| "must be a map".to_string())?;
+    let identity = match obj.get("identity") {
+        None => None,
+        Some(Value::String(s)) if s == "app" || s == "user" => Some(s.clone()),
+        Some(Value::String(_)) => {
+            return Err("identity must be \"app\" or \"user\"".into());
+        }
+        Some(_) => return Err("identity must be \"app\" or \"user\"".into()),
+    };
+    let allow_custom_message = match obj.get("allowCustomMessage") {
+        None => None,
+        Some(Value::Bool(b)) => Some(*b),
+        Some(_) => return Err("allowCustomMessage must be a boolean".into()),
+    };
+    let templates = match obj.get("templates") {
+        None => None,
+        Some(Value::Object(map)) => Some(CommitTemplates {
+            create: string_opt(map, "create")?,
+            update: string_opt(map, "update")?,
+            delete: string_opt(map, "delete")?,
+            rename: string_opt(map, "rename")?,
+        }),
+        Some(_) => return Err("templates must be a map".into()),
+    };
+    Ok(CommitSettings {
+        identity,
+        allow_custom_message,
+        templates,
+    })
+}
+
+fn string_opt(map: &Map<String, Value>, key: &str) -> Result<Option<String>, String> {
+    match map.get(key) {
+        None => Ok(None),
+        Some(Value::String(s)) => Ok(Some(s.clone())),
+        Some(_) => Err(format!("templates.{key} must be a string")),
+    }
 }
 
 /// Root `i18n`, and each translated collection's `i18n` checked against it.
@@ -672,7 +781,7 @@ const CONTENT_NODE_TYPES: &[&str] = &["collection", "file", "group"];
 const GROUP_KEYS: [&str; 2] = ["items", "content"];
 /// Keys that describe a collection's or file's entries; a group, which has none, must not set them.
 /// Kept in step with `contentNodeSchema` (web) and `schemas/orso.schema.json`.
-const COLLECTION_ONLY_KEYS: [&str; 14] = [
+const COLLECTION_ONLY_KEYS: [&str; 15] = [
     "kind",
     "pattern",
     "format",
@@ -687,6 +796,7 @@ const COLLECTION_ONLY_KEYS: [&str; 14] = [
     "view",
     "create",
     "i18n",
+    "commit",
 ];
 
 fn components_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> Map<String, Value> {
@@ -831,6 +941,12 @@ fn parse_content_nodes(
                     );
                     return Vec::new();
                 }
+            }
+        }
+        if let Some(commit) = obj.get("commit") {
+            if let Err(msg) = parse_commit_settings(commit) {
+                errors.insert("content".into(), format!("{name:?} commit: {msg}"));
+                return Vec::new();
             }
         }
         match serde_json::from_value::<ContentNode>(Value::Object(obj.clone())) {
@@ -2074,6 +2190,49 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(media.output, "");
+    }
+
+    #[test]
+    fn commit_identity_is_accepted_and_documented_as_ignored() {
+        // Pages CMS `identity` parses; orso never switches committer from it (see help docs).
+        let tmp = tempfile::tempdir().unwrap();
+        write_astro(tmp.path(), "astro.config.mjs");
+        fs::write(
+            tmp.path().join(SETTINGS_YAML),
+            r#"settings:
+  commit:
+    identity: user
+    allowCustomMessage: true
+    templates:
+      create: "content: {action} {filename}"
+content:
+  - name: notes
+    path: content/notes
+    pattern: "*.md"
+    kind: markdown
+    fields: [{ name: title, type: string }]
+"#,
+        )
+        .unwrap();
+        let settings = load(tmp.path()).expect("settings with identity");
+        assert_eq!(settings.commit.identity.as_deref(), Some("user"));
+        assert!(settings.commit.allows_custom_message());
+        assert_eq!(
+            settings
+                .commit
+                .templates
+                .as_ref()
+                .and_then(|t| t.create.as_deref()),
+            Some("content: {action} {filename}")
+        );
+        // The signed-in-user rule is documented for authors (precise sentence, not loose substrings).
+        let help = include_str!("../../site/src/content/helpDocs/en/sign-in-with-github.md");
+        assert!(
+            help.contains(
+                "settings.commit.identity` (`app` or `user`) is accepted in `orso.yml` for compatibility and ignored"
+            ),
+            "help docs must say settings.commit.identity is accepted and ignored"
+        );
     }
 
     #[test]

@@ -50,6 +50,8 @@ export const useContentStore = defineStore("content", () => {
   const draftItems = ref<unknown[] | null>(null);
   const draftBody = ref("");
   const saving = ref(false);
+  /** Optional commit subject when the open collection has `allowCustomMessage`. */
+  const commitMessage = ref("");
   const saveError = ref<string | null>(null);
   const fieldErrors = ref<Record<string, string>>({});
   const conflict = ref<ContentConflict | null>(null);
@@ -75,7 +77,10 @@ export const useContentStore = defineStore("content", () => {
   let resumeAction: "save" | "rename" | "lifecycle" | "create" | "translate" = "save";
   /** The slug of a rename refused on main, kept so Create Change can retry it. */
   let renameSlug: string | null = null;
-  const openCollection = computed(() => collections.value.find(x => x.name === entry.value?.collection));
+  const openCollection = computed(() => collections.value.find(x => x.name === entry.value?.collection)
+    ?? collections.value.find(x => x.name === selectedCollection.value));
+  /** Show the commit message box when the open collection allows a custom message. */
+  const allowCustomMessage = computed(() => !!openCollection.value?.allowCustomMessage);
   /** The open entry's schema. A collection that is read only for now (preview not running) keeps it, so its draft stays a draft. */
   const descriptor = computed<FieldDescriptor | null>(() => {
     const c = openCollection.value;
@@ -358,12 +363,14 @@ export const useContentStore = defineStore("content", () => {
     if ((branch ?? boundBranch(e)) !== "main") checkDraft();
     saving.value = true; resumeAction = "save";
     try {
+      const message = commitMessage.value.trim();
       const update = {
         project: saved.id, collection: e.collection, id: e.id, branch: branch ?? boundBranch(e), hash: e.hash,
         ...(translated(e) ? { locale: e.locale } : {}),
         fields: images.length ? JSON.parse(tokens(JSON.stringify(change.fields))) as Record<string, unknown> : change.fields,
         ...(change.items ? { items: JSON.parse(tokens(JSON.stringify(change.items))) as unknown[] } : {}),
         ...(change.body !== undefined ? { body: tokens(change.body) } : {}), ...(change.unset.length ? { unset: change.unset } : {}),
+        ...(message ? { message } : {}),
       };
       const uploads = images.map(({ clientId, alt, filename, file }) => ({ clientId, alt, filename, file }));
       const { images: placed, ...next } = await (uploads.length ? daemon.api.updateContentEntry(update, uploads) : daemon.api.updateContentEntry(update));
@@ -381,6 +388,7 @@ export const useContentStore = defineStore("content", () => {
           releaseImages(images);
           entry.value = kept; targetBranch = null; draftSource.value = kept.source; changedOnDisk.value = false; clearSaveState();
         }
+        commitMessage.value = "";
       }
       return next;
     } catch (err) {
@@ -545,13 +553,16 @@ export const useContentStore = defineStore("content", () => {
       const slug = spec?.field === "hidden" ? namedSlug(collection, nameFields, c.slug.trim()) : c.slug.trim();
       const listing = !!draftItems.value;
       const structured = collection.kind === "json" || collection.kind === "toml" || collection.kind === "datagrid";
+      const message = commitMessage.value.trim();
       const saved = await daemon.api.createContentEntry({
         project: id, collection: c.collection, slug, branch,
         fields: listing ? {} : cloneValue(draftFields.value),
         ...(listing ? { items: cloneValue(draftItems.value) ?? [] } : {}),
         ...(!structured ? { body: draftBody.value } : {}),
+        ...(message ? { message } : {}),
       });
       resumeAction = "save";
+      commitMessage.value = "";
       if (projectId.value !== id) return saved;
       creation.value = null;
       ++selectionRequest; selectionPending = false;
@@ -668,5 +679,5 @@ export const useContentStore = defineStore("content", () => {
       return i === index ? [] : [[[i - 1, ...rest].join("."), m]];
     }));
   }
-  return { discard, suspend, referenceEntries, loadReferenceEntries, pendingImages, addImage, projectId, collections, nav, media, entries, selectedCollection, entry, draftSource, draftFields, draftItems, draftBody, richBody, setBody, restoreVersion, descriptor, readOnlyReason, saving, saveError, fieldErrors, itemErrors, conflict, needsChange, current, dirty, changedOnDisk, error, loading, open, refresh, refreshForBranch, selectCollection, selectEntry, canLeave, saveDraft, renameEntry, resumeSave, compare, reload, lifecycle, startLifecycle, cancelLifecycle, confirmLifecycle, creation, creating, startCreate, setCreateSlug, discardCreate, confirmCreate, setItem, addItem, removeItem, switchLocale, createTranslation };
+  return { discard, suspend, referenceEntries, loadReferenceEntries, pendingImages, addImage, projectId, collections, nav, media, entries, selectedCollection, entry, draftSource, draftFields, draftItems, draftBody, richBody, setBody, restoreVersion, descriptor, readOnlyReason, saving, commitMessage, allowCustomMessage, saveError, fieldErrors, itemErrors, conflict, needsChange, current, dirty, changedOnDisk, error, loading, open, refresh, refreshForBranch, selectCollection, selectEntry, canLeave, saveDraft, renameEntry, resumeSave, compare, reload, lifecycle, startLifecycle, cancelLifecycle, confirmLifecycle, creation, creating, startCreate, setCreateSlug, discardCreate, confirmCreate, setItem, addItem, removeItem, switchLocale, createTranslation };
 });

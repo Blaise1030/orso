@@ -46,6 +46,8 @@ pub struct SaveEntry {
     pub images: Vec<images::Upload>,
     /// In a translated collection, the language's file to update (default when `None`).
     pub locale: Option<String>,
+    /// Optional custom commit message when `allowCustomMessage` is on.
+    pub message: Option<String>,
 }
 
 /// A saved entry and, for each attached image, where it was placed.
@@ -751,6 +753,7 @@ pub async fn save_entry(state: &AppState, request: SaveEntry) -> Result<SavedEnt
         Err(e) => return Err(journal.fail(e)),
     };
 
+    let action = if created { "create" } else { "update" };
     let summary = format!(
         "{} {}/{id}",
         if created { "Create" } else { "Update" },
@@ -758,7 +761,20 @@ pub async fn save_entry(state: &AppState, request: SaveEntry) -> Result<SavedEnt
     );
     let mut paths = vec![PathBuf::from(&rel)];
     paths.extend(assets.iter().map(PathBuf::from));
-    let checkpoint = match git::checkpoint_paths(&root, &summary, &paths).await {
+    let tokens = super::commit_message::CommitTokens::for_path(action, &c.name, &rel);
+    let checkpoint = match super::commit_message::commit_content(
+        state,
+        &root,
+        &request.project,
+        &c.name,
+        &branch,
+        &summary,
+        tokens,
+        request.message.as_deref(),
+        &paths,
+    )
+    .await
+    {
         Ok(cp) => cp,
         Err(e) => return Err(journal.fail(e)),
     };

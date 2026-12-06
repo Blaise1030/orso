@@ -84,9 +84,58 @@
           }
         }
       ]
+    },
+    "settings": {
+      "type": "object",
+      "description": "Pages CMS-compatible repository settings. orso reads settings.commit and settings.content.merge.",
+      "additionalProperties": true,
+      "properties": {
+        "content": {
+          "type": "object",
+          "properties": {
+            "merge": {
+              "type": "boolean",
+              "description": "Keep keys the schema does not define (same as contentMerge)."
+            }
+          },
+          "additionalProperties": true
+        },
+        "commit": { "$ref": "#/$defs/commitSettings" }
+      }
+    },
+    "commit": {
+      "$ref": "#/$defs/commitSettings",
+      "description": "Same as settings.commit."
     }
   },
   "$defs": {
+    "commitTemplates": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "create": { "type": "string" },
+        "update": { "type": "string" },
+        "delete": { "type": "string" },
+        "rename": { "type": "string" }
+      }
+    },
+    "commitSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Commit message templates and options. identity is accepted and ignored: orso always commits as the signed-in user.",
+      "properties": {
+        "identity": {
+          "type": "string",
+          "enum": ["app", "user"],
+          "description": "Accepted for Pages CMS compatibility; ignored. orso always commits as the signed-in user."
+        },
+        "allowCustomMessage": {
+          "type": "boolean",
+          "description": "Show a commit message box on save."
+        },
+        "templates": { "$ref": "#/$defs/commitTemplates" }
+      }
+    },
     "contentI18n": {
       "description": "Translate this collection. true uses the root i18n with translations named like about.fr.md. An object sets how translations are stored; locales and default override the root's.",
       "oneOf": [
@@ -231,6 +280,10 @@
           "minLength": 1,
           "description": "Site path template for Open preview. Tokens: {slug}, {primary}, {year}, {month}, {day}, and {fieldName} for a top-level field. Example: /blog/{slug}/."
         },
+        "commit": {
+          "$ref": "#/$defs/commitSettings",
+          "description": "Per-node override of settings.commit: templates and allowCustomMessage. identity is accepted and ignored."
+        },
         "icon": {
           "type": "string",
           "minLength": 1,
@@ -292,7 +345,8 @@
             { "required": ["singleton"] },
             { "required": ["view"] },
             { "required": ["create"] },
-            { "required": ["i18n"] }
+            { "required": ["i18n"] },
+            { "required": ["commit"] }
           ]
         }
       },

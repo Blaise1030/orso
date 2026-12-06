@@ -9,7 +9,7 @@
 use super::integration::{self, PREVIEW_SAVE_REASON};
 use super::mutation::{self as m, Leaf};
 use super::{catalog, images};
-use crate::{error::ApiError, git, state::AppState};
+use crate::{error::ApiError, state::AppState};
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 use std::os::unix::fs::PermissionsExt;
@@ -24,6 +24,8 @@ pub struct RenameEntry {
     /// Branch and content hash the editor opened the entry with.
     pub branch: String,
     pub hash: String,
+    /// Optional custom commit message when `allowCustomMessage` is on.
+    pub message: Option<String>,
 }
 
 pub struct DeleteEntry {
@@ -32,6 +34,8 @@ pub struct DeleteEntry {
     pub id: String,
     pub branch: String,
     pub hash: String,
+    /// Optional custom commit message when `allowCustomMessage` is on.
+    pub message: Option<String>,
 }
 
 /// A schema reference field in another entry that names the inspected entry.
@@ -712,7 +716,20 @@ pub async fn rename_entry(
     }
     paths.extend(staged.iter().map(|(e, _)| PathBuf::from(&e.path)));
     let summary = format!("Rename {}/{id} to {slug}", c.name);
-    let checkpoint = match git::checkpoint_paths(&root, &summary, &paths).await {
+    let tokens = super::commit_message::CommitTokens::for_rename(&c.name, &old_rel, &new_rel);
+    let checkpoint = match super::commit_message::commit_content(
+        state,
+        &root,
+        &request.project,
+        &c.name,
+        &request.branch,
+        &summary,
+        tokens,
+        request.message.as_deref(),
+        &paths,
+    )
+    .await
+    {
         Ok(cp) => cp,
         Err(e) => return Err(journal.fail(e)),
     };
@@ -800,7 +817,20 @@ pub async fn delete_entry(state: &AppState, request: DeleteEntry) -> Result<(), 
     let mut paths = vec![PathBuf::from(&rel)];
     paths.extend(analysis.impact.assets.iter().map(PathBuf::from));
     let summary = format!("Delete {}/{id}", c.name);
-    let checkpoint = match git::checkpoint_paths(&root, &summary, &paths).await {
+    let tokens = super::commit_message::CommitTokens::for_path("delete", &c.name, &rel);
+    let checkpoint = match super::commit_message::commit_content(
+        state,
+        &root,
+        &request.project,
+        &c.name,
+        &request.branch,
+        &summary,
+        tokens,
+        request.message.as_deref(),
+        &paths,
+    )
+    .await
+    {
         Ok(cp) => cp,
         Err(e) => return Err(journal.fail(e)),
     };
