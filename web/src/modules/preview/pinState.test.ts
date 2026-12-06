@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CanvasPin } from "./pinClient";
-import { pinsForFrame, sessionAvailable } from "./pinState";
+import { bridgePin, pinsForFrame, sessionAvailable } from "./pinState";
 
 const pin = (number: number, over: Partial<CanvasPin> = {}): CanvasPin => ({
   number,
@@ -69,5 +69,22 @@ describe("F2.3 and F2.5: whether a pin's chat is still there", () => {
 
   it("says nothing is wrong while the history hasn't loaded", () => {
     expect(sessionAvailable(pin(1), undefined)).toBe(true);
+  });
+});
+
+describe("F3.1 and F3.2: what the bridge is told so a pin can follow its element", () => {
+  it("F3.1: sends the selector and the fraction of the element's box, so the bridge can put the pin on the element's new position", () => {
+    const sent = bridgePin(pin(3, { selector: "body > section > h1", fx: 0.25, fy: 0.5, x: 120, y: 90 }), false);
+    expect(sent).toMatchObject({ id: "3", n: 3, kind: "comment", selector: "body > section > h1", fx: 0.25, fy: 0.5 });
+  });
+
+  it("F3.2: sends the stored last point too, so the bridge can keep the pin there when the selector finds nothing", () => {
+    const sent = bridgePin(pin(3, { selector: "body > gone", x: 120, y: 90 }), false);
+    expect(sent).toMatchObject({ x: 120, y: 90, path: "/pricing" });
+  });
+
+  it("carries the note as the title and whether its menu is open", () => {
+    expect(bridgePin(pin(4, { note: "make it bigger" }), true)).toMatchObject({ title: "make it bigger", selected: true });
+    expect(bridgePin(pin(4), false).selected).toBe(false);
   });
 });

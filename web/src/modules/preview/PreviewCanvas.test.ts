@@ -400,13 +400,13 @@ describe("PreviewCanvas", () => {
 
     it("a frame that loads while the tool is on is armed, and gets its pins", async () => {
       const pins = [
-        { number: 1, path: "/pricing", device: "desktop", selector: "h1", fx: 0, fy: 0, x: 10, y: 20, sessionId: "c", note: "bigger", createdAt: 1, resolved: false },
+        { number: 1, path: "/pricing", device: "desktop", selector: "body > h1", fx: 0.25, fy: 0.5, x: 10, y: 20, sessionId: "c", note: "bigger", createdAt: 1, resolved: false },
       ];
       const { w, ops, posted } = await commentBoard({ commenting: true, pins });
       await w.get("[data-testid='board-iframe-desktop']").trigger("load");
       expect(ops("desktop")).toContain("pick:start");
       expect(posted.desktop!.find((m) => m.op === "pins")).toMatchObject({
-        pins: [{ id: "1", n: 1, path: "/pricing", x: 10, y: 20, kind: "comment", title: "bigger" }],
+        pins: [{ id: "1", n: 1, path: "/pricing", x: 10, y: 20, kind: "comment", title: "bigger", selector: "body > h1", fx: 0.25, fy: 0.5 }],
       });
       w.unmount();
     });
