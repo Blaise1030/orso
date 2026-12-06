@@ -413,3 +413,34 @@ it("leaves a stored union value that names no variant as it is", async () => {
   expect(w.find('[data-testid="field-hero.url"]').exists()).toBe(false);
   expect(onUpdate).not.toHaveBeenCalled();
 });
+
+it("edits one language of a localized field and leaves the others in the map", async () => {
+  const { ref } = await import("vue");
+  const { EDITING_LOCALE } = await import("./editingLocale");
+  const locale = ref("fr");
+  const onUpdate = vi.fn();
+  const desc: FieldDescriptor = {
+    type: "object", required: true,
+    properties: {
+      title: { type: "string", required: true, localized: true },
+      price: { type: "number", required: true },
+    },
+  };
+  const w = mount(FrontmatterForm, {
+    props: {
+      descriptor: desc,
+      modelValue: { title: { en: "Red mug" }, price: 12 },
+      "onUpdate:modelValue": (v: unknown) => { onUpdate(v); void w.setProps({ modelValue: v }); },
+    },
+    global: { provide: { [EDITING_LOCALE as symbol]: locale } },
+  });
+  await nextTick();
+  expect((w.get('[data-testid="field-title"]').element as HTMLInputElement).value).toBe("");
+  expect((w.get('[data-testid="field-price"]').element as HTMLInputElement).value).toBe("12");
+  await w.get('[data-testid="field-title"]').setValue("Mug rouge");
+  expect(onUpdate).toHaveBeenLastCalledWith({ title: { en: "Red mug", fr: "Mug rouge" }, price: 12 });
+  locale.value = "en";
+  await nextTick();
+  // Remount is not required: the provided locale drives which slot is shown.
+  expect((w.get('[data-testid="field-title"]').element as HTMLInputElement).value).toBe("Red mug");
+});

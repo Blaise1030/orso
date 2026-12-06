@@ -372,7 +372,7 @@ fn save_local(
             super::shape::retain_schema(&c.fields, &mut value);
             merged = value.as_object().cloned().unwrap_or_default();
         }
-        super::validate::validate_fields(&c.fields, &merged)?;
+        validate_merged(c, &merged)?;
         let source = render_value(c, &Value::Object(merged), body.as_deref().unwrap_or(""))?;
         return Ok((None, 0o644, source));
     }
@@ -403,7 +403,7 @@ fn save_local(
         super::shape::retain_schema(&c.fields, &mut value);
         merged = value.as_object().cloned().unwrap_or_default();
     }
-    super::validate::validate_fields(&c.fields, &merged)?;
+    validate_merged(c, &merged)?;
     let next_body = if super::shape::document_kind(&c.kind) {
         ""
     } else {
@@ -414,6 +414,21 @@ fn save_local(
         return Ok((Some(old.clone()), mode, old));
     }
     Ok((Some(old), mode, source))
+}
+
+/// Schema checks, plus every language of a required localized field when `scheme: fields`.
+fn validate_merged(c: &catalog::ContentCollection, merged: &Map<String, Value>) -> Result<(), ApiError> {
+    let mut issues = super::validate::field_issues(&c.fields, merged);
+    if let Some(i18n) = c.i18n.as_ref() {
+        if i18n.scheme == super::i18n::I18nScheme::Fields {
+            issues.extend(super::shape::localized_required_issues(
+                &c.fields,
+                &Value::Object(merged.clone()),
+                &i18n.locales,
+            ));
+        }
+    }
+    super::validate::refuse(issues)
 }
 
 fn render_value(
@@ -846,6 +861,12 @@ pub async fn create_translation(
         .i18n
         .clone()
         .ok_or_else(|| ApiError::badreq(format!("{} is not translated", c.name)))?;
+    if i18n.scheme == super::i18n::I18nScheme::Fields {
+        return Err(ApiError::badreq(format!(
+            "{} stores every language in one file; switch language to edit a translation",
+            c.name
+        )));
+    }
     if request.locale == i18n.default {
         return Err(ApiError::badreq(format!(
             "{} is the default language; it is not a translation",

@@ -565,10 +565,17 @@ export const useContentStore = defineStore("content", () => {
   function readEntry(project: string, e: ContentEntry) {
     return translated(e) ? daemon.api.contentEntry(project, e.collection, e.id, e.locale) : daemon.api.contentEntry(project, e.collection, e.id);
   }
-  /** Open the open entry's file in `locale` (an unsaved draft asks first). */
+  /** Open the open entry's file in `locale` (an unsaved draft asks first). With `scheme: fields`,
+   * every language shares one file and one draft, so only the editing language changes. */
   async function switchLocale(locale: string) {
     const e = entry.value;
-    if (!e || e.locale === locale || !canLeave()) return;
+    if (!e || e.locale === locale) return;
+    const i18n = collections.value.find(c => c.name === e.collection)?.i18n;
+    if (i18n?.scheme === "fields") {
+      entry.value = { ...e, locale };
+      return;
+    }
+    if (!canLeave()) return;
     const version = ++selectionRequest; selectionPending = true; error.value = null;
     try {
       const next = await daemon.api.contentEntry(projectId.value, e.collection, e.id, locale);

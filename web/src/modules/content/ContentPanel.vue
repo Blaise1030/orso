@@ -40,6 +40,7 @@ import { entryAssetPath } from "./markdown";
 import { mediaAssetPath } from "./media";
 import { useContentStore } from "./store";
 import { localeItems } from "./translations";
+import { EDITING_LOCALE } from "./editingLocale";
 import { IMAGE_REGISTRY } from "./ImageDialog.vue";
 import { REFERENCE_ENTRIES } from "./references";
 import { canRemoveItem } from "./readonly";
@@ -230,8 +231,14 @@ const sideTabs = computed<TabsItem[]>(() => [
   { label: "History", icon: "i-hugeicons-clock-04", value: "history", slot: "history" },
 ]);
 const entryKey = computed(() => (store.entry ? `${store.entry.collection}/${store.entry.id}` : null));
-/** One entry form per entry (a new one per collection, kept while its slug is typed), so open cards don't carry over. */
-const formKey = computed(() => (store.creating ? `new:${store.entry?.collection ?? ""}` : (entryKey.value ?? "")));
+/** One entry form per entry (and language for field translations), so controls remount cleanly. */
+const formKey = computed(() => {
+  const base = store.creating ? `new:${store.entry?.collection ?? ""}` : (entryKey.value ?? "");
+  return store.entry?.locale ? `${base}:${store.entry.locale}` : base;
+});
+/** Language the fields form is editing (`scheme: fields` unwraps localized maps to this). */
+const editingLocale = computed(() => store.entry?.locale ?? openEntryCollection.value?.i18n?.default ?? "en");
+provide(EDITING_LOCALE, editingLocale);
 /** The URL slug is the entry's file name; saving a new one renames the document. */
 const slugDraft = ref("");
 const slugDirty = computed(() => !!store.entry && slugDraft.value.trim() !== store.entry.id);

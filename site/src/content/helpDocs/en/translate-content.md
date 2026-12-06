@@ -1,6 +1,6 @@
 ---
 title: Translate content into other languages
-description: Keep one file per language for each entry, switch language in the editor, and start a missing translation from the default language.
+description: Keep one file per language, or language keys inside one file; switch language in the editor and start a missing file translation from the default language.
 category: existing-site
 order: 7
 ---
@@ -65,4 +65,25 @@ Like any edit, adding a translation needs a task. On the live site, orso asks yo
 
 Delete and rename act on the default language's file, so they're offered only while it's open. Rename or delete the other languages' files in your code editor or with the assistant.
 
-Translating fields inside a single file (`scheme: fields`) isn't supported yet.
+## Translate fields inside one file
+
+When every language should live in the same file, set `scheme: fields` and mark the fields that differ per language with `localized: true`. Shared fields (a price, a publish flag) omit it and are edited once.
+
+```yaml
+content:
+  - name: products
+    path: content/products
+    pattern: "*.md"
+    i18n:
+      scheme: fields
+    fields:
+      - name: title
+        type: string
+        localized: true
+      - name: price
+        type: number
+```
+
+The file stores `title: { en: Red mug, fr: Mug rouge }` and a single `price`. Switching language in the editor changes only the localized fields; saving writes every language together. Required localized fields need a value in every language before you can save.
+
+Do not put `localized: true` inside another localized field, object or list — mark only one level. The Markdown body cannot be localized inside one file; use `scheme: files` for translated bodies.

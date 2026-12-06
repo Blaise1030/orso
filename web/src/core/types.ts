@@ -836,9 +836,16 @@ export interface FieldDescriptor {
   variants?: FieldDescriptor[];
   collection?: string;
   reason?: string;
+  /** One value per language when the collection uses `i18n.scheme: fields`. */
+  localized?: boolean;
 }
 /** A collection's languages (`i18n` in `orso.yml`). */
-export interface ContentI18n { default: string; locales: string[] }
+export interface ContentI18n {
+  default: string;
+  locales: string[];
+  /** `files`: one file per language. `fields`: language keys inside one file. */
+  scheme?: "files" | "fields";
+}
 /** One language of an entry, and whether its file exists yet. */
 export interface ContentTranslation { locale: string; exists: boolean }
 export interface ContentEntryUpdate {

@@ -215,7 +215,7 @@ pub struct ContentNode {
     pub list: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub operations: Option<ContentOperations>,
-    /// Translations: `{scheme: files, path: {...}}` (see `crate::content::i18n`).
+    /// Translations: `{scheme: files|fields, …}` (see `crate::content::i18n`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub i18n: Option<Value>,
     /// Hugeicons name in PascalCase (`News01`), as Pages CMS writes it. Passed through as is: the
@@ -810,6 +810,10 @@ fn parse_content_nodes(
         if let Some(fields) = obj.get("fields") {
             if let Err(msg) = validate_fields_array(&name, fields, components, &mut Vec::new()) {
                 errors.insert("content".into(), msg);
+                return Vec::new();
+            }
+            if let Err(msg) = crate::content::shape::check_localized_fields(fields) {
+                errors.insert("content".into(), format!("{name:?}: {msg}"));
                 return Vec::new();
             }
         }

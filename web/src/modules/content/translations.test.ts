@@ -47,6 +47,42 @@ it("switching language opens that language's file of the same entry", async () =
   expect(store.draftFields).toEqual({ title: "À propos" });
 });
 
+it("fields scheme keeps one draft and only changes the editing language", async () => {
+  const fieldsEntry: ContentEntry = {
+    collection: "products",
+    id: "mug",
+    kind: "markdown",
+    body: "",
+    branch: "content/t",
+    path: "content/products/mug.md",
+    source: "SRC",
+    hash: "h-mug",
+    locale: "en",
+    fields: { title: { en: "Red mug" }, price: 12 },
+    translations: [{ locale: "en", exists: true }, { locale: "fr", exists: true }],
+  };
+  contentEntry.mockResolvedValue(fieldsEntry);
+  h.daemon = createFakeDaemon({
+    listContentCollections: async () => [{
+      name: "products", kind: "markdown", editable: true, reason: null,
+      fields: { type: "object", properties: { title: { type: "string", localized: true }, price: { type: "number" } } },
+      i18n: { default: "en", locales: ["en", "fr"], scheme: "fields" },
+    }],
+    listContentEntries: async () => [fieldsEntry],
+    contentEntry, createContentTranslation, updateContentEntry,
+  });
+  setActivePinia(createPinia());
+  const store = useContentStore();
+  await store.open("p"); await store.selectCollection("products"); await store.selectEntry("mug");
+  store.draftFields = { title: { en: "Red mug", fr: "Mug rouge" }, price: 12 };
+  contentEntry.mockClear();
+  await store.switchLocale("fr");
+  expect(contentEntry).not.toHaveBeenCalled();
+  expect(store.entry?.locale).toBe("fr");
+  expect(store.entry?.path).toBe("content/products/mug.md");
+  expect(store.draftFields).toEqual({ title: { en: "Red mug", fr: "Mug rouge" }, price: 12 });
+});
+
 it("saves, reloads and refreshes a translation in its own language", async () => {
   const store = await opened();
   await store.switchLocale("fr");
