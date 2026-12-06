@@ -28,7 +28,7 @@ const stored = (number: number, over: Record<string, unknown> = {}) => ({
 const summary = (id: string) => ({ id, provider: "claude", kind: "chat", updatedAt: 1, live: false, running: false });
 
 /** The daemon: its chat list and its pin routes, recorded in the order they are called. */
-function setup(opts: { chats?: string[]; pins?: ReturnType<typeof stored>[]; deleteStatus?: number } = {}) {
+function setup(opts: { chats?: string[]; pins?: ReturnType<typeof stored>[]; deleteStatus?: number; patchStatus?: number } = {}) {
   const listChats = vi.fn(async () => ({ chats: (opts.chats ?? []).map(summary), running: null }));
   h.daemon = createFakeDaemon({ listChats });
   const requests: string[] = [];
@@ -36,6 +36,13 @@ function setup(opts: { chats?: string[]; pins?: ReturnType<typeof stored>[]; del
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
       requests.push(`${init?.method} ${new URL(url).pathname}`);
+      if (init?.method === "PATCH") {
+        const number = Number(new URL(url).pathname.split("/").pop());
+        const resolved = JSON.parse(init.body as string).resolved;
+        return opts.patchStatus && opts.patchStatus !== 200
+          ? new Response(JSON.stringify({ error: { code: "EIO", message: "updating the pin failed: disk full" } }), { status: opts.patchStatus })
+          : new Response(JSON.stringify(stored(number, { resolved })), { status: 200 });
+      }
       if (init?.method === "DELETE") {
         return opts.deleteStatus && opts.deleteStatus !== 200
           ? new Response(JSON.stringify({ error: { code: "EIO", message: "deleting the pin failed: disk full" } }), { status: opts.deleteStatus })
@@ -185,5 +192,111 @@ describe("F4.4: Delete pin", () => {
     expect(comments.pins["site-1"]).toHaveLength(1);
     expect(menu.selected).not.toBeNull();
     expect(menu.error).toBe("deleting the pin failed: disk full");
+  });
+});
+
+describe("F4.1: Resolve", () => {
+  it("marks that pin resolved, closes the menu and leaves its chat in history and active", async () => {
+    const { menu, comments, chat, requests } = setup({ chats: ["chat-1", "chat-2"] });
+    comments.pins = { "site-1": [stored(1), stored(2)] as never };
+    await menu.openPin("site-1", 1, { cx: 1, cy: 1 });
+
+    await menu.resolvePin();
+
+    expect(requests).toContain("PATCH /api/projects/site-1/pins/1");
+    expect(comments.pins["site-1"]!.map((p) => [p.number, p.resolved])).toEqual([[1, true], [2, false]]);
+    expect(menu.selected).toBeNull();
+    expect(chat.chats["site-1"]!.map((c) => c.id)).toEqual(["chat-1", "chat-2"]);
+    expect(chat.activeChatId("site-1")).toBe("chat-1");
+  });
+
+  it("a failed resolve keeps the pin open and the menu up, and says why", async () => {
+    const { menu, comments } = setup({ chats: ["chat-1"], patchStatus: 500 });
+    comments.pins = { "site-1": [stored(1)] as never };
+    await menu.openPin("site-1", 1, { cx: 1, cy: 1 });
+
+    await menu.resolvePin();
+
+    expect(comments.pins["site-1"]![0]!.resolved).toBe(false);
+    expect(menu.selected).not.toBeNull();
+    expect(menu.error).toBe("updating the pin failed: disk full");
+    expect(menu.resolving).toBe(false);
+  });
+});
+
+describe("F4.2: Show resolved and Reopen", () => {
+  it("Show resolved starts off, and turning it on or off changes nothing the next app start can read", () => {
+    const { menu } = setup();
+    expect(menu.showResolved).toBe(false);
+
+    menu.setShowResolved(true);
+    expect(menu.showResolved).toBe(true);
+    expect(window.localStorage.length).toBe(0);
+    expect(window.sessionStorage.length).toBe(0);
+
+    // The app starting again is a new store: it is off again.
+    setActivePinia(createPinia());
+    expect(usePinMenuStore().showResolved).toBe(false);
+  });
+
+  it("Reopen makes a resolved pin open again, closes the menu and keeps the toggle where it was", async () => {
+    const { menu, comments, requests } = setup({ chats: ["chat-1"] });
+    comments.pins = { "site-1": [stored(1, { resolved: true })] as never };
+    menu.setShowResolved(true);
+    await menu.openPin("site-1", 1, { cx: 1, cy: 1 });
+
+    await menu.reopenPin();
+
+    expect(requests).toContain("PATCH /api/projects/site-1/pins/1");
+    expect(comments.pins["site-1"]![0]!.resolved).toBe(false);
+    expect(menu.selected).toBeNull();
+    expect(menu.showResolved).toBe(true);
+  });
+
+  it("a resolved pin can be clicked while it is shown: it opens its chat and a menu that offers Reopen", async () => {
+    const { menu, comments, chat } = setup({ chats: ["chat-1", "chat-2"] });
+    comments.pins = { "site-1": [stored(1), stored(2, { resolved: true })] as never };
+    menu.setShowResolved(true);
+
+    await menu.openPin("site-1", 2, { cx: 1, cy: 1 });
+
+    expect(chat.activeChatId("site-1")).toBe("chat-2");
+    expect(menu.pin?.resolved).toBe(true);
+  });
+
+  it("turning Show resolved off closes the menu of a resolved pin (it just left the canvas) but not an open pin's", async () => {
+    const { menu, comments } = setup({ chats: ["chat-1", "chat-2"] });
+    comments.pins = { "site-1": [stored(1), stored(2, { resolved: true })] as never };
+    menu.setShowResolved(true);
+    await menu.openPin("site-1", 2, { cx: 1, cy: 1 });
+    menu.setShowResolved(false);
+    expect(menu.selected).toBeNull();
+
+    await menu.openPin("site-1", 1, { cx: 1, cy: 1 });
+    menu.setShowResolved(true);
+    menu.setShowResolved(false);
+    expect(menu.selected).toMatchObject({ number: 1 });
+  });
+});
+
+describe("F4.3: a finished agent turn", () => {
+  it("leaves a resolved pin resolved and an open pin open, and writes nothing to the pins", async () => {
+    const { comments, chat, requests } = setup({ chats: ["chat-1", "chat-2"] });
+    comments.pins = { "site-1": [stored(1, { resolved: true }), stored(2)] as never };
+    await chat.load("site-1");
+    const before = JSON.parse(JSON.stringify(comments.pins));
+    requests.length = 0;
+
+    // Pin 1's session runs, finishes (the turn event the daemon sends, and the local end of the run),
+    // and the chat list refreshes with the session no longer running.
+    chat.setChatRunning("site-1", "chat-1", true);
+    chat.setChatRunning("site-1", "chat-1", false);
+    h.daemon.emit({ type: "chat.turn", projectId: "site-1", chatId: "chat-1" } as never);
+    await chat.load("site-1");
+
+    expect(comments.pins).toEqual(before);
+    expect(comments.pins["site-1"]![0]!.resolved).toBe(true);
+    expect(comments.pins["site-1"]![1]!.resolved).toBe(false);
+    expect(requests.filter((r) => r.includes("/pins"))).toEqual([]);
   });
 });

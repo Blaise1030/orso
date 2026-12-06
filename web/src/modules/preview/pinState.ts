@@ -4,13 +4,14 @@ import type { CanvasPin } from "./pinClient";
 const samePage = (a: string, b: string) => (a.replace(/\/+$/, "") || "/") === (b.replace(/\/+$/, "") || "/");
 
 /**
- * The pins to send one frame: those left on that device and that page path, still open. The
- * bridge draws at most 200, so a frame is never sent pins of another page or resolved ones that
- * could push open pins out. `path` is the page the frame reported; before it has, the device's
- * pins are all sent and the bridge keeps to the page it is on.
+ * The pins to send one frame: those left on that device and that page path, still open, and the
+ * resolved ones too only while "Show resolved" is on. The bridge draws at most 200, so a frame is
+ * never sent pins of another page, nor resolved ones that could push open pins out. `path` is the
+ * page the frame reported; before it has, the device's pins are all sent and the bridge keeps to
+ * the page it is on.
  */
-export function pinsForFrame(pins: readonly CanvasPin[], device: Device, path: string | undefined): CanvasPin[] {
-  return pins.filter((p) => p.device === device && !p.resolved && (path === undefined || samePage(p.path, path)));
+export function pinsForFrame(pins: readonly CanvasPin[], device: Device, path: string | undefined, showResolved = false): CanvasPin[] {
+  return pins.filter((p) => p.device === device && (showResolved || !p.resolved) && (path === undefined || samePage(p.path, path)));
 }
 
 /**
@@ -29,6 +30,8 @@ export function bridgePin(p: CanvasPin, selected: boolean) {
     kind: "comment" as const,
     title: p.note,
     selected,
+    /** The bridge draws a resolved pin dimmed. */
+    resolved: p.resolved,
     selector: p.selector,
     fx: p.fx,
     fy: p.fy,
@@ -56,4 +59,8 @@ export interface PinMenuView {
   orphaned: boolean;
   error: string | null;
   deleting: boolean;
+  /** The pin is resolved: the menu offers Reopen instead of Resolve. */
+  resolved: boolean;
+  /** A resolve or reopen is in flight. */
+  resolving: boolean;
 }

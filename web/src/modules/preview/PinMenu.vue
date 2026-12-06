@@ -5,7 +5,8 @@ import { computed, onMounted, ref } from "vue";
 import { placeComposer } from "./composerPlacement";
 
 /**
- * The small menu beside a canvas pin that was clicked. It holds Delete pin and, when the pin's
+ * The small menu beside a canvas pin that was clicked. It holds Resolve (Reopen on a resolved
+ * pin) and Delete pin and, when the pin's
  * chat has dropped out of history, says so and keeps the original note (there is no chat to show
  * and an empty one would be wrong). Drawn inside the pin's frame like the comment composer, at
  * the readable size the canvas gives (`scale`), and kept inside the frame.
@@ -17,12 +18,16 @@ const props = defineProps<{
   orphaned: boolean;
   error: string | null;
   deleting: boolean;
+  /** The pin is resolved: offer Reopen instead of Resolve. */
+  resolved: boolean;
+  /** A resolve or reopen is in flight. */
+  resolving: boolean;
   /** The frame's box, in frame px. */
   frame: { width: number; height: number };
   /** 1 / the board's zoom. */
   scale: number;
 }>();
-const emit = defineEmits<{ delete: []; close: [] }>();
+const emit = defineEmits<{ delete: []; resolve: []; reopen: []; close: [] }>();
 
 /** Beside the marker, not on top of it. */
 const GAP = 18;
@@ -59,6 +64,34 @@ onMounted(() => root.value?.focus());
     </template>
     <p v-if="error" class="text-error text-xs break-words" role="alert" data-testid="pin-error">{{ error }}</p>
     <UButton
+      v-if="resolved"
+      color="neutral"
+      variant="ghost"
+      size="sm"
+      icon="i-hugeicons-undo-02"
+      label="Reopen"
+      class="justify-start"
+      role="menuitem"
+      :loading="resolving"
+      :disabled="resolving || deleting"
+      data-testid="pin-reopen"
+      @click="emit('reopen')"
+    />
+    <UButton
+      v-else
+      color="neutral"
+      variant="ghost"
+      size="sm"
+      icon="i-hugeicons-checkmark-circle-02"
+      label="Resolve"
+      class="justify-start"
+      role="menuitem"
+      :loading="resolving"
+      :disabled="resolving || deleting"
+      data-testid="pin-resolve"
+      @click="emit('resolve')"
+    />
+    <UButton
       color="error"
       variant="ghost"
       size="sm"
@@ -67,7 +100,7 @@ onMounted(() => root.value?.focus());
       class="justify-start"
       role="menuitem"
       :loading="deleting"
-      :disabled="deleting"
+      :disabled="deleting || resolving"
       data-testid="pin-delete"
       @click="emit('delete')"
     />

@@ -59,6 +59,20 @@ describe("pin client", () => {
     expect((init.headers as Record<string, string>).Authorization).toBe("Bearer tok");
   });
 
+  it("F4.1: resolving or reopening a pin PATCHes only the resolved flag and returns the updated pin", async () => {
+    const fetchImpl = reply(200, { ...saved, resolved: true });
+    const client = createPinClient(() => ({ origin: "http://127.0.0.1:7800", token: "tok" }), fetchImpl);
+
+    await expect(client.setResolved("site-1", 1, true)).resolves.toEqual({ ...saved, resolved: true });
+
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("http://127.0.0.1:7800/api/projects/site-1/pins/1");
+    expect(init.method).toBe("PATCH");
+    expect(JSON.parse(init.body as string)).toEqual({ resolved: true });
+    await client.setResolved("site-1", 1, false);
+    expect(JSON.parse((fetchImpl.mock.calls[1] as unknown as [string, RequestInit])[1].body as string)).toEqual({ resolved: false });
+  });
+
   it("turns the daemon's error envelope into an ApiError with its message", async () => {
     const fetchImpl = reply(500, { error: { code: "EIO", message: "saving the pin failed: disk full" } });
     const client = createPinClient(() => ({ origin: "http://d" }), fetchImpl);

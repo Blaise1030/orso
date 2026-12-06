@@ -44,8 +44,21 @@ describe("F3.3: which pins a frame is sent", () => {
     expect(sent.some((p) => p.number === 1)).toBe(false);
   });
 
+  it("F4.2: with Show resolved on, resolved pins are sent too (open ones first stay in number order)", () => {
+    const pins = [pin(1, { resolved: true }), pin(2), pin(3, { resolved: true, device: "tablet" })];
+    expect(pinsForFrame(pins, "desktop", "/pricing", true).map((p) => p.number)).toEqual([1, 2]);
+    expect(pinsForFrame(pins, "desktop", "/pricing", false).map((p) => p.number)).toEqual([2]);
+  });
+
   it("sends every pin of the device when the frame has not reported its page yet (the bridge keeps to its own page)", () => {
     expect(pinsForFrame([pin(1), pin(2, { path: "/about" })], "desktop", undefined).map((p) => p.number)).toEqual([1, 2]);
+  });
+});
+
+describe("F4.2: how a resolved pin reaches the bridge", () => {
+  it("is marked resolved so the bridge dims it, and an open pin is not", () => {
+    expect(bridgePin(pin(1, { resolved: true }), false).resolved).toBe(true);
+    expect(bridgePin(pin(2), false).resolved).toBe(false);
   });
 });
 
