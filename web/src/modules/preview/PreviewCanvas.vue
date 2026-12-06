@@ -171,6 +171,15 @@ watch(
 /** The page each frame last reported; the bridge says so on load and on every navigation. */
 const framePaths: Partial<Record<Device, string>> = {};
 
+/**
+ * One click activates an idle frame. The cover swallows it, so a pin under it would need a second
+ * click: tell the page where the click landed (frame px) and it opens the pin there, if any.
+ */
+function activate(device: Device, e: MouseEvent) {
+  active.value = device;
+  if (Number.isFinite(e.offsetX) && Number.isFinite(e.offsetY)) toFrame(iframes[device], "pin:at", { x: e.offsetX, y: e.offsetY });
+}
+
 /** The pins left on `device`'s frame and the page it is showing, as the bridge draws them. */
 function sendPins(device: Device) {
   const pins = pinsForFrame(props.pins ?? [], device, framePaths[device]).map((p) => ({
@@ -466,7 +475,7 @@ const frameStyle = computed(() => ({
           class="absolute inset-0 cursor-default"
           :aria-label="`Use the ${f.label} preview`"
           :data-testid="`board-activate-${f.device}`"
-          @click="active = f.device"
+          @click="activate(f.device, $event)"
         />
       </section>
     </div>

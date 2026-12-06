@@ -501,6 +501,23 @@ describe("PreviewCanvas", () => {
         w.unmount();
       });
 
+      it("F2.1: a click on an idle frame also tells its page where it landed, so a pin under it opens on the first click", async () => {
+        const { w, posted, ops } = await commentBoard({ pins: [savedPin(1)] });
+        const cover = w.get("[data-testid='board-activate-desktop']").element;
+        const click = new MouseEvent("click", { bubbles: true });
+        Object.defineProperty(click, "offsetX", { value: 120 });
+        Object.defineProperty(click, "offsetY", { value: 340 });
+
+        cover.dispatchEvent(click);
+        await flushPromises();
+
+        expect(posted.desktop!.filter((m) => m.op === "pin:at")).toEqual([{ type: "orso:preview", op: "pin:at", x: 120, y: 340, origin: ORIGIN }]);
+        expect(ops("tablet")).not.toContain("pin:at");
+        expect(w.get("[data-testid='board-frame-desktop']").attributes("data-active")).toBeDefined();
+        expect(w.find("[data-testid='board-activate-desktop']").exists()).toBe(false);
+        w.unmount();
+      });
+
       it("F2.1: ignores a pin click from another origin, for a pin it doesn't have, or with no position", async () => {
         const { w, emitted, send } = await commentBoard({ pins: [savedPin(1)] });
         send("desktop", { op: "pin", id: "1", cx: 1, cy: 1 }, "http://evil.test");

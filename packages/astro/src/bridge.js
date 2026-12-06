@@ -335,6 +335,8 @@
   const PINS_ID = "__orso-pins";
   const MAX_PINS = 200;
   let pins = [];
+  /** The markers on screen, each with what clicking it does. */
+  let markers = [];
   /** How far the app has zoomed this frame out (1 = actual size): comment markers undo it so they stay readable. */
   let zoom = 1;
 
@@ -366,6 +368,7 @@
   function drawPins() {
     const old = document.getElementById(PINS_ID);
     if (old) old.remove();
+    markers = [];
     const here = trimSlash(location.pathname);
     const shown = pins.filter((p) => p.path === here);
     if (!shown.length || !document.createElement) return;
@@ -404,18 +407,31 @@
         dot.style.transformOrigin = "13px 13px";
       }
       dot.textContent = p.n;
-      dot.addEventListener("click", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
+      const open = () => {
         if (!comment) return post("pin", { id: p.id });
         // A comment pin also says where its marker is in this frame, so the app can open a menu beside it.
         const r = dot.getBoundingClientRect();
         post("pin", { id: p.id, cx: Math.round(r.left + r.width / 2), cy: Math.round(r.top + r.height / 2) });
+      };
+      dot.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        open();
       });
+      if (comment) markers.push({ dot, open });
       box.append(dot);
       layer.append(box);
     }
     document.documentElement.append(layer);
+  }
+
+  /** Open the topmost comment pin whose marker covers (`x`, `y`) in the frame's viewport px. */
+  function openPinAt(x, y) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    for (let i = markers.length - 1; i >= 0; i--) {
+      const r = markers[i].dot.getBoundingClientRect();
+      if (x >= r.left && x <= r.left + r.width && y >= r.top && y <= r.top + r.height) return markers[i].open();
+    }
   }
 
   /** Runs `take` (a screenshot) with the pins hidden, so they never end up in the picture. */
@@ -542,6 +558,10 @@
       });
     } else if (e.data.op === "pins") {
       setPins(e.data.pins, e.data.scale);
+    } else if (e.data.op === "pin:at") {
+      // The app covers a frame that isn't in use, so a click on one of its pins never reaches the
+      // page: the app says where the click landed (frame px) and the pin under it opens.
+      openPinAt(+e.data.x, +e.data.y);
     }
   });
 

@@ -441,3 +441,28 @@ test("a review (area) pin still draws its box and posts exactly `pin` with its i
 
   assert.deepEqual(pinPosts(page), [{ id: "r1-1" }], "no position: a review pin posts what it always did");
 });
+
+test("F2.1: a click the app took over the page (the frame was idle) opens the pin under it, and only a pin", async () => {
+  const page = fakePage();
+  await page.send({
+    op: "pins",
+    pins: [
+      { id: "c-1", n: 1, path: "/pricing", x: 100, y: 100, kind: "comment", title: "" },
+      { id: "c-2", n: 2, path: "/pricing", x: 400, y: 100, kind: "comment", title: "" },
+    ],
+  });
+  const [one, two] = page.layer().children.map((box) => box.children[0]);
+  one.getBoundingClientRect = () => ({ left: 87, top: 87, width: 26, height: 26 });
+  two.getBoundingClientRect = () => ({ left: 387, top: 87, width: 26, height: 26 });
+
+  await page.send({ op: "pin:at", x: 405, y: 95 });
+  await page.send({ op: "pin:at", x: 250, y: 95 });
+  await page.send({ op: "pin:at", x: 100, y: 200 });
+  await page.send({ op: "pin:at", x: "nope", y: 95 });
+  await page.send({ op: "pin:at", x: 100, y: 100 });
+
+  assert.deepEqual(pinPosts(page), [
+    { id: "c-2", cx: 400, cy: 100 },
+    { id: "c-1", cx: 100, cy: 100 },
+  ]);
+});
