@@ -1,15 +1,40 @@
 <script setup lang="ts">
 import UButton from "@nuxt/ui/components/Button.vue";
 import UTextarea from "@nuxt/ui/components/Textarea.vue";
+import { useElementSize } from "@vueuse/core";
+import { computed, ref } from "vue";
 import type { Composer } from "./comments";
+import { placeComposer } from "./composerPlacement";
 
 /**
  * Where the designer types what to change, opened at the spot they clicked on a frame. It is
  * drawn inside the frame's box, so it scales with the board; the canvas passes the inverse
- * scale so it stays a readable size at any zoom.
+ * scale (`scale`) so it stays a readable size at any zoom. It opens at the click, but flips to
+ * the left of it (and above it) near the frame's right (bottom) edge, so it stays inside the
+ * frame instead of being cut off or covering the next one.
  */
-defineProps<{ composer: Composer; submitting: boolean; error: string | null }>();
+const props = defineProps<{
+  composer: Composer;
+  submitting: boolean;
+  error: string | null;
+  /** The frame's box, in frame pixels. */
+  frame: { width: number; height: number };
+  /** 1 / the board's zoom. */
+  scale: number;
+}>();
 const emit = defineEmits<{ "update:text": [text: string]; submit: []; dismiss: []; discard: [] }>();
+
+/** The form's layout size at scale 1 (a CSS transform doesn't change it); a guess until measured. */
+const form = ref<HTMLElement | null>(null);
+const measured = useElementSize(form, { width: 288, height: 170 }, { box: "border-box" });
+const placed = computed(() =>
+  placeComposer({
+    point: { x: props.composer.point.cx, y: props.composer.point.cy },
+    frame: props.frame,
+    size: { width: measured.width.value || 288, height: measured.height.value || 170 },
+    scale: props.scale,
+  }),
+);
 
 function onKeydown(e: KeyboardEvent) {
   if (e.key === "Escape") {
@@ -24,12 +49,13 @@ function onKeydown(e: KeyboardEvent) {
 
 <template>
   <form
+    ref="form"
     data-comment-composer
     class="bg-default border-default absolute z-30 flex w-72 origin-top-left flex-col gap-2 rounded-lg border p-3 text-sm shadow-lg"
     :style="{
-      left: `${composer.point.cx}px`,
-      top: `${composer.point.cy}px`,
-      transform: 'scale(var(--canvas-inv, 1))',
+      left: `${placed.left}px`,
+      top: `${placed.top}px`,
+      transform: `scale(${placed.scale})`,
     }"
     data-testid="comment-composer"
     @pointerdown.stop

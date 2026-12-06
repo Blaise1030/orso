@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowReactive, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowReactive, shallowRef, watch } from "vue";
 import { useLocalStorage, useResizeObserver } from "@vueuse/core";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
@@ -68,6 +68,8 @@ const world = ref<HTMLElement | null>(null);
 const view: CanvasView = { x: 0, y: 0, scale: 1 };
 /** Shown in the zoom control; the only reactive state pan/zoom touches. */
 const zoomPercent = ref(100);
+/** 1 / zoom, for the comment composer's placement (the CSS variable can't be read by script). Only the composer reads it. */
+const inverseScale = shallowRef(1);
 /** The frame taking pointer input, if any. */
 const active = ref<Device | null>(null);
 /** Same icons as the viewport switcher in the preview toolbar. */
@@ -207,6 +209,7 @@ function apply() {
   el.style.transform = `translate3d(${view.x}px, ${view.y}px, 0) scale(${view.scale})`;
   // Labels and outlines stay the same size on screen whatever the zoom.
   el.style.setProperty("--canvas-inv", String(1 / view.scale));
+  if (inverseScale.value !== 1 / view.scale) inverseScale.value = 1 / view.scale;
   // Dot grid: 24px at 100%, doubling its step when zoomed out so it never turns to noise.
   let step = 24 * view.scale;
   while (step < 12) step *= 2;
@@ -375,6 +378,7 @@ const frameStyle = computed(() => ({
         :data-device="f.device"
         :data-active="active === f.device ? '' : undefined"
         class="preview-board-frame absolute"
+        :class="{ 'z-10': composer && composer.device === f.device }"
         :style="{ left: `${f.x}px`, top: `${f.y}px`, width: `${f.width}px`, height: `${frameHeight(f)}px` }"
         :data-testid="`board-frame-${f.device}`"
       >
@@ -406,6 +410,8 @@ const frameStyle = computed(() => ({
         <CommentComposer
           v-if="composer && composer.device === f.device"
           :composer="composer"
+          :frame="{ width: f.width, height: frameHeight(f) }"
+          :scale="inverseScale"
           :submitting="!!submitting"
           :error="commentError ?? null"
           @update:text="emit('text', $event)"
@@ -492,7 +498,8 @@ const frameStyle = computed(() => ({
 .preview-board-frame {
   /* A hairline that stays one screen pixel at any zoom. */
   box-shadow: 0 0 0 calc(1px * var(--canvas-inv, 1)) var(--ui-border-accented);
-  /* Layout only: paint containment would clip the label drawn above the frame. */
+  /* Layout only: paint containment would clip the label drawn above the frame. This makes the frame a
+     stacking context, so the frame holding the comment composer is raised (z-10) above its neighbours. */
   contain: layout;
 }
 .preview-board-frame[data-active] {

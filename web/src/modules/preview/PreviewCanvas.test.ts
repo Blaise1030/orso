@@ -448,8 +448,16 @@ describe("PreviewCanvas", () => {
 
       expect(w.find("[data-testid='board-frame-desktop'] [data-testid='comment-composer']").exists()).toBe(false);
       const box = w.get("[data-testid='board-frame-tablet'] [data-testid='comment-composer']");
-      expect(box.attributes("style")).toContain("left: 100px");
-      expect(box.attributes("style")).toContain("top: 80px");
+      // The board's zoom here is whatever it fitted to, so check the placement rather than the click's pixels:
+      // inside the tablet frame (768 wide), and that frame raised above its neighbours.
+      const style = box.attributes("style") ?? "";
+      const left = Number(/left: (-?[\d.]+)px/.exec(style)?.[1]);
+      const scale = Number(/scale\(([\d.]+)\)/.exec(style)?.[1]);
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(left + 288 * scale).toBeLessThanOrEqual(768 + 0.001);
+      expect(style).toContain("top: 80px");
+      expect(w.get("[data-testid='board-frame-tablet']").classes()).toContain("z-10");
+      expect(w.get("[data-testid='board-frame-desktop']").classes()).not.toContain("z-10");
       expect(w.get("[data-testid='comment-element']").text()).toContain("h1.title");
 
       const text = w.get("[data-testid='comment-text']");

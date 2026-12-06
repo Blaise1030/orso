@@ -70,6 +70,45 @@ test("leave a comment on the canvas: pin, new chat session, tool off", async ({ 
   expect(pins.map((p) => [p.number, p.note])).toEqual([[1, "make this bigger"]]);
 });
 
+test("the composer opened near a frame's right edge stays inside the board and off the next frame", async ({
+  page,
+  orso,
+  templateProject,
+}) => {
+  await openCanvas(page, orso, templateProject.id);
+  await expect(frame(page, "tablet").locator("#main h1")).toBeVisible({ timeout: 120_000 });
+
+  await pressOnBoard(page, "c");
+  const tablet = page.getByTestId("board-iframe-tablet");
+  const tabletBox = (await tablet.boundingBox())!;
+  // 12 screen px from the tablet frame's right edge, where a 288px composer opening at the click would spill onto Mobile.
+  await tablet.click({ position: { x: tabletBox.width - 12, y: 60 } });
+  const composer = page.getByTestId("comment-composer");
+  await expect(composer).toBeVisible({ timeout: 30_000 });
+
+  const box = (await composer.boundingBox())!;
+  const board = (await page.getByTestId("preview-board").boundingBox())!;
+  const mobile = (await page.getByTestId("board-frame-mobile").boundingBox())!;
+  const slack = 1;
+  // Fully inside the board's visible area...
+  expect(box.x).toBeGreaterThanOrEqual(board.x - slack);
+  expect(box.y).toBeGreaterThanOrEqual(board.y - slack);
+  expect(box.x + box.width).toBeLessThanOrEqual(board.x + board.width + slack);
+  expect(box.y + box.height).toBeLessThanOrEqual(board.y + board.height + slack);
+  // ...inside the frame it was opened on, so it doesn't cover the next one.
+  expect(box.x).toBeGreaterThanOrEqual(tabletBox.x - slack);
+  expect(box.x + box.width).toBeLessThanOrEqual(tabletBox.x + tabletBox.width + slack);
+  expect(box.x + box.width).toBeLessThanOrEqual(mobile.x + slack);
+  // Nothing from another frame is drawn over its buttons.
+  const submit = page.getByTestId("comment-submit");
+  const point = await submit.boundingBox();
+  const topmost = await page.evaluate(
+    ([x, y]) => document.elementFromPoint(x, y)?.closest("[data-testid='comment-composer']") !== null,
+    [point!.x + point!.width / 2, point!.y + point!.height / 2],
+  );
+  expect(topmost).toBe(true);
+});
+
 test("a pin that can't be saved keeps the composer open with its text and the error", async ({
   page,
   orso,
