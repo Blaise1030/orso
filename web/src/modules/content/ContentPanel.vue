@@ -57,7 +57,11 @@ const changes = useChangesStore();
 provide(IMAGE_REGISTRY, {
   add: image => store.addImage(image),
   resolve: src => resolveImage(src),
-  get library() { return store.media ? { projectId: props.projectId } : null; },
+  get library() {
+    return store.media.length
+      ? { projectId: props.projectId, name: store.media[0]!.name }
+      : null;
+  },
 });
 provide(REFERENCE_ENTRIES, { entries: collection => store.referenceEntries[collection], load: collection => void store.loadReferenceEntries(collection) });
 watch(() => props.projectId, id => void store.open(id), {immediate:true});
@@ -491,7 +495,7 @@ function askAI(text: string) {
             <UButton type="button" color="neutral" variant="ghost" square icon="i-hugeicons-sidebar-left" class="text-muted shrink-0" :aria-label="sidebarOpen ? 'Hide collections' : 'Show collections'" :title="sidebarOpen ? 'Hide collections' : 'Show collections'" data-testid="content-toggle-sidebar" @click="toggleSidebar" />
           </div>
           <UButton
-            v-if="store.media"
+            v-if="store.media.length"
             type="button"
             color="neutral"
             :variant="mediaOpen ? 'soft' : 'ghost'"
@@ -524,7 +528,7 @@ function askAI(text: string) {
       <div class="@container/inset bg-default h-full min-h-0 w-full min-w-0 overflow-hidden">
       <div v-if="!editing" class="flex h-full min-h-0 flex-col">
         <UAlert v-if="store.error" role="alert" color="error" variant="subtle" icon="i-hugeicons-alert-circle" :description="store.error" class="mx-4 mb-2 w-auto" />
-        <MediaLibrary v-if="mediaOpen && store.media" :project-id="projectId" class="px-4 pt-1.5 pb-4">
+        <MediaLibrary v-if="mediaOpen && store.media.length" :project-id="projectId" :library="store.media[0]!.name" class="px-4 pt-1.5 pb-4">
           <template v-if="!sidebarOpen" #leading>
             <UButton type="button" color="neutral" variant="ghost" square icon="i-hugeicons-sidebar-left" class="text-muted shrink-0" aria-label="Show collections" title="Show collections" data-testid="content-toggle-sidebar" @click="toggleSidebar" />
           </template>

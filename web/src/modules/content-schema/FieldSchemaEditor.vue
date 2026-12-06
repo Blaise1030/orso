@@ -126,6 +126,14 @@ function setBlocks(index: number, blocks: FieldAuthoring[]) {
       <UFormField v-if="asField(raw).type === 'reference'" label="Collection" size="sm">
         <UInput :model-value="optionsOf(asField(raw)).collection ?? ''" @update:model-value="replace(index, withOptions(asField(raw), { collection: String($event) || undefined }))" />
       </UFormField>
+      <UFormField v-if="asField(raw).type === 'file' || asField(raw).type === 'image'" label="Media library" size="sm" description="Library name, or false to hide browse/upload. Empty uses the first library.">
+        <UInput
+          :model-value="optionsOf(asField(raw)).media === false ? 'false' : String(optionsOf(asField(raw)).media ?? '')"
+          placeholder="docs"
+          data-testid="schema-field-media"
+          @update:model-value="replace(index, withOptions(asField(raw), { media: String($event) === 'false' ? false : (String($event) || undefined) }))"
+        />
+      </UFormField>
       <label v-if="asField(raw).type === 'select' || asField(raw).type === 'reference'" class="flex items-center gap-1 text-sm">
         <input type="checkbox" :checked="!!optionsOf(asField(raw)).multiple" data-testid="schema-field-multiple" @change="replace(index, withOptions(asField(raw), { multiple: ($event.target as HTMLInputElement).checked || undefined }))" /> Allow several values
       </label>

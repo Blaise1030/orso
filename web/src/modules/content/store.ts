@@ -38,8 +38,8 @@ export const useContentStore = defineStore("content", () => {
   const projectId = ref("");
   const collections = ref<ContentCollection[]>([]);
   const nav = ref<ContentNavNode[]>([]);
-  /** The project's media library (`media` in `orso.yml`); null keeps uploads beside the entry. */
-  const media = ref<MediaConfig | null>(null);
+  /** The project's media libraries (`media` in `orso.yml`); empty keeps uploads beside the entry. */
+  const media = ref<MediaConfig[]>([]);
   const entries = ref<ContentEntrySummary[]>([]);
   const selectedCollection = ref<string | null>(null);
   const entry = ref<ContentEntry | null>(null);
@@ -242,7 +242,7 @@ export const useContentStore = defineStore("content", () => {
     loading.value = true; error.value = null;
     try {
       const catalogApi = daemon.api as {
-        listContentCatalog?: (project: string) => Promise<{ collections: ContentCollection[]; nav?: ContentNavNode[]; media?: MediaConfig | null }>;
+        listContentCatalog?: (project: string) => Promise<{ collections: ContentCollection[]; nav?: ContentNavNode[]; media?: MediaConfig | MediaConfig[] | null }>;
         listContentCollections: (project: string) => Promise<ContentCollection[]>;
       };
       const catalog = catalogApi.listContentCatalog
@@ -253,7 +253,8 @@ export const useContentStore = defineStore("content", () => {
       if (version !== refreshRequest) return;
       // Hidden on purpose (`orso({ hide })`): not listed, and not reported as unsupported either.
       collections.value = nextCollections.filter(c => !c.hidden);
-      media.value = catalog.media ?? null;
+      const rawMedia = catalog.media;
+      media.value = !rawMedia ? [] : Array.isArray(rawMedia) ? rawMedia : [{ name: rawMedia.name || "default", ...rawMedia }];
       nav.value = catalog.nav?.length
         ? catalog.nav
         : collections.value.map(c => ({

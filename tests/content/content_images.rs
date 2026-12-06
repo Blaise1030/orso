@@ -24,6 +24,7 @@ const WEBP: &[u8] = include_bytes!("../fixtures/images/pixel.webp");
 const WEBP_LOSSLESS: &[u8] = include_bytes!("../fixtures/images/pixel-lossless.webp");
 const GIF: &[u8] = include_bytes!("../fixtures/images/pixel.gif");
 const SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" width="4" height="3"><script>alert(1)</script></svg>"#;
+const PDF: &[u8] = b"%PDF-1.1\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n";
 
 fn git_cli(dir: &Path, args: &[&str]) -> String {
     let out = Command::new("git")
@@ -381,10 +382,10 @@ async fn catalog_names_the_media_library_only_when_configured() {
     let e = env().await;
     assert!(catalog(&e).await.get("media").is_none());
     set_media(&e.dir, json!("/public/uploads/"));
-    assert_eq!(
-        catalog(&e).await["media"],
-        json!({"input": "public/uploads", "output": "/public/uploads"})
-    );
+    let media = &catalog(&e).await["media"];
+    assert_eq!(media["input"], "public/uploads");
+    assert_eq!(media["output"], "/public/uploads");
+    assert_eq!(media["name"], "default");
 }
 
 #[tokio::test]
@@ -1032,6 +1033,16 @@ async fn upload_media(
     folder: Option<&str>,
     files: &[(&str, &[u8])],
 ) -> (StatusCode, Value) {
+    upload_media_named(e, "default", branch, folder, files).await
+}
+
+async fn upload_media_named(
+    e: &Env,
+    library: &str,
+    branch: &str,
+    folder: Option<&str>,
+    files: &[(&str, &[u8])],
+) -> (StatusCode, Value) {
     let mut out = Vec::new();
     let mut text = |name: &str, value: &str| {
         out.extend(
@@ -1046,7 +1057,7 @@ async fn upload_media(
     for (filename, bytes) in files {
         out.extend(
             format!(
-                "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{filename}\"\r\nContent-Type: image/png\r\n\r\n"
+                "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{filename}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
             )
             .bytes(),
         );
@@ -1056,7 +1067,7 @@ async fn upload_media(
     out.extend(format!("--{BOUNDARY}--\r\n").bytes());
     let req = Request::builder()
         .method("POST")
-        .uri(format!("/api/projects/{}/media/default", e.id))
+        .uri(format!("/api/projects/{}/media/{library}", e.id))
         .header(header::HOST, "localhost")
         .header(
             header::CONTENT_TYPE,
@@ -1208,7 +1219,13 @@ async fn media_upload_refuses_non_images_traversal_and_no_change() {
     let before = head(&e.dir);
     let (s, v) = upload_media(&e, &branch(&e), None, &[("a.png", PNG), ("x.png", SVG)]).await;
     assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
-    assert_eq!(v["error"]["reason"], "unsupported_image");
+    // A disallowed or mismatched type is `unsupported_media`; a structurally bad image may still
+    // be `unsupported_image` when the extension is allowed.
+    let reason = v["error"]["reason"].as_str().unwrap_or("");
+    assert!(
+        reason == "unsupported_media" || reason == "unsupported_image",
+        "{v}"
+    );
     std::os::unix::fs::symlink(e.dir.join("src"), library.join("elsewhere")).unwrap();
     for folder in ["../../src", "elsewhere", ".git", "/tmp"] {
         let (s, v) = upload_media(&e, &branch(&e), Some(folder), &[("a.png", PNG)]).await;
@@ -1446,6 +1463,56 @@ async fn media_writes_refuse_another_library() {
     let (s, v) = send(&e.app, req).await;
     assert_eq!(s, StatusCode::NOT_FOUND, "{v}");
     assert_eq!(v["error"]["reason"], "no_media_library");
+}
+
+#[tokio::test]
+async fn media_named_library_accepts_allowed_types_and_keeps_names() {
+    let e = env().await;
+    set_media(
+        &e.dir,
+        json!([
+            {
+                "name": "images",
+                "input": "public/images",
+                "output": "/images",
+                "categories": ["image"],
+                "rename": "safe"
+            },
+            {
+                "name": "docs",
+                "input": "public/docs",
+                "output": "/docs",
+                "categories": ["document"],
+                "rename": false
+            }
+        ]),
+    );
+    std::fs::create_dir_all(e.dir.join("public/docs")).unwrap();
+    std::fs::create_dir_all(e.dir.join("public/images")).unwrap();
+    let media = &catalog(&e).await["media"];
+    assert!(media.is_array(), "{media}");
+    assert_eq!(media[0]["name"], "images");
+    assert_eq!(media[1]["name"], "docs");
+
+    let (s, v) = upload_media_named(
+        &e,
+        "docs",
+        &branch(&e),
+        None,
+        &[("Launch Deck.pdf", PDF)],
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(names(&v, "files"), ["Launch Deck.pdf"]);
+    assert_eq!(
+        std::fs::read(e.dir.join("public/docs/Launch Deck.pdf")).unwrap(),
+        PDF
+    );
+
+    let (s, v) = upload_media_named(&e, "docs", &branch(&e), None, &[("photo.png", PNG)]).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert_eq!(v["error"]["reason"], "unsupported_media");
+    assert!(!e.dir.join("public/docs/photo.png").exists());
 }
 
 #[tokio::test]

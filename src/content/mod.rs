@@ -1,4 +1,5 @@
 pub mod catalog;
+pub mod file_types;
 pub mod http;
 pub mod i18n;
 pub mod images;

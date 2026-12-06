@@ -10,6 +10,7 @@ import USelectMenu from "@nuxt/ui/components/SelectMenu.vue";
 import USwitch from "@nuxt/ui/components/Switch.vue";
 import UTextarea from "@nuxt/ui/components/Textarea.vue";
 import SegmentedControl from "@/components/ui/SegmentedControl.vue";
+import { MediaLibrariesEditor } from "@/modules/content-schema";
 import type { JsonPath, SettingsProblem } from "./settingsLint";
 import {
   activeVariant, emptyValue, formNode, isScalar, itemTitle, labelFor, placeholderOf,
@@ -199,6 +200,13 @@ function addKey() {
       <p v-if="label && help" class="text-muted text-xs" data-testid="setting-help">{{ help }}</p>
       <p v-for="e in errors" :key="e" class="text-error text-xs">{{ e }}</p>
     </div>
+  </div>
+
+  <!-- Media libraries: dedicated editor instead of the generic union control. -->
+  <div v-else-if="node.kind === 'union' && path.length === 1 && path[0] === 'media'" class="grid gap-2" :data-testid="testid">
+    <p v-if="label && help" class="text-muted text-xs">{{ help }}</p>
+    <MediaLibrariesEditor :model-value="value" @update:model-value="set" />
+    <p v-for="e in errors" :key="e" class="text-error text-xs">{{ e }}</p>
   </div>
 
   <!-- A choice of shapes: pick the variant, then edit it. -->

@@ -503,6 +503,14 @@ fn copy_field_meta(obj: &Map<String, Value>, desc: &mut Map<String, Value>) {
     if obj.get("readonly").and_then(Value::as_bool) == Some(true) {
         desc.insert("readonly".into(), Value::Bool(true));
     }
+    // A file/image field's media library: a name, or `false` to hide browse/upload.
+    if let Some(media) = obj
+        .get("options")
+        .and_then(|o| o.get("media"))
+        .filter(|v| v.is_string() || v.as_bool() == Some(false))
+    {
+        desc.insert("media".into(), media.clone());
+    }
 }
 
 /// A list's item limits and collapsible cards: `min`/`max` → `minItems`/`maxItems`,
@@ -1572,6 +1580,24 @@ mod field_descriptor_tests {
         let nested =
             field(json!([{ "name": "snippet", "type": "code", "options": { "format": "ts" } }]));
         assert_eq!(nested["language"], "ts");
+    }
+
+    #[test]
+    fn file_field_options_media_is_passed_to_the_descriptor() {
+        let named = field(json!([{
+            "name": "brochure",
+            "type": "file",
+            "options": { "media": "docs" }
+        }]));
+        assert_eq!(named["media"], "docs");
+        let off = field(json!([{
+            "name": "link",
+            "type": "file",
+            "options": { "media": false }
+        }]));
+        assert_eq!(off["media"], false);
+        let plain = field(json!([{ "name": "path", "type": "file" }]));
+        assert!(plain.get("media").is_none(), "{plain}");
     }
 
     /// Each variant's name, as its discriminator literal says it.

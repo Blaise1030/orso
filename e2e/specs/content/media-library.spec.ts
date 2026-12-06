@@ -232,3 +232,102 @@ test("browse: the media library lists, deletes and reuses files", async ({ page,
   expect(git(projectDir, ["ls-tree", "--name-only", `${branch}:public/uploads`]).split("\n")).toEqual(["b.png", "c.png"]);
   await expectLoaded(page.getByTestId("field-image-uploader").locator("img"));
 });
+
+/** Minimal PDF the daemon's byte check accepts. */
+const TINY_PDF = Buffer.from(
+  "%PDF-1.1\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n",
+  "utf8",
+);
+
+/**
+ * Two named libraries: images (PNG) and docs (PDF, original names). A `brochure` file field
+ * uses docs; a `link` field with `media: false` is a plain path.
+ */
+function seedLibraries(dir: string) {
+  const yml = [
+    "# yaml-language-server: $schema=./schemas/orso.schema.json",
+    "media:",
+    "  - name: images",
+    "    label: Images",
+    "    input: public/images",
+    "    output: /images",
+    "    categories: [image]",
+    "    rename: safe",
+    "  - name: docs",
+    "    label: Documents",
+    "    input: public/docs",
+    "    output: /docs",
+    "    categories: [document]",
+    "    rename: false",
+    "content:",
+    "  - name: posts",
+    "    label: Posts",
+    "    path: src/content/posts",
+    '    pattern: "*.md"',
+    "    kind: markdown",
+    "    preview: /posts/{slug}/",
+    "    fields:",
+    "      - { name: title, type: string, required: true }",
+    "      - { name: date, type: date, required: true }",
+    "      - name: brochure",
+    "        label: Brochure",
+    "        type: file",
+    "        options: { media: docs }",
+    "      - name: link",
+    "        label: Link",
+    "        type: file",
+    "        options: { media: false }",
+    "      - { name: body, type: rich-text }",
+    "",
+  ].join("\n");
+  fs.writeFileSync(path.join(dir, "orso.yml"), yml);
+  git(dir, ["-c", "user.name=E2E", "-c", "user.email=e2e@example.com", "-c", "commit.gpgsign=false", "commit", "-qam", "Configure media libraries"]);
+}
+
+test("libraries: a file field uses its library's folder, types and names", async ({
+  page,
+  orso,
+  templateProject,
+}) => {
+  const { id: projectId, dir: projectDir } = templateProject;
+  for (const folder of ["public/images", "public/docs"]) {
+    fs.mkdirSync(path.join(projectDir, folder), { recursive: true });
+  }
+  seedLibraries(projectDir);
+
+  const branch = await openSampleOnChange(page, orso.origin, orso.token, projectId, projectDir);
+  await page.getByTestId("content-discard").click();
+  await expect(page.getByTestId("content-unsaved")).toHaveCount(0);
+
+  // `media: false` hides browse and upload; the path is typed only.
+  await expect(page.getByTestId("field-link")).toBeVisible();
+  await expect(page.getByTestId("field-link-file")).toHaveCount(0);
+  await expect(page.getByTestId("field-link-choose")).toHaveCount(0);
+
+  // A PDF into the docs library lands under public/docs with its original name.
+  await page.getByTestId("field-brochure-file").setInputFiles({
+    name: "Launch Deck.pdf",
+    mimeType: "application/pdf",
+    buffer: TINY_PDF,
+  });
+  await expect(page.getByTestId("field-brochure")).toHaveValue("/docs/Launch%20Deck.pdf");
+  expect(
+    execFileSync("git", ["show", `${branch}:public/docs/Launch Deck.pdf`], { cwd: projectDir }).equals(
+      TINY_PDF,
+    ),
+  ).toBe(true);
+
+  // A PNG is refused with a message; the docs folder is unchanged.
+  await page.getByTestId("field-brochure-file").setInputFiles({
+    name: "photo.png",
+    mimeType: "image/png",
+    buffer: TINY_PNG,
+  });
+  await expect(page.getByTestId("field-brochure-error")).toBeVisible();
+  await expect(page.getByTestId("field-brochure-error")).toContainText(/pdf|document|not allowed|refused|unsupported/i);
+  expect(git(projectDir, ["ls-tree", "--name-only", `${branch}:public/docs`]).split("\n")).toEqual([
+    "Launch Deck.pdf",
+  ]);
+  expect(fs.existsSync(path.join(projectDir, "public/images"))).toBe(true);
+  expect(git(projectDir, ["ls-tree", "--name-only", `${branch}:public/images`]).trim()).toBe("");
+});

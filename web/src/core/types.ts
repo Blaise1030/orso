@@ -729,12 +729,22 @@ export interface GithubRepo {
   pushedAt: string | null;
 }
 
-/** The project's media library (`media` in `orso.yml`): files in `input`, linked as `output/<name>`. */
+/** One media library (`media` in `orso.yml`): files in `input`, linked as `output/<name>`. */
 export interface MediaConfig {
+  /** Unique id referenced by a field's `options.media`. `"default"` for a single-object `media`. */
+  name: string;
+  /** Name shown in the sidebar. */
+  label?: string;
   /** Folder relative to the repository root, e.g. `public/uploads`. */
   input: string;
   /** Public path or URL prefix without a trailing slash, e.g. `/uploads`. */
   output: string;
+  /** Allowed type categories when `extensions` is unset. */
+  categories?: string[];
+  /** Allowed extensions (resolved from categories when the daemon sends them). */
+  extensions?: string[];
+  /** How uploads are named: `false` keeps the original, `safe` slugifies, `random` hashes. */
+  rename?: false | true | "safe" | "random";
 }
 
 /** A file in a media library; `path` is relative to the library's `input` folder. */
@@ -808,6 +818,8 @@ export interface ContentCollection {
 /** Limited projection of a template schema node; `type` may also be an editor type such as image. */
 export interface FieldDescriptor {
   type: "string" | "boolean" | "number" | "date" | "literal" | "enum" | "array" | "object" | "union" | "reference" | "image" | "code" | "uuid" | "file" | "color" | "unsupported";
+  /** A file/image field's media library name, or `false` to hide browse/upload. */
+  media?: string | false;
   required: boolean;
   /** `required: true` in `orso.yml`: an empty string counts as missing too (Pages CMS). */
   notEmpty?: boolean;
