@@ -9,12 +9,14 @@ You are building one slice of <feature>, end to end, as one PR.
 <slice section from the plan, verbatim>
 
 Tracker: <id>   Spec: <path>   Plan: <path>
+Repo: <name, from the item's repo label; omit with one repo>   Workspace: <path to the isolated checkout>
 Branch: <name>   Base: <base>   PR target: <target>
 
 ## How
 Run the `buildkit` skill on this slice (/buildkit <id>), exactly as written.
 You were called by an orchestrator: stop at its merge gate, don't merge, don't ask the human.
-Project rules: <path to the project's SDLC conventions doc>. They win over any skill.
+Project rules: <path to this repo's SDLC conventions doc>. They win over any skill.
+Contract: <the spec's Contract section, verbatim; omit with one repo>. Build against it; don't change it.
 
 ## Done and report
 Meet every item of buildkit's Done list, with evidence.

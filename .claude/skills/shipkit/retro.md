@@ -15,6 +15,7 @@
 | The same manual step was done twice or more | a phase step, or a new skill |
 | A phase step was wrong or got skipped | that phase file |
 | A project rule was missing or unclear | the project's conventions |
+| A deploy step was missing or out of order | the project's Deployment rule (or the cross-repo order rule) |
 | CI didn't catch it | a CI job |
 
 3. Present the fixes and stop.

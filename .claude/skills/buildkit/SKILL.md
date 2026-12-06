@@ -1,6 +1,6 @@
 ---
 name: buildkit
-description: Use when the user types /buildkit, or asks to take one tracker item, issue, slice or well-defined task to a ready-for-review PR — build it test-first, prove it, and loop on review — or to resume or re-review a PR already in progress. /shipkit calls it once per slice.
+description: Use when the user types /buildkit, or asks to pick up one tracker item, issue, slice or well-defined task and take it to a ready-for-review PR — build it test-first, prove it, and loop on review — or to resume or re-review a PR already in progress. /shipkit calls it once per slice. Checks size first: an item with more than one outcome that could ship on its own is several PRs, and goes to /shipkit to be planned into slices.
 ---
 
 # Buildkit
@@ -27,7 +27,7 @@ Tools: git, and a subagent tool for the fresh code and security reviewers. Witho
 
 ## Project rules
 
-The phase files hold the process. The project's own rules decide the rest: tracker and labels, integration (branch names, bases, building on unmerged work), commit and PR format, how a PR requests review, required checks, test locations, ownership, review and security rules, and where demos go.
+The phase files hold the process. The project's own rules decide the rest: tracker and labels, integration (branch names, bases, building on unmerged work), commit and PR format, how a PR requests review, required checks, test locations, ownership, review and security rules, and where demos go. With more than one repo, these are the rules of the repo you're building in.
 
 Read them from the project's SDLC conventions doc. Find it from the root agent instructions (`CLAUDE.md` or `AGENTS.md`); `/shipkit init` creates it at `docs/conventions/ai-sdlc.md` by default. If the project has none, suggest `/shipkit init` and stop. When a phase needs a rule the project doesn't state, **ask the human and stop that piece of work.** Don't fill the gap with a common convention.
 
@@ -44,18 +44,30 @@ Read them from the project's SDLC conventions doc. Find it from the root agent i
 
 Do both checks before build.md, every time. Neither one can be skipped because the work looks obvious.
 
-**1. Is it small enough?** Send it to `/shipkit` instead, and stop, if any of these is true:
+**1. Is it small enough?** Count the user-visible outcomes in the acceptance criteria (or the request, if there are none). An outcome is something a user can do or see that could ship and be useful on its own. Criteria that only make sense together, like pin and unpin, are one outcome. Then, before writing any code, print one line:
 
+```
+Size check: <n> independently shippable outcomes (<list>) → OK, one PR
+Size check: <n> independently shippable outcomes (<list>) → too big, stopping: run /shipkit <item>
+```
+
+It's too big, and you stop, if any of these is true:
+
+- More than one outcome could ship on its own.
 - It won't fit in one reviewable PR.
-- It has more than one user-visible outcome that could ship on its own.
 - It needs a product or design decision nobody has made yet.
 - It changes an interface other code depends on (an API, a data format, a schema), or code more than one owner reviews.
 
-Say which of these applies and suggest `/shipkit spec <idea>`. Don't trim the work to make it fit unless the human asks you to.
+When it's too big, say which of these applies (`→ too big, stopping: <reason>` for the last three), list the outcomes as candidate slices, and offer to write the spec and plan with `/shipkit`. Don't build. Don't trim the work to make it fit. Only if the human then explicitly asks, build the first outcome alone as one slice, and say the rest still needs planning.
+
+| Excuse for skipping the size check | Answer |
+|---|---|
+| "It's small", "it's fully specified", "it's just a few functions" | Size is the number of outcomes, not lines or clarity. Four clear outcomes are four PRs |
+| "Splitting is overhead; one PR is faster" | One big PR is slower to review and harder to revert. The plan takes minutes |
 
 **2. Is the expected outcome clear?** You must be able to write each acceptance criterion as Given/When/Then, with an outcome a test can check. If the item has criteria, read them back and check. If they're missing, vague ("works well", "handles errors", "faster") or say what to build but not what should happen, ask the human what the expected outcome is. Use the human-question tool if there is one. Propose criteria as Given/When/Then for them to confirm or correct, and start building only once they confirm. Don't guess an outcome.
 
-When `/shipkit` calls buildkit on a slice, the slice was already sized and its criteria approved. If one is still unclear, don't ask: end with `BLOCKED` and the question.
+When `/shipkit` calls buildkit on a slice, the slice was already sized and its criteria approved: print `Size check: shipkit slice → OK, one PR` and go on. If a criterion is still unclear, don't ask: end with `BLOCKED` and the question.
 
 ## State
 
@@ -76,15 +88,16 @@ Every item, with evidence:
 - A unit test for every acceptance criterion, passing.
 - `test_critic` found no criterion without a test and no test that can't fail.
 - Every required check passing on the final commit (the output is in the PR).
-- The PR is ready for review, CI is green, and the PR links the tracker item.
+- The PR is ready for review, CI is green, and the PR closes the tracker item (`Closes #<id>` on GitHub).
 - A demo is saved, if the change touches UI.
+- The PR body has a `Deploy:` section: `merge only`, or each step the change needs at deploy time beyond merging (a migration, config, infra, a flag, an order against another deploy). Don't edit the feature's deployment item: release.md collects these.
 
 ## Report
 
 When called by an orchestrator such as `/shipkit`, end with exactly one line:
 
 ```
-DONE: PR <url>; e2e <path>; review passes <k>; fixed/rejected <n>/<m>; shared seams <list|none>; demo <path|n/a>
+DONE: PR <url>; e2e <path>; review passes <k>; fixed/rejected <n>/<m>; shared seams <list|none>; demo <path|n/a>; deploy <merge only|n steps in the PR>
 BLOCKED: <what blocks you>; <command output>; <what you need from a human>
 ```
 
