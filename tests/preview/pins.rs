@@ -292,7 +292,10 @@ async fn f4_4_deleting_a_pin_removes_that_pin_only_and_the_counter_moves_on() {
         .collect();
     assert_eq!(notes, vec!["one", "three"]);
     let (_, next) = call(&env, "POST", &url, Some(body("four"))).await;
-    assert_eq!(next["number"], 4, "a deleted number is not handed out again");
+    assert_eq!(
+        next["number"], 4,
+        "a deleted number is not handed out again"
+    );
 }
 
 #[tokio::test]
@@ -300,10 +303,20 @@ async fn deleting_a_pin_that_does_not_exist_or_in_an_unknown_project_is_404() {
     let env = env().await;
     call(&env, "POST", &pins_url(&env.project), Some(body("one"))).await;
 
-    let (status, _) = call(&env, "DELETE", &format!("{}/9", pins_url(&env.project)), None).await;
+    let (status, _) = call(
+        &env,
+        "DELETE",
+        &format!("{}/9", pins_url(&env.project)),
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     let (status, _) = call(&env, "DELETE", &format!("{}/1", pins_url("nope")), None).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     let (_, listed) = call(&env, "GET", &pins_url(&env.project), None).await;
-    assert_eq!(listed["pins"].as_array().unwrap().len(), 1, "the real pin is untouched");
+    assert_eq!(
+        listed["pins"].as_array().unwrap().len(),
+        1,
+        "the real pin is untouched"
+    );
 }
