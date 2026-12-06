@@ -299,3 +299,10 @@ it("unfolds every folder while filtering, and its toggle says so", async () => {
   // The folder's name still opens its node, which the filter left out.
   expect(document.body.querySelector('[data-tree-folder="a"] [data-testid="content-tree-node"]')!.getAttribute("data-node-id")).toBe("a/index");
 });
+
+it("counts untitled names at the root when the template starts with /", async () => {
+  await setup({ listContentEntries: async () => [doc("a/index"), doc("untitled")] }, [docs("/{primary}.md")]);
+  await choose("docs");
+  document.body.querySelector<HTMLElement>('[data-tree-folder="a"] [data-testid="content-tree-new-entry"]')!.click(); await flushPromises();
+  expect(useContentStore().creation?.base).toBe("untitled-2");
+});

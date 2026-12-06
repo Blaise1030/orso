@@ -1156,7 +1156,17 @@ async fn a_leading_slash_names_the_entry_from_the_collection_root() {
 #[tokio::test]
 async fn a_folder_that_leaves_the_collection_is_refused() {
     let e = tree_env("{primary}.md").await;
-    for folder in ["../escape", "a/../..", "/abs", "a\\b", ".git", "a/.hidden"] {
+    for folder in [
+        "../escape",
+        "a/../..",
+        "/abs",
+        "a\\b",
+        ".git",
+        "a/.hidden",
+        "My Docs/*",
+        "GIT~1",
+        "a:b",
+    ] {
         let (s, v) = create_in(&e, Some(folder), "Sneaky").await;
         assert_eq!(s, StatusCode::BAD_REQUEST, "{folder}: {v}");
         assert_eq!(v["error"]["message"], "invalid folder", "{folder}: {v}");
@@ -1164,9 +1174,12 @@ async fn a_folder_that_leaves_the_collection_is_refused() {
     assert!(!e.dir.join("src/content/escape").exists());
     assert!(!e.dir.join("src/content/posts/.git").exists());
     assert!(!e.dir.join("src/content/posts/a/.hidden").exists());
-    // The same create from a plain folder goes through.
+    // The same create from a plain folder goes through, capitals and underscores included.
     let (s, v) = create_in(&e, Some("a"), "Sneaky").await;
     assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, v) = create_in(&e, Some("Getting_Started/v1.2"), "Sneaky").await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["id"], "Getting_Started/v1.2/sneaky");
 }
 
 #[tokio::test]
@@ -1201,4 +1214,36 @@ async fn a_leading_slash_starts_from_the_root_even_when_the_name_is_typed() {
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(v["id"], "typed-name");
     assert!(e.dir.join("src/content/posts/typed-name.md").exists());
+}
+
+#[tokio::test]
+async fn a_new_list_file_is_named_from_its_first_item() {
+    let e = settings_env_with(
+        r#"{
+          "content": [{
+            "name": "lists",
+            "path": "src/content/lists",
+            "kind": "json",
+            "list": true,
+            "filename": "{primary}.json",
+            "fields": [{ "name": "title", "type": "string", "required": true }]
+          }]
+        }"#,
+        "---\ntitle: Hello\n---\nBody\n",
+    )
+    .await;
+    let branch = git_cli(&e.dir, &["branch", "--show-current"]);
+    let (s, v) = call(
+        &e.app,
+        "POST",
+        "/api/content/entry",
+        Some(json!({
+            "project": e.id, "collection": "lists", "slug": "untitled", "branch": branch,
+            "fields": {}, "items": [{ "title": "My List" }]
+        })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["id"], "my-list");
+    assert!(e.dir.join("src/content/lists/my-list.json").exists());
 }

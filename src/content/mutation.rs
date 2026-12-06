@@ -135,10 +135,17 @@ fn create_folder(c: &catalog::ContentCollection, folder: Option<&str>) -> Result
     let Some(folder) = folder.filter(|f| !f.is_empty()) else {
         return Ok(String::new());
     };
+    // Plain folder names: letters, digits, `_`, `-` and inner dots. No spaces, `~` (Windows
+    // short names), wildcards or dot-folders.
     let plain = folder.len() <= 200
-        && folder
-            .split('/')
-            .all(|part| !part.is_empty() && !part.starts_with('.') && !part.contains(['\\', '\0']));
+        && folder.split('/').all(|part| {
+            part.bytes()
+                .next()
+                .is_some_and(|b| b.is_ascii_alphanumeric())
+                && part
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'))
+        });
     if !plain {
         return Err(invalid_slug("invalid folder"));
     }
@@ -170,11 +177,13 @@ fn entry_id_for_create(
                 .and_then(|v| v.get("primary"))
                 .and_then(Value::as_str);
             let ext = super::shape::pattern_extension(c.loader["pattern"].as_str().unwrap_or(""));
+            // Only the slug's last name stands in for {primary}, should a caller send the folder too.
+            let fallback = slug.rsplit('/').next().unwrap_or(slug);
             let id = super::shape::filename_id(
                 &spec.template,
                 &ext,
                 primary,
-                slug,
+                fallback,
                 fields,
                 std::time::SystemTime::now(),
             );
@@ -646,7 +655,12 @@ pub async fn save_entry(state: &AppState, request: SaveEntry) -> Result<SavedEnt
                     c.name
                 )));
             }
-            let id = entry_id_for_create(&c, slug, folder.as_deref(), &request.fields)?;
+            // A list file has no top-level fields; its first item names it.
+            let naming = match request.items.as_ref().and_then(|items| items.first()) {
+                Some(Value::Object(first)) => first,
+                _ => &request.fields,
+            };
+            let id = entry_id_for_create(&c, slug, folder.as_deref(), naming)?;
             (id, true)
         }
         SaveTarget::Update { id, .. } => {

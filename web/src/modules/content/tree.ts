@@ -26,7 +26,11 @@ export function treeOptions(view: ContentView | undefined): TreeOptions | null {
   return { node: filename ? stem(filename) : null, hideDirs, foldersFirst: view.foldersFirst === true };
 }
 
-interface Folder { path: string; name: string; node?: ContentEntrySummary; folders: Map<string, Folder>; entries: ContentEntrySummary[] }
+interface Folder {
+  path: string; name: string; node?: ContentEntrySummary; folders: Map<string, Folder>; entries: ContentEntrySummary[];
+  /** The node came from the unfiltered list: it opens the folder but is not a match to show. */
+  nodeFiltered?: boolean;
+}
 
 const nameOf = (item: TreeItem) => humanize(item.type === "entry" ? item.entry.id.split("/").at(-1)! : item.name);
 
@@ -42,7 +46,7 @@ function items(folder: Folder, opts: TreeOptions): TreeItem[] {
   for (const child of folder.folders.values()) {
     // A hidden folder is not browsed into; one with a node is still listed as that entry.
     if (hidden(child, opts.hideDirs)) {
-      if (child.node) out.push({ type: "entry", entry: child.node });
+      if (child.node && !child.nodeFiltered) out.push({ type: "entry", entry: child.node });
       continue;
     }
     out.push({ type: "folder", path: child.path, name: child.name, node: child.node, children: items(child, opts) });
@@ -88,7 +92,7 @@ export function buildTree(entries: readonly ContentEntrySummary[], opts: TreeOpt
       if (parts.length < 2 || parts.at(-1) !== opts.node) continue;
       let folder: Folder | undefined = root;
       for (const part of parts.slice(0, -1)) folder = folder?.folders.get(part);
-      if (folder && !folder.node) folder.node = entry;
+      if (folder && !folder.node) Object.assign(folder, { node: entry, nodeFiltered: true });
     }
   }
   return items(root, opts);

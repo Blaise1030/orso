@@ -104,3 +104,11 @@ describe("buildTree with a filter", () => {
     expect(a.type === "folder" && a.node?.id).toBe("a/index");
   });
 });
+
+describe("buildTree with a filter and hidden folders", () => {
+  it("does not bring back a hidden folder's node the filter left out", () => {
+    const all = ids(["a/index", "a/b"]);
+    const tree = buildTree(ids(["a/b"]), { node: "index", hideDirs: "all", foldersFirst: true }, all);
+    expect(outline(tree)).toEqual([]);
+  });
+});

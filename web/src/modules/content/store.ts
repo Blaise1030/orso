@@ -501,8 +501,10 @@ export const useContentStore = defineStore("content", () => {
     const c = collections.value.find(x => x.name === collection);
     if (!c?.fields || !c.editable) return;
     if (c.operations?.create === false) return;
-    // Names already taken in the folder New entry was used from.
-    const prefix = folder ? `${folder}/` : "";
+    // Names already taken where the entry will go: the folder New entry was used from, or the
+    // collection's root for a template that starts with `/`.
+    const spec = filenameSpec(c.filename);
+    const prefix = folder && !spec?.template.startsWith("/") ? `${folder}/` : "";
     const fallback = untitledSlug(entries.value.map(e => e.id).filter(id => id.startsWith(prefix)).map(id => id.slice(prefix.length)).filter(name => !name.includes("/")));
     const start = startingFields(c.fields, "Untitled", undefined, fallback);
     if ("reason" in start) return;
