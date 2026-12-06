@@ -129,6 +129,18 @@ describe("F1.8: the tool is disabled when no frame's page can take a comment", (
     expect(store.composer).toBeNull();
   });
 
+  it("keeps a composer that has text when the pages go down, and its submit still works", async () => {
+    const { store, sendChatMessage } = setup();
+    store.setCommenting(true);
+    store.open(spot);
+    store.setText("make this bigger");
+    store.setFrameReasons(ALL_OFF);
+    expect(store.commenting).toBe(false);
+    expect(store.composer?.text).toBe("make this bigger");
+    expect(await store.submit("site-1")).toBe(true);
+    expect(sendChatMessage).toHaveBeenCalledTimes(1);
+  });
+
   it("is enabled again, without a reload, once the page recovers", () => {
     const { store } = setup();
     store.setFrameReasons(ALL_OFF);

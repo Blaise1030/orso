@@ -13,7 +13,7 @@ In the preview's toolbar, open the viewport menu and choose **Canvas**. Choose *
 
 ## Leave a comment
 
-1. Press `C`, or choose **Comment** in the canvas toolbar at the bottom of the board. The tool is on while the button is highlighted.
+1. Press `C`, or choose the **Comment** button (a speech bubble with a plus) in the canvas toolbar at the bottom of the board. The tool is on while the button is highlighted.
 2. Click the spot you want changed, on any of the three frames. The click doesn't follow a link or press a button on your site.
 3. Type what should change and choose **Comment**.
 
@@ -28,7 +28,7 @@ Pins are numbered one, two, three and so on for the project, and a number is nev
 Click a pin to open its chat with the whole conversation. A small menu opens beside the pin with **Resolve** and **Delete pin**.
 
 - **Resolve** hides the pin from the canvas when you are done with it. Its chat stays in your chat history.
-- **Show resolved**, in the canvas toolbar, shows resolved pins again, dimmed. Choose **Reopen** on one to make it a normal pin again. **Show resolved** turns off when you restart orso.
+- **Show resolved**, the check-mark button in the canvas toolbar, shows resolved pins again, dimmed. Choose **Reopen** on one to make it a normal pin again. **Show resolved** turns off when you restart orso.
 - **Delete pin** removes the pin. Its chat stays in your chat history.
 
 When the assistant finishes its turn, the pin doesn't change by itself. Resolve it when you are happy with the result.
@@ -49,6 +49,6 @@ Pins are saved on this computer, next to orso's other project data. They are not
 
 If a frame's page can't take comments, orso says why under that frame. When no frame can, **Comment** is disabled and the reason shows above the toolbar. You see one of these:
 
-- **This page failed to build.** The dev server found an error in your site. Fix it (you can ask the assistant: "fix the error shown in the preview") and the tool turns back on by itself. See [The preview is blank or broken](/help/preview-not-loading/).
+- **This page failed to build.** The dev server found an error in your site. Fix it (you can ask the assistant: "fix the error shown in the preview") and the tool can be used again, with no reload of orso. See [The preview is blank or broken](/help/preview-not-loading/).
 - **This page isn't running.** The page didn't answer, so its dev server is probably stopped or the page failed to build. Fix the error or restart the dev server.
-- **Update the Orso Astro integration.** The copy of orso's integration in your site, in `integrations/orso/`, is older than comments need. Ask the assistant to update it, or copy it again with the steps in [Set up your site by hand](/help/set-up-by-hand/). The tool turns on again once the page loads with the new copy.
+- **Update the Orso Astro integration.** The copy of orso's integration in your site, in `integrations/orso/`, is older than comments need. Ask the assistant to update it, or copy it again with the steps in [Set up your site by hand](/help/set-up-by-hand/). The tool can be used again once the page loads with the new copy.

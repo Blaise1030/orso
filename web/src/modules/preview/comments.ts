@@ -76,8 +76,11 @@ export const useCommentsStore = defineStore("previewComments", () => {
 
   function setFrameReasons(next: Partial<Record<Device, string | null>>) {
     frameReasons.value = { ...next };
-    // The last frame that could take a comment can't any more: the tool stops, and so does an empty composer.
-    if (disabledReason.value) setCommenting(false);
+    if (!disabledReason.value) return;
+    // The last frame that could take a comment can't any more: the tool stops. A note being written
+    // is kept, as Esc keeps it: it can still be sent or cancelled.
+    if (composer.value?.text.trim()) commenting.value = false;
+    else setCommenting(false);
   }
 
   function setCommenting(on: boolean) {
