@@ -2,8 +2,8 @@
 
 **Goal:** a PR with real evidence, green CI and no unaddressed findings, ready for a human to merge.
 **In:** a built branch.
-**Out:** a ready-for-review PR and a summary comment.
-**Gate:** 🧑 merge. When run alone, ask the human to merge. When called by an orchestrator such as `/shipkit`, end with the Report line from SKILL.md instead. Never merge it yourself.
+**Out:** a ready-for-review PR and a short summary comment.
+**Gate:** 🧑 merge. When run alone, ask the human to merge (present it per the required `humanize` skill). When called by an orchestrator such as `/shipkit`, end with the Report line from SKILL.md instead. Never merge it yourself.
 
 ## Prove it
 
@@ -17,7 +17,7 @@ Once, before the first pass:
 2. If a check fails, go back to build.md for that failure. A test the project lists as known-flaky gets one rerun on its own first.
 3. **If the change touches UI,** record a short demo of the flow with `demokit` and save it where the project keeps demos.
 4. Open a **draft** PR against the target from the integration rules.
-   - Write the title and body in the project's PR format, and fill every section of its template.
+   - Write the title and body in the project's PR format, and fill every section of its template. Keep narrative sections short and lead with the behaviour change; put full check output under testing when the rules ask for it, not in the summary.
    - Link the tracker item, if there is one, with the tracker's closing keyword so merging closes it (on GitHub, `Closes #<id>` in the body; one line per item). GitHub only acts on the keyword when the PR targets the default branch: if the target is another branch, keep the line anyway and say in the report that the item must be closed on merge.
    - Under testing, put the commands and their real results. List anything you didn't run as not run.
    - **When the project's rules say to paste output, paste it:** the runner's own lines (its summary and every failure), copied, not retold. That includes the failing run from build.md if the rules ask for it, so keep that output when you see it. A sentence like "5/5 pass" doesn't replace pasted output; the project's PR rules win over this file's wording.
@@ -66,4 +66,4 @@ How to reply:
 
 - If the diff touches a shared seam from the project's ownership rules, say which seam and why under the PR's review section.
 - Mark the PR ready for review, then request review the way the project's PR rules say: the file the SDLC doc links for commit and PR format. It may be a label, assigned reviewers, a comment or a message. If those rules don't say how, ask the human and stop. Don't pick a common convention.
-- Comment a summary: how many passes ran, the goldfish findings and their resolutions, the findings fixed, the findings rejected with reasons, and anything left for the human.
+- Comment a short summary on the PR: what changed, how many passes ran, findings and resolutions in one line each, anything left for the human. Same idea in chat when run alone — don't paste the full PR body or narrate the diff.

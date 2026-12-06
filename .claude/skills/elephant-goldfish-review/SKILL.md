@@ -24,11 +24,13 @@ Each persona is a file in [personas/](personas/). Pick by what's being reviewed:
 | A change's tests, before the PR | `test_critic` | `REVIEW` |
 | PR (its description and diff) | `comprehension`, `design_critic`, `test_critic` | `REVIEW` |
 
-- `comprehension`: a new team member with no project knowledge. Flags undefined terms and parts that don't connect.
+- `comprehension`: a new team member with no project knowledge. Flags undefined terms, parts that don't connect, and prose that a tired human-gate reviewer would skim past or that hides the behaviour change.
 - `zoom_out`: the simplest solution to the root problem. Flags over-building, YAGNI and missed reuse (with `zoom-out-standard.md`).
 - `design_critic`: a sceptical senior engineer. Flags risks, scale, cost and missing failure handling.
 - `inventive_catalyst`: finds the contradiction behind a trade-off and a way out of it instead of a compromise.
 - `test_critic`: a sceptical tester. Gets the acceptance criteria, the test files and the testing standard, never the production code. Flags criteria with no test and tests that would still pass with the behaviour broken.
+
+When the artifact is headed to a **human gate** (spec, plan, PR description): treat "too dense to review" findings as **Fix** by default — compress before presenting, following `humanize` when that skill is installed. Don't escalate wordiness.
 
 ## Run it
 
@@ -40,9 +42,9 @@ Each persona is a file in [personas/](personas/). Pick by what's being reviewed:
    **Never pass your reasoning, a summary of the conversation, or what you meant.** That is the context the goldfish must not have. Don't tell it what you expect it to find.
 2. Each goldfish reports findings with a severity: **Blocker**, **Major** or **Nit**.
 3. **Resolve every finding** yourself:
-   - **Fix:** valid. Change the artifact.
+   - **Fix:** valid. Change the artifact. Density findings on gate-bound docs are Fixes: compress before the human sees it.
    - **Contest:** the goldfish misread it. Cite evidence it could have seen in the artifact or the rules it was given. "It was intentional" is not evidence: if the intent isn't in the artifact, write it in, which makes it a Fix.
-   - **Escalate:** a real trade-off only the human can decide. Ask in one message, at the next gate.
+   - **Escalate:** a real trade-off only the human can decide. Ask in one message, at the next gate. Not for wordiness.
    - **Decline:** a nit not worth changing. Note it.
 4. **One round**, plus one re-check by a fresh goldfish only if a Blocker changed the artifact's structure. A goldfish never reviews the same artifact twice: a second look is a new subagent.
 
@@ -50,7 +52,7 @@ Each persona is a file in [personas/](personas/). Pick by what's being reviewed:
 
 ## Report
 
-At the gate, or in the PR's Review section, list each finding with its severity and resolution (Fixed, Contested and why, Escalated, Declined). Escalations go to the human with the options.
+At the gate, or on the PR, list each finding briefly with its severity and resolution (Fixed, Contested and why, Escalated, Declined). Escalations go to the human with the options. Keep the list scannable — the human already has the artifact.
 
 ## Don't
 
