@@ -278,7 +278,9 @@ test("a pin follows its element after the page is edited, and shows Detached whe
   };
   const stored = await storedPins();
   expect(stored.map((p) => p.number)).toEqual([1]);
-  const headingBefore = (await centre(heading)).box;
+  /** The heading's top edge from the frame's top-left corner: the frame itself can grow or move with the page. */
+  const headingTop = async () => (await centre(heading)).box.y - (await frameBox()).y;
+  const headingBefore = await headingTop();
   const leftAt = await pinInFrame();
 
   // F3.1: Given a pin, when the page reloads and its selector finds an element, then the pin sits
@@ -291,7 +293,7 @@ test("a pin follows its element after the page is edited, and shows Detached whe
         await reload.click();
         await expect(heading).toBeVisible({ timeout: 60_000 });
         await expect(pin).toBeVisible({ timeout: 60_000 });
-        return (await centre(heading)).box.y - headingBefore.y;
+        return (await headingTop()) - headingBefore;
       },
       { timeout: 120_000, intervals: [3_000] },
     )
