@@ -416,7 +416,7 @@ it("leaves a stored union value that names no variant as it is", async () => {
 
 it("edits one language of a localized field and leaves the others in the map", async () => {
   const { ref } = await import("vue");
-  const { EDITING_LOCALE } = await import("./editingLocale");
+  const { DEFAULT_LOCALE, EDITING_LOCALE } = await import("./editingLocale");
   const locale = ref("fr");
   const onUpdate = vi.fn();
   const desc: FieldDescriptor = {
@@ -432,7 +432,7 @@ it("edits one language of a localized field and leaves the others in the map", a
       modelValue: { title: { en: "Red mug" }, price: 12 },
       "onUpdate:modelValue": (v: unknown) => { onUpdate(v); void w.setProps({ modelValue: v }); },
     },
-    global: { provide: { [EDITING_LOCALE as symbol]: locale } },
+    global: { provide: { [EDITING_LOCALE as symbol]: locale, [DEFAULT_LOCALE as symbol]: ref("en") } },
   });
   await nextTick();
   expect((w.get('[data-testid="field-title"]').element as HTMLInputElement).value).toBe("");
@@ -447,4 +447,44 @@ it("edits one language of a localized field and leaves the others in the map", a
   // Remount is not required: the provided locale drives which slot is shown.
   expect((w.get('[data-testid="field-title"]').element as HTMLInputElement).value).toBe("Red mug");
   expect((w.get('[data-testid="field-price"]').element as HTMLInputElement).value).toBe("15");
+});
+
+it("shows a legacy scalar in every language and promotes it on first edit", async () => {
+  const { ref } = await import("vue");
+  const { DEFAULT_LOCALE, EDITING_LOCALE } = await import("./editingLocale");
+  const locale = ref("fr");
+  const onUpdate = vi.fn();
+  const w = mount(FrontmatterForm, {
+    props: {
+      descriptor: {
+        type: "object", required: true,
+        properties: { title: { type: "string", required: true, localized: true } },
+      },
+      modelValue: { title: "Red mug" },
+      "onUpdate:modelValue": (v: unknown) => { onUpdate(v); void w.setProps({ modelValue: v }); },
+    },
+    global: { provide: { [EDITING_LOCALE as symbol]: locale, [DEFAULT_LOCALE as symbol]: ref("en") } },
+  });
+  await nextTick();
+  expect((w.get('[data-testid="field-title"]').element as HTMLInputElement).value).toBe("Red mug");
+  await w.get('[data-testid="field-title"]').setValue("Mug rouge");
+  expect(onUpdate).toHaveBeenLastCalledWith({ title: { en: "Red mug", fr: "Mug rouge" } });
+});
+
+it("shows title.fr errors under the title control", async () => {
+  const { ref } = await import("vue");
+  const { DEFAULT_LOCALE, EDITING_LOCALE } = await import("./editingLocale");
+  const w = mount(FrontmatterForm, {
+    props: {
+      descriptor: {
+        type: "object", required: true,
+        properties: { title: { type: "string", required: true, localized: true } },
+      },
+      modelValue: { title: { en: "Red mug", fr: "" } },
+      errors: { "title.fr": "required" },
+    },
+    global: { provide: { [EDITING_LOCALE as symbol]: ref("fr"), [DEFAULT_LOCALE as symbol]: ref("en") } },
+  });
+  await nextTick();
+  expect(w.text()).toContain("required");
 });

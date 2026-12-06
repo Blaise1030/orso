@@ -84,6 +84,6 @@ content:
         type: number
 ```
 
-The file stores `title: { en: Red mug, fr: Mug rouge }` and a single `price`. Switching language in the editor changes only the localized fields; saving writes every language together. Required localized fields need a value in every language before you can save.
+The file stores `title: { en: Red mug, fr: Mug rouge }` and a single `price`. Switching language in the editor changes only the localized fields; saving writes every language together. The server refuses a save when a required localized field is empty in any configured language.
 
 Do not put `localized: true` inside another localized field, object or list — mark only one level. The Markdown body cannot be localized inside one file; use `scheme: files` for translated bodies.

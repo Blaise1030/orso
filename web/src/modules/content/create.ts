@@ -61,3 +61,22 @@ export function startingFields(d: FieldDescriptor, title: string, date = today()
   if (!value || typeof value !== "object" || Array.isArray(value)) return { reason: "This collection's entries are not objects" };
   return { fields: value as Record<string, unknown> };
 }
+
+/**
+ * Wrap each `localized: true` starting value as `{ [locale]: value }` so a new fields-scheme
+ * entry already has maps the form and required-locale checks expect.
+ */
+export function localizeStartingFields(
+  schema: FieldDescriptor,
+  fields: Record<string, unknown>,
+  locale: string,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...fields };
+  for (const [name, child] of Object.entries(schema.properties ?? {})) {
+    if (!child.localized || !(name in out)) continue;
+    const value = out[name];
+    if (value && typeof value === "object" && !Array.isArray(value)) continue;
+    out[name] = { [locale]: value };
+  }
+  return out;
+}

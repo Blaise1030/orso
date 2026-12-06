@@ -19,7 +19,7 @@ import ImageDialog, { ACCEPTED_IMAGES, IMAGE_REGISTRY, type ExistingImage, type 
 import { REFERENCE_ENTRIES } from "./references";
 import { canAdd, canRemove, itemSummary, moveItem } from "./listItems";
 import { canRemoveItem, holdsReadonly } from "./readonly";
-import { EDITING_LOCALE } from "./editingLocale";
+import { DEFAULT_LOCALE, EDITING_LOCALE } from "./editingLocale";
 
 defineOptions({ name: "FrontmatterForm" });
 
@@ -46,20 +46,28 @@ const emit = defineEmits<{
 
 const key = computed(() => props.path.join("."));
 const id = computed(() => `field-${key.value}`);
-const message = computed(() => props.errors[key.value]);
 const optional = computed(() => props.descriptor.required === false);
 /** Language being edited for `localized: true` fields (`scheme: fields`). */
 const editingLocale = inject(EDITING_LOCALE, ref("en"));
+const defaultLocale = inject(DEFAULT_LOCALE, ref("en"));
 const localized = computed(() => props.descriptor.localized === true);
+/** Errors may be keyed as `title` (required across locales) or `title.fr` (per-locale type). */
+const message = computed(() => props.errors[key.value]
+  ?? (localized.value ? props.errors[`${key.value}.${editingLocale.value}`] : undefined));
 /** Stored map of locale → value when this field is localized. */
 const localeMap = computed(() => {
   if (!localized.value) return null;
   return props.modelValue && typeof props.modelValue === "object" && !Array.isArray(props.modelValue)
     ? props.modelValue as Record<string, unknown>
-    : {};
+    : null;
 });
-/** Value shown in the control: one language's slot for a localized field. */
-const viewValue = computed(() => (localeMap.value ? localeMap.value[editingLocale.value] : props.modelValue));
+/** Value shown in the control: one language's slot, or a legacy scalar before maps existed. */
+const viewValue = computed(() => {
+  if (!localized.value) return props.modelValue;
+  if (localeMap.value && editingLocale.value in localeMap.value) return localeMap.value[editingLocale.value];
+  if (props.modelValue != null && typeof props.modelValue !== "object") return props.modelValue;
+  return localeMap.value?.[editingLocale.value];
+});
 const objectValue = computed(() => (viewValue.value && typeof viewValue.value === "object" && !Array.isArray(viewValue.value) ? viewValue.value as Record<string, unknown> : {}));
 const listValue = computed(() => (Array.isArray(viewValue.value) ? viewValue.value : []));
 const variant = computed(() => {
@@ -72,14 +80,18 @@ const variantNames = computed(() => (props.descriptor.variants ?? []).map(v => S
 const variantItems = computed<Item[]>(() => variantNames.value.map((name, i) => ({ label: props.descriptor.variants?.[i]?.label ?? name, value: name })));
 
 function set(value: unknown) {
-  if (localeMap.value) {
-    const next = { ...localeMap.value };
-    if (value === undefined) delete next[editingLocale.value];
-    else next[editingLocale.value] = value;
-    emit("update:modelValue", next);
+  if (!localized.value) {
+    emit("update:modelValue", value);
     return;
   }
-  emit("update:modelValue", value);
+  const next: Record<string, unknown> = localeMap.value ? { ...localeMap.value } : {};
+  // Promote a pre-migration scalar into the default language, then apply this edit.
+  if (!localeMap.value && props.modelValue != null && typeof props.modelValue !== "object") {
+    next[defaultLocale.value] = props.modelValue;
+  }
+  if (value === undefined) delete next[editingLocale.value];
+  else next[editingLocale.value] = value;
+  emit("update:modelValue", next);
 }
 function setText(value: unknown) {
   const text = String(value ?? "");

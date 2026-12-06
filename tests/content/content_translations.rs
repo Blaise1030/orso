@@ -583,3 +583,79 @@ async fn a_template_into_version_control_metadata_is_refused() {
     );
     assert!(!e.dir.join(".git/fr").exists());
 }
+
+fn fields_yml() -> String {
+    "i18n:\n  default: en\n  locales: [en, fr]\ncontent:\n  - name: products\n    path: content/products\n    pattern: \"*.md\"\n    kind: markdown\n    i18n:\n      scheme: fields\n    fields:\n      - name: title\n        type: string\n        localized: true\n      - name: price\n        type: number\n"
+        .into()
+}
+
+const MUG: &str = "---\ntitle:\n  en: Red mug\nprice: 12\n---\nA sturdy mug.\n";
+
+#[tokio::test]
+async fn fields_scheme_catalog_reports_scheme_and_refuses_create_translation() {
+    let e = env(&fields_yml(), &[("content/products/mug.md", MUG)]).await;
+    let (s, v) = call(
+        &e.app,
+        "GET",
+        &format!("/api/content/collections?project={}", e.id),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        v["collections"][0]["i18n"],
+        json!({"default": "en", "locales": ["en", "fr"], "scheme": "fields"})
+    );
+
+    let (s, v) = call(
+        &e.app,
+        "POST",
+        "/api/content/entry/translation",
+        Some(json!({
+            "project": e.id,
+            "collection": "products",
+            "id": "mug",
+            "locale": "fr",
+            "branch": e.branch
+        })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert!(
+        v["error"]["message"].as_str().unwrap().contains("one file"),
+        "{v}"
+    );
+}
+
+#[tokio::test]
+async fn fields_scheme_save_refuses_a_required_locale_gap() {
+    let e = env(&fields_yml(), &[("content/products/mug.md", MUG)]).await;
+    let (s, entry) = call(
+        &e.app,
+        "GET",
+        &format!(
+            "/api/content/entry?project={}&collection=products&id=mug",
+            e.id
+        ),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{entry}");
+    let (s, v) = call(
+        &e.app,
+        "PUT",
+        "/api/content/entry",
+        Some(json!({
+            "project": e.id,
+            "collection": "products",
+            "id": "mug",
+            "branch": e.branch,
+            "hash": entry["hash"],
+            "fields": { "title": { "en": "Red mug" }, "price": 12 }
+        })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    let details = v["error"]["details"].as_array().unwrap();
+    assert!(details.iter().any(|d| d["path"] == json!(["title"])), "{v}");
+}

@@ -349,6 +349,19 @@ fn save_local(
                     .into_iter()
                     .map(|issue| super::validate::prefix_path(issue, index)),
             );
+            if let Some(i18n) = c.i18n.as_ref() {
+                if i18n.scheme == super::i18n::I18nScheme::Fields {
+                    issues.extend(
+                        super::shape::localized_required_issues(
+                            &c.fields,
+                            &Value::Object(map.clone()),
+                            &i18n.locales,
+                        )
+                        .into_iter()
+                        .map(|issue| super::validate::prefix_path(issue, index)),
+                    );
+                }
+            }
         }
         super::validate::refuse(issues)?;
         let source = render_value(c, &Value::Array(items), body.as_deref().unwrap_or(""))?;

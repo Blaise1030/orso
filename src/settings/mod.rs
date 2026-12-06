@@ -816,6 +816,22 @@ fn parse_content_nodes(
                 errors.insert("content".into(), format!("{name:?}: {msg}"));
                 return Vec::new();
             }
+            if crate::content::shape::fields_mark_localized(fields) {
+                let scheme = obj
+                    .get("i18n")
+                    .and_then(Value::as_object)
+                    .and_then(|i| i.get("scheme"))
+                    .and_then(Value::as_str);
+                if scheme != Some("fields") {
+                    errors.insert(
+                        "content".into(),
+                        format!(
+                            "{name:?}: localized fields need i18n.scheme: fields (one file per entry)"
+                        ),
+                    );
+                    return Vec::new();
+                }
+            }
         }
         match serde_json::from_value::<ContentNode>(Value::Object(obj.clone())) {
             Ok(cfg) => out.push(cfg),

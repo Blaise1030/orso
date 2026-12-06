@@ -899,6 +899,43 @@ pub fn check_localized_fields(fields: &Value) -> Result<(), String> {
     check_localized_array(fields, false)
 }
 
+/// Whether any field in a Pages CMS fields array sets `localized: true`.
+pub fn fields_mark_localized(fields: &Value) -> bool {
+    let Some(arr) = fields.as_array() else {
+        return false;
+    };
+    for field in arr {
+        let Some(obj) = field.as_object() else {
+            continue;
+        };
+        if obj.get("localized").and_then(Value::as_bool) == Some(true) {
+            return true;
+        }
+        if let Some(nested) = obj.get("fields") {
+            if fields_mark_localized(nested) {
+                return true;
+            }
+        }
+        if let Some(items) = obj.get("items") {
+            if items.get("type").is_some() || items.get("component").is_some() {
+                if fields_mark_localized(&Value::Array(vec![items.clone()])) {
+                    return true;
+                }
+            }
+        }
+        if let Some(blocks) = obj.get("blocks").and_then(Value::as_array) {
+            for block in blocks {
+                if let Some(nested) = block.get("fields") {
+                    if fields_mark_localized(nested) {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    false
+}
+
 fn check_localized_array(fields: &Value, under_localized: bool) -> Result<(), String> {
     let Some(arr) = fields.as_array() else {
         return Ok(());

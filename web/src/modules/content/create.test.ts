@@ -11,7 +11,7 @@ const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 import { useContentStore } from "./store";
 import { useChangesStore } from "@/modules/changes";
-import { startingFields, today } from "./create";
+import { localizeStartingFields, startingFields, today } from "./create";
 
 const blogFields: FieldDescriptor = { type: "object", required: true, properties: {
   title: { type: "string", required: true },
@@ -61,6 +61,18 @@ it("starts required references and images empty, and refuses an unsupported one"
 it("starts a required colour empty", () => {
   expect(startingFields({ type: "object", required: true, properties: { accent: { type: "color", required: true } } }, "T"))
     .toEqual({ fields: { accent: "" } });
+});
+
+it("wraps localized starting values as a map for the default language", () => {
+  const schema = {
+    type: "object" as const, required: true,
+    properties: {
+      title: { type: "string" as const, required: true, localized: true },
+      price: { type: "number" as const, required: true },
+    },
+  };
+  expect(localizeStartingFields(schema, { title: "Untitled", price: 0 }, "en"))
+    .toEqual({ title: { en: "Untitled" }, price: 0 });
 });
 
 let w: VueWrapper | null = null;

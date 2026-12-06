@@ -83,6 +83,12 @@ it("fields scheme keeps one draft and only changes the editing language", async 
   expect(store.entry?.locale).toBe("fr");
   expect(store.entry?.path).toBe("content/products/mug.md");
   expect(store.draftFields).toEqual({ title: { en: "Red mug", fr: "Mug rouge" }, price: 12 });
+  // After save the server returns the default locale; the editor keeps FR.
+  updateContentEntry.mockResolvedValueOnce({ ...fieldsEntry, locale: "en", hash: "h2" });
+  await store.saveDraft();
+  expect(updateContentEntry).toHaveBeenCalled();
+  expect(updateContentEntry.mock.calls.at(-1)![0]).not.toHaveProperty("locale");
+  expect(store.entry?.locale).toBe("fr");
 });
 
 it("saves, reloads and refreshes a translation in its own language", async () => {

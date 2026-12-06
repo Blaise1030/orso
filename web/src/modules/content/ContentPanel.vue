@@ -40,7 +40,7 @@ import { entryAssetPath } from "./markdown";
 import { mediaAssetPath } from "./media";
 import { useContentStore } from "./store";
 import { localeItems } from "./translations";
-import { EDITING_LOCALE } from "./editingLocale";
+import { DEFAULT_LOCALE, EDITING_LOCALE } from "./editingLocale";
 import { IMAGE_REGISTRY } from "./ImageDialog.vue";
 import { REFERENCE_ENTRIES } from "./references";
 import { canRemoveItem } from "./readonly";
@@ -238,15 +238,20 @@ const formKey = computed(() => {
 });
 /** Language the fields form is editing (`scheme: fields` unwraps localized maps to this). */
 const editingLocale = computed(() => store.entry?.locale ?? openEntryCollection.value?.i18n?.default ?? "en");
+const defaultLocale = computed(() => openEntryCollection.value?.i18n?.default ?? "en");
 provide(EDITING_LOCALE, editingLocale);
+provide(DEFAULT_LOCALE, defaultLocale);
 /** The URL slug is the entry's file name; saving a new one renames the document. */
 const slugDraft = ref("");
 const slugDirty = computed(() => !!store.entry && slugDraft.value.trim() !== store.entry.id);
 /** A collection that declares its own `slug` field uses that as the address, so do not show two. */
 const schemaHasSlug = computed(() => !!store.descriptor?.properties?.slug);
 const nameVisibility = computed(() => filenameSpec(openEntryCollection.value?.filename)?.field ?? "always");
-/** A translation (not the default language) is open: rename and delete act on the default's file. */
-const translationOpen = computed(() => !!currentLocale.value && !currentLocale.value.isDefault);
+/** A files-scheme translation file is open: rename and delete act on the default's file. Field-scheme languages share one file. */
+const translationOpen = computed(() => {
+  if (openEntryCollection.value?.i18n?.scheme === "fields") return false;
+  return !!currentLocale.value && !currentLocale.value.isDefault;
+});
 const canRenameEntry = computed(() => {
   if (!store.entry || !removable(store.entry.collection) || schemaHasSlug.value) return false;
   if (translationOpen.value) return false;
