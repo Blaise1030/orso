@@ -216,7 +216,7 @@ async fn catalog_lists_only_default_files_and_reports_locales() {
     let pages = &v["collections"][0];
     assert_eq!(
         pages["i18n"],
-        json!({"default": "en", "locales": ["en", "fr", "de"]})
+        json!({"default": "en", "locales": ["en", "fr", "de"], "scheme": "files"})
     );
 
     let (s, v) = call(
@@ -528,7 +528,7 @@ async fn a_collection_uses_its_own_languages_over_the_root() {
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(
         v["collections"][0]["i18n"],
-        json!({"default": "es", "locales": ["es", "fr", "it"]})
+        json!({"default": "es", "locales": ["es", "fr", "it"], "scheme": "files"})
     );
     assert_eq!(entry_ids(&e).await, ["about"]);
     let (s, about) = read(&e, "about", None).await;
