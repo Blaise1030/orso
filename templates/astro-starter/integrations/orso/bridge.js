@@ -346,6 +346,31 @@
     return Number.isFinite(n) && n >= 0 ? Math.round(n) : 0;
   };
 
+  const fraction = (v) => {
+    const n = +v;
+    return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0;
+  };
+
+  /**
+   * Where a comment pin sits now, in page px: at its fraction of the box its selector finds, or,
+   * when nothing is found, at the point it was left (never moved, never removed). Pins without a
+   * selector stay where they were left and are not Detached.
+   */
+  function anchor(p) {
+    if (!p.selector) return { x: p.x, y: p.y, detached: false };
+    let el = null;
+    try {
+      el = document.querySelector(p.selector);
+    } catch {
+      // A selector the page rejects finds nothing.
+    }
+    if (!el) return { x: p.x, y: p.y, detached: true };
+    const r = el.getBoundingClientRect();
+    const sx = typeof scrollX === "number" ? scrollX : 0;
+    const sy = typeof scrollY === "number" ? scrollY : 0;
+    return { x: Math.round(r.left + sx + r.width * p.fx), y: Math.round(r.top + sy + r.height * p.fy), detached: false };
+  }
+
   function setPins(list, scale) {
     zoom = +scale > 0 && +scale <= 8 ? +scale : 1;
     pins = (Array.isArray(list) ? list : []).slice(0, MAX_PINS).map((p) => ({
@@ -361,6 +386,11 @@
       kind: p && p.kind === "comment" ? "comment" : "area",
       // The pin whose menu is open in the app (comment pins only).
       selected: !!(p && p.kind === "comment" && p.selected === true),
+      // A comment pin follows the element it was left on: the selector, and where in that
+      // element's box it sits (fractions of its width and height).
+      selector: p && p.kind === "comment" && typeof p.selector === "string" ? p.selector : "",
+      fx: fraction(p && p.fx),
+      fy: fraction(p && p.fy),
     }));
     drawPins();
   }
@@ -380,27 +410,35 @@
     );
     for (const p of shown) {
       const comment = p.kind === "comment";
+      const at = comment ? anchor(p) : { x: p.x, y: p.y, detached: false };
       const box = document.createElement("div");
       box.setAttribute(
         "style",
         comment
-          ? `position:absolute;left:${p.x}px;top:${p.y}px;width:0;height:0;`
+          ? `position:absolute;left:${at.x}px;top:${at.y}px;width:0;height:0;`
           : `position:absolute;left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;box-sizing:border-box;` +
               "border:2px solid rgba(245,158,11,.95);background:rgba(245,158,11,.10);border-radius:4px;",
       );
       const dot = document.createElement("button");
       dot.setAttribute("type", "button");
-      dot.setAttribute("title", p.title);
-      dot.setAttribute("aria-label", `Comment ${p.n}${p.title ? `: ${p.title}` : ""}`);
+      const note = at.detached ? "Element not found" : p.title;
+      dot.setAttribute("title", note);
+      dot.setAttribute("aria-label", `Comment ${p.n}${note ? `: ${note}` : ""}`);
       dot.setAttribute(
         "style",
         "position:absolute;left:-13px;top:-13px;min-width:26px;height:26px;padding:0 6px;box-sizing:border-box;" +
-          `border:2px solid #fff;border-radius:13px 13px 13px 3px;background:${comment ? "#10b981" : "#f59e0b"};color:#1c1917;` +
+          `border:2px solid #fff;border-radius:13px 13px 13px 3px;background:${comment ? (at.detached ? "#e7e5e4" : "#10b981") : "#f59e0b"};color:#1c1917;` +
           "font:700 12px/22px ui-sans-serif,system-ui,sans-serif;text-align:center;cursor:pointer;" +
           "pointer-events:auto;" +
           (p.selected ? "box-shadow:0 0 0 3px rgba(16,185,129,.55),0 1px 4px rgba(0,0,0,.3);" : "box-shadow:0 1px 4px rgba(0,0,0,.3);"),
       );
       if (p.selected) dot.setAttribute("data-selected", "true");
+      if (at.detached) {
+        // The element is gone from this page: a grey, dashed marker at the point it was left.
+        dot.setAttribute("data-detached", "true");
+        dot.style.border = "2px dashed #78716c";
+        dot.style.opacity = "0.9";
+      }
       if (comment) {
         // The board may be zoomed out far: keep the marker one size on screen, around its point.
         dot.style.transform = `scale(${Math.round((1 / zoom) * 100) / 100})`;
