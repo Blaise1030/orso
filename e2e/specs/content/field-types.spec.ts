@@ -252,3 +252,74 @@ Body
     await expect(page.getByTestId("field-css").locator(".cm-line")).toHaveText(["a { color: red; }", "b { margin: 0; }"]);
   });
 });
+
+test.describe("union and color", () => {
+  const ENTRY = "content/posts/launch.md";
+
+  /** A union with two variants (Pages CMS `blocks` shape) and a colour field. */
+  const ORSO_YML = `content:
+  - name: posts
+    type: collection
+    path: content/posts
+    pattern: "*.md"
+    kind: markdown
+    fields:
+      - { name: title, type: string }
+      - name: hero
+        type: union
+        blocks:
+          - name: image
+            fields:
+              - { name: src, type: string }
+              - { name: alt, type: string }
+          - name: video
+            fields:
+              - { name: url, type: string }
+      - { name: accent, type: color }
+`;
+
+  const LAUNCH = `---
+title: Launch
+hero:
+  type: image
+  src: /cover.png
+  alt: Cover
+accent: "#000000"
+---
+Launch day.
+`;
+
+  test("author picks a union variant and edits its fields, and picks a colour", async ({ page, orso }) => {
+    await seed(orso, ORSO_YML, { [ENTRY]: LAUNCH });
+    await openEntry(page, orso, "posts", "launch");
+    await expect(page.getByTestId("field-title")).toHaveValue("Launch");
+
+    // The saved variant's fields are shown.
+    await expect(page.getByTestId("field-hero.src")).toHaveValue("/cover.png");
+
+    // Switching variant shows only the new variant's fields.
+    await page.getByTestId("field-hero").click();
+    await page.getByRole("option", { name: "video" }).click();
+    await expect(page.getByTestId("field-hero.src")).toHaveCount(0);
+    await page.getByTestId("field-hero.url").fill("https://example.com/launch.mp4");
+
+    // The colour picker writes `#rrggbb`.
+    await page.getByTestId("field-accent-picker").fill("#ff8800");
+    await expect(page.getByTestId("field-accent")).toHaveValue("#ff8800");
+
+    await saveAndExpect(page, 200);
+    // Read the file back through the daemon's parser: nothing of the old variant is left.
+    await expect
+      .poll(async () => {
+        const read = await api(orso.origin, orso.token, "GET", `/api/content/entry?project=${orso.projectId}&collection=posts&id=launch`);
+        return ((await read.json()) as { fields: Record<string, unknown> }).fields;
+      })
+      .toMatchObject({
+        hero: { type: "video", url: "https://example.com/launch.mp4" },
+        accent: "#ff8800",
+      });
+    const read = await api(orso.origin, orso.token, "GET", `/api/content/entry?project=${orso.projectId}&collection=posts&id=launch`);
+    const { fields } = (await read.json()) as { fields: Record<string, unknown> };
+    expect(fields.hero).toEqual({ type: "video", url: "https://example.com/launch.mp4" });
+  });
+});
