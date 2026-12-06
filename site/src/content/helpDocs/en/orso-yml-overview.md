@@ -26,7 +26,7 @@ orso checks the file as you type:
 - **Save** stays off until the problems are fixed.
 - If the file on disk has an error that stops your site, a banner says the dev server won't start until it is fixed. A bad `mergeMethod` or `prLabels` value doesn't stop the site: orso uses the default until you fix it.
 
-Keys orso doesn't know are kept when you save, and orso ignores them. The one exception is inside `commit` and `settings.commit`, where the form flags an unknown key as a problem.
+Keys orso doesn't know are kept when you save, and orso ignores them. The exception is a few small objects, such as `commit`, `settings.commit`, `operations`, `create`, the object forms of `filename` and `view.node`, and a field's `pattern`, `list` and `collapsible`: there the form flags an unknown key as a problem.
 
 ### Convert to orso.yml
 

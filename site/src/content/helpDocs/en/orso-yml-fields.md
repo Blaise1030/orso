@@ -219,7 +219,7 @@ fields:
 
 An image you upload or drop in: PNG, JPEG, WebP or GIF, up to 10 MiB each. orso asks for its alt text, then saves the image's path. If the same object has a field named like the image with `Alt` (`coverImage` and `coverAlt`, or `photo` and `photoAlt`), the alt text is saved there too. With a media library set up, **Choose existing** picks a file already uploaded.
 
-`options.media` names the media library to use, or `false` to hide **Choose existing**. See [Media](/help/orso-yml-media/).
+Uploads and **Choose existing** always use the first media library. `options.media: false` hides **Choose existing**. See [Media](/help/orso-yml-media/).
 
 ```yaml
 fields:
@@ -287,7 +287,7 @@ fields:
 
 ## Unknown types
 
-orso keeps a field whose `type` it doesn't know. The value stays in the file, and the form shows it read-only with "Read only: unknown field type", so the rest of the entry can still be edited. This lets you keep fields that another tool reads.
+orso keeps a field whose `type` it doesn't know. The value stays in the file, and the form shows it read-only with "Read only: unknown field type" followed by the type name, so the rest of the entry can still be edited. This lets you keep fields that another tool reads. In the form, orso gives such a field the type `unsupported`; you don't write that type yourself.
 
 ## Pages CMS spellings
 

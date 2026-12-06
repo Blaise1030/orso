@@ -7,7 +7,7 @@ order: 4
 
 `components` holds field definitions you want to reuse. Define a group of fields once, such as SEO fields, and use it in any collection, file, object or block. It works the same way as in Pages CMS.
 
-## Define a component
+## Define a component in `components`
 
 `components` is a map. Each key is the component's name, and each value is a field definition, written the same way as a field in `fields` (see [Fields](/help/orso-yml-fields/)). Most components are an `object` with nested `fields`. A component doesn't need a `name` of its own: the field that uses it gives the name.
 

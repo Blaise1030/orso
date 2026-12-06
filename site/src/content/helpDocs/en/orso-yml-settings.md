@@ -48,7 +48,7 @@ A placeholder orso doesn't know becomes empty. If a template comes out empty, or
 
 When `allowCustomMessage` is `true`, the message you type wins over the template. Leave the box empty to use the template.
 
-A collection or single file in `content` can set its own `commit` with the same keys. Its templates and `allowCustomMessage` replace the top-level ones for that collection only.
+A collection or single file in `content` can set its own `commit` with the same keys. Each key it sets overrides the top-level one for that collection only. Keys it leaves out fall back to the top-level `commit`.
 
 ```yaml
 content:
@@ -59,7 +59,7 @@ content:
         create: "New post: {filename}"
 ```
 
-### `settings`
+## `settings`
 
 `settings` is the Pages CMS spelling. orso reads two keys from it:
 

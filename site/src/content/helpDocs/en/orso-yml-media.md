@@ -9,7 +9,7 @@ order: 5
 
 Without `media`, orso saves an image next to its entry, in `src/assets/<collection>/<entry>/`, and links it with a path relative to the entry.
 
-## Three ways to write it
+## Three ways to write `media`
 
 | Form | Example | What it means |
 | ---- | ------- | ------------- |
@@ -28,7 +28,7 @@ media:
 | Key | Type | Default | What it does |
 | --- | ---- | ------- | ------------ |
 | `name` | string | `default` (required in a list) | The library's id, used by a field's `options.media`. In a list, each name must be unique and use only letters, numbers, dashes and underscores. |
-| `label` | string | none | A display name. orso keeps it, but the sidebar entry is always called **Media** for now. |
+| `label` | string | none | A display name. orso keeps it, but the sidebar entry is always called **Media**. |
 | `input` | string | required | The folder files are saved in. |
 | `output` | string | required | The path or full URL your site serves that folder at. |
 | `categories` | list | `[image]` | The kinds of file the library takes (see below). |
@@ -69,7 +69,7 @@ An unknown category is an error. A leading dot in `extensions` is ignored, so `.
 | `random` | A random name. The extension is kept. |
 
 - If the folder already has a file with that name, orso adds `-2`, `-3` and so on. It never replaces a file. Names are compared without regard to case.
-- Each file can be up to 10 MiB. You can upload up to 20 files at once.
+- Each file can be up to 10 MiB.
 - Images are checked from their content. Only PNG, JPEG, WebP and GIF images can be uploaded, even when the library allows other image extensions. An image's extension follows what the file really is, so a WebP named `photo.gif` is saved as `photo.webp`.
 
 ## Several libraries

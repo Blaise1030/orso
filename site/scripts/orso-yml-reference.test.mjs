@@ -19,14 +19,21 @@ test("the orso.yml reference category has a page in the help centre", () => {
 });
 
 test("every top-level orso.yml key is documented in the reference", () => {
+  // Each key needs its own section (a heading naming it), not just a row in the overview table.
   const keys = Object.keys(schema.properties).filter((k) => k !== "$schema");
-  for (const key of keys) assert.match(all, new RegExp("`" + key + "`"), `no reference article mentions \`${key}\``);
+  for (const key of keys) {
+    assert.match(all, new RegExp("^#{1,4} .*`" + key + "`", "m"), `no reference heading for \`${key}\``);
+  }
 });
 
 test("every known field type is documented in the Fields article", () => {
   const fields = reference.find(({ file }) => file === "orso-yml-fields.md");
   assert.ok(fields, "orso-yml-fields.md is missing");
-  const types = ["string", "text", "rich-text", "number", "boolean", "date", "literal", "enum", "select", "array",
-    "object", "union", "reference", "image", "block", "code", "color", "file", "uuid"];
+  // The daemon's own list, so a new field type fails this test until it is documented.
+  const catalog = readFileSync(join(root, "../src/content/catalog.rs"), "utf8");
+  const list = catalog.match(/const KNOWN_FIELD_TYPES: &\[&str\] = &\[([\s\S]*?)\];/);
+  assert.ok(list, "KNOWN_FIELD_TYPES not found in src/content/catalog.rs");
+  const types = [...list[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(types.length >= 19, `only ${types.length} known types parsed`);
   for (const type of types) assert.match(fields.text, new RegExp("`" + type + "`"), `Fields article skips \`${type}\``);
 });

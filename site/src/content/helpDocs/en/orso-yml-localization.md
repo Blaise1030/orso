@@ -7,7 +7,7 @@ order: 6
 
 The `i18n` key tells orso which languages your content is written in. Set the languages once at the top level of `orso.yml`, then turn translation on for each collection that needs it. This page lists the keys. For the steps in the editor, see [Translate content into other languages](/help/translate-content/).
 
-## Declare your languages
+## Declare your languages in `i18n`
 
 ```yaml
 i18n:

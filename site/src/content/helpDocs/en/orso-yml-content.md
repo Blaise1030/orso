@@ -26,7 +26,7 @@ content:
       - { name: title, type: string }
 ```
 
-## Collections, files and groups
+## `content`: collections, files and groups
 
 | `type`       | What it is |
 | ------------ | ---------- |
@@ -94,7 +94,7 @@ When you leave out `kind`, orso works it out from the extension in `pattern`, or
 
 `pattern` must fit the `kind`:
 
-- `markdown` and `mdx` take `*.md` and `*.mdx` only.
+- `markdown` takes `*.md` only, and `mdx` takes `*.mdx` only. Neither takes a single file name.
 - `json`, `yaml`, `toml` and `datagrid` take their glob, or one file name such as `team.json`.
 - `code` and `raw` take `*.` and any extension, or one file name.
 - `**/` in front, such as `**/*.md`, works only with `subfolders` on.
