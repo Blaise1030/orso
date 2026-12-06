@@ -90,7 +90,7 @@ export const usePinMenuStore = defineStore("previewPinMenu", () => {
   /** Delete the selected pin. Its chat stays in history. */
   async function deletePin() {
     const current = selected.value;
-    if (!current || deleting.value) return;
+    if (!current || deleting.value || resolving.value) return;
     deleting.value = true;
     error.value = null;
     try {

@@ -225,6 +225,30 @@ describe("F4.1: Resolve", () => {
   });
 });
 
+describe("a resolve in flight", () => {
+  it("is not raced by a Delete pin on the same pin, and Esc does not close the menu under it", async () => {
+    const { menu, comments, requests } = setup({ chats: ["chat-1"] });
+    comments.pins = { "site-1": [stored(1)] as never };
+    await menu.openPin("site-1", 1, { cx: 1, cy: 1 });
+    let finish!: (r: Response) => void;
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
+      requests.push(`${init?.method} ${new URL(url).pathname}`);
+      return new Promise<Response>((resolve) => (finish = resolve));
+    }));
+    requests.length = 0;
+
+    const resolving = menu.resolvePin();
+    await menu.deletePin();
+    menu.close();
+
+    expect(requests).toEqual(["PATCH /api/projects/site-1/pins/1"]);
+    expect(menu.selected).not.toBeNull();
+    finish(new Response(JSON.stringify(stored(1, { resolved: true })), { status: 200 }));
+    await resolving;
+    expect(comments.pins["site-1"]![0]!.resolved).toBe(true);
+  });
+});
+
 describe("F4.2: Show resolved and Reopen", () => {
   it("Show resolved starts off, and turning it on or off changes nothing the next app start can read", () => {
     const { menu } = setup();

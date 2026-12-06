@@ -5,8 +5,9 @@ const samePage = (a: string, b: string) => (a.replace(/\/+$/, "") || "/") === (b
 
 /**
  * The pins to send one frame: those left on that device and that page path, still open, and the
- * resolved ones too only while "Show resolved" is on. The bridge draws at most 200, so a frame is
- * never sent pins of another page, nor resolved ones that could push open pins out. `path` is the
+ * resolved ones too only while "Show resolved" is on. The bridge draws at most 200, so with the
+ * toggle off a frame is never sent pins of another page, nor resolved ones that could push open
+ * pins out (with it on, open and resolved pins share the 200). `path` is the
  * page the frame reported; before it has, the device's pins are all sent and the bridge keeps to
  * the page it is on.
  */
