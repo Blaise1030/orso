@@ -587,9 +587,10 @@ fn block_variants(
 }
 
 /// `type: union`: one object the author shapes by picking a variant. Variants are the
-/// `blocks` (as on a block field) or, failing that, the object fields under `fields`, each
-/// named for its variant. The chosen variant's name is stored under `discriminator`
-/// (`type` unless the field names another key).
+/// `blocks` (as on a block field) or, when there are none, the object fields under `fields`,
+/// each named for its variant. The chosen variant's name is stored under `discriminator`
+/// (`type` unless the field names another key). A union whose variants can't be used is shown
+/// read-only with the reason, like an unknown type, so the collection still loads.
 fn union_descriptor(
     obj: &Map<String, Value>,
     components: &Map<String, Value>,
@@ -601,48 +602,17 @@ fn union_descriptor(
         .and_then(Value::as_str)
         .filter(|s| !s.is_empty())
         .unwrap_or("type");
-    let variants = match (obj.get("blocks"), obj.get("fields")) {
-        (Some(Value::Array(blocks)), _) => {
-            block_variants(blocks, discriminator, components, stack)?
+    let field_name = obj.get("name").and_then(Value::as_str).unwrap_or("union");
+    let variants = match union_variants(obj, discriminator, components, stack)? {
+        Ok(variants) => variants,
+        Err(reason) => {
+            return Ok(json!({
+                "type": "unsupported",
+                "required": false,
+                "reason": format!("union field {field_name:?}: {reason}")
+            }));
         }
-        (_, Some(Value::Array(fields))) => {
-            let mut variants = Vec::new();
-            for field in fields {
-                let Some(field) = field.as_object() else {
-                    return Err("union variants must be objects".into());
-                };
-                let name = field
-                    .get("name")
-                    .and_then(Value::as_str)
-                    .filter(|s| !s.is_empty())
-                    .ok_or_else(|| "each union variant needs a name".to_string())?;
-                let mut variant = field_authoring_to_descriptor_inner(field, components, stack)?;
-                let Some(props) = variant.get_mut("properties").and_then(Value::as_object_mut)
-                else {
-                    return Err(format!(
-                        "union variant {name:?} must be an object with fields"
-                    ));
-                };
-                props.insert(
-                    discriminator.into(),
-                    json!({ "type": "literal", "required": true, "values": [name] }),
-                );
-                variant["type"] = json!("object");
-                variant["required"] = json!(true);
-                variants.push(variant);
-            }
-            variants
-        }
-        _ => Vec::new(),
     };
-    // Keep the collection editable; the entry form shows this field read-only.
-    if variants.is_empty() {
-        return Ok(json!({
-            "type": "unsupported",
-            "required": false,
-            "reason": "union field needs variants in blocks or fields"
-        }));
-    }
     let mut desc = Map::new();
     desc.insert("type".into(), Value::String("union".into()));
     desc.insert("required".into(), Value::Bool(required));
@@ -653,6 +623,100 @@ fn union_descriptor(
     );
     desc.insert("variants".into(), Value::Array(variants));
     Ok(Value::Object(desc))
+}
+
+/// The union's variants, or why they can't be used (the inner error). The outer error is a
+/// problem inside a variant's own fields, reported as for any nested field.
+fn union_variants(
+    obj: &Map<String, Value>,
+    discriminator: &str,
+    components: &Map<String, Value>,
+    stack: &mut Vec<String>,
+) -> Result<Result<Vec<Value>, String>, String> {
+    let blocks = obj
+        .get("blocks")
+        .and_then(Value::as_array)
+        .filter(|b| !b.is_empty());
+    let fields = obj
+        .get("fields")
+        .and_then(Value::as_array)
+        .filter(|f| !f.is_empty());
+    let mut variants = Vec::new();
+    let mut names: Vec<String> = Vec::new();
+    if let Some(blocks) = blocks {
+        for block in blocks {
+            let Some(name) = variant_name(block) else {
+                return Ok(Err("each variant needs a name".into()));
+            };
+            names.push(name.to_string());
+        }
+        variants = block_variants(blocks, discriminator, components, stack)?;
+    } else if let Some(fields) = fields {
+        for field in fields {
+            let Some(name) = variant_name(field) else {
+                return Ok(Err("each variant needs a name".into()));
+            };
+            // Hidden like any field: not offered in the form.
+            if field.get("hidden").and_then(Value::as_bool) == Some(true) {
+                continue;
+            }
+            let field = field
+                .as_object()
+                .expect("variant_name checked it is an object");
+            let mut variant = field_authoring_to_descriptor_inner(field, components, stack)?;
+            if variant["type"] != "object" {
+                return Ok(Err(format!("variant {name:?} must be an object field")));
+            }
+            if !variant["properties"].is_object() {
+                variant["properties"] = json!({});
+            }
+            if variant["properties"].get(discriminator).is_some() {
+                return Ok(Err(format!(
+                    "variant {name:?} has a field named {discriminator:?}, which the discriminator uses; set discriminator to another key"
+                )));
+            }
+            variant["properties"][discriminator] =
+                json!({ "type": "literal", "required": true, "values": [name] });
+            variant["required"] = json!(true);
+            names.push(name.to_string());
+            variants.push(variant);
+        }
+    }
+    if variants.is_empty() {
+        return Ok(Err("needs variants in blocks or fields".into()));
+    }
+    for (i, name) in names.iter().enumerate() {
+        if names[..i].contains(name) {
+            return Ok(Err(format!("two variants are named {name:?}")));
+        }
+    }
+    // A block's own field named like the discriminator would be replaced by the literal.
+    if let Some(blocks) = blocks {
+        for (block, name) in blocks.iter().zip(&names) {
+            let clashes = block
+                .get("fields")
+                .and_then(Value::as_array)
+                .is_some_and(|f| {
+                    f.iter()
+                        .any(|f| f.get("name").and_then(Value::as_str) == Some(discriminator))
+                });
+            if clashes {
+                return Ok(Err(format!(
+                    "variant {name:?} has a field named {discriminator:?}, which the discriminator uses; set discriminator to another key"
+                )));
+            }
+        }
+    }
+    Ok(Ok(variants))
+}
+
+/// A variant's `name`, when it is an object with a non-empty one.
+fn variant_name(variant: &Value) -> Option<&str> {
+    variant
+        .as_object()?
+        .get("name")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
 }
 
 fn collection_from_config(
@@ -1545,6 +1609,10 @@ mod field_descriptor_tests {
         );
         assert!(union["variants"][1]["properties"].get("src").is_none());
         assert!(union.get("properties").is_none());
+        let labelled = field(json!([{ "name": "hero", "type": "union", "fields": [
+            { "name": "video", "label": "Video clip", "type": "object", "fields": [] }
+        ] }]));
+        assert_eq!(labelled["variants"][0]["label"], "Video clip");
     }
 
     #[test]
@@ -1571,19 +1639,106 @@ mod field_descriptor_tests {
 
     #[test]
     fn listed_union_is_a_list_of_the_union() {
-        let listed = field(json!([{ "name": "media", "type": "union", "list": true,
-            "blocks": [{ "name": "video", "fields": [{ "name": "url", "type": "string" }] }] }]));
+        let listed = field(
+            json!([{ "name": "media", "type": "union", "list": { "min": 1, "max": 4 },
+            "blocks": [{ "name": "video", "fields": [{ "name": "url", "type": "string" }] }] }]),
+        );
         assert_eq!(listed["type"], "array");
+        assert_eq!(listed["minItems"], 1);
+        assert_eq!(listed["maxItems"], 4);
         assert_eq!(listed["items"]["type"], "union");
         assert_eq!(variant_names(&listed["items"]), vec![json!("video")]);
     }
 
     #[test]
     fn union_without_variants_is_shown_read_only() {
-        let union = field(json!([{ "name": "hero", "type": "union" }]));
-        assert_eq!(union["type"], "unsupported");
+        for hero in [
+            json!({ "name": "hero", "type": "union" }),
+            json!({ "name": "hero", "type": "union", "blocks": [] }),
+            json!({ "name": "hero", "type": "union", "fields": [] }),
+        ] {
+            let union = field(json!([hero]));
+            assert_eq!(union["type"], "unsupported", "{hero}");
+            assert_eq!(union["required"], false);
+            assert!(union["reason"].as_str().unwrap().contains("variants"));
+        }
+    }
+
+    /// A union `orso.yml` gets wrong is shown read-only with the reason; the collection (and
+    /// every other one) still loads.
+    fn read_only_reason(hero: Value) -> String {
+        let desc = fields_to_descriptor(&json!([hero]), &Map::new())
+            .expect("a bad union must not stop the collection loading");
+        let union = &desc["properties"]["hero"];
+        assert_eq!(union["type"], "unsupported", "{union}");
         assert_eq!(union["required"], false);
-        assert!(union["reason"].as_str().unwrap().contains("variants"));
+        union["reason"].as_str().unwrap().to_string()
+    }
+
+    #[test]
+    fn union_with_a_variant_that_is_not_an_object_is_shown_read_only() {
+        let reason = read_only_reason(json!({ "name": "hero", "type": "union", "fields": [
+            { "name": "video", "type": "object", "fields": [{ "name": "url", "type": "string" }] },
+            { "name": "caption", "type": "string" }
+        ] }));
+        assert!(reason.contains("\"caption\""), "{reason}");
+        let reason = read_only_reason(
+            json!({ "name": "hero", "type": "union", "fields": [{ "type": "object" }] }),
+        );
+        assert!(reason.contains("name"), "{reason}");
+        let reason =
+            read_only_reason(json!({ "name": "hero", "type": "union", "fields": ["video"] }));
+        assert!(reason.contains("hero"), "{reason}");
+    }
+
+    #[test]
+    fn union_with_duplicate_variant_names_is_shown_read_only() {
+        let reason = read_only_reason(json!({ "name": "hero", "type": "union", "blocks": [
+            { "name": "video", "fields": [] },
+            { "name": "video", "fields": [{ "name": "url", "type": "string" }] }
+        ] }));
+        assert!(reason.contains("\"video\""), "{reason}");
+    }
+
+    #[test]
+    fn union_variant_field_named_like_the_discriminator_is_shown_read_only() {
+        let reason = read_only_reason(json!({ "name": "hero", "type": "union", "fields": [
+            { "name": "link", "type": "object", "fields": [
+                { "name": "type", "type": "select", "values": ["internal", "external"] }
+            ] }
+        ] }));
+        assert!(reason.contains("discriminator"), "{reason}");
+    }
+
+    #[test]
+    fn union_object_variant_without_fields_has_only_its_name() {
+        let union = field(json!([{ "name": "hero", "type": "union", "fields": [
+            { "name": "none", "type": "object" },
+            { "name": "video", "type": "object", "fields": [{ "name": "url", "type": "string" }] }
+        ] }]));
+        assert_eq!(variant_names(&union), vec![json!("none"), json!("video")]);
+        let none = union["variants"][0]["properties"].as_object().unwrap();
+        assert_eq!(none.keys().collect::<Vec<_>>(), vec!["type"]);
+    }
+
+    #[test]
+    fn union_prefers_blocks_and_falls_back_to_fields() {
+        let both = json!([{ "name": "hero", "type": "union",
+            "blocks": [{ "name": "image", "fields": [] }],
+            "fields": [{ "name": "video", "type": "object", "fields": [] }] }]);
+        assert_eq!(variant_names(&field(both)), vec![json!("image")]);
+        let empty_blocks = json!([{ "name": "hero", "type": "union", "blocks": [],
+            "fields": [{ "name": "video", "type": "object", "fields": [] }] }]);
+        assert_eq!(variant_names(&field(empty_blocks)), vec![json!("video")]);
+    }
+
+    #[test]
+    fn union_skips_hidden_variants() {
+        let union = field(json!([{ "name": "hero", "type": "union", "fields": [
+            { "name": "legacy", "type": "object", "hidden": true, "fields": [] },
+            { "name": "video", "type": "object", "fields": [] }
+        ] }]));
+        assert_eq!(variant_names(&union), vec![json!("video")]);
     }
 
     #[test]

@@ -369,7 +369,7 @@ const placeholder = computed(() => (phrase.value ? `Enter ${phrase.value}` : "En
         <USelect :id="id" :data-testid="id" class="w-full" :disabled="variantLocked" :items="variantItems" :placeholder="`Choose ${descriptor.discriminator}`" :model-value="choice(objectValue[descriptor.discriminator!])" @update:model-value="chooseVariant" />
         <template v-if="variant">
           <template v-for="(child, name) in variant.properties" :key="name">
-            <FrontmatterForm v-if="name !== descriptor.discriminator" :descriptor="child" :label="String(name)" :model-value="objectValue[name]" :path="[...path, name]" :errors="errors" :readonly="locked" class="mt-3" @update:model-value="setChild(String(name), $event)" @image="setImage(String(name), $event, variant.properties)" />
+            <FrontmatterForm v-if="name !== descriptor.discriminator" :descriptor="child" :label="String(name)" :model-value="objectValue[name]" :path="[...path, name]" :errors="errors" :readonly="locked || variant.readonly === true" class="mt-3" @update:model-value="setChild(String(name), $event)" @image="setImage(String(name), $event, variant.properties)" />
           </template>
         </template>
       </fieldset>
