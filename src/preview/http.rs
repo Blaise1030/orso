@@ -3,13 +3,21 @@
 //!
 //! `GET /api/projects/{id}/preview` — where to frame the project's preview:
 //! `{ port, token }` of its own origin (see [`crate::preview`]).
+//!
+//! `GET`/`POST /api/projects/{id}/pins` — the canvas comment pins (see [`crate::preview::pins`]).
 
+use std::path::PathBuf;
+
+use axum::body::Bytes;
 use axum::extract::{Path, State};
+use axum::http::StatusCode;
 use axum::Json;
+use serde_json::{json, Value};
 
 use crate::error::ApiError;
+use crate::preview::pins::{self, NewPin, Pin};
 use crate::preview::PreviewAccess;
-use crate::projects::ProjectInfo;
+use crate::projects::{ProjectInfo, STATE_DIR};
 use crate::state::AppState;
 
 pub async fn restart(
@@ -35,4 +43,77 @@ pub async fn preview(
     Path(id): Path<String>,
 ) -> Result<Json<PreviewAccess>, ApiError> {
     Ok(Json(state.preview_origins.ensure(&id).await?))
+}
+
+/// `GET /api/projects/{id}/pins` → `{ pins: [Pin] }`, in the order they were made.
+pub async fn list_pins(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, ApiError> {
+    crate::http::project_dir(&state, &id).await?;
+    let pins = pins::list(&pins_dir(&state), &id);
+    Ok(Json(json!({ "pins": pins })))
+}
+
+/// `POST /api/projects/{id}/pins` → the saved pin (201), numbered with the project's next number.
+pub async fn create_pin(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    body: Bytes,
+) -> Result<(StatusCode, Json<Pin>), ApiError> {
+    crate::http::project_dir(&state, &id).await?;
+    let new: NewPin = serde_json::from_slice(&body)
+        .map_err(|e| ApiError::badreq(format!("expected a pin as JSON: {e}")))?;
+    let new = validate(new)?;
+    let dir = pins_dir(&state);
+    let pin = tokio::task::spawn_blocking(move || pins::create(&dir, &id, new))
+        .await
+        .map_err(|e| ApiError::io(format!("saving the pin failed: {e}")))?
+        .map_err(|e| ApiError::io(format!("saving the pin failed: {e}")))?;
+    Ok((StatusCode::CREATED, Json(pin)))
+}
+
+fn pins_dir(state: &AppState) -> PathBuf {
+    state.config.projects_dir.join(STATE_DIR)
+}
+
+const DEVICES: [&str; 3] = ["desktop", "tablet", "mobile"];
+const TEXT_MAX: usize = 4096;
+
+fn is_token(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 64
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+/// Reject a pin the canvas could not have made, and trim what's left.
+fn validate(mut pin: NewPin) -> Result<NewPin, ApiError> {
+    pin.note = pin.note.trim().to_string();
+    if pin.note.is_empty() {
+        return Err(ApiError::badreq("a pin needs a note"));
+    }
+    if pin.note.len() > TEXT_MAX || pin.selector.len() > TEXT_MAX || pin.path.len() > TEXT_MAX {
+        return Err(ApiError::badreq("pin text is too long"));
+    }
+    if !pin.path.starts_with('/') {
+        return Err(ApiError::badreq("path must start with /"));
+    }
+    if pin.selector.trim().is_empty() {
+        return Err(ApiError::badreq("a pin needs a selector"));
+    }
+    if !DEVICES.contains(&pin.device.as_str()) {
+        return Err(ApiError::badreq(format!("unknown device: {}", pin.device)));
+    }
+    if !is_token(&pin.session_id) {
+        return Err(ApiError::badreq("invalid sessionId"));
+    }
+    let finite = [pin.fx, pin.fy, pin.x, pin.y].iter().all(|n| n.is_finite());
+    if !finite {
+        return Err(ApiError::badreq("fx, fy, x and y must be numbers"));
+    }
+    pin.fx = pin.fx.clamp(0.0, 1.0);
+    pin.fy = pin.fy.clamp(0.0, 1.0);
+    Ok(pin)
 }
