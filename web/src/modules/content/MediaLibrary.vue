@@ -9,7 +9,7 @@ import UModal from "@nuxt/ui/components/Modal.vue";
 import { useDaemon } from "@/core/daemon";
 import type { MediaFile } from "@/core/types";
 import { useChangesStore } from "@/modules/changes";
-import { useMediaLibraryStore } from "./mediaLibrary";
+import { useMediaLibraryStore } from "./mediaStore";
 
 /**
  * The project's media library: its files with thumbnails, folder by folder. `manage` (the Media

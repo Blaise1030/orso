@@ -1151,6 +1151,7 @@ async fn media_list_needs_a_configured_library() {
     uploads_library(&e);
     let (s, v) = list_media(&e, "docs", "").await;
     assert_eq!(s, StatusCode::NOT_FOUND, "{v}");
+    assert_eq!(v["error"]["reason"], "no_media_library");
     // An empty or not-yet-created folder lists nothing.
     std::fs::remove_dir(e.dir.join("public/uploads")).unwrap();
     let (s, v) = list_media(&e, "default", "").await;
@@ -1194,6 +1195,10 @@ async fn media_upload_commits_files_under_their_own_names_on_the_change() {
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(v["files"][0]["path"], "sub/x.png");
     assert!(library.join("sub/x.png").exists());
+    assert_eq!(
+        git_cli(&e.dir, &["show", "--format=", "--name-only", "HEAD"]),
+        "public/uploads/sub/x.png"
+    );
 }
 
 #[tokio::test]
@@ -1215,6 +1220,32 @@ async fn media_upload_refuses_non_images_traversal_and_no_change() {
 }
 
 #[tokio::test]
+async fn media_upload_keeps_only_the_file_name_of_what_the_browser_sends() {
+    let e = env().await;
+    let library = uploads_library(&e);
+    let (s, v) = upload_media(
+        &e,
+        &branch(&e),
+        None,
+        &[
+            ("../../src/evil.png", PNG),
+            ("/etc/abs.png", PNG),
+            (".hidden.png", PNG),
+        ],
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(names(&v, "files"), ["evil.png", "abs.png", "hidden.png"]);
+    let mut listed: Vec<_> = std::fs::read_dir(&library)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    listed.sort();
+    assert_eq!(listed, ["abs.png", "evil.png", "hidden.png"]);
+    assert!(!e.dir.join("src/evil.png").exists());
+}
+
+#[tokio::test]
 async fn media_delete_removes_and_commits_a_library_file() {
     let e = env().await;
     let library = uploads_library(&e);
@@ -1233,8 +1264,16 @@ async fn media_delete_removes_and_commits_a_library_file() {
             "seed",
         ],
     );
+    let before = head(&e.dir);
+    let (s, v) = delete_media(&e, json!({"branch": "main", "path": "a.png"})).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["error"]["reason"], "branch_changed");
+    assert!(library.join("a.png").exists());
+    assert_eq!(head(&e.dir), before);
+
     let (s, v) = delete_media(&e, json!({"branch": branch(&e), "path": "a.png"})).await;
     assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v, json!({"path": "a.png"}));
     assert!(!library.join("a.png").exists());
     assert!(library.join("b.png").exists());
     assert_eq!(
@@ -1242,6 +1281,14 @@ async fn media_delete_removes_and_commits_a_library_file() {
         "D\tpublic/uploads/a.png"
     );
     assert_eq!(git_cli(&e.dir, &["status", "--porcelain", "public"]), "");
+}
+
+#[tokio::test]
+async fn media_delete_needs_a_configured_library() {
+    let e = env().await;
+    let (s, v) = delete_media(&e, json!({"branch": branch(&e), "path": "a.png"})).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "{v}");
+    assert_eq!(v["error"]["reason"], "no_media_library");
 }
 
 #[tokio::test]
@@ -1255,13 +1302,26 @@ async fn media_delete_refuses_anything_outside_the_library() {
     )
     .unwrap();
     let before = head(&e.dir);
-    for path in ["../../orso.yml", "/etc/hosts", "settings.png", "sub", ""] {
+    std::fs::write(library.join(".hidden.png"), PNG).unwrap();
+    std::fs::write(library.join("a.png"), PNG).unwrap();
+    for path in [
+        "../../orso.yml",
+        "/etc/hosts",
+        "settings.png",
+        "sub",
+        "",
+        ".hidden.png",
+        "sub/../a.png",
+    ] {
         let (s, v) = delete_media(&e, json!({"branch": branch(&e), "path": path})).await;
         assert_eq!(s, StatusCode::FORBIDDEN, "{path}: {v}");
         assert_eq!(v["error"]["reason"], "unsafe_path", "{path}: {v}");
     }
-    let (s, _) = delete_media(&e, json!({"branch": branch(&e), "path": "gone.png"})).await;
-    assert_eq!(s, StatusCode::NOT_FOUND);
+    let (s, v) = delete_media(&e, json!({"branch": branch(&e), "path": "gone.png"})).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "{v}");
+    assert_eq!(v["error"]["code"], "ENOENT");
+    assert!(library.join(".hidden.png").exists());
+    assert!(library.join("a.png").exists());
     assert!(e.dir.join(orso::settings::settings_file(&e.dir)).exists());
     assert!(library.join("settings.png").symlink_metadata().is_ok());
     assert_eq!(head(&e.dir), before);

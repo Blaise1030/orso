@@ -201,12 +201,19 @@ test("browse: the media library lists, deletes and reuses files", async ({ page,
   await expect(tile("b.png")).toBeVisible();
   await expectLoaded(tile("b.png").locator("img"));
 
+  // Upload adds a file to the library on the change, under its own name.
+  await library.getByTestId("media-upload-input").setInputFiles({ name: "c.png", mimeType: "image/png", buffer: TINY_PNG });
+  await expectLoaded(tile("c.png").locator("img"));
+  expect(execFileSync("git", ["show", `${branch}:public/uploads/c.png`], { cwd: projectDir }).equals(TINY_PNG)).toBe(true);
+
   // Delete asks first, then removes the file on the change.
   await tile("a.png").getByTestId("media-delete").click();
+  await expect(page.getByTestId("media-delete-confirm")).toBeVisible();
+  expect(fs.existsSync(path.join(projectDir, "public/uploads/a.png"))).toBe(true);
   await page.getByTestId("media-delete-confirm").click();
   await expect(tile("a.png")).toHaveCount(0);
   await expect(tile("b.png")).toBeVisible();
-  expect(git(projectDir, ["ls-tree", "--name-only", `${branch}:public/uploads`]).split("\n")).toEqual(["b.png"]);
+  expect(git(projectDir, ["ls-tree", "--name-only", `${branch}:public/uploads`]).split("\n")).toEqual(["b.png", "c.png"]);
   expect(git(projectDir, ["status", "--porcelain"])).toBe("");
 
   // An entry's image field reuses an existing file instead of uploading one.

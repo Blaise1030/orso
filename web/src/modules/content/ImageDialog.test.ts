@@ -143,6 +143,11 @@ describe("ImageDialog: choose an existing library file", () => {
     expect(insertButton().disabled).toBe(false);
     $('[data-testid="image-source-upload"]')!.click(); await flushPromises();
     expect(insertButton().disabled).toBe(true);
+    // Back on the library, the earlier pick is gone: nothing selected, nothing to insert.
+    $('[data-testid="image-source-library"]')!.click(); await flushPromises();
+    expect(tile("a.png")!.getAttribute("aria-pressed")).toBe("false");
+    await setAlt("A");
+    expect(insertButton().disabled).toBe(true);
   });
 
   it("offers no library without a configured one", async () => {
@@ -297,6 +302,7 @@ describe("pending images in the draft", () => {
     await save();
     const [body, images] = update().mock.calls[0]!;
     expect(body.fields).toEqual({ coverImage: "/uploads/b.png", coverAlt: "Team photo" });
+    expect(JSON.stringify(body)).not.toMatch(/orso-image:|blob:/);
     expect(images ?? []).toEqual([]);
   });
 

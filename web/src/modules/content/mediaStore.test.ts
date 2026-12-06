@@ -5,7 +5,7 @@ import { ApiError } from "@/core/api";
 import type { MediaFile, MediaListing } from "@/core/types";
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
-import { useMediaLibraryStore } from "./mediaLibrary";
+import { useMediaLibraryStore } from "./mediaStore";
 
 const file = (name: string, path = name): MediaFile => ({ name, path, url: `/uploads/${path}`, size: 8 });
 const listing = (files: MediaFile[], over: Partial<MediaListing> = {}): MediaListing => ({
@@ -37,6 +37,7 @@ it("opens a folder in place of the current one", async () => {
   await media.open("p");
   listMedia.mockResolvedValueOnce(listing([file("d.png", "sub/d.png")], { path: "sub" }));
   await media.open("p", "sub");
+  expect(listMedia).toHaveBeenLastCalledWith("p", "default", { path: "sub", page: 1, perPage: expect.any(Number) });
   expect(media.path).toBe("sub");
   expect(media.files.map(f => f.path)).toEqual(["sub/d.png"]);
 });
@@ -61,7 +62,9 @@ it("asks for a change before an upload or delete, without calling the daemon", a
   await media.open("p");
   await media.upload([new File(["x"], "x.png")], null);
   expect(media.error).toMatch(/start a change/i);
+  media.error = null;
   await media.remove(media.files[0]!, null);
+  expect(media.error).toMatch(/start a change/i);
   expect(uploadMedia).not.toHaveBeenCalled();
   expect(deleteMedia).not.toHaveBeenCalled();
   expect(media.files).toHaveLength(2);
