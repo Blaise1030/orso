@@ -6,6 +6,8 @@ import UIcon from "@nuxt/ui/components/Icon.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import type { Device } from "@/components/ui/browser-frame";
 import CommentComposer from "./CommentComposer.vue";
+import PinMenu from "./PinMenu.vue";
+import { pinsForFrame, type PinMenuView } from "./pinState";
 import type { CommentSpot, Composer } from "./comments";
 import type { KeyInput } from "./commentKeys";
 import { BRIDGE_TYPE, isBridgeMessage } from "./frameBridge";
@@ -41,6 +43,8 @@ const props = defineProps<{
   composer?: Composer | null;
   submitting?: boolean;
   commentError?: string | null;
+  /** The clicked pin's menu, if one is open: which pin, where it sits in its frame, and what to show. */
+  menu?: PinMenuView | null;
 }>();
 const emit = defineEmits<{
   open: [device: Device];
@@ -58,6 +62,10 @@ const emit = defineEmits<{
   submit: [];
   dismiss: [];
   discard: [];
+  /** A pin was clicked in a frame: its number and where its marker is in that frame. */
+  pin: [device: Device, number: number, at: { cx: number; cy: number }];
+  deletePin: [];
+  closePin: [];
 }>();
 
 const frames = layoutFrames();
@@ -100,6 +108,8 @@ function toggleHeight() {
 /** A frame loaded a page: back to the device height, then (full height) ask the page for its height. */
 function onFrameLoad(f: (typeof frames)[number], el: HTMLIFrameElement) {
   delete heights[f.device];
+  // A fresh page: its address is not known until the bridge reports it.
+  delete framePaths[f.device];
   // The panel says hello on `load` first, so the bridge knows who is asking.
   emit("load", el);
   if (props.origin && fullHeight.value) {
@@ -132,6 +142,14 @@ function onMessage(e: MessageEvent) {
   } else if (data.op === "pick" && data.point && props.commenting) {
     const { screenshot, ...element } = data.element;
     emit("spot", { device: frame.device, path: data.path ?? "/", element, point: data.point }, screenshot);
+  } else if (data.op === "path") {
+    // Where each frame is, so it is sent only the pins left on that page (and hides them elsewhere).
+    framePaths[frame.device] = new URL(data.url).pathname;
+    sendPins(frame.device);
+  } else if (data.op === "pin") {
+    const number = Number(data.id);
+    if (data.cx === undefined || data.cy === undefined || !(props.pins ?? []).some((p) => p.number === number && p.device === frame.device)) return;
+    emit("pin", frame.device, number, { cx: data.cx, cy: data.cy });
   } else if (data.op === "key") {
     emit("key", { key: data.key, editable: data.editable, ctrlKey: false, metaKey: false, altKey: false });
   }
@@ -150,11 +168,21 @@ watch(
   },
 );
 
-/** The pins left on `device`'s frame, as the bridge draws them. */
+/** The page each frame last reported; the bridge says so on load and on every navigation. */
+const framePaths: Partial<Record<Device, string>> = {};
+
+/** The pins left on `device`'s frame and the page it is showing, as the bridge draws them. */
 function sendPins(device: Device) {
-  const pins = (props.pins ?? [])
-    .filter((p) => p.device === device && !p.resolved)
-    .map((p) => ({ id: String(p.number), n: p.number, path: p.path, x: p.x, y: p.y, kind: "comment", title: p.note }));
+  const pins = pinsForFrame(props.pins ?? [], device, framePaths[device]).map((p) => ({
+    id: String(p.number),
+    n: p.number,
+    path: p.path,
+    x: p.x,
+    y: p.y,
+    kind: "comment",
+    title: p.note,
+    selected: props.menu?.number === p.number,
+  }));
   sentScale = view.scale;
   toFrame(iframes[device], "pins", { pins, scale: view.scale });
 }
@@ -166,7 +194,7 @@ function sendScaleSoon() {
   scaleTimer = setTimeout(() => frames.forEach((f) => sendPins(f.device)), 120);
 }
 watch(
-  () => props.pins,
+  () => [props.pins, props.menu?.number] as const,
   () => frames.forEach((f) => sendPins(f.device)),
   { deep: true },
 );
@@ -378,7 +406,7 @@ const frameStyle = computed(() => ({
         :data-device="f.device"
         :data-active="active === f.device ? '' : undefined"
         class="preview-board-frame absolute"
-        :class="{ 'z-10': composer && composer.device === f.device }"
+        :class="{ 'z-10': (composer && composer.device === f.device) || (menu && menu.device === f.device) }"
         :style="{ left: `${f.x}px`, top: `${f.y}px`, width: `${f.width}px`, height: `${frameHeight(f)}px` }"
         :data-testid="`board-frame-${f.device}`"
       >
@@ -418,6 +446,18 @@ const frameStyle = computed(() => ({
           @submit="emit('submit')"
           @dismiss="emit('dismiss')"
           @discard="emit('discard')"
+        />
+        <PinMenu
+          v-if="menu && menu.device === f.device"
+          :point="{ x: menu.cx, y: menu.cy }"
+          :note="menu.note"
+          :orphaned="menu.orphaned"
+          :error="menu.error"
+          :deleting="menu.deleting"
+          :frame="{ width: f.width, height: frameHeight(f) }"
+          :scale="inverseScale"
+          @delete="emit('deletePin')"
+          @close="emit('closePin')"
         />
         <!-- Idle frames are covered: the board keeps the wheel and drag, and one click activates. -->
         <button
