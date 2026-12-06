@@ -449,9 +449,11 @@ test("F2.1: a click the app took over the page (the frame was idle) opens the pi
     pins: [
       { id: "c-1", n: 1, path: "/pricing", x: 100, y: 100, kind: "comment", title: "" },
       { id: "c-2", n: 2, path: "/pricing", x: 400, y: 100, kind: "comment", title: "" },
+      { id: "r1-1", n: 3, path: "/pricing", x: 0, y: 0, w: 900, h: 500, title: "an area over both" },
     ],
   });
-  const [one, two] = page.layer().children.map((box) => box.children[0]);
+  const [one, two, area] = page.layer().children.map((box) => box.children[0]);
+  area.getBoundingClientRect = () => ({ left: 0, top: 0, width: 900, height: 500 });
   one.getBoundingClientRect = () => ({ left: 87, top: 87, width: 26, height: 26 });
   two.getBoundingClientRect = () => ({ left: 387, top: 87, width: 26, height: 26 });
 

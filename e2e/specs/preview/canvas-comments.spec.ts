@@ -161,10 +161,10 @@ test("a pin that can't be saved keeps the composer open with its text and the er
   expect(chatPosts).toEqual({ created: 1, messages: 1 });
 });
 
-/** Press C, click the Desktop heading, type `note` and submit; waits for the pin. */
-async function leaveComment(page: Page, note: string, pinText: string) {
+/** Press C, click `target` on the Desktop frame (the heading by default), type `note` and submit; waits for the pin. */
+async function leaveComment(page: Page, note: string, pinText: string, target = "#main h1") {
   await pressOnBoard(page, "c");
-  await frame(page, "desktop").locator("#main h1").click();
+  await frame(page, "desktop").locator(target).click();
   await page.getByTestId("comment-text").fill(note);
   await page.getByTestId("comment-submit").click();
   await expect(pinsIn(page, "desktop")).toHaveText([pinText], { timeout: 60_000 });
@@ -178,7 +178,8 @@ test("click a pin to reopen its chat; it follows its page, and Delete pin keeps 
   const id = templateProject.id;
   await openCanvas(page, orso, id);
   await expect(frame(page, "desktop").locator("#main h1")).toBeVisible({ timeout: 120_000 });
-  await leaveComment(page, "make this bigger", "1");
+  // On a link, so a click that reached the page would follow it.
+  await leaveComment(page, "make this bigger", "1", "#main a.button");
   const listed = async () => {
     const res = await api(orso.origin, orso.token, "GET", `/api/projects/${id}/pins`);
     return ((await res.json()) as { pins: { number: number; note: string; sessionId: string }[] }).pins;
@@ -204,8 +205,10 @@ test("click a pin to reopen its chat; it follows its page, and Delete pin keeps 
   await expect(page.getByTestId("pin-orphan")).toHaveCount(0);
   await expect(page.getByTestId("chat-panel")).toContainText("make this bigger", { timeout: 30_000 });
   await expect(pinsIn(page, "desktop").first()).toHaveAttribute("data-selected", "true");
-  // The frame did not navigate.
+  // The frame did not navigate: the pin sits on a link, and the page is still the same one.
   await expect(page.getByTestId("preview-address")).toHaveValue("/");
+  await expect(frame(page, "desktop").locator("#main h1")).toBeVisible();
+  await expect(pinsIn(page, "desktop")).toHaveText(["1"]);
 
   // F3.3: another page on the Desktop frame hides the pin; coming back shows it.
   await page.keyboard.press("Escape");
