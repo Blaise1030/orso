@@ -105,6 +105,9 @@ struct CreateBody {
     project: String,
     collection: String,
     slug: String,
+    /// The collection folder New entry was used from; omitted is the collection's root.
+    #[serde(default)]
+    folder: Option<String>,
     branch: String,
     fields: Map<String, Value>,
     #[serde(default)]
@@ -236,7 +239,11 @@ pub async fn create(
 ) -> Result<Json<mutation::SavedEntry>, ApiError> {
     let (b, images): (CreateBody, _) = save_request(
         req,
+<<<<<<< HEAD
         "project, collection, slug, branch, fields, body?, unset?, images?, message?",
+=======
+        "project, collection, slug, folder?, branch, fields, body?, unset?, images?",
+>>>>>>> 97a5303d (feat(content): read tree views and create entries inside a folder)
         |b: &mut CreateBody| std::mem::take(&mut b.images),
     )
     .await?;
@@ -244,7 +251,10 @@ pub async fn create(
         project: b.project,
         collection: b.collection,
         branch: b.branch,
-        target: SaveTarget::Create { slug: b.slug },
+        target: SaveTarget::Create {
+            slug: b.slug,
+            folder: b.folder,
+        },
         fields: b.fields,
         items: b.items,
         body: b.body,

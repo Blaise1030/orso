@@ -1065,3 +1065,100 @@ async fn readonly_is_compared_with_the_working_file_not_head() {
     let (s, v) = put_hello(&e, json!({ "title": "Updated", "date": "2026-03-03" })).await;
     assert_eq!(s, StatusCode::OK, "{v}");
 }
+
+/// A docs collection drawn as a folder tree, named by `filename`.
+async fn tree_env(filename: &str) -> Env {
+    let settings = json!({
+        "content": [{
+            "name": "posts",
+            "path": "src/content/posts",
+            "filename": filename,
+            "fields": [{ "name": "title", "type": "string", "required": true }],
+            "view": { "layout": "tree", "node": "index.md", "foldersFirst": true }
+        }]
+    });
+    let e = settings_env_with(&settings.to_string(), "---\ntitle: Hello\n---\nBody\n").await;
+    write_file(
+        &e.dir.join("src/content/posts/a/index.md"),
+        "---\ntitle: A\n---\n",
+    );
+    e
+}
+
+async fn create_in(e: &Env, folder: Option<&str>, title: &str) -> (StatusCode, Value) {
+    let branch = git_cli(&e.dir, &["branch", "--show-current"]);
+    let mut body = json!({
+        "project": e.id, "collection": "posts", "slug": "untitled", "branch": branch,
+        "fields": { "title": title }, "body": "Hi\n"
+    });
+    if let Some(folder) = folder {
+        body["folder"] = json!(folder);
+    }
+    call(&e.app, "POST", "/api/content/entry", Some(body)).await
+}
+
+#[tokio::test]
+async fn a_tree_collection_lists_entries_in_folders() {
+    let e = tree_env("{primary}.md").await;
+    let (s, v) = call(
+        &e.app,
+        "GET",
+        &format!("/api/content/entries?project={}&collection=posts", e.id),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let ids: Vec<&str> = v["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x["id"].as_str().unwrap())
+        .collect();
+    assert!(ids.contains(&"a/index"), "{ids:?}");
+    assert!(ids.contains(&"hello"), "{ids:?}");
+}
+
+#[tokio::test]
+async fn a_new_entry_is_named_inside_the_folder_it_was_made_from() {
+    let e = tree_env("{primary}.md").await;
+    let (s, v) = create_in(&e, Some("a"), "Nested Page").await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["id"], "a/nested-page");
+    assert!(e.dir.join("src/content/posts/a/nested-page.md").exists());
+    // At the root without a folder.
+    let (s, v) = create_in(&e, None, "Top").await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(e.dir.join("src/content/posts/top.md").exists());
+}
+
+#[tokio::test]
+async fn a_leading_slash_names_the_entry_from_the_collection_root() {
+    let e = tree_env("/{year}/{primary}.md").await;
+    let (s, v) = create_in(&e, Some("a"), "Hello Again").await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let id = v["id"].as_str().unwrap();
+    let (year, name) = id.split_once('/').unwrap();
+    assert_eq!(name, "hello-again");
+    assert!(
+        year.len() == 4 && year.bytes().all(|b| b.is_ascii_digit()),
+        "{id}"
+    );
+    assert!(e.dir.join(format!("src/content/posts/{id}.md")).exists());
+}
+
+#[tokio::test]
+async fn a_folder_that_leaves_the_collection_is_refused() {
+    let e = tree_env("{primary}.md").await;
+    for folder in ["../escape", "a/../..", "/abs", "a\\b", ".git"] {
+        let (s, v) = create_in(&e, Some(folder), "Sneaky").await;
+        assert_eq!(s, StatusCode::BAD_REQUEST, "{folder}: {v}");
+    }
+    assert!(!e.dir.join("src/content/escape").exists());
+}
+
+#[tokio::test]
+async fn an_empty_generated_segment_is_refused() {
+    let e = tree_env("{fields.section}/{primary}.md").await;
+    let (s, v) = create_in(&e, None, "Orphan").await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+}

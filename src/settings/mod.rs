@@ -155,6 +155,8 @@ pub struct ContentViewDefault {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ContentView {
+    /// List columns; a tree layout may leave them out.
+    #[serde(default)]
     pub fields: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub primary: Option<String>,
@@ -164,6 +166,15 @@ pub struct ContentView {
     pub search: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<ContentViewDefault>,
+    /// `list` (the default) or `tree`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<String>,
+    /// Tree layout: the file standing for its folder, as a name or `{ filename, hideDirs }`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub node: Option<Value>,
+    /// Tree layout: folders before entries.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folders_first: Option<bool>,
 }
 
 fn default_collection_type() -> String {
@@ -1259,7 +1270,13 @@ fn node_extras(
     kind: Option<&str>,
 ) -> Result<(), String> {
     let subfolders = match obj.get("subfolders") {
-        None => false,
+        // A tree layout lists nested entries unless told not to.
+        None => {
+            obj.get("view")
+                .and_then(|v| v.get("layout"))
+                .and_then(Value::as_str)
+                == Some("tree")
+        }
         Some(Value::Bool(value)) => *value,
         Some(_) => return Err(format!("{name:?} subfolders must be a boolean")),
     };
@@ -1333,8 +1350,48 @@ fn node_extras(
             if !value.is_empty() && !value.contains('\n') && !value.contains("..") => {}
         Some(_) => return Err(format!("{name:?} preview must be a site path template")),
     }
+    if let Some(view) = obj.get("view") {
+        view_layout(view).map_err(|message| format!("{name:?} {message}"))?;
+    }
     let _ = node_type;
     node_display(name, obj)
+}
+
+/// The tree-layout keys of a `view`: `layout`, `node` and `foldersFirst`.
+fn view_layout(view: &Value) -> Result<(), String> {
+    match view.get("layout") {
+        None => {}
+        Some(Value::String(layout)) if layout == "list" || layout == "tree" => {}
+        Some(_) => return Err("view.layout must be list or tree".into()),
+    }
+    let plain_file = |name: &str| {
+        !name.is_empty() && !name.contains(['/', '\\', '\0']) && name != "." && name != ".."
+    };
+    match view.get("node") {
+        None => {}
+        Some(Value::String(file)) if plain_file(file) => {}
+        Some(Value::Object(node)) => {
+            match node.get("filename") {
+                Some(Value::String(file)) if plain_file(file) => {}
+                _ => return Err("view.node.filename must be a file name such as index.md".into()),
+            }
+            match node.get("hideDirs") {
+                None => {}
+                Some(Value::String(hide))
+                    if ["nodes", "others", "all"].contains(&hide.as_str()) => {}
+                Some(_) => return Err("view.node.hideDirs must be nodes, others or all".into()),
+            }
+        }
+        Some(_) => {
+            return Err(
+                "view.node must be a file name such as index.md, or { filename, hideDirs }".into(),
+            )
+        }
+    }
+    match view.get("foldersFirst") {
+        None | Some(Value::Bool(_)) => Ok(()),
+        Some(_) => Err("view.foldersFirst must be true or false".into()),
+    }
 }
 
 /// `list: true | {min, max, default, collapsible}`, `min`/`max`/`collapsible` on an array, and
@@ -2270,6 +2327,50 @@ mod tests {
         write_astro(tmp.path(), "astro.config.mjs");
         let err = validate(tmp.path(), &map).unwrap_err();
         assert!(err.contains_key("content"), "{err:?}");
+    }
+
+    #[test]
+    fn content_reads_a_tree_view_without_columns() {
+        let tmp = tempfile::tempdir().unwrap();
+        write_astro(tmp.path(), "astro.config.mjs");
+        write_settings(
+            tmp.path(),
+            r#"{"content": [
+              {"name": "docs", "path": "docs",
+               "view": {"layout": "tree", "node": "index.md", "foldersFirst": true}},
+              {"name": "wiki", "path": "wiki",
+               "view": {"layout": "tree", "node": {"filename": "_index.md", "hideDirs": "nodes"}}}
+            ]}"#,
+        );
+        let settings = load(tmp.path()).unwrap();
+        let docs = settings.content[0].view.as_ref().unwrap();
+        assert!(docs.fields.is_empty());
+        assert_eq!(docs.layout.as_deref(), Some("tree"));
+        assert_eq!(docs.node, Some(serde_json::json!("index.md")));
+        assert_eq!(docs.folders_first, Some(true));
+        let wiki = settings.content[1].view.as_ref().unwrap();
+        assert_eq!(wiki.node.as_ref().unwrap()["hideDirs"], "nodes");
+    }
+
+    #[test]
+    fn content_rejects_an_unknown_layout_or_hide_dirs() {
+        for view in [
+            serde_json::json!({"layout": "grid"}),
+            serde_json::json!({"layout": "tree", "node": ""}),
+            serde_json::json!({"layout": "tree", "node": "a/index.md"}),
+            serde_json::json!({"layout": "tree", "node": {"filename": "index.md", "hideDirs": "some"}}),
+            serde_json::json!({"layout": "tree", "node": {"hideDirs": "all"}}),
+            serde_json::json!({"layout": "tree", "foldersFirst": "yes"}),
+        ] {
+            let raw = serde_json::json!({
+                "content": [{ "name": "docs", "path": "docs", "view": view }]
+            });
+            let Value::Object(map) = raw else { panic!() };
+            let tmp = tempfile::tempdir().unwrap();
+            write_astro(tmp.path(), "astro.config.mjs");
+            let err = validate(tmp.path(), &map).unwrap_err();
+            assert!(err.contains_key("content"), "{view}: {err:?}");
+        }
     }
 
     #[test]
