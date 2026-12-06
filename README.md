@@ -1,46 +1,36 @@
 # orso
 
-A site builder that runs on your own machine. Edit your site's pages in a visual editor, ask a
-coding agent to change things, preview every change live, and publish through a normal GitHub
+A Mac app that turns your GitHub repo into the CMS for your Astro site. Edit pages with forms
+and a live preview, ask your coding agent to change things, and publish through a normal GitHub
 pull request.
 
-orso is a single `orso` binary (a Rust daemon with the web UI built in). Your site stays a
-plain Astro project in a Git repo, so nothing locks you in.
+Your site stays a plain Astro project in a Git repo, so nothing locks you in. Use your existing
+Claude Code subscription for the agent: orso adds no AI charges.
 
 Free and open source under the [MIT licence](LICENSE). The repo path is still
 `Blaise1030/cms`; the product is **orso**.
 
 ## What you need
 
-- **macOS or Linux.** Windows is not supported yet.
+- **A Mac** with macOS 11 or later, Apple Silicon or Intel. Windows is not supported yet.
 - **A GitHub account.** orso signs you in with GitHub's device flow and opens pull requests for
   you. If your site already lives on GitHub, you need write access to that repo.
 - Nothing else. orso downloads and pins its own Node and agent tools on first run.
 
 ## Install
 
-**macOS (recommended): Homebrew**
+1. Download the DMG for your Mac from the
+   [latest release](https://github.com/Blaise1030/cms/releases/latest):
+   [Apple Silicon](https://github.com/Blaise1030/cms/releases/latest/download/orso-aarch64-apple-darwin.dmg)
+   or [Intel](https://github.com/Blaise1030/cms/releases/latest/download/orso-x86_64-apple-darwin.dmg).
+2. Open the DMG and drag orso to Applications.
+3. Open orso from Applications.
 
-```sh
-brew install blaise1030/tap/orso
-orso serve --open
-```
+orso isn't notarized by Apple yet, so macOS blocks it the first time you open it. Open
+**System Settings → Privacy & Security**, click **Open Anyway**, then open orso again. You only
+need to do this once.
 
-**macOS or Linux: installer script**, which downloads the matching release and verifies its
-sha256:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/Blaise1030/cms/main/scripts/install.sh | sh
-orso serve --open
-```
-
-Pin a version with `ORSO_VERSION=0.1.5`, or change the install directory with
-`ORSO_INSTALL_DIR`. On macOS, prefer Homebrew: a downloaded binary can pick up a Gatekeeper
-quarantine flag (the installer clears it when it can).
-
-`orso serve --open` opens `http://orso.localhost:<port>/?t=…` in your browser. The daemon only
-listens on `127.0.0.1`, and the `?t=` token in that link is what lets your browser in. Keep the
-terminal open while you work. Ctrl-C stops orso.
+The app runs everything locally: its daemon only listens on `127.0.0.1`.
 
 ## Getting started
 
@@ -57,9 +47,9 @@ terminal open while you work. Ctrl-C stops orso.
 3. **Make a change.** Edits happen on a *change*, a Git branch with a readable title, never
    directly on the live site. orso asks you to start one the first time you edit.
 4. **Ask the agent** (optional). Open the assistant and describe what you want ("add an FAQ
-   section to the pricing page"). It edits the project on your current change. **OpenCode** is the
-   easiest start: it runs free models and needs no account. Claude Code, Codex and Cursor are also
-   supported if you have accounts.
+   section to the pricing page"). It edits the project on your current change, using your existing
+   Claude Code subscription. Codex and Cursor work too, and **OpenCode** runs free models with no
+   account.
 5. **Share and review.** **Share preview** pushes your change and opens a pull request. Mark it
    ready for review when you are done. With the template's deploy workflow, every pull request
    gets its own preview URL.
@@ -122,8 +112,7 @@ Before you share previews with others, protect `main` so merges need a review. S
 
 ## Troubleshooting
 
-- **The page says the daemon is unreachable.** orso isn't running, or the token is stale. Run
-  `orso serve --open` again and use the new link.
+- **The app says the daemon is unreachable.** Quit orso and open it again from Applications.
 - **GitHub sign-in fails or repos are missing.** See [docs/github-setup.md](docs/github-setup.md).
   Make sure you have write access to the repo.
 - **The assistant won't start.** Open the assistant setup screen and reinstall the provider.
@@ -194,9 +183,10 @@ just e2e     # Playwright (rebuilds the release daemon with the embedded UI)
 
 ### Releases
 
-GitHub Releases ship daemon tarballs (`orso-v*-{target}.tar.gz` + sha256) for macOS and Linux,
-plus versionless aliases (`orso-{target}.tar.gz`) that `releases/latest/download` can serve. The
-Homebrew formula is updated from the same workflow.
+GitHub Releases ship the Mac app as DMGs (`orso-v*-{target}.dmg` + sha256) for Apple Silicon and
+Intel, plus versionless aliases (`orso-{target}.dmg`) that `releases/latest/download` can serve.
+The same workflow also publishes daemon tarballs (`orso-v*-{target}.tar.gz`) for macOS and Linux
+and updates the Homebrew formula; these are for development and are not the supported install.
 
 ## Licence
 

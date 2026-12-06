@@ -18,6 +18,5 @@ wb-gh-*-*/
 docs/demos/*
 !docs/demos/.gitkeep
 
-# Private launch workspace: drafts, research, competitor notes. Never committed.
-# Anything decided moves to docs/launch/ (see docs/launch/OPERATING.md).
+# Private workspace. Never committed.
 .launch/
