@@ -42,6 +42,8 @@ Choose **Sign in with GitHub** in the top-right and enter the code GitHub shows 
 
 Commits use your global Git name and email when they are set (`git config --global user.name` and `user.email`). Otherwise they use your GitHub name and its noreply address.
 
+Pages CMS's `settings.commit.identity` (`app` or `user`) is accepted in `orso.yml` for compatibility and ignored: orso always commits as the signed-in user above, never as a GitHub App.
+
 ## You need write access
 
 To edit a site that already lives on GitHub, you need write access to its repo.

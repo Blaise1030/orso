@@ -797,6 +797,8 @@ export interface ContentCollection {
   format?: string;
   /** Translations stored as separate files: the languages, and which one is the default. */
   i18n?: ContentI18n;
+  /** When true, Save shows a commit message box (`settings.commit.allowCustomMessage`). */
+  allowCustomMessage?: boolean;
   /** Hidden on purpose by the site (`orso({ hide })`): left out of the app without a warning. */
   hidden?: boolean;
   reason: string | null;
@@ -853,10 +855,14 @@ export interface ContentEntryUpdate {
   /** The language being saved; omitted for the default. */
   locale?: string;
   fields: Record<string, unknown>; items?: unknown[]; body?: string; unset?: string[];
+  /** Custom commit message when the collection allows it. */
+  message?: string;
 }
 export interface ContentEntryCreate {
   project: string; collection: string; slug: string; branch: string;
   fields: Record<string, unknown>; items?: unknown[]; body?: string;
+  /** Custom commit message when the collection allows it. */
+  message?: string;
 }
 export interface ContentEntryRename {
   project: string; collection: string; id: string; slug: string; branch: string; hash: string;

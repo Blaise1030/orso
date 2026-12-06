@@ -46,6 +46,8 @@ pub struct SaveEntry {
     pub images: Vec<images::Upload>,
     /// In a translated collection, the language's file to update (default when `None`).
     pub locale: Option<String>,
+    /// Optional custom commit message when `allowCustomMessage` is on.
+    pub message: Option<String>,
 }
 
 /// A saved entry and, for each attached image, where it was placed.
@@ -447,7 +449,7 @@ fn validate_merged(
     super::validate::refuse(issues)
 }
 
-fn render_value(
+pub(super) fn render_value(
     c: &catalog::ContentCollection,
     fields: &Value,
     body: &str,
@@ -458,6 +460,40 @@ fn render_value(
         .map(|(open, close)| (open.as_str(), close.as_str()));
     super::shape::render_document(&c.kind, c.format.as_deref(), delimiters, fields, body)
         .map_err(ApiError::badreq)
+}
+
+/// Merge field/body patches into `source` for `from_settings` collections (no `/__orso`).
+/// Empty fields and no body keep the original bytes so formatting is preserved.
+pub(super) fn patch_local(
+    c: &catalog::ContentCollection,
+    source: &str,
+    fields: &Map<String, Value>,
+    body: Option<&str>,
+) -> Result<String, ApiError> {
+    if fields.is_empty() && body.is_none() {
+        return Ok(source.to_string());
+    }
+    let parsed = c.parse_source(
+        c.name.clone(),
+        String::new(),
+        String::new(),
+        source.to_string(),
+        String::new(),
+    );
+    let mut merged = match &parsed.fields {
+        Value::Object(map) => map.clone(),
+        _ => Map::new(),
+    };
+    for (k, v) in fields {
+        merged.insert(k.clone(), v.clone());
+    }
+    validate_merged(c, &merged)?;
+    let next_body = if super::shape::document_kind(&c.kind) {
+        ""
+    } else {
+        body.unwrap_or(parsed.body.as_str())
+    };
+    render_value(c, &Value::Object(merged), next_body)
 }
 
 /// Initial source for a new entry; the endpoint validates exactly these bytes.
@@ -751,6 +787,7 @@ pub async fn save_entry(state: &AppState, request: SaveEntry) -> Result<SavedEnt
         Err(e) => return Err(journal.fail(e)),
     };
 
+    let action = if created { "create" } else { "update" };
     let summary = format!(
         "{} {}/{id}",
         if created { "Create" } else { "Update" },
@@ -758,7 +795,22 @@ pub async fn save_entry(state: &AppState, request: SaveEntry) -> Result<SavedEnt
     );
     let mut paths = vec![PathBuf::from(&rel)];
     paths.extend(assets.iter().map(PathBuf::from));
-    let checkpoint = match git::checkpoint_paths(&root, &summary, &paths).await {
+    let tokens = super::commit_message::CommitTokens::for_path(action, &c.name, &rel);
+    let checkpoint = match super::commit_message::commit_content(
+        state,
+        &root,
+        super::commit_message::ContentCommit {
+            project: &request.project,
+            collection: &c.name,
+            branch: &branch,
+            fallback: &summary,
+            tokens,
+            custom: request.message.as_deref(),
+            paths: &paths,
+        },
+    )
+    .await
+    {
         Ok(cp) => cp,
         Err(e) => return Err(journal.fail(e)),
     };

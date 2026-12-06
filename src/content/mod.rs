@@ -1,4 +1,5 @@
 pub mod catalog;
+pub mod commit_message;
 pub mod http;
 pub mod i18n;
 pub mod images;

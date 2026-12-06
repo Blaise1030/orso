@@ -248,13 +248,31 @@ pub async fn checkpoint(dir: &Path, summary: &str) -> Result<Option<Checkpoint>,
     }))
 }
 
-/// Commit only the selected project-relative files, preserving unrelated index entries
-/// and all working-tree bytes. Paths must identify files, never directories or symlinks.
-/// Like project checkpoints, this requires an existing HEAD.
+/// Commit only the selected project-relative files as `checkpoint: <summary>`.
+/// Paths must identify files, never directories or symlinks. Requires an existing HEAD.
 pub async fn checkpoint_paths(
     dir: &Path,
     summary: &str,
     paths: &[PathBuf],
+) -> Result<Option<Checkpoint>, ApiError> {
+    commit_selected(dir, summary, paths, true).await
+}
+
+/// Like [`checkpoint_paths`], but the commit subject is `message` as given (no `checkpoint:`
+/// prefix). Used for content saves that follow `settings.commit.templates`.
+pub async fn commit_paths(
+    dir: &Path,
+    message: &str,
+    paths: &[PathBuf],
+) -> Result<Option<Checkpoint>, ApiError> {
+    commit_selected(dir, message, paths, false).await
+}
+
+async fn commit_selected(
+    dir: &Path,
+    summary: &str,
+    paths: &[PathBuf],
+    checkpoint_prefix: bool,
 ) -> Result<Option<Checkpoint>, ApiError> {
     let lock = lock_for(dir);
     let _guard = lock.lock().await;
@@ -353,7 +371,11 @@ pub async fn checkpoint_paths(
     reset.extend(selected);
     run_with_index(dir, &reset, Some(&prepared)).await?;
     let summary = clean_summary(summary);
-    let message = format!("{CHECKPOINT_PREFIX}{summary}");
+    let message = if checkpoint_prefix {
+        format!("{CHECKPOINT_PREFIX}{summary}")
+    } else {
+        summary.clone()
+    };
     let sha = run_with_index(
         dir,
         &["commit-tree", tree.trim(), "-p", &head, "-m", &message],

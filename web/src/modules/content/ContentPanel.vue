@@ -729,11 +729,23 @@ function askAI(text: string) {
       </div>
       <Transition enter-active-class="transition duration-150 ease-out" enter-from-class="translate-y-2 opacity-0" leave-active-class="transition duration-100 ease-in" leave-to-class="translate-y-2 opacity-0">
         <div v-if="store.creating || (store.entry && store.descriptor && (store.dirty || store.saving))" role="status" class="absolute bottom-4 z-20 w-[min(28rem,calc(100%-2rem))] -translate-x-1/2" :style="{ left: `${unsavedCentre}px` }" data-testid="content-unsaved">
-          <UCard class="rounded-xl shadow-lg" :ui="{ body: 'flex w-full items-center gap-2 py-2 pr-2 pl-4 sm:py-2 sm:pr-2 sm:pl-4' }">
-            <span class="bg-warning size-2 shrink-0 rounded-full" aria-hidden="true" />
-            <span class="text-highlighted min-w-0 flex-1 truncate text-sm">Unsaved changes</span>
-            <UButton type="button" color="neutral" variant="ghost" size="sm" label="Discard" data-testid="content-discard" :disabled="store.saving" @click="store.discard()" />
-            <UButton type="submit" size="sm" :label="store.saving ? 'Saving…' : 'Save'" data-testid="content-save" :disabled="store.creating ? !!store.readOnlyReason : !store.dirty || store.saving || !!store.readOnlyReason" :title="store.readOnlyReason ?? undefined" />
+          <UCard class="rounded-xl shadow-lg" :ui="{ body: 'flex w-full flex-col gap-2 py-2 pr-2 pl-4 sm:py-2 sm:pr-2 sm:pl-4' }">
+            <UInput
+              v-if="store.allowCustomMessage"
+              v-model="store.commitMessage"
+              data-testid="content-commit-message"
+              size="sm"
+              placeholder="Commit message (optional)"
+              aria-label="Commit message"
+              class="w-full"
+              :disabled="store.saving"
+            />
+            <div class="flex w-full items-center gap-2">
+              <span class="bg-warning size-2 shrink-0 rounded-full" aria-hidden="true" />
+              <span class="text-highlighted min-w-0 flex-1 truncate text-sm">Unsaved changes</span>
+              <UButton type="button" color="neutral" variant="ghost" size="sm" label="Discard" data-testid="content-discard" :disabled="store.saving" @click="store.discard()" />
+              <UButton type="submit" size="sm" :label="store.saving ? 'Saving…' : 'Save'" data-testid="content-save" :disabled="store.creating ? !!store.readOnlyReason : !store.dirty || store.saving || !!store.readOnlyReason" :title="store.readOnlyReason ?? undefined" />
+            </div>
           </UCard>
         </div>
       </Transition>
