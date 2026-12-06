@@ -25,6 +25,8 @@
 
   let parentOrigin = null;
   let picking = false;
+  /** Comment mode of the picker: also returns where the click landed, and takes a click on blank space. */
+  let commenting = false;
   let overlay = null;
   let badge = null;
   let hovered = null;
@@ -131,8 +133,25 @@
 
   function target(e) {
     const el = e.target;
-    if (!el || el.nodeType !== 1 || el === document.documentElement || el === document.body) return null;
+    const bare = !el || el.nodeType !== 1 || el === document.documentElement || el === document.body;
+    // A comment can be left anywhere: blank space is the nearest element, else the body.
+    if (bare) return commenting ? document.body : null;
     return el;
+  }
+
+  const clamp01 = (n) => Math.min(1, Math.max(0, n));
+
+  /** Where a click landed: in page px, and as fractions of the element's box. */
+  function pointOf(e, el) {
+    const r = el.getBoundingClientRect();
+    const x = +e.clientX || 0;
+    const y = +e.clientY || 0;
+    return {
+      x: Math.round(x + (typeof scrollX === "number" ? scrollX : 0)),
+      y: Math.round(y + (typeof scrollY === "number" ? scrollY : 0)),
+      fx: r.width > 0 ? clamp01((x - r.left) / r.width) : 0.5,
+      fy: r.height > 0 ? clamp01((y - r.top) / r.height) : 0.5,
+    };
   }
 
   function swallow(e) {
@@ -150,11 +169,12 @@
     const el = target(e);
     if (!el) return;
     const element = describe(el);
+    const point = commenting ? pointOf(e, el) : null;
     stop();
     // A picture of the element goes with the mention when the page can take one.
     const shot = await shoot(el);
     if (shot) element.screenshot = shot;
-    post("pick", { element });
+    post("pick", point ? { element, point } : { element });
   }
 
   /** A PNG data URL of the visible part of `el`, or null. */
@@ -179,9 +199,10 @@
 
   const capture = { capture: true };
 
-  function start() {
+  function start(comment) {
     if (picking) return;
     picking = true;
+    commenting = !!comment;
     document.getElementById(OVERLAY_ID)?.remove();
     overlay = document.createElement("div");
     overlay.id = OVERLAY_ID;
@@ -213,6 +234,7 @@
   function stop() {
     if (!picking) return;
     picking = false;
+    commenting = false;
     hovered = null;
     document.removeEventListener("mousemove", onMove, capture);
     document.removeEventListener("click", onClick, capture);
@@ -306,6 +328,8 @@
       w: Math.max(1, px(p && p.w)),
       h: Math.max(1, px(p && p.h)),
       title: String((p && p.title) || ""),
+      // Review pins mark an area; a canvas comment marks one point.
+      kind: p && p.kind === "comment" ? "comment" : "area",
     }));
     drawPins();
   }
@@ -323,11 +347,14 @@
       "position:absolute;top:0;left:0;width:0;height:0;overflow:visible;z-index:2147483646;pointer-events:none;",
     );
     for (const p of shown) {
+      const comment = p.kind === "comment";
       const box = document.createElement("div");
       box.setAttribute(
         "style",
-        `position:absolute;left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;box-sizing:border-box;` +
-          "border:2px solid rgba(245,158,11,.95);background:rgba(245,158,11,.10);border-radius:4px;",
+        comment
+          ? `position:absolute;left:${p.x}px;top:${p.y}px;width:0;height:0;`
+          : `position:absolute;left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;box-sizing:border-box;` +
+              "border:2px solid rgba(245,158,11,.95);background:rgba(245,158,11,.10);border-radius:4px;",
       );
       const dot = document.createElement("button");
       dot.setAttribute("type", "button");
@@ -336,7 +363,7 @@
       dot.setAttribute(
         "style",
         "position:absolute;left:-13px;top:-13px;min-width:26px;height:26px;padding:0 6px;box-sizing:border-box;" +
-          "border:2px solid #fff;border-radius:13px 13px 13px 3px;background:#f59e0b;color:#1c1917;" +
+          `border:2px solid #fff;border-radius:13px 13px 13px 3px;background:${comment ? "#10b981" : "#f59e0b"};color:#1c1917;` +
           "font:700 12px/22px ui-sans-serif,system-ui,sans-serif;text-align:center;cursor:pointer;" +
           "pointer-events:auto;box-shadow:0 1px 4px rgba(0,0,0,.3);",
       );
@@ -452,7 +479,7 @@
     if (e.data.op === "fullpage") {
       const base = +e.data.height;
       if (base > 0) startFullPage(base);
-    } else if (e.data.op === "pick:start") start();
+    } else if (e.data.op === "pick:start") start(!!e.data.comment);
     else if (e.data.op === "pick:stop") stop();
     else if (e.data.op === "appearance") {
       applyAppearance({ rtl: !!e.data.rtl, dark: !!e.data.dark });
@@ -462,7 +489,7 @@
       // The handshake: orso learns the bridge is here and whether it can capture itself, then
       // where the page is and what went wrong so far (earlier reports may have had no origin
       // to go to).
-      post("ready", { version: 3, capture: typeof __orsoCaptureRect === "function", pins: true });
+      post("ready", { version: 4, capture: typeof __orsoCaptureRect === "function", pins: true });
       reportPath();
       if (lastError) post("error", { error: lastError });
     } else if (e.data.op === "capture") {
@@ -478,6 +505,24 @@
       setPins(e.data.pins);
     }
   });
+
+  // The page is cross-origin, so the app never sees its keys. The few the canvas uses are
+  // forwarded, with whether focus is in a field where typing is just typing.
+  const FORWARDED_KEYS = { c: "c", v: "v", Escape: "Escape" };
+  function isEditable(el) {
+    if (!el) return false;
+    return ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || !!el.isContentEditable;
+  }
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const key = FORWARDED_KEYS[String(e.key).length === 1 ? String(e.key).toLowerCase() : e.key];
+      if (!key) return;
+      post("key", { key, editable: isEditable(document.activeElement) });
+    },
+    capture,
+  );
 
   // Astro's router copies the next page's `<html>` attributes over ours.
   for (const event of ["astro:page-load", "astro:after-swap"]) {
