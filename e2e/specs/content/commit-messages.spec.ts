@@ -113,8 +113,8 @@ test("create, update, rename and delete use commit templates; a typed custom mes
     "content: create hello.md",
   );
 
-  // Custom message on save when allowCustomMessage is on.
-  await entryRow(page, "hello-renamed").click();
+  // Custom message on save when allowCustomMessage is on (editor stays open after rename).
+  await expect(page.getByTestId("content-slug")).toHaveValue("hello-renamed");
   await page.getByTestId("field-title").fill("Hello again");
   await expect(page.getByTestId("content-commit-message")).toBeVisible();
   await page.getByTestId("content-commit-message").fill("custom: note tweak");

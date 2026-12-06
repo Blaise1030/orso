@@ -583,3 +583,79 @@ async fn symlinked_owned_asset_directory_is_rejected_without_touching_outside() 
         b"secret"
     );
 }
+
+/// `orso.json` `content` project with a notes-like collection and no preview server.
+async fn settings_env() -> Env {
+    let slot = HELPER_SLOTS.acquire().await.unwrap();
+    let tmp = tempfile::tempdir().unwrap();
+    let state = AppState::with_scaffold_install(
+        Config {
+            port: 0,
+            origin: None,
+            projects_dir: tmp.path().to_path_buf(),
+            no_auth: true,
+            token: None,
+            agents_config: None,
+            ..Default::default()
+        },
+        false,
+    );
+    let info = state.projects.create("Site").await.unwrap();
+    let dir = tmp.path().join(&info.id);
+    std::fs::create_dir_all(dir.join("src/content/notes")).unwrap();
+    std::fs::write(dir.join("astro.config.mjs"), "export default {}\n").unwrap();
+    std::fs::write(
+        dir.join("orso.json"),
+        r#"{
+          "content": [{
+            "name": "notes",
+            "path": "src/content/notes",
+            "pattern": "*.md",
+            "kind": "markdown",
+            "fields": [
+              { "name": "title", "type": "string", "required": true },
+              { "name": "body", "type": "rich-text" }
+            ]
+          }]
+        }"#,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("src/content/notes/hello.md"),
+        "---\ntitle: Hello\n---\nBody\n",
+    )
+    .unwrap();
+    git_cli(&dir, &["add", "-A"]);
+    git_cli(&dir, &["commit", "-qm", "seed"]);
+    changes::create(&dir, "Edit content").await.unwrap();
+    let branch = git_cli(&dir, &["branch", "--show-current"]);
+    Env {
+        _slot: slot,
+        app: http::router(state.clone()),
+        _tmp: tmp,
+        state,
+        id: info.id,
+        dir,
+        branch,
+    }
+}
+
+#[tokio::test]
+async fn rename_settings_backed_without_preview() {
+    let e = settings_env().await;
+    let before = std::fs::read_to_string(e.dir.join("src/content/notes/hello.md")).unwrap();
+    let (s, v) = rename(&e, "notes", "hello", "renamed").await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(!e.dir.join("src/content/notes/hello.md").exists());
+    let path = e.dir.join("src/content/notes/renamed.md");
+    assert!(path.exists(), "{v}");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
+    assert_eq!(v["entry"]["id"], "renamed");
+    assert!(
+        committed(&e.dir)
+            .iter()
+            .any(|p| p == "src/content/notes/hello.md" || p == "src/content/notes/renamed.md"),
+        "{:?}",
+        committed(&e.dir)
+    );
+}

@@ -449,7 +449,7 @@ fn validate_merged(
     super::validate::refuse(issues)
 }
 
-fn render_value(
+pub(super) fn render_value(
     c: &catalog::ContentCollection,
     fields: &Value,
     body: &str,
@@ -460,6 +460,40 @@ fn render_value(
         .map(|(open, close)| (open.as_str(), close.as_str()));
     super::shape::render_document(&c.kind, c.format.as_deref(), delimiters, fields, body)
         .map_err(ApiError::badreq)
+}
+
+/// Merge field/body patches into `source` for `from_settings` collections (no `/__orso`).
+/// Empty fields and no body keep the original bytes so formatting is preserved.
+pub(super) fn patch_local(
+    c: &catalog::ContentCollection,
+    source: &str,
+    fields: &Map<String, Value>,
+    body: Option<&str>,
+) -> Result<String, ApiError> {
+    if fields.is_empty() && body.is_none() {
+        return Ok(source.to_string());
+    }
+    let parsed = c.parse_source(
+        c.name.clone(),
+        String::new(),
+        String::new(),
+        source.to_string(),
+        String::new(),
+    );
+    let mut merged = match &parsed.fields {
+        Value::Object(map) => map.clone(),
+        _ => Map::new(),
+    };
+    for (k, v) in fields {
+        merged.insert(k.clone(), v.clone());
+    }
+    super::validate::validate_fields(&c.fields, &merged)?;
+    let next_body = if super::shape::document_kind(&c.kind) {
+        ""
+    } else {
+        body.unwrap_or(parsed.body.as_str())
+    };
+    render_value(c, &Value::Object(merged), next_body)
 }
 
 /// Initial source for a new entry; the endpoint validates exactly these bytes.
