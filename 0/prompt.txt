@@ -1,0 +1,22 @@
+/shipkit status
+
+---
+
+/shipkit proceed with /buildkit
+/buildkit
+
+---
+
+How far are we ?
+
+---
+
+Is it warrented that each slice takes such a long time to run ?
+
+---
+
+In this branch, and in the other worktrees, can please start defining somewhere to us the shared CARGO_TARGET_DIR
+
+---
+
+Please do so

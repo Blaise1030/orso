@@ -1,0 +1,41 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M94MV0QSJSMPRE4XEAQ4ZM60",
+  "strategy": "manual-commit",
+  "branch": "ci/sccache-worktrees",
+  "checkpoints_count": 5,
+  "files_touched": [
+    "docs/conventions/branching.md",
+    "docs/retros/trial-log.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 102,
+    "cache_creation_tokens": 161097,
+    "cache_read_tokens": 2406109,
+    "output_tokens": 24506,
+    "api_call_count": 42
+  },
+  "redaction": {
+    "replacements": 6,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 6,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
