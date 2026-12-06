@@ -1,0 +1,38 @@
+[T3 Code: the agent in T3 thread "fa5733b4-0026-40e7-ac43-e6e94990835c" sent this message, not the user.]
+
+Act as the implementation sub-agent for this task.
+
+You are building one slice of Pages CMS configuration parity for orso.yml (parent issue #138), end to end, as one PR.
+
+## Slice
+## Slice 6: Edit union and colour fields defined in orso.yml
+- Issue: #144 (https://github.com/Blaise1030/orso/issues/144)
+- Depends on: none
+- Flow: developer defines `type: union` with variants (and `type: color`) → author picks a variant and edits its fields, and picks a colour.
+- E2E spec: `e2e/specs/content/field-types.spec.ts` — "union and color": choose variant "video", fill `url`, save → file has `{type: video, url}`; switch variant keeps nothing stale; colour picker writes `#rrggbb`.
+- Unit tests: union descriptor builds variants + discriminator from `fields`/`blocks`; `color` is a known type.
+- Layers touched: `catalog.rs`, `FrontmatterForm.vue`.
+- Out of scope: block list UX changes (slice 9).
+- Done when: e2e + unit tests pass locally, all CI checks green, PR closes the issue
+
+Tracker: #144   Spec: docs/superpowers/specs/2026-12-05-pages-cms-parity-design.md (on branch features/pages-cms-parity)   Plan: docs/superpowers/plans/2026-12-05-pages-cms-parity-slices.md (on branch features/pages-cms-parity)
+Workspace: the isolated worktree you were started in. It starts from main; before any work, fetch and create your branch from origin/features/pages-cms-parity.
+Branch: feat/pages-cms-parity-144-union-color   Base: features/pages-cms-parity   PR target: features/pages-cms-parity
+Integration rule (docs/conventions/branching.md, verbatim): "Slices of a feature (/shipkit): one branch and one PR per slice, named feat/<feature-slug>-<issue>-<short>. Base it on the trunk once its dependencies are merged. The trunk is main, or the feature's integration branch when its plan names one (for example features/pages-cms-parity)."
+Because the PR targets a non-default branch, put "Closes #144" in the PR body anyway; the orchestrator closes the issue after merge.
+
+## How
+Run the `buildkit` skill on this slice (/buildkit #144), exactly as written.
+You were called by an orchestrator: stop at its merge gate, don't merge, don't ask the human.
+Project rules: docs/conventions/ai-sdlc.md. They win over any skill.
+Other slices are being built in parallel on sibling branches (#140 media library, #144 union/colour fields, #148 folder tree). Stay inside your slice's layers; if you must touch a file another slice also touches (e.g. catalog.rs, api.ts, testing.md contract), keep the change minimal and additive.
+
+## Done and report
+Meet every item of buildkit's Done list, with evidence.
+End with exactly one line from buildkit's Report section: DONE or BLOCKED.
+
+---
+
+[T3 Code: the agent in T3 thread "fa5733b4-0026-40e7-ac43-e6e94990835c" sent this message, not the user.]
+
+Orchestrator: your background `git fetch` (task baoqxq6q4) is hung. The `git-remote-entire` helper stalls on shutdown in this repo. Stop that task with TaskStop. You don't need to fetch: the sibling slices already fetched, and worktrees share refs, so `origin/features/pages-cms-parity` is already local at 72786cff. Run `git checkout -b feat/pages-cms-parity-144-union-color origin/features/pages-cms-parity` and carry on with buildkit. If you have to fetch again later, wrap it in `timeout 60`.
