@@ -80,6 +80,15 @@ pub fn router(state: AppState) -> Router {
         .route("/api/github/signout", post(github::sign_out))
         .route("/api/github/repos", get(github::repos))
         .route("/api/plugins/catalog", get(plugins::catalog))
+        .route(
+            "/api/projects/{id}/media/{library}",
+            get(content::media::list)
+                .post(content::media::upload)
+                .delete(content::media::delete)
+                .layer(DefaultBodyLimit::max(
+                    crate::content::images::MAX_SAVE_BYTES,
+                )),
+        )
         .route("/api/projects/{id}/plugins", get(plugins::installed))
         .route(
             "/api/projects/{id}/plugins/{plugin}",

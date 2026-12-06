@@ -33,7 +33,7 @@ pub const MAX_IMAGES: usize = 20;
 /// URL scheme the client uses for a pending image in the entry it submits.
 pub const TOKEN_PREFIX: &str = "orso-image:";
 pub const FILE_PREFIX: &str = "orso-file:";
-const STAGING: &str = ".git/orso-staging";
+pub(super) const STAGING: &str = ".git/orso-staging";
 const TEMP_SUFFIX: &str = ".orso-tmp";
 /// Suffix of an asset folder a delete set aside (`.<id>.<pid>-<n>.orso-trash`).
 pub(super) const TRASH_SUFFIX: &str = ".orso-trash";
@@ -423,7 +423,7 @@ pub fn media_name(filename: &str, format: Option<ImageFormat>) -> String {
 /// `name` as a URL path segment: unreserved and sub-delimiter characters stay, everything else
 /// (spaces, brackets, `#`, `?`, `%`, non-ASCII) is percent-encoded so Markdown and browsers
 /// read the link as written.
-fn url_segment(name: &str) -> String {
+pub(super) fn url_segment(name: &str) -> String {
     let mut out = String::with_capacity(name.len());
     for b in name.bytes() {
         if b.is_ascii_alphanumeric() || b"-._~!$&'*+,;=:@".contains(&b) {

@@ -737,6 +737,28 @@ export interface MediaConfig {
   output: string;
 }
 
+/** A file in a media library; `path` is relative to the library's `input` folder. */
+export interface MediaFile {
+  name: string;
+  path: string;
+  /** What an entry stores to link it: `output` + `/` + the encoded path. */
+  url: string;
+  size: number;
+}
+export interface MediaFolder { name: string; path: string }
+/** One page of a media library folder: every subfolder and a page of its files, by name. */
+export interface MediaListing {
+  library: string;
+  input: string;
+  output: string;
+  path: string;
+  folders: MediaFolder[];
+  files: MediaFile[];
+  page: number;
+  perPage: number;
+  total: number;
+}
+
 /** One sidebar entry: a collection, a single file, or a group heading nesting other entries. */
 export interface ContentNavNode {
   name: string;

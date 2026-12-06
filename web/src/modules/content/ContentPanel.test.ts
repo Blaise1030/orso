@@ -561,3 +561,26 @@ it("shows saved media library images from the project's media folder", async () 
  expect(w.get('[data-testid="body-rich"] img').attributes("src")).toBe(raw("p", "public/uploads/team.png"));
  w.unmount();
 });
+it("opens Media from the sidebar in place of a collection, and leaves it for a collection", async () => {
+ const listMedia = vi.fn(async () => ({ library: "default", input: "public/uploads", output: "/uploads", path: "", folders: [], files: [{ name: "b.png", path: "b.png", url: "/uploads/b.png", size: 8 }], page: 1, perPage: 60, total: 1 }));
+ const w = await setup({
+  listContentCatalog: async () => ({ collections: [blog], media: { input: "public/uploads", output: "/uploads" } }),
+  listContentCollections: async () => [blog],
+  listContentEntries: async () => [],
+  listMedia,
+  rawFileUrl: (project: string, path: string) => `http://daemon/raw/${project}/${path}`,
+ }, "/p/p/content/blog"); await flushPromises();
+ await w.get('[data-testid="content-media"]').trigger("click"); await flushPromises();
+ expect(listMedia).toHaveBeenCalledWith("p", "default", expect.objectContaining({ path: "" }));
+ expect(w.get('[data-testid="media-library"] [data-media-name="b.png"] img').attributes("src")).toBe("http://daemon/raw/p/public/uploads/b.png");
+ expect(w.find('[data-testid="content-new-entry"]').exists()).toBe(false);
+ await w.get('[data-collection-name="blog"]').trigger("click"); await flushPromises();
+ expect(w.find('[data-testid="media-library"]').exists()).toBe(false);
+ w.unmount();
+});
+it("lists no Media without a media library", async () => {
+ const w = await setup({ listContentCatalog: async () => ({ collections: [blog] }), listContentCollections: async () => [blog], listContentEntries: async () => [] }); await flushPromises();
+ expect(w.find('[data-testid="content-collections-sidebar"]').exists()).toBe(true);
+ expect(w.find('[data-testid="content-media"]').exists()).toBe(false);
+ w.unmount();
+});

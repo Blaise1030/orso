@@ -4,6 +4,7 @@ pub mod i18n;
 pub mod images;
 pub mod integration;
 pub mod lifecycle;
+pub mod media;
 pub mod mutation;
 pub mod preview_path;
 pub mod shape;

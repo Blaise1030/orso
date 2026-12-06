@@ -999,3 +999,499 @@ async fn orphan_staging_and_temp_files_are_cleaned_on_the_next_operation() {
     assert!(keep_dir.exists());
     let _ = &e.tmp;
 }
+
+// ---- Media library routes (`/api/projects/{id}/media/{library}`) --------------------------
+
+fn uploads_library(e: &Env) -> PathBuf {
+    set_media(
+        &e.dir,
+        json!({"input": "public/uploads", "output": "/uploads"}),
+    );
+    let library = e.dir.join("public/uploads");
+    std::fs::create_dir_all(&library).unwrap();
+    library
+}
+
+fn branch(e: &Env) -> String {
+    git_cli(&e.dir, &["branch", "--show-current"])
+}
+
+async fn list_media(e: &Env, library: &str, query: &str) -> (StatusCode, Value) {
+    let req = Request::builder()
+        .uri(format!("/api/projects/{}/media/{library}?{query}", e.id))
+        .header(header::HOST, "localhost")
+        .body(Body::empty())
+        .unwrap();
+    send(&e.app, req).await
+}
+
+/// `POST` the library with a `branch` part, an optional `path` part and one `file` part each.
+async fn upload_media(
+    e: &Env,
+    branch: &str,
+    folder: Option<&str>,
+    files: &[(&str, &[u8])],
+) -> (StatusCode, Value) {
+    let mut out = Vec::new();
+    let mut text = |name: &str, value: &str| {
+        out.extend(
+            format!("--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n")
+                .bytes(),
+        );
+    };
+    text("branch", branch);
+    if let Some(folder) = folder {
+        text("path", folder);
+    }
+    for (filename, bytes) in files {
+        out.extend(
+            format!(
+                "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{filename}\"\r\nContent-Type: image/png\r\n\r\n"
+            )
+            .bytes(),
+        );
+        out.extend(*bytes);
+        out.extend(b"\r\n");
+    }
+    out.extend(format!("--{BOUNDARY}--\r\n").bytes());
+    let req = Request::builder()
+        .method("POST")
+        .uri(format!("/api/projects/{}/media/default", e.id))
+        .header(header::HOST, "localhost")
+        .header(
+            header::CONTENT_TYPE,
+            format!("multipart/form-data; boundary={BOUNDARY}"),
+        )
+        .body(Body::from(out))
+        .unwrap();
+    send(&e.app, req).await
+}
+
+async fn delete_media(e: &Env, body: Value) -> (StatusCode, Value) {
+    let req = Request::builder()
+        .method("DELETE")
+        .uri(format!("/api/projects/{}/media/default", e.id))
+        .header(header::HOST, "localhost")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(body.to_string()))
+        .unwrap();
+    send(&e.app, req).await
+}
+
+fn names(listing: &Value, key: &str) -> Vec<String> {
+    listing[key]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["name"].as_str().unwrap().to_string())
+        .collect()
+}
+
+#[tokio::test]
+async fn media_list_pages_the_files_inside_the_library_only() {
+    let e = env().await;
+    let library = uploads_library(&e);
+    for name in ["c.png", "a.png", "B b.png", ".hidden.png"] {
+        std::fs::write(library.join(name), PNG).unwrap();
+    }
+    std::fs::create_dir(library.join("sub")).unwrap();
+    std::fs::write(library.join("sub/d.png"), PNG).unwrap();
+    // A symlink could point anywhere; it is neither listed nor followed.
+    std::os::unix::fs::symlink(
+        e.dir.join(orso::settings::settings_file(&e.dir)),
+        library.join("settings.png"),
+    )
+    .unwrap();
+    std::os::unix::fs::symlink(e.dir.join("src"), library.join("elsewhere")).unwrap();
+
+    let (s, v) = list_media(&e, "default", "page=1&perPage=2").await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(names(&v, "files"), ["B b.png", "a.png"]);
+    assert_eq!(v["total"], 3);
+    assert_eq!(v["page"], 1);
+    assert_eq!(v["perPage"], 2);
+    assert_eq!(v["input"], "public/uploads");
+    assert_eq!(v["output"], "/uploads");
+    assert_eq!(
+        v["files"][0],
+        json!({"name": "B b.png", "path": "B b.png", "url": "/uploads/B%20b.png", "size": PNG.len()})
+    );
+    assert_eq!(v["folders"], json!([{"name": "sub", "path": "sub"}]));
+
+    let (_, v) = list_media(&e, "default", "page=2&perPage=2").await;
+    assert_eq!(names(&v, "files"), ["c.png"]);
+
+    let (s, v) = list_media(&e, "default", "path=sub").await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        v["files"],
+        json!([{"name": "d.png", "path": "sub/d.png", "url": "/uploads/sub/d.png", "size": PNG.len()}])
+    );
+    assert_eq!(v["path"], "sub");
+}
+
+#[tokio::test]
+async fn media_list_refuses_paths_that_leave_the_library() {
+    let e = env().await;
+    let library = uploads_library(&e);
+    std::os::unix::fs::symlink(e.dir.join("src"), library.join("elsewhere")).unwrap();
+    for path in ["..", "../../src", "/etc", "sub/../..", "elsewhere", ".git"] {
+        let (s, v) = list_media(&e, "default", &format!("path={path}")).await;
+        assert_eq!(s, StatusCode::FORBIDDEN, "{path}: {v}");
+        assert_eq!(v["error"]["reason"], "unsafe_path", "{path}: {v}");
+    }
+}
+
+#[tokio::test]
+async fn media_list_needs_a_configured_library() {
+    let e = env().await;
+    let (s, v) = list_media(&e, "default", "").await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "{v}");
+    assert_eq!(v["error"]["reason"], "no_media_library");
+    uploads_library(&e);
+    let (s, v) = list_media(&e, "docs", "").await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "{v}");
+    assert_eq!(v["error"]["reason"], "no_media_library");
+    // An empty or not-yet-created folder lists nothing.
+    std::fs::remove_dir(e.dir.join("public/uploads")).unwrap();
+    let (s, v) = list_media(&e, "default", "").await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["files"], json!([]));
+    assert_eq!(v["total"], 0);
+}
+
+#[tokio::test]
+async fn media_upload_commits_files_under_their_own_names_on_the_change() {
+    let e = env().await;
+    let library = uploads_library(&e);
+    std::fs::write(library.join("team.png"), b"existing").unwrap();
+    let (s, v) = upload_media(
+        &e,
+        &branch(&e),
+        None,
+        &[("team.png", PNG), ("Cover Photo.png", PNG)],
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(names(&v, "files"), ["team-2.png", "Cover Photo.png"]);
+    assert_eq!(v["files"][1]["url"], "/uploads/Cover%20Photo.png");
+    assert_eq!(
+        std::fs::read(library.join("team.png")).unwrap(),
+        b"existing"
+    );
+    assert_eq!(std::fs::read(library.join("team-2.png")).unwrap(), PNG);
+    let committed = git_cli(&e.dir, &["show", "--format=", "--name-only", "HEAD"]);
+    let mut committed: Vec<_> = committed.lines().collect();
+    committed.sort();
+    assert_eq!(
+        committed,
+        [
+            "public/uploads/Cover Photo.png",
+            "public/uploads/team-2.png"
+        ]
+    );
+
+    let (s, v) = upload_media(&e, &branch(&e), Some("sub"), &[("x.png", PNG)]).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["files"][0]["path"], "sub/x.png");
+    assert!(library.join("sub/x.png").exists());
+    assert_eq!(
+        git_cli(&e.dir, &["show", "--format=", "--name-only", "HEAD"]),
+        "public/uploads/sub/x.png"
+    );
+}
+
+#[tokio::test]
+async fn media_upload_refuses_non_images_traversal_and_no_change() {
+    let e = env().await;
+    let library = uploads_library(&e);
+    let before = head(&e.dir);
+    let (s, v) = upload_media(&e, &branch(&e), None, &[("a.png", PNG), ("x.png", SVG)]).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert_eq!(v["error"]["reason"], "unsupported_image");
+    std::os::unix::fs::symlink(e.dir.join("src"), library.join("elsewhere")).unwrap();
+    for folder in ["../../src", "elsewhere", ".git", "/tmp"] {
+        let (s, v) = upload_media(&e, &branch(&e), Some(folder), &[("a.png", PNG)]).await;
+        assert_eq!(s, StatusCode::FORBIDDEN, "{folder}: {v}");
+        assert_eq!(v["error"]["reason"], "unsafe_path", "{folder}: {v}");
+    }
+    assert!(!e.dir.join("src/a.png").exists());
+    assert!(!library.join(".git").exists());
+    std::fs::remove_file(library.join("elsewhere")).unwrap();
+    let (s, v) = upload_media(&e, "main", None, &[("a.png", PNG)]).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["error"]["reason"], "branch_changed");
+    assert_eq!(std::fs::read_dir(&library).unwrap().count(), 0);
+    assert_eq!(head(&e.dir), before);
+}
+
+#[tokio::test]
+async fn media_upload_keeps_only_the_file_name_of_what_the_browser_sends() {
+    let e = env().await;
+    let library = uploads_library(&e);
+    let (s, v) = upload_media(
+        &e,
+        &branch(&e),
+        None,
+        &[
+            ("../../src/evil.png", PNG),
+            ("/etc/abs.png", PNG),
+            (".hidden.png", PNG),
+        ],
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(names(&v, "files"), ["evil.png", "abs.png", "hidden.png"]);
+    let mut listed: Vec<_> = std::fs::read_dir(&library)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    listed.sort();
+    assert_eq!(listed, ["abs.png", "evil.png", "hidden.png"]);
+    assert!(!e.dir.join("src/evil.png").exists());
+}
+
+#[tokio::test]
+async fn media_delete_removes_and_commits_a_library_file() {
+    let e = env().await;
+    let library = uploads_library(&e);
+    std::fs::write(library.join("a.png"), PNG).unwrap();
+    std::fs::write(library.join("b.png"), PNG).unwrap();
+    git_cli(&e.dir, &["add", "public/uploads"]);
+    git_cli(
+        &e.dir,
+        &[
+            "-c",
+            "user.name=T",
+            "-c",
+            "user.email=t@example.com",
+            "commit",
+            "-qm",
+            "seed",
+        ],
+    );
+    let before = head(&e.dir);
+    let (s, v) = delete_media(&e, json!({"branch": "main", "path": "a.png"})).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["error"]["reason"], "branch_changed");
+    assert!(library.join("a.png").exists());
+    assert_eq!(head(&e.dir), before);
+
+    let (s, v) = delete_media(&e, json!({"branch": branch(&e), "path": "a.png"})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v, json!({"path": "a.png"}));
+    assert!(!library.join("a.png").exists());
+    assert!(library.join("b.png").exists());
+    assert_eq!(
+        git_cli(&e.dir, &["show", "--format=", "--name-status", "HEAD"]),
+        "D\tpublic/uploads/a.png"
+    );
+    assert_eq!(git_cli(&e.dir, &["status", "--porcelain", "public"]), "");
+}
+
+/// Commit `public/uploads` as it is on disk, so its files can be deleted (and restored).
+fn commit_library(e: &Env) {
+    git_cli(&e.dir, &["add", "public/uploads"]);
+    git_cli(
+        &e.dir,
+        &[
+            "-c",
+            "user.name=T",
+            "-c",
+            "user.email=t@example.com",
+            "commit",
+            "-qm",
+            "seed",
+        ],
+    );
+}
+
+#[tokio::test]
+async fn media_delete_refuses_files_history_could_not_restore() {
+    let e = env().await;
+    let library = uploads_library(&e);
+    std::fs::write(library.join("kept.png"), PNG).unwrap();
+    commit_library(&e);
+    // Never committed, and committed but edited since: deleting either would lose bytes for good.
+    std::fs::write(library.join("loose.png"), PNG).unwrap();
+    std::fs::write(library.join("kept.png"), b"edited").unwrap();
+    let before = head(&e.dir);
+    for path in ["loose.png", "kept.png"] {
+        let (s, v) = delete_media(&e, json!({"branch": branch(&e), "path": path})).await;
+        assert_eq!(s, StatusCode::CONFLICT, "{path}: {v}");
+        assert_eq!(v["error"]["reason"], "uncommitted_media", "{path}: {v}");
+    }
+    assert_eq!(std::fs::read(library.join("loose.png")).unwrap(), PNG);
+    assert_eq!(std::fs::read(library.join("kept.png")).unwrap(), b"edited");
+    assert_eq!(head(&e.dir), before);
+}
+
+#[tokio::test]
+async fn media_delete_reads_a_file_name_literally_not_as_a_pattern() {
+    let e = env().await;
+    let library = uploads_library(&e);
+    std::fs::write(library.join("[ab].png"), PNG).unwrap();
+    std::fs::write(library.join("a.png"), PNG).unwrap();
+    commit_library(&e);
+    // A sibling the name would match as a glob has edits; the named file itself has none.
+    std::fs::write(library.join("a.png"), b"edited").unwrap();
+    let (s, v) = delete_media(&e, json!({"branch": branch(&e), "path": "[ab].png"})).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(!library.join("[ab].png").exists());
+    assert_eq!(std::fs::read(library.join("a.png")).unwrap(), b"edited");
+}
+
+#[tokio::test]
+async fn media_upload_removes_what_it_wrote_when_the_commit_fails() {
+    let e = env().await;
+    let library = uploads_library(&e);
+    let before = head(&e.dir);
+    let lock = e.dir.join(".git/index.lock");
+    std::fs::write(&lock, b"").unwrap();
+    let (s, v) = upload_media(&e, &branch(&e), Some("new/deeper"), &[("a.png", PNG)]).await;
+    std::fs::remove_file(&lock).unwrap();
+    assert!(s.is_server_error(), "{s}: {v}");
+    assert!(
+        v["error"]["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("cannot lock project index"),
+        "{v}"
+    );
+    assert!(
+        !library.join("new").exists(),
+        "created folders are removed too"
+    );
+    assert_eq!(head(&e.dir), before);
+}
+
+#[tokio::test]
+async fn media_upload_never_names_a_file_hidden() {
+    let e = env().await;
+    let library = uploads_library(&e);
+    let (s, v) = upload_media(
+        &e,
+        &branch(&e),
+        None,
+        &[(". .png", PNG), (". .env.png", PNG)],
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    for f in v["files"].as_array().unwrap() {
+        let name = f["name"].as_str().unwrap();
+        assert!(!name.starts_with('.'), "{name}");
+        assert!(library.join(name).exists(), "{name}");
+    }
+    let (_, listed) = list_media(&e, "default", "").await;
+    assert_eq!(listed["total"], 2, "{listed}");
+}
+
+#[tokio::test]
+async fn media_delete_puts_the_file_back_when_the_commit_fails() {
+    let e = env().await;
+    let library = uploads_library(&e);
+    std::fs::write(library.join("a.png"), PNG).unwrap();
+    commit_library(&e);
+    let before = head(&e.dir);
+    // A held Git index lock makes the checkpoint fail after the file was set aside.
+    let lock = e.dir.join(".git/index.lock");
+    std::fs::write(&lock, b"").unwrap();
+    let (s, v) = delete_media(&e, json!({"branch": branch(&e), "path": "a.png"})).await;
+    std::fs::remove_file(&lock).unwrap();
+    assert!(s.is_server_error(), "{s}: {v}");
+    // The commit itself failed (its scoped index lock), so the file was set aside and put back.
+    assert!(
+        v["error"]["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("cannot lock project index"),
+        "{v}"
+    );
+    assert_eq!(std::fs::read(library.join("a.png")).unwrap(), PNG);
+    assert!(staging_is_empty(&e.dir));
+    assert_eq!(head(&e.dir), before);
+}
+
+#[tokio::test]
+async fn media_writes_need_a_change() {
+    let e = env().await;
+    git_cli(&e.dir, &["checkout", "-q", "main"]);
+    let library = uploads_library(&e);
+    std::fs::write(library.join("a.png"), PNG).unwrap();
+    commit_library(&e);
+    let before = head(&e.dir);
+    let (s, v) = upload_media(&e, "main", None, &[("b.png", PNG)]).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["error"]["code"], "CHANGE_REQUIRED");
+    let (s, v) = delete_media(&e, json!({"branch": "main", "path": "a.png"})).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{v}");
+    assert_eq!(v["error"]["code"], "CHANGE_REQUIRED");
+    assert!(!library.join("b.png").exists());
+    assert_eq!(head(&e.dir), before);
+}
+
+#[tokio::test]
+async fn media_writes_refuse_another_library() {
+    let e = env().await;
+    uploads_library(&e);
+    let req = Request::builder()
+        .method("DELETE")
+        .uri(format!("/api/projects/{}/media/docs", e.id))
+        .header(header::HOST, "localhost")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(
+            json!({"branch": branch(&e), "path": "a.png"}).to_string(),
+        ))
+        .unwrap();
+    let (s, v) = send(&e.app, req).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "{v}");
+    assert_eq!(v["error"]["reason"], "no_media_library");
+}
+
+#[tokio::test]
+async fn media_delete_needs_a_configured_library() {
+    let e = env().await;
+    let (s, v) = delete_media(&e, json!({"branch": branch(&e), "path": "a.png"})).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "{v}");
+    assert_eq!(v["error"]["reason"], "no_media_library");
+}
+
+#[tokio::test]
+async fn media_delete_refuses_anything_outside_the_library() {
+    let e = env().await;
+    let library = uploads_library(&e);
+    std::fs::create_dir(library.join("sub")).unwrap();
+    std::os::unix::fs::symlink(
+        e.dir.join(orso::settings::settings_file(&e.dir)),
+        library.join("settings.png"),
+    )
+    .unwrap();
+    std::os::unix::fs::symlink(e.dir.join("src/content/blog/en"), library.join("elsewhere"))
+        .unwrap();
+    let before = head(&e.dir);
+    std::fs::write(library.join(".hidden.png"), PNG).unwrap();
+    std::fs::write(library.join("a.png"), PNG).unwrap();
+    for path in [
+        "../../orso.yml",
+        "/etc/hosts",
+        "settings.png",
+        "sub",
+        "",
+        ".hidden.png",
+        "sub/../a.png",
+        "elsewhere/welcome.md",
+    ] {
+        let (s, v) = delete_media(&e, json!({"branch": branch(&e), "path": path})).await;
+        assert_eq!(s, StatusCode::FORBIDDEN, "{path}: {v}");
+        assert_eq!(v["error"]["reason"], "unsafe_path", "{path}: {v}");
+    }
+    let (s, v) = delete_media(&e, json!({"branch": branch(&e), "path": "gone.png"})).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "{v}");
+    assert_eq!(v["error"]["code"], "ENOENT");
+    assert!(library.join(".hidden.png").exists());
+    assert!(e.dir.join(WELCOME).exists());
+    assert!(library.join("a.png").exists());
+    assert!(e.dir.join(orso::settings::settings_file(&e.dir)).exists());
+    assert!(library.join("settings.png").symlink_metadata().is_ok());
+    assert_eq!(head(&e.dir), before);
+}

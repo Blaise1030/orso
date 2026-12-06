@@ -42,3 +42,13 @@ The selector reads dependencies from the code: `crate::m` / `orso::m` paths and 
 Locally, `just test-affected` runs the same pick for your checkout, uncommitted changes included (`--dry-run` lists the commands, `--e2e` adds the Playwright specs). Use it instead of the full suite ([verification.md](verification.md)).
 
 Change the selector with its tests: `node --test .github/scripts/ci-select.test.mjs`.
+
+## Route contracts
+
+New routes and the integration tests that pin them, so a change to one shows which tests to read:
+
+| Route | Contract | Tests |
+|---|---|---|
+| `GET /api/projects/{id}/media/{library}?path=&page=&perPage=` | `{library, input, output, path, folders: [{name, path}], files: [{name, path, url, size}], page, perPage, total}`. Paths are library-relative; `..`, absolute, hidden and symlinked paths are refused (403, `unsafe_path`); no `media` → 404 `no_media_library` | `tests/content/content_images.rs` (`media_list_*`) |
+| `POST /api/projects/{id}/media/{library}` | multipart `branch`, optional `path` (folder), one `file` part each → `{files: [...]}`. At most 20 files of 10 MiB, and 60 MiB in all, per request (the web client batches). Images only (400 `unsupported_image`); needs the active change (409 `branch_changed`, `CHANGE_REQUIRED`); one checkpoint | `media_upload_*` |
+| `DELETE /api/projects/{id}/media/{library}` | JSON `{branch, path}` → `{path}`. Only a regular file inside the library (403 `unsafe_path`, 404 when missing), committed as it is (409 `uncommitted_media` otherwise, so history can restore it); needs the active change; one checkpoint, and a failed commit puts the file back | `media_delete_*`, `media_writes_*` |
