@@ -1,12 +1,12 @@
 import { defineStore } from "pinia";
-import { onScopeDispose, ref } from "vue";
+import { computed, onScopeDispose, ref } from "vue";
 import { useLocalStorage } from "@vueuse/core";
 import { useDaemon } from "@/core/daemon";
 import type { DevserverState } from "@/core/types";
 import { errorMessage, readPref, writePref } from "@orso/utils";
 import { useAgentOutboxStore } from "@/modules/chat";
 import type { PickedElement } from "./elementPicker";
-import type { Device } from "@/components/ui/browser-frame";
+import { DEVICE_WIDTH, type Device } from "@/components/ui/browser-frame";
 import { crashPrompt, pageErrorPrompt, type PageError } from "./pageErrors";
 
 
@@ -14,7 +14,18 @@ export const usePreviewStore = defineStore("preview", () => {
   const daemon = useDaemon();
   const outbox = useAgentOutboxStore();
 
-  const device = ref<Device>("desktop");
+  /**
+   * The saved device, one value for the whole machine like `dark`. Canvas has its own key below,
+   * so a user who saved Canvas before this key existed keeps it.
+   */
+  const savedDevice = useLocalStorage<string>("orso.preview.device", "desktop");
+  /** The device shown; a saved value that isn't one of the devices reads as Desktop. */
+  const device = computed<Device>({
+    get: () => (Object.hasOwn(DEVICE_WIDTH, savedDevice.value) ? (savedDevice.value as Device) : "desktop"),
+    set: (next) => {
+      savedDevice.value = next;
+    },
+  });
   /** Canvas mode: every device side by side on a pan/zoom board, instead of one frame. */
   const canvas = useLocalStorage("orso.preview.canvas", false);
   /** Force right-to-left layout in the preview. */
