@@ -22,6 +22,7 @@ pub use crate::github::http as github;
 pub use crate::plugins::http as plugins;
 pub mod health;
 pub use crate::content::http::history;
+pub use crate::content::http::media;
 // Projects routes live with their module (src/projects/http.rs).
 pub use crate::projects::http as projects;
 // Review routes live with their module (src/review/http.rs).
@@ -80,6 +81,15 @@ pub fn router(state: AppState) -> Router {
         .route("/api/github/signout", post(github::sign_out))
         .route("/api/github/repos", get(github::repos))
         .route("/api/plugins/catalog", get(plugins::catalog))
+        .route(
+            "/api/projects/{id}/media/{library}",
+            get(media::list)
+                .post(media::upload)
+                .delete(media::delete)
+                .layer(DefaultBodyLimit::max(
+                    crate::content::images::MAX_SAVE_BYTES,
+                )),
+        )
         .route("/api/projects/{id}/plugins", get(plugins::installed))
         .route(
             "/api/projects/{id}/plugins/{plugin}",

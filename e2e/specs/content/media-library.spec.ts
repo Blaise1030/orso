@@ -177,3 +177,49 @@ test("without media, uploads keep going to the entry's asset folder with relativ
   await expectLoaded(page.getByTestId("field-image-uploader").locator("img"));
   await expectLoaded(page.getByTestId("body-rich").getByAltText(BODY_ALT));
 });
+
+test("browse: the media library lists, deletes and reuses files", async ({ page, orso, templateProject }) => {
+  const { id: projectId, dir: projectDir } = templateProject;
+  fs.mkdirSync(path.join(projectDir, "public/uploads"), { recursive: true });
+  for (const name of ["a.png", "b.png"]) {
+    fs.writeFileSync(path.join(projectDir, "public/uploads", name), TINY_PNG);
+    git(projectDir, ["add", `public/uploads/${name}`]);
+  }
+  seedSettings(projectDir, "media:\n  input: public/uploads\n  output: /uploads");
+
+  const branch = await openSampleOnChange(page, orso.origin, orso.token, projectId, projectDir);
+  // Only the change is needed here; the title draft goes.
+  await page.getByTestId("content-discard").click();
+  await expect(page.getByTestId("content-unsaved")).toHaveCount(0);
+
+  // Media in the sidebar lists both files with thumbnails from the project's files.
+  await page.getByTestId("content-back").click();
+  await page.getByTestId("content-media").click();
+  const library = page.getByTestId("media-library");
+  const tile = (name: string) => library.locator(`[data-testid="media-file"][data-media-name="${name}"]`);
+  await expect(tile("a.png")).toBeVisible();
+  await expect(tile("b.png")).toBeVisible();
+  await expectLoaded(tile("b.png").locator("img"));
+
+  // Delete asks first, then removes the file on the change.
+  await tile("a.png").getByTestId("media-delete").click();
+  await page.getByTestId("media-delete-confirm").click();
+  await expect(tile("a.png")).toHaveCount(0);
+  await expect(tile("b.png")).toBeVisible();
+  expect(git(projectDir, ["ls-tree", "--name-only", `${branch}:public/uploads`]).split("\n")).toEqual(["b.png"]);
+  expect(git(projectDir, ["status", "--porcelain"])).toBe("");
+
+  // An entry's image field reuses an existing file instead of uploading one.
+  await collectionRow(page, "posts").click();
+  await entryRow(page, SAMPLE).click();
+  await page.getByTestId("field-image-choose").click();
+  const picker = page.getByTestId("image-dialog").getByTestId("media-library");
+  await picker.locator('[data-testid="media-file"][data-media-name="b.png"]').click();
+  await page.getByTestId("image-alt").fill(COVER_ALT);
+  await page.getByTestId("image-insert").click();
+  await saveAndExpect(page, 200);
+  await expect(page.getByTestId("content-unsaved")).toHaveCount(0);
+  const source = git(projectDir, ["show", `${branch}:${SAMPLE_PATH}`]);
+  expect(source).toMatch(/^image: "?\/uploads\/b\.png"?$/m);
+  await expectLoaded(page.getByTestId("field-image-uploader").locator("img"));
+});

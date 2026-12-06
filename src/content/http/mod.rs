@@ -2,6 +2,7 @@
 //! `history` holds the content history routes, re-exported as `crate::http::history`.
 
 pub mod history;
+pub mod media;
 
 use crate::content::catalog;
 use crate::content::images::{self, ImageMeta, Upload};
