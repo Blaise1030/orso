@@ -149,17 +149,23 @@ fn template_for<'a>(settings: &'a CommitSettings, action: &str) -> Option<&'a st
     }
 }
 
-/// Subject for a content commit: custom message, else rendered template, else `None`
-/// so the caller keeps its built-in summary (and `checkpoint:` prefix).
+/// Subject for a content commit: custom message (only when `allowCustomMessage` is on),
+/// else rendered template, else `None` so the caller keeps its built-in summary
+/// (and `checkpoint:` prefix). Empty template renders fall through to that builtin.
 pub fn content_commit_message(
     settings: &CommitSettings,
     tokens: &CommitTokens,
     custom: Option<&str>,
 ) -> Option<String> {
-    if let Some(custom) = custom.map(str::trim).filter(|s| !s.is_empty()) {
-        return Some(custom.to_string());
+    if settings.allows_custom_message() {
+        if let Some(custom) = custom.map(str::trim).filter(|s| !s.is_empty()) {
+            return Some(custom.to_string());
+        }
     }
-    template_for(settings, &tokens.action).map(|t| render_template(t, tokens))
+    template_for(settings, &tokens.action)
+        .map(|t| render_template(t, tokens))
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
 }
 
 /// Resolve project + node commit settings for a content collection name.
@@ -306,8 +312,9 @@ mod tests {
     }
 
     #[test]
-    fn custom_message_beats_template() {
+    fn custom_message_beats_template_when_allowed() {
         let settings = CommitSettings {
+            allow_custom_message: Some(true),
             templates: Some(CommitTemplates {
                 update: Some("content: {action} {filename}".into()),
                 ..Default::default()
@@ -323,6 +330,36 @@ mod tests {
             content_commit_message(&settings, &tokens, Some("   ")).as_deref(),
             Some("content: update a.md")
         );
+    }
+
+    #[test]
+    fn custom_message_ignored_when_disallowed() {
+        let settings = CommitSettings {
+            allow_custom_message: Some(false),
+            templates: Some(CommitTemplates {
+                update: Some("content: {action} {filename}".into()),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let tokens = CommitTokens::for_path("update", "notes", "a.md");
+        assert_eq!(
+            content_commit_message(&settings, &tokens, Some("custom note")).as_deref(),
+            Some("content: update a.md")
+        );
+    }
+
+    #[test]
+    fn empty_template_render_falls_through_to_builtin() {
+        let settings = CommitSettings {
+            templates: Some(CommitTemplates {
+                create: Some("   {unknown}  ".into()),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let tokens = CommitTokens::for_path("create", "notes", "a.md");
+        assert_eq!(content_commit_message(&settings, &tokens, None), None);
     }
 
     #[test]

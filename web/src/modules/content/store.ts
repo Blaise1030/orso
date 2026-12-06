@@ -165,6 +165,7 @@ export const useContentStore = defineStore("content", () => {
       entry.value = { ...kept, fields: cloneValue(draftFields.value) };
     }
     draftBody.value = kept.body ?? "";
+    commitMessage.value = "";
     changedOnDisk.value = false; clearSaveState();
   }
   const changedOnDisk = ref(false);
@@ -231,7 +232,7 @@ export const useContentStore = defineStore("content", () => {
     targetBranch = null;
     referenceEntries.value = {};
     projectId.value = id; selectedCollection.value = null; entry.value = null; lifecycle.value = null; entries.value = []; collections.value = []; nav.value = [];
-    draftSource.value = ""; draftFields.value = {}; draftItems.value = null; draftBody.value = ""; changedOnDisk.value = false; clearSaveState();
+    draftSource.value = ""; draftFields.value = {}; draftItems.value = null; draftBody.value = ""; commitMessage.value = ""; changedOnDisk.value = false; clearSaveState();
     await refresh();
   }
   /** Entry ids per target collection for reference pickers, reloaded in place by each refresh. */
@@ -314,7 +315,7 @@ export const useContentStore = defineStore("content", () => {
   /** Leave the detail view empty (no entry, no draft). */
   function closeEntry() {
     releaseImages(); targetBranch = null;
-    entry.value = null; lifecycle.value = null; draftSource.value = ""; draftFields.value = {}; draftItems.value = null; draftBody.value = ""; changedOnDisk.value = false; clearSaveState();
+    entry.value = null; lifecycle.value = null; draftSource.value = ""; draftFields.value = {}; draftItems.value = null; draftBody.value = ""; commitMessage.value = ""; changedOnDisk.value = false; clearSaveState();
   }
   /** After the project switched to `branch` (change created or switched): reload Content from it. */
   async function refreshForBranch(branch: string) {
@@ -326,7 +327,7 @@ export const useContentStore = defineStore("content", () => {
     if (!canLeave()) return;
     const version = ++selectionRequest; selectionPending = true;
     releaseImages();
-    creation.value = null; selectedCollection.value = name; targetBranch = null; entry.value = null; lifecycle.value = null; draftSource.value = ""; draftFields.value = {}; draftItems.value = null; draftBody.value = ""; entries.value = []; changedOnDisk.value = false; error.value = null; clearSaveState();
+    creation.value = null; selectedCollection.value = name; targetBranch = null; entry.value = null; lifecycle.value = null; draftSource.value = ""; draftFields.value = {}; draftItems.value = null; draftBody.value = ""; commitMessage.value = ""; entries.value = []; changedOnDisk.value = false; error.value = null; clearSaveState();
     try { const next = await daemon.api.listContentEntries(projectId.value, name); if (version === selectionRequest) entries.value = next; }
     catch(e) { if (version === selectionRequest) error.value = errorMessage(e); }
     finally { if (version === selectionRequest) selectionPending = false; }
@@ -363,7 +364,7 @@ export const useContentStore = defineStore("content", () => {
     if ((branch ?? boundBranch(e)) !== "main") checkDraft();
     saving.value = true; resumeAction = "save";
     try {
-      const message = commitMessage.value.trim();
+      const message = allowCustomMessage.value ? commitMessage.value.trim() : "";
       const update = {
         project: saved.id, collection: e.collection, id: e.id, branch: branch ?? boundBranch(e), hash: e.hash,
         ...(translated(e) ? { locale: e.locale } : {}),
@@ -531,6 +532,7 @@ export const useContentStore = defineStore("content", () => {
     creation.value = null;
     entry.value = null;
     draftSource.value = ""; draftFields.value = {}; draftItems.value = null; draftBody.value = "";
+    commitMessage.value = "";
     clearSaveState();
   }
   /**
@@ -553,7 +555,7 @@ export const useContentStore = defineStore("content", () => {
       const slug = spec?.field === "hidden" ? namedSlug(collection, nameFields, c.slug.trim()) : c.slug.trim();
       const listing = !!draftItems.value;
       const structured = collection.kind === "json" || collection.kind === "toml" || collection.kind === "datagrid";
-      const message = commitMessage.value.trim();
+      const message = allowCustomMessage.value ? commitMessage.value.trim() : "";
       const saved = await daemon.api.createContentEntry({
         project: id, collection: c.collection, slug, branch,
         fields: listing ? {} : cloneValue(draftFields.value),
