@@ -41,6 +41,7 @@ it("takes {primary} from view.primary, else title, name or label", () => {
   expect(filenameId("{primary}.md", ".md", "", "untitled", { name: "Ada Lovelace" }, at)).toBe("ada-lovelace");
   expect(filenameId("{primary}.md", ".md", "", "untitled", { label: "Big Sale", name: "" }, at)).toBe("big-sale");
   expect(filenameId("{primary}.md", ".md", "", "untitled", { title: "T", name: "N" }, at)).toBe("t");
+  expect(filenameId("{primary}.md", ".md", "", "untitled", { name: "N", label: "L" }, at)).toBe("n");
   expect(filenameId("{primary}.md", ".md", "sku", "untitled", { title: "T", sku: "AB-1" }, at)).toBe("ab-1");
   expect(filenameId("{primary}.md", ".md", "", "untitled", {}, at)).toBe("untitled");
 });

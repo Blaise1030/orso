@@ -254,3 +254,14 @@ it("creates an entry inside the folder its New entry button belongs to", async (
   el("content-save")!.click(); await flushPromises();
   expect(createContentEntry).toHaveBeenCalledWith(expect.objectContaining({ collection: "docs", folder: "a", slug: "a/hello" }));
 });
+
+it("names an entry from the collection's root when the template starts with /, whatever the folder", async () => {
+  const createContentEntry = vi.fn(async () => ({ ...saved, collection: "docs", id: "2026/hello", path: "docs/2026/hello.md" }));
+  await setup({ listContentEntries: docEntries, createContentEntry }, [docs("/{year}/{primary}.md")]);
+  await choose("docs");
+  document.body.querySelector<HTMLElement>('[data-tree-folder="a"] [data-testid="content-tree-new-entry"]')!.click(); await flushPromises();
+  const input = el<HTMLInputElement>("field-title")!;
+  input.value = "Hello";
+  input.dispatchEvent(new Event("input")); await flushPromises();
+  expect(useContentStore().entry?.id).toBe(`${new Date().getFullYear()}/hello`);
+});

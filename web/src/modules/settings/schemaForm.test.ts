@@ -152,7 +152,9 @@ describe("tree layout and filename templates", () => {
 
   it("accepts a tree view without columns, with node as a file name or { filename, hideDirs }", () => {
     expect(node({ view: { layout: "tree", node: "index.md", foldersFirst: true } })).toBe(true);
-    expect(node({ view: { layout: "tree", node: { filename: "_index.md", hideDirs: "nodes" } } })).toBe(true);
+    for (const hideDirs of ["nodes", "others", "all"]) {
+      expect(node({ view: { layout: "tree", node: { filename: "_index.md", hideDirs } } }), hideDirs).toBe(true);
+    }
     expect(node({ view: { layout: "list", fields: ["title"] } })).toBe(true);
   });
 
@@ -169,7 +171,7 @@ describe("tree layout and filename templates", () => {
     }
     for (const bad of ["//{primary}.md", "a\\{primary}.md", "../{primary}.md", "a/./{primary}.md", "a//{primary}.md", "{primary}/", "/"]) {
       expect(node({ filename: bad }), bad).toBe(false);
-      expect(node({ filename: { template: bad } }), bad).toBe(false);
+      expect(node({ filename: { template: bad, field: "create" } }), bad).toBe(false);
     }
   });
 });

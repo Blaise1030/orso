@@ -2353,6 +2353,24 @@ mod tests {
     }
 
     #[test]
+    fn content_rejects_a_filename_template_with_unusable_segments() {
+        for filename in [
+            serde_json::json!("//{primary}.md"),
+            serde_json::json!("../{primary}.md"),
+            serde_json::json!({"template": "a//{primary}.md", "field": "create"}),
+        ] {
+            let raw = serde_json::json!({
+                "content": [{ "name": "docs", "path": "docs", "filename": filename }]
+            });
+            let Value::Object(map) = raw else { panic!() };
+            let tmp = tempfile::tempdir().unwrap();
+            write_astro(tmp.path(), "astro.config.mjs");
+            let err = validate(tmp.path(), &map).unwrap_err();
+            assert!(err.contains_key("content"), "{filename}: {err:?}");
+        }
+    }
+
+    #[test]
     fn content_rejects_an_unknown_layout_or_hide_dirs() {
         for view in [
             serde_json::json!({"layout": "grid"}),

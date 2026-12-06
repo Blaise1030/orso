@@ -1230,6 +1230,7 @@ mod tests {
             "big-sale"
         );
         assert_eq!(id(None, json!({"title": "T", "name": "N"})), "t");
+        assert_eq!(id(None, json!({"name": "N", "label": "L"})), "n");
         assert_eq!(
             id(Some("sku"), json!({"title": "T", "sku": "AB-1"})),
             "ab-1"
