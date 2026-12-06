@@ -16,10 +16,17 @@ const DatePicker = defineAsyncComponent(() => import("./DatePicker.vue"));
 // CodeMirror and its languages load only when an entry has a code field.
 const CodeField = defineAsyncComponent(() => import("./CodeField.vue"));
 import ImageDialog, { ACCEPTED_IMAGES, IMAGE_REGISTRY, type ExistingImage, type PendingImage } from "./ImageDialog.vue";
+import MediaLibrary from "./MediaLibrary.vue";
+import { libraryForField } from "./media";
+import { useMediaLibraryStore } from "./mediaStore";
 import { REFERENCE_ENTRIES } from "./references";
 import { canAdd, canRemove, itemSummary, moveItem } from "./listItems";
 import { canRemoveItem, holdsReadonly } from "./readonly";
 import { DEFAULT_LOCALE, EDITING_LOCALE } from "./editingLocale";
+import { useChangesStore } from "@/modules/changes";
+import { useContentStore } from "./store";
+import UModal from "@nuxt/ui/components/Modal.vue";
+import type { MediaFile } from "@/core/types";
 
 defineOptions({ name: "FrontmatterForm" });
 
@@ -168,14 +175,52 @@ function chooseImage(image: PendingImage) {
   set(image.previewUrl);
   emit("image", { value: image.previewUrl, alt: image.alt });
 }
-function onFile(event: Event) {
-  const file = (event.target as HTMLInputElement).files?.[0];
+const content = useContentStore();
+const changes = useChangesStore();
+const mediaStore = useMediaLibraryStore();
+/** Library this file/image field uses; `false` hides browse/upload. */
+const fieldLibrary = computed(() => {
+  if (props.descriptor.media === false) return null;
+  return libraryForField(content.media, props.descriptor.media);
+});
+const fileMediaEnabled = computed(() => props.descriptor.type === "file" && fieldLibrary.value !== null);
+const fileError = ref<string | null>(null);
+const filePickerOpen = ref(false);
+async function onFile(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
   if (!file || locked.value) return;
+  fileError.value = null;
+  const lib = fieldLibrary.value;
+  if (lib && props.descriptor.type === "file") {
+    const branch = changes.active?.branch ?? null;
+    if (!branch) { fileError.value = "Start a change to upload files."; return; }
+    await mediaStore.open(content.projectId, "", lib.name);
+    await mediaStore.upload([file], branch);
+    if (mediaStore.error) {
+      fileError.value = mediaStore.error;
+      return;
+    }
+    const uploaded = mediaStore.files.find(f => f.name === file.name)
+      ?? mediaStore.files.find(f => f.name.replace(/-\d+(\.[^.]+)$/, "$1") === file.name);
+    if (uploaded) set(uploaded.url);
+    return;
+  }
   const clientId = crypto.randomUUID();
   const previewUrl = URL.createObjectURL(file);
   registry?.add({ clientId, file, alt: file.name, filename: file.name, previewUrl });
   set(`orso-file:${clientId}`);
 }
+function pickFile(file: MediaFile) {
+  set(file.url);
+  filePickerOpen.value = false;
+}
+const fileAccept = computed(() => {
+  const exts = fieldLibrary.value?.extensions;
+  if (!exts?.length) return undefined;
+  return exts.map(e => `.${e}`).join(",");
+});
 
 // Reference fields choose among the target collection's entries; without them, free text.
 const references = inject(REFERENCE_ENTRIES, null);
@@ -437,7 +482,7 @@ const placeholder = computed(() => (phrase.value ? `Enter ${phrase.value}` : "En
             @update:model-value="onImageChange"
           />
         </div>
-        <UButton v-if="registry?.library && !locked" type="button" color="neutral" variant="link" size="sm" icon="i-hugeicons-image-01" label="Choose existing" class="mt-1 px-0" :data-testid="`${id}-choose`" @click="chooseExisting" />
+        <UButton v-if="registry?.library && !locked && descriptor.media !== false" type="button" color="neutral" variant="link" size="sm" icon="i-hugeicons-image-01" label="Choose existing" class="mt-1 px-0" :data-testid="`${id}-choose`" @click="chooseExisting" />
         <ImageDialog v-model:open="imageOpen" :file="imageFile" :source="imageSource" @insert="chooseImage" @pick="pickImage" />
       </LabelTarget>
 
@@ -457,7 +502,39 @@ const placeholder = computed(() => (phrase.value ? `Enter ${phrase.value}` : "En
 
       <div v-else-if="descriptor.type === 'file'" class="grid gap-2">
         <UInput :id="id" :data-testid="id" class="w-full" :disabled="locked" :model-value="viewValue as string | undefined" @update:model-value="setText" />
-        <input v-if="!locked" type="file" :data-testid="`${id}-file`" @change="onFile" />
+        <template v-if="!locked && descriptor.media !== false">
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="file" class="text-sm" :accept="fileAccept" :data-testid="`${id}-file`" @change="onFile" />
+            <UButton
+              v-if="fileMediaEnabled"
+              type="button"
+              color="neutral"
+              variant="link"
+              size="sm"
+              icon="i-hugeicons-folder-01"
+              label="Choose existing"
+              class="px-0"
+              :data-testid="`${id}-choose`"
+              @click="filePickerOpen = true"
+            />
+          </div>
+          <p v-if="fileError" role="alert" class="text-error text-sm" :data-testid="`${id}-error`">{{ fileError }}</p>
+          <UModal v-model:open="filePickerOpen" title="Choose a file" description="Pick a file already in this media library." :ui="{ content: 'sm:max-w-3xl' }">
+            <template #body>
+              <div class="h-80">
+                <MediaLibrary
+                  v-if="fieldLibrary"
+                  mode="pick"
+                  :project-id="content.projectId"
+                  :library="fieldLibrary.name"
+                  :accept="fileAccept"
+                  :images-only="false"
+                  @pick="pickFile"
+                />
+              </div>
+            </template>
+          </UModal>
+        </template>
       </div>
 
       <UTextarea v-else-if="descriptor.type === 'string' && descriptor.multiline" :id="id" :data-testid="id" class="w-full" autoresize :rows="3" :disabled="locked" :placeholder="placeholder" :model-value="viewValue as string | undefined" @update:model-value="setText" />

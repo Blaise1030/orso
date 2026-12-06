@@ -387,7 +387,11 @@ pub fn asset_name(filename: &str, format: ImageFormat) -> String {
 pub fn media_name(filename: &str, format: Option<ImageFormat>) -> String {
     let base = filename.rsplit(['/', '\\']).next().unwrap_or_default();
     let base: String = base.chars().filter(|c| !c.is_control()).collect();
-    let base = base.trim().trim_start_matches('.').trim();
+    // Strip leading dots and spaces so `. .png` and `.hidden.png` never stay hidden.
+    let base = base
+        .trim()
+        .trim_start_matches(|c: char| c == '.' || c.is_whitespace())
+        .trim();
     let (stem, ext) = match base.rsplit_once('.') {
         Some((stem, ext))
             if !stem.trim().is_empty()
@@ -399,7 +403,11 @@ pub fn media_name(filename: &str, format: Option<ImageFormat>) -> String {
         _ => (base, None),
     };
     // Room for a collision suffix within common 255-byte name limits.
-    let mut stem: String = stem.chars().take(120).collect();
+    let mut stem: String = stem
+        .trim_start_matches(|c: char| c == '.' || c.is_whitespace())
+        .chars()
+        .take(120)
+        .collect();
     let ext = match format {
         Some(format) => {
             if stem.is_empty() {
@@ -590,6 +598,7 @@ struct Placement {
     /// `Some(output)` for a media library; `None` links relative to the entry's folder.
     output: Option<String>,
     entry_dir: String,
+    rename: super::file_types::MediaRename,
 }
 
 impl Placement {
@@ -601,10 +610,12 @@ impl Placement {
             .to_string();
         match crate::settings::media(root) {
             // `input` is relative to the repository root even when `root` is set (Pages CMS).
+            // Fields without `options.media` use the first library.
             Some(media) => Self {
                 dir: media.input,
                 output: Some(media.output),
                 entry_dir,
+                rename: media.rename,
             },
             None => Self {
                 dir: format!(
@@ -613,17 +624,31 @@ impl Placement {
                 ),
                 output: None,
                 entry_dir,
+                rename: super::file_types::MediaRename::Keep,
             },
         }
     }
 
-    /// The file name for an upload, before collision suffixes: a media library keeps the
-    /// original name; an entry folder uses a slug.
+    /// The file name for an upload, before collision suffixes: a media library follows its
+    /// `rename` policy; an entry folder uses a slug.
     fn name(&self, filename: &str, format: Option<ImageFormat>) -> String {
-        match (&self.output, format) {
-            (Some(_), format) => media_name(filename, format),
-            (None, Some(format)) => asset_name(filename, format),
-            (None, None) => raw_asset_name(filename),
+        match (&self.output, self.rename, format) {
+            (Some(_), rename, format) => {
+                let renamed =
+                    super::file_types::rename_filename(filename, rename, filename);
+                match rename {
+                    super::file_types::MediaRename::Keep => media_name(&renamed, format),
+                    _ => {
+                        let cleaned = media_name(&renamed, format);
+                        match (renamed.rsplit_once('.'), cleaned.rsplit_once('.')) {
+                            (Some((stem, _)), Some((_, ext))) => format!("{stem}.{ext}"),
+                            _ => cleaned,
+                        }
+                    }
+                }
+            }
+            (None, _, Some(format)) => asset_name(filename, format),
+            (None, _, None) => raw_asset_name(filename),
         }
     }
 

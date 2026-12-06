@@ -44,8 +44,31 @@ pub async fn collections(
     }
     let mut body = json!({ "collections": collections, "nav": nav });
     // Where saved uploads live, so the editor can show `output` URLs from the project's files.
-    if let Some(media) = crate::settings::media(&root) {
-        body["media"] = json!(media);
+    if let Some(media) = crate::settings::media_libraries(&root) {
+        // One unnamed library stays an object for older clients; a list is an array.
+        body["media"] = if media.len() == 1 && media[0].name == "default" {
+            json!({
+                "name": media[0].name,
+                "input": media[0].input,
+                "output": media[0].output,
+                "categories": media[0].categories,
+                "extensions": media[0].allowed_extensions().ok(),
+                "rename": media[0].rename,
+            })
+        } else {
+            json!(media
+                .iter()
+                .map(|m| json!({
+                    "name": m.name,
+                    "label": m.label,
+                    "input": m.input,
+                    "output": m.output,
+                    "categories": m.categories,
+                    "extensions": m.allowed_extensions().ok(),
+                    "rename": m.rename,
+                }))
+                .collect::<Vec<_>>())
+        };
     }
     Ok(Json(body))
 }

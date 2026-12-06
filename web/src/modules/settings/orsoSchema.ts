@@ -260,11 +260,25 @@ export const orsoSchema = z.looseObject({
   contentMerge: z.boolean().optional().meta(meta({ title: "Keep unknown keys", help: "Keep keys that are not in the schema when saving.", description: "When true (the default when omitted), saving an entry keeps keys that are not in the schema. When false, the save rewrites the document from the schema only.", default: true })),
   media: z.union([
     nonEmpty.meta(meta({ title: "Folder", help: "Short for the same folder as input and output.", examples: ["uploads"] })),
-    z.strictObject({
+    z.object({
+      name: z.string().optional().meta(meta({ help: "Id for options.media (default when omitted)." })),
+      label: z.string().optional().meta(meta({ help: "Name shown in the sidebar." })),
       input: nonEmpty.meta(meta({ help: "Folder the files are saved in, from the repo root.", description: "Folder the files are saved in, relative to the repository root, e.g. public/uploads.", examples: ["public/uploads"] })),
       output: z.string().meta(meta({ help: "Path or URL your site serves the folder at.", description: "Public path or URL the site serves the folder at, e.g. /uploads.", examples: ["/uploads"] })),
-    }).meta(meta({ title: "Input and output" })),
-  ]).optional().meta(meta({ title: "Media folder", help: "Where uploaded images are saved.", description: "Where uploaded images go. input is a folder relative to the repository root (even when root is set); entries store output + \"/\" + the file name. A string is short for { input: <string>, output: /<string> }. When omitted, uploads go to src/assets/<collection>/<entry>/ with paths relative to the entry." })),
+      categories: z.array(z.enum(["image", "document", "video", "audio", "compressed", "code", "font", "spreadsheet"])).optional().meta(meta({ help: "Allowed file type categories." })),
+      extensions: z.array(z.string().min(1)).optional().meta(meta({ help: "Allowed extensions; overrides categories.", examples: [["pdf", "png"]] })),
+      rename: z.union([z.boolean(), z.enum(["safe", "random"])]).optional().meta(meta({ help: "false keeps the name; safe slugifies; random hashes.", default: false })),
+    }).meta(meta({ title: "One library" })),
+    z.array(z.object({
+      name: nonEmpty.meta(meta({ help: "Unique id referenced by options.media." })),
+      label: z.string().optional().meta(meta({ help: "Name shown in the sidebar." })),
+      input: nonEmpty.meta(meta({ help: "Folder the files are saved in, from the repo root." })),
+      output: z.string().meta(meta({ help: "Path or URL your site serves the folder at." })),
+      categories: z.array(z.enum(["image", "document", "video", "audio", "compressed", "code", "font", "spreadsheet"])).optional(),
+      extensions: z.array(z.string().min(1)).optional(),
+      rename: z.union([z.boolean(), z.enum(["safe", "random"])]).optional(),
+    })).min(1).meta(meta({ title: "Named libraries" })),
+  ]).optional().meta(meta({ title: "Media libraries", help: "Where uploaded files are saved.", description: "Where uploaded files go. A string or { input, output } is one library. A list of named libraries lets a file or image field pick one with options.media (or false to hide browse/upload). When omitted, uploads go beside the entry." })),
   settings: z.looseObject({
     content: z.looseObject({
       merge: z.boolean().optional().meta(meta({ help: "Same as contentMerge.", description: "Keep keys the schema does not define when saving (Pages CMS spelling of contentMerge)." })),

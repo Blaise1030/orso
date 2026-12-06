@@ -1,12 +1,40 @@
 import type { MediaConfig } from "@/core/types";
 
+/** Normalize catalog `media` (one object or a list) into libraries. */
+export function mediaLibraries(media: MediaConfig | MediaConfig[] | null | undefined): MediaConfig[] {
+  if (!media) return [];
+  return Array.isArray(media) ? media : [{ name: media.name || "default", ...media }];
+}
+
+/** The library a field uses: omitted → first; a name → that one; `false` → none. */
+export function libraryForField(
+  media: MediaConfig | MediaConfig[] | null | undefined,
+  choice: string | false | undefined,
+): MediaConfig | null {
+  const libs = mediaLibraries(media);
+  if (choice === false || !libs.length) return null;
+  if (typeof choice === "string") return libs.find(l => l.name === choice) ?? null;
+  return libs[0] ?? null;
+}
+
 /**
  * The project file a stored media URL points at (`/uploads/a.png` with
  * `{ input: public/uploads, output: /uploads }` → `public/uploads/a.png`), or null when `src` is
- * not under the library's `output` or would leave its folder.
+ * not under any library's `output` or would leave its folder.
  */
-export function mediaAssetPath(media: MediaConfig | null | undefined, src: string): string | null {
-  if (!media || !src) return null;
+export function mediaAssetPath(
+  media: MediaConfig | MediaConfig[] | null | undefined,
+  src: string,
+): string | null {
+  for (const lib of mediaLibraries(media)) {
+    const path = oneLibraryPath(lib, src);
+    if (path) return path;
+  }
+  return null;
+}
+
+function oneLibraryPath(media: MediaConfig, src: string): string | null {
+  if (!src) return null;
   const prefix = `${media.output}/`;
   if (!src.startsWith(prefix)) return null;
   let rest: string;
