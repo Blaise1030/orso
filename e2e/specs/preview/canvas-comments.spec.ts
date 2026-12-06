@@ -160,3 +160,77 @@ test("a pin that can't be saved keeps the composer open with its text and the er
   // Still one new session and one first message: the retry reused the session and didn't resend.
   expect(chatPosts).toEqual({ created: 1, messages: 1 });
 });
+
+/** Press C, click the Desktop heading, type `note` and submit; waits for the pin. */
+async function leaveComment(page: Page, note: string, pinText: string) {
+  await pressOnBoard(page, "c");
+  await frame(page, "desktop").locator("#main h1").click();
+  await page.getByTestId("comment-text").fill(note);
+  await page.getByTestId("comment-submit").click();
+  await expect(pinsIn(page, "desktop")).toHaveText([pinText], { timeout: 60_000 });
+}
+
+test("click a pin to reopen its chat; it follows its page, and Delete pin keeps the chat", async ({
+  page,
+  orso,
+  templateProject,
+}) => {
+  const id = templateProject.id;
+  await openCanvas(page, orso, id);
+  await expect(frame(page, "desktop").locator("#main h1")).toBeVisible({ timeout: 120_000 });
+  await leaveComment(page, "make this bigger", "1");
+  const listed = async () => {
+    const res = await api(orso.origin, orso.token, "GET", `/api/projects/${id}/pins`);
+    return ((await res.json()) as { pins: { number: number; note: string; sessionId: string }[] }).pins;
+  };
+  const [saved] = await listed();
+
+  // F2.2: after a reload the pin is back with its number, on Desktop only.
+  await page.goto(`${orso.origin}/p/${id}`);
+  await page.getByTestId("workspace-tab-preview").click();
+  await expect(page.getByTestId("preview-board")).toBeVisible({ timeout: 60_000 });
+  await expect(frame(page, "tablet").locator("#main h1")).toBeVisible({ timeout: 120_000 });
+  await expect(pinsIn(page, "desktop")).toHaveText(["1"], { timeout: 60_000 });
+  await expect(pinsIn(page, "tablet")).toHaveCount(0);
+  await expect(pinsIn(page, "mobile")).toHaveCount(0);
+
+  // F2.1: with another (empty) chat showing, clicking the pin on its idle frame opens the menu and
+  // brings back the chat it started, with the transcript.
+  await page.getByTestId("chat-new").click();
+  await expect(page.getByTestId("chat-panel")).not.toContainText("make this bigger");
+  await pinsIn(page, "desktop").first().click();
+  await expect(page.getByTestId("pin-menu")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("pin-menu")).toContainText("Delete pin");
+  await expect(page.getByTestId("pin-orphan")).toHaveCount(0);
+  await expect(page.getByTestId("chat-panel")).toContainText("make this bigger", { timeout: 30_000 });
+  await expect(pinsIn(page, "desktop").first()).toHaveAttribute("data-selected", "true");
+  // The frame did not navigate.
+  await expect(page.getByTestId("preview-address")).toHaveValue("/");
+
+  // F3.3: another page on the Desktop frame hides the pin; coming back shows it.
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("pin-menu")).toBeHidden();
+  const address = page.getByTestId("preview-address");
+  await address.fill("/posts/");
+  await address.press("Enter");
+  await expect(page.getByTestId("preview-address")).toHaveValue("/posts/");
+  await expect(frame(page, "desktop").locator("body")).toBeVisible();
+  await expect(pinsIn(page, "desktop")).toHaveCount(0, { timeout: 30_000 });
+  await address.fill("/");
+  await address.press("Enter");
+  await expect(pinsIn(page, "desktop")).toHaveText(["1"], { timeout: 60_000 });
+
+  // F4.4: Delete pin removes the pin and leaves its chat in history.
+  await pinsIn(page, "desktop").first().click();
+  await page.getByTestId("pin-delete").click();
+  await expect(pinsIn(page, "desktop")).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.getByTestId("pin-menu")).toBeHidden();
+  expect(await listed()).toEqual([]);
+  const chats = await api(orso.origin, orso.token, "GET", `/api/chat/${id}`);
+  const { chats: history } = (await chats.json()) as { chats: { id: string }[] };
+  expect(history.map((c) => c.id)).toContain(saved!.sessionId);
+
+  // F1.6: the next comment is numbered 2, not 1 again.
+  await leaveComment(page, "and bolder", "2");
+  expect((await listed()).map((p) => p.number)).toEqual([2]);
+});
