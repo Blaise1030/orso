@@ -634,8 +634,7 @@ impl Placement {
     fn name(&self, filename: &str, format: Option<ImageFormat>) -> String {
         match (&self.output, self.rename, format) {
             (Some(_), rename, format) => {
-                let renamed =
-                    super::file_types::rename_filename(filename, rename, filename);
+                let renamed = super::file_types::rename_filename(filename, rename, filename);
                 match rename {
                     super::file_types::MediaRename::Keep => media_name(&renamed, format),
                     _ => {

@@ -353,10 +353,7 @@ fn media_rename_is_keep(r: &crate::content::file_types::MediaRename) -> bool {
 impl MediaConfig {
     /// Extensions this library accepts (explicit list, categories, or images by default).
     pub fn allowed_extensions(&self) -> Result<Vec<String>, String> {
-        crate::content::file_types::allowed_extensions(
-            &self.categories,
-            self.extensions.as_deref(),
-        )
+        crate::content::file_types::allowed_extensions(&self.categories, self.extensions.as_deref())
     }
 }
 
@@ -372,7 +369,9 @@ pub fn media(project: &Path) -> Option<MediaConfig> {
 
 /// The library named `name`, or `None` when missing.
 pub fn media_named(project: &Path, name: &str) -> Option<MediaConfig> {
-    media_libraries(project)?.into_iter().find(|m| m.name == name)
+    media_libraries(project)?
+        .into_iter()
+        .find(|m| m.name == name)
 }
 
 /// Resolve a field's `options.media`: omitted → first library; a name → that library; `false` → none.
@@ -483,7 +482,10 @@ fn parse_media_object(
             .filter_map(|v| v.as_str().map(|s| s.to_string()))
             .collect(),
         Some(_) => {
-            errors.insert(format!("{path}.categories"), "must be a list of strings".into());
+            errors.insert(
+                format!("{path}.categories"),
+                "must be a list of strings".into(),
+            );
             return None;
         }
     };
@@ -498,13 +500,19 @@ fn parse_media_object(
         Some(Value::Array(items)) => {
             let exts: Vec<String> = items
                 .iter()
-                .filter_map(|v| v.as_str().map(|s| s.trim_start_matches('.').to_ascii_lowercase()))
+                .filter_map(|v| {
+                    v.as_str()
+                        .map(|s| s.trim_start_matches('.').to_ascii_lowercase())
+                })
                 .filter(|s| !s.is_empty())
                 .collect();
             Some(exts)
         }
         Some(_) => {
-            errors.insert(format!("{path}.extensions"), "must be a list of strings".into());
+            errors.insert(
+                format!("{path}.extensions"),
+                "must be a list of strings".into(),
+            );
             return None;
         }
     };
@@ -518,7 +526,17 @@ fn parse_media_object(
             }
         },
     };
-    media_library_from_parts(name, label, input, Some(output), &categories, extensions, rename, path, errors)
+    media_library_from_parts(
+        name,
+        label,
+        input,
+        Some(output),
+        &categories,
+        extensions,
+        rename,
+        path,
+        errors,
+    )
 }
 
 fn media_library_from_parts(
@@ -2262,10 +2280,7 @@ mod tests {
             json!({ "media": { "input": "public/.GIT", "output": "/x" } }),
         ] {
             let err = media_from(raw.clone()).unwrap_err();
-            assert!(
-                err.keys().any(|k| k.starts_with("media")),
-                "{raw}: {err:?}"
-            );
+            assert!(err.keys().any(|k| k.starts_with("media")), "{raw}: {err:?}");
         }
     }
 
@@ -2278,7 +2293,10 @@ mod tests {
             "media:\n  input: public/uploads\n  output: /uploads\n",
         )
         .unwrap();
-        assert_eq!(media(tmp.path()), Some(default_lib("public/uploads", "/uploads")));
+        assert_eq!(
+            media(tmp.path()),
+            Some(default_lib("public/uploads", "/uploads"))
+        );
     }
 
     #[test]
@@ -2307,10 +2325,16 @@ mod tests {
         assert_eq!(media.len(), 2);
         assert_eq!(media[0].name, "images");
         assert_eq!(media[0].label.as_deref(), Some("Images"));
-        assert_eq!(media[0].rename, crate::content::file_types::MediaRename::Safe);
+        assert_eq!(
+            media[0].rename,
+            crate::content::file_types::MediaRename::Safe
+        );
         assert_eq!(media[1].name, "docs");
         assert_eq!(media[1].categories, vec!["document".to_string()]);
-        assert_eq!(media[1].rename, crate::content::file_types::MediaRename::Keep);
+        assert_eq!(
+            media[1].rename,
+            crate::content::file_types::MediaRename::Keep
+        );
     }
 
     #[test]
@@ -2323,12 +2347,12 @@ mod tests {
         )
         .unwrap();
         assert_eq!(media(tmp.path()).unwrap().name, "images");
-        assert_eq!(media_named(tmp.path(), "docs").unwrap().input, "public/docs");
-        assert!(media_named(tmp.path(), "missing").is_none());
         assert_eq!(
-            media_for_field(tmp.path(), None).unwrap().name,
-            "images"
+            media_named(tmp.path(), "docs").unwrap().input,
+            "public/docs"
         );
+        assert!(media_named(tmp.path(), "missing").is_none());
+        assert_eq!(media_for_field(tmp.path(), None).unwrap().name, "images");
         assert_eq!(
             media_for_field(tmp.path(), Some(&json!("docs")))
                 .unwrap()
