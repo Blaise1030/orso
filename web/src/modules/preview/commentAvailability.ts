@@ -19,6 +19,6 @@ export interface FrameHealth {
 export function commentDisabledReason(health: FrameHealth): string | null {
   if (health.version !== undefined && health.version < COMMENT_BRIDGE_VERSION) return "Update the Orso Astro integration";
   if (health.buildError) return "This page failed to build. Fix the error to comment.";
-  if (health.version === undefined && health.silent) return "This page isn't running. Check that the dev server is up.";
+  if (health.version === undefined && health.silent) return "This page isn't running: it failed to build, or the dev server is stopped.";
   return null;
 }

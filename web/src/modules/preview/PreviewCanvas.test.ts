@@ -492,7 +492,7 @@ describe("PreviewCanvas", () => {
     describe("F1.8: a frame whose page can't take comments says why", () => {
       const UPDATE = "Update the Orso Astro integration";
       const BUILD = "This page failed to build. Fix the error to comment.";
-      const NOT_RUNNING = "This page isn't running. Check that the dev server is up.";
+      const NOT_RUNNING = "This page isn't running: it failed to build, or the dev server is stopped.";
       const ready = (version: number) => ({ op: "ready", version, capture: true });
       const reason = (w: { find: (s: string) => { exists(): boolean; text(): string } }, d: string) => {
         const el = w.find(`[data-testid='board-frame-reason-${d}']`);

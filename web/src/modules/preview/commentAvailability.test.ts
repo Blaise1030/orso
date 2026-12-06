@@ -22,7 +22,7 @@ describe("F1.8: why a frame can't take comments", () => {
 
   it("a page whose bridge never answered (no dev server behind it) says it isn't running", () => {
     expect(commentDisabledReason({ buildError: false, silent: true })).toBe(
-      "This page isn't running. Check that the dev server is up.",
+      "This page isn't running: it failed to build, or the dev server is stopped.",
     );
   });
 
