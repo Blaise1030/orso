@@ -49,8 +49,8 @@ A collection needs a `name` (unique across the whole list, groups included) and 
 | `yaml`     | YAML data                                | `*.yml` or `*.yaml`   |
 | `toml`     | TOML data                                | `*.toml`              |
 | `datagrid` | A CSV table                              | `*.csv`               |
-| `code`     | Any text file, edited as code            | `*.` and the file's extension |
-| `raw`      | Any text file, edited as plain text      | `*.` and the file's extension |
+| `code`     | Any text file, edited as code            | `*.` and the file's extension; set `kind` yourself |
+| `raw`      | Any text file, edited as plain text      | `*.` and the file's extension; set `kind` yourself |
 
 A JSON, YAML, TOML or CSV collection can also name a single file as its pattern, such as `pattern: "team.json"`. Each field needs a `name` and a `type` such as `string`, `text`, `number`, `boolean`, `date`, `select`, `image`, `reference`, `array` or `object`. A field named `body` with type `rich-text` is the Markdown body. The optional `view` chooses the columns of the entry list, the column that opens an entry (`primary`), and the first sort and search.
 

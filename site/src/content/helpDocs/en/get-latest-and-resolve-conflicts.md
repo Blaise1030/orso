@@ -27,7 +27,7 @@ orso shows each page that both of you changed. For each one, choose:
 
 - **Keep your version** to keep what you wrote.
 - **Use the live site's version** to take what your teammate published.
-- **Keep both** to keep both changes.
+- **Keep both** to keep both changes. It is greyed out for images and other binary files, and when one side deleted the file.
 
 When every page has a choice, choose **Save and continue**. Check the preview, then carry on.
 

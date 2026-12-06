@@ -2,7 +2,7 @@
 title: Media
 description: Choose the folders uploaded files are saved in, and which types each field accepts.
 category: existing-site
-order: 7
+order: 9
 ---
 By default, orso saves an image you upload next to its entry, in `src/assets/<collection>/<entry>/`, and links it with a path relative to the entry. Astro then optimises it when it builds your site.
 

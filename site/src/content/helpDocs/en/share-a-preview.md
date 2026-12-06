@@ -10,7 +10,7 @@ When your task is ready for others to see, choose **Share preview** in the heade
 ## What happens
 
 1. orso pushes your task's branch to GitHub.
-2. It opens a draft pull request into the live site's branch (usually `main`), with the task's title.
+2. It opens a draft pull request into `main`, the live site's branch, with the task's title.
 3. If your site uses the template's deploy workflow ([set it up](/help/publish-to-cloudflare/)), the pull request gets its own deployed preview. Once the deploy finishes, **Open deployed preview** appears in the task's status menu.
 
 Send the preview link to anyone who needs to see the task. They don't need orso to open it.

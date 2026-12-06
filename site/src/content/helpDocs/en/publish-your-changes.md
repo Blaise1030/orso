@@ -21,7 +21,7 @@ Start a **New task** for your next piece of work. Keeping each task small and fo
 
 When **Publish** is greyed out, the menu says why under it.
 
-- **There's nothing in this task to publish yet.** Make an edit first.
+- **Make an edit first: there's nothing in this task to publish yet.**
 - **A reviewer sent this task back.** Fix what they asked for, then [share it again](/help/share-a-preview/). See [Review a task](/help/review-a-change/).
 - **This task was closed without publishing.** Start a **New task**.
 - **This task can't be published yet.** One of these is usually the reason:
