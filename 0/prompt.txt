@@ -1,0 +1,161 @@
+[T3 Code: the agent in T3 thread "fa5733b4-0026-40e7-ac43-e6e94990835c" sent this message, not the user.]
+
+Orchestrator: your background `git fetch` (task baoqxq6q4) is hung. The `git-remote-entire` helper stalls on shutdown in this repo. Stop that task with TaskStop. You don't need to fetch: the sibling slices already fetched, and worktrees share refs, so `origin/features/pages-cms-parity` is already local at 72786cff. Run `git checkout -b feat/pages-cms-parity-144-union-color origin/features/pages-cms-parity` and carry on with buildkit. If you have to fetch again later, wrap it in `timeout 60`.
+
+---
+
+<task-notification>
+<task-id>a32524bdb806e5d55</task-id>
+<tool-use-id>toolu_01S9cX4PaURTpZZiKqcASSEh</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-blaise--t3-worktrees-cms-t3-1e4b3dbf-1b4e419dbecd4825/91ae02ae-4fcb-47fe-8b1c-370373951ead/tasks/a32524bdb806e5d55.output</output-file>
+<status>completed</status>
+<summary>Agent "Goldfish comprehension review" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>**What this proposes**
+
+The PR makes `type: union` fields in `orso.yml` usable. Variants come from `blocks` (the same shape a block field uses) or, if there are no blocks, from the object fields under `fields`. The chosen variant's name is stored under a `discriminator` key, which defaults to `type`. A union with no variants becomes read-only (`unsupported`), and `color` becomes a known type. The variant picker now shows each variant's `label`.
+
+**How the existing system works, per this document**
+
+The daemon turns `orso.yml` fields into descriptors for the entry form. Unknown types become read-only `unsupported`. Before this PR, a union reached the form with no variants, so nothing could be picked. Saving checks a union through its variants and replaces a top-level field whole.
+
+**Findings**
+
+1. **Major**, Risk and rollback, first bullet. A config error replaces the old behaviour, but the PR doesn't say how far it reaches. The no-variants case says "The collection still loads", but the error case says nothing. Does the error stop the whole collection or the whole project from loading? Also, the old schema text read "union (with nested fields)". That suggests configs already put plain fields under `fields`, and they would now hit this error. Who is affected and how badly is left unstated.
+
+2. **Major**, Evidence (saved file) and the e2e comment "may be written in YAML flow style". The seeded `hero` was YAML block style; after saving it is a one-line JSON-style object. The PR doesn't say whether this reformatting is existing behaviour or caused by this change. A reader can't tell if it is a side effect to expect.
+
+3. **Nit**, What changed. "Pages CMS" (also in the base branch name) is never defined or linked. A reader can't see what "parity" is measured against.
+
+4. **Nit**, "Out of scope: … (slice 9)". "Slice 9" isn't linked. It probably belongs to #138, but the PR should say so.
+
+5. **Nit**, Review. "Platform review needed: none (no shared seams touched)": "platform review" and "shared seams" are team terms with no definition. "demokit" in Evidence is also unexplained.
+
+6. **Nit**, What changed, `label` bullet. It covers labels for `blocks` variants only. The PR doesn't say where a label comes from for a `fields`-style variant, or whether one is carried at all.
+
+7. **Nit**, What changed / diff `union_descriptor`. Nothing says what happens when a variant has its own field with the discriminator's name, such as `type`. The diff silently overwrites it.
+
+8. **Nit**, Issue section. `docs/conventions/git.md` says to link with `Fixes #&lt;issue&gt;`, but the body uses `Closes #144`. Both work on GitHub, but it isn't the documented form.</result>
+<usage><subagent_tokens>26158</subagent_tokens><tool_uses>2</tool_uses><duration_ms>22467</duration_ms></usage>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>a43cd269258fb9aee</task-id>
+<tool-use-id>toolu_01P78KxsQxjyUa7i7k1aPQ8U</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-blaise--t3-worktrees-cms-t3-1e4b3dbf-1b4e419dbecd4825/91ae02ae-4fcb-47fe-8b1c-370373951ead/tasks/a43cd269258fb9aee.output</output-file>
+<status>completed</status>
+<summary>Agent "Goldfish design_critic review" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>**Design Critic Goldfish: REVIEW of PR #144 (union variants and color)**
+
+No Blockers. Nothing breaks the layering rules in `architecture.md`: every change stays inside the `content` module (`src/content/catalog.rs`, `web/src/modules/content/`, `e2e/specs/content/`), and no port, event or `AppState` field is touched.
+
+**Major: a discriminator that matches a field name is overwritten without warning.** `pr.diff`, `block_variants` and `union_descriptor` (`props.insert(discriminator.into(), …)`). If a variant has its own field named `type`, or named whatever `discriminator` is set to, the literal replaces that field and its data is lost on save. Reject the collision with a config error, and add a test.
+
+**Major: duplicate variant names are not checked.** `block_variants` and the `fields` branch of `union_descriptor`. Two variants with the same name produce two picker items with the same `value`. `FrontmatterForm.vue` then resolves either one to the first match, because `variant` uses `find`. Reject duplicate names.
+
+**Major: malformed unions are handled two different ways.** PR body, "Risk and rollback", and the `must be an object with fields` error in the diff. A union with no variants is shown read-only and the collection still loads. A union whose `fields` contain non-object entries now gives a config error, which blocks the whole collection. Configs that loaded before this PR can now fail to load. Either degrade that case to `unsupported` too, or say why the two cases differ.
+
+**Major: stored values that match no variant are not covered.** `FrontmatterForm.vue`, the `variant` computed. A file whose `type` names no configured variant, or that has no discriminator key at all, leaves `variant` as `null`. Neither the PR nor the tests say what the form shows, or whether a save then keeps or wipes the value. Add a test, or state the behaviour in the PR.
+
+**Major: non-hex colours are untested.** PR body says "picker writes `#rrggbb`", and the schema description says "a CSS colour". A native colour input cannot show `red` or `rgb(…)`. The PR does not show that an existing non-hex value survives an edit to some other field. Test this, or narrow the schema text to hex only.
+
+**Nit: `fields` is ignored without warning when `blocks` is also set.** `union_descriptor`, the `match (blocks, fields)`. The same happens when `blocks` is present but is not an array. Warn, or reject the config.
+
+**Nit: list limits for listed unions are untested.** `listed_union_is_a_list_of_the_union` never checks that `min` and `max` are kept, although `block_descriptor` keeps them through `list_meta`.
+
+**Nit: saving rewrites nested YAML as JSON.** PR "Evidence" shows the saved file as `hero: {"type":"video",…}`. This adds diff noise for authors. It may predate this PR, but it should be noted as a follow-up.
+
+**Nit: `just test-affected` did not finish.** It stopped at the Rust step, so the web tests were run by hand and the 3 Rust failures were left for CI. Link a green CI run before merge.</result>
+<usage><subagent_tokens>28486</subagent_tokens><tool_uses>2</tool_uses><duration_ms>28886</duration_ms></usage>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>adb44dc6737dbfb99</task-id>
+<tool-use-id>toolu_01BeP58Fz3yL4u5kNZBnvbe1</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-blaise--t3-worktrees-cms-t3-1e4b3dbf-1b4e419dbecd4825/91ae02ae-4fcb-47fe-8b1c-370373951ead/tasks/adb44dc6737dbfb99.output</output-file>
+<status>completed</status>
+<summary>Agent "Goldfish test_critic on PR" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>I found no Blockers: every criterion has a test that would fail if its behaviour broke. There are two Majors, both outside the five criteria, and three Nits.
+
+| Criterion | Test | Catches a broken implementation? |
+|---|---|---|
+| 1. Choose video, fill `url`, save gives `{type: video, url}` | e2e `field-types.spec.ts` › "union and color" › "author picks a union variant…" (exact `toEqual` through the daemon, plus the raw file) | Yes |
+| 2. Switching variant leaves nothing stale | Same e2e (raw file must not contain `src`, `alt`, `cover.png` or `image`; daemon read must be exactly the new variant); also `FrontmatterForm.test.ts` › "names each union variant by its label…" (form value is `{type:"video", url:""}`) | Yes |
+| 3. Colour picker writes `#rrggbb` | Same e2e (`accent: "#ff8800"` in the raw file and through the API) | Partly |
+| 4. Union descriptor builds variants and discriminator from `fields` / `blocks` | `union_with_blocks_gives_one_variant_per_block_keyed_by_type`, `union_with_fields_gives_one_variant_per_object_field`, `union_discriminator_can_be_renamed`, `listed_union_is_a_list_of_the_union` | Yes |
+| 5. `color` is a known type | `color_is_a_known_type` (compared against an unknown type, which comes out `unsupported`) | Yes |
+
+**Findings**
+
+1. **Major.** The new config error has no test (`field_descriptor_tests`). The PR's Risk section adds `union variant "x" must be an object with fields` for a `fields` entry that isn't an object. If the code silently dropped that entry, or built a variant with no fields, every test would still pass. Add a test where a `fields` union has a `string` entry and assert the config error.
+
+2. **Major.** No test says what happens when a union has both `blocks` and `fields`. The PR says `blocks` wins. If the order were reversed, or the two lists merged, nothing would fail. Add a test with both, each giving different variant names, and assert that only the `blocks` names appear.
+
+3. **Nit.** `union_without_variants_is_shown_read_only` only covers a union with neither key. If `blocks: []` or `fields: []` produced a union with zero variants that can't be picked (the bug this slice fixes), it would still pass. Add the empty-list cases.
+
+4. **Nit.** Criterion 3 is only partly covered. The e2e fills the picker with a value already in `#rrggbb` form and checks one lowercase value. If the form stored the input as-is with no normalisation, the test would pass the same way. The PR contests this on the grounds that the native picker always produces `#rrggbb`. That's acceptable, but the test proves the value gets saved, not the format.
+
+5. **Nit.** Variant labels are tested for the `blocks` shape only (`video["label"]`). If a `fields`-shape variant lost its `label`, `union_with_fields_gives_one_variant_per_object_field` would still pass. Assert a label there too.
+
+The testing standard is met: expected values are literals, nothing is mocked, the raw file is checked as well as the parser, and nothing is skipped. The web test sits outside a `describe`, which is already recorded as declined, so it is not raised again.</result>
+<usage><subagent_tokens>26924</subagent_tokens><tool_uses>4</tool_uses><duration_ms>32034</duration_ms></usage>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>ad08aa4a48bfe7aab</task-id>
+<tool-use-id>toolu_01UNcdhyNDCqnkvv9hi3gem1</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-blaise--t3-worktrees-cms-t3-1e4b3dbf-1b4e419dbecd4825/91ae02ae-4fcb-47fe-8b1c-370373951ead/tasks/ad08aa4a48bfe7aab.output</output-file>
+<status>completed</status>
+<summary>Agent "Code review PR #184" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>I found no Blockers. There are two Majors that are really cases this change makes worse, and a few Nits. I checked them by reading the code only; I didn't run anything.
+
+**Data flow looks right.** I followed the new descriptors through `retain_schema`, Rust and web validation, `chosen_variant` and the readonly checks (`variant_of`, `held_readonly`, `holdsReadonly`, `variantLocked`). Union and `color` work the same way they already do for block items. The label index in `FrontmatterForm.vue:59` matches the variants one to one.
+
+**Major 1: a variant from `fields` with no `fields` key stops every collection from loading.** `src/content/catalog.rs:620-627`
+- Input: `{name: hero, type: union, fields: [{name: none, type: object}, {name: video, type: object, fields: [...]}]}`.
+- What goes wrong: the general path adds `properties` only when `fields` or `properties` is set. So `none` fails with `union variant "none" must be an object with fields`.
+- Why it matters: `collection_from_config` errors are gathered into one result (line 757), so the whole content config fails to load.
+- It's also inconsistent: the same variant written under `blocks` works, because `block_variants` treats missing `fields` as `[]`. And the PR shows a union with no variants read-only so the collection still loads, yet one odd variant takes every collection down.
+- Fix: when a variant has no `properties`, use an empty map. Keep the error for things that really aren't objects, such as `list`, `block` or a nested union.
+
+**Major 2: a variant field named the same as the discriminator is silently overwritten.** `catalog.rs:561-566` and `628-631`
+- Input: `{type: union, fields: [{name: link, type: object, fields: [{name: type, type: select, values: [internal, external]}]}]}`.
+- What goes wrong: the literal `type: link` replaces the author's `type` select, so that select disappears and saves write `type: link`.
+- Blocks had the same problem before, but union now accepts any shape from `fields`, which makes it more likely to happen.
+- Fix: return a config error (`field "type" clashes with discriminator; set discriminator:`), or at least add a test that shows it.
+
+**Nit 1: a variant marked `readonly: true` isn't greyed out in the form.** `catalog.rs:624` / `FrontmatterForm.vue:372`
+- `copy_field_meta` puts `readonly: true` on a variant from `fields`, and the daemon refuses edits to it.
+- The form's children only get the union's own `locked`, so the author can type and then gets refused on save.
+- Fix: pass `:readonly="locked || variant.readonly"`, or drop `readonly` from variant descriptors.
+
+**Nit 2: `blocks` silently wins over `fields`.** `catalog.rs:604-606`
+- `blocks: []` together with a non-empty `fields` gives no variants, so the field shows read-only and `fields` is ignored without any message.
+- Fix: when `blocks` is empty, try `fields` next, or error when both are set.
+
+**Nit 3: union config errors don't say which field they're about.** `catalog.rs:609, 616`
+- "union variants must be objects" and "each union variant needs a name" don't name the field, which makes a config with several unions hard to fix.
+- Fix: add the union field's `name` to the message.
+
+**Nit 4: the JSON schema's `blocks` description is out of date.** `schemas/orso.schema.json:462`
+- It still says "Shapes allowed in a block field … type discriminator".
+- Fix: mention union and the `discriminator` option. Optionally declare `discriminator` as a property with a description.
+
+**Nit 5: a hidden variant is still offered.** `catalog.rs:607-635`
+- In the `fields` branch, `hidden: true` and the `body` name skip are ignored (`fields_to_descriptor_inner` checks both), so a hidden variant appears in the picker.
+
+Things I checked that are fine:
+- `retain_schema` merges every variant's properties for a union. Switching variant can't leave stale keys behind, because the web replaces the whole object.
+- `notEmpty` on a union is harmless, since `not_empty` only applies to text types.
+- `color` was already in `validate.rs` and `validate.ts` (`TEXT_TYPES`, `type_ok`) and in `core/types.ts`.</result>
+<usage><subagent_tokens>57824</subagent_tokens><tool_uses>15</tool_uses><duration_ms>96991</duration_ms></usage>
+</task-notification>
