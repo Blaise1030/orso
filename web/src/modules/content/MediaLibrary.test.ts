@@ -51,6 +51,7 @@ it("deletes only after confirmation, and a cancel keeps the file", async () => {
   $('[data-testid="media-delete-cancel"]')!.click(); await flushPromises();
   expect(api.deleteMedia).not.toHaveBeenCalled();
   (tile("a.png")!.querySelector('[data-testid="media-delete"]') as HTMLElement).click(); await flushPromises();
+  api.listMedia.mockResolvedValueOnce(listing([]));
   $('[data-testid="media-delete-confirm"]')!.click(); await flushPromises();
   expect(api.deleteMedia).toHaveBeenCalledWith("p", "default", { branch: "content/a", path: "a.png" });
   expect(tile("a.png")).toBeNull();
@@ -61,4 +62,15 @@ it("turns upload and delete off without a change, and says why", async () => {
   expect(($('[data-testid="media-upload"]') as HTMLButtonElement).disabled).toBe(true);
   expect((tile("a.png")!.querySelector('[data-testid="media-delete"]') as HTMLButtonElement).disabled).toBe(true);
   expect($('[data-testid="media-needs-change"]')?.textContent).toMatch(/start a change/i);
+});
+
+it("picks only images, and leaves uploading to the dialog's own Upload new", async () => {
+  api.listMedia.mockResolvedValue(listing([file("a.png"), file("brochure.pdf")]));
+  useChangesStore().active = { branch: "content/a", title: "X" };
+  w = mount(MediaLibrary, { props: { projectId: "p", mode: "pick" }, attachTo: document.body });
+  await flushPromises();
+  expect(tile("a.png")).not.toBeNull();
+  expect(tile("brochure.pdf")).toBeNull();
+  expect($('[data-testid="media-upload"]')).toBeNull();
+  expect($('[data-testid="media-delete"]')).toBeNull();
 });

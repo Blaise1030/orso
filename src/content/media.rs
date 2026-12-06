@@ -320,9 +320,16 @@ fn write_new(target: &Path, bytes: &[u8]) -> Result<(), ApiError> {
     Ok(())
 }
 
+fn uncommitted(rel: &str) -> ApiError {
+    ApiError::conflict(format!(
+        "{rel} has changes that aren't saved in the project's history, so a delete couldn't be undone; save or discard them first"
+    ))
+    .with_reason("uncommitted_media")
+}
+
 /// Delete the library file `rel` and commit the removal on the active change `branch`. Only a
-/// regular file inside the library can go; the file is set aside until the commit lands, so a
-/// failed commit puts it back.
+/// regular file inside the library, committed as it is (so history can restore it), can go. The
+/// file is set aside until the commit lands, so a failed commit puts it back.
 pub async fn delete(
     state: &AppState,
     project: &str,
@@ -344,6 +351,16 @@ pub async fn delete(
         )));
     }
     m::require_content_change(&root, branch).await?;
+    // Only a file committed as it is can come back from history; anything else would be lost.
+    let status = git::run_env(
+        &root,
+        &["status", "--porcelain", "--ignored", "--", &file_rel],
+        &[],
+    )
+    .await?;
+    if !status.trim().is_empty() {
+        return Err(uncommitted(rel));
+    }
 
     // Set aside in the staging folder (same filesystem; swept by the next content mutation if
     // the process dies before the commit).
@@ -367,6 +384,8 @@ pub async fn delete(
     let summary = format!("Delete {rel} from media");
     let paths = [PathBuf::from(&file_rel)];
     let checkpoint = match git::checkpoint_paths(&root, &summary, &paths).await {
+        // No commit means nothing in history holds the file: put it back.
+        Ok(None) => return Err(journal.fail(uncommitted(rel))),
         Ok(cp) => cp,
         Err(e) => return Err(journal.fail(e)),
     };

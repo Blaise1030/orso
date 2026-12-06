@@ -228,5 +228,7 @@ test("browse: the media library lists, deletes and reuses files", async ({ page,
   await expect(page.getByTestId("content-unsaved")).toHaveCount(0);
   const source = git(projectDir, ["show", `${branch}:${SAMPLE_PATH}`]);
   expect(source).toMatch(/^image: "?\/uploads\/b\.png"?$/m);
+  // Reusing uploads nothing: the library is as it was.
+  expect(git(projectDir, ["ls-tree", "--name-only", `${branch}:public/uploads`]).split("\n")).toEqual(["b.png", "c.png"]);
   await expectLoaded(page.getByTestId("field-image-uploader").locator("img"));
 });

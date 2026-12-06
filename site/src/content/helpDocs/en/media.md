@@ -37,7 +37,7 @@ The editor shows saved images from the media folder, and Preview shows them as y
 With `media` set, **Media** appears at the top of the Content sidebar. It shows the files in the media folder with thumbnails, folder by folder.
 
 - **Upload** adds images (PNG, JPEG, WebP or GIF, up to 10 MiB each) under their own names, as above.
-- The delete button on a file removes it, after you confirm. Entries that still link to it show a broken image, so change them first.
+- The delete button on a file removes it, after you confirm. Entries that still link to it show a broken image, so change them first. A file that isn't saved in your project's history yet (added outside orso and never committed, or changed since) can't be deleted here, because the delete couldn't be undone.
 - Uploads and deletes are saved on your change, one commit each. Start a change first; without one, the buttons are turned off.
 
 ## Reuse a file

@@ -195,6 +195,25 @@ describe("body editor image inputs", () => {
     expect(add).toHaveBeenCalledTimes(1);
   });
 
+  it("chooses an existing library file into the body by its URL, uploading nothing", async () => {
+    h.daemon = createFakeDaemon(mediaApi());
+    setActivePinia(createPinia());
+    const add = vi.fn();
+    const w: VueWrapper = mount(MarkdownBodyEditor, {
+      props: { body: "Hello\n", original: "Hello\n", kind: "markdown", rich: false, onChange: (v: { body: string }) => w.setProps({ body: v.body }) },
+      global: { provide: { [IMAGE_REGISTRY as symbol]: { add, library: { projectId: "p" } } } },
+      attachTo: document.body,
+    });
+    mounted.push(w); await flushPromises();
+    w.get('[data-testid="body-raw"] .cm-content').element.dispatchEvent(transfer("drop", png()));
+    await flushPromises();
+    $('[data-testid="image-source-library"]')!.click(); await flushPromises();
+    tile("b.png")!.click(); await flushPromises();
+    await insert("A cat");
+    expect(rawText(w)).toContain("![A cat](/uploads/b.png)");
+    expect(add).not.toHaveBeenCalled();
+  });
+
   it("blank alt inserts nothing; cancelling leaves the body alone", async () => {
     const { w, last } = await editor("Hello\n", false);
     w.get('[data-testid="body-raw"] .cm-content').element.dispatchEvent(transfer("drop", png()));

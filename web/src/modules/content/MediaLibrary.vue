@@ -6,15 +6,15 @@ import UButton from "@nuxt/ui/components/Button.vue";
 import UEmpty from "@nuxt/ui/components/Empty.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
-import { useDaemon } from "@/core/daemon";
+import { useDaemon } from "@/infrastructure";
 import type { MediaFile } from "@/core/types";
 import { useChangesStore } from "@/modules/changes";
 import { useMediaLibraryStore } from "./mediaStore";
 
 /**
  * The project's media library: its files with thumbnails, folder by folder. `manage` (the Media
- * page) uploads and deletes; `pick` (the image dialog) uploads and selects one file to insert.
- * Uploads and deletes go onto the active change.
+ * page) uploads and deletes on the active change; `pick` (the image dialog) selects one image to
+ * insert. Picking writes nothing: the dialog's own Upload new keeps a new file pending until Save.
  */
 const props = withDefaults(defineProps<{ projectId: string; mode?: "manage" | "pick"; selected?: string | null }>(), { mode: "manage", selected: null });
 const emit = defineEmits<{ pick: [file: MediaFile] }>();
@@ -29,8 +29,10 @@ const ACCEPT = "image/png,image/jpeg,image/webp,image/gif";
 function thumbnail(file: MediaFile): string | null {
   return IMAGE.test(file.name) ? daemon.api.rawFileUrl(props.projectId, `${media.input}/${file.path}`) : null;
 }
+/** What the grid shows: every file to manage, only images to pick. */
+const shown = computed(() => props.mode === "pick" ? media.files.filter(f => IMAGE.test(f.name)) : media.files);
 const parent = computed(() => media.path.split("/").slice(0, -1).join("/"));
-const empty = computed(() => !media.loading && !media.error && !media.files.length && !media.folders.length);
+const empty = computed(() => !media.loading && !media.error && !shown.value.length && !media.folders.length);
 
 onMounted(() => void media.open(props.projectId));
 watch(() => props.projectId, id => void media.open(id));
@@ -62,8 +64,9 @@ const confirmContent = { "data-testid": "media-delete-dialog" } as ModalProps["c
       <h2 v-if="mode === 'manage'" class="text-highlighted text-sm font-medium">Media</h2>
       <UButton v-if="media.path" type="button" color="neutral" variant="ghost" size="sm" icon="i-hugeicons-arrow-up-01" :label="media.path" data-testid="media-up" @click="media.open(projectId, parent)" />
       <span class="flex-1" />
-      <input ref="fileInput" type="file" multiple class="hidden" :accept="ACCEPT" data-testid="media-upload-input" @change="uploadChosen">
+      <input v-if="mode === 'manage'" ref="fileInput" type="file" multiple class="hidden" :accept="ACCEPT" data-testid="media-upload-input" @change="uploadChosen">
       <UButton
+        v-if="mode === 'manage'"
         type="button"
         color="neutral"
         variant="outline"
@@ -78,7 +81,7 @@ const confirmContent = { "data-testid": "media-delete-dialog" } as ModalProps["c
       />
     </header>
     <UAlert v-if="media.error" role="alert" color="error" variant="subtle" icon="i-hugeicons-alert-circle" :description="media.error" data-testid="media-error" />
-    <UEmpty v-if="empty" variant="naked" icon="i-hugeicons-image-01" title="No files yet" description="Upload images to reuse them in any entry." data-testid="media-empty" />
+    <UEmpty v-if="empty" variant="naked" icon="i-hugeicons-image-01" :title="mode === 'pick' ? 'No images yet' : 'No files yet'" :description="mode === 'pick' ? 'Images in the media library show here.' : 'Upload images to reuse them in any entry.'" data-testid="media-empty" />
     <div v-else class="min-h-0 flex-1 overflow-y-auto">
       <ul class="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-3 p-0.5">
         <li v-for="folder in media.folders" :key="folder.path">
@@ -87,7 +90,7 @@ const confirmContent = { "data-testid": "media-delete-dialog" } as ModalProps["c
             <span class="w-full truncate px-2 text-center">{{ folder.name }}</span>
           </button>
         </li>
-        <li v-for="file in media.files" :key="file.path">
+        <li v-for="file in shown" :key="file.path">
           <component
             :is="mode === 'pick' ? 'button' : 'div'"
             :type="mode === 'pick' ? 'button' : undefined"

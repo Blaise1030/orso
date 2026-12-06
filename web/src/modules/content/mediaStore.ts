@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
-import { useDaemon } from "@/core/daemon";
+import { useDaemon } from "@/infrastructure";
 import type { MediaFile, MediaFolder } from "@/core/types";
 import { errorMessage } from "@orso/utils";
 
@@ -69,12 +69,15 @@ export const useMediaLibraryStore = defineStore("mediaLibrary", () => {
       await load(1);
     });
   }
-  /** Delete `file` on the change `branch`. */
+  /**
+   * Delete `file` on the change `branch`, then list the folder again from its first page: pages
+   * are offsets into the folder, so keeping later pages would skip a file.
+   */
   async function remove(file: MediaFile, branch: string | null) {
     await mutate(branch, async b => {
       await daemon.api.deleteMedia(projectId.value, DEFAULT_LIBRARY, { branch: b, path: file.path });
       files.value = files.value.filter(f => f.path !== file.path);
-      total.value = Math.max(0, total.value - 1);
+      await load(1);
     });
   }
 

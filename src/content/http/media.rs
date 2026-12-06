@@ -1,5 +1,5 @@
-//! The media library routes (`/api/projects/{id}/media/{library}`), re-exported as
-//! `crate::http::media`.
+//! The media library routes (`/api/projects/{id}/media/{library}`), wired in `src/http/mod.rs`
+//! as `content::media`.
 //!
 //! - `GET ?path=&page=&perPage=` → a [`MediaListing`] of the folder `path` (library-relative).
 //! - `POST` multipart: a `branch` part, an optional `path` part (folder), and one `file` part per

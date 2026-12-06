@@ -29,7 +29,6 @@ const RUST_ALIASES = {
   init: "projects",
   reviews: "review",
   history: "content",
-  media: "content",
   setup: "settings",
 };
 // Non-Rust inputs the daemon tests read, and the modules whose tests read them.

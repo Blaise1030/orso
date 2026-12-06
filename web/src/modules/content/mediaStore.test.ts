@@ -75,6 +75,7 @@ it("deletes a file and drops it from the list; a refusal is shown and the file s
   h.daemon = createFakeDaemon({ listMedia, deleteMedia });
   const media = useMediaLibraryStore();
   await media.open("p");
+  listMedia.mockResolvedValueOnce(listing([file("b.png")], { total: 2 }));
   await media.remove(media.files[0]!, "content/a");
   expect(deleteMedia).toHaveBeenCalledWith("p", "default", { branch: "content/a", path: "a.png" });
   expect(media.files.map(f => f.name)).toEqual(["b.png"]);
@@ -92,4 +93,16 @@ it("shows a listing failure and keeps nothing stale", async () => {
   await media.open("p", "x");
   expect(media.error).toBe("media paths stay inside the library");
   expect(media.files).toEqual([]);
+});
+
+it("lists the folder again after a delete, so paging in more files skips none", async () => {
+  const deleteMedia = vi.fn(async () => ({ path: "a.png" }));
+  h.daemon = createFakeDaemon({ listMedia, deleteMedia });
+  const media = useMediaLibraryStore();
+  await media.open("p");
+  listMedia.mockResolvedValueOnce(listing([file("b.png"), file("c.png")], { total: 2 }));
+  await media.remove(media.files[0]!, "content/a");
+  expect(listMedia).toHaveBeenLastCalledWith("p", "default", { path: "", page: 1, perPage: expect.any(Number) });
+  expect(media.files.map(f => f.name)).toEqual(["b.png", "c.png"]);
+  expect(media.hasMore).toBe(false);
 });
