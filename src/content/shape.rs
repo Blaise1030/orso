@@ -919,7 +919,10 @@ fn check_localized_array(fields: &Value, under_localized: bool) -> Result<(), St
         }
         if let Some(items) = obj.get("items") {
             if items.get("type").is_some() || items.get("component").is_some() {
-                check_localized_array(&Value::Array(vec![items.clone()]), under_localized || localized)?;
+                check_localized_array(
+                    &Value::Array(vec![items.clone()]),
+                    under_localized || localized,
+                )?;
             }
         }
         if let Some(blocks) = obj.get("blocks").and_then(Value::as_array) {

@@ -417,7 +417,10 @@ fn save_local(
 }
 
 /// Schema checks, plus every language of a required localized field when `scheme: fields`.
-fn validate_merged(c: &catalog::ContentCollection, merged: &Map<String, Value>) -> Result<(), ApiError> {
+fn validate_merged(
+    c: &catalog::ContentCollection,
+    merged: &Map<String, Value>,
+) -> Result<(), ApiError> {
     let mut issues = super::validate::field_issues(&c.fields, merged);
     if let Some(i18n) = c.i18n.as_ref() {
         if i18n.scheme == super::i18n::I18nScheme::Fields {

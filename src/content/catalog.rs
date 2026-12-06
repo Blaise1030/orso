@@ -307,7 +307,14 @@ pub(crate) fn normalize_field(obj: &Map<String, Value>) -> Map<String, Value> {
     };
     let mut outer = Map::new();
     outer.insert("type".into(), Value::String("array".into()));
-    for key in ["name", "label", "description", "required", "hidden", "localized"] {
+    for key in [
+        "name",
+        "label",
+        "description",
+        "required",
+        "hidden",
+        "localized",
+    ] {
         if let Some(value) = field.remove(key) {
             outer.insert(key.into(), value);
         }

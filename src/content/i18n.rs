@@ -668,8 +668,14 @@ mod tests {
     fn fields_scheme_keeps_one_file_for_every_language() {
         let c = collection_config(Some(&root()), &json!({"scheme": "fields"})).unwrap();
         assert_eq!(c.scheme, I18nScheme::Fields);
-        assert_eq!(c.path_for("content/products", "mug.md", "en"), "content/products/mug.md");
-        assert_eq!(c.path_for("content/products", "mug.md", "fr"), "content/products/mug.md");
+        assert_eq!(
+            c.path_for("content/products", "mug.md", "en"),
+            "content/products/mug.md"
+        );
+        assert_eq!(
+            c.path_for("content/products", "mug.md", "fr"),
+            "content/products/mug.md"
+        );
         assert_eq!(
             c.classify("content/products", "content/products/mug.md"),
             Some(("mug.md".into(), "en".into()))
