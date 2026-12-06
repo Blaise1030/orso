@@ -1,0 +1,52 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M94M35C515H1DBFNC0WDF3SR",
+  "strategy": "manual-commit",
+  "branch": "feat/pages-cms-parity-148-folder-tree",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "src/content/shape.rs",
+    "src/settings/mod.rs",
+    "tests/content/content_mutation.rs",
+    "web/src/modules/content/create.test.ts",
+    "web/src/modules/content/filename.test.ts",
+    "web/src/modules/settings/schemaForm.test.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 24,
+    "cache_creation_tokens": 12003,
+    "cache_read_tokens": 2386887,
+    "output_tokens": 6817,
+    "api_call_count": 12,
+    "subagent_tokens": {
+      "input_tokens": 8,
+      "cache_creation_tokens": 30323,
+      "cache_read_tokens": 53747,
+      "output_tokens": 4506,
+      "api_call_count": 4
+    }
+  },
+  "redaction": {
+    "replacements": 1,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 1,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
