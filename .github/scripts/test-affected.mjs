@@ -20,11 +20,17 @@ const steps = [];
 const rustTests = pick.rust_all || pick.rust_lib_filters || pick.rust_test_targets;
 // The daemon embeds web/dist, so cargo needs a web build first.
 if (rustTests && !existsSync("web/dist/index.html")) steps.push(["pnpm", "-C", "web", "build"]);
-if (pick.rust_all) steps.push(["cargo", "test"]);
+// cargo-nextest runs the test binaries in parallel (about 2x faster here); fall back to cargo test.
+const nextest = spawnSync("cargo", ["nextest", "--version"], { stdio: "ignore" }).status === 0;
+const cargoTest = nextest ? ["cargo", "nextest", "run"] : ["cargo", "test"];
+if (pick.rust_all) steps.push(cargoTest);
 else {
-  if (pick.rust_lib_filters) steps.push(["cargo", "test", "--lib", "--", ...words(pick.rust_lib_filters)]);
+  if (pick.rust_lib_filters) {
+    // nextest takes name filters directly; cargo test passes them to libtest after `--`.
+    steps.push([...cargoTest, "--lib", ...(nextest ? [] : ["--"]), ...words(pick.rust_lib_filters)]);
+  }
   if (pick.rust_test_targets) {
-    steps.push(["cargo", "test", ...words(pick.rust_test_targets).flatMap((t) => ["--test", t])]);
+    steps.push([...cargoTest, ...words(pick.rust_test_targets).flatMap((t) => ["--test", t])]);
   }
 }
 if (pick.web_all) steps.push(["pnpm", "-C", "web", "test"]);
