@@ -239,11 +239,7 @@ pub async fn create(
 ) -> Result<Json<mutation::SavedEntry>, ApiError> {
     let (b, images): (CreateBody, _) = save_request(
         req,
-<<<<<<< HEAD
-        "project, collection, slug, branch, fields, body?, unset?, images?, message?",
-=======
-        "project, collection, slug, folder?, branch, fields, body?, unset?, images?",
->>>>>>> 97a5303d (feat(content): read tree views and create entries inside a folder)
+        "project, collection, slug, folder?, branch, fields, body?, unset?, images?, message?",
         |b: &mut CreateBody| std::mem::take(&mut b.images),
     )
     .await?;

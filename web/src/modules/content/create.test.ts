@@ -214,3 +214,43 @@ it("on main opens the New task dialog when saving a draft", async () => {
   expect(useContentStore().needsChange).toBe(false);
   expect(el("content-needs-change")).toBeNull();
 });
+
+const docsFields: FieldDescriptor = { type: "object", required: true, properties: { title: { type: "string", required: true } } };
+const docs = (filename: string) => ({
+  name: "docs", kind: "markdown", editable: true, reason: null, loader: { base: "docs", pattern: "**/*.md" }, fields: docsFields,
+  filename, view: { fields: [], layout: "tree", node: "index.md", foldersFirst: true },
+});
+const doc = (id: string) => ({ collection: "docs", id, path: `docs/${id}.md`, kind: "markdown" });
+const docEntries = async () => [doc("0-start"), doc("a/index"), doc("a/b")];
+
+it("lists a tree collection by folder, folders first, and a folder's name opens its node entry", async () => {
+  const contentEntry = vi.fn(async (_p: string, _c: string, id: string) => ({ ...saved, collection: "docs", id, path: `docs/${id}.md`, fields: { title: "Section A" } }));
+  const w = await setup({ listContentEntries: docEntries, contentEntry }, [docs("{primary}.md")]);
+  await choose("docs");
+  const tree = el("content-entry-tree")!;
+  const top = [...tree.children].map(li => li.getAttribute("data-tree-folder") ?? li.getAttribute("data-entry-id"));
+  expect(top).toEqual(["a", "0-start"]);
+  const folder = tree.querySelector<HTMLElement>('[data-tree-folder="a"]')!;
+  expect(folder.getAttribute("aria-expanded")).toBe("false");
+  expect(document.body.querySelector('[data-entry-id="a/b"]')).toBeNull();
+  folder.querySelector<HTMLElement>('[data-testid="content-tree-toggle"]')!.click(); await flushPromises();
+  expect(folder.getAttribute("aria-expanded")).toBe("true");
+  expect(document.body.querySelector('[data-entry-id="a/b"]')).not.toBeNull();
+  expect(document.body.querySelector('[data-entry-id="a/index"]')).toBeNull();
+  folder.querySelector<HTMLElement>('[data-testid="content-tree-node"]')!.click(); await flushPromises();
+  expect(contentEntry.mock.calls.map(c => c[2])).toContain("a/index");
+  expect(w.vm.$route.path).toBe("/p/p/content/docs/a/index");
+});
+
+it("creates an entry inside the folder its New entry button belongs to", async () => {
+  const createContentEntry = vi.fn(async () => ({ ...saved, collection: "docs", id: "a/hello", path: "docs/a/hello.md" }));
+  await setup({ listContentEntries: docEntries, createContentEntry }, [docs("{primary}.md")]);
+  await choose("docs");
+  document.body.querySelector<HTMLElement>('[data-tree-folder="a"] [data-testid="content-tree-new-entry"]')!.click(); await flushPromises();
+  const input = el<HTMLInputElement>("field-title")!;
+  input.value = "Hello";
+  input.dispatchEvent(new Event("input")); await flushPromises();
+  expect(useContentStore().entry?.id).toBe("a/hello");
+  el("content-save")!.click(); await flushPromises();
+  expect(createContentEntry).toHaveBeenCalledWith(expect.objectContaining({ collection: "docs", folder: "a", slug: "a/hello" }));
+});

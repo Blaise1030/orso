@@ -271,7 +271,8 @@ watch(() => store.draftFields, fields => {
   const c = openEntryCollection.value;
   const spec = filenameSpec(c?.filename);
   if (!c || spec?.field !== "hidden") return;
-  const next = filenameId(spec.template, patternExtension(c.loader.pattern), primaryKey(c.view), store.creation?.slug ?? "untitled", fields);
+  const fallback = store.creation?.slug.split("/").at(-1) || "untitled";
+  const next = filenameId(spec.template, patternExtension(c.loader.pattern), primaryKey(c.view), fallback, fields, undefined, store.creation?.folder);
   if (next && next !== store.creation?.slug) store.setCreateSlug(next);
 }, { deep: true });
 /** Rename from the slug field; a dirty draft is saved first, and Create Change resumes it. */
@@ -431,7 +432,7 @@ function createBlocked(collection: ContentCollection): string | null {
   return "reason" in start ? start.reason : null;
 }
 /** A new entry opens as an unsaved draft; Save creates the file. */
-function newEntry(name: string) { store.startCreate(name); }
+function newEntry(name: string, folder?: string) { store.startCreate(name, folder); }
 /**
  * Saved image links are shown from the project's files: media library URLs (`/uploads/a.png`)
  * from the media folder, entry-relative links from beside the entry.
@@ -560,7 +561,7 @@ function askAI(text: string) {
           :create-hint="createBlocked(activeCollection)"
           :actions="rowActions"
           @open="openEntry(activeCollection.name, $event)"
-          @create="newEntry(activeCollection.name)"
+          @create="newEntry(activeCollection.name, $event)"
         >
           <template v-if="!sidebarOpen" #leading>
             <UButton type="button" color="neutral" variant="ghost" square icon="i-hugeicons-sidebar-left" class="text-muted shrink-0" aria-label="Show collections" title="Show collections" data-testid="content-toggle-sidebar" @click="toggleSidebar" />

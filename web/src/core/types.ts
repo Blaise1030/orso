@@ -872,6 +872,8 @@ export interface ContentEntryUpdate {
 }
 export interface ContentEntryCreate {
   project: string; collection: string; slug: string; branch: string;
+  /** The collection folder to create in (`a/b`); omitted is the collection's root. */
+  folder?: string;
   fields: Record<string, unknown>; items?: unknown[]; body?: string;
   /** Custom commit message when the collection allows it. */
   message?: string;
@@ -928,7 +930,17 @@ export interface ContentView {
   sort?: string[];
   search?: string[];
   default?: ContentViewDefault;
+  /** `tree` lists the collection as folders; `list` (the default) is flat. */
+  layout?: "list" | "tree";
+  /** Tree layout: the file that stands for its folder (`index.md`), or `{ filename, hideDirs }`. */
+  node?: string | ContentViewNode;
+  /** Tree layout: folders before entries. */
+  foldersFirst?: boolean;
 }
+
+/** Which folders a tree leaves out: those with a node file, those without, or all of them. */
+export type HideDirs = "nodes" | "others" | "all";
+export interface ContentViewNode { filename: string; hideDirs?: HideDirs }
 
 /** One node in `orso.json` `content` (group | collection | file). */
 export interface ContentNode {
