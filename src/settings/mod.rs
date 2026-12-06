@@ -539,17 +539,7 @@ fn parse_media_object(
     )
 }
 
-fn media_library_from_parts(
-    name: &str,
-    label: Option<String>,
-    input: &str,
-    output: Option<&str>,
-    categories: &[String],
-    extensions: Option<Vec<String>>,
-    rename: crate::content::file_types::MediaRename,
-    path: &str,
-    errors: &mut FieldErrors,
-) -> Option<MediaConfig> {
+fn normalize_media_input(input: &str, path: &str, errors: &mut FieldErrors) -> Option<String> {
     let input = input.trim_matches('/');
     if input.is_empty()
         || input.contains(['\\', '\0'])
@@ -563,6 +553,22 @@ fn media_library_from_parts(
         );
         return None;
     }
+    Some(input.to_string())
+}
+
+#[allow(clippy::too_many_arguments)] // parser packs every library field into MediaConfig once
+fn media_library_from_parts(
+    name: &str,
+    label: Option<String>,
+    input: &str,
+    output: Option<&str>,
+    categories: &[String],
+    extensions: Option<Vec<String>>,
+    rename: crate::content::file_types::MediaRename,
+    path: &str,
+    errors: &mut FieldErrors,
+) -> Option<MediaConfig> {
+    let input = normalize_media_input(input, path, errors)?;
     let output = match output {
         Some(output) => output.trim_end_matches('/').to_string(),
         None => format!("/{input}"),
@@ -570,7 +576,7 @@ fn media_library_from_parts(
     Some(MediaConfig {
         name: name.to_string(),
         label,
-        input: input.to_string(),
+        input,
         output,
         categories: categories.to_vec(),
         extensions,
@@ -2334,6 +2340,21 @@ mod tests {
         assert_eq!(
             media[1].rename,
             crate::content::file_types::MediaRename::Keep
+        );
+
+        let with_random = media_from(json!({
+            "media": [{
+                "name": "rand",
+                "input": "public/r",
+                "output": "/r",
+                "rename": "random"
+            }]
+        }))
+        .unwrap()
+        .unwrap();
+        assert_eq!(
+            with_random[0].rename,
+            crate::content::file_types::MediaRename::Random
         );
     }
 

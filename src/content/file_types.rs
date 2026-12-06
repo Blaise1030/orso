@@ -355,8 +355,8 @@ mod tests {
         let pdf = b"%PDF-1.4\n%";
         refuse_disallowed("ok.pdf", pdf, &pdf_only).unwrap();
         let err = refuse_disallowed("no.png", b"\x89PNG\r\n\x1a\n", &pdf_only).unwrap_err();
-        assert_eq!(err.reason.as_deref(), Some("unsupported_media"));
+        assert_eq!(err.reason, Some("unsupported_media"));
         let fake = refuse_disallowed("lie.pdf", b"not a pdf", &pdf_only).unwrap_err();
-        assert_eq!(fake.reason.as_deref(), Some("unsupported_media"));
+        assert_eq!(fake.reason, Some("unsupported_media"));
     }
 }

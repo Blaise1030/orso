@@ -1219,13 +1219,8 @@ async fn media_upload_refuses_non_images_traversal_and_no_change() {
     let before = head(&e.dir);
     let (s, v) = upload_media(&e, &branch(&e), None, &[("a.png", PNG), ("x.png", SVG)]).await;
     assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
-    // A disallowed or mismatched type is `unsupported_media`; a structurally bad image may still
-    // be `unsupported_image` when the extension is allowed.
-    let reason = v["error"]["reason"].as_str().unwrap_or("");
-    assert!(
-        reason == "unsupported_media" || reason == "unsupported_image",
-        "{v}"
-    );
+    // SVG bytes under a .png name fail the library's byte check as unsupported_media.
+    assert_eq!(v["error"]["reason"], "unsupported_media", "{v}");
     std::os::unix::fs::symlink(e.dir.join("src"), library.join("elsewhere")).unwrap();
     for folder in ["../../src", "elsewhere", ".git", "/tmp"] {
         let (s, v) = upload_media(&e, &branch(&e), Some(folder), &[("a.png", PNG)]).await;
@@ -1507,6 +1502,13 @@ async fn media_named_library_accepts_allowed_types_and_keeps_names() {
     assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
     assert_eq!(v["error"]["reason"], "unsupported_media");
     assert!(!e.dir.join("public/docs/photo.png").exists());
+
+    // Extension allowed, bytes wrong: refused and nothing written.
+    let (s, v) =
+        upload_media_named(&e, "docs", &branch(&e), None, &[("lie.pdf", b"not a pdf")]).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert_eq!(v["error"]["reason"], "unsupported_media");
+    assert!(!e.dir.join("public/docs/lie.pdf").exists());
 }
 
 #[tokio::test]
