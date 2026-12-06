@@ -345,7 +345,7 @@ const placeholder = computed(() => (phrase.value ? `Enter ${phrase.value}` : "En
       :label="label && descriptor.type !== 'boolean' ? title : undefined"
       :description="descriptor.description"
       :required="!optional"
-      :error="message ? `${key}: ${message}` : undefined"
+      :error="fileError || (message ? `${key}: ${message}` : undefined)"
       :ui="{ label: 'text-xs', container: 'mt-1' }"
     >
       <template #error="{ error }">
@@ -518,7 +518,6 @@ const placeholder = computed(() => (phrase.value ? `Enter ${phrase.value}` : "En
               @click="filePickerOpen = true"
             />
           </div>
-          <p v-if="fileError" role="alert" class="text-error text-sm" :data-testid="`${id}-error`">{{ fileError }}</p>
           <UModal v-model:open="filePickerOpen" title="Choose a file" description="Pick a file already in this media library." :ui="{ content: 'sm:max-w-3xl' }">
             <template #body>
               <div class="h-80">

@@ -328,5 +328,6 @@ test("libraries: a file field uses its library's folder, types and names", async
   expect(git(projectDir, ["ls-tree", "--name-only", `${branch}:public/docs`]).split("\n")).toEqual([
     "Launch Deck.pdf",
   ]);
-  expect(git(projectDir, ["ls-tree", "--name-only", `${branch}:public/images`]).trim()).toBe("");
+  // Nothing was written under images, so that tree path may be absent.
+  expect(() => git(projectDir, ["ls-tree", "--name-only", `${branch}:public/images`])).toThrow(/not a valid object name/i);
 });
