@@ -145,6 +145,9 @@ function onMessage(e: MessageEvent) {
   } else if (data.op === "path") {
     // Where each frame is, so it is sent only the pins left on that page (and hides them elsewhere).
     framePaths[frame.device] = new URL(data.url).pathname;
+    // The open menu's pin is no longer on screen once its frame shows another page.
+    const open = props.menu?.device === frame.device ? (props.pins ?? []).find((p) => p.number === props.menu!.number) : undefined;
+    if (open && !pinsForFrame([open], frame.device, framePaths[frame.device]).length) emit("closePin");
     sendPins(frame.device);
   } else if (data.op === "pin") {
     const number = Number(data.id);
@@ -177,7 +180,8 @@ const framePaths: Partial<Record<Device, string>> = {};
  */
 function activate(device: Device, e: MouseEvent) {
   active.value = device;
-  if (Number.isFinite(e.offsetX) && Number.isFinite(e.offsetY)) toFrame(iframes[device], "pin:at", { x: e.offsetX, y: e.offsetY });
+  // A key press on the cover (no pointer, detail 0) has no position.
+  if (e.detail > 0 && Number.isFinite(e.offsetX) && Number.isFinite(e.offsetY)) toFrame(iframes[device], "pin:at", { x: e.offsetX, y: e.offsetY });
 }
 
 /** The pins left on `device`'s frame and the page it is showing, as the bridge draws them. */

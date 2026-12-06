@@ -57,7 +57,8 @@ export const usePinMenuStore = defineStore("previewPinMenu", () => {
     if (!target) return;
     error.value = null;
     selected.value = { projectId, number, device: target.device, cx: at.cx, cy: at.cy };
-    if (!chat.chats[projectId]) await chat.load(projectId);
+    // A pin not in the history we have may be a chat that started since it was loaded: look again before deciding.
+    if (!sessionAvailable(target, chat.chats[projectId]) || !chat.chats[projectId]) await chat.load(projectId);
     if (selected.value?.number !== number || selected.value.projectId !== projectId) return;
     if (!sessionAvailable(target, chat.chats[projectId])) return;
     chat.setActive(projectId, target.sessionId);

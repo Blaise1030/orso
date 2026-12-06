@@ -140,6 +140,18 @@ describe("F2.3: a pin whose chat is gone", () => {
     expect(menu.orphaned).toBe(false);
   });
 
+  it("looks again before calling a pin orphaned, so a chat that started after the list was loaded still opens", async () => {
+    const { menu, comments, chat, listChats } = setup({ chats: ["chat-1"] });
+    comments.pins = { "site-1": [stored(1)] as never };
+    chat.chats = { "site-1": [] };
+
+    await menu.openPin("site-1", 1, { cx: 1, cy: 1 });
+
+    expect(listChats).toHaveBeenCalledTimes(1);
+    expect(menu.orphaned).toBe(false);
+    expect(chat.activeChatId("site-1")).toBe("chat-1");
+  });
+
   it("loads the chat history first when it hasn't been loaded", async () => {
     const { menu, comments, listChats } = setup({ chats: [] });
     comments.pins = { "site-1": [stored(1)] as never };

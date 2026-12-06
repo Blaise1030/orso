@@ -504,7 +504,7 @@ describe("PreviewCanvas", () => {
       it("F2.1: a click on an idle frame also tells its page where it landed, so a pin under it opens on the first click", async () => {
         const { w, posted, ops } = await commentBoard({ pins: [savedPin(1)] });
         const cover = w.get("[data-testid='board-activate-desktop']").element;
-        const click = new MouseEvent("click", { bubbles: true });
+        const click = new MouseEvent("click", { bubbles: true, detail: 1 });
         Object.defineProperty(click, "offsetX", { value: 120 });
         Object.defineProperty(click, "offsetY", { value: 340 });
 
@@ -515,6 +515,20 @@ describe("PreviewCanvas", () => {
         expect(ops("tablet")).not.toContain("pin:at");
         expect(w.get("[data-testid='board-frame-desktop']").attributes("data-active")).toBeDefined();
         expect(w.find("[data-testid='board-activate-desktop']").exists()).toBe(false);
+        w.unmount();
+      });
+
+      it("a keyboard activation of an idle frame doesn't look like a click on whatever is at its top-left corner", async () => {
+        const { w, posted } = await commentBoard({ pins: [savedPin(1)] });
+        const press = new MouseEvent("click", { bubbles: true, detail: 0 });
+        Object.defineProperty(press, "offsetX", { value: 0 });
+        Object.defineProperty(press, "offsetY", { value: 0 });
+
+        w.get("[data-testid='board-activate-desktop']").element.dispatchEvent(press);
+        await flushPromises();
+
+        expect(posted.desktop!.some((m) => m.op === "pin:at")).toBe(false);
+        expect(w.get("[data-testid='board-frame-desktop']").attributes("data-active")).toBeDefined();
         w.unmount();
       });
 
@@ -556,6 +570,20 @@ describe("PreviewCanvas", () => {
         expect(lastPins(posted, "desktop").map((p) => p.n)).toEqual([1]);
         // The tablet frame keeps its own page and pins.
         expect(lastPins(posted, "tablet").map((p) => p.n)).toEqual([3]);
+        w.unmount();
+      });
+
+      it("closes the pin menu when its frame goes to another page, but not when it just reports the page it is on", async () => {
+        const open = { number: 1, device: "desktop", cx: 5, cy: 5, note: "n", orphaned: false, error: null, deleting: false };
+        const { w, emitted, send } = await commentBoard({ pins: [savedPin(1)], menu: open });
+
+        send("desktop", { op: "path", url: "http://localhost:56066/pricing" });
+        send("desktop", { op: "path", url: "http://localhost:56066/pricing" });
+        send("tablet", { op: "path", url: "http://localhost:56066/about" });
+        expect(emitted.closePin).toBeUndefined();
+
+        send("desktop", { op: "path", url: "http://localhost:56066/about" });
+        expect(emitted.closePin).toHaveLength(1);
         w.unmount();
       });
 
