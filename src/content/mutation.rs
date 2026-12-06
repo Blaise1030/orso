@@ -487,7 +487,7 @@ pub(super) fn patch_local(
     for (k, v) in fields {
         merged.insert(k.clone(), v.clone());
     }
-    super::validate::validate_fields(&c.fields, &merged)?;
+    validate_merged(c, &merged)?;
     let next_body = if super::shape::document_kind(&c.kind) {
         ""
     } else {
