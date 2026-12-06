@@ -15,11 +15,13 @@ Orso is a Mac app. It needs macOS 11 or later, on Apple Silicon or Intel.
 
 Orso isn't notarized by Apple yet, so macOS blocks it the first time you open it. Open **System Settings → Privacy & Security**, click **Open Anyway**, then open Orso again. You only need to do this once.
 
-Every release is also on [GitHub](https://github.com/Blaise1030/cms/releases/latest).
+Every release is also on [GitHub](https://github.com/Blaise1030/orso/releases/latest).
 
 ## Open orso
 
-Open Orso from Applications, or click its icon in the Dock. Everything happens in the app's window. You don't need a terminal or a browser.
+Open Orso from Applications, or click its icon in the Dock. You do your editing in the app's window.
+
+A few one-time setup steps use Terminal: installing Git and the GitHub CLI to connect GitHub, and installing your assistant. orso shows each command, ready to copy or run.
 
 The first time you open a project, a short tour points out where tasks, reviews and publishing live. Choose **Next** to step through it, or **Skip tour**.
 
@@ -31,4 +33,4 @@ To see which version you have, open **Settings** and look under **About**. Inclu
 
 ## Next step
 
-[Sign in with GitHub](/help/sign-in-with-github/) so orso can open your repos and create pull requests.
+[Connect GitHub](/help/sign-in-with-github/) so orso can open your repos and create pull requests.

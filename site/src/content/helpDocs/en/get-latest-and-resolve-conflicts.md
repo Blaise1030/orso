@@ -1,26 +1,37 @@
 ---
-title: Get the latest changes
+title: Sync with the live site
 description: Bring in what others have published and sort out conflicts.
 category: review-publish
 order: 4
 ---
 
-When other people publish to the same site, your task can fall behind `main`. **Get latest** brings their published work into your task.
+When other people publish to the same site, your task can fall behind the live site. **Sync with live site** brings their published work into your task.
 
-## Get latest
+## Sync your task
 
-Choose **Get latest**. orso pulls in everything published to `main` since you started your task. Most of the time this happens without any questions.
+Choose **Sync with live site**, the sync icon button in the header. orso brings in everything published to the live site since you started your task. Most of the time this happens without any questions.
 
-Do this before you [share a preview](/help/share-a-preview/), and before you [publish](/help/publish-your-changes/), so you are testing your change against the current site.
+If the button is greyed out and says **Already up to date**, there is nothing new to bring in.
 
-## Conflicts
+Sync before you [share a preview](/help/share-a-preview/), and before you [publish](/help/publish-your-changes/), so you are testing your task against the current site.
 
-If someone else edited the same lines you did, orso can't decide which version to keep. It shows you the conflict so you can choose.
+## When you and a teammate changed the same thing
 
-- **Choose a version** if one side is clearly right.
-- **Hand it to the assistant** if both sides need to be combined. orso can pass the conflict to the agent to resolve.
+If someone else edited the same part of a page you did, orso opens a chat with your assistant. The assistant keeps both changes, then checks that the site still builds. When it's done, it says your changes and the latest site are combined.
 
-After the conflict is resolved, check the preview, then carry on.
+If the assistant can't finish, choose **Pick the changes myself** to decide by hand, or **Combine again** to let the assistant try once more.
+
+## Pick the changes yourself
+
+orso shows each page that both of you changed. For each one, choose:
+
+- **Keep your version** to keep what you wrote.
+- **Use the live site's version** to take what your teammate published.
+- **Keep both** to keep both changes.
+
+When every page has a choice, choose **Save and continue**. Check the preview, then carry on.
+
+Changed your mind? Choose **Cancel**, then **Yes, stop**. Your task stays as it was.
 
 ## Avoiding conflicts
 

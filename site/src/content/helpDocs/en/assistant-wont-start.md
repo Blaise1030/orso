@@ -5,23 +5,21 @@ category: troubleshooting
 order: 3
 ---
 
-## Reinstall the provider
+## Check that it's installed and signed in
 
-1. Open the assistant's setup screen.
-2. Choose your provider and reinstall it.
+1. Open **Settings → Assistant**.
+2. Look at the assistant's status. If it says **Sign-in required** or **Not ready**, follow the steps it shows: run the install or sign-in command in Terminal, then choose **Check again**.
 
-orso downloads a fresh copy and checks it before using it.
+orso doesn't install or update the assistants for you. To reinstall or update one, run its install command again, or follow the vendor's own instructions (the "Other ways to install" link under the command).
 
 ## Check your account
 
-Claude Code, Codex and Cursor need an account with that provider. Make sure you are signed in and your plan includes access. If you don't have one, switch to **OpenCode**, which works without an account. See [Choose an assistant](/help/choose-an-assistant/).
+Claude Code, Codex and Cursor need an account with that provider. Make sure you are signed in and your plan includes access. Claude Code uses your existing Claude Code subscription. If you don't have a plan, try **OpenCode**, which runs free models after a free sign-in. See [Choose an assistant](/help/choose-an-assistant/).
 
-## Where orso keeps the tools
+## Where orso keeps its tools
 
-orso stores its copies of the assistant tools in `~/Library/Application Support/orso/runtimes`.
-
-orso checks these files every time it starts and refuses to use a damaged copy. Reinstalling from the setup screen replaces it.
+orso keeps the site builder (Node) and the small adapters that connect some assistants to orso in `~/Library/Application Support/orso/runtimes`. The assistants themselves are installed wherever their own installer puts them.
 
 ## Downloads keep failing
 
-orso needs internet access to download the tools the first time. If you are behind a proxy or firewall, check it allows downloads from nodejs.org, npm and GitHub.
+orso needs internet access to download the site builder and adapters the first time. If you are behind a proxy or firewall, check it allows downloads from nodejs.org, npm and GitHub.

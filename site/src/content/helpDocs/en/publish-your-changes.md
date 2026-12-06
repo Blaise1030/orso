@@ -1,13 +1,15 @@
 ---
 title: Publish your changes
-description: Merge an approved task and send it to your live site.
+description: Merge your task and send it to your live site.
 category: review-publish
 order: 3
 ---
 
 ## Publish
 
-Once the task is **Greenlit**, open its status menu in the header and choose **Publish**. orso merges the pull request into `main`. Your deploy then builds the site from `main` and puts it live.
+Open the task's status menu in the header and choose **Publish**. orso merges the pull request into the live site. Your deploy then builds the site and puts it live.
+
+You don't have to wait for a review, unless your site requires one. A task that is still a draft is fine too: Publish marks it ready for you.
 
 With the template's [Cloudflare workflow](/help/publish-to-cloudflare/), the live site usually updates within a few minutes. Choose **Open live site** to check it.
 
@@ -17,6 +19,12 @@ Start a **New task** for your next piece of work. Keeping each task small and fo
 
 ## If Publish isn't available
 
-- The task may still need an approval, especially if `main` is protected. See [Protect your main branch](/help/protect-your-main-branch/).
-- Checks on the pull request may have failed. The status menu says **Checks failing**; choose **View on GitHub** to see why.
-- `main` may have moved on since you started. Use **Get latest** first. See [Get the latest changes](/help/get-latest-and-resolve-conflicts/).
+When **Publish** is greyed out, the menu says why under it.
+
+- **There's nothing in this task to publish yet.** Make an edit first.
+- **A reviewer sent this task back.** Fix what they asked for, then [share it again](/help/share-a-preview/). See [Review a task](/help/review-a-change/).
+- **This task was closed without publishing.** Start a **New task**.
+- **This task can't be published yet.** One of these is usually the reason:
+  - The task still needs an approval, because the live site is protected. See [Protect your main branch](/help/protect-your-main-branch/).
+  - Checks on the pull request failed. The status menu says **Checks failing**; choose **View on GitHub** to see why.
+  - The live site has moved on since you started. Choose **Sync with live site** first. See [Sync with the live site](/help/get-latest-and-resolve-conflicts/).
