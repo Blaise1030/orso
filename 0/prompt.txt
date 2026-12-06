@@ -1,0 +1,78 @@
+[T3 Code: the agent in T3 thread "fa5733b4-0026-40e7-ac43-e6e94990835c" sent this message, not the user.]
+
+Act as the implementation sub-agent for this task.
+
+You are building one slice of Pages CMS configuration parity for orso.yml (parent issue #138), end to end, as one PR.
+
+## Slice
+## Slice 2: Browse and reuse files in the media library
+- Issue: #140 (https://github.com/Blaise1030/orso/issues/140)
+- Depends on: 1
+- Flow: author opens **Media** in the Content sidebar, or **Choose existing** in an image field → sees the library's files with thumbnails, uploads, deletes, and inserts an existing file.
+- E2E spec: `e2e/specs/content/media-library.spec.ts` — "browse": seed two images in `public/uploads`; open Media; see both; delete one (confirm); open an entry's image field → Choose existing → pick → save → value is `/uploads/b.png`.
+- Unit tests: list route (paging, only inside `input`, path traversal refused); delete route (refuses outside library); picker state.
+- Layers touched: new `GET/POST/DELETE /api/projects/{id}/media/{library}` in `src/content/` (+ `docs/conventions/testing.md` contract), `web/src/core/api.ts`, new `web/src/modules/content/MediaLibrary.vue`, picker in `ImageDialog.vue`.
+- Out of scope: several libraries, file-type rules.
+- Done when: e2e + unit tests pass locally, all CI checks green, PR closes the issue
+
+Tracker: #140   Spec: docs/superpowers/specs/2026-12-05-pages-cms-parity-design.md (on branch features/pages-cms-parity)   Plan: docs/superpowers/plans/2026-12-05-pages-cms-parity-slices.md (on branch features/pages-cms-parity)
+Workspace: the isolated worktree you were started in. It starts from main; before any work, fetch and create your branch from origin/features/pages-cms-parity.
+Branch: feat/pages-cms-parity-140-media-library   Base: features/pages-cms-parity   PR target: features/pages-cms-parity
+Integration rule (docs/conventions/branching.md, verbatim): "Slices of a feature (/shipkit): one branch and one PR per slice, named feat/<feature-slug>-<issue>-<short>. Base it on the trunk once its dependencies are merged. The trunk is main, or the feature's integration branch when its plan names one (for example features/pages-cms-parity)."
+Because the PR targets a non-default branch, put "Closes #140" in the PR body anyway; the orchestrator closes the issue after merge.
+
+## How
+Run the `buildkit` skill on this slice (/buildkit #140), exactly as written.
+You were called by an orchestrator: stop at its merge gate, don't merge, don't ask the human.
+Project rules: docs/conventions/ai-sdlc.md. They win over any skill.
+Other slices are being built in parallel on sibling branches (#140 media library, #144 union/colour fields, #148 folder tree). Stay inside your slice's layers; if you must touch a file another slice also touches (e.g. catalog.rs, api.ts, testing.md contract), keep the change minimal and additive.
+
+## Done and report
+Meet every item of buildkit's Done list, with evidence.
+End with exactly one line from buildkit's Report section: DONE or BLOCKED.
+
+---
+
+<task-notification>
+<task-id>byibn0709</task-id>
+<tool-use-id>toolu_01EgvqapWJ82u5dQa5LNeRP9</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-blaise--t3-worktrees-cms-t3-1e733143-49458735c79bbbd6/fa772e88-3442-4401-a1c6-164429594103/tasks/byibn0709.output</output-file>
+<status>completed</status>
+<summary>Background command "cat &gt;&gt; tests/content/content_images.rs &lt;&lt;'EOF'
+
+// ---- Media library routes (`/api/projects/{id}/media/{library}`) --------------------------
+
+fn uploads_library(e: &amp;Env) -&gt; PathBuf {
+    set_media(
+        &amp;e.dir,
+        json!({"input": "public/uploads", "output": "/uploads"}),
+    );
+    let library = e.dir.join("public/uploads");
+    std::fs::create_dir_all(&amp;library).unwrap();
+    library
+}
+
+fn branch(e: &amp;Env) -&gt; String {
+    git_cli(&amp;e.dir, &amp;["branch", "--show-current"]
+
+... [8697 characters truncated] ...
+
+ne.png"})).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    assert!(e.dir.join("orso.yml").exists());
+    assert!(library.join("settings.png").symlink_metadata().is_ok());
+    assert_eq!(head(&amp;e.dir), before);
+}
+EOF
+cargo test --test content_images media_ 2&gt;&amp;1 | tail -30" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>bhwer6a6r</task-id>
+<tool-use-id>toolu_01FtCBYwmPiZPSsrABYXDBQe</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-blaise--t3-worktrees-cms-t3-1e733143-49458735c79bbbd6/fa772e88-3442-4401-a1c6-164429594103/tasks/bhwer6a6r.output</output-file>
+<status>completed</status>
+<summary>Background command "ls web/node_modules &gt;/dev/null 2&gt;&amp;1 || pnpm -C web install --frozen-lockfile &gt;/dev/null; ls e2e/node_modules &gt;/dev/null 2&gt;&amp;1 || pnpm -C e2e install --frozen-lockfile &gt; /dev/null; (pnpm -C web build &amp;&amp; cargo build --release) &gt; /tmp/orso140-build.log 2&gt;&amp;1; echo exit $?" completed (exit code 0)</summary>
+</task-notification>
