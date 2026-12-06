@@ -3,7 +3,7 @@ import type { MediaConfig } from "@/core/types";
 /** Normalize catalog `media` (one object or a list) into libraries. */
 export function mediaLibraries(media: MediaConfig | MediaConfig[] | null | undefined): MediaConfig[] {
   if (!media) return [];
-  return Array.isArray(media) ? media : [{ name: media.name || "default", ...media }];
+  return Array.isArray(media) ? media : [{ ...media, name: media.name || "default" }];
 }
 
 /** The library a field uses: omitted → first; a name → that one; `false` → none. */

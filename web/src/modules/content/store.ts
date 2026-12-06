@@ -275,7 +275,7 @@ export const useContentStore = defineStore("content", () => {
       // Hidden on purpose (`orso({ hide })`): not listed, and not reported as unsupported either.
       collections.value = nextCollections.filter(c => !c.hidden);
       const rawMedia = catalog.media;
-      media.value = !rawMedia ? [] : Array.isArray(rawMedia) ? rawMedia : [{ name: rawMedia.name || "default", ...rawMedia }];
+      media.value = !rawMedia ? [] : Array.isArray(rawMedia) ? rawMedia : [{ ...rawMedia, name: rawMedia.name || "default" }];
       nav.value = catalog.nav?.length
         ? catalog.nav
         : collections.value.map(c => ({
