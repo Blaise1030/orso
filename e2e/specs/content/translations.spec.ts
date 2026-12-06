@@ -184,3 +184,66 @@ content:
     await expect(page.getByTestId("content-delete")).toHaveCount(0);
   });
 });
+
+test.describe("translations stored as fields in one file", () => {
+  test("fields: switch to FR, edit localized title, shared price stays one value", async ({ page, orso }) => {
+    const PRODUCT = "---\ntitle:\n  en: Red mug\nprice: 12\n---\nA sturdy mug.\n";
+    const branch = await seed(
+      orso,
+      `i18n:
+  default: en
+  locales: [en, fr]
+content:
+  - name: products
+    label: Products
+    path: content/products
+    pattern: "*.md"
+    kind: markdown
+    i18n:
+      scheme: fields
+    fields:
+      - name: title
+        type: string
+        localized: true
+      - name: price
+        type: number
+`,
+      { "content/products/mug.md": PRODUCT },
+    );
+    const dir = orso.projectDir;
+
+    await openEntry(page, orso, "products", "mug");
+    await expect(entryBinding(page, "content/products/mug.md", branch)).toBeAttached();
+    await expect(page.getByTestId("field-title")).toHaveValue("Red mug");
+    await expect(page.getByTestId("field-price")).toHaveValue("12");
+    await expect(page.getByTestId("content-locale-menu")).toHaveText(/EN/);
+
+    // Every language lives in this file, so the menu marks them all present.
+    await expect(await localeItem(page, "en")).toHaveText(/EN.*✓/);
+    await expect(await localeItem(page, "fr")).toHaveText(/FR.*✓/);
+    await closeMenu(page);
+
+    // French edits the localized title; the shared price stays one value.
+    await (await localeItem(page, "fr")).click();
+    await expect(page.getByTestId("content-locale-menu")).toHaveText(/FR/);
+    await expect(entryBinding(page, "content/products/mug.md", branch)).toBeAttached();
+    await expect(page.getByTestId("field-title")).toHaveValue("");
+    await expect(page.getByTestId("field-price")).toHaveValue("12");
+    await page.getByTestId("field-title").fill("Mug rouge");
+    await page.getByTestId("field-price").fill("15");
+    const response = page.waitForResponse((r) => r.url().includes("/api/content/entry") && r.request().method() === "PUT");
+    await page.getByTestId("content-save").click();
+    expect((await response).status()).toBe(200);
+    await expect(page.getByTestId("content-unsaved")).toHaveCount(0);
+
+    await expect.poll(() => fs.readFileSync(path.join(dir, "content/products/mug.md"), "utf8")).toMatch(/title:[\s\S]*en:[\s\S]*Red mug[\s\S]*fr:[\s\S]*Mug rouge/);
+    const saved = fs.readFileSync(path.join(dir, "content/products/mug.md"), "utf8");
+    expect(saved).toMatch(/price:\s*15/);
+    expect(saved).not.toMatch(/price:[\s\S]*en:/);
+
+    // English still shows its own title; price was shared so FR's edit applies there too.
+    await (await localeItem(page, "en")).click();
+    await expect(page.getByTestId("field-title")).toHaveValue("Red mug");
+    await expect(page.getByTestId("field-price")).toHaveValue("15");
+  });
+});
