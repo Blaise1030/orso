@@ -304,10 +304,119 @@ describe("F1.7: a failed submit", () => {
 
     fail = false;
     await expect(store.submit("site-1")).resolves.toBe(true);
-    // The first chat stays in history; a retry starts a second one.
-    expect(createChat).toHaveBeenCalledTimes(2);
+    // A retry continues from the pin save: no second chat (F1.9).
+    expect(createChat).toHaveBeenCalledTimes(1);
     expect(store.error).toBeNull();
     expect(store.pins["site-1"]).toHaveLength(1);
+  });
+});
+
+describe("F1.9: a retry continues from the step that failed", () => {
+  const pinBody = (fetchMock: ReturnType<typeof setup>["fetchMock"], n: number) =>
+    JSON.parse((fetchMock.mock.calls[n] as unknown as [string, RequestInit])[1].body as string);
+
+  it("when starting the chat failed, the retry starts it, then sends the note once", async () => {
+    let fail = true;
+    const { store, calls, createChat, sendChatMessage } = setup({
+      createChat: async () => {
+        if (fail) throw new Error("no agent");
+        return { id: "chat-new", provider: "claude", updatedAt: 1 };
+      },
+    });
+    store.open(spot);
+    store.setText("make this bigger");
+    await expect(store.submit("site-1")).resolves.toBe(false);
+    expect(store.composer?.session).toBeUndefined();
+
+    fail = false;
+    await expect(store.submit("site-1")).resolves.toBe(true);
+
+    expect(createChat).toHaveBeenCalledTimes(2);
+    expect(sendChatMessage).toHaveBeenCalledTimes(1);
+    expect(calls.slice(-3)).toEqual(["createChat", "sendChatMessage", "POST pin"]);
+  });
+
+  it("when sending the note failed, the retry reuses the session and sends the note once more", async () => {
+    let fail = true;
+    const { store, createChat, sendChatMessage, fetchMock } = setup({
+      sendChatMessage: async () => {
+        if (fail) throw new Error("Start a change first");
+      },
+    });
+    store.open(spot);
+    store.setText("make this bigger");
+    await expect(store.submit("site-1")).resolves.toBe(false);
+    expect(store.composer?.session).toBe("chat-new");
+    // The note never arrived, so the text is still editable.
+    store.setText("make this much bigger");
+    expect(store.composer?.text).toBe("make this much bigger");
+
+    fail = false;
+    await expect(store.submit("site-1")).resolves.toBe(true);
+
+    expect(createChat).toHaveBeenCalledTimes(1);
+    expect(sendChatMessage).toHaveBeenCalledTimes(2);
+    expect((sendChatMessage.mock.calls[1] as unknown as string[])[1]).toBe("chat-new");
+    expect(pinBody(fetchMock, 0)).toMatchObject({ sessionId: "chat-new", note: "make this much bigger" });
+  });
+
+  it("when saving the pin failed, the retry only saves the pin; edits after the note was sent don't resend it", async () => {
+    let fail = true;
+    const { store, createChat, sendChatMessage, fetchMock } = setup({
+      pin: (body) => (fail ? new Response("{}", { status: 500 }) : new Response(JSON.stringify(savedPin(body)), { status: 201 })),
+    });
+    store.open(spot);
+    store.setText("make this bigger");
+    await expect(store.submit("site-1")).resolves.toBe(false);
+    expect(store.composer).toMatchObject({ session: "chat-new", sentNote: "make this bigger" });
+
+    // The note was delivered: the text is read-only, so an edit does not change it.
+    store.setText("something else");
+    expect(store.composer?.text).toBe("make this bigger");
+
+    fail = false;
+    await expect(store.submit("site-1")).resolves.toBe(true);
+
+    expect(createChat).toHaveBeenCalledTimes(1);
+    expect(sendChatMessage).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(pinBody(fetchMock, 1)).toMatchObject({ sessionId: "chat-new", note: "make this bigger" });
+    expect(store.pins["site-1"]).toHaveLength(1);
+  });
+
+  it("after Cancel, a new comment starts clean: a new chat and a new message", async () => {
+    const { store, createChat, sendChatMessage } = setup({ pin: () => new Response("{}", { status: 500 }) });
+    store.setCommenting(true);
+    store.open(spot);
+    store.setText("make this bigger");
+    await expect(store.submit("site-1")).resolves.toBe(false);
+
+    store.discard();
+    expect(store.composer).toBeNull();
+    store.open(spot);
+    expect(store.composer?.session).toBeUndefined();
+    expect(store.composer?.sentNote).toBeUndefined();
+    store.setText("make this bigger");
+    await store.submit("site-1");
+
+    expect(createChat).toHaveBeenCalledTimes(2);
+    expect(sendChatMessage).toHaveBeenCalledTimes(2);
+  });
+
+  it("closing the tool also starts clean", async () => {
+    const { store, createChat } = setup({ pin: () => new Response("{}", { status: 500 }) });
+    store.setCommenting(true);
+    store.open(spot);
+    store.setText("hi");
+    await store.submit("site-1");
+
+    store.setCommenting(false);
+    store.setCommenting(true);
+    store.open(spot);
+    store.setText("hi");
+    await store.submit("site-1");
+
+    expect(createChat).toHaveBeenCalledTimes(2);
   });
 });
 

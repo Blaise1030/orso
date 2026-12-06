@@ -34,6 +34,10 @@ export interface CommentSpot {
 export interface Composer extends CommentSpot {
   text: string;
   screenshot?: string;
+  /** The chat session this comment started. Kept so a retry reuses it instead of starting another. */
+  session?: string;
+  /** The note exactly as it was sent to that session. Set once the first message went through; the text is read-only from then on. */
+  sentNote?: string;
 }
 
 /**
@@ -84,7 +88,8 @@ export const useCommentsStore = defineStore("previewComments", () => {
   }
 
   function setText(text: string) {
-    if (composer.value) composer.value.text = text;
+    // Once the note went to the agent, the text can't change: the pin keeps the note that was sent.
+    if (composer.value && composer.value.sentNote === undefined) composer.value.text = text;
   }
 
   /** Esc or a click away: closes an empty composer. Returns whether it closed. */
@@ -104,8 +109,12 @@ export const useCommentsStore = defineStore("previewComments", () => {
 
   /**
    * Submit the composer: start a chat session and send it the first message, then save the pin
-   * with that session's id. If either step fails the composer stays open with its text and the
-   * error, and no pin is left (a chat that was already started stays in history).
+   * with that session's id. If a step fails the composer stays open with its text and the error,
+   * and no pin is left (a chat that was already started stays in history).
+   *
+   * A retry continues from the step that failed (F1.9): the composer remembers the session once it
+   * exists (`session`) and the note once it was sent (`sentNote`), so a retry never starts a second
+   * chat or sends the note twice.
    */
   async function submit(projectId: string): Promise<boolean> {
     const current = composer.value;
@@ -120,34 +129,42 @@ export const useCommentsStore = defineStore("previewComments", () => {
       if (bytes(current.element.selector) > PAGE_TEXT_MAX_BYTES || bytes(current.path) > PAGE_TEXT_MAX_BYTES) {
         throw new Error("This element can't be pinned: its address is too long.");
       }
-      if (!providers.providers.length) await providers.loadProviders();
-      const provider = providers.preferred;
-      if (!provider) throw new Error("Set up your assistant to start chatting");
-      const pick = providers.modelPick(provider);
-      const model = providers.models[provider]?.some((m) => m.id === pick) ? pick : null;
-
-      let screenshot: string | undefined;
-      const blob = current.screenshot ? dataUrlToBlob(current.screenshot) : null;
-      if (blob) {
-        try {
-          screenshot = await daemon.api.attachChatFile(projectId, blob);
-        } catch (e) {
-          // The comment is still useful without the picture.
-          console.warn("comment screenshot failed", e);
-        }
-      }
       const element: PickedElement = { ...current.element };
       element.file = projectFile(element.file && relativeFile(element.file, projectId));
       if (!element.file) delete element.file;
       // Only `line:col` is kept.
       if (!element.file || !/^\d{1,9}:\d{1,9}$/.test(element.loc ?? "")) delete element.loc;
 
-      const session = await daemon.api.createChat(projectId, provider, model);
-      await daemon.api.sendChatMessage(
-        projectId,
-        session.id,
-        commentPrompt({ note, path: current.path, device: current.device, element, screenshot }),
-      );
+      if (current.session === undefined) {
+        if (!providers.providers.length) await providers.loadProviders();
+        const provider = providers.preferred;
+        if (!provider) throw new Error("Set up your assistant to start chatting");
+        const pick = providers.modelPick(provider);
+        const model = providers.models[provider]?.some((m) => m.id === pick) ? pick : null;
+        current.session = (await daemon.api.createChat(projectId, provider, model)).id;
+      }
+      const sessionId = current.session;
+      if (current.sentNote === undefined) {
+        let screenshot: string | undefined;
+        const blob = current.screenshot ? dataUrlToBlob(current.screenshot) : null;
+        if (blob) {
+          try {
+            screenshot = await daemon.api.attachChatFile(projectId, blob);
+          } catch (e) {
+            // The comment is still useful without the picture.
+            console.warn("comment screenshot failed", e);
+          }
+        }
+        await daemon.api.sendChatMessage(
+          projectId,
+          sessionId,
+          commentPrompt({ note, path: current.path, device: current.device, element, screenshot }),
+        );
+        current.sentNote = note;
+      }
+      // If the note was already sent, it stands: the pin is saved with that note even if the text
+      // was edited since (the composer's text is read-only by then), and nothing is sent again.
+      const savedNote = current.sentNote;
       const pin = await client.create(projectId, {
         path: current.path,
         device: current.device,
@@ -158,12 +175,12 @@ export const useCommentsStore = defineStore("previewComments", () => {
         fy: current.point.fy,
         x: current.point.x,
         y: current.point.y,
-        sessionId: session.id,
-        note,
+        sessionId,
+        note: savedNote,
       });
       pins.value = { ...pins.value, [projectId]: [...(pins.value[projectId] ?? []), pin] };
       // Show the new session. The one the designer was in is left as it is, and keeps running.
-      chat.setActive(projectId, session.id);
+      chat.setActive(projectId, sessionId);
       void chat.load(projectId);
       // Bring the chat column into view if it was hidden.
       outbox.sent++;

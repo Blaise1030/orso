@@ -76,6 +76,7 @@ function onKeydown(e: KeyboardEvent) {
       placeholder="What should change here?"
       aria-label="Comment"
       :disabled="submitting"
+      :readonly="composer.sentNote !== undefined"
       data-testid="comment-text"
       @update:model-value="emit('update:text', $event as string)"
       @keydown="onKeydown"

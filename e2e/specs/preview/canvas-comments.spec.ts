@@ -109,18 +109,29 @@ test("the composer opened near a frame's right edge stays inside the board and o
   expect(topmost).toBe(true);
 });
 
-test("a pin that can't be saved keeps the composer open with its text and the error", async ({
+test("a pin that can't be saved keeps the composer open with its text and the error; a retry resumes at the pin", async ({
   page,
   orso,
   templateProject,
 }) => {
+  // Fail the first pin POST only; the retry goes through.
+  let failPin = true;
   await page.route("**/api/projects/*/pins", (route) =>
-    route.request().method() === "POST"
+    route.request().method() === "POST" && failPin
       ? route.fulfill({ status: 500, json: { error: { code: "EIO", message: "saving the pin failed: disk full" } } })
       : route.continue(),
   );
   await openCanvas(page, orso, templateProject.id);
   await expect(frame(page, "desktop").locator("#main h1")).toBeVisible({ timeout: 120_000 });
+
+  // Count what the submit sends to the chat: new sessions and first messages.
+  const chatPosts = { created: 0, messages: 0 };
+  page.on("request", (req) => {
+    if (req.method() !== "POST") return;
+    const path = new URL(req.url()).pathname;
+    if (/^\/api\/chat\/[^/]+$/.test(path)) chatPosts.created++;
+    else if (/^\/api\/chat\/[^/]+\/[^/]+\/message$/.test(path)) chatPosts.messages++;
+  });
 
   await pressOnBoard(page, "c");
   await frame(page, "desktop").locator("#main h1").click();
@@ -133,4 +144,15 @@ test("a pin that can't be saved keeps the composer open with its text and the er
 
   const res = await api(orso.origin, orso.token, "GET", `/api/projects/${templateProject.id}/pins`);
   expect(((await res.json()) as { pins: unknown[] }).pins).toEqual([]);
+  expect(chatPosts).toEqual({ created: 1, messages: 1 });
+
+  // The note was delivered, so its text is read-only; Comment retries just the pin save (F1.9).
+  await expect(page.getByTestId("comment-text")).toHaveJSProperty("readOnly", true);
+  failPin = false;
+  await page.getByTestId("comment-submit").click();
+
+  await expect(pinsIn(page, "desktop")).toHaveText(["1"], { timeout: 60_000 });
+  await expect(page.getByTestId("chat-panel")).toContainText("make this bigger", { timeout: 60_000 });
+  // Still one new session and one first message: the retry reused the session and didn't resend.
+  expect(chatPosts).toEqual({ created: 1, messages: 1 });
 });
