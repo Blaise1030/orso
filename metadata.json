@@ -1,0 +1,55 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M94MCXQJ9GQQ20TGQGFS3WJ5",
+  "strategy": "manual-commit",
+  "branch": "feat/pages-cms-parity-140-media-library",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "e2e/specs/content/media-library.spec.ts",
+    "tests/content/content_images.rs",
+    "web/src/modules/content/ImageDialog.test.ts",
+    "web/src/modules/content/MediaLibrary.test.ts",
+    "web/src/modules/content/MediaLibrary.vue",
+    "web/src/modules/content/mediaLibrary.test.ts",
+    "web/src/modules/content/mediaLibrary.ts",
+    "web/src/modules/content/mediaStore.test.ts",
+    "web/src/modules/content/mediaStore.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 34,
+    "cache_creation_tokens": 21668,
+    "cache_read_tokens": 3854042,
+    "output_tokens": 11877,
+    "api_call_count": 17,
+    "subagent_tokens": {
+      "input_tokens": 12,
+      "cache_creation_tokens": 31983,
+      "cache_read_tokens": 109502,
+      "output_tokens": 6447,
+      "api_call_count": 5
+    }
+  },
+  "redaction": {
+    "replacements": 3,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 2,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 1,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

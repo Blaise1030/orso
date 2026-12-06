@@ -1,0 +1,119 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M94MCXQJ9GQQ20TGQGFS3WJ5",
+  "session_id": "fa772e88-3442-4401-a1c6-164429594103",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-06T02:54:47.154032Z",
+  "branch": "feat/pages-cms-parity-140-media-library",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "e2e/specs/content/media-library.spec.ts",
+    "tests/content/content_images.rs",
+    "web/src/modules/content/ImageDialog.test.ts",
+    "web/src/modules/content/MediaLibrary.test.ts",
+    "web/src/modules/content/MediaLibrary.vue",
+    "web/src/modules/content/mediaLibrary.test.ts",
+    "web/src/modules/content/mediaLibrary.ts",
+    "web/src/modules/content/mediaStore.test.ts",
+    "web/src/modules/content/mediaStore.ts"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "56a9263379a2",
+  "checkpoint_transcript_start": 605,
+  "transcript_lines_at_start": 605,
+  "compact_transcript_start": 101,
+  "token_usage": {
+    "input_tokens": 34,
+    "cache_creation_tokens": 21668,
+    "cache_read_tokens": 3854042,
+    "output_tokens": 11877,
+    "api_call_count": 17,
+    "subagent_tokens": {
+      "input_tokens": 12,
+      "cache_creation_tokens": 31983,
+      "cache_read_tokens": 109502,
+      "output_tokens": 6447,
+      "api_call_count": 5
+    }
+  },
+  "redaction": {
+    "replacements": 3,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 2,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 1,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_016wiwnkdJZyZ49NwsCn3Gtm",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "buildkit"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "56a9263379a2",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 31,
+        "end": 32,
+        "entry_ids": [
+          "08ea7070-b27d-4930-9cd6-0bb36dda1285"
+        ],
+        "tool_use_id": "toolu_016wiwnkdJZyZ49NwsCn3Gtm"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_016wiwnkdJZyZ49NwsCn3Gtm"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: buildkit",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01SEZubkqh9jKMRBxTM7WrzZ",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "elephant-goldfish-review"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "56a9263379a2",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 611,
+        "end": 612,
+        "entry_ids": [
+          "76d2ab5f-1029-46a7-9e15-c3750c144a9d"
+        ],
+        "tool_use_id": "toolu_01SEZubkqh9jKMRBxTM7WrzZ"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01SEZubkqh9jKMRBxTM7WrzZ"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: elephant-goldfish-review",
+        "default_collapsed": true
+      }
+    }
+  ]
+}
