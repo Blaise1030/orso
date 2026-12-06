@@ -278,7 +278,7 @@ export const orsoSchema = z.looseObject({
       extensions: z.array(z.string().min(1)).optional(),
       rename: z.union([z.boolean(), z.enum(["safe", "random"])]).optional(),
     })).min(1).meta(meta({ title: "Named libraries" })),
-  ]).optional().meta(meta({ title: "Media libraries", help: "Where uploaded files are saved.", description: "Where uploaded files go. A string or { input, output } is one library. A list of named libraries lets a file or image field pick one with options.media (or false to hide browse/upload). When omitted, uploads go beside the entry." })),
+  ]).optional().meta(meta({ title: "Media libraries", help: "Where uploaded files are saved.", description: "Where uploaded files go. A string or { input, output } is one library named default. A list of named libraries lets fields pick one with options.media. input is relative to the repository root; entries store output + \"/\" + the file name. When omitted, uploads go to src/assets/<collection>/<entry>/." })),
   settings: z.looseObject({
     content: z.looseObject({
       merge: z.boolean().optional().meta(meta({ help: "Same as contentMerge.", description: "Keep keys the schema does not define when saving (Pages CMS spelling of contentMerge)." })),
