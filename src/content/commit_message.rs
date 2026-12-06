@@ -115,9 +115,7 @@ pub fn resolve_commit(global: &CommitSettings, node: Option<&CommitSettings>) ->
     CommitSettings {
         // Identity is accepted for Pages CMS compatibility and ignored at commit time.
         identity: node.identity.clone().or_else(|| global.identity.clone()),
-        allow_custom_message: node
-            .allow_custom_message
-            .or(global.allow_custom_message),
+        allow_custom_message: node.allow_custom_message.or(global.allow_custom_message),
         templates: Some(merge_templates(
             global.templates.as_ref(),
             node.templates.as_ref(),
@@ -258,7 +256,10 @@ mod tests {
         );
         let rename = CommitTokens::for_rename("notes", "content/notes/a.md", "content/notes/b.md");
         assert_eq!(
-            render_template("rename {oldPath} to {newPath} ({oldFilename}->{newFilename})", &rename),
+            render_template(
+                "rename {oldPath} to {newPath} ({oldFilename}->{newFilename})",
+                &rename
+            ),
             "rename content/notes/a.md to content/notes/b.md (a.md->b.md)"
         );
         assert_eq!(render_template("x{unknown}y", &tokens), "xy");

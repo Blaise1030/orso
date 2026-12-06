@@ -91,7 +91,11 @@ pub struct ContentCollection {
     pub i18n: Option<CollectionI18n>,
     /// When true, the save bar offers a commit message box (`settings.commit.allowCustomMessage`
     /// or a per-node `commit` override).
-    #[serde(default, skip_serializing_if = "is_false", rename = "allowCustomMessage")]
+    #[serde(
+        default,
+        skip_serializing_if = "is_false",
+        rename = "allowCustomMessage"
+    )]
     pub allow_custom_message: bool,
 }
 
