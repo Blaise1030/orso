@@ -2,7 +2,7 @@
 
 Owns project settings and app setup on the daemon side:
 
-- `mod.rs`: per-project settings (`orso.yml`, or the older `orso.json`) with defaults, the JSON schema and the shared validation helpers. Each module owns its own section of the file (docs/conventions/architecture.md, "Configuration").
+- `mod.rs`: per-project settings (`orso.yml`, or the older `orso.json`) with defaults, the JSON schema and the shared validation helpers. Content's section lives in `src/content/settings.rs` and is re-exported from here. Each module owns its own section of the file (docs/conventions/architecture.md, "Configuration").
 - `http/mod.rs`: the `/api/settings` routes. `src/http/mod.rs` wires them as `http::settings`.
 - `http/setup.rs`: the onboarding and app setup routes (`/api/setup/*`), wired as `http::setup`.
 

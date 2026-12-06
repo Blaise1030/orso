@@ -1,6 +1,6 @@
 # Module — content
 
-Owns catalog, lifecycle, mutation, images and the `/__orso` integration endpoint for Astro collections. Saves go through checkpoints; respect `MAX_SAVE_BYTES` and stale-content reasons.
+Owns catalog, lifecycle, mutation, images, content settings (`settings.rs`) and the `/__orso` integration endpoint for Astro collections. Saves go through checkpoints; respect `MAX_SAVE_BYTES` and stale-content reasons.
 
 - `http/mod.rs`: the `/api/content/*` routes. `src/http/mod.rs` wires them as `http::content`.
 - `http/history.rs`: the content history routes, wired as `http::history`.
