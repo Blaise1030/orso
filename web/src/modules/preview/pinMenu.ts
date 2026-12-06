@@ -2,7 +2,7 @@ import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { useDaemon } from "@/infrastructure";
 import { errorMessage } from "@orso/utils";
-import { useChatStore } from "@/modules/chat";
+import { useAgentOutboxStore, useChatStore } from "@/modules/chat";
 import { useCommentsStore } from "./comments";
 import { createPinClient, type CanvasPin } from "./pinClient";
 import { sessionAvailable } from "./pinState";
@@ -24,6 +24,7 @@ export interface SelectedPin {
 export const usePinMenuStore = defineStore("previewPinMenu", () => {
   const daemon = useDaemon();
   const chat = useChatStore();
+  const outbox = useAgentOutboxStore();
   const comments = useCommentsStore();
   const client = createPinClient(() => daemon.config.value);
 
@@ -58,7 +59,10 @@ export const usePinMenuStore = defineStore("previewPinMenu", () => {
     selected.value = { projectId, number, device: target.device, cx: at.cx, cy: at.cy };
     if (!chat.chats[projectId]) await chat.load(projectId);
     if (selected.value?.number !== number || selected.value.projectId !== projectId) return;
-    if (sessionAvailable(target, chat.chats[projectId])) chat.setActive(projectId, target.sessionId);
+    if (!sessionAvailable(target, chat.chats[projectId])) return;
+    chat.setActive(projectId, target.sessionId);
+    // Bring the chat column into view if it was hidden.
+    outbox.sent++;
   }
 
   function close() {

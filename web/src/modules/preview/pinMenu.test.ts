@@ -6,7 +6,7 @@ import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 
-import { useChatStore } from "@/modules/chat";
+import { useAgentOutboxStore, useChatStore } from "@/modules/chat";
 import { useCommentsStore } from "./comments";
 import { usePinMenuStore } from "./pinMenu";
 
@@ -45,7 +45,7 @@ function setup(opts: { chats?: string[]; pins?: ReturnType<typeof stored>[]; del
     }),
   );
   setActivePinia(createPinia());
-  return { menu: usePinMenuStore(), comments: useCommentsStore(), chat: useChatStore(), listChats, requests };
+  return { menu: usePinMenuStore(), comments: useCommentsStore(), chat: useChatStore(), outbox: useAgentOutboxStore(), listChats, requests };
 }
 
 beforeEach(() => {
@@ -81,6 +81,17 @@ describe("F2.1: clicking a pin opens its chat", () => {
     expect(chat.activeChatId("site-1")).toBe("chat-2");
     expect(menu.selected).toEqual({ projectId: "site-1", number: 2, device: "desktop", cx: 40, cy: 50 });
     expect(menu.orphaned).toBe(false);
+  });
+
+  it("brings the chat column into view when it was hidden, but only for a pin whose chat exists", async () => {
+    const { menu, comments, outbox } = setup({ chats: ["chat-1"] });
+    comments.pins = { "site-1": [stored(1), stored(2)] as never };
+
+    await menu.openPin("site-1", 1, { cx: 1, cy: 1 });
+    expect(outbox.sent).toBe(1);
+
+    await menu.openPin("site-1", 2, { cx: 1, cy: 1 });
+    expect(outbox.sent).toBe(1);
   });
 
   it("clicking another pin moves the selection and the chat; closing the menu clears it but leaves the chat open", async () => {
