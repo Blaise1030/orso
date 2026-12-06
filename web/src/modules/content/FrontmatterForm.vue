@@ -163,14 +163,16 @@ async function onFile(event: Event) {
     const branch = changes.active?.branch ?? null;
     if (!branch) { fileError.value = "Start a change to upload files."; return; }
     await mediaStore.open(content.projectId, "", lib.name);
-    await mediaStore.upload([file], branch);
+    const uploaded = await mediaStore.upload([file], branch);
     if (mediaStore.error) {
       fileError.value = mediaStore.error;
       return;
     }
-    const uploaded = mediaStore.files.find(f => f.name === file.name)
+    // Use the daemon's returned files (rename may change the name); fall back to a list match.
+    const chosen = uploaded[0]
+      ?? mediaStore.files.find(f => f.name === file.name)
       ?? mediaStore.files.find(f => f.name.replace(/-\d+(\.[^.]+)$/, "$1") === file.name);
-    if (uploaded) set(uploaded.url);
+    if (chosen) set(chosen.url);
     return;
   }
   const clientId = crypto.randomUUID();

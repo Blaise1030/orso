@@ -26,7 +26,11 @@ export function mediaAssetPath(
   media: MediaConfig | MediaConfig[] | null | undefined,
   src: string,
 ): string | null {
-  for (const lib of mediaLibraries(media)) {
+  // Longest `output` wins so `/up` does not steal `/uploads/...`, and empty output is last.
+  const libs = [...mediaLibraries(media)].sort(
+    (a, b) => (b.output?.length ?? 0) - (a.output?.length ?? 0),
+  );
+  for (const lib of libs) {
     const path = oneLibraryPath(lib, src);
     if (path) return path;
   }

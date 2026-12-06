@@ -1498,6 +1498,14 @@ async fn media_named_library_accepts_allowed_types_and_keeps_names() {
         PDF
     );
 
+    // `rename: safe` on images: stored as a slug, not the original filename.
+    let (s, v) =
+        upload_media_named(&e, "images", &branch(&e), None, &[("Launch Deck.png", PNG)]).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(names(&v, "files"), ["launch-deck.png"]);
+    assert!(e.dir.join("public/images/launch-deck.png").exists(), "{v}");
+    assert!(!e.dir.join("public/images/Launch Deck.png").exists());
+
     let (s, v) = upload_media_named(&e, "docs", &branch(&e), None, &[("photo.png", PNG)]).await;
     assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
     assert_eq!(v["error"]["reason"], "unsupported_media");
