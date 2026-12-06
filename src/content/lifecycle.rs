@@ -127,6 +127,30 @@ fn field_name(path: &[Value]) -> String {
         .join(".")
 }
 
+/// Call `visit` on every leaf under `value` described by `desc`.
+pub(super) fn each_leaf(
+    desc: &Value,
+    value: &Value,
+    mut visit: impl FnMut(&Value, &Value, &[Value]),
+) {
+    let mut path = vec![];
+    let mut wrap = |d: &Value, v: &Value, p: &[Value]| {
+        visit(d, v, p);
+        None::<Value>
+    };
+    if let Some(items) = value.as_array() {
+        if desc["type"] == "array" {
+            for (i, item) in items.iter().enumerate() {
+                path.push(Value::from(i));
+                rewrite(&desc["items"], item, &mut path, &mut wrap);
+                path.pop();
+            }
+            return;
+        }
+    }
+    rewrite(desc, value, &mut path, &mut wrap);
+}
+
 /// Walk `value` along its field descriptor, calling `visit` on every leaf with its path.
 /// Returns the rewritten value when `visit` replaced any leaf.
 fn rewrite(desc: &Value, value: &Value, path: &mut Vec<Value>, visit: &mut Visit) -> Option<Value> {

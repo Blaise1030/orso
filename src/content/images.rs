@@ -13,7 +13,8 @@
 //! (never overwriting), under the caller's undo journal. Staging is removed when the save
 //! ends; staging or temporary files left by a crashed process are removed by the next
 //! content mutation.
-use super::lifecycle::{relative, Journal, Undo};
+use super::catalog;
+use super::lifecycle::{each_leaf, relative, Journal, Undo};
 use super::mutation::{self as m, Leaf};
 use crate::error::ApiError;
 use serde::{Deserialize, Serialize};
@@ -574,6 +575,7 @@ struct Staged {
     name: String,
     client_id: String,
     link: String,
+    asset_dir: String,
 }
 
 /// Where a saved upload went: its project-relative path and its link from the entry.
@@ -586,7 +588,6 @@ pub struct SavedImage {
 /// Validated, staged images for one save, with their final names chosen.
 pub(super) struct Prepared {
     _staging: Staging,
-    asset_dir: String,
     staged: Vec<Staged>,
 }
 
@@ -602,32 +603,87 @@ struct Placement {
 }
 
 impl Placement {
-    fn for_entry(root: &Path, collection: &str, id: &str, entry_rel: &str) -> Self {
+    fn entry_assets(root: &Path, collection: &str, id: &str, entry_dir: String) -> Self {
+        Self {
+            dir: format!(
+                "{}src/assets/{collection}/{id}",
+                crate::settings::site_prefix(root)
+            ),
+            output: None,
+            entry_dir,
+            rename: super::file_types::MediaRename::Keep,
+        }
+    }
+
+    /// Resolve a field's `options.media`: omitted → first library; a name → that library; `false` → entry folder.
+    fn for_field(
+        root: &Path,
+        collection: &str,
+        id: &str,
+        entry_rel: &str,
+        choice: Option<&Value>,
+    ) -> Self {
         let entry_dir = Path::new(entry_rel)
             .parent()
             .and_then(Path::to_str)
             .unwrap_or("")
             .to_string();
-        match crate::settings::media(root) {
-            // `input` is relative to the repository root even when `root` is set (Pages CMS).
-            // Fields without `options.media` use the first library.
+        if choice == Some(&Value::Bool(false)) {
+            return Self::entry_assets(root, collection, id, entry_dir);
+        }
+        match crate::settings::media_for_field(root, choice) {
             Some(media) => Self {
                 dir: media.input,
                 output: Some(media.output),
                 entry_dir,
                 rename: media.rename,
             },
-            None => Self {
-                dir: format!(
-                    "{}src/assets/{collection}/{id}",
-                    crate::settings::site_prefix(root)
-                ),
-                output: None,
-                entry_dir,
-                rename: super::file_types::MediaRename::Keep,
-            },
+            None => Self::entry_assets(root, collection, id, entry_dir),
         }
     }
+}
+
+fn media_choice_for_token<'a>(
+    token: &str,
+    choices: &'a HashMap<String, Option<Value>>,
+) -> Option<&'a Value> {
+    choices.get(token).and_then(|c| c.as_ref())
+}
+
+/// Map each client ID in `fields` or `body` to its field's `options.media` (body → first library).
+fn token_media_choices(
+    fields_desc: &Value,
+    fields: &Value,
+    body: Option<&str>,
+) -> HashMap<String, Option<Value>> {
+    let mut map = HashMap::new();
+    let mut note = |desc: &Value, value: &Value, _path: &[Value]| {
+        if desc["type"].as_str() != Some("image") && desc["type"].as_str() != Some("file") {
+            return;
+        }
+        let Some(text) = value.as_str() else { return };
+        for id in tokens(text) {
+            map.insert(id.to_string(), desc.get("media").cloned());
+        }
+    };
+    if fields_desc["type"] == "array" {
+        if let Some(items) = fields.as_array() {
+            for item in items {
+                each_leaf(&fields_desc["items"], item, &mut note);
+            }
+        }
+    } else {
+        each_leaf(fields_desc, fields, &mut note);
+    }
+    if let Some(body) = body {
+        for id in tokens(body) {
+            map.entry(id.to_string()).or_insert(None);
+        }
+    }
+    map
+}
+
+impl Placement {
 
     /// The file name for an upload, before collision suffixes: a media library follows its
     /// `rename` policy; an entry folder uses a slug.
@@ -664,7 +720,7 @@ impl Placement {
 /// the entry at `entry_rel`, and stage the bytes. No upload means nothing to do.
 pub(super) fn prepare(
     root: &Path,
-    collection: &str,
+    collection: &catalog::ContentCollection,
     id: &str,
     entry_rel: &str,
     uploads: &[Upload],
@@ -754,20 +810,23 @@ pub(super) fn prepare(
         return Err(invalid(format!("{} is not used in the entry", u.filename)));
     }
 
-    // Deterministic names: the first free `name.ext`, `name-2.ext`, ... in upload order.
-    // Existing names are compared case-insensitively for case-insensitive filesystems.
-    let placement = Placement::for_entry(root, collection, id, entry_rel);
-    let asset_dir = placement.dir.clone();
-    let dir = m::resolve_as(root, &asset_dir, Leaf::Dir)?;
-    let mut taken: HashSet<String> = HashSet::new();
-    if dir.exists() {
-        for e in std::fs::read_dir(&dir)? {
-            taken.insert(e?.file_name().to_string_lossy().to_lowercase());
-        }
-    }
+    // Deterministic names: the first free `name.ext`, `name-2.ext`, ... per folder, in upload order.
+    let media_choices = token_media_choices(&collection.fields, &Value::Object(fields.clone()), body.as_deref());
+    let mut taken: HashMap<String, HashSet<String>> = HashMap::new();
     let mut names = Vec::with_capacity(uploads.len());
+    let mut asset_dirs = Vec::with_capacity(uploads.len());
     let mut links = HashMap::new();
     for (u, format) in uploads.iter().zip(&formats) {
+        let choice = media_choice_for_token(&u.client_id, &media_choices);
+        let placement = Placement::for_field(root, &collection.name, id, entry_rel, choice);
+        let asset_dir = placement.dir.clone();
+        let dir = m::resolve_as(root, &asset_dir, Leaf::Dir)?;
+        let taken = taken.entry(asset_dir.clone()).or_insert_with(HashSet::new);
+        if taken.is_empty() && dir.exists() {
+            for e in std::fs::read_dir(&dir)? {
+                taken.insert(e?.file_name().to_string_lossy().to_lowercase());
+            }
+        }
         let base = placement.name(&u.filename, *format);
         let (stem, ext) = base.rsplit_once('.').unwrap();
         let name = (1..)
@@ -783,6 +842,7 @@ pub(super) fn prepare(
         taken.insert(name.to_lowercase());
         links.insert(u.client_id.as_str(), placement.link(&name));
         names.push(name);
+        asset_dirs.push(asset_dir);
     }
     if let Some(text) = body.as_mut() {
         *text = substitute(text, &links);
@@ -799,11 +859,11 @@ pub(super) fn prepare(
             name,
             client_id: u.client_id.clone(),
             link: links[u.client_id.as_str()].clone(),
+            asset_dir: asset_dirs[i].clone(),
         });
     }
     Ok(Some(Prepared {
         _staging: staging,
-        asset_dir,
         staged,
     }))
 }
@@ -815,7 +875,7 @@ impl Prepared {
             .iter()
             .map(|s| {
                 let saved = SavedImage {
-                    path: format!("{}/{}", self.asset_dir, s.name),
+                    path: format!("{}/{}", s.asset_dir, s.name),
                     link: s.link.clone(),
                 };
                 (s.client_id.clone(), saved)
@@ -831,26 +891,33 @@ impl Prepared {
         root: &Path,
         journal: &mut Journal,
     ) -> Result<Vec<String>, ApiError> {
-        let mut created = vec![];
-        let dir = m::create_dirs(root, &self.asset_dir, &mut created);
-        journal.0.extend(created.into_iter().map(Undo::RemoveDir));
-        let dir = dir?;
         let mut placed = vec![];
+        let mut ensured = HashSet::new();
         for s in &self.staged {
+            if !ensured.insert(s.asset_dir.as_str()) {
+                continue;
+            }
+            let mut created = vec![];
+            let dir = m::create_dirs(root, &s.asset_dir, &mut created);
+            journal.0.extend(created.into_iter().map(Undo::RemoveDir));
+            dir?;
+        }
+        for s in &self.staged {
+            let dir = m::resolve_as(root, &s.asset_dir, Leaf::Dir)?;
             let target = dir.join(&s.name);
             match std::fs::hard_link(&s.path, &target) {
                 Ok(()) => {}
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
                     return Err(ApiError::conflict(format!(
                         "{}/{} appeared during the save; save again",
-                        self.asset_dir, s.name
+                        s.asset_dir, s.name
                     ))
                     .with_reason("stale_content"))
                 }
                 Err(e) => return Err(e.into()),
             }
             journal.0.push(Undo::Remove(target));
-            placed.push(format!("{}/{}", self.asset_dir, s.name));
+            placed.push(format!("{}/{}", s.asset_dir, s.name));
         }
         Ok(placed)
     }

@@ -17,8 +17,9 @@ const DatePicker = defineAsyncComponent(() => import("./DatePicker.vue"));
 const CodeField = defineAsyncComponent(() => import("./CodeField.vue"));
 import ImageDialog, { ACCEPTED_IMAGES, IMAGE_REGISTRY, type ExistingImage, type PendingImage } from "./ImageDialog.vue";
 import MediaLibrary from "./MediaLibrary.vue";
+import { useDaemon } from "@/infrastructure";
 import { libraryForField } from "./media";
-import { useMediaLibraryStore } from "./mediaStore";
+import { uploadMediaToLibrary } from "./mediaStore";
 import { REFERENCE_ENTRIES } from "./references";
 import { canAdd, canRemove, itemSummary, moveItem } from "./listItems";
 import { canRemoveItem, holdsReadonly } from "./readonly";
@@ -161,7 +162,7 @@ const imageItem = computed(() => imageSrc.value
   : null);
 /** A new file goes to the dialog for its alt text; clearing the upload clears the field. */
 function onImageChange(value: unknown) {
-  if (locked.value) return;
+  if (locked.value || unknownFieldMedia.value) return;
   if (value instanceof File) { imageFile.value = value; imageSource.value = "upload"; imageOpen.value = true; }
   else if (!value) setText("");
 }
@@ -177,13 +178,24 @@ function chooseImage(image: PendingImage) {
 }
 const content = useContentStore();
 const changes = useChangesStore();
-const mediaStore = useMediaLibraryStore();
+const daemon = useDaemon();
 /** Library this file/image field uses; `false` hides browse/upload. */
 const fieldLibrary = computed(() => {
   if (props.descriptor.media === false) return null;
   return libraryForField(content.media, props.descriptor.media);
 });
-const fileMediaEnabled = computed(() => props.descriptor.type === "file" && fieldLibrary.value !== null);
+/** `options.media` names a library that is not in `orso.yml`. */
+const unknownFieldMedia = computed(() => typeof props.descriptor.media === "string"
+  && !!props.descriptor.media
+  && fieldLibrary.value === null);
+const fieldMediaAvailable = computed(() => fieldLibrary.value !== null && !unknownFieldMedia.value);
+const fileMediaEnabled = computed(() => props.descriptor.type === "file" && fieldMediaAvailable.value);
+const imageFieldLibrary = computed(() => (props.descriptor.type === "image" && fieldMediaAvailable.value
+  ? { projectId: content.projectId, name: fieldLibrary.value!.name }
+  : null));
+const fieldMediaError = computed(() => (unknownFieldMedia.value
+  ? `Unknown media library "${props.descriptor.media}".`
+  : null));
 const fileError = ref<string | null>(null);
 const filePickerOpen = ref(false);
 async function onFile(event: Event) {
@@ -192,21 +204,26 @@ async function onFile(event: Event) {
   input.value = "";
   if (!file || locked.value) return;
   fileError.value = null;
+  if (unknownFieldMedia.value) {
+    fileError.value = fieldMediaError.value;
+    return;
+  }
   const lib = fieldLibrary.value;
+  if (props.descriptor.type === "file" && typeof props.descriptor.media === "string" && !lib) {
+    fileError.value = fieldMediaError.value;
+    return;
+  }
   if (lib && props.descriptor.type === "file") {
     const branch = changes.active?.branch ?? null;
     if (!branch) { fileError.value = "Start a change to upload files."; return; }
-    await mediaStore.open(content.projectId, "", lib.name);
-    const uploaded = await mediaStore.upload([file], branch);
-    if (mediaStore.error) {
-      fileError.value = mediaStore.error;
+    const { files: uploaded, error } = await uploadMediaToLibrary(daemon, content.projectId, lib.name, "", [file], branch);
+    if (error) {
+      fileError.value = error;
       return;
     }
-    // Use the daemon's returned files (rename may change the name); fall back to a list match.
-    const chosen = uploaded[0]
-      ?? mediaStore.files.find(f => f.name === file.name)
-      ?? mediaStore.files.find(f => f.name.replace(/-\d+(\.[^.]+)$/, "$1") === file.name);
+    const chosen = uploaded[0];
     if (chosen) set(chosen.url);
+    else fileError.value = "Upload failed.";
     return;
   }
   const clientId = crypto.randomUUID();
@@ -348,7 +365,7 @@ const placeholder = computed(() => (phrase.value ? `Enter ${phrase.value}` : "En
       :label="label && descriptor.type !== 'boolean' ? title : undefined"
       :description="descriptor.description"
       :required="!optional"
-      :error="fileError || (message ? `${key}: ${message}` : undefined)"
+      :error="fileError || fieldMediaError || (message ? `${key}: ${message}` : undefined)"
       :ui="{ label: 'text-xs', container: 'mt-1.5' }"
     >
       <template #error="{ error }">
@@ -479,14 +496,14 @@ const placeholder = computed(() => (phrase.value ? `Enter ${phrase.value}` : "En
             label="Click to upload or drag an image here"
             description="PNG, JPEG, WebP, or GIF up to 10 MiB"
             :accept="ACCEPTED_IMAGES"
-            :disabled="locked"
+            :disabled="locked || unknownFieldMedia"
             :model-value="imageItem"
             :ui="{ base: 'aspect-video', files: 'size-full', file: 'size-full', fileLeadingAvatar: 'rounded-md bg-muted/30 [&>img]:object-contain' }"
             @update:model-value="onImageChange"
           />
         </div>
-        <UButton v-if="registry?.library && !locked && descriptor.media !== false" type="button" color="neutral" variant="link" size="sm" icon="i-hugeicons-image-01" label="Choose existing" class="mt-1 px-0" :data-testid="`${id}-choose`" @click="chooseExisting" />
-        <ImageDialog v-model:open="imageOpen" :file="imageFile" :source="imageSource" @insert="chooseImage" @pick="pickImage" />
+        <UButton v-if="imageFieldLibrary && !locked" type="button" color="neutral" variant="link" size="sm" icon="i-hugeicons-image-01" label="Choose existing" class="mt-1 px-0" :data-testid="`${id}-choose`" @click="chooseExisting" />
+        <ImageDialog v-model:open="imageOpen" :file="imageFile" :source="imageSource" :library="imageFieldLibrary" @insert="chooseImage" @pick="pickImage" />
       </LabelTarget>
 
       <LabelTarget v-else-if="descriptor.type === 'code'" :id="id">
@@ -505,7 +522,7 @@ const placeholder = computed(() => (phrase.value ? `Enter ${phrase.value}` : "En
 
       <div v-else-if="descriptor.type === 'file'" class="grid gap-2">
         <UInput :id="id" :data-testid="id" class="w-full" :disabled="locked" :model-value="viewValue as string | undefined" @update:model-value="setText" />
-        <template v-if="!locked && descriptor.media !== false">
+        <template v-if="!locked && descriptor.media !== false && !unknownFieldMedia">
           <div class="flex flex-wrap items-center gap-2">
             <input type="file" class="text-sm" :accept="fileAccept" :data-testid="`${id}-file`" @change="onFile" />
             <UButton

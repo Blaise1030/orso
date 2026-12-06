@@ -5,7 +5,7 @@ import { ApiError } from "@/core/api";
 import type { MediaFile, MediaListing } from "@/core/types";
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
-import { useMediaLibraryStore } from "./mediaStore";
+import { uploadMediaToLibrary, useMediaLibraryStore } from "./mediaStore";
 
 const file = (name: string, path = name): MediaFile => ({ name, path, url: `/uploads/${path}`, size: 8 });
 const listing = (files: MediaFile[], over: Partial<MediaListing> = {}): MediaListing => ({
@@ -141,4 +141,18 @@ it("sends an image over 10 MiB on its own, so the others still upload", async ()
   expect(sent).toContainEqual([big]);
   expect(sent.flat()).toEqual(expect.arrayContaining([a, b]));
   expect(media.error).toBe("big.png is larger than 10 MiB");
+});
+
+it("uploadMediaToLibrary does not change the sidebar store's open library", async () => {
+  const uploadMedia = vi.fn(async () => ({ files: [file("new.pdf")] }));
+  h.daemon = createFakeDaemon({ listMedia, uploadMedia });
+  const media = useMediaLibraryStore();
+  await media.open("p", "", "images");
+  const pdf = new File([new Uint8Array([1])], "new.pdf", { type: "application/pdf" });
+  const { files, error } = await uploadMediaToLibrary(h.daemon, "p", "docs", "sub", [pdf], "content/a");
+  expect(error).toBeNull();
+  expect(files[0]?.name).toBe("new.pdf");
+  expect(uploadMedia).toHaveBeenCalledWith("p", "docs", { branch: "content/a", path: "sub", files: [pdf] });
+  expect(media.library).toBe("images");
+  expect(listMedia).toHaveBeenCalledTimes(1);
 });

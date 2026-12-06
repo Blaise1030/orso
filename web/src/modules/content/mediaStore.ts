@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { computed, ref } from "vue";
+import { computed, reactive, ref } from "vue";
 import { useDaemon } from "@/infrastructure";
 import type { MediaFile, MediaFolder } from "@/core/types";
 import { errorMessage } from "@orso/utils";
@@ -31,11 +31,10 @@ export function uploadBatches(files: File[]): File[][] {
   return batches;
 }
 
-/**
- * The open media library folder: its subfolders and the files paged in so far. Uploads and deletes
- * go onto the active change; without one they are refused here, before the daemon is asked.
- */
-export const useMediaLibraryStore = defineStore("mediaLibrary", () => {
+export type MediaFolderController = ReturnType<typeof createMediaFolderController>;
+
+/** Listing state for one library folder; the Media page store is one instance, pickers use their own. */
+export function createMediaFolderController(ephemeral = false) {
   const daemon = useDaemon();
   const projectId = ref("");
   const library = ref(DEFAULT_LIBRARY);
@@ -83,10 +82,6 @@ export const useMediaLibraryStore = defineStore("mediaLibrary", () => {
     busy.value = true; error.value = null;
     try { await run(branch); } catch (err) { error.value = errorMessage(err); } finally { busy.value = false; }
   }
-  /**
-   * Upload into the open folder on the change `branch`, in batches, then list the folder again. A
-   * refused batch doesn't stop the others; the first refusal is shown.
-   */
   /** Upload into the open folder; returns the files the daemon stored (after rename). */
   async function upload(chosen: File[], branch: string | null): Promise<MediaFile[]> {
     if (!chosen.length) return [];
@@ -104,10 +99,6 @@ export const useMediaLibraryStore = defineStore("mediaLibrary", () => {
     });
     return uploaded;
   }
-  /**
-   * Delete `file` on the change `branch`, then list the folder again from its first page: pages
-   * are offsets into the folder, so keeping later pages would skip a file.
-   */
   async function remove(file: MediaFile, branch: string | null) {
     await mutate(branch, async b => {
       await daemon.api.deleteMedia(projectId.value, library.value, { branch: b, path: file.path });
@@ -116,5 +107,38 @@ export const useMediaLibraryStore = defineStore("mediaLibrary", () => {
     });
   }
 
-  return { projectId, library, path, input, folders, files, page, total, loading, busy, error, hasMore, open, more, upload, remove };
-});
+  const api = {
+    projectId, library, path, input, folders, files, page, total, loading, busy, error, hasMore, open, more, upload, remove,
+  };
+  return ephemeral ? reactive(api) : api;
+}
+
+/**
+ * The open media library folder: its subfolders and the files paged in so far. Uploads and deletes
+ * go onto the active change; without one they are refused here, before the daemon is asked.
+ */
+export const useMediaLibraryStore = defineStore("mediaLibrary", () => createMediaFolderController());
+
+/** Upload into a library folder without switching the sidebar's open library. */
+export async function uploadMediaToLibrary(
+  daemon: ReturnType<typeof useDaemon>,
+  projectId: string,
+  library: string,
+  folderPath: string,
+  chosen: File[],
+  branch: string | null,
+): Promise<{ files: MediaFile[]; error: string | null }> {
+  if (!chosen.length) return { files: [], error: null };
+  if (!branch) return { files: [], error: NEEDS_CHANGE };
+  const uploaded: MediaFile[] = [];
+  let failure: string | null = null;
+  for (const batch of uploadBatches(chosen)) {
+    try {
+      const res = await daemon.api.uploadMedia(projectId, library, { branch, path: folderPath, files: batch });
+      uploaded.push(...(res.files ?? []));
+    } catch (err) {
+      failure ??= errorMessage(err);
+    }
+  }
+  return { files: uploaded, error: failure };
+}

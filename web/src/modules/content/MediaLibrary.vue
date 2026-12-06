@@ -9,7 +9,7 @@ import UModal from "@nuxt/ui/components/Modal.vue";
 import { useDaemon } from "@/infrastructure";
 import type { MediaFile } from "@/core/types";
 import { useChangesStore } from "@/modules/changes";
-import { useMediaLibraryStore } from "./mediaStore";
+import { createMediaFolderController, useMediaLibraryStore } from "./mediaStore";
 
 /**
  * The project's media library: its files with thumbnails, folder by folder. `manage` (the Media
@@ -29,7 +29,10 @@ const props = withDefaults(defineProps<{
 }>(), { mode: "manage", selected: null, library: "default", accept: "image/png,image/jpeg,image/webp,image/gif", imagesOnly: undefined });
 const emit = defineEmits<{ pick: [file: MediaFile] }>();
 
-const media = useMediaLibraryStore();
+/** Pick mode keeps its own listing so opening a field picker does not retarget the Media sidebar. */
+const sidebar = useMediaLibraryStore();
+const localCtrl = props.mode === "pick" ? createMediaFolderController(true) : null;
+const media = localCtrl ?? sidebar;
 const changes = useChangesStore();
 const daemon = useDaemon();
 const branch = computed(() => changes.active?.branch ?? null);

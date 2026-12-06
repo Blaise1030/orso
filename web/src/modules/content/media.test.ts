@@ -50,6 +50,7 @@ describe("libraryForField", () => {
     expect(libraryForField(libraries, undefined)?.name).toBe("images");
     expect(libraryForField(libraries, "docs")?.name).toBe("docs");
     expect(libraryForField(libraries, false)).toBeNull();
+    expect(libraryForField(libraries, "missing")).toBeNull();
     expect(mediaLibraries(media)[0]?.name).toBe("default");
   });
 });

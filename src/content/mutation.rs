@@ -641,7 +641,7 @@ pub async fn save_entry(state: &AppState, request: SaveEntry) -> Result<SavedEnt
     let (mut fields, mut body) = (request.fields, request.body);
     let prepared = images::prepare(
         &root,
-        &c.name,
+        &c,
         &id,
         &rel,
         &request.images,

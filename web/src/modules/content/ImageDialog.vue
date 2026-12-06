@@ -55,11 +55,16 @@ import MediaLibrary from "./MediaLibrary.vue";
  * the alt text is non-empty; the preview URL then belongs to the inserted draft image.
  */
 const open = defineModel<boolean>("open", { default: false });
-const props = defineProps<{ file?: File | null; source?: "upload" | "library" }>();
+const props = defineProps<{
+  file?: File | null;
+  source?: "upload" | "library";
+  /** When set (image fields), overrides the body editor's default library. */
+  library?: ImageRegistry["library"];
+}>();
 const emit = defineEmits<{ insert: [image: PendingImage]; pick: [image: ExistingImage] }>();
 const registry = inject(IMAGE_REGISTRY, null);
 /** With a media library the writer can also choose a file already in it (`source: library`). */
-const library = computed(() => registry?.library ?? null);
+const library = computed(() => props.library ?? registry?.library ?? null);
 const source = ref<"upload" | "library">("upload");
 const picked = ref<MediaFile | null>(null);
 function useSource(next: "upload" | "library") { source.value = next; picked.value = null; }
