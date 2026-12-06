@@ -3,7 +3,9 @@
 //! (no `..`, no absolute or hidden parts, no symlinks on the way). Uploads and deletes need the
 //! active change, like any content edit, and each one is a checkpoint on it.
 //!
-//! One library for now, named [`DEFAULT_LIBRARY`]; several named libraries come later.
+//! Several named libraries are supported; a single-object `media` is the library named
+//! [`DEFAULT_LIBRARY`].
+use super::file_types::{self, MediaRename};
 use super::images::{self, ImageFormat};
 use super::lifecycle::{Journal, Undo};
 use super::mutation::{self as m, Leaf};
@@ -13,6 +15,7 @@ use crate::settings::MediaConfig;
 use crate::state::AppState;
 use serde::Serialize;
 use serde_json::json;
+use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
@@ -61,15 +64,17 @@ pub struct MediaListing {
 
 /// The library called `name` in the project's settings.
 pub fn library(root: &Path, name: &str) -> Result<MediaConfig, ApiError> {
-    let media = crate::settings::media(root).ok_or_else(|| {
+    let libraries = crate::settings::media_libraries(root).ok_or_else(|| {
         ApiError::enoent("This project has no media library; set media in orso.yml")
             .with_reason("no_media_library")
     })?;
-    if name != DEFAULT_LIBRARY {
-        return Err(ApiError::enoent(format!("no such media library: {name}"))
-            .with_reason("no_media_library"));
-    }
-    Ok(media)
+    libraries
+        .into_iter()
+        .find(|m| m.name == name)
+        .ok_or_else(|| {
+            ApiError::enoent(format!("no such media library: {name}"))
+                .with_reason("no_media_library")
+        })
 }
 
 /// `rel` checked as a path inside a library: `/`-separated, with no empty, `.`, `..` or hidden
@@ -184,9 +189,10 @@ pub struct MediaUpload {
     pub bytes: Vec<u8>,
 }
 
-/// Write `uploads` into the folder `rel` of the library under their own names (`-2`, `-3`… on a
-/// clash) and commit them on the active change `branch`. Only images are accepted for now, each
-/// checked from its bytes. Nothing is written unless every upload is accepted.
+/// Write `uploads` into the folder `rel` of the library under names shaped by the library's
+/// `rename` (`-2`, `-3`… on a clash) and commit them on the active change `branch`. Each file's
+/// type must be allowed by the library (`categories` / `extensions`), checked from the name and
+/// bytes. Nothing is written unless every upload is accepted.
 pub async fn upload(
     state: &AppState,
     project: &str,
@@ -199,6 +205,7 @@ pub async fn upload(
     let lock = m::lock_for(&root);
     let _guard = lock.lock().await;
     let media = library(&root, name)?;
+    let allowed = media.allowed_extensions().map_err(ApiError::badreq)?;
     let rel = library_rel(rel, true)?;
     let folder_rel = project_rel(&media, rel);
     let dir = m::resolve_as(&root, &folder_rel, Leaf::Dir)?;
@@ -211,12 +218,31 @@ pub async fn upload(
             images::MAX_IMAGES
         )));
     }
-    let mut formats: Vec<ImageFormat> = Vec::with_capacity(uploads.len());
+    let image_exts = file_types::category_extensions("image").unwrap();
+    let mut formats: Vec<Option<ImageFormat>> = Vec::with_capacity(uploads.len());
     for u in &uploads {
-        formats.push(images::validate_upload(&u.bytes).map_err(|mut e| {
-            e.message = format!("{}: {}", u.filename, e.message);
-            e
-        })?);
+        if u.bytes.len() > images::MAX_IMAGE_BYTES {
+            return Err(images::too_large(&u.filename));
+        }
+        // Detect image bytes first so a cleaned name (`.hidden.png` → `hidden.png`) is used for
+        // the type check, matching how the file will be stored.
+        let detected = images::validate_upload(&u.bytes).ok();
+        let probe = images::media_name(&u.filename, detected);
+        file_types::refuse_disallowed(&probe, &u.bytes, &allowed)?;
+        let ext = file_types::file_extension(&probe);
+        // Image extensions still get the full structural check and a corrected extension.
+        let format = if image_exts.iter().any(|e| *e == ext) {
+            Some(match detected {
+                Some(format) => format,
+                None => images::validate_upload(&u.bytes).map_err(|mut e| {
+                    e.message = format!("{}: {}", u.filename, e.message);
+                    e
+                })?,
+            })
+        } else {
+            None
+        };
+        formats.push(format);
     }
     m::require_content_change(&root, branch).await?;
 
@@ -230,11 +256,36 @@ pub async fn upload(
     }
     let mut names = Vec::with_capacity(uploads.len());
     for (u, format) in uploads.iter().zip(&formats) {
+        // Seed with name + content hash so identical names in one batch still diverge for `random`.
+        let seed = {
+            let mut hasher = Sha256::new();
+            hasher.update(u.filename.as_bytes());
+            hasher.update(&u.bytes);
+            format!("{:x}", hasher.finalize())
+        };
+        let renamed = file_types::rename_filename(&u.filename, media.rename, &seed);
         // Never hidden: the library neither lists nor deletes a name starting with `.`.
-        let base = images::media_name(&u.filename, Some(*format));
+        let base = match media.rename {
+            MediaRename::Keep | MediaRename::Safe | MediaRename::Random => {
+                if matches!(media.rename, MediaRename::Keep) {
+                    images::media_name(&renamed, *format)
+                } else {
+                    // safe/random already produced the stem; keep that extension.
+                    let cleaned = images::media_name(&renamed, *format);
+                    // Prefer the rename policy's stem with the corrected extension.
+                    match (renamed.rsplit_once('.'), cleaned.rsplit_once('.')) {
+                        (Some((stem, _)), Some((_, ext))) => format!("{stem}.{ext}"),
+                        _ => cleaned,
+                    }
+                }
+            }
+        };
         let base = match base.trim_start_matches(['.', ' ']) {
             rest if rest.starts_with(|c: char| c != '.') && rest.contains('.') => rest.to_string(),
-            _ => format!("image.{}", format.extension()),
+            _ => match format {
+                Some(format) => format!("image.{}", format.extension()),
+                None => "file.bin".into(),
+            },
         };
         let (stem, ext) = base.rsplit_once('.').unwrap_or((base.as_str(), ""));
         let chosen = (1..)

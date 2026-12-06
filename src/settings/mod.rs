@@ -317,8 +317,9 @@ pub struct ProjectSettings {
     #[serde(skip)]
     pub i18n: Option<crate::content::i18n::RootI18n>,
     /// Where uploads go (`media`). `None` keeps them next to their entry under `src/assets/`.
+    /// One entry for a string/object; several for a named list.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub media: Option<MediaConfig>,
+    pub media: Option<Vec<MediaConfig>>,
     /// `settings.commit` (Pages CMS): templates and allowCustomMessage for content saves.
     /// `identity` is accepted and ignored — orso always commits as the signed-in user.
     #[serde(default, skip_serializing_if = "CommitSettings::is_empty")]
@@ -362,46 +363,227 @@ pub struct CommitTemplates {
     pub rename: Option<String>,
 }
 
-/// The media library (`media` in `orso.yml`, as in Pages CMS): uploads are written to `input`,
+/// One media library (`media` in `orso.yml`, as in Pages CMS): uploads are written to `input`,
 /// a folder relative to the repository root (even when `root` is set), and entries store
-/// `output` + `/` + the file name. `media: uploads` is short for
-/// `{ input: uploads, output: /uploads }`.
+/// `output` + `/` + the file name. `media: uploads` is short for one library named `default`
+/// with `{ input: uploads, output: /uploads }`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MediaConfig {
+    /// Unique id referenced by a field's `options.media`. `"default"` for the single-object form.
+    pub name: String,
+    /// Name shown in the sidebar; omitted when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
     /// Repository-relative folder, without leading or trailing slashes.
     pub input: String,
     /// Public path or URL prefix, without a trailing slash (`""` for the site root).
     pub output: String,
+    /// Allowed type categories (`image`, `document`, …). Ignored when `extensions` is set.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub categories: Vec<String>,
+    /// Allowed extensions; when set, overrides `categories`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extensions: Option<Vec<String>>,
+    /// How uploaded files are named. Default keeps the original name.
+    #[serde(default, skip_serializing_if = "media_rename_is_keep")]
+    pub rename: crate::content::file_types::MediaRename,
 }
 
-/// The project's media library, or `None` when `media` is unset or the settings don't load.
-pub fn media(project: &Path) -> Option<MediaConfig> {
+fn media_rename_is_keep(r: &crate::content::file_types::MediaRename) -> bool {
+    *r == crate::content::file_types::MediaRename::Keep
+}
+
+impl MediaConfig {
+    /// Extensions this library accepts (explicit list, categories, or images by default).
+    pub fn allowed_extensions(&self) -> Result<Vec<String>, String> {
+        crate::content::file_types::allowed_extensions(&self.categories, self.extensions.as_deref())
+    }
+}
+
+/// The project's media libraries, or `None` when `media` is unset or the settings don't load.
+pub fn media_libraries(project: &Path) -> Option<Vec<MediaConfig>> {
     load(project).ok().and_then(|s| s.media)
 }
 
-fn media_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> Option<MediaConfig> {
-    const SHAPE: &str = "must be a folder name or { input, output }";
-    let (input, output) = match raw.get("media")? {
-        Value::String(input) => (input.as_str(), None),
-        Value::Object(obj) => {
-            let input = obj.get("input").and_then(Value::as_str);
-            let output = obj.get("output").and_then(Value::as_str);
-            match (input, output) {
-                (Some(input), Some(output)) => (input, Some(output)),
-                _ => {
+/// The first media library (fields default to it), or `None` when `media` is unset.
+pub fn media(project: &Path) -> Option<MediaConfig> {
+    media_libraries(project).and_then(|libs| libs.into_iter().next())
+}
+
+/// The library named `name`, or `None` when missing.
+pub fn media_named(project: &Path, name: &str) -> Option<MediaConfig> {
+    media_libraries(project)?
+        .into_iter()
+        .find(|m| m.name == name)
+}
+
+/// Resolve a field's `options.media`: omitted → first library; a name → that library; `false` → none.
+pub fn media_for_field(project: &Path, choice: Option<&Value>) -> Option<MediaConfig> {
+    match choice {
+        None => media(project),
+        Some(Value::Bool(false)) => None,
+        Some(Value::String(name)) => media_named(project, name),
+        Some(_) => media(project),
+    }
+}
+
+fn media_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> Option<Vec<MediaConfig>> {
+    match raw.get("media")? {
+        Value::String(input) => Some(vec![media_library_from_parts(
+            "default",
+            None,
+            input,
+            None,
+            &[],
+            None,
+            crate::content::file_types::MediaRename::Keep,
+            "media",
+            errors,
+        )?]),
+        Value::Object(obj) => Some(vec![parse_media_object(obj, "default", "media", errors)?]),
+        Value::Array(items) if items.is_empty() => {
+            errors.insert("media".into(), "list at least one media library".into());
+            None
+        }
+        Value::Array(items) => {
+            let mut libraries = Vec::with_capacity(items.len());
+            let mut names = std::collections::HashSet::new();
+            for (i, item) in items.iter().enumerate() {
+                let path = format!("media[{i}]");
+                let Some(obj) = item.as_object() else {
+                    errors.insert(path, "each media library must be an object".into());
+                    continue;
+                };
+                let Some(name) = obj.get("name").and_then(Value::as_str).map(str::trim) else {
+                    errors.insert(path, "needs a unique name".into());
+                    continue;
+                };
+                if name.is_empty()
+                    || !name
+                        .chars()
+                        .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+                {
                     errors.insert(
-                        "media".into(),
-                        "needs input (a folder) and output (its public path), both strings".into(),
+                        path,
+                        "name must be letters, numbers, dashes or underscores".into(),
                     );
-                    return None;
+                    continue;
                 }
+                if !names.insert(name.to_string()) {
+                    errors.insert(path, format!("duplicate media library name {name:?}"));
+                    continue;
+                }
+                if let Some(lib) = parse_media_object(obj, name, &path, errors) {
+                    libraries.push(lib);
+                }
+            }
+            if libraries.is_empty() {
+                None
+            } else {
+                Some(libraries)
             }
         }
         _ => {
-            errors.insert("media".into(), SHAPE.into());
+            errors.insert(
+                "media".into(),
+                "must be a folder name, { input, output }, or a list of named libraries".into(),
+            );
+            None
+        }
+    }
+}
+
+fn parse_media_object(
+    obj: &Map<String, Value>,
+    default_name: &str,
+    path: &str,
+    errors: &mut FieldErrors,
+) -> Option<MediaConfig> {
+    let name = obj
+        .get("name")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(default_name);
+    let label = obj
+        .get("label")
+        .and_then(Value::as_str)
+        .map(|s| s.to_string());
+    let input = obj.get("input").and_then(Value::as_str);
+    let output = obj.get("output").and_then(Value::as_str);
+    let (Some(input), Some(output)) = (input, output) else {
+        errors.insert(
+            path.into(),
+            "needs input (a folder) and output (its public path), both strings".into(),
+        );
+        return None;
+    };
+    let categories = match obj.get("categories") {
+        None => Vec::new(),
+        Some(Value::Array(items)) => items
+            .iter()
+            .filter_map(|v| v.as_str().map(|s| s.to_string()))
+            .collect(),
+        Some(_) => {
+            errors.insert(
+                format!("{path}.categories"),
+                "must be a list of strings".into(),
+            );
             return None;
         }
     };
+    if let Err(msg) = crate::content::file_types::extensions_for_categories(&categories) {
+        if !categories.is_empty() {
+            errors.insert(format!("{path}.categories"), msg);
+            return None;
+        }
+    }
+    let extensions = match obj.get("extensions") {
+        None => None,
+        Some(Value::Array(items)) => {
+            let exts: Vec<String> = items
+                .iter()
+                .filter_map(|v| {
+                    v.as_str()
+                        .map(|s| s.trim_start_matches('.').to_ascii_lowercase())
+                })
+                .filter(|s| !s.is_empty())
+                .collect();
+            Some(exts)
+        }
+        Some(_) => {
+            errors.insert(
+                format!("{path}.extensions"),
+                "must be a list of strings".into(),
+            );
+            return None;
+        }
+    };
+    let rename = match obj.get("rename") {
+        None => crate::content::file_types::MediaRename::Keep,
+        Some(v) => match crate::content::file_types::MediaRename::from_value(v) {
+            Ok(r) => r,
+            Err(msg) => {
+                errors.insert(format!("{path}.rename"), msg);
+                return None;
+            }
+        },
+    };
+    media_library_from_parts(
+        name,
+        label,
+        input,
+        Some(output),
+        &categories,
+        extensions,
+        rename,
+        path,
+        errors,
+    )
+}
+
+fn normalize_media_input(input: &str, path: &str, errors: &mut FieldErrors) -> Option<String> {
     let input = input.trim_matches('/');
     if input.is_empty()
         || input.contains(['\\', '\0'])
@@ -410,18 +592,39 @@ fn media_of(raw: &Map<String, Value>, errors: &mut FieldErrors) -> Option<MediaC
             .any(|part| matches!(part, "" | "." | "..") || part.eq_ignore_ascii_case(".git"))
     {
         errors.insert(
-            "media".into(),
+            path.into(),
             "input must be a folder inside the repository, like public/uploads".into(),
         );
         return None;
     }
+    Some(input.to_string())
+}
+
+#[allow(clippy::too_many_arguments)] // parser packs every library field into MediaConfig once
+fn media_library_from_parts(
+    name: &str,
+    label: Option<String>,
+    input: &str,
+    output: Option<&str>,
+    categories: &[String],
+    extensions: Option<Vec<String>>,
+    rename: crate::content::file_types::MediaRename,
+    path: &str,
+    errors: &mut FieldErrors,
+) -> Option<MediaConfig> {
+    let input = normalize_media_input(input, path, errors)?;
     let output = match output {
         Some(output) => output.trim_end_matches('/').to_string(),
         None => format!("/{input}"),
     };
     Some(MediaConfig {
-        input: input.to_string(),
+        name: name.to_string(),
+        label,
+        input,
         output,
+        categories: categories.to_vec(),
+        extensions,
+        rename,
     })
 }
 
@@ -2131,11 +2334,27 @@ mod tests {
         assert!(!settings.content_merge);
     }
 
-    fn media_from(raw: Value) -> Result<Option<MediaConfig>, FieldErrors> {
+    fn media_from(raw: Value) -> Result<Option<Vec<MediaConfig>>, FieldErrors> {
         let Value::Object(map) = raw else { panic!() };
         let tmp = tempfile::tempdir().unwrap();
         write_astro(tmp.path(), "astro.config.mjs");
         validate(tmp.path(), &map).map(|s| s.media)
+    }
+
+    fn one(media: MediaConfig) -> Vec<MediaConfig> {
+        vec![media]
+    }
+
+    fn default_lib(input: &str, output: &str) -> MediaConfig {
+        MediaConfig {
+            name: "default".into(),
+            label: None,
+            input: input.into(),
+            output: output.into(),
+            categories: vec![],
+            extensions: None,
+            rename: crate::content::file_types::MediaRename::Keep,
+        }
     }
 
     #[test]
@@ -2150,25 +2369,18 @@ mod tests {
             media_from(json!({ "media": { "input": "public/uploads", "output": "/uploads" } }))
                 .unwrap()
                 .unwrap();
-        assert_eq!(media.input, "public/uploads");
-        assert_eq!(media.output, "/uploads");
+        assert_eq!(media, one(default_lib("public/uploads", "/uploads")));
     }
 
     #[test]
     fn media_string_is_shorthand_for_input_and_output() {
         let media = media_from(json!({ "media": "uploads" })).unwrap().unwrap();
-        assert_eq!(
-            media,
-            MediaConfig {
-                input: "uploads".into(),
-                output: "/uploads".into()
-            }
-        );
+        assert_eq!(media, one(default_lib("uploads", "/uploads")));
         let media = media_from(json!({ "media": "/public/media/" }))
             .unwrap()
             .unwrap();
-        assert_eq!(media.input, "public/media");
-        assert_eq!(media.output, "/public/media");
+        assert_eq!(media[0].input, "public/media");
+        assert_eq!(media[0].output, "/public/media");
     }
 
     #[test]
@@ -2177,19 +2389,19 @@ mod tests {
             media_from(json!({ "media": { "input": "/public/uploads/", "output": "/uploads/" } }))
                 .unwrap()
                 .unwrap();
-        assert_eq!(media.input, "public/uploads");
-        assert_eq!(media.output, "/uploads");
+        assert_eq!(media[0].input, "public/uploads");
+        assert_eq!(media[0].output, "/uploads");
         // `output` may be a full URL; a bare `/` serves from the site root.
         let media = media_from(
             json!({ "media": { "input": "public", "output": "https://cdn.example.com/img/" } }),
         )
         .unwrap()
         .unwrap();
-        assert_eq!(media.output, "https://cdn.example.com/img");
+        assert_eq!(media[0].output, "https://cdn.example.com/img");
         let media = media_from(json!({ "media": { "input": "public", "output": "/" } }))
             .unwrap()
             .unwrap();
-        assert_eq!(media.output, "");
+        assert_eq!(media[0].output, "");
     }
 
     #[test]
@@ -2253,7 +2465,7 @@ content:
             json!({ "media": { "input": "public/.GIT", "output": "/x" } }),
         ] {
             let err = media_from(raw.clone()).unwrap_err();
-            assert!(err.contains_key("media"), "{raw}: {err:?}");
+            assert!(err.keys().any(|k| k.starts_with("media")), "{raw}: {err:?}");
         }
     }
 
@@ -2268,10 +2480,103 @@ content:
         .unwrap();
         assert_eq!(
             media(tmp.path()),
-            Some(MediaConfig {
-                input: "public/uploads".into(),
-                output: "/uploads".into()
-            })
+            Some(default_lib("public/uploads", "/uploads"))
+        );
+    }
+
+    #[test]
+    fn media_list_reads_named_libraries_with_categories_and_rename() {
+        let media = media_from(json!({
+            "media": [
+                {
+                    "name": "images",
+                    "label": "Images",
+                    "input": "public/images",
+                    "output": "/images",
+                    "categories": ["image"],
+                    "rename": "safe"
+                },
+                {
+                    "name": "docs",
+                    "input": "public/docs",
+                    "output": "/docs",
+                    "categories": ["document"],
+                    "rename": false
+                }
+            ]
+        }))
+        .unwrap()
+        .unwrap();
+        assert_eq!(media.len(), 2);
+        assert_eq!(media[0].name, "images");
+        assert_eq!(media[0].label.as_deref(), Some("Images"));
+        assert_eq!(
+            media[0].rename,
+            crate::content::file_types::MediaRename::Safe
+        );
+        assert_eq!(media[1].name, "docs");
+        assert_eq!(media[1].categories, vec!["document".to_string()]);
+        assert_eq!(
+            media[1].rename,
+            crate::content::file_types::MediaRename::Keep
+        );
+
+        let with_random = media_from(json!({
+            "media": [{
+                "name": "rand",
+                "input": "public/r",
+                "output": "/r",
+                "rename": "random"
+            }]
+        }))
+        .unwrap()
+        .unwrap();
+        assert_eq!(
+            with_random[0].rename,
+            crate::content::file_types::MediaRename::Random
+        );
+    }
+
+    #[test]
+    fn media_library_selection_is_first_by_default_by_name_or_false() {
+        let tmp = tempfile::tempdir().unwrap();
+        write_astro(tmp.path(), "astro.config.mjs");
+        fs::write(
+            tmp.path().join(SETTINGS_YAML),
+            "media:\n  - name: images\n    input: public/images\n    output: /images\n  - name: docs\n    input: public/docs\n    output: /docs\n",
+        )
+        .unwrap();
+        assert_eq!(media(tmp.path()).unwrap().name, "images");
+        assert_eq!(
+            media_named(tmp.path(), "docs").unwrap().input,
+            "public/docs"
+        );
+        assert!(media_named(tmp.path(), "missing").is_none());
+        assert_eq!(media_for_field(tmp.path(), None).unwrap().name, "images");
+        assert_eq!(
+            media_for_field(tmp.path(), Some(&json!("docs")))
+                .unwrap()
+                .name,
+            "docs"
+        );
+        assert!(media_for_field(tmp.path(), Some(&json!(false))).is_none());
+    }
+
+    #[test]
+    fn media_extensions_override_categories_on_the_library() {
+        let media = media_from(json!({
+            "media": {
+                "input": "public/files",
+                "output": "/files",
+                "categories": ["image"],
+                "extensions": ["pdf", "PDF"]
+            }
+        }))
+        .unwrap()
+        .unwrap();
+        assert_eq!(
+            media[0].allowed_extensions().unwrap(),
+            vec!["pdf".to_string()]
         );
     }
 

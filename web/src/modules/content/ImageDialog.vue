@@ -11,7 +11,7 @@ export interface ImageRegistry {
   /** A URL that displays an image link as written in the entry (entry-relative paths). */
   resolve?: (src: string) => string;
   /** The project's media library, when `orso.yml` sets one: the dialog can then choose an existing file. */
-  library?: { projectId: string } | null;
+  library?: { projectId: string; name?: string } | null;
 }
 export const ACCEPTED_IMAGES = "image/png,image/jpeg,image/webp,image/gif";
 export const IMAGE_REGISTRY: InjectionKey<ImageRegistry> = Symbol("content-images");
@@ -141,7 +141,7 @@ function insert() {
           @update:model-value="useSource"
         />
         <div v-if="library && source === 'library'" class="h-80">
-          <MediaLibrary mode="pick" :project-id="library.projectId" :selected="picked?.path ?? null" @pick="picked = $event" />
+          <MediaLibrary mode="pick" :project-id="library.projectId" :library="library.name ?? 'default'" :selected="picked?.path ?? null" images-only @pick="picked = $event" />
         </div>
         <UFileUpload
           v-else

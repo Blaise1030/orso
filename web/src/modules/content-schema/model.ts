@@ -248,8 +248,14 @@ export function setRepeatable(f: FieldAuthoring, on: boolean): FieldAuthoring {
   return rest;
 }
 
-/** Choice and reference settings, from `options` or the flat keys. */
-export type FieldOptions = { values?: unknown[]; multiple?: boolean; collection?: string };
+/** Choice, reference and media settings, from `options` or the flat keys. */
+export type FieldOptions = {
+  values?: unknown[];
+  multiple?: boolean;
+  collection?: string;
+  /** Media library name, or `false` to hide browse/upload. */
+  media?: string | false;
+};
 
 export function optionsOf(f: FieldAuthoring): FieldOptions {
   const src = isRecord(f.options) ? f.options : f;
@@ -257,6 +263,7 @@ export function optionsOf(f: FieldAuthoring): FieldOptions {
     values: Array.isArray(src.values) ? src.values : undefined,
     multiple: typeof src.multiple === "boolean" ? src.multiple : undefined,
     collection: typeof src.collection === "string" ? src.collection : undefined,
+    media: src.media === false || typeof src.media === "string" ? src.media as string | false : undefined,
   });
 }
 

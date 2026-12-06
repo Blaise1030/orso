@@ -2,6 +2,11 @@
 @import "tw-animate-css";
 @import "@nuxt/ui";
 
+/* Nuxt UI Input/Button size variants live in theme objects, not in our Vue class attributes.
+   With `experimental.componentDetection`, those decimal paddings can be dropped from the
+   built CSS — preflight then leaves controls flush to their ring. Keep them always. */
+@source inline("px-2.5 py-1.5 ps-2.5 pe-2.5 px-3 py-2 ps-3 pe-3 gap-1.5 text-sm/4 text-base/5");
+
 @custom-variant dark (&:is(.dark *));
 /* The macOS desktop window is full screen (set by the shell), so there are no traffic lights to clear. */
 @custom-variant fullscreen (&:is([data-fullscreen] *));

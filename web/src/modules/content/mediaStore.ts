@@ -4,7 +4,7 @@ import { useDaemon } from "@/infrastructure";
 import type { MediaFile, MediaFolder } from "@/core/types";
 import { errorMessage } from "@orso/utils";
 
-/** The library `media` in `orso.yml` configures; several named libraries come later. */
+/** The library a single-object `media` configures. */
 export const DEFAULT_LIBRARY = "default";
 /** Files per page in the library view and the picker. */
 export const MEDIA_PAGE_SIZE = 60;
@@ -38,6 +38,7 @@ export function uploadBatches(files: File[]): File[][] {
 export const useMediaLibraryStore = defineStore("mediaLibrary", () => {
   const daemon = useDaemon();
   const projectId = ref("");
+  const library = ref(DEFAULT_LIBRARY);
   const path = ref("");
   /** The library's folder in the project, for thumbnails from the project's files. */
   const input = ref("");
@@ -55,7 +56,7 @@ export const useMediaLibraryStore = defineStore("mediaLibrary", () => {
     const version = ++request;
     loading.value = true; error.value = null;
     try {
-      const listing = await daemon.api.listMedia(projectId.value, DEFAULT_LIBRARY, { path: path.value, page: next, perPage: MEDIA_PAGE_SIZE });
+      const listing = await daemon.api.listMedia(projectId.value, library.value, { path: path.value, page: next, perPage: MEDIA_PAGE_SIZE });
       if (version !== request) return;
       input.value = listing.input;
       folders.value = listing.folders;
@@ -70,9 +71,9 @@ export const useMediaLibraryStore = defineStore("mediaLibrary", () => {
     }
   }
 
-  /** Show the library folder `folder` (library-relative; "" is the library itself) from its first page. */
-  async function open(project: string, folder = "") {
-    projectId.value = project; path.value = folder;
+  /** Show library `name`'s folder `folder` (library-relative; "" is the library itself) from page 1. */
+  async function open(project: string, folder = "", name = DEFAULT_LIBRARY) {
+    projectId.value = project; path.value = folder; library.value = name || DEFAULT_LIBRARY;
     await load(1);
   }
   async function more() { if (hasMore.value && !loading.value) await load(page.value + 1); }
@@ -86,17 +87,22 @@ export const useMediaLibraryStore = defineStore("mediaLibrary", () => {
    * Upload into the open folder on the change `branch`, in batches, then list the folder again. A
    * refused batch doesn't stop the others; the first refusal is shown.
    */
-  async function upload(chosen: File[], branch: string | null) {
-    if (!chosen.length) return;
+  /** Upload into the open folder; returns the files the daemon stored (after rename). */
+  async function upload(chosen: File[], branch: string | null): Promise<MediaFile[]> {
+    if (!chosen.length) return [];
+    const uploaded: MediaFile[] = [];
     await mutate(branch, async b => {
       let failure: unknown = null;
-      for (const files of uploadBatches(chosen)) {
-        try { await daemon.api.uploadMedia(projectId.value, DEFAULT_LIBRARY, { branch: b, path: path.value, files }); }
-        catch (err) { failure ??= err; }
+      for (const batch of uploadBatches(chosen)) {
+        try {
+          const res = await daemon.api.uploadMedia(projectId.value, library.value, { branch: b, path: path.value, files: batch });
+          uploaded.push(...(res.files ?? []));
+        } catch (err) { failure ??= err; }
       }
       await load(1);
       if (failure) throw failure;
     });
+    return uploaded;
   }
   /**
    * Delete `file` on the change `branch`, then list the folder again from its first page: pages
@@ -104,11 +110,11 @@ export const useMediaLibraryStore = defineStore("mediaLibrary", () => {
    */
   async function remove(file: MediaFile, branch: string | null) {
     await mutate(branch, async b => {
-      await daemon.api.deleteMedia(projectId.value, DEFAULT_LIBRARY, { branch: b, path: file.path });
+      await daemon.api.deleteMedia(projectId.value, library.value, { branch: b, path: file.path });
       files.value = files.value.filter(f => f.path !== file.path);
       await load(1);
     });
   }
 
-  return { projectId, path, input, folders, files, page, total, loading, busy, error, hasMore, open, more, upload, remove };
+  return { projectId, library, path, input, folders, files, page, total, loading, busy, error, hasMore, open, more, upload, remove };
 });
