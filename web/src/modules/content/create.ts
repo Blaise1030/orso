@@ -76,6 +76,7 @@ export function localizeStartingFields(
     if (!child.localized || !(name in out)) continue;
     const value = out[name];
     if (value && typeof value === "object" && !Array.isArray(value)) continue;
+    // Promote a legacy scalar (or a starter string) into the default-language slot.
     out[name] = { [locale]: value };
   }
   return out;

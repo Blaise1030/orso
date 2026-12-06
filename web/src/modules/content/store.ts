@@ -136,15 +136,32 @@ export const useContentStore = defineStore("content", () => {
     targetBranch = null;
     // A freshly read entry belongs to the current branch.
     switchedTo = null;
-    entry.value = next; draftSource.value = next.source;
-    if (Array.isArray(next.fields)) {
-      draftItems.value = cloneValue(next.fields);
+    // Fields-scheme: keep the language the author was editing across save/reload/refresh.
+    const prev = entry.value;
+    const kept = prev && prev.collection === next.collection && prev.id === next.id
+      ? keepFieldsEditingLocale(prev, next)
+      : next;
+    draftSource.value = kept.source;
+    const c = collections.value.find(x => x.name === kept.collection);
+    if (Array.isArray(kept.fields)) {
+      const items = cloneValue(kept.fields) as unknown[];
+      draftItems.value = c?.fields && c.i18n?.scheme === "fields"
+        ? items.map(item => (item && typeof item === "object" && !Array.isArray(item)
+          ? localizeStartingFields(c.fields!, item as Record<string, unknown>, c.i18n!.default)
+          : item))
+        : items;
       draftFields.value = {};
+      // Keep entry.fields in sync with promoted maps so opening a legacy scalar is not "dirty".
+      entry.value = { ...kept, fields: cloneValue(draftItems.value) as unknown as Record<string, unknown> };
     } else {
       draftItems.value = null;
-      draftFields.value = cloneValue(next.fields ?? {});
+      const fields = cloneValue(kept.fields ?? {}) as Record<string, unknown>;
+      draftFields.value = c?.fields && c.i18n?.scheme === "fields"
+        ? localizeStartingFields(c.fields, fields, c.i18n.default)
+        : fields;
+      entry.value = { ...kept, fields: cloneValue(draftFields.value) };
     }
-    draftBody.value = next.body ?? "";
+    draftBody.value = kept.body ?? "";
     changedOnDisk.value = false; clearSaveState();
   }
   const changedOnDisk = ref(false);
@@ -638,7 +655,9 @@ export const useContentStore = defineStore("content", () => {
   function addItem() {
     const d = descriptor.value;
     const start = d ? startingFields(d, "") : { fields: {} as Record<string, unknown> };
-    const item = "fields" in start ? start.fields : {};
+    let item = "fields" in start ? start.fields : {};
+    const c = collections.value.find(x => x.name === selectedCollection.value);
+    if (d && c?.i18n?.scheme === "fields") item = localizeStartingFields(d, item, c.i18n.default);
     draftItems.value = [...(draftItems.value ?? []), item];
   }
   function removeItem(index: number) {
