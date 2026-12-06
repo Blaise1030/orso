@@ -230,7 +230,12 @@ pub async fn upload(
     }
     let mut names = Vec::with_capacity(uploads.len());
     for (u, format) in uploads.iter().zip(&formats) {
+        // Never hidden: the library neither lists nor deletes a name starting with `.`.
         let base = images::media_name(&u.filename, Some(*format));
+        let base = match base.trim_start_matches(['.', ' ']) {
+            rest if rest.starts_with(|c: char| c != '.') && rest.contains('.') => rest.to_string(),
+            _ => format!("image.{}", format.extension()),
+        };
         let (stem, ext) = base.rsplit_once('.').unwrap_or((base.as_str(), ""));
         let chosen = (1..)
             .map(|n| match n {
@@ -303,11 +308,9 @@ fn write_new(target: &Path, bytes: &[u8]) -> Result<(), ApiError> {
         .open(target)
         .map_err(|e| {
             if e.kind() == std::io::ErrorKind::AlreadyExists {
-                ApiError::conflict(format!(
-                    "{} appeared during the upload; upload again",
-                    target.display()
-                ))
-                .with_reason("stale_content")
+                let name = target.file_name().unwrap_or_default().to_string_lossy();
+                ApiError::conflict(format!("{name} appeared during the upload; upload again"))
+                    .with_reason("stale_content")
             } else {
                 e.into()
             }

@@ -12,12 +12,18 @@ const NEEDS_CHANGE = "Start a change to upload or delete files.";
 /** What one upload request may carry: the daemon takes 20 files and 60 MiB per request. */
 const BATCH_FILES = 20;
 const BATCH_BYTES = 50 * 1024 * 1024;
+/** The daemon refuses a file over this, and with it the rest of its request. */
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
-/** `files` in order, split into requests the daemon accepts. A file over the cap goes alone (and is refused there). */
+/**
+ * `files` in order, split into requests the daemon accepts. A file over 10 MiB goes in a request
+ * of its own, so its refusal doesn't take the others with it.
+ */
 export function uploadBatches(files: File[]): File[][] {
   const batches: File[][] = [];
   let batch: File[] = []; let bytes = 0;
   for (const file of files) {
+    if (file.size > MAX_FILE_BYTES) { batches.push([file]); continue; }
     if (batch.length && (batch.length >= BATCH_FILES || bytes + file.size > BATCH_BYTES)) { batches.push(batch); batch = []; bytes = 0; }
     batch.push(file); bytes += file.size;
   }
@@ -76,13 +82,20 @@ export const useMediaLibraryStore = defineStore("mediaLibrary", () => {
     busy.value = true; error.value = null;
     try { await run(branch); } catch (err) { error.value = errorMessage(err); } finally { busy.value = false; }
   }
-  /** Upload into the open folder on the change `branch`, in batches, then list the folder again. */
+  /**
+   * Upload into the open folder on the change `branch`, in batches, then list the folder again. A
+   * refused batch doesn't stop the others; the first refusal is shown.
+   */
   async function upload(chosen: File[], branch: string | null) {
     if (!chosen.length) return;
     await mutate(branch, async b => {
-      try {
-        for (const files of uploadBatches(chosen)) await daemon.api.uploadMedia(projectId.value, DEFAULT_LIBRARY, { branch: b, path: path.value, files });
-      } finally { await load(1); }
+      let failure: unknown = null;
+      for (const files of uploadBatches(chosen)) {
+        try { await daemon.api.uploadMedia(projectId.value, DEFAULT_LIBRARY, { branch: b, path: path.value, files }); }
+        catch (err) { failure ??= err; }
+      }
+      await load(1);
+      if (failure) throw failure;
     });
   }
   /**

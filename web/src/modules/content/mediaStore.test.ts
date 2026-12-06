@@ -125,3 +125,20 @@ it("uploads many large images in batches each request can carry", async () => {
   }
   expect(media.error).toBeNull();
 });
+
+it("sends an image over 10 MiB on its own, so the others still upload", async () => {
+  const uploadMedia = vi.fn(async (_p: string, _l: string, body: { files: File[] }) => {
+    if (body.files.some(f => f.name === "big.png")) throw new ApiError("BADREQ", "big.png is larger than 10 MiB", 400);
+    return { files: [] };
+  });
+  h.daemon = createFakeDaemon({ listMedia, uploadMedia });
+  const media = useMediaLibraryStore();
+  await media.open("p");
+  const sized = (name: string, size: number) => { const f = new File(["x"], name, { type: "image/png" }); Object.defineProperty(f, "size", { value: size }); return f; };
+  const a = sized("a.png", 1024), big = sized("big.png", 12 * 1024 * 1024), b = sized("b.png", 1024);
+  await media.upload([a, big, b], "content/a");
+  const sent = uploadMedia.mock.calls.map(c => c[2].files);
+  expect(sent).toContainEqual([big]);
+  expect(sent.flat()).toEqual(expect.arrayContaining([a, b]));
+  expect(media.error).toBe("big.png is larger than 10 MiB");
+});

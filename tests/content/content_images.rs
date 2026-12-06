@@ -1342,6 +1342,51 @@ async fn media_delete_reads_a_file_name_literally_not_as_a_pattern() {
 }
 
 #[tokio::test]
+async fn media_upload_removes_what_it_wrote_when_the_commit_fails() {
+    let e = env().await;
+    let library = uploads_library(&e);
+    let before = head(&e.dir);
+    let lock = e.dir.join(".git/index.lock");
+    std::fs::write(&lock, b"").unwrap();
+    let (s, v) = upload_media(&e, &branch(&e), Some("new/deeper"), &[("a.png", PNG)]).await;
+    std::fs::remove_file(&lock).unwrap();
+    assert!(s.is_server_error(), "{s}: {v}");
+    assert!(
+        v["error"]["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("cannot lock project index"),
+        "{v}"
+    );
+    assert!(
+        !library.join("new").exists(),
+        "created folders are removed too"
+    );
+    assert_eq!(head(&e.dir), before);
+}
+
+#[tokio::test]
+async fn media_upload_never_names_a_file_hidden() {
+    let e = env().await;
+    let library = uploads_library(&e);
+    let (s, v) = upload_media(
+        &e,
+        &branch(&e),
+        None,
+        &[(". .png", PNG), (". .env.png", PNG)],
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    for f in v["files"].as_array().unwrap() {
+        let name = f["name"].as_str().unwrap();
+        assert!(!name.starts_with('.'), "{name}");
+        assert!(library.join(name).exists(), "{name}");
+    }
+    let (_, listed) = list_media(&e, "default", "").await;
+    assert_eq!(listed["total"], 2, "{listed}");
+}
+
+#[tokio::test]
 async fn media_delete_puts_the_file_back_when_the_commit_fails() {
     let e = env().await;
     let library = uploads_library(&e);
