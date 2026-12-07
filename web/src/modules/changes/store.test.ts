@@ -13,6 +13,7 @@ const h = vi.hoisted(() => ({
   toastSuccess: vi.fn(),
   toastWarning: vi.fn(),
   toastError: vi.fn(),
+  toastDismiss: vi.fn(),
 }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 vi.mock("@/lib/toast", () => ({
@@ -22,6 +23,7 @@ vi.mock("@/lib/toast", () => ({
     success: h.toastSuccess,
     warning: h.toastWarning,
     error: h.toastError,
+    dismiss: h.toastDismiss,
   },
 }));
 
@@ -1675,5 +1677,154 @@ describe("changes store sync chats", () => {
     expect(h.toastError).toHaveBeenCalledWith("Something went wrong. Please try again.");
     expect(store.selectedConflictId).toBeNull();
     expect(store.currentConflict).toBeNull();
+  });
+});
+
+describe("conflict actions", () => {
+  const session = { id: "s1", branch: "content/a", files: [{ path: "src/a.mdx" }], choices: {} };
+  const TOAST = { id: "changes-conflict" };
+
+  /** A store with the conflict `s1` open, as the conflict view has it. */
+  async function openStore(api: Record<string, unknown> = {}) {
+    const store = setup({
+      getConflict: vi.fn(async () => session),
+      chooseConflict: vi.fn(async () => ({ tree: "t", complete: true })),
+      finishConflict: vi.fn(async () => ({ commit: "m" })),
+      abandonConflict: vi.fn(async () => ({ abandoned: true })),
+      listConflicts: vi.fn(async () => []),
+      listChanges: vi.fn(async () => []),
+      activeChange: vi.fn(async () => ({ branch: "content/a", title: "A" })),
+      tree: vi.fn(async () => ({ entries: [] })),
+      ...api,
+    });
+    vi.spyOn(useFilesStore(), "refresh").mockResolvedValue();
+    await store.openConflict("site", "s1");
+    return store;
+  }
+  const refused = (message: string) => new ApiError("UNKNOWN", message, 500);
+
+  it("a failed choice toasts the reason, sets no inline error, and leaves the conflict as it was", async () => {
+    const store = await openStore({ chooseConflict: vi.fn().mockRejectedValue(refused("disk full")) });
+    await expect(store.chooseConflict("site", "src/a.mdx", "yours")).rejects.toBeInstanceOf(ApiError);
+    expect(h.toastError).toHaveBeenCalledTimes(1);
+    expect(h.toastError).toHaveBeenCalledWith("Couldn't save your choice", { ...TOAST, description: "disk full" });
+    expect(store.conflictError).toBeNull();
+    expect(store.currentConflict?.choices).toEqual({});
+    expect(store.selectedConflictId).toBe("s1");
+    expect(h.toastDismiss).not.toHaveBeenCalled();
+  });
+
+  it("a failed finish toasts the reason, sets no inline error, and keeps the conflict open", async () => {
+    const store = await openStore({ finishConflict: vi.fn().mockRejectedValue(refused("merge failed")) });
+    await store.chooseConflict("site", "src/a.mdx", "yours");
+    h.toastDismiss.mockClear();
+    await expect(store.finishConflict("site")).rejects.toBeInstanceOf(ApiError);
+    expect(h.toastError).toHaveBeenCalledWith("Couldn't finish resolving", { ...TOAST, description: "merge failed" });
+    expect(store.conflictError).toBeNull();
+    expect(store.selectedConflictId).toBe("s1");
+    expect(store.currentConflict?.choices).toEqual({ "src/a.mdx": "yours" });
+    expect(store.candidate?.complete).toBe(true);
+    expect(h.toastDismiss).not.toHaveBeenCalled();
+  });
+
+  it("a failed abandon toasts the reason, sets no inline error, and keeps the conflict open", async () => {
+    const store = await openStore({ abandonConflict: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")) });
+    await expect(store.abandonConflict("site")).rejects.toBeInstanceOf(TypeError);
+    expect(h.toastError).toHaveBeenCalledWith("Couldn't stop resolving", { ...TOAST, description: "Failed to fetch" });
+    expect(store.conflictError).toBeNull();
+    expect(store.selectedConflictId).toBe("s1");
+    expect(store.currentConflict?.choices).toEqual({});
+    expect(h.toastDismiss).not.toHaveBeenCalled();
+  });
+
+  /** Each action, how to start it on an open conflict, and the daemon call that fails. */
+  const ACTIONS = [
+    { name: "choose", api: "chooseConflict", title: "Couldn't save your choice", run: (s: ReturnType<typeof useChangesStore>) => s.chooseConflict("site", "src/a.mdx", "yours") },
+    { name: "finish", api: "finishConflict", title: "Couldn't finish resolving", run: (s: ReturnType<typeof useChangesStore>) => s.finishConflict("site") },
+    { name: "abandon", api: "abandonConflict", title: "Couldn't stop resolving", run: (s: ReturnType<typeof useChangesStore>) => s.abandonConflict("site") },
+  ] as const;
+
+  for (const action of ACTIONS) {
+    it(`${action.name} failing twice uses one toast id, carrying the latest reason`, async () => {
+      const failing = vi.fn()
+        .mockRejectedValueOnce(refused("disk full"))
+        .mockRejectedValueOnce(refused("permission denied"));
+      const store = await openStore({ [action.api]: failing });
+      // Finish only runs on a fully decided conflict.
+      store.candidate = { tree: "t", complete: true };
+      await expect(action.run(store)).rejects.toBeInstanceOf(ApiError);
+      await expect(action.run(store)).rejects.toBeInstanceOf(ApiError);
+      expect(h.toastError.mock.calls).toEqual([
+        [action.title, { ...TOAST, description: "disk full" }],
+        [action.title, { ...TOAST, description: "permission denied" }],
+      ]);
+    });
+
+    it(`${action.name} failing after another project was opened toasts nothing`, async () => {
+      let fail!: (err: unknown) => void;
+      const pendingCall = vi.fn(() => new Promise<never>((_, reject) => { fail = reject; }));
+      const store = await openStore({ [action.api]: pendingCall });
+      store.candidate = { tree: "t", complete: true };
+      const pending = action.run(store);
+      await store.openConflict("other", "s9");
+      fail(refused("disk full"));
+      await expect(pending).rejects.toBeInstanceOf(ApiError);
+      expect(h.toastError).not.toHaveBeenCalled();
+      expect(store.conflictError).toBeNull();
+    });
+  }
+
+  it("a failure of a different action replaces the toast of the first instead of stacking a second", async () => {
+    const store = await openStore({
+      chooseConflict: vi.fn().mockRejectedValue(refused("disk full")),
+      abandonConflict: vi.fn().mockRejectedValue(refused("permission denied")),
+    });
+    await expect(store.chooseConflict("site", "src/a.mdx", "yours")).rejects.toBeInstanceOf(ApiError);
+    await expect(store.abandonConflict("site")).rejects.toBeInstanceOf(ApiError);
+    expect(h.toastError.mock.calls.map((c) => c[1])).toEqual([
+      { ...TOAST, description: "disk full" },
+      { ...TOAST, description: "permission denied" },
+    ]);
+  });
+
+  it("an action that then succeeds closes the failure toast", async () => {
+    const chooseConflict = vi.fn()
+      .mockRejectedValueOnce(refused("disk full"))
+      .mockResolvedValueOnce({ tree: "t", complete: true });
+    const store = await openStore({ chooseConflict });
+    await expect(store.chooseConflict("site", "src/a.mdx", "yours")).rejects.toBeInstanceOf(ApiError);
+    expect(h.toastDismiss).not.toHaveBeenCalled();
+    await store.chooseConflict("site", "src/a.mdx", "yours");
+    expect(h.toastDismiss).toHaveBeenCalledWith("changes-conflict");
+  });
+
+  it("a successful finish and a successful abandon each close the failure toast", async () => {
+    const finished = await openStore();
+    await finished.chooseConflict("site", "src/a.mdx", "yours");
+    h.toastDismiss.mockClear();
+    await finished.finishConflict("site");
+    expect(h.toastDismiss).toHaveBeenCalledTimes(1);
+    expect(h.toastDismiss).toHaveBeenCalledWith("changes-conflict");
+    const abandoned = await openStore();
+    h.toastDismiss.mockClear();
+    await abandoned.abandonConflict("site");
+    expect(h.toastDismiss).toHaveBeenCalledTimes(1);
+    expect(h.toastDismiss).toHaveBeenCalledWith("changes-conflict");
+  });
+
+  it("a conflict that can't be opened stays an inline error with no toast", async () => {
+    const store = setup({ getConflict: vi.fn().mockRejectedValue(refused("cannot read the session")) });
+    await expect(store.openConflict("site", "s1")).rejects.toBeInstanceOf(ApiError);
+    expect(store.conflictError).toBe("cannot read the session");
+    expect(store.currentConflict).toBeNull();
+    expect(h.toastError).not.toHaveBeenCalled();
+  });
+
+  it("a reload that fails after a finish that worked is not reported as the finish failing", async () => {
+    const store = await openStore({ listConflicts: vi.fn().mockRejectedValue(refused("cannot list sessions")) });
+    await store.chooseConflict("site", "src/a.mdx", "yours");
+    await expect(store.finishConflict("site")).rejects.toBeInstanceOf(ApiError);
+    expect(h.toastError).not.toHaveBeenCalled();
+    expect(store.conflictError).toBe("cannot list sessions");
   });
 });
