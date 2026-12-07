@@ -454,3 +454,49 @@ test("resolve a pin: it leaves the canvas but its chat stays; Show resolved dims
   await expect(pinsIn(page, "desktop")).toHaveText(["2"], { timeout: 60_000 });
   expect((await listed()).map((p) => [p.number, p.resolved])).toEqual([[1, true], [2, false]]);
 });
+
+/**
+ * F1.8: Given a frame's page is not running (build error or no dev server), then the tool is disabled for that frame with a reason. Given the page's bridge is too old to support comments, then the tool is disabled with "Update the Orso Astro integration". Neither is silent.
+ * (The "too old" half is in `PreviewCanvas.test.ts`: a bridge reporting version 3.)
+ */
+test("F1.8: a page that fails to build disables the comment tool with a reason, and fixing it enables the tool again", async ({
+  page,
+  orso,
+  templateProject,
+}) => {
+  // A designer's monitor, as in the first test: all three frames are on screen at about 70%.
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  const pagePath = path.join(templateProject.dir, "src/pages/index.astro");
+  const original = fs.readFileSync(pagePath, "utf8");
+  expect(original.startsWith("---\n")).toBe(true);
+
+  await openCanvas(page, orso, templateProject.id);
+  await expect(frame(page, "desktop").locator("#main h1")).toBeVisible({ timeout: 120_000 });
+  const comment = page.getByTestId("board-comment");
+  await expect(comment).toBeEnabled();
+  await expect(page.getByTestId("board-comment-reason")).toHaveCount(0);
+
+  // Break the page in the file the agent would be editing. The dev server reports the error, and
+  // every frame's page is down: the tool is disabled, and says why, on the toolbar and on each frame.
+  const reason = /This page failed to build|This page isn't running/;
+  fs.writeFileSync(pagePath, original.replace("---\n", "---\nconst broken = ;\n"));
+  await expect(comment).toBeDisabled({ timeout: 120_000 });
+  await expect(page.getByTestId("board-comment-reason")).toContainText(reason);
+  for (const device of ["desktop", "tablet", "mobile"]) {
+    await expect(page.getByTestId(`board-frame-reason-${device}`)).toContainText(reason);
+  }
+  // The shortcut respects it too: nothing turns on.
+  await pressOnBoard(page, "c");
+  await expect(comment).toHaveAttribute("aria-pressed", "false");
+
+  // Fix it: with no reload of the app, the tool is enabled again and the shortcut works.
+  fs.writeFileSync(pagePath, original);
+  await expect(comment).toBeEnabled({ timeout: 120_000 });
+  await expect(page.getByTestId("board-comment-reason")).toHaveCount(0);
+  for (const device of ["desktop", "tablet", "mobile"]) {
+    await expect(page.getByTestId(`board-frame-reason-${device}`)).toHaveCount(0);
+  }
+  await expect(frame(page, "desktop").locator("#main h1")).toBeVisible({ timeout: 120_000 });
+  await pressOnBoard(page, "c");
+  await expect(comment).toHaveAttribute("aria-pressed", "true");
+});

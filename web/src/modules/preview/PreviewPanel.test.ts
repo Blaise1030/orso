@@ -498,6 +498,67 @@ describe("PreviewPanel", () => {
       w.unmount();
     });
 
+    it("F1.8: when no frame's page can take comments, the Comment button and the C shortcut stay off and the reason shows; they work again once the pages recover", async () => {
+      const { w, comments } = await canvasPanel();
+      const canvas = w.findComponent(PreviewCanvas);
+      const UPDATE = "Update the Orso Astro integration";
+      const off = { desktop: UPDATE, tablet: UPDATE, mobile: UPDATE };
+
+      canvas.vm.$emit("reasons", off);
+      await flushPromises();
+      const button = w.get("[data-testid='board-comment']");
+      expect(button.attributes("disabled")).toBeDefined();
+      expect(w.get("[data-testid='board-comment-reason']").text()).toBe(UPDATE);
+      press("c");
+      await button.trigger("click");
+      canvas.vm.$emit("key", { key: "c", editable: false, ctrlKey: false, metaKey: false, altKey: false });
+      await flushPromises();
+      expect(comments.commenting).toBe(false);
+
+      canvas.vm.$emit("reasons", { desktop: null, tablet: null, mobile: null });
+      await flushPromises();
+      expect(w.get("[data-testid='board-comment']").attributes("disabled")).toBeUndefined();
+      expect(w.find("[data-testid='board-comment-reason']").exists()).toBe(false);
+      press("c");
+      expect(comments.commenting).toBe(true);
+      w.unmount();
+    });
+
+    it("F1.8: while one frame can still take a comment, the button and C work", async () => {
+      const { w, comments } = await canvasPanel();
+      const UPDATE = "Update the Orso Astro integration";
+      w.findComponent(PreviewCanvas).vm.$emit("reasons", { desktop: UPDATE, tablet: null, mobile: UPDATE });
+      await flushPromises();
+      expect(w.get("[data-testid='board-comment']").attributes("disabled")).toBeUndefined();
+      expect(w.find("[data-testid='board-comment-reason']").exists()).toBe(false);
+      press("c");
+      expect(comments.commenting).toBe(true);
+      w.unmount();
+    });
+
+    it("F1.8: the tool is turned off when the pages go down while it is on", async () => {
+      const { w, comments } = await canvasPanel();
+      press("c");
+      expect(comments.commenting).toBe(true);
+      const down = "This page failed to build. Fix the error to comment.";
+      w.findComponent(PreviewCanvas).vm.$emit("reasons", { desktop: down, tablet: down, mobile: down });
+      await flushPromises();
+      expect(comments.commenting).toBe(false);
+      w.unmount();
+    });
+
+    it("F1.8: leaving the canvas clears the reasons, so the next canvas starts enabled", async () => {
+      const { w, comments } = await canvasPanel();
+      const down = "This page failed to build. Fix the error to comment.";
+      w.findComponent(PreviewCanvas).vm.$emit("reasons", { desktop: down, tablet: down, mobile: down });
+      await flushPromises();
+      expect(comments.disabledReason).toBe(down);
+      usePreviewStore().setDevice("desktop");
+      await flushPromises();
+      expect(comments.disabledReason).toBeNull();
+      w.unmount();
+    });
+
     it("turning the element picker on turns the comment tool off", async () => {
       const { w, comments } = await canvasPanel();
       press("c");
