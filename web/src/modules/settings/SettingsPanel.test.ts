@@ -9,6 +9,8 @@ import { parse, stringify } from "yaml";
 
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
+const toastMock = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }));
+vi.mock("@/lib/toast", () => ({ toast: toastMock }));
 
 // Creating the change is NewChangeDialog's job; the stub only reports one created.
 vi.mock("@/modules/changes/NewChangeDialog.vue", async () => {
@@ -223,5 +225,49 @@ describe("SettingsPanel", () => {
     expect(router.currentRoute.value.path).toBe("/other");
     vi.unstubAllGlobals();
     w.unmount();
+  });
+
+  describe("a failed save is a toast; a failed load stays in the panel", () => {
+    it("a refused save toasts the reason, shows no inline error, and keeps the edit in the form", async () => {
+      const { ApiError } = await import("@/core/api");
+      const saveSettings = vi.fn()
+        .mockRejectedValueOnce(new ApiError("UNKNOWN", "disk full", 500))
+        .mockResolvedValueOnce(doc({ settings: { root: "site" }, hash: "h2" }));
+      const { w } = await setup({ saveSettings });
+      await type(w, { root: "site" });
+      await el(w, "settings-save").trigger("click");
+      await flushPromises();
+      expect(toastMock.error).toHaveBeenCalledWith("Couldn't save settings", { id: "settings-save", description: "disk full" });
+      expect(w.find('[data-testid="settings-error"]').exists()).toBe(false);
+      expect(shown(w)).toEqual({ root: "site" });
+      expect(el(w, "settings-save").attributes("disabled")).toBeUndefined();
+
+      // The retry works from the same draft and closes the failure toast.
+      await el(w, "settings-save").trigger("click");
+      await flushPromises();
+      expect(saveSettings).toHaveBeenLastCalledWith(expect.objectContaining({ source: stringify({ root: "site" }) }));
+      expect(toastMock.dismiss).toHaveBeenCalledWith("settings-save");
+      w.unmount();
+    });
+
+    it("a settings file that can't be loaded shows the error in the panel, with no toast", async () => {
+      const { ApiError } = await import("@/core/api");
+      const { w } = await setup({ settings: vi.fn().mockRejectedValue(new ApiError("UNKNOWN", "cannot read orso.yml", 500)) });
+      expect(el(w, "settings-error").text()).toBe("cannot read orso.yml");
+      expect(toastMock.error).not.toHaveBeenCalled();
+      w.unmount();
+    });
+
+    it("a background reload that fails with the form open shows the error beside the form, with no toast", async () => {
+      const { ApiError } = await import("@/core/api");
+      const settings = vi.fn().mockResolvedValueOnce(doc()).mockRejectedValueOnce(new ApiError("UNKNOWN", "cannot read orso.yml", 500));
+      const { w } = await setup({ settings });
+      h.daemon.emit({ type: "fs.change", projectId: "site", path: "orso.yml", kind: "modify" });
+      await flushPromises();
+      expect(el(w, "settings-error").text()).toBe("cannot read orso.yml");
+      expect(shown(w)).toEqual({ root: "apps/web" });
+      expect(toastMock.error).not.toHaveBeenCalled();
+      w.unmount();
+    });
   });
 });

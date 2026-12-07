@@ -68,6 +68,7 @@
 /web/src/modules/settings/           @Blaise1030
 /src/settings/                       @Blaise1030
 /tests/settings/                     @Blaise1030
+/e2e/specs/settings/                 @Blaise1030
 # preview (moved to the module layout)
 /web/src/modules/preview/            @Blaise1030
 /src/preview/                        @Blaise1030
