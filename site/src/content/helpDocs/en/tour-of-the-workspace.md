@@ -18,7 +18,7 @@ The switch at the top of the rail has two sides:
 
 ## The tabs
 
-- **Preview.** Your site running live, open on the page you are viewing. Click around just as a visitor would. If it doesn't load, see [The preview is blank or broken](/help/preview-not-loading/).
+- **Preview.** Your site running live, open on the page you are viewing. Click around just as a visitor would, or switch to the **Canvas** to see Desktop, Tablet and Mobile side by side and pin comments to the page ([Comment on the preview canvas](/help/comment-on-the-preview/)). If it doesn't load, see [The preview is blank or broken](/help/preview-not-loading/).
 - **Content.** Blog posts, help articles and your other content collections. Each entry has a form for its fields, a rich-text editor for the body and a **History** of its earlier versions. See [Edit blog posts and other collections](/help/edit-blog-posts-and-collections/).
 - **Design.** Colours, fonts and other design settings that apply to the whole site. See [Change colours and fonts](/help/change-colours-and-fonts/).
 - **Code.** The project's files, for when you want to look under the hood.

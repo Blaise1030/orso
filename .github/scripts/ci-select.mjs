@@ -33,7 +33,8 @@ const RUST_ALIASES = {
 };
 // Non-Rust inputs the daemon tests read, and the modules whose tests read them.
 const RUST_INPUTS = [
-  ["packages/astro/", ["content", "projects"]],
+  // The bridge and the fake dev server live here: preview's tests supervise the fake one.
+  ["packages/astro/", ["content", "projects", "preview"]],
   ["templates/astro-starter/", ["content", "projects"]],
   ["services/plugins-api/test/fixtures/", ["plugins"]],
   ["docs/branch-protection.md", ["changes"]],

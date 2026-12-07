@@ -96,3 +96,26 @@ test("the CI files themselves, or no diff, run everything", () => {
     assert.deepEqual([out.rust_all, out.web_all, out.e2e_all], [true, true, true]);
   }
 });
+
+test("a change to the Astro integration (the preview bridge) runs the preview tests and every e2e spec", () => {
+  const root = fixture();
+  const add = (path, body = "") => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), body);
+  };
+  add("src/preview/mod.rs");
+  add("tests/preview/pins.rs");
+  add("e2e/specs/preview/canvas-comments.spec.ts");
+  add(
+    "Cargo.toml",
+    '[[test]]\nname = "health"\npath = "tests/health.rs"\n\n[[test]]\nname = "pins"\npath = "tests/preview/pins.rs"',
+  );
+
+  const out = select(["packages/astro/src/bridge.js"], root);
+
+  assert.equal(out.rust_all, false);
+  assert.match(out.rust_lib_filters, /\bpreview::/);
+  assert.match(out.rust_test_targets, /\bpins\b/);
+  // Packages feed most flows, so every spec runs, the preview one included.
+  assert.equal(out.e2e_all, true);
+});

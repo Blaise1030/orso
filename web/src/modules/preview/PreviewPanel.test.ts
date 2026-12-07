@@ -13,7 +13,10 @@ vi.mock("@/core/daemon", () => ({ useDaemon: () => hDaemon.daemon }));
 import PreviewPanel from "./PreviewPanel.vue";
 import { usePreviewStore } from "./store";
 import { useChangesStore } from "@/modules/changes";
-import { useAgentOutboxStore } from "@/modules/chat";
+import { useAgentOutboxStore, useChatStore } from "@/modules/chat";
+import { useCommentsStore } from "./comments";
+import { usePinMenuStore } from "./pinMenu";
+import PreviewCanvas from "./PreviewCanvas.vue";
 import { useChatPanelLayout } from "@/lib/chatPanelLayout";
 
 /** The project's preview origin: the daemon's host (the test page's), its own port. */
@@ -420,6 +423,398 @@ describe("PreviewPanel", () => {
     expect(w.find("[data-testid='preview-board']").exists()).toBe(false);
     expect(frameEl(w).style.width).toBe("390px");
     w.unmount();
+  });
+
+  describe("canvas comments", () => {
+    const press = (key: string, init: KeyboardEventInit = {}, target: EventTarget = window) =>
+      target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, ...init }));
+
+    async function canvasPanel() {
+      const w = await mountPanel("ready", {}, { attach: false });
+      usePreviewStore().setCanvas(true);
+      await flushPromises();
+      return { w, comments: useCommentsStore() };
+    }
+
+    it("F1.1: C and V and Esc drive the tool on the canvas, and the element picker is turned off by it", async () => {
+      const { w, comments } = await canvasPanel();
+      const store = usePreviewStore();
+      store.setPicking(true);
+      await flushPromises();
+
+      press("c");
+      await flushPromises();
+      expect(comments.commenting).toBe(true);
+      expect(store.picking).toBe(false);
+      expect(w.get("[data-testid='board-comment']").attributes("aria-pressed")).toBe("true");
+
+      press("v");
+      await flushPromises();
+      expect(comments.commenting).toBe(false);
+      press("c");
+      press("Escape");
+      expect(comments.commenting).toBe(false);
+      w.unmount();
+    });
+
+    it("F1.1: C does nothing while typing in an input, in the chat or in the app's own fields", async () => {
+      const { w, comments } = await canvasPanel();
+      const input = document.createElement("textarea");
+      document.body.append(input);
+
+      press("c", {}, input);
+      expect(comments.commenting).toBe(false);
+      input.focus();
+      press("c");
+      expect(comments.commenting).toBe(false);
+      press("c", { metaKey: true });
+      expect(comments.commenting).toBe(false);
+      input.remove();
+      w.unmount();
+    });
+
+    it("F1.1: the toolbar's Comment button turns the tool on and off", async () => {
+      const { w, comments } = await canvasPanel();
+      await w.get("[data-testid='board-comment']").trigger("click");
+      expect(comments.commenting).toBe(true);
+      await w.get("[data-testid='board-comment']").trigger("click");
+      expect(comments.commenting).toBe(false);
+      w.unmount();
+    });
+
+    it("F1.1: C does nothing outside the canvas, and leaving the canvas turns the tool off", async () => {
+      const w = await mountPanel();
+      const comments = useCommentsStore();
+      press("c");
+      expect(comments.commenting).toBe(false);
+
+      usePreviewStore().setCanvas(true);
+      await flushPromises();
+      press("c");
+      expect(comments.commenting).toBe(true);
+      usePreviewStore().setDevice("desktop");
+      await flushPromises();
+      expect(comments.commenting).toBe(false);
+      w.unmount();
+    });
+
+    it("F1.8: when no frame's page can take comments, the Comment button and the C shortcut stay off and the reason shows; they work again once the pages recover", async () => {
+      const { w, comments } = await canvasPanel();
+      const canvas = w.findComponent(PreviewCanvas);
+      const UPDATE = "Update the Orso Astro integration";
+      const off = { desktop: UPDATE, tablet: UPDATE, mobile: UPDATE };
+
+      canvas.vm.$emit("reasons", off);
+      await flushPromises();
+      const button = w.get("[data-testid='board-comment']");
+      expect(button.attributes("disabled")).toBeDefined();
+      expect(w.get("[data-testid='board-comment-reason']").text()).toBe(UPDATE);
+      press("c");
+      await button.trigger("click");
+      canvas.vm.$emit("key", { key: "c", editable: false, ctrlKey: false, metaKey: false, altKey: false });
+      await flushPromises();
+      expect(comments.commenting).toBe(false);
+
+      canvas.vm.$emit("reasons", { desktop: null, tablet: null, mobile: null });
+      await flushPromises();
+      expect(w.get("[data-testid='board-comment']").attributes("disabled")).toBeUndefined();
+      expect(w.find("[data-testid='board-comment-reason']").exists()).toBe(false);
+      press("c");
+      expect(comments.commenting).toBe(true);
+      w.unmount();
+    });
+
+    it("F1.8: while one frame can still take a comment, the button and C work", async () => {
+      const { w, comments } = await canvasPanel();
+      const UPDATE = "Update the Orso Astro integration";
+      w.findComponent(PreviewCanvas).vm.$emit("reasons", { desktop: UPDATE, tablet: null, mobile: UPDATE });
+      await flushPromises();
+      expect(w.get("[data-testid='board-comment']").attributes("disabled")).toBeUndefined();
+      expect(w.find("[data-testid='board-comment-reason']").exists()).toBe(false);
+      press("c");
+      expect(comments.commenting).toBe(true);
+      w.unmount();
+    });
+
+    it("F1.8: the tool is turned off when the pages go down while it is on", async () => {
+      const { w, comments } = await canvasPanel();
+      press("c");
+      expect(comments.commenting).toBe(true);
+      const down = "This page failed to build. Fix the error to comment.";
+      w.findComponent(PreviewCanvas).vm.$emit("reasons", { desktop: down, tablet: down, mobile: down });
+      await flushPromises();
+      expect(comments.commenting).toBe(false);
+      w.unmount();
+    });
+
+    it("F1.8: leaving the canvas clears the reasons, so the next canvas starts enabled", async () => {
+      const { w, comments } = await canvasPanel();
+      const down = "This page failed to build. Fix the error to comment.";
+      w.findComponent(PreviewCanvas).vm.$emit("reasons", { desktop: down, tablet: down, mobile: down });
+      await flushPromises();
+      expect(comments.disabledReason).toBe(down);
+      usePreviewStore().setDevice("desktop");
+      await flushPromises();
+      expect(comments.disabledReason).toBeNull();
+      w.unmount();
+    });
+
+    it("turning the element picker on turns the comment tool off", async () => {
+      const { w, comments } = await canvasPanel();
+      press("c");
+      await flushPromises();
+      expect(comments.commenting).toBe(true);
+      usePreviewStore().setPicking(true);
+      await flushPromises();
+      expect(comments.commenting).toBe(false);
+      w.unmount();
+    });
+
+    it("F1.1: a key forwarded from inside a frame drives the tool, unless it was typed in a field of the page", async () => {
+      const { w, comments } = await canvasPanel();
+      const fromPage = (key: string, editable: boolean) =>
+        w.findComponent(PreviewCanvas).vm.$emit("key", { key, editable, ctrlKey: false, metaKey: false, altKey: false });
+
+      fromPage("c", true);
+      expect(comments.commenting).toBe(false);
+      fromPage("c", false);
+      expect(comments.commenting).toBe(true);
+      fromPage("v", true);
+      expect(comments.commenting).toBe(true);
+      fromPage("v", false);
+      expect(comments.commenting).toBe(false);
+
+      // And when the app's own focus is in a field (the chat box), the page's key is ignored too.
+      const input = document.createElement("textarea");
+      document.body.append(input);
+      input.focus();
+      fromPage("c", false);
+      expect(comments.commenting).toBe(false);
+      input.remove();
+      w.unmount();
+    });
+
+    it("F1.3: a press inside the composer doesn't close it", async () => {
+      const { w, comments } = await canvasPanel();
+      press("c");
+      comments.open({
+        device: "desktop",
+        path: "/",
+        element: { label: "h1", tag: "<h1>", selector: "h1", text: "" },
+        point: { x: 1, y: 2, cx: 1, cy: 2, fx: 0, fy: 0 },
+      });
+      await flushPromises();
+
+      w.get("[data-testid='comment-text']").element.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+
+      expect(comments.composer).not.toBeNull();
+      w.unmount();
+    });
+
+    it("F1.1: C and Esc do nothing while the preview is behind another tab (hidden and inert)", async () => {
+      const { w, comments } = await canvasPanel();
+      const root = w.get("[data-testid='preview-panel']").element as HTMLElement;
+      root.parentElement!.setAttribute("inert", "");
+
+      press("c");
+      expect(comments.commenting).toBe(false);
+      root.parentElement!.removeAttribute("inert");
+      press("c");
+      expect(comments.commenting).toBe(true);
+      root.parentElement!.setAttribute("inert", "");
+      press("Escape");
+      expect(comments.commenting).toBe(true);
+      w.unmount();
+    });
+
+    it("F1.3: a press anywhere outside the composer closes an empty one, and keeps one with text", async () => {
+      const { w, comments } = await canvasPanel();
+      const spot = {
+        device: "desktop" as const,
+        path: "/",
+        element: { label: "h1", tag: "<h1>", selector: "h1", text: "" },
+        point: { x: 1, y: 2, cx: 1, cy: 2, fx: 0, fy: 0 },
+      };
+      press("c");
+      comments.open(spot);
+      document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      expect(comments.composer).toBeNull();
+
+      comments.open(spot);
+      comments.setText("bigger");
+      document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      expect(comments.composer?.text).toBe("bigger");
+      w.unmount();
+    });
+  });
+
+  describe("canvas pins", () => {
+    const stored = (number: number, over: Record<string, unknown> = {}) => ({
+      number, path: "/pricing", device: "desktop", selector: "h1", fx: 0, fy: 0, x: 10, y: 20, sessionId: `chat-${number}`, note: `note ${number}`, createdAt: 1, resolved: false, ...over,
+    });
+    const summary = (id: string) => ({ id, provider: "claude", kind: "chat", updatedAt: 1, live: false, running: false });
+
+    /** A canvas on a project whose daemon has these pins and these chats. */
+    async function pinPanel(pins: unknown[], chats: string[]) {
+      const requests: string[] = [];
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string, init?: RequestInit) => {
+          requests.push(`${init?.method} ${new URL(url).pathname}`);
+          if (init?.method === "PATCH") {
+            const number = Number(new URL(url).pathname.split("/").pop());
+            return new Response(JSON.stringify({ ...(pins as { number: number }[]).find((p) => p.number === number), resolved: JSON.parse(init.body as string).resolved }), { status: 200 });
+          }
+          return new Response(JSON.stringify(init?.method === "DELETE" ? { deleted: 1 } : { pins }), { status: 200 });
+        }),
+      );
+      const w = await mountPanel("ready", { listChats: async () => ({ chats: chats.map(summary), running: null }) }, { attach: false });
+      usePreviewStore().setCanvas(true);
+      await flushPromises();
+      return { w, requests, canvas: () => w.findComponent(PreviewCanvas), menu: usePinMenuStore(), chat: useChatStore() };
+    }
+
+    it("F2.2: the project's saved pins are fetched when the panel opens and handed to the canvas", async () => {
+      const { w, requests, canvas } = await pinPanel([stored(1), stored(2)], ["chat-1", "chat-2"]);
+      expect(requests).toContain("GET /api/projects/site-1/pins");
+      expect((canvas().props("pins") as { number: number }[]).map((p) => p.number)).toEqual([1, 2]);
+      w.unmount();
+    });
+
+    it("F2.1: clicking a pin opens its chat, selects it and shows its menu in the canvas", async () => {
+      const { w, canvas, chat } = await pinPanel([stored(1), stored(2)], ["chat-1", "chat-2"]);
+
+      canvas().vm.$emit("pin", "desktop", 2, { cx: 30, cy: 40 });
+      await flushPromises();
+
+      expect(chat.activeChatId("site-1")).toBe("chat-2");
+      expect(canvas().props("menu")).toMatchObject({ number: 2, device: "desktop", cx: 30, cy: 40, note: "note 2", orphaned: false });
+      w.unmount();
+    });
+
+    it("F2.3: a pin whose chat is gone shows the orphan state and leaves the chat panel alone", async () => {
+      const { w, canvas, chat } = await pinPanel([stored(1)], ["chat-9"]);
+      chat.setActive("site-1", "chat-9");
+
+      canvas().vm.$emit("pin", "desktop", 1, { cx: 30, cy: 40 });
+      await flushPromises();
+
+      expect(canvas().props("menu")).toMatchObject({ orphaned: true, note: "note 1" });
+      expect(chat.activeChatId("site-1")).toBe("chat-9");
+      w.unmount();
+    });
+
+    it("F4.4: Delete pin removes the pin and closes the menu", async () => {
+      const { w, canvas, requests } = await pinPanel([stored(1), stored(2)], ["chat-1", "chat-2"]);
+      canvas().vm.$emit("pin", "desktop", 1, { cx: 30, cy: 40 });
+      await flushPromises();
+
+      canvas().vm.$emit("deletePin");
+      await flushPromises();
+
+      expect(requests).toContain("DELETE /api/projects/site-1/pins/1");
+      expect((canvas().props("pins") as { number: number }[]).map((p) => p.number)).toEqual([2]);
+      expect(canvas().props("menu")).toBeNull();
+      w.unmount();
+    });
+
+    it("F4.1: Resolve hides the pin from the canvas's frames, closes the menu and leaves its chat listed", async () => {
+      const { w, canvas, requests, chat } = await pinPanel([stored(1), stored(2)], ["chat-1", "chat-2"]);
+      canvas().vm.$emit("pin", "desktop", 1, { cx: 30, cy: 40 });
+      await flushPromises();
+      expect(canvas().props("menu")).toMatchObject({ resolved: false });
+
+      canvas().vm.$emit("resolvePin");
+      await flushPromises();
+
+      expect(requests).toContain("PATCH /api/projects/site-1/pins/1");
+      expect(canvas().props("menu")).toBeNull();
+      expect((canvas().props("pins") as { number: number; resolved: boolean }[]).map((p) => [p.number, p.resolved])).toEqual([[1, true], [2, false]]);
+      expect(canvas().props("showResolved")).toBe(false);
+      expect(chat.chats["site-1"]!.map((c) => c.id)).toEqual(["chat-1", "chat-2"]);
+      expect(requests.filter((r) => r.includes("/chat"))).toEqual([]);
+      w.unmount();
+    });
+
+    it("F4.2: the toolbar's Show resolved turns resolved pins on for the canvas, a resolved pin's menu offers Reopen, and Reopen makes it open", async () => {
+      const { w, canvas, menu } = await pinPanel([stored(1, { resolved: true })], ["chat-1"]);
+      expect(canvas().props("showResolved")).toBe(false);
+
+      await w.get("[data-testid='board-show-resolved']").trigger("click");
+      expect(canvas().props("showResolved")).toBe(true);
+      expect(menu.showResolved).toBe(true);
+
+      canvas().vm.$emit("pin", "desktop", 1, { cx: 30, cy: 40 });
+      await flushPromises();
+      expect(canvas().props("menu")).toMatchObject({ resolved: true });
+      canvas().vm.$emit("reopenPin");
+      await flushPromises();
+
+      expect((canvas().props("pins") as { resolved: boolean }[])[0]!.resolved).toBe(false);
+      expect(canvas().props("menu")).toBeNull();
+      w.unmount();
+    });
+
+    it("F4.2: Show resolved is not remembered: nothing is saved, and the panel opened again has it off", async () => {
+      const first = await pinPanel([stored(1, { resolved: true })], ["chat-1"]);
+      const storageBefore = JSON.stringify({ ...localStorage });
+      await first.w.get("[data-testid='board-show-resolved']").trigger("click");
+      expect(first.menu.showResolved).toBe(true);
+      expect(JSON.stringify({ ...localStorage })).toBe(storageBefore);
+      expect(sessionStorage.length).toBe(0);
+      first.w.unmount();
+
+      // The app starts again: a new store, a new panel.
+      const second = await pinPanel([stored(1, { resolved: true })], ["chat-1"]);
+      expect(second.canvas().props("showResolved")).toBe(false);
+      expect(second.w.get("[data-testid='board-show-resolved']").attributes("aria-pressed")).toBe("false");
+      second.w.unmount();
+    });
+
+    it("F4.3: a finished turn in a pin's session leaves a resolved pin resolved and an open pin open, in the panel the designer sees", async () => {
+      const { w, canvas, requests } = await pinPanel([stored(1, { resolved: true }), stored(2)], ["chat-1", "chat-2"]);
+      await w.get("[data-testid='board-show-resolved']").trigger("click");
+      const before = JSON.parse(JSON.stringify(canvas().props("pins")));
+      requests.length = 0;
+
+      hDaemon.daemon.emit({ type: "chat.turn", projectId: "site-1", chatId: "chat-1" } as never);
+      await flushPromises();
+
+      expect(canvas().props("pins")).toEqual(before);
+      expect((canvas().props("pins") as { number: number; resolved: boolean }[]).map((p) => [p.number, p.resolved])).toEqual([[1, true], [2, false]]);
+      expect(canvas().props("showResolved")).toBe(true);
+      expect(requests.filter((r) => /^(PATCH|DELETE|POST|PUT)/.test(r))).toEqual([]);
+      w.unmount();
+    });
+
+    it("the menu closes on Esc, on a press outside it, and when the canvas is left; a press inside it keeps it", async () => {
+      const { w, canvas, menu } = await pinPanel([stored(1)], ["chat-1"]);
+      const open = async () => {
+        canvas().vm.$emit("pin", "desktop", 1, { cx: 30, cy: 40 });
+        await flushPromises();
+      };
+
+      await open();
+      w.get("[data-testid='pin-menu']").element.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      expect(menu.selected).not.toBeNull();
+
+      document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      expect(menu.selected).toBeNull();
+
+      await open();
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      expect(menu.selected).toBeNull();
+
+      await open();
+      canvas().vm.$emit("key", { key: "Escape", editable: false, ctrlKey: false, metaKey: false, altKey: false });
+      expect(menu.selected).toBeNull();
+
+      await open();
+      usePreviewStore().setDevice("desktop");
+      await flushPromises();
+      expect(menu.selected).toBeNull();
+      w.unmount();
+    });
   });
 
   it("outlines a device-sized preview so its edge is visible", async () => {
