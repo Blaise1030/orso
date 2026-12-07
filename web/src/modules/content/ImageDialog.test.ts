@@ -9,6 +9,8 @@ import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 import { ApiError } from "@/core/api";
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
+const toastMock = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }));
+vi.mock("@/lib/toast", () => ({ toast: toastMock }));
 import ImageDialog, { IMAGE_REGISTRY, escapeAlt, type ExistingImage, type PendingImage } from "./ImageDialog.vue";
 import type { MediaFile } from "@/core/types";
 import MarkdownBodyEditor from "./MarkdownBodyEditor.vue";
@@ -19,6 +21,7 @@ let urls = 0;
 const revoke = vi.fn();
 beforeEach(() => {
   document.body.innerHTML = "";
+  toastMock.error.mockClear(); toastMock.dismiss.mockClear();
   urls = 0;
   revoke.mockReset();
   URL.createObjectURL = vi.fn(() => `blob:http://localhost/preview-${++urls}`);
@@ -89,6 +92,7 @@ describe("ImageDialog", () => {
     expect(insertButton().disabled).toBe(true);
     await pick(new File([new Uint8Array(10 * 1024 * 1024 + 1)], "huge.png", { type: "image/png" }));
     expect($('[data-testid="image-error"]')?.textContent).toMatch(/10 MiB/);
+    expect(toastMock.error).not.toHaveBeenCalled();
     expect(insertButton().disabled).toBe(true);
     await pick(png());
     ($('[data-testid="image-cancel"]') as HTMLButtonElement).click(); await flushPromises();
@@ -281,7 +285,9 @@ describe("pending images in the draft", () => {
     await addBodyImage("A cat");
     await save();
     const store = useContentStore();
-    expect(store.saveError).toContain("not a valid PNG");
+    // A refusal that is no field problem is a toast, not a box in the form.
+    expect(toastMock.error).toHaveBeenCalledWith("Couldn't save the page", { id: "content-save", description: expect.stringContaining("not a valid PNG") });
+    expect(store.saveError).toBeNull();
     expect(store.draftBody).toContain("![A cat](blob:http://localhost/preview-1)");
     expect(store.pendingImages).toHaveLength(1);
     expect(store.dirty).toBe(true);

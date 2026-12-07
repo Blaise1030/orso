@@ -4,6 +4,7 @@ import { useDaemon } from "@/core/daemon";
 import { ApiError } from "@/core/api";
 import type { ContentCollection, ContentEntry, ContentEntrySummary, ContentImpact, ContentNavNode, ContentVersion, FieldDescriptor, MediaConfig } from "@/core/types";
 import { errorMessage } from "@orso/utils";
+import { toast } from "@/lib/toast";
 import { diffDraft, cloneValue, sameValue } from "./draft";
 import { localizeStartingFields, startingFields } from "./create";
 import { filenameId, filenameSpec, patternExtension, primaryKey } from "./filename";
@@ -13,6 +14,17 @@ import type { PendingImage } from "./ImageDialog.vue";
 /** How a submitted entry names a pending image; the daemon swaps in the saved path. */
 const IMAGE_TOKEN = "orso-image:";
 const INVALID_DRAFT = "Some fields need fixing before this can be saved";
+
+/**
+ * A failure that is not a field problem is a toast; a later success closes it. The id is one per
+ * action, so a repeat failure replaces the toast instead of stacking.
+ */
+interface FailedAction { id: string; title: string }
+const SAVE: FailedAction = { id: "content-save", title: "Couldn't save the page" };
+const RENAME: FailedAction = { id: "content-rename", title: "Couldn't rename the page" };
+const TRANSLATE: FailedAction = { id: "content-translate", title: "Couldn't create the translation" };
+const RELOAD: FailedAction = { id: "content-reload", title: "Couldn't reload the page" };
+const COMPARE: FailedAction = { id: "content-compare", title: "Couldn't compare with the saved page" };
 
 export interface ContentConflict { reason: "branch_changed" | "stale_content"; message: string; branch?: string }
 /** A new entry being named in the Create dialog. */
@@ -58,6 +70,7 @@ export const useContentStore = defineStore("content", () => {
   const saving = ref(false);
   /** Optional commit subject when the open collection has `allowCustomMessage`. */
   const commitMessage = ref("");
+  /** Shown with `fieldErrors` when a save fails on the fields. Any other failure is a toast. */
   const saveError = ref<string | null>(null);
   const fieldErrors = ref<Record<string, string>>({});
   const conflict = ref<ContentConflict | null>(null);
@@ -398,22 +411,30 @@ export const useContentStore = defineStore("content", () => {
         }
         commitMessage.value = "";
       }
+      toast.dismiss(SAVE.id);
       return next;
     } catch (err) {
-      recordFailure(err, branch);
+      recordFailure(err, branch, SAVE, saved.id);
       throw err;
     } finally { saving.value = false; }
   }
-  /** Map a refused mutation onto Create Change, conflict, or field errors; the draft stays. */
-  function recordFailure(err: unknown, branch?: string) {
+  /**
+   * Map a refused mutation onto Create Change, conflict, or field errors; the draft stays. Any other
+   * reason is a toast for `failed`, unless that is null because a dialog shows the reason itself,
+   * or the project switched since it started.
+   */
+  function recordFailure(err: unknown, branch?: string, failed: FailedAction | null = SAVE, project = projectId.value) {
     if (err instanceof ApiError) {
       if (err.code === "CHANGE_REQUIRED") needsChange.value = true;
       else if (err.reason === "branch_changed" || err.reason === "stale_content") conflict.value = { reason: err.reason, message: err.message, ...(branch ? { branch } : {}) };
       else if (err.details?.some(d => Array.isArray(d.path))) {
         fieldErrors.value = Object.fromEntries(err.details.filter(d => Array.isArray(d.path)).map(d => [d.path.join("."), d.message]));
         saveError.value = err.message;
-      } else saveError.value = err.message;
-    } else saveError.value = errorMessage(err);
+      } else toastFailure(failed, err.message, project);
+    } else toastFailure(failed, errorMessage(err), project);
+  }
+  function toastFailure(failed: FailedAction | null, reason: string, project: string) {
+    if (failed && projectId.value === project) toast.error(failed.title, { id: failed.id, description: reason });
   }
   /** Rename the open entry from its slug; a dirty draft is saved first and a refusal on main resumes after Create Change. */
   async function renameEntry(slug: string, branch?: string) {
@@ -437,8 +458,9 @@ export const useContentStore = defineStore("content", () => {
         loadEntry(res.entry);
       }
       renameSlug = null; resumeAction = "save";
+      toast.dismiss(RENAME.id);
     } catch (err) {
-      recordFailure(err, branch);
+      recordFailure(err, branch, RENAME, saved.id);
       if (!needsChange.value) renameSlug = null;
       throw err;
     } finally { saving.value = false; }
@@ -470,7 +492,7 @@ export const useContentStore = defineStore("content", () => {
       }
       lifecycle.value = null; resumeAction = "save";
     } catch (err) {
-      recordFailure(err, branch);
+      recordFailure(err, branch, null);
       if (!needsChange.value) l.error = errorMessage(err);
       throw err;
     } finally { l.busy = false; }
@@ -585,7 +607,7 @@ export const useContentStore = defineStore("content", () => {
       try { entries.value = await daemon.api.listContentEntries(id, saved.collection); } catch { /* the next refresh lists it */ }
       return saved;
     } catch (err) {
-      recordFailure(err, branch);
+      recordFailure(err, branch, null);
       if (!needsChange.value) c.error = errorMessage(err);
       throw err;
     } finally { c.busy = false; }
@@ -602,8 +624,9 @@ export const useContentStore = defineStore("content", () => {
   }
   async function compare() {
     const e = entry.value; if (!e) return;
-    try { current.value = await readEntry(projectId.value, e); }
-    catch (err) { saveError.value = errorMessage(err); }
+    const project = projectId.value;
+    try { current.value = await readEntry(project, e); toast.dismiss(COMPARE.id); }
+    catch (err) { toastFailure(COMPARE, errorMessage(err), project); }
   }
   /** Whether `e` is a translation (not the default-language file) of a translated entry. */
   function translated(e: ContentEntry): boolean {
@@ -653,14 +676,16 @@ export const useContentStore = defineStore("content", () => {
       const next = await daemon.api.createContentTranslation({ project, collection: e.collection, id: e.id, locale, branch: branch ?? boundBranch(e) });
       resumeAction = "save"; translateTo = null;
       if (projectId.value === project && entry.value?.id === e.id) { lifecycle.value = null; loadEntry(next); }
-    } catch (err) { recordFailure(err, branch); }
+      toast.dismiss(TRANSLATE.id);
+    } catch (err) { recordFailure(err, branch, TRANSLATE, project); }
     finally { saving.value = false; }
   }
   /** Discard the draft in favour of the on-disk entry. */
   async function reload() {
     const e = entry.value; if (!e) return;
-    try { loadEntry(await readEntry(projectId.value, e)); }
-    catch (err) { saveError.value = errorMessage(err); }
+    const project = projectId.value;
+    try { loadEntry(await readEntry(project, e)); toast.dismiss(RELOAD.id); }
+    catch (err) { toastFailure(RELOAD, errorMessage(err), project); }
   }
   const offs = [
     daemon.on("fs.change", (e) => { if (e.projectId === projectId.value && affectsContent(e.path)) scheduleRefresh(); }),
