@@ -619,6 +619,7 @@ export const useChangesStore = defineStore("changes", () => {
   async function chooseConflict(id: string, path: string, choice: ConflictChoice) {
     const session = currentConflict.value;
     if (!session) return;
+    conflictError.value = null;
     try {
       candidate.value = await daemon.api.chooseConflict(id, session.id, path, choice);
       currentConflict.value = { ...session, choices: { ...session.choices, [path]: choice } };
@@ -632,6 +633,7 @@ export const useChangesStore = defineStore("changes", () => {
   async function finishConflict(id: string) {
     const sessionId = selectedConflictId.value;
     if (!sessionId || !candidate.value?.complete) return;
+    conflictError.value = null;
     try {
       await daemon.api.finishConflict(id, sessionId);
     } catch (e) {
@@ -656,6 +658,7 @@ export const useChangesStore = defineStore("changes", () => {
   async function abandonConflict(id: string) {
     const sessionId = selectedConflictId.value;
     if (!sessionId) return;
+    conflictError.value = null;
     try {
       await daemon.api.abandonConflict(id, sessionId);
     } catch (e) {

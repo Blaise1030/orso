@@ -1820,6 +1820,19 @@ describe("conflict actions", () => {
     expect(h.toastError).not.toHaveBeenCalled();
   });
 
+  for (const action of ACTIONS) {
+    it(`a ${action.name} that starts clears a stale inline load error`, async () => {
+      const getConflict = vi.fn().mockResolvedValueOnce(session).mockRejectedValueOnce(refused("cannot read the session"));
+      const store = await openStore({ getConflict });
+      store.candidate = { tree: "t", complete: true };
+      await expect(store.openConflict("site", "s1")).rejects.toBeInstanceOf(ApiError);
+      expect(store.conflictError).toBe("cannot read the session");
+      expect(store.currentConflict).not.toBeNull();
+      await action.run(store);
+      expect(store.conflictError).toBeNull();
+    });
+  }
+
   it("a reload that fails after a finish that worked is not reported as the finish failing", async () => {
     const store = await openStore({ listConflicts: vi.fn().mockRejectedValue(refused("cannot list sessions")) });
     await store.chooseConflict("site", "src/a.mdx", "yours");
