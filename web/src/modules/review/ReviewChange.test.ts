@@ -1069,6 +1069,9 @@ describe("ReviewChange", () => {
     });
 
     describe("a failed decision with the dialog closed is a toast", () => {
+      afterEach(() => {
+        document.body.innerHTML = "";
+      });
       const failing = (...messages: string[]) => {
         const decideReview = vi.fn();
         for (const m of messages) decideReview.mockRejectedValueOnce(new ApiError("UNKNOWN", m, 502));
@@ -1089,6 +1092,17 @@ describe("ReviewChange", () => {
         expect(w.get("[data-testid='review-greenlight']").attributes("disabled")).toBeUndefined();
       });
 
+      it("a failure with no answer from the daemon (a network error) toasts its message", async () => {
+        const decideReview = vi.fn().mockRejectedValueOnce(new TypeError("Failed to fetch"));
+        const { w } = await mountChange({ ...base(), decideReview });
+        await w.get("[data-testid='review-greenlight']").trigger("click");
+        await flushPromises();
+        expect(toastMock.error).toHaveBeenCalledWith("Couldn't approve the task", {
+          id: "review-decide",
+          description: "Failed to fetch",
+        });
+      });
+
       it("a second failure reuses the toast id with the latest reason", async () => {
         const { w } = await mountChange({ ...base(), decideReview: failing("GitHub is unreachable", "GitHub is rate limiting") });
         await w.get("[data-testid='review-greenlight']").trigger("click");
@@ -1099,6 +1113,21 @@ describe("ReviewChange", () => {
           { id: "review-decide", description: "GitHub is unreachable" },
           { id: "review-decide", description: "GitHub is rate limiting" },
         ]);
+      });
+
+      it("a send-back that goes through closes the toast of an approve that failed", async () => {
+        const decideReview = failing("GitHub is unreachable").mockResolvedValueOnce(undefined);
+        const { w } = await mountChange({ ...base(), decideReview });
+        await w.get("[data-testid='review-greenlight']").trigger("click");
+        await flushPromises();
+        expect(toastMock.dismiss).not.toHaveBeenCalled();
+        await w.get("[data-testid='review-send-back']").trigger("click");
+        await flushPromises();
+        const body = new DOMWrapper(document.body);
+        await body.get("[data-testid='send-back-comment']").setValue("Fix the hero");
+        await body.get("[role='dialog'] form").trigger("submit");
+        await flushPromises();
+        expect(toastMock.dismiss).toHaveBeenCalledWith("review-decide");
       });
 
       it("an approve that then goes through closes the failure toast", async () => {
@@ -1123,7 +1152,7 @@ describe("ReviewChange", () => {
         await body.get("[role='dialog'] form").trigger("submit");
         await flushPromises();
         // Cancel stays available while the request runs.
-        await body.get("[role='dialog'] button[type='button']:last-of-type").trigger("click");
+        await body.findAll("[role='dialog'] button").find((b) => b.text() === "Cancel")!.trigger("click");
         await vi.waitFor(() => expect(body.find("[data-testid='send-back-comment']").exists()).toBe(false));
         fail(new ApiError("UNKNOWN", "GitHub is unreachable", 502));
         await flushPromises();
@@ -1131,7 +1160,6 @@ describe("ReviewChange", () => {
           id: "review-decide",
           description: "GitHub is unreachable",
         });
-        document.body.innerHTML = "";
       });
     });
 
