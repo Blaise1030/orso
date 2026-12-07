@@ -9,7 +9,7 @@ import type { DesignDoc } from "@/core/types";
 
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
-vi.mock("@/lib/toast", () => ({ toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn(), dismiss: vi.fn() } }));
 // The real editor loads Tiptap and CodeMirror; the stub shows its body and emits one edit.
 vi.mock("@/modules/content/MarkdownBodyEditor.vue", async () => {
   const { defineComponent, h: el } = await import("vue");
@@ -229,5 +229,49 @@ describe("DesignPanel", () => {
     expect(router.currentRoute.value.path).toBe("/other");
     vi.unstubAllGlobals();
     w.unmount();
+  });
+  describe("a failed save is a toast; a failed load stays in the panel", () => {
+    it("a refused save toasts the reason, shows no inline error, and keeps the edit in the form", async () => {
+      const { ApiError } = await import("@/core/api");
+      const saveDesign = vi.fn()
+        .mockRejectedValueOnce(new ApiError("UNKNOWN", "disk full", 500))
+        .mockResolvedValueOnce(doc({ body: "# Edited", hash: "h2" }));
+      const { w } = await setup({ saveDesign });
+      await button(w, "body-edit").trigger("click");
+      await button(w, "design-save").trigger("click");
+      await flushPromises();
+      expect(toast.error).toHaveBeenCalledWith("Couldn't save the design", { id: "design-save", description: "disk full" });
+      expect(w.find('[data-testid="design-error"]').exists()).toBe(false);
+      expect(useDesignStore().draftBody).toBe("# Edited");
+      expect(w.get('[data-testid="body-text"]').text()).toBe("# Edited");
+      expect(button(w, "design-save").attributes("disabled")).toBeUndefined();
+
+      // The retry works from the same draft and closes the failure toast.
+      await button(w, "design-save").trigger("click");
+      await flushPromises();
+      expect(saveDesign).toHaveBeenLastCalledWith(expect.objectContaining({ body: "# Edited" }));
+      expect(toast.dismiss).toHaveBeenCalledWith("design-save");
+      w.unmount();
+    });
+
+    it("a design file that can't be loaded shows the error in the panel, with no toast", async () => {
+      const { ApiError } = await import("@/core/api");
+      const { w } = await setup({ design: vi.fn().mockRejectedValue(new ApiError("UNKNOWN", "cannot read DESIGN.md", 500)) });
+      expect(button(w, "design-error").text()).toBe("cannot read DESIGN.md");
+      expect(toast.error).not.toHaveBeenCalled();
+      w.unmount();
+    });
+
+    it("a background reload that fails with the form open shows the error beside the form, with no toast", async () => {
+      const { ApiError } = await import("@/core/api");
+      const design = vi.fn().mockResolvedValueOnce(doc()).mockRejectedValueOnce(new ApiError("UNKNOWN", "cannot read DESIGN.md", 500));
+      const { w } = await setup({ design });
+      h.daemon.emit({ type: "events.lagged" } as never);
+      await flushPromises();
+      expect(button(w, "design-error").text()).toBe("cannot read DESIGN.md");
+      expect(w.get('[data-testid="body-text"]').text()).toBe("# Design");
+      expect(toast.error).not.toHaveBeenCalled();
+      w.unmount();
+    });
   });
 });

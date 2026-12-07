@@ -5,8 +5,12 @@ import { ApiError } from "@/core/api";
 import type { DesignDoc, DesignTokens } from "@/core/types";
 import { errorMessage } from "@orso/utils";
 import { cloneValue, sameValue } from "@/modules/content";
+import { toast } from "@/lib/toast";
 
 export interface DesignConflict { reason: "stale_content" | "branch_changed"; message: string }
+
+/** The toast of a failed save: a repeat replaces it, and a later successful save closes it. */
+const SAVE_TOAST = "design-save";
 
 /** The project's root DESIGN.md: its tokens (frontmatter) and Markdown body, edited as one draft. */
 export const useDesignStore = defineStore("design", () => {
@@ -45,8 +49,11 @@ export const useDesignStore = defineStore("design", () => {
   function apply(next: DesignDoc) {
     doc.value = next; resetDrafts(next); changedOnDisk.value = false; clearSaveState();
   }
-  /** Map a refused read or write onto Create Change, conflict, or an error message; the draft stays. */
-  function recordFailure(err: unknown) {
+  /**
+   * Map a refused read or write onto Create Change, conflict, or an invalid file; the draft stays. Any
+   * other failure of a save is a toast, of a load the inline `error` (the panel has no document to show).
+   */
+  function recordFailure(err: unknown, kind: "save" | "load") {
     if (err instanceof ApiError) {
       if (err.code === "CHANGE_REQUIRED") needsChange.value = true;
       else if (err.reason === "stale_content" || err.reason === "branch_changed") conflict.value = { reason: err.reason, message: err.message };
@@ -54,8 +61,12 @@ export const useDesignStore = defineStore("design", () => {
         invalid.value = err.message;
         invalidSource.value = err.details?.find(d => d.path[0] === "source")?.message ?? null;
       }
-      else error.value = err.message;
-    } else error.value = errorMessage(err);
+      else fail(kind, err.message);
+    } else fail(kind, errorMessage(err));
+  }
+  function fail(kind: "save" | "load", message: string) {
+    if (kind === "load") error.value = message;
+    else toast.error("Couldn't save the design", { id: SAVE_TOAST, description: message });
   }
 
   function setTokens(tokens: DesignTokens) { draftTokens.value = tokens; }
@@ -78,7 +89,7 @@ export const useDesignStore = defineStore("design", () => {
       if (!dirty.value) apply(next);
       else if (next.hash !== doc.value?.hash) changedOnDisk.value = true;
     } catch (err) {
-      if (version === request) recordFailure(err);
+      if (version === request) recordFailure(err, "load");
     } finally { if (version === request) loading.value = false; }
   }
 
@@ -92,7 +103,7 @@ export const useDesignStore = defineStore("design", () => {
       const next = await daemon.api.design(id);
       if (version === request) apply(next);
     } catch (err) {
-      if (version === request) recordFailure(err);
+      if (version === request) recordFailure(err, "load");
     } finally { if (version === request) loading.value = false; }
   }
 
@@ -137,12 +148,13 @@ export const useDesignStore = defineStore("design", () => {
         tokens: cloneValue(draftTokens.value), body: draftBody.value,
       });
       if (gen !== generation) return next;
+      toast.dismiss(SAVE_TOAST);
       // Edits typed while the request was in flight stay in the draft, rebased on the saved file.
       if (JSON.stringify(draftTokens.value) === submitted.tokens && draftBody.value === submitted.body) apply(next);
       else { doc.value = next; created.value = false; changedOnDisk.value = false; clearSaveState(); }
       return next;
     } catch (err) {
-      if (gen === generation) recordFailure(err);
+      if (gen === generation) recordFailure(err, "save");
       throw err;
     } finally { if (gen === generation) saving.value = false; }
   }
