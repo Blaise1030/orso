@@ -38,7 +38,8 @@ test("connect a partner plugin from the Plugins tab", async ({ page, orso }) => 
   await expect(dialog.getByRole("button", { name: "Sign up with Resend" })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Connect", exact: true }).click();
 
-  await expect(page.getByTestId("plugins-connected")).toHaveText("Connected — applies to new chats");
+  // Toasts render in Nuxt UI's (reka-ui) toaster, a region labelled "Notifications (F8)".
+  await expect(page.getByRole("region", { name: /Notifications/ })).toContainText("Connected — applies to new chats");
   const skill = path.join(projectDir, ".agents/skills/resend/SKILL.md");
   await expect.poll(() => fs.existsSync(skill)).toBe(true);
 });
