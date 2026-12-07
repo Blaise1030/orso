@@ -257,7 +257,7 @@ test("the bridge answers the handshake and captures an area when it can", async 
   // No app origins named (a deployed build): nothing goes out before the handshake.
   assert.deepEqual(page.posted, []);
   await page.send({ op: "hello" });
-  assert.deepEqual(page.posted[0], { type: "orso:preview", op: "ready", version: 3, capture: true, pins: true });
+  assert.deepEqual(page.posted[0], { type: "orso:preview", op: "ready", version: 4, capture: true, pins: true });
   assert.deepEqual(page.posted[1], { type: "orso:preview", op: "path", url: "https://pr-3.site.test/pricing" });
   assert.deepEqual(page.targets, ["http://orso.localhost:7800", "http://orso.localhost:7800"]);
   await page.send({ op: "capture", id: 7, rect: { x: 1, y: 2, width: 30, height: 40 } });

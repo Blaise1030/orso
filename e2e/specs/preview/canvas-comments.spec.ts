@@ -1,0 +1,162 @@
+import type { Page } from "@playwright/test";
+
+import { api, startChange } from "../../fixtures/daemon";
+import { expect, test } from "../../fixtures/orso";
+
+/** Open the project's preview on the canvas, with the chat on the fake `cursor` assistant. */
+async function openCanvas(page: Page, orso: { origin: string; token: string }, projectId: string) {
+  await page.addInitScript(() => {
+    localStorage.setItem("orso.preview.canvas", "true");
+    localStorage.setItem("orso.chat.provider", "cursor");
+  });
+  await page.goto(`${orso.origin}/?t=${orso.token}`);
+  await startChange({ ...orso, projectId }, "Canvas comments");
+  await page.goto(`${orso.origin}/p/${projectId}`);
+  await page.getByTestId("workspace-tab-preview").click();
+  await expect(page.getByTestId("preview-board")).toBeVisible({ timeout: 60_000 });
+}
+
+const frame = (page: Page, device: string) => page.frameLocator(`[data-testid='board-iframe-${device}']`);
+/** The pins the bridge drew inside a frame. */
+const pinsIn = (page: Page, device: string) => frame(page, device).locator("#__orso-pins button");
+
+/** Keys go to the app, not to a frame or the chat box: press them with the board focused. */
+async function pressOnBoard(page: Page, key: string) {
+  await page.getByTestId("preview-board").focus();
+  await page.keyboard.press(key);
+}
+
+test("leave a comment on the canvas: pin, new chat session, tool off", async ({ page, orso, templateProject }) => {
+  // A designer's monitor. The composer stays one size on screen whatever the zoom, so in a small window
+  // (the board fits at ~25%) it is wider than half the Desktop frame, opens flipped up over the heading
+  // and takes the heading click below; at ~70% it opens below the link and the heading stays clickable.
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  await openCanvas(page, orso, templateProject.id);
+  await expect(frame(page, "desktop").locator("#main h1")).toBeVisible({ timeout: 120_000 });
+
+  await pressOnBoard(page, "c");
+  await expect(page.getByTestId("board-comment")).toHaveAttribute("aria-pressed", "true");
+
+  // A link on the Desktop frame, which was never clicked into: the click opens a composer, and
+  // the page neither follows the link nor navigates.
+  await frame(page, "desktop").locator("#main a.button").click();
+  const composer = page.getByTestId("comment-composer");
+  await expect(composer).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("comment-element")).toContainText("a");
+  await expect(page.getByTestId("preview-address")).toHaveValue("/");
+  await expect(frame(page, "desktop").locator("#main h1")).toBeVisible();
+  // The heading: the (empty) composer moves there.
+  await frame(page, "desktop").locator("#main h1").click();
+  await expect(page.getByTestId("comment-element")).toContainText("h1");
+  await page.getByTestId("comment-text").fill("make this bigger");
+  await page.getByTestId("comment-submit").click();
+
+  // Pin 1 sits on the frame, the chat shows a new session whose first message has the note and
+  // the selector, and the tool is off.
+  await expect(pinsIn(page, "desktop")).toHaveText(["1"], { timeout: 60_000 });
+  const chat = page.getByTestId("chat-panel");
+  await expect(chat).toContainText("make this bigger", { timeout: 60_000 });
+  await expect(chat).toContainText("Selector: #main > section > h1");
+  await expect(composer).toBeHidden();
+  await expect(page.getByTestId("board-comment")).toHaveAttribute("aria-pressed", "false");
+
+  // Again: a frame that was never clicked takes the click, and Esc leaves no second pin.
+  await pressOnBoard(page, "c");
+  await expect(page.getByTestId("board-comment")).toHaveAttribute("aria-pressed", "true");
+  await frame(page, "tablet").locator("#main h1").click();
+  await expect(composer).toBeVisible({ timeout: 30_000 });
+  await page.keyboard.press("Escape");
+  await expect(composer).toBeHidden();
+  await expect(pinsIn(page, "tablet")).toHaveCount(0);
+
+  const res = await api(orso.origin, orso.token, "GET", `/api/projects/${templateProject.id}/pins`);
+  const { pins } = (await res.json()) as { pins: { number: number; note: string; sessionId: string }[] };
+  expect(pins.map((p) => [p.number, p.note])).toEqual([[1, "make this bigger"]]);
+});
+
+test("the composer opened near a frame's right edge stays inside the board and off the next frame", async ({
+  page,
+  orso,
+  templateProject,
+}) => {
+  await openCanvas(page, orso, templateProject.id);
+  await expect(frame(page, "tablet").locator("#main h1")).toBeVisible({ timeout: 120_000 });
+
+  await pressOnBoard(page, "c");
+  const tablet = page.getByTestId("board-iframe-tablet");
+  const tabletBox = (await tablet.boundingBox())!;
+  // 12 screen px from the tablet frame's right edge, where a 288px composer opening at the click would spill onto Mobile.
+  await tablet.click({ position: { x: tabletBox.width - 12, y: 60 } });
+  const composer = page.getByTestId("comment-composer");
+  await expect(composer).toBeVisible({ timeout: 30_000 });
+
+  const box = (await composer.boundingBox())!;
+  const board = (await page.getByTestId("preview-board").boundingBox())!;
+  const mobile = (await page.getByTestId("board-frame-mobile").boundingBox())!;
+  const slack = 1;
+  // Fully inside the board's visible area...
+  expect(box.x).toBeGreaterThanOrEqual(board.x - slack);
+  expect(box.y).toBeGreaterThanOrEqual(board.y - slack);
+  expect(box.x + box.width).toBeLessThanOrEqual(board.x + board.width + slack);
+  expect(box.y + box.height).toBeLessThanOrEqual(board.y + board.height + slack);
+  // ...inside the frame it was opened on, so it doesn't cover the next one.
+  expect(box.x).toBeGreaterThanOrEqual(tabletBox.x - slack);
+  expect(box.x + box.width).toBeLessThanOrEqual(tabletBox.x + tabletBox.width + slack);
+  expect(box.x + box.width).toBeLessThanOrEqual(mobile.x + slack);
+  // Nothing from another frame is drawn over its buttons.
+  const submit = page.getByTestId("comment-submit");
+  const point = await submit.boundingBox();
+  const topmost = await page.evaluate(
+    ([x, y]) => document.elementFromPoint(x, y)?.closest("[data-testid='comment-composer']") !== null,
+    [point!.x + point!.width / 2, point!.y + point!.height / 2],
+  );
+  expect(topmost).toBe(true);
+});
+
+test("a pin that can't be saved keeps the composer open with its text and the error; a retry resumes at the pin", async ({
+  page,
+  orso,
+  templateProject,
+}) => {
+  // Fail the first pin POST only; the retry goes through.
+  let failPin = true;
+  await page.route("**/api/projects/*/pins", (route) =>
+    route.request().method() === "POST" && failPin
+      ? route.fulfill({ status: 500, json: { error: { code: "EIO", message: "saving the pin failed: disk full" } } })
+      : route.continue(),
+  );
+  await openCanvas(page, orso, templateProject.id);
+  await expect(frame(page, "desktop").locator("#main h1")).toBeVisible({ timeout: 120_000 });
+
+  // Count what the submit sends to the chat: new sessions and first messages.
+  const chatPosts = { created: 0, messages: 0 };
+  page.on("request", (req) => {
+    if (req.method() !== "POST") return;
+    const path = new URL(req.url()).pathname;
+    if (/^\/api\/chat\/[^/]+$/.test(path)) chatPosts.created++;
+    else if (/^\/api\/chat\/[^/]+\/[^/]+\/message$/.test(path)) chatPosts.messages++;
+  });
+
+  await pressOnBoard(page, "c");
+  await frame(page, "desktop").locator("#main h1").click();
+  await page.getByTestId("comment-text").fill("make this bigger");
+  await page.getByTestId("comment-submit").click();
+
+  await expect(page.getByTestId("comment-error")).toContainText("saving the pin failed: disk full", { timeout: 60_000 });
+  await expect(page.getByTestId("comment-text")).toHaveValue("make this bigger");
+  await expect(pinsIn(page, "desktop")).toHaveCount(0);
+
+  const res = await api(orso.origin, orso.token, "GET", `/api/projects/${templateProject.id}/pins`);
+  expect(((await res.json()) as { pins: unknown[] }).pins).toEqual([]);
+  expect(chatPosts).toEqual({ created: 1, messages: 1 });
+
+  // The note was delivered, so its text is read-only; Comment retries just the pin save (F1.9).
+  await expect(page.getByTestId("comment-text")).toHaveJSProperty("readOnly", true);
+  failPin = false;
+  await page.getByTestId("comment-submit").click();
+
+  await expect(pinsIn(page, "desktop")).toHaveText(["1"], { timeout: 60_000 });
+  await expect(page.getByTestId("chat-panel")).toContainText("make this bigger", { timeout: 60_000 });
+  // Still one new session and one first message: the retry reused the session and didn't resend.
+  expect(chatPosts).toEqual({ created: 1, messages: 1 });
+});
