@@ -4,7 +4,7 @@ import path from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import { expect, openChangePanel, test } from "../../fixtures/orso";
+import { expect, notifications, openChangePanel, test } from "../../fixtures/orso";
 
 /** A real 8x8 RGB PNG (decodable, so the daemon's byte inspection accepts it). */
 const TINY_PNG = Buffer.from(
@@ -147,7 +147,7 @@ test("content editor saves a posts article with an image on a change branch and 
   await page.getByTestId("image-insert").click();
   await saveAndExpect(page, 200);
   await expect(page.getByTestId("content-unsaved")).toHaveCount(0);
-  await expect(page.getByTestId("content-save-error")).toHaveCount(0);
+  await expect(notifications(page)).not.toContainText("Couldn't save the page");
 
   // On disk: the asset sits in the entry's asset folder and the article links it relatively.
   const assetDir = path.join(projectDir, "src/assets/posts", SLUG);
@@ -288,4 +288,61 @@ test("hello-orso entry shows /posts/hello-orso/ in the split preview beside the 
   await expect(frame).toHaveAttribute("src", new RegExp(`/posts/${SAMPLE}/$`), { timeout: 120_000 });
   await expect(page.getByTestId("content-split-pane").frameLocator("iframe").getByRole("heading", { level: 1 }))
     .toHaveText(SAMPLE_TITLE, { timeout: 180_000 });
+});
+
+test("a save that fails shows an error toast; one that fails on its fields shows them inline with no toast", async ({
+  page,
+  orso,
+  templateProject,
+}) => {
+  const { origin, token } = orso;
+  const { id: projectId } = templateProject;
+  // The first Save on main starts a change for real; after that the daemon's answer is chosen here.
+  let answer: { status: number; body: unknown } | null = null;
+  await page.route(
+    (url) => url.pathname === "/api/content/entry",
+    (route) =>
+      route.request().method() === "PUT" && answer
+        ? route.fulfill({ status: answer.status, json: answer.body })
+        : route.continue(),
+  );
+
+  await page.goto(`${origin}/?t=${token}`);
+  await page.goto(`${origin}/p/${projectId}`);
+  await expect(page.getByTestId("preview-panel")).toBeVisible({ timeout: 60_000 });
+  await openPosts(page);
+  await entryRow(page, SAMPLE).click();
+  await expect(page.getByTestId("body-rich")).toBeVisible();
+  await page.getByTestId("field-title").fill("Hello, take one");
+  await page.getByTestId("content-save").click();
+  await createChangeInDialog(page, "Fix the title");
+  await expect(page.getByTestId("active-change")).toHaveText("Fix the title");
+  const title = page.getByTestId("field-title");
+  await expect(title).toHaveValue("Hello, take one");
+
+  // The daemon refuses the title: the problem shows under the field, in the form, and nothing toasts.
+  answer = {
+    status: 422,
+    body: { error: { code: "BADREQ", message: "invalid", reason: "invalid_schema", details: [{ path: ["title"], message: "Too short" }] } },
+  };
+  await title.fill("Hi");
+  await page.getByTestId("content-save").click();
+  await expect(page.getByTestId("field-title-error")).toHaveText("title: Too short");
+  await expect(page.getByTestId("content-field-errors")).toContainText("title: Too short");
+  await expect(notifications(page)).not.toContainText("Couldn't save the page");
+
+  // It fails for another reason: a toast says why, the fields' messages are gone, the edit stays.
+  answer = { status: 500, body: { error: { code: "IO", message: "The disk is full" } } };
+  await page.getByTestId("content-save").click();
+  await expect(notifications(page)).toContainText("Couldn't save the page");
+  await expect(notifications(page)).toContainText("The disk is full");
+  await expect(page.getByTestId("content-field-errors")).toHaveCount(0);
+  await expect(title).toHaveValue("Hi");
+  await expect(page.getByTestId("content-unsaved")).toBeVisible();
+
+  // The next save goes through: the toast closes and the draft is saved.
+  answer = null;
+  await saveAndExpect(page, 200);
+  await expect(page.getByTestId("content-unsaved")).toHaveCount(0);
+  await expect(notifications(page)).not.toContainText("Couldn't save the page");
 });

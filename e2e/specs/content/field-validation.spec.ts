@@ -5,7 +5,7 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 
 import { api, startChange } from "../../fixtures/daemon";
-import { expect, test } from "../../fixtures/orso";
+import { expect, notifications, test } from "../../fixtures/orso";
 
 const ENTRY = "content/products/widget.md";
 
@@ -98,8 +98,9 @@ test("required and pattern: a nested empty field and a bad value block the save 
   await expect(page.getByTestId("field-seo.title-error")).toContainText("required");
   await expect(page.getByTestId("field-sku-error")).toContainText("Use two capital letters, a dash and three digits");
   expect(fs.readFileSync(file, "utf8")).toBe(WIDGET);
-  // Stopped in the browser: no save request went out.
+  // Stopped in the browser: no save request went out, and the problems stay in the form, not a toast.
   expect(puts).toEqual([]);
+  await expect(notifications(page)).not.toContainText("Couldn't save the page");
 
   // Fixing both clears the messages and saves.
   await page.getByTestId("field-seo.title").fill("Widget, now on sale");
