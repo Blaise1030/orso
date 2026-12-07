@@ -552,6 +552,17 @@ describe("PreviewCanvas", () => {
         w.unmount();
       });
 
+      it("a path message with a URL that doesn't parse is ignored and keeps the frame on its page", async () => {
+        const { w, posted, send } = await commentBoard({ pins: [savedPin(1)] });
+        send("desktop", { op: "path", url: "http://localhost:56066/pricing" });
+        const before = posted.desktop!.length;
+
+        expect(() => send("desktop", { op: "path", url: "http://" })).not.toThrow();
+        expect(posted.desktop!.length).toBe(before);
+        expect(lastPins(posted, "desktop").map((p) => p.n)).toEqual([1]);
+        w.unmount();
+      });
+
       it("F3.3: a frame is sent only the pins of the page it is showing; navigating away hides them and back shows them", async () => {
         const pins = [savedPin(1), savedPin(2, { path: "/about" }), savedPin(3, { device: "tablet" })];
         const { w, posted, send } = await commentBoard({ pins });

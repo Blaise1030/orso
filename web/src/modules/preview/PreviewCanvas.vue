@@ -144,7 +144,10 @@ function onMessage(e: MessageEvent) {
     emit("spot", { device: frame.device, path: data.path ?? "/", element, point: data.point }, screenshot);
   } else if (data.op === "path") {
     // Where each frame is, so it is sent only the pins left on that page (and hides them elsewhere).
-    framePaths[frame.device] = new URL(data.url).pathname;
+    // A page can send anything here, so a URL that doesn't parse is ignored.
+    const path = URL.canParse(data.url) ? new URL(data.url).pathname : undefined;
+    if (path === undefined) return;
+    framePaths[frame.device] = path;
     // The open menu's pin is no longer on screen once its frame shows another page.
     const open = props.menu?.device === frame.device ? (props.pins ?? []).find((p) => p.number === props.menu!.number) : undefined;
     if (open && !pinsForFrame([open], frame.device, framePaths[frame.device]).length) emit("closePin");
