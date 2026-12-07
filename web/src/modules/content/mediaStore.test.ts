@@ -142,3 +142,48 @@ it("sends an image over 10 MiB on its own, so the others still upload", async ()
   expect(sent.flat()).toEqual(expect.arrayContaining([a, b]));
   expect(media.error).toBe("big.png is larger than 10 MiB");
 });
+
+it("keeps a failed upload or delete apart from a failed listing, and `error` shows either", async () => {
+  const uploadMedia = vi.fn(async () => { throw new ApiError("BADREQ", "x.png is not a valid PNG", 400); });
+  const deleteMedia = vi.fn(async () => { throw new ApiError("CONFLICT", "The project is now on main", 409); });
+  h.daemon = createFakeDaemon({ listMedia, uploadMedia, deleteMedia });
+  const media = useMediaLibraryStore();
+  await media.open("p");
+  expect(media.loadError).toBeNull();
+  await media.upload([new File(["x"], "x.png")], "content/a");
+  expect(media.actionError).toBe("x.png is not a valid PNG");
+  expect(media.error).toBe("x.png is not a valid PNG");
+  expect(media.loadError).toBeNull();
+  await media.remove(media.files[0]!, "content/a");
+  expect(media.actionError).toBe("The project is now on main");
+  listMedia.mockRejectedValueOnce(new ApiError("SANDBOX", "media paths stay inside the library", 403));
+  await media.open("p", "x");
+  expect(media.loadError).toBe("media paths stay inside the library");
+  expect(media.error).toBe("media paths stay inside the library");
+  expect(media.actionError).toBe("The project is now on main");
+});
+
+it("clears the action error when the next upload starts, and the load error when the next listing starts", async () => {
+  const uploadMedia = vi.fn<() => Promise<{ files: MediaFile[] }>>(async () => { throw new ApiError("BADREQ", "no", 400); });
+  h.daemon = createFakeDaemon({ listMedia, uploadMedia });
+  const media = useMediaLibraryStore();
+  await media.open("p");
+  await media.upload([new File(["x"], "x.png")], "content/a");
+  expect(media.actionError).toBe("no");
+  uploadMedia.mockResolvedValueOnce({ files: [file("x.png")] });
+  await media.upload([new File(["x"], "x.png")], "content/a");
+  expect(media.actionError).toBeNull();
+  listMedia.mockRejectedValueOnce(new Error("down"));
+  await media.open("p");
+  expect(media.loadError).toBe("down");
+  await media.open("p");
+  expect(media.loadError).toBeNull();
+});
+
+it("a refusal for want of a change counts as an action error", async () => {
+  const media = useMediaLibraryStore();
+  await media.open("p");
+  await media.upload([new File(["x"], "x.png")], null);
+  expect(media.actionError).toMatch(/start a change/i);
+  expect(media.loadError).toBeNull();
+});

@@ -6,6 +6,9 @@ import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 import type { MediaFile, MediaListing } from "@/core/types";
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
+const toastMock = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }));
+vi.mock("@/lib/toast", () => ({ toast: toastMock }));
+import { ApiError } from "@/core/api";
 import { useChangesStore } from "@/modules/changes";
 import MediaLibrary from "./MediaLibrary.vue";
 
@@ -17,6 +20,7 @@ const tile = (name: string) => $(`[data-testid="media-file"][data-media-name="${
 let w: VueWrapper | null = null;
 let api: { listMedia: ReturnType<typeof vi.fn>; uploadMedia: ReturnType<typeof vi.fn>; deleteMedia: ReturnType<typeof vi.fn> };
 beforeEach(() => {
+  vi.clearAllMocks();
   api = {
     listMedia: vi.fn(async () => listing([file("a.png")])),
     uploadMedia: vi.fn(async () => ({ files: [file("new.png")] })),
@@ -81,4 +85,66 @@ it("keeps Show more in reach when a page of the picker holds no images", async (
   await flushPromises();
   expect($('[data-testid="media-empty"]')).toBeNull();
   expect($('[data-testid="media-more"]')).not.toBeNull();
+});
+
+async function upload(name = "new.png") {
+  const input = $('[data-testid="media-upload-input"]') as HTMLInputElement;
+  Object.defineProperty(input, "files", { value: [new File([new Uint8Array([1])], name, { type: "image/png" })], configurable: true });
+  input.dispatchEvent(new Event("change")); await flushPromises();
+}
+async function confirmDelete(name = "a.png") {
+  (tile(name)!.querySelector('[data-testid="media-delete"]') as HTMLElement).click(); await flushPromises();
+  $('[data-testid="media-delete-confirm"]')!.click(); await flushPromises();
+}
+
+it("a refused upload is a toast with the reason, and the panel shows no error box", async () => {
+  await mountLibrary("content/a");
+  api.uploadMedia.mockRejectedValueOnce(new ApiError("BADREQ", "new.png is not a valid PNG image", 400));
+  await upload();
+  expect(toastMock.error).toHaveBeenCalledTimes(1);
+  expect(toastMock.error).toHaveBeenCalledWith("Couldn't upload the file", { id: "media-upload", description: "new.png is not a valid PNG image" });
+  expect($('[data-testid="media-error"]')).toBeNull();
+});
+
+it("a second refused upload reuses the toast id with the latest reason, and a good one closes it", async () => {
+  await mountLibrary("content/a");
+  api.uploadMedia.mockRejectedValueOnce(new ApiError("BADREQ", "first reason", 400)).mockRejectedValueOnce(new ApiError("BADREQ", "second reason", 400));
+  await upload(); await upload();
+  expect(toastMock.error.mock.calls.map(c => [c[1].id, c[1].description])).toEqual([["media-upload", "first reason"], ["media-upload", "second reason"]]);
+  expect(toastMock.dismiss).not.toHaveBeenCalled();
+  await upload();
+  expect(toastMock.dismiss).toHaveBeenCalledWith("media-upload");
+  expect(toastMock.error).toHaveBeenCalledTimes(2);
+});
+
+it("a refused delete is a toast with the reason, and the file stays", async () => {
+  await mountLibrary("content/a");
+  api.deleteMedia.mockRejectedValueOnce(new ApiError("CONFLICT", "The project is now on main", 409));
+  await confirmDelete();
+  expect(toastMock.error).toHaveBeenCalledTimes(1);
+  expect(toastMock.error).toHaveBeenCalledWith("Couldn't delete the file", { id: "media-delete", description: "The project is now on main" });
+  expect($('[data-testid="media-error"]')).toBeNull();
+  expect(tile("a.png")).not.toBeNull();
+});
+
+it("a good delete closes an earlier delete failure and toasts nothing", async () => {
+  await mountLibrary("content/a");
+  await confirmDelete();
+  expect(toastMock.dismiss).toHaveBeenCalledWith("media-delete");
+  expect(toastMock.error).not.toHaveBeenCalled();
+});
+
+it("a library that fails to load shows the reason in the panel and toasts nothing", async () => {
+  api.listMedia.mockRejectedValue(new ApiError("SANDBOX", "media paths stay inside the library", 403));
+  await mountLibrary("content/a");
+  expect($('[data-testid="media-error"]')?.textContent).toContain("media paths stay inside the library");
+  expect(toastMock.error).not.toHaveBeenCalled();
+});
+
+it("an upload that went through but whose listing then fails keeps that failure in the panel, not a toast", async () => {
+  await mountLibrary("content/a");
+  api.listMedia.mockRejectedValueOnce(new ApiError("SANDBOX", "listing broke", 500));
+  await upload();
+  expect($('[data-testid="media-error"]')?.textContent).toContain("listing broke");
+  expect(toastMock.error).not.toHaveBeenCalled();
 });

@@ -48,13 +48,22 @@ export const useMediaLibraryStore = defineStore("mediaLibrary", () => {
   const total = ref(0);
   const loading = ref(false);
   const busy = ref(false);
+  /**
+   * The latest failure of either kind, for callers that show it next to their own input (a file
+   * field, the image dialog). The library panel reads the two below instead: it shows a failed
+   * load and toasts a failed upload or delete.
+   */
   const error = ref<string | null>(null);
+  /** Why the folder could not be listed; the library panel shows it where the files would be. */
+  const loadError = ref<string | null>(null);
+  /** Why the last upload or delete was refused; the library toasts it. */
+  const actionError = ref<string | null>(null);
   const hasMore = computed(() => files.value.length < total.value);
   let request = 0;
 
   async function load(next: number) {
     const version = ++request;
-    loading.value = true; error.value = null;
+    loading.value = true; error.value = null; loadError.value = null;
     try {
       const listing = await daemon.api.listMedia(projectId.value, library.value, { path: path.value, page: next, perPage: MEDIA_PAGE_SIZE });
       if (version !== request) return;
@@ -65,7 +74,7 @@ export const useMediaLibraryStore = defineStore("mediaLibrary", () => {
     } catch (err) {
       if (version !== request) return;
       if (next === 1) { folders.value = []; files.value = []; total.value = 0; }
-      error.value = errorMessage(err);
+      error.value = loadError.value = errorMessage(err);
     } finally {
       if (version === request) loading.value = false;
     }
@@ -79,9 +88,9 @@ export const useMediaLibraryStore = defineStore("mediaLibrary", () => {
   async function more() { if (hasMore.value && !loading.value) await load(page.value + 1); }
 
   async function mutate(branch: string | null, run: (branch: string) => Promise<void>) {
-    if (!branch) { error.value = NEEDS_CHANGE; return; }
-    busy.value = true; error.value = null;
-    try { await run(branch); } catch (err) { error.value = errorMessage(err); } finally { busy.value = false; }
+    if (!branch) { error.value = actionError.value = NEEDS_CHANGE; return; }
+    busy.value = true; error.value = null; actionError.value = null;
+    try { await run(branch); } catch (err) { error.value = actionError.value = errorMessage(err); } finally { busy.value = false; }
   }
   /**
    * Upload into the open folder on the change `branch`, in batches, then list the folder again. A
@@ -116,5 +125,5 @@ export const useMediaLibraryStore = defineStore("mediaLibrary", () => {
     });
   }
 
-  return { projectId, library, path, input, folders, files, page, total, loading, busy, error, hasMore, open, more, upload, remove };
+  return { projectId, library, path, input, folders, files, page, total, loading, busy, error, loadError, actionError, hasMore, open, more, upload, remove };
 });
