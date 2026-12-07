@@ -5,13 +5,16 @@ category: editing-content
 order: 1
 ---
 
-The **Content** tab lists your site's content collections, such as blog posts, blog categories and help articles.
+The **Content** tab lists your site's content collections, such as blog posts.
 
 ## Edit an entry
 
 1. Open the **Content** tab and choose a collection.
 2. Choose an entry. Its fields appear as a form, and its body opens in the rich-text editor.
-3. Make your edits. The preview updates as you go.
+3. Make your edits.
+4. Choose **Save**. Edits aren't saved automatically, and the preview updates after you save. Choose **Discard** to throw your edits away.
+
+To see the page while you edit, choose **Show preview beside the editor**.
 
 ![A blog post open in the Content tab: the body in the rich-text editor, and its fields, such as slug, title, date and cover image, on the right](../../../assets/helpDocs/edit-blog-posts-and-collections/content-entry.png)
 

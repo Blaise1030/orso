@@ -15,19 +15,21 @@ The inbox lists open tasks with their author, status and checks. Use the filters
 
 ## Check a task
 
-Open a task from the inbox. You can:
+Open a task from the inbox. It has two tabs:
 
-- Read the **Conversation**: the description and everyone's comments.
-- See **What changed**: each changed file, with additions and removals highlighted.
-- Look at the task's deployed preview, the site as it will look once published.
-- Choose **Copy link** to share the preview link or the GitHub link.
+- **Conversation**: the description and everyone's comments.
+- **Review**: the task itself. A switch at the top right changes what it shows:
+  - **Preview** shows the task's deployed preview, the site as it will look once published, next to the live site.
+  - **What changed** shows each changed file, with additions and removals highlighted.
+
+To share the task, choose the link icon next to its title, then **Copy preview link** or **Copy GitHub link**.
 
 ## Approve or send back
 
 - **Approve** when it looks right. The author can then [publish it](/help/publish-your-changes/).
 - **Send back** when something needs fixing. Say which page, what's wrong and what you expected. The author sees your note and the task shows **Sent back**.
 
-Choose **Back to inbox** to move on to the next one.
+Choose the back arrow (**Back to inbox**) to move on to the next one.
 
 ## Screenshots in comments
 
@@ -37,4 +39,4 @@ For this to work, you need push access to the repo. If the site's preview builds
 
 ## As the author
 
-Read each comment and fix what's needed, yourself or with the assistant. Choose **Share preview** again to update the pull request, then choose **Ask for review** so your reviewer knows it's ready for another look.
+Read each comment and fix what's needed, yourself or with the assistant. Choose **Update preview** to send your latest work to the pull request, then choose **Ask for review** so your reviewer knows it's ready for another look.

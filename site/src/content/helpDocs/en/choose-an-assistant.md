@@ -11,29 +11,34 @@ The assistant is a coding agent that edits your project for you. You describe wh
 
 | Provider | Account needed | Notes |
 | --- | --- | --- |
-| **OpenCode** | No | The easiest start. Runs free models without signing in |
-| **Claude Code** | Yes, Anthropic | |
-| **Codex** | Yes, OpenAI | |
-| **Cursor** | Yes, Cursor | |
+| **Claude Code** | Yes, Anthropic | Uses your existing Claude Code subscription |
+| **Codex** | Yes, OpenAI | Uses your ChatGPT plan |
+| **Cursor** | Yes, Cursor | Uses your Cursor plan |
+| **OpenCode** | Free sign-in | Runs free models after you sign in |
 
 ## Set it up
 
-1. Open the assistant.
-2. Choose a provider on the setup screen.
-3. orso downloads and checks the tool for you. You don't need to run any installer.
-4. If the provider needs an account, sign in when asked.
+You install each assistant yourself with its own Terminal command. orso shows you the command and checks when it's done.
 
-orso keeps its own pinned copy of each tool and checks it every time it starts, so an update elsewhere on your computer won't break it. If it won't start, see [The assistant won't start](/help/assistant-wont-start/).
+1. Open **Settings → Assistant**, or the assistant's setup screen.
+2. Choose **Set up** next to the assistant you want.
+3. Run the install command shown, in Terminal or in orso's built-in terminal.
+4. Run the sign-in command shown, and finish signing in on the page that opens in your browser.
+5. orso checks every few seconds. Choose **Check again** if you don't want to wait.
+
+When the assistant is ready, it shows **Connected**. If it won't start, see [The assistant won't start](/help/assistant-wont-start/).
 
 ## Add another assistant
 
 Besides the built-in providers, you can add any assistant that speaks the Agent Client Protocol (ACP).
 
-1. Open **Settings → Assistants** and choose **Add assistant**.
-2. Search the ACP Registry and choose **Add**. orso installs a pinned version and checks it, just like the built-in tools. Some assistants ask you to accept their licence first.
+1. Open **Settings → Assistant** and choose **Add assistant**.
+2. Search the ACP Registry and choose **Add**. Registry assistants are third-party software, so some ask you to confirm you've reviewed their licence first.
 3. Or, if the assistant is already installed on your Mac, add it as a local command: give it a name and the command that starts it in ACP mode.
 
-Added assistants are labelled **Registry** or **Local** in the list. Drag them to change the order, or choose **Remove** to take one away.
+Added assistants are labelled **Registry** or **Local** in the list. Choose **Remove** to take one away.
+
+Drag any assistant in the list to change the order. New chats start with the first connected assistant.
 
 ## Open the assistant
 

@@ -12,8 +12,8 @@ orso ships a skill that teaches coding agents how to set up a site for orso. Thi
 In your site's repo, run:
 
 ```sh
-npx skills add Blaise1030/cms --skill setup-orso       # adopt or update orso in a repo
-npx skills add Blaise1030/cms --skill working-in-orso  # day-to-day editing rules
+npx skills add Blaise1030/orso --skill setup-orso       # adopt or update orso in a repo
+npx skills add Blaise1030/orso --skill working-in-orso  # day-to-day editing rules
 ```
 
 ## 2. Ask your agent
@@ -27,8 +27,7 @@ Open your coding agent (such as Claude Code, Codex or Cursor) in the repo and as
 1. **Checks the repo** against every requirement in [Is my site compatible?](/help/is-my-site-compatible/) and reports each one as passing, failing or not applicable.
 2. **Wires everything in on a new branch,** with a separate commit for each step so you can review them:
    - copies orso's integration into `integrations/orso/` and adds its dependencies
-   - routes `base` and the HMR socket through orso's settings
-   - makes links base-aware
+   - removes old preview settings: a `base` read from `PUBLIC_BASE`, a `vite.server.hmr` block, and any link helper that adds the base path, so links become plain paths
    - switches the collections you want to edit to `orsoGlob` ([see how](/help/make-collections-editable/))
    - adds `DESIGN.md` and, if needed, `orso.yml`
 3. **Migrates older sites** that still use the `orso-astro` package.

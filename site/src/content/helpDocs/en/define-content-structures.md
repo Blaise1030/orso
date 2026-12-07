@@ -39,7 +39,20 @@ There are three kinds of node:
 | `file`       | One single file at `path`, opened straight in the editor           |
 | `group`      | A heading in the Content sidebar that nests other nodes in `items` (or `content`) |
 
-A collection needs a `name` (unique across the whole list, groups included) and a `path`. `kind` is `markdown`, `mdx`, `json` or `yaml`, and is worked out from `pattern` when you leave it out. Supported patterns are `*.md`, `*.mdx`, `*.json`, `*.yml` and `*.yaml`. Each field needs a `name` and a `type` such as `string`, `text`, `number`, `boolean`, `date`, `select`, `image`, `reference`, `array` or `object`. A field named `body` with type `rich-text` is the Markdown body. The optional `view` chooses the columns of the entry list, the column that opens an entry (`primary`), and the first sort and search.
+A collection needs a `name` (unique across the whole list, groups included) and a `path`. `kind` is worked out from `pattern` when you leave it out. It is one of:
+
+| `kind`     | Files                                   | Pattern               |
+| ---------- | --------------------------------------- | --------------------- |
+| `markdown` | Markdown with frontmatter                | `*.md`                |
+| `mdx`      | MDX with frontmatter                     | `*.mdx`               |
+| `json`     | JSON data                                | `*.json`              |
+| `yaml`     | YAML data                                | `*.yml` or `*.yaml`   |
+| `toml`     | TOML data                                | `*.toml`              |
+| `datagrid` | A CSV table                              | `*.csv`               |
+| `code`     | Any text file, edited as code            | `*.` and the file's extension; set `kind` yourself |
+| `raw`      | Any text file, edited as plain text      | `*.` and the file's extension; set `kind` yourself |
+
+A JSON, YAML, TOML or CSV collection can also name a single file as its pattern, such as `pattern: "team.json"`. Each field needs a `name` and a `type` such as `string`, `text`, `number`, `boolean`, `date`, `select`, `image`, `reference`, `array` or `object`. A field named `body` with type `rich-text` is the Markdown body. The optional `view` chooses the columns of the entry list, the column that opens an entry (`primary`), and the first sort and search.
 
 A group has a `name`, an optional `label`, and its nodes under `items`, the name Pages CMS uses, or `content`. Use one of the two. A group has no `path` or `fields`, and groups can nest inside groups. In the Content sidebar the label is a heading that folds its collections away when you click it.
 
@@ -54,6 +67,39 @@ content:
 ```
 
 Defining a structure does not create any files. Add entries afterwards in the Content tab.
+
+## A list in one file
+
+Some sites keep many items in one file, such as a team list in `team.json`. Add `list: true` to a JSON, YAML or CSV file, and orso treats the file as a list of items, each with the fields you give. A CSV file (`datagrid`) is always a list.
+
+```yaml
+content:
+  - name: team
+    label: Team
+    type: file
+    path: src/data/team.json
+    list: true
+    fields:
+      - { name: name, type: string, required: true }
+      - { name: role, type: string }
+```
+
+## Folders as a tree
+
+For a collection kept in nested folders, set `view.layout: tree`. The Content tab shows the folders, which you can fold, and lists the entries inside them. A tree lists files in nested folders unless you set `subfolders: false`.
+
+```yaml
+content:
+  - name: docs
+    path: src/content/docs
+    pattern: "*.md"
+    view:
+      layout: tree
+      node: index.md
+      foldersFirst: true
+```
+
+`node` names the file that stands for its folder, so choosing a folder opens it. `foldersFirst: true` lists folders before entries.
 
 ## Check what writers enter
 
@@ -176,10 +222,30 @@ Rules orso checks when it saves:
 - Components must not refer to themselves, directly or in a circle.
 - Each value in `components` must be a field definition object.
 
+## Commit messages
+
+Each save in the Content tab is a commit. To choose how those commits are worded, add `commit` with a template for each action: `create`, `update`, `delete` and `rename`.
+
+```yaml
+commit:
+  templates:
+    create: "content: add {filename}"
+    update: "content: update {filename}"
+    delete: "content: remove {filename}"
+    rename: "content: rename {oldFilename} to {newFilename}"
+  allowCustomMessage: true
+```
+
+Templates can use `{action}`, `{path}`, `{filename}`, `{name}` (the collection), and for a rename `{oldPath}`, `{newPath}`, `{oldFilename}` and `{newFilename}`. An action without a template keeps orso's own message.
+
+`allowCustomMessage: true` adds a **Commit message (optional)** box next to **Save**, so writers can word a save themselves. It is off by default.
+
+You can also put `commit` on one collection or file in `content`. Its settings override the matching top-level ones for that node only.
+
 ## Edit the structure in Settings
 
 You do not have to write this YAML by hand. Open **Settings** for the project and use the **Content** section: add collections, files and groups, edit their fields and list view, and manage reusable definitions on the **Components** tab. The same form sets the filename template, exclude list, subfolders, format, frontmatter delimiters, list mode, create/rename/delete, the sidebar icon, the create button's label, and a preview link such as `/blog/{slug}/`. Saving writes `content` and `components` back to `orso.yml`, and the Content tab reloads. Prefer typing? Switch the settings to the YAML view and edit the file there.
 
-**Keep fields that are not in the schema** (on by default) leaves extra keys in the file when you save. Turn it off to rewrite each entry from the schema only.
+**Keep unknown keys** (`contentMerge`, on by default) leaves keys that are not in the schema in the file when you save. Turn it off to rewrite each entry from the schema only.
 
 If you do edit `orso.yml` by hand, keep the `# yaml-language-server` comment on the first line. orso writes it when it sets up a repo and puts the schema at `schemas/orso.schema.json`, so editors such as VS Code complete field names and flag bad values (an unknown `kind`, a group with a path, a field with both `type` and `component`) while you type. orso still checks the rules a schema cannot express, such as duplicate names and component circles, and reports them when the file is saved.

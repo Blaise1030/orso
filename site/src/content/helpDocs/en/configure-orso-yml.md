@@ -4,7 +4,7 @@ description: Tell orso how to install and run your site when the defaults don't 
 category: existing-site
 order: 5
 ---
-By default, orso runs `npm install` and `npm run dev` at the root of your repo. Add an `orso.yml` at the repo root when your site needs something else. See [Is my site compatible?](/help/is-my-site-compatible/) for the full checklist.
+By default, orso runs `npm install --no-audit --no-fund --no-progress` and `npm run dev -- --port {port} --host {host} --ignore-lock` at the root of your repo. Add an `orso.yml` at the repo root when your site needs something else. See [Is my site compatible?](/help/is-my-site-compatible/) for the full checklist.
 
 You don't have to write the file yourself. Open **Settings** for the project: every field below has a form with its help text and default, and the YAML is one click away if you'd rather edit it directly. Saving writes `orso.yml`.
 
@@ -31,9 +31,10 @@ Every field is optional.
 | ------------ | ------------------------------------------------ | --------------------------------------- |
 | `root`       | The folder that holds `astro.config.*`           | `.`                                     |
 | `installDir` | Where to run the install command                 | The repo root                           |
-| `install`    | The install command                              | `npm install`                           |
-| `dev`        | The dev server command. It must contain `{port}` | `npm run dev` with orso's port and host |
+| `install`    | The install command                              | `npm install --no-audit --no-fund --no-progress` |
+| `dev`        | The dev server command. It must contain `{port}` | `npm run dev -- --port {port} --host {host} --ignore-lock` |
 | `prLabels`   | Labels added to pull requests orso opens         | `[orso]`. Use `[]` for none             |
+| `mergeMethod` | How **Publish** merges a task: `squash` adds the whole task as one commit, `merge` keeps each saved step as its own commit | `squash` |
 | `content`    | Collections, single files and sidebar groups orso shows in the Content tab, with their fields, list view, filename template, and preview link | Read from your Astro content config |
 | `contentMerge` | When `true`, saves keep keys that are not in the schema. When `false`, saves rewrite the document from the schema | `true` |
 | `components` | Reusable field definitions that fields in `content` refer to by name | None |
@@ -43,7 +44,7 @@ To define collections and reusable fields, see [Define content structures in ors
 
 ## Still have an orso.json?
 
-Older projects kept these settings in `orso.json`. orso still reads it when there is no `orso.yml`, and keeps saving to it, so nothing breaks. To switch, rename the file to `orso.yml`: JSON is valid YAML, so it works as it is, and you can tidy it into YAML later. Don't keep both files, because orso ignores `orso.json` once `orso.yml` exists.
+Older projects kept these settings in `orso.json`. orso still reads it when there is no `orso.yml`, and keeps saving to it, so nothing breaks. To switch, open **Settings** for the project and choose **Convert to orso.yml**. orso turns the settings into YAML; choose **Save** to write `orso.yml` in place of `orso.json`. You can also rename the file yourself: JSON is valid YAML, so it works as it is. Don't keep both files, because orso ignores `orso.json` once `orso.yml` exists.
 
 ## When you need it
 

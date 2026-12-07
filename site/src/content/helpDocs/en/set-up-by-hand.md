@@ -13,7 +13,7 @@ The integration is plain JavaScript copied into your site. There is no npm packa
 
 ```sh
 tmp=$(mktemp -d)
-git clone --depth 1 --filter=blob:none --sparse https://github.com/Blaise1030/cms "$tmp"
+git clone --depth 1 --filter=blob:none --sparse https://github.com/Blaise1030/orso "$tmp"
 git -C "$tmp" sparse-checkout set packages/astro/src
 mkdir -p integrations/orso
 rsync -a --delete --exclude 'marketing*.js' "$tmp/packages/astro/src/" integrations/orso/
@@ -42,7 +42,7 @@ If your config still has settings for an older orso, remove them: a `base` read 
 
 ## 3. Check your links
 
-There's nothing to change: write links the plain way (`/about/`, `/help/install-orso/`) in components, Markdown, scripts and CSS. If your live site itself needs a `base` (for example a project page on GitHub Pages), keep it. The preview still opens at `/`.
+There's nothing to change: write links the plain way (`/about/`, `/help/install-orso/`) in components, Markdown, scripts and CSS. If your live site itself needs a `base` (for example a site served from a subpath), keep it. The preview still opens at `/`.
 
 ## 4. Make collections editable
 

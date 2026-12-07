@@ -2,7 +2,7 @@
 title: Text and code fields
 description: Give writers a multi-line box for longer text, and a highlighted editor for code.
 category: existing-site
-order: 7
+order: 8
 ---
 
 Two field types in `orso.yml` hold longer text than a one-line `string`.

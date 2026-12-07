@@ -75,7 +75,7 @@
     "logos": {
       "label": "Works with your stack",
       "title": "Works with the stack you already have",
-      "body": "Astro, Markdown and GitHub for the site. Claude, Cursor, Codex or OpenCode for the agent — with the account and plan you already pay for. Orso adds no AI usage charges.",
+      "body": "Astro, Markdown and GitHub for the site. Claude Code, Cursor, Codex or OpenCode for the agent. Use your existing Claude Code subscription, or whichever plan you already pay for. Orso adds no AI usage charges.",
       "stack": "Stack",
       "agents": "Agents",
       "comingSoon": "Coming soon"
@@ -176,11 +176,11 @@
         },
         "open": {
           "title": "Open your repo.",
-          "body": "Sign in with GitHub, pick the repo, and Orso starts the preview."
+          "body": "Connect GitHub, pick the repo, and Orso starts the preview."
         },
         "skill": {
           "title": "Run the setup skill.",
-          "body": "It adds the integration and orso.yml on a branch you review. Starting from scratch instead? Use the built-in Astro template."
+          "body": "It adds the integration and DESIGN.md (and orso.yml if needed) on a branch you review. Starting from scratch instead? Use the built-in Astro template."
         }
       },
       "requirements": "macOS 11 or later · Astro 7 · a GitHub repo",
@@ -203,15 +203,15 @@
         },
         "break": {
           "question": "Can someone break the live site?",
-          "answer": "Not by accident. Every edit lands on a task with its own preview, a teammate approves it, nothing goes live until someone hits Publish, and every save is a checkpoint you can roll back in one click."
+          "answer": "Not by accident. Every edit lands on a task with its own preview, a teammate approves it, nothing goes live until someone hits Publish, and every save can be restored from its history."
         },
         "agent": {
           "question": "Which AI agent do I need?",
-          "answer": "Claude, Cursor, Codex or OpenCode. If your team already pays for one of the first three, that's everything Orso needs. OpenCode runs free models and needs no account."
+          "answer": "Claude Code, Cursor, Codex or OpenCode. Use your existing Claude Code subscription, or a ChatGPT or Cursor plan your team already pays for. OpenCode runs free models after a free sign-in."
         },
         "requirements": {
           "question": "What does my team need to run it?",
-          "answer": "A Mac with macOS 11 or later, a GitHub account with access to the repo, and an agent seat you already pay for (or OpenCode, which is free). Orso is a desktop app: there is nothing to host and no server to run. Windows and Linux aren't supported yet."
+          "answer": "A Mac with macOS 11 or later, a GitHub account with access to the repo, and an agent seat you already pay for (or OpenCode, which is free). Orso is a desktop app: there is nothing to host and no server to run. Windows and Linux aren't supported."
         },
         "free": {
           "question": "How is this free?",

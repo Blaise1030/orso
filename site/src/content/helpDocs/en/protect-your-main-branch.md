@@ -11,7 +11,7 @@ orso never changes this for you. A repo admin sets it up once on GitHub.
 
 ## Add the rule
 
-1. On GitHub, open the repo's **Settings → Branches**, or **Settings → Rules → Rulesets**. You can also use the **Branch settings** link in orso's hint.
+1. On GitHub, open the repo's **Settings → Branches**, or **Settings → Rules → Rulesets**. You can also use the **Branch settings** link in orso's hint, or its **How to** link for these steps.
 2. Choose **Add branch protection rule**, or **New branch ruleset**, for `main`.
 3. Tick **Require a pull request before merging** and **Require approvals**, with at least one approval.
 4. Optionally, tick **Do not allow bypassing the above settings**, so admins also need a review.
@@ -19,6 +19,6 @@ orso never changes this for you. A repo admin sets it up once on GitHub.
 
 ## orso's hint
 
-After **Share preview** (see [Share a preview](/help/share-a-preview/)), orso checks whether `main` requires a pull request. If it doesn't, orso shows a hint. The hint only appears for repo admins, and disappears once the rule is in place.
+After **Share preview** (see [Share a preview](/help/share-a-preview/)), orso checks whether `main` requires a pull request. If it doesn't, a dot appears on the task's status button, and the hint, **Protect main so merges need review**, sits at the top of its menu. The hint only appears for repo admins, and disappears once the rule is in place.
 
-Choose **Dismiss** to hide the hint for that project permanently. Other projects still show it.
+To hide the hint for that project for good, close it with the ✕ in its corner. Other projects still show it.
