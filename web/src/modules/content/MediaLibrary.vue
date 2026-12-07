@@ -57,7 +57,8 @@ watch(() => [props.projectId, props.library] as const, openLibrary);
  */
 const UPLOAD_TOAST = "media-upload";
 const DELETE_TOAST = "media-delete";
-function reportAction(id: string, title: string) {
+function reportAction(id: string, title: string, project: string) {
+  if (project !== props.projectId) return;
   if (media.actionError) toast.error(title, { id, description: media.actionError });
   else toast.dismiss(id);
 }
@@ -67,8 +68,9 @@ async function uploadChosen(event: Event) {
   const input = event.target as HTMLInputElement;
   const chosen = [...(input.files ?? [])];
   input.value = "";
+  const project = props.projectId;
   await media.upload(chosen, branch.value);
-  reportAction(UPLOAD_TOAST, `Couldn't upload the ${chosen.length > 1 ? "files" : "file"}`);
+  reportAction(UPLOAD_TOAST, `Couldn't upload the ${chosen.length > 1 ? "files" : "file"}`, project);
 }
 
 /** The file waiting for delete confirmation. */
@@ -77,8 +79,9 @@ const confirmOpen = computed({ get: () => !!deleting.value, set: open => { if (!
 async function confirmDelete() {
   const file = deleting.value;
   if (!file) return;
+  const project = props.projectId;
   await media.remove(file, branch.value);
-  reportAction(DELETE_TOAST, "Couldn't delete the file");
+  reportAction(DELETE_TOAST, "Couldn't delete the file", project);
   deleting.value = null;
 }
 const confirmContent = { "data-testid": "media-delete-dialog" } as ModalProps["content"];

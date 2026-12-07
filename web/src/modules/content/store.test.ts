@@ -27,7 +27,6 @@ async function opened(api: Record<string, unknown> = {}) {
   await store.selectEntry("welcome");
   return store;
 }
-const SAVE_TOAST = ["Couldn't save the page", expect.objectContaining({ id: "content-save" })] as const;
 beforeEach(() => { vi.clearAllMocks(); });
 afterEach(() => { vi.unstubAllGlobals(); });
 
@@ -46,7 +45,7 @@ it("toasts a save that never reached the daemon (a plain Error) with its message
   const store = await opened({ updateContentEntry: vi.fn(async () => { throw new Error("Failed to fetch"); }) });
   store.draftFields.title = "Edited";
   await expect(store.saveDraft()).rejects.toThrow();
-  expect(toastMock.error).toHaveBeenCalledWith(...SAVE_TOAST.slice(0, 1), { id: "content-save", description: "Failed to fetch" });
+  expect(toastMock.error).toHaveBeenCalledWith("Couldn't save the page", { id: "content-save", description: "Failed to fetch" });
   expect(store.saveError).toBeNull();
 });
 
@@ -106,6 +105,23 @@ it("ignores a save that fails after the project switched", async () => {
   await store.open("other");
   fail(new Error("too late"));
   await expect(saving).rejects.toThrow("too late");
+  expect(toastMock.error).not.toHaveBeenCalled();
+});
+
+it("ignores a reload or compare that fails after the project switched", async () => {
+  let fail: (err: Error) => void = () => {};
+  let reading: () => Promise<unknown> = async () => entry();
+  const store = await opened({ contentEntry: vi.fn(() => reading()) });
+  reading = () => new Promise((_, reject) => { fail = reject; });
+  const reloading = store.reload();
+  await store.open("other");
+  fail(new Error("too late"));
+  await reloading;
+  reading = () => new Promise((_, reject) => { fail = reject; });
+  const comparing = store.compare();
+  await store.open("another");
+  fail(new Error("too late"));
+  await comparing;
   expect(toastMock.error).not.toHaveBeenCalled();
 });
 

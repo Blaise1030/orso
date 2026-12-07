@@ -6,10 +6,11 @@ import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 import type { MediaFile, MediaListing } from "@/core/types";
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
-const toastMock = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }));
+const toastMock = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn(), info: vi.fn(), dismiss: vi.fn() }));
 vi.mock("@/lib/toast", () => ({ toast: toastMock }));
 import { ApiError } from "@/core/api";
 import { useChangesStore } from "@/modules/changes";
+import { useMediaLibraryStore } from "./mediaStore";
 import MediaLibrary from "./MediaLibrary.vue";
 
 const file = (name: string): MediaFile => ({ name, path: name, url: `/uploads/${name}`, size: 8 });
@@ -127,10 +128,46 @@ it("a refused delete is a toast with the reason, and the file stays", async () =
   expect(tile("a.png")).not.toBeNull();
 });
 
-it("a good delete closes an earlier delete failure and toasts nothing", async () => {
+it("a good delete closes an earlier delete failure", async () => {
   await mountLibrary("content/a");
+  api.deleteMedia.mockRejectedValueOnce(new ApiError("CONFLICT", "The project is now on main", 409));
+  await confirmDelete();
+  expect(toastMock.error).toHaveBeenCalledTimes(1);
+  expect(toastMock.dismiss).not.toHaveBeenCalled();
   await confirmDelete();
   expect(toastMock.dismiss).toHaveBeenCalledWith("media-delete");
+  expect(toastMock.error).toHaveBeenCalledTimes(1);
+});
+
+it("a second refused delete reuses the toast id", async () => {
+  await mountLibrary("content/a");
+  api.deleteMedia.mockRejectedValueOnce(new ApiError("CONFLICT", "first", 409)).mockRejectedValueOnce(new ApiError("CONFLICT", "second", 409));
+  await confirmDelete(); await confirmDelete();
+  expect(toastMock.error.mock.calls.map(c => [c[1].id, c[1].description])).toEqual([["media-delete", "first"], ["media-delete", "second"]]);
+});
+
+it("toasts nothing for an upload or removal some other code started on the shared store", async () => {
+  await mountLibrary("content/a");
+  api.uploadMedia.mockRejectedValueOnce(new ApiError("BADREQ", "not allowed", 400));
+  api.deleteMedia.mockRejectedValueOnce(new ApiError("CONFLICT", "on main", 409));
+  const media = useMediaLibraryStore();
+  await media.upload([new File(["x"], "x.png")], "content/a");
+  expect(media.error).toBe("not allowed");
+  await media.remove(media.files[0]!, "content/a");
+  expect(media.error).toBe("on main");
+  expect(toastMock.error).not.toHaveBeenCalled();
+  expect($('[data-testid="media-error"]')).toBeNull();
+});
+
+it("ignores an upload that fails after the library moved to another project", async () => {
+  await mountLibrary("content/a");
+  let fail: (err: Error) => void = () => {};
+  api.uploadMedia.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+  const uploading = upload();
+  await flushPromises();
+  await w!.setProps({ projectId: "other" }); await flushPromises();
+  fail(new ApiError("BADREQ", "too late", 400));
+  await uploading; await flushPromises();
   expect(toastMock.error).not.toHaveBeenCalled();
 });
 

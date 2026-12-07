@@ -20,7 +20,7 @@ type AnyWrapper = Omit<VueWrapper, "props"> & { props(key: string): unknown };
 const h = vi.hoisted(() => ({ daemon: null as FakeDaemon | null }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon ?? createFakeDaemon() }));
 vi.mock("@/infrastructure", () => ({ useDaemon: () => h.daemon ?? createFakeDaemon() }));
-const toastMock = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }));
+const toastMock = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn(), info: vi.fn(), dismiss: vi.fn() }));
 vi.mock("@/lib/toast", () => ({ toast: toastMock }));
 
 beforeEach(() => {

@@ -622,6 +622,7 @@ it("keeps a refusal that names fields inline, under its fields, with no toast", 
  await w.get('[data-testid="field-title"]').setValue("x");
  await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
  expect(w.get('[data-testid="content-field-errors"]').text()).toContain("title: Too short");
+ expect(w.get('[data-testid="content-save-error"]').text()).toContain("invalid");
  expect(h.toastError).not.toHaveBeenCalled();
  w.unmount();
 });

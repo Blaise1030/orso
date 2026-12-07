@@ -9,12 +9,13 @@ import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 import { ApiError } from "@/core/api";
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
-const toastMock = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }));
+const toastMock = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn(), info: vi.fn(), dismiss: vi.fn() }));
 vi.mock("@/lib/toast", () => ({ toast: toastMock }));
 import ImageDialog, { IMAGE_REGISTRY, escapeAlt, type ExistingImage, type PendingImage } from "./ImageDialog.vue";
 import type { MediaFile } from "@/core/types";
 import MarkdownBodyEditor from "./MarkdownBodyEditor.vue";
 import { useContentStore } from "./store";
+import { useMediaLibraryStore } from "./mediaStore";
 
 const mounted: VueWrapper[] = [];
 let urls = 0;
@@ -120,6 +121,18 @@ describe("ImageDialog: choose an existing library file", () => {
     mounted.push(w);
     return w;
   }
+
+  it("shows no toast and no box in the picker for an upload that fails elsewhere on the shared store", async () => {
+    open({ add: vi.fn(), library: { projectId: "p" } }, "library"); await flushPromises();
+    (h.daemon.api as unknown as Record<string, unknown>).uploadMedia = vi.fn(async () => { throw new ApiError("BADREQ", "brochure.pdf is not allowed", 400); });
+    const media = useMediaLibraryStore();
+    await media.upload([new File(["x"], "brochure.pdf")], "content/a");
+    await flushPromises();
+    expect(media.error).toBe("brochure.pdf is not allowed");
+    expect(toastMock.error).not.toHaveBeenCalled();
+    expect($('[data-testid="image-dialog"] [data-testid="media-error"]')).toBeNull();
+    expect(tile("a.png")).not.toBeNull();
+  });
 
   it("lists the library with thumbnails and inserts the picked file's URL once alt text is given", async () => {
     const w = open({ add: vi.fn(), library: { projectId: "p" } }, "library"); await flushPromises();
