@@ -340,9 +340,9 @@ test("a save that fails shows an error toast; one that fails on its fields shows
   await expect(title).toHaveValue("Hi");
   await expect(page.getByTestId("content-unsaved")).toBeVisible();
 
-  // The next save goes through: the toast closes and the draft is saved.
+  // The next save goes through and the draft is saved. (That a good save closes the toast is
+  // covered by the store's unit test: the toast also expires on its own, so e2e can't tell.)
   answer = null;
   await saveAndExpect(page, 200);
   await expect(page.getByTestId("content-unsaved")).toHaveCount(0);
-  await expect(notifications(page)).not.toContainText("Couldn't save the page");
 });

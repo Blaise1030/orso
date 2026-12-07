@@ -137,7 +137,7 @@ it("toasts a failed rename and a failed translation under their own ids", async 
   expect(store.saveError).toBeNull();
 });
 
-it("leaves a failed delete or create to its dialog: no toast and no banner behind it", async () => {
+it("toasts a failed create, which has no dialog to show it, and leaves a failed delete to its dialog", async () => {
   const store = await opened({
     contentImpact: vi.fn(async () => ({ references: [], assets: [], proseLinks: [] })),
     deleteContentEntry: vi.fn(async () => { throw new ApiError("IO", "Cannot delete", 500); }),
@@ -146,11 +146,48 @@ it("leaves a failed delete or create to its dialog: no toast and no banner behin
   await store.startLifecycle();
   await expect(store.confirmLifecycle()).rejects.toThrow("Cannot delete");
   expect(store.lifecycle?.error).toBe("Cannot delete");
+  expect(store.saveError).toBeNull();
+  expect(toastMock.error).not.toHaveBeenCalled();
   store.cancelLifecycle();
   store.startCreate("blog");
   await expect(store.confirmCreate("content/a")).rejects.toThrow("welcome already exists");
-  expect(store.creation?.error).toBe("welcome already exists");
+  expect(toastMock.error).toHaveBeenCalledTimes(1);
+  expect(toastMock.error).toHaveBeenCalledWith("Couldn't create the page", { id: "content-create", description: "welcome already exists" });
   expect(store.saveError).toBeNull();
+});
+
+it("closes an earlier save-failure toast when the next save ends inline instead", async () => {
+  const updateContentEntry = vi.fn()
+    .mockRejectedValueOnce(new Error("The disk is full"))
+    .mockRejectedValueOnce(new ApiError("CONFLICT", "The entry changed", 409, { reason: "stale_content" }))
+    .mockRejectedValueOnce(new ApiError("BADREQ", "invalid", 400, { reason: "invalid_schema", details: [{ path: ["title"], message: "Too short" }] }));
+  const store = await opened({ updateContentEntry });
+  store.draftFields.title = "Edited";
+  await expect(store.saveDraft()).rejects.toThrow();
+  expect(toastMock.dismiss).not.toHaveBeenCalled();
+  await expect(store.saveDraft()).rejects.toThrow();
+  expect(toastMock.dismiss).toHaveBeenCalledTimes(1);
+  expect(toastMock.dismiss).toHaveBeenLastCalledWith("content-save");
+  await expect(store.saveDraft()).rejects.toThrow();
+  expect(toastMock.dismiss).toHaveBeenCalledTimes(2);
+  expect(toastMock.error).toHaveBeenCalledTimes(1);
+});
+
+it("ignores a save that fails after another entry was opened", async () => {
+  let fail: (err: Error) => void = () => {};
+  const other = entry({ id: "spring", path: "src/content/blog/en/spring.md", hash: "s1" });
+  const store = await opened({
+    listContentEntries: async () => [entry(), other],
+    contentEntry: async (_p: string, _c: string, id: string) => id === "spring" ? other : entry(),
+    updateContentEntry: vi.fn(() => new Promise((_, reject) => { fail = reject; })),
+  });
+  store.draftFields.title = "Edited";
+  const saving = store.saveDraft();
+  vi.stubGlobal("confirm", () => true);
+  await store.selectEntry("spring");
+  expect(store.entry?.id).toBe("spring");
+  fail(new Error("too late"));
+  await expect(saving).rejects.toThrow("too late");
   expect(toastMock.error).not.toHaveBeenCalled();
 });
 

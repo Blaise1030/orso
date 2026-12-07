@@ -53,14 +53,19 @@ watch(() => [props.projectId, props.library] as const, openLibrary);
 
 /**
  * An upload or delete this library started is over: a refusal is a toast (the reason in it), a
- * success closes the earlier refusal. A failed listing is not this: the panel shows it.
+ * success closes the earlier refusal. A failed listing is not this: the panel shows it. One that
+ * ends after the library moved to another project is not shown. The store tells this call how it
+ * ended, so a failure another component started on the shared store is never toasted here.
  */
 const UPLOAD_TOAST = "media-upload";
 const DELETE_TOAST = "media-delete";
-function reportAction(id: string, title: string, project: string) {
-  if (project !== props.projectId) return;
-  if (media.actionError) toast.error(title, { id, description: media.actionError });
-  else toast.dismiss(id);
+function reporter(id: string, title: string) {
+  const project = props.projectId;
+  return (error: string | null) => {
+    if (project !== props.projectId) return;
+    if (error) toast.error(title, { id, description: error });
+    else toast.dismiss(id);
+  };
 }
 
 const fileInput = ref<HTMLInputElement | null>(null);
@@ -68,9 +73,7 @@ async function uploadChosen(event: Event) {
   const input = event.target as HTMLInputElement;
   const chosen = [...(input.files ?? [])];
   input.value = "";
-  const project = props.projectId;
-  await media.upload(chosen, branch.value);
-  reportAction(UPLOAD_TOAST, `Couldn't upload the ${chosen.length > 1 ? "files" : "file"}`, project);
+  await media.upload(chosen, branch.value, reporter(UPLOAD_TOAST, `Couldn't upload the ${chosen.length > 1 ? "files" : "file"}`));
 }
 
 /** The file waiting for delete confirmation. */
@@ -79,9 +82,7 @@ const confirmOpen = computed({ get: () => !!deleting.value, set: open => { if (!
 async function confirmDelete() {
   const file = deleting.value;
   if (!file) return;
-  const project = props.projectId;
-  await media.remove(file, branch.value);
-  reportAction(DELETE_TOAST, "Couldn't delete the file", project);
+  await media.remove(file, branch.value, reporter(DELETE_TOAST, "Couldn't delete the file"));
   deleting.value = null;
 }
 const confirmContent = { "data-testid": "media-delete-dialog" } as ModalProps["content"];

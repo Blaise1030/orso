@@ -143,47 +143,54 @@ it("sends an image over 10 MiB on its own, so the others still upload", async ()
   expect(media.error).toBe("big.png is larger than 10 MiB");
 });
 
-it("keeps a failed upload or delete apart from a failed listing, and `error` shows either", async () => {
-  const uploadMedia = vi.fn(async () => { throw new ApiError("BADREQ", "x.png is not a valid PNG", 400); });
+it("tells the caller that started an upload or delete how it ended, and `error` shows the failure", async () => {
+  const uploadMedia = vi.fn<() => Promise<{ files: MediaFile[] }>>(async () => { throw new ApiError("BADREQ", "x.png is not a valid PNG", 400); });
   const deleteMedia = vi.fn(async () => { throw new ApiError("CONFLICT", "The project is now on main", 409); });
   h.daemon = createFakeDaemon({ listMedia, uploadMedia, deleteMedia });
   const media = useMediaLibraryStore();
   await media.open("p");
-  expect(media.loadError).toBeNull();
-  await media.upload([new File(["x"], "x.png")], "content/a");
-  expect(media.actionError).toBe("x.png is not a valid PNG");
+  const done = vi.fn();
+  await media.upload([new File(["x"], "x.png")], "content/a", done);
+  expect(done).toHaveBeenLastCalledWith("x.png is not a valid PNG");
   expect(media.error).toBe("x.png is not a valid PNG");
   expect(media.loadError).toBeNull();
-  await media.remove(media.files[0]!, "content/a");
-  expect(media.actionError).toBe("The project is now on main");
-  listMedia.mockRejectedValueOnce(new ApiError("SANDBOX", "media paths stay inside the library", 403));
-  await media.open("p", "x");
-  expect(media.loadError).toBe("media paths stay inside the library");
-  expect(media.error).toBe("media paths stay inside the library");
-  expect(media.actionError).toBe("The project is now on main");
+  await media.remove(media.files[0]!, "content/a", done);
+  expect(done).toHaveBeenLastCalledWith("The project is now on main");
+  uploadMedia.mockResolvedValueOnce({ files: [file("x.png")] });
+  await media.upload([new File(["x"], "x.png")], "content/a", done);
+  expect(done).toHaveBeenLastCalledWith(null);
+  expect(done).toHaveBeenCalledTimes(3);
 });
 
-it("clears the action error when the next upload starts, and the load error when the next listing starts", async () => {
-  const uploadMedia = vi.fn<() => Promise<{ files: MediaFile[] }>>(async () => { throw new ApiError("BADREQ", "no", 400); });
+it("keeps a failed listing in loadError, and a failed upload out of it", async () => {
+  const uploadMedia = vi.fn(async () => { throw new ApiError("BADREQ", "no", 400); });
   h.daemon = createFakeDaemon({ listMedia, uploadMedia });
   const media = useMediaLibraryStore();
   await media.open("p");
   await media.upload([new File(["x"], "x.png")], "content/a");
-  expect(media.actionError).toBe("no");
-  uploadMedia.mockResolvedValueOnce({ files: [file("x.png")] });
-  await media.upload([new File(["x"], "x.png")], "content/a");
-  expect(media.actionError).toBeNull();
+  expect(media.error).toBe("no");
+  expect(media.loadError).toBeNull();
   listMedia.mockRejectedValueOnce(new Error("down"));
   await media.open("p");
   expect(media.loadError).toBe("down");
+  expect(media.error).toBe("down");
   await media.open("p");
   expect(media.loadError).toBeNull();
 });
 
-it("a refusal for want of a change counts as an action error", async () => {
+it("does not report an upload that has no files to send", async () => {
   const media = useMediaLibraryStore();
   await media.open("p");
-  await media.upload([new File(["x"], "x.png")], null);
-  expect(media.actionError).toMatch(/start a change/i);
+  const done = vi.fn();
+  await media.upload([], "content/a", done);
+  expect(done).not.toHaveBeenCalled();
+});
+
+it("a refusal for want of a change is reported to the caller", async () => {
+  const media = useMediaLibraryStore();
+  await media.open("p");
+  const done = vi.fn();
+  await media.upload([new File(["x"], "x.png")], null, done);
+  expect(done).toHaveBeenCalledWith(expect.stringMatching(/start a change/i));
   expect(media.loadError).toBeNull();
 });

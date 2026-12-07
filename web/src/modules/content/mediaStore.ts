@@ -31,6 +31,9 @@ export function uploadBatches(files: File[]): File[][] {
   return batches;
 }
 
+/** Told how an upload or delete ended: the failure's message, or null. */
+type Done = (error: string | null) => void;
+
 /**
  * The open media library folder: its subfolders and the files paged in so far. Uploads and deletes
  * go onto the active change; without one they are refused here, before the daemon is asked.
@@ -49,15 +52,13 @@ export const useMediaLibraryStore = defineStore("mediaLibrary", () => {
   const loading = ref(false);
   const busy = ref(false);
   /**
-   * The latest failure of either kind, for callers that show it next to their own input (a file
-   * field, the image dialog). The library panel reads the two below instead: it shows a failed
-   * load and toasts a failed upload or delete.
+   * The latest failure of a load, upload or delete, for callers that show it next to their own
+   * input (a file field). The library panel reads `loadError` instead and toasts the upload or
+   * delete it started, told by the `done` callback of that call.
    */
   const error = ref<string | null>(null);
   /** Why the folder could not be listed; the library panel shows it where the files would be. */
   const loadError = ref<string | null>(null);
-  /** Why the last upload or delete was refused; the library toasts it. */
-  const actionError = ref<string | null>(null);
   const hasMore = computed(() => files.value.length < total.value);
   let request = 0;
 
@@ -87,17 +88,20 @@ export const useMediaLibraryStore = defineStore("mediaLibrary", () => {
   }
   async function more() { if (hasMore.value && !loading.value) await load(page.value + 1); }
 
-  async function mutate(branch: string | null, run: (branch: string) => Promise<void>) {
-    if (!branch) { error.value = actionError.value = NEEDS_CHANGE; return; }
-    busy.value = true; error.value = null; actionError.value = null;
-    try { await run(branch); } catch (err) { error.value = actionError.value = errorMessage(err); } finally { busy.value = false; }
+  /** `done` is told how this call ended: the failure's message, or null when it went through. */
+  async function mutate(branch: string | null, run: (branch: string) => Promise<void>, done?: Done) {
+    if (!branch) { error.value = NEEDS_CHANGE; done?.(NEEDS_CHANGE); return; }
+    busy.value = true; error.value = null;
+    let failed: string | null = null;
+    try { await run(branch); } catch (err) { failed = error.value = errorMessage(err); } finally { busy.value = false; }
+    done?.(failed);
   }
   /**
    * Upload into the open folder on the change `branch`, in batches, then list the folder again. A
    * refused batch doesn't stop the others; the first refusal is shown.
    */
   /** Upload into the open folder; returns the files the daemon stored (after rename). */
-  async function upload(chosen: File[], branch: string | null): Promise<MediaFile[]> {
+  async function upload(chosen: File[], branch: string | null, done?: Done): Promise<MediaFile[]> {
     if (!chosen.length) return [];
     const uploaded: MediaFile[] = [];
     await mutate(branch, async b => {
@@ -110,20 +114,20 @@ export const useMediaLibraryStore = defineStore("mediaLibrary", () => {
       }
       await load(1);
       if (failure) throw failure;
-    });
+    }, done);
     return uploaded;
   }
   /**
    * Delete `file` on the change `branch`, then list the folder again from its first page: pages
    * are offsets into the folder, so keeping later pages would skip a file.
    */
-  async function remove(file: MediaFile, branch: string | null) {
+  async function remove(file: MediaFile, branch: string | null, done?: Done) {
     await mutate(branch, async b => {
       await daemon.api.deleteMedia(projectId.value, library.value, { branch: b, path: file.path });
       files.value = files.value.filter(f => f.path !== file.path);
       await load(1);
-    });
+    }, done);
   }
 
-  return { projectId, library, path, input, folders, files, page, total, loading, busy, error, loadError, actionError, hasMore, open, more, upload, remove };
+  return { projectId, library, path, input, folders, files, page, total, loading, busy, error, loadError, hasMore, open, more, upload, remove };
 });

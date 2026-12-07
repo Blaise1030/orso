@@ -20,8 +20,11 @@ const INVALID_DRAFT = "Some fields need fixing before this can be saved";
  * action, so a repeat failure replaces the toast instead of stacking.
  */
 interface FailedAction { id: string; title: string }
+/** What a failure belongs to: it is not shown once the designer is in another project or entry. */
+interface Scope { project: string; entryId?: string }
 const SAVE: FailedAction = { id: "content-save", title: "Couldn't save the page" };
 const RENAME: FailedAction = { id: "content-rename", title: "Couldn't rename the page" };
+const CREATE: FailedAction = { id: "content-create", title: "Couldn't create the page" };
 const TRANSLATE: FailedAction = { id: "content-translate", title: "Couldn't create the translation" };
 const RELOAD: FailedAction = { id: "content-reload", title: "Couldn't reload the page" };
 const COMPARE: FailedAction = { id: "content-compare", title: "Couldn't compare with the saved page" };
@@ -414,7 +417,7 @@ export const useContentStore = defineStore("content", () => {
       toast.dismiss(SAVE.id);
       return next;
     } catch (err) {
-      recordFailure(err, branch, SAVE, saved.id);
+      recordFailure(err, branch, SAVE, { project: saved.id, entryId: saved.entryId });
       throw err;
     } finally { saving.value = false; }
   }
@@ -423,18 +426,22 @@ export const useContentStore = defineStore("content", () => {
    * reason is a toast for `failed`, unless that is null because a dialog shows the reason itself,
    * or the project switched since it started.
    */
-  function recordFailure(err: unknown, branch?: string, failed: FailedAction | null = SAVE, project = projectId.value) {
+  function recordFailure(err: unknown, branch?: string, failed: FailedAction | null = SAVE, scope: Scope = { project: projectId.value, entryId: entry.value?.id }) {
+    // A failure that stays inline closes an earlier toast of this action: the two would disagree.
     if (err instanceof ApiError) {
-      if (err.code === "CHANGE_REQUIRED") needsChange.value = true;
-      else if (err.reason === "branch_changed" || err.reason === "stale_content") conflict.value = { reason: err.reason, message: err.message, ...(branch ? { branch } : {}) };
+      if (err.code === "CHANGE_REQUIRED") { needsChange.value = true; dismissFailure(failed); }
+      else if (err.reason === "branch_changed" || err.reason === "stale_content") { conflict.value = { reason: err.reason, message: err.message, ...(branch ? { branch } : {}) }; dismissFailure(failed); }
       else if (err.details?.some(d => Array.isArray(d.path))) {
         fieldErrors.value = Object.fromEntries(err.details.filter(d => Array.isArray(d.path)).map(d => [d.path.join("."), d.message]));
         saveError.value = err.message;
-      } else toastFailure(failed, err.message, project);
-    } else toastFailure(failed, errorMessage(err), project);
+        dismissFailure(failed);
+      } else toastFailure(failed, err.message, scope);
+    } else toastFailure(failed, errorMessage(err), scope);
   }
-  function toastFailure(failed: FailedAction | null, reason: string, project: string) {
-    if (failed && projectId.value === project) toast.error(failed.title, { id: failed.id, description: reason });
+  function dismissFailure(failed: FailedAction | null) { if (failed) toast.dismiss(failed.id); }
+  function toastFailure(failed: FailedAction | null, reason: string, scope: Scope) {
+    if (!failed || projectId.value !== scope.project || (scope.entryId !== undefined && entry.value?.id !== scope.entryId)) return;
+    toast.error(failed.title, { id: failed.id, description: reason });
   }
   /** Rename the open entry from its slug; a dirty draft is saved first and a refusal on main resumes after Create Change. */
   async function renameEntry(slug: string, branch?: string) {
@@ -460,7 +467,7 @@ export const useContentStore = defineStore("content", () => {
       renameSlug = null; resumeAction = "save";
       toast.dismiss(RENAME.id);
     } catch (err) {
-      recordFailure(err, branch, RENAME, saved.id);
+      recordFailure(err, branch, RENAME, { project: saved.id, entryId: saved.entryId });
       if (!needsChange.value) renameSlug = null;
       throw err;
     } finally { saving.value = false; }
@@ -607,7 +614,7 @@ export const useContentStore = defineStore("content", () => {
       try { entries.value = await daemon.api.listContentEntries(id, saved.collection); } catch { /* the next refresh lists it */ }
       return saved;
     } catch (err) {
-      recordFailure(err, branch, null);
+      recordFailure(err, branch, CREATE);
       if (!needsChange.value) c.error = errorMessage(err);
       throw err;
     } finally { c.busy = false; }
@@ -624,9 +631,9 @@ export const useContentStore = defineStore("content", () => {
   }
   async function compare() {
     const e = entry.value; if (!e) return;
-    const project = projectId.value;
-    try { current.value = await readEntry(project, e); toast.dismiss(COMPARE.id); }
-    catch (err) { toastFailure(COMPARE, errorMessage(err), project); }
+    const scope = { project: projectId.value, entryId: e.id };
+    try { current.value = await readEntry(scope.project, e); toast.dismiss(COMPARE.id); }
+    catch (err) { toastFailure(COMPARE, errorMessage(err), scope); }
   }
   /** Whether `e` is a translation (not the default-language file) of a translated entry. */
   function translated(e: ContentEntry): boolean {
@@ -677,15 +684,15 @@ export const useContentStore = defineStore("content", () => {
       resumeAction = "save"; translateTo = null;
       if (projectId.value === project && entry.value?.id === e.id) { lifecycle.value = null; loadEntry(next); }
       toast.dismiss(TRANSLATE.id);
-    } catch (err) { recordFailure(err, branch, TRANSLATE, project); }
+    } catch (err) { recordFailure(err, branch, TRANSLATE, { project, entryId: e.id }); }
     finally { saving.value = false; }
   }
   /** Discard the draft in favour of the on-disk entry. */
   async function reload() {
     const e = entry.value; if (!e) return;
-    const project = projectId.value;
-    try { loadEntry(await readEntry(project, e)); toast.dismiss(RELOAD.id); }
-    catch (err) { toastFailure(RELOAD, errorMessage(err), project); }
+    const scope = { project: projectId.value, entryId: e.id };
+    try { loadEntry(await readEntry(scope.project, e)); toast.dismiss(RELOAD.id); }
+    catch (err) { toastFailure(RELOAD, errorMessage(err), scope); }
   }
   const offs = [
     daemon.on("fs.change", (e) => { if (e.projectId === projectId.value && affectsContent(e.path)) scheduleRefresh(); }),
