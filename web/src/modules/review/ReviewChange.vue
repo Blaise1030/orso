@@ -103,19 +103,41 @@ async function refresh() {
 }
 const back = () => router.push(reviewPath(props.projectId));
 
+/** The toast of a failed approve or send-back: a repeat replaces it, and a decision that goes through closes it. */
+const DECIDE_TOAST = "review-decide";
+/** The change moved since it was opened: that stays a line on the page, next to the reloaded change. */
+const moved = ref(false);
+
 function openSendBack() {
   store.decideError = null;
+  moved.value = false;
   sendingBack.value = true;
 }
-/** Queued screenshot comments ride along with a greenlight or send-back, then leave the queue. */
-async function greenlight() {
+/**
+ * Run a decision. A failure is a toast, unless the change moved (the page says so) or the send-back
+ * dialog is open (the dialog shows it next to the comment). Read at failure time: the reviewer can
+ * close the dialog while a send-back runs.
+ */
+async function decide(choice: "greenlight" | "send_back", comment?: string) {
   const shots = [...shotQueue.items.value];
-  if ((await store.decide("greenlight", undefined, shots)) === true && shots.length) shotQueue.clear();
+  moved.value = false;
+  const done = await store.decide(choice, comment, shots);
+  if (done === true) {
+    toast.dismiss(DECIDE_TOAST);
+    if (shots.length) shotQueue.clear();
+  } else if (done === "head_moved") moved.value = true;
+  else if (store.decideError && !sendingBack.value) {
+    toast.error(choice === "greenlight" ? "Couldn't approve the task" : "Couldn't send the task back", {
+      id: DECIDE_TOAST,
+      description: store.decideError,
+    });
+  }
+  return done;
 }
+/** Queued screenshot comments ride along with a greenlight or send-back, then leave the queue. */
+const greenlight = () => decide("greenlight");
 async function sendBack(comment: string) {
-  const shots = [...shotQueue.items.value];
-  const done = await store.decide("send_back", comment, shots);
-  if (done === true && shots.length) shotQueue.clear();
+  const done = await decide("send_back", comment);
   // A moved change closes the dialog (and drops the comment) so the reviewer sees the reloaded
   // change before choosing again; other failures stay in the dialog with the comment.
   if (done || store.gone) sendingBack.value = false;
@@ -374,7 +396,7 @@ function reveal(path: string) {
     </div>
 
     <UAlert
-      v-if="store.decideError && !store.gone && !sendingBack"
+      v-if="moved && store.decideError && !store.gone && !sendingBack"
       color="warning"
       variant="subtle"
       icon="i-hugeicons-alert-circle"
