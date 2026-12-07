@@ -13,7 +13,7 @@ const SOURCE = readFileSync(new URL("../src/bridge.js", import.meta.url), "utf8"
 const APP = "http://127.0.0.1:7800";
 
 /** Just enough DOM for the bridge: elements with a tree, a box, attributes and listeners. */
-function fakePage({ scrollX = 0, scrollY = 0, pathname = "/pricing", capture = false } = {}) {
+function fakePage({ scrollX = 0, scrollY = 0, pathname = "/pricing", capture = false, selectors = {} } = {}) {
   const byId = {};
   const posted = [];
   const winListeners = {};
@@ -83,7 +83,13 @@ function fakePage({ scrollX = 0, scrollY = 0, pathname = "/pricing", capture = f
     referrer: "",
     createElement: (tag) => make(tag, { id: "" }),
     getElementById: (id) => byId[id] ?? null,
-    querySelector: () => null,
+    // `selectors` maps a CSS selector to the element it finds; one that is not a key finds nothing,
+    // and a function value stands for a selector the page rejects (it throws).
+    querySelector: (s) => {
+      const found = selectors[s];
+      if (typeof found === "function") return found();
+      return found ?? null;
+    },
     addEventListener: (type, fn) => (docListeners[type] ||= []).push(fn),
     removeEventListener: (type, fn) => {
       docListeners[type] = (docListeners[type] || []).filter((f) => f !== fn);
@@ -140,7 +146,7 @@ function fakePage({ scrollX = 0, scrollY = 0, pathname = "/pricing", capture = f
     await new Promise((r) => setTimeout(r, 0));
     return e;
   };
-  return { make, html, body, document, posted, send, dispatch, layer: () => byId["__orso-pins"] ?? null };
+  return { make, html, body, document, posted, send, dispatch, selectors, layer: () => byId["__orso-pins"] ?? null };
 }
 
 const messages = (page, op) => page.posted.filter((m) => m.op === op);
@@ -467,4 +473,135 @@ test("F2.1: a click the app took over the page (the frame was idle) opens the pi
     { id: "c-2", cx: 400, cy: 100 },
     { id: "c-1", cx: 100, cy: 100 },
   ]);
+});
+
+// --- Slice 4: pins follow the element after edits (F3.1, F3.2) ---------------------------------
+
+/** A comment pin as the app sends it: where it was left (x, y), and the element it was left on. */
+const anchored = (extra = {}) => ({
+  id: "c-1",
+  n: 1,
+  path: "/pricing",
+  x: 40,
+  y: 60,
+  kind: "comment",
+  title: "make this bigger",
+  selector: "body > h1",
+  fx: 0.25,
+  fy: 0.5,
+  ...extra,
+});
+
+/** A page whose `selector` finds one element, a box in viewport px, scrolled by (`scrollX`, `scrollY`). */
+function pageWith(selector, rect, scroll = {}) {
+  const page = fakePage(scroll);
+  page.selectors[selector] = page.make("h1", { parent: page.body, rect });
+  return page;
+}
+
+test("F3.1: when the page reloads and the selector finds an element, the pin sits on that element's new position", async () => {
+  // Left on the heading at the top of the page (box 100,60, 200 x 40), 25% across and 50% down.
+  const first = pageWith("body > h1", { left: 100, top: 60, width: 200, height: 40 });
+  await first.send({ op: "pins", pins: [anchored()] });
+  assert.match(first.layer().children[0].attrs.style, /left:150px;top:80px/, "on the heading where it was left");
+
+  // An edit moved the heading down and made it bigger; after the reload the same pin is on it.
+  // The stored point (40, 60) is old and must not be used.
+  const reloaded = pageWith("body > h1", { left: 80, top: 400, width: 400, height: 100 }, { scrollY: 300 });
+  await reloaded.send({ op: "pins", pins: [anchored()] });
+  const box = reloaded.layer().children[0];
+  // Page point = box (viewport) + scroll: x = 80 + 0.25 * 400, y = 400 + 300 + 0.5 * 100.
+  assert.match(box.attrs.style, /left:180px;top:750px/, "at the stored fraction of the element's new box");
+  assert.equal(box.children[0].attrs["data-detached"], undefined, "found, so not detached");
+});
+
+test("F3.1: the page scroll is part of the element's position, so the pin scrolls with the page", async () => {
+  const page = pageWith("body > h1", { left: 10, top: -900, width: 100, height: 50 }, { scrollX: 20, scrollY: 1000 });
+  await page.send({ op: "pins", pins: [anchored({ fx: 1, fy: 0 })] });
+  assert.match(page.layer().children[0].attrs.style, /left:130px;top:100px/);
+});
+
+test("F3.2: when the selector finds nothing, the pin stays at its last point, Detached, with 'Element not found'", async () => {
+  const page = fakePage();
+  await page.send({ op: "pins", pins: [anchored({ x: 40, y: 60 })] });
+
+  assert.equal(page.layer().children.length, 1, "not removed");
+  const [box] = page.layer().children;
+  assert.match(box.attrs.style, /left:40px;top:60px/, "at the point it was left");
+  const dot = box.children[0];
+  assert.equal(dot.attrs.title, "Element not found");
+  assert.equal(dot.attrs["data-detached"], "true");
+  assert.match(dot.attrs["aria-label"], /Element not found/);
+
+  // A different style from the same pin when its element is found.
+  const found = pageWith("body > h1", { left: 0, top: 0, width: 10, height: 10 });
+  await found.send({ op: "pins", pins: [anchored()] });
+  assert.notEqual(dot.attrs.style, found.layer().children[0].children[0].attrs.style, "Detached looks different from Open");
+
+  // Click still opens its chat.
+  dot.listeners.click({ preventDefault: noop, stopPropagation: noop });
+  assert.deepEqual(
+    messages(page, "pin").map((m) => m.id),
+    ["c-1"],
+  );
+});
+
+test("F3.2: the same pin on another task whose page lacks the element is Detached at its stored point, and found where the element exists", async () => {
+  // Pins belong to the project, so the same pin list reaches every task's page. Task A has the heading, task B does not.
+  const pins = [anchored({ x: 40, y: 60 })];
+  const taskA = pageWith("body > h1", { left: 200, top: 300, width: 100, height: 20 });
+  await taskA.send({ op: "pins", pins });
+  assert.match(taskA.layer().children[0].attrs.style, /left:225px;top:310px/);
+  assert.equal(taskA.layer().children[0].children[0].attrs["data-detached"], undefined);
+
+  const taskB = fakePage();
+  await taskB.send({ op: "pins", pins });
+  assert.equal(taskB.layer().children.length, 1, "not removed");
+  assert.match(taskB.layer().children[0].attrs.style, /left:40px;top:60px/);
+  assert.equal(taskB.layer().children[0].children[0].attrs["data-detached"], "true");
+});
+
+test("F3.2: a selector the page rejects counts as not found; the pin is still drawn", async () => {
+  const page = fakePage();
+  page.selectors["body > h1"] = () => {
+    throw new SyntaxError("not a selector");
+  };
+  await page.send({ op: "pins", pins: [anchored()] });
+  const dot = page.layer().children[0].children[0];
+  assert.equal(dot.attrs["data-detached"], "true");
+  assert.match(page.layer().children[0].attrs.style, /left:40px;top:60px/);
+});
+
+test("F3.2: a pin that is found next to one that is not: each goes where its own selector says", async () => {
+  const page = pageWith("body > h2", { left: 0, top: 500, width: 100, height: 100 });
+  await page.send({
+    op: "pins",
+    pins: [anchored({ id: "c-1", n: 1, selector: "body > gone" }), anchored({ id: "c-2", n: 2, selector: "body > h2", fx: 0.5, fy: 0.5 })],
+  });
+  const [lost, found] = page.layer().children;
+  assert.equal(lost.children[0].attrs["data-detached"], "true");
+  assert.match(found.attrs.style, /left:50px;top:550px/);
+  assert.equal(found.children[0].attrs["data-detached"], undefined);
+});
+
+test("a review (area) pin is never anchored or detached, even when it carries a selector", async () => {
+  const page = fakePage();
+  await page.send({
+    op: "pins",
+    pins: [{ id: "r1-1", n: 1, path: "/pricing", x: 10, y: 1800, w: 300, h: 120, title: "Hero is cut off", selector: "body > gone" }],
+  });
+  const [area] = page.layer().children;
+  assert.match(area.attrs.style, /left:10px;top:1800px;width:300px;height:120px/);
+  assert.equal(area.children[0].attrs["data-detached"], undefined);
+  assert.equal(area.children[0].attrs.title, "Hero is cut off");
+  area.children[0].listeners.click({ preventDefault: noop, stopPropagation: noop });
+  assert.deepEqual(messages(page, "pin").map((m) => m.id), ["r1-1"]);
+});
+
+test("a comment pin without a selector (an older app) stays at its stored point and is not Detached", async () => {
+  const page = fakePage();
+  await page.send({ op: "pins", pins: [{ id: "c-9", n: 9, path: "/pricing", x: 70, y: 80, kind: "comment", title: "old" }] });
+  const [box] = page.layer().children;
+  assert.match(box.attrs.style, /left:70px;top:80px/);
+  assert.equal(box.children[0].attrs["data-detached"], undefined);
 });

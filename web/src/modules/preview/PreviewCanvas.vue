@@ -7,7 +7,7 @@ import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import type { Device } from "@/components/ui/browser-frame";
 import CommentComposer from "./CommentComposer.vue";
 import PinMenu from "./PinMenu.vue";
-import { pinsForFrame, type PinMenuView } from "./pinState";
+import { bridgePin, pinsForFrame, type PinMenuView } from "./pinState";
 import type { CommentSpot, Composer } from "./comments";
 import type { KeyInput } from "./commentKeys";
 import { BRIDGE_TYPE, isBridgeMessage } from "./frameBridge";
@@ -189,16 +189,7 @@ function activate(device: Device, e: MouseEvent) {
 
 /** The pins left on `device`'s frame and the page it is showing, as the bridge draws them. */
 function sendPins(device: Device) {
-  const pins = pinsForFrame(props.pins ?? [], device, framePaths[device]).map((p) => ({
-    id: String(p.number),
-    n: p.number,
-    path: p.path,
-    x: p.x,
-    y: p.y,
-    kind: "comment",
-    title: p.note,
-    selected: props.menu?.number === p.number,
-  }));
+  const pins = pinsForFrame(props.pins ?? [], device, framePaths[device]).map((p) => bridgePin(p, props.menu?.number === p.number));
   sentScale = view.scale;
   toFrame(iframes[device], "pins", { pins, scale: view.scale });
 }
