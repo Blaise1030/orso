@@ -114,7 +114,7 @@ function openSendBack() {
   sendingBack.value = true;
 }
 /**
- * Run a decision. A failure is a toast, unless the change moved (the page says so) or the send-back
+ * Run a decision; queued screenshot comments ride along, then leave the queue. A failure is a toast, unless the change moved (the page says so) or the send-back
  * dialog is open (the dialog shows it next to the comment). Read at failure time: the reviewer can
  * close the dialog while a send-back runs.
  */
@@ -134,7 +134,6 @@ async function decide(choice: "greenlight" | "send_back", comment?: string) {
   }
   return done;
 }
-/** Queued screenshot comments ride along with a greenlight or send-back, then leave the queue. */
 const greenlight = () => decide("greenlight");
 async function sendBack(comment: string) {
   const done = await decide("send_back", comment);

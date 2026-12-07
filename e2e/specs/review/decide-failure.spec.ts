@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+
 import type { Page } from "@playwright/test";
 
 import { pushPullHead } from "../../fixtures/daemon";
@@ -24,6 +26,24 @@ async function openChange(page: Page, orso: orsoEnv): Promise<ReviewPrSeed> {
   await page.goto(`${origin}/p/${projectId}/review/${PR}`);
   await expect(page.getByTestId("review-title")).toHaveText("Fix the hero copy", { timeout: 60_000 });
   return seed;
+}
+
+/** The author pushes again: a new commit on top of the head, written straight to the PR's ref in the bare remote. */
+function movePullHead(orso: orsoEnv, head: string): string {
+  const git = (args: string[]) =>
+    execFileSync("git", ["-C", orso.bareRemote, ...args], {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        GIT_AUTHOR_NAME: "Bob",
+        GIT_AUTHOR_EMAIL: "bob@example.com",
+        GIT_COMMITTER_NAME: "Bob",
+        GIT_COMMITTER_EMAIL: "bob@example.com",
+      },
+    }).trim();
+  const next = git(["commit-tree", `${head}^{tree}`, "-p", head, "-m", "A second push"]);
+  git(["update-ref", `refs/pull/${PR}/head`, next]);
+  return next;
 }
 
 // Toasts render in Nuxt UI's (reka-ui) toaster, a region labelled "Notifications (F8)".
@@ -60,7 +80,7 @@ test("an approve on a task that moved on since it was opened says so on the page
   const seed = await openChange(page, orso);
 
   // Bob pushes again after the reviewer opened the task.
-  seed.headSha = pushPullHead(orso, PR, "serve.mjs", "// A second push\n");
+  seed.headSha = movePullHead(orso, seed.headSha);
 
   await page.getByRole("button", { name: "Approve" }).click();
   await expect(page.getByTestId("review-decide-error")).toContainText("This task was updated since you opened it");
