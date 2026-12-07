@@ -46,7 +46,7 @@ media:
 - `categories` limits types (`image`, `document`, `video`, `audio`, `compressed`, `code`, `font`, `spreadsheet`). `extensions` (for example `[pdf, png]`) overrides them. With neither set, only images are accepted.
 - `rename`: `false` keeps the original name (the default), `safe` (or `true`) makes it URL-safe, `random` gives a unique name.
 
-A file or image field picks a library with `options.media`, or hides browse/upload with `false`:
+A file field picks a library with `options.media`, or hides browse/upload with `false`:
 
 ```yaml
 - name: brochure
@@ -59,7 +59,7 @@ A file or image field picks a library with `options.media`, or hides browse/uplo
     media: false
 ```
 
-Fields without `options.media` use the first library.
+Fields without `options.media` use the first library. Image fields always upload to the first library; on an image field, `options.media: false` only hides **Choose existing**.
 
 ## What happens when you upload
 

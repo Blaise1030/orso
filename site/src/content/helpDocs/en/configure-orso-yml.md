@@ -51,3 +51,5 @@ Older projects kept these settings in `orso.json`. orso still reads it when ther
 - You use pnpm, yarn or bun.
 - Your Astro site is in a subfolder, as in a monorepo.
 - You want different labels on orso's pull requests, so reviewers can filter them.
+
+For every key, its default and more examples, see the [orso.yml reference](/help/orso-yml-overview/).

@@ -249,3 +249,5 @@ You do not have to write this YAML by hand. Open **Settings** for the project an
 **Keep unknown keys** (`contentMerge`, on by default) leaves keys that are not in the schema in the file when you save. Turn it off to rewrite each entry from the schema only.
 
 If you do edit `orso.yml` by hand, keep the `# yaml-language-server` comment on the first line. orso writes it when it sets up a repo and puts the schema at `schemas/orso.schema.json`, so editors such as VS Code complete field names and flag bad values (an unknown `kind`, a group with a path, a field with both `type` and `component`) while you type. orso still checks the rules a schema cannot express, such as duplicate names and component circles, and reports them when the file is saved.
+
+For every key, its default and more examples, see the [orso.yml reference](/help/orso-yml-overview/).
