@@ -13,8 +13,9 @@ vi.mock("@/core/daemon", () => ({ useDaemon: () => hDaemon.daemon }));
 import PreviewPanel from "./PreviewPanel.vue";
 import { usePreviewStore } from "./store";
 import { useChangesStore } from "@/modules/changes";
-import { useAgentOutboxStore } from "@/modules/chat";
+import { useAgentOutboxStore, useChatStore } from "@/modules/chat";
 import { useCommentsStore } from "./comments";
+import { usePinMenuStore } from "./pinMenu";
 import PreviewCanvas from "./PreviewCanvas.vue";
 import { useChatPanelLayout } from "@/lib/chatPanelLayout";
 
@@ -582,6 +583,102 @@ describe("PreviewPanel", () => {
       comments.setText("bigger");
       document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
       expect(comments.composer?.text).toBe("bigger");
+      w.unmount();
+    });
+  });
+
+  describe("canvas pins", () => {
+    const stored = (number: number, over: Record<string, unknown> = {}) => ({
+      number, path: "/pricing", device: "desktop", selector: "h1", fx: 0, fy: 0, x: 10, y: 20, sessionId: `chat-${number}`, note: `note ${number}`, createdAt: 1, resolved: false, ...over,
+    });
+    const summary = (id: string) => ({ id, provider: "claude", kind: "chat", updatedAt: 1, live: false, running: false });
+
+    /** A canvas on a project whose daemon has these pins and these chats. */
+    async function pinPanel(pins: unknown[], chats: string[]) {
+      const requests: string[] = [];
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string, init?: RequestInit) => {
+          requests.push(`${init?.method} ${new URL(url).pathname}`);
+          return new Response(JSON.stringify(init?.method === "DELETE" ? { deleted: 1 } : { pins }), { status: 200 });
+        }),
+      );
+      const w = await mountPanel("ready", { listChats: async () => ({ chats: chats.map(summary), running: null }) }, { attach: false });
+      usePreviewStore().setCanvas(true);
+      await flushPromises();
+      return { w, requests, canvas: () => w.findComponent(PreviewCanvas), menu: usePinMenuStore(), chat: useChatStore() };
+    }
+
+    it("F2.2: the project's saved pins are fetched when the panel opens and handed to the canvas", async () => {
+      const { w, requests, canvas } = await pinPanel([stored(1), stored(2)], ["chat-1", "chat-2"]);
+      expect(requests).toContain("GET /api/projects/site-1/pins");
+      expect((canvas().props("pins") as { number: number }[]).map((p) => p.number)).toEqual([1, 2]);
+      w.unmount();
+    });
+
+    it("F2.1: clicking a pin opens its chat, selects it and shows its menu in the canvas", async () => {
+      const { w, canvas, chat } = await pinPanel([stored(1), stored(2)], ["chat-1", "chat-2"]);
+
+      canvas().vm.$emit("pin", "desktop", 2, { cx: 30, cy: 40 });
+      await flushPromises();
+
+      expect(chat.activeChatId("site-1")).toBe("chat-2");
+      expect(canvas().props("menu")).toMatchObject({ number: 2, device: "desktop", cx: 30, cy: 40, note: "note 2", orphaned: false });
+      w.unmount();
+    });
+
+    it("F2.3: a pin whose chat is gone shows the orphan state and leaves the chat panel alone", async () => {
+      const { w, canvas, chat } = await pinPanel([stored(1)], ["chat-9"]);
+      chat.setActive("site-1", "chat-9");
+
+      canvas().vm.$emit("pin", "desktop", 1, { cx: 30, cy: 40 });
+      await flushPromises();
+
+      expect(canvas().props("menu")).toMatchObject({ orphaned: true, note: "note 1" });
+      expect(chat.activeChatId("site-1")).toBe("chat-9");
+      w.unmount();
+    });
+
+    it("F4.4: Delete pin removes the pin and closes the menu", async () => {
+      const { w, canvas, requests } = await pinPanel([stored(1), stored(2)], ["chat-1", "chat-2"]);
+      canvas().vm.$emit("pin", "desktop", 1, { cx: 30, cy: 40 });
+      await flushPromises();
+
+      canvas().vm.$emit("deletePin");
+      await flushPromises();
+
+      expect(requests).toContain("DELETE /api/projects/site-1/pins/1");
+      expect((canvas().props("pins") as { number: number }[]).map((p) => p.number)).toEqual([2]);
+      expect(canvas().props("menu")).toBeNull();
+      w.unmount();
+    });
+
+    it("the menu closes on Esc, on a press outside it, and when the canvas is left; a press inside it keeps it", async () => {
+      const { w, canvas, menu } = await pinPanel([stored(1)], ["chat-1"]);
+      const open = async () => {
+        canvas().vm.$emit("pin", "desktop", 1, { cx: 30, cy: 40 });
+        await flushPromises();
+      };
+
+      await open();
+      w.get("[data-testid='pin-menu']").element.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      expect(menu.selected).not.toBeNull();
+
+      document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      expect(menu.selected).toBeNull();
+
+      await open();
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      expect(menu.selected).toBeNull();
+
+      await open();
+      canvas().vm.$emit("key", { key: "Escape", editable: false, ctrlKey: false, metaKey: false, altKey: false });
+      expect(menu.selected).toBeNull();
+
+      await open();
+      usePreviewStore().setDevice("desktop");
+      await flushPromises();
+      expect(menu.selected).toBeNull();
       w.unmount();
     });
   });

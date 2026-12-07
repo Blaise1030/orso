@@ -7,7 +7,7 @@ Owns the site preview on the daemon side:
 - `snapshot_build.rs`: build one revision in a throwaway worktree to a static snapshot (conflict previews use it).
 - `watch.rs`: the per-project file watcher that publishes `fs.change` events.
 - `pins.rs`: canvas comment pins, `{state_dir}/{project}/pins.json` (per-file lock, temp file and rename, a corrupt file moved to `pins.json.bad`, numbers never reused).
-- `http.rs`: the dev server routes and the pin routes (`GET`/`POST /api/projects/{id}/pins`). `src/http/mod.rs` wires them as `http::devserver`.
+- `http.rs`: the dev server routes and the pin routes (`GET`/`POST /api/projects/{id}/pins`, `DELETE /api/projects/{id}/pins/{pin}`). `src/http/mod.rs` wires them as `http::devserver`.
 
 `lib.rs` re-exports `devserver`, `snapshot_build` and `watch` at the crate root (`orso::devserver`, ...) for the tests. New code uses `crate::preview::<file>`. The web side is `web/src/modules/preview/`, the integration tests are in `tests/preview/` and the e2e spec in `e2e/specs/preview/`. The app-wide `e2e/specs/smoke.spec.ts` stays shared.
 

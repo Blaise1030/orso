@@ -1,0 +1,37 @@
+import type { Device } from "@/components/ui/browser-frame";
+import type { CanvasPin } from "./pinClient";
+
+const samePage = (a: string, b: string) => (a.replace(/\/+$/, "") || "/") === (b.replace(/\/+$/, "") || "/");
+
+/**
+ * The pins to send one frame: those left on that device and that page path, still open. The
+ * bridge draws at most 200, so a frame is never sent pins of another page or resolved ones that
+ * could push open pins out. `path` is the page the frame reported; before it has, the device's
+ * pins are all sent and the bridge keeps to the page it is on.
+ */
+export function pinsForFrame(pins: readonly CanvasPin[], device: Device, path: string | undefined): CanvasPin[] {
+  return pins.filter((p) => p.device === device && !p.resolved && (path === undefined || samePage(p.path, path)));
+}
+
+/**
+ * Whether a pin's chat session is still in the project's chat history. The daemon keeps the 50
+ * newest sessions, so an old pin's chat can drop out of it. While the history hasn't loaded
+ * nothing is known, so the session counts as there.
+ */
+export function sessionAvailable(pin: Pick<CanvasPin, "sessionId">, sessions: readonly { id: string }[] | undefined): boolean {
+  return !sessions || sessions.some((s) => s.id === pin.sessionId);
+}
+
+/** What the pin menu needs to draw. */
+export interface PinMenuView {
+  number: number;
+  device: Device;
+  /** The pin's marker, in its frame's px. */
+  cx: number;
+  cy: number;
+  note: string;
+  /** The pin's chat has dropped out of history. */
+  orphaned: boolean;
+  error: string | null;
+  deleting: boolean;
+}

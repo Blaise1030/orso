@@ -85,3 +85,21 @@ describe("isBridgeMessage: comments", () => {
     expect(isBridgeMessage(key("c", "yes"))).toBe(false);
   });
 });
+
+describe("isBridgeMessage: pin clicks", () => {
+  const pin = (extra: Record<string, unknown>) => ({ type: "orso:preview", op: "pin", ...extra });
+
+  it("accepts a pin click with its id and, for a comment pin, where its marker is", () => {
+    expect(isBridgeMessage(pin({ id: "3" }))).toBe(true);
+    expect(isBridgeMessage(pin({ id: "3", cx: 640, cy: 90 }))).toBe(true);
+  });
+
+  it("refuses a click with no id, or a position that is not a sane number", () => {
+    expect(isBridgeMessage(pin({}))).toBe(false);
+    expect(isBridgeMessage(pin({ id: 3 }))).toBe(false);
+    expect(isBridgeMessage(pin({ id: "3", cx: "640", cy: 90 }))).toBe(false);
+    expect(isBridgeMessage(pin({ id: "3", cx: 640 }))).toBe(false);
+    expect(isBridgeMessage(pin({ id: "3", cx: Infinity, cy: 1 }))).toBe(false);
+    expect(isBridgeMessage(pin({ id: "3", cx: 1e12, cy: 1 }))).toBe(false);
+  });
+});

@@ -1,6 +1,6 @@
 # web module: preview
 
-Site preview frame: fit, element picker, canvas comments (`comments.ts`, pins client in `pinClient.ts`), conflict highlight, checks.
+Site preview frame: fit, element picker, canvas comments (`comments.ts`, pins client in `pinClient.ts`, clicking a pin in `pinMenu.ts`), conflict highlight, checks.
 State lives in the colocated `store.ts` (Pinia) where present; components render store state and dispatch actions — no direct daemon calls (use `@/infrastructure`). Colocated `*.test.ts` files are the contract.
 
 ## Autonomous workflow

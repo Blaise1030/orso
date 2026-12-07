@@ -301,6 +301,9 @@ describe("PreviewCanvas", () => {
                 onSubmit: record("submit"),
                 onDismiss: record("dismiss"),
                 onDiscard: record("discard"),
+                onPin: record("pin"),
+                onDeletePin: record("deletePin"),
+                onClosePin: record("closePin"),
               }),
           }),
       });
@@ -480,6 +483,173 @@ describe("PreviewCanvas", () => {
       await w.setProps({ extra: { composer: { ...composer, text: "hi" }, commenting: true } });
       expect(w.get("[data-testid='comment-submit']").attributes("disabled")).toBeUndefined();
       w.unmount();
+    });
+
+    describe("pins on frames", () => {
+      const savedPin = (number: number, over: Record<string, unknown> = {}) => ({
+        number, path: "/pricing", device: "desktop", selector: "h1", fx: 0, fy: 0, x: 10, y: 20, sessionId: `c${number}`, note: `note ${number}`, createdAt: 1, resolved: false, ...over,
+      });
+      const lastPins = (posted: Record<string, Record<string, unknown>[]>, d: string) =>
+        (posted[d]!.filter((m) => m.op === "pins").at(-1) as { pins: { n: number; selected?: boolean }[] }).pins;
+
+      it("F2.1: a click on a pin in a frame says which pin, on which frame, and where its marker is", async () => {
+        const { w, emitted, send } = await commentBoard({ pins: [savedPin(1), savedPin(2, { device: "tablet" })] });
+
+        send("tablet", { op: "pin", id: "2", cx: 120, cy: 340 });
+
+        expect(emitted.pin).toEqual([["tablet", 2, { cx: 120, cy: 340 }]]);
+        w.unmount();
+      });
+
+      it("F2.1: a click on an idle frame also tells its page where it landed, so a pin under it opens on the first click", async () => {
+        const { w, posted, ops } = await commentBoard({ pins: [savedPin(1)] });
+        const cover = w.get("[data-testid='board-activate-desktop']").element;
+        const click = new MouseEvent("click", { bubbles: true, detail: 1 });
+        Object.defineProperty(click, "offsetX", { value: 120 });
+        Object.defineProperty(click, "offsetY", { value: 340 });
+
+        cover.dispatchEvent(click);
+        await flushPromises();
+
+        expect(posted.desktop!.filter((m) => m.op === "pin:at")).toEqual([{ type: "orso:preview", op: "pin:at", x: 120, y: 340, origin: ORIGIN }]);
+        expect(ops("tablet")).not.toContain("pin:at");
+        expect(w.get("[data-testid='board-frame-desktop']").attributes("data-active")).toBeDefined();
+        expect(w.find("[data-testid='board-activate-desktop']").exists()).toBe(false);
+        w.unmount();
+      });
+
+      it("a keyboard activation of an idle frame doesn't look like a click on whatever is at its top-left corner", async () => {
+        const { w, posted } = await commentBoard({ pins: [savedPin(1)] });
+        const press = new MouseEvent("click", { bubbles: true, detail: 0 });
+        Object.defineProperty(press, "offsetX", { value: 0 });
+        Object.defineProperty(press, "offsetY", { value: 0 });
+
+        w.get("[data-testid='board-activate-desktop']").element.dispatchEvent(press);
+        await flushPromises();
+
+        expect(posted.desktop!.some((m) => m.op === "pin:at")).toBe(false);
+        expect(w.get("[data-testid='board-frame-desktop']").attributes("data-active")).toBeDefined();
+        w.unmount();
+      });
+
+      it("F2.1: ignores a pin click from another origin, for a pin it doesn't have, or with no position", async () => {
+        const { w, emitted, send } = await commentBoard({ pins: [savedPin(1)] });
+        send("desktop", { op: "pin", id: "1", cx: 1, cy: 1 }, "http://evil.test");
+        send("desktop", { op: "pin", id: "9", cx: 1, cy: 1 });
+        send("desktop", { op: "pin", id: "1" });
+        expect(emitted.pin).toBeUndefined();
+        w.unmount();
+      });
+
+      it("F2.1: the pin whose menu is open is sent to its frame as selected, and no other is", async () => {
+        const { w, posted } = await commentBoard({ pins: [savedPin(1), savedPin(2)] });
+        await w.get("[data-testid='board-iframe-desktop']").trigger("load");
+        expect(lastPins(posted, "desktop").map((p) => !!p.selected)).toEqual([false, false]);
+
+        await w.setProps({ extra: { pins: [savedPin(1), savedPin(2)], menu: { number: 2, device: "desktop", cx: 5, cy: 5, note: "n", orphaned: false, error: null, deleting: false } } });
+
+        expect(lastPins(posted, "desktop").map((p) => [p.n, !!p.selected])).toEqual([[1, false], [2, true]]);
+        w.unmount();
+      });
+
+      it("a path message with a URL that doesn't parse is ignored and keeps the frame on its page", async () => {
+        const { w, posted, send } = await commentBoard({ pins: [savedPin(1)] });
+        send("desktop", { op: "path", url: "http://localhost:56066/pricing" });
+        const before = posted.desktop!.length;
+
+        expect(() => send("desktop", { op: "path", url: "http://" })).not.toThrow();
+        expect(posted.desktop!.length).toBe(before);
+        expect(lastPins(posted, "desktop").map((p) => p.n)).toEqual([1]);
+        w.unmount();
+      });
+
+      it("F3.3: a frame is sent only the pins of the page it is showing; navigating away hides them and back shows them", async () => {
+        const pins = [savedPin(1), savedPin(2, { path: "/about" }), savedPin(3, { device: "tablet" })];
+        const { w, posted, send } = await commentBoard({ pins });
+
+        send("tablet", { op: "path", url: "http://localhost:56066/pricing" });
+        send("desktop", { op: "path", url: "http://localhost:56066/pricing" });
+        expect(lastPins(posted, "desktop").map((p) => p.n)).toEqual([1]);
+
+        send("desktop", { op: "path", url: "http://localhost:56066/about?x=1" });
+        expect(lastPins(posted, "desktop").map((p) => p.n)).toEqual([2]);
+
+        send("desktop", { op: "path", url: "http://localhost:56066/contact" });
+        expect(lastPins(posted, "desktop")).toEqual([]);
+
+        send("desktop", { op: "path", url: "http://localhost:56066/pricing" });
+        expect(lastPins(posted, "desktop").map((p) => p.n)).toEqual([1]);
+        // The tablet frame keeps its own page and pins.
+        expect(lastPins(posted, "tablet").map((p) => p.n)).toEqual([3]);
+        w.unmount();
+      });
+
+      it("closes the pin menu when its frame goes to another page, but not when it just reports the page it is on", async () => {
+        const open = { number: 1, device: "desktop", cx: 5, cy: 5, note: "n", orphaned: false, error: null, deleting: false };
+        const { w, emitted, send } = await commentBoard({ pins: [savedPin(1)], menu: open });
+
+        send("desktop", { op: "path", url: "http://localhost:56066/pricing" });
+        send("desktop", { op: "path", url: "http://localhost:56066/pricing" });
+        send("tablet", { op: "path", url: "http://localhost:56066/about" });
+        expect(emitted.closePin).toBeUndefined();
+
+        send("desktop", { op: "path", url: "http://localhost:56066/about" });
+        expect(emitted.closePin).toHaveLength(1);
+        w.unmount();
+      });
+
+      it("F3.3: a path reported by another origin changes nothing", async () => {
+        const { w, posted, send } = await commentBoard({ pins: [savedPin(1)] });
+        send("desktop", { op: "path", url: "http://localhost:56066/pricing" });
+        send("desktop", { op: "path", url: "http://evil.test/about" }, "http://evil.test");
+        expect(lastPins(posted, "desktop").map((p) => p.n)).toEqual([1]);
+        w.unmount();
+      });
+
+      const menu = (over: Record<string, unknown> = {}) => ({ number: 1, device: "tablet", cx: 100, cy: 60, note: "make this bigger", orphaned: false, error: null, deleting: false, ...over });
+
+      it("F4.4: the menu is drawn inside the pin's own frame with Delete pin, which asks to delete; Esc asks to close", async () => {
+        const { w, emitted } = await commentBoard({ pins: [savedPin(1, { device: "tablet" })], menu: menu() });
+
+        expect(w.find("[data-testid='board-frame-desktop'] [data-testid='pin-menu']").exists()).toBe(false);
+        const box = w.get("[data-testid='board-frame-tablet'] [data-testid='pin-menu']");
+        expect(box.text()).toContain("Delete pin");
+        expect(box.text()).not.toContain("This chat is no longer available");
+        await w.get("[data-testid='pin-delete']").trigger("click");
+        expect(emitted.deletePin).toHaveLength(1);
+        await box.trigger("keydown", { key: "Escape" });
+        expect(emitted.closePin).toHaveLength(1);
+        w.unmount();
+      });
+
+      it("F2.3: for a pin whose chat is gone the menu says so, shows the original note and still offers Delete pin", async () => {
+        const { w } = await commentBoard({ pins: [savedPin(1, { device: "tablet" })], menu: menu({ orphaned: true }) });
+        const box = w.get("[data-testid='pin-menu']");
+        expect(box.text()).toContain("This chat is no longer available");
+        expect(box.get("[data-testid='pin-note']").text()).toBe("make this bigger");
+        expect(box.text()).toContain("Delete pin");
+        w.unmount();
+      });
+
+      it("shows why a delete failed and doesn't let it be pressed twice", async () => {
+        const { w } = await commentBoard({ pins: [savedPin(1, { device: "tablet" })], menu: menu({ error: "deleting the pin failed: disk full", deleting: true }) });
+        expect(w.get("[data-testid='pin-error']").text()).toBe("deleting the pin failed: disk full");
+        expect(w.get("[data-testid='pin-delete']").attributes("disabled")).toBeDefined();
+        w.unmount();
+      });
+
+      it("keeps the menu inside the frame when its pin is at the frame's right and bottom edge", async () => {
+        const { w } = await commentBoard({ pins: [savedPin(1, { device: "mobile" })], menu: menu({ device: "mobile", cx: 385, cy: 840 }) });
+        const style = w.get("[data-testid='board-frame-mobile'] [data-testid='pin-menu']").attributes("style") ?? "";
+        const left = Number(/left: (-?[\d.]+)px/.exec(style)?.[1]);
+        const top = Number(/top: (-?[\d.]+)px/.exec(style)?.[1]);
+        const scale = Number(/scale\(([\d.]+)\)/.exec(style)?.[1]);
+        expect(left).toBeGreaterThanOrEqual(0);
+        expect(left + 224 * scale).toBeLessThanOrEqual(390 + 0.001);
+        expect(top).toBeGreaterThanOrEqual(0);
+        expect(top + 80 * scale).toBeLessThanOrEqual(844 + 0.001);
+        w.unmount();
+      });
     });
   });
 });

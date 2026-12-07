@@ -30,6 +30,11 @@ export type BridgeMessage =
   | { type: typeof BRIDGE_TYPE; op: "pick"; element: PickedElement; point?: PickPoint; path?: string }
   /** A shortcut key pressed inside the page, and whether focus was in a field there. */
   | { type: typeof BRIDGE_TYPE; op: "key"; key: BridgeKey; editable: boolean }
+  /**
+   * A pin in the page was clicked. A canvas comment pin also says where its marker is in the
+   * frame (`cx`, `cy`, the frame's viewport px); a review pin sends only its id.
+   */
+  | { type: typeof BRIDGE_TYPE; op: "pin"; id: string; cx?: number; cy?: number }
   | { type: typeof BRIDGE_TYPE; op: "cancel" }
   | { type: typeof BRIDGE_TYPE; op: "path"; url: string }
   | { type: typeof BRIDGE_TYPE; op: "fix"; text: string }
@@ -55,6 +60,11 @@ export function isBridgeMessage(data: unknown): data is BridgeMessage {
   if (message.op === "ready") return typeof message.version === "number";
   if (message.op === "key") {
     return (message.key === "c" || message.key === "v" || message.key === "Escape") && typeof message.editable === "boolean";
+  }
+  if (message.op === "pin") {
+    const sane = (n: unknown) => typeof n === "number" && Number.isFinite(n) && Math.abs(n) <= 1e7;
+    const positioned = message.cx !== undefined || message.cy !== undefined;
+    return isString(message.id) && (!positioned || (sane(message.cx) && sane(message.cy)));
   }
   if (message.op === "size") {
     return typeof message.height === "number" && Number.isFinite(message.height) && message.height > 0;

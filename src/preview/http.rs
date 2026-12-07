@@ -4,7 +4,8 @@
 //! `GET /api/projects/{id}/preview` — where to frame the project's preview:
 //! `{ port, token }` of its own origin (see [`crate::preview`]).
 //!
-//! `GET`/`POST /api/projects/{id}/pins` — the canvas comment pins (see [`crate::preview::pins`]).
+//! `GET`/`POST /api/projects/{id}/pins`, `DELETE /api/projects/{id}/pins/{pin}` — the canvas comment
+//! pins (see [`crate::preview::pins`]).
 
 use std::path::PathBuf;
 
@@ -74,6 +75,24 @@ pub async fn create_pin(
         .map_err(|e| ApiError::io(format!("saving the pin failed: {e}")))?
         .map_err(|e| ApiError::io(format!("saving the pin failed: {e}")))?;
     Ok((StatusCode::CREATED, Json(pin)))
+}
+
+/// `DELETE /api/projects/{id}/pins/{pin}` → `{ deleted: <number> }`. Only the pin goes: its chat
+/// stays in history, and its number is not handed out again.
+pub async fn delete_pin(
+    State(state): State<AppState>,
+    Path((id, number)): Path<(String, u64)>,
+) -> Result<Json<Value>, ApiError> {
+    crate::http::project_dir(&state, &id).await?;
+    let dir = pins_dir(&state);
+    let removed = tokio::task::spawn_blocking(move || pins::delete(&dir, &id, number))
+        .await
+        .map_err(|e| ApiError::io(format!("deleting the pin failed: {e}")))?
+        .map_err(|e| ApiError::io(format!("deleting the pin failed: {e}")))?;
+    if !removed {
+        return Err(ApiError::enoent(format!("no such pin: {number}")));
+    }
+    Ok(Json(json!({ "deleted": number })))
 }
 
 fn pins_dir(state: &AppState) -> PathBuf {

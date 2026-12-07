@@ -47,6 +47,18 @@ describe("pin client", () => {
     expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
   });
 
+  it("deletes one pin by its number", async () => {
+    const fetchImpl = reply(200, { deleted: 3 });
+    const client = createPinClient(() => ({ origin: "http://127.0.0.1:7800", token: "tok" }), fetchImpl);
+
+    await client.remove("site 1", 3);
+
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("http://127.0.0.1:7800/api/projects/site%201/pins/3");
+    expect(init.method).toBe("DELETE");
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer tok");
+  });
+
   it("turns the daemon's error envelope into an ApiError with its message", async () => {
     const fetchImpl = reply(500, { error: { code: "EIO", message: "saving the pin failed: disk full" } });
     const client = createPinClient(() => ({ origin: "http://d" }), fetchImpl);
