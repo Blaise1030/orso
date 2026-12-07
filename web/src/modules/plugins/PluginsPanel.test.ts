@@ -22,10 +22,10 @@ import { entry, uiGlobal } from "./fixtures";
 
 let mounted: VueWrapper | null = null;
 afterEach(() => {
-  vi.clearAllMocks();
   mounted?.unmount();
   mounted = null;
   document.body.innerHTML = "";
+  vi.clearAllMocks();
 });
 
 async function setup(
@@ -86,8 +86,8 @@ describe("PluginsPanel", () => {
     expect(ids).toEqual(["plugin-card-resend", "plugin-card-vercel", "plugin-card-figma"]);
   });
 
-  async function connectOnce(w: VueWrapper, body: DOMWrapper<HTMLElement>) {
-    await btn(w as never, "Connect")!.trigger("click");
+  async function connectCard(w: VueWrapper, body: DOMWrapper<HTMLElement>, id = "resend") {
+    await w.get(`[data-testid='plugin-card-${id}']`).findAll("button").find((b) => b.text().trim() === "Connect")!.trigger("click");
     await flushPromises();
     await body.get("[data-testid='connect-confirm']").trigger("click");
     await flushPromises();
@@ -95,7 +95,7 @@ describe("PluginsPanel", () => {
 
   it("connect installs, then shows a success toast and no inline box", async () => {
     const { w, body, fns } = await setup([entry()]);
-    await connectOnce(w, body);
+    await connectCard(w, body);
     expect(fns.installPlugin).toHaveBeenCalledWith("site", "resend");
     expect(toastMock.success).toHaveBeenCalledTimes(1);
     expect(toastMock.success).toHaveBeenCalledWith(
@@ -106,10 +106,10 @@ describe("PluginsPanel", () => {
     expect(body.text()).not.toContain("Connected — applies");
   });
 
-  it("a second connect reuses the toast id, so the toast is replaced rather than stacked", async () => {
-    const { w, body } = await setup([entry()]);
-    await connectOnce(w, body);
-    await connectOnce(w, body);
+  it("connecting another plugin reuses the toast id, so the toast is replaced rather than stacked", async () => {
+    const { w, body } = await setup([entry(), entry({ id: "vercel", name: "Vercel", category: "hosting" })]);
+    await connectCard(w, body, "resend");
+    await connectCard(w, body, "vercel");
     expect(toastMock.success).toHaveBeenCalledTimes(2);
     const ids = toastMock.success.mock.calls.map((c) => (c[1] as { id: string }).id);
     expect(ids).toEqual(["plugins-connect", "plugins-connect"]);
@@ -117,7 +117,7 @@ describe("PluginsPanel", () => {
 
   it("dismisses the connected toast when the project changes", async () => {
     const { w, body } = await setup([entry()]);
-    await connectOnce(w, body);
+    await connectCard(w, body);
     expect(toastMock.dismiss).not.toHaveBeenCalled();
     await w.setProps({ projectId: "other" });
     await flushPromises();
@@ -125,13 +125,19 @@ describe("PluginsPanel", () => {
   });
 
   it("dismisses the connected toast when a plugin is disconnected", async () => {
-    const { w, body, fns } = await setup([entry()], { installed: [{ id: "resend", installedAt: 5 }], skillFolders: ["resend"] });
-    await btn(w as never, "Disconnect")!.trigger("click");
+    const { w, body, fns } = await setup(
+      [entry(), entry({ id: "vercel", name: "Vercel", category: "hosting" })],
+      { installed: [{ id: "vercel", installedAt: 5 }], skillFolders: ["vercel"] },
+    );
+    await connectCard(w, body, "resend");
+    const shown = (toastMock.success.mock.calls[0]![1] as { id: string }).id;
+    expect(toastMock.dismiss).not.toHaveBeenCalled();
+    await w.get("[data-testid='plugin-card-vercel']").findAll("button").find((b) => b.text().trim() === "Disconnect")!.trigger("click");
     await flushPromises();
     await btn(body, "Keep files")!.trigger("click");
     await flushPromises();
     expect(fns.uninstallPlugin).toHaveBeenCalled();
-    expect(toastMock.dismiss).toHaveBeenCalledWith("plugins-connect");
+    expect(toastMock.dismiss).toHaveBeenCalledWith(shown);
   });
 
   it("keeps the connected toast when a disconnect fails", async () => {
