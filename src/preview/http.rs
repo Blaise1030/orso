@@ -4,7 +4,7 @@
 //! `GET /api/projects/{id}/preview` — where to frame the project's preview:
 //! `{ port, token }` of its own origin (see [`crate::preview`]).
 //!
-//! `GET`/`POST /api/projects/{id}/pins`, `DELETE /api/projects/{id}/pins/{pin}` — the canvas comment
+//! `GET`/`POST /api/projects/{id}/pins`, `PATCH`/`DELETE /api/projects/{id}/pins/{pin}` — the canvas comment
 //! pins (see [`crate::preview::pins`]).
 
 use std::path::PathBuf;
@@ -93,6 +93,31 @@ pub async fn delete_pin(
         return Err(ApiError::enoent(format!("no such pin: {number}")));
     }
     Ok(Json(json!({ "deleted": number })))
+}
+
+/// `PATCH /api/projects/{id}/pins/{pin}` with `{ "resolved": bool }` → the updated pin. The only
+/// thing a pin lets you change: its chat, number and note stay as they were.
+pub async fn patch_pin(
+    State(state): State<AppState>,
+    Path((id, number)): Path<(String, u64)>,
+    body: Bytes,
+) -> Result<Json<Pin>, ApiError> {
+    crate::http::project_dir(&state, &id).await?;
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Patch {
+        resolved: bool,
+    }
+    let patch: Patch = serde_json::from_slice(&body)
+        .map_err(|e| ApiError::badreq(format!("expected {{\"resolved\": true|false}}: {e}")))?;
+    let dir = pins_dir(&state);
+    let pin =
+        tokio::task::spawn_blocking(move || pins::set_resolved(&dir, &id, number, patch.resolved))
+            .await
+            .map_err(|e| ApiError::io(format!("updating the pin failed: {e}")))?
+            .map_err(|e| ApiError::io(format!("updating the pin failed: {e}")))?;
+    pin.map(Json)
+        .ok_or_else(|| ApiError::enoent(format!("no such pin: {number}")))
 }
 
 fn pins_dir(state: &AppState) -> PathBuf {

@@ -165,12 +165,12 @@ test("a pin that can't be saved keeps the composer open with its text and the er
 });
 
 /** Press C, click `target` on the Desktop frame (the heading by default), type `note` and submit; waits for the pin. */
-async function leaveComment(page: Page, note: string, pinText: string, target = "#main h1") {
+async function leaveComment(page: Page, note: string, pinText: string | string[], target = "#main h1") {
   await pressOnBoard(page, "c");
   await frame(page, "desktop").locator(target).click();
   await page.getByTestId("comment-text").fill(note);
   await page.getByTestId("comment-submit").click();
-  await expect(pinsIn(page, "desktop")).toHaveText([pinText], { timeout: 60_000 });
+  await expect(pinsIn(page, "desktop")).toHaveText([pinText].flat(), { timeout: 60_000 });
 }
 
 test("click a pin to reopen its chat; it follows its page, and Delete pin keeps the chat", async ({
@@ -346,4 +346,111 @@ test("a pin follows its element after the page is edited, and shows Detached whe
 
   // The stored point is the one it was left at: nothing updated it, so there is no update route.
   expect(await storedPins()).toEqual(stored);
+});
+
+test("resolve a pin: it leaves the canvas but its chat stays; Show resolved dims it, Reopen restores it, and the toggle is not remembered", async ({
+  page,
+  orso,
+  templateProject,
+}) => {
+  // A designer's monitor, as in the first test: the board fits at ~70% and the heading stays clickable.
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  const id = templateProject.id;
+  await openCanvas(page, orso, id);
+  await expect(frame(page, "desktop").locator("#main h1")).toBeVisible({ timeout: 120_000 });
+  await leaveComment(page, "make this bigger", "1", "#main a.button");
+  await leaveComment(page, "and bolder", ["1", "2"]);
+  const listed = async () => {
+    const res = await api(orso.origin, orso.token, "GET", `/api/projects/${id}/pins`);
+    return ((await res.json()) as { pins: { number: number; sessionId: string; resolved: boolean }[] }).pins;
+  };
+  const [first] = await listed();
+  const pin1 = pinsIn(page, "desktop").nth(0);
+  const pin2 = pinsIn(page, "desktop").nth(1);
+  const menu = page.getByTestId("pin-menu");
+  const showResolved = page.getByTestId("board-show-resolved");
+  const historyItems = async () => {
+    await page.getByTestId("chat-history-toggle").click();
+    const count = await page.getByTestId("chat-history-item").count();
+    await page.keyboard.press("Escape");
+    return count;
+  };
+  expect(await historyItems()).toBe(2);
+
+  // F4.1: Resolve hides pin 1 from the canvas, and its chat stays in history.
+  await expect(showResolved).toHaveAttribute("aria-pressed", "false");
+  await pin1.click();
+  await expect(menu).toBeVisible({ timeout: 30_000 });
+  await expect(menu).toContainText("Resolve");
+  await expect(menu).not.toContainText("Reopen");
+  await page.getByTestId("pin-resolve").click();
+  await expect(menu).toBeHidden({ timeout: 30_000 });
+  await expect(pinsIn(page, "desktop")).toHaveText(["2"], { timeout: 30_000 });
+  expect((await listed()).map((p) => [p.number, p.resolved])).toEqual([[1, true], [2, false]]);
+  expect(await historyItems()).toBe(2);
+  const chats = await api(orso.origin, orso.token, "GET", `/api/chat/${id}`);
+  const { chats: history } = (await chats.json()) as { chats: { id: string }[] };
+  expect(history.map((c) => c.id)).toContain(first!.sessionId);
+
+  // F4.2: with Show resolved on, pin 1 is back, dimmed; pin 2 is not.
+  await showResolved.click();
+  await expect(showResolved).toHaveAttribute("aria-pressed", "true");
+  await expect(pinsIn(page, "desktop")).toHaveText(["1", "2"], { timeout: 30_000 });
+  await expect(pin1).toHaveAttribute("data-resolved", "true");
+  const opacity = async (pin: typeof pin1) => Number(await pin.evaluate((el) => getComputedStyle(el).opacity));
+  expect(await opacity(pin1)).toBeGreaterThan(0);
+  expect(await opacity(pin1)).toBeLessThan(1);
+  await expect(pin2).not.toHaveAttribute("data-resolved", "true");
+  expect(await opacity(pin2)).toBe(1);
+
+  // A dimmed pin still opens its chat; its menu offers Reopen and stays inside its frame.
+  await pin1.click();
+  await expect(menu).toBeVisible({ timeout: 30_000 });
+  await expect(menu).toContainText("Reopen");
+  await expect(menu).not.toContainText("Resolve");
+  const menuBox = (await menu.boundingBox())!;
+  const frameBox = (await page.getByTestId("board-iframe-desktop").boundingBox())!;
+  expect(menuBox.x).toBeGreaterThanOrEqual(frameBox.x - 1);
+  expect(menuBox.y).toBeGreaterThanOrEqual(frameBox.y - 1);
+  expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(frameBox.x + frameBox.width + 1);
+  expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(frameBox.y + frameBox.height + 1);
+  await expect(page.getByTestId("chat-panel")).toContainText("make this bigger", { timeout: 30_000 });
+
+  // F4.3: the agent finishes a turn in pin 1's session (now the open chat): the pin is still resolved.
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await page.getByTestId("chat-input").fill("one more thing");
+  await page.getByTestId("chat-send").click();
+  await expect(page.getByTestId("chat-panel")).toContainText("one more thing", { timeout: 30_000 });
+  await expect(page.getByTestId("chat-stop")).toBeHidden({ timeout: 90_000 });
+  await expect(page.getByTestId("chat-send")).toBeVisible();
+  expect((await listed()).map((p) => [p.number, p.resolved])).toEqual([[1, true], [2, false]]);
+  await expect(pinsIn(page, "desktop")).toHaveText(["1", "2"], { timeout: 60_000 });
+  await expect(pin1).toHaveAttribute("data-resolved", "true");
+
+  // Reopen makes pin 1 Open again: normal, and it stays when the toggle goes off.
+  await pin1.click();
+  await expect(menu).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId("pin-reopen").click();
+  await expect(menu).toBeHidden({ timeout: 30_000 });
+  await expect(pin1).not.toHaveAttribute("data-resolved", "true");
+  expect(await opacity(pin1)).toBe(1);
+  expect((await listed()).map((p) => p.resolved)).toEqual([false, false]);
+  await showResolved.click();
+  await expect(pinsIn(page, "desktop")).toHaveText(["1", "2"], { timeout: 30_000 });
+
+  // The toggle is not remembered: resolve pin 1 again, turn the toggle on, reload the app. Pin 1
+  // is still resolved (stored) but the toggle is off, so it is hidden.
+  await pin1.click();
+  await page.getByTestId("pin-resolve").click();
+  await expect(pinsIn(page, "desktop")).toHaveText(["2"], { timeout: 30_000 });
+  await showResolved.click();
+  await expect(pinsIn(page, "desktop")).toHaveText(["1", "2"], { timeout: 30_000 });
+  await page.goto(`${orso.origin}/p/${id}`);
+  await page.getByTestId("workspace-tab-preview").click();
+  await expect(page.getByTestId("preview-board")).toBeVisible({ timeout: 60_000 });
+  await expect(frame(page, "desktop").locator("#main h1")).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByTestId("board-show-resolved")).toHaveAttribute("aria-pressed", "false");
+  await expect(pinsIn(page, "desktop")).toHaveText(["2"], { timeout: 60_000 });
+  expect((await listed()).map((p) => [p.number, p.resolved])).toEqual([[1, true], [2, false]]);
 });

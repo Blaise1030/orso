@@ -43,6 +43,9 @@ export function createPinClient(config: () => DaemonConfig, fetchImpl?: FetchLik
       (await daemonJson<{ pins: CanvasPin[] }>(config, "GET", path(projectId), undefined, fetchImpl)).pins,
     create: (projectId: string, pin: NewCanvasPin) =>
       daemonJson<CanvasPin>(config, "POST", path(projectId), pin, fetchImpl),
+    /** Resolve (`true`) or reopen (`false`) one pin. Its chat is not touched. */
+    setResolved: (projectId: string, number: number, resolved: boolean) =>
+      daemonJson<CanvasPin>(config, "PATCH", `${path(projectId)}/${number}`, { resolved }, fetchImpl),
     /** Delete one pin. Its chat is not touched. */
     remove: async (projectId: string, number: number): Promise<void> => {
       await daemonJson<{ deleted: number }>(config, "DELETE", `${path(projectId)}/${number}`, undefined, fetchImpl);

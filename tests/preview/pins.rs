@@ -1,4 +1,4 @@
-//! `/api/projects/{id}/pins`: the canvas comment pins. Criteria F1.4, F1.6, F1.7, F2.2, F2.4 and F4.4 of
+//! `/api/projects/{id}/pins`: the canvas comment pins. Criteria F1.4, F1.6, F1.7, F2.2, F2.4, F4.1, F4.2 and F4.4 of
 //! `docs/specs/2026-12-06-canvas-comments.md`, exercised through the real router.
 
 use std::path::PathBuf;
@@ -319,4 +319,113 @@ async fn deleting_a_pin_that_does_not_exist_or_in_an_unknown_project_is_404() {
         1,
         "the real pin is untouched"
     );
+}
+
+#[tokio::test]
+async fn f4_1_resolving_a_pin_marks_that_pin_only_and_keeps_its_session_and_number() {
+    let env = env().await;
+    let url = pins_url(&env.project);
+    for note in ["one", "two"] {
+        call(&env, "POST", &url, Some(body(note))).await;
+    }
+
+    let (status, resolved) = call(
+        &env,
+        "PATCH",
+        &format!("{url}/1"),
+        Some(json!({ "resolved": true })),
+    )
+    .await;
+
+    assert_eq!(status, StatusCode::OK, "{resolved}");
+    assert_eq!(resolved["number"], 1);
+    assert_eq!(resolved["resolved"], true);
+    let (_, listed) = call(&env, "GET", &url, None).await;
+    let pins = listed["pins"].as_array().unwrap();
+    assert_eq!(pins.len(), 2, "a resolved pin stays in the list");
+    assert_eq!(pins[0]["resolved"], true);
+    assert_eq!(pins[0]["sessionId"], "chat-abc", "its chat is still linked");
+    assert_eq!(pins[0]["note"], "one");
+    assert_eq!(pins[1]["resolved"], false, "the other pin is untouched");
+    let (_, next) = call(&env, "POST", &url, Some(body("three"))).await;
+    assert_eq!(next["number"], 3);
+}
+
+#[tokio::test]
+async fn f4_2_a_resolved_pin_is_reopened_by_patching_the_flag_back() {
+    let env = env().await;
+    let url = pins_url(&env.project);
+    call(&env, "POST", &url, Some(body("one"))).await;
+    call(
+        &env,
+        "PATCH",
+        &format!("{url}/1"),
+        Some(json!({ "resolved": true })),
+    )
+    .await;
+
+    let (status, reopened) = call(
+        &env,
+        "PATCH",
+        &format!("{url}/1"),
+        Some(json!({ "resolved": false })),
+    )
+    .await;
+
+    assert_eq!(status, StatusCode::OK, "{reopened}");
+    assert_eq!(reopened["resolved"], false);
+    let (_, listed) = call(&env, "GET", &url, None).await;
+    assert_eq!(listed["pins"][0]["resolved"], false);
+}
+
+#[tokio::test]
+async fn resolving_survives_a_restart_of_the_store() {
+    let env = env().await;
+    let url = pins_url(&env.project);
+    call(&env, "POST", &url, Some(body("one"))).await;
+    call(
+        &env,
+        "PATCH",
+        &format!("{url}/1"),
+        Some(json!({ "resolved": true })),
+    )
+    .await;
+
+    let listed = orso::preview::pins::list(&env.root.join(".orso"), &env.project);
+
+    assert!(listed[0].resolved, "the flag is on disk, not in memory");
+}
+
+#[tokio::test]
+async fn patching_a_missing_pin_or_project_is_404_and_a_bad_body_is_400() {
+    let env = env().await;
+    let url = pins_url(&env.project);
+    call(&env, "POST", &url, Some(body("one"))).await;
+
+    let (status, _) = call(
+        &env,
+        "PATCH",
+        &format!("{url}/9"),
+        Some(json!({ "resolved": true })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _) = call(
+        &env,
+        "PATCH",
+        &format!("{}/1", pins_url("nope")),
+        Some(json!({ "resolved": true })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    for bad in [
+        json!({}),
+        json!({ "resolved": "yes" }),
+        json!({ "note": "x" }),
+    ] {
+        let (status, _) = call(&env, "PATCH", &format!("{url}/1"), Some(bad)).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+    let (_, listed) = call(&env, "GET", &url, None).await;
+    assert_eq!(listed["pins"][0]["resolved"], false);
 }

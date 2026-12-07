@@ -32,6 +32,12 @@ export const usePinMenuStore = defineStore("previewPinMenu", () => {
   /** Why the last delete failed; the menu stays open and shows it. */
   const error = ref<string | null>(null);
   const deleting = ref(false);
+  const resolving = ref(false);
+  /**
+   * "Show resolved" in the canvas toolbar. Plain state: it is not saved anywhere, so every app
+   * start begins with resolved pins hidden.
+   */
+  const showResolved = ref(false);
 
   const pin = computed(() =>
     selected.value ? (comments.pins[selected.value.projectId] ?? []).find((p) => p.number === selected.value!.number) : undefined,
@@ -66,8 +72,17 @@ export const usePinMenuStore = defineStore("previewPinMenu", () => {
     outbox.sent++;
   }
 
+  /** Turn "Show resolved" on or off. A menu open on a resolved pin closes when that pin leaves the canvas. */
+  function setShowResolved(on: boolean) {
+    showResolved.value = on;
+    if (!on && pin.value?.resolved) {
+      selected.value = null;
+      error.value = null;
+    }
+  }
+
   function close() {
-    if (deleting.value) return;
+    if (deleting.value || resolving.value) return;
     selected.value = null;
     error.value = null;
   }
@@ -75,7 +90,7 @@ export const usePinMenuStore = defineStore("previewPinMenu", () => {
   /** Delete the selected pin. Its chat stays in history. */
   async function deletePin() {
     const current = selected.value;
-    if (!current || deleting.value) return;
+    if (!current || deleting.value || resolving.value) return;
     deleting.value = true;
     error.value = null;
     try {
@@ -92,5 +107,30 @@ export const usePinMenuStore = defineStore("previewPinMenu", () => {
     }
   }
 
-  return { selected, pin, orphaned, error, deleting, loadPins, openPin, close, deletePin };
+  /** Resolve (or reopen) the selected pin and close its menu. Only the pin changes; its chat is not touched. */
+  async function setResolved(resolved: boolean) {
+    const current = selected.value;
+    if (!current || resolving.value || deleting.value) return;
+    resolving.value = true;
+    error.value = null;
+    try {
+      const updated = await client.setResolved(current.projectId, current.number, resolved);
+      comments.pins = {
+        ...comments.pins,
+        [current.projectId]: (comments.pins[current.projectId] ?? []).map((p) => (p.number === current.number ? { ...p, resolved: updated.resolved } : p)),
+      };
+      selected.value = null;
+    } catch (e) {
+      error.value = errorMessage(e);
+    } finally {
+      resolving.value = false;
+    }
+  }
+
+  return {
+    selected, pin, orphaned, error, deleting, resolving, showResolved,
+    loadPins, openPin, close, deletePin, setShowResolved,
+    resolvePin: () => setResolved(true),
+    reopenPin: () => setResolved(false),
+  };
 });

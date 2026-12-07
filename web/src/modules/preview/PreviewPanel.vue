@@ -439,6 +439,8 @@ const pinMenuView = computed<PinMenuView | null>(() => {
     orphaned: pinMenu.orphaned,
     error: pinMenu.error,
     deleting: pinMenu.deleting,
+    resolved: pin.resolved,
+    resolving: pinMenu.resolving,
   };
 });
 
@@ -944,9 +946,13 @@ function newPage() {
                 :submitting="comments.submitting"
                 :comment-error="comments.error"
                 :menu="pinMenuView"
+                :show-resolved="pinMenu.showResolved"
                 @toggle-comment="toggleComment"
                 @pin="onPin"
                 @delete-pin="pinMenu.deletePin()"
+                @resolve-pin="pinMenu.resolvePin()"
+                @reopen-pin="pinMenu.reopenPin()"
+                @toggle-resolved="pinMenu.setShowResolved(!pinMenu.showResolved)"
                 @close-pin="pinMenu.close()"
                 @spot="onSpot"
                 @key="onFrameKey"

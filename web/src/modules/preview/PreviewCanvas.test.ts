@@ -304,6 +304,9 @@ describe("PreviewCanvas", () => {
                 onPin: record("pin"),
                 onDeletePin: record("deletePin"),
                 onClosePin: record("closePin"),
+                onResolvePin: record("resolvePin"),
+                onReopenPin: record("reopenPin"),
+                onToggleResolved: record("toggleResolved"),
               }),
           }),
       });
@@ -490,7 +493,7 @@ describe("PreviewCanvas", () => {
         number, path: "/pricing", device: "desktop", selector: "h1", fx: 0, fy: 0, x: 10, y: 20, sessionId: `c${number}`, note: `note ${number}`, createdAt: 1, resolved: false, ...over,
       });
       const lastPins = (posted: Record<string, Record<string, unknown>[]>, d: string) =>
-        (posted[d]!.filter((m) => m.op === "pins").at(-1) as { pins: { n: number; selected?: boolean }[] }).pins;
+        (posted[d]!.filter((m) => m.op === "pins").at(-1) as { pins: { n: number; selected?: boolean; resolved?: boolean }[] }).pins;
 
       it("F2.1: a click on a pin in a frame says which pin, on which frame, and where its marker is", async () => {
         const { w, emitted, send } = await commentBoard({ pins: [savedPin(1), savedPin(2, { device: "tablet" })] });
@@ -606,7 +609,66 @@ describe("PreviewCanvas", () => {
         w.unmount();
       });
 
-      const menu = (over: Record<string, unknown> = {}) => ({ number: 1, device: "tablet", cx: 100, cy: 60, note: "make this bigger", orphaned: false, error: null, deleting: false, ...over });
+      const menu = (over: Record<string, unknown> = {}) => ({ number: 1, device: "tablet", cx: 100, cy: 60, note: "make this bigger", orphaned: false, error: null, deleting: false, resolved: false, resolving: false, ...over });
+
+      it("F4.1: an open pin's menu offers Resolve, which asks to resolve it; it does not offer Reopen", async () => {
+        const { w, emitted } = await commentBoard({ pins: [savedPin(1, { device: "tablet" })], menu: menu() });
+        const box = w.get("[data-testid='board-frame-tablet'] [data-testid='pin-menu']");
+        expect(box.text()).toContain("Resolve");
+        expect(box.text()).not.toContain("Reopen");
+        await w.get("[data-testid='pin-resolve']").trigger("click");
+        expect(emitted.resolvePin).toHaveLength(1);
+        expect(emitted.reopenPin).toBeUndefined();
+        w.unmount();
+      });
+
+      it("F4.2: a resolved pin's menu offers Reopen instead of Resolve, and still Delete pin", async () => {
+        const { w, emitted } = await commentBoard({ pins: [savedPin(1, { device: "tablet", resolved: true })], showResolved: true, menu: menu({ resolved: true }) });
+        const box = w.get("[data-testid='pin-menu']");
+        expect(box.text()).toContain("Reopen");
+        expect(box.text()).not.toContain("Resolve");
+        expect(box.text()).toContain("Delete pin");
+        await w.get("[data-testid='pin-reopen']").trigger("click");
+        expect(emitted.reopenPin).toHaveLength(1);
+        expect(emitted.resolvePin).toBeUndefined();
+        w.unmount();
+      });
+
+      it("a resolve in flight can't be pressed twice", async () => {
+        const { w } = await commentBoard({ pins: [savedPin(1, { device: "tablet" })], menu: menu({ resolving: true }) });
+        expect(w.get("[data-testid='pin-resolve']").attributes("disabled")).toBeDefined();
+        w.unmount();
+      });
+
+      it("F4.1: a resolved pin is not sent to its frame, so it is gone from the canvas", async () => {
+        const { w, posted } = await commentBoard({ pins: [savedPin(1, { resolved: true }), savedPin(2)] });
+        await w.get("[data-testid='board-iframe-desktop']").trigger("load");
+        expect(lastPins(posted, "desktop").map((p) => p.n)).toEqual([2]);
+        w.unmount();
+      });
+
+      it("F4.2: with Show resolved on, resolved pins are sent too, marked resolved; turning it off sends them away again", async () => {
+        const { w, posted } = await commentBoard({ pins: [savedPin(1, { resolved: true }), savedPin(2)] });
+        await w.get("[data-testid='board-iframe-desktop']").trigger("load");
+
+        await w.setProps({ extra: { showResolved: true } });
+        expect(lastPins(posted, "desktop").map((p) => [p.n, !!p.resolved])).toEqual([[1, true], [2, false]]);
+
+        await w.setProps({ extra: { showResolved: false } });
+        expect(lastPins(posted, "desktop").map((p) => p.n)).toEqual([2]);
+        w.unmount();
+      });
+
+      it("F4.2: the toolbar's Show resolved button shows whether it is on and asks to toggle it", async () => {
+        const { w, emitted } = await commentBoard({ pins: [savedPin(1, { resolved: true })] });
+        const button = () => w.get("[data-testid='board-show-resolved']");
+        expect(button().attributes("aria-pressed")).toBe("false");
+        await button().trigger("click");
+        expect(emitted.toggleResolved).toHaveLength(1);
+        await w.setProps({ extra: { showResolved: true } });
+        expect(button().attributes("aria-pressed")).toBe("true");
+        w.unmount();
+      });
 
       it("F4.4: the menu is drawn inside the pin's own frame with Delete pin, which asks to delete; Esc asks to close", async () => {
         const { w, emitted } = await commentBoard({ pins: [savedPin(1, { device: "tablet" })], menu: menu() });

@@ -39,6 +39,8 @@ const props = defineProps<{
   commenting?: boolean;
   /** Pins to draw: each frame shows the ones left on it (the bridge keeps to the frame's page). */
   pins?: CanvasPin[];
+  /** "Show resolved" is on: resolved pins are drawn, dimmed. */
+  showResolved?: boolean;
   /** The open comment composer, if any, and whether it is being submitted. */
   composer?: Composer | null;
   submitting?: boolean;
@@ -65,6 +67,10 @@ const emit = defineEmits<{
   /** A pin was clicked in a frame: its number and where its marker is in that frame. */
   pin: [device: Device, number: number, at: { cx: number; cy: number }];
   deletePin: [];
+  resolvePin: [];
+  reopenPin: [];
+  /** The Show resolved button in the toolbar. */
+  toggleResolved: [];
   closePin: [];
 }>();
 
@@ -150,7 +156,7 @@ function onMessage(e: MessageEvent) {
     framePaths[frame.device] = path;
     // The open menu's pin is no longer on screen once its frame shows another page.
     const open = props.menu?.device === frame.device ? (props.pins ?? []).find((p) => p.number === props.menu!.number) : undefined;
-    if (open && !pinsForFrame([open], frame.device, framePaths[frame.device]).length) emit("closePin");
+    if (open && !pinsForFrame([open], frame.device, framePaths[frame.device], props.showResolved).length) emit("closePin");
     sendPins(frame.device);
   } else if (data.op === "pin") {
     const number = Number(data.id);
@@ -189,7 +195,7 @@ function activate(device: Device, e: MouseEvent) {
 
 /** The pins left on `device`'s frame and the page it is showing, as the bridge draws them. */
 function sendPins(device: Device) {
-  const pins = pinsForFrame(props.pins ?? [], device, framePaths[device]).map((p) => bridgePin(p, props.menu?.number === p.number));
+  const pins = pinsForFrame(props.pins ?? [], device, framePaths[device], props.showResolved).map((p) => bridgePin(p, props.menu?.number === p.number));
   sentScale = view.scale;
   toFrame(iframes[device], "pins", { pins, scale: view.scale });
 }
@@ -201,7 +207,7 @@ function sendScaleSoon() {
   scaleTimer = setTimeout(() => frames.forEach((f) => sendPins(f.device)), 120);
 }
 watch(
-  () => [props.pins, props.menu?.number] as const,
+  () => [props.pins, props.menu?.number, props.showResolved] as const,
   () => frames.forEach((f) => sendPins(f.device)),
   { deep: true },
 );
@@ -461,9 +467,13 @@ const frameStyle = computed(() => ({
           :orphaned="menu.orphaned"
           :error="menu.error"
           :deleting="menu.deleting"
+          :resolved="menu.resolved"
+          :resolving="menu.resolving"
           :frame="{ width: f.width, height: frameHeight(f) }"
           :scale="inverseScale"
           @delete="emit('deletePin')"
+          @resolve="emit('resolvePin')"
+          @reopen="emit('reopenPin')"
           @close="emit('closePin')"
         />
         <!-- Idle frames are covered: the board keeps the wheel and drag, and one click activates. -->
@@ -512,6 +522,18 @@ const frameStyle = computed(() => ({
           :aria-pressed="!!commenting"
           data-testid="board-comment"
           @click="emit('toggleComment')"
+        />
+      </UTooltip>
+      <UTooltip :text="showResolved ? 'Hide resolved comments' : 'Show resolved comments'">
+        <UButton
+          color="neutral"
+          :variant="showResolved ? 'soft' : 'ghost'"
+          size="xs"
+          icon="i-hugeicons-checkmark-circle-02"
+          aria-label="Show resolved"
+          :aria-pressed="!!showResolved"
+          data-testid="board-show-resolved"
+          @click="emit('toggleResolved')"
         />
       </UTooltip>
       <UTooltip :text="fullHeight ? 'Showing full page height: show screen height' : 'Showing screen height: show full page height'">

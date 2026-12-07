@@ -386,6 +386,8 @@
       kind: p && p.kind === "comment" ? "comment" : "area",
       // The pin whose menu is open in the app (comment pins only).
       selected: !!(p && p.kind === "comment" && p.selected === true),
+      // A resolved comment pin (sent only while the app shows resolved pins) is drawn dimmed.
+      resolved: !!(p && p.kind === "comment" && p.resolved === true),
       // A comment pin follows the element it was left on: the selector, and where in that
       // element's box it sits (fractions of its width and height).
       selector: p && p.kind === "comment" && typeof p.selector === "string" ? p.selector : "",
@@ -438,6 +440,11 @@
         dot.setAttribute("data-detached", "true");
         dot.style.border = "2px dashed #78716c";
         dot.style.opacity = "0.9";
+      }
+      if (p.resolved) {
+        // Done with: still there, still clickable, but quiet. Wins over Detached's opacity.
+        dot.setAttribute("data-resolved", "true");
+        dot.style.opacity = "0.4";
       }
       if (comment) {
         // The board may be zoomed out far: keep the marker one size on screen, around its point.

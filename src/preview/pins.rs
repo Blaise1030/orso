@@ -184,6 +184,27 @@ pub fn delete(state_dir: &Path, project_id: &str, number: u64) -> std::io::Resul
     Ok(true)
 }
 
+/// Set or clear a pin's resolved flag and return the pin. Nothing else about it changes: its
+/// number, chat session and note stay. `None` when there was no such pin.
+pub fn set_resolved(
+    state_dir: &Path,
+    project_id: &str,
+    number: u64,
+    resolved: bool,
+) -> std::io::Result<Option<Pin>> {
+    let file = path(state_dir, project_id);
+    let lock = lock_for(&file);
+    let _guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+    let mut stored = read(&file)?;
+    let Some(pin) = stored.pins.iter_mut().find(|p| p.number == number) else {
+        return Ok(None);
+    };
+    pin.resolved = resolved;
+    let pin = pin.clone();
+    write(&file, &stored)?;
+    Ok(Some(pin))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -308,5 +329,26 @@ mod tests {
         assert_eq!(saved.session_id, "chat-1");
         assert!(!saved.resolved);
         assert!(saved.created_at > 0);
+    }
+
+    #[test]
+    fn resolving_changes_the_flag_only_and_reports_a_missing_pin_as_none() {
+        let tmp = tempfile::tempdir().unwrap();
+        let before = create(tmp.path(), "a", new_pin("x")).unwrap();
+
+        let resolved = set_resolved(tmp.path(), "a", 1, true).unwrap().unwrap();
+        assert_eq!(
+            resolved,
+            Pin {
+                resolved: true,
+                ..before.clone()
+            }
+        );
+        assert_eq!(list(tmp.path(), "a"), vec![resolved]);
+        assert_eq!(
+            set_resolved(tmp.path(), "a", 1, false).unwrap().unwrap(),
+            before
+        );
+        assert!(set_resolved(tmp.path(), "a", 7, true).unwrap().is_none());
     }
 }

@@ -600,6 +600,10 @@ describe("PreviewPanel", () => {
         "fetch",
         vi.fn(async (url: string, init?: RequestInit) => {
           requests.push(`${init?.method} ${new URL(url).pathname}`);
+          if (init?.method === "PATCH") {
+            const number = Number(new URL(url).pathname.split("/").pop());
+            return new Response(JSON.stringify({ ...(pins as { number: number }[]).find((p) => p.number === number), resolved: JSON.parse(init.body as string).resolved }), { status: 200 });
+          }
           return new Response(JSON.stringify(init?.method === "DELETE" ? { deleted: 1 } : { pins }), { status: 200 });
         }),
       );
@@ -650,6 +654,75 @@ describe("PreviewPanel", () => {
       expect(requests).toContain("DELETE /api/projects/site-1/pins/1");
       expect((canvas().props("pins") as { number: number }[]).map((p) => p.number)).toEqual([2]);
       expect(canvas().props("menu")).toBeNull();
+      w.unmount();
+    });
+
+    it("F4.1: Resolve hides the pin from the canvas's frames, closes the menu and leaves its chat listed", async () => {
+      const { w, canvas, requests, chat } = await pinPanel([stored(1), stored(2)], ["chat-1", "chat-2"]);
+      canvas().vm.$emit("pin", "desktop", 1, { cx: 30, cy: 40 });
+      await flushPromises();
+      expect(canvas().props("menu")).toMatchObject({ resolved: false });
+
+      canvas().vm.$emit("resolvePin");
+      await flushPromises();
+
+      expect(requests).toContain("PATCH /api/projects/site-1/pins/1");
+      expect(canvas().props("menu")).toBeNull();
+      expect((canvas().props("pins") as { number: number; resolved: boolean }[]).map((p) => [p.number, p.resolved])).toEqual([[1, true], [2, false]]);
+      expect(canvas().props("showResolved")).toBe(false);
+      expect(chat.chats["site-1"]!.map((c) => c.id)).toEqual(["chat-1", "chat-2"]);
+      expect(requests.filter((r) => r.includes("/chat"))).toEqual([]);
+      w.unmount();
+    });
+
+    it("F4.2: the toolbar's Show resolved turns resolved pins on for the canvas, a resolved pin's menu offers Reopen, and Reopen makes it open", async () => {
+      const { w, canvas, menu } = await pinPanel([stored(1, { resolved: true })], ["chat-1"]);
+      expect(canvas().props("showResolved")).toBe(false);
+
+      await w.get("[data-testid='board-show-resolved']").trigger("click");
+      expect(canvas().props("showResolved")).toBe(true);
+      expect(menu.showResolved).toBe(true);
+
+      canvas().vm.$emit("pin", "desktop", 1, { cx: 30, cy: 40 });
+      await flushPromises();
+      expect(canvas().props("menu")).toMatchObject({ resolved: true });
+      canvas().vm.$emit("reopenPin");
+      await flushPromises();
+
+      expect((canvas().props("pins") as { resolved: boolean }[])[0]!.resolved).toBe(false);
+      expect(canvas().props("menu")).toBeNull();
+      w.unmount();
+    });
+
+    it("F4.2: Show resolved is not remembered: nothing is saved, and the panel opened again has it off", async () => {
+      const first = await pinPanel([stored(1, { resolved: true })], ["chat-1"]);
+      const storageBefore = JSON.stringify({ ...localStorage });
+      await first.w.get("[data-testid='board-show-resolved']").trigger("click");
+      expect(first.menu.showResolved).toBe(true);
+      expect(JSON.stringify({ ...localStorage })).toBe(storageBefore);
+      expect(sessionStorage.length).toBe(0);
+      first.w.unmount();
+
+      // The app starts again: a new store, a new panel.
+      const second = await pinPanel([stored(1, { resolved: true })], ["chat-1"]);
+      expect(second.canvas().props("showResolved")).toBe(false);
+      expect(second.w.get("[data-testid='board-show-resolved']").attributes("aria-pressed")).toBe("false");
+      second.w.unmount();
+    });
+
+    it("F4.3: a finished turn in a pin's session leaves a resolved pin resolved and an open pin open, in the panel the designer sees", async () => {
+      const { w, canvas, requests } = await pinPanel([stored(1, { resolved: true }), stored(2)], ["chat-1", "chat-2"]);
+      await w.get("[data-testid='board-show-resolved']").trigger("click");
+      const before = JSON.parse(JSON.stringify(canvas().props("pins")));
+      requests.length = 0;
+
+      hDaemon.daemon.emit({ type: "chat.turn", projectId: "site-1", chatId: "chat-1" } as never);
+      await flushPromises();
+
+      expect(canvas().props("pins")).toEqual(before);
+      expect((canvas().props("pins") as { number: number; resolved: boolean }[]).map((p) => [p.number, p.resolved])).toEqual([[1, true], [2, false]]);
+      expect(canvas().props("showResolved")).toBe(true);
+      expect(requests.filter((r) => /^(PATCH|DELETE|POST|PUT)/.test(r))).toEqual([]);
       w.unmount();
     });
 

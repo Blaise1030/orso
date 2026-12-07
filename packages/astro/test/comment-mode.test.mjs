@@ -605,3 +605,44 @@ test("a comment pin without a selector (an older app) stays at its stored point 
   assert.match(box.attrs.style, /left:70px;top:80px/);
   assert.equal(box.children[0].attrs["data-detached"], undefined);
 });
+
+const resolvedPin = (extra = {}) => ({ id: "c-5", n: 5, path: "/pricing", x: 30, y: 40, kind: "comment", title: "done", ...extra });
+
+test("F4.2: a resolved comment pin is drawn dimmed, an open one is not, and the dimmed one still opens its chat", async () => {
+  const page = fakePage();
+  await page.send({ op: "pins", pins: [resolvedPin({ resolved: true }), resolvedPin({ id: "c-6", n: 6, x: 90 })] });
+
+  const [done, open] = page.layer().children.map((box) => box.children[0]);
+  assert.equal(done.attrs["data-resolved"], "true");
+  assert.equal(open.attrs["data-resolved"], undefined);
+  assert.equal(done.style.opacity, "0.4", "dimmed");
+  assert.equal(open.style.opacity, undefined, "an open pin is drawn as before");
+
+  done.getBoundingClientRect = () => ({ left: 17, top: 27, width: 26, height: 26 });
+  done.listeners.click({ preventDefault: noop, stopPropagation: noop });
+  assert.deepEqual(pinPosts(page), [{ id: "c-5", cx: 30, cy: 40 }]);
+});
+
+test("F4.2: a resolved pin whose element is gone is dimmed, not drawn at the Detached opacity", async () => {
+  const page = fakePage();
+  await page.send({ op: "pins", pins: [resolvedPin({ resolved: true, selector: "body > gone", fx: 0, fy: 0 })] });
+  const dot = page.layer().children[0].children[0];
+  assert.equal(dot.attrs["data-detached"], "true");
+  assert.equal(dot.attrs["data-resolved"], "true");
+  assert.equal(dot.style.opacity, "0.4");
+});
+
+test("a review (area) pin is never dimmed, even if it says it is resolved", async () => {
+  const page = fakePage();
+  await page.send({
+    op: "pins",
+    pins: [{ id: "r1-1", n: 1, path: "/pricing", x: 10, y: 1800, w: 300, h: 120, title: "Hero", resolved: true }],
+  });
+  const [area] = page.layer().children;
+  assert.match(area.attrs.style, /left:10px;top:1800px;width:300px;height:120px/);
+  assert.match(area.attrs.style, /border:2px solid/);
+  assert.equal(area.children[0].attrs["data-resolved"], undefined);
+  assert.equal(area.children[0].style.opacity, undefined);
+  area.children[0].listeners.click({ preventDefault: noop, stopPropagation: noop });
+  assert.deepEqual(pinPosts(page), [{ id: "r1-1" }]);
+});
