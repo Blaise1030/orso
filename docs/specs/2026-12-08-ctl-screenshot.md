@@ -1,6 +1,6 @@
 # `orso ctl screenshot`: the agent can see the page
 
-- Status: draft
+- Status: approved (2026-12-08); amendments to F1.2, F3.3 and F3.4 (2026-12-08, found while planning) await approval
 - Tracker: none yet (created at the plan step)
 - Areas: **Daemon:** `src/ctl.rs` (command), `src/http/ctl.rs` (thin route), `src/preview/` (new `screenshots.rs` store and request registry; upload handler in `preview/http.rs`), `src/auth.rs` (hook-token route list), `src/state.rs` and `src/composition.rs` (registry on `AppState`), `src/events.rs` (event name), `src/assistant/providers.rs` (agent guide). **Web:** `web/src/modules/preview/` (hidden capture host), `web/src/components/ui/browser-frame/` (handshake and capture code reused; device widths read from `devices.ts`), `web/src/core/` (`socket.ts`, `types.ts`, `api.ts`). **Bridge:** `packages/astro/` (reused, unchanged).
 - Platform review needed: `src/auth.rs`, `src/state.rs`, `src/composition.rs`, `src/events.rs`, `web/src/core/`, `web/src/components/ui/browser-frame/`, `docs/architecture.md` (updated for the new event and registry).
@@ -42,7 +42,7 @@ agent: "$ORSO_HOOK_EXE" ctl screenshot --path /about --device mobile
 
 Acceptance criteria:
 - F1.1: Given the orso app is open on the project and the dev server is `ready`, when the agent runs `orso ctl screenshot`, then the command prints one pretty JSON object `{path, width, height, note}` on stdout and exits 0, like the other ctl commands. `path` is an absolute path to a PNG that exists.
-- F1.2: Given F1.1, then the PNG shows the page at `/` laid out at desktop width, at 1x pixel ratio, and `width` and `height` are the PNG's real size, longest side at most 1600 px.
+- F1.2: Given F1.1, then the PNG shows the page at `/` laid out at desktop size (1440 × 900 CSS px). Its pixel size is that times the app window's pixel ratio (1x, or 2x on a Retina screen), scaled down so the longest side is at most 1600 px, and `width` and `height` are the PNG's real size. (The bridge's capture always uses the window's pixel ratio, so a fixed 1x isn't possible without changing it.)
 - F1.3: Given F1.1, then the preview frame the person sees keeps its page, scroll position, device and zoom, and nothing visible appears or flashes in the app.
 - F1.4: Given the capture finished (success or failure), then the off-screen frame is removed and no timer or listener from it is left.
 - F1.5: Given `ORSO_HOOK_EXE` or the hook env vars are missing, when the agent runs the command, then it prints one plain sentence, exits non-zero and sends no request (same as the other ctl commands).
@@ -50,7 +50,7 @@ Acceptance criteria:
 - F1.7: Given the file is saved in the state directory (where chat attachments already live), then the agent can read it under each supported provider's permissions, as it reads chat attachments today. The plan checks this per provider.
 
 ### F2: Agent chooses the page and the size, and knows what is approximate
-`agent runs "orso ctl screenshot --path /about --device mobile" → gets a 390 px wide shot of /about, with a note about what may be missing`
+`agent runs "orso ctl screenshot --path /about --device mobile" → gets a shot of /about laid out at 390 px, with a note about what may be missing`
 
 Acceptance criteria:
 - F2.1: Given `--device desktop|tablet|mobile`, then the frame is laid out at the preview's own widths (desktop 1440 = `DESKTOP_MIN_WIDTH`, tablet 768, mobile 390) and these viewport heights: desktop 900, tablet 1024, mobile 844. The heights live with the capture host, not in the shared `devices.ts`. The default is `desktop`. Any other value is rejected before any request with a one-line message listing the three.
@@ -67,8 +67,8 @@ Failures use the standard error envelope: the daemon answers with a status and `
 Acceptance criteria:
 - F3.1: Given no orso app window answers, then the command fails within 10 seconds (the daemon answers at 9) with "No orso window took the screenshot. Open this project in orso, then try again." The daemon forgets the request, and an answer that arrives late is refused with 404 and not saved.
 - F3.2: Given the dev server is `starting` or `crashed`, then the command fails at once with that status (and the crash message when there is one) and asks the app for nothing.
-- F3.3: Given the app can't load the page (cross-site preview, the frame never loads, or no `ready` from the bridge within 5 seconds), then the app answers the daemon with that reason and the command prints it. A page whose bridge says `capture: false` or never answers (a project not using `@orso/astro`) gives "This page can't screenshot itself (no orso bridge)."
-- F3.4: Given the bridge's capture throws or comes out blank, then the command prints the bridge's message, not a blank file.
+- F3.3: Given the app can't load the page (cross-site preview, the frame never loads, or no `ready` from the bridge within 5 seconds, for instance a route the dev server is still compiling), then the app answers the daemon with that reason and the command prints it. The last one reads "The page didn't load in time, try again." A page whose bridge says `capture: false` or never answers (a project not using `@orso/astro`) gives "This page can't screenshot itself (no orso bridge)."
+- F3.4: Given the bridge's capture throws, comes out blank, or takes more than 3 seconds, then the command prints the bridge's message (or "The page took too long to capture." on the timeout), not a blank file.
 - F3.5: Given two orso windows are open on the project, then the first answer wins and the second is ignored; exactly one file is saved.
 - F3.6: Given a screenshot for the project is already being taken, when a second `screenshot` arrives, then it fails at once with 409 "A screenshot is already being taken, try again." and the first is not disturbed.
 
