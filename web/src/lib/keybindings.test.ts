@@ -27,7 +27,7 @@ describe("the action table", () => {
   });
 
   it("starts every action on its default", () => {
-    expect(bindingFor("projects")).toBe("Mod+Shift+O");
+    expect(ACTIONS.map((a) => bindingFor(a.id))).toEqual(["Mod+K", "Mod+,", "Mod+Shift+O", "Mod+F"]);
   });
 });
 

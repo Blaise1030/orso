@@ -217,6 +217,13 @@ describe("App menu shortcuts", () => {
     expect(router.currentRoute.value.path).toBe("/settings");
   });
 
+  it("leaves ⌘F to the browser off the settings page (F1.2)", async () => {
+    await mountRouted();
+    const press = new KeyboardEvent("keydown", { key: "f", code: "KeyF", metaKey: true, cancelable: true });
+    window.dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(false);
+  });
+
   it("opens the projects page with ⇧⌘O and from the app menu's Projects", async () => {
     const { router } = await mountRouted();
     await router.push("/settings");

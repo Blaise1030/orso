@@ -265,12 +265,14 @@ async fn capture_region(window: WebviewWindow, region: snapshot::Region) -> Resu
 }
 
 /// An app menu item the web UI handles. It has no accelerator on purpose: the web keybinding
-/// registry owns the keys (they can be rebound), so a native accelerator would shadow a rebound key.
+/// registry owns the keys (they can be rebound), so a native accelerator would shadow a rebound
+/// key. The field is kept (always `None`) so a test can fail when someone adds one.
 struct AppMenuItem {
     id: &'static str,
     label: &'static str,
     /// The window event the page listens for.
     page_event: &'static str,
+    accelerator: Option<&'static str>,
 }
 
 const APP_MENU_ITEMS: [AppMenuItem; 2] = [
@@ -278,11 +280,13 @@ const APP_MENU_ITEMS: [AppMenuItem; 2] = [
         id: "projects",
         label: "Projects",
         page_event: "orso:open-projects",
+        accelerator: None,
     },
     AppMenuItem {
         id: "settings",
         label: "Settings…",
         page_event: "orso:open-settings",
+        accelerator: None,
     },
 ];
 
@@ -297,7 +301,7 @@ fn install_menu(app: &tauri::App) -> tauri::Result<()> {
         let mut at = 1;
         for item in &APP_MENU_ITEMS {
             app_menu.insert(
-                &MenuItem::with_id(handle, item.id, item.label, true, None::<&str>)?,
+                &MenuItem::with_id(handle, item.id, item.label, true, item.accelerator)?,
                 at,
             )?;
             at += 1;
@@ -360,8 +364,7 @@ mod tests {
 
     #[test]
     fn app_menu_keeps_projects_and_settings_and_dispatches_the_same_page_events() {
-        // The page (web/src/App.vue) listens for these two events; the item has no accelerator
-        // field at all, so a key rebound in the web registry is never shadowed by the menu.
+        // The page (web/src/App.vue) listens for these two events.
         let items: Vec<_> = APP_MENU_ITEMS
             .iter()
             .map(|i| (i.id, i.label, i.page_event))
@@ -373,6 +376,13 @@ mod tests {
                 ("settings", "Settings…", "orso:open-settings"),
             ]
         );
+    }
+
+    #[test]
+    fn app_menu_items_carry_no_accelerator_so_a_rebound_key_is_not_shadowed() {
+        for item in &APP_MENU_ITEMS {
+            assert_eq!(item.accelerator, None, "{} has an accelerator", item.id);
+        }
     }
 
     #[test]

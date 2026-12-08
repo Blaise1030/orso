@@ -47,6 +47,7 @@ afterEach(() => {
   mounted?.unmount();
   mounted = null;
   document.body.innerHTML = "";
+  resetOverrides();
 });
 
 const press = (init: KeyboardEventInit = { metaKey: true }) =>
@@ -67,7 +68,7 @@ beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 });
 
-it("toggles with Ctrl/Cmd+K", async () => {
+it("toggles with ⌘K", async () => {
   await setup("/");
   press();
   await flushPromises();
@@ -153,7 +154,6 @@ it("opens on the key it is rebound to, and no longer on ⌘K", async () => {
   press({ metaKey: true, key: "p", code: "KeyP" });
   await flushPromises();
   expect(palette()).not.toBeNull();
-  resetOverrides();
 });
 
 it("does not open on Ctrl+K on a Mac, where Mod is ⌘", async () => {

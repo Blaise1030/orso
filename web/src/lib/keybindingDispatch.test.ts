@@ -84,10 +84,9 @@ describe("keybinding dispatch", () => {
   it("does nothing, and leaves the key to the browser, when no handler is mounted (F1.7)", () => {
     const e = press({ key: "f", code: "KeyF", metaKey: true });
     expect(e.defaultPrevented).toBe(false);
-    const other = mountTracked("palette", vi.fn());
-    const f = press({ key: "f", code: "KeyF", metaKey: true });
-    expect(f.defaultPrevented).toBe(false);
-    other.unmount();
+    // Another action's handler being mounted does not make ⌘F ours.
+    mountTracked("palette", vi.fn());
+    expect(press({ key: "f", code: "KeyF", metaKey: true }).defaultPrevented).toBe(false);
   });
 
   it("stops handling a key once its component unmounts", () => {
