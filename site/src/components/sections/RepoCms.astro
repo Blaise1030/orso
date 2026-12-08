@@ -1,6 +1,5 @@
 ---
 import UIcon from "@nuxt/ui/components/Icon.vue";
-import Arch from "../Arch.astro";
 import AppShot from "../vue/AppShot.vue";
 import { getI18n } from "../../i18n";
 import { landingShot } from "../../lib/landingShots";
@@ -16,13 +15,15 @@ const shot = await landingShot("repo-diff");
 ---
 
 <section id="repo-cms" aria-labelledby="repo-cms-title">
-  <Arch align="center">
-    <p class="font-mono text-label text-muted">{t("home.repoCms.label")}</p>
-    <h2 id="repo-cms-title" class="mt-4 text-title tracking-display text-ink">
-      {t("home.repoCms.title")}
-    </h2>
-    <p class="mt-4 text-body text-muted">{t("home.repoCms.body")}</p>
-  </Arch>
+  <div class="frame-cell flex flex-col items-center px-6 py-16 text-center md:px-16 md:py-24">
+    <div class="flex max-w-measure flex-col items-center">
+      <p class="font-mono text-label text-muted">{t("home.repoCms.label")}</p>
+      <h2 id="repo-cms-title" class="mt-4 text-title tracking-display text-ink">
+        {t("home.repoCms.title")}
+      </h2>
+      <p class="mt-4 text-body text-muted">{t("home.repoCms.body")}</p>
+    </div>
+  </div>
 
   <figure class="frame-cell m-0 min-w-0 px-6 py-8 md:px-8">
     <AppShot shot={shot} alt={t("home.repoCms.shotAlt")} sizes="(min-width: 72rem) 68rem, 100vw" />

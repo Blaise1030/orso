@@ -138,7 +138,7 @@ The scale has six roles (`--text-*`): `label` 0.75rem/1.5, `small` 0.875rem/1.55
 
 ## Layout
 
-The home page is a **simple open column**: product-first, on Orso tokens, content left-aligned in the `max-w-6xl` column. Below the hero each section is a row (`frame` / `frame-cell`), but rows draw no rails, rules or handles, and side-by-side cells sit in a plain grid with `gap-10` — no hairline splits. The FAQ puts its title beside the accordion from `md` up. Centred statements sit in an `Arch` (`src/components/Arch.astro`): a half-circle on `surface-raised` that fills a 2:1 row from `md` up, with the text at its foot; below `md` the arch is dropped. Blog, Help and legal keep the open `page mx-auto max-w-6xl` column; interiors use stacked hairline lists and a quiet help nav instead of bordered card grids.
+The home page is a **simple open column**: product-first, on Orso tokens, content left-aligned in the `max-w-6xl` column. Below the hero each section is a row (`frame` / `frame-cell`), but rows draw no rails, rules or handles, and side-by-side cells sit in a plain grid with `gap-10` — no hairline splits. The FAQ puts its title beside the accordion from `md` up. Centred statements (the RepoCms intro, the footer CTA) sit in a plain padded row with no arch or panel behind them. Blog, Help and legal keep the open `page mx-auto max-w-6xl` column; interiors use stacked hairline lists and a quiet help nav instead of bordered card grids.
 
 Home order: hero (left-aligned headline, lead, dual CTAs, one inset product shot) → logos (title, body, marks) → task story (centred title, then each of the four steps as its own block of three frame rows: number, title and one-line intro; the full-width shot; two explanation points side by side from `md` up; no scroll behaviour) → repo-as-CMS → what you keep → setup → FAQ → footer CTA. The hero uses `pt-section` (`md:pt-section-wide` at the page top); every other section is frame rows, separated by their padding.
 
@@ -155,7 +155,7 @@ The home page does **not** use painting stages or raised shadows on product plat
 
 ## Shapes
 
-Buttons use `--radius-md` (0.5rem) and are compact, never pills. Product panels, carousel cards and the tab frame use `--radius-md`; large bands and the three feature cards are square-edged frames. `full` is reserved for status pills, tags, avatars, carousel arrows, the blog category filters and the top of the `Arch` half-circle.
+Buttons use `--radius-md` (0.5rem) and are compact, never pills. Product panels, carousel cards and the tab frame use `--radius-md`; large bands and the three feature cards are square-edged frames. `full` is reserved for status pills, tags, avatars, carousel arrows and the blog category filters.
 
 ## Motion
 
@@ -179,7 +179,7 @@ There is one orchestrated page-load moment: the hero headline arrives word by wo
 - **Hero**: ASCII bear mascot, then left-aligned display headline, lead, dual CTAs, then one inset product shot.
 - **Logos**: one centred frame row — section title, short body, then two rows — Stack (Astro, Markdown, GitHub, plus a stacked Next/Nuxt/Remix/Svelte cluster with a Coming soon badge) and Agents (Claude, Cursor, Codex icon+caption, OpenCode). Marks sit at `h-8`; no bordered cells on the lockups.
 - **TaskStory** (`#how-it-works`): a centred title row, then four task steps (start, edit, review, publish), each its own block of three frame rows: step number, title and one-line intro; the step's visual full width (a clip for start and edit, a slideshow for review — inbox, conversation, what changed — and publish — greenlit, published); two explanation points side by side.
-- **RepoCms**: the title in an `Arch`, then the changes-diff shot in its own row, then three icon points (git, diff, agents) as hairline-split cells.
+- **RepoCms**: the centred title in a plain row, then the changes-diff shot in its own row, then three icon points (git, diff, agents) side by side.
 - **Keep**: a title row, then a square-edged hairline grid (`gap-px` on `bg-line`) of icon, title and body cells — one column on mobile, two at `sm`, three at `lg`.
 - **Setup**: a title row, three numbered steps (download with the download button, open, skill) as hairline-split cells, the Projects screen capture with a caption in its own row, then a requirements row linking to the compatibility Help article.
 - **FAQ**: one row split 2:3 — title and intro on the left, hairline accordion on the right (stacked below `md`) — with FAQPage JSON-LD.
