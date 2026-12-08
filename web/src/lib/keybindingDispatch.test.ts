@@ -142,6 +142,15 @@ describe("keybinding dispatch", () => {
     expect(repeat.defaultPrevented).toBe(true);
   });
 
+  it("leaves a held key to the browser when no handler is mounted for it (F1.6 with F1.7)", () => {
+    const find = { key: "f", code: "KeyF", metaKey: true, repeat: true };
+    expect(press(find).defaultPrevented).toBe(false);
+    const w = mountHandler("settingsSearch", vi.fn());
+    expect(press(find).defaultPrevented).toBe(true);
+    w.unmount();
+    expect(press(find).defaultPrevented).toBe(false);
+  });
+
   it("ignores keys while an input method is composing (F1.6)", () => {
     const run = vi.fn();
     mountTracked("palette", run);
