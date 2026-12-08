@@ -103,7 +103,7 @@ This adds one preference route and one file in the daemon; there is no `orso.yml
 - F4.12: Given local overrides exist and the daemon has none (a launch after an earlier failed save), when the app starts, then the local overrides are sent to the daemon. Given the daemon has overrides, they replace the local copy.
 - F4.13: Given the designer changes a binding before the daemon's copy has loaded, then their change is kept and saved, and the later load does not overwrite it.
 - F4.14: Given the daemon is sent overrides that are not a map of action id → key string or `null`, or hold more than 100 entries, or exceed 8 KB, then it answers 400 and keeps the saved file.
-- F4.15: Given the designer records Alt+K or Shift+1, then it is shown as ⌥K or ⇧1, is saved, and works by that key.
+- F4.15: Given the designer records Alt+K or Mod+Shift+1, then it is shown as ⌥K or ⇧⌘1 (Alt+K or Ctrl+Shift+1 off macOS), is saved, and works by that key.
 
 ## Tests
 
