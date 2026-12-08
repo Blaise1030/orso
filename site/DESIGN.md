@@ -155,7 +155,7 @@ The home page does **not** use painting stages or raised shadows on product plat
 
 ## Shapes
 
-Buttons use `--radius-md` (0.5rem) and are compact, never pills. Product panels, carousel cards and the tab frame use `--radius-md`; large bands and the three feature cards are square-edged frames. `full` is reserved for status pills, tags, avatars, carousel arrows and the blog category filters.
+Buttons use `--radius-md` (0.5rem) and are compact, never pills. Product panels, carousel cards and the tab frame use `--radius-md`; large bands are square-edged; the Keep cards use `--radius-lg`. `full` is reserved for status pills, tags, avatars, carousel arrows and the blog category filters.
 
 ## Motion
 
@@ -180,7 +180,7 @@ There is one orchestrated page-load moment: the hero headline arrives word by wo
 - **Logos**: one centred frame row — section title, short body, then two rows — Stack (Astro, Markdown, GitHub, plus a stacked Next/Nuxt/Remix/Svelte cluster with a Coming soon badge) and Agents (Claude, Cursor, Codex icon+caption, OpenCode). Marks sit at `h-8`; no bordered cells on the lockups.
 - **TaskStory** (`#how-it-works`): a centred title row, then four task steps (start, edit, review, publish), each its own block of three frame rows: step number, title and one-line intro; the step's visual full width (a clip for start and edit, a slideshow for review — inbox, conversation, what changed — and publish — greenlit, published); two explanation points side by side.
 - **RepoCms**: the centred title in a plain row, then the changes-diff shot in its own row, then three icon points (git, diff, agents) side by side.
-- **Keep**: a title row, then a square-edged hairline grid (`gap-px` on `bg-line`) of icon, title and body cells — one column on mobile, two at `sm`, three at `lg`.
+- **Keep**: a title row, then a grid of `bg-sand` cards with `rounded-lg` corners (`gap-4`, `p-8`) holding icon, title and body — one column on mobile, two at `sm`, three at `lg`.
 - **Setup**: a title row, three numbered steps (download with the download button, open, skill) as hairline-split cells, the Projects screen capture with a caption in its own row, then a requirements row linking to the compatibility Help article.
 - **FAQ**: one row split 2:3 — title and intro on the left, hairline accordion on the right (stacked below `md`) — with FAQPage JSON-LD.
 - **Blog**: one featured post with cover (or proof-sheet artwork) on the left and date · category, headline and excerpt on the right (stacked on small screens) — above a "Recent posts" bar with rounded category filters and a client-side search. Other posts are stacked hairline list rows (date, category, title, excerpt) — no bordered grid cells. A post is a single `max-w-measure` column: back link, meta, title, lead, cover or proof-sheet artwork, inline TOC when needed, then prose. Keep-reading below uses the same list rows.

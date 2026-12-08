@@ -19,9 +19,9 @@ const items = [
     <h2 id="keep-title" class="w-full text-title tracking-display text-ink md:max-w-3/4">{t("home.keep.title")}</h2>
   </div>
 
-  <ul class="frame-cell m-0 grid list-none grid-cols-1 gap-10 p-0 sm:grid-cols-2 lg:grid-cols-3">
+  <ul class="frame-cell m-0 grid list-none grid-cols-1 gap-4 px-6 py-0 sm:grid-cols-2 md:px-10 lg:grid-cols-3">
     {items.map((item) => (
-      <li class="min-w-0 px-6 py-10 md:px-10">
+      <li class="min-w-0 rounded-lg bg-sand p-8">
         <UIcon name={item.icon} class="size-6 text-ink" aria-hidden="true" />
         <h3 class="mt-4 text-body font-medium text-ink">{t(`home.keep.items.${item.key}.title`)}</h3>
         <p class="mt-2 text-small text-muted">{t(`home.keep.items.${item.key}.body`)}</p>
