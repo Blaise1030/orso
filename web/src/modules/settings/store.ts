@@ -6,8 +6,12 @@ import type { SettingsDoc } from "@/core/types";
 import { stringify } from "yaml";
 import { parseSettings, schemaProblems, type SettingsProblem } from "./settingsLint";
 import { errorMessage } from "@orso/utils";
+import { toast } from "@/lib/toast";
 
 export interface SettingsConflict { reason: "stale_content" | "branch_changed"; message: string }
+
+/** The toast of a failed save: a repeat replaces it, and a later successful save closes it. */
+const SAVE_TOAST = "settings-save";
 
 /** The settings files, in the order the daemon looks for them. */
 export const SETTINGS_FILES = ["orso.yml", "orso.json"] as const;
@@ -84,16 +88,23 @@ export const useSettingsStore = defineStore("settings", () => {
   function apply(next: SettingsDoc) {
     doc.value = next; resetDraft(); changedOnDisk.value = false; clearSaveState();
   }
-  /** Map a refused read or write onto Create Change, conflict, problems, or an error message; the draft stays. */
-  function recordFailure(err: unknown) {
+  /**
+   * Map a refused read or write onto Create Change, conflict, or problems; the draft stays. Any other
+   * failure of a save is a toast, of a load the inline `error` (the panel has no document to show).
+   */
+  function recordFailure(err: unknown, kind: "save" | "load") {
     if (err instanceof ApiError) {
       if (err.code === "CHANGE_REQUIRED") needsChange.value = true;
       else if (err.reason === "stale_content" || err.reason === "branch_changed") conflict.value = { reason: err.reason, message: err.message };
       else if (err.reason === "invalid_settings" && err.details?.length) {
         saveErrors.value = err.details.map(d => ({ path: d.path, message: d.message }));
       }
-      else error.value = err.message;
-    } else error.value = errorMessage(err);
+      else fail(kind, err.message);
+    } else fail(kind, errorMessage(err));
+  }
+  function fail(kind: "save" | "load", message: string) {
+    if (kind === "load") error.value = message;
+    else toast.error("Couldn't save settings", { id: SAVE_TOAST, description: message });
   }
 
   /**
@@ -126,7 +137,7 @@ export const useSettingsStore = defineStore("settings", () => {
       if (!dirty.value) apply(next);
       else if (next.hash !== doc.value?.hash) changedOnDisk.value = true;
     } catch (err) {
-      if (version === request) recordFailure(err);
+      if (version === request) recordFailure(err, "load");
     } finally { if (version === request) loading.value = false; }
   }
 
@@ -140,7 +151,7 @@ export const useSettingsStore = defineStore("settings", () => {
       const next = await daemon.api.settings(id);
       if (version === request) apply(next);
     } catch (err) {
-      if (version === request) recordFailure(err);
+      if (version === request) recordFailure(err, "load");
     } finally { if (version === request) loading.value = false; }
   }
 
@@ -187,12 +198,13 @@ export const useSettingsStore = defineStore("settings", () => {
         ...(convertTo.value ? { file: convertTo.value } : {}),
       });
       if (gen !== generation) return next;
+      toast.dismiss(SAVE_TOAST);
       // Edits typed while the request was in flight stay in the draft, rebased on the saved file.
       if (text.value === submitted) apply(next);
       else { doc.value = next; convertTo.value = null; changedOnDisk.value = false; clearSaveState(); }
       return next;
     } catch (err) {
-      if (gen === generation) recordFailure(err);
+      if (gen === generation) recordFailure(err, "save");
       throw err;
     } finally { if (gen === generation) saving.value = false; }
   }
