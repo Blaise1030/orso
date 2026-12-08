@@ -157,21 +157,21 @@ async function choose(choice: ConflictChoice) {
   if (!file.value) return;
   busy.value = true;
   try { await store.chooseConflict(props.projectId, file.value.path, choice); }
-  catch { /* Error shown from store. */ }
+  catch { /* The store shows the toast; the view stays as it was. */ }
   finally { busy.value = false; }
 }
 
 async function finish() {
   busy.value = true;
   try { await store.finishConflict(props.projectId); }
-  catch { /* Error shown from store. */ }
+  catch { /* The store shows the toast; the view stays as it was. */ }
   finally { busy.value = false; }
 }
 
 async function abandon() {
   busy.value = true;
   try { await store.abandonConflict(props.projectId); }
-  catch { /* Error shown from store. */ }
+  catch { /* The store shows the toast; the view stays as it was. */ }
   finally { busy.value = false; confirmAbandon.value = false; }
 }
 </script>
