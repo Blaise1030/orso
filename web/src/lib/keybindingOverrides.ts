@@ -119,8 +119,10 @@ const SAVE_TOAST = "keybindings-save";
 
 let keeping = false;
 let remote: OverridesStore | null = null;
-/** The actions changed before the daemon's copy arrived; `null` once it has (or failed to). */
+/** The actions changed before the daemon's copy was read; `null` once it has been. */
 let changedEarly: Set<ActionId> | null = new Set();
+/** The daemon was asked for its copy and didn't answer; it is asked again before anything is saved. */
+let loadFailed = false;
 let saves: Promise<unknown> = Promise.resolve();
 
 /**
@@ -130,6 +132,7 @@ let saves: Promise<unknown> = Promise.resolve();
  */
 export function loadKeybindingOverrides(): void {
   remote = null;
+  loadFailed = false;
   applyOverrides(sanitizeOverrides(readLocal()));
   changedEarly = new Set();
   if (keeping) return;
@@ -143,6 +146,8 @@ export function loadKeybindingOverrides(): void {
         const was = JSON.parse(before) as Overrides;
         const now = JSON.parse(json) as Overrides;
         for (const { id } of ACTIONS) if (was[id] !== now[id]) changedEarly.add(id);
+        // Nothing is sent over a copy that was never read: read it again first.
+        if (loadFailed) syncAfterChange();
       } else {
         saveToDaemon();
       }
@@ -150,6 +155,16 @@ export function loadKeybindingOverrides(): void {
     // Written in the same tick as the change, so a reload straight after still reads it.
     { flush: "sync" },
   );
+}
+
+const reportSaveFailed = () =>
+  toast.error("Couldn't save keybindings", { id: SAVE_TOAST, description: "They still work here, but may not be there after a restart." });
+
+/** A change while the daemon's copy is unread: ask for it again, then save on top of it. */
+function syncAfterChange() {
+  const store = remote;
+  if (!store) return;
+  saves = saves.then(() => readDaemonCopy(store)).then((read) => (read ? toast.dismiss(SAVE_TOAST) : reportSaveFailed()));
 }
 
 /** Sends the bindings as they are now; one save at a time, so the daemon ends on the last. */
@@ -161,7 +176,7 @@ function saveToDaemon() {
     .then(() => store.save(overrides))
     .then(
       () => toast.dismiss(SAVE_TOAST),
-      () => toast.error("Couldn't save keybindings", { id: SAVE_TOAST, description: "They still work here, but may not be there after a restart." }),
+      reportSaveFailed,
     );
 }
 
@@ -186,24 +201,35 @@ function withEarlyChanges(daemon: Overrides, changed: Set<ActionId>): Overrides 
  * Bring the daemon's overrides into the registry, which a desktop relaunch needs because its
  * local storage starts empty. With none saved there, the local ones are sent up, so nobody loses
  * theirs. A change made while this waited is kept, laid over what the daemon had, and saved.
- * Never throws: when the daemon can't be reached the local copy stands.
+ * Never throws: when the daemon can't be reached the local copy stands, and a change made then is
+ * not saved over a copy that was never read (it waits until the daemon answers).
  */
 export async function connectKeybindingOverrides(store: OverridesStore): Promise<void> {
   remote = store;
-  let saved: Record<string, string | null> | null | undefined;
+  const read = await readDaemonCopy(store);
+  // Changes made while waiting could not be saved: say so, and try again on the next one.
+  if (!read && changedEarly && changedEarly.size > 0) reportSaveFailed();
+}
+
+/** Reads the daemon's copy and applies it; `false` when it couldn't be read. */
+async function readDaemonCopy(store: OverridesStore): Promise<boolean> {
+  let saved: Record<string, string | null> | null;
   try {
     saved = await store.load();
   } catch {
-    saved = undefined;
+    loadFailed = true;
+    return false;
   }
+  loadFailed = false;
   const changed = changedEarly ?? new Set<ActionId>();
   changedEarly = null;
   let send = changed.size > 0;
   if (saved) {
     const daemon = sanitizeOverrides(saved);
     applyOverrides(changed.size > 0 ? withEarlyChanges(daemon, changed) : daemon);
-  } else if (saved === null && Object.keys(currentOverrides()).length > 0) {
+  } else if (Object.keys(currentOverrides()).length > 0) {
     send = true;
   }
   if (send) saveToDaemon();
+  return true;
 }

@@ -278,7 +278,7 @@ describe("overrides kept by the daemon (F4.10 to F4.13)", () => {
     expect(order[1]).toEqual({ newTask: "Mod+Shift+K", chat: "Mod+Shift+J" });
   });
 
-  it("keeps the local copy when the daemon can't be reached, and says so when a save fails (F4.11)", async () => {
+  it("keeps the local copy when the daemon can't be reached, and says so when a change can't be saved (F4.11)", async () => {
     localStorage.setItem(KEYBINDINGS_KEY, JSON.stringify({ palette: "Alt+K" }));
     loadKeybindingOverrides();
     const store = {
@@ -299,9 +299,39 @@ describe("overrides kept by the daemon (F4.10 to F4.13)", () => {
 
     // Failing again replaces the toast rather than stacking another.
     setBinding("chat", "Mod+Shift+J");
-    // The second failure has been reported (in place of the first) before we look.
     await vi.waitFor(() => expect(updates).toBe(1));
     expect(toasts).toHaveLength(1);
+  });
+
+  it("never saves what it holds over a daemon copy it has not read: it reads it first, and keeps it", async () => {
+    loadKeybindingOverrides();
+    let reachable = false;
+    const store = {
+      load: vi.fn(async () => {
+        if (!reachable) throw new Error("starting up");
+        return { chat: "Mod+Shift+L", palette: "Alt+K" } as Record<string, string | null>;
+      }),
+      save: vi.fn(async (_o: unknown) => undefined),
+    };
+    await connectKeybindingOverrides(store);
+
+    // The daemon is still unreachable: the change is kept here, and nothing is sent in its place.
+    setBinding("newTask", "Mod+Shift+K");
+    await vi.waitFor(() => expect(toasts).toHaveLength(1));
+    expect(store.save).not.toHaveBeenCalled();
+
+    // Once it answers, the daemon's other overrides are kept next to the change, not replaced by it.
+    reachable = true;
+    setBinding("projects", "Mod+Shift+P");
+    await vi.waitFor(() => expect(store.save).toHaveBeenCalledTimes(1));
+    expect(store.save).toHaveBeenCalledWith({
+      chat: "Mod+Shift+L",
+      palette: "Alt+K",
+      newTask: "Mod+Shift+K",
+      projects: "Mod+Shift+P",
+    });
+    expect(bindingFor("chat")).toBe("Mod+Shift+L");
+    expect(toasts).toHaveLength(0);
   });
 
   it("closes the failure toast once a later save goes through", async () => {
@@ -355,7 +385,7 @@ describe("overrides kept by the daemon (F4.10 to F4.13)", () => {
     await vi.waitFor(() => expect(store.save).toHaveBeenCalledWith({ newTask: "Mod+Shift+K", chat: null }));
   });
 
-  it("still saves a change made before a load that failed", async () => {
+  it("reports a change made before a load that failed, which it could not save", async () => {
     loadKeybindingOverrides();
     const store = {
       load: () => Promise.reject(new Error("offline")),
@@ -364,6 +394,8 @@ describe("overrides kept by the daemon (F4.10 to F4.13)", () => {
     const connected = connectKeybindingOverrides(store);
     setBinding("newTask", "Mod+Shift+K");
     await connected;
-    await vi.waitFor(() => expect(store.save).toHaveBeenCalledWith({ newTask: "Mod+Shift+K" }));
+    await vi.waitFor(() => expect(toasts).toHaveLength(1));
+    expect(store.save).not.toHaveBeenCalled();
+    expect(bindingFor("newTask")).toBe("Mod+Shift+K");
   });
 });

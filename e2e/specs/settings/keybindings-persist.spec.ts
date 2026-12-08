@@ -1,5 +1,5 @@
 import { api } from "../../fixtures/daemon";
-import { expect, notifications, testWithOwnPrefs as test } from "../../fixtures/orso";
+import { expect, notifications, test } from "../../fixtures/orso";
 
 // ControlOrMeta is Playwright's "Mod": ⌘ on a Mac, Ctrl elsewhere, as the app reads it.
 const KEY = "orso.keybindings";
@@ -88,9 +88,11 @@ test("a daemon that answers an error leaves this browser's own bindings alone, w
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ newTask: "Mod+Shift+K" }));
   }, KEY);
 
+  const refused = page.waitForResponse((r) => r.url().includes("/api/setup/keybindings") && r.status() === 500);
   await page.goto(`${origin}/?t=${token}`);
   await page.goto(`${origin}/p/${projectId}/preview`);
   await expect(page.getByTestId("project-rail")).toBeVisible({ timeout: 60_000 });
+  await refused;
 
   await page.keyboard.press("ControlOrMeta+Shift+k");
   await expect(page.getByRole("dialog", { name: "New task" })).toBeVisible();

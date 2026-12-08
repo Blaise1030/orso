@@ -1,6 +1,4 @@
 import { execFileSync } from "node:child_process";
-import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 
 import { expect, test as base, type Locator, type Page } from "@playwright/test";
@@ -51,21 +49,6 @@ export const test = base.extend<{ orso: orsoEnv; templateProject: TemplateProjec
     },
     { timeout: 600_000 },
   ],
-});
-
-/**
- * `test`, with a daemon that keeps app-wide preferences (keybindings, rail order) in a throwaway
- * folder. Use it in a spec that saves one, so it never writes the real ones or reads a saved one.
- */
-export const testWithOwnPrefs = test.extend({
-  orso: async ({}, use) => {
-    const prefs = fs.mkdtempSync(path.join(os.tmpdir(), "orso-e2e-prefs-"));
-    // The prefs folder is the parent of the runtime folder.
-    const env = await startorso({ env: { ORSO_RUNTIME_DIR: path.join(prefs, "runtimes") } });
-    await use(env);
-    await env.stop();
-    fs.rmSync(prefs, { recursive: true, force: true });
-  },
 });
 
 /** The task controls (picker, share, status) sit in the project header; wait for them. */
