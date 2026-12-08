@@ -1,6 +1,6 @@
 # AI SDLC
 
-How a feature goes from idea to release when agents do the work. Agents run locally, with no cloud agent. 🧑 marks a gate, where the agent stops and waits for a human.
+How a feature goes from idea to release when agents do the work. Agents run and verify locally, with no cloud agent and no CI gate: the agent runs the checks in [verification.md](verification.md) on its machine and records them in the PR, so no one waits on GitHub Actions. 🧑 marks a gate, where the agent stops and waits for a human.
 
 Run it with the `/shipkit` skill from the [shipit](https://github.com/Blaise1030/shipit) plugin, which `.claude/settings.json` installs for this repo (accept the plugin prompt when you trust the folder, or run `/plugin install shipit@shipit`). The skill holds the process, one file per phase (`spec.md`, `plan.md`, `release.md`, `retro.md`), plus `init.md`, which sets up the rules below. Each slice is built and reviewed by the plugin's `/buildkit` skill (`build.md`, `review.md`), which also works on its own for a single issue. This doc holds **this repo's rules**, which the skill looks up here.
 
@@ -56,5 +56,5 @@ Steps 3 and 4 go in one PR to `main`, titled `docs(site): landing and help for v
 
 These are still manual. Automate them only if a retro shows it's needed:
 
-- CI: security audit jobs, and e2e on the release PR.
+- Security audit jobs, and a release-PR check, in a workflow. Until then the release checklist runs them by hand.
 - Branch protection on `main` ([docs/branch-protection.md](../branch-protection.md)).

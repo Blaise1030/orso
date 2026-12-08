@@ -27,7 +27,7 @@ Rules:
 2. **Used by two or more → it moves to a shared folder, owned by Platform.** On the web that's `web/src/lib/`, `web/src/components/` or `components/ui/`. In Rust it's `src/infrastructure/` or a Platform file. Move it in the PR that adds the second user.
 3. **Other modules import only from `index.ts`.** `@/modules/review` is fine; `@/modules/review/store` is not. In Rust, use only items the module marks `pub` in `mod.rs`.
 4. **`src/http/mod.rs` only wires routes.** Handlers live in `src/<module>/http.rs`.
-5. **A new module** gets all its folders, an `AGENTS.md`, and a CODEOWNERS line for each folder, in the same PR. CI finds its tests by folder name ([testing.md](testing.md#which-tests-ci-runs)), so keep them in `tests/<module>/` and `e2e/specs/<module>/`.
+5. **A new module** gets all its folders, an `AGENTS.md`, and a CODEOWNERS line for each folder, in the same PR. The test selector finds its tests by folder name ([testing.md](testing.md#which-tests-are-picked)), so keep them in `tests/<module>/` and `e2e/specs/<module>/`.
 
 ### Moving there
 
@@ -58,7 +58,7 @@ Dependency rules:
 1. Feature modules may depend on Platform, and on another module's `pub` API.
 2. **No cycles.** If two modules need each other, one direction becomes an event.
 3. A new port, a new event type or a new `AppState` field goes through Platform review ([ownership.md](ownership.md#shared-seams)).
-4. Depend on another module through its `pub` API or an event, never by reading its files. CI picks which tests to run from those links; any other dependency must be registered in `.github/scripts/ci-select.mjs` ([testing.md](testing.md#which-tests-ci-runs)).
+4. Depend on another module through its `pub` API or an event, never by reading its files. The test selector picks which tests to run from those links; any other dependency must be registered in `.github/scripts/ci-select.mjs` ([testing.md](testing.md#which-tests-are-picked)).
 
 Event names are constants in `src/events.rs`, next to the payload they carry. A subscriber that reacts in the background is started once from `composition::start_subscribers`. Example: `changes` emits `CHANGE_MERGED`; `review::http::clean_assets_on_merge` subscribes.
 

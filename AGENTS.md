@@ -12,8 +12,8 @@ Moved to [docs/conventions/architecture.md](docs/conventions/architecture.md).
 |---|---|
 | Dev (daemon :7800 + Vite :5173) | `just dev` |
 | Full build | `just build` |
-| Tests the change affects (use this) | `just test-affected` |
-| All tests (CI runs these) | `just test` |
+| Tests the change affects, with e2e (the PR gate; use this) | `just test-affected --e2e` |
+| All tests (before a PR when shared code changed) | `just test` |
 | Rust tests | `cargo test` |
 | Web tests | `pnpm -C web test` |
 | E2E (Playwright) | `just e2e` |

@@ -12,7 +12,7 @@ BUILD → REVIEW ↺ → 🧑merge
 ```
 
 - [build.md](build.md): test-first, until every acceptance criterion has a passing test. Tests follow [writing-good-tests.md](writing-good-tests.md).
-- [review.md](review.md): prove it with real check output, open a draft PR, then loop on fresh-eyes, code and security review and CI until clean.
+- [review.md](review.md): prove it with real check output, open a draft PR, then loop on fresh-eyes, code and security review until clean.
 
 ## Requires
 
@@ -79,7 +79,7 @@ Nothing is stored except the branch, the PR and the tracker item.
 | No branch for the item | build.md |
 | Branch with commits, no PR | review.md, from **Prove it** |
 | PR draft, red, or with unaddressed findings | review.md, next pass |
-| PR ready and green, no unaddressed findings | Merge gate: ask the human to merge |
+| PR ready, every required check passing, no unaddressed findings | Merge gate: ask the human to merge |
 
 ## Done
 
@@ -89,7 +89,7 @@ Every item, with evidence:
 - A unit test for every acceptance criterion, passing.
 - `test_critic` found no criterion without a test and no test that can't fail.
 - Every required check passing on the final commit (the output is in the PR).
-- The PR is ready for review, CI is green, and the PR closes the tracker item (`Closes #<id>` on GitHub).
+- The PR is ready for review, every required check passes (from your own run, as the project's rules say), and the PR closes the tracker item (`Closes #<id>` on GitHub).
 - A demo is saved, if the change touches UI.
 - The PR body has a `Deploy:` section: `merge only`, or each step the change needs at deploy time beyond merging (a migration, config, infra, a flag, an order against another deploy). Don't edit the feature's deployment item: release.md collects these.
 
