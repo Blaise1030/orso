@@ -69,6 +69,17 @@ async function askAndLoad() {
   await flushPromises();
   return { el, win };
 }
+/** Every `message` listener added while the host ran has been removed again (and there was one). */
+function expectNoLeftoverListeners(
+  added: { mock: { calls: unknown[][] } },
+  removed: { mock: { calls: unknown[][] } },
+) {
+  const messageListeners = added.mock.calls.filter(([type]) => type === "message");
+  expect(messageListeners.length).toBeGreaterThan(0);
+  for (const [type, fn] of messageListeners) {
+    expect(removed.mock.calls.some(([t, f]) => t === type && f === fn)).toBe(true);
+  }
+}
 const lastCapture = (win: { postMessage: ReturnType<typeof vi.fn> }) =>
   win.postMessage.mock.calls.map((c) => c[0] as { op: string; id: number; rect: unknown }).filter((m) => m.op === "capture").at(-1)!;
 
@@ -96,14 +107,15 @@ describe("ScreenshotHost", () => {
     expect(Array.from(new Uint8Array(await body.arrayBuffer()))).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   });
 
-  it("cuts a page taller than the screen at the viewport: only the frame's own 1440 × 900 is asked for", async () => {
+  it("asks for the first screen only: a frame laid out taller than the viewport is cut at 900", async () => {
     mountHost();
     hDaemon.daemon.emit({ ...REQUEST });
     await flushPromises();
     const el = captureFrame()!;
     const win = fakeWindow(el);
-    // The page itself is 3000 px tall, but the frame is the viewport, however tall the page.
-    el.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width: 1440, height: 900 });
+    // However tall the frame turns out (a page that grows it, a pane that didn't fit), only the
+    // desktop viewport is asked for: no scrolling, no full page.
+    el.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width: 1440, height: 3000 });
     Object.defineProperty(el, "offsetWidth", { configurable: true, value: 1440 });
     reply(win, { op: "ready", capture: true });
     await flushPromises();
@@ -154,9 +166,7 @@ describe("ScreenshotHost", () => {
     expect(captureFrame()).toBeNull();
     expect(document.body.querySelector("[data-testid='screenshot-host']")).toBeNull();
     expect(vi.getTimerCount()).toBe(0);
-    for (const [type, fn] of added.mock.calls) {
-      if (type === "message") expect(removed.mock.calls.some(([t, f]) => t === type && f === fn)).toBe(true);
-    }
+    expectNoLeftoverListeners(added, removed);
   });
 
   it("removes its frame, timers and listeners when it fails too, and says why", async () => {
@@ -168,15 +178,31 @@ describe("ScreenshotHost", () => {
     await flushPromises();
     expect(captureFrame()).not.toBeNull();
     // The bridge never says ready: the page gets 5 seconds, then the window gives up.
-    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersByTimeAsync(4_999);
+    await flushPromises();
+    expect(captureFrame()).not.toBeNull();
+    expect(answer).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
     await flushPromises();
 
     expect(captureFrame()).toBeNull();
     expect(vi.getTimerCount()).toBe(0);
     expect(answer).toHaveBeenCalledWith("site-1", "r1", { error: "The page didn't load in time, try again." });
-    for (const [type, fn] of added.mock.calls) {
-      if (type === "message") expect(removed.mock.calls.some(([t, f]) => t === type && f === fn)).toBe(true);
-    }
+    expectNoLeftoverListeners(added, removed);
+  });
+
+  it("leaves nothing behind when the app goes away in the middle of a capture", async () => {
+    vi.useFakeTimers();
+    const added = vi.spyOn(window, "addEventListener");
+    const removed = vi.spyOn(window, "removeEventListener");
+    const w = mountHost();
+    await askAndLoad();
+    expect(captureFrame()).not.toBeNull();
+    w.unmount();
+    mounted = null;
+    expect(captureFrame()).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+    expectNoLeftoverListeners(added, removed);
   });
 
   it("answers with the bridge's own message when its capture fails", async () => {

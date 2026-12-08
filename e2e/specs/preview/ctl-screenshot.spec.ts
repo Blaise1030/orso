@@ -77,21 +77,34 @@ function expectDesktopShot(shot: { path: string; width: number; height: number; 
   // The header is the truth: what is reported is what the file is.
   expect(pngSize(shot.path)).toEqual({ width: shot.width, height: shot.height });
   expect(Math.max(shot.width, shot.height)).toBeLessThanOrEqual(1600);
-  // 1440 × 900 laid out, then cut at that height however tall the page is (the first screen only).
-  expect(shot.width / shot.height).toBeCloseTo(1440 / 900, 1);
+}
+
+/** At 1x the shot is the desktop viewport exactly: 1440 × 900, cut there however tall the page is. */
+function expectDesktopShotAt1x(shot: { width: number; height: number }) {
+  expect({ width: shot.width, height: shot.height }).toEqual({ width: 1440, height: 900 });
 }
 
 test("an agent gets a PNG of the home page at desktop size", async ({ page, orso, templateProject }) => {
   await openApp(page, orso, templateProject);
   const shot = printed(await askAgentForAScreenshot(orso, templateProject.id));
   expectDesktopShot(shot);
+  expectDesktopShotAt1x(shot);
   // Saved in the daemon's state folder, never in the site.
   expect(shot.path.startsWith(path.join(orso.tmp, "projects", ".orso", templateProject.id, "screenshots"))).toBe(true);
 });
 
 test("the person's preview frame keeps its page and nothing from the capture is left", async ({ page, orso, templateProject }) => {
   await openApp(page, orso, templateProject);
+  // The person is looking at another page, at tablet size: the capture is none of that.
+  const address = page.getByTestId("preview-address");
+  await address.fill("/posts");
+  await address.press("Enter");
+  await expect(address).toHaveValue("/posts", { timeout: 60_000 });
+  await page.getByTestId("viewport-size").click();
+  await page.getByRole("menuitemcheckbox", { name: /^Tablet/ }).click();
+  await expect(page.getByTestId("viewport-size")).toHaveAttribute("aria-label", /^Viewport: Tablet/);
   const frame = page.getByTestId("preview-frame");
+  await expect(frame).toHaveAttribute("src", /\/posts\/?(\?|$)/);
   type Seen = { sawCapture: boolean; kept: Element; atRemoval: { connected: boolean; src: string } | null };
   const src = await frame.evaluate((el) => {
     const w = window as unknown as { __seen: Seen };
@@ -109,6 +122,7 @@ test("the person's preview frame keeps its page and nothing from the capture is 
 
   const shot = printed(await askAgentForAScreenshot(orso, templateProject.id));
   expectDesktopShot(shot);
+  expectDesktopShotAt1x(shot);
 
   // The capture did happen in this window, in a frame of its own, and it is gone again...
   const seen = await page.evaluate(() => {
@@ -121,7 +135,8 @@ test("the person's preview frame keeps its page and nothing from the capture is 
   // ...and when it went, the visible frame was the very same element, still on the same page.
   // (The turn's end remounts the preview afterwards, as it does for every turn: not the capture.)
   expect(seen.atRemoval).toEqual({ connected: true, src });
-  await expect(page.getByTestId("preview-address")).toHaveValue("/");
+  await expect(address).toHaveValue("/posts");
+  await expect(page.getByTestId("viewport-size")).toHaveAttribute("aria-label", /^Viewport: Tablet/);
 });
 
 test.describe("on a 2x screen", () => {

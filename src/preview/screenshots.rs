@@ -32,6 +32,9 @@ pub const MAX_PNG_BYTES: usize = 4 * 1024 * 1024;
 /// gives up on its own before this (5 s for the page, 3 s for the capture).
 const WAIT: Duration = Duration::from_secs(9);
 
+/// Longest message from an app window that is passed on to the command.
+const MESSAGE_MAX: usize = 300;
+
 /// What the waiting command is told when no window answered in time.
 pub const NO_WINDOW: &str =
     "No orso window took the screenshot. Open this project in orso, then try again.";
@@ -170,7 +173,7 @@ pub async fn answer(
                 "No screenshot is waiting for that request",
             ));
         };
-        let _ = waiting.send(Err(message));
+        let _ = waiting.send(Err(tidy(&message)));
         return Ok(());
     }
     if content_type != "image/png" {
@@ -205,6 +208,16 @@ pub async fn answer(
         let _ = std::fs::remove_file(&path);
     }
     Ok(())
+}
+
+/// A message from the page's bridge, which is the page's data: control characters become spaces and
+/// it is cut at [`MESSAGE_MAX`] characters, so it is safe to print for an agent.
+fn tidy(message: &str) -> String {
+    let one_line: String = message
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    one_line.trim().chars().take(MESSAGE_MAX).collect()
 }
 
 /// `<state dir>/<project>/screenshots/`.

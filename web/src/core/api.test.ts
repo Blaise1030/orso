@@ -142,6 +142,7 @@ describe("createApi", () => {
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe("http://127.0.0.1:7800/api/projects/my%20proj/screenshots/r%201");
     expect(init?.method).toBe("POST");
+    expect((init?.headers as Record<string, string>)["Authorization"]).toBe("Bearer tok");
     expect((init?.headers as Record<string, string>)["Content-Type"]).toBe("image/png");
     expect(init?.body).toBe(png);
 

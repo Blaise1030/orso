@@ -233,8 +233,19 @@ async fn a_screenshot_leaves_the_project_checkout_untouched() {
             .current_dir(&dir)
             .output()
             .unwrap();
+        assert!(out.status.success(), "git status failed in {dir:?}");
         String::from_utf8(out.stdout).unwrap()
     };
+    // A real repository with files in it, so an unexpected write would show.
+    let tracked = std::process::Command::new("git")
+        .args(["ls-files"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert!(
+        !tracked.stdout.is_empty(),
+        "the project has no tracked files"
+    );
     let before = status();
 
     for _ in 0..3 {
@@ -244,7 +255,10 @@ async fn a_screenshot_leaves_the_project_checkout_untouched() {
         window.await.unwrap();
     }
 
-    assert_eq!(env.saved(&env.project).len(), 3);
+    let saved = env.saved(&env.project);
+    assert_eq!(saved.len(), 3);
+    // Nothing under the project's own folder; the files are in the daemon's state folder.
+    assert!(!env.shots_dir(&env.project).starts_with(&dir));
     assert_eq!(status(), before, "git status changed");
 }
 
@@ -256,6 +270,20 @@ async fn a_wrong_hook_token_is_refused_and_nothing_is_requested() {
     let (s, body) = send(&env.app, ctl_request(&env.project, "stale")).await;
     assert_eq!(s, StatusCode::FORBIDDEN, "{body}");
 
+    while let Ok(text) = rx.try_recv() {
+        let v: Value = serde_json::from_str(&text).unwrap();
+        assert_ne!(v["type"], "preview.capture", "asked the app anyway: {v}");
+    }
+}
+
+#[tokio::test]
+async fn the_token_of_a_chat_that_has_ended_is_refused_and_nothing_is_requested() {
+    let env = env().await;
+    let mut rx = env.state.events.subscribe();
+    env.state.chats.shutdown().await;
+
+    let (s, body) = send(&env.app, ctl_request(&env.project, &env.hook_token)).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "{body}");
     while let Ok(text) = rx.try_recv() {
         let v: Value = serde_json::from_str(&text).unwrap();
         assert_ne!(v["type"], "preview.capture", "asked the app anyway: {v}");
@@ -281,7 +309,7 @@ async fn with_no_window_answering_it_fails_in_time_and_a_late_answer_is_refused(
     let started = std::time::Instant::now();
     let (s, body) = send(&env.app, ctl_request(&env.project, &env.hook_token)).await;
     assert!(started.elapsed() < Duration::from_secs(5));
-    assert_ne!(s, StatusCode::OK, "{body}");
+    assert_eq!(s, StatusCode::GATEWAY_TIMEOUT, "{body}");
     assert_eq!(body["error"]["message"], NO_WINDOW, "{body}");
 
     // The request is forgotten: a window answering after the deadline is refused and saves nothing.
@@ -353,6 +381,18 @@ async fn an_answer_that_is_not_a_whole_png_or_is_too_big_saves_nothing() {
             "a JPEG",
             "image/png",
             vec![0xFF, 0xD8, 0xFF, 0xE0, 0, 0],
+            StatusCode::BAD_REQUEST,
+        ),
+        (
+            "a GIF",
+            "image/png",
+            b"GIF89a\x01\0\x01\0\0\0\0;".to_vec(),
+            StatusCode::BAD_REQUEST,
+        ),
+        (
+            "a WebP",
+            "image/png",
+            b"RIFF\x04\0\0\0WEBPVP8 ".to_vec(),
             StatusCode::BAD_REQUEST,
         ),
         (
@@ -477,6 +517,44 @@ async fn a_window_that_cannot_take_it_fails_the_command_with_its_message() {
         "The page took too long to capture."
     );
     assert!(env.saved(&env.project).is_empty());
+}
+
+#[tokio::test]
+async fn a_windows_message_reaches_the_agent_short_and_on_one_line() {
+    // The message comes from the page's own bridge, so it is data: bounded, no control characters.
+    let env = env().await;
+    let mut rx = env.state.events.subscribe();
+    let waiting = tokio::spawn({
+        let (app, p, t) = (env.app.clone(), env.project.clone(), env.hook_token.clone());
+        async move { send(&app, ctl_request(&p, &t)).await }
+    });
+    let request_id = next_capture(&mut rx).await["requestId"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let hostile = format!("boom\n\u{1b}[31m{}", "x".repeat(2000));
+    let (s, _) = send(
+        &env.app,
+        answer_request(
+            &env.project,
+            &request_id,
+            "application/json",
+            json!({ "error": hostile }).to_string().into_bytes(),
+            true,
+        ),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+
+    let (_, body) = waiting.await.unwrap();
+    let message = body["error"]["message"].as_str().unwrap();
+    assert!(message.starts_with("boom"), "{message}");
+    assert!(
+        message.chars().count() <= 300,
+        "{} chars",
+        message.chars().count()
+    );
+    assert!(!message.chars().any(char::is_control), "{message:?}");
 }
 
 #[tokio::test]

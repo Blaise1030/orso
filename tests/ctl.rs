@@ -234,3 +234,80 @@ fn screenshot_outside_an_agent_session_prints_one_sentence_and_fails() {
     let err = String::from_utf8(out.stderr).unwrap();
     assert_eq!(err.trim(), "orso ctl: run this inside a orso agent session");
 }
+
+/// F1.1 as the agent runs it: the real `orso ctl screenshot` binary against a served daemon, with
+/// a fake app window answering. One pretty JSON object `{path, width, height, note}` on stdout,
+/// exit 0, and `path` is a PNG that exists.
+#[tokio::test]
+async fn screenshot_prints_one_pretty_json_object_and_exits_zero() {
+    let (_t, st, id) = scaffolded(config()).await;
+    let token = live_hook_token(&st, &id).await;
+    let app = http::router(st.clone());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let served = app.clone();
+    tokio::spawn(async move { axum::serve(listener, served).await.unwrap() });
+
+    // The window: answers the request with a PNG header for 1440 × 900.
+    let mut rx = st.events.subscribe();
+    let window = tokio::spawn({
+        let (app, id) = (app.clone(), id.clone());
+        async move {
+            let ev = next_event_of(&mut rx, "preview.capture").await;
+            let mut png = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13];
+            png.extend_from_slice(b"IHDR");
+            png.extend_from_slice(&1440u32.to_be_bytes());
+            png.extend_from_slice(&900u32.to_be_bytes());
+            let req = Request::builder()
+                .method("POST")
+                .uri(format!(
+                    "/api/projects/{id}/screenshots/{}",
+                    ev["requestId"].as_str().unwrap()
+                ))
+                .header(header::HOST, "localhost")
+                .header(header::CONTENT_TYPE, "image/png")
+                .body(Body::from(png))
+                .unwrap();
+            assert_eq!(call(&app, req).await.0, StatusCode::OK);
+        }
+    });
+
+    let out = tokio::task::spawn_blocking(move || {
+        std::process::Command::new(env!("CARGO_BIN_EXE_orso"))
+            .args(["ctl", "screenshot"])
+            .env("ORSO_URL", format!("http://{addr}"))
+            .env("ORSO_PROJECT", id)
+            .env("ORSO_HOOK_TOKEN", token)
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    window.await.unwrap();
+
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stdout = String::from_utf8(out.stdout).unwrap();
+    // Pretty: one key per line, not a compact one-liner.
+    assert!(stdout.starts_with("{\n  \""), "{stdout}");
+    let v: Value = serde_json::from_str(&stdout).unwrap();
+    let keys: std::collections::BTreeSet<_> = v.as_object().unwrap().keys().cloned().collect();
+    assert_eq!(
+        keys,
+        ["height", "note", "path", "width"].map(String::from).into()
+    );
+    assert_eq!(
+        (v["width"].as_u64(), v["height"].as_u64()),
+        (Some(1440), Some(900))
+    );
+    assert_eq!(
+        v["note"],
+        "approximate: backgrounds, fonts and pseudo-elements may be missing"
+    );
+    assert!(std::path::Path::new(v["path"].as_str().unwrap()).is_file());
+
+    st.chats.shutdown().await;
+}

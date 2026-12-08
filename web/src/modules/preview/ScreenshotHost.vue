@@ -67,9 +67,10 @@ async function capture(current: Job) {
   try {
     const el = box.value?.querySelector<HTMLIFrameElement>(`iframe[data-testid='browser-frame-iframe-${KEY}']`);
     if (!el || !frame.value) throw new Error("The page didn't load in time, try again.");
-    // The frame is exactly the viewport, so its own rectangle is the first screen and no more.
+    // The frame's own rectangle, cut at the viewport: the first screen and no more.
     const { left, top, width, height } = el.getBoundingClientRect();
-    const dataUrl = await frame.value.captureSide(KEY, { x: left, y: top, width, height }, CAPTURE_MS);
+    const first = { x: left, y: top, width: Math.min(width, VIEWPORT.width), height: Math.min(height, VIEWPORT.height) };
+    const dataUrl = await frame.value.captureSide(KEY, first, CAPTURE_MS);
     const png = pngBlob(dataUrl);
     if (!png) throw new Error("The page didn't give a PNG.");
     if (job.value === current) answer(current, png);
