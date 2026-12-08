@@ -5,7 +5,7 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 
 import { api, startChange } from "../../fixtures/daemon";
-import { expect, test } from "../../fixtures/orso";
+import { expect, notifications, test } from "../../fixtures/orso";
 
 function git(cwd: string, args: string[]): string {
   return execFileSync("git", ["-c", "user.name=E2E", "-c", "user.email=e2e@example.com", "-c", "commit.gpgsign=false", ...args], {
@@ -238,7 +238,7 @@ Body
 
     await saveAndExpect(page, 200);
     await expect(page.getByTestId("content-unsaved")).toHaveCount(0);
-    await expect(page.getByTestId("content-save-error")).toHaveCount(0);
+    await expect(notifications(page)).not.toContainText("Couldn't save the page");
 
     // Saved on the change branch: the summary keeps its newline, the code keeps both rules.
     const saved = git(projectDir, ["show", `${branch}:${ENTRY_PATH}`]);

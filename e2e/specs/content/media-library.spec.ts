@@ -4,7 +4,7 @@ import path from "node:path";
 
 import type { Locator, Page } from "@playwright/test";
 
-import { expect, test } from "../../fixtures/orso";
+import { expect, notifications, test } from "../../fixtures/orso";
 
 /** A real 8x8 RGB PNG (decodable, so the daemon's byte inspection accepts it). */
 const TINY_PNG = Buffer.from(
@@ -108,7 +108,7 @@ async function addImagesAndSave(page: Page) {
   await page.getByTestId("image-insert").click();
   await saveAndExpect(page, 200);
   await expect(page.getByTestId("content-unsaved")).toHaveCount(0);
-  await expect(page.getByTestId("content-save-error")).toHaveCount(0);
+  await expect(notifications(page)).not.toContainText("Couldn't save the page");
 }
 
 test("uploads go to the configured media folder and the entry stores its public URL", async ({

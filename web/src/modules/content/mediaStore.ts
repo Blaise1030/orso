@@ -31,6 +31,9 @@ export function uploadBatches(files: File[]): File[][] {
   return batches;
 }
 
+/** Told how an upload or delete ended: the failure's message, or null. */
+type Done = (error: string | null) => void;
+
 /**
  * The open media library folder: its subfolders and the files paged in so far. Uploads and deletes
  * go onto the active change; without one they are refused here, before the daemon is asked.
@@ -48,13 +51,20 @@ export const useMediaLibraryStore = defineStore("mediaLibrary", () => {
   const total = ref(0);
   const loading = ref(false);
   const busy = ref(false);
+  /**
+   * The latest failure of a load, upload or delete, for callers that show it next to their own
+   * input (a file field). The library panel reads `loadError` instead and toasts the upload or
+   * delete it started, told by the `done` callback of that call.
+   */
   const error = ref<string | null>(null);
+  /** Why the folder could not be listed; the library panel shows it where the files would be. */
+  const loadError = ref<string | null>(null);
   const hasMore = computed(() => files.value.length < total.value);
   let request = 0;
 
   async function load(next: number) {
     const version = ++request;
-    loading.value = true; error.value = null;
+    loading.value = true; error.value = null; loadError.value = null;
     try {
       const listing = await daemon.api.listMedia(projectId.value, library.value, { path: path.value, page: next, perPage: MEDIA_PAGE_SIZE });
       if (version !== request) return;
@@ -65,7 +75,7 @@ export const useMediaLibraryStore = defineStore("mediaLibrary", () => {
     } catch (err) {
       if (version !== request) return;
       if (next === 1) { folders.value = []; files.value = []; total.value = 0; }
-      error.value = errorMessage(err);
+      error.value = loadError.value = errorMessage(err);
     } finally {
       if (version === request) loading.value = false;
     }
@@ -78,17 +88,20 @@ export const useMediaLibraryStore = defineStore("mediaLibrary", () => {
   }
   async function more() { if (hasMore.value && !loading.value) await load(page.value + 1); }
 
-  async function mutate(branch: string | null, run: (branch: string) => Promise<void>) {
-    if (!branch) { error.value = NEEDS_CHANGE; return; }
+  /** `done` is told how this call ended: the failure's message, or null when it went through. */
+  async function mutate(branch: string | null, run: (branch: string) => Promise<void>, done?: Done) {
+    if (!branch) { error.value = NEEDS_CHANGE; done?.(NEEDS_CHANGE); return; }
     busy.value = true; error.value = null;
-    try { await run(branch); } catch (err) { error.value = errorMessage(err); } finally { busy.value = false; }
+    let failed: string | null = null;
+    try { await run(branch); } catch (err) { failed = error.value = errorMessage(err); } finally { busy.value = false; }
+    done?.(failed);
   }
   /**
    * Upload into the open folder on the change `branch`, in batches, then list the folder again. A
    * refused batch doesn't stop the others; the first refusal is shown.
    */
   /** Upload into the open folder; returns the files the daemon stored (after rename). */
-  async function upload(chosen: File[], branch: string | null): Promise<MediaFile[]> {
+  async function upload(chosen: File[], branch: string | null, done?: Done): Promise<MediaFile[]> {
     if (!chosen.length) return [];
     const uploaded: MediaFile[] = [];
     await mutate(branch, async b => {
@@ -101,20 +114,20 @@ export const useMediaLibraryStore = defineStore("mediaLibrary", () => {
       }
       await load(1);
       if (failure) throw failure;
-    });
+    }, done);
     return uploaded;
   }
   /**
    * Delete `file` on the change `branch`, then list the folder again from its first page: pages
    * are offsets into the folder, so keeping later pages would skip a file.
    */
-  async function remove(file: MediaFile, branch: string | null) {
+  async function remove(file: MediaFile, branch: string | null, done?: Done) {
     await mutate(branch, async b => {
       await daemon.api.deleteMedia(projectId.value, library.value, { branch: b, path: file.path });
       files.value = files.value.filter(f => f.path !== file.path);
       await load(1);
-    });
+    }, done);
   }
 
-  return { projectId, library, path, input, folders, files, page, total, loading, busy, error, hasMore, open, more, upload, remove };
+  return { projectId, library, path, input, folders, files, page, total, loading, busy, error, loadError, hasMore, open, more, upload, remove };
 });

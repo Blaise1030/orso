@@ -56,6 +56,11 @@ export async function openChangePanel(page: Page) {
   await expect(page.getByTestId("changes-menu").first()).toBeVisible({ timeout: 60_000 });
 }
 
+/** Toasts render in Nuxt UI's (reka-ui) toaster, a region labelled "Notifications (F8)". */
+export function notifications(page: Page): Locator {
+  return page.getByRole("region", { name: /Notifications/ });
+}
+
 /** Open the header's task status menu, where the pull request status and links are shown. */
 export async function openPrMenu(page: Page) {
   const link = page.getByTestId("pr-link");

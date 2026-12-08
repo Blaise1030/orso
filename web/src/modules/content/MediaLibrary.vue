@@ -8,6 +8,7 @@ import UIcon from "@nuxt/ui/components/Icon.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
 import { useDaemon } from "@/infrastructure";
 import type { MediaFile } from "@/core/types";
+import { toast } from "@/lib/toast";
 import { useChangesStore } from "@/modules/changes";
 import { useMediaLibraryStore } from "./mediaStore";
 
@@ -42,7 +43,7 @@ function thumbnail(file: MediaFile): string | null {
 /** What the grid shows: every file to manage, only images when picking for an image field. */
 const shown = computed(() => pickImagesOnly.value ? media.files.filter(f => IMAGE.test(f.name)) : media.files);
 const parent = computed(() => media.path.split("/").slice(0, -1).join("/"));
-const empty = computed(() => !media.loading && !media.error && !shown.value.length && !media.folders.length && !media.hasMore);
+const empty = computed(() => !media.loading && !media.loadError && !shown.value.length && !media.folders.length && !media.hasMore);
 
 function openLibrary() {
   void media.open(props.projectId, "", props.library);
@@ -50,12 +51,29 @@ function openLibrary() {
 onMounted(openLibrary);
 watch(() => [props.projectId, props.library] as const, openLibrary);
 
+/**
+ * An upload or delete this library started is over: a refusal is a toast (the reason in it), a
+ * success closes the earlier refusal. A failed listing is not this: the panel shows it. One that
+ * ends after the library moved to another project is not shown. The store tells this call how it
+ * ended, so a failure another component started on the shared store is never toasted here.
+ */
+const UPLOAD_TOAST = "media-upload";
+const DELETE_TOAST = "media-delete";
+function reporter(id: string, title: string) {
+  const project = props.projectId;
+  return (error: string | null) => {
+    if (project !== props.projectId) return;
+    if (error) toast.error(title, { id, description: error });
+    else toast.dismiss(id);
+  };
+}
+
 const fileInput = ref<HTMLInputElement | null>(null);
 async function uploadChosen(event: Event) {
   const input = event.target as HTMLInputElement;
   const chosen = [...(input.files ?? [])];
   input.value = "";
-  await media.upload(chosen, branch.value);
+  await media.upload(chosen, branch.value, reporter(UPLOAD_TOAST, `Couldn't upload the ${chosen.length > 1 ? "files" : "file"}`));
 }
 
 /** The file waiting for delete confirmation. */
@@ -64,7 +82,7 @@ const confirmOpen = computed({ get: () => !!deleting.value, set: open => { if (!
 async function confirmDelete() {
   const file = deleting.value;
   if (!file) return;
-  await media.remove(file, branch.value);
+  await media.remove(file, branch.value, reporter(DELETE_TOAST, "Couldn't delete the file"));
   deleting.value = null;
 }
 const confirmContent = { "data-testid": "media-delete-dialog" } as ModalProps["content"];
@@ -93,7 +111,7 @@ const confirmContent = { "data-testid": "media-delete-dialog" } as ModalProps["c
         @click="fileInput?.click()"
       />
     </header>
-    <UAlert v-if="media.error" role="alert" color="error" variant="subtle" icon="i-hugeicons-alert-circle" :description="media.error" data-testid="media-error" />
+    <UAlert v-if="media.loadError" role="alert" color="error" variant="subtle" icon="i-hugeicons-alert-circle" :description="media.loadError" data-testid="media-error" />
     <UEmpty v-if="empty" variant="naked" icon="i-hugeicons-image-01" :title="mode === 'pick' ? 'No images yet' : 'No files yet'" :description="mode === 'pick' ? 'Images in the media library show here.' : 'Upload images to reuse them in any entry.'" data-testid="media-empty" />
     <div v-else class="min-h-0 flex-1 overflow-y-auto">
       <ul class="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-3 p-0.5">

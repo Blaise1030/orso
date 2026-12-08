@@ -142,3 +142,55 @@ it("sends an image over 10 MiB on its own, so the others still upload", async ()
   expect(sent.flat()).toEqual(expect.arrayContaining([a, b]));
   expect(media.error).toBe("big.png is larger than 10 MiB");
 });
+
+it("tells the caller that started an upload or delete how it ended, and `error` shows the failure", async () => {
+  const uploadMedia = vi.fn<() => Promise<{ files: MediaFile[] }>>(async () => { throw new ApiError("BADREQ", "x.png is not a valid PNG", 400); });
+  const deleteMedia = vi.fn(async () => { throw new ApiError("CONFLICT", "The project is now on main", 409); });
+  h.daemon = createFakeDaemon({ listMedia, uploadMedia, deleteMedia });
+  const media = useMediaLibraryStore();
+  await media.open("p");
+  const done = vi.fn();
+  await media.upload([new File(["x"], "x.png")], "content/a", done);
+  expect(done).toHaveBeenLastCalledWith("x.png is not a valid PNG");
+  expect(media.error).toBe("x.png is not a valid PNG");
+  expect(media.loadError).toBeNull();
+  await media.remove(media.files[0]!, "content/a", done);
+  expect(done).toHaveBeenLastCalledWith("The project is now on main");
+  uploadMedia.mockResolvedValueOnce({ files: [file("x.png")] });
+  await media.upload([new File(["x"], "x.png")], "content/a", done);
+  expect(done).toHaveBeenLastCalledWith(null);
+  expect(done).toHaveBeenCalledTimes(3);
+});
+
+it("keeps a failed listing in loadError, and a failed upload out of it", async () => {
+  const uploadMedia = vi.fn(async () => { throw new ApiError("BADREQ", "no", 400); });
+  h.daemon = createFakeDaemon({ listMedia, uploadMedia });
+  const media = useMediaLibraryStore();
+  await media.open("p");
+  await media.upload([new File(["x"], "x.png")], "content/a");
+  expect(media.error).toBe("no");
+  expect(media.loadError).toBeNull();
+  listMedia.mockRejectedValueOnce(new Error("down"));
+  await media.open("p");
+  expect(media.loadError).toBe("down");
+  expect(media.error).toBe("down");
+  await media.open("p");
+  expect(media.loadError).toBeNull();
+});
+
+it("does not report an upload that has no files to send", async () => {
+  const media = useMediaLibraryStore();
+  await media.open("p");
+  const done = vi.fn();
+  await media.upload([], "content/a", done);
+  expect(done).not.toHaveBeenCalled();
+});
+
+it("a refusal for want of a change is reported to the caller", async () => {
+  const media = useMediaLibraryStore();
+  await media.open("p");
+  const done = vi.fn();
+  await media.upload([new File(["x"], "x.png")], null, done);
+  expect(done).toHaveBeenCalledWith(expect.stringMatching(/start a change/i));
+  expect(media.loadError).toBeNull();
+});
