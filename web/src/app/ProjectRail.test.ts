@@ -273,17 +273,23 @@ it("shows a tab's new key without a reload, and none when it has none (F3.3)", a
   expect(await hoverTab(w, "workspace-tab-content")).toBe("Content");
 });
 
-it("hovering Reviews or My work shows the key that switches between them (F3.1)", async () => {
+it("the mode you are not in shows the key that switches to it, and follows a changed key (F3.1, F3.3)", async () => {
   const { w } = await setup("/p/site/preview");
+  // In My work the key goes to Reviews, so only Reviews carries it.
   expect(w.get('[data-testid="place-review"]').attributes("title")).toBe("Reviews (⇧⌘R)");
-  expect(w.get('[data-testid="place-build"]').attributes("title")).toBe("My work (⇧⌘R)");
+  expect(w.get('[data-testid="place-build"]').attributes("title")).toBe("My work");
   setBinding("reviewMode", "Mod+Shift+K");
   await flushPromises();
   expect(w.get('[data-testid="place-review"]').attributes("title")).toBe("Reviews (⇧⌘K)");
   clearBinding("reviewMode");
   await flushPromises();
   expect(w.get('[data-testid="place-review"]').attributes("title")).toBe("Reviews");
-  expect(w.get('[data-testid="place-build"]').attributes("title")).toBe("My work");
+});
+
+it("in Reviews, My work carries the switch key and Reviews does not (F3.1)", async () => {
+  const { w } = await setup("/p/site/review");
+  expect(w.get('[data-testid="place-build"]').attributes("title")).toBe("My work (⇧⌘R)");
+  expect(w.get('[data-testid="place-review"]').attributes("title")).toBe("Reviews");
 });
 
 it("gives the selected tab no tooltip, as before (F3.1)", async () => {

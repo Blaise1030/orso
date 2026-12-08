@@ -54,9 +54,9 @@ const tabs = computed(() =>
 const buildTab = computed(() => lastBuildTab.value ?? tabs.value[0]?.id ?? "preview");
 /** The key that opens a tab, for its tooltip: tabs without a "Go to" action have none. */
 const tabKbds = (tab: ProjectTab) => (GO_TABS.some((t) => t === tab) ? bindingKbds(`go:${tab}` as ActionId) : []);
-/** "Reviews (⇧⌘R)": the name, then the key when the switch has one. */
-const withHint = (label: string, id: ActionId) => {
-  const hint = bindingHint(id);
+/** "Reviews (⇧⌘R)": the name, then the key when the switch has one. The key goes to the other mode, so the segment you are on shows no key. */
+const withHint = (label: string, id: ActionId, isCurrent: boolean) => {
+  const hint = isCurrent ? "" : bindingHint(id);
   return hint ? `${label} (${hint})` : label;
 };
 const modes = computed<Segment<"review" | "build">[]>(() => [
@@ -67,7 +67,7 @@ const modes = computed<Segment<"review" | "build">[]>(() => [
     to: projectPath(props.projectId, "review"),
     badge: review.waitingCount,
     ariaLabel: review.waitingCount > 0 ? `Reviews, ${review.waitingCount} waiting for you` : undefined,
-    title: withHint("Reviews", "reviewMode"),
+    title: withHint("Reviews", "reviewMode", reviewing.value),
     testid: "place-review",
   },
   {
@@ -75,7 +75,7 @@ const modes = computed<Segment<"review" | "build">[]>(() => [
     label: "My work",
     icon: "i-hugeicons-wrench-01",
     to: projectPath(props.projectId, buildTab.value),
-    title: withHint("My work", "reviewMode"),
+    title: withHint("My work", "reviewMode", !reviewing.value),
     testid: "place-build",
   },
 ]);
