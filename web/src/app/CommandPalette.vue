@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { hugeicon } from "@/lib/hugeicon";
+import { bindingKbds } from "@/lib/keybindings";
 import { useActionHandler } from "@/lib/keybindingDispatch";
 import { toast } from "@/lib/toast";
 import type { CommandPaletteGroup, CommandPaletteItem, InputProps } from "@nuxt/ui";
@@ -93,6 +94,8 @@ const paletteGroups = computed<CommandPaletteGroup[]>(() =>
       suffix: item.hint,
       icon: item.icon,
       checked: item.checked,
+      // The key that runs the same thing, read from the registry so a rebound key shows here at once.
+      kbds: item.action ? bindingKbds(item.action) : undefined,
       "data-testid": `command-${item.id}`,
       onSelect: () => pick(item),
     })),

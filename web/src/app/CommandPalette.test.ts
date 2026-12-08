@@ -4,7 +4,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
-import { resetOverrides, setBinding } from "@/lib/keybindings";
+import { clearBinding, resetOverrides, setBinding } from "@/lib/keybindings";
 
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
@@ -176,4 +176,44 @@ it("opens the shared New task dialog from its row, inside a project", async () =
   expect(palette()).toBeNull();
   // The palette no longer mounts a dialog of its own: the project page owns the one.
   expect(document.querySelector('[data-testid="new-change-sheet"]')).toBeNull();
+});
+
+const keyOf = (id: string) => item(id)?.querySelector("kbd")?.textContent ?? null;
+
+it("shows an action's key on its row (F3.2)", async () => {
+  await setup("/p/site/preview");
+  press();
+  await flushPromises();
+  expect(keyOf("action:new-change")).toBe("⌘N");
+  expect(keyOf("nav:content")).toBe("⌘2");
+  expect(keyOf("nav:home")).toBe("⇧⌘O");
+  expect(keyOf("action:app-settings")).toBe("⌘,");
+});
+
+it("shows no key on a row that has no action, or whose action has no key (F3.2, F3.3)", async () => {
+  await setup("/p/site/preview");
+  clearBinding("newTask");
+  press();
+  await flushPromises();
+  expect(keyOf("action:get-latest")).toBeNull();
+  expect(keyOf("action:new-change")).toBeNull();
+  expect(item("action:new-change")).not.toBeNull();
+});
+
+it("shows a changed key without a reload (F3.3)", async () => {
+  await setup("/p/site/preview");
+  press();
+  await flushPromises();
+  expect(keyOf("action:new-change")).toBe("⌘N");
+  setBinding("newTask", "Mod+Shift+K");
+  await flushPromises();
+  expect(keyOf("action:new-change")).toBe("⇧⌘K");
+});
+
+it("writes keys the Ctrl way outside macOS (F3.2)", async () => {
+  vi.stubGlobal("navigator", { platform: "Win32", userAgent: "" });
+  await setup("/p/site/preview");
+  press({ ctrlKey: true });
+  await flushPromises();
+  expect(keyOf("action:new-change")).toBe("Ctrl+N");
 });

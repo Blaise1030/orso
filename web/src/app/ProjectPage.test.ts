@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { resetOverrides } from "@/lib/keybindings";
+import { clearBinding, resetOverrides, setBinding } from "@/lib/keybindings";
 import { useChatPanelLayout } from "@/lib/chatPanelLayout";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
@@ -45,7 +45,8 @@ const stubs = {
   ChangesBranchPicker: { template: "<div data-testid='changes-menu' />" },
   GetLatestButton: { template: "<div data-testid='get-latest' />" },
   TaskActions: { template: "<div data-testid='task-actions' />" },
-  UTooltip: { template: "<div><slot /></div>" },
+  // Shows what the real tooltip is given: its text and keys.
+  UTooltip: { props: ["text", "kbds"], template: `<div :data-tooltip="text" :data-kbds="(kbds ?? []).join(' ')"><slot /></div>` },
   ChangePanel: { template: "<div data-testid='change-panel-trigger' />" },
   Workspace: { props: ["project"], template: "<div data-testid='workspace'>{{ project.id }}</div>" },
   AgentPanel: {
@@ -163,6 +164,19 @@ describe("ProjectPage", () => {
     const toggle = w.get("[data-testid='chat-toggle']");
     expect(toggle.classes()).toContain("size-7");
     expect(toggle.classes()).not.toContain("size-9");
+  });
+
+  it("shows the chat key on the docked chat toggle, and follows a changed key (F3.1, F3.3)", async () => {
+    const w = await mountAt("/p/a/preview");
+    const tip = () => w.get("[data-testid='chat-toggle']").element.closest("[data-tooltip]") as HTMLElement;
+    expect(tip().dataset.tooltip).toBe("Hide chat");
+    expect(tip().dataset.kbds).toBe("⌘J");
+    setBinding("chat", "Mod+Shift+K");
+    await flushPromises();
+    expect(tip().dataset.kbds).toBe("⇧⌘K");
+    clearBinding("chat");
+    await flushPromises();
+    expect(tip().dataset.kbds).toBe("");
   });
 
   it("keeps app settings out of the top bar: they open from the app menu or ⌘,", async () => {

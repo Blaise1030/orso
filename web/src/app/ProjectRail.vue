@@ -7,7 +7,7 @@ import USeparator from "@nuxt/ui/components/Separator.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import { cn } from "@/lib/utils";
 import SegmentedControl, { type Segment } from "@/components/ui/SegmentedControl.vue";
-import { GO_TABS } from "@/lib/keybindings";
+import { bindingHint, bindingKbds, GO_TABS, type ActionId } from "@/lib/keybindings";
 import { useActionHandler } from "@/lib/keybindingDispatch";
 import { HIDDEN_TABS, loadTabOrder, tabOrderChanged } from "@/lib/tabOrder";
 import { useInbox } from "@/modules/review";
@@ -52,6 +52,13 @@ const tabs = computed(() =>
   order.value.filter((id) => !HIDDEN_TABS.has(id)).map((id) => byId.get(id)!),
 );
 const buildTab = computed(() => lastBuildTab.value ?? tabs.value[0]?.id ?? "preview");
+/** The key that opens a tab, for its tooltip: tabs without a "Go to" action have none. */
+const tabKbds = (tab: ProjectTab) => (GO_TABS.some((t) => t === tab) ? bindingKbds(`go:${tab}` as ActionId) : []);
+/** "Reviews (⇧⌘R)": the name, then the key when the switch has one. */
+const withHint = (label: string, id: ActionId) => {
+  const hint = bindingHint(id);
+  return hint ? `${label} (${hint})` : label;
+};
 const modes = computed<Segment<"review" | "build">[]>(() => [
   {
     value: "review",
@@ -60,9 +67,17 @@ const modes = computed<Segment<"review" | "build">[]>(() => [
     to: projectPath(props.projectId, "review"),
     badge: review.waitingCount,
     ariaLabel: review.waitingCount > 0 ? `Reviews, ${review.waitingCount} waiting for you` : undefined,
+    title: withHint("Reviews", "reviewMode"),
     testid: "place-review",
   },
-  { value: "build", label: "My work", icon: "i-hugeicons-wrench-01", to: projectPath(props.projectId, buildTab.value), testid: "place-build" },
+  {
+    value: "build",
+    label: "My work",
+    icon: "i-hugeicons-wrench-01",
+    to: projectPath(props.projectId, buildTab.value),
+    title: withHint("My work", "reviewMode"),
+    testid: "place-build",
+  },
 ]);
 
 // The keyboard does what the rail's controls do: Mod+1 … Mod+6 open a tab (My work only), and
@@ -127,7 +142,7 @@ const tooltipContent = { side: "bottom" } as const;
         class="flex shrink-0"
         :data-testid="`rail-tab-item-${tab.id}`"
       >
-      <UTooltip :text="tab.label" :content="tooltipContent" :disabled="active === tab.id">
+      <UTooltip :text="tab.label" :kbds="tabKbds(tab.id)" :content="tooltipContent" :disabled="active === tab.id">
         <UButton
           :to="projectPath(props.projectId, tab.id)"
           color="neutral"

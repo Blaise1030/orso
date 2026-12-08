@@ -4,7 +4,7 @@ import { createMemoryHistory, createRouter, RouterView } from "vue-router";
 import { flushPromises, mount } from "@vue/test-utils";
 import { defineComponent, h } from "vue";
 import { createPinia, setActivePinia } from "pinia";
-import { resetOverrides } from "@/lib/keybindings";
+import { clearBinding, resetOverrides, setBinding } from "@/lib/keybindings";
 import { createFakeDaemon } from "@/test/fakeDaemon";
 import { queryPlugin } from "@/test/queryClient";
 
@@ -154,6 +154,7 @@ const order = (w: Awaited<ReturnType<typeof setup>>["w"]) =>
 
 afterEach(() => {
   mounted.splice(0).forEach((w) => w.unmount());
+  document.body.innerHTML = "";
   localStorage.clear();
   vi.unstubAllGlobals();
 });
@@ -230,4 +231,62 @@ it("handles none of its keys once the rail is gone, and leaves them to the brows
   await flushPromises();
   expect(keys.map((e) => e.defaultPrevented)).toEqual([false, false]);
   expect(push).not.toHaveBeenCalled();
+});
+
+// The tooltip opens after a pause on the tab, and its text is teleported to the body.
+async function hoverTab(w: Awaited<ReturnType<typeof setup>>["w"], testid: string) {
+  vi.useFakeTimers();
+  try {
+    await w.get(`[data-testid="${testid}"]`).trigger("pointermove", { pointerType: "mouse" });
+    await vi.advanceTimersByTimeAsync(400);
+  } finally {
+    vi.useRealTimers();
+  }
+  await flushPromises();
+  return document.body.querySelector('[role="tooltip"]')?.textContent ?? null;
+}
+
+it("hovering a tab that is not selected shows its name and key (F3.1)", async () => {
+  const { w } = await setup("/p/site/preview");
+  expect(await hoverTab(w, "workspace-tab-content")).toBe("Content ⌘2");
+});
+
+it("shows Ctrl+2 outside macOS (F3.1)", async () => {
+  vi.stubGlobal("navigator", { platform: "Win32", userAgent: "" });
+  const { w } = await setup("/p/site/preview");
+  expect(await hoverTab(w, "workspace-tab-content")).toBe("Content Ctrl+2");
+});
+
+it("keeps a tab's key with the tab when the rail is reordered (F3.1)", async () => {
+  localStorage.setItem("orso.rail.order", JSON.stringify(["code", "preview", "content", "design", "plugins", "settings"]));
+  const { w } = await setup("/p/site/preview");
+  expect(await hoverTab(w, "workspace-tab-code")).toBe("Code ⌘4");
+});
+
+it("shows a tab's new key without a reload, and none when it has none (F3.3)", async () => {
+  const { w } = await setup("/p/site/preview");
+  setBinding("go:content", "Mod+Shift+K");
+  await flushPromises();
+  expect(await hoverTab(w, "workspace-tab-content")).toBe("Content ⇧⌘K");
+  clearBinding("go:content");
+  await flushPromises();
+  expect(await hoverTab(w, "workspace-tab-content")).toBe("Content");
+});
+
+it("hovering Reviews or My work shows the key that switches between them (F3.1)", async () => {
+  const { w } = await setup("/p/site/preview");
+  expect(w.get('[data-testid="place-review"]').attributes("title")).toBe("Reviews (⇧⌘R)");
+  expect(w.get('[data-testid="place-build"]').attributes("title")).toBe("My work (⇧⌘R)");
+  setBinding("reviewMode", "Mod+Shift+K");
+  await flushPromises();
+  expect(w.get('[data-testid="place-review"]').attributes("title")).toBe("Reviews (⇧⌘K)");
+  clearBinding("reviewMode");
+  await flushPromises();
+  expect(w.get('[data-testid="place-review"]').attributes("title")).toBe("Reviews");
+  expect(w.get('[data-testid="place-build"]').attributes("title")).toBe("My work");
+});
+
+it("gives the selected tab no tooltip, as before (F3.1)", async () => {
+  const { w } = await setup("/p/site/content");
+  expect(await hoverTab(w, "workspace-tab-content")).toBeNull();
 });

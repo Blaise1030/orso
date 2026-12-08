@@ -1,4 +1,5 @@
 import { ref } from "vue";
+import { isMacPlatform } from "./desktop";
 import { DEFAULT_TAB_ORDER, HIDDEN_TABS } from "./tabOrder";
 
 /**
@@ -107,6 +108,17 @@ const defaultOf = (id: ActionId): string => ACTIONS.find((a) => a.id === id)!.de
 export function bindingFor(id: ActionId): string | null {
   const o = overrides.value[id];
   return o === undefined ? defaultOf(id) : o;
+}
+
+/** The key an action has now as it reads on screen (⇧⌘R, Ctrl+Shift+R); empty when it has none. Reads the overrides, so a view that calls it redraws when a binding changes. */
+export function bindingHint(id: ActionId, mac: boolean = isMacPlatform()): string {
+  return formatBinding(bindingFor(id), mac);
+}
+
+/** `bindingHint` as the list a tooltip's `kbds` takes: one entry, or none when the action has no key. */
+export function bindingKbds(id: ActionId, mac: boolean = isMacPlatform()): string[] {
+  const hint = bindingHint(id, mac);
+  return hint ? [hint] : [];
 }
 
 export function setBinding(id: ActionId, key: string): void {

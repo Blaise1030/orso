@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   ACTIONS,
   bindingFor,
+  bindingHint,
+  bindingKbds,
   clearBinding,
   formatBinding,
   matchesEvent,
@@ -139,5 +141,24 @@ describe("overrides, in memory", () => {
     clearBinding("palette");
     resetBinding("palette");
     expect(bindingFor("palette")).toBe("Mod+K");
+  });
+});
+
+describe("hints", () => {
+  it("shows a default key the way the platform writes it", () => {
+    expect(bindingHint("go:content", true)).toBe("⌘2");
+    expect(bindingHint("reviewMode", true)).toBe("⇧⌘R");
+    expect(bindingHint("go:content", false)).toBe("Ctrl+2");
+    expect(bindingHint("reviewMode", false)).toBe("Ctrl+Shift+R");
+  });
+
+  it("follows a changed binding at once, and shows nothing for an action with none", () => {
+    setBinding("newTask", "Mod+Shift+K");
+    expect(bindingHint("newTask", true)).toBe("⇧⌘K");
+    clearBinding("newTask");
+    expect(bindingHint("newTask", true)).toBe("");
+    expect(bindingKbds("newTask", true)).toEqual([]);
+    resetBinding("newTask");
+    expect(bindingKbds("newTask", true)).toEqual(["⌘N"]);
   });
 });
