@@ -42,17 +42,17 @@ colors:
   status-danger-dark: "#f87171"
 typography:
   display:
-    fontFamily: "Geist"
+    fontFamily: "Newsreader"
     fontSize: clamp(2.75rem, 6vw, 4.75rem)
-    fontWeight: 500
+    fontWeight: 400
     lineHeight: 1.02
-    letterSpacing: -0.035em
+    letterSpacing: -0.02em
   title:
-    fontFamily: "Geist"
+    fontFamily: "Newsreader"
     fontSize: clamp(2.25rem, 4vw, 3rem)
-    fontWeight: 500
+    fontWeight: 400
     lineHeight: 1.08
-    letterSpacing: -0.035em
+    letterSpacing: -0.02em
   heading:
     fontFamily: "Geist"
     fontSize: 1.5rem
@@ -132,9 +132,9 @@ Status colours are information, never decoration. They appear in small dots, pil
 
 ## Typography
 
-One family: **Geist** (Vercel), self-hosted from `@fontsource-variable/geist` through Astro's font API (`--font-geist`). Astro preloads the upright variable file, uses `font-display: swap`, and generates a metric-matched fallback. `--font-sans` and `--font-display` both point at it; `--font-mono` is the system monospace stack for repo paths, hashes and field values.
+Two families, in the editorial spirit of resurf.so: **Newsreader**, a bookish variable serif with an optical-size axis, for `h1`/`h2` and other display text (`--font-display`), and **Geist** (Vercel) for everything else (`--font-sans`), including `h3`/`h4` card and point titles. Both are self-hosted from `@fontsource-variable/*` through Astro's font API (`--font-newsreader`, `--font-geist`); Astro preloads each upright variable file, uses `font-display: swap`, and generates metric-matched fallbacks. `--font-mono` is the system monospace stack for repo paths, hashes and field values.
 
-The scale has six roles (`--text-*`): `label` 0.75rem/1.5, `small` 0.875rem/1.55, `body` 1rem/1.65, `heading` 1.5rem/1.25, `title` `clamp(2.25rem, 4vw, 3rem)`/1.08 and `display` `clamp(2.75rem, 6vw, 4.75rem)`/1.02. Components use the matching utilities (`text-label`, `text-small`, `text-body`, `text-heading`, `text-title`, `text-display`) and never numeric size classes; the six roles are the whole scale. (Tailwind's numeric steps, palette, radii and shadows remain defined only for Nuxt UI's internal classes; Nuxt UI's colours map onto these tokens through the `--ui-*` variables in `src/styles/global.css`.) `display` is reserved for the home hero. `title` covers page and article titles, featured posts, the closing CTA and major section headlines; `heading` covers sub-section headings, card titles and product-mock headings; `body` is all prose, navigation and controls; `small` is supporting copy and metadata in larger blocks; `label` is the smallest step for dates, categories, eyebrows and column headings. Display type is weight 500 with tight tracking (`tracking-display`, -0.035em); body copy is 400. The footer watermark uses its own `watermark` step (`clamp(7rem, 36vw, 40rem)`, line-height 0.78) as decorative artwork, not part of the text scale.
+The scale has six roles (`--text-*`): `label` 0.75rem/1.5, `small` 0.875rem/1.55, `body` 1rem/1.65, `heading` 1.5rem/1.25, `title` `clamp(2.25rem, 4vw, 3rem)`/1.08 and `display` `clamp(2.75rem, 6vw, 4.75rem)`/1.02. Components use the matching utilities (`text-label`, `text-small`, `text-body`, `text-heading`, `text-title`, `text-display`) and never numeric size classes; the six roles are the whole scale. (Tailwind's numeric steps, palette, radii and shadows remain defined only for Nuxt UI's internal classes; Nuxt UI's colours map onto these tokens through the `--ui-*` variables in `src/styles/global.css`.) `display` is reserved for the home hero. `title` covers page and article titles, featured posts, the closing CTA and major section headlines; `heading` covers sub-section headings, card titles and product-mock headings; `body` is all prose, navigation and controls; `small` is supporting copy and metadata in larger blocks; `label` is the smallest step for dates, categories, eyebrows and column headings. Display type is Newsreader at weight 400 with slightly tight tracking (`tracking-display`, -0.02em); body copy is Geist 400; `h3`/`h4` are Geist 500. The footer watermark uses its own `watermark` step (`clamp(7rem, 36vw, 40rem)`, line-height 0.78) as decorative artwork, not part of the text scale.
 
 ## Layout
 
@@ -155,7 +155,7 @@ The home page does **not** use painting stages or raised shadows on product plat
 
 ## Shapes
 
-Buttons use `--radius-md` (0.5rem) and are compact, never pills. Product panels, carousel cards and the tab frame use `--radius-md`; large bands are square-edged; the Keep cards use `--radius-lg`. `full` is reserved for status pills, tags, avatars, carousel arrows and the blog category filters.
+Buttons use `--radius-md` (0.5rem) and are compact, never pills. Product panels, carousel cards and the tab frame use `--radius-md`; large bands are square-edged; the soft feature cards use `--radius-xl`. `full` is reserved for status pills, tags, avatars, carousel arrows and the blog category filters.
 
 ## Motion
 
@@ -163,7 +163,7 @@ Buttons use `--radius-md` (0.5rem) and are compact, never pills. Product panels,
 | --- | --- | --- |
 | `--transition-duration-quick` | 160ms | Link and nav colour changes |
 | `--transition-duration-gentle` | 320ms | Buttons, tab underline, FAQ open/close |
-| `--transition-duration-slow` | 700ms | Hero words, section entrances |
+| `--transition-duration-slow` | 700ms | Hero words, the hero's rotating line |
 | `--ease-gentle` | cubic-bezier(0.22, 0.61, 0.36, 1) | Hovers |
 | `--ease-settle` | cubic-bezier(0.16, 1, 0.3, 1) | The hero sequence |
 | `--motion-stagger` | 45ms | Delay between hero words |
@@ -176,12 +176,12 @@ There is one orchestrated page-load moment: the hero headline arrives word by wo
 ## Components
 
 - **Header**: wordmark plus name, language menu, and the segmented download control — no nav links, no bottom border. Background is a `from-surface` → transparent vertical fade (not frosted glass) so page content softens under the sticky bar. Omitted on the landing page; Blog, Help and other interiors keep it. Full nav and download also remain in the footer.
-- **Hero**: ASCII bear mascot, then left-aligned display headline, lead, dual CTAs, then one inset product shot.
+- **Hero**: left-aligned serif display headline, then a rotating line in muted serif `title` (`home.hero.rotating`: four short statements stacked in one grid cell via `rotator` / `rotator-item`, the active one rising in from a soft blur every 2.8 s; the first line stays put under reduced motion, and screen readers get all four once), lead, dual CTAs, then one inset product shot.
 - **Logos**: one centred frame row — section title, short body, then two rows — Stack (Astro, Markdown, GitHub, plus a stacked Next/Nuxt/Remix/Svelte cluster with a Coming soon badge) and Agents (Claude, Cursor, Codex icon+caption, OpenCode). Marks sit at `h-8`; no bordered cells on the lockups.
-- **TaskStory** (`#how-it-works`): a centred title row, then four task steps (start, edit, review, publish), each its own block of three frame rows: step number, title and one-line intro; the step's visual full width (a clip for start and edit, a slideshow for review — inbox, conversation, what changed — and publish — greenlit, published); two explanation points side by side.
-- **RepoCms**: the centred title in a plain row, then the changes-diff shot in its own row, then three icon points (git, diff, agents) side by side.
-- **Keep**: a title row, then a grid of `bg-sand` cards with `rounded-lg` corners (`gap-4`, `p-8`) holding icon, title and body — one column on mobile, two at `sm`, three at `lg`.
-- **Setup**: a title row, three numbered steps (download with the download button, open, skill) as hairline-split cells, the Projects screen capture with a caption in its own row, then a requirements row linking to the compatibility Help article.
+- **TaskStory** (`#how-it-works`): a centred title row, then four task steps (start, edit, review, publish), each its own block of three frame rows: step number, title and one-line intro; the step's visual full width (a clip for start and edit, a slideshow for review — inbox, conversation, what changed — and publish — greenlit, published); two explanation points side by side as `bg-sand` cards with `rounded-xl` corners (`gap-4`, `p-8`, no border or shadow).
+- **RepoCms**: the centred title in a plain row, then the changes-diff shot in its own row, then three icon points (git, diff, agents) side by side as `bg-sand` cards with `rounded-xl` corners (`gap-4`, `p-8`, no border or shadow).
+- **Keep**: a title row, then a bento grid of `bg-sand` `rounded-xl` cards (`gap-4`, `p-8`, `min-h-56`), icon at the top and title and body at the foot — one column on mobile, two at `sm`, four at `lg` where the first and last cards span two so each row fills.
+- **Setup**: a title row, three numbered steps (download with the download button, open, skill) as soft cards `bg-sand` cards with `rounded-xl` corners (`gap-4`, `p-8`, no border or shadow), the Projects screen capture with a caption in its own row, then a requirements row linking to the compatibility Help article.
 - **FAQ**: one row split 2:3 — title and intro on the left, hairline accordion on the right (stacked below `md`) — with FAQPage JSON-LD.
 - **Blog**: one featured post with cover (or proof-sheet artwork) on the left and date · category, headline and excerpt on the right (stacked on small screens) — above a "Recent posts" bar with rounded category filters and a client-side search. Other posts are stacked hairline list rows (date, category, title, excerpt) — no bordered grid cells. A post is a single `max-w-measure` column: back link, meta, title, lead, cover or proof-sheet artwork, inline TOC when needed, then prose. Keep-reading below uses the same list rows.
 - **Help**: `HelpShell` — sticky left nav (search + collapsible categories) beside a `max-w-measure` article column inside `max-w-6xl`. Articles put "On this page" in a collapsible under the lead (same as blog posts). Overview and category pages use stacked hairline lists, not card grids. Prev/next at the foot of an article are plain text links.

@@ -20,9 +20,9 @@ const projects = await landingShot("setup-projects");
     <h2 id="setup-title" class="w-full text-title tracking-display text-ink md:max-w-3/4">{t("home.setup.title")}</h2>
   </div>
 
-  <ol class="frame-cell m-0 grid list-none gap-10 p-0 md:grid-cols-3">
+  <ol class="frame-cell m-0 grid list-none gap-4 px-6 py-0 md:grid-cols-3 md:px-10">
     {steps.map((key, index) => (
-      <li class="min-w-0 px-6 py-10 md:px-10">
+      <li class="min-w-0 rounded-xl bg-sand p-8">
         <p class="font-mono text-label text-muted">{String(index + 1).padStart(2, "0")}</p>
         <h3 class="mt-2 text-body font-medium text-ink">{t(`home.setup.steps.${key}.title`)}</h3>
         <p class="mt-2 text-small text-muted">{t(`home.setup.steps.${key}.body`)}</p>

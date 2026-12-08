@@ -19,12 +19,20 @@ const items = [
     <h2 id="keep-title" class="w-full text-title tracking-display text-ink md:max-w-3/4">{t("home.keep.title")}</h2>
   </div>
 
-  <ul class="frame-cell m-0 grid list-none grid-cols-1 gap-4 px-6 py-0 sm:grid-cols-2 md:px-10 lg:grid-cols-3">
-    {items.map((item) => (
-      <li class="min-w-0 rounded-lg bg-sand p-8">
+  <!-- Bento: four columns from lg, the first and last cards span two, so each row fills. -->
+  <ul class="frame-cell m-0 grid list-none grid-cols-1 gap-4 px-6 py-0 sm:grid-cols-2 md:px-10 lg:grid-cols-4">
+    {items.map((item, index) => (
+      <li
+        class:list={[
+          "flex min-h-56 min-w-0 flex-col justify-between gap-10 rounded-xl bg-sand p-8",
+          (index === 0 || index === items.length - 1) && "lg:col-span-2",
+        ]}
+      >
         <UIcon name={item.icon} class="size-6 text-ink" aria-hidden="true" />
-        <h3 class="mt-4 text-body font-medium text-ink">{t(`home.keep.items.${item.key}.title`)}</h3>
-        <p class="mt-2 text-small text-muted">{t(`home.keep.items.${item.key}.body`)}</p>
+        <div>
+          <h3 class="text-body font-medium text-ink">{t(`home.keep.items.${item.key}.title`)}</h3>
+          <p class="mt-2 text-small text-muted">{t(`home.keep.items.${item.key}.body`)}</p>
+        </div>
       </li>
     ))}
   </ul>
