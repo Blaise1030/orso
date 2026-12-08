@@ -106,6 +106,10 @@ pub fn router(state: AppState) -> Router {
             get(setup::rail_order).put(setup::save_rail_order),
         )
         .route(
+            "/api/setup/keybindings",
+            get(setup::keybindings).put(setup::save_keybindings),
+        )
+        .route(
             "/api/setup/tours",
             get(setup::tours_seen).post(setup::mark_tour_seen),
         )

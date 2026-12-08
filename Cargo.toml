@@ -147,6 +147,10 @@ name = "setup_status"
 path = "tests/settings/setup_status.rs"
 
 [[test]]
+name = "keybindings"
+path = "tests/settings/keybindings.rs"
+
+[[test]]
 name = "change_guard"
 path = "tests/changes/change_guard.rs"
 
