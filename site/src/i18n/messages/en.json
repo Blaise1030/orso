@@ -41,7 +41,8 @@
       "coffee": "Buy me a coffee",
       "portfolio": "Portfolio",
       "github": "GitHub"
-    }
+    },
+    "copyright": "© {year} {name}"
   },
   "download": {
     "button": "Download for {platform}",

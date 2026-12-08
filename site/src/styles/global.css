@@ -248,6 +248,50 @@
   mask-image: radial-gradient(ellipse at 50% 30%, black 40%, transparent 85%);
 }
 
+/*
+ * Footer links: muted text that fades to ink while an underline draws in from the left; an external
+ * link's arrow sits faded and nudges up-right. `press` gives a control a small give when clicked.
+ * All of it is transitions on hover/focus/active, so the reduced-motion rule below switches it off.
+ */
+@utility footer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--color-muted);
+  text-decoration: none;
+  transition: color var(--transition-duration-quick) var(--ease-gentle);
+  &:hover,
+  &:focus-visible {
+    color: var(--color-ink);
+  }
+}
+@utility footer-link-label {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  background-size: 0% 1px;
+  transition: background-size var(--transition-duration-gentle) var(--ease-settle);
+  :where(.footer-link:hover, .footer-link:focus-visible) > & {
+    background-size: 100% 1px;
+  }
+}
+@utility footer-link-arrow {
+  opacity: 0.5;
+  transition:
+    opacity var(--transition-duration-quick) var(--ease-gentle),
+    translate var(--transition-duration-gentle) var(--ease-settle);
+  :where(.footer-link:hover, .footer-link:focus-visible) > & {
+    opacity: 1;
+    translate: 0.125rem -0.125rem;
+  }
+}
+@utility press {
+  transition: scale var(--transition-duration-quick) var(--ease-gentle);
+  &:active {
+    scale: 0.97;
+  }
+}
+
 /* A quiet text link: hairline underline that darkens on hover. */
 @utility link {
   text-decoration-line: underline;

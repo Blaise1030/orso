@@ -1,8 +1,10 @@
 ---
-// Site footer: the closing CTA, then the link columns and a large wordmark, all on the
-// page background and scrolling normally. Group and link data live in `src/site.ts`.
+// Site footer: the closing CTA, then the brand and tagline beside three link columns, then a bottom
+// bar with the copyright and legal links — all on the page background. Links fade to ink and draw an
+// underline on hover; external links carry an arrow that nudges out. Group and link data live in `src/site.ts`.
 import BearMark from "./BearMark.astro";
 import UButton from "@nuxt/ui/components/Button.vue";
+import UIcon from "@nuxt/ui/components/Icon.vue";
 import DownloadButton from "./vue/DownloadButton.vue";
 import { getI18n } from "../i18n";
 import { site, type FooterLink } from "../site";
@@ -18,15 +20,14 @@ const groups = [
   { title: "Product", links: site.nav.filter((link) => link.href.startsWith("#")).map(navLink) },
   { title: "Resources", links: site.nav.filter((link) => !link.href.startsWith("#")).map(navLink) },
   { title: "More", links: [site.footer.source, ...site.socials.filter((social) => social.href !== site.footer.source.href)].map(footerLink) },
-  { title: "Legal", links: [...site.footer.links, site.footer.license].map(footerLink) },
 ]
   .map((group) => ({
-    label: t(`footer.groups.${group.title as "Product" | "Resources" | "More" | "Legal"}`),
+    label: t(`footer.groups.${group.title as "Product" | "Resources" | "More"}`),
     links: [...group.links, ...(site.footer.extra[group.title] ?? []).map(footerLink)],
   }))
   .filter((group) => group.links.length > 0);
-// The watermark shows the last word of the name ("Orso"), large enough to bleed off the band.
-const watermark = site.name.split(" ").at(-1);
+const legal = [...site.footer.links, site.footer.license, ...(site.footer.extra.Legal ?? [])].map(footerLink);
+const year = new Date().getFullYear();
 ---
 
 <footer class="relative w-full" id="site-footer">
@@ -39,6 +40,7 @@ const watermark = site.name.split(" ").at(-1);
           <div id="get-orso" class="mt-2 flex flex-wrap items-center justify-center gap-3">
             <DownloadButton client:visible labels={group("download")} />
             <UButton
+              class="press"
               color="neutral"
               variant="outline"
               size="lg"
@@ -55,29 +57,35 @@ const watermark = site.name.split(" ").at(-1);
     </div>
   </div>
 
-  <div class="overflow-hidden bg-surface">
-    <div class="page relative mx-auto max-w-6xl pt-section">
-      <div class="grid gap-10 md:grid-cols-5">
-        <a class="inline-flex items-center gap-2.5 self-start text-ink" href={path("/")} aria-label={t("site.homeLabel", { name: site.name })}>
-          <BearMark class="h-6 w-auto" />
-          <span class="text-body font-medium tracking-tight">{site.name}</span>
-        </a>
+  <div class="bg-surface">
+    <div class="page mx-auto max-w-6xl pt-section">
+      <div class="grid gap-12 md:grid-cols-5">
+        <div class="md:col-span-2">
+          <a class="group/brand inline-flex items-center gap-2.5 text-ink" href={path("/")} aria-label={t("site.homeLabel", { name: site.name })}>
+            <BearMark class="h-6 w-auto transition-transform duration-gentle ease-settle group-hover/brand:-translate-y-0.5" />
+            <span class="text-body font-medium tracking-tight">{site.name}</span>
+          </a>
+          <p class="mt-4 max-w-xs text-small text-muted">{t("site.tagline")}</p>
+        </div>
 
-        <nav class="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4 md:col-span-4" aria-label={t("footer.label")}>
+        <nav class="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 md:col-span-3" aria-label={t("footer.label")}>
           {groups.map((group) => (
             <div>
               <p class="text-label text-muted">{group.label}</p>
-              <ul class="mt-4 -ml-2.5 space-y-1 text-small">
+              <ul class="mt-4 list-none space-y-3 p-0 text-small">
                 {group.links.map((link) => (
                   <li>
-                    <UButton
-                      color="neutral"
-                      variant="ghost"
-                      class="text-ink"
-                      label={link.label}
-                      to={path(link.href)}
+                    <a
+                      class="footer-link group/link"
+                      href={path(link.href)}
                       rel={external(link.href) ? "noopener noreferrer" : undefined}
-                    />
+                      target={external(link.href) ? "_blank" : undefined}
+                    >
+                      <span class="footer-link-label">{link.label}</span>
+                      {external(link.href) && (
+                        <UIcon name="i-hugeicons-arrow-up-right-01" class="footer-link-arrow size-3.5" aria-hidden="true" />
+                      )}
+                    </a>
                   </li>
                 ))}
               </ul>
@@ -85,7 +93,19 @@ const watermark = site.name.split(" ").at(-1);
           ))}
         </nav>
       </div>
+
+      <div class="mt-16 flex flex-col gap-4 border-t border-line py-8 text-small text-muted sm:flex-row sm:items-center sm:justify-between">
+        <p class="m-0">{t("footer.copyright", { year: String(year), name: site.name })}</p>
+        <ul class="m-0 flex list-none flex-wrap gap-x-6 gap-y-2 p-0" aria-label={t("footer.groups.Legal")}>
+          {legal.map((link) => (
+            <li>
+              <a class="footer-link" href={path(link.href)} rel={external(link.href) ? "noopener noreferrer" : undefined}>
+                <span class="footer-link-label">{link.label}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
-    <p class="pointer-events-none relative mx-auto mt-12 max-w-6xl text-center font-medium text-watermark tracking-display text-mist select-none" aria-hidden="true">{watermark}</p>
   </div>
 </footer>
