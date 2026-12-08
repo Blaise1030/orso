@@ -91,6 +91,33 @@ describe("changes store", () => {
     expect(store.items.map((c) => c.branch)).toEqual(["content/newer", "content/older"]);
   });
 
+  it("switchTo a remote task asks the daemon to pick it up", async () => {
+    const switchChange = vi.fn(async () => ({ branch: "content/fix-typo", title: "Fix the typo" }));
+    const store = setup({ switchChange, tree: vi.fn(async () => ({ entries: [] })) });
+    store.items = [{ branch: "content/fix-typo", title: "Fix the typo", remote: true, prState: "open" }];
+
+    await store.switchTo("site", "content/fix-typo");
+
+    expect(switchChange).toHaveBeenCalledWith("site", "content/fix-typo", { remote: true });
+    expect(store.active).toEqual({ branch: "content/fix-typo", title: "Fix the typo" });
+  });
+
+  it("switchTo a remote task with a chat running fetches nothing until confirmed", async () => {
+    const switchChange = vi.fn(async () => ({ branch: "content/fix-typo", title: "Fix the typo" }));
+    const stopChat = vi.fn(async () => ({ stopped: true }));
+    const store = setup({ switchChange, stopChat, tree: vi.fn(async () => ({ entries: [] })) });
+    useChatStore().running.site = "c1";
+    store.active = { branch: "content/old", title: "Old" };
+    store.items = [{ branch: "content/fix-typo", title: "Fix the typo", remote: true }];
+
+    expect(await store.switchTo("site", "content/fix-typo")).toBeNull();
+    expect(store.pendingSwitch?.toTitle).toBe("Fix the typo");
+    expect(switchChange).not.toHaveBeenCalled();
+
+    await store.confirmSwitch();
+    expect(switchChange).toHaveBeenCalledWith("site", "content/fix-typo", { remote: true });
+  });
+
   it("switchTo sets active and refreshes tree/preview", async () => {
     const switchChange = vi.fn(async () => ({
       branch: "content/alpha",
