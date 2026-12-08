@@ -27,8 +27,12 @@ function pushTeammateBranch(env: Pick<orsoEnv, "bareRemote" | "tmp">, branch: st
 }
 
 function localBranchExists(dir: string, branch: string): boolean {
+  return refExists(dir, `refs/heads/${branch}`);
+}
+
+function refExists(dir: string, ref: string): boolean {
   try {
-    git(dir, "rev-parse", "--verify", "-q", `refs/heads/${branch}`);
+    git(dir, "rev-parse", "--verify", "-q", ref);
     return true;
   } catch {
     return false;
@@ -111,6 +115,7 @@ test("a teammate's task PR is listed as a remote row and picking it up checks it
   await page.getByTestId("confirm-switch-cancel").click();
   await expect(page.getByTestId("confirm-switch")).toHaveCount(0);
   expect(localBranchExists(projectDir, "content/draft-notes")).toBe(false);
+  expect(refExists(projectDir, "refs/remotes/origin/content/draft-notes")).toBe(false);
   await page.getByTestId("chat-stop").click();
   await expect(page.getByTestId("chat-stop")).toHaveCount(0, { timeout: 30_000 });
 

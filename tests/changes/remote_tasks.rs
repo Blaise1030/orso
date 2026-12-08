@@ -336,6 +336,12 @@ struct GithubProject {
 /// A signed-in (as ada) daemon with `acme/site` cloned from a local bare repo, on a pushed local
 /// change `content/launch`; a teammate's `content/fix-typo` is on the remote only.
 async fn github_project() -> GithubProject {
+    github_project_with_git_url(None).await
+}
+
+/// [`github_project`], with the daemon's GitHub git URL set to `git_url` (default: the local
+/// `file://` root the project is cloned from).
+async fn github_project_with_git_url(git_url: Option<String>) -> GithubProject {
     let tmp = tempfile::tempdir().unwrap();
     let projects = tmp.path().join("projects");
     let git_root = tmp.path().join("git");
@@ -363,7 +369,7 @@ async fn github_project() -> GithubProject {
             client_id: Some("cid".into()),
             api_url: gh.base.clone(),
             web_url: gh.base.clone(),
-            git_url: format!("file://{}", git_root.display()),
+            git_url: git_url.unwrap_or_else(|| format!("file://{}", git_root.display())),
             gh_path: tmp.path().join("no-gh"),
             git_global_config: None,
             get_cache_ttl: std::time::Duration::ZERO,
@@ -493,7 +499,7 @@ async fn list_without_github_answers_lists_local_tasks_only_and_no_error() {
     let started = std::time::Instant::now();
     let (s, v) = get_json(&p.app, &uri).await;
     assert!(
-        started.elapsed() < std::time::Duration::from_secs(8),
+        started.elapsed() < std::time::Duration::from_secs(6),
         "{:?}",
         started.elapsed()
     );
@@ -579,6 +585,71 @@ async fn switch_remote_picks_up_the_head_of_an_open_task_pr() {
     assert_eq!(branches(&v).len(), 2, "{v}");
 }
 
+/// A git host that records the `Authorization` header of each request and serves nothing.
+async fn recording_git_host() -> (String, Arc<Mutex<Vec<String>>>) {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let s = seen.clone();
+    let app = axum::Router::new().fallback(move |headers: axum::http::HeaderMap| {
+        let s = s.clone();
+        async move {
+            let auth = headers
+                .get(header::AUTHORIZATION)
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("")
+                .to_string();
+            s.lock().unwrap().push(auth);
+            StatusCode::NOT_FOUND
+        }
+    });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    (format!("http://{addr}"), seen)
+}
+
+/// F2.3 and F2.4 at the route: the fetch carries the signed-in token, and a failed fetch names
+/// the branch and leaves the active task as it was.
+#[tokio::test]
+async fn switch_remote_fetches_with_the_signed_in_token() {
+    let (host, seen) = recording_git_host().await;
+    let p = github_project_with_git_url(Some(host.clone())).await;
+    git_cli(
+        &p.dir,
+        &[
+            "remote",
+            "set-url",
+            "origin",
+            &format!("{host}/acme/site.git"),
+        ],
+    );
+    p.gh.set(Pulls::List(vec![task_pr(
+        1,
+        "Fix the typo",
+        "content/fix-typo",
+        "bob",
+        "f",
+    )]));
+
+    let (s, v) = post(&p.app, FIX, json!({ "project": p.id, "remote": true })).await;
+    assert_ne!(s, StatusCode::OK, "{v}");
+    let message = v["error"]["message"].as_str().unwrap_or_default();
+    assert!(message.contains("content/fix-typo"), "{v}");
+    assert_eq!(current_branch(&p.dir), "content/launch");
+    assert!(!ref_exists(&p.dir, "refs/heads/content/fix-typo"));
+
+    use base64::Engine;
+    let expected = format!(
+        "basic {}",
+        base64::engine::general_purpose::STANDARD.encode("x-access-token:tok")
+    );
+    let seen = seen.lock().unwrap().clone();
+    assert!(!seen.is_empty(), "git never reached the host");
+    assert!(
+        seen.iter().all(|a| a.eq_ignore_ascii_case(&expected)),
+        "{seen:?}"
+    );
+}
+
 /// F2.6: refused with 400, before any save or git call.
 #[tokio::test]
 async fn switch_remote_refuses_anything_but_an_open_task_pr_head() {
@@ -641,7 +712,7 @@ async fn switch_remote_refuses_anything_but_an_open_task_pr_head() {
     p.gh.set(Pulls::Hang);
     let started = std::time::Instant::now();
     let (s, v) = post(&p.app, FIX, body.clone()).await;
-    assert!(started.elapsed() < std::time::Duration::from_secs(8));
+    assert!(started.elapsed() < std::time::Duration::from_secs(6));
     assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
     untouched("GitHub timeout");
 
