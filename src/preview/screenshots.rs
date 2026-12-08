@@ -21,10 +21,6 @@ use crate::error::ApiError;
 use crate::infrastructure::image_type::{image_mime, PNG_MAGIC};
 use crate::state::AppState;
 
-/// The event that asks every open app window to take a screenshot:
-/// `{ projectId, requestId, path, device }`. Published by `preview`; the app answers over HTTP.
-pub const PREVIEW_CAPTURE: &str = "preview.capture";
-
 /// Largest PNG accepted. Above the review shots' 2 MiB: these are always PNG, with no JPEG fallback.
 pub const MAX_PNG_BYTES: usize = 4 * 1024 * 1024;
 
@@ -125,7 +121,7 @@ impl Screenshots {
 pub async fn request(state: &AppState, project: &str) -> Result<Value, ApiError> {
     let (request_id, rx) = state.screenshots.begin(project)?;
     state.events.emit(
-        PREVIEW_CAPTURE,
+        crate::events::PREVIEW_CAPTURE,
         json!({
             "projectId": project,
             "requestId": request_id,

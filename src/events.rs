@@ -12,6 +12,11 @@ use tokio::sync::broadcast;
 /// subscribes to tidy that change's screenshot assets.
 pub const CHANGE_MERGED: &str = "change.merged";
 
+/// An agent asked for a screenshot of the preview: `{ projectId, requestId, path, device }`.
+/// Published by `preview` (`orso ctl screenshot`); every open app window hears it and the first
+/// to answer `POST /api/projects/{id}/screenshots/{requestId}` wins.
+pub const PREVIEW_CAPTURE: &str = "preview.capture";
+
 /// A partner plugin's skill was installed in a project: `{ projectId, pluginId }`. Published by
 /// `plugins`.
 pub const PLUGIN_INSTALLED: &str = "plugin.installed";
