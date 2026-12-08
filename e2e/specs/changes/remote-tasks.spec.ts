@@ -84,6 +84,7 @@ test("a teammate's task PR is listed as a remote row and picking it up checks it
   await page.getByTestId("changes-menu").click();
   await expect(remoteRows).toHaveCount(2);
   await expect(row("content/fix-typo")).toContainText("Fix the typo");
+  await expect(row("content/fix-typo")).toContainText("content/fix-typo");
   await expect(row("content/fix-typo").getByTestId("change-remote")).toBeVisible();
   await expect(row("content/draft-notes").getByTestId("change-pr-state")).toHaveAttribute("data-state", "draft");
   await expect(row("content/local-one")).toHaveCount(1);

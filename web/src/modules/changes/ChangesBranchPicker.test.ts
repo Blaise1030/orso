@@ -218,6 +218,7 @@ describe("ChangesBranchPicker", () => {
       });
       await openMenu(wrapper);
       expect(row("content/fix-typo")?.textContent).toContain("Fix the typo");
+      expect(row("content/fix-typo")?.textContent).toContain("content/fix-typo");
       expect(row("content/fix-typo")?.dataset.remote).toBe("true");
       expect(row("content/fix-typo")?.querySelector('[data-testid="change-remote"]')).not.toBeNull();
       expect(row("content/fix-typo")?.querySelector<HTMLElement>('[data-testid="change-pr-state"]')?.dataset.state).toBe("draft");

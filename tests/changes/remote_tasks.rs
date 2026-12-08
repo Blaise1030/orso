@@ -684,7 +684,7 @@ async fn switch_remote_refuses_anything_but_an_open_task_pr_head() {
     assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
     untouched("invalid name");
 
-    // No open task PR has it as head (closed, unlabelled on a task branch? listed only if open).
+    // No open task PR has it as head.
     p.gh.set(Pulls::List(vec![task_pr(
         2,
         "Other",
