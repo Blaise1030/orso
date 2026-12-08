@@ -223,14 +223,13 @@
 }
 
 /*
- * The landing column: a centred, borderless column (`frame`) split into rows (`frame-cell`).
+ * The landing column: a borderless column (`frame`) split into rows (`frame-cell`).
  * Rows carry no rules or handles; `frame-end` is kept as a no-op hook for the footer.
  */
 @utility frame {
   margin-inline: auto;
   width: 100%;
   max-width: var(--container-6xl);
-  text-align: center;
 }
 @utility frame-cell {
   position: relative;
