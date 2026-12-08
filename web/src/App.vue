@@ -19,6 +19,7 @@ import UIcon from "@nuxt/ui/components/Icon.vue";
 import { useToast } from "@nuxt/ui/composables/useToast";
 import { useDaemon } from "@/core/daemon";
 import { useActionHandler } from "@/lib/keybindingDispatch";
+import { connectKeybindingOverrides } from "@/lib/keybindingOverrides";
 import { connectTabOrder } from "@/lib/tabOrder";
 import type { SetupStatus } from "@/core/types";
 import { useTheme } from "@/lib/theme";
@@ -127,6 +128,8 @@ onMounted(() => {
   daemon.start();
   // The rail's tab order lives with the daemon; bring it into this (possibly fresh) origin.
   void connectTabOrder({ load: daemon.api.railOrder, save: daemon.api.saveRailOrder });
+  // Likewise the keybinding overrides: a desktop relaunch starts with empty local storage.
+  void connectKeybindingOverrides({ load: daemon.api.keybindings, save: daemon.api.saveKeybindings });
 });
 onBeforeUnmount(() => {
   window.removeEventListener("orso:open-settings", openAppSettings);
