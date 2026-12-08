@@ -97,6 +97,7 @@ describe("router", () => {
     expect(settingsPath()).toBe("/settings?tab=assistant");
     expect(settingsPath("builder")).toBe("/settings?tab=builder");
     expect(settingsPath("about")).toBe("/settings?tab=about");
+    expect(settingsPath("keybindings")).toBe("/settings?tab=keybindings");
     const r = router().resolve(settingsPath("github"));
     expect(r.name).toBe("app-settings");
     expect(r.path).toBe("/settings");

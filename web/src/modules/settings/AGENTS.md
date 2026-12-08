@@ -1,6 +1,6 @@
 # web module: settings
 
-App + project settings pages (appearance, assistants, GitHub, about).
+App + project settings pages (appearance, assistants, GitHub, keybindings, about).
 Project Settings edits `orso.yml` (or an older `orso.json`) through a form generated from the zod
 schema in `orsoSchema.ts` (`schemaForm.ts` + `SchemaField.vue`), with a YAML/JSON text view
 (`SettingsEditor.vue`, CodeMirror) one click away. The form knows no setting by name: labels,
@@ -9,6 +9,7 @@ help text, placeholders and hidden keys come from each schema node's `.meta()`
 `orsoSchema.ts` (with its `.meta()`), `schemas/orso.schema.json` and `src/settings.rs` together;
 `schemaForm.test.ts` fails when the zod keys or help text drift from the JSON Schema.
 `settingsLint.ts` turns syntax, schema and daemon problems into inline diagnostics.
+Keybindings (`KeybindingSettings.vue`) edits the registry in `@/lib/keybindings`; the recording, refusal and conflict rules are in `keybindingEditor.ts`, and it pauses the dispatcher (`setDispatchSuspended`) while a key is recorded.
 State lives in the colocated `store.ts` (Pinia) where present; components render store state and dispatch actions — no direct daemon calls (use `@/infrastructure`). Colocated `*.test.ts` files are the contract.
 
 ## Autonomous workflow
