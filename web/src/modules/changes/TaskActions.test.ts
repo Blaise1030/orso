@@ -97,6 +97,12 @@ describe("TaskActions", () => {
     expect(tip().dataset.kbds).toBe("");
   });
 
+  it("writes the New task key the Ctrl way outside macOS (F3.1)", async () => {
+    vi.stubGlobal("navigator", { platform: "Win32", userAgent: "" });
+    const { wrapper } = await mountActions(null);
+    expect((wrapper.get('[data-testid="header-new-task"]').element.closest("[data-tooltip]") as HTMLElement).dataset.kbds).toBe("Ctrl+N");
+  });
+
   it("puts the actions in the header, and the links in the status menu", async () => {
     const { wrapper } = await mountActions(task, pr("draft", { previewUrl: "https://preview.example.com" }));
     expect(wrapper.get('[data-testid="task-status"]').text()).toContain("Draft");

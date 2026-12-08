@@ -25,11 +25,19 @@ test("a tab's tooltip and the palette show the key that runs the same thing", as
   await page.getByTestId("chat-toggle").hover();
   await expect(page.getByRole("tooltip")).toContainText(keys.chat);
 
+  // F3.1: the New task button, shown here because no task is open, names its key.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await page.getByTestId("header-new-task").hover();
+  await expect(page.getByRole("tooltip")).toContainText(keys.newTask);
+  await page.keyboard.press("Escape");
+
   // F3.2: the palette's New task row shows its key.
   await page.keyboard.press("ControlOrMeta+k");
   const row = page.getByTestId("command-action:new-change");
   await expect(row).toBeVisible();
   await expect(row.locator("kbd")).toHaveText(keys.newTask);
   // A row with no shortcut shows no key.
+  await expect(page.getByTestId("command-action:get-latest")).toBeVisible();
   await expect(page.getByTestId("command-action:get-latest").locator("kbd")).toHaveCount(0);
 });

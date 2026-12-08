@@ -152,6 +152,11 @@ describe("hints", () => {
     expect(bindingHint("reviewMode", false)).toBe("Ctrl+Shift+R");
   });
 
+  it("gives a tooltip one entry per binding, not one per key", () => {
+    expect(bindingKbds("reviewMode", false)).toEqual(["Ctrl+Shift+R"]);
+    expect(bindingKbds("reviewMode", true)).toEqual(["⇧⌘R"]);
+  });
+
   it("follows a changed binding at once, and shows nothing for an action with none", () => {
     setBinding("newTask", "Mod+Shift+K");
     expect(bindingHint("newTask", true)).toBe("⇧⌘K");

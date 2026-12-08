@@ -195,9 +195,11 @@ it("shows no key on a row that has no action, or whose action has no key (F3.2, 
   clearBinding("newTask");
   press();
   await flushPromises();
+  // Both rows are drawn; neither has a key.
+  expect(item("action:get-latest")).not.toBeNull();
+  expect(item("action:new-change")).not.toBeNull();
   expect(keyOf("action:get-latest")).toBeNull();
   expect(keyOf("action:new-change")).toBeNull();
-  expect(item("action:new-change")).not.toBeNull();
 });
 
 it("shows a changed key without a reload (F3.3)", async () => {

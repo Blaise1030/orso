@@ -179,6 +179,12 @@ describe("ProjectPage", () => {
     expect(tip().dataset.kbds).toBe("");
   });
 
+  it("writes the chat key the Ctrl way outside macOS (F3.1)", async () => {
+    vi.stubGlobal("navigator", { platform: "Win32", userAgent: "" });
+    const w = await mountAt("/p/a/preview");
+    expect((w.get("[data-testid='chat-toggle']").element.closest("[data-tooltip]") as HTMLElement).dataset.kbds).toBe("Ctrl+J");
+  });
+
   it("keeps app settings out of the top bar: they open from the app menu or ⌘,", async () => {
     const w = await mountAt("/p/a/preview");
     expect(w.find("[data-testid='app-settings']").exists()).toBe(false);

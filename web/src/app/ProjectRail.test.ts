@@ -290,3 +290,9 @@ it("gives the selected tab no tooltip, as before (F3.1)", async () => {
   const { w } = await setup("/p/site/content");
   expect(await hoverTab(w, "workspace-tab-content")).toBeNull();
 });
+
+it("writes the Reviews / My work key the Ctrl way outside macOS (F3.1)", async () => {
+  vi.stubGlobal("navigator", { platform: "Win32", userAgent: "" });
+  const { w } = await setup("/p/site/preview");
+  expect(w.get('[data-testid="place-review"]').attributes("title")).toBe("Reviews (Ctrl+Shift+R)");
+});
