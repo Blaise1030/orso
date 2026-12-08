@@ -532,7 +532,10 @@ async fn a_windows_message_reaches_the_agent_short_and_on_one_line() {
         .as_str()
         .unwrap()
         .to_string();
-    let hostile = format!("boom\n\u{1b}[31m{}", "x".repeat(2000));
+    let hostile = format!(
+        "boom\n\u{1b}[31m\u{202e}\u{200b}\u{e0041}{}",
+        "x".repeat(2000)
+    );
     let (s, _) = send(
         &env.app,
         answer_request(
@@ -555,6 +558,10 @@ async fn a_windows_message_reaches_the_agent_short_and_on_one_line() {
         message.chars().count()
     );
     assert!(!message.chars().any(char::is_control), "{message:?}");
+    // Invisible direction and tag characters could hide text from a reader: gone too.
+    for hidden in ['\u{202e}', '\u{200b}', '\u{e0041}'] {
+        assert!(!message.contains(hidden), "{message:?}");
+    }
 }
 
 #[tokio::test]
@@ -576,4 +583,146 @@ async fn a_second_request_while_one_waits_is_refused_and_the_first_is_not_distur
     let ok = answer_request(&env.project, &request_id, "image/png", png(10, 10), true);
     assert_eq!(send(&env.app, ok).await.0, StatusCode::OK);
     assert_eq!(first.await.unwrap().0, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn the_size_reported_is_the_pngs_own() {
+    let env = env().await;
+    let window = fake_window(&env, png(1000, 625));
+    let (s, body) = send(&env.app, ctl_request(&env.project, &env.hook_token)).await;
+    assert_eq!(s, StatusCode::OK, "{body}");
+    window.await.unwrap();
+    assert_eq!(
+        (body["width"].as_u64(), body["height"].as_u64()),
+        (Some(1000), Some(625))
+    );
+}
+
+#[tokio::test]
+async fn a_png_signature_without_a_header_chunk_or_a_json_answer_without_a_message_is_refused() {
+    let env = env().await;
+    let mut rx = env.state.events.subscribe();
+    let waiting = tokio::spawn({
+        let (app, p, t) = (env.app.clone(), env.project.clone(), env.hook_token.clone());
+        async move { send(&app, ctl_request(&p, &t)).await }
+    });
+    let request_id = next_capture(&mut rx).await["requestId"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    let mut wrong_chunk = png(10, 10);
+    wrong_chunk[12..16].copy_from_slice(b"IDAT");
+    for (what, content_type, body) in [
+        (
+            "a PNG whose first chunk is not IHDR",
+            "image/png",
+            wrong_chunk,
+        ),
+        ("JSON without an error", "application/json", b"{}".to_vec()),
+        (
+            "JSON with an empty error",
+            "application/json",
+            br#"{"error": "  "}"#.to_vec(),
+        ),
+        (
+            "JSON that is not JSON",
+            "application/json",
+            b"nope".to_vec(),
+        ),
+    ] {
+        let (s, body) = send(
+            &env.app,
+            answer_request(&env.project, &request_id, content_type, body, true),
+        )
+        .await;
+        assert_eq!(s, StatusCode::BAD_REQUEST, "{what}: {body}");
+    }
+    assert!(env.saved(&env.project).is_empty());
+
+    let ok = answer_request(&env.project, &request_id, "image/png", png(10, 10), true);
+    assert_eq!(send(&env.app, ok).await.0, StatusCode::OK);
+    assert_eq!(waiting.await.unwrap().0, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn when_two_windows_answer_the_first_wins_and_one_file_is_saved() {
+    let env = env().await;
+    let mut rx = env.state.events.subscribe();
+    let waiting = tokio::spawn({
+        let (app, p, t) = (env.app.clone(), env.project.clone(), env.hook_token.clone());
+        async move { send(&app, ctl_request(&p, &t)).await }
+    });
+    let request_id = next_capture(&mut rx).await["requestId"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    let first = answer_request(&env.project, &request_id, "image/png", png(10, 10), true);
+    let second = answer_request(&env.project, &request_id, "image/png", png(20, 20), true);
+    assert_eq!(send(&env.app, first).await.0, StatusCode::OK);
+    assert_eq!(send(&env.app, second).await.0, StatusCode::NOT_FOUND);
+
+    let (s, body) = waiting.await.unwrap();
+    assert_eq!(s, StatusCode::OK, "{body}");
+    assert_eq!(body["width"], 10);
+    assert_eq!(env.saved(&env.project).len(), 1);
+}
+
+#[tokio::test]
+async fn a_command_that_goes_away_frees_the_project_for_the_next_one() {
+    // The agent's process is killed (or its tool times out) while it waits: the request is
+    // forgotten, not stuck until the daemon restarts.
+    let env = env().await;
+    let mut rx = env.state.events.subscribe();
+    let first = tokio::spawn({
+        let (app, p, t) = (env.app.clone(), env.project.clone(), env.hook_token.clone());
+        async move { send(&app, ctl_request(&p, &t)).await }
+    });
+    let request_id = next_capture(&mut rx).await["requestId"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    first.abort();
+    assert!(first.await.unwrap_err().is_cancelled());
+
+    // Its request id is no longer waiting...
+    let late = answer_request(&env.project, &request_id, "image/png", png(10, 10), true);
+    assert_eq!(send(&env.app, late).await.0, StatusCode::NOT_FOUND);
+    // ...and the next command is not told one is already being taken.
+    let window = fake_window(&env, png(10, 10));
+    let (s, body) = send(&env.app, ctl_request(&env.project, &env.hook_token)).await;
+    assert_eq!(s, StatusCode::OK, "{body}");
+    window.await.unwrap();
+}
+
+#[tokio::test]
+async fn a_screenshot_that_cannot_be_saved_says_so_instead_of_blaming_the_windows() {
+    let env = env().await;
+    // Something that is not a folder where the screenshots folder should go.
+    let blocker = env.shots_dir(&env.project);
+    std::fs::create_dir_all(blocker.parent().unwrap()).unwrap();
+    std::fs::write(&blocker, b"in the way").unwrap();
+
+    let mut rx = env.state.events.subscribe();
+    let waiting = tokio::spawn({
+        let (app, p, t) = (env.app.clone(), env.project.clone(), env.hook_token.clone());
+        async move { send(&app, ctl_request(&p, &t)).await }
+    });
+    let request_id = next_capture(&mut rx).await["requestId"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let answer = answer_request(&env.project, &request_id, "image/png", png(10, 10), true);
+    assert_eq!(
+        send(&env.app, answer).await.0,
+        StatusCode::INTERNAL_SERVER_ERROR
+    );
+
+    let (s, body) = waiting.await.unwrap();
+    assert_ne!(s, StatusCode::GATEWAY_TIMEOUT, "{body}");
+    assert_eq!(
+        body["error"]["message"], "The screenshot couldn't be saved.",
+        "{body}"
+    );
 }

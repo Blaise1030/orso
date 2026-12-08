@@ -228,6 +228,36 @@ describe("ScreenshotHost", () => {
     expect(captureFrame()).toBeNull();
   });
 
+  it("answers with a plain sentence when the page sends something that is not a PNG", async () => {
+    mountHost();
+    const { win } = await askAndLoad();
+    reply(win, { op: "capture", id: lastCapture(win).id, ok: true, dataUrl: "data:image/png;base64,***not base64***" });
+    await flushPromises();
+    expect(answer).toHaveBeenCalledWith("site-1", "r1", { error: "The page didn't give a PNG." });
+    expect(captureFrame()).toBeNull();
+  });
+
+  it("starts nothing when the app goes away while it is still looking up the preview", async () => {
+    vi.useFakeTimers();
+    let release!: (access: { port: number; token: string }) => void;
+    hDaemon.daemon = createFakeDaemon({
+      previewAccess: () => new Promise((resolve) => (release = resolve)),
+      answerScreenshot: answer,
+    });
+    const w = mountHost();
+    hDaemon.daemon.emit({ ...REQUEST });
+    await flushPromises();
+    w.unmount();
+    mounted = null;
+    release({ port: PORT, token: "pt" });
+    await flushPromises();
+    // No frame, no timer that would later answer "didn't load" for a window that is gone.
+    expect(captureFrame()).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(answer).not.toHaveBeenCalled();
+  });
+
   it("stops listening for requests when the app goes away", () => {
     const w = mountHost();
     expect(hDaemon.daemon.subscriberCount()).toBe(1);

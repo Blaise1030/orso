@@ -31,6 +31,8 @@ interface Job {
 const job = shallowRef<Job | null>(null);
 /** Set while a request is being handled (even before its frame is mounted): one at a time. */
 let busy = false;
+/** The app went away: whatever is still on its way is dropped. */
+let gone = false;
 let readyTimer: ReturnType<typeof setTimeout> | undefined;
 
 const box = ref<HTMLElement | null>(null);
@@ -57,8 +59,11 @@ function answer(current: Job, result: Blob | { error: string }) {
 function pngBlob(dataUrl: string): Blob | null {
   const [head, data] = dataUrl.split(",");
   if (head !== "data:image/png;base64" || data === undefined) return null;
-  const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-  return new Blob([bytes], { type: "image/png" });
+  try {
+    return new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type: "image/png" });
+  } catch {
+    return null;
+  }
 }
 
 async function capture(current: Job) {
@@ -92,6 +97,7 @@ async function onRequest(e: { projectId: string; requestId: string }) {
   busy = true;
   try {
     const access = await daemon.api.previewAccess(e.projectId);
+    if (gone) return;
     const base = `${previewOrigin(access, daemon.config.value.origin)}/`;
     const current: Job = { projectId: e.projectId, requestId: e.requestId, base };
     job.value = current;
@@ -109,6 +115,7 @@ async function onRequest(e: { projectId: string; requestId: string }) {
 
 const off = daemon.on("preview.capture", onRequest);
 onBeforeUnmount(() => {
+  gone = true;
   off();
   finish();
 });

@@ -28,6 +28,9 @@ pub const MAX_PNG_BYTES: usize = 4 * 1024 * 1024;
 /// gives up on its own before this (5 s for the page, 3 s for the capture).
 const WAIT: Duration = Duration::from_secs(9);
 
+/// What the waiting command is told when a window answered but the file could not be written.
+const NOT_SAVED: &str = "The screenshot couldn't be saved.";
+
 /// Longest message from an app window that is passed on to the command.
 const MESSAGE_MAX: usize = 300;
 
@@ -116,6 +119,19 @@ impl Screenshots {
     }
 }
 
+/// Frees the project's slot when dropped (a no-op once an answer has taken it).
+struct Forget<'a> {
+    screenshots: &'a Screenshots,
+    project: &'a str,
+    request_id: &'a str,
+}
+
+impl Drop for Forget<'_> {
+    fn drop(&mut self) {
+        self.screenshots.take(self.project, self.request_id);
+    }
+}
+
 /// Ask the app for a picture of the project's home page at desktop size and wait for it:
 /// `{ path, width, height }`. Fails with [`NO_WINDOW`] when nothing answers in time.
 pub async fn request(state: &AppState, project: &str) -> Result<Value, ApiError> {
@@ -129,9 +145,14 @@ pub async fn request(state: &AppState, project: &str) -> Result<Value, ApiError>
             "device": "desktop",
         }),
     );
+    // However this ends (an answer, the deadline, or the command going away and this future being
+    // dropped), the request is over: a later answer finds nothing waiting.
+    let _over = Forget {
+        screenshots: &state.screenshots,
+        project,
+        request_id: &request_id,
+    };
     let outcome = tokio::time::timeout(state.screenshots.wait(), rx).await;
-    // Whatever happened, the request is over: a later answer finds nothing waiting.
-    state.screenshots.take(project, &request_id);
     match outcome {
         Ok(Ok(Ok(saved))) => Ok(json!({
             "path": saved.path,
@@ -186,12 +207,16 @@ pub async fn answer(
     let dir = shots_dir(&state.config.projects_dir, project);
     let path = dir.join(format!("{}.png", crate::config::random_token()));
     let (write_dir, write_path, bytes) = (dir, path.clone(), body.to_vec());
-    tokio::task::spawn_blocking(move || {
+    let saved = tokio::task::spawn_blocking(move || {
         std::fs::create_dir_all(&write_dir)?;
         std::fs::write(&write_path, bytes)
     })
-    .await
-    .map_err(|e| ApiError::io(format!("saving the screenshot failed: {e}")))??;
+    .await;
+    if !matches!(saved, Ok(Ok(()))) {
+        // The window did its part: tell the command the real reason, not that nobody answered.
+        let _ = waiting.send(Err(NOT_SAVED.to_string()));
+        return Err(ApiError::io("saving the screenshot failed"));
+    }
     if waiting
         .send(Ok(Saved {
             path: path.clone(),
@@ -206,12 +231,27 @@ pub async fn answer(
     Ok(())
 }
 
+/// A control character, or one that draws nothing but changes how the text reads: zero-width
+/// and direction marks, and the "tag" block that can spell out text no one sees.
+fn hidden(c: char) -> bool {
+    c.is_control()
+        || matches!(
+            c,
+            '\u{200B}'..='\u{200F}'
+                | '\u{202A}'..='\u{202E}'
+                | '\u{2060}'..='\u{2064}'
+                | '\u{2066}'..='\u{2069}'
+                | '\u{FEFF}'
+                | '\u{E0000}'..='\u{E007F}'
+        )
+}
+
 /// A message from the page's bridge, which is the page's data: control characters become spaces and
 /// it is cut at [`MESSAGE_MAX`] characters, so it is safe to print for an agent.
 fn tidy(message: &str) -> String {
     let one_line: String = message
         .chars()
-        .map(|c| if c.is_control() { ' ' } else { c })
+        .map(|c| if hidden(c) { ' ' } else { c })
         .collect();
     one_line.trim().chars().take(MESSAGE_MAX).collect()
 }
@@ -265,6 +305,11 @@ mod tests {
         assert!(png_size(&header(0, 5)).is_err());
         assert!(png_size(PNG_MAGIC).is_err());
         assert!(png_size(b"not a png at all, no, really not.").is_err());
+    }
+
+    #[test]
+    fn a_command_waits_9_seconds_inside_the_clis_10() {
+        assert_eq!(Screenshots::default().wait(), Duration::from_secs(9));
     }
 
     #[test]
