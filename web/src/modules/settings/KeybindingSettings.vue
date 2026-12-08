@@ -53,6 +53,8 @@ useEventListener(
   (e: KeyboardEvent) => {
     const id = recording.value;
     if (!id) return;
+    // Tab moves focus on; it is no answer and must not trap a keyboard user in the recorder.
+    if (e.key === "Tab") return stopRecording();
     // Whatever this key would do, it is the designer's answer: nothing else sees it.
     e.preventDefault();
     e.stopPropagation();
@@ -69,6 +71,20 @@ useEventListener(
   },
   { capture: true },
 );
+
+// Recording ends when the designer goes elsewhere, so it never swallows keys typed in another field.
+useEventListener(
+  document,
+  "pointerdown",
+  (e: Event) => {
+    // A Change button handles its own press (start, cancel, or move to that row).
+    if (recording.value && !(e.target as Element | null)?.closest?.("[data-testid^='keybinding-change-']")) {
+      stopRecording();
+    }
+  },
+  { capture: true },
+);
+useEventListener(window, "blur", stopRecording);
 
 function reset(id: ActionId) {
   conflict.value = null;

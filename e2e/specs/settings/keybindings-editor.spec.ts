@@ -31,10 +31,21 @@ test("a designer rebinds New task, takes Mod+K for Projects, and resets everythi
   // It works at once, and still does after a reload (read back from local storage).
   await page.goto(`${origin}/p/${projectId}/preview`);
   await expect(page.getByTestId("project-rail")).toBeVisible({ timeout: 60_000 });
+  // The old key has no handler now, so the app leaves it uncancelled (a listener after the app's
+  // sees it reach the page); the new key is taken by the app, which stops it, and opens the dialog.
+  await page.evaluate(() => {
+    const w = window as unknown as { __seen: Record<string, boolean[]> };
+    w.__seen = { n: [], k: [] };
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "n" || e.key === "k" || e.key === "K") w.__seen[e.key.toLowerCase()]!.push(e.defaultPrevented);
+    });
+  });
   await page.keyboard.press("ControlOrMeta+n");
+  expect(await page.evaluate(() => (window as unknown as { __seen: Record<string, boolean[]> }).__seen.n)).toEqual([false]);
   await expect(page.getByRole("dialog", { name: "New task" })).toHaveCount(0);
   await page.keyboard.press("ControlOrMeta+Shift+k");
   await expect(page.getByRole("dialog", { name: "New task" })).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __seen: Record<string, boolean[]> }).__seen.k)).toEqual([]);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "New task" })).toHaveCount(0);
 

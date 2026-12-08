@@ -96,7 +96,8 @@ describe("the Keybindings section", () => {
   it("stops recording on Esc and leaves the binding alone (F4.3)", async () => {
     setBinding("newTask", "Mod+Shift+K");
     const saved = localStorage.getItem(KEYBINDINGS_KEY);
-    const w = mountSection();
+    const palette = vi.fn();
+    const w = mountSection({ palette });
     await click(w, "keybinding-change-newTask");
     // Esc after a refused key stops recording too.
     press({ key: "k", code: "KeyK" });
@@ -108,6 +109,9 @@ describe("the Keybindings section", () => {
     expect(w.find("[data-testid='keybinding-refused-newTask']").exists()).toBe(false);
     expect(bindingFor("newTask")).toBe("Mod+Shift+K");
     expect(localStorage.getItem(KEYBINDINGS_KEY)).toBe(saved);
+    // Shortcuts are running again.
+    cmd("k");
+    expect(palette).toHaveBeenCalledTimes(1);
   });
 
   it("refuses a bare key with a reason and keeps recording (F4.4)", async () => {
@@ -148,6 +152,52 @@ describe("the Keybindings section", () => {
     await click(w, "keybinding-cancel");
     cmd("k");
     expect(palette).toHaveBeenCalledTimes(1);
+  });
+
+  describe("recording is never a trap", () => {
+    it("ends when the designer clicks anywhere else, so typing elsewhere works again", async () => {
+      const palette = vi.fn();
+      const w = mountSection({ palette });
+      await click(w, "keybinding-change-newTask");
+      document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      await flushPromises();
+      expect(w.find("[data-testid='keybinding-recording-newTask']").exists()).toBe(false);
+      const typed = press({ key: "g", code: "KeyG" });
+      expect(typed.defaultPrevented).toBe(false);
+      cmd("k");
+      expect(palette).toHaveBeenCalledTimes(1);
+      expect(bindingFor("newTask")).toBe("Mod+N");
+    });
+
+    it("moves to another row when its Change is pressed", async () => {
+      const w = mountSection();
+      await click(w, "keybinding-change-newTask");
+      get(w, "keybinding-change-chat").element.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      await click(w, "keybinding-change-chat");
+      expect(w.find("[data-testid='keybinding-recording-newTask']").exists()).toBe(false);
+      expect(w.find("[data-testid='keybinding-recording-chat']").exists()).toBe(true);
+    });
+
+    it("ends when the window loses focus", async () => {
+      const palette = vi.fn();
+      const w = mountSection({ palette });
+      await click(w, "keybinding-change-newTask");
+      window.dispatchEvent(new Event("blur"));
+      await flushPromises();
+      expect(w.find("[data-testid='keybinding-recording-newTask']").exists()).toBe(false);
+      cmd("k");
+      expect(palette).toHaveBeenCalledTimes(1);
+    });
+
+    it("lets Tab move focus on and ends recording, instead of swallowing it", async () => {
+      const w = mountSection();
+      await click(w, "keybinding-change-newTask");
+      const tab = press({ key: "Tab", code: "Tab" });
+      await flushPromises();
+      expect(tab.defaultPrevented).toBe(false);
+      expect(w.find("[data-testid='keybinding-recording-newTask']").exists()).toBe(false);
+      expect(w.find("[data-testid='keybinding-refused-newTask']").exists()).toBe(false);
+    });
   });
 
   it("names the action that holds the key and offers Replace or Cancel (F4.5)", async () => {
