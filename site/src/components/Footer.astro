@@ -1,6 +1,6 @@
 ---
-// Site footer: the closing CTA in an arch at the page's lifted bottom edge, then a band with the
-// link columns and a large wordmark that the page slides off as you reach the end. Group and link data live in `src/site.ts`.
+// Site footer: the closing CTA in an arch, then the link columns and a large wordmark, all on the
+// page background and scrolling normally. Group and link data live in `src/site.ts`.
 import Arch from "./Arch.astro";
 import BearMark from "./BearMark.astro";
 import UButton from "@nuxt/ui/components/Button.vue";
@@ -31,8 +31,7 @@ const watermark = site.name.split(" ").at(-1);
 ---
 
 <footer class="relative w-full" id="site-footer">
-  <!-- The page's bottom edge: rounded and lifted, so the band below appears from under it. -->
-  <div class="relative z-10 rounded-b-xl bg-surface shadow-soft">
+  <div class="bg-surface">
     <div class="frame frame-end">
       <Arch>
         <div class="flex flex-col items-center gap-4" id="cta">
@@ -57,7 +56,7 @@ const watermark = site.name.split(" ").at(-1);
     </div>
   </div>
 
-  <div class="sticky bottom-0 overflow-hidden bg-sand">
+  <div class="overflow-hidden bg-surface">
     <div class="page relative mx-auto max-w-6xl pt-section">
       <div class="grid gap-10 md:grid-cols-5">
         <a class="inline-flex items-center gap-2.5 self-start text-ink" href={path("/")} aria-label={t("site.homeLabel", { name: site.name })}>
