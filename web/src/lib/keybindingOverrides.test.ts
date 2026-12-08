@@ -166,15 +166,20 @@ describe("overrides kept by the daemon (F4.10 to F4.13)", () => {
 
   /** What the toaster shows: a repeat id replaces in place, `remove` closes. */
   let toasts: { id: string; title: string; description?: string }[];
+  let updates: number;
   beforeEach(() => {
     toasts = [];
+    updates = 0;
     installToast({
       toasts: { value: toasts },
       add: (t: { id: string; title: string; description?: string }) => {
         toasts.push(t);
         return t;
       },
-      update: (id: string, t: { title: string }) => Object.assign(toasts.find((x) => x.id === id)!, t),
+      update: (id: string, t: { title: string }) => {
+        updates++;
+        return Object.assign(toasts.find((x) => x.id === id)!, t);
+      },
       remove: (id: string) => toasts.splice(0, toasts.length, ...toasts.filter((x) => x.id !== id)),
     } as never);
   });
@@ -203,6 +208,8 @@ describe("overrides kept by the daemon (F4.10 to F4.13)", () => {
     expect(bindingFor("palette")).toBe("Mod+K");
     expect(bindingFor("newTask")).toBe("Mod+Shift+K");
     expect(bindingFor("chat")).toBe("Mod+J");
+    // What the daemon sent that isn't valid is not kept anywhere, and the local copy follows.
+    expect(JSON.parse(localStorage.getItem(KEYBINDINGS_KEY)!)).toEqual({ newTask: "Mod+Shift+K" });
   });
 
   it("reads an empty daemon copy as 'reset all', not as 'nothing saved'", async () => {
@@ -213,6 +220,7 @@ describe("overrides kept by the daemon (F4.10 to F4.13)", () => {
     await connectKeybindingOverrides(store);
 
     expect(bindingFor("palette")).toBe("Mod+K");
+    expect(JSON.parse(localStorage.getItem(KEYBINDINGS_KEY)!)).toEqual({});
     expect(store.save).not.toHaveBeenCalled();
   });
 
@@ -291,7 +299,8 @@ describe("overrides kept by the daemon (F4.10 to F4.13)", () => {
 
     // Failing again replaces the toast rather than stacking another.
     setBinding("chat", "Mod+Shift+J");
-    await vi.waitFor(() => expect(store.save).toHaveBeenCalledTimes(2));
+    // The second failure has been reported (in place of the first) before we look.
+    await vi.waitFor(() => expect(updates).toBe(1));
     expect(toasts).toHaveLength(1);
   });
 
@@ -328,7 +337,7 @@ describe("overrides kept by the daemon (F4.10 to F4.13)", () => {
     expect(bindingFor("newTask")).toBe("Mod+Shift+K");
     expect(bindingFor("chat")).toBe("Mod+Shift+L");
     expect(bindingFor("palette")).toBe("Alt+K");
-    expect(store.save).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(store.save).toHaveBeenCalledTimes(1));
     expect(store.save).toHaveBeenCalledWith({ newTask: "Mod+Shift+K", chat: "Mod+Shift+L", palette: "Alt+K" });
   });
 
@@ -343,7 +352,7 @@ describe("overrides kept by the daemon (F4.10 to F4.13)", () => {
 
     expect(bindingFor("newTask")).toBe("Mod+Shift+K");
     expect(bindingFor("chat")).toBeNull();
-    expect(store.save).toHaveBeenCalledWith({ newTask: "Mod+Shift+K", chat: null });
+    await vi.waitFor(() => expect(store.save).toHaveBeenCalledWith({ newTask: "Mod+Shift+K", chat: null }));
   });
 
   it("still saves a change made before a load that failed", async () => {
@@ -355,6 +364,6 @@ describe("overrides kept by the daemon (F4.10 to F4.13)", () => {
     const connected = connectKeybindingOverrides(store);
     setBinding("newTask", "Mod+Shift+K");
     await connected;
-    expect(store.save).toHaveBeenCalledWith({ newTask: "Mod+Shift+K" });
+    await vi.waitFor(() => expect(store.save).toHaveBeenCalledWith({ newTask: "Mod+Shift+K" }));
   });
 });

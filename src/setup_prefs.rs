@@ -175,7 +175,12 @@ mod tests {
     #[test]
     fn keybindings_that_are_not_a_map_of_strings_read_as_none() {
         let dir = tempdir().unwrap();
-        for bad in ["{not json", "[\"Mod+K\"]", "{\"newTask\": 7}", "{\"newTask\": [\"Mod+K\"]}"] {
+        for bad in [
+            "{not json",
+            "[\"Mod+K\"]",
+            "{\"newTask\": 7}",
+            "{\"newTask\": [\"Mod+K\"]}",
+        ] {
             std::fs::write(dir.path().join(KEYBINDINGS_FILE), bad).unwrap();
             assert_eq!(keybindings(dir.path()), None, "{bad}");
         }

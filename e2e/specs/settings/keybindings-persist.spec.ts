@@ -25,8 +25,17 @@ test("a rebound key is still there after a relaunch, when local storage starts e
     .poll(() => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "null"), KEY))
     .toEqual({ newTask: "Mod+Shift+K" });
 
-  // The rebound key works and the old one doesn't.
+  // The rebound key works and the old one doesn't: the app leaves the old key uncancelled, as a
+  // listener after its own sees, and takes the new one.
+  await page.evaluate(() => {
+    const w = window as unknown as { __seen: boolean[] };
+    w.__seen = [];
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "n") w.__seen.push(e.defaultPrevented);
+    });
+  });
   await page.keyboard.press("ControlOrMeta+n");
+  expect(await page.evaluate(() => (window as unknown as { __seen: boolean[] }).__seen)).toEqual([false]);
   await expect(page.getByRole("dialog", { name: "New task" })).toHaveCount(0);
   await page.keyboard.press("ControlOrMeta+Shift+k");
   await expect(page.getByRole("dialog", { name: "New task" })).toBeVisible();
@@ -67,4 +76,24 @@ test("a save the daemon refuses shows an error toast, and the next save that goe
   await expect(page.getByTestId("project-rail")).toBeVisible({ timeout: 60_000 });
   await page.keyboard.press("ControlOrMeta+Shift+k");
   await expect(page.getByRole("dialog", { name: "New task" })).toBeVisible();
+});
+
+test("a daemon that answers an error leaves this browser's own bindings alone, with no toast", async ({ page, orso }) => {
+  const { origin, token, projectId } = orso;
+  await page.route("**/api/setup/keybindings", (route) =>
+    route.fulfill({ status: 500, json: { error: { code: "IO", message: "disk error" } } }),
+  );
+  await page.addInitScript((key) => {
+    // A designer who rebound New task here before the daemon went wrong.
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ newTask: "Mod+Shift+K" }));
+  }, KEY);
+
+  await page.goto(`${origin}/?t=${token}`);
+  await page.goto(`${origin}/p/${projectId}/preview`);
+  await expect(page.getByTestId("project-rail")).toBeVisible({ timeout: 60_000 });
+
+  await page.keyboard.press("ControlOrMeta+Shift+k");
+  await expect(page.getByRole("dialog", { name: "New task" })).toBeVisible();
+  // Failing to load is not failing to save: nothing to report.
+  await expect(page.getByText("Couldn't save keybindings")).toHaveCount(0);
 });

@@ -69,7 +69,10 @@ async fn call(method: Method, body: Option<Vec<u8>>) -> (StatusCode, Value) {
         .unwrap();
     let status = res.status();
     let bytes = res.into_body().collect().await.unwrap().to_bytes();
-    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
 }
 
 async fn put(body: Value) -> (StatusCode, Value) {
@@ -151,8 +154,9 @@ async fn more_than_100_entries_are_refused_and_100_are_kept() {
             .into()
     };
 
-    let (status, _) = put(json!({ "overrides": map(101) })).await;
+    let (status, reply) = put(json!({ "overrides": map(101) })).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(reply["error"]["code"], "BADREQ");
     assert!(!file.exists());
 
     let (status, _) = put(json!({ "overrides": map(100) })).await;
@@ -168,10 +172,27 @@ async fn a_body_over_8_kb_is_refused_and_the_file_kept() {
     let before = std::fs::read(&file).unwrap();
 
     // One entry, so only the size can be wrong.
-    let (status, _) = put(json!({ "overrides": { "newTask": "K".repeat(8 * 1024) } })).await;
+    let (status, reply) = put(json!({ "overrides": { "newTask": "K".repeat(8 * 1024) } })).await;
 
     assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(reply["error"]["code"], "BADREQ");
     assert_eq!(std::fs::read(&file).unwrap(), before);
+}
+
+#[tokio::test]
+async fn a_body_just_under_8_kb_is_saved() {
+    let (_guard, _file) = empty_prefs().await;
+    // Four entries (so not the entry count), about 7.9 KB of body in all.
+    let long = "K".repeat(1_950);
+    let overrides = json!({ "a": long, "b": long, "c": long, "d": long });
+    let size = json!({ "overrides": overrides }).to_string().len();
+    assert!((7_000..8 * 1024).contains(&size), "{size}");
+
+    let (status, _) = put(json!({ "overrides": overrides })).await;
+
+    assert_eq!(status, StatusCode::OK);
+    let (_, body) = call(Method::GET, None).await;
+    assert_eq!(body, json!({ "overrides": overrides }));
 }
 
 #[tokio::test]
@@ -183,6 +204,26 @@ async fn a_file_that_is_not_a_map_reads_as_no_overrides() {
 
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body, json!({ "overrides": null }));
+}
+
+#[tokio::test]
+async fn saving_requires_the_token_too() {
+    let (_guard, file) = empty_prefs().await;
+    let projects = tempfile::tempdir().unwrap();
+    let req = Request::builder()
+        .method(Method::PUT)
+        .uri("/api/setup/keybindings")
+        .header(header::HOST, "localhost")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(
+            json!({ "overrides": { "newTask": "Mod+K" } }).to_string(),
+        ))
+        .unwrap();
+
+    let res = app(projects.path()).oneshot(req).await.unwrap();
+
+    assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+    assert!(!file.exists());
 }
 
 #[tokio::test]
