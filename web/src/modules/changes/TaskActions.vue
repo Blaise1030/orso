@@ -190,8 +190,6 @@ function openChanges() {
   // By route name, not changesPath: importing @/router here is a cycle that leaves the Changes route without a component.
   void router.push({ name: "project-changes", params: { id: props.projectId } });
 }
-
-/** On the live site the only action is starting a task; the project page holds the dialog. */
 </script>
 
 <template>

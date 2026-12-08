@@ -45,12 +45,13 @@ const showChat = computed(() => {
 const sidebarChat = computed(() => showChat.value && !panelLayout.floating.value);
 
 // The New task key works anywhere in a project, Reviews included, so the one dialog lives here.
+// Until the project has loaded there is no dialog or chat on screen, so the keys wait for it.
 useActionHandler("newTask", () => {
-  newTaskOpen.value = true;
+  if (project.value) newTaskOpen.value = true;
 });
 // The chat key does what the chat toggle or the floating button does, and only where one is on screen.
 useActionHandler("chat", () => {
-  if (!showChat.value || reviewing.value) return;
+  if (!project.value || !showChat.value || reviewing.value) return;
   if (panelLayout.floating.value) floatingHost.value?.toggle();
   else shell.value?.toggleChat();
 });
@@ -59,6 +60,13 @@ watch(
   () => route.name,
   () => {
     chatRequested.value = false;
+  },
+);
+// One dialog serves every project, so it doesn't stay open over the next one.
+watch(
+  () => props.id,
+  () => {
+    newTaskOpen.value = false;
   },
 );
 watch(

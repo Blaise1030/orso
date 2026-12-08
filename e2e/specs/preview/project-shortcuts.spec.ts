@@ -41,6 +41,12 @@ test("a project's tabs, New task, chat and Reviews switch from the keyboard", as
   await expect(page).toHaveURL(/\/p\/[^/]+\/review/);
   await expect(page.getByTestId("workspace-tab-preview")).toHaveCount(0);
 
+  // F2.2 in Reviews: the same dialog opens there too, though Reviews has no New task button.
+  await page.keyboard.press("ControlOrMeta+n");
+  await expect(page.getByRole("dialog", { name: "New task" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "New task" })).toHaveCount(0);
+
   // F2.4 again: back to My work, on the tab it left.
   await page.keyboard.press("ControlOrMeta+Shift+r");
   await expect(page).toHaveURL(/\/p\/[^/]+\/content/);

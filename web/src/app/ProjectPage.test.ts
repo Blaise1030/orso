@@ -239,6 +239,40 @@ describe("project shortcuts", () => {
     }
   });
 
+  it("ignores Mod+N and Mod+J until the project has loaded, so no dialog pops up later", async () => {
+    h.daemon = createFakeDaemon({ listProjects: vi.fn(async () => [project("a")]) });
+    setActivePinia(createPinia());
+    router = createRouter({ history: createMemoryHistory(), routes });
+    await router.push("/p/a/preview");
+    const w = mount(ProjectPage, { props: { id: "a" }, global: { plugins: [router], stubs } });
+    pages.push(w);
+    // Projects not loaded yet: there is no rail, chat toggle or dialog on screen.
+    press(modN);
+    press(modJ);
+    await useProjectsStore().load();
+    await flushPromises();
+    expect(newTaskOpen.value).toBe(false);
+    expect(w.get("[data-testid='new-change-dialog']").attributes("data-open")).toBe("false");
+    expect(h.toggleChat).not.toHaveBeenCalled();
+  });
+
+  it("closes the New task dialog when the page moves to another project", async () => {
+    h.daemon = createFakeDaemon({ listProjects: vi.fn(async () => [project("a"), project("b")]) });
+    setActivePinia(createPinia());
+    router = createRouter({ history: createMemoryHistory(), routes });
+    await router.push("/p/a/preview");
+    const w = mount(ProjectPage, { props: { id: "a" }, global: { plugins: [router], stubs } });
+    pages.push(w);
+    await useProjectsStore().load();
+    await flushPromises();
+    press(modN);
+    await flushPromises();
+    expect(newTaskOpen.value).toBe(true);
+    await w.setProps({ id: "b" });
+    await flushPromises();
+    expect(newTaskOpen.value).toBe(false);
+  });
+
   it("shows and hides the docked chat on Mod+J", async () => {
     const w = await mountAt("/p/a/preview");
     press(modJ);
@@ -263,7 +297,11 @@ describe("project shortcuts", () => {
     // A tab with no chat (Plugins), the Reviews view, and a project that still needs setup.
     for (const path of ["/p/a/plugins", "/p/a/review"]) {
       const w = await mountAt(path);
+      // The layout took effect: the floating button is there only when the chat floats.
+      expect(w.find("[data-testid='floating-host']").exists()).toBe(layout === "floating");
       press(modJ);
+      expect(h.toggleChat).not.toHaveBeenCalled();
+      expect(h.toggleFloating).not.toHaveBeenCalled();
       w.unmount();
     }
     h.daemon = createFakeDaemon({
