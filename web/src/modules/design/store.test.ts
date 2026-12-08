@@ -7,6 +7,8 @@ import type { DesignDoc } from "@/core/types";
 
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
+const toastMock = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }));
+vi.mock("@/lib/toast", () => ({ toast: toastMock }));
 import { useDesignStore } from "./store";
 
 const doc = (over: Partial<DesignDoc> = {}): DesignDoc => ({
@@ -25,7 +27,7 @@ function setup(api: Record<string, unknown> = {}) {
 }
 const checkpoint = { type: "checkpoint.created", projectId: "p", sha: "s", summary: "x", author: "a", ts: 1 } as const;
 
-beforeEach(() => { vi.restoreAllMocks(); });
+beforeEach(() => { vi.restoreAllMocks(); vi.clearAllMocks(); });
 
 describe("design store", () => {
   it("open loads the doc and drafts", async () => {
@@ -198,6 +200,114 @@ describe("design store", () => {
     const { store, fns } = setup();
     await store.refreshForBranch("content/b");
     expect(fns.design).not.toHaveBeenCalled();
+  });
+
+  describe("a failed save is a toast; a failed load stays inline", () => {
+    it("a refused save toasts the reason, sets no inline error, and keeps the draft", async () => {
+      const saveDesign = vi.fn().mockRejectedValue(new ApiError("UNKNOWN", "disk full", 500));
+      const { store } = setup({ saveDesign });
+      await store.open("p");
+      store.setBody("# Edited");
+      await expect(store.save()).rejects.toBeInstanceOf(ApiError);
+      expect(toastMock.error).toHaveBeenCalledTimes(1);
+      expect(toastMock.error).toHaveBeenCalledWith("Couldn't save the design", { id: "design-save", description: "disk full" });
+      expect(store.error).toBeNull();
+      expect(store.draftBody).toBe("# Edited");
+      expect(store.dirty).toBe(true);
+    });
+
+    it("a save that fails without the daemon answering (a network error) toasts its message", async () => {
+      const { store } = setup({ saveDesign: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")) });
+      await store.open("p");
+      store.setBody("# Edited");
+      await expect(store.save()).rejects.toBeInstanceOf(TypeError);
+      expect(toastMock.error).toHaveBeenCalledWith("Couldn't save the design", { id: "design-save", description: "Failed to fetch" });
+      expect(store.error).toBeNull();
+    });
+
+    it("refusals the panel answers itself (Create Change, conflict, invalid file) toast nothing", async () => {
+      for (const refusal of [
+        new ApiError("CHANGE_REQUIRED", "create a change", 409),
+        new ApiError("CONFLICT", "file changed", 409, { reason: "stale_content" }),
+        new ApiError("BADREQ", "bad yaml", 400, { reason: "invalid_design", details: [{ path: ["source"], message: "a: [" }] }),
+      ]) {
+        const { store } = setup({ saveDesign: vi.fn().mockRejectedValue(refusal) });
+        await store.open("p");
+        store.setBody("# Edited");
+        await expect(store.save()).rejects.toBe(refusal);
+      }
+      expect(toastMock.error).not.toHaveBeenCalled();
+    });
+
+    it("two failed saves leave one toast id, carrying the latest reason", async () => {
+      const saveDesign = vi.fn()
+        .mockRejectedValueOnce(new ApiError("UNKNOWN", "disk full", 500))
+        .mockRejectedValueOnce(new ApiError("UNKNOWN", "permission denied", 500));
+      const { store } = setup({ saveDesign });
+      await store.open("p");
+      store.setBody("# Edited");
+      await expect(store.save()).rejects.toBeInstanceOf(ApiError);
+      await expect(store.save()).rejects.toBeInstanceOf(ApiError);
+      expect(toastMock.error.mock.calls.map(c => c[1])).toEqual([
+        { id: "design-save", description: "disk full" },
+        { id: "design-save", description: "permission denied" },
+      ]);
+    });
+
+    it("a save that then succeeds closes the failure toast", async () => {
+      const saveDesign = vi.fn()
+        .mockRejectedValueOnce(new ApiError("UNKNOWN", "disk full", 500))
+        .mockResolvedValueOnce(doc({ hash: "h2" }));
+      const { store } = setup({ saveDesign });
+      await store.open("p");
+      store.setBody("# Edited");
+      await expect(store.save()).rejects.toBeInstanceOf(ApiError);
+      expect(toastMock.dismiss).not.toHaveBeenCalled();
+      await store.save();
+      expect(toastMock.dismiss).toHaveBeenCalledWith("design-save");
+    });
+
+    it("a failure that arrives after another project was opened toasts nothing", async () => {
+      window.confirm = vi.fn(() => true);
+      let fail!: (err: unknown) => void;
+      const saveDesign = vi.fn(() => new Promise<DesignDoc>((_, reject) => { fail = reject; }));
+      const { store } = setup({ saveDesign });
+      await store.open("p");
+      store.setBody("# Edited");
+      const pending = store.save();
+      const settled = expect(pending).rejects.toBeInstanceOf(ApiError);
+      await store.open("q");
+      fail(new ApiError("UNKNOWN", "disk full", 500));
+      await settled;
+      expect(toastMock.error).not.toHaveBeenCalled();
+    });
+
+    it("a design file that can't be loaded shows inline, with no toast", async () => {
+      const { store } = setup({ design: vi.fn().mockRejectedValue(new ApiError("UNKNOWN", "cannot read DESIGN.md", 500)) });
+      await store.open("p");
+      expect(store.doc).toBeNull();
+      expect(store.error).toBe("cannot read DESIGN.md");
+      expect(toastMock.error).not.toHaveBeenCalled();
+    });
+
+    it("a background reload that fails with a document open shows inline, with no toast", async () => {
+      const design = vi.fn().mockResolvedValueOnce(doc()).mockRejectedValueOnce(new ApiError("UNKNOWN", "cannot read DESIGN.md", 500));
+      const { store } = setup({ design });
+      await store.open("p");
+      h.daemon.emit(checkpoint);
+      await vi.waitFor(() => expect(store.error).toBe("cannot read DESIGN.md"));
+      expect(store.doc).not.toBeNull();
+      expect(toastMock.error).not.toHaveBeenCalled();
+    });
+
+    it("a reload from disk that fails shows inline, with no toast", async () => {
+      const design = vi.fn().mockResolvedValueOnce(doc()).mockRejectedValueOnce(new ApiError("IO", "boom", 500));
+      const { store } = setup({ design });
+      await store.open("p");
+      await store.reloadFromDisk();
+      expect(store.error).toBe("boom");
+      expect(toastMock.error).not.toHaveBeenCalled();
+    });
   });
 
   it("a save that fails after switching projects leaves the new project's state alone", async () => {
