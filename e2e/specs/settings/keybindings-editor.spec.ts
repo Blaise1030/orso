@@ -1,4 +1,4 @@
-import { expect, test } from "../../fixtures/orso";
+import { expect, testWithOwnPrefs as test } from "../../fixtures/orso";
 
 // ControlOrMeta is Playwright's "Mod": ⌘ on a Mac, Ctrl elsewhere, as the app reads it.
 test("a designer rebinds New task, takes Mod+K for Projects, and resets everything", async ({ page, orso }) => {
