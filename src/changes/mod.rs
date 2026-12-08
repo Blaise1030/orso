@@ -104,6 +104,11 @@ async fn name_taken(dir: &Path, name: &str) -> Result<bool, ApiError> {
         .is_ok())
 }
 
+/// Whether `branch` exists locally.
+pub async fn has_local_branch(dir: &Path, branch: &str) -> bool {
+    branch_exists(dir, branch).await.unwrap_or(false)
+}
+
 async fn branch_exists(dir: &Path, name: &str) -> Result<bool, ApiError> {
     // `rev-parse --verify` exits 0 when the ref exists.
     Ok(run(
@@ -453,6 +458,69 @@ pub async fn switch(dir: &Path, branch: &str) -> Result<Change, ApiError> {
         title,
         last_edited: None,
     })
+}
+
+/// Pick up a task whose branch is on `origin` only: fetch `origin/<branch>` with `env`
+/// (from [`crate::github::GithubAuth::git_env`]), create `branch` tracking it, and check it
+/// out. The working tree must be clean; nothing is fetched otherwise.
+pub async fn pick_up(
+    dir: &Path,
+    branch: &str,
+    env: &[(String, String)],
+) -> Result<Change, ApiError> {
+    let valid = crate::domain::ids::ChangeBranch::parse(branch).is_ok();
+    if !valid || !branch.starts_with("content/") {
+        return Err(ApiError::badreq("branch must be a content/* change"));
+    }
+    if branch_exists(dir, branch).await? {
+        return switch(dir, branch).await;
+    }
+    ensure_clean(dir, "switching drafts").await?;
+    let lock = crate::git::lock_for(dir);
+    let _guard = lock.lock().await;
+    run_env(
+        dir,
+        &[
+            "fetch",
+            "origin",
+            &format!("+refs/heads/{branch}:refs/remotes/origin/{branch}"),
+        ],
+        env,
+    )
+    .await
+    .map_err(|e| ApiError::new(e.code, format!("Couldn't fetch {branch}: {}", e.message)))?;
+    run_env(
+        dir,
+        &[
+            "checkout",
+            "-b",
+            branch,
+            "--track",
+            &format!("origin/{branch}"),
+        ],
+        &[(crate::git_shim::ALLOW_ENV.to_string(), "1".to_string())],
+    )
+    .await?;
+    let title = branch_title(dir, branch).await;
+    Ok(Change {
+        branch: branch.to_string(),
+        title,
+        last_edited: None,
+    })
+}
+
+/// Store `title` as the display title of `branch` (shown in the header and the Tasks list).
+pub async fn set_title(dir: &Path, branch: &str, title: &str) -> Result<(), ApiError> {
+    let title = title.trim();
+    if title.is_empty() {
+        return Ok(());
+    }
+    run(
+        dir,
+        &["config", &format!("branch.{branch}.description"), title],
+    )
+    .await?;
+    Ok(())
 }
 
 /// Check out `main` without deleting the current change branch. No-op when already on `main`.

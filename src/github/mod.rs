@@ -2172,7 +2172,7 @@ impl GithubAuth {
                 let own = head
                     .repo
                     .is_some_and(|r| r.full_name.eq_ignore_ascii_case(repo));
-                (own && !head.ref_name.is_empty() && head.ref_name != "main").then(|| TaskPull {
+                (own && !head.ref_name.is_empty() && head.ref_name != "main").then_some(TaskPull {
                     number: p.number,
                     title: p.title,
                     branch: head.ref_name,
@@ -5787,9 +5787,17 @@ esac"#,
         let body = serde_json::json!([
             pr(1, "keep", own("content/fix-typo")),
             draft,
-            pr(3, "fork", serde_json::json!({ "ref": "content/x", "sha": "s",
-                "repo": { "full_name": "eve/site" } })),
-            pr(4, "deleted fork", serde_json::json!({ "ref": "content/y", "sha": "s", "repo": null })),
+            pr(
+                3,
+                "fork",
+                serde_json::json!({ "ref": "content/x", "sha": "s",
+                "repo": { "full_name": "eve/site" } })
+            ),
+            pr(
+                4,
+                "deleted fork",
+                serde_json::json!({ "ref": "content/y", "sha": "s", "repo": null })
+            ),
             pr(5, "main head", own("main")),
             closed,
             merged,
