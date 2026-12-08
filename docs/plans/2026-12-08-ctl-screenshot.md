@@ -1,8 +1,8 @@
 # `orso ctl screenshot`: slice plan
 
-- Status: draft
-- Spec: docs/specs/2026-12-08-ctl-screenshot.md (approved 2026-12-08; amendments to F1.2, F3.3 and F3.4 await approval, and the criteria below use the amended text)
-- Parent: none yet (created when the plan is approved)
+- Status: approved (2026-12-08)
+- Spec: docs/specs/2026-12-08-ctl-screenshot.md (approved 2026-12-08, with the amendments to F1.2, F3.3 and F3.4 approved the same day; the criteria below use the amended text)
+- Parent: #244
 - Branches: each slice `feat/ctl-screenshot-<issue>-<short>`, based on `main` once its dependencies are merged, PR into `main` ([branching.md](../conventions/branching.md)). Slices 2–5 depend only on slice 1, so after it merges they can run in parallel. Overlaps to expect: slices 2, 3 and 4 touch `src/preview/screenshots.rs`; slices 2 and 3 also share `src/http/ctl.rs`, the capture host and the e2e spec file. The later one to merge rebases.
 
 ## Decisions made in this plan
@@ -32,7 +32,7 @@ All 24 criteria, each in exactly one slice:
 
 ## Slice 1: Agent takes a screenshot of the preview (walking skeleton)
 
-- Tracker: —
+- Tracker: #249
 - Depends on: none
 - Flow: agent runs `orso ctl screenshot` in an orso session → gets the path of a PNG of the home page at desktop size, and reads the file to look at it
 - Acceptance criteria:
@@ -62,7 +62,7 @@ All 24 criteria, each in exactly one slice:
 
 ## Slice 2: Agent chooses the page and the size
 
-- Tracker: —
+- Tracker: #245
 - Depends on: 1
 - Flow: agent runs `orso ctl screenshot --path /about --device mobile` → gets a shot of /about laid out at 390 px
 - Acceptance criteria:
@@ -78,7 +78,7 @@ All 24 criteria, each in exactly one slice:
 
 ## Slice 3: Agent gets a plain reason when it can't
 
-- Tracker: —
+- Tracker: #246
 - Depends on: 1
 - Flow: agent runs `orso ctl screenshot` when it can't be taken → gets one sentence saying why, within 10 seconds
 - Acceptance criteria:
@@ -96,7 +96,7 @@ All 24 criteria, each in exactly one slice:
 
 ## Slice 4: Old screenshots are cleared away
 
-- Tracker: —
+- Tracker: #247
 - Depends on: 1
 - Flow: person looks at the project's state folder after many screenshots → sees only the newest 10, so disk use stays bounded
 - Acceptance criteria:
@@ -110,7 +110,7 @@ All 24 criteria, each in exactly one slice:
 
 ## Slice 5: Agents are told it exists, and how far to trust it
 
-- Tracker: —
+- Tracker: #248
 - Depends on: 1
 - Flow: agent starts an orso session → its guide says to look at the page after a visual change, and not to treat missing backgrounds or fonts as site bugs
 - Acceptance criteria:

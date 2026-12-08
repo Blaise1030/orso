@@ -1,7 +1,7 @@
 # `orso ctl screenshot`: the agent can see the page
 
-- Status: approved (2026-12-08); amendments to F1.2, F3.3 and F3.4 (2026-12-08, found while planning) await approval
-- Tracker: none yet (created at the plan step)
+- Status: approved (2026-12-08), including the amendments to F1.2, F3.3 and F3.4
+- Tracker: #244
 - Areas: **Daemon:** `src/ctl.rs` (command), `src/http/ctl.rs` (thin route), `src/preview/` (new `screenshots.rs` store and request registry; upload handler in `preview/http.rs`), `src/auth.rs` (hook-token route list), `src/state.rs` and `src/composition.rs` (registry on `AppState`), `src/events.rs` (event name), `src/assistant/providers.rs` (agent guide). **Web:** `web/src/modules/preview/` (hidden capture host), `web/src/components/ui/browser-frame/` (handshake and capture code reused; device widths read from `devices.ts`), `web/src/core/` (`socket.ts`, `types.ts`, `api.ts`). **Bridge:** `packages/astro/` (reused, unchanged).
 - Platform review needed: `src/auth.rs`, `src/state.rs`, `src/composition.rs`, `src/events.rs`, `web/src/core/`, `web/src/components/ui/browser-frame/`, `docs/architecture.md` (updated for the new event and registry).
 
