@@ -8,7 +8,7 @@ import UCommandPalette from "@nuxt/ui/components/CommandPalette.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
 import { errorMessage } from "@orso/utils";
-import { NewChangeDialog, useChangesStore } from "@/modules/changes";
+import { newTaskOpen, useChangesStore } from "@/modules/changes";
 import { openAssistantSetup } from "@/modules/assistant";
 import { filterGroups, type PaletteGroup, type PaletteItem } from "./palette/filter";
 import { usePaletteGroups } from "./palette/usePaletteGroups";
@@ -18,7 +18,6 @@ const GitBranch = hugeicon("i-hugeicons-git-branch");
 const open = ref(false);
 const query = ref("");
 const page = ref<"root" | "changes">("root");
-const showNewChange = ref(false);
 const changes = useChangesStore();
 
 const { projectId, groups, load } = usePaletteGroups({
@@ -28,7 +27,7 @@ const { projectId, groups, load } = usePaletteGroups({
     if (projectId.value) changes.list(projectId.value).catch((e) => toast.error(errorMessage(e)));
   },
   showNewChange() {
-    showNewChange.value = true;
+    newTaskOpen.value = true;
   },
   showAssistant() {
     openAssistantSetup();
@@ -137,6 +136,4 @@ const inputProps = {
       </UCommandPalette>
     </template>
   </UModal>
-
-  <NewChangeDialog v-if="projectId" v-model:open="showNewChange" :project-id="projectId" />
 </template>

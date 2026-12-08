@@ -1,16 +1,18 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetOverrides } from "@/lib/keybindings";
+import { useChatPanelLayout } from "@/lib/chatPanelLayout";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 import type { Project } from "@/core/types";
 import { useProjectsStore } from "@/modules/projects";
-import { useChangesStore } from "@/modules/changes";
+import { newTaskOpen, useChangesStore } from "@/modules/changes";
 import { useAgentOutboxStore } from "@/modules/chat";
 import { routes } from "@/router";
 
-const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon, toastError: vi.fn(), openChat: vi.fn() }));
+const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon, toastError: vi.fn(), openChat: vi.fn(), toggleChat: vi.fn(), toggleFloating: vi.fn() }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 vi.mock("@/lib/toast", () => ({ toast: { error: h.toastError } }));
 
@@ -29,9 +31,9 @@ const project = (id: string): Project => ({
 const stubs = {
   Shell: {
     props: ["showChat", "hideTopBar"],
-    methods: { openChat: () => h.openChat() },
+    methods: { openChat: () => h.openChat(), toggleChat: () => h.toggleChat() },
     template:
-      "<div data-testid='shell' :data-show-chat='showChat' :data-hide-top-bar='hideTopBar'><slot name='rail' /><slot v-if='!hideTopBar' name='menubar' /><slot name='workspace' /><slot name='chat' /></div>",
+      "<div data-testid='shell' :data-show-chat='showChat' :data-hide-top-bar='hideTopBar'><slot name='rail' /><slot v-if='!hideTopBar' name='menubar' /><slot name='workspace' /><slot name='chat' /><slot name='floating-agent' /></div>",
   },
   EditorMenubar: { props: ["projectId"], template: "<div data-testid='branch-menubar' />" },
   ProjectPageHeading: {
@@ -50,10 +52,14 @@ const stubs = {
     props: ["projectId"],
     template: "<div data-testid='chat'>{{ projectId }}</div>",
   },
+  NewChangeDialog: { props: ["open", "projectId"], template: "<div data-testid='new-change-dialog' :data-open='open' :data-project='projectId' />" },
+  AgentFloatingHost: { methods: { toggle: () => h.toggleFloating() }, template: "<div data-testid='floating-host' />" },
   GithubAccount: { template: "<div data-testid='github-account' />" },
 };
 
 let router: Router;
+// A mounted page keeps its key handlers until it is unmounted, so every page is unmounted after its test.
+const pages: { unmount(): void }[] = [];
 
 async function mountAt(path: string) {
   h.daemon = createFakeDaemon({ listProjects: vi.fn(async () => [project("a")]) });
@@ -62,6 +68,7 @@ async function mountAt(path: string) {
   await router.push(path);
   const id = router.currentRoute.value.params.id as string;
   const w = mount(ProjectPage, { props: { id }, global: { plugins: [router], stubs } });
+  pages.push(w);
   await useProjectsStore().load();
   await flushPromises();
   return w;
@@ -72,7 +79,25 @@ beforeEach(() => {
   localStorage.setItem("orso.chat.panelLayout", "sidebar");
   h.toastError.mockClear();
   h.openChat.mockClear();
+  h.toggleChat.mockClear();
+  h.toggleFloating.mockClear();
+  newTaskOpen.value = false;
+  resetOverrides();
+  vi.stubGlobal("navigator", { platform: "MacIntel", userAgent: "" });
 });
+
+afterEach(() => {
+  pages.splice(0).forEach((w) => w.unmount());
+  vi.unstubAllGlobals();
+});
+
+const press = (init: KeyboardEventInit) => {
+  const e = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+  window.dispatchEvent(e);
+  return e;
+};
+const modN = { key: "n", code: "KeyN", metaKey: true };
+const modJ = { key: "j", code: "KeyJ", metaKey: true };
 
 describe("ProjectPage", () => {
   it("shows get latest only inside a task, with no back button", async () => {
@@ -118,6 +143,7 @@ describe("ProjectPage", () => {
         },
       },
     });
+    pages.push(w);
     await useProjectsStore().load();
     await flushPromises();
     expect(w.find("[data-testid='project-setup-prompt']").text()).toBe("a");
@@ -193,5 +219,72 @@ describe("ProjectPage", () => {
     const stop = vi.spyOn(useChangesStore(), "stopStatusPolling");
     w.unmount();
     expect(stop).toHaveBeenCalled();
+  });
+});
+
+describe("project shortcuts", () => {
+  it("opens the one New task dialog on Mod+N, on a tab and in Reviews", async () => {
+    for (const path of ["/p/a/preview", "/p/a/review"]) {
+      const w = await mountAt(path);
+      expect(w.get("[data-testid='new-change-dialog']").attributes("data-open")).toBe("false");
+      const e = press(modN);
+      await flushPromises();
+      expect(e.defaultPrevented).toBe(true);
+      expect(w.get("[data-testid='new-change-dialog']").attributes("data-open")).toBe("true");
+      expect(w.get("[data-testid='new-change-dialog']").attributes("data-project")).toBe("a");
+      w.unmount();
+      newTaskOpen.value = false;
+    }
+  });
+
+  it("does not handle Mod+N once the project page is gone", async () => {
+    const w = await mountAt("/p/a/preview");
+    w.unmount();
+    const e = press(modN);
+    expect(e.defaultPrevented).toBe(false);
+    expect(newTaskOpen.value).toBe(false);
+  });
+
+  it("shows and hides the docked chat on Mod+J", async () => {
+    const w = await mountAt("/p/a/preview");
+    press(modJ);
+    press(modJ);
+    expect(h.toggleChat).toHaveBeenCalledTimes(2);
+    w.unmount();
+  });
+
+  it("toggles the floating chat button on Mod+J when the chat floats", async () => {
+    localStorage.setItem("orso.chat.panelLayout", "floating");
+    useChatPanelLayout().set("floating");
+    const w = await mountAt("/p/a/content");
+    press(modJ);
+    expect(h.toggleFloating).toHaveBeenCalledTimes(1);
+    expect(h.toggleChat).not.toHaveBeenCalled();
+    w.unmount();
+    useChatPanelLayout().set("sidebar");
+  });
+
+  it("does nothing on Mod+J where the chat is not available", async () => {
+    // A tab with no chat (Plugins), the Reviews view, and a project that still needs setup.
+    for (const path of ["/p/a/plugins", "/p/a/review"]) {
+      const w = await mountAt(path);
+      press(modJ);
+      expect(h.toggleChat).not.toHaveBeenCalled();
+      w.unmount();
+    }
+    h.daemon = createFakeDaemon({
+      listProjects: vi.fn(async () => [{ ...project("a"), devserver: "needsSetup" as const }]),
+    });
+    setActivePinia(createPinia());
+    router = createRouter({ history: createMemoryHistory(), routes });
+    await router.push("/p/a");
+    const w = mount(ProjectPage, { props: { id: "a" }, global: { plugins: [router], stubs: { ...stubs, ProjectSetupPrompt: { template: "<div />" } } } });
+    pages.push(w);
+    await useProjectsStore().load();
+    await flushPromises();
+    press(modJ);
+    expect(h.toggleChat).not.toHaveBeenCalled();
+    expect(h.toggleFloating).not.toHaveBeenCalled();
+    w.unmount();
   });
 });

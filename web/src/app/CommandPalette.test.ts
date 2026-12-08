@@ -12,6 +12,7 @@ vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warni
 
 import CommandPalette from "./CommandPalette.vue";
 import { assistantDialogOpen } from "@/modules/assistant";
+import { newTaskOpen } from "@/modules/changes";
 import { useProjectsStore } from "@/modules/projects";
 
 const empty = { render: () => null };
@@ -64,6 +65,7 @@ async function type(text: string) {
 beforeEach(() => {
   localStorage.clear();
   assistantDialogOpen.value = false;
+  newTaskOpen.value = false;
   vi.stubGlobal("navigator", { platform: "MacIntel", userAgent: "" });
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 });
@@ -161,4 +163,17 @@ it("does not open on Ctrl+K on a Mac, where Mod is ⌘", async () => {
   press({ ctrlKey: true });
   await flushPromises();
   expect(palette()).toBeNull();
+});
+
+it("opens the shared New task dialog from its row, inside a project", async () => {
+  await setup("/p/site/preview");
+  press();
+  await flushPromises();
+  expect(newTaskOpen.value).toBe(false);
+  item("action:new-change")!.click();
+  await flushPromises();
+  expect(newTaskOpen.value).toBe(true);
+  expect(palette()).toBeNull();
+  // The palette no longer mounts a dialog of its own: the project page owns the one.
+  expect(document.querySelector('[data-testid="new-change-sheet"]')).toBeNull();
 });

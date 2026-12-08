@@ -1,4 +1,5 @@
 import { ref } from "vue";
+import { DEFAULT_TAB_ORDER, HIDDEN_TABS } from "./tabOrder";
 
 /**
  * The registry of keyboard shortcuts: every action, its label and default key, and the binding
@@ -9,14 +10,46 @@ import { ref } from "vue";
  * (`KeyboardEvent.code`), so Alt+K is K and not "˚"; punctuation is matched on the character.
  */
 
-export const ACTIONS = [
+/** The rail's tabs that have a "Go to" action: the editing tabs, not the hidden Review and History. */
+type GoTab = "preview" | "content" | "design" | "code" | "plugins" | "settings";
+const GO_LABEL: Record<GoTab, string> = {
+  preview: "Preview",
+  content: "Content",
+  design: "Design",
+  code: "Code",
+  plugins: "Plugins",
+  settings: "Project settings",
+};
+/** Preview … Project settings, in the rail's default order. Their keys are Mod+1 … Mod+6 in that order and then stay with the tab. */
+export const GO_TABS = DEFAULT_TAB_ORDER.filter((t) => !HIDDEN_TABS.has(t)) as GoTab[];
+
+type Action = { id: string; label: string; defaultKey: string };
+const goActions = GO_TABS.map((tab, i) => ({
+  id: `go:${tab}` as const,
+  label: `Go to ${GO_LABEL[tab]}`,
+  defaultKey: `Mod+${i + 1}`,
+}));
+
+export const ACTIONS: readonly (Action & { id: ActionId })[] = [
   { id: "palette", label: "Command palette", defaultKey: "Mod+K" },
   { id: "settings", label: "App settings", defaultKey: "Mod+," },
   { id: "projects", label: "Projects", defaultKey: "Mod+Shift+O" },
   { id: "settingsSearch", label: "Search settings", defaultKey: "Mod+F" },
-] as const;
+  { id: "newTask", label: "New task", defaultKey: "Mod+N" },
+  { id: "chat", label: "Show or hide chat", defaultKey: "Mod+J" },
+  { id: "reviewMode", label: "Switch between My work and Reviews", defaultKey: "Mod+Shift+R" },
+  ...goActions,
+];
 
-export type ActionId = (typeof ACTIONS)[number]["id"];
+export type ActionId =
+  | "palette"
+  | "settings"
+  | "projects"
+  | "settingsSearch"
+  | "newTask"
+  | "chat"
+  | "reviewMode"
+  | `go:${GoTab}`;
 
 export interface ParsedBinding {
   mod: boolean;

@@ -88,7 +88,7 @@ function onKeydown(e: KeyboardEvent) {
   writeFab(position.value);
 }
 
-defineExpose({ expand, minimize, close: minimize });
+defineExpose({ expand, minimize, toggle, close: minimize });
 </script>
 
 <template>

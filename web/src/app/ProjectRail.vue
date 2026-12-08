@@ -1,18 +1,21 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { TooltipProvider } from "reka-ui";
 import UButton from "@nuxt/ui/components/Button.vue";
 import USeparator from "@nuxt/ui/components/Separator.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import { cn } from "@/lib/utils";
 import SegmentedControl, { type Segment } from "@/components/ui/SegmentedControl.vue";
+import { GO_TABS } from "@/lib/keybindings";
+import { useActionHandler } from "@/lib/keybindingDispatch";
 import { HIDDEN_TABS, loadTabOrder, tabOrderChanged } from "@/lib/tabOrder";
 import { useInbox } from "@/modules/review";
 import { projectPath, projectTabFromRoute, type ProjectTab } from "@/router";
 const props = defineProps<{ projectId: string }>();
 
 const route = useRoute();
+const router = useRouter();
 // The Review badge counts changes waiting on you; the shared inbox query keeps it fresh.
 const review = useInbox(() => props.projectId);
 const active = computed(() => projectTabFromRoute(route.name));
@@ -61,6 +64,17 @@ const modes = computed<Segment<"review" | "build">[]>(() => [
   },
   { value: "build", label: "My work", icon: "i-hugeicons-wrench-01", to: projectPath(props.projectId, buildTab.value), testid: "place-build" },
 ]);
+
+// The keyboard does what the rail's controls do: Mod+1 … Mod+6 open a tab (My work only), and
+// Mod+Shift+R flips between My work and Reviews. A "Go to" key stays with its tab, wherever the rail puts it.
+for (const tab of GO_TABS) {
+  useActionHandler(`go:${tab}`, () => {
+    if (!reviewing.value) void router.push(projectPath(props.projectId, tab));
+  });
+}
+useActionHandler("reviewMode", () => {
+  void router.push(projectPath(props.projectId, reviewing.value ? buildTab.value : "review"));
+});
 
 /** The selected tab shows its label; the others are icon-only. */
 function tabUi(isActive: boolean) {

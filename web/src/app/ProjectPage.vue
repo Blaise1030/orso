@@ -9,10 +9,11 @@ import Workspace from "@/app/Workspace.vue";
 import { useDaemon } from "@/core/daemon";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
-import { report, ChangesBranchPicker, GetLatestButton, TaskActions, useChangesStore } from "@/modules/changes";
+import { report, ChangesBranchPicker, GetLatestButton, NewChangeDialog, TaskActions, newTaskOpen, useChangesStore } from "@/modules/changes";
 import { ProjectSetupPrompt, useProjectsStore } from "@/modules/projects";
 import { AgentFloatingHost, AgentPanel, useAgentOutboxStore } from "@/modules/chat";
 import { useChatPanelLayout } from "@/lib/chatPanelLayout";
+import { useActionHandler } from "@/lib/keybindingDispatch";
 import { projectTabFromRoute } from "@/router";
 
 const props = defineProps<{ id: string }>();
@@ -32,6 +33,8 @@ const floatingHost = ref<InstanceType<typeof AgentFloatingHost> | null>(null);
 const project = computed(() => projects.projects.find((p) => p.id === props.id) ?? null);
 /** No `orso.json` yet — ask before writing one and starting the preview. */
 const needsSetup = computed(() => project.value?.devserver === "needsSetup");
+/** Reviews has its own page with no task controls or chat, as in the rail. */
+const reviewing = computed(() => projectTabFromRoute(route.name) === "review");
 /** Something was sent to the agent from a tab that normally hides it. */
 const chatRequested = ref(false);
 const showChat = computed(() => {
@@ -40,6 +43,17 @@ const showChat = computed(() => {
   return chatRequested.value || tab === "preview" || tab === "content" || tab === "design" || tab === "code";
 });
 const sidebarChat = computed(() => showChat.value && !panelLayout.floating.value);
+
+// The New task key works anywhere in a project, Reviews included, so the one dialog lives here.
+useActionHandler("newTask", () => {
+  newTaskOpen.value = true;
+});
+// The chat key does what the chat toggle or the floating button does, and only where one is on screen.
+useActionHandler("chat", () => {
+  if (!showChat.value || reviewing.value) return;
+  if (panelLayout.floating.value) floatingHost.value?.toggle();
+  else shell.value?.toggleChat();
+});
 
 watch(
   () => route.name,
@@ -85,6 +99,7 @@ const offTurn = daemon.on("chat.turn", (e) => {
   void changes.followActive(props.id).catch(() => undefined);
 });
 onBeforeUnmount(() => {
+  newTaskOpen.value = false;
   offBlocked();
   offUpdated();
   offSync();
@@ -172,6 +187,7 @@ const TOUR: CoachStep[] = [
       <CoachMarks v-if="project && !needsSetup" :steps="TOUR" tour-id="modes" />
       <ProjectSetupPrompt v-if="project && needsSetup" :project-id="project.id" />
       <Workspace v-else-if="project" :project="project" />
+      <NewChangeDialog v-if="project" v-model:open="newTaskOpen" :project-id="project.id" />
     </template>
     <template #chat>
       <AgentPanel
