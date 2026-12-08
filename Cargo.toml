@@ -135,6 +135,10 @@ name = "pins"
 path = "tests/preview/pins.rs"
 
 [[test]]
+name = "screenshots"
+path = "tests/preview/screenshots.rs"
+
+[[test]]
 name = "settings"
 path = "tests/settings/settings.rs"
 

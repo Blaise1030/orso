@@ -27,6 +27,7 @@
 pub mod devserver;
 pub mod http;
 pub mod pins;
+pub mod screenshots;
 pub mod snapshot_build;
 pub mod watch;
 

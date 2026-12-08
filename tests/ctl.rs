@@ -67,6 +67,7 @@ async fn every_ctl_route_refuses_without_a_live_chat() {
         "change-status",
         "refresh-preview",
         "refresh-content",
+        "screenshot",
     ] {
         let (s, body) = call(
             &app,
@@ -217,4 +218,19 @@ async fn refresh_routes_emit_ui_events_when_authorized() {
     }
 
     st.chats.shutdown().await;
+}
+
+#[test]
+fn screenshot_outside_an_agent_session_prints_one_sentence_and_fails() {
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_orso"))
+        .args(["ctl", "screenshot"])
+        .env_remove("ORSO_URL")
+        .env_remove("ORSO_PROJECT")
+        .env_remove("ORSO_HOOK_TOKEN")
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    assert!(out.stdout.is_empty(), "{:?}", out.stdout);
+    let err = String::from_utf8(out.stderr).unwrap();
+    assert_eq!(err.trim(), "orso ctl: run this inside a orso agent session");
 }
