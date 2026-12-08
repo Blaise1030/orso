@@ -24,6 +24,7 @@ import { useTheme } from "@/lib/theme";
 import { installToast } from "@/lib/toast";
 import { AssistantDialog } from "@/modules/assistant";
 import { useProjectsStore } from "@/modules/projects";
+import { ScreenshotHost } from "@/modules/preview";
 
 const daemon = useDaemon();
 const projects = useProjectsStore();
@@ -176,6 +177,8 @@ onBeforeUnmount(() => {
       <RouterView />
       <CommandPalette />
       <AssistantDialog />
+      <!-- Answers an agent's `orso ctl screenshot` from whichever page is open. -->
+      <ScreenshotHost />
       <UpdateNotice />
     </div>
   </UApp>

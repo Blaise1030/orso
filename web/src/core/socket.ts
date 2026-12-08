@@ -24,6 +24,7 @@ const SHAPES: Record<DaemonEventType, Shape> = {
   "changes.updated": { projectId: "string" },
   "sync.changed": { projectId: "string", conflictSessionId: "string", chatId: "string", phase: "string" },
   "preview.reload": { projectId: "string" },
+  "preview.capture": { projectId: "string", requestId: "string", path: "string", device: "string" },
   "preview.deps_installing": { projectId: "string" },
   "content.refresh": { projectId: "string" },
   "chat.turn": { projectId: "string", chatId: "string" },

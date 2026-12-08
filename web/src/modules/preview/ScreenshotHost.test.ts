@@ -1,0 +1,212 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { flushPromises, mount } from "@vue/test-utils";
+import { defineComponent, h } from "vue";
+import { TooltipProvider } from "reka-ui";
+import { BrowserFrame } from "@/components/ui/browser-frame";
+import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
+
+const hDaemon = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
+vi.mock("@/core/daemon", () => ({ useDaemon: () => hDaemon.daemon }));
+
+// happy-dom lays nothing out: the capture frame's pane measures as the desktop viewport.
+vi.mock("@vueuse/core", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@vueuse/core")>();
+  const { ref } = await import("vue");
+  return { ...actual, useElementSize: () => ({ width: ref(1440), height: ref(900), stop: () => {} }) };
+});
+
+import ScreenshotHost from "./ScreenshotHost.vue";
+
+const PORT = 56066;
+/** The project's preview origin: the daemon's host, its own port. */
+const ORIGIN = `http://127.0.0.1:${PORT}`;
+const REQUEST = { type: "preview.capture", projectId: "site-1", requestId: "r1", path: "/", device: "desktop" } as const;
+const PNG = "data:image/png;base64,iVBORw0KGgo=";
+const CAPTURE_FRAME = "iframe[data-testid='browser-frame-iframe-capture']";
+
+let answer: ReturnType<typeof vi.fn>;
+let mounted: ReturnType<typeof mount> | null = null;
+
+beforeEach(() => {
+  answer = vi.fn(async () => undefined);
+  hDaemon.daemon = createFakeDaemon({ previewAccess: async () => ({ port: PORT, token: "pt" }), answerScreenshot: answer });
+});
+afterEach(() => {
+  mounted?.unmount();
+  mounted = null;
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  document.body.innerHTML = "";
+});
+
+function mountHost() {
+  mounted = mount(ScreenshotHost, { attachTo: document.body });
+  return mounted;
+}
+const captureFrame = () => document.body.querySelector<HTMLIFrameElement>(CAPTURE_FRAME);
+
+/** happy-dom frames have no window; give one a stand-in that records what it is sent. */
+function fakeWindow(el: HTMLIFrameElement) {
+  const win = { postMessage: vi.fn() };
+  Object.defineProperty(el, "contentWindow", { configurable: true, value: win });
+  return win;
+}
+const reply = (source: unknown, data: Record<string, unknown>) =>
+  window.dispatchEvent(new MessageEvent("message", { data: { type: "orso:preview", ...data }, source: source as Window, origin: ORIGIN }));
+
+/** An agent asks; the capture frame loads and its bridge says it can capture. */
+async function askAndLoad() {
+  hDaemon.daemon.emit({ ...REQUEST });
+  await flushPromises();
+  const el = captureFrame()!;
+  const win = fakeWindow(el);
+  // Where the frame sits: the whole page at its own size, as the pane lays it out.
+  el.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width: 1440, height: 900 });
+  Object.defineProperty(el, "offsetWidth", { configurable: true, value: 1440 });
+  el.dispatchEvent(new Event("load"));
+  reply(win, { op: "ready", capture: true });
+  await flushPromises();
+  return { el, win };
+}
+const lastCapture = (win: { postMessage: ReturnType<typeof vi.fn> }) =>
+  win.postMessage.mock.calls.map((c) => c[0] as { op: string; id: number; rect: unknown }).filter((m) => m.op === "capture").at(-1)!;
+
+describe("ScreenshotHost", () => {
+  it("lays the page out at desktop size (1440 × 900) and answers with the PNG the bridge made", async () => {
+    mountHost();
+    const { win } = await askAndLoad();
+
+    // The home page on the project's preview origin, greeted and then asked for the first screen only.
+    expect(captureFrame()!.getAttribute("src")).toBe(`${ORIGIN}/`);
+    expect(win.postMessage).toHaveBeenCalledWith({ type: "orso:preview", op: "hello" }, ORIGIN);
+    const box = document.body.querySelector<HTMLElement>("[data-testid='screenshot-host']")!;
+    expect(box.style.width).toBe("1440px");
+    expect(box.style.height).toBe("900px");
+    const sent = lastCapture(win);
+    expect(sent.rect).toEqual({ x: 0, y: 0, width: 1440, height: 900 });
+
+    reply(win, { op: "capture", id: sent.id, ok: true, dataUrl: PNG });
+    await flushPromises();
+
+    expect(answer).toHaveBeenCalledTimes(1);
+    const [project, requestId, body] = answer.mock.calls[0]! as [string, string, Blob];
+    expect([project, requestId]).toEqual(["site-1", "r1"]);
+    expect(body.type).toBe("image/png");
+    expect(Array.from(new Uint8Array(await body.arrayBuffer()))).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  });
+
+  it("cuts a page taller than the screen at the viewport: only the frame's own 1440 × 900 is asked for", async () => {
+    mountHost();
+    hDaemon.daemon.emit({ ...REQUEST });
+    await flushPromises();
+    const el = captureFrame()!;
+    const win = fakeWindow(el);
+    // The page itself is 3000 px tall, but the frame is the viewport, however tall the page.
+    el.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width: 1440, height: 900 });
+    Object.defineProperty(el, "offsetWidth", { configurable: true, value: 1440 });
+    reply(win, { op: "ready", capture: true });
+    await flushPromises();
+    expect(lastCapture(win).rect).toEqual({ x: 0, y: 0, width: 1440, height: 900 });
+  });
+
+  it("keeps the preview frame the person sees as it was, and shows nothing itself", async () => {
+    // The visible frame: its own key, its own page.
+    const visible = mount(
+      defineComponent({
+        setup: () => () =>
+          h(TooltipProvider, null, {
+            default: () => h(BrowserFrame, { frames: [{ key: "change", label: "Preview", url: `${ORIGIN}/about` }] }),
+          }),
+      }),
+      { attachTo: document.body },
+    );
+    const before = document.body.querySelector<HTMLIFrameElement>("iframe[data-testid='browser-frame-iframe-change']")!;
+    const srcBefore = before.getAttribute("src");
+
+    mountHost();
+    const { win } = await askAndLoad();
+    const box = document.body.querySelector<HTMLElement>("[data-testid='screenshot-host']")!;
+    // Never seen, never clicked, nothing for a screen reader.
+    expect(box.getAttribute("aria-hidden")).toBe("true");
+    expect(box.style.opacity).toBe("0");
+    expect(box.style.pointerEvents).toBe("none");
+    expect(box.style.position).toBe("fixed");
+    reply(win, { op: "capture", id: lastCapture(win).id, ok: true, dataUrl: PNG });
+    await flushPromises();
+
+    // The same iframe element, on the same page: not remounted, not navigated.
+    const after = document.body.querySelector<HTMLIFrameElement>("iframe[data-testid='browser-frame-iframe-change']")!;
+    expect(after).toBe(before);
+    expect(after.getAttribute("src")).toBe(srcBefore);
+    visible.unmount();
+  });
+
+  it("removes its frame, timers and listeners once the shot is taken", async () => {
+    vi.useFakeTimers();
+    const added = vi.spyOn(window, "addEventListener");
+    const removed = vi.spyOn(window, "removeEventListener");
+    mountHost();
+    const { win } = await askAndLoad();
+    reply(win, { op: "capture", id: lastCapture(win).id, ok: true, dataUrl: PNG });
+    await flushPromises();
+
+    expect(captureFrame()).toBeNull();
+    expect(document.body.querySelector("[data-testid='screenshot-host']")).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+    for (const [type, fn] of added.mock.calls) {
+      if (type === "message") expect(removed.mock.calls.some(([t, f]) => t === type && f === fn)).toBe(true);
+    }
+  });
+
+  it("removes its frame, timers and listeners when it fails too, and says why", async () => {
+    vi.useFakeTimers();
+    const added = vi.spyOn(window, "addEventListener");
+    const removed = vi.spyOn(window, "removeEventListener");
+    mountHost();
+    hDaemon.daemon.emit({ ...REQUEST });
+    await flushPromises();
+    expect(captureFrame()).not.toBeNull();
+    // The bridge never says ready: the page gets 5 seconds, then the window gives up.
+    await vi.advanceTimersByTimeAsync(5_000);
+    await flushPromises();
+
+    expect(captureFrame()).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(answer).toHaveBeenCalledWith("site-1", "r1", { error: "The page didn't load in time, try again." });
+    for (const [type, fn] of added.mock.calls) {
+      if (type === "message") expect(removed.mock.calls.some(([t, f]) => t === type && f === fn)).toBe(true);
+    }
+  });
+
+  it("answers with the bridge's own message when its capture fails", async () => {
+    mountHost();
+    const { win } = await askAndLoad();
+    reply(win, { op: "capture", id: lastCapture(win).id, ok: false, error: "The capture came out blank." });
+    await flushPromises();
+    expect(answer).toHaveBeenCalledWith("site-1", "r1", { error: "The capture came out blank." });
+    expect(captureFrame()).toBeNull();
+  });
+
+  it("does not start a second capture while one is running, and ignores a 404 for an answer that lost", async () => {
+    answer.mockRejectedValueOnce(Object.assign(new Error("No screenshot is waiting for that request"), { status: 404 }));
+    mountHost();
+    const { win } = await askAndLoad();
+    hDaemon.daemon.emit({ ...REQUEST, requestId: "r2" });
+    await flushPromises();
+    expect(document.body.querySelectorAll(CAPTURE_FRAME)).toHaveLength(1);
+
+    reply(win, { op: "capture", id: lastCapture(win).id, ok: true, dataUrl: PNG });
+    await flushPromises();
+    expect(answer).toHaveBeenCalledTimes(1);
+    expect(captureFrame()).toBeNull();
+  });
+
+  it("stops listening for requests when the app goes away", () => {
+    const w = mountHost();
+    expect(hDaemon.daemon.subscriberCount()).toBe(1);
+    w.unmount();
+    mounted = null;
+    expect(hDaemon.daemon.subscriberCount()).toBe(0);
+  });
+});
