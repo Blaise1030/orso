@@ -1,7 +1,6 @@
 ---
-// Site footer: the closing CTA in an arch, then the link columns and a large wordmark, all on the
+// Site footer: the closing CTA, then the link columns and a large wordmark, all on the
 // page background and scrolling normally. Group and link data live in `src/site.ts`.
-import Arch from "./Arch.astro";
 import BearMark from "./BearMark.astro";
 import UButton from "@nuxt/ui/components/Button.vue";
 import DownloadButton from "./vue/DownloadButton.vue";
@@ -33,7 +32,7 @@ const watermark = site.name.split(" ").at(-1);
 <footer class="relative w-full" id="site-footer">
   <div class="bg-surface">
     <div class="frame frame-end">
-      <Arch>
+      <div class="frame-cell flex flex-col items-center px-6 py-16 text-center md:px-16 md:py-24">
         <div class="flex flex-col items-center gap-4" id="cta">
           <h2 class="text-title tracking-display text-ink">{t("home.cta.title")}</h2>
           <p class="text-muted">{t("home.cta.body")}</p>
@@ -52,7 +51,7 @@ const watermark = site.name.split(" ").at(-1);
           </div>
           <p class="text-small text-muted">{t("home.cta.platforms")}</p>
         </div>
-      </Arch>
+      </div>
     </div>
   </div>
 
