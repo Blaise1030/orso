@@ -5,8 +5,9 @@ sidecar, loads its web UI, and stops it on quit.
 
 - Run it: `just desktop-dev`. Bundle `orso.app` and a DMG: `just desktop-build` (builds the
   release daemon as the sidecar first).
-- CI builds the app on macOS (the *Desktop (macOS)* job in `.github/workflows/ci.yml`) and
-  checks `src-tauri` with `cargo fmt`, `clippy -D warnings` and its tests.
+- Before a PR that changes `src-tauri/`, run `cargo fmt`, `clippy -D warnings` and the tests on
+  it locally ([verification.md](conventions/verification.md)). The *Desktop (macOS)* job in
+  `.github/workflows/ci.yml` runs the same by hand (Actions → CI → Run workflow).
 - Each release attaches `orso-vX.Y.Z-<target>.dmg` for Apple Silicon and Intel, plus a
   versionless `orso-<target>.dmg` alias that the site's `releases/latest/download` links use
   (`.github/workflows/desktop-release.yml`, called by `release.yml`; run it by hand to backfill

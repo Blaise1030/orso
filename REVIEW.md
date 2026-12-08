@@ -12,7 +12,7 @@ One reviewer per lens. Correctness and Tests are in every repo; the rest are thi
 - Clean architecture layers: dependencies point inward only (`domain -> application -> {infrastructure, interfaces}`), wiring only in `src/composition.rs` / `web/src/main.ts`; see [docs/conventions/architecture.md](docs/conventions/architecture.md).
 - Contracts: routes, wire types and the `{error:{code,message}}` envelope stay unchanged unless the PR says why; see [docs/conventions/testing.md](docs/conventions/testing.md).
 - Verification: the PR ran `just test-affected` (not necessarily the full suite); see [docs/conventions/verification.md](docs/conventions/verification.md).
-- CI test selection: a new dependency that isn't an import or an event (a test reading a file outside its module, a new re-export alias, a new Platform folder in `src/`, a new web test config file) is registered in `.github/scripts/ci-select.mjs`, so CI still runs the tests it can break; see [docs/conventions/testing.md](docs/conventions/testing.md#which-tests-ci-runs).
+- CI test selection: a new dependency that isn't an import or an event (a test reading a file outside its module, a new re-export alias, a new Platform folder in `src/`, a new web test config file) is registered in `.github/scripts/ci-select.mjs`, so `just test-affected` still runs the tests it can break; see [docs/conventions/testing.md](docs/conventions/testing.md#which-tests-are-picked).
 - Agent sandbox and security: token auth, the Host allowlist and the agent `git` allowlist still hold; see [SECURITY.md](SECURITY.md).
 
 ## Fresh eyes

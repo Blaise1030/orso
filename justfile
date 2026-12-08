@@ -38,7 +38,7 @@ test:
     npm --prefix templates/astro-starter test
     npm --prefix services/plugins-api test
 
-# Only the tests this change affects, as CI picks them (docs/conventions/testing.md#which-tests-ci-runs).
+# Only the tests this change affects, as the selector picks them (docs/conventions/testing.md#which-tests-are-picked).
 # Includes uncommitted changes. `just test-affected origin/main --e2e` adds the affected e2e specs.
 test-affected *args:
     node .github/scripts/test-affected.mjs {{args}}

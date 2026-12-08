@@ -18,9 +18,9 @@
 - Tests assert behaviour, not implementation: they would fail if the code were wrong.
 - Don't: edit the contract tests in `tests/` to fit a refactor (change the code; see [tests/AGENTS.md](../../tests/AGENTS.md)), or weaken an e2e assertion to make a run green (see [e2e/AGENTS.md](../../e2e/AGENTS.md)).
 
-## Which tests CI runs
+## Which tests are picked
 
-CI doesn't run every test on every PR. `.github/workflows/ci.yml` skips jobs whose folders a change doesn't touch (the `changes` job's path filters). Inside the daemon, web and e2e jobs, [`.github/scripts/ci-select.mjs`](../../.github/scripts/ci-select.mjs) picks the tests:
+You don't run every test for every change. [`.github/scripts/ci-select.mjs`](../../.github/scripts/ci-select.mjs) picks the tests a change can break, and `just test-affected` runs that pick on your machine ([verification.md](verification.md)). The manual `ci.yml` workflow uses the same selector for its path-filtered jobs.
 
 | Change | Runs |
 |---|---|
@@ -28,7 +28,7 @@ CI doesn't run every test on every PR. `.github/workflows/ci.yml` skips jobs who
 | Web (`web/src/`, `web/packages/`) | `vitest related <changed files>` plus `src/architecture.test.ts`. Vitest follows imports itself |
 | e2e | `specs/smoke.spec.ts` plus `specs/<m>/` for every affected module, Rust or web |
 | Shared code (`src/*.rs`, `src/{application,domain,infrastructure,interfaces,http}/`, `tests/common/`, `tests/fixtures/`, `Cargo.*`, `schemas/`, web config, shared web folders, e2e fixtures) | Everything |
-| `ci.yml`, `ci-select*`, a manual run (Actions → CI → Run workflow) | Everything |
+| `ci.yml`, `ci-select*`, a manual CI run (Actions → CI → Run workflow) | Everything |
 
 The selector reads dependencies from the code: `crate::m` / `orso::m` paths and their re-export aliases, `@/modules/m` imports, and `events::X` constants. Imports and events need no upkeep. Keep it accurate when a dependency is something else:
 
@@ -39,7 +39,7 @@ The selector reads dependencies from the code: `crate::m` / `orso::m` paths and 
 - **A test for module `m`** goes in `tests/m/` or `e2e/specs/m/`. A test at the top of `tests/` or `e2e/specs/` is shared: it runs on every PR.
 - **A new module** needs nothing: its folders are found by name.
 
-Locally, `just test-affected` runs the same pick for your checkout, uncommitted changes included (`--dry-run` lists the commands, `--e2e` adds the Playwright specs). Use it instead of the full suite ([verification.md](verification.md)).
+`just test-affected` runs the pick for your checkout, uncommitted changes included (`--dry-run` lists the commands, `--e2e` adds the Playwright specs). It is the gate, not a shortcut: a wrong pick is a missed test, so keep the selector accurate (below).
 
 Change the selector with its tests: `node --test .github/scripts/ci-select.test.mjs`.
 

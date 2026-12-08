@@ -4,7 +4,7 @@
 // src/<m>/, tests/<m>/, web/src/modules/<m>/, e2e/specs/<m>/. A change inside a module runs that
 // module's tests plus those of every module that imports it or listens for an event it emits (worked
 // out from the code, so the graph never goes stale). How to keep it accurate:
-// docs/conventions/testing.md#which-tests-ci-runs. Anything shared, or anything this script does not recognise, runs
+// docs/conventions/testing.md#which-tests-are-picked. Anything shared, or anything this script does not recognise, runs
 // everything: when in doubt, test more.
 //
 // Usage: node .github/scripts/ci-select.mjs <base-ref|ALL> <head-ref|WORKTREE>
