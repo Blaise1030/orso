@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h } from "vue";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { useActionHandler } from "@/lib/keybindingDispatch";
-import { ACTIONS, bindingFor, resetOverrides, setBinding, type ActionId } from "@/lib/keybindings";
+import { ACTIONS, bindingFor, clearBinding, resetOverrides, setBinding, type ActionId } from "@/lib/keybindings";
+import { KEYBINDINGS_KEY, loadKeybindingOverrides } from "@/lib/keybindingOverrides";
 import KeybindingSettings from "./KeybindingSettings.vue";
 
 enableAutoUnmount(afterEach);
@@ -36,7 +37,10 @@ const click = async (w: W, id: string) => {
 };
 
 beforeEach(() => {
+  localStorage.clear();
   resetOverrides();
+  // As at start: the registry is kept in local storage from here on.
+  loadKeybindingOverrides();
   vi.stubGlobal("navigator", { platform: "MacIntel", userAgent: "" });
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -48,7 +52,8 @@ describe("the Keybindings section", () => {
     for (const a of ACTIONS) {
       expect(get(w, `keybinding-row-${a.id}`).text()).toContain(a.label);
     }
-    expect(w.findAll("[data-testid^='keybinding-row-']")).toHaveLength(ACTIONS.length);
+    expect(ACTIONS).toHaveLength(13);
+    expect(w.findAll("[data-testid^='keybinding-row-']")).toHaveLength(13);
     expect(get(w, "keybinding-binding-newTask").text()).toBe("⌘N");
     expect(get(w, "keybinding-binding-reviewMode").text()).toBe("⇧⌘R");
     expect(get(w, "keybinding-binding-chat").text()).toBe("⇧⌘K");
@@ -59,6 +64,9 @@ describe("the Keybindings section", () => {
     }
     expect(get(w, "keybinding-reset-newTask").attributes("disabled")).toBeDefined();
     expect(get(w, "keybinding-reset-chat").attributes("disabled")).toBeUndefined();
+    // A cleared action differs from its default too.
+    await click(w, "keybinding-clear-palette");
+    expect(get(w, "keybinding-reset-palette").attributes("disabled")).toBeUndefined();
     expect(w.find("[data-testid='keybindings-reset-all']").exists()).toBe(true);
   });
 
@@ -86,13 +94,20 @@ describe("the Keybindings section", () => {
   });
 
   it("stops recording on Esc and leaves the binding alone (F4.3)", async () => {
+    setBinding("newTask", "Mod+Shift+K");
+    const saved = localStorage.getItem(KEYBINDINGS_KEY);
     const w = mountSection();
     await click(w, "keybinding-change-newTask");
+    // Esc after a refused key stops recording too.
+    press({ key: "k", code: "KeyK" });
+    await flushPromises();
     const e = press({ key: "Escape", code: "Escape" });
     await flushPromises();
     expect(e.defaultPrevented).toBe(true);
     expect(w.find("[data-testid='keybinding-recording-newTask']").exists()).toBe(false);
-    expect(bindingFor("newTask")).toBe("Mod+N");
+    expect(w.find("[data-testid='keybinding-refused-newTask']").exists()).toBe(false);
+    expect(bindingFor("newTask")).toBe("Mod+Shift+K");
+    expect(localStorage.getItem(KEYBINDINGS_KEY)).toBe(saved);
   });
 
   it("refuses a bare key with a reason and keeps recording (F4.4)", async () => {
@@ -159,9 +174,13 @@ describe("the Keybindings section", () => {
     expect(w.find("[data-testid='keybinding-conflict']").exists()).toBe(false);
   });
 
-  it("clears a binding (F4.6)", async () => {
-    const w = mountSection();
+  it("clears a binding: the key stops working and none is saved (F4.6)", async () => {
+    const newTask = vi.fn();
+    const w = mountSection({ newTask });
     await click(w, "keybinding-clear-newTask");
+    cmd("n");
+    expect(newTask).not.toHaveBeenCalled();
+    expect(JSON.parse(localStorage.getItem(KEYBINDINGS_KEY)!)).toEqual({ newTask: null });
     expect(bindingFor("newTask")).toBeNull();
     expect(get(w, "keybinding-binding-newTask").text()).toBe("");
     expect(get(w, "keybinding-clear-newTask").attributes("disabled")).toBeDefined();
@@ -189,13 +208,15 @@ describe("the Keybindings section", () => {
     expect(bindingFor("chat")).toBeNull();
   });
 
-  it("puts every default back with Reset all, and asks nothing (F4.7)", async () => {
+  it("puts every default back with Reset all, asks nothing, and saves that (F4.7)", async () => {
     setBinding("newTask", "Mod+Shift+K");
     setBinding("chat", "Mod+N");
     setBinding("palette", "Alt+P");
+    clearBinding("reviewMode");
     const w = mountSection();
     await click(w, "keybindings-reset-all");
     for (const a of ACTIONS) expect(bindingFor(a.id), a.id).toBe(a.defaultKey);
+    expect(JSON.parse(localStorage.getItem(KEYBINDINGS_KEY)!)).toEqual({});
     expect(w.find("[data-testid='keybinding-conflict']").exists()).toBe(false);
   });
 

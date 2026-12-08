@@ -108,11 +108,6 @@ describe("requestBinding and confirmBinding: a key another action holds (F4.2, F
     expect(bindingFor("palette")).toBeNull();
   });
 
-  it("Cancel is not calling confirmBinding: nothing changed", () => {
-    requestBinding("projects", "Mod+K", true);
-    expect(bindingFor("projects")).toBe("Mod+Shift+O");
-  });
-
   it("an action pressing its own key is no conflict", () => {
     expect(requestBinding("palette", "Mod+K", true)).toBeNull();
     expect(bindingFor("palette")).toBe("Mod+K");

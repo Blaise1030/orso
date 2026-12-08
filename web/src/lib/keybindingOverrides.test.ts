@@ -98,6 +98,18 @@ describe("loadKeybindingOverrides and the local copy (F4.2, F4.8)", () => {
     expect(bindingFor("palette")).toBe("Mod+K");
   });
 
+  it("leaves an action on its default when its saved key is unknown, unreadable or refused", () => {
+    localStorage.setItem(
+      KEYBINDINGS_KEY,
+      JSON.stringify({ newTask: "Mod+", chat: "K", palette: "Mod+Q", projects: "Mod+Shift+J" }),
+    );
+    loadKeybindingOverrides();
+    expect(bindingFor("newTask")).toBe("Mod+N");
+    expect(bindingFor("chat")).toBe("Mod+J");
+    expect(bindingFor("palette")).toBe("Mod+K");
+    expect(bindingFor("projects")).toBe("Mod+Shift+J");
+  });
+
   it("uses the defaults when the saved text is not JSON, or nothing is saved", () => {
     loadKeybindingOverrides();
     expect(bindingFor("newTask")).toBe("Mod+N");

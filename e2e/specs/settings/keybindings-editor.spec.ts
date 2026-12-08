@@ -23,6 +23,11 @@ test("a designer rebinds New task, takes Mod+K for Projects, and resets everythi
   await expect(page.getByTestId("keybinding-binding-newTask")).toHaveText(keys.shiftK);
   await expect(page.getByTestId("keybinding-reset-newTask")).toBeEnabled();
 
+  // It is saved in this browser, to be read back on the next load.
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("orso.keybindings") ?? "null"))).toEqual({
+    newTask: "Mod+Shift+K",
+  });
+
   // It works at once, and still does after a reload (read back from local storage).
   await page.goto(`${origin}/p/${projectId}/preview`);
   await expect(page.getByTestId("project-rail")).toBeVisible({ timeout: 60_000 });
