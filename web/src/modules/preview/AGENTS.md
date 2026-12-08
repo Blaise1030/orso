@@ -1,6 +1,6 @@
 # web module: preview
 
-Site preview frame: fit, element picker, canvas comments (`comments.ts`, pins client in `pinClient.ts`, clicking a pin in `pinMenu.ts`), conflict highlight, checks.
+Site preview frame: fit, element picker, canvas comments (`comments.ts`, pins client in `pinClient.ts`, clicking a pin in `pinMenu.ts`), conflict highlight, checks. `ScreenshotHost.vue` answers an agent's `orso ctl screenshot` (the `preview.capture` event): a hidden frame (a `BrowserFrame`, key `capture`) loads the page at desktop size, the bridge captures it, and the PNG goes back through `api.answerScreenshot`. It is mounted once in `App.vue`, never shows anything, and never touches the visible preview frame.
 State lives in the colocated `store.ts` (Pinia) where present; components render store state and dispatch actions — no direct daemon calls (use `@/infrastructure`). Colocated `*.test.ts` files are the contract.
 
 ## Autonomous workflow

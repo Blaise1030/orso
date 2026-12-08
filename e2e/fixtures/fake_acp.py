@@ -5,10 +5,13 @@
 edits `about.md`, and reports one edit step. `edit` mode edits `notes.md` and
 replies with one short line. `sync` mode takes the latest side of every collided
 file, stages everything, and replies; `garbage` mode leaves the collision for the
-writer. Every mode ends the turn normally so the daemon checkpoints.
+writer; `screenshot` mode runs `"$ORSO_HOOK_EXE" ctl screenshot` with the hook token it was given
+and replies with what the command printed. Every mode ends the turn normally so the daemon
+checkpoints.
 """
 
 import json
+import os
 import subprocess
 import sys
 
@@ -108,6 +111,15 @@ while True:
         if mode == "chat":
             edit("about.md", session_id)
             reply(session_id, fixture_reply())
+        elif mode == "screenshot":
+            # What an agent does: run the CLI from its environment and read what it prints.
+            ran = subprocess.run(
+                [os.environ["ORSO_HOOK_EXE"], "ctl", "screenshot"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            reply(session_id, f"exit {ran.returncode}\n{ran.stdout}{ran.stderr}")
         elif mode == "sync":
             # Resolve the merge the daemon left in the worktree: keep the latest
             # side of each collided page and stage the result.
