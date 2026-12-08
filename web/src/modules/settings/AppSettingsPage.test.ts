@@ -248,9 +248,14 @@ describe("AppSettingsPage", () => {
   it("focuses the search field with Cmd/Ctrl+F", async () => {
     const { w } = await mountPage();
     const input = w.get("[data-testid='app-settings-search']");
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "f", metaKey: true }));
+    vi.stubGlobal("navigator", { platform: "MacIntel", userAgent: "" });
+    const press = new KeyboardEvent("keydown", { key: "f", code: "KeyF", metaKey: true, cancelable: true });
+    window.dispatchEvent(press);
     await flushPromises();
     expect(document.activeElement).toBe(input.element);
+    // The browser's own find must not open on top of it.
+    expect(press.defaultPrevented).toBe(true);
+    vi.unstubAllGlobals();
   });
 
   it("goes home from Back when there is no previous page", async () => {

@@ -4,6 +4,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
+import { resetOverrides, setBinding } from "@/lib/keybindings";
 
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
@@ -48,7 +49,8 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-const press = (init: KeyboardEventInit) => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", bubbles: true, ...init }));
+const press = (init: KeyboardEventInit = { metaKey: true }) =>
+  window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", code: "KeyK", bubbles: true, ...init }));
 const palette = () => document.querySelector('[data-testid="command-palette"]');
 const item = (id: string) => document.querySelector<HTMLElement>(`[data-testid="command-${id}"]`);
 async function type(text: string) {
@@ -61,22 +63,23 @@ async function type(text: string) {
 beforeEach(() => {
   localStorage.clear();
   assistantDialogOpen.value = false;
+  vi.stubGlobal("navigator", { platform: "MacIntel", userAgent: "" });
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 });
 
 it("toggles with Ctrl/Cmd+K", async () => {
   await setup("/");
-  press({ ctrlKey: true, metaKey: true });
+  press();
   await flushPromises();
   expect(palette()).not.toBeNull();
-  press({ ctrlKey: true, metaKey: true });
+  press();
   await flushPromises();
   expect(palette()).toBeNull();
 });
 
 it("shows only global groups outside a project", async () => {
   await setup("/");
-  press({ ctrlKey: true, metaKey: true });
+  press();
   await flushPromises();
   expect(item("nav:content")).toBeNull();
   expect(item("action:get-latest")).toBeNull();
@@ -87,7 +90,7 @@ it("shows only global groups outside a project", async () => {
 
 it("opens app settings from the root command group", async () => {
   const { router } = await setup("/");
-  press({ ctrlKey: true, metaKey: true });
+  press();
   await flushPromises();
   item("action:app-settings")!.click();
   await flushPromises();
@@ -96,7 +99,7 @@ it("opens app settings from the root command group", async () => {
 
 it("navigates to tabs, entries and files inside a project", async () => {
   const { router } = await setup("/p/site/preview");
-  press({ ctrlKey: true, metaKey: true });
+  press();
   await flushPromises();
   expect(item("project:site")).toBeNull();
   expect(item("entry:blog/launch-week")).toBeNull();
@@ -106,14 +109,14 @@ it("navigates to tabs, entries and files inside a project", async () => {
   await flushPromises();
   expect(router.currentRoute.value.path).toBe("/p/site/design");
 
-  press({ ctrlKey: true, metaKey: true });
+  press();
   await flushPromises();
   await type("launch");
   item("entry:blog/launch-week")!.click();
   await flushPromises();
   expect(router.currentRoute.value.path).toBe("/p/site/content/blog/launch-week");
 
-  press({ ctrlKey: true, metaKey: true });
+  press();
   await flushPromises();
   await type("index");
   item("file:src/pages/index.astro")!.click();
@@ -123,7 +126,7 @@ it("navigates to tabs, entries and files inside a project", async () => {
 
 it("switches the theme", async () => {
   await setup("/");
-  press({ ctrlKey: true, metaKey: true });
+  press();
   await flushPromises();
   item("theme:dark")!.click();
   await flushPromises();
@@ -133,10 +136,29 @@ it("switches the theme", async () => {
 
 it("offers assistant setup and opens the dialog", async () => {
   await setup("/");
-  press({ ctrlKey: true, metaKey: true });
+  press();
   await flushPromises();
   expect(item("action:assistant-setup")?.textContent).toContain("Set up your assistant");
   item("action:assistant-setup")!.click();
   await flushPromises();
   expect(assistantDialogOpen.value).toBe(true);
+});
+
+it("opens on the key it is rebound to, and no longer on ⌘K", async () => {
+  await setup("/");
+  setBinding("palette", "Mod+P");
+  press();
+  await flushPromises();
+  expect(palette()).toBeNull();
+  press({ metaKey: true, key: "p", code: "KeyP" });
+  await flushPromises();
+  expect(palette()).not.toBeNull();
+  resetOverrides();
+});
+
+it("does not open on Ctrl+K on a Mac, where Mod is ⌘", async () => {
+  await setup("/");
+  press({ ctrlKey: true });
+  await flushPromises();
+  expect(palette()).toBeNull();
 });
