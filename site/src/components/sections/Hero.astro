@@ -13,17 +13,17 @@ const words = locale === "zh" ? [headline] : headline.split(" ");
 ---
 
 <section class="pt-section md:pt-section-wide" id="product">
-  <div class="page">
-    <div class="w-full md:max-w-3/4">
+  <div class="page text-center">
+    <div class="mx-auto w-full md:max-w-3/4">
       <h1 class="text-display font-medium tracking-display text-ink">
         {words.map((word, index) => (
           <><span class="word" style={`--word-delay: ${index * 45}ms`}>{word}</span>{" "}</>
         ))}
       </h1>
-      <p class="rise-2 mt-5 max-w-measure text-body text-muted md:mt-6">
+      <p class="rise-2 mx-auto mt-5 max-w-measure text-body text-muted md:mt-6">
         {t("home.hero.body")}
       </p>
-      <div class="rise-3 mt-8 flex flex-wrap items-center gap-3">
+      <div class="rise-3 mt-8 flex flex-wrap items-center justify-center gap-3">
         <DownloadButton client:load labels={group("download")} />
         <UButton color="neutral" variant="outline" size="lg" label={t("home.hero.secondary")} to={path("#how-it-works")} />
       </div>

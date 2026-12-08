@@ -17,12 +17,12 @@ const projects = await landingShot("setup-projects");
 
 <section id="setup" aria-labelledby="setup-title">
   <div class="frame-cell px-6 py-16 md:px-10 md:py-20">
-    <h2 id="setup-title" class="w-full text-title tracking-display text-ink md:max-w-3/4">{t("home.setup.title")}</h2>
+    <h2 id="setup-title" class="mx-auto w-full text-title tracking-display text-ink md:max-w-3/4">{t("home.setup.title")}</h2>
   </div>
 
-  <ol class="frame-cell m-0 grid list-none gap-px bg-line p-0 md:grid-cols-3">
+  <ol class="frame-cell m-0 grid list-none gap-10 p-0 md:grid-cols-3">
     {steps.map((key, index) => (
-      <li class="min-w-0 bg-surface px-6 py-10 md:px-10">
+      <li class="flex min-w-0 flex-col items-center px-6 py-10 text-center md:px-10">
         <p class="font-mono text-label text-muted">{String(index + 1).padStart(2, "0")}</p>
         <h3 class="mt-2 text-body font-medium text-ink">{t(`home.setup.steps.${key}.title`)}</h3>
         <p class="mt-2 text-small text-muted">{t(`home.setup.steps.${key}.body`)}</p>
@@ -36,7 +36,7 @@ const projects = await landingShot("setup-projects");
   </ol>
 
   <figure class="frame-cell m-0 min-w-0 px-6 py-8 md:px-8">
-    <div class="md:max-w-2xl">
+    <div class="mx-auto md:max-w-2xl">
       <AppShot shot={projects} alt={t("home.setup.shotAlt")} sizes="(min-width: 48rem) 42rem, 100vw" />
       <figcaption class="mt-3 text-small text-muted">{t("home.setup.shotCaption")}</figcaption>
     </div>

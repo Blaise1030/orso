@@ -223,47 +223,20 @@
 }
 
 /*
- * The landing frame: a hairline-railed column (`frame`) split into rows (`frame-cell`). Each row
- * draws its top rule and a small square handle where that rule meets each rail, like a selected
- * frame on a design canvas. `frame-end` closes the column with a bottom rule and handles.
+ * The landing column: a centred, borderless column (`frame`) split into rows (`frame-cell`).
+ * Rows carry no rules or handles; `frame-end` is kept as a no-op hook for the footer.
  */
 @utility frame {
   margin-inline: auto;
   width: 100%;
   max-width: var(--container-6xl);
-  @media (width >= 48rem) {
-    border-inline: 1px solid var(--color-line);
-  }
+  text-align: center;
 }
 @utility frame-cell {
   position: relative;
-  border-top: 1px solid var(--color-line);
-  &::before,
-  &::after {
-    content: "";
-    position: absolute;
-    z-index: 1;
-    top: calc(var(--spacing-handle) / -2 - 0.5px);
-    width: var(--spacing-handle);
-    height: var(--spacing-handle);
-    border: 1px solid var(--color-line-strong);
-    background: var(--color-surface);
-  }
-  &::before {
-    left: calc(var(--spacing-handle) / -2 - 0.5px);
-  }
-  &::after {
-    right: calc(var(--spacing-handle) / -2 - 0.5px);
-  }
-  @media (width < 48rem) {
-    &::before,
-    &::after {
-      display: none;
-    }
-  }
 }
 @utility frame-end {
-  border-bottom: 1px solid var(--color-line);
+  padding-bottom: 0;
 }
 
 /* A hairline square grid (--spacing-grid cells in --color-line), fading out toward the edges. */
