@@ -189,11 +189,12 @@ it.each([
 
 it("keeps a Go to key on its tab when the rail's saved order changes", async () => {
   localStorage.setItem("orso.rail.order", JSON.stringify(["code", "preview", "content", "design", "plugins", "settings"]));
-  const { router } = await setup("/p/site/preview");
+  const { w, router } = await setup("/p/site/preview");
+  // The saved order is in effect: Code is drawn first, yet Mod+2 is still Content, not the tab in second place.
+  expect(order(w)[0]).toBe("code");
   modDigit(2);
   await flushPromises();
   expect(router.currentRoute.value.name).toBe("project-content");
-  localStorage.clear();
 });
 
 it("ignores the Go to keys in Reviews", async () => {
@@ -219,4 +220,14 @@ it("Mod+Shift+R from Reviews opens the first tab when there is no tab to return 
   modShiftR();
   await flushPromises();
   expect(router.currentRoute.value.name).toBe("project-preview");
+});
+
+it("handles none of its keys once the rail is gone, and leaves them to the browser", async () => {
+  const { w, router } = await setup("/p/site/content");
+  const push = vi.spyOn(router, "push");
+  w.unmount();
+  const keys = [modDigit(1), modShiftR()];
+  await flushPromises();
+  expect(keys.map((e) => e.defaultPrevented)).toEqual([false, false]);
+  expect(push).not.toHaveBeenCalled();
 });

@@ -89,6 +89,8 @@ beforeEach(() => {
 afterEach(() => {
   pages.splice(0).forEach((w) => w.unmount());
   vi.unstubAllGlobals();
+  // The layout is shared across tests: the floating ones must not leave it floating.
+  useChatPanelLayout().set("sidebar");
 });
 
 const press = (init: KeyboardEventInit) => {
@@ -237,19 +239,12 @@ describe("project shortcuts", () => {
     }
   });
 
-  it("does not handle Mod+N once the project page is gone", async () => {
-    const w = await mountAt("/p/a/preview");
-    w.unmount();
-    const e = press(modN);
-    expect(e.defaultPrevented).toBe(false);
-    expect(newTaskOpen.value).toBe(false);
-  });
-
   it("shows and hides the docked chat on Mod+J", async () => {
     const w = await mountAt("/p/a/preview");
     press(modJ);
     press(modJ);
     expect(h.toggleChat).toHaveBeenCalledTimes(2);
+    expect(h.toggleFloating).not.toHaveBeenCalled();
     w.unmount();
   });
 
@@ -261,15 +256,14 @@ describe("project shortcuts", () => {
     expect(h.toggleFloating).toHaveBeenCalledTimes(1);
     expect(h.toggleChat).not.toHaveBeenCalled();
     w.unmount();
-    useChatPanelLayout().set("sidebar");
   });
 
-  it("does nothing on Mod+J where the chat is not available", async () => {
+  it.each(["sidebar", "floating"] as const)("does nothing on Mod+J where the chat is not available (%s layout)", async (layout) => {
+    useChatPanelLayout().set(layout);
     // A tab with no chat (Plugins), the Reviews view, and a project that still needs setup.
     for (const path of ["/p/a/plugins", "/p/a/review"]) {
       const w = await mountAt(path);
       press(modJ);
-      expect(h.toggleChat).not.toHaveBeenCalled();
       w.unmount();
     }
     h.daemon = createFakeDaemon({
@@ -278,13 +272,27 @@ describe("project shortcuts", () => {
     setActivePinia(createPinia());
     router = createRouter({ history: createMemoryHistory(), routes });
     await router.push("/p/a");
-    const w = mount(ProjectPage, { props: { id: "a" }, global: { plugins: [router], stubs: { ...stubs, ProjectSetupPrompt: { template: "<div />" } } } });
+    const w = mount(ProjectPage, {
+      props: { id: "a" },
+      global: {
+        plugins: [router],
+        stubs: { ...stubs, ProjectSetupPrompt: { template: "<div data-testid='project-setup-prompt' />" } },
+      },
+    });
     pages.push(w);
     await useProjectsStore().load();
     await flushPromises();
+    expect(w.find("[data-testid='project-setup-prompt']").exists()).toBe(true);
     press(modJ);
     expect(h.toggleChat).not.toHaveBeenCalled();
     expect(h.toggleFloating).not.toHaveBeenCalled();
+  });
+
+  it("handles neither Mod+J nor Mod+N once the project page is gone", async () => {
+    const w = await mountAt("/p/a/preview");
     w.unmount();
+    const keys = [press(modJ), press(modN)];
+    expect(keys.map((e) => e.defaultPrevented)).toEqual([false, false]);
+    expect(h.toggleChat).not.toHaveBeenCalled();
   });
 });
