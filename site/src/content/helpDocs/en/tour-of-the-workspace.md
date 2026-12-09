@@ -27,7 +27,7 @@ The switch at the top of the rail has two sides:
 
 ## Tasks
 
-The header shows the task you are working on. A task is a Git branch with a readable title, such as "Update pricing page". Choose it to switch to another task or go back to the live site.
+The header shows the task you are working on. A task is a Git branch with a readable title, such as "Update pricing page". Choose it to switch to another task, pick up a teammate's open task, or go back to the live site.
 
 The live site can't be edited directly. To start something new, choose **New task**, give it a title and, if you like, a description. If you try to save while you're on the live site, orso asks you to create a task first.
 

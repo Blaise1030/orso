@@ -85,7 +85,7 @@
       "steps": {
         "start": {
           "title": "Start a task",
-          "body": "The live site can't be edited directly. Every change begins as a task.",
+          "body": "The live site can't be edited directly. Every change begins as a task, and a teammate can pick up any open one from the Tasks menu.",
           "points": {
             "first": {
               "title": "Name the change",
