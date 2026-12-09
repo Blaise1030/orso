@@ -49,7 +49,7 @@ const sizes = "(min-width: 72rem) 68rem, 100vw";
         <p class="mt-4 max-w-measure text-body text-muted">{t(`home.taskStory.steps.${step.key}.body`)}</p>
       </header>
 
-      <div class="frame-cell min-w-0 px-6 py-8 md:px-8">
+      <div class="frame-cell min-w-0 px-6 pt-6 pb-4 md:px-8 md:py-8">
         {step.slides ? (
           <ShotSlideshow client:visible slides={step.slides} label={t(`home.taskStory.steps.${step.key}.title`)} sizes={sizes} />
         ) : (
