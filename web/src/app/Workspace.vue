@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, KeepAlive } from "vue";
 import { RouterView, useRoute } from "vue-router";
 import type { Project } from "@/core/types";
 import { projectTabFromRoute } from "@/router";
@@ -8,6 +8,13 @@ import { ConflictView, useChangesStore } from "@/modules/changes";
 import { insetShellClass } from "@/lib/insetShell";
 
 const props = defineProps<{ project: Project }>();
+
+/**
+ * Route pages kept alive between tab switches, by component name. Rebuilding them is the slow
+ * part of switching (CodeMirror, file trees, every diff), and each one keeps itself current
+ * from daemon events while hidden. The lighter pages, and those holding drafts, rebuild fresh.
+ */
+const KEPT_PAGES = ["FilesPanel", "ChangesPage", "CheckpointsPanel"];
 
 const route = useRoute();
 const tab = computed(() => projectTabFromRoute(route.name));
@@ -39,7 +46,12 @@ const insetShell = computed(() =>
         :class="insetShell"
         data-testid="workspace-surface"
       >
-        <RouterView />
+        <!-- The heavy pages (editor, diffs, history) stay loaded so switching back is instant. -->
+        <RouterView v-slot="{ Component }">
+          <KeepAlive :include="KEPT_PAGES" :max="KEPT_PAGES.length">
+            <component :is="Component" />
+          </KeepAlive>
+        </RouterView>
       </div>
       <ConflictView v-if="changes.selectedConflictId" :project-id="project.id" />
     </div>
