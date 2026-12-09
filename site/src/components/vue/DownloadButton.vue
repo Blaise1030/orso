@@ -58,7 +58,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
     slot: "download" as const,
     onSelect: () => (downloaded.value = d),
   })),
-  [{ label: props.labels.allReleases, icon: "i-hugeicons-github", to: `${repo}/releases/latest`, rel: "noopener noreferrer", class: "text-muted" }],
+  [{ label: props.labels.allReleases, icon: "i-simple-icons-github", to: `${repo}/releases/latest`, rel: "noopener noreferrer", class: "text-muted" }],
 ]);
 </script>
 
