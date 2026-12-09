@@ -834,10 +834,22 @@ async fn list_shows_marked_branches_and_unmarks_one_whose_tip_is_in_main() {
     git_cli(&work, &["checkout", "-q", "-b", "feature/y", "main"]);
     commit_file(&work, "y.md", "y\n");
     git_cli(&work, &["config", "branch.feature/y.orsoTask", "true"]);
-    // A picked-up branch whose work is in main already.
-    git_cli(&work, &["checkout", "-q", "main"]);
-    git_cli(&work, &["branch", "feature/done"]);
+    // A picked-up branch whose work is in main already: its own commit, merged since.
+    git_cli(&work, &["checkout", "-q", "-b", "feature/done", "main"]);
+    commit_file(&work, "done.md", "done\n");
     git_cli(&work, &["config", "branch.feature/done.orsoTask", "true"]);
+    git_cli(&work, &["checkout", "-q", "main"]);
+    git_cli(
+        &work,
+        &[
+            "merge",
+            "-q",
+            "--no-ff",
+            "-m",
+            "Merge feature/done",
+            "feature/done",
+        ],
+    );
 
     let listed = changes::list(&work).await.unwrap();
     assert_eq!(
@@ -1061,14 +1073,90 @@ async fn list_unmarks_a_picked_up_branch_whose_pr_is_no_longer_a_task() {
     assert!(branches(&v).contains(&"feature/x".to_string()), "{v}");
     assert!(marked(&p.dir, "feature/x"));
 
-    // Its PR lost the label (closed and merged PRs are left out of the open listing too).
-    p.gh.set(Pulls::List(vec![labelled_pr(7, "feature/x", &[])]));
-    let (s, v) = get_json(&p.app, &list).await;
+    let mut closed = task_pr(7, "Feature X", "feature/x", "bob", "x");
+    closed["state"] = json!("closed");
+    let mut merged = closed.clone();
+    merged["merged_at"] = json!("2026-01-01T00:00:00Z");
+    let unlabelled = labelled_pr(7, "feature/x", &[]);
+    for (why, pr) in [
+        ("closed", closed),
+        ("merged", merged),
+        ("unlabelled", unlabelled),
+    ] {
+        git_cli(&p.dir, &["config", "branch.feature/x.orsoTask", "true"]);
+        p.gh.set(Pulls::List(vec![pr]));
+        let (s, v) = get_json(&p.app, &list).await;
+        assert_eq!(s, StatusCode::OK, "{why}: {v}");
+        assert_eq!(branches(&v), vec!["content/launch"], "{why}: {v}");
+        assert!(!marked(&p.dir, "feature/x"), "{why}");
+        let (s, _) = get_json(&p.app, &format!("/api/changes/active?project={}", p.id)).await;
+        assert_eq!(s, StatusCode::NOT_FOUND, "{why}: no longer the active task");
+    }
+}
+
+/// F2.6 on any branch: a non-`content/*` head whose PR has none of the project's labels is
+/// not a task PR, so it is refused and nothing is fetched or marked.
+#[tokio::test]
+async fn switch_remote_refuses_a_branch_whose_pr_lacks_the_projects_labels() {
+    let p = github_project().await;
+    push_teammate_branch(p._tmp.path(), &p.remote, "feature/z", "z.md");
+    p.gh.set(Pulls::List(vec![labelled_pr(9, "feature/z", &["wip"])]));
+    let (s, v) = post(
+        &p.app,
+        "/api/changes/feature%2Fz/switch",
+        json!({ "project": p.id, "remote": true }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert_eq!(current_branch(&p.dir), "content/launch");
+    assert!(!ref_exists(&p.dir, "refs/heads/feature/z"));
+    assert!(!ref_exists(&p.dir, "refs/remotes/origin/feature/z"));
+    assert!(!marked(&p.dir, "feature/z"));
+}
+
+/// F3.8: sharing a picked-up `feature/x` that collides with its remote copy never opens a
+/// conflict session, so there is nothing to resolve; the branch is left as it was.
+#[tokio::test]
+async fn share_never_opens_a_conflict_to_resolve_on_a_picked_up_branch() {
+    let p = github_project().await;
+    push_teammate_branch(p._tmp.path(), &p.remote, "feature/x", "feature.md");
+    p.gh.set(Pulls::List(vec![task_pr(
+        7,
+        "Feature X",
+        "feature/x",
+        "bob",
+        "x",
+    )]));
+    let (s, v) = post(&p.app, FEATURE, json!({ "project": p.id, "remote": true })).await;
     assert_eq!(s, StatusCode::OK, "{v}");
-    assert_eq!(branches(&v), vec!["content/launch"], "{v}");
-    assert!(!marked(&p.dir, "feature/x"));
-    let (s, _) = get_json(&p.app, &format!("/api/changes/active?project={}", p.id)).await;
-    assert_eq!(s, StatusCode::NOT_FOUND, "no longer the active task");
+    commit_file(&p.dir, "feature.md", "mine\n");
+    let local = git_cli(&p.dir, &["rev-parse", "feature/x"]);
+    // A teammate pushes a colliding edit to the same file.
+    let mate = p._tmp.path().join("mate-feature");
+    git_cli(
+        p._tmp.path(),
+        &[
+            "clone",
+            "-q",
+            "--branch",
+            "feature/x",
+            p.remote.to_str().unwrap(),
+            mate.to_str().unwrap(),
+        ],
+    );
+    commit_file(&mate, "feature.md", "theirs\n");
+    git_cli(&mate, &["push", "-q", "origin", "HEAD:feature/x"]);
+
+    let (s, v) = post(
+        &p.app,
+        "/api/changes/feature%2Fx/share",
+        json!({ "project": p.id }),
+    )
+    .await;
+    assert!(v.get("conflict").is_none(), "{s}: {v}");
+    let (_, v) = get_json(&p.app, &format!("/api/changes/conflicts?project={}", p.id)).await;
+    assert_eq!(v["sessions"], json!([]), "{v}");
+    assert_eq!(git_cli(&p.dir, &["rev-parse", "feature/x"]), local);
 }
 
 /// F3.5 under load: two lists at once both answer and leave every marker cleared, writing git
