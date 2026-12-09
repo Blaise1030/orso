@@ -176,11 +176,14 @@ it("keeps tabs missing from a saved order, and drops unknown ones", async () => 
 });
 
 it("has no Plugins tab or key until Plugins is turned on, then shows it at once", async () => {
-  const { w, router } = await setup("/p/site/preview");
+  // Not on the first tab, so a key that opened Plugins and got sent back would still show.
+  const { w, router } = await setup("/p/site/content");
   expect(order(w)).not.toContain("plugins");
+  const push = vi.spyOn(router, "push");
   modDigit(5);
   await flushPromises();
-  expect(router.currentRoute.value.name).toBe("project-preview");
+  expect(push).not.toHaveBeenCalled();
+  expect(router.currentRoute.value.name).toBe("project-content");
 
   setFeature("plugins", true);
   await flushPromises();

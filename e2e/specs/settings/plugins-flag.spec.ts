@@ -13,17 +13,22 @@ test("Plugins stays hidden until turned on in Settings, and stays on after a rel
   await page.goto(`${origin}/p/${projectId}/plugins`);
   await expect(page).toHaveURL(new RegExp(`/p/${projectId}/preview$`));
 
-  // Settings → Experimental turns it on.
-  await page.goto(`${origin}/settings?tab=experimental`);
+  // Settings → Experimental turns it on, and the tab is there at once: no reload in between
+  // (Mod+, opens Settings inside the app, and Back returns to the project).
+  await page.evaluate(() => ((window as unknown as { __sameLoad: boolean }).__sameLoad = true));
+  await page.keyboard.press("ControlOrMeta+,");
   const toggle = page.getByTestId("experimental-plugins");
+  await toggle.scrollIntoViewIfNeeded();
   await expect(toggle).toHaveAttribute("aria-checked", "false");
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await page.goBack();
+  await expect(page.getByTestId("workspace-tab-plugins")).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __sameLoad?: boolean }).__sameLoad)).toBe(true);
   await expect
     .poll(async () => (await (await api(origin, token, "GET", "/api/setup/features")).json()).enabled)
     .toEqual(["plugins"]);
 
-  await page.goto(`${origin}/p/${projectId}/preview`);
   await page.getByTestId("workspace-tab-plugins").click();
   await expect(page).toHaveURL(new RegExp(`/p/${projectId}/plugins$`));
 
@@ -31,4 +36,11 @@ test("Plugins stays hidden until turned on in Settings, and stays on after a rel
   await page.evaluate(() => localStorage.clear());
   await page.goto(`${origin}/p/${projectId}/preview`);
   await expect(page.getByTestId("workspace-tab-plugins")).toBeVisible({ timeout: 60_000 });
+
+  // Turned off elsewhere (the daemon's copy) while this window still has it on: opening the
+  // Plugins page lands on the first tab once the app reads the daemon's choice.
+  await api(origin, token, "PUT", "/api/setup/features", { enabled: [] });
+  await page.goto(`${origin}/p/${projectId}/plugins`);
+  await expect(page).toHaveURL(new RegExp(`/p/${projectId}/preview$`), { timeout: 30_000 });
+  await expect(page.getByTestId("workspace-tab-plugins")).toHaveCount(0);
 });

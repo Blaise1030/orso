@@ -127,7 +127,9 @@ async fn a_list_that_is_not_short_feature_ids_is_refused_and_the_file_kept() {
         json!({ "enabled": [7] }),
         json!({ "enabled": [""] }),
         json!({ "enabled": ["x".repeat(65)] }),
-        json!({ "enabled": vec!["a"; 65] }),
+        json!({ "enabled": (0..65).map(|i| format!("f{i}")).collect::<Vec<_>>() }),
+        // 64 valid ids of 64 characters: only the body, over 4 KB, is too big.
+        json!({ "enabled": (0..64).map(|i| format!("{i:0>64}")).collect::<Vec<_>>() }),
         json!({ "plugins": true }),
         json!([]),
     ];

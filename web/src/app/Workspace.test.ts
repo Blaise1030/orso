@@ -75,13 +75,15 @@ async function setup(start: string) {
 }
 
 describe("Workspace", () => {
-  it("leaves the Plugins page for the first tab when Plugins is turned off", async () => {
+  it("leaves the Plugins page for the first tab, in the viewer's order, when Plugins is turned off", async () => {
+    localStorage.setItem("orso.rail.order", JSON.stringify(["content", "preview"]));
     setFeature("plugins", true);
     const { router } = await setup("/p/site/plugins");
     expect(router.currentRoute.value.name).toBe("project-plugins");
     setFeature("plugins", false);
     await flushPromises();
-    expect(router.currentRoute.value.path).toBe("/p/site/preview");
+    expect(router.currentRoute.value.path).toBe("/p/site/content");
+    localStorage.clear();
   });
 
   it("keeps the code, changes and history pages loaded when switching away and back", async () => {
