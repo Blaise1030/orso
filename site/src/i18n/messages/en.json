@@ -334,6 +334,7 @@
         "macApp": "Mac app",
         "noServer": "No server",
         "noDatabase": "No database",
+        "live": "Live",
         "commits": {
           "one": "New post: Launch week",
           "two": "Update the pricing FAQ",

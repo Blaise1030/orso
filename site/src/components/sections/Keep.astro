@@ -124,9 +124,10 @@ const row = `m-0 flex items-center gap-2 rounded-md px-2 py-1.5 ${ease}`;
               <ol class="group/log relative m-0 mt-3 list-none space-y-0 p-0 before:absolute before:inset-y-4 before:start-2 before:w-px before:bg-line">
                 {commits.map((commit, i) => (
                   <li class:list={[ease, "commit group/commit relative -mx-2 flex items-center gap-3 rounded-md px-3 py-1.5 hover:bg-sand"]}>
-                    <span class:list={[ease, "relative size-2.5 shrink-0 rounded-full border group-hover/commit:scale-125 group-hover/commit:border-ink group-hover/commit:bg-ink", i === 0 ? "border-ink bg-ink group-has-[.commit:hover]/log:not-group-hover/commit:border-line-strong group-has-[.commit:hover]/log:not-group-hover/commit:bg-surface" : "border-line-strong bg-surface"]}></span>
+                    <span class:list={[ease, "relative size-2.5 shrink-0 rounded-full border group-hover/commit:scale-125 group-hover/commit:border-status-live group-hover/commit:bg-status-live group-hover/commit:ring-4 group-hover/commit:ring-status-live/20", i === 0 ? "border-status-live bg-status-live ring-4 ring-status-live/20 group-has-[.commit:hover]/log:not-group-hover/commit:border-line-strong group-has-[.commit:hover]/log:not-group-hover/commit:bg-surface group-has-[.commit:hover]/log:not-group-hover/commit:ring-0" : "border-line-strong bg-surface"]}></span>
                     <span class="min-w-0 truncate text-ink">{commit}</span>
-                    <span class:list={[ease, "ms-auto font-mono text-label text-muted group-hover/commit:text-ink"]}>{["a3f9c21", "7e10b4d", "c52d8ea"][i]}</span>
+                    <span class:list={[ease, "ms-auto shrink-0 rounded-full bg-status-live/10 px-2 text-label font-medium text-status-live group-hover/commit:opacity-100", i === 0 ? "group-has-[.commit:hover]/log:not-group-hover/commit:opacity-0" : "opacity-0"]}>{t("home.keep.art.live")}</span>
+                    <span class:list={[ease, "shrink-0 font-mono text-label text-muted group-hover/commit:text-ink"]}>{["a3f9c21", "7e10b4d", "c52d8ea"][i]}</span>
                   </li>
                 ))}
               </ol>
