@@ -1,4 +1,4 @@
-import { startChange, chatCheckpoint } from "../../fixtures/daemon";
+import { startChange } from "../../fixtures/daemon";
 import { expect, test } from "../../fixtures/orso";
 
 // The workspace stays cheap to use: menus don't restyle the whole page, modules survive a
@@ -12,7 +12,14 @@ test("menus, module switches and chat scrolling avoid whole-page work", async ({
   await startChange(orso, "New post: Launch week");
   await page.reload();
   await expect(page.getByTestId("active-change")).toHaveText("Launch week");
-  await chatCheckpoint(orso, "edit the notes");
+
+  // One chat turn with the fixture agent: it fills the transcript and edits a file.
+  const chat = page.getByTestId("chat-panel");
+  await page.getByTestId("chat-agent").click();
+  await page.locator("[data-testid='chat-model-item'][data-provider='cursor']").first().click();
+  await page.getByTestId("chat-input").fill("hello");
+  await page.getByTestId("chat-send").click();
+  await expect(chat.getByText("Saved 1 file")).toBeVisible({ timeout: 60_000 });
 
   // The task status menu opens without locking the page underneath it.
   await page.getByTestId("task-status").click();
