@@ -26,8 +26,8 @@
   --color-muted: #52525b;
   --color-line: #e4e4e7;
   --color-line-strong: #a1a1aa;
-  --color-accent: #2663eb;
-  --color-accent-hover: #1d4ed8;
+  --color-accent: #18181b;
+  --color-accent-hover: #3f3f46;
   --color-on-accent: #ffffff;
   --color-night: #18181b;
   --color-night-raised: #242427;
@@ -129,8 +129,8 @@
     --color-muted: #a1a1aa;
     --color-line: #27272a;
     --color-line-strong: #52525b;
-    --color-accent: #60a5fa;
-    --color-accent-hover: #93c5fd;
+    --color-accent: #f4f4f5;
+    --color-accent-hover: #d4d4d8;
     --color-on-accent: #0c0c0d;
     --color-night: #1b1b1e;
     --color-night-raised: #232326;
@@ -432,7 +432,7 @@
   }
 }
 
-/* Legacy button utility — prefer Nuxt UI's <UButton>. Primary matches app blue. */
+/* Legacy button utility — prefer Nuxt UI's <UButton>. Primary matches the black primary. */
 @utility button {
   display: inline-flex;
   align-items: center;
@@ -596,7 +596,7 @@
 }
 /*
  * Nuxt UI's semantic variables on the Orso tokens, so its components (UButton, UBadge, UModal,
- * UAccordion, UTabs …) use the same paper, ink, hairlines and app blue in light and dark mode.
+ * UAccordion, UTabs …) use the same paper, ink, hairlines and black primary in light and dark mode.
  * Unlayered so it wins over Nuxt UI's defaults in @layer theme.
  */
 :root {

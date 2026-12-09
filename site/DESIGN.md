@@ -13,8 +13,8 @@ colors:
   muted: "#52525b"
   line: "#e4e4e7"
   line-strong: "#a1a1aa"
-  accent: "#2563eb"
-  accent-hover: "#1d4ed8"
+  accent: "#18181b"
+  accent-hover: "#3f3f46"
   on-accent: "#ffffff"
   night: "#18181b"
   night-raised: "#242427"
@@ -33,8 +33,8 @@ colors:
   muted-dark: "#a1a1aa"
   line-dark: "#27272a"
   line-strong-dark: "#52525b"
-  accent-dark: "#60a5fa"
-  accent-hover-dark: "#93c5fd"
+  accent-dark: "#f4f4f5"
+  accent-hover-dark: "#d4d4d8"
   night-dark: "#1b1b1e"
   status-draft-dark: "#fbbf24"
   status-review-dark: "#60a5fa"
@@ -114,8 +114,8 @@ Light mode is the default; dark mode follows the visitor's system setting by giv
 | `--color-muted` | `text-muted` | `#52525b` | `#a1a1aa` | Supporting text, labels, metadata |
 | `--color-line` | `border-line` | `#e4e4e7` | `#27272a` | Hairline dividers and panel edges |
 | `--color-line-strong` | `border-line-strong` | `#a1a1aa` | `#52525b` | Outline buttons, link underlines |
-| `--color-accent` | `bg-accent`, `text-accent`, `bg-primary` | `#2663eb` | `#60a5fa` | App blue primary (Nuxt UI `--ui-primary`), focus ring, links |
-| `--color-accent-hover` | `hover:bg-accent-hover` | `#1d4ed8` | `#93c5fd` | Accent hover |
+| `--color-accent` | `bg-accent`, `text-accent`, `bg-primary` | `#18181b` | `#f4f4f5` | Black primary (near-white in dark mode; Nuxt UI `--ui-primary`), focus ring, links |
+| `--color-accent-hover` | `hover:bg-accent-hover` | `#3f3f46` | `#d4d4d8` | Accent hover |
 | `--color-on-accent` | `text-on-accent` | `#ffffff` | `#0c0c0d` | Text on accent |
 | `--color-night` | `bg-night` | `#18181b` | `#1b1b1e` | Code-style surfaces |
 | `--color-night-raised` | `bg-night-raised` | `#242427` | `#232326` | Raised detail on night surfaces |

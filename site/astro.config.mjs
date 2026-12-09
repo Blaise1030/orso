@@ -86,7 +86,7 @@ export default defineConfig({
         autoImport: false,
         components: false,
         ui: {
-          colors: { primary: "blue", neutral: "zinc" },
+          colors: { primary: "zinc", neutral: "zinc" },
           // Outlined neutral buttons and badges draw their edge in the site's border gray.
           button: { compoundVariants: [{ color: "neutral", variant: "outline", class: "ring-line" }] },
           badge: { compoundVariants: [{ color: "neutral", variant: "outline", class: "ring-line" }] },
