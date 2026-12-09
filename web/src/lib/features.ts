@@ -44,6 +44,16 @@ export interface FeatureStore {
 }
 
 let remote: FeatureStore | null = null;
+/** Features flipped before the daemon's list arrived: the designer's choice wins over it. */
+let changedEarly: Set<FeatureId> | null = new Set();
+/** Saves go out one at a time, so a quick on → off can't land at the daemon in reverse order. */
+let saving: Promise<unknown> = Promise.resolve();
+
+function saveToDaemon() {
+  const store = remote;
+  if (!store) return;
+  saving = saving.then(() => store.save([...enabled.value])).catch(() => undefined);
+}
 
 /** Whether `id` is turned on. Reactive: a component or computed reading it updates on a change. */
 export function isFeatureOn(id: FeatureId): boolean {
@@ -54,7 +64,8 @@ export function setFeature(id: FeatureId, on: boolean) {
   const next = FEATURES.filter((f) => (f === id ? on : enabled.value.includes(f)));
   enabled.value = next;
   writeSaved(next);
-  void remote?.save([...next]).catch(() => undefined);
+  changedEarly?.add(id);
+  saveToDaemon();
 }
 
 /** Read the daemon's list into the local copy. Never throws: on failure the local copy holds. */
@@ -64,9 +75,14 @@ export async function connectFeatures(store: FeatureStore): Promise<void> {
   try {
     saved = await store.load();
   } catch {
+    changedEarly = null;
     return;
   }
-  const next = parse(saved);
+  const early = changedEarly ?? new Set<FeatureId>();
+  changedEarly = null;
+  const fromDaemon = parse(saved);
+  const next = FEATURES.filter((id) => (early.has(id) ? enabled.value.includes(id) : fromDaemon.includes(id)));
   enabled.value = next;
   writeSaved(next);
+  if (early.size > 0) saveToDaemon();
 }

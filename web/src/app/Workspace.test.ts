@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h } from "vue";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createMemoryHistory, createRouter } from "vue-router";
@@ -75,6 +75,11 @@ async function setup(start: string) {
 }
 
 describe("Workspace", () => {
+  afterEach(() => {
+    setFeature("plugins", false);
+    localStorage.clear();
+  });
+
   it("leaves the Plugins page for the first tab, in the viewer's order, when Plugins is turned off", async () => {
     localStorage.setItem("orso.rail.order", JSON.stringify(["content", "preview"]));
     setFeature("plugins", true);
@@ -83,7 +88,6 @@ describe("Workspace", () => {
     setFeature("plugins", false);
     await flushPromises();
     expect(router.currentRoute.value.path).toBe("/p/site/content");
-    localStorage.clear();
   });
 
   it("keeps the code, changes and history pages loaded when switching away and back", async () => {

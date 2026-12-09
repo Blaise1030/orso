@@ -273,16 +273,18 @@ describe("AppSettingsPage", () => {
     const section = w.get("[data-testid='app-settings-section-experimental']");
     expect(section.text()).toContain("Plugins");
     const toggle = w.get("[data-testid='experimental-plugins']");
-    expect(toggle.attributes("aria-checked") ?? toggle.attributes("data-state")).toMatch(/false|unchecked/);
+    expect(toggle.attributes("aria-checked")).toBe("false");
     expect(isFeatureOn("plugins")).toBe(false);
 
     await toggle.trigger("click");
     await flushPromises();
+    expect(toggle.attributes("aria-checked")).toBe("true");
     expect(isFeatureOn("plugins")).toBe(true);
     expect(JSON.parse(localStorage.getItem(FEATURES_KEY)!)).toEqual(["plugins"]);
 
     await toggle.trigger("click");
     await flushPromises();
+    expect(toggle.attributes("aria-checked")).toBe("false");
     expect(isFeatureOn("plugins")).toBe(false);
   });
 

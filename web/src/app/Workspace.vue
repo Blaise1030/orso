@@ -21,8 +21,8 @@ const route = useRoute();
 const router = useRouter();
 const tab = computed(() => projectTabFromRoute(route.name));
 const changes = useChangesStore();
-// A tab can be hidden while it is open (Plugins turned off in another window, or the daemon's
-// saved choice arriving at start-up): leave it for the first tab rather than show a hidden page.
+// A tab can be hidden while it is open (Plugins turned off in Settings, or the daemon's saved
+// choice arriving at start-up): leave it for the first tab rather than show a hidden page.
 watch(
   () => tab.value === "plugins" && isTabHidden("plugins"),
   (hidden) => {

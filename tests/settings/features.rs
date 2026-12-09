@@ -157,3 +157,14 @@ async fn needs_the_daemon_token() {
         .unwrap();
     assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
 }
+
+#[tokio::test]
+async fn an_unreadable_file_reads_as_nothing_turned_on() {
+    let (_guard, file) = empty_prefs().await;
+    std::fs::write(&file, "{not json").unwrap();
+
+    let (status, body) = call(Method::GET, None).await;
+
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body, json!({ "enabled": [] }));
+}

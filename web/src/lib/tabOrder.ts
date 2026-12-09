@@ -24,7 +24,7 @@ export const DEFAULT_TAB_ORDER: readonly ProjectTab[] = [
 export const HIDDEN_TABS: ReadonlySet<ProjectTab> = new Set<ProjectTab>(["review", "history"]);
 
 /**
- * Whether a tab is left out of the rail, the palette and the first tab a project opens on: the
+ * Whether a tab is left out of the rail, its keys and the first tab a project opens on: the
  * always-hidden ones above, and Plugins until its experimental feature is turned on. Reactive.
  */
 export function isTabHidden(tab: ProjectTab): boolean {
