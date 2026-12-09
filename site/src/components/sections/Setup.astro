@@ -1,46 +1,63 @@
 ---
 import AppShot from "../vue/AppShot.vue";
+import BearMark from "../BearMark.astro";
+import DownloadButton from "../vue/DownloadButton.vue";
+import SetupSteps from "../vue/SetupSteps.vue";
 import { getI18n } from "../../i18n";
 import { loadHelp } from "../../lib/help";
 import { landingShot } from "../../lib/landingShots";
 
-const { t, path, locale } = getI18n(Astro.url);
+const { t, group, path, locale } = getI18n(Astro.url);
 
 // Link the compatibility article only when it exists; otherwise the Help home.
 const { docs } = await loadHelp(locale);
 const requirementsHref = docs.some((doc) => doc.id === "is-my-site-compatible") ? "/help/is-my-site-compatible/" : "/help/";
 
-// The requirements line ("macOS 11 or later · Astro 7 · a GitHub repo") becomes one chip per item.
-const requirements = t("home.setup.requirements").split(" · ");
+const steps = ["download", "open", "skill"].map((key) => ({
+  key,
+  title: t(`home.setup.steps.${key}.title`),
+  body: t(`home.setup.steps.${key}.body`),
+}));
 const projects = await landingShot("setup-projects");
 ---
 
 <!--
-  After resurf.so: one large sand panel with the title, a short paragraph and the requirements as
-  chips, centred, then the Projects screen in a laptop frame that the panel's bottom edge cuts off.
+  After resurf.so: one large sand panel, centred — the title, then the three steps as pill tabs with
+  the chosen step's line under them, the requirements, and a laptop whose screen shows the chosen
+  step (cut off by the panel's bottom edge). Step 2 is the real Projects screen; steps 1 and 3 are
+  small panels built from real copy and the commands in the "Set up with the agent skill" article.
 -->
 <section id="setup" aria-labelledby="setup-title">
   <div class="frame-cell px-6 pt-16 md:px-10 md:pt-20">
     <div class="overflow-hidden rounded-xl bg-sand px-6 pt-16 text-center md:px-16 md:pt-24">
-      <h2 id="setup-title" class="mx-auto max-w-3xl text-title tracking-display text-ink">{t("home.setup.title")}</h2>
-      <p class="mx-auto mt-6 max-w-measure text-body text-muted">{t("home.setup.body")}</p>
+      <h2 id="setup-title" class="mx-auto mb-8 max-w-3xl text-title tracking-display text-ink">{t("home.setup.title")}</h2>
 
-      <ul class="m-0 mt-8 flex list-none flex-wrap justify-center gap-3 p-0">
-        {requirements.map((item) => (
-          <li class="rounded-full bg-mist px-4 py-1.5 text-small text-ink">{item}</li>
-        ))}
-      </ul>
-      <p class="m-0 mt-4 text-small">
-        <a class="link text-muted" href={path(requirementsHref)}>{t("home.setup.requirementsLink")}</a>
-      </p>
+      <SetupSteps client:visible steps={steps} label={t("home.setup.tabsLabel")} aspect={`${projects.width} / ${projects.height}`}>
+        <p slot="after-body" class="m-0 text-small text-muted">
+          {t("home.setup.requirements")}
+          {" · "}
+          <a class="link text-muted" href={path(requirementsHref)}>{t("home.setup.requirementsLink")}</a>
+        </p>
 
-      <!-- Laptop: a night bezel with a small notch around the capture; the wrapper shows its top part only. -->
-      <figure class="m-0 mx-auto mt-16 aspect-16/7 w-full max-w-4xl overflow-hidden md:mt-20">
-        <div class="relative rounded-t-xl bg-night px-3 pt-6 shadow-raised md:px-4 md:pt-8">
-          <div class="absolute top-0 left-1/2 h-4 w-24 -translate-x-1/2 rounded-b-lg bg-night-raised" aria-hidden="true"></div>
-          <AppShot shot={projects} alt={t("home.setup.shotAlt")} sizes="(min-width: 64rem) 56rem, 100vw" />
+        <div slot="screen-download" class="flex size-full flex-col items-center gap-5 bg-surface px-8 pt-16 md:pt-24">
+          <BearMark class="h-12 w-auto text-ink" />
+          <DownloadButton client:visible labels={group("download")} />
+          <p class="m-0 text-small text-muted">{t("home.setup.downloadShot")}</p>
         </div>
-      </figure>
+        <div slot="screen-open" class="size-full">
+          <AppShot shot={projects} alt={t("home.setup.shotAlt")} sizes="(min-width: 64rem) 56rem, 100vw" class="size-full rounded-none border-0" />
+        </div>
+        <div slot="screen-skill" class="flex size-full flex-col gap-6 bg-night-raised px-8 pt-12 text-left font-mono text-small text-on-night md:px-12 md:pt-16">
+          <div>
+            <p class="m-0 text-label text-on-night/60">{t("home.setup.skillShot.repo")}</p>
+            <p class="m-0 mt-2 break-all"><span class="text-on-night/60" aria-hidden="true">$ </span>npx skills add Blaise1030/orso --skill setup-orso</p>
+          </div>
+          <div>
+            <p class="m-0 text-label text-on-night/60">{t("home.setup.skillShot.ask")}</p>
+            <p class="m-0 mt-2"><span class="text-on-night/60" aria-hidden="true">&gt; </span>{t("home.setup.skillShot.prompt")}</p>
+          </div>
+        </div>
+      </SetupSteps>
     </div>
   </div>
 </section>

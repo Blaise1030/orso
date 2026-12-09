@@ -1,0 +1,62 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import UTabs from "@nuxt/ui/components/Tabs.vue";
+
+/**
+ * Setup steps as pill tabs, centred: choosing a step shows its one-line description under the tabs
+ * and cross-fades the laptop screen below to that step's picture. Pictures come in as named slots,
+ * one per step key (`screen-<key>`), so the page can pass a real capture or a small panel. The laptop
+ * is a `bg-night` bezel with a notch; its wrapper shows only the top, so the panel's edge cuts it off.
+ */
+export type SetupStep = { key: string; title: string; body: string };
+
+const props = defineProps<{ steps: SetupStep[]; label: string; aspect: string }>();
+
+const active = ref("0");
+const index = computed(() => Number(active.value));
+const items = computed(() =>
+  props.steps.map((step, i) => ({ label: `${i + 1}  ${step.title.replace(/\.$/, "")}`, value: String(i) })),
+);
+</script>
+
+<template>
+  <div>
+    <UTabs
+      v-model="active"
+      :items="items"
+      :content="false"
+      variant="pill"
+      color="neutral"
+      :aria-label="props.label"
+      class="mx-auto w-fit max-w-full"
+      :ui="{
+        list: 'flex-wrap justify-center gap-1 rounded-full bg-mist p-1',
+        indicator: 'rounded-full bg-surface shadow-soft',
+        trigger: 'rounded-full px-4 py-1.5 text-small text-muted whitespace-pre hover:text-ink data-[state=active]:text-ink',
+      }"
+    />
+
+    <p class="mx-auto mt-6 min-h-20 max-w-measure text-body text-muted" aria-live="polite">
+      {{ props.steps[index]?.body }}
+    </p>
+    <slot name="after-body" />
+    <div class="mx-auto mt-12 aspect-16/7 w-full max-w-4xl overflow-hidden md:mt-16">
+      <div class="relative rounded-t-xl bg-night px-3 pt-6 shadow-raised md:px-4 md:pt-8">
+        <div class="absolute top-0 left-1/2 h-4 w-24 -translate-x-1/2 rounded-b-lg bg-night-raised" aria-hidden="true"></div>
+        <div class="grid overflow-hidden rounded-md">
+          <div
+            v-for="(step, i) in props.steps"
+            :key="step.key"
+            class="col-start-1 row-start-1 transition-opacity duration-slow ease-gentle"
+            :class="i === index ? 'opacity-100' : 'pointer-events-none opacity-0'"
+            :style="{ aspectRatio: props.aspect }"
+            :aria-hidden="i !== index"
+            :inert="i !== index"
+          >
+            <slot :name="`screen-${step.key}`" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>

@@ -228,7 +228,13 @@
       "requirementsLink": "Is my site compatible?",
       "shotAlt": "Orso's Projects screen, with the acme/site repository ready to open.",
       "shotCaption": "Open any repo you can push to, or start from the Astro template.",
-      "body": "Download the Mac app, open your repo, and run the setup skill. It adds the integration and DESIGN.md on a branch you review. Starting from scratch? Use the built-in Astro template."
+      "tabsLabel": "Setup steps",
+      "downloadShot": "Apple Silicon and Intel builds",
+      "skillShot": {
+        "repo": "In your site's repo",
+        "ask": "Then ask your coding agent",
+        "prompt": "Set up this site for orso."
+      }
     },
     "faq": {
       "title": "Questions, answered.",
