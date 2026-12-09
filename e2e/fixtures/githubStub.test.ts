@@ -324,4 +324,24 @@ describe("githubStub", () => {
       await stub.close();
     }
   });
+  it("serves a seeded PR's head branch and repo, and finds it by head", async () => {
+    const stub = await startGithubStub();
+    const auth = { Authorization: `Bearer ${STUB_TOKEN}` };
+    const get = async (p: string) => (await fetch(`${stub.baseUrl}${p}`, { headers: auth })).json();
+    try {
+      stub.addReviewPr({ number: 5, title: "Typo", author: "bob", headSha: "b".repeat(40), head: "content/typo" });
+      stub.addReviewPr({ number: 6, title: "Fork", author: "eve", headSha: "c".repeat(40), head: "content/f", headRepo: "eve/site" });
+      stub.addReviewPr({ number: 7, title: "Gone", author: "eve", headSha: "d".repeat(40), headRepo: null });
+      const all = (await get("/repos/acme/site/pulls?state=open")) as { head: unknown }[];
+      expect(all.map((p) => p.head)).toEqual([
+        { ref: "content/typo", sha: "b".repeat(40), repo: { full_name: "acme/site" } },
+        { ref: "content/f", sha: "c".repeat(40), repo: { full_name: "eve/site" } },
+        { ref: "review-7", sha: "d".repeat(40), repo: null },
+      ]);
+      expect(await get("/repos/acme/site/pulls?head=acme:content/typo&state=all")).toMatchObject([{ number: 5 }]);
+      expect(await get("/repos/acme/site/pulls?head=acme:content/typo&state=closed")).toEqual([]);
+    } finally {
+      await stub.close();
+    }
+  });
 });

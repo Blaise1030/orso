@@ -60,6 +60,10 @@ export type ReviewPrSeed = {
   /** Comments already on its conversation. */
   comments?: { author: string; body: string }[];
   draft?: boolean;
+  /** Head branch (default `review-<number>`). */
+  head?: string;
+  /** Repository the head branch lives in (default `acme/site`); another repo is a fork, null a deleted fork. */
+  headRepo?: string | null;
 };
 
 /** Body of a `POST /repos/{o}/{r}/pulls/{n}/reviews` the daemon sent. */
@@ -118,6 +122,8 @@ type StoredPr = {
   number: number;
   title: string;
   head: string;
+  /** `owner/name` the PR was opened in (its head lives there too). */
+  repo: string;
   html_url: string;
   draft: boolean;
 };
@@ -161,7 +167,11 @@ export function startGithubStub(
     updated_at: "2026-11-01T00:00:00Z",
     user: { login: p.author },
     labels: (p.labels ?? ["orso"]).map((name) => ({ name, color: "0e8a16" })),
-    head: { ref: `review-${p.number}`, sha: p.headSha },
+    head: {
+      ref: p.head ?? `review-${p.number}`,
+      sha: p.headSha,
+      repo: p.headRepo === null ? null : { full_name: p.headRepo ?? "acme/site" },
+    },
   });
   let nextPr = 1;
   const status: Required<Omit<PrStatusPatch, "draft">> & { draft: boolean | null } = {
@@ -182,7 +192,11 @@ export function startGithubStub(
       draft: status.draft ?? p.draft,
       state: status.state,
       merged_at: status.merged ? "2026-10-04T00:00:00Z" : null,
-      head: { ref: headRef, sha: opts.headSha?.(headRef) ?? STUB_HEAD_SHA },
+      head: {
+        ref: headRef,
+        sha: opts.headSha?.(headRef) ?? STUB_HEAD_SHA,
+        repo: { full_name: p.repo },
+      },
     };
   };
   const sendJson = (res: http.ServerResponse, code: number, body: unknown) => {
@@ -412,7 +426,13 @@ export function startGithubStub(
         );
         // The review inbox lists every open PR (paged); only page 1 has any.
         const page = Number(url.searchParams.get("page") ?? "1");
-        const extra = !head && want !== "closed" && page === 1 ? reviewPrs.map(reviewPrJson) : [];
+        // A seeded PR is found by its head too (`acme:<ref>`), as an open PR.
+        const seeded = head
+          ? reviewPrs.filter((p) => want !== "closed" && `acme:${p.head ?? `review-${p.number}`}` === head)
+          : want !== "closed"
+            ? reviewPrs
+            : [];
+        const extra = page === 1 ? seeded.map(reviewPrJson) : [];
         sendJson(res, 200, page > 1 ? [] : [...matching.map(pullJson), ...extra]);
         return;
       }
@@ -439,6 +459,7 @@ export function startGithubStub(
             number,
             title: typeof body.title === "string" ? body.title : "",
             head: `${owner}:${headRef}`,
+            repo: `${owner}/${repo}`,
             html_url: `https://github.com/${owner}/${repo}/pull/${number}`,
             draft: body.draft === true,
           };
