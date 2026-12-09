@@ -171,7 +171,7 @@ Buttons use `--radius-md` (0.5rem) and are compact, never pills. Product panels,
 | `--spacing-handle` | 0.5rem | Side of the square handles on frame rules |
 | `--spacing-grid` | 2.5rem | Cell size of the `bg-grid` hairline grid behind the footer band |
 
-There is one orchestrated page-load moment: the hero headline arrives word by word with a short blur, followed by the lead, actions and product panel. Nothing fades in on scroll. Motion after load answers an action (a tab click, an FAQ opening, a page change), or follows the reader's scroll position in the task story's pinned shot; that is a scroll-linked swap, not a reveal. Under `prefers-reduced-motion: reduce` every animation, transition, view transition and smooth scroll is switched off.
+There is one orchestrated page-load moment: the hero headline arrives word by word with a short blur, followed by the lead, actions and product panel. Nothing fades in on scroll. Motion after load answers an action (a tab click, an FAQ opening, a page change). Scrolling is the browser's own: no smoothed or eased wheel scrolling and no `scroll-behavior: smooth`, so anchor links jump straight to their section. Under `prefers-reduced-motion: reduce` every animation, transition and view transition is switched off.
 
 ## Components
 
