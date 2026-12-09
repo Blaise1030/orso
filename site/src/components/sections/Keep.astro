@@ -23,6 +23,9 @@ const piece = "rounded-lg border border-line bg-surface shadow-soft";
 // Hover motion for those pieces: each answers the pointer in the card's own terms (select a file,
 // deploy to a host, step back to a commit). Transitions only, so reduced motion switches them off.
 const ease = "transition duration-gentle ease-settle";
+// Agent tiles: a fanned hand of overlapping squares; the hovered one straightens and comes to the front.
+// Each side tile pads the edge its neighbour covers, so its logo and name stay in view.
+const fan = ["z-0 -rotate-6 translate-y-1 pe-6", "z-10 -translate-y-1", "z-0 rotate-6 translate-y-1 ps-6"];
 const row = `m-0 flex items-center gap-2 rounded-md px-2 py-1.5 ${ease}`;
 ---
 
@@ -93,14 +96,14 @@ const row = `m-0 flex items-center gap-2 rounded-md px-2 py-1.5 ${ease}`;
           )}
 
           {key === "agent" && (
-            <div class="group/agents flex w-full max-w-72 gap-2">
-              {agents.map((agent) => (
-                <span class:list={[piece, ease, "agent flex aspect-square min-w-0 flex-1 flex-col items-center justify-center gap-2 p-1.5 text-label text-ink hover:-translate-y-1 hover:border-line-strong hover:shadow-raised group-has-[.agent:hover]/agents:not-hover:opacity-50"]}>
+            <div class="flex items-center ps-6">
+              {agents.map((agent, i) => (
+                <span class:list={[piece, ease, "relative -ms-6 flex aspect-square size-20 shrink-0 flex-col items-center justify-center gap-1.5 p-1.5 text-label text-ink hover:z-20 hover:-translate-y-2 hover:rotate-0 hover:scale-105 hover:border-line-strong hover:shadow-raised", fan[i]]}>
                   <picture>
                     <source srcset={`/logos/${agent.file}-on-dark.svg`} media="(prefers-color-scheme: dark)" />
                     <img src={`/logos/${agent.file}.svg`} alt="" width="28" height="28" class="size-7 object-contain" loading="lazy" decoding="async" />
                   </picture>
-                  <span class="text-center leading-tight">{agent.name}</span>
+                  <span class="max-w-12 text-center leading-tight">{agent.name}</span>
                 </span>
               ))}
             </div>
