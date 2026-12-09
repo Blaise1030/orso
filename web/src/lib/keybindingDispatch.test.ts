@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h } from "vue";
 import { mount } from "@vue/test-utils";
-import { useActionHandler } from "./keybindingDispatch";
+import { setDispatchSuspended, useActionHandler } from "./keybindingDispatch";
 import { clearBinding, resetOverrides, setBinding, type ActionId } from "./keybindings";
 
 function mountHandler(id: ActionId, run: () => void) {
@@ -35,6 +35,7 @@ beforeEach(() => {
   vi.stubGlobal("navigator", { platform: "MacIntel", userAgent: "" });
 });
 afterEach(() => {
+  setDispatchSuspended(false);
   mounted.forEach((w) => w.unmount());
   mounted = [];
   vi.unstubAllGlobals();
@@ -170,5 +171,22 @@ describe("keybinding dispatch", () => {
     press({ key: ",", code: "Comma", metaKey: true });
     expect(settings).toHaveBeenCalledTimes(1);
     expect(projects).not.toHaveBeenCalled();
+  });
+
+  it("runs no action while suspended, even the one on that key, and leaves the key alone (F4.9)", () => {
+    const palette = vi.fn();
+    const newTask = vi.fn();
+    mountTracked("palette", palette);
+    mountTracked("newTask", newTask);
+    setDispatchSuspended(true);
+    const k = press(cmdK);
+    const n = press({ key: "n", code: "KeyN", metaKey: true });
+    expect(palette).not.toHaveBeenCalled();
+    expect(newTask).not.toHaveBeenCalled();
+    expect(k.defaultPrevented).toBe(false);
+    expect(n.defaultPrevented).toBe(false);
+    setDispatchSuspended(false);
+    press(cmdK);
+    expect(palette).toHaveBeenCalledTimes(1);
   });
 });

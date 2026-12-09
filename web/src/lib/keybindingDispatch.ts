@@ -10,12 +10,23 @@ import { ACTIONS, bindingFor, matchesEvent, type ActionId } from "./keybindings"
 
 const handlers = new Map<ActionId, Array<() => void>>();
 let listening = false;
+let suspended = false;
+
+/**
+ * Stops every action from running while a key is being recorded in Settings, so the key being
+ * chosen (even the one being rebound) is only read, never run. The key is left uncancelled; the
+ * recorder cancels it itself.
+ */
+export function setDispatchSuspended(on: boolean): void {
+  suspended = on;
+}
 
 function handlerOf(id: ActionId): (() => void) | undefined {
   return handlers.get(id)?.at(-1);
 }
 
 function onKeydown(e: KeyboardEvent): void {
+  if (suspended) return;
   // An input method is composing text: the key belongs to it. 229 is the legacy keyCode for that.
   if (e.isComposing || e.keyCode === 229) return;
   const mac = isMacPlatform();
