@@ -16,3 +16,5 @@ integrations on the Orso marketing site. Marks remain trademarks of their owners
 | `nuxt.svg`, `nuxt-on-dark.svg` | [Simple Icons](https://simpleicons.org/icons/nuxtdotjs/) (`nuxtdotjs`, black / white fills) |
 | `remix.svg`, `remix-on-dark.svg` | [Simple Icons](https://simpleicons.org/icons/remix/) (`remix`, black / white fills) |
 | `svelte.svg`, `svelte-on-dark.svg` | [Simple Icons](https://simpleicons.org/icons/svelte/) (`svelte`, black / white fills) |
+
+`*-mark.svg` / `*-mark-on-dark.svg` (Astro, GitHub, Claude, Cursor, OpenCode) are the same files with the `viewBox` cropped to the symbol alone, for the small tiles in the landing page's stack marquee. The artwork is unchanged.

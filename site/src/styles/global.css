@@ -278,6 +278,39 @@
 }
 
 /*
+ * Logo marquee: `marquee` fades the rows out at both edges; each `marquee-track` holds two copies
+ * of a row and slides left by one copy, so the loop is seamless (`marquee-reverse` slides right).
+ * A row pauses while hovered. Under reduced motion the track stands still and wraps.
+ */
+@utility marquee {
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, black 12%, black 88%, transparent);
+}
+@utility marquee-row {
+  &:hover > * {
+    animation-play-state: paused;
+  }
+}
+@utility marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee 48s linear infinite;
+  @media (prefers-reduced-motion: reduce) {
+    width: auto;
+    flex-wrap: wrap;
+    justify-content: center;
+    animation: none;
+  }
+}
+@utility marquee-reverse {
+  animation-direction: reverse;
+}
+@keyframes marquee {
+  from { translate: 0 0; }
+  to { translate: -50% 0; }
+}
+
+/*
  * Hero tour thumbnails: a small rounded capture that lifts slightly on hover; the current one gets an
  * accent ring. `tour-progress` is the hairline that fills along the current thumbnail's foot; the
  * tour moves on when it ends (it is not drawn under reduced motion, so nothing advances there).

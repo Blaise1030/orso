@@ -4,100 +4,75 @@ import { getI18n } from "../../i18n";
 
 const { t } = getI18n(Astro.url);
 
-/** Stack marks are full lockups; Codex is icon-only (OpenAI monoblossom) so it gets a caption. */
-const stack = [
-  { name: "Astro", file: "astro", heightClass: "h-10" },
-  { name: "Markdown", file: "markdown", heightClass: "h-8" },
-  { name: "GitHub", file: "github", heightClass: "h-8" },
+/**
+ * Two marquee rows of soft tiles after resurf.so: the site stack on top, the agents below, drifting
+ * in opposite directions with the edges faded out. Each tile is a brand symbol (grey until hovered)
+ * and its name. A row pauses while hovered; under reduced motion the rows stand still and wrap.
+ * `file` names a symbol in public/logos/ (`*-mark.svg` are the lockups cropped to the symbol).
+ */
+type Tile = { name: string; file: string; soon?: boolean };
+const stack: Tile[] = [
+  { name: "Astro", file: "astro-mark" },
+  { name: "Markdown", file: "markdown" },
+  { name: "GitHub", file: "github-mark" },
+  { name: "Next.js", file: "nextjs", soon: true },
+  { name: "Nuxt", file: "nuxt", soon: true },
+  { name: "Remix", file: "remix", soon: true },
+  { name: "Svelte", file: "svelte", soon: true },
 ];
-const agents = [
-  { name: "Claude", file: "claude" },
-  { name: "Cursor", file: "cursor" },
-  { name: "Codex", file: "codex", caption: "Codex" },
-  { name: "OpenCode", file: "opencode" },
+const agents: Tile[] = [
+  { name: "Claude Code", file: "claude-mark" },
+  { name: "Cursor", file: "cursor-mark" },
+  { name: "Codex", file: "codex" },
+  { name: "OpenCode", file: "opencode-mark" },
 ];
-/** Other meta-frameworks — shown stacked with a Coming soon badge (Astro is supported today). */
-const comingSoon = [
-  { name: "Next.js", file: "nextjs" },
-  { name: "Nuxt", file: "nuxt" },
-  { name: "Remix", file: "remix" },
-  { name: "Svelte", file: "svelte" },
+// Each row repeats its tiles until one copy is wider than the column, then the track holds two
+// copies so the loop is seamless (the second copy is hidden from assistive tech).
+const rows = [
+  { label: t("home.logos.stack"), tiles: stack, reverse: false },
+  { label: t("home.logos.agents"), tiles: [...agents, ...agents], reverse: true },
 ];
 ---
 
-<section class="frame-cell px-6 py-16 md:px-10 md:py-20" id="logos" aria-labelledby="logos-title">
-  <div class="mx-auto flex max-w-measure flex-col items-center text-center">
+<section class="frame-cell py-16 md:py-20" id="logos" aria-labelledby="logos-title">
+  <div class="mx-auto flex max-w-measure flex-col items-center px-6 text-center">
     <h2 id="logos-title" class="text-heading tracking-normal text-ink">
       {t("home.logos.title")}
     </h2>
     <p class="mt-3 text-small leading-6 text-muted">{t("home.logos.body")}</p>
   </div>
 
-  <div class="mx-auto mt-12 max-w-4xl space-y-8">
-      <ul class="grid list-none grid-cols-2 justify-items-center gap-x-8 gap-y-6 p-0 sm:grid-cols-4">
-        {stack.map((logo) => (
-          <li class="flex h-10 min-w-0 items-center justify-center">
-            <picture class="min-w-0">
-              <source srcset={`/logos/${logo.file}-on-dark.svg`} media="(prefers-color-scheme: dark)" />
-              <img
-                src={`/logos/${logo.file}.svg`}
-                alt={logo.name}
-                width="160"
-                height="40"
-                class:list={[logo.heightClass, "w-auto max-w-full object-contain object-center"]}
-                loading="lazy"
-                decoding="async"
-              />
-            </picture>
-          </li>
-        ))}
-        <li class="flex min-w-0 flex-wrap items-center justify-center gap-3">
-          <div class="flex items-center -space-x-2" aria-hidden="true">
-            {comingSoon.map((logo) => (
-              <span class="relative flex size-9 items-center justify-center rounded-md border border-line bg-surface-raised shadow-soft">
-                <picture>
-                  <source srcset={`/logos/${logo.file}-on-dark.svg`} media="(prefers-color-scheme: dark)" />
-                  <img
-                    src={`/logos/${logo.file}.svg`}
-                    alt=""
-                    width="24"
-                    height="24"
-                    class="size-5 object-contain"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                </picture>
-              </span>
-            ))}
-          </div>
-          <span class="sr-only">{comingSoon.map((logo) => logo.name).join(", ")}</span>
-          <UBadge color="neutral" variant="outline" size="sm" class="rounded-full" label={t("home.logos.comingSoon")} />
-        </li>
-      </ul>
-
-      <ul class="grid list-none grid-cols-2 justify-items-center gap-x-8 gap-y-6 p-0 sm:grid-cols-4">
-        {agents.map((logo) => (
-          <li class="flex h-10 min-w-0 items-center justify-center gap-2.5">
-            <picture class="min-w-0">
-              <source srcset={`/logos/${logo.file}-on-dark.svg`} media="(prefers-color-scheme: dark)" />
-              <img
-                src={`/logos/${logo.file}.svg`}
-                alt={logo.caption ? "" : logo.name}
-                width="160"
-                height="40"
-                class:list={[
-                  "h-8 w-auto object-contain object-center",
-                  logo.caption ? "max-h-8 max-w-8" : "max-w-full",
-                ]}
-                loading="lazy"
-                decoding="async"
-              />
-            </picture>
-            {logo.caption && (
-              <span class="truncate text-body font-medium text-ink">{logo.caption}</span>
-            )}
-          </li>
-        ))}
-      </ul>
+  <div class="marquee mt-12 space-y-4">
+    {rows.map((row) => (
+      <div class="marquee-row">
+        <h3 class="sr-only">{row.label}</h3>
+        <div class:list={["marquee-track", row.reverse && "marquee-reverse"]}>
+          {[0, 1].map((copy) => (
+            <ul class:list={["m-0 flex list-none gap-4 p-0 pr-4", copy === 1 && "motion-reduce:hidden"]} aria-hidden={copy === 1 ? "true" : undefined}>
+              {row.tiles.map((tile) => (
+                <li class="group/tile flex h-32 w-52 shrink-0 flex-col justify-between rounded-xl bg-sand p-5">
+                  <div class="flex items-start justify-between gap-2">
+                    <picture>
+                      <source srcset={`/logos/${tile.file}-on-dark.svg`} media="(prefers-color-scheme: dark)" />
+                      <img
+                        src={`/logos/${tile.file}.svg`}
+                        alt=""
+                        width="28"
+                        height="28"
+                        class="size-7 object-contain opacity-60 grayscale transition duration-gentle ease-gentle group-hover/tile:opacity-100 group-hover/tile:grayscale-0"
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    </picture>
+                    {tile.soon && <UBadge color="neutral" variant="outline" size="sm" class="rounded-full" label={t("home.logos.comingSoon")} />}
+                  </div>
+                  <span class="text-body font-medium text-ink">{tile.name}</span>
+                </li>
+              ))}
+            </ul>
+          ))}
+        </div>
+      </div>
+    ))}
   </div>
 </section>
