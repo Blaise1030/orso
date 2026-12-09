@@ -6,7 +6,11 @@ import { getI18n } from "../../i18n";
 const { t } = getI18n(Astro.url);
 
 const items = ["repo", "deploy", "rules", "agent", "host", "undo"] as const;
-const hosts = ["Cloudflare", "Netlify", "Vercel"];
+const hosts = [
+  { name: "Cloudflare", file: "cloudflare" },
+  { name: "Netlify", file: "netlify" },
+  { name: "Vercel", file: "vercel" },
+];
 const agents = [
   { name: "Claude Code", file: "claude-mark" },
   { name: "Cursor", file: "cursor-mark" },
@@ -64,9 +68,12 @@ const row = `m-0 flex items-center gap-2 rounded-md px-2 py-1.5 ${ease}`;
               {hosts.map((host) => (
                 <span class:list={[piece, ease, "group/host flex items-center gap-2 rounded-full px-3 py-1.5 text-small text-ink hover:-translate-y-0.5 hover:border-line-strong"]}>
                   <span class="relative size-4">
-                    <UIcon name="i-hugeicons-cloud" class:list={[ease, "absolute inset-0 size-4 text-muted group-hover/host:scale-50 group-hover/host:opacity-0"]} />
+                    <picture class:list={[ease, "absolute inset-0 group-hover/host:scale-50 group-hover/host:opacity-0"]}>
+                      <source srcset={`/logos/${host.file}-on-dark.svg`} media="(prefers-color-scheme: dark)" />
+                      <img src={`/logos/${host.file}.svg`} alt="" width="16" height="16" class="size-4 object-contain" loading="lazy" decoding="async" />
+                    </picture>
                     <UIcon name="i-hugeicons-cloud-saving-done-01" class:list={[ease, "absolute inset-0 size-4 scale-50 text-status-live opacity-0 group-hover/host:scale-100 group-hover/host:opacity-100"]} />
-                  </span>{host}
+                  </span>{host.name}
                 </span>
               ))}
               <span class:list={[ease, "flex items-center gap-2 rounded-full border border-dashed border-line-strong px-3 py-1.5 text-small text-muted hover:border-solid hover:bg-surface hover:text-ink"]}>
