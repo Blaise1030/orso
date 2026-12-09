@@ -17,6 +17,7 @@ vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 vi.mock("@/lib/toast", () => ({ toast: { error: h.toastError } }));
 
 import ProjectPage from "./ProjectPage.vue";
+import { setFeature } from "@/lib/features";
 
 const project = (id: string): Project => ({
   id,
@@ -88,6 +89,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  setFeature("plugins", false);
   pages.splice(0).forEach((w) => w.unmount());
   vi.unstubAllGlobals();
   // The layout is shared across tests: the floating ones must not leave it floating.
@@ -315,6 +317,8 @@ describe("project shortcuts", () => {
   it.each(["sidebar", "floating"] as const)("does nothing on Mod+J where the chat is not available (%s layout)", async (layout) => {
     useChatPanelLayout().set(layout);
     // A tab with no chat (Plugins), the Reviews view, and a project that still needs setup.
+    // Plugins is an experimental tab: turned on here so its own page is what's tested.
+    setFeature("plugins", true);
     for (const path of ["/p/a/plugins", "/p/a/review"]) {
       const w = await mountAt(path);
       // The layout took effect: the floating button is there only when the chat floats.
