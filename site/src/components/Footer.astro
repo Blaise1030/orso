@@ -1,6 +1,6 @@
 ---
 // Site footer: the closing CTA, then the brand and tagline beside three link columns, then a bottom
-// bar with the copyright and legal links, then a huge "Orso" wordmark cut off by the page's
+// line with the copyright, then a huge "Orso" wordmark cut off by the page's
 // bottom edge — all on the page background. Links fade to ink and draw an
 // underline on hover; external links carry an arrow that nudges out. Group and link data live in `src/site.ts`.
 import BearMark from "./BearMark.astro";
@@ -21,13 +21,13 @@ const groups = [
   { title: "Product", links: site.nav.filter((link) => link.href.startsWith("#")).map(navLink) },
   { title: "Resources", links: site.nav.filter((link) => !link.href.startsWith("#")).map(navLink) },
   { title: "More", links: [site.footer.source, ...site.socials.filter((social) => social.href !== site.footer.source.href)].map(footerLink) },
+  { title: "Legal", links: [...site.footer.links, site.footer.license].map(footerLink) },
 ]
   .map((group) => ({
-    label: t(`footer.groups.${group.title as "Product" | "Resources" | "More"}`),
+    label: t(`footer.groups.${group.title as "Product" | "Resources" | "More" | "Legal"}`),
     links: [...group.links, ...(site.footer.extra[group.title] ?? []).map(footerLink)],
   }))
   .filter((group) => group.links.length > 0);
-const legal = [...site.footer.links, site.footer.license, ...(site.footer.extra.Legal ?? [])].map(footerLink);
 const year = new Date().getFullYear();
 // The large wordmark at the foot shows the last word of the name.
 const watermark = site.name.split(" ").at(-1);
@@ -71,7 +71,7 @@ const watermark = site.name.split(" ").at(-1);
           <p class="mt-4 max-w-xs text-small text-muted">{t("site.tagline")}</p>
         </div>
 
-        <nav class="grid max-w-3xl grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3" aria-label={t("footer.label")}>
+        <nav class="grid max-w-4xl grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4" aria-label={t("footer.label")}>
           {groups.map((group) => (
             <div>
               <p class="text-label text-muted">{group.label}</p>
@@ -97,17 +97,8 @@ const watermark = site.name.split(" ").at(-1);
         </nav>
       </div>
 
-      <div class="mt-16 flex flex-col gap-4 py-8 text-small text-muted sm:flex-row sm:items-center sm:justify-between">
+      <div class="mt-16 py-8 text-small text-muted">
         <p class="m-0">{t("footer.copyright", { year: String(year), name: site.name })}</p>
-        <ul class="m-0 flex list-none flex-wrap gap-x-6 gap-y-2 p-0" aria-label={t("footer.groups.Legal")}>
-          {legal.map((link) => (
-            <li>
-              <a class="quiet-link" href={path(link.href)} rel={external(link.href) ? "noopener noreferrer" : undefined}>
-                <span class="quiet-link-label">{link.label}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
       </div>
     </div>
 
