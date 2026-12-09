@@ -278,6 +278,51 @@
 }
 
 /*
+ * Hero tour thumbnails: a small rounded capture that lifts slightly on hover; the current one gets an
+ * accent ring. `tour-progress` is the hairline that fills along the current thumbnail's foot; the
+ * tour moves on when it ends (it is not drawn under reduced motion, so nothing advances there).
+ */
+@utility tour-thumb {
+  position: relative;
+  display: block;
+  width: 10rem;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  cursor: pointer;
+  opacity: 0.7;
+  transition:
+    opacity var(--transition-duration-gentle) var(--ease-gentle),
+    translate var(--transition-duration-gentle) var(--ease-settle),
+    box-shadow var(--transition-duration-gentle) var(--ease-gentle);
+  &:hover {
+    opacity: 1;
+    translate: 0 -0.125rem;
+  }
+  &[aria-current="true"] {
+    opacity: 1;
+    box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-accent);
+  }
+}
+@utility tour-progress {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--color-accent);
+  transform-origin: left;
+  animation-name: tour-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+@keyframes tour-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/*
  * Footer links: muted text that fades to ink while an underline draws in from the left; an external
  * link's arrow sits faded and nudges up-right. `press` gives a control a small give when clicked.
  * All of it is transitions on hover/focus/active, so the reduced-motion rule below switches it off.

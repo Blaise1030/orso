@@ -1,12 +1,37 @@
 ---
 import UButton from "@nuxt/ui/components/Button.vue";
-import AppShot from "../vue/AppShot.vue";
+import HeroTour from "../vue/HeroTour.vue";
 import DownloadButton from "../vue/DownloadButton.vue";
 import { getI18n } from "../../i18n";
 import { landingShot } from "../../lib/landingShots";
 
-const shot = await landingShot("hero-workspace");
+// The product tour under the hero: real captures, each with a screen name and one line from `home.hero.tour.slides`.
+const tourShots = [
+  { key: "preview", id: "hero-workspace", alt: "home.hero.shotAlt", play: true },
+  { key: "task", id: "task-new", alt: "home.taskStory.steps.start.shotAlt" },
+  { key: "content", id: "task-edit", alt: "home.taskStory.steps.edit.shotAlt", play: true },
+  { key: "reviews", id: "review-inbox", alt: "home.taskStory.steps.review.slides.inbox.alt" },
+  { key: "changes", id: "review-changes", alt: "home.taskStory.steps.review.slides.changes.alt" },
+  { key: "publish", id: "task-publish", alt: "home.taskStory.steps.publish.slides.approved.alt" },
+] as const;
 const { t, group, path, locale } = getI18n(Astro.url);
+const tour = await Promise.all(
+  tourShots.map(async (slide) => ({
+    shot: await landingShot(slide.id),
+    alt: t(slide.alt),
+    label: t(`home.hero.tour.slides.${slide.key}.label`),
+    caption: t(`home.hero.tour.slides.${slide.key}.caption`),
+    play: "play" in slide,
+  })),
+);
+const tourLabels = {
+  tour: t("home.hero.tour.label"),
+  pause: t("home.hero.tour.pause"),
+  play: t("home.hero.tour.play"),
+  previous: t("home.hero.tour.previous"),
+  next: t("home.hero.tour.next"),
+  show: t("home.hero.tour.show"),
+};
 const headline = t("home.hero.headline");
 // Chinese has no spaces between words, so it animates as one phrase.
 const words = locale === "zh" ? [headline] : headline.split(" ");
@@ -41,17 +66,10 @@ const rotating = Object.values(group<Record<string, string>>("home.hero.rotating
     </div>
   </div>
 
-  {/* One product shot spanning the frame's full width; the railed frame starts right below it. */}
-  <figure class="rise-3 m-0 mt-12 w-full px-gutter md:mt-16 md:px-0">
-    <AppShot
-      client:load
-      shot={shot}
-      alt={t("home.hero.shotAlt")}
-      sizes="(min-width: 72rem) 72rem, 100vw"
-      eager
-      play
-    />
-  </figure>
+  {/* The product tour: a large app window, caption and thumbnail strip, spanning the column. */}
+  <div class="rise-3 mt-12 w-full px-gutter md:mt-16 md:px-0">
+    <HeroTour client:load slides={tour} labels={tourLabels} sizes="(min-width: 72rem) 72rem, 100vw" />
+  </div>
 </section>
 
 <script>

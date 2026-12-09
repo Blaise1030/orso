@@ -77,6 +77,40 @@
         "preview": "Every change has a live preview.",
         "agent": "Your team gets its own AI agent.",
         "publish": "Nothing goes live until you publish."
+      },
+      "tour": {
+        "label": "Product tour",
+        "pause": "Pause",
+        "play": "Play",
+        "previous": "Previous screen",
+        "next": "Next screen",
+        "show": "Show {label}",
+        "slides": {
+          "preview": {
+            "label": "Preview",
+            "caption": "Pick anything on the page and ask the assistant to change it."
+          },
+          "task": {
+            "label": "Tasks",
+            "caption": "Every change starts as a task on its own branch."
+          },
+          "content": {
+            "label": "Content",
+            "caption": "Edit posts in forms, with the live page beside them."
+          },
+          "reviews": {
+            "label": "Reviews",
+            "caption": "Tasks your teammates send you land in your inbox."
+          },
+          "changes": {
+            "label": "Changes",
+            "caption": "See every line that changed before you approve."
+          },
+          "publish": {
+            "label": "Publish",
+            "caption": "Once a task is greenlit, Publish merges it into main."
+          }
+        }
       }
     },
     "logos": {
