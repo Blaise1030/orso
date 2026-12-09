@@ -34,7 +34,7 @@ const assetUrl = (d: { target: string; ext: string }) => `${repo}/releases/lates
 const primary = ref<Download>(downloads[0]);
 
 /** The platform's logo, shown at the front of the button and beside each build in the menu. */
-const platformIcons: Record<string, string> = { mac: "i-hugeicons-apple" };
+const platformIcons: Record<string, string> = { mac: "i-simple-icons-apple" };
 const platformIcon = (d: Download) => platformIcons[d.os] ?? "i-hugeicons-download-04";
 
 const size = computed(() => (props.compact ? "sm" : "lg"));
