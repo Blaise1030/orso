@@ -31,15 +31,16 @@ const projects = await landingShot("setup-projects");
 <section id="setup" aria-labelledby="setup-title">
   <div class="frame-cell px-6 pt-16 md:px-10 md:pt-20">
     <div class="relative isolate overflow-hidden rounded-xl bg-sand px-6 pt-16 text-center md:px-16 md:pt-24">
-      <!-- Painted backdrop across the whole panel, with no fade. -->
+      <!-- Painted backdrop across the whole panel under an even night tint (no fade), so light text reads on it. -->
       <Painting id="alps" class="-z-10" />
-      <h2 id="setup-title" class="mx-auto mb-8 max-w-3xl text-title tracking-display text-ink">{t("home.setup.title")}</h2>
+      <div class="absolute inset-0 -z-10 bg-night/45" aria-hidden="true"></div>
+      <h2 id="setup-title" class="mx-auto mb-8 max-w-3xl text-title tracking-display text-on-night">{t("home.setup.title")}</h2>
 
       <SetupSteps client:visible steps={steps} label={t("home.setup.tabsLabel")} aspect={`${projects.width} / ${projects.height}`}>
-        <p slot="after-body" class="m-0 text-small text-muted">
+        <p slot="after-body" class="m-0 text-small text-on-night/80">
           {t("home.setup.requirements")}
           {" · "}
-          <a class="link text-muted" href={path(requirementsHref)}>{t("home.setup.requirementsLink")}</a>
+          <a class="link text-on-night" href={path(requirementsHref)}>{t("home.setup.requirementsLink")}</a>
         </p>
 
         <div slot="screen-download" class="flex size-full flex-col items-center gap-5 bg-surface px-8 pt-16 md:pt-24">

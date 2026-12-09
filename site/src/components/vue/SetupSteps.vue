@@ -51,7 +51,7 @@ const items = computed(() =>
       </template>
     </UTabs>
 
-    <p class="mx-auto mt-6 min-h-20 max-w-measure text-body text-muted" aria-live="polite">
+    <p class="mx-auto mt-6 min-h-20 max-w-measure text-body text-on-night/90" aria-live="polite">
       {{ props.steps[index]?.body }}
     </p>
     <slot name="after-body" />
