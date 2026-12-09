@@ -1,10 +1,9 @@
 ---
 // Site footer: the closing CTA, then the brand, tagline and copyright beside four link columns, then a
-// huge "Orso" wordmark cut off by the page's bottom edge — all on the page background. Links fade to ink and draw an
-// underline on hover; external links carry an arrow that nudges out. Group and link data live in `src/site.ts`.
+// huge "Orso" wordmark cut off by the page's bottom edge — all on the page background. Links are ghost neutral
+// buttons (the site's secondary style); external links carry a trailing arrow. Group and link data live in `src/site.ts`.
 import BearMark from "./BearMark.astro";
 import UButton from "@nuxt/ui/components/Button.vue";
-import UIcon from "@nuxt/ui/components/Icon.vue";
 import DownloadButton from "./vue/DownloadButton.vue";
 import { getI18n } from "../i18n";
 import { site, type FooterLink } from "../site";
@@ -76,20 +75,19 @@ const watermark = site.name.split(" ").at(-1);
           {groups.map((group) => (
             <div>
               <p class="m-0 text-body font-medium text-ink">{group.label}</p>
-              <ul class="mt-5 list-none space-y-3 p-0 text-body">
+              <ul class="mt-4 list-none space-y-1 p-0">
                 {group.links.map((link) => (
                   <li>
-                    <a
-                      class="quiet-link group/link"
-                      href={path(link.href)}
+                    <UButton
+                      color="neutral"
+                      variant="ghost"
+                      class="press -ms-2.5 text-body font-normal text-muted hover:text-ink"
+                      label={link.label}
+                      to={path(link.href)}
+                      trailing-icon={external(link.href) ? "i-hugeicons-arrow-up-right-01" : undefined}
                       rel={external(link.href) ? "noopener noreferrer" : undefined}
                       target={external(link.href) ? "_blank" : undefined}
-                    >
-                      <span class="quiet-link-label">{link.label}</span>
-                      {external(link.href) && (
-                        <UIcon name="i-hugeicons-arrow-up-right-01" class="quiet-link-arrow size-3.5" aria-hidden="true" />
-                      )}
-                    </a>
+                    />
                   </li>
                 ))}
               </ul>
