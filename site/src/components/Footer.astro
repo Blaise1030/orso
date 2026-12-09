@@ -1,7 +1,6 @@
 ---
-// Site footer: the closing CTA, then the brand and tagline beside three link columns, then a bottom
-// line with the copyright, then a huge "Orso" wordmark cut off by the page's
-// bottom edge — all on the page background. Links fade to ink and draw an
+// Site footer: the closing CTA, then the brand, tagline and copyright beside four link columns, then a
+// huge "Orso" wordmark cut off by the page's bottom edge — all on the page background. Links fade to ink and draw an
 // underline on hover; external links carry an arrow that nudges out. Group and link data live in `src/site.ts`.
 import BearMark from "./BearMark.astro";
 import UButton from "@nuxt/ui/components/Button.vue";
@@ -70,6 +69,7 @@ const watermark = site.name.split(" ").at(-1);
             <span class="text-body font-medium tracking-tight">{site.name}</span>
           </a>
           <p class="mt-4 max-w-xs text-body text-muted">{t("site.tagline")}</p>
+          <p class="m-0 mt-6 text-small text-muted">{t("footer.copyright", { year: String(year), name: site.name })}</p>
         </div>
 
         <nav class="grid w-full grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4 lg:col-span-2" aria-label={t("footer.label")}>
@@ -98,9 +98,6 @@ const watermark = site.name.split(" ").at(-1);
         </nav>
       </div>
 
-      <div class="mt-16 py-8 text-small text-muted">
-        <p class="m-0">{t("footer.copyright", { year: String(year), name: site.name })}</p>
-      </div>
     </div>
 
     <!--
@@ -108,7 +105,7 @@ const watermark = site.name.split(" ").at(-1);
       tone. The viewBox is the letters' ink box at font-size 500 (measured in the browser), cut off below
       so the word runs off the page's bottom edge; it scales to the column width at any size.
     -->
-    <div class="page mx-auto mt-8 max-w-6xl" aria-hidden="true">
+    <div class="page mx-auto mt-20 max-w-6xl" aria-hidden="true">
       <svg class="block h-auto w-full text-mist" viewBox="20 135 754 315">
         <text x="0" y="500" font-size="500" fill="currentColor" class="font-display">{watermark}</text>
       </svg>
