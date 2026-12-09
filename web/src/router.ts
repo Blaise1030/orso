@@ -18,7 +18,7 @@ import { AppSettingsPage, SettingsPanel } from "@/modules/settings";
 export type ProjectTab = "preview" | "content" | "design" | "code" | "changes" | "history" | "review" | "settings" | "plugins";
 
 /** App-level settings tabs, kept in the URL so a section can be linked to directly. */
-export type AppSettingsTab = "assistant" | "builder" | "github" | "appearance" | "keybindings" | "about";
+export type AppSettingsTab = "assistant" | "builder" | "github" | "appearance" | "keybindings" | "experimental" | "about";
 
 export const APP_SETTINGS_TABS: readonly AppSettingsTab[] = [
   "assistant",
@@ -26,6 +26,7 @@ export const APP_SETTINGS_TABS: readonly AppSettingsTab[] = [
   "github",
   "appearance",
   "keybindings",
+  "experimental",
   "about",
 ];
 
