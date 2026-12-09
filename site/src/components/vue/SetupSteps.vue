@@ -51,11 +51,11 @@ const items = computed(() =>
       </template>
     </UTabs>
 
-    <p class="mx-auto mt-6 min-h-20 max-w-measure text-body text-on-night/90" aria-live="polite">
+    <p class="mx-auto mt-4 min-h-14 max-w-measure text-body text-on-night/90" aria-live="polite">
       {{ props.steps[index]?.body }}
     </p>
     <slot name="after-body" />
-    <div class="mx-auto mt-12 aspect-16/7 w-full max-w-4xl overflow-hidden md:mt-16">
+    <div class="mx-auto mt-8 aspect-16/7 w-full max-w-4xl overflow-hidden md:mt-10">
       <div class="relative rounded-t-xl bg-night px-3 pt-6 shadow-raised md:px-4 md:pt-8">
         <div class="absolute top-0 left-1/2 h-4 w-24 -translate-x-1/2 rounded-b-lg bg-night-raised" aria-hidden="true"></div>
         <div class="grid overflow-hidden rounded-md">
