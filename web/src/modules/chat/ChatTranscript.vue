@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import type { UIMessage } from "ai";
 import UChatMessages from "@nuxt/ui/components/ChatMessages.vue";
+import ScrollFadeArea from "@/components/ScrollFadeArea.vue";
 
 /**
  * The chat transcript: Nuxt UI's `UChatMessages` inside the panel's scroll container.
@@ -32,7 +33,8 @@ const BOTTOM_THRESHOLD = 100;
 /** Scrolling this close to the top asks for older messages. */
 const LOAD_EARLIER_AT = 80;
 
-const viewport = ref<HTMLElement | null>(null);
+const area = ref<InstanceType<typeof ScrollFadeArea> | null>(null);
+const viewport = computed(() => area.value?.viewport ?? null);
 
 watch(
   () => props.messages,
@@ -61,9 +63,10 @@ function onScroll(event: Event) {
 </script>
 
 <template>
-  <div
-    ref="viewport"
-    class="scroll-fade-y relative min-h-0 flex-1 overflow-y-auto"
+  <ScrollFadeArea
+    ref="area"
+    fade-class="from-background"
+    class="relative min-h-0 flex-1 overflow-y-auto"
     data-testid="chat-viewport"
     @scroll="onScroll"
   >
@@ -86,5 +89,5 @@ function onScroll(event: Event) {
         </template>
       </template>
     </UChatMessages>
-  </div>
+  </ScrollFadeArea>
 </template>
