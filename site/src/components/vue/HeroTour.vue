@@ -73,7 +73,7 @@ onBeforeUnmount(() => {
     >
       <!-- The window keeps the first screen's proportions; every screen fills it from the top-left. -->
       <div
-        class="relative overflow-hidden rounded-xl shadow-soft"
+        class="relative isolate transform-gpu overflow-hidden rounded-xl shadow-soft"
         :style="{ aspectRatio: `${props.slides[0]?.shot.width} / ${props.slides[0]?.shot.height}` }"
       >
         <figure

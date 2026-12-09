@@ -21,7 +21,7 @@ const props = withDefaults(
 
 <template>
   <div
-    class="relative overflow-hidden rounded-md border border-line bg-surface"
+    class="relative isolate transform-gpu overflow-hidden rounded-md border border-line bg-surface"
     :style="{ aspectRatio: `${props.shot.width} / ${props.shot.height}` }"
   >
     <picture>
