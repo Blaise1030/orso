@@ -1159,6 +1159,47 @@ async fn share_never_opens_a_conflict_to_resolve_on_a_picked_up_branch() {
     assert_eq!(git_cli(&p.dir, &["rev-parse", "feature/x"]), local);
 }
 
+/// F1.2, F3.3: an open task PR whose branch is local but not (or no longer) a task is still
+/// offered, as a remote row; picking it marks it and it becomes a local task row.
+#[tokio::test]
+async fn list_offers_a_task_pr_whose_local_branch_is_not_a_task() {
+    let p = github_project().await;
+    git_cli(&p.dir, &["checkout", "-q", "-b", "fix/foo"]);
+    commit_file(&p.dir, "foo.md", "foo\n");
+    git_cli(&p.dir, &["checkout", "-q", "content/launch"]);
+    p.gh.set(Pulls::List(vec![task_pr(
+        8, "Fix foo", "fix/foo", "ada", "f",
+    )]));
+    let list = format!("/api/changes?project={}", p.id);
+
+    let (s, v) = get_json(&p.app, &list).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(branches(&v), vec!["content/launch", "fix/foo"], "{v}");
+    assert_eq!(v["changes"][1]["remote"], true, "{v}");
+
+    let (s, v) = post(
+        &p.app,
+        "/api/changes/fix%2Ffoo/switch",
+        json!({ "project": p.id, "remote": true }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v, json!({ "branch": "fix/foo", "title": "Fix foo" }));
+    assert_eq!(current_branch(&p.dir), "fix/foo");
+    let (_, v) = get_json(&p.app, &list).await;
+    let mut listed = branches(&v);
+    listed.sort();
+    assert_eq!(listed, vec!["content/launch", "fix/foo"], "{v}");
+    assert!(
+        v["changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|c| c.get("remote").is_none()),
+        "{v}"
+    );
+}
+
 /// F3.5 under load: two lists at once both answer and leave every marker cleared, writing git
 /// config under the repo lock (no "could not lock config file").
 #[tokio::test]

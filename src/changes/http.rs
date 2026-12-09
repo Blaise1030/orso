@@ -156,7 +156,7 @@ pub struct ProjectQuery {
 /// `prState` (draft/open/approved/merged/closed) is best effort: only for a GitHub project
 /// while signed in, and left out when GitHub can't be reached. After the local tasks, a
 /// `remote: true` row (draft or open) for each open task PR whose head branch (never `main`)
-/// isn't local; also best effort, within [`PR_STATE_TIMEOUT`]. When GitHub answers, a
+/// isn't one of the local tasks; also best effort, within [`PR_STATE_TIMEOUT`]. When GitHub answers, a
 /// picked-up non-`content/*` branch with no open task PR is unmarked and left out.
 pub async fn list(
     State(state): State<AppState>,
@@ -203,9 +203,10 @@ pub async fn list(
                     }
                 }
             }
-            // Best effort: without an answer the list is the local tasks alone.
+            // Best effort: without an answer the list is the local tasks alone. A task PR whose
+            // branch is local but not a task (never picked up, or unmarked) is still offered.
             for pull in pulls.unwrap_or_default() {
-                if changes::has_local_branch(&project.dir, &pull.branch).await {
+                if changes.iter().any(|c| c.branch == pull.branch) {
                     continue;
                 }
                 items.push(json!({
@@ -289,11 +290,13 @@ async fn pick_up(
         )));
     };
     let dir = project.dir.clone();
-    let new = !changes::has_local_branch(&dir, &branch).await;
+    // A new branch, or a local one becoming a task now, is titled after its PR.
+    let retitle = !changes::has_local_branch(&dir, &branch).await
+        || !changes::is_task_branch(&dir, &branch).await;
     save_edits(&state, &project_id, &dir, false).await?;
     let env = state.github.git_env().await?;
     let mut change = changes::pick_up(&dir, &branch, &env).await?;
-    if new {
+    if retitle {
         changes::set_title(&dir, &branch, &pull.title).await?;
         change = changes::get(&dir, &branch).await?;
     }
