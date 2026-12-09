@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import type { DropdownMenuItem } from "@nuxt/ui";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UDropdownMenu from "@nuxt/ui/components/DropdownMenu.vue";
+import UFieldGroup from "@nuxt/ui/components/FieldGroup.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
 import { site } from "../../site";
 
@@ -32,6 +33,10 @@ const assetUrl = (d: { target: string; ext: string }) => `${repo}/releases/lates
 /** Orso is a Mac app; the button names the first download's platform, and the menu lists every build. */
 const primary = ref<Download>(downloads[0]);
 
+/** The platform's logo, shown at the front of the button and beside each build in the menu. */
+const platformIcons: Record<string, string> = { mac: "i-hugeicons-apple" };
+const platformIcon = (d: Download) => platformIcons[d.os] ?? "i-hugeicons-download-04";
+
 const size = computed(() => (props.compact ? "sm" : "lg"));
 const fullLabel = computed(() => props.labels.button.replace("{platform}", primary.value.label));
 
@@ -45,6 +50,7 @@ const open = computed({
 const items = computed<DropdownMenuItem[][]>(() => [
   downloads.map((d) => ({
     label: d.label,
+    icon: platformIcon(d),
     detail: `${d.detail} .${d.ext}`,
     to: assetUrl(d),
     target: "_self",
@@ -52,27 +58,47 @@ const items = computed<DropdownMenuItem[][]>(() => [
     slot: "download" as const,
     onSelect: () => (downloaded.value = d),
   })),
-  [{ label: props.labels.allReleases, to: `${repo}/releases/latest`, rel: "noopener noreferrer", class: "text-muted" }],
+  [{ label: props.labels.allReleases, icon: "i-hugeicons-github", to: `${repo}/releases/latest`, rel: "noopener noreferrer", class: "text-muted" }],
 ]);
 </script>
 
 <template>
-  <!-- One button that opens the platform menu (no separate arrow segment); picking a download starts it. -->
-  <UDropdownMenu :items="items" :content="{ align: 'end' }" :ui="{ content: 'w-64' }">
-    <UButton :size="size" icon="i-hugeicons-download-04" class="press min-w-0">
+  <!--
+    Split button: the main part (the platform's logo, then "Download for macOS") downloads the default
+    build straight away; the arrow part opens the menu with every build (logo, platform, chip and file
+    type) and All releases.
+  -->
+  <UFieldGroup class="min-w-0">
+    <UButton
+      :size="size"
+      :icon="platformIcon(primary)"
+      :to="assetUrl(primary)"
+      target="_self"
+      rel="noopener noreferrer"
+      class="press min-w-0"
+      @click="downloaded = primary"
+    >
       <template v-if="compact">
         <span class="sm:hidden">{{ props.labels.short }}</span>
         <span class="hidden sm:inline">{{ fullLabel }}</span>
       </template>
       <template v-else>{{ fullLabel }}</template>
     </UButton>
-    <template #download-label="{ item }">
-      <span class="flex w-full justify-between gap-3">
-        <span class="text-ink">{{ item.label }}</span>
-        <span class="text-muted">{{ item.detail }}</span>
-      </span>
-    </template>
-  </UDropdownMenu>
+    <UDropdownMenu :items="items" :content="{ align: 'end' }" :ui="{ content: 'w-64' }">
+      <UButton
+        :size="size"
+        icon="i-hugeicons-arrow-down-01"
+        :aria-label="props.labels.otherPlatform"
+        class="press border-l border-on-accent/20"
+      />
+      <template #download-label="{ item }">
+        <span class="flex w-full justify-between gap-3">
+          <span class="text-ink">{{ item.label }}</span>
+          <span class="text-muted">{{ item.detail }}</span>
+        </span>
+      </template>
+    </UDropdownMenu>
+  </UFieldGroup>
 
   <UModal
     v-model:open="open"
