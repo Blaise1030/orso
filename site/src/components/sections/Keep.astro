@@ -95,7 +95,7 @@ const row = `m-0 flex items-center gap-2 rounded-md px-2 py-1.5 ${ease}`;
           {key === "agent" && (
             <div class="group/agents flex w-full max-w-72 gap-2">
               {agents.map((agent) => (
-                <span class:list={[piece, ease, "agent flex min-w-0 flex-1 flex-col items-center gap-2 px-1.5 py-4 text-label text-ink hover:-translate-y-1 hover:border-line-strong hover:shadow-raised group-has-[.agent:hover]/agents:not-hover:opacity-50"]}>
+                <span class:list={[piece, ease, "agent flex aspect-square min-w-0 flex-1 flex-col items-center justify-center gap-2 p-1.5 text-label text-ink hover:-translate-y-1 hover:border-line-strong hover:shadow-raised group-has-[.agent:hover]/agents:not-hover:opacity-50"]}>
                   <picture>
                     <source srcset={`/logos/${agent.file}-on-dark.svg`} media="(prefers-color-scheme: dark)" />
                     <img src={`/logos/${agent.file}.svg`} alt="" width="28" height="28" class="size-7 object-contain" loading="lazy" decoding="async" />
