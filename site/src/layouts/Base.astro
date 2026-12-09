@@ -107,7 +107,7 @@ const languages = localeKeys.map((key) => ({
     >
     {header && (
       <header class="sticky top-0 z-40 bg-gradient-to-b from-surface from-55% to-transparent pb-6" transition:animate="none">
-        <div class="page relative mx-auto flex min-h-header w-full max-w-6xl items-center gap-x-4 py-1">
+        <div class="page relative flex min-h-header w-full items-center gap-x-4 py-1">
           <a class="-m-1 shrink-0 rounded-sm p-1" href={path("/")} aria-label={t("site.homeLabel", { name: site.name })}><Wordmark /></a>
           <!-- Centred on the bar (not between its neighbours), from lg up; below lg the footer carries these links. -->
           <nav class="absolute left-1/2 hidden -translate-x-1/2 lg:block" aria-label={t("nav.main")}>
