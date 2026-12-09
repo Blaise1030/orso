@@ -13,6 +13,7 @@ import { report, ChangesBranchPicker, GetLatestButton, NewChangeDialog, TaskActi
 import { ProjectSetupPrompt, useProjectsStore } from "@/modules/projects";
 import { AgentFloatingHost, AgentPanel, useAgentOutboxStore } from "@/modules/chat";
 import { useChatPanelLayout } from "@/lib/chatPanelLayout";
+import { bindingKbds } from "@/lib/keybindings";
 import { useActionHandler } from "@/lib/keybindingDispatch";
 import { projectTabFromRoute } from "@/router";
 
@@ -173,7 +174,7 @@ const TOUR: CoachStep[] = [
         <template #footer="{ reviewing }">
           <!-- Task controls and the chat belong to your own work, so they step aside while reviewing. App settings live in the app menu (⌘,). -->
           <TaskActions v-if="!reviewing" :project-id="project.id" :repo="project.repo ?? null" />
-          <UTooltip v-if="sidebarChat && !reviewing" :text="dockedChatOpen ? 'Hide chat' : 'Show chat'" :content="{ side: 'bottom' }">
+          <UTooltip v-if="sidebarChat && !reviewing" :text="dockedChatOpen ? 'Hide chat' : 'Show chat'" :kbds="bindingKbds('chat')" :content="{ side: 'bottom' }">
             <UButton
               type="button"
               color="neutral"

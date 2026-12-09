@@ -1,6 +1,7 @@
 import { computed, shallowRef, type Component } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { hugeicon } from "@/lib/hugeicon";
+import type { ActionId } from "@/lib/keybindings";
 import { HIDDEN_TABS } from "@/lib/tabOrder";
 import { useDaemon } from "@/core/daemon";
 import type { ContentEntrySummary } from "@/core/types";
@@ -92,8 +93,8 @@ export function usePaletteGroups(ui: { showChanges(): void; showNewChange(): voi
 
     const navigate: PaletteItem[] = [];
     if (id) {
-      navigate.push({ id: "nav:home", label: "Go to Home", icon: House, run: go("/") });
-      for (const tab of TABS.filter(t => !HIDDEN_TABS.has(t.id))) navigate.push({ id: `nav:${tab.id}`, label: `Go to ${tab.label}`, icon: tab.icon, run: go(projectPath(id, tab.id)) });
+      navigate.push({ id: "nav:home", label: "Go to Home", icon: House, action: "projects", run: go("/") });
+      for (const tab of TABS.filter(t => !HIDDEN_TABS.has(t.id))) navigate.push({ id: `nav:${tab.id}`, label: `Go to ${tab.label}`, icon: tab.icon, action: `go:${tab.id}` as ActionId, run: go(projectPath(id, tab.id)) });
     }
     if (navigate.length) out.push({ heading: "Navigate", items: navigate });
 
@@ -111,7 +112,7 @@ export function usePaletteGroups(ui: { showChanges(): void; showNewChange(): voi
         items: [
           { id: "action:get-latest", label: "Sync with live site", icon: RefreshCw, run: () => getLatest(id) },
           { id: "action:switch-change", label: "Switch task…", hint: "branch", icon: GitBranch, stay: true, run: ui.showChanges },
-          { id: "action:new-change", label: "New task…", hint: "branch", icon: Plus, run: ui.showNewChange },
+          { id: "action:new-change", label: "New task…", hint: "branch", icon: Plus, action: "newTask", run: ui.showNewChange },
         ],
       });
 
@@ -149,7 +150,7 @@ export function usePaletteGroups(ui: { showChanges(): void; showNewChange(): voi
     out.push({
       heading: "Settings",
       items: [
-        { id: "action:app-settings", label: "App settings", icon: Settings, run: go(settingsPath()) },
+        { id: "action:app-settings", label: "App settings", icon: Settings, action: "settings", run: go(settingsPath()) },
         { id: "action:appearance", label: "Appearance settings", icon: Palette, run: go(settingsPath("appearance")) },
       ],
     });

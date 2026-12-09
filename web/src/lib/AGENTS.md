@@ -3,7 +3,7 @@
 Small framework-free helpers (theme, toast, tab order, sounds). Pure where possible; each helper has a colocated test.
 
 ## Keyboard shortcuts
-`keybindings.ts` is the registry of actions (label, default key, current binding; pure). `keybindingDispatch.ts` runs them: a component calls `useActionHandler(id, fn)` while mounted, and the one capture-phase listener runs the handler of the pressed action. Never add a `keydown` listener for a shortcut; add an action. Keys that belong to one component (Mod+Enter to send, Esc, arrows) stay local.
+`keybindings.ts` is the registry of actions (label, default key, current binding; pure). `keybindingDispatch.ts` runs them: a component calls `useActionHandler(id, fn)` while mounted, and the one capture-phase listener runs the handler of the pressed action. Never add a `keydown` listener for a shortcut; add an action. Keys that belong to one component (Mod+Enter to send, Esc, arrows) stay local. To show an action's key, read it from the registry (`bindingKbds(id)` for a tooltip's `kbds`, `bindingHint(id)` for a `title`); never type a key into a label, or it goes stale when the designer rebinds.
 
 ## Toast or inline?
 Is it about something the designer just did, and it is over? Toast (`toast.success/error`, one `<module>-<action>` id so a repeat replaces it). Does it stay true, or sit where they must fix or retry? Inline.
