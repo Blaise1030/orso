@@ -313,6 +313,12 @@ export function createApi(
     /** Save the rail's tab order app-wide (the desktop UI's localStorage doesn't survive relaunch). */
     saveRailOrder: (order: string[]) =>
       json<{ order: string[] }>("PUT", "/api/setup/rail-order", { body: { order } }),
+    /** The keybinding overrides (action id → key string or null), kept by the daemon; null until one is saved. */
+    keybindings: async (): Promise<Record<string, string | null> | null> =>
+      (await json<{ overrides: Record<string, string | null> | null }>("GET", "/api/setup/keybindings")).overrides,
+    /** Save the keybinding overrides app-wide (the desktop UI's localStorage doesn't survive relaunch). */
+    saveKeybindings: (overrides: Record<string, string | null>) =>
+      json<{ overrides: Record<string, string | null> }>("PUT", "/api/setup/keybindings", { body: { overrides } }),
     /** First-run tours already finished or skipped (kept by the daemon, not this browser). */
     toursSeen: async (): Promise<string[]> =>
       (await json<{ seen: string[] }>("GET", "/api/setup/tours")).seen,
@@ -418,8 +424,11 @@ export function createApi(
       (await json<{ changes: Change[] }>("GET", "/api/changes", { query: { project } })).changes,
     activeChange: async (project: string): Promise<Change> =>
       json<Change>("GET", "/api/changes/active", { query: { project } }),
-    switchChange: (project: string, branch: string) =>
-      json<Change>("POST", `/api/changes/${enc(branch)}/switch`, { body: { project } }),
+    /** `remote` picks up a task PR's branch from GitHub (fetch, then check out). */
+    switchChange: (project: string, branch: string, opts?: { remote: boolean }) =>
+      json<Change>("POST", `/api/changes/${enc(branch)}/switch`, {
+        body: opts?.remote ? { project, remote: true } : { project },
+      }),
     /** Check out `main` without deleting local change branches. */
     leaveChange: (project: string) =>
       json<{ branch: string }>("POST", "/api/changes/leave", { body: { project } }),

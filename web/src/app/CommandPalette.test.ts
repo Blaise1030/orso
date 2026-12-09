@@ -4,6 +4,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
+import { clearBinding, resetOverrides, setBinding } from "@/lib/keybindings";
 
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
@@ -11,6 +12,7 @@ vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warni
 
 import CommandPalette from "./CommandPalette.vue";
 import { assistantDialogOpen } from "@/modules/assistant";
+import { newTaskOpen } from "@/modules/changes";
 import { useProjectsStore } from "@/modules/projects";
 
 const empty = { render: () => null };
@@ -46,9 +48,11 @@ afterEach(() => {
   mounted?.unmount();
   mounted = null;
   document.body.innerHTML = "";
+  resetOverrides();
 });
 
-const press = (init: KeyboardEventInit) => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", bubbles: true, ...init }));
+const press = (init: KeyboardEventInit = { metaKey: true }) =>
+  window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", code: "KeyK", bubbles: true, ...init }));
 const palette = () => document.querySelector('[data-testid="command-palette"]');
 const item = (id: string) => document.querySelector<HTMLElement>(`[data-testid="command-${id}"]`);
 async function type(text: string) {
@@ -61,22 +65,24 @@ async function type(text: string) {
 beforeEach(() => {
   localStorage.clear();
   assistantDialogOpen.value = false;
+  newTaskOpen.value = false;
+  vi.stubGlobal("navigator", { platform: "MacIntel", userAgent: "" });
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 });
 
-it("toggles with Ctrl/Cmd+K", async () => {
+it("toggles with ⌘K", async () => {
   await setup("/");
-  press({ ctrlKey: true, metaKey: true });
+  press();
   await flushPromises();
   expect(palette()).not.toBeNull();
-  press({ ctrlKey: true, metaKey: true });
+  press();
   await flushPromises();
   expect(palette()).toBeNull();
 });
 
 it("shows only global groups outside a project", async () => {
   await setup("/");
-  press({ ctrlKey: true, metaKey: true });
+  press();
   await flushPromises();
   expect(item("nav:content")).toBeNull();
   expect(item("action:get-latest")).toBeNull();
@@ -87,7 +93,7 @@ it("shows only global groups outside a project", async () => {
 
 it("opens app settings from the root command group", async () => {
   const { router } = await setup("/");
-  press({ ctrlKey: true, metaKey: true });
+  press();
   await flushPromises();
   item("action:app-settings")!.click();
   await flushPromises();
@@ -96,7 +102,7 @@ it("opens app settings from the root command group", async () => {
 
 it("navigates to tabs, entries and files inside a project", async () => {
   const { router } = await setup("/p/site/preview");
-  press({ ctrlKey: true, metaKey: true });
+  press();
   await flushPromises();
   expect(item("project:site")).toBeNull();
   expect(item("entry:blog/launch-week")).toBeNull();
@@ -106,14 +112,14 @@ it("navigates to tabs, entries and files inside a project", async () => {
   await flushPromises();
   expect(router.currentRoute.value.path).toBe("/p/site/design");
 
-  press({ ctrlKey: true, metaKey: true });
+  press();
   await flushPromises();
   await type("launch");
   item("entry:blog/launch-week")!.click();
   await flushPromises();
   expect(router.currentRoute.value.path).toBe("/p/site/content/blog/launch-week");
 
-  press({ ctrlKey: true, metaKey: true });
+  press();
   await flushPromises();
   await type("index");
   item("file:src/pages/index.astro")!.click();
@@ -123,7 +129,7 @@ it("navigates to tabs, entries and files inside a project", async () => {
 
 it("switches the theme", async () => {
   await setup("/");
-  press({ ctrlKey: true, metaKey: true });
+  press();
   await flushPromises();
   item("theme:dark")!.click();
   await flushPromises();
@@ -133,10 +139,83 @@ it("switches the theme", async () => {
 
 it("offers assistant setup and opens the dialog", async () => {
   await setup("/");
-  press({ ctrlKey: true, metaKey: true });
+  press();
   await flushPromises();
   expect(item("action:assistant-setup")?.textContent).toContain("Set up your assistant");
   item("action:assistant-setup")!.click();
   await flushPromises();
   expect(assistantDialogOpen.value).toBe(true);
+});
+
+it("opens on the key it is rebound to, and no longer on ⌘K", async () => {
+  await setup("/");
+  setBinding("palette", "Mod+P");
+  press();
+  await flushPromises();
+  expect(palette()).toBeNull();
+  press({ metaKey: true, key: "p", code: "KeyP" });
+  await flushPromises();
+  expect(palette()).not.toBeNull();
+});
+
+it("does not open on Ctrl+K on a Mac, where Mod is ⌘", async () => {
+  await setup("/");
+  press({ ctrlKey: true });
+  await flushPromises();
+  expect(palette()).toBeNull();
+});
+
+it("opens the shared New task dialog from its row, inside a project", async () => {
+  await setup("/p/site/preview");
+  press();
+  await flushPromises();
+  expect(newTaskOpen.value).toBe(false);
+  item("action:new-change")!.click();
+  await flushPromises();
+  expect(newTaskOpen.value).toBe(true);
+  expect(palette()).toBeNull();
+  // The palette no longer mounts a dialog of its own: the project page owns the one.
+  expect(document.querySelector('[data-testid="new-change-sheet"]')).toBeNull();
+});
+
+const keyOf = (id: string) => item(id)?.querySelector("kbd")?.textContent ?? null;
+
+it("shows an action's key on its row (F3.2)", async () => {
+  await setup("/p/site/preview");
+  press();
+  await flushPromises();
+  expect(keyOf("action:new-change")).toBe("⌘N");
+  expect(keyOf("nav:content")).toBe("⌘2");
+  expect(keyOf("nav:home")).toBe("⇧⌘O");
+  expect(keyOf("action:app-settings")).toBe("⌘,");
+});
+
+it("shows no key on a row that has no action, or whose action has no key (F3.2, F3.3)", async () => {
+  await setup("/p/site/preview");
+  clearBinding("newTask");
+  press();
+  await flushPromises();
+  // Both rows are drawn; neither has a key.
+  expect(item("action:get-latest")).not.toBeNull();
+  expect(item("action:new-change")).not.toBeNull();
+  expect(keyOf("action:get-latest")).toBeNull();
+  expect(keyOf("action:new-change")).toBeNull();
+});
+
+it("shows a changed key without a reload (F3.3)", async () => {
+  await setup("/p/site/preview");
+  press();
+  await flushPromises();
+  expect(keyOf("action:new-change")).toBe("⌘N");
+  setBinding("newTask", "Mod+Shift+K");
+  await flushPromises();
+  expect(keyOf("action:new-change")).toBe("⇧⌘K");
+});
+
+it("writes keys the Ctrl way outside macOS (F3.2)", async () => {
+  vi.stubGlobal("navigator", { platform: "Win32", userAgent: "" });
+  await setup("/p/site/preview");
+  press({ ctrlKey: true });
+  await flushPromises();
+  expect(keyOf("action:new-change")).toBe("Ctrl+N");
 });

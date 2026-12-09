@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, watch } from "vue";
 import { useRouter } from "vue-router";
+import { bindingKbds } from "@/lib/keybindings";
 import { toast } from "@/lib/toast";
 import type { DropdownMenuItem } from "@nuxt/ui";
 import UButton from "@nuxt/ui/components/Button.vue";
@@ -10,7 +11,7 @@ import UIcon from "@nuxt/ui/components/Icon.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import type { ChecksState, PrState, PrStatus } from "@/core/types";
 import { errorMessage } from "@orso/utils";
-import NewChangeDialog from "./NewChangeDialog.vue";
+import { newTaskOpen } from "./newTask";
 import ProtectionHint from "./ProtectionHint.vue";
 import { PR_STATE_LABEL } from "./prStatus";
 import { useChangesStore } from "./store";
@@ -190,22 +191,20 @@ function openChanges() {
   // By route name, not changesPath: importing @/router here is a cycle that leaves the Changes route without a component.
   void router.push({ name: "project-changes", params: { id: props.projectId } });
 }
-
-/** On the live site the only action is starting a task. */
-const showNewTask = ref(false);
 </script>
 
 <template>
   <template v-if="!store.active">
-    <UButton
-      color="primary"
-      size="sm"
-      icon="i-hugeicons-plus-sign"
-      label="New task"
-      data-testid="header-new-task"
-      @click="showNewTask = true"
-    />
-    <NewChangeDialog v-model:open="showNewTask" :project-id="projectId" />
+    <UTooltip text="New task" :kbds="bindingKbds('newTask')" :content="{ side: 'bottom' }">
+      <UButton
+        color="primary"
+        size="sm"
+        icon="i-hugeicons-plus-sign"
+        label="New task"
+        data-testid="header-new-task"
+        @click="newTaskOpen = true"
+      />
+    </UTooltip>
   </template>
   <div v-else class="flex shrink-0 items-center gap-1" data-testid="task-actions">
     <!-- Share first: it is the step you take most while working. -->

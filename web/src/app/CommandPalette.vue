@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useEventListener } from "@vueuse/core";
 import { hugeicon } from "@/lib/hugeicon";
+import { bindingKbds } from "@/lib/keybindings";
+import { useActionHandler } from "@/lib/keybindingDispatch";
 import { toast } from "@/lib/toast";
 import type { CommandPaletteGroup, CommandPaletteItem, InputProps } from "@nuxt/ui";
 import UCommandPalette from "@nuxt/ui/components/CommandPalette.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
 import { errorMessage } from "@orso/utils";
-import { NewChangeDialog, useChangesStore } from "@/modules/changes";
+import { newTaskOpen, useChangesStore } from "@/modules/changes";
 import { openAssistantSetup } from "@/modules/assistant";
 import { filterGroups, type PaletteGroup, type PaletteItem } from "./palette/filter";
 import { usePaletteGroups } from "./palette/usePaletteGroups";
@@ -18,7 +19,6 @@ const GitBranch = hugeicon("i-hugeicons-git-branch");
 const open = ref(false);
 const query = ref("");
 const page = ref<"root" | "changes">("root");
-const showNewChange = ref(false);
 const changes = useChangesStore();
 
 const { projectId, groups, load } = usePaletteGroups({
@@ -28,22 +28,17 @@ const { projectId, groups, load } = usePaletteGroups({
     if (projectId.value) changes.list(projectId.value).catch((e) => toast.error(errorMessage(e)));
   },
   showNewChange() {
-    showNewChange.value = true;
+    newTaskOpen.value = true;
   },
   showAssistant() {
     openAssistantSetup();
   },
 });
 
-const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-
-// Capture phase: the code editor and terminal would otherwise swallow the shortcut.
-useEventListener(window, "keydown", (e: KeyboardEvent) => {
-  if (e.key.toLowerCase() !== "k" || e.shiftKey || e.altKey || !(isMac ? e.metaKey : e.ctrlKey)) return;
-  e.preventDefault();
-  e.stopPropagation();
+// The key comes from the keybinding registry (⌘K by default), caught before the editor or terminal.
+useActionHandler("palette", () => {
   open.value = !open.value;
-}, { capture: true });
+});
 
 watch(open, (isOpen) => {
   if (isOpen) load();
@@ -99,6 +94,8 @@ const paletteGroups = computed<CommandPaletteGroup[]>(() =>
       suffix: item.hint,
       icon: item.icon,
       checked: item.checked,
+      // The key that runs the same thing, read from the registry so a rebound key shows here at once.
+      kbds: item.action ? bindingKbds(item.action) : undefined,
       "data-testid": `command-${item.id}`,
       onSelect: () => pick(item),
     })),
@@ -142,6 +139,4 @@ const inputProps = {
       </UCommandPalette>
     </template>
   </UModal>
-
-  <NewChangeDialog v-if="projectId" v-model:open="showNewChange" :project-id="projectId" />
 </template>

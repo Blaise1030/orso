@@ -151,6 +151,10 @@ name = "setup_status"
 path = "tests/settings/setup_status.rs"
 
 [[test]]
+name = "keybindings"
+path = "tests/settings/keybindings.rs"
+
+[[test]]
 name = "change_guard"
 path = "tests/changes/change_guard.rs"
 
@@ -169,6 +173,10 @@ path = "tests/changes/changes_conflicts.rs"
 [[test]]
 name = "changes_leave"
 path = "tests/changes/changes_leave.rs"
+
+[[test]]
+name = "remote_tasks"
+path = "tests/changes/remote_tasks.rs"
 
 [[test]]
 name = "conflict_preview"

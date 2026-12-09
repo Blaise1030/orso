@@ -7,7 +7,7 @@ replies with one short line. `sync` mode takes the latest side of every collided
 file, stages everything, and replies; `garbage` mode leaves the collision for the
 writer; `screenshot` mode runs `"$ORSO_HOOK_EXE" ctl screenshot` with the hook token it was given
 and replies with what the command printed. Every mode ends the turn normally so the daemon
-checkpoints.
+checkpoints, except a prompt that contains "[hold]": that turn keeps running until it is stopped.
 """
 
 import json
@@ -108,6 +108,12 @@ while True:
         send({"jsonrpc": "2.0", "id": mid, "result": {}})
     elif method == "session/prompt":
         session_id = params.get("sessionId", "")
+        text = " ".join(
+            block.get("text", "") for block in params.get("prompt") or [] if isinstance(block, dict)
+        )
+        if "[hold]" in text:
+            # A turn still running: no reply until the daemon cancels it.
+            continue
         if mode == "chat":
             edit("about.md", session_id)
             reply(session_id, fixture_reply())

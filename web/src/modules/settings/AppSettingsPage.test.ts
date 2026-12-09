@@ -11,6 +11,7 @@ vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 
 import { SelectRoot } from "reka-ui";
 import { useTypingSound } from "@/lib/typingSound";
+import { clearBinding, resetOverrides, setBinding } from "@/lib/keybindings";
 import AppSettingsPage from "./AppSettingsPage.vue";
 import { closeOnboarding, onboardingOpen } from "@/app/setup";
 import { queryPlugin } from "@/test/queryClient";
@@ -114,6 +115,7 @@ beforeEach(() => {
   localStorage.clear();
   document.documentElement.classList.remove("dark");
   delete document.documentElement.dataset.desktop;
+  vi.stubGlobal("navigator", { platform: "MacIntel", userAgent: "" });
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener() {},
@@ -136,7 +138,7 @@ describe("AppSettingsPage", () => {
     expect(w.get("[data-testid='app-settings-search-hint']").text()).toContain("⌘F");
     expect(w.get("[data-testid='app-settings-nav']").text()).toContain("Setup");
     expect(w.get("[data-testid='app-settings-nav']").text()).toContain("Preferences");
-    expect(w.findAll("[data-testid^='app-settings-tab-']")).toHaveLength(5);
+    expect(w.findAll("[data-testid^='app-settings-tab-']")).toHaveLength(6);
     expect(w.find("[data-testid='app-settings-tab-about']").exists()).toBe(true);
     expect(w.find("[data-testid='app-settings-account']").exists()).toBe(true);
     const inset = w.get("[data-testid='app-settings-inset']");
@@ -204,7 +206,7 @@ describe("AppSettingsPage", () => {
       scrolled.push(this.dataset.testid ?? "");
     };
     const { w } = await mountPage();
-    for (const id of ["assistant", "builder", "github", "appearance", "about"]) {
+    for (const id of ["assistant", "builder", "github", "appearance", "keybindings", "about"]) {
       expect(w.find(`[data-testid='app-settings-section-${id}']`).exists()).toBe(true);
     }
 
@@ -248,9 +250,38 @@ describe("AppSettingsPage", () => {
   it("focuses the search field with Cmd/Ctrl+F", async () => {
     const { w } = await mountPage();
     const input = w.get("[data-testid='app-settings-search']");
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "f", metaKey: true }));
+    const press = new KeyboardEvent("keydown", { key: "f", code: "KeyF", metaKey: true, cancelable: true });
+    window.dispatchEvent(press);
     await flushPromises();
     expect(document.activeElement).toBe(input.element);
+    // The browser's own find must not open on top of it.
+    expect(press.defaultPrevented).toBe(true);
+  });
+
+  it("lists Keybindings under Preferences and deep links to it", async () => {
+    const { w } = await mountPage("/settings?tab=keybindings");
+    expect(w.get("[data-testid='app-settings-tab-keybindings']").text()).toContain("Keybindings");
+    expect(w.find("[data-testid='keybindings-settings']").exists()).toBe(true);
+    expect(w.get("[data-testid='app-settings-section-keybindings']").text()).toContain("New task");
+  });
+
+  it("shows the search key as it is bound now, and none once it is cleared", async () => {
+    const { w } = await mountPage();
+    setBinding("settingsSearch", "Mod+Shift+F");
+    await flushPromises();
+    expect(w.get("[data-testid='app-settings-search-hint']").text()).toBe("⇧⌘F");
+    clearBinding("settingsSearch");
+    await flushPromises();
+    expect(w.find("[data-testid='app-settings-search-hint']").exists()).toBe(false);
+    resetOverrides();
+  });
+
+  it("gives ⌘F back to the browser once the page is left", async () => {
+    const { w } = await mountPage();
+    w.unmount();
+    const press = new KeyboardEvent("keydown", { key: "f", code: "KeyF", metaKey: true, cancelable: true });
+    window.dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(false);
   });
 
   it("goes home from Back when there is no previous page", async () => {
