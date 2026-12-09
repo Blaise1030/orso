@@ -3,7 +3,6 @@ import { computed, ref } from "vue";
 import type { DropdownMenuItem } from "@nuxt/ui";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UDropdownMenu from "@nuxt/ui/components/DropdownMenu.vue";
-import UFieldGroup from "@nuxt/ui/components/FieldGroup.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
 import { site } from "../../site";
 
@@ -30,7 +29,7 @@ type Download = (typeof downloads)[number];
 /** `releases/latest/download` redirects to the newest release's asset, so no version is in the URL. */
 const assetUrl = (d: { target: string; ext: string }) => `${repo}/releases/latest/download/orso-${d.target}.${d.ext}`;
 
-/** Orso is a Mac app: Apple Silicon is the default, and Intel is in the menu. */
+/** Orso is a Mac app; the button names the first download's platform, and the menu lists every build. */
 const primary = ref<Download>(downloads[0]);
 
 const size = computed(() => (props.compact ? "sm" : "lg"));
@@ -58,37 +57,22 @@ const items = computed<DropdownMenuItem[][]>(() => [
 </script>
 
 <template>
-  <UFieldGroup class="min-w-0">
-    <UButton
-      :size="size"
-      icon="i-hugeicons-download-04"
-      :to="assetUrl(primary)"
-      target="_self"
-      rel="noopener noreferrer"
-      class="min-w-0"
-      @click="downloaded = primary"
-    >
+  <!-- One button that opens the platform menu (no separate arrow segment); picking a download starts it. -->
+  <UDropdownMenu :items="items" :content="{ align: 'end' }" :ui="{ content: 'w-64' }">
+    <UButton :size="size" icon="i-hugeicons-download-04" class="press min-w-0">
       <template v-if="compact">
         <span class="sm:hidden">{{ props.labels.short }}</span>
         <span class="hidden sm:inline">{{ fullLabel }}</span>
       </template>
       <template v-else>{{ fullLabel }}</template>
     </UButton>
-    <UDropdownMenu :items="items" :content="{ align: 'end' }" :ui="{ content: 'w-64' }">
-      <UButton
-        :size="size"
-        icon="i-hugeicons-arrow-down-01"
-        :aria-label="props.labels.otherPlatform"
-        class="border-l border-on-accent/20"
-      />
-      <template #download-label="{ item }">
-        <span class="flex w-full justify-between gap-3">
-          <span class="text-ink">{{ item.label }}</span>
-          <span class="text-muted">{{ item.detail }}</span>
-        </span>
-      </template>
-    </UDropdownMenu>
-  </UFieldGroup>
+    <template #download-label="{ item }">
+      <span class="flex w-full justify-between gap-3">
+        <span class="text-ink">{{ item.label }}</span>
+        <span class="text-muted">{{ item.detail }}</span>
+      </span>
+    </template>
+  </UDropdownMenu>
 
   <UModal
     v-model:open="open"

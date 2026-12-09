@@ -40,10 +40,10 @@
   --color-status-live: #15803d;
   --color-status-danger: #b91c1c;
 
-  /* Type: Newsreader (serif) for headlines, Geist for everything else; both loaded by Astro's font API. */
+  /* Type: Instrument Serif for headlines, Geist for everything else; both loaded by Astro's font API. */
   --font-*: initial;
   --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-newsreader), ui-serif, Georgia, serif;
+  --font-display: var(--font-instrument-serif), ui-serif, Georgia, serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --font-weight-light: 300;
   --font-weight-normal: 400;
@@ -65,7 +65,7 @@
   --text-display--line-height: 1.02;
   --text-watermark: clamp(7rem, 36vw, 40rem);
   --text-watermark--line-height: 0.78;
-  --tracking-display: -0.02em;
+  --tracking-display: -0.01em;
   --tracking-tight: -0.015em;
   --tracking-label: 0.02em;
   --leading-body: 1.65;

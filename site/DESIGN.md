@@ -42,17 +42,17 @@ colors:
   status-danger-dark: "#f87171"
 typography:
   display:
-    fontFamily: "Newsreader"
+    fontFamily: "Instrument Serif"
     fontSize: clamp(2.75rem, 6vw, 4.75rem)
     fontWeight: 400
     lineHeight: 1.02
-    letterSpacing: -0.02em
+    letterSpacing: -0.01em
   title:
-    fontFamily: "Newsreader"
+    fontFamily: "Instrument Serif"
     fontSize: clamp(2.25rem, 4vw, 3rem)
     fontWeight: 400
     lineHeight: 1.08
-    letterSpacing: -0.02em
+    letterSpacing: -0.01em
   heading:
     fontFamily: "Geist"
     fontSize: 1.5rem
@@ -132,9 +132,9 @@ Status colours are information, never decoration. They appear in small dots, pil
 
 ## Typography
 
-Two families, in the editorial spirit of resurf.so: **Newsreader**, a bookish variable serif with an optical-size axis, for `h1`/`h2` and other display text (`--font-display`), and **Geist** (Vercel) for everything else (`--font-sans`), including `h3`/`h4` card and point titles. Both are self-hosted from `@fontsource-variable/*` through Astro's font API (`--font-newsreader`, `--font-geist`); Astro preloads each upright variable file, uses `font-display: swap`, and generates metric-matched fallbacks. `--font-mono` is the system monospace stack for repo paths, hashes and field values.
+Two families, in the editorial spirit of resurf.so: **Instrument Serif**, a narrow, high-contrast display serif (one weight, 400, with italic), for `h1`/`h2` and other display text (`--font-display`), and **Geist** (Vercel) for everything else (`--font-sans`), including `h3`/`h4` card and point titles. Both are self-hosted from `@fontsource/instrument-serif` and `@fontsource-variable/geist` through Astro's font API (`--font-instrument-serif`, `--font-geist`); Astro preloads each upright file, uses `font-display: swap`, and generates metric-matched fallbacks. `--font-mono` is the system monospace stack for repo paths, hashes and field values.
 
-The scale has six roles (`--text-*`): `label` 0.75rem/1.5, `small` 0.875rem/1.55, `body` 1rem/1.65, `heading` 1.5rem/1.25, `title` `clamp(2.25rem, 4vw, 3rem)`/1.08 and `display` `clamp(2.75rem, 6vw, 4.75rem)`/1.02. Components use the matching utilities (`text-label`, `text-small`, `text-body`, `text-heading`, `text-title`, `text-display`) and never numeric size classes; the six roles are the whole scale. (Tailwind's numeric steps, palette, radii and shadows remain defined only for Nuxt UI's internal classes; Nuxt UI's colours map onto these tokens through the `--ui-*` variables in `src/styles/global.css`.) `display` is reserved for the home hero. `title` covers page and article titles, featured posts, the closing CTA and major section headlines; `heading` covers sub-section headings, card titles and product-mock headings; `body` is all prose, navigation and controls; `small` is supporting copy and metadata in larger blocks; `label` is the smallest step for dates, categories, eyebrows and column headings. Display type is Newsreader at weight 400 with slightly tight tracking (`tracking-display`, -0.02em); body copy is Geist 400; `h3`/`h4` are Geist 500. The footer watermark uses its own `watermark` step (`clamp(7rem, 36vw, 40rem)`, line-height 0.78) as decorative artwork, not part of the text scale.
+The scale has six roles (`--text-*`): `label` 0.75rem/1.5, `small` 0.875rem/1.55, `body` 1rem/1.65, `heading` 1.5rem/1.25, `title` `clamp(2.25rem, 4vw, 3rem)`/1.08 and `display` `clamp(2.75rem, 6vw, 4.75rem)`/1.02. Components use the matching utilities (`text-label`, `text-small`, `text-body`, `text-heading`, `text-title`, `text-display`) and never numeric size classes; the six roles are the whole scale. (Tailwind's numeric steps, palette, radii and shadows remain defined only for Nuxt UI's internal classes; Nuxt UI's colours map onto these tokens through the `--ui-*` variables in `src/styles/global.css`.) `display` is reserved for the home hero. `title` covers page and article titles, featured posts, the closing CTA and major section headlines; `heading` covers sub-section headings, card titles and product-mock headings; `body` is all prose, navigation and controls; `small` is supporting copy and metadata in larger blocks; `label` is the smallest step for dates, categories, eyebrows and column headings. Display type is Instrument Serif at weight 400 with slightly tight tracking (`tracking-display`, -0.01em); body copy is Geist 400; `h3`/`h4` are Geist 500. The footer watermark uses its own `watermark` step (`clamp(7rem, 36vw, 40rem)`, line-height 0.78) as decorative artwork, not part of the text scale.
 
 ## Layout
 

@@ -20,7 +20,7 @@ const nuxtUiComponents = realpathSync(fileURLToPath(new URL("./node_modules/@nux
 
 export default defineConfig({
   site: siteUrl,
-  // Geist and Newsreader ship with the site (no third-party font request). Astro writes the
+  // Geist and Instrument Serif ship with the site (no third-party font request). Astro writes the
   // @font-face rules, a preload and a metric-matched fallback so the swap causes no layout shift.
   fonts: [
     {
@@ -35,16 +35,16 @@ export default defineConfig({
         ],
       },
     },
-    // Newsreader: the editorial serif for page and section headlines (--font-display). Body stays in Geist.
+    // Instrument Serif: the editorial serif for page and section headlines (--font-display). Body stays in Geist.
     {
       provider: fontProviders.local(),
-      name: "Newsreader",
-      cssVariable: "--font-newsreader",
+      name: "Instrument Serif",
+      cssVariable: "--font-instrument-serif",
       fallbacks: ["ui-serif", "Georgia", "serif"],
       options: {
         variants: [
-          { src: ["@fontsource-variable/newsreader/files/newsreader-latin-opsz-normal.woff2"], weight: "200 800", style: "normal", display: "swap" },
-          { src: ["@fontsource-variable/newsreader/files/newsreader-latin-opsz-italic.woff2"], weight: "200 800", style: "italic", display: "swap" },
+          { src: ["@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2"], weight: "400", style: "normal", display: "swap" },
+          { src: ["@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2"], weight: "400", style: "italic", display: "swap" },
         ],
       },
     },
