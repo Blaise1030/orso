@@ -112,7 +112,10 @@ const row = `m-0 flex items-center gap-2 rounded-md px-2 py-1.5 ${ease}`;
           {key === "host" && (
             <div class="flex flex-col items-center gap-3">
               <span class:list={[piece, ease, "group/mac flex w-24 flex-col items-center gap-2 px-3 py-4 text-label text-ink hover:-translate-y-1 hover:shadow-raised"]}>
-                <UIcon name="i-hugeicons-apple" class:list={[ease, "size-7 group-hover/mac:-rotate-6 group-hover/mac:scale-110"]} />{t("home.keep.art.macApp")}
+                <picture class:list={[ease, "group-hover/mac:-rotate-6 group-hover/mac:scale-110"]}>
+                  <source srcset="/logos/apple-on-dark.svg" media="(prefers-color-scheme: dark)" />
+                  <img src="/logos/apple.svg" alt="" width="28" height="28" class="size-7 object-contain" loading="lazy" decoding="async" />
+                </picture>{t("home.keep.art.macApp")}
               </span>
               <div class="flex gap-2">
                 <UBadge color="neutral" variant="outline" size="sm" class="rounded-full" icon="i-hugeicons-cancel-01" label={t("home.keep.art.noServer")} />
