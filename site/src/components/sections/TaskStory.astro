@@ -41,7 +41,7 @@ const sizes = "(min-width: 72rem) 68rem, 100vw";
 
   {steps.map((step, index) => (
     <article aria-labelledby={`taskstory-${step.key}`}>
-      <header class="frame-cell px-6 pt-16 pb-12 md:px-10 md:pt-20">
+      <header class="frame-cell px-6 pt-16 pb-4 md:px-10 md:pt-20">
         <p class="font-mono text-label text-muted">{String(index + 1).padStart(2, "0")}</p>
         <h3 id={`taskstory-${step.key}`} class="mt-4 max-w-3xl font-display text-title font-normal tracking-display text-ink">
           {t(`home.taskStory.steps.${step.key}.title`)}
