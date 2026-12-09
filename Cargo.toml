@@ -167,6 +167,10 @@ name = "changes_leave"
 path = "tests/changes/changes_leave.rs"
 
 [[test]]
+name = "remote_tasks"
+path = "tests/changes/remote_tasks.rs"
+
+[[test]]
 name = "conflict_preview"
 path = "tests/changes/conflict_preview.rs"
 

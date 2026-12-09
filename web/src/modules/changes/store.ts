@@ -22,6 +22,8 @@ interface PendingSwitch {
   branch: string;
   fromTitle: string;
   toTitle: string;
+  /** A remote task: confirming fetches it first. */
+  remote?: true;
 }
 
 /** A share/publish that hit a colliding remote copy, retried once combining succeeds. */
@@ -357,6 +359,8 @@ export const useChangesStore = defineStore("changes", () => {
   }
 
   async function switchTo(id: string, branch: string): Promise<Change | null> {
+    const target = items.value.find((c) => c.branch === branch);
+    const remote = target?.remote === true;
     // A chat turn is running for this project: hold the switch until the user confirms,
     // so the agent is never left mid-thought on the wrong draft.
     if (useChatStore().runningChatIds(id).length) {
@@ -364,21 +368,25 @@ export const useChangesStore = defineStore("changes", () => {
         projectId: id,
         branch,
         fromTitle: active.value?.title ?? "the live site",
-        toTitle: items.value.find((c) => c.branch === branch)?.title ?? branch,
+        toTitle: target?.title ?? branch,
+        ...(remote ? { remote: true as const } : {}),
       };
       return null;
     }
-    return performSwitch(id, branch);
+    return performSwitch(id, branch, remote);
   }
 
-  async function performSwitch(id: string, branch: string): Promise<Change> {
+  /** `remote` picks up a task PR's branch that isn't local yet. */
+  async function performSwitch(id: string, branch: string, remote = false): Promise<Change> {
     toast.info("Opening this draft…");
     // The old change's poll must not fire mid-switch.
     stopStatusPolling();
     switching.value = true;
     error.value = null;
     try {
-      const change = await daemon.api.switchChange(id, branch);
+      const change = remote
+        ? await daemon.api.switchChange(id, branch, { remote: true })
+        : await daemon.api.switchChange(id, branch);
       projectId.value = id;
       active.value = change;
       prUrl.value = change.prUrl ?? null;
@@ -411,7 +419,7 @@ export const useChangesStore = defineStore("changes", () => {
       error.value = errorMessage(e);
       throw e;
     }
-    return performSwitch(pending.projectId, pending.branch);
+    return performSwitch(pending.projectId, pending.branch, pending.remote === true);
   }
 
   function cancelSwitch() {
