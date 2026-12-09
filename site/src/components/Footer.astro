@@ -1,6 +1,7 @@
 ---
 // Site footer: the closing CTA, then the brand and tagline beside three link columns, then a bottom
-// bar with the copyright and legal links — all on the page background. Links fade to ink and draw an
+// bar with the copyright and legal links, then the bear logo drawn huge and cut off by the page's
+// bottom edge — all on the page background. Links fade to ink and draw an
 // underline on hover; external links carry an arrow that nudges out. Group and link data live in `src/site.ts`.
 import BearMark from "./BearMark.astro";
 import UButton from "@nuxt/ui/components/Button.vue";
@@ -106,6 +107,11 @@ const year = new Date().getFullYear();
           ))}
         </ul>
       </div>
+    </div>
+
+    <!-- The large bear: the logo SVG across the full column in a soft tone, its feet running off the page's bottom edge. -->
+    <div class="page mx-auto mt-8 max-w-6xl" aria-hidden="true">
+      <BearMark class="block h-auto w-full text-mist" viewBox="4.6 7.4 39.1 15.6" />
     </div>
   </div>
 </footer>
