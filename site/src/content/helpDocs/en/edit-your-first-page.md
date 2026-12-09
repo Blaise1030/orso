@@ -17,6 +17,12 @@ If you start editing while you're on the live site, orso opens the same **New ta
 
 To switch to another task, or go back to the live site, choose the current task in the header.
 
+### Pick up a teammate's task
+
+The Tasks menu also lists open pull requests that carry your project's label (`prLabels` in `orso.yml`, `orso` by default), including drafts and pull requests opened by teammates. One you don't have on this computer yet shows a **Remote** badge. Choose it, and orso fetches its branch from GitHub and switches to it, so you can keep editing and sharing on the same pull request. You need to be signed in to GitHub for these to show.
+
+A labelled pull request can be on any branch, not only one orso started. On a task picked up from such a branch, **Delete** and **Sync with live site** aren't offered.
+
 ## Make an edit
 
 You can edit in three ways:

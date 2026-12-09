@@ -102,7 +102,7 @@ The first line is a comment that points editors such as VS Code at orso's schema
 | `install` | The command that installs your site's packages | [Project](/help/orso-yml-project/) |
 | `dev` | The command that starts your site's dev server | [Project](/help/orso-yml-project/) |
 | `mergeMethod` | How **Publish** merges a task: `squash` or `merge` | [Settings](/help/orso-yml-settings/) |
-| `prLabels` | Labels on the pull requests orso opens | [Settings](/help/orso-yml-settings/) |
+| `prLabels` | Labels on the pull requests orso opens, and which pull requests the Tasks menu lists | [Settings](/help/orso-yml-settings/) |
 | `content` | The collections, single files and sidebar groups in the Content tab | [Content](/help/orso-yml-content/) and [Fields](/help/orso-yml-fields/) |
 | `components` | Field groups you define once and reuse by name | [Components](/help/orso-yml-components/) |
 | `contentMerge` | Whether saves keep keys your fields don't describe | [Settings](/help/orso-yml-settings/) |

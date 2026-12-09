@@ -112,7 +112,7 @@ An empty value means the default. A value other than `squash` or `merge` is mark
 
 | Key | Type | Default | What it does |
 | --- | --- | --- | --- |
-| `prLabels` | list of strings | `[orso]` | Labels added to the pull requests orso opens. `[]` adds none |
+| `prLabels` | list of strings | `[orso]` | Labels added to the pull requests orso opens, and the labels that put a pull request in the Tasks menu. `[]` adds none |
 
 ```yaml
 prLabels:
@@ -121,3 +121,5 @@ prLabels:
 ```
 
 Each label can be up to 50 characters. **Settings** won't save a longer label. When orso adds labels, it skips blank ones, repeats and any over 50 characters, so a bad label never stops a pull request.
+
+The same labels decide which open pull requests the Tasks menu lists for anyone to pick up, drafts included (letter case doesn't matter). A pull request on a `content/` branch is listed even without a label, and pull requests from forks never are. See [Pick up a teammate's task](/help/edit-your-first-page/#pick-up-a-teammates-task).

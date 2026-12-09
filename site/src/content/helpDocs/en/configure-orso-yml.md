@@ -33,7 +33,7 @@ Every field is optional.
 | `installDir` | Where to run the install command                 | The repo root                           |
 | `install`    | The install command                              | `npm install --no-audit --no-fund --no-progress` |
 | `dev`        | The dev server command. It must contain `{port}` | `npm run dev -- --port {port} --host {host} --ignore-lock` |
-| `prLabels`   | Labels added to pull requests orso opens         | `[orso]`. Use `[]` for none             |
+| `prLabels`   | Labels added to pull requests orso opens; labelled pull requests show in the Tasks menu | `[orso]`. Use `[]` for none             |
 | `mergeMethod` | How **Publish** merges a task: `squash` adds the whole task as one commit, `merge` keeps each saved step as its own commit | `squash` |
 | `content`    | Collections, single files and sidebar groups orso shows in the Content tab, with their fields, list view, filename template, and preview link | Read from your Astro content config |
 | `contentMerge` | When `true`, saves keep keys that are not in the schema. When `false`, saves rewrite the document from the schema | `true` |
