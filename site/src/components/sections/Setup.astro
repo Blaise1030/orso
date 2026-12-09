@@ -31,9 +31,8 @@ const projects = await landingShot("setup-projects");
 <section id="setup" aria-labelledby="setup-title">
   <div class="frame-cell px-6 pt-16 md:px-10 md:pt-20">
     <div class="relative isolate overflow-hidden rounded-xl bg-sand px-6 pt-16 text-center md:px-16 md:pt-24">
-      <!-- Painted backdrop: fades from sand at the top (behind the text and tabs) to clear around the laptop. -->
+      <!-- Painted backdrop across the whole panel, with no fade. -->
       <Painting id="alps" class="-z-10" />
-      <div class="absolute inset-0 -z-10 bg-linear-to-b from-sand from-25% via-sand/70 via-45% to-sand/0 to-75%" aria-hidden="true"></div>
       <h2 id="setup-title" class="mx-auto mb-8 max-w-3xl text-title tracking-display text-ink">{t("home.setup.title")}</h2>
 
       <SetupSteps client:visible steps={steps} label={t("home.setup.tabsLabel")} aspect={`${projects.width} / ${projects.height}`}>

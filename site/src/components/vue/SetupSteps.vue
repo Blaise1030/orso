@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import UBadge from "@nuxt/ui/components/Badge.vue";
 import UTabs from "@nuxt/ui/components/Tabs.vue";
 
 /**
@@ -15,7 +16,7 @@ const props = defineProps<{ steps: SetupStep[]; label: string; aspect: string }>
 const active = ref("0");
 const index = computed(() => Number(active.value));
 const items = computed(() =>
-  props.steps.map((step, i) => ({ label: `${i + 1}  ${step.title.replace(/\.$/, "")}`, value: String(i) })),
+  props.steps.map((step, i) => ({ label: step.title.replace(/\.$/, ""), value: String(i) })),
 );
 </script>
 
@@ -32,9 +33,23 @@ const items = computed(() =>
       :ui="{
         list: 'flex-wrap justify-center gap-1 rounded-full bg-mist p-1',
         indicator: 'rounded-full bg-surface shadow-soft',
-        trigger: 'rounded-full px-4 py-1.5 text-small text-muted whitespace-pre hover:text-ink data-[state=active]:text-ink',
+        trigger: 'rounded-full py-1.5 ps-1.5 pe-4 text-small text-muted hover:text-ink data-[state=active]:text-ink',
       }"
-    />
+    >
+      <!-- Each step's number as a round badge before its label; the active step's badge is solid. -->
+      <template #default="{ item, index: i }">
+        <span class="flex items-center gap-2">
+          <UBadge
+            :label="String(i + 1)"
+            color="neutral"
+            :variant="i === index ? 'solid' : 'soft'"
+            size="sm"
+            class="size-5 justify-center rounded-full p-0 tabular-nums"
+          />
+          <span>{{ item.label }}</span>
+        </span>
+      </template>
+    </UTabs>
 
     <p class="mx-auto mt-6 min-h-20 max-w-measure text-body text-muted" aria-live="polite">
       {{ props.steps[index]?.body }}
