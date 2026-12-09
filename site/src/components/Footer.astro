@@ -71,7 +71,7 @@ const watermark = site.name.split(" ").at(-1);
           <p class="mt-4 max-w-xs text-small text-muted">{t("site.tagline")}</p>
         </div>
 
-        <nav class="grid max-w-4xl grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4" aria-label={t("footer.label")}>
+        <nav class="grid w-full grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4" aria-label={t("footer.label")}>
           {groups.map((group) => (
             <div>
               <p class="text-label text-muted">{group.label}</p>
