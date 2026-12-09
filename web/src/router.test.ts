@@ -1,8 +1,13 @@
-import { describe, expect, it } from "vitest";
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { codePath, contentPath, historyPath, projectPath, projectTabFromRoute, reviewPath, routes, settingsPath } from "./router";
 
+import { setFeature } from "./lib/features";
+
 const router = () => createRouter({ history: createMemoryHistory(), routes });
+
+afterEach(() => setFeature("plugins", false));
 
 describe("router", () => {
   it("builds project paths with the id encoded and a tab segment", () => {
@@ -22,6 +27,19 @@ describe("router", () => {
     await r.push("/p/site");
     expect(r.currentRoute.value.name).toBe("project-preview");
     expect(r.currentRoute.value.path).toBe("/p/site/preview");
+  });
+
+  it("sends a Plugins link to the first tab while Plugins is turned off", async () => {
+    const r = router();
+    await r.push("/p/site/plugins");
+    expect(r.currentRoute.value.path).toBe("/p/site/preview");
+  });
+
+  it("opens a Plugins link once Plugins is turned on", async () => {
+    setFeature("plugins", true);
+    const r = router();
+    await r.push("/p/site/plugins");
+    expect(r.currentRoute.value.name).toBe("project-plugins");
   });
 
   it("round-trips a content entry and a nested file path through the URL", () => {

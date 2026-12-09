@@ -15,6 +15,7 @@ vi.mock("@/lib/chatPanelLayout", () => {
   };
 });
 import Workspace from "./Workspace.vue";
+import { setFeature } from "@/lib/features";
 
 const empty = { render: () => null };
 const PreviewStub = defineComponent({
@@ -60,6 +61,7 @@ async function setup(start: string) {
       { path: "/p/:id/code", name: "project-code", component: counted("FilesPanel") },
       { path: "/p/:id/changes", name: "project-changes", component: counted("ChangesPage") },
       { path: "/p/:id/design", name: "project-design", component: counted("DesignPanel") },
+      { path: "/p/:id/plugins", name: "project-plugins", component: empty },
     ],
   });
   await router.push(start);
@@ -73,6 +75,15 @@ async function setup(start: string) {
 }
 
 describe("Workspace", () => {
+  it("leaves the Plugins page for the first tab when Plugins is turned off", async () => {
+    setFeature("plugins", true);
+    const { router } = await setup("/p/site/plugins");
+    expect(router.currentRoute.value.name).toBe("project-plugins");
+    setFeature("plugins", false);
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/p/site/preview");
+  });
+
   it("keeps the code, changes and history pages loaded when switching away and back", async () => {
     for (const k of Object.keys(mounts)) delete mounts[k];
     const { w, router } = await setup("/p/site/changes");

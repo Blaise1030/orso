@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router";
 import HomePage from "@/app/HomePage.vue";
 import ProjectPage from "@/app/ProjectPage.vue";
-import { firstTab } from "@/lib/tabOrder";
+import { firstTab, isTabHidden } from "@/lib/tabOrder";
 
 // Each tab's panel loads when it is first opened, so start-up doesn't pay for the editor,
 // the file trees and every other panel at once. The shell and the home page stay in the app chunk.
@@ -99,6 +99,9 @@ export const routes: RouteRecordRaw[] = [
         path: "plugins",
         name: "project-plugins",
         component: PluginsPanel,
+        // Plugins is an experimental feature: until it's turned on, a link to it opens the first tab.
+        beforeEnter: (to) =>
+          isTabHidden("plugins") ? { name: `project-${firstTab()}`, params: { id: to.params.id } } : true,
         props: (r) => ({ projectId: r.params.id as string }),
       },
       {
