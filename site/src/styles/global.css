@@ -356,11 +356,11 @@
 }
 
 /*
- * Footer links: muted text that fades to ink while an underline draws in from the left; an external
+ * Quiet links (header nav, footer): muted text that fades to ink while an underline draws in from the left; an external
  * link's arrow sits faded and nudges up-right. `press` gives a control a small give when clicked.
  * All of it is transitions on hover/focus/active, so the reduced-motion rule below switches it off.
  */
-@utility footer-link {
+@utility quiet-link {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
@@ -372,22 +372,22 @@
     color: var(--color-ink);
   }
 }
-@utility footer-link-label {
+@utility quiet-link-label {
   background-image: linear-gradient(currentColor, currentColor);
   background-position: 0 100%;
   background-repeat: no-repeat;
   background-size: 0% 1px;
   transition: background-size var(--transition-duration-gentle) var(--ease-settle);
-  :where(.footer-link:hover, .footer-link:focus-visible) > & {
+  :where(.quiet-link:hover, .quiet-link:focus-visible) > & {
     background-size: 100% 1px;
   }
 }
-@utility footer-link-arrow {
+@utility quiet-link-arrow {
   opacity: 0.5;
   transition:
     opacity var(--transition-duration-quick) var(--ease-gentle),
     translate var(--transition-duration-gentle) var(--ease-settle);
-  :where(.footer-link:hover, .footer-link:focus-visible) > & {
+  :where(.quiet-link:hover, .quiet-link:focus-visible) > & {
     opacity: 1;
     translate: 0.125rem -0.125rem;
   }

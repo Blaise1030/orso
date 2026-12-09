@@ -76,14 +76,14 @@ const year = new Date().getFullYear();
                 {group.links.map((link) => (
                   <li>
                     <a
-                      class="footer-link group/link"
+                      class="quiet-link group/link"
                       href={path(link.href)}
                       rel={external(link.href) ? "noopener noreferrer" : undefined}
                       target={external(link.href) ? "_blank" : undefined}
                     >
-                      <span class="footer-link-label">{link.label}</span>
+                      <span class="quiet-link-label">{link.label}</span>
                       {external(link.href) && (
-                        <UIcon name="i-hugeicons-arrow-up-right-01" class="footer-link-arrow size-3.5" aria-hidden="true" />
+                        <UIcon name="i-hugeicons-arrow-up-right-01" class="quiet-link-arrow size-3.5" aria-hidden="true" />
                       )}
                     </a>
                   </li>
@@ -99,8 +99,8 @@ const year = new Date().getFullYear();
         <ul class="m-0 flex list-none flex-wrap gap-x-6 gap-y-2 p-0" aria-label={t("footer.groups.Legal")}>
           {legal.map((link) => (
             <li>
-              <a class="footer-link" href={path(link.href)} rel={external(link.href) ? "noopener noreferrer" : undefined}>
-                <span class="footer-link-label">{link.label}</span>
+              <a class="quiet-link" href={path(link.href)} rel={external(link.href) ? "noopener noreferrer" : undefined}>
+                <span class="quiet-link-label">{link.label}</span>
               </a>
             </li>
           ))}
