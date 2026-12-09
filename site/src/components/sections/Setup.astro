@@ -1,6 +1,7 @@
 ---
 import AppShot from "../vue/AppShot.vue";
 import BearMark from "../BearMark.astro";
+import Painting from "../Painting.astro";
 import DownloadButton from "../vue/DownloadButton.vue";
 import SetupSteps from "../vue/SetupSteps.vue";
 import { getI18n } from "../../i18n";
@@ -29,7 +30,10 @@ const projects = await landingShot("setup-projects");
 -->
 <section id="setup" aria-labelledby="setup-title">
   <div class="frame-cell px-6 pt-16 md:px-10 md:pt-20">
-    <div class="overflow-hidden rounded-xl bg-sand px-6 pt-16 text-center md:px-16 md:pt-24">
+    <div class="relative isolate overflow-hidden rounded-xl bg-sand px-6 pt-16 text-center md:px-16 md:pt-24">
+      <!-- Painted backdrop: fades from sand at the top (behind the text and tabs) to clear around the laptop. -->
+      <Painting id="alps" class="-z-10" />
+      <div class="absolute inset-0 -z-10 bg-linear-to-b from-sand from-25% via-sand/70 via-45% to-sand/0 to-75%" aria-hidden="true"></div>
       <h2 id="setup-title" class="mx-auto mb-8 max-w-3xl text-title tracking-display text-ink">{t("home.setup.title")}</h2>
 
       <SetupSteps client:visible steps={steps} label={t("home.setup.tabsLabel")} aspect={`${projects.width} / ${projects.height}`}>
