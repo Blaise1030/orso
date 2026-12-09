@@ -216,8 +216,9 @@ const items = computed<DropdownMenuItem[][]>(() => {
       />
     </div>
   </div>
-  <!-- Links out show their arrow at the item's end, not straight after the label. -->
-  <UDropdownMenu v-else :items="items" :content="{ align: 'end' }" :ui="{ content: 'min-w-56' }" :external-icon="false">
+  <!-- Links out show their arrow at the item's end, not straight after the label. Non-modal: a modal
+       menu locks <body>, which restyles the whole workspace behind it. -->
+  <UDropdownMenu v-else :items="items" :modal="false" :content="{ align: 'end' }" :ui="{ content: 'min-w-56' }" :external-icon="false">
     <UButton
       :color="props.variant === 'default' ? 'primary' : 'neutral'"
       :variant="props.variant === 'default' ? 'solid' : 'outline'"
