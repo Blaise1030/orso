@@ -6,6 +6,7 @@ import type { PrStatus } from "@/core/types";
 import { createFakeDaemon } from "@/test/fakeDaemon";
 import TaskActions from "./TaskActions.vue";
 import { useChangesStore } from "./store";
+import { newTaskOpen } from "./newTask";
 
 const routerPush = vi.hoisted(() => vi.fn());
 vi.mock("vue-router", async (orig) => ({ ...(await orig<typeof import("vue-router")>()), useRouter: () => ({ push: routerPush }) }));
@@ -21,6 +22,7 @@ vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn(), success: vi.fn(), info:
 
 afterEach(() => {
   document.body.innerHTML = "";
+  newTaskOpen.value = false;
 });
 
 function pr(state: PrStatus["state"], extra: Partial<PrStatus> = {}): PrStatus {
@@ -68,12 +70,14 @@ describe("TaskActions", () => {
     expect(wrapper.find('[data-testid="task-changes"]').exists()).toBe(false);
   });
 
-  it("on the live site offers only New task, which opens the new task dialog", async () => {
+  it("on the live site offers only New task, which opens the shared new task dialog", async () => {
     const { wrapper } = await mountActions(null);
     expect(wrapper.find('[data-testid="task-actions"]').exists()).toBe(false);
-    expect(wrapper.get('[data-testid="new-change-dialog"]').attributes("data-open")).toBe("false");
+    expect(newTaskOpen.value).toBe(false);
     await wrapper.get('[data-testid="header-new-task"]').trigger("click");
-    expect(wrapper.get('[data-testid="new-change-dialog"]').attributes("data-open")).toBe("true");
+    expect(newTaskOpen.value).toBe(true);
+    // The one dialog lives on the project page (so Mod+N reaches it from Reviews too); the header only opens it.
+    expect(wrapper.find('[data-testid="new-change-dialog"]').exists()).toBe(false);
   });
 
   it("puts the actions in the header, and the links in the status menu", async () => {

@@ -17,17 +17,32 @@ const ev = (init: KeyboardEventInit) => new KeyboardEvent("keydown", init);
 beforeEach(() => resetOverrides());
 
 describe("the action table", () => {
-  it("holds the four existing shortcuts with their default keys", () => {
+  it("holds every action with its label and default key, in the spec's order", () => {
     expect(ACTIONS.map((a) => [a.id, a.label, a.defaultKey])).toEqual([
       ["palette", "Command palette", "Mod+K"],
       ["settings", "App settings", "Mod+,"],
       ["projects", "Projects", "Mod+Shift+O"],
       ["settingsSearch", "Search settings", "Mod+F"],
+      ["newTask", "New task", "Mod+N"],
+      ["chat", "Show or hide chat", "Mod+J"],
+      ["reviewMode", "Switch between My work and Reviews", "Mod+Shift+R"],
+      ["go:preview", "Go to Preview", "Mod+1"],
+      ["go:content", "Go to Content", "Mod+2"],
+      ["go:design", "Go to Design", "Mod+3"],
+      ["go:code", "Go to Code", "Mod+4"],
+      ["go:plugins", "Go to Plugins", "Mod+5"],
+      ["go:settings", "Go to Project settings", "Mod+6"],
     ]);
   });
 
   it("starts every action on its default", () => {
-    expect(ACTIONS.map((a) => bindingFor(a.id))).toEqual(["Mod+K", "Mod+,", "Mod+Shift+O", "Mod+F"]);
+    expect(ACTIONS.map((a) => bindingFor(a.id))).toEqual(ACTIONS.map((a) => a.defaultKey));
+  });
+
+  it("binds each Go to key on its own, so rebinding one tab leaves the others", () => {
+    setBinding("go:content", "Mod+9");
+    expect(bindingFor("go:content")).toBe("Mod+9");
+    expect(bindingFor("go:design")).toBe("Mod+3");
   });
 });
 

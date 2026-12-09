@@ -12,6 +12,7 @@ export { default as GetLatestButton } from "./GetLatestButton.vue";
 export { default as NewChangeDialog } from "./NewChangeDialog.vue";
 export { default as TaskActions } from "./TaskActions.vue";
 export { report, getLatest } from "./getLatest";
+export { newTaskOpen } from "./newTask";
 export { useChangesStore } from "./store";
 
 export const ChangesPage = () => import("./ChangesPage.vue");

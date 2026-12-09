@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter, RouterView } from "vue-router";
 import { flushPromises, mount } from "@vue/test-utils";
 import { defineComponent, h } from "vue";
 import { createPinia, setActivePinia } from "pinia";
+import { resetOverrides } from "@/lib/keybindings";
 import { createFakeDaemon } from "@/test/fakeDaemon";
 import { queryPlugin } from "@/test/queryClient";
 
@@ -14,6 +15,19 @@ import ProjectRail from "./ProjectRail.vue";
 
 const Page = defineComponent({ props: { id: String }, setup: (props) => () => h(ProjectRail, { projectId: props.id! }) });
 const empty = { render: () => null };
+
+const mounted: { unmount(): void }[] = [];
+beforeEach(() => {
+  resetOverrides();
+  vi.stubGlobal("navigator", { platform: "MacIntel", userAgent: "" });
+});
+const press = (init: KeyboardEventInit) => {
+  const e = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+  window.dispatchEvent(e);
+  return e;
+};
+const modDigit = (n: number) => press({ key: String(n), code: `Digit${n}`, metaKey: true });
+const modShiftR = () => press({ key: "R", code: "KeyR", metaKey: true, shiftKey: true });
 
 async function setup(start: string, waiting = 0) {
   hoisted.daemon = createFakeDaemon({
@@ -33,6 +47,9 @@ async function setup(start: string, waiting = 0) {
         { path: "preview", name: "project-preview", component: empty },
         { path: "content/:rest(.*)?", name: "project-content", component: empty },
         { path: "code/:rest(.*)?", name: "project-code", component: empty },
+        { path: "design", name: "project-design", component: empty },
+        { path: "plugins", name: "project-plugins", component: empty },
+        { path: "settings", name: "project-settings", component: empty },
         { path: "history", name: "project-history", component: empty },
         { path: "review/:number?", name: "project-review", component: empty },
       ] },
@@ -40,6 +57,7 @@ async function setup(start: string, waiting = 0) {
   });
   await router.push(start);
   const w = mount(RouterView, { global: { plugins: [router, queryPlugin().plugin] } });
+  mounted.push(w);
   await flushPromises();
   return { w, router };
 }
@@ -134,7 +152,11 @@ const order = (w: Awaited<ReturnType<typeof setup>>["w"]) =>
     .findAll('[data-testid^="workspace-tab-"]')
     .map((t) => t.attributes("data-testid")!.slice("workspace-tab-".length));
 
-afterEach(() => localStorage.clear());
+afterEach(() => {
+  mounted.splice(0).forEach((w) => w.unmount());
+  localStorage.clear();
+  vi.unstubAllGlobals();
+});
 
 it("cannot be reordered: tabs are not draggable and Alt+arrows do nothing", async () => {
   const { w } = await setup("/p/site/preview");
@@ -148,4 +170,64 @@ it("keeps tabs missing from a saved order, and drops unknown ones", async () => 
   localStorage.setItem("orso.rail.order", JSON.stringify(["code", "gone", "preview"]));
   const { w } = await setup("/p/site/preview");
   expect(order(w)).toEqual(["code", "preview", "content", "design", "plugins", "settings"]);
+});
+
+it.each([
+  [1, "project-preview"],
+  [2, "project-content"],
+  [3, "project-design"],
+  [4, "project-code"],
+  [5, "project-plugins"],
+  [6, "project-settings"],
+])("Mod+%i opens %s in My work", async (n, name) => {
+  const { router } = await setup("/p/site/history");
+  const e = modDigit(n);
+  await flushPromises();
+  expect(e.defaultPrevented).toBe(true);
+  expect(router.currentRoute.value.name).toBe(name);
+});
+
+it("keeps a Go to key on its tab when the rail's saved order changes", async () => {
+  localStorage.setItem("orso.rail.order", JSON.stringify(["code", "preview", "content", "design", "plugins", "settings"]));
+  const { w, router } = await setup("/p/site/preview");
+  // The saved order is in effect: Code is drawn first, yet Mod+2 is still Content, not the tab in second place.
+  expect(order(w)[0]).toBe("code");
+  modDigit(2);
+  await flushPromises();
+  expect(router.currentRoute.value.name).toBe("project-content");
+});
+
+it("ignores the Go to keys in Reviews", async () => {
+  const { w, router } = await setup("/p/site/review");
+  for (const n of [1, 2, 3, 4, 5, 6]) modDigit(n);
+  await flushPromises();
+  expect(router.currentRoute.value.name).toBe("project-review");
+  expect(w.find('[data-testid="workspace-tab-preview"]').exists()).toBe(false);
+});
+
+it("Mod+Shift+R goes to Reviews, and back to the tab it left", async () => {
+  const { router } = await setup("/p/site/code");
+  modShiftR();
+  await flushPromises();
+  expect(router.currentRoute.value.name).toBe("project-review");
+  modShiftR();
+  await flushPromises();
+  expect(router.currentRoute.value.name).toBe("project-code");
+});
+
+it("Mod+Shift+R from Reviews opens the first tab when there is no tab to return to", async () => {
+  const { router } = await setup("/p/site/review");
+  modShiftR();
+  await flushPromises();
+  expect(router.currentRoute.value.name).toBe("project-preview");
+});
+
+it("handles none of its keys once the rail is gone, and leaves them to the browser", async () => {
+  const { w, router } = await setup("/p/site/content");
+  const push = vi.spyOn(router, "push");
+  w.unmount();
+  const keys = [modDigit(1), modShiftR()];
+  await flushPromises();
+  expect(keys.map((e) => e.defaultPrevented)).toEqual([false, false]);
+  expect(push).not.toHaveBeenCalled();
 });
