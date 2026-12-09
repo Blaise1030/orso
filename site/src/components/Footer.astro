@@ -62,8 +62,8 @@ const watermark = site.name.split(" ").at(-1);
 
   <div class="bg-surface">
     <div class="page mx-auto max-w-6xl pt-section">
-      <!-- After resurf.so: a hairline, then the brand and tagline in the left third beside four link columns. -->
-      <div class="grid gap-12 border-t border-line pt-16 lg:grid-cols-3">
+      <!-- After resurf.so: the brand and tagline in the left third beside four link columns. -->
+      <div class="grid gap-12 lg:grid-cols-3">
         <div>
           <a class="group/brand inline-flex items-center gap-2.5 text-ink" href={path("/")} aria-label={t("site.homeLabel", { name: site.name })}>
             <BearMark class="h-6 w-auto transition-transform duration-gentle ease-settle group-hover/brand:-translate-y-0.5" />
