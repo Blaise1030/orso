@@ -46,13 +46,12 @@ struct SwitchRequest {
     remote: bool,
 }
 
-/// The task PRs the Tasks list offers as remote rows. Only `content/*` heads for now: those
-/// are the branches orso can work on once picked up.
+/// The task PRs the Tasks list offers as remote rows: any head branch but `main`, once each.
 fn pickable(pulls: Vec<github::TaskPull>) -> Vec<github::TaskPull> {
     let mut seen = std::collections::HashSet::new();
     pulls
         .into_iter()
-        .filter(|p| p.branch.starts_with(github::TASK_BRANCH_PREFIX))
+        .filter(|p| p.branch != "main")
         .filter(|p| seen.insert(p.branch.clone()))
         .collect()
 }
@@ -156,8 +155,9 @@ pub struct ProjectQuery {
 /// `GET /api/changes?project=` → `{ changes: [{ branch, title, lastEdited, prState?, remote? }, ...] }`.
 /// `prState` (draft/open/approved/merged/closed) is best effort: only for a GitHub project
 /// while signed in, and left out when GitHub can't be reached. After the local tasks, a
-/// `remote: true` row (draft or open) for each open task PR whose `content/*` branch isn't
-/// local; also best effort, within [`PR_STATE_TIMEOUT`].
+/// `remote: true` row (draft or open) for each open task PR whose head branch (never `main`)
+/// isn't local; also best effort, within [`PR_STATE_TIMEOUT`]. When GitHub answers, a
+/// picked-up non-`content/*` branch with no open task PR is unmarked and left out.
 pub async fn list(
     State(state): State<AppState>,
     q: Result<Query<ProjectQuery>, QueryRejection>,
@@ -168,15 +168,33 @@ pub async fn list(
         .get(&q.project)
         .await
         .ok_or_else(|| ApiError::enoent(format!("no such project: {}", q.project)))?;
-    let changes = changes::list(&project.dir).await?;
+    let mut changes = changes::list(&project.dir).await?;
     let mut items: Vec<Value> = changes.iter().map(change_json).collect();
     if let Some(repo) = project.repo.as_deref() {
         if state.github.token().await.is_some() {
             let branches: Vec<String> = changes.iter().map(|c| c.branch.clone()).collect();
-            let (states, pulls) = tokio::join!(
+            let (mut states, pulls) = tokio::join!(
                 state.github.pr_states(repo, &branches, PR_STATE_TIMEOUT),
                 task_pulls(&state, &project),
             );
+            // GitHub answered: a picked-up branch with no open task PR any more (closed, merged
+            // or unlabelled) is no longer a task. Unanswered, every local task stays.
+            if let Ok(pulls) = &pulls {
+                let mut i = 0;
+                while i < changes.len() {
+                    let branch = &changes[i].branch;
+                    let gone = !branch.starts_with(github::TASK_BRANCH_PREFIX)
+                        && !pulls.iter().any(|p| &p.branch == branch);
+                    if gone {
+                        changes::unmark_task(&project.dir, branch).await?;
+                        changes.remove(i);
+                        items.remove(i);
+                        states.remove(i);
+                    } else {
+                        i += 1;
+                    }
+                }
+            }
             for ((item, change), pr) in items.iter_mut().zip(&changes).zip(states) {
                 // A PR for other commits belongs to an earlier change that had this name.
                 if let Some(pr) = pr {
@@ -256,9 +274,7 @@ async fn pick_up(
         .get(&project_id)
         .await
         .ok_or_else(|| ApiError::enoent(format!("no such project: {project_id}")))?;
-    if crate::domain::ChangeBranch::parse(branch.as_str()).is_err()
-        || !branch.starts_with(github::TASK_BRANCH_PREFIX)
-    {
+    if crate::domain::ChangeBranch::parse(branch.as_str()).is_err() || branch == "main" {
         return Err(ApiError::badreq(format!("not a task branch: {branch}")));
     }
     let pulls = task_pulls(&state, &project).await.map_err(|e| {

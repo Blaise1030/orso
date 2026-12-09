@@ -104,6 +104,76 @@ async fn name_taken(dir: &Path, name: &str) -> Result<bool, ApiError> {
         .is_ok())
 }
 
+/// Git config key marking a branch picked up from a task PR as a task (see [`is_task_branch`]).
+fn task_marker_key(branch: &str) -> String {
+    format!("branch.{branch}.orsoTask")
+}
+
+/// Whether orso treats `branch` as a task: a `content/*` branch, or one marked
+/// `branch.<branch>.orsoTask = true` when it was picked up from a task PR. Never `main`.
+/// Local and offline: only git config is read.
+pub async fn is_task_branch(dir: &Path, branch: &str) -> bool {
+    if branch.is_empty() || branch == "main" {
+        return false;
+    }
+    branch.starts_with("content/") || is_marked(dir, branch).await
+}
+
+async fn is_marked(dir: &Path, branch: &str) -> bool {
+    run(
+        dir,
+        &["config", "--type=bool", "--get", &task_marker_key(branch)],
+    )
+    .await
+    .is_ok_and(|v| v.trim() == "true")
+}
+
+/// Branches marked as picked-up tasks, read in one git call.
+async fn marked_branches(dir: &Path) -> Vec<String> {
+    // Git lowercases the variable name (`orsotask`); the branch subsection keeps its case.
+    let out = run(
+        dir,
+        &[
+            "config",
+            "--type=bool",
+            "--get-regexp",
+            r"^branch\..*\.orsotask$",
+        ],
+    )
+    .await
+    .unwrap_or_default();
+    out.lines()
+        .filter_map(|line| {
+            let (key, value) = line.trim().split_once(' ')?;
+            let branch = key.strip_prefix("branch.")?.strip_suffix(".orsotask")?;
+            (value.trim() == "true" && branch != "main" && !branch.starts_with("content/"))
+                .then(|| branch.to_string())
+        })
+        .collect()
+}
+
+/// Mark `branch` as a task. The caller holds [`crate::git::lock_for`].
+async fn mark_task(dir: &Path, branch: &str) -> Result<(), ApiError> {
+    if branch.starts_with("content/") {
+        return Ok(());
+    }
+    run(dir, &["config", &task_marker_key(branch), "true"]).await?;
+    Ok(())
+}
+
+/// Stop treating a picked-up `branch` as a task (its PR is gone, or its work is in `main`).
+/// Writes git config under [`crate::git::lock_for`], so lists running at once don't collide.
+pub async fn unmark_task(dir: &Path, branch: &str) -> Result<(), ApiError> {
+    let lock = crate::git::lock_for(dir);
+    let _guard = lock.lock().await;
+    let key = task_marker_key(branch);
+    if run(dir, &["config", "--get", &key]).await.is_err() {
+        return Ok(());
+    }
+    run(dir, &["config", "--unset-all", &key]).await?;
+    Ok(())
+}
+
 /// Whether `branch` exists locally.
 pub async fn has_local_branch(dir: &Path, branch: &str) -> bool {
     branch_exists(dir, branch).await.unwrap_or(false)
@@ -235,7 +305,7 @@ pub async fn integrate_remote(
     env: &[(String, String)],
     author: &crate::git::Identity,
 ) -> Result<Integration, ApiError> {
-    if !branch.starts_with("content/") {
+    if !is_task_branch(dir, branch).await {
         return Err(ApiError::badreq("not a change branch"));
     }
     if !branch_exists(dir, branch).await? {
@@ -302,7 +372,7 @@ async fn advance_change(dir: &Path, branch: &str, old: &str, target: &str) -> Re
 
 /// Push `branch` to `origin` (authenticated via `env` from [`crate::github::GithubAuth::git_env`]).
 pub async fn push(dir: &Path, branch: &str, env: &[(String, String)]) -> Result<(), ApiError> {
-    if !branch.starts_with("content/") {
+    if !is_task_branch(dir, branch).await {
         return Err(ApiError::badreq("not a change branch"));
     }
     if !branch_exists(dir, branch).await? {
@@ -340,7 +410,7 @@ pub async fn description(dir: &Path, branch: &str) -> Option<String> {
 
 /// Load a change branch's display title (from branch description).
 pub async fn get(dir: &Path, branch: &str) -> Result<Change, ApiError> {
-    if !branch.starts_with("content/") {
+    if !is_task_branch(dir, branch).await {
         return Err(ApiError::badreq("not a change branch"));
     }
     if !branch_exists(dir, branch).await? {
@@ -375,13 +445,14 @@ pub async fn get(dir: &Path, branch: &str) -> Result<Change, ApiError> {
     })
 }
 
-/// Active change = current `content/*` branch (with its description title), else `None`.
+/// Active change = the current branch when it is a task ([`is_task_branch`]), with its
+/// description title, else `None`.
 pub async fn active(dir: &Path) -> Result<Option<Change>, ApiError> {
     let branch = run(dir, &["branch", "--show-current"])
         .await?
         .trim()
         .to_string();
-    if !branch.starts_with("content/") {
+    if !is_task_branch(dir, &branch).await {
         return Ok(None);
     }
     let title = branch_title(dir, &branch).await;
@@ -392,19 +463,19 @@ pub async fn active(dir: &Path) -> Result<Option<Change>, ApiError> {
     }))
 }
 
-/// Local `content/*` branches whose tip is not an ancestor of `main`, newest tip first.
+/// Local task branches ([`is_task_branch`]) whose tip is not an ancestor of `main`, newest
+/// tip first. A picked-up branch whose tip is in `main` is unmarked: it is no longer a task.
 pub async fn list(dir: &Path) -> Result<Vec<Change>, ApiError> {
-    let out = run(
-        dir,
-        &[
-            "for-each-ref",
-            "--sort=-committerdate",
-            "--format=%(refname:short)\t%(committerdate:unix)",
-            "refs/heads/content/",
-        ],
-    )
-    .await
-    .unwrap_or_default();
+    let marked = marked_branches(dir).await;
+    let mut patterns = vec!["refs/heads/content/".to_string()];
+    patterns.extend(marked.iter().map(|b| format!("refs/heads/{b}")));
+    let mut args = vec![
+        "for-each-ref",
+        "--sort=-committerdate",
+        "--format=%(refname:short)\t%(committerdate:unix)",
+    ];
+    args.extend(patterns.iter().map(String::as_str));
+    let out = run(dir, &args).await.unwrap_or_default();
 
     let mut changes = Vec::new();
     for line in out.lines() {
@@ -415,7 +486,8 @@ pub async fn list(dir: &Path) -> Result<Vec<Change>, ApiError> {
         let Some((branch, ts)) = line.split_once('\t') else {
             continue;
         };
-        if !branch.starts_with("content/") {
+        let picked_up = marked.iter().any(|m| m == branch);
+        if !branch.starts_with("content/") && !picked_up {
             continue;
         }
         // Tip reachable from main ⇒ already merged (or never diverged).
@@ -423,6 +495,9 @@ pub async fn list(dir: &Path) -> Result<Vec<Change>, ApiError> {
             .await
             .is_ok()
         {
+            if picked_up {
+                unmark_task(dir, branch).await?;
+            }
             continue;
         }
         let last_edited = ts.parse::<i64>().ok();
@@ -438,7 +513,7 @@ pub async fn list(dir: &Path) -> Result<Vec<Change>, ApiError> {
 
 /// Check out `branch` when the working tree is clean.
 pub async fn switch(dir: &Path, branch: &str) -> Result<Change, ApiError> {
-    if !branch.starts_with("content/") {
+    if !is_task_branch(dir, branch).await {
         return Err(ApiError::badreq("branch must be a content/* change"));
     }
     if !branch_exists(dir, branch).await? {
@@ -460,22 +535,31 @@ pub async fn switch(dir: &Path, branch: &str) -> Result<Change, ApiError> {
     })
 }
 
-/// Pick up a task whose branch is on `origin` only: fetch `origin/<branch>` with `env`
-/// (from [`crate::github::GithubAuth::git_env`]), create `branch` tracking it, and check it
-/// out. The working tree must be clean; nothing is fetched otherwise.
+/// Pick up a task PR's branch: fetch `origin/<branch>` with `env` (from
+/// [`crate::github::GithubAuth::git_env`]), create `branch` tracking it, mark it as a task when
+/// it is not `content/*` ([`is_task_branch`]), and check it out. A branch that is already local
+/// is marked and switched to. The working tree must be clean; nothing is fetched or marked
+/// otherwise. Never `main`. The caller checks that `branch` is an open task PR's head.
 pub async fn pick_up(
     dir: &Path,
     branch: &str,
     env: &[(String, String)],
 ) -> Result<Change, ApiError> {
     let valid = crate::domain::ids::ChangeBranch::parse(branch).is_ok();
-    if !valid || !branch.starts_with("content/") {
-        return Err(ApiError::badreq("branch must be a content/* change"));
-    }
-    if branch_exists(dir, branch).await? {
-        return switch(dir, branch).await;
+    if !valid || branch == "main" {
+        return Err(ApiError::badreq(format!(
+            "not a branch to pick up: {branch}"
+        )));
     }
     ensure_clean(dir, "switching drafts").await?;
+    if branch_exists(dir, branch).await? {
+        {
+            let lock = crate::git::lock_for(dir);
+            let _guard = lock.lock().await;
+            mark_task(dir, branch).await?;
+        }
+        return switch(dir, branch).await;
+    }
     let lock = crate::git::lock_for(dir);
     let _guard = lock.lock().await;
     run_env(
@@ -501,6 +585,7 @@ pub async fn pick_up(
         &[(crate::git_shim::ALLOW_ENV.to_string(), "1".to_string())],
     )
     .await?;
+    mark_task(dir, branch).await?;
     let title = branch_title(dir, branch).await;
     Ok(Change {
         branch: branch.to_string(),
