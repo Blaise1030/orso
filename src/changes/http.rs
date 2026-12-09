@@ -51,7 +51,7 @@ fn pickable(pulls: Vec<github::TaskPull>) -> Vec<github::TaskPull> {
     let mut seen = std::collections::HashSet::new();
     pulls
         .into_iter()
-        .filter(|p| p.branch != "main")
+        .filter(|p| !changes::is_main(&p.branch))
         .filter(|p| seen.insert(p.branch.clone()))
         .collect()
 }
@@ -186,7 +186,11 @@ pub async fn list(
                     let gone = !branch.starts_with(github::TASK_BRANCH_PREFIX)
                         && !pulls.iter().any(|p| &p.branch == branch);
                     if gone {
-                        changes::unmark_task(&project.dir, branch).await?;
+                        // Best effort (F1.8): the row goes either way; the next list
+                        // tries the marker again.
+                        if let Err(e) = changes::unmark_task(&project.dir, branch).await {
+                            eprintln!("orso: cannot unmark task branch {branch}: {}", e.message);
+                        }
                         changes.remove(i);
                         items.remove(i);
                         states.remove(i);
@@ -275,7 +279,7 @@ async fn pick_up(
         .get(&project_id)
         .await
         .ok_or_else(|| ApiError::enoent(format!("no such project: {project_id}")))?;
-    if crate::domain::ChangeBranch::parse(branch.as_str()).is_err() || branch == "main" {
+    if crate::domain::ChangeBranch::parse(branch.as_str()).is_err() || changes::is_main(&branch) {
         return Err(ApiError::badreq(format!("not a task branch: {branch}")));
     }
     let pulls = task_pulls(&state, &project).await.map_err(|e| {

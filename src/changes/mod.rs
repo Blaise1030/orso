@@ -104,6 +104,12 @@ async fn name_taken(dir: &Path, name: &str) -> Result<bool, ApiError> {
         .is_ok())
 }
 
+/// Whether `branch` is `main` in any letter case: on a case-insensitive filesystem `Main` or
+/// `MAIN` lands on local `main`, so none of them is ever a task.
+pub fn is_main(branch: &str) -> bool {
+    branch.eq_ignore_ascii_case("main")
+}
+
 /// Git config key marking a branch picked up from a task PR as a task (see [`is_task_branch`]).
 fn task_marker_key(branch: &str) -> String {
     format!("branch.{branch}.orsoTask")
@@ -113,7 +119,7 @@ fn task_marker_key(branch: &str) -> String {
 /// `branch.<branch>.orsoTask = true` when it was picked up from a task PR. Never `main`.
 /// Local and offline: only git config is read.
 pub async fn is_task_branch(dir: &Path, branch: &str) -> bool {
-    if branch.is_empty() || branch == "main" {
+    if branch.is_empty() || is_main(branch) {
         return false;
     }
     branch.starts_with("content/") || is_marked(dir, branch).await
@@ -146,7 +152,7 @@ async fn marked_branches(dir: &Path) -> Vec<String> {
         .filter_map(|line| {
             let (key, value) = line.trim().split_once(' ')?;
             let branch = key.strip_prefix("branch.")?.strip_suffix(".orsotask")?;
-            (value.trim() == "true" && branch != "main" && !branch.starts_with("content/"))
+            (value.trim() == "true" && !is_main(branch) && !branch.starts_with("content/"))
                 .then(|| branch.to_string())
         })
         .collect()
@@ -495,8 +501,11 @@ pub async fn list(dir: &Path) -> Result<Vec<Change>, ApiError> {
             .await
             .is_ok()
         {
+            // Best effort: the list never fails over a marker; the next list tries again.
             if picked_up {
-                unmark_task(dir, branch).await?;
+                if let Err(e) = unmark_task(dir, branch).await {
+                    eprintln!("orso: cannot unmark task branch {branch}: {}", e.message);
+                }
             }
             continue;
         }
@@ -546,7 +555,7 @@ pub async fn pick_up(
     env: &[(String, String)],
 ) -> Result<Change, ApiError> {
     let valid = crate::domain::ids::ChangeBranch::parse(branch).is_ok();
-    if !valid || branch == "main" {
+    if !valid || is_main(branch) {
         return Err(ApiError::badreq(format!(
             "not a branch to pick up: {branch}"
         )));

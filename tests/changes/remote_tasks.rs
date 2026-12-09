@@ -1248,7 +1248,6 @@ async fn share_pushes_a_picked_up_branch_to_its_existing_pr() {
     )]));
     let (s, v) = post(&p.app, FEATURE, json!({ "project": p.id, "remote": true })).await;
     assert_eq!(s, StatusCode::OK, "{v}");
-    commit_file(&p.dir, "more.md", "more\n");
 
     let (s, v) = post(
         &p.app,
@@ -1262,4 +1261,101 @@ async fn share_pushes_a_picked_up_branch_to_its_existing_pr() {
         git_cli(&p.remote, &["rev-parse", "refs/heads/feature/x"]),
         git_cli(&p.dir, &["rev-parse", "feature/x"])
     );
+}
+
+/// Hold `dir`'s git config lock, as another git process would, so config writes fail.
+fn lock_git_config(dir: &Path) -> PathBuf {
+    let lock = dir.join(".git/config.lock");
+    std::fs::write(&lock, "").unwrap();
+    lock
+}
+
+/// F1.8: clearing a marker is best effort. With git config locked, the list still returns its
+/// rows; a branch whose tip is in `main` is still left out, and unmarked on a later list.
+#[tokio::test]
+async fn list_returns_its_rows_when_a_marker_cannot_be_cleared() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (work, _) = work_and_remote(tmp.path());
+    git_cli(&work, &["checkout", "-q", "-b", "feature/y"]);
+    commit_file(&work, "y.md", "y\n");
+    git_cli(&work, &["config", "branch.feature/y.orsoTask", "true"]);
+    // Picked up, with no work of its own: its tip is in main.
+    git_cli(&work, &["branch", "feature/done", "main"]);
+    git_cli(&work, &["config", "branch.feature/done.orsoTask", "true"]);
+
+    let lock = lock_git_config(&work);
+    let listed = changes::list(&work).await.unwrap();
+    assert_eq!(
+        listed.iter().map(|c| c.branch.as_str()).collect::<Vec<_>>(),
+        vec!["feature/y"]
+    );
+    assert!(marked(&work, "feature/done"), "the write failed");
+
+    std::fs::remove_file(lock).unwrap();
+    changes::list(&work).await.unwrap();
+    assert!(!marked(&work, "feature/done"));
+}
+
+/// F1.8: when GitHub says a picked-up branch's PR is gone but its marker can't be cleared,
+/// `GET /api/changes` still answers with the other rows.
+#[tokio::test]
+async fn list_route_returns_its_rows_when_a_marker_cannot_be_cleared() {
+    let p = github_project().await;
+    push_teammate_branch(p._tmp.path(), &p.remote, "feature/x", "feature.md");
+    p.gh.set(Pulls::List(vec![task_pr(
+        7,
+        "Feature X",
+        "feature/x",
+        "bob",
+        "x",
+    )]));
+    let (s, v) = post(&p.app, FEATURE, json!({ "project": p.id, "remote": true })).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+
+    let mut closed = task_pr(7, "Feature X", "feature/x", "bob", "x");
+    closed["state"] = json!("closed");
+    p.gh.set(Pulls::List(vec![
+        closed,
+        task_pr(8, "Fix typo", "content/fix-typo", "bob", "t"),
+    ]));
+    let lock = lock_git_config(&p.dir);
+    let (s, v) = get_json(&p.app, &format!("/api/changes?project={}", p.id)).await;
+    std::fs::remove_file(lock).unwrap();
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        branches(&v),
+        vec!["content/launch", "content/fix-typo"],
+        "{v}"
+    );
+}
+
+/// F3.7 on a case-insensitive filesystem: `Main` or `MAIN` would land on local `main`, so no
+/// letter case of `main` is a task, picked up, or offered as a remote row.
+#[tokio::test]
+async fn main_in_any_letter_case_is_never_a_task() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (work, _) = work_and_remote(tmp.path());
+    git_cli(&work, &["config", "branch.Main.orsoTask", "true"]);
+    assert!(!changes::is_task_branch(&work, "Main").await);
+    assert!(!changes::is_task_branch(&work, "MAIN").await);
+    let err = changes::pick_up(&work, "Main", &[]).await.unwrap_err();
+    assert_eq!(err.code, ErrorCode::Badreq, "{err:?}");
+
+    let p = github_project().await;
+    p.gh.set(Pulls::List(vec![
+        task_pr(5, "Main", "Main", "bob", "m"),
+        task_pr(6, "MAIN", "MAIN", "bob", "n"),
+    ]));
+    let (s, v) = get_json(&p.app, &format!("/api/changes?project={}", p.id)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(branches(&v), vec!["content/launch"], "{v}");
+    let (s, v) = post(
+        &p.app,
+        "/api/changes/Main/switch",
+        json!({ "project": p.id, "remote": true }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert_eq!(current_branch(&p.dir), "content/launch");
+    assert!(!marked(&p.dir, "Main"));
 }
