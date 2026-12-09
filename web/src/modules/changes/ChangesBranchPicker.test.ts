@@ -5,6 +5,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 import ChangesBranchPicker from "./ChangesBranchPicker.vue";
 import { useChangesStore } from "./store";
+import { useChatStore } from "@/modules/chat";
 
 const h = vi.hoisted(() => ({
   daemon: null as unknown as FakeDaemon,
@@ -204,6 +205,59 @@ describe("ChangesBranchPicker", () => {
 
     expect(createChange).toHaveBeenCalledWith("site", "SEO audit");
     wrapper.unmount();
+  });
+
+  describe("remote tasks", () => {
+    const REMOTE = { branch: "content/fix-typo", title: "Fix the typo", remote: true, prState: "draft" as const };
+    const row = (branch: string) =>
+      document.body.querySelector<HTMLElement>(`[data-testid="change-item"][data-branch="${branch}"]`);
+
+    it("shows a remote row with a Remote badge and its state, and no delete", async () => {
+      const { wrapper } = mountPicker({
+        api: { listChanges: vi.fn(async () => [{ branch: "content/lw", title: "LW" }, REMOTE]) },
+      });
+      await openMenu(wrapper);
+      expect(row("content/fix-typo")?.textContent).toContain("Fix the typo");
+      expect(row("content/fix-typo")?.textContent).toContain("content/fix-typo");
+      expect(row("content/fix-typo")?.dataset.remote).toBe("true");
+      expect(row("content/fix-typo")?.querySelector('[data-testid="change-remote"]')).not.toBeNull();
+      expect(row("content/fix-typo")?.querySelector<HTMLElement>('[data-testid="change-pr-state"]')?.dataset.state).toBe("draft");
+      expect(row("content/fix-typo")?.querySelector('[data-testid="change-delete"]')).toBeNull();
+      expect(row("content/lw")?.dataset.remote).toBeUndefined();
+      expect(row("content/lw")?.querySelector('[data-testid="change-remote"]')).toBeNull();
+      wrapper.unmount();
+    });
+
+    it("selecting a remote row while a chat runs asks first and fetches nothing", async () => {
+      const switchChange = vi.fn(async () => REMOTE);
+      const { store, wrapper } = mountPicker({
+        api: { listChanges: vi.fn(async () => [REMOTE]), switchChange },
+      });
+      useChatStore().running.site = "c1";
+      await openMenu(wrapper);
+      row("content/fix-typo")!.click();
+      await flushPromises();
+      expect(store.pendingSwitch?.branch).toBe("content/fix-typo");
+      expect(document.body.querySelector('[data-testid="confirm-switch"]')).not.toBeNull();
+      expect(switchChange).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
+
+    it("a failed pick-up shows the daemon's error, naming the branch", async () => {
+      const switchChange = vi.fn(async () => {
+        throw new Error("Couldn't fetch content/fix-typo: no such ref");
+      });
+      const { store, wrapper } = mountPicker({
+        api: { listChanges: vi.fn(async () => [REMOTE]), switchChange },
+      });
+      await openMenu(wrapper);
+      row("content/fix-typo")!.click();
+      await flushPromises();
+      expect(switchChange).toHaveBeenCalledWith("site", "content/fix-typo", { remote: true });
+      expect(h.toastError).toHaveBeenCalledWith(expect.stringContaining("content/fix-typo"));
+      expect(store.active).toEqual({ branch: "content/lw", title: "LW" });
+      wrapper.unmount();
+    });
   });
 
   describe("deleting a change", () => {

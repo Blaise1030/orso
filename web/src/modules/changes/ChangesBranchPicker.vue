@@ -102,6 +102,8 @@ interface ChangeRow extends CommandPaletteItem {
   prState?: PrState;
   /** Set on change rows (not Live site), which can be deleted. */
   branch?: string;
+  /** A task PR whose branch isn't local yet: picking it fetches it; nothing to delete. */
+  remote?: boolean;
 }
 
 const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
@@ -132,9 +134,11 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
       // The active task's status is polled for the header; use it so the two never disagree.
       prState: (c.branch === store.active?.branch && store.status ? store.status.state : c.prState) ?? undefined,
       branch: c.branch,
+      remote: c.remote === true,
       disabled: busy,
       "data-testid": "change-item",
       "data-branch": c.branch,
+      ...(c.remote ? { "data-remote": "true" } : {}),
       onSelect: () => void onSelect(c.branch),
     });
   }
