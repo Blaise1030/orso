@@ -325,6 +325,20 @@
           "title": "Nothing to undo.",
           "body": "Uninstall it and the site still builds, deploys and keeps its full history."
         }
+      },
+      "art": {
+        "modified": "Modified",
+        "anyHost": "Any host",
+        "branchProtection": "Branch protection",
+        "requiredReviews": "Required reviews",
+        "macApp": "Mac app",
+        "noServer": "No server",
+        "noDatabase": "No database",
+        "commits": {
+          "one": "New post: Launch week",
+          "two": "Update the pricing FAQ",
+          "three": "New help article: Connect GitHub"
+        }
       }
     }
   },

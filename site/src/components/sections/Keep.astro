@@ -1,19 +1,28 @@
 ---
+import UBadge from "@nuxt/ui/components/Badge.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import { getI18n } from "../../i18n";
 
 const { t } = getI18n(Astro.url);
 
-const items = [
-  { key: "repo", icon: "i-hugeicons-folder-01" },
-  { key: "deploy", icon: "i-hugeicons-cloud-upload" },
-  { key: "rules", icon: "i-hugeicons-shield-01" },
-  { key: "agent", icon: "i-hugeicons-credit-card" },
-  { key: "host", icon: "i-hugeicons-laptop" },
-  { key: "undo", icon: "i-hugeicons-undo-02" },
+const items = ["repo", "deploy", "rules", "agent", "host", "undo"] as const;
+const hosts = ["Cloudflare", "Netlify", "Vercel"];
+const agents = [
+  { name: "Claude Code", file: "claude-mark" },
+  { name: "Cursor", file: "cursor-mark" },
+  { name: "Codex", file: "codex" },
 ];
+const checks = [t("home.keep.art.branchProtection"), t("home.keep.art.requiredReviews"), "CODEOWNERS"];
+const commits = [t("home.keep.art.commits.one"), t("home.keep.art.commits.two"), t("home.keep.art.commits.three")];
+// Shared look for the small white UI pieces inside the cards.
+const piece = "rounded-lg border border-line bg-surface shadow-soft";
 ---
 
+<!--
+  Bento after resurf.so: each card shows a small illustration built from real UI parts (Nuxt UI
+  badges and icons, brand marks, file and commit names from the demo) above its title and line.
+  The illustrations are decorative and hidden from assistive tech; the title and line carry the meaning.
+-->
 <section id="keep" aria-labelledby="keep-title">
   <div class="frame-cell px-6 pt-16 pb-10 md:px-10 md:pt-20">
     <h2 id="keep-title" class="w-full text-title tracking-display text-ink md:max-w-3/4">{t("home.keep.title")}</h2>
@@ -21,17 +30,99 @@ const items = [
 
   <!-- Bento: four columns from lg, the first and last cards span two, so each row fills. -->
   <ul class="frame-cell m-0 grid list-none grid-cols-1 gap-4 px-6 py-0 sm:grid-cols-2 md:px-10 lg:grid-cols-4">
-    {items.map((item, index) => (
+    {items.map((key, index) => (
       <li
         class:list={[
-          "flex min-h-56 min-w-0 flex-col justify-between gap-10 rounded-xl bg-sand p-8",
+          "flex min-h-80 min-w-0 flex-col gap-8 overflow-hidden rounded-xl bg-sand p-8",
           (index === 0 || index === items.length - 1) && "lg:col-span-2",
         ]}
       >
-        <UIcon name={item.icon} class="size-9 text-ink" aria-hidden="true" />
+        <div class="flex flex-1 items-center justify-center" aria-hidden="true">
+          {key === "repo" && (
+            <div class:list={[piece, "w-full max-w-sm p-4 text-small"]}>
+              <div class="flex items-center justify-between">
+                <span class="flex items-center gap-2 text-muted"><UIcon name="i-hugeicons-git-branch" class="size-4" />main</span>
+                <UBadge color="neutral" variant="soft" size="sm" label="Markdown" />
+              </div>
+              <div class="mt-3 space-y-1.5 font-mono text-label">
+                <p class="m-0 flex items-center gap-2 text-muted"><UIcon name="i-hugeicons-folder-01" class="size-4" />src/content/blog/</p>
+                <p class="m-0 flex items-center justify-between gap-2 rounded-md bg-sand px-2 py-1.5 text-ink">
+                  <span class="flex items-center gap-2 ps-4"><UIcon name="i-hugeicons-file-01" class="size-4" />launch-week.md</span>
+                  <UBadge color="neutral" variant="outline" size="sm" class="font-sans" label={t("home.keep.art.modified")} />
+                </p>
+                <p class="m-0 flex items-center gap-2 ps-6 text-muted"><UIcon name="i-hugeicons-file-01" class="size-4" />introducing-orso.md</p>
+              </div>
+            </div>
+          )}
+
+          {key === "deploy" && (
+            <div class="flex max-w-60 flex-wrap justify-center gap-2">
+              {hosts.map((host) => (
+                <span class:list={[piece, "flex items-center gap-2 rounded-full px-3 py-1.5 text-small text-ink"]}>
+                  <UIcon name="i-hugeicons-cloud" class="size-4 text-muted" />{host}
+                </span>
+              ))}
+              <span class="flex items-center gap-2 rounded-full border border-dashed border-line-strong px-3 py-1.5 text-small text-muted">
+                <UIcon name="i-hugeicons-add-01" class="size-4" />{t("home.keep.art.anyHost")}
+              </span>
+            </div>
+          )}
+
+          {key === "rules" && (
+            <ul class:list={[piece, "m-0 w-full max-w-60 list-none space-y-2.5 p-4 text-small"]}>
+              {checks.map((check) => (
+                <li class="flex items-center gap-2.5 text-ink">
+                  <UIcon name="i-hugeicons-checkmark-circle-02" class="size-4 shrink-0 text-status-live" />{check}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {key === "agent" && (
+            <div class="flex w-full max-w-72 gap-2">
+              {agents.map((agent) => (
+                <span class:list={[piece, "flex min-w-0 flex-1 flex-col items-center gap-2 px-1.5 py-4 text-label text-ink"]}>
+                  <picture>
+                    <source srcset={`/logos/${agent.file}-on-dark.svg`} media="(prefers-color-scheme: dark)" />
+                    <img src={`/logos/${agent.file}.svg`} alt="" width="28" height="28" class="size-7 object-contain" loading="lazy" decoding="async" />
+                  </picture>
+                  <span class="text-center leading-tight">{agent.name}</span>
+                </span>
+              ))}
+            </div>
+          )}
+
+          {key === "host" && (
+            <div class="flex flex-col items-center gap-3">
+              <span class:list={[piece, "flex w-24 flex-col items-center gap-2 px-3 py-4 text-label text-ink"]}>
+                <UIcon name="i-hugeicons-apple" class="size-7" />{t("home.keep.art.macApp")}
+              </span>
+              <div class="flex gap-2">
+                <UBadge color="neutral" variant="outline" size="sm" class="rounded-full" icon="i-hugeicons-cancel-01" label={t("home.keep.art.noServer")} />
+                <UBadge color="neutral" variant="outline" size="sm" class="rounded-full" icon="i-hugeicons-cancel-01" label={t("home.keep.art.noDatabase")} />
+              </div>
+            </div>
+          )}
+
+          {key === "undo" && (
+            <div class:list={[piece, "w-full max-w-md p-4 text-small"]}>
+              <span class="flex items-center gap-2 text-muted"><UIcon name="i-hugeicons-git-branch" class="size-4" />main</span>
+              <ol class="m-0 mt-3 list-none space-y-0 p-0">
+                {commits.map((commit, i) => (
+                  <li class="relative flex items-center gap-3 py-1.5 ps-1">
+                    <span class:list={["size-2.5 shrink-0 rounded-full", i === 0 ? "bg-ink" : "border border-line-strong bg-surface"]}></span>
+                    <span class="min-w-0 truncate text-ink">{commit}</span>
+                    <span class="ms-auto font-mono text-label text-muted">{["a3f9c21", "7e10b4d", "c52d8ea"][i]}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+        </div>
+
         <div>
-          <h3 class="text-body font-medium text-ink">{t(`home.keep.items.${item.key}.title`)}</h3>
-          <p class="mt-2 text-small text-muted">{t(`home.keep.items.${item.key}.body`)}</p>
+          <h3 class="text-body font-medium text-ink">{t(`home.keep.items.${key}.title`)}</h3>
+          <p class="mt-2 text-small text-muted">{t(`home.keep.items.${key}.body`)}</p>
         </div>
       </li>
     ))}
