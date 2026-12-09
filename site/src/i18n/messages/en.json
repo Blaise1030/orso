@@ -288,7 +288,8 @@
           "body": "Writers bring the agent they already pay for, and the same repo works with whatever agent comes next. Anything that can open a pull request can edit your site."
         }
       },
-      "shotAlt": "What changed for a task: the launch-week.md post as a diff, with every added line highlighted."
+      "shotAlt": "What changed for a task: the launch-week.md post as a diff, with every added line highlighted.",
+      "agentsAlt": "Orso's assistant panel: a request to make the intro shorter and easier to scan, and the assistant's reply cutting it to two short sentences."
     },
     "keep": {
       "title": "What you keep",
