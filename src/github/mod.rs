@@ -2172,13 +2172,14 @@ impl GithubAuth {
                 let own = head
                     .repo
                     .is_some_and(|r| r.full_name.eq_ignore_ascii_case(repo));
-                (own && !head.ref_name.is_empty() && head.ref_name != "main").then_some(TaskPull {
-                    number: p.number,
-                    title: p.title,
-                    branch: head.ref_name,
-                    draft: p.draft,
-                    url: p.html_url,
-                })
+                (own && !head.ref_name.is_empty() && !head.ref_name.eq_ignore_ascii_case("main"))
+                    .then_some(TaskPull {
+                        number: p.number,
+                        title: p.title,
+                        branch: head.ref_name,
+                        draft: p.draft,
+                        url: p.html_url,
+                    })
             })
             .collect())
     }

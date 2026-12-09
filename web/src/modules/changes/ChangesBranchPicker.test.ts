@@ -228,6 +228,24 @@ describe("ChangesBranchPicker", () => {
       wrapper.unmount();
     });
 
+    it("offers no delete on a picked-up task that isn't content/* (F3.8)", async () => {
+      // Neither row is active, so only the branch decides.
+      const { wrapper } = mountPicker({
+        active: { branch: "content/other", title: "Other" },
+        api: {
+          listChanges: vi.fn(async () => [
+            { branch: "feature/x", title: "Feature X" },
+            { branch: "content/lw", title: "LW" },
+          ]),
+        },
+      });
+      await openMenu(wrapper);
+      expect(row("feature/x")?.textContent).toContain("Feature X");
+      expect(row("feature/x")?.querySelector('[data-testid="change-delete"]')).toBeNull();
+      expect(row("content/lw")?.querySelector('[data-testid="change-delete"]')).not.toBeNull();
+      wrapper.unmount();
+    });
+
     it("selecting a remote row while a chat runs asks first and fetches nothing", async () => {
       const switchChange = vi.fn(async () => REMOTE);
       const { store, wrapper } = mountPicker({

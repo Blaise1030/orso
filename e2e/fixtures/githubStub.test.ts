@@ -344,4 +344,23 @@ describe("githubStub", () => {
       await stub.close();
     }
   });
+  it("closes a seeded PR: gone from open listings, served as closed", async () => {
+    const stub = await startGithubStub();
+    const auth = { Authorization: `Bearer ${STUB_TOKEN}` };
+    const get = async (p: string) => (await fetch(`${stub.baseUrl}${p}`, { headers: auth })).json();
+    try {
+      stub.addReviewPr({ number: 8, title: "Feature", author: "bob", headSha: "e".repeat(40), head: "feature/x" });
+      stub.addReviewPr({ number: 9, title: "Other", author: "bob", headSha: "f".repeat(40), head: "feature/y" });
+      stub.closeReviewPr(8);
+      expect(await get("/repos/acme/site/pulls?state=open")).toMatchObject([{ number: 9 }]);
+      expect(await get("/repos/acme/site/pulls?head=acme:feature/x&state=open")).toEqual([]);
+      expect(await get("/repos/acme/site/pulls?head=acme:feature/x&state=all")).toMatchObject([
+        { number: 8, state: "closed" },
+      ]);
+      expect(await get("/repos/acme/site/pulls?state=closed")).toMatchObject([{ number: 8, state: "closed" }]);
+      expect(await get("/repos/acme/site/pulls/8")).toMatchObject({ number: 8, state: "closed" });
+    } finally {
+      await stub.close();
+    }
+  });
 });

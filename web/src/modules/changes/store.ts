@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { onScopeDispose, ref } from "vue";
+import { computed, onScopeDispose, ref } from "vue";
 import { toast } from "@/lib/toast";
 import { ApiError } from "@/core/api";
 import { useDaemon } from "@/core/daemon";
@@ -68,11 +68,22 @@ function noteSquashUnavailable(projectId: string) {
   try { localStorage.setItem(SQUASH_NOTE_KEY, JSON.stringify([...noted, projectId])); } catch { /* blocked: it may show again */ }
 }
 
+/** A task orso started (`content/*`), as opposed to one picked up from another branch. */
+export function isContentTask(branch: string): boolean {
+  return branch.startsWith("content/");
+}
+
 export const useChangesStore = defineStore("changes", () => {
   const daemon = useDaemon();
 
   const projectId = ref<string | null>(null);
   const active = ref<Change | null>(null);
+  /**
+   * Whether Sync with live site applies to where you are: on the live site or a `content/*`
+   * task. A task picked up from another branch (e.g. `feature/x`) is never synced, deleted or
+   * conflict-resolved by orso.
+   */
+  const syncsWithLive = computed(() => !active.value || isContentTask(active.value.branch));
   const items = ref<Change[]>([]);
   const prUrl = ref<string | null>(null);
   /** "Protect main" hint from the last share; null when hidden. */
@@ -960,6 +971,7 @@ export const useChangesStore = defineStore("changes", () => {
   return {
     projectId,
     active,
+    syncsWithLive,
     items,
     prUrl,
     protectionHint,

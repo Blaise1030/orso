@@ -57,7 +57,7 @@ function badge(item: object) {
       />
       <!-- Its own action: stop the click (and the key/pointer events) from selecting the row. -->
       <UButton
-        v-if="item.branch && !item.remote"
+        v-if="item.deletable"
         color="neutral"
         variant="ghost"
         size="xs"

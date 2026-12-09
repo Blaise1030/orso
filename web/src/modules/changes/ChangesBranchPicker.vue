@@ -13,7 +13,7 @@ import NewChangeDialog from "./NewChangeDialog.vue";
 import ConfirmSwitchDialog from "./ConfirmSwitchDialog.vue";
 import DeleteChangeDialog from "./DeleteChangeDialog.vue";
 import type { Change, PrState } from "@/core/types";
-import { useChangesStore } from "./store";
+import { isContentTask, useChangesStore } from "./store";
 
 /**
  * `embedded` draws the change list in the page (rail panel) instead of a second popup.
@@ -100,8 +100,10 @@ const popoverContent = { align: "start", "data-testid": "changes-menu-content" }
 interface ChangeRow extends CommandPaletteItem {
   checked?: boolean;
   prState?: PrState;
-  /** Set on change rows (not Live site), which can be deleted. */
+  /** Set on change rows (not Live site). */
   branch?: string;
+  /** A `content/*` task that can be deleted; never a task picked up from another branch. */
+  deletable?: boolean;
   /** A task PR whose branch isn't local yet: picking it fetches it; nothing to delete. */
   remote?: boolean;
 }
@@ -135,6 +137,7 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
       prState: (c.branch === store.active?.branch && store.status ? store.status.state : c.prState) ?? undefined,
       branch: c.branch,
       remote: c.remote === true,
+      deletable: !c.remote && isContentTask(c.branch),
       disabled: busy,
       "data-testid": "change-item",
       "data-branch": c.branch,
