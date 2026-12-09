@@ -356,6 +356,27 @@
 }
 
 /*
+ * Header nav pill: one soft background that slides (translate and width) between the hovered or
+ * focused links and fades in and out. Positioned by the script in Base.astro.
+ */
+@utility nav-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: var(--radius-md);
+  background-color: var(--color-mist);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    translate var(--transition-duration-gentle) var(--ease-settle),
+    width var(--transition-duration-gentle) var(--ease-settle),
+    opacity var(--transition-duration-quick) var(--ease-gentle);
+  &[data-visible] {
+    opacity: 1;
+  }
+}
+
+/*
  * Quiet links (header nav, footer): muted text that fades to ink while an underline draws in from the left; an external
  * link's arrow sits faded and nudges up-right. `press` gives a control a small give when clicked.
  * All of it is transitions on hover/focus/active, so the reduced-motion rule below switches it off.
