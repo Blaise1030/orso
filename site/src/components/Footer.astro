@@ -62,8 +62,8 @@ const watermark = site.name.split(" ").at(-1);
 
   <div class="bg-surface">
     <div class="page mx-auto max-w-6xl pt-section">
-      <div class="grid gap-12 md:grid-cols-5">
-        <div class="md:col-span-2">
+      <div class="flex flex-col gap-12">
+        <div>
           <a class="group/brand inline-flex items-center gap-2.5 text-ink" href={path("/")} aria-label={t("site.homeLabel", { name: site.name })}>
             <BearMark class="h-6 w-auto transition-transform duration-gentle ease-settle group-hover/brand:-translate-y-0.5" />
             <span class="text-body font-medium tracking-tight">{site.name}</span>
@@ -71,7 +71,7 @@ const watermark = site.name.split(" ").at(-1);
           <p class="mt-4 max-w-xs text-small text-muted">{t("site.tagline")}</p>
         </div>
 
-        <nav class="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 md:col-span-3" aria-label={t("footer.label")}>
+        <nav class="grid max-w-3xl grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3" aria-label={t("footer.label")}>
           {groups.map((group) => (
             <div>
               <p class="text-label text-muted">{group.label}</p>
