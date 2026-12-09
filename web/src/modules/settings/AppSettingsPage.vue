@@ -3,13 +3,14 @@
 // section renders in one scrolling list, and a sidebar click scrolls to it. The
 // last section jumped to lives in `?tab=`, so deep links and the command palette
 // can still point at one section.
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from "vue";
+import { computed, nextTick, onMounted, ref, watch, type Component } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UInput from "@nuxt/ui/components/Input.vue";
 import UKbd from "@nuxt/ui/components/Kbd.vue";
 import { GithubAccount } from "@/modules/github";
 import { isMacDesktop } from "@/lib/desktop";
+import { useActionHandler } from "@/lib/keybindingDispatch";
 import { openOnboarding } from "@/app/setup";
 import { insetShellClass } from "@/lib/insetShell";
 import { APP_SETTINGS_TABS, type AppSettingsTab } from "@/router";
@@ -170,21 +171,15 @@ function focusSearch() {
   input.select();
 }
 
-function onKeydown(event: KeyboardEvent) {
-  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "f") {
-    event.preventDefault();
-    focusSearch();
-  }
-}
+// Only while this page is open, so on any other page ⌘F is the browser's find.
+useActionHandler("settingsSearch", focusSearch);
 
 onMounted(async () => {
-  window.addEventListener("keydown", onKeydown);
   if (route.query.tab != null) {
     await nextTick();
     scrollToSection(activeTab.value, "instant");
   }
 });
-onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 
 /** Back to the previous page when the browser has one; a deep link falls back home. */
 function goBack() {

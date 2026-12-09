@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useEventListener } from "@vueuse/core";
 import { hugeicon } from "@/lib/hugeicon";
+import { useActionHandler } from "@/lib/keybindingDispatch";
 import { toast } from "@/lib/toast";
 import type { CommandPaletteGroup, CommandPaletteItem, InputProps } from "@nuxt/ui";
 import UCommandPalette from "@nuxt/ui/components/CommandPalette.vue";
@@ -35,15 +35,10 @@ const { projectId, groups, load } = usePaletteGroups({
   },
 });
 
-const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-
-// Capture phase: the code editor and terminal would otherwise swallow the shortcut.
-useEventListener(window, "keydown", (e: KeyboardEvent) => {
-  if (e.key.toLowerCase() !== "k" || e.shiftKey || e.altKey || !(isMac ? e.metaKey : e.ctrlKey)) return;
-  e.preventDefault();
-  e.stopPropagation();
+// The key comes from the keybinding registry (⌘K by default), caught before the editor or terminal.
+useActionHandler("palette", () => {
   open.value = !open.value;
-}, { capture: true });
+});
 
 watch(open, (isOpen) => {
   if (isOpen) load();
