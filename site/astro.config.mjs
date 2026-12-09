@@ -91,6 +91,8 @@ export default defineConfig({
           button: { compoundVariants: [{ color: "neutral", variant: "outline", class: "ring-line" }] },
           badge: { compoundVariants: [{ color: "neutral", variant: "outline", class: "ring-line" }] },
           kbd: { compoundVariants: [{ color: "neutral", variant: "outline", class: "ring-line" }] },
+          // Menus open above the sticky header (z-40) and raised cards; Reka copies this to the menu's wrapper.
+          dropdownMenu: { slots: { content: "z-50" } },
           // Teach Nuxt UI's class merging the site's type roles, so `text-body` on a component
           // replaces its `text-sm` instead of being mistaken for a colour.
           tv: {
