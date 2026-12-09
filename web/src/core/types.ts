@@ -94,6 +94,8 @@ export interface Change {
   prUrl?: string;
   /** PR state of the change's branch (list entries; only when shared and signed in). */
   prState?: PrState;
+  /** A task PR with no local branch; selecting it fetches the branch first. */
+  remote?: boolean;
 }
 
 export type PrState = "draft" | "open" | "approved" | "changes_requested" | "merged" | "closed";
@@ -485,6 +487,19 @@ export interface PreviewReloadEvent {
   projectId: string;
 }
 
+/**
+ * An agent asked for a screenshot of the preview (`orso ctl screenshot`). Every open window hears
+ * it; the first to answer `POST /api/projects/{projectId}/screenshots/{requestId}` wins.
+ */
+export interface PreviewCaptureEvent {
+  type: "preview.capture";
+  projectId: string;
+  requestId: string;
+  /** A path on the project's preview origin, with its query. */
+  path: string;
+  device: "desktop" | "tablet" | "mobile";
+}
+
 /** The dev server is about to reinstall the draft's packages (its deps changed). */
 export interface PreviewDepsInstallingEvent {
   type: "preview.deps_installing";
@@ -540,6 +555,7 @@ export type DaemonEvent =
   | CheckpointBlockedEvent
   | ChangesUpdatedEvent
   | PreviewReloadEvent
+  | PreviewCaptureEvent
   | PreviewDepsInstallingEvent
   | ContentRefreshEvent
   | ChatTurnEvent

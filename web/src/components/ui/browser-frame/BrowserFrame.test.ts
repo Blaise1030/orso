@@ -90,6 +90,18 @@ describe("frameUrl", () => {
 });
 
 describe("BrowserFrame", () => {
+  it("can be shown bare: the page alone, with no toolbar to take height from it", () => {
+    const Host = defineComponent({
+      setup: () => () =>
+        h(TooltipProvider, null, { default: () => h(BrowserFrame, { frames: [CHANGE], bare: true }) }),
+    });
+    const w = mount(Host, { attachTo: document.body });
+    expect(w.find("[data-testid='browser-frame-address']").exists()).toBe(false);
+    expect(w.find("[data-testid='browser-frame-back']").exists()).toBe(false);
+    expect(src(w, "change")).toBe("https://pr-7.site.test/");
+    w.unmount();
+  });
+
   it("opens a typed path on every side", async () => {
     const w = mountFrame([CHANGE, LIVE]);
     expect(src(w, "change")).toBe("https://pr-7.site.test/");

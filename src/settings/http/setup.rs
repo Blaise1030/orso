@@ -236,6 +236,45 @@ pub async fn save_rail_order(body: Bytes) -> Result<Json<AssistantOrder>, ApiErr
     Ok(Json(AssistantOrder { order }))
 }
 
+/// Most overrides, and most bytes of body, `PUT /api/setup/keybindings` accepts: far beyond
+/// the dozen or so actions there are, so only a wrong or hostile client reaches them.
+const MAX_KEYBINDINGS: usize = 100;
+const MAX_KEYBINDINGS_BYTES: usize = 8 * 1024;
+
+#[derive(Deserialize, Serialize)]
+pub struct KeybindingsBody {
+    overrides: crate::setup_prefs::Keybindings,
+}
+
+/// `GET /api/setup/keybindings` → `{ overrides }`: the keybinding overrides, `null` until the
+/// designer changes one. Kept by the daemon because the desktop UI's origin (and so its
+/// `localStorage`) changes on every launch.
+pub async fn keybindings() -> Json<serde_json::Value> {
+    let overrides = crate::setup_prefs::keybindings(&crate::setup_prefs::prefs_dir());
+    Json(serde_json::json!({ "overrides": overrides }))
+}
+
+/// `PUT /api/setup/keybindings` `{ overrides }` → `{ overrides }`. The map is action id → a key
+/// string, or `null` for no key. 400 when it is anything else, holds more than 100 entries, or
+/// the body is over 8 KB; the saved file is then left as it was. Which ids and keys the app can
+/// use is the app's call: it drops what it doesn't know when it reads them.
+pub async fn save_keybindings(body: Bytes) -> Result<Json<KeybindingsBody>, ApiError> {
+    if body.len() > MAX_KEYBINDINGS_BYTES {
+        return Err(ApiError::badreq("keybindings are over 8 KB"));
+    }
+    let KeybindingsBody { overrides } = serde_json::from_slice(&body).map_err(|e| {
+        ApiError::badreq(format!(
+            "expected JSON body {{ overrides }}, a map of action id to a key string or null: {e}"
+        ))
+    })?;
+    if overrides.len() > MAX_KEYBINDINGS {
+        return Err(ApiError::badreq("too many keybindings"));
+    }
+    crate::setup_prefs::save_keybindings(&crate::setup_prefs::prefs_dir(), &overrides)
+        .map_err(|e| ApiError::io(format!("could not save the keybindings: {e}")))?;
+    Ok(Json(KeybindingsBody { overrides }))
+}
+
 /// `GET /api/setup/tours` → `{ seen }`: ids of the first-run tours already finished or
 /// skipped, kept by the daemon so a tour doesn't come back on every desktop launch.
 pub async fn tours_seen() -> Json<serde_json::Value> {

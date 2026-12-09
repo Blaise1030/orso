@@ -252,6 +252,10 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
         command: ["python3", acp, "sync"],
         acp: ["python3", acp, "sync"],
       },
+      "fake-screenshot": {
+        command: ["python3", acp, "screenshot"],
+        acp: ["python3", acp, "screenshot"],
+      },
       "fake-garbage": {
         command: ["python3", acp, "garbage"],
         acp: ["python3", acp, "garbage"],
@@ -286,6 +290,9 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
         ORSO_GITHUB_CACHE_TTL_MS: "0",
         ORSO_GITHUB_WEB_URL: stub.baseUrl,
         ORSO_GITHUB_GIT_URL: gitUrl,
+        // App-wide preferences (keybindings, rail order) live beside the runtime folder. Keep them
+        // in this run's folder, so a spec never writes the machine's real ones or reads them back.
+        ORSO_RUNTIME_DIR: path.join(tmp, "prefs", "runtimes"),
         ...opts.env,
       },
       stdio: ["ignore", "pipe", "pipe"],

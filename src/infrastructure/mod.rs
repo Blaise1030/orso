@@ -9,6 +9,7 @@ pub mod events;
 pub mod filesystem;
 pub mod git;
 pub mod github;
+pub mod image_type;
 pub mod projects;
 
 pub use events::EventAdapter;

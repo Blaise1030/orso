@@ -1,6 +1,6 @@
 [package]
 name = "orso"
-version = "0.1.20"
+version = "0.1.21"
 edition = "2021"
 description = "Local site builder daemon"
 license = "MIT"
@@ -135,6 +135,10 @@ name = "pins"
 path = "tests/preview/pins.rs"
 
 [[test]]
+name = "screenshots"
+path = "tests/preview/screenshots.rs"
+
+[[test]]
 name = "settings"
 path = "tests/settings/settings.rs"
 
@@ -145,6 +149,10 @@ path = "tests/settings/setup.rs"
 [[test]]
 name = "setup_status"
 path = "tests/settings/setup_status.rs"
+
+[[test]]
+name = "keybindings"
+path = "tests/settings/keybindings.rs"
 
 [[test]]
 name = "change_guard"
@@ -165,6 +173,10 @@ path = "tests/changes/changes_conflicts.rs"
 [[test]]
 name = "changes_leave"
 path = "tests/changes/changes_leave.rs"
+
+[[test]]
+name = "remote_tasks"
+path = "tests/changes/remote_tasks.rs"
 
 [[test]]
 name = "conflict_preview"

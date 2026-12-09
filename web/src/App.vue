@@ -18,12 +18,15 @@ import {
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import { useToast } from "@nuxt/ui/composables/useToast";
 import { useDaemon } from "@/core/daemon";
+import { useActionHandler } from "@/lib/keybindingDispatch";
+import { connectKeybindingOverrides } from "@/lib/keybindingOverrides";
 import { connectTabOrder } from "@/lib/tabOrder";
 import type { SetupStatus } from "@/core/types";
 import { useTheme } from "@/lib/theme";
 import { installToast } from "@/lib/toast";
 import { AssistantDialog } from "@/modules/assistant";
 import { useProjectsStore } from "@/modules/projects";
+import { ScreenshotHost } from "@/modules/preview";
 
 const daemon = useDaemon();
 const projects = useProjectsStore();
@@ -107,8 +110,9 @@ function connect(link: string) {
 }
 
 /**
- * The app menu's Projects (⇧⌘O) and Settings… (⌘,): the desktop shell turns them into
- * `orso:open-projects` / `orso:open-settings` events, and the shortcuts work in a browser too.
+ * The app menu's Projects and Settings…: the desktop shell turns them into `orso:open-projects` /
+ * `orso:open-settings` events. Their keys (⇧⌘O, ⌘, by default) come from the keybinding registry,
+ * not the menu, so a rebound key is never shadowed by a native accelerator.
  */
 const router = useRouter();
 function go(path: string) {
@@ -116,29 +120,21 @@ function go(path: string) {
 }
 const openAppSettings = () => go("/settings");
 const openProjects = () => go("/");
-function onSettingsKey(e: KeyboardEvent) {
-  if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
-  if (!e.shiftKey && e.key === ",") {
-    e.preventDefault();
-    openAppSettings();
-  } else if (e.shiftKey && e.key.toLowerCase() === "o") {
-    e.preventDefault();
-    openProjects();
-  }
-}
+useActionHandler("settings", openAppSettings);
+useActionHandler("projects", openProjects);
 
 onMounted(() => {
   window.addEventListener("orso:open-settings", openAppSettings);
   window.addEventListener("orso:open-projects", openProjects);
-  window.addEventListener("keydown", onSettingsKey);
   daemon.start();
   // The rail's tab order lives with the daemon; bring it into this (possibly fresh) origin.
   void connectTabOrder({ load: daemon.api.railOrder, save: daemon.api.saveRailOrder });
+  // Likewise the keybinding overrides: a desktop relaunch starts with empty local storage.
+  void connectKeybindingOverrides({ load: daemon.api.keybindings, save: daemon.api.saveKeybindings });
 });
 onBeforeUnmount(() => {
   window.removeEventListener("orso:open-settings", openAppSettings);
   window.removeEventListener("orso:open-projects", openProjects);
-  window.removeEventListener("keydown", onSettingsKey);
   clearTimeout(setupTimer);
   daemon.stop();
 });
@@ -176,6 +172,8 @@ onBeforeUnmount(() => {
       <RouterView />
       <CommandPalette />
       <AssistantDialog />
+      <!-- Answers an agent's `orso ctl screenshot` from whichever page is open. -->
+      <ScreenshotHost />
       <UpdateNotice />
     </div>
   </UApp>

@@ -19,6 +19,8 @@ export interface Segment<V> {
   /** `primary` calls for attention (waiting on you); `neutral` is just a count. */
   badgeTone?: "primary" | "neutral";
   ariaLabel?: string;
+  /** The browser tooltip, e.g. a name with its shortcut. */
+  title?: string;
   testid?: string;
 }
 
@@ -63,6 +65,7 @@ const segmentClass = (active: boolean) =>
       :aria-pressed="item.to ? undefined : item.value === modelValue"
       :aria-current="item.to && item.value === modelValue ? 'page' : undefined"
       :aria-label="item.ariaLabel"
+      :title="item.title"
       :disabled="item.to ? undefined : disabled"
       :data-testid="item.testid"
       data-segment

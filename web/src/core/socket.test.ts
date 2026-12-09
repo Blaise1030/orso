@@ -41,6 +41,7 @@ describe("decodeEvent", () => {
       { type: "chat.turn", projectId: "p", chatId: "c1" },
       { type: "sync.changed", projectId: "p", conflictSessionId: "s1", chatId: "c1", phase: "working" },
       { type: "preview.reload", projectId: "p" },
+      { type: "preview.capture", projectId: "p", requestId: "r1", path: "/", device: "desktop" },
       { type: "content.refresh", projectId: "p" },
       { type: "events.lagged", missed: 3 },
     ];
@@ -57,6 +58,7 @@ describe("decodeEvent", () => {
     expect(decodeEvent('{"type":"fs.change","projectId":"p","path":"a"}')).toBeNull();
     expect(decodeEvent('{"type":"events.lagged","missed":"3"}')).toBeNull();
     expect(decodeEvent('{"type":"chat.turn","projectId":"p"}')).toBeNull();
+    expect(decodeEvent('{"type":"preview.capture","projectId":"p","path":"/","device":"desktop"}')).toBeNull();
     expect(decodeEvent({ type: "fs.change", projectId: "p", path: "a", kind: "x" })).not.toBeNull();
   });
 });

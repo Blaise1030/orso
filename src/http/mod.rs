@@ -106,6 +106,10 @@ pub fn router(state: AppState) -> Router {
             get(setup::rail_order).put(setup::save_rail_order),
         )
         .route(
+            "/api/setup/keybindings",
+            get(setup::keybindings).put(setup::save_keybindings),
+        )
+        .route(
             "/api/setup/tours",
             get(setup::tours_seen).post(setup::mark_tour_seen),
         )
@@ -178,6 +182,12 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/projects/{id}/preview", get(devserver::preview))
         .route(
+            "/api/projects/{id}/screenshots/{request}",
+            post(devserver::answer_screenshot).layer(DefaultBodyLimit::max(
+                crate::preview::screenshots::MAX_PNG_BYTES,
+            )),
+        )
+        .route(
             "/api/projects/{id}/pins",
             get(devserver::list_pins).post(devserver::create_pin),
         )
@@ -228,6 +238,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ctl/change-status", post(ctl::change_status))
         .route("/api/ctl/refresh-preview", post(ctl::refresh_preview))
         .route("/api/ctl/refresh-content", post(ctl::refresh_content))
+        .route("/api/ctl/screenshot", post(ctl::screenshot))
         .route("/ws/events", get(events::ws))
         .route("/ws/terminal", get(terminal::ws))
         .route("/api/checkpoints", get(checkpoints::list))

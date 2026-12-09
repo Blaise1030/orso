@@ -1,4 +1,5 @@
 import type { Component } from "vue";
+import type { ActionId } from "@/lib/keybindings";
 
 export interface PaletteItem {
   id: string;
@@ -6,6 +7,8 @@ export interface PaletteItem {
   /** Secondary text (a path, a branch); also searched. */
   hint?: string;
   icon?: Component;
+  /** The keyboard action this row runs; its current key is shown on the row. */
+  action?: ActionId;
   checked?: boolean;
   /** Keep the palette open after running (the item swaps in another page). */
   stay?: boolean;

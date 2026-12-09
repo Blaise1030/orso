@@ -6,6 +6,8 @@ import type { PrStatus } from "@/core/types";
 import { createFakeDaemon } from "@/test/fakeDaemon";
 import TaskActions from "./TaskActions.vue";
 import { useChangesStore } from "./store";
+import { newTaskOpen } from "./newTask";
+import { clearBinding, resetOverrides, setBinding } from "@/lib/keybindings";
 
 const routerPush = vi.hoisted(() => vi.fn());
 vi.mock("vue-router", async (orig) => ({ ...(await orig<typeof import("vue-router")>()), useRouter: () => ({ push: routerPush }) }));
@@ -21,6 +23,9 @@ vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn(), success: vi.fn(), info:
 
 afterEach(() => {
   document.body.innerHTML = "";
+  newTaskOpen.value = false;
+  resetOverrides();
+  vi.unstubAllGlobals();
 });
 
 function pr(state: PrStatus["state"], extra: Partial<PrStatus> = {}): PrStatus {
@@ -40,7 +45,7 @@ async function mountActions(active: { branch: string; title: string } | null, st
       stubs: {
         NewChangeDialog: { props: ["open"], template: '<div data-testid="new-change-dialog" :data-open="open" />' },
         // The header's TooltipProvider supplies tooltips in the app.
-        UTooltip: { template: "<div><slot /></div>" },
+        UTooltip: { props: ["text", "kbds"], template: `<div :data-tooltip="text" :data-kbds="(kbds ?? []).join(' ')"><slot /></div>` },
         ProtectionHint: { template: '<div data-testid="protection-hint">Protect main so merges need review</div>' },
       },
     },
@@ -68,12 +73,34 @@ describe("TaskActions", () => {
     expect(wrapper.find('[data-testid="task-changes"]').exists()).toBe(false);
   });
 
-  it("on the live site offers only New task, which opens the new task dialog", async () => {
+  it("on the live site offers only New task, which opens the shared new task dialog", async () => {
     const { wrapper } = await mountActions(null);
     expect(wrapper.find('[data-testid="task-actions"]').exists()).toBe(false);
-    expect(wrapper.get('[data-testid="new-change-dialog"]').attributes("data-open")).toBe("false");
+    expect(newTaskOpen.value).toBe(false);
     await wrapper.get('[data-testid="header-new-task"]').trigger("click");
-    expect(wrapper.get('[data-testid="new-change-dialog"]').attributes("data-open")).toBe("true");
+    expect(newTaskOpen.value).toBe(true);
+    // The one dialog lives on the project page (so Mod+N reaches it from Reviews too); the header only opens it.
+    expect(wrapper.find('[data-testid="new-change-dialog"]').exists()).toBe(false);
+  });
+
+  it("shows the New task key when hovering the New task button, and follows a changed key (F3.1, F3.3)", async () => {
+    vi.stubGlobal("navigator", { platform: "MacIntel", userAgent: "" });
+    const { wrapper } = await mountActions(null);
+    const tip = () => wrapper.get('[data-testid="header-new-task"]').element.closest("[data-tooltip]") as HTMLElement;
+    expect(tip().dataset.tooltip).toBe("New task");
+    expect(tip().dataset.kbds).toBe("⌘N");
+    setBinding("newTask", "Mod+Shift+K");
+    await flushPromises();
+    expect(tip().dataset.kbds).toBe("⇧⌘K");
+    clearBinding("newTask");
+    await flushPromises();
+    expect(tip().dataset.kbds).toBe("");
+  });
+
+  it("writes the New task key the Ctrl way outside macOS (F3.1)", async () => {
+    vi.stubGlobal("navigator", { platform: "Win32", userAgent: "" });
+    const { wrapper } = await mountActions(null);
+    expect((wrapper.get('[data-testid="header-new-task"]').element.closest("[data-tooltip]") as HTMLElement).dataset.kbds).toBe("Ctrl+N");
   });
 
   it("puts the actions in the header, and the links in the status menu", async () => {

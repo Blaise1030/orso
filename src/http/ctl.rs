@@ -124,3 +124,15 @@ pub async fn refresh_content(
     emit_content_refresh(&state, &project);
     Ok(Json(json!({ "ok": true })))
 }
+
+/// Ask the app for a screenshot of the project's preview and answer with where it was saved:
+/// `{path, width, height}`. Waits for an app window to take it (see `preview::screenshots`).
+pub async fn screenshot(
+    State(state): State<AppState>,
+    body: Bytes,
+) -> Result<Json<Value>, ApiError> {
+    let project = authorize(&state, &body)?;
+    Ok(Json(
+        crate::preview::screenshots::request(&state, &project).await?,
+    ))
+}

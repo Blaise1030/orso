@@ -87,4 +87,15 @@ describe("AgentFloatingHost", () => {
     await flushPromises();
     expect(w.get('[data-testid="agent-floating-panel"]').isVisible()).toBe(true);
   });
+
+  it("exposes toggle, which shows the panel when hidden and hides it when shown", async () => {
+    const w = await mountHost();
+    const toggle = () => (w.vm as unknown as { toggle: () => void }).toggle();
+    toggle();
+    await flushPromises();
+    expect(w.get('[data-testid="agent-floating-panel"]').isVisible()).toBe(true);
+    toggle();
+    await flushPromises();
+    expect(w.get('[data-testid="agent-floating-panel"]').isVisible()).toBe(false);
+  });
 });

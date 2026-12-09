@@ -3,13 +3,15 @@
 // section renders in one scrolling list, and a sidebar click scrolls to it. The
 // last section jumped to lives in `?tab=`, so deep links and the command palette
 // can still point at one section.
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from "vue";
+import { computed, nextTick, onMounted, ref, watch, type Component } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UInput from "@nuxt/ui/components/Input.vue";
 import UKbd from "@nuxt/ui/components/Kbd.vue";
 import { GithubAccount } from "@/modules/github";
 import { isMacDesktop } from "@/lib/desktop";
+import { useActionHandler } from "@/lib/keybindingDispatch";
+import { bindingHint } from "@/lib/keybindings";
 import { openOnboarding } from "@/app/setup";
 import { insetShellClass } from "@/lib/insetShell";
 import { APP_SETTINGS_TABS, type AppSettingsTab } from "@/router";
@@ -17,6 +19,7 @@ import AboutSettings from "./AboutSettings.vue";
 import AppearanceSettings from "./AppearanceSettings.vue";
 import AssistantSettings from "./AssistantSettings.vue";
 import GithubSettings from "./GithubSettings.vue";
+import KeybindingSettings from "./KeybindingSettings.vue";
 import SiteBuilderSettings from "./SiteBuilderSettings.vue";
 
 interface SettingsSection {
@@ -53,6 +56,12 @@ const SECTIONS: SettingsSection[] = [
     component: AppearanceSettings,
   },
   {
+    id: "keybindings",
+    label: "Keybindings",
+    icon: "i-hugeicons-keyboard",
+    component: KeybindingSettings,
+  },
+  {
     id: "about",
     label: "About",
     icon: "i-hugeicons-information-circle",
@@ -62,7 +71,7 @@ const SECTIONS: SettingsSection[] = [
 
 const GROUPS: { label: string; ids: AppSettingsTab[] }[] = [
   { label: "Setup", ids: ["assistant", "builder", "github"] },
-  { label: "Preferences", ids: ["appearance"] },
+  { label: "Preferences", ids: ["appearance", "keybindings"] },
 ];
 
 const ABOUT = SECTIONS.find((section) => section.id === "about")!;
@@ -77,6 +86,8 @@ const insetShell = insetShellClass(false, {
 });
 
 const query = ref("");
+/** The key that focuses the search box as it is bound now; nothing when it has none. */
+const searchKey = computed(() => bindingHint("settingsSearch"));
 const searchWrap = ref<HTMLElement | null>(null);
 
 function isTab(value: unknown): value is AppSettingsTab {
@@ -170,21 +181,15 @@ function focusSearch() {
   input.select();
 }
 
-function onKeydown(event: KeyboardEvent) {
-  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "f") {
-    event.preventDefault();
-    focusSearch();
-  }
-}
+// Only while this page is open, so on any other page ⌘F is the browser's find.
+useActionHandler("settingsSearch", focusSearch);
 
 onMounted(async () => {
-  window.addEventListener("keydown", onKeydown);
   if (route.query.tab != null) {
     await nextTick();
     scrollToSection(activeTab.value, "instant");
   }
 });
-onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 
 /** Back to the previous page when the browser has one; a deep link falls back home. */
 function goBack() {
@@ -248,7 +253,7 @@ function goBack() {
               @keydown.esc="query = ''"
             >
               <template #trailing>
-                <UKbd value="⌘F" size="sm" data-testid="app-settings-search-hint" />
+                <UKbd v-if="searchKey" :value="searchKey" size="sm" data-testid="app-settings-search-hint" />
               </template>
             </UInput>
           </div>

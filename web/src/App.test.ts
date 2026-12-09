@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { ref } from "vue";
@@ -11,6 +11,7 @@ const h = vi.hoisted(() => ({ daemon: null as unknown }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 
 import App from "./App.vue";
+import { clearBinding, resetOverrides } from "@/lib/keybindings";
 import { SETUP_WAIT_MS, closeOnboarding, dismissSetup, openOnboarding } from "./app/setup";
 
 const complete: SetupStatus = {
@@ -44,6 +45,23 @@ enableAutoUnmount(afterEach);
 afterEach(() => {
   localStorage.clear();
   closeOnboarding();
+});
+
+describe("App screenshots", () => {
+  it("answers an agent's screenshot request on whatever page is open", async () => {
+    const { w } = mountWith(complete);
+    await flushPromises();
+    expect(w.find("[data-testid='screenshot-host']").exists()).toBe(false);
+    (h.daemon as ReturnType<typeof createFakeDaemon>).emit({
+      type: "preview.capture",
+      projectId: "site-1",
+      requestId: "r1",
+      path: "/",
+      device: "desktop",
+    });
+    await flushPromises();
+    expect(w.findAll("[data-testid='screenshot-host']")).toHaveLength(1);
+  });
 });
 
 describe("App setup gate", () => {
@@ -172,6 +190,9 @@ describe("App setup gate", () => {
 });
 
 describe("App menu shortcuts", () => {
+  beforeEach(() => vi.stubGlobal("navigator", { platform: "MacIntel", userAgent: "" }));
+  afterEach(() => vi.unstubAllGlobals());
+
   async function mountRouted() {
     const router = createRouter({
       history: createMemoryHistory(),
@@ -189,7 +210,7 @@ describe("App menu shortcuts", () => {
 
   it("opens app settings with ⌘, and from the app menu's Settings…", async () => {
     const { router } = await mountRouted();
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: ",", metaKey: true }));
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: ",", code: "Comma", metaKey: true }));
     await flushPromises();
     expect(router.currentRoute.value.path).toBe("/settings");
 
@@ -199,10 +220,31 @@ describe("App menu shortcuts", () => {
     expect(router.currentRoute.value.path).toBe("/settings");
   });
 
+  afterEach(() => resetOverrides());
+
+  it("does nothing on ⌘, once the action is unbound (F1.5)", async () => {
+    const { router } = await mountRouted();
+    clearBinding("settings");
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: ",", code: "Comma", metaKey: true }));
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/");
+    // The app menu still opens it: it dispatches the event, whatever the key is.
+    window.dispatchEvent(new Event("orso:open-settings"));
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/settings");
+  });
+
+  it("leaves ⌘F to the browser off the settings page (F1.2)", async () => {
+    await mountRouted();
+    const press = new KeyboardEvent("keydown", { key: "f", code: "KeyF", metaKey: true, cancelable: true });
+    window.dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(false);
+  });
+
   it("opens the projects page with ⇧⌘O and from the app menu's Projects", async () => {
     const { router } = await mountRouted();
     await router.push("/settings");
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "O", metaKey: true, shiftKey: true }));
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "O", code: "KeyO", metaKey: true, shiftKey: true }));
     await flushPromises();
     expect(router.currentRoute.value.path).toBe("/");
 

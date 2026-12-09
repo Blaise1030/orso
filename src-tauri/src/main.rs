@@ -264,19 +264,34 @@ async fn capture_region(window: WebviewWindow, region: snapshot::Region) -> Resu
     snapshot::capture(&window, region).await
 }
 
-/// App menu items the web UI handles, as (menu id, label, shortcut, event the page listens for).
-const APP_MENU_ITEMS: [(&str, &str, &str, &str); 2] = [
-    (
-        "projects",
-        "Projects",
-        "CmdOrCtrl+Shift+O",
-        "orso:open-projects",
-    ),
-    ("settings", "Settings…", "CmdOrCtrl+,", "orso:open-settings"),
+/// An app menu item the web UI handles. It has no accelerator on purpose: the web keybinding
+/// registry owns the keys (they can be rebound), so a native accelerator would shadow a rebound
+/// key. The field is kept (always `None`) so a test can fail when someone adds one.
+struct AppMenuItem {
+    id: &'static str,
+    label: &'static str,
+    /// The window event the page listens for.
+    page_event: &'static str,
+    accelerator: Option<&'static str>,
+}
+
+const APP_MENU_ITEMS: [AppMenuItem; 2] = [
+    AppMenuItem {
+        id: "projects",
+        label: "Projects",
+        page_event: "orso:open-projects",
+        accelerator: None,
+    },
+    AppMenuItem {
+        id: "settings",
+        label: "Settings…",
+        page_event: "orso:open-settings",
+        accelerator: None,
+    },
 ];
 
-/// The standard app menu, plus orso → Projects (⇧⌘O) and Settings… (⌘,), which open the
-/// projects page and App settings in the web UI.
+/// The standard app menu, plus orso → Projects and Settings…, which open the projects page and
+/// App settings in the web UI. Their keys (⇧⌘O, ⌘, by default) are handled by the web registry.
 fn install_menu(app: &tauri::App) -> tauri::Result<()> {
     use tauri::menu::{Menu, MenuItem, MenuItemKind, PredefinedMenuItem};
     let handle = app.handle();
@@ -284,9 +299,9 @@ fn install_menu(app: &tauri::App) -> tauri::Result<()> {
     // macOS puts the app's own menu first (About, Services, Hide, Quit); these sit after About.
     if let Some(MenuItemKind::Submenu(app_menu)) = menu.items()?.into_iter().next() {
         let mut at = 1;
-        for (id, label, accel, _) in APP_MENU_ITEMS {
+        for item in &APP_MENU_ITEMS {
             app_menu.insert(
-                &MenuItem::with_id(handle, id, label, true, Some(accel))?,
+                &MenuItem::with_id(handle, item.id, item.label, true, item.accelerator)?,
                 at,
             )?;
             at += 1;
@@ -295,12 +310,14 @@ fn install_menu(app: &tauri::App) -> tauri::Result<()> {
     }
     app.set_menu(menu)?;
     app.on_menu_event(|app, event| {
-        let Some((_, _, _, page_event)) = APP_MENU_ITEMS.iter().find(|(id, ..)| event.id() == *id)
-        else {
+        let Some(item) = APP_MENU_ITEMS.iter().find(|item| event.id() == item.id) else {
             return;
         };
         if let Some(window) = app.get_webview_window("main") {
-            let _ = window.eval(format!("window.dispatchEvent(new Event('{page_event}'))"));
+            let _ = window.eval(format!(
+                "window.dispatchEvent(new Event('{}'))",
+                item.page_event
+            ));
             let _ = window.set_focus();
         }
     });
@@ -344,6 +361,29 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn app_menu_keeps_projects_and_settings_and_dispatches_the_same_page_events() {
+        // The page (web/src/App.vue) listens for these two events.
+        let items: Vec<_> = APP_MENU_ITEMS
+            .iter()
+            .map(|i| (i.id, i.label, i.page_event))
+            .collect();
+        assert_eq!(
+            items,
+            [
+                ("projects", "Projects", "orso:open-projects"),
+                ("settings", "Settings…", "orso:open-settings"),
+            ]
+        );
+    }
+
+    #[test]
+    fn app_menu_items_carry_no_accelerator_so_a_rebound_key_is_not_shadowed() {
+        for item in &APP_MENU_ITEMS {
+            assert_eq!(item.accelerator, None, "{} has an accelerator", item.id);
+        }
+    }
 
     #[test]
     fn web_pages_load_in_window_so_preview_frames_work() {
