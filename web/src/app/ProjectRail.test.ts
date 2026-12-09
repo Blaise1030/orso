@@ -5,6 +5,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { defineComponent, h } from "vue";
 import { createPinia, setActivePinia } from "pinia";
 import { clearBinding, resetOverrides, setBinding } from "@/lib/keybindings";
+import { setFeature } from "@/lib/features";
 import { createFakeDaemon } from "@/test/fakeDaemon";
 import { queryPlugin } from "@/test/queryClient";
 
@@ -18,6 +19,7 @@ const empty = { render: () => null };
 
 const mounted: { unmount(): void }[] = [];
 beforeEach(() => {
+  setFeature("plugins", false);
   resetOverrides();
   vi.stubGlobal("navigator", { platform: "MacIntel", userAgent: "" });
 });
@@ -122,7 +124,7 @@ it("starts with what you're working on, then the tabs", async () => {
 
 it("keeps Review out of the edit tabs, in a Reviews | My work switch with its count", async () => {
   const { w } = await setup("/p/site/preview", 2);
-  expect(order(w)).toEqual(["preview", "content", "design", "code", "plugins", "settings"]);
+  expect(order(w)).toEqual(["preview", "content", "design", "code", "settings"]);
   expect(w.find('[data-testid="workspace-tab-review"]').exists()).toBe(false);
   expect(w.find('[data-testid="workspace-tab-history"]').exists()).toBe(false);
   expect(w.get('[data-testid="mode-switch"]').text()).toMatch(/Reviews\s*2\s*My work/);
@@ -163,14 +165,29 @@ it("cannot be reordered: tabs are not draggable and Alt+arrows do nothing", asyn
   const { w } = await setup("/p/site/preview");
   expect(w.find('[draggable="true"]').exists()).toBe(false);
   await w.get('[data-testid="workspace-tab-content"]').trigger("keydown", { key: "ArrowRight", altKey: true });
-  expect(order(w)).toEqual(["preview", "content", "design", "code", "plugins", "settings"]);
+  expect(order(w)).toEqual(["preview", "content", "design", "code", "settings"]);
   expect(localStorage.getItem("orso.rail.order")).toBeNull();
 });
 
 it("keeps tabs missing from a saved order, and drops unknown ones", async () => {
   localStorage.setItem("orso.rail.order", JSON.stringify(["code", "gone", "preview"]));
   const { w } = await setup("/p/site/preview");
-  expect(order(w)).toEqual(["code", "preview", "content", "design", "plugins", "settings"]);
+  expect(order(w)).toEqual(["code", "preview", "content", "design", "settings"]);
+});
+
+it("has no Plugins tab or key until Plugins is turned on, then shows it at once", async () => {
+  const { w, router } = await setup("/p/site/preview");
+  expect(order(w)).not.toContain("plugins");
+  modDigit(5);
+  await flushPromises();
+  expect(router.currentRoute.value.name).toBe("project-preview");
+
+  setFeature("plugins", true);
+  await flushPromises();
+  expect(order(w)).toEqual(["preview", "content", "design", "code", "plugins", "settings"]);
+  modDigit(5);
+  await flushPromises();
+  expect(router.currentRoute.value.name).toBe("project-plugins");
 });
 
 it.each([
@@ -181,6 +198,7 @@ it.each([
   [5, "project-plugins"],
   [6, "project-settings"],
 ])("Mod+%i opens %s in My work", async (n, name) => {
+  setFeature("plugins", true);
   const { router } = await setup("/p/site/history");
   const e = modDigit(n);
   await flushPromises();

@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import SegmentedControl, { type Segment } from "@/components/ui/SegmentedControl.vue";
 import { bindingHint, bindingKbds, GO_TABS, type ActionId } from "@/lib/keybindings";
 import { useActionHandler } from "@/lib/keybindingDispatch";
-import { HIDDEN_TABS, loadTabOrder, tabOrderChanged } from "@/lib/tabOrder";
+import { isTabHidden, loadTabOrder, tabOrderChanged } from "@/lib/tabOrder";
 import { useInbox } from "@/modules/review";
 import { projectPath, projectTabFromRoute, type ProjectTab } from "@/router";
 const props = defineProps<{ projectId: string }>();
@@ -49,7 +49,7 @@ watch(tabOrderChanged, () => {
 });
 const byId = new Map(defaultTabs.map((t) => [t.id, t]));
 const tabs = computed(() =>
-  order.value.filter((id) => !HIDDEN_TABS.has(id)).map((id) => byId.get(id)!),
+  order.value.filter((id) => !isTabHidden(id)).map((id) => byId.get(id)!),
 );
 const buildTab = computed(() => lastBuildTab.value ?? tabs.value[0]?.id ?? "preview");
 /** The key that opens a tab, for its tooltip: tabs without a "Go to" action have none. */
@@ -84,6 +84,8 @@ const modes = computed<Segment<"review" | "build">[]>(() => [
 // Mod+Shift+R flips between My work and Reviews. A "Go to" key stays with its tab, wherever the rail puts it.
 for (const tab of GO_TABS) {
   useActionHandler(`go:${tab}`, () => {
+    // A tab behind an experimental feature that is off can't be opened from the keyboard either.
+    if (isTabHidden(tab)) return;
     if (!reviewing.value) void router.push(projectPath(props.projectId, tab));
   });
 }
