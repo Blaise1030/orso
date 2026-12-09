@@ -105,6 +105,8 @@ export type GithubStub = {
   setGraphqlStatus: (status: number | null) => void;
   /** Add an open PR to the repo's list, as a teammate's change waiting for review. */
   addReviewPr: (seed: ReviewPrSeed) => void;
+  /** Close a seeded PR: left out of open listings, served as `closed` everywhere else. */
+  closeReviewPr: (number: number) => void;
   /** Bodies of every `POST …/pulls/{n}/reviews` the daemon sent. */
   reviewPosts: () => ReviewPost[];
   /** Bodies of every `POST …/issues/{n}/comments` the daemon sent. */
@@ -153,6 +155,9 @@ export function startGithubStub(
   const pullsPosts: PullsPost[] = [];
   const prs: StoredPr[] = [];
   const reviewPrs: ReviewPrSeed[] = [];
+  /** Seeded PRs closed with `closeReviewPr`. */
+  const closedReviewPrs = new Set<number>();
+  const reviewPrState = (p: ReviewPrSeed) => (closedReviewPrs.has(p.number) ? "closed" : "open");
   const reviewPosts: ReviewPost[] = [];
   const reviewsByPr = new Map<number, Review[]>();
   const reviewPrJson = (p: ReviewPrSeed) => ({
@@ -162,7 +167,7 @@ export function startGithubStub(
     body: p.body ?? "",
     html_url: `https://github.com/acme/site/pull/${p.number}`,
     draft: p.draft ?? false,
-    state: "open",
+    state: reviewPrState(p),
     merged_at: null,
     updated_at: "2026-11-01T00:00:00Z",
     user: { login: p.author },
@@ -427,11 +432,9 @@ export function startGithubStub(
         // The review inbox lists every open PR (paged); only page 1 has any.
         const page = Number(url.searchParams.get("page") ?? "1");
         // A seeded PR is found by its head too (`acme:<ref>`), as an open PR.
-        const seeded = head
-          ? reviewPrs.filter((p) => want !== "closed" && `acme:${p.head ?? `review-${p.number}`}` === head)
-          : want !== "closed"
-            ? reviewPrs
-            : [];
+        const seeded = reviewPrs
+          .filter((p) => !head || `acme:${p.head ?? `review-${p.number}`}` === head)
+          .filter((p) => want === "all" || want === reviewPrState(p));
         const extra = page === 1 ? seeded.map(reviewPrJson) : [];
         sendJson(res, 200, page > 1 ? [] : [...matching.map(pullJson), ...extra]);
         return;
@@ -716,6 +719,9 @@ export function startGithubStub(
             seed.number,
             (seed.comments ?? []).map((c) => issueComment(seed.number, c.author, c.body)),
           );
+        },
+        closeReviewPr: (number) => {
+          closedReviewPrs.add(number);
         },
         commentPosts: () => commentPosts.slice(),
         gitCommits: () => gitCommitLog.slice(),
