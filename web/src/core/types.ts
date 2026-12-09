@@ -94,6 +94,8 @@ export interface Change {
   prUrl?: string;
   /** PR state of the change's branch (list entries; only when shared and signed in). */
   prState?: PrState;
+  /** A task PR with no local branch; selecting it fetches the branch first. */
+  remote?: boolean;
 }
 
 export type PrState = "draft" | "open" | "approved" | "changes_requested" | "merged" | "closed";
