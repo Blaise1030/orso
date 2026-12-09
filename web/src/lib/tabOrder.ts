@@ -1,5 +1,6 @@
 import { ref } from "vue";
 import type { ProjectTab } from "@/router";
+import { isFeatureOn } from "./features";
 
 /**
  * The viewer's order for the project tabs (the rail's drag-to-reorder). Opening a project
@@ -21,6 +22,14 @@ export const DEFAULT_TAB_ORDER: readonly ProjectTab[] = [
 
 /** Tabs left out of the editing tabs: Review has its own Site | Reviews switch; History is removed. */
 export const HIDDEN_TABS: ReadonlySet<ProjectTab> = new Set<ProjectTab>(["review", "history"]);
+
+/**
+ * Whether a tab is left out of the rail, the palette and the first tab a project opens on: the
+ * always-hidden ones above, and Plugins until its experimental feature is turned on. Reactive.
+ */
+export function isTabHidden(tab: ProjectTab): boolean {
+  return HIDDEN_TABS.has(tab) || (tab === "plugins" && !isFeatureOn("plugins"));
+}
 
 function readSaved(): unknown {
   try {
@@ -89,5 +98,5 @@ export function saveTabOrder(ids: ProjectTab[]) {
 
 /** The tab a project opens on. */
 export function firstTab(): ProjectTab {
-  return loadTabOrder().find((id) => !HIDDEN_TABS.has(id)) ?? "preview";
+  return loadTabOrder().find((id) => !isTabHidden(id)) ?? "preview";
 }
