@@ -46,7 +46,7 @@ Acceptance criteria:
 
 Acceptance criteria:
 - F2.1: Given a remote row with head `content/fix-typo` and a clean working tree, when the editor selects it, then a local `content/fix-typo` tracking `origin/content/fix-typo` is checked out, and the header shows it as the active task.
-- F2.2: Given the editor has unsaved edits, when they select a remote row, then the same confirm-switch dialog as for local tasks appears, and nothing is fetched until they confirm.
+- F2.2: Given a chat turn is running, when the editor selects a remote row, then the same confirm-switch dialog as for local tasks appears, and nothing is fetched until they confirm.
 - F2.3: Given a private repo, when the editor selects a remote row, then the fetch authenticates with the signed-in GitHub token and succeeds.
 - F2.4: Given the fetch fails, when the editor selects the row, then an error toast names the branch, and the active task is unchanged.
 - F2.5: Given a remote task was picked up, when the dropdown is reopened, then it shows as a local task row with no "remote" badge.
