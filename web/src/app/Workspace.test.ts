@@ -34,6 +34,18 @@ const project = {
   repo: null,
 };
 
+/** How many times each counted page was set up from scratch. */
+const mounts: Record<string, number> = {};
+/** A route page named like the real one, counting its fresh mounts. */
+const counted = (name: string) =>
+  defineComponent({
+    name,
+    setup() {
+      mounts[name] = (mounts[name] ?? 0) + 1;
+      return () => h("div", { "data-testid": `${name}-surface` });
+    },
+  });
+
 async function setup(start: string) {
   const router = createRouter({
     history: createMemoryHistory(),
@@ -44,11 +56,10 @@ async function setup(start: string) {
         name: "project-content",
         component: { template: '<div data-testid="content-surface" />' },
       },
-      {
-        path: "/p/:id/history",
-        name: "project-history",
-        component: { template: '<div data-testid="history-surface" />' },
-      },
+      { path: "/p/:id/history", name: "project-history", component: counted("CheckpointsPanel") },
+      { path: "/p/:id/code", name: "project-code", component: counted("FilesPanel") },
+      { path: "/p/:id/changes", name: "project-changes", component: counted("ChangesPage") },
+      { path: "/p/:id/design", name: "project-design", component: counted("DesignPanel") },
     ],
   });
   await router.push(start);
@@ -62,6 +73,27 @@ async function setup(start: string) {
 }
 
 describe("Workspace", () => {
+  it("keeps the code, changes and history pages loaded when switching away and back", async () => {
+    for (const k of Object.keys(mounts)) delete mounts[k];
+    const { w, router } = await setup("/p/site/changes");
+    for (const path of ["code", "history", "content", "changes", "code", "history", "changes"]) {
+      await router.push(`/p/site/${path}`);
+      await flushPromises();
+    }
+    expect(w.find('[data-testid="ChangesPage-surface"]').exists()).toBe(true);
+    expect(mounts).toEqual({ ChangesPage: 1, FilesPanel: 1, CheckpointsPanel: 1 });
+  });
+
+  it("rebuilds the other pages each time they open", async () => {
+    for (const k of Object.keys(mounts)) delete mounts[k];
+    const { router } = await setup("/p/site/design");
+    for (const path of ["content", "design"]) {
+      await router.push(`/p/site/${path}`);
+      await flushPromises();
+    }
+    expect(mounts).toEqual({ DesignPanel: 2 });
+  });
+
   it("keeps the preview laid out instead of hiding it with display:none", async () => {
     const { w, router } = await setup("/p/site/preview");
     const preview = w.get('[data-testid="preview-panel"]');

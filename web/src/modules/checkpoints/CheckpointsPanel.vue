@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from "vue";
+import { computed, defineAsyncComponent, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useDaemon } from "@/core/daemon";
 import { toast } from "@/lib/toast";
@@ -97,10 +97,22 @@ watch(
   () => props.projectId,
   () => (deploys.value = {}),
 );
-const pollTimer = setInterval(() => {
-  for (const [sha, d] of Object.entries(deploys.value)) if (d.state === "building") void lookUpDeploy(sha, true);
-}, DEPLOY_POLL_MS);
-onBeforeUnmount(() => clearInterval(pollTimer));
+// Polls only while History is on screen: the workspace keeps it alive (hidden) between tabs.
+let pollTimer: ReturnType<typeof setInterval> | null = null;
+function startPolling() {
+  if (pollTimer) return;
+  pollTimer = setInterval(() => {
+    for (const [sha, d] of Object.entries(deploys.value)) if (d.state === "building") void lookUpDeploy(sha, true);
+  }, DEPLOY_POLL_MS);
+}
+function stopPolling() {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = null;
+}
+startPolling();
+onActivated(startPolling);
+onDeactivated(stopPolling);
+onBeforeUnmount(stopPolling);
 const deployOf = (sha: string): Deploy | undefined => deploys.value[sha];
 /** Open a deployed site in the browser (the desktop shell hands `window.open` to it). */
 function openDeploy(e: MouseEvent) {
