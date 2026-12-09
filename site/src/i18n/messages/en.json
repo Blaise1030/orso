@@ -334,6 +334,7 @@
         "macApp": "Mac app",
         "noServer": "No server",
         "noDatabase": "No database",
+        "runsLocally": "Runs on your Mac",
         "live": "Live",
         "commits": {
           "one": "New post: Launch week",
