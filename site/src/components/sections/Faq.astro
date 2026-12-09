@@ -26,7 +26,9 @@ const jsonLd = {
     </p>
   </div>
   <div class="min-w-0 px-6 pb-16 md:px-10 md:pb-20">
-    <FaqAccordion client:visible items={faqs} />
+    <div class="max-w-3xl">
+      <FaqAccordion client:visible items={faqs} />
+    </div>
   </div>
   <script type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, "\\u003c")} />
 </section>
