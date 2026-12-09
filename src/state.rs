@@ -31,6 +31,8 @@ pub struct AppState {
     pub events: EventBus,
     /// ACP chat agents, one process per `(project, chat)`.
     pub chats: Arc<ChatManager>,
+    /// The screenshot an agent asked for, one request per project (see `preview::screenshots`).
+    pub screenshots: Arc<preview::screenshots::Screenshots>,
     /// Supervised `npm run dev` per project.
     pub devservers: Arc<DevServerManager>,
     /// `fs.change` watcher per project.
@@ -249,6 +251,7 @@ impl AppState {
             projects,
             events,
             chats,
+            screenshots: Arc::default(),
             devservers,
             watchers,
             github,

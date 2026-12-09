@@ -11,7 +11,7 @@ use std::path::PathBuf;
 
 use axum::body::Bytes;
 use axum::extract::{Path, State};
-use axum::http::StatusCode;
+use axum::http::{header, HeaderMap, StatusCode};
 use axum::Json;
 use serde_json::{json, Value};
 
@@ -44,6 +44,28 @@ pub async fn preview(
     Path(id): Path<String>,
 ) -> Result<Json<PreviewAccess>, ApiError> {
     Ok(Json(state.preview_origins.ensure(&id).await?))
+}
+
+/// `POST /api/projects/{id}/screenshots/{request}`: an app window's answer to a `preview.capture`
+/// event, the PNG (`image/png`) or `{ "error": message }` (`application/json`). 404 for a request
+/// that is not waiting (unknown, expired, or another project's). See [`crate::preview::screenshots`].
+pub async fn answer_screenshot(
+    State(state): State<AppState>,
+    Path((id, request)): Path<(String, String)>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Json<Value>, ApiError> {
+    crate::http::project_dir(&state, &id).await?;
+    let content_type = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim();
+    crate::preview::screenshots::answer(&state, &id, &request, content_type, &body).await?;
+    Ok(Json(json!({ "ok": true })))
 }
 
 /// `GET /api/projects/{id}/pins` → `{ pins: [Pin] }`, in the order they were made.

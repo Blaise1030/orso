@@ -269,7 +269,7 @@ pub async fn asset(
     }
     let (_, repo) = project_repo(&state, &id).await?;
     let bytes = state.github.raw_file(&repo, &q.sha, &q.path).await?;
-    let Some(mime) = crate::review::shots::image_mime(&bytes) else {
+    let Some(mime) = crate::infrastructure::image_type::image_mime(&bytes) else {
         return Err(ApiError::badreq("Not a review image"));
     };
     Ok((

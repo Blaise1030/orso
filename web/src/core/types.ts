@@ -487,6 +487,19 @@ export interface PreviewReloadEvent {
   projectId: string;
 }
 
+/**
+ * An agent asked for a screenshot of the preview (`orso ctl screenshot`). Every open window hears
+ * it; the first to answer `POST /api/projects/{projectId}/screenshots/{requestId}` wins.
+ */
+export interface PreviewCaptureEvent {
+  type: "preview.capture";
+  projectId: string;
+  requestId: string;
+  /** A path on the project's preview origin, with its query. */
+  path: string;
+  device: "desktop" | "tablet" | "mobile";
+}
+
 /** The dev server is about to reinstall the draft's packages (its deps changed). */
 export interface PreviewDepsInstallingEvent {
   type: "preview.deps_installing";
@@ -542,6 +555,7 @@ export type DaemonEvent =
   | CheckpointBlockedEvent
   | ChangesUpdatedEvent
   | PreviewReloadEvent
+  | PreviewCaptureEvent
   | PreviewDepsInstallingEvent
   | ContentRefreshEvent
   | ChatTurnEvent

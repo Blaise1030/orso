@@ -252,6 +252,10 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
         command: ["python3", acp, "sync"],
         acp: ["python3", acp, "sync"],
       },
+      "fake-screenshot": {
+        command: ["python3", acp, "screenshot"],
+        acp: ["python3", acp, "screenshot"],
+      },
       "fake-garbage": {
         command: ["python3", acp, "garbage"],
         acp: ["python3", acp, "garbage"],

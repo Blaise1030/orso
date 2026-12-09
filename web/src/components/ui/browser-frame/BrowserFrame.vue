@@ -64,6 +64,8 @@ const props = defineProps<{
   pickable?: boolean;
   /** Comments to pin on the pages: each side shows its own, for the device being shown. */
   pins?: BrowserFramePin[];
+  /** Only the page: no toolbar, so the frame is as tall as the space it is given (a hidden capture). */
+  bare?: boolean;
 }>();
 const emit = defineEmits<{ pick: [area: BrowserFramePick]; pin: [id: string] }>();
 defineSlots<{ placeholder(props: { frame: BrowserFrameSide }): unknown }>();
@@ -334,7 +336,7 @@ defineExpose({ open, canCapture, captureSide });
 
 <template>
   <div ref="root" class="flex h-full min-h-0 flex-col" data-testid="browser-frame">
-    <div class="bg-default border-default flex h-10 shrink-0 items-center gap-0.5 border-b px-1.5">
+    <div v-if="!bare" class="bg-default border-default flex h-10 shrink-0 items-center gap-0.5 border-b px-1.5">
       <UTooltip text="Back">
         <UButton
           color="neutral"

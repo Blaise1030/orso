@@ -9,6 +9,9 @@ use base64::Engine;
 use serde::Deserialize;
 
 use crate::error::ApiError;
+use crate::infrastructure::image_type::image_mime;
+#[cfg(test)]
+use crate::infrastructure::image_type::PNG_MAGIC;
 
 /// The branch the screenshots are committed to.
 pub const ASSETS_BRANCH: &str = "orso-review-assets";
@@ -132,9 +135,6 @@ pub struct ShotItem {
     pub image: Option<(Vec<u8>, &'static str)>,
     pub area: Option<Area>,
 }
-
-const PNG_MAGIC: &[u8] = &[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
-const JPEG_MAGIC: &[u8] = &[0xFF, 0xD8, 0xFF];
 
 /// Screenshot types, as the picker makes them.
 const SHOT_TYPES: &[&str] = &["image/png", "image/jpeg"];
@@ -344,21 +344,6 @@ pub fn is_asset_path(path: &str) -> bool {
 /// A commit sha (7 to 40 hex digits).
 pub fn is_sha(s: &str) -> bool {
     (7..=40).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_hexdigit())
-}
-
-/// The image type of `bytes` by their first bytes; None for anything else.
-pub fn image_mime(bytes: &[u8]) -> Option<&'static str> {
-    if bytes.starts_with(PNG_MAGIC) {
-        Some("image/png")
-    } else if bytes.starts_with(JPEG_MAGIC) {
-        Some("image/jpeg")
-    } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
-        Some("image/gif")
-    } else if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
-        Some("image/webp")
-    } else {
-        None
-    }
 }
 
 /// `{folder}/{pr}/{yyyy-mm-dd}/{uuid}.{ext}` for an image saved `unix_secs` after the epoch;
@@ -620,15 +605,6 @@ mod tests {
         assert!(is_sha("abc1234"));
         assert!(!is_sha("main"));
         assert!(!is_sha("abc"));
-    }
-
-    #[test]
-    fn image_types_come_from_the_bytes() {
-        assert_eq!(image_mime(&png()), Some("image/png"));
-        assert_eq!(image_mime(&[0xFF, 0xD8, 0xFF, 0]), Some("image/jpeg"));
-        assert_eq!(image_mime(b"GIF89a.."), Some("image/gif"));
-        assert_eq!(image_mime(b"RIFF\0\0\0\0WEBPVP8 "), Some("image/webp"));
-        assert_eq!(image_mime(b"<svg onload=alert(1)>"), None);
     }
 
     #[test]

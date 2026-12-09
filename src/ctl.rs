@@ -6,7 +6,11 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
-const NOT_IN_SESSION: &str = "orso ctl: run this inside a orso agent session";
+const NOT_IN_SESSION: &str = "run this inside a orso agent session";
+
+/// Printed with a screenshot, every time: the capture redraws the page, it isn't a browser
+/// screenshot.
+const SCREENSHOT_NOTE: &str = "approximate: backgrounds, fonts and pseudo-elements may be missing";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::Subcommand)]
 pub enum CtlCommand {
@@ -20,6 +24,8 @@ pub enum CtlCommand {
     RefreshPreview,
     /// Reload Content collections, entry lists, and the open entry in the app UI.
     RefreshContent,
+    /// A PNG of the preview's home page at desktop size: prints its path and size.
+    Screenshot,
 }
 
 impl CtlCommand {
@@ -30,6 +36,7 @@ impl CtlCommand {
             Self::ChangeStatus => "change-status",
             Self::RefreshPreview => "refresh-preview",
             Self::RefreshContent => "refresh-content",
+            Self::Screenshot => "screenshot",
         }
     }
 }
@@ -49,14 +56,7 @@ pub async fn run(cmd: CtlCommand) -> ExitCode {
 
 /// Run `cmd` reading `ORSO_*` through `var`: pretty JSON on stdout, errors on stderr.
 pub async fn run_with(cmd: CtlCommand, var: impl Fn(&str) -> Option<String>) -> ExitCode {
-    let (Some(base), Some(project), Some(token)) =
-        (var("ORSO_URL"), var("ORSO_PROJECT"), var("ORSO_HOOK_TOKEN"))
-    else {
-        eprintln!("{NOT_IN_SESSION}");
-        return ExitCode::FAILURE;
-    };
-    let (url, body) = request_for(cmd, &base, &project, &token);
-    match send(&url, &body).await {
+    match call(cmd, var).await {
         Ok(v) => {
             println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
             ExitCode::SUCCESS
@@ -66,6 +66,24 @@ pub async fn run_with(cmd: CtlCommand, var: impl Fn(&str) -> Option<String>) -> 
             ExitCode::FAILURE
         }
     }
+}
+
+/// What `cmd` prints on success, or the one sentence to print on failure. Nothing is sent without
+/// the session's `ORSO_*` variables.
+async fn call(cmd: CtlCommand, var: impl Fn(&str) -> Option<String>) -> Result<Value, String> {
+    let (Some(base), Some(project), Some(token)) =
+        (var("ORSO_URL"), var("ORSO_PROJECT"), var("ORSO_HOOK_TOKEN"))
+    else {
+        return Err(NOT_IN_SESSION.to_string());
+    };
+    let (url, body) = request_for(cmd, &base, &project, &token);
+    let mut answer = send(&url, &body).await?;
+    if cmd == CtlCommand::Screenshot {
+        if let Some(fields) = answer.as_object_mut() {
+            fields.insert("note".into(), SCREENSHOT_NOTE.into());
+        }
+    }
+    Ok(answer)
 }
 
 async fn send(url: &str, body: &Value) -> Result<Value, String> {
@@ -106,6 +124,7 @@ mod tests {
             (CtlCommand::ChangeStatus, "change-status"),
             (CtlCommand::RefreshPreview, "refresh-preview"),
             (CtlCommand::RefreshContent, "refresh-content"),
+            (CtlCommand::Screenshot, "screenshot"),
         ] {
             let (url, body) = request_for(cmd, "http://127.0.0.1:7800/", "site", "tok");
             assert_eq!(url, format!("http://127.0.0.1:7800/api/ctl/{route}"));
@@ -155,6 +174,41 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn screenshot_prints_path_size_and_the_same_note_every_time() {
+        let saved = json!({ "path": "/state/p/screenshots/a.png", "width": 1440, "height": 900 });
+        let (url, seen) = stub(StatusCode::OK, saved).await;
+        for _ in 0..2 {
+            let out = call(CtlCommand::Screenshot, env(&url)).await.unwrap();
+            assert_eq!(
+                out,
+                json!({
+                    "path": "/state/p/screenshots/a.png",
+                    "width": 1440,
+                    "height": 900,
+                    "note": "approximate: backgrounds, fonts and pseudo-elements may be missing",
+                })
+            );
+        }
+        assert_eq!(seen.lock().unwrap().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn screenshot_failure_has_no_note() {
+        let reply = json!({ "error": { "code": "AGENT_ERR", "message": "No orso window took the screenshot." } });
+        let (url, _) = stub(StatusCode::GATEWAY_TIMEOUT, reply).await;
+        let err = call(CtlCommand::Screenshot, env(&url)).await.unwrap_err();
+        assert!(err.contains("No orso window took the screenshot."), "{err}");
+        assert!(!err.contains("approximate"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn other_commands_print_the_daemons_answer_as_is() {
+        let (url, _) = stub(StatusCode::OK, json!({ "devserver": "ready" })).await;
+        let out = call(CtlCommand::PreviewStatus, env(&url)).await.unwrap();
+        assert_eq!(out, json!({ "devserver": "ready" }));
+    }
+
+    #[tokio::test]
     async fn run_fails_when_the_daemon_refuses() {
         let reply = json!({ "error": { "code": "EUNAUTH", "message": "invalid hook token" } });
         let (url, _) = stub(StatusCode::FORBIDDEN, reply).await;
@@ -166,10 +220,15 @@ mod tests {
     async fn run_without_session_env_fails_and_sends_nothing() {
         let (url, seen) = stub(StatusCode::OK, json!({})).await;
         let full = env(&url);
-        for missing in ["ORSO_URL", "ORSO_PROJECT", "ORSO_HOOK_TOKEN"] {
-            let partial = |k: &str| (k != missing).then(|| full(k)).flatten();
-            let code = run_with(CtlCommand::PreviewStatus, partial).await;
-            assert_eq!(code, ExitCode::FAILURE, "{missing}");
+        for cmd in [CtlCommand::PreviewStatus, CtlCommand::Screenshot] {
+            for missing in ["ORSO_URL", "ORSO_PROJECT", "ORSO_HOOK_TOKEN"] {
+                let partial = |k: &str| (k != missing).then(|| full(k)).flatten();
+                assert_eq!(run_with(cmd, partial).await, ExitCode::FAILURE, "{missing}");
+                let err = call(cmd, |k: &str| (k != missing).then(|| full(k)).flatten())
+                    .await
+                    .unwrap_err();
+                assert_eq!(err, NOT_IN_SESSION);
+            }
         }
         assert!(seen.lock().unwrap().is_empty());
     }

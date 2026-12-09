@@ -134,6 +134,24 @@ describe("createApi", () => {
     expect(fetchMock.mock.calls[2]![0]).toBe("http://b.test/api/projects/my%20proj/preview");
   });
 
+  it("answers a screenshot request with the PNG, or with why there isn't one", async () => {
+    const fetchMock = vi.fn<FetchLike>(async () => json({ ok: true }));
+    const a = api(fetchMock, "tok");
+    const png = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], { type: "image/png" });
+    await a.answerScreenshot("my proj", "r 1", png);
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("http://127.0.0.1:7800/api/projects/my%20proj/screenshots/r%201");
+    expect(init?.method).toBe("POST");
+    expect((init?.headers as Record<string, string>)["Authorization"]).toBe("Bearer tok");
+    expect((init?.headers as Record<string, string>)["Content-Type"]).toBe("image/png");
+    expect(init?.body).toBe(png);
+
+    await a.answerScreenshot("p", "r2", { error: "The page took too long to capture." });
+    const [, failed] = fetchMock.mock.calls[1]!;
+    expect((failed?.headers as Record<string, string>)["Content-Type"]).toBe("application/json");
+    expect(JSON.parse(failed?.body as string)).toEqual({ error: "The page took too long to capture." });
+  });
+
   it("builds chat routes and auth headers", async () => {
     const fetchMock = vi.fn<FetchLike>(async () => json({ chats: [], running: null }));
     const a = api(fetchMock, "tok");

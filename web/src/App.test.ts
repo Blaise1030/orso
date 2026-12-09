@@ -47,6 +47,23 @@ afterEach(() => {
   closeOnboarding();
 });
 
+describe("App screenshots", () => {
+  it("answers an agent's screenshot request on whatever page is open", async () => {
+    const { w } = mountWith(complete);
+    await flushPromises();
+    expect(w.find("[data-testid='screenshot-host']").exists()).toBe(false);
+    (h.daemon as ReturnType<typeof createFakeDaemon>).emit({
+      type: "preview.capture",
+      projectId: "site-1",
+      requestId: "r1",
+      path: "/",
+      device: "desktop",
+    });
+    await flushPromises();
+    expect(w.findAll("[data-testid='screenshot-host']")).toHaveLength(1);
+  });
+});
+
 describe("App setup gate", () => {
   it("shows onboarding on demand from settings, even when setup is complete, and leaves it on Skip", async () => {
     const { w } = mountWith(complete);

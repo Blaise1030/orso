@@ -383,6 +383,12 @@ export function createApi(
     /** Save a file for the agent; resolves to an absolute path on the daemon's machine. */
     attachChatFile: async (project: string, file: Blob): Promise<string> =>
       (await json<{ path: string }>("POST", `/api/chat/${enc(project)}/attachments`, { blob: file })).path,
+    /**
+     * Answer an agent's `preview.capture`: the PNG, or why there isn't one. Rejects with a 404
+     * when the request is already answered (another window won) or has expired.
+     */
+    answerScreenshot: (project: string, requestId: string, answer: Blob | { error: string }) =>
+      empty("POST", `/api/projects/${enc(project)}/screenshots/${enc(requestId)}`, answer instanceof Blob ? { blob: answer } : { body: answer }),
     /** A saved attachment by file name, for `<img>` (authenticated by the session cookie). */
     /** One review (comment, greenlight or send back) carrying queued screenshot comments. */
     reviewWithShots: (project: string, number: number, body: ReviewWithShots) =>
