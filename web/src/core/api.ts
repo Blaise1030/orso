@@ -412,8 +412,11 @@ export function createApi(
       (await json<{ changes: Change[] }>("GET", "/api/changes", { query: { project } })).changes,
     activeChange: async (project: string): Promise<Change> =>
       json<Change>("GET", "/api/changes/active", { query: { project } }),
-    switchChange: (project: string, branch: string) =>
-      json<Change>("POST", `/api/changes/${enc(branch)}/switch`, { body: { project } }),
+    /** `remote` picks up a task PR's branch from GitHub (fetch, then check out). */
+    switchChange: (project: string, branch: string, opts?: { remote: boolean }) =>
+      json<Change>("POST", `/api/changes/${enc(branch)}/switch`, {
+        body: opts?.remote ? { project, remote: true } : { project },
+      }),
     /** Check out `main` without deleting local change branches. */
     leaveChange: (project: string) =>
       json<{ branch: string }>("POST", "/api/changes/leave", { body: { project } }),

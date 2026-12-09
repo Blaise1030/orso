@@ -25,6 +25,13 @@
 
   let parentOrigin = null;
   let picking = false;
+  /**
+   * Comment mode of the picker: also returns where the click landed, takes a click on blank
+   * space, and stays on after a click (the app turns it off) so the next click can't reach the page.
+   */
+  let commenting = false;
+  /** A comment click is still being described (its picture is being taken). */
+  let describing = false;
   let overlay = null;
   let badge = null;
   let hovered = null;
@@ -131,8 +138,27 @@
 
   function target(e) {
     const el = e.target;
-    if (!el || el.nodeType !== 1 || el === document.documentElement || el === document.body) return null;
+    const bare = !el || el.nodeType !== 1 || el === document.documentElement || el === document.body;
+    // A comment can be left anywhere: blank space is the nearest element, else the body.
+    if (bare) return commenting ? document.body : null;
     return el;
+  }
+
+  const clamp01 = (n) => Math.min(1, Math.max(0, n));
+
+  /** Where a click landed: page px (`x`, `y`), the frame's viewport px (`cx`, `cy`), and fractions of the element's box. */
+  function pointOf(e, el) {
+    const r = el.getBoundingClientRect();
+    const x = +e.clientX || 0;
+    const y = +e.clientY || 0;
+    return {
+      x: Math.round(x + (typeof scrollX === "number" ? scrollX : 0)),
+      y: Math.round(y + (typeof scrollY === "number" ? scrollY : 0)),
+      cx: Math.round(x),
+      cy: Math.round(y),
+      fx: r.width > 0 ? clamp01((x - r.left) / r.width) : 0.5,
+      fy: r.height > 0 ? clamp01((y - r.top) / r.height) : 0.5,
+    };
   }
 
   function swallow(e) {
@@ -145,16 +171,28 @@
     place();
   }
 
+  /** Whether `el` is part of this bridge's own pin layer. */
+  const isPin = (el) => !!(el && el.closest && el.closest(`#${PINS_ID}`));
+
   async function onClick(e) {
+    // A pin marker takes its own click; it is not an element of the page to comment on.
+    if (isPin(e.target)) return;
     swallow(e);
     const el = target(e);
     if (!el) return;
+    if (describing) return;
     const element = describe(el);
-    stop();
-    // A picture of the element goes with the mention when the page can take one.
-    const shot = await shoot(el);
-    if (shot) element.screenshot = shot;
-    post("pick", { element });
+    const point = commenting ? pointOf(e, el) : null;
+    if (!commenting) stop();
+    else describing = true;
+    try {
+      // A picture of the element goes with the mention when the page can take one.
+      const shot = await shoot(el);
+      if (shot) element.screenshot = shot;
+    } finally {
+      describing = false;
+    }
+    post("pick", point ? { element, point, path: location.pathname } : { element });
   }
 
   /** A PNG data URL of the visible part of `el`, or null. */
@@ -172,6 +210,8 @@
 
   function onKey(e) {
     if (e.key !== "Escape") return;
+    // Comment mode leaves Esc to the app, which knows whether a note is half typed.
+    if (commenting) return;
     swallow(e);
     stop();
     post("cancel");
@@ -179,9 +219,14 @@
 
   const capture = { capture: true };
 
-  function start() {
-    if (picking) return;
+  function start(comment) {
+    if (picking) {
+      // Already on in the other mode: switch, don't ignore.
+      if (commenting === !!comment) return;
+      stop();
+    }
     picking = true;
+    commenting = !!comment;
     document.getElementById(OVERLAY_ID)?.remove();
     overlay = document.createElement("div");
     overlay.id = OVERLAY_ID;
@@ -213,6 +258,7 @@
   function stop() {
     if (!picking) return;
     picking = false;
+    commenting = false;
     hovered = null;
     document.removeEventListener("mousemove", onMove, capture);
     document.removeEventListener("click", onClick, capture);
@@ -289,6 +335,10 @@
   const PINS_ID = "__orso-pins";
   const MAX_PINS = 200;
   let pins = [];
+  /** The markers on screen, each with what clicking it does. */
+  let markers = [];
+  /** How far the app has zoomed this frame out (1 = actual size): comment markers undo it so they stay readable. */
+  let zoom = 1;
 
   const trimSlash = (p) => String(p || "/").replace(/\/+$/, "") || "/";
   const px = (v) => {
@@ -296,7 +346,33 @@
     return Number.isFinite(n) && n >= 0 ? Math.round(n) : 0;
   };
 
-  function setPins(list) {
+  const fraction = (v) => {
+    const n = +v;
+    return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0;
+  };
+
+  /**
+   * Where a comment pin sits now, in page px: at its fraction of the box its selector finds, or,
+   * when nothing is found, at the point it was left (never moved, never removed). Pins without a
+   * selector stay where they were left and are not Detached.
+   */
+  function anchor(p) {
+    if (!p.selector) return { x: p.x, y: p.y, detached: false };
+    let el = null;
+    try {
+      el = document.querySelector(p.selector);
+    } catch {
+      // A selector the page rejects finds nothing.
+    }
+    if (!el) return { x: p.x, y: p.y, detached: true };
+    const r = el.getBoundingClientRect();
+    const sx = typeof scrollX === "number" ? scrollX : 0;
+    const sy = typeof scrollY === "number" ? scrollY : 0;
+    return { x: Math.round(r.left + sx + r.width * p.fx), y: Math.round(r.top + sy + r.height * p.fy), detached: false };
+  }
+
+  function setPins(list, scale) {
+    zoom = +scale > 0 && +scale <= 8 ? +scale : 1;
     pins = (Array.isArray(list) ? list : []).slice(0, MAX_PINS).map((p) => ({
       id: String(p && p.id),
       n: String(p && p.n),
@@ -306,6 +382,17 @@
       w: Math.max(1, px(p && p.w)),
       h: Math.max(1, px(p && p.h)),
       title: String((p && p.title) || ""),
+      // Review pins mark an area; a canvas comment marks one point.
+      kind: p && p.kind === "comment" ? "comment" : "area",
+      // The pin whose menu is open in the app (comment pins only).
+      selected: !!(p && p.kind === "comment" && p.selected === true),
+      // A resolved comment pin (sent only while the app shows resolved pins) is drawn dimmed.
+      resolved: !!(p && p.kind === "comment" && p.resolved === true),
+      // A comment pin follows the element it was left on: the selector, and where in that
+      // element's box it sits (fractions of its width and height).
+      selector: p && p.kind === "comment" && typeof p.selector === "string" ? p.selector : "",
+      fx: fraction(p && p.fx),
+      fy: fraction(p && p.fy),
     }));
     drawPins();
   }
@@ -313,6 +400,7 @@
   function drawPins() {
     const old = document.getElementById(PINS_ID);
     if (old) old.remove();
+    markers = [];
     const here = trimSlash(location.pathname);
     const shown = pins.filter((p) => p.path === here);
     if (!shown.length || !document.createElement) return;
@@ -323,33 +411,72 @@
       "position:absolute;top:0;left:0;width:0;height:0;overflow:visible;z-index:2147483646;pointer-events:none;",
     );
     for (const p of shown) {
+      const comment = p.kind === "comment";
+      const at = comment ? anchor(p) : { x: p.x, y: p.y, detached: false };
       const box = document.createElement("div");
       box.setAttribute(
         "style",
-        `position:absolute;left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;box-sizing:border-box;` +
-          "border:2px solid rgba(245,158,11,.95);background:rgba(245,158,11,.10);border-radius:4px;",
+        comment
+          ? `position:absolute;left:${at.x}px;top:${at.y}px;width:0;height:0;`
+          : `position:absolute;left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;box-sizing:border-box;` +
+              "border:2px solid rgba(245,158,11,.95);background:rgba(245,158,11,.10);border-radius:4px;",
       );
       const dot = document.createElement("button");
       dot.setAttribute("type", "button");
-      dot.setAttribute("title", p.title);
-      dot.setAttribute("aria-label", `Comment ${p.n}${p.title ? `: ${p.title}` : ""}`);
+      const note = at.detached ? "Element not found" : p.title;
+      dot.setAttribute("title", note);
+      dot.setAttribute("aria-label", `Comment ${p.n}${note ? `: ${note}` : ""}`);
       dot.setAttribute(
         "style",
         "position:absolute;left:-13px;top:-13px;min-width:26px;height:26px;padding:0 6px;box-sizing:border-box;" +
-          "border:2px solid #fff;border-radius:13px 13px 13px 3px;background:#f59e0b;color:#1c1917;" +
+          `border:2px solid #fff;border-radius:13px 13px 13px 3px;background:${comment ? (at.detached ? "#e7e5e4" : "#10b981") : "#f59e0b"};color:#1c1917;` +
           "font:700 12px/22px ui-sans-serif,system-ui,sans-serif;text-align:center;cursor:pointer;" +
-          "pointer-events:auto;box-shadow:0 1px 4px rgba(0,0,0,.3);",
+          "pointer-events:auto;" +
+          (p.selected ? "box-shadow:0 0 0 3px rgba(16,185,129,.55),0 1px 4px rgba(0,0,0,.3);" : "box-shadow:0 1px 4px rgba(0,0,0,.3);"),
       );
+      if (p.selected) dot.setAttribute("data-selected", "true");
+      if (at.detached) {
+        // The element is gone from this page: a grey, dashed marker at the point it was left.
+        dot.setAttribute("data-detached", "true");
+        dot.style.border = "2px dashed #78716c";
+        dot.style.opacity = "0.9";
+      }
+      if (p.resolved) {
+        // Done with: still there, still clickable, but quiet. Wins over Detached's opacity.
+        dot.setAttribute("data-resolved", "true");
+        dot.style.opacity = "0.4";
+      }
+      if (comment) {
+        // The board may be zoomed out far: keep the marker one size on screen, around its point.
+        dot.style.transform = `scale(${Math.round((1 / zoom) * 100) / 100})`;
+        dot.style.transformOrigin = "13px 13px";
+      }
       dot.textContent = p.n;
+      const open = () => {
+        if (!comment) return post("pin", { id: p.id });
+        // A comment pin also says where its marker is in this frame, so the app can open a menu beside it.
+        const r = dot.getBoundingClientRect();
+        post("pin", { id: p.id, cx: Math.round(r.left + r.width / 2), cy: Math.round(r.top + r.height / 2) });
+      };
       dot.addEventListener("click", (e) => {
         e.preventDefault();
         e.stopPropagation();
-        post("pin", { id: p.id });
+        open();
       });
+      if (comment) markers.push({ dot, open });
       box.append(dot);
       layer.append(box);
     }
     document.documentElement.append(layer);
+  }
+
+  /** Open the topmost comment pin whose marker covers (`x`, `y`) in the frame's viewport px. */
+  function openPinAt(x, y) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    for (let i = markers.length - 1; i >= 0; i--) {
+      const r = markers[i].dot.getBoundingClientRect();
+      if (x >= r.left && x <= r.left + r.width && y >= r.top && y <= r.top + r.height) return markers[i].open();
+    }
   }
 
   /** Runs `take` (a screenshot) with the pins hidden, so they never end up in the picture. */
@@ -452,7 +579,7 @@
     if (e.data.op === "fullpage") {
       const base = +e.data.height;
       if (base > 0) startFullPage(base);
-    } else if (e.data.op === "pick:start") start();
+    } else if (e.data.op === "pick:start") start(!!e.data.comment);
     else if (e.data.op === "pick:stop") stop();
     else if (e.data.op === "appearance") {
       applyAppearance({ rtl: !!e.data.rtl, dark: !!e.data.dark });
@@ -462,7 +589,7 @@
       // The handshake: orso learns the bridge is here and whether it can capture itself, then
       // where the page is and what went wrong so far (earlier reports may have had no origin
       // to go to).
-      post("ready", { version: 3, capture: typeof __orsoCaptureRect === "function", pins: true });
+      post("ready", { version: 4, capture: typeof __orsoCaptureRect === "function", pins: true });
       reportPath();
       if (lastError) post("error", { error: lastError });
     } else if (e.data.op === "capture") {
@@ -475,9 +602,33 @@
         y: typeof scrollY === "number" ? scrollY : 0,
       });
     } else if (e.data.op === "pins") {
-      setPins(e.data.pins);
+      setPins(e.data.pins, e.data.scale);
+    } else if (e.data.op === "pin:at") {
+      // The app covers a frame that isn't in use, so a click on one of its pins never reaches the
+      // page: the app says where the click landed (frame px) and the pin under it opens.
+      openPinAt(+e.data.x, +e.data.y);
     }
   });
+
+  // The page is cross-origin, so the app never sees its keys. The few the canvas uses are
+  // forwarded, with whether focus is in a field where typing is just typing.
+  const FORWARDED_KEYS = { c: "c", v: "v", Escape: "Escape" };
+  function isEditable(el) {
+    // Focus inside a shadow tree shows up as its host: look through to the focused element.
+    while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
+    if (!el) return false;
+    return ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || !!el.isContentEditable;
+  }
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const key = FORWARDED_KEYS[String(e.key).length === 1 ? String(e.key).toLowerCase() : e.key];
+      if (!key) return;
+      post("key", { key, editable: isEditable(document.activeElement) });
+    },
+    capture,
+  );
 
   // Astro's router copies the next page's `<html>` attributes over ours.
   for (const event of ["astro:page-load", "astro:after-swap"]) {

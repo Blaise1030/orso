@@ -6,6 +6,15 @@ import type { PluginCatalogEntry, PluginCatalogView, ProjectPlugins } from "@/co
 
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
+const toastMock = vi.hoisted(() => ({
+  error: vi.fn(),
+  warning: vi.fn(),
+  success: vi.fn(),
+  info: vi.fn(),
+  loading: vi.fn(),
+  dismiss: vi.fn(),
+}));
+vi.mock("@/lib/toast", () => ({ toast: toastMock }));
 
 import PluginsPanel from "./PluginsPanel.vue";
 import { queryPlugin } from "@/test/queryClient";
@@ -16,6 +25,7 @@ afterEach(() => {
   mounted?.unmount();
   mounted = null;
   document.body.innerHTML = "";
+  vi.clearAllMocks();
 });
 
 async function setup(
@@ -76,26 +86,71 @@ describe("PluginsPanel", () => {
     expect(ids).toEqual(["plugin-card-resend", "plugin-card-vercel", "plugin-card-figma"]);
   });
 
-  it("connect installs, then confirms", async () => {
-    const { w, body, fns } = await setup([entry()]);
-    await btn(w as never, "Connect")!.trigger("click");
+  async function connectCard(w: VueWrapper, body: DOMWrapper<HTMLElement>, id = "resend") {
+    await w.get(`[data-testid='plugin-card-${id}']`).findAll("button").find((b) => b.text().trim() === "Connect")!.trigger("click");
     await flushPromises();
     await body.get("[data-testid='connect-confirm']").trigger("click");
     await flushPromises();
+  }
+
+  it("connect installs, then shows a success toast and no inline box", async () => {
+    const { w, body, fns } = await setup([entry()]);
+    await connectCard(w, body);
     expect(fns.installPlugin).toHaveBeenCalledWith("site", "resend");
-    expect(body.text()).toContain("Connected — applies to new chats");
+    expect(toastMock.success).toHaveBeenCalledTimes(1);
+    expect(toastMock.success).toHaveBeenCalledWith(
+      "Connected — applies to new chats",
+      expect.objectContaining({ id: "plugins-connect" }),
+    );
+    expect(body.find("[data-testid='plugins-connected']").exists()).toBe(false);
+    expect(body.text()).not.toContain("Connected — applies");
   });
 
-  it("clears the connected banner when the project changes", async () => {
+  it("connecting another plugin reuses the toast id, so the toast is replaced rather than stacked", async () => {
+    const { w, body } = await setup([entry(), entry({ id: "vercel", name: "Vercel", category: "hosting" })]);
+    await connectCard(w, body, "resend");
+    await connectCard(w, body, "vercel");
+    expect(toastMock.success).toHaveBeenCalledTimes(2);
+    const ids = toastMock.success.mock.calls.map((c) => (c[1] as { id: string }).id);
+    expect(ids).toEqual(["plugins-connect", "plugins-connect"]);
+  });
+
+  it("dismisses the connected toast when the project changes", async () => {
     const { w, body } = await setup([entry()]);
-    await btn(w as never, "Connect")!.trigger("click");
-    await flushPromises();
-    await body.get("[data-testid='connect-confirm']").trigger("click");
-    await flushPromises();
-    expect(body.text()).toContain("Connected — applies to new chats");
+    await connectCard(w, body);
+    expect(toastMock.dismiss).not.toHaveBeenCalled();
     await w.setProps({ projectId: "other" });
     await flushPromises();
-    expect(body.text()).not.toContain("Connected — applies");
+    expect(toastMock.dismiss).toHaveBeenCalledWith("plugins-connect");
+  });
+
+  it("dismisses the connected toast when a plugin is disconnected", async () => {
+    const { w, body, fns } = await setup(
+      [entry(), entry({ id: "vercel", name: "Vercel", category: "hosting" })],
+      { installed: [{ id: "vercel", installedAt: 5 }], skillFolders: ["vercel"] },
+    );
+    await connectCard(w, body, "resend");
+    const shown = (toastMock.success.mock.calls[0]![1] as { id: string }).id;
+    expect(toastMock.dismiss).not.toHaveBeenCalled();
+    await w.get("[data-testid='plugin-card-vercel']").findAll("button").find((b) => b.text().trim() === "Disconnect")!.trigger("click");
+    await flushPromises();
+    await btn(body, "Keep files")!.trigger("click");
+    await flushPromises();
+    expect(fns.uninstallPlugin).toHaveBeenCalled();
+    expect(toastMock.dismiss).toHaveBeenCalledWith(shown);
+  });
+
+  it("keeps the connected toast when a disconnect fails", async () => {
+    const uninstallPlugin = vi.fn(async () => {
+      throw new Error("boom");
+    });
+    const { w, body } = await setup([entry()], { installed: [{ id: "resend", installedAt: 5 }], skillFolders: ["resend"] }, { uninstallPlugin });
+    await btn(w as never, "Disconnect")!.trigger("click");
+    await flushPromises();
+    await btn(body, "Keep files")!.trigger("click");
+    await flushPromises();
+    expect(body.text()).toContain("boom");
+    expect(toastMock.dismiss).not.toHaveBeenCalled();
   });
 
   it("shows mapped copy when install fails with skill_hash_mismatch", async () => {
@@ -108,7 +163,7 @@ describe("PluginsPanel", () => {
     await body.get("[data-testid='connect-confirm']").trigger("click");
     await flushPromises();
     expect(body.text()).toContain("The plugin download didn't match the catalog.");
-    expect(body.text()).not.toContain("Connected — applies");
+    expect(toastMock.success).not.toHaveBeenCalled();
   });
 
   it("a skill folder without a record reads Connect to enable tools", async () => {

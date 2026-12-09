@@ -12,6 +12,8 @@ Put the cursor where you want the image, then do one of these:
 - **Drop** an image file into the editor.
 - **Upload** one with the editor's image button.
 
+Each way opens the **Add image** dialog. Fill in **Alt text**, a short description of the image. It's required: **Insert** stays greyed out until you add it. Choose **Upload new** for a new file, or **Choose existing** to reuse an image already in your project, then choose **Insert**.
+
 orso saves the file in your project and adds it to the body. To choose the folder it's saved in, see [Media](/help/media/). For more on editing entries, see [Edit blog posts and other collections](/help/edit-blog-posts-and-collections/).
 
 ## In an image field
@@ -22,7 +24,7 @@ For fields such as a blog post's cover image, use the field's upload control or 
 
 ## Alt text
 
-Describe every image for people who can't see it. Blog covers have their own alt text field. Say what the image shows and why it matters, not "image of…".
+Describe every image for people who can't see it. Images in the body get theirs in the **Add image** dialog. Blog covers have their own alt text field. Say what the image shows and why it matters, not "image of…".
 
 ## Tips
 

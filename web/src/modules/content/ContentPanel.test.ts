@@ -11,7 +11,7 @@ import { useProjectsStore } from "@/modules/projects";
 import type { Project } from "@/core/types";
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon, toastError: vi.fn() }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
-vi.mock("@/lib/toast", () => ({ toast: { warning: vi.fn(), success: vi.fn(), info: vi.fn(), error: h.toastError } }));
+vi.mock("@/lib/toast", () => ({ toast: { warning: vi.fn(), success: vi.fn(), info: vi.fn(), dismiss: vi.fn(), error: h.toastError } }));
 import { toast } from "@/lib/toast";
 import { useAgentOutboxStore } from "@/modules/chat";
 import { SETUP_TOOLKIT_PROMPT } from "./agentRequests";
@@ -582,5 +582,66 @@ it("lists no Media without a media library", async () => {
  const w = await setup({ listContentCatalog: async () => ({ collections: [blog] }), listContentCollections: async () => [blog], listContentEntries: async () => [] }); await flushPromises();
  expect(w.find('[data-testid="content-collections-sidebar"]').exists()).toBe(true);
  expect(w.find('[data-testid="content-media"]').exists()).toBe(false);
+ w.unmount();
+});
+async function editSite(api: Record<string, unknown>, properties: Record<string, unknown> = { title: { type: "string", required: true, notEmpty: true } }) {
+ const site = { collection: "site", id: "site", path: "src/content/site.json", kind: "json", source: "{}", fields: { title: "Site" }, branch: "content/a", hash: "h1" };
+ const fields = { type: "object", required: true, properties };
+ return setup({
+  listContentCollections: async () => [{ name: "site", kind: "json", fields, editable: true, reason: null }],
+  listContentEntries: async () => [site], contentEntry: async () => site, ...api,
+ }, "/p/p/content/site/site");
+}
+it("shows a save that failed for a reason that is no field problem as a toast, not a box in the form", async () => {
+ h.toastError.mockClear();
+ const w = await editSite({ updateContentEntry: vi.fn(async () => { throw new ApiError("IO", "The disk is full", 500); }) }); await flushPromises();
+ await w.get('[data-testid="field-title"]').setValue("Edited");
+ await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
+ expect(h.toastError).toHaveBeenCalledWith("Couldn't save the page", { id: "content-save", description: "The disk is full" });
+ expect(w.find('[data-testid="content-save-error"]').exists()).toBe(false);
+ expect(w.find('[data-testid="content-field-errors"]').exists()).toBe(false);
+ expect((w.get('[data-testid="field-title"]').element as HTMLInputElement).value).toBe("Edited");
+ w.unmount();
+});
+it("keeps a draft that breaks the field rules inline, under its fields, with no toast", async () => {
+ h.toastError.mockClear();
+ const updateContentEntry = vi.fn();
+ const w = await editSite({ updateContentEntry }); await flushPromises();
+ await w.get('[data-testid="field-title"]').setValue("");
+ await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
+ expect(updateContentEntry).not.toHaveBeenCalled();
+ expect(w.get('[data-testid="content-save-error"]').text()).toContain("Some fields need fixing");
+ expect(w.get('[data-testid="content-field-errors"]').text()).toContain("title: required");
+ expect(h.toastError).not.toHaveBeenCalled();
+ w.unmount();
+});
+it("keeps a refusal that names fields inline, under its fields, with no toast", async () => {
+ h.toastError.mockClear();
+ const bad = new ApiError("BADREQ", "invalid", 400, { reason: "invalid_schema", details: [{ path: ["title"], message: "Too short" }] });
+ const w = await editSite({ updateContentEntry: vi.fn(async () => { throw bad; }) }); await flushPromises();
+ await w.get('[data-testid="field-title"]').setValue("x");
+ await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
+ expect(w.get('[data-testid="content-field-errors"]').text()).toContain("title: Too short");
+ expect(w.get('[data-testid="content-save-error"]').text()).toContain("invalid");
+ expect(h.toastError).not.toHaveBeenCalled();
+ w.unmount();
+});
+it("toasts when Reload entry or Compare fails from the conflict notice", async () => {
+ h.toastError.mockClear();
+ let reading: () => unknown = () => ({ collection: "site", id: "site", path: "src/content/site.json", kind: "json", source: "{}", fields: { title: "Site" }, branch: "content/a", hash: "h1" });
+ const w = await editSite({
+  contentEntry: async () => reading(),
+  updateContentEntry: vi.fn(async () => { throw new ApiError("CONFLICT", "The entry changed", 409, { reason: "stale_content" }); }),
+ }); await flushPromises();
+ await w.get('[data-testid="field-title"]').setValue("Edited");
+ await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
+ expect(w.find('[data-testid="content-conflict"]').exists()).toBe(true);
+ expect(h.toastError).not.toHaveBeenCalled();
+ reading = () => { throw new Error("The daemon is not reachable"); };
+ await w.get('[data-testid="content-reload"]').trigger("click"); await flushPromises();
+ expect(h.toastError).toHaveBeenLastCalledWith("Couldn't reload the page", { id: "content-reload", description: "The daemon is not reachable" });
+ await w.get('[data-testid="content-compare"]').trigger("click"); await flushPromises();
+ expect(h.toastError).toHaveBeenLastCalledWith("Couldn't compare with the saved page", { id: "content-compare", description: "The daemon is not reachable" });
+ expect(w.find('[data-testid="content-save-error"]').exists()).toBe(false);
  w.unmount();
 });

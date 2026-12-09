@@ -25,10 +25,25 @@ const blog = defineCollection({
 
 ## Rules
 
-- The pattern must be exactly `*.md`, `*.mdx` or `*.json`.
-- Files in nested folders (`**/*.md`) are read-only. Give each folder its own collection instead.
+- The pattern must be exactly `*.md`, `*.mdx` or `*.json`. A JSON collection can also name one file, such as `pattern: "site.json"`.
+- Files in nested folders (`**/*.md`) are read-only here. Give each folder its own collection, or use a tree collection (below).
 - The collection needs a schema, and `base` must be inside the repo.
-- For a single settings file, use `orsoGlob({ base, pattern: "*.json", singleton: "site" })`.
+- For a single settings file, use `orsoGlob({ base, pattern: "site.json", singleton: "site" })`.
+
+## Collections with folders
+
+To edit entries kept in nested folders, such as docs grouped by section, describe the collection in `orso.yml` with a tree layout:
+
+```yaml
+content:
+  - name: docs
+    path: src/content/docs
+    pattern: "*.md"
+    view:
+      layout: tree
+```
+
+The Content tab then shows the folders, which you can fold, and lists the entries inside them. See [Define content structures in orso.yml](/help/define-content-structures/).
 
 ## How fields appear
 
@@ -36,7 +51,7 @@ orso builds the editing form from your schema. Each field gets an input that sui
 
 ## Open the right page in the preview
 
-To make **Open preview** jump to an entry's page, register the collection with a preview path in `astro.config.mjs`:
+To show an entry's page next to the editor, register the collection with a preview path in `astro.config.mjs`:
 
 ```js
 orso({
@@ -51,3 +66,5 @@ Then re-export the collections from `src/content.config.ts`:
 ```ts
 export { collections } from "virtual:orso/collections";
 ```
+
+Open an entry, then choose **Show preview beside the editor**, the two-column icon at the top right of the editor. Choose it again (**Hide preview**) to close the preview.

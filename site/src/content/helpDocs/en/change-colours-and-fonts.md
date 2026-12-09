@@ -11,7 +11,11 @@ The **Design** tab holds settings that apply to the whole site, such as colours,
 
 1. Open the **Design** tab.
 2. Change a colour, font or other value.
-3. Check the result in the **Preview**, in both light and dark mode if your site has both.
+3. Choose **Save**. This saves `DESIGN.md`, but your site doesn't change yet.
+4. Choose **Apply to site**. orso asks the assistant to update your site's styles to match `DESIGN.md`.
+5. When the assistant is done, check the result in the **Preview** tab, in both light and dark mode if your site has both.
+
+**Apply to site** only works once your changes are saved. To throw away unsaved changes, choose **Discard**.
 
 Like every edit, design changes go onto your current task and only reach the live site when you [publish](/help/publish-your-changes/).
 
@@ -26,4 +30,4 @@ For larger changes, such as a new layout or a new section style, describe what y
 
 ## Sites with Tailwind
 
-If your site uses Tailwind CSS v4, the same values also live in an `@theme` block in your main CSS file. orso asks the assistant to keep the two in sync when you change a design setting.
+If your site uses Tailwind CSS v4, the same values also live in an `@theme` block in your main CSS file. **Apply to site** asks the assistant to update that block to match `DESIGN.md`.

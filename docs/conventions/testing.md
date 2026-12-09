@@ -18,9 +18,9 @@
 - Tests assert behaviour, not implementation: they would fail if the code were wrong.
 - Don't: edit the contract tests in `tests/` to fit a refactor (change the code; see [tests/AGENTS.md](../../tests/AGENTS.md)), or weaken an e2e assertion to make a run green (see [e2e/AGENTS.md](../../e2e/AGENTS.md)).
 
-## Which tests CI runs
+## Which tests are picked
 
-CI doesn't run every test on every PR. `.github/workflows/ci.yml` skips jobs whose folders a change doesn't touch (the `changes` job's path filters). Inside the daemon, web and e2e jobs, [`.github/scripts/ci-select.mjs`](../../.github/scripts/ci-select.mjs) picks the tests:
+You don't run every test for every change. [`.github/scripts/ci-select.mjs`](../../.github/scripts/ci-select.mjs) picks the tests a change can break, and `just test-affected` runs that pick on your machine ([verification.md](verification.md)). The manual `ci.yml` workflow uses the same selector for its path-filtered jobs.
 
 | Change | Runs |
 |---|---|
@@ -28,7 +28,7 @@ CI doesn't run every test on every PR. `.github/workflows/ci.yml` skips jobs who
 | Web (`web/src/`, `web/packages/`) | `vitest related <changed files>` plus `src/architecture.test.ts`. Vitest follows imports itself |
 | e2e | `specs/smoke.spec.ts` plus `specs/<m>/` for every affected module, Rust or web |
 | Shared code (`src/*.rs`, `src/{application,domain,infrastructure,interfaces,http}/`, `tests/common/`, `tests/fixtures/`, `Cargo.*`, `schemas/`, web config, shared web folders, e2e fixtures) | Everything |
-| `ci.yml`, `ci-select*`, a manual run (Actions → CI → Run workflow) | Everything |
+| `ci.yml`, `ci-select*`, a manual CI run (Actions → CI → Run workflow) | Everything |
 
 The selector reads dependencies from the code: `crate::m` / `orso::m` paths and their re-export aliases, `@/modules/m` imports, and `events::X` constants. Imports and events need no upkeep. Keep it accurate when a dependency is something else:
 
@@ -39,7 +39,7 @@ The selector reads dependencies from the code: `crate::m` / `orso::m` paths and 
 - **A test for module `m`** goes in `tests/m/` or `e2e/specs/m/`. A test at the top of `tests/` or `e2e/specs/` is shared: it runs on every PR.
 - **A new module** needs nothing: its folders are found by name.
 
-Locally, `just test-affected` runs the same pick for your checkout, uncommitted changes included (`--dry-run` lists the commands, `--e2e` adds the Playwright specs). Use it instead of the full suite ([verification.md](verification.md)).
+`just test-affected` runs the pick for your checkout, uncommitted changes included (`--dry-run` lists the commands, `--e2e` adds the Playwright specs). It is the gate, not a shortcut: a wrong pick is a missed test, so keep the selector accurate (below).
 
 Change the selector with its tests: `node --test .github/scripts/ci-select.test.mjs`.
 
@@ -52,3 +52,9 @@ New routes and the integration tests that pin them, so a change to one shows whi
 | `GET /api/projects/{id}/media/{library}?path=&page=&perPage=` | `{library, input, output, path, folders: [{name, path}], files: [{name, path, url, size}], page, perPage, total}`. Paths are library-relative; `..`, absolute, hidden and symlinked paths are refused (403, `unsafe_path`); no `media` → 404 `no_media_library` | `tests/content/content_images.rs` (`media_list_*`) |
 | `POST /api/projects/{id}/media/{library}` | multipart `branch`, optional `path` (folder), one `file` part each → `{files: [...]}`. At most 20 files of 10 MiB, and 60 MiB in all, per request (the web client batches). Types must match the library's `categories`/`extensions` (default: images); refused with 400 `unsupported_media` (or `unsupported_image` for a bad image). Names follow the library's `rename`. Needs the active change (409 `branch_changed`, `CHANGE_REQUIRED`); one checkpoint | `media_upload_*` |
 | `DELETE /api/projects/{id}/media/{library}` | JSON `{branch, path}` → `{path}`. Only a regular file inside the library (403 `unsafe_path`, 404 when missing), committed as it is (409 `uncommitted_media` otherwise, so history can restore it); needs the active change; one checkpoint, and a failed commit puts the file back | `media_delete_*`, `media_writes_*` |
+| `GET /api/projects/{id}/pins` | `{pins: [Pin]}` in creation order; an unreadable file lists as empty and is left as it is; unknown project → 404 | `tests/preview/pins.rs` |
+| `POST /api/projects/{id}/pins` | JSON `{path, device, selector, file?, loc?, fx, fy, x, y, sessionId, note}` → 201 with the pin plus its `number` (the project's next, never reused), `createdAt`, `resolved: false`. `path` starts with `/`, `device` is `desktop`/`tablet`/`mobile`, `file` is project-relative, `loc` is `line:col`, text at most 4096 bytes; otherwise 400. A failed write → 500 `EIO` and nothing saved. Stored in `{state_dir}/{project}/pins.json`, not in the working tree | `tests/preview/pins.rs` (`f1_*`, `f2_4_*`) |
+| `PATCH /api/projects/{id}/pins/{pin}` | JSON `{resolved: bool}` and nothing else → 200 with the updated pin. Only that flag changes: its chat, number and note are not touched. Unknown project or pin → 404; any other body → 400 | `tests/preview/pins.rs` (`f4_1_*`, `f4_2_*`, `patching_*`) |
+| `DELETE /api/projects/{id}/pins/{pin}` | `{deleted: <number>}`. Removes that pin only: its chat is not touched and its number is never handed out again. Unknown project or pin → 404 | `tests/preview/pins.rs` |
+| `GET /api/changes?project=` (remote rows) | After the local tasks, `{branch, title, remote: true, prState: "draft" or "open"}` for each open task PR in the project's own repo whose `content/*` head isn't a local branch. Forks (and deleted forks) are left out. Best effort within 4 s: not on GitHub, signed out, or GitHub failing or slow gives the local tasks alone and no error | `tests/changes/remote_tasks.rs` (`list_*`) |
+| `POST /api/changes/{branch}/switch` with `remote: true` | JSON `{project, remote: true}` → `{branch, title}` (the PR's title): fetches `origin/<branch>`, creates a tracking branch and checks it out (clean tree, 409 otherwise). 400 before any save or git call when the name is invalid or not `content/*`, it isn't the head of an open task PR, or GitHub errors, times out or nobody is signed in | `tests/changes/remote_tasks.rs` (`switch_remote_*`, `pick_up_*`) |

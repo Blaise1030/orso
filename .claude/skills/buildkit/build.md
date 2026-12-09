@@ -31,7 +31,7 @@ For each behaviour:
 4. **Watch it pass.** Run it again, with the tests around it. A test that still fails means fix the code, not the test.
 5. **Refactor.** Remove duplication, improve names, extract helpers. No new behaviour. Stay green.
 
-Run the narrowest tests while you iterate: the one test, then its file. Before moving on to REVIEW, run the tests the project's verification rules require before a PR. That is the project's suite for this change, not necessarily every test: CI runs the rest. Report any failure by name, even one you didn't cause.
+Run the narrowest tests while you iterate: the one test, then its file. Before moving on to REVIEW, run the tests the project's verification rules require before a PR. That is the project's suite for this change, not necessarily every test: the project's rules say which, and when it runs the rest. Report any failure by name, even one you didn't cause.
 
 ## When something breaks
 

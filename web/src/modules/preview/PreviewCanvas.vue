@@ -1,11 +1,18 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowReactive, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowReactive, shallowRef, watch } from "vue";
 import { useLocalStorage, useResizeObserver } from "@vueuse/core";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import type { Device } from "@/components/ui/browser-frame";
+import CommentComposer from "./CommentComposer.vue";
+import PinMenu from "./PinMenu.vue";
+import { bridgePin, pinsForFrame, type PinMenuView } from "./pinState";
+import type { CommentSpot, Composer } from "./comments";
+import type { KeyInput } from "./commentKeys";
 import { BRIDGE_TYPE, isBridgeMessage } from "./frameBridge";
+import { commentDisabledReason, type FrameHealth } from "./commentAvailability";
+import type { CanvasPin } from "./pinClient";
 import { fitView, frameBounds, layoutFrames, wheelZoomFactor, zoomAt, type CanvasView } from "./canvas";
 
 /**
@@ -29,6 +36,20 @@ const props = defineProps<{
   picking?: boolean;
   /** The framed pages' origin: the only one the board posts to or hears from. */
   origin?: string | null;
+  /** The comment tool is on: every frame takes the pointer, and a click opens a composer. */
+  commenting?: boolean;
+  /** Pins to draw: each frame shows the ones left on it (the bridge keeps to the frame's page). */
+  pins?: CanvasPin[];
+  /** "Show resolved" is on: resolved pins are drawn, dimmed. */
+  showResolved?: boolean;
+  /** The open comment composer, if any, and whether it is being submitted. */
+  composer?: Composer | null;
+  submitting?: boolean;
+  commentError?: string | null;
+  /** The clicked pin's menu, if one is open: which pin, where it sits in its frame, and what to show. */
+  menu?: PinMenuView | null;
+  /** Why the comment tool is disabled on the whole board (no frame can take a comment), if it is. */
+  commentReason?: string | null;
 }>();
 const emit = defineEmits<{
   open: [device: Device];
@@ -36,6 +57,26 @@ const emit = defineEmits<{
   target: [frame: HTMLIFrameElement | null];
   /** A frame finished loading a page. */
   load: [frame: HTMLIFrameElement];
+  /** The Comment button in the toolbar. */
+  toggleComment: [];
+  /** Comment mode: a click landed on a frame. `screenshot` is a PNG data URL of the element. */
+  spot: [spot: CommentSpot, screenshot?: string];
+  /** A shortcut key pressed inside a frame (the page is cross-origin, so the app can't hear it). */
+  key: [input: KeyInput];
+  text: [text: string];
+  submit: [];
+  dismiss: [];
+  discard: [];
+  /** A pin was clicked in a frame: its number and where its marker is in that frame. */
+  pin: [device: Device, number: number, at: { cx: number; cy: number }];
+  deletePin: [];
+  resolvePin: [];
+  reopenPin: [];
+  /** The Show resolved button in the toolbar. */
+  toggleResolved: [];
+  closePin: [];
+  /** Why each frame can't take comments (`null`: it can), whenever that changes; `{}` when the board goes away. */
+  reasons: [reasons: Partial<Record<Device, string | null>>];
 }>();
 
 const frames = layoutFrames();
@@ -46,6 +87,8 @@ const world = ref<HTMLElement | null>(null);
 const view: CanvasView = { x: 0, y: 0, scale: 1 };
 /** Shown in the zoom control; the only reactive state pan/zoom touches. */
 const zoomPercent = ref(100);
+/** 1 / zoom, for the comment composer's placement (the CSS variable can't be read by script). Only the composer reads it. */
+const inverseScale = shallowRef(1);
 /** The frame taking pointer input, if any. */
 const active = ref<Device | null>(null);
 /** Same icons as the viewport switcher in the preview toolbar. */
@@ -73,25 +116,154 @@ function toggleHeight() {
   for (const d of Object.keys(heights) as Device[]) delete heights[d];
 }
 
+// --- Can a frame take comments? ----------------------------------------------------------------
+
+/** A page's bridge answers `hello` at once; one that hasn't after this long has nothing running behind it. */
+const BRIDGE_SILENT_AFTER_MS = 3000;
+const freshHealth = (): FrameHealth => ({ buildError: false, silent: false });
+/** What each frame's page has told the board: its bridge's version, a build error, or nothing at all. */
+const health = reactive<Record<Device, FrameHealth>>({ desktop: freshHealth(), tablet: freshHealth(), mobile: freshHealth() });
+const silenceTimers: Partial<Record<Device, ReturnType<typeof setTimeout>>> = {};
+/** A page loaded: forget what the last one said, and wait for this one's bridge to answer. */
+function watchBridge(device: Device) {
+  clearTimeout(silenceTimers[device]);
+  health[device] = freshHealth();
+  silenceTimers[device] = setTimeout(() => (health[device].silent = true), BRIDGE_SILENT_AFTER_MS);
+}
+/** Why each frame can't take a comment now. A frame that hasn't come into view has no page to judge. */
+const reasons = computed(() => {
+  const out: Partial<Record<Device, string | null>> = {};
+  for (const f of frames) out[f.device] = loaded[f.device] ? commentDisabledReason(health[f.device]) : null;
+  return out;
+});
+watch(
+  () => JSON.stringify(reasons.value),
+  () => emit("reasons", { ...reasons.value }),
+  { immediate: true },
+);
+
 /** A frame loaded a page: back to the device height, then (full height) ask the page for its height. */
 function onFrameLoad(f: (typeof frames)[number], el: HTMLIFrameElement) {
   delete heights[f.device];
+  // A fresh page: its address is not known until the bridge reports it.
+  delete framePaths[f.device];
   // The panel says hello on `load` first, so the bridge knows who is asking.
   emit("load", el);
   if (props.origin && fullHeight.value) {
     el.contentWindow?.postMessage({ type: BRIDGE_TYPE, op: "fullpage", height: f.height }, props.origin);
   }
+  // A fresh page has no pins and no comment mode yet.
+  sendPins(f.device);
+  watchBridge(f.device);
+  if (props.commenting) toFrame(el, "pick:start", { comment: true });
+}
+
+function toFrame(el: HTMLIFrameElement | undefined, op: string, extra: Record<string, unknown> = {}) {
+  if (!el || !props.origin) return;
+  el.contentWindow?.postMessage({ type: BRIDGE_TYPE, op, ...extra }, props.origin);
+}
+
+/** The frame a message came from. */
+function frameOf(source: MessageEventSource | null) {
+  return frames.find((f) => iframes[f.device]?.contentWindow === source);
 }
 
 function onMessage(e: MessageEvent) {
-  if (!fullHeight.value || !e.source || !props.origin || e.origin !== props.origin) return;
-  if (!isBridgeMessage(e.data) || e.data.op !== "size") return;
-  for (const f of frames) {
-    if (iframes[f.device]?.contentWindow === e.source) {
-      heights[f.device] = Math.min(MAX_FRAME_HEIGHT, Math.max(f.height, Math.round(e.data.height)));
-    }
+  if (!e.source || !props.origin || e.origin !== props.origin) return;
+  if (!isBridgeMessage(e.data)) return;
+  const frame = frameOf(e.source);
+  if (!frame) return;
+  const data = e.data;
+  if (data.op === "ready") {
+    clearTimeout(silenceTimers[frame.device]);
+    health[frame.device].version = data.version;
+    health[frame.device].silent = false;
+  } else if (data.op === "error") {
+    if (data.error.kind === "build") health[frame.device].buildError = true;
+  } else if (data.op === "error-cleared") {
+    health[frame.device].buildError = false;
+  } else if (data.op === "size") {
+    if (!fullHeight.value) return;
+    heights[frame.device] = Math.min(MAX_FRAME_HEIGHT, Math.max(frame.height, Math.round(data.height)));
+  } else if (data.op === "pick" && data.point && props.commenting) {
+    const { screenshot, ...element } = data.element;
+    emit("spot", { device: frame.device, path: data.path ?? "/", element, point: data.point }, screenshot);
+  } else if (data.op === "path") {
+    // Where each frame is, so it is sent only the pins left on that page (and hides them elsewhere).
+    // A page can send anything here, so a URL that doesn't parse is ignored.
+    const path = URL.canParse(data.url) ? new URL(data.url).pathname : undefined;
+    if (path === undefined) return;
+    framePaths[frame.device] = path;
+    // The open menu's pin is no longer on screen once its frame shows another page.
+    const open = props.menu?.device === frame.device ? (props.pins ?? []).find((p) => p.number === props.menu!.number) : undefined;
+    if (open && !pinsForFrame([open], frame.device, framePaths[frame.device], props.showResolved).length) emit("closePin");
+    sendPins(frame.device);
+  } else if (data.op === "pin") {
+    const number = Number(data.id);
+    if (data.cx === undefined || data.cy === undefined || !(props.pins ?? []).some((p) => p.number === number && p.device === frame.device)) return;
+    emit("pin", frame.device, number, { cx: data.cx, cy: data.cy });
+  } else if (data.op === "key") {
+    emit("key", { key: data.key, editable: data.editable, ctrlKey: false, metaKey: false, altKey: false });
   }
 }
+
+// --- Comments --------------------------------------------------------------------------------
+
+/** Every loaded frame is in comment mode while the tool is on, so the first click lands. */
+function armFrames(on: boolean) {
+  for (const f of frames) {
+    // A frame that can't take a comment is left alone: an old bridge would start the plain picker.
+    if (on && reasons.value[f.device]) continue;
+    toFrame(iframes[f.device], on ? "pick:start" : "pick:stop", on ? { comment: true } : {});
+  }
+}
+// A frame that can't take comments any more stops being armed; one that can again is armed.
+watch(reasons, (now, before) => {
+  if (!props.commenting) return;
+  for (const f of frames) {
+    const d = f.device;
+    if (!!now[d] === !!before[d]) continue;
+    toFrame(iframes[d], now[d] ? "pick:stop" : "pick:start", now[d] ? {} : { comment: true });
+  }
+});
+watch(
+  () => props.commenting,
+  (on, was) => {
+    if (on || was) armFrames(!!on);
+  },
+);
+
+/** The page each frame last reported; the bridge says so on load and on every navigation. */
+const framePaths: Partial<Record<Device, string>> = {};
+
+/**
+ * One click activates an idle frame. The cover swallows it, so a pin under it would need a second
+ * click: tell the page where the click landed (frame px) and it opens the pin there, if any.
+ */
+function activate(device: Device, e: MouseEvent) {
+  active.value = device;
+  // A key press on the cover (no pointer, detail 0) has no position.
+  if (e.detail > 0 && Number.isFinite(e.offsetX) && Number.isFinite(e.offsetY)) toFrame(iframes[device], "pin:at", { x: e.offsetX, y: e.offsetY });
+}
+
+/** The pins left on `device`'s frame and the page it is showing, as the bridge draws them. */
+function sendPins(device: Device) {
+  const pins = pinsForFrame(props.pins ?? [], device, framePaths[device], props.showResolved).map((p) => bridgePin(p, props.menu?.number === p.number));
+  sentScale = view.scale;
+  toFrame(iframes[device], "pins", { pins, scale: view.scale });
+}
+/** The zoom the frames last heard about; markers undo it, so a new zoom needs telling. */
+let sentScale = 1;
+let scaleTimer: ReturnType<typeof setTimeout> | undefined;
+function sendScaleSoon() {
+  clearTimeout(scaleTimer);
+  scaleTimer = setTimeout(() => frames.forEach((f) => sendPins(f.device)), 120);
+}
+watch(
+  () => [props.pins, props.menu?.number, props.showResolved] as const,
+  () => frames.forEach((f) => sendPins(f.device)),
+  { deep: true },
+);
 
 /** The mounted iframes, by device. */
 const iframes = shallowReactive<Partial<Record<Device, HTMLIFrameElement>>>({});
@@ -131,11 +303,13 @@ function apply() {
   el.style.transform = `translate3d(${view.x}px, ${view.y}px, 0) scale(${view.scale})`;
   // Labels and outlines stay the same size on screen whatever the zoom.
   el.style.setProperty("--canvas-inv", String(1 / view.scale));
+  if (inverseScale.value !== 1 / view.scale) inverseScale.value = 1 / view.scale;
   // Dot grid: 24px at 100%, doubling its step when zoomed out so it never turns to noise.
   let step = 24 * view.scale;
   while (step < 12) step *= 2;
   bg.style.backgroundSize = `${step}px ${step}px`;
   bg.style.backgroundPosition = `${view.x}px ${view.y}px`;
+  if (view.scale !== sentScale && props.pins?.length) sendScaleSoon();
   const percent = Math.round(view.scale * 100);
   if (zoomPercent.value !== percent) zoomPercent.value = percent;
 }
@@ -257,6 +431,9 @@ onBeforeUnmount(() => {
   window.removeEventListener("message", onMessage);
   cancelAnimationFrame(frameRequest);
   clearTimeout(settleTimer);
+  clearTimeout(scaleTimer);
+  for (const t of Object.values(silenceTimers)) clearTimeout(t);
+  emit("reasons", {});
 });
 
 useResizeObserver(root, () => {
@@ -297,6 +474,7 @@ const frameStyle = computed(() => ({
         :data-device="f.device"
         :data-active="active === f.device ? '' : undefined"
         class="preview-board-frame absolute"
+        :class="{ 'z-10': (composer && composer.device === f.device) || (menu && menu.device === f.device) }"
         :style="{ left: `${f.x}px`, top: `${f.y}px`, width: `${f.width}px`, height: `${frameHeight(f)}px` }"
         :data-testid="`board-frame-${f.device}`"
       >
@@ -312,6 +490,15 @@ const frameStyle = computed(() => ({
           <span class="text-highlighted font-medium">{{ f.label }}</span>
           <span class="tabular-nums">{{ f.width }} × {{ f.height }}</span>
         </button>
+        <p
+          v-if="reasons[f.device]"
+          class="preview-board-reason text-warning absolute top-full left-0 flex w-full items-start gap-[0.5em]"
+          role="status"
+          :data-testid="`board-frame-reason-${f.device}`"
+        >
+          <UIcon name="i-hugeicons-alert-02" class="mt-[0.15em] size-[1.15em] shrink-0" aria-hidden="true" />
+          <span>{{ reasons[f.device] }}</span>
+        </p>
         <iframe
           v-if="loaded[f.device]"
           :key="frameKey"
@@ -325,18 +512,55 @@ const frameStyle = computed(() => ({
           @load="onFrameLoad(f, $event.target as HTMLIFrameElement)"
         />
         <div v-else class="bg-elevated h-full w-full" aria-hidden="true" />
+        <CommentComposer
+          v-if="composer && composer.device === f.device"
+          :composer="composer"
+          :frame="{ width: f.width, height: frameHeight(f) }"
+          :scale="inverseScale"
+          :submitting="!!submitting"
+          :error="commentError ?? null"
+          @update:text="emit('text', $event)"
+          @submit="emit('submit')"
+          @dismiss="emit('dismiss')"
+          @discard="emit('discard')"
+        />
+        <PinMenu
+          v-if="menu && menu.device === f.device"
+          :point="{ x: menu.cx, y: menu.cy }"
+          :note="menu.note"
+          :orphaned="menu.orphaned"
+          :error="menu.error"
+          :deleting="menu.deleting"
+          :resolved="menu.resolved"
+          :resolving="menu.resolving"
+          :frame="{ width: f.width, height: frameHeight(f) }"
+          :scale="inverseScale"
+          @delete="emit('deletePin')"
+          @resolve="emit('resolvePin')"
+          @reopen="emit('reopenPin')"
+          @close="emit('closePin')"
+        />
         <!-- Idle frames are covered: the board keeps the wheel and drag, and one click activates. -->
         <button
-          v-if="active !== f.device"
+          v-if="active !== f.device && (!commenting || reasons[f.device])"
           type="button"
           class="absolute inset-0 cursor-default"
           :aria-label="`Use the ${f.label} preview`"
           :data-testid="`board-activate-${f.device}`"
-          @click="active = f.device"
+          @click="activate(f.device, $event)"
         />
       </section>
     </div>
 
+    <p
+      v-if="commentReason"
+      class="bg-default border-default text-warning pointer-events-none absolute bottom-14 left-1/2 flex max-w-[90%] -translate-x-1/2 items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs shadow-xs"
+      role="status"
+      data-testid="board-comment-reason"
+    >
+      <UIcon name="i-hugeicons-alert-02" class="size-3.5 shrink-0" aria-hidden="true" />
+      <span>{{ commentReason }}</span>
+    </p>
     <div
       class="bg-default border-default absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-md border p-px shadow-xs"
       data-testid="board-zoom"
@@ -361,6 +585,31 @@ const frameStyle = computed(() => ({
         <UButton color="neutral" variant="ghost" size="xs" icon="i-hugeicons-zoom-in-area" aria-label="Zoom in" @click="zoomBy(1.25)" />
       </UTooltip>
       <div class="bg-accented mx-0.5 h-4 w-px" aria-hidden="true" />
+      <UTooltip :text="commentReason ?? (commenting ? 'Stop commenting (Esc)' : 'Comment on the page (C)')">
+        <UButton
+          color="neutral"
+          :variant="commenting ? 'soft' : 'ghost'"
+          size="xs"
+          icon="i-hugeicons-comment-add-01"
+          aria-label="Comment"
+          :aria-pressed="!!commenting"
+          :disabled="!!commentReason"
+          data-testid="board-comment"
+          @click="emit('toggleComment')"
+        />
+      </UTooltip>
+      <UTooltip :text="showResolved ? 'Hide resolved comments' : 'Show resolved comments'">
+        <UButton
+          color="neutral"
+          :variant="showResolved ? 'soft' : 'ghost'"
+          size="xs"
+          icon="i-hugeicons-checkmark-circle-02"
+          aria-label="Show resolved"
+          :aria-pressed="!!showResolved"
+          data-testid="board-show-resolved"
+          @click="emit('toggleResolved')"
+        />
+      </UTooltip>
       <UTooltip :text="fullHeight ? 'Showing full page height: show screen height' : 'Showing screen height: show full page height'">
         <UButton
           color="neutral"
@@ -392,11 +641,16 @@ const frameStyle = computed(() => ({
 .preview-board-frame {
   /* A hairline that stays one screen pixel at any zoom. */
   box-shadow: 0 0 0 calc(1px * var(--canvas-inv, 1)) var(--ui-border-accented);
-  /* Layout only: paint containment would clip the label drawn above the frame. */
+  /* Layout only: paint containment would clip the label drawn above the frame. This makes the frame a
+     stacking context, so the frame holding the comment composer is raised (z-10) above its neighbours. */
   contain: layout;
 }
 .preview-board-frame[data-active] {
   box-shadow: 0 0 0 calc(2px * var(--canvas-inv, 1)) var(--ui-primary);
+}
+.preview-board-reason {
+  font-size: calc(12px * var(--canvas-inv, 1));
+  padding-top: calc(8px * var(--canvas-inv, 1));
 }
 .preview-board-label {
   font-size: calc(12px * var(--canvas-inv, 1));

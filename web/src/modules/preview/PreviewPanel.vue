@@ -30,6 +30,11 @@ import { useFrameHistory } from "./frameHistory";
 import PageDetailsSidebar from "./PageDetailsSidebar.vue";
 import PreviewCanvas from "./PreviewCanvas.vue";
 import { newPagePrompt } from "./newPage";
+import { useCommentsStore, type CommentSpot } from "./comments";
+import { usePinMenuStore } from "./pinMenu";
+import type { PinMenuView } from "./pinState";
+import { isEditableTarget, type KeyInput } from "./commentKeys";
+import type { CanvasPin } from "./pinClient";
 import { useAgentOutboxStore } from "@/modules/chat";
 import type { PageError } from "./pageErrors";
 import { usePreviewStore } from "./store";
@@ -37,6 +42,10 @@ import { usePreviewStore } from "./store";
 const props = defineProps<{ projectId: string; devserver?: DevserverState }>();
 
 const store = usePreviewStore();
+const comments = useCommentsStore();
+const pinMenu = usePinMenuStore();
+/** One array for "no pins", so the canvas isn't handed a new one on every render. */
+const NO_PINS: CanvasPin[] = [];
 const panelLayout = useChatPanelLayout();
 /** Floating agent chrome sits under the preview, so the shell gets a full radius again. */
 const shellClass = computed(() =>
@@ -355,6 +364,8 @@ function onFrameMessage(e: MessageEvent) {
       if (pageError.value?.kind === "build") pageError.value = null;
       return;
     case "pick":
+      // A comment-mode click belongs to the canvas, not to the chat's input.
+      if (e.data.point) return;
       void pickElement(e.data.element);
       return;
   }
@@ -365,9 +376,130 @@ useEventListener(window, "message", onFrameMessage);
 /** Esc leaves picking wherever the focus is; the page handles its own copy inside the frame. */
 function onKeydown(e: KeyboardEvent) {
   if (e.key === "Escape" && store.picking) store.setPicking(false);
+  if (e.key === "Escape") pinMenu.close();
 }
 
 useEventListener(window, "keydown", onKeydown);
+
+// --- Comments ----------------------------------------------------------------------------------
+
+/** The panel stays mounted, hidden and inert, behind another tab. */
+const panelRoot = ref<HTMLElement | null>(null);
+const isShown = () => !!panelRoot.value && !panelRoot.value.closest("[inert]");
+
+/** `C`, `V` and `Esc` drive the comment tool on the canvas, unless the designer is typing. */
+function onCommentKey(e: KeyboardEvent) {
+  if (!store.canvas || state.value !== "ready" || !isShown()) return;
+  comments.handleKey({
+    key: e.key,
+    editable: isEditableTarget(e.target) || isEditableTarget(document.activeElement),
+    ctrlKey: e.ctrlKey,
+    metaKey: e.metaKey,
+    altKey: e.altKey,
+  });
+}
+useEventListener(window, "keydown", onCommentKey);
+
+/** A key pressed inside a frame (the bridge forwards it): ignored while the app's own focus is in a field. */
+function onFrameKey(input: KeyInput) {
+  if (state.value !== "ready" || !isShown()) return;
+  if (input.key === "Escape" && !input.editable) pinMenu.close();
+  comments.handleKey({ ...input, editable: input.editable || isEditableTarget(document.activeElement) });
+}
+
+function toggleComment() {
+  store.setPicking(false);
+  comments.setCommenting(!comments.commenting);
+}
+
+function onSpot(spot: CommentSpot, screenshot?: string) {
+  comments.open(spot, screenshot);
+}
+
+// --- Pins --------------------------------------------------------------------------------------
+
+// The project's saved pins, so they are back after the app restarts or reloads.
+watch(
+  () => props.projectId,
+  (id) => void pinMenu.loadPins(id),
+  { immediate: true },
+);
+
+/** The open pin menu as the canvas draws it; none for another project's pin. */
+const pinMenuView = computed<PinMenuView | null>(() => {
+  const sel = pinMenu.selected;
+  const pin = pinMenu.pin;
+  if (!sel || !pin || sel.projectId !== props.projectId) return null;
+  return {
+    number: sel.number,
+    device: sel.device,
+    cx: sel.cx,
+    cy: sel.cy,
+    note: pin.note,
+    orphaned: pinMenu.orphaned,
+    error: pinMenu.error,
+    deleting: pinMenu.deleting,
+    resolved: pin.resolved,
+    resolving: pinMenu.resolving,
+  };
+});
+
+/** A pin was clicked in a frame: show its chat and its menu. */
+function onPin(_device: unknown, number: number, at: { cx: number; cy: number }) {
+  void pinMenu.openPin(props.projectId, number, at);
+}
+
+/** A press anywhere in the app but the pin menu closes it. */
+useEventListener(
+  window,
+  "pointerdown",
+  (e: PointerEvent) => {
+    if (!pinMenu.selected) return;
+    if ((e.target as Element | null)?.closest?.("[data-pin-menu]")) return;
+    pinMenu.close();
+  },
+  { capture: true },
+);
+watch(
+  () => [store.canvas, props.projectId] as const,
+  () => pinMenu.close(),
+);
+
+/** A press anywhere in the app but the composer closes an empty composer ("click away"). */
+useEventListener(
+  window,
+  "pointerdown",
+  (e: PointerEvent) => {
+    if (!comments.composer) return;
+    if ((e.target as Element | null)?.closest?.("[data-comment-composer]")) return;
+    comments.dismiss();
+  },
+  { capture: true },
+);
+
+// The tool lives on the canvas, and shares the page with the element picker: one at a time.
+watch(
+  () => [store.canvas, state.value, props.projectId] as const,
+  ([canvas, now]) => {
+    if (!canvas || now !== "ready") comments.setCommenting(false);
+  },
+);
+watch(
+  () => props.projectId,
+  () => comments.setCommenting(false),
+);
+watch(
+  () => store.picking,
+  (on) => {
+    if (on) comments.setCommenting(false);
+  },
+);
+watch(
+  () => comments.commenting,
+  (on) => {
+    if (on) store.setPicking(false);
+  },
+);
 
 function onLoad() {
   // The previous document's error went with it.
@@ -470,6 +602,8 @@ watch(() => [store.rtl, store.dark], () => syncAppearance());
 
 /** Ask the page to start or stop picking to match `store.picking`; the page owns the overlay. */
 function syncPicker() {
+  // The comment tool keeps every frame in its own picker mode; a stop here would end it.
+  if (!store.picking && comments.commenting) return;
   if (store.picking && state.value !== "ready") {
     store.setPicking(false);
     return;
@@ -555,7 +689,7 @@ function newPage() {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col" data-testid="preview-panel">
+  <div ref="panelRoot" class="flex h-full min-h-0 flex-col" data-testid="preview-panel">
     <div data-testid="preview-shell" :class="shellClass">
       <div class="bg-default flex h-10 shrink-0 items-center gap-0.5 border-b border-default px-1.5">
         <UTooltip text="Back">
@@ -806,6 +940,28 @@ function newPage() {
                 :reload-key="`${projectId}:${store.reloadNonce}:${store.navigateNonce}`"
                 :picking="store.picking"
                 :origin="frameOrigin"
+                :commenting="comments.commenting"
+                :pins="comments.pins[projectId] ?? NO_PINS"
+                :composer="comments.composer"
+                :submitting="comments.submitting"
+                :comment-error="comments.error"
+                :menu="pinMenuView"
+                :show-resolved="pinMenu.showResolved"
+                :comment-reason="comments.disabledReason"
+                @reasons="comments.setFrameReasons($event)"
+                @toggle-comment="toggleComment"
+                @pin="onPin"
+                @delete-pin="pinMenu.deletePin()"
+                @resolve-pin="pinMenu.resolvePin()"
+                @reopen-pin="pinMenu.reopenPin()"
+                @toggle-resolved="pinMenu.setShowResolved(!pinMenu.showResolved)"
+                @close-pin="pinMenu.close()"
+                @spot="onSpot"
+                @key="onFrameKey"
+                @text="comments.setText($event)"
+                @submit="comments.submit(projectId)"
+                @dismiss="comments.dismiss()"
+                @discard="comments.discard()"
                 @open="store.setDevice($event)"
                 @target="canvasTarget = $event"
                 @load="onCanvasLoad"

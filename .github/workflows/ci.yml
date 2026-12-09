@@ -1,15 +1,11 @@
 name: CI
 
-# Every push and pull request checks the daemon, the web app, the template and the
-# orso-astro package, then runs the Playwright smoke e2e against a real daemon.
-# The `changes` job skips jobs whose folders a change does not touch, and inside the daemon,
-# web and e2e jobs picks only the affected modules' tests (.github/scripts/ci-select.mjs).
-# Skipped jobs count as passed for required checks. A change to this file, or a manual run,
-# runs every job and every test.
+# Manual only. This is not a merge gate: each build task is verified on the author's machine
+# before its PR (docs/conventions/verification.md), so nothing waits on this workflow.
+# Run it by hand (Actions -> CI -> Run workflow) for a clean-machine check, e.g. on the
+# release PR, or for the Linux daemon build a macOS machine can't cover.
+# A manual run executes every job and every test: the `changes` job treats it as "everything".
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 permissions:

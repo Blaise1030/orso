@@ -14,7 +14,7 @@ Open as a draft until verification passes; mark ready for review after.
 
 ## How it was tested
 
-<!-- The verification commands run (docs/conventions/verification.md), and tests added or changed. -->
+<!-- The verification commands run locally (docs/conventions/verification.md) with their results, and tests added or changed. Local runs are the gate: CI is manual-only. -->
 
 ## Review
 

@@ -7,6 +7,8 @@ import type { SettingsDoc } from "@/core/types";
 
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
+const toastMock = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }));
+vi.mock("@/lib/toast", () => ({ toast: toastMock }));
 import { parse, stringify } from "yaml";
 import { jsonToYaml, settingsText, useSettingsStore, YAML_SCHEMA_COMMENT } from "./store";
 
@@ -29,7 +31,7 @@ function setup(api: Record<string, unknown> = {}) {
 const fsChange = (path: string) => ({ type: "fs.change", projectId: "p", path, kind: "modify" }) as const;
 const checkpoint = { type: "checkpoint.created", projectId: "p", sha: "s", summary: "x", author: "a", ts: 1 } as const;
 
-beforeEach(() => { vi.restoreAllMocks(); });
+beforeEach(() => { vi.restoreAllMocks(); vi.clearAllMocks(); });
 
 /** Type a whole new file into the editor. */
 const edit = (store: ReturnType<typeof useSettingsStore>, settings: Record<string, unknown>) =>
@@ -163,6 +165,104 @@ describe("settings store", () => {
     await expect(store.save()).rejects.toBeInstanceOf(ApiError);
     expect(store.conflict).toEqual({ reason: "stale_content", message: "file changed" });
     expect(parse(store.text).dev).toBe("x {port}");
+  });
+
+  describe("a failed save is a toast; a failed load stays inline", () => {
+    it("a refused save toasts the reason, sets no inline error, and keeps the draft", async () => {
+      const saveSettings = vi.fn().mockRejectedValue(new ApiError("UNKNOWN", "disk full", 500));
+      const { store } = setup({ saveSettings });
+      await store.open("p");
+      edit(store, { ...base, dev: "x {port}" });
+      await expect(store.save()).rejects.toBeInstanceOf(ApiError);
+      expect(toastMock.error).toHaveBeenCalledTimes(1);
+      expect(toastMock.error).toHaveBeenCalledWith("Couldn't save settings", { id: "settings-save", description: "disk full" });
+      expect(store.error).toBeNull();
+      expect(parse(store.text).dev).toBe("x {port}");
+      expect(store.dirty).toBe(true);
+    });
+
+    it("a save that fails without the daemon answering (a network error) toasts its message", async () => {
+      const { store } = setup({ saveSettings: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")) });
+      await store.open("p");
+      edit(store, { ...base, dev: "x {port}" });
+      await expect(store.save()).rejects.toBeInstanceOf(TypeError);
+      expect(toastMock.error).toHaveBeenCalledWith("Couldn't save settings", { id: "settings-save", description: "Failed to fetch" });
+      expect(store.error).toBeNull();
+    });
+
+    it("refusals the panel answers itself (Create Change, conflict, problems) toast nothing", async () => {
+      for (const refusal of [
+        new ApiError("CHANGE_REQUIRED", "create a change", 409),
+        new ApiError("CONFLICT", "file changed", 409, { reason: "stale_content" }),
+        new ApiError("BADREQ", "invalid settings", 400, { reason: "invalid_settings", details: [{ path: ["root"], message: "nope" }] }),
+      ]) {
+        const { store } = setup({ saveSettings: vi.fn().mockRejectedValue(refusal) });
+        await store.open("p");
+        edit(store, { ...base, dev: "x {port}" });
+        await expect(store.save()).rejects.toBe(refusal);
+      }
+      expect(toastMock.error).not.toHaveBeenCalled();
+    });
+
+    it("two failed saves leave one toast id, carrying the latest reason", async () => {
+      const saveSettings = vi.fn()
+        .mockRejectedValueOnce(new ApiError("UNKNOWN", "disk full", 500))
+        .mockRejectedValueOnce(new ApiError("UNKNOWN", "permission denied", 500));
+      const { store } = setup({ saveSettings });
+      await store.open("p");
+      edit(store, { ...base, dev: "x {port}" });
+      await expect(store.save()).rejects.toBeInstanceOf(ApiError);
+      await expect(store.save()).rejects.toBeInstanceOf(ApiError);
+      expect(toastMock.error.mock.calls.map(c => c[1])).toEqual([
+        { id: "settings-save", description: "disk full" },
+        { id: "settings-save", description: "permission denied" },
+      ]);
+    });
+
+    it("a save that then succeeds closes the failure toast", async () => {
+      const saveSettings = vi.fn()
+        .mockRejectedValueOnce(new ApiError("UNKNOWN", "disk full", 500))
+        .mockResolvedValueOnce(doc({ hash: "h2" }));
+      const { store } = setup({ saveSettings });
+      await store.open("p");
+      edit(store, { ...base, dev: "x {port}" });
+      await expect(store.save()).rejects.toBeInstanceOf(ApiError);
+      expect(toastMock.dismiss).not.toHaveBeenCalled();
+      await store.save();
+      expect(toastMock.dismiss).toHaveBeenCalledWith("settings-save");
+    });
+
+    it("a failure that arrives after another project was opened toasts nothing", async () => {
+      window.confirm = vi.fn(() => true);
+      let fail!: (err: unknown) => void;
+      const saveSettings = vi.fn(() => new Promise<SettingsDoc>((_, reject) => { fail = reject; }));
+      const { store } = setup({ saveSettings });
+      await store.open("p");
+      edit(store, { ...base, dev: "x {port}" });
+      const pending = store.save();
+      await store.open("q");
+      fail(new ApiError("UNKNOWN", "disk full", 500));
+      await expect(pending).rejects.toBeInstanceOf(ApiError);
+      expect(toastMock.error).not.toHaveBeenCalled();
+    });
+
+    it("a settings file that can't be loaded shows inline, with no toast", async () => {
+      const { store } = setup({ settings: vi.fn().mockRejectedValue(new ApiError("UNKNOWN", "cannot read orso.yml", 500)) });
+      await store.open("p");
+      expect(store.doc).toBeNull();
+      expect(store.error).toBe("cannot read orso.yml");
+      expect(toastMock.error).not.toHaveBeenCalled();
+    });
+
+    it("a background reload that fails with a document open shows inline, with no toast", async () => {
+      const settings = vi.fn().mockResolvedValueOnce(doc()).mockRejectedValueOnce(new ApiError("UNKNOWN", "cannot read orso.yml", 500));
+      const { store } = setup({ settings });
+      await store.open("p");
+      h.daemon.emit(fsChange("orso.yml"));
+      await vi.waitFor(() => expect(store.error).toBe("cannot read orso.yml"));
+      expect(store.doc).not.toBeNull();
+      expect(toastMock.error).not.toHaveBeenCalled();
+    });
   });
 
   it("daemon problems come from the file, then from a refused save, and clear on the next edit", async () => {

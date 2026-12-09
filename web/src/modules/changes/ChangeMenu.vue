@@ -36,6 +36,16 @@ function badge(item: object) {
     </template>
     <template #change-trailing="{ item }">
       <UBadge
+        v-if="item.remote"
+        color="neutral"
+        variant="outline"
+        size="sm"
+        class="shrink-0 whitespace-nowrap"
+        data-testid="change-remote"
+        title="On GitHub only: picking it fetches it"
+        label="Remote"
+      />
+      <UBadge
         v-if="item.branch"
         :color="badge(item).color"
         variant="subtle"
@@ -47,7 +57,7 @@ function badge(item: object) {
       />
       <!-- Its own action: stop the click (and the key/pointer events) from selecting the row. -->
       <UButton
-        v-if="item.branch"
+        v-if="item.branch && !item.remote"
         color="neutral"
         variant="ghost"
         size="xs"

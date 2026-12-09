@@ -245,6 +245,25 @@ struct ApiPullHead {
     /// The head branch name (`content/<slug>` for an orso task).
     #[serde(default, rename = "ref")]
     ref_name: String,
+    /// The repository the head branch lives in; null when that fork was deleted.
+    #[serde(default)]
+    repo: Option<ApiRepoRef>,
+}
+
+#[derive(Deserialize)]
+struct ApiRepoRef {
+    full_name: String,
+}
+
+/// An open task PR in the project's own repository, as the Tasks list shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TaskPull {
+    pub number: u64,
+    pub title: String,
+    /// The head branch.
+    pub branch: String,
+    pub draft: bool,
+    pub url: String,
 }
 
 /// Branches orso opens for tasks; a pull request from one is a task even when the project
@@ -2124,6 +2143,44 @@ impl GithubAuth {
             reviews: with_comments(reviews, &counts),
             open,
         })
+    }
+
+    /// Open pull requests in `repo`, drafts included, matching `is_task_pull`. Pull requests
+    /// from a fork (or a deleted one) and any whose head is `main` are left out. Unlike
+    /// [`Self::review_inbox`], one listing and nothing per PR.
+    pub async fn open_task_pulls(
+        &self,
+        repo: &str,
+        labels: &[String],
+    ) -> Result<Vec<TaskPull>, ApiError> {
+        let pulls = self
+            .get_all_query::<Vec<ApiPull>, ApiPull>(
+                &format!("/repos/{repo}/pulls"),
+                "state=open&",
+                |p| p,
+            )
+            .await?;
+        Ok(pulls
+            .into_iter()
+            .filter(|p| {
+                p.state.as_deref().is_none_or(|s| s == "open")
+                    && p.merged_at.is_none()
+                    && is_task_pull(p, labels)
+            })
+            .filter_map(|p| {
+                let head = p.head?;
+                let own = head
+                    .repo
+                    .is_some_and(|r| r.full_name.eq_ignore_ascii_case(repo));
+                (own && !head.ref_name.is_empty() && head.ref_name != "main").then_some(TaskPull {
+                    number: p.number,
+                    title: p.title,
+                    branch: head.ref_name,
+                    draft: p.draft,
+                    url: p.html_url,
+                })
+            })
+            .collect())
     }
 
     /// The most recently updated closed or merged pull requests carrying any of `labels`
@@ -5704,6 +5761,74 @@ esac"#,
         let json = serde_json::to_value(&items[0]).unwrap();
         assert_eq!(json["headSha"], "h1");
         assert_eq!(json["myState"], "greenlit");
+        stop();
+    }
+
+    #[tokio::test]
+    async fn open_task_pulls_lists_open_task_prs_drafts_included_and_skips_forks() {
+        use axum::routing::get;
+        use axum::{Json, Router};
+
+        let pr = |n: u64, title: &str, head: serde_json::Value| {
+            serde_json::json!({ "number": n, "html_url": format!("u{n}"), "title": title,
+                "draft": false, "state": "open", "labels": [{ "name": "ORSO" }],
+                "user": { "login": "bob" }, "head": head })
+        };
+        let own = |r: &str| serde_json::json!({ "ref": r, "sha": "s", "repo": { "full_name": "Acme/Site" } });
+        let mut draft = pr(2, "draft", own("content/draft"));
+        draft["draft"] = serde_json::json!(true);
+        let mut closed = pr(6, "closed", own("content/closed"));
+        closed["state"] = serde_json::json!("closed");
+        let mut merged = pr(7, "merged", own("content/merged"));
+        merged["state"] = serde_json::json!("closed");
+        merged["merged_at"] = serde_json::json!("2026-01-01T00:00:00Z");
+        let mut unlabelled = pr(8, "no label", own("fix/ci"));
+        unlabelled["labels"] = serde_json::json!([]);
+        let body = serde_json::json!([
+            pr(1, "keep", own("content/fix-typo")),
+            draft,
+            pr(
+                3,
+                "fork",
+                serde_json::json!({ "ref": "content/x", "sha": "s",
+                "repo": { "full_name": "eve/site" } })
+            ),
+            pr(
+                4,
+                "deleted fork",
+                serde_json::json!({ "ref": "content/y", "sha": "s", "repo": null })
+            ),
+            pr(5, "main head", own("main")),
+            closed,
+            merged,
+            unlabelled,
+        ]);
+        let routes = Router::new().route(
+            "/repos/acme/site/pulls",
+            get(move || {
+                let body = body.clone();
+                async move { Json(body) }
+            }),
+        );
+        let (base, stop) = mock_api(routes).await;
+        let auth = status_auth(base, "opentaskpulls");
+        let pulls = auth
+            .open_task_pulls("acme/site", &["orso".to_string()])
+            .await
+            .unwrap();
+        let numbers: Vec<u64> = pulls.iter().map(|p| p.number).collect();
+        assert_eq!(numbers, vec![1, 2], "{numbers:?}");
+        assert_eq!(
+            pulls[0],
+            TaskPull {
+                number: 1,
+                title: "keep".into(),
+                branch: "content/fix-typo".into(),
+                draft: false,
+                url: "u1".into(),
+            }
+        );
+        assert!(pulls[1].draft);
         stop();
     }
 

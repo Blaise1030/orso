@@ -23,7 +23,9 @@ In your site's repo on GitHub, go to **Settings → Secrets and variables → Ac
 | --- | --- | --- |
 | Secret | `CLOUDFLARE_API_TOKEN` | The API token |
 | Secret | `CLOUDFLARE_ACCOUNT_ID` | Your account ID |
-| Variable (optional) | `CLOUDFLARE_WORKER_NAME` | The Worker's name. Defaults to `name` in `wrangler.toml` |
+| Variable (optional) | `CLOUDFLARE_WORKER_NAME` | The Worker's name. Defaults to `astro-starter` |
+
+If you renamed the Worker, for example by changing `name` in `wrangler.toml`, set `CLOUDFLARE_WORKER_NAME` to the new name. Otherwise the workflow deploys to a Worker called `astro-starter`.
 
 ## 3. Deploy
 

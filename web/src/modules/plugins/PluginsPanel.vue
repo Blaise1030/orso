@@ -6,12 +6,14 @@ import UEmpty from "@nuxt/ui/components/Empty.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
 import { errorMessage } from "@orso/utils";
 import type { PluginCatalogEntry } from "@/core/types";
+import { toast } from "@/lib/toast";
 import ConnectDialog from "./ConnectDialog.vue";
 import PluginCard from "./PluginCard.vue";
 import { useInstallPlugin, usePluginCatalog, useProjectPlugins, useUninstallPlugin } from "./queries";
 
 const props = defineProps<{ projectId: string }>();
 
+const TOAST_CONNECT = "plugins-connect";
 const CATEGORY_ORDER = ["email", "hosting", "analytics", "design"] as const;
 
 const catalog = usePluginCatalog();
@@ -40,18 +42,14 @@ function stateOf(e: PluginCatalogEntry) {
 
 const connecting = ref<PluginCatalogEntry | null>(null);
 const connectOpen = ref(false);
-const connected = ref(false);
 
 watch(
   () => props.projectId,
-  () => {
-    connected.value = false;
-  },
+  () => toast.dismiss(TOAST_CONNECT),
 );
 
 function startConnect(e: PluginCatalogEntry) {
   install.reset();
-  connected.value = false;
   connecting.value = e;
   connectOpen.value = true;
 }
@@ -59,14 +57,13 @@ function startConnect(e: PluginCatalogEntry) {
 async function confirmConnect() {
   const e = connecting.value;
   if (!e) return;
-  connected.value = false;
   try {
     await install.mutateAsync(e.id);
   } catch {
     return; // Shown inline in the dialog.
   }
   connectOpen.value = false;
-  connected.value = true;
+  toast.success("Connected — applies to new chats", { id: TOAST_CONNECT });
 }
 
 const disconnecting = ref<string | null>(null);
@@ -89,7 +86,7 @@ async function confirmDisconnect(removeSkill: boolean) {
     return;
   }
   disconnectOpen.value = false;
-  connected.value = false;
+  toast.dismiss(TOAST_CONNECT);
 }
 </script>
 
@@ -100,13 +97,6 @@ async function confirmDisconnect(removeSkill: boolean) {
     </p>
     <UAlert v-if="catalog.error.value" color="error" variant="subtle" :description="errorMessage(catalog.error.value)" />
     <UAlert v-if="project.error.value" color="error" variant="subtle" :description="errorMessage(project.error.value)" />
-    <UAlert
-      v-if="connected"
-      color="success"
-      variant="subtle"
-      title="Connected — applies to new chats"
-      data-testid="plugins-connected"
-    />
 
     <UEmpty
       v-if="catalog.data.value && entries.length === 0"

@@ -2,7 +2,7 @@
 title: Media
 description: Choose the folders uploaded files are saved in, and which types each field accepts.
 category: existing-site
-order: 7
+order: 9
 ---
 By default, orso saves an image you upload next to its entry, in `src/assets/<collection>/<entry>/`, and links it with a path relative to the entry. Astro then optimises it when it builds your site.
 
@@ -46,7 +46,7 @@ media:
 - `categories` limits types (`image`, `document`, `video`, `audio`, `compressed`, `code`, `font`, `spreadsheet`). `extensions` (for example `[pdf, png]`) overrides them. With neither set, only images are accepted.
 - `rename`: `false` keeps the original name (the default), `safe` (or `true`) makes it URL-safe, `random` gives a unique name.
 
-A file or image field picks a library with `options.media`, or hides browse/upload with `false`:
+A file field picks a library with `options.media`, or hides browse/upload with `false`:
 
 ```yaml
 - name: brochure
@@ -59,14 +59,14 @@ A file or image field picks a library with `options.media`, or hides browse/uplo
     media: false
 ```
 
-Fields without `options.media` use the first library.
+Fields without `options.media` use the first library. Image fields always upload to the first library; on an image field, `options.media: false` only hides **Choose existing**.
 
 ## What happens when you upload
 
 - Names follow the library's `rename`. If the folder already has that name, orso adds `-2`, `-3` and so on. It never replaces a file.
 - An image's extension follows what the file really is, so a WebP named `photo.gif` is saved as `photo.webp`.
 - Spaces and other special characters in the name are encoded in the link, such as `/uploads/My%20photo.png`.
-- The file is saved on your change, in one commit.
+- The file is saved on your task, in one commit.
 
 The editor shows saved files from the media folders, and Preview shows them as your site serves them.
 
@@ -76,7 +76,7 @@ With `media` set, **Media** appears at the top of the Content sidebar. It shows 
 
 - **Upload** adds files the library allows (up to 10 MiB each) under names shaped by `rename`.
 - The delete button on a file removes it, after you confirm. Entries that still link to it show a broken image, so change them first. A file that isn't saved in your project's history yet (added outside orso and never committed, or changed since) can't be deleted here, because the delete couldn't be undone.
-- Uploads and deletes are saved on your change, one commit each. Start a change first; without one, the buttons are turned off.
+- Uploads and deletes are saved on your task, one commit each. Start a task first; without one, the buttons are turned off.
 
 ## Reuse a file
 

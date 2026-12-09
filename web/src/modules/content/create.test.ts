@@ -9,6 +9,8 @@ import { ApiError } from "@/core/api";
 import type { FieldDescriptor } from "@/core/types";
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
+const toastMock = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn(), info: vi.fn(), dismiss: vi.fn() }));
+vi.mock("@/lib/toast", () => ({ toast: toastMock }));
 import { useContentStore } from "./store";
 import { useChangesStore } from "@/modules/changes";
 import { localizeStartingFields, startingFields, today } from "./create";
@@ -121,6 +123,18 @@ it("opens a new entry as an unsaved draft and creates it on save", async () => {
   expect(useContentStore().entry?.id).toBe("untitled");
   expect(useContentStore().creating).toBe(false);
   expect(w.vm.$route.path).toBe("/p/p/content/blog/untitled");
+});
+
+it("shows a refused create as a toast: the new entry's form has no other place for it", async () => {
+  toastMock.error.mockClear();
+  const createContentEntry = vi.fn(async () => { throw new ApiError("CONFLICT", "untitled already exists", 409); });
+  await setup({ createContentEntry });
+  await choose("blog");
+  el("content-new-entry")!.click(); await flushPromises();
+  el("content-save")!.click(); await flushPromises();
+  expect(toastMock.error).toHaveBeenCalledWith("Couldn't create the page", { id: "content-create", description: "untitled already exists" });
+  expect(useContentStore().creating).toBe(true);
+  expect(el("content-save-error")).toBeNull();
 });
 
 it("discards a draft from the back link without creating anything", async () => {

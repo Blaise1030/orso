@@ -11,3 +11,5 @@ export type { Api } from "@/core/api";
 export { createEventSocket, buildEventsUrl, decodeEvent } from "@/core/socket";
 export type { DaemonEvent } from "@/core/types";
 export { useDaemon } from "@/core/daemon";
+export { daemonJson } from "./daemonRequest";
+export type { FetchLike } from "./daemonRequest";

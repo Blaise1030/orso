@@ -4,7 +4,7 @@ import path from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import { startChange } from "../../fixtures/daemon";
+import { startChange, type orsoEnv } from "../../fixtures/daemon";
 import { expect, openChangePanel, test } from "../../fixtures/orso";
 
 function git(cwd: string, args: string[]): string {
@@ -132,4 +132,76 @@ test("writer resolves a deleted-versus-edited page by choosing a side", async ({
   await page.getByTestId("finish-conflict").click();
   await expect(page.getByTestId("conflict-view")).toHaveCount(0);
   expect(fs.readFileSync(path.join(projectDir, "index.html"), "utf8")).toBe("<h1>Latest headline</h1>\n");
+});
+
+/** A task and the live site both changed index.html; the writer has ended the combine and opened the picker. */
+async function openConflictView(page: Page, orso: orsoEnv) {
+  const { origin, token, projectId, projectDir, bareRemote, tmp } = orso;
+  await page.goto(`${origin}/?t=${token}`);
+  await startChange(orso, "New page: Home");
+  await page.goto(`${origin}/p/${projectId}`);
+  await expect(page.getByTestId("active-change")).toHaveText("Home");
+  fs.writeFileSync(path.join(projectDir, "index.html"), "<h1>Your headline</h1>\n");
+  git(projectDir, ["add", "index.html"]);
+  git(projectDir, ["commit", "-m", "your headline"]);
+  pushConflictingMain(tmp, bareRemote);
+  await openChangePanel(page);
+  await page.getByTestId("get-latest").click();
+  await endAndPick(page);
+}
+
+// Toasts render in Nuxt UI's (reka-ui) toaster, a region labelled "Notifications (F8)".
+const toastsOf = (page: Page) => page.getByRole("region", { name: /Notifications/ });
+
+test("a choice the daemon refuses shows an error toast, leaves the page undecided, and the next try closes the toast", async ({ page, orso }) => {
+  // Fail the first choice only; the retry goes through.
+  let failChoice = true;
+  await page.route("**/api/changes/conflicts/*/choice", (route) =>
+    failChoice
+      ? route.fulfill({ status: 500, json: { error: { code: "EIO", message: "writing the choice failed: disk full" } } })
+      : route.continue(),
+  );
+  await openConflictView(page, orso);
+
+  await page.getByTestId("keep-yours").click();
+  await expect(toastsOf(page)).toContainText("Couldn't save your choice");
+  await expect(toastsOf(page)).toContainText("writing the choice failed: disk full");
+  // The view stays as it was: still open, nothing decided, no inline error line.
+  await expect(page.getByTestId("conflict-view")).toBeVisible();
+  await expect(page.getByTestId("conflict-progress")).toHaveText("0 of 1 decided");
+  await expect(page.getByTestId("conflict-view").getByRole("alert")).toHaveCount(0);
+  await expect(page.getByTestId("finish-conflict")).toBeDisabled();
+
+  failChoice = false;
+  await page.getByTestId("keep-yours").click();
+  await expect(page.getByTestId("conflict-progress")).toHaveText("1 of 1 decided");
+  // The success closes the toast at once; a short wait tells that from the toast timing out.
+  await expect(toastsOf(page)).not.toContainText("Couldn't save your choice", { timeout: 1_000 });
+});
+
+test("a failed abandon shows an error toast and the conflict stays open; the next try closes it", async ({ page, orso }) => {
+  const { projectDir } = orso;
+  let failAbandon = true;
+  await page.route("**/api/changes/conflicts/*/abandon", (route) =>
+    failAbandon
+      ? route.fulfill({ status: 500, json: { error: { code: "EIO", message: "stopping failed: disk full" } } })
+      : route.continue(),
+  );
+  await openConflictView(page, orso);
+  const before = git(projectDir, ["rev-parse", "HEAD"]);
+
+  await page.getByTestId("abandon-conflict").click();
+  await page.getByTestId("confirm-abandon").click();
+  await expect(toastsOf(page)).toContainText("Couldn't stop resolving");
+  await expect(toastsOf(page)).toContainText("stopping failed: disk full");
+  await expect(page.getByTestId("conflict-view")).toBeVisible();
+  await expect(page.getByTestId("conflict-file")).toBeVisible();
+  await expect(page.getByTestId("conflict-view").getByRole("alert")).toHaveCount(0);
+
+  failAbandon = false;
+  await page.getByTestId("abandon-conflict").click();
+  await page.getByTestId("confirm-abandon").click();
+  await expect(page.getByTestId("conflict-view")).toHaveCount(0);
+  await expect(toastsOf(page)).not.toContainText("Couldn't stop resolving", { timeout: 1_000 });
+  expect(git(projectDir, ["rev-parse", "HEAD"])).toBe(before);
 });

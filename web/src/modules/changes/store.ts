@@ -22,6 +22,8 @@ interface PendingSwitch {
   branch: string;
   fromTitle: string;
   toTitle: string;
+  /** A remote task: confirming fetches it first. */
+  remote?: true;
 }
 
 /** A share/publish that hit a colliding remote copy, retried once combining succeeds. */
@@ -46,6 +48,8 @@ const DEPLOY_SLOW = "Published. The site is taking longer than usual to update."
 const DEPLOY_UNVERIFIED = "Published. The site should update shortly.";
 /** One toast for the deploy being watched, so a later publish updates it instead of stacking. */
 const DEPLOY_TOAST_ID = "orso-deploy";
+/** One toast for a failed conflict action: a repeat replaces it, and a later success closes it. */
+const CONFLICT_TOAST_ID = "changes-conflict";
 
 export const SQUASH_UNAVAILABLE =
   "This repository doesn't allow squash merging, so orso merged normally. Change it in the repository's settings or set mergeMethod in orso.json.";
@@ -355,6 +359,8 @@ export const useChangesStore = defineStore("changes", () => {
   }
 
   async function switchTo(id: string, branch: string): Promise<Change | null> {
+    const target = items.value.find((c) => c.branch === branch);
+    const remote = target?.remote === true;
     // A chat turn is running for this project: hold the switch until the user confirms,
     // so the agent is never left mid-thought on the wrong draft.
     if (useChatStore().runningChatIds(id).length) {
@@ -362,21 +368,25 @@ export const useChangesStore = defineStore("changes", () => {
         projectId: id,
         branch,
         fromTitle: active.value?.title ?? "the live site",
-        toTitle: items.value.find((c) => c.branch === branch)?.title ?? branch,
+        toTitle: target?.title ?? branch,
+        ...(remote ? { remote: true as const } : {}),
       };
       return null;
     }
-    return performSwitch(id, branch);
+    return performSwitch(id, branch, remote);
   }
 
-  async function performSwitch(id: string, branch: string): Promise<Change> {
+  /** `remote` picks up a task PR's branch that isn't local yet. */
+  async function performSwitch(id: string, branch: string, remote = false): Promise<Change> {
     toast.info("Opening this draft…");
     // The old change's poll must not fire mid-switch.
     stopStatusPolling();
     switching.value = true;
     error.value = null;
     try {
-      const change = await daemon.api.switchChange(id, branch);
+      const change = remote
+        ? await daemon.api.switchChange(id, branch, { remote: true })
+        : await daemon.api.switchChange(id, branch);
       projectId.value = id;
       active.value = change;
       prUrl.value = change.prUrl ?? null;
@@ -409,7 +419,7 @@ export const useChangesStore = defineStore("changes", () => {
       error.value = errorMessage(e);
       throw e;
     }
-    return performSwitch(pending.projectId, pending.branch);
+    return performSwitch(pending.projectId, pending.branch, pending.remote === true);
   }
 
   function cancelSwitch() {
@@ -604,6 +614,16 @@ export const useChangesStore = defineStore("changes", () => {
     }
   }
 
+  /**
+   * A failed action (choosing a side, finishing, abandoning) is a toast: the view stays as it was
+   * and the writer retries. Opening a conflict is a load, and keeps its inline `conflictError`.
+   * A failure that lands after another project was opened is not theirs to see.
+   */
+  function failConflictAction(id: string, title: string, e: unknown) {
+    if (projectId.value !== id) return;
+    toast.error(title, { id: CONFLICT_TOAST_ID, description: errorMessage(e) });
+  }
+
   async function chooseConflict(id: string, path: string, choice: ConflictChoice) {
     const session = currentConflict.value;
     if (!session) return;
@@ -611,8 +631,9 @@ export const useChangesStore = defineStore("changes", () => {
     try {
       candidate.value = await daemon.api.chooseConflict(id, session.id, path, choice);
       currentConflict.value = { ...session, choices: { ...session.choices, [path]: choice } };
+      toast.dismiss(CONFLICT_TOAST_ID);
     } catch (e) {
-      conflictError.value = errorMessage(e);
+      failConflictAction(id, "Couldn't save your choice", e);
       throw e;
     }
   }
@@ -623,9 +644,16 @@ export const useChangesStore = defineStore("changes", () => {
     conflictError.value = null;
     try {
       await daemon.api.finishConflict(id, sessionId);
-      selectedConflictId.value = null;
-      currentConflict.value = null;
-      candidate.value = null;
+    } catch (e) {
+      failConflictAction(id, "Couldn't finish resolving", e);
+      throw e;
+    }
+    toast.dismiss(CONFLICT_TOAST_ID);
+    selectedConflictId.value = null;
+    currentConflict.value = null;
+    candidate.value = null;
+    // The finish worked: a reload that fails now is a load failure, not the finish failing.
+    try {
       await refreshTreeAndPreview();
       await Promise.all([load(id), list(id).catch(() => undefined)]);
       await loadConflicts(id);
@@ -641,9 +669,15 @@ export const useChangesStore = defineStore("changes", () => {
     conflictError.value = null;
     try {
       await daemon.api.abandonConflict(id, sessionId);
-      selectedConflictId.value = null;
-      currentConflict.value = null;
-      candidate.value = null;
+    } catch (e) {
+      failConflictAction(id, "Couldn't stop resolving", e);
+      throw e;
+    }
+    toast.dismiss(CONFLICT_TOAST_ID);
+    selectedConflictId.value = null;
+    currentConflict.value = null;
+    candidate.value = null;
+    try {
       await loadConflicts(id);
     } catch (e) {
       conflictError.value = errorMessage(e);

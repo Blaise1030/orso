@@ -4,7 +4,10 @@ import { EditorView } from "@codemirror/view";
 import { nextTick, reactive } from "vue";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import { createFakeDaemon } from "@/test/fakeDaemon";
+import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
+import { ApiError } from "@/core/api";
+import { useChangesStore } from "@/modules/changes";
+import { useContentStore } from "./store";
 import DatePicker from "./DatePicker.vue";
 import USelect from "@nuxt/ui/components/Select.vue";
 import UInputTags from "@nuxt/ui/components/InputTags.vue";
@@ -14,10 +17,15 @@ import type { FieldDescriptor } from "@/core/types";
 /** A Nuxt UI component wrapper; its generic props type does not survive `findComponent`. */
 type AnyWrapper = Omit<VueWrapper, "props"> & { props(key: string): unknown };
 
-vi.mock("@/core/daemon", () => ({ useDaemon: () => createFakeDaemon() }));
-vi.mock("@/infrastructure", () => ({ useDaemon: () => createFakeDaemon() }));
+const h = vi.hoisted(() => ({ daemon: null as FakeDaemon | null }));
+vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon ?? createFakeDaemon() }));
+vi.mock("@/infrastructure", () => ({ useDaemon: () => h.daemon ?? createFakeDaemon() }));
+const toastMock = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn(), info: vi.fn(), dismiss: vi.fn() }));
+vi.mock("@/lib/toast", () => ({ toast: toastMock }));
 
 beforeEach(() => {
+  h.daemon = null;
+  vi.clearAllMocks();
   setActivePinia(createPinia());
 });
 
@@ -496,4 +504,25 @@ it("shows title.fr errors under the title control", async () => {
   });
   await nextTick();
   expect(w.text()).toContain("required");
+});
+
+it("shows a failed upload from a file field under that field, and toasts nothing", async () => {
+  const listing = { library: "files", input: "public/files", output: "/files", path: "", folders: [], files: [], page: 1, perPage: 60, total: 0 };
+  h.daemon = createFakeDaemon({
+    listMedia: async () => listing,
+    uploadMedia: async () => { throw new ApiError("BADREQ", "brochure.pdf is not allowed", 400); },
+  });
+  setActivePinia(createPinia());
+  useContentStore().media = [{ name: "files", input: "public/files", output: "/files" }];
+  useChangesStore().active = { branch: "content/a", title: "X" };
+  const w = mount(FrontmatterForm, { props: {
+    descriptor: { type: "object", required: true, properties: { brochure: { type: "file", required: false } } },
+    modelValue: {}, errors: {},
+  } });
+  const input = w.get('[data-testid="field-brochure-file"]');
+  Object.defineProperty(input.element, "files", { value: [new File(["x"], "brochure.pdf", { type: "application/pdf" })], configurable: true });
+  await input.trigger("change"); await flushPromises();
+  expect(w.get('[data-testid="field-brochure-error"]').text()).toBe("brochure.pdf is not allowed");
+  expect(toastMock.error).not.toHaveBeenCalled();
+  w.unmount();
 });

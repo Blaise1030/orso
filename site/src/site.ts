@@ -25,7 +25,7 @@ export const site = {
     { key: "help", href: "/help/" },
   ],
   /** Header secondary action; set to `null` to hide it. */
-  secondaryCta: { key: "github", href: "https://github.com/Blaise1030/cms" },
+  secondaryCta: { key: "github", href: "https://github.com/Blaise1030/orso" },
   /** Header call to action; set to `null` to hide it. */
   cta: { key: "getOrso", href: "#get-orso" },
   /**
@@ -34,7 +34,7 @@ export const site = {
    * and desktop-release.yml).
    */
   release: {
-    repo: "https://github.com/Blaise1030/cms",
+    repo: "https://github.com/Blaise1030/orso",
     /** Shown in the thank-you popup after a download. */
     coffeeUrl: "https://buymeacoffee.com/blaisetionS",
     downloads: [
@@ -47,26 +47,26 @@ export const site = {
       { key: "privacy", href: "/privacy/" },
       { key: "terms", href: "/terms/" },
     ],
-    source: { key: "openSource", href: "https://github.com/Blaise1030/cms" },
-    license: { key: "licence", href: "https://github.com/Blaise1030/cms/blob/main/LICENSE" },
+    source: { key: "openSource", href: "https://github.com/Blaise1030/orso" },
+    license: { key: "licence", href: "https://github.com/Blaise1030/orso/blob/main/LICENSE" },
     /** Footer-only links, appended to the column of the same name after the header nav links. */
     extra: {
       Product: [
         { key: "download", href: "#cta" },
-        { key: "releases", href: "https://github.com/Blaise1030/cms/releases" },
+        { key: "releases", href: "https://github.com/Blaise1030/orso/releases" },
       ],
       Resources: [
         { key: "blogTopics", href: "/blog/categories/" },
         { key: "llms", href: "/llms.txt" },
       ],
       More: [
-        { key: "reportIssue", href: "https://github.com/Blaise1030/cms/issues" },
+        { key: "reportIssue", href: "https://github.com/Blaise1030/orso/issues" },
         { key: "coffee", href: "https://buymeacoffee.com/blaisetionS" },
       ],
     } as Record<string, FooterLink[]>,
   },
   socials: [
-    { key: "github", href: "https://github.com/Blaise1030/cms", icon: "github" as const },
+    { key: "github", href: "https://github.com/Blaise1030/orso", icon: "github" as const },
     { key: "portfolio", href: "https://blaisetiong.dev", icon: "globe" as const },
   ],
 };

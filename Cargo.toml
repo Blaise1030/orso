@@ -131,6 +131,10 @@ name = "watch"
 path = "tests/preview/watch.rs"
 
 [[test]]
+name = "pins"
+path = "tests/preview/pins.rs"
+
+[[test]]
 name = "settings"
 path = "tests/settings/settings.rs"
 
@@ -161,6 +165,10 @@ path = "tests/changes/changes_conflicts.rs"
 [[test]]
 name = "changes_leave"
 path = "tests/changes/changes_leave.rs"
+
+[[test]]
+name = "remote_tasks"
+path = "tests/changes/remote_tasks.rs"
 
 [[test]]
 name = "conflict_preview"

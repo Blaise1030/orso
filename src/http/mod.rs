@@ -37,7 +37,7 @@ use std::path::PathBuf;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{DefaultBodyLimit, Query};
 use axum::http::{header, HeaderName, HeaderValue, Method};
-use axum::routing::{any, delete, get, post, put};
+use axum::routing::{any, delete, get, patch, post, put};
 use axum::{middleware, Router};
 use tower_http::cors::CorsLayer;
 
@@ -177,6 +177,14 @@ pub fn router(state: AppState) -> Router {
             post(devserver::restart),
         )
         .route("/api/projects/{id}/preview", get(devserver::preview))
+        .route(
+            "/api/projects/{id}/pins",
+            get(devserver::list_pins).post(devserver::create_pin),
+        )
+        .route(
+            "/api/projects/{id}/pins/{pin}",
+            patch(devserver::patch_pin).delete(devserver::delete_pin),
+        )
         // Previews live on origins of their own now; old links redirect there.
         .route("/preview/{id}", any(preview::redirect_legacy))
         .route("/preview/{id}/", any(preview::redirect_legacy))

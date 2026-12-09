@@ -41,6 +41,44 @@ struct CreateRequest {
 #[derive(Deserialize)]
 struct SwitchRequest {
     project: String,
+    /// Pick up a task PR whose branch is on GitHub only: fetch it first.
+    #[serde(default)]
+    remote: bool,
+}
+
+/// The task PRs the Tasks list offers as remote rows. Only `content/*` heads for now: those
+/// are the branches orso can work on once picked up.
+fn pickable(pulls: Vec<github::TaskPull>) -> Vec<github::TaskPull> {
+    let mut seen = std::collections::HashSet::new();
+    pulls
+        .into_iter()
+        .filter(|p| p.branch.starts_with(github::TASK_BRANCH_PREFIX))
+        .filter(|p| seen.insert(p.branch.clone()))
+        .collect()
+}
+
+/// Open task PRs of a GitHub project, within [`PR_STATE_TIMEOUT`]. Errors when the project is
+/// not on GitHub, nobody is signed in, or GitHub fails or is too slow.
+async fn task_pulls(
+    state: &AppState,
+    project: &crate::projects::Project,
+) -> Result<Vec<github::TaskPull>, ApiError> {
+    let Some(repo) = project.repo.as_deref() else {
+        return Err(ApiError::badreq("this project is not on GitHub"));
+    };
+    if state.github.token().await.is_none() {
+        return Err(ApiError::badreq("sign in to GitHub to pick up a task"));
+    }
+    let labels = crate::settings::pr_labels(&project.dir);
+    match tokio::time::timeout(
+        PR_STATE_TIMEOUT,
+        state.github.open_task_pulls(repo, &labels),
+    )
+    .await
+    {
+        Ok(pulls) => pulls.map(pickable),
+        Err(_) => Err(ApiError::github("GitHub didn't answer in time")),
+    }
 }
 
 fn change_json(c: &changes::Change) -> Value {
@@ -115,9 +153,11 @@ pub struct ProjectQuery {
     project: String,
 }
 
-/// `GET /api/changes?project=` → `{ changes: [{ branch, title, lastEdited, prState? }, ...] }`.
+/// `GET /api/changes?project=` → `{ changes: [{ branch, title, lastEdited, prState?, remote? }, ...] }`.
 /// `prState` (draft/open/approved/merged/closed) is best effort: only for a GitHub project
-/// while signed in, and left out when GitHub can't be reached.
+/// while signed in, and left out when GitHub can't be reached. After the local tasks, a
+/// `remote: true` row (draft or open) for each open task PR whose `content/*` branch isn't
+/// local; also best effort, within [`PR_STATE_TIMEOUT`].
 pub async fn list(
     State(state): State<AppState>,
     q: Result<Query<ProjectQuery>, QueryRejection>,
@@ -133,10 +173,10 @@ pub async fn list(
     if let Some(repo) = project.repo.as_deref() {
         if state.github.token().await.is_some() {
             let branches: Vec<String> = changes.iter().map(|c| c.branch.clone()).collect();
-            let states = state
-                .github
-                .pr_states(repo, &branches, PR_STATE_TIMEOUT)
-                .await;
+            let (states, pulls) = tokio::join!(
+                state.github.pr_states(repo, &branches, PR_STATE_TIMEOUT),
+                task_pulls(&state, &project),
+            );
             for ((item, change), pr) in items.iter_mut().zip(&changes).zip(states) {
                 // A PR for other commits belongs to an earlier change that had this name.
                 if let Some(pr) = pr {
@@ -144,6 +184,18 @@ pub async fn list(
                         item["prState"] = json!(pr.state);
                     }
                 }
+            }
+            // Best effort: without an answer the list is the local tasks alone.
+            for pull in pulls.unwrap_or_default() {
+                if changes::has_local_branch(&project.dir, &pull.branch).await {
+                    continue;
+                }
+                items.push(json!({
+                    "branch": pull.branch,
+                    "title": pull.title,
+                    "remote": true,
+                    "prState": if pull.draft { "draft" } else { "open" },
+                }));
             }
         }
     }
@@ -163,16 +215,22 @@ pub async fn active(
     }
 }
 
-/// `POST /api/changes/{branch}/switch` `{ project }` → `{ branch, title }`.
+/// `POST /api/changes/{branch}/switch` `{ project, remote? }` → `{ branch, title }`.
 /// `branch` is percent-encoded when it contains `/` (e.g. `content%2Flaunch-week`).
+/// With `remote: true` it picks up an open task PR's branch from GitHub (see [`pick_up`]).
 pub async fn switch(
     State(state): State<AppState>,
     Path(branch): Path<String>,
     body: Bytes,
 ) -> Result<Json<Value>, ApiError> {
     let req: SwitchRequest = serde_json::from_slice(&body).map_err(|e| {
-        ApiError::badreq(format!("expected JSON body {{\"project\": string}}: {e}"))
+        ApiError::badreq(format!(
+            "expected JSON body {{\"project\": string, \"remote\"?: bool}}: {e}"
+        ))
     })?;
+    if req.remote {
+        return pick_up(state, req.project, branch).await;
+    }
     let dir = project_dir(&state, &req.project).await?;
     save_edits(&state, &req.project, &dir, false).await?;
     let change = changes::switch(&dir, &branch).await?;
@@ -181,6 +239,49 @@ pub async fn switch(
     // deps are already stale). Switch already succeeded — a preview failure must not
     // report the draft switch as failed.
     let _ = state.devservers.start(&req.project).await;
+    Ok(Json(change_json(&change)))
+}
+
+/// The remote half of `switch`: `branch` must be a valid name and the head of an open task PR
+/// in the project's repo. Anything else, including GitHub failing, timing out or nobody being
+/// signed in, is refused with 400 before any save or git call. Then fetch it, check it out
+/// (clean tree required) and give it the PR's title.
+async fn pick_up(
+    state: AppState,
+    project_id: String,
+    branch: String,
+) -> Result<Json<Value>, ApiError> {
+    let project = state
+        .projects
+        .get(&project_id)
+        .await
+        .ok_or_else(|| ApiError::enoent(format!("no such project: {project_id}")))?;
+    if crate::domain::ChangeBranch::parse(branch.as_str()).is_err()
+        || !branch.starts_with(github::TASK_BRANCH_PREFIX)
+    {
+        return Err(ApiError::badreq(format!("not a task branch: {branch}")));
+    }
+    let pulls = task_pulls(&state, &project).await.map_err(|e| {
+        ApiError::badreq(format!(
+            "Couldn't check that {branch} is an open task: {}",
+            e.message
+        ))
+    })?;
+    let Some(pull) = pulls.into_iter().find(|p| p.branch == branch) else {
+        return Err(ApiError::badreq(format!(
+            "{branch} is not the branch of an open task pull request"
+        )));
+    };
+    let dir = project.dir.clone();
+    let new = !changes::has_local_branch(&dir, &branch).await;
+    save_edits(&state, &project_id, &dir, false).await?;
+    let env = state.github.git_env().await?;
+    let mut change = changes::pick_up(&dir, &branch, &env).await?;
+    if new {
+        changes::set_title(&dir, &branch, &pull.title).await?;
+        change = changes::get(&dir, &branch).await?;
+    }
+    let _ = state.devservers.start(&project_id).await;
     Ok(Json(change_json(&change)))
 }
 
