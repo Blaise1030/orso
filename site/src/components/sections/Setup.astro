@@ -1,5 +1,7 @@
 ---
 import AppShot from "../vue/AppShot.vue";
+import BearMark from "../BearMark.astro";
+import SetupTabs from "../vue/SetupTabs.vue";
 import DownloadButton from "../vue/DownloadButton.vue";
 import { getI18n } from "../../i18n";
 import { loadHelp } from "../../lib/help";
@@ -11,7 +13,11 @@ const { t, group, path, locale } = getI18n(Astro.url);
 const { docs } = await loadHelp(locale);
 const requirementsHref = docs.some((doc) => doc.id === "is-my-site-compatible") ? "/help/is-my-site-compatible/" : "/help/";
 
-const steps = ["download", "open", "skill"];
+const steps = ["download", "open", "skill"].map((key) => ({
+  key,
+  title: t(`home.setup.steps.${key}.title`),
+  body: t(`home.setup.steps.${key}.body`),
+}));
 const projects = await landingShot("setup-projects");
 ---
 
@@ -20,30 +26,33 @@ const projects = await landingShot("setup-projects");
     <h2 id="setup-title" class="w-full text-title tracking-display text-ink md:max-w-3/4">{t("home.setup.title")}</h2>
   </div>
 
-  <!-- One panel: the three steps as a numbered list beside the Projects screen (stacked below lg). -->
+  <!--
+    One panel of tabs: the steps on the left, each step's picture on the right sliding into place.
+    Step 2 is the real Projects screen; steps 1 and 3 are small panels built from real copy and the
+    commands in the "Set up with the agent skill" help article.
+  -->
   <div class="frame-cell px-6 md:px-10">
-    <div class="rounded-xl bg-sand p-8 md:p-10 lg:flex lg:items-start lg:gap-12">
-      <ol class="m-0 list-none space-y-8 p-0 lg:w-2/5 lg:shrink-0">
-        {steps.map((key, index) => (
-          <li class="flex gap-4">
-            <span class="w-6 shrink-0 pt-0.5 font-mono text-label text-muted">{String(index + 1).padStart(2, "0")}</span>
-            <div class="min-w-0">
-              <h3 class="text-body font-medium text-ink">{t(`home.setup.steps.${key}.title`)}</h3>
-              <p class="mt-1 text-small text-muted">{t(`home.setup.steps.${key}.body`)}</p>
-              {key === "download" && (
-                <div class="mt-4">
-                  <DownloadButton client:visible labels={group("download")} />
-                </div>
-              )}
-            </div>
-          </li>
-        ))}
-      </ol>
-
-      <figure class="m-0 mt-10 min-w-0 lg:mt-0 lg:flex-1">
-        <AppShot shot={projects} alt={t("home.setup.shotAlt")} sizes="(min-width: 64rem) 40rem, 100vw" />
-        <figcaption class="mt-3 text-small text-muted">{t("home.setup.shotCaption")}</figcaption>
-      </figure>
+    <div class="rounded-xl bg-sand p-4 md:p-6">
+      <SetupTabs client:visible steps={steps} label={t("home.setup.tabsLabel")} aspect={`${projects.width} / ${projects.height}`}>
+        <div slot="download" class="flex size-full flex-col items-center justify-center gap-5 rounded-lg border border-line bg-surface p-8 text-center">
+          <BearMark class="h-12 w-auto text-ink" />
+          <DownloadButton client:visible labels={group("download")} />
+          <p class="m-0 text-small text-muted">{t("home.setup.downloadShot")}</p>
+        </div>
+        <figure slot="open" class="m-0 size-full">
+          <AppShot shot={projects} alt={t("home.setup.shotAlt")} sizes="(min-width: 64rem) 40rem, 100vw" class="size-full" />
+        </figure>
+        <div slot="skill" class="flex size-full flex-col justify-center gap-6 rounded-lg bg-night p-8 font-mono text-small text-on-night">
+          <div>
+            <p class="m-0 text-label text-on-night/60">{t("home.setup.skillShot.repo")}</p>
+            <p class="m-0 mt-2 break-all"><span class="text-on-night/60" aria-hidden="true">$ </span>npx skills add Blaise1030/orso --skill setup-orso</p>
+          </div>
+          <div>
+            <p class="m-0 text-label text-on-night/60">{t("home.setup.skillShot.ask")}</p>
+            <p class="m-0 mt-2"><span class="text-on-night/60" aria-hidden="true">&gt; </span>{t("home.setup.skillShot.prompt")}</p>
+          </div>
+        </div>
+      </SetupTabs>
     </div>
 
     <p class="m-0 mt-6 text-small text-muted">

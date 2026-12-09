@@ -227,7 +227,14 @@
       "requirements": "macOS 11 or later · Astro 7 · a GitHub repo",
       "requirementsLink": "Is my site compatible?",
       "shotAlt": "Orso's Projects screen, with the acme/site repository ready to open.",
-      "shotCaption": "Open any repo you can push to, or start from the Astro template."
+      "shotCaption": "Open any repo you can push to, or start from the Astro template.",
+      "tabsLabel": "Setup steps",
+      "skillShot": {
+        "repo": "In your site's repo",
+        "ask": "Then ask your coding agent",
+        "prompt": "Set up this site for orso."
+      },
+      "downloadShot": "Apple Silicon and Intel builds"
     },
     "faq": {
       "title": "Questions, answered.",
