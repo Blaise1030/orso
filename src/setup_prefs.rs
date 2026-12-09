@@ -1,5 +1,6 @@
 //! Durable app-wide preferences: the first-run dismissal, the assistant order, the
-//! project rail's tab order, the keybinding overrides and the first-run tours already seen.
+//! project rail's tab order, the keybinding overrides, the first-run tours already seen and
+//! the experimental features turned on.
 //!
 //! The desktop UI is served from an ephemeral `http://127.0.0.1:<port>` origin, so
 //! `localStorage` does not survive relaunch. Store these next to managed runtimes
@@ -22,6 +23,8 @@ const RAIL_ORDER_FILE: &str = "rail-order.json";
 const KEYBINDINGS_FILE: &str = "keybindings.json";
 /// Ids of the first-run tours the user finished or skipped, as a JSON array.
 const TOURS_SEEN_FILE: &str = "tours-seen.json";
+/// Ids of the experimental features the user turned on (App settings → Experimental).
+const FEATURES_FILE: &str = "features.json";
 
 /// Directory that holds app-wide prefs (parent of `runtimes/`).
 pub fn prefs_dir() -> PathBuf {
@@ -90,6 +93,16 @@ pub fn tours_seen(dir: &Path) -> Vec<String> {
 /// Persist the tours already seen.
 pub fn save_tours_seen(dir: &Path, tours: &[String]) -> std::io::Result<()> {
     write_list(dir, TOURS_SEEN_FILE, tours)
+}
+
+/// The experimental features turned on; empty until one is (or when the file is unreadable).
+pub fn features(dir: &Path) -> Vec<String> {
+    read_list(dir, FEATURES_FILE).unwrap_or_default()
+}
+
+/// Persist the experimental features turned on.
+pub fn save_features(dir: &Path, enabled: &[String]) -> std::io::Result<()> {
+    write_list(dir, FEATURES_FILE, enabled)
 }
 
 fn read_list(dir: &Path, file: &str) -> Option<Vec<String>> {

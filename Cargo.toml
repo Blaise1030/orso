@@ -155,6 +155,10 @@ name = "keybindings"
 path = "tests/settings/keybindings.rs"
 
 [[test]]
+name = "features"
+path = "tests/settings/features.rs"
+
+[[test]]
 name = "change_guard"
 path = "tests/changes/change_guard.rs"
 
