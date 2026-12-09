@@ -20,6 +20,7 @@ vi.mock("@/modules/checkpoints/DiffView.vue", () => ({
 }));
 
 import ChangesPage from "./ChangesPage.vue";
+import { useChangesStore } from "./store";
 
 const DIFF = [
   "diff --git a/site/index.astro b/site/index.astro",
@@ -107,12 +108,30 @@ describe("ChangesPage", () => {
     // The file still names itself and keeps a height, so scrolling and the tree's jumps land close.
     const waiting = sections[1]!.get("[data-testid='changes-file-placeholder']");
     expect(waiting.text()).toContain("site/new.md");
-    expect(parseFloat((waiting.element as HTMLElement).style.minHeight)).toBeGreaterThan(0);
+    // Header 40px + one hunk separator 32px + one diff line at 20px.
+    expect((waiting.element as HTMLElement).style.minHeight).toBe("92px");
 
     io.reveal(waiting.element);
     await flushPromises();
     expect(sections.map((s) => s.findAll("[data-testid='diff']").length)).toEqual([1, 1]);
     expect(w.find("[data-testid='changes-file-placeholder']").exists()).toBe(false);
+  });
+
+  it("sizes each placeholder from its file's diff, so bigger diffs hold more room", async () => {
+    stubObserver(() => false);
+    const { w } = await mountPage(DIFF);
+    const heights = w.findAll("[data-testid='changes-file-placeholder']").map((p) => (p.element as HTMLElement).style.minHeight);
+    // index.astro: one hunk of four lines (40 + 32 + 4 × 20); new.md: one hunk of one line.
+    expect(heights).toEqual(["152px", "92px"]);
+  });
+
+  it("fetches the diff again when the task's branch changes", async () => {
+    stubObserver();
+    const { branchDiff } = await mountPage(DIFF);
+    expect(branchDiff).toHaveBeenCalledTimes(1);
+    useChangesStore().active = { branch: "content/other", title: "Other" };
+    await flushPromises();
+    expect(branchDiff).toHaveBeenCalledTimes(2);
   });
 
   it("shows every diff where the browser cannot tell what is on screen", async () => {

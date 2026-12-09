@@ -59,5 +59,7 @@ test("menus, module switches and chat scrolling avoid whole-page work", async ({
   await page.goBack();
   await expect(changes).toBeVisible();
   await expect(changes).toHaveAttribute("data-e2e-marker", "kept");
+  // A refetch would start on activation; give one the time to show up before checking for it.
+  await page.waitForTimeout(1_000);
   expect(diffRequests).toBe(before);
 });

@@ -56,11 +56,7 @@ async function setup(start: string) {
         name: "project-content",
         component: { template: '<div data-testid="content-surface" />' },
       },
-      {
-        path: "/p/:id/history",
-        name: "project-history",
-        component: { template: '<div data-testid="history-surface" />' },
-      },
+      { path: "/p/:id/history", name: "project-history", component: counted("CheckpointsPanel") },
       { path: "/p/:id/code", name: "project-code", component: counted("FilesPanel") },
       { path: "/p/:id/changes", name: "project-changes", component: counted("ChangesPage") },
       { path: "/p/:id/design", name: "project-design", component: counted("DesignPanel") },
@@ -80,12 +76,12 @@ describe("Workspace", () => {
   it("keeps the code, changes and history pages loaded when switching away and back", async () => {
     for (const k of Object.keys(mounts)) delete mounts[k];
     const { w, router } = await setup("/p/site/changes");
-    for (const path of ["code", "content", "changes", "code", "history", "changes"]) {
+    for (const path of ["code", "history", "content", "changes", "code", "history", "changes"]) {
       await router.push(`/p/site/${path}`);
       await flushPromises();
     }
     expect(w.find('[data-testid="ChangesPage-surface"]').exists()).toBe(true);
-    expect(mounts).toEqual({ ChangesPage: 1, FilesPanel: 1 });
+    expect(mounts).toEqual({ ChangesPage: 1, FilesPanel: 1, CheckpointsPanel: 1 });
   });
 
   it("rebuilds the other pages each time they open", async () => {
