@@ -6,6 +6,8 @@ import UEmpty from "@nuxt/ui/components/Empty.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import USplitter from "@nuxt/ui/components/Splitter.vue";
 import { useChangesStore } from "@/modules/changes/store";
+import LazyMount from "@/components/LazyMount.vue";
+import type { FileDiff } from "@/modules/checkpoints";
 import { useBranchChangesStore } from "./branchChanges";
 
 // The tree and diff renderers come from the History page; they load with this page.
@@ -23,6 +25,11 @@ const SPLIT: SplitterItem[] = [
 ];
 
 watch([() => props.projectId, () => tasks.active?.branch], ([id]) => void diff.load(id), { immediate: true });
+
+/** Rough rendered height of a diff (its header, hunk separators and lines), for its placeholder. */
+const LINE_PX = 20;
+const estimatedHeight = (file: FileDiff) =>
+  40 + file.meta.hunks.length * 32 + file.meta.unifiedLineCount * LINE_PX;
 
 const diffs = ref<HTMLElement | null>(null);
 /** Picking a file in the tree scrolls its diff into view. */
@@ -93,7 +100,19 @@ async function reveal(path: string) {
                 <div class="text-default truncate font-mono text-xs">{{ file.path }}</div>
                 <p class="text-muted text-xs">Binary file changed.</p>
               </template>
-              <DiffView v-else :diff="file.meta" />
+              <!-- Only diffs near the screen render: a big task has thousands of lines. -->
+              <LazyMount v-else>
+                <DiffView :diff="file.meta" />
+                <template #placeholder>
+                  <div
+                    class="text-default truncate font-mono text-xs"
+                    :style="{ minHeight: `${estimatedHeight(file)}px` }"
+                    data-testid="changes-file-placeholder"
+                  >
+                    {{ file.path }}
+                  </div>
+                </template>
+              </LazyMount>
             </section>
           </div>
         </div>
