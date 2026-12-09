@@ -1,6 +1,6 @@
 ---
 // Site footer: the closing CTA, then the brand and tagline beside three link columns, then a bottom
-// bar with the copyright and legal links, then the bear logo drawn huge and cut off by the page's
+// bar with the copyright and legal links, then a huge "Orso" wordmark cut off by the page's
 // bottom edge — all on the page background. Links fade to ink and draw an
 // underline on hover; external links carry an arrow that nudges out. Group and link data live in `src/site.ts`.
 import BearMark from "./BearMark.astro";
@@ -29,6 +29,8 @@ const groups = [
   .filter((group) => group.links.length > 0);
 const legal = [...site.footer.links, site.footer.license, ...(site.footer.extra.Legal ?? [])].map(footerLink);
 const year = new Date().getFullYear();
+// The large wordmark at the foot shows the last word of the name.
+const watermark = site.name.split(" ").at(-1);
 ---
 
 <footer class="relative w-full" id="site-footer">
@@ -109,9 +111,15 @@ const year = new Date().getFullYear();
       </div>
     </div>
 
-    <!-- The large bear: the logo SVG across the full column in a soft tone, its feet running off the page's bottom edge. -->
+    <!--
+      The large wordmark: the last word of the name ("Orso") as SVG text in the display serif, in a soft
+      tone. The viewBox is the letters' ink box at font-size 500 (measured in the browser), cut off below
+      so the word runs off the page's bottom edge; it scales to the column width at any size.
+    -->
     <div class="page mx-auto mt-8 max-w-6xl" aria-hidden="true">
-      <BearMark class="block h-auto w-full text-mist" viewBox="4.6 7.4 39.1 15.6" />
+      <svg class="block h-auto w-full text-mist" viewBox="20 135 754 315">
+        <text x="0" y="500" font-size="500" fill="currentColor" class="font-display">{watermark}</text>
+      </svg>
     </div>
   </div>
 </footer>
