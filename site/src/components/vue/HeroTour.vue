@@ -132,7 +132,7 @@ onBeforeUnmount(() => {
       {{ " " }}{{ props.slides[active]?.caption }}
     </p>
 
-    <ul class="m-0 mt-6 flex list-none gap-4 overflow-x-auto p-1 pb-2 max-lg:mask-x-from-85% max-lg:px-6 md:justify-center">
+    <ul class="m-0 mt-6 flex list-none gap-4 overflow-x-auto px-1 py-3 max-lg:mask-x-from-85% max-lg:px-6 md:justify-center">
       <li v-for="(slide, index) in props.slides" :key="slide.shot.id" class="shrink-0">
         <button
           ref="thumbs"
