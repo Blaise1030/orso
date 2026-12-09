@@ -45,13 +45,13 @@ const DIFF = [
  * viewport, and `reveal` brings one into range later, as scrolling would.
  */
 function stubObserver(near: (el: Element) => boolean = () => true) {
-  const observers: { cb: IntersectionObserverCallback; els: Element[]; self: IntersectionObserver }[] = [];
+  const observers: { cb: IntersectionObserverCallback; els: Element[]; self: IntersectionObserver; options?: IntersectionObserverInit }[] = [];
   class IO {
     cb: IntersectionObserverCallback;
     els: Element[] = [];
-    constructor(cb: IntersectionObserverCallback) {
+    constructor(cb: IntersectionObserverCallback, options?: IntersectionObserverInit) {
       this.cb = cb;
-      observers.push({ cb, els: this.els, self: this as unknown as IntersectionObserver });
+      observers.push({ cb, els: this.els, self: this as unknown as IntersectionObserver, options });
     }
     observe(el: Element) {
       this.els.push(el);
@@ -66,6 +66,7 @@ function stubObserver(near: (el: Element) => boolean = () => true) {
   }
   vi.stubGlobal("IntersectionObserver", IO);
   return {
+    observers,
     reveal(el: Element) {
       for (const o of observers) {
         const target = o.els.find((x) => x.contains(el));
@@ -115,6 +116,15 @@ describe("ChangesPage", () => {
     await flushPromises();
     expect(sections.map((s) => s.findAll("[data-testid='diff']").length)).toEqual([1, 1]);
     expect(w.find("[data-testid='changes-file-placeholder']").exists()).toBe(false);
+  });
+
+  it("counts a diff as near the screen within 800px of the diffs pane, not of the window", async () => {
+    const io = stubObserver(() => false);
+    const { w } = await mountPage(DIFF);
+    const pane = w.get("[data-testid='changes-diffs-scroll']").element;
+    expect(io.observers.length).toBeGreaterThan(0);
+    // The diffs scroll inside their own pane, which clips them before the window sees them.
+    for (const o of io.observers) expect(o.options).toMatchObject({ root: pane, rootMargin: "800px 0px" });
   });
 
   it("sizes each placeholder from its file's diff, so bigger diffs hold more room", async () => {

@@ -6,7 +6,7 @@ import UEmpty from "@nuxt/ui/components/Empty.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import USplitter from "@nuxt/ui/components/Splitter.vue";
 import { useChangesStore } from "@/modules/changes/store";
-import LazyMount from "@/components/LazyMount.vue";
+import LazyMount from "./LazyMount.vue";
 import type { FileDiff } from "@/modules/checkpoints";
 import { useBranchChangesStore } from "./branchChanges";
 
@@ -32,6 +32,8 @@ const estimatedHeight = (file: FileDiff) =>
   40 + file.meta.hunks.length * 32 + file.meta.unifiedLineCount * LINE_PX;
 
 const diffs = ref<HTMLElement | null>(null);
+/** The diffs' scroll pane: what "near the screen" is measured against. */
+const scroller = ref<HTMLElement | null>(null);
 /** Picking a file in the tree scrolls its diff into view. */
 async function reveal(path: string) {
   await nextTick();
@@ -93,7 +95,7 @@ async function reveal(path: string) {
         </aside>
       </template>
       <template #diffs>
-        <div class="h-full min-h-0 w-full overflow-y-auto">
+        <div ref="scroller" class="h-full min-h-0 w-full overflow-y-auto" data-testid="changes-diffs-scroll">
           <div ref="diffs" class="flex flex-col gap-3 p-3">
             <section v-for="file in diff.files" :key="file.path" :data-path="file.path" class="flex scroll-mt-3 flex-col gap-1.5" data-testid="changes-file">
               <template v-if="file.binary">
@@ -101,7 +103,7 @@ async function reveal(path: string) {
                 <p class="text-muted text-xs">Binary file changed.</p>
               </template>
               <!-- Only diffs near the screen render: a big task has thousands of lines. -->
-              <LazyMount v-else>
+              <LazyMount v-else :root="scroller">
                 <DiffView :diff="file.meta" />
                 <template #placeholder>
                   <div

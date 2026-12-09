@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { createMemoryHistory, createRouter, RouterView } from "vue-router";
-import { defineComponent, h as el } from "vue";
+import { defineComponent, h as el, KeepAlive } from "vue";
 import { TooltipProvider } from "reka-ui";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 
@@ -294,6 +294,55 @@ describe("CheckpointsPanel", () => {
     await flushPromises();
     expect(links()).toEqual(["https://new.example.com", "https://live.example.com"]);
     expect(w.find("[data-testid='checkpoint-row-deploy-building']").exists()).toBe(false);
+    w.unmount();
+    vi.useRealTimers();
+  });
+
+  it("stops asking about a building deploy while the page is kept alive but hidden", async () => {
+    vi.useFakeTimers();
+    const building = "d".repeat(40);
+    const deployLink = vi.fn(async () => ({ url: null, state: "building" }));
+    api = {
+      listCheckpoints: vi.fn(async () => ({
+        root: ".",
+        head: building,
+        checkpoints: [{ sha: building, summary: "Just published", author: "Ada", ts: 200, published: true }],
+      })),
+      checkpointDiff: vi.fn(async () => DIFF),
+      deployLink,
+    };
+    h.daemon = createFakeDaemon(api);
+    setActivePinia(createPinia());
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: "/p/:id/history", component: CheckpointsPanel, props: (r) => ({ projectId: r.params.id as string }) },
+        { path: "/p/:id/other", component: { render: () => null } },
+      ],
+    });
+    await router.push("/p/p/history");
+    // The workspace keeps History alive between tab switches.
+    const Host = defineComponent({
+      setup: () => () =>
+        el(TooltipProvider, null, {
+          default: () => el(RouterView, null, { default: ({ Component }: { Component: unknown }) => el(KeepAlive, null, [el(Component as never)]) }),
+        }),
+    });
+    const w = mount(Host, { global: { plugins: [router] }, attachTo: document.body });
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(20_000);
+    const whileShown = deployLink.mock.calls.length;
+    expect(whileShown).toBeGreaterThan(1);
+
+    await router.push("/p/p/other");
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(deployLink).toHaveBeenCalledTimes(whileShown);
+
+    await router.push("/p/p/history");
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(deployLink.mock.calls.length).toBeGreaterThan(whileShown);
     w.unmount();
     vi.useRealTimers();
   });

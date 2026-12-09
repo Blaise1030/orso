@@ -49,6 +49,8 @@ export const useBranchChangesStore = defineStore("branchChanges", () => {
     daemon.on("fs.change", (e) => refresh(e.projectId)),
     daemon.on("checkpoint.created", (e) => refresh(e.projectId)),
     daemon.onReconnected(() => refresh()),
+    // Dropped events may have included an edit; the page can stay alive (hidden) for a while.
+    daemon.on("events.lagged", () => refresh()),
   ];
   onScopeDispose(() => { offs.forEach(off => off()); if (timer) clearTimeout(timer); });
 
