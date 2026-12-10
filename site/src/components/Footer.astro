@@ -63,9 +63,8 @@ const watermark = site.name.split(" ").at(-1);
       <!-- After resurf.so: the brand and tagline in the left third beside four link columns. -->
       <div class="grid gap-12 lg:grid-cols-3">
         <div>
-          <a class="group/brand inline-flex items-center gap-2.5 text-ink" href={path("/")} aria-label={t("site.homeLabel", { name: site.name })}>
+          <a class="group/brand inline-flex text-ink" href={path("/")} aria-label={t("site.homeLabel", { name: site.name })}>
             <BearMark class="h-6 w-auto transition-transform duration-gentle ease-settle group-hover/brand:-translate-y-0.5" />
-            <span class="text-body font-medium tracking-tight">{site.name}</span>
           </a>
           <p class="mt-4 max-w-xs text-body text-muted">{t("site.tagline")}</p>
           <p class="m-0 mt-6 text-small text-muted">{t("footer.copyright", { year: String(year), name: site.name })}</p>
