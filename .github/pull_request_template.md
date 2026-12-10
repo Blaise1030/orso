@@ -23,7 +23,7 @@ Open as a draft until verification passes; mark ready for review after.
 ## Evidence
 
 <!--
-UI changes (web/, src-tauri/ windows, packages/astro/ overlays): embed a demo recorded with `/demokit <what to show>`
+UI changes (web/, src-tauri/ windows, packages/astro/ overlays): embed a demo recorded with the demo helper in `e2e/landing/demokit/`
 (cursor, clicks, zooms, captions) inline here, plus screenshots of any states the video doesn't reach (empty, error, loading).
 Agents: reference the file in this section, e.g. `![demo](./docs/demos/145-readonly.mp4)`, and pass it with
 `gh pr create --attach` or `gh pr edit --attach` (gh 2.105+). gh uploads it and rewrites the reference to the hosted
