@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { toast } from "@/lib/toast";
-import type { CommandPaletteGroup, CommandPaletteItem, PopoverProps } from "@nuxt/ui";
+import type { CommandPaletteGroup, CommandPaletteItem } from "@nuxt/ui";
 import UBadge from "@nuxt/ui/components/Badge.vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UFieldGroup from "@nuxt/ui/components/FieldGroup.vue";
-import UPopover from "@nuxt/ui/components/Popover.vue";
+import UModal from "@nuxt/ui/components/Modal.vue";
 import ChangeMenu from "./ChangeMenu.vue";
 import { errorMessage } from "@orso/utils";
 import { cn } from "@/lib/utils";
@@ -60,9 +60,10 @@ async function onSelect(branch: string) {
     open.value = false;
     return;
   }
+  // The modal hides the page behind it, toasts included, so close it before the switch starts.
+  open.value = false;
   try {
     await store.switchTo(props.projectId, branch);
-    open.value = false;
   } catch (e) {
     toast.error(errorMessage(e));
   }
@@ -73,9 +74,9 @@ async function onLiveSite() {
     open.value = false;
     return;
   }
+  open.value = false;
   try {
     await store.goLive(props.projectId);
-    open.value = false;
   } catch (e) {
     toast.error(errorMessage(e));
   }
@@ -93,8 +94,8 @@ function onNewChange() {
   showNewChange.value = true;
 }
 
-/** Popover panel keeps the testid the e2e specs drive. */
-const popoverContent = { align: "start", "data-testid": "changes-menu-content" } as PopoverProps["content"];
+/** The list opens centred on the screen, like the app's command palette; keeps the testid the e2e specs drive. */
+const modalUi = { content: "top-[15vh] translate-y-0 overflow-hidden sm:max-w-lg", body: "p-0" };
 
 /** A row in the menu: Live site, an open change, or the list's loading/empty note. */
 interface ChangeRow extends CommandPaletteItem {
@@ -227,28 +228,24 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
         data-testid="new-change"
         @click="showNewChange = true"
       />
-      <UPopover v-model:open="open" :content="popoverContent" :ui="{ content: 'w-72' }">
-        <UButton
-          type="button"
-          color="neutral"
-          variant="outline"
-          size="sm"
-          icon="i-hugeicons-unfold-more"
-          label="Tasks"
-          class="min-w-0 flex-1 justify-center"
-          :ui="{ leadingIcon: 'size-3.5 text-dimmed' }"
-          :aria-expanded="open"
-          aria-label="Open tasks"
-          title="Tasks"
-          data-testid="changes-menu"
-        />
-        <template #content>
-          <ChangeMenu :groups="groups" @delete="onDelete" />
-        </template>
-      </UPopover>
+      <UButton
+        type="button"
+        color="neutral"
+        variant="outline"
+        size="sm"
+        icon="i-hugeicons-unfold-more"
+        label="Tasks"
+        class="min-w-0 flex-1 justify-center"
+        :ui="{ leadingIcon: 'size-3.5 text-dimmed' }"
+        :aria-expanded="open"
+        aria-label="Open tasks"
+        title="Tasks"
+        data-testid="changes-menu"
+        @click="open = true"
+      />
     </UFieldGroup>
   </div>
-  <UPopover v-else v-model:open="open" :content="popoverContent" :ui="{ content: 'w-72' }">
+  <template v-else>
     <UButton
       color="neutral"
       variant="outline"
@@ -258,6 +255,7 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
       :class="cn('max-w-56', badge && 'ps-1.5', props.buttonClass)"
       :ui="{ leadingIcon: 'text-muted', trailingIcon: 'size-3.5 text-dimmed' }"
       data-testid="changes-menu"
+      @click="open = true"
     >
       <template v-if="badge" #leading>
         <UBadge
@@ -271,11 +269,21 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
       </template>
       <span class="truncate" data-testid="active-change">{{ triggerLabel }}</span>
     </UButton>
+  </template>
 
+  <UModal
+    v-if="!embedded"
+    v-model:open="open"
+    title="Tasks"
+    description="Search and switch tasks"
+    :ui="modalUi"
+  >
     <template #content>
-      <ChangeMenu :groups="groups" @delete="onDelete" />
+      <div data-testid="changes-menu-content">
+        <ChangeMenu :groups="groups" @delete="onDelete" />
+      </div>
     </template>
-  </UPopover>
+  </UModal>
 
   <NewChangeDialog v-model:open="showNewChange" :project-id="projectId" />
 
