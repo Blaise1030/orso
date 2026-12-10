@@ -6,6 +6,8 @@ import UEmpty from "@nuxt/ui/components/Empty.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import USplitter from "@nuxt/ui/components/Splitter.vue";
 import { useChangesStore } from "@/modules/changes/store";
+import LazyMount from "./LazyMount.vue";
+import type { FileDiff } from "@/modules/checkpoints";
 import { useBranchChangesStore } from "./branchChanges";
 
 // The tree and diff renderers come from the History page; they load with this page.
@@ -24,7 +26,14 @@ const SPLIT: SplitterItem[] = [
 
 watch([() => props.projectId, () => tasks.active?.branch], ([id]) => void diff.load(id), { immediate: true });
 
+/** Rough rendered height of a diff (its header, hunk separators and lines), for its placeholder. */
+const LINE_PX = 20;
+const estimatedHeight = (file: FileDiff) =>
+  40 + file.meta.hunks.length * 32 + file.meta.unifiedLineCount * LINE_PX;
+
 const diffs = ref<HTMLElement | null>(null);
+/** The diffs' scroll pane: what "near the screen" is measured against. */
+const scroller = ref<HTMLElement | null>(null);
 /** Picking a file in the tree scrolls its diff into view. */
 async function reveal(path: string) {
   await nextTick();
@@ -86,14 +95,26 @@ async function reveal(path: string) {
         </aside>
       </template>
       <template #diffs>
-        <div class="h-full min-h-0 w-full overflow-y-auto">
+        <div ref="scroller" class="h-full min-h-0 w-full overflow-y-auto" data-testid="changes-diffs-scroll">
           <div ref="diffs" class="flex flex-col gap-3 p-3">
             <section v-for="file in diff.files" :key="file.path" :data-path="file.path" class="flex scroll-mt-3 flex-col gap-1.5" data-testid="changes-file">
               <template v-if="file.binary">
                 <div class="text-default truncate font-mono text-xs">{{ file.path }}</div>
                 <p class="text-muted text-xs">Binary file changed.</p>
               </template>
-              <DiffView v-else :diff="file.meta" />
+              <!-- Only diffs near the screen render: a big task has thousands of lines. -->
+              <LazyMount v-else :root="scroller">
+                <DiffView :diff="file.meta" />
+                <template #placeholder>
+                  <div
+                    class="text-default truncate font-mono text-xs"
+                    :style="{ minHeight: `${estimatedHeight(file)}px` }"
+                    data-testid="changes-file-placeholder"
+                  >
+                    {{ file.path }}
+                  </div>
+                </template>
+              </LazyMount>
             </section>
           </div>
         </div>

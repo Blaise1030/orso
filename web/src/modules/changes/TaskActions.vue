@@ -247,7 +247,8 @@ function openChanges() {
       </UButton>
     </UTooltip>
     <!-- Status is a button: its menu holds the links out, the review step and Publish. -->
-    <UDropdownMenu :items="statusItems" :content="{ align: 'end' }" :ui="{ content: 'min-w-60' }">
+    <!-- Non-modal: a modal menu locks <body>, which restyles the whole workspace behind it. -->
+    <UDropdownMenu :items="statusItems" :modal="false" :content="{ align: 'end' }" :ui="{ content: 'min-w-60' }">
       <UButton
         color="neutral"
         variant="outline"

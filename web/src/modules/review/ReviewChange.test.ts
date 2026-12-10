@@ -574,6 +574,9 @@ describe("ReviewChange", () => {
       await input.setValue("Ship it");
       expect(submit().attributes("disabled")).toBeUndefined();
       const feed = w.get("[data-testid='review-feed']").element as HTMLElement;
+      // Overlays, not a scroll-driven mask: a mask repaints the whole thread on every scroll frame.
+      expect(feed.classList).not.toContain("scroll-fade-y");
+      expect(w.find("[data-testid='scroll-fade-bottom']").exists()).toBe(true);
       Object.defineProperty(feed, "scrollHeight", { configurable: true, value: 900 });
       await w.get("[data-testid='review-comment-form'] form").trigger("submit");
       await flushPromises();

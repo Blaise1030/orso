@@ -68,6 +68,16 @@ describe("TaskActions", () => {
     expect(routerPush).toHaveBeenCalledWith({ name: "project-changes", params: { id: "site" } });
   });
 
+  it("opens its status menu without locking the page underneath", async () => {
+    const { wrapper } = await mountActions(task, pr("draft"));
+    await wrapper.get('[data-testid="task-status"]').trigger("keydown", { key: "Enter" });
+    await flushPromises();
+    expect(new DOMWrapper(document.body).find('[data-testid="ready-for-review"]').exists()).toBe(true);
+    // A modal menu sets these on <body>, restyling the whole workspace behind it.
+    expect(document.body.style.pointerEvents).not.toBe("none");
+    expect(document.body.style.overflow).not.toBe("hidden");
+  });
+
   it("has no Changes button on the live site", async () => {
     const { wrapper } = await mountActions(null);
     expect(wrapper.find('[data-testid="task-changes"]').exists()).toBe(false);

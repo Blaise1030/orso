@@ -29,6 +29,9 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 async function mountTranscript(messages: UIMessage[], streaming = false) {
+  // UChatMessages scrolls to the end once more 100ms after mounting; settle that first so a
+  // test's own scrolling is never undone by a timer racing it.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   const w = mount(ChatTranscript, {
     props: { messages, streaming, canLoadEarlier: true },
     slots: {
@@ -46,6 +49,9 @@ async function mountTranscript(messages: UIMessage[], streaming = false) {
   el.scrollTo = ((opts: ScrollToOptions) => {
     el.scrollTop = opts.top ?? el.scrollTop;
   }) as typeof el.scrollTo;
+  await flushPromises();
+  vi.runOnlyPendingTimers();
+  vi.useRealTimers();
   await flushPromises();
   return { w, el };
 }

@@ -20,6 +20,7 @@ import { buildFeed, clockTime, exactTime } from "./feed";
 import { useGithubStore } from "@/modules/github";
 import { copyImageToClipboard, IMAGE_TYPES, pickImages, readImage } from "./attachments";
 import type { AttachedImage } from "./queries";
+import ScrollFadeArea from "@/components/ScrollFadeArea.vue";
 import { labelStyle } from "./labels";
 import type { useConversation } from "./queries";
 
@@ -101,7 +102,8 @@ const descriptionOpen = ref(false);
  * entries on its own, so (like `ChatTranscript`) a new entry keeps the view at the bottom when
  * it already was, and sending always lands there.
  */
-const viewport = ref<HTMLElement | null>(null);
+const area = ref<InstanceType<typeof ScrollFadeArea> | null>(null);
+const viewport = computed(() => area.value?.viewport ?? null);
 /** Same distance `UChatMessages` treats as "at the bottom". */
 const BOTTOM_THRESHOLD = 100;
 /** `UChatMessages` keys its scroll state on these; each row is one entry. */
@@ -237,9 +239,10 @@ const copied = ref<string | null>(null);
         </template>
       </article>
 
-      <div
-        ref="viewport"
-        class="scroll-fade-y relative min-h-0 flex-1 overflow-y-auto px-2 py-3"
+      <ScrollFadeArea
+        ref="area"
+        fade-class="from-default"
+        class="relative min-h-0 flex-1 overflow-y-auto px-2 py-3"
         data-testid="review-feed"
       >
         <p v-if="talk.loading.value && !conversation" class="text-muted flex items-center gap-2 px-2 text-sm">
@@ -534,7 +537,7 @@ const copied = ref<string | null>(null);
             </template>
           </template>
         </UChatMessages>
-      </div>
+      </ScrollFadeArea>
 
       <div
         v-if="change.open"

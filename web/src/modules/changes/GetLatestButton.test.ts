@@ -34,6 +34,16 @@ describe("GetLatestButton", () => {
     expect(w.find("[data-testid='get-latest']").attributes("aria-label")).toBe("Sync with live site");
   });
 
+  it("is not offered while a picked-up task that isn't content/* is active (F3.8)", async () => {
+    const { w } = mountButton();
+    useChangesStore().active = { branch: "feature/x", title: "Feature X" };
+    await flushPromises();
+    expect(w.find("[data-testid='get-latest']").exists()).toBe(false);
+    useChangesStore().active = { branch: "content/lw", title: "LW" };
+    await flushPromises();
+    expect(w.find("[data-testid='get-latest']").exists()).toBe(true);
+  });
+
   it("asks the daemon to sync instead of the agent", async () => {
     const { w, updateChanges } = mountButton();
     await w.find("[data-testid='get-latest']").trigger("click");

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { defineComponent, h } from "vue";
@@ -20,6 +20,7 @@ vi.mock("@/modules/checkpoints/DiffView.vue", () => ({
 }));
 
 import ChangesPage from "./ChangesPage.vue";
+import { useChangesStore } from "./store";
 
 const DIFF = [
   "diff --git a/site/index.astro b/site/index.astro",
@@ -39,6 +40,43 @@ const DIFF = [
   "",
 ].join("\n");
 
+/**
+ * A controllable IntersectionObserver: `near` decides which observed elements start near the
+ * viewport, and `reveal` brings one into range later, as scrolling would.
+ */
+function stubObserver(near: (el: Element) => boolean = () => true) {
+  const observers: { cb: IntersectionObserverCallback; els: Element[]; self: IntersectionObserver; options?: IntersectionObserverInit }[] = [];
+  class IO {
+    cb: IntersectionObserverCallback;
+    els: Element[] = [];
+    constructor(cb: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+      this.cb = cb;
+      observers.push({ cb, els: this.els, self: this as unknown as IntersectionObserver, options });
+    }
+    observe(el: Element) {
+      this.els.push(el);
+      this.cb([{ target: el, isIntersecting: near(el) } as IntersectionObserverEntry], this as unknown as IntersectionObserver);
+    }
+    unobserve(el: Element) {
+      this.els.splice(this.els.indexOf(el), 1);
+    }
+    disconnect() {
+      this.els.length = 0;
+    }
+  }
+  vi.stubGlobal("IntersectionObserver", IO);
+  return {
+    observers,
+    reveal(el: Element) {
+      for (const o of observers) {
+        const target = o.els.find((x) => x.contains(el));
+        if (target) o.cb([{ target, isIntersecting: true } as IntersectionObserverEntry], o.self);
+      }
+    },
+  };
+}
+afterEach(() => vi.unstubAllGlobals());
+
 async function mountPage(diff: string) {
   const branchDiff = vi.fn(async () => ({ base: "origin/main", branch: "content/x", diff }));
   hDaemon.daemon = createFakeDaemon({ branchDiff, listChanges: vi.fn(async () => []) });
@@ -50,6 +88,7 @@ async function mountPage(diff: string) {
 
 describe("ChangesPage", () => {
   it("lists what the task changes against the live site, with counts and diffs", async () => {
+    stubObserver();
     const { w, branchDiff } = await mountPage(DIFF);
     expect(branchDiff).toHaveBeenCalledWith("p");
     expect(w.get("[data-testid='changes-summary']").text()).toBe("2 files changed from the live site");
@@ -59,6 +98,55 @@ describe("ChangesPage", () => {
       ["site/index.astro", "modified"],
       ["site/new.md", "added"],
     ]);
+    expect(w.findAll("[data-testid='diff']")).toHaveLength(2);
+  });
+
+  it("renders a file's diff only once its section comes near the screen", async () => {
+    const io = stubObserver((el) => el.closest("[data-path]")?.getAttribute("data-path") === "site/index.astro");
+    const { w } = await mountPage(DIFF);
+    const sections = w.findAll("[data-testid='changes-file']");
+    expect(sections.map((s) => s.findAll("[data-testid='diff']").length)).toEqual([1, 0]);
+    // The file still names itself and keeps a height, so scrolling and the tree's jumps land close.
+    const waiting = sections[1]!.get("[data-testid='changes-file-placeholder']");
+    expect(waiting.text()).toContain("site/new.md");
+    // Header 40px + one hunk separator 32px + one diff line at 20px.
+    expect((waiting.element as HTMLElement).style.minHeight).toBe("92px");
+
+    io.reveal(waiting.element);
+    await flushPromises();
+    expect(sections.map((s) => s.findAll("[data-testid='diff']").length)).toEqual([1, 1]);
+    expect(w.find("[data-testid='changes-file-placeholder']").exists()).toBe(false);
+  });
+
+  it("counts a diff as near the screen within 800px of the diffs pane, not of the window", async () => {
+    const io = stubObserver(() => false);
+    const { w } = await mountPage(DIFF);
+    const pane = w.get("[data-testid='changes-diffs-scroll']").element;
+    expect(io.observers.length).toBeGreaterThan(0);
+    // The diffs scroll inside their own pane, which clips them before the window sees them.
+    for (const o of io.observers) expect(o.options).toMatchObject({ root: pane, rootMargin: "800px 0px" });
+  });
+
+  it("sizes each placeholder from its file's diff, so bigger diffs hold more room", async () => {
+    stubObserver(() => false);
+    const { w } = await mountPage(DIFF);
+    const heights = w.findAll("[data-testid='changes-file-placeholder']").map((p) => (p.element as HTMLElement).style.minHeight);
+    // index.astro: one hunk of four lines (40 + 32 + 4 × 20); new.md: one hunk of one line.
+    expect(heights).toEqual(["152px", "92px"]);
+  });
+
+  it("fetches the diff again when the task's branch changes", async () => {
+    stubObserver();
+    const { branchDiff } = await mountPage(DIFF);
+    expect(branchDiff).toHaveBeenCalledTimes(1);
+    useChangesStore().active = { branch: "content/other", title: "Other" };
+    await flushPromises();
+    expect(branchDiff).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows every diff where the browser cannot tell what is on screen", async () => {
+    vi.stubGlobal("IntersectionObserver", undefined);
+    const { w } = await mountPage(DIFF);
     expect(w.findAll("[data-testid='diff']")).toHaveLength(2);
   });
 

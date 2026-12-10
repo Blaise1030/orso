@@ -22,12 +22,12 @@ The switch at the top of the rail has two sides:
 - **Content.** Blog posts, help articles and your other content collections. Each entry has a form for its fields, a rich-text editor for the body and a **History** of its earlier versions. See [Edit blog posts and other collections](/help/edit-blog-posts-and-collections/).
 - **Design.** Colours, fonts and other design settings that apply to the whole site. See [Change colours and fonts](/help/change-colours-and-fonts/).
 - **Code.** The project's files, for when you want to look under the hood.
-- **Plugins.** Add-ons that teach your assistant new skills, such as adding a contact form. See [Plugins](/help/plugins/).
+- **Plugins.** Add-ons that teach your assistant new skills, such as adding a contact form. Plugins are experimental, so this tab is hidden until you turn it on in **App settings** → **Experimental**. See [Plugins](/help/plugins/).
 - **Settings.** Settings for the project. Orso's own settings, such as **About**, are in the app menu.
 
 ## Tasks
 
-The header shows the task you are working on. A task is a Git branch with a readable title, such as "Update pricing page". Choose it to switch to another task or go back to the live site.
+The header shows the task you are working on. A task is a Git branch with a readable title, such as "Update pricing page". Choose it to switch to another task, pick up a teammate's open task, or go back to the live site.
 
 The live site can't be edited directly. To start something new, choose **New task**, give it a title and, if you like, a description. If you try to save while you're on the live site, orso asks you to create a task first.
 

@@ -17,7 +17,8 @@ const disabled = computed(
 </script>
 
 <template>
-  <UTooltip :text="title" :delay-duration="300">
+  <!-- Not offered on a task picked up from another branch: orso never syncs it. -->
+  <UTooltip v-if="store.syncsWithLive" :text="title" :delay-duration="300">
     <!-- A disabled button gets no pointer events; the span keeps the tooltip working. -->
     <span class="inline-flex">
       <UButton

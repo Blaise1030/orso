@@ -216,7 +216,7 @@ async fn pick_up_refuses_a_dirty_tree_before_fetching() {
 async fn pick_up_refuses_a_non_task_branch() {
     let tmp = tempfile::tempdir().unwrap();
     let (work, _) = work_and_remote(tmp.path());
-    for branch in ["main", "fix/ci", "content/../main"] {
+    for branch in ["main", "content/../main"] {
         let err = changes::pick_up(&work, branch, &[]).await.unwrap_err();
         assert_eq!(err.code, ErrorCode::Badreq, "{branch}: {err:?}");
     }
@@ -463,7 +463,7 @@ async fn list_adds_a_remote_row_for_each_task_pr_with_no_local_branch() {
         // The local change's own PR: it stays the local row, with its state.
         task_pr(2, "Launch", "content/launch", "ada", &launch_tip),
         draft,
-        // Remote rows are content/* heads only in this slice.
+        // A labelled PR on any other branch is a remote row too.
         task_pr(4, "Feature", "feature/x", "bob", "x"),
     ]));
 
@@ -471,7 +471,12 @@ async fn list_adds_a_remote_row_for_each_task_pr_with_no_local_branch() {
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(
         branches(&v),
-        vec!["content/launch", "content/fix-typo", "content/draft-notes"],
+        vec![
+            "content/launch",
+            "content/fix-typo",
+            "content/draft-notes",
+            "feature/x"
+        ],
         "{v}"
     );
     let rows = v["changes"].as_array().unwrap();
@@ -729,4 +734,628 @@ async fn switch_remote_refuses_anything_but_an_open_task_pr_head() {
     assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
     untouched("signed out");
     let _ = &p.remote;
+}
+
+// ---------- any branch (S2): task branches beyond content/* ----------
+
+/// Whether `branch` carries the picked-up marker in `dir`'s git config.
+fn marked(dir: &Path, branch: &str) -> bool {
+    Command::new("git")
+        .args(["config", "--get", &format!("branch.{branch}.orsoTask")])
+        .current_dir(dir)
+        .output()
+        .unwrap()
+        .status
+        .success()
+}
+
+/// [`work_and_remote`], plus a teammate's `feature/x` on the remote only. Returns its tip.
+fn work_with_feature(tmp: &Path) -> (PathBuf, PathBuf, String) {
+    let (work, remote) = work_and_remote(tmp);
+    let tip = push_teammate_branch(tmp, &remote, "feature/x", "feature.md");
+    (work, remote, tip)
+}
+
+/// F3.6, F3.7: `content/*` and picked-up (marked) branches are tasks; `main` and a developer's
+/// own branch never are.
+#[tokio::test]
+async fn is_task_branch_is_content_or_a_marked_branch_never_main() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (work, _) = work_and_remote(tmp.path());
+    git_cli(&work, &["branch", "fix/foo"]);
+    git_cli(&work, &["branch", "feature/y"]);
+    git_cli(&work, &["config", "branch.feature/y.orsoTask", "true"]);
+    git_cli(&work, &["config", "branch.main.orsoTask", "true"]);
+
+    assert!(changes::is_task_branch(&work, "content/fix-typo").await);
+    assert!(changes::is_task_branch(&work, "feature/y").await);
+    assert!(!changes::is_task_branch(&work, "fix/foo").await);
+    assert!(!changes::is_task_branch(&work, "main").await);
+    assert!(!changes::is_task_branch(&work, "").await);
+}
+
+/// F3.1, F3.7: a non-`content/*` head is fetched, tracked, checked out and marked as a task;
+/// `main` is refused.
+#[tokio::test]
+async fn pick_up_of_a_non_content_branch_marks_it_as_the_active_task() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (work, _, _) = work_with_feature(tmp.path());
+
+    let change = changes::pick_up(&work, "feature/x", &[]).await.unwrap();
+    assert_eq!(change.branch, "feature/x");
+    assert_eq!(current_branch(&work), "feature/x");
+    assert_eq!(
+        git_cli(
+            &work,
+            &["rev-parse", "--abbrev-ref", "feature/x@{upstream}"]
+        ),
+        "origin/feature/x"
+    );
+    assert!(marked(&work, "feature/x"));
+    assert_eq!(
+        changes::active(&work).await.unwrap().unwrap().branch,
+        "feature/x"
+    );
+
+    let err = changes::pick_up(&work, "main", &[]).await.unwrap_err();
+    assert_eq!(err.code, ErrorCode::Badreq, "{err:?}");
+    assert!(!marked(&work, "main"));
+}
+
+/// F3.2: `active` reads the marker only, so no GitHub is needed.
+#[tokio::test]
+async fn active_on_a_marked_branch_is_the_task_without_github() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (work, _) = work_and_remote(tmp.path());
+    git_cli(&work, &["checkout", "-q", "-b", "feature/y"]);
+    assert!(changes::active(&work).await.unwrap().is_none());
+    git_cli(&work, &["config", "branch.feature/y.orsoTask", "true"]);
+    git_cli(
+        &work,
+        &["config", "branch.feature/y.description", "Feature Y"],
+    );
+    let active = changes::active(&work).await.unwrap().unwrap();
+    assert_eq!(
+        (active.branch.as_str(), active.title.as_str()),
+        ("feature/y", "Feature Y")
+    );
+}
+
+/// F3.3, F3.5, F3.6: the list shows marked branches with work of their own, never an unmarked
+/// one, and unmarks a marked branch whose tip is in `main`.
+#[tokio::test]
+async fn list_shows_marked_branches_and_unmarks_one_whose_tip_is_in_main() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (work, _) = work_and_remote(tmp.path());
+    // A developer's own branch, with work, never picked up.
+    git_cli(&work, &["checkout", "-q", "-b", "fix/foo"]);
+    commit_file(&work, "foo.md", "foo\n");
+    // A picked-up branch with work.
+    git_cli(&work, &["checkout", "-q", "-b", "feature/y", "main"]);
+    commit_file(&work, "y.md", "y\n");
+    git_cli(&work, &["config", "branch.feature/y.orsoTask", "true"]);
+    // A picked-up branch whose work is in main already: its own commit, merged since.
+    git_cli(&work, &["checkout", "-q", "-b", "feature/done", "main"]);
+    commit_file(&work, "done.md", "done\n");
+    git_cli(&work, &["config", "branch.feature/done.orsoTask", "true"]);
+    git_cli(&work, &["checkout", "-q", "main"]);
+    git_cli(
+        &work,
+        &[
+            "merge",
+            "-q",
+            "--no-ff",
+            "-m",
+            "Merge feature/done",
+            "feature/done",
+        ],
+    );
+
+    let listed = changes::list(&work).await.unwrap();
+    assert_eq!(
+        listed.iter().map(|c| c.branch.as_str()).collect::<Vec<_>>(),
+        vec!["feature/y"]
+    );
+    assert!(marked(&work, "feature/y"));
+    assert!(
+        !marked(&work, "feature/done"),
+        "tip in main: no longer a task"
+    );
+    assert!(!changes::is_task_branch(&work, "feature/done").await);
+}
+
+/// F3.4: a marked branch is pushed; an unmarked non-`content/*` one is refused.
+#[tokio::test]
+async fn push_sends_a_marked_branch_and_refuses_an_unmarked_one() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (work, remote, _) = work_with_feature(tmp.path());
+    changes::pick_up(&work, "feature/x", &[]).await.unwrap();
+    commit_file(&work, "more.md", "more\n");
+    changes::push(&work, "feature/x", &[]).await.unwrap();
+    assert_eq!(
+        git_cli(&remote, &["rev-parse", "refs/heads/feature/x"]),
+        git_cli(&work, &["rev-parse", "feature/x"])
+    );
+
+    git_cli(&work, &["checkout", "-q", "-b", "fix/foo", "main"]);
+    let err = changes::push(&work, "fix/foo", &[]).await.unwrap_err();
+    assert_eq!(err.code, ErrorCode::Badreq, "{err:?}");
+    assert!(!ref_exists(&remote, "refs/heads/fix/foo"));
+}
+
+/// F3.8: Update from main leaves a picked-up `feature/x` alone (no merge, no conflict to
+/// resolve), and Delete and Clean up refuse it.
+#[tokio::test]
+async fn get_latest_and_delete_leave_a_marked_branch_alone() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (work, remote, tip) = work_with_feature(tmp.path());
+    changes::pick_up(&work, "feature/x", &[]).await.unwrap();
+    // main moves on, colliding with feature/x's file.
+    let mate = tmp.path().join("mate-main");
+    git_cli(
+        tmp.path(),
+        &[
+            "clone",
+            "-q",
+            remote.to_str().unwrap(),
+            mate.to_str().unwrap(),
+        ],
+    );
+    commit_file(&mate, "feature.md", "main's version\n");
+    git_cli(&mate, &["push", "-q", "origin", "HEAD:main"]);
+
+    let update = changes::get_latest(&work, &[]).await.unwrap();
+    assert!(update.conflicts.is_empty(), "{:?}", update.conflicts);
+    assert!(update.updated.iter().all(|c| c.branch != "feature/x"));
+    assert_eq!(git_cli(&work, &["rev-parse", "feature/x"]), tip);
+
+    let err = changes::check_discard(&work, "feature/x")
+        .await
+        .unwrap_err();
+    assert_eq!(err.code, ErrorCode::Badreq, "{err:?}");
+    assert!(changes::check_cleanup(&work, "feature/x").await.is_err());
+}
+
+/// Write `prLabels` into the project's `orso.yml`.
+fn set_pr_labels(dir: &Path, labels: &[&str]) {
+    let list = labels.join(", ");
+    std::fs::write(dir.join("orso.yml"), format!("prLabels: [{list}]\n")).unwrap();
+}
+
+/// A PR like [`task_pr`] with these `labels`.
+fn labelled_pr(number: u64, branch: &str, labels: &[&str]) -> Value {
+    let mut pr = task_pr(number, &format!("PR {number}"), branch, "bob", "s");
+    pr["labels"] = json!(labels
+        .iter()
+        .map(|l| json!({ "name": l }))
+        .collect::<Vec<_>>());
+    pr
+}
+
+/// F1.2: remote rows come from the project's labels, any letter case, on any branch.
+#[tokio::test]
+async fn list_offers_prs_with_the_projects_labels_on_any_branch() {
+    let p = github_project().await;
+    set_pr_labels(&p.dir, &["content", "review"]);
+    p.gh.set(Pulls::List(vec![
+        labelled_pr(1, "feature/a", &["Content"]),
+        labelled_pr(2, "feature/b", &["REVIEW"]),
+        labelled_pr(3, "feature/c", &["orso"]),
+        labelled_pr(4, "main", &["content"]),
+    ]));
+    let (s, v) = get_json(&p.app, &format!("/api/changes?project={}", p.id)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        branches(&v),
+        vec!["content/launch", "feature/a", "feature/b"],
+        "{v}"
+    );
+}
+
+/// F1.3: with labelling off, only `content/*` heads are task PRs.
+#[tokio::test]
+async fn list_with_no_labels_offers_content_heads_only() {
+    let p = github_project().await;
+    set_pr_labels(&p.dir, &[]);
+    p.gh.set(Pulls::List(vec![
+        labelled_pr(1, "feature/a", &["orso"]),
+        labelled_pr(2, "content/fix-typo", &[]),
+    ]));
+    let (s, v) = get_json(&p.app, &format!("/api/changes?project={}", p.id)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        branches(&v),
+        vec!["content/launch", "content/fix-typo"],
+        "{v}"
+    );
+}
+
+const FEATURE: &str = "/api/changes/feature%2Fx/switch";
+
+/// F3.1, F3.2, F3.3: picked up through the route, `feature/x` is the active task under its PR's
+/// title, stays so without GitHub, and is a local row afterwards.
+#[tokio::test]
+async fn switch_remote_picks_up_a_labelled_pr_on_any_branch() {
+    let p = github_project().await;
+    push_teammate_branch(p._tmp.path(), &p.remote, "feature/x", "feature.md");
+    p.gh.set(Pulls::List(vec![task_pr(
+        7,
+        "Feature X",
+        "feature/x",
+        "bob",
+        "x",
+    )]));
+
+    let (s, v) = post(&p.app, FEATURE, json!({ "project": p.id, "remote": true })).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v, json!({ "branch": "feature/x", "title": "Feature X" }));
+    assert_eq!(current_branch(&p.dir), "feature/x");
+
+    let active = format!("/api/changes/active?project={}", p.id);
+    let (s, v) = get_json(&p.app, &active).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["title"], "Feature X", "{v}");
+    p.gh.set(Pulls::Fail);
+    let (s, v) = get_json(&p.app, &active).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["branch"], "feature/x", "{v}");
+
+    p.gh.set(Pulls::List(vec![task_pr(
+        7,
+        "Feature X",
+        "feature/x",
+        "bob",
+        "x",
+    )]));
+    let (_, v) = get_json(&p.app, &format!("/api/changes?project={}", p.id)).await;
+    let row = v["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["branch"] == "feature/x")
+        .cloned()
+        .unwrap_or_else(|| panic!("feature/x not listed: {v}"));
+    assert!(row.get("remote").is_none(), "{v}");
+}
+
+/// F3.6, F3.7: a developer's own branch is neither listed nor switchable, and a PR with head
+/// `main` is neither listed nor picked up.
+#[tokio::test]
+async fn switch_refuses_an_unmarked_branch_and_main() {
+    let p = github_project().await;
+    git_cli(&p.dir, &["checkout", "-q", "-b", "fix/foo"]);
+    commit_file(&p.dir, "foo.md", "foo\n");
+    git_cli(&p.dir, &["checkout", "-q", "content/launch"]);
+    p.gh.set(Pulls::List(vec![task_pr(5, "Main", "main", "bob", "m")]));
+
+    let (s, v) = get_json(&p.app, &format!("/api/changes?project={}", p.id)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(branches(&v), vec!["content/launch"], "{v}");
+
+    let (s, v) = post(
+        &p.app,
+        "/api/changes/fix%2Ffoo/switch",
+        json!({ "project": p.id }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    let (s, v) = post(
+        &p.app,
+        "/api/changes/main/switch",
+        json!({ "project": p.id, "remote": true }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert_eq!(current_branch(&p.dir), "content/launch");
+    assert!(!marked(&p.dir, "fix/foo"));
+    assert!(!marked(&p.dir, "main"));
+}
+
+/// F3.5: once GitHub answers without an open task PR for `feature/x` (closed, merged or
+/// unlabelled), the list drops it and unmarks it; a failing GitHub changes nothing.
+#[tokio::test]
+async fn list_unmarks_a_picked_up_branch_whose_pr_is_no_longer_a_task() {
+    let p = github_project().await;
+    push_teammate_branch(p._tmp.path(), &p.remote, "feature/x", "feature.md");
+    p.gh.set(Pulls::List(vec![task_pr(
+        7,
+        "Feature X",
+        "feature/x",
+        "bob",
+        "x",
+    )]));
+    let (s, v) = post(&p.app, FEATURE, json!({ "project": p.id, "remote": true })).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let list = format!("/api/changes?project={}", p.id);
+
+    p.gh.set(Pulls::Fail);
+    let (_, v) = get_json(&p.app, &list).await;
+    assert!(branches(&v).contains(&"feature/x".to_string()), "{v}");
+    assert!(marked(&p.dir, "feature/x"));
+
+    let mut closed = task_pr(7, "Feature X", "feature/x", "bob", "x");
+    closed["state"] = json!("closed");
+    let mut merged = closed.clone();
+    merged["merged_at"] = json!("2026-01-01T00:00:00Z");
+    let unlabelled = labelled_pr(7, "feature/x", &[]);
+    for (why, pr) in [
+        ("closed", closed),
+        ("merged", merged),
+        ("unlabelled", unlabelled),
+    ] {
+        git_cli(&p.dir, &["config", "branch.feature/x.orsoTask", "true"]);
+        p.gh.set(Pulls::List(vec![pr]));
+        let (s, v) = get_json(&p.app, &list).await;
+        assert_eq!(s, StatusCode::OK, "{why}: {v}");
+        assert_eq!(branches(&v), vec!["content/launch"], "{why}: {v}");
+        assert!(!marked(&p.dir, "feature/x"), "{why}");
+        let (s, _) = get_json(&p.app, &format!("/api/changes/active?project={}", p.id)).await;
+        assert_eq!(s, StatusCode::NOT_FOUND, "{why}: no longer the active task");
+    }
+}
+
+/// F2.6 on any branch: a non-`content/*` head whose PR has none of the project's labels is
+/// not a task PR, so it is refused and nothing is fetched or marked.
+#[tokio::test]
+async fn switch_remote_refuses_a_branch_whose_pr_lacks_the_projects_labels() {
+    let p = github_project().await;
+    push_teammate_branch(p._tmp.path(), &p.remote, "feature/z", "z.md");
+    p.gh.set(Pulls::List(vec![labelled_pr(9, "feature/z", &["wip"])]));
+    let (s, v) = post(
+        &p.app,
+        "/api/changes/feature%2Fz/switch",
+        json!({ "project": p.id, "remote": true }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert_eq!(current_branch(&p.dir), "content/launch");
+    assert!(!ref_exists(&p.dir, "refs/heads/feature/z"));
+    assert!(!ref_exists(&p.dir, "refs/remotes/origin/feature/z"));
+    assert!(!marked(&p.dir, "feature/z"));
+}
+
+/// F3.8: sharing a picked-up `feature/x` that collides with its remote copy never opens a
+/// conflict session, so there is nothing to resolve; the branch is left as it was.
+#[tokio::test]
+async fn share_never_opens_a_conflict_to_resolve_on_a_picked_up_branch() {
+    let p = github_project().await;
+    push_teammate_branch(p._tmp.path(), &p.remote, "feature/x", "feature.md");
+    p.gh.set(Pulls::List(vec![task_pr(
+        7,
+        "Feature X",
+        "feature/x",
+        "bob",
+        "x",
+    )]));
+    let (s, v) = post(&p.app, FEATURE, json!({ "project": p.id, "remote": true })).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    commit_file(&p.dir, "feature.md", "mine\n");
+    let local = git_cli(&p.dir, &["rev-parse", "feature/x"]);
+    // A teammate pushes a colliding edit to the same file.
+    let mate = p._tmp.path().join("mate-feature");
+    git_cli(
+        p._tmp.path(),
+        &[
+            "clone",
+            "-q",
+            "--branch",
+            "feature/x",
+            p.remote.to_str().unwrap(),
+            mate.to_str().unwrap(),
+        ],
+    );
+    commit_file(&mate, "feature.md", "theirs\n");
+    git_cli(&mate, &["push", "-q", "origin", "HEAD:feature/x"]);
+
+    let (s, v) = post(
+        &p.app,
+        "/api/changes/feature%2Fx/share",
+        json!({ "project": p.id }),
+    )
+    .await;
+    assert!(v.get("conflict").is_none(), "{s}: {v}");
+    let (_, v) = get_json(&p.app, &format!("/api/changes/conflicts?project={}", p.id)).await;
+    assert_eq!(v["sessions"], json!([]), "{v}");
+    assert_eq!(git_cli(&p.dir, &["rev-parse", "feature/x"]), local);
+}
+
+/// F1.2, F3.3: an open task PR whose branch is local but not (or no longer) a task is still
+/// offered, as a remote row; picking it marks it and it becomes a local task row.
+#[tokio::test]
+async fn list_offers_a_task_pr_whose_local_branch_is_not_a_task() {
+    let p = github_project().await;
+    git_cli(&p.dir, &["checkout", "-q", "-b", "fix/foo"]);
+    commit_file(&p.dir, "foo.md", "foo\n");
+    git_cli(&p.dir, &["checkout", "-q", "content/launch"]);
+    p.gh.set(Pulls::List(vec![task_pr(
+        8, "Fix foo", "fix/foo", "ada", "f",
+    )]));
+    let list = format!("/api/changes?project={}", p.id);
+
+    let (s, v) = get_json(&p.app, &list).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(branches(&v), vec!["content/launch", "fix/foo"], "{v}");
+    assert_eq!(v["changes"][1]["remote"], true, "{v}");
+
+    let (s, v) = post(
+        &p.app,
+        "/api/changes/fix%2Ffoo/switch",
+        json!({ "project": p.id, "remote": true }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v, json!({ "branch": "fix/foo", "title": "Fix foo" }));
+    assert_eq!(current_branch(&p.dir), "fix/foo");
+    let (_, v) = get_json(&p.app, &list).await;
+    let mut listed = branches(&v);
+    listed.sort();
+    assert_eq!(listed, vec!["content/launch", "fix/foo"], "{v}");
+    assert!(
+        v["changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|c| c.get("remote").is_none()),
+        "{v}"
+    );
+}
+
+/// F3.5 under load: two lists at once both answer and leave every marker cleared, writing git
+/// config under the repo lock (no "could not lock config file").
+#[tokio::test]
+async fn two_lists_at_once_both_clear_the_markers() {
+    let p = github_project().await;
+    push_teammate_branch(p._tmp.path(), &p.remote, "feature/x", "feature.md");
+    p.gh.set(Pulls::List(vec![task_pr(
+        7,
+        "Feature X",
+        "feature/x",
+        "bob",
+        "x",
+    )]));
+    let (s, v) = post(&p.app, FEATURE, json!({ "project": p.id, "remote": true })).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let list = format!("/api/changes?project={}", p.id);
+    let all = ["feature/x", "feature/p", "feature/q", "feature/r"];
+    for n in 0..5 {
+        for b in all {
+            if b != "feature/x" {
+                git_cli(&p.dir, &["branch", "-f", b, "feature/x"]);
+            }
+            git_cli(&p.dir, &["config", &format!("branch.{b}.orsoTask"), "true"]);
+        }
+        p.gh.set(Pulls::List(vec![]));
+        let (a, b) = tokio::join!(get_json(&p.app, &list), get_json(&p.app, &list));
+        assert_eq!(a.0, StatusCode::OK, "round {n}: {}", a.1);
+        assert_eq!(b.0, StatusCode::OK, "round {n}: {}", b.1);
+        for b in all {
+            assert!(!marked(&p.dir, b), "round {n}: {b} still marked");
+        }
+    }
+}
+
+/// F3.4: sharing a picked-up `feature/x` pushes to it and reuses its PR.
+#[tokio::test]
+async fn share_pushes_a_picked_up_branch_to_its_existing_pr() {
+    let p = github_project().await;
+    push_teammate_branch(p._tmp.path(), &p.remote, "feature/x", "feature.md");
+    p.gh.set(Pulls::List(vec![task_pr(
+        7,
+        "Feature X",
+        "feature/x",
+        "bob",
+        "x",
+    )]));
+    let (s, v) = post(&p.app, FEATURE, json!({ "project": p.id, "remote": true })).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+
+    let (s, v) = post(
+        &p.app,
+        "/api/changes/feature%2Fx/share",
+        json!({ "project": p.id }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["prUrl"], "https://github.com/acme/site/pull/7", "{v}");
+    assert_eq!(
+        git_cli(&p.remote, &["rev-parse", "refs/heads/feature/x"]),
+        git_cli(&p.dir, &["rev-parse", "feature/x"])
+    );
+}
+
+/// Hold `dir`'s git config lock, as another git process would, so config writes fail.
+fn lock_git_config(dir: &Path) -> PathBuf {
+    let lock = dir.join(".git/config.lock");
+    std::fs::write(&lock, "").unwrap();
+    lock
+}
+
+/// F1.8: clearing a marker is best effort. With git config locked, the list still returns its
+/// rows; a branch whose tip is in `main` is still left out, and unmarked on a later list.
+#[tokio::test]
+async fn list_returns_its_rows_when_a_marker_cannot_be_cleared() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (work, _) = work_and_remote(tmp.path());
+    git_cli(&work, &["checkout", "-q", "-b", "feature/y"]);
+    commit_file(&work, "y.md", "y\n");
+    git_cli(&work, &["config", "branch.feature/y.orsoTask", "true"]);
+    // Picked up, with no work of its own: its tip is in main.
+    git_cli(&work, &["branch", "feature/done", "main"]);
+    git_cli(&work, &["config", "branch.feature/done.orsoTask", "true"]);
+
+    let lock = lock_git_config(&work);
+    let listed = changes::list(&work).await.unwrap();
+    assert_eq!(
+        listed.iter().map(|c| c.branch.as_str()).collect::<Vec<_>>(),
+        vec!["feature/y"]
+    );
+    assert!(marked(&work, "feature/done"), "the write failed");
+
+    std::fs::remove_file(lock).unwrap();
+    changes::list(&work).await.unwrap();
+    assert!(!marked(&work, "feature/done"));
+}
+
+/// F1.8: when GitHub says a picked-up branch's PR is gone but its marker can't be cleared,
+/// `GET /api/changes` still answers with the other rows.
+#[tokio::test]
+async fn list_route_returns_its_rows_when_a_marker_cannot_be_cleared() {
+    let p = github_project().await;
+    push_teammate_branch(p._tmp.path(), &p.remote, "feature/x", "feature.md");
+    p.gh.set(Pulls::List(vec![task_pr(
+        7,
+        "Feature X",
+        "feature/x",
+        "bob",
+        "x",
+    )]));
+    let (s, v) = post(&p.app, FEATURE, json!({ "project": p.id, "remote": true })).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+
+    let mut closed = task_pr(7, "Feature X", "feature/x", "bob", "x");
+    closed["state"] = json!("closed");
+    p.gh.set(Pulls::List(vec![
+        closed,
+        task_pr(8, "Fix typo", "content/fix-typo", "bob", "t"),
+    ]));
+    let lock = lock_git_config(&p.dir);
+    let (s, v) = get_json(&p.app, &format!("/api/changes?project={}", p.id)).await;
+    std::fs::remove_file(lock).unwrap();
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(
+        branches(&v),
+        vec!["content/launch", "content/fix-typo"],
+        "{v}"
+    );
+}
+
+/// F3.7 on a case-insensitive filesystem: `Main` or `MAIN` would land on local `main`, so no
+/// letter case of `main` is a task, picked up, or offered as a remote row.
+#[tokio::test]
+async fn main_in_any_letter_case_is_never_a_task() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (work, _) = work_and_remote(tmp.path());
+    git_cli(&work, &["config", "branch.Main.orsoTask", "true"]);
+    assert!(!changes::is_task_branch(&work, "Main").await);
+    assert!(!changes::is_task_branch(&work, "MAIN").await);
+    let err = changes::pick_up(&work, "Main", &[]).await.unwrap_err();
+    assert_eq!(err.code, ErrorCode::Badreq, "{err:?}");
+
+    let p = github_project().await;
+    p.gh.set(Pulls::List(vec![
+        task_pr(5, "Main", "Main", "bob", "m"),
+        task_pr(6, "MAIN", "MAIN", "bob", "n"),
+    ]));
+    let (s, v) = get_json(&p.app, &format!("/api/changes?project={}", p.id)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(branches(&v), vec!["content/launch"], "{v}");
+    let (s, v) = post(
+        &p.app,
+        "/api/changes/Main/switch",
+        json!({ "project": p.id, "remote": true }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert_eq!(current_branch(&p.dir), "content/launch");
+    assert!(!marked(&p.dir, "Main"));
 }

@@ -275,6 +275,41 @@ pub async fn save_keybindings(body: Bytes) -> Result<Json<KeybindingsBody>, ApiE
     Ok(Json(KeybindingsBody { overrides }))
 }
 
+/// Most bytes of body `PUT /api/setup/features` accepts.
+const MAX_FEATURES_BYTES: usize = 4 * 1024;
+
+#[derive(Deserialize, Serialize)]
+pub struct FeaturesBody {
+    enabled: Vec<String>,
+}
+
+/// `GET /api/setup/features` → `{ enabled }`: ids of the experimental features turned on in
+/// App settings → Experimental, empty until one is. Kept by the daemon because the desktop UI's
+/// origin (and so its `localStorage`) changes on every launch.
+pub async fn features() -> Json<FeaturesBody> {
+    Json(FeaturesBody {
+        enabled: crate::setup_prefs::features(&crate::setup_prefs::prefs_dir()),
+    })
+}
+
+/// `PUT /api/setup/features` `{ enabled }` → `{ enabled }`, repeats dropped. 400 when it isn't a
+/// list of 1-64 character ids, holds more than 64, or the body is over 4 KB; the saved file is
+/// then left as it was. Which ids mean something is the app's call.
+pub async fn save_features(body: Bytes) -> Result<Json<FeaturesBody>, ApiError> {
+    if body.len() > MAX_FEATURES_BYTES {
+        return Err(ApiError::badreq("the feature list is over 4 KB"));
+    }
+    let FeaturesBody { enabled } = serde_json::from_slice(&body).map_err(|e| {
+        ApiError::badreq(format!(
+            "expected JSON body {{ enabled }}, a list of ids: {e}"
+        ))
+    })?;
+    let enabled = clean_order(enabled)?;
+    crate::setup_prefs::save_features(&crate::setup_prefs::prefs_dir(), &enabled)
+        .map_err(|e| ApiError::io(format!("could not save the experimental features: {e}")))?;
+    Ok(Json(FeaturesBody { enabled }))
+}
+
 /// `GET /api/setup/tours` → `{ seen }`: ids of the first-run tours already finished or
 /// skipped, kept by the daemon so a tour doesn't come back on every desktop launch.
 pub async fn tours_seen() -> Json<serde_json::Value> {

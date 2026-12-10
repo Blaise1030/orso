@@ -64,6 +64,13 @@ afterEach(() => {
 });
 
 describe("PrMenu", () => {
+  it("opens without locking the page underneath", async () => {
+    const { w } = await mountWith(draft);
+    expect(w.find(ready).exists()).toBe(true);
+    expect(document.body.style.pointerEvents).not.toBe("none");
+    expect(document.body.style.overflow).not.toBe("hidden");
+  });
+
   it("shows the PR number and status", async () => {
     const { w } = await mountWith(draft);
     expect(w.find("[data-testid='pr-menu']").text()).toContain("Review");

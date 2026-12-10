@@ -1,5 +1,35 @@
 # Changelog
 
+## v0.1.23
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.22...v0.1.23)
+
+### Features
+
+- **settings:** Put plugins behind an experimental feature flag ([#270](https://github.com/Blaise1030/CMS/pull/270))
+
+### Fixes
+
+- **deps:** Bump serde_json, url, rustls-webpki and webpki-root-certs for RustSec advisories ([#273](https://github.com/Blaise1030/CMS/pull/273))
+
+## v0.1.22
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.21...v0.1.22)
+
+### Features
+
+- **changes:** Treat a picked-up PR branch as a task on any branch ([c2a666cf](https://github.com/Blaise1030/CMS/commit/c2a666cf))
+- **changes:** No delete or sync for a task picked up from another branch ([f5c438ea](https://github.com/Blaise1030/CMS/commit/f5c438ea))
+
+### Performance
+
+- **ui:** Keep the workspace responsive when opening menus and switching modules ([#265](https://github.com/Blaise1030/CMS/pull/265))
+
+### Fixes
+
+- **changes:** Offer a task PR whose local branch isn't a task yet ([eb970618](https://github.com/Blaise1030/CMS/commit/eb970618))
+- **changes:** Best-effort task markers in the list, and no Main as a task ([e5bba1e5](https://github.com/Blaise1030/CMS/commit/e5bba1e5))
+
 ## v0.1.21
 
 [compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.20...v0.1.21)

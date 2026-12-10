@@ -1821,7 +1821,10 @@ describe("ChatPanel", () => {
     const w = await mountPanel();
     await send(w, "hi");
     await vi.waitFor(() => expect(w.find("[data-testid='chat-viewport']").exists()).toBe(true));
-    expect(w.find("[data-testid='chat-viewport']").classes()).toContain("scroll-fade-y");
+    // Overlays, not a scroll-driven mask: a mask repaints the whole transcript on every scroll frame.
+    expect(w.find("[data-testid='chat-viewport']").classes()).not.toContain("scroll-fade-y");
+    expect(w.find("[data-testid='scroll-fade-top']").exists()).toBe(true);
+    expect(w.find("[data-testid='scroll-fade-bottom']").exists()).toBe(true);
     expect(w.find("[data-testid='chat-header']").classes()).not.toContain("border-b");
   });
 

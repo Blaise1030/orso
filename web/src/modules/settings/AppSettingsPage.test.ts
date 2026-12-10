@@ -12,6 +12,7 @@ vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 import { SelectRoot } from "reka-ui";
 import { useTypingSound } from "@/lib/typingSound";
 import { clearBinding, resetOverrides, setBinding } from "@/lib/keybindings";
+import { FEATURES_KEY, isFeatureOn, setFeature } from "@/lib/features";
 import AppSettingsPage from "./AppSettingsPage.vue";
 import { closeOnboarding, onboardingOpen } from "@/app/setup";
 import { queryPlugin } from "@/test/queryClient";
@@ -124,6 +125,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  setFeature("plugins", false);
   vi.unstubAllGlobals();
 });
 
@@ -138,7 +140,7 @@ describe("AppSettingsPage", () => {
     expect(w.get("[data-testid='app-settings-search-hint']").text()).toContain("⌘F");
     expect(w.get("[data-testid='app-settings-nav']").text()).toContain("Setup");
     expect(w.get("[data-testid='app-settings-nav']").text()).toContain("Preferences");
-    expect(w.findAll("[data-testid^='app-settings-tab-']")).toHaveLength(6);
+    expect(w.findAll("[data-testid^='app-settings-tab-']")).toHaveLength(7);
     expect(w.find("[data-testid='app-settings-tab-about']").exists()).toBe(true);
     expect(w.find("[data-testid='app-settings-account']").exists()).toBe(true);
     const inset = w.get("[data-testid='app-settings-inset']");
@@ -263,6 +265,36 @@ describe("AppSettingsPage", () => {
     expect(w.get("[data-testid='app-settings-tab-keybindings']").text()).toContain("Keybindings");
     expect(w.find("[data-testid='keybindings-settings']").exists()).toBe(true);
     expect(w.get("[data-testid='app-settings-section-keybindings']").text()).toContain("New task");
+  });
+
+  it("lists Experimental under Preferences, with Plugins off until switched on", async () => {
+    const { w } = await mountPage("/settings?tab=experimental");
+    expect(w.get("[data-testid='app-settings-tab-experimental']").text()).toContain("Experimental");
+    const section = w.get("[data-testid='app-settings-section-experimental']");
+    expect(section.text()).toContain("Plugins");
+    const toggle = w.get("[data-testid='experimental-plugins']");
+    expect(toggle.attributes("aria-checked")).toBe("false");
+    expect(isFeatureOn("plugins")).toBe(false);
+
+    await toggle.trigger("click");
+    await flushPromises();
+    expect(toggle.attributes("aria-checked")).toBe("true");
+    expect(isFeatureOn("plugins")).toBe(true);
+    expect(JSON.parse(localStorage.getItem(FEATURES_KEY)!)).toEqual(["plugins"]);
+
+    await toggle.trigger("click");
+    await flushPromises();
+    expect(toggle.attributes("aria-checked")).toBe("false");
+    expect(isFeatureOn("plugins")).toBe(false);
+  });
+
+  it("leaves Go to Plugins out of Keybindings until Plugins is turned on", async () => {
+    const { w } = await mountPage("/settings?tab=keybindings");
+    expect(w.find("[data-testid='keybinding-row-go:plugins']").exists()).toBe(false);
+    expect(w.find("[data-testid='keybinding-row-go:settings']").exists()).toBe(true);
+    setFeature("plugins", true);
+    await flushPromises();
+    expect(w.find("[data-testid='keybinding-row-go:plugins']").exists()).toBe(true);
   });
 
   it("shows the search key as it is bound now, and none once it is cleared", async () => {

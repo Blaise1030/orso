@@ -6,13 +6,18 @@ import {
   connectTabOrder,
   DEFAULT_TAB_ORDER,
   firstTab,
+  isTabHidden,
   loadTabOrder,
   saveTabOrder,
   TAB_ORDER_KEY,
   tabOrderChanged,
 } from "./tabOrder";
+import { setFeature } from "./features";
 
-afterEach(() => localStorage.clear());
+afterEach(() => {
+  setFeature("plugins", false);
+  localStorage.clear();
+});
 
 describe("tab order", () => {
   it("defaults to the built-in order", () => {
@@ -29,6 +34,30 @@ describe("tab order", () => {
   it("falls back to the default on a corrupt value", () => {
     localStorage.setItem(TAB_ORDER_KEY, "{not json");
     expect(loadTabOrder()).toEqual(DEFAULT_TAB_ORDER);
+  });
+});
+
+describe("tabs behind a feature", () => {
+  it("hides Plugins until its experimental feature is turned on", () => {
+    expect(isTabHidden("plugins")).toBe(true);
+    setFeature("plugins", true);
+    expect(isTabHidden("plugins")).toBe(false);
+  });
+
+  it("keeps Review and History hidden, and the other tabs shown, either way", () => {
+    for (const on of [false, true]) {
+      setFeature("plugins", on);
+      expect(isTabHidden("review")).toBe(true);
+      expect(isTabHidden("history")).toBe(true);
+      expect(isTabHidden("content")).toBe(false);
+    }
+  });
+
+  it("never opens a project on Plugins while it is hidden", () => {
+    saveTabOrder(["plugins", "content", "preview", "design", "code", "history", "settings"]);
+    expect(firstTab()).toBe("content");
+    setFeature("plugins", true);
+    expect(firstTab()).toBe("plugins");
   });
 });
 

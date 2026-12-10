@@ -6,6 +6,7 @@ import { useActionHandler } from "@/lib/keybindingDispatch";
 import { ACTIONS, bindingFor, clearBinding, resetOverrides, setBinding, type ActionId } from "@/lib/keybindings";
 import { KEYBINDINGS_KEY, loadKeybindingOverrides } from "@/lib/keybindingOverrides";
 import KeybindingSettings from "./KeybindingSettings.vue";
+import { setFeature } from "@/lib/features";
 
 enableAutoUnmount(afterEach);
 
@@ -44,6 +45,10 @@ beforeEach(() => {
   vi.stubGlobal("navigator", { platform: "MacIntel", userAgent: "" });
 });
 afterEach(() => vi.unstubAllGlobals());
+// These cover every action, so Plugins (an experimental tab, off by default) is turned on;
+// AppSettingsPage.test.ts covers its Go to key staying out of the list while it is off.
+beforeEach(() => setFeature("plugins", true));
+afterEach(() => setFeature("plugins", false));
 
 describe("the Keybindings section", () => {
   it("lists every action with its label and binding, and Reset only where it differs (F4.1)", async () => {

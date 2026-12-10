@@ -162,7 +162,7 @@ const TOUR: CoachStep[] = [
             <ChangesBranchPicker
               :project-id="project.id"
               badge
-              :button-class="changes.active ? 'h-7 min-w-0 max-w-56 rounded-e-none' : 'h-7 min-w-0 max-w-56'"
+              :button-class="changes.active && changes.syncsWithLive ? 'h-7 min-w-0 max-w-56 rounded-e-none' : 'h-7 min-w-0 max-w-56'"
             />
             <GetLatestButton
               v-if="changes.active"
