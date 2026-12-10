@@ -4,8 +4,9 @@ import UBadge from "@nuxt/ui/components/Badge.vue";
 import UTabs from "@nuxt/ui/components/Tabs.vue";
 
 /**
- * Setup steps as pill tabs, centred: choosing a step shows its one-line description under the tabs
- * and cross-fades the laptop screen below to that step's picture. Pictures come in as named slots,
+ * Setup steps as pill tabs: choosing a step shows its one-line description under the tabs and
+ * cross-fades the laptop screen below to that step's picture. Below `lg` the tabs stack so labels
+ * aren't truncated; from `lg` they sit in one centred pill row. Pictures come in as named slots,
  * one per step key (`screen-<key>`), so the page can pass a real capture or a small panel. The laptop
  * is a `bg-night` bezel with a notch; its wrapper shows only the top, so the panel's edge cuts it off.
  */
@@ -29,11 +30,16 @@ const items = computed(() =>
       variant="pill"
       color="neutral"
       :aria-label="props.label"
-      class="mx-auto w-fit max-w-full"
+      class="mx-auto w-full max-w-md lg:w-fit lg:max-w-full"
       :ui="{
-        list: 'flex-wrap justify-center gap-1 rounded-full bg-mist p-1',
-        indicator: 'rounded-full bg-surface shadow-soft',
-        trigger: 'rounded-full py-1.5 ps-1.5 pe-4 text-small text-muted hover:text-ink data-[state=active]:text-ink',
+        // Stack on small screens so labels stay readable; single pill row from lg.
+        // Hide the sliding indicator below lg (it tracks the horizontal axis) and paint
+        // the active trigger instead.
+        list: 'w-full flex-col gap-1 rounded-xl bg-mist p-1 lg:w-fit lg:flex-row lg:flex-wrap lg:justify-center lg:rounded-full',
+        indicator: 'rounded-full bg-surface shadow-soft max-lg:hidden',
+        trigger:
+          'min-w-min grow-0 justify-start rounded-full py-1.5 ps-1.5 pe-4 text-small text-muted hover:text-ink data-[state=active]:bg-surface data-[state=active]:text-ink data-[state=active]:shadow-soft lg:justify-center lg:data-[state=active]:bg-transparent lg:data-[state=active]:shadow-none',
+        label: 'overflow-visible whitespace-normal',
       }"
     >
       <!-- Each step's number as a round badge before its label; the active step's badge is solid. -->
