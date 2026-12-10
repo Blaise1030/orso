@@ -23,7 +23,7 @@ const props = withDefaults(
 
 <template>
   <div
-    class="relative isolate transform-gpu overflow-hidden rounded-md border border-line bg-surface"
+    class="relative isolate transform-gpu overflow-hidden rounded-none border border-line bg-surface lg:rounded-md"
     :style="{ aspectRatio: `${props.shot.width} / ${props.shot.height}` }"
   >
     <picture class="block size-full overflow-hidden rounded-[inherit]">
