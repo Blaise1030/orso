@@ -7,6 +7,16 @@ order: 4
 
 Plugins teach your assistant new skills, such as adding a contact form or connecting analytics. You find them in the **Plugins** tab.
 
+## Turn on plugins
+
+Plugins are experimental, so they are off by default and the **Plugins** tab is hidden. To turn them on:
+
+1. Open **App settings** (⌘, on a Mac, Ctrl+, on Windows and Linux). This is the app's own settings, not the project's **Settings** tab.
+2. Choose **Experimental**.
+3. Turn on **Plugins**.
+
+The **Plugins** tab appears in the rail straight away. Turn the switch off to hide it again. The choice is saved on this computer.
+
 ## Connect a plugin
 
 1. Open the **Plugins** tab.
