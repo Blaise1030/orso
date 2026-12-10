@@ -1,7 +1,14 @@
 ---
-// The logo: the Orso cube tile alone. The home link's aria-label carries the site name.
+// The logo: the Orso cube tile, plus the Alpha badge. The home link's aria-label carries the site name.
 // The same mark is public/favicon.svg.
+import UBadge from "@nuxt/ui/components/Badge.vue";
 import BearMark from "./BearMark.astro";
+import { getI18n } from "../i18n";
+
+const { t } = getI18n(Astro.url);
 ---
 
-<BearMark class="h-6 w-auto shrink-0 text-ink" />
+<span class="inline-flex items-center gap-2.5 text-ink">
+  <BearMark class="h-6 w-auto shrink-0" />
+  <UBadge color="neutral" variant="outline" size="sm" class="hidden rounded-full sm:inline-flex" label={t("site.alpha")} />
+</span>
