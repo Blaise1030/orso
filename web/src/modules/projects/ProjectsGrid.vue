@@ -102,7 +102,7 @@ function open(project: Project) {
       <div class="mx-auto flex w-full max-w-2xl flex-col gap-8 px-10 pt-16 pb-16">
         <div class="flex flex-col gap-8">
           <header class="mb-2 flex items-center gap-4" data-testid="home-brand">
-            <BearMark class="text-muted size-7 shrink-0" data-testid="home-logo" />
+            <BearMark class="size-14 shrink-0" data-testid="home-logo" />
             <div class="min-w-0 leading-tight">
               <h1 class="text-highlighted text-lg font-semibold tracking-tight">orso</h1>
               <p class="text-muted text-sm">Build and edit your sites with your assistant</p>

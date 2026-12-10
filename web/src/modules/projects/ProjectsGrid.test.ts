@@ -78,7 +78,7 @@ describe("ProjectsGrid", () => {
     const w = mountGrid({ user: { login: "ada", id: 1, name: "Ada", avatarUrl: "" } });
     await flushPromises();
     const brand = w.get("[data-testid='home-brand']");
-    expect(brand.get("[data-testid='home-logo']").classes()).toContain("size-7");
+    expect(brand.get("[data-testid='home-logo']").classes()).toContain("size-14");
     expect(brand.get("h1").text()).toBe("orso");
     expect(brand.get("p").text()).toBe("Build and edit your sites with your assistant");
     expect(brand.element.nextElementSibling?.querySelector("h2")?.textContent).toBe("Recent");
