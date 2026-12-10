@@ -64,7 +64,7 @@ const watermark = site.name.split(" ").at(-1);
       <div class="grid gap-12 lg:grid-cols-3">
         <div>
           <a class="group/brand inline-flex text-ink" href={path("/")} aria-label={t("site.homeLabel", { name: site.name })}>
-            <BearMark class="h-6 w-auto transition-transform duration-gentle ease-settle group-hover/brand:-translate-y-0.5" />
+            <BearMark class="h-10 w-auto transition-transform duration-gentle ease-settle group-hover/brand:-translate-y-0.5" />
           </a>
           <p class="mt-4 max-w-xs text-body text-muted">{t("site.tagline")}</p>
           <p class="m-0 mt-6 text-small text-muted">{t("footer.copyright", { year: String(year), name: site.name })}</p>
