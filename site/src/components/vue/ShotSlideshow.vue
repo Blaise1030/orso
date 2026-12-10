@@ -91,11 +91,11 @@ onBeforeUnmount(() => {
         :aria-label="`${index + 1} of ${props.slides.length}`"
       >
         <AppShot :shot="slide.shot" :alt="slide.alt" :sizes="props.sizes" />
-        <figcaption class="mt-3 text-small text-muted">{{ slide.caption }}</figcaption>
+        <figcaption class="mt-2 px-6 text-small text-muted lg:px-0">{{ slide.caption }}</figcaption>
       </figure>
     </div>
 
-    <div class="mt-3 flex items-center justify-between gap-3">
+    <div class="mt-2 flex items-center justify-between gap-3 px-6 lg:px-0">
       <div class="flex items-center gap-2">
         <UButton
           v-for="(slide, index) in props.slides"

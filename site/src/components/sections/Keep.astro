@@ -1,30 +1,172 @@
 ---
+import UBadge from "@nuxt/ui/components/Badge.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
+import BearMark from "../BearMark.astro";
 import { getI18n } from "../../i18n";
 
 const { t } = getI18n(Astro.url);
 
-const items = [
-  { key: "repo", icon: "i-hugeicons-folder-01" },
-  { key: "deploy", icon: "i-hugeicons-cloud-upload" },
-  { key: "rules", icon: "i-hugeicons-shield-01" },
-  { key: "agent", icon: "i-hugeicons-credit-card" },
-  { key: "host", icon: "i-hugeicons-laptop" },
-  { key: "undo", icon: "i-hugeicons-undo-02" },
+const items = ["repo", "deploy", "rules", "agent", "host", "undo"] as const;
+const hosts = [
+  { name: "Cloudflare", file: "cloudflare" },
+  { name: "Netlify", file: "netlify" },
+  { name: "Vercel", file: "vercel" },
 ];
+const agents = [
+  { name: "Claude Code", file: "claude-mark" },
+  { name: "Cursor", file: "cursor-mark" },
+  { name: "Codex", file: "codex" },
+];
+const checks = [t("home.keep.art.branchProtection"), t("home.keep.art.requiredReviews"), "CODEOWNERS"];
+const commits = [t("home.keep.art.commits.one"), t("home.keep.art.commits.two"), t("home.keep.art.commits.three")];
+// Shared look for the small white UI pieces inside the cards.
+const piece = "rounded-lg border border-line bg-surface shadow-soft";
+// Hover motion for those pieces: each answers the pointer in the card's own terms (select a file,
+// deploy to a host, step back to a commit). Transitions only, so reduced motion switches them off.
+const ease = "transition duration-gentle ease-settle";
+// Agent tiles: a fanned hand of overlapping squares; the hovered one straightens and comes to the front.
+const fan = ["z-0 -rotate-6 translate-y-1", "z-10 -translate-y-1", "z-0 rotate-6 translate-y-1"];
+const row = `m-0 flex items-center gap-2 rounded-md px-2 py-1.5 ${ease}`;
 ---
 
+<!--
+  Bento after resurf.so: each card shows a small illustration built from real UI parts (Nuxt UI
+  badges and icons, brand marks, file and commit names from the demo) above its title and line.
+  The illustrations are decorative and hidden from assistive tech; the title and line carry the meaning.
+-->
 <section id="keep" aria-labelledby="keep-title">
-  <div class="frame-cell px-6 py-16 md:px-10 md:py-20">
+  <div class="frame-cell px-6 pt-16 pb-10 md:px-10 md:pt-20">
     <h2 id="keep-title" class="w-full text-title tracking-display text-ink md:max-w-3/4">{t("home.keep.title")}</h2>
   </div>
 
-  <ul class="frame-cell m-0 grid list-none grid-cols-1 gap-px bg-line p-0 sm:grid-cols-2 lg:grid-cols-3">
-    {items.map((item) => (
-      <li class="min-w-0 bg-surface px-6 py-10 md:px-10">
-        <UIcon name={item.icon} class="size-6 text-ink" aria-hidden="true" />
-        <h3 class="mt-4 text-body font-medium text-ink">{t(`home.keep.items.${item.key}.title`)}</h3>
-        <p class="mt-2 text-small text-muted">{t(`home.keep.items.${item.key}.body`)}</p>
+  <!-- Bento: four columns from lg, the first and last cards span two, so each row fills. -->
+  <ul class="frame-cell m-0 grid list-none grid-cols-1 gap-4 px-6 py-0 sm:grid-cols-2 md:px-10 lg:grid-cols-4">
+    {items.map((key, index) => (
+      <li
+        class:list={[
+          "flex min-h-80 min-w-0 flex-col gap-8 overflow-hidden rounded-xl bg-sand p-8",
+          (index === 0 || index === items.length - 1) && "lg:col-span-2",
+        ]}
+      >
+        <div class="flex flex-1 items-center justify-center" aria-hidden="true">
+          {key === "repo" && (
+            <div class:list={[piece, "w-full max-w-sm p-4 text-small"]}>
+              <div class="flex items-center justify-between">
+                <span class="flex items-center gap-2 text-muted"><UIcon name="i-hugeicons-git-branch" class="size-4" />main</span>
+                <UBadge color="neutral" variant="soft" size="sm" label="Markdown" />
+              </div>
+              <div class="group/files mt-3 space-y-1.5 font-mono text-label">
+                <p class="m-0 flex items-center gap-2 text-muted"><UIcon name="i-hugeicons-folder-01" class="size-4" />src/content/blog/</p>
+                <p class:list={[row, "file justify-between bg-sand text-ink group-has-[.file:hover]/files:not-hover:bg-transparent group-has-[.file:hover]/files:not-hover:text-muted"]}>
+                  <span class="flex items-center gap-2 ps-4"><UIcon name="i-hugeicons-file-01" class="size-4" />launch-week.md</span>
+                  <UBadge color="neutral" variant="outline" size="sm" class="font-sans" label={t("home.keep.art.modified")} />
+                </p>
+                <p class:list={[row, "file text-muted hover:bg-sand hover:text-ink"]}><span class="flex items-center gap-2 ps-4"><UIcon name="i-hugeicons-file-01" class="size-4" />introducing-orso.md</span></p>
+              </div>
+            </div>
+          )}
+
+          {key === "deploy" && (
+            <div class="flex max-w-60 flex-wrap justify-center gap-2">
+              {hosts.map((host) => (
+                <span class:list={[piece, ease, "group/host flex items-center gap-2 rounded-full px-3 py-1.5 text-small text-ink hover:-translate-y-0.5 hover:border-line-strong"]}>
+                  <span class="relative size-4">
+                    <picture class:list={[ease, "absolute inset-0 group-hover/host:scale-50 group-hover/host:opacity-0"]}>
+                      <source srcset={`/logos/${host.file}-on-dark.svg`} media="(prefers-color-scheme: dark)" />
+                      <img src={`/logos/${host.file}.svg`} alt="" width="16" height="16" class="size-4 object-contain" loading="lazy" decoding="async" />
+                    </picture>
+                    <UIcon name="i-hugeicons-cloud-saving-done-01" class:list={[ease, "absolute inset-0 size-4 scale-50 text-status-live opacity-0 group-hover/host:scale-100 group-hover/host:opacity-100"]} />
+                  </span>{host.name}
+                </span>
+              ))}
+              <span class:list={[ease, "flex items-center gap-2 rounded-full border border-dashed border-line-strong px-3 py-1.5 text-small text-muted hover:border-solid hover:bg-surface hover:text-ink"]}>
+                <UIcon name="i-hugeicons-add-01" class="size-4" />{t("home.keep.art.anyHost")}
+              </span>
+            </div>
+          )}
+
+          {key === "rules" && (
+            <ul class:list={[piece, "m-0 w-full max-w-60 list-none space-y-1 p-3 text-small"]}>
+              {checks.map((check) => (
+                <li class:list={[ease, "group/rule -mx-2 flex items-center gap-2.5 rounded-md px-2 py-1 text-ink hover:bg-sand"]}>
+                  <UIcon name="i-hugeicons-checkmark-circle-02" class:list={[ease, "size-4 shrink-0 text-status-live group-hover/rule:scale-125"]} />{check}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {key === "agent" && (
+            <div class="flex items-center ps-3">
+              {agents.map((agent, i) => (
+                <span class:list={[piece, ease, "relative -ms-3 flex aspect-square size-18 shrink-0 flex-col items-center justify-center gap-1.5 p-1.5 text-label text-ink hover:z-20 hover:-translate-y-2 hover:rotate-0 hover:scale-105 hover:border-line-strong hover:shadow-raised", fan[i]]}>
+                  <picture>
+                    <source srcset={`/logos/${agent.file}-on-dark.svg`} media="(prefers-color-scheme: dark)" />
+                    <img src={`/logos/${agent.file}.svg`} alt="" width="28" height="28" class="size-7 object-contain" loading="lazy" decoding="async" />
+                  </picture>
+                  <span class="max-w-12 text-center leading-tight">{agent.name}</span>
+                </span>
+              ))}
+            </div>
+          )}
+
+          {key === "host" && (
+            <div class="flex w-full max-w-48 flex-col items-center gap-4">
+              <div class:list={[piece, ease, "w-full overflow-hidden hover:-translate-y-1 hover:shadow-raised"]}>
+                <div class="flex items-center gap-1.5 border-b border-line px-3 py-2">
+                  {[0, 1, 2].map(() => <span class="size-2 rounded-full bg-line-strong"></span>)}
+                  <span class="ms-auto flex items-center gap-1 text-label text-muted">
+                    <picture>
+                      <source srcset="/logos/apple-on-dark.svg" media="(prefers-color-scheme: dark)" />
+                      <img src="/logos/apple.svg" alt="" width="12" height="12" class="size-3 object-contain" loading="lazy" decoding="async" />
+                    </picture>
+                    {t("home.keep.art.macApp")}
+                  </span>
+                </div>
+                <div class="flex flex-col items-center gap-3 px-3 py-4">
+                  <BearMark class="h-6 w-auto text-ink" />
+                  <span class="flex items-center gap-1.5 rounded-full bg-status-live/10 px-2 text-label font-medium text-status-live">
+                    <span class="size-1.5 rounded-full bg-status-live"></span>{t("home.keep.art.runsLocally")}
+                  </span>
+                </div>
+              </div>
+              <div class="flex gap-3">
+                {[
+                  { icon: "i-hugeicons-server-stack-01", label: t("home.keep.art.noServer") },
+                  { icon: "i-hugeicons-database-01", label: t("home.keep.art.noDatabase") },
+                ].map((gone) => (
+                  <span class:list={[ease, "group/gone flex flex-col items-center gap-1.5 text-label text-muted hover:text-ink"]}>
+                    <span class="relative flex size-10 items-center justify-center rounded-lg border border-dashed border-line-strong">
+                      <UIcon name={gone.icon} class:list={[ease, "size-5 opacity-40 group-hover/gone:opacity-20"]} />
+                      <span class="absolute inset-x-1 top-1/2 h-0.5 -translate-y-1/2 -rotate-45 rounded-full bg-line-strong"></span>
+                    </span>
+                    {gone.label}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {key === "undo" && (
+            <div class:list={[piece, "w-full max-w-md p-4 text-small"]}>
+              <span class="flex items-center gap-2 text-muted"><UIcon name="i-hugeicons-git-branch" class="size-4" />main</span>
+              <ol class="group/log relative m-0 mt-3 list-none space-y-0 p-0 before:absolute before:inset-y-4 before:start-2 before:w-px before:bg-line">
+                {commits.map((commit, i) => (
+                  <li class:list={[ease, "commit group/commit relative -mx-2 flex items-center gap-3 rounded-md px-3 py-1.5 hover:bg-sand"]}>
+                    <span class:list={[ease, "relative size-2.5 shrink-0 rounded-full border group-hover/commit:scale-125 group-hover/commit:border-status-live group-hover/commit:bg-status-live group-hover/commit:ring-4 group-hover/commit:ring-status-live/20", i === 0 ? "border-status-live bg-status-live ring-4 ring-status-live/20 group-has-[.commit:hover]/log:not-group-hover/commit:border-line-strong group-has-[.commit:hover]/log:not-group-hover/commit:bg-surface group-has-[.commit:hover]/log:not-group-hover/commit:ring-0" : "border-line-strong bg-surface"]}></span>
+                    <span class="min-w-0 truncate text-ink">{commit}</span>
+                    <span class:list={[ease, "ms-auto shrink-0 rounded-full bg-status-live/10 px-2 text-label font-medium text-status-live group-hover/commit:opacity-100", i === 0 ? "group-has-[.commit:hover]/log:not-group-hover/commit:opacity-0" : "opacity-0"]}>{t("home.keep.art.live")}</span>
+                    <span class:list={[ease, "shrink-0 font-mono text-label text-muted group-hover/commit:text-ink"]}>{["a3f9c21", "7e10b4d", "c52d8ea"][i]}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+        </div>
+
+        <div>
+          <h3 class="text-body font-medium text-ink">{t(`home.keep.items.${key}.title`)}</h3>
+          <p class="mt-2 text-small text-muted">{t(`home.keep.items.${key}.body`)}</p>
+        </div>
       </li>
     ))}
   </ul>

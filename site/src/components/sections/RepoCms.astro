@@ -1,39 +1,81 @@
 ---
-import UIcon from "@nuxt/ui/components/Icon.vue";
-import Arch from "../Arch.astro";
-import AppShot from "../vue/AppShot.vue";
+import Painting from "../Painting.astro";
 import { getI18n } from "../../i18n";
 import { landingShot } from "../../lib/landingShots";
+import type { PaintingId } from "../../lib/paintings";
 
 const { t } = getI18n(Astro.url);
 
-const points = [
-  { key: "git", icon: "i-hugeicons-git-branch" },
-  { key: "diff", icon: "i-hugeicons-git-compare" },
-  { key: "agents", icon: "i-hugeicons-ai-magic" },
+/**
+ * Two feature cards after resurf.so: a painting fills the top of each card with a crop of the real
+ * app floating on it, then the point's title and one line underneath. `crop` picks which corner of
+ * the capture stays in view; `frame` is the floating window's proportions.
+ */
+const cards: {
+  key: "agents" | "diff";
+  painting: PaintingId;
+  shot: Awaited<ReturnType<typeof landingShot>>;
+  alt: string;
+  crop: string;
+  frame: string;
+}[] = [
+  {
+    key: "agents",
+    painting: "toledo",
+    shot: await landingShot("hero-workspace"),
+    alt: t("home.repoCms.agentsAlt"),
+    crop: "object-right-top",
+    frame: "aspect-2/3 h-full",
+  },
+  {
+    key: "diff",
+    painting: "danube",
+    shot: await landingShot("repo-diff"),
+    alt: t("home.repoCms.shotAlt"),
+    crop: "object-left-top",
+    frame: "aspect-4/3 w-full max-w-md",
+  },
 ];
-const shot = await landingShot("repo-diff");
 ---
 
 <section id="repo-cms" aria-labelledby="repo-cms-title">
-  <Arch align="center">
-    <p class="font-mono text-label text-muted">{t("home.repoCms.label")}</p>
-    <h2 id="repo-cms-title" class="mt-4 text-title tracking-display text-ink">
-      {t("home.repoCms.title")}
-    </h2>
-    <p class="mt-4 text-body text-muted">{t("home.repoCms.body")}</p>
-  </Arch>
+  <div class="frame-cell flex flex-col items-center px-6 pt-16 pb-10 text-center md:px-16 md:pt-24">
+    <div class="flex max-w-measure flex-col items-center">
+      <p class="font-mono text-label text-muted">{t("home.repoCms.label")}</p>
+      <h2 id="repo-cms-title" class="mt-4 text-title tracking-display text-ink">
+        {t("home.repoCms.title")}
+      </h2>
+      <p class="mt-4 text-body text-muted">{t("home.repoCms.body")}</p>
+    </div>
+  </div>
 
-  <figure class="frame-cell m-0 min-w-0 px-6 py-8 md:px-8">
-    <AppShot shot={shot} alt={t("home.repoCms.shotAlt")} sizes="(min-width: 72rem) 68rem, 100vw" />
-  </figure>
-
-  <ul class="frame-cell m-0 grid list-none gap-px bg-line p-0 md:grid-cols-3">
-    {points.map((point) => (
-      <li class="min-w-0 bg-surface px-6 py-10 md:px-10">
-        <UIcon name={point.icon} class="size-6 text-ink" aria-hidden="true" />
-        <h3 class="mt-4 text-body font-medium text-ink">{t(`home.repoCms.points.${point.key}.title`)}</h3>
-        <p class="mt-2 text-small text-muted">{t(`home.repoCms.points.${point.key}.body`)}</p>
+  <ul class="frame-cell m-0 grid list-none gap-4 px-6 py-0 md:grid-cols-2 md:px-10">
+    {cards.map((card) => (
+      <li class="flex min-w-0 flex-col overflow-hidden rounded-xl bg-sand">
+        <div class="relative isolate flex aspect-square items-center justify-center overflow-hidden p-8 sm:aspect-5/4 sm:p-12">
+          <Painting id={card.painting} />
+          <div class="absolute inset-0 bg-night/20" aria-hidden="true"></div>
+          <figure class:list={["relative m-0 overflow-hidden rounded-lg border border-line bg-surface shadow-raised", card.frame]}>
+            <picture>
+              <source media="(prefers-color-scheme: dark)" srcset={card.shot.dark.srcSet} sizes="(min-width: 48rem) 28rem, 90vw" />
+              <img
+                src={card.shot.light.src}
+                srcset={card.shot.light.srcSet}
+                sizes="(min-width: 48rem) 28rem, 90vw"
+                width={card.shot.width}
+                height={card.shot.height}
+                alt={card.alt}
+                loading="lazy"
+                decoding="async"
+                class:list={["block size-full object-cover", card.crop]}
+              />
+            </picture>
+          </figure>
+        </div>
+        <div class="px-8 pt-6 pb-8">
+          <h3 class="text-heading font-normal text-ink">{t(`home.repoCms.points.${card.key}.title`)}</h3>
+          <p class="mt-2 max-w-measure text-body text-muted">{t(`home.repoCms.points.${card.key}.body`)}</p>
+        </div>
       </li>
     ))}
   </ul>

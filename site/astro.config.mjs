@@ -20,7 +20,7 @@ const nuxtUiComponents = realpathSync(fileURLToPath(new URL("./node_modules/@nux
 
 export default defineConfig({
   site: siteUrl,
-  // Geist ships with the site (no third-party font request). Astro writes the
+  // Geist and Instrument Serif ship with the site (no third-party font request). Astro writes the
   // @font-face rules, a preload and a metric-matched fallback so the swap causes no layout shift.
   fonts: [
     {
@@ -32,6 +32,19 @@ export default defineConfig({
         variants: [
           { src: ["@fontsource-variable/geist/files/geist-latin-wght-normal.woff2"], weight: "100 900", style: "normal", display: "swap" },
           { src: ["@fontsource-variable/geist/files/geist-latin-wght-italic.woff2"], weight: "100 900", style: "italic", display: "swap" },
+        ],
+      },
+    },
+    // Instrument Serif: the editorial serif for page and section headlines (--font-display). Body stays in Geist.
+    {
+      provider: fontProviders.local(),
+      name: "Instrument Serif",
+      cssVariable: "--font-instrument-serif",
+      fallbacks: ["ui-serif", "Georgia", "serif"],
+      options: {
+        variants: [
+          { src: ["@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2"], weight: "400", style: "normal", display: "swap" },
+          { src: ["@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2"], weight: "400", style: "italic", display: "swap" },
         ],
       },
     },
@@ -73,11 +86,13 @@ export default defineConfig({
         autoImport: false,
         components: false,
         ui: {
-          colors: { primary: "blue", neutral: "zinc" },
+          colors: { primary: "zinc", neutral: "zinc" },
           // Outlined neutral buttons and badges draw their edge in the site's border gray.
           button: { compoundVariants: [{ color: "neutral", variant: "outline", class: "ring-line" }] },
           badge: { compoundVariants: [{ color: "neutral", variant: "outline", class: "ring-line" }] },
           kbd: { compoundVariants: [{ color: "neutral", variant: "outline", class: "ring-line" }] },
+          // Menus open above the sticky header (z-40) and raised cards; Reka copies this to the menu's wrapper.
+          dropdownMenu: { slots: { content: "z-50" } },
           // Teach Nuxt UI's class merging the site's type roles, so `text-body` on a component
           // replaces its `text-sm` instead of being mistaken for a colour.
           tv: {

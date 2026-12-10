@@ -3,7 +3,9 @@ import type { AppShotData } from "../../lib/appShotTypes";
 
 /**
  * A real Orso app capture in the site's current colour scheme. The light/dark pair switches on
- * prefers-color-scheme, the same signal the design tokens follow.
+ * prefers-color-scheme, the same signal the design tokens follow. The frame clips its contents, and the
+ * image and clip also take its corner radius, so video never shows past the corners (WebKit can ignore
+ * a parent's overflow clip for video).
  */
 const props = withDefaults(
   defineProps<{
@@ -21,10 +23,10 @@ const props = withDefaults(
 
 <template>
   <div
-    class="relative overflow-hidden rounded-md border border-line bg-surface"
+    class="relative isolate transform-gpu overflow-hidden rounded-none border border-line bg-surface lg:rounded-md"
     :style="{ aspectRatio: `${props.shot.width} / ${props.shot.height}` }"
   >
-    <picture>
+    <picture class="block size-full overflow-hidden rounded-[inherit]">
       <source media="(prefers-color-scheme: dark)" :srcset="props.shot.dark.srcSet" :sizes="props.sizes" />
       <img
         :src="props.shot.light.src"
@@ -35,7 +37,7 @@ const props = withDefaults(
         :alt="props.alt"
         :loading="props.eager ? 'eager' : 'lazy'"
         decoding="async"
-        class="block size-full object-cover object-top-left"
+        class="block size-full rounded-[inherit] object-cover object-top-left"
       />
     </picture>
     <template v-if="props.play && props.shot.video">
@@ -44,7 +46,7 @@ const props = withDefaults(
         :key="scheme"
         :src="props.shot.video[scheme]"
         :poster="props.shot[scheme].src"
-        class="absolute inset-0 size-full object-cover object-top-left motion-reduce:hidden!"
+        class="absolute inset-0 size-full rounded-[inherit] object-cover object-top-left motion-reduce:hidden!"
         :class="scheme === 'light' ? 'scheme-light' : 'scheme-dark'"
         autoplay
         muted

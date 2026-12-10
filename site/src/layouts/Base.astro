@@ -1,6 +1,7 @@
 ---
 import { Font } from "astro:assets";
 import { ClientRouter } from "astro:transitions";
+import UButton from "@nuxt/ui/components/Button.vue";
 import Footer from "../components/Footer.astro";
 import Wordmark from "../components/Wordmark.astro";
 import DownloadButton from "../components/vue/DownloadButton.vue";
@@ -95,6 +96,7 @@ const languages = localeKeys.map((key) => ({
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="sitemap" href="/sitemap.xml" />
     <Font cssVariable="--font-geist" preload={[{ style: "normal" }]} />
+    <Font cssVariable="--font-instrument-serif" preload={[{ style: "normal" }]} />
     <Font cssVariable="--font-cookie" />
     {jsonLd.map((data) => <script type="application/ld+json" is:inline set:html={JSON.stringify(data).replace(/</g, "\\u003c")} />)}
     <ClientRouter fallback="swap" />
@@ -106,8 +108,37 @@ const languages = localeKeys.map((key) => ({
     >
     {header && (
       <header class="sticky top-0 z-40 bg-gradient-to-b from-surface from-55% to-transparent pb-6" transition:animate="none">
-        <div class="page mx-auto flex min-h-header w-full max-w-6xl items-center gap-x-4 py-1">
+        <div class="page relative flex min-h-header w-full items-center gap-x-4 py-1">
           <a class="-m-1 shrink-0 rounded-sm p-1" href={path("/")} aria-label={t("site.homeLabel", { name: site.name })}><Wordmark /></a>
+          <!-- Centred on the bar (not between its neighbours), from lg up; below lg the footer carries these links. -->
+          <!--
+            Ghost buttons with one shared pill behind them that slides to the hovered or focused link and
+            fades out when the pointer leaves (script below). The current section's link is in ink.
+          -->
+          <nav class="absolute left-1/2 hidden -translate-x-1/2 lg:block" aria-label={t("nav.main")} data-nav-hover>
+            <span class="nav-pill" data-nav-pill aria-hidden="true"></span>
+            <ul class="relative m-0 flex list-none items-center gap-1 p-0">
+              {site.nav.map((link) => {
+                const href = path(link.href);
+                const current = !link.href.startsWith("#") && Astro.url.pathname.startsWith(href);
+                return (
+                  <li>
+                    <UButton
+                      to={href}
+                      label={t(`nav.${link.key}`)}
+                      color="neutral"
+                      variant="ghost"
+                      class:list={[
+                        "text-small font-normal transition-colors duration-quick ease-gentle hover:bg-transparent hover:text-ink focus-visible:bg-transparent",
+                        current ? "text-ink" : "text-muted",
+                      ]}
+                      aria-current={current ? "page" : undefined}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
           <div class="ml-auto flex min-w-0 shrink items-center gap-1 sm:gap-2">
             <LocaleMenu client:idle items={languages} label={t("site.language")} />
             <DownloadButton client:load compact labels={group("download")} />
@@ -122,17 +153,39 @@ const languages = localeKeys.map((key) => ({
     <Footer />
 
     <script>
-      // Slow, eased wheel/trackpad scrolling. Module scripts run once, so the
-      // instance survives ClientRouter page swaps. Touch keeps native scrolling.
-      import Lenis from "lenis";
-      import "lenis/dist/lenis.css";
-
-      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        const lenis = new Lenis({ autoRaf: true, lerp: 0.07, wheelMultiplier: 0.8, anchors: true });
-        // Pause during navigation so the router's own scroll restore (top, hash, back/forward) wins.
-        document.addEventListener("astro:before-preparation", () => lenis.stop());
-        document.addEventListener("astro:page-load", () => lenis.start());
+      // Header nav: slide one shared pill to the hovered or focused link; fade it out on leave.
+      // The first show places it without sliding in from the edge.
+      function bindNavPill() {
+        document.querySelectorAll<HTMLElement>("[data-nav-hover]:not([data-bound])").forEach((nav) => {
+          nav.dataset.bound = "";
+          const pill = nav.querySelector<HTMLElement>("[data-nav-pill]");
+          if (!pill) return;
+          const hide = () => pill.removeAttribute("data-visible");
+          const show = (link: HTMLElement) => {
+            const box = nav.getBoundingClientRect();
+            const rect = link.getBoundingClientRect();
+            const first = !pill.hasAttribute("data-visible");
+            if (first) pill.style.transition = "none";
+            pill.style.width = `${rect.width}px`;
+            pill.style.height = `${rect.height}px`;
+            pill.style.translate = `${rect.left - box.left}px ${rect.top - box.top}px`;
+            if (first) {
+              void pill.offsetWidth;
+              pill.style.transition = "";
+            }
+            pill.setAttribute("data-visible", "");
+          };
+          nav.querySelectorAll<HTMLElement>("a").forEach((link) => {
+            link.addEventListener("pointerenter", () => show(link));
+            link.addEventListener("focus", () => show(link));
+          });
+          nav.addEventListener("pointerleave", hide);
+          nav.addEventListener("focusout", (event) => {
+            if (!nav.contains(event.relatedTarget as Node | null)) hide();
+          });
+        });
       }
+      document.addEventListener("astro:page-load", bindNavPill);
     </script>
   </body>
 </html>

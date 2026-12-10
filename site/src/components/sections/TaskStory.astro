@@ -35,21 +35,21 @@ const sizes = "(min-width: 72rem) 68rem, 100vw";
   points side by side (stacked below md).
 -->
 <section id="how-it-works" aria-labelledby="taskstory-title">
-  <div class="frame-cell px-6 py-16 text-center md:px-10 md:py-24">
+  <div class="frame-cell px-6 pt-16 text-center md:px-10 md:pt-24">
     <h2 id="taskstory-title" class="mx-auto max-w-3xl text-title tracking-display text-ink">{t("home.taskStory.title")}</h2>
   </div>
 
   {steps.map((step, index) => (
     <article aria-labelledby={`taskstory-${step.key}`}>
-      <header class="frame-cell px-6 pt-16 pb-12 md:px-10 md:pt-20">
+      <header class:list={["frame-cell px-6 pb-4 md:px-10", index === 0 ? "pt-10" : "pt-16 md:pt-20"]}>
         <p class="font-mono text-label text-muted">{String(index + 1).padStart(2, "0")}</p>
-        <h3 id={`taskstory-${step.key}`} class="mt-4 max-w-3xl text-title tracking-display text-ink">
+        <h3 id={`taskstory-${step.key}`} class="mt-4 max-w-3xl font-display text-title font-normal tracking-display text-ink">
           {t(`home.taskStory.steps.${step.key}.title`)}
         </h3>
         <p class="mt-4 max-w-measure text-body text-muted">{t(`home.taskStory.steps.${step.key}.body`)}</p>
       </header>
 
-      <div class="frame-cell min-w-0 px-6 py-8 md:px-8">
+      <div class="frame-cell min-w-0 px-0 pt-6 pb-4 md:py-8 lg:px-8">
         {step.slides ? (
           <ShotSlideshow client:visible slides={step.slides} label={t(`home.taskStory.steps.${step.key}.title`)} sizes={sizes} />
         ) : (
@@ -59,9 +59,9 @@ const sizes = "(min-width: 72rem) 68rem, 100vw";
         )}
       </div>
 
-      <ul class="frame-cell m-0 grid list-none gap-px bg-line p-0 md:grid-cols-2">
+      <ul class="frame-cell m-0 grid list-none gap-4 px-4 py-0 md:grid-cols-2 md:px-6">
         {points.map((point) => (
-          <li class="min-w-0 bg-surface px-6 py-10 md:px-10">
+          <li class="min-w-0 rounded-xl bg-sand p-8">
             <h4 class="text-body font-medium text-ink">{t(`home.taskStory.steps.${step.key}.points.${point}.title`)}</h4>
             <p class="mt-2 max-w-measure text-small text-muted">{t(`home.taskStory.steps.${step.key}.points.${point}.body`)}</p>
           </li>

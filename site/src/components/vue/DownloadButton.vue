@@ -30,8 +30,12 @@ type Download = (typeof downloads)[number];
 /** `releases/latest/download` redirects to the newest release's asset, so no version is in the URL. */
 const assetUrl = (d: { target: string; ext: string }) => `${repo}/releases/latest/download/orso-${d.target}.${d.ext}`;
 
-/** Orso is a Mac app: Apple Silicon is the default, and Intel is in the menu. */
+/** Orso is a Mac app; the button names the first download's platform, and the menu lists every build. */
 const primary = ref<Download>(downloads[0]);
+
+/** The platform's logo, shown at the front of the button and beside each build in the menu. */
+const platformIcons: Record<string, string> = { mac: "i-simple-icons-apple" };
+const platformIcon = (d: Download) => platformIcons[d.os] ?? "i-hugeicons-download-04";
 
 const size = computed(() => (props.compact ? "sm" : "lg"));
 const fullLabel = computed(() => props.labels.button.replace("{platform}", primary.value.label));
@@ -46,6 +50,7 @@ const open = computed({
 const items = computed<DropdownMenuItem[][]>(() => [
   downloads.map((d) => ({
     label: d.label,
+    icon: platformIcon(d),
     detail: `${d.detail} .${d.ext}`,
     to: assetUrl(d),
     target: "_self",
@@ -53,19 +58,24 @@ const items = computed<DropdownMenuItem[][]>(() => [
     slot: "download" as const,
     onSelect: () => (downloaded.value = d),
   })),
-  [{ label: props.labels.allReleases, to: `${repo}/releases/latest`, rel: "noopener noreferrer", class: "text-muted" }],
+  [{ label: props.labels.allReleases, icon: "i-simple-icons-github", to: `${repo}/releases/latest`, rel: "noopener noreferrer", class: "text-muted" }],
 ]);
 </script>
 
 <template>
+  <!--
+    Split button: the main part (the platform's logo, then "Download for macOS") downloads the default
+    build straight away; the arrow part opens the menu with every build (logo, platform, chip and file
+    type) and All releases.
+  -->
   <UFieldGroup class="min-w-0">
     <UButton
       :size="size"
-      icon="i-hugeicons-download-04"
+      :icon="platformIcon(primary)"
       :to="assetUrl(primary)"
       target="_self"
       rel="noopener noreferrer"
-      class="min-w-0"
+      class="press min-w-0"
       @click="downloaded = primary"
     >
       <template v-if="compact">
@@ -79,7 +89,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
         :size="size"
         icon="i-hugeicons-arrow-down-01"
         :aria-label="props.labels.otherPlatform"
-        class="border-l border-on-accent/20"
+        class="press border-l border-on-accent/20"
       />
       <template #download-label="{ item }">
         <span class="flex w-full justify-between gap-3">

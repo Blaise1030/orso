@@ -26,8 +26,8 @@
   --color-muted: #52525b;
   --color-line: #e4e4e7;
   --color-line-strong: #a1a1aa;
-  --color-accent: #2663eb;
-  --color-accent-hover: #1d4ed8;
+  --color-accent: #18181b;
+  --color-accent-hover: #3f3f46;
   --color-on-accent: #ffffff;
   --color-night: #18181b;
   --color-night-raised: #242427;
@@ -40,10 +40,10 @@
   --color-status-live: #15803d;
   --color-status-danger: #b91c1c;
 
-  /* Type: one family (Geist, loaded by Astro's font API as --font-geist). */
+  /* Type: Instrument Serif for headlines, Geist for everything else; both loaded by Astro's font API. */
   --font-*: initial;
   --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-instrument-serif), ui-serif, Georgia, serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --font-weight-light: 300;
   --font-weight-normal: 400;
@@ -65,7 +65,7 @@
   --text-display--line-height: 1.02;
   --text-watermark: clamp(7rem, 36vw, 40rem);
   --text-watermark--line-height: 0.78;
-  --tracking-display: -0.035em;
+  --tracking-display: -0.01em;
   --tracking-tight: -0.015em;
   --tracking-label: 0.02em;
   --leading-body: 1.65;
@@ -129,8 +129,8 @@
     --color-muted: #a1a1aa;
     --color-line: #27272a;
     --color-line-strong: #52525b;
-    --color-accent: #60a5fa;
-    --color-accent-hover: #93c5fd;
+    --color-accent: #f4f4f5;
+    --color-accent-hover: #d4d4d8;
     --color-on-accent: #0c0c0d;
     --color-night: #1b1b1e;
     --color-night-raised: #232326;
@@ -159,10 +159,16 @@
     line-height: var(--leading-body);
     font-feature-settings: "ss01", "kern";
   }
-  h1, h2, h3, h4 {
+  h1, h2 {
     font-family: var(--font-display);
-    font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-normal);
     letter-spacing: var(--tracking-display);
+    text-wrap: balance;
+  }
+  h3, h4 {
+    font-family: var(--font-sans);
+    font-weight: var(--font-weight-medium);
+    letter-spacing: var(--tracking-tight);
     text-wrap: balance;
   }
   p {
@@ -223,47 +229,19 @@
 }
 
 /*
- * The landing frame: a hairline-railed column (`frame`) split into rows (`frame-cell`). Each row
- * draws its top rule and a small square handle where that rule meets each rail, like a selected
- * frame on a design canvas. `frame-end` closes the column with a bottom rule and handles.
+ * The landing column: a borderless column (`frame`) split into rows (`frame-cell`).
+ * Rows carry no rules or handles; `frame-end` is kept as a no-op hook for the footer.
  */
 @utility frame {
   margin-inline: auto;
   width: 100%;
   max-width: var(--container-6xl);
-  @media (width >= 48rem) {
-    border-inline: 1px solid var(--color-line);
-  }
 }
 @utility frame-cell {
   position: relative;
-  border-top: 1px solid var(--color-line);
-  &::before,
-  &::after {
-    content: "";
-    position: absolute;
-    z-index: 1;
-    top: calc(var(--spacing-handle) / -2 - 0.5px);
-    width: var(--spacing-handle);
-    height: var(--spacing-handle);
-    border: 1px solid var(--color-line-strong);
-    background: var(--color-surface);
-  }
-  &::before {
-    left: calc(var(--spacing-handle) / -2 - 0.5px);
-  }
-  &::after {
-    right: calc(var(--spacing-handle) / -2 - 0.5px);
-  }
-  @media (width < 48rem) {
-    &::before,
-    &::after {
-      display: none;
-    }
-  }
 }
 @utility frame-end {
-  border-bottom: 1px solid var(--color-line);
+  padding-bottom: 0;
 }
 
 /* A hairline square grid (--spacing-grid cells in --color-line), fading out toward the edges. */
@@ -274,6 +252,172 @@
   background-size: var(--spacing-grid) var(--spacing-grid);
   background-position: center top;
   mask-image: radial-gradient(ellipse at 50% 30%, black 40%, transparent 85%);
+}
+
+/*
+ * The hero's rotating line: every line sits in the same grid cell (so the box keeps the widest
+ * line's size and nothing shifts); the active one rises in from a soft blur, the others fade out.
+ */
+@utility rotator {
+  display: inline-grid;
+}
+@utility rotator-item {
+  grid-area: 1 / 1;
+  opacity: 0;
+  translate: 0 0.35em;
+  filter: blur(6px);
+  transition:
+    opacity var(--transition-duration-gentle) var(--ease-gentle),
+    translate var(--transition-duration-slow) var(--ease-settle),
+    filter var(--transition-duration-gentle) var(--ease-gentle);
+  &[data-active] {
+    opacity: 1;
+    translate: 0 0;
+    filter: blur(0);
+  }
+}
+
+/*
+ * Logo marquee: `marquee` fades the rows out at both edges; each `marquee-track` holds two copies
+ * of a row and slides left by one copy, so the loop is seamless (`marquee-reverse` slides right).
+ * A row pauses while hovered. Under reduced motion the track stands still and wraps.
+ */
+@utility marquee {
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, black 12%, black 88%, transparent);
+}
+@utility marquee-row {
+  &:hover > * {
+    animation-play-state: paused;
+  }
+}
+@utility marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee 48s linear infinite;
+  @media (prefers-reduced-motion: reduce) {
+    width: auto;
+    flex-wrap: wrap;
+    justify-content: center;
+    animation: none;
+  }
+}
+@utility marquee-reverse {
+  animation-direction: reverse;
+}
+@keyframes marquee {
+  from { translate: 0 0; }
+  to { translate: -50% 0; }
+}
+
+/*
+ * Hero tour thumbnails: a small rounded capture that lifts slightly on hover; the current one gets an
+ * accent ring. `tour-progress` is the hairline that fills along the current thumbnail's foot; the
+ * tour moves on when it ends (it is not drawn under reduced motion, so nothing advances there).
+ */
+@utility tour-thumb {
+  position: relative;
+  display: block;
+  width: 10rem;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  cursor: pointer;
+  opacity: 0.7;
+  transition:
+    opacity var(--transition-duration-gentle) var(--ease-gentle),
+    translate var(--transition-duration-gentle) var(--ease-settle),
+    box-shadow var(--transition-duration-gentle) var(--ease-gentle);
+  &:hover {
+    opacity: 1;
+    translate: 0 -0.125rem;
+  }
+  &[aria-current="true"] {
+    opacity: 1;
+    box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-accent);
+  }
+}
+@utility tour-progress {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--color-accent);
+  transform-origin: left;
+  animation-name: tour-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+@keyframes tour-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/*
+ * Header nav pill: one soft background that slides (translate and width) between the hovered or
+ * focused links and fades in and out. Positioned by the script in Base.astro.
+ */
+@utility nav-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: var(--radius-md);
+  background-color: var(--color-mist);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    translate var(--transition-duration-gentle) var(--ease-settle),
+    width var(--transition-duration-gentle) var(--ease-settle),
+    opacity var(--transition-duration-quick) var(--ease-gentle);
+  &[data-visible] {
+    opacity: 1;
+  }
+}
+
+/*
+ * Quiet links (header nav, footer): muted text that fades to ink while an underline draws in from the left; an external
+ * link's arrow sits faded and nudges up-right. `press` gives a control a small give when clicked.
+ * All of it is transitions on hover/focus/active, so the reduced-motion rule below switches it off.
+ */
+@utility quiet-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--color-muted);
+  text-decoration: none;
+  transition: color var(--transition-duration-quick) var(--ease-gentle);
+  &:hover,
+  &:focus-visible {
+    color: var(--color-ink);
+  }
+}
+@utility quiet-link-label {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  background-size: 0% 1px;
+  transition: background-size var(--transition-duration-gentle) var(--ease-settle);
+  :where(.quiet-link:hover, .quiet-link:focus-visible) > & {
+    background-size: 100% 1px;
+  }
+}
+@utility quiet-link-arrow {
+  opacity: 0.5;
+  transition:
+    opacity var(--transition-duration-quick) var(--ease-gentle),
+    translate var(--transition-duration-gentle) var(--ease-settle);
+  :where(.quiet-link:hover, .quiet-link:focus-visible) > & {
+    opacity: 1;
+    translate: 0.125rem -0.125rem;
+  }
+}
+@utility press {
+  transition: scale var(--transition-duration-quick) var(--ease-gentle);
+  &:active {
+    scale: 0.97;
+  }
 }
 
 /* A quiet text link: hairline underline that darkens on hover. */
@@ -288,7 +432,7 @@
   }
 }
 
-/* Legacy button utility — prefer Nuxt UI's <UButton>. Primary matches app blue. */
+/* Legacy button utility — prefer Nuxt UI's <UButton>. Primary matches the black primary. */
 @utility button {
   display: inline-flex;
   align-items: center;
@@ -389,13 +533,6 @@
  * There are no scroll-triggered reveals; interaction motion is welcome.
  */
 @media (prefers-reduced-motion: no-preference) {
-  html {
-    scroll-behavior: smooth;
-  }
-  /* Lenis drives wheel scrolling; native smooth scrolling would fight it. */
-  html.lenis {
-    scroll-behavior: auto;
-  }
   /* Hero words arrive once, in one sequence. */
   .word {
     display: inline-block;
@@ -459,7 +596,7 @@
 }
 /*
  * Nuxt UI's semantic variables on the Orso tokens, so its components (UButton, UBadge, UModal,
- * UAccordion, UTabs …) use the same paper, ink, hairlines and app blue in light and dark mode.
+ * UAccordion, UTabs …) use the same paper, ink, hairlines and black primary in light and dark mode.
  * Unlayered so it wins over Nuxt UI's defaults in @layer theme.
  */
 :root {

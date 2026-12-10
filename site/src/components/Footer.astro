@@ -1,7 +1,7 @@
 ---
-// Site footer: the closing CTA in an arch at the page's lifted bottom edge, then a band with the
-// link columns and a large wordmark that the page slides off as you reach the end. Group and link data live in `src/site.ts`.
-import Arch from "./Arch.astro";
+// Site footer: the closing CTA, then the brand, tagline and copyright beside four link columns, then a
+// huge "Orso" wordmark cut off by the page's bottom edge — all on the page background. Links are ghost neutral
+// buttons (the site's secondary style); external links carry a trailing arrow. Group and link data live in `src/site.ts`.
 import BearMark from "./BearMark.astro";
 import UButton from "@nuxt/ui/components/Button.vue";
 import DownloadButton from "./vue/DownloadButton.vue";
@@ -26,25 +26,26 @@ const groups = [
     links: [...group.links, ...(site.footer.extra[group.title] ?? []).map(footerLink)],
   }))
   .filter((group) => group.links.length > 0);
-// The watermark shows the last word of the name ("Orso"), large enough to bleed off the band.
+const year = new Date().getFullYear();
+// The large wordmark at the foot shows the last word of the name.
 const watermark = site.name.split(" ").at(-1);
 ---
 
 <footer class="relative w-full" id="site-footer">
-  <!-- The page's bottom edge: rounded and lifted, so the band below appears from under it. -->
-  <div class="relative z-10 rounded-b-xl bg-surface shadow-soft">
+  <div class="bg-surface">
     <div class="frame frame-end">
-      <Arch>
+      <div class="frame-cell flex flex-col items-center px-6 py-16 text-center md:px-16 md:py-24">
         <div class="flex flex-col items-center gap-4" id="cta">
           <h2 class="text-title tracking-display text-ink">{t("home.cta.title")}</h2>
           <p class="text-muted">{t("home.cta.body")}</p>
           <div id="get-orso" class="mt-2 flex flex-wrap items-center justify-center gap-3">
             <DownloadButton client:visible labels={group("download")} />
             <UButton
+              class="press"
               color="neutral"
               variant="outline"
               size="lg"
-              icon="i-hugeicons-github"
+              icon="i-simple-icons-github"
               label={t("home.cta.github")}
               to="https://github.com/Blaise1030/cms"
               rel="noopener noreferrer"
@@ -53,33 +54,39 @@ const watermark = site.name.split(" ").at(-1);
           </div>
           <p class="text-small text-muted">{t("home.cta.platforms")}</p>
         </div>
-      </Arch>
+      </div>
     </div>
   </div>
 
-  <div class="sticky bottom-0 overflow-hidden bg-sand">
-    <div class="bg-grid pointer-events-none absolute inset-0" aria-hidden="true"></div>
-    <div class="page relative mx-auto max-w-6xl pt-section">
-      <div class="grid gap-10 md:grid-cols-5">
-        <a class="inline-flex items-center gap-2.5 self-start text-ink" href={path("/")} aria-label={t("site.homeLabel", { name: site.name })}>
-          <BearMark class="h-6 w-auto" />
-          <span class="text-body font-medium tracking-tight">{site.name}</span>
-        </a>
+  <div class="bg-surface">
+    <div class="page mx-auto max-w-6xl pt-section">
+      <!-- After resurf.so: the brand and tagline in the left third beside four link columns. -->
+      <div class="grid gap-12 lg:grid-cols-3">
+        <div>
+          <a class="group/brand inline-flex items-center gap-2.5 text-ink" href={path("/")} aria-label={t("site.homeLabel", { name: site.name })}>
+            <BearMark class="h-6 w-auto transition-transform duration-gentle ease-settle group-hover/brand:-translate-y-0.5" />
+            <span class="text-body font-medium tracking-tight">{site.name}</span>
+          </a>
+          <p class="mt-4 max-w-xs text-body text-muted">{t("site.tagline")}</p>
+          <p class="m-0 mt-6 text-small text-muted">{t("footer.copyright", { year: String(year), name: site.name })}</p>
+        </div>
 
-        <nav class="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4 md:col-span-4" aria-label={t("footer.label")}>
+        <nav class="grid w-full grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4 lg:col-span-2" aria-label={t("footer.label")}>
           {groups.map((group) => (
             <div>
-              <p class="text-label text-muted">{group.label}</p>
-              <ul class="mt-4 -ml-2.5 space-y-1 text-small">
+              <p class="m-0 text-body font-medium text-ink">{group.label}</p>
+              <ul class="mt-4 list-none space-y-1 p-0">
                 {group.links.map((link) => (
                   <li>
                     <UButton
                       color="neutral"
                       variant="ghost"
-                      class="text-ink"
+                      class="press -ms-2.5 text-body font-normal text-muted hover:text-ink"
                       label={link.label}
                       to={path(link.href)}
+                      trailing-icon={external(link.href) ? "i-hugeicons-arrow-up-right-01" : undefined}
                       rel={external(link.href) ? "noopener noreferrer" : undefined}
+                      target={external(link.href) ? "_blank" : undefined}
                     />
                   </li>
                 ))}
@@ -88,7 +95,18 @@ const watermark = site.name.split(" ").at(-1);
           ))}
         </nav>
       </div>
+
     </div>
-    <p class="pointer-events-none relative mx-auto mt-12 max-w-6xl text-center font-medium text-watermark tracking-display text-mist select-none" aria-hidden="true">{watermark}</p>
+
+    <!--
+      The large wordmark: the last word of the name ("Orso") as SVG text in the display serif, in a soft
+      tone. The viewBox is the letters' ink box at font-size 500 (measured in the browser), cut off below
+      so the word runs off the page's bottom edge; it scales to the column width at any size.
+    -->
+    <div class="page mx-auto mt-20 max-w-6xl" aria-hidden="true">
+      <svg class="block h-auto w-full text-mist" viewBox="20 135 754 315">
+        <text x="0" y="500" font-size="500" fill="currentColor" class="font-display">{watermark}</text>
+      </svg>
+    </div>
   </div>
 </footer>
