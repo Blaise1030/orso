@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { startorso } from "../../fixtures/daemon";
+import { api, startorso } from "../../fixtures/daemon";
 import { expect, test as base } from "../../fixtures/orso";
 import { startPluginsCatalogStub } from "../../fixtures/pluginsCatalogStub";
 
@@ -10,19 +10,23 @@ import { startPluginsCatalogStub } from "../../fixtures/pluginsCatalogStub";
 const test = base.extend({
   orso: async ({}, use) => {
     const stub = await startPluginsCatalogStub();
-    // Install records live in the runtime dir; keep them out of the user's real one.
-    const runtime = fs.mkdtempSync(path.join(os.tmpdir(), "orso-e2e-runtime-"));
+    // Install records live in the runtime dir; keep them out of the user's real one. Its parent
+    // holds the app-wide prefs (the Plugins switch among them), so it gets a folder of its own too.
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "orso-e2e-runtime-"));
+    const runtime = path.join(root, "runtimes");
     const env = await startorso({ env: { ...stub.env, ORSO_RUNTIME_DIR: runtime } });
     await use(env);
     await env.stop();
     await stub.close();
-    fs.rmSync(runtime, { recursive: true, force: true });
+    fs.rmSync(root, { recursive: true, force: true });
   },
 });
 
 test("connect a partner plugin from the Plugins tab", async ({ page, orso }) => {
   const { origin, token, projectId, projectDir } = orso;
 
+  // Plugins is an experimental feature, off by default (see settings/plugins-flag.spec.ts).
+  await api(origin, token, "PUT", "/api/setup/features", { enabled: ["plugins"] });
   await page.goto(`${origin}/?t=${token}`);
   await page.goto(`${origin}/p/${projectId}`);
   await page.getByTestId("workspace-tab-plugins").click();

@@ -319,6 +319,12 @@ export function createApi(
     /** Save the keybinding overrides app-wide (the desktop UI's localStorage doesn't survive relaunch). */
     saveKeybindings: (overrides: Record<string, string | null>) =>
       json<{ overrides: Record<string, string | null> }>("PUT", "/api/setup/keybindings", { body: { overrides } }),
+    /** Experimental features turned on in App settings → Experimental, kept by the daemon. */
+    features: async (): Promise<string[]> =>
+      (await json<{ enabled: string[] }>("GET", "/api/setup/features")).enabled,
+    /** Save them app-wide (the desktop UI's localStorage doesn't survive relaunch). */
+    saveFeatures: (enabled: string[]) =>
+      json<{ enabled: string[] }>("PUT", "/api/setup/features", { body: { enabled } }),
     /** First-run tours already finished or skipped (kept by the daemon, not this browser). */
     toursSeen: async (): Promise<string[]> =>
       (await json<{ seen: string[] }>("GET", "/api/setup/tours")).seen,

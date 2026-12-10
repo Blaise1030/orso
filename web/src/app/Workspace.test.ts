@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h } from "vue";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createMemoryHistory, createRouter } from "vue-router";
@@ -15,6 +15,7 @@ vi.mock("@/lib/chatPanelLayout", () => {
   };
 });
 import Workspace from "./Workspace.vue";
+import { setFeature } from "@/lib/features";
 
 const empty = { render: () => null };
 const PreviewStub = defineComponent({
@@ -60,6 +61,7 @@ async function setup(start: string) {
       { path: "/p/:id/code", name: "project-code", component: counted("FilesPanel") },
       { path: "/p/:id/changes", name: "project-changes", component: counted("ChangesPage") },
       { path: "/p/:id/design", name: "project-design", component: counted("DesignPanel") },
+      { path: "/p/:id/plugins", name: "project-plugins", component: empty },
     ],
   });
   await router.push(start);
@@ -73,6 +75,21 @@ async function setup(start: string) {
 }
 
 describe("Workspace", () => {
+  afterEach(() => {
+    setFeature("plugins", false);
+    localStorage.clear();
+  });
+
+  it("leaves the Plugins page for the first tab, in the viewer's order, when Plugins is turned off", async () => {
+    localStorage.setItem("orso.rail.order", JSON.stringify(["content", "preview"]));
+    setFeature("plugins", true);
+    const { router } = await setup("/p/site/plugins");
+    expect(router.currentRoute.value.name).toBe("project-plugins");
+    setFeature("plugins", false);
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/p/site/content");
+  });
+
   it("keeps the code, changes and history pages loaded when switching away and back", async () => {
     for (const k of Object.keys(mounts)) delete mounts[k];
     const { w, router } = await setup("/p/site/changes");

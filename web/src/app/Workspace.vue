@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, KeepAlive } from "vue";
-import { RouterView, useRoute } from "vue-router";
+import { computed, KeepAlive, watch } from "vue";
+import { RouterView, useRoute, useRouter } from "vue-router";
 import type { Project } from "@/core/types";
-import { projectTabFromRoute } from "@/router";
+import { projectPath, projectTabFromRoute } from "@/router";
+import { firstTab, isTabHidden } from "@/lib/tabOrder";
 import { PreviewPanel } from "@/modules/preview";
 import { ConflictView, useChangesStore } from "@/modules/changes";
 import { insetShellClass } from "@/lib/insetShell";
@@ -17,8 +18,18 @@ const props = defineProps<{ project: Project }>();
 const KEPT_PAGES = ["FilesPanel", "ChangesPage", "CheckpointsPanel"];
 
 const route = useRoute();
+const router = useRouter();
 const tab = computed(() => projectTabFromRoute(route.name));
 const changes = useChangesStore();
+// A tab can be hidden while it is open (Plugins turned off in Settings, or the daemon's saved
+// choice arriving at start-up): leave it for the first tab rather than show a hidden page.
+watch(
+  () => tab.value === "plugins" && isTabHidden("plugins"),
+  (hidden) => {
+    if (hidden) void router.replace(projectPath(props.project.id, firstTab()));
+  },
+  { immediate: true },
+);
 const lightInset = computed(() => tab.value === "history" || tab.value === "review" || tab.value === "changes");
 /** The inset runs flush to the window edges in both layouts; a floating agent sits over it. */
 const insetShell = computed(() =>

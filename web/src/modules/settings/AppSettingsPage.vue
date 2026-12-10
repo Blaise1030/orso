@@ -18,6 +18,7 @@ import { APP_SETTINGS_TABS, type AppSettingsTab } from "@/router";
 import AboutSettings from "./AboutSettings.vue";
 import AppearanceSettings from "./AppearanceSettings.vue";
 import AssistantSettings from "./AssistantSettings.vue";
+import ExperimentalSettings from "./ExperimentalSettings.vue";
 import GithubSettings from "./GithubSettings.vue";
 import KeybindingSettings from "./KeybindingSettings.vue";
 import SiteBuilderSettings from "./SiteBuilderSettings.vue";
@@ -62,6 +63,12 @@ const SECTIONS: SettingsSection[] = [
     component: KeybindingSettings,
   },
   {
+    id: "experimental",
+    label: "Experimental",
+    icon: "i-hugeicons-test-tube-01",
+    component: ExperimentalSettings,
+  },
+  {
     id: "about",
     label: "About",
     icon: "i-hugeicons-information-circle",
@@ -71,7 +78,7 @@ const SECTIONS: SettingsSection[] = [
 
 const GROUPS: { label: string; ids: AppSettingsTab[] }[] = [
   { label: "Setup", ids: ["assistant", "builder", "github"] },
-  { label: "Preferences", ids: ["appearance", "keybindings"] },
+  { label: "Preferences", ids: ["appearance", "keybindings", "experimental"] },
 ];
 
 const ABOUT = SECTIONS.find((section) => section.id === "about")!;

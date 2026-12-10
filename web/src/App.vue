@@ -21,6 +21,7 @@ import { useDaemon } from "@/core/daemon";
 import { useActionHandler } from "@/lib/keybindingDispatch";
 import { connectKeybindingOverrides } from "@/lib/keybindingOverrides";
 import { connectTabOrder } from "@/lib/tabOrder";
+import { connectFeatures } from "@/lib/features";
 import type { SetupStatus } from "@/core/types";
 import { useTheme } from "@/lib/theme";
 import { installToast } from "@/lib/toast";
@@ -131,6 +132,8 @@ onMounted(() => {
   void connectTabOrder({ load: daemon.api.railOrder, save: daemon.api.saveRailOrder });
   // Likewise the keybinding overrides: a desktop relaunch starts with empty local storage.
   void connectKeybindingOverrides({ load: daemon.api.keybindings, save: daemon.api.saveKeybindings });
+  // And the experimental features turned on (Plugins), so a hidden tab stays as chosen.
+  void connectFeatures({ load: daemon.api.features, save: daemon.api.saveFeatures });
 });
 onBeforeUnmount(() => {
   window.removeEventListener("orso:open-settings", openAppSettings);

@@ -3,12 +3,14 @@
 // Change listens for the next key press (the dispatcher is paused meanwhile, so the key is read,
 // never run); a key another action holds asks Replace or Cancel first. The registry keeps the
 // bindings and `lib/keybindingOverrides` saves them; this page only edits.
-import { onScopeDispose, ref, watch } from "vue";
+import { computed, onScopeDispose, ref, watch } from "vue";
 import { useEventListener } from "@vueuse/core";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UKbd from "@nuxt/ui/components/Kbd.vue";
 import { setDispatchSuspended } from "@/lib/keybindingDispatch";
 import { isMacPlatform } from "@/lib/desktop";
+import { isTabHidden } from "@/lib/tabOrder";
+import type { ProjectTab } from "@/router";
 import {
   ACTIONS,
   bindingFor,
@@ -29,6 +31,10 @@ const refusal = ref<{ id: ActionId; reason: string } | null>(null);
 /** A key another action holds, waiting for Replace or Cancel. */
 const conflict = ref<({ id: ActionId } & Conflict) | null>(null);
 
+/** Every action, less the Go to keys of tabs hidden behind an experimental feature that is off. */
+const shownActions = computed(() =>
+  ACTIONS.filter((a) => !(a.id.startsWith("go:") && isTabHidden(a.id.slice(3) as ProjectTab))),
+);
 const labelOf = (id: ActionId) => ACTIONS.find((a) => a.id === id)!.label;
 const defaultOf = (id: ActionId) => ACTIONS.find((a) => a.id === id)!.defaultKey;
 
@@ -127,7 +133,7 @@ function resetAll() {
         />
       </template>
       <SettingsRow
-        v-for="action in ACTIONS"
+        v-for="action in shownActions"
         :key="action.id"
         :title="action.label"
         align="start"
