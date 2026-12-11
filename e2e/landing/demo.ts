@@ -61,9 +61,9 @@ function seedSite(dir: string): void {
  * installed on this machine (Claude, Codex…) is offered, so a recording can only ever drive the
  * scripted one, and the user's own saved assistant order is never touched.
  */
-export async function startDemo(): Promise<orsoEnv> {
+export async function startDemo(agentFile = "demo_agent.py"): Promise<orsoEnv> {
   const python = "python3";
-  const agent = path.join(ROOT, "e2e/landing/demo_agent.py");
+  const agent = path.join(ROOT, "e2e/landing", agentFile);
   const prefs = fs.mkdtempSync(path.join(os.tmpdir(), "orso-landing-prefs-"));
   fs.writeFileSync(path.join(prefs, "assistant-order.json"), JSON.stringify([ASSISTANT]));
   const env = await startorso({
