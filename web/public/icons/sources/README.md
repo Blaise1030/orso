@@ -1,15 +1,15 @@
 # Orso mark
 
-Since 2026-11-15 every orso icon is the bear from the marketing site
-(content-landing-page-revamp-astro-marketing): a smoothed **Simple Black Bear** by qubodup
-(CC0, see below).
+Since 2026-12-10 every orso icon is the ORSO cube (`../favicon.svg`). From 2026-11-15 to then it
+was a smoothed **Simple Black Bear** by qubodup (CC0, see below).
 
-- `../favicon.svg` — the bear alone, the browser favicon. Near-black on light browser
-  chrome, light in dark mode (`prefers-color-scheme`). The source of every other icon.
-- `../orso-logo.svg`, `../orso-mark.svg` — the light bear on a 512 px rounded `#0f0f12` square.
-- `../*.png` — PWA and Apple touch icons: the same bear on a full-bleed square, inside the
-  middle 62.5% so Android's mask keeps it whole.
-- `web/src/app/BearMark.vue` — the in-app logo, the same path in `currentColor`.
+- `../favicon.svg` — the cube alone, the browser favicon. Near-black on light browser chrome,
+  light in dark mode (`prefers-color-scheme`). The source of every other icon.
+- `../orso-logo.svg`, `../orso-mark.svg` — the cube (dark-theme colours) on a 512 px rounded
+  `#0f0f12` square.
+- `../*.png` — PWA and Apple touch icons: the same cube on a full-bleed square, inside the
+  middle 62.5% so Android's mask keeps it whole. The landing site's `apple-touch-icon.png` is a
+  copy of the 180 px one.
 
 Regenerate the SVGs and PNGs after changing `favicon.svg`:
 `node web/scripts/gen-icons.mjs` (needs `rsvg-convert`, `brew install librsvg`).
