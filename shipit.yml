@@ -1,0 +1,10 @@
+# Settings for the shipit factory (https://github.com/Blaise1030/shipit, `factory/`) in this repo.
+#
+# Not read yet: today the factory reads only its own ~/.shipit/shipit.yml, which lists the repos it
+# watches and the label names. This file records what this repo uses, so the two can be kept in step
+# and so a factory that reads per-repo settings has them here. Keep the label names equal to
+# docs/conventions/ai-sdlc.md.
+
+labels:
+  ready: agent-ready
+  blocked: needs-your-input
