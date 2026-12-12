@@ -32,15 +32,18 @@ describe("SetupTerminal greeting", () => {
     vi.useRealTimers();
   });
 
-  it("greets with the ORSO cube, not the bear", async () => {
+  it("greets with the 40-column, 18-row ORSO mark, not the bear", async () => {
     vi.useFakeTimers();
     mount(SetupTerminal);
     await vi.advanceTimersByTimeAsync(5000);
     await flushPromises();
 
     const screen = hoisted.written.join("");
-    expect(screen).toContain("OR");
-    expect(screen).toContain("SO");
+    const art = screen
+      .split("\r\n")
+      .filter((line) => /^[ .:\-=+*#%@]+$/.test(line) && line.trim().length > 0);
+    expect(art).toHaveLength(18);
+    expect(Math.max(...art.map((line) => line.length))).toBeLessThanOrEqual(40);
     expect(screen).not.toContain("[o]");
     expect(screen).toContain("Hi, I'm orso.");
   });
