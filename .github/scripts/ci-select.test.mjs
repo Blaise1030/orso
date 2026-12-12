@@ -81,6 +81,7 @@ test("a web module change hands its files to vitest and runs dependent e2e specs
 test("shared web code runs every e2e spec; web config runs every web test", () => {
   assert.equal(select(["web/src/lib/utils.ts"], fixture()).e2e_all, true);
   assert.equal(select(["web/vite.config.ts"], fixture()).web_all, true);
+  assert.equal(select(["packages/ui/src/ContextChip.vue"], fixture()).web_all, true);
   assert.equal(select(["web/src/modules/chat/gone.ts"], fixture()).web_all, true);
 });
 

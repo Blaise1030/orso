@@ -31,12 +31,22 @@ export function previewOrigin(access: Pick<PreviewAccess, "port">, daemonOrigin:
  * address without it, so the page never sees it. Use it for loads the app starts (the frame's
  * `src`, a new tab), not for addresses shown to the reader.
  */
+/**
+ * Lets the marketing site's demo (`src/demo/`) show a page of its own in the preview frame, since
+ * it has no daemon and no preview origin. Unset in the real app.
+ */
+let hrefOverride: ((path: string) => string) | null = null;
+export function overridePreviewHref(fn: ((path: string) => string) | null) {
+  hrefOverride = fn;
+}
+
 export function previewHref(
   access: PreviewAccess,
   daemonOrigin: string,
   path: string,
   withToken = false,
 ): string {
+  if (hrefOverride) return hrefOverride(path);
   const url = new URL(frameHref(path, "/"), `${previewOrigin(access, daemonOrigin)}/`);
   if (withToken && access.token) url.searchParams.set("t", access.token);
   return url.href;

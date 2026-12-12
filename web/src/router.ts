@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router";
+import { createRouter, createWebHistory, type RouteRecordRaw, type RouterHistory } from "vue-router";
 import HomePage from "@/app/HomePage.vue";
 import ProjectPage from "@/app/ProjectPage.vue";
 import { firstTab, isTabHidden } from "@/lib/tabOrder";
@@ -170,6 +170,6 @@ export function projectTabFromRoute(name: string | symbol | null | undefined): P
   return "preview";
 }
 
-export function createAppRouter() {
-  return createRouter({ history: createWebHistory(), routes });
+export function createAppRouter(history: RouterHistory = createWebHistory()) {
+  return createRouter({ history, routes });
 }

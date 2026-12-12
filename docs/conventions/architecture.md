@@ -79,5 +79,6 @@ Today `src/settings/mod.rs` still validates every section itself. Move a section
 ## Other code
 
 - `packages/astro/` is the Astro integration that is installed into users' sites. `templates/astro-starter/` is the starter that new sites are made from. `src-tauri/` is the desktop shell.
+- `packages/ui/` (`@orso/ui`) holds presentational Vue components that `web/` and `site/` both render. Source only: each consumer aliases `@orso/ui` to it, nothing is published or installed. Components there take props and emit events; they never touch Pinia, the router or the daemon, so the app's stores stay in `web/src/` and feed them. Rules and how to extract a component: [packages/ui/AGENTS.md](../../packages/ui/AGENTS.md).
 - Skills: none of the repo skills decide where code goes. Read the nearest `AGENTS.md` before editing a directory.
 - Update [docs/architecture.md](../architecture.md) when layers, ports or modules change.

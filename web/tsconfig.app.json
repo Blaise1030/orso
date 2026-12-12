@@ -6,7 +6,10 @@
     "ignoreDeprecations": "6.0",
     "baseUrl": ".",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@orso/ui": ["../packages/ui/src/index.ts"],
+      "@nuxt/ui/components/*": ["./node_modules/@nuxt/ui/dist/runtime/components/*"],
+      "vue": ["./node_modules/vue"]
     },
     "allowArbitraryExtensions": true,
 
@@ -16,5 +19,6 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.vue"]
+  "exclude": ["../packages/ui/src/**/*.test.ts"],
+  "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.vue", "../packages/ui/src/**/*.ts", "../packages/ui/src/**/*.vue"]
 }

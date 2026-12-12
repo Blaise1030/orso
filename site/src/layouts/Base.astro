@@ -3,6 +3,7 @@ import { Font } from "astro:assets";
 import { ClientRouter } from "astro:transitions";
 import UButton from "@nuxt/ui/components/Button.vue";
 import Footer from "../components/Footer.astro";
+import EditorMode from "../components/vue/EditorMode.vue";
 import Wordmark from "../components/Wordmark.astro";
 import DownloadButton from "../components/vue/DownloadButton.vue";
 import LocaleMenu from "../components/vue/LocaleMenu.vue";
@@ -30,6 +31,10 @@ interface Props {
   noindex?: boolean;
   /** Site chrome header. Off on the landing page (Gui-style open canvas). */
   header?: boolean;
+  /** Closing footer. Off on the full-window demo page. */
+  footer?: boolean;
+  /** The "Edit this page" pill that opens the demo on this page. Off on the demo page itself. */
+  editor?: boolean;
 }
 const { t, path, group, lang, locale } = getI18n(Astro.url);
 const tagline = t("site.tagline");
@@ -42,6 +47,8 @@ const {
   published,
   noindex = false,
   header = true,
+  footer = true,
+  editor = true,
 } = Astro.props;
 const fullTitle = title ? `${title} | ${site.name}` : `${site.name} | ${tagline}`;
 const canonical = new URL(Astro.url.pathname, Astro.site ?? site.url).href;
@@ -150,7 +157,8 @@ const languages = localeKeys.map((key) => ({
     <!-- A page whose root has data-fill becomes a column, so that root can grow (flex-1) to meet the footer. -->
     <main id="main" class="flex-1 has-[>[data-fill]]:flex has-[>[data-fill]]:flex-col"><slot /></main>
 
-    <Footer />
+    {footer && <Footer />}
+    {editor && <EditorMode client:idle label={t("site.editThisPage")} href={`${path("/try/")}?path=${encodeURIComponent(Astro.url.pathname)}`} />}
 
     <script>
       // Header nav: slide one shared pill to the hovered or focused link; fade it out on leave.

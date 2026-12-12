@@ -3,6 +3,7 @@
 target/
 node_modules/
 web/dist/
+web/dist-demo/
 web/node_modules/
 templates/astro-starter/node_modules/
 templates/astro-starter/dist/

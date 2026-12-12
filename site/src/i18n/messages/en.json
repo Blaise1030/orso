@@ -5,6 +5,7 @@
     "homeLabel": "{name} home",
     "alpha": "Alpha",
     "skipToContent": "Skip to content",
+    "editThisPage": "Edit this page",
     "language": "Language"
   },
   "nav": {
@@ -296,6 +297,19 @@
         }
       },
       "shotAlt": "What changed for a task: the launch-week.md post as a diff, with every added line highlighted.",
+      "art": {
+        "title": "Docs for v1.4",
+        "number": "#42",
+        "status": "Ready to merge",
+        "steps": {
+          "release": { "who": "v1.4", "text": "was released" },
+          "blog": { "who": "Claude", "text": "wrote the blog post", "meta": "+38" },
+          "help": { "who": "Claude", "text": "updated the help docs", "meta": "+6 −2" },
+          "checks": { "who": "Preview and checks", "text": "passed" },
+          "review": { "who": "Maya", "text": "approved the change" }
+        }
+      },
+      "artAlt": "A pull request opened after a release: an agent writes the blog post and updates the help docs, then a preview and checks pass and a teammate approves, ready to merge.",
       "agentsAlt": "Orso's assistant panel: a request to make the intro shorter and easier to scan, and the assistant's reply cutting it to two short sentences."
     },
     "keep": {
@@ -343,6 +357,15 @@
         }
       }
     }
+  },
+  "try": {
+    "title": "Try Orso",
+    "description": "Try the Orso editor in your browser on a sample project. Nothing is saved or sent anywhere.",
+    "frameTitle": "Orso editor demo",
+    "loading": "Opening the editor…",
+    "demoBadge": "Demo mode",
+    "demoNotice": "You are trying Orso on a sample project. Nothing you do here is saved or sent anywhere.",
+    "back": "Back to site"
   },
   "blog": {
     "title": "Blog",

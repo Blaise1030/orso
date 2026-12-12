@@ -7,7 +7,8 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "test": "npm run build && node --test --test-concurrency=1 scripts/*.test.mjs"
+    "test": "npm run build && node --test --test-concurrency=1 scripts/*.test.mjs",
+    "demo": "pnpm -C ../web build:demo && rm -rf public/app-demo && cp -R ../web/dist-demo public/app-demo"
   },
   "dependencies": {
     "@astrojs/mdx": "8.0.2",

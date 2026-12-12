@@ -1,0 +1,12 @@
+---
+import TryDemo from "../../components/vue/TryDemo.vue";
+import Base from "../../layouts/Base.astro";
+import { getI18n, localeStaticPaths } from "../../i18n";
+
+export const getStaticPaths = localeStaticPaths;
+const { t, path, group } = getI18n(Astro.url);
+---
+
+<Base title={t("try.title")} description={t("try.description")} header={false} footer={false} editor={false}>
+  <TryDemo client:load labels={group("try")} download={group("download")} backHref={path("/")} />
+</Base>

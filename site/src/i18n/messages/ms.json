@@ -5,6 +5,7 @@
     "homeLabel": "Laman utama {name}",
     "alpha": "Alpha",
     "skipToContent": "Langkau ke kandungan",
+    "editThisPage": "Sunting halaman ini",
     "language": "Bahasa"
   },
   "nav": {
@@ -41,7 +42,8 @@
       "coffee": "Belanja saya kopi",
       "portfolio": "Portfolio",
       "github": "GitHub"
-    }
+    },
+    "copyright": "© {year} {name}"
   },
   "download": {
     "button": "Muat turun untuk {platform}",
@@ -52,9 +54,9 @@
     "thanksDescription": "Muat turun anda akan bermula sebentar lagi.",
     "macSteps": "Buka DMG dan seret Orso ke Applications. Orso belum dinotarikan oleh Apple, jadi macOS akan menyekatnya pada kali pertama: buka System Settings → Privacy & Security dan klik Open Anyway, atau jalankan arahan ini sekali:",
     "macCost": "Notarisasi berharga $99 setahun. Jika Orso berguna untuk anda, belanja kopi dapat membantu menampung kosnya.",
-    "otherNote": "Orso percuma dan dibina pada masa lapang saya. Jika ia berguna untuk anda, belanja kopi membantu memastikan ia terus berjalan.",
     "coffee": "Belanja saya kopi",
-    "later": "Mungkin lain kali"
+    "later": "Mungkin lain kali",
+    "otherNote": "Orso percuma dan dibina pada masa lapang saya. Jika ia berguna untuk anda, belanja kopi membantu memastikan ia terus berjalan."
   },
   "search": {
     "hint": "Taip untuk mencari halaman, kemudian tekan Enter untuk membukanya.",
@@ -71,6 +73,47 @@
       "body": "Berikan pemasar dan penulis editor untuk Markdown yang sudah anda miliki. Setiap perubahan ialah pull request yang anda semak. Tiada apa-apa disiarkan sehingga anda tekan Publish.",
       "secondary": "Lihat apa yang ia boleh buat",
       "note": "Percuma dan sumber terbuka. Berjalan pada mesin anda. Kandungan kekal dalam repo anda.",
+      "shotAlt": "Orso sedang menunjukkan pratonton halaman utama laman: perenggan pengenalan dipilih dengan pemilih elemen, dan pembantu di sebelahnya telah memendekkannya atas permintaan.",
+      "rotating": {
+        "pr": "Setiap suntingan ialah pull request.",
+        "preview": "Setiap perubahan ada pratonton langsung.",
+        "agent": "Pasukan anda mendapat ejen AI sendiri.",
+        "publish": "Tiada apa yang disiarkan sehingga anda Publish."
+      },
+      "tour": {
+        "label": "Lawatan produk",
+        "pause": "Jeda",
+        "play": "Main",
+        "previous": "Skrin sebelumnya",
+        "next": "Skrin seterusnya",
+        "show": "Tunjuk {label}",
+        "slides": {
+          "preview": {
+            "label": "Pratonton",
+            "caption": "Pilih apa-apa pada halaman dan minta pembantu mengubahnya."
+          },
+          "task": {
+            "label": "Tugasan",
+            "caption": "Setiap perubahan bermula sebagai tugasan pada cabangnya sendiri."
+          },
+          "content": {
+            "label": "Kandungan",
+            "caption": "Sunting catatan dalam borang, dengan halaman langsung di sebelahnya."
+          },
+          "reviews": {
+            "label": "Semakan",
+            "caption": "Tugasan yang dihantar rakan sepasukan masuk ke peti masuk anda."
+          },
+          "changes": {
+            "label": "Perubahan",
+            "caption": "Lihat setiap baris yang berubah sebelum anda meluluskan."
+          },
+          "publish": {
+            "label": "Terbitkan",
+            "caption": "Sebaik tugasan diluluskan, Publish menggabungkannya ke main."
+          }
+        }
+      },
       "tabs": {
         "content": {
           "label": "Kandungan",
@@ -91,8 +134,299 @@
     },
     "logos": {
       "label": "Serasi dengan stack anda",
+      "title": "Berfungsi dengan stack yang sudah anda miliki",
+      "body": "Astro, Markdown dan GitHub untuk laman. Claude Code, Cursor, Codex atau OpenCode untuk ejen. Gunakan langganan Claude Code sedia ada, atau pelan mana-mana yang sudah anda bayar. Orso tidak menambah sebarang caj penggunaan AI.",
+      "stack": "Stack",
+      "agents": "Ejen",
+      "comingSoon": "Akan datang",
       "intro": "Serasi dengan stack dan ejen yang sudah anda gunakan",
       "outro": "Fail yang sama. Sejarah yang sama. Proses deploy yang sama."
+    },
+    "taskStory": {
+      "title": "Daripada permintaan hingga halaman langsung, menggunakan aliran kerja terbukti yang diandalkan pembangun.",
+      "steps": {
+        "start": {
+          "title": "Mulakan tugasan",
+          "body": "Laman langsung tidak boleh disunting terus. Setiap perubahan bermula sebagai tugasan, dan rakan sepasukan boleh mengambil mana-mana tugasan terbuka daripada menu Tasks.",
+          "points": {
+            "first": {
+              "title": "Namakan perubahan",
+              "body": "Penulis mengklik New task dan memberinya tajuk, seperti “New post: Launch week”."
+            },
+            "second": {
+              "title": "Cabangnya sendiri",
+              "body": "Setiap simpanan selepas itu masuk ke cabang tugasan itu sendiri, jadi main kekal seperti asal."
+            }
+          },
+          "shotAlt": "Panel New task dalam Orso, dengan tajuk \"New post: Launch week\" dan penerangan ringkas yang ditaip."
+        },
+        "edit": {
+          "title": "Sunting, atau minta ejen",
+          "body": "Borang untuk suntingan harian, ejen untuk yang lain.",
+          "points": {
+            "first": {
+              "title": "Borang dan teks kaya",
+              "body": "Catatan dan halaman dibuka sebagai borang dengan editor teks kaya, supaya penulis boleh mengubah kandungan tanpa menyentuh kod."
+            },
+            "second": {
+              "title": "Minta ejen",
+              "body": "Untuk apa-apa yang tidak mampu dibuat oleh borang, seperti seksyen baharu atau perubahan reka letak, mereka meminta ejen sendiri dalam bahasa biasa dan melihat pratonton dikemas kini."
+            }
+          },
+          "shotAlt": "Catatan Launch week dibuka dalam editor Content Orso: medannya di sebelah kiri, pratonton langsung halaman di sebelah kanan."
+        },
+        "review": {
+          "title": "Anda menyemaknya",
+          "body": "Tugasan masuk ke peti masuk Reviews anda.",
+          "points": {
+            "first": {
+              "title": "Semak pratonton",
+              "body": "Lihat halaman seperti rupanya nanti, dan buka What changed untuk melihat setiap suntingan."
+            },
+            "second": {
+              "title": "Luluskan atau hantar semula",
+              "body": "Luluskan, atau Send back dengan nota. Ia berfungsi seperti mana-mana pull request, kerana memang itulah ia."
+            }
+          },
+          "slides": {
+            "inbox": {
+              "alt": "Peti masuk Reviews yang menyenaraikan tugasan dua rakan sepasukan, dengan \"New post: Launch week\" oleh Maya ditandakan Needs review.",
+              "caption": "Tugasan yang dihantar rakan sepasukan masuk ke Reviews."
+            },
+            "conversation": {
+              "alt": "Tugasan Maya dibuka pada tab Conversation: penerangannya, satu commit yang ditolak dan notanya, dengan Send back dan Approve di bahagian atas.",
+              "caption": "Baca penerangan dan nota, kemudian Approve atau Send back."
+            },
+            "changes": {
+              "alt": "What changed untuk tugasan itu: catatan launch-week.md yang baharu, setiap baris tambahan diserlahkan.",
+              "caption": "What changed ialah diff yang sama dengan yang ada pada pull request."
+            }
+          }
+        },
+        "publish": {
+          "title": "Publish",
+          "body": "Sebaik diluluskan, menyiarkannya hanya satu klik.",
+          "points": {
+            "first": {
+              "title": "Gabung ke main",
+              "body": "Publish menggabungkan cabang tugasan ke main."
+            },
+            "second": {
+              "title": "Deploy anda, peraturan anda",
+              "body": "Deploy sedia ada anda menyiarkannya, dan perlindungan cabang masih terpakai."
+            }
+          },
+          "slides": {
+            "approved": {
+              "alt": "Menu status tugasan menunjukkan Greenlit, dengan pautan ke pratonton yang di-deploy dan GitHub serta butang Publish.",
+              "caption": "Sebaik tugasan Greenlit, Publish menggabungkannya ke main."
+            },
+            "merged": {
+              "alt": "Tugasan yang sama ditandakan Published, dengan pautan ke pratonton yang di-deploy dan pull request-nya di GitHub.",
+              "caption": "Diterbitkan. Deploy sedia ada anda menyiarkannya."
+            }
+          }
+        }
+      }
+    },
+    "setup": {
+      "title": "Sediakan dalam masa satu petang",
+      "steps": {
+        "download": {
+          "title": "Muat turun aplikasi Mac.",
+          "body": "Percuma dan sumber terbuka."
+        },
+        "open": {
+          "title": "Buka repo anda.",
+          "body": "Sambung GitHub, pilih repo, dan Orso memulakan pratonton."
+        },
+        "skill": {
+          "title": "Jalankan skill persediaan.",
+          "body": "Ia menambah integrasi dan DESIGN.md (serta orso.yml jika perlu) pada cabang yang anda semak. Mahu bermula dari kosong? Gunakan templat Astro terbina dalam."
+        }
+      },
+      "requirements": "macOS 11 atau lebih baharu · Astro 7 · repo GitHub",
+      "requirementsLink": "Adakah laman saya serasi?",
+      "shotAlt": "Skrin Projects Orso, dengan repositori acme/site sedia untuk dibuka.",
+      "shotCaption": "Buka mana-mana repo yang boleh anda push, atau mulakan daripada templat Astro.",
+      "tabsLabel": "Langkah persediaan",
+      "downloadShot": "Binaan Apple Silicon dan Intel",
+      "skillShot": {
+        "repo": "Dalam repo laman anda",
+        "ask": "Kemudian minta ejen pengekodan anda",
+        "prompt": "Set up this site for orso."
+      }
+    },
+    "faq": {
+      "title": "Soalan, terjawab.",
+      "intro": "Ada soalan lain? Tulis kepada pasukan kami. Manusia yang akan membalas, bukan bot tiket. {link} mempunyai panduan langkah demi langkah.",
+      "introLink": "Pusat bantuan",
+      "items": {
+        "sites": {
+          "question": "Laman apakah yang disokong, dan apakah yang ditambah pada repo saya?",
+          "answer": "Laman Astro 7 dengan branch main. Laman baharu bermula daripada templat Orso. Untuk laman sedia ada, Orso menambah integrasi kecil dan memuatkan koleksi anda melaluinya. Skil persediaan akan membuat perubahan itu pada satu branch untuk anda semak."
+        },
+        "live": {
+          "question": "Siapa yang menentukan apa yang disiarkan?",
+          "answer": "Anda, melalui GitHub. Setiap perubahan ialah pull request ke main, dan Publish menggabungkannya setelah diluluskan. Hidupkan perlindungan branch dan tiada apa-apa akan digabungkan tanpa semakan."
+        },
+        "break": {
+          "question": "Bolehkah seseorang merosakkan laman langsung?",
+          "answer": "Tidak secara tidak sengaja. Setiap perubahan masuk ke draf dengan pratontonnya sendiri, tiada apa-apa disiarkan sehingga seseorang menekan Publish, dan setiap simpanan ialah titik semak yang boleh anda kembalikan dengan satu klik."
+        },
+        "agent": {
+          "question": "Ejen AI manakah yang saya perlukan?",
+          "answer": "Claude, Cursor, Codex atau OpenCode. Jika pasukan anda sudah melanggan salah satu daripada tiga yang pertama, itu sahaja yang Orso perlukan. OpenCode menjalankan model percuma dan tidak memerlukan akaun."
+        },
+        "requirements": {
+          "question": "Apakah yang diperlukan pasukan saya untuk menjalankannya?",
+          "answer": "Sebuah Mac dengan macOS 11 atau lebih baharu, akaun GitHub dengan akses ke repo, dan tempat ejen yang sudah anda bayar (atau OpenCode, yang percuma). Orso ialah aplikasi desktop: tiada apa-apa untuk dihoskan dan tiada pelayan untuk dijalankan. Windows dan Linux tidak disokong."
+        },
+        "free": {
+          "question": "Bagaimana ia boleh percuma?",
+          "answer": "Project Orso ialah projek sumber terbuka, bukan produk dengan pelan langganan. Baca kodnya, fork, jalankan secara setempat — tiada peringkat berbayar dan tiada apa-apa di sebalik paywall."
+        },
+        "stop": {
+          "question": "Apa yang berlaku jika kami berhenti menggunakan Orso?",
+          "answer": "Tiada apa-apa yang berubah. Kandungan anda sentiasa dalam bentuk Markdown di repo anda sendiri, setiap perubahan sudah ada dalam sejarahnya, dan laman itu hanyalah fail statik biasa."
+        },
+        "who": {
+          "question": "Untuk siapa Project Orso?",
+          "answer": "Pasukan yang repo dimiliki oleh pembangun, tetapi kata-katanya dimiliki oleh pemasar, penulis dan pengasas. Ia memberi kumpulan kedua alat yang sudah digunakan oleh kumpulan pertama — draf, pratonton, semakan dan ejen pengekodan — tanpa perlu mempelajari semua itu."
+        },
+        "git": {
+          "question": "Adakah pasukan saya perlu tahu Git atau kod?",
+          "answer": "Tidak. Teks, catatan dan artikel bantuan mempunyai borang, dan apa-apa yang lebih besar boleh diserahkan kepada ejen dalam bahasa biasa. Mereka nampak draf, pratonton dan butang Publish, bukan branch atau commit."
+        },
+        "github": {
+          "question": "Adakah semua orang perlukan akaun GitHub?",
+          "answer": "Ya, dan itu sahaja bahagian GitHub yang akan mereka sentuh. Akses ditentukan oleh pasukan GitHub anda, jadi tiada log masuk kedua untuk diurus dan tiada senarai berasingan tentang siapa yang boleh menerbitkan."
+        },
+        "migrate": {
+          "question": "Perlukah saya memindahkan kandungan saya?",
+          "answer": "Tidak. Orso membaca Markdown yang sudah ada dalam repo anda. Buka repo dan catatan serta dokumen anda akan muncul sebagai koleksi."
+        },
+        "cms": {
+          "question": "Apakah bezanya dengan CMS yang dihoskan atau berasaskan Git?",
+          "answer": "CMS yang dihoskan menyimpan kandungan anda dalam pangkalan datanya sendiri. CMS berasaskan Git menyimpannya dalam repo anda dan memberi editor borang untuk medan yang anda konfigurasikan. Orso juga menyimpannya dalam repo anda, kemudian menambah pratonton langsung laman sebenar, semakan pull request dan ejen pengekodan untuk perubahan yang tidak boleh dibuat melalui borang."
+        }
+      }
+    },
+    "cta": {
+      "title": "Bersedia untuk pasukan anda menguruskan laman?",
+      "body": "Pasang Orso sekali dan sambungkan repo. Selepas itu, pasukan anda menyunting dengan draf, pratonton dan Publish.",
+      "github": "Lihat di GitHub",
+      "platforms": "macOS dan Linux.",
+      "facts": {
+        "free": {
+          "title": "Percuma dan sumber terbuka",
+          "detail": "Lesen MIT, tiada peringkat berbayar."
+        },
+        "repo": {
+          "title": "Kandungan kekal dalam repo anda",
+          "detail": "Markdown biasa yang sudah anda miliki."
+        },
+        "static": {
+          "title": "Fail statik, mana-mana hos",
+          "detail": "Tiada runtime dan tiada penguncian vendor."
+        }
+      }
+    },
+    "repoCms": {
+      "label": "Di sebalik tabir",
+      "title": "GitHub ialah CMS. Ejen ialah penyunting.",
+      "body": "Kandungan laman anda berada dalam repo sebagai Markdown dan kod. Mana-mana ejen pengekodan boleh menyuntingnya, dan setiap perubahan kembali sebagai pull request untuk anda semak.",
+      "points": {
+        "git": {
+          "title": "Ejen sudah faham Git.",
+          "body": "Kandungan ialah Markdown dan kod dalam repo, iaitu format yang dibina untuk disunting oleh ejen pengekodan. Tiada API CMS, tiada pemalam, tiada eksport."
+        },
+        "diff": {
+          "title": "Setiap suntingan ialah diff.",
+          "body": "Sama ada dibuat oleh manusia atau ejen, anda menyemaknya dalam pull request, dengan deploy pratonton, semakan dan sejarah. Perubahan yang buruk hanya satu revert jauhnya."
+        },
+        "agents": {
+          "title": "Lebih banyak ejen, lebih banyak peluang.",
+          "body": "Penulis membawa ejen yang sudah mereka bayar, dan repo yang sama berfungsi dengan mana-mana ejen yang muncul seterusnya. Apa-apa yang boleh membuka pull request boleh menyunting laman anda."
+        }
+      },
+      "shotAlt": "What changed untuk tugasan: catatan launch-week.md sebagai diff, dengan setiap baris tambahan diserlahkan.",
+      "art": {
+        "title": "Dokumen untuk v1.4",
+        "number": "#42",
+        "status": "Sedia untuk digabungkan",
+        "steps": {
+          "release": {
+            "who": "v1.4",
+            "text": "telah dikeluarkan"
+          },
+          "blog": {
+            "who": "Claude",
+            "text": "menulis catatan blog",
+            "meta": "+38"
+          },
+          "help": {
+            "who": "Claude",
+            "text": "mengemas kini dokumen bantuan",
+            "meta": "+6 −2"
+          },
+          "checks": {
+            "who": "Pratonton dan semakan",
+            "text": "lulus"
+          },
+          "review": {
+            "who": "Maya",
+            "text": "meluluskan perubahan"
+          }
+        }
+      },
+      "artAlt": "Pull request yang dibuka selepas keluaran: ejen menulis catatan blog dan mengemas kini dokumen bantuan, kemudian pratonton dan semakan lulus serta rakan sepasukan meluluskan, sedia untuk digabungkan.",
+      "agentsAlt": "Panel pembantu Orso: permintaan untuk memendekkan pengenalan dan menjadikannya lebih mudah diimbas, dan jawapan pembantu yang meringkaskannya kepada dua ayat pendek."
+    },
+    "keep": {
+      "title": "Apa yang anda kekalkan",
+      "items": {
+        "repo": {
+          "title": "Repo anda.",
+          "body": "Kandungan kekal sebagai Markdown dalam Git. Tiada apa-apa untuk dipindahkan."
+        },
+        "deploy": {
+          "title": "Deploy anda.",
+          "body": "Cloudflare, Netlify atau apa-apa lagi yang membina daripada main."
+        },
+        "rules": {
+          "title": "Peraturan anda.",
+          "body": "Perlindungan cabang, semakan wajib dan CODEOWNERS semuanya terpakai pada pull request Orso."
+        },
+        "agent": {
+          "title": "Pelan ejen anda.",
+          "body": "Penulis menggunakan langganan ejen yang sudah mereka bayar. Orso tidak menambah caj AI."
+        },
+        "host": {
+          "title": "Tiada apa-apa untuk dihoskan.",
+          "body": "Ia aplikasi Mac tanpa pelayan dan tanpa pangkalan data."
+        },
+        "undo": {
+          "title": "Tiada apa-apa untuk dibatalkan.",
+          "body": "Nyahpasang dan laman masih dibina, di-deploy dan mengekalkan sejarah penuhnya."
+        }
+      },
+      "art": {
+        "modified": "Diubah suai",
+        "anyHost": "Mana-mana hos",
+        "branchProtection": "Perlindungan cabang",
+        "requiredReviews": "Semakan wajib",
+        "macApp": "Aplikasi Mac",
+        "noServer": "Tiada pelayan",
+        "noDatabase": "Tiada pangkalan data",
+        "runsLocally": "Berjalan pada Mac anda",
+        "live": "Langsung",
+        "commits": {
+          "one": "New post: Launch week",
+          "two": "Update the pricing FAQ",
+          "three": "New help article: Connect GitHub"
+        }
+      }
     },
     "features": {
       "eyebrow": "Dibina di atas repo anda",
@@ -191,78 +525,16 @@
       "source": "Coding Agents & Complexity Budgets",
       "noteTitle": "Nota daripada pembuat",
       "note": "Langkah itu berkesan apabila semua yang menyunting laman sudah bekerja seperti pembangun. Kebanyakan pasukan pemasaran tidak. Orso memberi mereka borang, draf dan butang Publish — manakala kandungan kekal dalam repo anda. Jika ia belum cukup mudah untuk rakan sekerja bukan teknikal saya sendiri, ia belum siap."
-    },
-    "faq": {
-      "title": "Soalan, terjawab.",
-      "intro": "Ada soalan lain? Tulis kepada pasukan kami. Manusia yang akan membalas, bukan bot tiket. {link} mempunyai panduan langkah demi langkah.",
-      "introLink": "Pusat bantuan",
-      "items": {
-        "who": {
-          "question": "Untuk siapa Project Orso?",
-          "answer": "Pasukan yang repo dimiliki oleh pembangun, tetapi kata-katanya dimiliki oleh pemasar, penulis dan pengasas. Ia memberi kumpulan kedua alat yang sudah digunakan oleh kumpulan pertama — draf, pratonton, semakan dan ejen pengekodan — tanpa perlu mempelajari semua itu."
-        },
-        "git": {
-          "question": "Adakah pasukan saya perlu tahu Git atau kod?",
-          "answer": "Tidak. Teks, catatan dan artikel bantuan mempunyai borang, dan apa-apa yang lebih besar boleh diserahkan kepada ejen dalam bahasa biasa. Mereka nampak draf, pratonton dan butang Publish, bukan branch atau commit."
-        },
-        "github": {
-          "question": "Adakah semua orang perlukan akaun GitHub?",
-          "answer": "Ya, dan itu sahaja bahagian GitHub yang akan mereka sentuh. Akses ditentukan oleh pasukan GitHub anda, jadi tiada log masuk kedua untuk diurus dan tiada senarai berasingan tentang siapa yang boleh menerbitkan."
-        },
-        "migrate": {
-          "question": "Perlukah saya memindahkan kandungan saya?",
-          "answer": "Tidak. Orso membaca Markdown yang sudah ada dalam repo anda. Buka repo dan catatan serta dokumen anda akan muncul sebagai koleksi."
-        },
-        "sites": {
-          "question": "Laman apakah yang disokong, dan apakah yang ditambah pada repo saya?",
-          "answer": "Laman Astro 7 dengan branch main. Laman baharu bermula daripada templat Orso. Untuk laman sedia ada, Orso menambah integrasi kecil dan memuatkan koleksi anda melaluinya. Skil persediaan akan membuat perubahan itu pada satu branch untuk anda semak."
-        },
-        "live": {
-          "question": "Siapa yang menentukan apa yang disiarkan?",
-          "answer": "Anda, melalui GitHub. Setiap perubahan ialah pull request ke main, dan Publish menggabungkannya setelah diluluskan. Hidupkan perlindungan branch dan tiada apa-apa akan digabungkan tanpa semakan."
-        },
-        "cms": {
-          "question": "Apakah bezanya dengan CMS yang dihoskan atau berasaskan Git?",
-          "answer": "CMS yang dihoskan menyimpan kandungan anda dalam pangkalan datanya sendiri. CMS berasaskan Git menyimpannya dalam repo anda dan memberi editor borang untuk medan yang anda konfigurasikan. Orso juga menyimpannya dalam repo anda, kemudian menambah pratonton langsung laman sebenar, semakan pull request dan ejen pengekodan untuk perubahan yang tidak boleh dibuat melalui borang."
-        },
-        "break": {
-          "question": "Bolehkah seseorang merosakkan laman langsung?",
-          "answer": "Tidak secara tidak sengaja. Setiap perubahan masuk ke draf dengan pratontonnya sendiri, tiada apa-apa disiarkan sehingga seseorang menekan Publish, dan setiap simpanan ialah titik semak yang boleh anda kembalikan dengan satu klik."
-        },
-        "agent": {
-          "question": "Ejen AI manakah yang saya perlukan?",
-          "answer": "Claude, Cursor, Codex atau OpenCode. Jika pasukan anda sudah melanggan salah satu daripada tiga yang pertama, itu sahaja yang Orso perlukan. OpenCode menjalankan model percuma dan tidak memerlukan akaun."
-        },
-        "free": {
-          "question": "Bagaimana ia boleh percuma?",
-          "answer": "Project Orso ialah projek sumber terbuka, bukan produk dengan pelan langganan. Baca kodnya, fork, jalankan secara setempat — tiada peringkat berbayar dan tiada apa-apa di sebalik paywall."
-        },
-        "stop": {
-          "question": "Apa yang berlaku jika kami berhenti menggunakan Orso?",
-          "answer": "Tiada apa-apa yang berubah. Kandungan anda sentiasa dalam bentuk Markdown di repo anda sendiri, setiap perubahan sudah ada dalam sejarahnya, dan laman itu hanyalah fail statik biasa."
-        }
-      }
-    },
-    "cta": {
-      "title": "Bersedia untuk pasukan anda menguruskan laman?",
-      "body": "Pasang Orso sekali dan sambungkan repo. Selepas itu, pasukan anda menyunting dengan draf, pratonton dan Publish.",
-      "github": "Lihat di GitHub",
-      "platforms": "macOS dan Linux.",
-      "facts": {
-        "free": {
-          "title": "Percuma dan sumber terbuka",
-          "detail": "Lesen MIT, tiada peringkat berbayar."
-        },
-        "repo": {
-          "title": "Kandungan kekal dalam repo anda",
-          "detail": "Markdown biasa yang sudah anda miliki."
-        },
-        "static": {
-          "title": "Fail statik, mana-mana hos",
-          "detail": "Tiada runtime dan tiada penguncian vendor."
-        }
-      }
     }
+  },
+  "try": {
+    "title": "Cuba Orso",
+    "description": "Cuba editor Orso dalam pelayar anda pada projek contoh. Tiada apa-apa yang disimpan atau dihantar ke mana-mana.",
+    "frameTitle": "Demo editor Orso",
+    "loading": "Membuka editor…",
+    "demoBadge": "Mod demo",
+    "demoNotice": "Anda sedang mencuba Orso pada projek contoh. Tiada apa yang anda lakukan di sini disimpan atau dihantar ke mana-mana.",
+    "back": "Kembali ke laman"
   },
   "blog": {
     "title": "Blog",

@@ -96,8 +96,11 @@
 /web/src/app/                        @Blaise1030
 /web/src/core/                       @Blaise1030
 /web/src/components/                 @Blaise1030
+/packages/ui/                        @Blaise1030
 /web/src/ui/                         @Blaise1030
 /web/src/lib/                        @Blaise1030
+/web/src/demo/                       @Blaise1030
+/web/demo.html                       @Blaise1030
 /web/src/test/                       @Blaise1030
 /web/src/domain/                     @Blaise1030
 /web/src/application/                @Blaise1030
