@@ -12,3 +12,9 @@ test("the demo banner sets its own dark background, so its light back arrow show
   assert.match(banner, /(^|\s)bg-night(\s|$)/);
   assert.match(banner, /(^|\s)text-on-night(\s|$)/);
 });
+
+test("the banner title is light too: Nuxt UI's own title colour would be dark on the dark banner", () => {
+  const title = tryDemo.match(/<UBanner[\s\S]*?title: '([^']*)'/)[1];
+  assert.match(title, /(^|\s)text-on-night(\s|$)/);
+});
+
