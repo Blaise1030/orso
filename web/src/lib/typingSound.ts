@@ -41,7 +41,7 @@ export function loadPack(id: SoundPack): Promise<Pack> {
   if (!ctx) return Promise.reject(new Error("Web Audio is unavailable"));
   const { release, special } = SOUND_PACKS[id] as { release: string | null; special: Special[] };
   const buffer = (name: string) =>
-    fetch(`/sounds/${id}/${name}.mp3`)
+    fetch(`${import.meta.env.BASE_URL}sounds/${id}/${name}.mp3`)
       .then(res => { if (!res.ok) throw new Error(res.statusText); return res.arrayBuffer(); })
       .then(data => ctx.decodeAudioData(data));
   const keyRelease = release ? buffer(release) : null;

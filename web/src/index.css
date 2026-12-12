@@ -2,6 +2,9 @@
 @import "tw-animate-css";
 @import "@nuxt/ui";
 
+/* Classes used by the shared components (../packages/ui). */
+@source "../../packages/ui/src";
+
 /* Nuxt UI Input/Button size variants live in theme objects, not in our Vue class attributes.
    With `experimental.componentDetection`, those decimal paddings can be dropped from the
    built CSS — preflight then leaves controls flush to their ring. Keep them always. */

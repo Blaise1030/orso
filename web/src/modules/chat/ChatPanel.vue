@@ -9,9 +9,9 @@ import { useDaemon } from "@/core/daemon";
 import type { ChatHistory as ChatHistoryData, UiChunk } from "@/core/types";
 import UAlert from "@nuxt/ui/components/Alert.vue";
 import UBadge from "@nuxt/ui/components/Badge.vue";
+import { ChatEmpty, ChatHeader } from "@orso/ui";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UCard from "@nuxt/ui/components/Card.vue";
-import UEmpty from "@nuxt/ui/components/Empty.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import UChatShimmer from "@nuxt/ui/components/ChatShimmer.vue";
 import { useProjectsStore } from "@/modules/projects";
@@ -870,47 +870,46 @@ defineExpose({ insert, insertReference, send: sendWithPageContext, startNew, bus
     data-testid="chat-panel"
     class="text-default bg-background flex h-full min-h-0 flex-col"
   >
-    <div
+    <ChatHeader
       data-testid="chat-header"
-      class="flex h-10 shrink-0 items-center gap-1 px-1.5"
+      :title="activeSummary?.title || 'New chat'"
+      new-chat-label="New chat"
       :data-tauri-drag-region="macDesktop && layout !== 'floating' ? 'deep' : undefined"
+      @new="startNew"
     >
-      <ChatHistory
-        v-model:open="historyOpen"
-        :chats="chats"
-        :active-id="activeId"
-        :running-ids="store.runningChatIds(projectId)"
-        @pick="store.setActive(projectId, $event)"
-        @remove="removeChat"
-      />
-      <ChatTitle class="flex-1 px-1 text-sm" :title="activeSummary?.title || 'New chat'" data-testid="chat-title" />
-      <UBadge
-        v-if="syncPhase"
-        color="neutral"
-        :variant="syncPhaseBadge(syncPhase) === 'outline' ? 'outline' : 'soft'"
-        data-testid="sync-phase"
-        class="shrink-0"
-        :label="PHASE_LABEL[syncPhase]"
-      />
-      <UButton
-        v-if="isSync && !syncTerminal"
-        color="neutral"
-        variant="ghost"
-        size="sm"
-        data-testid="sync-end"
-        :label="SYNC_ACTIONS.end"
-        @click="changes.endSyncChat(projectId, activeSyncSessionId, activeId ?? undefined)"
-      />
-      <UButton
-        color="neutral"
-        variant="ghost"
-        size="sm"
-        icon="i-hugeicons-plus-sign"
-        aria-label="New chat"
-        data-testid="chat-new"
-        @click="startNew"
-      />
-      <template v-if="layout === 'floating'">
+      <template #leading>
+        <ChatHistory
+          v-model:open="historyOpen"
+          :chats="chats"
+          :active-id="activeId"
+          :running-ids="store.runningChatIds(projectId)"
+          @pick="store.setActive(projectId, $event)"
+          @remove="removeChat"
+        />
+      </template>
+      <template #title>
+        <ChatTitle class="flex-1 px-1 text-sm" :title="activeSummary?.title || 'New chat'" data-testid="chat-title" />
+      </template>
+      <template #actions>
+        <UBadge
+          v-if="syncPhase"
+          color="neutral"
+          :variant="syncPhaseBadge(syncPhase) === 'outline' ? 'outline' : 'soft'"
+          data-testid="sync-phase"
+          class="shrink-0"
+          :label="PHASE_LABEL[syncPhase]"
+        />
+        <UButton
+          v-if="isSync && !syncTerminal"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          data-testid="sync-end"
+          :label="SYNC_ACTIONS.end"
+          @click="changes.endSyncChat(projectId, activeSyncSessionId, activeId ?? undefined)"
+        />
+      </template>
+      <template v-if="layout === 'floating'" #end>
         <UButton
           color="neutral"
           variant="ghost"
@@ -921,7 +920,7 @@ defineExpose({ insert, insertReference, send: sendWithPageContext, startNew, bus
           @click="emit('minimize')"
         />
       </template>
-    </div>
+    </ChatHeader>
 
     <div
       v-if="loadingChat"
@@ -932,33 +931,14 @@ defineExpose({ insert, insertReference, send: sendWithPageContext, startNew, bus
       <UIcon name="i-hugeicons-loading-03" class="size-4 animate-spin" aria-hidden="true" />
       <span>Loading chat…</span>
     </div>
-    <UEmpty
+    <ChatEmpty
       v-else-if="messages.length === 0"
-      variant="naked"
-      icon="i-hugeicons-message-01"
       title="What should we change?"
       description="Your assistant edits your site and saves a checkpoint after each turn."
-      size="sm"
-      class="min-h-0 flex-1 px-3"
-      :ui="{ body: 'w-full', actions: 'w-full' }"
-    >
-      <template #actions>
-        <div class="flex w-full flex-col gap-2">
-          <UButton
-            v-for="s in SUGGESTIONS"
-            :key="s"
-            color="neutral"
-            variant="outline"
-            size="sm"
-            block
-            class="justify-start py-2 text-left whitespace-normal"
-            data-testid="chat-suggestion"
-            :label="s"
-            @click="suggest(s)"
-          />
-        </div>
-      </template>
-    </UEmpty>
+      :suggestions="SUGGESTIONS"
+      suggestion-testid="chat-suggestion"
+      @pick="suggest"
+    />
     <!-- The working indicator floats over the bottom edge; keep the last line clear of it. -->
     <ChatTranscript
       v-else

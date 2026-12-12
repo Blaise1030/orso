@@ -4,9 +4,9 @@ import { useRouter } from "vue-router";
 import { bindingKbds } from "@/lib/keybindings";
 import { toast } from "@/lib/toast";
 import type { DropdownMenuItem } from "@nuxt/ui";
+import { TaskActionsView } from "@orso/ui";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UDropdownMenu from "@nuxt/ui/components/DropdownMenu.vue";
-import UFieldGroup from "@nuxt/ui/components/FieldGroup.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import type { ChecksState, PrState, PrStatus } from "@/core/types";
@@ -149,6 +149,14 @@ const shareLabel = computed(() => {
   if (store.prUrl) return store.sharing ? "Updating…" : "Update preview";
   return store.sharing ? "Sharing…" : "Share preview";
 });
+/** What the shared view shows for Share preview. */
+const shareAction = computed(() => ({
+  label: shareLabel.value,
+  icon: store.prUrl ? "i-hugeicons-cloud-upload" : "i-hugeicons-share-08",
+  tooltip: shareBlocked.value ? "Make an edit first: there's nothing in this task to share yet." : shareLabel.value,
+  loading: store.sharing,
+  disabled: shareBlocked.value,
+}));
 async function onShare() {
   const branch = store.active?.branch;
   if (!branch) return;
@@ -206,95 +214,69 @@ function openChanges() {
       />
     </UTooltip>
   </template>
-  <div v-else class="flex shrink-0 items-center gap-1" data-testid="task-actions">
-    <!-- Share first: it is the step you take most while working. -->
-    <UTooltip
-      v-if="showShare"
-      :text="shareBlocked ? 'Make an edit first: there\'s nothing in this task to share yet.' : shareLabel"
-      :content="{ side: 'bottom' }"
-    >
-      <span class="inline-flex">
+  <TaskActionsView
+    v-else
+    :share="showShare ? shareAction : null"
+    :changes="{
+      label: 'Changes',
+      added: diff.added,
+      removed: diff.removed,
+      tooltip: `${diff.files.length} ${diff.files.length === 1 ? 'file' : 'files'} changed from the live site`,
+    }"
+    @share="onShare"
+    @changes="openChanges"
+  >
+    <template #status>
+      <!-- Status is a button: its menu holds the links out, the review step and Publish. -->
+      <!-- Non-modal: a modal menu locks <body>, which restyles the whole workspace behind it. -->
+      <UDropdownMenu :items="statusItems" :modal="false" :content="{ align: 'end' }" :ui="{ content: 'min-w-60' }">
         <UButton
           color="neutral"
           variant="outline"
           size="sm"
-          :icon="store.prUrl ? 'i-hugeicons-cloud-upload' : 'i-hugeicons-share-08'"
-          :label="shareLabel"
-          :loading="store.sharing"
-          :disabled="store.sharing || shareBlocked"
-          data-testid="share-preview"
-          @click="onShare"
-        />
-      </span>
-    </UTooltip>
-
-    <!-- Changes and status as one segmented control: what this task changes, then where it stands. -->
-    <UFieldGroup size="sm" data-testid="task-status-group">
-    <UTooltip :text="`${diff.files.length} ${diff.files.length === 1 ? 'file' : 'files'} changed from the live site`" :content="{ side: 'bottom' }">
+          trailing-icon="i-hugeicons-arrow-down-01"
+          :ui="{ trailingIcon: 'size-3.5 text-dimmed' }"
+          :aria-label="`Task status: ${label}`"
+          class="relative"
+          data-testid="task-status"
+          :data-state="status?.state ?? 'unshared'"
+        >
+          <UIcon :name="icon.name" class="size-3.5 shrink-0" :class="icon.class" aria-hidden="true" />
+          <span class="text-xs whitespace-nowrap">{{ label }}</span>
+          <span
+            v-if="store.protectionHint"
+            class="bg-warning ring-background absolute -top-0.5 -right-0.5 size-2 rounded-full ring-2"
+            aria-hidden="true"
+            data-testid="task-status-hint"
+          />
+        </UButton>
+        <template #checks>
+          <span v-if="checks" class="flex items-center gap-2 text-xs font-normal" data-testid="task-checks">
+            <UIcon :name="checks.icon.name" class="size-3.5 shrink-0" :class="checks.icon.class" aria-hidden="true" />
+            <span :class="status?.checks === 'failing' ? 'text-error' : 'text-muted'">{{ checks.text }}</span>
+          </span>
+        </template>
+        <template #protection>
+          <div class="max-w-72 font-normal" @click.stop @keydown.stop>
+            <ProtectionHint :project-id="projectId" flow />
+          </div>
+        </template>
+        <template #sent-back>
+          <span class="text-default max-w-64 text-xs font-normal whitespace-pre-wrap" data-testid="task-sent-back">{{ sentBack }}</span>
+        </template>
+      </UDropdownMenu>
+    </template>
+    <template #end>
       <UButton
+        v-if="store.needsSignIn"
         color="neutral"
         variant="outline"
         size="sm"
-        icon="i-hugeicons-git-compare"
-        :ui="{ leadingIcon: 'size-3.5 text-muted' }"
-        aria-label="Changes"
-        data-testid="task-changes"
-        @click="openChanges"
-      >
-        <span class="text-xs">Changes</span>
-        <span class="text-success text-xs tabular-nums" data-testid="task-changes-added">+{{ diff.added }}</span>
-        <span class="text-error text-xs tabular-nums" data-testid="task-changes-removed">−{{ diff.removed }}</span>
-      </UButton>
-    </UTooltip>
-    <!-- Status is a button: its menu holds the links out, the review step and Publish. -->
-    <!-- Non-modal: a modal menu locks <body>, which restyles the whole workspace behind it. -->
-    <UDropdownMenu :items="statusItems" :modal="false" :content="{ align: 'end' }" :ui="{ content: 'min-w-60' }">
-      <UButton
-        color="neutral"
-        variant="outline"
-        size="sm"
-        trailing-icon="i-hugeicons-arrow-down-01"
-        :ui="{ trailingIcon: 'size-3.5 text-dimmed' }"
-        :aria-label="`Task status: ${label}`"
-        class="relative"
-        data-testid="task-status"
-        :data-state="status?.state ?? 'unshared'"
-      >
-        <UIcon :name="icon.name" class="size-3.5 shrink-0" :class="icon.class" aria-hidden="true" />
-        <span class="text-xs whitespace-nowrap">{{ label }}</span>
-        <span
-          v-if="store.protectionHint"
-          class="bg-warning ring-background absolute -top-0.5 -right-0.5 size-2 rounded-full ring-2"
-          aria-hidden="true"
-          data-testid="task-status-hint"
-        />
-      </UButton>
-      <template #checks>
-        <span v-if="checks" class="flex items-center gap-2 text-xs font-normal" data-testid="task-checks">
-          <UIcon :name="checks.icon.name" class="size-3.5 shrink-0" :class="checks.icon.class" aria-hidden="true" />
-          <span :class="status?.checks === 'failing' ? 'text-error' : 'text-muted'">{{ checks.text }}</span>
-        </span>
-      </template>
-      <template #protection>
-        <div class="max-w-72 font-normal" @click.stop @keydown.stop>
-          <ProtectionHint :project-id="projectId" flow />
-        </div>
-      </template>
-      <template #sent-back>
-        <span class="text-default max-w-64 text-xs font-normal whitespace-pre-wrap" data-testid="task-sent-back">{{ sentBack }}</span>
-      </template>
-    </UDropdownMenu>
-    </UFieldGroup>
-
-    <UButton
-      v-if="store.needsSignIn"
-      color="neutral"
-      variant="outline"
-      size="sm"
-      icon="i-hugeicons-login-03"
-      label="Connect GitHub"
-      data-testid="share-sign-in"
-      :to="{ path: '/settings', query: { tab: 'github' } }"
-    />
-  </div>
+        icon="i-hugeicons-login-03"
+        label="Connect GitHub"
+        data-testid="share-sign-in"
+        :to="{ path: '/settings', query: { tab: 'github' } }"
+      />
+    </template>
+  </TaskActionsView>
 </template>

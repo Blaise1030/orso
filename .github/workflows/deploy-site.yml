@@ -30,6 +30,16 @@ on:
     paths: &site-paths
       - "site/**"
       - ".github/workflows/deploy-site.yml"
+      # The landing page embeds the app (web/) running on a fake daemon, built in the steps below.
+      - "web/src/**"
+      - "web/demo.html"
+      - "web/vite.config.ts"
+      - "web/package.json"
+      - "web/pnpm-lock.yaml"
+      - "packages/ui/**"
+      - "!web/src/**/*.test.ts"
+      - "!packages/ui/**/*.md"
+      - "!packages/ui/**/*.test.ts"
       # Not part of the built site: agent notes, skills and the node tests (CI never runs them).
       - "!site/*.md"
       - "!site/**/AGENTS.md"
@@ -75,13 +85,22 @@ jobs:
           RAW_BRANCH: ${{ github.head_ref || github.ref_name }}
         run: echo "name=$(bash .github/scripts/preview-alias.sh "$RAW_BRANCH" "$WORKER_NAME")" >> "$GITHUB_OUTPUT"
 
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: site/package-lock.json
 
       - run: npm ci
+
+      # The Orso app, built against a fake daemon, becomes public/app-demo: the landing page's
+      # "Edit this page" opens it. `npm run build` below ships it with the site.
+      - run: pnpm -C ../web install --frozen-lockfile
+      - run: npm run demo
 
       # Fails on content-schema errors and missing section ids. PUBLIC_SITE_URL (a repo
       # variable) sets the absolute URL used in canonical links, the sitemap and social cards.

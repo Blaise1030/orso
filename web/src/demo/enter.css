@@ -1,0 +1,7 @@
+/* The demo opens with its top bar sliding down and its chat column sliding in from the right. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-shell-bar] { animation: demo-from-top 700ms var(--ease-settle, cubic-bezier(0.16, 1, 0.3, 1)) both; }
+  [data-shell-chat] { animation: demo-from-right 900ms var(--ease-settle, cubic-bezier(0.16, 1, 0.3, 1)) 150ms both; }
+}
+@keyframes demo-from-top { from { translate: 0 -100%; } }
+@keyframes demo-from-right { from { translate: 3rem 0; } }

@@ -3,3 +3,5 @@ dist/
 .astro/
 .env
 .DS_Store
+# The Orso app built for the landing page's editor demo (npm run demo)
+public/app-demo/

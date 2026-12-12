@@ -167,7 +167,8 @@ export function select(changed, root = ".") {
     }
     for (const [prefix, mods] of RUST_INPUTS) if (f.startsWith(prefix)) mods.forEach((m) => rustChanged.add(m));
 
-    // Web
+    // Web. The shared components (packages/ui) render in every web suite, so any change there runs them all.
+    if (f.startsWith("packages/ui/")) out.web_all = true;
     if (top === "web") {
       if (WEB_ALL.some((p) => f.startsWith(p))) out.web_all = true;
       else if (second === "src" || second === "packages") {

@@ -1,5 +1,6 @@
 ---
 import Painting from "../Painting.astro";
+import RepoOpsArt from "../RepoOpsArt.astro";
 import { getI18n } from "../../i18n";
 import { landingShot } from "../../lib/landingShots";
 import type { PaintingId } from "../../lib/paintings";
@@ -14,7 +15,7 @@ const { t } = getI18n(Astro.url);
 const cards: {
   key: "agents" | "diff";
   painting: PaintingId;
-  shot: Awaited<ReturnType<typeof landingShot>>;
+  shot: Awaited<ReturnType<typeof landingShot>> | null;
   alt: string;
   crop: string;
   frame: string;
@@ -22,10 +23,10 @@ const cards: {
   {
     key: "agents",
     painting: "toledo",
-    shot: await landingShot("hero-workspace"),
-    alt: t("home.repoCms.agentsAlt"),
-    crop: "object-right-top",
-    frame: "aspect-2/3 h-full",
+    shot: null,
+    alt: t("home.repoCms.artAlt"),
+    crop: "",
+    frame: "w-full max-w-xs",
   },
   {
     key: "diff",
@@ -56,6 +57,7 @@ const cards: {
           <Painting id={card.painting} />
           <div class="absolute inset-0 bg-night/20" aria-hidden="true"></div>
           <figure class:list={["relative m-0 overflow-hidden rounded-lg border border-line bg-surface shadow-raised", card.frame]}>
+            {card.shot ? (
             <picture>
               <source media="(prefers-color-scheme: dark)" srcset={card.shot.dark.srcSet} sizes="(min-width: 48rem) 28rem, 90vw" />
               <img
@@ -70,6 +72,9 @@ const cards: {
                 class:list={["block size-full object-cover", card.crop]}
               />
             </picture>
+            ) : (
+              <div role="img" aria-label={card.alt}><RepoOpsArt /></div>
+            )}
           </figure>
         </div>
         <div class="px-8 pt-6 pb-8">

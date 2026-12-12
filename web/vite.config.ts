@@ -10,7 +10,13 @@ import { pwaOptions } from "./pwa.config.ts";
 const daemonPort = process.env.ORSO_DAEMON_PORT ?? "7800";
 const uiPort = Number(process.env.ORSO_VITE_PORT ?? 5173);
 
-export default defineConfig({
+const sharedUi = path.resolve(import.meta.dirname, "../packages/ui/src/index.ts");
+const nuxtUiComponents = path.resolve(import.meta.dirname, "node_modules/@nuxt/ui/dist/runtime/components");
+
+// `vite build --mode demo` builds the marketing site's embedded demo (demo.html, src/demo/) instead of the app.
+export default defineConfig(({ mode }) => ({
+  // Served by the site under /app-demo/.
+  base: mode === "demo" ? "/app-demo/" : undefined,
   plugins: [
     vue(),
     // Nuxt UI registers Tailwind's Vite plugin itself, so `@tailwindcss/vite` is not added here.
@@ -103,31 +109,42 @@ export default defineConfig({
       },
       // The app runs offline (embedded in the daemon / desktop shell): bundle every Hugeicons icon
       // used in `icon="i-hugeicons-…"` props instead of fetching from the Iconify API.
-      icon: { clientBundle: { scan: true } },
+      icon: { clientBundle: { scan: { globInclude: ["src/**/*.{vue,ts}", "../packages/ui/src/**/*.vue"] } } },
       // Only generate theme CSS for the Nuxt UI components the app uses (scanned at startup, so
       // restart `vite` after using a new component). Without it, every component's classes ship.
       experimental: { componentDetection: true },
     }),
-    VitePWA(pwaOptions),
+    // The demo is a page inside the site, not an installable app: no service worker.
+    ...(mode === "demo" ? [] : [VitePWA(pwaOptions)]),
   ],
   build: {
+    ...(mode === "demo" ? { outDir: "dist-demo", rollupOptions: { input: path.resolve(import.meta.dirname, "demo.html") } } : {}),
     // The chunks above Vite's 500 kB default are all loaded on demand: Shiki grammars (cpp,
     // emacs-lisp, its wasm) when a file in that language is opened, and the rich editor with an
     // entry. Start-up size is guarded by scripts/check-pwa.mjs (the shell's byte budget) instead.
     chunkSizeWarningLimit: 800,
   },
   resolve: {
-    alias: {
-      "@": path.resolve(import.meta.dirname, "./src"),
-    },
+    // `@orso/ui` is source shared with the marketing site (../packages/ui); it is not installed.
+    // Its imports of Vue and Nuxt UI resolve from here, since that folder has no node_modules.
+    alias: [
+      { find: "@", replacement: path.resolve(import.meta.dirname, "./src") },
+      { find: /^@orso\/ui$/, replacement: sharedUi },
+      { find: /^@nuxt\/ui\/components\//, replacement: `${nuxtUiComponents}/` },
+    ],
+    dedupe: ["vue"],
   },
   test: {
+    // The shared package's tests import test tools from here, not from their own (absent) node_modules.
+    alias: { "@vue/test-utils": path.resolve(import.meta.dirname, "node_modules/@vue/test-utils") },
     environment: "node",
-    include: ["src/**/*.test.ts", "packages/*/src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "../packages/ui/src/**/*.test.ts"],
     // Component tests opt in with `// @vitest-environment happy-dom`; never load iframe URLs.
     environmentOptions: { happyDOM: { settings: { disableIframePageLoading: true } } },
   },
   server: {
+    // Serve the shared package, which sits outside web/.
+    fs: { allow: [path.resolve(import.meta.dirname, "..")] },
     // Fixed so the daemon's dev ready link (`just dev`, --ui-url) always points here.
     port: uiPort,
     strictPort: true,
@@ -139,4 +156,4 @@ export default defineConfig({
       "/preview": `http://127.0.0.1:${daemonPort}`,
     },
   },
-});
+}));

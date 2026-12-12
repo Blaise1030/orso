@@ -171,7 +171,7 @@ Buttons use `--radius-md` (0.5rem) and are compact, never pills. Product panels,
 | `--spacing-handle` | 0.5rem | Side of the square handles on frame rules |
 | `--spacing-grid` | 2.5rem | Cell size of the `bg-grid` hairline grid behind the footer band |
 
-There is one orchestrated page-load moment: the hero headline arrives word by word with a short blur, followed by the lead, actions and product panel. Nothing fades in on scroll. Motion after load answers an action (a tab click, an FAQ opening, a page change). Scrolling is the browser's own: no smoothed or eased wheel scrolling and no `scroll-behavior: smooth`, so anchor links jump straight to their section. Under `prefers-reduced-motion: reduce` every animation, transition and view transition is switched off.
+There is one orchestrated page-load moment: the hero headline arrives word by word with a short blur, followed by the lead, actions and product panel. Nothing fades in on scroll. Two ambient loops are allowed: the logo marquee and the release illustration in `RepoOpsArt` (`art-step-*`, a 12s cycle: rows arrive in turn, hold, fade and restart; static under `prefers-reduced-motion`). Motion after load answers an action (a tab click, an FAQ opening, a page change). Scrolling is the browser's own: no smoothed or eased wheel scrolling and no `scroll-behavior: smooth`, so anchor links jump straight to their section. Under `prefers-reduced-motion: reduce` every animation, transition and view transition is switched off.
 
 ## Components
 
@@ -194,3 +194,7 @@ Do use the tokens and shared utilities (`page`, `label`, `link`, `button`, `butt
 ## Voice & Tone
 
 Calm, plain and specific. Lead with the repo reframe and the team handoff; treat the agent as a supporting capability. Say what happens: a draft, a preview, a Publish button. Headlines in sentence case and outcome-led; buttons name the outcome ("Get Orso", "See what it does"). No cleverness that hides the point.
+
+## Editor demo (landing page)
+
+The "Edit this page" switch (`EditorMode.vue`, centred at the bottom of every page) opens `/try` on the page's own module (blog and help entries open in Content, other pages in the preview) (`TryDemo.vue`), which shows the real Orso app, running on a fake daemon, full-window under a banner. The app is built from `web/` (`vite build --mode demo`) into `public/app-demo/`; its preview shows the landing page again, embedded, where the pill hides itself. The banner slides down and the app scales up (no fades); the app's own top bar and chat column enter from the top and the right. The app brings its own styles inside the frame, so nothing here styles it.

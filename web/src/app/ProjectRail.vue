@@ -1,12 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { RouterLink, useRoute, useRouter, type RouteLocationRaw } from "vue-router";
 import { TooltipProvider } from "reka-ui";
-import UButton from "@nuxt/ui/components/Button.vue";
-import USeparator from "@nuxt/ui/components/Separator.vue";
-import UTooltip from "@nuxt/ui/components/Tooltip.vue";
-import { cn } from "@/lib/utils";
-import SegmentedControl, { type Segment } from "@/components/ui/SegmentedControl.vue";
+import { ProjectRailView, type RailTab } from "@orso/ui";
+import type { Segment } from "@/components/ui/SegmentedControl.vue";
 import { bindingHint, bindingKbds, GO_TABS, type ActionId } from "@/lib/keybindings";
 import { useActionHandler } from "@/lib/keybindingDispatch";
 import { isTabHidden, loadTabOrder, tabOrderChanged } from "@/lib/tabOrder";
@@ -93,89 +90,31 @@ useActionHandler("reviewMode", () => {
   void router.push(projectPath(props.projectId, reviewing.value ? buildTab.value : "review"));
 });
 
-/** The selected tab shows its label; the others are icon-only. */
-function tabUi(isActive: boolean) {
-  return {
-    base: cn("h-6 justify-center rounded-[5px] transition-none", isActive ? "gap-1.5 px-2 py-0" : "size-6 gap-0 p-0"),
-    leadingIcon: "size-3.5",
-  };
-}
-/** Tabs sit on a segmented track like the mode switch; the selected one is raised. */
-const current =
-  "bg-white text-highlighted font-medium shadow-xs ring-1 ring-default hover:bg-white dark:bg-accented dark:hover:bg-accented";
-const idle = "text-muted hover:text-highlighted hover:bg-transparent";
-const tooltipContent = { side: "bottom" } as const;
+/** The rail's tabs with their route and, when the tab has a "Go to" key, a tooltip showing it. */
+const railTabs = computed<RailTab<RouteLocationRaw>[]>(() =>
+  tabs.value.map((tab) => ({
+    ...tab,
+    to: projectPath(props.projectId, tab.id),
+    tooltip: tab.label,
+    kbds: tabKbds(tab.id),
+  })),
+);
 </script>
 
 <template>
   <TooltipProvider :delay-duration="300">
-    <nav
-      class="flex w-full min-w-0 shrink-0 items-center justify-between gap-0.5"
-      aria-label="Project"
-      data-testid="project-rail"
+    <ProjectRailView
+      :modes="modes"
+      :mode="reviewing ? 'review' : 'build'"
+      :reviewing="reviewing"
+      :tabs="railTabs"
+      :active-tab="active"
+      :link="RouterLink"
+      :labels="{ rail: 'Project', mode: 'Mode', tabs: 'Edit tabs' }"
     >
-      <div class="flex min-w-0 items-center gap-0.5">
-      <!-- Two modes: Reviews (other people's tasks) and My work (your task and the edit tabs). -->
-      <SegmentedControl :items="modes" :model-value="reviewing ? 'review' : 'build'" label="Mode" class="gap-0.5" data-testid="mode-switch" />
-
-      <template v-if="!reviewing">
-      <USeparator orientation="vertical" class="mx-1 h-4" decorative />
       <!-- What you are working on: the task (change) picker. -->
-      <div class="flex min-w-0 items-center gap-1.5" data-testid="project-rail-start">
-        <slot name="start" />
-      </div>
-
-      <USeparator
-        orientation="vertical"
-        class="mx-1 h-4"
-        decorative
-        data-testid="project-rail-home-divider"
-      />
-
-      <div
-        class="bg-elevated border-default inline-flex shrink-0 items-center gap-0.5 rounded-md border p-px"
-        role="group"
-        aria-label="Edit tabs"
-        data-testid="rail-tabs"
-      >
-      <div
-        v-for="tab in tabs"
-        :key="tab.id"
-        class="flex shrink-0"
-        :data-testid="`rail-tab-item-${tab.id}`"
-      >
-      <UTooltip :text="tab.label" :kbds="tabKbds(tab.id)" :content="tooltipContent" :disabled="active === tab.id">
-        <UButton
-          :to="projectPath(props.projectId, tab.id)"
-          color="neutral"
-          variant="ghost"
-          active-color="primary"
-          active-variant="soft"
-          :icon="tab.icon"
-          :active="active === tab.id"
-          :class="active === tab.id ? current : idle"
-          :aria-label="tab.label"
-          :aria-current="active === tab.id ? 'page' : undefined"
-          :data-testid="`workspace-tab-${tab.id}`"
-          :ui="tabUi(active === tab.id)"
-        >
-          <span
-            v-if="active === tab.id"
-            aria-hidden="true"
-            class="text-xs whitespace-nowrap"
-            data-testid="rail-tab-label"
-            :data-tab="tab.id"
-          >{{ tab.label }}</span>
-        </UButton>
-      </UTooltip>
-      </div>
-      </div>
-      </template>
-      </div>
-
-      <div class="ml-1 flex shrink-0 items-center gap-1.5" data-testid="project-rail-footer">
-        <slot name="footer" :reviewing="reviewing" />
-      </div>
-    </nav>
+      <template #start><slot name="start" /></template>
+      <template #footer="{ reviewing: isReviewing }"><slot name="footer" :reviewing="isReviewing" /></template>
+    </ProjectRailView>
   </TooltipProvider>
 </template>

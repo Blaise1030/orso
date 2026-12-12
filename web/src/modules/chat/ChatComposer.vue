@@ -2,14 +2,12 @@
 import { computed, ref } from "vue";
 import { TooltipProvider } from "reka-ui";
 import type { DropdownMenuItem as MenuItem } from "@nuxt/ui";
-import UBadge from "@nuxt/ui/components/Badge.vue";
+import { ContextChip, PromptBox } from "@orso/ui";
 import UButton from "@nuxt/ui/components/Button.vue";
-import UChatPrompt from "@nuxt/ui/components/ChatPrompt.vue";
 import UChatPromptSubmit from "@nuxt/ui/components/ChatPromptSubmit.vue";
 import UDropdownMenu from "@nuxt/ui/components/DropdownMenu.vue";
 import UFileUpload from "@nuxt/ui/components/FileUpload.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
-import UTextarea from "@nuxt/ui/components/Textarea.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import { pageContextBadge, viewportBadge, type PageContext } from "./pageContext";
 import ModelPicker from "./ModelPicker.vue";
@@ -91,7 +89,7 @@ const approvalItems = computed<MenuItem[][]>(() => [
     },
   ],
 ]);
-const textarea = ref<{ textareaRef: HTMLTextAreaElement | null } | null>(null);
+const prompt = ref<{ focus: () => void } | null>(null);
 const dropping = ref(false);
 
 const canSend = computed(
@@ -158,7 +156,7 @@ function onDrop(e: DragEvent) {
   if (files.length) emit("attach", files);
 }
 
-defineExpose({ focus: () => textarea.value?.textareaRef?.focus() });
+defineExpose({ focus: () => prompt.value?.focus() });
 </script>
 
 <template>
@@ -179,226 +177,161 @@ defineExpose({ focus: () => textarea.value?.textareaRef?.focus() });
         Drop files for your assistant
       </div>
       <!-- `as="div"`: sending is driven by our own keydown/buttons (attachments-only sends, queueing). -->
-      <UChatPrompt as="div" variant="outline" :ui="{ header: 'flex-wrap' }">
-        <template v-if="attachments.length || attaching || references.length || pageContext" #header>
-          <UBadge
+      <PromptBox
+        ref="prompt"
+        v-model="text"
+        placeholder="Ask your assistant to change your site"
+        :locked="locked"
+        @keydown="onKeydown"
+        @paste="onPaste"
+      >
+        <template v-if="attachments.length || attaching || references.length || pageContext" #chips>
+          <ContextChip
             v-if="pageContext"
-            color="neutral"
-            variant="soft"
+            icon="i-hugeicons-location-01"
+            :label="pageContextBadge(pageContext)"
+            :remove-label="`Remove ${pageContextBadge(pageContext)}`"
+            remove-testid="chat-page-context-remove"
             data-testid="chat-page-context"
-            class="max-w-full gap-1 pl-0.5"
-          >
-            <UButton
-              color="neutral"
-              variant="ghost"
-              size="xs"
-              icon="i-hugeicons-cancel-01"
-              class="shrink-0 p-0.5"
-              :ui="{ leadingIcon: 'size-3' }"
-              :aria-label="`Remove ${pageContextBadge(pageContext)}`"
-              data-testid="chat-page-context-remove"
-              @click="emit('clearPageContext')"
-            />
-            <UIcon name="i-hugeicons-location-01" class="size-3 shrink-0" aria-hidden="true" />
-            <span class="min-w-0 truncate">{{ pageContextBadge(pageContext) }}</span>
-          </UBadge>
-          <UBadge
+            @remove="emit('clearPageContext')"
+          />
+          <ContextChip
             v-if="viewportBadge(pageContext ?? null)"
-            color="neutral"
-            variant="soft"
+            :icon="VIEWPORT_ICON[pageContext?.fields.viewport?.split(' ')[0] ?? ''] ?? 'i-hugeicons-computer'"
+            :label="viewportBadge(pageContext ?? null)!"
+            :remove-label="`Remove ${viewportBadge(pageContext ?? null)}`"
+            remove-testid="chat-device-remove"
             data-testid="chat-device"
-            class="max-w-full gap-1 pl-0.5"
-          >
-            <UButton
-              color="neutral"
-              variant="ghost"
-              size="xs"
-              icon="i-hugeicons-cancel-01"
-              class="shrink-0 p-0.5"
-              :ui="{ leadingIcon: 'size-3' }"
-              :aria-label="`Remove ${viewportBadge(pageContext ?? null)}`"
-              data-testid="chat-device-remove"
-              @click="emit('clearViewport')"
-            />
-            <UIcon :name="VIEWPORT_ICON[pageContext?.fields.viewport?.split(' ')[0] ?? ''] ?? 'i-hugeicons-computer'" class="size-3 shrink-0" aria-hidden="true" />
-            <span class="min-w-0 truncate">{{ viewportBadge(pageContext ?? null) }}</span>
-          </UBadge>
-          <UBadge
+            @remove="emit('clearViewport')"
+          />
+          <ContextChip
             v-for="(reference, i) in references"
             :key="reference.full"
-            color="neutral"
-            variant="soft"
+            icon="i-hugeicons-cursor-pointer-01"
+            :label="reference.label"
+            :remove-label="`Remove ${reference.label}`"
+            remove-side="end"
+            remove-testid="chat-reference-remove"
             data-testid="chat-reference"
-            class="max-w-full gap-1 pr-0.5"
-          >
-            <UIcon name="i-hugeicons-cursor-pointer-01" class="size-3 shrink-0" aria-hidden="true" />
-            <span class="min-w-0 truncate">{{ reference.label }}</span>
-            <UButton
-              color="neutral"
-              variant="ghost"
-              size="xs"
-              icon="i-hugeicons-cancel-01"
-              class="shrink-0 p-0.5"
-              :ui="{ leadingIcon: 'size-3' }"
-              :aria-label="`Remove ${reference.label}`"
-              data-testid="chat-reference-remove"
-              @click="emit('removeReference', i)"
-            />
-          </UBadge>
-          <UBadge
+            @remove="emit('removeReference', i)"
+          />
+          <ContextChip
             v-for="(a, i) in attachments"
             :key="a.path"
-            color="neutral"
             variant="outline"
+            icon="i-hugeicons-attachment-01"
+            :label="a.name"
+            :remove-label="`Remove ${a.name}`"
+            remove-side="end"
             data-testid="chat-attachment"
-            class="max-w-full gap-1 pr-0.5"
-          >
-            <UIcon name="i-hugeicons-attachment-01" class="size-3 shrink-0" aria-hidden="true" />
-            <span class="min-w-0 truncate">{{ a.name }}</span>
-            <UButton
-              color="neutral"
-              variant="ghost"
-              size="xs"
-              icon="i-hugeicons-cancel-01"
-              class="shrink-0 p-0.5"
-              :ui="{ leadingIcon: 'size-3' }"
-              :aria-label="`Remove ${a.name}`"
-              @click="emit('removeAttachment', i)"
-            />
-          </UBadge>
+            @remove="emit('removeAttachment', i)"
+          />
           <span v-if="attaching" class="text-muted inline-flex items-center gap-1.5 py-1 text-xs">
             <UIcon name="i-hugeicons-loading-03" class="size-3.5 animate-spin" aria-hidden="true" /> Attaching…
           </span>
         </template>
 
-        <template #body>
-          <p
-            v-if="locked"
-            data-testid="chat-locked"
-            class="text-muted min-h-10 py-1 text-sm"
+        <template #footer-start>
+          <!-- The picker only: the whole composer is the drop target. -->
+          <UFileUpload
+            v-slot="{ open }"
+            multiple
+            reset
+            :dropzone="false"
+            :model-value="[]"
+            accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain,text/markdown,text/csv,application/json,.md"
+            class="shrink-0"
+            data-testid="chat-attach-input"
+            @update:model-value="onPicked"
           >
-            {{ locked }}
-          </p>
-          <UTextarea
-            v-else
-            ref="textarea"
-            v-model="text"
-            variant="none"
-            :rows="1"
-            autoresize
-            :maxrows="8"
-            data-testid="chat-input"
-            placeholder="Ask your assistant to change your site"
-            class="w-full"
-            :ui="{ base: 'max-h-48 min-h-10 px-0 py-1' }"
-            @keydown="onKeydown"
-            @paste="onPaste"
+            <UButton
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              icon="i-hugeicons-attachment-01"
+              class="shrink-0"
+              aria-label="Attach image or file"
+              data-testid="chat-attach"
+              :disabled="attaching"
+              @click="open()"
+            />
+          </UFileUpload>
+          <ModelPicker
+            v-model:open="pickerOpen"
+            v-model:provider="provider"
+            v-model:model="model"
+            :providers="providers"
+            :models="models"
+            :provider-locked="providerLocked"
+            @setup="setupAnother"
+          />
+          <UDropdownMenu :items="approvalItems" :content="{ align: 'start' }" :ui="{ content: 'w-56' }">
+            <UButton
+              color="neutral"
+              variant="outline"
+              size="xs"
+              :icon="autoApprove ? 'i-hugeicons-shield-check' : 'i-hugeicons-shield-01'"
+              trailing-icon="i-hugeicons-arrow-down-01"
+              :label="autoApprove ? 'Auto' : 'Ask'"
+              data-testid="chat-auto-approve"
+              :data-approve="autoApprove ? 'auto' : 'ask'"
+              :aria-label="`Tool approvals: ${autoApprove ? 'Auto-approve' : 'Ask each time'}`"
+              title="Choose whether your assistant asks before running tools"
+              class="h-7 shrink-0 whitespace-nowrap"
+              :ui="{ trailingIcon: 'text-dimmed' }"
+            />
+            <template #item-trailing="{ item }">
+              <UIcon v-if="item.active" name="i-hugeicons-tick-02" class="size-4" aria-hidden="true" />
+            </template>
+          </UDropdownMenu>
+        </template>
+        <template #footer-end>
+          <UTooltip :text="blocked ?? (streaming ? 'Queue message' : showResume ? 'Resume thread' : 'Send')">
+            <!-- The span keeps the tooltip reachable while the button is disabled. -->
+            <span tabindex="0" class="shrink-0 rounded-md">
+              <!-- While a turn runs, a new message is queued (UChatPromptSubmit has no queue state). -->
+              <UButton
+                v-if="streaming"
+                size="sm"
+                icon="i-hugeicons-add-to-list"
+                :aria-label="blocked ?? 'Queue message'"
+                data-testid="chat-queue"
+                :disabled="!canSend"
+                @click="submit"
+              />
+              <UButton
+                v-else-if="showResume"
+                size="sm"
+                icon="i-hugeicons-play"
+                label="Resume thread"
+                :aria-label="blocked ?? 'Resume thread'"
+                data-testid="chat-resume"
+                @click="resume"
+              />
+              <UChatPromptSubmit
+                v-else
+                status="ready"
+                size="sm"
+                icon="i-hugeicons-arrow-up-01"
+                :aria-label="blocked ?? 'Send'"
+                data-testid="chat-send"
+                :disabled="!canSend"
+                @click="submit"
+              />
+            </span>
+          </UTooltip>
+          <UChatPromptSubmit
+            v-if="streaming"
+            status="streaming"
+            size="sm"
+            streaming-icon="i-hugeicons-stop"
+            class="shrink-0"
+            aria-label="Stop"
+            data-testid="chat-stop"
+            @stop="emit('stop')"
           />
         </template>
-
-        <template #footer>
-          <div class="flex min-w-0 items-center gap-2">
-            <!-- The picker only: the whole composer is the drop target. -->
-            <UFileUpload
-              v-slot="{ open }"
-              multiple
-              reset
-              :dropzone="false"
-              :model-value="[]"
-              accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain,text/markdown,text/csv,application/json,.md"
-              class="shrink-0"
-              data-testid="chat-attach-input"
-              @update:model-value="onPicked"
-            >
-              <UButton
-                color="neutral"
-                variant="ghost"
-                size="sm"
-                icon="i-hugeicons-attachment-01"
-                class="shrink-0"
-                aria-label="Attach image or file"
-                data-testid="chat-attach"
-                :disabled="attaching"
-                @click="open()"
-              />
-            </UFileUpload>
-            <ModelPicker
-              v-model:open="pickerOpen"
-              v-model:provider="provider"
-              v-model:model="model"
-              :providers="providers"
-              :models="models"
-              :provider-locked="providerLocked"
-              @setup="setupAnother"
-            />
-            <UDropdownMenu :items="approvalItems" :content="{ align: 'start' }" :ui="{ content: 'w-56' }">
-              <UButton
-                color="neutral"
-                variant="outline"
-                size="xs"
-                :icon="autoApprove ? 'i-hugeicons-shield-check' : 'i-hugeicons-shield-01'"
-                trailing-icon="i-hugeicons-arrow-down-01"
-                :label="autoApprove ? 'Auto' : 'Ask'"
-                data-testid="chat-auto-approve"
-                :data-approve="autoApprove ? 'auto' : 'ask'"
-                :aria-label="`Tool approvals: ${autoApprove ? 'Auto-approve' : 'Ask each time'}`"
-                title="Choose whether your assistant asks before running tools"
-                class="h-7 shrink-0 whitespace-nowrap"
-                :ui="{ trailingIcon: 'text-dimmed' }"
-              />
-              <template #item-trailing="{ item }">
-                <UIcon v-if="item.active" name="i-hugeicons-tick-02" class="size-4" aria-hidden="true" />
-              </template>
-            </UDropdownMenu>
-          </div>
-          <div class="flex shrink-0 items-center gap-1">
-            <UTooltip :text="blocked ?? (streaming ? 'Queue message' : showResume ? 'Resume thread' : 'Send')">
-              <!-- The span keeps the tooltip reachable while the button is disabled. -->
-              <span tabindex="0" class="shrink-0 rounded-md">
-                <!-- While a turn runs, a new message is queued (UChatPromptSubmit has no queue state). -->
-                <UButton
-                  v-if="streaming"
-                  size="sm"
-                  icon="i-hugeicons-add-to-list"
-                  :aria-label="blocked ?? 'Queue message'"
-                  data-testid="chat-queue"
-                  :disabled="!canSend"
-                  @click="submit"
-                />
-                <UButton
-                  v-else-if="showResume"
-                  size="sm"
-                  icon="i-hugeicons-play"
-                  label="Resume thread"
-                  :aria-label="blocked ?? 'Resume thread'"
-                  data-testid="chat-resume"
-                  @click="resume"
-                />
-                <UChatPromptSubmit
-                  v-else
-                  status="ready"
-                  size="sm"
-                  icon="i-hugeicons-arrow-up-01"
-                  :aria-label="blocked ?? 'Send'"
-                  data-testid="chat-send"
-                  :disabled="!canSend"
-                  @click="submit"
-                />
-              </span>
-            </UTooltip>
-            <UChatPromptSubmit
-              v-if="streaming"
-              status="streaming"
-              size="sm"
-              streaming-icon="i-hugeicons-stop"
-              class="shrink-0"
-              aria-label="Stop"
-              data-testid="chat-stop"
-              @stop="emit('stop')"
-            />
-          </div>
-        </template>
-      </UChatPrompt>
+      </PromptBox>
     </div>
   </TooltipProvider>
 </template>

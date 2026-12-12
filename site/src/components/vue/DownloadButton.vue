@@ -22,9 +22,17 @@ export type DownloadLabels = {
   coffee: string;
   later: string;
 };
-const props = withDefaults(defineProps<{ labels: DownloadLabels; /** Shorter control for tight chrome (header). */ compact?: boolean }>(), {
-  compact: false,
-});
+const props = withDefaults(
+  defineProps<{
+    labels: DownloadLabels;
+    /** Shorter control for tight chrome (header). */
+    compact?: boolean;
+    /** For a dark surface (the demo banner): light buttons instead of ink ones. */
+    onDark?: boolean;
+  }>(),
+  { compact: false, onDark: false },
+);
+const tone = computed(() => (props.onDark ? ({ color: "neutral", variant: "subtle" } as const) : {}));
 type Download = (typeof downloads)[number];
 
 /** `releases/latest/download` redirects to the newest release's asset, so no version is in the URL. */
@@ -70,6 +78,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
   -->
   <UFieldGroup class="min-w-0">
     <UButton
+      v-bind="tone"
       :size="size"
       :icon="platformIcon(primary)"
       :to="assetUrl(primary)"
@@ -86,6 +95,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
     </UButton>
     <UDropdownMenu :items="items" :content="{ align: 'end' }" :ui="{ content: 'w-64' }">
       <UButton
+        v-bind="tone"
         :size="size"
         icon="i-hugeicons-arrow-down-01"
         :aria-label="props.labels.otherPlatform"
@@ -104,28 +114,28 @@ const items = computed<DropdownMenuItem[][]>(() => [
     v-model:open="open"
     :title="props.labels.thanksTitle"
     :description="props.labels.thanksDescription"
-    :ui="{ overlay: 'z-50 bg-night/30 backdrop-blur-md', content: 'z-50 max-w-md', title: 'text-body font-medium text-ink', description: 'text-small text-muted' }"
+    :ui="{ overlay: 'z-50 bg-night/30 backdrop-blur-md', content: 'z-50 max-w-lg', title: 'text-body font-medium text-ink', description: 'text-small text-muted' }"
   >
     <template #body>
-      <div class="space-y-3 text-small text-muted">
+      <div class="space-y-4 text-small text-muted">
         <p>{{ props.labels.macSteps }}</p>
-        <code class="block overflow-x-auto rounded-md border border-line bg-surface px-3 py-2 whitespace-nowrap text-ink">
+        <code class="block rounded-md border border-line bg-sand px-3 py-2 font-mono text-small break-all text-ink select-all">
           xattr -dr com.apple.quarantine /Applications/orso.app
         </code>
         <p>{{ props.labels.macCost }}</p>
       </div>
     </template>
     <template #footer="{ close }">
-      <div class="flex flex-wrap gap-3">
+      <div class="flex flex-wrap items-center gap-3">
         <!-- Buy Me a Coffee's own button look; their embed script relies on document.write, so it can't render in a modal. -->
         <a
           :href="coffeeUrl"
           target="_blank"
           rel="noopener noreferrer"
-          class="inline-flex h-11 items-center gap-2 rounded-lg border border-black bg-[#FFDD00] px-4 font-(family-name:--font-cookie) text-[1.6rem] leading-none text-black transition hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+          class="inline-flex h-10 items-center gap-2 rounded-lg border border-black bg-[#FFDD00] px-3 font-(family-name:--font-cookie) text-[1.35rem] leading-none text-black transition hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
         >
           <!-- Cup drawn inline (white coffee, black outline) so it never depends on a third-party image. -->
-          <svg viewBox="0 0 24 32" width="18" height="24" aria-hidden="true" fill="none" stroke="#000" stroke-width="1.5" stroke-linejoin="round">
+          <svg viewBox="0 0 24 32" width="14" height="19" aria-hidden="true" fill="none" stroke="#000" stroke-width="1.5" stroke-linejoin="round">
             <path d="M2 7h20l-1 3H3z" fill="#fff" />
             <path d="M4 4h16l1.5 3h-19z" fill="#fff" />
             <path d="M3.5 10h17L18 30H6z" fill="#fff" />
@@ -133,7 +143,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
           </svg>
           {{ props.labels.coffee }}
         </a>
-        <UButton size="lg" color="neutral" variant="outline" :label="props.labels.later" @click="close" />
+        <UButton size="lg" color="neutral" variant="ghost" :label="props.labels.later" @click="close" />
       </div>
     </template>
   </UModal>

@@ -302,6 +302,49 @@
     animation: none;
   }
 }
+/*
+ * Release illustration (`RepoOpsArt`): its rows arrive one after another, hold, then fade together and
+ * start over. One 12s cycle shared by every row, so the loop never drifts; `art-step-1` to
+ * `art-step-6` differ only in when their row arrives. Static under prefers-reduced-motion.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .art-step-1 { animation: art-step-1 12s var(--ease-settle) infinite both; }
+  .art-step-2 { animation: art-step-2 12s var(--ease-settle) infinite both; }
+  .art-step-3 { animation: art-step-3 12s var(--ease-settle) infinite both; }
+  .art-step-4 { animation: art-step-4 12s var(--ease-settle) infinite both; }
+  .art-step-5 { animation: art-step-5 12s var(--ease-settle) infinite both; }
+  .art-step-6 { animation: art-step-6 12s var(--ease-settle) infinite both; }
+}
+@keyframes art-step-1 {
+  0%, 4% { opacity: 0; translate: 0 0.5rem; }
+  8%, 91% { opacity: 1; translate: 0 0; }
+  96%, 100% { opacity: 0; translate: 0 0; }
+}
+@keyframes art-step-2 {
+  0%, 16% { opacity: 0; translate: 0 0.5rem; }
+  20%, 91% { opacity: 1; translate: 0 0; }
+  96%, 100% { opacity: 0; translate: 0 0; }
+}
+@keyframes art-step-3 {
+  0%, 28% { opacity: 0; translate: 0 0.5rem; }
+  32%, 91% { opacity: 1; translate: 0 0; }
+  96%, 100% { opacity: 0; translate: 0 0; }
+}
+@keyframes art-step-4 {
+  0%, 40% { opacity: 0; translate: 0 0.5rem; }
+  44%, 91% { opacity: 1; translate: 0 0; }
+  96%, 100% { opacity: 0; translate: 0 0; }
+}
+@keyframes art-step-5 {
+  0%, 52% { opacity: 0; translate: 0 0.5rem; }
+  56%, 91% { opacity: 1; translate: 0 0; }
+  96%, 100% { opacity: 0; translate: 0 0; }
+}
+@keyframes art-step-6 {
+  0%, 64% { opacity: 0; translate: 0 0.5rem; }
+  68%, 91% { opacity: 1; translate: 0 0; }
+  96%, 100% { opacity: 0; translate: 0 0; }
+}
 @utility marquee-reverse {
   animation-direction: reverse;
 }
