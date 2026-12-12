@@ -1,7 +1,11 @@
-import { branchDiff, chatHistory, checkpointLog, createChat, listChats, sendMessage } from "./agent";
+import { branchDiff, hasEdits, resetTaskEdits, chatHistory, checkpointLog, createChat, listChats, sendMessage } from "./agent";
 import { designDoc, file, saveDesign, saveSettings, settings, tree } from "./repo";
 import { contentCatalog, contentEntries, contentEntry, contentPreviewPath, saveEntry } from "./content";
-import type { Change, GithubStatus, Project, SetupStatus } from "@/core/types";
+import {
+  cleanupTask, currentTask, startTask, closedInbox, commentOnReview, decideReview, deployLink, deployState, draftTask, publishTask, readyTask,
+  reviewConversation, reviewDetail, reviewDiff, reviewInbox, reviewPreview, shareTask, taskGone, taskPrUrl, taskStatus,
+} from "./review";
+import type { GithubStatus, Project, SetupStatus } from "@/core/types";
 
 export const DEMO_PROJECT: Project = {
   id: "demo",
@@ -29,7 +33,6 @@ const GITHUB: GithubStatus = {
   user: { login: "you", id: 1, name: "You", avatarUrl: "" },
 };
 
-export const DEMO_TASK: Change = { branch: "task/launch-week", title: "Launch week", lastEdited: Math.floor(Date.now() / 1000) - 600 };
 
 export type Hit = { body: unknown; status?: number } | Response | null;
 type Handler = (m: RegExpMatchArray, query: URLSearchParams, body: unknown) => Hit | Promise<Hit>;
@@ -72,15 +75,44 @@ const routes: [string, RegExp, Handler][] = [
   ["PUT", /^\/api\/design$/, (_m, _q, body) => ({ body: saveDesign(body as Parameters<typeof saveDesign>[0]) })],
   ["GET", /^\/api\/settings$/, () => ({ body: settings() })],
   ["PUT", /^\/api\/settings$/, (_m, _q, body) => ({ body: saveSettings(body as Parameters<typeof saveSettings>[0]) })],
-  ["GET", /^\/api\/changes\/active$/, () => ({ body: DEMO_TASK })],
-  ["GET", /^\/api\/changes$/, () => ({ body: { changes: [DEMO_TASK] } })],
-  ["GET", /^\/api\/changes\/[^/]+\/edits$/, () => ({ body: { hasEdits: true } })],
-  ["GET", /^\/api\/changes\/[^/]+\/status$/, () => ({ body: { pr: null } })],
-  ["GET", /^\/api\/branch-diff$/, () => ({ body: { base: "main", branch: DEMO_TASK.branch, diff: branchDiff() } })],
+  // After a publish the task is cleaned up and the app is back on main (ENOENT = no active task).
+  ["GET", /^\/api\/changes\/active$/, () => (taskGone() ? { body: { error: { code: "ENOENT", message: "on main" } }, status: 404 } : { body: { ...currentTask(), prUrl: taskPrUrl() ?? undefined } })],
+  ["POST", /^\/api\/changes$/, (_m, _q, body) => {
+    resetTaskEdits();
+    return { body: startTask(String((body as { title?: string })?.title ?? "New task")) };
+  }],
+  ["GET", /^\/api\/changes$/, () => ({ body: { changes: taskGone() ? [] : [currentTask()] } })],
+  ["GET", /^\/api\/changes\/[^/]+\/edits$/, () => ({ body: { hasEdits: hasEdits() } })],
+  ["GET", /^\/api\/changes\/[^/]+\/status$/, () => ({ body: { pr: taskStatus() } })],
+  ["POST", /^\/api\/changes\/[^/]+\/share$/, () => ({ body: shareTask(currentTask()) })],
+  ["POST", /^\/api\/changes\/[^/]+\/ready$/, () => ({ body: { pr: readyTask() } })],
+  ["POST", /^\/api\/changes\/[^/]+\/draft$/, () => ({ body: { pr: draftTask() } })],
+  ["POST", /^\/api\/changes\/[^/]+\/publish$/, () => ({ body: { pr: publishTask() } })],
+  ["POST", /^\/api\/changes\/[^/]+\/cleanup$/, () => ({ body: cleanupTask() })],
+  ["GET", /^\/api\/projects\/[^/]+\/deploy$/, () => ({ body: deployState() })],
+  ["GET", /^\/api\/projects\/[^/]+\/deploy-url$/, () => ({ body: deployLink() })],
+  ["GET", /^\/api\/branch-diff$/, () => ({ body: { base: "main", branch: currentTask().branch, diff: branchDiff() } })],
   ["GET", /^\/api\/changes\/sync$/, () => ({ body: { needed: false } })],
   ["GET", /^\/api\/changes\/live$/, () => ({ body: { url: null } })],
   ["GET", /^\/api\/changes\/conflicts$/, () => ({ body: { sessions: [] } })],
-  ["GET", /^\/api\/projects\/[^/]+\/reviews$/, () => ({ body: { reviews: [], more: false } })],
+  ["GET", /^\/api\/projects\/[^/]+\/reviews$/, (_m, q) => ({ body: q.get("state") === "closed" ? closedInbox() : reviewInbox() })],
+  [
+    "GET",
+    /^\/api\/projects\/[^/]+\/reviews\/(\d+)$/,
+    (m) => {
+      const detail = reviewDetail(Number(m[1]));
+      return detail ? { body: detail } : { body: { error: { code: "NOT_FOUND", message: "no such change" } }, status: 404 };
+    },
+  ],
+  ["GET", /^\/api\/projects\/[^/]+\/reviews\/\d+\/diff$/, () => new Response(reviewDiff(), { headers: { "Content-Type": "text/plain", "X-Head-Sha": reviewDetail(41)!.headSha } })],
+  ["GET", /^\/api\/projects\/[^/]+\/reviews\/\d+\/conversation$/, () => ({ body: reviewConversation() })],
+  ["GET", /^\/api\/projects\/[^/]+\/reviews\/\d+\/preview$/, () => ({ body: reviewPreview() })],
+  ["POST", /^\/api\/projects\/[^/]+\/reviews\/\d+\/decision$/, (_m, _q, body) => {
+    const b = body as { decision: string; comment?: string };
+    decideReview(b.decision, b.comment);
+    return new Response(null, { status: 204 });
+  }],
+  ["POST", /^\/api\/projects\/[^/]+\/reviews\/\d+\/comments$/, (_m, _q, body) => ({ body: commentOnReview(String((body as { body?: string })?.body ?? "")) })],
   ["GET", /^\/api\/projects\/[^/]+\/pins$/, () => ({ body: { pins: [] } })],
   ["GET", /^\/api\/projects\/[^/]+\/preview$/, () => ({ body: { port: 4321, token: null } })],
   ["GET", /^\/api\/chat\/providers$/, () => ({ body: { providers: [{ id: "claude", command: ["claude"], acp: ["claude-acp"], displayName: "Claude Code" }] } })],
