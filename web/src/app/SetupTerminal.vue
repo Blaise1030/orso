@@ -161,22 +161,33 @@ async function finish(cmd: string, code: number | null) {
   emit("exit", cmd, code);
 }
 
-/** orso's bear, greeting the user before the first command runs. */
-const BEAR = [
-  " .--.         .--.",
-  " |  |_________|  |",
-  " |               |",
-  " |   [o]   [o]   |",
-  " |      [Y]      |",
-  " |     '---'     |",
-  " |_______________|",
+/** orso's cube mark (ORSO on the top face), greeting the user before the first command runs. */
+const LOGO = [
+  "                   .-+*@@@@+",
+  "               -+*@@@@@@@@@@%.",
+  "          .=*%@@@@@@#*=+%@@@@%-",
+  "    :-+*#@@@@@@@@%#::#%:.#@@@@@#.",
+  ".+%@@@@@@+::--::=%@@= -@%-.+#%@@@-",
+  "@@@*@@@@:.#@@@@#..@@@*.-*%%#%@@@@@*.",
+  "@@@*=@@@..#@@@@@:.%@@%*#@@%###@@@@@%.",
+  "@@@@@+*@@+--===-+#%*@@@@@::**+:-%@@@@+",
+  "@@@@@@#=@@@@@@@#:*#=-@@@@:.#@@= *@@@@@%-",
+  "+@@@@@@%-#@@@@@+ ====*@@@@*=--=#@@@@#%@@",
+  "  *@@@@@@*+%@@@@**%%*.#@@@@@@@##**##@@@@",
+  "   -@@@@@@@=#@@@%.=+*%@@@#***#@@@@@@@@@@",
+  "    .%@@@@@@*+@@@@@@%****%@@@@@@@@@@@@@@",
+  "      +@@@@@@#=#**+*#@@@@@@@@@@@@@@@@@@+",
+  "       :%@@@@@%-@@@@@@@@@@@@@@@@@#*+:.",
+  "         +@@@@@=@@@@@@@@@@@@%+-.",
+  "          .%@@@=@@@@@@@%*=-",
+  "            *@@@@%#+-:",
 ];
 
 async function greet(wt: WTerm) {
   const dim = "\x1b[2m";
   const reset = "\x1b[0m";
   wt.write("\r\n");
-  if (!(await drawLines(wt, BEAR.map((line) => `${line}\r\n`)))) return;
+  if (!(await drawLines(wt, LOGO.map((line) => `${line}\r\n`)))) return;
   wt.write("\r\n");
   if (!(await typeOut(wt, `  \x1b[1mHi, I'm orso.${reset}\r\n`, 35))) return;
   await typeOut(wt, `  ${dim}Each step on the left runs here. Nothing to do yet.${reset}\r\n`);
