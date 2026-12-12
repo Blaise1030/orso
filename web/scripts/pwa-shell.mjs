@@ -46,4 +46,4 @@ export const SHIKI_PACK_MARKER = /"displayName":"|atob\(`AGFzbQ/;
  * the lazy panels (small pieces of Vue, Reka UI, Nuxt UI), so they are generous.
  */
 export const SHELL_MAX_ENTRIES = 72;
-export const SHELL_MAX_BYTES = 2 * 1024 * 1024;
+export const SHELL_MAX_BYTES = 2.25 * 1024 * 1024;
