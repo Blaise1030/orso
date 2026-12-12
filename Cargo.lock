@@ -1289,7 +1289,7 @@ checksum = "7e036b411754132fd6b74e94b74e9a13c5cf606fa93d1885c35860d3060820b1"
 
 [[package]]
 name = "orso"
-version = "0.1.23"
+version = "0.1.24"
 dependencies = [
  "axum",
  "base64 0.22.1",
