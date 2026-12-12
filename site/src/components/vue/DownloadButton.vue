@@ -114,7 +114,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
     v-model:open="open"
     :title="props.labels.thanksTitle"
     :description="props.labels.thanksDescription"
-    :ui="{ overlay: 'z-50 bg-night/30 backdrop-blur-md', content: 'z-50 max-w-lg', title: 'text-body font-medium text-ink', description: 'text-small text-muted' }"
+    :ui="{ overlay: 'z-50 bg-night/30 backdrop-blur-md', content: 'z-50 max-w-xl', title: 'text-heading font-medium text-ink', description: 'text-small text-muted' }"
   >
     <template #body>
       <div class="space-y-4 text-small text-muted">
