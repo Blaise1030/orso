@@ -34,7 +34,7 @@ onMounted(() => {
     <h1 class="sr-only">{{ labels.title }}</h1>
     <!-- Always visible, so nobody mistakes the demo for their own project. -->
     <UBanner
-      class="shrink-0 transition-[translate] duration-slow ease-settle"
+      class="shrink-0 bg-night text-on-night transition-[translate] duration-slow ease-settle"
       :class="shown ? 'translate-y-0' : '-translate-y-full'"
       color="neutral"
       :ui="{ container: 'max-w-none px-2 sm:px-2 lg:px-2', left: 'hidden', right: 'hidden', center: 'w-full justify-start gap-3', title: 'flex-1 text-left' }"
