@@ -5,6 +5,7 @@
     "homeLabel": "{name} 首页",
     "alpha": "Alpha",
     "skipToContent": "跳到主要内容",
+    "editThisPage": "编辑此页面",
     "language": "语言"
   },
   "nav": {
@@ -41,7 +42,8 @@
       "coffee": "请我喝杯咖啡",
       "portfolio": "作品集",
       "github": "GitHub"
-    }
+    },
+    "copyright": "© {year} {name}"
   },
   "download": {
     "button": "下载 {platform} 版",
@@ -52,9 +54,9 @@
     "thanksDescription": "下载即将开始。",
     "macSteps": "打开 DMG，将 Orso 拖到 Applications 文件夹。Orso 尚未通过 Apple 公证，因此 macOS 会在首次打开时阻止它：请打开 System Settings → Privacy & Security 并点击 Open Anyway，或运行一次以下命令：",
     "macCost": "公证每年需要 $99。如果 Orso 对你有帮助，请我喝杯咖啡就能帮忙分担这笔费用。",
-    "otherNote": "Orso 免费提供，是我利用业余时间开发的。如果它对你有用，请我喝杯咖啡，帮它继续走下去。",
     "coffee": "请我喝杯咖啡",
-    "later": "以后再说"
+    "later": "以后再说",
+    "otherNote": "Orso 免费提供，是我利用业余时间开发的。如果它对你有用，请我喝杯咖啡，帮它继续走下去。"
   },
   "search": {
     "hint": "输入关键词查找页面，然后按 Enter 打开。",
@@ -71,6 +73,47 @@
       "body": "给市场人员和写作者一个编辑器，直接改你已有的 Markdown。每次修改都是你审核的拉取请求。在你点击 Publish 之前，不会上线。",
       "secondary": "看看它能做什么",
       "note": "免费开源。在你自己的机器上运行。内容始终保留在你的仓库中。",
+      "shotAlt": "Orso 正在预览网站首页：用元素选择器选中了介绍段落，旁边的助手应要求把它缩短了。",
+      "rotating": {
+        "pr": "每次编辑都是一个拉取请求。",
+        "preview": "每次更改都有实时预览。",
+        "agent": "你的团队拥有自己的 AI 智能体。",
+        "publish": "在你发布之前，什么都不会上线。"
+      },
+      "tour": {
+        "label": "产品导览",
+        "pause": "暂停",
+        "play": "播放",
+        "previous": "上一屏",
+        "next": "下一屏",
+        "show": "显示 {label}",
+        "slides": {
+          "preview": {
+            "label": "预览",
+            "caption": "选中页面上的任何内容，让助手来修改。"
+          },
+          "task": {
+            "label": "任务",
+            "caption": "每次更改都从各自分支上的一个任务开始。"
+          },
+          "content": {
+            "label": "内容",
+            "caption": "用表单编辑文章，旁边就是实时页面。"
+          },
+          "reviews": {
+            "label": "审核",
+            "caption": "队友发给你的任务会出现在你的收件箱。"
+          },
+          "changes": {
+            "label": "更改",
+            "caption": "批准之前，查看每一行改动。"
+          },
+          "publish": {
+            "label": "发布",
+            "caption": "任务通过后，Publish 会把它合并进 main。"
+          }
+        }
+      },
       "tabs": {
         "content": {
           "label": "内容",
@@ -91,8 +134,299 @@
     },
     "logos": {
       "label": "兼容你的技术栈",
+      "title": "与你现有的技术栈搭配使用",
+      "body": "网站用 Astro、Markdown 和 GitHub。智能体用 Claude Code、Cursor、Codex 或 OpenCode。沿用你现有的 Claude Code 订阅，或任何你已在付费的方案。Orso 不收取任何 AI 使用费。",
+      "stack": "技术栈",
+      "agents": "智能体",
+      "comingSoon": "即将推出",
       "intro": "兼容你现有的技术栈和智能体",
       "outro": "同样的文件。同样的历史。同样的部署。"
+    },
+    "taskStory": {
+      "title": "从需求到上线页面，沿用开发者信赖的成熟工作流。",
+      "steps": {
+        "start": {
+          "title": "创建任务",
+          "body": "线上网站不能直接编辑。每次更改都从一个任务开始，队友可以从 Tasks 菜单接手任何未完成的任务。",
+          "points": {
+            "first": {
+              "title": "给更改起个名字",
+              "body": "写作者点击 New task，并给它一个标题，例如“New post: Launch week”。"
+            },
+            "second": {
+              "title": "独立的分支",
+              "body": "之后的每次保存都进入该任务自己的分支，所以 main 保持原样。"
+            }
+          },
+          "shotAlt": "Orso 中的 New task 面板，已输入标题“New post: Launch week”和一段简短描述。"
+        },
+        "edit": {
+          "title": "自己编辑，或交给智能体",
+          "body": "日常编辑用表单，其余的交给智能体。",
+          "points": {
+            "first": {
+              "title": "表单与富文本",
+              "body": "文章和页面以带富文本编辑器的表单打开，写作者无需碰代码就能修改文案。"
+            },
+            "second": {
+              "title": "询问智能体",
+              "body": "表单做不到的事，例如新增板块或调整版式，可以用日常语言告诉自己的智能体，并看着预览更新。"
+            }
+          },
+          "shotAlt": "Orso 内容编辑器中打开的 Launch week 文章：左边是字段，右边是页面的实时预览。"
+        },
+        "review": {
+          "title": "由你审核",
+          "body": "任务会进入你的 Reviews 收件箱。",
+          "points": {
+            "first": {
+              "title": "查看预览",
+              "body": "看看页面上线后的样子，并打开 What changed 查看每处编辑。"
+            },
+            "second": {
+              "title": "批准或退回",
+              "body": "批准它，或附上备注 Send back。它和任何拉取请求一样，因为它本来就是一个拉取请求。"
+            }
+          },
+          "slides": {
+            "inbox": {
+              "alt": "Reviews 收件箱列出两位队友的任务，其中 Maya 的“New post: Launch week”标记为 Needs review。",
+              "caption": "队友发给你的任务会出现在 Reviews。"
+            },
+            "conversation": {
+              "alt": "Maya 的任务在 Conversation 标签页中打开：她的描述、一次已推送的提交和她的备注，顶部有 Send back 和 Approve。",
+              "caption": "阅读描述和备注，然后 Approve 或 Send back。"
+            },
+            "changes": {
+              "alt": "该任务的 What changed：新的 launch-week.md 文章，每一行新增内容都已高亮。",
+              "caption": "What changed 与拉取请求里的差异完全一致。"
+            }
+          }
+        },
+        "publish": {
+          "title": "发布",
+          "body": "批准之后，上线只需点一下。",
+          "points": {
+            "first": {
+              "title": "合并到 main",
+              "body": "Publish 会把该任务的分支合并进 main。"
+            },
+            "second": {
+              "title": "你的部署，你的规则",
+              "body": "由你现有的部署让它上线，分支保护依然有效。"
+            }
+          },
+          "slides": {
+            "approved": {
+              "alt": "任务的状态菜单显示 Greenlit，带有已部署预览和 GitHub 的链接，以及 Publish 按钮。",
+              "caption": "任务通过后，Publish 会把它合并进 main。"
+            },
+            "merged": {
+              "alt": "同一个任务已标记为 Published，带有其已部署预览和 GitHub 上拉取请求的链接。",
+              "caption": "已发布。你现有的部署会让它上线。"
+            }
+          }
+        }
+      }
+    },
+    "setup": {
+      "title": "一个下午就能设置好",
+      "steps": {
+        "download": {
+          "title": "下载 Mac 应用。",
+          "body": "免费且开源。"
+        },
+        "open": {
+          "title": "打开你的仓库。",
+          "body": "连接 GitHub，选择仓库，Orso 就会启动预览。"
+        },
+        "skill": {
+          "title": "运行设置技能。",
+          "body": "它会在一个供你审核的分支上添加集成和 DESIGN.md（需要时还有 orso.yml）。想从零开始？请使用内置的 Astro 模板。"
+        }
+      },
+      "requirements": "macOS 11 或更高版本 · Astro 7 · 一个 GitHub 仓库",
+      "requirementsLink": "我的网站兼容吗？",
+      "shotAlt": "Orso 的 Projects 界面，acme/site 仓库已准备好打开。",
+      "shotCaption": "打开任何你有推送权限的仓库，或从 Astro 模板开始。",
+      "tabsLabel": "设置步骤",
+      "downloadShot": "提供 Apple Silicon 和 Intel 版本",
+      "skillShot": {
+        "repo": "在你网站的仓库中",
+        "ask": "然后询问你的编程智能体",
+        "prompt": "Set up this site for orso."
+      }
+    },
+    "faq": {
+      "title": "常见问题，一一解答。",
+      "intro": "如有其他问题，欢迎写信给团队。回复你的是真人，而不是工单机器人。{link}提供分步指南。",
+      "introLink": "帮助中心",
+      "items": {
+        "sites": {
+          "question": "它支持哪些网站？会给我的仓库添加什么？",
+          "answer": "支持带有 main 分支的 Astro 7 网站。新网站可以从 Orso 的模板开始。对于现有网站，Orso 会添加一个小型集成，并通过它加载你的集合。一个设置技能会在分支上完成这些修改，供你审核。"
+        },
+        "live": {
+          "question": "由谁决定什么内容上线？",
+          "answer": "由你通过 GitHub 决定。每次更改都是一个合并到 main 的拉取请求，获批后由 Publish 合并。开启分支保护后，任何内容未经审核都无法合并。"
+        },
+        "break": {
+          "question": "会有人把线上网站搞坏吗？",
+          "answer": "不会意外搞坏。每次更改都会进入带有独立预览的草稿，在有人点击 Publish 之前不会上线，而且每次保存都是一个检查点，一键即可回滚。"
+        },
+        "agent": {
+          "question": "我需要哪个 AI 智能体？",
+          "answer": "Claude、Cursor、Codex 或 OpenCode。如果你的团队已经在为前三者之一付费，Orso 所需的一切就都齐了。OpenCode 可运行免费模型，且无需账号。"
+        },
+        "requirements": {
+          "question": "我的团队需要什么才能运行它？",
+          "answer": "一台装有 macOS 11 或更高版本的 Mac、一个有权访问该仓库的 GitHub 账号，以及一个你已在付费的智能体席位（或免费的 OpenCode）。Orso 是桌面应用：无需托管，也无需运行服务器。不支持 Windows 和 Linux。"
+        },
+        "free": {
+          "question": "为什么是免费的？",
+          "answer": "Project Orso 是一个开源项目，而不是分套餐的产品。阅读源码、fork、在本地运行都可以——没有付费版本，也没有任何付费墙。"
+        },
+        "stop": {
+          "question": "如果我们不再使用 Orso，会怎样？",
+          "answer": "什么都不会改变。你的内容始终是你自己仓库中的 Markdown，每次更改都已记录在历史中，网站本身也只是普通的静态文件。"
+        },
+        "who": {
+          "question": "Project Orso 适合谁？",
+          "answer": "适合开发者掌管仓库、而市场人员、写作者和创始人负责文字内容的团队。它让后者也能用上前者早已在用的工具——草稿、预览、审核和编程智能体——而无需学习其中任何一项。"
+        },
+        "git": {
+          "question": "我的团队需要懂 Git 或代码吗？",
+          "answer": "不需要。文案、文章和帮助文档都有对应的表单，更大的改动可以用自然语言交给智能体。他们看到的是草稿、预览和 Publish 按钮，而不是分支或提交。"
+        },
+        "github": {
+          "question": "每个人都需要 GitHub 账号吗？",
+          "answer": "需要，而且这是他们唯一会接触到的 GitHub 部分。访问权限就是你的 GitHub 团队，因此无需管理第二套登录，也无需另外维护一份谁能发布的名单。"
+        },
+        "migrate": {
+          "question": "我需要迁移内容吗？",
+          "answer": "不需要。Orso 直接读取仓库中已有的 Markdown。打开仓库，你的文章和文档就会以集合的形式显示出来。"
+        },
+        "cms": {
+          "question": "它与托管式或基于 Git 的 CMS 有何不同？",
+          "answer": "托管式 CMS 将内容保存在自己的数据库中。基于 Git 的 CMS 将内容保存在你的仓库中，并为编辑者提供你所配置字段的表单。Orso 同样将内容保存在你的仓库中，此外还提供真实网站的实时预览、拉取请求审核，以及一个编程智能体，处理表单无法完成的改动。"
+        }
+      }
+    },
+    "cta": {
+      "title": "准备好让团队管理网站了吗？",
+      "body": "安装一次 Orso 并连接仓库。之后，团队就能用草稿、预览和 Publish 进行编辑。",
+      "github": "在 GitHub 上查看",
+      "platforms": "支持 macOS 和 Linux。",
+      "facts": {
+        "free": {
+          "title": "免费开源",
+          "detail": "MIT 许可证，没有付费版本。"
+        },
+        "repo": {
+          "title": "内容保留在你的仓库中",
+          "detail": "你本就拥有的纯 Markdown。"
+        },
+        "static": {
+          "title": "静态文件，任意托管",
+          "detail": "无运行时，无厂商锁定。"
+        }
+      }
+    },
+    "repoCms": {
+      "label": "幕后原理",
+      "title": "GitHub 就是 CMS，智能体就是编辑。",
+      "body": "你网站的内容以 Markdown 和代码的形式存放在仓库里。任何编程智能体都能编辑它，每次更改都会以拉取请求的形式回到你面前供你审核。",
+      "points": {
+        "git": {
+          "title": "智能体本就懂 Git。",
+          "body": "内容是仓库中的 Markdown 和代码，正是编程智能体擅长编辑的格式。无需 CMS API、插件或导出。"
+        },
+        "diff": {
+          "title": "每次编辑都是一份差异。",
+          "body": "无论出自人还是智能体，你都在拉取请求中审核，并有预览部署、检查和历史记录。糟糕的更改只需一次回滚。"
+        },
+        "agents": {
+          "title": "智能体越多，机会越多。",
+          "body": "写作者带来自己已在付费的智能体，而同一个仓库也适用于未来的任何智能体。凡是能提交拉取请求的，都能编辑你的网站。"
+        }
+      },
+      "shotAlt": "任务的 What changed：launch-week.md 文章以差异形式显示，每一行新增内容都已高亮。",
+      "art": {
+        "title": "v1.4 文档",
+        "number": "#42",
+        "status": "可以合并",
+        "steps": {
+          "release": {
+            "who": "v1.4",
+            "text": "已发布"
+          },
+          "blog": {
+            "who": "Claude",
+            "text": "撰写了博客文章",
+            "meta": "+38"
+          },
+          "help": {
+            "who": "Claude",
+            "text": "更新了帮助文档",
+            "meta": "+6 −2"
+          },
+          "checks": {
+            "who": "预览与检查",
+            "text": "已通过"
+          },
+          "review": {
+            "who": "Maya",
+            "text": "批准了此更改"
+          }
+        }
+      },
+      "artAlt": "发布后打开的拉取请求：智能体撰写博客文章并更新帮助文档，随后预览和检查通过，队友批准，可以合并。",
+      "agentsAlt": "Orso 的助手面板：一条把介绍写得更短、更易浏览的请求，以及助手把它缩成两句短话的回复。"
+    },
+    "keep": {
+      "title": "你保留的一切",
+      "items": {
+        "repo": {
+          "title": "你的仓库。",
+          "body": "内容仍是 Git 中的 Markdown，无需迁移。"
+        },
+        "deploy": {
+          "title": "你的部署。",
+          "body": "Cloudflare、Netlify，或任何从 main 构建的服务。"
+        },
+        "rules": {
+          "title": "你的规则。",
+          "body": "分支保护、必需的审核和 CODEOWNERS 都适用于 Orso 的拉取请求。"
+        },
+        "agent": {
+          "title": "你的智能体方案。",
+          "body": "写作者使用自己已订阅的智能体。Orso 不收取 AI 费用。"
+        },
+        "host": {
+          "title": "无需托管。",
+          "body": "它是一款 Mac 应用，没有服务器，也没有数据库。"
+        },
+        "undo": {
+          "title": "无需撤销。",
+          "body": "卸载后网站依然能构建、部署，并保留完整历史。"
+        }
+      },
+      "art": {
+        "modified": "已修改",
+        "anyHost": "任何主机",
+        "branchProtection": "分支保护",
+        "requiredReviews": "必需的审核",
+        "macApp": "Mac 应用",
+        "noServer": "无服务器",
+        "noDatabase": "无数据库",
+        "runsLocally": "在你的 Mac 上运行",
+        "live": "已上线",
+        "commits": {
+          "one": "New post: Launch week",
+          "two": "Update the pricing FAQ",
+          "three": "New help article: Connect GitHub"
+        }
+      }
     },
     "features": {
       "eyebrow": "构建于你的仓库之上",
@@ -191,78 +525,16 @@
       "source": "Coding Agents & Complexity Budgets",
       "noteTitle": "来自作者的说明",
       "note": "只有当编辑网站的人已经像开发者一样工作时，删掉 CMS 才行得通。大多数市场团队并非如此。Orso 给他们表单、草稿和 Publish 按钮——同时内容仍留在你的仓库里。如果连我自己的非技术同事都觉得不够简单，那它就还没完成。"
-    },
-    "faq": {
-      "title": "常见问题，一一解答。",
-      "intro": "如有其他问题，欢迎写信给团队。回复你的是真人，而不是工单机器人。{link}提供分步指南。",
-      "introLink": "帮助中心",
-      "items": {
-        "who": {
-          "question": "Project Orso 适合谁？",
-          "answer": "适合开发者掌管仓库、而市场人员、写作者和创始人负责文字内容的团队。它让后者也能用上前者早已在用的工具——草稿、预览、审核和编程智能体——而无需学习其中任何一项。"
-        },
-        "git": {
-          "question": "我的团队需要懂 Git 或代码吗？",
-          "answer": "不需要。文案、文章和帮助文档都有对应的表单，更大的改动可以用自然语言交给智能体。他们看到的是草稿、预览和 Publish 按钮，而不是分支或提交。"
-        },
-        "github": {
-          "question": "每个人都需要 GitHub 账号吗？",
-          "answer": "需要，而且这是他们唯一会接触到的 GitHub 部分。访问权限就是你的 GitHub 团队，因此无需管理第二套登录，也无需另外维护一份谁能发布的名单。"
-        },
-        "migrate": {
-          "question": "我需要迁移内容吗？",
-          "answer": "不需要。Orso 直接读取仓库中已有的 Markdown。打开仓库，你的文章和文档就会以集合的形式显示出来。"
-        },
-        "sites": {
-          "question": "它支持哪些网站？会给我的仓库添加什么？",
-          "answer": "支持带有 main 分支的 Astro 7 网站。新网站可以从 Orso 的模板开始。对于现有网站，Orso 会添加一个小型集成，并通过它加载你的集合。一个设置技能会在分支上完成这些修改，供你审核。"
-        },
-        "live": {
-          "question": "由谁决定什么内容上线？",
-          "answer": "由你通过 GitHub 决定。每次更改都是一个合并到 main 的拉取请求，获批后由 Publish 合并。开启分支保护后，任何内容未经审核都无法合并。"
-        },
-        "cms": {
-          "question": "它与托管式或基于 Git 的 CMS 有何不同？",
-          "answer": "托管式 CMS 将内容保存在自己的数据库中。基于 Git 的 CMS 将内容保存在你的仓库中，并为编辑者提供你所配置字段的表单。Orso 同样将内容保存在你的仓库中，此外还提供真实网站的实时预览、拉取请求审核，以及一个编程智能体，处理表单无法完成的改动。"
-        },
-        "break": {
-          "question": "会有人把线上网站搞坏吗？",
-          "answer": "不会意外搞坏。每次更改都会进入带有独立预览的草稿，在有人点击 Publish 之前不会上线，而且每次保存都是一个检查点，一键即可回滚。"
-        },
-        "agent": {
-          "question": "我需要哪个 AI 智能体？",
-          "answer": "Claude、Cursor、Codex 或 OpenCode。如果你的团队已经在为前三者之一付费，Orso 所需的一切就都齐了。OpenCode 可运行免费模型，且无需账号。"
-        },
-        "free": {
-          "question": "为什么是免费的？",
-          "answer": "Project Orso 是一个开源项目，而不是分套餐的产品。阅读源码、fork、在本地运行都可以——没有付费版本，也没有任何付费墙。"
-        },
-        "stop": {
-          "question": "如果我们不再使用 Orso，会怎样？",
-          "answer": "什么都不会改变。你的内容始终是你自己仓库中的 Markdown，每次更改都已记录在历史中，网站本身也只是普通的静态文件。"
-        }
-      }
-    },
-    "cta": {
-      "title": "准备好让团队管理网站了吗？",
-      "body": "安装一次 Orso 并连接仓库。之后，团队就能用草稿、预览和 Publish 进行编辑。",
-      "github": "在 GitHub 上查看",
-      "platforms": "支持 macOS 和 Linux。",
-      "facts": {
-        "free": {
-          "title": "免费开源",
-          "detail": "MIT 许可证，没有付费版本。"
-        },
-        "repo": {
-          "title": "内容保留在你的仓库中",
-          "detail": "你本就拥有的纯 Markdown。"
-        },
-        "static": {
-          "title": "静态文件，任意托管",
-          "detail": "无运行时，无厂商锁定。"
-        }
-      }
     }
+  },
+  "try": {
+    "title": "试用 Orso",
+    "description": "在浏览器中用示例项目试用 Orso 编辑器。不会保存或发送任何内容。",
+    "frameTitle": "Orso 编辑器演示",
+    "loading": "正在打开编辑器…",
+    "demoBadge": "演示模式",
+    "demoNotice": "你正在示例项目上试用 Orso。你在这里做的任何操作都不会被保存或发送。",
+    "back": "返回网站"
   },
   "blog": {
     "title": "博客",
