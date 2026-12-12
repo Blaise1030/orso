@@ -15,6 +15,8 @@ const HEADLINE_KEY = "orso-demo:headline";
 
 /** Replace the hero headline, replaying its word-by-word entrance. */
 function applyHeadline(text: string) {
+  // The demo can embed a blog post or a help article: only the landing page has the headline the assistant edits.
+  if (!/^\/((zh|ms)\/)?$/.test(window.location.pathname)) return;
   const h1 = document.querySelector<HTMLElement>("main h1");
   if (!h1 || h1.textContent?.trim() === text) return;
   h1.replaceChildren(
@@ -40,13 +42,21 @@ function go() {
 
 onMounted(() => {
   embedded.value = window.self !== window.top;
+  window.addEventListener("pageshow", onPageShow);
   if (embedded.value) {
     const saved = sessionStorage.getItem(HEADLINE_KEY);
     if (saved) applyHeadline(saved);
     window.addEventListener("storage", onStorage);
   }
 });
-onBeforeUnmount(() => window.removeEventListener("storage", onStorage));
+/** Coming back from the demo (bfcache) restores the page as it was left: the switch is off again. */
+function onPageShow(event: PageTransitionEvent) {
+  if (event.persisted) going.value = false;
+}
+onBeforeUnmount(() => {
+  window.removeEventListener("storage", onStorage);
+  window.removeEventListener("pageshow", onPageShow);
+});
 </script>
 
 <template>

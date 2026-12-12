@@ -41,7 +41,7 @@ const LAUNCH_BLOCK = [
   "+      },",
 ];
 
-/** `GET /api/branch-diff`: what "Launch week" changes, plus the headline once the assistant has edited it. */
+/** True once the task has a diff or a checkpoint. */
 export const hasEdits = () => branchDiff() !== "" || checkpoints.length > 0;
 
 /** A new task starts from `main`: nothing changed yet, and no checkpoints. */
@@ -49,8 +49,14 @@ export function resetTaskEdits() {
   freshTask = true;
   headlineChanged = false;
   checkpoints.length = 0;
+  try {
+    sessionStorage.removeItem(HEADLINE_KEY); // so a reloaded landing page frame shows its own headline again
+  } catch {
+    // Storage blocked: nothing was stored.
+  }
 }
 
+/** `GET /api/branch-diff`: what "Launch week" changes, plus the headline once the assistant has edited it. */
 export function branchDiff(): string {
   if (freshTask && !headlineChanged) return "";
   const headline = headlineChanged
@@ -135,7 +141,7 @@ const headlinePlan: Plan = async (id) => {
     // Storage blocked: the page keeps its headline; the rest of the demo still works.
   }
   checkpoint(id, "Make the homepage headline punchier", [EN_JSON]);
-  await say(id, `\n\nDone. The headline now reads "${NEW_HEADLINE}" — check the preview. I saved a checkpoint, so you can undo it from History.`);
+  await say(id, `\n\nDone. The headline now reads "${NEW_HEADLINE}" — check the preview. I saved a checkpoint in History.`);
 };
 
 const blogPlan: Plan = async (id) => {

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { DaemonEvent, UiChunk } from "@/core/types";
-import { bindAgent, branchDiff, chatHistory, checkpointLog, createChat, listChats, sendMessage } from "./agent";
+import { bindAgent, branchDiff, chatHistory, checkpointLog, createChat, listChats, resetTaskEdits, sendMessage } from "./agent";
 
 /** Run one scripted turn to its end and return what it streamed. */
 async function turn(text: string) {
@@ -24,6 +24,22 @@ describe("demo assistant", () => {
     expect(branchDiff()).toContain('+      "headline": "Your repo is the CMS.",');
     expect(checkpointLog().checkpoints[0]?.summary).toBe("Make the homepage headline punchier");
     expect(listTitle(chat.id)).toBe("Make the homepage headline punchier");
+  });
+
+  it("does not promise an undo it cannot do, and a new task clears the headline the landing page shows", async () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("sessionStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    });
+    const { chunks } = await turn("Make the homepage headline punchier\n\n[tab: preview path: /]");
+    const text = chunks.flatMap((c) => (c.type === "text_delta" ? [c.text] : [])).join("");
+    expect(text).not.toContain("undo");
+    expect(store.get("orso-demo:headline")).toBe("Your repo is the CMS.");
+    resetTaskEdits();
+    expect(store.has("orso-demo:headline")).toBe(false);
+    vi.unstubAllGlobals();
   });
 
   it("keeps the replayable history and treats unknown chats as drafts", async () => {
