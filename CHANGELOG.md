@@ -1,5 +1,33 @@
 # Changelog
 
+## v0.1.25
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.23...v0.1.25)
+
+### Features
+
+- **changes:** Open the Tasks picker as a centred command palette ([00e9893e](https://github.com/Blaise1030/CMS/commit/00e9893e))
+- **ui:** Replace the bear logo with the ORSO cube ([c88d971e](https://github.com/Blaise1030/CMS/commit/c88d971e))
+- **ui:** Make the cube favicon follow the light and dark theme ([69cbfa6f](https://github.com/Blaise1030/CMS/commit/69cbfa6f))
+- **ui:** Use the cube for the PWA, touch and logo icons ([ef682db8](https://github.com/Blaise1030/CMS/commit/ef682db8))
+- **ui:** Greet with the ORSO cube in the setup terminal ([602425de](https://github.com/Blaise1030/CMS/commit/602425de))
+- **ui:** Use the 40x18 downscale of the ORSO art in the setup terminal ([25f62ca0](https://github.com/Blaise1030/CMS/commit/25f62ca0))
+- **site:** Try the real Orso app on the landing page at /try ([756af86a](https://github.com/Blaise1030/CMS/commit/756af86a))
+- **site:** Translate the landing page and /try into zh and ms ([c8b4105e](https://github.com/Blaise1030/CMS/commit/c8b4105e))
+- **web:** Show the review panel and publish workflow in the /try demo ([af37d47e](https://github.com/Blaise1030/CMS/commit/af37d47e))
+- **site:** Flip the Edit this page switch with the theme ([e28f287e](https://github.com/Blaise1030/CMS/commit/e28f287e))
+
+### Fixes
+
+- **site:** Give /try and the demo page a main heading ([99589e93](https://github.com/Blaise1030/CMS/commit/99589e93))
+- **site:** Enlarge the download modal title and widen it ([fc79a970](https://github.com/Blaise1030/CMS/commit/fc79a970))
+- **web:** Make the /try demo's publish flow match how the app polls ([b3a329e9](https://github.com/Blaise1030/CMS/commit/b3a329e9))
+- **site:** Keep the /try banner dark so the back arrow shows in dark mode ([36794356](https://github.com/Blaise1030/CMS/commit/36794356))
+- **web:** Raise the PWA shell budget to 2.25 MiB for the /try changes ([0d94b2eb](https://github.com/Blaise1030/CMS/commit/0d94b2eb))
+- **web:** Reject /try preview paths a URL parser reads as another origin ([8c6b274f](https://github.com/Blaise1030/CMS/commit/8c6b274f))
+- **site:** Keep the /try demo's headline edit to the landing page and drop the undo promise ([887bc280](https://github.com/Blaise1030/CMS/commit/887bc280))
+- **site:** Make the /try banner text light on the dark banner ([60835709](https://github.com/Blaise1030/CMS/commit/60835709))
+
 ## v0.1.24
 
 [compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.23...v0.1.24)
