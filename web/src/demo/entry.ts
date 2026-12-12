@@ -13,8 +13,9 @@ export interface DemoStart {
 const PROJECT = "/p/demo";
 
 export function demoStart(raw: string | null): DemoStart {
-  // Only a site path: never another origin, whatever the query says.
-  const full = raw && raw.startsWith("/") && !raw.startsWith("//") ? raw : "/";
+  // Only a site path: never another origin, whatever the query says. A parser reads `\` as `/` and drops tabs and
+  // newlines, so `/\host` and `/<tab>/host` are other origins too.
+  const full = raw && /^\/(?![/\\])/.test(raw) && !/[\\\u0000-\u001f]/.test(raw) ? raw : "/";
   // Content is English; other languages still preview their own page.
   const path = full.replace(/^\/(zh|ms)(?=\/|$)/, "") || "/";
   const page = path.match(/^\/(blog|help)\/([^/]+)\/?$/);
