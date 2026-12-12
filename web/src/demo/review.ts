@@ -18,9 +18,9 @@ import type {
  * next to the live site and conversation; greenlight, send back or comment, and the inbox follows.
  *
  * Publish: the "Launch week" task goes draft pull request (Share) → open (Ask for review) →
- * merged (Publish). Checks run for a few seconds after each push, the deploy preview appears when
- * they pass, and the deploy of the merge commit goes building → live. Publishing leaves the task,
- * as the real app does.
+ * merged (Publish). Checks pass at once and the deployed preview is there: the app reads a pull
+ * request's status every 20 s, too slowly for a pending state to be seen. The deploy of the merge
+ * commit goes building → live. Publishing leaves the task, as the real app does.
  */
 
 const now = () => Date.now();
@@ -28,18 +28,16 @@ const iso = (msAgo: number) => new Date(now() - msAgo).toISOString();
 const MIN = 60_000;
 const REPO_URL = "https://github.com/orso/site";
 
-/** How long checks (and then the deploy) take in the demo. */
-export const CHECKS_MS = 3_500;
-export const DEPLOY_MS = 4_000;
+/** How long the deploy of the merge commit takes in the demo. */
+const DEPLOY_MS = 4_000;
 
 // ---------------------------------------------------------------- review inbox
 
 const REVIEW_NUMBER = 41;
-const REVIEW_HEAD = "7e1d9a0c3b5f4a8d2c6e0b1a9f8d7c6b5a493827";
+export const REVIEW_HEAD = "7e1d9a0c3b5f4a8d2c6e0b1a9f8d7c6b5a493827";
 const WHO = "mei";
 
 let reviewState: ReviewItem["myState"] = "new";
-let reviewOpen = true;
 const sentComments: TimelineItem[] = [];
 
 const reviewItem = (): ReviewItem => ({
@@ -57,23 +55,22 @@ const reviewItem = (): ReviewItem => ({
   mine: false,
   labels: [{ name: "task", color: "7c3aed" }],
   comments: sentComments.filter((c) => c.kind === "comment").length + 1,
-  state: reviewOpen ? "open" : "merged",
+  state: "open",
   draft: false,
 });
 
-export const reviewInbox = () => ({ reviews: reviewOpen ? [reviewItem()] : [], more: false, labels: ["task"] });
-export const closedInbox = () => ({ reviews: reviewOpen ? [] : [reviewItem()], more: false, labels: ["task"] });
+export const reviewInbox = () => ({ reviews: [reviewItem()], more: false, labels: ["task"] });
+export const closedInbox = () => ({ reviews: [], more: false, labels: ["task"] });
 
 export const reviewDetail = (n: number): ReviewDetail | null =>
   n === REVIEW_NUMBER
     ? {
         ...reviewItem(),
         description: "The pricing page said the same thing three ways. This keeps one sentence per plan and fixes the heading.",
-        open: reviewOpen,
+        open: true,
         draft: false,
-        merged: !reviewOpen,
-        canDecide: reviewOpen,
-        reason: reviewOpen ? null : "This change is already published.",
+        canDecide: true,
+        reason: null,
       }
     : null;
 
@@ -84,7 +81,7 @@ export const reviewDiff = () =>
     "index 1a2b3c4..5d6e7f8 100644",
     `--- a/${PRICING}`,
     `+++ b/${PRICING}`,
-    "@@ -112,9 +112,8 @@",
+    "@@ -112,7 +112,7 @@",
     '   "pricing": {',
     '-    "title": "Pricing that is simple and also very straightforward",',
     '+    "title": "Simple pricing",',
@@ -110,7 +107,6 @@ export const reviewConversation = (): ReviewConversation => ({
       url: `${REPO_URL}/pull/${REVIEW_NUMBER}#issuecomment-1`,
     },
     ...sentComments,
-    ...(reviewOpen ? [] : [{ kind: "state", at: iso(0), state: "merged" } as TimelineItem]),
   ],
   checks: [
     { name: "build", status: "completed", conclusion: "success", url: null },
@@ -160,8 +156,6 @@ const MERGE_SHA = "b16f00d4e5a69c8d7f1203a4b5c6d7e8f9a0b1c2";
 
 type Stage = "none" | "draft" | "open" | "merged";
 let stage: Stage = "none";
-/** When the branch last went to GitHub; checks run from then. */
-let pushedAt = 0;
 let publishedAt = 0;
 /** The task has been cleaned up after its publish: the app is back on `main`. */
 let cleanedUp = false;
@@ -169,6 +163,9 @@ let cleanedUp = false;
 /** The task the visitor is on: "Launch week" to begin with, then whatever they start after publishing. */
 let task: Change = { branch: "task/launch-week", title: "Launch week", lastEdited: Math.floor(Date.now() / 1000) - 600 };
 export const currentTask = () => task;
+
+/** The demo keeps one task at a time: a new one starts once the last was published. */
+export const canStartTask = () => cleanedUp;
 
 /** `POST /api/changes`: a new task, with no pull request yet. */
 export function startTask(title: string): Change {
@@ -180,21 +177,16 @@ export function startTask(title: string): Change {
 }
 
 export const taskGone = () => cleanedUp;
-export const taskIsPublished = () => stage === "merged";
-
-const checks = (): ChecksState => (stage === "none" ? "none" : now() - pushedAt < CHECKS_MS ? "pending" : "passing");
 
 export function taskStatus(): PrStatus | null {
   if (stage === "none" || cleanedUp) return null;
   const state = stage === "merged" ? "merged" : stage;
-  const passing = checks() === "passing";
   return {
     number: PR_NUMBER,
     url: `${REPO_URL}/pull/${PR_NUMBER}`,
     state,
-    checks: stage === "merged" ? "passing" : checks(),
-    // The deploy preview exists once the latest push has deployed successfully.
-    previewUrl: passing ? new URL("/?preview=launch-week", location.origin).href : null,
+    checks: "passing" as ChecksState,
+    previewUrl: new URL("/?preview=launch-week", location.origin).href,
     mergeable: true,
     mergeableState: "clean",
     upToDate: true,
@@ -204,16 +196,8 @@ export function taskStatus(): PrStatus | null {
 /** The task's pull request URL, once it has one. */
 export const taskPrUrl = () => (stage === "none" ? null : `${REPO_URL}/pull/${PR_NUMBER}`);
 
-/** Called when the assistant adds a commit: the pull request (if any) is pushed again and checks restart. */
-export function taskPushed() {
-  if (stage === "draft" || stage === "open") pushedAt = now();
-}
-
 function ensurePr(initial: Exclude<Stage, "none" | "merged">) {
-  if (stage === "none") {
-    stage = initial;
-    pushedAt = now();
-  }
+  if (stage === "none") stage = initial;
 }
 
 export function shareTask(task: Change): SharedChange {
@@ -244,9 +228,10 @@ export function cleanupTask() {
 }
 
 /** `GET /api/projects/{id}/deploy`: the deploy of the merge commit builds for a few seconds, then is live. */
-export const deployState = () => ({ state: stage === "merged" && now() - publishedAt >= DEPLOY_MS ? "live" : "building" });
+const deployed = () => publishedAt > 0 && now() - publishedAt >= DEPLOY_MS;
+export const deployState = () => ({ state: deployed() ? "live" : "building" });
 
 export const deployLink = () => {
-  const live = stage === "merged" && now() - publishedAt >= DEPLOY_MS;
+  const live = deployed();
   return { url: live ? new URL("/", location.origin).href : null, state: live ? "live" : "building" };
 };

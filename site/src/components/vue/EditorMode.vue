@@ -15,6 +15,8 @@ const HEADLINE_KEY = "orso-demo:headline";
 
 /** Replace the hero headline, replaying its word-by-word entrance. */
 function applyHeadline(text: string) {
+  // The demo can embed a blog post or a help article: only the landing page has the headline the assistant edits.
+  if (!/^\/((zh|ms)\/)?$/.test(window.location.pathname)) return;
   const h1 = document.querySelector<HTMLElement>("main h1");
   if (!h1 || h1.textContent?.trim() === text) return;
   h1.replaceChildren(
@@ -40,27 +42,35 @@ function go() {
 
 onMounted(() => {
   embedded.value = window.self !== window.top;
+  window.addEventListener("pageshow", onPageShow);
   if (embedded.value) {
     const saved = sessionStorage.getItem(HEADLINE_KEY);
     if (saved) applyHeadline(saved);
     window.addEventListener("storage", onStorage);
   }
 });
-onBeforeUnmount(() => window.removeEventListener("storage", onStorage));
+/** Coming back from the demo (bfcache) restores the page as it was left: the switch is off again. */
+function onPageShow(event: PageTransitionEvent) {
+  if (event.persisted) going.value = false;
+}
+onBeforeUnmount(() => {
+  window.removeEventListener("storage", onStorage);
+  window.removeEventListener("pageshow", onPageShow);
+});
 </script>
 
 <template>
   <!-- A switch, centred at the bottom: flipping it on opens the demo (`/try`) on this page's module. -->
   <label
     v-if="!embedded"
-    class="fixed bottom-gutter left-1/2 z-50 hidden -translate-x-1/2 lg:flex cursor-pointer items-center gap-3 rounded-full bg-night py-2 pr-3 pl-4 text-small font-medium text-on-night shadow-raised"
+    class="fixed bottom-gutter left-1/2 z-50 hidden -translate-x-1/2 lg:flex cursor-pointer items-center gap-3 rounded-full bg-accent py-2 pr-3 pl-4 text-small font-medium text-on-accent shadow-raised"
   >
     <span>{{ label }}</span>
     <USwitch
       color="neutral"
       :ui="{
-        base: 'data-[state=unchecked]:bg-night-line data-[state=checked]:bg-on-night',
-        thumb: 'bg-on-night data-[state=checked]:bg-night',
+        base: 'data-[state=unchecked]:bg-on-accent/25 data-[state=checked]:bg-on-accent',
+        thumb: 'bg-on-accent data-[state=checked]:bg-accent',
       }"
       :model-value="going"
       :aria-label="label"

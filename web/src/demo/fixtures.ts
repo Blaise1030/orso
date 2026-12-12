@@ -3,7 +3,7 @@ import { designDoc, file, saveDesign, saveSettings, settings, tree } from "./rep
 import { contentCatalog, contentEntries, contentEntry, contentPreviewPath, saveEntry } from "./content";
 import {
   cleanupTask, currentTask, startTask, closedInbox, commentOnReview, decideReview, deployLink, deployState, draftTask, publishTask, readyTask,
-  reviewConversation, reviewDetail, reviewDiff, reviewInbox, reviewPreview, shareTask, taskGone, taskPrUrl, taskStatus,
+  reviewConversation, reviewDetail, REVIEW_HEAD, canStartTask, reviewDiff, reviewInbox, reviewPreview, shareTask, taskGone, taskPrUrl, taskStatus,
 } from "./review";
 import type { GithubStatus, Project, SetupStatus } from "@/core/types";
 
@@ -32,7 +32,6 @@ const GITHUB: GithubStatus = {
   source: "cli",
   user: { login: "you", id: 1, name: "You", avatarUrl: "" },
 };
-
 
 export type Hit = { body: unknown; status?: number } | Response | null;
 type Handler = (m: RegExpMatchArray, query: URLSearchParams, body: unknown) => Hit | Promise<Hit>;
@@ -78,6 +77,7 @@ const routes: [string, RegExp, Handler][] = [
   // After a publish the task is cleaned up and the app is back on main (ENOENT = no active task).
   ["GET", /^\/api\/changes\/active$/, () => (taskGone() ? { body: { error: { code: "ENOENT", message: "on main" } }, status: 404 } : { body: { ...currentTask(), prUrl: taskPrUrl() ?? undefined } })],
   ["POST", /^\/api\/changes$/, (_m, _q, body) => {
+    if (!canStartTask()) return { body: { error: { code: "CONFLICT", message: "The demo keeps one task at a time. Publish this one first." } }, status: 409 };
     resetTaskEdits();
     return { body: startTask(String((body as { title?: string })?.title ?? "New task")) };
   }],
@@ -104,7 +104,7 @@ const routes: [string, RegExp, Handler][] = [
       return detail ? { body: detail } : { body: { error: { code: "NOT_FOUND", message: "no such change" } }, status: 404 };
     },
   ],
-  ["GET", /^\/api\/projects\/[^/]+\/reviews\/\d+\/diff$/, () => new Response(reviewDiff(), { headers: { "Content-Type": "text/plain", "X-Head-Sha": reviewDetail(41)!.headSha } })],
+  ["GET", /^\/api\/projects\/[^/]+\/reviews\/\d+\/diff$/, () => new Response(reviewDiff(), { headers: { "Content-Type": "text/plain", "X-Head-Sha": REVIEW_HEAD } })],
   ["GET", /^\/api\/projects\/[^/]+\/reviews\/\d+\/conversation$/, () => ({ body: reviewConversation() })],
   ["GET", /^\/api\/projects\/[^/]+\/reviews\/\d+\/preview$/, () => ({ body: reviewPreview() })],
   ["POST", /^\/api\/projects\/[^/]+\/reviews\/\d+\/decision$/, (_m, _q, body) => {

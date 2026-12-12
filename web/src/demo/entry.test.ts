@@ -23,4 +23,10 @@ describe("demoStart", () => {
     expect(demoStart("//evil.example/x").previewPath).toBe("/");
     expect(demoStart("https://evil.example/").previewPath).toBe("/");
   });
+  it("ignores paths a URL parser reads as another origin", () => {
+    // `new URL("/\\evil.example", origin)` is https://evil.example/, and a tab or newline is dropped before parsing.
+    expect(demoStart("/\\evil.example/x").previewPath).toBe("/");
+    expect(demoStart("/\t/evil.example/x").previewPath).toBe("/");
+    expect(demoStart("/\n/evil.example/x").previewPath).toBe("/");
+  });
 });

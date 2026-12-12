@@ -7,7 +7,7 @@ import DownloadButton, { type DownloadLabels } from "./DownloadButton.vue";
 /**
  * The `/try` page: the real Orso app (`/app-demo/demo.html`, built from `web/` on a fake daemon by
  * `npm run demo`) filling the window. The banner slides in from the top once the page is up; the app
- * scales up to full size and scales up when it has loaded, and brings its own top bar and chat column in (`web/src/demo/enter.css`).
+ * scales up to full size once it has loaded, and brings its own top bar and chat column in (`web/src/demo/enter.css`).
  */
 defineProps<{
   labels: { title: string; frameTitle: string; loading: string; demoBadge: string; demoNotice: string; back: string };
@@ -20,7 +20,6 @@ const DEMO_URL = "/app-demo/demo.html";
 const src = ref("");
 const shown = ref(false);
 const ready = ref(false);
-const frame = ref<HTMLIFrameElement | null>(null);
 
 onMounted(() => {
   const from = new URLSearchParams(location.search).get("path");
@@ -34,10 +33,10 @@ onMounted(() => {
     <h1 class="sr-only">{{ labels.title }}</h1>
     <!-- Always visible, so nobody mistakes the demo for their own project. -->
     <UBanner
-      class="shrink-0 transition-[translate] duration-slow ease-settle"
+      class="shrink-0 bg-night text-on-night transition-[translate] duration-slow ease-settle"
       :class="shown ? 'translate-y-0' : '-translate-y-full'"
       color="neutral"
-      :ui="{ container: 'max-w-none px-2 sm:px-2 lg:px-2', left: 'hidden', right: 'hidden', center: 'w-full justify-start gap-3', title: 'flex-1 text-left' }"
+      :ui="{ container: 'max-w-none px-2 sm:px-2 lg:px-2', left: 'hidden', right: 'hidden', center: 'w-full justify-start gap-3', title: 'flex-1 text-left text-on-night' }"
       :title="`${labels.demoBadge}: ${labels.demoNotice}`"
     >
       <template #leading>
@@ -51,7 +50,6 @@ onMounted(() => {
       </p>
       <iframe
         v-if="src"
-        ref="frame"
         :src="src"
         :title="labels.frameTitle"
         class="block size-full origin-top border-0 transition-[scale] duration-slow ease-settle"
