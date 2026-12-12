@@ -10,7 +10,7 @@ import DownloadButton, { type DownloadLabels } from "./DownloadButton.vue";
  * scales up to full size and scales up when it has loaded, and brings its own top bar and chat column in (`web/src/demo/enter.css`).
  */
 defineProps<{
-  labels: { frameTitle: string; loading: string; demoBadge: string; demoNotice: string; back: string };
+  labels: { title: string; frameTitle: string; loading: string; demoBadge: string; demoNotice: string; back: string };
   download: DownloadLabels;
   backHref: string;
 }>();
@@ -31,6 +31,7 @@ onMounted(() => {
 
 <template>
   <div class="flex h-dvh flex-col bg-surface">
+    <h1 class="sr-only">{{ labels.title }}</h1>
     <!-- Always visible, so nobody mistakes the demo for their own project. -->
     <UBanner
       class="shrink-0 transition-[translate] duration-slow ease-settle"
