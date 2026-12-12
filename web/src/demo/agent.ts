@@ -1,6 +1,7 @@
 import type { ChatSummary, Checkpoint, DaemonEvent, UiChunk } from "@/core/types";
 import { DEMO_PROJECT } from "./fixtures";
 import { addBlogPost } from "./content";
+import { taskPushed } from "./review";
 
 /**
  * The demo's assistant: a script, not a model. It answers the three suggested requests (and
@@ -26,6 +27,8 @@ const EN_JSON = "src/i18n/messages/en.json";
 const chats: ChatSummary[] = [];
 const logs = new Map<string, UiChunk[]>();
 let headlineChanged = false;
+/** A task started after a publish: it begins with no edits, without the launch week block. */
+let freshTask = false;
 let hooks: AgentHooks | null = null;
 export const bindAgent = (h: AgentHooks) => (hooks = h);
 
@@ -40,7 +43,17 @@ const LAUNCH_BLOCK = [
 ];
 
 /** `GET /api/branch-diff`: what "Launch week" changes, plus the headline once the assistant has edited it. */
+export const hasEdits = () => branchDiff() !== "";
+
+/** A new task starts from `main`: nothing changed yet, and no checkpoints. */
+export function resetTaskEdits() {
+  freshTask = true;
+  headlineChanged = false;
+  checkpoints.length = 0;
+}
+
 export function branchDiff(): string {
+  if (freshTask && !headlineChanged) return "";
   const headline = headlineChanged
     ? [`-      "headline": "${OLD_HEADLINE}",`, `+      "headline": "${NEW_HEADLINE}",`]
     : [`       "headline": "${OLD_HEADLINE}",`];
@@ -49,10 +62,10 @@ export function branchDiff(): string {
     "index 3f2a1c4..9b7d0e2 100644",
     `--- a/${EN_JSON}`,
     `+++ b/${EN_JSON}`,
-    "@@ -68,5 +68,12 @@",
+    freshTask ? "@@ -68,5 +68,5 @@" : "@@ -68,5 +68,12 @@",
     '     "hero": {',
     ...headline,
-    ...LAUNCH_BLOCK,
+    ...(freshTask ? [] : LAUNCH_BLOCK),
     '       "secondary": "See how it works"',
     "     }",
     "   }",
@@ -103,6 +116,7 @@ function checkpoint(chatId: string, summary: string, files: string[]) {
   const sha = Math.random().toString(16).slice(2, 9);
   const ts = Math.floor(Date.now() / 1000);
   checkpoints.push({ sha, summary, author: "Assistant", ts, published: false });
+  taskPushed();
   send(chatId, { type: "checkpoint", sha, summary, files });
   hooks?.event({ type: "checkpoint.created", projectId: DEMO_PROJECT.id, sha, summary, author: "Assistant", ts });
 }
