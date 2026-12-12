@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.1.24
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.23...v0.1.24)
+
+### Features
+
+- **changes:** Open the Tasks picker as a centred command palette ([00e9893e](https://github.com/Blaise1030/CMS/commit/00e9893e))
+- **ui:** Replace the bear logo with the ORSO cube ([c88d971e](https://github.com/Blaise1030/CMS/commit/c88d971e))
+- **ui:** Make the cube favicon follow the light and dark theme ([69cbfa6f](https://github.com/Blaise1030/CMS/commit/69cbfa6f))
+- **ui:** Use the cube for the PWA, touch and logo icons ([ef682db8](https://github.com/Blaise1030/CMS/commit/ef682db8))
+- **ui:** Greet with the ORSO cube in the setup terminal ([602425de](https://github.com/Blaise1030/CMS/commit/602425de))
+- **ui:** Use the 40x18 downscale of the ORSO art in the setup terminal ([25f62ca0](https://github.com/Blaise1030/CMS/commit/25f62ca0))
+- **site:** Try the real Orso app on the landing page at /try ([756af86a](https://github.com/Blaise1030/CMS/commit/756af86a))
+- **site:** Translate the landing page and /try into zh and ms ([c8b4105e](https://github.com/Blaise1030/CMS/commit/c8b4105e))
+
+### Fixes
+
+- **site:** Give /try and the demo page a main heading ([99589e93](https://github.com/Blaise1030/CMS/commit/99589e93))
+- **site:** Enlarge the download modal title and widen it ([fc79a970](https://github.com/Blaise1030/CMS/commit/fc79a970))
+
 ## v0.1.23
 
 [compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.22...v0.1.23)
