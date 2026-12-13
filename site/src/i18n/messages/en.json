@@ -35,7 +35,8 @@
       "openSource": "Open source",
       "licence": "MIT licence",
       "download": "Download",
-      "releases": "Releases",
+      "changelog": "Changelog",
+    "releases": "Releases",
       "blogTopics": "Blog topics",
       "llms": "llms.txt",
       "reportIssue": "Report an issue",
@@ -421,6 +422,20 @@
       "title": "Help: {title}",
       "description": "Help articles about {title}.",
       "empty": "No articles in this category yet."
+    }
+  },
+  "changelog": {
+    "title": "Changelog",
+    "description": "What changed in each Orso release, newest first: new features, fixes and speed-ups.",
+    "intro": "What changed in each release, newest first.",
+    "downloads": "Downloads for every release are on GitHub",
+    "compare": "Compare changes",
+    "empty": "No releases yet.",
+    "groups": {
+      "features": "Features",
+      "fixes": "Fixes",
+      "performance": "Performance",
+      "reverts": "Reverts"
     }
   },
   "common": {
