@@ -17,8 +17,10 @@ pub async fn apply_current(state: &AppState) {
     if applied.as_ref() == Some(&current) {
         return;
     }
-    state.projects.apply_identity(&current).await;
-    *applied = Some(current);
+    // Not written while managed git downloads: the next call tries again.
+    if state.projects.apply_identity(&current).await {
+        *applied = Some(current);
+    }
 }
 
 /// `GET /api/github/status` → `{ configured, deviceFlow, source, user | null }`. If the
@@ -60,4 +62,29 @@ pub async fn repos(State(state): State<AppState>) -> Result<Json<Value>, ApiErro
         apply_current(&state).await;
     }
     Ok(Json(json!({ "repos": result? })))
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::config::Config;
+    use crate::state::AppState;
+
+    #[tokio::test]
+    async fn while_git_downloads_an_identity_is_not_recorded_as_applied() {
+        let tmp = tempfile::tempdir().unwrap();
+        let state = AppState::with_scaffold_install(
+            Config {
+                projects_dir: tmp.path().to_path_buf(),
+                ..Default::default()
+            },
+            false,
+        );
+        state.projects.create("Site").await.unwrap();
+        let _git = crate::git::test_override_on_this_thread(crate::git::GitBin::NotReady);
+
+        super::apply_current(&state).await;
+
+        // Not written, so the next status call tries again.
+        assert_eq!(*state.github.applied_guard().await, None);
+    }
 }

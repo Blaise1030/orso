@@ -311,6 +311,47 @@ async function codexLock() {
   };
 }
 
+/** Managed git: GitHub Desktop's dugite-native build (macOS only). `DUGITE_NATIVE_TAG` pins a
+ * release (for example `v2.56.1`); otherwise the latest. */
+async function gitLock() {
+  const tag = process.env.DUGITE_NATIVE_TAG;
+  const release = await fetchJson(
+    `https://api.github.com/repos/desktop/dugite-native/releases/${tag ? `tags/${tag}` : "latest"}`,
+  );
+  const version = release.tag_name.replace(/^v/, "");
+  const artifacts = {};
+  for (const target of TARGETS) {
+    const arch = target.endsWith("arm64") ? "arm64" : "x64";
+    const releaseAsset = release.assets.find((item) =>
+      item.name.endsWith(`-macOS-${arch}.tar.gz`),
+    );
+    if (!releaseAsset) throw new Error(`missing dugite-native macOS ${arch} asset`);
+    const asset = releaseAsset.name;
+    const digest = releaseAsset.digest?.replace(/^sha256:/, "");
+    if (!digest) throw new Error(`dugite-native asset ${asset} has no digest`);
+    const downloaded = await download(releaseAsset.browser_download_url, asset);
+    if (downloaded.sha256 !== digest) {
+      throw new Error(`dugite-native digest mismatch for ${asset}`);
+    }
+    artifacts[target] = {
+      asset,
+      url: releaseAsset.browser_download_url,
+      assetSha256: digest,
+      downloadBytes: releaseAsset.size,
+      installedBytes: await tarInstalledBytes(downloaded.file),
+      executable: "bin/git",
+      stripComponents: 0,
+      format: "tar.gz",
+    };
+  }
+  return {
+    version,
+    tag: release.tag_name,
+    repository: "https://github.com/desktop/dugite-native",
+    artifacts,
+  };
+}
+
 async function cursorLock() {
   const installer = await fetchText("https://cursor.com/install");
   const match = installer.match(
@@ -406,8 +447,9 @@ function assertHashes(lock) {
 
 async function main() {
   console.log(`cache: ${CACHE}`);
-  const [node, opencode, claude, codex, cursor, acp] = await Promise.all([
+  const [node, git, opencode, claude, codex, cursor, acp] = await Promise.all([
     nodeLock(),
+    gitLock(),
     opencodeLock(),
     claudeLock(),
     codexLock(),
@@ -416,7 +458,7 @@ async function main() {
   ]);
   const lock = {
     schemaVersion: 1,
-    runtimes: { node, opencode, claude, codex, cursor },
+    runtimes: { node, git, opencode, claude, codex, cursor },
     acp,
   };
   assertHashes(lock);

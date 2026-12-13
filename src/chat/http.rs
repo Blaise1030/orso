@@ -221,12 +221,27 @@ pub(crate) async fn ensure_agent(
     cwd: &std::path::Path,
     record: &SessionRecord,
 ) -> Result<(), ApiError> {
+    let git = crate::git::current_git_bin();
+    start_agent(state, project, chat, cwd, record, &git).await
+}
+
+/// [`ensure_agent`] with the git orso runs read once by the caller.
+async fn start_agent(
+    state: &AppState,
+    project: &str,
+    chat: &str,
+    cwd: &std::path::Path,
+    record: &SessionRecord,
+    git: &crate::git::GitBin,
+) -> Result<(), ApiError> {
+    // The assistant's git is managed git; while it downloads there is none to hand over.
+    let real_git = real_git(git)?;
     let argv = acp_argv_for(state, &record.provider)?.ok_or_else(|| {
         let reason = acp_unavailable_reason(state, &record.provider)
             .unwrap_or_else(|| format!("Chat isn't set up for {} yet.", record.provider));
         ApiError::badreq(reason)
     })?;
-    let env = agent_env(state, project);
+    let env = agent_env_with(state, project, &real_git);
     let env: Vec<(&str, &str)> = env
         .iter()
         .map(|(key, value)| (key.as_str(), value.as_str()))
@@ -247,11 +262,26 @@ pub(crate) async fn ensure_agent(
 }
 
 /// The agent-facing environment a chat process gets: `orso ctl` reaches the
-/// daemon with the chat's hook token (added by [`ChatManager::start`]), `PATH`
-/// puts the git shim, managed Node and managed provider bins before the login
-/// shell and daemon paths, and the Claude/Codex adapters are pointed at the
-/// managed binaries.
+/// daemon with the chat's hook token (added by [`ChatManager::start`]), the git
+/// shim runs the git orso runs (`ORSO_REAL_GIT`: the managed git launcher on a
+/// Mac), `PATH` puts the git shim, managed Node and the managed runtime bins
+/// (managed git's launcher folder among them) before the login shell and daemon
+/// paths, and the Claude/Codex adapters are pointed at the managed binaries.
+///
+/// While managed git downloads no chat starts ([`ensure_agent`]); the setup
+/// check's probe, which runs no git, then gets the system git.
 pub fn agent_env(state: &AppState, project: &str) -> Vec<(String, String)> {
+    let real_git = real_git(&crate::git::current_git_bin())
+        .unwrap_or_else(|_| crate::git_shim::resolve_system_git());
+    agent_env_with(state, project, &real_git)
+}
+
+/// [`agent_env`] with the git the shim execs (`ORSO_REAL_GIT`) already chosen.
+fn agent_env_with(
+    state: &AppState,
+    project: &str,
+    real_git: &std::ffi::OsStr,
+) -> Vec<(String, String)> {
     let mut env: Vec<(String, String)> = vec![
         (
             "ORSO_URL".into(),
@@ -264,9 +294,7 @@ pub fn agent_env(state: &AppState, project: &str) -> Vec<(String, String)> {
         ),
         (
             "ORSO_REAL_GIT".into(),
-            crate::git_shim::resolve_system_git()
-                .to_string_lossy()
-                .into_owned(),
+            real_git.to_string_lossy().into_owned(),
         ),
     ];
     // Always set PATH, even when the git shim is unavailable: a Finder-launched
@@ -289,6 +317,16 @@ pub fn agent_env(state: &AppState, project: &str) -> Vec<(String, String)> {
         }
     }
     env
+}
+
+/// The git the shim execs for the assistant: the managed git launcher when orso runs its own
+/// git, the system git otherwise (Linux), and `git_not_ready` while managed git downloads.
+fn real_git(git: &crate::git::GitBin) -> Result<std::ffi::OsString, ApiError> {
+    match git {
+        crate::git::GitBin::Managed(launcher) => Ok(launcher.clone().into_os_string()),
+        crate::git::GitBin::System => Ok(crate::git_shim::resolve_system_git()),
+        crate::git::GitBin::NotReady => git.program().map(PathBuf::into_os_string),
+    }
 }
 
 fn touch(state: &AppState, project: &str, chat: &str, title_from: Option<&str>) {
@@ -809,4 +847,116 @@ pub async fn attachment(
         bytes,
     )
         .into_response())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+
+    use super::*;
+    use crate::config::Config;
+    use crate::git::{test_override, GitBin};
+
+    fn state(root: &std::path::Path) -> AppState {
+        AppState::with_scaffold_install(
+            Config {
+                projects_dir: root.join("projects"),
+                ..Default::default()
+            },
+            false,
+        )
+    }
+
+    /// F4.1: a chat runs the managed git through its launcher, not the first `git` on `PATH`.
+    #[test]
+    fn a_chats_real_git_is_the_managed_git_launcher() {
+        let tmp = tempfile::tempdir().unwrap();
+        let state = state(tmp.path());
+        // The git is process-wide: a launcher that works keeps other tests' git running.
+        let fake = crate::git::fake::FakeGit::new();
+        let _git = test_override(GitBin::Managed(fake.launcher.clone()));
+
+        let env: HashMap<String, String> = agent_env(&state, "site").into_iter().collect();
+
+        assert_eq!(
+            env.get("ORSO_REAL_GIT").map(PathBuf::from),
+            Some(fake.launcher)
+        );
+    }
+
+    /// F4.1, when a chat starts: the agent process itself gets the managed git launcher.
+    #[tokio::test]
+    async fn a_started_chat_runs_with_the_managed_git_launcher_as_its_real_git() {
+        let tmp = tempfile::tempdir().unwrap();
+        let state = state(tmp.path());
+        let seen = tmp.path().join("real-git");
+        let (cmd, args) = crate::chat::acp::fake_agent();
+        // Write down the agent's ORSO_REAL_GIT, then become the fake agent.
+        let argv = [
+            vec![
+                "/bin/sh".to_string(),
+                "-c".to_string(),
+                format!(
+                    "printf %s \"$ORSO_REAL_GIT\" > '{}'; exec \"$0\" \"$@\"",
+                    seen.display()
+                ),
+                cmd,
+            ],
+            args,
+        ]
+        .concat();
+        crate::providers::set_test_acp_argv("fake-real-git", argv);
+        let record: SessionRecord = serde_json::from_value(json!({
+            "id": "chat-1",
+            "provider": "fake-real-git",
+            "createdAt": 0,
+            "updatedAt": 0,
+        }))
+        .unwrap();
+        let git = GitBin::Managed(PathBuf::from("/runtimes/git/2.56.1/orso-bin/git"));
+
+        start_agent(&state, "site", "chat-1", tmp.path(), &record, &git)
+            .await
+            .unwrap();
+        state.chats.shutdown().await;
+
+        assert_eq!(
+            std::fs::read_to_string(&seen).unwrap(),
+            "/runtimes/git/2.56.1/orso-bin/git"
+        );
+    }
+
+    /// F4.1: while managed git downloads there is no managed git to hand the assistant, so a
+    /// chat doesn't start (rather than starting on the first `git` on `PATH`).
+    #[tokio::test]
+    async fn a_chat_does_not_start_while_managed_git_downloads() {
+        let tmp = tempfile::tempdir().unwrap();
+        let state = state(tmp.path());
+        let (cmd, args) = crate::chat::acp::fake_agent();
+        crate::providers::set_test_acp_argv("fake-git-wait", [vec![cmd], args].concat());
+        let record: SessionRecord = serde_json::from_value(json!({
+            "id": "chat-1",
+            "provider": "fake-git-wait",
+            "createdAt": 0,
+            "updatedAt": 0,
+        }))
+        .unwrap();
+
+        let result = start_agent(
+            &state,
+            "site",
+            "chat-1",
+            tmp.path(),
+            &record,
+            &GitBin::NotReady,
+        )
+        .await;
+
+        assert_eq!(
+            result.err().map(|error| error.code),
+            Some(crate::error::ErrorCode::GitNotReady)
+        );
+        assert!(!state.chats.is_live("site", "chat-1"));
+        state.chats.shutdown().await;
+    }
 }

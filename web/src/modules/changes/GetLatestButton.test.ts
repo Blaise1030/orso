@@ -13,6 +13,7 @@ vi.mock("@/lib/toast", () => ({ toast: { info: vi.fn(), success: vi.fn(), warnin
 
 import GetLatestButton from "./GetLatestButton.vue";
 import { useChangesStore } from "./store";
+import { emitGitReady, gitDownloading } from "@/test/managedGit";
 import { useAgentOutboxStore } from "@/modules/chat";
 
 function mountButton() {
@@ -66,6 +67,20 @@ describe("GetLatestButton", () => {
     store.creating = false;
     await flushPromises();
     expect(w.find("[data-testid='get-latest']").attributes("disabled")).toBeUndefined();
+  });
+
+  it("is disabled with Downloading Git… while git downloads, and turns on when git is ready (F3.2)", async () => {
+    const { w } = mountButton();
+    gitDownloading();
+    await flushPromises();
+    const button = () => w.get("[data-testid='get-latest']");
+    expect(button().attributes("disabled")).toBeDefined();
+    expect(button().attributes("aria-label")).toBe("Downloading Git…");
+
+    emitGitReady(h.daemon);
+    await flushPromises();
+    expect(button().attributes("disabled")).toBeUndefined();
+    expect(button().attributes("aria-label")).toBe("Sync with live site");
   });
 
   it("is disabled when there is nothing to sync", async () => {

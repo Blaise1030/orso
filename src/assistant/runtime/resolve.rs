@@ -459,7 +459,7 @@ impl RuntimeResolver {
                 ])
             }
             RuntimeId::Claude | RuntimeId::Codex => self.managed_adapter_argv(id),
-            RuntimeId::Node => None,
+            RuntimeId::Node | RuntimeId::Git => None,
         }
     }
 
@@ -1000,6 +1000,38 @@ mod tests {
                 "/extra"
             ]
         );
+    }
+
+    #[test]
+    fn child_path_puts_the_git_launcher_folder_on_path_never_gits_bin() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = dir.path().join("store");
+        install(&store, "git", "2.56.1", "bin/git");
+        let mut lock = lock();
+        lock.runtimes.insert(
+            "git".into(),
+            serde_json::from_str(
+                r#"{"version":"2.56.1","artifacts":{"darwin-arm64":{"assetSha256":"00",
+                    "executable":"bin/git","stripComponents":0}}}"#,
+            )
+            .unwrap(),
+        );
+        let resolver = RuntimeResolver::new(&store, lock, RuntimeTarget::DarwinArm64)
+            .with_login_shell_path(OsString::from("/usr/bin"))
+            .with_daemon_path(OsString::from("/daemon"))
+            .with_git_shim(Some(PathBuf::from("/shim")));
+
+        let dirs = std::env::split_paths(&resolver.child_path(None)).collect::<Vec<_>>();
+
+        let root = store.join("git/2.56.1");
+        assert_eq!(dirs[0], PathBuf::from("/shim"));
+        let launcher = dirs.iter().position(|d| *d == root.join("orso-bin"));
+        let system = dirs.iter().position(|d| d == Path::new("/usr/bin"));
+        assert!(
+            matches!((launcher, system), (Some(l), Some(s)) if l < s),
+            "orso-bin must come before /usr/bin: {dirs:?}"
+        );
+        assert!(!dirs.contains(&root.join("bin")), "{dirs:?}");
     }
 
     #[test]

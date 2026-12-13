@@ -4,7 +4,7 @@ import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { createPinia, setActivePinia } from "pinia";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
-import { NetworkError } from "@/core/api";
+import { ApiError, NetworkError } from "@/core/api";
 import type { RuntimeStatus, SetupProvider, SetupStatus } from "@/core/types";
 
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
@@ -457,6 +457,294 @@ describe("onboarding step 2: site builder", () => {
   });
 });
 
+// Sizes from agent-runtime.lock.json (darwin-arm64): Node 26.13.0 and dugite-native git 2.56.1.
+const NODE_BYTES = 58_334_661;
+const GIT_BYTES = 63_505_330;
+
+const nodeMissing = (): RuntimeStatus => ({ ...notDownloaded(), downloadBytes: NODE_BYTES });
+const gitMissing = (): RuntimeStatus => ({ ...notDownloaded(), downloadBytes: GIT_BYTES });
+const nodeReady = (): RuntimeStatus => runtime({ version: "26.13.0", downloadBytes: NODE_BYTES });
+const gitReady = (): RuntimeStatus => runtime({ version: "2.56.1", downloadBytes: GIT_BYTES });
+const nodeDownloading = (progress: number): RuntimeStatus =>
+  runtime({ phase: "downloading", version: null, source: null, progress, downloadBytes: NODE_BYTES });
+const gitDownloading = (progress: number): RuntimeStatus =>
+  runtime({ phase: "downloading", version: null, source: null, progress, downloadBytes: GIT_BYTES });
+
+/** Onboarding on a Mac: an assistant is ready, so it opens on the Site builder step. */
+function mountSite(node: RuntimeStatus, git: RuntimeStatus | null, api: Record<string, unknown> = {}) {
+  return mountCheck(
+    {
+      setupRuntimes: vi.fn(async () => ({ node, git, providers: [] })),
+      ...api,
+    },
+    status({ providers: [provider("opencode", { freeModels: true, signedIn: null })], node }),
+  );
+}
+
+const busy = () =>
+  new ApiError("CONFLICT", "that download is already running; wait for it or cancel it", 409);
+
+describe("onboarding step 2: the site builder includes git", () => {
+  it("F1.2: shows one size, Node's and git's added up, when both are missing", async () => {
+    const w = mountSite(nodeMissing(), gitMissing());
+    await toSite(w);
+    // 121,839,991 bytes ≈ 116.2 MB.
+    expect(testId(w, "onboarding-site-size").text()).toBe("About 116 MB");
+  });
+
+  it("F1.2: counts git while its startup download is still running", async () => {
+    const w = mountSite(nodeMissing(), gitDownloading(20));
+    await toSite(w);
+    expect(testId(w, "onboarding-site-size").text()).toBe("About 116 MB");
+  });
+
+  it("F1.2: shows git's size only when Node is already in", async () => {
+    const w = mountSite(nodeReady(), gitMissing());
+    await toSite(w);
+    // 63,505,330 bytes ≈ 60.6 MB.
+    expect(testId(w, "onboarding-site-size").text()).toBe("About 61 MB");
+    expect(w.find("[data-testid='onboarding-site-ready']").exists()).toBe(false);
+  });
+
+  it("F1.4: shows Node's size only when git is already installed, and downloads only Node", async () => {
+    const downloadRuntime = vi.fn(async () => nodeDownloading(0));
+    const w = mountSite(nodeMissing(), gitReady(), { downloadRuntime });
+    await toSite(w);
+    // 58,334,661 bytes ≈ 55.6 MB.
+    expect(testId(w, "onboarding-site-size").text()).toBe("About 56 MB");
+
+    await testId(w, "onboarding-site-primary").trigger("click");
+    await flushPromises();
+    expect(downloadRuntime.mock.calls).toEqual([["node"]]);
+  });
+
+  it("without managed git (Linux), the card is Node's alone and Ready once Node is in", async () => {
+    const w = mountSite(nodeMissing(), null);
+    await toSite(w);
+    expect(testId(w, "onboarding-site-size").text()).toBe("About 56 MB");
+
+    h.daemon.emit({ type: "setup.runtime", runtime: "node", phase: "ready", version: "26.13.0", source: "managed" });
+    await nextTick();
+    expect(w.find("[data-testid='onboarding-site-ready']").exists()).toBe(true);
+    expect(testId(w, "onboarding-next").attributes("disabled")).toBeUndefined();
+  });
+
+  it("F1.3: Download while git's startup download runs starts only Node, with one combined bar", async () => {
+    const downloadRuntime = vi.fn(async () => nodeDownloading(0));
+    const w = mountSite(nodeMissing(), gitDownloading(20), { downloadRuntime });
+    await toSite(w);
+    expect(testId(w, "onboarding-site-primary").text()).toContain("Download");
+
+    await testId(w, "onboarding-site-primary").trigger("click");
+    await flushPromises();
+    expect(downloadRuntime.mock.calls).toEqual([["node"]]);
+    expect(w.findAll("[data-testid='onboarding-site-progress']")).toHaveLength(1);
+
+    // Node 50% of 58.3 MB plus git 20% of 63.5 MB is 34% of the 121.8 MB.
+    h.daemon.emit({ type: "setup.runtime", runtime: "node", phase: "downloading", progress: 50 });
+    await nextTick();
+    expect(testId(w, "onboarding-site-progress").text()).toContain("34%");
+
+    // Node done, git still at 20%: 58% overall, the bar stays, and it isn't Ready.
+    h.daemon.emit({ type: "setup.runtime", runtime: "node", phase: "ready", version: "26.13.0", source: "managed" });
+    await nextTick();
+    expect(testId(w, "onboarding-site-progress").text()).toContain("58%");
+    expect(w.find("[data-testid='onboarding-site-ready']").exists()).toBe(false);
+    expect(testId(w, "onboarding-next").attributes("disabled")).toBeDefined();
+
+    h.daemon.emit({ type: "setup.runtime", runtime: "git", phase: "ready", version: "2.56.1", source: "managed" });
+    await nextTick();
+    expect(w.find("[data-testid='onboarding-site-progress']").exists()).toBe(false);
+    expect(w.find("[data-testid='onboarding-site-ready']").exists()).toBe(true);
+    expect(testId(w, "onboarding-next").attributes("disabled")).toBeUndefined();
+  });
+
+  it("F1.3: isn't Ready while git is ready and Node still downloads", async () => {
+    const downloadRuntime = vi.fn(async () => nodeDownloading(0));
+    const w = mountSite(nodeMissing(), gitReady(), { downloadRuntime });
+    await toSite(w);
+    await testId(w, "onboarding-site-primary").trigger("click");
+    await flushPromises();
+    expect(downloadRuntime.mock.calls).toEqual([["node"]]);
+
+    // Only Node counts toward the bar: git was in before the click.
+    h.daemon.emit({ type: "setup.runtime", runtime: "node", phase: "downloading", progress: 40 });
+    await nextTick();
+    expect(testId(w, "onboarding-site-progress").text()).toContain("40%");
+    expect(w.find("[data-testid='onboarding-site-ready']").exists()).toBe(false);
+  });
+
+  it("F1.3: a Busy answer for git counts as joining its download, not as an error", async () => {
+    const downloadRuntime = vi.fn(async (id: string) => {
+      if (id === "git") throw busy();
+      return nodeDownloading(0);
+    });
+    // The page still thinks git hasn't started; the daemon already started it.
+    const w = mountSite(nodeMissing(), gitMissing(), { downloadRuntime });
+    await toSite(w);
+
+    await testId(w, "onboarding-site-primary").trigger("click");
+    await flushPromises();
+    expect(downloadRuntime.mock.calls.map(([id]) => id).sort()).toEqual(["git", "node"]);
+    expect(w.find("[data-testid='onboarding-site-error']").exists()).toBe(false);
+    expect(testId(w, "onboarding-site-primary").text()).toContain("Cancel");
+    expect(testId(w, "onboarding-site-primary").text()).not.toContain("Retry");
+    expect(toastMock.error).not.toHaveBeenCalled();
+
+    // git's own events then drive its part of the bar.
+    h.daemon.emit({ type: "setup.runtime", runtime: "git", phase: "downloading", progress: 20 });
+    await nextTick();
+    expect(testId(w, "onboarding-site-progress").text()).toContain("10%");
+  });
+
+  it("F1.5: a failed git download shows its error and a Retry that fetches only git", async () => {
+    const retryRuntime = vi.fn(async () => gitDownloading(1));
+    const downloadRuntime = vi.fn();
+    const w = mountSite(
+      nodeReady(),
+      runtime({ phase: "downloadError", version: null, source: null, message: "Network is down", downloadBytes: GIT_BYTES }),
+      { retryRuntime, downloadRuntime },
+    );
+    await toSite(w);
+
+    expect(w.find("[data-testid='onboarding-site-error']").exists()).toBe(true);
+    expect(testId(w, "onboarding-site-error").text()).toContain("Network is down");
+    expect(testId(w, "onboarding-site-primary").text()).toContain("Retry");
+    await testId(w, "onboarding-site-primary").trigger("click");
+    await flushPromises();
+    expect(retryRuntime.mock.calls).toEqual([["git"]]);
+    expect(downloadRuntime).not.toHaveBeenCalled();
+  });
+
+  it("F1.5: a failed Node download retries only Node while git downloads on", async () => {
+    const retryRuntime = vi.fn(async () => nodeDownloading(1));
+    const downloadRuntime = vi.fn();
+    const w = mountSite(
+      runtime({ phase: "downloadError", version: null, source: null, message: "Disk full", downloadBytes: NODE_BYTES }),
+      gitDownloading(30),
+      { retryRuntime, downloadRuntime },
+    );
+    await toSite(w);
+
+    expect(w.find("[data-testid='onboarding-site-error']").exists()).toBe(true);
+    expect(testId(w, "onboarding-site-error").text()).toContain("Disk full");
+    expect(testId(w, "onboarding-site-primary").text()).toContain("Retry");
+    await testId(w, "onboarding-site-primary").trigger("click");
+    await flushPromises();
+    expect(retryRuntime.mock.calls).toEqual([["node"]]);
+    expect(downloadRuntime).not.toHaveBeenCalled();
+    expect(w.find("[data-testid='onboarding-site-error']").exists()).toBe(false);
+  });
+});
+
+const nodeFailed = (): RuntimeStatus =>
+  runtime({ phase: "downloadError", version: null, source: null, message: "Disk full", downloadBytes: NODE_BYTES });
+const gitFailed = (): RuntimeStatus =>
+  runtime({ phase: "downloadError", version: null, source: null, message: "Network is down", downloadBytes: GIT_BYTES });
+
+describe("the site builder card while git downloads by itself", () => {
+  it("doesn't skip to step 3 on the shell's status when the runtime snapshot can't load and git is missing", async () => {
+    h.daemon = createFakeDaemon({
+      setupStatus: vi.fn(async () => {
+        throw new NetworkError("cannot reach daemon");
+      }),
+      setupRuntimes: vi.fn(async () => ({ providers: [] })),
+      githubStatus: vi.fn(async () => signedOut),
+    });
+    setActivePinia(createPinia());
+    // The shell already fetched a status: Node is in, git (orso's own) isn't yet.
+    const initial = status({
+      git: false,
+      providers: [provider("opencode", { freeModels: true, signedIn: null })],
+      node: nodeReady(),
+    });
+    const w = mount(SetupCheck, { attachTo: document.body, props: { initial } });
+    await flushPromises();
+
+    expect(testId(w, "onboarding-step-site").attributes("data-active")).toBe("true");
+    expect(w.find("[data-testid='onboarding-step-github']").exists()).toBe(false);
+  });
+
+  it("offers no Cancel for git's own startup download once Node is in", async () => {
+    const cancelRuntime = vi.fn(async () => gitMissing());
+    const w = mountSite(nodeReady(), gitDownloading(30), { cancelRuntime });
+    await toSite(w);
+
+    const primary = testId(w, "onboarding-site-primary");
+    expect(primary.text()).toContain("Downloading…");
+    expect(primary.attributes("disabled")).toBeDefined();
+    await primary.trigger("click");
+    await flushPromises();
+    expect(cancelRuntime).not.toHaveBeenCalled();
+    expect(testId(w, "onboarding-site-progress").text()).toContain("30%");
+  });
+
+  it("Cancel stops Node but leaves git's startup download running", async () => {
+    const downloadRuntime = vi.fn(async () => nodeDownloading(0));
+    const cancelRuntime = vi.fn(async () => nodeMissing());
+    const w = mountSite(nodeMissing(), gitDownloading(20), { downloadRuntime, cancelRuntime });
+    await toSite(w);
+    await testId(w, "onboarding-site-primary").trigger("click");
+    await flushPromises();
+    expect(testId(w, "onboarding-site-primary").text()).toContain("Cancel");
+
+    await testId(w, "onboarding-site-primary").trigger("click");
+    await flushPromises();
+    expect(cancelRuntime.mock.calls).toEqual([["node"]]);
+  });
+
+  it("Cancel also stops a git download the card itself started", async () => {
+    const downloadRuntime = vi.fn(async (id: string) => (id === "git" ? new Promise(() => {}) : nodeDownloading(0)));
+    const cancelRuntime = vi.fn(async (id: string) => (id === "git" ? gitMissing() : nodeMissing()));
+    const w = mountSite(nodeMissing(), gitMissing(), { downloadRuntime, cancelRuntime });
+    await toSite(w);
+    await testId(w, "onboarding-site-primary").trigger("click");
+    await flushPromises();
+    h.daemon.emit({ type: "setup.runtime", runtime: "git", phase: "downloading", progress: 5 });
+    await nextTick();
+
+    await testId(w, "onboarding-site-primary").trigger("click");
+    await flushPromises();
+    expect(cancelRuntime.mock.calls.map(([id]) => id).sort()).toEqual(["git", "node"]);
+  });
+
+  it("shows a git failure from the daemon's reply even when no event says so", async () => {
+    const downloadRuntime = vi.fn(async (id: string) =>
+      id === "git"
+        ? runtime({ phase: "downloadError", version: null, source: null, message: "checksum mismatch", downloadBytes: GIT_BYTES })
+        : nodeDownloading(0),
+    );
+    const w = mountSite(nodeReady(), gitMissing(), { downloadRuntime });
+    await toSite(w);
+    await testId(w, "onboarding-site-primary").trigger("click");
+    await flushPromises();
+
+    expect(w.find("[data-testid='onboarding-site-error']").exists()).toBe(true);
+    expect(testId(w, "onboarding-site-error").text()).toContain("checksum mismatch");
+    expect(testId(w, "onboarding-site-primary").text()).toContain("Retry");
+  });
+});
+
+describe("F1.5: Retry fetches only what is missing", () => {
+  it.each([
+    { name: "both failed", node: nodeFailed, git: gitFailed, retried: ["git", "node"], downloaded: [] },
+    { name: "Node failed, git not started", node: nodeFailed, git: gitMissing, retried: ["node"], downloaded: ["git"] },
+    { name: "git failed, Node not started", node: nodeMissing, git: gitFailed, retried: ["git"], downloaded: ["node"] },
+    { name: "git failed, Node ready", node: nodeReady, git: gitFailed, retried: ["git"], downloaded: [] },
+  ])("$name", async ({ node, git, retried, downloaded }) => {
+    const retryRuntime = vi.fn(async (id: string) => (id === "git" ? gitDownloading(0) : nodeDownloading(0)));
+    const downloadRuntime = vi.fn(async (id: string) => (id === "git" ? gitDownloading(0) : nodeDownloading(0)));
+    const w = mountSite(node(), git(), { retryRuntime, downloadRuntime });
+    await toSite(w);
+
+    expect(testId(w, "onboarding-site-primary").text()).toContain("Retry");
+    await testId(w, "onboarding-site-primary").trigger("click");
+    await flushPromises();
+    expect(retryRuntime.mock.calls.map(([id]) => id).sort()).toEqual(retried);
+    expect(downloadRuntime.mock.calls.map(([id]) => id).sort()).toEqual(downloaded);
+  });
+});
+
 describe("onboarding step 3: GitHub", () => {
   it("keeps GitHub optional and skips it", async () => {
     const w = mountCheck();
@@ -467,12 +755,25 @@ describe("onboarding step 3: GitHub", () => {
     expect(w.text()).toContain(
       "Share previews and publish when you are ready. You can do this later.",
     );
-    expect(w.find("[data-testid='onboarding-git']").exists()).toBe(true);
     expect(w.find("[data-testid='onboarding-github-tools']").exists()).toBe(true);
     expect(w.find("[data-testid='onboarding-github-account']").exists()).toBe(true);
 
     await testId(w, "onboarding-github-skip").trigger("click");
     expect(w.emitted("continue")).toHaveLength(1);
+  });
+
+  it("F1.6: has no Git row and no xcode-select command, even when the Mac has no git", async () => {
+    const w = mountCheck({}, status({ git: false, gh: false, githubSignedIn: false }));
+    await flushPromises();
+    await toGithub(w);
+
+    const step = testId(w, "onboarding-step-github");
+    expect(step.find("[data-testid='onboarding-git']").exists()).toBe(false);
+    expect(step.find("[data-testid='github-guide-git']").exists()).toBe(false);
+    expect(step.text()).not.toContain("xcode-select");
+    expect(step.text()).not.toContain("Install Git");
+    // The GitHub tools and sign-in steps are still there.
+    expect(testId(w, "github-guide-install").text()).toContain("brew install gh");
   });
 
   it("finishes with Start building", async () => {

@@ -18,7 +18,7 @@ Claude Code, Codex and Cursor need an account with that provider. Make sure you 
 
 ## Where orso keeps its tools
 
-orso keeps the site builder (Node) and the small adapters that connect some assistants to orso in `~/Library/Application Support/orso/runtimes`. The assistants themselves are installed wherever their own installer puts them.
+orso keeps the site builder (Node and Git) and the small adapters that connect some assistants to orso in `~/Library/Application Support/orso/runtimes`. The assistants themselves are installed wherever their own installer puts them.
 
 ## Downloads keep failing
 

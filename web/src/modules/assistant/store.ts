@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { computed, onScopeDispose, ref, watch } from "vue";
 import { useDaemon } from "@/core/daemon";
+import { ApiError } from "@/core/api";
 import type {
   RuntimePhase,
   RuntimeStatus,
@@ -22,6 +23,17 @@ const PHASES: readonly RuntimePhase[] = [
   "downloadError",
   "updateAvailable",
 ];
+
+/**
+ * How a download or retry request ended:
+ * - `answered`: the daemon ran it and replied with the runtime's state, which may itself be
+ *   a failed download (the row shows it).
+ * - `joined`: that download was already running (the daemon's 409 `Busy`), so this request
+ *   joined it; `setup.runtime` events from the daemon keep the row up to date.
+ * - `failed`: the request itself failed (another error, or no connection).
+ * Callers may ignore it: the row already shows the outcome.
+ */
+export type DownloadOutcome = "answered" | "joined" | "failed";
 
 /** One toast id for "couldn't check your setup", shared with the onboarding screen. */
 export const SETUP_CHECK_TOAST = "setup-check";
@@ -47,6 +59,8 @@ const EMPTY_RUNTIME: RuntimeStatus = {
 /** The node + assistant state both setup endpoints describe. */
 export interface AssistantSnapshot {
   node: RuntimeStatus | null;
+  /** orso's own git (macOS); `null` (or absent) when the daemon runs the system git. */
+  git?: RuntimeStatus | null;
   providers: SetupProvider[];
 }
 
@@ -95,7 +109,7 @@ function mergeSnapshot(status: SetupStatus, runtimes: SetupSnapshot | null): Ass
   for (const provider of runtimes.providers ?? []) {
     if (!known.has(provider.id)) providers.push(provider);
   }
-  return { node: runtimes.node ?? status.node ?? null, providers };
+  return { node: runtimes.node ?? status.node ?? null, git: runtimes.git ?? null, providers };
 }
 
 /**
@@ -136,9 +150,25 @@ export const useAssistantStore = defineStore("assistant", () => {
   );
   const rows = computed(() => buildRows(providers.value, order.value));
   const siteBuilder = computed(() => siteBuilderRow(node.value));
+  /**
+   * Whether git can run: no managed git (the daemon runs the system git, or hasn't said yet),
+   * or managed git is installed. "Downloading Git…" states read this.
+   */
+  const gitReady = computed<boolean>(() => {
+    const git = snapshot.value?.git;
+    return !git || git.phase === "ready" || git.phase === "updateAvailable";
+  });
+  /** Managed git's download progress (0–100) while it downloads or finishes; `null` otherwise. */
+  const gitProgress = computed<number | null>(() => {
+    const git = snapshot.value?.git;
+    if (git?.phase === "downloading") return git.progress ?? 0;
+    if (git?.phase === "finishing") return 100;
+    return null;
+  });
 
   function runtimeFor(id: string): RuntimeStatus | null {
     if (id === "node") return snapshot.value?.node ?? null;
+    if (id === "git") return snapshot.value?.git ?? null;
     return snapshot.value?.providers.find((p) => p.id === id)?.runtime ?? null;
   }
 
@@ -155,6 +185,10 @@ export const useAssistantStore = defineStore("assistant", () => {
     if (!current) return;
     if (id === "node") {
       snapshot.value = { ...current, node: mergeRuntime(current.node, patch) };
+      return;
+    }
+    if (id === "git") {
+      snapshot.value = { ...current, git: mergeRuntime(current.git, patch) };
       return;
     }
     snapshot.value = {
@@ -224,23 +258,30 @@ export const useAssistantStore = defineStore("assistant", () => {
     }
   }
 
-  /** Start a download, or retry a failed one; the row reacts before the POST resolves. */
-  async function runDownload(id: string, call: () => Promise<RuntimeStatus>) {
+  /**
+   * Start a download, or retry a failed one; the row reacts before the POST resolves.
+   * A 409 `Busy` means that download is already running (git's download starts on its own
+   * at launch): this request joined it, so the row keeps downloading until events update it.
+   */
+  async function runDownload(id: string, call: () => Promise<RuntimeStatus>): Promise<DownloadOutcome> {
     patchRuntime(id, { phase: "downloading", progress: 0, message: null });
     try {
       const result = await call();
       if (isRuntimeStatus(result)) patchRuntime(id, result);
+      return "answered";
     } catch (e) {
+      if (e instanceof ApiError && e.status === 409) return "joined";
       patchRuntime(id, { phase: "downloadError", progress: null, message: errorMessage(e) });
+      return "failed";
     }
   }
 
-  async function download(id: string) {
-    await runDownload(id, () => daemon.api.downloadRuntime(id));
+  function download(id: string): Promise<DownloadOutcome> {
+    return runDownload(id, () => daemon.api.downloadRuntime(id));
   }
 
-  async function retry(id: string) {
-    await runDownload(id, () => daemon.api.retryRuntime(id));
+  function retry(id: string): Promise<DownloadOutcome> {
+    return runDownload(id, () => daemon.api.retryRuntime(id));
   }
 
   /** Stop a download; the daemon restores the previous ready copy, if any. */
@@ -359,7 +400,11 @@ export const useAssistantStore = defineStore("assistant", () => {
 
   /** Merge one live download event; fields the event omits keep their snapshot value. */
   function applyRuntimeEvent(event: SetupRuntimeEvent) {
-    if (event.runtime !== "node" && !providers.value.some((p) => p.id === event.runtime)) return;
+    const known =
+      event.runtime === "node" ||
+      event.runtime === "git" ||
+      providers.value.some((p) => p.id === event.runtime);
+    if (!known) return;
     const patch: Partial<RuntimeStatus> = { phase: event.phase };
     if (event.version !== undefined) patch.version = event.version;
     if (event.source !== undefined) patch.source = event.source;
@@ -428,6 +473,8 @@ export const useAssistantStore = defineStore("assistant", () => {
     recommended,
     rows,
     siteBuilder,
+    gitReady,
+    gitProgress,
     load,
     ordered,
     setOrder,

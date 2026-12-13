@@ -31,8 +31,7 @@ pub const ALLOWED: &[&str] = &[
     "claude auth login",
     "codex login",
     "cursor-agent login",
-    // GitHub
-    "xcode-select --install",
+    // GitHub (orso downloads its own git on macOS, so there is no git step)
     "brew install gh",
     "gh auth login --web",
 ];
@@ -142,6 +141,18 @@ mod tests {
         assert!(!is_allowed("claude auth login; rm -rf ~"));
         assert!(!is_allowed("rm -rf ~"));
         assert!(!is_allowed(""));
+    }
+
+    /// orso downloads its own git on macOS, so no guide asks for Apple's developer tools (F1.6).
+    #[test]
+    fn xcode_select_is_not_allowed() {
+        assert!(!is_allowed("xcode-select --install"));
+        assert!(
+            ALLOWED
+                .iter()
+                .all(|command| !command.contains("xcode-select")),
+            "{ALLOWED:?}"
+        );
     }
 
     #[test]

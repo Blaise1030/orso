@@ -58,10 +58,16 @@ fn exec_line(argv: &[String]) -> String {
 /// `exec <argv>` with `shim_dir` first on `PATH`. The login shell sets `PATH`
 /// itself, so the prepend must be part of the `-c` command, not an env var.
 pub fn exec_line_with_shim(argv: &[String], shim_dir: &Path) -> String {
+    with_path_first(shim_dir, &exec_line(argv))
+}
+
+/// `line` with `dir` first on `PATH`, for a login shell's `-c`: its startup
+/// (macOS's `path_helper` among it) rebuilds `PATH` before the command runs, so
+/// an env var set from outside would land behind `/usr/bin`.
+pub fn with_path_first(dir: &Path, line: &str) -> String {
     format!(
-        "export PATH={}:\"$PATH\"; {}",
-        sh_quote(&shim_dir.to_string_lossy()),
-        exec_line(argv)
+        "export PATH={}:\"$PATH\"; {line}",
+        sh_quote(&dir.to_string_lossy())
     )
 }
 

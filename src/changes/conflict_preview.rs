@@ -86,6 +86,28 @@ pub struct ConflictPreviewManager {
     config: Arc<Config>,
     /// Ports to stay off when opening an origin (see [`Self::with_projects`]).
     projects: Option<Arc<crate::projects::ProjectRegistry>>,
+    /// Work turned away while managed git downloads, run again when it is ready.
+    waiting: Arc<std::sync::Mutex<Waiting>>,
+    git_wait: Arc<crate::git::GitWaitLog>,
+}
+
+/// What a [`ConflictPreviewManager`] runs again once git is ready.
+#[derive(Default)]
+struct Waiting {
+    /// Sides to build: `(session, source)` → `(project_dir, revision)`.
+    builds: HashMap<(String, Source), (PathBuf, String)>,
+    /// Checkouts whose stale worktrees the startup sweep could not prune.
+    prunes: Vec<PathBuf>,
+}
+
+impl Waiting {
+    fn add_prunes(&mut self, repos: Vec<PathBuf>) {
+        for repo in repos {
+            if !self.prunes.contains(&repo) {
+                self.prunes.push(repo);
+            }
+        }
+    }
 }
 
 impl Default for ConflictPreviewManager {
@@ -110,6 +132,8 @@ impl ConflictPreviewManager {
             base,
             config: Arc::new(Config::default()),
             projects: None,
+            waiting: Arc::default(),
+            git_wait: Arc::default(),
         }
     }
 
@@ -129,7 +153,53 @@ impl ConflictPreviewManager {
     /// previous run left behind, plus legacy temp-dir builds, then prunes the checkouts'
     /// stale worktrees.
     pub async fn startup(&self, repos: &[PathBuf]) {
-        startup_sweep(&self.base, &std::env::temp_dir(), repos).await;
+        let unpruned = startup_sweep(&self.base, &std::env::temp_dir(), repos).await;
+        if unpruned.is_empty() {
+            return;
+        }
+        self.git_wait.note("Pruning conflict preview worktrees");
+        self.waiting().add_prunes(unpruned);
+        // Git may have become ready while this ran, before the prunes were recorded.
+        if crate::git::git_bin().is_ok() {
+            self.git_ready().await;
+        }
+    }
+
+    /// Runs the builds and prunes turned away while git downloaded, each time
+    /// [`crate::events::GIT_READY`] is published. Started once, from `composition`.
+    pub fn rerun_when_git_ready(&self, events: &crate::events::EventBus) -> crate::git::ReadyTask {
+        let manager = self.clone();
+        crate::git::when_ready(events, move || {
+            let manager = manager.clone();
+            async move { manager.git_ready().await }
+        })
+    }
+
+    /// Git is ready: prune and build what waited for it.
+    async fn git_ready(&self) {
+        let prunes = std::mem::take(&mut self.waiting().prunes);
+        let unpruned = prune_worktrees(&prunes).await;
+        self.waiting().add_prunes(unpruned);
+        // Every change to the waiting sides happens under the entries lock, so a side is
+        // built only if it still waits: not removed, and not built since at a newer revision.
+        let keys: Vec<_> = self.waiting().builds.keys().cloned().collect();
+        for key in keys {
+            let mut entries = self.entries.lock().await;
+            let Some((dir, revision)) = self.waiting().builds.remove(&key) else {
+                continue;
+            };
+            self.prepare_in(&mut entries, &dir, &key.0, key.1, &revision)
+                .await;
+        }
+    }
+
+    fn waiting(&self) -> std::sync::MutexGuard<'_, Waiting> {
+        self.waiting.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    /// Forget the sides waiting for git that `keep` turns down. Called with the entries locked.
+    fn forget_waiting(&self, keep: impl Fn(&(String, Source)) -> bool) {
+        self.waiting().builds.retain(|key, _| keep(key));
     }
 
     pub async fn prepare(
@@ -139,8 +209,21 @@ impl ConflictPreviewManager {
         source: Source,
         revision: &str,
     ) -> PreviewState {
-        let key = (session_id.to_string(), source);
         let mut entries = self.entries.lock().await;
+        self.prepare_in(&mut entries, project_dir, session_id, source, revision)
+            .await
+    }
+
+    /// [`Self::prepare`] with the entries already locked.
+    async fn prepare_in(
+        &self,
+        entries: &mut HashMap<(String, Source), Snapshot>,
+        project_dir: &Path,
+        session_id: &str,
+        source: Source,
+        revision: &str,
+    ) -> PreviewState {
+        let key = (session_id.to_string(), source);
         if let Some(old) = entries.get(&key) {
             if old.revision == revision {
                 return old.state.clone();
@@ -149,6 +232,7 @@ impl ConflictPreviewManager {
         if let Some(old) = entries.remove(&key) {
             remove_snapshot(old).await;
         }
+        self.waiting().builds.remove(&key);
         let path = self.base.join(format!("{:016x}", rand::random::<u64>()));
         let mut origin = None;
         let state = match snapshot_build::build(project_dir, revision, &path, BUILD_TIMEOUT).await {
@@ -167,6 +251,16 @@ impl ConflictPreviewManager {
             },
             Err(BuildError::Unavailable(reason)) => PreviewState::Unavailable { reason },
             Err(BuildError::Invalid(errors)) => PreviewState::Invalid { errors },
+            Err(BuildError::GitNotReady) => {
+                // Not a failed side: nothing is cached, and it builds when git is ready.
+                self.git_wait.note("Building conflict previews");
+                self.waiting()
+                    .builds
+                    .insert(key, (project_dir.to_owned(), revision.to_owned()));
+                return PreviewState::Unavailable {
+                    reason: "Downloading Git…".into(),
+                };
+            }
         };
         entries.insert(
             key,
@@ -195,6 +289,7 @@ impl ConflictPreviewManager {
 
     pub async fn remove_session(&self, id: &str) {
         let mut entries = self.entries.lock().await;
+        self.forget_waiting(|(session, _)| session != id);
         for source in [Source::Yours, Source::Latest, Source::Result] {
             if let Some(old) = entries.remove(&(id.to_owned(), source)) {
                 remove_snapshot(old).await;
@@ -203,7 +298,9 @@ impl ConflictPreviewManager {
     }
 
     pub async fn remove_source(&self, id: &str, source: Source) {
-        if let Some(old) = self.entries.lock().await.remove(&(id.to_owned(), source)) {
+        let mut entries = self.entries.lock().await;
+        self.forget_waiting(|key| *key != (id.to_owned(), source));
+        if let Some(old) = entries.remove(&(id.to_owned(), source)) {
             remove_snapshot(old).await;
         }
     }
@@ -211,6 +308,7 @@ impl ConflictPreviewManager {
     pub async fn prune(&self, active: &[String]) {
         let active: HashSet<&str> = active.iter().map(String::as_str).collect();
         let mut entries = self.entries.lock().await;
+        self.forget_waiting(|(session, _)| active.contains(session.as_str()));
         let stale: Vec<_> = entries
             .keys()
             .filter(|(id, _)| !active.contains(id.as_str()))
@@ -225,6 +323,7 @@ impl ConflictPreviewManager {
 
     pub async fn shutdown(&self) {
         let mut entries = self.entries.lock().await;
+        self.forget_waiting(|_| false);
         for (_, old) in entries.drain() {
             remove_snapshot(old).await;
         }
@@ -412,8 +511,9 @@ fn safe_route(rest: &str) -> Option<PathBuf> {
 
 /// Removes `base` (this daemon's conflict previews), `tmp/orso-conflict-previews` and
 /// `tmp/wb-preview-*` (where older versions built), then runs `git worktree prune` in each
-/// of `repos` so worktrees whose folders went with them are forgotten.
-pub async fn startup_sweep(base: &Path, tmp: &Path, repos: &[PathBuf]) {
+/// of `repos` so worktrees whose folders went with them are forgotten. Returns the repos it
+/// could not prune because git isn't ready yet.
+pub async fn startup_sweep(base: &Path, tmp: &Path, repos: &[PathBuf]) -> Vec<PathBuf> {
     let _ = tokio::fs::remove_dir_all(base).await;
     let _ = tokio::fs::remove_dir_all(tmp.join("orso-conflict-previews")).await;
     if let Ok(mut entries) = tokio::fs::read_dir(tmp).await {
@@ -427,14 +527,23 @@ pub async fn startup_sweep(base: &Path, tmp: &Path, repos: &[PathBuf]) {
             }
         }
     }
-    for repo in repos {
-        let _ = tokio::process::Command::new("git")
+    prune_worktrees(repos).await
+}
+
+/// `git worktree prune` in each of `repos`. Returns the repos left because git isn't ready.
+async fn prune_worktrees(repos: &[PathBuf]) -> Vec<PathBuf> {
+    for (done, repo) in repos.iter().enumerate() {
+        let Ok(mut git) = crate::git::command() else {
+            return repos[done..].to_vec();
+        };
+        let _ = git
             .args(["-c", "core.hooksPath=/dev/null", "worktree", "prune"])
             .current_dir(repo)
             .stdin(std::process::Stdio::null())
             .output()
             .await;
     }
+    Vec::new()
 }
 
 async fn remove_snapshot(old: Snapshot) {
@@ -473,6 +582,111 @@ mod tests {
         String::from_utf8_lossy(&out.stdout).into_owned()
     }
 
+    fn site_repo(repo: &Path) -> String {
+        std::fs::create_dir_all(repo).unwrap();
+        git(repo, &["init", "-q", "-b", "main"]);
+        std::fs::write(
+            repo.join("package.json"),
+            r#"{"scripts":{"build":"mkdir -p dist && cp index.html dist/index.html"}}"#,
+        )
+        .unwrap();
+        std::fs::write(repo.join("index.html"), "<h1>Yours</h1>\n").unwrap();
+        git(repo, &["add", "."]);
+        git(repo, &["commit", "-q", "-m", "page"]);
+        git(repo, &["rev-parse", "HEAD"]).trim().to_string()
+    }
+
+    /// Waits up to a minute for `done`.
+    async fn eventually(what: &str, mut done: impl AsyncFnMut() -> bool) {
+        let deadline = std::time::Instant::now() + Duration::from_secs(60);
+        while !done().await {
+            assert!(std::time::Instant::now() < deadline, "timed out: {what}");
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    }
+
+    /// Also the snapshot build's own F2.6 check: this manager is the only caller of
+    /// `snapshot_build::build`, so its log line and its `GIT_READY` re-run are the build's.
+    #[tokio::test]
+    async fn while_git_downloads_a_preview_caches_nothing_and_builds_once_git_is_ready() {
+        let temp = tempfile::tempdir().unwrap();
+        let repo = temp.path().join("site");
+        let rev = site_repo(&repo);
+        let manager = ConflictPreviewManager::with_base(temp.path().join("previews"));
+        let events = crate::events::EventBus::new();
+        let git_bin = crate::git::test_override_on_this_thread(crate::git::GitBin::NotReady);
+        let _task = manager.rerun_when_git_ready(&events);
+
+        let first = manager.prepare(&repo, "s", Source::Yours, &rev).await;
+        let again = manager.prepare(&repo, "s", Source::Yours, &rev).await;
+
+        for state in [&first, &again] {
+            assert!(
+                matches!(state, PreviewState::Unavailable { reason } if reason.contains("Git")),
+                "{state:?}"
+            );
+        }
+        // Not cached as a failed side: asking again tried again.
+        assert!(manager.entries.lock().await.is_empty());
+        assert_eq!(manager.git_wait.lines(), 1, "logged once");
+
+        let fake = crate::git::fake::FakeGit::new();
+        git_bin.set(crate::git::GitBin::Managed(fake.launcher.clone()));
+        events.emit(crate::events::GIT_READY, serde_json::json!({}));
+
+        eventually("the side builds once git is ready", async || {
+            manager.has_page("s", Source::Yours, "/").await
+        })
+        .await;
+        assert!(
+            fake.ran(&repo, "worktree add"),
+            "{:?}",
+            fake.calls_in(&repo)
+        );
+    }
+
+    #[tokio::test]
+    async fn while_git_downloads_the_startup_prune_waits_for_git() {
+        let temp = tempfile::tempdir().unwrap();
+        let repo = temp.path().join("site");
+        site_repo(&repo);
+        let stale = temp.path().join("stale");
+        git(
+            &repo,
+            &[
+                "worktree",
+                "add",
+                "--detach",
+                "-q",
+                stale.to_str().unwrap(),
+                "HEAD",
+            ],
+        );
+        std::fs::remove_dir_all(&stale).unwrap();
+        let listed = |repo: &Path| {
+            git(repo, &["worktree", "list", "--porcelain"])
+                .matches("worktree ")
+                .count()
+        };
+        let manager = ConflictPreviewManager::with_base(temp.path().join("previews"));
+        let events = crate::events::EventBus::new();
+        let git_bin = crate::git::test_override_on_this_thread(crate::git::GitBin::NotReady);
+        let _task = manager.rerun_when_git_ready(&events);
+
+        manager.startup(std::slice::from_ref(&repo)).await;
+
+        assert_eq!(listed(&repo), 2, "pruned without git");
+        assert_eq!(manager.git_wait.lines(), 1);
+        let fake = crate::git::fake::FakeGit::new();
+        git_bin.set(crate::git::GitBin::Managed(fake.launcher.clone()));
+        events.emit(crate::events::GIT_READY, serde_json::json!({}));
+        eventually("the prune runs once git is ready", async || {
+            listed(&repo) == 1
+        })
+        .await;
+        assert!(fake.ran(&repo, "worktree prune"));
+    }
+
     #[tokio::test]
     async fn startup_sweep_removes_leftovers_and_prunes_worktrees() {
         let temp = tempfile::tempdir().unwrap();
@@ -500,8 +714,17 @@ mod tests {
         std::fs::create_dir_all(tmp.join("unrelated")).unwrap();
         std::fs::write(tmp.join("wb-preview-file"), "not a dir").unwrap();
 
+        let fake = crate::git::fake::FakeGit::new();
+        let git_bin = crate::git::test_override(crate::git::GitBin::Managed(fake.launcher.clone()));
+
         startup_sweep(&base, &tmp, std::slice::from_ref(&repo)).await;
 
+        drop(git_bin);
+        assert!(
+            fake.ran(&repo, "worktree prune"),
+            "{:?}",
+            fake.calls_in(&repo)
+        );
         assert!(!base.exists());
         assert!(!tmp.join("orso-conflict-previews").exists());
         assert!(!tmp.join("wb-preview-abc").exists());

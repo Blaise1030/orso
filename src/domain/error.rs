@@ -18,6 +18,9 @@ pub enum ErrorCode {
     GithubErr,
     /// GitHub projects must start a change before editing on `main`.
     ChangeRequired,
+    /// orso's own git is still downloading, so nothing that needs git can run yet.
+    #[serde(rename = "git_not_ready")]
+    GitNotReady,
 }
 
 impl ErrorCode {
@@ -34,6 +37,7 @@ impl ErrorCode {
             Self::Badreq => "BADREQ",
             Self::GithubErr => "GITHUB_ERR",
             Self::ChangeRequired => "CHANGE_REQUIRED",
+            Self::GitNotReady => "git_not_ready",
         }
     }
 
@@ -48,6 +52,7 @@ impl ErrorCode {
             Self::Badreq => 400,
             Self::AgentErr | Self::DevserverErr | Self::GithubErr => 502,
             Self::GitErr | Self::Io => 500,
+            Self::GitNotReady => 503,
         }
     }
 }

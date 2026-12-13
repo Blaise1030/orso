@@ -1392,7 +1392,7 @@ pub async fn read_entry_in(
 }
 /// The checked-out branch name (empty when detached).
 pub(crate) async fn current_branch(project_root: &Path) -> Result<String, ApiError> {
-    let output = tokio::process::Command::new("git")
+    let output = crate::git::command()?
         .args(["branch", "--show-current"])
         .current_dir(project_root)
         .output()
@@ -1470,6 +1470,30 @@ fn parsed_entry(
 #[cfg(test)]
 mod field_descriptor_tests {
     use super::*;
+
+    #[tokio::test]
+    async fn current_branch_runs_the_process_wide_git() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let out = std::process::Command::new("git")
+            .args(["init", "-q", "-b", "drafts"])
+            .current_dir(dir)
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+        let fake = crate::git::fake::FakeGit::new();
+        let git_bin = crate::git::test_override(crate::git::GitBin::Managed(fake.launcher.clone()));
+
+        let branch = current_branch(dir).await.unwrap();
+
+        drop(git_bin);
+        assert_eq!(branch, "drafts");
+        assert!(
+            fake.ran(dir, "branch --show-current"),
+            "{:?}",
+            fake.calls_in(dir)
+        );
+    }
 
     #[test]
     fn hidden_fields_leave_the_form_but_are_named_as_hidden_keys() {

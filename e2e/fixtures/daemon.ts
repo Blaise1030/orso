@@ -6,6 +6,7 @@ import readline from "node:readline";
 import { fileURLToPath } from "node:url";
 
 import { createBareRemote, DEFAULT_REPO, fileGitUrl } from "./bareRemote";
+import { SETUP_TARGET, startFakeGit, type FakeGit } from "./fakeGit";
 import { startGithubStub, type GitCommit } from "./githubStub";
 
 export const E2E_TOKEN = "a".repeat(64);
@@ -19,6 +20,8 @@ export type orsoEnv = {
   projectDir: string;
   bareRemote: string;
   tmp: string;
+  /** The daemon's managed git (a fake that logs each call, then runs the system git). */
+  git: Pick<FakeGit, "log" | "calls" | "sizes" | "hold" | "release" | "breakNext" | "downloads">;
   /** GitHub API stub — inspect pulls POSTs / force error statuses. */
   github: {
     pullsPosts: () => import("./githubStub").PullsPost[];
@@ -194,6 +197,26 @@ export function pushPullHead(
   return sha;
 }
 
+/**
+ * On a Mac the daemon downloads its own git when it starts, and answers `git_not_ready` until it
+ * is in. Wait for it (the fake archive is tiny); `git: null` means the daemon runs the system git.
+ */
+async function waitForGit(origin: string, token: string): Promise<void> {
+  const deadline = Date.now() + 60_000;
+  let last: unknown = null;
+  while (Date.now() < deadline) {
+    const res = await api(origin, token, "GET", "/api/setup/runtimes");
+    if (res.ok) {
+      const { git } = (await res.json()) as { git?: { phase: string; message?: string | null } | null };
+      last = git;
+      if (!git || git.phase === "ready" || git.phase === "updateAvailable") return;
+      if (git.phase === "downloadError") throw new Error(`managed git failed: ${git.message}`);
+    }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`timed out waiting for managed git: ${JSON.stringify(last)}`);
+}
+
 async function signInAndClone(origin: string, token: string): Promise<string> {
   const device = await api(origin, token, "POST", "/api/github/device");
   if (!device.ok) throw new Error(`device start failed: ${await device.text()}`);
@@ -225,6 +248,19 @@ export type StartOptions = {
   bin?: string;
   /** Extra environment for the daemon. */
   env?: Record<string, string>;
+  /**
+   * Open the project with managed git still downloading: after the clone, restart the daemon
+   * with no git installed and don't wait for it. `held` holds the download halfway until
+   * `env.git.release()`; `broken` serves one corrupted archive, so the download fails once.
+   */
+  gitDownload?: "held" | "broken";
+  /**
+   * First-run setup: managed git and a fake Node (the site builder) both missing, each served
+   * over the given milliseconds, on a managed (macOS) target whatever the host. Startup doesn't
+   * wait for git and clones no project (`projectId` and `projectDir` are empty), and the GitHub
+   * CLI starts signed out.
+   */
+  setup?: { gitServeMs: number; nodeServeMs: number };
 };
 
 /** Boot `orso serve` ({@link orsoBin}), stub GitHub, bare remote, fake CLI, and a cloned project. */
@@ -248,6 +284,10 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
     },
   });
   const gitUrl = fileGitUrl(gitRoot);
+  const fakeGit = await startFakeGit(
+    tmp,
+    opts.setup && { gitServeMs: opts.setup.gitServeMs, node: { serveMs: opts.setup.nodeServeMs } },
+  );
 
   const root = repoRoot();
   const agents = path.join(tmp, "agents.json");
@@ -278,64 +318,108 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
     }) + "\n",
   );
 
-  const child = spawn(
-    orsoBin(root, opts.bin),
-    [
-      "serve",
-      "--port",
-      "0",
-      "--projects-dir",
-      projectsDir,
-      "--token",
-      E2E_TOKEN,
-      "--agents-config",
-      agents,
-    ],
-    {
-      cwd: root,
-      env: {
-        ...process.env,
-        ORSO_GITHUB_CLIENT_ID: "cid",
-        ORSO_GITHUB_API_URL: stub.baseUrl,
-        // The stub changes state behind the daemon's back; skip the 15 s reuse.
-        ORSO_GITHUB_CACHE_TTL_MS: "0",
-        ORSO_GITHUB_WEB_URL: stub.baseUrl,
-        ORSO_GITHUB_GIT_URL: gitUrl,
-        // App-wide preferences (keybindings, rail order) live beside the runtime folder. Keep them
-        // in this run's folder, so a spec never writes the machine's real ones or reads them back.
-        ORSO_RUNTIME_DIR: path.join(tmp, "prefs", "runtimes"),
-        ...opts.env,
+  const launch = (runtimeDir: string) => {
+    const child = spawn(
+      orsoBin(root, opts.bin),
+      [
+        "serve",
+        "--port",
+        "0",
+        "--projects-dir",
+        projectsDir,
+        "--token",
+        E2E_TOKEN,
+        "--agents-config",
+        agents,
+      ],
+      {
+        cwd: root,
+        env: {
+          ...process.env,
+          ORSO_GITHUB_CLIENT_ID: "cid",
+          ORSO_GITHUB_API_URL: stub.baseUrl,
+          // The stub changes state behind the daemon's back; skip the 15 s reuse.
+          ORSO_GITHUB_CACHE_TTL_MS: "0",
+          ORSO_GITHUB_WEB_URL: stub.baseUrl,
+          ORSO_GITHUB_GIT_URL: gitUrl,
+          // App-wide preferences (keybindings, rail order) live beside the runtime folder. Keep them
+          // in this run's folder, so a spec never writes the machine's real ones or reads them back.
+          ORSO_RUNTIME_DIR: runtimeDir,
+          // Managed git comes from the local fake archive, never GitHub.
+          ORSO_RUNTIME_LOCK: fakeGit.lock,
+          ...(opts.setup && {
+            ORSO_RUNTIME_TARGET: SETUP_TARGET,
+            // A new user: signed out of the GitHub CLI, whatever this machine's account is.
+            GH_CONFIG_DIR: path.join(tmp, "gh"),
+          }),
+          ...opts.env,
+        },
+        stdio: ["ignore", "pipe", "pipe"],
       },
-      stdio: ["ignore", "pipe", "pipe"],
-    },
-  );
-
-  let exited: number | null = null;
-  child.on("exit", (code) => {
-    exited = code;
-    if (code !== null && code !== 0) {
-      process.stderr.write(`orso exited ${code}\n`);
-    }
-  });
-
-  const ready = await new Promise<string>((resolve, reject) => {
-    const onLine = (line: string) => {
-      const m = line.match(/^orso ready: (https?:\/\/[^\s/]+(?::\d+)?)/);
-      if (m) resolve(m[1]);
-    };
-    const rl = readline.createInterface({ input: child.stdout! });
-    rl.on("line", onLine);
-    child.stderr?.on("data", (b) => process.stderr.write(b));
-    child.on("error", reject);
+    );
+    const daemon = { child, exited: null as number | null };
     child.on("exit", (code) => {
-      if (code !== null && code !== 0) reject(new Error(`orso exited ${code}`));
+      daemon.exited = code;
+      if (code !== null && code !== 0) {
+        process.stderr.write(`orso exited ${code}\n`);
+      }
     });
-    setTimeout(() => reject(new Error("timed out waiting for orso ready")), 120_000);
-  });
 
-  const origin = ready;
-  const projectId = await signInAndClone(origin, E2E_TOKEN);
-  const projectDir = path.join(projectsDir, projectId);
+    const ready = new Promise<string>((resolve, reject) => {
+      const onLine = (line: string) => {
+        const m = line.match(/^orso ready: (https?:\/\/[^\s/]+(?::\d+)?)/);
+        if (m) resolve(m[1]);
+      };
+      const rl = readline.createInterface({ input: child.stdout! });
+      rl.on("line", onLine);
+      child.stderr?.on("data", (b) => process.stderr.write(b));
+      child.on("error", reject);
+      child.on("exit", (code) => {
+        if (code !== null && code !== 0) reject(new Error(`orso exited ${code}`));
+      });
+      setTimeout(() => reject(new Error("timed out waiting for orso ready")), 120_000);
+    });
+    return { daemon, ready };
+  };
+
+  /** Stop a daemon: SIGTERM, then SIGKILL after 10 s. `false` when it needed the SIGKILL. */
+  const halt = async (daemon: { child: ReturnType<typeof spawn>; exited: number | null }) => {
+    const exitedWithin = (ms: number) =>
+      daemon.exited !== null
+        ? Promise.resolve(true)
+        : new Promise<boolean>((resolve) => {
+            const timer = setTimeout(() => resolve(false), ms);
+            daemon.child.once("exit", () => {
+              clearTimeout(timer);
+              resolve(true);
+            });
+          });
+    if (daemon.exited !== null) return true;
+    daemon.child.kill("SIGTERM");
+    if (await exitedWithin(10_000)) return true;
+    daemon.child.kill("SIGKILL");
+    await exitedWithin(5_000);
+    return false;
+  };
+
+  let { daemon, ready } = launch(path.join(tmp, "prefs", "runtimes"));
+  let origin = await ready;
+  let projectId = "";
+  let projectDir = "";
+  if (!opts.setup) {
+    await waitForGit(origin, E2E_TOKEN);
+    projectId = await signInAndClone(origin, E2E_TOKEN);
+    projectDir = path.join(projectsDir, projectId);
+  }
+
+  if (opts.gitDownload) {
+    // The same projects, on a daemon whose runtime folder has no git yet.
+    if (!(await halt(daemon))) throw new Error("orso did not exit within 10s of SIGTERM");
+    if (opts.gitDownload === "held") fakeGit.hold();
+    else fakeGit.breakNext();
+    ({ daemon, ready } = launch(path.join(tmp, "prefs-git-missing", "runtimes")));
+    origin = await ready;
+  }
 
   return {
     origin,
@@ -344,6 +428,15 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
     projectDir,
     bareRemote,
     tmp,
+    git: {
+      log: fakeGit.log,
+      calls: fakeGit.calls,
+      sizes: fakeGit.sizes,
+      hold: fakeGit.hold,
+      release: fakeGit.release,
+      breakNext: fakeGit.breakNext,
+      downloads: fakeGit.downloads,
+    },
     github: {
       pullsPosts: () => stub.pullsPosts(),
       setPullsStatus: (status) => stub.setPullsStatus(status),
@@ -363,27 +456,11 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
       branchTip: (branch) => stub.branchTip(branch),
     },
     stop: async () => {
-      const exitedWithin = (ms: number) =>
-        exited !== null
-          ? Promise.resolve(true)
-          : new Promise<boolean>((resolve) => {
-              const timer = setTimeout(() => resolve(false), ms);
-              child.once("exit", () => {
-                clearTimeout(timer);
-                resolve(true);
-              });
-            });
-
-      let timedOut = false;
-      if (exited === null) {
-        child.kill("SIGTERM");
-        timedOut = !(await exitedWithin(10_000));
-        if (timedOut) {
-          child.kill("SIGKILL");
-          await exitedWithin(5_000);
-        }
-      }
+      const timedOut = !(await halt(daemon));
       await stub.close();
+      await fakeGit.close();
+      // The daemon now waits for the git that work waiting on git.ready started (#313), which
+      // is what used to write here after it had exited.
       fs.rmSync(tmp, { recursive: true, force: true });
       if (timedOut) throw new Error("orso did not exit within 10s of SIGTERM");
     },

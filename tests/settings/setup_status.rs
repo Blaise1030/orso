@@ -19,11 +19,18 @@ fn fake_exe(dir: &Path, name: &str) {
     std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
 }
 
+/// The daemon with no managed runtimes, so everything is looked up on `search_path` (as on
+/// Linux): its own runtime folder, and a lock that pins nothing. With managed git (macOS),
+/// `git` means "managed git is installed" instead; `tests/settings/managed_git.rs` covers that.
 fn app(projects: &Path, search_path: OsString) -> axum::Router {
+    let lock = projects.join("agent-runtime.lock.json");
+    std::fs::write(&lock, r#"{"schemaVersion":1,"runtimes":{}}"#).unwrap();
     http::router(AppState::new(Config {
         projects_dir: projects.to_path_buf(),
         token: Some(TOKEN.into()),
         search_path: Some(search_path),
+        runtime_dir: projects.join("runtimes"),
+        runtime_lock: Some(lock),
         ..Default::default()
     }))
 }

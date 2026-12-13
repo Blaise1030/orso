@@ -1,11 +1,16 @@
 import { computed, type MaybeRefOrGetter, toValue } from "vue";
 import { toast } from "@/lib/toast";
 import { errorMessage } from "@orso/utils";
+import { GIT_WAITING } from "@/core/api";
+import { useAssistantStore } from "@/modules/assistant";
 import { useChangesStore } from "./store";
 
 /** When the active task can be published, why not, and the publish action itself. */
 export function usePublish(projectId: MaybeRefOrGetter<string>, repo: MaybeRefOrGetter<string | null>) {
   const store = useChangesStore();
+  const assistant = useAssistantStore();
+  /** orso's own git is still downloading: publishing waits for it. */
+  const waitingForGit = computed(() => !assistant.gitReady);
 
   /** Offered for projects opened from GitHub, until the active task is live. */
   const visible = computed(
@@ -14,6 +19,7 @@ export function usePublish(projectId: MaybeRefOrGetter<string>, repo: MaybeRefOr
 
   /** GitHub's answer: conflicts, branch protection, or being behind `main` stop a merge. */
   const canMerge = computed(() => {
+    if (waitingForGit.value) return false;
     // GitHub opens no pull request for a task without edits: nothing to publish yet.
     if (!store.prUrl && !store.hasEdits) return false;
     const status = store.status;
@@ -29,6 +35,7 @@ export function usePublish(projectId: MaybeRefOrGetter<string>, repo: MaybeRefOr
 
   /** Shown with a disabled Publish, so it still says why. */
   const disabledReason = computed(() => {
+    if (waitingForGit.value) return GIT_WAITING;
     if (!store.prUrl && !store.hasEdits) return "Make an edit first: there's nothing in this task to publish yet.";
     if (store.status?.state === "closed") return "This task was closed without publishing.";
     if (store.status?.state === "changes_requested") return "A reviewer sent this task back.";
@@ -46,5 +53,11 @@ export function usePublish(projectId: MaybeRefOrGetter<string>, repo: MaybeRefOr
     }
   }
 
-  return { visible, canMerge, disabledReason, publish };
+  /** The Publish control's label. */
+  const label = computed(() => {
+    if (store.publishing) return "Publishing…";
+    return waitingForGit.value ? GIT_WAITING : "Publish";
+  });
+
+  return { visible, canMerge, disabledReason, label, publish };
 }

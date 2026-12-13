@@ -5,7 +5,6 @@ use std::path::Path;
 use std::process::Stdio;
 
 use serde::{Deserialize, Serialize};
-use tokio::process::Command;
 
 use crate::error::ApiError;
 use crate::git::Identity;
@@ -48,7 +47,7 @@ pub(crate) async fn git(
     input: Option<&[u8]>,
 ) -> Result<(i32, Vec<u8>, Vec<u8>), ApiError> {
     use tokio::io::AsyncWriteExt;
-    let mut cmd = Command::new("git");
+    let mut cmd = crate::git::command()?;
     cmd.args([
         "-c",
         "commit.gpgsign=false",
@@ -424,4 +423,31 @@ pub(crate) async fn candidate_tree(
     .await;
     let _ = tokio::fs::remove_file(index).await;
     result
+}
+
+#[cfg(test)]
+mod tests {
+    #[tokio::test]
+    async fn conflict_git_runs_the_process_wide_git() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let out = std::process::Command::new("git")
+            .args(["init", "-q", "-b", "main"])
+            .current_dir(dir)
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+        let fake = crate::git::fake::FakeGit::new();
+        let git_bin = crate::git::test_override(crate::git::GitBin::Managed(fake.launcher.clone()));
+
+        let head = super::text(dir, &["symbolic-ref", "HEAD"]).await.unwrap();
+
+        drop(git_bin);
+        assert_eq!(head, "refs/heads/main");
+        assert!(
+            fake.ran(dir, "symbolic-ref HEAD"),
+            "{:?}",
+            fake.calls_in(dir)
+        );
+    }
 }
