@@ -13,6 +13,89 @@ use tokio::process::Command;
 use tokio::sync::Mutex;
 
 use crate::error::ApiError;
+use crate::error::ErrorCode;
+
+/// Which git orso runs. Held process-wide: startup sets it, and the "git is ready" subscriber
+/// (`composition`) updates it when a managed git install or update finishes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GitBin {
+    /// The first `git` on `PATH`: Linux, and unit tests that set nothing.
+    System,
+    /// Managed git is still downloading: nothing that needs git can run.
+    NotReady,
+    /// The managed git launcher (`<root>/orso-bin/git`).
+    Managed(PathBuf),
+}
+
+impl GitBin {
+    /// The program to start for a git command.
+    pub(crate) fn program(&self) -> Result<PathBuf, ApiError> {
+        match self {
+            Self::System => Ok(PathBuf::from("git")),
+            Self::NotReady => Err(ApiError::new(
+                ErrorCode::GitNotReady,
+                "Git is still downloading. Try again when it's ready.",
+            )),
+            Self::Managed(launcher) => Ok(launcher.clone()),
+        }
+    }
+}
+
+static GIT_BIN: std::sync::RwLock<GitBin> = std::sync::RwLock::new(GitBin::System);
+
+/// Set which git every git process starts from now on.
+pub fn set_git_bin(bin: GitBin) {
+    *GIT_BIN.write().unwrap_or_else(|p| p.into_inner()) = bin;
+}
+
+/// The git orso runs now.
+pub fn current_git_bin() -> GitBin {
+    GIT_BIN.read().unwrap_or_else(|p| p.into_inner()).clone()
+}
+
+/// The git program to run: the launcher when managed, `git` otherwise, `git_not_ready` while
+/// managed git is still downloading.
+pub(crate) fn git_bin() -> Result<PathBuf, ApiError> {
+    current_git_bin().program()
+}
+
+/// A git process (tokio). Every git process orso starts begins here.
+pub(crate) fn command() -> Result<Command, ApiError> {
+    Ok(Command::new(git_bin()?))
+}
+
+/// A blocking git process, for `Drop` and `spawn_blocking`.
+pub(crate) fn std_command() -> Result<std::process::Command, ApiError> {
+    Ok(std::process::Command::new(git_bin()?))
+}
+
+/// Tests: run git as `bin` until the guard drops, then go back to what was set before. The guard
+/// holds a test-only lock, so tests that set the git run one at a time.
+#[cfg(test)]
+pub(crate) fn test_override(bin: GitBin) -> TestGit {
+    static TEST_LOCK: StdMutex<()> = StdMutex::new(());
+    let lock = TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let previous = current_git_bin();
+    set_git_bin(bin);
+    TestGit {
+        previous,
+        _lock: lock,
+    }
+}
+
+/// See [`test_override`].
+#[cfg(test)]
+pub(crate) struct TestGit {
+    previous: GitBin,
+    _lock: std::sync::MutexGuard<'static, ()>,
+}
+
+#[cfg(test)]
+impl Drop for TestGit {
+    fn drop(&mut self) {
+        set_git_bin(self.previous.clone());
+    }
+}
 
 /// Commit author/committer for a project repo, stored in its local git config.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -100,7 +183,7 @@ pub(crate) async fn run_env(
     args: &[&str],
     env: &[(String, String)],
 ) -> Result<String, ApiError> {
-    let mut command = Command::new("git");
+    let mut command = command()?;
     command
         .args([
             "-c",
@@ -141,7 +224,7 @@ async fn run_with_index(
     args: &[&str],
     index: Option<&Path>,
 ) -> Result<String, ApiError> {
-    let mut command = Command::new("git");
+    let mut command = command()?;
     if let Some(index) = index {
         command
             .env("GIT_INDEX_FILE", index)
@@ -755,9 +838,122 @@ pub async fn restore(dir: &Path, sha: &str) -> Result<String, ApiError> {
     Ok(full)
 }
 
+/// A fake git for tests: a script that logs its working folder and arguments, then runs the
+/// system git. Each test reads only the lines for its own temporary repo, so a stray call from
+/// another test can't make it pass.
+#[cfg(test)]
+pub(crate) mod fake {
+    use std::os::unix::fs::PermissionsExt;
+    use std::path::{Path, PathBuf};
+
+    pub(crate) struct FakeGit {
+        /// The script to run as git.
+        pub(crate) launcher: PathBuf,
+        log: PathBuf,
+    }
+
+    impl FakeGit {
+        /// The folder is kept on purpose: the git is process-wide, so a concurrent test may
+        /// still start it after this test ends.
+        pub(crate) fn new() -> Self {
+            let dir = tempfile::tempdir().unwrap().keep();
+            let launcher = dir.join("git");
+            let log = dir.join("calls.log");
+            std::fs::write(
+                &launcher,
+                format!(
+                    "#!/bin/sh\nprintf '%s\\t%s\\n' \"$(pwd -P)\" \"$*\" >> '{}'\nexec '{}' \"$@\"\n",
+                    log.display(),
+                    system_git().display()
+                ),
+            )
+            .unwrap();
+            std::fs::set_permissions(&launcher, std::fs::Permissions::from_mode(0o755)).unwrap();
+            Self { launcher, log }
+        }
+
+        /// The argument lists of the calls made with `repo` as the working folder.
+        pub(crate) fn calls_in(&self, repo: &Path) -> Vec<String> {
+            let repo = std::fs::canonicalize(repo).unwrap();
+            std::fs::read_to_string(&self.log)
+                .unwrap_or_default()
+                .lines()
+                .filter_map(|line| line.split_once('\t'))
+                .filter(|(pwd, _)| Path::new(pwd) == repo)
+                .map(|(_, args)| format!(" {args} "))
+                .collect()
+        }
+    }
+
+    /// The first executable `git` on `PATH`, as an absolute path.
+    pub(crate) fn system_git() -> PathBuf {
+        std::env::var_os("PATH")
+            .into_iter()
+            .flat_map(|path| std::env::split_paths(&path).collect::<Vec<_>>())
+            .map(|dir| dir.join("git"))
+            .find(|candidate| {
+                candidate
+                    .metadata()
+                    .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+            })
+            .expect("a system git on PATH")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{clean_summary, github_avatar};
+    use super::{command, std_command, test_override, GitBin};
+    use std::path::PathBuf;
+
+    #[test]
+    fn not_ready_git_answers_git_not_ready_with_503_and_names_nothing_to_run() {
+        let error = GitBin::NotReady
+            .program()
+            .expect_err("a git that isn't ready must not be run");
+        assert_eq!(error.code.as_str(), "git_not_ready");
+        assert_eq!(error.http_status(), 503);
+    }
+
+    #[test]
+    fn without_managed_git_the_program_is_plain_git_from_path() {
+        assert_eq!(GitBin::System.program().ok(), Some(PathBuf::from("git")));
+    }
+
+    #[test]
+    fn managed_git_runs_its_launcher() {
+        let launcher = PathBuf::from("/runtimes/git/2.56.1/orso-bin/git");
+        assert_eq!(
+            GitBin::Managed(launcher.clone()).program().ok(),
+            Some(launcher)
+        );
+    }
+
+    #[tokio::test]
+    async fn every_git_helper_runs_the_process_wide_git() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = tmp.path().join("repo");
+        std::fs::create_dir(&repo).unwrap();
+        git(&repo, &["init", "-q", "-b", "main"]);
+        std::fs::write(repo.join("a.md"), "a\n").unwrap();
+        git(&repo, &["add", "-A"]);
+        git(&repo, &["commit", "-q", "-m", "first"]);
+        let fake = super::fake::FakeGit::new();
+        let _git = test_override(GitBin::Managed(fake.launcher.clone()));
+
+        assert_eq!(
+            command().unwrap().as_std().get_program(),
+            fake.launcher.as_os_str()
+        );
+        assert_eq!(std_command().unwrap().get_program(), fake.launcher.as_os_str());
+        let log = super::log(&repo, "").await.unwrap();
+        assert_eq!(log[0].summary, "first");
+        let calls = fake.calls_in(&repo);
+        assert!(
+            calls.iter().any(|args| args.contains(" log ")),
+            "git log did not run through the managed git: {calls:?}"
+        );
+    }
 
     #[test]
     fn github_avatar_comes_from_the_noreply_address_only() {
