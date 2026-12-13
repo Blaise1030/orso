@@ -11,8 +11,12 @@ was a smoothed **Simple Black Bear** by qubodup (CC0, see below).
   middle 62.5% so Android's mask keeps it whole. The landing site's `apple-touch-icon.png` is a
   copy of the 180 px one.
 
+- `src-tauri/icons/` — the desktop app icon: the same cube on an 824 px rounded `#0f0f12` tile
+  in a 1024 px canvas, as macOS expects. `app-icon.svg` is the source of the `.icns`, `.ico` and PNGs.
+
 Regenerate the SVGs and PNGs after changing `favicon.svg`:
-`node web/scripts/gen-icons.mjs` (needs `rsvg-convert`, `brew install librsvg`).
+`node web/scripts/gen-icons.mjs` (needs `rsvg-convert`, `brew install librsvg`), then
+`pnpm -C src-tauri tauri icon icons/app-icon.svg` for the desktop icons.
 
 ## Previous artwork
 

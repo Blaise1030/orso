@@ -53,6 +53,7 @@ export const site = {
     extra: {
       Product: [
         { key: "download", href: "#cta" },
+        { key: "changelog", href: "/changelog/" },
         { key: "releases", href: "https://github.com/Blaise1030/orso/releases" },
       ],
       Resources: [

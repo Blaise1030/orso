@@ -30,6 +30,8 @@ on:
     paths: &site-paths
       - "site/**"
       - ".github/workflows/deploy-site.yml"
+      # The /changelog page is built from it, so a release redeploys the site.
+      - "CHANGELOG.md"
       # The landing page embeds the app (web/) running on a fake daemon, built in the steps below.
       - "web/src/**"
       - "web/demo.html"
@@ -76,6 +78,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # Full history: /changelog dates each release by its `chore(release)` commit.
+          fetch-depth: 0
 
       # Preview alias from the PR head branch (the pushed branch otherwise). Branch names are
       # untrusted, so only the sanitised alias is used below (never the raw ref).

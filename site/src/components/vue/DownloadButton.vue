@@ -6,6 +6,7 @@ import UDropdownMenu from "@nuxt/ui/components/DropdownMenu.vue";
 import UFieldGroup from "@nuxt/ui/components/FieldGroup.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
 import { site } from "../../site";
+import { mailtoLink, sendLink } from "../../lib/sendLink";
 
 const { repo, coffeeUrl, downloads } = site.release;
 
@@ -21,6 +22,11 @@ export type DownloadLabels = {
   macCost: string;
   coffee: string;
   later: string;
+  /** Phones and tablets get these instead: the Mac app can't be installed there. */
+  sendLink: string;
+  sendLinkShort: string;
+  sendLinkText: string;
+  linkCopied: string;
 };
 const props = withDefaults(
   defineProps<{
@@ -55,6 +61,24 @@ const open = computed({
   set: (value) => { if (!value) downloaded.value = null; },
 });
 
+/**
+ * On a touch-first device the download is swapped for "Send the link to your computer": the share
+ * sheet, else the clipboard, else an email draft. The swap is a CSS media query (`pointer-coarse`),
+ * so the static HTML is right before the island hydrates.
+ */
+const copied = ref(false);
+async function sendToComputer() {
+  const url = `${window.location.origin}${window.location.pathname}`;
+  const result = await sendLink(url, site.name, props.labels.sendLinkText);
+  if (result === "copied") {
+    copied.value = true;
+    window.setTimeout(() => (copied.value = false), 3000);
+  } else if (result === "failed") {
+    window.location.href = mailtoLink(url, props.labels.sendLinkText);
+  }
+}
+const sendLabel = computed(() => (copied.value ? props.labels.linkCopied : props.compact ? props.labels.sendLinkShort : props.labels.sendLink));
+
 const items = computed<DropdownMenuItem[][]>(() => [
   downloads.map((d) => ({
     label: d.label,
@@ -76,7 +100,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
     build straight away; the arrow part opens the menu with every build (logo, platform, chip and file
     type) and All releases.
   -->
-  <UFieldGroup class="min-w-0">
+  <UFieldGroup class="min-w-0 pointer-coarse:hidden">
     <UButton
       v-bind="tone"
       :size="size"
@@ -109,6 +133,16 @@ const items = computed<DropdownMenuItem[][]>(() => [
       </template>
     </UDropdownMenu>
   </UFieldGroup>
+  <UButton
+    v-bind="tone"
+    data-send-link
+    :size="size"
+    :icon="copied ? 'i-hugeicons-tick-02' : 'i-hugeicons-computer-phone-sync'"
+    class="press hidden min-w-0 pointer-coarse:inline-flex"
+    @click="sendToComputer"
+  >
+    <span aria-live="polite">{{ sendLabel }}</span>
+  </UButton>
 
   <UModal
     v-model:open="open"
