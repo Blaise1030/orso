@@ -28,6 +28,33 @@
         }
       }
     },
+    "git": {
+      "version": "2.56.1",
+      "tag": "v2.56.1",
+      "repository": "https://github.com/desktop/dugite-native",
+      "artifacts": {
+        "darwin-arm64": {
+          "asset": "dugite-native-v2.56.1-238326e-macOS-arm64.tar.gz",
+          "url": "https://github.com/desktop/dugite-native/releases/download/v2.56.1/dugite-native-v2.56.1-238326e-macOS-arm64.tar.gz",
+          "assetSha256": "a882ec6882416b57d212a22bac845ae27944f96cf73453a864f6a12c17863a79",
+          "downloadBytes": 63505330,
+          "installedBytes": 157153052,
+          "executable": "bin/git",
+          "stripComponents": 0,
+          "format": "tar.gz"
+        },
+        "darwin-x64": {
+          "asset": "dugite-native-v2.56.1-238326e-macOS-x64.tar.gz",
+          "url": "https://github.com/desktop/dugite-native/releases/download/v2.56.1/dugite-native-v2.56.1-238326e-macOS-x64.tar.gz",
+          "assetSha256": "3fdb0c2f102fe0273d64b5d5fb77315c19f2b4648a154593723cb9ed98f2bc7d",
+          "downloadBytes": 67474588,
+          "installedBytes": 153240574,
+          "executable": "bin/git",
+          "stripComponents": 0,
+          "format": "tar.gz"
+        }
+      }
+    },
     "opencode": {
       "version": "2.2.5",
       "registry": "https://registry.npmjs.org",

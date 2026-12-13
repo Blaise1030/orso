@@ -19,7 +19,7 @@ pub const CODEX_MINIMUM: &str = "0.156.0";
 /// Minimum Claude Code version supported by the pinned adapter.
 pub const CLAUDE_MINIMUM: &str = "2.1.232";
 
-/// The five managed runtimes.
+/// The managed runtimes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum RuntimeId {
@@ -34,8 +34,9 @@ pub enum RuntimeId {
 
 impl RuntimeId {
     /// Every runtime in onboarding order.
-    pub const ALL: [RuntimeId; 5] = [
+    pub const ALL: [RuntimeId; 6] = [
         Self::Node,
+        Self::Git,
         Self::OpenCode,
         Self::Claude,
         Self::Codex,
@@ -937,6 +938,19 @@ mod tests {
               "downloadBytes": 1,
               "installedBytes": 2,
               "executable": "bin/node"
+            }
+          }
+        },
+        "git": {
+          "version": "2.56.1",
+          "artifacts": {
+            "darwin-arm64": {
+              "asset": "dugite-native-v2.56.1-238326e-macOS-arm64.tar.gz",
+              "url": "https://github.com/desktop/dugite-native/releases/download/v2.56.1/dugite-native-v2.56.1-238326e-macOS-arm64.tar.gz",
+              "assetSha256": "dd",
+              "downloadBytes": 5,
+              "executable": "bin/git",
+              "stripComponents": 0
             }
           }
         },
