@@ -283,10 +283,16 @@ const git = computed<RuntimeStatus | null>(() => assistant.snapshot?.git ?? null
  * error when the request itself failed. `from` is git's phase when the request went out.
  */
 const gitStarted = ref<{ from: RuntimePhase; patch: Partial<RuntimeStatus> } | null>(null);
+/**
+ * Whether this card asked for git's current download. Only then may its Cancel stop git: the
+ * download orso starts by itself at launch is left alone, since the rest of orso waits for it.
+ */
+const gitStartedHere = ref(false);
 watch(
   () => git.value?.phase,
   (phase) => {
     if (gitStarted.value && phase !== gitStarted.value.from) gitStarted.value = null;
+    if (!gitStarted.value && phase !== "downloading" && phase !== "finishing") gitStartedHere.value = false;
   },
 );
 const gitShown = computed<RuntimeStatus | null>(() => {
@@ -310,15 +316,19 @@ watch(
 
 const site = computed(() => siteBuilderCard(assistant.node, gitShown.value, counted.value));
 const siteReady = computed(
-  () =>
-    !sitePresent.value ||
-    ((site.value.phase === "ready" || site.value.phase === "updateAvailable") && assistant.gitReady),
+  () => !sitePresent.value || site.value.phase === "ready" || site.value.phase === "updateAvailable",
+);
+
+const busy = (phase: RuntimePhase | undefined) => phase === "downloading" || phase === "finishing";
+/** Something Cancel may stop: Node, or a git download this card started. */
+const cancellable = computed(
+  () => busy(assistant.node?.phase) || (gitStartedHere.value && busy(gitShown.value?.phase)),
 );
 
 const siteLabel = computed(() => {
   switch (site.value.phase) {
     case "downloading":
-      return "Cancel";
+      return cancellable.value ? "Cancel" : "Downloading…";
     case "finishing":
       return "Setting up…";
     case "downloadError":
@@ -331,7 +341,9 @@ const siteLabel = computed(() => {
   }
 });
 
-const siteDisabled = computed(() => site.value.phase === "finishing");
+const siteDisabled = computed(
+  () => site.value.phase === "finishing" || (site.value.phase === "downloading" && !cancellable.value),
+);
 
 /** Cancel and retry are the secondary look; download and continue are primary. */
 const siteSecondary = computed(
@@ -344,7 +356,7 @@ const siteIcon = computed(() => {
     case "updateAvailable":
       return "i-hugeicons-download-01";
     case "downloading":
-      return "i-hugeicons-cancel-01";
+      return cancellable.value ? "i-hugeicons-cancel-01" : undefined;
     case "downloadError":
       return "i-hugeicons-arrow-turn-backward";
     default:
@@ -359,9 +371,14 @@ const siteIcon = computed(() => {
 async function startGit(kind: "download" | "retry") {
   const from = git.value?.phase ?? "notDownloaded";
   gitStarted.value = { from, patch: { phase: "downloading", progress: 0, message: null } };
+  gitStartedHere.value = true;
   try {
-    if (kind === "retry") await daemon.api.retryRuntime("git");
-    else await daemon.api.downloadRuntime("git");
+    const result =
+      kind === "retry" ? await daemon.api.retryRuntime("git") : await daemon.api.downloadRuntime("git");
+    // The reply is git's final state; it counts when no event has said otherwise yet.
+    if (gitStarted.value?.from === from && typeof result?.phase === "string") {
+      gitStarted.value = { from, patch: result };
+    }
   } catch (e) {
     if (e instanceof ApiError && e.status === 409) return;
     if (gitStarted.value?.from === from) {
@@ -381,10 +398,10 @@ function fetchMissing() {
 }
 
 function cancelSite() {
-  const busy = (phase: RuntimePhase | undefined) => phase === "downloading" || phase === "finishing";
   if (busy(assistant.node?.phase)) void assistant.cancel("node");
-  if (busy(gitShown.value?.phase)) {
+  if (gitStartedHere.value && busy(gitShown.value?.phase)) {
     gitStarted.value = null;
+    gitStartedHere.value = false;
     void assistant.cancel("git");
   }
 }
@@ -447,7 +464,9 @@ function resolveSiteReady(): boolean {
     // No status yet: stay put. Status without node: older daemon, site builder not required.
     return status.value != null;
   }
-  return (node.phase === "ready" || node.phase === "updateAvailable") && assistant.gitReady;
+  // Without the runtime snapshot (not loaded yet, or it failed), the status says whether git can run.
+  const gitOk = assistant.snapshot ? assistant.gitReady : view.value?.git !== false;
+  return (node.phase === "ready" || node.phase === "updateAvailable") && gitOk;
 }
 
 /** Skip finished steps so a Connected assistant does not reopen on step 1. */

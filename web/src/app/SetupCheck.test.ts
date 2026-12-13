@@ -642,6 +642,89 @@ const nodeFailed = (): RuntimeStatus =>
 const gitFailed = (): RuntimeStatus =>
   runtime({ phase: "downloadError", version: null, source: null, message: "Network is down", downloadBytes: GIT_BYTES });
 
+describe("the site builder card while git downloads by itself", () => {
+  it("doesn't skip to step 3 on the shell's status when the runtime snapshot can't load and git is missing", async () => {
+    h.daemon = createFakeDaemon({
+      setupStatus: vi.fn(async () => {
+        throw new NetworkError("cannot reach daemon");
+      }),
+      setupRuntimes: vi.fn(async () => ({ providers: [] })),
+      githubStatus: vi.fn(async () => signedOut),
+    });
+    setActivePinia(createPinia());
+    // The shell already fetched a status: Node is in, git (orso's own) isn't yet.
+    const initial = status({
+      git: false,
+      providers: [provider("opencode", { freeModels: true, signedIn: null })],
+      node: nodeReady(),
+    });
+    const w = mount(SetupCheck, { attachTo: document.body, props: { initial } });
+    await flushPromises();
+
+    expect(testId(w, "onboarding-step-site").attributes("data-active")).toBe("true");
+    expect(w.find("[data-testid='onboarding-step-github']").exists()).toBe(false);
+  });
+
+  it("offers no Cancel for git's own startup download once Node is in", async () => {
+    const cancelRuntime = vi.fn(async () => gitMissing());
+    const w = mountSite(nodeReady(), gitDownloading(30), { cancelRuntime });
+    await toSite(w);
+
+    const primary = testId(w, "onboarding-site-primary");
+    expect(primary.text()).toContain("Downloading…");
+    expect(primary.attributes("disabled")).toBeDefined();
+    await primary.trigger("click");
+    await flushPromises();
+    expect(cancelRuntime).not.toHaveBeenCalled();
+    expect(testId(w, "onboarding-site-progress").text()).toContain("30%");
+  });
+
+  it("Cancel stops Node but leaves git's startup download running", async () => {
+    const downloadRuntime = vi.fn(async () => nodeDownloading(0));
+    const cancelRuntime = vi.fn(async () => nodeMissing());
+    const w = mountSite(nodeMissing(), gitDownloading(20), { downloadRuntime, cancelRuntime });
+    await toSite(w);
+    await testId(w, "onboarding-site-primary").trigger("click");
+    await flushPromises();
+    expect(testId(w, "onboarding-site-primary").text()).toContain("Cancel");
+
+    await testId(w, "onboarding-site-primary").trigger("click");
+    await flushPromises();
+    expect(cancelRuntime.mock.calls).toEqual([["node"]]);
+  });
+
+  it("Cancel also stops a git download the card itself started", async () => {
+    const downloadRuntime = vi.fn(async (id: string) => (id === "git" ? new Promise(() => {}) : nodeDownloading(0)));
+    const cancelRuntime = vi.fn(async (id: string) => (id === "git" ? gitMissing() : nodeMissing()));
+    const w = mountSite(nodeMissing(), gitMissing(), { downloadRuntime, cancelRuntime });
+    await toSite(w);
+    await testId(w, "onboarding-site-primary").trigger("click");
+    await flushPromises();
+    h.daemon.emit({ type: "setup.runtime", runtime: "git", phase: "downloading", progress: 5 });
+    await nextTick();
+
+    await testId(w, "onboarding-site-primary").trigger("click");
+    await flushPromises();
+    expect(cancelRuntime.mock.calls.map(([id]) => id).sort()).toEqual(["git", "node"]);
+  });
+
+  it("shows a git failure from the daemon's reply even when no event says so", async () => {
+    const downloadRuntime = vi.fn(async (id: string) =>
+      id === "git"
+        ? runtime({ phase: "downloadError", version: null, source: null, message: "checksum mismatch", downloadBytes: GIT_BYTES })
+        : nodeDownloading(0),
+    );
+    const w = mountSite(nodeReady(), gitMissing(), { downloadRuntime });
+    await toSite(w);
+    await testId(w, "onboarding-site-primary").trigger("click");
+    await flushPromises();
+
+    expect(w.find("[data-testid='onboarding-site-error']").exists()).toBe(true);
+    expect(testId(w, "onboarding-site-error").text()).toContain("checksum mismatch");
+    expect(testId(w, "onboarding-site-primary").text()).toContain("Retry");
+  });
+});
+
 describe("F1.5: Retry fetches only what is missing", () => {
   it.each([
     { name: "both failed", node: nodeFailed, git: gitFailed, retried: ["git", "node"], downloaded: [] },
