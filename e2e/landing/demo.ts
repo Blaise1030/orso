@@ -69,7 +69,6 @@ export async function startDemo(agentFile = "demo_agent.py"): Promise<orsoEnv> {
   const env = await startorso({
     seed: seedSite,
     agents: { [ASSISTANT]: { command: [python, agent], acp: [python, agent] } },
-    bin: process.env.ORSO_BIN,
     env: { ORSO_RUNTIME_DIR: path.join(prefs, "runtimes") },
   });
   const stop = env.stop;

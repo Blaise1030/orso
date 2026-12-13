@@ -2,7 +2,7 @@
 
 Smoke tests against the real built daemon (embeds `web/dist`). Run via `just e2e`; never weaken an assertion to make a run green — fix the app or report.
 
-Agents: locally, e2e is optional — only the specs your change adds or changes, and only with a warm `target/release/orso` (`pnpm -C e2e e2e specs/<module>/<file>.spec.ts`). Don't start a cold `cargo build --release` for this; CI runs the suite. See [verification.md](../docs/conventions/verification.md).
+Agents: e2e is part of the local PR gate. `just test-affected --e2e` builds the debug daemon (`target/debug/orso`) and runs the specs your change can break; run a spec you add or change alone first (`pnpm -C e2e e2e specs/<module>/<file>.spec.ts`, after `pnpm -C web build && cargo build`). Don't build the release daemon for this: only `just e2e` at release tests it, through `ORSO_BIN=target/release/orso`. See [verification.md](../docs/conventions/verification.md).
 
 ## Autonomous workflow
 1. Smallest change that satisfies the request; reproduce/verify with the command named above.

@@ -40,8 +40,10 @@ else if (pick.web_related) {
     "src/architecture.test.ts", ...words(pick.web_related)]);
 }
 const e2e = pick.e2e_all ? ["pnpm", "-C", "e2e", "e2e"] : ["pnpm", "-C", "e2e", "e2e", ...words(pick.e2e_specs)];
-// e2e needs a release build with the current web/dist embedded (`just e2e` does the full run).
-if (withE2e) steps.push(["pnpm", "-C", "web", "build"], ["cargo", "build", "--release"], e2e);
+// e2e runs the debug daemon (e2e/fixtures/daemon.ts) with the current web/dist embedded. A debug
+// build is incremental, so it takes seconds after a Rust edit where a release build takes minutes.
+// `just e2e` (the full run at release) tests the release build instead.
+if (withE2e) steps.push(["pnpm", "-C", "web", "build"], ["cargo", "build"], e2e);
 
 for (const step of steps) {
   console.log(`\n$ ${step.join(" ")}`);

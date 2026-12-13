@@ -19,4 +19,4 @@ The web side is `web/src/modules/review/`, and the e2e specs are in `e2e/specs/r
 cargo test --lib review       # this module's unit tests (mod, shots, http)
 cargo test --test architecture
 ```
-For UI-visible changes also run `pnpm -C e2e exec playwright test specs/review` (needs `cargo build --release` and `pnpm -C web build` first; `just e2e` does all of it).
+For UI-visible changes also run `pnpm -C e2e exec playwright test specs/review` (needs `pnpm -C web build` and `cargo build` first; `just test-affected --e2e` does all of it).
