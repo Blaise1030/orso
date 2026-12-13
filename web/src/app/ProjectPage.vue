@@ -29,6 +29,8 @@ const outbox = useAgentOutboxStore();
 const assistant = useAssistantStore();
 // orso's own git may still be downloading (macOS): the runtime store says, and its events say when it's in.
 if (!assistant.snapshot && !assistant.loading) void assistant.load();
+/** The first runtime snapshot is on its way: whether git is ready isn't known yet. */
+const gitUnknown = computed(() => !assistant.snapshot && assistant.loading);
 const panelLayout = useChatPanelLayout();
 const shell = ref<InstanceType<typeof Shell> | null>(null);
 /** Mirrors the docked chat column, so the rail can hide and show it. */
@@ -204,6 +206,7 @@ const TOUR: CoachStep[] = [
       <CoachMarks v-if="project && !needsSetup" :steps="TOUR" tour-id="modes" />
       <ProjectSetupPrompt v-if="project && needsSetup" :project-id="project.id" />
       <!-- orso's own git is still downloading: wait here, and open the project when it's in. -->
+      <template v-else-if="project && gitUnknown" />
       <GitWaiting v-else-if="project && !assistant.gitReady" />
       <Workspace v-else-if="project" :project="project" />
       <NewChangeDialog v-if="project" v-model:open="newTaskOpen" :project-id="project.id" />

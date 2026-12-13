@@ -285,6 +285,21 @@ describe("ProjectPage", () => {
     expect(activeChange.mock.calls.length).toBeGreaterThan(before);
   });
 
+  it("opens nothing until the runtime snapshot says whether git is ready, so a direct link never flashes the project (F3.1)", async () => {
+    let answer: (s: unknown) => void = () => {};
+    const w = await mountAt("/p/a", {
+      setupStatus: vi.fn(async () => setupStatus()),
+      setupRuntimes: vi.fn(() => new Promise((r) => (answer = r))),
+    });
+    expect(w.find("[data-testid='workspace']").exists()).toBe(false);
+    expect(w.find("[data-testid='git-waiting']").exists()).toBe(false);
+
+    answer({ node: null, git: { phase: "downloading", version: null, source: null, progress: 5, message: null }, providers: [] });
+    await flushPromises();
+    expect(w.find("[data-testid='workspace']").exists()).toBe(false);
+    expect(w.get("[data-testid='git-waiting']").text()).toContain("Downloading Git…");
+  });
+
   it("shows the workspace, not the waiting state, when the daemon runs the system git", async () => {
     const w = await mountAt("/p/a", systemGit);
     expect(w.find("[data-testid='git-waiting']").exists()).toBe(false);
