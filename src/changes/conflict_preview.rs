@@ -615,7 +615,7 @@ mod tests {
         let manager = ConflictPreviewManager::with_base(temp.path().join("previews"));
         let events = crate::events::EventBus::new();
         let git_bin = crate::git::test_override_on_this_thread(crate::git::GitBin::NotReady);
-        manager.rerun_when_git_ready(&events);
+        let _task = manager.rerun_when_git_ready(&events);
 
         let first = manager.prepare(&repo, "s", Source::Yours, &rev).await;
         let again = manager.prepare(&repo, "s", Source::Yours, &rev).await;
@@ -671,7 +671,7 @@ mod tests {
         let manager = ConflictPreviewManager::with_base(temp.path().join("previews"));
         let events = crate::events::EventBus::new();
         let git_bin = crate::git::test_override_on_this_thread(crate::git::GitBin::NotReady);
-        manager.rerun_when_git_ready(&events);
+        let _task = manager.rerun_when_git_ready(&events);
 
         manager.startup(std::slice::from_ref(&repo)).await;
 

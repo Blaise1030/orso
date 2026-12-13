@@ -117,8 +117,8 @@ pub async fn serve_until(
     devservers.shutdown().await;
     watchers.shutdown();
     cleanup.abort();
-    // After the previews: their shutdown forgets the builds still waiting for git, so the
-    // work in progress has nothing left to build.
+    // After the conflict previews: their shutdown forgets the builds still waiting for git, so
+    // a run in progress builds nothing more (it may still prune stale preview worktrees).
     previews.shutdown().await;
     subscribers.shutdown().await;
     served

@@ -1045,7 +1045,7 @@ mod tests {
         let events = crate::events::EventBus::new();
         let git_bin = crate::git::test_override_on_this_thread(crate::git::GitBin::NotReady);
         // Who authors commits is read again when git is ready: it may have changed meanwhile.
-        registry.clone().rescan_when_git_ready(&events, || async {
+        let _task = registry.clone().rescan_when_git_ready(&events, || async {
             Identity {
                 name: "Ada".into(),
                 email: "ada@example.com".into(),

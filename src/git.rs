@@ -133,7 +133,16 @@ where
     }
 }
 
-/// The task [`when_ready`] started. Dropping it leaves the task running.
+/// Stops every task in `tasks` at once ([`ReadyTask::stop`]) and waits up to `within` for the
+/// runs in progress. A run still going then is left to finish on its own.
+pub async fn stop_all(tasks: Vec<ReadyTask>, within: std::time::Duration) {
+    let stops = futures_util::future::join_all(tasks.into_iter().map(ReadyTask::stop));
+    let _ = tokio::time::timeout(within, stops).await;
+}
+
+/// The task [`when_ready`] started. Dropping it leaves the task running, and shutdown no longer
+/// waits for it.
+#[must_use = "keep it, so daemon shutdown can stop the task and wait for its git"]
 pub struct ReadyTask {
     stop: Arc<tokio::sync::Notify>,
     task: Option<tokio::task::JoinHandle<()>>,
@@ -1077,6 +1086,27 @@ mod tests {
         tokio::time::sleep(std::time::Duration::from_millis(200)).await;
 
         assert!(started.try_recv().is_err(), "the work ran after the stop");
+    }
+
+    #[tokio::test]
+    async fn stopping_all_gives_up_on_a_stuck_run_after_the_deadline() {
+        let events = crate::events::EventBus::new();
+        let (started_tx, mut started) = tokio::sync::mpsc::unbounded_channel();
+        let stuck = super::when_ready(&events, move || {
+            let _ = started_tx.send(());
+            tokio::time::sleep(std::time::Duration::from_secs(60))
+        });
+        tokio::time::timeout(std::time::Duration::from_secs(5), started.recv())
+            .await
+            .expect("the work never ran");
+
+        let stopped = tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            super::stop_all(vec![stuck], std::time::Duration::from_millis(200)),
+        )
+        .await;
+
+        assert!(stopped.is_ok(), "stop_all waited past its deadline");
     }
 
     #[tokio::test]

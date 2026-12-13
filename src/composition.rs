@@ -57,13 +57,15 @@ pub struct Subscribers {
     git_ready: Vec<git::ReadyTask>,
 }
 
+/// How long shutdown waits for the work that waited on git: well inside the 10 s the desktop
+/// app gives the daemon to stop before it kills it (`STOP_GRACE` in `src-tauri/src/main.rs`).
+const GIT_WORK_GRACE: std::time::Duration = std::time::Duration::from_secs(5);
+
 impl Subscribers {
-    /// Waits for the work that waited on git and is running now, and starts no more: a git it
-    /// started never outlives the daemon.
+    /// Starts no more of the work that waited on git, and waits for the runs in progress, so a
+    /// git they started doesn't outlive the daemon. Gives up after [`GIT_WORK_GRACE`].
     pub async fn shutdown(self) {
-        for task in self.git_ready {
-            task.stop().await;
-        }
+        git::stop_all(self.git_ready, GIT_WORK_GRACE).await;
     }
 }
 
