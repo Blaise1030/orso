@@ -1,14 +1,14 @@
 #!/bin/sh
 # Install the orso CLI from GitHub Releases.
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/Blaise1030/cms/main/scripts/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/Blaise1030/orso/main/scripts/install.sh | sh
 # Optional env:
 #   ORSO_VERSION=0.1.2   pin a version (without leading v); default = latest release
-#   ORSO_REPO=Blaise1030/cms
+#   ORSO_REPO=Blaise1030/orso
 #   ORSO_INSTALL_DIR=~/.local/bin
 set -eu
 
-REPO="${ORSO_REPO:-Blaise1030/cms}"
+REPO="${ORSO_REPO:-Blaise1030/orso}"
 INSTALL_DIR="${ORSO_INSTALL_DIR:-${HOME}/.local/bin}"
 
 need() {
