@@ -11,11 +11,12 @@ I've always been drawn to tools that help other people build.
 
 My website-building journey started as a teenager, with the simplicity of [Universe](https://universeapp.com) (UniVer.se), the visual no-code builder that is shutting down. 
 
-That was the first tool that made "anyone can build a site" feel real to me.
+That was the first tool that made "anyone can build a site" feel real to me.  
+I wanted that same feeling for myself, so I built my own website builder as a React SPA, using react-grid-editor for the layout. I didn't know web development or SSR then.
 
 ![Universe homepage with a banner that says Universe is shutting down, the UniVer.se wordmark, and the top of a phone showing its drag-and-drop editor](../../../assets/blog/introducing-orso/universe-homepage.png)
 
-I wanted that same feeling for myself, so I built my own website builder as a React SPA, using react-grid-editor for the layout. I didn't know web development or SSR then. Once I was deeper in the industry and into static hosting, I used [GrapesJS](https://grapesjs.com) to edit static sites on S3, with Alpine.js and Tailwind. That idea never took off. The market was crowded, and reliability kept getting in the way.
+ Once I was deeper in the industry and into static hosting, I used [GrapesJS](https://grapesjs.com) to edit static sites on S3, with Alpine.js and Tailwind. That idea never took off. The market was crowded, and reliability kept getting in the way.
 
 ### Now to the AI age
 
