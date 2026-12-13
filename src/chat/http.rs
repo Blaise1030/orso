@@ -859,6 +859,50 @@ mod tests {
         );
     }
 
+    /// F4.1, when a chat starts: the agent process itself gets the managed git launcher.
+    #[tokio::test]
+    async fn a_started_chat_runs_with_the_managed_git_launcher_as_its_real_git() {
+        let tmp = tempfile::tempdir().unwrap();
+        let state = state(tmp.path());
+        let seen = tmp.path().join("real-git");
+        let (cmd, args) = crate::chat::acp::fake_agent();
+        // Write down the agent's ORSO_REAL_GIT, then become the fake agent.
+        let argv = [
+            vec![
+                "/bin/sh".to_string(),
+                "-c".to_string(),
+                format!(
+                    "printf %s \"$ORSO_REAL_GIT\" > '{}'; exec \"$0\" \"$@\"",
+                    seen.display()
+                ),
+                cmd,
+            ],
+            args,
+        ]
+        .concat();
+        crate::providers::set_test_acp_argv("fake-real-git", argv);
+        let record: SessionRecord = serde_json::from_value(json!({
+            "id": "chat-1",
+            "provider": "fake-real-git",
+            "createdAt": 0,
+            "updatedAt": 0,
+        }))
+        .unwrap();
+        let _git = test_override(GitBin::Managed(PathBuf::from(
+            "/runtimes/git/2.56.1/orso-bin/git",
+        )));
+
+        ensure_agent(&state, "site", "chat-1", tmp.path(), &record)
+            .await
+            .unwrap();
+        state.chats.shutdown().await;
+
+        assert_eq!(
+            std::fs::read_to_string(&seen).unwrap(),
+            "/runtimes/git/2.56.1/orso-bin/git"
+        );
+    }
+
     /// F4.1: while managed git downloads there is no managed git to hand the assistant, so a
     /// chat doesn't start (rather than starting on the first `git` on `PATH`).
     #[tokio::test]

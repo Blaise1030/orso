@@ -578,7 +578,10 @@ async fn npm_install_and_the_dev_server_find_managed_git_before_usr_bin() {
         }
     });
     let git = managed::ManagedGit::installed(true, devserver).await;
-    // A site whose install command writes down the `PATH` it was given.
+    // A site whose install command writes down the `PATH` it was given. orso runs any install
+    // command (`npm install` by default) the same way, with the same `PATH`, and sets the dev
+    // server's `PATH` on whatever command its launcher builds. The test's own `PATH` has no
+    // managed git, so inheriting it can't pass this test.
     let install_path = seen.path().join("install-path");
     let source = managed::repo(&git.tmp.path().join("source"));
     std::fs::write(source.join("package.json"), "{}\n").unwrap();
