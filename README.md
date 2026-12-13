@@ -7,8 +7,7 @@ pull request.
 Your site stays a plain Astro project in a Git repo, so nothing locks you in. Use your existing
 Claude Code subscription for the agent: orso adds no AI charges.
 
-Free and open source under the [MIT licence](LICENSE). The repo path is still
-`Blaise1030/cms`; the product is **orso**.
+Free and open source under the [MIT licence](LICENSE).
 
 ## What you need
 
@@ -20,9 +19,9 @@ Free and open source under the [MIT licence](LICENSE). The repo path is still
 ## Install
 
 1. Download the DMG for your Mac from the
-   [latest release](https://github.com/Blaise1030/cms/releases/latest):
-   [Apple Silicon](https://github.com/Blaise1030/cms/releases/latest/download/orso-aarch64-apple-darwin.dmg)
-   or [Intel](https://github.com/Blaise1030/cms/releases/latest/download/orso-x86_64-apple-darwin.dmg).
+   [latest release](https://github.com/Blaise1030/orso/releases/latest):
+   [Apple Silicon](https://github.com/Blaise1030/orso/releases/latest/download/orso-aarch64-apple-darwin.dmg)
+   or [Intel](https://github.com/Blaise1030/orso/releases/latest/download/orso-x86_64-apple-darwin.dmg).
 2. Open the DMG and drag orso to Applications.
 3. Open orso from Applications.
 
@@ -85,8 +84,8 @@ orso init          # integrations/orso/ + starter orso.json; prints the orso() s
 Let your coding agent do the rest. Install the skills, then ask it to "set up this site for orso":
 
 ```sh
-npx skills add Blaise1030/cms --skill setup-orso       # adopt or update orso in a repo
-npx skills add Blaise1030/cms --skill working-in-orso  # day-to-day editing rules
+npx skills add Blaise1030/orso --skill setup-orso       # adopt or update orso in a repo
+npx skills add Blaise1030/orso --skill working-in-orso  # day-to-day editing rules
 ```
 
 The skill checks the repo, runs `orso init` when needed, wires `orso()` and collections on a
@@ -118,7 +117,7 @@ Before you share previews with others, protect `main` so merges need a review. S
 - **The assistant won't start.** Open the assistant setup screen and reinstall the provider.
   orso keeps its tools under `~/Library/Application Support/orso/runtimes` (macOS) or your XDG
   data dir (Linux). See [docs/agent-runtimes.md](docs/agent-runtimes.md).
-- **Anything else:** [open an issue](https://github.com/Blaise1030/cms/issues) with your
+- **Anything else:** [open an issue](https://github.com/Blaise1030/orso/issues) with your
   `orso --version` and what you clicked.
 
 ## Development

@@ -54,4 +54,4 @@ orso serve --open
 
 Create a site from the starter template, or open a repo you already have. Make a change, look at the preview, and publish it when you are happy. The [install guide](/help/install-orso/) walks through each step, and [What is Orso?](/help/what-is-orso/) explains how the pieces fit together.
 
-We will use this blog for product updates and practical notes on running a content site in a repo. If there is something you would like us to cover, open an issue on [GitHub](https://github.com/Blaise1030/cms/issues).
+We will use this blog for product updates and practical notes on running a content site in a repo. If there is something you would like us to cover, open an issue on [GitHub](https://github.com/Blaise1030/orso/issues).
