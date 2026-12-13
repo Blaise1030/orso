@@ -1,0 +1,474 @@
+//! Managed git, slice 1 (#293): the daemon downloads its own git when it starts, answers
+//! `git_not_ready` while it can't run git, then runs git through the launcher the install writes.
+//!
+//! Uses the test seam (`ORSO_RUNTIME_LOCK`, `ORSO_RUNTIME_TARGET`) with a fake git archive, so it
+//! runs on any OS. The fake git logs `pwd -P`, `GIT_EXEC_PATH` and its arguments, then runs the
+//! system git, so each check reads only the log lines for its own temporary repo.
+
+use std::collections::BTreeMap;
+use std::ffi::OsString;
+use std::net::SocketAddr;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+
+use axum::body::Body;
+use axum::extract::State as AxumState;
+use axum::http::{header, Request, StatusCode};
+use axum::response::Response;
+use axum::routing::get;
+use axum::Router;
+use flate2::write::GzEncoder;
+use flate2::Compression;
+use futures_util::StreamExt;
+use http_body_util::BodyExt;
+use orso::config::Config;
+use orso::runtime::descriptors::{write_manifest, InstallFile, InstallManifest};
+use orso::runtime::{RuntimeId, RuntimeTarget};
+use orso::state::AppState;
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use tar::{Builder, Header};
+use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio::sync::watch;
+use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::tungstenite::Message;
+use tower::ServiceExt;
+
+const TOKEN: &str = "abc123";
+const GIT_VERSION: &str = "2.56.1";
+const ARCHIVE: &str = "fake-git.tar.gz";
+
+fn sha(bytes: &[u8]) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(bytes);
+    format!("{:x}", hasher.finalize())
+}
+
+/// The system git, as an absolute path, so the fake never finds itself on `PATH`.
+fn system_git() -> PathBuf {
+    std::env::var_os("PATH")
+        .into_iter()
+        .flat_map(|path| std::env::split_paths(&path).collect::<Vec<_>>())
+        .map(|dir| dir.join("git"))
+        .find(|candidate| {
+            candidate
+                .metadata()
+                .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+        })
+        .expect("a system git on PATH")
+}
+
+/// `bin/git` of the fake archive: logs `pwd -P`, `GIT_EXEC_PATH` and its arguments, drops the
+/// three variables the launcher sets (they point into this fake tree), then runs the system git.
+fn fake_git_script(log: &Path) -> String {
+    format!(
+        "#!/bin/sh\n\
+         if [ \"$1\" = \"--version\" ]; then echo \"git version {GIT_VERSION}\"; exit 0; fi\n\
+         printf '%s\\t%s\\t%s\\n' \"$(pwd -P)\" \"${{GIT_EXEC_PATH:-}}\" \"$*\" >> '{log}'\n\
+         unset GIT_EXEC_PATH GIT_TEMPLATE_DIR GIT_CONFIG_SYSTEM\n\
+         exec '{git}' \"$@\"\n",
+        log = log.display(),
+        git = system_git().display(),
+    )
+}
+
+/// A dugite-native-shaped archive: `./bin/git`, `./etc/gitconfig`, a template, and links the
+/// installer must not unpack as links.
+fn git_archive(script: &str) -> Vec<u8> {
+    let mut gz = GzEncoder::new(Vec::new(), Compression::fast());
+    {
+        let mut tar = Builder::new(&mut gz);
+        for (name, data, mode) in [
+            ("./bin/git", script.as_bytes().to_vec(), 0o755),
+            ("./etc/gitconfig", b"[include]\n  path=/etc/gitconfig\n".to_vec(), 0o644),
+            (
+                "./share/git-core/templates/description",
+                b"Unnamed repository\n".to_vec(),
+                0o644,
+            ),
+        ] {
+            let mut header = Header::new_gnu();
+            header.set_size(data.len() as u64);
+            header.set_mode(mode);
+            header.set_cksum();
+            tar.append_data(&mut header, name, data.as_slice()).unwrap();
+        }
+        for (name, target) in [
+            ("./libexec/git-core/git-add", "git"),
+            ("./libexec/git-core/git-upload-pack", "git"),
+        ] {
+            let mut header = Header::new_gnu();
+            header.set_entry_type(tar::EntryType::Symlink);
+            header.set_size(0);
+            header.set_mode(0o777);
+            tar.append_link(&mut header, name, target).unwrap();
+        }
+        tar.into_inner().unwrap();
+    }
+    gz.finish().unwrap()
+}
+
+/// A runtime lock that pins only git, at `url`, for both macOS targets.
+fn git_lock(bytes: &[u8], url: &str) -> Value {
+    let artifact = json!({
+        "asset": ARCHIVE,
+        "url": url,
+        "assetSha256": sha(bytes),
+        "downloadBytes": bytes.len(),
+        "installedBytes": bytes.len() * 4,
+        "executable": "bin/git",
+        "stripComponents": 0,
+        "format": "tar.gz",
+    });
+    json!({
+        "schemaVersion": 1,
+        "runtimes": {
+            "git": {
+                "version": GIT_VERSION,
+                "artifacts": { "darwin-arm64": artifact, "darwin-x64": artifact },
+            }
+        }
+    })
+}
+
+/// Serves the archive, but holds every response until the test opens the gate.
+#[derive(Clone)]
+struct GatedArchive {
+    bytes: Arc<Vec<u8>>,
+    open: watch::Receiver<bool>,
+    hits: Arc<AtomicUsize>,
+}
+
+async fn gated(AxumState(stub): AxumState<GatedArchive>) -> Response {
+    stub.hits.fetch_add(1, Ordering::SeqCst);
+    let mut open = stub.open.clone();
+    let _ = open.wait_for(|open| *open).await;
+    Response::new(Body::from(stub.bytes.as_ref().clone()))
+}
+
+async fn serve_archive(stub: GatedArchive) -> String {
+    let app = Router::new().fallback(get(gated)).with_state(stub);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr: SocketAddr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        let _ = axum::serve(listener, app).await;
+    });
+    format!("http://{addr}")
+}
+
+/// A committed repo registered as project `site`, the way the registry stores it.
+fn seed_project(projects: &Path) -> PathBuf {
+    let repo = projects.join("site");
+    std::fs::create_dir_all(&repo).unwrap();
+    let git = |args: &[&str]| {
+        let out = std::process::Command::new(system_git())
+            .args(["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"])
+            .args(args)
+            .current_dir(&repo)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "git {args:?}: {out:?}");
+    };
+    git(&["init", "-q", "-b", "main"]);
+    git(&["config", "user.name", "Test"]);
+    git(&["config", "user.email", "test@example.com"]);
+    std::fs::write(repo.join("index.md"), "hello\n").unwrap();
+    git(&["add", "-A"]);
+    git(&["commit", "-q", "-m", "first page"]);
+    let state = projects.join(".orso");
+    std::fs::create_dir_all(&state).unwrap();
+    std::fs::write(
+        state.join("projects.json"),
+        json!([{ "id": "site", "name": "Site", "port": 0 }]).to_string(),
+    )
+    .unwrap();
+    std::fs::canonicalize(repo).unwrap()
+}
+
+/// Log lines the fake git wrote while its working folder was `repo`: `(GIT_EXEC_PATH, args)`.
+fn calls_in(log: &Path, repo: &Path) -> Vec<(String, String)> {
+    std::fs::read_to_string(log)
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|line| {
+            let mut parts = line.splitn(3, '\t');
+            let pwd = parts.next()?;
+            let exec_path = parts.next()?;
+            let args = parts.next()?;
+            (Path::new(pwd) == repo).then(|| (exec_path.to_string(), args.to_string()))
+        })
+        .collect()
+}
+
+async fn wait_for_events(
+    ws: &mut tokio_tungstenite::WebSocketStream<
+        tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>,
+    >,
+    mut done: impl FnMut(&Value) -> bool,
+) {
+    let wait = async {
+        while let Some(message) = ws.next().await {
+            if let Ok(Message::Text(text)) = message {
+                let event: Value = serde_json::from_str(text.as_str()).unwrap();
+                if done(&event) {
+                    return;
+                }
+            }
+        }
+        panic!("the event stream closed");
+    };
+    tokio::time::timeout(Duration::from_secs(60), wait)
+        .await
+        .expect("timed out waiting for git to become ready");
+}
+
+#[tokio::test]
+async fn daemon_downloads_git_then_runs_it_through_the_launcher() {
+    let tmp = tempfile::tempdir().unwrap();
+    let projects = tmp.path().join("projects");
+    let runtime_dir = tmp.path().join("runtimes");
+    std::fs::create_dir_all(&runtime_dir).unwrap();
+    let log = tmp.path().join("fake-git.log");
+    let repo = seed_project(&projects);
+
+    let bytes = git_archive(&fake_git_script(&log));
+    let (gate, open) = watch::channel(false);
+    let hits = Arc::new(AtomicUsize::new(0));
+    let base = serve_archive(GatedArchive {
+        bytes: Arc::new(bytes.clone()),
+        open,
+        hits: hits.clone(),
+    })
+    .await;
+    let lock = tmp.path().join("agent-runtime.lock.json");
+    std::fs::write(&lock, git_lock(&bytes, &format!("{base}/{ARCHIVE}")).to_string()).unwrap();
+
+    // 1. Start the daemon with git missing.
+    let mut child = tokio::process::Command::new(env!("CARGO_BIN_EXE_orso"))
+        .args(["serve", "--port", "0", "--token", TOKEN, "--projects-dir"])
+        .arg(&projects)
+        .arg("--agents-config")
+        .arg(tmp.path().join("agents.json"))
+        .env("ORSO_RUNTIME_DIR", &runtime_dir)
+        .env("ORSO_RUNTIME_LOCK", &lock)
+        .env("ORSO_RUNTIME_TARGET", "darwin-arm64")
+        .env_remove("ORSO_RUNTIME_BASE")
+        .stdout(std::process::Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()
+        .unwrap();
+    let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
+    let ready = tokio::time::timeout(Duration::from_secs(120), async {
+        while let Some(line) = lines.next_line().await.unwrap() {
+            if let Some(rest) = line.strip_prefix("orso ready: http://") {
+                return rest.split('/').next().unwrap().to_string();
+            }
+        }
+        panic!("orso exited before it was ready");
+    })
+    .await
+    .expect("orso ready");
+    let port = ready.rsplit(':').next().unwrap();
+    let origin = format!("127.0.0.1:{port}");
+
+    let mut request = format!("ws://{origin}/ws/events")
+        .into_client_request()
+        .unwrap();
+    request
+        .headers_mut()
+        .insert("authorization", format!("Bearer {TOKEN}").parse().unwrap());
+    let (mut ws, _) = tokio_tungstenite::connect_async(request).await.unwrap();
+
+    // The download started on its own: the archive server has been asked for it.
+    tokio::time::timeout(Duration::from_secs(30), async {
+        while hits.load(Ordering::SeqCst) == 0 {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("the daemon never asked for the git archive");
+
+    // 2. An action that needs git answers `git_not_ready`, and runs no git.
+    let client = reqwest::Client::new();
+    let checkpoints = || {
+        client
+            .get(format!("http://{origin}/api/checkpoints?project=site"))
+            .bearer_auth(TOKEN)
+            .send()
+    };
+    let res = checkpoints().await.unwrap();
+    assert_eq!(res.status(), StatusCode::SERVICE_UNAVAILABLE);
+    let body: Value = res.json().await.unwrap();
+    assert_eq!(body["error"]["code"], "git_not_ready", "{body}");
+    assert!(calls_in(&log, &repo).is_empty());
+
+    // 3. Wait for the `setup.runtime` event saying git is ready, and for `git.ready`.
+    gate.send(true).unwrap();
+    let (mut runtime_ready, mut git_ready) = (false, false);
+    wait_for_events(&mut ws, |event| {
+        if event["type"] == "setup.runtime" && event["runtime"] == "git" {
+            runtime_ready |= event["phase"] == "ready";
+        }
+        git_ready |= event["type"] == "git.ready";
+        runtime_ready && git_ready
+    })
+    .await;
+
+    // 4. The same action succeeds, and the fake git's log shows the launcher ran it.
+    let res = checkpoints().await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let body: Value = res.json().await.unwrap();
+    assert_eq!(body["checkpoints"][0]["summary"], "first page", "{body}");
+    let exec_path = std::fs::canonicalize(&runtime_dir)
+        .unwrap()
+        .join("git")
+        .join(GIT_VERSION)
+        .join("libexec/git-core");
+    let calls = calls_in(&log, &repo);
+    assert!(
+        calls
+            .iter()
+            .any(|(path, args)| Path::new(path) == exec_path && args.contains("log")),
+        "no launcher-run `git log` for {} in {calls:?}",
+        repo.display()
+    );
+
+    let _ = child.kill().await;
+}
+
+// --- Contract: `git` in `GET /api/setup/runtimes` and `SetupStatus.git` ---------------------
+
+fn contract_config(root: &Path, lock: Option<&Path>, search_path: OsString) -> Config {
+    Config {
+        projects_dir: root.join("projects"),
+        token: Some(TOKEN.into()),
+        search_path: Some(search_path),
+        runtime_dir: root.join("runtimes"),
+        runtime_base_url: None,
+        runtime_lock: lock.map(Path::to_path_buf),
+        runtime_target: Some(RuntimeTarget::DarwinArm64),
+        ..Default::default()
+    }
+}
+
+/// A directory holding an executable `git`, as the system git check looks for.
+fn search_path_with_git(root: &Path) -> OsString {
+    let bin = root.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let git = bin.join("git");
+    std::fs::write(&git, "#!/bin/sh\nexit 0\n").unwrap();
+    std::fs::set_permissions(&git, std::fs::Permissions::from_mode(0o755)).unwrap();
+    bin.into_os_string()
+}
+
+/// Puts an installed managed git (with its `orso-install.json`) into the runtime store.
+fn install_git(runtime_dir: &Path, version: &str) {
+    let root = runtime_dir.join("git").join(version);
+    let script = format!("#!/bin/sh\necho \"git version {version}\"\n");
+    for relative in ["bin/git", "orso-bin/git"] {
+        let path = root.join(relative);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, &script).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let file = InstallFile {
+        sha256: sha(script.as_bytes()),
+        size: script.len() as u64,
+        mode: 0o755,
+    };
+    let manifest = InstallManifest {
+        schema_version: 1,
+        runtime: RuntimeId::Git,
+        version: version.into(),
+        target: "darwin-arm64".into(),
+        source_url: "https://example.test/git.tar.gz".into(),
+        installed_at: 0,
+        executable: "bin/git".into(),
+        files: BTreeMap::from([
+            ("bin/git".into(), file.clone()),
+            ("orso-bin/git".into(), file),
+        ]),
+    };
+    write_manifest(&root, &manifest).unwrap();
+}
+
+async fn get_json(state: AppState, uri: &str) -> Value {
+    let req = Request::builder()
+        .uri(uri)
+        .header(header::HOST, "localhost")
+        .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
+        .body(Body::empty())
+        .unwrap();
+    let res = orso::http::router(state).oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let bytes = res.into_body().collect().await.unwrap().to_bytes();
+    serde_json::from_slice(&bytes).unwrap()
+}
+
+fn write_git_lock(root: &Path) -> PathBuf {
+    let bytes = git_archive("#!/bin/sh\n");
+    let lock = root.join("agent-runtime.lock.json");
+    std::fs::write(
+        &lock,
+        git_lock(&bytes, "https://example.test/fake-git.tar.gz").to_string(),
+    )
+    .unwrap();
+    lock
+}
+
+#[tokio::test]
+async fn runtimes_snapshot_reports_managed_git_and_its_download_size() {
+    let tmp = tempfile::tempdir().unwrap();
+    let lock = write_git_lock(tmp.path());
+    let bytes = git_archive("#!/bin/sh\n").len();
+    let state = AppState::new(contract_config(
+        tmp.path(),
+        Some(&lock),
+        search_path_with_git(tmp.path()),
+    ));
+
+    let body = get_json(state, "/api/setup/runtimes").await;
+
+    assert_eq!(body["git"]["phase"], "notDownloaded", "{body}");
+    assert_eq!(body["git"]["downloadBytes"], bytes as u64);
+    // git is not an assistant.
+    assert!(body["providers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|p| p["id"] != "git"));
+}
+
+#[tokio::test]
+async fn setup_status_git_waits_for_managed_git_even_with_a_system_git() {
+    let tmp = tempfile::tempdir().unwrap();
+    let lock = write_git_lock(tmp.path());
+    let config = contract_config(tmp.path(), Some(&lock), search_path_with_git(tmp.path()));
+
+    let missing = get_json(AppState::new(config.clone()), "/api/setup/status").await;
+    assert_eq!(missing["git"], false, "{missing}");
+
+    install_git(&tmp.path().join("runtimes"), GIT_VERSION);
+    let installed = get_json(AppState::new(config.clone()), "/api/setup/status").await;
+    assert_eq!(installed["git"], true, "{installed}");
+    let runtimes = get_json(AppState::new(config), "/api/setup/runtimes").await;
+    assert_eq!(runtimes["git"]["phase"], "ready", "{runtimes}");
+    assert_eq!(runtimes["git"]["version"], GIT_VERSION);
+}
+
+#[tokio::test]
+async fn without_managed_git_the_snapshot_has_no_git_and_status_finds_the_system_one() {
+    let tmp = tempfile::tempdir().unwrap();
+    // A lock that pins no git: nothing to manage, as on Linux.
+    let lock = tmp.path().join("agent-runtime.lock.json");
+    std::fs::write(&lock, r#"{"schemaVersion":1,"runtimes":{}}"#).unwrap();
+    let config = contract_config(tmp.path(), Some(&lock), search_path_with_git(tmp.path()));
+
+    let runtimes = get_json(AppState::new(config.clone()), "/api/setup/runtimes").await;
+    assert!(runtimes["git"].is_null(), "{runtimes}");
+    let status = get_json(AppState::new(config), "/api/setup/status").await;
+    assert_eq!(status["git"], true, "{status}");
+}

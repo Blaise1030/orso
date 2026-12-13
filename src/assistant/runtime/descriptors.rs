@@ -24,6 +24,8 @@ pub const CLAUDE_MINIMUM: &str = "2.1.232";
 #[serde(rename_all = "lowercase")]
 pub enum RuntimeId {
     Node,
+    /// Managed git: not a chat provider, macOS only.
+    Git,
     OpenCode,
     Claude,
     Codex,
@@ -44,6 +46,7 @@ impl RuntimeId {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Node => "node",
+            Self::Git => "git",
             Self::OpenCode => "opencode",
             Self::Claude => "claude",
             Self::Codex => "codex",
@@ -54,7 +57,7 @@ impl RuntimeId {
     /// Provider id used by `providers.rs`, when this runtime is a chat provider.
     pub fn provider_id(self) -> Option<&'static str> {
         match self {
-            Self::Node => None,
+            Self::Node | Self::Git => None,
             Self::OpenCode => Some("opencode"),
             Self::Claude => Some("claude"),
             Self::Codex => Some("codex"),
@@ -78,7 +81,7 @@ impl RuntimeId {
         match self {
             Self::Claude => Some(CLAUDE_MINIMUM),
             Self::Codex => Some(CODEX_MINIMUM),
-            Self::Node | Self::OpenCode | Self::Cursor => None,
+            Self::Node | Self::Git | Self::OpenCode | Self::Cursor => None,
         }
     }
 }
@@ -95,6 +98,7 @@ impl std::str::FromStr for RuntimeId {
     fn from_str(value: &str) -> Result<Self> {
         match value {
             "node" => Ok(Self::Node),
+            "git" => Ok(Self::Git),
             "opencode" => Ok(Self::OpenCode),
             "claude" => Ok(Self::Claude),
             "codex" => Ok(Self::Codex),
@@ -419,7 +423,7 @@ impl RuntimeSpec {
         match self.id {
             RuntimeId::Claude => self.stage_claude(dest)?,
             RuntimeId::Node => self.stage_node(dest)?,
-            RuntimeId::OpenCode | RuntimeId::Codex | RuntimeId::Cursor => {}
+            RuntimeId::Git | RuntimeId::OpenCode | RuntimeId::Codex | RuntimeId::Cursor => {}
         }
 
         self.check_pinned_files(dest)?;
@@ -586,14 +590,14 @@ fn default_root(id: RuntimeId, version: &str, target: RuntimeTarget) -> Option<S
         RuntimeId::Node => Some(format!("node-v{version}-darwin-{}", target.arch())),
         RuntimeId::OpenCode | RuntimeId::Claude => Some("package".into()),
         RuntimeId::Cursor => Some("dist-package".into()),
-        RuntimeId::Codex => None,
+        RuntimeId::Git | RuntimeId::Codex => None,
     }
 }
 
 fn default_strip(id: RuntimeId) -> usize {
     match id {
         RuntimeId::Node | RuntimeId::OpenCode | RuntimeId::Claude | RuntimeId::Cursor => 1,
-        RuntimeId::Codex => 0,
+        RuntimeId::Git | RuntimeId::Codex => 0,
     }
 }
 

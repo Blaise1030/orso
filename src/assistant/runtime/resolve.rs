@@ -459,7 +459,7 @@ impl RuntimeResolver {
                 ])
             }
             RuntimeId::Claude | RuntimeId::Codex => self.managed_adapter_argv(id),
-            RuntimeId::Node => None,
+            RuntimeId::Node | RuntimeId::Git => None,
         }
     }
 

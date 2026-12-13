@@ -620,6 +620,7 @@ fn display(provider: RuntimeId) -> &'static str {
         RuntimeId::OpenCode => "OpenCode",
         RuntimeId::Cursor => "Cursor",
         RuntimeId::Node => "the site builder",
+        RuntimeId::Git => "Git",
     }
 }
 

@@ -169,6 +169,7 @@ async fn main() -> ExitCode {
         runtime_dir: runtime_dir.unwrap_or_else(orso::config::default_runtime_dir),
         runtime_base_url: std::env::var("ORSO_RUNTIME_BASE").ok(),
         runtime_lock: None,
+        runtime_target: None,
         open_browser: open,
         hostname,
         plugins_catalog_url: plugins_catalog_url
