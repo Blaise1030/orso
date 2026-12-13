@@ -15,9 +15,7 @@ import UPageHeader from "@nuxt/ui/components/PageHeader.vue";
 import URadioGroup from "@nuxt/ui/components/RadioGroup.vue";
 import UProgress from "@nuxt/ui/components/Progress.vue";
 import { useDaemon } from "@/core/daemon";
-import { ApiError } from "@/core/api";
 import type { RuntimePhase, RuntimeStatus, SetupProvider, SetupStatus } from "@/core/types";
-import { errorMessage } from "@orso/utils";
 import BearMark from "@/app/BearMark.vue";
 import { ProviderIcon } from "@/modules/chat";
 import { PROVIDER_NAMES, deriveRow, type AssistantRow, type RowTone, formatDownloadSize, sourceLabel, CliGuide, toastSetupCheckFailed, useAssistantStore, installGuide, siteBuilderCard } from "@/modules/assistant";
@@ -278,12 +276,6 @@ const sitePresent = computed(() => assistant.node != null);
 const git = computed<RuntimeStatus | null>(() => assistant.snapshot?.git ?? null);
 
 /**
- * What the card shows for git after it asked the daemon itself, until git's own events say
- * otherwise: "downloading" once the daemon took (or was already running) the download, or the
- * error when the request itself failed. `from` is git's phase when the request went out.
- */
-const gitStarted = ref<{ from: RuntimePhase; patch: Partial<RuntimeStatus> } | null>(null);
-/**
  * Whether this card asked for git's current download. Only then may its Cancel stop git: the
  * download orso starts by itself at launch is left alone, since the rest of orso waits for it.
  */
@@ -291,20 +283,14 @@ const gitStartedHere = ref(false);
 watch(
   () => git.value?.phase,
   (phase) => {
-    if (gitStarted.value && phase !== gitStarted.value.from) gitStarted.value = null;
-    if (!gitStarted.value && phase !== "downloading" && phase !== "finishing") gitStartedHere.value = false;
+    if (phase !== "downloading" && phase !== "finishing") gitStartedHere.value = false;
   },
 );
-const gitShown = computed<RuntimeStatus | null>(() => {
-  const started = gitStarted.value;
-  if (!git.value || !started || git.value.phase !== started.from) return git.value;
-  return { ...git.value, ...started.patch };
-});
 
 /** The parts seen missing while the card is open: they make up its progress bar. */
 const counted = ref<("node" | "git")[]>([]);
 watch(
-  [() => assistant.node, gitShown],
+  [() => assistant.node, git],
   ([node, gitNow]) => {
     for (const [id, runtime] of [["node", node], ["git", gitNow]] as const) {
       if (!runtime || counted.value.includes(id)) continue;
@@ -314,7 +300,7 @@ watch(
   { immediate: true },
 );
 
-const site = computed(() => siteBuilderCard(assistant.node, gitShown.value, counted.value));
+const site = computed(() => siteBuilderCard(assistant.node, git.value, counted.value));
 const siteReady = computed(
   () => !sitePresent.value || site.value.phase === "ready" || site.value.phase === "updateAvailable",
 );
@@ -322,7 +308,7 @@ const siteReady = computed(
 const busy = (phase: RuntimePhase | undefined) => phase === "downloading" || phase === "finishing";
 /** Something Cancel may stop: Node, or a git download this card started. */
 const cancellable = computed(
-  () => busy(assistant.node?.phase) || (gitStartedHere.value && busy(gitShown.value?.phase)),
+  () => busy(assistant.node?.phase) || (gitStartedHere.value && busy(git.value?.phase)),
 );
 
 const siteLabel = computed(() => {
@@ -364,43 +350,22 @@ const siteIcon = computed(() => {
   }
 });
 
-/**
- * Ask the daemon for git directly: the store would read its `Busy` answer (git's startup
- * download is already running) as a failed download, and here it means the card has joined it.
- */
-async function startGit(kind: "download" | "retry") {
-  const from = git.value?.phase ?? "notDownloaded";
-  gitStarted.value = { from, patch: { phase: "downloading", progress: 0, message: null } };
-  gitStartedHere.value = true;
-  try {
-    const result =
-      kind === "retry" ? await daemon.api.retryRuntime("git") : await daemon.api.downloadRuntime("git");
-    // The reply is git's final state; it counts when no event has said otherwise yet.
-    if (gitStarted.value?.from === from && typeof result?.phase === "string") {
-      gitStarted.value = { from, patch: result };
-    }
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 409) return;
-    if (gitStarted.value?.from === from) {
-      gitStarted.value = { from, patch: { phase: "downloadError", progress: null, message: errorMessage(e) } };
-    }
-  }
-}
-
 /** Start (or retry) whatever is still missing; a part already downloading or ready is left alone. */
 function fetchMissing() {
   const node = assistant.node;
   if (node?.phase === "notDownloaded") void assistant.download("node");
   else if (node?.phase === "downloadError") void assistant.retry("node");
-  const gitPhase = gitShown.value?.phase;
-  if (gitPhase === "notDownloaded") void startGit("download");
-  else if (gitPhase === "downloadError") void startGit("retry");
+  // The store reads a `Busy` answer (git's startup download is already running) as joining it.
+  const gitPhase = git.value?.phase;
+  if (gitPhase === "notDownloaded" || gitPhase === "downloadError") {
+    gitStartedHere.value = true;
+    void (gitPhase === "downloadError" ? assistant.retry("git") : assistant.download("git"));
+  }
 }
 
 function cancelSite() {
   if (busy(assistant.node?.phase)) void assistant.cancel("node");
-  if (gitStartedHere.value && busy(gitShown.value?.phase)) {
-    gitStarted.value = null;
+  if (gitStartedHere.value && busy(git.value?.phase)) {
     gitStartedHere.value = false;
     void assistant.cancel("git");
   }
