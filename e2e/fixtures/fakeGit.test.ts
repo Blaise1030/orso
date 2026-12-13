@@ -71,7 +71,7 @@ describe("fakeGit", () => {
     }
   });
 
-  it("with `node`, pins a fake Node whose --version matches the lock, and serves it", async () => {
+  it("with `node`, pins a fake Node whose --version matches the lock and that runs the real Node, and serves it", async () => {
     const git = await startFakeGit(tmp("fake-git-"), { node: {} });
     try {
       const lock = JSON.parse(fs.readFileSync(git.lock, "utf8"));
@@ -93,6 +93,19 @@ describe("fakeGit", () => {
         encoding: "utf8",
       });
       expect(version.trim()).toBe(`v${node.version}`);
+      // Once installed, orso puts this `bin` first on the dev server's and npm's PATH, so
+      // anything else runs on this machine's real Node, as `npm install` and `astro dev` need.
+      const ran = execFileSync(path.join(unpacked, artifact.root, artifact.executable), ["-e", "console.log(6 * 7)"], {
+        encoding: "utf8",
+      });
+      expect(ran.trim()).toBe("42");
+      // orso's `npm` wrapper runs `lib/node_modules/npm/bin/npm-cli.js` with this `node`.
+      const npm = execFileSync(
+        path.join(unpacked, artifact.root, artifact.executable),
+        [path.join(unpacked, artifact.root, "lib/node_modules/npm/bin/npm-cli.js"), "--version"],
+        { encoding: "utf8" },
+      );
+      expect(npm.trim()).toMatch(/^\d+\.\d+\.\d+$/);
     } finally {
       await git.close();
     }

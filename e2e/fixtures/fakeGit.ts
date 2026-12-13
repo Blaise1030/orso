@@ -96,7 +96,9 @@ function padding(bytes: number): Buffer {
 
 /**
  * A Node-shaped archive for `target`: one `node-v<version>-<target>/` folder, as nodejs.org
- * ships it, whose `bin/node` answers `--version` with the lock's version.
+ * ships it, whose `bin/node` answers `--version` with the lock's version and runs anything else
+ * on this machine's real Node (and npm): once it installs, orso puts its `bin` first on the dev server's
+ * and `npm install`'s PATH.
  */
 function buildNodeArchive(dir: string, version: string, target: Target, pad: Buffer): Buffer {
   const tree = path.join(dir, `fake-node-tree-${target}`);
@@ -105,9 +107,26 @@ function buildNodeArchive(dir: string, version: string, target: Target, pad: Buf
   fs.mkdirSync(path.join(tree, top, "bin"), { recursive: true });
   fs.writeFileSync(
     path.join(tree, top, "bin/node"),
-    ["#!/bin/sh", `echo "v${version}"`, ""].join("\n"),
+    [
+      "#!/bin/sh",
+      `if [ "$1" = "--version" ]; then echo "v${version}"; exit 0; fi`,
+      `exec '${process.execPath}' "$@"`,
+      "",
+    ].join("\n"),
     { mode: 0o755 },
   );
+  // orso stages `bin/npm` and `bin/npx` to run these with `bin/node`; they hand over to this
+  // machine's npm.
+  const realNpmBin = path.dirname(
+    fs.realpathSync(execFileSync("/usr/bin/which", ["npm"], { encoding: "utf8" }).trim()),
+  );
+  fs.mkdirSync(path.join(tree, top, "lib/node_modules/npm/bin"), { recursive: true });
+  for (const cli of ["npm-cli.js", "npx-cli.js"]) {
+    fs.writeFileSync(
+      path.join(tree, top, "lib/node_modules/npm/bin", cli),
+      `require(${JSON.stringify(path.join(realNpmBin, cli))});\n`,
+    );
+  }
   fs.writeFileSync(path.join(tree, top, "padding.bin"), pad);
   const archive = path.join(dir, nodeArchive(target));
   // No macOS `._*` resource entries: the daemon wants the one top folder.
