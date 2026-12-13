@@ -114,6 +114,11 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+      # cargo-nextest runs each test in its own process, many at once: about 2x faster than
+      # `cargo test` here. The crate has no doctests (nextest skips those), so nothing is lost.
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: nextest
       - name: Format
         if: matrix.os == 'ubuntu-latest'
         run: cargo fmt --check
@@ -140,9 +145,12 @@ jobs:
         run: npm --prefix templates/astro-starter ci
       - name: Test (all)
         if: needs.changes.outputs.rust_all == 'true'
-        run: cargo test --locked
+        run: cargo nextest run --locked
       # Unit tests filtered to the affected modules, then their integration test targets plus
-      # the shared ones (architecture, health, static, ...).
+      # the shared ones (architecture, health, static, ...). nextest takes the name filters
+      # directly (substring match, as `cargo test -- <filter>` does). A module with no unit tests
+      # (design, files) matches none, which nextest fails by default and `cargo test` passed:
+      # `--no-tests=warn` keeps that a pass.
       - name: Test (affected modules)
         if: needs.changes.outputs.rust_all != 'true'
         env:
@@ -151,11 +159,11 @@ jobs:
         run: |
           if [ -n "$LIB_FILTERS" ]; then
             # shellcheck disable=SC2086 # word splitting is intended: one filter per module
-            cargo test --locked --lib -- $LIB_FILTERS
+            cargo nextest run --locked --no-tests=warn --lib $LIB_FILTERS
           fi
           args=()
           for t in $TEST_TARGETS; do args+=(--test "$t"); done
-          cargo test --locked "${args[@]}"
+          cargo nextest run --locked "${args[@]}"
 
   # The desktop app (src-tauri): bundles orso.app with the release daemon as its sidecar, then
   # lints the shell. Unsigned and not published: CI only proves it still builds.

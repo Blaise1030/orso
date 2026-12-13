@@ -27,7 +27,8 @@ if (pick.rust_all) steps.push(cargoTest);
 else {
   if (pick.rust_lib_filters) {
     // nextest takes name filters directly; cargo test passes them to libtest after `--`.
-    steps.push([...cargoTest, "--lib", ...(nextest ? [] : ["--"]), ...words(pick.rust_lib_filters)]);
+    // A module with no unit tests matches none: nextest fails that by default, cargo test passes.
+    steps.push([...cargoTest, "--lib", ...(nextest ? ["--no-tests=warn"] : ["--"]), ...words(pick.rust_lib_filters)]);
   }
   if (pick.rust_test_targets) {
     steps.push([...cargoTest, ...words(pick.rust_test_targets).flatMap((t) => ["--test", t])]);
