@@ -2,6 +2,8 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "specs",
+  // One e2e run per machine at a time (fixtures/e2eLock.ts; ORSO_E2E_LOCK=off skips it).
+  globalSetup: "./globalSetup.ts",
   timeout: 180_000,
   expect: { timeout: 60_000 },
   workers: 1,
