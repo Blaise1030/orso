@@ -35,7 +35,8 @@
       "openSource": "Open source",
       "licence": "MIT licence",
       "download": "Download",
-      "releases": "Releases",
+      "changelog": "Changelog",
+    "releases": "Releases",
       "blogTopics": "Blog topics",
       "llms": "llms.txt",
       "reportIssue": "Report an issue",
@@ -55,7 +56,11 @@
     "macSteps": "Open the DMG and drag Orso to Applications. Orso isn't notarized by Apple yet, so macOS blocks it the first time: open System Settings → Privacy & Security and click Open Anyway, or run this once:",
     "macCost": "Notarizing costs $99 a year. If Orso is useful to you, a coffee helps cover it.",
     "coffee": "Buy me a coffee",
-    "later": "Maybe later"
+    "later": "Maybe later",
+    "sendLink": "Send the link to your computer",
+    "sendLinkShort": "Send link",
+    "sendLinkText": "Orso is a Mac app. Open this link on your computer to download it.",
+    "linkCopied": "Link copied"
   },
   "search": {
     "hint": "Type to find a page, then press Enter to open it.",
@@ -417,6 +422,20 @@
       "title": "Help: {title}",
       "description": "Help articles about {title}.",
       "empty": "No articles in this category yet."
+    }
+  },
+  "changelog": {
+    "title": "Changelog",
+    "description": "What changed in each Orso release, newest first: new features, fixes and speed-ups.",
+    "intro": "What changed in each release, newest first.",
+    "downloads": "Downloads for every release are on GitHub",
+    "compare": "Compare changes",
+    "empty": "No releases yet.",
+    "groups": {
+      "features": "Features",
+      "fixes": "Fixes",
+      "performance": "Performance",
+      "reverts": "Reverts"
     }
   },
   "common": {

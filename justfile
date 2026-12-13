@@ -47,7 +47,9 @@ test-affected *args:
 sync-orso-integration:
     ./scripts/sync-orso-integration.sh
 
-# Playwright smoke e2e (rebuilds the daemon so `web/dist` is embedded).
+# The whole Playwright suite against the release daemon, the binary that ships (the release
+# checklist runs it). Rebuilds it so `web/dist` is embedded. The PR gate,
+# `just test-affected --e2e`, runs the debug daemon instead.
 e2e:
     pnpm -C web install --frozen-lockfile
     pnpm -C web build
@@ -55,7 +57,7 @@ e2e:
     pnpm -C e2e install
     pnpm -C e2e exec playwright install chromium
     pnpm -C e2e test
-    pnpm -C e2e e2e
+    ORSO_BIN=target/release/orso pnpm -C e2e e2e
 
 # Re-capture the landing page's screenshots, slideshows and clips from a staged local demo
 # (needs ffmpeg). SCHEMES=dark or ONLY=task-new,hero-workspace narrow it.
@@ -64,7 +66,7 @@ landing-shots:
     pnpm -C web build
     cargo build --release
     pnpm -C e2e install
-    pnpm -C e2e exec playwright test -c landing/playwright.config.ts
+    ORSO_BIN=target/release/orso pnpm -C e2e exec playwright test -c landing/playwright.config.ts
 
 
 # Desktop app (Tauri): a window that runs the daemon and loads its UI; quitting stops the daemon.

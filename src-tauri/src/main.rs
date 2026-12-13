@@ -69,6 +69,47 @@ fn serde_json_string(s: &str) -> String {
 /// room for the traffic lights and makes its top bars window drag regions (see web/src/lib/desktop.ts).
 const DESKTOP_MARKER: &str = r#"document.documentElement.dataset.desktop = "macos";"#;
 
+/// Tells the page which Mac this is, so the update prompt links the right download
+/// (web/src/app/desktopUpdateCheck.ts). The page can't tell on its own: WKWebView's user agent says
+/// "Intel Mac OS X" on every Mac.
+fn desktop_arch_marker(arch: &str) -> String {
+    format!(r#"document.documentElement.dataset.desktopArch = "{arch}";"#)
+}
+
+/// The Mac's hardware architecture, not this build's: an Intel build running under Rosetta on
+/// Apple Silicon must still point the user at the Apple Silicon download.
+fn machine_arch() -> &'static str {
+    if hardware_is_arm64() {
+        "aarch64"
+    } else {
+        "x86_64"
+    }
+}
+
+/// `hw.optional.arm64` is 1 on Apple Silicon, also for a process translated by Rosetta, and
+/// missing on Intel Macs.
+#[cfg(target_os = "macos")]
+fn hardware_is_arm64() -> bool {
+    let mut value: libc::c_int = 0;
+    let mut size = std::mem::size_of::<libc::c_int>();
+    // SAFETY: the name is NUL-terminated and `value`/`size` describe a writable c_int.
+    let rc = unsafe {
+        libc::sysctlbyname(
+            c"hw.optional.arm64".as_ptr(),
+            (&mut value as *mut libc::c_int).cast(),
+            &mut size,
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    rc == 0 && value == 1
+}
+
+#[cfg(not(target_os = "macos"))]
+fn hardware_is_arm64() -> bool {
+    cfg!(target_arch = "aarch64")
+}
+
 /// Main window only: a click on a link to another site opens it in the browser (via window.open,
 /// which `on_new_window` hands to the OS) instead of replacing the app. This is what keeps the
 /// app in place, because the navigation handler can't do it: WKWebView asks it about every frame
@@ -92,6 +133,7 @@ fn build_window(app: &tauri::App) -> tauri::Result<WebviewWindow> {
         .inner_size(1440.0, 900.0)
         .min_inner_size(900.0, 600.0)
         .initialization_script(DESKTOP_MARKER)
+        .initialization_script(desktop_arch_marker(machine_arch()))
         .initialization_script(EXTERNAL_LINKS)
         // Tauri's native file-drop handler swallows every drag, which breaks the web UI's own
         // HTML5 drag and drop (rail reordering, dropping images into content). The UI handles
@@ -383,6 +425,33 @@ mod tests {
         for item in &APP_MENU_ITEMS {
             assert_eq!(item.accelerator, None, "{} has an accelerator", item.id);
         }
+    }
+
+    #[test]
+    fn arch_marker_names_the_download_the_page_links() {
+        // web/src/app/desktopUpdateCheck.ts reads `dataset.desktopArch` and builds
+        // orso-<arch>-apple-darwin.dmg from it.
+        assert_eq!(
+            desktop_arch_marker("aarch64"),
+            r#"document.documentElement.dataset.desktopArch = "aarch64";"#
+        );
+        assert!(["aarch64", "x86_64"].contains(&machine_arch()));
+    }
+
+    /// On Apple Silicon this also runs the Intel build under Rosetta
+    /// (`cargo test --target x86_64-apple-darwin`): the hardware answer must not change.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn reports_the_hardware_arch_even_under_rosetta() {
+        let out = std::process::Command::new("/usr/sbin/sysctl")
+            .args(["-n", "hw.optional.arm64"])
+            .output()
+            .unwrap();
+        let apple_silicon = String::from_utf8_lossy(&out.stdout).trim() == "1";
+        assert_eq!(
+            machine_arch(),
+            if apple_silicon { "aarch64" } else { "x86_64" }
+        );
     }
 
     #[test]

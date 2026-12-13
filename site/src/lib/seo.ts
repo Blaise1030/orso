@@ -49,3 +49,21 @@ export const website = () => ({
   url: absoluteUrl("/"),
   publisher: { "@id": absoluteUrl("/#organization") },
 });
+
+/** schema.org SoftwareApplication for the free macOS app offered on the home page. */
+export const softwareApplication = () => ({
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: site.name,
+  description: site.description,
+  url: absoluteUrl("/"),
+  applicationCategory: "DeveloperApplication",
+  operatingSystem: "macOS 11 or later",
+  offers: {
+    "@type": "Offer",
+    price: "0",
+    priceCurrency: "USD",
+  },
+  downloadUrl: `${site.release.repo}/releases/latest`,
+  publisher: { "@id": absoluteUrl("/#organization") },
+});

@@ -5,7 +5,9 @@ import {
   detectMacArch,
   dismissUpdate,
   dmgUrl,
+  downloadUrlForArch,
   isNewer,
+  releasesPageUrl,
   stripV,
 } from "./desktopUpdateCheck";
 
@@ -38,11 +40,26 @@ describe("isNewer", () => {
 });
 
 describe("detectMacArch / dmgUrl", () => {
-  it("maps Intel UA to x64 DMG and others on Mac to aarch64", () => {
-    expect(detectMacArch("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)")).toBe(
-      "x86_64-apple-darwin",
-    );
-    expect(detectMacArch("Mozilla/5.0 (Macintosh; ARM Mac OS X 14_0)")).toBe("aarch64-apple-darwin");
+  function root(arch?: string): HTMLElement {
+    const el = document.createElement("html");
+    if (arch) el.dataset.desktopArch = arch;
+    return el;
+  }
+
+  it("uses the hardware arch the desktop shell marks, not the user agent", () => {
+    // WKWebView's UA says Intel on Apple Silicon too; the shell's marker is what counts.
+    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)" });
+    expect(detectMacArch(root("aarch64"))).toBe("aarch64-apple-darwin");
+    expect(detectMacArch(root("x86_64"))).toBe("x86_64-apple-darwin");
+  });
+
+  it("returns null without a marker so the prompt links the releases page", () => {
+    expect(detectMacArch(root())).toBeNull();
+    expect(detectMacArch(root("riscv"))).toBeNull();
+    expect(downloadUrlForArch(null)).toBe(releasesPageUrl());
+  });
+
+  it("builds the DMG asset URL", () => {
     expect(dmgUrl("aarch64-apple-darwin")).toContain("orso-aarch64-apple-darwin.dmg");
   });
 });

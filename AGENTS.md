@@ -16,7 +16,7 @@ Moved to [docs/conventions/architecture.md](docs/conventions/architecture.md).
 | All tests (before a PR when shared code changed) | `just test` |
 | Rust tests | `cargo test` |
 | Web tests | `pnpm -C web test` |
-| E2E (Playwright) | `just e2e` |
+| E2E, whole suite on the release daemon (Playwright) | `just e2e` |
 
 What must pass before a PR: [docs/conventions/verification.md](docs/conventions/verification.md).
 

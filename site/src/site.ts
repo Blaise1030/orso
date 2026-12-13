@@ -13,8 +13,8 @@ export const site = {
   tagline: en.site.tagline,
   /** Default meta description, social card text and llms.txt summary (under 160 characters). Edit it in messages/en.json (`site.description`). */
   description: en.site.description,
-  /** Placeholder live address. The build uses PUBLIC_SITE_URL when it is set; replace this with your domain. */
-  url: "https://example.com",
+  /** Live origin for canonicals, sitemap, OG tags and JSON-LD. PUBLIC_SITE_URL overrides this at build. */
+  url: "https://projectorso.cc",
   /** Default social card, served from `public/`. */
   ogImage: "/og-default.png",
   nav: [
@@ -53,6 +53,7 @@ export const site = {
     extra: {
       Product: [
         { key: "download", href: "#cta" },
+        { key: "changelog", href: "/changelog/" },
         { key: "releases", href: "https://github.com/Blaise1030/orso/releases" },
       ],
       Resources: [

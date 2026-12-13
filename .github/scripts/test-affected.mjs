@@ -27,7 +27,8 @@ if (pick.rust_all) steps.push(cargoTest);
 else {
   if (pick.rust_lib_filters) {
     // nextest takes name filters directly; cargo test passes them to libtest after `--`.
-    steps.push([...cargoTest, "--lib", ...(nextest ? [] : ["--"]), ...words(pick.rust_lib_filters)]);
+    // A module with no unit tests matches none: nextest fails that by default, cargo test passes.
+    steps.push([...cargoTest, "--lib", ...(nextest ? ["--no-tests=warn"] : ["--"]), ...words(pick.rust_lib_filters)]);
   }
   if (pick.rust_test_targets) {
     steps.push([...cargoTest, ...words(pick.rust_test_targets).flatMap((t) => ["--test", t])]);
@@ -39,8 +40,12 @@ else if (pick.web_related) {
     "src/architecture.test.ts", ...words(pick.web_related)]);
 }
 const e2e = pick.e2e_all ? ["pnpm", "-C", "e2e", "e2e"] : ["pnpm", "-C", "e2e", "e2e", ...words(pick.e2e_specs)];
-// e2e needs a release build with the current web/dist embedded (`just e2e` does the full run).
-if (withE2e) steps.push(["pnpm", "-C", "web", "build"], ["cargo", "build", "--release"], e2e);
+// e2e runs the debug daemon (e2e/fixtures/daemon.ts) with the current web/dist embedded. A debug
+// build is incremental, so it takes seconds after a Rust edit where a release build takes minutes.
+// `just e2e` (the full run at release) tests the release build instead.
+if (withE2e) steps.push(["pnpm", "-C", "web", "build"], ["cargo", "build"], e2e);
+// ORSO_BIN (e2e/README.md) makes the specs run another build; say so, so it is never a surprise.
+if (withE2e && process.env.ORSO_BIN) console.log(`e2e runs ORSO_BIN=${process.env.ORSO_BIN}, not target/debug/orso`);
 
 for (const step of steps) {
   console.log(`\n$ ${step.join(" ")}`);

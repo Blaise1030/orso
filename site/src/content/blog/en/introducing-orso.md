@@ -5,6 +5,29 @@ pubDate: "2026-11-22"
 categories: ["announcements"]
 tags: ["announcement","astro","open source"]
 ---
+## Why I started
+
+I've always been drawn to tools that help other people build.
+
+My website-building journey started as a teenager, with the simplicity of [Universe](https://universeapp.com) (UniVer.se), the visual no-code builder that is shutting down. 
+
+That was the first tool that made "anyone can build a site" feel real to me.  
+I wanted that same feeling for myself, so I built my own website builder as a React SPA, using react-grid-editor for the layout. I didn't know web development or SSR then.
+
+![Universe homepage with a banner that says Universe is shutting down, the UniVer.se wordmark, and the top of a phone showing its drag-and-drop editor](../../../assets/blog/introducing-orso/universe-homepage.png)
+
+ Once I was deeper in the industry and into static hosting, I used [GrapesJS](https://grapesjs.com) to edit static sites on S3, with Alpine.js and Tailwind. That idea never took off. The market was crowded, and reliability kept getting in the way.
+
+### Now to the AI age
+
+[Lovable](https://lovable.dev) showed me that AI can do the hard part my old static builder never could. [PagesCMS](https://pagescms.org) showed me something else: your repository is already a CMS.
+
+So why pay again for inference you already subscribe to? And on a team, how do you still change things fast?
+
+Developers have been answering that for years, with Git.
+
+Lovable + the local AI subscriptions you already have + PagesCMS + GitHub is Orso: no backend of its own.
+
 ## The "can you change the pricing?" problem
 
 On most teams, a small copy change follows a long route. Someone posts in a chat, a developer finds the file, edits it, and deploys. The content team waits, and the developer loses an afternoon to work that isn't theirs.
@@ -12,8 +35,6 @@ On most teams, a small copy change follows a long route. Someone posts in a chat
 A hosted CMS fixes the wait, but it takes the content out of the repo. You get a subscription, a second place to look, and a site that is harder for everyone else to change.
 
 We wanted a third option: the content team edits the site directly, and the repo stays exactly as it is.
-
-
 
 ## What Orso is
 
