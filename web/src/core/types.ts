@@ -532,7 +532,7 @@ export interface ChangesUpdatedEvent {
 /** An assistant (or the site builder) moved through its download lifecycle. */
 export interface SetupRuntimeEvent {
   type: "setup.runtime";
-  /** `node`, or a provider id such as `opencode`. */
+  /** `node`, `git`, or a provider id such as `opencode`. */
   runtime: string;
   phase: RuntimePhase;
   version?: string | null;
@@ -679,6 +679,8 @@ export interface SetupStatus {
 /** `GET /api/setup/runtimes`: the assistant and site-builder download snapshot. */
 export interface SetupSnapshot {
   node?: RuntimeStatus;
+  /** orso's own git (macOS); `null` when the daemon runs the system git (Linux). */
+  git?: RuntimeStatus | null;
   providers: SetupProvider[];
 }
 
