@@ -460,6 +460,8 @@ where
     match run(state.clone(), id).await {
         Ok(snapshot) => {
             state.setup_probes.clear(id.as_str());
+            // Before answering, so npm and the dev server have the new install by the next click.
+            state.refresh_site_paths();
             Ok((
                 StatusCode::OK,
                 Json(RuntimeStatus::from_snapshot(&snapshot)),
