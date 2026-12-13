@@ -6,7 +6,7 @@ import readline from "node:readline";
 import { fileURLToPath } from "node:url";
 
 import { createBareRemote, DEFAULT_REPO, fileGitUrl } from "./bareRemote";
-import { startFakeGit, type FakeGit } from "./fakeGit";
+import { SETUP_TARGET, startFakeGit, type FakeGit } from "./fakeGit";
 import { startGithubStub, type GitCommit } from "./githubStub";
 
 export const E2E_TOKEN = "a".repeat(64);
@@ -21,7 +21,7 @@ export type orsoEnv = {
   bareRemote: string;
   tmp: string;
   /** The daemon's managed git (a fake that logs each call, then runs the system git). */
-  git: Pick<FakeGit, "log" | "calls">;
+  git: Pick<FakeGit, "log" | "calls" | "sizes">;
   /** GitHub API stub — inspect pulls POSTs / force error statuses. */
   github: {
     pullsPosts: () => import("./githubStub").PullsPost[];
@@ -239,6 +239,13 @@ export type StartOptions = {
   bin?: string;
   /** Extra environment for the daemon. */
   env?: Record<string, string>;
+  /**
+   * First-run setup: managed git and a fake Node (the site builder) both missing, each served
+   * over the given milliseconds, on a managed (macOS) target whatever the host. Startup doesn't
+   * wait for git and clones no project (`projectId` and `projectDir` are empty), and the GitHub
+   * CLI starts signed out.
+   */
+  setup?: { gitServeMs: number; nodeServeMs: number };
 };
 
 /** Boot release `orso serve`, stub GitHub, bare remote, fake CLI, and a cloned project. */
@@ -262,7 +269,10 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
     },
   });
   const gitUrl = fileGitUrl(gitRoot);
-  const fakeGit = await startFakeGit(tmp);
+  const fakeGit = await startFakeGit(
+    tmp,
+    opts.setup && { gitServeMs: opts.setup.gitServeMs, node: { serveMs: opts.setup.nodeServeMs } },
+  );
 
   const root = repoRoot();
   const agents = path.join(tmp, "agents.json");
@@ -321,6 +331,11 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
         ORSO_RUNTIME_DIR: path.join(tmp, "prefs", "runtimes"),
         // Managed git comes from the local fake archive, never GitHub.
         ORSO_RUNTIME_LOCK: fakeGit.lock,
+        ...(opts.setup && {
+          ORSO_RUNTIME_TARGET: SETUP_TARGET,
+          // A new user: signed out of the GitHub CLI, whatever this machine's account is.
+          GH_CONFIG_DIR: path.join(tmp, "gh"),
+        }),
         ...opts.env,
       },
       stdio: ["ignore", "pipe", "pipe"],
@@ -351,9 +366,13 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
   });
 
   const origin = ready;
-  await waitForGit(origin, E2E_TOKEN);
-  const projectId = await signInAndClone(origin, E2E_TOKEN);
-  const projectDir = path.join(projectsDir, projectId);
+  let projectId = "";
+  let projectDir = "";
+  if (!opts.setup) {
+    await waitForGit(origin, E2E_TOKEN);
+    projectId = await signInAndClone(origin, E2E_TOKEN);
+    projectDir = path.join(projectsDir, projectId);
+  }
 
   return {
     origin,
@@ -362,7 +381,7 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
     projectDir,
     bareRemote,
     tmp,
-    git: { log: fakeGit.log, calls: fakeGit.calls },
+    git: { log: fakeGit.log, calls: fakeGit.calls, sizes: fakeGit.sizes },
     github: {
       pullsPosts: () => stub.pullsPosts(),
       setPullsStatus: (status) => stub.setPullsStatus(status),
