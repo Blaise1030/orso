@@ -9,8 +9,9 @@ use std::time::Duration;
 
 use managed_git::{git, seed_site, system_git, Daemon, GIT_VERSION};
 
-/// A managed git that takes 2 s to set an author email (`… config --local user.email <email>`,
-/// after orso's `-c` options: the identity scan's write) and logs `started` and `finished` around it. Other calls run at once.
+/// A managed git that takes 5 s, longer than a normal stop, to set an author email (the identity
+/// scan's write: `… config --local user.email <email>`, after orso's `-c` options), and logs
+/// `started` and `finished` around it. Other calls run at once.
 fn slow_identity_git(log: &Path) -> String {
     format!(
         "#!/bin/sh\n\
@@ -19,7 +20,7 @@ fn slow_identity_git(log: &Path) -> String {
          case \"$*\" in\n\
          *\" config --local user.email \"?*)\n\
            printf 'started\\n' >> '{log}'\n\
-           sleep 2\n\
+           sleep 5\n\
            '{git}' \"$@\"; status=$?\n\
            printf 'finished\\n' >> '{log}'\n\
            exit $status;;\n\
@@ -47,9 +48,15 @@ async fn on_sigterm_the_daemon_waits_for_the_identity_scan_git_it_started() {
         }
     })
     .await
-    .expect("the identity scan never set an author email");
+    .unwrap_or_else(|_| {
+        panic!(
+            "the identity scan never set an author email (did orso's git arguments change? \
+             see the `case` in slow_identity_git): {}",
+            lines()
+        )
+    });
 
-    daemon.terminate().await;
+    let status = daemon.terminate().await;
 
     // Read at once: a git still running after the daemon exited would log `finished` later.
     assert_eq!(
@@ -57,4 +64,5 @@ async fn on_sigterm_the_daemon_waits_for_the_identity_scan_git_it_started() {
         "started\nfinished\n",
         "the daemon exited while the git it started was still running"
     );
+    assert!(status.success(), "orso exited with {status} on SIGTERM");
 }

@@ -1057,6 +1057,28 @@ mod tests {
     use super::{commit_paths, run_env, set_identity, Identity};
     use std::path::PathBuf;
 
+    // Both tests below rely on `#[tokio::test]` running spawned tasks on the test's own thread:
+    // `test_override_on_this_thread` is seen by the task `when_ready` spawns only there.
+    #[tokio::test]
+    async fn stopped_work_that_waited_for_git_never_runs_again() {
+        let git = super::test_override_on_this_thread(GitBin::NotReady);
+        let events = crate::events::EventBus::new();
+        let (started_tx, mut started) = tokio::sync::mpsc::unbounded_channel();
+        let task = super::when_ready(&events, move || {
+            let _ = started_tx.send(());
+            async {}
+        });
+
+        tokio::time::timeout(std::time::Duration::from_secs(5), task.stop())
+            .await
+            .expect("stop never returned: the idle task kept waiting for git.ready");
+        git.set(GitBin::System);
+        events.emit(crate::events::GIT_READY, serde_json::json!({}));
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+
+        assert!(started.try_recv().is_err(), "the work ran after the stop");
+    }
+
     #[tokio::test]
     async fn stopping_work_that_waited_for_git_waits_for_the_run_in_progress_then_ends() {
         use std::sync::atomic::{AtomicUsize, Ordering};
