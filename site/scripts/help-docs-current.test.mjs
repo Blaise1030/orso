@@ -80,7 +80,7 @@ test("help articles don't tell Mac users to install git themselves", () => {
 test("Connect GitHub's setup steps say git comes with the site builder download", () => {
   const article = help.find(({ file }) => file === "sign-in-with-github.md");
   assert.ok(article, "sign-in-with-github.md is missing");
-  const steps = article.text.match(/^## Connect GitHub\n([\s\S]*?)(?=^## )/m)?.[1];
+  const steps = article.text.match(/^## Connect GitHub\n([\s\S]*?)(?=^## |(?![\s\S]))/m)?.[1];
   assert.ok(steps, "sign-in-with-github.md has no Connect GitHub section");
   assert.match(steps, /Git comes with the site builder download/i, "the Connect GitHub steps don't say git comes with the site builder");
   for (const [, step] of steps.matchAll(/^\s*(?:-|\d+\.)\s+\*\*([^*]+)\*\*/gm)) {

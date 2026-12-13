@@ -15,7 +15,7 @@ orso uses GitHub to open your site, push your changes and open pull requests. It
    - **Sign in to GitHub**: `gh auth login --web`. It shows a one-time code. Press Enter to open GitHub in your browser, then paste the code there.
 3. orso checks every few seconds and ticks off each step when it's done. Choose **Check again** if you don't want to wait.
 
-There's no Git step: Git comes with the site builder download, which orso does for you when you set it up.
+There's no Git step: Git comes with the site builder download, which orso starts by itself the first time you open it.
 
 When you're connected, your avatar appears in the top-right and **Open a project** lists your repos.
 
