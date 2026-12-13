@@ -14,7 +14,7 @@ just e2e
 ### One run at a time per machine
 
 A run first takes a machine-wide lock (`/tmp/orso-e2e.lock`, see `fixtures/e2eLock.ts`), so
-agents in parallel worktrees don't run the suite together and overload the machine into timing
+agents in parallel worktrees don't run orso's suite together and overload the machine into timing
 failures. A second run prints
 `e2e lock: waiting for another e2e run on this machine (pid …)` and starts when the first
 finishes. A lock left by a killed run, or held for over 3 hours, is taken over.

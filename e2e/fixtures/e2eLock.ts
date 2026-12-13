@@ -83,8 +83,11 @@ export async function acquireE2eLock(options: LockOptions): Promise<() => void> 
     try {
       mkdirSync(lock);
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
-      throw error;
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      // Never take over (and delete) something that isn't a lock, e.g. ORSO_E2E_LOCK naming a file.
+      // (It may be gone again already: the holder just released it. The next poll takes it.)
+      if (statSync(lock, { throwIfNoEntry: false })?.isDirectory() === false) throw new Error(`e2e lock: ${lock} exists and is not a lock folder`);
+      return false;
     }
     writeFileSync(path.join(lock, "owner.json"), JSON.stringify(me));
     return true;

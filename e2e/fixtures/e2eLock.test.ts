@@ -99,7 +99,7 @@ describe("e2eLock", () => {
     expect(lockPathFromEnv({ ORSO_E2E_LOCK: "0" })).toBeNull();
   });
 
-  it("never lets two runs that find the same dead lock both take it", async () => {
+  it("re-checks a dead lock before taking it over, so a run that took it first keeps it", async () => {
     const lock = freshPath();
     holdAs(lock, 999_999);
     let releaseA: (() => void) | undefined;
@@ -130,6 +130,43 @@ describe("e2eLock", () => {
     const releaseB = await pendingB;
     expect(ownerPid(lock)).toBe(2);
     releaseB();
+  });
+
+  it("doesn't take over while another run holds the takeover guard, and clears a guard left by a dead run", async () => {
+    const lock = freshPath();
+    holdAs(lock, 999_999);
+    const guard = `${lock}.takeover`;
+    mkdirSync(guard); // another waiting run is mid-takeover
+    let acquired = false;
+    const pending = acquireE2eLock({
+      path: lock,
+      pid: 3,
+      pollMs: 5,
+      log: () => {},
+      isAlive: (pid) => pid !== 999_999,
+    }).then((release) => {
+      acquired = true;
+      return release;
+    });
+    await wait(40);
+    expect(acquired, "must wait for the run holding the guard").toBe(false);
+    expect(ownerPid(lock), "the lock is left to the guard's holder").toBe(999_999);
+
+    const old = new Date(Date.now() - 60_000);
+    utimesSync(guard, old, old); // the guard's holder died mid-takeover
+    const release = await pending;
+    expect(ownerPid(lock)).toBe(3);
+    expect(existsSync(guard)).toBe(false);
+    release();
+  });
+
+  it("refuses a lock path that is a file rather than deleting it", async () => {
+    const lock = freshPath();
+    writeFileSync(lock, "not a lock");
+    await expect(acquireE2eLock({ path: lock, pid: 4, staleNoOwnerMs: 0, log: () => {} })).rejects.toThrow(
+      /not a lock folder/,
+    );
+    expect(readFileSync(lock, "utf8")).toBe("not a lock");
   });
 
   it("takes over a lock held for hours even if its pid is alive (a reused pid)", async () => {
