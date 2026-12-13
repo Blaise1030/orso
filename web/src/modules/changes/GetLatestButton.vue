@@ -2,17 +2,24 @@
 import { computed } from "vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
+import { GIT_WAITING } from "@/core/api";
+import { useAssistantStore } from "@/modules/assistant";
 import { getLatest } from "./getLatest";
 import { useChangesStore } from "./store";
 
 defineProps<{ projectId: string; buttonClass?: string }>();
 const store = useChangesStore();
+const assistant = useAssistantStore();
 
 /** Null while the daemon hasn't said — keep it enabled rather than wrongly disabling. */
 const nothingToSync = computed(() => store.syncNeeded === false);
-const title = computed(() => (nothingToSync.value ? "Already up to date" : "Sync with live site"));
+const title = computed(() => {
+  if (!assistant.gitReady) return GIT_WAITING;
+  return nothingToSync.value ? "Already up to date" : "Sync with live site";
+});
 const disabled = computed(
-  () => store.updating || store.switching || store.creating || nothingToSync.value,
+  () =>
+    !assistant.gitReady || store.updating || store.switching || store.creating || nothingToSync.value,
 );
 </script>
 

@@ -5,6 +5,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 import ChangesBranchPicker from "./ChangesBranchPicker.vue";
 import { useChangesStore } from "./store";
+import { gitDownloading, gitInstalled } from "@/test/managedGit";
 import { useChatStore } from "@/modules/chat";
 
 const h = vi.hoisted(() => ({
@@ -89,6 +90,31 @@ describe("ChangesBranchPicker", () => {
     const content = document.body.querySelector('[data-testid="changes-menu-content"]')?.textContent ?? "";
     expect(content).toContain("A task");
     expect(content).not.toContain("Loading…");
+  });
+
+  it("disables the New task button with Downloading Git… while git downloads, until git is ready (F3.2)", async () => {
+    const { wrapper } = mountPicker({ active: null, split: true });
+    gitDownloading();
+    await flushPromises();
+    const button = () => wrapper.get('[data-testid="new-change"]');
+    expect(button().text()).toBe("Downloading Git…");
+    expect(button().attributes("disabled")).toBeDefined();
+
+    gitInstalled();
+    await flushPromises();
+    expect(button().text()).toBe("New task");
+    expect(button().attributes("disabled")).toBeUndefined();
+    wrapper.unmount();
+  });
+
+  it("disables New task in the task list with Downloading Git… while git downloads (F3.2)", async () => {
+    const { wrapper } = mountPicker({ active: null });
+    gitDownloading();
+    await openMenu(wrapper);
+    const item = document.body.querySelector<HTMLElement>('[data-testid="new-change"]')!;
+    expect(item.textContent).toContain("Downloading Git…");
+    expect(item.hasAttribute("data-disabled")).toBe(true);
+    wrapper.unmount();
   });
 
   it("on live site shows a New change split with a changes dropdown", async () => {

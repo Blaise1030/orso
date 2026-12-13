@@ -8,6 +8,7 @@ import TaskActions from "./TaskActions.vue";
 import { useChangesStore } from "./store";
 import { newTaskOpen } from "./newTask";
 import { clearBinding, resetOverrides, setBinding } from "@/lib/keybindings";
+import { gitDownloading, gitInstalled } from "@/test/managedGit";
 
 const routerPush = vi.hoisted(() => vi.fn());
 vi.mock("vue-router", async (orig) => ({ ...(await orig<typeof import("vue-router")>()), useRouter: () => ({ push: routerPush }) }));
@@ -173,6 +174,31 @@ describe("TaskActions", () => {
     const pending = new DOMWrapper(document.body).get('[data-testid="preview-deploy-pending"]');
     expect(pending.text()).toContain("Deployed preview not ready");
     expect(pending.text()).toContain("The latest deploy failed");
+  });
+
+  it("disables New task with Downloading Git… while git downloads, and turns it on when git is ready (F3.2)", async () => {
+    const { wrapper } = await mountActions(null);
+    gitDownloading();
+    await flushPromises();
+    const button = () => wrapper.get('[data-testid="header-new-task"]');
+    expect(button().attributes("disabled")).toBeDefined();
+    expect(button().text()).toBe("Downloading Git…");
+
+    gitInstalled();
+    await flushPromises();
+    expect(button().attributes("disabled")).toBeUndefined();
+    expect(button().text()).toBe("New task");
+  });
+
+  it("disables Publish in the status menu with Downloading Git… while git downloads (F3.2)", async () => {
+    const { wrapper } = await mountActions(task, pr("draft"));
+    gitDownloading();
+    await flushPromises();
+    await wrapper.get('[data-testid="task-status"]').trigger("keydown", { key: "Enter" });
+    await flushPromises();
+    const item = new DOMWrapper(document.body).get('[data-testid="publish-change"]');
+    expect(item.text()).toContain("Downloading Git…");
+    expect(item.attributes("data-disabled")).toBeDefined();
   });
 
   it("publishes from the status menu", async () => {

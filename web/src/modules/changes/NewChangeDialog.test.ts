@@ -10,6 +10,7 @@ vi.mock("@/lib/toast", () => ({ toast: { info: vi.fn(), error: vi.fn(), success:
 
 import NewChangeDialog from "./NewChangeDialog.vue";
 import { useAgentOutboxStore } from "@/modules/chat";
+import { gitDownloading, gitInstalled } from "@/test/managedGit";
 
 describe("NewChangeDialog", () => {
   beforeEach(() => {
@@ -47,6 +48,31 @@ describe("NewChangeDialog", () => {
       branch: "content/launch-week",
       title: "Launch week",
     });
+    w.unmount();
+  });
+
+  it("disables Create task with Downloading Git… while git downloads, and creates nothing (F3.2)", async () => {
+    const createChange = vi.fn(async (_p: string, title: string) => ({ branch: "content/x", title }));
+    h.daemon = createFakeDaemon({ createChange, listChanges: async () => [], activeChange: async () => null });
+    gitDownloading();
+    const w = mount(NewChangeDialog, { props: { projectId: "site", open: true }, attachTo: document.body });
+    await flushPromises();
+    const input = document.querySelector<HTMLInputElement>("[aria-label='Task title']")!;
+    input.value = "Launch week";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await flushPromises();
+
+    const submit = () => document.querySelector<HTMLButtonElement>("[data-testid='new-change-submit']")!;
+    expect(submit().textContent).toContain("Downloading Git…");
+    expect(submit().disabled).toBe(true);
+    document.querySelector<HTMLFormElement>("[role='dialog'] form")!.requestSubmit();
+    await flushPromises();
+    expect(createChange).not.toHaveBeenCalled();
+
+    gitInstalled();
+    await flushPromises();
+    expect(submit().textContent).toContain("Create task");
+    expect(submit().disabled).toBe(false);
     w.unmount();
   });
 

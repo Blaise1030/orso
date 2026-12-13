@@ -911,6 +911,24 @@ describe("ChatPanel", () => {
       expect(assistantDialogOpen.value).toBe(true);
     });
 
+    it("blocks sending with Downloading Git… while git downloads, and unblocks when git is ready (F3.2)", async () => {
+      setupWith([{ id: "cursor", chatReady: true, signedIn: true }]);
+      setupRuntimes = {
+        ...setupRuntimes,
+        git: { phase: "downloading", version: null, source: null, progress: 30, message: null },
+      };
+      const w = await mountPanel();
+      await w.find("[data-testid='chat-input']").setValue("Make the title bigger");
+      const send = () => w.find("[data-testid='chat-send']");
+      expect(send().attributes("aria-label")).toBe("Downloading Git…");
+      expect(send().attributes("disabled")).toBeDefined();
+
+      h.daemon.emit({ type: "setup.runtime", runtime: "git", phase: "ready", version: "2.56.1", source: "managed", progress: null });
+      await flushPromises();
+      expect(send().attributes("aria-label")).toBe("Send");
+      expect(send().attributes("disabled")).toBeUndefined();
+    });
+
     it("opens setup from the picker's last item", async () => {
       const w = await mountPanel();
       const picker = agentPicker(w);
