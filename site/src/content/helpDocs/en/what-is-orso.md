@@ -19,10 +19,10 @@ orso is a Mac app for editing your website. You edit pages in a visual editor, a
 - A Mac with macOS 11 or later, on Apple Silicon or Intel. Windows and Linux are not supported.
 - A GitHub account.
 
-- Git and the GitHub CLI, to connect GitHub. orso walks you through installing them. See [Connect GitHub](/help/sign-in-with-github/).
+- The GitHub CLI, to connect GitHub. orso walks you through installing it. See [Connect GitHub](/help/sign-in-with-github/).
 - An assistant, such as Claude Code. You can use your existing Claude Code subscription. See [Choose an assistant](/help/choose-an-assistant/).
 
-orso can download the site builder (Node) for you. Git, the GitHub CLI and the assistant are installed with a Terminal command that orso shows you.
+orso downloads the site builder (Node and Git) for you. The GitHub CLI and the assistant are installed with a Terminal command that orso shows you.
 
 ## Where to go next
 
