@@ -112,4 +112,48 @@ describe("fakeGit", () => {
       await git.close();
     }
   });
+
+  it("holds a download halfway until released, so a spec can watch git download", async () => {
+    const git = await startFakeGit(tmp("fake-git-"));
+    try {
+      const lock = JSON.parse(fs.readFileSync(git.lock, "utf8"));
+      const artifact = lock.runtimes.git.artifacts["darwin-arm64"];
+      git.hold();
+      const res = await fetch(artifact.url);
+      const reader = res.body!.getReader();
+      const first = await reader.read();
+      expect(first.value!.length).toBeLessThan(artifact.downloadBytes);
+      const next = reader.read();
+      const stalled = await Promise.race([
+        next.then(() => "more"),
+        new Promise((r) => setTimeout(() => r("held"), 300)),
+      ]);
+      expect(stalled).toBe("held");
+      git.release();
+      let received = first.value!.length;
+      for (let chunk = await next; !chunk.done; chunk = await reader.read()) {
+        received += chunk.value.length;
+      }
+      expect(received).toBe(artifact.downloadBytes);
+    } finally {
+      await git.close();
+    }
+  });
+
+  it("serves one broken archive after breakNext, then the real one again", async () => {
+    const git = await startFakeGit(tmp("fake-git-"));
+    try {
+      const lock = JSON.parse(fs.readFileSync(git.lock, "utf8"));
+      const artifact = lock.runtimes.git.artifacts["darwin-arm64"];
+      const sha = async () =>
+        createHash("sha256").update(Buffer.from(await (await fetch(artifact.url)).arrayBuffer())).digest("hex");
+      git.breakNext();
+      expect(await sha()).not.toBe(artifact.assetSha256);
+      expect(git.downloads()).toBe(1);
+      expect(await sha()).toBe(artifact.assetSha256);
+      expect(git.downloads()).toBe(2);
+    } finally {
+      await git.close();
+    }
+  });
 });
