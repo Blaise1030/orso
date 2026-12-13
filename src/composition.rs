@@ -26,14 +26,15 @@ pub fn use_cases(state: &AppState) -> UseCases {
 }
 
 /// Start the in-process event subscribers: modules reacting to another module's events
-/// (docs/conventions/architecture.md, "How modules work together"). Called once at daemon start.
-pub fn start_subscribers(state: &AppState) {
+/// (docs/conventions/architecture.md, "How modules work together"). Called once at daemon start;
+/// the daemon stops them with [`Subscribers::shutdown`] before it exits.
+pub fn start_subscribers(state: &AppState) -> Subscribers {
     crate::review::http::clean_assets_on_merge(state);
     follow_git_ready(state);
     follow_node_installs(state);
     // Background work turned away while managed git downloaded runs once it is ready.
     let github = state.github.clone();
-    state
+    let identities = state
         .projects
         .clone()
         .rescan_when_git_ready(&state.events, move || {
@@ -45,7 +46,25 @@ pub fn start_subscribers(state: &AppState) {
                 identity
             }
         });
-    state.conflict_previews.rerun_when_git_ready(&state.events);
+    let previews = state.conflict_previews.rerun_when_git_ready(&state.events);
+    Subscribers {
+        git_ready: vec![identities, previews],
+    }
+}
+
+/// The subscribers [`start_subscribers`] started that run git.
+pub struct Subscribers {
+    git_ready: Vec<git::ReadyTask>,
+}
+
+impl Subscribers {
+    /// Waits for the work that waited on git and is running now, and starts no more: a git it
+    /// started never outlives the daemon.
+    pub async fn shutdown(self) {
+        for task in self.git_ready {
+            task.stop().await;
+        }
+    }
 }
 
 /// When managed git becomes ready or is updated: run git from the new install, give npm and

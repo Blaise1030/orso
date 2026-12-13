@@ -224,7 +224,8 @@ impl ProjectRegistry {
         self: Arc<Self>,
         events: &crate::events::EventBus,
         identity: I,
-    ) where
+    ) -> crate::git::ReadyTask
+    where
         I: Fn() -> Fut + Send + Sync + 'static,
         Fut: std::future::Future<Output = Identity> + Send,
     {
@@ -237,7 +238,7 @@ impl ProjectRegistry {
                     registry.ensure_identities(&identity().await).await;
                 }
             }
-        });
+        })
     }
 
     /// Open the registry, loading any persisted projects whose directory still exists.
