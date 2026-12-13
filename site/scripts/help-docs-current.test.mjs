@@ -58,3 +58,18 @@ test("no two help articles share an order within a category", () => {
     seen.set(key, file);
   }
 });
+
+// orso downloads its own git on macOS with the site builder (#291), so no article may
+// send Mac users to install git themselves (#323).
+test("help articles don't tell Mac users to install git themselves", () => {
+  for (const { file, text } of help) {
+    for (const pattern of [/xcode-select/i, /Command Line Tools/i, /\binstall(ing)? Git\b/i, /Git(,| and) the GitHub CLI[^.]*install/i]) {
+      assert.doesNotMatch(text, pattern, `${file} still says ${pattern}`);
+    }
+  }
+});
+
+test("Connect GitHub says git comes with the site builder download", () => {
+  const { text } = help.find(({ file }) => file === "sign-in-with-github.md");
+  assert.match(text, /Git comes with the site builder/i, "sign-in-with-github.md doesn't say git comes with the site builder");
+});

@@ -21,7 +21,7 @@ Every release is also on [GitHub](https://github.com/Blaise1030/orso/releases/la
 
 Open Orso from Applications, or click its icon in the Dock. You do your editing in the app's window.
 
-A few one-time setup steps use Terminal: installing Git and the GitHub CLI to connect GitHub, and installing your assistant. orso shows each command, ready to copy or run.
+A few one-time setup steps use Terminal: installing the GitHub CLI to connect GitHub, and installing your assistant. orso shows each command, ready to copy or run.
 
 The first time you open a project, a short tour points out where tasks, reviews and publishing live. Choose **Next** to step through it, or **Skip tour**.
 

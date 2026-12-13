@@ -11,10 +11,11 @@ orso uses GitHub to open your site, push your changes and open pull requests. It
 
 1. Choose **Connect GitHub** in the top-right. This opens **Settings → GitHub**.
 2. Follow the steps shown there. Each one shows a command, ready to copy or run in Terminal:
-   - **Install Git**, if your Mac doesn't have it yet: `xcode-select --install`. This step only appears when Git is missing.
    - **Install the GitHub tools**: `brew install gh`. No Homebrew? Download the installer from cli.github.com.
    - **Sign in to GitHub**: `gh auth login --web`. It shows a one-time code. Press Enter to open GitHub in your browser, then paste the code there.
 3. orso checks every few seconds and ticks off each step when it's done. Choose **Check again** if you don't want to wait.
+
+There's no Git step: Git comes with the site builder download, which orso does for you when you set it up.
 
 When you're connected, your avatar appears in the top-right and **Open a project** lists your repos.
 
