@@ -59,6 +59,13 @@ pub(crate) fn git_bin() -> Result<PathBuf, ApiError> {
     current_git_bin().program()
 }
 
+/// `git_not_ready` while managed git downloads. Helpers that read a failed git command as an
+/// answer ("no commits yet", "no such checkpoint") check this first, so the wait isn't
+/// mistaken for one.
+fn ready() -> Result<(), ApiError> {
+    git_bin().map(drop)
+}
+
 /// A git process (tokio). Every git process orso starts begins here.
 pub(crate) fn command() -> Result<Command, ApiError> {
     Ok(Command::new(git_bin()?))
@@ -555,6 +562,7 @@ async fn unpublished(dir: &Path) -> Result<Option<HashSet<String>>, ApiError> {
 /// a project can be restored to its pristine state. A non-empty `scope` (a project-relative
 /// folder, see [`crate::settings::ProjectSettings::root`]) lists only commits touching it.
 pub async fn log(dir: &Path, scope: &str) -> Result<Vec<Checkpoint>, ApiError> {
+    ready()?;
     // No commits yet (or unborn HEAD): empty log rather than an error.
     if run(dir, &["rev-parse", "--verify", "--quiet", "HEAD"])
         .await
@@ -607,6 +615,7 @@ pub async fn head(dir: &Path) -> Option<String> {
 /// the current branch's history. Only hex is accepted, so it can never be read as an option
 /// or a ref expression.
 async fn resolve(dir: &Path, sha: &str) -> Result<String, ApiError> {
+    ready()?;
     if sha.len() < 4 || sha.len() > 40 || !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err(ApiError::badreq("sha must be 4-40 hex characters"));
     }
@@ -683,6 +692,7 @@ pub struct BranchDiff {
 /// new (untracked, not ignored) files, diffed from the merge base. Uses a throwaway index, so
 /// the real index and working tree are left untouched.
 pub async fn branch_diff(dir: &Path) -> Result<BranchDiff, ApiError> {
+    ready()?;
     let branch = run(dir, &["symbolic-ref", "--quiet", "--short", "HEAD"])
         .await
         .ok()
@@ -771,6 +781,7 @@ pub struct FileVersion {
 
 /// Commits on the current branch that touched `path` (following renames), newest first.
 pub async fn file_log(dir: &Path, path: &str) -> Result<Vec<FileVersion>, ApiError> {
+    ready()?;
     if run(dir, &["rev-parse", "--verify", "--quiet", "HEAD"])
         .await
         .is_err()
@@ -945,7 +956,10 @@ mod tests {
             command().unwrap().as_std().get_program(),
             fake.launcher.as_os_str()
         );
-        assert_eq!(std_command().unwrap().get_program(), fake.launcher.as_os_str());
+        assert_eq!(
+            std_command().unwrap().get_program(),
+            fake.launcher.as_os_str()
+        );
         let log = super::log(&repo, "").await.unwrap();
         assert_eq!(log[0].summary, "first");
         let calls = fake.calls_in(&repo);

@@ -83,7 +83,11 @@ fn git_archive(script: &str) -> Vec<u8> {
         let mut tar = Builder::new(&mut gz);
         for (name, data, mode) in [
             ("./bin/git", script.as_bytes().to_vec(), 0o755),
-            ("./etc/gitconfig", b"[include]\n  path=/etc/gitconfig\n".to_vec(), 0o644),
+            (
+                "./etc/gitconfig",
+                b"[include]\n  path=/etc/gitconfig\n".to_vec(),
+                0o644,
+            ),
             (
                 "./share/git-core/templates/description",
                 b"Unnamed repository\n".to_vec(),
@@ -159,13 +163,30 @@ async fn serve_archive(stub: GatedArchive) -> String {
     format!("http://{addr}")
 }
 
+/// Serves `bytes` at any path, at once.
+async fn serve_now(bytes: Vec<u8>) -> String {
+    let (open_tx, open) = watch::channel(true);
+    std::mem::forget(open_tx);
+    serve_archive(GatedArchive {
+        bytes: Arc::new(bytes),
+        open,
+        hits: Arc::default(),
+    })
+    .await
+}
+
 /// A committed repo registered as project `site`, the way the registry stores it.
 fn seed_project(projects: &Path) -> PathBuf {
     let repo = projects.join("site");
     std::fs::create_dir_all(&repo).unwrap();
     let git = |args: &[&str]| {
         let out = std::process::Command::new(system_git())
-            .args(["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"])
+            .args([
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "core.hooksPath=/dev/null",
+            ])
             .args(args)
             .current_dir(&repo)
             .output()
@@ -244,7 +265,11 @@ async fn daemon_downloads_git_then_runs_it_through_the_launcher() {
     })
     .await;
     let lock = tmp.path().join("agent-runtime.lock.json");
-    std::fs::write(&lock, git_lock(&bytes, &format!("{base}/{ARCHIVE}")).to_string()).unwrap();
+    std::fs::write(
+        &lock,
+        git_lock(&bytes, &format!("{base}/{ARCHIVE}")).to_string(),
+    )
+    .unwrap();
 
     // 1. Start the daemon with git missing.
     let mut child = tokio::process::Command::new(env!("CARGO_BIN_EXE_orso"))
@@ -341,20 +366,72 @@ async fn daemon_downloads_git_then_runs_it_through_the_launcher() {
 
 // --- The "git is ready" subscriber ------------------------------------------------------
 
-/// Serves `bytes` at any path, at once.
-async fn serve_now(bytes: Vec<u8>) -> String {
-    let (open_tx, open) = watch::channel(true);
-    std::mem::forget(open_tx);
-    serve_archive(GatedArchive {
-        bytes: Arc::new(bytes),
-        open,
-        hits: Arc::default(),
-    })
-    .await
+/// Tests in this binary that set the process-wide git run one at a time.
+static PROCESS_GIT: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+#[tokio::test]
+async fn while_git_downloads_every_git_helper_answers_git_not_ready() {
+    let _git = PROCESS_GIT.lock().await;
+    let tmp = tempfile::tempdir().unwrap();
+    let repo = seed_project(&tmp.path().join("projects"));
+    std::fs::write(repo.join("index.md"), "edited\n").unwrap();
+    orso::git::set_git_bin(orso::git::GitBin::NotReady);
+
+    let paths = [PathBuf::from("index.md")];
+    let results = [
+        (
+            "set_identity",
+            orso::git::set_identity(&repo, &orso::git::Identity::orso())
+                .await
+                .err(),
+        ),
+        ("changed_paths", orso::git::changed_paths(&repo).await.err()),
+        ("checkpoint", orso::git::checkpoint(&repo, "x").await.err()),
+        (
+            "checkpoint_paths",
+            orso::git::checkpoint_paths(&repo, "x", &paths).await.err(),
+        ),
+        (
+            "commit_paths",
+            orso::git::commit_paths(&repo, "x", &paths).await.err(),
+        ),
+        ("log", orso::git::log(&repo, "").await.err()),
+        ("diff", orso::git::diff(&repo, "abcd", "").await.err()),
+        (
+            "range_diff",
+            orso::git::range_diff(&repo, "HEAD", "HEAD", "").await.err(),
+        ),
+        ("branch_diff", orso::git::branch_diff(&repo).await.err()),
+        (
+            "file_log",
+            orso::git::file_log(&repo, "index.md").await.err(),
+        ),
+        (
+            "file_at",
+            orso::git::file_at(&repo, "abcd", "index.md").await.err(),
+        ),
+        ("restore", orso::git::restore(&repo, "abcd").await.err()),
+    ];
+    orso::git::set_git_bin(orso::git::GitBin::System);
+
+    let codes: Vec<(&str, Option<&str>)> = results
+        .iter()
+        .map(|(name, error)| (*name, error.as_ref().map(|e| e.code.as_str())))
+        .collect();
+    assert!(
+        codes.iter().all(|(_, code)| *code == Some("git_not_ready")),
+        "{codes:?}"
+    );
+    // Nothing ran: the edit is still uncommitted.
+    assert_eq!(
+        std::fs::read_to_string(repo.join("index.md")).unwrap(),
+        "edited\n"
+    );
 }
 
 #[tokio::test]
 async fn when_git_is_ready_orso_runs_the_launcher_and_site_tools_find_it_first() {
+    let _git = PROCESS_GIT.lock().await;
     let tmp = tempfile::tempdir().unwrap();
     let projects = tmp.path().join("projects");
     let runtime_dir = tmp.path().join("runtimes");
@@ -363,7 +440,11 @@ async fn when_git_is_ready_orso_runs_the_launcher_and_site_tools_find_it_first()
     let bytes = git_archive(&fake_git_script(&tmp.path().join("fake-git.log")));
     let base = serve_now(bytes.clone()).await;
     let lock = tmp.path().join("agent-runtime.lock.json");
-    std::fs::write(&lock, git_lock(&bytes, &format!("{base}/{ARCHIVE}")).to_string()).unwrap();
+    std::fs::write(
+        &lock,
+        git_lock(&bytes, &format!("{base}/{ARCHIVE}")).to_string(),
+    )
+    .unwrap();
     // A dev server that writes down the `PATH` it was given.
     let seen_path = tmp.path().join("devserver-path");
     let devserver = orso::devserver::DevServerOptions::custom({
@@ -403,7 +484,10 @@ async fn when_git_is_ready_orso_runs_the_launcher_and_site_tools_find_it_first()
     .await
     .expect("no git.ready event");
     assert_eq!(ready["version"], GIT_VERSION);
-    let launcher = runtime_dir.join("git").join(GIT_VERSION).join("orso-bin/git");
+    let launcher = runtime_dir
+        .join("git")
+        .join(GIT_VERSION)
+        .join("orso-bin/git");
     assert_eq!(
         orso::git::current_git_bin(),
         orso::git::GitBin::Managed(launcher.clone())

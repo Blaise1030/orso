@@ -613,12 +613,30 @@ exec "$root/bin/git" "$@"
 /// Links in dugite-native's `libexec/git-core` that git still runs by name, and what each runs.
 /// The rest link to `git` for dashed built-ins modern git doesn't need.
 const GIT_HELPER_LINKS: [(&str, &str); 6] = [
-    ("git-remote-https", "exec \"$(dirname \"$0\")/git-remote-http\" \"$@\""),
-    ("git-remote-ftp", "exec \"$(dirname \"$0\")/git-remote-http\" \"$@\""),
-    ("git-remote-ftps", "exec \"$(dirname \"$0\")/git-remote-http\" \"$@\""),
-    ("git-upload-pack", "exec \"$(dirname \"$0\")/../../bin/git\" upload-pack \"$@\""),
-    ("git-receive-pack", "exec \"$(dirname \"$0\")/../../bin/git\" receive-pack \"$@\""),
-    ("git-upload-archive", "exec \"$(dirname \"$0\")/../../bin/git\" upload-archive \"$@\""),
+    (
+        "git-remote-https",
+        "exec \"$(dirname \"$0\")/git-remote-http\" \"$@\"",
+    ),
+    (
+        "git-remote-ftp",
+        "exec \"$(dirname \"$0\")/git-remote-http\" \"$@\"",
+    ),
+    (
+        "git-remote-ftps",
+        "exec \"$(dirname \"$0\")/git-remote-http\" \"$@\"",
+    ),
+    (
+        "git-upload-pack",
+        "exec \"$(dirname \"$0\")/../../bin/git\" upload-pack \"$@\"",
+    ),
+    (
+        "git-receive-pack",
+        "exec \"$(dirname \"$0\")/../../bin/git\" receive-pack \"$@\"",
+    ),
+    (
+        "git-upload-archive",
+        "exec \"$(dirname \"$0\")/../../bin/git\" upload-archive \"$@\"",
+    ),
 ];
 
 /// dugite-native ships links (skipped when unpacking) and executables the unpacker writes

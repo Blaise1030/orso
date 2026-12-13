@@ -103,7 +103,146 @@ fn installed_launcher(state: &AppState, phase: &RuntimePhase) -> Option<PathBuf>
     )
 }
 
+/// What daemon startup does about git.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum GitStartup {
+    /// Run the system git: no managed target (Linux), or the lock pins no git.
+    System,
+    /// Run the installed managed git's launcher.
+    Installed(PathBuf),
+    /// Managed git is missing: download it, and answer `git_not_ready` until it is in.
+    Download,
+}
+
+pub(crate) fn git_startup(state: &AppState) -> GitStartup {
+    if !state.manages_git() {
+        return GitStartup::System;
+    }
+    match state.runtimes.phase(RuntimeId::Git) {
+        Ok(phase) => match installed_launcher(state, &phase) {
+            Some(launcher) => GitStartup::Installed(launcher),
+            None => GitStartup::Download,
+        },
+        Err(_) => GitStartup::System,
+    }
+}
+
+/// Daemon start: decide which git runs and, on a Mac without managed git, start downloading
+/// it with no user action. The "git is ready" subscriber ([`start_subscribers`]) takes over
+/// when the download finishes.
+pub fn start_managed_git(state: &AppState) {
+    match git_startup(state) {
+        GitStartup::System => git::set_git_bin(GitBin::System),
+        GitStartup::Installed(launcher) => git::set_git_bin(GitBin::Managed(launcher)),
+        GitStartup::Download => {
+            git::set_git_bin(GitBin::NotReady);
+            let runtimes = state.runtimes.clone();
+            tokio::spawn(async move {
+                if let Err(error) = runtimes.download(RuntimeId::Git).await {
+                    eprintln!("orso: cannot download git: {error}");
+                }
+            });
+        }
+    }
+}
+
 /// Build the HTTP router (interfaces layer) for a fully wired state.
 pub fn build_router(state: AppState) -> axum::Router {
     crate::interfaces::http::router(state)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::assistant::runtime::RuntimeTarget;
+    use crate::config::Config;
+
+    const GIT_LOCK: &str = r#"{"schemaVersion":1,"runtimes":{"git":{"version":"2.56.1",
+      "artifacts":{"darwin-arm64":{"asset":"git.tar.gz","url":"https://example.test/git.tar.gz",
+      "assetSha256":"aa","downloadBytes":1,"executable":"bin/git","stripComponents":0}}}}}"#;
+
+    /// A daemon state whose runtime lock pins git, with `target` as its managed target.
+    fn state(dir: &std::path::Path, target: Option<RuntimeTarget>) -> AppState {
+        let lock = dir.join("agent-runtime.lock.json");
+        std::fs::write(&lock, GIT_LOCK).unwrap();
+        let mut state = AppState::with_scaffold_install(
+            Config {
+                projects_dir: dir.join("projects"),
+                runtime_dir: dir.join("runtimes"),
+                runtime_lock: Some(lock),
+                ..Default::default()
+            },
+            false,
+        );
+        state.runtime_target = target;
+        state
+    }
+
+    fn install_git(dir: &std::path::Path, version: &str) {
+        let root = dir.join("runtimes/git").join(version);
+        std::fs::create_dir_all(&root).unwrap();
+        crate::assistant::runtime::descriptors::write_manifest(
+            &root,
+            &crate::assistant::runtime::InstallManifest {
+                schema_version: 1,
+                runtime: RuntimeId::Git,
+                version: version.into(),
+                target: "darwin-arm64".into(),
+                source_url: "https://example.test/git.tar.gz".into(),
+                installed_at: 0,
+                executable: "bin/git".into(),
+                files: Default::default(),
+            },
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn on_a_mac_without_managed_git_startup_downloads_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = state(dir.path(), Some(RuntimeTarget::DarwinArm64));
+
+        assert_eq!(git_startup(&state), GitStartup::Download);
+    }
+
+    #[test]
+    fn on_a_mac_with_managed_git_installed_startup_runs_its_launcher() {
+        let dir = tempfile::tempdir().unwrap();
+        install_git(dir.path(), "2.56.1");
+        let state = state(dir.path(), Some(RuntimeTarget::DarwinArm64));
+
+        assert_eq!(
+            git_startup(&state),
+            GitStartup::Installed(dir.path().join("runtimes/git/2.56.1/orso-bin/git"))
+        );
+    }
+
+    #[test]
+    fn an_older_managed_git_still_runs_while_its_update_waits() {
+        let dir = tempfile::tempdir().unwrap();
+        install_git(dir.path(), "2.50.0");
+        let state = state(dir.path(), Some(RuntimeTarget::DarwinArm64));
+
+        assert_eq!(
+            git_startup(&state),
+            GitStartup::Installed(dir.path().join("runtimes/git/2.50.0/orso-bin/git"))
+        );
+    }
+
+    #[tokio::test]
+    async fn without_a_managed_target_startup_keeps_the_system_git_and_downloads_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = state(dir.path(), None);
+        let _git = git::test_override(GitBin::NotReady);
+
+        start_managed_git(&state);
+
+        assert_eq!(git::current_git_bin(), GitBin::System);
+        assert_eq!(git::git_bin().ok(), Some(PathBuf::from("git")));
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        assert_eq!(
+            state.runtimes.phase(RuntimeId::Git).unwrap().kind,
+            RuntimePhaseKind::NotDownloaded
+        );
+    }
 }

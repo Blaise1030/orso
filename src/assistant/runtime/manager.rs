@@ -1394,7 +1394,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         fake_install(dir.path(), RuntimeId::Git, "2.50.0");
 
-        let manager = RuntimeManager::new(dir.path(), git_lock("2.56.1"), RuntimeTarget::DarwinArm64);
+        let manager =
+            RuntimeManager::new(dir.path(), git_lock("2.56.1"), RuntimeTarget::DarwinArm64);
 
         assert_eq!(
             manager.phase(RuntimeId::Git).unwrap(),
@@ -1407,7 +1408,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         fake_install(dir.path(), RuntimeId::Git, "2.56.1");
 
-        let manager = RuntimeManager::new(dir.path(), git_lock("2.56.1"), RuntimeTarget::DarwinArm64);
+        let manager =
+            RuntimeManager::new(dir.path(), git_lock("2.56.1"), RuntimeTarget::DarwinArm64);
 
         assert_eq!(
             manager.phase(RuntimeId::Git).unwrap(),

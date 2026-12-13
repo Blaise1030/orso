@@ -100,6 +100,18 @@ fn home() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("."))
 }
 
+/// `ORSO_RUNTIME_TARGET` (`darwin-arm64` or `darwin-x64`), when set.
+fn runtime_target_from_env() -> Option<orso::runtime::RuntimeTarget> {
+    let value = std::env::var("ORSO_RUNTIME_TARGET").ok()?;
+    let target = orso::runtime::RuntimeTarget::parse(&value);
+    if target.is_none() {
+        eprintln!(
+            "orso: ignoring ORSO_RUNTIME_TARGET={value:?}: expected darwin-arm64 or darwin-x64"
+        );
+    }
+    target
+}
+
 #[tokio::main]
 async fn main() -> ExitCode {
     let command = Cli::parse().command;
@@ -168,8 +180,12 @@ async fn main() -> ExitCode {
         search_path: None,
         runtime_dir: runtime_dir.unwrap_or_else(orso::config::default_runtime_dir),
         runtime_base_url: std::env::var("ORSO_RUNTIME_BASE").ok(),
-        runtime_lock: None,
-        runtime_target: None,
+        // Test seam: a runtime lock and managed-runtime target to use instead of the built-in
+        // ones, so tests on any OS can serve fake runtimes (docs/plans/2026-12-13-managed-git.md).
+        runtime_lock: std::env::var_os("ORSO_RUNTIME_LOCK")
+            .filter(|path| !path.is_empty())
+            .map(PathBuf::from),
+        runtime_target: runtime_target_from_env(),
         open_browser: open,
         hostname,
         plugins_catalog_url: plugins_catalog_url
