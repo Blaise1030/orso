@@ -9,7 +9,9 @@ tags: ["announcement","astro","open source"]
 
 I've always been drawn to tools that help other people build.
 
-My website-building journey started as a teenager, with the simplicity of [Universe](https://universeapp.com) (UniVer.se), the visual no-code builder that is shutting down. That was the first tool that made "anyone can build a site" feel real to me.
+My website-building journey started as a teenager, with the simplicity of [Universe](https://universeapp.com) (UniVer.se), the visual no-code builder that is shutting down. 
+
+That was the first tool that made "anyone can build a site" feel real to me.
 
 ![Universe homepage with a banner that says Universe is shutting down, the UniVer.se wordmark, and the top of a phone showing its drag-and-drop editor](../../../assets/blog/introducing-orso/universe-homepage.png)
 
