@@ -5,7 +5,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 import ChangesBranchPicker from "./ChangesBranchPicker.vue";
 import { useChangesStore } from "./store";
-import { gitDownloading, gitInstalled } from "@/test/managedGit";
+import { emitGitReady, gitDownloading } from "@/test/managedGit";
 import { useChatStore } from "@/modules/chat";
 
 const h = vi.hoisted(() => ({
@@ -100,20 +100,25 @@ describe("ChangesBranchPicker", () => {
     expect(button().text()).toBe("Downloading Git…");
     expect(button().attributes("disabled")).toBeDefined();
 
-    gitInstalled();
+    emitGitReady(h.daemon);
     await flushPromises();
     expect(button().text()).toBe("New task");
     expect(button().attributes("disabled")).toBeUndefined();
     wrapper.unmount();
   });
 
-  it("disables New task in the task list with Downloading Git… while git downloads (F3.2)", async () => {
+  it("disables New task in the task list with Downloading Git… while git downloads, until git is ready (F3.2)", async () => {
     const { wrapper } = mountPicker({ active: null });
     gitDownloading();
     await openMenu(wrapper);
-    const item = document.body.querySelector<HTMLElement>('[data-testid="new-change"]')!;
-    expect(item.textContent).toContain("Downloading Git…");
-    expect(item.hasAttribute("data-disabled")).toBe(true);
+    const item = () => document.body.querySelector<HTMLElement>('[data-testid="new-change"]')!;
+    expect(item().textContent).toContain("Downloading Git…");
+    expect(item().hasAttribute("data-disabled")).toBe(true);
+
+    emitGitReady(h.daemon);
+    await flushPromises();
+    expect(item().textContent).toContain("New task");
+    expect(item().hasAttribute("data-disabled")).toBe(false);
     wrapper.unmount();
   });
 

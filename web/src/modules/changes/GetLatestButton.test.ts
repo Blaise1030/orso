@@ -13,7 +13,7 @@ vi.mock("@/lib/toast", () => ({ toast: { info: vi.fn(), success: vi.fn(), warnin
 
 import GetLatestButton from "./GetLatestButton.vue";
 import { useChangesStore } from "./store";
-import { gitDownloading, gitInstalled } from "@/test/managedGit";
+import { emitGitReady, gitDownloading } from "@/test/managedGit";
 import { useAgentOutboxStore } from "@/modules/chat";
 
 function mountButton() {
@@ -77,7 +77,7 @@ describe("GetLatestButton", () => {
     expect(button().attributes("disabled")).toBeDefined();
     expect(button().attributes("aria-label")).toBe("Downloading Git…");
 
-    gitInstalled();
+    emitGitReady(h.daemon);
     await flushPromises();
     expect(button().attributes("disabled")).toBeUndefined();
     expect(button().attributes("aria-label")).toBe("Sync with live site");

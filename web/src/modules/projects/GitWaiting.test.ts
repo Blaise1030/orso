@@ -58,8 +58,9 @@ describe("GitWaiting", () => {
 
     expect(retryRuntime).toHaveBeenCalledWith("git");
     expect(w.text()).toContain("Downloading Git…");
+    expect(w.text()).not.toContain("We couldn't download Git");
+    expect(w.find("[data-testid='git-retry']").exists()).toBe(false);
     finish(git({ phase: "ready", version: "2.56.1", source: "managed", progress: null }));
     await flushPromises();
-    expect(useAssistantStore().gitReady).toBe(true);
   });
 });

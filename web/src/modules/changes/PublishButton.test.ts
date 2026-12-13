@@ -3,16 +3,15 @@ import { describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import type { PrStatus } from "@/core/types";
+import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 import PublishButton from "./PublishButton.vue";
 import { useChangesStore } from "./store";
-import { gitDownloading, gitInstalled } from "@/test/managedGit";
+import { emitGitReady, gitDownloading } from "@/test/managedGit";
 
 const h = vi.hoisted(() => ({ toastError: vi.fn(), toastSuccess: vi.fn() }));
 vi.mock("@/lib/toast", () => ({ toast: { error: h.toastError, success: h.toastSuccess } }));
-vi.mock("@/core/daemon", async () => {
-  const { createFakeDaemon } = await import("@/test/fakeDaemon");
-  return { useDaemon: () => createFakeDaemon() };
-});
+const d = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
+vi.mock("@/core/daemon", () => ({ useDaemon: () => d.daemon }));
 
 const open: PrStatus = {
   number: 1,
@@ -27,6 +26,7 @@ const open: PrStatus = {
 const merged: PrStatus = { ...open, state: "merged" };
 
 function mountWith(opts: { status?: PrStatus | null; repo?: string | null } = {}) {
+  d.daemon = createFakeDaemon();
   setActivePinia(createPinia());
   const store = useChangesStore();
   if (opts.status !== null) store.status = opts.status ?? open;
@@ -52,7 +52,7 @@ describe("PublishButton", () => {
     expect(button().text()).toBe("Downloading Git…");
     expect(button().attributes("disabled")).toBeDefined();
 
-    gitInstalled();
+    emitGitReady(d.daemon);
     await flushPromises();
     expect(button().text()).toBe("Publish");
     expect(button().attributes("disabled")).toBeUndefined();

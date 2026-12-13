@@ -8,18 +8,13 @@ import TaskActions from "./TaskActions.vue";
 import { useChangesStore } from "./store";
 import { newTaskOpen } from "./newTask";
 import { clearBinding, resetOverrides, setBinding } from "@/lib/keybindings";
-import { gitDownloading, gitInstalled } from "@/test/managedGit";
+import { emitGitReady, gitDownloading } from "@/test/managedGit";
 
 const routerPush = vi.hoisted(() => vi.fn());
 vi.mock("vue-router", async (orig) => ({ ...(await orig<typeof import("vue-router")>()), useRouter: () => ({ push: routerPush }) }));
 const DIFF = "diff --git a/a.md b/a.md\n--- a/a.md\n+++ b/a.md\n@@ -1 +1,2 @@\n-old\n+new\n+more\n";
-vi.mock("@/core/daemon", () => ({
-  useDaemon: () => createFakeDaemon({
-    listChanges: vi.fn(async () => []),
-    getActiveChange: vi.fn(async () => null),
-    branchDiff: vi.fn(async () => ({ base: "origin/main", branch: "content/pricing", diff: DIFF })),
-  }),
-}));
+const d = vi.hoisted(() => ({ daemon: null as unknown as import("@/test/fakeDaemon").FakeDaemon }));
+vi.mock("@/core/daemon", () => ({ useDaemon: () => d.daemon }));
 vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }));
 
 afterEach(() => {
@@ -34,6 +29,11 @@ function pr(state: PrStatus["state"], extra: Partial<PrStatus> = {}): PrStatus {
 }
 
 async function mountActions(active: { branch: string; title: string } | null, status: PrStatus | null = null) {
+  d.daemon = createFakeDaemon({
+    listChanges: vi.fn(async () => []),
+    getActiveChange: vi.fn(async () => null),
+    branchDiff: vi.fn(async () => ({ base: "origin/main", branch: "content/pricing", diff: DIFF })),
+  });
   setActivePinia(createPinia());
   const store = useChangesStore();
   store.active = active;
@@ -184,21 +184,27 @@ describe("TaskActions", () => {
     expect(button().attributes("disabled")).toBeDefined();
     expect(button().text()).toBe("Downloading Git…");
 
-    gitInstalled();
+    emitGitReady(d.daemon);
     await flushPromises();
     expect(button().attributes("disabled")).toBeUndefined();
     expect(button().text()).toBe("New task");
   });
 
-  it("disables Publish in the status menu with Downloading Git… while git downloads (F3.2)", async () => {
+  it("disables Publish in the status menu with Downloading Git… while git downloads, until git is ready (F3.2)", async () => {
     const { wrapper } = await mountActions(task, pr("draft"));
     gitDownloading();
     await flushPromises();
     await wrapper.get('[data-testid="task-status"]').trigger("keydown", { key: "Enter" });
     await flushPromises();
-    const item = new DOMWrapper(document.body).get('[data-testid="publish-change"]');
-    expect(item.text()).toContain("Downloading Git…");
-    expect(item.attributes("data-disabled")).toBeDefined();
+    const item = () => new DOMWrapper(document.body).get('[data-testid="publish-change"]');
+    expect(item().text()).toContain("Downloading Git…");
+    expect(item().attributes("data-disabled")).toBeDefined();
+
+    emitGitReady(d.daemon);
+    await flushPromises();
+    expect(item().text()).toContain("Publish");
+    expect(item().text()).not.toContain("Downloading Git…");
+    expect(item().attributes("data-disabled")).toBeUndefined();
   });
 
   it("publishes from the status menu", async () => {

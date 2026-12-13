@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, GIT_WAITING, NetworkError, createApi, mapErrorResponse, type FetchLike } from "./api";
+import { ApiError, NetworkError, createApi, mapErrorResponse, type FetchLike } from "./api";
 
 const json = (body: unknown, init: ResponseInit = {}) =>
   new Response(JSON.stringify(body), {
@@ -41,7 +41,6 @@ describe("mapErrorResponse", () => {
       '{"error":{"code":"git_not_ready","message":"Git isn\'t ready yet"}}',
     );
     expect(err.message).toBe("Downloading Git…");
-    expect(GIT_WAITING).toBe("Downloading Git…");
   });
 
   it("says Downloading Git… when a call made through the client races git's download (F3.3)", async () => {
