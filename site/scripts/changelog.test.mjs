@@ -1,9 +1,11 @@
 // The /changelog page reads the repo's CHANGELOG.md (written by changelogen on each release).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { inlineCode, parseChangelog, releaseDates } from "../src/lib/changelog.ts";
+import { inlineCode, loadChangelog, parseChangelog, releaseDates } from "../src/lib/changelog.ts";
 
 const root = resolve(import.meta.dirname, "..");
 
@@ -85,4 +87,35 @@ test("the built /changelog page lists the releases and the footer links to it", 
   assert.match(page, /<h1[^>]*>Changelog<\/h1>/);
   assert.match(page, new RegExp(`id="v${latest.version.replaceAll(".", "-")}"`));
   assert.match(readFileSync(join(root, "dist", "index.html"), "utf8"), /href="\/changelog\/"/);
+});
+
+test("without git history the releases still show, just without dates", () => {
+  const dir = mkdtempSync(join(tmpdir(), "changelog-nogit-"));
+  try {
+    writeFileSync(join(dir, "CHANGELOG.md"), sample);
+    const releases = loadChangelog(join(dir, "CHANGELOG.md"));
+    assert.deepEqual(releases.map((r) => [r.version, r.date]), [["0.1.24", undefined], ["0.1.23", undefined]]);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("a site with no CHANGELOG.md builds a /changelog page that says there are no releases yet", () => {
+  assert.deepEqual(loadChangelog(join(tmpdir(), "no-such-dir", "CHANGELOG.md")), []);
+  // Build a copy of the site outside the repo, so ../CHANGELOG.md doesn't exist.
+  const dir = mkdtempSync(join(tmpdir(), "changelog-empty-"));
+  try {
+    for (const path of ["src", "public", "integrations", "astro.config.mjs", "package.json"]) cpSync(join(root, path), join(dir, path), { recursive: true });
+    symlinkSync(join(root, "node_modules"), join(dir, "node_modules"), "dir");
+    const result = spawnSync(process.execPath, [join(root, "node_modules/astro/bin/astro.mjs"), "build"], { cwd: dir, encoding: "utf8", env: process.env });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    const page = readFileSync(join(dir, "dist", "changelog", "index.html"), "utf8");
+    assert.match(page, /No releases yet\./);
+    assert.doesNotMatch(page, /<ol/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("a release that changes CHANGELOG.md redeploys the site, with the history the dates need", () => {
+  const workflow = readFileSync(join(root, "..", ".github", "workflows", "deploy-site.yml"), "utf8");
+  const sitePaths = workflow.match(/paths: &site-paths\n((?:\s+(?:- .+|#.*)\n)+)/)[1];
+  assert.match(sitePaths, /^\s+- "CHANGELOG\.md"$/m);
+  assert.match(workflow, /actions\/checkout@v\d+\n\s+with:\n(?:\s+.+\n)*?\s+fetch-depth: 0\n/);
 });
