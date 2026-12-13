@@ -9,7 +9,7 @@
  * Onboarding specs also pin a fake Node (the site builder) here, and can serve either archive
  * slowly so a download is still running when the page looks at it.
  */
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
@@ -83,9 +83,7 @@ function buildArchive(dir: string, log: string, pad: number): Buffer {
 
 /** Random bytes, so gzip can't shrink the archive and its download takes a few chunks. */
 function padding(bytes: number): Buffer {
-  const out = Buffer.alloc(bytes);
-  for (let i = 0; i < bytes; i++) out[i] = Math.floor(Math.random() * 256);
-  return out;
+  return randomBytes(bytes);
 }
 
 /**
