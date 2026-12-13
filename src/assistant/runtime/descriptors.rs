@@ -393,8 +393,13 @@ impl RuntimeSpec {
     }
 
     /// Directory that should be prepended to `PATH` so the runtime's helpers
-    /// (`npm`, `npx`, bundled `rg`) resolve next to the executable.
+    /// (`npm`, `npx`, bundled `rg`) resolve next to the executable. For git it is the
+    /// launcher's folder: `bin/git` can't find its helpers (HTTPS among them) on its own.
     pub fn bin_dir(&self, root: &Path) -> PathBuf {
+        if self.id == RuntimeId::Git {
+            let launcher = root.join(GIT_LAUNCHER);
+            return launcher.parent().unwrap_or(root).to_path_buf();
+        }
         let executable = Path::new(&self.executable);
         executable
             .parent()
