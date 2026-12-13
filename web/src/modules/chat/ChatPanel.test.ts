@@ -914,7 +914,7 @@ describe("ChatPanel", () => {
     it("blocks sending with Downloading Git… while git downloads, and unblocks when git is ready (F3.2)", async () => {
       setupWith([{ id: "cursor", chatReady: true, signedIn: true }]);
       setupRuntimes = {
-        ...setupRuntimes,
+        ...(setupRuntimes as object),
         git: { phase: "downloading", version: null, source: null, progress: 30, message: null },
       };
       const w = await mountPanel();
