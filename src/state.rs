@@ -273,6 +273,14 @@ impl AppState {
         state
     }
 
+    /// A managed Node or git install changes the `PATH` used by `npm install` and the dev
+    /// server; refresh both after any download, cancel or install.
+    pub fn refresh_site_paths(&self) {
+        let path = self.resolver.child_path(None);
+        self.projects.set_install_path(path.clone());
+        self.devservers.set_path(path);
+    }
+
     /// Whether orso runs its own git: there is a managed-runtime target (macOS) and the runtime
     /// lock pins git. Otherwise the system git runs, as on Linux.
     pub fn manages_git(&self) -> bool {

@@ -423,7 +423,7 @@ pub async fn cancel(
         state.runtimes.cancel_adapter(id);
     }
     state.setup_probes.clear(id.as_str());
-    refresh_site_paths(&state);
+    state.refresh_site_paths();
     Ok((StatusCode::OK, Json(snapshot_status(&state, id))))
 }
 
@@ -469,20 +469,12 @@ where
         )),
         Err(_) => {
             state.setup_probes.clear(id.as_str());
-            refresh_site_paths(&state);
+            state.refresh_site_paths();
             // The manager keeps the failure in its status; return it so the row
             // can show Retry without treating the request itself as broken.
             Ok((StatusCode::OK, Json(snapshot_status(&state, id))))
         }
     }
-}
-
-/// A managed Node install changes the `PATH` used by `npm install` and the dev
-/// server; refresh both after any download or cancel.
-fn refresh_site_paths(state: &AppState) {
-    let path = state.resolver.child_path(None);
-    state.projects.set_install_path(path.clone());
-    state.devservers.set_path(path);
 }
 
 fn runtime_id(id: &str) -> Result<RuntimeId, ApiError> {

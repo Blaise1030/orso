@@ -339,6 +339,93 @@ async fn daemon_downloads_git_then_runs_it_through_the_launcher() {
     let _ = child.kill().await;
 }
 
+// --- The "git is ready" subscriber ------------------------------------------------------
+
+/// Serves `bytes` at any path, at once.
+async fn serve_now(bytes: Vec<u8>) -> String {
+    let (open_tx, open) = watch::channel(true);
+    std::mem::forget(open_tx);
+    serve_archive(GatedArchive {
+        bytes: Arc::new(bytes),
+        open,
+        hits: Arc::default(),
+    })
+    .await
+}
+
+#[tokio::test]
+async fn when_git_is_ready_orso_runs_the_launcher_and_site_tools_find_it_first() {
+    let tmp = tempfile::tempdir().unwrap();
+    let projects = tmp.path().join("projects");
+    let runtime_dir = tmp.path().join("runtimes");
+    let site = seed_project(&projects);
+    std::fs::write(site.join("orso.yml"), "{}\n").unwrap();
+    let bytes = git_archive(&fake_git_script(&tmp.path().join("fake-git.log")));
+    let base = serve_now(bytes.clone()).await;
+    let lock = tmp.path().join("agent-runtime.lock.json");
+    std::fs::write(&lock, git_lock(&bytes, &format!("{base}/{ARCHIVE}")).to_string()).unwrap();
+    // A dev server that writes down the `PATH` it was given.
+    let seen_path = tmp.path().join("devserver-path");
+    let devserver = orso::devserver::DevServerOptions::custom({
+        let seen_path = seen_path.clone();
+        move |_| {
+            let mut command = tokio::process::Command::new("/bin/sh");
+            command.arg("-c").arg(format!(
+                "printf %s \"$PATH\" > '{}'; sleep 30",
+                seen_path.display()
+            ));
+            command
+        }
+    });
+    let config = Config {
+        projects_dir: projects.clone(),
+        runtime_dir: runtime_dir.clone(),
+        runtime_lock: Some(lock),
+        runtime_target: Some(RuntimeTarget::DarwinArm64),
+        runtime_base_url: None,
+        ..Default::default()
+    };
+    let state = AppState::with_options(config, false, devserver);
+    orso::git::set_git_bin(orso::git::GitBin::NotReady);
+    let mut events = state.events.subscribe();
+    orso::composition::start_subscribers(&state);
+
+    state.runtimes.download(RuntimeId::Git).await.unwrap();
+
+    let ready: Value = tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            let event: Value = serde_json::from_str(&events.recv().await.unwrap()).unwrap();
+            if event["type"] == "git.ready" {
+                return event;
+            }
+        }
+    })
+    .await
+    .expect("no git.ready event");
+    assert_eq!(ready["version"], GIT_VERSION);
+    let launcher = runtime_dir.join("git").join(GIT_VERSION).join("orso-bin/git");
+    assert_eq!(
+        orso::git::current_git_bin(),
+        orso::git::GitBin::Managed(launcher.clone())
+    );
+    state.devservers.start("site").await.unwrap();
+    let path = tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            match std::fs::read_to_string(&seen_path) {
+                Ok(path) if !path.is_empty() => return path,
+                _ => tokio::time::sleep(Duration::from_millis(20)).await,
+            }
+        }
+    })
+    .await
+    .expect("the dev server never started");
+    assert!(
+        std::env::split_paths(&path).any(|dir| dir == launcher.parent().unwrap()),
+        "the dev server's PATH has no managed git: {path}"
+    );
+    state.devservers.shutdown().await;
+}
+
 // --- Contract: `git` in `GET /api/setup/runtimes` and `SetupStatus.git` ---------------------
 
 fn contract_config(root: &Path, lock: Option<&Path>, search_path: OsString) -> Config {

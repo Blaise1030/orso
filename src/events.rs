@@ -24,6 +24,11 @@ pub const PLUGIN_INSTALLED: &str = "plugin.installed";
 /// A partner plugin was removed from a project: `{ projectId, pluginId }`. Published by `plugins`.
 pub const PLUGIN_REMOVED: &str = "plugin.removed";
 
+/// orso's own git became ready, or was updated: `{ version }`. Published by the "git is ready"
+/// subscriber in `composition` once git runs from the new install. Modules that skipped work
+/// while git was downloading subscribe and run it again.
+pub const GIT_READY: &str = "git.ready";
+
 /// Events buffered per subscriber before a slow consumer starts lagging.
 const CAPACITY: usize = 1024;
 
