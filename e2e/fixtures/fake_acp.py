@@ -8,7 +8,7 @@ file, stages everything, and replies; `garbage` mode leaves the collision for th
 writer; `screenshot` mode runs `"$ORSO_HOOK_EXE" ctl screenshot` with the hook token it was given
 and replies with what the command printed; `commit` mode edits `notes.md`, then runs
 `git add` and `git commit` from its `PATH` (the git shim), as an assistant does, and replies
-with the commit line git printed. Every mode ends the turn normally so the daemon
+with what git printed and every `git` on its `PATH`. Every mode ends the turn normally so the daemon
 checkpoints, except a prompt that contains "[hold]": that turn keeps running until it is stopped.
 """
 
@@ -137,7 +137,16 @@ while True:
                 text=True,
                 check=False,
             )
-            reply(session_id, f"git commit exited {ran.returncode}\n{ran.stdout}{ran.stderr}")
+            # Every `git` its PATH could reach, in order, so a spec can see what a stray call would run.
+            found = [
+                os.path.join(folder, "git")
+                for folder in os.environ.get("PATH", "").split(os.pathsep)
+                if folder and os.access(os.path.join(folder, "git"), os.X_OK)
+            ]
+            reply(
+                session_id,
+                f"git commit exited {ran.returncode}\n{ran.stdout}{ran.stderr}\ngit on PATH: {os.pathsep.join(found)}",
+            )
         elif mode == "sync":
             # Resolve the merge the daemon left in the worktree: keep the latest
             # side of each collided page and stage the result.

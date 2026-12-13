@@ -4,6 +4,10 @@
 // would show it. A tripwire `git` first on the daemon's `PATH` logs every call that finds git
 // there; the managed git (the seam's fake, which logs and then runs the system git) is the only
 // git that may run.
+//
+// What this spec can't see: a call to `/usr/bin/git` by its full path, and Apple's other
+// stand-ins (`python3`, which this stub assistant itself runs on, `xcrun`, `make`, `cc`). The
+// real clean-Mac run with the `qa-onboarding-sandbox` skill, where those can't start, covers them.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -14,6 +18,7 @@ import { expect, test } from "@playwright/test";
 import { repoRoot, startorso, type orsoEnv } from "../../fixtures/daemon";
 
 let orso: orsoEnv;
+let stopped = false;
 let tripwireDir: string;
 let tripwireLog: string;
 
@@ -32,6 +37,7 @@ test.beforeEach(async () => {
     ),
     { mode: 0o755 },
   );
+  stopped = false;
   const acp = path.join(repoRoot(), "e2e/fixtures/fake_acp.py");
   orso = await startorso({
     setup: { gitServeMs: 0, nodeServeMs: 0 },
@@ -43,7 +49,7 @@ test.beforeEach(async () => {
 });
 
 test.afterEach(async () => {
-  await orso.stop();
+  if (!stopped) await orso.stop();
   fs.rmSync(tripwireDir, { recursive: true, force: true });
 });
 
@@ -85,11 +91,18 @@ test("onboarding, the starter and an assistant commit never run a git from PATH"
   await expect(page.getByTestId("chat-agent")).toHaveAttribute("data-provider", "cursor");
   await page.getByTestId("chat-input").fill("Add a note and commit it");
   await page.getByTestId("chat-send").click();
-  await expect(page.getByTestId("chat-panel")).toContainText("git commit exited 0");
+  const panel = page.getByTestId("chat-panel");
+  await expect(panel).toContainText("git commit exited 0");
 
-  // No git from PATH ran at any point: not in onboarding, not for the starter, not for the
-  // assistant.
-  expect(tripwireCalls()).toBe("");
   // The assistant's commit was made with orso's git.
   expect(orso.git.calls(projectDir)).toContain("commit -m Add a note from the assistant");
+  // A stray `git` from the assistant's PATH would have reached the tripwire.
+  await expect(panel).toContainText(path.join(tripwireDir, "bin", "git"));
+
+  // Stop the daemon first, so the work it does after the turn (the checkpoint) is in the log too.
+  stopped = true;
+  await orso.stop();
+  // No git from PATH ran at any point: not in onboarding, not for the starter, not for the
+  // assistant, not after its turn.
+  expect(tripwireCalls()).toBe("");
 });
