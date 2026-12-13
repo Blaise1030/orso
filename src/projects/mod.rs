@@ -14,6 +14,7 @@ pub mod init;
 use std::collections::HashSet;
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -153,8 +154,8 @@ pub struct ProjectRegistry {
     /// A mutex so a Node download that finishes after daemon start is picked up.
     install_path: std::sync::Mutex<Option<std::ffi::OsString>>,
     inner: Mutex<Inner>,
-    /// The identity [`Self::ensure_identities`] waits to apply until managed git is ready.
-    identity_waiting: std::sync::Mutex<Option<Identity>>,
+    /// [`Self::ensure_identities`] was turned away while managed git downloads.
+    identity_scan_waiting: std::sync::atomic::AtomicBool,
     git_wait: crate::git::GitWaitLog,
 }
 
@@ -164,26 +165,35 @@ impl ProjectRegistry {
     }
 
     /// Author every project's future commits as `identity` (sign-in / sign-out).
-    pub async fn apply_identity(&self, identity: &Identity) {
+    /// `false`, with nothing written, while managed git downloads.
+    pub async fn apply_identity(&self, identity: &Identity) -> bool {
         let dirs = Self::dirs(&*self.inner.lock().await);
         for dir in dirs {
-            if let Err(e) = crate::git::set_identity(&dir, identity).await {
-                eprintln!("orso: cannot set git identity in {}: {e}", dir.display());
+            match crate::git::set_identity(&dir, identity).await {
+                Err(e) if crate::git::is_not_ready(&e) => {
+                    self.git_wait.note("Setting commit authors in projects");
+                    return false;
+                }
+                Err(e) => eprintln!("orso: cannot set git identity in {}: {e}", dir.display()),
+                Ok(()) => {}
             }
         }
+        true
     }
 
     /// Daemon start: projects created before per-repo identities get `identity`. While managed
     /// git downloads, the scan waits for it: nothing is set, it is logged once, and
     /// [`Self::rescan_when_git_ready`] runs it then.
     pub async fn ensure_identities(&self, identity: &Identity) {
-        while !self.scan_identities(identity).await {
-            self.git_wait.note("Setting commit authors in projects");
-            *self.identity_waiting() = Some(identity.clone());
-            // Git may have become ready, and `GIT_READY` gone by, since it turned the scan away.
-            if crate::git::git_bin().is_err() || self.identity_waiting().take().is_none() {
-                return;
-            }
+        if self.scan_identities(identity).await {
+            return;
+        }
+        self.git_wait.note("Setting commit authors in projects");
+        self.identity_scan_waiting.store(true, Ordering::SeqCst);
+        // Git may have become ready, and `GIT_READY` gone by, since it turned the scan away.
+        if crate::git::git_bin().is_ok() && self.identity_scan_waiting.swap(false, Ordering::SeqCst)
+        {
+            self.scan_identities(identity).await;
         }
     }
 
@@ -207,21 +217,24 @@ impl ProjectRegistry {
         true
     }
 
-    fn identity_waiting(&self) -> std::sync::MutexGuard<'_, Option<Identity>> {
-        self.identity_waiting
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-    }
-
     /// Runs the identity scan turned away while git downloaded, each time
-    /// [`crate::events::GIT_READY`] is published. Started once, from `composition`.
-    pub fn rescan_when_git_ready(self: Arc<Self>, events: &crate::events::EventBus) {
+    /// [`crate::events::GIT_READY`] is published, with the identity `identity` gives then
+    /// (it may have changed while git downloaded). Started once, from `composition`.
+    pub fn rescan_when_git_ready<I, Fut>(
+        self: Arc<Self>,
+        events: &crate::events::EventBus,
+        identity: I,
+    ) where
+        I: Fn() -> Fut + Send + Sync + 'static,
+        Fut: std::future::Future<Output = Identity> + Send,
+    {
+        let identity = Arc::new(identity);
         crate::git::when_ready(events, move || {
             let registry = self.clone();
+            let identity = identity.clone();
             async move {
-                let waiting = registry.identity_waiting().take();
-                if let Some(identity) = waiting {
-                    registry.ensure_identities(&identity).await;
+                if registry.identity_scan_waiting.swap(false, Ordering::SeqCst) {
+                    registry.ensure_identities(&identity().await).await;
                 }
             }
         });
@@ -262,7 +275,7 @@ impl ProjectRegistry {
                 projects,
                 ..Inner::default()
             }),
-            identity_waiting: std::sync::Mutex::new(None),
+            identity_scan_waiting: std::sync::atomic::AtomicBool::new(false),
             git_wait: crate::git::GitWaitLog::default(),
         }
     }
@@ -953,6 +966,28 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn while_git_downloads_applying_an_identity_writes_nothing_and_says_so() {
+        let tmp = tempfile::tempdir().unwrap();
+        let registry = ProjectRegistry::open(tmp.path().to_path_buf(), false);
+        let info = registry.create("Site").await.unwrap();
+        let _git = crate::git::test_override_on_this_thread(crate::git::GitBin::NotReady);
+        let ada = Identity {
+            name: "Ada".into(),
+            email: "ada@example.com".into(),
+        };
+
+        let first = registry.apply_identity(&ada).await;
+        let again = registry.apply_identity(&ada).await;
+
+        assert_eq!((first, again), (false, false));
+        assert_eq!(registry.git_wait.lines(), 1);
+        assert_eq!(
+            local_name(&tmp.path().join(&info.id)).as_deref(),
+            Some("orso")
+        );
+    }
+
+    #[tokio::test]
     async fn create_runs_the_process_wide_git() {
         let tmp = tempfile::tempdir().unwrap();
         let registry = ProjectRegistry::open(tmp.path().to_path_buf(), false);
@@ -1002,16 +1037,22 @@ mod tests {
             }
             dirs.push(dir);
         }
-        let ada = Identity {
-            name: "Ada".into(),
-            email: "ada@example.com".into(),
+        let stale = Identity {
+            name: "Stale".into(),
+            email: "stale@example.com".into(),
         };
         let events = crate::events::EventBus::new();
         let git_bin = crate::git::test_override_on_this_thread(crate::git::GitBin::NotReady);
-        registry.clone().rescan_when_git_ready(&events);
+        // Who authors commits is read again when git is ready: it may have changed meanwhile.
+        registry.clone().rescan_when_git_ready(&events, || async {
+            Identity {
+                name: "Ada".into(),
+                email: "ada@example.com".into(),
+            }
+        });
 
-        registry.ensure_identities(&ada).await;
-        registry.ensure_identities(&ada).await;
+        registry.ensure_identities(&stale).await;
+        registry.ensure_identities(&stale).await;
 
         assert_eq!(registry.git_wait.lines(), 1, "logged once for both scans");
         assert!(dirs.iter().all(|dir| local_name(dir).is_none()));
@@ -1025,7 +1066,8 @@ mod tests {
         {
             assert!(
                 std::time::Instant::now() < deadline,
-                "the scan never ran again"
+                "the scan never ran again: {:?}",
+                dirs.iter().map(|d| local_name(d)).collect::<Vec<_>>()
             );
             tokio::time::sleep(Duration::from_millis(50)).await;
         }

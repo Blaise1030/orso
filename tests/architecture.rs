@@ -258,7 +258,9 @@ fn item_end(code: &[u8], from: usize) -> usize {
 }
 
 /// Each `Command::new(…)` in `text`'s production code that starts `git`: `"git"`, a path ending
-/// in `/git`, or a value named `git`. Written as `line: code`.
+/// in `/git`, or a value named `git`. Written as `line: code`. A check by reading, not a proof:
+/// a constant (`Command::new(GIT)`) or a built string (`"git".to_owned()`) gets past it, and
+/// only `#[cfg(test)]` exactly is treated as test code.
 fn git_spawns(text: &str) -> Vec<(usize, String)> {
     let code = production_code(text);
     let mut hits = Vec::new();

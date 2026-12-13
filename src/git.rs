@@ -69,7 +69,7 @@ impl GitWaitLog {
     /// Notes that `work` waits for git; only the first note is logged.
     pub(crate) fn note(&self, work: &str) {
         if !self.logged.swap(true, std::sync::atomic::Ordering::Relaxed) {
-            eprintln!("orso: {work} waits until git has downloaded");
+            eprintln!("orso: {work} waits for git, which is still downloading or needs a retry");
         }
     }
 
@@ -112,7 +112,8 @@ where
                     }
                 }
                 // The missed events may have included it.
-                Err(RecvError::Lagged(_)) => work().await,
+                Err(RecvError::Lagged(_)) if git_bin().is_ok() => work().await,
+                Err(RecvError::Lagged(_)) => {}
                 Err(RecvError::Closed) => break,
             }
         }
@@ -163,16 +164,17 @@ thread_local! {
 
 /// Tests: run git as `bin` on this thread only, until the guard drops. A `#[tokio::test]` runs
 /// its spawned tasks on its own thread, so they see it too; other tests never do. For states
-/// that would break tests running beside it, such as `NotReady`.
+/// that would break tests running beside it, such as `NotReady`. `spawn_blocking` and other
+/// threads don't see it: they run the process-wide git.
 #[cfg(test)]
 pub(crate) fn test_override_on_this_thread(bin: GitBin) -> ThreadGit {
-    THREAD_GIT.with(|git| *git.borrow_mut() = Some(bin));
-    ThreadGit(std::marker::PhantomData)
+    let previous = THREAD_GIT.with(|git| git.borrow_mut().replace(bin));
+    ThreadGit(previous, std::marker::PhantomData)
 }
 
 /// See [`test_override_on_this_thread`]. Not `Send`: it belongs to its thread.
 #[cfg(test)]
-pub(crate) struct ThreadGit(std::marker::PhantomData<*const ()>);
+pub(crate) struct ThreadGit(Option<GitBin>, std::marker::PhantomData<*const ()>);
 
 #[cfg(test)]
 impl ThreadGit {
@@ -185,7 +187,8 @@ impl ThreadGit {
 #[cfg(test)]
 impl Drop for ThreadGit {
     fn drop(&mut self) {
-        THREAD_GIT.with(|git| *git.borrow_mut() = None);
+        let previous = self.0.take();
+        THREAD_GIT.with(|git| *git.borrow_mut() = previous);
     }
 }
 

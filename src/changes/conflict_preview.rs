@@ -100,6 +100,16 @@ struct Waiting {
     prunes: Vec<PathBuf>,
 }
 
+impl Waiting {
+    fn add_prunes(&mut self, repos: Vec<PathBuf>) {
+        for repo in repos {
+            if !self.prunes.contains(&repo) {
+                self.prunes.push(repo);
+            }
+        }
+    }
+}
+
 impl Default for ConflictPreviewManager {
     fn default() -> Self {
         Self::new()
@@ -148,7 +158,7 @@ impl ConflictPreviewManager {
             return;
         }
         self.git_wait.note("Pruning conflict preview worktrees");
-        self.waiting().prunes.extend(unpruned);
+        self.waiting().add_prunes(unpruned);
         // Git may have become ready while this ran, before the prunes were recorded.
         if crate::git::git_bin().is_ok() {
             self.git_ready().await;
@@ -167,19 +177,19 @@ impl ConflictPreviewManager {
 
     /// Git is ready: prune and build what waited for it.
     async fn git_ready(&self) {
-        // A `prepare` turned away just now records its side before it lets go of the entries.
-        drop(self.entries.lock().await);
-        let (builds, prunes) = {
-            let mut waiting = self.waiting();
-            (
-                std::mem::take(&mut waiting.builds),
-                std::mem::take(&mut waiting.prunes),
-            )
-        };
+        let prunes = std::mem::take(&mut self.waiting().prunes);
         let unpruned = prune_worktrees(&prunes).await;
-        self.waiting().prunes.extend(unpruned);
-        for ((session, source), (dir, revision)) in builds {
-            self.prepare(&dir, &session, source, &revision).await;
+        self.waiting().add_prunes(unpruned);
+        // Every change to the waiting sides happens under the entries lock, so a side is
+        // built only if it still waits: not removed, and not built since at a newer revision.
+        let keys: Vec<_> = self.waiting().builds.keys().cloned().collect();
+        for key in keys {
+            let mut entries = self.entries.lock().await;
+            let Some((dir, revision)) = self.waiting().builds.remove(&key) else {
+                continue;
+            };
+            self.prepare_in(&mut entries, &dir, &key.0, key.1, &revision)
+                .await;
         }
     }
 
@@ -187,7 +197,7 @@ impl ConflictPreviewManager {
         self.waiting.lock().unwrap_or_else(|p| p.into_inner())
     }
 
-    /// Forget the sides waiting for git that `keep` turns down.
+    /// Forget the sides waiting for git that `keep` turns down. Called with the entries locked.
     fn forget_waiting(&self, keep: impl Fn(&(String, Source)) -> bool) {
         self.waiting().builds.retain(|key, _| keep(key));
     }
@@ -199,8 +209,21 @@ impl ConflictPreviewManager {
         source: Source,
         revision: &str,
     ) -> PreviewState {
-        let key = (session_id.to_string(), source);
         let mut entries = self.entries.lock().await;
+        self.prepare_in(&mut entries, project_dir, session_id, source, revision)
+            .await
+    }
+
+    /// [`Self::prepare`] with the entries already locked.
+    async fn prepare_in(
+        &self,
+        entries: &mut HashMap<(String, Source), Snapshot>,
+        project_dir: &Path,
+        session_id: &str,
+        source: Source,
+        revision: &str,
+    ) -> PreviewState {
+        let key = (session_id.to_string(), source);
         if let Some(old) = entries.get(&key) {
             if old.revision == revision {
                 return old.state.clone();
@@ -265,8 +288,8 @@ impl ConflictPreviewManager {
     }
 
     pub async fn remove_session(&self, id: &str) {
-        self.forget_waiting(|(session, _)| session != id);
         let mut entries = self.entries.lock().await;
+        self.forget_waiting(|(session, _)| session != id);
         for source in [Source::Yours, Source::Latest, Source::Result] {
             if let Some(old) = entries.remove(&(id.to_owned(), source)) {
                 remove_snapshot(old).await;
@@ -275,16 +298,17 @@ impl ConflictPreviewManager {
     }
 
     pub async fn remove_source(&self, id: &str, source: Source) {
+        let mut entries = self.entries.lock().await;
         self.forget_waiting(|key| *key != (id.to_owned(), source));
-        if let Some(old) = self.entries.lock().await.remove(&(id.to_owned(), source)) {
+        if let Some(old) = entries.remove(&(id.to_owned(), source)) {
             remove_snapshot(old).await;
         }
     }
 
     pub async fn prune(&self, active: &[String]) {
         let active: HashSet<&str> = active.iter().map(String::as_str).collect();
-        self.forget_waiting(|(session, _)| active.contains(session.as_str()));
         let mut entries = self.entries.lock().await;
+        self.forget_waiting(|(session, _)| active.contains(session.as_str()));
         let stale: Vec<_> = entries
             .keys()
             .filter(|(id, _)| !active.contains(id.as_str()))
@@ -298,8 +322,8 @@ impl ConflictPreviewManager {
     }
 
     pub async fn shutdown(&self) {
-        self.forget_waiting(|_| false);
         let mut entries = self.entries.lock().await;
+        self.forget_waiting(|_| false);
         for (_, old) in entries.drain() {
             remove_snapshot(old).await;
         }

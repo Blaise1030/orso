@@ -31,7 +31,19 @@ pub fn start_subscribers(state: &AppState) {
     crate::review::http::clean_assets_on_merge(state);
     follow_git_ready(state);
     // Background work turned away while managed git downloaded runs once it is ready.
-    state.projects.clone().rescan_when_git_ready(&state.events);
+    let github = state.github.clone();
+    state
+        .projects
+        .clone()
+        .rescan_when_git_ready(&state.events, move || {
+            let github = github.clone();
+            async move {
+                let identity = github.identity().await;
+                // What `serve` notes at start; this is the identity the projects now carry.
+                github.note_applied(&identity).await;
+                identity
+            }
+        });
     state.conflict_previews.rerun_when_git_ready(&state.events);
 }
 

@@ -1282,7 +1282,13 @@ impl GithubAuth {
         }
         let state = match self.fetch_cli_user().await {
             CliUser::LoggedIn(user) => CliState {
-                expires: Instant::now() + CLI_TTL,
+                // While managed git downloads the global identity can't be read yet: don't
+                // keep the answer, so the first call once git is ready reads it.
+                expires: if crate::git::git_bin().is_ok() {
+                    Instant::now() + CLI_TTL
+                } else {
+                    Instant::now()
+                },
                 git_identity: global_git_identity(self.cfg.git_global_config.as_deref()).await,
                 user: Some(user),
             },
@@ -3910,6 +3916,38 @@ esac"#,
             .await
             .unwrap();
         assert_eq!(&bytes[..], b"\x89PNG\r\n");
+    }
+
+    #[tokio::test]
+    async fn while_git_downloads_the_global_git_identity_is_not_cached() {
+        let dir = tmp_dir("gitwait");
+        let gh = write_gh(&dir, OK_GH);
+        let global = dir.join("gitconfig");
+        std::fs::write(
+            &global,
+            "[user]\n\tname = Ada Lovelace\n\temail = ada@lovelace.example\n",
+        )
+        .unwrap();
+        let cfg = GithubConfig {
+            gh_path: gh,
+            git_global_config: Some(global),
+            ..GithubConfig::default()
+        };
+        let auth = GithubAuth::open(cfg, &dir);
+        let git_bin = crate::git::test_override_on_this_thread(crate::git::GitBin::NotReady);
+        let waiting = auth.identity().await;
+        assert_eq!(waiting.email, "42+ada@users.noreply.github.com");
+
+        git_bin.set(crate::git::GitBin::System);
+
+        // Read again at once, not a minute later.
+        assert_eq!(
+            auth.identity().await,
+            Identity {
+                name: "Ada Lovelace".into(),
+                email: "ada@lovelace.example".into(),
+            }
+        );
     }
 
     #[tokio::test]
