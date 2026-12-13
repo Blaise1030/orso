@@ -34,6 +34,25 @@ describe("mapErrorResponse", () => {
     expect([err.code, err.status]).toEqual(["git_not_ready", 503]);
   });
 
+  it("says Downloading Git… for git_not_ready, not the daemon's generic text (F3.3)", () => {
+    const err = mapErrorResponse(
+      503,
+      "Service Unavailable",
+      '{"error":{"code":"git_not_ready","message":"Git isn\'t ready yet"}}',
+    );
+    expect(err.message).toBe("Downloading Git…");
+  });
+
+  it("says Downloading Git… when a call made through the client races git's download (F3.3)", async () => {
+    const client = api(async () =>
+      json({ error: { code: "git_not_ready", message: "Git isn't ready yet" } }, { status: 503 }),
+    );
+    await expect(client.listChanges("site")).rejects.toMatchObject({
+      code: "git_not_ready",
+      message: "Downloading Git…",
+    });
+  });
+
   it("flags unauthorized errors", () => {
     const err = mapErrorResponse(401, "", '{"error":{"code":"UNAUTH","message":"bad token"}}');
     expect(err.isUnauthorized).toBe(true);

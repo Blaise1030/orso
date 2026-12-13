@@ -4,7 +4,7 @@ import { useRoute } from "vue-router";
 import type { UIMessage } from "ai";
 import { toast } from "@/lib/toast";
 import { errorMessage } from "@orso/utils";
-import { ApiError, mapErrorResponse } from "@/core/api";
+import { ApiError, GIT_WAITING, mapErrorResponse } from "@/core/api";
 import { useDaemon } from "@/core/daemon";
 import type { ChatHistory as ChatHistoryData, UiChunk } from "@/core/types";
 import UAlert from "@nuxt/ui/components/Alert.vue";
@@ -276,6 +276,8 @@ const composerLocked = computed(() =>
 );
 const composerBlocked = computed(() => {
   if (loadingChat.value) return "Loading chat";
+  // Every turn saves a checkpoint with git, so chats wait while orso's own git downloads.
+  if (!assistant.gitReady) return GIT_WAITING;
   if (composerLocked.value) return composerLocked.value;
   return provider.value ? null : "Set up your assistant to start chatting";
 });

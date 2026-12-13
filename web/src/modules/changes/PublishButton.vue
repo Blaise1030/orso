@@ -5,7 +5,7 @@ import { usePublish } from "./usePublish";
 
 const props = defineProps<{ projectId: string; repo: string | null }>();
 const store = useChangesStore();
-const { visible, canMerge, disabledReason, publish: onPublish } = usePublish(
+const { visible, canMerge, disabledReason, label, publish: onPublish } = usePublish(
   () => props.projectId,
   () => props.repo,
 );
@@ -22,7 +22,7 @@ const { visible, canMerge, disabledReason, publish: onPublish } = usePublish(
     :title="canMerge ? undefined : disabledReason"
     :loading="store.publishing"
     :disabled="store.publishing || !canMerge"
-    :label="store.publishing ? 'Publishing…' : 'Publish'"
+    :label="label"
     @click="onPublish"
   />
 </template>

@@ -67,6 +67,9 @@ import {
   type ProjectPlugins,
 } from "./types";
 
+/** What the UI says while orso's own git downloads (`git_not_ready`), wherever git is needed. */
+export const GIT_WAITING = "Downloading Git…";
+
 export interface ApiErrorDetail { path: (string | number)[]; message: string }
 
 /** The daemon answered with an error (or something unparseable). */
@@ -128,7 +131,12 @@ export function mapErrorResponse(status: number, statusText: string, body: strin
         const { code, message, reason, details } = err as {
           code?: unknown; message?: unknown; reason?: unknown; details?: unknown;
         };
-        const text = typeof message === "string" && message ? message : statusText;
+        const text =
+          code === "git_not_ready"
+            ? GIT_WAITING
+            : typeof message === "string" && message
+              ? message
+              : statusText;
         return new ApiError(isErrorCode(code) ? code : "UNKNOWN", text || `HTTP ${status}`, status, {
           reason: typeof reason === "string" ? reason : undefined,
           details: Array.isArray(details) ? (details as ApiErrorDetail[]) : undefined,

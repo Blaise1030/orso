@@ -9,6 +9,8 @@ import USlideover from "@nuxt/ui/components/Slideover.vue";
 import UTextarea from "@nuxt/ui/components/Textarea.vue";
 import { errorMessage } from "@orso/utils";
 import type { Change } from "@/core/types";
+import { GIT_WAITING } from "@/core/api";
+import { useAssistantStore } from "@/modules/assistant";
 import { useChangesStore } from "./store";
 
 const open = defineModel<boolean>("open", { default: false });
@@ -27,6 +29,7 @@ const props = withDefaults(
 );
 const emit = defineEmits<{ created: [change: Change] }>();
 const store = useChangesStore();
+const assistant = useAssistantStore();
 
 const title = ref("");
 const details = ref("");
@@ -39,7 +42,7 @@ watch(open, (isOpen) => {
 });
 
 async function submit() {
-  if (!title.value.trim() || store.creating) return;
+  if (!title.value.trim() || store.creating || !assistant.gitReady) return;
   try {
     const change = await store.create(props.projectId, title.value, details.value);
     // Emit before closing so parents can clear pending work without treating this as cancel.
@@ -102,8 +105,8 @@ async function submit() {
         <UButton
           type="submit"
           form="new-change-form"
-          :disabled="!title.trim() || store.creating"
-          :label="store.creating ? 'Creating…' : 'Create task'"
+          :disabled="!title.trim() || store.creating || !assistant.gitReady"
+          :label="store.creating ? 'Creating…' : assistant.gitReady ? 'Create task' : GIT_WAITING"
           data-testid="new-change-submit"
         />
       </div>

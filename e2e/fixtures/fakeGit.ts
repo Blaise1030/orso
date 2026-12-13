@@ -42,6 +42,14 @@ export type FakeGit = {
   calls: (repo: string) => string[];
   /** Download size of each archive this server pins (`node`: for `SETUP_TARGET`, with the `node` option). */
   sizes: { git: number; node: number | null };
+  /** Git downloads started from now send half the archive, then wait for `release()`. */
+  hold: () => void;
+  /** Send the rest of every held download, and stop holding new ones. */
+  release: () => void;
+  /** The next git download gets a corrupted archive (the checksum fails); later ones are whole. */
+  breakNext: () => void;
+  /** How many times git's archive was requested. */
+  downloads: () => number;
   close: () => Promise<void>;
 };
 
@@ -144,10 +152,32 @@ export async function startFakeGit(dir: string, opts: FakeGitOptions = {}): Prom
   const nodeBytes = new Map<Target, Buffer>(
     opts.node ? TARGETS.map((target) => [target, buildNodeArchive(dir, nodeVersion, target, pad)]) : [],
   );
+  let holding = false;
+  let broken = false;
+  let downloads = 0;
+  const held: (() => void)[] = [];
   const server = http.createServer((req, res) => {
     const node = TARGETS.find((target) => req.url === `/${nodeArchive(target)}`);
-    if (node && nodeBytes.has(node)) send(res, nodeBytes.get(node)!, opts.node?.serveMs ?? 0);
-    else send(res, bytes, opts.gitServeMs ?? 0);
+    if (node && nodeBytes.has(node)) {
+      send(res, nodeBytes.get(node)!, opts.node?.serveMs ?? 0);
+      return;
+    }
+    downloads += 1;
+    if (broken) {
+      broken = false;
+      send(res, Buffer.from(bytes.map((b) => b ^ 0xff)), 0);
+      return;
+    }
+    if (!holding) {
+      send(res, bytes, opts.gitServeMs ?? 0);
+      return;
+    }
+    const half = Math.floor(bytes.length / 2);
+    res.writeHead(200, { "Content-Length": bytes.length });
+    res.write(bytes.subarray(0, half));
+    held.push(() => {
+      if (!res.destroyed) res.end(bytes.subarray(half));
+    });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as AddressInfo;
@@ -203,8 +233,20 @@ export async function startFakeGit(dir: string, opts: FakeGitOptions = {}): Prom
         .filter(([pwd]) => pwd === folder)
         .map(([, args]) => args ?? "");
     },
+    hold: () => {
+      holding = true;
+    },
+    release: () => {
+      holding = false;
+      for (const finish of held.splice(0)) finish();
+    },
+    breakNext: () => {
+      broken = true;
+    },
+    downloads: () => downloads,
     close: () =>
       new Promise<void>((resolve) => {
+        for (const finish of held.splice(0)) finish();
         // A slow download the daemon dropped must not keep the server open.
         server.closeAllConnections();
         server.close(() => resolve());

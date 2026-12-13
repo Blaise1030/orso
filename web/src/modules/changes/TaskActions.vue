@@ -11,6 +11,8 @@ import UIcon from "@nuxt/ui/components/Icon.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import type { ChecksState, PrState, PrStatus } from "@/core/types";
 import { errorMessage } from "@orso/utils";
+import { GIT_WAITING } from "@/core/api";
+import { useAssistantStore } from "@/modules/assistant";
 import { newTaskOpen } from "./newTask";
 import ProtectionHint from "./ProtectionHint.vue";
 import { PR_STATE_LABEL } from "./prStatus";
@@ -25,6 +27,7 @@ import { useBranchChangesStore } from "./branchChanges";
  */
 const props = defineProps<{ projectId: string; repo: string | null }>();
 const store = useChangesStore();
+const assistant = useAssistantStore();
 
 type StatusIcon = { name: string; class: string };
 const CHECK_ICON: Record<Exclude<ChecksState, "none">, StatusIcon> = {
@@ -123,7 +126,7 @@ const statusItems = computed<DropdownMenuItem[][]>(() => {
   // Publish puts the task live: last, on its own.
   if (publishing.visible.value) {
     groups.push([{
-      label: store.publishing ? "Publishing…" : "Publish",
+      label: publishing.label.value,
       description: publishing.canMerge.value ? "Put this task on the live site" : publishing.disabledReason.value,
       icon: "i-hugeicons-rocket-01",
       // The spinner replaces the rocket while publishing, and the menu stays open to show it.
@@ -208,7 +211,8 @@ function openChanges() {
         color="primary"
         size="sm"
         icon="i-hugeicons-plus-sign"
-        label="New task"
+        :label="assistant.gitReady ? 'New task' : GIT_WAITING"
+        :disabled="!assistant.gitReady"
         data-testid="header-new-task"
         @click="newTaskOpen = true"
       />

@@ -14,6 +14,8 @@ import ConfirmSwitchDialog from "./ConfirmSwitchDialog.vue";
 import DeleteChangeDialog from "./DeleteChangeDialog.vue";
 import type { Change, PrState } from "@/core/types";
 import { isContentTask, useChangesStore } from "./store";
+import { GIT_WAITING } from "@/core/api";
+import { useAssistantStore } from "@/modules/assistant";
 
 /**
  * `embedded` draws the change list in the page (rail panel) instead of a second popup.
@@ -28,6 +30,9 @@ const props = defineProps<{
   badge?: boolean;
 }>();
 const store = useChangesStore();
+const assistant = useAssistantStore();
+/** New task makes a branch, so it waits while orso's own git downloads. */
+const newTaskLabel = computed(() => (assistant.gitReady ? "New task" : GIT_WAITING));
 
 /** Parent (ChangePanel) can bind this to swap the whole panel into the picker. */
 const open = defineModel<boolean>("open", { default: false });
@@ -154,7 +159,7 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
   if (!props.split || open.value) {
     groupsList.push({
       id: "actions",
-      items: [{ label: "New task", icon: "i-hugeicons-plus-sign", "data-testid": "new-change", onSelect: onNewChange }],
+      items: [{ label: newTaskLabel.value, icon: "i-hugeicons-plus-sign", disabled: !assistant.gitReady, "data-testid": "new-change", onSelect: onNewChange }],
     });
   }
   return groupsList;
@@ -172,7 +177,8 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
           variant="outline"
           size="sm"
           icon="i-hugeicons-plus-sign"
-          label="New task"
+          :label="newTaskLabel"
+          :disabled="!assistant.gitReady"
           class="min-w-0 flex-1 justify-center"
           data-testid="new-change"
           @click="showNewChange = true"
@@ -223,7 +229,8 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
         variant="outline"
         size="sm"
         icon="i-hugeicons-plus-sign"
-        label="New task"
+        :label="newTaskLabel"
+        :disabled="!assistant.gitReady"
         class="min-w-0 flex-1 justify-center"
         data-testid="new-change"
         @click="showNewChange = true"

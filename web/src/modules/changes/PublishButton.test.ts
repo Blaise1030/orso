@@ -3,11 +3,15 @@ import { describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import type { PrStatus } from "@/core/types";
+import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 import PublishButton from "./PublishButton.vue";
 import { useChangesStore } from "./store";
+import { emitGitReady, gitDownloading } from "@/test/managedGit";
 
 const h = vi.hoisted(() => ({ toastError: vi.fn(), toastSuccess: vi.fn() }));
 vi.mock("@/lib/toast", () => ({ toast: { error: h.toastError, success: h.toastSuccess } }));
+const d = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
+vi.mock("@/core/daemon", () => ({ useDaemon: () => d.daemon }));
 
 const open: PrStatus = {
   number: 1,
@@ -22,6 +26,7 @@ const open: PrStatus = {
 const merged: PrStatus = { ...open, state: "merged" };
 
 function mountWith(opts: { status?: PrStatus | null; repo?: string | null } = {}) {
+  d.daemon = createFakeDaemon();
   setActivePinia(createPinia());
   const store = useChangesStore();
   if (opts.status !== null) store.status = opts.status ?? open;
@@ -37,6 +42,20 @@ describe("PublishButton", () => {
   it("shows on a GitHub-backed active change that isn't live yet", () => {
     const { wrapper } = mountWith();
     expect(wrapper.get('[data-testid="publish-change"]').text()).toBe("Publish");
+  });
+
+  it("is disabled with Downloading Git… while git downloads, and turns on when git is ready (F3.2)", async () => {
+    const { wrapper } = mountWith();
+    gitDownloading();
+    await flushPromises();
+    const button = () => wrapper.get('[data-testid="publish-change"]');
+    expect(button().text()).toBe("Downloading Git…");
+    expect(button().attributes("disabled")).toBeDefined();
+
+    emitGitReady(d.daemon);
+    await flushPromises();
+    expect(button().text()).toBe("Publish");
+    expect(button().attributes("disabled")).toBeUndefined();
   });
 
   it("is hidden for template projects without a GitHub repo", () => {
