@@ -297,3 +297,79 @@ export function siteBuilderRow(node: RuntimeStatus | null): AssistantRow {
     reason: null,
   });
 }
+
+/** The onboarding "Site builder" card: Node and, on a Mac, orso's own git, shown as one. */
+export interface SiteBuilderCard {
+  /** One phase for both: ready only when every part is ready. */
+  phase: RuntimePhase;
+  /** 0–100 across the parts this download covers, while it runs; else null. */
+  progress: number | null;
+  /** The download size of what is still missing; null when nothing is (or no size is known). */
+  downloadBytes: number | null;
+  /** The first failed part's error, while one has failed. */
+  message: string | null;
+  /** Node's version and source, for the ready line. */
+  version: string | null;
+  source: RuntimeSource | null;
+}
+
+function isReady(runtime: RuntimeStatus): boolean {
+  return runtime.phase === "ready" || runtime.phase === "updateAvailable";
+}
+
+/** How much of one part is done, 0–1. */
+function doneFraction(runtime: RuntimeStatus): number {
+  if (isReady(runtime) || runtime.phase === "finishing") return 1;
+  if (runtime.phase === "downloading") return (clampProgress(runtime.progress) ?? 0) / 100;
+  return 0;
+}
+
+/**
+ * Combine Node and git into the one card onboarding shows. `git` is null where orso runs the
+ * system git (Linux), and the card is Node's alone. `counted` names the parts this download
+ * covers (each part seen missing while the card was open), so the bar neither starts part
+ * full for a part that was already installed nor drops back when one part finishes first.
+ */
+export function siteBuilderCard(
+  node: RuntimeStatus | null,
+  git: RuntimeStatus | null,
+  counted: readonly ("node" | "git")[],
+): SiteBuilderCard {
+  const parts = (
+    [
+      ["node", node],
+      ["git", git],
+    ] as const
+  ).filter((entry): entry is readonly ["node" | "git", RuntimeStatus] => entry[1] != null);
+  const runtimes = parts.map(([, runtime]) => runtime);
+  const missing = runtimes.filter((runtime) => !isReady(runtime));
+  const failed = runtimes.filter((runtime) => runtime.phase === "downloadError");
+
+  let phase: RuntimePhase;
+  if (failed.length) phase = "downloadError";
+  else if (!missing.length) phase = runtimes.some((r) => r.phase === "updateAvailable") ? "updateAvailable" : "ready";
+  else if (missing.some((r) => r.phase === "notDownloaded")) phase = "notDownloaded";
+  else if (missing.every((r) => r.phase === "finishing")) phase = "finishing";
+  else phase = "downloading";
+
+  let progress: number | null = null;
+  if (phase === "downloading" || phase === "finishing") {
+    const inBar = parts.filter(([id, runtime]) => counted.includes(id) || !isReady(runtime)).map(([, r]) => r);
+    // Weigh each part by its size; equally when a size is unknown.
+    const sized = inBar.every((r) => (r.downloadBytes ?? 0) > 0);
+    const weight = (r: RuntimeStatus) => (sized ? r.downloadBytes! : 1);
+    const total = inBar.reduce((sum, r) => sum + weight(r), 0);
+    const done = inBar.reduce((sum, r) => sum + weight(r) * doneFraction(r), 0);
+    progress = clampProgress(total > 0 ? (done / total) * 100 : 0);
+  }
+
+  const sizes = missing.map((r) => r.downloadBytes ?? 0).filter((bytes) => bytes > 0);
+  return {
+    phase,
+    progress,
+    downloadBytes: sizes.length ? sizes.reduce((sum, bytes) => sum + bytes, 0) : null,
+    message: failed.find((r) => r.message)?.message ?? null,
+    version: node?.version ?? null,
+    source: node?.source ?? null,
+  };
+}

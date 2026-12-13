@@ -8,6 +8,6 @@ export { default as ProviderRow } from "./ProviderRow.vue";
 export { assistantDialogOpen, openAssistantSetup } from "./dialog";
 export { installGuide, INSTALL_GUIDES } from "./install";
 export { formatDownloadSize, sourceLabel } from "./presentation";
-export { PROVIDER_NAMES, deriveRow } from "./rows";
-export type { AssistantRow, RowTone, RowAction } from "./rows";
+export { PROVIDER_NAMES, deriveRow, siteBuilderCard } from "./rows";
+export type { AssistantRow, RowTone, RowAction, SiteBuilderCard } from "./rows";
 export { useAssistantStore, toastSetupCheckFailed } from "./store";

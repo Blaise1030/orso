@@ -15,10 +15,12 @@ import UPageHeader from "@nuxt/ui/components/PageHeader.vue";
 import URadioGroup from "@nuxt/ui/components/RadioGroup.vue";
 import UProgress from "@nuxt/ui/components/Progress.vue";
 import { useDaemon } from "@/core/daemon";
-import type { RuntimeStatus, SetupProvider, SetupStatus } from "@/core/types";
+import { ApiError } from "@/core/api";
+import type { RuntimePhase, RuntimeStatus, SetupProvider, SetupStatus } from "@/core/types";
+import { errorMessage } from "@orso/utils";
 import BearMark from "@/app/BearMark.vue";
 import { ProviderIcon } from "@/modules/chat";
-import { PROVIDER_NAMES, deriveRow, type AssistantRow, type RowTone, formatDownloadSize, sourceLabel, CliGuide, toastSetupCheckFailed, useAssistantStore, installGuide } from "@/modules/assistant";
+import { PROVIDER_NAMES, deriveRow, type AssistantRow, type RowTone, formatDownloadSize, sourceLabel, CliGuide, toastSetupCheckFailed, useAssistantStore, installGuide, siteBuilderCard } from "@/modules/assistant";
 import { GhGuide, useGithubStore, GH_COMMANDS } from "@/modules/github";
 import { SettingsRow } from "@/modules/settings";
 import { onboardingStartStep } from "@/app/setup";
@@ -90,7 +92,7 @@ const view = computed(() => freshStatus(status.value));
 const checking = ref(false);
 const failed = ref(false);
 
-/** Git and the GitHub account stay system tools; the assistant is downloaded here. */
+/** The GitHub tools and account stay the user's; the assistant is set up here. */
 async function recheck() {
   checking.value = true;
   try {
@@ -187,7 +189,6 @@ const terminalLabel = ref<string | null>(null);
 
 /** The friendly line for a command, e.g. "Installing OpenCode". */
 function labelFor(cmd: string): string | null {
-  if (cmd === GH_COMMANDS.git) return "Installing Git";
   if (cmd === GH_COMMANDS.install) return "Installing the GitHub tools";
   if (cmd === GH_COMMANDS.signIn) return "Signing in to GitHub";
   for (const id of CARD_ORDER) {
@@ -271,14 +272,47 @@ const observer =
       );
 onBeforeUnmount(() => observer?.disconnect());
 
-// Step 2: the site builder.
-const site = computed(() => assistant.siteBuilder);
+// Step 2: the site builder. One card covers Node and, on a Mac, orso's own git, which starts
+// downloading by itself when orso starts: Download starts Node and joins git's download.
 const sitePresent = computed(() => assistant.node != null);
+const git = computed<RuntimeStatus | null>(() => assistant.snapshot?.git ?? null);
+
+/**
+ * What the card shows for git after it asked the daemon itself, until git's own events say
+ * otherwise: "downloading" once the daemon took (or was already running) the download, or the
+ * error when the request itself failed. `from` is git's phase when the request went out.
+ */
+const gitStarted = ref<{ from: RuntimePhase; patch: Partial<RuntimeStatus> } | null>(null);
+watch(
+  () => git.value?.phase,
+  (phase) => {
+    if (gitStarted.value && phase !== gitStarted.value.from) gitStarted.value = null;
+  },
+);
+const gitShown = computed<RuntimeStatus | null>(() => {
+  const started = gitStarted.value;
+  if (!git.value || !started || git.value.phase !== started.from) return git.value;
+  return { ...git.value, ...started.patch };
+});
+
+/** The parts seen missing while the card is open: they make up its progress bar. */
+const counted = ref<("node" | "git")[]>([]);
+watch(
+  [() => assistant.node, gitShown],
+  ([node, gitNow]) => {
+    for (const [id, runtime] of [["node", node], ["git", gitNow]] as const) {
+      if (!runtime || counted.value.includes(id)) continue;
+      if (runtime.phase !== "ready" && runtime.phase !== "updateAvailable") counted.value = [...counted.value, id];
+    }
+  },
+  { immediate: true },
+);
+
+const site = computed(() => siteBuilderCard(assistant.node, gitShown.value, counted.value));
 const siteReady = computed(
   () =>
     !sitePresent.value ||
-    assistant.node?.phase === "ready" ||
-    assistant.node?.phase === "updateAvailable",
+    ((site.value.phase === "ready" || site.value.phase === "updateAvailable") && assistant.gitReady),
 );
 
 const siteLabel = computed(() => {
@@ -318,16 +352,51 @@ const siteIcon = computed(() => {
   }
 });
 
+/**
+ * Ask the daemon for git directly: the store would read its `Busy` answer (git's startup
+ * download is already running) as a failed download, and here it means the card has joined it.
+ */
+async function startGit(kind: "download" | "retry") {
+  const from = git.value?.phase ?? "notDownloaded";
+  gitStarted.value = { from, patch: { phase: "downloading", progress: 0, message: null } };
+  try {
+    if (kind === "retry") await daemon.api.retryRuntime("git");
+    else await daemon.api.downloadRuntime("git");
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 409) return;
+    if (gitStarted.value?.from === from) {
+      gitStarted.value = { from, patch: { phase: "downloadError", progress: null, message: errorMessage(e) } };
+    }
+  }
+}
+
+/** Start (or retry) whatever is still missing; a part already downloading or ready is left alone. */
+function fetchMissing() {
+  const node = assistant.node;
+  if (node?.phase === "notDownloaded") void assistant.download("node");
+  else if (node?.phase === "downloadError") void assistant.retry("node");
+  const gitPhase = gitShown.value?.phase;
+  if (gitPhase === "notDownloaded") void startGit("download");
+  else if (gitPhase === "downloadError") void startGit("retry");
+}
+
+function cancelSite() {
+  const busy = (phase: RuntimePhase | undefined) => phase === "downloading" || phase === "finishing";
+  if (busy(assistant.node?.phase)) void assistant.cancel("node");
+  if (busy(gitShown.value?.phase)) {
+    gitStarted.value = null;
+    void assistant.cancel("git");
+  }
+}
+
 function startSite() {
   switch (site.value.phase) {
     case "notDownloaded":
-      void assistant.download("node");
+    case "downloadError":
+      fetchMissing();
       break;
     case "downloading":
-      void assistant.cancel("node");
-      break;
-    case "downloadError":
-      void assistant.retry("node");
+      cancelSite();
       break;
     case "ready":
     case "updateAvailable":
@@ -343,16 +412,8 @@ const githubSignedIn = computed(
   () => (gh.user != null && !freshHidesGithubUser()) || view.value?.githubSignedIn === true,
 );
 
-/** Git and the GitHub tools share one row shape; the GitHub guide says how to get them. */
+/** The GitHub tools row; the GitHub guide says how to get them. orso brings its own git. */
 const tools = computed(() => [
-  {
-    id: "git",
-    testId: "onboarding-git",
-    icon: "i-hugeicons-git-branch",
-    title: "Git",
-    description: "Keeps the history of every change to your sites.",
-    ready: view.value?.git === true,
-  },
   {
     id: "tools",
     testId: "onboarding-github-tools",
@@ -386,7 +447,7 @@ function resolveSiteReady(): boolean {
     // No status yet: stay put. Status without node: older daemon, site builder not required.
     return status.value != null;
   }
-  return node.phase === "ready" || node.phase === "updateAvailable";
+  return (node.phase === "ready" || node.phase === "updateAvailable") && assistant.gitReady;
 }
 
 /** Skip finished steps so a Connected assistant does not reopen on step 1. */
@@ -404,7 +465,9 @@ function syncStartStep() {
   }
 }
 
-watch([() => assistant.providers, () => assistant.node, status], syncStartStep, { deep: true });
+watch([() => assistant.providers, () => assistant.node, () => assistant.gitReady, status], syncStartStep, {
+  deep: true,
+});
 
 onMounted(() => {
   if (!status.value) {
@@ -631,20 +694,21 @@ function dotLabel(n: Step): string {
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="text-highlighted font-medium">Site builder</span>
                   <UBadge
-                    v-if="site.phase === 'ready' || site.phase === 'updateAvailable'"
+                    v-if="siteReady && sitePresent"
                     color="success"
                     variant="subtle"
                     size="sm"
                     label="Ready"
+                    data-testid="onboarding-site-ready"
                   />
                 </div>
                 <p class="text-muted text-sm">Lets orso build and preview your site.</p>
                 <p
-                  v-if="formatDownloadSize(site.provider.runtime?.downloadBytes)"
+                  v-if="formatDownloadSize(site.downloadBytes)"
                   class="text-muted text-xs"
                   data-testid="onboarding-site-size"
                 >
-                  {{ formatDownloadSize(site.provider.runtime?.downloadBytes) }}
+                  {{ formatDownloadSize(site.downloadBytes) }}
                 </p>
                 <p
                   v-if="
@@ -671,8 +735,17 @@ function dotLabel(n: Step): string {
               />
             </div>
 
+            <p
+              v-if="sitePresent && site.phase === 'downloadError'"
+              class="text-error text-sm"
+              role="alert"
+              data-testid="onboarding-site-error"
+            >
+              The download didn't finish{{ site.message ? `: ${site.message}` : "." }}
+            </p>
+
             <div
-              v-if="sitePresent && site.phase === 'downloading'"
+              v-if="sitePresent && (site.phase === 'downloading' || site.phase === 'finishing')"
               class="flex items-center gap-3"
               data-testid="onboarding-site-progress"
             >

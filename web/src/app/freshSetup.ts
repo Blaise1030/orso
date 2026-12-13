@@ -3,8 +3,8 @@
 // guide" opens onboarding in a dev build; never in production.
 //
 // Each item counts as not done until its command succeeds in onboarding's
-// terminal this session; after that the real status applies again. Git is left
-// alone: `xcode-select --install` fails when Git is already there.
+// terminal this session; after that the real status applies again. The site
+// builder (Node and orso's own git) is left alone: it has no command to run.
 
 import { reactive, ref } from "vue";
 import type { SetupProvider, SetupStatus } from "@/core/types";
