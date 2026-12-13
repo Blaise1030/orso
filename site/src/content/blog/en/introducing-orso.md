@@ -15,6 +15,8 @@ My website-building journey started as a teenager, with the simplicity of [Unive
 
 I wanted that same feeling for myself, so I built my own website builder as a React SPA, using react-grid-editor for the layout. I didn't know web development or SSR then. Once I was deeper in the industry and into static hosting, I used [GrapesJS](https://grapesjs.com) to edit static sites on S3, with Alpine.js and Tailwind. That idea never took off. The market was crowded, and reliability kept getting in the way.
 
+### Now to the AI age
+
 [Lovable](https://lovable.dev) showed me that AI can do the hard part my old static builder never could. [PagesCMS](https://pagescms.org) showed me something else: your repository is already a CMS.
 
 So why pay again for inference you already subscribe to? And on a team, how do you still change things fast?
