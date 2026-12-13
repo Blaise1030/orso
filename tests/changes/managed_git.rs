@@ -42,6 +42,16 @@ async fn a_sync_and_a_conflict_preview_run_only_managed_git() {
     assert_eq!(detail["files"][0]["path"], "index.html", "{detail}");
 
     let calls = daemon.managed_calls_in(&site);
+    // Startup work that waited while git downloaded ran once it was ready: the author check
+    // and the prune of stale conflict preview worktrees.
+    for command in ["config --local user.name", "worktree prune"] {
+        assert!(
+            calls
+                .iter()
+                .any(|args| args.contains(&format!(" {command} "))),
+            "git {command} did not run once git was ready: {calls:?}"
+        );
+    }
     for command in ["fetch", "merge-tree", "update-ref", "cat-file"] {
         assert!(
             ran(&calls, command),

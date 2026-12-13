@@ -30,6 +30,9 @@ pub fn use_cases(state: &AppState) -> UseCases {
 pub fn start_subscribers(state: &AppState) {
     crate::review::http::clean_assets_on_merge(state);
     follow_git_ready(state);
+    // Background work turned away while managed git downloaded runs once it is ready.
+    state.projects.clone().rescan_when_git_ready(&state.events);
+    state.conflict_previews.rerun_when_git_ready(&state.events);
 }
 
 /// When managed git becomes ready or is updated: run git from the new install, give npm and

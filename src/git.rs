@@ -51,7 +51,72 @@ pub fn set_git_bin(bin: GitBin) {
 
 /// The git orso runs now.
 pub fn current_git_bin() -> GitBin {
+    #[cfg(test)]
+    if let Some(bin) = THREAD_GIT.with(|git| git.borrow().clone()) {
+        return bin;
+    }
     GIT_BIN.read().unwrap_or_else(|p| p.into_inner()).clone()
+}
+
+/// Background work that needs git and was turned away with `git_not_ready` says so in the log
+/// once, however often it is turned away, so a long download doesn't flood the log.
+#[derive(Debug, Default)]
+pub(crate) struct GitWaitLog {
+    logged: std::sync::atomic::AtomicBool,
+}
+
+impl GitWaitLog {
+    /// Notes that `work` waits for git; only the first note is logged.
+    pub(crate) fn note(&self, work: &str) {
+        if !self.logged.swap(true, std::sync::atomic::Ordering::Relaxed) {
+            eprintln!("orso: {work} waits until git has downloaded");
+        }
+    }
+
+    /// Lines logged so far: 0 or 1.
+    #[cfg(test)]
+    pub(crate) fn lines(&self) -> usize {
+        usize::from(self.logged.load(std::sync::atomic::Ordering::Relaxed))
+    }
+}
+
+/// Whether `error` says managed git is still downloading.
+pub(crate) fn is_not_ready(error: &ApiError) -> bool {
+    error.code == ErrorCode::GitNotReady
+}
+
+/// Runs `work` once now if git is ready, then each time [`crate::events::GIT_READY`] is
+/// published: how background work that was turned away with `git_not_ready` runs again.
+pub(crate) fn when_ready<F, Fut>(events: &crate::events::EventBus, work: F)
+where
+    F: Fn() -> Fut + Send + 'static,
+    Fut: std::future::Future<Output = ()> + Send,
+{
+    use tokio::sync::broadcast::error::RecvError;
+    if tokio::runtime::Handle::try_current().is_err() {
+        return;
+    }
+    let mut rx = events.subscribe();
+    tokio::spawn(async move {
+        // Git may have become ready before this subscriber started.
+        if git_bin().is_ok() {
+            work().await;
+        }
+        loop {
+            match rx.recv().await {
+                Ok(text) => {
+                    let ready = serde_json::from_str::<serde_json::Value>(&text)
+                        .is_ok_and(|event| event["type"] == crate::events::GIT_READY);
+                    if ready {
+                        work().await;
+                    }
+                }
+                // The missed events may have included it.
+                Err(RecvError::Lagged(_)) => work().await,
+                Err(RecvError::Closed) => break,
+            }
+        }
+    });
 }
 
 /// The git program to run: the launcher when managed, `git` otherwise, `git_not_ready` while
@@ -88,6 +153,39 @@ pub(crate) fn test_override(bin: GitBin) -> TestGit {
     TestGit {
         previous,
         _lock: lock,
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    static THREAD_GIT: std::cell::RefCell<Option<GitBin>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Tests: run git as `bin` on this thread only, until the guard drops. A `#[tokio::test]` runs
+/// its spawned tasks on its own thread, so they see it too; other tests never do. For states
+/// that would break tests running beside it, such as `NotReady`.
+#[cfg(test)]
+pub(crate) fn test_override_on_this_thread(bin: GitBin) -> ThreadGit {
+    THREAD_GIT.with(|git| *git.borrow_mut() = Some(bin));
+    ThreadGit(std::marker::PhantomData)
+}
+
+/// See [`test_override_on_this_thread`]. Not `Send`: it belongs to its thread.
+#[cfg(test)]
+pub(crate) struct ThreadGit(std::marker::PhantomData<*const ()>);
+
+#[cfg(test)]
+impl ThreadGit {
+    /// Switch this thread's git, e.g. from `NotReady` to an installed one.
+    pub(crate) fn set(&self, bin: GitBin) {
+        THREAD_GIT.with(|git| *git.borrow_mut() = Some(bin));
+    }
+}
+
+#[cfg(test)]
+impl Drop for ThreadGit {
+    fn drop(&mut self) {
+        THREAD_GIT.with(|git| *git.borrow_mut() = None);
     }
 }
 

@@ -14,6 +14,7 @@ pub mod init;
 use std::collections::HashSet;
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -152,6 +153,9 @@ pub struct ProjectRegistry {
     /// A mutex so a Node download that finishes after daemon start is picked up.
     install_path: std::sync::Mutex<Option<std::ffi::OsString>>,
     inner: Mutex<Inner>,
+    /// The identity [`Self::ensure_identities`] waits to apply until managed git is ready.
+    identity_waiting: std::sync::Mutex<Option<Identity>>,
+    git_wait: crate::git::GitWaitLog,
 }
 
 impl ProjectRegistry {
@@ -169,16 +173,58 @@ impl ProjectRegistry {
         }
     }
 
-    /// Daemon start: projects created before per-repo identities get `identity`.
+    /// Daemon start: projects created before per-repo identities get `identity`. While managed
+    /// git downloads, the scan waits for it: nothing is set, it is logged once, and
+    /// [`Self::rescan_when_git_ready`] runs it then.
     pub async fn ensure_identities(&self, identity: &Identity) {
+        while !self.scan_identities(identity).await {
+            self.git_wait.note("Setting commit authors in projects");
+            *self.identity_waiting() = Some(identity.clone());
+            // Git may have become ready, and `GIT_READY` gone by, since it turned the scan away.
+            if crate::git::git_bin().is_err() || self.identity_waiting().take().is_none() {
+                return;
+            }
+        }
+    }
+
+    /// Sets `identity` where a project has none. `false` when git isn't ready yet.
+    async fn scan_identities(&self, identity: &Identity) -> bool {
+        if crate::git::git_bin().is_err() {
+            return false;
+        }
         let dirs = Self::dirs(&*self.inner.lock().await);
         for dir in dirs {
             if !crate::git::has_identity(&dir).await {
-                if let Err(e) = crate::git::set_identity(&dir, identity).await {
-                    eprintln!("orso: cannot set git identity in {}: {e}", dir.display());
+                match crate::git::set_identity(&dir, identity).await {
+                    Err(e) if crate::git::is_not_ready(&e) => return false,
+                    Err(e) => {
+                        eprintln!("orso: cannot set git identity in {}: {e}", dir.display())
+                    }
+                    Ok(()) => {}
                 }
             }
         }
+        true
+    }
+
+    fn identity_waiting(&self) -> std::sync::MutexGuard<'_, Option<Identity>> {
+        self.identity_waiting
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+    }
+
+    /// Runs the identity scan turned away while git downloaded, each time
+    /// [`crate::events::GIT_READY`] is published. Started once, from `composition`.
+    pub fn rescan_when_git_ready(self: Arc<Self>, events: &crate::events::EventBus) {
+        crate::git::when_ready(events, move || {
+            let registry = self.clone();
+            async move {
+                let waiting = registry.identity_waiting().take();
+                if let Some(identity) = waiting {
+                    registry.ensure_identities(&identity).await;
+                }
+            }
+        });
     }
 
     /// Open the registry, loading any persisted projects whose directory still exists.
@@ -216,6 +262,8 @@ impl ProjectRegistry {
                 projects,
                 ..Inner::default()
             }),
+            identity_waiting: std::sync::Mutex::new(None),
+            git_wait: crate::git::GitWaitLog::default(),
         }
     }
 
@@ -922,6 +970,66 @@ mod tests {
                 fake.calls_in(&dir)
             );
         }
+    }
+
+    fn local_name(dir: &Path) -> Option<String> {
+        let out = std::process::Command::new("git")
+            .args(["config", "--local", "user.name"])
+            .current_dir(dir)
+            .output()
+            .unwrap();
+        out.status
+            .success()
+            .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
+    }
+
+    #[tokio::test]
+    async fn while_git_downloads_the_identity_scan_waits_and_runs_once_git_is_ready() {
+        let tmp = tempfile::tempdir().unwrap();
+        let registry = Arc::new(ProjectRegistry::open(tmp.path().to_path_buf(), false));
+        let mut dirs = Vec::new();
+        for name in ["One", "Two"] {
+            let info = registry.create(name).await.unwrap();
+            let dir = tmp.path().join(&info.id);
+            // A project from before per-repo identities.
+            for key in ["user.name", "user.email"] {
+                let out = std::process::Command::new("git")
+                    .args(["config", "--local", "--unset", key])
+                    .current_dir(&dir)
+                    .output()
+                    .unwrap();
+                assert!(out.status.success());
+            }
+            dirs.push(dir);
+        }
+        let ada = Identity {
+            name: "Ada".into(),
+            email: "ada@example.com".into(),
+        };
+        let events = crate::events::EventBus::new();
+        let git_bin = crate::git::test_override_on_this_thread(crate::git::GitBin::NotReady);
+        registry.clone().rescan_when_git_ready(&events);
+
+        registry.ensure_identities(&ada).await;
+        registry.ensure_identities(&ada).await;
+
+        assert_eq!(registry.git_wait.lines(), 1, "logged once for both scans");
+        assert!(dirs.iter().all(|dir| local_name(dir).is_none()));
+        let fake = crate::git::fake::FakeGit::new();
+        git_bin.set(crate::git::GitBin::Managed(fake.launcher.clone()));
+        events.emit(crate::events::GIT_READY, serde_json::json!({}));
+        let deadline = std::time::Instant::now() + Duration::from_secs(30);
+        while !dirs
+            .iter()
+            .all(|dir| local_name(dir).as_deref() == Some("Ada"))
+        {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "the scan never ran again"
+            );
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert!(fake.ran(&dirs[0], "config --local user.name Ada"));
     }
 
     #[test]

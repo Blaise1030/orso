@@ -25,6 +25,9 @@ use crate::settings::{self, ProjectSettings};
 pub enum BuildError {
     Unavailable(String),
     Invalid(String),
+    /// Managed git is still downloading: nothing was built, nothing was written. Not a
+    /// failure; the build can run once git is ready.
+    GitNotReady,
 }
 
 /// Builds `revision` and moves its `dist` to `out`. The site builds with its own base (`/`
@@ -41,6 +44,8 @@ pub async fn build(
     timeout: Duration,
 ) -> Result<(), BuildError> {
     let unavailable = |e: std::io::Error| BuildError::Unavailable(e.to_string());
+    // Checked before anything is written, so a turned-away build leaves nothing behind.
+    crate::git::git_bin().map_err(git_error)?;
     let settings = settings::load(repo).unwrap_or_else(|_| ProjectSettings::defaults());
     if !settings.site_dir(repo).join("package.json").is_file() {
         return Err(BuildError::Unavailable(
@@ -78,7 +83,7 @@ async fn build_in(
 ) -> Result<(), BuildError> {
     let unavailable = |e: std::io::Error| BuildError::Unavailable(e.to_string());
     let output = crate::git::command()
-        .map_err(|e| BuildError::Unavailable(e.message))?
+        .map_err(git_error)?
         .args(NO_HOOKS)
         .args(["worktree", "add", "--detach", "--quiet"])
         .arg(tmp)
@@ -135,6 +140,15 @@ async fn build_in(
     }
     tokio::fs::rename(&dist, out).await.map_err(unavailable)?;
     Ok(())
+}
+
+/// The build error for a git that can't be started.
+fn git_error(error: crate::error::ApiError) -> BuildError {
+    if crate::git::is_not_ready(&error) {
+        BuildError::GitNotReady
+    } else {
+        BuildError::Unavailable(error.message)
+    }
 }
 
 /// Git config that keeps a checked-out revision's hooks (and the repo's) from running.
@@ -295,7 +309,7 @@ impl Drop for BuildGroup {
 mod tests {
     use super::*;
     use crate::git::fake::FakeGit;
-    use crate::git::{test_override, GitBin};
+    use crate::git::{test_override, test_override_on_this_thread, GitBin};
     use std::fs;
     use std::process::Command as StdCommand;
 
@@ -476,6 +490,22 @@ mod tests {
         assert!(out.join("index.html").is_file());
         assert_eq!(worktrees(&repo), 1);
         assert!(leftovers(&base, &out).is_empty());
+    }
+
+    #[tokio::test]
+    async fn while_git_downloads_a_build_is_turned_away_and_writes_nothing() {
+        let temp = tempfile::tempdir().unwrap();
+        let repo = temp.path().join("repo");
+        let rev = fixture(&repo, ".", WRITES_DIST);
+        let base = temp.path().join("previews");
+        let out = base.join("out");
+        let _git = test_override_on_this_thread(GitBin::NotReady);
+
+        let result = build(&repo, &rev, &out, Duration::from_secs(60)).await;
+
+        assert!(matches!(result, Err(BuildError::GitNotReady)), "{result:?}");
+        assert!(!base.exists(), "a turned-away build left {base:?}");
+        assert_eq!(worktrees(&repo), 1);
     }
 
     #[tokio::test]
