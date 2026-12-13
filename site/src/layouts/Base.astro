@@ -85,6 +85,11 @@ const languages = localeKeys.map((key) => ({
     <meta property="og:type" content={type} />
     <meta property="og:site_name" content={site.name} />
     <meta property="og:locale" content={locales[locale].intl.replace("-", "_")} />
+    {localeKeys
+      .filter((key) => key !== locale)
+      .map((key) => (
+        <meta property="og:locale:alternate" content={locales[key].intl.replace("-", "_")} />
+      ))}
     <meta property="og:title" content={title ?? fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
@@ -97,6 +102,7 @@ const languages = localeKeys.map((key) => ({
     <meta name="twitter:title" content={title ?? fullTitle} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content={imageAlt} />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content={themeColors.light} />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content={themeColors.dark} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
