@@ -265,7 +265,10 @@ pub fn agent_env(state: &AppState, project: &str) -> Vec<(String, String)> {
             "ORSO_HOOK_EXE".into(),
             state.config.hook_exe_path().to_string_lossy().into_owned(),
         ),
-        ("ORSO_REAL_GIT".into(), real_git().to_string_lossy().into_owned()),
+        (
+            "ORSO_REAL_GIT".into(),
+            real_git().to_string_lossy().into_owned(),
+        ),
     ];
     // Always set PATH, even when the git shim is unavailable: a Finder-launched
     // app otherwise has launchd's minimal PATH for chat subprocesses.

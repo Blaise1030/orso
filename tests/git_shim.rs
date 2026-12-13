@@ -269,7 +269,11 @@ mod managed {
             let mut tar = tar::Builder::new(&mut gz);
             for (name, data, mode) in [
                 ("./bin/git", script.as_bytes(), 0o755),
-                ("./etc/gitconfig", b"[include]\n  path=/etc/gitconfig\n", 0o644),
+                (
+                    "./etc/gitconfig",
+                    b"[include]\n  path=/etc/gitconfig\n",
+                    0o644,
+                ),
             ] {
                 let mut header = tar::Header::new_gnu();
                 header.set_size(data.len() as u64);
@@ -356,7 +360,10 @@ mod managed {
             installer.runtimes.download(RuntimeId::Git).await.unwrap();
             let state = AppState::with_options(config, install, devserver);
             orso::composition::start_managed_git(&state);
-            let launcher = runtime_dir.join("git").join(GIT_VERSION).join("orso-bin/git");
+            let launcher = runtime_dir
+                .join("git")
+                .join(GIT_VERSION)
+                .join("orso-bin/git");
             assert_eq!(
                 orso::git::current_git_bin(),
                 orso::git::GitBin::Managed(launcher.clone()),
@@ -427,7 +434,8 @@ mod managed {
 /// launcher with the environment a chat gets, run the managed git and succeed.
 #[tokio::test]
 async fn the_assistants_git_status_and_commit_run_the_managed_git() {
-    let git = managed::ManagedGit::installed(false, orso::devserver::DevServerOptions::disabled()).await;
+    let git =
+        managed::ManagedGit::installed(false, orso::devserver::DevServerOptions::disabled()).await;
     let env = orso::http::chat::agent_env(&git.state, "site");
     let shim = git.projects.join(".orso/bin/git");
     let repo = managed::repo(&git.tmp.path().join("work"));
@@ -476,4 +484,165 @@ async fn the_assistants_git_status_and_commit_run_the_managed_git() {
         String::from_utf8_lossy(&subject.stdout),
         "Edit by the assistant\n"
     );
+}
+
+/// F4.3: the shim execs the git it is handed (the managed git launcher), never the first `git`
+/// on `PATH`.
+#[tokio::test]
+async fn the_shim_execs_the_managed_git_launcher_not_the_first_git_on_path() {
+    let git =
+        managed::ManagedGit::installed(false, orso::devserver::DevServerOptions::disabled()).await;
+    let tripwire_dir = git.tmp.path().join("tripwire");
+    std::fs::create_dir_all(&tripwire_dir).unwrap();
+    let tripwire_log = git.tmp.path().join("tripwire.log");
+    let tripwire = tripwire_dir.join("git");
+    std::fs::write(
+        &tripwire,
+        format!(
+            "#!/bin/sh\necho \"$*\" >> '{}'\nexit 0\n",
+            tripwire_log.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(
+        &tripwire,
+        <std::fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode(0o755),
+    )
+    .unwrap();
+    let repo = managed::repo(&git.tmp.path().join("work"));
+    let path = std::env::join_paths(
+        std::iter::once(tripwire_dir)
+            .chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())),
+    )
+    .unwrap();
+
+    let out = Command::new(orso())
+        .args(["git-shim", "--", "status", "--porcelain"])
+        .env("ORSO_REAL_GIT", &git.launcher)
+        .env("PATH", path)
+        .current_dir(&repo)
+        .output()
+        .unwrap();
+
+    assert!(out.status.success(), "{out:?}");
+    assert!(
+        git.calls_in(&repo)
+            .iter()
+            .any(|(_, args)| args == "status --porcelain"),
+        "the managed git did not run: {:?}",
+        git.calls_in(&repo)
+    );
+    assert!(
+        !tripwire_log.exists(),
+        "the first git on PATH ran: {:?}",
+        std::fs::read_to_string(&tripwire_log)
+    );
+}
+
+/// F4.2: a chat finds the shim first, and managed git's launcher folder before `/usr/bin`.
+#[tokio::test]
+async fn a_chats_path_has_the_shim_first_then_managed_git_before_usr_bin() {
+    let git =
+        managed::ManagedGit::installed(false, orso::devserver::DevServerOptions::disabled()).await;
+
+    let env: std::collections::HashMap<String, String> =
+        orso::http::chat::agent_env(&git.state, "site")
+            .into_iter()
+            .collect();
+
+    let path = env.get("PATH").expect("PATH");
+    assert_eq!(
+        managed::position(path, &git.projects.join(".orso/bin")),
+        Some(0),
+        "{path}"
+    );
+    let launcher = managed::position(path, &git.launcher_dir()).expect("no managed git");
+    let system = managed::position(path, Path::new("/usr/bin")).expect("no /usr/bin");
+    assert!(launcher < system, "managed git after /usr/bin: {path}");
+}
+
+/// F4.2: `npm install` and the dev server find managed git's launcher folder before `/usr/bin`.
+#[tokio::test]
+async fn npm_install_and_the_dev_server_find_managed_git_before_usr_bin() {
+    let seen = tempfile::tempdir().unwrap();
+    let devserver_path = seen.path().join("devserver-path");
+    let devserver = orso::devserver::DevServerOptions::custom({
+        let devserver_path = devserver_path.clone();
+        move |_| {
+            let mut command = tokio::process::Command::new("/bin/sh");
+            command.arg("-c").arg(format!(
+                "printf %s \"$PATH\" > '{}'; sleep 30",
+                devserver_path.display()
+            ));
+            command
+        }
+    });
+    let git = managed::ManagedGit::installed(true, devserver).await;
+    // A site whose install command writes down the `PATH` it was given.
+    let install_path = seen.path().join("install-path");
+    let source = managed::repo(&git.tmp.path().join("source"));
+    std::fs::write(source.join("package.json"), "{}\n").unwrap();
+    std::fs::write(
+        source.join("orso.yml"),
+        format!(
+            "install: printf %s \"$PATH\" > '{}'\n",
+            install_path.display()
+        ),
+    )
+    .unwrap();
+    let commit = Command::new(managed::system_git())
+        .args(["add", "-A"])
+        .current_dir(&source)
+        .status()
+        .unwrap()
+        .success()
+        && Command::new(managed::system_git())
+            .args(["commit", "-q", "-m", "site"])
+            .current_dir(&source)
+            .status()
+            .unwrap()
+            .success();
+    assert!(commit);
+
+    let info = git
+        .state
+        .projects
+        .create_from(
+            "Site",
+            orso::projects::Source::Clone {
+                repo: "test/site".into(),
+                url: source.to_string_lossy().into_owned(),
+                env: Vec::new(),
+            },
+            &orso::git::Identity::orso(),
+        )
+        .await
+        .unwrap();
+    git.state.devservers.start(&info.id).await.unwrap();
+    let devserver_seen = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        loop {
+            match std::fs::read_to_string(&devserver_path) {
+                Ok(path) if !path.is_empty() => return path,
+                _ => tokio::time::sleep(std::time::Duration::from_millis(20)).await,
+            }
+        }
+    })
+    .await
+    .expect("the dev server never started");
+    git.state.devservers.shutdown().await;
+
+    let install_seen = std::fs::read_to_string(&install_path).expect("install never ran");
+    for (what, path) in [
+        ("npm install", install_seen),
+        ("dev server", devserver_seen),
+    ] {
+        let launcher = managed::position(&path, &git.launcher_dir())
+            .unwrap_or_else(|| panic!("{what}: no managed git: {path}"));
+        let system = managed::position(&path, Path::new("/usr/bin"))
+            .unwrap_or_else(|| panic!("{what}: no /usr/bin: {path}"));
+        assert!(
+            launcher < system,
+            "{what}: managed git after /usr/bin: {path}"
+        );
+    }
 }
