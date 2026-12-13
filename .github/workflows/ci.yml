@@ -118,7 +118,7 @@ jobs:
       # `cargo test` here. The crate has no doctests (nextest skips those), so nothing is lost.
       - uses: taiki-e/install-action@v2
         with:
-          tool: nextest
+          tool: nextest@0.9
       - name: Format
         if: matrix.os == 'ubuntu-latest'
         run: cargo fmt --check

@@ -26,7 +26,7 @@ Run these on your own machine before opening a PR. **Local verification is the g
 | Workflow or selector change | `node --test .github/scripts/ci-select.test.mjs` | yes when `.github/scripts/ci-select*` changed |
 
 - Type errors while iterating: `cargo check` (or `cargo clippy`), not `cargo build` or a test run. It skips codegen and linking, so it answers in seconds; run tests once the change compiles.
-- Test runner: `just test` and `just test-affected` use [cargo-nextest](https://nexte.st) when it is installed (`brew install cargo-nextest`), and `cargo test` otherwise. It runs the 40-odd test binaries in parallel: about 2x faster than `cargo test` here, with the same tests. The crate has no doctests, so nothing is skipped.
+- Test runner: `just test` and `just test-affected` use [cargo-nextest](https://nexte.st) when it is installed (`brew install cargo-nextest`), and `cargo test` otherwise. It runs the 40-odd test binaries in parallel: about 2x faster than `cargo test` here, with the same tests. The crate has no doctests, so nothing is skipped. The manual CI workflow uses nextest too.
 - Narrower still while iterating: `cargo test --test <name>`, `cargo test --lib -- <module>::`, or `pnpm -C web exec vitest related --run <file>`. Run `just test-affected` once before the PR.
 - **E2E is part of the gate.** `just test-affected --e2e` runs the specs the change can break. When you add or change a spec, run it alone first: `pnpm -C e2e e2e specs/<module>/<file>.spec.ts` (or `-g "<test name>"`). Never weaken an assertion to get a pass ([e2e/AGENTS.md](../../e2e/AGENTS.md)).
 - Run tests in the foreground with a long enough timeout. Don't move them to the background and poll with `sleep` loops: the wait is the same, and the polling adds more.
