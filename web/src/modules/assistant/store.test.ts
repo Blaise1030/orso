@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
+import { ApiError } from "@/core/api";
 import type {
   RuntimeStatus,
   SetupProvider,
@@ -159,7 +160,7 @@ describe("assistant store", () => {
     expect(downloadRuntime).toHaveBeenCalledWith("opencode");
 
     answer.resolve(runtime({ phase: "downloading", progress: 12 }));
-    await pending;
+    expect(await pending).toBe("answered");
     expect(store.providers[0]!.runtime).toMatchObject({ phase: "downloading", progress: 12 });
   });
 
@@ -258,6 +259,82 @@ describe("assistant store", () => {
       phase: "downloadError",
       progress: null,
       message: "network down",
+    });
+  });
+
+  describe("a Busy answer (that download is already running)", () => {
+    const busy = () =>
+      new ApiError("CONFLICT", "that download is already running; wait for it or cancel it", 409);
+    const busyFor = (git: RuntimeStatus) =>
+      setup({
+        setupStatus: vi.fn(async () => status()),
+        setupRuntimes: vi.fn(async () => snapshot({ git })),
+        downloadRuntime: vi.fn(async () => {
+          throw busy();
+        }),
+        retryRuntime: vi.fn(async () => {
+          throw busy();
+        }),
+      });
+
+    it("download resolves as joined, shows the download running and records no error", async () => {
+      const store = busyFor(runtime({ phase: "notDownloaded", version: null }));
+      await store.load();
+
+      const outcome = await store.download("git");
+
+      expect(store.snapshot?.git).toMatchObject({ phase: "downloading", progress: 0, message: null });
+      expect(store.error).toBeNull();
+      expect(outcome).toBe("joined");
+    });
+
+    it("retry resolves as joined too, clearing the old failure instead of failing again", async () => {
+      const store = busyFor(runtime({ phase: "downloadError", version: null, message: "offline" }));
+      await store.load();
+
+      const outcome = await store.retry("git");
+
+      expect(store.snapshot?.git).toMatchObject({ phase: "downloading", message: null });
+      expect(store.error).toBeNull();
+      expect(outcome).toBe("joined");
+    });
+
+    it.each(["download", "retry"] as const)("%s leaves a phase an event set while the request was out", async (action) => {
+      const answer = deferred<RuntimeStatus>();
+      const store = setup({
+        setupStatus: vi.fn(async () => status()),
+        setupRuntimes: vi.fn(async () => snapshot({ git: runtime({ phase: "notDownloaded", version: null }) })),
+        downloadRuntime: vi.fn(() => answer.promise),
+        retryRuntime: vi.fn(() => answer.promise),
+      });
+      await store.load();
+
+      const pending = store[action]("git");
+      h.daemon.emit({ type: "setup.runtime", runtime: "git", phase: "finishing", progress: 100 });
+      answer.reject(busy());
+
+      const outcome = await pending;
+      expect(store.snapshot?.git).toMatchObject({ phase: "finishing" });
+      expect(outcome).toBe("joined");
+    });
+
+    it.each([
+      ["another daemon error", () => new ApiError("IO", "disk full", 500)],
+      ["a network failure", () => new Error("network down")],
+    ])("still turns %s into Download failed", async (_label, failure) => {
+      const store = setup({
+        setupStatus: vi.fn(async () => status()),
+        setupRuntimes: vi.fn(async () => snapshot({ git: runtime({ phase: "notDownloaded", version: null }) })),
+        downloadRuntime: vi.fn(async () => {
+          throw failure();
+        }),
+      });
+      await store.load();
+
+      const outcome = await store.download("git");
+
+      expect(store.snapshot?.git).toMatchObject({ phase: "downloadError", progress: null, message: failure().message });
+      expect(outcome).toBe("failed");
     });
   });
 
