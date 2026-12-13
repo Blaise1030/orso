@@ -450,9 +450,8 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
       const timedOut = !(await halt(daemon));
       await stub.close();
       await fakeGit.close();
-      // A git the daemon started just before it stopped (say, work that waited for git to be
-      // ready) can still log a line into this folder while it is removed: try again.
-      fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      // The daemon waits for the git it started before it exits (#313): nothing writes here now.
+      fs.rmSync(tmp, { recursive: true, force: true });
       if (timedOut) throw new Error("orso did not exit within 10s of SIGTERM");
     },
   };
