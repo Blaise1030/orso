@@ -8,6 +8,8 @@
 // What this spec can't see: a call to `/usr/bin/git` by its full path, and Apple's other
 // stand-ins (`python3`, which this stub assistant itself runs on, `xcrun`, `make`, `cc`). The
 // real clean-Mac run with the `qa-onboarding-sandbox` skill, where those can't start, covers them.
+// Nor git that a process the daemon started (the dev server, the assistant) runs after the daemon
+// stops; the clean-Mac run covers that too.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -49,7 +51,7 @@ test.beforeEach(async () => {
 });
 
 test.afterEach(async () => {
-  if (!stopped) await orso.stop();
+  if (orso && !stopped) await orso.stop();
   fs.rmSync(tripwireDir, { recursive: true, force: true });
 });
 
@@ -71,7 +73,8 @@ test("onboarding, the starter and an assistant commit never run a git from PATH"
   await page.getByText("Astro starter", { exact: true }).click();
   await page.getByPlaceholder("Project name").fill("My first site");
   await page.getByRole("button", { name: "Create project" }).click();
-  await expect(page).toHaveURL(/\/p\//);
+  // Creating the starter runs its real `npm install`, which takes a while on a cold cache.
+  await expect(page).toHaveURL(/\/p\//, { timeout: 120_000 });
   const projectId = decodeURIComponent(new URL(page.url()).pathname.split("/")[2]!);
   const projectDir = path.join(orso.tmp, "projects", projectId);
 
@@ -94,8 +97,12 @@ test("onboarding, the starter and an assistant commit never run a git from PATH"
   const panel = page.getByTestId("chat-panel");
   await expect(panel).toContainText("git commit exited 0");
 
-  // The assistant's commit was made with orso's git.
-  expect(orso.git.calls(projectDir)).toContain("commit -m Add a note from the assistant");
+  // After the turn the daemon asks the assistant for a checkpoint title, then saves the
+  // checkpoint; only then has every git of this turn run.
+  await expect(panel.getByText(/^Saved \d+ files?$/)).toBeVisible();
+  // The assistant's one commit was made with orso's git.
+  const commits = orso.git.calls(projectDir).filter((args) => args === "commit -m Add a note from the assistant");
+  expect(commits).toHaveLength(1);
   // A stray `git` from the assistant's PATH would have reached the tripwire.
   await expect(panel).toContainText(path.join(tripwireDir, "bin", "git"));
 
