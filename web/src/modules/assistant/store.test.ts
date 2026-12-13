@@ -160,7 +160,7 @@ describe("assistant store", () => {
     expect(downloadRuntime).toHaveBeenCalledWith("opencode");
 
     answer.resolve(runtime({ phase: "downloading", progress: 12 }));
-    expect(await pending).toBe("started");
+    expect(await pending).toBe("answered");
     expect(store.providers[0]!.runtime).toMatchObject({ phase: "downloading", progress: 12 });
   });
 

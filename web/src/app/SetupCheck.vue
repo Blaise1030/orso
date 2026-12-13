@@ -355,7 +355,6 @@ function fetchMissing() {
   const node = assistant.node;
   if (node?.phase === "notDownloaded") void assistant.download("node");
   else if (node?.phase === "downloadError") void assistant.retry("node");
-  // The store reads a `Busy` answer (git's startup download is already running) as joining it.
   const gitPhase = git.value?.phase;
   if (gitPhase === "notDownloaded" || gitPhase === "downloadError") {
     gitStartedHere.value = true;
