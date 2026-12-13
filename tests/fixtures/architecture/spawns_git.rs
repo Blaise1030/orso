@@ -13,6 +13,8 @@ pub fn status(dir: &Path) {
     let _ = StdCommand::new("git"); // caught
     let git = PathBuf::from("/usr/bin/git");
     let _ = Command::new(&git); // caught
+    let _ = Command::new("/usr/bin/git"); // caught
+    let _ = Command::new(r"git"); // caught
     let _ = Command::new("npm");
     let _ = Command::new("gitk");
     let _ = "a string with Command::new(\"npm\") and a '{' brace";

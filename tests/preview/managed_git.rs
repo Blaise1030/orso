@@ -4,7 +4,7 @@
 #[path = "../common/managed_git.rs"]
 mod managed_git;
 
-use managed_git::{change_with_page, push_to_remote_main, ran, seed_site, Daemon};
+use managed_git::{change_with_page, push_to_remote_main, seed_site, Daemon};
 use serde_json::json;
 
 #[tokio::test]
@@ -53,7 +53,6 @@ async fn a_preview_snapshot_build_runs_only_managed_git() {
         (2, 2, true),
         "the snapshot builds' worktrees did not use the managed git: {calls:?}"
     );
-    assert!(ran(&calls, "worktree"));
     assert_eq!(
         daemon.tripwire_calls(),
         Vec::<String>::new(),

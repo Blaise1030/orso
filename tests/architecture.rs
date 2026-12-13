@@ -257,8 +257,8 @@ fn item_end(code: &[u8], from: usize) -> usize {
     code.len()
 }
 
-/// Each `Command::new(…)` in `text`'s production code that starts `git`: `"git"`, or a value
-/// named `git`. Written as `line: code`.
+/// Each `Command::new(…)` in `text`'s production code that starts `git`: `"git"`, a path ending
+/// in `/git`, or a value named `git`. Written as `line: code`.
 fn git_spawns(text: &str) -> Vec<(usize, String)> {
     let code = production_code(text);
     let mut hits = Vec::new();
@@ -267,7 +267,16 @@ fn git_spawns(text: &str) -> Vec<(usize, String)> {
         let open = at + "Command::new(".len();
         let close = code[open..].find(')').map_or(code.len(), |n| open + n);
         let arg: String = code[open..close].split_whitespace().collect();
-        if matches!(arg.as_str(), "\"git\"" | "git" | "&git") {
+        let literal = arg
+            .strip_prefix('r')
+            .unwrap_or(&arg)
+            .trim_matches('#')
+            .strip_prefix('"')
+            .and_then(|a| a.strip_suffix('"'));
+        // `"git"`, a path to one (`"/usr/bin/git"`), or a value named `git`.
+        let starts_git = literal.is_some_and(|l| l == "git" || l.ends_with("/git"))
+            || matches!(arg.as_str(), "git" | "&git");
+        if starts_git {
             let start = code[..at]
                 .rfind(|c: char| !(c.is_alphanumeric() || c == '_' || c == ':'))
                 .map_or(0, |n| n + 1);
@@ -298,8 +307,11 @@ fn only_git_rs_starts_git() {
         if rel == "src/git.rs" {
             continue;
         }
+        let mut excepted = std::collections::HashSet::new();
         for (line, code) in git_spawns(&std::fs::read_to_string(&file).unwrap()) {
-            if !GIT_SPAWN_EXCEPTIONS.contains(&(rel.as_str(), code.as_str())) {
+            let key = (rel.as_str(), code.as_str());
+            // Each exception covers one place: a second copy of it is a new git spawn.
+            if !GIT_SPAWN_EXCEPTIONS.contains(&key) || !excepted.insert(code.clone()) {
                 found.push(format!("{rel}:{line}: {code}"));
             }
         }

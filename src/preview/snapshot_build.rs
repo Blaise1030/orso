@@ -493,6 +493,41 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_cancelled_build_removes_its_worktree_with_the_process_wide_git() {
+        let temp = tempfile::tempdir().unwrap();
+        let repo = temp.path().join("repo");
+        let started = temp.path().join("started");
+        let script = format!(
+            "require('fs').writeFileSync({started:?}, 'x');\nsetInterval(() => {{}}, 1000);\n",
+            started = started.to_string_lossy(),
+        );
+        let rev = fixture(&repo, ".", &script);
+        let out = temp.path().join("previews/out");
+        let fake = FakeGit::new();
+        let _git = test_override(GitBin::Managed(fake.launcher.clone()));
+        let mut running = Box::pin(build(&repo, &rev, &out, Duration::from_secs(60)));
+        let reached_script = async {
+            while !started.exists() {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        };
+        tokio::select! {
+            result = running.as_mut() => panic!("the build ended on its own: {result:?}"),
+            () = reached_script => {}
+        }
+
+        // Dropped mid-build: the worktree guard's `Drop` removes it.
+        drop(running);
+
+        assert!(
+            fake.ran(&repo, "worktree remove"),
+            "{:?}",
+            fake.calls_in(&repo)
+        );
+        assert_eq!(worktrees(&repo), 1);
+    }
+
+    #[tokio::test]
     async fn while_git_downloads_a_build_is_turned_away_and_writes_nothing() {
         let temp = tempfile::tempdir().unwrap();
         let repo = temp.path().join("repo");

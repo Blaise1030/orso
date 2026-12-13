@@ -581,6 +581,8 @@ mod tests {
         }
     }
 
+    /// Also the snapshot build's own F2.6 check: this manager is the only caller of
+    /// `snapshot_build::build`, so its log line and its `GIT_READY` re-run are the build's.
     #[tokio::test]
     async fn while_git_downloads_a_preview_caches_nothing_and_builds_once_git_is_ready() {
         let temp = tempfile::tempdir().unwrap();
