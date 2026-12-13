@@ -14,7 +14,7 @@ import { routes } from "@/router";
 
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon, toastError: vi.fn(), openChat: vi.fn(), toggleChat: vi.fn(), toggleFloating: vi.fn() }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
-vi.mock("@/lib/toast", () => ({ toast: { error: h.toastError } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: h.toastError, dismiss: vi.fn() } }));
 
 import ProjectPage from "./ProjectPage.vue";
 import { setFeature } from "@/lib/features";
@@ -59,12 +59,31 @@ const stubs = {
   GithubAccount: { template: "<div data-testid='github-account' />" },
 };
 
+const setupStatus = () => ({ git: false, gh: true, githubSignedIn: true, providers: [], projectsDir: "/p" });
+/** The daemon's setup answers while orso's own git downloads, `progress`% in. */
+function gitDownloading(progress: number) {
+  return {
+    setupStatus: vi.fn(async () => setupStatus()),
+    setupRuntimes: vi.fn(async () => ({
+      node: null,
+      git: { phase: "downloading", version: null, source: null, progress, message: null },
+      providers: [],
+    })),
+  };
+}
+
+/** The daemon runs the system git (Linux): nothing to wait for. */
+const systemGit = {
+  setupStatus: vi.fn(async () => setupStatus()),
+  setupRuntimes: vi.fn(async () => ({ node: null, git: null, providers: [] })),
+};
+
 let router: Router;
 // A mounted page keeps its key handlers until it is unmounted, so every page is unmounted after its test.
 const pages: { unmount(): void }[] = [];
 
-async function mountAt(path: string) {
-  h.daemon = createFakeDaemon({ listProjects: vi.fn(async () => [project("a")]) });
+async function mountAt(path: string, api: Record<string, unknown> = {}) {
+  h.daemon = createFakeDaemon({ listProjects: vi.fn(async () => [project("a")]), ...systemGit, ...api });
   setActivePinia(createPinia());
   router = createRouter({ history: createMemoryHistory(), routes });
   await router.push(path);
@@ -236,6 +255,40 @@ describe("ProjectPage", () => {
     await mountAt("/p/a");
     h.daemon.emit({ type: "checkpoint.blocked", projectId: "other", reason: "not this one" });
     expect(h.toastError).not.toHaveBeenCalled();
+  });
+
+  it("shows Downloading Git… with its progress in place of the workspace while git downloads (F3.1)", async () => {
+    const w = await mountAt("/p/a", gitDownloading(40));
+
+    const waiting = w.get("[data-testid='git-waiting']");
+    expect(waiting.text()).toContain("Downloading Git…");
+    expect(waiting.text()).toContain("40%");
+    expect(waiting.find("[role='progressbar']").exists()).toBe(true);
+    expect(w.find("[data-testid='workspace']").exists()).toBe(false);
+
+    h.daemon.emit({ type: "setup.runtime", runtime: "git", phase: "downloading", progress: 75 });
+    await flushPromises();
+    expect(w.get("[data-testid='git-waiting']").text()).toContain("75%");
+  });
+
+  it("opens the project when runtime events report git ready, with no click (F3.1)", async () => {
+    const activeChange = vi.fn(async () => ({ branch: "content/pricing", title: "Pricing" }));
+    const w = await mountAt("/p/a", { ...gitDownloading(90), activeChange });
+    const before = activeChange.mock.calls.length;
+
+    h.daemon.emit({ type: "setup.runtime", runtime: "git", phase: "ready", version: "2.56.1", source: "managed", progress: null });
+    await flushPromises();
+
+    expect(w.find("[data-testid='git-waiting']").exists()).toBe(false);
+    expect(w.get("[data-testid='workspace']").text()).toBe("a");
+    // The tasks it couldn't load while git downloaded load now.
+    expect(activeChange.mock.calls.length).toBeGreaterThan(before);
+  });
+
+  it("shows the workspace, not the waiting state, when the daemon runs the system git", async () => {
+    const w = await mountAt("/p/a", systemGit);
+    expect(w.find("[data-testid='git-waiting']").exists()).toBe(false);
+    expect(w.get("[data-testid='workspace']").text()).toBe("a");
   });
 
   it("stops PR status polling when the page unmounts", async () => {
