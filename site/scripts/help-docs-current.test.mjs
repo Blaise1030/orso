@@ -60,16 +60,30 @@ test("no two help articles share an order within a category", () => {
 });
 
 // orso downloads its own git on macOS with the site builder (#291), so no article may
-// send Mac users to install git themselves (#323).
+// send Mac users to install git themselves (#323). Each pattern catches a wording like:
+const installGit = [
+  /xcode-select/i, // "run xcode-select --install"
+  /Command Line Tools/i, // "install Apple's Command Line Tools"
+  /\binstall(s|ed|ing)?\s+(the\s+)?Git\b(?!Hub)/i, // "Install Git", "installs the Git tools"
+  /\bbrew install git\b/i, // "brew install git"
+  /\bGit(,| and) the GitHub CLI\b/i, // "You need Git and the GitHub CLI. Install them…"
+  /\b(Get|Set up|Download) Git\b(?!Hub)/i, // a step titled "Get Git"
+];
+
 test("help articles don't tell Mac users to install git themselves", () => {
+  assert.ok(help.length > 0, `no help articles found in ${helpDir}`);
   for (const { file, text } of help) {
-    for (const pattern of [/xcode-select/i, /Command Line Tools/i, /\binstall(ing)? Git\b/i, /Git(,| and) the GitHub CLI[^.]*install/i]) {
-      assert.doesNotMatch(text, pattern, `${file} still says ${pattern}`);
-    }
+    for (const pattern of installGit) assert.doesNotMatch(text, pattern, `${file} still says ${pattern}`);
   }
 });
 
-test("Connect GitHub says git comes with the site builder download", () => {
-  const { text } = help.find(({ file }) => file === "sign-in-with-github.md");
-  assert.match(text, /Git comes with the site builder/i, "sign-in-with-github.md doesn't say git comes with the site builder");
+test("Connect GitHub's setup steps say git comes with the site builder download", () => {
+  const article = help.find(({ file }) => file === "sign-in-with-github.md");
+  assert.ok(article, "sign-in-with-github.md is missing");
+  const steps = article.text.match(/^## Connect GitHub\n([\s\S]*?)(?=^## )/m)?.[1];
+  assert.ok(steps, "sign-in-with-github.md has no Connect GitHub section");
+  assert.match(steps, /Git comes with the site builder download/i, "the Connect GitHub steps don't say git comes with the site builder");
+  for (const [, step] of steps.matchAll(/^\s*(?:-|\d+\.)\s+\*\*([^*]+)\*\*/gm)) {
+    assert.doesNotMatch(step, /\bGit\b(?!Hub)/, `a Connect GitHub step is about Git: "${step}"`);
+  }
 });
