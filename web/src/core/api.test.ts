@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, NetworkError, createApi, mapErrorResponse, type FetchLike } from "./api";
+import { ApiError, GIT_WAITING, NetworkError, createApi, mapErrorResponse, type FetchLike } from "./api";
 
 const json = (body: unknown, init: ResponseInit = {}) =>
   new Response(JSON.stringify(body), {
@@ -32,6 +32,26 @@ describe("mapErrorResponse", () => {
       '{"error":{"code":"git_not_ready","message":"Git isn\'t ready yet"}}',
     );
     expect([err.code, err.status]).toEqual(["git_not_ready", 503]);
+  });
+
+  it("says Downloading Git… for git_not_ready, not the daemon's generic text (F3.3)", () => {
+    const err = mapErrorResponse(
+      503,
+      "Service Unavailable",
+      '{"error":{"code":"git_not_ready","message":"Git isn\'t ready yet"}}',
+    );
+    expect(err.message).toBe("Downloading Git…");
+    expect(GIT_WAITING).toBe("Downloading Git…");
+  });
+
+  it("says Downloading Git… when a call made through the client races git's download (F3.3)", async () => {
+    const client = api(async () =>
+      json({ error: { code: "git_not_ready", message: "Git isn't ready yet" } }, { status: 503 }),
+    );
+    await expect(client.listChanges("site")).rejects.toMatchObject({
+      code: "git_not_ready",
+      message: "Downloading Git…",
+    });
   });
 
   it("flags unauthorized errors", () => {
