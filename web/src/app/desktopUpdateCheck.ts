@@ -52,21 +52,22 @@ export function releasesPageUrl(): string {
   return `https://github.com/${GITHUB_RELEASES_REPO}/releases/latest`;
 }
 
-/** Best-effort Mac arch for the DMG asset name. */
-export function detectMacArch(ua = navigator.userAgent): MacDmgArch | null {
-  if (/Mac OS X|Macintosh/i.test(ua) && /ARM|aarch64|Apple Silicon/i.test(ua)) {
-    return "aarch64-apple-darwin";
+/**
+ * The Mac's architecture for the DMG asset name, from the marker the desktop shell sets
+ * (`src-tauri/src/main.rs`). The shell asks the hardware, so an Apple Silicon Mac running the Intel
+ * build under Rosetta still gets the Apple Silicon download. The user agent can't be used:
+ * WKWebView says "Intel Mac OS X" on every Mac. No marker → null, and the prompt links the
+ * releases page instead of guessing.
+ */
+export function detectMacArch(root: HTMLElement = document.documentElement): MacDmgArch | null {
+  switch (root.dataset.desktopArch) {
+    case "aarch64":
+      return "aarch64-apple-darwin";
+    case "x86_64":
+      return "x86_64-apple-darwin";
+    default:
+      return null;
   }
-  // Apple Silicon browsers often still report Intel in UA; prefer aarch64 when platform says so.
-  const platform = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData
-    ?.platform;
-  if (platform === "macOS" || /Mac OS X|Macintosh/i.test(ua)) {
-    // Chromium on Apple Silicon: `navigator.userAgentData.getHighEntropyValues` is async; sync
-    // heuristic — assume aarch64 on modern Macs unless clearly Intel.
-    if (/Intel/i.test(ua) && !/ARM|aarch64/i.test(ua)) return "x86_64-apple-darwin";
-    return "aarch64-apple-darwin";
-  }
-  return null;
 }
 
 export function downloadUrlForArch(arch: MacDmgArch | null): string {
