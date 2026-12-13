@@ -506,11 +506,27 @@ describe("onboarding step 2: the site builder includes git", () => {
     expect(w.find("[data-testid='onboarding-site-ready']").exists()).toBe(false);
   });
 
-  it("F1.4: shows Node's size only when git is already installed", async () => {
-    const w = mountSite(nodeMissing(), gitReady());
+  it("F1.4: shows Node's size only when git is already installed, and downloads only Node", async () => {
+    const downloadRuntime = vi.fn(async () => nodeDownloading(0));
+    const w = mountSite(nodeMissing(), gitReady(), { downloadRuntime });
     await toSite(w);
     // 58,334,661 bytes ≈ 55.6 MB.
     expect(testId(w, "onboarding-site-size").text()).toBe("About 56 MB");
+
+    await testId(w, "onboarding-site-primary").trigger("click");
+    await flushPromises();
+    expect(downloadRuntime.mock.calls).toEqual([["node"]]);
+  });
+
+  it("without managed git (Linux), the card is Node's alone and Ready once Node is in", async () => {
+    const w = mountSite(nodeMissing(), null);
+    await toSite(w);
+    expect(testId(w, "onboarding-site-size").text()).toBe("About 56 MB");
+
+    h.daemon.emit({ type: "setup.runtime", runtime: "node", phase: "ready", version: "26.13.0", source: "managed" });
+    await nextTick();
+    expect(w.find("[data-testid='onboarding-site-ready']").exists()).toBe(true);
+    expect(testId(w, "onboarding-next").attributes("disabled")).toBeUndefined();
   });
 
   it("F1.3: Download while git's startup download runs starts only Node, with one combined bar", async () => {
@@ -612,11 +628,37 @@ describe("onboarding step 2: the site builder includes git", () => {
 
     expect(w.find("[data-testid='onboarding-site-error']").exists()).toBe(true);
     expect(testId(w, "onboarding-site-error").text()).toContain("Disk full");
+    expect(testId(w, "onboarding-site-primary").text()).toContain("Retry");
     await testId(w, "onboarding-site-primary").trigger("click");
     await flushPromises();
     expect(retryRuntime.mock.calls).toEqual([["node"]]);
     expect(downloadRuntime).not.toHaveBeenCalled();
     expect(w.find("[data-testid='onboarding-site-error']").exists()).toBe(false);
+  });
+});
+
+const nodeFailed = (): RuntimeStatus =>
+  runtime({ phase: "downloadError", version: null, source: null, message: "Disk full", downloadBytes: NODE_BYTES });
+const gitFailed = (): RuntimeStatus =>
+  runtime({ phase: "downloadError", version: null, source: null, message: "Network is down", downloadBytes: GIT_BYTES });
+
+describe("F1.5: Retry fetches only what is missing", () => {
+  it.each([
+    { name: "both failed", node: nodeFailed, git: gitFailed, retried: ["git", "node"], downloaded: [] },
+    { name: "Node failed, git not started", node: nodeFailed, git: gitMissing, retried: ["node"], downloaded: ["git"] },
+    { name: "git failed, Node not started", node: nodeMissing, git: gitFailed, retried: ["git"], downloaded: ["node"] },
+    { name: "git failed, Node ready", node: nodeReady, git: gitFailed, retried: ["git"], downloaded: [] },
+  ])("$name", async ({ node, git, retried, downloaded }) => {
+    const retryRuntime = vi.fn(async (id: string) => (id === "git" ? gitDownloading(0) : nodeDownloading(0)));
+    const downloadRuntime = vi.fn(async (id: string) => (id === "git" ? gitDownloading(0) : nodeDownloading(0)));
+    const w = mountSite(node(), git(), { retryRuntime, downloadRuntime });
+    await toSite(w);
+
+    expect(testId(w, "onboarding-site-primary").text()).toContain("Retry");
+    await testId(w, "onboarding-site-primary").trigger("click");
+    await flushPromises();
+    expect(retryRuntime.mock.calls.map(([id]) => id).sort()).toEqual(retried);
+    expect(downloadRuntime.mock.calls.map(([id]) => id).sort()).toEqual(downloaded);
   });
 });
 

@@ -38,9 +38,8 @@ test("the Site builder card downloads Node and git as one, and step 3 has no Git
   await expect(step).toHaveAttribute("data-active", "true");
 
   // Precondition: both are missing, and git's startup download is running.
-  const before = await runtimes(orso);
-  expect(before.node?.phase).toBe("notDownloaded");
-  expect(before.git?.phase).toBe("downloading");
+  await expect.poll(async () => (await runtimes(orso)).git?.phase).toBe("downloading");
+  expect((await runtimes(orso)).node?.phase).toBe("notDownloaded");
 
   // F1.2: one size, Node's and git's added up (the fake archives are a few hundred KB).
   const sizes = orso.git.sizes;
@@ -64,6 +63,11 @@ test("the Site builder card downloads Node and git as one, and step 3 has no Git
   await expect.poll(async () => (await runtimes(orso)).node?.phase, { timeout: 30_000 }).toBe("ready");
   expect((await runtimes(orso)).git?.phase).toBe("downloading");
   await expect(page.getByTestId("onboarding-site-progress")).toHaveCount(1);
+  // The bar covers both: with Node done it is at least Node's share, and below 100%.
+  const nodeShare = Math.floor(((sizes.node ?? 0) / (sizes.git + (sizes.node ?? 0))) * 100);
+  const shown = Number((await page.getByTestId("onboarding-site-progress").innerText()).replace(/\D/g, ""));
+  expect(shown).toBeGreaterThanOrEqual(nodeShare);
+  expect(shown).toBeLessThan(100);
   await expect(page.getByTestId("onboarding-site-ready")).toHaveCount(0);
   await expect(page.getByTestId("onboarding-next")).toBeDisabled();
 

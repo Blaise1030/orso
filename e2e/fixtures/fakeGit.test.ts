@@ -103,7 +103,7 @@ describe("fakeGit", () => {
     try {
       const lock = JSON.parse(fs.readFileSync(git.lock, "utf8"));
       const started = Date.now();
-      const res = await fetch(lock.runtimes.git.artifacts["darwin-arm64"].url);
+      const res = await fetch(lock.runtimes.git.artifacts[SETUP_TARGET].url);
       const bytes = Buffer.from(await res.arrayBuffer());
       expect(Date.now() - started).toBeGreaterThanOrEqual(800);
       expect(bytes.length).toBe(git.sizes.git);
