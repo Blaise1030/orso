@@ -44,6 +44,8 @@ const e2e = pick.e2e_all ? ["pnpm", "-C", "e2e", "e2e"] : ["pnpm", "-C", "e2e", 
 // build is incremental, so it takes seconds after a Rust edit where a release build takes minutes.
 // `just e2e` (the full run at release) tests the release build instead.
 if (withE2e) steps.push(["pnpm", "-C", "web", "build"], ["cargo", "build"], e2e);
+// ORSO_BIN (e2e/README.md) makes the specs run another build; say so, so it is never a surprise.
+if (withE2e && process.env.ORSO_BIN) console.log(`e2e runs ORSO_BIN=${process.env.ORSO_BIN}, not target/debug/orso`);
 
 for (const step of steps) {
   console.log(`\n$ ${step.join(" ")}`);

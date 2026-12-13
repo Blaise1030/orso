@@ -5,7 +5,9 @@ import { orsoBin } from "./daemon";
 describe("orsoBin", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it("runs the debug build when ORSO_BIN is unset", () => {
+  it("runs the debug build when ORSO_BIN is unset or empty", () => {
+    vi.stubEnv("ORSO_BIN", undefined);
+    expect(orsoBin("/repo")).toBe("/repo/target/debug/orso");
     vi.stubEnv("ORSO_BIN", "");
     expect(orsoBin("/repo")).toBe("/repo/target/debug/orso");
   });
