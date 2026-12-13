@@ -33,14 +33,23 @@ fn size(cols: u16, rows: u16) -> PtySize {
 }
 
 /// The login shell runs the command, so installers' PATH changes and the user's own
-/// PATH apply (a Finder-launched daemon has launchd's minimal PATH).
+/// PATH apply (a Finder-launched daemon has launchd's minimal PATH). Managed git's
+/// launcher folder goes first, inside the shell line, so the command finds it before
+/// `/usr/bin`.
 fn command(line: &str) -> CommandBuilder {
     let shell = std::env::var("SHELL")
         .ok()
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "/bin/zsh".into());
+    let line = match crate::git::current_git_bin() {
+        crate::git::GitBin::Managed(launcher) => match launcher.parent() {
+            Some(dir) => crate::shell::with_path_first(dir, line),
+            None => line.to_string(),
+        },
+        crate::git::GitBin::System | crate::git::GitBin::NotReady => line.to_string(),
+    };
     let mut cmd = CommandBuilder::new(shell);
-    cmd.args(["-lic", line]);
+    cmd.args(["-lic", &line]);
     if let Some(home) = std::env::var_os("HOME") {
         cmd.cwd(home);
     }
@@ -161,6 +170,50 @@ mod tests {
         }
         let out = String::from_utf8_lossy(&out);
         assert!(out.contains("got yes"), "{out}");
+    }
+
+    /// A managed git installed at `<tmp>/orso-bin/git`, standing in for the launcher.
+    fn managed_git(tmp: &std::path::Path) -> std::path::PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+        let launcher = tmp.join("orso-bin/git");
+        std::fs::create_dir_all(launcher.parent().unwrap()).unwrap();
+        std::fs::write(&launcher, "#!/bin/sh\necho managed\n").unwrap();
+        std::fs::set_permissions(&launcher, std::fs::Permissions::from_mode(0o755)).unwrap();
+        launcher
+    }
+
+    /// Runs the terminal's login-shell line for `line` after a startup that puts `/usr/bin`
+    /// first, as macOS's login `path_helper` does.
+    async fn after_path_helper(line: &str) -> String {
+        let cmd = command(line);
+        let argv = cmd.get_argv();
+        assert_eq!(argv[1], "-lic");
+        let shell_line = argv[2].to_str().unwrap();
+        let (out, code) = run(sh(&format!("PATH=/usr/bin:/bin; {shell_line}"))).await;
+        assert_eq!(code, Some(0), "{out}");
+        out.trim().to_string()
+    }
+
+    /// F4.2: the built-in terminal finds managed git before `/usr/bin`, even though the login
+    /// shell rebuilds `PATH` before it runs the command.
+    #[tokio::test]
+    async fn the_terminal_finds_managed_git_before_usr_bin() {
+        let tmp = tempfile::tempdir().unwrap();
+        let launcher = managed_git(tmp.path());
+        let _git = crate::git::test_override(crate::git::GitBin::Managed(launcher.clone()));
+
+        assert_eq!(
+            after_path_helper("command -v git").await,
+            launcher.to_string_lossy()
+        );
+    }
+
+    /// Linux runs the system git: the terminal's `PATH` is the login shell's own.
+    #[tokio::test]
+    async fn without_managed_git_the_terminal_keeps_the_login_path() {
+        let _git = crate::git::test_override(crate::git::GitBin::System);
+
+        assert_eq!(after_path_helper("echo \"$PATH\"").await, "/usr/bin:/bin");
     }
 
     #[tokio::test]
