@@ -19,11 +19,13 @@ pub const CODEX_MINIMUM: &str = "0.156.0";
 /// Minimum Claude Code version supported by the pinned adapter.
 pub const CLAUDE_MINIMUM: &str = "2.1.232";
 
-/// The five managed runtimes.
+/// The managed runtimes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum RuntimeId {
     Node,
+    /// Managed git: not a chat provider, macOS only.
+    Git,
     OpenCode,
     Claude,
     Codex,
@@ -32,8 +34,9 @@ pub enum RuntimeId {
 
 impl RuntimeId {
     /// Every runtime in onboarding order.
-    pub const ALL: [RuntimeId; 5] = [
+    pub const ALL: [RuntimeId; 6] = [
         Self::Node,
+        Self::Git,
         Self::OpenCode,
         Self::Claude,
         Self::Codex,
@@ -44,6 +47,7 @@ impl RuntimeId {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Node => "node",
+            Self::Git => "git",
             Self::OpenCode => "opencode",
             Self::Claude => "claude",
             Self::Codex => "codex",
@@ -54,7 +58,7 @@ impl RuntimeId {
     /// Provider id used by `providers.rs`, when this runtime is a chat provider.
     pub fn provider_id(self) -> Option<&'static str> {
         match self {
-            Self::Node => None,
+            Self::Node | Self::Git => None,
             Self::OpenCode => Some("opencode"),
             Self::Claude => Some("claude"),
             Self::Codex => Some("codex"),
@@ -78,7 +82,7 @@ impl RuntimeId {
         match self {
             Self::Claude => Some(CLAUDE_MINIMUM),
             Self::Codex => Some(CODEX_MINIMUM),
-            Self::Node | Self::OpenCode | Self::Cursor => None,
+            Self::Node | Self::Git | Self::OpenCode | Self::Cursor => None,
         }
     }
 }
@@ -95,6 +99,7 @@ impl std::str::FromStr for RuntimeId {
     fn from_str(value: &str) -> Result<Self> {
         match value {
             "node" => Ok(Self::Node),
+            "git" => Ok(Self::Git),
             "opencode" => Ok(Self::OpenCode),
             "claude" => Ok(Self::Claude),
             "codex" => Ok(Self::Codex),
@@ -371,9 +376,10 @@ impl RuntimeSpec {
             download_bytes: artifact.download_bytes,
             installed_bytes: artifact.installed_bytes,
             files: artifact.files.clone(),
-            symlinks: if id == RuntimeId::Node {
-                // Node's official tarball links bin/npm and bin/npx to scripts;
-                // the descriptor writes real wrappers after extraction.
+            symlinks: if matches!(id, RuntimeId::Node | RuntimeId::Git) {
+                // Node's official tarball links bin/npm and bin/npx to scripts, and git's
+                // links its dashed commands to `git`; the descriptor writes real wrappers
+                // after extraction.
                 SymlinkPolicy::Skip
             } else {
                 SymlinkPolicy::Reject
@@ -387,8 +393,13 @@ impl RuntimeSpec {
     }
 
     /// Directory that should be prepended to `PATH` so the runtime's helpers
-    /// (`npm`, `npx`, bundled `rg`) resolve next to the executable.
+    /// (`npm`, `npx`, bundled `rg`) resolve next to the executable. For git it is the
+    /// launcher's folder: `bin/git` can't find its helpers (HTTPS among them) on its own.
     pub fn bin_dir(&self, root: &Path) -> PathBuf {
+        if self.id == RuntimeId::Git {
+            let launcher = root.join(GIT_LAUNCHER);
+            return launcher.parent().unwrap_or(root).to_path_buf();
+        }
         let executable = Path::new(&self.executable);
         executable
             .parent()
@@ -419,6 +430,7 @@ impl RuntimeSpec {
         match self.id {
             RuntimeId::Claude => self.stage_claude(dest)?,
             RuntimeId::Node => self.stage_node(dest)?,
+            RuntimeId::Git => stage_git(dest)?,
             RuntimeId::OpenCode | RuntimeId::Codex | RuntimeId::Cursor => {}
         }
 
@@ -581,19 +593,93 @@ impl RuntimeSpec {
     }
 }
 
+/// Managed git's launcher, relative to its install root. Everything that runs managed git runs
+/// this, never `bin/git`: dugite-native's git only finds its helpers, templates and system
+/// config when `GIT_EXEC_PATH`, `GIT_TEMPLATE_DIR` and `GIT_CONFIG_SYSTEM` point into its tree.
+pub const GIT_LAUNCHER: &str = "orso-bin/git";
+
+/// The launcher: finds its root from `$0`, so it still works after the staging folder is
+/// renamed into place, sets git's three folders and runs `bin/git`.
+const GIT_LAUNCHER_SCRIPT: &str = r#"#!/bin/sh
+# Written by orso. Runs this folder's git with its own helpers, templates and system config.
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P) || exit 1
+GIT_EXEC_PATH="$root/libexec/git-core"
+GIT_TEMPLATE_DIR="$root/share/git-core/templates"
+GIT_CONFIG_SYSTEM="$root/etc/gitconfig"
+export GIT_EXEC_PATH GIT_TEMPLATE_DIR GIT_CONFIG_SYSTEM
+exec "$root/bin/git" "$@"
+"#;
+
+/// Links in dugite-native's `libexec/git-core` that git still runs by name, and what each runs.
+/// The rest link to `git` for dashed built-ins modern git doesn't need.
+const GIT_HELPER_LINKS: [(&str, &str); 6] = [
+    (
+        "git-remote-https",
+        "exec \"$(dirname \"$0\")/git-remote-http\" \"$@\"",
+    ),
+    (
+        "git-remote-ftp",
+        "exec \"$(dirname \"$0\")/git-remote-http\" \"$@\"",
+    ),
+    (
+        "git-remote-ftps",
+        "exec \"$(dirname \"$0\")/git-remote-http\" \"$@\"",
+    ),
+    (
+        "git-upload-pack",
+        "exec \"$(dirname \"$0\")/../../bin/git\" upload-pack \"$@\"",
+    ),
+    (
+        "git-receive-pack",
+        "exec \"$(dirname \"$0\")/../../bin/git\" receive-pack \"$@\"",
+    ),
+    (
+        "git-upload-archive",
+        "exec \"$(dirname \"$0\")/../../bin/git\" upload-archive \"$@\"",
+    ),
+];
+
+/// dugite-native ships links (skipped when unpacking) and executables the unpacker writes
+/// as `0644`. Make `bin/` and `libexec/git-core/` runnable, write the helpers git runs by
+/// name, and write the launcher.
+fn stage_git(dest: &Path) -> Result<()> {
+    let helpers = dest.join("libexec/git-core");
+    std::fs::create_dir_all(&helpers)?;
+    for dir in [dest.join("bin"), helpers.clone()] {
+        for entry in std::fs::read_dir(&dir)? {
+            let entry = entry?;
+            if entry.file_type()?.is_file() {
+                ensure_executable(&entry.path())?;
+            }
+        }
+    }
+    for (name, line) in GIT_HELPER_LINKS {
+        let path = helpers.join(name);
+        std::fs::write(&path, format!("#!/bin/sh\n{line}\n"))?;
+        ensure_executable(&path)?;
+    }
+    let launcher = dest.join(GIT_LAUNCHER);
+    if let Some(parent) = launcher.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(&launcher, GIT_LAUNCHER_SCRIPT)?;
+    ensure_executable(&launcher)?;
+    Ok(())
+}
+
 fn default_root(id: RuntimeId, version: &str, target: RuntimeTarget) -> Option<String> {
     match id {
         RuntimeId::Node => Some(format!("node-v{version}-darwin-{}", target.arch())),
         RuntimeId::OpenCode | RuntimeId::Claude => Some("package".into()),
         RuntimeId::Cursor => Some("dist-package".into()),
-        RuntimeId::Codex => None,
+        RuntimeId::Git | RuntimeId::Codex => None,
     }
 }
 
 fn default_strip(id: RuntimeId) -> usize {
     match id {
         RuntimeId::Node | RuntimeId::OpenCode | RuntimeId::Claude | RuntimeId::Cursor => 1,
-        RuntimeId::Codex => 0,
+        RuntimeId::Git | RuntimeId::Codex => 0,
     }
 }
 
@@ -878,6 +964,19 @@ mod tests {
             }
           }
         },
+        "git": {
+          "version": "2.56.1",
+          "artifacts": {
+            "darwin-arm64": {
+              "asset": "dugite-native-v2.56.1-238326e-macOS-arm64.tar.gz",
+              "url": "https://github.com/desktop/dugite-native/releases/download/v2.56.1/dugite-native-v2.56.1-238326e-macOS-arm64.tar.gz",
+              "assetSha256": "dd",
+              "downloadBytes": 5,
+              "executable": "bin/git",
+              "stripComponents": 0
+            }
+          }
+        },
         "opencode": {
           "version": "2.2.5",
           "registry": "https://registry.npmjs.org",
@@ -1148,6 +1247,202 @@ mod tests {
             assert!(body.contains("node_modules/npm/bin"), "{body}");
         }
         spec.verify(&dest).unwrap();
+    }
+
+    // --- Managed git -----------------------------------------------------------------------
+
+    const GIT_LOCK: &str = r#"{
+      "schemaVersion": 1,
+      "runtimes": {
+        "git": {
+          "version": "2.56.1",
+          "artifacts": {
+            "darwin-arm64": {
+              "asset": "dugite-native-v2.56.1-238326e-macOS-arm64.tar.gz",
+              "url": "https://example.test/dugite.tar.gz",
+              "assetSha256": "aa",
+              "downloadBytes": 1,
+              "executable": "bin/git",
+              "stripComponents": 0,
+              "format": "tar.gz"
+            }
+          }
+        }
+      }
+    }"#;
+
+    /// A dugite-native-shaped archive (`./bin/git`, helpers in `./libexec/git-core`, links)
+    /// with `git` as the given script.
+    fn git_tar(git: &str) -> (tempfile::TempDir, PathBuf) {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("dugite.tar.gz");
+        let encoder = GzEncoder::new(std::fs::File::create(&path).unwrap(), Compression::fast());
+        let mut tar = Builder::new(encoder);
+        for (name, data) in [
+            ("./bin/git", git.as_bytes()),
+            (
+                "./libexec/git-core/git-remote-http",
+                b"#!/bin/sh\necho \"remote-http $*\"\n".as_slice(),
+            ),
+            ("./etc/gitconfig", b"[include]\n  path=/etc/gitconfig\n"),
+            ("./share/git-core/templates/description", b"Unnamed\n"),
+        ] {
+            let mut header = Header::new_gnu();
+            header.set_size(data.len() as u64);
+            header.set_mode(0o755);
+            header.set_cksum();
+            tar.append_data(&mut header, name, data).unwrap();
+        }
+        for (name, target) in [
+            ("./libexec/git-core/git-add", "git"),
+            ("./libexec/git-core/git-upload-pack", "git"),
+            ("./libexec/git-core/git-remote-https", "git-remote-http"),
+        ] {
+            let mut header = Header::new_gnu();
+            header.set_entry_type(tar::EntryType::Symlink);
+            header.set_size(0);
+            header.set_mode(0o777);
+            tar.append_link(&mut header, name, target).unwrap();
+        }
+        tar.into_inner().unwrap().finish().unwrap();
+        (dir, path)
+    }
+
+    fn git_spec() -> RuntimeSpec {
+        let lock = LockFile::parse(GIT_LOCK).unwrap();
+        RuntimeSpec::for_target(RuntimeId::Git, RuntimeTarget::DarwinArm64, &lock).unwrap()
+    }
+
+    /// Run `program` with a minimal environment from `/`; a failed start reads as a failure.
+    fn run_in(program: &Path, cwd: &Path, env: &[(&str, &Path)], args: &[&str]) -> (bool, String) {
+        let mut command = std::process::Command::new(program);
+        command
+            .args(args)
+            .current_dir(cwd)
+            .env_clear()
+            .env("PATH", "/usr/bin:/bin");
+        for (key, value) in env {
+            command.env(key, value);
+        }
+        match command.output() {
+            Ok(out) => (
+                out.status.success(),
+                format!(
+                    "{}{}",
+                    String::from_utf8_lossy(&out.stdout),
+                    String::from_utf8_lossy(&out.stderr)
+                ),
+            ),
+            Err(error) => (false, format!("cannot run {}: {error}", program.display())),
+        }
+    }
+
+    #[test]
+    fn git_launcher_sets_gits_folders_from_where_it_is_even_after_a_move() {
+        let (dir, archive) = git_tar(
+            "#!/bin/sh\n\
+             echo \"exec=$GIT_EXEC_PATH\"\n\
+             echo \"templates=$GIT_TEMPLATE_DIR\"\n\
+             echo \"config=$GIT_CONFIG_SYSTEM\"\n\
+             echo \"args=$*\"\n",
+        );
+        let spec = git_spec();
+        let staging = dir.path().join(".staging-git");
+        spec.stage(&archive, &staging).unwrap();
+        // The manager renames the staging folder into place; the launcher must follow.
+        let root = dir.path().join("git").join("2.56.1");
+        std::fs::create_dir_all(root.parent().unwrap()).unwrap();
+        std::fs::rename(&staging, &root).unwrap();
+        let root = std::fs::canonicalize(&root).unwrap();
+
+        let (ok, out) = run_in(
+            &root.join("orso-bin/git"),
+            Path::new("/"),
+            &[],
+            &["status", "--short"],
+        );
+
+        assert!(ok, "{out}");
+        let r = root.display();
+        assert_eq!(
+            out,
+            format!(
+                "exec={r}/libexec/git-core\ntemplates={r}/share/git-core/templates\n\
+                 config={r}/etc/gitconfig\nargs=status --short\n"
+            )
+        );
+        spec.verify(&root).unwrap();
+    }
+
+    #[test]
+    fn git_install_turns_needed_links_into_helpers_that_run() {
+        let (dir, archive) = git_tar("#!/bin/sh\necho \"git $*\"\n");
+        let spec = git_spec();
+        let root = dir.path().join("staged");
+        spec.stage(&archive, &root).unwrap();
+
+        // HTTPS remotes run git-remote-http, which the archive packs without its exec bit kept.
+        let (ok, out) = run_in(
+            &root.join("libexec/git-core/git-remote-https"),
+            Path::new("/"),
+            &[],
+            &["origin", "https://example.test/r.git"],
+        );
+        assert!(ok, "{out}");
+        assert_eq!(out, "remote-http origin https://example.test/r.git\n");
+        // Local (file://) remotes run git-upload-pack: the git binary's own command.
+        let (ok, out) = run_in(
+            &root.join("libexec/git-core/git-upload-pack"),
+            Path::new("/"),
+            &[],
+            &["/srv/repo.git"],
+        );
+        assert!(ok, "{out}");
+        assert_eq!(out, "git upload-pack /srv/repo.git\n");
+        // Dashed built-ins modern git doesn't need are left out.
+        assert!(!root.join("libexec/git-core/git-add").exists());
+        spec.verify(&root).unwrap();
+    }
+
+    #[test]
+    fn a_commit_through_the_git_launcher_keeps_the_users_global_excludes() {
+        let system_git = crate::git::fake::system_git();
+        let (dir, archive) = git_tar(&format!(
+            "#!/bin/sh\nunset GIT_EXEC_PATH GIT_TEMPLATE_DIR GIT_CONFIG_SYSTEM\nexec '{}' \"$@\"\n",
+            system_git.display()
+        ));
+        let root = dir.path().join("git");
+        git_spec().stage(&archive, &root).unwrap();
+        let launcher = root.join("orso-bin/git");
+        let home = dir.path().join("home");
+        std::fs::create_dir_all(&home).unwrap();
+        std::fs::write(home.join("ignore"), "secret.txt\n").unwrap();
+        std::fs::write(
+            home.join(".gitconfig"),
+            format!(
+                "[core]\n\texcludesFile = {}\n[user]\n\tname = T\n\temail = t@example.com\n",
+                home.join("ignore").display()
+            ),
+        )
+        .unwrap();
+        let repo = dir.path().join("repo");
+        std::fs::create_dir_all(&repo).unwrap();
+        std::fs::write(repo.join("page.md"), "hi\n").unwrap();
+        std::fs::write(repo.join("secret.txt"), "token\n").unwrap();
+        let env = [("HOME", home.as_path())];
+
+        for args in [
+            &["init", "-q", "-b", "main"][..],
+            &["add", "-A"],
+            &["-c", "commit.gpgsign=false", "commit", "-q", "-m", "first"],
+        ] {
+            let (ok, out) = run_in(&launcher, &repo, &env, args);
+            assert!(ok, "git {args:?}: {out}");
+        }
+        let (ok, files) = run_in(&launcher, &repo, &env, &["ls-files"]);
+
+        assert!(ok, "{files}");
+        assert_eq!(files, "page.md\n");
     }
 
     #[test]

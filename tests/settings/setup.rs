@@ -272,7 +272,8 @@ async fn runtimes_snapshot_has_node_and_providers() {
     assert_eq!(status, StatusCode::OK);
     assert!(body["node"]["phase"].is_string());
     assert_eq!(body["providers"].as_array().unwrap().len(), 4);
-    assert!(body.get("git").is_none());
+    // The built-in lock pins managed git (macOS); nothing is installed in this runtime folder.
+    assert_eq!(body["git"]["phase"], "notDownloaded");
 }
 
 #[derive(Clone)]

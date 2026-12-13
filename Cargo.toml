@@ -151,6 +151,10 @@ name = "setup_status"
 path = "tests/settings/setup_status.rs"
 
 [[test]]
+name = "managed_git"
+path = "tests/settings/managed_git.rs"
+
+[[test]]
 name = "keybindings"
 path = "tests/settings/keybindings.rs"
 

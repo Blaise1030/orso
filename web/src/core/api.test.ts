@@ -25,6 +25,15 @@ describe("mapErrorResponse", () => {
     expect(err.status).toBe(409);
   });
 
+  it("keeps git_not_ready, the code for orso's own git still downloading", () => {
+    const err = mapErrorResponse(
+      503,
+      "Service Unavailable",
+      '{"error":{"code":"git_not_ready","message":"Git isn\'t ready yet"}}',
+    );
+    expect([err.code, err.status]).toEqual(["git_not_ready", 503]);
+  });
+
   it("flags unauthorized errors", () => {
     const err = mapErrorResponse(401, "", '{"error":{"code":"UNAUTH","message":"bad token"}}');
     expect(err.isUnauthorized).toBe(true);

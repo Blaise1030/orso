@@ -80,6 +80,8 @@ pub struct Config {
     pub runtime_base_url: Option<String>,
     /// Lock file to install from instead of the one embedded in the daemon (tests).
     pub runtime_lock: Option<PathBuf>,
+    /// Managed-runtime target to use instead of this machine's (tests).
+    pub runtime_target: Option<crate::assistant::runtime::RuntimeTarget>,
     /// Open the ready URL in the system browser after bind (`orso serve --open`).
     pub open_browser: bool,
     /// Hostname used in the ready URL (default [`crate::DEFAULT_HOSTNAME`]).
@@ -115,6 +117,7 @@ impl Default for Config {
             runtime_dir: default_runtime_dir(),
             runtime_base_url: std::env::var("ORSO_RUNTIME_BASE").ok(),
             runtime_lock: None,
+            runtime_target: None,
             open_browser: false,
             hostname: crate::DEFAULT_HOSTNAME.to_string(),
             plugins_catalog_url: option_env!("ORSO_PLUGINS_CATALOG_URL").map(String::from),

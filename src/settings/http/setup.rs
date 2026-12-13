@@ -53,6 +53,8 @@ pub struct SetupStatus {
 #[serde(rename_all = "camelCase")]
 pub struct SetupSnapshot {
     node: RuntimeStatus,
+    /// Managed git; `null` when orso runs the system git (Linux).
+    git: Option<RuntimeStatus>,
     providers: Vec<ProviderStatus>,
 }
 
@@ -193,8 +195,14 @@ pub async fn status(State(state): State<AppState>) -> Result<Json<SetupStatus>, 
     let found = |program: &str| on_path(program, &search);
     let providers = provider_statuses(&state, &found).await?;
     let github = crate::http::github::status(State(state.clone())).await.0;
+    // "git can run": with managed git, only once it is installed. An installed git keeps
+    // running while its update downloads or after the update fails.
+    let git = match git_status(&state) {
+        Some(_) => managed_git_runs(&state),
+        None => found("git") && !is_macos_git_stub(&search),
+    };
     Ok(Json(SetupStatus {
-        git: found("git") && !is_macos_git_stub(&search),
+        git,
         gh: found("gh"),
         github_signed_in: github.user.is_some(),
         node: node_status(&state),
@@ -375,12 +383,13 @@ pub async fn run_in_terminal(body: Bytes) -> Result<Json<serde_json::Value>, Api
     Ok(Json(serde_json::json!({ "opened": true })))
 }
 
-/// `GET /api/setup/runtimes` → `{ node, providers }`.
+/// `GET /api/setup/runtimes` → `{ node, git, providers }`.
 pub async fn runtimes(State(state): State<AppState>) -> Result<Json<SetupSnapshot>, ApiError> {
     let search = search_path(&state).await;
     let found = |program: &str| on_path(program, &search);
     Ok(Json(SetupSnapshot {
         node: node_status(&state),
+        git: git_status(&state),
         providers: provider_statuses(&state, &found).await?,
     }))
 }
@@ -415,7 +424,7 @@ pub async fn cancel(
         state.runtimes.cancel_adapter(id);
     }
     state.setup_probes.clear(id.as_str());
-    refresh_site_paths(&state);
+    state.refresh_site_paths();
     Ok((StatusCode::OK, Json(snapshot_status(&state, id))))
 }
 
@@ -461,20 +470,12 @@ where
         )),
         Err(_) => {
             state.setup_probes.clear(id.as_str());
-            refresh_site_paths(&state);
+            state.refresh_site_paths();
             // The manager keeps the failure in its status; return it so the row
             // can show Retry without treating the request itself as broken.
             Ok((StatusCode::OK, Json(snapshot_status(&state, id))))
         }
     }
-}
-
-/// A managed Node install changes the `PATH` used by `npm install` and the dev
-/// server; refresh both after any download or cancel.
-fn refresh_site_paths(state: &AppState) {
-    let path = state.resolver.child_path(None);
-    state.projects.set_install_path(path.clone());
-    state.devservers.set_path(path);
 }
 
 fn runtime_id(id: &str) -> Result<RuntimeId, ApiError> {
@@ -494,6 +495,25 @@ fn node_status(state: &AppState) -> RuntimeStatus {
         return RuntimeStatus::unsupported("This Mac is not supported by the managed downloads.");
     }
     snapshot_status(state, RuntimeId::Node)
+}
+
+/// Whether an installed managed git can run: the daemon already runs one, or the runtime
+/// store records an installed version (ready, update available, or a failed update).
+fn managed_git_runs(state: &AppState) -> bool {
+    matches!(
+        crate::git::current_git_bin(),
+        crate::git::GitBin::Managed(_)
+    ) || state
+        .runtimes
+        .phase(RuntimeId::Git)
+        .is_ok_and(|phase| phase.version.is_some())
+}
+
+/// Managed git's status, or `None` when orso runs the system git.
+fn git_status(state: &AppState) -> Option<RuntimeStatus> {
+    state
+        .manages_git()
+        .then(|| snapshot_status(state, RuntimeId::Git))
 }
 
 async fn provider_statuses(

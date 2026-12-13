@@ -195,6 +195,7 @@ pub async fn serve(config: Config) -> std::io::Result<()> {
     if let Some(e) = state.projects.init_error() {
         return Err(std::io::Error::other(e.to_string()));
     }
+    composition::start_managed_git(&state);
     let base = match state.config.ui_url.as_deref() {
         Some(url) => url.trim_end_matches('/').to_string(),
         None => advertise_base(&state.config.hostname, bound.port()),

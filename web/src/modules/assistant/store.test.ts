@@ -298,6 +298,76 @@ describe("assistant store", () => {
     expect(store.node).toMatchObject({ phase: "ready", version: "24.1.0" });
   });
 
+  describe("managed git", () => {
+    it("is not ready while it downloads, with the download's progress", async () => {
+      const store = setup({
+        setupStatus: vi.fn(async () => status({ git: false })),
+        setupRuntimes: vi.fn(async () =>
+          snapshot({ git: runtime({ phase: "downloading", progress: 40, version: null, source: null }) }),
+        ),
+      });
+
+      await store.load();
+
+      expect(store.gitReady).toBe(false);
+      expect(store.gitProgress).toBe(40);
+    });
+
+    it("is ready when the daemon runs the system git (no managed git)", async () => {
+      const store = setup({
+        setupStatus: vi.fn(async () => status()),
+        setupRuntimes: vi.fn(async () => snapshot({ git: null })),
+      });
+
+      await store.load();
+
+      expect(store.gitReady).toBe(true);
+      expect(store.gitProgress).toBeNull();
+    });
+
+    it("is ready with an older copy while its update waits", async () => {
+      const store = setup({
+        setupStatus: vi.fn(async () => status()),
+        setupRuntimes: vi.fn(async () => snapshot({ git: runtime({ phase: "updateAvailable", version: "2.50.0" }) })),
+      });
+
+      await store.load();
+
+      expect(store.gitReady).toBe(true);
+      expect(store.gitProgress).toBeNull();
+    });
+
+    it("follows git's setup.runtime events until git is ready", async () => {
+      const store = setup({
+        setupStatus: vi.fn(async () => status({ git: false })),
+        setupRuntimes: vi.fn(async () =>
+          snapshot({ git: runtime({ phase: "notDownloaded", version: null, source: null }) }),
+        ),
+      });
+      await store.load();
+      expect(store.gitReady).toBe(false);
+      expect(store.gitProgress).toBeNull();
+
+      h.daemon.emit({ type: "setup.runtime", runtime: "git", phase: "downloading", progress: 64 });
+      expect(store.gitReady).toBe(false);
+      expect(store.gitProgress).toBe(64);
+
+      h.daemon.emit({ type: "setup.runtime", runtime: "git", phase: "finishing", progress: 100 });
+      expect(store.gitProgress).toBe(100);
+
+      h.daemon.emit({
+        type: "setup.runtime",
+        runtime: "git",
+        phase: "ready",
+        version: "2.56.1",
+        source: "managed",
+        progress: null,
+      });
+      expect(store.gitReady).toBe(true);
+      expect(store.gitProgress).toBeNull();
+    });
+  });
+
   it("ignores events for an unknown runtime", async () => {
     const store = setup({
       setupStatus: vi.fn(async () => status()),

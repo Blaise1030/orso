@@ -23,9 +23,11 @@ pub use adapter::{AcpAdapterSpec, AdapterInstaller, AdapterManifest, AdapterStat
 pub use archive::{extract, extract_format, ArchiveFormat, ExtractOptions, Limits, SymlinkPolicy};
 pub use descriptors::{
     version_cmp, version_meets_minimum, InstallFile, InstallManifest, LockFile, RuntimeArtifact,
-    RuntimeId, RuntimeSpec, RuntimeTarget,
+    RuntimeId, RuntimeSpec, RuntimeTarget, GIT_LAUNCHER,
 };
-pub use manager::{RuntimeEvent, RuntimeManager, RuntimePhase, RuntimeSnapshot, RuntimeSource};
+pub use manager::{
+    RuntimeEvent, RuntimeManager, RuntimePhase, RuntimePhaseKind, RuntimeSnapshot, RuntimeSource,
+};
 pub use resolve::{
     build_path, AcpResolution, AcpSource, AgentAcpOverrides, PathParts, ResolveSource,
     ResolvedProvider, RuntimeResolver,

@@ -6,6 +6,7 @@ import readline from "node:readline";
 import { fileURLToPath } from "node:url";
 
 import { createBareRemote, DEFAULT_REPO, fileGitUrl } from "./bareRemote";
+import { startFakeGit, type FakeGit } from "./fakeGit";
 import { startGithubStub, type GitCommit } from "./githubStub";
 
 export const E2E_TOKEN = "a".repeat(64);
@@ -19,6 +20,8 @@ export type orsoEnv = {
   projectDir: string;
   bareRemote: string;
   tmp: string;
+  /** The daemon's managed git (a fake that logs each call, then runs the system git). */
+  git: Pick<FakeGit, "log" | "calls">;
   /** GitHub API stub — inspect pulls POSTs / force error statuses. */
   github: {
     pullsPosts: () => import("./githubStub").PullsPost[];
@@ -185,6 +188,26 @@ export function pushPullHead(
   return sha;
 }
 
+/**
+ * On a Mac the daemon downloads its own git when it starts, and answers `git_not_ready` until it
+ * is in. Wait for it (the fake archive is tiny); `git: null` means the daemon runs the system git.
+ */
+async function waitForGit(origin: string, token: string): Promise<void> {
+  const deadline = Date.now() + 60_000;
+  let last: unknown = null;
+  while (Date.now() < deadline) {
+    const res = await api(origin, token, "GET", "/api/setup/runtimes");
+    if (res.ok) {
+      const { git } = (await res.json()) as { git?: { phase: string; message?: string | null } | null };
+      last = git;
+      if (!git || git.phase === "ready" || git.phase === "updateAvailable") return;
+      if (git.phase === "downloadError") throw new Error(`managed git failed: ${git.message}`);
+    }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`timed out waiting for managed git: ${JSON.stringify(last)}`);
+}
+
 async function signInAndClone(origin: string, token: string): Promise<string> {
   const device = await api(origin, token, "POST", "/api/github/device");
   if (!device.ok) throw new Error(`device start failed: ${await device.text()}`);
@@ -239,6 +262,7 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
     },
   });
   const gitUrl = fileGitUrl(gitRoot);
+  const fakeGit = await startFakeGit(tmp);
 
   const root = repoRoot();
   const agents = path.join(tmp, "agents.json");
@@ -295,6 +319,8 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
         // App-wide preferences (keybindings, rail order) live beside the runtime folder. Keep them
         // in this run's folder, so a spec never writes the machine's real ones or reads them back.
         ORSO_RUNTIME_DIR: path.join(tmp, "prefs", "runtimes"),
+        // Managed git comes from the local fake archive, never GitHub.
+        ORSO_RUNTIME_LOCK: fakeGit.lock,
         ...opts.env,
       },
       stdio: ["ignore", "pipe", "pipe"],
@@ -325,6 +351,7 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
   });
 
   const origin = ready;
+  await waitForGit(origin, E2E_TOKEN);
   const projectId = await signInAndClone(origin, E2E_TOKEN);
   const projectDir = path.join(projectsDir, projectId);
 
@@ -335,6 +362,7 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
     projectDir,
     bareRemote,
     tmp,
+    git: { log: fakeGit.log, calls: fakeGit.calls },
     github: {
       pullsPosts: () => stub.pullsPosts(),
       setPullsStatus: (status) => stub.setPullsStatus(status),
@@ -375,6 +403,7 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
         }
       }
       await stub.close();
+      await fakeGit.close();
       fs.rmSync(tmp, { recursive: true, force: true });
       if (timedOut) throw new Error("orso did not exit within 10s of SIGTERM");
     },

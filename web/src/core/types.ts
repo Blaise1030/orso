@@ -12,7 +12,9 @@ export type ErrorCode =
   | "IO"
   | "BADREQ"
   | "GITHUB_ERR"
-  | "CHANGE_REQUIRED";
+  | "CHANGE_REQUIRED"
+  // orso's own git is still downloading (lowercase, as the managed-git spec names it).
+  | "git_not_ready";
 
 /** Codes the daemon documents; anything else maps to `UNKNOWN`. */
 export const ERROR_CODES: readonly ErrorCode[] = [
@@ -27,6 +29,7 @@ export const ERROR_CODES: readonly ErrorCode[] = [
   "BADREQ",
   "GITHUB_ERR",
   "CHANGE_REQUIRED",
+  "git_not_ready",
 ];
 
 export type DevserverState = "starting" | "ready" | "crashed" | "needsSetup";
@@ -532,7 +535,7 @@ export interface ChangesUpdatedEvent {
 /** An assistant (or the site builder) moved through its download lifecycle. */
 export interface SetupRuntimeEvent {
   type: "setup.runtime";
-  /** `node`, or a provider id such as `opencode`. */
+  /** `node`, `git`, or a provider id such as `opencode`. */
   runtime: string;
   phase: RuntimePhase;
   version?: string | null;
@@ -679,6 +682,8 @@ export interface SetupStatus {
 /** `GET /api/setup/runtimes`: the assistant and site-builder download snapshot. */
 export interface SetupSnapshot {
   node?: RuntimeStatus;
+  /** orso's own git (macOS); `null` when the daemon runs the system git (Linux). */
+  git?: RuntimeStatus | null;
   providers: SetupProvider[];
 }
 
