@@ -189,7 +189,8 @@ impl AppState {
 
     /// Full control over scaffolding and dev-server supervision (tests).
     pub fn with_options(config: Config, install: bool, devserver: DevServerOptions) -> Self {
-        let current_target = RuntimeTarget::current();
+        // The test seam (`ORSO_RUNTIME_TARGET`) can stand in for this machine's target.
+        let current_target = config.runtime_target.or_else(RuntimeTarget::current);
         let target = current_target.unwrap_or(RuntimeTarget::DarwinArm64);
         let lock = runtime_lock(&config);
         let mut runtimes = RuntimeManager::new(config.runtime_dir.clone(), lock.clone(), target);
@@ -270,6 +271,17 @@ impl AppState {
         };
         state.wire_chat_turn_end();
         state
+    }
+
+    /// Whether orso runs its own git: there is a managed-runtime target (macOS) and the runtime
+    /// lock pins git. Otherwise the system git runs, as on Linux.
+    pub fn manages_git(&self) -> bool {
+        self.runtime_target.is_some()
+            && self
+                .runtimes
+                .lock()
+                .runtime(crate::assistant::runtime::RuntimeId::Git)
+                .is_ok()
     }
 
     /// After an ACP turn ends: refresh the preview and Content panel, checkpoint

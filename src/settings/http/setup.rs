@@ -53,6 +53,8 @@ pub struct SetupStatus {
 #[serde(rename_all = "camelCase")]
 pub struct SetupSnapshot {
     node: RuntimeStatus,
+    /// Managed git; `null` when orso runs the system git (Linux).
+    git: Option<RuntimeStatus>,
     providers: Vec<ProviderStatus>,
 }
 
@@ -193,8 +195,13 @@ pub async fn status(State(state): State<AppState>) -> Result<Json<SetupStatus>, 
     let found = |program: &str| on_path(program, &search);
     let providers = provider_statuses(&state, &found).await?;
     let github = crate::http::github::status(State(state.clone())).await.0;
+    // "git can run": with managed git, only once it is installed.
+    let git = match git_status(&state) {
+        Some(git) => matches!(git.phase.as_str(), "ready" | "updateAvailable"),
+        None => found("git") && !is_macos_git_stub(&search),
+    };
     Ok(Json(SetupStatus {
-        git: found("git") && !is_macos_git_stub(&search),
+        git,
         gh: found("gh"),
         github_signed_in: github.user.is_some(),
         node: node_status(&state),
@@ -375,12 +382,13 @@ pub async fn run_in_terminal(body: Bytes) -> Result<Json<serde_json::Value>, Api
     Ok(Json(serde_json::json!({ "opened": true })))
 }
 
-/// `GET /api/setup/runtimes` → `{ node, providers }`.
+/// `GET /api/setup/runtimes` → `{ node, git, providers }`.
 pub async fn runtimes(State(state): State<AppState>) -> Result<Json<SetupSnapshot>, ApiError> {
     let search = search_path(&state).await;
     let found = |program: &str| on_path(program, &search);
     Ok(Json(SetupSnapshot {
         node: node_status(&state),
+        git: git_status(&state),
         providers: provider_statuses(&state, &found).await?,
     }))
 }
@@ -494,6 +502,13 @@ fn node_status(state: &AppState) -> RuntimeStatus {
         return RuntimeStatus::unsupported("This Mac is not supported by the managed downloads.");
     }
     snapshot_status(state, RuntimeId::Node)
+}
+
+/// Managed git's status, or `None` when orso runs the system git.
+fn git_status(state: &AppState) -> Option<RuntimeStatus> {
+    state
+        .manages_git()
+        .then(|| snapshot_status(state, RuntimeId::Git))
 }
 
 async fn provider_statuses(
