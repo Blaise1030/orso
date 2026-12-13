@@ -224,7 +224,8 @@ impl ProjectRegistry {
         self: Arc<Self>,
         events: &crate::events::EventBus,
         identity: I,
-    ) where
+    ) -> crate::git::ReadyTask
+    where
         I: Fn() -> Fut + Send + Sync + 'static,
         Fut: std::future::Future<Output = Identity> + Send,
     {
@@ -237,7 +238,7 @@ impl ProjectRegistry {
                     registry.ensure_identities(&identity().await).await;
                 }
             }
-        });
+        })
     }
 
     /// Open the registry, loading any persisted projects whose directory still exists.
@@ -1044,7 +1045,7 @@ mod tests {
         let events = crate::events::EventBus::new();
         let git_bin = crate::git::test_override_on_this_thread(crate::git::GitBin::NotReady);
         // Who authors commits is read again when git is ready: it may have changed meanwhile.
-        registry.clone().rescan_when_git_ready(&events, || async {
+        let _task = registry.clone().rescan_when_git_ready(&events, || async {
             Identity {
                 name: "Ada".into(),
                 email: "ada@example.com".into(),

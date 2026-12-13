@@ -26,14 +26,15 @@ pub fn use_cases(state: &AppState) -> UseCases {
 }
 
 /// Start the in-process event subscribers: modules reacting to another module's events
-/// (docs/conventions/architecture.md, "How modules work together"). Called once at daemon start.
-pub fn start_subscribers(state: &AppState) {
+/// (docs/conventions/architecture.md, "How modules work together"). Called once at daemon start;
+/// the daemon stops them with [`Subscribers::shutdown`] before it exits.
+pub fn start_subscribers(state: &AppState) -> Subscribers {
     crate::review::http::clean_assets_on_merge(state);
     follow_git_ready(state);
     follow_node_installs(state);
     // Background work turned away while managed git downloaded runs once it is ready.
     let github = state.github.clone();
-    state
+    let identities = state
         .projects
         .clone()
         .rescan_when_git_ready(&state.events, move || {
@@ -45,7 +46,27 @@ pub fn start_subscribers(state: &AppState) {
                 identity
             }
         });
-    state.conflict_previews.rerun_when_git_ready(&state.events);
+    let previews = state.conflict_previews.rerun_when_git_ready(&state.events);
+    Subscribers {
+        git_ready: vec![identities, previews],
+    }
+}
+
+/// The subscribers [`start_subscribers`] started that run git.
+pub struct Subscribers {
+    git_ready: Vec<git::ReadyTask>,
+}
+
+/// How long shutdown waits for the work that waited on git: well inside the 10 s the desktop
+/// app gives the daemon to stop before it kills it (`STOP_GRACE` in `src-tauri/src/main.rs`).
+const GIT_WORK_GRACE: std::time::Duration = std::time::Duration::from_secs(5);
+
+impl Subscribers {
+    /// Starts no more of the work that waited on git, and waits for the runs in progress, so a
+    /// git they started doesn't outlive the daemon. Gives up after [`GIT_WORK_GRACE`].
+    pub async fn shutdown(self) {
+        git::stop_all(self.git_ready, GIT_WORK_GRACE).await;
+    }
 }
 
 /// When managed git becomes ready or is updated: run git from the new install, give npm and

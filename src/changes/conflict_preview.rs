@@ -167,12 +167,12 @@ impl ConflictPreviewManager {
 
     /// Runs the builds and prunes turned away while git downloaded, each time
     /// [`crate::events::GIT_READY`] is published. Started once, from `composition`.
-    pub fn rerun_when_git_ready(&self, events: &crate::events::EventBus) {
+    pub fn rerun_when_git_ready(&self, events: &crate::events::EventBus) -> crate::git::ReadyTask {
         let manager = self.clone();
         crate::git::when_ready(events, move || {
             let manager = manager.clone();
             async move { manager.git_ready().await }
-        });
+        })
     }
 
     /// Git is ready: prune and build what waited for it.
@@ -615,7 +615,7 @@ mod tests {
         let manager = ConflictPreviewManager::with_base(temp.path().join("previews"));
         let events = crate::events::EventBus::new();
         let git_bin = crate::git::test_override_on_this_thread(crate::git::GitBin::NotReady);
-        manager.rerun_when_git_ready(&events);
+        let _task = manager.rerun_when_git_ready(&events);
 
         let first = manager.prepare(&repo, "s", Source::Yours, &rev).await;
         let again = manager.prepare(&repo, "s", Source::Yours, &rev).await;
@@ -671,7 +671,7 @@ mod tests {
         let manager = ConflictPreviewManager::with_base(temp.path().join("previews"));
         let events = crate::events::EventBus::new();
         let git_bin = crate::git::test_override_on_this_thread(crate::git::GitBin::NotReady);
-        manager.rerun_when_git_ready(&events);
+        let _task = manager.rerun_when_git_ready(&events);
 
         manager.startup(std::slice::from_ref(&repo)).await;
 

@@ -87,23 +87,32 @@ pub(crate) fn is_not_ready(error: &ApiError) -> bool {
 
 /// Runs `work` once now if git is ready, then each time [`crate::events::GIT_READY`] is
 /// published: how background work that was turned away with `git_not_ready` runs again.
-pub(crate) fn when_ready<F, Fut>(events: &crate::events::EventBus, work: F)
+/// Daemon shutdown stops it with [`ReadyTask::stop`].
+pub(crate) fn when_ready<F, Fut>(events: &crate::events::EventBus, work: F) -> ReadyTask
 where
     F: Fn() -> Fut + Send + 'static,
     Fut: std::future::Future<Output = ()> + Send,
 {
     use tokio::sync::broadcast::error::RecvError;
+    let stop = Arc::new(tokio::sync::Notify::new());
     if tokio::runtime::Handle::try_current().is_err() {
-        return;
+        return ReadyTask { stop, task: None };
     }
     let mut rx = events.subscribe();
-    tokio::spawn(async move {
+    let stopped = stop.clone();
+    let task = tokio::spawn(async move {
         // Git may have become ready before this subscriber started.
         if git_bin().is_ok() {
             work().await;
         }
         loop {
-            match rx.recv().await {
+            // A run in progress always finishes: stopping only starts no other.
+            let received = tokio::select! {
+                biased;
+                () = stopped.notified() => break,
+                received = rx.recv() => received,
+            };
+            match received {
                 Ok(text) => {
                     let ready = serde_json::from_str::<serde_json::Value>(&text)
                         .is_ok_and(|event| event["type"] == crate::events::GIT_READY);
@@ -118,6 +127,36 @@ where
             }
         }
     });
+    ReadyTask {
+        stop,
+        task: Some(task),
+    }
+}
+
+/// Stops every task in `tasks` at once ([`ReadyTask::stop`]) and waits up to `within` for the
+/// runs in progress. A run still going then is left to finish on its own.
+pub async fn stop_all(tasks: Vec<ReadyTask>, within: std::time::Duration) {
+    let stops = futures_util::future::join_all(tasks.into_iter().map(ReadyTask::stop));
+    let _ = tokio::time::timeout(within, stops).await;
+}
+
+/// The task [`when_ready`] started. Dropping it leaves the task running, and shutdown no longer
+/// waits for it.
+#[must_use = "keep it, so daemon shutdown can stop the task and wait for its git"]
+pub struct ReadyTask {
+    stop: Arc<tokio::sync::Notify>,
+    task: Option<tokio::task::JoinHandle<()>>,
+}
+
+impl ReadyTask {
+    /// Starts no other run and waits for the one in progress, so no git it started outlives
+    /// the daemon (#313).
+    pub async fn stop(self) {
+        self.stop.notify_one();
+        if let Some(task) = self.task {
+            let _ = task.await;
+        }
+    }
 }
 
 /// The git program to run: the launcher when managed, `git` otherwise, `git_not_ready` while
@@ -1026,6 +1065,83 @@ mod tests {
     use super::{command, std_command, test_override, GitBin};
     use super::{commit_paths, run_env, set_identity, Identity};
     use std::path::PathBuf;
+
+    // Both tests below rely on `#[tokio::test]` running spawned tasks on the test's own thread:
+    // `test_override_on_this_thread` is seen by the task `when_ready` spawns only there.
+    #[tokio::test]
+    async fn stopped_work_that_waited_for_git_never_runs_again() {
+        let git = super::test_override_on_this_thread(GitBin::NotReady);
+        let events = crate::events::EventBus::new();
+        let (started_tx, mut started) = tokio::sync::mpsc::unbounded_channel();
+        let task = super::when_ready(&events, move || {
+            let _ = started_tx.send(());
+            async {}
+        });
+
+        tokio::time::timeout(std::time::Duration::from_secs(5), task.stop())
+            .await
+            .expect("stop never returned: the idle task kept waiting for git.ready");
+        git.set(GitBin::System);
+        events.emit(crate::events::GIT_READY, serde_json::json!({}));
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+
+        assert!(started.try_recv().is_err(), "the work ran after the stop");
+    }
+
+    #[tokio::test]
+    async fn stopping_all_gives_up_on_a_stuck_run_after_the_deadline() {
+        let events = crate::events::EventBus::new();
+        let (started_tx, mut started) = tokio::sync::mpsc::unbounded_channel();
+        let stuck = super::when_ready(&events, move || {
+            let _ = started_tx.send(());
+            tokio::time::sleep(std::time::Duration::from_secs(60))
+        });
+        tokio::time::timeout(std::time::Duration::from_secs(5), started.recv())
+            .await
+            .expect("the work never ran");
+
+        let stopped = tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            super::stop_all(vec![stuck], std::time::Duration::from_millis(200)),
+        )
+        .await;
+
+        assert!(stopped.is_ok(), "stop_all waited past its deadline");
+    }
+
+    #[tokio::test]
+    async fn stopping_work_that_waited_for_git_waits_for_the_run_in_progress_then_ends() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::Arc;
+        let git = super::test_override_on_this_thread(GitBin::NotReady);
+        let events = crate::events::EventBus::new();
+        let (started_tx, started) = tokio::sync::mpsc::unbounded_channel();
+        let finished = Arc::new(AtomicUsize::new(0));
+        let task = super::when_ready(&events, {
+            let finished = finished.clone();
+            move || {
+                let started_tx = started_tx.clone();
+                let finished = finished.clone();
+                async move {
+                    let _ = started_tx.send(());
+                    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+                    finished.fetch_add(1, Ordering::SeqCst);
+                }
+            }
+        });
+        git.set(GitBin::System);
+        events.emit(crate::events::GIT_READY, serde_json::json!({}));
+        let mut started = started;
+        tokio::time::timeout(std::time::Duration::from_secs(5), started.recv())
+            .await
+            .expect("the work never ran on git.ready");
+
+        tokio::time::timeout(std::time::Duration::from_secs(5), task.stop())
+            .await
+            .expect("stop never returned: the task kept waiting for git.ready");
+
+        assert_eq!(finished.load(Ordering::SeqCst), 1, "stop returned mid-run");
+    }
 
     #[test]
     fn not_ready_git_answers_git_not_ready_with_503_and_names_nothing_to_run() {

@@ -99,7 +99,7 @@ pub async fn serve_until(
             }
         }
     });
-    composition::start_subscribers(&state);
+    let subscribers = composition::start_subscribers(&state);
     let app = composition::build_router(state);
     // Graceful shutdown waits for open responses, and a chat turn's SSE body only ends with
     // the turn: end the turns first.
@@ -117,7 +117,10 @@ pub async fn serve_until(
     devservers.shutdown().await;
     watchers.shutdown();
     cleanup.abort();
+    // After the conflict previews: their shutdown forgets the builds still waiting for git, so
+    // a run in progress builds nothing more (it may still prune stale preview worktrees).
     previews.shutdown().await;
+    subscribers.shutdown().await;
     served
 }
 
