@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { startFakeGit } from "./fakeGit";
+import { SETUP_TARGET, startFakeGit } from "./fakeGit";
 
 const tmpDirs: string[] = [];
 
@@ -66,6 +66,48 @@ describe("fakeGit", () => {
 
       expect(fs.existsSync(path.join(repo, ".git/HEAD"))).toBe(true);
       expect(git.calls(repo)).toEqual(["init -q -b main"]);
+    } finally {
+      await git.close();
+    }
+  });
+
+  it("with `node`, pins a fake Node whose --version matches the lock, and serves it", async () => {
+    const git = await startFakeGit(tmp("fake-git-"), { node: {} });
+    try {
+      const lock = JSON.parse(fs.readFileSync(git.lock, "utf8"));
+      const node = lock.runtimes.node;
+      const artifact = node.artifacts[SETUP_TARGET];
+      const res = await fetch(artifact.url);
+      const bytes = Buffer.from(await res.arrayBuffer());
+      expect(createHash("sha256").update(bytes).digest("hex")).toBe(artifact.assetSha256);
+      expect(bytes.length).toBe(artifact.downloadBytes);
+      expect(git.sizes.node).toBe(bytes.length);
+
+      const unpacked = tmp("fake-node-unpacked-");
+      const archive = path.join(unpacked, "node.tar.gz");
+      fs.writeFileSync(archive, bytes);
+      execFileSync("tar", ["-xzf", archive, "-C", unpacked]);
+      // One top folder, named as nodejs.org names it, and nothing else.
+      expect(fs.readdirSync(unpacked).filter((name) => name !== "node.tar.gz")).toEqual([artifact.root]);
+      const version = execFileSync(path.join(unpacked, artifact.root, artifact.executable), ["--version"], {
+        encoding: "utf8",
+      });
+      expect(version.trim()).toBe(`v${node.version}`);
+    } finally {
+      await git.close();
+    }
+  });
+
+  it("serves git over `gitServeMs`, not all at once", async () => {
+    const git = await startFakeGit(tmp("fake-git-"), { gitServeMs: 1_000 });
+    try {
+      const lock = JSON.parse(fs.readFileSync(git.lock, "utf8"));
+      const started = Date.now();
+      const res = await fetch(lock.runtimes.git.artifacts[SETUP_TARGET].url);
+      const bytes = Buffer.from(await res.arrayBuffer());
+      expect(Date.now() - started).toBeGreaterThanOrEqual(800);
+      expect(bytes.length).toBe(git.sizes.git);
+      expect(git.sizes.node).toBeNull();
     } finally {
       await git.close();
     }

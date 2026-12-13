@@ -2,8 +2,6 @@
 // https://cli.github.com and `gh auth login --help`), and how often it re-checks.
 
 export const GH_COMMANDS = {
-  /** Apple's Command Line Tools, which include Git. */
-  git: "xcode-select --install",
   install: "brew install gh",
   /** Browser sign-in: gh shows a one-time code to paste on github.com. */
   signIn: "gh auth login --web",

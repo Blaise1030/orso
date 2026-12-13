@@ -42,12 +42,19 @@ describe("GhGuide", () => {
     expect(w.get("[data-testid='github-guide-sign-in']").text()).toContain(GH_COMMANDS.signIn);
   });
 
-  it("adds a Git step first when Git is missing", async () => {
+  it("F1.6: has no Git step and no xcode-select command when the Mac has no git", async () => {
     const { w } = mountGuide(async () => setup({ git: false }));
     await flushPromises();
     const steps = w.findAll("li").map((li) => li.attributes("data-testid"));
-    expect(steps).toEqual(["github-guide-git", "github-guide-install", "github-guide-sign-in"]);
-    expect(w.get("[data-testid='github-guide-git']").text()).toContain(GH_COMMANDS.git);
+    expect(steps).toEqual(["github-guide-install", "github-guide-sign-in"]);
+    expect(w.text()).not.toContain("xcode-select");
+    expect(w.get("[data-testid='github-guide-install']").text()).toContain("Run this in Terminal:");
+  });
+
+  it("F1.6: renders nothing once gh and the account are ready, whatever git says", async () => {
+    const { w } = mountGuide(async () => setup({ git: false, gh: true, githubSignedIn: true }));
+    await flushPromises();
+    expect(w.find("[data-testid='github-guide']").exists()).toBe(false);
   });
 
   it("ticks the install step once gh is found", async () => {

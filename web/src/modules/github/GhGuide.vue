@@ -16,24 +16,21 @@ const checking = ref(false);
 
 /** Dev fresh setup pretends the tools and sign-in aren't done yet. */
 const setup = computed(() => (gh.setup ? freshStatus(gh.setup) : null));
-const gitReady = computed(() => setup.value?.git !== false);
 const ghReady = computed(() => setup.value?.gh === true);
 const signedIn = computed(
   () => (gh.user != null && !freshHidesGithubUser()) || setup.value?.githubSignedIn === true,
 );
-const done = computed(() => gitReady.value && ghReady.value && signedIn.value);
+// No Git step: orso downloads its own git, and the site builder step shows its progress.
+const done = computed(() => ghReady.value && signedIn.value);
 
 interface Step {
-  id: "git" | "install" | "sign-in";
+  id: "install" | "sign-in";
   title: string;
   doneTitle: string;
   ready: boolean;
 }
 
 const steps = computed<Step[]>(() => [
-  ...(gitReady.value
-    ? []
-    : [{ id: "git" as const, title: "Install Git", doneTitle: "Git is installed", ready: false }]),
   { id: "install", title: "Install the GitHub tools", doneTitle: "The GitHub tools are installed", ready: ghReady.value },
   { id: "sign-in", title: "Sign in to GitHub", doneTitle: "Signed in to GitHub", ready: signedIn.value },
 ]);
@@ -95,13 +92,8 @@ onBeforeUnmount(stop);
         <div class="flex min-w-0 flex-1 flex-col gap-2">
           <p class="text-highlighted font-medium">{{ step.ready ? step.doneTitle : step.title }}</p>
 
-          <template v-if="!step.ready && step.id === 'git'">
-            <p class="text-muted">Run this in Terminal, then follow the window that opens:</p>
-            <CommandBlock runnable :command="GH_COMMANDS.git" what="the Git install command" copy-testid="github-guide-copy-git" />
-          </template>
-
-          <template v-else-if="!step.ready && step.id === 'install'">
-            <p class="text-muted">{{ gitReady && index === 0 ? "Run this in Terminal:" : "Then run:" }}</p>
+          <template v-if="!step.ready && step.id === 'install'">
+            <p class="text-muted">Run this in Terminal:</p>
             <CommandBlock runnable :command="GH_COMMANDS.install" what="the install command" copy-testid="github-guide-copy-install" />
             <a
               href="https://cli.github.com"

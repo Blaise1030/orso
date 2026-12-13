@@ -5,8 +5,11 @@
  * from GitHub, so `startorso()` points `ORSO_RUNTIME_LOCK` at a copy of the repo's lock whose
  * `git` entry is this archive, served from a local port. The archive's `bin/git` logs each call
  * (`pwd -P`, then the arguments) and runs the system git, so a spec can check which git ran.
+ *
+ * Onboarding specs also pin a fake Node (the site builder) here, and can serve either archive
+ * slowly so a download is still running when the page looks at it.
  */
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
@@ -16,6 +19,19 @@ import { fileURLToPath } from "node:url";
 
 const GIT_VERSION = "2.56.1";
 const ARCHIVE = "fake-git.tar.gz";
+const TARGETS = ["darwin-arm64", "darwin-x64"] as const;
+type Target = (typeof TARGETS)[number];
+const nodeArchive = (target: Target) => `fake-node-${target}.tar.gz`;
+
+/** The managed target onboarding specs force (`ORSO_RUNTIME_TARGET`): this machine's arch. */
+export const SETUP_TARGET: Target = process.arch === "x64" ? "darwin-x64" : "darwin-arm64";
+
+export type FakeGitOptions = {
+  /** Spread git's archive over this many milliseconds (default: all at once). */
+  gitServeMs?: number;
+  /** Also pin a fake Node (the site builder), served over this many milliseconds. */
+  node?: { serveMs?: number };
+};
 
 export type FakeGit = {
   /** Runtime lock for `ORSO_RUNTIME_LOCK`: the repo's lock, with `git` pointing here. */
@@ -24,6 +40,8 @@ export type FakeGit = {
   log: string;
   /** The arguments of each call made with `repo` as the working folder, oldest first. */
   calls: (repo: string) => string[];
+  /** Download size of each archive this server pins (`node`: for `SETUP_TARGET`, with the `node` option). */
+  sizes: { git: number; node: number | null };
   close: () => Promise<void>;
 };
 
@@ -36,7 +54,7 @@ function quote(value: string): string {
 }
 
 /** A dugite-native-shaped archive (`./bin/git`, `./etc/gitconfig`, templates). */
-function buildArchive(dir: string, log: string): Buffer {
+function buildArchive(dir: string, log: string, pad: number): Buffer {
   const tree = path.join(dir, "fake-git-tree");
   fs.rmSync(tree, { recursive: true, force: true });
   fs.mkdirSync(path.join(tree, "bin"), { recursive: true });
@@ -57,24 +75,83 @@ function buildArchive(dir: string, log: string): Buffer {
   );
   fs.writeFileSync(path.join(tree, "etc/gitconfig"), "[include]\n  path=/etc/gitconfig\n");
   fs.writeFileSync(path.join(tree, "share/git-core/templates/description"), "Unnamed repository\n");
+  if (pad > 0) fs.writeFileSync(path.join(tree, "padding.bin"), padding(pad));
   const archive = path.join(dir, ARCHIVE);
   execFileSync("tar", ["-czf", archive, "-C", tree, "."]);
   return fs.readFileSync(archive);
 }
 
-/** Serve a fake git archive and write the lock that pins it, in `dir`. */
-export async function startFakeGit(dir: string): Promise<FakeGit> {
-  const log = path.join(dir, "fake-git.log");
-  const bytes = buildArchive(dir, log);
-  const server = http.createServer((_req, res) => {
-    res.writeHead(200, { "Content-Length": bytes.length });
+/** Random bytes, so gzip can't shrink the archive and its download takes a few chunks. */
+function padding(bytes: number): Buffer {
+  return randomBytes(bytes);
+}
+
+/**
+ * A Node-shaped archive for `target`: one `node-v<version>-<target>/` folder, as nodejs.org
+ * ships it, whose `bin/node` answers `--version` with the lock's version.
+ */
+function buildNodeArchive(dir: string, version: string, target: Target, pad: Buffer): Buffer {
+  const tree = path.join(dir, `fake-node-tree-${target}`);
+  const top = `node-v${version}-${target}`;
+  fs.rmSync(tree, { recursive: true, force: true });
+  fs.mkdirSync(path.join(tree, top, "bin"), { recursive: true });
+  fs.writeFileSync(
+    path.join(tree, top, "bin/node"),
+    ["#!/bin/sh", `echo "v${version}"`, ""].join("\n"),
+    { mode: 0o755 },
+  );
+  fs.writeFileSync(path.join(tree, top, "padding.bin"), pad);
+  const archive = path.join(dir, nodeArchive(target));
+  // No macOS `._*` resource entries: the daemon wants the one top folder.
+  execFileSync("tar", ["-czf", archive, "-C", tree, top], {
+    env: { ...process.env, COPYFILE_DISABLE: "1" },
+  });
+  return fs.readFileSync(archive);
+}
+
+/** Send `bytes` in 20 chunks spread over `ms`; at once when `ms` is 0. */
+function send(res: http.ServerResponse, bytes: Buffer, ms: number) {
+  res.writeHead(200, { "Content-Length": bytes.length });
+  if (ms <= 0) {
     res.end(bytes);
+    return;
+  }
+  const chunks = 20;
+  const size = Math.ceil(bytes.length / chunks);
+  let sent = 0;
+  const tick = () => {
+    if (res.destroyed) return;
+    const next = bytes.subarray(sent, sent + size);
+    sent += next.length;
+    if (sent >= bytes.length) res.end(next);
+    else {
+      res.write(next);
+      setTimeout(tick, ms / chunks);
+    }
+  };
+  tick();
+}
+
+/** Serve a fake git archive (and, with `node`, a fake Node) and write the lock that pins it, in `dir`. */
+export async function startFakeGit(dir: string, opts: FakeGitOptions = {}): Promise<FakeGit> {
+  const log = path.join(dir, "fake-git.log");
+  // A slow git is a bigger one too, so its progress moves in steps a spec can see.
+  const bytes = buildArchive(dir, log, opts.gitServeMs ? 240 * 1024 : 0);
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+  const lockData = JSON.parse(fs.readFileSync(path.join(root, "agent-runtime.lock.json"), "utf8"));
+  const nodeVersion: string = lockData.runtimes.node.version;
+  const pad = padding(160 * 1024);
+  const nodeBytes = new Map<Target, Buffer>(
+    opts.node ? TARGETS.map((target) => [target, buildNodeArchive(dir, nodeVersion, target, pad)]) : [],
+  );
+  const server = http.createServer((req, res) => {
+    const node = TARGETS.find((target) => req.url === `/${nodeArchive(target)}`);
+    if (node && nodeBytes.has(node)) send(res, nodeBytes.get(node)!, opts.node?.serveMs ?? 0);
+    else send(res, bytes, opts.gitServeMs ?? 0);
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as AddressInfo;
 
-  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-  const lockData = JSON.parse(fs.readFileSync(path.join(root, "agent-runtime.lock.json"), "utf8"));
   const artifact = {
     asset: ARCHIVE,
     url: `http://127.0.0.1:${port}/${ARCHIVE}`,
@@ -89,12 +166,33 @@ export async function startFakeGit(dir: string): Promise<FakeGit> {
     version: GIT_VERSION,
     artifacts: { "darwin-arm64": artifact, "darwin-x64": artifact },
   };
+  if (nodeBytes.size) {
+    const node = (target: Target) => {
+      const archive = nodeBytes.get(target)!;
+      return {
+        asset: nodeArchive(target),
+        url: `http://127.0.0.1:${port}/${nodeArchive(target)}`,
+        assetSha256: createHash("sha256").update(archive).digest("hex"),
+        downloadBytes: archive.length,
+        installedBytes: archive.length * 4,
+        executable: "bin/node",
+        root: `node-v${nodeVersion}-${target}`,
+        stripComponents: 1,
+        format: "tar.gz",
+      };
+    };
+    lockData.runtimes.node = {
+      version: nodeVersion,
+      artifacts: Object.fromEntries(TARGETS.map((target) => [target, node(target)])),
+    };
+  }
   const lock = path.join(dir, "agent-runtime.lock.json");
   fs.writeFileSync(lock, JSON.stringify(lockData, null, 2) + "\n");
 
   return {
     lock,
     log,
+    sizes: { git: bytes.length, node: nodeBytes.get(SETUP_TARGET)?.length ?? null },
     calls: (repo) => {
       const folder = fs.realpathSync(repo);
       const text = fs.existsSync(log) ? fs.readFileSync(log, "utf8") : "";
@@ -105,6 +203,11 @@ export async function startFakeGit(dir: string): Promise<FakeGit> {
         .filter(([pwd]) => pwd === folder)
         .map(([, args]) => args ?? "");
     },
-    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+    close: () =>
+      new Promise<void>((resolve) => {
+        // A slow download the daemon dropped must not keep the server open.
+        server.closeAllConnections();
+        server.close(() => resolve());
+      }),
   };
 }
