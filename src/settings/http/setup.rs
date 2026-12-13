@@ -195,9 +195,10 @@ pub async fn status(State(state): State<AppState>) -> Result<Json<SetupStatus>, 
     let found = |program: &str| on_path(program, &search);
     let providers = provider_statuses(&state, &found).await?;
     let github = crate::http::github::status(State(state.clone())).await.0;
-    // "git can run": with managed git, only once it is installed.
+    // "git can run": with managed git, only once it is installed. An installed git keeps
+    // running while its update downloads or after the update fails.
     let git = match git_status(&state) {
-        Some(git) => matches!(git.phase.as_str(), "ready" | "updateAvailable"),
+        Some(_) => managed_git_runs(&state),
         None => found("git") && !is_macos_git_stub(&search),
     };
     Ok(Json(SetupStatus {
@@ -494,6 +495,18 @@ fn node_status(state: &AppState) -> RuntimeStatus {
         return RuntimeStatus::unsupported("This Mac is not supported by the managed downloads.");
     }
     snapshot_status(state, RuntimeId::Node)
+}
+
+/// Whether an installed managed git can run: the daemon already runs one, or the runtime
+/// store records an installed version (ready, update available, or a failed update).
+fn managed_git_runs(state: &AppState) -> bool {
+    matches!(
+        crate::git::current_git_bin(),
+        crate::git::GitBin::Managed(_)
+    ) || state
+        .runtimes
+        .phase(RuntimeId::Git)
+        .is_ok_and(|phase| phase.version.is_some())
 }
 
 /// Managed git's status, or `None` when orso runs the system git.

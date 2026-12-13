@@ -26,7 +26,7 @@ use futures_util::StreamExt;
 use http_body_util::BodyExt;
 use orso::config::Config;
 use orso::runtime::descriptors::{write_manifest, InstallFile, InstallManifest};
-use orso::runtime::{RuntimeId, RuntimeTarget};
+use orso::runtime::{RuntimeId, RuntimePhaseKind, RuntimeTarget};
 use orso::state::AppState;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -396,12 +396,22 @@ async fn daemon_downloads_git_then_runs_it_through_the_launcher() {
 /// Tests in this binary that set the process-wide git run one at a time.
 static PROCESS_GIT: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
+/// Puts the process back on the system git when a test that changed it ends, even by panic.
+struct RestoreSystemGit;
+
+impl Drop for RestoreSystemGit {
+    fn drop(&mut self) {
+        orso::git::set_git_bin(orso::git::GitBin::System);
+    }
+}
+
 #[tokio::test]
 async fn while_git_downloads_every_git_helper_answers_git_not_ready() {
     let _git = PROCESS_GIT.lock().await;
     let tmp = tempfile::tempdir().unwrap();
     let repo = seed_project(&tmp.path().join("projects"));
     std::fs::write(repo.join("index.md"), "edited\n").unwrap();
+    let _restore = RestoreSystemGit;
     orso::git::set_git_bin(orso::git::GitBin::NotReady);
 
     let paths = [PathBuf::from("index.md")];
@@ -494,6 +504,7 @@ async fn when_git_is_ready_orso_runs_the_launcher_and_site_tools_find_it_first()
         ..Default::default()
     };
     let state = AppState::with_options(config, false, devserver);
+    let _restore = RestoreSystemGit;
     orso::git::set_git_bin(orso::git::GitBin::NotReady);
     let mut events = state.events.subscribe();
     orso::composition::start_subscribers(&state);
@@ -643,6 +654,7 @@ async fn runtimes_snapshot_reports_managed_git_and_its_download_size() {
 
 #[tokio::test]
 async fn setup_status_git_waits_for_managed_git_even_with_a_system_git() {
+    let _git = PROCESS_GIT.lock().await;
     let tmp = tempfile::tempdir().unwrap();
     let lock = write_git_lock(tmp.path());
     let config = contract_config(tmp.path(), Some(&lock), search_path_with_git(tmp.path()));
@@ -656,6 +668,53 @@ async fn setup_status_git_waits_for_managed_git_even_with_a_system_git() {
     let runtimes = get_json(AppState::new(config), "/api/setup/runtimes").await;
     assert_eq!(runtimes["git"]["phase"], "ready", "{runtimes}");
     assert_eq!(runtimes["git"]["version"], GIT_VERSION);
+}
+
+#[tokio::test]
+async fn setup_status_git_stays_true_while_an_older_git_runs_during_an_update() {
+    let _git = PROCESS_GIT.lock().await;
+    let _restore = RestoreSystemGit;
+    let tmp = tempfile::tempdir().unwrap();
+    let bytes = git_archive("#!/bin/sh\n");
+    let (gate, open) = watch::channel(false);
+    let base = serve_archive(GatedArchive {
+        bytes: Arc::new(bytes.clone()),
+        open,
+        hits: Arc::default(),
+    })
+    .await;
+    let lock = tmp.path().join("agent-runtime.lock.json");
+    let mut pinned = git_lock(&bytes, &format!("{base}/{ARCHIVE}"));
+    // The update's archive fails its checksum, so the update ends in a download error.
+    for target in ["darwin-arm64", "darwin-x64"] {
+        pinned["runtimes"]["git"]["artifacts"][target]["assetSha256"] = json!("00".repeat(32));
+    }
+    std::fs::write(&lock, pinned.to_string()).unwrap();
+    install_git(&tmp.path().join("runtimes"), "2.50.0");
+    let config = contract_config(tmp.path(), Some(&lock), search_path_with_git(tmp.path()));
+    let state = AppState::new(config);
+    orso::composition::start_managed_git(&state);
+
+    let update = tokio::spawn({
+        let runtimes = state.runtimes.clone();
+        async move { runtimes.download(RuntimeId::Git).await }
+    });
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while state.runtimes.phase(RuntimeId::Git).unwrap().kind != RuntimePhaseKind::Downloading {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the update never started");
+    let downloading = get_json(state.clone(), "/api/setup/status").await["git"].clone();
+    gate.send(true).unwrap();
+    assert!(
+        update.await.unwrap().is_err(),
+        "the bad archive was accepted"
+    );
+    let failed = get_json(state.clone(), "/api/setup/status").await["git"].clone();
+
+    assert_eq!((downloading, failed), (json!(true), json!(true)));
 }
 
 #[tokio::test]
