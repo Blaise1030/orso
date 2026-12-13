@@ -155,6 +155,10 @@ name = "managed_git"
 path = "tests/settings/managed_git.rs"
 
 [[test]]
+name = "projects_managed_git"
+path = "tests/projects/managed_git.rs"
+
+[[test]]
 name = "changes_managed_git"
 path = "tests/changes/managed_git.rs"
 

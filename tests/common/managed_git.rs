@@ -28,7 +28,7 @@ use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::Message;
 
 pub const TOKEN: &str = "abc123";
-const GIT_VERSION: &str = "2.56.1";
+pub const GIT_VERSION: &str = "2.56.1";
 const ARCHIVE: &str = "fake-git.tar.gz";
 
 /// The system git, as an absolute path, so neither fake finds itself on `PATH`.
@@ -68,7 +68,7 @@ pub fn git(dir: &Path, args: &[&str]) -> String {
 
 /// A git that logs `pwd -P` and its arguments to `log`, drops the variables the launcher sets
 /// (they point into the fake tree), then runs the system git.
-fn logging_git(log: &Path) -> String {
+pub fn logging_git(log: &Path) -> String {
     format!(
         "#!/bin/sh\n\
          if [ \"$1\" = \"--version\" ]; then echo \"git version {GIT_VERSION}\"; exit 0; fi\n\
@@ -219,11 +219,21 @@ impl Daemon {
     /// Starts `orso serve` on `root/projects` with git missing, lets the fake git download, and
     /// returns once the daemon says git is ready (`git.ready`).
     pub async fn start_with_managed_git(root: &Path) -> Daemon {
+        Self::start_with_git_script(root, logging_git).await
+    }
+
+    /// [`Self::start_with_managed_git`], with `script(log)` as the managed git's `bin/git`.
+    /// Answer `--version` the way [`logging_git`] does; the launcher sets `GIT_EXEC_PATH`,
+    /// `GIT_TEMPLATE_DIR` and `GIT_CONFIG_SYSTEM` into the fake tree.
+    pub async fn start_with_git_script(
+        root: &Path,
+        script: impl FnOnce(&Path) -> String,
+    ) -> Daemon {
         let runtime_dir = root.join("runtimes");
         std::fs::create_dir_all(&runtime_dir).unwrap();
         let git_log = root.join("managed-git.log");
         let tripwire_log = root.join("tripwire-git.log");
-        let bytes = git_archive(&logging_git(&git_log));
+        let bytes = git_archive(&script(&git_log));
         let (gate, open) = watch::channel(false);
         let base = serve_gated(bytes.clone(), open).await;
         let lock = root.join("agent-runtime.lock.json");
@@ -335,6 +345,21 @@ impl Daemon {
 
     pub async fn stop(mut self) {
         let _ = self.child.kill().await;
+    }
+
+    /// Stops the daemon the way the app and the e2e fixture do (SIGTERM), and waits for it to
+    /// exit.
+    pub async fn terminate(mut self) -> std::process::ExitStatus {
+        let pid = self.child.id().expect("orso is running").to_string();
+        let sent = std::process::Command::new("kill")
+            .args(["-TERM", &pid])
+            .status()
+            .unwrap();
+        assert!(sent.success(), "kill -TERM {pid}");
+        tokio::time::timeout(Duration::from_secs(30), self.child.wait())
+            .await
+            .expect("orso did not exit within 30s of SIGTERM")
+            .unwrap()
     }
 }
 
