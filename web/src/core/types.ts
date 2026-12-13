@@ -12,7 +12,9 @@ export type ErrorCode =
   | "IO"
   | "BADREQ"
   | "GITHUB_ERR"
-  | "CHANGE_REQUIRED";
+  | "CHANGE_REQUIRED"
+  // orso's own git is still downloading (lowercase, as the managed-git spec names it).
+  | "git_not_ready";
 
 /** Codes the daemon documents; anything else maps to `UNKNOWN`. */
 export const ERROR_CODES: readonly ErrorCode[] = [
@@ -27,6 +29,7 @@ export const ERROR_CODES: readonly ErrorCode[] = [
   "BADREQ",
   "GITHUB_ERR",
   "CHANGE_REQUIRED",
+  "git_not_ready",
 ];
 
 export type DevserverState = "starting" | "ready" | "crashed" | "needsSetup";
