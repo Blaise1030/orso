@@ -548,6 +548,135 @@ async fn when_git_is_ready_orso_runs_the_launcher_and_site_tools_find_it_first()
     state.devservers.shutdown().await;
 }
 
+const NODE_VERSION: &str = "26.13.0";
+const NODE_ROOT: &str = "node-v26.13.0-darwin-arm64";
+const NODE_BIN_NODE: &str = "node-v26.13.0-darwin-arm64/bin/node";
+const NODE_BIN_NPM: &str = "node-v26.13.0-darwin-arm64/bin/npm";
+
+/// A Node-shaped archive (one `node-v…` folder, as nodejs.org ships it) whose `bin/node` only answers `--version`, with an `npm` beside it.
+fn node_archive() -> Vec<u8> {
+    let mut gz = GzEncoder::new(Vec::new(), Compression::fast());
+    {
+        let mut tar = Builder::new(&mut gz);
+        let node = format!("#!/bin/sh\necho v{NODE_VERSION}\n");
+        for (name, data) in [
+            (NODE_BIN_NODE, node.as_str()),
+            (NODE_BIN_NPM, "#!/bin/sh\n"),
+        ] {
+            let mut header = Header::new_gnu();
+            header.set_size(data.len() as u64);
+            header.set_mode(0o755);
+            header.set_cksum();
+            tar.append_data(&mut header, name, data.as_bytes()).unwrap();
+        }
+        tar.into_inner().unwrap();
+    }
+    gz.finish().unwrap()
+}
+
+/// #318: on a Mac with no developer tools, git finishes downloading before Node. The site
+/// tools' `PATH` was set when git became ready and never again, so `npm` was missing until a
+/// restart. Node is installed here through the runtime manager, not the setup HTTP handler.
+#[tokio::test]
+async fn when_node_installs_after_git_is_ready_site_tools_find_managed_node() {
+    let _git = PROCESS_GIT.lock().await;
+    let tmp = tempfile::tempdir().unwrap();
+    let projects = tmp.path().join("projects");
+    let runtime_dir = tmp.path().join("runtimes");
+    let site = seed_project(&projects);
+    std::fs::write(site.join("orso.yml"), "{}\n").unwrap();
+    let git_bytes = git_archive(&fake_git_script(&tmp.path().join("fake-git.log")));
+    let git_base = serve_now(git_bytes.clone()).await;
+    let node_bytes = node_archive();
+    let node_base = serve_now(node_bytes.clone()).await;
+    let mut lock = git_lock(&git_bytes, &format!("{git_base}/{ARCHIVE}"));
+    let node_artifact = json!({
+        "asset": "fake-node.tar.gz",
+        "url": format!("{node_base}/fake-node.tar.gz"),
+        "assetSha256": sha(&node_bytes),
+        "downloadBytes": node_bytes.len(),
+        "installedBytes": node_bytes.len() * 4,
+        "executable": "bin/node",
+        "root": NODE_ROOT,
+        "stripComponents": 1,
+        "format": "tar.gz",
+    });
+    lock["runtimes"]["node"] = json!({
+        "version": NODE_VERSION,
+        "artifacts": { "darwin-arm64": node_artifact, "darwin-x64": node_artifact },
+    });
+    let lock_path = tmp.path().join("agent-runtime.lock.json");
+    std::fs::write(&lock_path, lock.to_string()).unwrap();
+    // A dev server that writes down the `PATH` it was given.
+    let seen_path = tmp.path().join("devserver-path");
+    let devserver = orso::devserver::DevServerOptions::custom({
+        let seen_path = seen_path.clone();
+        move |_| {
+            let mut command = tokio::process::Command::new("/bin/sh");
+            command.arg("-c").arg(format!(
+                "printf %s \"$PATH\" > '{}'; sleep 30",
+                seen_path.display()
+            ));
+            command
+        }
+    });
+    let config = Config {
+        projects_dir: projects.clone(),
+        runtime_dir: runtime_dir.clone(),
+        runtime_lock: Some(lock_path),
+        runtime_target: Some(RuntimeTarget::DarwinArm64),
+        runtime_base_url: None,
+        ..Default::default()
+    };
+    let state = AppState::with_options(config, false, devserver);
+    let _restore = RestoreSystemGit;
+    orso::git::set_git_bin(orso::git::GitBin::NotReady);
+    let mut events = state.events.subscribe();
+    orso::composition::start_subscribers(&state);
+
+    // Git first: its ready subscriber sets the site tools' `PATH` while Node is still missing.
+    state.runtimes.download(RuntimeId::Git).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            let event: Value = serde_json::from_str(&events.recv().await.unwrap()).unwrap();
+            if event["type"] == "git.ready" {
+                return;
+            }
+        }
+    })
+    .await
+    .expect("no git.ready event");
+    // Then Node, through the runtime manager rather than `POST /api/setup/runtimes/node/download`.
+    state.runtimes.download(RuntimeId::Node).await.unwrap();
+    let node_bin = runtime_dir.join("node").join(NODE_VERSION).join("bin");
+    assert!(node_bin.join("node").is_file());
+
+    // The refresh may land just after the download returns; the dev server reads it at start.
+    let path = tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            let _ = std::fs::remove_file(&seen_path);
+            state.devservers.start("site").await.unwrap();
+            let path = loop {
+                match std::fs::read_to_string(&seen_path) {
+                    Ok(path) if !path.is_empty() => break path,
+                    _ => tokio::time::sleep(Duration::from_millis(20)).await,
+                }
+            };
+            if std::env::split_paths(&path).any(|dir| dir == node_bin) {
+                return path;
+            }
+            state.devservers.stop("site").await;
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await;
+    state.devservers.shutdown().await;
+    let path = path.unwrap_or_else(|_| {
+        panic!("the dev server's PATH has no managed Node bin folder after Node installed")
+    });
+    assert!(std::env::split_paths(&path).any(|dir| dir == node_bin));
+}
+
 // --- Contract: `git` in `GET /api/setup/runtimes` and `SetupStatus.git` ---------------------
 
 fn contract_config(root: &Path, lock: Option<&Path>, search_path: OsString) -> Config {

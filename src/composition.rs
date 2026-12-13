@@ -30,6 +30,7 @@ pub fn use_cases(state: &AppState) -> UseCases {
 pub fn start_subscribers(state: &AppState) {
     crate::review::http::clean_assets_on_merge(state);
     follow_git_ready(state);
+    follow_node_installs(state);
     // Background work turned away while managed git downloaded runs once it is ready.
     let github = state.github.clone();
     state
@@ -71,6 +72,31 @@ fn follow_git_ready(state: &AppState) {
                         use_installed_git(&state, &phase);
                     }
                 }
+                Err(broadcast::error::RecvError::Closed) => break,
+            }
+        }
+    });
+}
+
+/// When a managed Node install or update finishes, whoever started it: give npm and the dev
+/// server a `PATH` with its `bin`. Startup already covered a Node installed before then.
+fn follow_node_installs(state: &AppState) {
+    if tokio::runtime::Handle::try_current().is_err() {
+        return;
+    }
+    let mut rx = state.runtimes.subscribe();
+    let state = state.clone();
+    tokio::spawn(async move {
+        loop {
+            match rx.recv().await {
+                Ok(event)
+                    if event.runtime == RuntimeId::Node
+                        && event.phase.kind == RuntimePhaseKind::Ready =>
+                {
+                    state.refresh_site_paths();
+                }
+                Ok(_) => {}
+                Err(broadcast::error::RecvError::Lagged(_)) => state.refresh_site_paths(),
                 Err(broadcast::error::RecvError::Closed) => break,
             }
         }
