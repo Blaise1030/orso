@@ -21,7 +21,8 @@ use crate::error::ErrorCode;
 pub enum GitBin {
     /// The first `git` on `PATH`: Linux, and unit tests that set nothing.
     System,
-    /// Managed git is still downloading: nothing that needs git can run.
+    /// Managed git is not installed yet (downloading, or its download failed): nothing that
+    /// needs git can run.
     NotReady,
     /// The managed git launcher (`<root>/orso-bin/git`).
     Managed(PathBuf),
@@ -34,7 +35,7 @@ impl GitBin {
             Self::System => Ok(PathBuf::from("git")),
             Self::NotReady => Err(ApiError::new(
                 ErrorCode::GitNotReady,
-                "Git is still downloading. Try again when it's ready.",
+                "Git isn't ready yet: it is downloading, or its download needs a retry.",
             )),
             Self::Managed(launcher) => Ok(launcher.clone()),
         }

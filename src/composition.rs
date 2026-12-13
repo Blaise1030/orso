@@ -11,9 +11,7 @@ use serde_json::json;
 use tokio::sync::broadcast;
 
 use crate::application::UseCases;
-use crate::assistant::runtime::descriptors::GIT_LAUNCHER;
-use crate::assistant::runtime::manager::RuntimePhaseKind;
-use crate::assistant::runtime::{RuntimeId, RuntimePhase};
+use crate::assistant::runtime::{RuntimeId, RuntimePhase, RuntimePhaseKind, GIT_LAUNCHER};
 use crate::events;
 use crate::git::{self, GitBin};
 use crate::infrastructure::{GitAdapter, ProjectAdapter};
