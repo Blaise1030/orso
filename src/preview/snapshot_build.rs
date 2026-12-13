@@ -25,6 +25,9 @@ use crate::settings::{self, ProjectSettings};
 pub enum BuildError {
     Unavailable(String),
     Invalid(String),
+    /// Managed git is still downloading: nothing was built, nothing was written. Not a
+    /// failure; the build can run once git is ready.
+    GitNotReady,
 }
 
 /// Builds `revision` and moves its `dist` to `out`. The site builds with its own base (`/`
@@ -41,6 +44,8 @@ pub async fn build(
     timeout: Duration,
 ) -> Result<(), BuildError> {
     let unavailable = |e: std::io::Error| BuildError::Unavailable(e.to_string());
+    // Checked before anything is written, so a turned-away build leaves nothing behind.
+    crate::git::git_bin().map_err(git_error)?;
     let settings = settings::load(repo).unwrap_or_else(|_| ProjectSettings::defaults());
     if !settings.site_dir(repo).join("package.json").is_file() {
         return Err(BuildError::Unavailable(
@@ -77,7 +82,8 @@ async fn build_in(
     tmp: &Path,
 ) -> Result<(), BuildError> {
     let unavailable = |e: std::io::Error| BuildError::Unavailable(e.to_string());
-    let output = Command::new("git")
+    let output = crate::git::command()
+        .map_err(git_error)?
         .args(NO_HOOKS)
         .args(["worktree", "add", "--detach", "--quiet"])
         .arg(tmp)
@@ -134,6 +140,15 @@ async fn build_in(
     }
     tokio::fs::rename(&dist, out).await.map_err(unavailable)?;
     Ok(())
+}
+
+/// The build error for a git that can't be started.
+fn git_error(error: crate::error::ApiError) -> BuildError {
+    if crate::git::is_not_ready(&error) {
+        BuildError::GitNotReady
+    } else {
+        BuildError::Unavailable(error.message)
+    }
 }
 
 /// Git config that keeps a checked-out revision's hooks (and the repo's) from running.
@@ -206,7 +221,10 @@ pub async fn sweep(repo: &Path, base: &Path, keep: &[PathBuf]) {
             let _ = tokio::fs::remove_dir_all(&path).await;
         }
     }
-    let _ = Command::new("git")
+    let Ok(mut git) = crate::git::command() else {
+        return;
+    };
+    let _ = git
         .args(NO_HOOKS)
         .args(["worktree", "prune"])
         .current_dir(repo)
@@ -239,17 +257,23 @@ impl Drop for Worktree {
     }
 }
 fn remove_worktree(repo: &Path, dir: &Path) {
-    let _ = std::process::Command::new("git")
-        .args(NO_HOOKS)
-        .args(["worktree", "remove", "--force"])
-        .arg(dir)
-        .current_dir(repo)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
+    let git = || crate::git::std_command().ok();
+    if let Some(mut git) = git() {
+        let _ = git
+            .args(NO_HOOKS)
+            .args(["worktree", "remove", "--force"])
+            .arg(dir)
+            .current_dir(repo)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
     let _ = std::fs::remove_dir_all(dir);
-    let _ = std::process::Command::new("git")
+    let Some(mut git) = git() else {
+        return;
+    };
+    let _ = git
         .args(NO_HOOKS)
         .args(["worktree", "prune"])
         .current_dir(repo)
@@ -284,6 +308,8 @@ impl Drop for BuildGroup {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::git::fake::FakeGit;
+    use crate::git::{test_override, test_override_on_this_thread, GitBin};
     use std::fs;
     use std::process::Command as StdCommand;
 
@@ -355,9 +381,19 @@ mod tests {
         let rev = fixture(&repo, ".", WRITES_DIST);
         let base = temp.path().join("previews");
         let out = base.join("out");
+        let fake = FakeGit::new();
+        let _git = test_override(GitBin::Managed(fake.launcher.clone()));
         build(&repo, &rev, &out, Duration::from_secs(60))
             .await
             .unwrap_or_else(|e| panic!("{e:?}"));
+        // The worktree is added, then removed off the runtime, all with the process-wide git.
+        for command in ["worktree add", "worktree remove", "worktree prune"] {
+            assert!(
+                fake.ran(&repo, command),
+                "git {command}: {:?}",
+                fake.calls_in(&repo)
+            );
+        }
         assert_eq!(
             fs::read_to_string(out.join("index.html")).unwrap(),
             // No base is passed: the snapshot builds for the root of its own origin.
@@ -457,6 +493,57 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_cancelled_build_removes_its_worktree_with_the_process_wide_git() {
+        let temp = tempfile::tempdir().unwrap();
+        let repo = temp.path().join("repo");
+        let started = temp.path().join("started");
+        let script = format!(
+            "require('fs').writeFileSync({started:?}, 'x');\nsetInterval(() => {{}}, 1000);\n",
+            started = started.to_string_lossy(),
+        );
+        let rev = fixture(&repo, ".", &script);
+        let out = temp.path().join("previews/out");
+        let fake = FakeGit::new();
+        let _git = test_override(GitBin::Managed(fake.launcher.clone()));
+        let mut running = Box::pin(build(&repo, &rev, &out, Duration::from_secs(60)));
+        let reached_script = async {
+            while !started.exists() {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        };
+        tokio::select! {
+            result = running.as_mut() => panic!("the build ended on its own: {result:?}"),
+            () = reached_script => {}
+        }
+
+        // Dropped mid-build: the worktree guard's `Drop` removes it.
+        drop(running);
+
+        assert!(
+            fake.ran(&repo, "worktree remove"),
+            "{:?}",
+            fake.calls_in(&repo)
+        );
+        assert_eq!(worktrees(&repo), 1);
+    }
+
+    #[tokio::test]
+    async fn while_git_downloads_a_build_is_turned_away_and_writes_nothing() {
+        let temp = tempfile::tempdir().unwrap();
+        let repo = temp.path().join("repo");
+        let rev = fixture(&repo, ".", WRITES_DIST);
+        let base = temp.path().join("previews");
+        let out = base.join("out");
+        let _git = test_override_on_this_thread(GitBin::NotReady);
+
+        let result = build(&repo, &rev, &out, Duration::from_secs(60)).await;
+
+        assert!(matches!(result, Err(BuildError::GitNotReady)), "{result:?}");
+        assert!(!base.exists(), "a turned-away build left {base:?}");
+        assert_eq!(worktrees(&repo), 1);
+    }
+
+    #[tokio::test]
     async fn sweep_removes_orphans_and_prunes() {
         let temp = tempfile::tempdir().unwrap();
         let repo = temp.path().join("repo");
@@ -477,7 +564,10 @@ mod tests {
             ],
         );
         assert_eq!(worktrees(&repo), 2);
+        let fake = FakeGit::new();
+        let _git = test_override(GitBin::Managed(fake.launcher.clone()));
         sweep(&repo, &base, &[base.join("keep")]).await;
+        assert!(fake.ran(&repo, "worktree prune"));
         assert!(base.join("keep").is_dir());
         assert!(!base.join("orphan").exists());
         assert!(!stale.exists());

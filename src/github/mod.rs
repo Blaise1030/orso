@@ -1282,7 +1282,13 @@ impl GithubAuth {
         }
         let state = match self.fetch_cli_user().await {
             CliUser::LoggedIn(user) => CliState {
-                expires: Instant::now() + CLI_TTL,
+                // While managed git downloads the global identity can't be read yet: don't
+                // keep the answer, so the first call once git is ready reads it.
+                expires: if crate::git::git_bin().is_ok() {
+                    Instant::now() + CLI_TTL
+                } else {
+                    Instant::now()
+                },
                 git_identity: global_git_identity(self.cfg.git_global_config.as_deref()).await,
                 user: Some(user),
             },
@@ -3665,7 +3671,7 @@ pub fn git_cli_env(git_url: &str, gh: &Path) -> Vec<(String, String)> {
 /// global config file (tests); `None` uses the real one.
 async fn global_git_identity(global: Option<&Path>) -> Option<Identity> {
     async fn get(key: &str, global: Option<&Path>) -> Option<String> {
-        let mut cmd = tokio::process::Command::new("git");
+        let mut cmd = crate::git::command().ok()?;
         if let Some(g) = global {
             cmd.env("GIT_CONFIG_GLOBAL", g);
         }
@@ -3691,6 +3697,32 @@ async fn global_git_identity(global: Option<&Path>) -> Option<Identity> {
 mod tests {
     use super::*;
     use crate::error::ErrorCode;
+
+    #[tokio::test]
+    async fn global_git_identity_runs_the_process_wide_git() {
+        let tmp = tempfile::tempdir().unwrap();
+        let global = tmp.path().join("gitconfig");
+        std::fs::write(&global, "[user]\n\tname = Ada\n\temail = ada@example.com\n").unwrap();
+        let fake = crate::git::fake::FakeGit::new();
+        let git_bin = crate::git::test_override(crate::git::GitBin::Managed(fake.launcher.clone()));
+
+        let identity = global_git_identity(Some(&global)).await;
+
+        drop(git_bin);
+        assert_eq!(
+            identity,
+            Some(Identity {
+                name: "Ada".into(),
+                email: "ada@example.com".into()
+            })
+        );
+        let here = std::env::current_dir().unwrap();
+        assert!(
+            fake.ran(&here, "config --global --get user.email"),
+            "{:?}",
+            fake.calls_in(&here)
+        );
+    }
 
     #[test]
     fn draft_pr_copy_uses_change_title() {
@@ -3884,6 +3916,38 @@ esac"#,
             .await
             .unwrap();
         assert_eq!(&bytes[..], b"\x89PNG\r\n");
+    }
+
+    #[tokio::test]
+    async fn while_git_downloads_the_global_git_identity_is_not_cached() {
+        let dir = tmp_dir("gitwait");
+        let gh = write_gh(&dir, OK_GH);
+        let global = dir.join("gitconfig");
+        std::fs::write(
+            &global,
+            "[user]\n\tname = Ada Lovelace\n\temail = ada@lovelace.example\n",
+        )
+        .unwrap();
+        let cfg = GithubConfig {
+            gh_path: gh,
+            git_global_config: Some(global),
+            ..GithubConfig::default()
+        };
+        let auth = GithubAuth::open(cfg, &dir);
+        let git_bin = crate::git::test_override_on_this_thread(crate::git::GitBin::NotReady);
+        let waiting = auth.identity().await;
+        assert_eq!(waiting.email, "42+ada@users.noreply.github.com");
+
+        git_bin.set(crate::git::GitBin::System);
+
+        // Read again at once, not a minute later.
+        assert_eq!(
+            auth.identity().await,
+            Identity {
+                name: "Ada Lovelace".into(),
+                email: "ada@lovelace.example".into(),
+            }
+        );
     }
 
     #[tokio::test]
