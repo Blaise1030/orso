@@ -1385,8 +1385,15 @@ mod tests {
         );
         while events.try_recv().is_ok() {}
 
-        let next = tokio::time::timeout(Duration::from_millis(1500), events.recv()).await;
-        assert!(next.is_err(), "a new attempt started on its own: {next:?}");
+        // Long past any backoff a retry loop could wait for.
+        // The paused clock jumps from timer to timer, so a retry waiting on a backoff runs here.
+        tokio::time::pause();
+        tokio::time::sleep(Duration::from_secs(60 * 60)).await;
+        let next = events.try_recv();
+        assert!(
+            matches!(next, Err(broadcast::error::TryRecvError::Empty)),
+            "a new attempt started on its own: {next:?}"
+        );
         assert_eq!(
             hits.load(Ordering::SeqCst),
             1,
