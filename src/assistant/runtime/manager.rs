@@ -992,6 +992,7 @@ mod tests {
     use std::collections::BTreeMap;
     use std::convert::Infallible;
     use std::net::SocketAddr;
+    use std::sync::atomic::AtomicUsize;
 
     use axum::body::Body;
     use axum::extract::State as AxumState;
@@ -1349,6 +1350,53 @@ mod tests {
             archive.len()
         ))
         .unwrap()
+    }
+
+    /// F3.4: a failed git download stays failed until the user asks again (Retry). Nothing in
+    /// the manager starts another attempt on its own, so a broken download can't loop.
+    #[tokio::test]
+    async fn a_failed_git_download_is_not_retried_until_asked() {
+        let bytes = archive("2.56.1");
+        let mut pinned = bytes.clone();
+        pinned[0] ^= 0xff;
+        let hits = Arc::new(AtomicUsize::new(0));
+        let app = Router::new().fallback(get({
+            let hits = hits.clone();
+            let bytes = bytes.clone();
+            move || {
+                hits.fetch_add(1, Ordering::SeqCst);
+                let bytes = bytes.clone();
+                async move { bytes }
+            }
+        }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+        let dir = tempfile::tempdir().unwrap();
+        let manager = manager(dir.path(), git_lock_for("2.56.1", &pinned), url);
+        let mut events = manager.subscribe();
+
+        assert!(manager.download(RuntimeId::Git).await.is_err());
+        assert_eq!(
+            manager.phase(RuntimeId::Git).unwrap().kind,
+            RuntimePhaseKind::DownloadError
+        );
+        while events.try_recv().is_ok() {}
+
+        let next = tokio::time::timeout(Duration::from_millis(1500), events.recv()).await;
+        assert!(next.is_err(), "a new attempt started on its own: {next:?}");
+        assert_eq!(
+            hits.load(Ordering::SeqCst),
+            1,
+            "the archive was fetched again"
+        );
+        assert_eq!(
+            manager.phase(RuntimeId::Git).unwrap().kind,
+            RuntimePhaseKind::DownloadError
+        );
+        server.abort();
     }
 
     #[tokio::test]
