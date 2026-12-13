@@ -40,7 +40,7 @@ This runs on the `chore(release): vX.Y.Z` PR that `release-pr.yml` keeps open on
    - `npm audit --omit=dev` in `packages/astro`, `templates/astro-starter` and `services/plugins-api`.
    - `gitleaks git --log-opts="<last tag>..HEAD"`.
    - `security-review` over the diff since the last tag. Follow [SECURITY.md](../../SECURITY.md).
-2. **Full regression** on `release/next`: `just test` **and** `just e2e`. E2E is optional for each PR but required here.
+2. **Full regression** on `release/next`: `just test` **and** `just e2e`. Each PR runs only the specs it affects, on the debug daemon; this runs the whole suite on the release daemon, the binary that ships.
 3. **Landing page.** Update the `site/` homepage sections (`site/src/components/sections/`) for the user-visible `feat` entries. If the UI they show changed, re-capture the app images with `just landing-shots`.
 4. **Help docs.** Run `finding-help-docs-drift`, then edit `site/src/content/helpDocs`. Read `site/AGENTS.md` first.
 

@@ -39,7 +39,7 @@ The selector reads dependencies from the code: `crate::m` / `orso::m` paths and 
 - **A test for module `m`** goes in `tests/m/` or `e2e/specs/m/`. A test at the top of `tests/` or `e2e/specs/` is shared: it runs on every PR.
 - **A new module** needs nothing: its folders are found by name.
 
-`just test-affected` runs the pick for your checkout, uncommitted changes included (`--dry-run` lists the commands, `--e2e` adds the Playwright specs). It is the gate, not a shortcut: a wrong pick is a missed test, so keep the selector accurate (below).
+`just test-affected` runs the pick for your checkout, uncommitted changes included (`--dry-run` lists the commands, `--e2e` builds the debug daemon and adds the Playwright specs). It is the gate, not a shortcut: a wrong pick is a missed test, so keep the selector accurate (below).
 
 Change the selector with its tests: `node --test .github/scripts/ci-select.test.mjs`.
 

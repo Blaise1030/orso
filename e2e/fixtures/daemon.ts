@@ -49,6 +49,15 @@ export function repoRoot(): string {
   return path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 }
 
+/**
+ * The daemon e2e runs: the debug build, which rebuilds in seconds after a Rust edit. Set
+ * `ORSO_BIN` (a path from the repo root, or absolute) to run another build; `just e2e` and the
+ * CI e2e job set it to `target/release/orso` to test what ships.
+ */
+export function orsoBin(root = repoRoot(), bin = process.env.ORSO_BIN): string {
+  return path.resolve(root, bin || "target/debug/orso");
+}
+
 function fakeAcpPath(root = repoRoot()): string {
   return path.join(root, "e2e/fixtures/fake_acp.py");
 }
@@ -212,13 +221,13 @@ export type StartOptions = {
   seed?: (dir: string) => void;
   /** Assistants to offer instead of the fake ones. */
   agents?: Record<string, { command: string[]; acp: string[] }>;
-  /** The `orso` binary (default `target/release/orso`). */
+  /** The `orso` binary. Default: `ORSO_BIN`, else `target/debug/orso`. */
   bin?: string;
   /** Extra environment for the daemon. */
   env?: Record<string, string>;
 };
 
-/** Boot release `orso serve`, stub GitHub, bare remote, fake CLI, and a cloned project. */
+/** Boot `orso serve` ({@link orsoBin}), stub GitHub, bare remote, fake CLI, and a cloned project. */
 export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "orso-e2e-"));
   const projectsDir = path.join(tmp, "projects");
@@ -270,7 +279,7 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
   );
 
   const child = spawn(
-    opts.bin ?? path.join(root, "target/release/orso"),
+    orsoBin(root, opts.bin),
     [
       "serve",
       "--port",

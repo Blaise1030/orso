@@ -1,5 +1,5 @@
 // One e2e run at a time per machine. Agents in parallel worktrees each run the PR gate
-// (`just test-affected --e2e`); several suites at once (each with a release daemon, Chromium,
+// (`just test-affected --e2e`); several suites at once (each with a daemon, Chromium,
 // fake agents and Astro dev servers) overload the machine, and specs that pass alone then fail
 // on timing. A run takes the lock in Playwright's global setup, before any daemon or browser
 // starts, and frees it at teardown.
