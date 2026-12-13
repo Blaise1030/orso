@@ -9,7 +9,8 @@ use std::time::Duration;
 
 use managed_git::{git, seed_site, system_git, Daemon, GIT_VERSION};
 
-/// A managed git that takes 5 s, longer than a normal stop, to set an author email (the identity
+/// A managed git that takes 2 s (longer than a normal stop, well inside the 5 s shutdown grace,
+/// `GIT_WORK_GRACE`) to set an author email (the identity
 /// scan's write: `… config --local user.email <email>`, after orso's `-c` options), and logs
 /// `started` and `finished` around it. Other calls run at once.
 fn slow_identity_git(log: &Path) -> String {
@@ -20,7 +21,7 @@ fn slow_identity_git(log: &Path) -> String {
          case \"$*\" in\n\
          *\" config --local user.email \"?*)\n\
            printf 'started\\n' >> '{log}'\n\
-           sleep 5\n\
+           sleep 2\n\
            '{git}' \"$@\"; status=$?\n\
            printf 'finished\\n' >> '{log}'\n\
            exit $status;;\n\
