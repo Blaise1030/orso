@@ -232,14 +232,41 @@ mod tests {
     #[tokio::test]
     async fn without_a_managed_target_startup_keeps_the_system_git_and_downloads_nothing() {
         let dir = tempfile::tempdir().unwrap();
-        let state = state(dir.path(), None);
-        let _git = git::test_override(GitBin::NotReady);
+        // The lock's git URL points at a listener that records any download attempt.
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let lock = dir.path().join("agent-runtime.lock.json");
+        std::fs::write(
+            &lock,
+            GIT_LOCK.replace(
+                "https://example.test/git.tar.gz",
+                &format!("http://{}/git.tar.gz", listener.local_addr().unwrap()),
+            ),
+        )
+        .unwrap();
+        let mut state = AppState::with_scaffold_install(
+            Config {
+                projects_dir: dir.path().join("projects"),
+                runtime_dir: dir.path().join("runtimes"),
+                runtime_lock: Some(lock),
+                ..Default::default()
+            },
+            false,
+        );
+        state.runtime_target = None;
+        // Start from a git that works, so other tests running git meanwhile are unaffected.
+        let fake = git::fake::FakeGit::new();
+        let _git = git::test_override(GitBin::Managed(fake.launcher.clone()));
 
         start_managed_git(&state);
 
         assert_eq!(git::current_git_bin(), GitBin::System);
-        assert_eq!(git::git_bin().ok(), Some(PathBuf::from("git")));
-        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        listener.set_nonblocking(true).unwrap();
+        assert_eq!(
+            listener.accept().map(|_| ()).map_err(|e| e.kind()),
+            Err(std::io::ErrorKind::WouldBlock),
+            "startup tried to download git"
+        );
         assert_eq!(
             state.runtimes.phase(RuntimeId::Git).unwrap().kind,
             RuntimePhaseKind::NotDownloaded

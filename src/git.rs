@@ -72,6 +72,8 @@ pub(crate) fn command() -> Result<Command, ApiError> {
 }
 
 /// A blocking git process, for `Drop` and `spawn_blocking`.
+// The blocking callers (preview snapshot builds, sync chats) move here in the next slice.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn std_command() -> Result<std::process::Command, ApiError> {
     Ok(std::process::Command::new(git_bin()?))
 }
@@ -915,6 +917,7 @@ pub(crate) mod fake {
 mod tests {
     use super::{clean_summary, github_avatar};
     use super::{command, std_command, test_override, GitBin};
+    use super::{commit_paths, run_env, set_identity, Identity};
     use std::path::PathBuf;
 
     #[test]
@@ -962,11 +965,35 @@ mod tests {
         );
         let log = super::log(&repo, "").await.unwrap();
         assert_eq!(log[0].summary, "first");
+        set_identity(
+            &repo,
+            &Identity {
+                name: "Ada".into(),
+                email: "ada@example.com".into(),
+            },
+        )
+        .await
+        .unwrap();
+        run_env(&repo, &["rev-parse", "HEAD"], &[]).await.unwrap();
+        std::fs::write(repo.join("a.md"), "b\n").unwrap();
+        commit_paths(&repo, "second", &[PathBuf::from("a.md")])
+            .await
+            .unwrap()
+            .expect("a commit");
+
         let calls = fake.calls_in(&repo);
-        assert!(
-            calls.iter().any(|args| args.contains(" log ")),
-            "git log did not run through the managed git: {calls:?}"
-        );
+        let ran = |cmd: &str| {
+            calls
+                .iter()
+                .any(|args| args.split_whitespace().any(|a| a == cmd))
+        };
+        // log (rev-parse first), run (config), run_env (rev-parse), run_with_index (read-tree, write-tree).
+        for cmd in ["log", "config", "rev-parse", "read-tree", "write-tree"] {
+            assert!(
+                ran(cmd),
+                "git {cmd} did not run through the managed git: {calls:?}"
+            );
+        }
     }
 
     #[test]

@@ -1026,7 +1026,7 @@ mod tests {
         let root = store.join("git/2.56.1");
         assert_eq!(dirs[0], PathBuf::from("/shim"));
         let launcher = dirs.iter().position(|d| *d == root.join("orso-bin"));
-        let system = dirs.iter().position(|d| *d == PathBuf::from("/usr/bin"));
+        let system = dirs.iter().position(|d| d == Path::new("/usr/bin"));
         assert!(
             matches!((launcher, system), (Some(l), Some(s)) if l < s),
             "orso-bin must come before /usr/bin: {dirs:?}"

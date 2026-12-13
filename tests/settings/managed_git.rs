@@ -270,6 +270,16 @@ async fn daemon_downloads_git_then_runs_it_through_the_launcher() {
         git_lock(&bytes, &format!("{base}/{ARCHIVE}")).to_string(),
     )
     .unwrap();
+    // A tripwire git first on the daemon's search path records any git run from `PATH`.
+    let tripwire_log = tmp.path().join("tripwire-git.log");
+    let tripwire = tmp.path().join("tripwire");
+    std::fs::create_dir_all(&tripwire).unwrap();
+    std::fs::write(tripwire.join("git"), fake_git_script(&tripwire_log)).unwrap();
+    std::fs::set_permissions(tripwire.join("git"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    let mut search_path = vec![tripwire];
+    search_path.extend(std::env::split_paths(
+        &std::env::var_os("PATH").unwrap_or_default(),
+    ));
 
     // 1. Start the daemon with git missing.
     let mut child = tokio::process::Command::new(env!("CARGO_BIN_EXE_orso"))
@@ -280,6 +290,7 @@ async fn daemon_downloads_git_then_runs_it_through_the_launcher() {
         .env("ORSO_RUNTIME_DIR", &runtime_dir)
         .env("ORSO_RUNTIME_LOCK", &lock)
         .env("ORSO_RUNTIME_TARGET", "darwin-arm64")
+        .env("PATH", std::env::join_paths(&search_path).unwrap())
         .env_remove("ORSO_RUNTIME_BASE")
         .stdout(std::process::Stdio::piped())
         .kill_on_drop(true)
@@ -325,10 +336,27 @@ async fn daemon_downloads_git_then_runs_it_through_the_launcher() {
             .send()
     };
     let res = checkpoints().await.unwrap();
-    assert_eq!(res.status(), StatusCode::SERVICE_UNAVAILABLE);
+    let status = res.status();
     let body: Value = res.json().await.unwrap();
-    assert_eq!(body["error"]["code"], "git_not_ready", "{body}");
-    assert!(calls_in(&log, &repo).is_empty());
+    // Only the action's own git counts: startup cleanups outside `git.rs` (`worktree prune`)
+    // still run plain `git` until slice 2 moves them onto the process-wide git.
+    let action_git: Vec<_> = [calls_in(&tripwire_log, &repo), calls_in(&log, &repo)]
+        .concat()
+        .into_iter()
+        .filter(|(_, args)| {
+            args.split_whitespace()
+                .any(|a| a == "log" || a == "rev-parse")
+        })
+        .collect();
+    assert_eq!(
+        (status, body["error"]["code"].clone(), action_git),
+        (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Value::from("git_not_ready"),
+            vec![]
+        ),
+        "{body}"
+    );
 
     // 3. Wait for the `setup.runtime` event saying git is ready, and for `git.ready`.
     gate.send(true).unwrap();
@@ -354,9 +382,8 @@ async fn daemon_downloads_git_then_runs_it_through_the_launcher() {
         .join("libexec/git-core");
     let calls = calls_in(&log, &repo);
     assert!(
-        calls
-            .iter()
-            .any(|(path, args)| Path::new(path) == exec_path && args.contains("log")),
+        calls.iter().any(|(path, args)| Path::new(path) == exec_path
+            && args.split_whitespace().any(|a| a == "log")),
         "no launcher-run `git log` for {} in {calls:?}",
         repo.display()
     );
@@ -594,7 +621,8 @@ fn write_git_lock(root: &Path) -> PathBuf {
 async fn runtimes_snapshot_reports_managed_git_and_its_download_size() {
     let tmp = tempfile::tempdir().unwrap();
     let lock = write_git_lock(tmp.path());
-    let bytes = git_archive("#!/bin/sh\n").len();
+    let pinned: Value = serde_json::from_str(&std::fs::read_to_string(&lock).unwrap()).unwrap();
+    let bytes = pinned["runtimes"]["git"]["artifacts"]["darwin-arm64"]["downloadBytes"].clone();
     let state = AppState::new(contract_config(
         tmp.path(),
         Some(&lock),
@@ -604,7 +632,7 @@ async fn runtimes_snapshot_reports_managed_git_and_its_download_size() {
     let body = get_json(state, "/api/setup/runtimes").await;
 
     assert_eq!(body["git"]["phase"], "notDownloaded", "{body}");
-    assert_eq!(body["git"]["downloadBytes"], bytes as u64);
+    assert_eq!(body["git"]["downloadBytes"], bytes);
     // git is not an assistant.
     assert!(body["providers"]
         .as_array()
@@ -631,9 +659,25 @@ async fn setup_status_git_waits_for_managed_git_even_with_a_system_git() {
 }
 
 #[tokio::test]
-async fn without_managed_git_the_snapshot_has_no_git_and_status_finds_the_system_one() {
+async fn on_linux_the_snapshot_has_no_git_and_status_finds_the_system_one() {
     let tmp = tempfile::tempdir().unwrap();
-    // A lock that pins no git: nothing to manage, as on Linux.
+    // The built-in lock (it pins git for macOS) and no managed-runtime target: Linux.
+    let config = contract_config(tmp.path(), None, search_path_with_git(tmp.path()));
+    let linux = || {
+        let mut state = AppState::new(config.clone());
+        state.runtime_target = None;
+        state
+    };
+
+    let runtimes = get_json(linux(), "/api/setup/runtimes").await;
+    assert!(runtimes["git"].is_null(), "{runtimes}");
+    let status = get_json(linux(), "/api/setup/status").await;
+    assert_eq!(status["git"], true, "{status}");
+}
+
+#[tokio::test]
+async fn with_a_lock_that_pins_no_git_status_finds_the_system_one() {
+    let tmp = tempfile::tempdir().unwrap();
     let lock = tmp.path().join("agent-runtime.lock.json");
     std::fs::write(&lock, r#"{"schemaVersion":1,"runtimes":{}}"#).unwrap();
     let config = contract_config(tmp.path(), Some(&lock), search_path_with_git(tmp.path()));
