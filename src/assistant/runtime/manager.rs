@@ -212,7 +212,7 @@ impl RuntimeManager {
         let mut slots = HashMap::new();
         for id in lock.ids() {
             let phase = match latest_installed(&store, id) {
-                Some(version) => RuntimePhase::ready(version, RuntimeSource::Managed),
+                Some(version) => installed_phase(&lock, id, version),
                 None => RuntimePhase::not_downloaded(),
             };
             slots.insert(
@@ -407,7 +407,7 @@ impl RuntimeManager {
             ),
             Err(RuntimeError::Canceled) => (
                 match previous_version.clone() {
-                    Some(version) => RuntimePhase::ready(version, RuntimeSource::Managed),
+                    Some(version) => installed_phase(&self.lock, id, version),
                     None => RuntimePhase::not_downloaded(),
                 },
                 Err(RuntimeError::Canceled),
@@ -905,6 +905,19 @@ fn replace_dir(staging: &Path, final_dir: &Path, store: &Path, id: RuntimeId) ->
     }
 }
 
+/// The phase of an installed copy. Managed git shows "Update available" when the lock pins a
+/// newer version; the other runtimes stay ready on whatever version is installed.
+fn installed_phase(lock: &LockFile, id: RuntimeId, version: String) -> RuntimePhase {
+    if id == RuntimeId::Git {
+        if let Ok(pinned) = lock.runtime(id) {
+            if version_cmp(&version, &pinned.version) == std::cmp::Ordering::Less {
+                return RuntimePhase::update_available(version, pinned.version.clone());
+            }
+        }
+    }
+    RuntimePhase::ready(version, RuntimeSource::Managed)
+}
+
 fn latest_installed(store: &Path, id: RuntimeId) -> Option<String> {
     let root = store.join(id.as_str());
     let entries = std::fs::read_dir(root).ok()?;
@@ -1300,6 +1313,106 @@ mod tests {
         assert_eq!(phase.kind, RuntimePhaseKind::DownloadError);
         assert!(phase.message.unwrap().contains("disk space"));
         server.abort();
+    }
+
+    /// An install folder with just its `orso-install.json`, as the manager detects it.
+    fn fake_install(store: &Path, id: RuntimeId, version: &str) {
+        let root = store.join(id.as_str()).join(version);
+        std::fs::create_dir_all(&root).unwrap();
+        write_manifest(
+            &root,
+            &InstallManifest {
+                schema_version: 1,
+                runtime: id,
+                version: version.into(),
+                target: "darwin-arm64".into(),
+                source_url: "https://example.test/a.tar.gz".into(),
+                installed_at: 0,
+                executable: "bin/git".into(),
+                files: BTreeMap::new(),
+            },
+        )
+        .unwrap();
+    }
+
+    fn git_lock(version: &str) -> LockFile {
+        git_lock_for(version, b"x")
+    }
+
+    fn git_lock_for(version: &str, archive: &[u8]) -> LockFile {
+        LockFile::parse(&format!(
+            r#"{{"schemaVersion":1,"runtimes":{{"git":{{"version":"{version}","artifacts":{{
+              "darwin-arm64":{{"asset":"git.tar.gz","url":"https://example.test/git.tar.gz",
+              "assetSha256":"{}","downloadBytes":{},"executable":"bin/git",
+              "stripComponents":0}}}}}}}}}}"#,
+            sha(archive),
+            archive.len()
+        ))
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn cancelling_a_git_update_keeps_update_available() {
+        let bytes = archive("2.56.1");
+        let (url, server) = serve(Stub {
+            bytes: Arc::new(bytes.clone()),
+            slow: true,
+        })
+        .await;
+        let dir = tempfile::tempdir().unwrap();
+        fake_install(dir.path(), RuntimeId::Git, "2.50.0");
+        let manager = manager(dir.path(), git_lock_for("2.56.1", &bytes), url);
+        let mut events = manager.subscribe();
+        let task = tokio::spawn({
+            let manager = manager.clone();
+            async move { manager.download(RuntimeId::Git).await }
+        });
+        loop {
+            let event = tokio::time::timeout(Duration::from_secs(5), events.recv())
+                .await
+                .unwrap()
+                .unwrap();
+            if event.phase.kind == RuntimePhaseKind::Downloading
+                && event.phase.progress.unwrap_or(0) >= 10
+            {
+                break;
+            }
+        }
+
+        manager.cancel(RuntimeId::Git).unwrap();
+        assert!(matches!(task.await.unwrap(), Err(RuntimeError::Canceled)));
+
+        assert_eq!(
+            manager.phase(RuntimeId::Git).unwrap(),
+            RuntimePhase::update_available("2.50.0", "2.56.1")
+        );
+        server.abort();
+    }
+
+    #[test]
+    fn an_older_managed_git_shows_update_available_with_both_versions() {
+        let dir = tempfile::tempdir().unwrap();
+        fake_install(dir.path(), RuntimeId::Git, "2.50.0");
+
+        let manager = RuntimeManager::new(dir.path(), git_lock("2.56.1"), RuntimeTarget::DarwinArm64);
+
+        assert_eq!(
+            manager.phase(RuntimeId::Git).unwrap(),
+            RuntimePhase::update_available("2.50.0", "2.56.1")
+        );
+    }
+
+    #[test]
+    fn the_pinned_managed_git_is_ready() {
+        let dir = tempfile::tempdir().unwrap();
+        fake_install(dir.path(), RuntimeId::Git, "2.56.1");
+
+        let manager = RuntimeManager::new(dir.path(), git_lock("2.56.1"), RuntimeTarget::DarwinArm64);
+
+        assert_eq!(
+            manager.phase(RuntimeId::Git).unwrap(),
+            RuntimePhase::ready("2.56.1", RuntimeSource::Managed)
+        );
     }
 
     #[tokio::test]
