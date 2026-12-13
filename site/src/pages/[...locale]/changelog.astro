@@ -1,0 +1,80 @@
+---
+import UBadge from "@nuxt/ui/components/Badge.vue";
+import Base from "../../layouts/Base.astro";
+import PageHeader from "../../components/PageHeader.astro";
+import { inlineCode, loadChangelog } from "../../lib/changelog";
+import { breadcrumbs } from "../../lib/seo";
+import { site } from "../../site";
+import { getI18n, localeStaticPaths } from "../../i18n";
+
+export const getStaticPaths = localeStaticPaths;
+const { t, date, sitePath } = getI18n(Astro.url);
+
+/** Every release in the repo's CHANGELOG.md, newest first. The page rebuilds when a release changes the file. */
+const releases = loadChangelog();
+const anchor = (version: string) => `v${version.replaceAll(".", "-")}`;
+
+/** changelogen's group titles, shown in the visitor's language. */
+const groupTitles: Record<string, string> = {
+  Features: t("changelog.groups.features"),
+  Fixes: t("changelog.groups.fixes"),
+  Performance: t("changelog.groups.performance"),
+  Reverts: t("changelog.groups.reverts"),
+};
+---
+<Base
+  title={t("changelog.title")}
+  description={t("changelog.description")}
+  jsonLd={[{ "@context": "https://schema.org", "@type": "WebPage", name: t("changelog.title") }, breadcrumbs([{ name: t("common.home"), path: sitePath("/") }, { name: t("changelog.title"), path: sitePath("/changelog/") }])]}
+>
+  <div class="page mx-auto w-full max-w-5xl pb-section">
+    <PageHeader title={t("changelog.title")} description={t("changelog.intro")}>
+      <p class="rise-3 mt-4 text-small text-muted">
+        <a class="link" href={`${site.release.repo}/releases`} rel="noopener noreferrer" target="_blank">{t("changelog.downloads")}</a>
+      </p>
+    </PageHeader>
+
+    {releases.length === 0 ? (
+      <p class="mt-12 text-muted">{t("changelog.empty")}</p>
+    ) : (
+      <ol class="mt-12 list-none divide-y divide-line border-t border-line p-0">
+        {releases.map((release) => (
+          <li id={anchor(release.version)} class="grid scroll-mt-24 gap-4 py-10 md:grid-cols-[12rem_1fr] md:gap-10">
+            <div class="md:sticky md:top-24 md:self-start">
+              <h2 class="text-heading tracking-tight text-ink">
+                <a class="hover:underline" href={`#${anchor(release.version)}`}>v{release.version}</a>
+              </h2>
+              {release.date && <p class="mt-1 text-small text-muted"><time datetime={release.date}>{date(release.date, "long")}</time></p>}
+              {release.compare && (
+                <p class="mt-2 text-small">
+                  <a class="link text-muted" href={release.compare} rel="noopener noreferrer" target="_blank">{t("changelog.compare")}</a>
+                </p>
+              )}
+            </div>
+            <div class="space-y-8">
+              {release.groups.filter((group) => group.items.length > 0).map((group) => (
+                <section>
+                  <h3 class="label">{groupTitles[group.title] ?? group.title}</h3>
+                  <ul class="mt-3 list-none space-y-3 p-0">
+                    {group.items.map((item) => (
+                      <li class="text-body text-ink">
+                        {item.scope && <UBadge color="neutral" variant="outline" size="sm" class="mr-2 rounded-full align-middle" label={item.scope} />}
+                        {inlineCode(item.text).map((part) => (part.code ? <code class="rounded-sm bg-sand px-1 font-mono text-small">{part.text}</code> : part.text))}
+                        {item.ref && (
+                          <>
+                            {" "}
+                            <a class="link text-small text-muted" href={item.ref.href} rel="noopener noreferrer" target="_blank">{item.ref.label}</a>
+                          </>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          </li>
+        ))}
+      </ol>
+    )}
+  </div>
+</Base>
