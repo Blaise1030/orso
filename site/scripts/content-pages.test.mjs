@@ -90,13 +90,13 @@ test("built routes sort Blog and Help entries", () => fixture((dir) => {
   assert.match(html(dir, "help/category/setup"), /<h1[^>]*>Setup/);
   // SEO files use the live site URL and list the collections.
   const file = (path) => readFileSync(join(dir, "dist", path), "utf8");
-  assert.match(file("robots.txt"), /^Sitemap: https:\/\/example\.com\/sitemap\.xml$/m);
-  assert.match(file("sitemap.xml"), /<loc>https:\/\/example\.com\/blog\/a-new\/<\/loc>/);
-  assert.match(file("sitemap.xml"), /<loc>https:\/\/example\.com\/help\/z-first\/<\/loc>/);
-  assert.match(file("sitemap.xml"), /<loc>https:\/\/example\.com\/privacy\/<\/loc>/);
+  assert.match(file("robots.txt"), /^Sitemap: https:\/\/projectorso\.cc\/sitemap\.xml$/m);
+  assert.match(file("sitemap.xml"), /<loc>https:\/\/projectorso\.cc\/blog\/a-new\/<\/loc>/);
+  assert.match(file("sitemap.xml"), /<loc>https:\/\/projectorso\.cc\/help\/z-first\/<\/loc>/);
+  assert.match(file("sitemap.xml"), /<loc>https:\/\/projectorso\.cc\/privacy\/<\/loc>/);
   assert.match(file("llms.txt"), /^# Project Orso\n\n> /);
-  assert.match(file("llms.txt"), /- \[Newest article\]\(https:\/\/example\.com\/blog\/a-new\/\): New article/);
-  assert.match(html(dir, "blog/a-new"), /<link rel="canonical" href="https:\/\/example\.com\/blog\/a-new\/"/);
+  assert.match(file("llms.txt"), /- \[Newest article\]\(https:\/\/projectorso\.cc\/blog\/a-new\/\): New article/);
+  assert.match(html(dir, "blog/a-new"), /<link rel="canonical" href="https:\/\/projectorso\.cc\/blog\/a-new\/"/);
   assert.match(html(dir, "blog/a-new"), /"@type":"BlogPosting"/);
 }));
 
@@ -113,5 +113,5 @@ test("empty or missing collections retain useful Blog and Help indexes", () => f
   assert.match(html(dir, "blog"), /No blog posts yet/);
   assert.match(html(dir, "help"), /No help docs yet/);
   assert.match(html(dir, "blog/categories"), /No blog categories yet/);
-  assert.match(readFileSync(join(dir, "dist/sitemap.xml"), "utf8"), /<loc>https:\/\/example\.com\/<\/loc>/);
+  assert.match(readFileSync(join(dir, "dist/sitemap.xml"), "utf8"), /<loc>https:\/\/projectorso\.cc\/<\/loc>/);
 }));
