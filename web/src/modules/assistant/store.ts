@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { computed, onScopeDispose, ref, watch } from "vue";
 import { useDaemon } from "@/core/daemon";
+import { ApiError } from "@/core/api";
 import type {
   RuntimePhase,
   RuntimeStatus,
@@ -22,6 +23,14 @@ const PHASES: readonly RuntimePhase[] = [
   "downloadError",
   "updateAvailable",
 ];
+
+/**
+ * How a download or retry request ended: the daemon ran it and answered with the runtime's
+ * state (`started`; that state may itself be a failed download), the download was already
+ * running and this request joined it (`joined`, the daemon's 409 `Busy`), or the request
+ * itself `failed`.
+ */
+export type DownloadOutcome = "started" | "joined" | "failed";
 
 /** One toast id for "couldn't check your setup", shared with the onboarding screen. */
 export const SETUP_CHECK_TOAST = "setup-check";
@@ -246,23 +255,30 @@ export const useAssistantStore = defineStore("assistant", () => {
     }
   }
 
-  /** Start a download, or retry a failed one; the row reacts before the POST resolves. */
-  async function runDownload(id: string, call: () => Promise<RuntimeStatus>) {
+  /**
+   * Start a download, or retry a failed one; the row reacts before the POST resolves.
+   * A 409 `Busy` means that download is already running (git's starts by itself when orso
+   * starts): this request joined it, so the row keeps downloading and its events take over.
+   */
+  async function runDownload(id: string, call: () => Promise<RuntimeStatus>): Promise<DownloadOutcome> {
     patchRuntime(id, { phase: "downloading", progress: 0, message: null });
     try {
       const result = await call();
       if (isRuntimeStatus(result)) patchRuntime(id, result);
+      return "started";
     } catch (e) {
+      if (e instanceof ApiError && e.status === 409) return "joined";
       patchRuntime(id, { phase: "downloadError", progress: null, message: errorMessage(e) });
+      return "failed";
     }
   }
 
-  async function download(id: string) {
-    await runDownload(id, () => daemon.api.downloadRuntime(id));
+  function download(id: string): Promise<DownloadOutcome> {
+    return runDownload(id, () => daemon.api.downloadRuntime(id));
   }
 
-  async function retry(id: string) {
-    await runDownload(id, () => daemon.api.retryRuntime(id));
+  function retry(id: string): Promise<DownloadOutcome> {
+    return runDownload(id, () => daemon.api.retryRuntime(id));
   }
 
   /** Stop a download; the daemon restores the previous ready copy, if any. */
