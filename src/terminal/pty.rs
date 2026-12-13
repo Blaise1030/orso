@@ -36,12 +36,12 @@ fn size(cols: u16, rows: u16) -> PtySize {
 /// PATH apply (a Finder-launched daemon has launchd's minimal PATH). Managed git's
 /// launcher folder goes first, inside the shell line, so the command finds it before
 /// `/usr/bin`.
-fn command(line: &str) -> CommandBuilder {
+fn command(line: &str, git: &crate::git::GitBin) -> CommandBuilder {
     let shell = std::env::var("SHELL")
         .ok()
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "/bin/zsh".into());
-    let line = match crate::git::current_git_bin() {
+    let line = match git {
         crate::git::GitBin::Managed(launcher) => match launcher.parent() {
             Some(dir) => crate::shell::with_path_first(dir, line),
             None => line.to_string(),
@@ -64,7 +64,7 @@ impl PtySession {
         if !super::is_allowed(line) {
             return Err(ApiError::badreq("orso can't run that command for you"));
         }
-        Self::spawn(command(line), cols, rows)
+        Self::spawn(command(line, &crate::git::current_git_bin()), cols, rows)
     }
 
     fn spawn(cmd: CommandBuilder, cols: u16, rows: u16) -> Result<Self, ApiError> {
@@ -185,8 +185,12 @@ mod tests {
     /// Runs the terminal's login-shell line for `line` after a startup that puts the system
     /// folders first (`system`, standing in for `/usr/bin` with its own `git`, then
     /// `/usr/bin:/bin`), as macOS's login `path_helper` does.
-    async fn after_path_helper(line: &str, system: &std::path::Path) -> String {
-        let cmd = command(line);
+    async fn after_path_helper(
+        line: &str,
+        git: &crate::git::GitBin,
+        system: &std::path::Path,
+    ) -> String {
+        let cmd = command(line, git);
         let argv = cmd.get_argv();
         assert_eq!(argv[1], "-lic");
         let shell_line = argv[2].to_str().unwrap();
@@ -207,9 +211,9 @@ mod tests {
         let launcher = git_script(&tmp.path().join("orso-bin"), "managed");
         let system = tmp.path().join("usr-bin");
         git_script(&system, "system");
-        let _git = crate::git::test_override(crate::git::GitBin::Managed(launcher));
+        let git = crate::git::GitBin::Managed(launcher);
 
-        assert_eq!(after_path_helper("git", &system).await, "managed");
+        assert_eq!(after_path_helper("git", &git, &system).await, "managed");
     }
 
     /// Linux runs the system git: the terminal's `PATH` is the login shell's own.
@@ -218,9 +222,9 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let system = tmp.path().join("usr-bin");
         git_script(&system, "system");
-        let _git = crate::git::test_override(crate::git::GitBin::System);
+        let git = crate::git::GitBin::System;
 
-        assert_eq!(after_path_helper("git", &system).await, "system");
+        assert_eq!(after_path_helper("git", &git, &system).await, "system");
     }
 
     #[tokio::test]
