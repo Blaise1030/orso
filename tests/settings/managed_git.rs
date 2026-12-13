@@ -835,6 +835,56 @@ async fn when_node_updates_site_tools_move_to_the_new_node() {
     state.devservers.shutdown().await;
 }
 
+/// #318: when the app downloads Node through `POST /api/setup/runtimes/node/download`, the site
+/// tools have managed Node by the time the request answers, so the next click can create the
+/// starter. No subscriber runs here: the handler does it itself.
+#[tokio::test]
+async fn the_node_download_request_answers_after_site_tools_have_managed_node() {
+    let tmp = tempfile::tempdir().unwrap();
+    let projects = tmp.path().join("projects");
+    let runtime_dir = tmp.path().join("runtimes");
+    let site = seed_project(&projects);
+    std::fs::write(site.join("orso.yml"), "{}\n").unwrap();
+    let node_bytes = node_archive();
+    let node_base = serve_now(node_bytes.clone()).await;
+    let mut lock = json!({ "schemaVersion": 1, "runtimes": {} });
+    pin_node(&mut lock, &node_bytes, &node_base);
+    let lock_path = tmp.path().join("agent-runtime.lock.json");
+    std::fs::write(&lock_path, lock.to_string()).unwrap();
+    let seen_path = tmp.path().join("devserver-path");
+    let config = Config {
+        projects_dir: projects.clone(),
+        token: Some(TOKEN.into()),
+        runtime_dir: runtime_dir.clone(),
+        runtime_lock: Some(lock_path),
+        runtime_target: Some(RuntimeTarget::DarwinArm64),
+        runtime_base_url: None,
+        ..Default::default()
+    };
+    let state = AppState::with_options(config, false, path_recording_devserver(&seen_path));
+
+    let req = Request::builder()
+        .method("POST")
+        .uri("/api/setup/runtimes/node/download")
+        .header(header::HOST, "localhost")
+        .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
+        .body(Body::empty())
+        .unwrap();
+    let res = orso::http::router(state.clone())
+        .oneshot(req)
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+
+    let node_bin = runtime_dir.join("node").join(NODE_VERSION).join("bin");
+    let path = devserver_path(&state, &seen_path).await;
+    assert!(
+        has_dir(&path, &node_bin),
+        "the dev server's PATH has no managed Node when the download request answers: {path}"
+    );
+    state.devservers.shutdown().await;
+}
+
 // --- Contract: `git` in `GET /api/setup/runtimes` and `SetupStatus.git` ---------------------
 
 fn contract_config(root: &Path, lock: Option<&Path>, search_path: OsString) -> Config {

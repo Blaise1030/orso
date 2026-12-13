@@ -79,7 +79,8 @@ fn follow_git_ready(state: &AppState) {
 }
 
 /// When a managed Node install or update finishes, whoever started it: give npm and the dev
-/// server a `PATH` with its `bin`. Startup already covered a Node installed before then.
+/// server a `PATH` with its `bin`. Catches up first, like [`follow_git_ready`]. Listens on the
+/// runtime manager's channel, as that does: no module event says a download finished.
 fn follow_node_installs(state: &AppState) {
     if tokio::runtime::Handle::try_current().is_err() {
         return;
@@ -87,6 +88,7 @@ fn follow_node_installs(state: &AppState) {
     let mut rx = state.runtimes.subscribe();
     let state = state.clone();
     tokio::spawn(async move {
+        state.refresh_site_paths();
         loop {
             match rx.recv().await {
                 Ok(event)
@@ -96,6 +98,7 @@ fn follow_node_installs(state: &AppState) {
                     state.refresh_site_paths();
                 }
                 Ok(_) => {}
+                // Missed events may include a finished install; refreshing again is harmless.
                 Err(broadcast::error::RecvError::Lagged(_)) => state.refresh_site_paths(),
                 Err(broadcast::error::RecvError::Closed) => break,
             }
