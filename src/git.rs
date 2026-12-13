@@ -73,8 +73,6 @@ pub(crate) fn command() -> Result<Command, ApiError> {
 }
 
 /// A blocking git process, for `Drop` and `spawn_blocking`.
-// The blocking callers (preview snapshot builds, sync chats) move here in the next slice.
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn std_command() -> Result<std::process::Command, ApiError> {
     Ok(std::process::Command::new(git_bin()?))
 }
@@ -896,6 +894,13 @@ pub(crate) mod fake {
                 .filter(|(pwd, _)| Path::new(pwd) == repo)
                 .map(|(_, args)| format!(" {args} "))
                 .collect()
+        }
+
+        /// Whether a call in `repo` ran `git … <command> …` (`command` may be several words).
+        pub(crate) fn ran(&self, repo: &Path, command: &str) -> bool {
+            self.calls_in(repo)
+                .iter()
+                .any(|args| args.contains(&format!(" {command} ")))
         }
     }
 

@@ -999,19 +999,15 @@ fn set_phase(
 pub fn remove_worktree(project_dir: &Path, chat_dir: &Path) {
     let site = chat_dir.join("site");
     if site.exists() {
-        let removed = std::process::Command::new("git")
-            .args([
-                "-c",
-                "commit.gpgsign=false",
-                "-c",
-                "core.hooksPath=/dev/null",
-                "worktree",
-                "remove",
-                "--force",
-            ])
-            .arg(&site)
-            .current_dir(project_dir)
-            .output();
+        let removed = blocking_git(
+            project_dir,
+            [
+                "worktree".as_ref(),
+                "remove".as_ref(),
+                "--force".as_ref(),
+                site.as_os_str(),
+            ],
+        );
         match removed {
             Ok(out) if !out.status.success() => eprintln!(
                 "orso: cannot remove the sync worktree {}: {}",
@@ -1027,18 +1023,7 @@ pub fn remove_worktree(project_dir: &Path, chat_dir: &Path) {
     } else {
         // The site is already gone, e.g. a removal that crashed halfway. Prune
         // so the project does not keep a stale entry pointing at a missing path.
-        match std::process::Command::new("git")
-            .args([
-                "-c",
-                "commit.gpgsign=false",
-                "-c",
-                "core.hooksPath=/dev/null",
-                "worktree",
-                "prune",
-            ])
-            .current_dir(project_dir)
-            .output()
-        {
+        match blocking_git(project_dir, ["worktree", "prune"]) {
             Ok(out) if !out.status.success() => eprintln!(
                 "orso: cannot prune sync worktrees in {}: {}",
                 project_dir.display(),
@@ -1056,6 +1041,25 @@ pub fn remove_worktree(project_dir: &Path, chat_dir: &Path) {
             eprintln!("orso: cannot remove {}: {e}", chat_dir.display());
         }
     }
+}
+
+/// Runs git, hooks off, in `dir` and waits for it (for `Drop` and blocking threads).
+fn blocking_git<S: AsRef<std::ffi::OsStr>>(
+    dir: &Path,
+    args: impl IntoIterator<Item = S>,
+) -> Result<std::process::Output, String> {
+    crate::git::std_command()
+        .map_err(|e| e.message)?
+        .args([
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "core.hooksPath=/dev/null",
+        ])
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .map_err(|e| e.to_string())
 }
 
 /// [`remove_worktree`] for a chat, using the project checkout to unregister it.
@@ -1484,11 +1488,51 @@ mod tests {
         );
         assert!(site.is_dir());
         std::fs::remove_dir_all(&site).unwrap();
+        let fake = crate::git::fake::FakeGit::new();
+        let git_bin = crate::git::test_override(crate::git::GitBin::Managed(fake.launcher.clone()));
 
         remove_worktree(&project, &chat);
 
+        drop(git_bin);
+        assert!(
+            fake.ran(&project, "worktree prune"),
+            "{:?}",
+            fake.calls_in(&project)
+        );
         let list = sh(&project, &["worktree", "list", "--porcelain"]);
         assert!(!list.contains(site.to_str().unwrap()), "{list}");
+        assert!(!chat.exists());
+    }
+
+    #[test]
+    fn remove_worktree_removes_the_site_with_the_process_wide_git() {
+        let tmp = tempfile::tempdir().unwrap();
+        let project = tmp.path().join("project");
+        std::fs::create_dir(&project).unwrap();
+        sh(&project, &["init", "-q", "-b", "main"]);
+        std::fs::write(project.join("page.md"), "x\n").unwrap();
+        sh(&project, &["add", "."]);
+        sh(&project, &["commit", "-qm", "base"]);
+        let chat = tmp.path().join("chat");
+        let site = chat.join("site");
+        let path = site.to_str().unwrap();
+        sh(
+            &project,
+            &["worktree", "add", "--detach", "--quiet", path, "HEAD"],
+        );
+        let fake = crate::git::fake::FakeGit::new();
+        let git_bin = crate::git::test_override(crate::git::GitBin::Managed(fake.launcher.clone()));
+
+        remove_worktree(&project, &chat);
+
+        drop(git_bin);
+        assert!(
+            fake.ran(&project, "worktree remove"),
+            "{:?}",
+            fake.calls_in(&project)
+        );
+        let list = sh(&project, &["worktree", "list", "--porcelain"]);
+        assert!(!list.contains(path), "{list}");
         assert!(!chat.exists());
     }
 

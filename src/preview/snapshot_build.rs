@@ -77,7 +77,8 @@ async fn build_in(
     tmp: &Path,
 ) -> Result<(), BuildError> {
     let unavailable = |e: std::io::Error| BuildError::Unavailable(e.to_string());
-    let output = Command::new("git")
+    let output = crate::git::command()
+        .map_err(|e| BuildError::Unavailable(e.message))?
         .args(NO_HOOKS)
         .args(["worktree", "add", "--detach", "--quiet"])
         .arg(tmp)
@@ -206,7 +207,10 @@ pub async fn sweep(repo: &Path, base: &Path, keep: &[PathBuf]) {
             let _ = tokio::fs::remove_dir_all(&path).await;
         }
     }
-    let _ = Command::new("git")
+    let Ok(mut git) = crate::git::command() else {
+        return;
+    };
+    let _ = git
         .args(NO_HOOKS)
         .args(["worktree", "prune"])
         .current_dir(repo)
@@ -239,17 +243,23 @@ impl Drop for Worktree {
     }
 }
 fn remove_worktree(repo: &Path, dir: &Path) {
-    let _ = std::process::Command::new("git")
-        .args(NO_HOOKS)
-        .args(["worktree", "remove", "--force"])
-        .arg(dir)
-        .current_dir(repo)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
+    let git = || crate::git::std_command().ok();
+    if let Some(mut git) = git() {
+        let _ = git
+            .args(NO_HOOKS)
+            .args(["worktree", "remove", "--force"])
+            .arg(dir)
+            .current_dir(repo)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
     let _ = std::fs::remove_dir_all(dir);
-    let _ = std::process::Command::new("git")
+    let Some(mut git) = git() else {
+        return;
+    };
+    let _ = git
         .args(NO_HOOKS)
         .args(["worktree", "prune"])
         .current_dir(repo)
@@ -284,6 +294,8 @@ impl Drop for BuildGroup {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::git::fake::FakeGit;
+    use crate::git::{test_override, GitBin};
     use std::fs;
     use std::process::Command as StdCommand;
 
@@ -355,9 +367,19 @@ mod tests {
         let rev = fixture(&repo, ".", WRITES_DIST);
         let base = temp.path().join("previews");
         let out = base.join("out");
+        let fake = FakeGit::new();
+        let _git = test_override(GitBin::Managed(fake.launcher.clone()));
         build(&repo, &rev, &out, Duration::from_secs(60))
             .await
             .unwrap_or_else(|e| panic!("{e:?}"));
+        // The worktree is added, then removed off the runtime, all with the process-wide git.
+        for command in ["worktree add", "worktree remove", "worktree prune"] {
+            assert!(
+                fake.ran(&repo, command),
+                "git {command}: {:?}",
+                fake.calls_in(&repo)
+            );
+        }
         assert_eq!(
             fs::read_to_string(out.join("index.html")).unwrap(),
             // No base is passed: the snapshot builds for the root of its own origin.
@@ -477,7 +499,10 @@ mod tests {
             ],
         );
         assert_eq!(worktrees(&repo), 2);
+        let fake = FakeGit::new();
+        let _git = test_override(GitBin::Managed(fake.launcher.clone()));
         sweep(&repo, &base, &[base.join("keep")]).await;
+        assert!(fake.ran(&repo, "worktree prune"));
         assert!(base.join("keep").is_dir());
         assert!(!base.join("orphan").exists());
         assert!(!stale.exists());

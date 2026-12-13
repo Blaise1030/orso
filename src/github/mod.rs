@@ -3665,7 +3665,7 @@ pub fn git_cli_env(git_url: &str, gh: &Path) -> Vec<(String, String)> {
 /// global config file (tests); `None` uses the real one.
 async fn global_git_identity(global: Option<&Path>) -> Option<Identity> {
     async fn get(key: &str, global: Option<&Path>) -> Option<String> {
-        let mut cmd = tokio::process::Command::new("git");
+        let mut cmd = crate::git::command().ok()?;
         if let Some(g) = global {
             cmd.env("GIT_CONFIG_GLOBAL", g);
         }
@@ -3691,6 +3691,32 @@ async fn global_git_identity(global: Option<&Path>) -> Option<Identity> {
 mod tests {
     use super::*;
     use crate::error::ErrorCode;
+
+    #[tokio::test]
+    async fn global_git_identity_runs_the_process_wide_git() {
+        let tmp = tempfile::tempdir().unwrap();
+        let global = tmp.path().join("gitconfig");
+        std::fs::write(&global, "[user]\n\tname = Ada\n\temail = ada@example.com\n").unwrap();
+        let fake = crate::git::fake::FakeGit::new();
+        let git_bin = crate::git::test_override(crate::git::GitBin::Managed(fake.launcher.clone()));
+
+        let identity = global_git_identity(Some(&global)).await;
+
+        drop(git_bin);
+        assert_eq!(
+            identity,
+            Some(Identity {
+                name: "Ada".into(),
+                email: "ada@example.com".into()
+            })
+        );
+        let here = std::env::current_dir().unwrap();
+        assert!(
+            fake.ran(&here, "config --global --get user.email"),
+            "{:?}",
+            fake.calls_in(&here)
+        );
+    }
 
     #[test]
     fn draft_pr_copy_uses_change_title() {

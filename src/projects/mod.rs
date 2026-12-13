@@ -836,7 +836,7 @@ async fn git_clone(dir: &Path, url: &str, env: &[(String, String)]) -> Result<()
 
 /// [`git`] with extra environment (e.g. GitHub auth for `clone`).
 async fn git_env(dir: &Path, args: &[&str], env: &[(String, String)]) -> Result<(), ApiError> {
-    let out = Command::new("git")
+    let out = crate::git::command()?
         .args([
             "-c",
             "commit.gpgsign=false",
@@ -902,6 +902,26 @@ mod tests {
         std::fs::write(dir.join("orso.json"), r#"{"install":"exit 3"}"#).unwrap();
         let err = install(dir).await.unwrap_err();
         assert!(err.message.starts_with("exit 3 failed"), "{}", err.message);
+    }
+
+    #[tokio::test]
+    async fn create_runs_the_process_wide_git() {
+        let tmp = tempfile::tempdir().unwrap();
+        let registry = ProjectRegistry::open(tmp.path().to_path_buf(), false);
+        let fake = crate::git::fake::FakeGit::new();
+        let git_bin = crate::git::test_override(crate::git::GitBin::Managed(fake.launcher.clone()));
+
+        let info = registry.create("Site").await.unwrap();
+
+        drop(git_bin);
+        let dir = tmp.path().join(&info.id);
+        for command in ["init -b main", "add -A", "commit -m"] {
+            assert!(
+                fake.ran(&dir, command),
+                "git {command}: {:?}",
+                fake.calls_in(&dir)
+            );
+        }
     }
 
     #[test]

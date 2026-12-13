@@ -7,7 +7,6 @@
 use std::path::Path;
 
 use serde::Serialize;
-use tokio::process::Command;
 
 use crate::error::ApiError;
 use crate::projects;
@@ -924,7 +923,7 @@ async fn update_refs<'a>(
         return Ok(());
     }
     input.push_str("prepare\ncommit\n");
-    let mut child = Command::new("git")
+    let mut child = crate::git::command()?
         .args(["update-ref", "--stdin"])
         .current_dir(dir)
         .stdin(std::process::Stdio::piped())
@@ -953,7 +952,7 @@ async fn update_refs<'a>(
 
 /// Merged tree of `ours` and `theirs`, or `None` when they conflict.
 async fn merge_tree(dir: &Path, ours: &str, theirs: &str) -> Result<Option<String>, ApiError> {
-    let out = Command::new("git")
+    let out = crate::git::command()?
         .args(["merge-tree", "--write-tree", ours, theirs])
         .current_dir(dir)
         .stdin(std::process::Stdio::null())
@@ -1307,7 +1306,7 @@ async fn run(dir: &Path, args: &[&str]) -> Result<String, ApiError> {
 }
 
 async fn run_env(dir: &Path, args: &[&str], env: &[(String, String)]) -> Result<String, ApiError> {
-    let mut cmd = Command::new("git");
+    let mut cmd = crate::git::command()?;
     cmd.args([
         "-c",
         "commit.gpgsign=false",
@@ -1353,6 +1352,51 @@ async fn run_env(dir: &Path, args: &[&str], env: &[(String, String)]) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn system_git(dir: &Path, args: &[&str]) {
+        let out = std::process::Command::new("git")
+            .args(["-c", "user.name=T", "-c", "user.email=t@e"])
+            .args(["-c", "commit.gpgsign=false"])
+            .args(args)
+            .current_dir(dir)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "git {args:?}: {out:?}");
+    }
+
+    #[tokio::test]
+    async fn get_latest_runs_the_process_wide_git() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        system_git(dir, &["init", "-q", "-b", "main"]);
+        std::fs::write(dir.join("a.md"), "a\n").unwrap();
+        system_git(dir, &["add", "-A"]);
+        system_git(dir, &["commit", "-qm", "base"]);
+        system_git(dir, &["checkout", "-qb", "content/first"]);
+        std::fs::write(dir.join("first.md"), "one\n").unwrap();
+        system_git(dir, &["add", "-A"]);
+        system_git(dir, &["commit", "-qm", "first"]);
+        system_git(dir, &["checkout", "-q", "main"]);
+        std::fs::write(dir.join("news.md"), "fresh\n").unwrap();
+        system_git(dir, &["add", "-A"]);
+        system_git(dir, &["commit", "-qm", "news"]);
+        // Not checked out, so its branch moves by a ref update.
+        let fake = crate::git::fake::FakeGit::new();
+        let git_bin = crate::git::test_override(crate::git::GitBin::Managed(fake.launcher.clone()));
+
+        let update = get_latest(dir, &[]).await.unwrap();
+
+        drop(git_bin);
+        assert_eq!(update.updated.len(), 1, "{update:?}");
+        // `run` (branch --show-current), `merge_tree` and the ref update all ran the fake.
+        for command in ["branch --show-current", "merge-tree", "update-ref --stdin"] {
+            assert!(
+                fake.ran(dir, command),
+                "git {command}: {:?}",
+                fake.calls_in(dir)
+            );
+        }
+    }
 
     #[test]
     fn slugify_strips_punctuation_and_prefixes() {

@@ -428,7 +428,10 @@ pub async fn startup_sweep(base: &Path, tmp: &Path, repos: &[PathBuf]) {
         }
     }
     for repo in repos {
-        let _ = tokio::process::Command::new("git")
+        let Ok(mut git) = crate::git::command() else {
+            return;
+        };
+        let _ = git
             .args(["-c", "core.hooksPath=/dev/null", "worktree", "prune"])
             .current_dir(repo)
             .stdin(std::process::Stdio::null())
@@ -500,8 +503,17 @@ mod tests {
         std::fs::create_dir_all(tmp.join("unrelated")).unwrap();
         std::fs::write(tmp.join("wb-preview-file"), "not a dir").unwrap();
 
+        let fake = crate::git::fake::FakeGit::new();
+        let git_bin = crate::git::test_override(crate::git::GitBin::Managed(fake.launcher.clone()));
+
         startup_sweep(&base, &tmp, std::slice::from_ref(&repo)).await;
 
+        drop(git_bin);
+        assert!(
+            fake.ran(&repo, "worktree prune"),
+            "{:?}",
+            fake.calls_in(&repo)
+        );
         assert!(!base.exists());
         assert!(!tmp.join("orso-conflict-previews").exists());
         assert!(!tmp.join("wb-preview-abc").exists());
