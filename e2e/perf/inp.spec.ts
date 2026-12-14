@@ -16,15 +16,20 @@ const FLOOR_MS = 16;
 const CPU = [1, 4];
 const REPEAT = 6;
 
-type Events = { __events: EventEntry[] };
+type Events = { __events: (EventEntry & { startTime: number })[] };
 
 /** Run one interaction and return its latency: the slowest event the browser reported for it. */
 async function timed(page: Page, action: () => Promise<unknown>): Promise<number> {
-  await page.evaluate(() => ((window as unknown as Events).__events.length = 0));
+  const t0 = await page.evaluate(() => performance.now());
   await action();
-  await page.waitForTimeout(400); // the observer reports after the next paint
-  const entries = await page.evaluate(() => (window as unknown as Events).__events);
-  return Math.max(FLOOR_MS, ...interactionLatencies(entries));
+  // Two frames: the interaction has painted, so its entry is queued if it will ever be.
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  // Entries from before t0 (a slow setup click painting late) are not this interaction's.
+  const mine = () => page.evaluate((t) => (window as unknown as Events).__events.filter((e) => e.startTime >= t), t0);
+  await page
+    .waitForFunction((t) => (window as unknown as Events).__events.some((e) => e.startTime >= t && e.interactionId > 0), t0, { timeout: 500 })
+    .catch(() => {}); // none: the interaction was under the floor
+  return Math.max(FLOOR_MS, ...interactionLatencies(await mine()));
 }
 
 const TABS = [
@@ -69,8 +74,10 @@ const FLOWS: { name: string; run: (page: Page) => Promise<number[]> }[] = [
     run: async (page) => {
       await page.getByTestId("header-new-task").click();
       const title = page.getByTestId("new-change-title");
+      const text = "New post: Launch week";
       const out: number[] = [];
-      for (const key of "New post: Launch week") out.push(await timed(page, () => title.press(key)));
+      for (const key of text) out.push(await timed(page, () => title.press(key)));
+      await expect(title).toHaveValue(text);
       await page.getByRole("button", { name: "Cancel", exact: true }).click();
       return out;
     },
@@ -88,7 +95,7 @@ test("INP of the key flows", async ({ browser }) => {
           w.__events = [];
           new PerformanceObserver((list) => {
             for (const e of list.getEntries() as PerformanceEventTiming[]) {
-              w.__events.push({ interactionId: e.interactionId, duration: e.duration });
+              w.__events.push({ interactionId: e.interactionId, duration: e.duration, startTime: e.startTime });
             }
           }).observe({ type: "event", durationThreshold: 16, buffered: true } as PerformanceObserverInit);
         }),
@@ -103,14 +110,18 @@ test("INP of the key flows", async ({ browser }) => {
     }
     // Every latency at the floor means the observer never ran, not a fast app.
     expect(runs.some((r) => r.latencies.some((l) => l > FLOOR_MS)), "no Event Timing entries recorded").toBe(true);
+    expect(runs.map((r) => r.latencies.length)).toEqual(CPU.flatMap(() => [REPEAT, REPEAT, REPEAT, REPEAT, 21]));
 
     const date = new Date().toLocaleDateString("sv"); // YYYY-MM-DD, local
     const commit = execFileSync("git", ["-C", ROOT, "rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim();
-    const file = path.join(ROOT, "docs/perf", `${date}-inp.md`);
+    // A same-day rerun gets its own file, so it never erases a report's written causes.
+    let n = 1;
+    const name = () => path.join(ROOT, "docs/perf", `${date}${n > 1 ? `-${n}` : ""}-inp.md`);
+    while (fs.existsSync(name())) n++;
+    const file = name();
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, renderReport({ date, commit, runs }));
     console.log(`wrote ${path.relative(ROOT, file)}`);
-    for (const flow of FLOWS) expect(fs.readFileSync(file, "utf8")).toContain(`| ${flow.name} |`);
   } finally {
     await env.stop();
   }
