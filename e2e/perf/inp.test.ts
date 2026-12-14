@@ -59,11 +59,25 @@ describe("missingCauses", () => {
     const md = `${table}\n## Causes and next steps\n\n### Typing\n\nCause: the form re-renders on every key.\n\n1. Debounce validation\n`;
     expect(missingCauses(md)).toEqual(["Typing"]);
   });
+
+  test("rejects a slow flow when a later next step has no issue", () => {
+    const md = `${table}\n## Causes and next steps\n\n### Typing\n\nCause: the form re-renders on every key.\n\n1. Debounce validation (#400)\n2. Virtualise the list\n`;
+    expect(missingCauses(md)).toEqual(["Typing"]);
+  });
+
+  test("treats exactly 200 ms as good", () => {
+    const md = renderReport({ date: "2026-12-15", commit: "abc1234", runs: [{ flow: "Typing", cpu: "1×", latencies: [200] }] });
+    expect(md).toContain("| Typing | 1× | 1 | 200 | 200 | good |");
+    expect(missingCauses(md)).toEqual([]);
+  });
 });
 
 // The reports this benchmark wrote: every flow over 200 ms names its cause and a filed next step.
 const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../docs/perf");
 const reports = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith("-inp.md")) : [];
+test("at least one INP report is committed", () => {
+  expect(reports.length).toBeGreaterThan(0);
+});
 test.each(reports)("%s explains every flow over 200 ms", (file) => {
   expect(missingCauses(fs.readFileSync(path.join(dir, file), "utf8"))).toEqual([]);
 });

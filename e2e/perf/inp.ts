@@ -34,7 +34,7 @@ export function renderReport(r: { date: string; commit: string; runs: FlowRun[] 
   return [
     `# INP benchmark, ${r.date}`,
     "",
-    `Commit \`${r.commit}\`. Written by \`just inp\` (e2e/perf/inp.spec.ts): the debug daemon on the staged demo site, headless Chromium, each interaction scripted and timed on its own. Latency is the slowest Event Timing entry of the interaction; one the browser did not report was under its 16 ms floor and counts as 16.`,
+    `Commit \`${r.commit}\`. Written by \`just inp\` (e2e/perf/inp.spec.ts): the debug daemon on the staged demo site, headless Chromium (reduced motion, 2× pixel ratio), each interaction scripted and timed on its own. Latency is the slowest Event Timing entry of the interaction; one the browser did not report was under its 16 ms floor and counts as 16. p75 is over each flow's repeated interactions; a page's real INP is close to its worst interaction, so read Max too.`,
     "",
     "| Flow | CPU | Interactions | p75 (ms) | Max (ms) | Verdict |",
     "|---|---|---|---|---|---|",
@@ -61,6 +61,7 @@ export function missingCauses(report: string): string[] {
   );
   return [...slow].filter((flow) => {
     const s = sections.get(flow) ?? "";
-    return !/^Cause: *\S/m.test(s) || !/^1\. .*#\d+/m.test(s);
+    const steps = s.match(/^\d+\. .*$/gm) ?? [];
+    return !/^Cause: *\S/m.test(s) || steps.length === 0 || steps.some((step) => !/#\d+/.test(step));
   });
 }
