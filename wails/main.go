@@ -23,6 +23,7 @@ import (
 	"github.com/Blaise1030/orso/wails/static"
 
 	"github.com/wailsapp/wails/v2"
+	"github.com/wailsapp/wails/v2/pkg/menu"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/mac"
@@ -97,8 +98,17 @@ func main() {
 		Height:      820,
 		AssetServer: &assetserver.Options{Assets: splash},
 		// No title bar: the traffic lights sit over the app's own top bar, like src-tauri.
-		Mac:        &mac.Options{TitleBar: mac.TitleBarHidden()},
-		OnDomReady: func(context.Context) { centerTrafficLights() },
+		Mac: &mac.Options{
+			TitleBar: mac.TitleBarHidden(),
+			About:    &mac.AboutInfo{Title: "orso", Message: "Version " + version},
+		},
+		// The standard menus (with no Menu, Wails sets none: no Quit, Hide or copy and paste);
+		// installAppMenuItems then adds Projects and Settings… to the app menu, like src-tauri.
+		Menu: menu.NewMenuFromItems(menu.AppMenu(), menu.EditMenu(), menu.WindowMenu()),
+		OnDomReady: func(context.Context) {
+			centerTrafficLights()
+			installAppMenuItems()
+		},
 		// The splash page reads the daemon URL from here and navigates to it, like src-tauri/ui.
 		Bind: []any{&Daemon{Origin: origin, Token: token}},
 	})
