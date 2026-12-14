@@ -83,3 +83,8 @@ desktop-build:
 # Wails desktop shell on the Go daemon (wails/server, in-process, :7800).
 wails *args:
     cd wails && go generate ./static && CGO_LDFLAGS="-framework UniformTypeIdentifiers" go run -tags desktop,production . {{args}}
+
+# Wails desktop app as orso.app and a DMG (icon, Info.plist, ad-hoc signed), under target/wails/.
+# Target: aarch64-apple-darwin or x86_64-apple-darwin; defaults to this Mac's.
+wails-build target="":
+    ./wails/scripts/bundle.sh {{target}}

@@ -153,7 +153,7 @@ func New(cfg Config) (*Daemon, error) {
 
 	// Preview: origins, dev servers, screenshots and the fs.change watcher.
 	pcfg := preview.Config{Token: cfg.Token, NoAuth: cfg.NoAuth, Origin: cfg.Origin, Port: cfg.Port,
-		Hostname: cfg.Hostname, UIURL: cfg.UIURL, StateDir: stateDir}
+		Hostname: cfg.Hostname, UIURL: cfg.UIURL, StateDir: stateDir, Bridge: previewBridge()}
 	preg := previewRegistry{reg}
 	origins := preview.NewOrigins(pcfg, preg)
 	launcher := preview.Configured
@@ -493,4 +493,15 @@ func changeStatus(projectsView platform.Projects, id string) (any, error) {
 		changed = []string{}
 	}
 	return map[string]any{"active": active, "dirty": len(changed) > 0, "changedPaths": changed, "changes": open}, nil
+}
+
+// previewBridge: capture.js and bridge.js from the embedded integration, for preview.Config.Bridge
+// ("" before go generate, so no bridge rather than half of one).
+func previewBridge() string {
+	capture, err1 := fs.ReadFile(static.Integration, "capture.js")
+	bridge, err2 := fs.ReadFile(static.Integration, "bridge.js")
+	if err1 != nil || err2 != nil {
+		return ""
+	}
+	return string(capture) + "\n" + string(bridge)
 }

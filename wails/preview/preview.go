@@ -52,6 +52,9 @@ type Config struct {
 	Hostname string // daemon's own host name (orso.localhost)
 	UIURL    string // --ui-url, the dev UI
 	StateDir string // {projects_dir}/.orso: pins and screenshots live here
+	// Bridge: capture.js, a newline, then bridge.js from the embedded integration. Every HTML
+	// page the preview serves gets them (BridgeScript); "" adds nothing.
+	Bridge string
 }
 
 // Project is what this module needs to know about a registered project.
@@ -409,15 +412,21 @@ type Origins struct {
 	config    Config
 	projects  Registry
 	transport *http.Transport
+	bridge    string // BridgeScript for this daemon's app origins; "" adds none
 
 	mu   sync.Mutex
 	live map[string]*OriginServer
 }
 
 func NewOrigins(c Config, projects Registry) *Origins {
+	bridge := ""
+	if c.Bridge != "" {
+		bridge = BridgeScript(c.Bridge, AppOrigins(c))
+	}
 	return &Origins{
 		config:   c,
 		projects: projects,
+		bridge:   bridge,
 		transport: &http.Transport{
 			DialContext:        (&net.Dialer{Timeout: connectTimeout}).DialContext,
 			IdleConnTimeout:    2 * time.Second,
@@ -496,10 +505,15 @@ func (o *Origins) proxy(id string) http.Handler {
 			}
 			// The gate already did this; the proxy must hold even if mounted without it.
 			stripCredentials(pr.Out.Header)
+			// Plain bodies, so the bridge can go into pages (loopback: compression buys nothing).
+			pr.Out.Header.Del("Accept-Encoding")
 		},
 		ModifyResponse: func(res *http.Response) error {
 			if res.StatusCode == http.StatusServiceUnavailable && res.Header.Get("Retry-After") == "" {
 				res.Header.Set("Retry-After", "1")
+			}
+			if o.bridge != "" && wantsBridge(res) {
+				return addBridge(res, o.bridge)
 			}
 			return nil
 		},

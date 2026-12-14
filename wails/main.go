@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 
 	"github.com/Blaise1030/orso/wails/ctl"
@@ -57,19 +58,26 @@ func main() {
 	if _, err := static.WebApp.Open("index.html"); err != nil {
 		log.Fatal("no web app embedded: run `pnpm -C web build && go generate ./static` first")
 	}
-	ln, err := net.Listen("tcp", *addr)
+	// Apps launched from Finder get a bare PATH; the daemon runs node, npm, git and agents.
+	os.Setenv("PATH", launchPath(os.Getenv("PATH")))
+	ln, err := listen(*addr)
 	if err != nil {
-		log.Fatalf("daemon: %v (is another orso daemon running on %s?)", err, *addr)
+		log.Fatalf("daemon: %v", err)
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
 	token := platform.RandomToken()
+	// Headless runs no AppKit main loop, so asking the window would block forever.
+	fullscreen := isFullscreen
+	if *headless {
+		fullscreen = func() bool { return false }
+	}
 	cfg := server.Config{
 		Port: port, ProjectsDir: *projectsDir, Token: token,
 		AgentsConfig: filepath.Join(home, ".config/orso/agents.json"),
 		Github:       github.ConfigFromEnv(os.Getenv),
 		Hostname:     "orso.localhost", RuntimeDir: platform.DefaultRuntimeDir(),
 		PluginsCatalogURL: os.Getenv("ORSO_PLUGINS_CATALOG_URL"), PluginsPublicKey: os.Getenv("ORSO_PLUGINS_PUBLIC_KEY"),
-		Version: version, WrapStatic: desktopShellHandler(static.WebApp),
+		Version: version, WrapStatic: desktopShellHandler(static.WebApp, fullscreen),
 	}
 	if v, ok := os.LookupEnv("ORSO_RUNTIME_BASE"); ok {
 		cfg.RuntimeBaseURL = &v
@@ -129,3 +137,30 @@ type Daemon struct{ Origin, Token string }
 
 // URL is where the splash sends the window: /desktop marks the shell, ?t= signs it in.
 func (d *Daemon) URL() string { return d.Origin + "/desktop?t=" + d.Token }
+
+// launchPath is src-tauri's launch_path: Homebrew first, then the current PATH, then the system
+// folders, without repeats.
+func launchPath(current string) string {
+	parts := append([]string{"/opt/homebrew/bin", "/usr/local/bin"}, strings.Split(current, ":")...)
+	parts = append(parts, "/usr/bin", "/bin", "/usr/sbin", "/sbin")
+	seen := map[string]bool{}
+	out := parts[:0]
+	for _, p := range parts {
+		if p != "" && !seen[p] {
+			seen[p] = true
+			out = append(out, p)
+		}
+	}
+	return strings.Join(out, ":")
+}
+
+// listen binds addr, or any free loopback port when addr is taken (an orso daemon already runs
+// there): from Finder a refusal would just look like the app not opening.
+func listen(addr string) (net.Listener, error) {
+	ln, err := net.Listen("tcp", addr)
+	if err == nil {
+		return ln, nil
+	}
+	log.Printf("daemon: %v; using a free port instead", err)
+	return net.Listen("tcp", "127.0.0.1:0")
+}

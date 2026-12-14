@@ -16,3 +16,23 @@ sidecar, loads its web UI, and stops it on quit.
 
 The desktop app takes review screenshots with a native snapshot of its own webview
 (`capture_region`), which needs no Screen Recording permission.
+
+## Wails app (`wails/`)
+
+The Go port of the daemon with a Wails window around it, run in one process. It is bundled
+the same way as the Tauri app: same identifier (`io.github.blaise1030.orso`) and icon
+(`src-tauri/icons/icon.icns`), ad-hoc signed, one DMG per architecture.
+
+- Run it: `just wails`. Bundle `orso.app` and a DMG: `just wails-build` (this Mac's
+  architecture) or `just wails-build x86_64-apple-darwin`. Output:
+  `target/wails/<target>/orso.app` and `orso-v<version>-<target>.dmg`, with the version from
+  `package.json`.
+- The script (`wails/scripts/bundle.sh`) builds the web app, embeds it with
+  `go generate ./static`, builds with `-tags desktop,production` and
+  `-X main.version=<version>`, writes `Info.plist`, signs ad-hoc and makes the DMG with an
+  Applications shortcut. It needs Go, Node with pnpm and Xcode's command line tools; the
+  `wails` CLI is not used.
+- Launched from Finder, the app adds Homebrew and the system folders to `PATH` (as the Tauri
+  app does for its sidecar), and takes a free port when `127.0.0.1:7800` is in use.
+- Like the Tauri app it is not notarized and has no in-app updater.
+

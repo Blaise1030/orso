@@ -41,12 +41,19 @@ proxies), so the site runs with base `/` as in production and needs no orso-spec
 HMR settings. When the daemon runs `astro dev` it sets `ORSO_PREVIEW_PORT`, and `orso()`
 points Vite's HMR client at that port (`server.hmr.clientPort`); outside orso nothing changes.
 
-During `astro dev`, `orso()` also injects a small inline script into every page. The app's
-frame is cross-origin, so this script is its only way into the page: it picks elements (with a
-screenshot), applies the app's appearance overrides, and reports the page's address, errors
-and HTML over `postMessage`. It talks only to the app origins the daemon names in
-`ORSO_APP_ORIGINS`, checking the sender of every message and addressing every reply, and it is
-not part of a production build.
+The app's frame is cross-origin, so a small inline script, the preview bridge (`bridge.js` with
+`capture.js`), is its only way into the page: it picks elements (with a screenshot), applies the
+app's appearance overrides, and reports the page's address, errors and HTML over `postMessage`.
+It talks only to the app origins the daemon names, checking the sender of every message and
+addressing every reply, and it is not part of a production build.
+
+Sites don't add the bridge themselves. The daemon's preview proxy puts it right after `<head>`
+in every HTML page it serves (`bridge_script` in `src/preview/mod.rs`, `BridgeScript` in
+`wails/preview/bridge.go`), built from these files exactly as `previewBridge()` builds it. A
+page that already carries the bridge (it contains `orso:preview`) is left alone, so a site that
+also has `orso()` gets one copy. `orso()` still injects it during `astro dev` (with the origins
+from `ORSO_APP_ORIGINS`), for a dev server framed directly rather than through the proxy, and
+into `ORSO_PREVIEW=1` builds.
 
 ## Usage
 

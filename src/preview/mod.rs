@@ -15,6 +15,10 @@
 //! is checked like the main port (Host allowlist, token) and loses all credentials
 //! (`Authorization`, the daemon and preview cookies, `?t=`) before it reaches site code.
 //!
+//! HTML pages get the preview bridge (picking, appearance, address, errors) right after
+//! `<head>`, the same script `orso()` injects in `astro dev`, so a site works with orso without
+//! adding it to its config. A page that already carries the bridge is left as it is.
+//!
 //! Upgrade requests (Vite/Astro HMR WebSocket) are tunnelled at the byte level: the upgrade
 //! handshake is forwarded, and after the dev server answers `101` both connections are
 //! spliced together, so subprotocols, extensions and frames pass through exactly as sent.
@@ -54,6 +58,7 @@ use crate::config::Config;
 use crate::error::ApiError;
 use crate::projects::{DevserverStatus, ProjectRegistry};
 use crate::state::AppState;
+use crate::static_files::OrsoAstro;
 
 pub type UpstreamClient = Client<HttpConnector, Body>;
 
@@ -112,6 +117,98 @@ pub fn app_origins(config: &Config) -> Vec<String> {
         }
     }
     out
+}
+
+/// The preview bridge with self-capture in one function, talking only to `origins`: exactly
+/// what `orso()` injects in `astro dev` (`previewBridge` in packages/astro/src/index.js).
+pub fn bridge_script(origins: &[String]) -> String {
+    let source = |name: &str| {
+        OrsoAstro::get(name)
+            .map(|f| String::from_utf8_lossy(&f.data).into_owned())
+            .unwrap_or_default()
+    };
+    let origins = serde_json::to_string(origins).unwrap_or_else(|_| "[]".into());
+    format!(
+        "(() => {{\nconst __orsoAppOrigins = {origins};\n{}\n{}\n}})();",
+        source("capture.js"),
+        source("bridge.js")
+    )
+}
+
+/// In every version of bridge.js: a page carrying it (a site with `orso()`) needs no second copy.
+const BRIDGE_MARK: &[u8] = b"orso:preview";
+
+/// Largest HTML page the preview serves (it reads the page whole to add the bridge); a bigger
+/// one is a 502.
+const BRIDGE_PAGE_LIMIT: usize = 16 << 20;
+
+/// `html` with `<script>{script}</script>` right after its `<head>` tag, or `None` when it has
+/// no `<head>` or already carries the bridge.
+fn with_bridge(html: &[u8], script: &str) -> Option<Vec<u8>> {
+    if html.windows(BRIDGE_MARK.len()).any(|w| w == BRIDGE_MARK) {
+        return None;
+    }
+    let at = after_head_tag(html)?;
+    let mut out = Vec::with_capacity(html.len() + script.len() + 17);
+    out.extend_from_slice(&html[..at]);
+    out.extend_from_slice(b"<script>");
+    out.extend_from_slice(script.as_bytes());
+    out.extend_from_slice(b"</script>");
+    out.extend_from_slice(&html[at..]);
+    Some(out)
+}
+
+/// Index just past the first `<head …>` tag (any case; not `<header>`).
+fn after_head_tag(html: &[u8]) -> Option<usize> {
+    let lower = html.to_ascii_lowercase();
+    let mut from = 0;
+    while let Some(i) = lower[from..].windows(5).position(|w| w == b"<head") {
+        let start = from + i;
+        match lower.get(start + 5) {
+            Some(b'>') => return Some(start + 6),
+            Some(c) if c.is_ascii_whitespace() || *c == b'/' => {
+                let close = lower[start..].iter().position(|&c| c == b'>')?;
+                return Some(start + close + 1);
+            }
+            _ => from = start + 5,
+        }
+    }
+    None
+}
+
+/// A full HTML page the bridge belongs in: a `200` HTML answer to a `GET`, not compressed.
+fn wants_bridge(method: &Method, res: &Response) -> bool {
+    let html = res
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.trim_start().to_ascii_lowercase().starts_with("text/html"));
+    *method == Method::GET
+        && res.status() == StatusCode::OK
+        && html
+        && !res.headers().contains_key(header::CONTENT_ENCODING)
+}
+
+/// `res` with the bridge added to its page (see [`with_bridge`]).
+async fn add_bridge(res: Response, script: &str) -> Response {
+    let (mut parts, body) = res.into_parts();
+    let bytes = match axum::body::to_bytes(body, BRIDGE_PAGE_LIMIT).await {
+        Ok(b) => b,
+        Err(e) => {
+            // The body is gone by now; say so rather than send a truncated page.
+            let msg = format!("preview page could not be read: {e}");
+            return ApiError::new(crate::error::ErrorCode::DevserverErr, msg)
+                .with_status(502)
+                .into_response();
+        }
+    };
+    match with_bridge(&bytes, script) {
+        Some(page) => {
+            parts.headers.remove(header::CONTENT_LENGTH);
+            Response::from_parts(parts, Body::from(page))
+        }
+        None => Response::from_parts(parts, Body::from(bytes)),
+    }
 }
 
 /// `scheme://authority` of an absolute URL.
@@ -341,6 +438,8 @@ fn without_token(uri: &Uri) -> Uri {
 /// shutting down), so restarts of the dev server keep the same address.
 pub struct PreviewOrigins {
     config: Arc<Config>,
+    /// [`bridge_script`] for this daemon's app origins.
+    bridge: Arc<str>,
     projects: Arc<ProjectRegistry>,
     client: UpstreamClient,
     live: Mutex<HashMap<String, OriginServer>>,
@@ -353,6 +452,7 @@ impl PreviewOrigins {
         client: UpstreamClient,
     ) -> Self {
         Self {
+            bridge: bridge_script(&app_origins(&config)).into(),
             config,
             projects,
             client,
@@ -374,6 +474,7 @@ impl PreviewOrigins {
             projects: self.projects.clone(),
             client: self.client.clone(),
             origin: self.config.origin.clone(),
+            bridge: self.bridge.clone(),
         });
         let app = Router::new().fallback(forward).with_state(proxy);
         let avoid = self.projects.claimed_ports().await;
@@ -413,6 +514,8 @@ struct Proxy {
     client: UpstreamClient,
     /// `--origin`, allowed as a WebSocket `Origin` besides loopback pages.
     origin: Option<String>,
+    /// Added to the HTML pages it serves.
+    bridge: Arc<str>,
 }
 
 /// Forward one request (or upgrade) to the project's dev server, path and query unchanged.
@@ -453,6 +556,8 @@ async fn forward_inner(proxy: &Proxy, mut req: Request) -> Result<Response, ApiE
     strip_hop_by_hop(&mut headers);
     // The guard already did this; the proxy must hold even if mounted without it.
     strip_credentials(&mut headers);
+    // Plain bodies, so the bridge can go into pages (loopback: compression buys nothing).
+    headers.remove(header::ACCEPT_ENCODING);
     // The dev server sees itself as the origin (its host check accepts loopback only).
     if let Ok(host) = HeaderValue::from_str(&format!("127.0.0.1:{}", project.port)) {
         headers.insert(header::HOST, host);
@@ -465,6 +570,7 @@ async fn forward_inner(proxy: &Proxy, mut req: Request) -> Result<Response, ApiE
         headers.insert(header::UPGRADE, u);
     }
 
+    let method = parts.method.clone();
     let mut up = Request::new(if upgrade { Body::empty() } else { body });
     *up.method_mut() = parts.method;
     *up.uri_mut() = uri;
@@ -511,6 +617,9 @@ async fn forward_inner(proxy: &Proxy, mut req: Request) -> Result<Response, ApiE
     {
         out.headers_mut()
             .insert(header::RETRY_AFTER, HeaderValue::from_static("1"));
+    }
+    if wants_bridge(&method, &out) {
+        out = add_bridge(out, &proxy.bridge).await;
     }
     Ok(out)
 }
@@ -651,6 +760,45 @@ fn strip_credentials(headers: &mut HeaderMap) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bridge_script_is_what_orso_injects() {
+        let script = bridge_script(&["http://127.0.0.1:7800".into()]);
+        assert!(
+            script.starts_with("(() => {\nconst __orsoAppOrigins = [\"http://127.0.0.1:7800\"];\n")
+        );
+        assert!(script.ends_with("\n})();"));
+        let mark = std::str::from_utf8(BRIDGE_MARK).unwrap();
+        assert!(script.contains(mark), "bridge.js is embedded");
+        assert!(script.contains("function"), "capture.js is embedded");
+    }
+
+    #[test]
+    fn bridge_goes_right_after_the_head_tag() {
+        let page = with_bridge(
+            b"<!doctype html><html><head><title>x</title></head></html>",
+            "B",
+        );
+        assert_eq!(
+            page.as_deref(),
+            Some(
+                &b"<!doctype html><html><head><script>B</script><title>x</title></head></html>"[..]
+            )
+        );
+        let page = with_bridge(b"<HEAD lang=\"en\"><header>h</header>", "B").unwrap();
+        assert_eq!(
+            page,
+            b"<HEAD lang=\"en\"><script>B</script><header>h</header>"
+        );
+        // `<header>` is not `<head>`.
+        assert_eq!(with_bridge(b"<body><header>h</header></body>", "B"), None);
+    }
+
+    #[test]
+    fn a_page_with_the_bridge_already_is_left_alone() {
+        let page = b"<html><head><script>post('orso:preview')</script></head></html>";
+        assert_eq!(with_bridge(page, "B"), None);
+    }
 
     #[tokio::test]
     async fn preview_ports_stay_off_the_ports_projects_claimed() {

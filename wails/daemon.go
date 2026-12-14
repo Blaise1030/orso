@@ -41,9 +41,14 @@ func isDesktop(r *http.Request) bool {
 	return err == nil && c.Value == "macos"
 }
 
+// fullscreenMarker starts a page loaded in full screen without the traffic-light padding; the
+// native observer (trafficlights_darwin.go) keeps it in step after that.
+const fullscreenMarker = `<script>document.documentElement.toggleAttribute("data-fullscreen", true);</script>`
+
 // desktopShellHandler wraps the app shell (server.Config.WrapStatic). The splash opens /desktop:
-// remember the shell in a cookie so reloads keep desktop mode. web is the embedded web app.
-func desktopShellHandler(web fs.FS) func(http.Handler) http.Handler {
+// remember the shell in a cookie so reloads keep desktop mode. web is the embedded web app;
+// fullscreen reports whether the window is in full screen.
+func desktopShellHandler(web fs.FS, fullscreen func() bool) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			switch {
@@ -62,7 +67,11 @@ func desktopShellHandler(web fs.FS) func(http.Handler) http.Handler {
 					next.ServeHTTP(w, r)
 					return
 				}
-				page = []byte(strings.Replace(string(page), "<head>", "<head>"+desktopShell, 1))
+				marker := desktopShell
+				if fullscreen() {
+					marker += fullscreenMarker
+				}
+				page = []byte(strings.Replace(string(page), "<head>", "<head>"+marker, 1))
 				w.Header().Set("Content-Type", "text/html; charset=utf-8")
 				w.Header().Set("Cache-Control", "no-cache")
 				_, _ = w.Write(page)

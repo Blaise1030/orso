@@ -30,6 +30,10 @@ const INDEX: &str = "<!doctype html><html><head>\
 <script type=\"module\" src=\"/@vite/client\"></script></head>\
 <body data-x='/absolute'><a href=\"/pricing\">héllo  \t wörld</a></body></html>\n";
 
+/// A page from a site with `orso()` in its config: it carries the bridge already.
+const WITH_BRIDGE: &str =
+    "<!doctype html><html><head><script>parent.postMessage({type:'orso:preview'})</script></head></html>";
+
 const TOKEN: &str = "abc123";
 
 fn config(dir: &Path, token: Option<&str>) -> Config {
@@ -71,6 +75,7 @@ fn upstream_router() -> Router {
             "/",
             get(|| async { ([("x-upstream", "yes")], Html(INDEX)) }),
         )
+        .route("/with-bridge", get(|| async { Html(WITH_BRIDGE) }))
         .route("/echo", any(echo))
         .route("/hmr", get(hmr))
         .route(
@@ -150,6 +155,12 @@ async fn env(token: Option<&str>) -> Env {
     }
 }
 
+/// `INDEX` as the preview serves it: unchanged but for the bridge right after `<head>`.
+fn served_index(env: &Env) -> String {
+    let bridge = orso::preview::bridge_script(&orso::preview::app_origins(&env.state.config));
+    INDEX.replacen("<head>", &format!("<head><script>{bridge}</script>"), 1)
+}
+
 struct Reply {
     status: u16,
     headers: HashMap<String, String>,
@@ -202,14 +213,15 @@ async fn raw(addr: SocketAddr, method: &str, path: &str, extra: &[&str], body: &
 }
 
 #[tokio::test]
-async fn html_is_forwarded_byte_for_byte_at_the_origin_root() {
+async fn html_is_forwarded_byte_for_byte_at_the_origin_root_with_the_bridge_added() {
     let env = env(None).await;
     assert_eq!(env.access.token, None, "no token without auth");
     let r = raw(env.preview, "GET", "/", &[], "").await;
     assert_eq!(r.status, 200);
     assert_eq!(r.headers["x-upstream"], "yes");
     assert!(r.headers["content-type"].starts_with("text/html"));
-    assert_eq!(String::from_utf8(r.body).unwrap(), INDEX);
+    // The site needs no `orso()`: the bridge, for this daemon's app origins, follows `<head>`.
+    assert_eq!(String::from_utf8(r.body).unwrap(), served_index(&env));
     // Vite's root modules are plain paths on this origin; nothing pins them to a project.
     let r = raw(env.preview, "GET", "/@vite/client", &[], "").await;
     assert_eq!(r.status, 200);
@@ -287,7 +299,7 @@ async fn first_load_token_becomes_a_cookie_and_leaves_the_address() {
 
     let r = raw(env.preview, "GET", "/", &[&env.cookie()], "").await;
     assert_eq!(r.status, 200);
-    assert_eq!(String::from_utf8(r.body).unwrap(), INDEX);
+    assert_eq!(String::from_utf8(r.body).unwrap(), served_index(&env));
 }
 
 #[tokio::test]
@@ -311,6 +323,34 @@ async fn daemon_credentials_also_open_the_preview() {
     )
     .await;
     assert_eq!(r.status, 200);
+}
+
+#[tokio::test]
+async fn a_page_with_the_bridge_already_gets_no_second_one() {
+    let env = env(None).await;
+    let r = raw(env.preview, "GET", "/with-bridge", &[], "").await;
+    assert_eq!(r.status, 200);
+    assert_eq!(String::from_utf8(r.body).unwrap(), WITH_BRIDGE);
+}
+
+#[tokio::test]
+async fn the_dev_server_is_never_asked_for_compressed_bodies() {
+    let env = env(None).await;
+    let r = raw(
+        env.preview,
+        "GET",
+        "/echo",
+        &["Accept-Encoding: gzip, br"],
+        "",
+    )
+    .await;
+    assert_eq!(r.status, 200);
+    let v = r.json();
+    assert!(
+        v["headers"].get("accept-encoding").is_none(),
+        "{}",
+        v["headers"]
+    );
 }
 
 #[tokio::test]
