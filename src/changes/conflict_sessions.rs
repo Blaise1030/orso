@@ -223,7 +223,10 @@ impl ConflictSessions {
             &session.tip,
             &session.incoming,
             author,
-            "Get latest from main",
+            &format!(
+                "Get latest from {}",
+                crate::git::default_branch(&session.dir).await
+            ),
         )
         .await?;
         conflicts::advance_branch(&session.dir, &session.branch, &session.tip, &commit).await?;

@@ -690,10 +690,11 @@ A "change" (a draft) is a git branch named `content/<kebab-case-slug>`; its huma
 - Only the person switches changes, in the app's change picker. Never switch to a different change yourself — do not run `git checkout <branch>` or `git switch` to move to another change (the app blocks this). Stay on the current change.
 - If the work needs a new change, do not create or switch to one yourself. Propose it in plain words ("I'd start a new draft called …") and ask the person to create it in the app, then continue.
 - Do a new, unrelated request in a new change; keep follow-ups on the current one.
-- Never edit or commit on `main`. If the current change is the live site (`main`), ask the person to create a change first.
+- The live site is the repository's default branch, called `<live>` below. It is `main` unless `git rev-parse --abbrev-ref origin/HEAD` prints another (`origin/master` means `<live>` is `master`); with no `origin`, it is `main`.
+- Never edit or commit on `<live>`. If the current change is the live site (`<live>`), ask the person to create a change first.
 - Save your work as you go: `git add -A && git commit -m "<summary>"` before anything risky, so nothing is lost.
-- Get the latest / sync with main: commit pending work, then `git fetch origin main && git merge origin/main` (just `git merge main` without a remote). If it conflicts, resolve it keeping the intent of both sides, run nothing destructive, and ask the user in plain words when the right result is unclear.
-- Never rebase, force-push, `reset --hard`, delete branches, or push to `main`. Do not push at all unless asked — the app shares changes for review.
+- Get the latest / sync with the live site: commit pending work, then `git fetch origin <live> && git merge origin/<live>` (just `git merge <live>` without a remote). If it conflicts, resolve it keeping the intent of both sides, run nothing destructive, and ask the user in plain words when the right result is unclear.
+- Never rebase, force-push, `reset --hard`, delete branches, or push to `<live>`. Do not push at all unless asked — the app shares changes for review.
 - The app also commits your work automatically at the end of each turn; that is expected. Prefer ending the turn with a `COMMIT: …` line (see the orso guide) so the save title describes the change."#;
 
 /// The orso layer of [`agent_guide`]: who the user is, the words to use with them,
@@ -990,6 +991,15 @@ fn write_opencode_json(dir: &Path, allow_all: bool) -> std::io::Result<()> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn git_guide_names_how_to_find_the_live_branch() {
+        // A clone whose default branch is `master` must not be told to merge `origin/main`.
+        assert!(!GIT_GUIDE.contains("origin/main"));
+        assert!(GIT_GUIDE.contains("git rev-parse --abbrev-ref origin/HEAD"));
+        assert!(GIT_GUIDE.contains("git fetch origin <live> && git merge origin/<live>"));
+        assert!(GIT_GUIDE.contains("it is `main`"));
+    }
+
     #[test]
     fn git_guide_keeps_the_agent_in_this_folder() {
         assert!(GIT_GUIDE.contains("Never create or use a git worktree"));

@@ -1,4 +1,5 @@
-//! Change branches: `content/<slug>` created from latest `main`.
+//! Change branches: `content/<slug>` created from the latest default branch (the live site:
+//! [`crate::git::default_branch`], `main` unless the clone's `origin/HEAD` names another).
 //!
 //! The module also owns conflict sessions and previews (`conflicts`, `conflict_sessions`,
 //! `conflict_preview`), the sync helper chat (`sync_chat`) and `http`, the `/api/changes/*`
@@ -103,10 +104,15 @@ async fn name_taken(dir: &Path, name: &str) -> Result<bool, ApiError> {
         .is_ok())
 }
 
-/// Whether `branch` is `main` in any letter case: on a case-insensitive filesystem `Main` or
-/// `MAIN` lands on local `main`, so none of them is ever a task.
-pub fn is_main(branch: &str) -> bool {
-    branch.eq_ignore_ascii_case("main")
+/// The project's default branch (the live site): see [`crate::git::default_branch`].
+pub async fn default_branch(dir: &Path) -> String {
+    crate::git::default_branch(dir).await
+}
+
+/// Whether `branch` is the default branch `default` in any letter case: on a case-insensitive
+/// filesystem `Main` or `MAIN` lands on local `main`, so none of them is ever a task.
+pub fn is_default_branch(branch: &str, default: &str) -> bool {
+    branch.eq_ignore_ascii_case(default)
 }
 
 /// Git config key marking a branch picked up from a task PR as a task (see [`is_task_branch`]).
@@ -115,10 +121,11 @@ fn task_marker_key(branch: &str) -> String {
 }
 
 /// Whether orso treats `branch` as a task: a `content/*` branch, or one marked
-/// `branch.<branch>.orsoTask = true` when it was picked up from a task PR. Never `main`.
+/// `branch.<branch>.orsoTask = true` when it was picked up from a task PR. Never the default
+/// branch.
 /// Local and offline: only git config is read.
 pub async fn is_task_branch(dir: &Path, branch: &str) -> bool {
-    if branch.is_empty() || is_main(branch) {
+    if branch.is_empty() || is_default_branch(branch, &default_branch(dir).await) {
         return false;
     }
     branch.starts_with("content/") || is_marked(dir, branch).await
@@ -135,6 +142,7 @@ async fn is_marked(dir: &Path, branch: &str) -> bool {
 
 /// Branches marked as picked-up tasks, read in one git call.
 async fn marked_branches(dir: &Path) -> Vec<String> {
+    let default = default_branch(dir).await;
     // Git lowercases the variable name (`orsotask`); the branch subsection keeps its case.
     let out = run(
         dir,
@@ -151,8 +159,10 @@ async fn marked_branches(dir: &Path) -> Vec<String> {
         .filter_map(|line| {
             let (key, value) = line.trim().split_once(' ')?;
             let branch = key.strip_prefix("branch.")?.strip_suffix(".orsotask")?;
-            (value.trim() == "true" && !is_main(branch) && !branch.starts_with("content/"))
-                .then(|| branch.to_string())
+            (value.trim() == "true"
+                && !is_default_branch(branch, &default)
+                && !branch.starts_with("content/"))
+            .then(|| branch.to_string())
         })
         .collect()
 }
@@ -166,7 +176,8 @@ async fn mark_task(dir: &Path, branch: &str) -> Result<(), ApiError> {
     Ok(())
 }
 
-/// Stop treating a picked-up `branch` as a task (its PR is gone, or its work is in `main`).
+/// Stop treating a picked-up `branch` as a task (its PR is gone, or its work is in the default
+/// branch).
 /// Writes git config under [`crate::git::lock_for`], so lists running at once don't collide.
 pub async fn unmark_task(dir: &Path, branch: &str) -> Result<(), ApiError> {
     let lock = crate::git::lock_for(dir);
@@ -199,32 +210,36 @@ async fn branch_exists(dir: &Path, name: &str) -> Result<bool, ApiError> {
     .is_ok())
 }
 
-/// Fetch `origin/main` when a remote exists, create a unique `content/<slug>` branch
-/// from latest main, check it out, and store `title` in the branch description.
+/// Fetch `origin/<default>` when a remote exists, create a unique `content/<slug>` branch
+/// from the latest default branch ([`default_branch`], usually `main`), check it out, and
+/// store `title` in the branch description.
 ///
-/// Local-only projects (no `origin`) branch from local `main` — scaffolded projects
-/// never get a remote until cloned from GitHub.
+/// Local-only projects (no `origin`) branch from the local default branch — scaffolded
+/// projects never get a remote until cloned from GitHub.
 pub async fn create(dir: &Path, raw_title: &str) -> Result<Change, ApiError> {
     let title = display_title(raw_title)?;
     let base = branch_name(raw_title)?;
-    let on_main = current_branch(dir).await? == "main";
-    // Edits made on `main` move into the new change; edits on another change must be saved.
+    let live = default_branch(dir).await;
+    let on_main = current_branch(dir).await? == live;
+    // Edits made on the default branch move into the new change; edits on another change must
+    // be saved.
     if !on_main {
         ensure_clean(dir, "starting a new change").await?;
     }
+    let remote_live = format!("origin/{live}");
     let start = if has_remote(dir, "origin").await? {
-        run(dir, &["fetch", "origin", "main"]).await?;
-        "origin/main"
+        run(dir, &["fetch", "origin", &live]).await?;
+        remote_live.as_str()
     } else {
-        "main"
+        live.as_str()
     };
     let branch = unique_branch(dir, &base).await?;
     if let Err(e) = run(dir, &["checkout", "-b", &branch, start]).await {
-        // Dirty edits on main that clash with origin/main: start from local main so the
-        // edits are carried. Checkpointing on GitHub `main` is blocked, so refusing here
-        // would leave the writer with no in-app way forward.
-        if on_main && start != "main" && is_dirty(dir).await? {
-            run(dir, &["checkout", "-b", &branch, "main"])
+        // Dirty edits on the default branch that clash with its GitHub copy: start from the
+        // local one so the edits are carried. Checkpointing on GitHub's default branch is
+        // blocked, so refusing here would leave the writer with no in-app way forward.
+        if on_main && start != live && is_dirty(dir).await? {
+            run(dir, &["checkout", "-b", &branch, &live])
                 .await
                 .map_err(|_| {
                     ApiError::conflict("Save or discard your edits before starting a new change")
@@ -274,8 +289,8 @@ async fn ensure_clean(dir: &Path, action: &str) -> Result<(), ApiError> {
     Ok(())
 }
 
-/// GitHub-remote projects cannot be edited (agent / checkpoint) on `main`.
-/// Local-only projects (`github_repo == None`) may edit `main`.
+/// GitHub-remote projects cannot be edited (agent / checkpoint) on the default branch.
+/// Local-only projects (`github_repo == None`) may edit it.
 pub async fn require_change(dir: &Path, github_repo: Option<&str>) -> Result<(), ApiError> {
     if github_repo.is_none() {
         return Ok(());
@@ -284,7 +299,7 @@ pub async fn require_change(dir: &Path, github_repo: Option<&str>) -> Result<(),
         .await?
         .trim()
         .to_string();
-    if branch == "main" {
+    if branch == default_branch(dir).await {
         return Err(ApiError::change_required(
             "Start a change first — the live site can't be edited directly",
         ));
@@ -370,7 +385,7 @@ pub async fn integrate_remote(
 async fn advance_change(dir: &Path, branch: &str, old: &str, target: &str) -> Result<(), ApiError> {
     if current_branch(dir).await? == branch {
         ensure_clean(dir, "updating this draft").await?;
-        ensure_no_untracked_in_the_way(dir, target).await?;
+        ensure_no_untracked_in_the_way(dir, target, &default_branch(dir).await).await?;
     }
     conflicts::advance_branch(dir, branch, old, target).await
 }
@@ -468,9 +483,11 @@ pub async fn active(dir: &Path) -> Result<Option<Change>, ApiError> {
     }))
 }
 
-/// Local task branches ([`is_task_branch`]) whose tip is not an ancestor of `main`, newest
-/// tip first. A picked-up branch whose tip is in `main` is unmarked: it is no longer a task.
+/// Local task branches ([`is_task_branch`]) whose tip is not an ancestor of the default branch,
+/// newest tip first. A picked-up branch whose tip is in the default branch is unmarked: it is
+/// no longer a task.
 pub async fn list(dir: &Path) -> Result<Vec<Change>, ApiError> {
+    let live = format!("refs/heads/{}", default_branch(dir).await);
     let marked = marked_branches(dir).await;
     let mut patterns = vec!["refs/heads/content/".to_string()];
     patterns.extend(marked.iter().map(|b| format!("refs/heads/{b}")));
@@ -495,8 +512,8 @@ pub async fn list(dir: &Path) -> Result<Vec<Change>, ApiError> {
         if !branch.starts_with("content/") && !picked_up {
             continue;
         }
-        // Tip reachable from main ⇒ already merged (or never diverged).
-        if run(dir, &["merge-base", "--is-ancestor", branch, "main"])
+        // Tip reachable from the default branch ⇒ already merged (or never diverged).
+        if run(dir, &["merge-base", "--is-ancestor", branch, &live])
             .await
             .is_ok()
         {
@@ -547,14 +564,15 @@ pub async fn switch(dir: &Path, branch: &str) -> Result<Change, ApiError> {
 /// [`crate::github::GithubAuth::git_env`]), create `branch` tracking it, mark it as a task when
 /// it is not `content/*` ([`is_task_branch`]), and check it out. A branch that is already local
 /// is marked and switched to. The working tree must be clean; nothing is fetched or marked
-/// otherwise. Never `main`. The caller checks that `branch` is an open task PR's head.
+/// otherwise. Never the default branch. The caller checks that `branch` is an open task PR's
+/// head.
 pub async fn pick_up(
     dir: &Path,
     branch: &str,
     env: &[(String, String)],
 ) -> Result<Change, ApiError> {
     let valid = crate::domain::ids::ChangeBranch::parse(branch).is_ok();
-    if !valid || is_main(branch) {
+    if !valid || is_default_branch(branch, &default_branch(dir).await) {
         return Err(ApiError::badreq(format!(
             "not a branch to pick up: {branch}"
         )));
@@ -616,20 +634,21 @@ pub async fn set_title(dir: &Path, branch: &str, title: &str) -> Result<(), ApiE
     Ok(())
 }
 
-/// Check out `main` without deleting the current change branch. No-op when already on `main`.
-/// The working tree must be clean.
+/// Check out the default branch (the live site) without deleting the current change branch.
+/// No-op when already on it. The working tree must be clean.
 pub async fn leave_to_main(dir: &Path) -> Result<(), ApiError> {
+    let live = default_branch(dir).await;
     let current = run(dir, &["branch", "--show-current"])
         .await?
         .trim()
         .to_string();
-    if current.is_empty() || current == "main" {
+    if current.is_empty() || current == live {
         return Ok(());
     }
     ensure_clean(dir, "returning to the live site").await?;
     run_env(
         dir,
-        &["checkout", "main"],
+        &["checkout", &live],
         &[(crate::git_shim::ALLOW_ENV.to_string(), "1".to_string())],
     )
     .await?;
@@ -640,10 +659,11 @@ pub async fn leave_to_main(dir: &Path) -> Result<(), ApiError> {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Update {
-    /// Local `main` moved forward to `origin/main`.
+    /// The local default branch (`main` unless `origin/HEAD` names another) moved forward to
+    /// its GitHub copy. The wire name stays `mainUpdated` whatever the branch is called.
     pub main_updated: bool,
-    /// Local `main` has commits that are not on `origin/main`, so it was left as it is (the
-    /// change branches were still brought up to `origin/main`).
+    /// The local default branch has commits that are not on its GitHub copy, so it was left as
+    /// it is (the change branches were still brought up to the GitHub copy).
     pub main_diverged: bool,
     /// Change branches that now include latest `main` (merge commit, or fast-forward when the
     /// active change has no work of its own yet).
@@ -677,7 +697,7 @@ pub fn check_git_version(version: &str) -> Result<(), ApiError> {
     }
 }
 
-/// Get latest: fetch `origin/main` (with `env`, the GitHub auth from
+/// Get latest: fetch the default branch, `origin/main` usually (with `env`, the GitHub auth from
 /// [`crate::github::GithubAuth::git_env`]), fast-forward local `main`, and merge it into every
 /// open change branch — the active one plus every `content/*` branch with work not on `main`.
 /// Merges are commits authored by the repo's identity (never a rebase, so shared branches
@@ -716,19 +736,20 @@ async fn get_latest_impl(
         .await?
         .trim()
         .to_string();
-    let main = rev_parse(dir, "refs/heads/main").await?;
+    let live = default_branch(dir).await;
+    let main = rev_parse(dir, &format!("refs/heads/{live}")).await?;
     let mut update = Update::default();
     let mut plan: Vec<RefMove> = Vec::new();
 
     // `base`: what the change branches are brought up to.
     let base = if has_remote(dir, "origin").await? {
-        run_env(dir, &["fetch", "origin", "main"], env).await?;
-        let remote = rev_parse(dir, "refs/remotes/origin/main").await?;
+        run_env(dir, &["fetch", "origin", &live], env).await?;
+        let remote = rev_parse(dir, &format!("refs/remotes/origin/{live}")).await?;
         if remote == main || is_ancestor(dir, &remote, &main).await {
             main.clone()
         } else if is_ancestor(dir, &main, &remote).await {
             update.main_updated = true;
-            plan.push(RefMove::new("main", &main, &remote));
+            plan.push(RefMove::new(&live, &main, &remote));
             remote
         } else {
             update.main_diverged = true;
@@ -740,7 +761,7 @@ async fn get_latest_impl(
 
     for branch in change_branches(dir).await? {
         let tip = rev_parse(dir, &format!("refs/heads/{branch}")).await?;
-        let planned = plan_merge(dir, &tip, &base, branch == current).await?;
+        let planned = plan_merge(dir, &tip, &base, &live, branch == current).await?;
         let change = || async {
             Change {
                 title: branch_title(dir, &branch).await,
@@ -760,7 +781,7 @@ async fn get_latest_impl(
     }
 
     if leave_checkout && plan.iter().any(|m| m.branch == current) {
-        // Only `main` can still be here: the checked-out branch was skipped above.
+        // Only the default branch can still be here: the checked-out branch was skipped above.
         plan.retain(|m| m.branch != current);
         update.main_updated = false;
         update.skipped = Some(Change {
@@ -770,7 +791,7 @@ async fn get_latest_impl(
         });
     }
 
-    apply(dir, &current, &plan).await?;
+    apply(dir, &current, &plan, &live).await?;
     Ok(update)
 }
 
@@ -820,13 +841,19 @@ enum Planned {
 /// Merge `base` into `tip` without a checkout: `merge-tree` computes the tree and
 /// `commit-tree` records it with both parents. Conflicts are detected here, so Slice 9 can
 /// resolve them on the same `merge-tree` result.
-async fn plan_merge(dir: &Path, tip: &str, base: &str, active: bool) -> Result<Planned, ApiError> {
+async fn plan_merge(
+    dir: &Path,
+    tip: &str,
+    base: &str,
+    live: &str,
+    active: bool,
+) -> Result<Planned, ApiError> {
     if is_ancestor(dir, base, tip).await {
         return Ok(Planned::UpToDate);
     }
     if is_ancestor(dir, tip, base).await {
-        // Already merged into main (not an open change) — unless it is the active change with
-        // no work of its own yet, which simply catches up.
+        // Already merged into the default branch (not an open change) — unless it is the active
+        // change with no work of its own yet, which simply catches up.
         return Ok(if active {
             Planned::Advance(base.to_string())
         } else {
@@ -846,7 +873,7 @@ async fn plan_merge(dir: &Path, tip: &str, base: &str, active: bool) -> Result<P
             "-p",
             base,
             "-m",
-            "Get latest from main",
+            &format!("Get latest from {live}"),
         ],
     )
     .await?;
@@ -856,11 +883,11 @@ async fn plan_merge(dir: &Path, tip: &str, base: &str, active: bool) -> Result<P
 /// Apply `plan`: refuse first if the checked-out branch's update would clobber untracked
 /// files; then move every other ref in one atomic transaction; then fast-forward the
 /// checked-out branch (rolling the transaction back if that fails).
-async fn apply(dir: &Path, current: &str, plan: &[RefMove]) -> Result<(), ApiError> {
+async fn apply(dir: &Path, current: &str, plan: &[RefMove], live: &str) -> Result<(), ApiError> {
     let (active, others): (Vec<&RefMove>, Vec<&RefMove>) =
         plan.iter().partition(|m| m.branch == current);
     if let Some(m) = active.first() {
-        ensure_no_untracked_in_the_way(dir, &m.new).await?;
+        ensure_no_untracked_in_the_way(dir, &m.new, live).await?;
     }
     update_refs(
         dir,
@@ -882,7 +909,12 @@ async fn apply(dir: &Path, current: &str, plan: &[RefMove]) -> Result<(), ApiErr
 
 /// Untracked (non-ignored) files the fast-forward to `target` would overwrite — `ensure_clean`
 /// ignores untracked files, but `merge --ff-only` refuses to clobber them.
-async fn ensure_no_untracked_in_the_way(dir: &Path, target: &str) -> Result<(), ApiError> {
+/// `incoming_name` names what is coming in for the message (the default branch).
+async fn ensure_no_untracked_in_the_way(
+    dir: &Path,
+    target: &str,
+    incoming_name: &str,
+) -> Result<(), ApiError> {
     let untracked = run(dir, &["ls-files", "--others", "--exclude-standard"]).await?;
     if untracked.trim().is_empty() {
         return Ok(());
@@ -902,7 +934,7 @@ async fn ensure_no_untracked_in_the_way(dir: &Path, target: &str) -> Result<(), 
         return Ok(());
     }
     Err(ApiError::conflict(format!(
-        "The latest main adds files you already have uncommitted copies of: {} — move or delete them, then try again",
+        "The latest {incoming_name} adds files you already have uncommitted copies of: {} — move or delete them, then try again",
         blocking.join(", ")
     )))
 }
@@ -1016,15 +1048,18 @@ pub async fn pr_matches(dir: &Path, branch: &str, head_sha: &str) -> bool {
     !head_sha.is_empty() && is_ancestor(dir, head_sha, &format!("refs/heads/{branch}")).await
 }
 
-/// Whether `branch` has saved work that `main` lacks (GitHub's `main` as last fetched, else the
-/// local one): its files differ from where it and `main` meet. A change just created, or one
-/// whose only commits are merges of `main`, has none, so there is nothing to open a pull
-/// request for. Unknown (no `main`, git failing) counts as having edits, so sharing stays open.
+/// Whether `branch` has saved work that the default branch lacks (GitHub's copy as last
+/// fetched, else the local one): its files differ from where they meet. A change just created,
+/// or one whose only commits are merges of the default branch, has none, so there is nothing to
+/// open a pull request for. Unknown (no default branch, git failing) counts as having edits, so
+/// sharing stays open.
 pub async fn has_edits(dir: &Path, branch: &str) -> bool {
-    let base = if rev_parse(dir, "refs/remotes/origin/main").await.is_ok() {
-        "refs/remotes/origin/main"
+    let live = default_branch(dir).await;
+    let remote = format!("refs/remotes/origin/{live}");
+    let base = if rev_parse(dir, &remote).await.is_ok() {
+        remote
     } else {
-        "refs/heads/main"
+        format!("refs/heads/{live}")
     };
     let range = format!("{base}...refs/heads/{branch}");
     // `git diff --quiet` exits 0 for no difference, 1 for a difference, >1 on errors.
@@ -1039,12 +1074,14 @@ pub async fn tip_is(dir: &Path, branch: &str, sha: &str) -> bool {
             .is_ok_and(|tip| tip == sha)
 }
 
-/// Whether Get latest would change anything: GitHub's `main` has commits local `main` lacks,
-/// or a change branch does not contain local `main` yet. `remote_main` is GitHub's tip; `None`
+/// Whether Get latest would change anything: GitHub's default branch has commits the local one
+/// lacks, or a change branch does not contain the local one yet. `remote_main` is GitHub's tip
+/// of the default branch ([`default_branch`]); `None`
 /// for a project without a remote (only the branch check applies). Unreadable state counts as
 /// "yes", so a sync button is never wrongly disabled.
 pub async fn needs_latest(dir: &Path, remote_main: Option<&str>) -> bool {
-    let Ok(main) = rev_parse(dir, "refs/heads/main").await else {
+    let live = format!("refs/heads/{}", default_branch(dir).await);
+    let Ok(main) = rev_parse(dir, &live).await else {
         return true;
     };
     if let Some(remote) = remote_main {
@@ -1096,16 +1133,18 @@ pub async fn cleanup(
     };
     let merged_by_pr = merged_head == Some(tip.as_str());
 
+    let live = default_branch(dir).await;
+    let remote_live = format!("origin/{live}");
     let remote = has_remote(dir, "origin").await?;
     let fetched = if remote {
-        match run_env(dir, &["fetch", "origin", "main"], env).await {
+        match run_env(dir, &["fetch", "origin", &live], env).await {
             Ok(_) => true,
             Err(_) if merged_by_pr => false,
             Err(e) => {
                 return Err(ApiError::new(
                     e.code,
                     format!(
-                        "Couldn't get the latest main to check this change: {}",
+                        "Couldn't get the latest {live} to check this change: {}",
                         e.message
                     ),
                 ))
@@ -1114,7 +1153,11 @@ pub async fn cleanup(
     } else {
         false
     };
-    let latest = if fetched { "origin/main" } else { "main" };
+    let latest = if fetched {
+        remote_live.as_str()
+    } else {
+        live.as_str()
+    };
 
     if !merged_by_pr && !merged_into(dir, &tip, latest).await? {
         // GitHub may be unavailable; the branch as pushed is the PR's head in practice, so a
@@ -1151,19 +1194,19 @@ pub async fn cleanup(
     }
 
     // Make sure main can fast-forward before touching the working tree.
-    if fetched && !is_ancestor(dir, "refs/heads/main", latest).await {
-        return Err(ApiError::conflict(
-            "Local main has commits that aren't on GitHub, so it can't be updated",
-        ));
+    if fetched && !is_ancestor(dir, &format!("refs/heads/{live}"), latest).await {
+        return Err(ApiError::conflict(format!(
+            "Local {live} has commits that aren't on GitHub, so it can't be updated"
+        )));
     }
     let original = run(dir, &["branch", "--show-current"])
         .await?
         .trim()
         .to_string();
-    run(dir, &["checkout", "main"]).await?;
+    run(dir, &["checkout", &live]).await?;
     if fetched {
         if let Err(e) = run(dir, &["merge", "--ff-only", latest]).await {
-            if !original.is_empty() && original != "main" {
+            if !original.is_empty() && original != live {
                 let _ = run(dir, &["checkout", &original]).await;
             }
             return Err(e);
@@ -1247,7 +1290,7 @@ pub async fn discard(dir: &Path, branch: &str) -> Result<bool, ApiError> {
         ensure_clean(dir, "deleting this change").await?;
         run_env(
             dir,
-            &["checkout", "main"],
+            &["checkout", &default_branch(dir).await],
             &[(crate::git_shim::ALLOW_ENV.to_string(), "1".to_string())],
         )
         .await?;

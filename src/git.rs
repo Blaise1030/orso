@@ -681,17 +681,53 @@ fn scope_pathspec(scope: &str) -> Option<String> {
     (!scope.is_empty() && scope != ".").then(|| format!(":(literal){scope}"))
 }
 
-/// Commits on the current branch that `main` lacks (not published yet); `None` without a
-/// `main` branch, when nothing can be said about publishing.
+/// The branch new projects start on, and the default branch of a repo with no `origin/HEAD`.
+pub const FALLBACK_DEFAULT_BRANCH: &str = "main";
+
+/// The project's default branch (the live site): the branch `refs/remotes/origin/HEAD` points at,
+/// which `git clone` sets from the remote's HEAD (e.g. `master`). Without it (no `origin`, or an
+/// `origin` added after the project was made) it is [`FALLBACK_DEFAULT_BRANCH`]: template
+/// projects are created with `init -b main`. Local and cheap (one `symbolic-ref`, no network),
+/// so it is read fresh each time rather than cached: `git remote set-head` can move it.
+pub async fn default_branch(dir: &Path) -> String {
+    let target = run(
+        dir,
+        &["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"],
+    )
+    .await
+    .ok();
+    default_branch_from(target.as_deref())
+}
+
+/// [`default_branch`] from what `git symbolic-ref refs/remotes/origin/HEAD` printed. A name that
+/// is not a plain branch name orso can pass to git and put in a GitHub URL as it is falls back.
+pub fn default_branch_from(origin_head: Option<&str>) -> String {
+    origin_head
+        .map(str::trim)
+        .and_then(|target| target.strip_prefix("refs/remotes/origin/"))
+        .filter(|name| {
+            crate::domain::ChangeBranch::parse(*name).is_ok()
+                && *name != "HEAD"
+                && name
+                    .chars()
+                    .all(|c| c.is_alphanumeric() || matches!(c, '.' | '_' | '-' | '/' | '+'))
+        })
+        .unwrap_or(FALLBACK_DEFAULT_BRANCH)
+        .to_string()
+}
+
+/// Commits on the current branch that the default branch lacks (not published yet); `None`
+/// without a local default branch, when nothing can be said about publishing.
 async fn unpublished(dir: &Path) -> Result<Option<HashSet<String>>, ApiError> {
-    if run(dir, &["rev-parse", "--verify", "--quiet", "main"])
+    let live = format!("refs/heads/{}", default_branch(dir).await);
+    if run(dir, &["rev-parse", "--verify", "--quiet", &live])
         .await
         .is_err()
     {
         return Ok(None);
     }
     Ok(Some(
-        run(dir, &["rev-list", "HEAD", "^main"])
+        run(dir, &["rev-list", "HEAD", &format!("^{live}")])
             .await?
             .lines()
             .map(str::to_string)
@@ -816,12 +852,13 @@ pub async fn range_diff(
     run(dir, &args).await
 }
 
-/// What the current branch changes against `main`: see [`branch_diff`].
+/// What the current branch changes against the default branch: see [`branch_diff`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BranchDiff {
-    /// The ref compared against: `origin/main` when the project has it, else `main`; `None`
-    /// when there is neither (then `diff` is empty).
+    /// The ref compared against: `origin/<default>` when the project has it, else `<default>`
+    /// ([`default_branch`], e.g. `origin/main`); `None` when there is neither (then `diff` is
+    /// empty).
     pub base: Option<String>,
     /// The checked-out branch; `None` on a detached head.
     pub branch: Option<String>,
@@ -829,9 +866,9 @@ pub struct BranchDiff {
     pub diff: String,
 }
 
-/// Everything the current branch changes against `main`: its commits plus uncommitted edits and
-/// new (untracked, not ignored) files, diffed from the merge base. Uses a throwaway index, so
-/// the real index and working tree are left untouched.
+/// Everything the current branch changes against the default branch: its commits plus
+/// uncommitted edits and new (untracked, not ignored) files, diffed from the merge base. Uses a
+/// throwaway index, so the real index and working tree are left untouched.
 pub async fn branch_diff(dir: &Path) -> Result<BranchDiff, ApiError> {
     ready()?;
     let branch = run(dir, &["symbolic-ref", "--quiet", "--short", "HEAD"])
@@ -839,8 +876,9 @@ pub async fn branch_diff(dir: &Path) -> Result<BranchDiff, ApiError> {
         .ok()
         .map(|b| b.trim().to_string())
         .filter(|b| !b.is_empty());
+    let live = default_branch(dir).await;
     let mut base_ref = None;
-    for candidate in ["origin/main", "main"] {
+    for candidate in [format!("origin/{live}"), live] {
         let spec = format!("{candidate}^{{commit}}");
         if run(dir, &["rev-parse", "--verify", "--quiet", &spec])
             .await
@@ -862,9 +900,9 @@ pub async fn branch_diff(dir: &Path) -> Result<BranchDiff, ApiError> {
         .await
         .is_err()
     {
-        return Ok(empty(Some(base_ref)));
+        return Ok(empty(Some(&base_ref)));
     }
-    let base = run(dir, &["merge-base", base_ref, "HEAD"])
+    let base = run(dir, &["merge-base", &base_ref, "HEAD"])
         .await?
         .trim()
         .to_string();
@@ -902,14 +940,15 @@ pub async fn branch_diff(dir: &Path) -> Result<BranchDiff, ApiError> {
     )
     .await?;
     Ok(BranchDiff {
-        base: Some(base_ref.to_string()),
+        base: Some(base_ref),
         branch,
         diff,
     })
 }
 
 /// One commit in a file's history. `path` is the file's name at that commit (it differs from
-/// the requested path across renames); `published` means the commit is reachable from `main`.
+/// the requested path across renames); `published` means the commit is reachable from the
+/// default branch ([`default_branch`]).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct FileVersion {
     pub sha: String,
@@ -1066,6 +1105,30 @@ mod tests {
     use super::{commit_paths, run_env, set_identity, Identity};
     use std::path::PathBuf;
 
+    #[test]
+    fn default_branch_reads_origin_head_and_falls_back_to_main() {
+        use super::default_branch_from as from;
+        assert_eq!(from(Some("refs/remotes/origin/master\n")), "master");
+        assert_eq!(from(Some("refs/remotes/origin/main")), "main");
+        assert_eq!(
+            from(Some("refs/remotes/origin/release/2026")),
+            "release/2026"
+        );
+        // No `origin/HEAD` (no remote, or `origin` added after the project was made).
+        assert_eq!(from(None), "main");
+        assert_eq!(from(Some("")), "main");
+        // Not a plain branch name orso can pass to git or put in a GitHub URL as it is.
+        for odd in [
+            "refs/remotes/upstream/master",
+            "refs/remotes/origin/-x",
+            "refs/remotes/origin/a..b",
+            "refs/remotes/origin/a?b",
+            "refs/remotes/origin/a#b",
+            "refs/remotes/origin/HEAD",
+        ] {
+            assert_eq!(from(Some(odd)), "main", "{odd}");
+        }
+    }
     // Both tests below rely on `#[tokio::test]` running spawned tasks on the test's own thread:
     // `test_override_on_this_thread` is seen by the task `when_ready` spawns only there.
     #[tokio::test]

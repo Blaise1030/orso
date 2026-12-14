@@ -29,7 +29,8 @@ fn untranslated(env: &[(String, String)]) -> Vec<(String, String)> {
         .collect()
 }
 
-/// Fetch change `number`'s head (and refresh `origin/main`), returning the head's full SHA.
+/// Fetch change `number`'s head (and refresh `origin/<default>`, see
+/// [`git::default_branch`]), returning the head's full SHA.
 pub async fn fetch_head(
     dir: &Path,
     number: u64,
@@ -40,14 +41,11 @@ pub async fn fetch_head(
     let ours = review_ref(number);
     let head_spec = format!("+refs/pull/{number}/head:{ours}");
     let fetch_env = untranslated(env);
+    let live = git::default_branch(dir).await;
+    let live_spec = format!("+refs/heads/{live}:refs/remotes/origin/{live}");
     git::run_env(
         dir,
-        &[
-            "fetch",
-            "origin",
-            &head_spec,
-            "+refs/heads/main:refs/remotes/origin/main",
-        ],
+        &["fetch", "origin", &head_spec, &live_spec],
         &fetch_env,
     )
     .await
@@ -62,10 +60,11 @@ pub async fn fetch_head(
     Ok(sha.trim().to_string())
 }
 
-/// What the change at `head_sha` does relative to where it branched from `origin/main`,
-/// scoped to the site root.
+/// What the change at `head_sha` does relative to where it branched from `origin/<default>`
+/// ([`git::default_branch`]), scoped to the site root.
 pub async fn diff(dir: &Path, head_sha: &str) -> Result<String, ApiError> {
-    let base = git::run_env(dir, &["merge-base", "origin/main", head_sha], &[]).await?;
+    let live = format!("origin/{}", git::default_branch(dir).await);
+    let base = git::run_env(dir, &["merge-base", &live, head_sha], &[]).await?;
     git::range_diff(
         dir,
         base.trim(),

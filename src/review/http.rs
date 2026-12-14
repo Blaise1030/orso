@@ -502,6 +502,7 @@ pub async fn preview(
     }
     let sha = detail.item.head_sha;
     let worker = crate::github::project_worker_name(&project.dir);
+    let live_branch = crate::git::default_branch(&project.dir).await;
     let change = async {
         if sha.is_empty() {
             return Ok((None, DeployState::Unknown));
@@ -517,7 +518,7 @@ pub async fn preview(
     let live = async {
         state
             .github
-            .live_url(&repo, worker.as_deref())
+            .live_url(&repo, &live_branch, worker.as_deref())
             .await
             .unwrap_or_default()
     };
