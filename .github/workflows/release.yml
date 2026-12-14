@@ -101,6 +101,9 @@ jobs:
     needs: check
     if: needs.check.outputs.release == 'true'
     runs-on: ubuntu-latest
+    # The fixtures default to target/debug/orso; a release is tested as the binary that ships.
+    env:
+      ORSO_BIN: target/release/orso
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
