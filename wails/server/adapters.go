@@ -52,6 +52,7 @@ func (s siteSettings) Load(dir string) (projects.Loaded, error) {
 }
 
 func (siteSettings) InstallDirLenient(dir string) string { return settings.InstallDirLenient(dir) }
+func (siteSettings) HasFile(dir string) bool             { return settings.HasSettingsFile(dir) }
 
 // changes.Settings
 func (siteSettings) PRLabels(dir string) []string { return settings.PRLabels(dir) }

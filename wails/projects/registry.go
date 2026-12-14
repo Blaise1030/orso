@@ -122,6 +122,8 @@ type Settings interface {
 	Load(dir string) (Loaded, error)
 	// InstallDirLenient is src/settings install_dir_lenient: the valid installDir, else dir.
 	InstallDirLenient(dir string) string
+	// HasFile is src/settings has_settings_file: whether dir has orso.yml (or orso.json).
+	HasFile(dir string) bool
 }
 
 // Loaded is the part of a valid ProjectSettings this package reads.
@@ -667,7 +669,9 @@ func (r *Registry) scaffold(dir string, source Source, identity Identity) error 
 		return err
 	}
 	// Non-Node repos and repos with bad settings still open; their dev server reports crashed.
-	if r.opts.Install && r.opts.Settings != nil {
+	// Without orso.yml nothing installs: the project opens to setup, and the dev server
+	// installs with orso.yml's command once setup writes it.
+	if r.opts.Install && r.opts.Settings != nil && r.opts.Settings.HasFile(dir) {
 		if _, err := os.Stat(filepath.Join(r.opts.Settings.InstallDirLenient(dir), "package.json")); err == nil {
 			if _, err := r.opts.Settings.Load(dir); err != nil {
 				log.Printf("orso: skipping install for %s: %v", dir, err)

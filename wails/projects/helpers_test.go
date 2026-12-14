@@ -72,6 +72,14 @@ func (fakeSettings) Load(dir string) (Loaded, error) {
 }
 
 func (fakeSettings) InstallDirLenient(dir string) string { return dir }
+func (fakeSettings) HasFile(dir string) bool {
+	for _, f := range []string{"orso.yml", "orso.yaml", "orso.json"} {
+		if _, err := os.Stat(filepath.Join(dir, f)); err == nil {
+			return true
+		}
+	}
+	return false
+}
 
 type fakeGitHub struct {
 	mu       sync.Mutex

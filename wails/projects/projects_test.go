@@ -431,6 +431,21 @@ func TestCloneWithInvalidSettingsStillOpens(t *testing.T) {
 	}
 }
 
+func TestCloneWithoutSettingsFileSkipsInstall(t *testing.T) {
+	// No orso.yml yet: the project opens to setup, and nothing installs until orso.yml says how
+	// (the dev server installs once it exists). A package.json npm can't read proves it.
+	tmp := t.TempDir()
+	src := filepath.Join(tmp, "src")
+	sourceRepo(t, src, map[string]string{"package.json": "not json"})
+	projectsDir := filepath.Join(tmp, "projects")
+	reg := openReg(t, projectsDir, true)
+	info := must(reg.CreateFrom("site", Source{Repo: "acme/site", URL: "file://" + src}, OrsoIdentity()))
+	dir := filepath.Join(projectsDir, info.ID)
+	if exists(filepath.Join(dir, "node_modules")) || exists(filepath.Join(dir, "package-lock.json")) {
+		t.Fatal("install should have been skipped")
+	}
+}
+
 func TestFailedCloneLeavesNothingBehind(t *testing.T) {
 	tmp := t.TempDir()
 	projectsDir := filepath.Join(tmp, "projects")
