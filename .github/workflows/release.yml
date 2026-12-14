@@ -96,14 +96,13 @@ jobs:
           name: ${{ matrix.target }}
           path: orso-*.tar.gz*
 
-  e2e:
-    name: Full E2E before release
+  e2e-binary:
+    name: Build the daemon for E2E
+    # Its own Linux release build, so the E2E shards don't wait for the macOS builds (a busy
+    # macOS runner queue held a release up before). Compiled once, shared by every shard.
     needs: check
     if: needs.check.outputs.release == 'true'
     runs-on: ubuntu-latest
-    # The fixtures default to target/debug/orso; a release is tested as the binary that ships.
-    env:
-      ORSO_BIN: target/release/orso
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -115,15 +114,51 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-          cache-dependency-path: |
-            web/pnpm-lock.yaml
-            e2e/pnpm-lock.yaml
+          cache-dependency-path: web/pnpm-lock.yaml
+      # The binary embeds web/dist.
       - run: pnpm -C web install --frozen-lockfile && pnpm -C web build
       - run: cargo build --release --locked
+      - uses: actions/upload-artifact@v7
+        with:
+          name: e2e-orso
+          path: target/release/orso
+          retention-days: 1
+
+  e2e:
+    name: Full E2E before release (${{ matrix.shard }}/4)
+    # Tests the release binary, the one that ships.
+    needs: [check, e2e-binary]
+    if: needs.check.outputs.release == 'true'
+    strategy:
+      # Every shard reports, so one run shows all failing specs.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    env:
+      ORSO_BIN: bin/orso
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: e2e-orso
+          path: bin
+      # Artifacts lose the executable bit.
+      - run: chmod +x bin/orso
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: e2e/pnpm-lock.yaml
       - run: pnpm -C e2e install --frozen-lockfile
       - run: pnpm -C e2e exec playwright install --with-deps chromium
-      - run: pnpm -C e2e test
-      - run: pnpm -C e2e e2e
+      # The fixtures' own unit tests run once.
+      - if: matrix.shard == 1
+        run: pnpm -C e2e test
+      - run: pnpm -C e2e e2e --shard=${{ matrix.shard }}/4
 
   publish:
     name: Publish v${{ needs.check.outputs.version }}
