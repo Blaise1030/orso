@@ -190,7 +190,8 @@ func TestRuntimesSnapshotHasNodeAndProviders(t *testing.T) {
 	if _, ok := body["node"].(obj)["phase"].(string); !ok || len(body["providers"].([]any)) != 4 {
 		t.Fatal(body)
 	}
-	if _, ok := body["git"]; ok {
+	// The built-in lock pins managed git (macOS); nothing is installed in this runtime folder.
+	if git, _ := body["git"].(obj); git == nil || git["phase"] != "notDownloaded" {
 		t.Fatal(body)
 	}
 }

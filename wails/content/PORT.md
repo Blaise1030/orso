@@ -95,3 +95,8 @@ when `node` or `packages/astro/node_modules` is missing.
 - `content.Events` (`Emit(kind, fields)`): `*platform.EventBus`.
 - `content.Identity` (`Identity() (name, email string)`): the github port's signed-in user.
 - daemon.go: `content.Register(mux, projects, content.Deps{...})`.
+
+## Managed git (403d4989)
+
+`FileLog` checks git is ready first; `current_branch` is `platform.CurrentBranch` (the
+process-wide git, tested in wails/platform). Media status keeps `git_not_ready`.

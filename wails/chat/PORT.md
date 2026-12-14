@@ -95,3 +95,11 @@ calls it once. `SyncTurnEnd` = changes `sync_chat::on_turn_end`, `PendingUpdate`
 
 ## Platform
 Errors use `platform.AgentErr` (added for this port).
+
+## Managed git (403d4989)
+
+`ensureAgent` answers `git_not_ready` while managed git downloads, so no chat starts on a git
+from PATH. `ORSO_REAL_GIT` comes from `Agents.Env`, which the server feeds the managed launcher
+(`server.realGit`). Tests: `TestAChatDoesNotStartWhileManagedGitDownloads`; the ORSO_REAL_GIT
+test is in `wails/server`. Not ported: `a_started_chat_runs_with_the_managed_git_launcher_as_its_real_git`
+(the env is built by the assistant port, tested there and in the server).

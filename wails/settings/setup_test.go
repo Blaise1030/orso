@@ -246,10 +246,17 @@ func fakeExe(t *testing.T, dir, name string) {
 	}
 }
 
+// status is the daemon with no managed runtimes, so everything is looked up on bin (as on
+// Linux): its own runtime folder, and a lock that pins nothing. With managed git (macOS), `git`
+// means "managed git is installed" instead; wails/server's managed-git tests cover that.
 func (e *setupEnv) status(bin string) obj {
 	e.setup.SearchPath = &bin
 	if e.setup.Agents == nil {
-		e.withAgents(filepath.Join(e.t.TempDir(), "runtimes"), "")
+		lock := filepath.Join(e.t.TempDir(), "agent-runtime.lock.json")
+		if err := os.WriteFile(lock, []byte(`{"schemaVersion":1,"runtimes":{}}`), 0o644); err != nil {
+			e.t.Fatal(err)
+		}
+		e.withAgents(filepath.Join(e.t.TempDir(), "runtimes"), lock)
 	}
 	s, v := e.raw("GET", "/api/setup/status", nil)
 	if s != 200 {

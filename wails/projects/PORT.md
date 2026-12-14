@@ -68,3 +68,9 @@ Plus one Go-only test: `TestUpdateRenamesAndPersists` (PATCH had no Rust test).
 - Wire `Register` and `Open` in `daemon.go`, with real `Settings`, `GitHub`, `Runtime` and `Assets` (e.g. `os.DirFS` of the repo dirs or an `embed.FS` built at the module root).
 - Refuse to start when `Registry.InitError()` is set (Rust `serve` does).
 - Hand `Registry.Platform()` (or the registry itself) to the other ported packages instead of the static `platform.Projects` map.
+
+## Managed git (403d4989)
+
+`git` runs the process-wide git. `ApplyIdentity` returns false (logged once) while git
+downloads; `EnsureIdentities` waits and `RescanWhenGitReady` (started by `server`) runs it on
+`git.ready` with the identity of that moment. Tests: managedgit_test.go (the three Rust tests).

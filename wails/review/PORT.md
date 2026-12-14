@@ -42,3 +42,7 @@ Extras: `TestImageTypesComeFromTheBytes` (image_type.rs), `TestShotsBodyNeedsSer
 - Detail JSON: `canDecide`/`reason` are appended to the object `View` encodes to.
 - 413 bodies are the JSON error envelope; axum answers plain text. Same status.
 - JSON field names match case-insensitively in Go; serde is exact.
+
+## Managed git (403d4989)
+
+Git failures keep `git_not_ready` (`platform.AsGitErr`) instead of turning it into GIT_ERR.

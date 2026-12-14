@@ -57,3 +57,20 @@ downloads come from an httptest stub. `go test -race` passes.
 - The daemon must construct `RuntimeManager`, `RuntimeResolver`, `LoginManager` and `Agents`
   once and share them between `wails/settings` (`Setup`) and `wails/chat` (`Deps.Agents`), and
   call `BridgeRuntimeEvents` with the event bus.
+
+## Managed git (403d4989)
+
+- `RuntimeGit` ("git") is in `AllRuntimes` after Node; not a chat provider (`ProviderID` "").
+- descriptors: git unpacks with links skipped and strip 0; `stageGit` makes `bin/` and
+  `libexec/git-core/` runnable, writes the six helpers git runs by name and the
+  `orso-bin/git` launcher (`GitLauncher`); `BinDir` for git is the launcher's folder, so child
+  PATHs get `orso-bin`, never git's `bin`.
+- manager: `installedPhase` shows Update available for an older managed git (startup and a
+  cancelled update).
+- `Agents.RealGit` is now a func read at each spawn (the server passes the managed launcher
+  while orso runs its own git).
+- `AdapterInstaller.Shutdown` / `RuntimeManager.ShutdownAdapters` (Go-only): the daemon cancels
+  running adapter installs on exit, so their npm doesn't outlive it (Rust's kill_on_drop does
+  this when the runtime shuts down).
+- Tests (managedgit_test.go): the 3 descriptors.rs git tests, the 4 manager.rs git tests and the
+  resolve.rs child-PATH test, plus a git entry in the test lock (`TestParsesLockAndSelectsTargets`).

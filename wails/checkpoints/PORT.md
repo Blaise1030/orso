@@ -29,3 +29,8 @@ Extra: `TestGithubAvatarComesFromTheNoreplyAddressOnly` (src/git.rs unit test; t
 
 ## Platform
 Uses `platform.CheckpointSHA` (added for this port; `Checkpoint` now wraps it).
+
+## Managed git (403d4989)
+
+`Log` and `resolve` check git is ready first, so a download is never read as "no commits" or
+"no such checkpoint".

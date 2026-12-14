@@ -103,3 +103,13 @@ Not ported, and why:
 - `hash`, `resolve`, `readCurrent`, `writeAtomic`, `requireContentChange`, `stale` are copied from `wails/design`; move them to `wails/platform` (content mutation helpers) and delete both copies.
 - `githubAvatar` is copied from `wails/checkpoints`; a `platform` `CheckpointPaths` that returns the checkpoint (sha, summary, author, ts, avatar) would replace `emitCheckpoint`'s `git log`.
 - The setup prefs files (`src/setup_prefs.rs`) are Platform-owned in Rust (terminal reads its dir); if another Go package needs them, move `PrefsDir` + the read/write helpers to platform.
+
+## Managed git (403d4989)
+
+`GET /api/setup/runtimes` has `git` (null unless there is a managed target and the lock pins
+git); `SetupStatus.git` with managed git is true once a managed git runs or one is installed.
+A successful download refreshes npm/dev-server PATHs before answering. Covered by
+`wails/server` tests (`TestSetupRuntimesReportsManagedGit`, `TestSetupStatusGit*`).
+Tests updated as tests/settings/setup.rs and setup_status.rs were: the runtimes snapshot has
+`git` (notDownloaded with the built-in lock), and the status tests run with a lock that pins
+nothing (the Linux contract).

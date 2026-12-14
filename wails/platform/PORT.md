@@ -45,3 +45,16 @@ Not ported (need the real router / CLI, which is not this package):
 ## Needs from platform / deps
 - Optional: `golang.org/x/sys` as a direct dependency (already in go.sum) for fd-relative
   fstatat/openat in `classify`.
+
+## Managed git (403d4989, src/git.rs, domain/error.rs, events.rs, shell.rs)
+
+| Rust | Go | Status |
+|---|---|---|
+| `GitBin` (System, NotReady, Managed), `set_git_bin`, `current_git_bin`, `git_bin`, `command`, `std_command` | `GitBin`, `SetGitBin`, `CurrentGitBin`, `GitProgram`, `GitCommand`, `GitCommandContext` (gitbin.go) | ported; every git process in the daemon starts through `GitCommand` (`Git`, `CurrentBranch` here, and each package's own helpers) |
+| `ErrorCode::GitNotReady` (`git_not_ready`, 503), `is_not_ready`, `ready()` | `GitNotReadyErr`, `IsGitNotReady`, `GitIsReady` | ported; `Run`/`AsGitErr` pass `git_not_ready` through instead of wrapping it as GIT_ERR; `GetBranchDiff` checks readiness first |
+| `GitWaitLog`, `when_ready`, `ReadyTask`, `stop_all`, `events::GIT_READY` | `GitWaitLog`, `WhenGitReady`, `ReadyTask.Stop`, `StopAll`, `GitReady` | ported; the Go event bus has no Lagged signal, so a missed `git.ready` is not re-checked here (the server's follower re-reads git's phase while it is not ready) |
+| `shell::with_path_first` | `WithPathFirst` | ported |
+| `git::fake`, `test_override`, `test_override_on_this_thread` | `platform/gittest` (`New`, `Use`, `UseFake`) | ported as a process-wide override restored on test cleanup (Go tests in a package run one at a time here, so no per-thread override is needed) |
+
+Tests: `gitbin_test.go` ports the src/git.rs managed-git unit tests (program per GitBin, 503,
+every helper through the process-wide git, `when_ready` stop/stop_all deadline/run in progress).

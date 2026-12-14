@@ -52,3 +52,9 @@ usage exit codes, `init` argument order, denied commands through the binary.
 - `Config.SearchPath`/`RuntimeBaseURL` are `*string` (None vs empty matters); other optional
   strings use "".
 - The compiled-in plugin catalog URL is `-ldflags "-X main.defaultPluginsCatalogURL=…"`.
+
+## Managed git test seam (403d4989)
+
+`ORSO_RUNTIME_LOCK` (non-empty) and `ORSO_RUNTIME_TARGET` (`darwin-arm64`/`darwin-x64`, anything
+else is ignored with a warning) become `Config.RuntimeLock`/`RuntimeTarget`. Test:
+`TestServeReadsTheRuntimeSeam`.

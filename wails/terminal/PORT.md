@@ -21,3 +21,8 @@ output + exit frame over a real socket).
 - `Close` sends SIGHUP to the command's process group (portable-pty signals only the child pid).
 - Exit code is null when a signal ended the command (as documented in Rust; portable-pty itself reports 1).
 - `cols`/`rows` that are not u16 are 400 BADREQ (axum's Query rejection is also 400).
+
+## Managed git (403d4989)
+
+`xcode-select --install` is no longer allowed; the PTY line puts managed git's launcher
+folder first on PATH (`platform.WithPathFirst`). Tests: managedgit_test.go (the three Rust tests).

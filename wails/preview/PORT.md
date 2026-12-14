@@ -80,3 +80,10 @@ The two partial tests in `preview.rs` count as ported. Also here: project_init.r
 - `daemon.go` must build a `Service` (real registry, event bus, settings reader), call `Register`, put daemon auth in front of these routes, call `DevServers.ResumeAll()` at start and `Shutdown()` at exit, and start/stop `Watcher` with projects.
 - `DEVSERVER_ERR` (502/503) and the 504 `AGENT_ERR` keep `&platform.Error{...}` literals because their status differs from `platform.DevserverErr`/`AgentErr`'s 502.
 - Call `RegisterCtl` with the chat manager as `HookTokens`. The changes port should call `DevServers.Start` after a switch or create (its `shortcut:` already notes this).
+
+## Managed git (403d4989)
+
+`Build` answers `git_not_ready` (a `*platform.Error`, the Rust `BuildError::GitNotReady`) before
+writing anything; worktree add/remove/prune run the process-wide git, and cleanup is skipped
+when there is none. Tests: managedgit_test.go. Not ported: the cancelled-build test (Go's
+`Build` is not cancelled by dropping it).

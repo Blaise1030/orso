@@ -96,3 +96,10 @@ Two extra Go tests: `ConfigFromEnv` and `WorkerNameFromWrangler` (no Rust test c
 - Daemon wiring: `github.Open(github.ConfigFromEnv(os.Getenv), "{projects}/.orso")`,
   `NoteApplied` at start, and `github.Register(mux, auth, projects)` in `daemon.go`, once the
   projects port provides an `IdentityApplier`.
+
+## Managed git (403d4989)
+
+`globalGitIdentity` runs the process-wide git; while it downloads the gh answer isn't cached,
+so the first call once git is ready reads the global identity. `IdentityApplier.ApplyIdentity`
+returns false while git downloads and `ApplyCurrent` then records nothing. Tests:
+managedgit_test.go (the three Rust tests).

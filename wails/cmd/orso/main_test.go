@@ -165,7 +165,7 @@ func TestNewDaemonErrorRefusesBeforeTheReadyLine(t *testing.T) {
 // --- serve flags and env (src/main.rs) ---
 
 func clearEnv(t *testing.T) {
-	for _, k := range append([]string{"ORSO_RUNTIME_BASE"}, values(envFlags)...) {
+	for _, k := range append([]string{"ORSO_RUNTIME_BASE", "ORSO_RUNTIME_LOCK", "ORSO_RUNTIME_TARGET"}, values(envFlags)...) {
 		t.Setenv(k, "")
 		os.Unsetenv(k)
 	}
@@ -458,5 +458,22 @@ func TestDeniedCommandsNeverRunGit(t *testing.T) {
 func syscallKill(t *testing.T) {
 	if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// The managed-runtime test seam: a lock file and a target to use instead of the built-in ones.
+func TestServeReadsTheRuntimeSeam(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("ORSO_RUNTIME_LOCK", "/tmp/lock.json")
+	t.Setenv("ORSO_RUNTIME_TARGET", "darwin-x64")
+	cfg, err := parseServe(nil, io.Discard)
+	if err != nil || cfg.RuntimeLock != "/tmp/lock.json" || cfg.RuntimeTarget != "darwin-x64" {
+		t.Fatalf("%+v %v", cfg, err)
+	}
+	t.Setenv("ORSO_RUNTIME_LOCK", "")
+	t.Setenv("ORSO_RUNTIME_TARGET", "linux-x64")
+	cfg, err = parseServe(nil, io.Discard)
+	if err != nil || cfg.RuntimeLock != "" || cfg.RuntimeTarget != "" {
+		t.Fatalf("%+v %v", cfg, err)
 	}
 }

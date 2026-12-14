@@ -77,3 +77,14 @@ Ported in part (the rest is another module's):
 ## Needs from platform
 
 - A `GithubErr` constructor in wails/platform to replace the local `githubErr`.
+
+## Managed git (403d4989)
+
+Every git call (`gitRaw`, `runPlain`, `update-ref --stdin`, worktree prune) starts through
+`platform.GitCommand`, so it runs the managed git and answers `git_not_ready` while it
+downloads. `ConflictPreviews` keeps sides turned away with `git_not_ready` (and the startup
+prunes) and builds them on `git.ready` (`RerunWhenGitReady`, started by `server`); remove/prune/
+shutdown forget waiting sides. `StartupSweep` returns the repos it could not prune. Tests:
+managedgit_test.go (conflict_preview.rs's two waiting tests, the process-wide prune and
+conflicts.rs's process-wide git). Not ported: mod.rs `get_latest_runs_the_process_wide_git`
+(covered by the shared `gitRaw` path).
