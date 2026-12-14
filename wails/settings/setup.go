@@ -151,8 +151,14 @@ func (s *Setup) status(w http.ResponseWriter, r *http.Request) {
 	node, providers, err := s.snapshot(found)
 	var st *SetupStatus
 	if err == nil {
+		// "git can run": with managed git, only once it is installed. An installed git keeps
+		// running while its update downloads or after the update fails.
+		git := found("git") && !isMacOSGitStub(search)
+		if s.gitStatus() != nil {
+			git = s.managedGitRuns()
+		}
 		st = &SetupStatus{
-			Git:            found("git") && !isMacOSGitStub(search),
+			Git:            git,
 			GH:             found("gh"),
 			GitHubSignedIn: s.GitHub != nil && s.GitHub.SignedIn(),
 			Node:           node,
@@ -168,7 +174,7 @@ func (s *Setup) status(w http.ResponseWriter, r *http.Request) {
 func (s *Setup) runtimes(w http.ResponseWriter, r *http.Request) {
 	search := s.searchPath()
 	node, providers, err := s.snapshot(func(program string) bool { return onPath(program, search) })
-	platform.Reply(w, http.StatusOK, map[string]any{"node": node, "providers": providers}, err)
+	platform.Reply(w, http.StatusOK, map[string]any{"node": node, "git": s.gitStatus(), "providers": providers}, err)
 }
 
 // POST /api/setup/dismiss → {dismissed: true}: hides onboarding across relaunches.

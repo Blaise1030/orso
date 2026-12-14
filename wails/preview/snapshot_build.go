@@ -19,6 +19,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/Blaise1030/orso/wails/platform"
 )
 
 // BuildError: Invalid means the revision itself is broken; otherwise the preview is unavailable.
@@ -33,15 +35,32 @@ func unavailable(msg string) *BuildError { return &BuildError{Message: msg} }
 
 var noHooks = []string{"-c", "core.hooksPath=/dev/null"}
 
-func gitNoHooks(dir string, args ...string) *exec.Cmd {
-	cmd := exec.Command("git", append(append([]string{}, noHooks...), args...)...)
+// gitNoHooks is a git process (the process-wide git, hooks off) in dir; git_not_ready while
+// managed git downloads.
+func gitNoHooks(dir string, args ...string) (*exec.Cmd, error) {
+	cmd, err := platform.GitCommand(append(append([]string{}, noHooks...), args...)...)
+	if err != nil {
+		return nil, err
+	}
 	cmd.Dir = dir
-	return cmd
+	return cmd, nil
+}
+
+// runGitQuietly runs a cleanup git command; with no git to run there is nothing to clean.
+func runGitQuietly(dir string, args ...string) {
+	if cmd, err := gitNoHooks(dir, args...); err == nil {
+		_ = cmd.Run()
+	}
 }
 
 // Build builds revision and moves its dist to out. A settings file that fails to load means
-// the defaults.
+// the defaults. While managed git downloads it answers git_not_ready (a *platform.Error, not a
+// *BuildError) and writes nothing: the build can run once git is ready.
 func Build(settings SettingsReader, repo, revision, out string, timeout time.Duration) error {
+	// Checked before anything is written, so a turned-away build leaves nothing behind.
+	if err := platform.GitIsReady(); err != nil {
+		return err
+	}
 	s, err := settings.Load(repo)
 	if err != nil {
 		s = DefaultSettings(repo)
@@ -70,7 +89,10 @@ func rebase(repo, tmp, p string) string {
 
 func buildIn(repo, revision, out string, timeout time.Duration, s SiteSettings, tmp string) error {
 	var stderr bytes.Buffer
-	add := gitNoHooks(repo, "worktree", "add", "--detach", "--quiet", tmp, revision)
+	add, err := gitNoHooks(repo, "worktree", "add", "--detach", "--quiet", tmp, revision)
+	if err != nil {
+		return err
+	}
 	add.Stderr = &stderr
 	if err := add.Run(); err != nil {
 		var exit *exec.ExitError
@@ -177,13 +199,13 @@ func Sweep(repo, base string, keep []string) {
 			_ = os.RemoveAll(p)
 		}
 	}
-	_ = gitNoHooks(repo, "worktree", "prune").Run()
+	runGitQuietly(repo, "worktree", "prune")
 }
 
 func removeWorktree(repo, dir string) {
-	_ = gitNoHooks(repo, "worktree", "remove", "--force", dir).Run()
+	runGitQuietly(repo, "worktree", "remove", "--force", dir)
 	_ = os.RemoveAll(dir)
-	_ = gitNoHooks(repo, "worktree", "prune").Run()
+	runGitQuietly(repo, "worktree", "prune")
 }
 
 // linkNodeModules lets a checkout at dir build with the dependencies installed at installed.

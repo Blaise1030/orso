@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"sync"
 	"syscall"
 	"unsafe"
@@ -51,11 +52,15 @@ func ioctl(f *os.File, req, arg uintptr) error {
 }
 
 // command: the login shell runs the line, so installers' PATH changes and the user's own PATH
-// apply (a Finder-launched daemon has launchd's minimal PATH).
-func command(line string) *exec.Cmd {
+// apply (a Finder-launched daemon has launchd's minimal PATH). Managed git's launcher folder goes
+// first, inside the shell line, so the command finds it before /usr/bin.
+func command(line string, git platform.GitBin) *exec.Cmd {
 	shell := os.Getenv("SHELL")
 	if shell == "" {
 		shell = "/bin/zsh"
+	}
+	if git.Kind == platform.GitManaged {
+		line = platform.WithPathFirst(filepath.Dir(git.Launcher), line)
 	}
 	cmd := exec.Command(shell, "-lic", line)
 	cmd.Dir = os.Getenv("HOME")
@@ -68,7 +73,7 @@ func Start(line string, cols, rows uint16) (*Session, error) {
 	if !IsAllowed(line) {
 		return nil, platform.BadReq("orso can't run that command for you")
 	}
-	return spawn(command(line), cols, rows)
+	return spawn(command(line, platform.CurrentGitBin()), cols, rows)
 }
 
 func fail(err error) error { return platform.IOErr("couldn't start the terminal: " + err.Error()) }

@@ -159,6 +159,10 @@ type Registry struct {
 	projects      []Project
 	reservedIDs   map[string]bool
 	reservedPorts map[int]bool
+
+	// identityScanWaiting: EnsureIdentities was turned away while managed git downloads.
+	identityScanWaiting atomic.Bool
+	gitWait             platform.GitWaitLog
 }
 
 // Open loads the persisted registry, keeping projects whose directory still exists. A
@@ -222,24 +226,65 @@ func (r *Registry) dirs() []string {
 	return out
 }
 
-// ApplyIdentity authors every project's future commits as id (sign-in / sign-out).
-func (r *Registry) ApplyIdentity(id Identity) {
+// ApplyIdentity authors every project's future commits as id (sign-in / sign-out). false, with
+// nothing written, while managed git downloads.
+func (r *Registry) ApplyIdentity(id Identity) bool {
 	for _, dir := range r.dirs() {
-		if err := SetIdentity(dir, id); err != nil {
+		err := SetIdentity(dir, id)
+		switch {
+		case platform.IsGitNotReady(err):
+			r.gitWait.Note("Setting commit authors in projects")
+			return false
+		case err != nil:
 			log.Printf("orso: cannot set git identity in %s: %v", dir, err)
 		}
 	}
+	return true
 }
 
-// EnsureIdentities gives projects without a repo-local identity id (daemon start).
+// EnsureIdentities gives projects without a repo-local identity id (daemon start). While
+// managed git downloads, the scan waits for it: nothing is set, it is logged once, and
+// RescanWhenGitReady runs it then.
 func (r *Registry) EnsureIdentities(id Identity) {
+	if r.scanIdentities(id) {
+		return
+	}
+	r.gitWait.Note("Setting commit authors in projects")
+	r.identityScanWaiting.Store(true)
+	// Git may have become ready, and git.ready gone by, since it turned the scan away.
+	if platform.GitIsReady() == nil && r.identityScanWaiting.Swap(false) {
+		r.scanIdentities(id)
+	}
+}
+
+// scanIdentities sets id where a project has none. false when git isn't ready yet.
+func (r *Registry) scanIdentities(id Identity) bool {
+	if platform.GitIsReady() != nil {
+		return false
+	}
 	for _, dir := range r.dirs() {
 		if !HasIdentity(dir) {
-			if err := SetIdentity(dir, id); err != nil {
+			err := SetIdentity(dir, id)
+			switch {
+			case platform.IsGitNotReady(err):
+				return false
+			case err != nil:
 				log.Printf("orso: cannot set git identity in %s: %v", dir, err)
 			}
 		}
 	}
+	return true
+}
+
+// RescanWhenGitReady runs the identity scan turned away while git downloaded, each time
+// platform.GitReady is published, with the identity identity() gives then (it may have
+// changed while git downloaded). Started once, from `server`.
+func (r *Registry) RescanWhenGitReady(events *platform.EventBus, identity func() Identity) *platform.ReadyTask {
+	return platform.WhenGitReady(events, func() {
+		if r.identityScanWaiting.Swap(false) {
+			r.EnsureIdentities(identity())
+		}
+	})
 }
 
 // SetIdentity makes id the author of future commits in dir (src/git.rs set_identity).
@@ -682,7 +727,10 @@ func git(dir string, env []string, timeout time.Duration, args ...string) error 
 		ctx, cancel = context.WithTimeout(ctx, timeout)
 		defer cancel()
 	}
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"}, args...)...)
+	cmd, err := platform.GitCommandContext(ctx, append([]string{"-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"}, args...)...)
+	if err != nil {
+		return err
+	}
 	cmd.Dir = dir
 	if len(env) > 0 {
 		cmd.Env = append(os.Environ(), env...)

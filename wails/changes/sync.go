@@ -703,11 +703,14 @@ func RemoveWorktree(projectDir, chatDir string) {
 }
 
 func runPlain(dir string, args ...string) (string, string, error) {
-	cmd := exec.Command("git", append([]string{"-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"}, args...)...)
+	cmd, err := platform.GitCommand(append([]string{"-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"}, args...)...)
+	if err != nil {
+		return "", "", err
+	}
 	cmd.Dir = dir
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	err := cmd.Run()
+	err = cmd.Run()
 	return stdout.String(), strings.TrimSpace(stderr.String()), err
 }
 

@@ -132,8 +132,8 @@ func (r previewRegistry) Info(id string) (any, error) {
 // identityApplier is the registry as github.IdentityApplier.
 type identityApplier struct{ *projects.Registry }
 
-func (r identityApplier) ApplyIdentity(id github.Identity) {
-	r.Registry.ApplyIdentity(projects.Identity(id))
+func (r identityApplier) ApplyIdentity(id github.Identity) bool {
+	return r.Registry.ApplyIdentity(projects.Identity(id))
 }
 
 // runtime is projects.Runtime: watcher, dev server and chats for one project.

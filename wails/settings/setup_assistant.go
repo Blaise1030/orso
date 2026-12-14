@@ -131,6 +131,35 @@ func (s *Setup) nodeStatus() RuntimeStatus {
 	return s.snapshotStatus(assistant.RuntimeNode)
 }
 
+// managesGit: orso runs its own git when there is a managed-runtime target (macOS) and the
+// runtime lock pins git (state.rs manages_git). Otherwise the system git runs, as on Linux.
+func (s *Setup) managesGit() bool {
+	if s.Agents == nil || s.Target == "" {
+		return false
+	}
+	_, err := s.Agents.Runtimes.Lock().Runtime(assistant.RuntimeGit)
+	return err == nil
+}
+
+// gitStatus is managed git's status, nil when orso runs the system git.
+func (s *Setup) gitStatus() *RuntimeStatus {
+	if !s.managesGit() {
+		return nil
+	}
+	st := s.snapshotStatus(assistant.RuntimeGit)
+	return &st
+}
+
+// managedGitRuns: an installed managed git can run, because the daemon already runs one, or the
+// runtime store records an installed version (ready, update available, or a failed update).
+func (s *Setup) managedGitRuns() bool {
+	if platform.CurrentGitBin().Kind == platform.GitManaged {
+		return true
+	}
+	phase, err := s.Agents.Runtimes.Phase(assistant.RuntimeGit)
+	return err == nil && phase.Version != nil
+}
+
 // refreshSitePaths hands the new child PATH (a managed Node install changes it) to npm and dev.
 func (s *Setup) refreshSitePaths() {
 	if s.RefreshPaths != nil {
@@ -174,6 +203,8 @@ func (s *Setup) action(w http.ResponseWriter, r *http.Request, run func(assistan
 	switch {
 	case err == nil:
 		s.probes.clear(string(id))
+		// Before answering, so npm and the dev server have the new install by the next click.
+		s.refreshSitePaths()
 		st = fromSnapshot(snap)
 	case assistant.KindOf(err) == assistant.ErrBusy:
 		platform.Reply(w, 0, nil, platform.Conflict("that download is already running; wait for it or cancel it"))

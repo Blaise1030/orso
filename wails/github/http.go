@@ -8,8 +8,9 @@ import (
 
 // IdentityApplier makes every project's commits authored as identity (the projects module's
 // apply_identity). Declared here so this package does not import the projects port.
+// It answers false, with nothing written, while managed git downloads.
 type IdentityApplier interface {
-	ApplyIdentity(Identity)
+	ApplyIdentity(Identity) bool
 }
 
 // Register adds the /api/github/* routes (src/github/http.rs) to mux. POST /api/github/clone
@@ -38,8 +39,10 @@ func ApplyCurrent(auth *Auth, projects IdentityApplier) {
 	if auth.applied != nil && *auth.applied == current {
 		return
 	}
-	projects.ApplyIdentity(current)
-	auth.applied = &current
+	// Not written while managed git downloads: the next call tries again.
+	if projects.ApplyIdentity(current) {
+		auth.applied = &current
+	}
 }
 
 // GET /api/github/status → {configured, deviceFlow, source, user|null}. A GitHub CLI login that

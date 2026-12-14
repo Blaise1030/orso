@@ -287,8 +287,25 @@ func parseServe(args []string, stdout io.Writer) (Config, error) {
 	if v, ok := os.LookupEnv("ORSO_RUNTIME_BASE"); ok {
 		cfg.RuntimeBaseURL = &v
 	}
+	// Test seam: a runtime lock and managed-runtime target to use instead of the built-in
+	// ones, so tests on any OS can serve fake runtimes (docs/plans/2026-12-13-managed-git.md).
+	cfg.RuntimeLock = os.Getenv("ORSO_RUNTIME_LOCK")
+	cfg.RuntimeTarget = runtimeTargetFromEnv()
 	if cfg.PluginsCatalogURL == "" {
 		cfg.PluginsCatalogURL = defaultPluginsCatalogURL
 	}
 	return cfg, nil
+}
+
+// runtimeTargetFromEnv is ORSO_RUNTIME_TARGET (darwin-arm64 or darwin-x64), when set.
+func runtimeTargetFromEnv() string {
+	value, ok := os.LookupEnv("ORSO_RUNTIME_TARGET")
+	if !ok {
+		return ""
+	}
+	if value != "darwin-arm64" && value != "darwin-x64" {
+		fmt.Fprintf(os.Stderr, "orso: ignoring ORSO_RUNTIME_TARGET=%q: expected darwin-arm64 or darwin-x64\n", value)
+		return ""
+	}
+	return value
 }

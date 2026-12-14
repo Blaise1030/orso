@@ -15,6 +15,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strconv"
 )
@@ -86,7 +87,10 @@ type Agents struct {
 	AgentsConfig string // agents.json; "" when not configured
 	Port         int    // the daemon's port, for ORSO_URL
 	HookExe      string // config.hook_exe_path()
-	RealGit      string // git_shim::resolve_system_git()
+	// RealGit is the git the shim execs (ORSO_REAL_GIT), read at each spawn: the managed git
+	// launcher when orso runs its own git, the system git otherwise (chat/http.rs real_git).
+	// nil means git_shim::resolve_system_git().
+	RealGit func() string
 }
 
 // Providers is providers::load(agents_config).
@@ -168,7 +172,7 @@ func (a *Agents) Env(project string) []string {
 		"ORSO_URL=http://127.0.0.1:" + strconv.Itoa(a.Port),
 		"ORSO_PROJECT=" + project,
 		"ORSO_HOOK_EXE=" + a.HookExe,
-		"ORSO_REAL_GIT=" + a.RealGit,
+		"ORSO_REAL_GIT=" + a.realGit(),
 	}
 	if path := a.Resolver.ChildPath(""); path != "" {
 		env = append(env, "PATH="+path)
@@ -179,6 +183,18 @@ func (a *Agents) Env(project string) []string {
 		}
 	}
 	return env
+}
+
+func (a *Agents) realGit() string {
+	if a.RealGit != nil {
+		return a.RealGit()
+	}
+	for _, d := range filepath.SplitList(os.Getenv("PATH")) {
+		if c := filepath.Join(d, "git"); isExecutable(c) {
+			return c
+		}
+	}
+	return "git"
 }
 
 // ACPClientVersion is the clientInfo version sent in initialize (CARGO_PKG_VERSION).

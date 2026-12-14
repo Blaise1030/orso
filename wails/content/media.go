@@ -341,7 +341,7 @@ func (h handlers) mediaDelete_(project, name, branch, rel string) error {
 	// Only a file committed as it is can come back from history; anything else would be lost.
 	status, err := platform.Git(root, "", []string{"GIT_LITERAL_PATHSPECS=1"}, "status", "--porcelain", "--ignored", "--", fileRel)
 	if err != nil {
-		return platform.GitErr(err.Error())
+		return platform.AsGitErr(err)
 	}
 	if strings.TrimSpace(status) != "" {
 		return uncommitted(rel)

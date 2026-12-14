@@ -52,7 +52,14 @@ func execLine(argv []string) string {
 // ExecLineWithShim is `exec <argv>` with shimDir first on PATH. The login shell sets PATH
 // itself, so the prepend must be part of the -c command, not an env var.
 func ExecLineWithShim(argv []string, shimDir string) string {
-	return "export PATH=" + shQuote(shimDir) + `:"$PATH"; ` + execLine(argv)
+	return WithPathFirst(shimDir, execLine(argv))
+}
+
+// WithPathFirst is line with dir first on PATH, for a login shell's -c: its startup (macOS's
+// path_helper among it) rebuilds PATH before the command runs, so an env var set from outside
+// would land behind /usr/bin.
+func WithPathFirst(dir, line string) string {
+	return "export PATH=" + shQuote(dir) + `:"$PATH"; ` + line
 }
 
 func shQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }

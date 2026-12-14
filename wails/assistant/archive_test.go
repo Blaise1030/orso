@@ -180,6 +180,10 @@ const testLock = `{
       "asset": "node-v26.13.0-darwin-arm64.tar.gz",
       "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-darwin-arm64.tar.gz",
       "assetSha256": "aa", "downloadBytes": 1, "installedBytes": 2, "executable": "bin/node"}}},
+    "git": {"version": "2.56.1", "artifacts": {"darwin-arm64": {
+      "asset": "dugite-native-v2.56.1-238326e-macOS-arm64.tar.gz",
+      "url": "https://github.com/desktop/dugite-native/releases/download/v2.56.1/dugite-native-v2.56.1-238326e-macOS-arm64.tar.gz",
+      "assetSha256": "dd", "downloadBytes": 5, "executable": "bin/git", "stripComponents": 0}}},
     "opencode": {"version": "2.2.5", "registry": "https://registry.npmjs.org", "artifacts": {"darwin-arm64": {
       "package": "@opencode/cli-darwin-arm64", "asset": "cli-darwin-arm64-2.2.5.tgz",
       "assetSha256": "bb", "binarySha256": "cc", "downloadBytes": 3, "installedBytes": 4, "executable": "bin/opencode"}}},

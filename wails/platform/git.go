@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -19,7 +18,10 @@ import (
 // Git runs git with orso's fixed config. index, when set, becomes GIT_INDEX_FILE; env adds
 // variables for this one call.
 func Git(dir, index string, env []string, args ...string) (string, error) {
-	cmd := exec.Command("git", append([]string{"-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "-c", "core.quotepath=off"}, args...)...)
+	cmd, err := GitCommand(append([]string{"-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "-c", "core.quotepath=off"}, args...)...)
+	if err != nil {
+		return "", err
+	}
 	cmd.Dir = dir
 	if index != "" {
 		env = append(env, "GIT_INDEX_FILE="+index, "GIT_LITERAL_PATHSPECS=1")
@@ -51,7 +53,7 @@ func (f *GitFailure) Error() string {
 func Run(dir string, args ...string) (string, error) {
 	out, err := Git(dir, "", nil, args...)
 	if err != nil {
-		return "", GitErr(err.Error())
+		return "", AsGitErr(err)
 	}
 	return out, nil
 }
@@ -59,14 +61,25 @@ func Run(dir string, args ...string) (string, error) {
 func runIndex(dir, index string, args ...string) (string, error) {
 	out, err := Git(dir, index, nil, args...)
 	if err != nil {
-		return "", GitErr(err.Error())
+		return "", AsGitErr(err)
 	}
 	return out, nil
 }
 
+// AsGitErr reports a failed git command as GIT_ERR; git_not_ready passes through.
+func AsGitErr(err error) error {
+	if IsGitNotReady(err) {
+		return err
+	}
+	return GitErr(err.Error())
+}
+
 // CurrentBranch is the checked-out branch, empty when detached (or not a repo).
 func CurrentBranch(dir string) string {
-	cmd := exec.Command("git", "branch", "--show-current")
+	cmd, err := GitCommand("branch", "--show-current")
+	if err != nil {
+		return ""
+	}
 	cmd.Dir = dir
 	out, _ := cmd.Output()
 	return strings.TrimSpace(string(out))
@@ -282,6 +295,9 @@ type BranchDiff struct {
 // GetBranchDiff: the current branch's commits plus uncommitted edits and new (untracked, not
 // ignored) files, diffed from the merge base, through a throwaway index.
 func GetBranchDiff(dir string) (*BranchDiff, error) {
+	if err := GitIsReady(); err != nil {
+		return nil, err
+	}
 	d := &BranchDiff{}
 	if b, err := Run(dir, "symbolic-ref", "--quiet", "--short", "HEAD"); err == nil {
 		if b = strings.TrimSpace(b); b != "" {

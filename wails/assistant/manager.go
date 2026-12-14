@@ -141,7 +141,7 @@ func NewRuntimeManager(store string, lock *LockFile, target RuntimeTarget) *Runt
 	for _, id := range lock.IDs() {
 		phase := PhaseNotDownloadedState()
 		if v, ok := latestInstalled(store, id); ok {
-			phase = PhaseReadyState(v, SourceManagedRuntime)
+			phase = installedPhase(lock, id, v)
 		}
 		slots[id] = &runtimeSlot{phase: phase}
 	}
@@ -263,6 +263,9 @@ func (m *RuntimeManager) EnsureAdapter(id RuntimeID) (*AdapterManifest, error) {
 }
 func (m *RuntimeManager) CancelAdapter(id RuntimeID) { m.adapters.Cancel(id) }
 
+// ShutdownAdapters cancels every adapter install and waits up to within for them to stop.
+func (m *RuntimeManager) ShutdownAdapters(within time.Duration) { m.adapters.Shutdown(within) }
+
 // Download downloads and installs id. Only one attempt per runtime is allowed.
 func (m *RuntimeManager) Download(id RuntimeID) (RuntimeSnapshot, error) {
 	spec, err := m.Spec(id)
@@ -297,7 +300,7 @@ func (m *RuntimeManager) Download(id RuntimeID) (RuntimeSnapshot, error) {
 	case KindOf(err) == ErrCanceled:
 		phase = PhaseNotDownloadedState()
 		if previous != nil {
-			phase = PhaseReadyState(*previous, SourceManagedRuntime)
+			phase = installedPhase(m.lock, id, *previous)
 		}
 	default:
 		phase = PhaseDownloadErrorState(previous, err.Error())
@@ -669,6 +672,17 @@ func versionPath(spec *RuntimeSpec, root string) string {
 		parts = append(parts, filepath.Join(root, "bin"))
 	}
 	return strings.Join(append(parts, "/usr/bin", "/bin", "/usr/sbin", "/sbin"), ":")
+}
+
+// installedPhase is the phase of an installed copy. Managed git shows "Update available" when
+// the lock pins a newer version; the other runtimes stay ready on whatever version is installed.
+func installedPhase(lock *LockFile, id RuntimeID, version string) RuntimePhase {
+	if id == RuntimeGit {
+		if pinned, ok := lock.Runtimes[string(id)]; ok && VersionCmp(version, pinned.Version) < 0 {
+			return PhaseUpdateAvailableState(version, pinned.Version)
+		}
+	}
+	return PhaseReadyState(version, SourceManagedRuntime)
 }
 
 func latestInstalled(store string, id RuntimeID) (string, bool) {

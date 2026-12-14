@@ -52,8 +52,11 @@ type Config struct {
 	SearchPath   *string // setup checks' PATH; nil = the daemon's
 	RuntimeDir   string
 	// RuntimeBaseURL points runtime downloads at a mirror (ORSO_RUNTIME_BASE).
-	RuntimeBaseURL    *string
-	RuntimeLock       string
+	RuntimeBaseURL *string
+	RuntimeLock    string
+	// RuntimeTarget is the managed-runtime target to use instead of this machine's (tests:
+	// ORSO_RUNTIME_TARGET); "" = this machine's.
+	RuntimeTarget     assistant.RuntimeTarget
 	PluginsCatalogURL string
 	PluginsPublicKey  string
 	Version           string
@@ -78,6 +81,11 @@ type Daemon struct {
 	changes     *changes.Service
 	stopRuntime func()
 	closeOnce   sync.Once
+
+	runtimes   *assistant.RuntimeManager
+	git        *managedGit
+	stopFollow func()                // the managed-git and Node install subscribers
+	gitWaiting []*platform.ReadyTask // work that waited for git (composition::Subscribers)
 }
 
 // New builds the state and router (AppState::new + composition::build_router). It fails when
@@ -94,7 +102,11 @@ func New(cfg Config) (*Daemon, error) {
 	hookExe := platform.HookExePath(cfg.HookExe)
 
 	// Assistants: managed runtimes, provider resolution and sign-in (state.rs with_options).
-	target := assistant.CurrentTarget()
+	// The test seam (ORSO_RUNTIME_TARGET) can stand in for this machine's target.
+	target := cfg.RuntimeTarget
+	if target == "" {
+		target = assistant.CurrentTarget()
+	}
 	pinned := target
 	if pinned == "" {
 		pinned = assistant.DarwinArm64
@@ -119,7 +131,7 @@ func New(cfg Config) (*Daemon, error) {
 	}
 	nodePath := resolver.ChildPath("")
 	agents := &assistant.Agents{Resolver: resolver, Runtimes: runtimes, AgentsConfig: cfg.AgentsConfig,
-		Port: cfg.Port, HookExe: hookExe, RealGit: gitshim.ResolveSystemGit()}
+		Port: cfg.Port, HookExe: hookExe, RealGit: realGit}
 	stopRuntime := assistant.BridgeRuntimeEvents(runtimes, events.Emit)
 
 	parser := contentParser{}
@@ -232,13 +244,22 @@ func New(cfg Config) (*Daemon, error) {
 	h = platform.CheckHost(cfg.Origin, h)
 	h = cors(cfg.Origin, h)
 
+	git := &managedGit{target: target, runtimes: runtimes, events: events, refreshPaths: func() {
+		p := resolver.ChildPath("")
+		reg.SetInstallPath(p)
+		devservers.SetPath(p)
+	}}
 	return &Daemon{Handler: h, cfg: cfg, events: events, registry: reg, github: gh, chats: chats,
-		devservers: devservers, origins: origins, watcher: watcher, changes: changesSvc, stopRuntime: stopRuntime}, nil
+		devservers: devservers, origins: origins, watcher: watcher, changes: changesSvc, stopRuntime: stopRuntime,
+		runtimes: runtimes, git: git}, nil
 }
 
 // Serve answers on ln until ctx is done, then shuts down like serve_until: chat turns end
 // first (their SSE bodies only end with the turn), then dev servers, watchers and previews.
 func (d *Daemon) Serve(ctx context.Context, ln net.Listener) error {
+	// Which git runs; on a Mac without managed git, its download starts now (lib.rs serve).
+	d.git.start()
+	d.stopFollow = d.git.follow()
 	identity := d.github.Identity()
 	d.registry.EnsureIdentities(projects.Identity(identity))
 	d.github.NoteApplied(identity)
@@ -256,6 +277,16 @@ func (d *Daemon) Serve(ctx context.Context, ln net.Listener) error {
 	// No conflict session is live yet, so every conflict preview on disk is a leftover.
 	d.changes.Previews.Startup(repos)
 	d.devservers.ResumeAll()
+	// Background work turned away while managed git downloaded runs once it is ready.
+	d.gitWaiting = []*platform.ReadyTask{
+		d.registry.RescanWhenGitReady(d.events, func() projects.Identity {
+			identity := d.github.Identity()
+			// What Serve notes at start; this is the identity the projects now carry.
+			d.github.NoteApplied(identity)
+			return projects.Identity(identity)
+		}),
+		d.changes.Previews.RerunWhenGitReady(d.events),
+	}
 	stopCleanup := make(chan struct{})
 	go func() {
 		tick := time.NewTicker(time.Minute)
@@ -302,9 +333,25 @@ func (d *Daemon) close() {
 	d.chats.Shutdown()
 	d.devservers.Shutdown()
 	d.watcher.Shutdown()
+	// After the conflict previews: their shutdown forgets the builds still waiting for git.
 	d.changes.Previews.Shutdown()
+	platform.StopAll(d.gitWaiting, gitWorkGrace)
+	if d.stopFollow != nil {
+		d.stopFollow()
+	}
 	d.origins.Shutdown()
+	d.runtimes.ShutdownAdapters(5 * time.Second)
 	d.stopRuntime()
+}
+
+// realGit is the git the agent's shim execs (ORSO_REAL_GIT): the managed git launcher when
+// orso runs its own git, the system git otherwise. While managed git downloads no chat starts;
+// the setup check's probe, which runs no git, then gets the system git.
+func realGit() string {
+	if bin := platform.CurrentGitBin(); bin.Kind == platform.GitManaged {
+		return bin.Launcher
+	}
+	return gitshim.ResolveSystemGit()
 }
 
 // eventsSocket is WS /ws/events (src/http/events.rs): every bus event as a text frame. A

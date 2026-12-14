@@ -30,7 +30,7 @@ func untranslated(env []string) []string {
 func gitEnv(dir string, env []string, args ...string) (string, error) {
 	out, err := platform.Git(dir, "", env, args...)
 	if err != nil {
-		return "", platform.GitErr(err.Error())
+		return "", platform.AsGitErr(err)
 	}
 	return out, nil
 }
@@ -49,7 +49,7 @@ func FetchHead(dir string, number uint64, env []string) (string, error) {
 		if errors.As(err, &f) && strings.Contains(f.Stderr, "couldn't find remote ref") {
 			return "", platform.Enoent(gone)
 		}
-		return "", platform.GitErr(err.Error())
+		return "", platform.AsGitErr(err)
 	}
 	sha, err := gitEnv(dir, env, "rev-parse", "--verify", ours)
 	return strings.TrimSpace(sha), err

@@ -11,8 +11,8 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -103,7 +103,17 @@ type ConflictPreviews struct {
 
 	mu      sync.Mutex
 	entries map[previewKey]*snapshot
+
+	// Work turned away while managed git downloads, run again when it is ready. waitMu is
+	// taken inside mu, never the other way round.
+	waitMu        sync.Mutex
+	waitingBuilds map[previewKey]waitingBuild
+	waitingPrunes []string
+	gitWait       platform.GitWaitLog
 }
+
+// waitingBuild is a side to build once git is ready.
+type waitingBuild struct{ projectDir, revision string }
 
 // NewConflictPreviews builds under base (the daemon's state folder).
 func NewConflictPreviews(base string, build SnapshotBuilder, open OriginOpener) *ConflictPreviews {
@@ -112,13 +122,85 @@ func NewConflictPreviews(base string, build SnapshotBuilder, open OriginOpener) 
 
 // Startup runs at daemon start, before any conflict session: removes every built side a
 // previous run left, plus legacy temp-dir builds, then prunes the checkouts' stale worktrees.
-func (m *ConflictPreviews) Startup(repos []string) { StartupSweep(m.Base, os.TempDir(), repos) }
+// While managed git downloads the prunes wait for it (RerunWhenGitReady).
+func (m *ConflictPreviews) Startup(repos []string) {
+	unpruned := StartupSweep(m.Base, os.TempDir(), repos)
+	if len(unpruned) == 0 {
+		return
+	}
+	m.gitWait.Note("Pruning conflict preview worktrees")
+	m.addPrunes(unpruned)
+	// Git may have become ready while this ran, before the prunes were recorded.
+	if platform.GitIsReady() == nil {
+		m.gitReady()
+	}
+}
+
+func (m *ConflictPreviews) addPrunes(repos []string) {
+	m.waitMu.Lock()
+	defer m.waitMu.Unlock()
+	for _, repo := range repos {
+		if !slices.Contains(m.waitingPrunes, repo) {
+			m.waitingPrunes = append(m.waitingPrunes, repo)
+		}
+	}
+}
+
+// RerunWhenGitReady runs the builds and prunes turned away while git downloaded, each time
+// platform.GitReady is published. Started once, from `server`.
+func (m *ConflictPreviews) RerunWhenGitReady(events *platform.EventBus) *platform.ReadyTask {
+	return platform.WhenGitReady(events, m.gitReady)
+}
+
+// gitReady: git is ready, so prune and build what waited for it.
+func (m *ConflictPreviews) gitReady() {
+	m.waitMu.Lock()
+	prunes := m.waitingPrunes
+	m.waitingPrunes = nil
+	m.waitMu.Unlock()
+	m.addPrunes(pruneWorktrees(prunes))
+	m.waitMu.Lock()
+	keys := make([]previewKey, 0, len(m.waitingBuilds))
+	for key := range m.waitingBuilds {
+		keys = append(keys, key)
+	}
+	m.waitMu.Unlock()
+	// Every change to the waiting sides happens under mu, so a side is built only if it still
+	// waits: not removed, and not built since at a newer revision.
+	for _, key := range keys {
+		m.mu.Lock()
+		m.waitMu.Lock()
+		build, ok := m.waitingBuilds[key]
+		delete(m.waitingBuilds, key)
+		m.waitMu.Unlock()
+		if ok {
+			m.prepareLocked(build.projectDir, key.session, key.source, build.revision)
+		}
+		m.mu.Unlock()
+	}
+}
+
+// forgetWaiting forgets the sides waiting for git that keep turns down. Called with mu held.
+func (m *ConflictPreviews) forgetWaiting(keep func(previewKey) bool) {
+	m.waitMu.Lock()
+	defer m.waitMu.Unlock()
+	for key := range m.waitingBuilds {
+		if !keep(key) {
+			delete(m.waitingBuilds, key)
+		}
+	}
+}
 
 // Prepare builds revision for (session, source) unless it is already built, and opens its origin.
 func (m *ConflictPreviews) Prepare(projectDir, session string, source Source, revision string) PreviewState {
-	key := previewKey{session, source}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	return m.prepareLocked(projectDir, session, source, revision)
+}
+
+// prepareLocked is Prepare with mu held.
+func (m *ConflictPreviews) prepareLocked(projectDir, session string, source Source, revision string) PreviewState {
+	key := previewKey{session, source}
 	if m.entries == nil {
 		m.entries = map[previewKey]*snapshot{}
 	}
@@ -129,6 +211,9 @@ func (m *ConflictPreviews) Prepare(projectDir, session string, source Source, re
 		removeSnapshot(old)
 		delete(m.entries, key)
 	}
+	m.waitMu.Lock()
+	delete(m.waitingBuilds, key)
+	m.waitMu.Unlock()
 	path := filepath.Join(m.Base, randomHex(8))
 	snap := &snapshot{revision: revision}
 	var err error
@@ -136,6 +221,17 @@ func (m *ConflictPreviews) Prepare(projectDir, session string, source Source, re
 		err = errors.New("previews are not available in this build")
 	} else {
 		err = m.Build(projectDir, revision, path, buildTimeout)
+	}
+	if platform.IsGitNotReady(err) {
+		// Not a failed side: nothing is cached, and it builds when git is ready.
+		m.gitWait.Note("Building conflict previews")
+		m.waitMu.Lock()
+		if m.waitingBuilds == nil {
+			m.waitingBuilds = map[previewKey]waitingBuild{}
+		}
+		m.waitingBuilds[key] = waitingBuild{projectDir, revision}
+		m.waitMu.Unlock()
+		return unavailablePreview("Downloading Git…")
 	}
 	var failure *BuildFailure
 	switch {
@@ -173,6 +269,7 @@ func (m *ConflictPreviews) RemoveSource(id string, source Source) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	key := previewKey{id, source}
+	m.forgetWaiting(func(k previewKey) bool { return k != key })
 	if old := m.entries[key]; old != nil {
 		removeSnapshot(old)
 		delete(m.entries, key)
@@ -187,6 +284,7 @@ func (m *ConflictPreviews) Prune(active []string) {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.forgetWaiting(func(k previewKey) bool { return keep[k.session] })
 	for key, old := range m.entries {
 		if !keep[key.session] {
 			removeSnapshot(old)
@@ -365,7 +463,8 @@ func safeRoute(rest string) (string, bool) {
 
 // StartupSweep removes base (this daemon's conflict previews), tmp/orso-conflict-previews and
 // tmp/wb-preview-* folders (where older versions built), then prunes each repo's worktrees.
-func StartupSweep(base, tmp string, repos []string) {
+// Returns the repos it could not prune because git isn't ready yet.
+func StartupSweep(base, tmp string, repos []string) []string {
 	_ = os.RemoveAll(base)
 	_ = os.RemoveAll(filepath.Join(tmp, "orso-conflict-previews"))
 	if entries, err := os.ReadDir(tmp); err == nil {
@@ -375,11 +474,21 @@ func StartupSweep(base, tmp string, repos []string) {
 			}
 		}
 	}
-	for _, repo := range repos {
-		cmd := exec.Command("git", "-c", "core.hooksPath=/dev/null", "worktree", "prune")
+	return pruneWorktrees(repos)
+}
+
+// pruneWorktrees runs `git worktree prune` in each repo. Returns the repos left because git
+// isn't ready.
+func pruneWorktrees(repos []string) []string {
+	for done, repo := range repos {
+		cmd, err := platform.GitCommand("-c", "core.hooksPath=/dev/null", "worktree", "prune")
+		if err != nil {
+			return append([]string(nil), repos[done:]...)
+		}
 		cmd.Dir = repo
 		_ = cmd.Run()
 	}
+	return nil
 }
 
 func removeSnapshot(s *snapshot) {

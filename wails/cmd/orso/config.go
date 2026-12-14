@@ -64,9 +64,12 @@ type Config struct {
 	RuntimeDir string
 	// RuntimeBaseURL points runtime downloads at a mirror (ORSO_RUNTIME_BASE); nil = default.
 	RuntimeBaseURL *string
-	RuntimeLock    string // lock file instead of the embedded one (tests)
-	OpenBrowser    bool
-	Hostname       string
+	RuntimeLock    string // lock file instead of the embedded one (tests: ORSO_RUNTIME_LOCK)
+	// RuntimeTarget is the managed-runtime target to use instead of this machine's
+	// ("darwin-arm64" or "darwin-x64"; tests: ORSO_RUNTIME_TARGET); "" = this machine's.
+	RuntimeTarget string
+	OpenBrowser   bool
+	Hostname      string
 	// PluginsCatalogURL is the signed partner-plugin catalog ("" = bundled only).
 	PluginsCatalogURL string
 	PluginsPublicKey  string // base64 ed25519 key overriding the compiled one

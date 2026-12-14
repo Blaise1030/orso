@@ -23,8 +23,13 @@ type fakeProjects struct {
 	current Identity
 }
 
-func (f *fakeProjects) ApplyIdentity(id Identity) { f.mu.Lock(); f.current = id; f.mu.Unlock() }
-func (f *fakeProjects) name() string              { f.mu.Lock(); defer f.mu.Unlock(); return f.current.Name }
+func (f *fakeProjects) ApplyIdentity(id Identity) bool {
+	f.mu.Lock()
+	f.current = id
+	f.mu.Unlock()
+	return true
+}
+func (f *fakeProjects) name() string { f.mu.Lock(); defer f.mu.Unlock(); return f.current.Name }
 
 type app struct {
 	mux      *http.ServeMux

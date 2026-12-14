@@ -61,7 +61,10 @@ type Identity struct{ Name, Email string }
 
 // gitRaw runs git with orso's fixed config; a non-zero exit is a status, not an error.
 func gitRaw(dir string, env []string, input []byte, args ...string) (int, []byte, []byte, error) {
-	cmd := exec.Command("git", append([]string{"-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "-c", "core.quotepath=false"}, args...)...)
+	cmd, err := platform.GitCommand(append([]string{"-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "-c", "core.quotepath=false"}, args...)...)
+	if err != nil {
+		return -1, nil, nil, err
+	}
 	cmd.Dir = dir
 	if len(env) > 0 {
 		cmd.Env = append(os.Environ(), env...)
@@ -71,7 +74,7 @@ func gitRaw(dir string, env []string, input []byte, args ...string) (int, []byte
 	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	err := cmd.Run()
+	err = cmd.Run()
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
 		return exit.ExitCode(), stdout.Bytes(), stderr.Bytes(), nil

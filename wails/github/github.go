@@ -285,7 +285,13 @@ func (a *Auth) cliState() cliState {
 	var state cliState
 	switch user, outcome := a.fetchCLIUser(); outcome {
 	case "in":
-		state = cliState{expires: time.Now().Add(cliTTL), user: user, gitIdentity: globalGitIdentity(a.cfg.GitGlobalConfig)}
+		// While managed git downloads the global identity can't be read yet: don't keep the
+		// answer, so the first call once git is ready reads it.
+		expires := time.Now().Add(cliTTL)
+		if platform.GitIsReady() != nil {
+			expires = time.Now()
+		}
+		state = cliState{expires: expires, user: user, gitIdentity: globalGitIdentity(a.cfg.GitGlobalConfig)}
 	case "out":
 		state = cliState{expires: time.Now().Add(cliRetry)}
 	default:
@@ -1089,7 +1095,10 @@ func globalGitIdentity(global string) *Identity {
 	get := func(key string) string {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, "git", "config", "--global", "--get", key)
+		cmd, err := platform.GitCommandContext(ctx, "config", "--global", "--get", key)
+		if err != nil {
+			return ""
+		}
 		if global != "" {
 			cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL="+global)
 		}

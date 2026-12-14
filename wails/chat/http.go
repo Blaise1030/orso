@@ -169,8 +169,13 @@ func (h handlers) known(provider string) (bool, error) {
 	return argv != nil, err
 }
 
-// ensureAgent spawns the chat's ACP process and applies its stored model.
+// ensureAgent spawns the chat's ACP process and applies its stored model. While managed git
+// downloads there is no git to hand the assistant, so no chat starts (git_not_ready) rather
+// than one running the first `git` on PATH.
 func (h handlers) ensureAgent(project, chat, cwd string, r SessionRecord) error {
+	if err := platform.GitIsReady(); err != nil {
+		return err
+	}
 	argv, err := h.Agents.ACPArgv(r.Provider)
 	if err != nil {
 		return err

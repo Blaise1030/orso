@@ -219,6 +219,28 @@ func (a *AdapterInstaller) Ensure(provider RuntimeID) (*AdapterManifest, error) 
 	return m, err
 }
 
+// Shutdown cancels every running install and waits up to within for them to stop, so no npm
+// they started outlives the daemon (Rust drops them, and kill_on_drop kills npm, when the
+// runtime shuts down).
+func (a *AdapterInstaller) Shutdown(within time.Duration) {
+	busy := func() bool {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		installing := false
+		for _, s := range a.slots {
+			if s.cancel != nil {
+				s.cancel.Store(true)
+			}
+			installing = installing || s.installing
+		}
+		return installing
+	}
+	deadline := time.Now().Add(within)
+	for busy() && time.Now().Before(deadline) {
+		time.Sleep(adapterPoll)
+	}
+}
+
 // Cancel stops a running install; the previous adapter keeps working.
 func (a *AdapterInstaller) Cancel(provider RuntimeID) {
 	a.mu.Lock()
@@ -508,6 +530,8 @@ func adapterDisplay(provider RuntimeID) string {
 		return "OpenCode"
 	case RuntimeCursor:
 		return "Cursor"
+	case RuntimeGit:
+		return "Git"
 	}
 	return "the site builder"
 }

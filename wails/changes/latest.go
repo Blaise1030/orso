@@ -5,7 +5,6 @@ package changes
 
 import (
 	"fmt"
-	"os/exec"
 	"strconv"
 	"strings"
 
@@ -261,7 +260,10 @@ func updateRefs(dir string, moves []refMove, back bool) error {
 		fmt.Fprintf(&in, "update refs/heads/%s %s %s\n", m.branch, to, from)
 	}
 	in.WriteString("prepare\ncommit\n")
-	cmd := exec.Command("git", "update-ref", "--stdin")
+	cmd, err := platform.GitCommand("update-ref", "--stdin")
+	if err != nil {
+		return err
+	}
 	cmd.Dir = dir
 	cmd.Stdin = strings.NewReader(in.String())
 	var stderr strings.Builder

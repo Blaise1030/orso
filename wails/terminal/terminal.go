@@ -31,8 +31,7 @@ var Allowed = []string{
 	"claude auth login",
 	"codex login",
 	"cursor-agent login",
-	// GitHub
-	"xcode-select --install",
+	// GitHub (orso downloads its own git on macOS, so there is no git step)
 	"brew install gh",
 	"gh auth login --web",
 }

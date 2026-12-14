@@ -23,11 +23,13 @@ const CodexMinimum = "0.156.0"
 // ClaudeMinimum is the minimum Claude Code version supported by the pinned adapter.
 const ClaudeMinimum = "2.1.232"
 
-// RuntimeID is one of the five managed runtimes; its value is the lock/store key.
+// RuntimeID is one of the managed runtimes; its value is the lock/store key.
 type RuntimeID string
 
 const (
-	RuntimeNode     RuntimeID = "node"
+	RuntimeNode RuntimeID = "node"
+	// RuntimeGit is managed git: not a chat provider, macOS only.
+	RuntimeGit      RuntimeID = "git"
 	RuntimeOpenCode RuntimeID = "opencode"
 	RuntimeClaude   RuntimeID = "claude"
 	RuntimeCodex    RuntimeID = "codex"
@@ -35,13 +37,13 @@ const (
 )
 
 // AllRuntimes is every runtime in onboarding order.
-var AllRuntimes = []RuntimeID{RuntimeNode, RuntimeOpenCode, RuntimeClaude, RuntimeCodex, RuntimeCursor}
+var AllRuntimes = []RuntimeID{RuntimeNode, RuntimeGit, RuntimeOpenCode, RuntimeClaude, RuntimeCodex, RuntimeCursor}
 
 func (id RuntimeID) String() string { return string(id) }
 
-// ProviderID is the provider id for a chat runtime ("" for node).
+// ProviderID is the provider id for a chat runtime ("" for node and git).
 func (id RuntimeID) ProviderID() string {
-	if id == RuntimeNode {
+	if id == RuntimeNode || id == RuntimeGit {
 		return ""
 	}
 	return string(id)
@@ -313,8 +315,9 @@ func SpecFor(id RuntimeID, target RuntimeTarget, lock *LockFile) (*RuntimeSpec, 
 		source = asset + " (no URL)"
 	}
 	symlinks := SymlinkReject
-	if id == RuntimeNode {
-		// Node's tarball links bin/npm and bin/npx; stage writes real wrappers instead.
+	if id == RuntimeNode || id == RuntimeGit {
+		// Node's tarball links bin/npm and bin/npx to scripts, and git's links its dashed
+		// commands to `git`; stage writes real wrappers instead.
 		symlinks = SymlinkSkip
 	}
 	files := map[string]string{}
@@ -334,8 +337,12 @@ func SpecFor(id RuntimeID, target RuntimeTarget, lock *LockFile) (*RuntimeSpec, 
 // ExecutablePath is the executable below an install root.
 func (s *RuntimeSpec) ExecutablePath(root string) string { return filepath.Join(root, s.Executable) }
 
-// BinDir is the directory to prepend to PATH so the runtime's helpers resolve.
+// BinDir is the directory to prepend to PATH so the runtime's helpers resolve. For git it is
+// the launcher's folder: `bin/git` can't find its helpers (HTTPS among them) on its own.
 func (s *RuntimeSpec) BinDir(root string) string {
+	if s.ID == RuntimeGit {
+		return filepath.Dir(filepath.Join(root, GitLauncher))
+	}
 	if dir := filepath.Dir(s.Executable); dir != "." && dir != "" {
 		return filepath.Join(root, dir)
 	}
@@ -368,6 +375,10 @@ func (s *RuntimeSpec) Stage(archive, dest string) (*InstallManifest, error) {
 		}
 	case RuntimeNode:
 		if err := stageNode(dest); err != nil {
+			return nil, err
+		}
+	case RuntimeGit:
+		if err := stageGit(dest); err != nil {
 			return nil, err
 		}
 	}
@@ -425,6 +436,74 @@ func stageNode(dest string) error {
 		}
 	}
 	return nil
+}
+
+// GitLauncher is managed git's launcher, relative to its install root. Everything that runs
+// managed git runs this, never `bin/git`: dugite-native's git only finds its helpers, templates
+// and system config when GIT_EXEC_PATH, GIT_TEMPLATE_DIR and GIT_CONFIG_SYSTEM point into its tree.
+const GitLauncher = "orso-bin/git"
+
+// gitLauncherScript finds its root from $0, so it still works after the staging folder is
+// renamed into place, sets git's three folders and runs bin/git.
+const gitLauncherScript = `#!/bin/sh
+# Written by orso. Runs this folder's git with its own helpers, templates and system config.
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P) || exit 1
+GIT_EXEC_PATH="$root/libexec/git-core"
+GIT_TEMPLATE_DIR="$root/share/git-core/templates"
+GIT_CONFIG_SYSTEM="$root/etc/gitconfig"
+export GIT_EXEC_PATH GIT_TEMPLATE_DIR GIT_CONFIG_SYSTEM
+exec "$root/bin/git" "$@"
+`
+
+// gitHelperLinks are the links in dugite-native's libexec/git-core that git still runs by
+// name, and what each runs. The rest link to `git` for dashed built-ins modern git doesn't need.
+var gitHelperLinks = [][2]string{
+	{"git-remote-https", `exec "$(dirname "$0")/git-remote-http" "$@"`},
+	{"git-remote-ftp", `exec "$(dirname "$0")/git-remote-http" "$@"`},
+	{"git-remote-ftps", `exec "$(dirname "$0")/git-remote-http" "$@"`},
+	{"git-upload-pack", `exec "$(dirname "$0")/../../bin/git" upload-pack "$@"`},
+	{"git-receive-pack", `exec "$(dirname "$0")/../../bin/git" receive-pack "$@"`},
+	{"git-upload-archive", `exec "$(dirname "$0")/../../bin/git" upload-archive "$@"`},
+}
+
+// stageGit: dugite-native ships links (skipped when unpacking) and executables the unpacker
+// writes as 0644. Make bin/ and libexec/git-core/ runnable, write the helpers git runs by name,
+// and write the launcher.
+func stageGit(dest string) error {
+	helpers := filepath.Join(dest, "libexec", "git-core")
+	if err := os.MkdirAll(helpers, 0o755); err != nil {
+		return ioErr(err)
+	}
+	for _, dir := range []string{filepath.Join(dest, "bin"), helpers} {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			return ioErr(err)
+		}
+		for _, e := range entries {
+			if e.Type().IsRegular() {
+				if err := ensureExecutable(filepath.Join(dir, e.Name())); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	for _, link := range gitHelperLinks {
+		path := filepath.Join(helpers, link[0])
+		if err := os.WriteFile(path, []byte("#!/bin/sh\n"+link[1]+"\n"), 0o755); err != nil {
+			return ioErr(err)
+		}
+		if err := ensureExecutable(path); err != nil {
+			return err
+		}
+	}
+	launcher := filepath.Join(dest, GitLauncher)
+	if err := os.MkdirAll(filepath.Dir(launcher), 0o755); err != nil {
+		return ioErr(err)
+	}
+	if err := os.WriteFile(launcher, []byte(gitLauncherScript), 0o755); err != nil {
+		return ioErr(err)
+	}
+	return ensureExecutable(launcher)
 }
 
 func (s *RuntimeSpec) checkPinnedFiles(root string) error {
@@ -531,7 +610,7 @@ func defaultRoot(id RuntimeID, version string, target RuntimeTarget) string {
 }
 
 func defaultStrip(id RuntimeID) int {
-	if id == RuntimeCodex {
+	if id == RuntimeCodex || id == RuntimeGit {
 		return 0
 	}
 	return 1

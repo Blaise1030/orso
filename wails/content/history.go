@@ -43,6 +43,9 @@ func unpublished(dir string) (map[string]bool, error) {
 // FileLog lists commits on the current branch that touched path (following renames), newest
 // first. Deletions are left out.
 func FileLog(dir, path string) ([]FileVersion, error) {
+	if err := platform.GitIsReady(); err != nil {
+		return nil, err
+	}
 	out := []FileVersion{}
 	if _, err := platform.Run(dir, "rev-parse", "--verify", "--quiet", "HEAD"); err != nil {
 		return out, nil

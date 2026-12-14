@@ -170,6 +170,10 @@ func scopePathspec(scope string) []string {
 
 // Log lists the current branch's commits newest first, only those touching scope when set.
 func Log(dir, scope string) ([]Checkpoint, error) {
+	// While managed git downloads a failed rev-parse is no answer ("no commits yet").
+	if err := platform.GitIsReady(); err != nil {
+		return nil, err
+	}
 	list := []Checkpoint{}
 	if Head(dir) == nil {
 		return list, nil
@@ -216,6 +220,9 @@ func Head(dir string) *string {
 // resolve validates a client sha (hex only, so never an option or ref expression) and resolves
 // it to a full commit reachable from HEAD.
 func resolve(dir, sha string) (string, error) {
+	if err := platform.GitIsReady(); err != nil {
+		return "", err
+	}
 	if len(sha) < 4 || len(sha) > 40 || strings.Trim(strings.ToLower(sha), "0123456789abcdef") != "" {
 		return "", platform.BadReq("sha must be 4-40 hex characters")
 	}
