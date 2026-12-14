@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.1.26
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.25...v0.1.26)
+
+### Features
+
+- **site:** Add a /changelog page built from CHANGELOG.md ([ff9d36b1](https://github.com/Blaise1030/CMS/commit/ff9d36b1))
+- **git:** Orso downloads and uses its own git on macOS ([#334](https://github.com/Blaise1030/CMS/pull/334))
+- **wails:** Add a Go port of the daemon and a Wails desktop shell ([#336](https://github.com/Blaise1030/CMS/pull/336))
+- **wails:** Release-ready desktop app, and the daemon adds the preview bridge ([#342](https://github.com/Blaise1030/CMS/pull/342))
+
 ## v0.1.25
 
 [compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.23...v0.1.25)
