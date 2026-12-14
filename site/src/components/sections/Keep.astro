@@ -26,7 +26,7 @@ const piece = "rounded-lg border border-line bg-surface shadow-soft";
 const ease = "transition duration-gentle ease-settle";
 // Agent tiles: a fanned hand of overlapping squares; the hovered one straightens and comes to the front.
 const fan = ["z-0 -rotate-6 translate-y-1", "z-10 -translate-y-1", "z-0 rotate-6 translate-y-1"];
-const row = `m-0 flex items-center gap-2 rounded-md px-2 py-1.5 ${ease}`;
+const row = `m-0 flex h-8 items-center gap-2 rounded-md px-2 ${ease}`;
 ---
 
 <!--
@@ -56,7 +56,7 @@ const row = `m-0 flex items-center gap-2 rounded-md px-2 py-1.5 ${ease}`;
                 <UBadge color="neutral" variant="soft" size="sm" label="Markdown" />
               </div>
               <div class="group/files mt-3 space-y-1.5 font-mono text-label">
-                <p class="m-0 flex items-center gap-2 text-muted"><UIcon name="i-hugeicons-folder-01" class="size-4" />src/content/blog/</p>
+                <p class="m-0 flex h-8 items-center gap-2 text-muted"><UIcon name="i-hugeicons-folder-01" class="size-4" />src/content/blog/</p>
                 <p class:list={[row, "file justify-between bg-sand text-ink group-has-[.file:hover]/files:not-hover:bg-transparent group-has-[.file:hover]/files:not-hover:text-muted"]}>
                   <span class="flex items-center gap-2 ps-4"><UIcon name="i-hugeicons-file-01" class="size-4" />launch-week.md</span>
                   <UBadge color="neutral" variant="outline" size="sm" class="font-sans" label={t("home.keep.art.modified")} />
@@ -148,14 +148,27 @@ const row = `m-0 flex items-center gap-2 rounded-md px-2 py-1.5 ${ease}`;
 
           {key === "undo" && (
             <div class:list={[piece, "w-full max-w-md p-4 text-small"]}>
-              <span class="flex items-center gap-2 text-muted"><UIcon name="i-hugeicons-git-branch" class="size-4" />main</span>
+              <!-- Orso has been removed, yet the commits it made stay on main and the live one still deploys. -->
+              <div class="flex items-center justify-between gap-3">
+                <span class="flex items-center gap-2 text-muted"><UIcon name="i-hugeicons-git-branch" class="size-4" />main</span>
+                <span class="flex items-center gap-1.5 rounded-full border border-dashed border-line-strong px-2 py-0.5 text-label text-muted">
+                  <span class="relative flex">
+                    <BearMark class="h-3.5 w-auto opacity-40" />
+                    <span class="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 -rotate-45 rounded-full bg-muted"></span>
+                  </span>
+                  {t("home.keep.art.orsoRemoved")}
+                </span>
+              </div>
               <ol class="group/log relative m-0 mt-3 list-none space-y-0 p-0 before:absolute before:inset-y-4 before:start-2 before:w-px before:bg-line">
                 {commits.map((commit, i) => (
                   <li class:list={[ease, "commit group/commit relative -mx-2 flex items-center gap-3 rounded-md px-3 py-1.5 hover:bg-sand"]}>
                     <span class:list={[ease, "relative size-2.5 shrink-0 rounded-full border group-hover/commit:scale-125 group-hover/commit:border-status-live group-hover/commit:bg-status-live group-hover/commit:ring-4 group-hover/commit:ring-status-live/20", i === 0 ? "border-status-live bg-status-live ring-4 ring-status-live/20 group-has-[.commit:hover]/log:not-group-hover/commit:border-line-strong group-has-[.commit:hover]/log:not-group-hover/commit:bg-surface group-has-[.commit:hover]/log:not-group-hover/commit:ring-0" : "border-line-strong bg-surface"]}></span>
-                    <span class="min-w-0 truncate text-ink">{commit}</span>
-                    <span class:list={[ease, "ms-auto shrink-0 rounded-full bg-status-live/10 px-2 text-label font-medium text-status-live group-hover/commit:opacity-100", i === 0 ? "group-has-[.commit:hover]/log:not-group-hover/commit:opacity-0" : "opacity-0"]}>{t("home.keep.art.live")}</span>
-                    <span class:list={[ease, "shrink-0 font-mono text-label text-muted group-hover/commit:text-ink"]}>{["a3f9c21", "7e10b4d", "c52d8ea"][i]}</span>
+                    <span class="min-w-0 flex-1 truncate text-ink">{commit}</span>
+                    <!-- The Live badge and the commit hash share one slot, so the badge costs the title no width. -->
+                    <span class="grid shrink-0 justify-items-end">
+                      <span class:list={[ease, "col-start-1 row-start-1 font-mono text-label text-muted group-hover/commit:opacity-0", i === 0 ? "opacity-0 group-has-[.commit:hover]/log:not-group-hover/commit:opacity-100" : ""]}>{["a3f9c21", "7e10b4d", "c52d8ea"][i]}</span>
+                      <span class:list={[ease, "col-start-1 row-start-1 rounded-full bg-status-live/10 px-2 text-label font-medium text-status-live group-hover/commit:opacity-100", i === 0 ? "group-has-[.commit:hover]/log:not-group-hover/commit:opacity-0" : "opacity-0"]}>{t("home.keep.art.live")}</span>
+                    </span>
                   </li>
                 ))}
               </ol>

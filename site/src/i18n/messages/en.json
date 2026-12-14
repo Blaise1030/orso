@@ -355,6 +355,7 @@
         "noDatabase": "No database",
         "runsLocally": "Runs on your Mac",
         "live": "Live",
+        "orsoRemoved": "Orso uninstalled",
         "commits": {
           "one": "New post: Launch week",
           "two": "Update the pricing FAQ",
