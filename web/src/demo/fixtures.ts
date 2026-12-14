@@ -81,7 +81,7 @@ const routes: [string, RegExp, Handler][] = [
     resetTaskEdits();
     return { body: startTask(String((body as { title?: string })?.title ?? "New task")) };
   }],
-  ["GET", /^\/api\/changes$/, () => ({ body: { changes: taskGone() ? [] : [currentTask()] } })],
+  ["GET", /^\/api\/changes$/, () => ({ body: { changes: taskGone() ? [] : [currentTask()], defaultBranch: "main" } })],
   ["GET", /^\/api\/changes\/[^/]+\/edits$/, () => ({ body: { hasEdits: hasEdits() } })],
   ["GET", /^\/api\/changes\/[^/]+\/status$/, () => ({ body: { pr: taskStatus() } })],
   ["POST", /^\/api\/changes\/[^/]+\/share$/, () => ({ body: shareTask(currentTask()) })],

@@ -9,7 +9,7 @@ import { useChangesStore } from "./store";
 vi.mock("@/core/daemon", () => ({
   useDaemon: () =>
     createFakeDaemon({
-      listChanges: vi.fn(async () => []),
+      listChanges: vi.fn(async () => ({ changes: [], defaultBranch: "main" })),
       getActiveChange: vi.fn(async () => null),
     }),
 }));

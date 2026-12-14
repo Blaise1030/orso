@@ -87,7 +87,11 @@ watch(
 );
 
 function loadChanges(id: string) {
-  void changes.load(id).then(() => changes.loadConflicts(id)).catch(() => undefined);
+  void changes.load(id).then(() => {
+    // The live branch (`main`, or e.g. `master` for such a clone) names the live site everywhere.
+    void changes.refreshDefaultBranch(id);
+    return changes.loadConflicts(id);
+  }).catch(() => undefined);
 }
 watch(() => props.id, loadChanges, { immediate: true });
 // Tasks couldn't load while git downloaded; they load as soon as it's ready, with no click.

@@ -79,7 +79,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 async function mountPage(diff: string) {
   const branchDiff = vi.fn(async () => ({ base: "origin/main", branch: "content/x", diff }));
-  hDaemon.daemon = createFakeDaemon({ branchDiff, listChanges: vi.fn(async () => []) });
+  hDaemon.daemon = createFakeDaemon({ branchDiff, listChanges: vi.fn(async () => ({ changes: [], defaultBranch: "main" })) });
   setActivePinia(createPinia());
   const w = mount(ChangesPage, { props: { projectId: "p" } });
   await flushPromises();

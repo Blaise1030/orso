@@ -25,6 +25,7 @@ import {
   type SettingsDoc,
   type FileVersion,
   type Change,
+  type ChangeList,
   type ChangesUpdate,
   type ConflictCandidate,
   type ConflictChoice,
@@ -434,8 +435,9 @@ export function createApi(
       json<Change>("POST", "/api/changes", {
         body: { project, title, ...(description?.trim() ? { description: description.trim() } : {}) },
       }),
-    listChanges: async (project: string): Promise<Change[]> =>
-      (await json<{ changes: Change[] }>("GET", "/api/changes", { query: { project } })).changes,
+    /** The project's tasks, and its default branch (the live site, `main` unless the repo's is another). */
+    listChanges: (project: string): Promise<ChangeList> =>
+      json<ChangeList>("GET", "/api/changes", { query: { project } }),
     activeChange: async (project: string): Promise<Change> =>
       json<Change>("GET", "/api/changes/active", { query: { project } }),
     /** `remote` picks up a task PR's branch from GitHub (fetch, then check out). */
@@ -443,7 +445,7 @@ export function createApi(
       json<Change>("POST", `/api/changes/${enc(branch)}/switch`, {
         body: opts?.remote ? { project, remote: true } : { project },
       }),
-    /** Check out `main` without deleting local change branches. */
+    /** Check out the default branch (the live site) without deleting local change branches. */
     leaveChange: (project: string) =>
       json<{ branch: string }>("POST", "/api/changes/leave", { body: { project } }),
     updateChanges: (project: string) =>

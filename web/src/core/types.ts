@@ -101,6 +101,16 @@ export interface Change {
   remote?: boolean;
 }
 
+/** `GET /api/changes`: the project's tasks and its live branch. */
+export interface ChangeList {
+  changes: Change[];
+  /**
+   * The repo's default branch, the live site: what the clone's `origin/HEAD` names (e.g.
+   * `master`), else `main`.
+   */
+  defaultBranch: string;
+}
+
 export type PrState = "draft" | "open" | "approved" | "changes_requested" | "merged" | "closed";
 /** Check runs on the PR head: any failing → failing, else any pending → pending. */
 export type ChecksState = "none" | "pending" | "passing" | "failing";

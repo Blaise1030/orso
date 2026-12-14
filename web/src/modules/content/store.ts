@@ -371,7 +371,7 @@ export const useContentStore = defineStore("content", () => {
    */
   async function saveDraft(branch?: string): Promise<ContentEntry> {
     if (creating.value) {
-      const created = await confirmCreate(branch ?? "main");
+      const created = await confirmCreate(branch ?? liveBranch.value);
       if (!created) throw new Error("The entry could not be created");
       return created;
     }
@@ -383,8 +383,8 @@ export const useContentStore = defineStore("content", () => {
     const images = usedImages.value;
     const tokens = (text: string) => images.reduce((t, i) => t.split(i.previewUrl).join(IMAGE_TOKEN + i.clientId), text);
     clearSaveState();
-    // On main the daemon asks for a change first, before it checks fields; the check runs once the change exists.
-    if ((branch ?? boundBranch(e)) !== "main") checkDraft();
+    // On the live branch the daemon asks for a change first, before it checks fields; the check runs once the change exists.
+    if ((branch ?? boundBranch(e)) !== liveBranch.value) checkDraft();
     saving.value = true; resumeAction = "save";
     try {
       const message = allowCustomMessage.value ? commitMessage.value.trim() : "";
@@ -513,6 +513,8 @@ export const useContentStore = defineStore("content", () => {
   }
   /** True while a new entry is being filled in; nothing exists on disk until it is saved. */
   const creating = computed(() => !!creation.value);
+  /** The project's live branch (its default branch, `main` unless the repo's is another); set by the panel from the Changes store. */
+  const liveBranch = ref("main");
   /**
    * Open the editor for a new entry without writing anything: schema defaults fill the form,
    * required fields are marked by the descriptor, and Save creates the file. A taken slug walks
@@ -587,7 +589,7 @@ export const useContentStore = defineStore("content", () => {
     if (!c || c.busy || !collection?.fields) return;
     resumeAction = "create";
     c.error = null; clearSaveState();
-    if (branch !== "main") checkDraft(collection.fields);
+    if (branch !== liveBranch.value) checkDraft(collection.fields);
     c.busy = true;
     try {
       const spec = filenameSpec(collection.filename);
@@ -725,5 +727,5 @@ export const useContentStore = defineStore("content", () => {
       return i === index ? [] : [[[i - 1, ...rest].join("."), m]];
     }));
   }
-  return { discard, suspend, referenceEntries, loadReferenceEntries, pendingImages, addImage, projectId, collections, nav, media, entries, selectedCollection, entry, draftSource, draftFields, draftItems, draftBody, richBody, setBody, restoreVersion, descriptor, readOnlyReason, saving, commitMessage, allowCustomMessage, saveError, fieldErrors, itemErrors, conflict, needsChange, current, dirty, changedOnDisk, error, loading, open, refresh, refreshForBranch, selectCollection, selectEntry, canLeave, saveDraft, renameEntry, resumeSave, compare, reload, lifecycle, startLifecycle, cancelLifecycle, confirmLifecycle, creation, creating, startCreate, setCreateSlug, discardCreate, confirmCreate, setItem, addItem, removeItem, switchLocale, createTranslation };
+  return { discard, suspend, referenceEntries, loadReferenceEntries, pendingImages, addImage, projectId, liveBranch, collections, nav, media, entries, selectedCollection, entry, draftSource, draftFields, draftItems, draftBody, richBody, setBody, restoreVersion, descriptor, readOnlyReason, saving, commitMessage, allowCustomMessage, saveError, fieldErrors, itemErrors, conflict, needsChange, current, dirty, changedOnDisk, error, loading, open, refresh, refreshForBranch, selectCollection, selectEntry, canLeave, saveDraft, renameEntry, resumeSave, compare, reload, lifecycle, startLifecycle, cancelLifecycle, confirmLifecycle, creation, creating, startCreate, setCreateSlug, discardCreate, confirmCreate, setItem, addItem, removeItem, switchLocale, createTranslation };
 });
