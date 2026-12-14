@@ -75,7 +75,7 @@
     "hero": {
       "headline": "Your repository is already a CMS.",
       "body": "Orso is a Mac app that lets your content team edit the site in your repo, with forms, a live preview and their own AI agent. Every edit is a pull request you review. Nothing goes live until someone clicks Publish.",
-      "secondary": "See a demo",
+      "secondary": "See demo",
       "note": "Free, open-source Mac app. Content stays in your repo.",
       "shotAlt": "Orso previewing the site's home page: the intro paragraph was picked with the element picker, and the assistant beside it has shortened it on request.",
       "rotating": {
