@@ -66,6 +66,8 @@ provide(IMAGE_REGISTRY, {
 });
 provide(REFERENCE_ENTRIES, { entries: collection => store.referenceEntries[collection], load: collection => void store.loadReferenceEntries(collection) });
 watch(() => props.projectId, id => void store.open(id), {immediate:true});
+// Saving on the live branch waits for a task; which branch that is comes from the Changes store.
+watch(() => changes.defaultBranch, branch => { store.liveBranch = branch; }, { immediate: true });
 onBeforeRouteLeave(() => store.canLeave());
 onBeforeRouteUpdate(() => store.canLeave());
 const showNewChange = ref(false);
@@ -166,7 +168,7 @@ const canConfirm = computed(() => {
 });
 async function confirmLifecycle() { try { await store.confirmLifecycle(); showInUrl(); } catch { /* recorded on the store; the draft stays */ } }
 /** The branch the project is on, as the Changes picker knows it. */
-const currentBranch = () => changes.active?.branch ?? "main";
+const currentBranch = () => changes.active?.branch ?? changes.defaultBranch;
 /** The collections sidebar and the editor; panel ids and the auto-save id match the old resizable layout. */
 const splitter = ref<{ panelsRef: ({ collapse?: () => void; expand?: () => void } | undefined)[] } | null>(null);
 const COLLECTIONS_PANEL: SplitterItem = { id: "content-collections", slot: "collections", order: 1, defaultSize: 16, minSize: 10, maxSize: 30, collapsible: true, collapsedSize: 0 };
@@ -296,7 +298,7 @@ watch([entryKey, () => store.entry?.branch, () => store.entry?.hash], ([key], [o
 onBeforeUnmount(() => history.close());
 const versionDirty = computed(() => !!store.entry && diffDraft(store.entry, store.draftFields, store.draftBody, store.descriptor).changed);
 const restoreReason = computed(() => {
-  if (store.entry?.branch === "main") return "Start a task to restore this version.";
+  if (store.entry?.branch === changes.defaultBranch) return "Start a task to restore this version.";
   if (history.version && !history.version.parseable) return "This version can't be restored because it couldn't be parsed.";
   return undefined;
 });

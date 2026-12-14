@@ -1,0 +1,120 @@
+package preview
+
+// The preview half of src/http/ctl.rs: `POST /api/ctl/*` for the agent in a project's chat
+// (`orso ctl`). Authenticated by the live chat's hook token in the JSON body, not the daemon
+// token (platform.RequireAuth lets these paths through). change-status and refresh-content
+// read the changes/content modules and are wired by the daemon.
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+
+	"github.com/Blaise1030/orso/wails/platform"
+)
+
+// HookTokens is the chat manager's token_matches (chat.Manager satisfies it).
+type HookTokens interface {
+	TokenMatches(project, token string) bool
+}
+
+// RegisterCtl adds /api/ctl/{preview-status,restart-preview,refresh-preview,screenshot}.
+func RegisterCtl(mux *http.ServeMux, s *Service, hooks HookTokens, events Events) {
+	c := ctl{s, hooks, events}
+	mux.HandleFunc("POST /api/ctl/preview-status", c.previewStatus)
+	mux.HandleFunc("POST /api/ctl/restart-preview", c.restartPreview)
+	mux.HandleFunc("POST /api/ctl/refresh-preview", c.refreshPreview)
+	mux.HandleFunc("POST /api/ctl/screenshot", c.screenshot)
+}
+
+type ctl struct {
+	s      *Service
+	hooks  HookTokens
+	events Events
+}
+
+// authorize parses {project, token} and checks the hook token; answers the project id.
+func (c ctl) authorize(r *http.Request) (string, error) {
+	var req struct {
+		Project *string `json:"project"`
+		Token   *string `json:"token"`
+	}
+	b, err := io.ReadAll(r.Body)
+	if err == nil {
+		err = json.Unmarshal(b, &req)
+	}
+	if err == nil && (req.Project == nil || req.Token == nil) {
+		err = errMissing
+	}
+	if err != nil {
+		return "", platform.BadReq("expected JSON body {project, token}: " + err.Error())
+	}
+	if !c.hooks.TokenMatches(*req.Project, *req.Token) {
+		return "", &platform.Error{Status: http.StatusForbidden, Code: "UNAUTH", Message: "invalid hook token"}
+	}
+	return *req.Project, nil
+}
+
+var errMissing = errors.New("missing field")
+
+// PreviewStatus is {devserver, port, previewPath: "/", message?} (ctl preview_status_value);
+// message is the output tail while crashed.
+func (s *Service) PreviewStatus(project string) (map[string]any, error) {
+	p, ok := s.Projects.Get(project)
+	if !ok {
+		return nil, platform.Enoent("no such project: " + project)
+	}
+	v := map[string]any{"devserver": p.Devserver, "port": p.Port, "previewPath": "/"}
+	if p.Devserver == Crashed && s.DevServers != nil {
+		if m, ok := s.DevServers.CrashMessage(p.ID); ok {
+			v["message"] = m
+		}
+	}
+	return v, nil
+}
+
+func (c ctl) previewStatus(w http.ResponseWriter, r *http.Request) {
+	var v any
+	id, err := c.authorize(r)
+	if err == nil {
+		v, err = c.s.PreviewStatus(id)
+	}
+	platform.Reply(w, 200, v, err)
+}
+
+func (c ctl) restartPreview(w http.ResponseWriter, r *http.Request) {
+	var v any
+	id, err := c.authorize(r)
+	if err == nil {
+		err = c.s.DevServers.Start(id)
+	}
+	if err == nil {
+		v, err = c.s.PreviewStatus(id)
+	}
+	platform.Reply(w, 200, v, err)
+}
+
+func (c ctl) refreshPreview(w http.ResponseWriter, r *http.Request) {
+	id, err := c.authorize(r)
+	if err == nil {
+		c.events.Emit("preview.reload", map[string]any{"projectId": id})
+	}
+	platform.Reply(w, 200, map[string]any{"ok": true}, err)
+}
+
+// screenshot asks the app for a picture of the preview: {path, width, height}.
+func (c ctl) screenshot(w http.ResponseWriter, r *http.Request) {
+	var shot any
+	id, err := c.authorize(r)
+	if err == nil {
+		shot, err = c.s.Screenshots.Request(r.Context(), id)
+	}
+	platform.Reply(w, 200, shot, err)
+}
+
+// AuthorizeHook parses a ctl body {project, token} and checks the live chat's hook token; the
+// daemon's own ctl routes (change-status, refresh-content) use it.
+func AuthorizeHook(r *http.Request, hooks HookTokens) (string, error) {
+	return ctl{hooks: hooks}.authorize(r)
+}

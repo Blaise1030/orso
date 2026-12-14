@@ -85,6 +85,11 @@ export const useChangesStore = defineStore("changes", () => {
    */
   const syncsWithLive = computed(() => !active.value || isContentTask(active.value.branch));
   const items = ref<Change[]>([]);
+  /**
+   * The project's default branch, the live site: `main` unless the repo's `origin/HEAD` names
+   * another (e.g. `master`). Read with the task list; `main` until then.
+   */
+  const defaultBranch = ref("main");
   const prUrl = ref<string | null>(null);
   /** "Protect main" hint from the last share; null when hidden. */
   const protectionHint = ref<ProtectionHint | null>(null);
@@ -286,6 +291,7 @@ export const useChangesStore = defineStore("changes", () => {
       syncNeeded.value = null;
       protectionHint.value = null;
       items.value = [];
+      defaultBranch.value = "main";
       error.value = null;
       needsSignIn.value = false;
       conflictSessions.value = [];
@@ -326,12 +332,24 @@ export const useChangesStore = defineStore("changes", () => {
     }
   }
 
+  /** Read the project's default branch (with the task list) without touching the list's busy or error state. */
+  async function refreshDefaultBranch(id: string) {
+    try {
+      const listed = await daemon.api.listChanges(id);
+      if (projectId.value === id && listed.defaultBranch) defaultBranch.value = listed.defaultBranch;
+    } catch {
+      // Best effort: the live branch stays as it was (`main` by default) until the next list.
+    }
+  }
+
   async function list(id: string) {
     projectId.value = id;
     listing.value = true;
     error.value = null;
     try {
-      items.value = await daemon.api.listChanges(id);
+      const listed = await daemon.api.listChanges(id);
+      items.value = listed.changes;
+      if (projectId.value === id && listed.defaultBranch) defaultBranch.value = listed.defaultBranch;
     } catch (e) {
       items.value = [];
       error.value = errorMessage(e);
@@ -558,7 +576,7 @@ export const useChangesStore = defineStore("changes", () => {
     const before = active.value?.branch;
     await load(id);
     if (projectId.value !== id || active.value?.branch === before) return;
-    await Promise.all([refreshTreeAndPreview(active.value?.branch ?? "main"), list(id).catch(() => undefined)]);
+    await Promise.all([refreshTreeAndPreview(active.value?.branch ?? defaultBranch.value), list(id).catch(() => undefined)]);
   }
 
   /** Get latest: pull `main` and merge it into every open change, then refresh every view. */
@@ -722,7 +740,7 @@ export const useChangesStore = defineStore("changes", () => {
         prUrl.value = null;
         status.value = null;
         protectionHint.value = null;
-        await refreshTreeAndPreview("main");
+        await refreshTreeAndPreview(defaultBranch.value);
         void refreshSync();
         void refreshLiveUrl();
       } catch (e) {
@@ -760,7 +778,7 @@ export const useChangesStore = defineStore("changes", () => {
         prUrl.value = null;
         status.value = null;
         protectionHint.value = null;
-        await refreshTreeAndPreview("main");
+        await refreshTreeAndPreview(defaultBranch.value);
         void refreshLiveUrl();
       }
       void refreshSync();
@@ -793,7 +811,7 @@ export const useChangesStore = defineStore("changes", () => {
         prUrl.value = null;
         status.value = null;
       }
-      await refreshTreeAndPreview("main");
+      await refreshTreeAndPreview(defaultBranch.value);
       void refreshSync();
       void refreshLiveUrl();
       return { mainUpdated: result.mainUpdated !== false };
@@ -859,7 +877,7 @@ export const useChangesStore = defineStore("changes", () => {
   const offDevserverStatus = daemon.on("devserver.status", (e) => {
     if (e.projectId !== projectId.value || e.state !== "ready" || !installPending) return;
     installPending = false;
-    void refreshTreeAndPreview(active.value?.branch ?? "main");
+    void refreshTreeAndPreview(active.value?.branch ?? defaultBranch.value);
   });
   // A save (or an agent's turn) committed to the change: it may have its first edit now.
   const offCheckpoint = daemon.on("checkpoint.created", (e) => {
@@ -973,6 +991,7 @@ export const useChangesStore = defineStore("changes", () => {
     active,
     syncsWithLive,
     items,
+    defaultBranch,
     prUrl,
     protectionHint,
     creating,
@@ -1005,6 +1024,7 @@ export const useChangesStore = defineStore("changes", () => {
     pendingPush,
     load,
     list,
+    refreshDefaultBranch,
     create,
     switchTo,
     confirmSwitch,

@@ -1,0 +1,10 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>orso</title>
+<body style="font:14px system-ui;display:grid;place-items:center;height:100vh;margin:0">
+<p>Starting orso…</p>
+<script>
+  // Wails injects window.go after load; hand the window over to the daemon-served app.
+  addEventListener("load", async () => location.replace(await window.go.main.Daemon.URL()));
+</script>
+</body>

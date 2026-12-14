@@ -207,6 +207,10 @@ name = "get_latest"
 path = "tests/changes/get_latest.rs"
 
 [[test]]
+name = "default_branch"
+path = "tests/changes/default_branch.rs"
+
+[[test]]
 name = "sync_chat"
 path = "tests/changes/sync_chat.rs"
 

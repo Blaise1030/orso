@@ -19,7 +19,7 @@ const open = ref(false);
 const picking = ref(false);
 
 const repo = computed(() => projects.projects.find((p) => p.id === props.projectId)?.repo ?? null);
-const label = computed(() => store.active?.title ?? "main");
+const label = computed(() => store.active?.title ?? store.defaultBranch);
 const heading = computed(() => (store.active ? "You are currently working on" : "Live site"));
 const triggerIcon = computed(() =>
   store.prUrl || store.status ? "i-hugeicons-git-pull-request" : "i-hugeicons-git-branch",
@@ -77,8 +77,8 @@ const ui = { base: "size-7 justify-center rounded-md", leadingIcon: "size-4" };
       }"
       :class="railEnd ? undefined : 'mr-1 shadow-xs'"
       :variant="railEnd ? 'ghost' : 'outline'"
-      :title="label === 'main' ? 'Live site' : label"
-      :aria-label="label === 'main' ? 'Live site' : `Task: ${label}`"
+      :title="label === store.defaultBranch ? 'Live site' : label"
+      :aria-label="label === store.defaultBranch ? 'Live site' : `Task: ${label}`"
       :aria-expanded="open"
       data-testid="change-panel-trigger"
     >

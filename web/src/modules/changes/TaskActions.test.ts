@@ -30,7 +30,7 @@ function pr(state: PrStatus["state"], extra: Partial<PrStatus> = {}): PrStatus {
 
 async function mountActions(active: { branch: string; title: string } | null, status: PrStatus | null = null) {
   d.daemon = createFakeDaemon({
-    listChanges: vi.fn(async () => []),
+    listChanges: vi.fn(async () => ({ changes: [], defaultBranch: "main" })),
     getActiveChange: vi.fn(async () => null),
     branchDiff: vi.fn(async () => ({ base: "origin/main", branch: "content/pricing", diff: DIFF })),
   });

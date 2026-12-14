@@ -10,6 +10,7 @@ import { EditorView } from "@codemirror/view";
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 import { useContentStore } from "./store";
+import { useChangesStore } from "@/modules/changes";
 
 const collection = { name: "blog", kind: "markdown", editable: true, reason: null, fields: { type: "object", required: true, properties: {
   title: { type: "string", required: true }, subtitle: { type: "string", required: false },
@@ -169,7 +170,7 @@ it("opens the New task dialog on main and resumes the pending save on the new br
     .mockRejectedValueOnce(needs)
     .mockResolvedValueOnce(entry({ branch: "content/new", hash: "h2" }));
   const createChange = vi.fn(async (_p: string, title: string) => ({ branch: "content/new", title }));
-  await setup({ updateContentEntry: saved, createChange, listChanges: async () => [], activeChange: async () => null }, entry({ branch: "main" }));
+  await setup({ updateContentEntry: saved, createChange, listChanges: async () => ({ changes: [], defaultBranch: "main" }), activeChange: async () => null }, entry({ branch: "main" }));
   await w.get('[data-testid="field-title"]').setValue("Mine");
   await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
   expect(w.find('[data-testid="content-needs-change"]').exists()).toBe(false);
@@ -182,6 +183,14 @@ it("opens the New task dialog on main and resumes the pending save on the new br
   expect(saved.mock.calls[1][0]).toMatchObject({ branch: "content/new", hash: "h1", fields: { title: "Mine" } });
   expect(useContentStore().dirty).toBe(false);
   expect(w.find('[data-testid="content-needs-change"]').exists()).toBe(false);
+});
+
+it("takes the live branch from the Changes store, so a master repo's live site is master", async () => {
+  await setup({}, entry({ branch: "master" }));
+  expect(useContentStore().liveBranch).toBe("main");
+  useChangesStore().defaultBranch = "master";
+  await flushPromises();
+  expect(useContentStore().liveBranch).toBe("master");
 });
 
 it("keeps edits typed while a save is in flight", async () => {

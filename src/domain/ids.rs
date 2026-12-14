@@ -73,8 +73,10 @@ impl ChangeBranch {
     pub fn as_str(&self) -> &str {
         &self.0
     }
-    pub fn is_main(&self) -> bool {
-        self.0 == "main"
+    /// Whether this is the project's default branch `default` (the live site), in any letter
+    /// case: on a case-insensitive filesystem `Main` lands on `main`.
+    pub fn is_default(&self, default: &str) -> bool {
+        self.0.eq_ignore_ascii_case(default)
     }
 }
 
@@ -98,7 +100,9 @@ mod tests {
     #[test]
     fn change_branch_rules() {
         assert!(ChangeBranch::parse("change/add-faq").is_ok());
-        assert!(ChangeBranch::parse("main").unwrap().is_main());
+        assert!(ChangeBranch::parse("main").unwrap().is_default("main"));
+        assert!(ChangeBranch::parse("Master").unwrap().is_default("master"));
+        assert!(!ChangeBranch::parse("main").unwrap().is_default("master"));
         assert!(ChangeBranch::parse("").is_err());
         assert!(ChangeBranch::parse("-bad").is_err());
         assert!(ChangeBranch::parse("a..b").is_err());

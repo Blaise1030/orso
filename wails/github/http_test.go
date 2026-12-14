@@ -1,0 +1,323 @@
+package github
+
+// Ports of tests/github/github.rs, for the /api/github/* routes this package owns. Project
+// creation and clone belong to the projects port: a fake IdentityApplier stands in for the
+// projects whose git identity follows the sign-in.
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+)
+
+// fakeProjects records the identity the projects were last given.
+type fakeProjects struct {
+	mu      sync.Mutex
+	current Identity
+}
+
+func (f *fakeProjects) ApplyIdentity(id Identity) bool {
+	f.mu.Lock()
+	f.current = id
+	f.mu.Unlock()
+	return true
+}
+func (f *fakeProjects) name() string { f.mu.Lock(); defer f.mu.Unlock(); return f.current.Name }
+
+type app struct {
+	mux      *http.ServeMux
+	projects *fakeProjects
+}
+
+func newApp(auth *Auth) app {
+	a := app{http.NewServeMux(), &fakeProjects{current: OrsoIdentity()}}
+	auth.NoteApplied(OrsoIdentity())
+	Register(a.mux, auth, a.projects)
+	return a
+}
+
+func (a app) call(t *testing.T, method, uri string) (int, map[string]any) {
+	t.Helper()
+	w := httptest.NewRecorder()
+	a.mux.ServeHTTP(w, httptest.NewRequest(method, uri, nil))
+	var body map[string]any
+	_ = json.Unmarshal(w.Body.Bytes(), &body)
+	return w.Code, body
+}
+
+// fakeGithub is the device flow, /user and /user/repos (401 when reposUnauthorized).
+func fakeGithub(t *testing.T, reposUnauthorized bool) string {
+	var polls atomic.Int32
+	return mockAPI(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.ParseForm()
+		switch r.URL.Path {
+		case "/login/device/code":
+			if r.PostForm.Get("client_id") != "cid" {
+				t.Errorf("client_id %q", r.PostForm.Get("client_id"))
+			}
+			jsonReply(w, 200, map[string]any{"device_code": "dev123", "user_code": "ABCD-1234", "verification_uri": "https://github.com/login/device", "expires_in": 900, "interval": 5})
+		case "/login/oauth/access_token":
+			if r.PostForm.Get("device_code") != "dev123" {
+				t.Errorf("device_code %q", r.PostForm.Get("device_code"))
+			}
+			if polls.Add(1) == 1 {
+				jsonReply(w, 200, map[string]string{"error": "authorization_pending"})
+			} else {
+				jsonReply(w, 200, map[string]string{"access_token": "tok", "token_type": "bearer"})
+			}
+		case "/user":
+			if r.Header.Get("Authorization") != "Bearer tok" {
+				jsonReply(w, 401, map[string]string{"message": "Bad credentials"})
+				return
+			}
+			jsonReply(w, 200, map[string]any{"login": "ada", "id": 42, "name": "Ada Lovelace", "avatar_url": "https://avatars.example/ada.png"})
+		case "/user/repos":
+			if reposUnauthorized {
+				jsonReply(w, 401, map[string]string{"message": "Bad credentials"})
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			w.Write([]byte(reposJSON))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+}
+
+const adaJSON = `{"login":"ada","id":42,"name":"Ada Lovelace","avatar_url":"https://avatars.example/ada.png"}`
+const reposJSON = `[{"full_name":"acme/site","private":true,"default_branch":"main","permissions":{"push":true},"pushed_at":"2026-10-20T12:00:00Z"}]`
+const wantRepos = `[{"canPush":true,"defaultBranch":"main","fullName":"acme/site","private":true,"pushedAt":"2026-10-20T12:00:00Z"}]`
+
+// fakeGh is a gh in dir; loggedIn == false behaves like a logged-out gh (exit 4).
+func fakeGh(t *testing.T, dir string, loggedIn bool) string {
+	os.MkdirAll(dir, 0o755)
+	if !loggedIn {
+		return writeGh(t, dir, "echo 'To get started with GitHub CLI, please run:  gh auth login' >&2\nexit 4")
+	}
+	return writeGh(t, dir, `echo "$@" >> "$0.calls"
+case "$1 $2" in
+  "api user") printf '%s' '`+adaJSON+`' ;;
+  "api /user/repos?per_page=100&sort=pushed") printf '%s' '`+reposJSON+`' ;;
+  "auth git-credential") cat >/dev/null; printf 'username=x-access-token\npassword=tok\n' ;;
+  *) echo "unexpected: $*" >&2; exit 2 ;;
+esac`)
+}
+
+func oauthCfg(base string) Config {
+	c := testCfg()
+	c.ClientID, c.APIURL, c.WebURL = "cid", base, base
+	c.GhPath = "/nonexistent/orso-test/gh"
+	c.GetCacheTTL = 0
+	return c
+}
+
+func cliCfg(t *testing.T, gh string) Config {
+	c := testCfg()
+	c.GhPath = gh
+	c.GitGlobalConfig = filepath.Join(t.TempDir(), "no-such-gitconfig")
+	return c
+}
+
+func jsonOf(v any) string { b, _ := json.Marshal(v); return string(b) }
+
+func signIn(t *testing.T, a app) {
+	a.call(t, "POST", "/api/github/device")
+	a.call(t, "POST", "/api/github/device/poll")
+	if _, body := a.call(t, "POST", "/api/github/device/poll"); body["status"] != "signedIn" {
+		t.Fatal(body)
+	}
+}
+
+// sign_in_open_repo_and_author_commits, without the clone and project steps (projects port).
+func TestSignInListReposAndAuthorCommits(t *testing.T) {
+	state := t.TempDir()
+	base := fakeGithub(t, false)
+	a := newApp(Open(oauthCfg(base), state))
+
+	_, body := a.call(t, "GET", "/api/github/status")
+	if jsonOf(body) != `{"configured":true,"deviceFlow":true,"source":null,"user":null}` {
+		t.Fatal(body)
+	}
+	s, body := a.call(t, "POST", "/api/github/device")
+	if s != 200 || body["userCode"] != "ABCD-1234" || body["interval"] != 5.0 {
+		t.Fatal(s, body)
+	}
+	if _, body = a.call(t, "POST", "/api/github/device/poll"); jsonOf(body) != `{"status":"pending"}` {
+		t.Fatal(body)
+	}
+	_, body = a.call(t, "POST", "/api/github/device/poll")
+	user, _ := body["user"].(map[string]any)
+	if body["status"] != "signedIn" || user["login"] != "ada" || user["avatarUrl"] != "https://avatars.example/ada.png" {
+		t.Fatal(body)
+	}
+	if a.projects.name() != "Ada Lovelace" {
+		t.Fatal("projects not authored as the user:", a.projects.name())
+	}
+	file := filepath.Join(state, sessionFile)
+	if fi, err := os.Stat(file); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatal(fi, err)
+	}
+	if _, body = a.call(t, "GET", "/api/github/repos"); jsonOf(body["repos"]) != wantRepos {
+		t.Fatal(body)
+	}
+	if b, _ := os.ReadFile(file); bytes.Contains(b, []byte("x-access-token")) {
+		t.Fatal("unexpected session content")
+	}
+
+	// The session survives a daemon restart.
+	again := newApp(Open(oauthCfg(base), state))
+	if _, body = again.call(t, "GET", "/api/github/status"); body["source"] != "oauth" || body["user"].(map[string]any)["login"] != "ada" {
+		t.Fatal(body)
+	}
+	if s, _ := again.call(t, "POST", "/api/github/signout"); s != 200 {
+		t.Fatal(s)
+	}
+	if _, body = again.call(t, "GET", "/api/github/status"); body["user"] != nil || exists(file) || again.projects.name() != "orso" {
+		t.Fatal(body, again.projects.name())
+	}
+}
+
+func TestSignInIsUnavailableWithoutAClientID(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.GhPath = "" // the Rust test assumes no gh on the machine; never run the real one
+	a := newApp(Open(cfg, t.TempDir()))
+	if _, body := a.call(t, "GET", "/api/github/status"); jsonOf(body) != `{"configured":false,"deviceFlow":false,"source":null,"user":null}` {
+		t.Fatal(body)
+	}
+	s, body := a.call(t, "POST", "/api/github/device")
+	if s != 400 || body["error"].(map[string]any)["code"] != "GITHUB_ERR" {
+		t.Fatal(s, body)
+	}
+}
+
+func TestExpiredTokenSignsOutOnRepos(t *testing.T) {
+	state := t.TempDir()
+	a := newApp(Open(oauthCfg(fakeGithub(t, true)), state))
+	signIn(t, a)
+	if a.projects.name() != "Ada Lovelace" {
+		t.Fatal(a.projects.name())
+	}
+	s, body := a.call(t, "GET", "/api/github/repos")
+	if s != 400 || body["error"].(map[string]any)["code"] != "GITHUB_ERR" {
+		t.Fatal(s, body)
+	}
+	if _, body = a.call(t, "GET", "/api/github/status"); body["user"] != nil || exists(filepath.Join(state, sessionFile)) || a.projects.name() != "orso" {
+		t.Fatal(body, a.projects.name())
+	}
+}
+
+// cli_login_signs_in_lists_repos_and_clones_without_storing_a_token, without the clone.
+func TestCLILoginSignsInAndListsReposWithoutStoringAToken(t *testing.T) {
+	tmp, state := t.TempDir(), t.TempDir()
+	cfg := cliCfg(t, fakeGh(t, filepath.Join(tmp, "bin"), true))
+	cfg.GitGlobalConfig = filepath.Join(tmp, "gitconfig")
+	os.WriteFile(cfg.GitGlobalConfig, []byte("[user]\n\tname = Ada Global\n\temail = ada@example.com\n"), 0o644)
+	a := newApp(Open(cfg, state))
+
+	_, body := a.call(t, "GET", "/api/github/status")
+	if jsonOf(body) != `{"configured":true,"deviceFlow":false,"source":"cli","user":{"avatarUrl":"https://avatars.example/ada.png","id":42,"login":"ada","name":"Ada Lovelace"}}` {
+		t.Fatal(jsonOf(body))
+	}
+	if _, body = a.call(t, "GET", "/api/github/repos"); jsonOf(body["repos"]) != wantRepos {
+		t.Fatal(body)
+	}
+	// Authored as the machine's own git identity.
+	if a.projects.current != (Identity{"Ada Global", "ada@example.com"}) {
+		t.Fatal(a.projects.current)
+	}
+	if exists(filepath.Join(state, sessionFile)) {
+		t.Fatal("a session was stored")
+	}
+}
+
+func TestCLIIdentityFallsBackToTheNoreplyAddressWithoutAGlobalGitIdentity(t *testing.T) {
+	tmp := t.TempDir()
+	cfg := cliCfg(t, fakeGh(t, filepath.Join(tmp, "bin"), true))
+	cfg.GitGlobalConfig = filepath.Join(tmp, "gitconfig")
+	os.WriteFile(cfg.GitGlobalConfig, nil, 0o644)
+	if id := Open(cfg, t.TempDir()).Identity(); id != (Identity{"Ada Lovelace", "42+ada@users.noreply.github.com"}) {
+		t.Fatal(id)
+	}
+}
+
+func TestLoggedOutCLIIsNotSignedIn(t *testing.T) {
+	a := newApp(Open(cliCfg(t, fakeGh(t, filepath.Join(t.TempDir(), "bin"), false)), t.TempDir()))
+	if _, body := a.call(t, "GET", "/api/github/status"); jsonOf(body) != `{"configured":false,"deviceFlow":false,"source":null,"user":null}` {
+		t.Fatal(body)
+	}
+	s, body := a.call(t, "GET", "/api/github/repos")
+	if s != 400 || body["error"].(map[string]any)["code"] != "GITHUB_ERR" {
+		t.Fatal(s, body)
+	}
+}
+
+func TestCLIStatusIsCachedBetweenCalls(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "bin")
+	a := newApp(Open(cliCfg(t, fakeGh(t, bin, true)), t.TempDir()))
+	for range 3 {
+		a.call(t, "GET", "/api/github/status")
+	}
+	calls, _ := os.ReadFile(filepath.Join(bin, "gh.calls"))
+	if n := strings.Count(string(calls), "api user\n"); n != 1 {
+		t.Fatalf("%d calls:\n%s", n, calls)
+	}
+}
+
+func TestGhNotLoggedInErrorOnReposIsA400AndDropsTheCache(t *testing.T) {
+	tmp := t.TempDir()
+	bin := filepath.Join(tmp, "bin")
+	a := newApp(Open(cliCfg(t, fakeGh(t, bin, true)), t.TempDir()))
+	if _, body := a.call(t, "GET", "/api/github/status"); body["source"] != "cli" {
+		t.Fatal(body)
+	}
+	fakeGh(t, bin, false) // gh gets logged out behind our back
+	s, body := a.call(t, "GET", "/api/github/repos")
+	if s != 400 || !strings.Contains(body["error"].(map[string]any)["message"].(string), "gh auth login") {
+		t.Fatal(s, body)
+	}
+	if _, body = a.call(t, "GET", "/api/github/status"); body["user"] != nil {
+		t.Fatal(body)
+	}
+}
+
+func TestOAuthSessionTakesPriorityOverTheCLI(t *testing.T) {
+	cfg := oauthCfg(fakeGithub(t, false))
+	cfg.GhPath = fakeGh(t, filepath.Join(t.TempDir(), "bin"), true)
+	cfg.GitGlobalConfig = filepath.Join(t.TempDir(), "none")
+	a := newApp(Open(cfg, t.TempDir()))
+	if _, body := a.call(t, "GET", "/api/github/status"); body["source"] != "cli" {
+		t.Fatal(body)
+	}
+	signIn(t, a)
+	if _, body := a.call(t, "GET", "/api/github/status"); body["source"] != "oauth" || body["deviceFlow"] != true {
+		t.Fatal(body)
+	}
+	// Signing out drops the oauth session; the CLI login is still there.
+	a.call(t, "POST", "/api/github/signout")
+	if _, body := a.call(t, "GET", "/api/github/status"); body["source"] != "cli" || body["user"].(map[string]any)["login"] != "ada" {
+		t.Fatal(body)
+	}
+}
+
+func TestStatusAppliesTheCLIIdentityToExistingProjects(t *testing.T) {
+	tmp := t.TempDir()
+	cfg := cliCfg(t, fakeGh(t, filepath.Join(tmp, "bin"), true))
+	cfg.GitGlobalConfig = filepath.Join(tmp, "gitconfig")
+	os.WriteFile(cfg.GitGlobalConfig, nil, 0o644)
+	// The projects carry the orso identity (made while gh was missing), then gh appears.
+	a := newApp(Open(cfg, t.TempDir()))
+	if a.projects.name() != "orso" {
+		t.Fatal(a.projects.name())
+	}
+	a.call(t, "GET", "/api/github/status")
+	if a.projects.name() != "Ada Lovelace" {
+		t.Fatal(a.projects.name())
+	}
+}

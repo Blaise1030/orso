@@ -441,6 +441,10 @@ function open(id: string): Promise<ChatHistoryData | null> {
 function startNew() {
   historyOpen.value = false;
   chosen.value = null;
+  // A draft has no agent yet: a send right after this (the preview's New page) must create
+  // the chat, not post to the draft id as if the previous chat's provider were its own.
+  chatProvider.value = null;
+  chatModel.value = null;
   store.newChat(props.projectId);
 }
 

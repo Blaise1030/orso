@@ -1,0 +1,133 @@
+package changes
+
+// src/changes/conflict_preview.rs, conflicts.rs and mod.rs managed-git tests.
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Blaise1030/orso/wails/platform"
+	"github.com/Blaise1030/orso/wails/platform/gittest"
+)
+
+// gitAwareBuilder is shBuilder turned away while git downloads, as preview.Build is.
+func gitAwareBuilder(repo, revision, out string, timeout time.Duration) error {
+	if err := platform.GitIsReady(); err != nil {
+		return err
+	}
+	return shBuilder(repo, revision, out, timeout)
+}
+
+func eventually(t *testing.T, what string, done func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(time.Minute)
+	for !done() {
+		if time.Now().After(deadline) {
+			t.Fatal("timed out:", what)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+func TestWhileGitDownloadsAPreviewCachesNothingAndBuildsOnceGitIsReady(t *testing.T) {
+	repo := previewRepo(t, "mkdir -p dist && cp index.html dist/index.html")
+	rev := previewCommit(t, repo, "<h1>Yours</h1>\n")
+	m := NewConflictPreviews(filepath.Join(t.TempDir(), "previews"), gitAwareBuilder, httptestOpener)
+	defer m.Shutdown()
+	events := &platform.EventBus{}
+	gittest.Use(t, platform.NotReadyGit())
+	task := m.RerunWhenGitReady(events)
+	defer task.Stop()
+
+	first := m.Prepare(repo, "s", SourceYours, rev)
+	again := m.Prepare(repo, "s", SourceYours, rev)
+
+	for _, st := range []PreviewState{first, again} {
+		if st.Status != "unavailable" || !strings.Contains(st.Reason, "Git") {
+			t.Fatal(st)
+		}
+	}
+	// Not cached as a failed side: asking again tried again.
+	m.mu.Lock()
+	cached := len(m.entries)
+	m.mu.Unlock()
+	if cached != 0 {
+		t.Fatal("cached", cached)
+	}
+	if m.gitWait.Lines() != 1 {
+		t.Fatal("logged", m.gitWait.Lines())
+	}
+
+	platform.SetGitBin(platform.SystemGit())
+	events.Emit(platform.GitReady, nil)
+
+	eventually(t, "the side builds once git is ready", func() bool { return m.HasPage("s", SourceYours, "/") })
+}
+
+func TestWhileGitDownloadsTheStartupPruneWaitsForGit(t *testing.T) {
+	repo := previewRepo(t, "true")
+	previewCommit(t, repo, "<h1>Yours</h1>\n")
+	stale := filepath.Join(t.TempDir(), "stale")
+	gitq(t, repo, "worktree", "add", "--detach", "-q", stale, "HEAD")
+	os.RemoveAll(stale)
+	listed := func() int { return strings.Count(gitq(t, repo, "worktree", "list", "--porcelain"), "worktree ") }
+	m := NewConflictPreviews(filepath.Join(t.TempDir(), "previews"), gitAwareBuilder, httptestOpener)
+	events := &platform.EventBus{}
+	gittest.Use(t, platform.NotReadyGit())
+	task := m.RerunWhenGitReady(events)
+	defer task.Stop()
+
+	m.Startup([]string{repo})
+
+	if listed() != 2 {
+		t.Fatal("pruned without git")
+	}
+	if m.gitWait.Lines() != 1 {
+		t.Fatal(m.gitWait.Lines())
+	}
+	fake := gittest.New(t)
+	platform.SetGitBin(platform.ManagedGit(fake.Launcher))
+	events.Emit(platform.GitReady, nil)
+	eventually(t, "the prune runs once git is ready", func() bool { return listed() == 1 })
+	if !fake.Ran(repo, "worktree prune") {
+		t.Fatal(fake.CallsIn(repo))
+	}
+}
+
+func TestStartupSweepPrunesWithTheProcessWideGit(t *testing.T) {
+	repo := previewRepo(t, "true")
+	previewCommit(t, repo, "<h1>Yours</h1>\n")
+	fake := gittest.UseFake(t)
+
+	StartupSweep(filepath.Join(t.TempDir(), "base"), t.TempDir(), []string{repo})
+
+	if !fake.Ran(repo, "worktree prune") {
+		t.Fatal(fake.CallsIn(repo))
+	}
+}
+
+func TestConflictGitRunsTheProcessWideGit(t *testing.T) {
+	dir := t.TempDir()
+	gitq(t, dir, "init", "-q", "-b", "main")
+	fake := gittest.UseFake(t)
+
+	head, err := checked(dir, nil, nil, "symbolic-ref", "HEAD")
+
+	if err != nil || strings.TrimSpace(string(head)) != "refs/heads/main" {
+		t.Fatal(string(head), err)
+	}
+	if !fake.Ran(dir, "symbolic-ref HEAD") {
+		t.Fatal(fake.CallsIn(dir))
+	}
+}
+
+func TestWhileGitDownloadsConflictGitAnswersGitNotReady(t *testing.T) {
+	gittest.Use(t, platform.NotReadyGit())
+
+	if _, err := checked(t.TempDir(), nil, nil, "status"); !platform.IsGitNotReady(err) {
+		t.Fatal(err)
+	}
+}

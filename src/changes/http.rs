@@ -46,12 +46,13 @@ struct SwitchRequest {
     remote: bool,
 }
 
-/// The task PRs the Tasks list offers as remote rows: any head branch but `main`, once each.
-fn pickable(pulls: Vec<github::TaskPull>) -> Vec<github::TaskPull> {
+/// The task PRs the Tasks list offers as remote rows: any head branch but the project's default
+/// branch `live`, once each.
+fn pickable(pulls: Vec<github::TaskPull>, live: &str) -> Vec<github::TaskPull> {
     let mut seen = std::collections::HashSet::new();
     pulls
         .into_iter()
-        .filter(|p| !changes::is_main(&p.branch))
+        .filter(|p| !changes::is_default_branch(&p.branch, live))
         .filter(|p| seen.insert(p.branch.clone()))
         .collect()
 }
@@ -69,13 +70,14 @@ async fn task_pulls(
         return Err(ApiError::badreq("sign in to GitHub to pick up a task"));
     }
     let labels = crate::settings::pr_labels(&project.dir);
+    let live = changes::default_branch(&project.dir).await;
     match tokio::time::timeout(
         PR_STATE_TIMEOUT,
-        state.github.open_task_pulls(repo, &labels),
+        state.github.open_task_pulls(repo, &labels, &live),
     )
     .await
     {
-        Ok(pulls) => pulls.map(pickable),
+        Ok(pulls) => pulls.map(|pulls| pickable(pulls, &live)),
         Err(_) => Err(ApiError::github("GitHub didn't answer in time")),
     }
 }
@@ -152,10 +154,12 @@ pub struct ProjectQuery {
     project: String,
 }
 
-/// `GET /api/changes?project=` → `{ changes: [{ branch, title, lastEdited, prState?, remote? }, ...] }`.
+/// `GET /api/changes?project=` →
+/// `{ changes: [{ branch, title, lastEdited, prState?, remote? }, ...], defaultBranch }`. `defaultBranch` is the project's live branch ([`changes::default_branch`]:
+/// what the clone's `origin/HEAD` names, else `main`).
 /// `prState` (draft/open/approved/merged/closed) is best effort: only for a GitHub project
 /// while signed in, and left out when GitHub can't be reached. After the local tasks, a
-/// `remote: true` row (draft or open) for each open task PR whose head branch (never `main`)
+/// `remote: true` row (draft or open) for each open task PR whose head branch (never the default)
 /// isn't one of the local tasks; also best effort, within [`PR_STATE_TIMEOUT`]. When GitHub answers, a
 /// picked-up non-`content/*` branch with no open task PR is unmarked and left out.
 pub async fn list(
@@ -222,7 +226,10 @@ pub async fn list(
             }
         }
     }
-    Ok(Json(json!({ "changes": items })))
+    let default_branch = changes::default_branch(&project.dir).await;
+    Ok(Json(
+        json!({ "changes": items, "defaultBranch": default_branch }),
+    ))
 }
 
 /// `GET /api/changes/active?project=` → `{ branch, title }` or 404 when on `main`.
@@ -279,7 +286,9 @@ async fn pick_up(
         .get(&project_id)
         .await
         .ok_or_else(|| ApiError::enoent(format!("no such project: {project_id}")))?;
-    if crate::domain::ChangeBranch::parse(branch.as_str()).is_err() || changes::is_main(&branch) {
+    let live = changes::default_branch(&project.dir).await;
+    let parsed = crate::domain::ChangeBranch::parse(branch.as_str());
+    if parsed.is_err() || parsed.is_ok_and(|b| b.is_default(&live)) {
         return Err(ApiError::badreq(format!("not a task branch: {branch}")));
     }
     let pulls = task_pulls(&state, &project).await.map_err(|e| {
@@ -308,8 +317,8 @@ async fn pick_up(
     Ok(Json(change_json(&change)))
 }
 
-/// `POST /api/changes/leave` `{ project }` → `{ branch: "main" }`.
-/// Checks out `main` and keeps every local change branch.
+/// `POST /api/changes/leave` `{ project }` → `{ branch }`: the default branch (`main` unless the
+/// clone's `origin/HEAD` names another). Checks it out and keeps every local change branch.
 pub async fn leave(State(state): State<AppState>, body: Bytes) -> Result<Json<Value>, ApiError> {
     let req: SwitchRequest = serde_json::from_slice(&body).map_err(|e| {
         ApiError::badreq(format!("expected JSON body {{\"project\": string}}: {e}"))
@@ -318,7 +327,9 @@ pub async fn leave(State(state): State<AppState>, body: Bytes) -> Result<Json<Va
     save_edits(&state, &req.project, &dir, false).await?;
     changes::leave_to_main(&dir).await?;
     let _ = state.devservers.start(&req.project).await;
-    Ok(Json(json!({ "branch": "main" })))
+    Ok(Json(
+        json!({ "branch": changes::default_branch(&dir).await }),
+    ))
 }
 
 #[derive(Deserialize)]
@@ -341,11 +352,11 @@ pub async fn branch_protection_doc() -> impl IntoResponse {
 /// `main` is known to be unprotected and the hint is not dismissed for `project`, else null.
 /// The dismissal is read now (not from a snapshot taken before the push); once dismissed,
 /// GitHub is not asked at all.
-async fn protection_hint_for(state: &AppState, project: &str, repo: &str) -> Value {
+async fn protection_hint_for(state: &AppState, project: &str, repo: &str, live: &str) -> Value {
     if state.projects.protection_hint_dismissed(project).await {
         return Value::Null;
     }
-    match state.github.main_protection(repo).await {
+    match state.github.main_protection(repo, live).await {
         BranchProtection::Unprotected => json!({
             "settingsUrl": state.github.branch_settings_url(repo),
             "docsUrl": PROTECTION_DOCS_PATH,
@@ -383,6 +394,7 @@ pub async fn share(
             "conflict": { "branch": branch, "sessionId": conflict.id },
         })));
     }
+    let live = changes::default_branch(&project.dir).await;
     let pr = match state.github.find_pr(&repo, &branch).await? {
         Some(existing) => existing,
         None => {
@@ -392,12 +404,12 @@ pub async fn share(
             let labels = crate::settings::pr_labels(&project.dir);
             state
                 .github
-                .create_draft_pr(&repo, &branch, &title, &body, &labels)
+                .create_draft_pr(&repo, &branch, &live, &title, &body, &labels)
                 .await?
         }
     };
 
-    let hint = protection_hint_for(&state, &req.project, &repo).await;
+    let hint = protection_hint_for(&state, &req.project, &repo, &live).await;
 
     Ok(Json(json!({
         "branch": change.branch,
@@ -480,12 +492,13 @@ async fn run_update(
         }
     }
     let mut value = serde_json::to_value(&result).map_err(|e| ApiError::io(e.to_string()))?;
+    let live = changes::default_branch(&project.dir).await;
     let incoming_ref = if result.main_diverged {
-        "refs/remotes/origin/main"
+        format!("refs/remotes/origin/{live}")
     } else {
-        "refs/heads/main"
+        format!("refs/heads/{live}")
     };
-    let incoming = conflicts::text(&project.dir, &["rev-parse", "--verify", incoming_ref]).await?;
+    let incoming = conflicts::text(&project.dir, &["rev-parse", "--verify", &incoming_ref]).await?;
     let mut sessions = serde_json::Map::new();
     let mut errors = serde_json::Map::new();
     for change in &result.conflicts {
@@ -782,7 +795,8 @@ pub async fn abandon_conflict(
     Ok(Json(json!({ "abandoned": true })))
 }
 
-/// `POST /api/changes/{branch}/cleanup` `{ project }` → `{ branch: "main", mainUpdated }`.
+/// `POST /api/changes/{branch}/cleanup` `{ project }` → `{ branch, mainUpdated }`, `branch`
+/// being the default branch (`main` unless the clone's `origin/HEAD` names another).
 /// Deletes a merged change's local branch and returns to an up-to-date `main`. Merged means
 /// its merged PR's head is the branch tip, or `main` already contains the branch's commits.
 /// `mainUpdated` is false when GitHub couldn't be reached to update `main`.
@@ -831,9 +845,10 @@ pub async fn cleanup(
     let done = changes::cleanup(&project.dir, &branch, pr, &env).await?;
     // Cleanup checks out main; same Vite-stale problem as switch.
     let _ = state.devservers.start(&req.project).await;
-    Ok(Json(
-        json!({ "branch": "main", "mainUpdated": done.main_updated }),
-    ))
+    Ok(Json(json!({
+        "branch": changes::default_branch(&project.dir).await,
+        "mainUpdated": done.main_updated,
+    })))
 }
 
 /// `DELETE /api/changes/{branch}?project=` → `{ branch, closedPr }`: give up on a change.
@@ -882,12 +897,14 @@ pub async fn discard(
     if left {
         let _ = state.devservers.start(&q.project).await;
     }
-    let now = if left {
-        "main".to_string()
+    let active = if left {
+        None
     } else {
-        changes::active(&project.dir)
-            .await?
-            .map_or_else(|| "main".to_string(), |c| c.branch)
+        changes::active(&project.dir).await?
+    };
+    let now = match active {
+        Some(c) => c.branch,
+        None => changes::default_branch(&project.dir).await,
     };
     Ok(Json(json!({ "branch": now, "closedPr": closed_pr })))
 }
@@ -913,7 +930,8 @@ pub async fn edits(
 }
 
 /// `GET /api/branch-diff?project=` → `{ base, branch, diff }`: what the checked-out branch
-/// changes against `origin/main` (or `main`), including uncommitted and new files.
+/// changes against `origin/<default>` (or `<default>`; `main` unless the clone's `origin/HEAD`
+/// names another), including uncommitted and new files.
 pub async fn branch_diff(
     State(state): State<AppState>,
     q: Result<Query<ProjectQuery>, QueryRejection>,
@@ -1039,7 +1057,11 @@ pub async fn live(
     let worker = github::project_worker_name(&project.dir);
     let url = state
         .github
-        .live_url(repo, worker.as_deref())
+        .live_url(
+            repo,
+            &changes::default_branch(&project.dir).await,
+            worker.as_deref(),
+        )
         .await
         .unwrap_or_default();
     Ok(Json(json!({ "url": url })))
@@ -1059,7 +1081,11 @@ pub async fn sync(
         .await
         .ok_or_else(|| ApiError::enoent(format!("no such project: {}", q.project)))?;
     let remote_main = match project.repo.as_deref() {
-        Some(repo) => match state.github.main_head(repo).await {
+        Some(repo) => match state
+            .github
+            .main_head(repo, &changes::default_branch(&project.dir).await)
+            .await
+        {
             Ok(sha) => Some(sha),
             Err(_) => return Ok(Json(json!({ "needed": true }))),
         },
@@ -1165,9 +1191,10 @@ pub async fn publish(
             let description = changes::description(&project.dir, &branch).await;
             let body = pr_body(&change.title, description.as_deref());
             let labels = crate::settings::pr_labels(&project.dir);
+            let live = changes::default_branch(&project.dir).await;
             state
                 .github
-                .create_draft_pr(&repo, &branch, &title, &body, &labels)
+                .create_draft_pr(&repo, &branch, &live, &title, &body, &labels)
                 .await
                 .map_err(|e| publish_step_error(e, false))?
         }
@@ -1361,7 +1388,7 @@ mod tests {
         let (state, hits) = state_with_unprotected_main(tmp.path()).await;
         let p = state.projects.create("Site").await.unwrap();
 
-        let hint = protection_hint_for(&state, &p.id, "acme/site").await;
+        let hint = protection_hint_for(&state, &p.id, "acme/site", "main").await;
         let base = state.config.github.web_url.clone();
         assert_eq!(
             hint,
@@ -1384,7 +1411,7 @@ mod tests {
         state.projects.dismiss_protection_hint(&p.id).await.unwrap();
 
         assert_eq!(
-            protection_hint_for(&state, &p.id, "acme/site").await,
+            protection_hint_for(&state, &p.id, "acme/site", "main").await,
             Value::Null
         );
         assert_eq!(hits.load(Ordering::SeqCst), 0);

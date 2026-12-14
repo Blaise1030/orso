@@ -29,7 +29,7 @@ function mountPicker(
   } = {},
 ) {
   h.daemon = createFakeDaemon({
-    listChanges: vi.fn(async () => []),
+    listChanges: vi.fn(async () => ({ changes: [], defaultBranch: "main" })),
     ...opts.api,
   });
   setActivePinia(createPinia());
@@ -71,7 +71,7 @@ describe("ChangesBranchPicker", () => {
 
   it("lists tasks under a Tasks heading, after the live site", async () => {
     const { wrapper } = mountPicker({
-      api: { listChanges: vi.fn(async () => [{ branch: "content/a", title: "A task" }]) },
+      api: { listChanges: vi.fn(async () => ({ changes: [{ branch: "content/a", title: "A task" }], defaultBranch: "main" })) },
     });
     await openMenu(wrapper);
     const content = document.body.querySelector('[data-testid="changes-menu-content"]')!;
@@ -80,9 +80,22 @@ describe("ChangesBranchPicker", () => {
     expect(text.indexOf("Tasks")).toBeLessThan(text.indexOf("A task"));
   });
 
+  it("names the repo's default branch under Live site and on the button (e.g. master)", async () => {
+    const { wrapper } = mountPicker({
+      active: null,
+      api: { listChanges: vi.fn(async () => ({ changes: [], defaultBranch: "master" })) },
+    });
+    await openMenu(wrapper);
+    const live = document.body.querySelector('[data-testid="live-site"]');
+    expect(live?.textContent).toContain("master");
+    expect(live?.textContent).not.toContain("main");
+    expect(wrapper.get('[data-testid="changes-menu"]').text()).toContain("master");
+    wrapper.unmount();
+  });
+
   it("keeps listed tasks on screen while the list refreshes, without a Loading row", async () => {
     const { store, wrapper } = mountPicker({
-      api: { listChanges: vi.fn(async () => [{ branch: "content/a", title: "A task" }]) },
+      api: { listChanges: vi.fn(async () => ({ changes: [{ branch: "content/a", title: "A task" }], defaultBranch: "main" })) },
     });
     await openMenu(wrapper);
     store.listing = true; // a background refresh
@@ -205,7 +218,7 @@ describe("ChangesBranchPicker", () => {
       lastEdited: null,
     }));
     h.daemon = createFakeDaemon({
-      listChanges: vi.fn(async () => []),
+      listChanges: vi.fn(async () => ({ changes: [], defaultBranch: "main" })),
       createChange,
       tree: vi.fn(async () => ({ entries: [] })),
       getActiveChange: vi.fn(async () => ({
@@ -245,7 +258,7 @@ describe("ChangesBranchPicker", () => {
 
     it("shows a remote row with a Remote badge and its state, and no delete", async () => {
       const { wrapper } = mountPicker({
-        api: { listChanges: vi.fn(async () => [{ branch: "content/lw", title: "LW" }, REMOTE]) },
+        api: { listChanges: vi.fn(async () => ({ changes: [{ branch: "content/lw", title: "LW" }, REMOTE], defaultBranch: "main" })) },
       });
       await openMenu(wrapper);
       expect(row("content/fix-typo")?.textContent).toContain("Fix the typo");
@@ -264,10 +277,10 @@ describe("ChangesBranchPicker", () => {
       const { wrapper } = mountPicker({
         active: { branch: "content/other", title: "Other" },
         api: {
-          listChanges: vi.fn(async () => [
+          listChanges: vi.fn(async () => ({ changes: [
             { branch: "feature/x", title: "Feature X" },
             { branch: "content/lw", title: "LW" },
-          ]),
+          ], defaultBranch: "main" })),
         },
       });
       await openMenu(wrapper);
@@ -280,7 +293,7 @@ describe("ChangesBranchPicker", () => {
     it("selecting a remote row while a chat runs asks first and fetches nothing", async () => {
       const switchChange = vi.fn(async () => REMOTE);
       const { store, wrapper } = mountPicker({
-        api: { listChanges: vi.fn(async () => [REMOTE]), switchChange },
+        api: { listChanges: vi.fn(async () => ({ changes: [REMOTE], defaultBranch: "main" })), switchChange },
       });
       useChatStore().running.site = "c1";
       await openMenu(wrapper);
@@ -297,7 +310,7 @@ describe("ChangesBranchPicker", () => {
         throw new Error("Couldn't fetch content/fix-typo: no such ref");
       });
       const { store, wrapper } = mountPicker({
-        api: { listChanges: vi.fn(async () => [REMOTE]), switchChange },
+        api: { listChanges: vi.fn(async () => ({ changes: [REMOTE], defaultBranch: "main" })), switchChange },
       });
       await openMenu(wrapper);
       row("content/fix-typo")!.click();
@@ -314,7 +327,7 @@ describe("ChangesBranchPicker", () => {
 
     function mountWithChanges(deleteChange = vi.fn(async () => ({ branch: "main", closedPr: 7 }))) {
       const api = {
-        listChanges: vi.fn(async () => [{ branch: "content/lw", title: "LW" }, OPEN]),
+        listChanges: vi.fn(async () => ({ changes: [{ branch: "content/lw", title: "LW" }, OPEN], defaultBranch: "main" })),
         deleteChange,
         changeStatus: vi.fn(async () => null),
         changeHasEdits: vi.fn(async () => true),

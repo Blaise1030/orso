@@ -81,14 +81,57 @@ describe("changes store", () => {
   });
 
   it("list loads open changes", async () => {
-    const listChanges = vi.fn(async () => [
+    const listChanges = vi.fn(async () => ({ changes: [
       { branch: "content/newer", title: "Newer", lastEdited: 200 },
       { branch: "content/older", title: "Older", lastEdited: 100 },
-    ]);
+    ], defaultBranch: "main" }));
     const store = setup({ listChanges });
     await store.list("site");
     expect(listChanges).toHaveBeenCalledWith("site");
     expect(store.items.map((c) => c.branch)).toEqual(["content/newer", "content/older"]);
+  });
+
+  it("the live branch is main until the daemon names the repo's default branch", async () => {
+    const store = setup({ listChanges: vi.fn(async () => ({ changes: [], defaultBranch: "master" })) });
+    expect(store.defaultBranch).toBe("main");
+    await store.list("site");
+    expect(store.defaultBranch).toBe("master");
+  });
+
+  it("refreshDefaultBranch reads it quietly and keeps main when the list fails", async () => {
+    const listChanges = vi.fn(async () => ({ changes: [{ branch: "content/a", title: "A" }], defaultBranch: "master" }));
+    const store = setup({ listChanges, activeChange: vi.fn(async () => { throw new Error("nope"); }) });
+    store.projectId = "site";
+    await store.refreshDefaultBranch("site");
+    expect(store.defaultBranch).toBe("master");
+    expect(store.listing).toBe(false);
+
+    const failing = setup({ listChanges: vi.fn(async () => { throw new Error("git not ready"); }) });
+    failing.projectId = "site";
+    await failing.refreshDefaultBranch("site");
+    expect(failing.defaultBranch).toBe("main");
+    expect(failing.error).toBeNull();
+  });
+
+  it("going live on a master repo refreshes every view for master", async () => {
+    const open = [{ branch: "content/lw", title: "LW" }];
+    const store = setup({
+      leaveChange: vi.fn(async () => ({ branch: "master" })),
+      liveSiteUrl: vi.fn(async () => null),
+      listChanges: vi.fn(async () => ({ changes: open, defaultBranch: "master" })),
+      tree: vi.fn(async () => ({ entries: [] })),
+    });
+    vi.spyOn(useFilesStore(), "refresh").mockResolvedValue();
+    const refreshForBranch = vi.spyOn(useContentStore(), "refreshForBranch").mockResolvedValue();
+    vi.spyOn(useDesignStore(), "refreshForBranch").mockResolvedValue();
+    vi.spyOn(useSettingsStore(), "refreshForBranch").mockResolvedValue();
+    store.projectId = "site";
+    store.active = { branch: "content/lw", title: "LW" };
+
+    await store.goLive("site");
+
+    expect(store.defaultBranch).toBe("master");
+    expect(refreshForBranch).toHaveBeenLastCalledWith("master");
   });
 
   it("switchTo a remote task asks the daemon to pick it up", async () => {
@@ -863,7 +906,7 @@ describe("changes store", () => {
       conflicts: [],
     };
     const updateChanges = vi.fn(async () => result);
-    const listChanges = vi.fn(async () => [{ branch: "content/a", title: "A", lastEdited: 300 }]);
+    const listChanges = vi.fn(async () => ({ changes: [{ branch: "content/a", title: "A", lastEdited: 300 }], defaultBranch: "main" }));
     const activeChange = vi.fn(async () => ({ branch: "content/a", title: "A" }));
     const store = setup({
       updateChanges,
@@ -1052,7 +1095,7 @@ describe("changes store goLive", () => {
       leaveChange,
       cleanupChange,
       liveSiteUrl,
-      listChanges: vi.fn(async () => open),
+      listChanges: vi.fn(async () => ({ changes: open, defaultBranch: "main" })),
       tree: vi.fn(async () => ({ entries: [] })),
     });
     vi.spyOn(useFilesStore(), "refresh").mockResolvedValue();
@@ -1078,7 +1121,7 @@ describe("changes store goLive", () => {
     const store = setup({
       leaveChange,
       cleanupChange,
-      listChanges: vi.fn(async () => []),
+      listChanges: vi.fn(async () => ({ changes: [], defaultBranch: "main" })),
       tree: vi.fn(async () => ({ entries: [] })),
     });
     vi.spyOn(useFilesStore(), "refresh").mockResolvedValue();
@@ -1107,7 +1150,7 @@ describe("changes store goLive", () => {
   it("warns when cleanup could not update main", async () => {
     const store = setup({
       cleanupChange: vi.fn(async () => ({ branch: "main", mainUpdated: false })),
-      listChanges: vi.fn(async () => []),
+      listChanges: vi.fn(async () => ({ changes: [], defaultBranch: "main" })),
       tree: vi.fn(async () => ({ entries: [] })),
     });
     vi.spyOn(useFilesStore(), "refresh").mockResolvedValue();
@@ -1138,7 +1181,7 @@ describe("changes store publish", () => {
     const store = setup({
       publishChange: vi.fn(async () => pr),
       cleanupChange: vi.fn(async () => ({ branch: "main", mainUpdated: true })),
-      listChanges: vi.fn(async () => []),
+      listChanges: vi.fn(async () => ({ changes: [], defaultBranch: "main" })),
       tree: vi.fn(async () => ({ entries: [] })),
       ...api,
     });
@@ -1293,7 +1336,7 @@ describe("changes store deploy tracking", () => {
       publishChange: vi.fn(async () => ({ ...pr, mergeSha: SHA })),
       deployStatus: vi.fn(async () => ({ state: "building" })),
       cleanupChange: vi.fn(async () => ({ branch: "main", mainUpdated: true })),
-      listChanges: vi.fn(async () => []),
+      listChanges: vi.fn(async () => ({ changes: [], defaultBranch: "main" })),
       tree: vi.fn(async () => ({ entries: [] })),
       ...api,
     });
@@ -1451,7 +1494,7 @@ describe("changes store sync chats", () => {
   function setupSync(api: Record<string, unknown> = {}) {
     const store = setup({
       activeChange: vi.fn(async () => ({ branch: "content/a", title: "A" })),
-      listChanges: vi.fn(async () => []),
+      listChanges: vi.fn(async () => ({ changes: [], defaultBranch: "main" })),
       listConflicts: vi.fn(async () => []),
       listChats: vi.fn(async () => ({ chats: [], running: null })),
       tree: vi.fn(async () => ({ entries: [] })),
@@ -1555,7 +1598,7 @@ describe("changes store sync chats", () => {
       .mockResolvedValueOnce(merged);
     const cleanupChange = vi.fn(async () => ({ branch: "main", mainUpdated: true }));
     const activeChange = vi.fn(async () => ({ branch: "content/a", title: "A" }));
-    const listChanges = vi.fn(async () => []);
+    const listChanges = vi.fn(async () => ({ changes: [], defaultBranch: "main" }));
     const listConflicts = vi.fn(async () => []);
     const store = setupSync({
       startSyncChat,
@@ -1719,7 +1762,7 @@ describe("conflict actions", () => {
       finishConflict: vi.fn(async () => ({ commit: "m" })),
       abandonConflict: vi.fn(async () => ({ abandoned: true })),
       listConflicts: vi.fn(async () => []),
-      listChanges: vi.fn(async () => []),
+      listChanges: vi.fn(async () => ({ changes: [], defaultBranch: "main" })),
       activeChange: vi.fn(async () => ({ branch: "content/a", title: "A" })),
       tree: vi.fn(async () => ({ entries: [] })),
       ...api,

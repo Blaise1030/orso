@@ -87,7 +87,11 @@ watch(
 );
 
 function loadChanges(id: string) {
-  void changes.load(id).then(() => changes.loadConflicts(id)).catch(() => undefined);
+  void changes.load(id).then(() => {
+    // The live branch (`main`, or e.g. `master` for such a clone) names the live site everywhere.
+    void changes.refreshDefaultBranch(id);
+    return changes.loadConflicts(id);
+  }).catch(() => undefined);
 }
 watch(() => props.id, loadChanges, { immediate: true });
 // Tasks couldn't load while git downloaded; they load as soon as it's ready, with no click.
@@ -167,15 +171,15 @@ const TOUR: CoachStep[] = [
     <template #rail>
       <ProjectRail v-if="project" :project-id="project.id">
         <template #start>
-          <!-- One segmented control inside a task: the task picker, then pull the latest live site in. -->
+          <!-- One segmented control: the task picker, then pull the latest live site in. -->
           <div class="flex min-w-0 items-center" data-testid="task-picker-group">
             <ChangesBranchPicker
               :project-id="project.id"
               badge
-              :button-class="changes.active && changes.syncsWithLive ? 'h-7 min-w-0 max-w-56 rounded-e-none' : 'h-7 min-w-0 max-w-56'"
+              :button-class="changes.syncsWithLive ? 'h-7 min-w-0 max-w-56 rounded-e-none' : 'h-7 min-w-0 max-w-56'"
             />
+            <!-- On the live site too: it pulls GitHub's main into your copy. -->
             <GetLatestButton
-              v-if="changes.active"
               :project-id="project.id"
               button-class="size-7 shrink-0 justify-center rounded-s-none -ms-px"
             />

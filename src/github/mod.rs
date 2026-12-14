@@ -131,7 +131,8 @@ pub struct PullRequest {
 /// How long Share preview waits for the branch protection lookup before giving up.
 const PROTECTION_TIMEOUT: Duration = Duration::from_secs(3);
 
-/// Whether `main` has a branch protection rule, from [`GithubAuth::main_protection`].
+/// Whether the default branch has a branch protection rule, from
+/// [`GithubAuth::main_protection`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BranchProtection {
     Protected,
@@ -1766,11 +1767,13 @@ impl GithubAuth {
         Ok(Some(pull.number))
     }
 
-    /// Create a draft pull request from `head_branch` into `main`, tagged with `labels`.
+    /// Create a draft pull request from `head_branch` into `base` (the project's default branch,
+    /// [`crate::git::default_branch`]), tagged with `labels`.
     pub async fn create_draft_pr(
         &self,
         repo: &str,
         head_branch: &str,
+        base: &str,
         title: &str,
         body: &str,
         labels: &[String],
@@ -1782,7 +1785,7 @@ impl GithubAuth {
                 Some(&serde_json::json!({
                     "title": title,
                     "head": head_branch,
-                    "base": "main",
+                    "base": base,
                     "draft": true,
                     "body": body,
                 })),
@@ -2152,12 +2155,13 @@ impl GithubAuth {
     }
 
     /// Open pull requests in `repo`, drafts included, matching `is_task_pull`. Pull requests
-    /// from a fork (or a deleted one) and any whose head is `main` are left out. Unlike
-    /// [`Self::review_inbox`], one listing and nothing per PR.
+    /// from a fork (or a deleted one) and any whose head is the default branch `live` are left
+    /// out. Unlike [`Self::review_inbox`], one listing and nothing per PR.
     pub async fn open_task_pulls(
         &self,
         repo: &str,
         labels: &[String],
+        live: &str,
     ) -> Result<Vec<TaskPull>, ApiError> {
         let pulls = self
             .get_all_query::<Vec<ApiPull>, ApiPull>(
@@ -2178,7 +2182,7 @@ impl GithubAuth {
                 let own = head
                     .repo
                     .is_some_and(|r| r.full_name.eq_ignore_ascii_case(repo));
-                (own && !head.ref_name.is_empty() && !head.ref_name.eq_ignore_ascii_case("main"))
+                (own && !head.ref_name.is_empty() && !head.ref_name.eq_ignore_ascii_case(live))
                     .then_some(TaskPull {
                         number: p.number,
                         title: p.title,
@@ -2849,15 +2853,16 @@ impl GithubAuth {
         })
     }
 
-    /// The commit GitHub's `main` currently points at.
-    pub async fn main_head(&self, repo: &str) -> Result<String, ApiError> {
+    /// The commit GitHub's `live` branch (the project's default branch) currently points at.
+    pub async fn main_head(&self, repo: &str, live: &str) -> Result<String, ApiError> {
         let branch: ApiBranch = self
-            .get_json(&format!("/repos/{repo}/branches/main"))
+            .get_json(&format!("/repos/{repo}/branches/{live}"))
             .await?;
         Ok(branch.commit.sha)
     }
 
-    /// Production site URL. Prefers a successful deployment of GitHub's `main` tip, then the
+    /// Production site URL. Prefers a successful deployment of the tip of GitHub's `live` branch
+    /// (the project's default branch, `main` usually), then the
     /// newest successful `production` deployment (a deploy that only runs when the site
     /// changes leaves later `main` commits without one); when the template only records PR
     /// previews (Cloudflare Workers), derives production from a recent preview URL and the
@@ -2865,9 +2870,10 @@ impl GithubAuth {
     pub async fn live_url(
         &self,
         repo: &str,
+        live: &str,
         worker_name: Option<&str>,
     ) -> Result<Option<String>, ApiError> {
-        if let Ok(sha) = self.main_head(repo).await {
+        if let Ok(sha) = self.main_head(repo, live).await {
             if let Some(url) = self.preview_url(repo, &sha).await? {
                 return Ok(Some(url));
             }
@@ -3350,25 +3356,26 @@ impl GithubAuth {
         }
     }
 
-    /// Branch protection of `main` on `owner/name`, from the classic protection endpoint
+    /// Branch protection of `live` (the project's default branch) on `owner/name`, from the
+    /// classic protection endpoint
     /// and repository rulesets (both read concurrently):
     /// - protected: classic rule exists (200), or an active ruleset requires a pull request;
     /// - unprotected: classic says 404 "Branch not protected" and no ruleset requires a PR;
     /// - unknown: anything else (403 without admin rights, a 404 "Not Found" for a repo we
     ///   cannot see, errors) or no answer within [`PROTECTION_TIMEOUT`]. Never fails.
-    pub async fn main_protection(&self, repo: &str) -> BranchProtection {
-        tokio::time::timeout(PROTECTION_TIMEOUT, self.lookup_main_protection(repo))
+    pub async fn main_protection(&self, repo: &str, live: &str) -> BranchProtection {
+        tokio::time::timeout(PROTECTION_TIMEOUT, self.lookup_main_protection(repo, live))
             .await
             .unwrap_or(BranchProtection::Unknown)
     }
 
-    async fn lookup_main_protection(&self, repo: &str) -> BranchProtection {
+    async fn lookup_main_protection(&self, repo: &str, live: &str) -> BranchProtection {
         let Some(token) = self.token().await else {
             return BranchProtection::Unknown;
         };
         let (classic, rules_need_pr) = tokio::join!(
-            self.classic_main_protection(repo, &token),
-            self.rulesets_require_pr(repo, &token),
+            self.classic_main_protection(repo, live, &token),
+            self.rulesets_require_pr(repo, live, &token),
         );
         match (classic, rules_need_pr) {
             (BranchProtection::Protected, _) | (_, Some(true)) => BranchProtection::Protected,
@@ -3377,12 +3384,17 @@ impl GithubAuth {
         }
     }
 
-    /// `GET /repos/{repo}/branches/main/protection`.
-    async fn classic_main_protection(&self, repo: &str, token: &str) -> BranchProtection {
+    /// `GET /repos/{repo}/branches/{live}/protection`.
+    async fn classic_main_protection(
+        &self,
+        repo: &str,
+        live: &str,
+        token: &str,
+    ) -> BranchProtection {
         let res = self
             .http
             .get(format!(
-                "{}/repos/{repo}/branches/main/protection",
+                "{}/repos/{repo}/branches/{live}/protection",
                 self.api()
             ))
             .bearer_auth(token)
@@ -3409,9 +3421,9 @@ impl GithubAuth {
         BranchProtection::Unknown
     }
 
-    /// `GET /repos/{repo}/rules/branches/main`: whether an active ruleset requires a pull
+    /// `GET /repos/{repo}/rules/branches/{live}`: whether an active ruleset requires a pull
     /// request. `None` when the rules could not be read.
-    async fn rulesets_require_pr(&self, repo: &str, token: &str) -> Option<bool> {
+    async fn rulesets_require_pr(&self, repo: &str, live: &str, token: &str) -> Option<bool> {
         #[derive(Deserialize)]
         struct Rule {
             #[serde(rename = "type")]
@@ -3419,7 +3431,7 @@ impl GithubAuth {
         }
         let res = self
             .http
-            .get(format!("{}/repos/{repo}/rules/branches/main", self.api()))
+            .get(format!("{}/repos/{repo}/rules/branches/{live}", self.api()))
             .bearer_auth(token)
             .header(ACCEPT, GITHUB_JSON)
             .send()
@@ -4244,6 +4256,7 @@ esac"#,
             .create_draft_pr(
                 "acme/site",
                 "content/launch-week",
+                "main",
                 &title,
                 &body,
                 &["orso".to_string()],
@@ -4259,6 +4272,13 @@ esac"#,
         assert_eq!(sent["base"], "main");
         let labelled = labels.lock().unwrap().clone().expect("PR labelled");
         assert_eq!(labelled["labels"], serde_json::json!(["orso"]));
+
+        // A repo whose default branch is `master` gets its pull requests into `master`.
+        auth.create_draft_pr("acme/site", "content/x", "master", "X", "b", &[])
+            .await
+            .unwrap();
+        let sent = seen.lock().unwrap().clone().unwrap();
+        assert_eq!(sent["base"], "master");
         stop();
     }
 
@@ -4299,7 +4319,14 @@ esac"#,
             &dir,
         );
         let pr = auth
-            .create_draft_pr("acme/site", "content/x", "X", "b", &["orso".to_string()])
+            .create_draft_pr(
+                "acme/site",
+                "content/x",
+                "main",
+                "X",
+                "b",
+                &["orso".to_string()],
+            )
             .await
             .unwrap();
         assert_eq!(pr.number, 2);
@@ -4345,6 +4372,7 @@ esac"#,
             .create_draft_pr(
                 "acme/site",
                 "content/x",
+                "main",
                 "X",
                 "Preview of change: X",
                 &["orso".to_string()],
@@ -4371,7 +4399,7 @@ esac"#,
             &dir,
             r#"printf '%s' '{"number":7,"html_url":"https://github.com/acme/site/pull/7","title":"X","draft":true}'"#,
         );
-        auth.create_draft_pr("acme/site", "content/x", "X", "b", &[])
+        auth.create_draft_pr("acme/site", "content/x", "main", "X", "b", &[])
             .await
             .unwrap();
         let calls = std::fs::read_to_string(dir.join("gh.calls")).unwrap();
@@ -4387,7 +4415,14 @@ esac"#,
             r#"printf '{"message":"Validation Failed"}'; echo 'gh: Validation Failed (HTTP 422)' >&2; exit 1"#,
         );
         let err = auth
-            .create_draft_pr("acme/site", "content/x", "X", "b", &["orso".to_string()])
+            .create_draft_pr(
+                "acme/site",
+                "content/x",
+                "main",
+                "X",
+                "b",
+                &["orso".to_string()],
+            )
             .await
             .unwrap_err();
         assert_eq!(err.code, crate::error::ErrorCode::Conflict);
@@ -5878,7 +5913,7 @@ esac"#,
         let (base, stop) = mock_api(routes).await;
         let auth = status_auth(base, "opentaskpulls");
         let pulls = auth
-            .open_task_pulls("acme/site", &["orso".to_string()])
+            .open_task_pulls("acme/site", &["orso".to_string()], "main")
             .await
             .unwrap();
         let numbers: Vec<u64> = pulls.iter().map(|p| p.number).collect();
@@ -6077,7 +6112,10 @@ esac"#,
         let (base, stop) = mock_api(routes).await;
         let auth = status_auth(base, "liveurl");
         assert_eq!(
-            auth.live_url("acme/site", None).await.unwrap().as_deref(),
+            auth.live_url("acme/site", "main", None)
+                .await
+                .unwrap()
+                .as_deref(),
             Some("https://acme.pages.dev")
         );
         stop();
@@ -6120,7 +6158,10 @@ esac"#,
         let (base, stop) = mock_api(routes).await;
         let auth = status_auth(base, "liveprod");
         assert_eq!(
-            auth.live_url("acme/site", None).await.unwrap().as_deref(),
+            auth.live_url("acme/site", "main", None)
+                .await
+                .unwrap()
+                .as_deref(),
             Some("https://site-7.acct.workers.dev")
         );
         stop();
@@ -6163,7 +6204,7 @@ esac"#,
         let (base, stop) = mock_api(routes).await;
         let auth = status_auth(base, "livefrompreview");
         assert_eq!(
-            auth.live_url("acme/site", Some("astro-marketing"))
+            auth.live_url("acme/site", "main", Some("astro-marketing"))
                 .await
                 .unwrap()
                 .as_deref(),
@@ -6399,7 +6440,7 @@ esac"#,
         );
         let (base, stop) = mock_api(routes).await;
         let auth = status_auth(base, "mainhead");
-        assert_eq!(auth.main_head("acme/site").await.unwrap(), "abc");
+        assert_eq!(auth.main_head("acme/site", "main").await.unwrap(), "abc");
         stop();
     }
 
@@ -6711,7 +6752,7 @@ esac"#,
             },
             &dir,
         );
-        let got = auth.main_protection("acme/site").await;
+        let got = auth.main_protection("acme/site", "main").await;
         stop();
         got
     }

@@ -49,7 +49,7 @@ watch(open, async (isOpen) => {
   }
 });
 
-const triggerLabel = computed(() => store.active?.title ?? "main");
+const triggerLabel = computed(() => store.active?.title ?? store.defaultBranch);
 
 function formatEdited(ts?: number): string {
   if (ts == null) return "";
@@ -119,7 +119,7 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
   const rows: ChangeRow[] = [
     {
       label: "Live site",
-      description: "main",
+      description: store.defaultBranch,
       slot: "change",
       checked: !store.active,
       disabled: busy,

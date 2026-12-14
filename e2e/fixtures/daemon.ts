@@ -347,10 +347,11 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
           ORSO_RUNTIME_DIR: runtimeDir,
           // Managed git comes from the local fake archive, never GitHub.
           ORSO_RUNTIME_LOCK: fakeGit.lock,
+          // Signed out of the GitHub CLI, whatever this machine's account is: a spec signs in
+          // through the stub's device flow, and a lost session must not fall back to real GitHub.
+          GH_CONFIG_DIR: path.join(tmp, "gh"),
           ...(opts.setup && {
             ORSO_RUNTIME_TARGET: SETUP_TARGET,
-            // A new user: signed out of the GitHub CLI, whatever this machine's account is.
-            GH_CONFIG_DIR: path.join(tmp, "gh"),
           }),
           ...opts.env,
         },

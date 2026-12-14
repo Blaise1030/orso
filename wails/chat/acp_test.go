@@ -1,0 +1,203 @@
+package chat
+
+import (
+	"context"
+	"os"
+	"strings"
+	"testing"
+	"time"
+)
+
+func spawnFake(t *testing.T, extra ...string) (*acpClient, string) {
+	t.Helper()
+	argv := fakeArgv(extra...)
+	c := must(spawnACP(argv[0], argv[1:], os.TempDir(), nil))
+	t.Cleanup(c.shutdown)
+	ctx := context.Background()
+	must(0, c.initialize(ctx))
+	sid, _, err := c.sessionNew(ctx, os.TempDir())
+	must(0, err)
+	return c, sid
+}
+
+// next waits up to 15 s for an event.
+func next(t *testing.T, c *acpClient) acpEvent {
+	t.Helper()
+	ev, ok := c.events.recv(15 * time.Second)
+	if !ok {
+		t.Fatal("timed out waiting for an ACP event")
+	}
+	return ev
+}
+
+func TestInitializeAndSessionNewAgainstFakeAgent(t *testing.T) {
+	_, sid := spawnFake(t)
+	if sid == "" {
+		t.Fatal("empty session id")
+	}
+}
+
+func TestACPClientPromptReceivesSessionUpdate(t *testing.T) {
+	c, sid := spawnFake(t)
+	if sid != "fake-session-1" {
+		t.Fatal(sid)
+	}
+	must(0, c.prompt(context.Background(), sid, "hi"))
+	var text strings.Builder
+	for {
+		ev := next(t, c)
+		if ev.Kind == "agent_message_chunk" {
+			text.WriteString(ev.Text)
+		}
+		if ev.Kind == evPromptEnded {
+			if ev.StopReason != "end_turn" {
+				t.Fatal(ev.StopReason)
+			}
+			break
+		}
+	}
+	if !strings.Contains(text.String(), "fake reply: hi") {
+		t.Fatal(text.String())
+	}
+}
+
+func promptAndAnswer(t *testing.T, c *acpClient, sid, text string, allow bool) string {
+	t.Helper()
+	done := make(chan error, 1)
+	go func() { done <- c.prompt(context.Background(), sid, text) }()
+	var body strings.Builder
+	requestID := ""
+	for requestID == "" {
+		ev := next(t, c)
+		switch ev.Kind {
+		case evPermission:
+			requestID = ev.RequestID
+		case "agent_message_chunk":
+			body.WriteString(ev.Text)
+		case evPromptEnded:
+			t.Fatal("no permission request")
+		}
+	}
+	must(0, c.answerPermission(requestID, allow))
+	for {
+		ev := next(t, c)
+		if ev.Kind == "agent_message_chunk" {
+			body.WriteString(ev.Text)
+		}
+		if ev.Kind == evPromptEnded {
+			break
+		}
+	}
+	must(0, <-done)
+	return body.String()
+}
+
+func TestACPClientAllowAnswersPermissionWithTheAllowOption(t *testing.T) {
+	c, sid := spawnFake(t)
+	if text := promptAndAnswer(t, c, sid, "needs permission", true); !strings.Contains(text, "permission outcome: selected:allow") {
+		t.Fatal(text)
+	}
+}
+
+func TestACPClientPrefersOnceOptionsWhateverTheOrder(t *testing.T) { // Go-only: the "ordered" fake
+	c, sid := spawnFake(t)
+	if text := promptAndAnswer(t, c, sid, "ordered permission", true); !strings.Contains(text, "selected:once") {
+		t.Fatal(text)
+	}
+}
+
+func TestACPClientCancelDuringInFlightPrompt(t *testing.T) {
+	c, sid := spawnFake(t)
+	done := make(chan error, 1)
+	go func() { done <- c.prompt(context.Background(), sid, "slow please") }()
+	for ev := next(t, c); !(ev.Kind == "agent_message_chunk" && ev.Text == "slow started"); ev = next(t, c) {
+	}
+	must(0, c.cancel(sid))
+	select {
+	case err := <-done:
+		must(0, err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("prompt did not finish after cancel")
+	}
+	for {
+		if ev := next(t, c); ev.Kind == evPromptEnded {
+			if ev.StopReason != "cancelled" {
+				t.Fatal(ev.StopReason)
+			}
+			return
+		}
+	}
+}
+
+func TestACPClientPermissionWithoutAllowOptionIsCancelled(t *testing.T) {
+	c, sid := spawnFake(t)
+	if text := promptAndAnswer(t, c, sid, "no_allow permission please", true); !strings.Contains(text, "permission outcome: cancelled") {
+		t.Fatal(text)
+	}
+}
+
+func TestACPClientCancelIsAccepted(t *testing.T) {
+	c, sid := spawnFake(t)
+	must(0, c.cancel(sid))
+}
+
+func TestCancelCompletesEveryInFlightPrompt(t *testing.T) {
+	c, sid := spawnFake(t)
+	first, second := make(chan error, 1), make(chan error, 1)
+	go func() { first <- c.prompt(context.Background(), sid, "stuck one") }()
+	go func() { second <- c.prompt(context.Background(), sid, "stuck two") }()
+	deadline := time.Now().Add(2 * time.Second)
+	for c.inFlightPromptCount() < 2 {
+		if time.Now().After(deadline) {
+			t.Fatalf("second prompt never registered (in flight: %d)", c.inFlightPromptCount())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	must(0, c.cancel(sid))
+	for _, ch := range []chan error{first, second} {
+		select {
+		case err := <-ch:
+			must(0, err)
+		case <-time.After(2 * time.Second):
+			t.Fatal("prompt still waiting after cancel")
+		}
+	}
+	cancelled := 0
+	for {
+		ev, ok := c.events.recv(200 * time.Millisecond)
+		if !ok {
+			break
+		}
+		if ev.Kind == evPromptEnded && ev.StopReason == "cancelled" {
+			cancelled++
+		}
+	}
+	if cancelled != 2 {
+		t.Fatalf("both prompts must end cancelled, got %d", cancelled)
+	}
+}
+
+func TestPromptAfterCancelEmitsCancelledWithoutSessionPrompt(t *testing.T) {
+	c, sid := spawnFake(t)
+	must(0, c.cancel(sid))
+	done := make(chan error, 1)
+	go func() { done <- c.prompt(context.Background(), sid, "stuck after stop") }()
+	select {
+	case err := <-done:
+		must(0, err)
+	case <-time.After(2 * time.Second):
+		t.Fatal("prompt waited on the agent after cancel")
+	}
+	sawStuck, sawCancelled := false, false
+	for {
+		ev, ok := c.events.recv(200 * time.Millisecond)
+		if !ok {
+			break
+		}
+		sawStuck = sawStuck || ev.Kind == "agent_message_chunk" && strings.Contains(ev.Text, "stuck")
+		sawCancelled = sawCancelled || ev.Kind == evPromptEnded && ev.StopReason == "cancelled"
+	}
+	if !sawCancelled || sawStuck {
+		t.Fatalf("cancelled=%v stuck=%v", sawCancelled, sawStuck)
+	}
+}

@@ -720,6 +720,59 @@ async fn clone_with_invalid_settings_still_opens() {
     assert!(!dir.join("node_modules").exists(), "install was skipped");
 }
 
+/// No orso.yml yet: the project opens to setup and nothing installs until orso.yml says how
+/// (the dev server installs once setup writes it). A package.json npm can't read proves it.
+#[tokio::test]
+async fn clone_without_settings_file_skips_install() {
+    use orso::git::Identity;
+    use orso::projects::Source;
+
+    let tmp = tempfile::tempdir().unwrap();
+    let src = tmp.path().join("src");
+    std::fs::create_dir_all(&src).unwrap();
+    git(&src, &["init", "-b", "main"]);
+    std::fs::write(src.join("package.json"), "not json").unwrap();
+    git(&src, &["add", "-A"]);
+    git(
+        &src,
+        &[
+            "-c",
+            "user.name=Grace",
+            "-c",
+            "user.email=g@example.com",
+            "commit",
+            "-m",
+            "init",
+        ],
+    );
+
+    let projects_dir = tmp.path().join("projects");
+    let state = AppState::with_options(
+        config(&projects_dir, true),
+        true,
+        orso::devserver::DevServerOptions::disabled(),
+    );
+    let info = state
+        .projects
+        .create_from(
+            "site",
+            Source::Clone {
+                repo: "acme/site".into(),
+                url: format!("file://{}", src.display()),
+                env: vec![],
+            },
+            &Identity::orso(),
+        )
+        .await
+        .expect("a repo without orso.yml opens without installing");
+    let dir = projects_dir.join(&info.id);
+    assert!(!dir.join("node_modules").exists(), "install was skipped");
+    assert!(
+        !dir.join("package-lock.json").exists(),
+        "install was skipped"
+    );
+}
+
 #[tokio::test]
 async fn failed_clone_leaves_nothing_behind() {
     use orso::git::Identity;

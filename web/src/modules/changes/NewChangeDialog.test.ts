@@ -27,7 +27,7 @@ describe("NewChangeDialog", () => {
     }));
     h.daemon = createFakeDaemon({
       createChange,
-      listChanges: async () => [],
+      listChanges: async () => ({ changes: [], defaultBranch: "main" }),
       activeChange: async () => null,
       tree: async () => ({ entries: [] }),
     });
@@ -55,7 +55,7 @@ describe("NewChangeDialog", () => {
 
   it("disables Create task with Downloading Git… while git downloads, and creates nothing (F3.2)", async () => {
     const createChange = vi.fn(async (_p: string, title: string) => ({ branch: "content/x", title }));
-    h.daemon = createFakeDaemon({ createChange, listChanges: async () => [], activeChange: async () => null });
+    h.daemon = createFakeDaemon({ createChange, listChanges: async () => ({ changes: [], defaultBranch: "main" }), activeChange: async () => null });
     gitDownloading();
     const w = mount(NewChangeDialog, { props: { projectId: "site", open: true }, attachTo: document.body });
     await flushPromises();
@@ -85,7 +85,7 @@ describe("NewChangeDialog", () => {
         headers: { "Content-Type": "application/json" },
       }),
     );
-    h.daemon = createFakeDaemon({ createChange: api.createChange, listChanges: async () => [], activeChange: async () => null });
+    h.daemon = createFakeDaemon({ createChange: api.createChange, listChanges: async () => ({ changes: [], defaultBranch: "main" }), activeChange: async () => null });
     const w = mount(NewChangeDialog, { props: { projectId: "site", open: true }, attachTo: document.body });
     await flushPromises();
     const input = document.querySelector<HTMLInputElement>("[aria-label='Task title']")!;
@@ -103,7 +103,7 @@ describe("NewChangeDialog", () => {
     const createChange = vi.fn(async (_p: string, title: string) => ({ branch: "content/launch-week", title }));
     h.daemon = createFakeDaemon({
       createChange,
-      listChanges: async () => [],
+      listChanges: async () => ({ changes: [], defaultBranch: "main" }),
       activeChange: async () => null,
       tree: async () => ({ entries: [] }),
     });
@@ -129,7 +129,7 @@ describe("NewChangeDialog", () => {
     const createChange = vi.fn(async (_p: string, title: string) => ({ branch: "content/launch-week", title }));
     h.daemon = createFakeDaemon({
       createChange,
-      listChanges: async () => [],
+      listChanges: async () => ({ changes: [], defaultBranch: "main" }),
       activeChange: async () => null,
       tree: async () => ({ entries: [] }),
     });

@@ -694,8 +694,11 @@ impl ProjectRegistry {
                 git_clone(dir, url, env).await?;
                 crate::git::set_identity(dir, identity).await?;
                 // Non-Node repos and repos with a bad orso.json still open;
-                // their dev server will just report crashed.
+                // their dev server will just report crashed. Without orso.yml nothing
+                // installs: the project opens to setup, and the dev server installs with
+                // orso.yml's command once setup writes it.
                 if self.install
+                    && crate::settings::has_settings_file(dir)
                     && crate::settings::install_dir_lenient(dir)
                         .join("package.json")
                         .exists()
