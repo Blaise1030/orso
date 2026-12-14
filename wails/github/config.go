@@ -1,0 +1,48 @@
+package github
+
+import (
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// ConfigFromEnv is the GitHub half of `orso serve`'s flags (src/main.rs), read from the
+// environment the e2e stub sets: ORSO_GITHUB_CLIENT_ID, ORSO_GITHUB_API_URL,
+// ORSO_GITHUB_WEB_URL (defaults to the API URL when unset, as in Rust), ORSO_GITHUB_GIT_URL and
+// ORSO_GITHUB_CACHE_TTL_MS. An empty value counts as unset, like clap's env handling.
+func ConfigFromEnv(getenv func(string) string) Config {
+	cfg := DefaultConfig()
+	cfg.ClientID = getenv("ORSO_GITHUB_CLIENT_ID")
+	if v := getenv("ORSO_GITHUB_API_URL"); v != "" {
+		cfg.APIURL = v
+	}
+	cfg.WebURL = cfg.APIURL
+	if v := getenv("ORSO_GITHUB_WEB_URL"); v != "" {
+		cfg.WebURL = v
+	}
+	if v := getenv("ORSO_GITHUB_GIT_URL"); v != "" {
+		cfg.GitURL = v
+	}
+	if ms, err := strconv.ParseUint(getenv("ORSO_GITHUB_CACHE_TTL_MS"), 10, 64); err == nil {
+		cfg.GetCacheTTL = time.Duration(ms) * time.Millisecond
+	}
+	cfg.GhPath = ResolveGh("gh", getenv("PATH"))
+	return cfg
+}
+
+// ResolveGh resolves gh against path so git's credential helper gets an absolute path. A path
+// with a separator, or "", is kept as is; an unresolvable name is returned unchanged.
+func ResolveGh(gh, path string) string {
+	if gh == "" || strings.ContainsRune(gh, filepath.Separator) {
+		return gh
+	}
+	for _, dir := range filepath.SplitList(path) {
+		c := filepath.Join(dir, gh)
+		if fi, err := os.Stat(c); err == nil && fi.Mode().IsRegular() {
+			return c
+		}
+	}
+	return gh
+}

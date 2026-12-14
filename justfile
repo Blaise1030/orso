@@ -78,3 +78,8 @@ desktop-dev:
 desktop-build:
     pnpm -C src-tauri install --frozen-lockfile
     pnpm -C src-tauri tauri build
+
+# Needs `pnpm -C web build`; `go generate ./static` embeds it. `-headless` runs only the daemon.
+# Wails desktop shell on the Go daemon (wails/server, in-process, :7800).
+wails *args:
+    cd wails && go generate ./static && CGO_LDFLAGS="-framework UniformTypeIdentifiers" go run -tags desktop,production . {{args}}

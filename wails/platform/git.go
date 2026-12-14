@@ -1,0 +1,330 @@
+package platform
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Port of the parts of src/git.rs that the ported modules use.
+
+// Git runs git with orso's fixed config. index, when set, becomes GIT_INDEX_FILE; env adds
+// variables for this one call.
+func Git(dir, index string, env []string, args ...string) (string, error) {
+	cmd := exec.Command("git", append([]string{"-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "-c", "core.quotepath=off"}, args...)...)
+	cmd.Dir = dir
+	if index != "" {
+		env = append(env, "GIT_INDEX_FILE="+index, "GIT_LITERAL_PATHSPECS=1")
+	}
+	if len(env) > 0 {
+		cmd.Env = append(os.Environ(), env...)
+	}
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		return "", &GitFailure{Args: args, Err: err, Stderr: strings.TrimSpace(stderr.String())}
+	}
+	return string(out), nil
+}
+
+// GitFailure is a git command that failed; callers map it to an Error.
+type GitFailure struct {
+	Args   []string
+	Err    error
+	Stderr string
+}
+
+func (f *GitFailure) Error() string {
+	return fmt.Sprintf("git %s failed (%v): %s", f.Args[0], f.Err, f.Stderr)
+}
+
+// Run is Git with the failure reported as GIT_ERR.
+func Run(dir string, args ...string) (string, error) {
+	out, err := Git(dir, "", nil, args...)
+	if err != nil {
+		return "", GitErr(err.Error())
+	}
+	return out, nil
+}
+
+func runIndex(dir, index string, args ...string) (string, error) {
+	out, err := Git(dir, index, nil, args...)
+	if err != nil {
+		return "", GitErr(err.Error())
+	}
+	return out, nil
+}
+
+// CurrentBranch is the checked-out branch, empty when detached (or not a repo).
+func CurrentBranch(dir string) string {
+	cmd := exec.Command("git", "branch", "--show-current")
+	cmd.Dir = dir
+	out, _ := cmd.Output()
+	return strings.TrimSpace(string(out))
+}
+
+var locks sync.Map // repo dir -> *sync.Mutex
+
+// Lock serialises git writes to one repo (src/git.rs lock_for).
+func Lock(dir string) *sync.Mutex {
+	l, _ := locks.LoadOrStore(dir, &sync.Mutex{})
+	return l.(*sync.Mutex)
+}
+
+const checkpointPrefix = "checkpoint: "
+
+func cleanSummary(summary string) string {
+	for _, line := range strings.Split(summary, "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			if r := []rune(line); len(r) > 100 {
+				line = string(r[:100])
+			}
+			return line
+		}
+	}
+	return "agent turn"
+}
+
+// Checkpoint commits everything in the working tree as "checkpoint: <summary>". It reports
+// false (and commits nothing) when the tree is clean or a merge is being resolved.
+func Checkpoint(dir, summary string) (bool, error) {
+	sha, err := CheckpointSHA(dir, summary)
+	return sha != "", err
+}
+
+// CheckpointSHA is Checkpoint answering the new commit's sha ("" when nothing was committed),
+// read under the same repo lock so a racing commit is never reported instead.
+func CheckpointSHA(dir, summary string) (string, error) {
+	l := Lock(dir)
+	l.Lock()
+	defer l.Unlock()
+	status, err := Run(dir, "status", "--porcelain")
+	if err != nil || strings.TrimSpace(status) == "" {
+		return "", err
+	}
+	// A merge still being resolved: committing now would seal in conflict markers.
+	if _, err := Run(dir, "rev-parse", "-q", "--verify", "MERGE_HEAD"); err == nil {
+		return "", nil
+	}
+	if _, err := Run(dir, "add", "-A"); err != nil {
+		return "", err
+	}
+	// Exit 0: the index matches HEAD, nothing to commit after all.
+	if _, err := Run(dir, "diff", "--cached", "--quiet"); err == nil {
+		return "", nil
+	}
+	if _, err := Run(dir, "commit", "--no-verify", "-m", checkpointPrefix+cleanSummary(summary)); err != nil {
+		return "", err
+	}
+	sha, err := Run(dir, "rev-parse", "HEAD")
+	return strings.TrimSpace(sha), err
+}
+
+var vcsDirs = []string{".git", ".hg", ".svn", ".bzr", "_darcs", ".fossil", ".jj"}
+
+// CheckpointPaths commits only the given project-relative files as "checkpoint: <summary>",
+// through a private index so the user's staged changes are left alone. Requires a HEAD.
+func CheckpointPaths(dir, summary string, paths []string) error {
+	l := Lock(dir)
+	l.Lock()
+	defer l.Unlock()
+	if len(paths) == 0 {
+		return nil
+	}
+	root, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return FromIO(err)
+	}
+	for _, p := range paths {
+		parts := strings.Split(p, "/")
+		for _, part := range parts {
+			bad := part == "" || part == "." || part == ".." || strings.ContainsRune(part, 0)
+			for _, vcs := range vcsDirs {
+				bad = bad || strings.EqualFold(part, vcs)
+			}
+			if bad {
+				return Sandbox("checkpoint paths must be project-relative files")
+			}
+		}
+		target := root
+		for _, part := range parts {
+			target = filepath.Join(target, part)
+			meta, err := os.Lstat(target)
+			switch {
+			case errors.Is(err, fs.ErrNotExist):
+			case err != nil:
+				return FromIO(err)
+			case meta.Mode()&fs.ModeSymlink != 0:
+				return Sandbox("checkpoint paths cannot contain symlinks")
+			}
+		}
+		if meta, err := os.Stat(target); err == nil && meta.IsDir() {
+			return BadReq("checkpoint paths must identify files")
+		}
+	}
+
+	// Hold git's real index lock while preparing and publishing; git processes using our
+	// private index take their own locks.
+	out, err := Run(dir, "rev-parse", "--path-format=absolute", "--git-path", "index")
+	if err != nil {
+		return err
+	}
+	index := strings.TrimSpace(out)
+	lock := filepath.Join(filepath.Dir(index), "index.lock")
+	f, err := os.OpenFile(lock, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		return GitErr("cannot lock project index: " + err.Error())
+	}
+	f.Close()
+	ownsLock := true
+	random := make([]byte, 16)
+	_, _ = rand.Read(random)
+	temporary := filepath.Join(filepath.Dir(index), "orso-index-"+hex.EncodeToString(random))
+	defer func() {
+		if ownsLock {
+			_ = os.Remove(lock)
+		}
+		_ = os.RemoveAll(temporary)
+	}()
+	if err := os.Mkdir(temporary, 0o755); err != nil {
+		return FromIO(err)
+	}
+
+	head, err := trimmed(Run(dir, "rev-parse", "HEAD"))
+	if err != nil {
+		return err
+	}
+	commitIndex := filepath.Join(temporary, "commit-index")
+	if _, err := runIndex(dir, commitIndex, "read-tree", head); err != nil {
+		return err
+	}
+	// Literal pathspecs still match descendants: refuse directory prefixes in HEAD or the
+	// user's index, even when the directory is gone on disk.
+	for _, p := range paths {
+		for _, source := range []string{commitIndex, index} {
+			entries, err := runIndex(dir, source, "ls-files", "-z", "--", p)
+			if err != nil {
+				return err
+			}
+			for _, e := range strings.Split(entries, "\x00") {
+				if e != "" && e != p {
+					return BadReq("checkpoint paths must identify exact files")
+				}
+			}
+		}
+	}
+	for _, p := range paths {
+		// A path absent from HEAD and disk is already in the desired state.
+		tracked, err := runIndex(dir, commitIndex, "ls-files", "--", p)
+		if err != nil {
+			return err
+		}
+		if _, err := os.Stat(filepath.Join(root, p)); err == nil || tracked != "" {
+			if _, err := runIndex(dir, commitIndex, "add", "-A", "--", p); err != nil {
+				return err
+			}
+		}
+	}
+	tree, err := trimmed(runIndex(dir, commitIndex, "write-tree"))
+	if err != nil {
+		return err
+	}
+	if headTree, err := trimmed(Run(dir, "rev-parse", "HEAD^{tree}")); err != nil || tree == headTree {
+		return err
+	}
+	// The new real index: the user's index with only the selected paths replaced.
+	prepared := filepath.Join(temporary, "prepared-index")
+	if _, err := os.Stat(index); err == nil {
+		if err := copyFile(index, prepared); err != nil {
+			return err
+		}
+	} else if _, err := runIndex(dir, prepared, "read-tree", head); err != nil {
+		return err
+	}
+	if _, err := runIndex(dir, prepared, append([]string{"reset", "--quiet", tree, "--"}, paths...)...); err != nil {
+		return err
+	}
+	message := checkpointPrefix + cleanSummary(summary)
+	sha, err := trimmed(runIndex(dir, commitIndex, "commit-tree", tree, "-p", head, "-m", message))
+	if err != nil {
+		return err
+	}
+	// Compare-and-swap HEAD refuses a branch update made by someone else meanwhile.
+	if err := copyFile(prepared, lock); err != nil {
+		return err
+	}
+	if _, err := Run(dir, "update-ref", "-m", message, "HEAD", sha, head); err != nil {
+		return err
+	}
+	if err := os.Rename(lock, index); err != nil {
+		return FromIO(err)
+	}
+	ownsLock = false
+	return nil
+}
+
+// BranchDiff is what the checked-out branch changes against main.
+type BranchDiff struct {
+	Base   *string `json:"base"`   // origin/main when the project has it, else main; nil with neither
+	Branch *string `json:"branch"` // nil on a detached head
+	Diff   string  `json:"diff"`   // from where the branch left base to the working tree
+}
+
+// GetBranchDiff: the current branch's commits plus uncommitted edits and new (untracked, not
+// ignored) files, diffed from the merge base, through a throwaway index.
+func GetBranchDiff(dir string) (*BranchDiff, error) {
+	d := &BranchDiff{}
+	if b, err := Run(dir, "symbolic-ref", "--quiet", "--short", "HEAD"); err == nil {
+		if b = strings.TrimSpace(b); b != "" {
+			d.Branch = &b
+		}
+	}
+	for _, candidate := range []string{"origin/main", "main"} {
+		if _, err := Run(dir, "rev-parse", "--verify", "--quiet", candidate+"^{commit}"); err == nil {
+			d.Base = &candidate
+			break
+		}
+	}
+	if d.Base == nil {
+		return d, nil
+	}
+	if _, err := Run(dir, "rev-parse", "--verify", "--quiet", "HEAD^{commit}"); err != nil {
+		return d, nil
+	}
+	base, err := trimmed(Run(dir, "merge-base", *d.Base, "HEAD"))
+	if err != nil {
+		return nil, err
+	}
+	index := filepath.Join(os.TempDir(), fmt.Sprintf("orso-branch-diff-%d-%d.index", os.Getpid(), time.Now().UnixNano()))
+	defer os.Remove(index)
+	defer os.Remove(index + ".lock")
+	if _, err := runIndex(dir, index, "read-tree", "HEAD"); err != nil {
+		return nil, err
+	}
+	if _, err := runIndex(dir, index, "add", "-A", "--", "."); err != nil {
+		return nil, err
+	}
+	if d.Diff, err = runIndex(dir, index, "diff", "--cached", "--no-color", "--no-ext-diff", "--no-textconv", "-M", base); err != nil {
+		return nil, err
+	}
+	return d, nil
+}
+
+func trimmed(s string, err error) (string, error) { return strings.TrimSpace(s), err }
+
+func copyFile(from, to string) error {
+	b, err := os.ReadFile(from)
+	if err == nil {
+		err = os.WriteFile(to, b, 0o644)
+	}
+	return FromIO(err)
+}
