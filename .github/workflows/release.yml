@@ -46,26 +46,26 @@ jobs:
           fi
 
   build:
-    name: Build ${{ matrix.target }}
+    name: Build ${{ matrix.targets }}
     needs: check
     if: needs.check.outputs.release == 'true'
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { target: aarch64-apple-darwin, os: macos-latest }
-          - { target: x86_64-apple-darwin, os: macos-latest }
-          - { target: x86_64-unknown-linux-gnu, os: ubuntu-latest }
-          - { target: aarch64-unknown-linux-gnu, os: ubuntu-24.04-arm }
+          # Both macOS targets share one runner: a second macos-latest job went unacquired
+          # three times in a row for v0.1.28 while the first got a runner each time.
+          - { targets: aarch64-apple-darwin x86_64-apple-darwin, os: macos-latest, artifact: apple-darwin }
+          - { targets: x86_64-unknown-linux-gnu, os: ubuntu-latest, artifact: x86_64-unknown-linux-gnu }
+          - { targets: aarch64-unknown-linux-gnu, os: ubuntu-24.04-arm, artifact: aarch64-unknown-linux-gnu }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.target }}
+      - run: rustup target add ${{ matrix.targets }}
       - uses: Swatinem/rust-cache@v2
         with:
-          key: ${{ matrix.target }}
+          key: ${{ matrix.artifact }}
       - uses: pnpm/action-setup@v4
         with:
           package_json_file: web/package.json
@@ -79,21 +79,23 @@ jobs:
         run: |
           pnpm -C web install --frozen-lockfile
           pnpm -C web build
-      - run: cargo build --release --locked --target ${{ matrix.target }}
+      - run: for t in ${{ matrix.targets }}; do cargo build --release --locked --target "$t"; done
       - name: Package
         run: |
-          name=orso-v${{ needs.check.outputs.version }}-${{ matrix.target }}
-          mkdir "$name"
-          cp target/${{ matrix.target }}/release/orso README.md CHANGELOG.md "$name/"
-          tar -czf "$name.tar.gz" "$name"
-          shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"
-          # Versionless alias for the site's /releases/latest/download links.
-          alias="orso-${{ matrix.target }}.tar.gz"
-          cp "$name.tar.gz" "$alias"
-          shasum -a 256 "$alias" > "$alias.sha256"
+          for t in ${{ matrix.targets }}; do
+            name=orso-v${{ needs.check.outputs.version }}-$t
+            mkdir "$name"
+            cp target/$t/release/orso README.md CHANGELOG.md "$name/"
+            tar -czf "$name.tar.gz" "$name"
+            shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"
+            # Versionless alias for the site's /releases/latest/download links.
+            alias="orso-$t.tar.gz"
+            cp "$name.tar.gz" "$alias"
+            shasum -a 256 "$alias" > "$alias.sha256"
+          done
       - uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.target }}
+          name: ${{ matrix.artifact }}
           path: orso-*.tar.gz*
 
   e2e-binary:
