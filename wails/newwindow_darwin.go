@@ -53,6 +53,10 @@ static void installNewWindowHandling(void) {
 		done = YES;
 		SEL sel = @selector(webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:);
 		class_addMethod([web.UIDelegate class], sel, (IMP)orsoCreateWebView, "@@:@@@@");
+		// WebKit caches which methods a UI delegate has when it is set, so set it again to be seen.
+		id<WKUIDelegate> delegate = web.UIDelegate;
+		web.UIDelegate = nil;
+		web.UIDelegate = delegate;
 		// Added now, it runs on every later page load: the splash hands off to the daemon page next.
 		WKUserScript *script = [[WKUserScript alloc] initWithSource:kExternalLinks
 		                                              injectionTime:WKUserScriptInjectionTimeAtDocumentEnd
