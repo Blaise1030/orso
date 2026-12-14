@@ -64,11 +64,11 @@ const items = computed(() =>
     <div class="mx-auto mt-8 aspect-16/7 w-full max-w-4xl overflow-hidden md:mt-10">
       <div class="relative rounded-t-xl bg-night px-3 pt-6 shadow-raised md:px-4 md:pt-8">
         <div class="absolute top-0 left-1/2 h-4 w-24 -translate-x-1/2 rounded-b-lg bg-night-raised" aria-hidden="true"></div>
-        <div class="grid overflow-hidden rounded-md">
+        <div class="grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-md">
           <div
             v-for="(step, i) in props.steps"
             :key="step.key"
-            class="col-start-1 row-start-1 transition-opacity duration-slow ease-gentle"
+            class="col-start-1 row-start-1 min-w-0 transition-opacity duration-slow ease-gentle"
             :class="i === index ? 'opacity-100' : 'pointer-events-none opacity-0'"
             :style="{ aspectRatio: props.aspect }"
             :aria-hidden="i !== index"

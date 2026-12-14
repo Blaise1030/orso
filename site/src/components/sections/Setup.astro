@@ -43,8 +43,8 @@ const projects = await landingShot("setup-projects");
           <a class="link text-on-night" href={path(requirementsHref)}>{t("home.setup.requirementsLink")}</a>
         </p>
 
-        <div slot="screen-download" class="flex size-full flex-col items-center gap-5 bg-surface px-8 pt-16 md:pt-24">
-          <BearMark class="h-12 w-auto text-ink" />
+        <div slot="screen-download" class="flex size-full flex-col items-center gap-5 bg-surface px-4 pt-16 text-center sm:px-8 md:pt-24">
+          <BearMark class="h-12 w-auto shrink-0 text-ink" />
           <DownloadButton client:visible labels={group("download")} />
           <p class="m-0 text-small text-muted">{t("home.setup.downloadShot")}</p>
         </div>
