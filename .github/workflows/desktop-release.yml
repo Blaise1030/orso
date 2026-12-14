@@ -30,6 +30,9 @@ jobs:
     name: Desktop ${{ matrix.target }}
     strategy:
       fail-fast: false
+      # One macOS job at a time: for v0.1.28 only one concurrent macos-latest job ever got a
+      # runner, and the rest were cancelled after 15 minutes unacquired. Held jobs don't time out.
+      max-parallel: 1
       matrix:
         target: [aarch64-apple-darwin, x86_64-apple-darwin]
     runs-on: macos-latest
@@ -85,8 +88,12 @@ jobs:
 
   build-go:
     name: Desktop (Go) ${{ matrix.target }}
+    # After the Tauri builds, so the two never hold macOS runners at once (see max-parallel above).
+    needs: build
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         target: [aarch64-apple-darwin, x86_64-apple-darwin]
     runs-on: macos-latest
