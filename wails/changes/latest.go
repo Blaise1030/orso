@@ -1,7 +1,7 @@
 package changes
 
-// Get latest (src/changes/mod.rs get_latest*): fetch origin/main, fast-forward local main and
-// merge it into every open change, all or nothing.
+// Get latest (src/changes/mod.rs get_latest*): fetch the default branch (origin/main usually),
+// fast-forward the local one and merge it into every open change, all or nothing.
 
 import (
 	"fmt"
@@ -13,9 +13,10 @@ import (
 
 // Update is the outcome of GetLatest.
 type Update struct {
-	MainUpdated  bool     `json:"mainUpdated"`  // local main moved forward to origin/main
-	MainDiverged bool     `json:"mainDiverged"` // local main has commits origin/main lacks; left as is
-	Updated      []Change `json:"updated"`      // changes that now include latest main
+	// The wire names stay mainUpdated/mainDiverged whatever the default branch is called.
+	MainUpdated  bool     `json:"mainUpdated"`  // the local default branch moved forward to its GitHub copy
+	MainDiverged bool     `json:"mainDiverged"` // the local default branch has commits its GitHub copy lacks; left as is
+	Updated      []Change `json:"updated"`      // changes that now include the latest default branch
 	Conflicts    []Change `json:"conflicts"`    // changes whose merge conflicts; left as they were
 	Skipped      *Change  `json:"skipped"`      // the checked-out change, left for an agent's turn
 }
@@ -43,7 +44,8 @@ func CheckGitVersion(version string) error {
 	return platform.GitErr(fmt.Sprintf("Get latest needs git 2.38 or newer (found %s) — update git and try again", shown))
 }
 
-// GetLatest fetches origin/main (with env, the GitHub auth), fast-forwards local main and
+// GetLatest fetches the default branch, origin/main usually (with env, the GitHub auth),
+// fast-forwards the local one and
 // merges it into every open change branch. Merges are commits by the repo's identity (never a
 // rebase). Conflicting branches are reported and left untouched. Every merge is computed first
 // (objects only); the refs then move in one atomic update-ref transaction and, last, the
@@ -78,7 +80,8 @@ func getLatest(dir string, env []string, leaveCheckout bool) (*Update, error) {
 	if err != nil {
 		return nil, err
 	}
-	main, err := revParse(dir, "refs/heads/main")
+	live := DefaultBranch(dir)
+	main, err := revParse(dir, "refs/heads/"+live)
 	if err != nil {
 		return nil, err
 	}
@@ -87,10 +90,10 @@ func getLatest(dir string, env []string, leaveCheckout bool) (*Update, error) {
 
 	base := main
 	if hasRemote(dir, "origin") {
-		if _, err := run(dir, env, "fetch", "origin", "main"); err != nil {
+		if _, err := run(dir, env, "fetch", "origin", live); err != nil {
 			return nil, err
 		}
-		remote, err := revParse(dir, "refs/remotes/origin/main")
+		remote, err := revParse(dir, "refs/remotes/origin/"+live)
 		if err != nil {
 			return nil, err
 		}
@@ -98,7 +101,7 @@ func getLatest(dir string, env []string, leaveCheckout bool) (*Update, error) {
 		case remote == main || isAncestor(dir, remote, main):
 		case isAncestor(dir, main, remote):
 			update.MainUpdated = true
-			plan = append(plan, refMove{"main", main, remote})
+			plan = append(plan, refMove{live, main, remote})
 			base = remote
 		default:
 			update.MainDiverged = true
@@ -115,7 +118,7 @@ func getLatest(dir string, env []string, leaveCheckout bool) (*Update, error) {
 		if err != nil {
 			return nil, err
 		}
-		target, conflict, err := planMerge(dir, tip, base, branch == current)
+		target, conflict, err := planMerge(dir, tip, base, live, branch == current)
 		if err != nil {
 			return nil, err
 		}
@@ -133,7 +136,7 @@ func getLatest(dir string, env []string, leaveCheckout bool) (*Update, error) {
 	}
 
 	if leaveCheckout {
-		// Only main can still be here: the checked-out branch was skipped above.
+		// Only the default branch can still be here: the checked-out branch was skipped above.
 		kept := plan[:0]
 		for _, m := range plan {
 			if m.branch == current {
@@ -145,7 +148,7 @@ func getLatest(dir string, env []string, leaveCheckout bool) (*Update, error) {
 		}
 		plan = kept
 	}
-	if err := apply(dir, current, plan); err != nil {
+	if err := apply(dir, current, plan, live); err != nil {
 		return nil, err
 	}
 	return update, nil
@@ -168,12 +171,12 @@ func changeBranches(dir string) ([]string, error) {
 
 // planMerge: what getting base into tip takes; target "" with conflict false is up to date.
 // merge-tree computes the tree and commit-tree records it with both parents (objects, no refs).
-func planMerge(dir, tip, base string, active bool) (target string, conflict bool, err error) {
+func planMerge(dir, tip, base, live string, active bool) (target string, conflict bool, err error) {
 	if isAncestor(dir, base, tip) {
 		return "", false, nil
 	}
 	if isAncestor(dir, tip, base) {
-		// Already merged into main (not an open change) — unless it is the active change with
+		// Already merged into the default branch (not an open change) — unless it is the active change with
 		// no work of its own yet, which simply catches up.
 		if active {
 			return base, false, nil
@@ -184,14 +187,14 @@ func planMerge(dir, tip, base string, active bool) (target string, conflict bool
 	if err != nil || tree == "" {
 		return "", tree == "" && err == nil, err
 	}
-	commit, err := git(dir, "commit-tree", tree, "-p", tip, "-p", base, "-m", "Get latest from main")
+	commit, err := git(dir, "commit-tree", tree, "-p", tip, "-p", base, "-m", "Get latest from "+live)
 	return strings.TrimSpace(commit), false, err
 }
 
 // apply refuses first if the checked-out branch's update would clobber untracked files, then
 // moves every other ref in one transaction, then fast-forwards the checked-out branch (rolling
 // the transaction back if that fails).
-func apply(dir, current string, plan []refMove) error {
+func apply(dir, current string, plan []refMove, live string) error {
 	var active *refMove
 	var others []refMove
 	for i := range plan {
@@ -202,7 +205,7 @@ func apply(dir, current string, plan []refMove) error {
 		}
 	}
 	if active != nil {
-		if err := ensureNoUntrackedInTheWay(dir, active.new); err != nil {
+		if err := ensureNoUntrackedInTheWay(dir, active.new, live); err != nil {
 			return err
 		}
 	}
@@ -219,7 +222,8 @@ func apply(dir, current string, plan []refMove) error {
 }
 
 // ensureNoUntrackedInTheWay: untracked files the fast-forward to target would overwrite.
-func ensureNoUntrackedInTheWay(dir, target string) error {
+// incomingName names what is coming in for the message (the default branch).
+func ensureNoUntrackedInTheWay(dir, target, incomingName string) error {
 	untracked, err := git(dir, "ls-files", "--others", "--exclude-standard")
 	if err != nil || strings.TrimSpace(untracked) == "" {
 		return err
@@ -241,7 +245,7 @@ func ensureNoUntrackedInTheWay(dir, target string) error {
 	if len(blocking) == 0 {
 		return nil
 	}
-	return platform.Conflict("The latest main adds files you already have uncommitted copies of: " +
+	return platform.Conflict("The latest " + incomingName + " adds files you already have uncommitted copies of: " +
 		strings.Join(blocking, ", ") + " — move or delete them, then try again")
 }
 
@@ -298,10 +302,11 @@ func isAncestor(dir, ancestor, descendant string) bool {
 	return ok(dir, "merge-base", "--is-ancestor", ancestor, descendant)
 }
 
-// NeedsLatest: whether Get latest would change anything. remoteMain is GitHub's main tip, ""
-// for a project without a remote. Unreadable state counts as yes.
+// NeedsLatest: whether Get latest would change anything. remoteMain is GitHub's tip of the
+// default branch (DefaultBranch), "" for a project without a remote. Unreadable state counts as
+// yes.
 func NeedsLatest(dir, remoteMain string) bool {
-	main, err := revParse(dir, "refs/heads/main")
+	main, err := revParse(dir, "refs/heads/"+DefaultBranch(dir))
 	if err != nil {
 		return true
 	}

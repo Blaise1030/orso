@@ -12,7 +12,7 @@ import (
 const checkpointPrefix = "checkpoint: "
 
 // FileVersion is one commit in a file's history. Path is the file's name at that commit;
-// Published means the commit is reachable from main.
+// Published means the commit is reachable from the default branch (platform.DefaultBranch).
 type FileVersion struct {
 	Sha       string `json:"sha"`
 	Summary   string `json:"summary"`
@@ -22,12 +22,13 @@ type FileVersion struct {
 	Published bool   `json:"published"`
 }
 
-// unpublished: commits on HEAD that main lacks; nil when there is no main.
+// unpublished: commits on HEAD that the default branch lacks; nil without a local default branch.
 func unpublished(dir string) (map[string]bool, error) {
-	if _, err := platform.Run(dir, "rev-parse", "--verify", "--quiet", "main"); err != nil {
+	live := "refs/heads/" + platform.DefaultBranch(dir)
+	if _, err := platform.Run(dir, "rev-parse", "--verify", "--quiet", live); err != nil {
 		return nil, nil
 	}
-	out, err := platform.Run(dir, "rev-list", "HEAD", "^main")
+	out, err := platform.Run(dir, "rev-list", "HEAD", "^"+live)
 	if err != nil {
 		return nil, err
 	}

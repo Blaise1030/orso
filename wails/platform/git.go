@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
 // Port of the parts of src/git.rs that the ported modules use.
@@ -285,9 +286,60 @@ func CheckpointPaths(dir, summary string, paths []string) error {
 	return nil
 }
 
-// BranchDiff is what the checked-out branch changes against main.
+// FallbackDefaultBranch is the branch new projects start on (`init -b main`), and the default
+// branch of a repo with no origin/HEAD (src/git.rs FALLBACK_DEFAULT_BRANCH).
+const FallbackDefaultBranch = "main"
+
+// DefaultBranch is the project's default branch (the live site): the branch
+// refs/remotes/origin/HEAD points at, which `git clone` sets from the remote's HEAD (e.g.
+// master). Without it (no origin, or an origin added after the project was made) it is
+// FallbackDefaultBranch. One local symbolic-ref through the process-wide git, so it is read
+// fresh each time rather than cached: `git remote set-head` can move it. It never runs
+// `git remote set-head origin --auto` (a network round trip), like src/git.rs default_branch.
+func DefaultBranch(dir string) string {
+	out, err := Git(dir, "", nil, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD")
+	if err != nil {
+		return DefaultBranchFrom("", false)
+	}
+	return DefaultBranchFrom(out, true)
+}
+
+// DefaultBranchFrom is DefaultBranch from what `git symbolic-ref refs/remotes/origin/HEAD`
+// printed (ok=false: it failed). A name that is not a plain branch name orso can pass to git
+// and put in a GitHub URL as it is falls back (src/git.rs default_branch_from).
+func DefaultBranchFrom(originHead string, ok bool) string {
+	if !ok {
+		return FallbackDefaultBranch
+	}
+	name, found := strings.CutPrefix(strings.TrimSpace(originHead), "refs/remotes/origin/")
+	if !found || !plainBranchName(name) {
+		return FallbackDefaultBranch
+	}
+	return name
+}
+
+// plainBranchName: domain ChangeBranch::parse's rules, not HEAD, and only letters, digits and
+// . _ - / +.
+func plainBranchName(b string) bool {
+	if b == "" || b == "HEAD" || strings.HasPrefix(b, "-") || strings.HasPrefix(b, ".") ||
+		strings.HasSuffix(b, ".") || strings.HasSuffix(b, ".lock") || strings.Contains(b, "..") {
+		return false
+	}
+	for _, r := range b {
+		if !(unicode.IsLetter(r) || unicode.IsNumber(r) || strings.ContainsRune("._-/+", r)) {
+			return false
+		}
+	}
+	return true
+}
+
+// IsDefaultBranch: branch is the default branch def in any letter case (on a case-insensitive
+// filesystem Main lands on local main).
+func IsDefaultBranch(branch, def string) bool { return strings.EqualFold(branch, def) }
+
+// BranchDiff is what the checked-out branch changes against the default branch.
 type BranchDiff struct {
-	Base   *string `json:"base"`   // origin/main when the project has it, else main; nil with neither
+	Base   *string `json:"base"`   // origin/<default> when the project has it, else <default>; nil with neither
 	Branch *string `json:"branch"` // nil on a detached head
 	Diff   string  `json:"diff"`   // from where the branch left base to the working tree
 }
@@ -304,7 +356,8 @@ func GetBranchDiff(dir string) (*BranchDiff, error) {
 			d.Branch = &b
 		}
 	}
-	for _, candidate := range []string{"origin/main", "main"} {
+	live := DefaultBranch(dir)
+	for _, candidate := range []string{"origin/" + live, live} {
 		if _, err := Run(dir, "rev-parse", "--verify", "--quiet", candidate+"^{commit}"); err == nil {
 			d.Base = &candidate
 			break

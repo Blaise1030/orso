@@ -182,9 +182,10 @@ func Log(dir, scope string) ([]Checkpoint, error) {
 	if err != nil {
 		return nil, err
 	}
-	var unpublished map[string]bool // nil without a main branch
-	if _, err := git(dir, "rev-parse", "--verify", "--quiet", "main"); err == nil {
-		revs, err := git(dir, "rev-list", "HEAD", "^main")
+	var unpublished map[string]bool // nil without a local default branch
+	live := "refs/heads/" + platform.DefaultBranch(dir)
+	if _, err := git(dir, "rev-parse", "--verify", "--quiet", live); err == nil {
+		revs, err := git(dir, "rev-list", "HEAD", "^"+live)
 		if err != nil {
 			return nil, err
 		}
@@ -262,12 +263,13 @@ func Restore(dir, sha string) (string, error) {
 	return full, err
 }
 
-// RequireChange rejects edits on main for GitHub projects; local-only projects may edit main.
+// RequireChange rejects edits on the default branch (the live site) for GitHub projects;
+// local-only projects may edit it.
 func RequireChange(p platform.Project) error {
 	if p.Repo == "" {
 		return nil
 	}
-	if platform.CurrentBranch(p.Dir) == "main" {
+	if platform.CurrentBranch(p.Dir) == platform.DefaultBranch(p.Dir) {
 		return platform.ChangeRequired("Start a change first — the live site can't be edited directly")
 	}
 	return nil

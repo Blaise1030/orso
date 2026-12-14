@@ -11,7 +11,8 @@ import (
 	"github.com/Blaise1030/orso/wails/platform"
 )
 
-// RequireChange: a GitHub project (repo != "") cannot be edited on main; local-only projects can.
+// RequireChange: a GitHub project (repo != "") cannot be edited on its default branch (the live
+// site); local-only projects can.
 func RequireChange(dir, repo string) error {
 	if repo == "" {
 		return nil
@@ -20,7 +21,7 @@ func RequireChange(dir, repo string) error {
 	if err != nil {
 		return err
 	}
-	if branch == "main" {
+	if branch == DefaultBranch(dir) {
 		return platform.ChangeRequired("Start a change first — the live site can't be edited directly")
 	}
 	return nil
@@ -92,7 +93,7 @@ func advanceChange(dir, branch, old, target string) error {
 		if err := ensureClean(dir, "updating this draft"); err != nil {
 			return err
 		}
-		if err := ensureNoUntrackedInTheWay(dir, target); err != nil {
+		if err := ensureNoUntrackedInTheWay(dir, target, DefaultBranch(dir)); err != nil {
 			return err
 		}
 	}
@@ -154,10 +155,10 @@ func validBranchName(b string) bool {
 
 // PickUp checks out a task PR's branch: fetch origin/<branch> with env, create branch tracking
 // it, mark it as a task when it is not content/*, and check it out. An existing local branch
-// is marked and switched to. Needs a clean tree; never main. The caller checks that branch is
+// is marked and switched to. Needs a clean tree; never the default branch. The caller checks that branch is
 // an open task PR's head.
 func PickUp(dir, branch string, env []string) (*Change, error) {
-	if !validBranchName(branch) || IsMain(branch) {
+	if !validBranchName(branch) || IsDefaultBranch(branch, DefaultBranch(dir)) {
 		return nil, platform.BadReq("not a branch to pick up: " + branch)
 	}
 	if err := ensureClean(dir, "switching drafts"); err != nil {
@@ -214,11 +215,12 @@ func PRMatches(dir, branch, headSHA string) bool {
 	return headSHA != "" && isAncestor(dir, headSHA, "refs/heads/"+branch)
 }
 
-// Cleanup deletes a merged change's local branch after bringing main up to date and checking
-// it out. Merged: the merged PR's head is the tip (squash merges), or the latest main contains
-// the branch's own commits, or it was merged before its tip and its files are exactly the
-// latest main's. Anything else is refused. Without origin, a PR proving the merge still lets
-// it go ahead, leaving main as it was (mainUpdated false).
+// Cleanup deletes a merged change's local branch after bringing the default branch (main unless
+// origin/HEAD names another) up to date and checking it out. Merged: the merged PR's head is the
+// tip (squash merges), or the latest default branch contains the branch's own commits, or it was
+// merged before its tip and its files are exactly the latest default branch's. Anything else is
+// refused. Without origin, a PR proving the merge still lets it go ahead, leaving the default
+// branch as it was (mainUpdated false).
 func Cleanup(dir, branch string, pr PRMerge, env []string) (mainUpdated bool, err error) {
 	if err := CheckCleanup(dir, branch); err != nil {
 		return false, err
@@ -228,22 +230,23 @@ func Cleanup(dir, branch string, pr PRMerge, env []string) (mainUpdated bool, er
 		return false, err
 	}
 	mergedByPR := pr.Merged && pr.HeadSHA == tip
+	live := DefaultBranch(dir)
 	remote := hasRemote(dir, "origin")
 	fetched := false
 	if remote {
-		if _, err := run(dir, env, "fetch", "origin", "main"); err == nil {
+		if _, err := run(dir, env, "fetch", "origin", live); err == nil {
 			fetched = true
 		} else if !mergedByPR {
 			var e *platform.Error
 			if errors.As(err, &e) {
-				return false, &platform.Error{Status: e.Status, Code: e.Code, Message: "Couldn't get the latest main to check this change: " + e.Message}
+				return false, &platform.Error{Status: e.Status, Code: e.Code, Message: "Couldn't get the latest " + live + " to check this change: " + e.Message}
 			}
 			return false, err
 		}
 	}
-	latest := "main"
+	latest := live
 	if fetched {
-		latest = "origin/main"
+		latest = "origin/" + live
 	}
 	if !mergedByPR {
 		merged, err := mergedInto(dir, tip, latest)
@@ -270,19 +273,19 @@ func Cleanup(dir, branch string, pr PRMerge, env []string) (mainUpdated bool, er
 			}
 		}
 	}
-	if fetched && !isAncestor(dir, "refs/heads/main", latest) {
-		return false, platform.Conflict("Local main has commits that aren't on GitHub, so it can't be updated")
+	if fetched && !isAncestor(dir, "refs/heads/"+live, latest) {
+		return false, platform.Conflict("Local " + live + " has commits that aren't on GitHub, so it can't be updated")
 	}
 	original, err := currentBranch(dir)
 	if err != nil {
 		return false, err
 	}
-	if _, err := git(dir, "checkout", "main"); err != nil {
+	if _, err := git(dir, "checkout", live); err != nil {
 		return false, err
 	}
 	if fetched {
 		if _, err := git(dir, "merge", "--ff-only", latest); err != nil {
-			if original != "" && original != "main" {
+			if original != "" && original != live {
 				_, _ = git(dir, "checkout", original)
 			}
 			return false, err

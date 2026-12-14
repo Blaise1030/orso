@@ -103,3 +103,10 @@ Two extra Go tests: `ConfigFromEnv` and `WorkerNameFromWrangler` (no Rust test c
 so the first call once git is ready reads the global identity. `IdentityApplier.ApplyIdentity`
 returns false while git downloads and `ApplyCurrent` then records nothing. Tests:
 managedgit_test.go (the three Rust tests).
+
+## Default branch (26d8cc42)
+
+`CreateDraftPR(repo, head, base, …)`, `OpenTaskPulls(repo, labels, live)`, `MainHead(repo, live)`,
+`LiveURL(repo, live, worker)` and `MainProtection(repo, live)` take the project's default branch
+(callers pass `platform.DefaultBranch`) instead of naming `main`. Tests pass `"main"` like Rust;
+`TestCreateDraftPRSendsTitleBodyAndDraft` also opens one into `master`.

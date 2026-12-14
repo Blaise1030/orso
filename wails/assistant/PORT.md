@@ -74,3 +74,8 @@ downloads come from an httptest stub. `go test -race` passes.
   this when the runtime shuts down).
 - Tests (managedgit_test.go): the 3 descriptors.rs git tests, the 4 manager.rs git tests and the
   resolve.rs child-PATH test, plus a git entry in the test lock (`TestParsesLockAndSelectsTargets`).
+
+## Default branch (26d8cc42)
+
+`GitGuide` regenerated verbatim from the new `GIT_GUIDE` (names `<live>` and how to find it
+with `git rev-parse --abbrev-ref origin/HEAD`). Test: `TestGitGuideNamesHowToFindTheLiveBranch`.

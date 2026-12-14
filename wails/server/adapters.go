@@ -265,8 +265,8 @@ func (g changesGitHub) HasToken() bool             { return g.a.Token() != "" }
 func (g changesGitHub) SignedIn() bool             { return signedIn(g.a) }
 func (g changesGitHub) GitEnv() ([]string, error)  { return g.a.GitEnv() }
 func (g changesGitHub) Identity() changes.Identity { return changes.Identity(g.a.Identity()) }
-func (g changesGitHub) OpenTaskPulls(repo string, labels []string) ([]changes.TaskPull, error) {
-	pulls, err := g.a.OpenTaskPulls(repo, labels)
+func (g changesGitHub) OpenTaskPulls(repo string, labels []string, live string) ([]changes.TaskPull, error) {
+	pulls, err := g.a.OpenTaskPulls(repo, labels, live)
 	out := make([]changes.TaskPull, len(pulls))
 	for i, p := range pulls {
 		out[i] = changes.TaskPull{Number: p.Number, Title: p.Title, Branch: p.Branch, Draft: p.Draft, URL: p.URL}
@@ -293,8 +293,8 @@ func (g changesGitHub) FindPR(repo, branch string) (*changes.PullRequest, error)
 	p, err := g.a.FindPR(repo, branch)
 	return toChangesPR(p), err
 }
-func (g changesGitHub) CreateDraftPR(repo, branch, title, body string, labels []string) (*changes.PullRequest, error) {
-	p, err := g.a.CreateDraftPR(repo, branch, title, body, labels)
+func (g changesGitHub) CreateDraftPR(repo, branch, base, title, body string, labels []string) (*changes.PullRequest, error) {
+	p, err := g.a.CreateDraftPR(repo, branch, base, title, body, labels)
 	return toChangesPR(p), err
 }
 func (g changesGitHub) ClosePR(repo, branch string) (*uint64, error) {
@@ -319,8 +319,8 @@ func (g changesGitHub) MergePR(repo, branch, method string) (*changes.PublishRes
 	}
 	return &changes.PublishResult{Number: r.Number, URL: r.URL, State: string(r.State), MergeSHA: r.MergeSHA, SquashUnavailable: r.SquashUnavailable}, err
 }
-func (g changesGitHub) MainProtection(repo string) changes.BranchProtection {
-	switch g.a.MainProtection(repo) {
+func (g changesGitHub) MainProtection(repo, live string) changes.BranchProtection {
+	switch g.a.MainProtection(repo, live) {
 	case github.Protected:
 		return changes.Protected
 	case github.Unprotected:
@@ -336,12 +336,14 @@ func (g changesGitHub) PreviewURL(repo, sha string) (*string, error) {
 	u, err := g.a.PreviewURL(repo, sha)
 	return optional(u), err
 }
-func (g changesGitHub) LiveURL(repo, worker string) (*string, error) {
-	u, err := g.a.LiveURL(repo, worker)
+func (g changesGitHub) LiveURL(repo, live, worker string) (*string, error) {
+	u, err := g.a.LiveURL(repo, live, worker)
 	return optional(u), err
 }
-func (g changesGitHub) WorkerName(dir string) string         { return g.worker(dir) }
-func (g changesGitHub) MainHead(repo string) (string, error) { return g.a.MainHead(repo) }
+func (g changesGitHub) WorkerName(dir string) string { return g.worker(dir) }
+func (g changesGitHub) MainHead(repo, live string) (string, error) {
+	return g.a.MainHead(repo, live)
+}
 
 // reviewGitHub is review.GitHub.
 type reviewGitHub struct {

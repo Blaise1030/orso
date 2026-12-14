@@ -966,11 +966,12 @@ func (a *Auth) ClosePR(repo, headBranch string) (uint64, error) {
 	return pull.Number, nil
 }
 
-// CreateDraftPR opens a draft pull request from headBranch into main, tagged with labels.
-func (a *Auth) CreateDraftPR(repo, headBranch, title, body string, labels []string) (*PullRequest, error) {
+// CreateDraftPR opens a draft pull request from headBranch into base (the project's default
+// branch, platform.DefaultBranch), tagged with labels.
+func (a *Auth) CreateDraftPR(repo, headBranch, base, title, body string, labels []string) (*PullRequest, error) {
 	var p apiPull
 	if err := a.apiJSON(http.MethodPost, "/repos/"+repo+"/pulls", map[string]any{
-		"title": title, "head": headBranch, "base": "main", "draft": true, "body": body,
+		"title": title, "head": headBranch, "base": base, "draft": true, "body": body,
 	}, &p); err != nil {
 		return nil, err
 	}
@@ -1382,8 +1383,8 @@ func (a *Auth) ReviewInbox(repo string, labels []string, me string) (*ReviewInbo
 }
 
 // OpenTaskPulls: open task PRs, drafts included, from the repository itself (no forks) and not
-// headed by main. One listing, nothing per PR.
-func (a *Auth) OpenTaskPulls(repo string, labels []string) ([]TaskPull, error) {
+// headed by the default branch live. One listing, nothing per PR.
+func (a *Auth) OpenTaskPulls(repo string, labels []string, live string) ([]TaskPull, error) {
 	pulls, err := a.openPulls(repo)
 	if err != nil {
 		return nil, err
@@ -1394,7 +1395,7 @@ func (a *Auth) OpenTaskPulls(repo string, labels []string) ([]TaskPull, error) {
 			continue
 		}
 		h := p.Head
-		if h.Repo == nil || !strings.EqualFold(h.Repo.FullName, repo) || h.Ref == "" || strings.EqualFold(h.Ref, "main") {
+		if h.Repo == nil || !strings.EqualFold(h.Repo.FullName, repo) || h.Ref == "" || strings.EqualFold(h.Ref, live) {
 			continue
 		}
 		out = append(out, TaskPull{Number: p.Number, Title: p.Title, Branch: h.Ref, Draft: p.Draft, URL: p.HTMLURL})
@@ -1874,11 +1875,12 @@ func (a *Auth) PreviewURL(repo, sha string) (string, error) {
 	return a.successfulDeployURL(repo, mine, anyURL), nil
 }
 
-// LiveURL is the production site URL: a successful deployment of main's tip, else the newest
+// LiveURL is the production site URL: a successful deployment of the tip of GitHub's live branch
+// (the project's default branch, main usually), else the newest
 // successful production deployment, else (Workers previews only) production derived from a
 // recent preview and the worker name. "" when none says.
-func (a *Auth) LiveURL(repo, workerName string) (string, error) {
-	if sha, err := a.MainHead(repo); err == nil {
+func (a *Auth) LiveURL(repo, live, workerName string) (string, error) {
+	if sha, err := a.MainHead(repo, live); err == nil {
 		u, err := a.PreviewURL(repo, sha)
 		if err != nil || u != "" {
 			return u, err
@@ -1908,9 +1910,10 @@ func (a *Auth) DeployState(repo, sha string) DeployState {
 	return deployStateOf(runs)
 }
 
-// MainProtection is main's branch protection on repo, from the classic endpoint and rulesets
-// (read concurrently); unknown on anything unclear or after protectionTimeout. Never fails.
-func (a *Auth) MainProtection(repo string) BranchProtection {
+// MainProtection is the branch protection of live (the project's default branch) on repo, from
+// the classic endpoint and rulesets (read concurrently); unknown on anything unclear or after
+// protectionTimeout. Never fails.
+func (a *Auth) MainProtection(repo, live string) BranchProtection {
 	token := a.Token()
 	if token == "" {
 		return ProtectionUnknown
@@ -1935,7 +1938,7 @@ func (a *Auth) MainProtection(repo string) BranchProtection {
 	var rulesNeedPR *bool
 	var wg sync.WaitGroup
 	wg.Go(func() {
-		res, body, ok := get("/repos/" + repo + "/branches/main/protection")
+		res, body, ok := get("/repos/" + repo + "/branches/" + live + "/protection")
 		switch {
 		case !ok:
 		case success(res.StatusCode):
@@ -1950,7 +1953,7 @@ func (a *Auth) MainProtection(repo string) BranchProtection {
 		}
 	})
 	wg.Go(func() {
-		res, body, ok := get("/repos/" + repo + "/rules/branches/main")
+		res, body, ok := get("/repos/" + repo + "/rules/branches/" + live)
 		if !ok || !success(res.StatusCode) {
 			return
 		}

@@ -34,3 +34,7 @@ Uses `platform.CheckpointSHA` (added for this port; `Checkpoint` now wraps it).
 
 `Log` and `resolve` check git is ready first, so a download is never read as "no commits" or
 "no such checkpoint".
+
+## Default branch (26d8cc42)
+
+`RequireChange` and the log's unpublished set use `platform.DefaultBranch` instead of `main`.

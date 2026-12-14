@@ -755,14 +755,14 @@ func (a *Auth) CanPush(repo string) (bool, error) {
 	return r.Permissions != nil && r.Permissions.Push, nil
 }
 
-// MainHead is the commit GitHub's main currently points at.
-func (a *Auth) MainHead(repo string) (string, error) {
+// MainHead is the commit GitHub's live branch (the project's default branch) currently points at.
+func (a *Auth) MainHead(repo, live string) (string, error) {
 	var b struct {
 		Commit struct {
 			SHA string `json:"sha"`
 		} `json:"commit"`
 	}
-	err := a.getJSON("/repos/"+repo+"/branches/main", &b)
+	err := a.getJSON("/repos/"+repo+"/branches/"+live, &b)
 	return b.Commit.SHA, err
 }
 

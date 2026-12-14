@@ -88,3 +88,20 @@ shutdown forget waiting sides. `StartupSweep` returns the repos it could not pru
 managedgit_test.go (conflict_preview.rs's two waiting tests, the process-wide prune and
 conflicts.rs's process-wide git). Not ported: mod.rs `get_latest_runs_the_process_wide_git`
 (covered by the shared `gitRaw` path).
+
+## Default branch (26d8cc42)
+
+Every use of `main` goes through `DefaultBranch` (= `platform.DefaultBranch`, src/git.rs
+`default_branch`): create (fetch, start point, dirty carry), `IsTaskBranch`/marked branches,
+list, pick up, leave, discard, `RequireChange`, `HasEdits`, `NeedsLatest`, Get latest (fetch,
+fast-forward, "Get latest from <default>", the untracked-files message), conflict sessions'
+merge message, cleanup (fetch, messages, checkout) and the update route's incoming ref.
+`IsMain` became `IsDefaultBranch(branch, default)`, still case-insensitive. The `GitHub` seam
+takes the live branch: `OpenTaskPulls(repo, labels, live)`, `CreateDraftPR(repo, branch, base,
+…)`, `MainProtection(repo, live)`, `LiveURL(repo, live, worker)`, `MainHead(repo, live)`. Wire:
+`GET /api/changes` adds `defaultBranch`; leave, cleanup and delete answer it as `branch`.
+Tests: default_branch_test.go ports tests/changes/default_branch.rs (all but the review test,
+which is in wails/review). `routes_name_master_as_the_live_branch` runs against a recording fake
+`GitHub` (which live branch each call named) instead of a fake HTTP API, and clones with plain
+`git clone` instead of the projects registry; `a_template_project_lists_main_as_the_live_branch`
+uses a seeded `init -b main` repo. Go-only extra in that test: DELETE answers `master`.

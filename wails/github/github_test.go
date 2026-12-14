@@ -565,7 +565,7 @@ func TestMainHeadReadsTheGithubBranchTip(t *testing.T) {
 		}
 		jsonReply(w, 200, map[string]any{"name": "main", "commit": map[string]string{"sha": "abc"}})
 	}))
-	if sha, err := statusAuth(t, base).MainHead("acme/site"); sha != "abc" || err != nil {
+	if sha, err := statusAuth(t, base).MainHead("acme/site", "main"); sha != "abc" || err != nil {
 		t.Fatal(sha, err)
 	}
 }

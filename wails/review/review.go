@@ -35,15 +35,17 @@ func gitEnv(dir string, env []string, args ...string) (string, error) {
 	return out, nil
 }
 
-// FetchHead fetches change number's head into refs/orso/review/<n> (and refreshes origin/main),
+// FetchHead fetches change number's head into refs/orso/review/<n> (and refreshes
+// origin/<default>, see platform.DefaultBranch),
 // returning the head's full sha. env ("K=V") carries credentials for the fetch.
 func FetchHead(dir string, number uint64, env []string) (string, error) {
 	l := platform.Lock(dir)
 	l.Lock()
 	defer l.Unlock()
 	ours := reviewRef(number)
+	live := platform.DefaultBranch(dir)
 	_, err := platform.Git(dir, "", untranslated(env), "fetch", "origin",
-		"+refs/pull/"+strconv.FormatUint(number, 10)+"/head:"+ours, "+refs/heads/main:refs/remotes/origin/main")
+		"+refs/pull/"+strconv.FormatUint(number, 10)+"/head:"+ours, "+refs/heads/"+live+":refs/remotes/origin/"+live)
 	if err != nil {
 		var f *platform.GitFailure
 		if errors.As(err, &f) && strings.Contains(f.Stderr, "couldn't find remote ref") {
@@ -55,10 +57,11 @@ func FetchHead(dir string, number uint64, env []string) (string, error) {
 	return strings.TrimSpace(sha), err
 }
 
-// Diff is what the change at headSha does relative to where it left origin/main, limited to
+// Diff is what the change at headSha does relative to where it left origin/<default>
+// (platform.DefaultBranch), limited to
 // scope (the settings' site prefix, e.g. "site/"; "" for the whole repo).
 func Diff(dir, headSha, scope string) (string, error) {
-	base, err := gitEnv(dir, nil, "merge-base", "origin/main", headSha)
+	base, err := gitEnv(dir, nil, "merge-base", "origin/"+platform.DefaultBranch(dir), headSha)
 	if err != nil {
 		return "", err
 	}

@@ -171,8 +171,8 @@ func (g *fakeGitHub) GitEnv() ([]string, error) {
 func (g *fakeGitHub) Identity() Identity { return Identity{Name: "Ada", Email: "ada@example.com"} }
 
 // OpenTaskPulls filters like src/github open_task_pulls: open, unmerged, a content/* head or
-// one of labels (any case), from this repo, never main.
-func (g *fakeGitHub) OpenTaskPulls(repo string, labels []string) ([]TaskPull, error) {
+// one of labels (any case), from this repo, never the default branch live.
+func (g *fakeGitHub) OpenTaskPulls(repo string, labels []string, live string) ([]TaskPull, error) {
 	pulls, err := g.call()
 	if err != nil {
 		return nil, err
@@ -193,7 +193,7 @@ func (g *fakeGitHub) OpenTaskPulls(repo string, labels []string) ([]TaskPull, er
 		if head == "" {
 			head = repo
 		}
-		if p.State == "closed" || p.Merged || !task || !strings.EqualFold(head, repo) || p.Branch == "" || strings.EqualFold(p.Branch, "main") {
+		if p.State == "closed" || p.Merged || !task || !strings.EqualFold(head, repo) || p.Branch == "" || strings.EqualFold(p.Branch, live) {
 			continue
 		}
 		out = append(out, TaskPull{Number: p.Number, Title: p.Title, Branch: p.Branch, Draft: p.Draft,
@@ -237,7 +237,7 @@ func (g *fakeGitHub) FindPR(repo, branch string) (*PullRequest, error) {
 	return &PullRequest{Number: p.Number, HTMLURL: fmt.Sprintf("https://github.com/%s/pull/%d", repo, p.Number), Title: p.Title, Draft: p.Draft}, nil
 }
 
-func (g *fakeGitHub) CreateDraftPR(string, string, string, string, []string) (*PullRequest, error) {
+func (g *fakeGitHub) CreateDraftPR(string, string, string, string, string, []string) (*PullRequest, error) {
 	if _, err := g.call(); err != nil {
 		return nil, err
 	}
@@ -273,15 +273,17 @@ func (g *fakeGitHub) ConvertToDraft(string, string) (*PRStatus, error) {
 func (g *fakeGitHub) MergePR(string, string, string) (*PublishResult, error) {
 	return nil, githubErr("not in the fake")
 }
-func (g *fakeGitHub) MainProtection(string) BranchProtection { return ProtectionUnknown }
+func (g *fakeGitHub) MainProtection(string, string) BranchProtection { return ProtectionUnknown }
 func (g *fakeGitHub) BranchSettingsURL(repo string) string {
 	return "https://github.com/" + repo + "/settings/branches"
 }
-func (g *fakeGitHub) DeployState(string, string) string          { return DeployUnknown }
-func (g *fakeGitHub) PreviewURL(string, string) (*string, error) { return nil, nil }
-func (g *fakeGitHub) LiveURL(string, string) (*string, error)    { return nil, nil }
-func (g *fakeGitHub) WorkerName(string) string                   { return "" }
-func (g *fakeGitHub) MainHead(string) (string, error)            { return "", githubErr("not in the fake") }
+func (g *fakeGitHub) DeployState(string, string) string               { return DeployUnknown }
+func (g *fakeGitHub) PreviewURL(string, string) (*string, error)      { return nil, nil }
+func (g *fakeGitHub) LiveURL(string, string, string) (*string, error) { return nil, nil }
+func (g *fakeGitHub) WorkerName(string) string                        { return "" }
+func (g *fakeGitHub) MainHead(string, string) (string, error) {
+	return "", githubErr("not in the fake")
+}
 
 // yamlSettings reads prLabels from the project's orso.yml (default ["orso"]).
 type yamlSettings struct{}

@@ -25,6 +25,16 @@ func must[T any](v T, err error) T {
 	return v
 }
 
+func TestGitGuideNamesHowToFindTheLiveBranch(t *testing.T) {
+	// A clone whose default branch is master must not be told to merge origin/main.
+	if strings.Contains(GitGuide, "origin/main") ||
+		!strings.Contains(GitGuide, "git rev-parse --abbrev-ref origin/HEAD") ||
+		!strings.Contains(GitGuide, "git fetch origin <live> && git merge origin/<live>") ||
+		!strings.Contains(GitGuide, "it is `main`") {
+		t.Fatal("guide doesn't say how to find the live branch")
+	}
+}
+
 func TestGitGuideKeepsTheAgentInThisFolder(t *testing.T) {
 	if !strings.Contains(GitGuide, "Never create or use a git worktree") || !strings.Contains(AgentGuide(), "`git worktree add`") {
 		t.Fatal("guide lost the worktree rule")

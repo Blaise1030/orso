@@ -58,3 +58,15 @@ Not ported (need the real router / CLI, which is not this package):
 
 Tests: `gitbin_test.go` ports the src/git.rs managed-git unit tests (program per GitBin, 503,
 every helper through the process-wide git, `when_ready` stop/stop_all deadline/run in progress).
+
+## Default branch (26d8cc42, src/git.rs)
+
+| Rust | Go | Status |
+|---|---|---|
+| `FALLBACK_DEFAULT_BRANCH`, `default_branch`, `default_branch_from` | `FallbackDefaultBranch`, `DefaultBranch`, `DefaultBranchFrom(out, ok)` (git.go) | ported: `symbolic-ref --quiet refs/remotes/origin/HEAD` through the process-wide git, not cached, no `remote set-head`; unsafe names fall back to `main` |
+| `ChangeBranch::is_default` | `IsDefaultBranch` | ported (case-insensitive) |
+| `unpublished`, `branch_diff` base | `GetBranchDiff` (`origin/<default>` then `<default>`); unpublished lives in wails/checkpoints and wails/content | ported |
+
+Test: `TestDefaultBranchReadsOriginHeadAndFallsBackToMain` (the src/git.rs unit test).
+Difference: Rust's `char::is_alphanumeric` is Unicode Alphabetic/Numeric; Go uses
+`unicode.IsLetter || unicode.IsNumber`, which differ only on combining marks (no test depends on it).

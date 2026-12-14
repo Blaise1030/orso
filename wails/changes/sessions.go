@@ -229,7 +229,7 @@ func (c *ConflictSessions) finish(id string, author Identity, previews *Conflict
 			return "", platform.Conflict("The proposed result has a build error: " + st.Errors)
 		}
 	}
-	commit, err := MergeCommit(s.Dir, candidate.Tree, s.Tip, s.Incoming, author, "Get latest from main")
+	commit, err := MergeCommit(s.Dir, candidate.Tree, s.Tip, s.Incoming, author, "Get latest from "+DefaultBranch(s.Dir))
 	if err != nil {
 		return "", err
 	}

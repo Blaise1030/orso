@@ -91,29 +91,33 @@ type GitHub interface {
 	GitEnv() ([]string, error)
 	// Identity is the signed-in person's commit identity, or orso's.
 	Identity() Identity
-	OpenTaskPulls(repo string, labels []string) ([]TaskPull, error)
+	// OpenTaskPulls leaves out PRs headed by the default branch live.
+	OpenTaskPulls(repo string, labels []string, live string) ([]TaskPull, error)
 	// PRStates: each branch's PR, nil when it has none or GitHub didn't answer within perBranch.
 	PRStates(repo string, branches []string, perBranch time.Duration) []*PRRef
 	PRRef(repo, branch string) (*PRRef, error)
 	PRStatus(repo, branch string) (*PRStatus, error)
 	FindPR(repo, branch string) (*PullRequest, error)
-	CreateDraftPR(repo, branch, title, body string, labels []string) (*PullRequest, error)
+	// CreateDraftPR opens a draft PR from branch into base (the project's default branch).
+	CreateDraftPR(repo, branch, base, title, body string, labels []string) (*PullRequest, error)
 	// ClosePR closes branch's open PR, returning its number (nil without one).
 	ClosePR(repo, branch string) (*uint64, error)
 	MarkReadyForReview(repo, branch string) (*PRStatus, error)
 	ConvertToDraft(repo, branch string) (*PRStatus, error)
 	// MergePR publishes; method is "squash" or "merge".
 	MergePR(repo, branch, method string) (*PublishResult, error)
-	MainProtection(repo string) BranchProtection
+	// MainProtection is the protection of live (the project's default branch).
+	MainProtection(repo, live string) BranchProtection
 	BranchSettingsURL(repo string) string
 	DeployState(repo, sha string) string
 	PreviewURL(repo, sha string) (*string, error)
-	// LiveURL: the site of GitHub's main tip; worker is the project's Cloudflare worker name
-	// ("" without one).
-	LiveURL(repo, worker string) (*string, error)
+	// LiveURL: the site of the tip of GitHub's live branch (the project's default branch);
+	// worker is the project's Cloudflare worker name ("" without one).
+	LiveURL(repo, live, worker string) (*string, error)
 	// WorkerName is src/github project_worker_name: from wrangler config, "" when none.
 	WorkerName(projectDir string) string
-	MainHead(repo string) (string, error)
+	// MainHead is the tip of GitHub's live branch (the project's default branch).
+	MainHead(repo, live string) (string, error)
 }
 
 // Settings is what changes reads from a project's orso.json/orso.yml (src/settings).

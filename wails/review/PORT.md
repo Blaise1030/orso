@@ -46,3 +46,10 @@ Extras: `TestImageTypesComeFromTheBytes` (image_type.rs), `TestShotsBodyNeedsSer
 ## Managed git (403d4989)
 
 Git failures keep `git_not_ready` (`platform.AsGitErr`) instead of turning it into GIT_ERR.
+
+## Default branch (26d8cc42)
+
+`FetchHead` refreshes `origin/<default>` and `Diff` takes the merge base with it
+(`platform.DefaultBranch`); the preview's `LiveURL` gets the live branch too. Test:
+default_branch_test.go (`reviewing_a_change_fetches_and_diffs_against_origin_master` of
+tests/changes/default_branch.rs).

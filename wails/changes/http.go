@@ -252,12 +252,13 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request) {
 	platform.Reply(w, http.StatusCreated, change, err)
 }
 
-// pickable: the task PRs the Tasks list offers as remote rows: any head but main, once each.
-func pickable(pulls []TaskPull) []TaskPull {
+// pickable: the task PRs the Tasks list offers as remote rows: any head but the project's
+// default branch live, once each.
+func pickable(pulls []TaskPull, live string) []TaskPull {
 	seen := map[string]bool{}
 	out := []TaskPull{}
 	for _, p := range pulls {
-		if !IsMain(p.Branch) && !seen[p.Branch] {
+		if !IsDefaultBranch(p.Branch, live) && !seen[p.Branch] {
 			seen[p.Branch] = true
 			out = append(out, p)
 		}
@@ -274,14 +275,15 @@ func (s *Service) taskPulls(p platform.Project) ([]TaskPull, error) {
 		return nil, platform.BadReq("sign in to GitHub to pick up a task")
 	}
 	labels := s.prLabels(p.Dir)
-	pulls, err, ok := within(prStateTimeout, func() ([]TaskPull, error) { return s.GitHub.OpenTaskPulls(p.Repo, labels) })
+	live := DefaultBranch(p.Dir)
+	pulls, err, ok := within(prStateTimeout, func() ([]TaskPull, error) { return s.GitHub.OpenTaskPulls(p.Repo, labels, live) })
 	if !ok {
 		return nil, githubErr("GitHub didn't answer in time")
 	}
 	if err != nil {
 		return nil, err
 	}
-	return pickable(pulls), nil
+	return pickable(pulls, live), nil
 }
 
 func changeJSON(c Change) map[string]any {
@@ -292,7 +294,9 @@ func changeJSON(c Change) map[string]any {
 	return v
 }
 
-// GET /api/changes?project= → {changes: [{branch, title, lastEdited, prState?, remote?}]}.
+// GET /api/changes?project= → {changes: [{branch, title, lastEdited, prState?, remote?}],
+// defaultBranch}. defaultBranch is the project's live branch (DefaultBranch: what the clone's
+// origin/HEAD names, else main).
 // prState is best effort (a GitHub project while signed in). After the local tasks, a remote
 // row for each open task PR whose head isn't a local task. When GitHub answers, a picked-up
 // non-content/* branch with no open task PR is unmarked and left out.
@@ -368,7 +372,7 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 	if items == nil {
 		items = []map[string]any{}
 	}
-	platform.Reply(w, http.StatusOK, map[string]any{"changes": items}, nil)
+	platform.Reply(w, http.StatusOK, map[string]any{"changes": items, "defaultBranch": DefaultBranch(p.Dir)}, nil)
 }
 
 // GET /api/changes/active?project= → {branch, title}, or 404 on main.
@@ -412,7 +416,7 @@ func (s *Service) switchTo(w http.ResponseWriter, r *http.Request) {
 // task PR. Anything else, GitHub failing or nobody signed in included, is 400 before any save
 // or git call. Then fetch it, check it out (clean tree) and title it after its PR.
 func (s *Service) pickUp(id string, p platform.Project, branch string) (*Change, error) {
-	if !validBranchName(branch) || IsMain(branch) {
+	if !validBranchName(branch) || IsDefaultBranch(branch, DefaultBranch(p.Dir)) {
 		return nil, platform.BadReq("not a task branch: " + branch)
 	}
 	pulls, err := s.taskPulls(p)
@@ -459,7 +463,8 @@ func (s *Service) pickUp(id string, p platform.Project, branch string) (*Change,
 	return change, nil
 }
 
-// POST /api/changes/leave {project} → {branch: "main"}, keeping every change branch.
+// POST /api/changes/leave {project} → {branch}: the default branch (main unless the clone's
+// origin/HEAD names another), checked out, keeping every change branch.
 func (s *Service) leave(w http.ResponseWriter, r *http.Request) {
 	id, p, _, err := s.bodyProject(r, `{"project": string}`)
 	if err == nil {
@@ -471,16 +476,21 @@ func (s *Service) leave(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		s.restartPreview(id)
 	}
-	platform.Reply(w, http.StatusOK, map[string]any{"branch": "main"}, err)
+	var body map[string]any
+	if err == nil {
+		body = map[string]any{"branch": DefaultBranch(p.Dir)}
+	}
+	platform.Reply(w, http.StatusOK, body, err)
 }
 
-// protectionHint: {settingsUrl, docsUrl} only when main is known to be unprotected and the
-// hint is not dismissed (read now; once dismissed, GitHub is not asked at all), else nil.
-func (s *Service) protectionHint(project, repo string) any {
+// protectionHint: {settingsUrl, docsUrl} only when live (the default branch) is known to be
+// unprotected and the hint is not dismissed (read now; once dismissed, GitHub is not asked at
+// all), else nil.
+func (s *Service) protectionHint(project, repo, live string) any {
 	if s.HintDismissed != nil && s.HintDismissed(project) {
 		return nil
 	}
-	if s.GitHub.MainProtection(repo) != Unprotected {
+	if s.GitHub.MainProtection(repo, live) != Unprotected {
 		return nil
 	}
 	return map[string]any{"settingsUrl": s.GitHub.BranchSettingsURL(repo), "docsUrl": ProtectionDocsPath}
@@ -498,7 +508,7 @@ func (s *Service) findOrOpenPR(p platform.Project, change *Change) (*PullRequest
 	if body == "" {
 		body = "Preview of change: " + strings.TrimSpace(change.Title)
 	}
-	return s.GitHub.CreateDraftPR(p.Repo, change.Branch, strings.TrimSpace(change.Title), body, s.prLabels(p.Dir))
+	return s.GitHub.CreateDraftPR(p.Repo, change.Branch, DefaultBranch(p.Dir), strings.TrimSpace(change.Title), body, s.prLabels(p.Dir))
 }
 
 // POST /api/changes/{branch}/share {project} → {branch, title, prUrl, protectionHint}: pushes
@@ -531,7 +541,7 @@ func (s *Service) share(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		return map[string]any{"branch": change.Branch, "title": change.Title, "prUrl": pr.HTMLURL,
-			"protectionHint": s.protectionHint(id, p.Repo)}, nil
+			"protectionHint": s.protectionHint(id, p.Repo, DefaultBranch(p.Dir))}, nil
 	}()
 	platform.Reply(w, http.StatusOK, body, err)
 }
@@ -731,12 +741,13 @@ func (s *Service) deployURL(w http.ResponseWriter, r *http.Request) {
 	platform.Reply(w, http.StatusOK, map[string]any{"url": url, "state": state}, err)
 }
 
-// GET /api/changes/live?project= → {url}: the deployment of GitHub's main tip, else null.
+// GET /api/changes/live?project= → {url}: the deployment of the tip of GitHub's default branch,
+// else null.
 func (s *Service) live(w http.ResponseWriter, r *http.Request) {
 	_, p, err := s.queryProject(r)
 	var url *string
 	if err == nil && p.Repo != "" {
-		url, _ = s.GitHub.LiveURL(p.Repo, s.GitHub.WorkerName(p.Dir))
+		url, _ = s.GitHub.LiveURL(p.Repo, DefaultBranch(p.Dir), s.GitHub.WorkerName(p.Dir))
 	}
 	platform.Reply(w, http.StatusOK, map[string]any{"url": url}, err)
 }
@@ -749,7 +760,7 @@ func (s *Service) syncNeeded(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		remote, headErr := "", error(nil)
 		if p.Repo != "" {
-			remote, headErr = s.GitHub.MainHead(p.Repo)
+			remote, headErr = s.GitHub.MainHead(p.Repo, DefaultBranch(p.Dir))
 		}
 		if headErr == nil {
 			needed = NeedsLatest(p.Dir, remote)
@@ -844,9 +855,10 @@ func (s *Service) runUpdate(id string, leaveCheckout bool) (*updateResult, error
 		delete(s.pending, id)
 	}
 	s.pendingMu.Unlock()
-	incomingRef := "refs/heads/main"
+	live := DefaultBranch(p.Dir)
+	incomingRef := "refs/heads/" + live
 	if u.MainDiverged {
-		incomingRef = "refs/remotes/origin/main"
+		incomingRef = "refs/remotes/origin/" + live
 	}
 	incoming, err := Text(p.Dir, "rev-parse", "--verify", incomingRef)
 	if err != nil {
@@ -1064,8 +1076,9 @@ func (s *Service) abandonConflict(w http.ResponseWriter, r *http.Request) {
 	platform.Reply(w, http.StatusOK, map[string]any{"abandoned": true}, err)
 }
 
-// POST /api/changes/{branch}/cleanup {project} → {branch: "main", mainUpdated}: deletes a
-// merged change's local branch and returns to an up-to-date main.
+// POST /api/changes/{branch}/cleanup {project} → {branch, mainUpdated}, branch being the
+// default branch (main unless the clone's origin/HEAD names another): deletes a merged change's
+// local branch and returns to an up-to-date default branch.
 func (s *Service) cleanup(w http.ResponseWriter, r *http.Request) {
 	branch := r.PathValue("branch")
 	id, p, _, err := s.bodyProject(r, `{"project": string}`)
@@ -1097,16 +1110,20 @@ func (s *Service) cleanup(w http.ResponseWriter, r *http.Request) {
 			s.restartPreview(id)
 		}
 	}
-	platform.Reply(w, http.StatusOK, map[string]any{"branch": "main", "mainUpdated": mainUpdated}, err)
+	var body map[string]any
+	if err == nil {
+		body = map[string]any{"branch": DefaultBranch(p.Dir), "mainUpdated": mainUpdated}
+	}
+	platform.Reply(w, http.StatusOK, body, err)
 }
 
 // DELETE /api/changes/{branch}?project= → {branch, closedPr}: closes its open PR and deletes
 // its GitHub branch first (so a refusal there leaves the change intact), then the local
-// branch, moving to main first when it is checked out.
+// branch, moving to the default branch first when it is checked out.
 func (s *Service) discard(w http.ResponseWriter, r *http.Request) {
 	branch := r.PathValue("branch")
 	id, p, err := s.queryProject(r)
-	now := "main"
+	now := ""
 	var closed *uint64
 	if err == nil {
 		err = func() error {
@@ -1146,13 +1163,15 @@ func (s *Service) discard(w http.ResponseWriter, r *http.Request) {
 			}
 			if left {
 				s.restartPreview(id)
-				return nil
-			}
-			active, err := Active(p.Dir)
-			if active != nil {
+			} else if active, err := Active(p.Dir); err != nil {
+				return err
+			} else if active != nil {
 				now = active.Branch
 			}
-			return err
+			if now == "" {
+				now = DefaultBranch(p.Dir)
+			}
+			return nil
 		}()
 	}
 	platform.Reply(w, http.StatusOK, map[string]any{"branch": now, "closedPr": closed}, err)
@@ -1161,30 +1180,32 @@ func (s *Service) discard(w http.ResponseWriter, r *http.Request) {
 // signedOut is the GitHub seam when none is wired: nobody is signed in.
 type signedOut struct{}
 
-func (signedOut) HasToken() bool                                     { return false }
-func (signedOut) SignedIn() bool                                     { return false }
-func (signedOut) GitEnv() ([]string, error)                          { return nil, notSignedIn() }
-func (signedOut) Identity() Identity                                 { return Identity{Name: "orso", Email: "orso@localhost"} }
-func (signedOut) OpenTaskPulls(string, []string) ([]TaskPull, error) { return nil, notSignedIn() }
+func (signedOut) HasToken() bool            { return false }
+func (signedOut) SignedIn() bool            { return false }
+func (signedOut) GitEnv() ([]string, error) { return nil, notSignedIn() }
+func (signedOut) Identity() Identity        { return Identity{Name: "orso", Email: "orso@localhost"} }
+func (signedOut) OpenTaskPulls(string, []string, string) ([]TaskPull, error) {
+	return nil, notSignedIn()
+}
 func (signedOut) PRStates(_ string, b []string, _ time.Duration) []*PRRef {
 	return make([]*PRRef, len(b))
 }
 func (signedOut) PRRef(string, string) (*PRRef, error)        { return nil, notSignedIn() }
 func (signedOut) PRStatus(string, string) (*PRStatus, error)  { return nil, notSignedIn() }
 func (signedOut) FindPR(string, string) (*PullRequest, error) { return nil, notSignedIn() }
-func (signedOut) CreateDraftPR(string, string, string, string, []string) (*PullRequest, error) {
+func (signedOut) CreateDraftPR(string, string, string, string, string, []string) (*PullRequest, error) {
 	return nil, notSignedIn()
 }
 func (signedOut) ClosePR(string, string) (*uint64, error)                { return nil, notSignedIn() }
 func (signedOut) MarkReadyForReview(string, string) (*PRStatus, error)   { return nil, notSignedIn() }
 func (signedOut) ConvertToDraft(string, string) (*PRStatus, error)       { return nil, notSignedIn() }
 func (signedOut) MergePR(string, string, string) (*PublishResult, error) { return nil, notSignedIn() }
-func (signedOut) MainProtection(string) BranchProtection                 { return ProtectionUnknown }
+func (signedOut) MainProtection(string, string) BranchProtection         { return ProtectionUnknown }
 func (signedOut) BranchSettingsURL(repo string) string {
 	return "https://github.com/" + repo + "/settings/branches"
 }
-func (signedOut) DeployState(string, string) string          { return DeployUnknown }
-func (signedOut) PreviewURL(string, string) (*string, error) { return nil, notSignedIn() }
-func (signedOut) LiveURL(string, string) (*string, error)    { return nil, notSignedIn() }
-func (signedOut) WorkerName(string) string                   { return "" }
-func (signedOut) MainHead(string) (string, error)            { return "", notSignedIn() }
+func (signedOut) DeployState(string, string) string               { return DeployUnknown }
+func (signedOut) PreviewURL(string, string) (*string, error)      { return nil, notSignedIn() }
+func (signedOut) LiveURL(string, string, string) (*string, error) { return nil, notSignedIn() }
+func (signedOut) WorkerName(string) string                        { return "" }
+func (signedOut) MainHead(string, string) (string, error)         { return "", notSignedIn() }

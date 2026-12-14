@@ -51,7 +51,7 @@ type unprotectedGitHub struct {
 	lookups atomic.Int64
 }
 
-func (g *unprotectedGitHub) MainProtection(string) BranchProtection {
+func (g *unprotectedGitHub) MainProtection(string, string) BranchProtection {
 	g.lookups.Add(1)
 	return Unprotected
 }
@@ -59,7 +59,7 @@ func (g *unprotectedGitHub) MainProtection(string) BranchProtection {
 func TestProtectionHintLinksSettingsAndTheBundledDocs(t *testing.T) {
 	gh := &unprotectedGitHub{}
 	s := New(Deps{GitHub: gh})
-	hint := s.protectionHint("site", "acme/site")
+	hint := s.protectionHint("site", "acme/site", "main")
 	if toJSON(hint) != `{"docsUrl":"/api/docs/branch-protection","settingsUrl":"https://github.com/acme/site/settings/branches"}` || gh.lookups.Load() != 1 {
 		t.Fatal(hint)
 	}
@@ -70,7 +70,7 @@ func TestProtectionHintReadsTheDismissalAtLookupTime(t *testing.T) {
 	dismissed := false
 	s := New(Deps{GitHub: gh, HintDismissed: func(string) bool { return dismissed }})
 	dismissed = true // dismissed after the share started: no hint, no lookup
-	if hint := s.protectionHint("site", "acme/site"); hint != nil || gh.lookups.Load() != 0 {
+	if hint := s.protectionHint("site", "acme/site", "main"); hint != nil || gh.lookups.Load() != 0 {
 		t.Fatal(hint)
 	}
 }

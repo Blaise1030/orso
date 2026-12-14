@@ -118,12 +118,20 @@ func TestCreateDraftPRSendsTitleBodyAndDraft(t *testing.T) {
 			jsonReply(w, 201, obj{"number": 1, "html_url": "https://github.com/acme/site/pull/1", "title": "Launch week", "draft": true})
 		},
 	})
-	pr, err := statusAuth(t, base).CreateDraftPR("acme/site", "content/launch-week", PRTitle("Launch week"), PRBody("Launch week", ""), []string{"orso"})
+	pr, err := statusAuth(t, base).CreateDraftPR("acme/site", "content/launch-week", "main", PRTitle("Launch week"), PRBody("Launch week", ""), []string{"orso"})
 	if err != nil || pr.Number != 1 {
 		t.Fatal(pr, err)
 	}
 	jsonEq(t, seen.all(), `[{"draft":true,"title":"Launch week","body":"Preview of change: Launch week","head":"content/launch-week","base":"main"}]`)
 	jsonEq(t, labels.all(), `[{"labels":["orso"]}]`)
+
+	// A repo whose default branch is master gets its pull requests into master.
+	if _, err := statusAuth(t, base).CreateDraftPR("acme/site", "content/x", "master", "X", "b", nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := seen.all(); len(got) != 2 || got[1]["base"] != "master" {
+		t.Fatal(got)
+	}
 }
 
 func TestCreateDraftPRSurvivesARefusedLabel(t *testing.T) {
@@ -131,7 +139,7 @@ func TestCreateDraftPRSurvivesARefusedLabel(t *testing.T) {
 		"POST /repos/acme/site/issues/2/labels": func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(403) },
 		"POST /repos/acme/site/pulls":           reply(201, obj{"number": 2, "html_url": "https://github.com/acme/site/pull/2", "title": "X", "draft": true}),
 	})
-	pr, err := statusAuth(t, base).CreateDraftPR("acme/site", "content/x", "X", "b", []string{"orso"})
+	pr, err := statusAuth(t, base).CreateDraftPR("acme/site", "content/x", "main", "X", "b", []string{"orso"})
 	if err != nil || pr.Number != 2 {
 		t.Fatal(pr, err)
 	}
@@ -146,7 +154,7 @@ esac`)
 	if pr, err := auth.FindPR("acme/site", "content/x"); pr != nil || err != nil {
 		t.Fatal(pr, err)
 	}
-	pr, err := auth.CreateDraftPR("acme/site", "content/x", "X", "Preview of change: X", []string{"orso"})
+	pr, err := auth.CreateDraftPR("acme/site", "content/x", "main", "X", "Preview of change: X", []string{"orso"})
 	if err != nil || pr.Number != 7 {
 		t.Fatal(pr, err)
 	}
@@ -169,7 +177,7 @@ esac`)
 func TestNoLabelsMeansNoLabelRequest(t *testing.T) {
 	dir := t.TempDir()
 	auth := ghWithAPI(t, dir, `printf '%s' '{"number":7,"html_url":"https://github.com/acme/site/pull/7","title":"X","draft":true}'`)
-	if _, err := auth.CreateDraftPR("acme/site", "content/x", "X", "b", nil); err != nil {
+	if _, err := auth.CreateDraftPR("acme/site", "content/x", "main", "X", "b", nil); err != nil {
 		t.Fatal(err)
 	}
 	calls := readFile(t, filepath.Join(dir, "gh.calls"))
@@ -180,7 +188,7 @@ func TestNoLabelsMeansNoLabelRequest(t *testing.T) {
 
 func TestGhAPIHTTPErrorsMapLikeDirectResponses(t *testing.T) {
 	auth := ghWithAPI(t, t.TempDir(), `printf '{"message":"Validation Failed"}'; echo 'gh: Validation Failed (HTTP 422)' >&2; exit 1`)
-	_, err := auth.CreateDraftPR("acme/site", "content/x", "X", "b", []string{"orso"})
+	_, err := auth.CreateDraftPR("acme/site", "content/x", "main", "X", "b", []string{"orso"})
 	if e := errCode(t, err); e.Code != "CONFLICT" {
 		t.Fatal(e)
 	}
@@ -855,7 +863,7 @@ func TestOpenTaskPullsListsOpenTaskPRsDraftsIncludedAndSkipsForks(t *testing.T) 
 		pr(4, "deleted fork", obj{"ref": "content/y", "sha": "s", "repo": nil}),
 		pr(5, "main head", own("main")), closed, merged, unlabelled,
 	})})
-	pulls, err := statusAuth(t, base).OpenTaskPulls("acme/site", []string{"orso"})
+	pulls, err := statusAuth(t, base).OpenTaskPulls("acme/site", []string{"orso"}, "main")
 	if err != nil || len(pulls) != 2 || pulls[0] != (TaskPull{1, "keep", "content/fix-typo", false, "u1"}) || pulls[1].Number != 2 || !pulls[1].Draft {
 		t.Fatal(pulls, err)
 	}
@@ -940,7 +948,7 @@ func TestLiveURLIsTheSuccessfulDeploymentOfMainTip(t *testing.T) {
 		},
 		"GET /repos/acme/site/deployments/{id}/statuses": ok(arr{obj{"state": "success", "environment_url": "https://acme.pages.dev"}}),
 	})
-	if u, err := statusAuth(t, base).LiveURL("acme/site", ""); err != nil || u != "https://acme.pages.dev" {
+	if u, err := statusAuth(t, base).LiveURL("acme/site", "main", ""); err != nil || u != "https://acme.pages.dev" {
 		t.Fatal(u, err)
 	}
 }
@@ -964,7 +972,7 @@ func TestLiveURLIsTheNewestProductionDeploymentWhenMainTipHasNone(t *testing.T) 
 			jsonReply(w, 200, arr{obj{"state": "success", "environment_url": "https://site-" + r.PathValue("id") + ".acct.workers.dev"}})
 		},
 	})
-	if u, err := statusAuth(t, base).LiveURL("acme/site", ""); err != nil || u != "https://site-7.acct.workers.dev" {
+	if u, err := statusAuth(t, base).LiveURL("acme/site", "main", ""); err != nil || u != "https://site-7.acct.workers.dev" {
 		t.Fatal(u, err)
 	}
 }
@@ -982,7 +990,7 @@ func TestLiveURLDerivesProductionFromAPreviewWhenMainHasNone(t *testing.T) {
 		},
 		"GET /repos/acme/site/deployments/{id}/statuses": ok(arr{obj{"state": "success", "environment_url": "https://content-seo-astro-marketing.acct.workers.dev"}}),
 	})
-	if u, err := statusAuth(t, base).LiveURL("acme/site", "astro-marketing"); err != nil || u != "https://astro-marketing.acct.workers.dev" {
+	if u, err := statusAuth(t, base).LiveURL("acme/site", "main", "astro-marketing"); err != nil || u != "https://astro-marketing.acct.workers.dev" {
 		t.Fatal(u, err)
 	}
 }
@@ -1236,7 +1244,7 @@ func protectionWith(t *testing.T, code int, classic obj, rules any, delay time.D
 			jsonReply(w, 200, rules)
 		},
 	})
-	return statusAuth(t, base).MainProtection("acme/site")
+	return statusAuth(t, base).MainProtection("acme/site", "main")
 }
 
 func TestMainProtectionMapsClassicProtectionAndRulesets(t *testing.T) {

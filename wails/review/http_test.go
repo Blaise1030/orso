@@ -50,11 +50,13 @@ type fakeGitHub struct {
 	cleaned chan string
 }
 
-func (f *fakeGitHub) SignedInLogin() (string, error)         { return "ada", nil }
-func (f *fakeGitHub) CanPush(string) (bool, error)           { return f.push, nil }
-func (f *fakeGitHub) GitEnv() ([]string, error)              { return nil, nil }
-func (f *fakeGitHub) WorkerName(string) string               { return "" }
-func (f *fakeGitHub) LiveURL(string, string) (string, error) { return "https://site.test/", nil }
+func (f *fakeGitHub) SignedInLogin() (string, error) { return "ada", nil }
+func (f *fakeGitHub) CanPush(string) (bool, error)   { return f.push, nil }
+func (f *fakeGitHub) GitEnv() ([]string, error)      { return nil, nil }
+func (f *fakeGitHub) WorkerName(string) string       { return "" }
+func (f *fakeGitHub) LiveURL(string, string, string) (string, error) {
+	return "https://site.test/", nil
+}
 
 func row(n uint64, p pull, me string, comments int, state string) map[string]any {
 	var labels []map[string]string

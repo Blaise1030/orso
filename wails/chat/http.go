@@ -132,7 +132,7 @@ func (h handlers) requireChange(project string) error {
 	if err != nil {
 		return err
 	}
-	if p.Repo != "" && platform.CurrentBranch(p.Dir) == "main" {
+	if p.Repo != "" && platform.CurrentBranch(p.Dir) == platform.DefaultBranch(p.Dir) {
 		return platform.ChangeRequired("Start a change first — the live site can't be edited directly")
 	}
 	return nil

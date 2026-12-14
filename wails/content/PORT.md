@@ -100,3 +100,7 @@ when `node` or `packages/astro/node_modules` is missing.
 
 `FileLog` checks git is ready first; `current_branch` is `platform.CurrentBranch` (the
 process-wide git, tested in wails/platform). Media status keeps `git_not_ready`.
+
+## Default branch (26d8cc42)
+
+A file version is published when the default branch (`platform.DefaultBranch`) reaches it.

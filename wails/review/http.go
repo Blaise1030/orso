@@ -95,8 +95,9 @@ type GitHub interface {
 	PreviewURL(repo, sha string) (string, error)
 	// DeployState is one of the Deploy* consts.
 	DeployState(repo, sha string) string
-	// LiveURL is the live site's URL ("" unknown); worker is project_worker_name, "" for none.
-	LiveURL(repo, worker string) (string, error)
+	// LiveURL is the live site's URL ("" unknown): the deploy of the tip of GitHub's live branch
+	// (the project's default branch); worker is project_worker_name, "" for none.
+	LiveURL(repo, live, worker string) (string, error)
 	// WorkerName is github::project_worker_name(dir), "" for none.
 	WorkerName(dir string) string
 }
@@ -694,11 +695,12 @@ func (h handlers) reviewPreview(r *http.Request) (*ReviewPreview, error) {
 		return nil, platform.Enoent(gone)
 	}
 	var live string
+	liveBranch := platform.DefaultBranch(p.Dir)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		// Best effort: without a live URL the reviewer still sees the change.
-		live, _ = h.GitHub.LiveURL(p.Repo, h.GitHub.WorkerName(p.Dir))
+		live, _ = h.GitHub.LiveURL(p.Repo, liveBranch, h.GitHub.WorkerName(p.Dir))
 	}()
 	var url *string
 	deploy := DeployUnknown

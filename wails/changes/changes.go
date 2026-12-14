@@ -111,13 +111,17 @@ func uniqueBranch(dir, base string) (string, error) {
 	return "", platform.Conflict("too many branches with this title")
 }
 
-// IsMain: Main or MAIN land on local main on a case-insensitive filesystem, so none is a task.
-func IsMain(branch string) bool { return strings.EqualFold(branch, "main") }
+// DefaultBranch is the project's default branch (the live site): see platform.DefaultBranch.
+func DefaultBranch(dir string) string { return platform.DefaultBranch(dir) }
+
+// IsDefaultBranch: branch is the default branch def in any letter case: on a case-insensitive
+// filesystem Main or MAIN land on local main, so none of them is ever a task.
+func IsDefaultBranch(branch, def string) bool { return platform.IsDefaultBranch(branch, def) }
 
 // IsTaskBranch: a content/* branch, or one marked branch.<b>.orsoTask=true when it was picked
-// up from a task PR. Never main. Reads git config only.
+// up from a task PR. Never the default branch. Reads git config only.
 func IsTaskBranch(dir, branch string) bool {
-	if branch == "" || IsMain(branch) {
+	if branch == "" || IsDefaultBranch(branch, DefaultBranch(dir)) {
 		return false
 	}
 	if strings.HasPrefix(branch, "content/") {
@@ -129,13 +133,14 @@ func IsTaskBranch(dir, branch string) bool {
 
 // markedBranches lists branches marked as picked-up tasks, in one git call.
 func markedBranches(dir string) []string {
+	def := DefaultBranch(dir)
 	out, _ := git(dir, "config", "--type=bool", "--get-regexp", `^branch\..*\.orsotask$`)
 	var marked []string
 	for _, line := range strings.Split(out, "\n") {
 		key, value, found := strings.Cut(strings.TrimSpace(line), " ")
 		branch, isKey := strings.CutPrefix(key, "branch.")
 		branch, hasSuffix := strings.CutSuffix(branch, ".orsotask")
-		if found && isKey && hasSuffix && strings.TrimSpace(value) == "true" && !IsMain(branch) && !strings.HasPrefix(branch, "content/") {
+		if found && isKey && hasSuffix && strings.TrimSpace(value) == "true" && !IsDefaultBranch(branch, def) && !strings.HasPrefix(branch, "content/") {
 			marked = append(marked, branch)
 		}
 	}
@@ -181,9 +186,9 @@ func ensureClean(dir, action string) error {
 	return nil
 }
 
-// Create fetches origin/main when there is a remote, creates a unique content/<slug> branch
-// from latest main, checks it out and stores the title in the branch description. Local-only
-// projects branch from local main.
+// Create fetches origin/<default> when there is a remote, creates a unique content/<slug>
+// branch from the latest default branch (DefaultBranch, usually main), checks it out and stores
+// the title in the branch description. Local-only projects branch from the local default branch.
 func Create(dir, rawTitle string) (*Change, error) {
 	title, err := DisplayTitle(rawTitle)
 	if err != nil {
@@ -197,32 +202,35 @@ func Create(dir, rawTitle string) (*Change, error) {
 	if err != nil {
 		return nil, err
 	}
-	onMain := current == "main"
-	// Edits made on main move into the new change; edits on another change must be saved.
+	live := DefaultBranch(dir)
+	onMain := current == live
+	// Edits made on the default branch move into the new change; edits on another change must
+	// be saved.
 	if !onMain {
 		if err := ensureClean(dir, "starting a new change"); err != nil {
 			return nil, err
 		}
 	}
-	start := "main"
+	start := live
 	if hasRemote(dir, "origin") {
-		if _, err := git(dir, "fetch", "origin", "main"); err != nil {
+		if _, err := git(dir, "fetch", "origin", live); err != nil {
 			return nil, err
 		}
-		start = "origin/main"
+		start = "origin/" + live
 	}
 	branch, err := uniqueBranch(dir, base)
 	if err != nil {
 		return nil, err
 	}
 	if _, err := git(dir, "checkout", "-b", branch, start); err != nil {
-		// Dirty edits on main that clash with origin/main: start from local main so the edits
-		// are carried; checkpointing on GitHub main is blocked, so refusing would strand them.
+		// Dirty edits on the default branch that clash with its GitHub copy: start from the local
+		// one so the edits are carried; checkpointing on GitHub's default branch is blocked, so
+		// refusing would strand them.
 		dirty, _ := IsDirty(dir)
-		if !onMain || start == "main" || !dirty {
+		if !onMain || start == live || !dirty {
 			return nil, err
 		}
-		if _, err := git(dir, "checkout", "-b", branch, "main"); err != nil {
+		if _, err := git(dir, "checkout", "-b", branch, live); err != nil {
 			return nil, platform.Conflict("Save or discard your edits before starting a new change")
 		}
 	}
@@ -279,6 +287,7 @@ func Active(dir string) (*Change, error) {
 // List: local task branches whose tip is not in main, newest tip first. A picked-up branch
 // whose tip is in main is unmarked: it is no longer a task.
 func List(dir string) ([]Change, error) {
+	live := "refs/heads/" + DefaultBranch(dir)
 	marked := markedBranches(dir)
 	args := []string{"for-each-ref", "--sort=-committerdate", "--format=%(refname:short)\t%(committerdate:unix)", "refs/heads/content/"}
 	for _, b := range marked {
@@ -298,8 +307,8 @@ func List(dir string) ([]Change, error) {
 		if !strings.HasPrefix(branch, "content/") && !pickedUp {
 			continue
 		}
-		// Tip reachable from main: already merged (or never diverged).
-		if ok(dir, "merge-base", "--is-ancestor", branch, "main") {
+		// Tip reachable from the default branch: already merged (or never diverged).
+		if ok(dir, "merge-base", "--is-ancestor", branch, live) {
 			if pickedUp {
 				_ = unmarkTask(dir, branch) // best effort: the next list tries again
 			}
@@ -331,25 +340,28 @@ func Switch(dir, branch string) (*Change, error) {
 	return &Change{Branch: branch, Title: branchTitle(dir, branch)}, nil
 }
 
-// LeaveToMain checks out main and keeps the change branch. No-op on main; needs a clean tree.
+// LeaveToMain checks out the default branch (the live site) and keeps the change branch. No-op
+// when already on it; needs a clean tree.
 func LeaveToMain(dir string) error {
+	live := DefaultBranch(dir)
 	current, err := currentBranch(dir)
-	if err != nil || current == "" || current == "main" {
+	if err != nil || current == "" || current == live {
 		return err
 	}
 	if err := ensureClean(dir, "returning to the live site"); err != nil {
 		return err
 	}
-	_, err = run(dir, allowCheckout, "checkout", "main")
+	_, err = run(dir, allowCheckout, "checkout", live)
 	return err
 }
 
-// HasEdits: branch has saved work main lacks (GitHub's main as last fetched, else local): its
-// files differ from where it and main meet. Unknown counts as having edits.
+// HasEdits: branch has saved work the default branch lacks (GitHub's copy as last fetched, else
+// the local one): its files differ from where they meet. Unknown counts as having edits.
 func HasEdits(dir, branch string) bool {
-	base := "refs/heads/main"
-	if ok(dir, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main") {
-		base = "refs/remotes/origin/main"
+	live := DefaultBranch(dir)
+	base := "refs/heads/" + live
+	if remote := "refs/remotes/origin/" + live; ok(dir, "rev-parse", "--verify", "--quiet", remote) {
+		base = remote
 	}
 	// diff --quiet exits 0 for no difference, 1 for a difference, >1 on errors.
 	return !ok(dir, "diff", "--quiet", base+"...refs/heads/"+branch)
@@ -365,7 +377,7 @@ func checkDiscard(dir, branch string) error {
 	return nil
 }
 
-// Discard deletes a change's local branch, unmerged work and all, checking out main first
+// Discard deletes a change's local branch, unmerged work and all, checking out the default branch first
 // when it is checked out (which needs a clean tree). Reports whether the checkout moved.
 func Discard(dir, branch string) (bool, error) {
 	if err := checkDiscard(dir, branch); err != nil {
@@ -380,7 +392,7 @@ func Discard(dir, branch string) (bool, error) {
 		if err := ensureClean(dir, "deleting this change"); err != nil {
 			return false, err
 		}
-		if _, err := run(dir, allowCheckout, "checkout", "main"); err != nil {
+		if _, err := run(dir, allowCheckout, "checkout", DefaultBranch(dir)); err != nil {
 			return false, err
 		}
 	}
