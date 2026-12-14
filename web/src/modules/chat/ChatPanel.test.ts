@@ -740,6 +740,22 @@ describe("ChatPanel", () => {
     expect(w.find("[data-testid='chat-page-context']").exists()).toBe(false);
   });
 
+  it("creates the new chat when a request starts one while a saved chat is open", async () => {
+    // The preview's New page: startNew() then send() at once, before the draft has loaded.
+    chats = [{ id: "saved", provider: "cursor", model: null, title: "One", updatedAt: 2, live: true, running: false }];
+    histories.saved = { provider: "cursor", model: null, running: false, chunks: [{ type: "user_text", session_id: "s", text: "Old" }] };
+    useChatStore().setActive("p1", "saved");
+    const w = await mountPanel();
+    const panel = w.vm as unknown as { startNew(): void; send(text: string): Promise<void> };
+    panel.startNew();
+    await panel.send("I want to create a page.");
+    await flushPromises();
+    expect(createPosts()).toHaveLength(1);
+    const message = messagePosts()[0]!;
+    expect(message.url).not.toContain("/saved/");
+    expect(w.text()).not.toContain("no such chat");
+  });
+
   it("creates a chat, posts only the new message with auth, then renders the saved reply", async () => {
     useChatSteps().set(true);
     const w = await mountPanel();
