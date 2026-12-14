@@ -79,6 +79,7 @@ func main() {
 		log.Fatalf("daemon: %v", err)
 	}
 	origin := fmt.Sprintf("http://127.0.0.1:%d", port)
+	daemonOrigin, daemonToken = origin, token
 	fmt.Printf("orso ready: %s/?t=%s\n", origin, token)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -108,6 +109,7 @@ func main() {
 		OnDomReady: func(context.Context) {
 			centerTrafficLights()
 			installAppMenuItems()
+			installNewWindowHandling()
 		},
 		// The splash page reads the daemon URL from here and navigates to it, like src-tauri/ui.
 		Bind: []any{&Daemon{Origin: origin, Token: token}},
