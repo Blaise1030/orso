@@ -350,7 +350,8 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
           // Signed out of the GitHub CLI, whatever this machine's account is: a spec signs in
           // through the stub's device flow, and a lost session must not fall back to real GitHub.
           GH_CONFIG_DIR: path.join(tmp, "gh"),
-          ...(opts.setup && {
+          // Managed git is macOS-only; force that target so these specs download it on any host.
+          ...((opts.setup || opts.gitDownload) && {
             ORSO_RUNTIME_TARGET: SETUP_TARGET,
           }),
           ...opts.env,
