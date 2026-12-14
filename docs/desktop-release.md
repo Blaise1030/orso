@@ -35,4 +35,9 @@ the same way as the Tauri app: same identifier (`io.github.blaise1030.orso`) and
 - Launched from Finder, the app adds Homebrew and the system folders to `PATH` (as the Tauri
   app does for its sidecar), and takes a free port when `127.0.0.1:7800` is in use.
 - Like the Tauri app it is not notarized and has no in-app updater.
+- Releases carry both apps. `.github/workflows/desktop-release.yml` attaches the Tauri DMGs
+  as `orso-*.dmg` (the site's download links) and the Go app as
+  `orso-go-v<version>-<target>.dmg` plus a versionless `orso-go-<target>.dmg` alias for
+  `releases/latest/download` links. The Go job runs `go vet` and `go test` on Apple Silicon
+  and cross-compiles the Intel build. A failed Go build doesn't hold back the Tauri DMGs.
 

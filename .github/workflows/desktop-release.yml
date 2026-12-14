@@ -1,7 +1,8 @@
 name: Desktop release
 
-# Builds the macOS desktop app (src-tauri/) as a DMG per architecture and attaches it to an
-# existing GitHub release. release.yml calls this after publishing a version; run it by hand
+# Builds the macOS desktop apps as a DMG per architecture and attaches them to an existing
+# GitHub release: the Tauri app (src-tauri/) as orso-*.dmg, which the site's download links use,
+# and the Go/Wails app (wails/) beside it as orso-go-*.dmg. release.yml calls this after publishing a version; run it by hand
 # (Actions → Desktop release → Run workflow) to add DMGs to a release that lacks them.
 # The app is ad-hoc signed, not notarized: there are no Apple signing secrets yet.
 on:
@@ -82,9 +83,61 @@ jobs:
           name: desktop-${{ matrix.target }}
           path: desktop/*
 
+  build-go:
+    name: Desktop (Go) ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [aarch64-apple-darwin, x86_64-apple-darwin]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the version
+        run: |
+          have=$(node -p "require('./package.json').version")
+          [ "$have" = "${{ inputs.version }}" ] || { echo "::error::package.json is $have, not ${{ inputs.version }}"; exit 1; }
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: wails/go.mod
+          cache-dependency-path: wails/go.sum
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      # bundle.sh builds the web app, embeds it, then builds orso.app (cross-compiled for Intel
+      # on the Apple Silicon runner) and its DMG under target/wails/<target>/.
+      - name: Build orso.app and the DMG
+        run: ./wails/scripts/bundle.sh ${{ matrix.target }}
+      # Only on the runner's own architecture: the Intel binary can't run here.
+      - name: Test the Go daemon
+        if: matrix.target == 'aarch64-apple-darwin'
+        working-directory: wails
+        run: go vet ./... && go test -count=1 ./...
+      - name: Package
+        run: |
+          src=target/wails/${{ matrix.target }}/orso-v${{ inputs.version }}-${{ matrix.target }}.dmg
+          [ -f "$src" ] || { echo "::error::no $src"; exit 1; }
+          name=orso-go-v${{ inputs.version }}-${{ matrix.target }}.dmg
+          mkdir desktop
+          cp "$src" "desktop/$name"
+          (cd desktop && shasum -a 256 "$name" > "$name.sha256")
+          alias="orso-go-${{ matrix.target }}.dmg"
+          cp "desktop/$name" "desktop/$alias"
+          (cd desktop && shasum -a 256 "$alias" > "$alias.sha256")
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-go-${{ matrix.target }}
+          path: desktop/*
+
   upload:
     name: Attach DMGs to v${{ inputs.version }}
-    needs: build
+    needs: [build, build-go]
+    # A failed Go build must not hold back the Tauri DMGs the site links to.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
