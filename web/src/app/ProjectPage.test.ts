@@ -124,11 +124,12 @@ const modN = { key: "n", code: "KeyN", metaKey: true };
 const modJ = { key: "j", code: "KeyJ", metaKey: true };
 
 describe("ProjectPage", () => {
-  it("shows get latest only inside a task, with no back button", async () => {
+  it("shows get latest on the live site and inside a task, with no back button", async () => {
     const w = await mountAt("/p/a/preview");
     const changes = useChangesStore();
     expect(w.find("[data-testid='leave-task']").exists()).toBe(false);
-    expect(w.find("[data-testid='get-latest']").exists()).toBe(false);
+    // On the live site it pulls GitHub's main into your copy.
+    expect(w.get("[data-testid='changes-menu']").element.nextElementSibling?.getAttribute("data-testid")).toBe("get-latest");
     expect(w.get("[data-testid='shell']").classes()).not.toContain("shell-in-task");
 
     changes.active = { branch: "content/pricing", title: "Pricing refresh" };
