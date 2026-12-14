@@ -24,6 +24,13 @@ Remove them. See [Set up your site by hand](/help/set-up-by-hand/) for the curre
 
 `orso()` connects live updates when orso runs the dev server. Check that `orso()` is in your config's integrations, and remove any `vite.server.hmr` block left over from an older orso. Reloading the preview shows your latest saved edits in the meantime.
 
+## I can't pick elements or comment on the page
+
+orso adds its preview bridge to every page it previews, so you don't need to set anything up. It goes right after the page's `<head>` tag, so check that:
+
+- the page has a `<head>` tag (Astro layouts do);
+- the site doesn't send a `Content-Security-Policy` that blocks inline scripts while it runs in development.
+
 ## The page shows an error
 
 orso shows build and page errors over the preview. Read the message: it usually names the file and line. You can ask the assistant to fix it: "fix the error shown in the preview". While a page fails to build, the canvas's **Comment** tool is turned off for it, and can be used again once the error is fixed ([Comment on the preview canvas](/help/comment-on-the-preview/)).

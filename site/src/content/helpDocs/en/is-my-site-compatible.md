@@ -20,6 +20,7 @@ orso works best with sites made from its template, but an existing Astro site wo
 
 | Requirement | Unlocks |
 | --- | --- |
+| Nothing: orso adds its preview bridge to every page it previews | Picking elements, comments on the canvas, page errors and the address bar |
 | orso's integration in `integrations/orso/`, `orso()` in the config, and the `yaml`, `js-yaml`, `jsonc-parser` and `linkedom` packages | The Content tab and page checks |
 | Collections loaded with `orsoGlob` ([how](/help/make-collections-editable/)) (`*.md`, `*.mdx` or `*.json`, with a schema) | Editable content |
 | A `DESIGN.md` at the repo root | The Design tab |
@@ -34,7 +35,7 @@ orso works best with sites made from its template, but an existing Astro site wo
 
 ## Not using Astro?
 
-If your site uses Next.js, Hugo or another framework, only the live preview can work, and only for Vite-based dev servers. Content editing needs Astro.
+If your site uses Next.js, Hugo or another framework, only the live preview can work, and only for Vite-based dev servers. The preview bridge still works there, so you can pick elements and comment. Content editing needs Astro.
 
 ## Next step
 

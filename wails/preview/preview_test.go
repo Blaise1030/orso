@@ -117,6 +117,17 @@ const index = "<!doctype html><html><head>" +
 	"<script type=\"module\" src=\"/@vite/client\"></script></head>" +
 	"<body data-x='/absolute'><a href=\"/pricing\">héllo  \t wörld</a></body></html>\n"
 
+// testBridge stands in for capture.js and bridge.js (Config.Bridge).
+const testBridge = "capture()\nbridge()"
+
+// withBridgePage: from a site with `orso()` in its config, so it carries the bridge already.
+const withBridgePage = "<!doctype html><html><head><script>parent.postMessage({type:'orso:preview'})</script></head></html>"
+
+// servedIndex is index as the preview serves it: unchanged but for the bridge after <head>.
+func (e *previewEnv) servedIndex() string {
+	return strings.Replace(index, "<head>", "<head><script>"+BridgeScript(testBridge, AppOrigins(e.cfg))+"</script>", 1)
+}
+
 const daemonToken = "abc123"
 
 // frame is a received message with its frame type (text or binary).
@@ -136,6 +147,10 @@ func upstream() http.Handler {
 		w.Header().Set("x-upstream", "yes")
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		io.WriteString(w, index)
+	})
+	mux.HandleFunc("GET /with-bridge", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		io.WriteString(w, withBridgePage)
 	})
 	mux.HandleFunc("GET /@vite/client", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("x-vite", "client")
@@ -200,7 +215,7 @@ func (e *previewEnv) cookie() string {
 // socket and the project's preview origin open. token "" means --no-auth.
 func newPreviewEnv(t *testing.T, token string) *previewEnv {
 	root := t.TempDir()
-	e := &previewEnv{reg: newRegistry(), cfg: Config{Token: token, NoAuth: token == ""}}
+	e := &previewEnv{reg: newRegistry(), cfg: Config{Token: token, NoAuth: token == "", Bridge: testBridge}}
 	p := e.reg.add(t, root, "site")
 	up := &http.Server{Handler: upstream()}
 	go up.Serve(must(net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", p.Port))))
@@ -270,13 +285,14 @@ func raw(t *testing.T, addr, method, path string, extra []string, body string) r
 	return reply{status, headers, rest}
 }
 
-func TestHTMLIsForwardedByteForByteAtTheOriginRoot(t *testing.T) {
+func TestHTMLIsForwardedByteForByteAtTheOriginRootWithTheBridgeAdded(t *testing.T) {
 	e := newPreviewEnv(t, "")
 	if e.access.Token != nil {
 		t.Fatal("token without auth")
 	}
+	// The site needs no `orso()`: the bridge, for this daemon's app origins, follows <head>.
 	r := raw(t, e.preview, "GET", "/", nil, "")
-	if r.status != 200 || r.headers["x-upstream"] != "yes" || !strings.HasPrefix(r.headers["content-type"], "text/html") || r.body != index {
+	if r.status != 200 || r.headers["x-upstream"] != "yes" || !strings.HasPrefix(r.headers["content-type"], "text/html") || r.body != e.servedIndex() {
 		t.Fatal(r)
 	}
 	r = raw(t, e.preview, "GET", "/@vite/client", nil, "")
@@ -284,6 +300,21 @@ func TestHTMLIsForwardedByteForByteAtTheOriginRoot(t *testing.T) {
 		t.Fatal(r)
 	}
 	if _, ok := r.headers["set-cookie"]; ok {
+		t.Fatal(r)
+	}
+}
+
+func TestAPageWithTheBridgeAlreadyGetsNoSecondOne(t *testing.T) {
+	e := newPreviewEnv(t, "")
+	if r := raw(t, e.preview, "GET", "/with-bridge", nil, ""); r.status != 200 || r.body != withBridgePage {
+		t.Fatal(r)
+	}
+}
+
+func TestTheDevServerIsNeverAskedForCompressedBodies(t *testing.T) {
+	e := newPreviewEnv(t, "")
+	r := raw(t, e.preview, "GET", "/echo", []string{"Accept-Encoding: gzip, br"}, "")
+	if h := r.json()["headers"].(map[string]any); r.status != 200 || h["accept-encoding"] != nil {
 		t.Fatal(r)
 	}
 }
@@ -325,7 +356,7 @@ func TestFirstLoadTokenBecomesACookieAndLeavesTheAddress(t *testing.T) {
 	if !strings.HasPrefix(c, fmt.Sprintf("orso_preview_%d=%s;", e.access.Port, token)) || !strings.Contains(c, "HttpOnly") || !strings.Contains(c, "SameSite=Lax") {
 		t.Fatal(c)
 	}
-	if r := raw(t, e.preview, "GET", "/", []string{e.cookie()}, ""); r.status != 200 || r.body != index {
+	if r := raw(t, e.preview, "GET", "/", []string{e.cookie()}, ""); r.status != 200 || r.body != e.servedIndex() {
 		t.Fatal(r)
 	}
 }

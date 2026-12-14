@@ -38,6 +38,8 @@ export default defineConfig({
 
 orso previews your site at the root of its own address, so links that start with `/` work as written. `orso()` connects live updates itself when orso runs the dev server.
 
+You don't add a script for the preview tools. orso adds its preview bridge to every page it previews, which lets you pick elements, comment on the canvas, see page errors and use the address bar. `orso()` is what the Content tab and page checks need.
+
 If your config still has settings for an older orso, remove them: a `base` read from `PUBLIC_BASE`, a `vite.server.hmr` block read from `ORSO_DEV_PORT` or `ORSO_PROXY_PORT`, and any link helper that adds `import.meta.env.BASE_URL`.
 
 ## 3. Check your links

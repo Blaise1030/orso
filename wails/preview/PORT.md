@@ -29,6 +29,7 @@ Run: `cd wails && go vet ./preview && go test -count=1 ./preview` (about 25 s; t
 | gate: Host check, `?t=` redirect + cookie, daemon credentials, credential stripping | `gate` | ported |
 | `PreviewOrigins::ensure/port/release/shutdown` | `Origins.Ensure/Port/Release/Shutdown` | ported |
 | reverse proxy + WebSocket tunnel | `Origins.proxy` (`httputil.ReverseProxy`) | ported |
+| `bridge_script`, `with_bridge` (preview bridge in every proxied HTML page) | `BridgeScript`, `withBridge` (bridge.go); sources from `Config.Bridge` | ported |
 | `redirect_legacy` | `Origins.redirectLegacy` | ported |
 | `DevServerManager::start/stop/resume_all/shutdown/enabled/content_token/crash_message/set_path` | `DevServers.*` | ported |
 | `DevServerOptions` (configured / disabled / custom) | `Options`, `NewOptions`, `CustomOptions` | ported |

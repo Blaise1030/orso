@@ -154,7 +154,8 @@ Open **http://localhost:5173**. Vite proxies `/api`, `/ws` and `/preview` to the
 In this dev UI the preview frame loads the project's dev server directly (`127.0.0.1:<port>`),
 so Astro islands hydrate. The daemon-served build frames the proxied preview instead. Because the
 direct frame is cross-origin, the element picker and appearance controls use a small
-`postMessage` bridge that `orso()` injects into dev pages. The page-error overlay and address-bar
+`postMessage` bridge. The daemon's preview proxy adds it to every page it serves; a directly
+framed dev server has it only when the site has `orso()`, which injects it into dev pages. The page-error overlay and address-bar
 history still need the proxied preview.
 
 Without `just`:
