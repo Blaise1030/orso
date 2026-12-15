@@ -30,9 +30,9 @@ test("every known field type is documented in the Fields article", () => {
   const fields = reference.find(({ file }) => file === "orso-yml-fields.md");
   assert.ok(fields, "orso-yml-fields.md is missing");
   // The daemon's own list, so a new field type fails this test until it is documented.
-  const catalog = readFileSync(join(root, "../src/content/catalog.rs"), "utf8");
-  const list = catalog.match(/const KNOWN_FIELD_TYPES: &\[&str\] = &\[([\s\S]*?)\];/);
-  assert.ok(list, "KNOWN_FIELD_TYPES not found in src/content/catalog.rs");
+  const catalog = readFileSync(join(root, "../wails/content/descriptor.go"), "utf8");
+  const list = catalog.match(/var knownFieldTypes = \[\]string\{([\s\S]*?)\}/);
+  assert.ok(list, "knownFieldTypes not found in wails/content/descriptor.go");
   const types = [...list[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
   assert.ok(types.length >= 19, `only ${types.length} known types parsed`);
   for (const type of types) assert.match(fields.text, new RegExp("`" + type + "`"), `Fields article skips \`${type}\``);
