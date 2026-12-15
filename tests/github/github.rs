@@ -559,6 +559,23 @@ async fn sign_in_is_unavailable_without_a_client_id() {
 }
 
 #[tokio::test]
+async fn device_sign_in_goes_to_the_web_host_not_the_api_host() {
+    let tmp = tempfile::tempdir().unwrap();
+    let web = fake_github().await;
+    let mut cfg = config(&tmp.path().join("projects"), &web, &tmp.path().join("git"));
+    // Nothing listens on the API host, so a sign-in request sent there fails.
+    cfg.github.api_url = "http://127.0.0.1:9".into();
+    let app = http::router(AppState::with_scaffold_install(cfg, false));
+
+    let (s, body) = call(&app, req("POST", "/api/github/device", None)).await;
+    assert_eq!(s, StatusCode::OK, "{body}");
+    assert_eq!(body["userCode"], "ABCD-1234");
+    let (s, body) = call(&app, req("POST", "/api/github/device/poll", None)).await;
+    assert_eq!(s, StatusCode::OK, "{body}");
+    assert_eq!(body["status"], "pending");
+}
+
+#[tokio::test]
 async fn expired_token_signs_out_on_repos() {
     let tmp = tempfile::tempdir().unwrap();
     let projects = tmp.path().join("projects");

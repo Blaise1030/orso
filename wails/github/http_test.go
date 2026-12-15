@@ -184,6 +184,19 @@ func TestSignInListReposAndAuthorCommits(t *testing.T) {
 	}
 }
 
+// device_sign_in_goes_to_the_web_host_not_the_api_host
+func TestDeviceSignInGoesToTheWebHostNotTheAPIHost(t *testing.T) {
+	cfg := oauthCfg(fakeGithub(t, false))
+	cfg.APIURL = "http://127.0.0.1:9" // nothing listens: a sign-in request sent here fails
+	a := newApp(Open(cfg, t.TempDir()))
+	if s, body := a.call(t, "POST", "/api/github/device"); s != 200 || body["userCode"] != "ABCD-1234" {
+		t.Fatal(s, body)
+	}
+	if s, body := a.call(t, "POST", "/api/github/device/poll"); s != 200 || jsonOf(body) != `{"status":"pending"}` {
+		t.Fatal(s, body)
+	}
+}
+
 func TestSignInIsUnavailableWithoutAClientID(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.GhPath = "" // the Rust test assumes no gh on the machine; never run the real one

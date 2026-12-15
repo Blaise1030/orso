@@ -541,7 +541,21 @@ describe("GitHub settings", () => {
     expect(w.get("[data-testid='github-guide-sign-in']").text()).not.toContain("gh auth login");
     expect(start).not.toHaveBeenCalled();
     await w.get("[data-testid='github-guide-sign-in-button']").trigger("click");
+    await flushPromises();
     expect(start).toHaveBeenCalledTimes(1);
+    expect(w.get("[data-testid='github-guide-code']").text()).toBe("ABCD-1234");
+    expect(w.get("[data-testid='github-guide-open']").attributes("href")).toBe("https://github.com/login/device");
+  });
+
+  it("without orso's own sign-in, lists the GitHub tools and the gh commands", async () => {
+    const { w } = await mountPage("/settings", {
+      githubStatus: vi.fn(async () => ({ configured: false, deviceFlow: false, source: null, user: null })),
+    });
+    await openTab(w, "github");
+    expect(w.get("[data-testid='github-settings-tools']").text()).toContain("GitHub tools");
+    expect(w.get("[data-testid='github-guide-install']").text()).toContain("The GitHub tools are installed");
+    expect(w.get("[data-testid='github-guide-sign-in']").text()).toContain("gh auth login --web");
+    expect(w.find("[data-testid='github-guide-sign-in-button']").exists()).toBe(false);
   });
 
   it("keeps the cached setup status when revisiting the GitHub tab", async () => {

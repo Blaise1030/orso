@@ -227,7 +227,7 @@ mod tests {
     #[test]
     fn github_flags_unset_use_orsos_client_id() {
         let c = GithubConfig::from_flags(None, None, None, None);
-        assert_eq!(c.client_id.as_deref(), Some(DEFAULT_CLIENT_ID));
+        assert_eq!(c.client_id.as_deref(), Some("Ov23liUU4NzEYSAS8jY8"));
     }
 
     #[test]
@@ -243,6 +243,7 @@ mod tests {
         let c =
             GithubConfig::from_flags(Some("cid".into()), Some("http://stub".into()), None, None);
         assert_eq!(c.client_id.as_deref(), Some("cid"));
+        assert_eq!(c.api_url, "http://stub");
         assert_eq!(c.web_url, "http://stub");
         let c = GithubConfig::from_flags(
             None,
