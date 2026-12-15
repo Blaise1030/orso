@@ -33,9 +33,6 @@ import (
 //go:embed frontend
 var splash embed.FS
 
-// version is the daemon version /api/health reports; override with -ldflags "-X main.version=…".
-var version = "0.1.24"
-
 func main() {
 	// Chat agents run this binary as $ORSO_HOOK_EXE: `ctl <cmd>` and the git launcher's `git-shim`.
 	if len(os.Args) == 3 && os.Args[1] == "ctl" {
@@ -77,7 +74,7 @@ func main() {
 		Github:       github.ConfigFromEnv(os.Getenv),
 		Hostname:     "orso.localhost", RuntimeDir: platform.DefaultRuntimeDir(),
 		PluginsCatalogURL: os.Getenv("ORSO_PLUGINS_CATALOG_URL"), PluginsPublicKey: os.Getenv("ORSO_PLUGINS_PUBLIC_KEY"),
-		Version: version, WrapStatic: desktopShellHandler(static.WebApp, fullscreen),
+		Version: platform.Version, WrapStatic: desktopShellHandler(static.WebApp, fullscreen),
 	}
 	if v, ok := os.LookupEnv("ORSO_RUNTIME_BASE"); ok {
 		cfg.RuntimeBaseURL = &v
@@ -109,7 +106,7 @@ func main() {
 		// No title bar: the traffic lights sit over the app's own top bar, like src-tauri.
 		Mac: &mac.Options{
 			TitleBar: mac.TitleBarHidden(),
-			About:    &mac.AboutInfo{Title: "orso", Message: "Version " + version},
+			About:    &mac.AboutInfo{Title: "orso", Message: "Version " + platform.Version},
 		},
 		// The standard menus (with no Menu, Wails sets none: no Quit, Hide or copy and paste);
 		// installAppMenuItems then adds Projects and Settings… to the app menu, like src-tauri.

@@ -6,12 +6,15 @@ package assistant
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Blaise1030/orso/wails/platform"
 )
 
 func fakeAgentArgv(t *testing.T) []string {
@@ -23,6 +26,21 @@ func TestHandshakeCompletesInitializeAndSessionNew(t *testing.T) {
 	defer cancel()
 	if err := ACPHandshake(ctx, fakeAgentArgv(t), t.TempDir(), nil, true); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// F1.4: the setup handshake's clientInfo carries the build's version. Not parallel: sets it.
+func TestHandshakeSendsTheBuildVersionAsClientInfo(t *testing.T) {
+	defer func(v string) { platform.Version = v }(platform.Version)
+	platform.Version = "9.9.9"
+	got := filepath.Join(t.TempDir(), "initialize.json")
+	// The stub saves the initialize request, then exits; the handshake's error doesn't matter here.
+	_ = ACPHandshake(context.Background(), []string{"/bin/sh", "-c", `head -n 1 > "$0"`, got}, t.TempDir(), nil, false)
+	var req struct {
+		Params struct{ ClientInfo struct{ Version string } }
+	}
+	if err := json.Unmarshal(must(os.ReadFile(got)), &req); err != nil || req.Params.ClientInfo.Version != "9.9.9" {
+		t.Fatalf("clientInfo.version = %q, want 9.9.9 (%v)", req.Params.ClientInfo.Version, err)
 	}
 }
 

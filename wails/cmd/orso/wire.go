@@ -5,6 +5,7 @@ package main
 import (
 	"github.com/Blaise1030/orso/wails/assistant"
 	"github.com/Blaise1030/orso/wails/github"
+	"github.com/Blaise1030/orso/wails/platform"
 	"github.com/Blaise1030/orso/wails/projects"
 	"github.com/Blaise1030/orso/wails/server"
 	"github.com/Blaise1030/orso/wails/static"
@@ -25,7 +26,7 @@ func serverConfig(c Config) server.Config {
 		AgentsConfig: c.AgentsConfig, UIURL: c.UIURL, Hostname: c.Hostname, HookExe: c.HookExe,
 		SearchPath: c.SearchPath, RuntimeDir: c.RuntimeDir, RuntimeBaseURL: c.RuntimeBaseURL,
 		RuntimeLock: c.RuntimeLock, RuntimeTarget: assistant.RuntimeTarget(c.RuntimeTarget), PluginsCatalogURL: c.PluginsCatalogURL, PluginsPublicKey: c.PluginsPublicKey,
-		Version: version,
+		Version: platform.Version,
 		Github: github.Config{ClientID: gh.ClientID, APIURL: gh.APIURL, WebURL: gh.WebURL, GitURL: gh.GitURL,
 			GhPath: gh.GhPath, GitGlobalConfig: gh.GitGlobalConfig, GetCacheTTL: gh.GetCacheTTL},
 	}
