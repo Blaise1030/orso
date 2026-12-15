@@ -43,11 +43,11 @@ impl Default for GithubConfig {
     }
 }
 
-/// Resolve `gh` against `PATH` so git's credential helper gets an absolute path.
 impl GithubConfig {
-    /// `orso serve`'s GitHub flags over the defaults: orso's own client ID, and sign-in on
-    /// github.com unless a custom API base is given (then sign-in follows it, as on GitHub
-    /// Enterprise and the e2e stub).
+    /// `orso serve`'s GitHub flags over the defaults. With no custom API base: orso's own client
+    /// ID and sign-in on github.com. With one (GitHub Enterprise, the e2e stub): sign-in follows
+    /// it, and there is no default client ID, since orso's app only exists on github.com. An
+    /// empty client ID counts as unset.
     pub fn from_flags(
         client_id: Option<String>,
         api_url: Option<String>,
@@ -56,7 +56,9 @@ impl GithubConfig {
     ) -> Self {
         let d = Self::default();
         Self {
-            client_id: Some(client_id.unwrap_or_else(|| DEFAULT_CLIENT_ID.into())),
+            client_id: client_id
+                .filter(|id| !id.is_empty())
+                .or_else(|| api_url.is_none().then(|| DEFAULT_CLIENT_ID.into())),
             web_url: web_url
                 .or_else(|| api_url.clone())
                 .unwrap_or(d.web_url.clone()),
@@ -67,6 +69,7 @@ impl GithubConfig {
     }
 }
 
+/// Resolve `gh` against `PATH` so git's credential helper gets an absolute path.
 /// A path containing `/` is kept as is; an unresolvable name is returned unchanged.
 pub fn resolve_gh(gh: &std::path::Path) -> PathBuf {
     if gh.as_os_str().is_empty() || gh.components().count() > 1 || gh.is_absolute() {
@@ -227,6 +230,21 @@ mod tests {
     #[test]
     fn github_flags_unset_use_orsos_client_id() {
         let c = GithubConfig::from_flags(None, None, None, None);
+        assert_eq!(c.client_id.as_deref(), Some("Ov23liUU4NzEYSAS8jY8"));
+    }
+
+    #[test]
+    fn github_flags_with_a_custom_api_have_no_default_client_id() {
+        // orso's app lives on github.com: on GitHub Enterprise its client ID can't sign in, and
+        // without one the UI falls back to the GitHub CLI.
+        let c =
+            GithubConfig::from_flags(None, Some("https://ghe.example/api/v3".into()), None, None);
+        assert_eq!(c.client_id, None);
+    }
+
+    #[test]
+    fn github_flags_treat_an_empty_client_id_as_unset() {
+        let c = GithubConfig::from_flags(Some(String::new()), None, None, None);
         assert_eq!(c.client_id.as_deref(), Some("Ov23liUU4NzEYSAS8jY8"));
     }
 

@@ -9,18 +9,19 @@ import (
 )
 
 // ConfigFromEnv is the GitHub half of `orso serve`'s flags (src/main.rs), read from the
-// environment the e2e stub sets: ORSO_GITHUB_CLIENT_ID (default: orso's own app), ORSO_GITHUB_API_URL,
+// environment the e2e stub sets: ORSO_GITHUB_CLIENT_ID (default: orso's own app, unless the API URL is set), ORSO_GITHUB_API_URL,
 // ORSO_GITHUB_WEB_URL (defaults to the API URL when that is set, else https://github.com, as in Rust), ORSO_GITHUB_GIT_URL and
 // ORSO_GITHUB_CACHE_TTL_MS. An empty value counts as unset, like clap's env handling.
 func ConfigFromEnv(getenv func(string) string) Config {
 	cfg := DefaultConfig()
-	cfg.ClientID = DefaultClientID
-	if v := getenv("ORSO_GITHUB_CLIENT_ID"); v != "" {
-		cfg.ClientID = v
-	}
 	if v := getenv("ORSO_GITHUB_API_URL"); v != "" {
 		cfg.APIURL = v
 		cfg.WebURL = v
+	} else {
+		cfg.ClientID = DefaultClientID // orso's app only exists on github.com
+	}
+	if v := getenv("ORSO_GITHUB_CLIENT_ID"); v != "" {
+		cfg.ClientID = v
 	}
 	if v := getenv("ORSO_GITHUB_WEB_URL"); v != "" {
 		cfg.WebURL = v

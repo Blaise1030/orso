@@ -38,7 +38,8 @@ enum Command {
         /// Path to agents.json (default: ~/.config/orso/agents.json).
         #[arg(long)]
         agents_config: Option<PathBuf>,
-        /// GitHub OAuth App client id for "Sign in with GitHub" (defaults to orso's own app).
+        /// GitHub OAuth App client id for "Sign in with GitHub" (default: orso's own app, unless
+        /// --github-api-url is set).
         #[arg(long, env = "ORSO_GITHUB_CLIENT_ID")]
         github_client_id: Option<String>,
         /// GitHub REST API base (tests/e2e: stub server).

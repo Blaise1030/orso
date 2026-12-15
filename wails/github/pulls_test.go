@@ -1622,6 +1622,12 @@ func TestGraphqlEndpointFollowsTheRestAPIBase(t *testing.T) {
 
 // Not a Rust test: the e2e stub's environment reaches the config like `orso serve`'s flags.
 func TestConfigFromEnvReadsTheE2EOverrides(t *testing.T) {
+	// A custom API host with no client ID gets none: orso's github.com app can't sign in there.
+	if cfg := ConfigFromEnv(func(k string) string {
+		return map[string]string{"ORSO_GITHUB_API_URL": "https://ghe.example/api/v3"}[k]
+	}); cfg.ClientID != "" {
+		t.Fatal(cfg)
+	}
 	env := map[string]string{"ORSO_GITHUB_CLIENT_ID": "cid", "ORSO_GITHUB_API_URL": "http://stub", "ORSO_GITHUB_GIT_URL": "file:///git", "ORSO_GITHUB_CACHE_TTL_MS": "0"}
 	cfg := ConfigFromEnv(func(k string) string { return env[k] })
 	if cfg.ClientID != "cid" || cfg.APIURL != "http://stub" || cfg.WebURL != "http://stub" || cfg.GitURL != "file:///git" || cfg.GetCacheTTL != 0 {
