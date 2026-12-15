@@ -43,7 +43,8 @@
       "reportIssue": "Report an issue",
       "coffee": "Buy me a coffee",
       "portfolio": "Portfolio",
-      "github": "GitHub"
+      "github": "GitHub",
+      "x": "Follow Blaise on X"
     },
     "copyright": "© {year} {name}"
   },
@@ -61,7 +62,8 @@
     "sendLink": "Send the link to your computer",
     "sendLinkShort": "Send link",
     "sendLinkText": "Orso is a Mac app. Open this link on your computer to download it.",
-    "linkCopied": "Link copied"
+    "linkCopied": "Link copied",
+    "feedback": "Tell me what broke"
   },
   "search": {
     "hint": "Type to find a page, then press Enter to open it.",
