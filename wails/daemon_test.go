@@ -4,7 +4,9 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
 	"strings"
+	"syscall"
 	"testing"
 	"testing/fstest"
 )
@@ -78,5 +80,57 @@ func TestListenFallsBackToAFreePortWhenTaken(t *testing.T) {
 	defer ln.Close()
 	if ln.Addr().String() == taken.Addr().String() {
 		t.Fatal("bound the taken port")
+	}
+}
+
+// The update prompt links orso-<desktopArch>-apple-darwin.dmg (web/src/app/desktopUpdateCheck.ts),
+// so the shell must name the Mac's chip from the hardware, not from this build's GOARCH.
+func TestDesktopShellMarksTheHardwareChip(t *testing.T) {
+	// sysctl's int32 1, its last NUL trimmed; any other name is missing.
+	answers := func(set ...string) func(string) (string, error) {
+		return func(name string) (string, error) {
+			for _, s := range set {
+				if s == name {
+					return "\x01\x00\x00", nil
+				}
+			}
+			return "", syscall.ENOENT
+		}
+	}
+	for _, c := range []struct {
+		name   string
+		sysctl func(string) (string, error)
+		want   string
+	}{
+		{"Apple silicon, native build", answers("hw.optional.arm64"), "aarch64"},
+		{"Intel build under Rosetta on Apple silicon", answers("hw.optional.arm64", "sysctl.proc_translated"), "aarch64"},
+		{"Intel Mac, which has no hw.optional.arm64", answers(), "x86_64"},
+		{"hw.optional.arm64 present but 0", func(string) (string, error) { return "\x00\x00\x00", nil }, "x86_64"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			defer func(old func(string) (string, error)) { sysctl = old }(sysctl)
+			sysctl = c.sysctl
+			web := fstest.MapFS{"index.html": {Data: []byte("<html><head></head></html>")}}
+			h := desktopShellHandler(web, func() bool { return false })(http.NotFoundHandler())
+			req := httptest.NewRequest("GET", "/", nil)
+			req.AddCookie(&http.Cookie{Name: desktopCookie, Value: "macos"})
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if want := `document.documentElement.dataset.desktopArch = "` + c.want + `";`; !strings.Contains(rec.Body.String(), want) {
+				t.Errorf("page lacks %s:\n%s", want, rec.Body.String())
+			}
+		})
+	}
+}
+
+// The real probe decodes this Mac's sysctl answer as the sysctl tool does (the cases above fake it).
+func TestMachineArchReadsTheRealHardware(t *testing.T) {
+	out, err := exec.Command("/usr/sbin/sysctl", "-n", "hw.optional.arm64").Output()
+	want := "x86_64"
+	if err == nil && strings.TrimSpace(string(out)) == "1" {
+		want = "aarch64"
+	}
+	if got := machineArch(); got != want {
+		t.Fatalf("machineArch() = %q, sysctl says %q", got, want)
 	}
 }

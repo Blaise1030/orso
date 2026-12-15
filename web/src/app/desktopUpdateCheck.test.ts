@@ -65,6 +65,27 @@ describe("detectMacArch / dmgUrl", () => {
 });
 
 describe("checkForDesktopUpdate", () => {
+  // The desktop shell (wails/daemon.go, src-tauri) marks <html data-desktop-arch>; the release
+  // publishes one DMG per chip under these names.
+  it.each([
+    ["aarch64", "orso-aarch64-apple-darwin.dmg"],
+    ["x86_64", "orso-x86_64-apple-darwin.dmg"],
+  ])("links the %s Mac's DMG from the shell's marker", async (marker, dmg) => {
+    document.documentElement.dataset.desktopArch = marker;
+    try {
+      const info = await checkForDesktopUpdate("0.1.12", {
+        fetch: (async () => Response.json({ tag_name: "v0.2.0" })) as unknown as typeof fetch,
+        storage: memoryStorage(),
+        now: 1_000,
+      });
+      expect(info?.downloadUrl).toBe(
+        `https://github.com/Blaise1030/orso/releases/latest/download/${dmg}`,
+      );
+    } finally {
+      delete document.documentElement.dataset.desktopArch;
+    }
+  });
+
   it("returns download info when latest is newer", async () => {
     const storage = memoryStorage();
     const fetchImpl = vi.fn(async () =>
