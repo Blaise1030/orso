@@ -19,7 +19,7 @@ Audited 2026-12-15 on `main` at `97eacfc8`: **651 tests, 651 rows.** 580 are cov
 | empty | `ported to wails/architecture_test.go::…` | An architecture rule (F5.x) that slice 3 (#373) wrote |
 | `n/a: <reason>` | empty | The behaviour cannot exist in the Go daemon (it reads Rust source, or the file is not a test). A reviewer may contest any of these |
 
-**Before slice 8 deletes `tests/`,** re-run the check that every cited Go test still exists and passes: this audit is a snapshot, and a renamed Go test would silently drop a row.
+**Before slice 8 deletes `tests/`,** re-run the check that every cited Go test still exists and passes: this audit is a snapshot, and a renamed Go test would silently drop a row. Run it with `ORSO_NETWORK_TESTS=1` and `packages/astro/node_modules` installed: the three ports of Rust's `#[ignore = "needs network + npm"]` tests (in `wails/server/devserver_port_test.go`) skip without the variable, and the content-endpoint port skips without the Astro dependencies. The manual CI workflow runs the Rust ones with `--ignored` today; no Go job runs them yet.
 
 "Covered" was judged by reading the Rust test and the Go or e2e test side by side: the same setup and the same observable outcome, not just the same endpoint. Partial coverage counts as to port. Each cited Go function and e2e title was checked to exist. On 2026-12-15 every cited Go test passed (`go test ./...` in `wails/`), and both cited e2e specs passed against the Go binary (`ORSO_BIN`); the output is in the PR.
 
@@ -452,7 +452,7 @@ What no Go test or e2e spec asserted on 2026-12-15, one line per row slice 4b po
 | tests/changes/remote_tasks.rs::share_pushes_a_picked_up_branch_to_its_existing_pr | covered by `wails/changes/remote_tasks_test.go::TestSharePushesAPickedUpBranchToItsExistingPR` | |
 | tests/changes/remote_tasks.rs::list_returns_its_rows_when_a_marker_cannot_be_cleared | covered by `wails/changes/remote_tasks_test.go::TestListReturnsItsRowsWhenAMarkerCannotBeCleared` | |
 | tests/changes/remote_tasks.rs::list_route_returns_its_rows_when_a_marker_cannot_be_cleared | covered by `wails/changes/remote_tasks_test.go::TestListRouteReturnsItsRowsWhenAMarkerCannotBeCleared` | |
-| tests/changes/remote_tasks.rs::main_in_any_letter_case_is_never_a_task | | ported to `wails/server/changes_remote_port_test.go::TestRealGithubMainInAnyLetterCaseIsNeverATask` |
+| tests/changes/remote_tasks.rs::main_in_any_letter_case_is_never_a_task | | ported to `wails/server/changes_remote_port_test.go::TestRealGithubMainInAnyLetterCaseIsNeverATask`; `wails/changes/remote_tasks_test.go::TestMainInAnyLetterCaseIsNeverATask` |
 | tests/changes/sync_chat.rs::start_creates_worktree_record_and_intro | covered by `wails/changes/sync_test.go::TestSyncStartCreatesWorktreeRecordAndIntro` | |
 | tests/changes/sync_chat.rs::a_second_sync_for_the_same_project_is_refused | covered by `wails/changes/sync_test.go::TestASecondSyncForTheSameProjectIsRefused` | |
 | tests/changes/sync_chat.rs::an_unknown_provider_is_a_bad_request | covered by `wails/changes/sync_test.go::TestAnUnknownProviderIsABadRequest` | |
@@ -872,7 +872,7 @@ What no Go test or e2e spec asserted on 2026-12-15, one line per row slice 4b po
 | tests/projects/projects.rs::delete_only_touches_registered_projects | covered by `wails/projects/projects_test.go::TestDeleteOnlyTouchesRegisteredProjects` | |
 | tests/projects/projects.rs::registry_survives_restart | covered by `wails/projects/projects_test.go::TestRegistrySurvivesRestart` | |
 | tests/projects/projects.rs::corrupt_registry_is_quarantined_under_a_unique_name | covered by `wails/projects/projects_test.go::TestCorruptRegistryIsQuarantinedUnderAUniqueName` | |
-| tests/projects/projects.rs::failed_quarantine_blocks_writes_and_keeps_corrupt_file | | ported to `wails/server/ctl_port_test.go::TestTheDaemonRefusesToStartWhenTheCorruptRegistryCannotBeMovedAside` |
+| tests/projects/projects.rs::failed_quarantine_blocks_writes_and_keeps_corrupt_file | | ported to `wails/server/ctl_port_test.go::TestTheDaemonRefusesToStartWhenTheCorruptRegistryCannotBeMovedAside`; `wails/projects/projects_test.go::TestFailedQuarantineBlocksWritesAndKeepsCorruptFile` |
 | tests/projects/projects.rs::delete_that_fails_to_commit_leaves_project_intact_and_is_retryable | covered by `wails/projects/projects_test.go::TestDeleteThatFailsToCommitLeavesProjectIntactAndIsRetryable` | |
 | tests/projects/projects.rs::cleanup_failure_after_commit_is_non_fatal | covered by `wails/projects/projects_test.go::TestCleanupFailureAfterCommitIsNonFatal` | |
 | tests/projects/projects.rs::delete_of_project_whose_dir_vanished_drops_the_entry | covered by `wails/projects/projects_test.go::TestDeleteOfProjectWhoseDirVanishedDropsTheEntry` | |
@@ -915,7 +915,7 @@ What no Go test or e2e spec asserted on 2026-12-15, one line per row slice 4b po
 | tests/settings/keybindings.rs::saving_requires_the_token_too | covered by `wails/settings/schema_test.go::TestKeybindingsSavingRequiresTheTokenToo` | |
 | tests/settings/keybindings.rs::requires_the_token | covered by `wails/settings/schema_test.go::TestKeybindingsRequireTheToken` | |
 | tests/settings/managed_git.rs::daemon_downloads_git_then_runs_it_through_the_launcher | | ported to `wails/cmd/orso/managedgit_port_test.go::TestTheDaemonDownloadsGitThenRunsItThroughTheLauncher` |
-| tests/settings/managed_git.rs::while_git_downloads_every_git_helper_answers_git_not_ready | | ported to `wails/server/managedgit_port_test.go::TestWhileGitDownloadsEveryGitHelperAnswersGitNotReady` |
+| tests/settings/managed_git.rs::while_git_downloads_every_git_helper_answers_git_not_ready | | ported to `wails/server/managedgit_port_test.go::TestWhileGitDownloadsEveryGitHelperAnswersGitNotReady` (11 of Rust's 12 helpers: Go has no `commit_paths`; content commits go through `platform.CheckpointPaths`, which it checks) |
 | tests/settings/managed_git.rs::when_git_is_ready_orso_runs_the_launcher_and_site_tools_find_it_first | | ported to `wails/server/managedgit_port_test.go::TestWhenGitIsReadyOrsoRunsTheLauncherAndSiteToolsFindItFirst` |
 | tests/settings/managed_git.rs::when_node_installs_after_git_is_ready_site_tools_find_managed_node | | ported to `wails/server/managedgit_port_test.go::TestWhenNodeInstallsAfterGitIsReadySiteToolsFindManagedNode` |
 | tests/settings/managed_git.rs::when_node_updates_site_tools_move_to_the_new_node | | ported to `wails/server/managedgit_port_test.go::TestWhenNodeUpdatesSiteToolsMoveToTheNewNode` |

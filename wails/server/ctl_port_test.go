@@ -433,7 +433,7 @@ func TestFakeDevServerPatchesThroughTheIntegrationEndpoint(t *testing.T) {
 
 	s, v = ctlPatch(t, ep, map[string]any{"pubDate": "2024-02-30"})
 	issues, _ := v["issues"].([]any)
-	if s != http.StatusUnprocessableEntity || len(issues) == 0 ||
+	if s != http.StatusUnprocessableEntity || v["error"] != "invalid_schema" || len(issues) == 0 ||
 		!reflect.DeepEqual(issues[0].(map[string]any)["path"], []any{"pubDate"}) {
 		t.Fatal(s, v)
 	}

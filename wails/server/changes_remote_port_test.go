@@ -31,9 +31,11 @@ func TestRealGithubListAddsARemoteRowForEachTaskPRWithNoLocalBranch(t *testing.T
 	p := changesRemoteTasksProject(t, "")
 	draft := changesTaskPR(3, "Draft notes", "content/draft-notes", "d")
 	draft["draft"] = true
+	launch := changesTaskPR(2, "Launch", "content/launch", changesGit(t, p.dir, "rev-parse", "content/launch"))
+	launch["user"] = map[string]any{"login": "ada"} // the signed-in user's own PR, as in Rust
 	p.gh.set(false,
 		changesTaskPR(1, "Fix the typo", "content/fix-typo", "f"),
-		changesTaskPR(2, "Launch", "content/launch", changesGit(t, p.dir, "rev-parse", "content/launch")),
+		launch,
 		draft,
 		changesTaskPR(4, "Feature", "feature/x", "x"))
 	s, v := p.call(t, "GET", changesListURL(p), nil)
@@ -167,6 +169,7 @@ func TestRealGithubSwitchRemoteRefusesABranchWhosePRLacksTheProjectsLabels(t *te
 }
 
 // Port of tests/changes/remote_tasks.rs::main_in_any_letter_case_is_never_a_task.
+// Rust also calls pick_up(work, "Main") directly; wails/changes/remote_tasks_test.go::TestMainInAnyLetterCaseIsNeverATask covers that half.
 func TestRealGithubMainInAnyLetterCaseIsNeverATask(t *testing.T) {
 	p := changesRemoteTasksProject(t, "")
 	p.gh.set(false, changesTaskPR(5, "Main", "Main", "m"), changesTaskPR(6, "MAIN", "MAIN", "n"))

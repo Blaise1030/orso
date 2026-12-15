@@ -638,9 +638,13 @@ func TestAChatAgentsEnvSetsRealGitAndPrependsTheShim(t *testing.T) {
 		t.Fatal(status, body)
 	}
 
-	text, err := os.ReadFile(envFile)
-	if err != nil {
-		t.Fatal("the agent never started:", err)
+	// The start route answers before the agent runs; wait for its env dump.
+	var text []byte
+	for deadline := time.Now().Add(10 * time.Second); !strings.Contains("\n"+string(text), "\nPATH="); time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the agent never started")
+		}
+		text, _ = os.ReadFile(envFile)
 	}
 	env := map[string]string{}
 	for _, line := range strings.Split(string(text), "\n") {
