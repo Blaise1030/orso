@@ -98,6 +98,10 @@ func FileLog(dir, path string) ([]FileVersion, error) {
 
 // resolveCommit turns a 4-40 hex sha into a full commit reachable from HEAD.
 func resolveCommit(dir, sha string) (string, error) {
+	// Else a failed rev-parse while git downloads reads as "no such checkpoint".
+	if err := platform.GitIsReady(); err != nil {
+		return "", err
+	}
 	hex := len(sha) >= 4 && len(sha) <= 40
 	for _, c := range sha {
 		hex = hex && (c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F')

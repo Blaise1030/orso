@@ -2,9 +2,11 @@
 
 Every test in `tests/*.rs`, mapped to the Go test or e2e spec that asserts the same behaviour today, so `tests/` can be deleted without losing a check. Written for slice 4a ([#364](https://github.com/Blaise1030/orso/issues/364)) of [the plan](2026-12-15-remove-rust.md); it covers F6.1 and F6.4 of [the spec](../specs/2026-12-15-remove-rust.md). Slice 4b ([#365](https://github.com/Blaise1030/orso/issues/365)) fills the "to port" rows. Unit tests inside `src/` are out of scope (owner's decision).
 
-Terms: F6.1 and F6.4 are the spec's requirements for this audit (one row per test; the CLI flag table). F5.1 to F5.4 are the spec's architecture rules, which slice 3 writes as `wails/architecture_test.go`. Slice 8 ([#369](https://github.com/Blaise1030/orso/issues/369)) deletes `src/` and `tests/`.
+Terms: F6.1 and F6.4 are the spec's requirements for this audit (one row per test; the CLI flag table). F6.2 (each ported test seen failing with its behaviour broken before it passes), F6.3 (no row left uncovered) and F7.1 (each security guard has a Go test that fails without it) are slice 4b's. F5.1 to F5.4 are the spec's architecture rules, which slice 3 writes as `wails/architecture_test.go`. Slice 8 ([#369](https://github.com/Blaise1030/orso/issues/369)) deletes `src/` and `tests/`.
 
 Audited 2026-12-15 on `main` at `97eacfc8`: **651 tests, 651 rows.** 580 are covered, 62 are to port in slice 4b, 5 are architecture rules slice 3 ([#363](https://github.com/Blaise1030/orso/issues/363)) ports, and 4 cannot exist in Go.
+
+**Slice 4b, 2026-12-16: no row is left uncovered (F6.3).** Each of the 62 "to port" rows now names the Go test that ports it, and each of those tests was seen failing with its behaviour broken before it passed (F6.2; the runs are in [PR #383](https://github.com/Blaise1030/orso/pull/383)). The 5 architecture rows name slice 3's `wails/architecture_test.go` (#373). Porting found one Go bug, fixed in the same PR: the content history route answered 404 "no such checkpoint" instead of 503 `git_not_ready` while managed git downloads. The security guards are listed in [F7.1](#f71-security-guards).
 
 ## How to read a row
 
@@ -13,17 +15,17 @@ Audited 2026-12-15 on `main` at `97eacfc8`: **651 tests, 651 rows.** 580 are cov
 | Second cell | Third cell | Meaning |
 |---|---|---|
 | `covered by <test>` | empty | A Go test (`wails/<path>_test.go::TestName`) or e2e test (`e2e/specs/<path>.spec.ts › <title>`) fails if this behaviour breaks. Several are joined with `;` when only together they assert the whole behaviour |
-| empty | `to port` | Nothing asserts it today. Slice 4b writes the Go test and replaces the cell with `ported to <test>`. The gap is in [Gaps for slice 4b](#gaps-for-slice-4b) |
-| empty | `to port: slice 3 (#363), F5.x` | An architecture rule. Slice 3 writes `wails/architecture_test.go` |
+| empty | `ported to <test>` | Nothing asserted it on 2026-12-15; slice 4b wrote this Go test. What was missing is in [Gaps for slice 4b](#gaps-for-slice-4b) |
+| empty | `ported to wails/architecture_test.go::…` | An architecture rule (F5.x) that slice 3 (issue #363, PR #373) wrote |
 | `n/a: <reason>` | empty | The behaviour cannot exist in the Go daemon (it reads Rust source, or the file is not a test). A reviewer may contest any of these |
 
-**Before slice 8 deletes `tests/`,** re-run the check that every cited Go test still exists and passes: this audit is a snapshot, and a renamed Go test would silently drop a row.
+**Before slice 8 deletes `tests/`,** re-run the check that every cited Go test still exists and passes: this audit is a snapshot, and a renamed Go test would silently drop a row. Run it with `ORSO_NETWORK_TESTS=1` and `packages/astro/node_modules` installed: the three ports of Rust's `#[ignore = "needs network + npm"]` tests (in `wails/server/devserver_port_test.go`) skip without the variable, and the content-endpoint port skips without the Astro dependencies. The manual CI workflow runs the Rust ones with `--ignored` today; no Go job runs them yet.
 
 "Covered" was judged by reading the Rust test and the Go or e2e test side by side: the same setup and the same observable outcome, not just the same endpoint. Partial coverage counts as to port. Each cited Go function and e2e title was checked to exist. On 2026-12-15 every cited Go test passed (`go test ./...` in `wails/`), and both cited e2e specs passed against the Go binary (`ORSO_BIN`); the output is in the PR.
 
 ## Summary
 
-| Folder | Tests | Covered | To port (4b) | Slice 3 | n/a |
+| Folder | Tests | Covered | Ported in 4b | Slice 3 (PR #373) | n/a |
 |---|---:|---:|---:|---:|---:|
 | `tests/ (top level)` | 56 | 39 | 9 | 5 | 3 |
 | `tests/changes/` | 177 | 161 | 16 | 0 | 0 |
@@ -103,9 +105,37 @@ Not flags of `src/main.rs`, but read by the running Rust daemon; listed so nothi
 | `ORSO_ALLOW_CHECKOUT`, `ORSO_REAL_GIT` | `wails/gitshim/gitshim.go` | Hidden `orso git-shim`: allow checkout, real git path. `git-shim -- --version` is refused the same way by both |
 | `HOME`, `PATH`, `SHELL`, `XDG_DATA_HOME`, `CODEX_HOME` | `wails/platform`, `settings`, `assistant`, `terminal`, `chat` | Standard locations |
 
+## F7.1: security guards
+
+Each guard in [SECURITY.md](../../SECURITY.md) has Go tests that fail when the guard is removed. On 2026-12-16 each guard was removed from the Go code in turn (the condition that refuses was disabled), the tests were run, and the code was restored. The runs are in [PR #383](https://github.com/Blaise1030/orso/pull/383).
+
+| Guard (Go code) | Removed | Tests that failed |
+|---|---|---|
+| Token auth (`wails/platform/auth.go` `RequireAuth`) | the refusal of a missing or wrong token | `wails/platform/auth_test.go::TestProtectedRouteWithoutTokenIsUnauthEnvelope`, `::TestWrongBearerTokenIsRejected`; `wails/server/server_test.go::TestProtectedRouteWithoutTokenIsUnauthEnvelope`, `::TestBearerTokenIsAcceptedAndAWrongOneRejected`, `::TestShellIsPublicButAPIAndPreviewStillRequireAToken` |
+| | the refusal when auth is on but no token is configured | `wails/platform/auth_empty_token_test.go::TestAuthWithNoConfiguredTokenRefusesEvenAnEmptyToken` (new in 4b: before it, no test failed) |
+| Hook token on `/api/ctl/*`, which skip the daemon token (`wails/preview/ctl.go` `authorize`) | the hook-token check | `wails/preview/ctl_test.go::TestAWrongHookTokenIsRefusedAndNothingIsRequested`, `::TestTheTokenOfAChatThatHasEndedIsRefusedAndNothingIsRequested`; `wails/server/ctl_port_test.go::TestEveryCtlRouteRefusesWithoutALiveChat`, `::TestCtlSkipsDaemonTokenAuthButStillNeedsTheHookToken` |
+| Token on preview origins (`wails/preview/preview.go` gate) | the refusal of a missing or wrong preview token | `wails/server/changes_preview_port_test.go::TestRealOriginEachSnapshotIsServedAtTheRootOfItsOwnOrigin`; `wails/preview/preview_test.go::TestUnauthenticatedRequestsAreRefused` hangs instead (caught only by the test timeout) |
+| Host check (`wails/platform/auth.go` `CheckHost`) | the 403 for a missing or foreign Host | `wails/platform/auth_test.go::TestForeignHostHeaderIsRejected`, `::TestMissingHostIsRejectedEvenForHealth`, `::TestNonUTF8HostIsRejected`, `::TestMalformedHostsAreRejected`; `wails/server/server_test.go::TestHostAllowlistStillAppliesToTheShellAndHealth` |
+| Host check on preview origins (`wails/preview/preview.go` gate) | the 403 for a foreign Host | `wails/preview/preview_test.go::TestUnauthenticatedRequestsAreRefused` |
+| WebSocket Origin check (`wails/server/server.go` events socket, `wails/terminal/http.go`) | the 403 for a foreign Origin on `/ws/events` | `wails/server/server_test.go::TestEventsSocketRefusesAForeignOrigin` |
+| | the same on `/ws/terminal` | `wails/terminal/terminal_test.go::TestWSRoute` |
+| Git shim allowlist (`wails/gitshim/gitshim.go`) | the deny branch of `run` | `wails/gitshim/gitshim_test.go::TestRunRefusesBeforeExec`; `wails/cmd/orso/main_test.go::TestDeniedCommandsNeverRunGit` |
+| | `IsAllowed` allowing everything | `wails/gitshim/gitshim_test.go::TestRunRefusesBeforeExec`, `::TestAllowlistDeniesDangerousGit`; `wails/cmd/orso/main_test.go::TestDeniedCommandsNeverRunGit` |
+| | the block on HEAD-moving commands | `wails/gitshim/gitshim_test.go::TestRunRefusesBeforeExec`; `wails/cmd/orso/main_test.go::TestCheckoutIsBlockedWithoutTheAllowEnv`, `::TestHeadMovingFormsAreBlocked` |
+| Terminal allowlist (`wails/terminal`) | the check in `Start` | `wails/terminal/terminal_test.go::TestOnlyAllowedCommandsStart` |
+| | the check in `Launcher.Run` | `wails/terminal/terminal_test.go::TestLauncherRefusesCommandsOffTheList` |
+| | `IsAllowed` allowing everything | the two above, `wails/terminal/terminal_test.go::TestOnlyTheGuidesCommandsAreAllowed` and `wails/terminal/managedgit_test.go::TestXcodeSelectIsNotAllowed` |
+| Project paths: files and checkpoints (`wails/platform/fs.go` `resolve`) | the `..` and absolute-path checks | `wails/platform/fs_test.go::TestTreeAndReadsStayInTheSandbox`; `wails/files/files_test.go::TestFileAPIsAreSandboxed` |
+| | the check that the real path stays inside the project | the two above and `wails/platform/fs_test.go::TestSwappedIntermediateSymlinkIsCaughtByFDCheck` |
+| Project paths: content (`wails/content/fs.go` `resolveIn`) | the `..` check | `wails/content/sandbox_test.go::TestContentReadsRefusePathsThatLeaveTheProject` (new in 4b: before it, no test failed) |
+| | the absolute-path check | `wails/content/sandbox_test.go::TestContentReadsRefusePathsThatLeaveTheProject` (new in 4b) |
+| | the check that the real path stays inside the project | `wails/content/sandbox_test.go::TestContentReadsRefusePathsThatLeaveTheProject`; `wails/content/catalog_test.go::TestEscapingManifestSymlinkIsIgnored` |
+| | the tree walk's check that a symlink resolves inside the project | `wails/content/catalog_test.go::TestEscapingSymlinksAreNotReadable` |
+| Project paths: delete (`wails/projects/registry.go` `ensureInsideProjectsDir`) | the refusal of a symlinked project folder | `wails/projects/sandbox_test.go::TestDeleteRefusesAProjectFolderThatIsASymlink` (new in 4b: before it, no test failed) |
+
 ## Gaps for slice 4b
 
-What no Go test or e2e spec asserts today, one line per "to port" row.
+What no Go test or e2e spec asserted on 2026-12-15, one line per row slice 4b ported. Kept as the record of why each test was written.
 
 **`tests/changes/changes_cleanup.rs`**
 
@@ -228,22 +258,22 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 
 | Rust test | Covered by | Ported to |
 |---|---|---|
-| tests/architecture.rs::domain_has_no_io_or_framework_deps | | to port: slice 3 (#363), F5.1 |
+| tests/architecture.rs::domain_has_no_io_or_framework_deps | | ported to `wails/architecture_test.go::TestArchitectureRules`; `wails/architecture_test.go::TestArchitectureHoldsForWails` (slice 3: issue #363, PR #373; F5.1) |
 | tests/architecture.rs::application_depends_only_on_domain | n/a: Go has no application layer; the domain rule (platform imports no module) is F5.1, slice 3 (#363) | |
 | tests/architecture.rs::interfaces_do_not_reach_into_infrastructure_internals | n/a: Go has no interfaces layer; wiring stays in the composers by F5.2, slice 3 (#363) | |
-| tests/architecture.rs::composition_is_the_router_entry_point | | to port: slice 3 (#363), F5.2 |
-| tests/architecture.rs::domain_owns_error_code | | to port: slice 3 (#363), F5.4 |
-| tests/architecture.rs::only_git_rs_starts_git | | to port: slice 3 (#363), F5.3 |
-| tests/architecture.rs::the_git_spawn_check_catches_every_spelling_and_skips_test_code | | to port: slice 3 (#363), F5.3 |
+| tests/architecture.rs::composition_is_the_router_entry_point | | ported to `wails/architecture_test.go::TestArchitectureRules`; `wails/architecture_test.go::TestArchitectureHoldsForWails` (slice 3: issue #363, PR #373; F5.2) |
+| tests/architecture.rs::domain_owns_error_code | | ported to `wails/architecture_test.go::TestArchitectureRules`; `wails/architecture_test.go::TestArchitectureHoldsForWails` (slice 3: issue #363, PR #373; F5.4) |
+| tests/architecture.rs::only_git_rs_starts_git | | ported to `wails/architecture_test.go::TestArchitectureRules`; `wails/architecture_test.go::TestArchitectureHoldsForWails` (slice 3: issue #363, PR #373; F5.3) |
+| tests/architecture.rs::the_git_spawn_check_catches_every_spelling_and_skips_test_code | | ported to `wails/architecture_test.go::TestArchitectureRules`; `wails/architecture_test.go::TestArchitectureHoldsForWails` (slice 3: issue #363, PR #373; F5.3) |
 | tests/architecture.rs::the_shim_exception_is_still_there | n/a: Go needs no shim exception; the shim's `syscall.Exec` matches neither form F5.3 checks (plan, slice 3) | |
-| tests/ctl.rs::every_ctl_route_refuses_without_a_live_chat | | to port |
+| tests/ctl.rs::every_ctl_route_refuses_without_a_live_chat | | ported to `wails/server/ctl_port_test.go::TestEveryCtlRouteRefusesWithoutALiveChat` |
 | tests/ctl.rs::ctl_rejects_a_malformed_body | covered by `wails/preview/ctl_test.go::TestCtlPreviewStatusAndRefresh` | |
-| tests/ctl.rs::ctl_skips_daemon_token_auth_but_still_needs_the_hook_token | | to port |
-| tests/ctl.rs::preview_status_reports_devserver_port_and_path | | to port |
-| tests/ctl.rs::preview_status_of_unknown_project_is_enoent | | to port |
-| tests/ctl.rs::change_status_on_main_has_no_active_change | | to port |
-| tests/ctl.rs::change_status_reports_active_change_and_unsaved_edits | | to port |
-| tests/ctl.rs::refresh_routes_emit_ui_events_when_authorized | | to port |
+| tests/ctl.rs::ctl_skips_daemon_token_auth_but_still_needs_the_hook_token | | ported to `wails/server/ctl_port_test.go::TestCtlSkipsDaemonTokenAuthButStillNeedsTheHookToken` |
+| tests/ctl.rs::preview_status_reports_devserver_port_and_path | | ported to `wails/preview/ctl_port_test.go::TestPreviewStatusReportsDevserverPortAndPath` |
+| tests/ctl.rs::preview_status_of_unknown_project_is_enoent | | ported to `wails/preview/ctl_port_test.go::TestPreviewStatusOfAnUnknownProjectIsEnoent` |
+| tests/ctl.rs::change_status_on_main_has_no_active_change | | ported to `wails/server/ctl_port_test.go::TestChangeStatusOnMainHasNoActiveChange` |
+| tests/ctl.rs::change_status_reports_active_change_and_unsaved_edits | | ported to `wails/server/ctl_port_test.go::TestChangeStatusReportsActiveChangeAndUnsavedEdits` |
+| tests/ctl.rs::refresh_routes_emit_ui_events_when_authorized | | ported to `wails/server/ctl_port_test.go::TestRefreshRoutesEmitUIEventsWhenAuthorized` |
 | tests/ctl.rs::screenshot_outside_an_agent_session_prints_one_sentence_and_fails | covered by `wails/cmd/orso/main_test.go::TestScreenshotOutsideAnAgentSessionPrintsOneSentenceAndFails` | |
 | tests/ctl.rs::screenshot_prints_one_pretty_json_object_and_exits_zero | covered by `wails/cmd/orso/main_test.go::TestScreenshotPrintsOnePrettyJSONObjectAndExitsZero`; `e2e/specs/preview/ctl-screenshot.spec.ts › an agent gets a PNG of the home page at desktop size` | |
 | tests/git_shim.rs::checkout_is_blocked_without_the_allow_env | covered by `wails/cmd/orso/main_test.go::TestCheckoutIsBlockedWithoutTheAllowEnv` | |
@@ -253,11 +283,11 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 | tests/git_shim.rs::checkout_is_allowed_with_the_allow_env | covered by `wails/cmd/orso/main_test.go::TestCheckoutIsAllowedWithTheAllowEnv` | |
 | tests/git_shim.rs::exit_code_and_stdout_pass_through_faithfully | covered by `wails/cmd/orso/main_test.go::TestExitCodeAndStdoutPassThroughFaithfully` | |
 | tests/git_shim.rs::switch_without_arguments_is_not_head_moving | covered by `wails/cmd/orso/main_test.go::TestSwitchWithoutArgumentsIsNotHeadMoving` | |
-| tests/git_shim.rs::chat_agent_env_sets_real_git_and_prepends_the_shim | | to port |
+| tests/git_shim.rs::chat_agent_env_sets_real_git_and_prepends_the_shim | | ported to `wails/server/managedgit_port_test.go::TestAChatAgentsEnvSetsRealGitAndPrependsTheShim` |
 | tests/git_shim.rs::the_assistants_git_status_and_commit_run_the_managed_git | covered by `e2e/specs/settings/no-system-git.spec.ts › onboarding, the starter and an assistant commit never run a git from PATH` | |
 | tests/git_shim.rs::the_shim_execs_the_managed_git_launcher_not_the_first_git_on_path | covered by `wails/cmd/orso/main_test.go::TestNonCheckoutCommandsPassThrough`; `wails/gitshim/gitshim_test.go::TestRealGitSkipsTheShimAndBareNames` | |
 | tests/git_shim.rs::a_chats_path_has_the_shim_first_then_managed_git_before_usr_bin | covered by `wails/assistant/managedgit_test.go::TestChildPathPutsTheGitLauncherFolderOnPathNeverGitsBin` | |
-| tests/git_shim.rs::npm_install_and_the_dev_server_find_managed_git_before_usr_bin | | to port |
+| tests/git_shim.rs::npm_install_and_the_dev_server_find_managed_git_before_usr_bin | | ported to `wails/server/managedgit_port_test.go::TestNpmInstallAndTheDevServerFindManagedGitBeforeUsrBin` |
 | tests/health.rs::health_over_real_socket_returns_200_json | covered by `wails/server/server_test.go::TestHealthOverRealSocketReturns200JSON` | |
 | tests/health.rs::health_returns_ok_json_with_version | covered by `wails/server/server_test.go::TestHealthOverRealSocketReturns200JSON` | |
 | tests/health.rs::health_needs_no_auth_even_when_auth_enabled | covered by `wails/server/server_test.go::TestHealthNeedsNoAuthEvenWhenAuthEnabled` | |
@@ -339,7 +369,7 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 | tests/changes/changes_cleanup.rs::http_cleanup_surfaces_github_errors_and_times_out | covered by `wails/changes/cleanup_test.go::TestHTTPCleanupSurfacesGithubErrorsAndTimesOut` | |
 | tests/changes/changes_cleanup.rs::http_cleanup_deletes_the_branch_its_merged_pr_describes | covered by `wails/changes/cleanup_test.go::TestHTTPCleanupDeletesTheBranchItsMergedPRDescribes` | |
 | tests/changes/changes_cleanup.rs::http_status_and_list_ignore_a_pr_for_other_commits | covered by `wails/changes/cleanup_test.go::TestHTTPStatusAndListIgnoreAPRForOtherCommits` | |
-| tests/changes/changes_cleanup.rs::http_cleanup_asks_github_through_the_cli_after_a_squash_merge | | to port |
+| tests/changes/changes_cleanup.rs::http_cleanup_asks_github_through_the_cli_after_a_squash_merge | | ported to `wails/server/changes_github_port_test.go::TestRealGithubHTTPCleanupAsksGithubThroughTheCLIAfterASquashMerge` |
 | tests/changes/changes_cleanup.rs::http_delete_closes_the_pr_and_deletes_both_branches | covered by `wails/changes/cleanup_test.go::TestHTTPDeleteClosesThePRAndDeletesBothBranches` | |
 | tests/changes/changes_cleanup.rs::http_delete_keeps_the_change_when_github_refuses_to_close_the_pr | covered by `wails/changes/cleanup_test.go::TestHTTPDeleteKeepsTheChangeWhenGithubRefusesToCloseThePR` | |
 | tests/changes/changes_conflicts.rs::session_records_three_versions_without_touching_branch | covered by `wails/changes/conflicts_test.go::TestSessionRecordsThreeVersionsWithoutTouchingBranch` | |
@@ -357,9 +387,9 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 | tests/changes/changes_leave.rs::leave_is_a_no_op_when_already_on_main | covered by `wails/changes/remote_test.go::TestLeaveIsANoOpWhenAlreadyOnMain` | |
 | tests/changes/changes_leave.rs::leave_refuses_a_dirty_tree | covered by `wails/changes/changes_test.go::TestLeaveRefusesADirtyTree` | |
 | tests/changes/changes_leave.rs::http_leave_route | covered by `wails/changes/changes_test.go::TestHTTPLeaveRoute` | |
-| tests/changes/conflict_preview.rs::distinct_snapshots_assets_invalid_build_and_cleanup | | to port |
+| tests/changes/conflict_preview.rs::distinct_snapshots_assets_invalid_build_and_cleanup | | ported to `wails/server/changes_preview_port_test.go::TestRealBuildDistinctSnapshotsAssetsInvalidBuildAndCleanup` |
 | tests/changes/conflict_preview.rs::missing_dependencies_keep_text_flow_available | covered by `wails/changes/preview_test.go::TestMissingDependenciesKeepTextFlowAvailable` | |
-| tests/changes/conflict_preview.rs::each_snapshot_is_served_at_the_root_of_its_own_origin | | to port |
+| tests/changes/conflict_preview.rs::each_snapshot_is_served_at_the_root_of_its_own_origin | | ported to `wails/server/changes_preview_port_test.go::TestRealOriginEachSnapshotIsServedAtTheRootOfItsOwnOrigin` |
 | tests/changes/default_branch.rs::default_branch_is_what_origin_head_names | covered by `wails/changes/default_branch_test.go::TestDefaultBranchIsWhatOriginHeadNames` | |
 | tests/changes/default_branch.rs::default_branch_is_main_without_origin_head | covered by `wails/changes/default_branch_test.go::TestDefaultBranchIsMainWithoutOriginHead` | |
 | tests/changes/default_branch.rs::a_task_starts_from_the_latest_origin_master | covered by `wails/changes/default_branch_test.go::TestATaskStartsFromTheLatestOriginMaster` | |
@@ -374,7 +404,7 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 | tests/changes/default_branch.rs::cleanup_of_a_merged_task_returns_to_the_updated_master | covered by `wails/changes/default_branch_test.go::TestCleanupOfAMergedTaskReturnsToTheUpdatedMaster` | |
 | tests/changes/default_branch.rs::reviewing_a_change_fetches_and_diffs_against_origin_master | covered by `wails/review/default_branch_test.go::TestReviewingAChangeFetchesAndDiffsAgainstOriginMaster` | |
 | tests/changes/default_branch.rs::a_repo_without_origin_still_uses_main | covered by `wails/changes/default_branch_test.go::TestARepoWithoutOriginStillUsesMain` | |
-| tests/changes/default_branch.rs::routes_name_master_as_the_live_branch | | to port |
+| tests/changes/default_branch.rs::routes_name_master_as_the_live_branch | | ported to `wails/server/changes_github_port_test.go::TestRealGithubRoutesNameMasterAsTheLiveBranch` |
 | tests/changes/default_branch.rs::a_template_project_lists_main_as_the_live_branch | covered by `wails/changes/default_branch_test.go::TestATemplateProjectListsMainAsTheLiveBranch` | |
 | tests/changes/get_latest.rs::fast_forwards_main | covered by `wails/changes/latest_test.go::TestGetLatestFastForwardsMain` | |
 | tests/changes/get_latest.rs::leaving_checkout_skips_the_active_change_and_tolerates_dirty_tree | covered by `wails/changes/latest_test.go::TestGetLatestLeavingCheckoutSkipsTheActiveChangeAndToleratesDirtyTree` | |
@@ -394,7 +424,7 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 | tests/changes/get_latest.rs::needs_latest_when_a_change_missed_local_main | covered by `wails/changes/latest_test.go::TestNeedsLatestWhenAChangeMissedLocalMain` | |
 | tests/changes/get_latest.rs::tip_is_only_matches_the_branch_head | covered by `wails/changes/latest_test.go::TestTipIsOnlyMatchesTheBranchHead` | |
 | tests/changes/get_latest.rs::git_version_check | covered by `wails/changes/latest_test.go::TestGitVersionCheck` | |
-| tests/changes/managed_git.rs::a_sync_and_a_conflict_preview_run_only_managed_git | | to port |
+| tests/changes/managed_git.rs::a_sync_and_a_conflict_preview_run_only_managed_git | | ported to `wails/cmd/orso/managedgit_port_test.go::TestASyncAndAConflictPreviewRunOnlyManagedGit` |
 | tests/changes/push_shared.rs::share_opens_a_combine_session_for_a_colliding_remote_change | covered by `wails/changes/push_shared_test.go::TestShareOpensACombineSessionForACollidingRemoteChange` | |
 | tests/changes/push_shared.rs::publish_opens_a_combine_session_instead_of_failing_the_push | covered by `wails/changes/push_shared_test.go::TestPublishOpensACombineSessionInsteadOfFailingThePush` | |
 | tests/changes/push_shared.rs::share_pushes_a_clean_remote_merge_without_a_session | covered by `wails/changes/push_shared_test.go::TestSharePushesACleanRemoteMergeWithoutASession` | |
@@ -405,11 +435,11 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 | tests/changes/remote_tasks.rs::pick_up_of_a_missing_remote_branch_names_it_and_leaves_head | covered by `wails/changes/remote_tasks_test.go::TestPickUpOfAMissingRemoteBranchNamesItAndLeavesHead` | |
 | tests/changes/remote_tasks.rs::pick_up_refuses_a_dirty_tree_before_fetching | covered by `wails/changes/remote_tasks_test.go::TestPickUpRefusesADirtyTreeBeforeFetching` | |
 | tests/changes/remote_tasks.rs::pick_up_refuses_a_non_task_branch | covered by `wails/changes/remote_tasks_test.go::TestPickUpRefusesANonTaskBranch` | |
-| tests/changes/remote_tasks.rs::list_adds_a_remote_row_for_each_task_pr_with_no_local_branch | | to port |
+| tests/changes/remote_tasks.rs::list_adds_a_remote_row_for_each_task_pr_with_no_local_branch | | ported to `wails/server/changes_remote_port_test.go::TestRealGithubListAddsARemoteRowForEachTaskPRWithNoLocalBranch` |
 | tests/changes/remote_tasks.rs::list_without_github_answers_lists_local_tasks_only_and_no_error | covered by `wails/changes/remote_tasks_test.go::TestListWithoutGithubAnswersListsLocalTasksOnlyAndNoError` | |
 | tests/changes/remote_tasks.rs::list_of_a_project_not_on_github_has_no_remote_rows | covered by `wails/changes/remote_tasks_test.go::TestListOfAProjectNotOnGithubHasNoRemoteRows` | |
 | tests/changes/remote_tasks.rs::switch_remote_picks_up_the_head_of_an_open_task_pr | covered by `wails/changes/remote_tasks_test.go::TestSwitchRemotePicksUpTheHeadOfAnOpenTaskPR` | |
-| tests/changes/remote_tasks.rs::switch_remote_fetches_with_the_signed_in_token | | to port |
+| tests/changes/remote_tasks.rs::switch_remote_fetches_with_the_signed_in_token | | ported to `wails/server/changes_remote_port_test.go::TestRealGithubSwitchRemoteFetchesWithTheSignedInToken` |
 | tests/changes/remote_tasks.rs::switch_remote_refuses_anything_but_an_open_task_pr_head | covered by `wails/changes/remote_tasks_test.go::TestSwitchRemoteRefusesAnythingButAnOpenTaskPRHead` | |
 | tests/changes/remote_tasks.rs::is_task_branch_is_content_or_a_marked_branch_never_main | covered by `wails/changes/remote_tasks_test.go::TestIsTaskBranchIsContentOrAMarkedBranchNeverMain` | |
 | tests/changes/remote_tasks.rs::pick_up_of_a_non_content_branch_marks_it_as_the_active_task | covered by `wails/changes/remote_tasks_test.go::TestPickUpOfANonContentBranchMarksItAsTheActiveTask` | |
@@ -417,19 +447,19 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 | tests/changes/remote_tasks.rs::list_shows_marked_branches_and_unmarks_one_whose_tip_is_in_main | covered by `wails/changes/remote_tasks_test.go::TestListShowsMarkedBranchesAndUnmarksOneWhoseTipIsInMain` | |
 | tests/changes/remote_tasks.rs::push_sends_a_marked_branch_and_refuses_an_unmarked_one | covered by `wails/changes/remote_tasks_test.go::TestPushSendsAMarkedBranchAndRefusesAnUnmarkedOne` | |
 | tests/changes/remote_tasks.rs::get_latest_and_delete_leave_a_marked_branch_alone | covered by `wails/changes/remote_tasks_test.go::TestGetLatestAndDeleteLeaveAMarkedBranchAlone` | |
-| tests/changes/remote_tasks.rs::list_offers_prs_with_the_projects_labels_on_any_branch | | to port |
-| tests/changes/remote_tasks.rs::list_with_no_labels_offers_content_heads_only | | to port |
-| tests/changes/remote_tasks.rs::switch_remote_picks_up_a_labelled_pr_on_any_branch | | to port |
+| tests/changes/remote_tasks.rs::list_offers_prs_with_the_projects_labels_on_any_branch | | ported to `wails/server/changes_remote_port_test.go::TestRealGithubListOffersPRsWithTheProjectsLabelsOnAnyBranch` |
+| tests/changes/remote_tasks.rs::list_with_no_labels_offers_content_heads_only | | ported to `wails/server/changes_remote_port_test.go::TestRealGithubListWithNoLabelsOffersContentHeadsOnly` |
+| tests/changes/remote_tasks.rs::switch_remote_picks_up_a_labelled_pr_on_any_branch | | ported to `wails/server/changes_remote_port_test.go::TestRealGithubSwitchRemotePicksUpALabelledPROnAnyBranch` |
 | tests/changes/remote_tasks.rs::switch_refuses_an_unmarked_branch_and_main | covered by `wails/changes/remote_tasks_test.go::TestSwitchRefusesAnUnmarkedBranchAndMain` | |
 | tests/changes/remote_tasks.rs::list_unmarks_a_picked_up_branch_whose_pr_is_no_longer_a_task | covered by `wails/changes/remote_tasks_test.go::TestListUnmarksAPickedUpBranchWhosePRIsNoLongerATask` | |
-| tests/changes/remote_tasks.rs::switch_remote_refuses_a_branch_whose_pr_lacks_the_projects_labels | | to port |
+| tests/changes/remote_tasks.rs::switch_remote_refuses_a_branch_whose_pr_lacks_the_projects_labels | | ported to `wails/server/changes_remote_port_test.go::TestRealGithubSwitchRemoteRefusesABranchWhosePRLacksTheProjectsLabels` |
 | tests/changes/remote_tasks.rs::share_never_opens_a_conflict_to_resolve_on_a_picked_up_branch | covered by `wails/changes/remote_tasks_test.go::TestShareNeverOpensAConflictToResolveOnAPickedUpBranch` | |
 | tests/changes/remote_tasks.rs::list_offers_a_task_pr_whose_local_branch_is_not_a_task | covered by `wails/changes/remote_tasks_test.go::TestListOffersATaskPRWhoseLocalBranchIsNotATask` | |
 | tests/changes/remote_tasks.rs::two_lists_at_once_both_clear_the_markers | covered by `wails/changes/remote_tasks_test.go::TestTwoListsAtOnceBothClearTheMarkers` | |
 | tests/changes/remote_tasks.rs::share_pushes_a_picked_up_branch_to_its_existing_pr | covered by `wails/changes/remote_tasks_test.go::TestSharePushesAPickedUpBranchToItsExistingPR` | |
 | tests/changes/remote_tasks.rs::list_returns_its_rows_when_a_marker_cannot_be_cleared | covered by `wails/changes/remote_tasks_test.go::TestListReturnsItsRowsWhenAMarkerCannotBeCleared` | |
 | tests/changes/remote_tasks.rs::list_route_returns_its_rows_when_a_marker_cannot_be_cleared | covered by `wails/changes/remote_tasks_test.go::TestListRouteReturnsItsRowsWhenAMarkerCannotBeCleared` | |
-| tests/changes/remote_tasks.rs::main_in_any_letter_case_is_never_a_task | | to port |
+| tests/changes/remote_tasks.rs::main_in_any_letter_case_is_never_a_task | | ported to `wails/server/changes_remote_port_test.go::TestRealGithubMainInAnyLetterCaseIsNeverATask`; `wails/changes/remote_tasks_test.go::TestMainInAnyLetterCaseIsNeverATask` |
 | tests/changes/sync_chat.rs::start_creates_worktree_record_and_intro | covered by `wails/changes/sync_test.go::TestSyncStartCreatesWorktreeRecordAndIntro` | |
 | tests/changes/sync_chat.rs::a_second_sync_for_the_same_project_is_refused | covered by `wails/changes/sync_test.go::TestASecondSyncForTheSameProjectIsRefused` | |
 | tests/changes/sync_chat.rs::an_unknown_provider_is_a_bad_request | covered by `wails/changes/sync_test.go::TestAnUnknownProviderIsABadRequest` | |
@@ -442,15 +472,15 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 | tests/changes/sync_chat.rs::http_finish_choice_abandon_blocked_while_combining | covered by `wails/changes/sync_test.go::TestHTTPFinishChoiceAbandonBlockedWhileCombining` | |
 | tests/changes/sync_chat.rs::end_marks_the_chat_and_removes_the_worktree | covered by `wails/changes/sync_test.go::TestEndMarksTheChatAndRemovesTheWorktree` | |
 | tests/changes/sync_chat.rs::end_cancels_forgets_and_removes | covered by `wails/changes/sync_test.go::TestEndCancelsForgetsAndRemoves`; `wails/changes/sync_test.go::TestEndMarksTheChatAndRemovesTheWorktree` | |
-| tests/changes/sync_chat.rs::deleting_a_sync_chat_ends_it | | to port |
+| tests/changes/sync_chat.rs::deleting_a_sync_chat_ends_it | | ported to `wails/server/changes_sync_port_test.go::TestRealChatDeletingASyncChatEndsIt` |
 | tests/changes/sync_chat.rs::end_refuses_an_unsafe_chat_id | covered by `wails/changes/sync_test.go::TestEndRefusesAnUnsafeChatID` | |
 | tests/changes/sync_chat.rs::sweep_expires_after_an_hour | covered by `wails/changes/sync_test.go::TestSweepExpiresAfterAnHour` | |
 | tests/changes/sync_chat.rs::sweep_removes_orphan_worktrees | covered by `wails/changes/sync_test.go::TestSweepRemovesOrphanWorktrees` | |
 | tests/changes/sync_chat.rs::recover_keeps_a_matching_worktree | covered by `wails/changes/sync_test.go::TestRecoverKeepsAMatchingWorktree` | |
 | tests/changes/sync_chat.rs::recover_ends_a_broken_sync | covered by `wails/changes/sync_test.go::TestRecoverEndsABrokenSync` | |
 | tests/changes/sync_chat.rs::recover_ends_a_checking_sync | covered by `wails/changes/sync_test.go::TestRecoverEndsACheckingSync` | |
-| tests/changes/sync_chat.rs::post_message_after_restart_uses_the_sync_worktree | | to port |
-| tests/changes/sync_chat.rs::a_sync_chat_without_a_worktree_never_uses_the_project_checkout | | to port |
+| tests/changes/sync_chat.rs::post_message_after_restart_uses_the_sync_worktree | | ported to `wails/server/changes_sync_port_test.go::TestRealChatPostMessageAfterRestartUsesTheSyncWorktree` |
+| tests/changes/sync_chat.rs::a_sync_chat_without_a_worktree_never_uses_the_project_checkout | | ported to `wails/server/changes_sync_port_test.go::TestRealChatASyncChatWithoutAWorktreeNeverUsesTheProjectCheckout` |
 | tests/changes/sync_chat.rs::markers_leave_a_note_and_keep_working | covered by `wails/changes/sync_test.go::TestMarkersLeaveANoteAndKeepWorking` | |
 | tests/changes/sync_chat.rs::agent_commit_keeps_working | covered by `wails/changes/sync_test.go::TestAgentCommitKeepsWorking` | |
 | tests/changes/sync_chat.rs::draft_moved_ends | covered by `wails/changes/sync_test.go::TestDraftMovedEnds` | |
@@ -460,7 +490,7 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 | tests/changes/sync_chat.rs::build_failure_repairs_once | covered by `wails/changes/sync_test.go::TestBuildFailureRepairsOnce` | |
 | tests/changes/sync_chat.rs::repair_in_a_site_folder_ignores_the_dependency_link | covered by `wails/changes/sync_test.go::TestRepairInASiteFolderIgnoresTheDependencyLink` | |
 | tests/changes/sync_chat.rs::second_build_failure_ends | covered by `wails/changes/sync_test.go::TestSecondBuildFailureEnds` | |
-| tests/changes/sync_chat.rs::message_during_checking_is_rejected | | to port |
+| tests/changes/sync_chat.rs::message_during_checking_is_rejected | | ported to `wails/server/changes_sync_port_test.go::TestRealChatMessageDuringCheckingIsRejected` |
 | tests/changes/sync_chat.rs::land_refuses_a_sync_that_ended_while_the_commit_was_built | covered by `wails/changes/sync_test.go::TestLandRefusesASyncThatEndedWhileTheCommitWasBuilt` | |
 | tests/changes/sync_chat.rs::land_refuses_a_record_whose_tip_moved_after_the_build | covered by `wails/changes/sync_test.go::TestLandRefusesARecordWhoseTipMovedAfterTheBuild` | |
 | tests/changes/sync_chat.rs::decision_line_is_singular_only_for_one | covered by `wails/changes/sync_test.go::TestDecisionLineIsSingularOnlyForOne` | |
@@ -483,7 +513,7 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 | tests/chat/chat.rs::chat_id_traversal_rejected | covered by `wails/chat/http_test.go::TestChatIDTraversalRejected` | |
 | tests/chat/chat.rs::delete_during_handshake_does_not_keep_terminal_blocked | covered by `wails/chat/http_test.go::TestDeleteDuringHandshakeDoesNotKeepTerminalBlocked` | |
 | tests/chat/chat.rs::turn_end_appends_checkpoint_chunk | covered by `wails/chat/turnend_test.go::TestTurnEndAppendsCheckpointChunk` | |
-| tests/chat/chat.rs::terminal_routes_are_gone | | to port |
+| tests/chat/chat.rs::terminal_routes_are_gone | | ported to `wails/server/ctl_port_test.go::TestTheDaemonServesNoTerminalRoutes` |
 | tests/chat/chat.rs::providers_and_models_move_to_chat_paths | covered by `wails/chat/http_test.go::TestProvidersAndModelsMoveToChatPaths`; `wails/assistant/providers_test.go::TestDefaultProvidersIncludeACPArgvForFourIDs` | |
 | tests/chat/chat.rs::chat_attachments_work_under_the_chat_path | covered by `wails/chat/http_test.go::TestChatAttachmentsWorkUnderTheChatPath` | |
 | tests/chat/chat.rs::overlapping_cold_messages_with_stored_model_both_send | covered by `wails/chat/http_test.go::TestOverlappingColdMessagesWithStoredModelBothSend` | |
@@ -556,8 +586,8 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 | tests/content/content_checkpoint.rs::rejects_removed_directory_from_index | covered by `wails/content/checkpoint_test.go::TestRejectsRemovedDirectoryFromIndex` | |
 | tests/content/content_checkpoint.rs::rejects_directory_replaced_with_file_from_head | covered by `wails/content/checkpoint_test.go::TestRejectsDirectoryReplacedWithFileFromHead` | |
 | tests/content/content_checkpoint.rs::rejects_directory_replaced_with_file_from_index | covered by `wails/content/checkpoint_test.go::TestRejectsDirectoryReplacedWithFileFromIndex` | |
-| tests/content/content_e2e.rs::real_astro_saves_content_through_the_integration | | to port |
-| tests/content/content_endpoint.rs::fake_dev_server_patches_through_the_integration_endpoint | | to port |
+| tests/content/content_e2e.rs::real_astro_saves_content_through_the_integration | | ported to `wails/server/devserver_port_test.go::TestRealAstroSavesContentThroughTheIntegration` |
+| tests/content/content_endpoint.rs::fake_dev_server_patches_through_the_integration_endpoint | | ported to `wails/server/ctl_port_test.go::TestFakeDevServerPatchesThroughTheIntegrationEndpoint` |
 | tests/content/content_history.rs::file_log_lists_commits_touching_path_newest_first | covered by `wails/content/history_test.go::TestFileLogListsCommitsTouchingPathNewestFirst` | |
 | tests/content/content_history.rs::file_log_marks_main_commits_published | covered by `wails/content/history_test.go::TestFileLogMarksMainCommitsPublished` | |
 | tests/content/content_history.rs::file_log_follows_renames_and_file_at_reads_old_path | covered by `wails/content/history_test.go::TestFileLogFollowsRenamesAndFileAtReadsOldPath` | |
@@ -625,7 +655,7 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 | tests/content/content_integration.rs::request_over_two_mib_is_refused_before_sending | covered by `wails/content/integration_test.go::TestRequestOverTwoMiBIsRefusedBeforeSending` | |
 | tests/content/content_integration.rs::response_over_two_mib_is_rejected | covered by `wails/content/integration_test.go::TestResponseOverTwoMiBIsRejected` | |
 | tests/content/content_integration.rs::streamed_response_over_two_mib_without_length_is_rejected | covered by `wails/content/integration_test.go::TestStreamedResponseOverTwoMiBWithoutLengthIsRejected` | |
-| tests/content/content_integration.rs::timeout_after_ten_seconds_is_a_devserver_error | | to port |
+| tests/content/content_integration.rs::timeout_after_ten_seconds_is_a_devserver_error | | ported to `wails/content/devserver_timeout_test.go::TestTimeoutAfterTenSecondsIsADevserverError` |
 | tests/content/content_lifecycle.rs::rename_and_delete_require_an_active_change | covered by `wails/content/lifecycle_test.go::TestRenameAndDeleteRequireAnActiveChange` | |
 | tests/content/content_lifecycle.rs::impact_reports_schema_references_owned_assets_and_prose_links | covered by `wails/content/lifecycle_test.go::TestImpactReportsSchemaReferencesOwnedAssetsAndProseLinks` | |
 | tests/content/content_lifecycle.rs::rename_rewrites_references_and_owned_assets_in_one_reversible_checkpoint | covered by `wails/content/lifecycle_test.go::TestRenameRewritesReferencesAndOwnedAssetsInOneReversibleCheckpoint`; `wails/checkpoints/checkpoints_test.go::TestRestoreResetsFilesAndCleansUntracked` | |
@@ -709,22 +739,22 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 
 | Rust test | Covered by | Ported to |
 |---|---|---|
-| tests/github/github.rs::sign_in_open_repo_and_author_commits | | to port |
-| tests/github/github.rs::publish_pushes_and_merges_the_change_without_cleaning_up | | to port |
+| tests/github/github.rs::sign_in_open_repo_and_author_commits | | ported to `wails/server/github_port_test.go::TestSignInOpenRepoAndAuthorCommits` |
+| tests/github/github.rs::publish_pushes_and_merges_the_change_without_cleaning_up | | ported to `wails/server/github_port_test.go::TestPublishPushesAndMergesTheChangeWithoutCleaningUp` |
 | tests/github/github.rs::sign_in_is_unavailable_without_a_client_id | covered by `wails/github/http_test.go::TestSignInIsUnavailableWithoutAClientID` | |
 | tests/github/github.rs::device_sign_in_goes_to_the_web_host_not_the_api_host | covered by `wails/github/http_test.go::TestDeviceSignInGoesToTheWebHostNotTheAPIHost` | |
-| tests/github/github.rs::expired_token_signs_out_on_repos | | to port |
-| tests/github/github.rs::github_endpoints_require_auth | | to port |
-| tests/github/github.rs::project_named_clone_can_still_be_deleted | | to port |
-| tests/github/github.rs::cli_login_signs_in_lists_repos_and_clones_without_storing_a_token | | to port |
+| tests/github/github.rs::expired_token_signs_out_on_repos | | ported to `wails/server/github_port_test.go::TestExpiredTokenSignsOutOnReposAndResetsTheProjectsAuthor` |
+| tests/github/github.rs::github_endpoints_require_auth | | ported to `wails/server/github_port_test.go::TestEveryGithubRouteRequiresTheToken` |
+| tests/github/github.rs::project_named_clone_can_still_be_deleted | | ported to `wails/server/github_port_test.go::TestAProjectNamedCloneCanStillBeDeleted` |
+| tests/github/github.rs::cli_login_signs_in_lists_repos_and_clones_without_storing_a_token | | ported to `wails/server/github_port_test.go::TestCLILoginSignsInListsReposAndClonesWithoutStoringAToken` |
 | tests/github/github.rs::cli_identity_falls_back_to_the_noreply_address_without_a_global_git_identity | covered by `wails/github/http_test.go::TestCLIIdentityFallsBackToTheNoreplyAddressWithoutAGlobalGitIdentity` | |
-| tests/github/github.rs::logged_out_cli_is_not_signed_in | | to port |
+| tests/github/github.rs::logged_out_cli_is_not_signed_in | | ported to `wails/server/github_port_test.go::TestALoggedOutCLIIsNotSignedInAndCannotClone` |
 | tests/github/github.rs::cli_status_is_cached_between_calls | covered by `wails/github/http_test.go::TestCLIStatusIsCachedBetweenCalls` | |
 | tests/github/github.rs::gh_not_logged_in_error_on_repos_is_a_400_and_drops_the_cache | covered by `wails/github/http_test.go::TestGhNotLoggedInErrorOnReposIsA400AndDropsTheCache` | |
 | tests/github/github.rs::oauth_session_takes_priority_over_the_cli | covered by `wails/github/http_test.go::TestOAuthSessionTakesPriorityOverTheCLI` | |
-| tests/github/github.rs::status_applies_the_cli_identity_to_existing_projects | | to port |
-| tests/github/github.rs::deploy_status_reports_the_merged_commits_checks | | to port |
-| tests/github/github.rs::deploy_url_reports_a_building_or_failed_deploy_and_refuses_a_bad_sha | | to port |
+| tests/github/github.rs::status_applies_the_cli_identity_to_existing_projects | | ported to `wails/server/github_port_test.go::TestStatusAppliesTheCLIIdentityToExistingProjects` |
+| tests/github/github.rs::deploy_status_reports_the_merged_commits_checks | | ported to `wails/server/github_port_test.go::TestDeployStatusReportsTheMergedCommitsChecks` |
+| tests/github/github.rs::deploy_url_reports_a_building_or_failed_deploy_and_refuses_a_bad_sha | | ported to `wails/server/github_port_test.go::TestDeployURLReportsABuildingOrFailedDeployAndRefusesABadSha` |
 
 ### `tests/plugins/`
 
@@ -764,13 +794,13 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 | tests/preview/devserver.rs::crashes_restart_at_most_three_times_then_park_as_crashed_until_manual_restart | covered by `wails/preview/devserver_test.go::TestCrashesRestartAtMostThreeTimesThenParkAsCrashedUntilManualRestart` | |
 | tests/preview/devserver.rs::restart_budget_resets_after_a_stable_run | covered by `wails/preview/devserver_test.go::TestRestartBudgetResetsAfterAStableRun` | |
 | tests/preview/devserver.rs::startup_crashes_only_publish_the_terminal_state_with_the_output_tail | covered by `wails/preview/devserver_test.go::TestStartupCrashesOnlyPublishTheTerminalStateWithTheOutputTail` | |
-| tests/preview/devserver.rs::ctl_preview_status_carries_the_crash_output_until_a_restart | | to port |
+| tests/preview/devserver.rs::ctl_preview_status_carries_the_crash_output_until_a_restart | | ported to `wails/preview/ctl_port_test.go::TestCtlPreviewStatusMessageCarriesTheCrashOutputUntilARestart` |
 | tests/preview/devserver.rs::unrecordable_reported_port_is_never_announced_ready | covered by `wails/preview/devserver_test.go::TestUnrecordableReportedPortIsNeverAnnouncedReady` | |
 | tests/preview/devserver.rs::start_failure_marks_project_crashed_and_restart_recovers | covered by `wails/preview/devserver_test.go::TestStartFailureMarksProjectCrashedAndRestartRecovers` | |
 | tests/preview/devserver.rs::manual_restart_replaces_the_running_process | covered by `wails/preview/devserver_test.go::TestManualRestartReplacesTheRunningProcess` | |
-| tests/preview/devserver.rs::switching_a_change_restarts_the_dev_server | | to port |
+| tests/preview/devserver.rs::switching_a_change_restarts_the_dev_server | | ported to `wails/server/devserver_port_test.go::TestSwitchingAChangeRestartsTheDevServer` |
 | tests/preview/devserver.rs::restart_unknown_project_is_404 | covered by `wails/preview/devserver_test.go::TestRestartUnknownProjectIs404` | |
-| tests/preview/devserver.rs::delete_stops_the_whole_process_tree | | to port |
+| tests/preview/devserver.rs::delete_stops_the_whole_process_tree | | ported to `wails/server/devserver_port_test.go::TestDeleteStopsTheWholeProcessTree` |
 | tests/preview/devserver.rs::daemon_shutdown_stops_dev_servers | covered by `wails/preview/devserver_test.go::TestDaemonShutdownStopsDevServers` | |
 | tests/preview/devserver.rs::daemon_restart_resumes_projects_and_reallocates_a_busy_port | covered by `wails/preview/devserver_test.go::TestDaemonRestartResumesProjectsAndReallocatesABusyPort` | |
 | tests/preview/devserver.rs::configured_dev_command_reaches_ready | covered by `wails/preview/devserver_test.go::TestConfiguredDevCommandReachesReady` | |
@@ -780,9 +810,9 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 | tests/preview/devserver.rs::crashed_server_reinstalls_once_its_packages_change | covered by `wails/preview/devserver_test.go::TestCrashedServerReinstallsOnceItsPackagesChange` | |
 | tests/preview/devserver.rs::settings_change_restarts | covered by `wails/preview/devserver_test.go::TestSettingsChangeRestarts` | |
 | tests/preview/devserver.rs::disabled_supervision_leaves_projects_starting_and_restart_is_a_noop | covered by `wails/preview/devserver_test.go::TestDisabledSupervisionLeavesProjectsStartingAndRestartIsANoop` | |
-| tests/preview/devserver.rs::real_astro_dev_server_is_served_through_its_preview_origin | | to port |
-| tests/preview/devserver_token.rs::each_start_injects_a_fresh_token_and_resolves_the_endpoint | | to port |
-| tests/preview/managed_git.rs::a_preview_snapshot_build_runs_only_managed_git | | to port |
+| tests/preview/devserver.rs::real_astro_dev_server_is_served_through_its_preview_origin | | ported to `wails/server/devserver_port_test.go::TestRealAstroDevServerIsServedThroughItsPreviewOrigin` |
+| tests/preview/devserver_token.rs::each_start_injects_a_fresh_token_and_resolves_the_endpoint | | ported to `wails/server/ctl_port_test.go::TestEachStartInjectsAFreshTokenAndResolvesTheEndpoint` |
+| tests/preview/managed_git.rs::a_preview_snapshot_build_runs_only_managed_git | | ported to `wails/cmd/orso/managedgit_port_test.go::TestAPreviewSnapshotBuildRunsOnlyManagedGit` |
 | tests/preview/pins.rs::f1_4_a_created_pin_comes_back_numbered_with_every_field_and_is_listed | covered by `wails/preview/pins_test.go::TestF1_4ACreatedPinComesBackNumberedWithEveryFieldAndIsListed` | |
 | tests/preview/pins.rs::f1_6_numbers_go_up_per_project | covered by `wails/preview/pins_test.go::TestF1_6NumbersGoUpPerProject` | |
 | tests/preview/pins.rs::f1_6_a_number_freed_by_a_delete_is_not_handed_out_again | covered by `wails/preview/pins_test.go::TestF1_6ANumberFreedByADeleteIsNotHandedOutAgain` | |
@@ -806,7 +836,7 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 | tests/preview/preview.rs::request_is_forwarded_with_path_query_and_body_but_without_credentials | covered by `wails/preview/preview_test.go::TestRequestIsForwardedWithPathQueryAndBodyButWithoutCredentials` | |
 | tests/preview/preview.rs::websocket_hmr_is_tunnelled_with_subprotocol | covered by `wails/preview/preview_test.go::TestWebsocketHMRIsTunnelledWithSubprotocol` | |
 | tests/preview/preview.rs::websocket_with_foreign_origin_is_refused | covered by `wails/preview/preview_test.go::TestWebsocketWithForeignOriginIsRefused` | |
-| tests/preview/preview.rs::the_app_learns_the_origin_from_the_api | | to port |
+| tests/preview/preview.rs::the_app_learns_the_origin_from_the_api | | ported to `wails/server/ctl_port_test.go::TestTheDaemonHandsThePreviewOriginOnlyToAnAuthenticatedApp` |
 | tests/preview/preview.rs::old_preview_links_redirect_to_the_origin | covered by `wails/preview/preview_test.go::TestOldPreviewLinksRedirectToTheOrigin`; `wails/server/server_test.go::TestShellIsPublicButAPIAndPreviewStillRequireAToken` | |
 | tests/preview/preview.rs::dead_dev_server_is_503_while_starting_then_502 | covered by `wails/preview/preview_test.go::TestDeadDevServerIs503WhileStartingThen502` | |
 | tests/preview/preview.rs::large_request_body_survives_the_proxy | covered by `wails/preview/preview_test.go::TestLargeRequestBodySurvivesTheProxy` | |
@@ -836,7 +866,7 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 
 | Rust test | Covered by | Ported to |
 |---|---|---|
-| tests/projects/managed_git.rs::on_sigterm_the_daemon_waits_for_the_identity_scan_git_it_started | | to port |
+| tests/projects/managed_git.rs::on_sigterm_the_daemon_waits_for_the_identity_scan_git_it_started | | ported to `wails/cmd/orso/managedgit_port_test.go::TestOnSigtermTheDaemonWaitsForTheIdentityScanGitItStarted` |
 | tests/projects/project_init.rs::missing_settings_skips_devserver_until_init | covered by `wails/preview/devserver_test.go::TestMissingSettingsSkipsDevServerUntilInit` | |
 | tests/projects/project_init.rs::resume_all_skips_projects_without_orso_json | covered by `wails/preview/devserver_test.go::TestResumeAllSkipsProjectsWithoutSettings` | |
 | tests/projects/project_init.rs::init_http_writes_orso_yml_and_starts_preview | covered by `wails/projects/projects_test.go::TestInitHTTPWritesOrsoYmlAndStartsPreview` | |
@@ -849,13 +879,13 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 | tests/projects/projects.rs::delete_only_touches_registered_projects | covered by `wails/projects/projects_test.go::TestDeleteOnlyTouchesRegisteredProjects` | |
 | tests/projects/projects.rs::registry_survives_restart | covered by `wails/projects/projects_test.go::TestRegistrySurvivesRestart` | |
 | tests/projects/projects.rs::corrupt_registry_is_quarantined_under_a_unique_name | covered by `wails/projects/projects_test.go::TestCorruptRegistryIsQuarantinedUnderAUniqueName` | |
-| tests/projects/projects.rs::failed_quarantine_blocks_writes_and_keeps_corrupt_file | | to port |
+| tests/projects/projects.rs::failed_quarantine_blocks_writes_and_keeps_corrupt_file | | ported to `wails/server/ctl_port_test.go::TestTheDaemonRefusesToStartWhenTheCorruptRegistryCannotBeMovedAside`; `wails/projects/projects_test.go::TestFailedQuarantineBlocksWritesAndKeepsCorruptFile` |
 | tests/projects/projects.rs::delete_that_fails_to_commit_leaves_project_intact_and_is_retryable | covered by `wails/projects/projects_test.go::TestDeleteThatFailsToCommitLeavesProjectIntactAndIsRetryable` | |
 | tests/projects/projects.rs::cleanup_failure_after_commit_is_non_fatal | covered by `wails/projects/projects_test.go::TestCleanupFailureAfterCommitIsNonFatal` | |
 | tests/projects/projects.rs::delete_of_project_whose_dir_vanished_drops_the_entry | covered by `wails/projects/projects_test.go::TestDeleteOfProjectWhoseDirVanishedDropsTheEntry` | |
 | tests/projects/projects.rs::trash_leftovers_are_purged_on_start | covered by `wails/projects/projects_test.go::TestTrashLeftoversArePurgedOnStart` | |
 | tests/projects/projects.rs::project_endpoints_require_auth | covered by `wails/projects/projects_test.go::TestProjectEndpointsRequireAuth`; `wails/server/server_test.go::TestProtectedRouteWithoutTokenIsUnauthEnvelope` | |
-| tests/projects/projects.rs::real_npm_install_and_site_builds | | to port |
+| tests/projects/projects.rs::real_npm_install_and_site_builds | | ported to `wails/server/devserver_port_test.go::TestRealNpmInstallAndSiteBuilds` |
 | tests/projects/projects.rs::new_projects_carry_a_local_identity_and_it_can_be_replaced | covered by `wails/projects/projects_test.go::TestNewProjectsCarryALocalIdentityAndItCanBeReplaced` | |
 | tests/projects/projects.rs::startup_gives_older_projects_a_local_identity | covered by `wails/projects/projects_test.go::TestStartupGivesOlderProjectsALocalIdentity` | |
 | tests/projects/projects.rs::startup_repairs_a_half_written_identity | covered by `wails/projects/projects_test.go::TestStartupRepairsAHalfWrittenIdentity` | |
@@ -864,7 +894,7 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 | tests/projects/projects.rs::clone_without_settings_file_skips_install | covered by `wails/projects/projects_test.go::TestCloneWithoutSettingsFileSkipsInstall` | |
 | tests/projects/projects.rs::failed_clone_leaves_nothing_behind | covered by `wails/projects/projects_test.go::TestFailedCloneLeavesNothingBehind` | |
 | tests/projects/projects.rs::protection_hint_dismissal_is_persisted_per_project | covered by `wails/projects/projects_test.go::TestProtectionHintDismissalIsPersistedPerProject` | |
-| tests/projects/projects.rs::branch_protection_doc_ships_with_the_daemon | | to port |
+| tests/projects/projects.rs::branch_protection_doc_ships_with_the_daemon | | ported to `wails/server/ctl_port_test.go::TestBranchProtectionDocShipsWithTheDaemon` |
 | tests/projects/template_deploy.rs::preview_alias_follows_the_branch_name | covered by `wails/projects/units_test.go::TestPreviewAliasFollowsTheBranchName` | |
 | tests/projects/template_deploy.rs::long_branches_are_cut_to_fit_and_stay_distinct | covered by `wails/projects/units_test.go::TestLongBranchesAreCutToFitAndStayDistinct` | |
 | tests/projects/template_deploy.rs::preview_alias_neutralises_shell_metacharacters | covered by `wails/projects/units_test.go::TestPreviewAliasNeutralisesShellMetacharacters` | |
@@ -891,17 +921,17 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 | tests/settings/keybindings.rs::a_file_that_is_not_a_map_reads_as_no_overrides | covered by `wails/settings/setup_test.go::TestAFileThatIsNotAMapReadsAsNoOverrides` | |
 | tests/settings/keybindings.rs::saving_requires_the_token_too | covered by `wails/settings/schema_test.go::TestKeybindingsSavingRequiresTheTokenToo` | |
 | tests/settings/keybindings.rs::requires_the_token | covered by `wails/settings/schema_test.go::TestKeybindingsRequireTheToken` | |
-| tests/settings/managed_git.rs::daemon_downloads_git_then_runs_it_through_the_launcher | | to port |
-| tests/settings/managed_git.rs::while_git_downloads_every_git_helper_answers_git_not_ready | | to port |
-| tests/settings/managed_git.rs::when_git_is_ready_orso_runs_the_launcher_and_site_tools_find_it_first | | to port |
-| tests/settings/managed_git.rs::when_node_installs_after_git_is_ready_site_tools_find_managed_node | | to port |
-| tests/settings/managed_git.rs::when_node_updates_site_tools_move_to_the_new_node | | to port |
-| tests/settings/managed_git.rs::the_node_download_request_answers_after_site_tools_have_managed_node | | to port |
-| tests/settings/managed_git.rs::runtimes_snapshot_reports_managed_git_and_its_download_size | | to port |
-| tests/settings/managed_git.rs::setup_status_git_waits_for_managed_git_even_with_a_system_git | | to port |
-| tests/settings/managed_git.rs::setup_status_git_stays_true_while_an_older_git_runs_during_an_update | | to port |
-| tests/settings/managed_git.rs::on_linux_the_snapshot_has_no_git_and_status_finds_the_system_one | | to port |
-| tests/settings/managed_git.rs::with_a_lock_that_pins_no_git_status_finds_the_system_one | | to port |
+| tests/settings/managed_git.rs::daemon_downloads_git_then_runs_it_through_the_launcher | | ported to `wails/cmd/orso/managedgit_port_test.go::TestTheDaemonDownloadsGitThenRunsItThroughTheLauncher` |
+| tests/settings/managed_git.rs::while_git_downloads_every_git_helper_answers_git_not_ready | | ported to `wails/server/managedgit_port_test.go::TestWhileGitDownloadsEveryGitHelperAnswersGitNotReady` (11 of Rust's 12 helpers: Go has no `commit_paths`; content commits go through `platform.CheckpointPaths`, which it checks) |
+| tests/settings/managed_git.rs::when_git_is_ready_orso_runs_the_launcher_and_site_tools_find_it_first | | ported to `wails/server/managedgit_port_test.go::TestWhenGitIsReadyOrsoRunsTheLauncherAndSiteToolsFindItFirst` |
+| tests/settings/managed_git.rs::when_node_installs_after_git_is_ready_site_tools_find_managed_node | | ported to `wails/server/managedgit_port_test.go::TestWhenNodeInstallsAfterGitIsReadySiteToolsFindManagedNode` |
+| tests/settings/managed_git.rs::when_node_updates_site_tools_move_to_the_new_node | | ported to `wails/server/managedgit_port_test.go::TestWhenNodeUpdatesSiteToolsMoveToTheNewNode` |
+| tests/settings/managed_git.rs::the_node_download_request_answers_after_site_tools_have_managed_node | | ported to `wails/server/managedgit_port_test.go::TestTheNodeDownloadRequestAnswersAfterSiteToolsHaveManagedNode` |
+| tests/settings/managed_git.rs::runtimes_snapshot_reports_managed_git_and_its_download_size | | ported to `wails/server/managedgit_port_test.go::TestRuntimesSnapshotReportsManagedGitAndItsDownloadSize` |
+| tests/settings/managed_git.rs::setup_status_git_waits_for_managed_git_even_with_a_system_git | | ported to `wails/server/managedgit_port_test.go::TestSetupStatusGitWaitsForManagedGitEvenWithASystemGit` |
+| tests/settings/managed_git.rs::setup_status_git_stays_true_while_an_older_git_runs_during_an_update | | ported to `wails/server/managedgit_port_test.go::TestSetupStatusGitStaysTrueWhileAnOlderGitRunsDuringAnUpdate` |
+| tests/settings/managed_git.rs::on_linux_the_snapshot_has_no_git_and_status_finds_the_system_one | | ported to `wails/settings/managedgit_port_test.go::TestOnLinuxTheSnapshotHasNoGitAndStatusFindsTheSystemOne` |
+| tests/settings/managed_git.rs::with_a_lock_that_pins_no_git_status_finds_the_system_one | | ported to `wails/server/managedgit_port_test.go::TestWithALockThatPinsNoGitStatusFindsTheSystemOne` |
 | tests/settings/settings.rs::get_without_file | covered by `wails/settings/http_test.go::TestGetWithoutFile` | |
 | tests/settings/settings.rs::get_reports_the_normalized_site_root | covered by `wails/settings/http_test.go::TestGetReportsTheNormalizedSiteRoot` | |
 | tests/settings/settings.rs::get_reports_field_errors | covered by `wails/settings/http_test.go::TestGetReportsFieldErrors` | |
@@ -932,5 +962,5 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 | tests/settings/setup_status.rs::reports_git_and_gh_found_and_no_agents_on_search_path | covered by `wails/settings/setup_test.go::TestReportsGitAndGhFoundAndNoAgentsOnSearchPath` | |
 | tests/settings/setup_status.rs::reports_everything_missing_on_an_empty_search_path | covered by `wails/settings/setup_test.go::TestReportsEverythingMissingOnAnEmptySearchPath` | |
 | tests/settings/setup_status.rs::an_agent_on_the_search_path_is_available | covered by `wails/settings/setup_test.go::TestAnAgentOnTheSearchPathIsAvailable` | |
-| tests/settings/setup_status.rs::a_saved_github_session_counts_as_signed_in | | to port |
+| tests/settings/setup_status.rs::a_saved_github_session_counts_as_signed_in | | ported to `wails/server/github_port_test.go::TestASavedGithubSessionCountsAsSignedInForSetup` |
 | tests/settings/setup_status.rs::requires_the_token | covered by `wails/settings/schema_test.go::TestSetupStatusRequiresTheToken` | |
