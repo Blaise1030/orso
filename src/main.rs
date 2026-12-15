@@ -38,7 +38,7 @@ enum Command {
         /// Path to agents.json (default: ~/.config/orso/agents.json).
         #[arg(long)]
         agents_config: Option<PathBuf>,
-        /// GitHub OAuth App client id (enables "Sign in with GitHub").
+        /// GitHub OAuth App client id for "Sign in with GitHub" (defaults to orso's own app).
         #[arg(long, env = "ORSO_GITHUB_CLIENT_ID")]
         github_client_id: Option<String>,
         /// GitHub REST API base (tests/e2e: stub server).
@@ -151,10 +151,12 @@ async fn main() -> ExitCode {
             Command::Serve { .. } => unreachable!(),
         };
     };
-    let github_defaults = orso::config::GithubConfig::default();
-    let api_url = github_api_url.unwrap_or_else(|| github_defaults.api_url.clone());
-    let web_url = github_web_url.unwrap_or_else(|| api_url.clone());
-    let git_url = github_git_url.unwrap_or_else(|| github_defaults.git_url.clone());
+    let github = orso::config::GithubConfig::from_flags(
+        github_client_id,
+        github_api_url,
+        github_web_url,
+        github_git_url,
+    );
     let config = Config {
         port,
         origin,
@@ -165,15 +167,11 @@ async fn main() -> ExitCode {
             agents_config.unwrap_or_else(|| home().join(".config/orso/agents.json")),
         ),
         github: orso::config::GithubConfig {
-            client_id: github_client_id,
-            api_url,
-            web_url,
-            git_url,
             gh_path: orso::config::resolve_gh(std::path::Path::new("gh")),
             get_cache_ttl: github_cache_ttl_ms
                 .map(std::time::Duration::from_millis)
-                .unwrap_or(github_defaults.get_cache_ttl),
-            ..github_defaults
+                .unwrap_or(github.get_cache_ttl),
+            ..github
         },
         ui_url,
         hook_exe: None,

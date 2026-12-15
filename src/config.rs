@@ -25,6 +25,10 @@ pub struct GithubConfig {
     pub get_cache_ttl: std::time::Duration,
 }
 
+/// orso's GitHub OAuth App, for sign-in through the device flow. Not a secret: the device flow
+/// uses no client secret. `--github-client-id` / `ORSO_GITHUB_CLIENT_ID` override it.
+pub const DEFAULT_CLIENT_ID: &str = "Ov23liUU4NzEYSAS8jY8";
+
 impl Default for GithubConfig {
     fn default() -> Self {
         Self {
@@ -40,6 +44,29 @@ impl Default for GithubConfig {
 }
 
 /// Resolve `gh` against `PATH` so git's credential helper gets an absolute path.
+impl GithubConfig {
+    /// `orso serve`'s GitHub flags over the defaults: orso's own client ID, and sign-in on
+    /// github.com unless a custom API base is given (then sign-in follows it, as on GitHub
+    /// Enterprise and the e2e stub).
+    pub fn from_flags(
+        client_id: Option<String>,
+        api_url: Option<String>,
+        web_url: Option<String>,
+        git_url: Option<String>,
+    ) -> Self {
+        let d = Self::default();
+        Self {
+            client_id: Some(client_id.unwrap_or_else(|| DEFAULT_CLIENT_ID.into())),
+            web_url: web_url
+                .or_else(|| api_url.clone())
+                .unwrap_or(d.web_url.clone()),
+            api_url: api_url.unwrap_or(d.api_url.clone()),
+            git_url: git_url.unwrap_or(d.git_url.clone()),
+            ..d
+        }
+    }
+}
+
 /// A path containing `/` is kept as is; an unresolvable name is returned unchanged.
 pub fn resolve_gh(gh: &std::path::Path) -> PathBuf {
     if gh.as_os_str().is_empty() || gh.components().count() > 1 || gh.is_absolute() {
@@ -196,6 +223,35 @@ pub fn random_token() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn github_flags_unset_use_orsos_client_id() {
+        let c = GithubConfig::from_flags(None, None, None, None);
+        assert_eq!(c.client_id.as_deref(), Some(DEFAULT_CLIENT_ID));
+    }
+
+    #[test]
+    fn github_flags_unset_sign_in_through_github_com_not_the_api_host() {
+        let c = GithubConfig::from_flags(None, None, None, None);
+        assert_eq!(c.api_url, "https://api.github.com");
+        assert_eq!(c.web_url, "https://github.com");
+        assert_eq!(c.git_url, "https://github.com");
+    }
+
+    #[test]
+    fn github_flags_override_the_client_id_and_a_custom_api_moves_sign_in_with_it() {
+        let c =
+            GithubConfig::from_flags(Some("cid".into()), Some("http://stub".into()), None, None);
+        assert_eq!(c.client_id.as_deref(), Some("cid"));
+        assert_eq!(c.web_url, "http://stub");
+        let c = GithubConfig::from_flags(
+            None,
+            Some("http://stub".into()),
+            Some("http://web".into()),
+            None,
+        );
+        assert_eq!(c.web_url, "http://web");
+    }
 
     #[test]
     fn random_token_is_valid() {
