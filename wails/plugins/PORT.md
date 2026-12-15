@@ -12,7 +12,7 @@
 | bundled-catalog.json, bundled-skills/ | copies embedded here | ported; **keep in step with src/plugins/** |
 
 Wiring (not done): `plugins.Register(mux, &plugins.Installer{Projects, Catalog: plugins.NewCatalog(plugins.Config{RuntimeDir, CatalogURL, PublicKey, AppVersion}), Events, RuntimeDir})`.
-`AppVersion` must be the daemon version (Cargo's 0.1.24 today); `CatalogURL` is the build-time `ORSO_PLUGINS_CATALOG_URL`.
+`AppVersion` must be the daemon version (`platform.Version`); `CatalogURL` is the build-time `ORSO_PLUGINS_CATALOG_URL`.
 
 ## Tests
 Rust tests in scope: 46 (catalog.rs 10, install.rs 12, tests/plugins/plugins.rs 24). Ported and passing: 46.
