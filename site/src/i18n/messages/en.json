@@ -437,7 +437,8 @@
       "features": "Features",
       "fixes": "Fixes",
       "performance": "Performance",
-      "reverts": "Reverts"
+      "reverts": "Reverts",
+      "thanks": "Thanks"
     }
   },
   "compare": {
