@@ -1,8 +1,8 @@
 # Go only: remove Rust from orso: slice plan
 
-- Status: draft
+- Status: approved (2026-12-15)
 - Spec: docs/specs/2026-12-15-remove-rust.md
-- Parent: none yet (created when tracked)
+- Parent: #360
 - Cost: $unknown (the host reports no usage) · model claude-opus-5-5 · review claude-opus-5-5 · generated 2026-12-15
 
 Branches: `feat/remove-rust-<issue>-<short>`, based on `main` (docs/conventions/branching.md). Slice 7 waits until slice 1 or slice 2 has merged, then stacks on the other with `gh stack` if it is still open (a stack is a single chain). Slice 8 waits for all the others and for one Go release (see Deployment). Shared files: slices 1, 6 and 7 all edit `justfile` or `.github/`; slice 7 rebases on slice 1's `-ldflags` step, and whichever of 1 and 6 merges second rebases on the first.
@@ -23,7 +23,7 @@ Slices 1, 2, 3, 4a, 5 and 6 don't depend on each other and can run in parallel (
 
 ## Slice 1: Every orso build reports the release's version
 
-- Tracker: —
+- Tracker: #361
 - Depends on: none
 - Flow: release bumps `package.json` → the Mac app, `orso --version` and agents' `clientInfo` all report it
 - Acceptance criteria:
@@ -37,7 +37,7 @@ Slices 1, 2, 3, 4a, 5 and 6 don't depend on each other and can run in parallel (
 
 ## Slice 2: The Go Mac app finds updates for its chip
 
-- Tracker: —
+- Tracker: #362
 - Depends on: none
 - Flow: a user on the Go Mac app opens orso → the update check links the new release's DMG for their Mac's chip
 - Acceptance criteria:
@@ -52,7 +52,7 @@ Slices 1, 2, 3, 4a, 5 and 6 don't depend on each other and can run in parallel (
 
 ## Slice 3: Go enforces the architecture rules
 
-- Tracker: —
+- Tracker: #363
 - Depends on: none
 - Flow: a developer adds an import or git call that breaks a rule → `go test ./...` fails and names the file
 - Acceptance criteria:
@@ -70,7 +70,7 @@ Slices 1, 2, 3, 4a, 5 and 6 don't depend on each other and can run in parallel (
 
 ## Slice 4a: The audit maps every Rust test to Go
 
-- Tracker: —
+- Tracker: #364
 - Depends on: none
 - Flow: a reviewer opens the audit → every test in `tests/` maps to a Go test or e2e spec, or is marked to port
 - Acceptance criteria:
@@ -85,7 +85,7 @@ Slices 1, 2, 3, 4a, 5 and 6 don't depend on each other and can run in parallel (
 
 ## Slice 4b: Every gap in the audit has a Go test
 
-- Tracker: —
+- Tracker: #365
 - Depends on: 4a
 - Flow: a reviewer reads 4a's empty rows → each now names a Go test that fails with the behaviour broken
 - Acceptance criteria:
@@ -101,7 +101,7 @@ Slices 1, 2, 3, 4a, 5 and 6 don't depend on each other and can run in parallel (
 
 ## Slice 5: Data written by the Rust daemon works in Go
 
-- Tracker: —
+- Tracker: #366
 - Depends on: none
 - Flow: an existing user updates → the Go daemon shows the same projects, GitHub user, chats and order, with no setup
 - Acceptance criteria:
@@ -115,7 +115,7 @@ Slices 1, 2, 3, 4a, 5 and 6 don't depend on each other and can run in parallel (
 
 ## Slice 6: Developers build and test with Go only
 
-- Tracker: —
+- Tracker: #367
 - Depends on: none
 - Flow: a developer runs `just dev` / `build` / `test` / `test-affected --e2e` → Go builds and tests run, e2e uses the Go binary
 - Acceptance criteria:
@@ -132,7 +132,7 @@ Slices 1, 2, 3, 4a, 5 and 6 don't depend on each other and can run in parallel (
 
 ## Slice 7: Releases ship the Go app and CLI
 
-- Tracker: —
+- Tracker: #368
 - Depends on: 1, 2 (waits until one has merged; see the header)
 - Flow: release PR merges → the release has Go DMGs and tarballs under today's names, install.sh and Homebrew get the Go CLI
 - Acceptance criteria:
@@ -152,7 +152,7 @@ Slices 1, 2, 3, 4a, 5 and 6 don't depend on each other and can run in parallel (
 
 ## Slice 8: Rust is gone and the docs describe Go
 
-- Tracker: —
+- Tracker: #369
 - Depends on: 3, 4b, 5, 6, 7, and one published Go release (Deployment step 2)
 - Flow: a developer reads the repo → no Rust code, and every doc and rule points at Go
 - Acceptance criteria:
@@ -184,7 +184,7 @@ Every spec criterion is in exactly one slice.
 
 ## Deployment
 
-- Tracker: — · Blocked by: every slice item · Deployed by: a human, ticking each step at release
+- Tracker: #370 · Blocked by: every slice item · Deployed by: a human, ticking each step at release
 
 1. [ ] Merge slices 1–7 (orso; slices 1, 2, 3, 4a, 4b, 5, 6, 7). Slice 8 stays open: Rust is the fallback until a Go release is proven.
 2. [ ] Merge the `chore(release): vX.Y.Z` PR so `release.yml` publishes the first Go-only release (orso; slice 7). Before it: the release checklist in `docs/conventions/ai-sdlc.md` § Release, with `govulncheck ./...` in `wails/` added by hand (slice 8 writes it into the doc); its `just test` step now runs `go test ./...` (slice 6), which is what gates Go unit tests before publish, since `release.yml` runs only e2e. Check `HOMEBREW_TAP_DEPLOY_KEY` is set, or the tap update is skipped with only a warning.
