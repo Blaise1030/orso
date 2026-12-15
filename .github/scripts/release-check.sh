@@ -122,7 +122,7 @@ ruby -ryaml -e '
   e = r["e2e"]
   dl = e["steps"].find { |s| s["uses"].to_s.start_with?("actions/download-artifact") }
   check[Array(e["needs"]).include?("build") && dl && dl["with"]["name"] == "cli", "F3.4 e2e takes the build job binaries"]
-  check[e["steps"].any? { |s| s["run"].to_s.include?("orso-v${{ needs.check.outputs.version }}-x86_64-unknown-linux-gnu.tar.gz") } && e["runs-on"] == "ubuntu-latest", "F3.4 e2e runs the Linux x86_64 tarball binary"]
+  check[e["steps"].any? { |s| s["run"].to_s.include?("orso-v$VERSION-x86_64-unknown-linux-gnu.tar.gz") } && e["runs-on"] == "ubuntu-latest", "F3.4 e2e runs the Linux x86_64 tarball binary"]
   check[e.dig("env", "ORSO_BIN") == "bin/orso", "F3.4 e2e starts bin/orso (ORSO_BIN)"]
   check[e["steps"].last["run"] == "pnpm -C e2e e2e --shard=${{ matrix.shard }}/4" && e["strategy"]["matrix"]["shard"] == [1, 2, 3, 4],
         "F3.4 e2e runs the full suite in 4 shards"]
