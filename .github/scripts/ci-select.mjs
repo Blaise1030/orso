@@ -79,7 +79,7 @@ function goList(root) {
 function goDependents(changed, root, listing) {
   const [, mod] = readFileSync(join(root, "wails/go.mod"), "utf8").match(/^module\s+(\S+)/m);
   const rel = (imp) => (imp === mod ? "." : imp.startsWith(`${mod}/`) ? imp.slice(mod.length + 1) : null);
-  const out = new Set();
+  const out = new Set([...changed].map((p) => p.split("/")[0])); // also a package go list can't see
   for (const line of listing.split("\n").filter(Boolean)) {
     const [pkg, ...deps] = line.split(" ").map(rel);
     if ([pkg, ...deps].some((p) => changed.has(p))) out.add(pkg.split("/")[0]);

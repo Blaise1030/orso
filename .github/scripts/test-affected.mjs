@@ -3,15 +3,8 @@
 //
 // Usage: node .github/scripts/test-affected.mjs [base=origin/main] [--e2e] [--dry-run]
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { changedFiles, select } from "./ci-select.mjs";
-
-/** The `go build` of the CLI that `just build` runs, stamped with package.json's version. */
-function goBuild() {
-  const { version } = JSON.parse(readFileSync("package.json", "utf8"));
-  const flags = `-X github.com/Blaise1030/orso/wails/platform.Version=${version}`;
-  return ["go", "-C", "wails", "build", "-ldflags", flags, "-o", "../target/go/orso", "./cmd/orso"];
-}
 
 const args = process.argv.slice(2);
 const base = args.find((a) => !a.startsWith("--")) ?? "origin/main";
@@ -25,19 +18,18 @@ console.log(`Changed since ${base}: ${changed === "ALL" ? "everything" : `${chan
 
 const steps = [];
 // `go generate ./static` embeds web/dist (plus the template and integration), so build it first.
-const embed = [["go", "-C", "wails", "generate", "./static"]];
 if (pick.go_test && !existsSync("web/dist/index.html")) steps.push(["pnpm", "-C", "web", "build"]);
 // Go's test cache skips the packages this change can't affect, so the whole run is the narrow one.
-if (pick.go_test) steps.push(...embed, ["go", "-C", "wails", "test", "./..."]);
+if (pick.go_test) steps.push(["go", "-C", "wails", "generate", "./static"], ["go", "-C", "wails", "test", "./..."]);
 if (pick.web_all) steps.push(["pnpm", "-C", "web", "test"]);
 else if (pick.web_related) {
   steps.push(["pnpm", "-C", "web", "exec", "vitest", "related", "--run", "--passWithNoTests",
     "src/architecture.test.ts", ...words(pick.web_related)]);
 }
 const e2e = pick.e2e_all ? ["pnpm", "-C", "e2e", "e2e"] : ["pnpm", "-C", "e2e", "e2e", ...words(pick.e2e_specs)];
-// e2e runs the Go daemon `just build` writes (e2e/fixtures/daemon.ts), with the current web/dist
-// embedded. Go builds are incremental, so this takes seconds after a small edit.
-if (withE2e) steps.push(["pnpm", "-C", "web", "build"], ...embed, goBuild(), e2e);
+// e2e runs target/go/orso (e2e/fixtures/daemon.ts), which `just build` writes with the current
+// web/dist embedded. Go builds are incremental, so this takes seconds after a small edit.
+if (withE2e) steps.push(["just", "build"], e2e);
 // ORSO_BIN (e2e/README.md) makes the specs run another build; say so, so it is never a surprise.
 if (withE2e && process.env.ORSO_BIN) console.log(`e2e runs ORSO_BIN=${process.env.ORSO_BIN}, not target/go/orso`);
 

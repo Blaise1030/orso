@@ -107,7 +107,26 @@ test("files the Go tests read run go test", () => {
   assert.equal(select(["packages/astro/src/bridge.js"], fixture(), goList).e2e_all, true);
 });
 
-test("the output has no Rust selection", () => {
-  const out = select(["wails/chat/chat.go"], fixture(), goList);
-  assert.deepEqual(Object.keys(out).filter((k) => k.startsWith("rust")), []);
+test("a changed module runs its own specs even when go list doesn't show its package", () => {
+  const out = select(["wails/chat/new.go"], fixture(), () => "");
+  assert.equal(out.e2e_specs, "specs/smoke.spec.ts specs/chat/");
+});
+
+test("the real go list -deps finds dependents through a chain of imports", () => {
+  // chat imports review, which imports github: chat never imports github itself. No web modules.
+  const root = mkdtempSync(join(tmpdir(), "ci-select-go-"));
+  const files = {
+    "wails/go.mod": "module example.com/orso/wails\n\ngo 1.21\n",
+    "wails/github/github.go": "package github\n\nfunc Login() {}\n",
+    "wails/review/review.go": 'package review\n\nimport "example.com/orso/wails/github"\n\nfunc Open() { github.Login() }\n',
+    "wails/chat/chat.go": 'package chat\n\nimport "example.com/orso/wails/review"\n\nfunc Send() { review.Open() }\n',
+    "e2e/specs/smoke.spec.ts": "",
+    "e2e/specs/chat/chat.spec.ts": "",
+    "e2e/specs/review/review.spec.ts": "",
+  };
+  for (const [path, body] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), body);
+  }
+  assert.equal(select(["wails/github/github.go"], root).e2e_specs, "specs/smoke.spec.ts specs/chat/ specs/review/");
 });
