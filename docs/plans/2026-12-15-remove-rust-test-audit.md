@@ -2,11 +2,11 @@
 
 Every test in `tests/*.rs`, mapped to the Go test or e2e spec that asserts the same behaviour today, so `tests/` can be deleted without losing a check. Written for slice 4a ([#364](https://github.com/Blaise1030/orso/issues/364)) of [the plan](2026-12-15-remove-rust.md); it covers F6.1 and F6.4 of [the spec](../specs/2026-12-15-remove-rust.md). Slice 4b ([#365](https://github.com/Blaise1030/orso/issues/365)) fills the "to port" rows. Unit tests inside `src/` are out of scope (owner's decision).
 
-Terms: F6.1 and F6.4 are the spec's requirements for this audit (one row per test; the CLI flag table). F5.1 to F5.4 are the spec's architecture rules, which slice 3 writes as `wails/architecture_test.go`. Slice 8 ([#369](https://github.com/Blaise1030/orso/issues/369)) deletes `src/` and `tests/`.
+Terms: F6.1 and F6.4 are the spec's requirements for this audit (one row per test; the CLI flag table). F6.2 (each ported test seen failing with its behaviour broken before it passes), F6.3 (no row left uncovered) and F7.1 (each security guard has a Go test that fails without it) are slice 4b's. F5.1 to F5.4 are the spec's architecture rules, which slice 3 writes as `wails/architecture_test.go`. Slice 8 ([#369](https://github.com/Blaise1030/orso/issues/369)) deletes `src/` and `tests/`.
 
 Audited 2026-12-15 on `main` at `97eacfc8`: **651 tests, 651 rows.** 580 are covered, 62 are to port in slice 4b, 5 are architecture rules slice 3 ([#363](https://github.com/Blaise1030/orso/issues/363)) ports, and 4 cannot exist in Go.
 
-**Slice 4b, 2026-12-16: no row is left uncovered (F6.3).** Each of the 62 "to port" rows now names the Go test that ports it, and each of those tests was seen failing with its behaviour broken before it passed (F6.2; the runs are in the PR). The 5 architecture rows name slice 3's `wails/architecture_test.go` (#373). Porting found one Go bug, fixed in the same PR: the content history route answered 404 "no such checkpoint" instead of 503 `git_not_ready` while managed git downloads. The security guards are listed in [F7.1](#f71-security-guards).
+**Slice 4b, 2026-12-16: no row is left uncovered (F6.3).** Each of the 62 "to port" rows now names the Go test that ports it, and each of those tests was seen failing with its behaviour broken before it passed (F6.2; the runs are in [PR #383](https://github.com/Blaise1030/orso/pull/383)). The 5 architecture rows name slice 3's `wails/architecture_test.go` (#373). Porting found one Go bug, fixed in the same PR: the content history route answered 404 "no such checkpoint" instead of 503 `git_not_ready` while managed git downloads. The security guards are listed in [F7.1](#f71-security-guards).
 
 ## How to read a row
 
@@ -16,7 +16,7 @@ Audited 2026-12-15 on `main` at `97eacfc8`: **651 tests, 651 rows.** 580 are cov
 |---|---|---|
 | `covered by <test>` | empty | A Go test (`wails/<path>_test.go::TestName`) or e2e test (`e2e/specs/<path>.spec.ts › <title>`) fails if this behaviour breaks. Several are joined with `;` when only together they assert the whole behaviour |
 | empty | `ported to <test>` | Nothing asserted it on 2026-12-15; slice 4b wrote this Go test. What was missing is in [Gaps for slice 4b](#gaps-for-slice-4b) |
-| empty | `ported to wails/architecture_test.go::…` | An architecture rule (F5.x) that slice 3 (#373) wrote |
+| empty | `ported to wails/architecture_test.go::…` | An architecture rule (F5.x) that slice 3 (issue #363, PR #373) wrote |
 | `n/a: <reason>` | empty | The behaviour cannot exist in the Go daemon (it reads Rust source, or the file is not a test). A reviewer may contest any of these |
 
 **Before slice 8 deletes `tests/`,** re-run the check that every cited Go test still exists and passes: this audit is a snapshot, and a renamed Go test would silently drop a row. Run it with `ORSO_NETWORK_TESTS=1` and `packages/astro/node_modules` installed: the three ports of Rust's `#[ignore = "needs network + npm"]` tests (in `wails/server/devserver_port_test.go`) skip without the variable, and the content-endpoint port skips without the Astro dependencies. The manual CI workflow runs the Rust ones with `--ignored` today; no Go job runs them yet.
@@ -25,7 +25,7 @@ Audited 2026-12-15 on `main` at `97eacfc8`: **651 tests, 651 rows.** 580 are cov
 
 ## Summary
 
-| Folder | Tests | Covered | Ported in 4b | Slice 3 (#373) | n/a |
+| Folder | Tests | Covered | Ported in 4b | Slice 3 (PR #373) | n/a |
 |---|---:|---:|---:|---:|---:|
 | `tests/ (top level)` | 56 | 39 | 9 | 5 | 3 |
 | `tests/changes/` | 177 | 161 | 16 | 0 | 0 |
@@ -107,7 +107,7 @@ Not flags of `src/main.rs`, but read by the running Rust daemon; listed so nothi
 
 ## F7.1: security guards
 
-Each guard in [SECURITY.md](../../SECURITY.md) has Go tests that fail when the guard is removed. On 2026-12-16 each guard was removed from the Go code in turn (the condition that refuses was disabled), the tests were run, and the code was restored. The runs are in the PR.
+Each guard in [SECURITY.md](../../SECURITY.md) has Go tests that fail when the guard is removed. On 2026-12-16 each guard was removed from the Go code in turn (the condition that refuses was disabled), the tests were run, and the code was restored. The runs are in [PR #383](https://github.com/Blaise1030/orso/pull/383).
 
 | Guard (Go code) | Removed | Tests that failed |
 |---|---|---|
@@ -258,13 +258,13 @@ What no Go test or e2e spec asserted on 2026-12-15, one line per row slice 4b po
 
 | Rust test | Covered by | Ported to |
 |---|---|---|
-| tests/architecture.rs::domain_has_no_io_or_framework_deps | | ported to `wails/architecture_test.go::TestArchitectureRules`; `wails/architecture_test.go::TestArchitectureHoldsForWails` (slice 3, #373, F5.1) |
+| tests/architecture.rs::domain_has_no_io_or_framework_deps | | ported to `wails/architecture_test.go::TestArchitectureRules`; `wails/architecture_test.go::TestArchitectureHoldsForWails` (slice 3: issue #363, PR #373; F5.1) |
 | tests/architecture.rs::application_depends_only_on_domain | n/a: Go has no application layer; the domain rule (platform imports no module) is F5.1, slice 3 (#363) | |
 | tests/architecture.rs::interfaces_do_not_reach_into_infrastructure_internals | n/a: Go has no interfaces layer; wiring stays in the composers by F5.2, slice 3 (#363) | |
-| tests/architecture.rs::composition_is_the_router_entry_point | | ported to `wails/architecture_test.go::TestArchitectureRules`; `wails/architecture_test.go::TestArchitectureHoldsForWails` (slice 3, #373, F5.2) |
-| tests/architecture.rs::domain_owns_error_code | | ported to `wails/architecture_test.go::TestArchitectureRules`; `wails/architecture_test.go::TestArchitectureHoldsForWails` (slice 3, #373, F5.4) |
-| tests/architecture.rs::only_git_rs_starts_git | | ported to `wails/architecture_test.go::TestArchitectureRules`; `wails/architecture_test.go::TestArchitectureHoldsForWails` (slice 3, #373, F5.3) |
-| tests/architecture.rs::the_git_spawn_check_catches_every_spelling_and_skips_test_code | | ported to `wails/architecture_test.go::TestArchitectureRules`; `wails/architecture_test.go::TestArchitectureHoldsForWails` (slice 3, #373, F5.3) |
+| tests/architecture.rs::composition_is_the_router_entry_point | | ported to `wails/architecture_test.go::TestArchitectureRules`; `wails/architecture_test.go::TestArchitectureHoldsForWails` (slice 3: issue #363, PR #373; F5.2) |
+| tests/architecture.rs::domain_owns_error_code | | ported to `wails/architecture_test.go::TestArchitectureRules`; `wails/architecture_test.go::TestArchitectureHoldsForWails` (slice 3: issue #363, PR #373; F5.4) |
+| tests/architecture.rs::only_git_rs_starts_git | | ported to `wails/architecture_test.go::TestArchitectureRules`; `wails/architecture_test.go::TestArchitectureHoldsForWails` (slice 3: issue #363, PR #373; F5.3) |
+| tests/architecture.rs::the_git_spawn_check_catches_every_spelling_and_skips_test_code | | ported to `wails/architecture_test.go::TestArchitectureRules`; `wails/architecture_test.go::TestArchitectureHoldsForWails` (slice 3: issue #363, PR #373; F5.3) |
 | tests/architecture.rs::the_shim_exception_is_still_there | n/a: Go needs no shim exception; the shim's `syscall.Exec` matches neither form F5.3 checks (plan, slice 3) | |
 | tests/ctl.rs::every_ctl_route_refuses_without_a_live_chat | | ported to `wails/server/ctl_port_test.go::TestEveryCtlRouteRefusesWithoutALiveChat` |
 | tests/ctl.rs::ctl_rejects_a_malformed_body | covered by `wails/preview/ctl_test.go::TestCtlPreviewStatusAndRefresh` | |
