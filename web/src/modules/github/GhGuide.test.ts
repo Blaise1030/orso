@@ -129,6 +129,29 @@ describe("GhGuide", () => {
       expect(w.find("[data-testid='github-guide']").exists()).toBe(false);
     });
 
+    it("has no Check again footer: the sign-in finishes by itself", async () => {
+      const { w } = mountGuide(async () => setup(), deviceFlow);
+      await flushPromises();
+      expect(w.find("[data-testid='github-guide-recheck']").exists()).toBe(false);
+    });
+
+    it("offers no Open GitHub link for an address that isn't https", async () => {
+      const { w } = mountGuide(async () => setup(), deviceFlow, {
+        githubDeviceStart: vi.fn(async () => ({
+          userCode: "ABCD-1234",
+          verificationUri: "javascript:alert(1)",
+          expiresIn: 900,
+          interval: 5,
+        })),
+        githubDevicePoll: vi.fn(async () => ({ status: "pending" })),
+      });
+      await flushPromises();
+      await w.get("[data-testid='github-guide-sign-in-button']").trigger("click");
+      await flushPromises();
+      expect(w.get("[data-testid='github-guide-code']").text()).toBe("ABCD-1234");
+      expect(w.find("[data-testid='github-guide-open']").exists()).toBe(false);
+    });
+
     it("shows why sign-in failed and offers it again", async () => {
       const { w } = mountGuide(async () => setup(), deviceFlow, {
         githubDeviceStart: vi.fn(async () => {

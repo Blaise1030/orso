@@ -118,6 +118,23 @@ describe("github store", () => {
     expect(poll).not.toHaveBeenCalled();
   });
 
+  it("a status check that started before sign-in finished doesn't sign the user back out", async () => {
+    let answer!: (s: unknown) => void;
+    const gh = setup({
+      githubStatus: vi.fn(() => new Promise((r) => (answer = r))),
+      githubDeviceStart: vi.fn(async () => ({ userCode: "C", verificationUri: "https://github.com/login/device", expiresIn: 900, interval: 1 })),
+      githubDevicePoll: vi.fn(async () => ({ status: "signedIn", user: ada })),
+    });
+    const stale = gh.load();
+    await gh.signIn();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(gh.user).toEqual(ada);
+    answer({ configured: true, deviceFlow: true, source: null, user: null });
+    await stale;
+    expect(gh.user).toEqual(ada);
+    expect(gh.source).toBe("oauth");
+  });
+
   it("signs out", async () => {
     const signOut = vi.fn(async () => ({ signedOut: true }));
     const gh = setup({ githubSignOut: signOut });

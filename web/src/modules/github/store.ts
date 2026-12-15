@@ -23,12 +23,16 @@ export const useGithubStore = defineStore("github", () => {
   let timer: ReturnType<typeof setTimeout> | null = null;
   /** Bumped on every cancel/sign-in so results from superseded flows are ignored. */
   let flow = 0;
+  /** Bumped when a sign-in finishes, so an older status answer can't undo it. */
+  let signIns = 0;
   onScopeDispose(stopTimer);
 
   async function load() {
+    const before = signIns;
     const s = await daemon.api.githubStatus();
     configured.value = s.configured;
     deviceFlow.value = s.deviceFlow;
+    if (before !== signIns) return; // a sign-in finished while this was in flight
     source.value = s.source;
     user.value = s.user;
   }
@@ -87,6 +91,7 @@ export const useGithubStore = defineStore("github", () => {
           schedule(id, r.interval);
           break;
         case "signedIn":
+          signIns++;
           user.value = r.user;
           source.value = "oauth";
           device.value = null;

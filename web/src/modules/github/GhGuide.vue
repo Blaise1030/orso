@@ -119,6 +119,7 @@ onBeforeUnmount(stop);
               >
               <div class="flex flex-wrap gap-2">
                 <UButton
+                  v-if="gh.device.verificationUri.startsWith('https://')"
                   size="sm"
                   icon="i-hugeicons-link-square-02"
                   label="Open GitHub"
@@ -156,7 +157,8 @@ onBeforeUnmount(stop);
       </li>
     </ol>
 
-    <div class="border-default flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+    <!-- orso's own sign-in finishes by itself; the footer is for the Terminal steps. -->
+    <div v-if="!ownSignIn" class="border-default flex flex-wrap items-center justify-between gap-2 border-t pt-3">
       <p class="text-muted flex min-w-0 items-center gap-1.5 text-xs" aria-live="polite">
         <UIcon name="i-hugeicons-loading-03" class="size-3.5 shrink-0 animate-spin" aria-hidden="true" />
         orso checks for you every few seconds.
