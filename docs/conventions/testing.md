@@ -35,6 +35,7 @@ The selector reads dependencies from the code: `go list -deps` for Go packages a
 
 - **A Go test reads or embeds a file outside `wails/`** (a fixture path, a template or package folder): add the path and the module whose tests read it to `GO_INPUTS`.
 - **A new Platform package in `wails/`**: add it to `GO_SHARED_DIRS`, so a change there runs every e2e spec.
+- **A module subscribes to another module's platform event** (`bus.Subscribe()` and a `platform.X` kind) without importing it: add the pair to `GO_EVENT_LISTENERS`.
 - **A new web file that changes how every test runs** (config, setup): add it to `WEB_ALL`.
 - **A test for module `m`** goes in `wails/m/` or `e2e/specs/m/`. A spec at the top of `e2e/specs/` is shared: it runs on every PR.
 - **A new module** needs nothing: its folders are found by name.
