@@ -9,14 +9,23 @@ import (
 	"go/token"
 	"io/fs"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/Blaise1030/orso/wails/platform"
 )
 
 const orso = "github.com/Blaise1030/orso/wails"
 
 // The composers build and wire everything: server, cmd/orso and the root package.
 var composers = []string{orso, orso + "/server", orso + "/cmd/orso"}
+
+// codeField is the position of Code in a positional platform.Error literal.
+var codeField = func() int {
+	f, _ := reflect.TypeFor[platform.Error]().FieldByName("Code")
+	return f.Index[0]
+}()
 
 func isOrso(path string) bool { return path == orso || strings.HasPrefix(path, orso+"/") }
 
@@ -38,6 +47,9 @@ func violations(rel string, f *ast.File) []string {
 			name = spec.Name.Name
 		}
 		imports[name] = path
+		if name == "." && isOrso(path) {
+			fail("dot-imports " + path + "; the rules read package names, so import it by name (F5.2, F5.4)")
+		}
 		if inPlatform && isOrso(path) && path != orso+"/platform" && !strings.HasPrefix(path, orso+"/platform/") {
 			fail("platform imports " + path + "; platform must not depend on modules or composers (F5.1)")
 		}
@@ -93,7 +105,7 @@ func violations(rel string, f *ast.File) []string {
 			for i, e := range n.Elts {
 				kv, keyed := e.(*ast.KeyValueExpr)
 				if !keyed {
-					setsCode = setsCode || i == 1 // positional: Code is the second field
+					setsCode = setsCode || i == codeField
 				} else if k, ok := kv.Key.(*ast.Ident); ok && k.Name == "Code" {
 					setsCode = true
 				}
@@ -115,7 +127,7 @@ func TestArchitectureHoldsForWails(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if d.IsDir() && (d.Name() == "node_modules" || d.Name() == "testdata" || d.Name() == "embedded") {
+		if d.IsDir() && (d.Name() == "node_modules" || d.Name() == "testdata" || path == "static/embedded") {
 			return filepath.SkipDir
 		}
 		if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
@@ -195,6 +207,15 @@ var e = platform.Error{502, "AGENT_ERR", "x", "", nil}`, true},
 		{"F5.4 platform.Error literal without Code", "chat/x.go", `package chat
 import "github.com/Blaise1030/orso/wails/platform"
 var e = platform.Error{Message: "x"}`, false},
+		{"F5.2 module dot-imports another module", "chat/x.go", `package chat
+import . "github.com/Blaise1030/orso/wails/files"
+func wire() { Register(nil, nil) }`, true},
+		{"F5.2 module registers with an outside package", "chat/x.go", `package chat
+import "github.com/prometheus/client_golang/prometheus"
+func wire() { prometheus.Register(nil) }`, false},
+		{"F5.4 dot-imported platform.Error literal", "chat/x.go", `package chat
+import . "github.com/Blaise1030/orso/wails/platform"
+var e = &Error{Code: "AGENT_ERR"}`, true},
 		{"F5.4 platform builds its own Error", "platform/error.go", `package platform
 var e = &Error{Status: 400, Code: "BADREQ"}`, false},
 	}
@@ -211,8 +232,9 @@ var e = &Error{Status: 400, Code: "BADREQ"}`, false},
 				}
 				return
 			}
-			if len(got) != 1 || !strings.HasPrefix(got[0], c.path+": ") {
-				t.Fatalf("want one violation naming %s, got %q", c.path, got)
+			rule := strings.Fields(c.name)[0]
+			if len(got) != 1 || !strings.HasPrefix(got[0], c.path+": ") || !strings.Contains(got[0], rule) {
+				t.Fatalf("want one %s violation naming %s, got %q", rule, c.path, got)
 			}
 		})
 	}
