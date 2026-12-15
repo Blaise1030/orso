@@ -1,6 +1,6 @@
 package server
 
-// Issue #366 (F2.3): data the Rust daemon wrote (e2e/fixtures/rust-written, captured from a real
+// Issue #366 (F2.3 in docs/specs/2026-12-15-remove-rust.md): data the Rust daemon wrote (e2e/fixtures/rust-written, captured from a real
 // Rust run) loads in the Go daemon with every field intact.
 
 import (
@@ -51,7 +51,9 @@ func TestRustWrittenDataLoadsInGo(t *testing.T) {
 	}
 	d := newDaemon(t, func(c *Config) {
 		c.ProjectsDir = data + "/projects"
+		// Prefs are the runtime dir's parent, as in ~/Library/Application Support/orso/runtimes.
 		c.RuntimeDir = data + "/prefs/runtimes"
+		// Here, not before newDaemon: it sets ORSO_RUNTIME_DIR itself before calling this.
 		t.Setenv("ORSO_RUNTIME_DIR", c.RuntimeDir)
 	})
 
