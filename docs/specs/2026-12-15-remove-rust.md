@@ -1,6 +1,6 @@
 # Go only: remove Rust from orso
 
-- Status: draft
+- Status: approved (2026-12-15)
 - Tracker: none yet (the plan creates the parent issue)
 - Cost: $unknown (the host reports no usage) · model claude-opus-5-5 · review claude-opus-5-5 · generated 2026-12-15
 
