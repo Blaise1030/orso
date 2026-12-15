@@ -29,7 +29,7 @@ func TestHandshakeCompletesInitializeAndSessionNew(t *testing.T) {
 	}
 }
 
-// F1.4: the setup handshake's clientInfo carries the build's version.
+// F1.4: the setup handshake's clientInfo carries the build's version. Not parallel: sets it.
 func TestHandshakeSendsTheBuildVersionAsClientInfo(t *testing.T) {
 	defer func(v string) { platform.Version = v }(platform.Version)
 	platform.Version = "9.9.9"

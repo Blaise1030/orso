@@ -242,9 +242,12 @@ func TestUsageErrorsExitTwo(t *testing.T) {
 			t.Errorf("%v: %d", args, code)
 		}
 	}
+	// Not parallel: sets the build-time version.
+	defer func(v string) { platform.Version = v }(platform.Version)
+	platform.Version = "9.9.9"
 	var out bytes.Buffer
-	if run([]string{"--version"}, &out, io.Discard) != 0 || out.String() != "orso "+platform.Version+"\n" {
-		t.Fatal(out.String())
+	if run([]string{"--version"}, &out, io.Discard) != 0 || out.String() != "orso 9.9.9\n" {
+		t.Fatalf("%q", out.String())
 	}
 }
 

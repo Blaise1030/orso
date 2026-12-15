@@ -4,14 +4,18 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Blaise1030/orso/wails/static"
 )
 
 // F1.4: one -ldflags -X value sets the version the CLI, /api/health and the agents' clientInfo report.
@@ -58,41 +62,20 @@ func TestOneLdflagsValueSetsEveryReportedVersion(t *testing.T) {
 	serve.Env = append(os.Environ(), "HOME="+dir, "ORSO_RUNTIME_DIR="+filepath.Join(dir, "runtime"),
 		"ORSO_RUNTIME_LOCK="+lock,
 		"ORSO_ACP_ARGV="+string(argv))
-	stdout, _ := serve.StdoutPipe()
-	var stderr bytes.Buffer
-	serve.Stderr = &stderr
-	if err := serve.Start(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { serve.Process.Kill(); serve.Wait() })
-	ready := make(chan string, 1)
-	go func() {
-		line, _ := bufio.NewReader(stdout).ReadString('\n')
-		ready <- line
-	}()
-	var base string
-	select {
-	case line := <-ready:
-		m := regexp.MustCompile(`:(\d+)/`).FindStringSubmatch(line)
-		if m == nil {
-			t.Fatalf("no ready line: %q\n%s", line, stderr.String())
-		}
-		base = "http://127.0.0.1:" + m[1]
-	case <-time.After(30 * time.Second):
-		t.Fatalf("serve never got ready\n%s", stderr.String())
-	}
+	base, stderr := startReady(t, serve)
 
 	// GET /api/health
-	var health struct{ Version string }
-	call(t, "GET", base+"/api/health", nil, &health)
-	if health.Version != "9.9.9" {
-		t.Errorf("/api/health version = %q, want 9.9.9", health.Version)
+	if v := healthVersion(t, base); v != "9.9.9" {
+		t.Errorf("orso serve /api/health version = %q, want 9.9.9", v)
 	}
 
 	// Start a chat; the stub reads the initialize request.
 	var chat struct{ ID string }
 	call(t, "POST", base+"/api/chat/site", map[string]any{"provider": "claude"}, &chat)
-	call(t, "POST", base+"/api/chat/site/"+chat.ID+"/start", nil, nil)
+	// Not call: the stub exits without answering, so the start itself fails.
+	if res, err := http.Post(base+"/api/chat/site/"+chat.ID+"/start", "application/json", nil); err == nil {
+		res.Body.Close()
+	}
 	var raw []byte
 	for deadline := time.Now().Add(10 * time.Second); len(raw) == 0 && time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
 		raw, _ = os.ReadFile(initReq)
@@ -109,9 +92,66 @@ func TestOneLdflagsValueSetsEveryReportedVersion(t *testing.T) {
 	if req.Params.ClientInfo.Version != "9.9.9" {
 		t.Errorf("clientInfo.version = %q, want 9.9.9", req.Params.ClientInfo.Version)
 	}
+
+	// The Mac app (wails/, the desktop shell) built with the same flag.
+	t.Run("mac app", func(t *testing.T) {
+		if runtime.GOOS != "darwin" {
+			t.Skip("the Mac app builds on macOS only")
+		}
+		if _, err := static.WebApp.Open("index.html"); err != nil {
+			t.Skip("the Mac app needs the web app: pnpm -C web build && go generate ./static")
+		}
+		app := filepath.Join(dir, "orso-app")
+		build := exec.Command("go", "build", "-tags", "desktop,production", "-o", app,
+			"-ldflags", "-X github.com/Blaise1030/orso/wails/platform.Version=9.9.9", "../..")
+		build.Env = append(os.Environ(), "CGO_LDFLAGS=-framework UniformTypeIdentifiers")
+		if out, err := build.CombinedOutput(); err != nil {
+			t.Fatalf("go build: %v\n%s", err, out)
+		}
+		cmd := exec.Command(app, "-headless", "-addr", "127.0.0.1:0", "-projects-dir", projects)
+		cmd.Env = serve.Env
+		base, _ := startReady(t, cmd)
+		if v := healthVersion(t, base); v != "9.9.9" {
+			t.Errorf("Mac app /api/health version = %q, want 9.9.9", v)
+		}
+	})
 }
 
-// call sends a JSON request; a nil out skips decoding. Any status is accepted: the caller checks the body.
+// startReady starts cmd and waits for its "orso ready: <url>" line; base is that port on 127.0.0.1.
+func startReady(t *testing.T, cmd *exec.Cmd) (base string, stderr *bytes.Buffer) {
+	t.Helper()
+	stdout, _ := cmd.StdoutPipe()
+	stderr = &bytes.Buffer{}
+	cmd.Stderr = stderr
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })
+	ready := make(chan string, 1)
+	go func() {
+		line, _ := bufio.NewReader(stdout).ReadString('\n')
+		ready <- line
+	}()
+	select {
+	case line := <-ready:
+		m := regexp.MustCompile(`:(\d+)/`).FindStringSubmatch(line)
+		if m == nil {
+			t.Fatalf("no ready line: %q\n%s", line, stderr.String())
+		}
+		return "http://127.0.0.1:" + m[1], stderr
+	case <-time.After(30 * time.Second):
+		t.Fatalf("never got ready\n%s", stderr.String())
+	}
+	return "", nil
+}
+
+func healthVersion(t *testing.T, base string) string {
+	var health struct{ Version string }
+	call(t, "GET", base+"/api/health", nil, &health)
+	return health.Version
+}
+
+// call sends a JSON request and decodes the reply into out; a status of 400 or more fails the test.
 func call(t *testing.T, method, url string, body any, out any) {
 	t.Helper()
 	var rd *strings.Reader
@@ -128,9 +168,11 @@ func call(t *testing.T, method, url string, body any, out any) {
 		t.Fatal(err)
 	}
 	defer res.Body.Close()
-	if out != nil {
-		if err := json.NewDecoder(res.Body).Decode(out); err != nil {
-			t.Fatalf("%s %s: %d %v", method, url, res.StatusCode, err)
-		}
+	if res.StatusCode >= 400 {
+		b, _ := io.ReadAll(res.Body)
+		t.Fatalf("%s %s: %d %s", method, url, res.StatusCode, b)
+	}
+	if err := json.NewDecoder(res.Body).Decode(out); err != nil {
+		t.Fatalf("%s %s: %d %v", method, url, res.StatusCode, err)
 	}
 }
