@@ -37,7 +37,7 @@ Audited 2026-12-15 on `main` at `97eacfc8`: **651 tests, 651 rows.** 582 are cov
 
 ## F6.4: CLI flags and environment variables
 
-Every flag and variable the Rust `orso serve`, `orso ctl` and `orso init` accept (`src/main.rs`, `src/ctl.rs`), and the Go one (`wails/cmd/orso/main.go`, `wails/ctl/ctl.go`) that accepts it with the same meaning. Checked once on 2026-12-15 by running `target/debug/orso` (`cargo build`) and `wails/cmd/orso` (`go generate ./static && go build ./cmd/orso`): `--help` of each command, plus the bad values and variables in the "Checked" column. The commands and their output are in the PR.
+Every flag and variable the Rust `orso serve`, `orso ctl` and `orso init` accept (`src/main.rs`, `src/ctl.rs`), and the Go one (`wails/cmd/orso/main.go`, `wails/ctl/ctl.go`) that accepts it with the same meaning. Checked once on 2026-12-15 by running both binaries built from `main` at `97eacfc8`: `target/debug/orso` (`cargo build`) and `wails/cmd/orso` (`go generate ./static && go build ./cmd/orso`): `--help` of each command, plus the bad values and variables in the "Checked" column. The commands and their output are in the PR.
 
 **Result: every flag and variable has a Go match with the same meaning.** Differences are wording only:
 
@@ -52,7 +52,7 @@ Every flag and variable the Rust `orso serve`, `orso ctl` and `orso init` accept
 | `--port` (default 7800) | `--port` (default 7800) | Port on 127.0.0.1 | help; `--port 70000` refused by both, same message |
 | `--origin` | `--origin` | Hosted PWA origin for CORS and the Host allowlist | help |
 | `--projects-dir` (default `~/orso-projects`) | `--projects-dir` (same default) | Projects folder | help; serve run |
-| `--no-auth` | `--no-auth` | Disable auth | help |
+| `--no-auth` | `--no-auth` | Disable auth | both print `(auth disabled)` and answer `GET /api/projects` without a token with 200 |
 | `--token` (hex, 1–128) | `--token` (same check) | Auth token | help; `--token not-hex` refused by both; ready link carries `?t=abcd12` in both |
 | `--agents-config` | `--agents-config` | Path to agents.json | help |
 | `--github-client-id` (`ORSO_GITHUB_CLIENT_ID`) | same | OAuth App client id | help |
@@ -65,7 +65,7 @@ Every flag and variable the Rust `orso serve`, `orso ctl` and `orso init` accept
 | `--plugins-catalog-url` (`ORSO_PLUGINS_CATALOG_URL`) | same | Signed plugin catalog URL | help |
 | `--plugins-public-key` (`ORSO_PLUGINS_PUBLIC_KEY`) | same | Catalog verification key | help |
 | `--open` | `--open` | Open the ready URL in the browser | help |
-| `--hostname` (default `orso.localhost`) | `--hostname` (same default) | Hostname in the ready URL | help |
+| `--hostname` (default `orso.localhost`) | `--hostname` (same default) | Hostname in the ready URL | `--hostname h.localhost` gives `orso ready: http://h.localhost:<port>/?t=abcd12` in both; the default gives `orso.localhost` |
 | `ORSO_RUNTIME_BASE` | `ORSO_RUNTIME_BASE` | Runtime download base URL | source (`main.rs:181`, `main.go:293`) |
 | `ORSO_RUNTIME_LOCK` | `ORSO_RUNTIME_LOCK` | Test seam: runtime lock file | source (`main.rs:184`, `main.go:298`) |
 | `ORSO_RUNTIME_TARGET` | `ORSO_RUNTIME_TARGET` | Test seam: `darwin-arm64` or `darwin-x64` | `bogus` gives the same "ignoring" warning in both |
@@ -82,7 +82,7 @@ Every flag and variable the Rust `orso serve`, `orso ctl` and `orso init` accept
 | Rust | Go | Meaning | Checked |
 |---|---|---|---|
 | `[DIR]` (default `.`) | `[DIR]` (default `.`) | Site folder | init into a temp folder prints the same lines in both |
-| `--force` | `--force` | Replace an existing orso.json | `init --force` on the same folder, same output |
+| `--force` | `--force` | Replace an existing settings file | with an edited `orso.yml`, both keep it without `--force` and replace it with `--force` |
 
 ### Read elsewhere by the daemon
 
