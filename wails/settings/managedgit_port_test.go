@@ -12,6 +12,8 @@ import (
 // Port of tests/settings/managed_git.rs::on_linux_the_snapshot_has_no_git_and_status_finds_the_system_one.
 // The daemon takes its target from this machine, so Linux (no managed-runtime target) is
 // reached here: the setup routes with the built-in lock (it pins git for macOS) and Target "".
+// Only Setup.Target decides whether git is managed; the resolver and runtime manager keep a Mac
+// target so the lock's git artifact exists and the test shows Target "" alone turns it off.
 func TestOnLinuxTheSnapshotHasNoGitAndStatusFindsTheSystemOne(t *testing.T) {
 	bin := filepath.Join(t.TempDir(), "bin")
 	if err := os.MkdirAll(bin, 0o755); err != nil {

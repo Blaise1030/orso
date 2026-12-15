@@ -223,6 +223,9 @@ func TestTheDaemonServesNoTerminalRoutes(t *testing.T) {
 // Port of tests/projects/projects.rs::failed_quarantine_blocks_writes_and_keeps_corrupt_file
 // (the daemon half; the 500 on create is projects.TestFailedQuarantineBlocksWritesAndKeepsCorruptFile).
 func TestTheDaemonRefusesToStartWhenTheCorruptRegistryCannotBeMovedAside(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root ignores the read-only folder this test relies on")
+	}
 	tmp := t.TempDir()
 	state := filepath.Join(tmp, "projects", ".orso")
 	if err := os.MkdirAll(state, 0o755); err != nil {

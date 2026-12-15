@@ -112,7 +112,8 @@ func githubFakeServer(t *testing.T, reposUnauthorized bool) *githubFake {
 
 func githubGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	cmd := exec.Command("git", args...)
+	// Ignore the developer's global signing and hooks, like the other port helpers.
+	cmd := exec.Command("git", append([]string{"-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"}, args...)...)
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err != nil {
