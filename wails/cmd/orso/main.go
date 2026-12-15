@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Blaise1030/orso/wails/ctl"
+	"github.com/Blaise1030/orso/wails/github"
 	"github.com/Blaise1030/orso/wails/gitshim"
 	"github.com/Blaise1030/orso/wails/platform"
 )
@@ -247,15 +248,18 @@ func parseServe(args []string, stdout io.Writer) (Config, error) {
 	gh := DefaultGithub()
 	if given["github-api-url"] {
 		gh.APIURL = *apiURL
+		gh.WebURL = *apiURL
 	}
-	gh.WebURL = gh.APIURL
 	if given["github-web-url"] {
 		gh.WebURL = *webURL
 	}
 	if given["github-git-url"] {
 		gh.GitURL = *gitURL
 	}
-	gh.ClientID = *clientID
+	gh.ClientID = github.DefaultClientID
+	if *clientID != "" {
+		gh.ClientID = *clientID
+	}
 	gh.GhPath = platform.ResolveGh("gh")
 	if ttl != nil {
 		gh.GetCacheTTL = *ttl

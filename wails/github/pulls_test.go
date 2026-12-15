@@ -1631,9 +1631,10 @@ func TestConfigFromEnvReadsTheE2EOverrides(t *testing.T) {
 	if cfg = ConfigFromEnv(func(k string) string { return env[k] }); cfg.WebURL != "http://web" {
 		t.Fatal(cfg)
 	}
-	// Unset: the defaults, with the web URL following the API URL as in src/main.rs.
+	// Unset: the defaults with orso's own client ID, and the device flow on https://github.com,
+	// not the API host.
 	want := DefaultConfig()
-	want.WebURL = want.APIURL
+	want.ClientID = "Ov23liUU4NzEYSAS8jY8"
 	if cfg = ConfigFromEnv(func(string) string { return "" }); cfg != want {
 		t.Fatal(cfg)
 	}

@@ -58,6 +58,10 @@ type Config struct {
 	GetCacheTTL     time.Duration
 }
 
+// DefaultClientID is orso's GitHub OAuth App, for sign-in through the device flow (config.rs
+// DEFAULT_CLIENT_ID). Not a secret: the device flow uses no client secret.
+const DefaultClientID = "Ov23liUU4NzEYSAS8jY8"
+
 // DefaultConfig matches GithubConfig::default().
 func DefaultConfig() Config {
 	return Config{APIURL: "https://api.github.com", WebURL: "https://github.com", GitURL: "https://github.com", GhPath: "gh", GetCacheTTL: CacheTTL}
