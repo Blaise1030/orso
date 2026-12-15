@@ -1,8 +1,8 @@
 name: Desktop release
 
-# Builds the macOS desktop apps as a DMG per architecture and attaches them to an existing
-# GitHub release: the Tauri app (src-tauri/) as orso-*.dmg, which the site's download links use,
-# and the Go/Wails app (wails/) beside it as orso-go-*.dmg. release.yml calls this after publishing a version; run it by hand
+# Builds the macOS desktop app (wails/) as a DMG per architecture and attaches them to an existing
+# GitHub release as orso-v<version>-<target>.dmg plus the orso-<target>.dmg alias that the site's
+# download links and the in-app update check use. release.yml calls this after publishing a version; run it by hand
 # (Actions → Desktop release → Run workflow) to add DMGs to a release that lacks them.
 # The app is ad-hoc signed, not notarized: there are no Apple signing secrets yet.
 on:
@@ -22,11 +22,8 @@ on:
 permissions:
   contents: read
 
-env:
-  CARGO_TERM_COLOR: always
-
 jobs:
-  build:
+  build-go:
     name: Desktop ${{ matrix.target }}
     strategy:
       fail-fast: false
@@ -38,71 +35,9 @@ jobs:
     runs-on: macos-latest
     steps:
       # The commit that runs this (the release commit, or main when run by hand), so the build
-      # scripts are current; its package.json must carry the version being attached to.
+      # scripts are current; its package.json must carry the version being attached to
+      # (release-dmg.sh checks).
       - uses: actions/checkout@v7
-      - name: Check the version
-        run: |
-          have=$(node -p "require('./package.json').version")
-          [ "$have" = "${{ inputs.version }}" ] || { echo "::error::package.json is $have, not ${{ inputs.version }}"; exit 1; }
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.target }}
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: desktop-${{ matrix.target }}
-          workspaces: |
-            . -> target
-            src-tauri -> target
-      - uses: pnpm/action-setup@v4
-        with:
-          package_json_file: web/package.json
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: |
-            web/pnpm-lock.yaml
-            src-tauri/pnpm-lock.yaml
-      # `tauri build` runs scripts/prepare-sidecar.sh first, which builds the web app and the
-      # daemon for the target as the sidecar.
-      - name: Build orso.app and the DMG
-        run: |
-          pnpm -C src-tauri install --frozen-lockfile
-          pnpm -C src-tauri tauri build --ci --target ${{ matrix.target }} --bundles app,dmg
-      - name: Package
-        run: |
-          dmgs=(src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg)
-          [ "${#dmgs[@]}" -eq 1 ] || { echo "::error::expected one .dmg, found ${#dmgs[@]}"; exit 1; }
-          name=orso-v${{ inputs.version }}-${{ matrix.target }}.dmg
-          mkdir desktop
-          cp "${dmgs[0]}" "desktop/$name"
-          (cd desktop && shasum -a 256 "$name" > "$name.sha256")
-          # Versionless alias for the site's /releases/latest/download links.
-          alias="orso-${{ matrix.target }}.dmg"
-          cp "desktop/$name" "desktop/$alias"
-          (cd desktop && shasum -a 256 "$alias" > "$alias.sha256")
-      - uses: actions/upload-artifact@v7
-        with:
-          name: desktop-${{ matrix.target }}
-          path: desktop/*
-
-  build-go:
-    name: Desktop (Go) ${{ matrix.target }}
-    # After the Tauri builds, so the two never hold macOS runners at once (see max-parallel above).
-    needs: build
-    if: ${{ !cancelled() }}
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        target: [aarch64-apple-darwin, x86_64-apple-darwin]
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Check the version
-        run: |
-          have=$(node -p "require('./package.json').version")
-          [ "$have" = "${{ inputs.version }}" ] || { echo "::error::package.json is $have, not ${{ inputs.version }}"; exit 1; }
       - uses: actions/setup-go@v6
         with:
           go-version-file: wails/go.mod
@@ -116,35 +51,23 @@ jobs:
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
       # bundle.sh builds the web app, embeds it, then builds orso.app (cross-compiled for Intel
-      # on the Apple Silicon runner) and its DMG under target/wails/<target>/.
+      # on the Apple Silicon runner) and its DMG; release-dmg.sh names it into desktop/.
       - name: Build orso.app and the DMG
-        run: ./wails/scripts/bundle.sh ${{ matrix.target }}
+        run: .github/scripts/release-dmg.sh ${{ inputs.version }} ${{ matrix.target }} desktop
       # Only on the runner's own architecture: the Intel binary can't run here.
       - name: Test the Go daemon
         if: matrix.target == 'aarch64-apple-darwin'
         working-directory: wails
         run: go vet ./... && go test -count=1 ./...
-      - name: Package
-        run: |
-          src=target/wails/${{ matrix.target }}/orso-v${{ inputs.version }}-${{ matrix.target }}.dmg
-          [ -f "$src" ] || { echo "::error::no $src"; exit 1; }
-          name=orso-go-v${{ inputs.version }}-${{ matrix.target }}.dmg
-          mkdir desktop
-          cp "$src" "desktop/$name"
-          (cd desktop && shasum -a 256 "$name" > "$name.sha256")
-          alias="orso-go-${{ matrix.target }}.dmg"
-          cp "desktop/$name" "desktop/$alias"
-          (cd desktop && shasum -a 256 "$alias" > "$alias.sha256")
       - uses: actions/upload-artifact@v7
         with:
-          name: desktop-go-${{ matrix.target }}
+          name: desktop-${{ matrix.target }}
           path: desktop/*
 
   upload:
     name: Attach DMGs to v${{ inputs.version }}
-    needs: [build, build-go]
-    # A failed Go build must not hold back the Tauri DMGs the site links to.
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    # Only when every DMG built: a release must not lose the DMGs the site links to.
+    needs: build-go
     runs-on: ubuntu-latest
     permissions:
       contents: write
