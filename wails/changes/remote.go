@@ -179,7 +179,7 @@ func PickUp(dir, branch string, env []string) (*Change, error) {
 	if _, err := run(dir, env, "fetch", "origin", "+refs/heads/"+branch+":refs/remotes/origin/"+branch); err != nil {
 		var e *platform.Error
 		if errors.As(err, &e) {
-			return nil, &platform.Error{Status: e.Status, Code: e.Code, Message: "Couldn't fetch " + branch + ": " + e.Message}
+			return nil, platform.Rephrase(e, "Couldn't fetch "+branch+": "+e.Message)
 		}
 		return nil, err
 	}
@@ -239,7 +239,7 @@ func Cleanup(dir, branch string, pr PRMerge, env []string) (mainUpdated bool, er
 		} else if !mergedByPR {
 			var e *platform.Error
 			if errors.As(err, &e) {
-				return false, &platform.Error{Status: e.Status, Code: e.Code, Message: "Couldn't get the latest " + live + " to check this change: " + e.Message}
+				return false, platform.Rephrase(e, "Couldn't get the latest "+live+" to check this change: "+e.Message)
 			}
 			return false, err
 		}

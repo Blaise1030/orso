@@ -74,7 +74,7 @@ func (s *Service) answerScreenshot(w http.ResponseWriter, r *http.Request) {
 		body, err = io.ReadAll(http.MaxBytesReader(w, r.Body, MaxPNGBytes))
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
-			err = &platform.Error{Status: http.StatusRequestEntityTooLarge, Code: "BADREQ", Message: "the screenshot is over 4 MiB"}
+			err = platform.BadReq("the screenshot is over 4 MiB").WithStatus(http.StatusRequestEntityTooLarge)
 		} else if err != nil {
 			err = platform.BadReq(err.Error())
 		}

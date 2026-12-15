@@ -22,7 +22,7 @@ import (
 
 // agentErr is ApiError::agent: 502 AGENT_ERR.
 func agentErr(msg string) *platform.Error {
-	return &platform.Error{Status: 502, Code: "AGENT_ERR", Message: msg}
+	return platform.AgentErr(msg)
 }
 
 // ProviderSource is where a provider entry came from.

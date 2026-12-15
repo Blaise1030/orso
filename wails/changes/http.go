@@ -28,7 +28,7 @@ const ProtectionDocsPath = "/api/docs/branch-protection"
 var branchProtectionDoc string
 
 func githubErr(msg string) *platform.Error {
-	return &platform.Error{Status: 502, Code: "GITHUB_ERR", Message: msg}
+	return platform.GithubErr(msg)
 }
 
 func notSignedIn() error {
