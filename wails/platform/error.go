@@ -23,6 +23,13 @@ func (e *Error) Error() string { return e.Message }
 
 func (e *Error) WithReason(r string) *Error { e.Reason = r; return e }
 func (e *Error) WithDetails(d any) *Error   { e.Details = d; return e }
+
+// WithStatus sets a status other than the code's usual one (a 413 BADREQ, a 504 AGENT_ERR).
+func (e *Error) WithStatus(s int) *Error { e.Status = s; return e }
+
+// Rephrase is a new error with e's status and code and msg as its message.
+func Rephrase(e *Error, msg string) *Error { return newErr(e.Status, e.Code, msg) }
+
 func newErr(status int, code, msg string) *Error {
 	return &Error{Status: status, Code: code, Message: msg}
 }

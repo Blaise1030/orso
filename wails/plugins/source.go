@@ -178,8 +178,7 @@ func (c *Catalog) getText(url string) (string, bool) {
 // skill_download_failed. A bundled:<path> url is the tarball compiled into the app.
 func (c *Catalog) Download(url string, max int64) ([]byte, error) {
 	fail := func(why string) error {
-		return (&platform.Error{Status: http.StatusBadGateway, Code: "AGENT_ERR",
-			Message: "could not download the skill: " + why}).WithReason("skill_download_failed")
+		return platform.AgentErr("could not download the skill: " + why).WithReason("skill_download_failed")
 	}
 	if path, ok := strings.CutPrefix(url, bundledSkillScheme); ok {
 		if b, ok := bundledSkills[path]; ok {

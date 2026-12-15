@@ -4,6 +4,7 @@ import HeroTour from "../vue/HeroTour.vue";
 import DownloadButton from "../vue/DownloadButton.vue";
 import { getI18n } from "../../i18n";
 import { landingShot } from "../../lib/landingShots";
+import { site } from "../../site";
 
 // The product tour under the hero: real captures, each with a screen name and one line from `home.hero.tour.slides`.
 const tourShots = [
@@ -61,6 +62,17 @@ const rotating = Object.values(group<Record<string, string>>("home.hero.rotating
       <div class="rise-3 mt-8 flex flex-wrap items-center gap-3">
         <DownloadButton client:load labels={group("download")} />
         <UButton color="neutral" variant="outline" size="lg" icon="i-hugeicons-play-circle" label={t("home.hero.secondary")} to={path("/try/")} />
+        <UButton
+          color="neutral"
+          variant="ghost"
+          size="lg"
+          class="press"
+          trailing-icon="i-hugeicons-arrow-up-right-01"
+          label={t("download.feedback")}
+          to={site.release.feedbackUrl}
+          rel="noopener noreferrer"
+          target="_blank"
+        />
       </div>
       <p class="rise-3 mt-4 text-small text-muted">{t("home.hero.note")}</p>
     </div>

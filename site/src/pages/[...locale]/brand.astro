@@ -1,0 +1,92 @@
+---
+// Brand assets for people writing about Orso. The files live in public/ (brand/ holds copies of
+// web/public/icons/orso-logo.svg and icon-512.png); colour values are read from the tokens.
+import Base from "../../layouts/Base.astro";
+import PageHeader from "../../components/PageHeader.astro";
+import BearMark from "../../components/BearMark.astro";
+import tokens from "../../styles/global.css?raw";
+import { breadcrumbs } from "../../lib/seo";
+import { site } from "../../site";
+import { getI18n, localeStaticPaths, type MessageKey } from "../../i18n";
+
+export const getStaticPaths = localeStaticPaths;
+const { t, sitePath } = getI18n(Astro.url);
+
+const colourNames = ["ink", "surface", "muted", "line", "night", "on-night"] as const;
+/** The light-scheme value of each token: the first definition in global.css, so the hex shown always matches the site. */
+const colours = colourNames.map((name) => {
+  const hex = new RegExp(`--color-${name}:\\s*(\\S+);`).exec(tokens)?.[1];
+  if (!hex) throw new Error(`brand.astro: no --color-${name} in global.css`);
+  return { name, hex, label: t(`brand.colourNames.${name}` as MessageKey) };
+});
+
+const usage = ["name", "asIs", "space", "endorse"] as const;
+const download = "link text-small";
+---
+<Base
+  title={t("brand.title")}
+  description={t("brand.description")}
+  jsonLd={[{ "@context": "https://schema.org", "@type": "WebPage", name: t("brand.title") }, breadcrumbs([{ name: t("common.home"), path: sitePath("/") }, { name: t("brand.title"), path: sitePath("/brand/") }])]}
+>
+  <div class="page mx-auto w-full max-w-5xl pb-section">
+    <PageHeader title={t("brand.title")} description={t("brand.intro")} />
+
+    <div class="mt-12 grid gap-10 border-t border-line pt-10 md:grid-cols-2">
+      <section>
+        <h2 class="text-heading tracking-tight text-ink">{t("brand.logo")}</h2>
+        <p class="mt-2 text-small text-muted">{t("brand.logoNote")}</p>
+        <div class="mt-5 flex aspect-video items-center justify-center rounded-lg border border-line bg-sand">
+          <img src="/brand/orso-logo.svg" alt="" width="128" height="128" class="h-32 w-32" />
+        </div>
+        <p class="mt-4 flex gap-5">
+          <a class={download} href="/brand/orso-logo.svg" download>{t("brand.download", { format: "SVG" })}</a>
+          <a class={download} href="/brand/orso-logo.png" download>{t("brand.download", { format: "PNG (512 px)" })}</a>
+        </p>
+      </section>
+
+      <section>
+        <h2 class="text-heading tracking-tight text-ink">{t("brand.wordmark")}</h2>
+        <p class="mt-2 text-small text-muted">{t("brand.wordmarkNote")}</p>
+        <div class="mt-5 flex aspect-video items-center justify-center rounded-lg border border-line bg-surface-raised text-ink">
+          <BearMark class="h-32 w-auto" />
+        </div>
+        <p class="mt-4 flex gap-5">
+          <a class={download} href="/favicon.svg" download="orso-wordmark.svg">{t("brand.download", { format: "SVG" })}</a>
+        </p>
+      </section>
+    </div>
+
+    <section class="mt-12 border-t border-line pt-10">
+      <h2 class="text-heading tracking-tight text-ink">{t("brand.colours")}</h2>
+      <p class="mt-2 text-small text-muted">{t("brand.coloursNote")}</p>
+      <ul class="mt-5 grid list-none grid-cols-2 gap-4 p-0 sm:grid-cols-3 md:grid-cols-6">
+        {colours.map((colour) => (
+          <li>
+            <div class="h-20 rounded-lg border border-line bg-(--swatch)" style={{ "--swatch": colour.hex }}></div>
+            <p class="mt-2 text-small text-ink">{colour.label}</p>
+            <p class="font-mono text-small text-muted">{colour.hex}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <section class="mt-12 border-t border-line pt-10">
+      <h2 class="text-heading tracking-tight text-ink">{t("brand.socialCard")}</h2>
+      <p class="mt-2 text-small text-muted">{t("brand.socialCardNote")}</p>
+      <img src={site.ogImage} alt={t("brand.socialCardAlt")} width="1200" height="630" loading="lazy" class="mt-5 h-auto w-full rounded-lg border border-line" />
+      <p class="mt-4">
+        <a class={download} href={site.ogImage} download>{t("brand.download", { format: "PNG" })}</a>
+      </p>
+    </section>
+
+    <section class="mt-12 border-t border-line pt-10">
+      <h2 class="text-heading tracking-tight text-ink">{t("brand.usageTitle")}</h2>
+      <ul class="mt-4 max-w-measure list-disc space-y-2 pl-5 text-body text-ink">
+        {usage.map((key) => <li>{t(`brand.usage.${key}`)}</li>)}
+      </ul>
+      <p class="mt-6 text-small text-muted">
+        <a class="link" href={`${site.release.repo}/issues`} rel="noopener noreferrer" target="_blank">{t("brand.questions")}</a>
+      </p>
+    </section>
+  </div>
+</Base>
