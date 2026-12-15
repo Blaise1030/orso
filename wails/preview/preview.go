@@ -268,7 +268,7 @@ type gate struct {
 // ServeHTTP: Host allowlist, then auth, then credential stripping.
 func (g *gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !hostAllowed(r.Host, g.config.Origin) {
-		platform.Reply(w, 0, nil, &platform.Error{Status: 403, Code: "UNAUTH", Message: "host not allowed"})
+		platform.Reply(w, 0, nil, platform.Unauth("host not allowed").WithStatus(403))
 		return
 	}
 	dropFragment(r)
@@ -523,8 +523,8 @@ func (o *Origins) proxy(id string) http.Handler {
 			if cur, ok := o.projects.Get(id); ok && cur.Devserver == Starting {
 				status = http.StatusServiceUnavailable
 			}
-			platform.Reply(w, 0, nil, &platform.Error{Status: status, Code: "DEVSERVER_ERR",
-				Message: fmt.Sprintf("dev server for %s is not reachable: %v", id, err)})
+			platform.Reply(w, 0, nil, platform.DevserverErr(
+				fmt.Sprintf("dev server for %s is not reachable: %v", id, err)).WithStatus(status))
 		},
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -535,7 +535,7 @@ func (o *Origins) proxy(id string) http.Handler {
 		}
 		if isUpgrade(r.Header) && !wsOriginAllowed(r.Header.Get("Origin"), o.config.Origin) {
 			// Cross-site WebSocket hijacking protection, as for /ws/events.
-			platform.Reply(w, 0, nil, &platform.Error{Status: 403, Code: "UNAUTH", Message: "origin not allowed"})
+			platform.Reply(w, 0, nil, platform.Unauth("origin not allowed").WithStatus(403))
 			return
 		}
 		rp.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, p)))

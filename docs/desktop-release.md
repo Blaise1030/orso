@@ -29,7 +29,8 @@ the same way as the Tauri app: same identifier (`io.github.blaise1030.orso`) and
   `package.json`.
 - The script (`wails/scripts/bundle.sh`) builds the web app, embeds it with
   `go generate ./static`, builds with `-tags desktop,production` and
-  `-X main.version=<version>`, writes `Info.plist`, signs ad-hoc and makes the DMG with an
+  `-X github.com/Blaise1030/orso/wails/platform.Version=<version>` (the one version the app,
+  `/api/health` and agents' `clientInfo` report), writes `Info.plist`, signs ad-hoc and makes the DMG with an
   Applications shortcut. It needs Go, Node with pnpm and Xcode's command line tools; the
   `wails` CLI is not used.
 - Launched from Finder, the app adds Homebrew and the system folders to `PATH` (as the Tauri

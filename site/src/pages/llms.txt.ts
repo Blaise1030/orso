@@ -3,6 +3,7 @@ import { loadBlog } from "../lib/blog";
 import { loadHelp } from "../lib/help";
 import { absoluteUrl } from "../lib/seo";
 import { site } from "../site";
+import en from "../i18n/messages/en.json";
 
 export const prerender = true;
 
@@ -20,8 +21,9 @@ export const GET: APIRoute = async () => {
     ...categories
       .filter((category) => category.docs.length > 0)
       .map((category) => [`## Help: ${category.title}`, ...category.docs.map((doc) => link(doc.data.title, `/help/${doc.id}/`, doc.data.description))].join("\n")),
+    ["## Compare", link(en.compare.title, "/compare/", en.compare.description), ...Object.entries(en.compare.pages).map(([id, page]) => link(page.title, `/compare/${id}/`, page.description))].join("\n"),
     posts.length > 0 ? ["## Blog", ...posts.map((post) => link(post.data.title, `/blog/${post.id}/`, post.data.description))].join("\n") : "",
-    ["## Optional", link("Privacy policy", "/privacy/"), link("Terms of service", "/terms/")].join("\n"),
+    ["## Optional", link("Brand", "/brand/", "The Orso logo, wordmark, colours and social card, to download."), link("Privacy policy", "/privacy/"), link("Terms of service", "/terms/")].join("\n"),
   ];
   return new Response(`${blocks.filter(Boolean).join("\n\n")}\n`, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
 };

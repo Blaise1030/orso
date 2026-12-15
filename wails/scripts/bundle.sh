@@ -29,7 +29,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 (cd "$root/wails" &&
   CGO_ENABLED=1 GOOS=darwin GOARCH=$goarch CC="clang -arch $arch" MACOSX_DEPLOYMENT_TARGET=11.0 \
   CGO_LDFLAGS="-framework UniformTypeIdentifiers" \
-  go build -tags desktop,production -trimpath -ldflags "-s -w -X main.version=$version" \
+  go build -tags desktop,production -trimpath -ldflags "-s -w -X github.com/Blaise1030/orso/wails/platform.Version=$version" \
     -o "$app/Contents/MacOS/orso" .)
 cp "$root/src-tauri/icons/icon.icns" "$app/Contents/Resources/icon.icns"
 

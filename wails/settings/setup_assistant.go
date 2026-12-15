@@ -499,7 +499,7 @@ func (s *Setup) signOut(w http.ResponseWriter, r *http.Request) {
 
 func (s *Setup) agentsPath() (string, error) {
 	if s.Agents.AgentsConfig == "" {
-		return "", &platform.Error{Status: 502, Code: "AGENT_ERR", Message: "agents.json path is not configured"}
+		return "", platform.AgentErr("agents.json path is not configured")
 	}
 	return s.Agents.AgentsConfig, nil
 }

@@ -125,6 +125,16 @@ func TestMinAppVersionGatesEntries(t *testing.T) {
 	}
 }
 
+// Go-only: an unflagged build reports platform.Version "dev"; its catalog keeps every entry.
+func TestDevBuildSkipsTheAppVersionFilter(t *testing.T) {
+	e := entry("x")
+	e["min_app_version"] = "99.0.0"
+	got, err := ParseEntries(doc(e), "dev")
+	if err != nil || len(got) != 1 || got[0].ID != "x" {
+		t.Fatal(got, err)
+	}
+}
+
 func TestPartnerMayBeNullOrEmpty(t *testing.T) {
 	none := entry("a")
 	none["partner"] = nil

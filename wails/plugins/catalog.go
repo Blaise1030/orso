@@ -114,7 +114,8 @@ func ParseEntries(body, appVersion string) ([]CatalogEntry, error) {
 		if !ok || !ValidID(e.ID) {
 			continue
 		}
-		if min, ok := parseSemver(e.MinAppVersion); ok && appOK && compareSemver(min, app) <= 0 {
+		// A build without a release version ("dev", from an unflagged go build) can't be compared: keep the entry.
+		if min, ok := parseSemver(e.MinAppVersion); ok && (!appOK || compareSemver(min, app) <= 0) {
 			entries = append(entries, e)
 		}
 	}

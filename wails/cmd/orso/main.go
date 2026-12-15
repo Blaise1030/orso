@@ -70,7 +70,7 @@ func dispatch(args []string, stdout, stderr io.Writer) (int, error) {
 		fmt.Fprint(stdout, usage)
 		return 0, nil
 	case "-V", "--version":
-		fmt.Fprintf(stdout, "orso %s\n", version)
+		fmt.Fprintf(stdout, "orso %s\n", platform.Version)
 		return 0, nil
 	case "serve":
 		cfg, err := parseServe(rest, stdout)

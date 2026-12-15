@@ -19,9 +19,6 @@ const githubCacheTTL = 15 * time.Second
 // go build -ldflags "-X main.defaultPluginsCatalogURL=https://…/v1/catalog".
 var defaultPluginsCatalogURL = ""
 
-// version is CARGO_PKG_VERSION; override with -ldflags "-X main.version=…".
-var version = "0.1.24"
-
 // GithubConfig is where GitHub lives; overridable so tests point at a stub and a bare repo.
 // "" means unset for the optional fields.
 type GithubConfig struct {
