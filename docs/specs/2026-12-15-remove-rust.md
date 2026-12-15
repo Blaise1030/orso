@@ -79,11 +79,11 @@ What still ties the project to Rust or Tauri:
 
 One test file, `wails/architecture_test.go`, parses every non-test `.go` file in `wails/` with `go/parser`. Ported from `tests/architecture.rs`:
 
-- F5.1 (ported: domain has no outward dependencies): Given a file in `platform` that imports another orso package, then the test fails naming the file.
-- F5.2 (ported: one composition root): Given a module that imports a composer (`server`, `cmd/orso`, the root package), then the test fails naming the file. Given a package other than a composer that calls a module's `Register` function, then the test fails naming the file.
-- F5.3 (ported: only `git.rs` starts git): Given a non-test file outside `platform` that starts a process whose program is `"git"` or the result of `platform` git lookup functions (`exec.Command`, `exec.CommandContext`, `syscall.Exec`, `os.StartProcess`), then the test fails naming the file. The one listed exception is the git shim's `syscall.Exec` of the real git (`wails/gitshim/gitshim.go:254`).
-- F5.4 (new rule): Given a non-test file outside `platform` that writes an error code as a string literal in an error value (for example `Code: "AGENT_ERR"`), then the test fails naming the file. Codes come from constants in `platform/error.go`; the 15 literals outside it today are replaced.
-- F5.5: Given today's `wails/`, after the F5.4 replacements, then the test passes with no exemptions other than F5.3's.
+- F5.1 (ported: domain has no outward dependencies): Given a non-test file under `wails/platform/` (including subpackages such as `platform/gittest`) that imports an orso package outside `wails/platform/`, then the test fails naming the file.
+- F5.2 (ported: one composition root): Given a module that imports a composer (`server`, `cmd/orso`, the root package), then the test fails naming the file. Given a non-test file outside the composers that calls another package's `Register` function (`<pkg>.Register(…)` with `<pkg>` an imported orso package), then the test fails naming the file. A module calling its own `Register` or methods named `Register` (as `wails/changes/http.go:56` does) is allowed.
+- F5.3 (ported: only `git.rs` starts git): Given a non-test file outside `wails/platform/` that calls `exec.Command`, `exec.CommandContext`, `os.StartProcess` or `syscall.Exec` with a program argument that is the string literal `"git"` or a direct call to `platform.GitProgram()`, then the test fails naming the file. (The git shim's `syscall.Exec` at `wails/gitshim/gitshim.go:254` runs a path it resolved from `ORSO_REAL_GIT`; it matches neither form, so it needs no exception.)
+- F5.4 (new rule): Given a non-test file outside `wails/platform/` with a `platform.Error` composite literal (`platform.Error{…}` or `&platform.Error{…}`) whose `Code` field is set, then the test fails naming the file. Error values are made with `platform`'s constructors (`AgentErr`, `newErr`'s exported wrappers, or a new one added to `platform/error.go`); the 15 such literals outside `platform` today are replaced.
+- F5.5: Given today's `wails/`, after the F5.4 replacements, then the test passes with no exemptions.
 
 ### F6: No behaviour is lost with `tests/`
 `Before tests/ is deleted, every behaviour it checks is covered in Go or ported`
@@ -148,7 +148,7 @@ Rejected:
 
 None. Decided 2026-12-15 by the user: remove all Rust; keep the CLI, built from Go, with `install.sh` and Homebrew; port all architecture rules; audit `tests/` before deleting.
 
-Changed from the user's wording after review: "port all rules" becomes F5.1–F5.3 plus a new F5.4. The Rust layer rules (domain, application, infrastructure, interfaces) have no Go counterpart, and a ban on modules importing each other would contradict `docs/conventions/architecture.md` ("Feature modules may depend on Platform, and on another module's `pub` API") and today's code (7 such imports).
+Changed from the user's wording after review: "port all rules" becomes F5.1–F5.3 plus a new F5.4, each a check on direct syntax that `go/parser` can see (imports, call expressions, composite literals), not on data flow. The Rust layer rules (domain, application, infrastructure, interfaces) have no Go counterpart, and a ban on modules importing each other would contradict `docs/conventions/architecture.md` ("Feature modules may depend on Platform, and on another module's `pub` API") and today's code (7 such imports).
 
 ## Release notes
 
