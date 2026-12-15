@@ -112,9 +112,15 @@ Each guard in [SECURITY.md](../../SECURITY.md) has Go tests that fail when the g
 | Guard (Go code) | Removed | Tests that failed |
 |---|---|---|
 | Token auth (`wails/platform/auth.go` `RequireAuth`) | the refusal of a missing or wrong token | `wails/platform/auth_test.go::TestProtectedRouteWithoutTokenIsUnauthEnvelope`, `::TestWrongBearerTokenIsRejected`; `wails/server/server_test.go::TestProtectedRouteWithoutTokenIsUnauthEnvelope`, `::TestBearerTokenIsAcceptedAndAWrongOneRejected`, `::TestShellIsPublicButAPIAndPreviewStillRequireAToken` |
+| | the refusal when auth is on but no token is configured | `wails/platform/auth_empty_token_test.go::TestAuthWithNoConfiguredTokenRefusesEvenAnEmptyToken` (new in 4b: before it, no test failed) |
+| Hook token on `/api/ctl/*`, which skip the daemon token (`wails/preview/ctl.go` `authorize`) | the hook-token check | `wails/preview/ctl_test.go::TestAWrongHookTokenIsRefusedAndNothingIsRequested`, `::TestTheTokenOfAChatThatHasEndedIsRefusedAndNothingIsRequested`; `wails/server/ctl_port_test.go::TestEveryCtlRouteRefusesWithoutALiveChat`, `::TestCtlSkipsDaemonTokenAuthButStillNeedsTheHookToken` |
+| Token on preview origins (`wails/preview/preview.go` gate) | the refusal of a missing or wrong preview token | `wails/server/changes_preview_port_test.go::TestRealOriginEachSnapshotIsServedAtTheRootOfItsOwnOrigin`; `wails/preview/preview_test.go::TestUnauthenticatedRequestsAreRefused` hangs instead (caught only by the test timeout) |
 | Host check (`wails/platform/auth.go` `CheckHost`) | the 403 for a missing or foreign Host | `wails/platform/auth_test.go::TestForeignHostHeaderIsRejected`, `::TestMissingHostIsRejectedEvenForHealth`, `::TestNonUTF8HostIsRejected`, `::TestMalformedHostsAreRejected`; `wails/server/server_test.go::TestHostAllowlistStillAppliesToTheShellAndHealth` |
+| Host check on preview origins (`wails/preview/preview.go` gate) | the 403 for a foreign Host | `wails/preview/preview_test.go::TestUnauthenticatedRequestsAreRefused` |
+| WebSocket Origin check (`wails/server/server.go` events socket, `wails/terminal/http.go`) | the 403 for a foreign Origin on `/ws/events` | `wails/server/server_test.go::TestEventsSocketRefusesAForeignOrigin` |
+| | the same on `/ws/terminal` | `wails/terminal/terminal_test.go::TestWSRoute` |
 | Git shim allowlist (`wails/gitshim/gitshim.go`) | the deny branch of `run` | `wails/gitshim/gitshim_test.go::TestRunRefusesBeforeExec`; `wails/cmd/orso/main_test.go::TestDeniedCommandsNeverRunGit` |
-| | `IsAllowed` allowing everything | the two above and `wails/gitshim/gitshim_test.go::TestAllowlistDeniesDangerousGit` |
+| | `IsAllowed` allowing everything | `wails/gitshim/gitshim_test.go::TestRunRefusesBeforeExec`, `::TestAllowlistDeniesDangerousGit`; `wails/cmd/orso/main_test.go::TestDeniedCommandsNeverRunGit` |
 | | the block on HEAD-moving commands | `wails/gitshim/gitshim_test.go::TestRunRefusesBeforeExec`; `wails/cmd/orso/main_test.go::TestCheckoutIsBlockedWithoutTheAllowEnv`, `::TestHeadMovingFormsAreBlocked` |
 | Terminal allowlist (`wails/terminal`) | the check in `Start` | `wails/terminal/terminal_test.go::TestOnlyAllowedCommandsStart` |
 | | the check in `Launcher.Run` | `wails/terminal/terminal_test.go::TestLauncherRefusesCommandsOffTheList` |
@@ -124,6 +130,7 @@ Each guard in [SECURITY.md](../../SECURITY.md) has Go tests that fail when the g
 | Project paths: content (`wails/content/fs.go` `resolveIn`) | the `..` check | `wails/content/sandbox_test.go::TestContentReadsRefusePathsThatLeaveTheProject` (new in 4b: before it, no test failed) |
 | | the absolute-path check | `wails/content/sandbox_test.go::TestContentReadsRefusePathsThatLeaveTheProject` (new in 4b) |
 | | the check that the real path stays inside the project | `wails/content/sandbox_test.go::TestContentReadsRefusePathsThatLeaveTheProject`; `wails/content/catalog_test.go::TestEscapingManifestSymlinkIsIgnored` |
+| | the tree walk's check that a symlink resolves inside the project | `wails/content/catalog_test.go::TestEscapingSymlinksAreNotReadable` |
 | Project paths: delete (`wails/projects/registry.go` `ensureInsideProjectsDir`) | the refusal of a symlinked project folder | `wails/projects/sandbox_test.go::TestDeleteRefusesAProjectFolderThatIsASymlink` (new in 4b: before it, no test failed) |
 
 ## Gaps for slice 4b
