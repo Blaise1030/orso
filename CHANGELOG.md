@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.1.30
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.29...v0.1.30)
+
+### Fixes
+
+- **chat:** Clear running before recording turn_end ([#355](https://github.com/Blaise1030/CMS/pull/355))
+
 ## v0.1.29
 
 [compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.25...v0.1.29)
