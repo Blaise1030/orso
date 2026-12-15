@@ -21,8 +21,10 @@ let readyUrl: string;
 test.beforeAll(async () => {
   tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "orso-go-app-"));
   const bin = path.join(tmp, "orso-app");
-  // Embeds web/dist through wails/static (`go generate ./static` after `pnpm -C web build`).
-  execFileSync("go", ["build", "-o", bin, "."], { cwd: path.join(repoRoot(), "wails"), stdio: "inherit" });
+  // The app embeds web/dist (built by the e2e gate) through a copy that `go generate` refreshes.
+  const wails = path.join(repoRoot(), "wails");
+  execFileSync("go", ["generate", "./static"], { cwd: wails, stdio: "inherit" });
+  execFileSync("go", ["build", "-o", bin, "."], { cwd: wails, stdio: "inherit" });
   fs.mkdirSync(path.join(tmp, "projects"));
   app = spawn(bin, ["--headless", "--addr", "127.0.0.1:0", "--projects-dir", path.join(tmp, "projects")], {
     // No managed-git download from the internet: this spec needs no git.
