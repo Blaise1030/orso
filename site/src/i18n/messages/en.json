@@ -39,6 +39,7 @@
     "releases": "Releases",
       "blogTopics": "Blog topics",
       "llms": "llms.txt",
+      "brand": "Brand",
       "reportIssue": "Report an issue",
       "coffee": "Buy me a coffee",
       "portfolio": "Portfolio",
@@ -438,6 +439,37 @@
       "performance": "Performance",
       "reverts": "Reverts"
     }
+  },
+  "brand": {
+    "title": "Brand",
+    "description": "The Orso logo, wordmark, colours and social card, free to download when you write about Orso.",
+    "intro": "The Orso logo, colours and social card. Download what you need when you write about Orso.",
+    "logo": "Logo",
+    "logoNote": "The cube on a dark rounded tile. Use it as an app icon or avatar.",
+    "wordmark": "Wordmark",
+    "wordmarkNote": "The letters ORSO on the cube. It is dark on light backgrounds and turns light in dark mode.",
+    "colours": "Colours",
+    "coloursNote": "Orso is black and white. Ink on Surface for text, Night for dark bands.",
+    "colourNames": {
+      "ink": "Ink",
+      "surface": "Surface",
+      "muted": "Muted",
+      "line": "Line",
+      "night": "Night",
+      "on-night": "On night"
+    },
+    "socialCard": "Social card",
+    "socialCardNote": "1200 × 630 PNG, used when a link to the site is shared.",
+    "socialCardAlt": "The Orso social card",
+    "download": "Download {format}",
+    "usageTitle": "Using the brand",
+    "usage": {
+      "name": "Write the name as Orso, or Project Orso in full.",
+      "asIs": "Use the files as they are: don't recolour, stretch, rotate or add effects.",
+      "space": "Leave clear space around the logo, at least a quarter of its width.",
+      "endorse": "Don't suggest that Orso endorses your product or post."
+    },
+    "questions": "Questions? Open an issue on GitHub."
   },
   "common": {
     "home": "Home"

@@ -59,6 +59,7 @@ export const site = {
       Resources: [
         { key: "blogTopics", href: "/blog/categories/" },
         { key: "llms", href: "/llms.txt" },
+        { key: "brand", href: "/brand/" },
       ],
       More: [
         { key: "reportIssue", href: "https://github.com/Blaise1030/orso/issues" },
