@@ -68,6 +68,12 @@ landing-shots:
     pnpm -C e2e install
     ORSO_BIN=target/release/orso pnpm -C e2e exec playwright test -c landing/playwright.config.ts
 
+# Measure INP of the key flows on the staged demo and write docs/perf/<date>-inp.md.
+inp:
+    pnpm -C web build
+    cargo build
+    pnpm -C e2e exec playwright test -c perf/playwright.config.ts
+
 
 # Desktop app (Tauri): a window that runs the daemon and loads its UI; quitting stops the daemon.
 desktop-dev:
