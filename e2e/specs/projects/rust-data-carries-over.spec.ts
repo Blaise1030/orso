@@ -13,7 +13,9 @@ let orso: orsoEnv;
 test.beforeEach(async () => {
   orso = await startorso({ data: path.join(repoRoot(), "e2e/fixtures/rust-written") });
 });
-test.afterEach(async () => {
+test.afterEach(async ({ page }) => {
+  // Close the page's open streams first, or the daemon waits on them when it stops.
+  await page.close();
   await orso.stop();
 });
 
