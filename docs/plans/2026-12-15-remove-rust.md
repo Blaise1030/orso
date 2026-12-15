@@ -5,20 +5,21 @@
 - Parent: none yet (created when tracked)
 - Cost: $unknown (the host reports no usage) · model claude-opus-5-5 · review claude-opus-5-5 · generated 2026-12-15
 
-Branches: `feat/remove-rust-<issue>-<short>`, based on `main` (docs/conventions/branching.md). Slice 7 stacks on slice 1 or 2 with `gh stack` if either is still open. Slice 8 waits for all the others and for one Go release (see Deployment).
+Branches: `feat/remove-rust-<issue>-<short>`, based on `main` (docs/conventions/branching.md). Slice 7 waits until slice 1 or slice 2 has merged, then stacks on the other with `gh stack` if it is still open (a stack is a single chain). Slice 8 waits for all the others and for one Go release (see Deployment). Shared files: slices 1, 6 and 7 all edit `justfile` or `.github/`; slice 7 rebases on slice 1's `-ldflags` step, and whichever of 1 and 6 merges second rebases on the first.
 
 ```mermaid
 flowchart LR
   S1[1 Version from package.json] --> S7[7 Release builds Go]
   S2[2 Go app update check] --> S7
   S3[3 Architecture test] --> S8[8 Delete Rust, fix docs]
-  S4[4 tests/ audit + ports] --> S8
+  S4[4a tests/ audit] --> S4b[4b Ported tests + guards]
+  S4b --> S8
   S5[5 Rust data carries over] --> S8
   S6[6 Dev tooling on Go] --> S8
   S7 --> S8
 ```
 
-Slices 1–6 don't depend on each other and can run in parallel (at most 3 at once).
+Slices 1, 2, 3, 4a, 5 and 6 don't depend on each other and can run in parallel (at most 3 at once).
 
 ## Slice 1: Every orso build reports the release's version
 
@@ -28,7 +29,7 @@ Slices 1–6 don't depend on each other and can run in parallel (at most 3 at on
 - Acceptance criteria:
   - F1.4: Given release `v<ver>`, then the Mac app's `GET /api/health`, the CLI's `orso --version` and the `clientInfo.version` sent to agents all report `<ver>`. The version comes from `package.json` (which `release-pr.yml` already bumps) through one `-ldflags -X` value; no Go file holds a version number.
 - End-to-end test: `wails/cmd/orso/version_e2e_test.go`: build `./cmd/orso` with `-ldflags "-X …/platform.Version=9.9.9"`; run `orso --version` → `9.9.9`; start `orso serve`, `GET /api/health` → `version: 9.9.9`; start a chat with the test agent stub and read the `initialize` request → `clientInfo.version: 9.9.9`.
-- Unit tests: F1.4: a test that greps `wails/` for a semver literal outside tests and `platform.Version`'s `"dev"` default fails if one appears.
+- Unit tests: F1.4: the end-to-end test is its check (a scan for version literals can't pass: `assistant/descriptors.go` holds agent minimum versions). The PR also shows `bundle.sh` no longer patches a version into Go files, so the DMG has one version source.
 - Touches: `wails/platform/version.go` (new), `wails/main.go:37`, `wails/cmd/orso/config.go:23`, `wails/assistant/agents.go:201`, `wails/chat/acp.go:23`, `wails/scripts/bundle.sh`, `justfile` (Go build recipe passes the flag), `desktop-release.yml` Go build step.
 - Builds: `platform.Version`
 - Owner: Platform · Shared seams: `wails/platform/`
@@ -42,9 +43,9 @@ Slices 1–6 don't depend on each other and can run in parallel (at most 3 at on
 - Acceptance criteria:
   - F2.1: Given the Go Mac app, when a page loads, then `document.documentElement.dataset.desktopArch` is `aarch64` on an Apple silicon Mac and `x86_64` on an Intel Mac, judged by the hardware (an Intel build under Rosetta still reports `aarch64`), as `src-tauri/src/main.rs` does today.
   - F2.2: Given a newer release exists, when the update check runs in the Go Mac app, then it links that release's `orso-<target>.dmg` for the Mac's chip.
-- End-to-end test: `e2e/specs/settings/desktop-update-go.spec.ts`: load the web app with the script the Go Mac app injects (taken from `wails/`, not hand-written in the spec) and a stubbed releases feed with a newer version → the update prompt links `orso-aarch64-apple-darwin.dmg`.
-- Unit tests: F2.1: a Go test of the injected script for each hardware answer (arm64 native, arm64 under Rosetta, x86_64), with the hardware probe faked. F2.2: a `desktopUpdateCheck.test.ts` case for each `desktopArch` value.
-- Touches: `wails/daemon.go` (or wherever the Mac app sets up its page), `web/src/app/desktopUpdateCheck.ts` only if a gap shows.
+- End-to-end test: `e2e/specs/settings/desktop-update-go.spec.ts`: load the web app through the Go daemon's `desktopShellHandler` (the `/desktop` path), so the page runs the real injected script and a stubbed releases feed with a newer version → the update prompt links `orso-aarch64-apple-darwin.dmg`.
+- Unit tests: F2.1: cases in `wails/daemon_test.go` for each hardware answer (arm64 native, arm64 under Rosetta, x86_64), with the hardware probe faked. F2.2: a `desktopUpdateCheck.test.ts` case for each `desktopArch` value.
+- Touches: `wails/daemon.go` (`desktopShell`, which already sets `dataset.desktop`), `wails/daemon_test.go`, `web/src/app/desktopUpdateCheck.ts` only if a gap shows.
 - Builds: the `desktopArch` script in the Go Mac app
 - Owner: Platform · Shared seams: none
 - Not in this slice: renaming the DMG assets (slice 7).
@@ -61,29 +62,42 @@ Slices 1–6 don't depend on each other and can run in parallel (at most 3 at on
   - F5.4 (new rule): Given a non-test file outside `wails/platform/` with a `platform.Error` composite literal (`platform.Error{…}` or `&platform.Error{…}`) whose `Code` field is set, then the test fails naming the file. Error values are made with `platform`'s constructors (`AgentErr`, `newErr`'s exported wrappers, or a new one added to `platform/error.go`); the 15 such literals outside `platform` today are replaced.
   - F5.5: Given today's `wails/`, after the F5.4 replacements, then the test passes with no exemptions.
 - End-to-end test: `wails/architecture_test.go` run as part of `go test ./...` over the real tree (F5.5).
-- Unit tests: F5.1–F5.4: one case each over a small fake tree in `wails/testdata/architecture/<rule>/` that breaks the rule (and, for F5.2, one that calls its own `Register` and must pass).
-- Touches: `wails/architecture_test.go`, `wails/testdata/architecture/`, `wails/platform/error.go`, the files holding the 15 literals.
+- Unit tests: F5.1–F5.4: one case each, as Go source strings passed to `parser.ParseFile` inside `architecture_test.go`, that breaks the rule (and, for F5.2, one that calls its own `Register` and must pass).
+- Touches: `wails/architecture_test.go`, `wails/platform/error.go`, the files holding the 15 literals.
 - Builds: `wails/architecture_test.go`
 - Owner: Platform · Shared seams: `wails/platform/error.go`
 - Not in this slice: deleting `tests/architecture.rs` (slice 8).
 
-## Slice 4: Every Rust test's behaviour is covered in Go
+## Slice 4a: The audit maps every Rust test to Go
 
 - Tracker: —
 - Depends on: none
-- Flow: a reviewer opens the audit → every test in `tests/` maps to a Go test or e2e spec, and the gaps are ported
+- Flow: a reviewer opens the audit → every test in `tests/` maps to a Go test or e2e spec, or is marked to port
 - Acceptance criteria:
   - F6.1: Given each test in `tests/*.rs`, then `docs/plans/2026-12-15-remove-rust-test-audit.md` (written by the audit slice, before the delete) has one row: `| tests/<file>.rs::<test> | covered by <Go test or e2e spec> | ported to <new Go test> |`.
+  - F6.4: Given every flag and environment variable the Rust `orso serve`, `orso ctl` and `orso init` accept today (`src/main.rs`), then the audit lists the Go flag or variable that accepts it with the same meaning, checked once by running both binaries.
+- End-to-end test: in the PR, a one-off count of `#[test]`/`#[tokio::test]` in `tests/` (651 today) against the table's rows, and a list of rows whose "covered by" cell is empty (these are 4b's work). No script is committed.
+- Unit tests: F6.1: the count above. F6.4: the flag table, with the commands run on both binaries pasted in the PR.
+- Touches: `docs/plans/2026-12-15-remove-rust-test-audit.md` only.
+- Builds: the audit
+- Owner: Platform · Shared seams: none (each module's owner may check its rows)
+- Not in this slice: writing Go tests (4b).
+
+## Slice 4b: Every gap in the audit has a Go test
+
+- Tracker: —
+- Depends on: 4a
+- Flow: a reviewer reads 4a's empty rows → each now names a Go test that fails with the behaviour broken
+- Acceptance criteria:
   - F6.2: Given a row marked ported, then that Go test was seen failing with the behaviour broken before it passed.
   - F6.3: Given the audit, then no row is left uncovered.
-  - F6.4: Given every flag and environment variable the Rust `orso serve`, `orso ctl` and `orso init` accept today (`src/main.rs`), then the audit lists the Go flag or variable that accepts it with the same meaning, checked once by running both binaries.
   - F7.1: Given the Go daemon, then the token auth, the Host check, the git shim allowlist, the terminal allowlist and the project path checks each have a Go test that fails when the guard is removed, named in the audit (F6.1).
-- End-to-end test: a script that lists every `#[test]`/`#[tokio::test]` in `tests/` (651 today) and fails if any is missing from the audit table or has an empty "covered by" or "ported to" cell; run in the PR.
-- Unit tests: F6.2 and F7.1: each new Go test, with its red run saved in the PR (behaviour broken, then passing). F6.4: the flag table, with the commands run on both binaries pasted in the PR.
-- Touches: `docs/plans/2026-12-15-remove-rust-test-audit.md`, new `*_test.go` across `wails/` modules.
-- Builds: the audit
-- Owner: Platform · Shared seams: every module's tests (each team's owner may want to look at its rows)
-- Not in this slice: deleting `tests/` (slice 8). If the gaps are many, the PR stays one slice but lists ported tests by module so each can be reviewed alone.
+- End-to-end test: `go test ./...` in `wails/` green, and the 4a count re-run in the PR with zero empty cells (F6.3).
+- Unit tests: F6.2 and F7.1: each new Go test, with its red run saved in the PR (behaviour broken, then passing), listed by module so each owner can review their part.
+- Touches: new `*_test.go` across `wails/` modules; the audit's "ported to" cells.
+- Builds: the ported tests
+- Owner: Platform · Shared seams: `wails/platform/` and security paths (SECURITY.md) for F7.1
+- Not in this slice: deleting `tests/` (slice 8).
 
 ## Slice 5: Data written by the Rust daemon works in Go
 
@@ -96,7 +110,7 @@ Slices 1–6 don't depend on each other and can run in parallel (at most 3 at on
 - Unit tests: F2.3: a Go test in `wails/server/` that reads each fixture file and checks the decoded values.
 - Touches: `e2e/fixtures/rust-written/`, the spec, Go readers only if a field fails to load.
 - Builds: the Rust-written fixture
-- Owner: Sites & onboarding · Shared seams: none
+- Owner: Sites & onboarding · Shared seams: `wails/server/` (Platform); `github.json` (Review & collaboration) and `sessions.json` (Assistant) readers
 - Not in this slice: anything else in the update flow (slice 2).
 
 ## Slice 6: Developers build and test with Go only
@@ -119,7 +133,7 @@ Slices 1–6 don't depend on each other and can run in parallel (at most 3 at on
 ## Slice 7: Releases ship the Go app and CLI
 
 - Tracker: —
-- Depends on: 1, 2
+- Depends on: 1, 2 (waits until one has merged; see the header)
 - Flow: release PR merges → the release has Go DMGs and tarballs under today's names, install.sh and Homebrew get the Go CLI
 - Acceptance criteria:
   - F1.1: Given a published release, then its assets include `orso-v<ver>-aarch64-apple-darwin.dmg`, `orso-v<ver>-x86_64-apple-darwin.dmg`, `orso-aarch64-apple-darwin.dmg` and `orso-x86_64-apple-darwin.dmg`, each built from `wails/`, and no `orso-go-*` asset.
@@ -131,7 +145,7 @@ Slices 1–6 don't depend on each other and can run in parallel (at most 3 at on
   - F3.4: Given the release job's e2e, then it runs the full Playwright suite against the Linux x86_64 Go binary from F3.1 and passes.
 - End-to-end test: there is no release dry run (`release.yml` publishes when dispatched). Locally: run the workflow's build commands for all 4 targets and the DMG bundling into `dist/`, then a script checks the asset names (F1.1, F3.1), mounts the DMG and reads `Info.plist` (F1.3), runs the Linux tarball's `orso --version` in `docker run ubuntu` (F3.2, with install.sh pointed at the local files), and runs `.github/scripts/homebrew-formula.sh` on `dist/` (F3.3). The full e2e suite runs locally against the Linux binary in Docker (F3.4). The real release re-checks all of these (Deployment).
 - Unit tests: F1.2: the site's download-link test for both chips. The other criteria are checked by the script above; its output goes in the PR.
-- Touches: `.github/workflows/{release,release-pr,desktop-release}.yml`, `scripts/install.sh`, `.github/scripts/homebrew-formula.sh`, `wails/scripts/bundle.sh`, `src-tauri/icons/icon.icns` → `wails/build/icon.icns`.
+- Touches: `.github/workflows/{release,release-pr,desktop-release}.yml` (in `desktop-release.yml`, the `upload` job today runs only when the Tauri `build` succeeds: rewire it to `needs: build-go` and let it fail when that fails, so a broken Go build can't publish a release with no DMG; the local script checks the rewired `needs`), `scripts/install.sh`, `.github/scripts/homebrew-formula.sh`, `wails/scripts/bundle.sh`, `src-tauri/icons/icon.icns` → `wails/build/icon.icns`.
 - Builds: the Go release jobs
 - Owner: Platform · Shared seams: `.github/`
 - Not in this slice: removing the Rust build jobs' sources (slice 8). The Tauri jobs are removed here, so the next release is Go only.
@@ -139,7 +153,7 @@ Slices 1–6 don't depend on each other and can run in parallel (at most 3 at on
 ## Slice 8: Rust is gone and the docs describe Go
 
 - Tracker: —
-- Depends on: 3, 4, 5, 6, 7, and one published Go release (Deployment step 2)
+- Depends on: 3, 4b, 5, 6, 7, and one published Go release (Deployment step 2)
 - Flow: a developer reads the repo → no Rust code, and every doc and rule points at Go
 - Acceptance criteria:
   - F4.5: Given the release checklist (`docs/conventions/ai-sdlc.md` § Release), then its dependency audit is `govulncheck ./...` in `wails/`, replacing both `cargo audit` lines.
@@ -159,7 +173,8 @@ Slices 1–6 don't depend on each other and can run in parallel (at most 3 at on
 | F1.4 | 1 |
 | F2.1, F2.2 | 2 |
 | F5.1–F5.5 | 3 |
-| F6.1–F6.4, F7.1 | 4 |
+| F6.1, F6.4 | 4a |
+| F6.2, F6.3, F7.1 | 4b |
 | F2.3 | 5 |
 | F4.1–F4.4 | 6 |
 | F1.1–F1.3, F3.1–F3.4 | 7 |
@@ -171,8 +186,8 @@ Every spec criterion is in exactly one slice.
 
 - Tracker: — · Blocked by: every slice item · Deployed by: a human, ticking each step at release
 
-1. [ ] Merge slices 1–7 (orso; slices 1–7). Slice 8 stays open: Rust is the fallback until a Go release is proven.
-2. [ ] Merge the `chore(release): vX.Y.Z` PR so `release.yml` publishes the first Go-only release (orso; slice 7). Before it: the release checklist in `docs/conventions/ai-sdlc.md` § Release, with `govulncheck ./...` in `wails/` added by hand (slice 8 writes it into the doc). Check `HOMEBREW_TAP_DEPLOY_KEY` is set, or the tap update is skipped with only a warning.
+1. [ ] Merge slices 1–7 (orso; slices 1, 2, 3, 4a, 4b, 5, 6, 7). Slice 8 stays open: Rust is the fallback until a Go release is proven.
+2. [ ] Merge the `chore(release): vX.Y.Z` PR so `release.yml` publishes the first Go-only release (orso; slice 7). Before it: the release checklist in `docs/conventions/ai-sdlc.md` § Release, with `govulncheck ./...` in `wails/` added by hand (slice 8 writes it into the doc); its `just test` step now runs `go test ./...` (slice 6), which is what gates Go unit tests before publish, since `release.yml` runs only e2e. Check `HOMEBREW_TAP_DEPLOY_KEY` is set, or the tap update is skipped with only a warning.
 3. [ ] Check the release: the 4 DMGs and 8 tarballs with `.sha256` and no `orso-go-*` (F1.1, F3.1); the release e2e job is green (F3.4); `Formula/orso.rb` in homebrew-tap has the new version (F3.3); on a Linux box `curl -fsSL …/install.sh | sh` then `orso --version` (F3.2); on a Mac with the previous Tauri release installed, the update prompt links the new DMG and, after installing, projects and the GitHub sign-in are still there (F2.2, F2.3).
-4. [ ] If step 3 fails: delete the release's Go assets, revert slice 7 on `main`, and cut a patch release from the Rust jobs. Slice 8 is not merged, so this needs only one revert.
+4. [ ] If step 3 fails: revert slice 7 on `main` (slice 8 is not merged, so one revert). Don't delete the Go assets: that breaks the `latest/download` links. Run Actions → Desktop release by hand for the same version to re-attach the Tauri DMGs (`--clobber` overwrites the Go ones), then cut a patch release through the release PR for Rust tarballs. Check `/releases/latest/download/orso-aarch64-apple-darwin.dmg` and `orso-x86_64-unknown-linux-gnu.tar.gz` resolve.
 5. [ ] Merge slice 8 (orso; slice 8) — after step 3, because deleting Rust removes the fallback in step 4.
