@@ -1,0 +1,99 @@
+---
+// One comparison page (/compare/{id}/): verdict cards, a side-by-side table, notes and cited sources.
+// All copy, including sources, lives in messages/en.json under `compare.pages.{id}`.
+import Base from "../layouts/Base.astro";
+import PageHeader from "./PageHeader.astro";
+import { breadcrumbs } from "../lib/seo";
+import { getI18n } from "../i18n";
+
+export type ComparePageId = "builder-io" | "decap-tina" | "astro-cms";
+type Text = { title: string; body: string };
+type Copy = {
+  title: string;
+  description: string;
+  intro: string;
+  reviewed: string;
+  choices: Record<string, Text>;
+  columns: Record<string, string>;
+  rows: Record<string, Record<string, string>>;
+  sections: Record<string, Text>;
+  sources: Record<string, { label: string; href: string }>;
+};
+
+const { id } = Astro.props as { id: ComparePageId };
+const { t, group, path, sitePath } = getI18n(Astro.url);
+const page = group<Copy>(`compare.pages.${id}`);
+const others = Object.entries(group<Record<string, Copy>>("compare.pages")).filter(([other]) => other !== id);
+const columns = Object.entries(page.columns);
+---
+<Base
+  title={page.title}
+  description={page.description}
+  jsonLd={[
+    { "@context": "https://schema.org", "@type": "WebPage", name: page.title },
+    breadcrumbs([{ name: t("common.home"), path: sitePath("/") }, { name: t("compare.title"), path: sitePath("/compare/") }, { name: page.title, path: sitePath(`/compare/${id}/`) }]),
+  ]}
+>
+  <div class="page mx-auto w-full max-w-5xl pb-section">
+    <PageHeader title={page.title} description={page.intro} back={{ label: t("compare.back"), href: "/compare/" }}>
+      <p class="rise-3 mt-4 text-small text-muted">{page.reviewed}</p>
+    </PageHeader>
+
+    <section class="mt-14">
+      <h2 class="text-heading tracking-tight text-ink">{t("compare.verdict")}</h2>
+      <div class="mt-6 grid gap-4 md:grid-cols-2 lg:grid-flow-col lg:auto-cols-fr">
+        {Object.values(page.choices).map((choice) => (
+          <div class="rounded-xl bg-sand p-8">
+            <h3 class="text-heading text-ink">{choice.title}</h3>
+            <p class="mt-3 text-body text-muted">{choice.body}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="mt-14">
+      <h2 class="text-heading tracking-tight text-ink">{t("compare.table")}</h2>
+      <div class="mt-6 overflow-x-auto">
+        <table class="w-full border-collapse text-left text-small">
+          <thead>
+            <tr class="border-b border-line">
+              {columns.map(([, label]) => <th scope="col" class="py-3 pr-6 align-bottom font-medium text-ink">{label}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {Object.values(page.rows).map((row) => (
+              <tr class="border-b border-line align-top">
+                {columns.map(([key], index) =>
+                  index === 0 ? <th scope="row" class="py-4 pr-6 font-medium text-ink">{row[key]}</th> : <td class="py-4 pr-6 text-muted">{row[key]}</td>,
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    {Object.values(page.sections).map((section) => (
+      <section class="mt-14 max-w-measure">
+        <h2 class="text-heading tracking-tight text-ink">{section.title}</h2>
+        <p class="mt-4 text-body text-ink">{section.body}</p>
+      </section>
+    ))}
+
+    <section class="mt-14">
+      <h2 class="text-heading tracking-tight text-ink">{t("compare.sources")}</h2>
+      <ul class="mt-4 list-none space-y-2 p-0 text-small">
+        {Object.values(page.sources).map((source) => (
+          <li><a class="link" href={source.href} rel="noopener noreferrer" target="_blank">{source.label}</a></li>
+        ))}
+      </ul>
+    </section>
+
+    <section class="mt-14">
+      <h2 class="text-heading tracking-tight text-ink">{t("compare.more")}</h2>
+      <ul class="mt-4 list-none space-y-2 p-0">
+        {others.map(([other, copy]) => <li><a class="link" href={path(`/compare/${other}/`)}>{copy.title}</a></li>)}
+      </ul>
+    </section>
+  </div>
+</Base>
