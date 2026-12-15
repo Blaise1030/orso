@@ -16,8 +16,11 @@ import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from 
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// wails/ packages that are Platform layers or the binaries, not product modules.
-const GO_SHARED_DIRS = new Set(["platform", "server", "static", "cmd"]);
+// wails/ folders that are Platform layers, the binaries or the desktop shell, not product modules.
+const GO_SHARED_DIRS = new Set(["platform", "server", "static", "cmd", "frontend", "scripts"]);
+// Modules that emit a platform event, and the modules that subscribe to it without importing them.
+// shortcut: kept by hand (no Go source parser, by the spec); add a pair when a module subscribes to an event.
+const GO_EVENT_LISTENERS = { changes: ["review"] }; // review cleans assets on platform.ChangeMerged
 // Non-Go inputs the daemon tests read or embed, and the modules whose tests read them.
 const GO_INPUTS = [
   // The bridge and the fake dev server live here: preview's tests supervise the fake one.
@@ -27,6 +30,7 @@ const GO_INPUTS = [
   ["docs/branch-protection.md", ["changes"]],
   ["agent-runtime.lock.json", ["assistant"]],
   ["schemas/", ["*"]],
+  ["skills/vendor/", ["*"]], // embedded by `go generate ./static`
 ];
 // Changes to these run every suite.
 const ALWAYS_ALL = [".github/workflows/ci.yml", ".github/scripts/ci-select"];
@@ -164,6 +168,7 @@ export function select(changed, root = ".", listGo = () => goList(root)) {
   else {
     const goAffected = goChanged.size ? goDependents(goChanged, root, listGo()) : new Set();
     for (const m of goModules) goAffected.add(m);
+    for (const m of [...goAffected]) (GO_EVENT_LISTENERS[m] ?? []).forEach((l) => goAffected.add(l));
     const webAffected = withDependents(new Set([...webChanged, ...goAffected]), webModules, webImports(root));
     const specDirs = new Set(dirs(join(root, "e2e/specs")));
     const mods = new Set([...goAffected, ...webAffected, ...e2eChanged].filter((m) => specDirs.has(m)));

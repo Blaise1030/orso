@@ -17,8 +17,11 @@ const pick = select(changed);
 console.log(`Changed since ${base}: ${changed === "ALL" ? "everything" : `${changed.length} files`}`);
 
 const steps = [];
+// e2e runs target/go/orso (e2e/fixtures/daemon.ts), which `just build` writes with the current
+// web/dist embedded. Go builds are incremental, so this takes seconds after a small edit.
+if (withE2e) steps.push(["just", "build"]);
 // `go generate ./static` embeds web/dist (plus the template and integration), so build it first.
-if (pick.go_test && !existsSync("web/dist/index.html")) steps.push(["pnpm", "-C", "web", "build"]);
+else if (pick.go_test && !existsSync("web/dist/index.html")) steps.push(["pnpm", "-C", "web", "build"]);
 // Go's test cache skips the packages this change can't affect, so the whole run is the narrow one.
 if (pick.go_test) steps.push(["go", "-C", "wails", "generate", "./static"], ["go", "-C", "wails", "test", "./..."]);
 if (pick.web_all) steps.push(["pnpm", "-C", "web", "test"]);
@@ -27,9 +30,7 @@ else if (pick.web_related) {
     "src/architecture.test.ts", ...words(pick.web_related)]);
 }
 const e2e = pick.e2e_all ? ["pnpm", "-C", "e2e", "e2e"] : ["pnpm", "-C", "e2e", "e2e", ...words(pick.e2e_specs)];
-// e2e runs target/go/orso (e2e/fixtures/daemon.ts), which `just build` writes with the current
-// web/dist embedded. Go builds are incremental, so this takes seconds after a small edit.
-if (withE2e) steps.push(["just", "build"], e2e);
+if (withE2e) steps.push(e2e);
 // ORSO_BIN (e2e/README.md) makes the specs run another build; say so, so it is never a surprise.
 if (withE2e && process.env.ORSO_BIN) console.log(`e2e runs ORSO_BIN=${process.env.ORSO_BIN}, not target/go/orso`);
 

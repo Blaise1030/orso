@@ -16,6 +16,7 @@ function fixture() {
     "wails/github/client.go": "",
     "wails/review/review.go": "",
     "wails/chat/chat.go": "",
+    "wails/changes/merge.go": "",
     "wails/platform/git.go": "",
     "wails/server/server.go": "",
     "wails/cmd/orso/main.go": "",
@@ -41,6 +42,7 @@ const W = "example.com/orso/wails";
 const goList = () =>
   [
     `${W} fmt ${W}/server ${W}/github ${W}/review ${W}/chat ${W}/platform`,
+    `${W}/changes ${W}/platform`,
     `${W}/chat ${W}/platform`,
     `${W}/cmd/orso ${W}/server ${W}/github ${W}/review ${W}/chat ${W}/platform`,
     `${W}/github net/http ${W}/platform`,
@@ -63,8 +65,14 @@ test("a leaf Go module runs only its own specs, not those of the server that com
   assert.equal(out.e2e_specs, "specs/smoke.spec.ts specs/chat/");
 });
 
+test("a module that emits an event runs the specs of the modules that listen for it", () => {
+  // review listens for changes' ChangeMerged without importing changes.
+  assert.equal(select(["wails/changes/merge.go"], fixture(), goList).e2e_specs, "specs/smoke.spec.ts specs/review/");
+});
+
 test("shared Go code runs go test and every e2e spec", () => {
-  for (const f of ["wails/platform/git.go", "wails/server/server.go", "wails/cmd/orso/main.go", "wails/go.mod", "wails/main.go"]) {
+  const shared = ["wails/platform/git.go", "wails/server/server.go", "wails/cmd/orso/main.go", "wails/go.mod", "wails/main.go"];
+  for (const f of [...shared, "wails/frontend/index.html", "wails/scripts/bundle.sh"]) {
     const out = select([f], fixture(), goList);
     assert.equal(out.go_test, true, f);
     assert.equal(out.e2e_all, true, f);
@@ -100,7 +108,7 @@ test("the CI files themselves, or no diff, run everything", () => {
 });
 
 test("files the Go tests read run go test", () => {
-  for (const f of ["packages/astro/src/bridge.js", "templates/astro-starter/orso.yml", "agent-runtime.lock.json", "schemas/orso.json"]) {
+  for (const f of ["packages/astro/src/bridge.js", "templates/astro-starter/orso.yml", "agent-runtime.lock.json", "schemas/orso.json", "skills/vendor/vibesdk/SKILL.md"]) {
     assert.equal(select([f], fixture(), goList).go_test, true, f);
   }
   // Packages feed most flows, so every spec runs.
