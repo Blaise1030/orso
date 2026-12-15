@@ -12,6 +12,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/Blaise1030/orso/wails/platform"
 )
 
 // ACP client (src/chat/acp.rs): newline-delimited JSON-RPC 2.0 over the agent's stdio.
@@ -19,9 +21,6 @@ import (
 // session/cancel (notification); agent→client: session/update and session/request_permission.
 
 // errAgentExited is what every call still waiting gets once the agent's stdout closes.
-// clientVersion is the daemon version sent in initialize (Cargo.toml).
-const clientVersion = "0.1.24"
-
 var errAgentExited = errors.New("ACP agent exited")
 
 // Event kinds besides the ACP sessionUpdate names (agent_message_chunk, tool_call, plan, …).
@@ -365,7 +364,7 @@ func (c *acpClient) initialize(ctx context.Context) error {
 	res, err := c.request(ctx, "initialize", map[string]any{
 		"protocolVersion":    1,
 		"clientCapabilities": map[string]any{},
-		"clientInfo":         map[string]any{"name": "orso", "version": clientVersion},
+		"clientInfo":         map[string]any{"name": "orso", "version": platform.Version},
 	})
 	if err != nil {
 		return err

@@ -18,6 +18,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/Blaise1030/orso/wails/platform"
 )
 
 // The binary tests re-run this test binary as `orso` (Rust: CARGO_BIN_EXE_orso).
@@ -241,7 +243,7 @@ func TestUsageErrorsExitTwo(t *testing.T) {
 		}
 	}
 	var out bytes.Buffer
-	if run([]string{"--version"}, &out, io.Discard) != 0 || out.String() != "orso "+version+"\n" {
+	if run([]string{"--version"}, &out, io.Discard) != 0 || out.String() != "orso "+platform.Version+"\n" {
 		t.Fatal(out.String())
 	}
 }

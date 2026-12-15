@@ -18,6 +18,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+
+	"github.com/Blaise1030/orso/wails/platform"
 )
 
 //go:embed agent-runtime.lock.json
@@ -197,9 +199,6 @@ func (a *Agents) realGit() string {
 	return "git"
 }
 
-// ACPClientVersion is the clientInfo version sent in initialize (CARGO_PKG_VERSION).
-const ACPClientVersion = "0.1.24"
-
 // ACPHandshake starts argv in dir (env "K=V" added to the daemon's), completes ACP initialize
 // and, with session, session/new in dir, then kills the agent. Errors read like the chat
 // module's AcpClient ("ACP error: …", "ACP agent exited").
@@ -274,7 +273,7 @@ func ACPHandshake(ctx context.Context, argv []string, dir string, env []string, 
 		}
 	}
 	res, err := call(1, "initialize", map[string]any{"protocolVersion": 1, "clientCapabilities": map[string]any{},
-		"clientInfo": map[string]any{"name": "orso", "version": ACPClientVersion}})
+		"clientInfo": map[string]any{"name": "orso", "version": platform.Version}})
 	if err != nil {
 		return err
 	}

@@ -88,7 +88,7 @@ desktop-build:
 # Needs `pnpm -C web build`; `go generate ./static` embeds it. `-headless` runs only the daemon.
 # Wails desktop shell on the Go daemon (wails/server, in-process, :7800).
 wails *args:
-    cd wails && go generate ./static && CGO_LDFLAGS="-framework UniformTypeIdentifiers" go run -tags desktop,production . {{args}}
+    cd wails && go generate ./static && CGO_LDFLAGS="-framework UniformTypeIdentifiers" go run -tags desktop,production -ldflags "-X github.com/Blaise1030/orso/wails/platform.Version=$(node -p "require('../package.json').version")" . {{args}}
 
 # Wails desktop app as orso.app and a DMG (icon, Info.plist, ad-hoc signed), under target/wails/.
 # Target: aarch64-apple-darwin or x86_64-apple-darwin; defaults to this Mac's.
