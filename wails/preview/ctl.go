@@ -51,7 +51,7 @@ func (c ctl) authorize(r *http.Request) (string, error) {
 		return "", platform.BadReq("expected JSON body {project, token}: " + err.Error())
 	}
 	if !c.hooks.TokenMatches(*req.Project, *req.Token) {
-		return "", &platform.Error{Status: http.StatusForbidden, Code: "UNAUTH", Message: "invalid hook token"}
+		return "", platform.Unauth("invalid hook token").WithStatus(http.StatusForbidden)
 	}
 	return *req.Project, nil
 }

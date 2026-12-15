@@ -33,7 +33,7 @@ const (
 )
 
 func devserverErr(message string) *platform.Error {
-	return &platform.Error{Status: http.StatusBadGateway, Code: "DEVSERVER_ERR", Message: message}
+	return platform.DevserverErr(message)
 }
 
 // integrationPatch validates the merged candidate and returns the source-preserving patched

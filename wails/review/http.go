@@ -496,7 +496,7 @@ func limit(w http.ResponseWriter, r *http.Request, max int64, v any, shape strin
 	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
-			return &platform.Error{Status: http.StatusRequestEntityTooLarge, Code: "BADREQ", Message: "length limit exceeded"}
+			return platform.BadReq("length limit exceeded").WithStatus(http.StatusRequestEntityTooLarge)
 		}
 		return platform.BadReq("expected JSON body " + shape + ": " + err.Error())
 	}

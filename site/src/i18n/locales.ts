@@ -2,7 +2,7 @@
  * The site's languages. English is the source and has no URL prefix (`/blog/`); every other
  * locale is served under its key (`/zh/blog/`, `/ms/blog/`).
  *
- * The key doubles as the Crowdin folder and file name (`%two_letters_code%` in crowdin.yml):
+ * The key doubles as the translation folder and file name:
  * `src/content/blog/zh/*.md` and `src/i18n/messages/zh.json`.
  */
 /**

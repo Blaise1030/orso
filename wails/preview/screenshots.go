@@ -127,7 +127,7 @@ func (s *Screenshots) Request(ctx context.Context, project string) (Shot, error)
 	case <-timer.C:
 	case <-ctx.Done():
 	}
-	return Shot{}, &platform.Error{Status: 504, Code: "AGENT_ERR", Message: NoWindow}
+	return Shot{}, platform.AgentErr(NoWindow).WithStatus(504)
 }
 
 func noneWaiting() error { return platform.Enoent("No screenshot is waiting for that request") }

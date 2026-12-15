@@ -372,7 +372,7 @@ func (s *Setup) runInTerminal(w http.ResponseWriter, r *http.Request) {
 	}
 	if err == nil && s.Terminal == nil {
 		// shortcut: wails/terminal isn't wired; this answers like the Rust daemon off macOS.
-		err = &platform.Error{Status: 501, Code: "BADREQ", Message: "Opening Terminal only works on a Mac. Copy the command into your terminal instead."}
+		err = platform.BadReq("Opening Terminal only works on a Mac. Copy the command into your terminal instead.").WithStatus(501)
 	}
 	if err == nil {
 		err = s.Terminal.Run(command)
