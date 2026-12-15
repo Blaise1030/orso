@@ -493,6 +493,10 @@ func (m *Manager) applyEvent(l *liveChat, ev acpEvent) {
 	}
 	drafting := l.drafting.Load()
 	chunks := toChunks(ev)
+	if ev.Kind == evPromptEnded && !drafting {
+		// Clear before turn_end is recorded so no reader sees turn_end with running still true.
+		l.running.Store(false)
+	}
 	for _, c := range chunks {
 		if drafting {
 			if c.Type == TextDelta {
