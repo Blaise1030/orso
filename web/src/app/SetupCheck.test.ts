@@ -755,15 +755,36 @@ describe("onboarding step 3: GitHub", () => {
     expect(w.text()).toContain(
       "Share previews and publish when you are ready. You can do this later.",
     );
-    expect(w.find("[data-testid='onboarding-github-tools']").exists()).toBe(true);
     expect(w.find("[data-testid='onboarding-github-account']").exists()).toBe(true);
 
     await testId(w, "onboarding-github-skip").trigger("click");
     expect(w.emitted("continue")).toHaveLength(1);
   });
 
+  it("with orso's own sign-in, has no GitHub tools row and no gh install step", async () => {
+    const w = mountCheck({}, status({ gh: false, githubSignedIn: false }));
+    await flushPromises();
+    await toGithub(w);
+
+    expect(w.find("[data-testid='onboarding-github-tools']").exists()).toBe(false);
+    expect(w.find("[data-testid='github-guide-install']").exists()).toBe(false);
+    expect(w.find("[data-testid='github-guide-sign-in-button']").exists()).toBe(true);
+  });
+
+  it("without orso's own sign-in, asks for the GitHub tools", async () => {
+    const w = mountCheck(
+      { githubStatus: vi.fn(async () => ({ ...signedOut, deviceFlow: false })) },
+      status({ gh: false, githubSignedIn: false }),
+    );
+    await flushPromises();
+    await toGithub(w);
+
+    expect(w.find("[data-testid='onboarding-github-tools']").exists()).toBe(true);
+    expect(w.find("[data-testid='github-guide-install']").exists()).toBe(true);
+  });
+
   it("F1.6: has no Git row and no xcode-select command, even when the Mac has no git", async () => {
-    const w = mountCheck({}, status({ git: false, gh: false, githubSignedIn: false }));
+    const w = mountCheck({ githubStatus: vi.fn(async () => ({ ...signedOut, deviceFlow: false })) }, status({ git: false, gh: false, githubSignedIn: false }));
     await flushPromises();
     await toGithub(w);
 
@@ -787,7 +808,7 @@ describe("onboarding step 3: GitHub", () => {
   });
 
   it("guides the GitHub sign-in in Terminal when the account is missing", async () => {
-    const w = mountCheck({}, status({ githubSignedIn: false }));
+    const w = mountCheck({ githubStatus: vi.fn(async () => ({ ...signedOut, deviceFlow: false })) }, status({ githubSignedIn: false }));
     await flushPromises();
     await toGithub(w);
 

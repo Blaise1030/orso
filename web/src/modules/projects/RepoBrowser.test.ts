@@ -219,7 +219,7 @@ describe("RepoBrowser", () => {
     expect(document.body.querySelector("[data-testid='repo-sign-in']")?.textContent).toContain(
       "Connect GitHub to see your repositories.",
     );
-    expect(document.body.querySelector("[data-testid='github-guide']")?.textContent).toContain("gh auth login --web");
+    expect(document.body.querySelector("[data-testid='github-guide-sign-in-button']")).not.toBeNull();
   });
 
   it("never starts orso's own sign-in from the signed-out prompt", async () => {

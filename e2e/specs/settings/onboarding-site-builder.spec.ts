@@ -81,7 +81,8 @@ test("the Site builder card downloads Node and git as one, and step 3 has no Git
   const github = page.getByTestId("onboarding-step-github");
   await expect(github).toHaveAttribute("data-active", "true");
   await expect(page.getByTestId("github-guide-sign-in")).toBeVisible();
-  await expect(page.getByTestId("onboarding-github-tools")).toBeVisible();
+  // orso signs in to GitHub itself (it has a client ID), so there is no GitHub tools row either.
+  await expect(page.getByTestId("onboarding-github-tools")).toHaveCount(0);
   await expect(page.getByTestId("onboarding-git")).toHaveCount(0);
   await expect(page.getByTestId("github-guide-git")).toHaveCount(0);
   await expect(github).not.toContainText("xcode-select");

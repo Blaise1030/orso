@@ -393,8 +393,11 @@ const githubSignedIn = computed(
   () => (gh.user != null && !freshHidesGithubUser()) || view.value?.githubSignedIn === true,
 );
 
-/** The GitHub tools row; the GitHub guide says how to get them. orso brings its own git. */
-const tools = computed(() => [
+/**
+ * The GitHub tools row; the GitHub guide says how to get them. orso brings its own git, and
+ * with its own GitHub sign-in (`deviceFlow`) it doesn't need the GitHub CLI either.
+ */
+const tools = computed(() => (gh.deviceFlow ? [] : [
   {
     id: "tools",
     testId: "onboarding-github-tools",
@@ -403,7 +406,7 @@ const tools = computed(() => [
     description: "Connects your sites to GitHub.",
     ready: view.value?.gh === true,
   },
-]);
+]));
 
 // The GitHub guide re-checks through the GitHub store; its newer status feeds the rows here.
 watch(

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// Connect GitHub through the GitHub CLI the user installs and signs in to in
-// Terminal. orso does not run a sign-in of its own: it uses `gh` for GitHub
-// calls and git credentials, and polls setup status while this guide is shown
-// so each step ticks off once it's done.
+// Connect GitHub. When the daemon has a GitHub client ID (`deviceFlow`), orso signs in
+// itself: one button, a one-time code to enter on github.com, no GitHub CLI. Otherwise
+// the user installs `gh` and runs `gh auth login` in Terminal. It polls setup status
+// while shown so each step ticks off once it's done.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
@@ -17,11 +17,13 @@ const checking = ref(false);
 /** Dev fresh setup pretends the tools and sign-in aren't done yet. */
 const setup = computed(() => (gh.setup ? freshStatus(gh.setup) : null));
 const ghReady = computed(() => setup.value?.gh === true);
+/** orso's own sign-in is available, so the GitHub CLI isn't needed. */
+const ownSignIn = computed(() => gh.deviceFlow);
 const signedIn = computed(
   () => (gh.user != null && !freshHidesGithubUser()) || setup.value?.githubSignedIn === true,
 );
 // No Git step: orso downloads its own git, and the site builder step shows its progress.
-const done = computed(() => ghReady.value && signedIn.value);
+const done = computed(() => (ownSignIn.value || ghReady.value) && signedIn.value);
 
 interface Step {
   id: "install" | "sign-in";
@@ -31,7 +33,9 @@ interface Step {
 }
 
 const steps = computed<Step[]>(() => [
-  { id: "install", title: "Install the GitHub tools", doneTitle: "The GitHub tools are installed", ready: ghReady.value },
+  ...(ownSignIn.value
+    ? []
+    : [{ id: "install" as const, title: "Install the GitHub tools", doneTitle: "The GitHub tools are installed", ready: ghReady.value }]),
   { id: "sign-in", title: "Sign in to GitHub", doneTitle: "Signed in to GitHub", ready: signedIn.value },
 ]);
 
@@ -103,6 +107,42 @@ onBeforeUnmount(stop);
             >
               No Homebrew? Download the installer from GitHub
             </a>
+          </template>
+
+          <template v-else-if="!step.ready && step.id === 'sign-in' && ownSignIn">
+            <template v-if="gh.device">
+              <p class="text-muted">Open GitHub and enter this code:</p>
+              <code
+                class="bg-elevated text-highlighted self-start rounded-md px-3 py-1.5 font-mono text-lg tracking-widest select-all"
+                data-testid="github-guide-code"
+                >{{ gh.device.userCode }}</code
+              >
+              <div class="flex flex-wrap gap-2">
+                <UButton
+                  size="sm"
+                  icon="i-hugeicons-link-square-02"
+                  label="Open GitHub"
+                  :href="gh.device.verificationUri"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="github-guide-open"
+                />
+                <UButton color="neutral" variant="ghost" size="sm" label="Cancel" @click="gh.cancel()" />
+              </div>
+              <p class="text-muted text-xs">orso finishes signing in once you approve it on GitHub.</p>
+            </template>
+            <template v-else>
+              <p class="text-muted">Sign in so orso can open your sites and share your changes.</p>
+              <p v-if="gh.error" class="text-error" role="alert">{{ gh.error }}</p>
+              <UButton
+                class="self-start"
+                size="sm"
+                icon="i-hugeicons-github"
+                label="Sign in with GitHub"
+                data-testid="github-guide-sign-in-button"
+                @click="gh.signIn()"
+              />
+            </template>
           </template>
 
           <template v-else-if="!step.ready && step.id === 'sign-in'">

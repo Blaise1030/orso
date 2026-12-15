@@ -518,7 +518,7 @@ describe("Setup guide", () => {
 });
 
 describe("GitHub settings", () => {
-  it("lists Git, the GitHub tools and the account in one Account card", async () => {
+  it("lists Git and the account, with no GitHub tools row when orso signs in itself", async () => {
     const start = vi.fn(async () => ({
       userCode: "ABCD-1234",
       verificationUri: "https://github.com/login/device",
@@ -532,15 +532,16 @@ describe("GitHub settings", () => {
     await openTab(w, "github");
     expect(w.get("[data-testid='github-settings']").text()).toContain("Account");
     expect(w.get("[data-testid='github-settings-git']").text()).toContain("Ready");
-    expect(w.get("[data-testid='github-settings-tools']").text()).toContain("GitHub tools");
+    // orso signs in itself, so there is no GitHub tools row and no gh command.
+    expect(w.find("[data-testid='github-settings-tools']").exists()).toBe(false);
     const account = w.get("[data-testid='github-settings-account']");
     expect(account.text()).toContain("GitHub account");
     expect(account.text()).toContain("Optional");
 
-    // Signed out: the guide shows gh's sign-in command; orso starts no sign-in of its own.
-    expect(w.find("[data-testid='github-settings-sign-in']").exists()).toBe(false);
-    expect(w.get("[data-testid='github-guide-sign-in']").text()).toContain("gh auth login --web");
+    expect(w.get("[data-testid='github-guide-sign-in']").text()).not.toContain("gh auth login");
     expect(start).not.toHaveBeenCalled();
+    await w.get("[data-testid='github-guide-sign-in-button']").trigger("click");
+    expect(start).toHaveBeenCalledTimes(1);
   });
 
   it("keeps the cached setup status when revisiting the GitHub tab", async () => {

@@ -22,9 +22,13 @@ const setup = (over: Partial<SetupStatus> = {}): SetupStatus => ({
   ...over,
 });
 
-function mountGuide(setupStatus: () => Promise<SetupStatus>, githubStatus: () => Promise<unknown> = async () => signedOut) {
+function mountGuide(
+  setupStatus: () => Promise<SetupStatus>,
+  githubStatus: () => Promise<unknown> = async () => signedOut,
+  api: Record<string, unknown> = {},
+) {
   const setupSpy = vi.fn(setupStatus);
-  h.daemon = createFakeDaemon({ setupStatus: setupSpy, githubStatus: vi.fn(githubStatus) });
+  h.daemon = createFakeDaemon({ setupStatus: setupSpy, githubStatus: vi.fn(githubStatus), ...api });
   setActivePinia(createPinia());
   return { w: mount(GhGuide, { attachTo: document.body }), setupSpy };
 }
@@ -86,5 +90,56 @@ describe("GhGuide", () => {
     const done = setupSpy.mock.calls.length;
     await vi.advanceTimersByTimeAsync(GH_GUIDE_POLL_MS * 3);
     expect(setupSpy.mock.calls.length).toBe(done);
+  });
+
+  describe("with orso's own GitHub sign-in", () => {
+    const deviceFlow = async () => ({ ...signedOut, configured: true, deviceFlow: true });
+
+    it("has no install step, so a Mac without gh can sign in", async () => {
+      const { w } = mountGuide(async () => setup(), deviceFlow);
+      await flushPromises();
+      expect(w.findAll("li").map((li) => li.attributes("data-testid"))).toEqual(["github-guide-sign-in"]);
+      expect(w.text()).not.toContain(GH_COMMANDS.install);
+      expect(w.text()).not.toContain(GH_COMMANDS.signIn);
+      expect(w.find("[data-testid='github-guide-sign-in-button']").exists()).toBe(true);
+    });
+
+    it("shows the one-time code and GitHub link, then ticks off once approved", async () => {
+      vi.useFakeTimers();
+      const githubDevicePoll = vi
+        .fn()
+        .mockResolvedValueOnce({ status: "pending" })
+        .mockResolvedValueOnce({ status: "signedIn", user: { login: "ada", id: 1, name: null, avatarUrl: "" } });
+      const { w } = mountGuide(async () => setup(), deviceFlow, {
+        githubDeviceStart: vi.fn(async () => ({
+          userCode: "ABCD-1234",
+          verificationUri: "https://github.com/login/device",
+          expiresIn: 900,
+          interval: 5,
+        })),
+        githubDevicePoll,
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      await w.get("[data-testid='github-guide-sign-in-button']").trigger("click");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(w.get("[data-testid='github-guide-code']").text()).toBe("ABCD-1234");
+      expect(w.get("[data-testid='github-guide-open']").attributes("href")).toBe("https://github.com/login/device");
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(githubDevicePoll).toHaveBeenCalledTimes(2);
+      expect(w.find("[data-testid='github-guide']").exists()).toBe(false);
+    });
+
+    it("shows why sign-in failed and offers it again", async () => {
+      const { w } = mountGuide(async () => setup(), deviceFlow, {
+        githubDeviceStart: vi.fn(async () => {
+          throw new Error("GitHub is unreachable");
+        }),
+      });
+      await flushPromises();
+      await w.get("[data-testid='github-guide-sign-in-button']").trigger("click");
+      await flushPromises();
+      expect(w.get("[data-testid='github-guide-sign-in']").text()).toContain("GitHub is unreachable");
+      expect(w.find("[data-testid='github-guide-sign-in-button']").exists()).toBe(true);
+    });
   });
 });
