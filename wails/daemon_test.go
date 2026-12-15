@@ -86,20 +86,25 @@ func TestListenFallsBackToAFreePortWhenTaken(t *testing.T) {
 // The update prompt links orso-<desktopArch>-apple-darwin.dmg (web/src/app/desktopUpdateCheck.ts),
 // so the shell must name the Mac's chip from the hardware, not from this build's GOARCH.
 func TestDesktopShellMarksTheHardwareChip(t *testing.T) {
-	arm64 := func(name string) (string, error) {
-		if name == "hw.optional.arm64" || name == "sysctl.proc_translated" {
-			return "\x01\x00\x00", nil // sysctl's int32 1, its last NUL trimmed
+	// sysctl's int32 1, its last NUL trimmed; any other name is missing.
+	answers := func(set ...string) func(string) (string, error) {
+		return func(name string) (string, error) {
+			for _, s := range set {
+				if s == name {
+					return "\x01\x00\x00", nil
+				}
+			}
+			return "", syscall.ENOENT
 		}
-		return "", syscall.ENOENT
 	}
 	for _, c := range []struct {
 		name   string
 		sysctl func(string) (string, error)
 		want   string
 	}{
-		{"Apple silicon", arm64, "aarch64"},
-		{"Intel build under Rosetta on Apple silicon", arm64, "aarch64"},
-		{"Intel Mac, which has no hw.optional.arm64", func(string) (string, error) { return "", syscall.ENOENT }, "x86_64"},
+		{"Apple silicon, native build", answers("hw.optional.arm64"), "aarch64"},
+		{"Intel build under Rosetta on Apple silicon", answers("hw.optional.arm64", "sysctl.proc_translated"), "aarch64"},
+		{"Intel Mac, which has no hw.optional.arm64", answers(), "x86_64"},
 		{"hw.optional.arm64 present but 0", func(string) (string, error) { return "\x00\x00\x00", nil }, "x86_64"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -118,7 +123,7 @@ func TestDesktopShellMarksTheHardwareChip(t *testing.T) {
 	}
 }
 
-// The real probe agrees with the sysctl tool on this Mac, whatever GOARCH this test was built for.
+// The real probe decodes this Mac's sysctl answer as the sysctl tool does (the cases above fake it).
 func TestMachineArchReadsTheRealHardware(t *testing.T) {
 	out, err := exec.Command("/usr/sbin/sysctl", "-n", "hw.optional.arm64").Output()
 	want := "x86_64"
