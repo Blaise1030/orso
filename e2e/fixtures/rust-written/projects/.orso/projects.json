@@ -1,0 +1,16 @@
+[
+  {
+    "id": "site",
+    "name": "site",
+    "port": 64174,
+    "autoApprove": false,
+    "repo": "acme/site"
+  },
+  {
+    "id": "second-site",
+    "name": "Second site",
+    "port": 64177,
+    "autoApprove": false,
+    "repo": "acme/site"
+  }
+]
