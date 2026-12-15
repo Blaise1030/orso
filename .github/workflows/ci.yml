@@ -15,9 +15,6 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-env:
-  CARGO_TERM_COLOR: always
-
 jobs:
   changes:
     name: Detect changed folders
@@ -27,16 +24,12 @@ jobs:
       pull-requests: read
     outputs:
       daemon: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.daemon == 'true' }}
-      desktop: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.desktop == 'true' }}
       e2e: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.e2e == 'true' }}
       web: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.web == 'true' }}
       template: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.template == 'true' }}
       package: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.package == 'true' }}
       plugins-api: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.plugins-api == 'true' }}
       # Which tests to run inside the jobs above (.github/scripts/ci-select.mjs).
-      rust_all: ${{ steps.select.outputs.rust_all }}
-      rust_lib_filters: ${{ steps.select.outputs.rust_lib_filters }}
-      rust_test_targets: ${{ steps.select.outputs.rust_test_targets }}
       web_all: ${{ steps.select.outputs.web_all }}
       web_related: ${{ steps.select.outputs.web_related }}
       e2e_all: ${{ steps.select.outputs.e2e_all }}
@@ -48,8 +41,8 @@ jobs:
           fetch-depth: 0
       - name: Test the test selection
         run: node --test .github/scripts/ci-select.test.mjs
-      # A change inside one module runs that module's tests, plus the tests of every module
-      # that imports it. Shared code, a manual run, or a change to CI itself runs everything.
+      # A change inside one module runs that module's e2e specs, plus those of every module
+      # that depends on it. Shared code, a manual run, or a change to CI itself runs everything.
       - name: Select tests
         id: select
         env:
@@ -62,26 +55,20 @@ jobs:
           filters: |
             workflow: &workflow
               - .github/workflows/ci.yml
-            # Everything the daemon compiles, embeds or reads in its tests: web/dist is embedded,
-            # the tests copy templates/astro-starter and run packages/astro, and include_str!
-            # pulls in schemas/, docs/branch-protection.md and the plugins-api test key.
+            # Everything the Go daemon compiles, embeds or reads in its tests: web/dist, the
+            # template, packages/astro and skills/vendor are embedded (`go generate ./static`), and
+            # the tests read schemas/, docs/branch-protection.md and the plugins-api test key.
             daemon: &daemon
               - *workflow
-              - src/**
-              - tests/**
-              - build.rs
-              - Cargo.toml
-              - Cargo.lock
+              - wails/**
               - agent-runtime.lock.json
               - schemas/**
               - docs/branch-protection.md
               - services/plugins-api/test/fixtures/**
+              - skills/vendor/**
               - web/**
               - packages/astro/**
               - templates/astro-starter/**
-            desktop:
-              - *daemon
-              - src-tauri/**
             e2e:
               - *daemon
               - e2e/**
@@ -98,30 +85,25 @@ jobs:
               - *workflow
               - services/plugins-api/**
 
+  # The Go daemon (wails/). macOS only: the desktop shell in the root package builds on macOS alone.
   daemon:
-    name: Daemon (${{ matrix.os }})
+    name: Daemon (Go, macOS)
     needs: changes
     if: needs.changes.outputs.daemon == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        # The daemon spawns agents, dev servers and git; test on both platforms.
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: wails
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-go@v6
         with:
-          components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
-      # cargo-nextest runs each test in its own process, many at once: about 2x faster than
-      # `cargo test` here. The crate has no doctests (nextest skips those), so nothing is lost.
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: nextest@0.9
+          go-version-file: wails/go.mod
+          cache-dependency-path: wails/go.sum
       - name: Format
-        if: matrix.os == 'ubuntu-latest'
-        run: cargo fmt --check
+        run: |
+          unformatted=$(gofmt -l .)
+          [ -z "$unformatted" ] || { echo "::error::gofmt -l . lists files:"; echo "$unformatted"; exit 1; }
       - uses: pnpm/action-setup@v4
         with:
           package_json_file: web/package.json
@@ -130,111 +112,22 @@ jobs:
           node-version: 24
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
-      # The daemon embeds web/dist, so it must exist before Rust compiles.
-      - name: Build the web app
+      # The daemon embeds web/dist (go generate ./static copies it in), so it must exist first.
+      - name: Build the web app and embed it
         run: |
-          pnpm -C web install --frozen-lockfile
-          pnpm -C web build
-      - name: Clippy
-        run: cargo clippy --all-targets --locked -- -D warnings
+          pnpm -C ../web install --frozen-lockfile
+          pnpm -C ../web build
+          go generate ./static
+      - name: Vet
+        run: go vet ./...
       # Content tests run packages/astro's real `POST /__orso` endpoint in a fake dev server;
       # template and scaffold tests copy templates/astro-starter. Both need node_modules.
-      - name: Install content package deps
-        run: npm --prefix packages/astro ci
-      - name: Install template deps
-        run: npm --prefix templates/astro-starter ci
-      - name: Test (all)
-        if: needs.changes.outputs.rust_all == 'true'
-        run: cargo nextest run --locked
-      # Unit tests filtered to the affected modules, then their integration test targets plus
-      # the shared ones (architecture, health, static, ...). nextest takes the name filters
-      # directly (substring match, as `cargo test -- <filter>` does). A module with no unit tests
-      # (design, files) matches none, which nextest fails by default and `cargo test` passed:
-      # `--no-tests=warn` keeps that a pass.
-      - name: Test (affected modules)
-        if: needs.changes.outputs.rust_all != 'true'
-        env:
-          LIB_FILTERS: ${{ needs.changes.outputs.rust_lib_filters }}
-          TEST_TARGETS: ${{ needs.changes.outputs.rust_test_targets }}
+      - name: Install content package and template deps
         run: |
-          if [ -n "$LIB_FILTERS" ]; then
-            # shellcheck disable=SC2086 # word splitting is intended: one filter per module
-            cargo nextest run --locked --no-tests=warn --lib $LIB_FILTERS
-          fi
-          args=()
-          for t in $TEST_TARGETS; do args+=(--test "$t"); done
-          cargo nextest run --locked "${args[@]}"
-
-  # The desktop app (src-tauri): bundles orso.app with the release daemon as its sidecar, then
-  # lints the shell. Unsigned and not published: CI only proves it still builds.
-  desktop:
-    name: Desktop (macOS)
-    needs: changes
-    if: needs.changes.outputs.desktop == 'true'
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: |
-            . -> target
-            src-tauri -> target
-      - uses: pnpm/action-setup@v4
-        with:
-          package_json_file: web/package.json
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: |
-            web/pnpm-lock.yaml
-            src-tauri/pnpm-lock.yaml
-      - name: Format
-        run: cargo fmt --check --manifest-path src-tauri/Cargo.toml
-      # `tauri build` runs scripts/prepare-sidecar.sh first (web build + release daemon).
-      - name: Build orso.app
-        run: |
-          pnpm -C src-tauri install --frozen-lockfile
-          pnpm -C src-tauri tauri build --bundles app
-      - name: Clippy
-        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings
+          npm --prefix ../packages/astro ci
+          npm --prefix ../templates/astro-starter ci
       - name: Test
-        run: cargo test --manifest-path src-tauri/Cargo.toml --locked
-
-  # The ignored real-npm tests: a scaffolded project's `npm ci` + `astro build`, and a save
-  # through a real Astro dev server's `orso()` integration. Other ignored tests stay out.
-  real-astro:
-    name: Real Astro (scaffold + content save)
-    needs: changes
-    if: needs.changes.outputs.daemon == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - uses: pnpm/action-setup@v4
-        with:
-          package_json_file: web/package.json
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-      # The daemon embeds web/dist, so it must exist before Rust compiles.
-      - name: Build the web app
-        run: |
-          pnpm -C web install --frozen-lockfile
-          pnpm -C web build
-      - name: Install content package deps
-        run: npm --prefix packages/astro ci
-      - name: Scaffold, npm ci and astro build
-        run: cargo test --locked --test projects -- --ignored --exact real_npm_install_and_site_builds
-      - name: Save through a real Astro dev server
-        run: cargo test --locked --test content_e2e -- --ignored --exact real_astro_saves_content_through_the_integration
+        run: go test ./...
 
   web:
     name: Web
@@ -341,12 +234,12 @@ jobs:
     needs: changes
     if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
-    env:
-      ORSO_BIN: target/release/orso
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: wails/go.mod
+          cache-dependency-path: wails/go.sum
       - uses: pnpm/action-setup@v4
         with:
           package_json_file: web/package.json
@@ -357,10 +250,14 @@ jobs:
           cache-dependency-path: |
             web/pnpm-lock.yaml
             e2e/pnpm-lock.yaml
-      # Same as `just e2e`: the release daemon (what ships) embeds the freshly built web/dist.
-      # ORSO_BIN points the fixtures at it; they default to target/debug/orso.
+      # Same as `just e2e`: the Go daemon embeds the freshly built web/dist, written to
+      # target/go/orso, where the fixtures look for it.
       - run: pnpm -C web install --frozen-lockfile && pnpm -C web build
-      - run: cargo build --release --locked
+      - name: Build the Go daemon
+        working-directory: wails
+        run: |
+          go generate ./static
+          go build -ldflags "-X github.com/Blaise1030/orso/wails/platform.Version=$(node -p "require('../package.json').version")" -o ../target/go/orso ./cmd/orso
       - run: pnpm -C e2e install --frozen-lockfile
       - run: pnpm -C e2e exec playwright install --with-deps chromium
       - run: pnpm -C e2e test
