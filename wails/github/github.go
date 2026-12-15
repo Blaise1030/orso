@@ -248,7 +248,7 @@ func Open(cfg Config, stateDir string) *Auth {
 }
 
 func githubErr(msg string) *platform.Error {
-	return &platform.Error{Status: 502, Code: "GITHUB_ERR", Message: msg}
+	return platform.GithubErr(msg)
 }
 
 func withStatus(e *platform.Error, status int) *platform.Error { e.Status = status; return e }

@@ -74,7 +74,7 @@ func internal(what string, err error) error {
 	if !errors.As(err, &e) {
 		e = platform.IOErr(err.Error())
 	}
-	return &platform.Error{Status: e.Status, Code: e.Code, Message: SyncUnexpected}
+	return platform.Rephrase(e, SyncUnexpected)
 }
 
 func validChatID(id string) bool {
