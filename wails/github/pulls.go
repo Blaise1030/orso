@@ -1092,7 +1092,7 @@ func (a *Auth) setPRDraft(nodeID string, toDraft bool) error {
 		}
 		out, fail := a.runGh([]string{"api", "--method", "POST", "graphql", "--input", "-"}, 30*time.Second, payload)
 		if fail != nil {
-			return withStatus(fail.err, 502)
+			return fail.err.WithStatus(502)
 		}
 		// Rust goes through gh_api, which fails any non-zero exit before looking further.
 		if out.code != 0 {
@@ -1816,7 +1816,7 @@ func (a *Auth) RawFile(repo, sha, path string) ([]byte, error) {
 		// the file's bytes through untouched.
 		out, fail := a.runGh([]string{"api", "-H", "Accept: application/vnd.github.raw", apiPath}, 30*time.Second, nil)
 		if fail != nil {
-			return nil, withStatus(fail.err, 502)
+			return nil, fail.err.WithStatus(502)
 		}
 		if out.code != 0 {
 			return nil, a.ghAPIError(out)

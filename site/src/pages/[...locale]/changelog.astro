@@ -20,6 +20,7 @@ const groupTitles: Record<string, string> = {
   Fixes: t("changelog.groups.fixes"),
   Performance: t("changelog.groups.performance"),
   Reverts: t("changelog.groups.reverts"),
+  Thanks: t("changelog.groups.thanks"),
 };
 ---
 <Base
@@ -52,6 +53,9 @@ const groupTitles: Record<string, string> = {
               )}
             </div>
             <div class="space-y-8">
+              {release.notes.map((paragraph) => (
+                <p class="text-body text-ink">{inlineCode(paragraph).map((part) => (part.code ? <code class="rounded-sm bg-sand px-1 font-mono text-small">{part.text}</code> : part.text))}</p>
+              ))}
               {release.groups.filter((group) => group.items.length > 0).map((group) => (
                 <section>
                   <h3 class="label">{groupTitles[group.title] ?? group.title}</h3>

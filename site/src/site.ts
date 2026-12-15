@@ -37,6 +37,8 @@ export const site = {
     repo: "https://github.com/Blaise1030/orso",
     /** Shown in the thank-you popup after a download. */
     coffeeUrl: "https://buymeacoffee.com/blaisetionS",
+    /** "Tell me what broke" link beside the download buttons: opens a new GitHub issue. */
+    feedbackUrl: "https://github.com/Blaise1030/orso/issues/new",
     downloads: [
       { os: "mac", label: "macOS", detail: "Apple Silicon", target: "aarch64-apple-darwin", ext: "dmg" },
       { os: "mac", label: "macOS", detail: "Intel", target: "x86_64-apple-darwin", ext: "dmg" },
@@ -60,6 +62,7 @@ export const site = {
         { key: "blogTopics", href: "/blog/categories/" },
         { key: "compare", href: "/compare/" },
         { key: "llms", href: "/llms.txt" },
+        { key: "brand", href: "/brand/" },
       ],
       More: [
         { key: "reportIssue", href: "https://github.com/Blaise1030/orso/issues" },
@@ -70,5 +73,6 @@ export const site = {
   socials: [
     { key: "github", href: "https://github.com/Blaise1030/orso", icon: "github" as const },
     { key: "portfolio", href: "https://blaisetiong.dev", icon: "globe" as const },
+    { key: "x", href: "https://x.com/blaise1030", icon: "x" as const },
   ],
 };

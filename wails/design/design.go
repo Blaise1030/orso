@@ -79,7 +79,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			doc, err = s.save(req)
 		}
 	default:
-		err = &platform.Error{Status: http.StatusMethodNotAllowed, Code: "BADREQ", Message: "method not allowed"}
+		err = platform.BadReq("method not allowed").WithStatus(http.StatusMethodNotAllowed)
 	}
 	platform.Reply(w, http.StatusOK, doc, err)
 }
