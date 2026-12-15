@@ -29,6 +29,7 @@ func (e *Error) WithStatus(s int) *Error { e.Status = s; return e }
 
 // Rephrase is a new error with e's status and code and msg as its message.
 func Rephrase(e *Error, msg string) *Error { return newErr(e.Status, e.Code, msg) }
+
 func newErr(status int, code, msg string) *Error {
 	return &Error{Status: status, Code: code, Message: msg}
 }

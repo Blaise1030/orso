@@ -71,7 +71,8 @@ func violations(rel string, f *ast.File) []string {
 		}
 		return imports[id.Name], sel.Sel.Name
 	}
-	// Which argument names the program, for each function that starts one.
+	// Which argument names the program, for each function that starts one. F5.3 reads syntax only:
+	// git named through a variable (g := "git"; exec.Command(g)) is not caught.
 	program := map[string]int{"os/exec.Command": 0, "os/exec.CommandContext": 1, "os.StartProcess": 0, "syscall.Exec": 0}
 
 	ast.Inspect(f, func(n ast.Node) bool {

@@ -251,11 +251,9 @@ func githubErr(msg string) *platform.Error {
 	return platform.GithubErr(msg)
 }
 
-func withStatus(e *platform.Error, status int) *platform.Error { e.Status = status; return e }
-
 // NotSignedIn is the 400 github_sign_in error.
 func NotSignedIn() *platform.Error {
-	return withStatus(githubErr("sign in with GitHub first"), 400).WithReason("github_sign_in")
+	return githubErr("sign in with GitHub first").WithStatus(400).WithReason("github_sign_in")
 }
 
 func unreachable(err error) *platform.Error { return githubErr("cannot reach GitHub: " + err.Error()) }
@@ -422,7 +420,7 @@ func (a *Auth) GitEnv() ([]string, error) {
 
 func (a *Auth) clientID() (string, error) {
 	if a.cfg.ClientID == "" {
-		return "", withStatus(githubErr("GitHub sign-in is not configured: start the daemon with --github-client-id"), 400)
+		return "", githubErr("GitHub sign-in is not configured: start the daemon with --github-client-id").WithStatus(400)
 	}
 	return a.cfg.ClientID, nil
 }
@@ -522,7 +520,7 @@ func (a *Auth) PollDevice() (*PollOutcome, error) {
 			a.clearPending(deviceCode)
 			return nil, err
 		case !ok:
-			return nil, withStatus(githubErr("sign-in was cancelled"), 409)
+			return nil, githubErr("sign-in was cancelled").WithStatus(409)
 		}
 		return &PollOutcome{Status: "signedIn", User: &user}, nil
 	}
@@ -667,7 +665,7 @@ func (a *Auth) ReposChecked() ([]RepoInfo, bool, error) {
 		// Revoked or expired token: forget the session so the UI offers sign-in. Only if it is
 		// still the rejected token: a slow 401 must not wipe a newer session.
 		cleared := a.SignOutIfToken(token)
-		return nil, cleared, withStatus(githubErr("your GitHub session expired — sign in again"), 400)
+		return nil, cleared, githubErr("your GitHub session expired — sign in again").WithStatus(400)
 	}
 	var repos []apiRepo
 	if err := parse(res, &repos); err != nil {
@@ -690,12 +688,12 @@ func (a *Auth) cliRepos() ([]RepoInfo, bool, error) {
 	}
 	out, fail := a.runGh([]string{"api", reposPath}, 30*time.Second, nil)
 	if fail != nil {
-		return nil, false, withStatus(fail.err, 502)
+		return nil, false, fail.err.WithStatus(502)
 	}
 	if out.code != 0 {
 		if out.loggedOut() {
 			a.dropCLI()
-			return nil, true, withStatus(githubErr("GitHub CLI is not logged in — run `gh auth login`"), 400)
+			return nil, true, githubErr("GitHub CLI is not logged in — run `gh auth login`").WithStatus(400)
 		}
 		tail := []rune(out.stderr)
 		if len(tail) > 300 {
@@ -930,7 +928,7 @@ func (a *Auth) apiRaw(method, path string, body any) (int, []byte, error) {
 	}
 	out, fail := a.runGh(args, 30*time.Second, input)
 	if fail != nil {
-		return 0, nil, withStatus(fail.err, 502)
+		return 0, nil, fail.err.WithStatus(502)
 	}
 	if out.loggedOut() {
 		a.dropCLI()
