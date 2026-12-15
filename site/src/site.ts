@@ -65,7 +65,8 @@ export const site = {
         { key: "brand", href: "/brand/" },
       ],
       More: [
-        { key: "reportIssue", href: "https://github.com/Blaise1030/orso/issues" },
+        { key: "reportIssue", href: "https://github.com/Blaise1030/orso/issues/new?template=bug_report.yml" },
+        { key: "requestFeature", href: "https://github.com/Blaise1030/orso/issues/new?template=feature_request.yml" },
         { key: "coffee", href: "https://buymeacoffee.com/blaisetionS" },
       ],
     } as Record<string, FooterLink[]>,
