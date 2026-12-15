@@ -187,10 +187,14 @@ func TestServeDefaults(t *testing.T) {
 	}
 	if cfg.Port != 7800 || cfg.Hostname != "orso.localhost" || cfg.ProjectsDir != "/home/u/orso-projects" ||
 		cfg.AgentsConfig != "/home/u/.config/orso/agents.json" || cfg.NoAuth || len(cfg.Token) != 64 ||
-		cfg.Github.APIURL != "https://api.github.com" || cfg.Github.WebURL != "https://api.github.com" ||
+		cfg.Github.APIURL != "https://api.github.com" || cfg.Github.WebURL != "https://github.com" ||
 		cfg.Github.GitURL != "https://github.com" || cfg.Github.GetCacheTTL != 15*time.Second ||
-		cfg.Github.ClientID != "" || cfg.RuntimeBaseURL != nil || cfg.RuntimeDir == "" || cfg.OpenBrowser {
+		cfg.Github.ClientID != "Ov23liUU4NzEYSAS8jY8" || cfg.RuntimeBaseURL != nil || cfg.RuntimeDir == "" || cfg.OpenBrowser {
 		t.Fatalf("%+v", cfg)
+	}
+	// A custom API host gets no default client ID: orso's github.com app can't sign in there.
+	if cfg, _ := parseServe([]string{"--github-api-url", "https://ghe.example/api/v3"}, io.Discard); cfg.Github.ClientID != "" {
+		t.Fatalf("%+v", cfg.Github)
 	}
 	if cfg, _ := parseServe([]string{"--no-auth"}, io.Discard); cfg.Token != "" {
 		t.Fatal("--no-auth must not generate a token")

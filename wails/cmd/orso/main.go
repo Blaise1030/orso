@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Blaise1030/orso/wails/ctl"
+	"github.com/Blaise1030/orso/wails/github"
 	"github.com/Blaise1030/orso/wails/gitshim"
 	"github.com/Blaise1030/orso/wails/platform"
 )
@@ -202,7 +203,7 @@ func parseServe(args []string, stdout io.Writer) (Config, error) {
 		return err
 	})
 	agents := fs.String("agents-config", "", "Path to agents.json (default: ~/.config/orso/agents.json).")
-	clientID := fs.String("github-client-id", "", "GitHub OAuth App client id (enables \"Sign in with GitHub\") [env: ORSO_GITHUB_CLIENT_ID].")
+	clientID := fs.String("github-client-id", "", "GitHub OAuth App client id for \"Sign in with GitHub\" (defaults to orso's own app unless --github-api-url is set) [env: ORSO_GITHUB_CLIENT_ID].")
 	apiURL := fs.String("github-api-url", "", "GitHub REST API base (tests/e2e: stub server) [env: ORSO_GITHUB_API_URL].")
 	webURL := fs.String("github-web-url", "", "GitHub web base for OAuth device flow (defaults to --github-api-url when set) [env: ORSO_GITHUB_WEB_URL].")
 	gitURL := fs.String("github-git-url", "", "Base for clone URLs: {git_url}/{owner}/{repo}.git [env: ORSO_GITHUB_GIT_URL].")
@@ -247,15 +248,20 @@ func parseServe(args []string, stdout io.Writer) (Config, error) {
 	gh := DefaultGithub()
 	if given["github-api-url"] {
 		gh.APIURL = *apiURL
+		gh.WebURL = *apiURL
 	}
-	gh.WebURL = gh.APIURL
 	if given["github-web-url"] {
 		gh.WebURL = *webURL
 	}
 	if given["github-git-url"] {
 		gh.GitURL = *gitURL
 	}
-	gh.ClientID = *clientID
+	if !given["github-api-url"] {
+		gh.ClientID = github.DefaultClientID // orso's app only exists on github.com
+	}
+	if *clientID != "" {
+		gh.ClientID = *clientID
+	}
 	gh.GhPath = platform.ResolveGh("gh")
 	if ttl != nil {
 		gh.GetCacheTTL = *ttl

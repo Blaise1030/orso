@@ -213,16 +213,30 @@ describe("RepoBrowser", () => {
   it("shows the GitHub guide instead of repositories when signed out", async () => {
     mountBrowser({
       signedIn: false,
-      api: { githubStatus: vi.fn(async () => ({ ...signedOutStatus, configured: true, deviceFlow: true })) },
+      api: {
+        githubStatus: vi.fn(async () => ({ ...signedOutStatus, configured: true, deviceFlow: true })),
+        githubDeviceStart: vi.fn(async () => ({
+          userCode: "ABCD-1234",
+          verificationUri: "https://github.com/login/device",
+          expiresIn: 900,
+          interval: 5,
+        })),
+        githubDevicePoll: vi.fn(async () => ({ status: "pending" })),
+      },
     });
     await flushPromises();
     expect(document.body.querySelector("[data-testid='repo-sign-in']")?.textContent).toContain(
       "Connect GitHub to see your repositories.",
     );
-    expect(document.body.querySelector("[data-testid='github-guide']")?.textContent).toContain("gh auth login --web");
+    document.body.querySelector<HTMLElement>("[data-testid='github-guide-sign-in-button']")!.click();
+    await flushPromises();
+    expect(document.body.querySelector("[data-testid='github-guide-code']")?.textContent).toBe("ABCD-1234");
+    expect(document.body.querySelector("[data-testid='github-guide-open']")?.getAttribute("href")).toBe(
+      "https://github.com/login/device",
+    );
   });
 
-  it("never starts orso's own sign-in from the signed-out prompt", async () => {
+  it("clicking the signed-out prompt itself doesn't start a sign-in", async () => {
     mountBrowser({
       signedIn: false,
       api: { githubStatus: vi.fn(async () => ({ ...signedOutStatus, configured: true, deviceFlow: true })) },

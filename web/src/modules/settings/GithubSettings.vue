@@ -29,13 +29,18 @@ const tools = computed(() => [
     description: "Keeps the history of every change to your sites.",
     ready: status.value?.git === true,
   },
-  {
-    id: "tools",
-    icon: "i-hugeicons-git-pull-request",
-    title: "GitHub tools",
-    description: "Connects your sites to GitHub.",
-    ready: status.value?.gh === true,
-  },
+  // orso's own GitHub sign-in (`deviceFlow`) makes the GitHub CLI unnecessary.
+  ...(gh.deviceFlow
+    ? []
+    : [
+        {
+          id: "tools",
+          icon: "i-hugeicons-git-pull-request",
+          title: "GitHub tools",
+          description: "Connects your sites to GitHub.",
+          ready: status.value?.gh === true,
+        },
+      ]),
 ]);
 
 async function recheck() {

@@ -11,8 +11,8 @@ import { useGithubStore } from "./store";
 
 /**
  * `rail`: a larger avatar (no name label) and an icon-only button, for the project rail in the top bar.
- * Signed out, the button opens Settings → GitHub, whose guide walks through installing the GitHub
- * CLI and running `gh auth login` in Terminal (orso has no GitHub sign-in of its own).
+ * Signed out, the button opens Settings → GitHub, whose guide signs in with orso's own GitHub
+ * sign-in, or with the GitHub CLI when the daemon has no client ID.
  */
 const props = defineProps<{ rail?: boolean }>();
 
