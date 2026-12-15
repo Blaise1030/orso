@@ -3,7 +3,9 @@ name: Release PR
 # Keeps one open "chore(release): vX.Y.Z" pull request up to date with main.
 # changelogen turns the conventional commits since the last tag into a new
 # CHANGELOG.md section and bumps the version; merging the PR releases it
-# (see release.yml).
+# (see release.yml). The section also gets the write-up from
+# .github/release-notes.md and thanks for outside bug reporters
+# (.github/scripts/release-notes.mjs).
 on:
   push:
     branches: [main]
@@ -26,6 +28,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      issues: read # who reported the issues the release's fixes close
     steps:
       - uses: actions/checkout@v7
         with:
@@ -63,6 +66,7 @@ jobs:
         if: steps.plan.outputs.skip != 'true'
         env:
           NEXT: ${{ steps.plan.outputs.next }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           npx --yes changelogen@0.6.2 --bump ${NEXT:+-r "$NEXT"}
           version=$(node -p "require('./package.json').version")
@@ -70,8 +74,10 @@ jobs:
           # shellcheck disable=SC2016 # the ${...} below is JavaScript, not shell
           node -e 'const fs = require("fs"); fs.writeFileSync("Cargo.toml", fs.readFileSync("Cargo.toml", "utf8").replace(/^version = ".*"$/m, `version = "${process.argv[1]}"`))' "$version"
           cargo update --workspace
-          # The new section, for the PR description.
+          node .github/scripts/release-notes.mjs apply "$version"
+          # The new section, for the PR description, and the social post made from it.
           awk -v h="## v$version" '$0 == h {on=1; next} on && /^## / {exit} on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          printf '\n---\n\nSocial post (`node .github/scripts/release-notes.mjs social`):\n\n> %s\n' "$(node .github/scripts/release-notes.mjs social "$version")" >> "$RUNNER_TEMP/notes.md"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Open or update the release PR

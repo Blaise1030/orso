@@ -5,12 +5,13 @@ import { resolve } from "node:path";
 /**
  * The repo's CHANGELOG.md, read for the /changelog page. changelogen writes one `## vX.Y.Z` section
  * per release with `### Features` / `### Fixes` / `### Performance` groups of
- * `- **scope:** Text ([ref](url))` items (see changelog.config.json). The file has no dates, so each
+ * `- **scope:** Text ([ref](url))` items (see changelog.config.json), after the release's write-up paragraphs
+ * and before its `### Thanks` group (.github/scripts/release-notes.mjs adds both). The file has no dates, so each
  * release is dated by its `chore(release): vX.Y.Z` commit on main, when git history is available.
  */
 export type ChangelogItem = { scope?: string; text: string; ref?: { label: string; href: string } };
 export type ChangelogGroup = { title: string; items: ChangelogItem[] };
-export type ChangelogRelease = { version: string; date?: string; compare?: string; groups: ChangelogGroup[] };
+export type ChangelogRelease = { version: string; date?: string; compare?: string; notes: string[]; groups: ChangelogGroup[] };
 
 /** The repo was renamed from CMS to orso; GitHub redirects, but the page links to the new name. */
 const repoUrl = (url: string) => url.replace(/github\.com\/Blaise1030\/cms\b/i, "github.com/Blaise1030/orso");
@@ -21,10 +22,11 @@ export function parseChangelog(markdown: string): ChangelogRelease[] {
   const releases: ChangelogRelease[] = [];
   let release: ChangelogRelease | undefined;
   let group: ChangelogGroup | undefined;
+  let prevBlank = true;
   for (const line of markdown.split("\n")) {
     const version = line.match(/^## v(\d+\.\d+\.\d+)\s*$/);
     if (version) {
-      release = { version: version[1], groups: [] };
+      release = { version: version[1], notes: [], groups: [] };
       releases.push(release);
       group = undefined;
       continue;
@@ -41,6 +43,12 @@ export function parseChangelog(markdown: string): ChangelogRelease[] {
       release.groups.push(group);
       continue;
     }
+    // The write-up: plain-text paragraphs between the heading and the first group.
+    if (!group && line.trim()) {
+      if (prevBlank || release.notes.length === 0) release.notes.push(line.trim());
+      else release.notes[release.notes.length - 1] += ` ${line.trim()}`;
+    }
+    prevBlank = !line.trim();
     const item = group && line.match(itemLine);
     if (item && group) {
       const [, scope, text, label, href] = item;
