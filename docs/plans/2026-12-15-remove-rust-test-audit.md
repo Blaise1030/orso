@@ -2,7 +2,9 @@
 
 Every test in `tests/*.rs`, mapped to the Go test or e2e spec that asserts the same behaviour today, so `tests/` can be deleted without losing a check. Written for slice 4a ([#364](https://github.com/Blaise1030/orso/issues/364)) of [the plan](2026-12-15-remove-rust.md); it covers F6.1 and F6.4 of [the spec](../specs/2026-12-15-remove-rust.md). Slice 4b ([#365](https://github.com/Blaise1030/orso/issues/365)) fills the "to port" rows. Unit tests inside `src/` are out of scope (owner's decision).
 
-Audited 2026-12-15 on `main` at `97eacfc8`: **651 tests, 651 rows.** 582 are covered, 60 are to port in slice 4b, 5 are architecture rules slice 3 ([#363](https://github.com/Blaise1030/orso/issues/363)) ports, and 4 cannot exist in Go.
+Terms: F6.1 and F6.4 are the spec's requirements for this audit (one row per test; the CLI flag table). F5.1 to F5.4 are the spec's architecture rules, which slice 3 writes as `wails/architecture_test.go`. Slice 8 ([#369](https://github.com/Blaise1030/orso/issues/369)) deletes `src/` and `tests/`.
+
+Audited 2026-12-15 on `main` at `97eacfc8`: **651 tests, 651 rows.** 580 are covered, 62 are to port in slice 4b, 5 are architecture rules slice 3 ([#363](https://github.com/Blaise1030/orso/issues/363)) ports, and 4 cannot exist in Go.
 
 ## How to read a row
 
@@ -15,25 +17,27 @@ Audited 2026-12-15 on `main` at `97eacfc8`: **651 tests, 651 rows.** 582 are cov
 | empty | `to port: slice 3 (#363), F5.x` | An architecture rule. Slice 3 writes `wails/architecture_test.go` |
 | `n/a: <reason>` | empty | The behaviour cannot exist in the Go daemon (it reads Rust source, or the file is not a test). A reviewer may contest any of these |
 
-"Covered" was judged by reading the Rust test and the Go or e2e test side by side: the same setup and the same observable outcome, not just the same endpoint. Partial coverage counts as to port. Each cited Go function and e2e title was checked to exist; the Go suite was run once (see the PR).
+**Before slice 8 deletes `tests/`,** re-run the check that every cited Go test still exists and passes: this audit is a snapshot, and a renamed Go test would silently drop a row.
+
+"Covered" was judged by reading the Rust test and the Go or e2e test side by side: the same setup and the same observable outcome, not just the same endpoint. Partial coverage counts as to port. Each cited Go function and e2e title was checked to exist. On 2026-12-15 every cited Go test passed (`go test ./...` in `wails/`), and both cited e2e specs passed against the Go binary (`ORSO_BIN`); the output is in the PR.
 
 ## Summary
 
 | Folder | Tests | Covered | To port (4b) | Slice 3 | n/a |
 |---|---:|---:|---:|---:|---:|
-| `tests/ (top level)` | 56 | 38 | 10 | 5 | 3 |
+| `tests/ (top level)` | 56 | 39 | 9 | 5 | 3 |
 | `tests/changes/` | 177 | 161 | 16 | 0 | 0 |
 | `tests/chat/` | 16 | 15 | 1 | 0 | 0 |
 | `tests/checkpoints/` | 15 | 15 | 0 | 0 | 0 |
 | `tests/content/` | 165 | 162 | 3 | 0 | 0 |
 | `tests/design/` | 16 | 16 | 0 | 0 | 0 |
 | `tests/fixtures/` | 1 | 0 | 0 | 0 | 1 |
-| `tests/github/` | 16 | 8 | 8 | 0 | 0 |
+| `tests/github/` | 16 | 6 | 10 | 0 | 0 |
 | `tests/plugins/` | 24 | 24 | 0 | 0 | 0 |
-| `tests/preview/` | 72 | 66 | 6 | 0 | 0 |
+| `tests/preview/` | 72 | 65 | 7 | 0 | 0 |
 | `tests/projects/` | 34 | 30 | 4 | 0 | 0 |
 | `tests/settings/` | 59 | 47 | 12 | 0 | 0 |
-| **Total** | **651** | **582** | **60** | **5** | **4** |
+| **Total** | **651** | **580** | **62** | **5** | **4** |
 
 ## F6.4: CLI flags and environment variables
 
@@ -42,8 +46,11 @@ Every flag and variable the Rust `orso serve`, `orso ctl` and `orso init` accept
 **Result: every flag and variable has a Go match with the same meaning.** Differences are wording only:
 
 - Go's help lists flags with one dash (`-port uint`) and shows `--github-cache-ttl-ms`, which Rust hides. Go accepts both `-port` and `--port`.
-- A bad flag value prints Go's wording (`invalid value "not-hex" for flag -token: …`) where Rust prints clap's (`invalid value 'not-hex' for '--token <TOKEN>': …`). The reason text and exit code 2 are the same.
+- A bad flag value prints Go's wording (`invalid value "not-hex" for flag -token: …`) where Rust prints clap's (`invalid value 'not-hex' for '--token <TOKEN>': …`); Go's `--port` and env-var errors copy clap's form. The reason text and exit code 2 are the same.
 - `orso --version` prints `0.1.24` from Go and `0.1.30` from Rust: the Go build has no release version yet. Slice 1 ([#361](https://github.com/Blaise1030/orso/issues/361)) fixes that.
+- Go's help leaves out the `-h` line, `init --help` has no `Arguments: [DIR]` block, and `ctl nope` prints no `Usage:` line.
+
+In the "Checked" column, **help** means both binaries list the flag with the same description and variable, and the source passes it to the same setting; it was not exercised further. **source only** means it was compared in the code only. Every other entry was run on both binaries.
 
 ### `orso serve`
 
@@ -66,8 +73,8 @@ Every flag and variable the Rust `orso serve`, `orso ctl` and `orso init` accept
 | `--plugins-public-key` (`ORSO_PLUGINS_PUBLIC_KEY`) | same | Catalog verification key | help |
 | `--open` | `--open` | Open the ready URL in the browser | help |
 | `--hostname` (default `orso.localhost`) | `--hostname` (same default) | Hostname in the ready URL | `--hostname h.localhost` gives `orso ready: http://h.localhost:<port>/?t=abcd12` in both; the default gives `orso.localhost` |
-| `ORSO_RUNTIME_BASE` | `ORSO_RUNTIME_BASE` | Runtime download base URL | source (`main.rs:181`, `main.go:293`) |
-| `ORSO_RUNTIME_LOCK` | `ORSO_RUNTIME_LOCK` | Test seam: runtime lock file | source (`main.rs:184`, `main.go:298`) |
+| `ORSO_RUNTIME_BASE` | `ORSO_RUNTIME_BASE` | Runtime download base URL | source only (`main.rs:181`, `main.go:293`) |
+| `ORSO_RUNTIME_LOCK` | `ORSO_RUNTIME_LOCK` | Test seam: runtime lock file | source only (`main.rs:184`, `main.go:298`) |
 | `ORSO_RUNTIME_TARGET` | `ORSO_RUNTIME_TARGET` | Test seam: `darwin-arm64` or `darwin-x64` | `bogus` gives the same "ignoring" warning in both |
 
 ### `orso ctl`
@@ -152,14 +159,13 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 
 **`tests/ctl.rs`**
 
-- `every_ctl_route_refuses_without_a_live_chat`: No Go test for the `/api/ctl/*` server routes.
-- `ctl_rejects_a_malformed_body`: No Go test for the `/api/ctl/*` server routes.
-- `ctl_skips_daemon_token_auth_but_still_needs_the_hook_token`: No Go test for a forged hook token across all routes, or `/api/ctl/other` returning 401.
-- `preview_status_reports_devserver_port_and_path`: No Go test for the `/api/ctl/preview-status` route.
-- `preview_status_of_unknown_project_is_enoent`: No Go test for the `/api/ctl/preview-status` route.
-- `change_status_on_main_has_no_active_change`: No Go test for `change-status`.
-- `change_status_reports_active_change_and_unsaved_edits`: No Go test for `change-status`.
-- `refresh_routes_emit_ui_events_when_authorized`: No Go test for `refresh-content` (or the refresh events through the route).
+- `every_ctl_route_refuses_without_a_live_chat`: Go checks a wrong or ended hook token only on the screenshot route (`wails/preview/ctl_test.go`); the other five routes are not checked for 403 with nothing leaked.
+- `ctl_skips_daemon_token_auth_but_still_needs_the_hook_token`: Go checks the right hook token needs no daemon token; no test sends a forged hook token without the daemon token (403), or checks that an unknown `/api/ctl/other` still needs the daemon token (401).
+- `preview_status_reports_devserver_port_and_path`: `TestCtlPreviewStatusAndRefresh` checks `devserver` and `previewPath` but not `port`, and not that the answer has no other fields.
+- `preview_status_of_unknown_project_is_enoent`: No Go test asks preview-status about an unknown project and expects 404.
+- `change_status_on_main_has_no_active_change`: No Go test checks the `change-status` answer (`active`, `dirty`, `changedPaths`).
+- `change_status_reports_active_change_and_unsaved_edits`: No Go test checks the `change-status` answer (`active`, `dirty`, `changedPaths`).
+- `refresh_routes_emit_ui_events_when_authorized`: Go checks refresh-preview's event type only; not refresh-content, the `{"ok": true}` body, or the event's `projectId`.
 
 **`tests/git_shim.rs`**
 
@@ -170,10 +176,12 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 
 - `sign_in_open_repo_and_author_commits`: No Go test for sign-in, then clone, then commit authorship.
 - `publish_pushes_and_merges_the_change_without_cleaning_up`: No Go test for publish.
+- `expired_token_signs_out_on_repos`: The Go test checks a fake projects stand-in, not the real project's `git config user.name`; the adapter in `wails/server/adapters.go` that joins the two is untested.
 - `github_endpoints_require_auth`: No Go test for auth on the GitHub routes.
 - `project_named_clone_can_still_be_deleted`: No Go test for deleting a project named "clone".
 - `cli_login_signs_in_lists_repos_and_clones_without_storing_a_token`: No Go test for CLI login with clone.
 - `logged_out_cli_is_not_signed_in`: No Go test for the clone step when the CLI is logged out.
+- `status_applies_the_cli_identity_to_existing_projects`: The Go test checks a fake projects stand-in that starts as the orso identity, so its "starts as orso" check cannot fail; the real project's git identity is unchecked.
 - `deploy_status_reports_the_merged_commits_checks`: No Go test for deploy status.
 - `deploy_url_reports_a_building_or_failed_deploy_and_refuses_a_bad_sha`: No Go test for the deploy URL.
 
@@ -187,6 +195,10 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 **`tests/preview/devserver_token.rs`**
 
 - `each_start_injects_a_fresh_token_and_resolves_the_endpoint`: `ContentEndpoint` in `wails/server/adapters.go` is untested.
+
+**`tests/preview/managed_git.rs`**
+
+- `a_preview_snapshot_build_runs_only_managed_git`: Go calls `Build()` with a fake git; no whole-daemon run through `/api/changes/update` and conflict previews checks that no git ran from `PATH`.
 
 **`tests/preview/preview.rs`**
 
@@ -224,6 +236,54 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 | tests/architecture.rs::only_git_rs_starts_git | | to port: slice 3 (#363), F5.3 |
 | tests/architecture.rs::the_git_spawn_check_catches_every_spelling_and_skips_test_code | | to port: slice 3 (#363), F5.3 |
 | tests/architecture.rs::the_shim_exception_is_still_there | n/a: Go needs no shim exception; the shim's `syscall.Exec` matches neither form F5.3 checks (plan, slice 3) | |
+| tests/ctl.rs::every_ctl_route_refuses_without_a_live_chat | | to port |
+| tests/ctl.rs::ctl_rejects_a_malformed_body | covered by `wails/preview/ctl_test.go::TestCtlPreviewStatusAndRefresh` | |
+| tests/ctl.rs::ctl_skips_daemon_token_auth_but_still_needs_the_hook_token | | to port |
+| tests/ctl.rs::preview_status_reports_devserver_port_and_path | | to port |
+| tests/ctl.rs::preview_status_of_unknown_project_is_enoent | | to port |
+| tests/ctl.rs::change_status_on_main_has_no_active_change | | to port |
+| tests/ctl.rs::change_status_reports_active_change_and_unsaved_edits | | to port |
+| tests/ctl.rs::refresh_routes_emit_ui_events_when_authorized | | to port |
+| tests/ctl.rs::screenshot_outside_an_agent_session_prints_one_sentence_and_fails | covered by `wails/cmd/orso/main_test.go::TestScreenshotOutsideAnAgentSessionPrintsOneSentenceAndFails` | |
+| tests/ctl.rs::screenshot_prints_one_pretty_json_object_and_exits_zero | covered by `wails/cmd/orso/main_test.go::TestScreenshotPrintsOnePrettyJSONObjectAndExitsZero`; `e2e/specs/preview/ctl-screenshot.spec.ts › an agent gets a PNG of the home page at desktop size` | |
+| tests/git_shim.rs::checkout_is_blocked_without_the_allow_env | covered by `wails/cmd/orso/main_test.go::TestCheckoutIsBlockedWithoutTheAllowEnv` | |
+| tests/git_shim.rs::head_moving_forms_are_blocked | covered by `wails/cmd/orso/main_test.go::TestHeadMovingFormsAreBlocked` | |
+| tests/git_shim.rs::non_checkout_commands_pass_through | covered by `wails/cmd/orso/main_test.go::TestNonCheckoutCommandsPassThrough` | |
+| tests/git_shim.rs::path_only_checkout_does_not_move_head_and_passes_through | covered by `wails/cmd/orso/main_test.go::TestPathOnlyCheckoutDoesNotMoveHeadAndPassesThrough` | |
+| tests/git_shim.rs::checkout_is_allowed_with_the_allow_env | covered by `wails/cmd/orso/main_test.go::TestCheckoutIsAllowedWithTheAllowEnv` | |
+| tests/git_shim.rs::exit_code_and_stdout_pass_through_faithfully | covered by `wails/cmd/orso/main_test.go::TestExitCodeAndStdoutPassThroughFaithfully` | |
+| tests/git_shim.rs::switch_without_arguments_is_not_head_moving | covered by `wails/cmd/orso/main_test.go::TestSwitchWithoutArgumentsIsNotHeadMoving` | |
+| tests/git_shim.rs::chat_agent_env_sets_real_git_and_prepends_the_shim | | to port |
+| tests/git_shim.rs::the_assistants_git_status_and_commit_run_the_managed_git | covered by `e2e/specs/settings/no-system-git.spec.ts › onboarding, the starter and an assistant commit never run a git from PATH` | |
+| tests/git_shim.rs::the_shim_execs_the_managed_git_launcher_not_the_first_git_on_path | covered by `wails/cmd/orso/main_test.go::TestNonCheckoutCommandsPassThrough`; `wails/gitshim/gitshim_test.go::TestRealGitSkipsTheShimAndBareNames` | |
+| tests/git_shim.rs::a_chats_path_has_the_shim_first_then_managed_git_before_usr_bin | covered by `wails/assistant/managedgit_test.go::TestChildPathPutsTheGitLauncherFolderOnPathNeverGitsBin` | |
+| tests/git_shim.rs::npm_install_and_the_dev_server_find_managed_git_before_usr_bin | | to port |
+| tests/health.rs::health_over_real_socket_returns_200_json | covered by `wails/server/server_test.go::TestHealthOverRealSocketReturns200JSON` | |
+| tests/health.rs::health_returns_ok_json_with_version | covered by `wails/server/server_test.go::TestHealthOverRealSocketReturns200JSON` | |
+| tests/health.rs::health_needs_no_auth_even_when_auth_enabled | covered by `wails/server/server_test.go::TestHealthNeedsNoAuthEvenWhenAuthEnabled` | |
+| tests/health.rs::unknown_route_uses_error_envelope | covered by `wails/server/server_test.go::TestUnknownRouteUsesErrorEnvelope` | |
+| tests/health.rs::protected_route_without_token_is_unauth_envelope | covered by `wails/server/server_test.go::TestProtectedRouteWithoutTokenIsUnauthEnvelope` | |
+| tests/health.rs::bearer_token_is_accepted | covered by `wails/server/server_test.go::TestBearerTokenIsAcceptedAndAWrongOneRejected`; `wails/platform/auth_test.go::TestBearerTokenIsAccepted` | |
+| tests/health.rs::wrong_bearer_token_is_rejected | covered by `wails/server/server_test.go::TestBearerTokenIsAcceptedAndAWrongOneRejected`; `wails/platform/auth_test.go::TestWrongBearerTokenIsRejected` | |
+| tests/health.rs::query_token_sets_session_cookie_and_cookie_authenticates | covered by `wails/server/server_test.go::TestTokenLinkOnRootSetsSessionCookieAndCookieAuthenticates`; `wails/platform/auth_test.go::TestQueryTokenSetsSessionCookieAndCookieAuthenticates` | |
+| tests/health.rs::foreign_host_header_is_rejected | covered by `wails/platform/auth_test.go::TestForeignHostHeaderIsRejected`; `wails/server/server_test.go::TestHostAllowlistStillAppliesToTheShellAndHealth` | |
+| tests/health.rs::configured_origin_host_is_allowed | covered by `wails/platform/auth_test.go::TestConfiguredOriginHostIsAllowed`; `wails/server/server_test.go::TestHostAllowlistStillAppliesToTheShellAndHealth` | |
+| tests/health.rs::post_health_uses_error_envelope | covered by `wails/server/server_test.go::TestPostHealthUsesErrorEnvelope` | |
+| tests/health.rs::missing_host_is_rejected_even_for_health | covered by `wails/platform/auth_test.go::TestMissingHostIsRejectedEvenForHealth` | |
+| tests/health.rs::non_utf8_host_is_rejected | covered by `wails/platform/auth_test.go::TestNonUTF8HostIsRejected` | |
+| tests/health.rs::malformed_hosts_are_rejected | covered by `wails/platform/auth_test.go::TestMalformedHostsAreRejected` | |
+| tests/health.rs::cli_rejects_token_with_reserved_characters | covered by `wails/cmd/orso/main_test.go::TestCLIRejectsTokenWithReservedCharacters` | |
+| tests/health.rs::serve_rejects_invalid_token_in_config | covered by `wails/cmd/orso/main_test.go::TestServeRejectsInvalidTokenInConfig` | |
+| tests/static.rs::shell_is_public_but_api_and_preview_still_require_a_token | covered by `wails/server/server_test.go::TestShellIsPublicButAPIAndPreviewStillRequireAToken`; `wails/static/static_test.go::TestPublicShellAllowlistIsExplicit` | |
+| tests/static.rs::paths_outside_the_shell_allowlist_require_a_token | covered by `wails/static/static_test.go::TestPublicShellAllowlistIsExplicit`; `wails/platform/auth_test.go::TestProtectedRouteWithoutTokenIsUnauthEnvelope`; `wails/platform/auth_test.go::TestBearerTokenIsAccepted` | |
+| tests/static.rs::public_shell_allowlist_is_explicit | covered by `wails/static/static_test.go::TestPublicShellAllowlistIsExplicit` | |
+| tests/static.rs::root_serves_index_html_without_a_token_and_never_caches_it | covered by `wails/static/static_test.go::TestRootServesIndexHTMLAndNeverCachesIt`; `wails/server/server_test.go::TestShellIsPublicButAPIAndPreviewStillRequireAToken` | |
+| tests/static.rs::token_link_on_root_sets_session_cookie | covered by `wails/server/server_test.go::TestTokenLinkOnRootSetsSessionCookieAndCookieAuthenticates`; `wails/platform/auth_test.go::TestQueryTokenSetsSessionCookieAndCookieAuthenticates` | |
+| tests/static.rs::pwa_files_are_served_with_right_types_and_cache_policy | covered by `wails/static/static_test.go::TestPWAFilesAreServedWithRightTypesAndCachePolicy` | |
+| tests/static.rs::fingerprinted_assets_are_immutable_and_support_etag | covered by `wails/static/static_test.go::TestFingerprintedAssetsAreImmutableAndSupportETag` | |
+| tests/static.rs::client_routes_fall_back_to_index_but_missing_files_and_daemon_paths_404 | covered by `wails/static/static_test.go::TestClientRoutesFallBackToIndexButMissingFilesAndDaemonPaths404` | |
+| tests/static.rs::host_allowlist_still_applies_to_the_shell | covered by `wails/server/server_test.go::TestHostAllowlistStillAppliesToTheShellAndHealth` | |
+| tests/static.rs::content_editor_template_files_are_embedded | covered by `wails/static/static_test.go::TestContentEditorTemplateFilesAreEmbedded` | |
 
 ### `tests/changes/`
 
@@ -618,21 +678,6 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 | tests/content/content_translations.rs::fields_scheme_catalog_reports_scheme_and_refuses_create_translation | covered by `wails/content/translations_test.go::TestFieldsSchemeCatalogReportsSchemeAndRefusesCreateTranslation` | |
 | tests/content/content_translations.rs::fields_scheme_save_refuses_a_required_locale_gap | covered by `wails/content/translations_test.go::TestFieldsSchemeSaveRefusesARequiredLocaleGap` | |
 
-### `tests/ (top level)`
-
-| Rust test | Covered by | Ported to |
-|---|---|---|
-| tests/ctl.rs::every_ctl_route_refuses_without_a_live_chat | | to port |
-| tests/ctl.rs::ctl_rejects_a_malformed_body | | to port |
-| tests/ctl.rs::ctl_skips_daemon_token_auth_but_still_needs_the_hook_token | | to port |
-| tests/ctl.rs::preview_status_reports_devserver_port_and_path | | to port |
-| tests/ctl.rs::preview_status_of_unknown_project_is_enoent | | to port |
-| tests/ctl.rs::change_status_on_main_has_no_active_change | | to port |
-| tests/ctl.rs::change_status_reports_active_change_and_unsaved_edits | | to port |
-| tests/ctl.rs::refresh_routes_emit_ui_events_when_authorized | | to port |
-| tests/ctl.rs::screenshot_outside_an_agent_session_prints_one_sentence_and_fails | covered by `wails/cmd/orso/main_test.go::TestScreenshotOutsideAnAgentSessionPrintsOneSentenceAndFails` | |
-| tests/ctl.rs::screenshot_prints_one_pretty_json_object_and_exits_zero | covered by `wails/cmd/orso/main_test.go::TestScreenshotPrintsOnePrettyJSONObjectAndExitsZero`; `e2e/specs/preview/ctl-screenshot.spec.ts › an agent gets a PNG of the home page at desktop size` | |
-
 ### `tests/design/`
 
 | Rust test | Covered by | Ported to |
@@ -660,23 +705,6 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 |---|---|---|
 | tests/fixtures/architecture/spawns_git.rs::test_code_may_run_the_system_git | n/a: fixture text read by tests/architecture.rs, not a compiled test | |
 
-### `tests/ (top level)`
-
-| Rust test | Covered by | Ported to |
-|---|---|---|
-| tests/git_shim.rs::checkout_is_blocked_without_the_allow_env | covered by `wails/cmd/orso/main_test.go::TestCheckoutIsBlockedWithoutTheAllowEnv` | |
-| tests/git_shim.rs::head_moving_forms_are_blocked | covered by `wails/cmd/orso/main_test.go::TestHeadMovingFormsAreBlocked` | |
-| tests/git_shim.rs::non_checkout_commands_pass_through | covered by `wails/cmd/orso/main_test.go::TestNonCheckoutCommandsPassThrough` | |
-| tests/git_shim.rs::path_only_checkout_does_not_move_head_and_passes_through | covered by `wails/cmd/orso/main_test.go::TestPathOnlyCheckoutDoesNotMoveHeadAndPassesThrough` | |
-| tests/git_shim.rs::checkout_is_allowed_with_the_allow_env | covered by `wails/cmd/orso/main_test.go::TestCheckoutIsAllowedWithTheAllowEnv` | |
-| tests/git_shim.rs::exit_code_and_stdout_pass_through_faithfully | covered by `wails/cmd/orso/main_test.go::TestExitCodeAndStdoutPassThroughFaithfully` | |
-| tests/git_shim.rs::switch_without_arguments_is_not_head_moving | covered by `wails/cmd/orso/main_test.go::TestSwitchWithoutArgumentsIsNotHeadMoving` | |
-| tests/git_shim.rs::chat_agent_env_sets_real_git_and_prepends_the_shim | | to port |
-| tests/git_shim.rs::the_assistants_git_status_and_commit_run_the_managed_git | covered by `e2e/specs/settings/no-system-git.spec.ts › onboarding, the starter and an assistant commit never run a git from PATH` | |
-| tests/git_shim.rs::the_shim_execs_the_managed_git_launcher_not_the_first_git_on_path | covered by `wails/cmd/orso/main_test.go::TestNonCheckoutCommandsPassThrough`; `wails/gitshim/gitshim_test.go::TestRealGitSkipsTheShimAndBareNames` | |
-| tests/git_shim.rs::a_chats_path_has_the_shim_first_then_managed_git_before_usr_bin | covered by `wails/assistant/managedgit_test.go::TestChildPathPutsTheGitLauncherFolderOnPathNeverGitsBin` | |
-| tests/git_shim.rs::npm_install_and_the_dev_server_find_managed_git_before_usr_bin | | to port |
-
 ### `tests/github/`
 
 | Rust test | Covered by | Ported to |
@@ -685,7 +713,7 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 | tests/github/github.rs::publish_pushes_and_merges_the_change_without_cleaning_up | | to port |
 | tests/github/github.rs::sign_in_is_unavailable_without_a_client_id | covered by `wails/github/http_test.go::TestSignInIsUnavailableWithoutAClientID` | |
 | tests/github/github.rs::device_sign_in_goes_to_the_web_host_not_the_api_host | covered by `wails/github/http_test.go::TestDeviceSignInGoesToTheWebHostNotTheAPIHost` | |
-| tests/github/github.rs::expired_token_signs_out_on_repos | covered by `wails/github/http_test.go::TestExpiredTokenSignsOutOnRepos` | |
+| tests/github/github.rs::expired_token_signs_out_on_repos | | to port |
 | tests/github/github.rs::github_endpoints_require_auth | | to port |
 | tests/github/github.rs::project_named_clone_can_still_be_deleted | | to port |
 | tests/github/github.rs::cli_login_signs_in_lists_repos_and_clones_without_storing_a_token | | to port |
@@ -694,30 +722,9 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 | tests/github/github.rs::cli_status_is_cached_between_calls | covered by `wails/github/http_test.go::TestCLIStatusIsCachedBetweenCalls` | |
 | tests/github/github.rs::gh_not_logged_in_error_on_repos_is_a_400_and_drops_the_cache | covered by `wails/github/http_test.go::TestGhNotLoggedInErrorOnReposIsA400AndDropsTheCache` | |
 | tests/github/github.rs::oauth_session_takes_priority_over_the_cli | covered by `wails/github/http_test.go::TestOAuthSessionTakesPriorityOverTheCLI` | |
-| tests/github/github.rs::status_applies_the_cli_identity_to_existing_projects | covered by `wails/github/http_test.go::TestStatusAppliesTheCLIIdentityToExistingProjects` | |
+| tests/github/github.rs::status_applies_the_cli_identity_to_existing_projects | | to port |
 | tests/github/github.rs::deploy_status_reports_the_merged_commits_checks | | to port |
 | tests/github/github.rs::deploy_url_reports_a_building_or_failed_deploy_and_refuses_a_bad_sha | | to port |
-
-### `tests/ (top level)`
-
-| Rust test | Covered by | Ported to |
-|---|---|---|
-| tests/health.rs::health_over_real_socket_returns_200_json | covered by `wails/server/server_test.go::TestHealthOverRealSocketReturns200JSON` | |
-| tests/health.rs::health_returns_ok_json_with_version | covered by `wails/server/server_test.go::TestHealthOverRealSocketReturns200JSON` | |
-| tests/health.rs::health_needs_no_auth_even_when_auth_enabled | covered by `wails/server/server_test.go::TestHealthNeedsNoAuthEvenWhenAuthEnabled` | |
-| tests/health.rs::unknown_route_uses_error_envelope | covered by `wails/server/server_test.go::TestUnknownRouteUsesErrorEnvelope` | |
-| tests/health.rs::protected_route_without_token_is_unauth_envelope | covered by `wails/server/server_test.go::TestProtectedRouteWithoutTokenIsUnauthEnvelope` | |
-| tests/health.rs::bearer_token_is_accepted | covered by `wails/server/server_test.go::TestBearerTokenIsAcceptedAndAWrongOneRejected`; `wails/platform/auth_test.go::TestBearerTokenIsAccepted` | |
-| tests/health.rs::wrong_bearer_token_is_rejected | covered by `wails/server/server_test.go::TestBearerTokenIsAcceptedAndAWrongOneRejected`; `wails/platform/auth_test.go::TestWrongBearerTokenIsRejected` | |
-| tests/health.rs::query_token_sets_session_cookie_and_cookie_authenticates | covered by `wails/server/server_test.go::TestTokenLinkOnRootSetsSessionCookieAndCookieAuthenticates`; `wails/platform/auth_test.go::TestQueryTokenSetsSessionCookieAndCookieAuthenticates` | |
-| tests/health.rs::foreign_host_header_is_rejected | covered by `wails/platform/auth_test.go::TestForeignHostHeaderIsRejected`; `wails/server/server_test.go::TestHostAllowlistStillAppliesToTheShellAndHealth` | |
-| tests/health.rs::configured_origin_host_is_allowed | covered by `wails/platform/auth_test.go::TestConfiguredOriginHostIsAllowed`; `wails/server/server_test.go::TestHostAllowlistStillAppliesToTheShellAndHealth` | |
-| tests/health.rs::post_health_uses_error_envelope | covered by `wails/server/server_test.go::TestPostHealthUsesErrorEnvelope` | |
-| tests/health.rs::missing_host_is_rejected_even_for_health | covered by `wails/platform/auth_test.go::TestMissingHostIsRejectedEvenForHealth` | |
-| tests/health.rs::non_utf8_host_is_rejected | covered by `wails/platform/auth_test.go::TestNonUTF8HostIsRejected` | |
-| tests/health.rs::malformed_hosts_are_rejected | covered by `wails/platform/auth_test.go::TestMalformedHostsAreRejected` | |
-| tests/health.rs::cli_rejects_token_with_reserved_characters | covered by `wails/cmd/orso/main_test.go::TestCLIRejectsTokenWithReservedCharacters` | |
-| tests/health.rs::serve_rejects_invalid_token_in_config | covered by `wails/cmd/orso/main_test.go::TestServeRejectsInvalidTokenInConfig` | |
 
 ### `tests/plugins/`
 
@@ -775,7 +782,7 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 | tests/preview/devserver.rs::disabled_supervision_leaves_projects_starting_and_restart_is_a_noop | covered by `wails/preview/devserver_test.go::TestDisabledSupervisionLeavesProjectsStartingAndRestartIsANoop` | |
 | tests/preview/devserver.rs::real_astro_dev_server_is_served_through_its_preview_origin | | to port |
 | tests/preview/devserver_token.rs::each_start_injects_a_fresh_token_and_resolves_the_endpoint | | to port |
-| tests/preview/managed_git.rs::a_preview_snapshot_build_runs_only_managed_git | covered by `wails/preview/managedgit_test.go::TestABuildRunsTheProcessWideGit` | |
+| tests/preview/managed_git.rs::a_preview_snapshot_build_runs_only_managed_git | | to port |
 | tests/preview/pins.rs::f1_4_a_created_pin_comes_back_numbered_with_every_field_and_is_listed | covered by `wails/preview/pins_test.go::TestF1_4ACreatedPinComesBackNumberedWithEveryFieldAndIsListed` | |
 | tests/preview/pins.rs::f1_6_numbers_go_up_per_project | covered by `wails/preview/pins_test.go::TestF1_6NumbersGoUpPerProject` | |
 | tests/preview/pins.rs::f1_6_a_number_freed_by_a_delete_is_not_handed_out_again | covered by `wails/preview/pins_test.go::TestF1_6ANumberFreedByADeleteIsNotHandedOutAgain` | |
@@ -927,18 +934,3 @@ What no Go test or e2e spec asserts today, one line per "to port" row.
 | tests/settings/setup_status.rs::an_agent_on_the_search_path_is_available | covered by `wails/settings/setup_test.go::TestAnAgentOnTheSearchPathIsAvailable` | |
 | tests/settings/setup_status.rs::a_saved_github_session_counts_as_signed_in | | to port |
 | tests/settings/setup_status.rs::requires_the_token | covered by `wails/settings/schema_test.go::TestSetupStatusRequiresTheToken` | |
-
-### `tests/ (top level)`
-
-| Rust test | Covered by | Ported to |
-|---|---|---|
-| tests/static.rs::shell_is_public_but_api_and_preview_still_require_a_token | covered by `wails/server/server_test.go::TestShellIsPublicButAPIAndPreviewStillRequireAToken`; `wails/static/static_test.go::TestPublicShellAllowlistIsExplicit` | |
-| tests/static.rs::paths_outside_the_shell_allowlist_require_a_token | covered by `wails/static/static_test.go::TestPublicShellAllowlistIsExplicit`; `wails/platform/auth_test.go::TestProtectedRouteWithoutTokenIsUnauthEnvelope`; `wails/platform/auth_test.go::TestBearerTokenIsAccepted` | |
-| tests/static.rs::public_shell_allowlist_is_explicit | covered by `wails/static/static_test.go::TestPublicShellAllowlistIsExplicit` | |
-| tests/static.rs::root_serves_index_html_without_a_token_and_never_caches_it | covered by `wails/static/static_test.go::TestRootServesIndexHTMLAndNeverCachesIt`; `wails/server/server_test.go::TestShellIsPublicButAPIAndPreviewStillRequireAToken` | |
-| tests/static.rs::token_link_on_root_sets_session_cookie | covered by `wails/server/server_test.go::TestTokenLinkOnRootSetsSessionCookieAndCookieAuthenticates`; `wails/platform/auth_test.go::TestQueryTokenSetsSessionCookieAndCookieAuthenticates` | |
-| tests/static.rs::pwa_files_are_served_with_right_types_and_cache_policy | covered by `wails/static/static_test.go::TestPWAFilesAreServedWithRightTypesAndCachePolicy` | |
-| tests/static.rs::fingerprinted_assets_are_immutable_and_support_etag | covered by `wails/static/static_test.go::TestFingerprintedAssetsAreImmutableAndSupportETag` | |
-| tests/static.rs::client_routes_fall_back_to_index_but_missing_files_and_daemon_paths_404 | covered by `wails/static/static_test.go::TestClientRoutesFallBackToIndexButMissingFilesAndDaemonPaths404` | |
-| tests/static.rs::host_allowlist_still_applies_to_the_shell | covered by `wails/server/server_test.go::TestHostAllowlistStillAppliesToTheShellAndHealth` | |
-| tests/static.rs::content_editor_template_files_are_embedded | covered by `wails/static/static_test.go::TestContentEditorTemplateFilesAreEmbedded` | |
