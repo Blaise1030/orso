@@ -1,0 +1,27 @@
+---
+import Base from "../../../layouts/Base.astro";
+import PageHeader from "../../../components/PageHeader.astro";
+import { breadcrumbs } from "../../../lib/seo";
+import { getI18n, localeStaticPaths } from "../../../i18n";
+
+export const getStaticPaths = localeStaticPaths;
+const { t, group, path, sitePath } = getI18n(Astro.url);
+const pages = Object.entries(group<Record<string, { title: string; description: string }>>("compare.pages"));
+---
+<Base
+  title={t("compare.title")}
+  description={t("compare.description")}
+  jsonLd={[{ "@context": "https://schema.org", "@type": "WebPage", name: t("compare.title") }, breadcrumbs([{ name: t("common.home"), path: sitePath("/") }, { name: t("compare.title"), path: sitePath("/compare/") }])]}
+>
+  <div class="page mx-auto w-full max-w-5xl pb-section">
+    <PageHeader title={t("compare.title")} description={t("compare.intro")} />
+    <ul class="mt-12 list-none divide-y divide-line border-t border-line p-0">
+      {pages.map(([id, page]) => (
+        <li class="py-6">
+          <h2 class="text-heading tracking-tight text-ink"><a class="hover:underline" href={path(`/compare/${id}/`)}>{page.title}</a></h2>
+          <p class="mt-2 max-w-measure text-body text-muted">{page.description}</p>
+        </li>
+      ))}
+    </ul>
+  </div>
+</Base>

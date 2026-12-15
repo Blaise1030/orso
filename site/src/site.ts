@@ -58,6 +58,7 @@ export const site = {
       ],
       Resources: [
         { key: "blogTopics", href: "/blog/categories/" },
+        { key: "compare", href: "/compare/" },
         { key: "llms", href: "/llms.txt" },
       ],
       More: [

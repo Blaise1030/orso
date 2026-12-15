@@ -36,6 +36,7 @@
       "licence": "MIT licence",
       "download": "Download",
       "changelog": "Changelog",
+      "compare": "Compare",
     "releases": "Releases",
       "blogTopics": "Blog topics",
       "llms": "llms.txt",
@@ -437,6 +438,269 @@
       "fixes": "Fixes",
       "performance": "Performance",
       "reverts": "Reverts"
+    }
+  },
+  "compare": {
+    "title": "Compare Orso",
+    "description": "How Orso compares with Builder.io, Decap CMS, TinaCMS and other CMS options for Astro sites, with when each one is the better choice.",
+    "intro": "Honest comparisons with other ways to edit an Astro site, including when another tool fits better.",
+    "back": "All comparisons",
+    "verdict": "Which one fits?",
+    "table": "Side by side",
+    "sources": "Sources",
+    "more": "More comparisons",
+    "pages": {
+      "builder-io": {
+        "title": "Orso vs Builder.io",
+        "description": "Orso and Builder.io compared: where your content lives, how edits are reviewed, what AI costs, and when Builder.io is the better choice.",
+        "intro": "Builder.io is a hosted visual CMS with a separate AI code product. Orso is a free Mac app that turns the GitHub repo of an Astro site into its CMS. Here is how they differ, and when each one fits.",
+        "reviewed": "Reviewed 15 December 2026 against Builder.io's own pages. Prices and features change, so check the sources below before you decide.",
+        "choices": {
+          "them": {
+            "title": "Choose Builder.io if",
+            "body": "You want to build pages visually from approved components, run tests, variants and personalisation, or you need SSO, custom roles, approval workflows and audit trails. It also suits sites built with React, Next.js, Vue, Svelte or Angular, and teams on Windows or Linux."
+          },
+          "orso": {
+            "title": "Choose Orso if",
+            "body": "Your site is built with Astro and lives on GitHub, and you want its content to stay as files in your repo. Every edit, by a person or a coding agent, goes live through a GitHub pull request you review. The agent runs on your existing Claude Code subscription, so Orso adds no AI charges. You need a Mac."
+          }
+        },
+        "columns": { "topic": "", "them": "Builder.io", "orso": "Orso" },
+        "rows": {
+          "what": {
+            "topic": "What it is",
+            "them": "Two products: Content, an “Agentic CMS for content teams”, and Code, a visual IDE that also works on your existing repo.",
+            "orso": "A Mac app that turns your GitHub repo into the CMS for your Astro site."
+          },
+          "content": {
+            "topic": "Where content lives",
+            "them": "In Builder. It calls itself “a headless CMS like any other”: your site queries content through its Content API, or you merge generated code into your codebase.",
+            "orso": "In your repo, as Markdown, MDX or JSON files in your Astro content collections. The site stays a plain Astro project."
+          },
+          "editing": {
+            "topic": "How people edit",
+            "them": "Visual editing with your approved components, plus prompt-based AI workflows.",
+            "orso": "Forms and a rich-text editor for each entry, a live preview of the site, and a coding agent you can ask for changes such as a new section."
+          },
+          "review": {
+            "topic": "Review before going live",
+            "them": "Content: roles, permissions, approvals, request-to-publish controls, environments and audit trails. Code: push a branch through your usual review process.",
+            "orso": "Every edit is made on its own Git branch and goes live when its GitHub pull request is approved and merged."
+          },
+          "ai": {
+            "topic": "AI",
+            "them": "Metered in Builder credits: 60 a month on Free (at most 15 a day), 500 per user a month on Pro and Team, and extra credits at $25 per 500.",
+            "orso": "Uses your own Claude Code subscription. Orso adds no AI charges."
+          },
+          "price": {
+            "topic": "Price",
+            "them": "Code plans: Free $0, Pro $24 and Team $40 per user a month, Enterprise custom. The pricing page showed no Content (CMS) prices when we checked.",
+            "orso": "Free and open source under the MIT licence."
+          },
+          "frameworks": {
+            "topic": "Frameworks",
+            "them": "SDKs for React, Next.js, Vue, Svelte and Angular. Astro's docs include a Builder.io guide.",
+            "orso": "Astro only (version 7.3 or later)."
+          },
+          "runs": {
+            "topic": "Where it runs",
+            "them": "A hosted service: its status page lists content delivery APIs, an asset CDN and a web app.",
+            "orso": "On your Mac. Its background service only listens on your own machine (127.0.0.1), and nothing is hosted."
+          },
+          "access": {
+            "topic": "Sign-in and access",
+            "them": "SSO with Okta, Google Workspace or Entra, custom roles, and SOC 2 Type II.",
+            "orso": "GitHub sign-in. Who can edit is whoever has write access to the repo."
+          }
+        },
+        "sections": {
+          "them": {
+            "title": "Where Builder.io is the better choice",
+            "body": "Builder.io is made for teams that run many pages and campaigns: visual building from approved components, variants, tests, audience targeting and enterprise controls. Orso has none of those. If marketers need to build pages visually at scale, if you need SSO and fine-grained roles, or if your site isn't built with Astro, Builder.io is the stronger fit."
+          },
+          "orso": {
+            "title": "Where Orso is different",
+            "body": "Orso doesn't move your content anywhere. Pages stay as files in your repo, the site builds without Orso, and no CMS API sits between your site and its visitors. Every change, a writer's or an agent's, arrives as a normal GitHub pull request, so a developer reviews the diff before anything goes live."
+          },
+          "limits": {
+            "title": "What Orso can't do yet",
+            "body": "Orso is a Mac app: there is no Windows or Linux version. It isn't notarized by Apple yet, so macOS asks you to allow it the first time you open it. It works only with Astro sites in a GitHub repo with a main branch, and an existing site needs Orso's Astro integration added first."
+          }
+        },
+        "sources": {
+          "pricing": { "label": "Builder.io pricing", "href": "https://www.builder.io/pricing" },
+          "content": { "label": "Builder.io Content (Agentic CMS)", "href": "https://www.builder.io/platform/content" },
+          "how": { "label": "How Builder works: a technical overview", "href": "https://www.builder.io/c/docs/how-builder-works-technical" },
+          "home": { "label": "Builder.io home page (Code and Content products)", "href": "https://www.builder.io/" },
+          "status": { "label": "Builder.io status page", "href": "https://status.builder.io/" },
+          "astro": { "label": "Astro docs: use a CMS with Astro", "href": "https://docs.astro.build/en/guides/cms/" },
+          "orso": { "label": "Orso README", "href": "https://github.com/Blaise1030/orso#readme" }
+        }
+      },
+      "decap-tina": {
+        "title": "Orso vs Decap CMS and TinaCMS",
+        "description": "Orso, Decap CMS and TinaCMS all keep content in your Git repo. How they differ on editing, review and price, and when each one fits.",
+        "intro": "Decap CMS and TinaCMS are Git-based CMSs: like Orso, they save your content as files in your repository. The differences are where the editor runs, what editors can change, and how edits are reviewed.",
+        "reviewed": "Reviewed 15 December 2026 against the Decap CMS and TinaCMS sites. Prices and features change, so check the sources below before you decide.",
+        "choices": {
+          "decap": {
+            "title": "Choose Decap CMS if",
+            "body": "You want a free, open-source (MIT) editor that runs in the browser, so editors install nothing and can use any computer. It works with most static site generators and with GitHub, GitLab, Bitbucket and other Git hosts, and its editorial workflow can turn each draft into a pull request."
+          },
+          "tina": {
+            "title": "Choose TinaCMS if",
+            "body": "You want visual editing on the page in a browser, with a hosted backend (TinaCloud) or one you host yourself. TinaCMS is open source (Apache 2.0), Astro is its default starter, and TinaCloud has a free plan for 2 users."
+          },
+          "orso": {
+            "title": "Choose Orso if",
+            "body": "Your Astro site is on GitHub and editors need to change more than form fields: they can ask a coding agent for a new section or a layout change and see it in a live preview. Every edit goes through a pull request at no cost, and the agent uses your own Claude Code subscription. You need a Mac."
+          }
+        },
+        "columns": { "topic": "", "decap": "Decap CMS", "tina": "TinaCMS", "orso": "Orso" },
+        "rows": {
+          "content": {
+            "topic": "Where content lives",
+            "decap": "Your Git repository, next to your code.",
+            "tina": "Markdown, MDX and JSON files in your Git repository.",
+            "orso": "Markdown, MDX and JSON files in your GitHub repository."
+          },
+          "where": {
+            "topic": "Where editors work",
+            "decap": "A web-based editor (a React app) in the browser.",
+            "tina": "In the browser, at /admin on your site.",
+            "orso": "A Mac app."
+          },
+          "editing": {
+            "topic": "What editors can change",
+            "decap": "The content fields you define, with a real-time preview.",
+            "tina": "The content fields you define, with visual editing on the page.",
+            "orso": "The content fields you define, plus layout and code through a coding agent, with a live preview of the site."
+          },
+          "review": {
+            "topic": "Review before going live",
+            "decap": "Optional editorial workflow: saving a draft opens a branch and pull request, and approving merges it.",
+            "tina": "Editorial workflow on select paid plans: edits go to a new branch and a pull request.",
+            "orso": "Always on: every edit is on its own branch and goes live through a GitHub pull request."
+          },
+          "price": {
+            "topic": "Price",
+            "decap": "Open source under the MIT licence.",
+            "tina": "Open source (Apache 2.0). TinaCloud: Free for 2 users; Team $24 and Business $249 per project a month billed yearly ($29 and $299 billed monthly); Enterprise custom.",
+            "orso": "Free and open source under the MIT licence. The agent uses your own Claude Code subscription."
+          },
+          "frameworks": {
+            "topic": "Frameworks",
+            "decap": "Most static site generators. Astro's docs include a Decap CMS guide.",
+            "tina": "The framework you choose. Astro is its default starter.",
+            "orso": "Astro only (version 7.3 or later)."
+          }
+        },
+        "sections": {
+          "common": {
+            "title": "What they have in common",
+            "body": "All three keep content as files in your repo, so there is no database to migrate away from and your site builds without the CMS. Decap's editorial workflow and TinaCMS's paid editorial workflow can also route edits through pull requests."
+          },
+          "them": {
+            "title": "Where Decap CMS and TinaCMS are the better choice",
+            "body": "Editors open a web page and start writing: nothing to install, on any operating system. Both work with more frameworks than Orso, and Decap works with more Git hosts. If your editors use Windows or Linux, or your site isn't built with Astro, choose one of them."
+          },
+          "orso": {
+            "title": "Where Orso is different",
+            "body": "In Decap CMS and TinaCMS, editors change the fields you defined. In Orso they can also ask a coding agent for a new section or a different layout, watch it in a live preview of the real site, and send it for review as a pull request. Review is always on and free, nothing is hosted, and the agent runs on your existing Claude Code subscription."
+          },
+          "limits": {
+            "title": "What Orso can't do yet",
+            "body": "Orso is a Mac app: there is no Windows or Linux version. It isn't notarized by Apple yet, so macOS asks you to allow it the first time you open it. It works only with Astro sites in a GitHub repo with a main branch, and an existing site needs Orso's Astro integration added first."
+          }
+        },
+        "sources": {
+          "decap": { "label": "Decap CMS overview", "href": "https://decapcms.org/docs/intro/" },
+          "decapWorkflow": { "label": "Decap CMS editorial workflows", "href": "https://decapcms.org/docs/editorial-workflows/" },
+          "decapLicence": { "label": "Decap CMS on GitHub (MIT licence)", "href": "https://github.com/decaporg/decap-cms" },
+          "tina": { "label": "TinaCMS docs: introduction", "href": "https://tina.io/docs" },
+          "tinaPricing": { "label": "TinaCMS pricing", "href": "https://tina.io/pricing" },
+          "tinaWorkflow": { "label": "TinaCloud editorial workflow", "href": "https://tina.io/docs/tinacloud/editorial-workflow" },
+          "tinaAstro": { "label": "TinaCMS with Astro", "href": "https://tina.io/docs/frameworks/astro" },
+          "tinaLicence": { "label": "TinaCMS on GitHub (Apache 2.0 licence)", "href": "https://github.com/tinacms/tinacms" },
+          "astro": { "label": "Astro docs: use a CMS with Astro", "href": "https://docs.astro.build/en/guides/cms/" },
+          "orso": { "label": "Orso README", "href": "https://github.com/Blaise1030/orso#readme" }
+        }
+      },
+      "astro-cms": {
+        "title": "Astro CMS options: hosted, Git-based and Orso",
+        "description": "An honest roundup of CMS options for an Astro site: hosted headless CMSs, Git-based CMSs and Orso, and who each one suits.",
+        "intro": "Astro doesn't come with a CMS, and its docs list dozens that work with it. Most fall into two groups, hosted and Git-based, and the right one depends on where you want your content to live and who edits it.",
+        "reviewed": "Reviewed 15 December 2026 against each project's own pages. Prices and features change, so check the sources below before you decide.",
+        "choices": {
+          "hosted": {
+            "title": "Hosted headless CMS",
+            "body": "For example Contentful, Sanity, Storyblok and Builder.io. Content lives in the vendor's service, and your Astro site fetches it through an API, an SDK or an Astro integration. A good fit for content shared across several sites or apps, and for large teams that edit in a web app. You take on another service and its pricing."
+          },
+          "git": {
+            "title": "Git-based CMS",
+            "body": "For example Decap CMS, TinaCMS, Keystatic and Pages CMS. Content stays as files in your repository, and an editor commits changes to it. A good fit when your content is already Markdown in the repo and editors should work in a browser, on any computer, with nothing to install."
+          },
+          "orso": {
+            "title": "Orso",
+            "body": "A Mac app on top of your Astro site's GitHub repo. Editors use forms and a live preview, or ask a coding agent for layout changes, and every edit is a GitHub pull request you review. Free and MIT-licensed, using your own Claude Code subscription. Mac, Astro and GitHub only."
+          }
+        },
+        "columns": { "topic": "", "hosted": "Hosted headless CMS", "git": "Git-based CMS", "orso": "Orso" },
+        "rows": {
+          "content": {
+            "topic": "Where content lives",
+            "hosted": "In the vendor's service.",
+            "git": "As files in your Git repository.",
+            "orso": "As files in your GitHub repository."
+          },
+          "astro": {
+            "topic": "How Astro gets it",
+            "hosted": "Fetched through an API, an SDK or an Astro integration.",
+            "git": "From the files in your repo; TinaCMS also offers a content API over them.",
+            "orso": "From the files in your repo, through Astro content collections."
+          },
+          "where": {
+            "topic": "Where editors work",
+            "hosted": "The vendor's web app.",
+            "git": "A web editor in the browser (Keystatic can also edit local files).",
+            "orso": "A Mac app."
+          },
+          "review": {
+            "topic": "Review before going live",
+            "hosted": "Depends on the product and plan.",
+            "git": "Commits to the branch, or pull requests where offered (Decap's editorial workflow, TinaCMS's paid editorial workflow).",
+            "orso": "Always a GitHub pull request."
+          },
+          "price": {
+            "topic": "Price",
+            "hosted": "Depends on the vendor; check each pricing page.",
+            "git": "Decap: free, MIT. Keystatic: MIT. TinaCMS: TinaCloud free for 2 users, paid plans per project. Pages CMS: free hosted, Pro $29 per project a month.",
+            "orso": "Free, MIT."
+          }
+        },
+        "sections": {
+          "choose": {
+            "title": "How to choose",
+            "body": "If your content feeds more than one site or app, or a large team edits in a web app, start with a hosted headless CMS. If your content is already Markdown in the repo and editors should work in a browser on any computer, pick a Git-based CMS. If your editors use Macs, your site is Astro on GitHub, and you want every change, including ones an AI agent makes, reviewed as a pull request, try Orso."
+          },
+          "limits": {
+            "title": "What Orso can't do yet",
+            "body": "Orso is a Mac app: there is no Windows or Linux version. It isn't notarized by Apple yet, so macOS asks you to allow it the first time you open it. It works only with Astro sites in a GitHub repo with a main branch, and an existing site needs Orso's Astro integration added first."
+          }
+        },
+        "sources": {
+          "astro": { "label": "Astro docs: use a CMS with Astro", "href": "https://docs.astro.build/en/guides/cms/" },
+          "builder": { "label": "How Builder works: a technical overview", "href": "https://www.builder.io/c/docs/how-builder-works-technical" },
+          "decap": { "label": "Decap CMS overview", "href": "https://decapcms.org/docs/intro/" },
+          "decapWorkflow": { "label": "Decap CMS editorial workflows", "href": "https://decapcms.org/docs/editorial-workflows/" },
+          "tina": { "label": "TinaCMS docs: introduction", "href": "https://tina.io/docs" },
+          "tinaPricing": { "label": "TinaCMS pricing", "href": "https://tina.io/pricing" },
+          "keystatic": { "label": "Keystatic", "href": "https://keystatic.com/" },
+          "keystaticLicence": { "label": "Keystatic on GitHub (MIT licence)", "href": "https://github.com/Thinkmill/keystatic" },
+          "pages": { "label": "Pages CMS pricing", "href": "https://pagescms.org/pricing/" },
+          "orso": { "label": "Orso README", "href": "https://github.com/Blaise1030/orso#readme" }
+        }
+      }
     }
   },
   "common": {
