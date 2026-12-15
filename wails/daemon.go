@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"path"
 	"strings"
+	"syscall"
 
 	"github.com/Blaise1030/orso/wails/static"
 )
@@ -25,6 +26,19 @@ addEventListener("mousedown", (e) => {
   window.webkit?.messageHandlers?.external?.postMessage("drag");
 });
 </script>`
+
+// sysctl reads a macOS sysctl; tests fake it.
+var sysctl = syscall.Sysctl
+
+// machineArch is the Mac's chip, not this build's: hw.optional.arm64 is 1 on Apple silicon, also
+// for an Intel build under Rosetta, and missing on Intel Macs. The update prompt links its DMG
+// (web/src/app/desktopUpdateCheck.ts); WKWebView's user agent says "Intel" on every Mac.
+func machineArch() string {
+	if v, err := sysctl("hw.optional.arm64"); err == nil && v != "" && v[0] == 1 {
+		return "aarch64"
+	}
+	return "x86_64"
+}
 
 const desktopCookie = "orso_desktop"
 
@@ -49,6 +63,7 @@ const fullscreenMarker = `<script>document.documentElement.toggleAttribute("data
 // remember the shell in a cookie so reloads keep desktop mode. web is the embedded web app;
 // fullscreen reports whether the window is in full screen.
 func desktopShellHandler(web fs.FS, fullscreen func() bool) func(http.Handler) http.Handler {
+	archMarker := `<script>document.documentElement.dataset.desktopArch = "` + machineArch() + `";</script>`
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			switch {
@@ -67,7 +82,7 @@ func desktopShellHandler(web fs.FS, fullscreen func() bool) func(http.Handler) h
 					next.ServeHTTP(w, r)
 					return
 				}
-				marker := desktopShell
+				marker := desktopShell + archMarker
 				if fullscreen() {
 					marker += fullscreenMarker
 				}
