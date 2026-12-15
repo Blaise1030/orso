@@ -53,12 +53,11 @@ export function repoRoot(): string {
 }
 
 /**
- * The daemon e2e runs: the debug build, which rebuilds in seconds after a Rust edit. Set
- * `ORSO_BIN` (a path from the repo root, or absolute) to run another build; `just e2e` and the
- * CI e2e job set it to `target/release/orso` to test what ships.
+ * The daemon e2e runs: the Go binary `just build` (and `just test-affected --e2e`) writes. Set
+ * `ORSO_BIN` (a path from the repo root, or absolute) to run another build.
  */
 export function orsoBin(root = repoRoot(), bin = process.env.ORSO_BIN): string {
-  return path.resolve(root, bin || "target/debug/orso");
+  return path.resolve(root, bin || "target/go/orso");
 }
 
 function fakeAcpPath(root = repoRoot()): string {
@@ -244,7 +243,7 @@ export type StartOptions = {
   seed?: (dir: string) => void;
   /** Assistants to offer instead of the fake ones. */
   agents?: Record<string, { command: string[]; acp: string[] }>;
-  /** The `orso` binary. Default: `ORSO_BIN`, else `target/debug/orso`. */
+  /** The `orso` binary. Default: `ORSO_BIN`, else `target/go/orso`. */
   bin?: string;
   /** Extra environment for the daemon. */
   env?: Record<string, string>;
