@@ -39,8 +39,13 @@ jobs:
         with:
           # The selection diffs the change against its base, so it needs the history.
           fetch-depth: 0
+      # The selector reads the Go package graph with `go list -deps`.
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: wails/go.mod
+          cache-dependency-path: wails/go.sum
       - name: Test the test selection
-        run: node --test .github/scripts/ci-select.test.mjs
+        run: node --test .github/scripts/ci-select.test.mjs .github/scripts/test-affected.test.mjs
       # A change inside one module runs that module's e2e specs, plus those of every module
       # that depends on it. Shared code, a manual run, or a change to CI itself runs everything.
       - name: Select tests
@@ -250,14 +255,14 @@ jobs:
           cache-dependency-path: |
             web/pnpm-lock.yaml
             e2e/pnpm-lock.yaml
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just
+      # The justfile runs its recipes in zsh.
+      - run: sudo apt-get install -y zsh
       # Same as `just e2e`: the Go daemon embeds the freshly built web/dist, written to
       # target/go/orso, where the fixtures look for it.
-      - run: pnpm -C web install --frozen-lockfile && pnpm -C web build
-      - name: Build the Go daemon
-        working-directory: wails
-        run: |
-          go generate ./static
-          go build -ldflags "-X github.com/Blaise1030/orso/wails/platform.Version=$(node -p "require('../package.json').version")" -o ../target/go/orso ./cmd/orso
+      - run: just build
       - run: pnpm -C e2e install --frozen-lockfile
       - run: pnpm -C e2e exec playwright install --with-deps chromium
       - run: pnpm -C e2e test

@@ -1,7 +1,8 @@
 set shell := ["zsh", "-cu"]
 
-# Stamps every Go build with package.json's version (wails/platform/version.go).
-go_ldflags := "-X github.com/Blaise1030/orso/wails/platform.Version=" + `node -p "require('./package.json').version"`
+# Stamps every Go build with package.json's version (wails/platform/version.go). The shell reads it
+# when a recipe runs, so `just --list` doesn't need node.
+go_ldflags := "-X github.com/Blaise1030/orso/wails/platform.Version=$(node -p \"require('" + justfile_directory() + "/package.json').version\")"
 
 default:
     @just --list
