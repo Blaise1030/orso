@@ -1,0 +1,62 @@
+name: Bug report
+description: Something in orso broke or didn't do what you expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for telling us what broke. A few details help us fix it faster.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you saw, and what you expected instead. Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it ourselves?
+      description: The steps that lead to the problem.
+      placeholder: |
+        1. Open a project
+        2. Click …
+        3. See …
+  - type: input
+    id: version
+    attributes:
+      label: orso version
+      description: In orso, open App settings → About → Version.
+      placeholder: v0.1.27
+    validations:
+      required: true
+  - type: dropdown
+    id: mac
+    attributes:
+      label: Mac
+      options:
+        - Apple Silicon (M1 or later)
+        - Intel
+        - Not sure
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      description: Apple menu → About This Mac.
+      placeholder: macOS 15.2
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Which agent were you using, if any?
+      options:
+        - None
+        - Claude Code
+        - Codex
+        - Cursor
+        - OpenCode
+        - Other
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error messages or logs
+      description: Anything orso showed you, pasted as text. Remove tokens or private paths first.
+      render: text
