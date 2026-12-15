@@ -64,7 +64,7 @@ const columns = Object.entries(page.columns);
             {Object.values(page.rows).map((row) => (
               <tr class="border-b border-line align-top">
                 {columns.map(([key], index) =>
-                  index === 0 ? <th scope="row" class="py-4 pr-6 font-medium text-ink">{row[key]}</th> : <td class="py-4 pr-6 text-muted">{row[key]}</td>,
+                  index === 0 ? <th scope="row" class="whitespace-nowrap py-4 pr-6 font-medium text-ink">{row[key]}</th> : <td class="py-4 pr-6 text-muted">{row[key]}</td>,
                 )}
               </tr>
             ))}
