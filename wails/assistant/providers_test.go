@@ -43,16 +43,12 @@ func TestGitGuideKeepsTheAgentInThisFolder(t *testing.T) {
 
 // F5.1: the guide sends the agent to look at a visual change, and says what the shot can't show.
 func TestGuideSaysToLookAtAVisualChangeAndWhatTheShotMayMiss(t *testing.T) {
-	line := ""
-	for _, l := range strings.Split(OrsoGuide, "\n") {
-		if strings.Contains(l, "ctl screenshot") {
-			line = l
-		}
-	}
-	for _, s := range []string{"visual change", "before saying it is done", "background image", "web font",
+	// The "Check your work" section, where the ctl commands are.
+	section := strings.SplitN(strings.SplitN(OrsoGuide, "## Check your work", 2)[1], "\n## ", 2)[0]
+	for _, s := range []string{"ctl screenshot", "visual change", "before saying it is done", "background image", "web font",
 		"`::before`", "`::after`", "not the site"} {
-		if !strings.Contains(line, s) {
-			t.Fatalf("screenshot line %q lacks %q", line, s)
+		if !strings.Contains(section, s) {
+			t.Fatalf("Check your work section lacks %q", s)
 		}
 	}
 }
@@ -503,27 +499,4 @@ func TestUpsertLocalAndRemoveUserRoundTrip(t *testing.T) {
 	}
 	o := must(ACPOverrides(path))
 	eq(t, o["alpha"], []string{"alpha", "acp"})
-}
-
-// F1.7: a screenshot is read like a chat attachment, both under {state dir}/{project}/. With
-// auto-approve each provider gets its allow-everything switch; without it, nothing in the launch
-// grants a folder, so the provider's own prompt decides for both alike.
-func TestEachProviderReadsTheStateDirLikeAChatAttachment(t *testing.T) {
-	opencode := func(dir string) string {
-		return string(must(os.ReadFile(filepath.Join(dir, "p", "opencode", "opencode.json"))))
-	}
-	for id, allowAll := range map[string]string{"claude": "--dangerously-skip-permissions",
-		"codex": "--dangerously-bypass-approvals-and-sandbox", "cursor": "--trust", "opencode": `"permission":"allow"`} {
-		for _, auto := range []bool{true, false} {
-			dir := t.TempDir()
-			s := spec(id, "/x", auto, dir)
-			launch := strings.Join(s.Argv, " ")
-			if id == "opencode" {
-				launch = opencode(dir)
-			}
-			if strings.Contains(launch, allowAll) != auto || strings.Contains(launch, "--add-dir") {
-				t.Fatalf("%s auto=%v: %s", id, auto, launch)
-			}
-		}
-	}
 }

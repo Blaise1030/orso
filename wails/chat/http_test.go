@@ -501,6 +501,10 @@ func TestChatAttachmentsWorkUnderTheChatPath(t *testing.T) {
 	if res.StatusCode != 200 {
 		t.Fatal(res.StatusCode, body)
 	}
+	// F1.7 (#248): agents read screenshots from {state dir}/{project}/ too, so they're readable alike.
+	if dir := filepath.Dir(filepath.Dir(body["path"].(string))); dir != filepath.Join(e.root, ".orso", "site") {
+		t.Fatal(body["path"])
+	}
 	name := filepath.Base(body["path"].(string))
 	got := must(http.Get(e.srv.URL + "/api/chat/" + e.project + "/attachments/" + name))
 	defer got.Body.Close()
