@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// First-run setup, in three short steps: sign in to GitHub, add the site
-// builder, then pick an assistant. The wizard keeps the component name
+// First-run setup, in three short steps: sign in to GitHub on a full-screen
+// welcome, add the site builder, then set up an assistant. The wizard keeps the component name
 // (and the `continue` event) used by App.vue, but replaces the old single card.
 //
 // Copy rules: never show "agent", "CLI", "ACP", "SDK", "npx", "PATH" or
@@ -14,13 +14,16 @@ import UIcon from "@nuxt/ui/components/Icon.vue";
 import UPageHeader from "@nuxt/ui/components/PageHeader.vue";
 import URadioGroup from "@nuxt/ui/components/RadioGroup.vue";
 import UProgress from "@nuxt/ui/components/Progress.vue";
+import USeparator from "@nuxt/ui/components/Separator.vue";
+import { errorMessage } from "@orso/utils";
 import { useDaemon } from "@/core/daemon";
+import { toast } from "@/lib/toast";
 import type { RuntimePhase, RuntimeStatus, SetupProvider, SetupStatus } from "@/core/types";
 import BearMark from "@/app/BearMark.vue";
 import { ProviderIcon } from "@/modules/chat";
-import { PROVIDER_NAMES, deriveRow, type AssistantRow, type RowTone, formatDownloadSize, sourceLabel, CliGuide, toastSetupCheckFailed, useAssistantStore, installGuide, siteBuilderCard } from "@/modules/assistant";
-import { GhGuide, useGithubStore, GH_COMMANDS } from "@/modules/github";
-import { SettingsRow } from "@/modules/settings";
+import { PROVIDER_NAMES, deriveRow, type AssistantRow, type RowTone, formatDownloadSize, sourceLabel, CliGuide, toastSetupCheckFailed, useAssistantStore, siteBuilderCard } from "@/modules/assistant";
+import { GH_COMMANDS, useGithubStore } from "@/modules/github";
+import CommandBlock from "@/components/CommandBlock.vue";
 import { onboardingStartStep } from "@/app/setup";
 import {
   freshHidesGithubUser,
@@ -29,7 +32,6 @@ import {
   freshStatus,
   markRan,
 } from "@/app/freshSetup";
-import SetupTerminal from "@/app/SetupTerminal.vue";
 import { COMMAND_RUNNER } from "@/components/commandRunner";
 
 /** `initial`: a status the caller already fetched; without it the check fetches its own. */
@@ -90,11 +92,16 @@ const view = computed(() => freshStatus(status.value));
 const checking = ref(false);
 const failed = ref(false);
 
-/** The GitHub tools and account stay the user's; the assistant is set up here. */
 async function recheck() {
   checking.value = true;
   try {
-    const [next] = await Promise.all([daemon.api.setupStatus(), assistant.load()]);
+    const [next] = await Promise.all([
+      daemon.api.setupStatus(),
+      assistant.load(),
+      gh.load().catch(() => {
+        // Without GitHub status the welcome keeps the sign-in guide.
+      }),
+    ]);
     status.value = next;
     failed.value = false;
   } catch {
@@ -180,46 +187,13 @@ function select(id: string) {
   selectedId.value = id;
 }
 
-// The built-in terminal (steps 1 and 3): only a guide's "Run" button feeds
-// it, so the user watches the step they chose happen here.
-const terminal = ref<InstanceType<typeof SetupTerminal> | null>(null);
-const terminalLabel = ref<string | null>(null);
-
-/** The friendly line for a command, e.g. "Installing OpenCode". */
-function labelFor(cmd: string): string | null {
-  if (cmd === GH_COMMANDS.install) return "Installing the GitHub tools";
-  if (cmd === GH_COMMANDS.signIn) return "Signing in to GitHub";
-  for (const id of CARD_ORDER) {
-    const guide = installGuide(id);
-    const name = PROVIDER_NAMES[id] ?? id;
-    if (guide?.install === cmd) return `Installing ${name}`;
-    if (guide?.signIn === cmd) return `Signing in to ${name}`;
-  }
-  return null;
-}
-
-function runCommand(cmd: string) {
-  terminalLabel.value = labelFor(cmd);
-  terminal.value?.run(cmd);
-}
-
-provide(COMMAND_RUNNER, runCommand);
-
-/** A command finished: check what changed. The next command waits for its own Run button. */
-async function onTerminalExit(cmd: string, code: number | null) {
-  if (code !== 0) return;
-  markRan(cmd);
-  await recheck();
-  if (step.value === 1) await gh.loadSetup().catch(() => {});
-}
-
-/** The terminal's run state and status line, shown in the form's footer. */
-const terminalState = ref<"idle" | "running" | "done" | "failed">("idle");
-const terminalStatus = ref<string | null>(null);
-
-function onTerminalStatus(state: typeof terminalState.value, text: string | null) {
-  terminalState.value = state;
-  terminalStatus.value = text;
+// Commands open the Terminal app (CommandBlock's default). Dev fresh setup can't see their exit
+// code, so there a command counts as done once Terminal opens it.
+if (freshSetup.value) {
+  provide(COMMAND_RUNNER, (cmd) => {
+    markRan(cmd);
+    void daemon.api.runInTerminal(cmd).catch(() => {});
+  });
 }
 
 // The form is one continuous scroll (Typeform-style): every step reached so far
@@ -381,7 +355,7 @@ function startSite() {
       break;
     case "ready":
     case "updateAvailable":
-      step.value = 3;
+      next();
       break;
     default:
       break;
@@ -393,20 +367,19 @@ const githubSignedIn = computed(
   () => (gh.user != null && !freshHidesGithubUser()) || view.value?.githubSignedIn === true,
 );
 
-/**
- * The GitHub tools row; the GitHub guide says how to get them. orso brings its own git, and
- * with its own GitHub sign-in (`deviceFlow`) it doesn't need the GitHub CLI either.
- */
-const tools = computed(() => (gh.deviceFlow ? [] : [
-  {
-    id: "tools",
-    testId: "onboarding-github-tools",
-    icon: "i-hugeicons-git-pull-request",
-    title: "GitHub tools",
-    description: "Connects your sites to GitHub.",
-    ready: view.value?.gh === true,
-  },
-]));
+/** Back to the welcome's sign-in; a `gh auth login` outside orso still counts as signed in. */
+async function signOut() {
+  try {
+    await gh.signOut();
+  } catch (e) {
+    toast.error(`Sign-out failed: ${errorMessage(e)}`);
+    return;
+  }
+  // Drop the stale sign-in first, or syncStartStep skips past step 1 mid-recheck.
+  if (status.value) status.value = { ...status.value, githubSignedIn: false };
+  step.value = 1;
+  await recheck();
+}
 
 // The GitHub guide re-checks through the GitHub store; its newer status feeds the rows here.
 watch(
@@ -416,9 +389,10 @@ watch(
   },
 );
 
-// A finished in-app sign-in changes what the daemon reports.
+// A finished in-app sign-in changes what the daemon reports. Watch the login, not the object:
+// recheck reloads the user, which would retrigger this.
 watch(
-  () => gh.user,
+  () => gh.user?.login,
   (user) => {
     if (user) void recheck();
   },
@@ -436,7 +410,7 @@ function resolveSiteReady(): boolean {
   return (node.phase === "ready" || node.phase === "updateAvailable") && gitOk;
 }
 
-/** Skip finished steps so a signed-in user does not reopen on GitHub. */
+/** Skip finished steps so a Connected assistant does not reopen on step 1. */
 function syncStartStep() {
   const chatReady =
     cards.value.some((row) => row.chatReady) ||
@@ -475,19 +449,18 @@ onMounted(() => {
 });
 
 const nextLabel = computed(() => {
-  if (step.value !== 3) return "Continue";
-  if (selectedRow.value && !selectedRow.value.chatReady) {
+  if (step.value === 3 && selectedRow.value && !selectedRow.value.chatReady) {
     if (selectedRow.value.phase === "downloading") return "Downloading…";
     if (selectedRow.value.phase === "finishing") return "Setting up…";
   }
-  return "Start building";
+  return step.value === 3 ? "Start building" : "Continue";
 });
 
 const nextDisabled = computed(() => {
-  // Can chat is done, as `setupIncomplete` counts it; OpenCode's Console sign-in stays optional.
-  if (step.value === 3) return !selectedRow.value?.chatReady;
+  if (step.value === 1) return !githubSignedIn.value;
   if (step.value === 2) return !siteReady.value;
-  return !githubSignedIn.value;
+  // Can chat is done, as `setupIncomplete` counts it; OpenCode's Console sign-in stays optional.
+  return !selectedRow.value?.chatReady;
 });
 
 function next() {
@@ -517,11 +490,11 @@ function dotLabel(n: Step): string {
 
 <template>
   <div
-    class="bg-background text-default flex h-screen flex-col lg:flex-row"
+    class="bg-background text-default flex h-screen flex-col"
     data-testid="setup-check"
   >
     <!-- The form: one continuous scroll of steps -->
-    <div class="flex min-h-0 flex-1 flex-col lg:w-1/2 lg:flex-none">
+    <div class="flex min-h-0 flex-1 flex-col">
       <header class="flex items-center justify-end gap-3 px-6 pt-5 sm:px-10">
         <UBadge
           v-if="freshSetup"
@@ -531,14 +504,6 @@ function dotLabel(n: Step): string {
           label="Dev: fresh setup"
           title="Dev build: each step counts as not done until its command succeeds here."
           data-testid="onboarding-fresh-setup"
-        />
-        <UButton
-          color="neutral"
-          variant="ghost"
-          size="sm"
-          label="Skip setup"
-          data-testid="onboarding-skip"
-          @click="emit('continue')"
         />
       </header>
 
@@ -556,102 +521,108 @@ function dotLabel(n: Step): string {
         </p>
 
         <template v-else>
-        <!-- 1. GitHub -->
+        <!-- 1. Welcome: sign in to GitHub -->
         <section
           :ref="sectionRef(1)"
           data-step="1"
           :data-active="step === 1 ? 'true' : undefined"
-          class="mx-auto flex min-h-full max-w-xl snap-start flex-col justify-center gap-8 py-16 transition-opacity duration-300 motion-reduce:transition-none"
+          class="mx-auto flex min-h-full max-w-xl snap-start flex-col items-center justify-center gap-8 py-16 text-center transition-opacity duration-300 motion-reduce:transition-none"
           :class="step === 1 ? '' : 'cursor-pointer opacity-40'"
           data-testid="onboarding-step-github"
           @click="step !== 1 && goToStep(1)"
         >
-          <UPageHeader
-            title="Connect GitHub."
-            description="orso opens your sites from GitHub and shares your changes there."
-            :ui="HEADER_UI"
-          />
-
-          <UCard
-            variant="outline"
-            :ui="{ root: 'overflow-hidden rounded-xl', body: 'divide-y divide-default p-0 sm:p-0' }"
-          >
-            <SettingsRow
-              v-for="tool in tools"
-              :key="tool.id"
-              :icon="tool.icon"
-              :description="tool.description"
-              :data-testid="tool.testId"
-            >
-              <template #title>
-                <UIcon
-                  :name="tool.ready ? 'i-hugeicons-checkmark-circle-02' : 'i-hugeicons-alert-circle'"
-                  :class="tool.ready ? 'text-success' : 'text-muted'"
-                  class="size-3.5"
-                  aria-hidden="true"
-                />
-                {{ tool.title }}
-              </template>
-              <template #actions>
-                <UBadge
-                  color="neutral"
-                  :variant="tool.ready ? 'subtle' : 'outline'"
-                  :label="tool.ready ? 'Ready' : 'Optional'"
-                />
-              </template>
-            </SettingsRow>
-
-            <SettingsRow
-              icon="i-hugeicons-user-circle"
-              align="start"
-              data-testid="onboarding-github-account"
-            >
-              <template #title>
-                <UIcon
-                  :name="githubSignedIn ? 'i-hugeicons-checkmark-circle-02' : 'i-hugeicons-alert-circle'"
-                  :class="githubSignedIn ? 'text-success' : 'text-muted'"
-                  class="size-3.5"
-                  aria-hidden="true"
-                />
-                GitHub account
-              </template>
-              <template #description>
-                <template v-if="githubSignedIn">
-                  <template v-if="gh.user">Signed in as {{ gh.user.login }}. </template>
-                  <template v-else>You're signed in to GitHub. </template>
-                  orso can open your sites and share your changes.
-                </template>
-                <template v-else>Sign in so orso can open your sites and share your changes.</template>
-              </template>
-
-              <template #actions>
-                <UBadge
-                  color="neutral"
-                  :variant="githubSignedIn ? 'subtle' : 'outline'"
-                  :label="githubSignedIn ? 'Ready' : 'Required'"
-                />
-              </template>
-            </SettingsRow>
-          </UCard>
-
-          <GhGuide v-if="!githubSignedIn || tools.some((tool) => !tool.ready)" />
-
-          <div class="flex flex-wrap items-center justify-end gap-2">
-            <UButton
-              color="neutral"
-              variant="ghost"
-              size="sm"
-              icon="i-hugeicons-refresh"
-              loading-icon="i-hugeicons-refresh"
-              label="Recheck"
-              :loading="checking"
-              :disabled="checking"
-              data-testid="setup-recheck"
-              @click="recheck"
-            />
+          <BearMark class="size-14" data-testid="onboarding-logo" />
+          <div class="flex flex-col gap-2">
+            <h1 class="text-highlighted text-lg font-semibold tracking-tight">Welcome to orso</h1>
+            <p class="text-muted text-xs">Sign in with GitHub to get started.</p>
           </div>
+
+          <p
+            v-if="githubSignedIn"
+            class="flex items-center gap-2 text-sm"
+            data-testid="onboarding-github-account"
+          >
+            <UIcon name="i-hugeicons-checkmark-circle-02" class="text-success size-4" aria-hidden="true" />
+            <template v-if="gh.user">Signed in as {{ gh.user.login }}.</template>
+            <template v-else>You're signed in to GitHub.</template>
+            <UButton
+              v-if="gh.user"
+              color="neutral"
+              variant="link"
+              size="sm"
+              label="Sign out"
+              data-testid="onboarding-github-sign-out"
+              @click.stop="signOut"
+            />
+          </p>
+          <div v-else class="flex w-full max-w-xs flex-col items-center gap-4" data-testid="onboarding-github-sign-in">
+            <!-- orso's own sign-in: a one-time code to enter on github.com. -->
+            <template v-if="gh.device">
+              <p class="text-muted text-sm">Open GitHub and enter this code:</p>
+              <code
+                class="bg-elevated text-highlighted rounded-md px-3 py-1.5 font-mono text-lg tracking-widest select-all"
+                data-testid="onboarding-github-code"
+                >{{ gh.device.userCode }}</code
+              >
+              <div class="flex gap-2">
+                <UButton
+                  v-if="gh.device.verificationUri.startsWith('https://')"
+                  icon="i-hugeicons-link-square-02"
+                  label="Open GitHub"
+                  :href="gh.device.verificationUri"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                />
+                <UButton color="neutral" variant="ghost" label="Cancel" @click.stop="gh.cancel()" />
+              </div>
+            </template>
+            <template v-else>
+              <template v-if="gh.deviceFlow">
+                <UButton
+                  block
+                  label="Sign in with GitHub"
+                  data-testid="onboarding-github-sign-in-button"
+                  @click.stop="gh.signIn()"
+                >
+                  <template #leading>
+                    <!-- GitHub's own mark (Octicons mark-github, MIT); hugeicons only has an outline. -->
+                    <svg viewBox="0 0 16 16" class="size-4" fill="currentColor" aria-hidden="true">
+                      <path
+                        d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"
+                      />
+                    </svg>
+                  </template>
+                </UButton>
+                <p v-if="gh.error" class="text-error text-sm" role="alert">{{ gh.error }}</p>
+                <USeparator label="or" />
+              </template>
+              <CommandBlock class="w-full text-start" :command="GH_COMMANDS.signIn" what="the sign-in command" copy-testid="onboarding-github-copy" />
+            </template>
+          </div>
+
+          <UButton
+            v-if="githubSignedIn"
+            label="Continue"
+            data-testid="onboarding-github-continue"
+            @click.stop="next"
+          />
+          <UButton
+            v-else
+            color="neutral"
+            variant="ghost"
+            size="xs"
+            class="text-muted"
+            icon="i-hugeicons-refresh"
+            loading-icon="i-hugeicons-refresh"
+            label="Refresh"
+            :loading="checking"
+            :disabled="checking"
+            data-testid="setup-recheck"
+            @click.stop="recheck"
+          />
         </section>
-        <!-- 2. Site builder -->
+
+        <!-- 2. Site builder (Node) -->
         <section
           v-if="furthest >= 2"
           :ref="sectionRef(2)"
@@ -761,11 +732,11 @@ function dotLabel(n: Step): string {
           class="mx-auto flex min-h-full max-w-xl snap-start flex-col justify-center gap-8 py-16 transition-opacity duration-300 motion-reduce:transition-none"
           :class="step === 3 ? '' : 'cursor-pointer opacity-40'"
           data-testid="onboarding-step-assistant"
-          @click="step !== 3 && goToStep(3)"
+          @click="step !== 1 && goToStep(3)"
         >
           <UPageHeader
             title="Set up your assistant."
-            description="Pick the assistant that makes changes to your site, then set it up in Terminal. OpenCode is free to start; the others use the account you already have."
+            description="Pick the assistant that makes changes to your site, then set it up. orso opens Terminal for its installer. OpenCode is free to start; the others use the account you already have."
             :ui="HEADER_UI"
           />
 
@@ -850,32 +821,13 @@ function dotLabel(n: Step): string {
         </template>
       </main>
 
+      <!-- The welcome stands alone: it has its own Continue once signed in. -->
       <footer
+        v-if="step !== 1"
         class="grid grid-cols-[1fr_auto_1fr] items-center gap-4 px-6 py-4 sm:px-10"
       >
-        <div class="flex min-w-0 items-center gap-2 text-sm" aria-live="polite">
-          <template v-if="terminalStatus">
-            <UIcon
-              v-if="terminalState === 'running'"
-              name="i-hugeicons-loading-03"
-              class="text-muted size-4 shrink-0 animate-spin"
-              aria-hidden="true"
-            />
-            <UIcon
-              v-else-if="terminalState === 'done'"
-              name="i-hugeicons-checkmark-circle-02"
-              class="text-success size-4 shrink-0"
-              aria-hidden="true"
-            />
-            <UIcon
-              v-else
-              name="i-hugeicons-alert-circle"
-              class="text-warning size-4 shrink-0"
-              aria-hidden="true"
-            />
-            <span class="truncate" data-testid="onboarding-terminal-status">{{ terminalStatus }}</span>
-          </template>
-          <BearMark v-else class="text-muted size-5" />
+        <div class="flex min-w-0 items-center">
+          <BearMark class="text-muted size-5" />
         </div>
 
         <div class="flex items-center justify-center gap-2" aria-label="Setup steps">
@@ -903,7 +855,6 @@ function dotLabel(n: Step): string {
             color="neutral"
             variant="ghost"
             label="Back"
-            :disabled="step === 1"
             data-testid="onboarding-back"
             @click="back"
           />
@@ -917,16 +868,6 @@ function dotLabel(n: Step): string {
       </footer>
     </div>
 
-    <!-- The whole right side is the terminal; each step's command runs here. -->
-    <div class="h-[40vh] shrink-0 p-3 pt-0 lg:h-auto lg:w-1/2 lg:p-4 lg:ps-0">
-      <SetupTerminal
-        ref="terminal"
-        :label="terminalLabel"
-        class="h-full overflow-hidden rounded-lg shadow-[inset_0_1px_2px_rgb(0_0_0/0.12)] ring-1 ring-black/10 dark:shadow-[inset_0_1px_3px_rgb(0_0_0/0.35)] dark:ring-white/10"
-        @exit="onTerminalExit"
-        @status="onTerminalStatus"
-      />
-    </div>
 
   </div>
 </template>
