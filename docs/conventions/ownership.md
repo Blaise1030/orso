@@ -1,7 +1,7 @@
 <!-- repo-conventions v2 -->
 # Ownership
 
-Teams own a part of the **product end to end**: the web module, the Go package, the HTTP routes, the Go and e2e tests, and the help articles for it. A team can ship a feature without waiting on another. Platform owns what every team shares.
+Teams own a part of the **product end to end**: the web module, the Go package, the HTTP routes, the Go and e2e tests, and the help articles for it. A team can ship a feature without waiting on another. The Platform team owns what every team shares, including the `wails/platform/` package (same name, different things: one is a team, the other a Go package).
 
 The exact paths are in [.github/CODEOWNERS](../../.github/CODEOWNERS), one block per team. Today every block points at `@Blaise1030`. GitHub teams need the repo to be in an organisation; once it is, replace the handle in each block with the team.
 
@@ -9,7 +9,7 @@ The exact paths are in [.github/CODEOWNERS](../../.github/CODEOWNERS), one block
 
 A team owns its **modules**, and a module owns everything under its folders: components, stores, utils, route handlers, Go, web and e2e tests, and its `AGENTS.md`. A module uses the same name in every place: `web/src/modules/<m>/`, `wails/<m>/` and `e2e/specs/<m>/` ([architecture.md](architecture.md#modules)). Code that two or more modules use lives in a shared folder, and Platform owns it.
 
-| Team | Modules (target names) |
+| Team | Modules |
 |---|---|
 | Editing | `content`, `content-schema`, `design`, `files` |
 | Tasks & publishing | `changes` (the web `diff/` folder joins it), `checkpoints` |
@@ -21,7 +21,7 @@ A team owns its **modules**, and a module owns everything under its folders: com
 
 Every module has moved, so each team's CODEOWNERS block is its module folders.
 
-## Where the code is today
+## Where the code is
 
 | Team | Owns | Web (`web/src/modules/`) | Go (`wails/`) |
 |---|---|---|---|

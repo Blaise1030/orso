@@ -1,7 +1,7 @@
 # Architecture — clean architecture (ports & adapters)
 
-orso is layered so dependencies point inward only. Transport and external
-systems can change without touching domain rules or use-cases.
+orso is layered so dependencies point inward only: shared code never depends on
+a feature, and only the wiring code knows every part.
 
 The Go daemon has three layers:
 
@@ -44,7 +44,7 @@ The web app has four:
 | composers | [wails/server/](../wails/server/), [wails/cmd/orso/](../wails/cmd/orso/), [wails/main.go](../wails/main.go) | `server` builds the real implementations, adapts them to each module's interfaces (`adapters.go`), mounts every route behind the Host check and token auth, and serves `WS /ws/events` and the embedded app. `cmd/orso` is the CLI (`orso serve`, `ctl`, `init`, `git-shim`). `main.go` is the Mac app: a Wails window running `server` in-process. |
 | static | [wails/static/](../wails/static/) | The embedded web app, template and schema, filled by `go generate ./static`. |
 
-Platform seams in `server`: the partner-plugin catalog (`plugins`; remote, the signature at `<url>.sig`, 24h cache, bundled fallback), and one screenshot slot per project (`preview/screenshots.go`): `orso ctl screenshot` emits `preview.capture` (`{projectId, requestId, path, device}`) on the events socket, an open app window answers `POST /api/projects/{id}/screenshots/{requestId}`, and the waiting command gets the saved path.
+Two pieces of shared state that `server` builds once and hands to the modules, so a change to either goes through the Platform team ([conventions/ownership.md](conventions/ownership.md#shared-seams)): the partner-plugin catalog (`plugins/catalog.go`; remote, the signature at `<url>.sig`, 24h cache, bundled fallback), and one screenshot slot per project (`preview/screenshots.go`): `orso ctl screenshot` emits `preview.capture` (`{projectId, requestId, path, device}`) on the events socket, an open app window answers `POST /api/projects/{id}/screenshots/{requestId}`, and the waiting command gets the saved path.
 
 ## Web UI (`web/src/`)
 
