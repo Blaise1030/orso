@@ -126,18 +126,17 @@ Before you share previews with others, protect `main` so merges need a review. S
 
 | Path | Role |
 | --- | --- |
-| `src/` | Daemon (`orso` binary): API, preview, agents, publish, sync |
+| `wails/` | Go daemon (`orso` binary, `wails/cmd/orso`): API, preview, agents, publish, sync; and the Mac app (`wails/main.go`, [docs/desktop-release.md](docs/desktop-release.md)) |
 | `web/` | Vue SPA (embedded in release builds; Vite in dev), built on Nuxt UI |
 | `packages/astro/` | `orso-astro`, the Astro integration that powers content editing |
-| `e2e/` | Playwright tests against a release-built daemon |
+| `e2e/` | Playwright tests against the built Go daemon |
 | `templates/` | Starter site templates |
 | `scripts/install.sh` | Installer for GitHub Release tarballs |
-| `src-tauri/` | macOS desktop app: runs the daemon and shows its UI (`just desktop-dev`, [docs/desktop-release.md](docs/desktop-release.md)) |
 
 ### Prerequisites
 
 - [`just`](https://github.com/casey/just)
-- Rust toolchain (`cargo`)
+- Go (the version in `wails/go.mod`)
 - Node.js with `npm` and `pnpm`
 - GitHub CLI (`gh`) for GitHub sign-in in development
 
@@ -161,7 +160,7 @@ history still need the proxied preview.
 Without `just`:
 
 ```sh
-cargo run -- serve --ui-url http://localhost:5173 --open
+pnpm -C web build && (cd wails && go generate ./static && go run ./cmd/orso serve --ui-url http://localhost:5173 --open)
 pnpm -C web dev
 ```
 
@@ -176,9 +175,9 @@ directory above. A CLI you installed yourself is used as a fallback. Override pr
 ### Build and test
 
 ```sh
-just build   # SPA (+ PWA check), then the release binary that embeds web/dist
-just test    # web build, Rust tests, web unit tests, orso-astro package and template tests
-just e2e     # Playwright (rebuilds the release daemon with the embedded UI)
+just build   # SPA (+ PWA check), then the Go daemon (target/go/orso) that embeds web/dist
+just test    # web build, Go tests, web unit tests, orso-astro package and template tests
+just e2e     # Playwright (rebuilds the Go daemon with the embedded UI)
 ```
 
 ### Releases

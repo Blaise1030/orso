@@ -1,6 +1,6 @@
 # Pages CMS parity — Slice Plan
 
-- Spec: `docs/superpowers/specs/2026-12-05-pages-cms-parity-design.md`
+- Spec: `docs/specs/2026-12-05-pages-cms-parity-design.md`
 - Feature branch: features/pages-cms-parity   # spec + plan committed here; final PR → main
 - Base SHA: caee73ea (origin/main)
 - Tracker: GitHub Issues, Blaise1030/orso — parent: #138 (https://github.com/Blaise1030/orso/issues/138)

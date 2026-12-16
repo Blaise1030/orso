@@ -65,7 +65,7 @@ describe("detectMacArch / dmgUrl", () => {
 });
 
 describe("checkForDesktopUpdate", () => {
-  // The desktop shell (wails/daemon.go, src-tauri) marks <html data-desktop-arch>; the release
+  // The desktop shell (wails/daemon.go) marks <html data-desktop-arch>; the release
   // publishes one DMG per chip under these names.
   it.each([
     ["aarch64", "orso-aarch64-apple-darwin.dmg"],

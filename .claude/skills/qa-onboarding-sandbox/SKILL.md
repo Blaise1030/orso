@@ -13,15 +13,15 @@ Findings must come from what you ran. Quote the on-screen text and name the file
 
 ## Safety rules (read first)
 
-- **Never click "Run in Terminal" on the Projects screen in automation.** It opens the real macOS Terminal app and runs the command on the host, outside the sandbox (`src/terminal/mod.rs`, `open` of a `.command` file). The setup wizard's own **Run** buttons use a built-in terminal and are safe. A dry run once ran `brew install gh` on the host this way.
+- **Never click "Run in Terminal" on the Projects screen in automation.** It opens the real macOS Terminal app and runs the command on the host, outside the sandbox (`wails/terminal/terminal.go`, `open` of a `.command` file). The setup wizard's own **Run** buttons use a built-in terminal and are safe. A dry run once ran `brew install gh` on the host this way.
 - **Don't read the user's Terminal windows or other apps** to check a result. Check the sandbox folder instead.
 - **Sign-ins need a human.** Never ask for or type a password, token or API key. Run the browser headed so the user types in the wizard's terminal themselves, and tell them when to act.
-- The wizard's installers (`curl … | bash`) run in the sandbox, with the home folder inside the sandbox. They only run commands from the allowlist in `src/terminal/mod.rs` (`ALLOWED`). Don't add others.
+- The wizard's installers (`curl … | bash`) run in the sandbox, with the home folder inside the sandbox. They only run commands from the allowlist in `wails/terminal/terminal.go` (`Allowed`). Don't add others.
 - The stand-in `brew` is test-only. Say so in any report or video that shows it.
 
 ## Why a plain `HOME=…` is not enough
 
-The daemon finds tools through the login shell's `PATH` (`login_path` in `src/shell.rs`) and hard-coded folders (`common_dirs` in `src/assistant/runtime/resolve.rs`: `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`, `~/.opencode/bin`). Overriding `HOME` leaves the first two visible, so the wizard wrongly says "OpenCode is installed" and "The GitHub tools are installed". `scripts/sandbox.sh` uses `sandbox-exec` to deny reads of those folders and the real home.
+The daemon finds tools through the login shell's `PATH` (`LoginPath` in `wails/platform/shell.go`) and hard-coded folders (`commonDirs` in `wails/assistant/resolve.go`: `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`, `~/.opencode/bin`). Overriding `HOME` leaves the first two visible, so the wizard wrongly says "OpenCode is installed" and "The GitHub tools are installed". `scripts/sandbox.sh` uses `sandbox-exec` to deny reads of those folders and the real home.
 
 ## Steps
 
@@ -52,7 +52,7 @@ Compare against the last run's findings before reporting; say what changed.
 
 - Continue is disabled until the assistant is signed in, so a user without an account must Skip setup. That skips step 2 (Node download).
 - With no Node, creating the starter fails with `npm install … failed (exit status: 127): sh: npm: command not found`. The README says "Nothing else" is needed.
-- After the Node download succeeds, `npm install` still fails until the daemon restarts: `refresh_site_paths` in `src/settings/http/setup.rs` runs on a failed or cancelled download but not a successful one.
+- After the Node download succeeds, `npm install` failed until the daemon restarted (the Rust daemon refreshed the site PATH only after a failed or cancelled download). Fixed in the Go daemon: `refreshSitePaths` in `wails/settings/setup_assistant.go` also runs after a successful download.
 - The "New project" dialog says it "starts its dev server", but the project first shows the "Set up this project?" gate.
 
 ## Recording a video
@@ -61,7 +61,7 @@ Use the `showit` skill and `e2e/landing/demokit/`. Record in segments (the wizar
 
 ## Limits
 
-This is the daemon's UI in a browser, not the Tauri window. It does not test Gatekeeper from a browser download. For Gatekeeper evidence, mount the release DMG after setting the quarantine flag and run `spctl --assess --type execute -vv <app>` (v0.1.23 is "rejected": ad-hoc signed, not notarized). Git is still present through Apple's built-in shim; a truly new Mac may prompt to install the Command Line Tools first. A fresh macOS VM (`tart`) is the only full-fidelity check.
+This is the daemon's UI in a browser, not the Mac app's window. It does not test Gatekeeper from a browser download. For Gatekeeper evidence, mount the release DMG after setting the quarantine flag and run `spctl --assess --type execute -vv <app>` (v0.1.23 is "rejected": ad-hoc signed, not notarized). Git is still present through Apple's built-in shim; a truly new Mac may prompt to install the Command Line Tools first. A fresh macOS VM (`tart`) is the only full-fidelity check.
 
 ## Not yet pressure-tested
 

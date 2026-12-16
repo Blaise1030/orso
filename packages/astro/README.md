@@ -48,7 +48,7 @@ It talks only to the app origins the daemon names, checking the sender of every 
 addressing every reply, and it is not part of a production build.
 
 Sites don't add the bridge themselves. The daemon's preview proxy puts it right after `<head>`
-in every HTML page it serves (`bridge_script` in `src/preview/mod.rs`, `BridgeScript` in
+in every HTML page it serves (`BridgeScript` in
 `wails/preview/bridge.go`), built from these files exactly as `previewBridge()` builds it. A
 page that already carries the bridge (it contains `orso:preview`) is left alone, so a site that
 also has `orso()` gets one copy. `orso()` still injects it during `astro dev` (with the origins

@@ -1,7 +1,7 @@
 // Package preview is a Go port of src/preview: every preview is served at the root of a
 // loopback origin of its own that reverse-proxies the project's dev server, behind a per-origin
 // token; plus the dev server supervisor, the file watcher, snapshot builds, canvas pins and
-// agent screenshots. See PORT.md for what is and isn't ported.
+// agent screenshots.
 package preview
 
 import (

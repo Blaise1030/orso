@@ -54,7 +54,7 @@ export function releasesPageUrl(): string {
 
 /**
  * The Mac's architecture for the DMG asset name, from the marker the desktop shell sets
- * (`wails/daemon.go`, `src-tauri/src/main.rs`). The shell asks the hardware, so an Apple Silicon
+ * (`wails/daemon.go`). The shell asks the hardware, so an Apple Silicon
  * Mac running the Intel build under Rosetta still gets the Apple Silicon download. The user agent can't be used:
  * WKWebView says "Intel Mac OS X" on every Mac. No marker → null, and the prompt links the
  * releases page instead of guessing.

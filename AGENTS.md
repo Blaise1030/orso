@@ -1,6 +1,6 @@
 # orso — autonomous agent guide
 
-Local site-builder daemon: Rust daemon (`src/`, binary `orso`) with embedded Vue UI (`web/`), Tauri shell (`src-tauri/`), Astro integration (`packages/astro/`) and starter template (`templates/astro-starter/`).
+Local site-builder daemon: Go daemon (`wails/`, binary `orso` from `wails/cmd/orso`) with embedded Vue UI (`web/`), the Mac app (`wails/main.go`, a Wails window running the daemon in-process), Astro integration (`packages/astro/`) and starter template (`templates/astro-starter/`).
 
 **Read the nearest `AGENTS.md` before editing a directory.** Root rules here; each module directory has its own.
 
@@ -14,9 +14,9 @@ Moved to [docs/conventions/architecture.md](docs/conventions/architecture.md).
 | Full build | `just build` |
 | Tests the change affects, with e2e (the PR gate; use this) | `just test-affected --e2e` |
 | All tests (before a PR when shared code changed) | `just test` |
-| Rust tests | `cargo test` |
+| Go tests | `go test ./...` in `wails/` |
 | Web tests | `pnpm -C web test` |
-| E2E, whole suite on the release daemon (Playwright) | `just e2e` |
+| E2E, whole suite (Playwright) | `just e2e` |
 
 What must pass before a PR: [docs/conventions/verification.md](docs/conventions/verification.md).
 

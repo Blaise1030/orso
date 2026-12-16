@@ -2,7 +2,7 @@ package settings
 
 // Port of tests/settings/features.rs, keybindings.rs, setup_status.rs and the clean_order
 // tests in src/settings/http/setup.rs. The daemon-token tests are not here: auth is the
-// daemon's middleware, not this package's (see PORT.md).
+// daemon's middleware, not this package's (wails/platform/auth_test.go).
 
 import (
 	"bytes"

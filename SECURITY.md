@@ -11,8 +11,8 @@ How a security review of this repo judges a change: what must always hold, what 
 
 Rules that must hold on every change. A change that breaks one is a finding, whatever else it does.
 
-- Every daemon route except `GET /api/health` requires the token (`Authorization: Bearer`, the `wb_session` cookie, or `?t=` on first visit) and passes the Host-header allowlist (`src/auth.rs`).
-- Chat agents' `git` stays default-deny: only the allowlist in `src/git_shim.rs` reaches the real git.
+- Every daemon route except `GET /api/health` requires the token (`Authorization: Bearer`, the `wb_session` cookie, or `?t=` on first visit) and passes the Host-header allowlist (`wails/platform/auth.go`).
+- Chat agents' `git` stays default-deny: only the allowlist in `wails/gitshim/gitshim.go` reaches the real git.
 - Tokens and secrets never appear in logs or in the web client bundle.
 - File paths from requests and agents stay inside the project folder.
 

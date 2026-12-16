@@ -1,6 +1,6 @@
 // Package review is the port of src/review: fetching a teammate's change head into a private
 // ref and diffing it without touching the checkout (this file), and the screenshot-comment
-// checks and markdown (shots.go). The HTTP routes are not ported yet: see PORT.md.
+// checks and markdown (shots.go). The HTTP routes are in http.go.
 package review
 
 import (

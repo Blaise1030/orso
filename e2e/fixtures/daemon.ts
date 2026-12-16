@@ -11,7 +11,7 @@ import { startGithubStub, type GitCommit } from "./githubStub";
 
 export const E2E_TOKEN = "a".repeat(64);
 /** The stream-json turn the e2e `cursor` agent replays (after appending to `notes.md`). */
-export const CURSOR_TURN_FIXTURE = "tests/fixtures/chat/cursor/turn.jsonl";
+export const CURSOR_TURN_FIXTURE = "e2e/fixtures/chat/cursor-turn.jsonl";
 
 export type orsoEnv = {
   origin: string;
