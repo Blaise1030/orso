@@ -24,24 +24,25 @@ You don't run every test for every change. [`.github/scripts/ci-select.mjs`](../
 
 | Change | Runs |
 |---|---|
-| Module `m` (`src/m/`, `tests/m/`) | `cargo test --lib -- m::`, the `[[test]]` targets under `tests/m/`, the same for every module that imports `m` or listens for an event `m` emits, and always the shared targets (`architecture`, `health`, `static`, `ctl`, `git_shim`) |
+| Daemon (`wails/`, or a file its tests read: `GO_INPUTS`) | `go test ./...` in `wails/`. Go's test cache skips the packages the change can't affect |
+| Module `m` (`wails/m/`) | e2e for `m`, for every package `go list -deps` shows depends on `m`, and for every web module that imports web module `m` |
 | Web (`web/src/`, `web/packages/`) | `vitest related <changed files>` plus `src/architecture.test.ts`. Vitest follows imports itself |
-| e2e | `specs/smoke.spec.ts` plus `specs/<m>/` for every affected module, Rust or web |
-| Shared code (`src/*.rs`, `src/{application,domain,infrastructure,interfaces,http}/`, `tests/common/`, `tests/fixtures/`, `Cargo.*`, `schemas/`, web config, shared web folders, e2e fixtures) | Everything |
+| e2e | `specs/smoke.spec.ts` plus `specs/<m>/` for every affected module, Go or web |
+| Shared code (`wails/*.go`, `wails/go.*`, `wails/{platform,server,static,cmd}/`, `schemas/`, web config, shared web folders, e2e fixtures) | `go test ./...` and every e2e spec |
 | `ci.yml`, `ci-select*`, a manual CI run (Actions → CI → Run workflow) | Everything |
 
-The selector reads dependencies from the code: `crate::m` / `orso::m` paths and their re-export aliases, `@/modules/m` imports, and `events::X` constants. Imports and events need no upkeep. Keep it accurate when a dependency is something else:
+The selector reads dependencies from the code: `go list -deps` for Go packages and `@/modules/m` imports for web modules. Imports need no upkeep. Keep it accurate when a dependency is something else:
 
-- **A test reads a file outside its module** (`include_str!`, a fixture path, a template or package folder): add the path and the module whose tests read it to `RUST_INPUTS`.
-- **A new re-export** under another name (`pub use crate::m::x as y` in `src/lib.rs` or `src/http/mod.rs`): add `y: "m"` to `RUST_ALIASES`.
-- **A new Platform folder in `src/`**: add it to `RUST_SHARED_DIRS`, so a change there runs everything.
+- **A Go test reads or embeds a file outside `wails/`** (a fixture path, a template or package folder): add the path and the module whose tests read it to `GO_INPUTS`.
+- **A new Platform package in `wails/`**: add it to `GO_SHARED_DIRS`, so a change there runs every e2e spec.
+- **A module subscribes to another module's platform event** (`bus.Subscribe()` and a `platform.X` kind) without importing it: add the pair to `GO_EVENT_LISTENERS`.
 - **A new web file that changes how every test runs** (config, setup): add it to `WEB_ALL`.
-- **A test for module `m`** goes in `tests/m/` or `e2e/specs/m/`. A test at the top of `tests/` or `e2e/specs/` is shared: it runs on every PR.
+- **A test for module `m`** goes in `wails/m/` or `e2e/specs/m/`. A spec at the top of `e2e/specs/` is shared: it runs on every PR.
 - **A new module** needs nothing: its folders are found by name.
 
-`just test-affected` runs the pick for your checkout, uncommitted changes included (`--dry-run` lists the commands, `--e2e` builds the debug daemon and adds the Playwright specs). It is the gate, not a shortcut: a wrong pick is a missed test, so keep the selector accurate (below).
+`just test-affected` runs the pick for your checkout, uncommitted changes included (`--dry-run` lists the commands, `--e2e` builds the Go daemon (`target/go/orso`) and adds the Playwright specs). It is the gate, not a shortcut: a wrong pick is a missed test, so keep the selector accurate (below).
 
-Change the selector with its tests: `node --test .github/scripts/ci-select.test.mjs`.
+Change the selector with its tests: `node --test .github/scripts/ci-select.test.mjs .github/scripts/test-affected.test.mjs`.
 
 ## Route contracts
 
