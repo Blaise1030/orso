@@ -13,7 +13,7 @@ The **Design** tab holds settings that apply to the whole site, such as colours,
 2. Change a colour, font or other value.
 3. Choose **Save**. This saves `DESIGN.md`, but your site doesn't change yet.
 4. Choose **Apply to site**. orso asks the assistant to update your site's styles to match `DESIGN.md`.
-5. When the assistant is done, check the result in the **Preview** tab, in both light and dark mode if your site has both. Check fonts there yourself: the picture the assistant uses to check its own work can leave out web fonts and background images.
+5. When the assistant is done, check the result in the **Preview** tab, in both light and dark mode if your site has both. The assistant checks its work with a rough picture that can miss fonts and background images, so check those yourself.
 
 **Apply to site** only works once your changes are saved. To throw away unsaved changes, choose **Discard**.
 

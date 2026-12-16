@@ -41,12 +41,14 @@ func TestGitGuideKeepsTheAgentInThisFolder(t *testing.T) {
 	}
 }
 
-// F5.1: the guide sends the agent to look at a visual change, and says what the shot can't show.
+// F5.1: the guide sends the agent to look at a visual change, says what the shot can't show,
+// and what to do when it can't be taken.
 func TestGuideSaysToLookAtAVisualChangeAndWhatTheShotMayMiss(t *testing.T) {
 	// The "Check your work" section, where the ctl commands are.
 	section := strings.SplitN(strings.SplitN(OrsoGuide, "## Check your work", 2)[1], "\n## ", 2)[0]
 	for _, s := range []string{"ctl screenshot", "visual change", "before saying it is done", "background image", "web font",
-		"`::before`", "`::after`", "not the site"} {
+		"`::before`", "`::after`", "not the site",
+		"only the home page", "If the command fails", "couldn't check it visually"} {
 		if !strings.Contains(section, s) {
 			t.Fatalf("Check your work section lacks %q", s)
 		}
