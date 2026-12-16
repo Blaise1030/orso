@@ -40,8 +40,8 @@ case "${1:-}" in
   setup)
     mkdir -p "$SB/bin" "$SB/dl"; profile; fresh_home
     if [ "${2:-released}" = local ]; then
-      bin="$REPO/target/release/orso"; [ -x "$bin" ] || bin="$REPO/target/debug/orso"
-      [ -x "$bin" ] || { echo "no warm target/release/orso or target/debug/orso; don't cold-build for this"; exit 1; }
+      bin="$REPO/target/go/orso"
+      [ -x "$bin" ] || { echo "no target/go/orso; run \`just build\` first"; exit 1; }
       mkdir -p "$SB/bin/local"; cp "$bin" "$SB/bin/local/orso"; echo "bin/local/orso" > "$SB/binpath"
     else
       tag="${3:-$(gh release view -R Blaise1030/orso --json tagName -q .tagName)}"

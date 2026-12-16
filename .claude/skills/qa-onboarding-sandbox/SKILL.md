@@ -25,7 +25,7 @@ The daemon finds tools through the login shell's `PATH` (`login_path` in `src/sh
 
 ## Steps
 
-1. **Create the sandbox.** `scripts/sandbox.sh setup released` (a release tag as the third argument, or `local` to use a warm `target/release/orso`, else `target/debug/orso`; don't cold-build). Default folder `/tmp/orso-clean`, port 7813.
+1. **Create the sandbox.** `scripts/sandbox.sh setup released` (a release tag as the third argument, or `local` to use `target/go/orso`, which `just build` writes). Default folder `/tmp/orso-clean`, port 7813.
 2. **Start it.** `scripts/sandbox.sh start`. It prints the URL. The tools installed on your own machine must not show up in the wizard: if the first screen says an assistant is "installed", or the Projects screen says "The GitHub tools are installed", the sandbox leaks. Stop and fix that before reporting anything.
 3. **Walk the screens.** `node scripts/first-run.cjs` saves a screenshot of each first-run screen and prints the page text. For anything else, drive the UI yourself with Playwright from `e2e/` (resolve it from `e2e/package.json`; the page is `http://orso.localhost:<port>/?t=<token>`).
 4. **Go further when asked.**

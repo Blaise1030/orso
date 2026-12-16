@@ -5,13 +5,13 @@ git remote, and a stubbed GitHub API.
 
 ## Run
 
-The specs run against the debug daemon, `target/debug/orso`. Build it after `pnpm -C web build`,
-so it embeds `web/dist`. `ORSO_BIN=<path>` (from the repo root, or absolute) runs another build.
+The specs run against the Go daemon, `target/go/orso`, that `just build` writes. It embeds `web/dist`,
+so build the web app first. `ORSO_BIN=<path>` (from the repo root, or absolute) runs another build.
 
 ```bash
-just test-affected --e2e                                # the PR gate: builds the debug daemon, runs the affected specs
-pnpm -C web build && cargo build && pnpm -C e2e e2e specs/<module>/<file>.spec.ts   # one spec
-just e2e                                                # the whole suite against the release daemon (at release)
+just test-affected --e2e                                # the PR gate: builds the Go daemon, runs the affected specs
+just build && pnpm -C e2e e2e specs/<module>/<file>.spec.ts   # one spec
+just e2e                                                # the whole suite (at release)
 ```
 
 ### One run at a time per machine
@@ -34,7 +34,7 @@ it instead. The landing captures (`e2e/landing/`) have their own config and don'
 |------|------|
 | `fixtures/githubStub.ts` | HTTP stub for device flow, `/user`, `/user/repos`, pulls / PR status, GraphQL `markPullRequestReadyForReview`, labelled review PRs (`addReviewPr`), repo permissions, review POSTs (`reviewPosts()`) |
 | `fixtures/bareRemote.ts` | Seeds `acme/site.git` with a `main` branch |
-| `fixtures/daemon.ts` | Starts stub + bare remote + `orso serve` (`target/debug/orso`, or `ORSO_BIN`) (+ fake ACP agent), clones via API; `pushPullHead` pushes a teammate's commit to `refs/pull/<n>/head` |
+| `fixtures/daemon.ts` | Starts stub + bare remote + `orso serve` (`target/go/orso`, or `ORSO_BIN`) (+ fake ACP agent), clones via API; `pushPullHead` pushes a teammate's commit to `refs/pull/<n>/head` |
 | `fixtures/orso.ts` | Playwright fixture wiring cleanup |
 | `fixtures/e2eLock.ts` | Machine-wide lock taken in `globalSetup.ts`: one e2e run per machine at a time |
 
