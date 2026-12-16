@@ -706,7 +706,23 @@
     return { kind: "runtime", message: clip(reason) || fallback };
   }
 
+  /**
+   * Vite's HMR client throws when its WebSocket cannot open (preview proxy still starting, brief
+   * auth race). Opaque "Script error." is a cross-origin scrub with nothing to act on. Neither is
+   * a bug in the site the agent can fix.
+   */
+  function ignoreRuntime(error) {
+    const message = error && error.message ? String(error.message) : "";
+    if (/^Script error\.?$/i.test(message) && !error.file && !error.stack) return true;
+    if (/WebSocket closed without opened/i.test(message)) return true;
+    if (error && error.file && /\/@vite\/client\b/.test(String(error.file)) && /WebSocket/i.test(message)) {
+      return true;
+    }
+    return false;
+  }
+
   function reportError(error) {
+    if (error && error.kind === "runtime" && ignoreRuntime(error)) return;
     lastError = error;
     post("error", { error });
   }

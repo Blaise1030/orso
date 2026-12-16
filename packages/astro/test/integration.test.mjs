@@ -61,7 +61,7 @@ function setupWith(command, env) {
 
 test("under orso's dev server the HMR socket opens on the preview origin", () => {
   const { configs } = setupWith("dev", { ORSO_PREVIEW_PORT: "4999" });
-  assert.deepEqual(configs, [{ vite: { server: { hmr: { clientPort: 4999 } } } }]);
+  assert.deepEqual(configs, [{ vite: { server: { ws: { clientPort: 4999 } } } }]);
   // Sites run with base `/`: the integration never sets one.
   assert.equal(configs[0].base, undefined);
   // Outside orso, and for builds, nothing changes.

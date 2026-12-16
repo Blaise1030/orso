@@ -8,7 +8,7 @@ import UModal from "@nuxt/ui/components/Modal.vue";
 import { site } from "../../site";
 import { mailtoLink, sendLink } from "../../lib/sendLink";
 
-const { repo, coffeeUrl, downloads } = site.release;
+const { repo, sponsorUrl, downloads } = site.release;
 
 /** The button's copy, from `download` in src/i18n/messages (`{platform}` is filled in here). */
 export type DownloadLabels = {
@@ -20,7 +20,7 @@ export type DownloadLabels = {
   thanksDescription: string;
   macSteps: string;
   macCost: string;
-  coffee: string;
+  sponsor: string;
   later: string;
   /** Phones and tablets get these instead: the Mac app can't be installed there. */
   sendLink: string;
@@ -161,22 +161,15 @@ const items = computed<DropdownMenuItem[][]>(() => [
     </template>
     <template #footer="{ close }">
       <div class="flex flex-wrap items-center gap-3">
-        <!-- Buy Me a Coffee's own button look; their embed script relies on document.write, so it can't render in a modal. -->
-        <a
-          :href="coffeeUrl"
+        <UButton
+          size="lg"
+          icon="i-hugeicons-favourite"
+          trailing-icon="i-hugeicons-arrow-up-right-01"
+          :label="props.labels.sponsor"
+          :to="sponsorUrl"
           target="_blank"
           rel="noopener noreferrer"
-          class="inline-flex h-10 items-center gap-2 rounded-lg border border-black bg-[#FFDD00] px-3 font-(family-name:--font-cookie) text-[1.35rem] leading-none text-black transition hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
-        >
-          <!-- Cup drawn inline (white coffee, black outline) so it never depends on a third-party image. -->
-          <svg viewBox="0 0 24 32" width="14" height="19" aria-hidden="true" fill="none" stroke="#000" stroke-width="1.5" stroke-linejoin="round">
-            <path d="M2 7h20l-1 3H3z" fill="#fff" />
-            <path d="M4 4h16l1.5 3h-19z" fill="#fff" />
-            <path d="M3.5 10h17L18 30H6z" fill="#fff" />
-            <path d="M4.6 15h14.8l-.9 7H5.5z" fill="#FFDD00" />
-          </svg>
-          {{ props.labels.coffee }}
-        </a>
+        />
         <UButton size="lg" color="neutral" variant="ghost" :label="props.labels.later" @click="close" />
       </div>
     </template>

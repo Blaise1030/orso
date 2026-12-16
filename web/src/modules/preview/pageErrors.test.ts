@@ -91,6 +91,33 @@ describe("the bridge reports page errors to the app", () => {
     // Every report went to the app's origin by name.
     expect(posted.every((p) => p.origin === APP)).toBe(true);
   });
+
+  it("ignores Vite HMR socket failures and opaque Script error.", () => {
+    const before = posted.length;
+    window.dispatchEvent(
+      new ErrorEvent("error", {
+        message: "Script error.",
+        filename: "",
+        lineno: 0,
+        colno: 0,
+      }),
+    );
+    const hmr = new Error("WebSocket closed without opened.");
+    hmr.stack = "Error: WebSocket closed without opened.\n    at WebSocket.<anonymous> (http://127.0.0.1:60444/@vite/client:234:30)";
+    window.dispatchEvent(
+      new ErrorEvent("error", {
+        error: hmr,
+        message: hmr.message,
+        filename: "http://127.0.0.1:60444/@vite/client",
+        lineno: 234,
+        colno: 30,
+      }),
+    );
+    const rejection = new Event("unhandledrejection") as PromiseRejectionEvent;
+    Object.defineProperty(rejection, "reason", { value: hmr });
+    window.dispatchEvent(rejection);
+    expect(posted.length).toBe(before);
+  });
 });
 
 describe("prompts", () => {
