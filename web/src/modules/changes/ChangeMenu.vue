@@ -9,6 +9,14 @@ import { TASK_STATE_BADGE, type TaskState } from "./prStatus";
 defineProps<{ groups: CommandPaletteGroup[] }>();
 const emit = defineEmits<{ delete: [branch: string] }>();
 
+/** Long titles and branch names wrap instead of being cut off, so the badges keep their room (#263). */
+const ui = {
+  viewport: "max-h-[min(480px,60vh)] divide-y divide-default",
+  input: "[&>input]:h-9",
+  itemLabel: "text-clip whitespace-normal break-words",
+  itemDescription: "text-clip whitespace-normal break-all",
+};
+
 const searchInput = { "data-testid": "changes-search" } as Omit<InputProps, "modelValue" | "defaultValue">;
 
 /** Every task row says where it stands; one with no PR yet is not shared. */
@@ -23,7 +31,7 @@ function badge(item: object) {
     placeholder="Search tasks…"
     :input="searchInput"
     size="sm"
-    :ui="{ viewport: 'max-h-[min(480px,60vh)] divide-y divide-default', input: '[&>input]:h-9' }"
+    :ui="ui"
   >
     <!-- Label and description come from the palette's own item layout; only the check and the
          status badge are custom. -->
