@@ -1,6 +1,6 @@
 {
   "name": "orso",
-  "version": "0.1.30",
+  "version": "0.1.31",
   "private": true,
   "license": "MIT",
   "description": "Release metadata only: changelogen reads and bumps this version, and the Go builds stamp it into the binary (platform.Version).",
