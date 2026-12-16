@@ -725,6 +725,8 @@
   addEventListener("error", (e) => {
     // Resource load errors (a missing image) are not script errors.
     if (typeof ErrorEvent === "function" && !(e instanceof ErrorEvent)) return;
+    // A cross-origin script's error is masked to "Script error." with no detail: nothing to fix.
+    if (!e.error && !e.filename && /^Script error\.?$/.test(e.message || "")) return;
     const error = e.error ? fromThrown(e.error, e.message) : fromThrown(e.message, "Script error");
     if (e.filename) error.file = [e.filename, e.lineno, e.colno].filter(Boolean).join(":");
     reportError(error);

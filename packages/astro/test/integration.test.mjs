@@ -239,6 +239,10 @@ test("the bridge reports the page's uncaught errors", async () => {
       file: "http://127.0.0.1:4999/src/x.js:1:2",
     },
   });
+  // A cross-origin script's masked error carries nothing to fix, so it isn't reported.
+  const before = page.posted.length;
+  page.fire("error", { error: null, message: "Script error.", filename: "", lineno: 0, colno: 0 });
+  assert.equal(page.posted.length, before);
   page.fire("unhandledrejection", { reason: "nope" });
   assert.deepEqual(page.posted.at(-1).error, { kind: "runtime", message: "nope" });
   // A later handshake replays the last error, so an app that missed it still shows it.
