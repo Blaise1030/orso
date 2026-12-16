@@ -260,6 +260,11 @@ export type StartOptions = {
    * CLI starts signed out.
    */
   setup?: { gitServeMs: number; nodeServeMs: number };
+  /**
+   * A folder with `projects/` and `prefs/` an earlier daemon wrote: start on a copy of it and
+   * clone nothing (`projectId` and `projectDir` are empty).
+   */
+  data?: string;
 };
 
 /** Boot `orso serve` ({@link orsoBin}), stub GitHub, bare remote, fake CLI, and a cloned project. */
@@ -268,6 +273,10 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
   const projectsDir = path.join(tmp, "projects");
   const gitRoot = path.join(tmp, "git");
   fs.mkdirSync(projectsDir, { recursive: true });
+  if (opts.data) {
+    fs.cpSync(path.join(opts.data, "projects"), projectsDir, { recursive: true });
+    fs.cpSync(path.join(opts.data, "prefs"), path.join(tmp, "prefs"), { recursive: true });
+  }
   const bareRemote = createBareRemote(gitRoot, DEFAULT_REPO, opts.seed);
   // PRs report the branch's real tip in the bare remote, as GitHub does.
   const stub = await startGithubStub("cid", {
@@ -407,8 +416,8 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
   let origin = await ready;
   let projectId = "";
   let projectDir = "";
-  if (!opts.setup) {
-    await waitForGit(origin, E2E_TOKEN);
+  if (!opts.setup) await waitForGit(origin, E2E_TOKEN);
+  if (!opts.setup && !opts.data) {
     projectId = await signInAndClone(origin, E2E_TOKEN);
     projectDir = path.join(projectsDir, projectId);
   }
