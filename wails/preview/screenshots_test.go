@@ -529,3 +529,35 @@ func TestOnlyTheNewest10ScreenshotsAreKept(t *testing.T) {
 		t.Fatalf("kept %v, want %v", got, want)
 	}
 }
+
+// F4.2 boundary: with 10 PNGs after a save, nothing is deleted.
+func TestTenScreenshotsAreAllKept(t *testing.T) {
+	e := newShotEnv(t)
+	dir := e.shotsDir(e.project)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var want []string
+	for i := range 9 {
+		p := filepath.Join(dir, string(rune('a'+i))+".png")
+		at := time.Now().Add(-time.Duration(i+1) * time.Minute)
+		if err := os.WriteFile(p, png(10, 10), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(p, at, at); err != nil {
+			t.Fatal(err)
+		}
+		want = append(want, filepath.Base(p))
+	}
+	window := e.window(t, png(10, 10))
+	res := <-e.command(context.Background())
+	<-window
+	if res.err != nil {
+		t.Fatal(res.err)
+	}
+	want = append(want, filepath.Base(res.shot.Path))
+	slices.Sort(want)
+	if got := e.saved(e.project); !slices.Equal(got, want) {
+		t.Fatalf("kept %v, want %v", got, want)
+	}
+}
