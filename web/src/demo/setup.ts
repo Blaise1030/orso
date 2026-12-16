@@ -1,5 +1,5 @@
 import type { DaemonEvent, DevicePoll, DeviceStart, GithubStatus, RuntimeStatus, SetupProvider, SetupStatus } from "@/core/types";
-import { INSTALL_GUIDES } from "@/modules/assistant/install";
+import { INSTALL_GUIDES } from "@/modules/assistant";
 
 /**
  * First-run setup, faked: each visit starts with nothing installed, and the wizard's buttons work.

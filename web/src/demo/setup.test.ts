@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { INSTALL_GUIDES } from "@/modules/assistant/install";
+import { INSTALL_GUIDES } from "@/modules/assistant";
 import { setupIncomplete } from "@/app/setup";
 import * as setup from "./setup";
 
