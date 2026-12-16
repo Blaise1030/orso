@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import { defineComponent, h } from "vue";
 import { TooltipProvider } from "reka-ui";
-import { BrowserFrame } from "@/components/ui/browser-frame";
+import { BrowserFrame, type Device } from "@/components/ui/browser-frame";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 
 const hDaemon = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
@@ -15,6 +15,13 @@ vi.mock("@vueuse/core", async (importOriginal) => {
   const { ref } = await import("vue");
   return { ...actual, useElementSize: () => ({ width: ref(1440), height: ref(900), stop: () => {} }) };
 });
+
+// The visible frame's toolbar icons would be fetched, and iconify's retry timers would leak
+// into the tests that count timers.
+vi.mock("@iconify/vue", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@iconify/vue")>()),
+  Icon: { name: "Icon", render: () => null },
+}));
 
 import ScreenshotHost from "./ScreenshotHost.vue";
 
@@ -56,14 +63,14 @@ const reply = (source: unknown, data: Record<string, unknown>) =>
   window.dispatchEvent(new MessageEvent("message", { data: { type: "orso:preview", ...data }, source: source as Window, origin: ORIGIN }));
 
 /** An agent asks; the capture frame loads and its bridge says it can capture. */
-async function askAndLoad() {
-  hDaemon.daemon.emit({ ...REQUEST });
+async function askAndLoad(ask: { path?: string; device?: Device } = {}, size = { width: 1440, height: 900 }) {
+  hDaemon.daemon.emit({ ...REQUEST, ...ask });
   await flushPromises();
   const el = captureFrame()!;
   const win = fakeWindow(el);
   // Where the frame sits: the whole page at its own size, as the pane lays it out.
-  el.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width: 1440, height: 900 });
-  Object.defineProperty(el, "offsetWidth", { configurable: true, value: 1440 });
+  el.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, ...size });
+  Object.defineProperty(el, "offsetWidth", { configurable: true, value: size.width });
   el.dispatchEvent(new Event("load"));
   reply(win, { op: "ready", capture: true });
   await flushPromises();
@@ -105,6 +112,47 @@ describe("ScreenshotHost", () => {
     expect([project, requestId]).toEqual(["site-1", "r1"]);
     expect(body.type).toBe("image/png");
     expect(Array.from(new Uint8Array(await body.arrayBuffer()))).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  });
+
+  // F2.1: the preview's own widths (desktop is DESKTOP_MIN_WIDTH), and the host's own heights.
+  it.each([
+    ["desktop", 1440, 900],
+    ["tablet", 768, 1024],
+    ["mobile", 390, 844],
+  ] as const)("lays %s out at %i × %i and asks for exactly that", async (device, width, height) => {
+    mountHost();
+    // A frame laid out taller and wider than the device still gives only the device's first screen.
+    const { win } = await askAndLoad({ device }, { width: 1440, height: 3000 });
+    const box = document.body.querySelector<HTMLElement>("[data-testid='screenshot-host']")!;
+    expect([box.style.width, box.style.height]).toEqual([`${width}px`, `${height}px`]);
+    expect(lastCapture(win).rect).toEqual({ x: 0, y: 0, width, height });
+  });
+
+  // F2.2: the agent's page, with its query, on the project's preview origin and nowhere else.
+  it("opens the path the agent asked for on the preview origin", async () => {
+    mountHost();
+    await askAndLoad({ path: "/about?tab=2" });
+    expect(captureFrame()!.getAttribute("src")).toBe(`${ORIGIN}/about?tab=2`);
+  });
+
+  // F2.4: a page that doesn't exist still has the bridge: the agent gets what the person would see.
+  it("answers with the PNG of a 404 page whose bridge answers", async () => {
+    mountHost();
+    const { win } = await askAndLoad({ path: "/no-such-page", device: "mobile" }, { width: 390, height: 844 });
+    expect(captureFrame()!.getAttribute("src")).toBe(`${ORIGIN}/no-such-page`);
+    reply(win, { op: "capture", id: lastCapture(win).id, ok: true, dataUrl: PNG });
+    await flushPromises();
+    expect(answer).toHaveBeenCalledTimes(1);
+    expect((answer.mock.calls[0]![2] as Blob).type).toBe("image/png");
+  });
+
+  it("refuses a size it doesn't know, without loading anything", async () => {
+    mountHost();
+    // A newer daemon, or a bad one: the type says three, the wire can say anything.
+    hDaemon.daemon.emit({ ...REQUEST, device: "tv" as Device });
+    await flushPromises();
+    expect(captureFrame()).toBeNull();
+    expect(answer).toHaveBeenCalledWith("site-1", "r1", { error: 'Unknown device "tv".' });
   });
 
   it("asks for the first screen only: a frame laid out taller than the viewport is cut at 900", async () => {

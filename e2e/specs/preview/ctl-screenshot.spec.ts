@@ -21,12 +21,12 @@ function pngSize(file: string): { width: number; height: number } {
  * What the agent saw: starts a chat with the fake agent that runs `"$ORSO_HOOK_EXE" ctl screenshot`
  * on a prompt, sends one, and returns its reply once the turn ends.
  */
-async function askAgentForAScreenshot(env: Env, project: string): Promise<string> {
+async function askAgentForAScreenshot(env: Env, project: string, args = ""): Promise<string> {
   const p = encodeURIComponent(project);
   const created = await api(env.origin, env.token, "POST", `/api/chat/${p}`, { provider: "fake-screenshot" });
   if (!created.ok) throw new Error(`chat create failed: ${await created.text()}`);
   const { id } = (await created.json()) as { id: string };
-  const sent = await api(env.origin, env.token, "POST", `/api/chat/${p}/${id}/message`, { text: "take a screenshot" });
+  const sent = await api(env.origin, env.token, "POST", `/api/chat/${p}/${id}/message`, { text: `take a screenshot ${args}` });
   if (!sent.ok) throw new Error(`chat message failed: ${await sent.text()}`);
   let reply = "";
   await expect
@@ -137,6 +137,69 @@ test("the person's preview frame keeps its page and nothing from the capture is 
   expect(seen.atRemoval).toEqual({ connected: true, src });
   await expect(address).toHaveValue("/posts");
   await expect(page.getByTestId("viewport-size")).toHaveAttribute("aria-label", /^Viewport: Tablet/);
+});
+
+/** The person opens `path` in the visible preview, so the dev server has compiled it. */
+async function showInPreview(page: import("@playwright/test").Page, path: string, heading: string) {
+  const address = page.getByTestId("preview-address");
+  await address.fill(path);
+  await address.press("Enter");
+  await expect(page.frameLocator("[data-testid='preview-frame']").locator("h1", { hasText: heading })).toBeVisible({
+    timeout: 120_000,
+  });
+}
+
+/** The page the hidden capture frame opens, once it has opened one. */
+async function watchCaptureFrame(page: import("@playwright/test").Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __captureSrc: string | null };
+    w.__captureSrc = null;
+    new MutationObserver(() => {
+      const el = document.querySelector<HTMLIFrameElement>("iframe[data-testid='browser-frame-iframe-capture']");
+      if (el?.src) w.__captureSrc ??= el.src;
+    }).observe(document.body, { childList: true, subtree: true, attributes: true });
+  });
+  return () => page.evaluate(() => (window as unknown as { __captureSrc: string | null }).__captureSrc);
+}
+
+test("an agent chooses the page and the size: /posts at mobile is 390:844", async ({ page, orso, templateProject }) => {
+  await openApp(page, orso, templateProject);
+  // The starter has no /about; /posts is its other page.
+  await showInPreview(page, "/posts", "Sample posts");
+  const opened = await watchCaptureFrame(page);
+  const shot = printed(await askAgentForAScreenshot(orso, templateProject.id, "--path /posts --device mobile"));
+  expect(pngSize(shot.path)).toEqual({ width: shot.width, height: shot.height });
+  expect(Math.max(shot.width, shot.height)).toBeLessThanOrEqual(1600);
+  expect(shot.width * 844).toBe(shot.height * 390);
+  expect(new URL((await opened())!).pathname).toMatch(/^\/posts\/?$/);
+});
+
+test("a page that doesn't exist is still a PNG: what the person would see", async ({ page, orso, templateProject }) => {
+  // The site's own 404 page carries the bridge (Astro's built-in one has no scripts: F3.3, slice 3).
+  fs.writeFileSync(
+    path.join(templateProject.dir, "src", "pages", "404.astro"),
+    `---\nimport Base from "../layouts/Base.astro";\n---\n<Base title="Not found"><h1>Not found</h1></Base>\n`,
+  );
+  await openApp(page, orso, templateProject);
+  await showInPreview(page, "/no-such-page", "Not found");
+  const opened = await watchCaptureFrame(page);
+  const shot = printed(await askAgentForAScreenshot(orso, templateProject.id, "--path /no-such-page"));
+  expectDesktopShot(shot);
+  expectDesktopShotAt1x(shot);
+  expect(new URL((await opened())!).pathname).toBe("/no-such-page");
+});
+
+test("a size it doesn't know, or a page off the preview, is refused before anything is asked", async ({ orso, templateProject }) => {
+  // No window is open: a request would wait for one. A refusal comes at once, in one line.
+  for (const [args, message] of [
+    ["--device tv", "--device must be desktop, tablet or mobile"],
+    ["--path https://example.com/", "--path must be a path on the project's preview"],
+  ] as const) {
+    const reply = await askAgentForAScreenshot(orso, templateProject.id, args);
+    expect(reply).toMatch(/^exit 2\n/);
+    expect(reply).toContain(`orso ctl: ${message}`);
+    expect(reply).not.toContain(NO_WINDOW);
+  }
 });
 
 test.describe("on a 2x screen", () => {

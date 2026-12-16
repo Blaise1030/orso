@@ -66,6 +66,8 @@ const props = defineProps<{
   pins?: BrowserFramePin[];
   /** Only the page: no toolbar, so the frame is as tall as the space it is given (a hidden capture). */
   bare?: boolean;
+  /** The path the frames open on (with its query); `/` when unset. */
+  startPath?: string;
 }>();
 const emit = defineEmits<{ pick: [area: BrowserFramePick]; pin: [id: string] }>();
 defineSlots<{ placeholder(props: { frame: BrowserFrameSide }): unknown }>();
@@ -82,7 +84,7 @@ const isCollapsed = (frame: BrowserFrameSide) => props.frames.length > 1 && coll
 const lower = (label: string) => label.charAt(0).toLowerCase() + label.slice(1);
 
 /** Paths opened from the address bar, with the one shown at `at`. */
-const history = ref<string[]>(["/"]);
+const history = ref<string[]>([normalizePath(props.startPath ?? "/")]);
 const at = ref(0);
 const path = computed(() => history.value[at.value] ?? "/");
 const draft = ref<string | null>(null);

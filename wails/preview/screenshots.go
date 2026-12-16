@@ -12,8 +12,10 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -105,16 +107,42 @@ func (s *Screenshots) take(project, requestID string) (chan outcome, bool) {
 	return sl.answer, true
 }
 
-// Request asks the app for a picture of the project's home page at desktop size and waits.
-// ctx ending (the command went away) forgets the request like the deadline does.
-func (s *Screenshots) Request(ctx context.Context, project string) (Shot, error) {
+// ShotDevices are the sizes a screenshot is laid out at: the preview's own devices.
+var ShotDevices = []string{"desktop", "tablet", "mobile"}
+
+const shotPathMax = 2048
+
+// ShotTarget checks the page and size an agent asked for, filling in the home page at desktop
+// size. The path must stay on the project's preview (no scheme or host), so it starts with one
+// "/" and has no backslash (browsers read `/\x` as "//x"), spaces or hidden characters.
+func ShotTarget(path, device string) (string, string, error) {
+	if path == "" {
+		path = "/"
+	}
+	if device == "" {
+		device = "desktop"
+	}
+	if !slices.Contains(ShotDevices, device) {
+		return "", "", platform.BadReq(fmt.Sprintf("--device must be desktop, tablet or mobile, not %q", device))
+	}
+	if !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") || len(path) > shotPathMax ||
+		strings.ContainsFunc(path, func(c rune) bool { return c == '\\' || unicode.IsSpace(c) || hidden(c) }) {
+		return "", "", platform.BadReq("--path must be a path on the project's preview, like /about (no scheme or host)")
+	}
+	return path, device, nil
+}
+
+// Request asks the app for a picture of path on the project's preview, laid out at device, and
+// waits. Both come checked by ShotTarget. ctx ending (the command went away) forgets the
+// request like the deadline does.
+func (s *Screenshots) Request(ctx context.Context, project, path, device string) (Shot, error) {
 	sl, wait, err := s.begin(project)
 	if err != nil {
 		return Shot{}, err
 	}
 	defer s.take(project, sl.requestID)
 	s.Events.Emit("preview.capture", map[string]any{
-		"projectId": project, "requestId": sl.requestID, "path": "/", "device": "desktop",
+		"projectId": project, "requestId": sl.requestID, "path": path, "device": device,
 	})
 	timer := time.NewTimer(wait)
 	defer timer.Stop()
