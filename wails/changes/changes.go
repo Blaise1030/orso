@@ -1,7 +1,7 @@
 // Package changes is the Go port of src/changes: change branches (content/<slug> and
 // picked-up task branches), Get latest, sharing and publishing through GitHub, conflict
 // sessions and previews, and the sync chat. GitHub, settings, dev servers, chat history and
-// the chat manager come in through the interfaces in deps.go (see PORT.md).
+// the chat manager come in through the interfaces in deps.go.
 package changes
 
 import (

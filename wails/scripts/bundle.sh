@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Bundle the Wails desktop app like src-tauri's `tauri build --bundles app,dmg`: orso.app (the
+# Bundle the Mac app: orso.app (the
 # icon, Info.plist, ad-hoc signed) and orso-v<version>-<target>.dmg under target/wails/<target>/.
 #
 # Usage: wails/scripts/bundle.sh [aarch64-apple-darwin | x86_64-apple-darwin]  (default: this Mac)
@@ -33,7 +33,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
     -o "$app/Contents/MacOS/orso" .)
 cp "$root/wails/build/icon.icns" "$app/Contents/Resources/icon.icns"
 
-# Same identifier as the Tauri app, so the Wails build replaces it rather than sitting beside it.
+# The identifier the old Tauri app used, so this build replaces an installed copy rather than sitting beside it.
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -58,7 +58,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 PLIST
 plutil -lint "$app/Contents/Info.plist" >/dev/null
 
-# Ad-hoc signed like the Tauri app: no Apple signing secrets yet, so no notarization.
+# Ad-hoc signed: no Apple signing secrets yet, so no notarization.
 codesign --force --deep --sign - "$app"
 codesign --verify --deep --strict "$app"
 

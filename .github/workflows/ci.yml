@@ -53,12 +53,15 @@ jobs:
           for p in src tests build.rs Cargo.toml Cargo.lock src-tauri; do
             if [ -e "$p" ]; then echo "::error::$p is back"; exit 1; fi
           done
-          if git grep -n -e 'carg[o]' -e 'src/[a-z_/]*\.rs' -e 'tests/[a-z_/]*\.rs' -- ':!wails' ':!CHANGELOG.md' ':!docs/specs' ':!docs/plans' ':!docs/retros' ':!docs/perf'; then
-            echo "::error::Rust references found (listed above)"; exit 1
+          # git grep: 0 = a match, 1 = none, anything else = it couldn't search.
+          rc=0
+          git grep -n -e 'carg[o]' -e 'src/[a-z_/]*\.rs' -e 'tests/[a-z_/]*\.rs' -- ':!wails' ':!CHANGELOG.md' ':!docs/specs' ':!docs/plans' ':!docs/retros' ':!docs/perf' || rc=$?
+          if [ "$rc" -ne 1 ]; then
+            echo "::error::Rust references found (listed above), or git grep failed (exit $rc)"; exit 1
           fi
           # The release audit and the route contracts name the Go tools and tests.
-          grep -q 'govulncheck ./...' docs/conventions/ai-sdlc.md
-          grep -q 'wails/server/routes_test.go' docs/conventions/testing.md
+          grep -q 'govulncheck ./...' docs/conventions/ai-sdlc.md || { echo "::error::ai-sdlc.md must name govulncheck ./..."; exit 1; }
+          grep -q 'wails/server/routes_test.go' docs/conventions/testing.md || { echo "::error::testing.md must name wails/server/routes_test.go"; exit 1; }
       # A change inside one module runs that module's e2e specs, plus those of every module
       # that depends on it. Shared code, a manual run, or a change to CI itself runs everything.
       - name: Select tests

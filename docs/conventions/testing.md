@@ -8,12 +8,12 @@
   | Change | Tests |
   |---|---|
   | Logic in a Go module | `*_test.go` in that module's package |
-  | Route, wire type or error envelope | A Go test that calls the route over HTTP: the module's `*_test.go` (for example `wails/content/images_test.go`), and `wails/server/routes_test.go`, which checks every route is served |
+  | Route, wire type or error envelope | A Go test that calls the route over HTTP: the module's `*_test.go` (for example `wails/content/images_test.go`), and `wails/server/routes_test.go`, which checks that every route the daemon had before the Go move is still served |
   | Web store, use-case or component | vitest `*.test.ts` next to the file |
   | Layer boundaries | `wails/architecture_test.go` / `web/src/architecture.test.ts` |
   | A user flow across daemon and UI | Playwright in `e2e/` |
 
-- Behaviour-preserving by default: routes, wire types, and the `{error:{code,message}}` envelope are contracts. `wails/server/routes_test.go` and each module's route tests (`*_test.go`, listed under [Route contracts](#route-contracts)) assert them unmodified.
+- Behaviour-preserving by default: routes, wire types, and the `{error:{code,message}}` envelope are contracts. Each module's route tests (`*_test.go`, listed under [Route contracts](#route-contracts)) assert them unmodified, and `wails/server/routes_test.go` checks that the older routes are still served.
 - Bug fixes start with a failing test that reproduces the bug.
 - Tests assert behaviour, not implementation: they would fail if the code were wrong.
 - Don't: edit a route contract test to fit a refactor (change the code instead), or weaken an e2e assertion to make a run green (see [e2e/AGENTS.md](../../e2e/AGENTS.md)).

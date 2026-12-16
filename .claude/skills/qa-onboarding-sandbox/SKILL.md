@@ -52,7 +52,7 @@ Compare against the last run's findings before reporting; say what changed.
 
 - Continue is disabled until the assistant is signed in, so a user without an account must Skip setup. That skips step 2 (Node download).
 - With no Node, creating the starter fails with `npm install … failed (exit status: 127): sh: npm: command not found`. The README says "Nothing else" is needed.
-- After the Node download succeeds, `npm install` failed until the daemon restarted (the Rust daemon refreshed the site PATH only after a failed or cancelled download). The Go daemon's `refreshSitePaths` in `wails/settings/setup_assistant.go` also runs after a successful one; check it holds.
+- After the Node download succeeds, `npm install` failed until the daemon restarted (the Rust daemon refreshed the site PATH only after a failed or cancelled download). Fixed in the Go daemon: `refreshSitePaths` in `wails/settings/setup_assistant.go` also runs after a successful download.
 - The "New project" dialog says it "starts its dev server", but the project first shows the "Set up this project?" gate.
 
 ## Recording a video
