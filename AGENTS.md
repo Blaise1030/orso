@@ -12,7 +12,7 @@ Moved to [docs/conventions/architecture.md](docs/conventions/architecture.md).
 |---|---|
 | Dev (daemon :7800 + Vite :5173) | `just dev` |
 | Full build | `just build` |
-| Tests the change affects, with e2e (the PR gate; use this) | `just test-affected --e2e` |
+| The PR gate: CI on your pushed branch, loop until green | `gh workflow run ci.yml --ref <branch>` ([verification.md](docs/conventions/verification.md)) |
 | All tests (before a PR when shared code changed) | `just test` |
 | Go tests | `go test ./...` in `wails/` |
 | Web tests | `pnpm -C web test` |

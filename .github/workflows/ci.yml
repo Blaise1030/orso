@@ -1,9 +1,8 @@
 name: CI
 
-# Manual only. This is not a merge gate: each build task is verified on the author's machine
-# before its PR (docs/conventions/verification.md), so nothing waits on this workflow.
-# Run it by hand (Actions -> CI -> Run workflow) for a clean-machine check, e.g. on the
-# release PR, or for the Linux daemon build a macOS machine can't cover.
+# The gate before review: the agent or author runs it on their pushed branch
+# (`gh workflow run ci.yml --ref <branch>`) and fixes failures until it is green
+# (docs/conventions/verification.md). Manual trigger only, so it runs once per push the author chooses.
 # A manual run executes every job and every test: the `changes` job treats it as "everything".
 on:
   workflow_dispatch:
