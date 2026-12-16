@@ -85,13 +85,17 @@ func (s *Service) PreviewStatus(project string) (map[string]any, error) {
 // it crashed) at once, and no window is asked.
 func (s *Service) shotReady(project string) error {
 	v, err := s.PreviewStatus(project)
-	switch {
-	case err != nil || v["devserver"] == Ready:
+	if err != nil || v["devserver"] == Ready {
 		return err
-	case v["devserver"] == Crashed && v["message"] != nil:
-		return platform.DevserverErr("The dev server crashed: " + tidy(v["message"].(string)))
+	}
+	message, _ := v["message"].(string)
+	switch message = tidy(message); {
+	case v["devserver"] == Crashed && message != "":
+		return platform.DevserverErr("The dev server crashed: " + message)
 	case v["devserver"] == Crashed:
 		return platform.DevserverErr("The dev server crashed.")
+	case v["devserver"] == NeedsSetup:
+		return platform.DevserverErr("The project isn't set up yet, so it has no dev server: set it up in orso, then try again.")
 	}
 	return platform.DevserverErr(fmt.Sprintf("The dev server is %s, try again when it's ready.", v["devserver"]))
 }

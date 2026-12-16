@@ -195,6 +195,7 @@ func TestADevServerThatIsNotReadyIsSaidAtOnceAndNoWindowIsAsked(t *testing.T) {
 	for _, c := range []struct{ state, want string }{
 		{Starting, "The dev server is starting, try again when it's ready."},
 		{Crashed, "The dev server crashed."},
+		{NeedsSetup, "The project isn't set up yet, so it has no dev server: set it up in orso, then try again."},
 	} {
 		e.reg.SetDevserver(e.project, c.state)
 		if s, v := e.ctl("hook-secret"); s != 502 || errMessage(v) != c.want {

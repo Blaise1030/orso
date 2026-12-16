@@ -303,13 +303,21 @@ describe("ScreenshotHost", () => {
   });
 
   // F3.3: a window on another site than the daemon can't frame the preview (its cookie isn't sent).
+  // It answers only after the 5 seconds a page gets, so a window that can take the shot wins (F3.5).
   it("says why, without loading anything, when this window is on another site than the preview", async () => {
+    vi.useFakeTimers();
     // The app at 127.0.0.1, the daemon (and so the preview) reached as localhost.
     hDaemon.daemon.config.value = { origin: "http://localhost:7800" };
     mountHost();
     hDaemon.daemon.emit({ ...REQUEST });
     await flushPromises();
     expect(captureFrame()).toBeNull();
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(answer).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await flushPromises();
+    expect(captureFrame()).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
     expect(answer).toHaveBeenCalledWith("site-1", "r1", {
       error: "This orso window is on another site than the preview, so it can't load the page.",
     });

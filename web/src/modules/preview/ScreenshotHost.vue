@@ -107,14 +107,24 @@ watch(
   },
 );
 
+function answerError(e: { projectId: string; requestId: string }, error: string) {
+  daemon.api.answerScreenshot(e.projectId, e.requestId, { error }).catch(() => {});
+}
+
 async function onRequest(e: { projectId: string; requestId: string; path: string; device: Device }) {
   if (busy) return;
   busy = true;
   try {
     if (!Object.hasOwn(HEIGHT, e.device)) throw new Error(`Unknown device "${e.device}".`);
-    // The preview origin's cookie is SameSite=Lax: a frame here would get only 401s.
-    if (isCrossSite(window.location.origin, daemon.config.value.origin))
-      throw new Error("This orso window is on another site than the preview, so it can't load the page.");
+    // The preview origin's cookie is SameSite=Lax: a frame here would get only 401s. Say so only
+    // after the time a page gets, so a window that can take the shot answers first (first answer wins).
+    if (isCrossSite(window.location.origin, daemon.config.value.origin)) {
+      readyTimer = setTimeout(() => {
+        finish();
+        answerError(e, "This orso window is on another site than the preview, so it can't load the page.");
+      }, READY_MS);
+      return;
+    }
     const access = await daemon.api.previewAccess(e.projectId);
     if (gone) return;
     const base = `${previewOrigin(access, daemon.config.value.origin)}/`;
@@ -127,9 +137,7 @@ async function onRequest(e: { projectId: string; requestId: string; path: string
     );
   } catch (err) {
     busy = false;
-    daemon.api
-      .answerScreenshot(e.projectId, e.requestId, { error: err instanceof Error ? err.message : String(err) })
-      .catch(() => {});
+    answerError(e, err instanceof Error ? err.message : String(err));
   }
 }
 
