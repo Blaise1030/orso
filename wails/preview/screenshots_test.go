@@ -420,6 +420,21 @@ func TestWhenTwoWindowsAnswerTheFirstWinsAndOneFileIsSaved(t *testing.T) {
 	}
 }
 
+// F3.5: a window that can't take it, answering first, wins too: a later PNG is refused and saves nothing.
+func TestWhenAWindowsReasonComesFirstALaterPNGIsRefused(t *testing.T) {
+	e := newShotEnv(t)
+	cmd, id := e.waiting(t)
+	if s, _ := e.answer(e.project, id, "application/json", must(json.Marshal(map[string]any{"error": "no bridge"}))); s != 200 {
+		t.Fatal(s)
+	}
+	if s, _ := e.answer(e.project, id, "image/png", png(10, 10)); s != 404 {
+		t.Fatal(s)
+	}
+	if res := <-cmd; res.err == nil || res.err.Error() != "no bridge" || len(e.saved(e.project)) != 0 {
+		t.Fatal(res, e.saved(e.project))
+	}
+}
+
 func TestACommandThatGoesAwayFreesTheProjectForTheNextOne(t *testing.T) {
 	e := newShotEnv(t)
 	ch := e.events.subscribe()

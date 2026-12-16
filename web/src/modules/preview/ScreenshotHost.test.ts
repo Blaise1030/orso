@@ -292,7 +292,10 @@ describe("ScreenshotHost", () => {
     const win = fakeWindow(el);
     el.dispatchEvent(new Event("load"));
     if (ready) reply(win, ready);
-    await vi.advanceTimersByTimeAsync(5_000);
+    // The page gets its 5 seconds, from the request, like any other.
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(answer).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
     await flushPromises();
     expect(answer).toHaveBeenCalledWith("site-1", "r1", { error: "This page can't screenshot itself (no orso bridge)." });
     expect(captureFrame()).toBeNull();
@@ -301,7 +304,8 @@ describe("ScreenshotHost", () => {
 
   // F3.3: a window on another site than the daemon can't frame the preview (its cookie isn't sent).
   it("says why, without loading anything, when this window is on another site than the preview", async () => {
-    hDaemon.daemon.config.value = { origin: "http://daemon.invalid:7800" };
+    // The app at 127.0.0.1, the daemon (and so the preview) reached as localhost.
+    hDaemon.daemon.config.value = { origin: "http://localhost:7800" };
     mountHost();
     hDaemon.daemon.emit({ ...REQUEST });
     await flushPromises();

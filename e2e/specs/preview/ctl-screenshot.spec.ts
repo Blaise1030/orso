@@ -248,7 +248,7 @@ test("with the dev server crashed the agent is told why at once, and no window i
   const started = Date.now();
   const reply = await askAgentForAScreenshot(orso, templateProject.id);
   // Well inside the 9 seconds a request waits for a window: none was asked.
-  expect(Date.now() - started).toBeLessThan(8_000);
+  expect(Date.now() - started).toBeLessThan(6_000);
   expect(reply).not.toMatch(/^exit 0\n/);
   expect(reply).toContain(`orso ctl: The dev server crashed: ${file}: dev must contain {port}`);
   expect(reply).not.toContain(NO_WINDOW);
@@ -257,12 +257,16 @@ test("with the dev server crashed the agent is told why at once, and no window i
 test("a second screenshot while one is being taken is refused at once, and the first goes on", async ({ orso, templateProject }) => {
   await devServerIs(orso, templateProject.id, "ready");
   // No window is open, so whichever arrives first waits its 9 seconds for one.
+  const timed = (ask: Promise<string>) => ask.then((reply) => ({ reply, at: Date.now() }));
   const replies = await Promise.all([
-    askAgentForAScreenshot(orso, templateProject.id),
-    askAgentForAScreenshot(orso, templateProject.id),
+    timed(askAgentForAScreenshot(orso, templateProject.id)),
+    timed(askAgentForAScreenshot(orso, templateProject.id)),
   ]);
-  const busy = replies.filter((r) => r.includes("orso ctl: A screenshot is already being taken, try again. (409 Conflict)"));
+  const busy = replies.filter((r) => r.reply.includes("orso ctl: A screenshot is already being taken, try again. (409 Conflict)"));
   expect(busy).toHaveLength(1);
-  // The first was not disturbed: it ended its own way, for its own reason.
-  expect(replies.find((r) => !busy.includes(r))).toContain(NO_WINDOW);
+  const first = replies.find((r) => r !== busy[0])!;
+  // The first was not disturbed: it ended its own way, for its own reason...
+  expect(first.reply).toContain(NO_WINDOW);
+  // ...and the second was refused at once, not after waiting its turn.
+  expect(first.at - busy[0]!.at).toBeGreaterThan(4_000);
 });
