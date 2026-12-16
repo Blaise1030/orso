@@ -50,9 +50,15 @@ jobs:
       # Rust source path. `carg[o]` matches the same word as the spec's grep without matching itself.
       - name: No Rust left
         run: |
-          if git grep -n -e 'carg[o]' -e 'src/[a-z_/]*\.rs' -- ':!wails' ':!CHANGELOG.md' ':!docs/specs' ':!docs/plans' ':!docs/retros' ':!docs/perf'; then
+          for p in src tests build.rs Cargo.toml Cargo.lock src-tauri; do
+            if [ -e "$p" ]; then echo "::error::$p is back"; exit 1; fi
+          done
+          if git grep -n -e 'carg[o]' -e 'src/[a-z_/]*\.rs' -e 'tests/[a-z_/]*\.rs' -- ':!wails' ':!CHANGELOG.md' ':!docs/specs' ':!docs/plans' ':!docs/retros' ':!docs/perf'; then
             echo "::error::Rust references found (listed above)"; exit 1
           fi
+          # The release audit and the route contracts name the Go tools and tests.
+          grep -q 'govulncheck ./...' docs/conventions/ai-sdlc.md
+          grep -q 'wails/server/routes_test.go' docs/conventions/testing.md
       # A change inside one module runs that module's e2e specs, plus those of every module
       # that depends on it. Shared code, a manual run, or a change to CI itself runs everything.
       - name: Select tests
