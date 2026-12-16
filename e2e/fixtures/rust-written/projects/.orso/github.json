@@ -1,0 +1,9 @@
+{
+  "token": "tok",
+  "user": {
+    "login": "ada",
+    "id": 42,
+    "name": "Ada Lovelace",
+    "avatarUrl": "https://avatars.example/ada.png"
+  }
+}

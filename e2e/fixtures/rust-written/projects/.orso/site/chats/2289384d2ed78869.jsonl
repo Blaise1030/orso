@@ -1,0 +1,5 @@
+{"type":"user_text","session_id":"fake-session-1","text":"edit the notes"}
+{"type":"tool_call","session_id":"fake-session-1","tool_call":{"rawInput":{"path":"notes.md"},"toolCallId":"call-edit","title":"Edit notes.md","kind":"edit","status":"completed","locations":[{"path":"notes.md"}]}}
+{"type":"text_delta","session_id":"fake-session-1","text":"Updated the notes."}
+{"type":"turn_end","session_id":"fake-session-1","stop_reason":"end_turn"}
+{"type":"checkpoint","sha":"578bc03515538a7a0799ddd9935055e2cabc2834","summary":"Updated the notes.","files":["notes.md"]}

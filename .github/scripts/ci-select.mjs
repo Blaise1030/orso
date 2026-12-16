@@ -1,44 +1,36 @@
 // Picks which tests CI runs from the files a change touches (see ci.yml's `changes` job).
 //
 // A product module lives in the same-named folder everywhere (docs/conventions/architecture.md):
-// src/<m>/, tests/<m>/, web/src/modules/<m>/, e2e/specs/<m>/. A change inside a module runs that
-// module's tests plus those of every module that imports it or listens for an event it emits (worked
-// out from the code, so the graph never goes stale). How to keep it accurate:
-// docs/conventions/testing.md#which-tests-are-picked. Anything shared, or anything this script does not recognise, runs
-// everything: when in doubt, test more.
+// wails/<m>/, web/src/modules/<m>/, e2e/specs/<m>/. Any daemon change runs `go test ./...` in wails/
+// (Go's test cache skips the packages it doesn't affect). A change inside a module also runs the e2e
+// specs of that module, of every Go package that `go list -deps` shows depends on it, and of every
+// web module that imports its web module (worked out from the code, so the graph never goes stale).
+// How to keep it accurate: docs/conventions/testing.md#which-tests-are-picked. Anything shared runs
+// every e2e spec: when in doubt, test more.
 //
 // Usage: node .github/scripts/ci-select.mjs <base-ref|ALL> <head-ref|WORKTREE>
 // Locally, `just test-affected` runs what it picks (.github/scripts/test-affected.mjs).
-// Writes rust_all, rust_lib_filters, rust_test_targets, web_all, web_related, e2e_all, e2e_specs
-// to $GITHUB_OUTPUT (or prints them).
+// Writes go_test, web_all, web_related, e2e_all, e2e_specs to $GITHUB_OUTPUT (or prints them).
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// src/ folders that are Platform layers, not product modules.
-const RUST_SHARED_DIRS = new Set(["application", "domain", "infrastructure", "interfaces", "http"]);
-// Crate-root and `crate::http::` re-exports that point into a module under another name.
-const RUST_ALIASES = {
-  providers: "assistant",
-  runtime: "assistant",
-  conflict_preview: "changes",
-  devserver: "preview",
-  snapshot_build: "preview",
-  watch: "preview",
-  init: "projects",
-  reviews: "review",
-  history: "content",
-  setup: "settings",
-};
-// Non-Rust inputs the daemon tests read, and the modules whose tests read them.
-const RUST_INPUTS = [
+// wails/ folders that are Platform layers, the binaries or the desktop shell, not product modules.
+const GO_SHARED_DIRS = new Set(["platform", "server", "static", "cmd", "frontend", "scripts"]);
+// Modules that emit a platform event, and the modules that subscribe to it without importing them.
+// shortcut: kept by hand (no Go source parser, by the spec); add a pair when a module subscribes to an event.
+const GO_EVENT_LISTENERS = { changes: ["review"] }; // review cleans assets on platform.ChangeMerged
+// Non-Go inputs the daemon tests read or embed, and the modules whose tests read them.
+const GO_INPUTS = [
   // The bridge and the fake dev server live here: preview's tests supervise the fake one.
   ["packages/astro/", ["content", "projects", "preview"]],
   ["templates/astro-starter/", ["content", "projects"]],
   ["services/plugins-api/test/fixtures/", ["plugins"]],
   ["docs/branch-protection.md", ["changes"]],
   ["agent-runtime.lock.json", ["assistant"]],
+  ["schemas/", ["*"]],
+  ["skills/vendor/", ["*"]], // embedded by `go generate ./static`
 ];
 // Changes to these run every suite.
 const ALWAYS_ALL = [".github/workflows/ci.yml", ".github/scripts/ci-select"];
@@ -79,28 +71,24 @@ function withDependents(changed, modules, imports) {
   return out;
 }
 
-function rustImports(root) {
-  const cache = new Map();
-  const source = (m) => {
-    if (!cache.has(m)) {
-      const files = [...filesUnder(join(root, "src", m)), ...filesUnder(join(root, "tests", m))];
-      cache.set(m, files.filter((f) => f.endsWith(".rs")).map((f) => readFileSync(f, "utf8")).join("\n"));
-    }
-    return cache.get(m);
-  };
-  // Event constants (`events::CHANGE_MERGED`) a module emits, and ones it only listens for.
-  const constants = (text) => new Set([...text.matchAll(/events::([A-Z][A-Z0-9_]+)/g)].map((x) => x[1]));
-  const emits = (m) => constants([...source(m).matchAll(/\.emit\(\s*(?:crate::)?events::[A-Z0-9_]+/g)].join(" "));
-  const listens = (m) => new Set([...constants(source(m))].filter((e) => !emits(m).has(e)));
-  return (user, m) => {
-    const names = [m, ...Object.keys(RUST_ALIASES).filter((a) => RUST_ALIASES[a] === m)];
-    const re = new RegExp(`\\b(crate|orso)::(http::)?(${names.join("|")})\\b`);
-    if (re.test(source(user))) return true;
-    // A subscriber depends on the module that emits its event, though it imports nothing from it.
-    const emitted = emits(m);
-    return [...listens(user)].some((e) => emitted.has(e));
-  };
+/** `go list -deps` of every wails/ package: the text `select` reads the Go graph from. */
+function goList(root) {
+  return execFileSync("go", ["list", "-e", "-f", '{{.ImportPath}} {{join .Deps " "}}', "./..."], {
+    cwd: join(root, "wails"),
+    encoding: "utf8",
+  });
+}
 
+/** Top-level wails/ folders of the packages that are, or depend on, one of `changed` (paths in wails/). */
+function goDependents(changed, root, listing) {
+  const [, mod] = readFileSync(join(root, "wails/go.mod"), "utf8").match(/^module\s+(\S+)/m);
+  const rel = (imp) => (imp === mod ? "." : imp.startsWith(`${mod}/`) ? imp.slice(mod.length + 1) : null);
+  const out = new Set([...changed].map((p) => p.split("/")[0])); // also a package go list can't see
+  for (const line of listing.split("\n").filter(Boolean)) {
+    const [pkg, ...deps] = line.split(" ").map(rel);
+    if ([pkg, ...deps].some((p) => changed.has(p))) out.add(pkg.split("/")[0]);
+  }
+  return out;
 }
 
 function webImports(root) {
@@ -115,57 +103,38 @@ function webImports(root) {
   return (user, m) => new RegExp(`@/modules/${m}(['"/])`).test(source(user));
 }
 
-/** Integration test targets (`[[test]]` names in Cargo.toml) by the tests/ folder they live in. */
-function rustTestTargets(root) {
-  const toml = readFileSync(join(root, "Cargo.toml"), "utf8");
-  const byFolder = new Map();
-  const shared = [];
-  for (const [, name, path] of toml.matchAll(/\[\[test\]\]\s*\nname\s*=\s*"([^"]+)"\s*\npath\s*=\s*"([^"]+)"/g)) {
-    const parts = path.split("/");
-    if (parts.length === 2) shared.push(name);
-    else byFolder.set(parts[1], [...(byFolder.get(parts[1]) ?? []), name]);
-  }
-  // Top-level tests/<name>.rs files without a [[test]] entry are auto-discovered targets.
-  for (const f of readdirSync(join(root, "tests"))) {
-    const name = f.replace(/\.rs$/, "");
-    if (f.endsWith(".rs") && !shared.includes(name) && !toml.includes(`path = "tests/${f}"`)) shared.push(name);
-  }
-  return { byFolder, shared: shared.sort() };
-}
-
-export function select(changed, root = ".") {
+export function select(changed, root = ".", listGo = () => goList(root)) {
   const out = {
-    rust_all: false,
-    rust_lib_filters: "",
-    rust_test_targets: "",
+    go_test: false,
     web_all: false,
     web_related: "",
     e2e_all: false,
     e2e_specs: "",
   };
   if (changed === "ALL" || changed.some((f) => ALWAYS_ALL.some((p) => f.startsWith(p)))) {
-    return { ...out, rust_all: true, web_all: true, e2e_all: true };
+    return { ...out, go_test: true, web_all: true, e2e_all: true };
   }
 
-  const rustModules = dirs(join(root, "src")).filter((d) => !RUST_SHARED_DIRS.has(d));
   const webModules = dirs(join(root, "web/src/modules"));
-  const rustChanged = new Set();
+  const goChanged = new Set(); // Go package paths inside wails/
+  const goModules = new Set(); // modules named by a non-Go input
   const webChanged = new Set();
   const e2eChanged = new Set();
   const webFiles = [];
 
   for (const f of changed) {
     const [top, second] = f.split("/");
-    // Rust
-    if (top === "src" || top === "tests") {
-      if (rustModules.includes(second) && f.split("/").length > 2) rustChanged.add(second);
-      else if (top === "tests" && f.split("/").length === 2) {
-        // A shared top-level test file: the shared targets always run.
-      } else out.rust_all = true;
-    } else if (["Cargo.toml", "Cargo.lock", "build.rs"].includes(f) || top === "schemas") {
-      out.rust_all = true;
+    // Go
+    if (top === "wails") {
+      out.go_test = true;
+      if (second && !GO_SHARED_DIRS.has(second) && f.split("/").length > 2) goChanged.add(dirname(f.slice("wails/".length)));
+      else e2eChanged.add("*"); // Shared Go code, the binaries, go.mod: every flow may use it.
     }
-    for (const [prefix, mods] of RUST_INPUTS) if (f.startsWith(prefix)) mods.forEach((m) => rustChanged.add(m));
+    for (const [prefix, mods] of GO_INPUTS) {
+      if (!f.startsWith(prefix)) continue;
+      out.go_test = true;
+      mods.forEach((m) => (m === "*" ? e2eChanged : goModules).add(m));
+    }
 
     // Web. The shared components (packages/ui) render in every web suite, so any change there runs them all.
     if (f.startsWith("packages/ui/")) out.web_all = true;
@@ -190,24 +159,19 @@ export function select(changed, root = ".") {
     }
   }
 
-  // Rust selection.
-  const rustAffected = withDependents(rustChanged, rustModules, rustImports(root));
-  if (!out.rust_all) {
-    const { byFolder, shared } = rustTestTargets(root);
-    const targets = [...shared, ...[...rustAffected].flatMap((m) => byFolder.get(m) ?? [])];
-    out.rust_test_targets = [...new Set(targets)].sort().join(" ");
-    out.rust_lib_filters = [...rustAffected].sort().map((m) => `${m}::`).join(" ");
-  }
-
   // Web selection.
   if (!out.web_all) out.web_related = webFiles.sort().join(" ");
 
-  // e2e selection: affected Rust and web modules, plus changed spec folders.
-  const webAffected = withDependents(webChanged, webModules, webImports(root));
-  if (out.rust_all || e2eChanged.has("*")) out.e2e_all = true;
+  // e2e selection: affected Go and web modules, plus changed spec folders. A daemon module's routes
+  // are called by the web module of the same name, so web modules that import that one count too.
+  if (e2eChanged.has("*")) out.e2e_all = true;
   else {
+    const goAffected = goChanged.size ? goDependents(goChanged, root, listGo()) : new Set();
+    for (const m of goModules) goAffected.add(m);
+    for (const m of [...goAffected]) (GO_EVENT_LISTENERS[m] ?? []).forEach((l) => goAffected.add(l));
+    const webAffected = withDependents(new Set([...webChanged, ...goAffected]), webModules, webImports(root));
     const specDirs = new Set(dirs(join(root, "e2e/specs")));
-    const mods = new Set([...rustAffected, ...webAffected, ...e2eChanged].filter((m) => specDirs.has(m)));
+    const mods = new Set([...goAffected, ...webAffected, ...e2eChanged].filter((m) => specDirs.has(m)));
     out.e2e_specs = ["specs/smoke.spec.ts", ...[...mods].sort().map((m) => `specs/${m}/`)].join(" ");
   }
   return out;

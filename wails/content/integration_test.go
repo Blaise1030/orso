@@ -208,10 +208,6 @@ func TestStreamedResponseOverTwoMiBWithoutLengthIsRejected(t *testing.T) {
 	}
 }
 
-func TestTimeoutAfterTenSecondsIsADevserverError(t *testing.T) {
-	t.Skip("10 second timeout (ignored in Rust too)")
-}
-
 // tests/content/content_endpoint.rs: the save path against the fake dev server's real /__orso.
 func TestFakeDevServerPatchesThroughTheIntegrationEndpoint(t *testing.T) {
 	ep := fakeEndpoint(t)
@@ -225,9 +221,4 @@ func TestFakeDevServerPatchesThroughTheIntegrationEndpoint(t *testing.T) {
 	if e.Status != 422 || e.Reason != "invalid_schema" || toJSON(dig(arr(wire(e.Details))[0], "path"), "") != `["pubDate"]` {
 		t.Fatal(e, wire(e.Details))
 	}
-}
-
-// tests/content/content_e2e.rs needs npm, the network and the projects/devserver modules.
-func TestRealAstroSavesContentThroughTheIntegration(t *testing.T) {
-	t.Skip("needs network + npm and the projects/devserver modules (ignored in Rust too)")
 }

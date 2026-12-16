@@ -53,12 +53,11 @@ export function repoRoot(): string {
 }
 
 /**
- * The daemon e2e runs: the debug build, which rebuilds in seconds after a Rust edit. Set
- * `ORSO_BIN` (a path from the repo root, or absolute) to run another build; `just e2e` and the
- * CI e2e job set it to `target/release/orso` to test what ships.
+ * The daemon e2e runs: the Go binary `just build` (and `just test-affected --e2e`) writes. Set
+ * `ORSO_BIN` (a path from the repo root, or absolute) to run another build.
  */
 export function orsoBin(root = repoRoot(), bin = process.env.ORSO_BIN): string {
-  return path.resolve(root, bin || "target/debug/orso");
+  return path.resolve(root, bin || "target/go/orso");
 }
 
 function fakeAcpPath(root = repoRoot()): string {
@@ -244,7 +243,7 @@ export type StartOptions = {
   seed?: (dir: string) => void;
   /** Assistants to offer instead of the fake ones. */
   agents?: Record<string, { command: string[]; acp: string[] }>;
-  /** The `orso` binary. Default: `ORSO_BIN`, else `target/debug/orso`. */
+  /** The `orso` binary. Default: `ORSO_BIN`, else `target/go/orso`. */
   bin?: string;
   /** Extra environment for the daemon. */
   env?: Record<string, string>;
@@ -261,6 +260,11 @@ export type StartOptions = {
    * CLI starts signed out.
    */
   setup?: { gitServeMs: number; nodeServeMs: number };
+  /**
+   * A folder with `projects/` and `prefs/` an earlier daemon wrote: start on a copy of it and
+   * clone nothing (`projectId` and `projectDir` are empty).
+   */
+  data?: string;
 };
 
 /** Boot `orso serve` ({@link orsoBin}), stub GitHub, bare remote, fake CLI, and a cloned project. */
@@ -269,6 +273,10 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
   const projectsDir = path.join(tmp, "projects");
   const gitRoot = path.join(tmp, "git");
   fs.mkdirSync(projectsDir, { recursive: true });
+  if (opts.data) {
+    fs.cpSync(path.join(opts.data, "projects"), projectsDir, { recursive: true });
+    fs.cpSync(path.join(opts.data, "prefs"), path.join(tmp, "prefs"), { recursive: true });
+  }
   const bareRemote = createBareRemote(gitRoot, DEFAULT_REPO, opts.seed);
   // PRs report the branch's real tip in the bare remote, as GitHub does.
   const stub = await startGithubStub("cid", {
@@ -408,8 +416,8 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
   let origin = await ready;
   let projectId = "";
   let projectDir = "";
-  if (!opts.setup) {
-    await waitForGit(origin, E2E_TOKEN);
+  if (!opts.setup) await waitForGit(origin, E2E_TOKEN);
+  if (!opts.setup && !opts.data) {
     projectId = await signInAndClone(origin, E2E_TOKEN);
     projectDir = path.join(projectsDir, projectId);
   }
