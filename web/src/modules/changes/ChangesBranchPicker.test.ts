@@ -272,6 +272,30 @@ describe("ChangesBranchPicker", () => {
       wrapper.unmount();
     });
 
+    it("wraps a long branch name and title instead of cutting them off (#263)", async () => {
+      const branch = "feature/pricing-copy-with-a-long-name";
+      const { wrapper } = mountPicker({
+        api: {
+          listChanges: vi.fn(async () => ({
+            changes: [{ branch, title: "Pricing page copy", remote: true, prState: "open" }],
+            defaultBranch: "main",
+          })),
+        },
+      });
+      await openMenu(wrapper);
+      const r = row(branch)!;
+      const branchText = [...r.querySelectorAll<HTMLElement>("span")].find((s) => s.textContent?.trim() === branch)!;
+      const titleText = [...r.querySelectorAll<HTMLElement>("span")].find((s) => s.textContent?.trim() === "Pricing page copy")!;
+      for (const el of [branchText, titleText]) {
+        expect(el.closest(".truncate")).toBeNull();
+        expect(el.closest(".whitespace-normal")).not.toBeNull();
+      }
+      // Layout can't be measured here; e2e/specs/changes/picker-long-branch.spec.ts checks nothing is clipped.
+      expect(r.querySelector('[data-testid="change-pr-state"]')?.textContent?.trim()).toBe("Waiting for review");
+      expect(r.querySelector('[data-testid="change-remote"]')?.textContent?.trim()).toBe("Remote");
+      wrapper.unmount();
+    });
+
     it("offers no delete on a picked-up task that isn't content/* (F3.8)", async () => {
       // Neither row is active, so only the branch decides.
       const { wrapper } = mountPicker({
