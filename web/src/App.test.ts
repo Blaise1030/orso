@@ -52,6 +52,8 @@ describe("App screenshots", () => {
     const { w } = mountWith(complete);
     await flushPromises();
     expect(w.find("[data-testid='screenshot-host']").exists()).toBe(false);
+    // The app on the daemon's own origin: a cross-site window answers without a frame.
+    (h.daemon as ReturnType<typeof createFakeDaemon>).config.value = { origin: window.location.origin };
     (h.daemon as ReturnType<typeof createFakeDaemon>).emit({
       type: "preview.capture",
       projectId: "site-1",

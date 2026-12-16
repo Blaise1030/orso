@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { BrowserFrame, DESKTOP_MIN_WIDTH, DEVICE_WIDTH, type Device } from "@/components/ui/browser-frame";
+import { isCrossSite } from "@/core/config";
 import { useDaemon } from "@/core/daemon";
 import { previewOrigin } from "@/core/previewOrigin";
 
@@ -22,6 +23,8 @@ const viewport = (device: Device) => ({ width: DEVICE_WIDTH[device] ?? DESKTOP_M
 /** How long the page gets to load and say its bridge is ready, then how long the capture gets. */
 const READY_MS = 5_000;
 const CAPTURE_MS = 3_000;
+const NOT_LOADED = "The page didn't load in time, try again.";
+const NO_BRIDGE = "This page can't screenshot itself (no orso bridge).";
 
 interface Job {
   projectId: string;
@@ -38,6 +41,9 @@ let busy = false;
 /** The app went away: whatever is still on its way is dropped. */
 let gone = false;
 let readyTimer: ReturnType<typeof setTimeout> | undefined;
+/** The capture frame has loaded a page (whether or not its bridge answered). */
+let loaded = false;
+const onLoad = (e: Event) => (loaded ||= e.target instanceof HTMLIFrameElement);
 
 const box = ref<HTMLElement | null>(null);
 const frame = ref<{
@@ -50,6 +56,7 @@ const frames = computed(() => (job.value ? [{ key: KEY, label: "Screenshot", url
 function finish() {
   clearTimeout(readyTimer);
   readyTimer = undefined;
+  loaded = false;
   job.value = null;
   busy = false;
 }
@@ -75,7 +82,7 @@ async function capture(current: Job) {
   readyTimer = undefined;
   try {
     const el = box.value?.querySelector<HTMLIFrameElement>(`iframe[data-testid='browser-frame-iframe-${KEY}']`);
-    if (!el || !frame.value) throw new Error("The page didn't load in time, try again.");
+    if (!el || !frame.value) throw new Error(NOT_LOADED);
     // The frame's own rectangle, cut at the viewport: the first screen and no more.
     const { left, top, width, height } = el.getBoundingClientRect();
     const size = viewport(current.device);
@@ -85,7 +92,10 @@ async function capture(current: Job) {
     if (!png) throw new Error("The page didn't give a PNG.");
     if (job.value === current) answer(current, png);
   } catch (e) {
-    if (job.value === current) answer(current, { error: e instanceof Error ? e.message : String(e) });
+    let error = e instanceof Error ? e.message : String(e);
+    // BrowserFrame's words for its timeout (CAPTURE_MS).
+    if (error === "The preview didn't answer.") error = "The page took too long to capture.";
+    if (job.value === current) answer(current, { error });
   }
 }
 
@@ -102,13 +112,17 @@ async function onRequest(e: { projectId: string; requestId: string; path: string
   busy = true;
   try {
     if (!Object.hasOwn(HEIGHT, e.device)) throw new Error(`Unknown device "${e.device}".`);
+    // The preview origin's cookie is SameSite=Lax: a frame here would get only 401s.
+    if (isCrossSite(window.location.origin, daemon.config.value.origin))
+      throw new Error("This orso window is on another site than the preview, so it can't load the page.");
     const access = await daemon.api.previewAccess(e.projectId);
     if (gone) return;
     const base = `${previewOrigin(access, daemon.config.value.origin)}/`;
     const current: Job = { projectId: e.projectId, requestId: e.requestId, base, path: e.path, device: e.device };
     job.value = current;
     readyTimer = setTimeout(
-      () => job.value === current && answer(current, { error: "The page didn't load in time, try again." }),
+      // A page that loaded but never said it can capture has no bridge that can.
+      () => job.value === current && answer(current, { error: loaded ? NO_BRIDGE : NOT_LOADED }),
       READY_MS,
     );
   } catch (err) {
@@ -132,6 +146,7 @@ onBeforeUnmount(() => {
   <div
     v-if="job"
     ref="box"
+    @load.capture="onLoad"
     inert
     aria-hidden="true"
     data-testid="screenshot-host"
