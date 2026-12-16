@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.1.32
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.31...v0.1.32)
+
+### Features
+
+- **site:** Start the /try demo with first-run setup ([#389](https://github.com/Blaise1030/CMS/pull/389))
+- **setup:** Order first-run setup as GitHub, then site builder, then assistant ([#392](https://github.com/Blaise1030/CMS/pull/392))
+
+### Fixes
+
+- **changes:** Show long task titles and branch names in full in the picker ([#391](https://github.com/Blaise1030/CMS/pull/391))
+- **site:** Import the assistant module through its index in the /try demo ([#396](https://github.com/Blaise1030/CMS/pull/396))
+
 ## v0.1.31
 
 [compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.30...v0.1.31)
