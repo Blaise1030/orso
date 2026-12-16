@@ -443,8 +443,9 @@ function syncStartStep() {
     view.value?.providers.some((provider) => provider.chatReady) === true;
   // GitHub is optional: once the user has moved past it, it no longer holds the form back.
   const githubDone = githubSignedIn.value || step.value > 1;
-  const target = onboardingStartStep({ githubSignedIn: githubDone, siteReady: resolveSiteReady() });
-  if (target > step.value) step.value = target;
+  const target = onboardingStartStep({ githubDone, siteReady: resolveSiteReady() });
+  // Only into steps not reached yet, so a user who went back to a step stays there.
+  if (target > furthest.value) step.value = target;
   if (chatReady) {
     const ready =
       cards.value.find((row) => row.chatReady) ??
@@ -643,7 +644,7 @@ function dotLabel(n: Step): string {
               variant="ghost"
               label="Skip for now"
               data-testid="onboarding-github-skip"
-              @click.stop="step = 2"
+              @click.stop="next"
             />
             <UButton
               color="neutral"

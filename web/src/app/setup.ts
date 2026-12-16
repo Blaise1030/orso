@@ -21,10 +21,11 @@ export function setupIncomplete(s: SetupStatus): boolean {
 
 /**
  * Which onboarding step to open: the first unfinished one, in the order GitHub (1), site
- * builder (2), assistant (3). With everything done it opens on the last step.
+ * builder (2), assistant (3). GitHub is done when signed in, or when the user skipped it.
+ * With everything done it opens on the last step.
  */
-export function onboardingStartStep(s: { githubSignedIn: boolean; siteReady: boolean }): 1 | 2 | 3 {
-  if (!s.githubSignedIn) return 1;
+export function onboardingStartStep(s: { githubDone: boolean; siteReady: boolean }): 1 | 2 | 3 {
+  if (!s.githubDone) return 1;
   if (!s.siteReady) return 2;
   return 3;
 }

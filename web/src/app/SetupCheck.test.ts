@@ -927,6 +927,17 @@ describe("onboarding step 1: GitHub", () => {
     expect(testId(w, "onboarding-back").attributes("disabled")).toBeDefined();
   });
 
+  it("stays on a step the user went back to when a recheck comes in", async () => {
+    const w = mountCheck();
+    await flushPromises();
+    await testId(w, "onboarding-dot-1").trigger("click");
+    await flushPromises();
+
+    await testId(w, "setup-recheck").trigger("click");
+    await flushPromises();
+    expect(active(w, "onboarding-step-github")).toBe(true);
+  });
+
   it("lets a completed dot jump back", async () => {
     const w = mountCheck();
     await flushPromises();

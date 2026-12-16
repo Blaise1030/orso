@@ -79,10 +79,10 @@ describe("setupIncomplete", () => {
 
 describe("onboardingStartStep", () => {
   it("opens the first unfinished step: GitHub, then site builder, then assistant", () => {
-    expect(onboardingStartStep({ githubSignedIn: false, siteReady: false })).toBe(1);
-    expect(onboardingStartStep({ githubSignedIn: false, siteReady: true })).toBe(1);
-    expect(onboardingStartStep({ githubSignedIn: true, siteReady: false })).toBe(2);
-    expect(onboardingStartStep({ githubSignedIn: true, siteReady: true })).toBe(3);
+    expect(onboardingStartStep({ githubDone: false, siteReady: false })).toBe(1);
+    expect(onboardingStartStep({ githubDone: false, siteReady: true })).toBe(1);
+    expect(onboardingStartStep({ githubDone: true, siteReady: false })).toBe(2);
+    expect(onboardingStartStep({ githubDone: true, siteReady: true })).toBe(3);
   });
 });
 
