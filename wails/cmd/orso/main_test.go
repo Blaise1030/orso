@@ -342,11 +342,16 @@ func TestScreenshotSendsThePageAndSizeAndRefusesBadOnesBeforeAnyRequest(t *testi
 	if body := <-bodies; body["path"] != "/about" || body["device"] != "mobile" {
 		t.Fatal(body)
 	}
-	for _, bad := range [][]string{{"--device", "tv"}, {"--path", "https://example.com/"}, {"--path", "//example.com"}} {
-		cmd := orso(append([]string{"ctl", "screenshot"}, bad...)...)
+	path := "orso ctl: --path must be a path on the project's preview, like /about (no scheme or host)\n"
+	for bad, want := range map[string]string{
+		"--device tv":                 "orso ctl: --device must be desktop, tablet or mobile, not \"tv\"\n",
+		"--path https://example.com/": path,
+		"--path //example.com":        path,
+	} {
+		cmd := orso(append([]string{"ctl", "screenshot"}, strings.Fields(bad)...)...)
 		cmd.Env = append(cmd.Env, session...)
 		code, stdout, stderr := output(t, cmd)
-		if code != 2 || stdout != "" || strings.Count(stderr, "\n") != 1 || !strings.HasPrefix(stderr, "orso ctl: --") {
+		if code != 2 || stdout != "" || stderr != want {
 			t.Fatal(bad, code, stdout, stderr)
 		}
 	}

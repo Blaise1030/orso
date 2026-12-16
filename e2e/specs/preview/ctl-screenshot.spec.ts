@@ -182,6 +182,9 @@ test("a page that doesn't exist is still a PNG: what the person would see", asyn
   );
   await openApp(page, orso, templateProject);
   await showInPreview(page, "/no-such-page", "Not found");
+  // It really is a 404, served on the preview origin (the frame's cookie lets the request in).
+  const origin = new URL((await page.getByTestId("preview-frame").getAttribute("src"))!).origin;
+  expect((await page.context().request.get(`${origin}/no-such-page`)).status()).toBe(404);
   const opened = await watchCaptureFrame(page);
   const shot = printed(await askAgentForAScreenshot(orso, templateProject.id, "--path /no-such-page"));
   expectDesktopShot(shot);
