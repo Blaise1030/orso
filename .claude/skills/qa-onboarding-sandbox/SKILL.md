@@ -61,7 +61,7 @@ Use the `showit` skill and `e2e/landing/demokit/`. Record in segments (the wizar
 
 ## Limits
 
-This is the daemon's UI in a browser, not the Tauri window. It does not test Gatekeeper from a browser download. For Gatekeeper evidence, mount the release DMG after setting the quarantine flag and run `spctl --assess --type execute -vv <app>` (v0.1.23 is "rejected": ad-hoc signed, not notarized). Git is still present through Apple's built-in shim; a truly new Mac may prompt to install the Command Line Tools first. A fresh macOS VM (`tart`) is the only full-fidelity check.
+This is the daemon's UI in a browser, not the Mac app's window. It does not test Gatekeeper from a browser download. For Gatekeeper evidence, mount the release DMG after setting the quarantine flag and run `spctl --assess --type execute -vv <app>` (v0.1.23 is "rejected": ad-hoc signed, not notarized). Git is still present through Apple's built-in shim; a truly new Mac may prompt to install the Command Line Tools first. A fresh macOS VM (`tart`) is the only full-fidelity check.
 
 ## Not yet pressure-tested
 
