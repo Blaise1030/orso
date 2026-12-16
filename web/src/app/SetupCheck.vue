@@ -596,7 +596,7 @@ function dotLabel(n: Step): string {
                 <UBadge
                   color="neutral"
                   :variant="tool.ready ? 'subtle' : 'outline'"
-                  :label="tool.ready ? 'Ready' : 'Required'"
+                  :label="tool.ready ? 'Ready' : 'Optional'"
                 />
               </template>
             </SettingsRow>
@@ -619,7 +619,7 @@ function dotLabel(n: Step): string {
                 <template v-if="githubSignedIn">
                   <template v-if="gh.user">Signed in as {{ gh.user.login }}. </template>
                   <template v-else>You're signed in to GitHub. </template>
-                  Share previews and publish when you are ready.
+                  orso can open your sites and share your changes.
                 </template>
                 <template v-else>Sign in so orso can open your sites and share your changes.</template>
               </template>
