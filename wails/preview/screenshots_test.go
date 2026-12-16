@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -489,39 +490,42 @@ func TestShotTargetKeepsPathsOnThePreviewAndKnowsThreeDevices(t *testing.T) {
 	}
 }
 
-// F4.2: the folder keeps the newest 10 PNGs, by modified time.
+// F4.2: saving a screenshot deletes the oldest PNGs, by modified time, until 10 remain.
 func TestOnlyTheNewest10ScreenshotsAreKept(t *testing.T) {
 	e := newShotEnv(t)
 	dir := e.shotsDir(e.project)
-	// Not a screenshot: left alone however old it is.
-	os.MkdirAll(dir, 0o755)
-	notes := filepath.Join(dir, "notes.txt")
-	os.WriteFile(notes, []byte("mine"), 0o644)
-	old := time.Now().Add(-time.Hour)
-	os.Chtimes(notes, old, old)
-	var paths []string
-	for i := range 12 {
-		window := e.window(t, png(10, 10))
-		res := <-e.command(context.Background())
-		<-window
-		if res.err != nil {
-			t.Fatal(res.err)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	put := func(name string, ageMinutes int) {
+		p := filepath.Join(dir, name)
+		at := time.Now().Add(-time.Duration(ageMinutes) * time.Minute)
+		if err := os.WriteFile(p, png(10, 10), 0o644); err != nil {
+			t.Fatal(err)
 		}
-		// Names are random, so give each save a distinct time, oldest first.
-		at := old.Add(time.Duration(i+1) * time.Minute)
-		os.Chtimes(res.shot.Path, at, at)
-		paths = append(paths, filepath.Base(res.shot.Path))
-	}
-	got := map[string]bool{}
-	for _, n := range e.saved(e.project) {
-		got[n] = true
-	}
-	if len(got) != 11 || !got["notes.txt"] {
-		t.Fatal(len(got), got)
-	}
-	for i, n := range paths {
-		if got[n] != (i >= 2) {
-			t.Errorf("save %d (%s): kept=%v", i+1, n, got[n])
+		if err := os.Chtimes(p, at, at); err != nil {
+			t.Fatal(err)
 		}
+	}
+	// 13 earlier screenshots, their names and ages in no particular order. The new one makes 14,
+	// so the 4 oldest (ages 13, 12, 11, 10) go.
+	ages := map[string]int{"m": 5, "a": 13, "k": 1, "c": 9, "z": 12, "b": 7, "y": 2, "d": 11,
+		"x": 6, "e": 3, "w": 10, "f": 8, "v": 4}
+	for name, age := range ages {
+		put(name+".png", age)
+	}
+	put("notes.txt", 60) // not a screenshot: left alone however old it is
+	window := e.window(t, png(10, 10))
+	res := <-e.command(context.Background())
+	<-window
+	if res.err != nil {
+		t.Fatal(res.err)
+	}
+	got := e.saved(e.project)
+	want := []string{filepath.Base(res.shot.Path), "b.png", "c.png", "e.png", "f.png", "k.png",
+		"m.png", "notes.txt", "v.png", "x.png", "y.png"}
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Fatalf("kept %v, want %v", got, want)
 	}
 }
