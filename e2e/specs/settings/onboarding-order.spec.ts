@@ -19,18 +19,20 @@ test("setup opens on GitHub, needs the sign-in, then the site builder, and ends 
   const github = page.getByTestId("onboarding-step-github");
   await expect(github).toHaveAttribute("data-active", "true");
   await expect(github).toHaveAttribute("data-step", "1");
-  await expect(page.getByTestId("onboarding-dot-1")).toHaveAttribute("aria-label", "Step 1 of 3: GitHub");
-  await expect(page.getByTestId("onboarding-dot-2")).toHaveAttribute("aria-label", "Step 2 of 3: Site builder");
-  await expect(page.getByTestId("onboarding-dot-3")).toHaveAttribute("aria-label", "Step 3 of 3: Assistant");
-
-  await expect(page.getByTestId("onboarding-github-skip")).toHaveCount(0);
-  await expect(page.getByTestId("onboarding-next")).toBeDisabled();
+  // The welcome stands alone: no bottom bar, no Skip, no Continue until signed in.
+  await expect(page.getByTestId("onboarding-dot-1")).toHaveCount(0);
+  await expect(page.getByTestId("onboarding-skip")).toHaveCount(0);
+  await expect(page.getByTestId("onboarding-next")).toHaveCount(0);
+  await expect(page.getByTestId("onboarding-github-continue")).toHaveCount(0);
 
   // orso's own sign-in; the stub approves on the second poll and the form moves on.
-  await page.getByTestId("github-guide-sign-in-button").click();
+  await page.getByTestId("onboarding-github-sign-in-button").click();
   const site = page.getByTestId("onboarding-step-site");
   await expect(site).toHaveAttribute("data-active", "true");
   await expect(site).toHaveAttribute("data-step", "2");
+  await expect(page.getByTestId("onboarding-dot-1")).toHaveAttribute("aria-label", "Go to step 1: GitHub");
+  await expect(page.getByTestId("onboarding-dot-2")).toHaveAttribute("aria-label", "Step 2 of 3: Site builder");
+  await expect(page.getByTestId("onboarding-dot-3")).toHaveAttribute("aria-label", "Step 3 of 3: Assistant");
 
   await page.getByTestId("onboarding-site-primary").click();
   await expect(page.getByTestId("onboarding-site-ready")).toBeVisible({ timeout: 60_000 });

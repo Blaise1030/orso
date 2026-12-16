@@ -35,17 +35,17 @@ test("the Site builder card downloads Node and git as one, and the GitHub step h
 
   await page.goto(`${orso.origin}/?t=${orso.token}`);
 
-  // F1.6: step 1, GitHub, has no Git row and no xcode-select command, with the GitHub guide showing.
+  // F1.6: step 1, GitHub, has no Git row and no xcode-select command, with the GitHub sign-in showing.
   const github = page.getByTestId("onboarding-step-github");
   await expect(github).toHaveAttribute("data-active", "true");
-  await expect(page.getByTestId("github-guide-sign-in")).toBeVisible();
+  await expect(page.getByTestId("onboarding-github-sign-in")).toBeVisible();
   // orso signs in to GitHub itself (it has a client ID), so there is no GitHub tools row either.
   await expect(page.getByTestId("onboarding-github-tools")).toHaveCount(0);
   await expect(page.getByTestId("onboarding-git")).toHaveCount(0);
   await expect(page.getByTestId("github-guide-git")).toHaveCount(0);
   await expect(github).not.toContainText("xcode-select");
   await expect(github).not.toContainText("Install Git");
-  await page.getByTestId("github-guide-sign-in-button").click();
+  await page.getByTestId("onboarding-github-sign-in-button").click();
 
   const step = page.getByTestId("onboarding-step-site");
   await expect(step).toHaveAttribute("data-active", "true");

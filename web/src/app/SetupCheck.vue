@@ -572,6 +572,7 @@ function dotLabel(n: Step): string {
                   :href="gh.device.verificationUri"
                   target="_blank"
                   rel="noopener noreferrer"
+                  data-testid="onboarding-github-open"
                 />
                 <UButton color="neutral" variant="ghost" label="Cancel" @click.stop="gh.cancel()" />
               </div>
