@@ -488,3 +488,40 @@ func TestShotTargetKeepsPathsOnThePreviewAndKnowsThreeDevices(t *testing.T) {
 		}
 	}
 }
+
+// F4.2: the folder keeps the newest 10 PNGs, by modified time.
+func TestOnlyTheNewest10ScreenshotsAreKept(t *testing.T) {
+	e := newShotEnv(t)
+	dir := e.shotsDir(e.project)
+	// Not a screenshot: left alone however old it is.
+	os.MkdirAll(dir, 0o755)
+	notes := filepath.Join(dir, "notes.txt")
+	os.WriteFile(notes, []byte("mine"), 0o644)
+	old := time.Now().Add(-time.Hour)
+	os.Chtimes(notes, old, old)
+	var paths []string
+	for i := range 12 {
+		window := e.window(t, png(10, 10))
+		res := <-e.command(context.Background())
+		<-window
+		if res.err != nil {
+			t.Fatal(res.err)
+		}
+		// Names are random, so give each save a distinct time, oldest first.
+		at := old.Add(time.Duration(i+1) * time.Minute)
+		os.Chtimes(res.shot.Path, at, at)
+		paths = append(paths, filepath.Base(res.shot.Path))
+	}
+	got := map[string]bool{}
+	for _, n := range e.saved(e.project) {
+		got[n] = true
+	}
+	if len(got) != 11 || !got["notes.txt"] {
+		t.Fatal(len(got), got)
+	}
+	for i, n := range paths {
+		if got[n] != (i >= 2) {
+			t.Errorf("save %d (%s): kept=%v", i+1, n, got[n])
+		}
+	}
+}
