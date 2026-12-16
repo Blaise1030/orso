@@ -102,11 +102,13 @@ function appOriginsFromEnv(value = process.env.ORSO_APP_ORIGINS) {
  * of its own origin (`ORSO_PREVIEW_PORT`) and tunnels the HMR socket there, so the browser must
  * open HMR on that port rather than the dev server's own. Nothing otherwise: sites set no base
  * and no HMR options for orso.
+ *
+ * Prefer `server.ws.clientPort` (Vite 6+); `server.hmr.clientPort` is deprecated.
  */
 export function orsoDevViteConfig(previewPort = process.env.ORSO_PREVIEW_PORT) {
   const port = Number(previewPort);
   if (!Number.isInteger(port) || port <= 0 || port > 65535) return null;
-  return { server: { hmr: { clientPort: port } } };
+  return { server: { ws: { clientPort: port } } };
 }
 
 const CONTENT_CONFIG_NAMES = ["content.config.ts", "content.config.js", "content.config.mjs", "content.config.mts"];
