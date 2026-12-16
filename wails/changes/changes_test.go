@@ -204,6 +204,22 @@ func TestCreateFetchesMainFirst(t *testing.T) {
 	}
 }
 
+func TestCreateEnvFetchesWithTheGivenEnv(t *testing.T) {
+	tmp := t.TempDir()
+	work := cloneWithOrigin(t, tmp)
+	origin := gitCLI(t, work, "config", "remote.origin.url")
+	// Redirect origin through env only: a fetch that sees env hits a missing repo.
+	env := []string{
+		"GIT_CONFIG_COUNT=1",
+		"GIT_CONFIG_KEY_0=url." + filepath.Join(tmp, "missing.git") + ".insteadOf",
+		"GIT_CONFIG_VALUE_0=" + origin,
+	}
+	if _, err := CreateEnv(work, "Fresh", env); err == nil {
+		t.Fatal("fetch should have used env and failed")
+	}
+	must(CreateEnv(work, "Fresh", nil))
+}
+
 func TestCreateFromLocalMainWhenDirtyEditsClashWithOrigin(t *testing.T) {
 	tmp := t.TempDir()
 	work := cloneWithOrigin(t, tmp)

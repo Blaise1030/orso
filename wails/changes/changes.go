@@ -189,7 +189,11 @@ func ensureClean(dir, action string) error {
 // Create fetches origin/<default> when there is a remote, creates a unique content/<slug>
 // branch from the latest default branch (DefaultBranch, usually main), checks it out and stores
 // the title in the branch description. Local-only projects branch from the local default branch.
-func Create(dir, rawTitle string) (*Change, error) {
+func Create(dir, rawTitle string) (*Change, error) { return CreateEnv(dir, rawTitle, nil) }
+
+// CreateEnv is Create with env (from GitHub.GitEnv) authenticating the fetch; nil falls back to
+// the user's own git setup.
+func CreateEnv(dir, rawTitle string, env []string) (*Change, error) {
 	title, err := DisplayTitle(rawTitle)
 	if err != nil {
 		return nil, err
@@ -213,7 +217,7 @@ func Create(dir, rawTitle string) (*Change, error) {
 	}
 	start := live
 	if hasRemote(dir, "origin") {
-		if _, err := git(dir, "fetch", "origin", live); err != nil {
+		if _, err := run(dir, env, "fetch", "origin", live); err != nil {
 			return nil, err
 		}
 		start = "origin/" + live
