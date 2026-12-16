@@ -146,13 +146,13 @@ describe("ScreenshotHost", () => {
     expect((answer.mock.calls[0]![2] as Blob).type).toBe("image/png");
   });
 
-  it("refuses a size it doesn't know, without loading anything", async () => {
+  // A newer daemon, or a bad one: the type says three, the wire can say anything.
+  it.each(["tv", "constructor"])("refuses a size it doesn't know (%s), without loading anything", async (device) => {
     mountHost();
-    // A newer daemon, or a bad one: the type says three, the wire can say anything.
-    hDaemon.daemon.emit({ ...REQUEST, device: "tv" as Device });
+    hDaemon.daemon.emit({ ...REQUEST, device: device as Device });
     await flushPromises();
     expect(captureFrame()).toBeNull();
-    expect(answer).toHaveBeenCalledWith("site-1", "r1", { error: 'Unknown device "tv".' });
+    expect(answer).toHaveBeenCalledWith("site-1", "r1", { error: `Unknown device "${device}".` });
   });
 
   it("asks for the first screen only: a frame laid out taller than the viewport is cut at 900", async () => {

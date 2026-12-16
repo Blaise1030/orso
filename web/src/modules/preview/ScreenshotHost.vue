@@ -101,7 +101,7 @@ async function onRequest(e: { projectId: string; requestId: string; path: string
   if (busy) return;
   busy = true;
   try {
-    if (!(e.device in HEIGHT)) throw new Error(`Unknown device "${e.device}".`);
+    if (!Object.hasOwn(HEIGHT, e.device)) throw new Error(`Unknown device "${e.device}".`);
     const access = await daemon.api.previewAccess(e.projectId);
     if (gone) return;
     const base = `${previewOrigin(access, daemon.config.value.origin)}/`;
