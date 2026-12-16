@@ -290,7 +290,9 @@ describe("ChangesBranchPicker", () => {
         expect(el.closest(".truncate")).toBeNull();
         expect(el.closest(".whitespace-normal")).not.toBeNull();
       }
+      // Layout can't be measured here; e2e/specs/changes/picker-long-branch.spec.ts checks nothing is clipped.
       expect(r.querySelector('[data-testid="change-pr-state"]')?.textContent?.trim()).toBe("Waiting for review");
+      expect(r.querySelector('[data-testid="change-remote"]')?.textContent?.trim()).toBe("Remote");
       wrapper.unmount();
     });
 

@@ -15,6 +15,15 @@ async function inside(inner: Locator, outer: Locator): Promise<boolean> {
   return !!a && !!b && a.x >= b.x && a.y >= b.y && a.x + a.width <= b.x + b.width && a.y + a.height <= b.y + b.height;
 }
 
+/** Whether all of `el`'s text is laid out: no ellipsis, line clamp or clipped overflow. */
+function shownInFull(el: Locator): Promise<boolean> {
+  // A badge truncates its inner label, so measure that when there is one.
+  return el.evaluate((e) => {
+    const t = e.querySelector('[data-slot="label"]') ?? e;
+    return t.scrollWidth <= t.clientWidth && t.scrollHeight <= t.clientHeight;
+  });
+}
+
 test("a long branch name and its tags are shown in full on the same row (#263)", async ({ page, orso }) => {
   const { origin, token, projectId, bareRemote, tmp, github } = orso;
   const branch = "feature/pricing-page-copy-with-a-long-name-that-keeps-going-and-going";
@@ -39,11 +48,15 @@ test("a long branch name and its tags are shown in full on the same row (#263)",
   await expect(state).toHaveText("Waiting for review");
   await expect(row.getByTestId("change-remote")).toBeVisible();
 
-  // The whole branch name is laid out, not clipped behind an ellipsis.
+  // The title, the whole branch name and both tags are laid out in full, inside the row, inside the list.
+  const title = row.locator('[data-slot="itemLabel"]');
   const branchText = row.locator('[data-slot="itemDescription"]');
+  const remote = row.getByTestId("change-remote");
+  await expect(title).toHaveText("Pricing page copy");
   await expect(branchText).toHaveText(branch);
-  expect(await branchText.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-  expect(await inside(branchText, row)).toBe(true);
-  expect(await inside(state, row)).toBe(true);
-  expect(await inside(row.getByTestId("change-remote"), row)).toBe(true);
+  for (const el of [title, branchText, state, remote]) {
+    expect(await shownInFull(el)).toBe(true);
+    expect(await inside(el, row)).toBe(true);
+  }
+  expect(await inside(row, page.getByTestId("changes-menu-content"))).toBe(true);
 });
