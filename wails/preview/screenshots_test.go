@@ -356,7 +356,7 @@ func TestAWindowsMessageReachesTheAgentShortAndOnOneLine(t *testing.T) {
 func TestASecondRequestWhileOneWaitsIsRefusedAndTheFirstIsNotDisturbed(t *testing.T) {
 	e := newShotEnv(t)
 	first, id := e.waiting(t)
-	if res := <-e.command(context.Background()); status(res.err) != 409 {
+	if res := <-e.command(context.Background()); status(res.err) != 409 || res.err.Error() != "A screenshot is already being taken, try again." {
 		t.Fatal(res.err)
 	}
 	if s, _ := e.answer(e.project, id, "image/png", png(10, 10)); s != 200 {

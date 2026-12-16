@@ -90,6 +90,7 @@ func (e *ctlEnv) answerAuthed(id string, authed bool) int {
 
 func TestTheRightHookTokenNeedsNoDaemonToken(t *testing.T) {
 	e := newCtlEnv(t)
+	e.reg.SetDevserver(e.project, Ready)
 	ch := e.events.subscribe()
 	done := make(chan int, 1)
 	go func() { s, _ := e.ctl("hook-secret"); done <- s }()
@@ -104,6 +105,7 @@ func TestTheRightHookTokenNeedsNoDaemonToken(t *testing.T) {
 
 func TestAnAnswerNeedsTheDaemonToken(t *testing.T) {
 	e := newCtlEnv(t)
+	e.reg.SetDevserver(e.project, Ready)
 	ch := e.events.subscribe()
 	done := make(chan int, 1)
 	go func() { s, _ := e.ctl("hook-secret"); done <- s }()
@@ -139,6 +141,7 @@ func TestCtlPreviewStatusAndRefresh(t *testing.T) {
 // older CLI) is the home page at desktop size.
 func TestTheAgentsPathAndDeviceReachTheWindow(t *testing.T) {
 	e := newCtlEnv(t)
+	e.reg.SetDevserver(e.project, Ready)
 	for _, c := range []struct {
 		body         map[string]string
 		path, device string
@@ -175,6 +178,45 @@ func TestABadDeviceOrAPathOffThePreviewIsRefusedAndNothingIsRequested(t *testing
 		if s, v := e.send("POST", "/api/ctl/screenshot", must(json.Marshal(bad)), nil); s != 400 {
 			t.Fatal(bad, s, v)
 		}
+	}
+	noCapture(t, ch)
+}
+
+func errMessage(v map[string]any) string {
+	m, _ := v["error"].(map[string]any)["message"].(string)
+	return m
+}
+
+// F3.2: a dev server that isn't up fails the command at once, saying its state, and no window
+// is asked (one that was would leave the command waiting 9 seconds for an answer).
+func TestADevServerThatIsNotReadyIsSaidAtOnceAndNoWindowIsAsked(t *testing.T) {
+	e := newCtlEnv(t)
+	ch := e.events.subscribe()
+	for _, c := range []struct{ state, want string }{
+		{Starting, "The dev server is starting, try again when it's ready."},
+		{Crashed, "The dev server crashed."},
+	} {
+		e.reg.SetDevserver(e.project, c.state)
+		if s, v := e.ctl("hook-secret"); s != 502 || errMessage(v) != c.want {
+			t.Fatal(c.state, s, v)
+		}
+	}
+	noCapture(t, ch)
+}
+
+// F3.2: the crash message comes with it, on one line.
+func TestACrashedDevServerGivesTheAgentItsCrashMessage(t *testing.T) {
+	e := newDevEnv(t, script(scriptFlaky))
+	w := e.watch()
+	e.create("site")
+	w.status("site", "crashed")
+	ch := e.events.subscribe()
+	RegisterCtl(e.mux, &Service{Projects: e.reg, DevServers: e.d, Screenshots: NewScreenshots(e.root, e.events)},
+		&fakeHooks{map[string]string{"site": "hook-secret"}}, e.events)
+	s, v := call(e.mux, "POST", "/api/ctl/screenshot", map[string]string{"project": "site", "token": "hook-secret"})
+	msg := errMessage(v)
+	if s != 502 || !strings.HasPrefix(msg, "The dev server crashed: ") || !strings.Contains(msg, "not yet") || strings.Contains(msg, "\n") {
+		t.Fatalf("%d %q", s, msg)
 	}
 	noCapture(t, ch)
 }
