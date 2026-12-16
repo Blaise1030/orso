@@ -4,6 +4,13 @@ import { installFakeDaemon } from "./daemon";
 
 installFakeDaemon();
 
+// Every visit starts with first-run setup: forget a dismiss saved by an earlier visit (see setup.ts).
+try {
+  localStorage.removeItem("cms:setup-dismissed");
+} catch {
+  // Storage can be blocked in an embedded frame: nothing was saved either.
+}
+
 // Show the chat docked beside the preview (the app floats it by default), unless the visitor chose.
 try {
   if (localStorage.getItem("orso.chat.panelLayout") === null) localStorage.setItem("orso.chat.panelLayout", "sidebar");
