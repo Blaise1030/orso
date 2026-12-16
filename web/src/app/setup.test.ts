@@ -39,8 +39,12 @@ describe("setupIncomplete", () => {
     expect(setupIncomplete(complete)).toBe(false);
   });
 
-  it("does not block on optional GitHub pieces", () => {
-    expect(setupIncomplete({ ...complete, git: false, gh: false, githubSignedIn: false })).toBe(false);
+  it("is true until GitHub is signed in", () => {
+    expect(setupIncomplete({ ...complete, githubSignedIn: false })).toBe(true);
+  });
+
+  it("does not block on the GitHub CLI or a system git", () => {
+    expect(setupIncomplete({ ...complete, git: false, gh: false })).toBe(false);
   });
 
   it("is true without a chat-ready assistant", () => {
@@ -78,10 +82,11 @@ describe("setupIncomplete", () => {
 });
 
 describe("onboardingStartStep", () => {
-  it("opens the first unfinished step", () => {
-    expect(onboardingStartStep({ chatReady: false, siteReady: false })).toBe(1);
-    expect(onboardingStartStep({ chatReady: true, siteReady: false })).toBe(2);
-    expect(onboardingStartStep({ chatReady: true, siteReady: true })).toBe(3);
+  it("opens the first unfinished step: GitHub, then site builder, then assistant", () => {
+    expect(onboardingStartStep({ githubSignedIn: false, siteReady: false })).toBe(1);
+    expect(onboardingStartStep({ githubSignedIn: false, siteReady: true })).toBe(1);
+    expect(onboardingStartStep({ githubSignedIn: true, siteReady: false })).toBe(2);
+    expect(onboardingStartStep({ githubSignedIn: true, siteReady: true })).toBe(3);
   });
 });
 

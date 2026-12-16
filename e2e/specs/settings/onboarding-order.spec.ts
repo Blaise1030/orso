@@ -1,0 +1,45 @@
+// Issue #388: first-run setup goes GitHub, then the site builder, then the assistant. GitHub is
+// required: step 1 has no "Skip for now", and Continue waits for the sign-in.
+import { expect, test } from "@playwright/test";
+
+import { startorso, type orsoEnv } from "../../fixtures/daemon";
+
+let orso: orsoEnv;
+test.beforeEach(async () => {
+  // Signed out of GitHub, site builder missing; the stub assistant is already chat-ready.
+  orso = await startorso({ setup: { gitServeMs: 0, nodeServeMs: 0 } });
+});
+test.afterEach(async () => {
+  await orso.stop();
+});
+
+test("setup opens on GitHub, needs the sign-in, then the site builder, and ends on the assistant", async ({ page }) => {
+  await page.goto(`${orso.origin}/?t=${orso.token}`);
+
+  const github = page.getByTestId("onboarding-step-github");
+  await expect(github).toHaveAttribute("data-active", "true");
+  await expect(github).toHaveAttribute("data-step", "1");
+  await expect(page.getByTestId("onboarding-dot-1")).toHaveAttribute("aria-label", "Step 1 of 3: GitHub");
+  await expect(page.getByTestId("onboarding-dot-2")).toHaveAttribute("aria-label", "Step 2 of 3: Site builder");
+  await expect(page.getByTestId("onboarding-dot-3")).toHaveAttribute("aria-label", "Step 3 of 3: Assistant");
+
+  await expect(page.getByTestId("onboarding-github-skip")).toHaveCount(0);
+  await expect(page.getByTestId("onboarding-next")).toBeDisabled();
+
+  // orso's own sign-in; the stub approves on the second poll and the form moves on.
+  await page.getByTestId("github-guide-sign-in-button").click();
+  const site = page.getByTestId("onboarding-step-site");
+  await expect(site).toHaveAttribute("data-active", "true");
+  await expect(site).toHaveAttribute("data-step", "2");
+
+  await page.getByTestId("onboarding-site-primary").click();
+  await expect(page.getByTestId("onboarding-site-ready")).toBeVisible({ timeout: 60_000 });
+
+  // The assistant is ready, so the last step offers Start building, which opens the shell.
+  const assistant = page.getByTestId("onboarding-step-assistant");
+  await expect(assistant).toHaveAttribute("data-active", "true");
+  await expect(assistant).toHaveAttribute("data-step", "3");
+  await expect(page.getByTestId("onboarding-next")).toHaveText("Start building");
+  await page.getByTestId("onboarding-next").click();
+  await expect(page.getByTestId("setup-check")).toHaveCount(0);
+});

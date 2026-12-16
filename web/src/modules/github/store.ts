@@ -4,6 +4,8 @@ import { ApiError } from "@/core/api";
 import { useDaemon } from "@/core/daemon";
 import type { DeviceStart, GithubRepo, GithubStatus, GithubUser, SetupStatus } from "@/core/types";
 import { errorMessage } from "@orso/utils";
+import { markRan } from "@/app/freshSetup";
+import { GH_COMMANDS } from "./guide";
 
 export const useGithubStore = defineStore("github", () => {
   const daemon = useDaemon();
@@ -95,6 +97,8 @@ export const useGithubStore = defineStore("github", () => {
           user.value = r.user;
           source.value = "oauth";
           device.value = null;
+          // No command runs for orso's own sign-in; dev fresh setup counts this instead.
+          markRan(GH_COMMANDS.signIn);
           break;
         case "expired":
           error.value = "The sign-in code expired. Try again.";

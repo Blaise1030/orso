@@ -9,6 +9,7 @@ vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 
 import { ApiError } from "@/core/api";
 import { useGithubStore } from "./store";
+import { enableFreshSetup, freshHidesGithubUser } from "@/app/freshSetup";
 
 const ada = { login: "ada", id: 42, name: "Ada", avatarUrl: "a.png" };
 
@@ -133,6 +134,19 @@ describe("github store", () => {
     await stale;
     expect(gh.user).toEqual(ada);
     expect(gh.source).toBe("oauth");
+  });
+
+  it("in dev fresh setup, an in-app sign-in counts as the GitHub sign-in step done", async () => {
+    enableFreshSetup(true);
+    const gh = setup({
+      githubDeviceStart: vi.fn(async () => ({ userCode: "C", verificationUri: "u", expiresIn: 900, interval: 1 })),
+      githubDevicePoll: vi.fn(async () => ({ status: "signedIn", user: ada })),
+    });
+    expect(freshHidesGithubUser()).toBe(true);
+    await gh.signIn();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(freshHidesGithubUser()).toBe(false);
+    enableFreshSetup(false);
   });
 
   it("signs out", async () => {

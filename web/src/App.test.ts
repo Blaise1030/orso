@@ -90,8 +90,15 @@ describe("App setup gate", () => {
     expect(w.find("[data-testid='shell']").exists()).toBe(false);
   });
 
-  it("opens the shell when only optional GitHub pieces are missing", async () => {
-    const { w } = mountWith({ ...complete, gh: false, githubSignedIn: false });
+  it("shows setup when GitHub isn't signed in, even with an assistant and the site builder", async () => {
+    const { w } = mountWith({ ...complete, githubSignedIn: false });
+    await flushPromises();
+    expect(w.find("[data-testid='setup-check']").exists()).toBe(true);
+    expect(w.find("[data-testid='shell']").exists()).toBe(false);
+  });
+
+  it("opens the shell when only the GitHub CLI is missing", async () => {
+    const { w } = mountWith({ ...complete, gh: false });
     await flushPromises();
     expect(w.find("[data-testid='setup-check']").exists()).toBe(false);
     expect(w.find("[data-testid='shell']").exists()).toBe(true);

@@ -60,13 +60,18 @@ const tripwireCalls = () => (fs.existsSync(tripwireLog) ? fs.readFileSync(tripwi
 test("onboarding, the starter and an assistant commit never run a git from PATH", async ({ page }) => {
   await page.goto(`${orso.origin}/?t=${orso.token}`);
 
+  // Step 1 is GitHub: sign in with orso's own sign-in (the stub approves on its second poll).
+  await expect(page.getByTestId("onboarding-step-github")).toHaveAttribute("data-active", "true");
+  await page.getByTestId("github-guide-sign-in-button").click();
+
   // Onboarding step 2: the Site builder downloads Node and orso's git.
   await expect(page.getByTestId("onboarding-step-site")).toHaveAttribute("data-active", "true");
   await page.getByTestId("onboarding-site-primary").click();
   await expect(page.getByTestId("onboarding-site-ready")).toBeVisible();
 
-  // Step 3 is GitHub; a new user can leave it for later.
-  await expect(page.getByTestId("onboarding-step-github")).toHaveAttribute("data-active", "true");
+  // Step 3 is the assistant, already set up here: Start building.
+  await expect(page.getByTestId("onboarding-step-assistant")).toHaveAttribute("data-active", "true");
+  await expect(page.getByTestId("onboarding-next")).toHaveText("Start building");
   await page.getByTestId("onboarding-next").click();
 
   // The Projects screen: create the starter site.
