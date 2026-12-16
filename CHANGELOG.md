@@ -1,5 +1,33 @@
 # Changelog
 
+## v0.1.32
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.31...v0.1.32)
+
+### Features
+
+- **site:** Start the /try demo with first-run setup ([#389](https://github.com/Blaise1030/CMS/pull/389))
+- **setup:** Order first-run setup as GitHub, then site builder, then assistant ([#392](https://github.com/Blaise1030/CMS/pull/392))
+
+### Fixes
+
+- **changes:** Show long task titles and branch names in full in the picker ([#391](https://github.com/Blaise1030/CMS/pull/391))
+- **site:** Import the assistant module through its index in the /try demo ([#396](https://github.com/Blaise1030/CMS/pull/396))
+
+## v0.1.31
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.30...v0.1.31)
+
+### Features
+
+- **github:** Sign in to GitHub without the GitHub CLI ([#358](https://github.com/Blaise1030/CMS/pull/358))
+- **site:** Add comparison pages for Builder.io, Decap/Tina and Astro CMS options ([#380](https://github.com/Blaise1030/CMS/pull/380))
+- **site:** Add a feedback link and the founder's X account ([#376](https://github.com/Blaise1030/CMS/pull/376))
+- **site:** Add a /brand page with the logo, wordmark, colours and social card ([#379](https://github.com/Blaise1030/CMS/pull/379))
+- **platform:** Report one build-time version everywhere ([#374](https://github.com/Blaise1030/CMS/pull/374))
+- **wails:** Link the update for the Mac's chip in the Go app ([#375](https://github.com/Blaise1030/CMS/pull/375))
+- **release:** Ship the Go app and CLI in releases ([#385](https://github.com/Blaise1030/CMS/pull/385))
+
 ## v0.1.30
 
 [compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.29...v0.1.30)

@@ -36,7 +36,7 @@ export const site = {
   release: {
     repo: "https://github.com/Blaise1030/orso",
     /** Shown in the thank-you popup after a download. */
-    coffeeUrl: "https://buymeacoffee.com/blaisetionS",
+    sponsorUrl: "https://github.com/sponsors/Blaise1030",
     /** "Tell me what broke" link beside the download buttons: opens a new GitHub issue. */
     feedbackUrl: "https://github.com/Blaise1030/orso/issues/new",
     downloads: [
@@ -67,7 +67,7 @@ export const site = {
       More: [
         { key: "reportIssue", href: "https://github.com/Blaise1030/orso/issues/new?template=bug_report.yml" },
         { key: "requestFeature", href: "https://github.com/Blaise1030/orso/issues/new?template=feature_request.yml" },
-        { key: "coffee", href: "https://buymeacoffee.com/blaisetionS" },
+        { key: "sponsor", href: "https://github.com/sponsors/Blaise1030" },
       ],
     } as Record<string, FooterLink[]>,
   },

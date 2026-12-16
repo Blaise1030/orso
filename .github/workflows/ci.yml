@@ -1,9 +1,8 @@
 name: CI
 
-# Manual only. This is not a merge gate: each build task is verified on the author's machine
-# before its PR (docs/conventions/verification.md), so nothing waits on this workflow.
-# Run it by hand (Actions -> CI -> Run workflow) for a clean-machine check, e.g. on the
-# release PR, or for the Linux daemon build a macOS machine can't cover.
+# The gate before review: the agent or author runs it on their pushed branch
+# (`gh workflow run ci.yml --ref <branch>`) and fixes failures until it is green
+# (docs/conventions/verification.md). Manual trigger only, so it runs once per push the author chooses.
 # A manual run executes every job and every test: the `changes` job treats it as "everything".
 on:
   workflow_dispatch:
@@ -46,6 +45,22 @@ jobs:
           cache-dependency-path: wails/go.sum
       - name: Test the test selection
         run: node --test .github/scripts/ci-select.test.mjs .github/scripts/test-affected.test.mjs
+      # orso is Go only: nothing outside wails/ and the history docs names Rust's build tool or a
+      # Rust source path. `carg[o]` matches the same word as the spec's grep without matching itself.
+      - name: No Rust left
+        run: |
+          for p in src tests build.rs Cargo.toml Cargo.lock src-tauri; do
+            if [ -e "$p" ]; then echo "::error::$p is back"; exit 1; fi
+          done
+          # git grep: 0 = a match, 1 = none, anything else = it couldn't search.
+          rc=0
+          git grep -n -e 'carg[o]' -e 'src/[a-z_/]*\.rs' -e 'tests/[a-z_/]*\.rs' -- ':!wails' ':!CHANGELOG.md' ':!docs/specs' ':!docs/plans' ':!docs/retros' ':!docs/perf' || rc=$?
+          if [ "$rc" -ne 1 ]; then
+            echo "::error::Rust references found (listed above), or git grep failed (exit $rc)"; exit 1
+          fi
+          # The release audit and the route contracts name the Go tools and tests.
+          grep -q 'govulncheck ./...' docs/conventions/ai-sdlc.md || { echo "::error::ai-sdlc.md must name govulncheck ./..."; exit 1; }
+          grep -q 'wails/server/routes_test.go' docs/conventions/testing.md || { echo "::error::testing.md must name wails/server/routes_test.go"; exit 1; }
       # A change inside one module runs that module's e2e specs, plus those of every module
       # that depends on it. Shared code, a manual run, or a change to CI itself runs everything.
       - name: Select tests

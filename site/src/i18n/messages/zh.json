@@ -39,7 +39,7 @@
       "blogTopics": "博客主题",
       "llms": "llms.txt",
       "reportIssue": "报告问题",
-      "coffee": "请我喝杯咖啡",
+      "sponsor": "在 GitHub 上赞助",
       "portfolio": "作品集",
       "github": "GitHub"
     },
@@ -53,10 +53,9 @@
     "thanksTitle": "感谢下载 Orso",
     "thanksDescription": "下载即将开始。",
     "macSteps": "打开 DMG，将 Orso 拖到 Applications 文件夹。Orso 尚未通过 Apple 公证，因此 macOS 会在首次打开时阻止它：请打开 System Settings → Privacy & Security 并点击 Open Anyway，或运行一次以下命令：",
-    "macCost": "公证每年需要 $99。如果 Orso 对你有帮助，请我喝杯咖啡就能帮忙分担这笔费用。",
-    "coffee": "请我喝杯咖啡",
-    "later": "以后再说",
-    "otherNote": "Orso 免费提供，是我利用业余时间开发的。如果它对你有用，请我喝杯咖啡，帮它继续走下去。"
+    "macCost": "公证每年需要 $99。如果 Orso 对你有帮助，赞助能帮忙分担这笔费用。",
+    "sponsor": "在 GitHub 上赞助",
+    "later": "以后再说"
   },
   "search": {
     "hint": "输入关键词查找页面，然后按 Enter 打开。",

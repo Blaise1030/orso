@@ -6,7 +6,7 @@ schema in `orsoSchema.ts` (`schemaForm.ts` + `SchemaField.vue`), with a YAML/JSO
 (`SettingsEditor.vue`, CodeMirror) one click away. The form knows no setting by name: labels,
 help text, placeholders and hidden keys come from each schema node's `.meta()`
 (`title`, `description`, `default`, `examples`, `hidden`). To add or change a setting, change
-`orsoSchema.ts` (with its `.meta()`), `schemas/orso.schema.json` and `src/settings.rs` together;
+`orsoSchema.ts` (with its `.meta()`), `schemas/orso.schema.json` and `wails/settings/settings.go` together;
 `schemaForm.test.ts` fails when the zod keys or help text drift from the JSON Schema.
 `settingsLint.ts` turns syntax, schema and daemon problems into inline diagnostics.
 Keybindings (`KeybindingSettings.vue`) edits the registry in `@/lib/keybindings`; the recording, refusal and conflict rules are in `keybindingEditor.ts`, and it pauses the dispatcher (`setDispatchSuspended`) while a key is recorded.

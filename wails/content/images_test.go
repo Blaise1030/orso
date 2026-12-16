@@ -19,7 +19,7 @@ import (
 )
 
 func fixture(name string) []byte {
-	return must(os.ReadFile(filepath.Join("../../tests/fixtures/images", name)))
+	return must(os.ReadFile(filepath.Join("testdata/images", name)))
 }
 
 var (

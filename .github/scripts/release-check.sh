@@ -6,7 +6,7 @@
 #   F3.1 the 8 CLI tarballs and their .sha256, each holding the Go orso binary for its target
 #   F3.2 scripts/install.sh, pointed at the local files, installs an orso that prints the version
 #   F3.3 homebrew-formula.sh points at those tarballs and checksums
-#   and the workflows: no cargo or Tauri, DMG upload needs the Go build, e2e runs the Linux Go binary.
+#   and the workflows: no Rust or Tauri, DMG upload needs the Go build, e2e runs the Linux Go binary.
 # F3.2 runs on this machine's own target: Linux x86_64 needs a Linux host (or Docker).
 # usage: .github/scripts/release-check.sh [--no-build]   (macOS; --no-build checks an earlier build)
 set -euo pipefail
@@ -113,7 +113,7 @@ ruby -ryaml -e '
   check[d.keys.sort == %w[build-go upload], "F1.1 desktop-release has only the Go build and the upload (#{d.keys.join(", ")})"]
   check[Array(d["upload"]["needs"]) == ["build-go"] && d["upload"]["if"].nil?, "F1.1 upload needs build-go and fails when it fails"]
   check[d["build-go"]["steps"].any? { |s| s["run"].to_s.include?(".github/scripts/release-dmg.sh") }, "F1.1 build-go runs release-dmg.sh"]
-  check[!File.read(".github/workflows/release.yml").match?(/cargo|rust/i), "F3.1 release.yml has no cargo or Rust"]
+  check[!File.read(".github/workflows/release.yml").match?(/rust/i), "F3.1 release.yml has no Rust"]
   check[!File.read(".github/workflows/desktop-release.yml").match?(/tauri|orso-go-/i), "F1.1 desktop-release.yml names no Tauri or orso-go- asset"]
   tap = r["publish"]["steps"].map { |s| s["run"].to_s }.find { |run| run.include?("homebrew-formula.sh") }.to_s
   check[tap.include?("git@github.com:Blaise1030/homebrew-tap.git tap") && tap.include?(%(homebrew-formula.sh "$VERSION" dist > tap/Formula/orso.rb)) && tap.include?("git push"),

@@ -10,7 +10,7 @@ import { relativeFile, type PickedElement } from "./elementPicker";
 import { dataUrlToBlob, type PickPoint } from "./frameBridge";
 import { createPinClient, type CanvasPin } from "./pinClient";
 
-/** The daemon refuses longer text (`src/preview/http.rs`); check first so no chat starts for a pin it would refuse. */
+/** The daemon refuses longer text (`wails/preview/http.go`); check first so no chat starts for a pin it would refuse. */
 const NOTE_MAX_BYTES = 4000;
 const PAGE_TEXT_MAX_BYTES = 4000;
 /** The frames on the canvas board. */

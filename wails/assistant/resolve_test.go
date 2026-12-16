@@ -195,7 +195,7 @@ func TestParseACPOverrideIgnoresBadJSON(t *testing.T) {
 
 func registry(t *testing.T) (*ACPRegistry, string) {
 	dir := t.TempDir()
-	fixture := string(must(os.ReadFile("../../src/assistant/runtime/testdata/acp-registry-fixture.json")))
+	fixture := string(must(os.ReadFile("testdata/acp-registry-fixture.json")))
 	return ACPRegistryFromIndexJSON(dir, fixture), dir
 }
 

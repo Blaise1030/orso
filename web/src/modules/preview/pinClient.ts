@@ -3,7 +3,7 @@ import type { DaemonConfig } from "@/core/config";
 import type { Device } from "@/components/ui/browser-frame";
 
 /**
- * A canvas comment pin as the daemon stores it (`src/preview/pins.rs`). The pin types and this
+ * A canvas comment pin as the daemon stores it (`wails/preview/pins.go`). The pin types and this
  * client live in the preview module: the daemon's pin routes belong to it, not to the shared
  * API client.
  */

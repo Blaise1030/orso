@@ -2,7 +2,7 @@ import { z } from "zod";
 
 /**
  * `orso.json` as zod, mirroring `schemas/orso.schema.json` and the daemon's checks in
- * `src/settings.rs`. Objects are loose: the daemon keeps unknown keys, so they are allowed here.
+ * `wails/settings/settings.go`. Objects are loose: the daemon keeps unknown keys, so they are allowed here.
  * The daemon stays the authority on save; this schema drives the editor's inline lint.
  */
 

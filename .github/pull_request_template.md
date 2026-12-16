@@ -14,7 +14,7 @@ Open as a draft until verification passes; mark ready for review after.
 
 ## How it was tested
 
-<!-- The verification commands run locally (docs/conventions/verification.md) with their results, and tests added or changed. Local runs are the gate: CI is manual-only. -->
+<!-- The green ci.yml run on the latest commit (link), the local checks you ran (docs/conventions/verification.md) with their results, and tests added or changed. CI is the gate: run it with `gh workflow run ci.yml --ref <branch>` and fix it until green. -->
 
 ## Review
 
@@ -23,7 +23,7 @@ Open as a draft until verification passes; mark ready for review after.
 ## Evidence
 
 <!--
-UI changes (web/, src-tauri/ windows, packages/astro/ overlays): embed a demo recorded with the demo helper in `e2e/landing/demokit/`
+UI changes (web/, the Mac app's window in wails/, packages/astro/ overlays): embed a demo recorded with the demo helper in `e2e/landing/demokit/`
 (cursor, clicks, zooms, captions) inline here, plus screenshots of any states the video doesn't reach (empty, error, loading).
 Agents: reference the file in this section, e.g. `![demo](./docs/demos/145-readonly.mp4)`, and pass it with
 `gh pr create --attach` or `gh pr edit --attach` (gh 2.105+). gh uploads it and rewrites the reference to the hosted

@@ -5,7 +5,8 @@ import {
   cleanupTask, currentTask, startTask, closedInbox, commentOnReview, decideReview, deployLink, deployState, draftTask, publishTask, readyTask,
   reviewConversation, reviewDetail, REVIEW_HEAD, canStartTask, reviewDiff, reviewInbox, reviewPreview, shareTask, taskGone, taskPrUrl, taskStatus,
 } from "./review";
-import type { GithubStatus, Project, SetupStatus } from "@/core/types";
+import type { Project } from "@/core/types";
+import * as setup from "./setup";
 
 export const DEMO_PROJECT: Project = {
   id: "demo",
@@ -16,22 +17,6 @@ export const DEMO_PROJECT: Project = {
   repo: "orso/site",
 };
 
-const SETUP: SetupStatus = {
-  git: true,
-  gh: true,
-  githubSignedIn: true,
-  providers: [{ id: "claude", name: "Claude Code", available: true, installed: true, signedIn: true, chatReady: true }],
-  projectsDir: "/Users/you/Orso",
-  setupDismissed: true,
-  assistantOrder: null,
-};
-
-const GITHUB: GithubStatus = {
-  configured: true,
-  deviceFlow: false,
-  source: "cli",
-  user: { login: "you", id: 1, name: "You", avatarUrl: "" },
-};
 
 export type Hit = { body: unknown; status?: number } | Response | null;
 type Handler = (m: RegExpMatchArray, query: URLSearchParams, body: unknown) => Hit | Promise<Hit>;
@@ -40,8 +25,15 @@ type Handler = (m: RegExpMatchArray, query: URLSearchParams, body: unknown) => H
 const routes: [string, RegExp, Handler][] = [
   ["GET", /^\/api\/health$/, () => ({ body: { ok: true, version: "demo" } })],
   ["GET", /^\/api\/projects$/, () => ({ body: { projects: [DEMO_PROJECT] } })],
-  ["GET", /^\/api\/setup\/status$/, () => ({ body: SETUP })],
-  ["GET", /^\/api\/github\/status$/, () => ({ body: GITHUB })],
+  ["GET", /^\/api\/setup\/status$/, () => ({ body: setup.setupStatus() })],
+  ["POST", /^\/api\/setup\/dismiss$/, () => ({ body: setup.dismissSetup() })],
+  ["GET", /^\/api\/setup\/runtimes$/, () => ({ body: setup.setupRuntimes() })],
+  ["POST", /^\/api\/setup\/runtimes\/node\/(download|retry)$/, () => ({ body: setup.downloadNode() })],
+  ["POST", /^\/api\/setup\/runtimes\/node\/cancel$/, () => ({ body: setup.cancelNode() })],
+  ["GET", /^\/api\/github\/status$/, () => ({ body: setup.githubStatus() })],
+  ["POST", /^\/api\/github\/device$/, () => ({ body: setup.deviceStart() })],
+  ["POST", /^\/api\/github\/device\/poll$/, () => ({ body: setup.devicePoll() })],
+  ["POST", /^\/api\/github\/signout$/, () => ({ body: setup.githubSignOut() })],
   ["GET", /^\/api\/setup\/rail-order$/, () => ({ body: { order: null } })],
   ["GET", /^\/api\/setup\/keybindings$/, () => ({ body: { overrides: null } })],
   ["GET", /^\/api\/setup\/features$/, () => ({ body: { enabled: [] } })],
@@ -115,9 +107,8 @@ const routes: [string, RegExp, Handler][] = [
   ["POST", /^\/api\/projects\/[^/]+\/reviews\/\d+\/comments$/, (_m, _q, body) => ({ body: commentOnReview(String((body as { body?: string })?.body ?? "")) })],
   ["GET", /^\/api\/projects\/[^/]+\/pins$/, () => ({ body: { pins: [] } })],
   ["GET", /^\/api\/projects\/[^/]+\/preview$/, () => ({ body: { port: 4321, token: null } })],
-  ["GET", /^\/api\/chat\/providers$/, () => ({ body: { providers: [{ id: "claude", command: ["claude"], acp: ["claude-acp"], displayName: "Claude Code" }] } })],
+  ["GET", /^\/api\/chat\/providers$/, () => ({ body: { providers: setup.chatProviders() } })],
   ["GET", /^\/api\/chat\/providers\/[^/]+\/models$/, () => ({ body: { models: [{ id: "default", name: "Default" }] } })],
-  ["GET", /^\/api\/setup\/runtimes$/, () => ({ body: { providers: SETUP.providers } })],
   ["GET", /^\/api\/chat\/[^/]+\/([^/]+)$/, (m) => {
       const history = chatHistory(decodeURIComponent(m[1]!));
       return history ? { body: history } : { body: { error: { code: "NOT_FOUND", message: "no such chat" } }, status: 404 };

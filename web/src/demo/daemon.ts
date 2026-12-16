@@ -1,6 +1,7 @@
 import type { DaemonEvent, UiChunk } from "@/core/types";
 import { bindAgent } from "./agent";
 import { route } from "./fixtures";
+import { bindSetup, terminalScript } from "./setup";
 
 /** Where the fake daemon "lives": a path prefix on the page's own origin, so no CORS or tokens. */
 const isDaemonPath = (path: string) => path.startsWith("/api/") || path.startsWith("/ws");
@@ -39,6 +40,37 @@ class FakeSocket {
   }
 }
 
+/** `/ws/terminal`: plays the setup command's scripted output, then reports how it exited. */
+class FakeTerminal {
+  onopen: ((ev: unknown) => void) | null = null;
+  onmessage: ((ev: { data: unknown }) => void) | null = null;
+  onclose: ((ev: unknown) => void) | null = null;
+  onerror: ((ev: unknown) => void) | null = null;
+  readyState = 1;
+  binaryType = "arraybuffer";
+  private closed = false;
+  constructor(url: string) {
+    const script = terminalScript(new URL(url, location.href).searchParams.get("command") ?? "");
+    void this.play(script);
+  }
+  private async play(script: ReturnType<typeof terminalScript>) {
+    const text = new TextEncoder();
+    const lines = script?.lines ?? ["This demo only runs the setup steps."];
+    for (const line of lines) {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      if (this.closed) return;
+      this.onmessage?.({ data: text.encode(`${line}\r\n`).buffer });
+    }
+    script?.done();
+    if (!this.closed) this.onmessage?.({ data: JSON.stringify({ type: "exit", code: script ? 0 : 1 }) });
+  }
+  send() {}
+  close() {
+    this.closed = true;
+    this.readyState = 3;
+  }
+}
+
 /** Chat chunks the fake daemon streams, by chat id (the app reads them over `EventSource`). */
 const chatStreams = new Map<string, Set<(chunk: UiChunk) => void>>();
 export function emitChunk(chatId: string, chunk: UiChunk) {
@@ -68,6 +100,7 @@ class FakeEventSource {
 /** Route the app's daemon traffic to the in-memory fixtures. Call once, before the app starts. */
 export function installFakeDaemon() {
   bindAgent({ chunk: emitChunk, event: emit });
+  bindSetup(emit);
   const realFetch = window.fetch.bind(window);
   window.fetch = async (input, init) => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, location.href);
@@ -91,6 +124,7 @@ export function installFakeDaemon() {
   window.WebSocket = new Proxy(RealSocket, {
     construct(target, args: ConstructorParameters<typeof WebSocket>) {
       const path = new URL(String(args[0]), location.href).pathname;
+      if (path === "/ws/terminal") return new FakeTerminal(String(args[0])) as unknown as WebSocket;
       return isDaemonPath(path) ? (new FakeSocket() as unknown as WebSocket) : new target(...args);
     },
   });

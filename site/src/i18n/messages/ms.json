@@ -39,7 +39,7 @@
       "blogTopics": "Topik blog",
       "llms": "llms.txt",
       "reportIssue": "Laporkan isu",
-      "coffee": "Belanja saya kopi",
+      "sponsor": "Taja di GitHub",
       "portfolio": "Portfolio",
       "github": "GitHub"
     },
@@ -53,10 +53,9 @@
     "thanksTitle": "Terima kasih kerana memuat turun Orso",
     "thanksDescription": "Muat turun anda akan bermula sebentar lagi.",
     "macSteps": "Buka DMG dan seret Orso ke Applications. Orso belum dinotarikan oleh Apple, jadi macOS akan menyekatnya pada kali pertama: buka System Settings → Privacy & Security dan klik Open Anyway, atau jalankan arahan ini sekali:",
-    "macCost": "Notarisasi berharga $99 setahun. Jika Orso berguna untuk anda, belanja kopi dapat membantu menampung kosnya.",
-    "coffee": "Belanja saya kopi",
-    "later": "Mungkin lain kali",
-    "otherNote": "Orso percuma dan dibina pada masa lapang saya. Jika ia berguna untuk anda, belanja kopi membantu memastikan ia terus berjalan."
+    "macCost": "Notarisasi berharga $99 setahun. Jika Orso berguna untuk anda, tajaan membantu menampung kosnya.",
+    "sponsor": "Taja di GitHub",
+    "later": "Mungkin lain kali"
   },
   "search": {
     "hint": "Taip untuk mencari halaman, kemudian tekan Enter untuk membukanya.",

@@ -1,6 +1,6 @@
 package github
 
-// Ports of the src/github/mod.rs unit tests that cover the ported code (see PORT.md).
+// Ports of the src/github/mod.rs unit tests that cover the ported code.
 
 import (
 	"encoding/json"

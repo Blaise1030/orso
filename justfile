@@ -72,16 +72,6 @@ inp: build
     pnpm -C e2e exec playwright test -c perf/playwright.config.ts
 
 
-# Desktop app (Tauri): a window that runs the daemon and loads its UI; quitting stops the daemon.
-desktop-dev:
-    pnpm -C src-tauri install --frozen-lockfile
-    pnpm -C src-tauri tauri dev
-
-# Bundle orso.app + .dmg (builds the release daemon as the sidecar first)
-desktop-build:
-    pnpm -C src-tauri install --frozen-lockfile
-    pnpm -C src-tauri tauri build
-
 # Needs `pnpm -C web build`; `go generate ./static` embeds it. `-headless` runs only the daemon.
 # Wails desktop shell on the Go daemon (wails/server, in-process, :7800).
 wails *args:

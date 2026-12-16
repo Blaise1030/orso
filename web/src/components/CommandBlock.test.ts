@@ -59,11 +59,11 @@ describe("CommandBlock", () => {
 });
 
 describe("the daemon's Terminal allowlist", () => {
-  // The daemon runs only the commands in src/terminal/mod.rs `ALLOWED`; every command a
+  // The daemon runs only the commands in wails/terminal/terminal.go `Allowed`; every command a
   // guide offers to run must be there, word for word, or its button fails.
-  const rust = readFileSync(resolve(__dirname, "../../../src/terminal/mod.rs"), "utf8");
+  const daemon = readFileSync(resolve(__dirname, "../../../wails/terminal/terminal.go"), "utf8");
   const allowed = new Set(
-    [...(rust.match(/pub const ALLOWED[^;]*;/s)?.[0] ?? "").matchAll(/^\s*"([^"]+)",/gm)].map((m) => m[1]),
+    [...(daemon.match(/var Allowed = \[\]string\{[^}]*\}/s)?.[0] ?? "").matchAll(/^\s*"([^"]+)",/gm)].map((m) => m[1]),
   );
 
   const guideCommands = [

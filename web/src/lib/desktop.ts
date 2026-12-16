@@ -7,7 +7,7 @@ export function isMacDesktop(): boolean {
   return document.documentElement.dataset.desktop === "macos";
 }
 
-/** Whether the keyboard is a Mac's, where Mod is ⌘. A browser on a Mac counts; `isMacDesktop` is the Tauri shell. */
+/** Whether the keyboard is a Mac's, where Mod is ⌘. A browser on a Mac counts; `isMacDesktop` is the Mac app. */
 export function isMacPlatform(): boolean {
   return typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 }

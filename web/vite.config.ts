@@ -5,7 +5,7 @@ import ui from "@nuxt/ui/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { pwaOptions } from "./pwa.config.ts";
 
-// `just desktop-dev` moves both so it can run next to `just dev`; the desktop shell reads
+// Set both to run a second copy next to `just dev`; the desktop shell reads
 // ORSO_DAEMON_PORT too, to start its daemon where this proxies.
 const daemonPort = process.env.ORSO_DAEMON_PORT ?? "7800";
 const uiPort = Number(process.env.ORSO_VITE_PORT ?? 5173);
@@ -134,6 +134,9 @@ export default defineConfig(({ mode }) => ({
     ],
     dedupe: ["vue"],
   },
+  // The demo reads the marketing site's sources as `?raw` strings (src/demo/repo.ts). Vite would still
+  // transform `site/src/site.ts`, loading its tsconfig, which extends `astro`: absent unless `site/` is installed.
+  oxc: { exclude: [/\.js$/, /\/site\/src\//] },
   test: {
     // The shared package's tests import test tools from here, not from their own (absent) node_modules.
     alias: { "@vue/test-utils": path.resolve(import.meta.dirname, "node_modules/@vue/test-utils") },

@@ -33,7 +33,7 @@ export const APP_SETTINGS_TABS: readonly AppSettingsTab[] = [
 const ProjectPreviewPage = { name: "ProjectPreviewPage", render: () => null };
 
 // Project pages live under `/p/`, the prefix the daemon serves `index.html` for (see
-// `SPA_ROUTE_PREFIXES` in src/static.rs), so deep links and reloads work.
+// `spaRoutePrefixes` in wails/static/static.go), so deep links and reloads work.
 export const routes: RouteRecordRaw[] = [
   { path: "/", name: "home", component: HomePage },
   { path: "/settings", name: "app-settings", component: AppSettingsPage },

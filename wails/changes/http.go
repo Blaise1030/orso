@@ -239,7 +239,9 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request) {
 			if err := s.saveEdits(*req.Project, p, true); err != nil {
 				return nil, err
 			}
-			change, err := Create(p.Dir, *req.Title)
+			// Not signed in: nil env, so git uses the user's own credentials (or a local project).
+			env, _ := s.GitHub.GitEnv()
+			change, err := CreateEnv(p.Dir, *req.Title, env)
 			if err == nil && req.Description != nil {
 				err = SetDescription(p.Dir, change.Branch, *req.Description)
 			}

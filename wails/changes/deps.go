@@ -1,7 +1,7 @@
 package changes
 
 // Seams to other modules. Each is the narrowest interface this package needs; the daemon wires
-// the real implementations (see PORT.md "Interfaces for the integrator").
+// the real implementations (wails/server/adapters.go).
 
 import (
 	"sync"

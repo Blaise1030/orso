@@ -458,7 +458,7 @@ func TestDeleteBuiltinIsRejected(t *testing.T) {
 }
 
 func TestRegistryAddWithoutLicenseAckFails(t *testing.T) {
-	fixture, err := os.ReadFile("../../src/assistant/runtime/testdata/acp-registry-fixture.json")
+	fixture, err := os.ReadFile("../assistant/testdata/acp-registry-fixture.json")
 	if err != nil {
 		t.Fatal(err)
 	}
