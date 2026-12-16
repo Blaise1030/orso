@@ -14,7 +14,7 @@ const ui = {
   viewport: "max-h-[min(480px,60vh)] divide-y divide-default",
   input: "[&>input]:h-9",
   itemLabel: "text-clip whitespace-normal break-words",
-  itemDescription: "text-clip whitespace-normal break-all",
+  itemDescription: "text-clip whitespace-normal break-words",
 };
 
 const searchInput = { "data-testid": "changes-search" } as Omit<InputProps, "modelValue" | "defaultValue">;
