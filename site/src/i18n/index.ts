@@ -1,7 +1,7 @@
 /**
- * Site translations. Copy lives in `messages/<locale>.json`: `en.json` is the source Crowdin
- * translates, and Crowdin writes `zh.json`, `ms.json` and so on next to it. Any key a locale
- * hasn't translated yet falls back to English, so a page never shows a blank or a raw key.
+ * Site translations. Copy lives in `messages/<locale>.json`: `en.json` is the source, and
+ * `zh.json`, `ms.json` and so on sit next to it. Any key a locale hasn't translated yet falls
+ * back to English, so a page never shows a blank or a raw key.
  *
  * In an Astro component:
  *   const { t, locale, path } = getI18n(Astro.url);
@@ -28,7 +28,7 @@ const catalog = (locale: Locale): Tree | undefined => catalogs[`./messages/${loc
 const lookup = (tree: Tree | undefined, key: string): string | Tree | undefined =>
   key.split(".").reduce<string | Tree | undefined>((node, part) => (node && typeof node === "object" ? node[part] : undefined), tree);
 
-/** Crowdin can export untranslated strings as empty; treat those as missing. */
+/** Empty strings count as missing so the English fallback is used. */
 const present = <T>(value: T) => (value === "" ? undefined : value);
 
 /** English with the locale's translations laid over it, key by key. */
