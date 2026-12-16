@@ -1,7 +1,7 @@
 import type { FieldDescriptor } from "@/core/types";
 
 /**
- * Whether `value` holds a read-only value the daemon refuses to drop (`src/content/validate.rs`,
+ * Whether `value` holds a read-only value the daemon refuses to drop (`wails/content/validate.go`,
  * `held_readonly`): absent, null, "", [] and {} hold none.
  */
 export function holdsReadonly(d: FieldDescriptor | undefined, value: unknown): boolean {

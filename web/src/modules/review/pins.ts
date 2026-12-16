@@ -4,7 +4,7 @@ import { htmlComments } from "./markdownText";
 
 /**
  * A screenshot comment pinned to the area it was left on. The daemon writes each one into its
- * review as a hidden `<!-- orso:pin {…} -->` line (see `src/review/shots.rs`), with the area in
+ * review as a hidden `<!-- orso:pin {…} -->` line (see `wails/review/shots.go`), with the area in
  * the page's own CSS px; this reads them back.
  */
 export interface ReviewPin {

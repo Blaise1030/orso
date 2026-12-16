@@ -2,15 +2,15 @@
 // Run: node scripts/gen-icons.mjs   (needs `rsvg-convert`, e.g. `brew install librsvg`)
 // Writes icon-192/512, maskable-512 and apple-touch-icon PNGs plus the orso-logo/orso-mark SVGs:
 // the cube (its dark-theme colours) inside the middle 62.5% of a #0f0f12 square, so Android's mask keeps it whole.
-// Also writes src-tauri/icons/app-icon.svg, the desktop app icon's source; then run
-// `pnpm -C src-tauri tauri icon icons/app-icon.svg` to rebuild the .icns, .ico and PNGs from it.
+// Also writes wails/build/app-icon.svg, the desktop app icon's source; rebuild wails/build/icon.icns
+// from it by hand (render the iconset sizes with `rsvg-convert`, then `iconutil -c icns`).
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 const icons = path.resolve(import.meta.dirname, "../public/icons");
-const desktopIcons = path.resolve(import.meta.dirname, "../../src-tauri/icons");
+const desktopIcons = path.resolve(import.meta.dirname, "../../wails/build");
 const favicon = readFileSync(path.join(icons, "favicon.svg"), "utf8");
 const viewBox = /viewBox="([^"]+)"/.exec(favicon)?.[1];
 const cube = /<\/style>([\s\S]*)<\/svg>/.exec(favicon)?.[1]?.trim();

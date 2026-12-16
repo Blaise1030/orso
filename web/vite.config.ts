@@ -5,7 +5,7 @@ import ui from "@nuxt/ui/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { pwaOptions } from "./pwa.config.ts";
 
-// `just desktop-dev` moves both so it can run next to `just dev`; the desktop shell reads
+// Set both to run a second copy next to `just dev`; the desktop shell reads
 // ORSO_DAEMON_PORT too, to start its daemon where this proxies.
 const daemonPort = process.env.ORSO_DAEMON_PORT ?? "7800";
 const uiPort = Number(process.env.ORSO_VITE_PORT ?? 5173);

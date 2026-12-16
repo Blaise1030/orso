@@ -70,10 +70,6 @@ jobs:
         run: |
           npx --yes changelogen@0.6.2 --bump ${NEXT:+-r "$NEXT"}
           version=$(node -p "require('./package.json').version")
-          # Copy it into Cargo.toml's [package] version (the first `version =` line).
-          # shellcheck disable=SC2016 # the ${...} below is JavaScript, not shell
-          node -e 'const fs = require("fs"); fs.writeFileSync("Cargo.toml", fs.readFileSync("Cargo.toml", "utf8").replace(/^version = ".*"$/m, `version = "${process.argv[1]}"`))' "$version"
-          cargo update --workspace
           node .github/scripts/release-notes.mjs apply "$version"
           # The new section, for the PR description, and the social post made from it.
           awk -v h="## v$version" '$0 == h {on=1; next} on && /^## / {exit} on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
