@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Bundle the Wails desktop app like src-tauri's `tauri build --bundles app,dmg`: orso.app (Tauri's
+# Bundle the Wails desktop app like src-tauri's `tauri build --bundles app,dmg`: orso.app (the
 # icon, Info.plist, ad-hoc signed) and orso-v<version>-<target>.dmg under target/wails/<target>/.
 #
 # Usage: wails/scripts/bundle.sh [aarch64-apple-darwin | x86_64-apple-darwin]  (default: this Mac)
@@ -31,7 +31,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
   CGO_LDFLAGS="-framework UniformTypeIdentifiers" \
   go build -tags desktop,production -trimpath -ldflags "-s -w -X github.com/Blaise1030/orso/wails/platform.Version=$version" \
     -o "$app/Contents/MacOS/orso" .)
-cp "$root/src-tauri/icons/icon.icns" "$app/Contents/Resources/icon.icns"
+cp "$root/wails/build/icon.icns" "$app/Contents/Resources/icon.icns"
 
 # Same identifier as the Tauri app, so the Wails build replaces it rather than sitting beside it.
 cat > "$app/Contents/Info.plist" <<PLIST

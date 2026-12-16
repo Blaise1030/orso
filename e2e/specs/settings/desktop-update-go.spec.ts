@@ -24,7 +24,9 @@ test.beforeAll(async () => {
   // The app embeds web/dist (built by the e2e gate) through a copy that `go generate` refreshes.
   const wails = path.join(repoRoot(), "wails");
   execFileSync("go", ["generate", "./static"], { cwd: wails, stdio: "inherit" });
-  execFileSync("go", ["build", "-o", bin, "."], { cwd: wails, stdio: "inherit" });
+  // A release version: an unset one ("dev") is never older than the feed's, so no prompt shows.
+  const ldflags = "-X github.com/Blaise1030/orso/wails/platform.Version=1.0.0";
+  execFileSync("go", ["build", "-ldflags", ldflags, "-o", bin, "."], { cwd: wails, stdio: "inherit" });
   fs.mkdirSync(path.join(tmp, "projects"));
   app = spawn(bin, ["--headless", "--addr", "127.0.0.1:0", "--projects-dir", path.join(tmp, "projects")], {
     // No managed-git download from the internet: this spec needs no git.

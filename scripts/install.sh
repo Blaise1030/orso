@@ -6,6 +6,7 @@
 #   ORSO_VERSION=0.1.2   pin a version (without leading v); default = latest release
 #   ORSO_REPO=Blaise1030/orso
 #   ORSO_INSTALL_DIR=~/.local/bin
+#   ORSO_BASE_URL=file:///path/to/dist   download the assets from here instead (testing a local build)
 set -eu
 
 REPO="${ORSO_REPO:-Blaise1030/orso}"
@@ -68,7 +69,7 @@ else
 fi
 
 ASSET="orso-v${VERSION}-${TARGET}.tar.gz"
-BASE="https://github.com/${REPO}/releases/download/v${VERSION}"
+BASE="${ORSO_BASE_URL:-https://github.com/${REPO}/releases/download/v${VERSION}}"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
