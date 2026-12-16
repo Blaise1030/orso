@@ -134,6 +134,9 @@ export default defineConfig(({ mode }) => ({
     ],
     dedupe: ["vue"],
   },
+  // The demo reads the marketing site's sources as `?raw` strings (src/demo/repo.ts). Vite would still
+  // transform `site/src/site.ts`, loading its tsconfig, which extends `astro`: absent unless `site/` is installed.
+  oxc: { exclude: [/\.js$/, /\/site\/src\//] },
   test: {
     // The shared package's tests import test tools from here, not from their own (absent) node_modules.
     alias: { "@vue/test-utils": path.resolve(import.meta.dirname, "node_modules/@vue/test-utils") },

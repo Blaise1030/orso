@@ -4,6 +4,7 @@ package changes
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -73,7 +74,14 @@ func TestWhileGitDownloadsTheStartupPruneWaitsForGit(t *testing.T) {
 	stale := filepath.Join(t.TempDir(), "stale")
 	gitq(t, repo, "worktree", "add", "--detach", "-q", stale, "HEAD")
 	os.RemoveAll(stale)
-	listed := func() int { return strings.Count(gitq(t, repo, "worktree", "list", "--porcelain"), "worktree ") }
+	// Not gitq: the prune can delete .git/worktrees mid-list, failing the list; -1 makes eventually retry.
+	listed := func() int {
+		out, err := exec.Command("git", "-C", repo, "worktree", "list", "--porcelain").Output()
+		if err != nil {
+			return -1
+		}
+		return strings.Count(string(out), "worktree ")
+	}
 	m := NewConflictPreviews(filepath.Join(t.TempDir(), "previews"), gitAwareBuilder, httptestOpener)
 	events := &platform.EventBus{}
 	gittest.Use(t, platform.NotReadyGit())
