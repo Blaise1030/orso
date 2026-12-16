@@ -1,4 +1,4 @@
-// Issue #357: a new user with no GitHub CLI signs in to GitHub from onboarding step 3 through
+// Issue #357: a new user with no GitHub CLI signs in to GitHub from onboarding step 1 through
 // orso's own sign-in (the GitHub device flow), with no `brew install gh` or `gh auth login`.
 import { expect, test } from "@playwright/test";
 
@@ -14,12 +14,10 @@ test.afterEach(async () => {
   await orso.stop();
 });
 
-test("onboarding step 3 signs in to GitHub without the GitHub CLI", async ({ page }) => {
+test("onboarding step 1 signs in to GitHub without the GitHub CLI", async ({ page }) => {
   await page.goto(`${orso.origin}/?t=${orso.token}`);
-  await expect(page.getByTestId("onboarding-step-site")).toHaveAttribute("data-active", "true");
-  await page.getByTestId("onboarding-site-primary").click();
-  await expect(page.getByTestId("onboarding-site-ready")).toBeVisible({ timeout: 60_000 });
 
+  // Issue #388: GitHub is the first step.
   const github = page.getByTestId("onboarding-step-github");
   await expect(github).toHaveAttribute("data-active", "true");
   // No GitHub CLI to install or run.
@@ -34,4 +32,6 @@ test("onboarding step 3 signs in to GitHub without the GitHub CLI", async ({ pag
   // The stub approves on the second poll; the guide goes and the account row shows the user.
   await expect(page.getByTestId("github-guide")).toHaveCount(0, { timeout: 15_000 });
   await expect(page.getByTestId("onboarding-github-account")).toContainText(`Signed in as ${STUB_USER.login}`);
+  // Signed in counts as done: the form moves on to the site builder.
+  await expect(page.getByTestId("onboarding-step-site")).toHaveAttribute("data-active", "true");
 });

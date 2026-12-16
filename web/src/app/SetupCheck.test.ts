@@ -92,11 +92,14 @@ const status = (over: Partial<SetupStatus> = {}): SetupStatus => ({
   ...over,
 });
 
+const freshProviders = () => ["opencode", "claude", "codex", "cursor"].map(freshProvider);
+
+/** A brand-new user: nothing set up, signed out of GitHub. */
 const fresh = (): SetupStatus =>
-  status({
-    node: notDownloaded(),
-    providers: ["opencode", "claude", "codex", "cursor"].map(freshProvider),
-  });
+  status({ githubSignedIn: false, node: notDownloaded(), providers: freshProviders() });
+
+/** GitHub and the site builder done: setup opens on the assistant, the last step. */
+const assistantLeft = (): SetupStatus => status({ providers: freshProviders() });
 
 const signedOut = { configured: true, deviceFlow: true, source: null, user: null };
 
@@ -118,25 +121,25 @@ function mountCheck(
 const testId = (w: ReturnType<typeof mount>, id: string) =>
   w.get(`[data-testid='${id}']`);
 
+/** Whether a step is on the page and is the active one. */
+function active(w: ReturnType<typeof mount>, id: string): boolean {
+  const step = w.find(`[data-testid='${id}']`);
+  return step.exists() && step.attributes("data-active") === "true";
+}
+
+/** To step 2 through its dot, for fixtures that already reached it (GitHub signed in). */
 async function toSite(w: ReturnType<typeof mount>) {
   await flushPromises();
-  if (w.find("[data-testid='onboarding-step-site']").exists()) return;
-  if (w.find("[data-testid='onboarding-step-github']").exists()) {
-    await testId(w, "onboarding-dot-2").trigger("click");
-    await flushPromises();
-    return;
-  }
-  // A ready assistant's step 1 continues with the bottom Continue button.
-  await testId(w, "onboarding-next").trigger("click");
+  if (active(w, "onboarding-step-site")) return;
+  await testId(w, "onboarding-dot-2").trigger("click");
   await flushPromises();
 }
 
+/** Back to step 1, which is always reachable. */
 async function toGithub(w: ReturnType<typeof mount>) {
   await flushPromises();
-  if (w.find("[data-testid='onboarding-step-github']").exists()) return;
-  await toSite(w);
-  if (w.find("[data-testid='onboarding-step-github']").exists()) return;
-  await testId(w, "onboarding-next").trigger("click");
+  if (active(w, "onboarding-step-github")) return;
+  await testId(w, "onboarding-dot-1").trigger("click");
   await flushPromises();
 }
 
@@ -154,13 +157,106 @@ function radio(w: ReturnType<typeof mountCheck>, id: string) {
   return option(w, id).get("[role='radio']");
 }
 
-describe("onboarding step 1: assistant", () => {
-  it("renders four cards, OpenCode selected, with its install guide and no download button", async () => {
+describe("onboarding order: GitHub, site builder, assistant", () => {
+  it("opens a brand-new user on GitHub, step 1 of 3", async () => {
     const w = mountCheck({}, fresh());
     await flushPromises();
 
-    expect(w.find("[data-testid='onboarding-step-assistant']").exists()).toBe(true);
+    expect(testId(w, "onboarding-step-github").attributes("data-step")).toBe("1");
+    expect(active(w, "onboarding-step-github")).toBe(true);
     expect(w.find("[data-testid='onboarding-step-site']").exists()).toBe(false);
+    expect(w.find("[data-testid='onboarding-step-assistant']").exists()).toBe(false);
+    expect(testId(w, "onboarding-dot-1").attributes("aria-current")).toBe("step");
+    expect(testId(w, "onboarding-dot-2").attributes("disabled")).toBeDefined();
+    expect(testId(w, "onboarding-dot-3").attributes("disabled")).toBeDefined();
+    expect(testId(w, "onboarding-next").text()).toBe("Continue");
+    expect(["1", "2", "3"].map((n) => testId(w, `onboarding-dot-${n}`).attributes("aria-label"))).toEqual([
+      "Step 1 of 3: GitHub",
+      "Step 2 of 3: Site builder",
+      "Step 3 of 3: Assistant",
+    ]);
+    // orso's own sign-in (as in the /try demo): the device-flow button is on step 1.
+    expect(w.find("[data-testid='github-guide-sign-in-button']").exists()).toBe(true);
+  });
+
+  it("keeps GitHub optional: Skip for now and Continue both go on to the site builder", async () => {
+    const w = mountCheck({}, fresh());
+    await flushPromises();
+    expect(testId(w, "onboarding-next").attributes("disabled")).toBeUndefined();
+
+    await testId(w, "onboarding-github-skip").trigger("click");
+    await flushPromises();
+    expect(testId(w, "onboarding-step-site").attributes("data-step")).toBe("2");
+    expect(active(w, "onboarding-step-site")).toBe(true);
+    expect(testId(w, "onboarding-next").text()).toBe("Continue");
+    expect(w.emitted("continue")).toBeUndefined();
+
+    const again = mountCheck({}, fresh());
+    await flushPromises();
+    await testId(again, "onboarding-next").trigger("click");
+    await flushPromises();
+    expect(active(again, "onboarding-step-site")).toBe(true);
+    expect(again.emitted("continue")).toBeUndefined();
+  });
+
+  it("after GitHub is skipped, a finished site builder still moves on to the assistant", async () => {
+    const w = mountCheck({}, status({ githubSignedIn: false, node: notDownloaded() }));
+    await flushPromises();
+    await testId(w, "onboarding-github-skip").trigger("click");
+    await flushPromises();
+
+    h.daemon.emit({ type: "setup.runtime", runtime: "node", phase: "ready", version: "24.0.0", source: "managed" });
+    await flushPromises();
+    expect(active(w, "onboarding-step-assistant")).toBe(true);
+  });
+
+  it("starts on the site builder once GitHub is signed in", async () => {
+    const w = mountCheck({}, status({ node: notDownloaded(), providers: freshProviders() }));
+    await flushPromises();
+    expect(active(w, "onboarding-step-site")).toBe(true);
+    expect(w.find("[data-testid='onboarding-step-assistant']").exists()).toBe(false);
+  });
+
+  it("counts an in-app GitHub sign-in the status hasn't caught up with yet", async () => {
+    const w = mountCheck(
+      { githubStatus: vi.fn(async () => ({ ...signedOut, user: { login: "ada", name: null, avatarUrl: null } })) },
+      status({ githubSignedIn: false, node: notDownloaded(), providers: freshProviders() }),
+    );
+    await flushPromises();
+    expect(active(w, "onboarding-step-site")).toBe(true);
+  });
+
+  it("starts on the assistant once GitHub and the site builder are done", async () => {
+    const w = mountCheck({}, assistantLeft());
+    await flushPromises();
+    expect(testId(w, "onboarding-step-assistant").attributes("data-step")).toBe("3");
+    expect(active(w, "onboarding-step-assistant")).toBe(true);
+    expect(testId(w, "onboarding-dot-3").attributes("aria-current")).toBe("step");
+  });
+
+  it("waits on the assistant, then finishes with Start building", async () => {
+    let next = assistantLeft();
+    const w = mountCheck({ setupStatus: vi.fn(async () => next) }, async () => next);
+    await flushPromises();
+    expect(testId(w, "onboarding-next").attributes("disabled")).toBeDefined();
+
+    next = status();
+    await testId(w, "assistant-guide-recheck-opencode").trigger("click");
+    await flushPromises();
+    expect(active(w, "onboarding-step-assistant")).toBe(true);
+    expect(testId(w, "onboarding-next").text()).toContain("Start building");
+    expect(testId(w, "onboarding-next").attributes("disabled")).toBeUndefined();
+    await testId(w, "onboarding-next").trigger("click");
+    expect(w.emitted("continue")).toHaveLength(1);
+  });
+});
+
+describe("onboarding step 3: assistant", () => {
+  it("renders four cards, OpenCode selected, with its install guide and no download button", async () => {
+    const w = mountCheck({}, assistantLeft());
+    await flushPromises();
+
+    expect(active(w, "onboarding-step-assistant")).toBe(true);
     expect(w.text()).toContain("Set up your assistant.");
     expect(w.text()).toContain(
       "Pick the assistant that makes changes to your site, then set it up in Terminal. OpenCode is free to start; the others use the account you already have.",
@@ -187,12 +283,12 @@ describe("onboarding step 1: assistant", () => {
     expect(w.find("[data-testid='onboarding-existing']").exists()).toBe(false);
     expect(testId(w, "onboarding-next").attributes("disabled")).toBeDefined();
     expect(w.findAll("[data-testid^='onboarding-dot-']")).toHaveLength(3);
-    expect(testId(w, "onboarding-dot-1").attributes("aria-current")).toBe("step");
+    expect(testId(w, "onboarding-dot-3").attributes("aria-current")).toBe("step");
     expect(w.find("[data-testid='onboarding-skip']").exists()).toBe(true);
   });
 
   it("switches the guide with the selection, and polls only for the selected assistant", async () => {
-    const w = mountCheck({}, fresh());
+    const w = mountCheck({}, assistantLeft());
     await flushPromises();
     const store = useAssistantStore();
     expect(store.guides).toEqual(["opencode"]);
@@ -210,7 +306,7 @@ describe("onboarding step 1: assistant", () => {
   });
 
   it("runs a command only when its Run button is clicked, not when an assistant is picked", async () => {
-    const w = mountCheck({}, fresh());
+    const w = mountCheck({}, assistantLeft());
     await flushPromises();
 
     await radio(w, "onboarding-provider-claude").trigger("click");
@@ -268,10 +364,9 @@ describe("onboarding step 1: assistant", () => {
     expect(signIn.text()).toContain("claude auth login");
   });
 
-  it("moves on once the user finishes in Terminal and the check sees it", async () => {
+  it("enables Start building once the user finishes in Terminal and the check sees it", async () => {
     let next = status({
       providers: [freshProvider("opencode"), provider("claude", { signedIn: false, chatReady: false })],
-      node: notDownloaded(),
     });
     const setupStatus = vi.fn(async () => next);
     const w = mountCheck({ setupStatus }, async () => next);
@@ -282,12 +377,12 @@ describe("onboarding step 1: assistant", () => {
 
     next = status({
       providers: [freshProvider("opencode"), provider("claude", { signedIn: true, chatReady: true })],
-      node: notDownloaded(),
     });
     await testId(w, "assistant-guide-recheck-claude").trigger("click");
     await flushPromises();
 
-    expect(w.find("[data-testid='onboarding-step-site']").exists()).toBe(true);
+    expect(testId(w, "onboarding-next").text()).toContain("Start building");
+    expect(testId(w, "onboarding-next").attributes("disabled")).toBeUndefined();
     expect(useAssistantStore().guides).toEqual([]);
   });
 
@@ -303,10 +398,8 @@ describe("onboarding step 1: assistant", () => {
     );
     await flushPromises();
 
-    // Already connected → the form moves past the assistant step; jump back to pick another.
-    expect(testId(w, "onboarding-step-assistant").attributes("data-active")).toBeUndefined();
-    await testId(w, "onboarding-dot-1").trigger("click");
-    await flushPromises();
+    // Everything is done, so the form opens on the last step; pick another assistant there.
+    expect(active(w, "onboarding-step-assistant")).toBe(true);
 
     await radio(w, "onboarding-provider-claude").trigger("click");
     await flushPromises();
@@ -315,17 +408,17 @@ describe("onboarding step 1: assistant", () => {
     expect(testId(w, "onboarding-next").attributes("disabled")).toBeUndefined();
   });
 
-  it("moves on when the assistant is already ready", async () => {
+  it("with everything done, opens on the last step and keeps the done steps above", async () => {
     const w = mountCheck();
     await flushPromises();
 
-    // Assistant + site builder are already ready in the default fixture → GitHub step.
-    expect(testId(w, "onboarding-step-github").attributes("data-active")).toBe("true");
+    expect(active(w, "onboarding-step-assistant")).toBe(true);
     // Done steps stay above in the scroll, but aren't the active one.
-    expect(testId(w, "onboarding-step-assistant").attributes("data-active")).toBeUndefined();
+    expect(testId(w, "onboarding-step-github").attributes("data-active")).toBeUndefined();
+    expect(testId(w, "onboarding-step-site").attributes("data-active")).toBeUndefined();
   });
 
-  it("skips the assistant step when OpenCode is already connected", async () => {
+  it("stops on the site builder before a connected OpenCode", async () => {
     const w = mountCheck(
       {},
       status({
@@ -336,12 +429,12 @@ describe("onboarding step 1: assistant", () => {
     await flushPromises();
 
     expect(testId(w, "onboarding-step-site").attributes("data-active")).toBe("true");
-    expect(testId(w, "onboarding-step-assistant").attributes("data-active")).toBeUndefined();
+    expect(w.find("[data-testid='onboarding-step-assistant']").exists()).toBe(false);
     expect(w.text()).toContain("Add the site builder.");
   });
 
   it("rechecks from the guide and skips setup", async () => {
-    let next = fresh();
+    let next = assistantLeft();
     const setupStatus = vi.fn(async () => next);
     const setupRuntimes = vi.fn(async () => ({ providers: [] }));
     const w = mountCheck({ setupStatus, setupRuntimes }, async () => next);
@@ -355,14 +448,14 @@ describe("onboarding step 1: assistant", () => {
     next = status();
     await testId(w, "assistant-guide-recheck-opencode").trigger("click");
     await flushPromises();
-    expect(w.find("[data-testid='onboarding-step-github']").exists()).toBe(true);
+    expect(testId(w, "onboarding-next").text()).toContain("Start building");
 
     await testId(w, "onboarding-skip").trigger("click");
     expect(w.emitted("continue")).toHaveLength(1);
   });
 
   it("closes its guide when it unmounts, so polling stops", async () => {
-    const w = mountCheck({}, fresh());
+    const w = mountCheck({}, assistantLeft());
     await flushPromises();
     const store = useAssistantStore();
     expect(store.guides).toEqual(["opencode"]);
@@ -417,9 +510,8 @@ describe("onboarding step 2: site builder", () => {
     await nextTick();
     expect(testId(w, "onboarding-next").attributes("disabled")).toBeUndefined();
 
-    await testId(w, "onboarding-next").trigger("click");
-    await flushPromises();
-    expect(w.find("[data-testid='onboarding-step-github']").exists()).toBe(true);
+    // The assistant is ready too, so the form moves on to the last step.
+    expect(active(w, "onboarding-step-assistant")).toBe(true);
   });
 
   it("retries a failed site-builder download", async () => {
@@ -643,7 +735,7 @@ const gitFailed = (): RuntimeStatus =>
   runtime({ phase: "downloadError", version: null, source: null, message: "Network is down", downloadBytes: GIT_BYTES });
 
 describe("the site builder card while git downloads by itself", () => {
-  it("doesn't skip to step 3 on the shell's status when the runtime snapshot can't load and git is missing", async () => {
+  it("doesn't skip to the assistant on the shell's status when the runtime snapshot can't load and git is missing", async () => {
     h.daemon = createFakeDaemon({
       setupStatus: vi.fn(async () => {
         throw new NetworkError("cannot reach daemon");
@@ -662,7 +754,7 @@ describe("the site builder card while git downloads by itself", () => {
     await flushPromises();
 
     expect(testId(w, "onboarding-step-site").attributes("data-active")).toBe("true");
-    expect(w.find("[data-testid='onboarding-step-github']").exists()).toBe(false);
+    expect(w.find("[data-testid='onboarding-step-assistant']").exists()).toBe(false);
   });
 
   it("offers no Cancel for git's own startup download once Node is in", async () => {
@@ -745,8 +837,8 @@ describe("F1.5: Retry fetches only what is missing", () => {
   });
 });
 
-describe("onboarding step 3: GitHub", () => {
-  it("keeps GitHub optional and skips it", async () => {
+describe("onboarding step 1: GitHub", () => {
+  it("keeps GitHub optional and skips it to the site builder", async () => {
     const w = mountCheck();
     await flushPromises();
     await toGithub(w);
@@ -758,7 +850,9 @@ describe("onboarding step 3: GitHub", () => {
     expect(w.find("[data-testid='onboarding-github-account']").exists()).toBe(true);
 
     await testId(w, "onboarding-github-skip").trigger("click");
-    expect(w.emitted("continue")).toHaveLength(1);
+    await flushPromises();
+    expect(active(w, "onboarding-step-site")).toBe(true);
+    expect(w.emitted("continue")).toBeUndefined();
   });
 
   it("with orso's own sign-in, has no GitHub tools row and no gh install step", async () => {
@@ -797,16 +891,6 @@ describe("onboarding step 3: GitHub", () => {
     expect(testId(w, "github-guide-install").text()).toContain("brew install gh");
   });
 
-  it("finishes with Start building", async () => {
-    const w = mountCheck();
-    await flushPromises();
-    await toGithub(w);
-
-    expect(testId(w, "onboarding-next").text()).toContain("Start building");
-    await testId(w, "onboarding-next").trigger("click");
-    expect(w.emitted("continue")).toHaveLength(1);
-  });
-
   it("guides the GitHub sign-in in Terminal when the account is missing", async () => {
     const w = mountCheck({ githubStatus: vi.fn(async () => ({ ...signedOut, deviceFlow: false })) }, status({ githubSignedIn: false }));
     await flushPromises();
@@ -831,26 +915,25 @@ describe("onboarding step 3: GitHub", () => {
   it("walks back through the steps", async () => {
     const w = mountCheck();
     await flushPromises();
-    await toGithub(w);
+    expect(active(w, "onboarding-step-assistant")).toBe(true);
 
     await testId(w, "onboarding-back").trigger("click");
     await flushPromises();
-    expect(w.find("[data-testid='onboarding-step-site']").exists()).toBe(true);
+    expect(active(w, "onboarding-step-site")).toBe(true);
 
     await testId(w, "onboarding-back").trigger("click");
     await flushPromises();
-    expect(w.find("[data-testid='onboarding-step-assistant']").exists()).toBe(true);
+    expect(active(w, "onboarding-step-github")).toBe(true);
     expect(testId(w, "onboarding-back").attributes("disabled")).toBeDefined();
   });
 
   it("lets a completed dot jump back", async () => {
     const w = mountCheck();
     await flushPromises();
-    await toGithub(w);
 
     await testId(w, "onboarding-dot-1").trigger("click");
     await flushPromises();
-    expect(w.find("[data-testid='onboarding-step-assistant']").exists()).toBe(true);
+    expect(active(w, "onboarding-step-github")).toBe(true);
   });
 });
 
@@ -862,13 +945,16 @@ describe("onboarding copy and failures", () => {
     const banned = /\b(agent|cli|acp|sdk|npx|path|runtime)\b|vibe coding/i;
     expect(w.text()).not.toMatch(banned);
 
-    await toSite(w);
-    expect(w.text()).not.toMatch(banned);
+    // Everything is done, so all three steps are on the page.
+    for (const id of ["github", "site", "assistant"]) {
+      expect(w.find(`[data-testid='onboarding-step-${id}']`).exists()).toBe(true);
+    }
 
-    await testId(w, "onboarding-next").trigger("click");
+    // A brand-new user's first screen: signed out, with the GitHub sign-in guide.
+    const first = mountCheck({}, fresh());
     await flushPromises();
-    expect(w.find("[data-testid='onboarding-step-github']").exists()).toBe(true);
-    expect(w.text()).not.toMatch(banned);
+    expect(first.find("[data-testid='github-guide']").exists()).toBe(true);
+    expect(first.text()).not.toMatch(banned);
   });
 
   it("shows a friendly message, not the raw error, when the check fails", async () => {

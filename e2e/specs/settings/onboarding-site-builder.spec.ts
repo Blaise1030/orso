@@ -1,6 +1,6 @@
 // Onboarding step 2 on a Mac with no developer tools (issue #296, spec F1.2–F1.6): the Site
-// builder card covers Node and orso's own git, with one size and one progress bar, and step 3
-// no longer asks for Apple's developer tools.
+// builder card covers Node and orso's own git, with one size and one progress bar, and the
+// GitHub step (step 1 since #388) no longer asks for Apple's developer tools.
 import { expect, test } from "@playwright/test";
 
 import { api, startorso, type orsoEnv } from "../../fixtures/daemon";
@@ -25,7 +25,7 @@ test.afterEach(async () => {
   await orso.stop();
 });
 
-test("the Site builder card downloads Node and git as one, and step 3 has no Git step", async ({ page }) => {
+test("the Site builder card downloads Node and git as one, and the GitHub step has no Git step", async ({ page }) => {
   const posts: string[] = [];
   page.on("request", (req) => {
     if (req.method() === "POST" && req.url().includes("/api/setup/runtimes/")) {
@@ -34,6 +34,19 @@ test("the Site builder card downloads Node and git as one, and step 3 has no Git
   });
 
   await page.goto(`${orso.origin}/?t=${orso.token}`);
+
+  // F1.6: step 1, GitHub, has no Git row and no xcode-select command, with the GitHub guide showing.
+  const github = page.getByTestId("onboarding-step-github");
+  await expect(github).toHaveAttribute("data-active", "true");
+  await expect(page.getByTestId("github-guide-sign-in")).toBeVisible();
+  // orso signs in to GitHub itself (it has a client ID), so there is no GitHub tools row either.
+  await expect(page.getByTestId("onboarding-github-tools")).toHaveCount(0);
+  await expect(page.getByTestId("onboarding-git")).toHaveCount(0);
+  await expect(page.getByTestId("github-guide-git")).toHaveCount(0);
+  await expect(github).not.toContainText("xcode-select");
+  await expect(github).not.toContainText("Install Git");
+  await page.getByTestId("onboarding-github-skip").click();
+
   const step = page.getByTestId("onboarding-step-site");
   await expect(step).toHaveAttribute("data-active", "true");
 
@@ -71,20 +84,10 @@ test("the Site builder card downloads Node and git as one, and step 3 has no Git
   await expect(page.getByTestId("onboarding-site-ready")).toHaveCount(0);
   await expect(page.getByTestId("onboarding-next")).toBeDisabled();
 
-  // Ready only once git is in too; then the form moves on to step 3 by itself.
+  // Ready only once git is in too; then the form moves on to the assistant, step 3, by itself.
   await expect(page.getByTestId("onboarding-site-ready")).toBeVisible({ timeout: 60_000 });
   expect((await runtimes(orso)).git?.phase).toBe("ready");
   await expect(page.getByTestId("onboarding-site-progress")).toHaveCount(0);
   await expect(page.getByTestId("onboarding-site-error")).toHaveCount(0);
-
-  // F1.6: step 3 has no Git row and no xcode-select command, with the GitHub guide showing.
-  const github = page.getByTestId("onboarding-step-github");
-  await expect(github).toHaveAttribute("data-active", "true");
-  await expect(page.getByTestId("github-guide-sign-in")).toBeVisible();
-  // orso signs in to GitHub itself (it has a client ID), so there is no GitHub tools row either.
-  await expect(page.getByTestId("onboarding-github-tools")).toHaveCount(0);
-  await expect(page.getByTestId("onboarding-git")).toHaveCount(0);
-  await expect(page.getByTestId("github-guide-git")).toHaveCount(0);
-  await expect(github).not.toContainText("xcode-select");
-  await expect(github).not.toContainText("Install Git");
+  await expect(page.getByTestId("onboarding-step-assistant")).toHaveAttribute("data-active", "true");
 });

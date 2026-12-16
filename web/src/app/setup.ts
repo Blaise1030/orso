@@ -19,12 +19,12 @@ export function setupIncomplete(s: SetupStatus): boolean {
   );
 }
 
-/** Which onboarding step to open when some work is already done. */
-export function onboardingStartStep(s: {
-  chatReady: boolean;
-  siteReady: boolean;
-}): 1 | 2 | 3 {
-  if (!s.chatReady) return 1;
+/**
+ * Which onboarding step to open: the first unfinished one, in the order GitHub (1), site
+ * builder (2), assistant (3). With everything done it opens on the last step.
+ */
+export function onboardingStartStep(s: { githubSignedIn: boolean; siteReady: boolean }): 1 | 2 | 3 {
+  if (!s.githubSignedIn) return 1;
   if (!s.siteReady) return 2;
   return 3;
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// First-run setup, in three short steps: pick an assistant, add the site
-// builder, then optionally connect GitHub. The wizard keeps the component name
+// First-run setup, in three short steps: connect GitHub (optional), add the
+// site builder, then pick an assistant. The wizard keeps the component name
 // (and the `continue` event) used by App.vue, but replaces the old single card.
 //
 // Copy rules: never show "agent", "CLI", "ACP", "SDK", "npx", "PATH" or
@@ -43,9 +43,9 @@ const assistant = useAssistantStore();
 type Step = 1 | 2 | 3;
 
 const STEPS: readonly { n: Step; label: string }[] = [
-  { n: 1, label: "Assistant" },
+  { n: 1, label: "GitHub" },
   { n: 2, label: "Site builder" },
-  { n: 3, label: "GitHub" },
+  { n: 3, label: "Assistant" },
 ];
 
 /** Step titles: a page header without its default rule and padding. */
@@ -146,7 +146,7 @@ const selectedCardId = computed(() =>
  * status polling, so the steps tick off once the user has run the commands.
  */
 const guideRow = computed<AssistantRow | null>(() => {
-  if (step.value !== 1 || !selectedRow.value) return null;
+  if (step.value !== 3 || !selectedRow.value) return null;
   const row = selectedRow.value;
   if (row.chatReady && !row.signInRequired) return null;
   return row;
@@ -210,7 +210,7 @@ async function onTerminalExit(cmd: string, code: number | null) {
   if (code !== 0) return;
   markRan(cmd);
   await recheck();
-  if (step.value === 3) await gh.loadSetup().catch(() => {});
+  if (step.value === 1) await gh.loadSetup().catch(() => {});
 }
 
 /** The terminal's run state and status line, shown in the form's footer. */
@@ -388,7 +388,7 @@ function startSite() {
   }
 }
 
-// Step 3: GitHub.
+// Step 1: GitHub.
 const githubSignedIn = computed(
   () => (gh.user != null && !freshHidesGithubUser()) || view.value?.githubSignedIn === true,
 );
@@ -436,12 +436,14 @@ function resolveSiteReady(): boolean {
   return (node.phase === "ready" || node.phase === "updateAvailable") && gitOk;
 }
 
-/** Skip finished steps so a Connected assistant does not reopen on step 1. */
+/** Skip finished steps so a signed-in user does not reopen on GitHub. */
 function syncStartStep() {
   const chatReady =
     cards.value.some((row) => row.chatReady) ||
     view.value?.providers.some((provider) => provider.chatReady) === true;
-  const target = onboardingStartStep({ chatReady, siteReady: resolveSiteReady() });
+  // GitHub is optional: once the user has moved past it, it no longer holds the form back.
+  const githubDone = githubSignedIn.value || step.value > 1;
+  const target = onboardingStartStep({ githubSignedIn: githubDone, siteReady: resolveSiteReady() });
   if (target > step.value) step.value = target;
   if (chatReady) {
     const ready =
@@ -451,7 +453,7 @@ function syncStartStep() {
   }
 }
 
-watch([() => assistant.providers, () => assistant.node, () => assistant.gitReady, status], syncStartStep, {
+watch([() => assistant.providers, () => assistant.node, () => assistant.gitReady, githubSignedIn, status], syncStartStep, {
   deep: true,
 });
 
@@ -474,29 +476,27 @@ onMounted(() => {
 });
 
 const nextLabel = computed(() => {
-  if (step.value === 3) return "Start building";
-  if (step.value === 1 && selectedRow.value && !selectedRow.value.chatReady) {
+  if (step.value !== 3) return "Continue";
+  if (selectedRow.value && !selectedRow.value.chatReady) {
     if (selectedRow.value.phase === "downloading") return "Downloading…";
     if (selectedRow.value.phase === "finishing") return "Setting up…";
   }
-  return "Continue";
+  return "Start building";
 });
 
 const nextDisabled = computed(() => {
-  if (step.value === 1) {
-    const row = selectedRow.value;
-    return !row?.chatReady || row.signInRequired;
-  }
+  // Can chat is done, as `setupIncomplete` counts it; OpenCode's Console sign-in stays optional.
+  if (step.value === 3) return !selectedRow.value?.chatReady;
   if (step.value === 2) return !siteReady.value;
   return false;
 });
 
 function next() {
+  if (nextDisabled.value) return;
   if (step.value === 3) {
     emit("continue");
     return;
   }
-  if (nextDisabled.value) return;
   step.value = (step.value + 1) as Step;
 }
 
@@ -557,100 +557,108 @@ function dotLabel(n: Step): string {
         </p>
 
         <template v-else>
-        <!-- 1. Assistant -->
+        <!-- 1. GitHub (optional) -->
         <section
           :ref="sectionRef(1)"
           data-step="1"
           :data-active="step === 1 ? 'true' : undefined"
           class="mx-auto flex min-h-full max-w-xl snap-start flex-col justify-center gap-8 py-16 transition-opacity duration-300 motion-reduce:transition-none"
           :class="step === 1 ? '' : 'cursor-pointer opacity-40'"
-          data-testid="onboarding-step-assistant"
+          data-testid="onboarding-step-github"
           @click="step !== 1 && goToStep(1)"
         >
           <UPageHeader
-            title="Set up your assistant."
-            description="Pick the assistant that makes changes to your site, then set it up in Terminal. OpenCode is free to start; the others use the account you already have."
+            title="Connect GitHub."
+            description="Share previews and publish when you are ready. You can do this later."
             :ui="HEADER_UI"
           />
 
-          <div class="flex flex-col gap-4">
-            <URadioGroup
-              :model-value="selectedCardId"
-              :items="cardItems"
-              variant="card"
-              indicator="start"
-              aria-label="Assistant"
-              class="w-full"
-              :ui="{ fieldset: 'gap-2', item: 'w-full items-start', wrapper: 'min-w-0 flex-1' }"
-              @update:model-value="(id) => select(String(id))"
+          <UCard
+            variant="outline"
+            :ui="{ root: 'overflow-hidden rounded-xl', body: 'divide-y divide-default p-0 sm:p-0' }"
+          >
+            <SettingsRow
+              v-for="tool in tools"
+              :key="tool.id"
+              :icon="tool.icon"
+              :description="tool.description"
+              :data-testid="tool.testId"
             >
-              <template #label="{ item }">
-                <span
-                  class="flex flex-wrap items-center gap-2"
-                  :data-testid="`onboarding-provider-${item.row.id}`"
-                  :data-selected="selectedRow?.id === item.row.id ? 'true' : undefined"
-                  :data-phase="item.row.phase"
-                >
-                  <ProviderIcon :provider="item.row.id" class="size-4" />
-                  <span class="text-highlighted font-medium">{{ item.row.name }}</span>
-                  <UBadge
-                    v-if="item.row.recommended"
-                    color="neutral"
-                    variant="subtle"
-                    size="sm"
-                    class="rounded-full"
-                    label="Recommended"
-                  />
-                  <span
-                    v-if="notInstalled(item.row)"
-                    class="text-muted ms-auto text-xs font-normal"
-                    :data-testid="`onboarding-not-installed-${item.row.id}`"
-                  >
-                    Not installed
-                  </span>
-                </span>
+              <template #title>
+                <UIcon
+                  :name="tool.ready ? 'i-hugeicons-checkmark-circle-02' : 'i-hugeicons-alert-circle'"
+                  :class="tool.ready ? 'text-success' : 'text-muted'"
+                  class="size-3.5"
+                  aria-hidden="true"
+                />
+                {{ tool.title }}
               </template>
-              <template #description="{ item }">
-                <span class="flex flex-col gap-1">
-                  <span>{{ item.row.description }}</span>
-                  <span v-if="hasDetails(item.row)" class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                    <UBadge
-                      v-if="item.row.status"
-                      :color="toneColor(item.row.tone)"
-                      variant="soft"
-                      size="sm"
-                      :icon="toneIcon(item.row.tone)"
-                      :label="item.row.status"
-                      :data-testid="`onboarding-status-${item.row.id}`"
-                    />
-                    <span
-                      v-if="item.row.phase === 'ready' && item.row.version"
-                      :data-testid="`onboarding-version-${item.row.id}`"
-                    >
-                      Version {{ item.row.version }}<template v-if="sourceLabel(item.row.source)">
-                        · {{ sourceLabel(item.row.source) }}</template
-                      >
-                    </span>
-                  </span>
-                  <!--
-                    The selected assistant's install guide opens inside its card. Clicks and
-                    keys stop here so its buttons don't also select the card.
-                  -->
-                  <span
-                    v-if="guideRow && guideRow.id === item.row.id"
-                    class="mt-3 block cursor-auto"
-                    @click.stop
-                    @keydown.stop
-                  >
-                    <CliGuide embedded :row="guideRow" :checking="checking" @recheck="recheck" />
-                  </span>
-                </span>
+              <template #actions>
+                <UBadge
+                  color="neutral"
+                  :variant="tool.ready ? 'subtle' : 'outline'"
+                  :label="tool.ready ? 'Ready' : 'Optional'"
+                />
               </template>
-            </URadioGroup>
+            </SettingsRow>
+
+            <SettingsRow
+              icon="i-hugeicons-user-circle"
+              align="start"
+              data-testid="onboarding-github-account"
+            >
+              <template #title>
+                <UIcon
+                  :name="githubSignedIn ? 'i-hugeicons-checkmark-circle-02' : 'i-hugeicons-alert-circle'"
+                  :class="githubSignedIn ? 'text-success' : 'text-muted'"
+                  class="size-3.5"
+                  aria-hidden="true"
+                />
+                GitHub account
+              </template>
+              <template #description>
+                <template v-if="githubSignedIn">
+                  <template v-if="gh.user">Signed in as {{ gh.user.login }}. </template>
+                  <template v-else>You're signed in to GitHub. </template>
+                  Share previews and publish when you are ready.
+                </template>
+                <template v-else>Sign in so orso can open your sites and share your changes.</template>
+              </template>
+
+              <template #actions>
+                <UBadge
+                  color="neutral"
+                  :variant="githubSignedIn ? 'subtle' : 'outline'"
+                  :label="githubSignedIn ? 'Ready' : 'Optional'"
+                />
+              </template>
+            </SettingsRow>
+          </UCard>
+
+          <GhGuide v-if="!githubSignedIn || tools.some((tool) => !tool.ready)" />
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <UButton
+              color="neutral"
+              variant="ghost"
+              label="Skip for now"
+              data-testid="onboarding-github-skip"
+              @click.stop="step = 2"
+            />
+            <UButton
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              icon="i-hugeicons-refresh"
+              loading-icon="i-hugeicons-refresh"
+              label="Recheck"
+              :loading="checking"
+              :disabled="checking"
+              data-testid="setup-recheck"
+              @click="recheck"
+            />
           </div>
-
         </section>
-
         <!-- 2. Site builder -->
         <section
           v-if="furthest >= 2"
@@ -752,7 +760,7 @@ function dotLabel(n: Step): string {
           </UCard>
         </section>
 
-        <!-- 3. GitHub (optional) -->
+        <!-- 3. Assistant -->
         <section
           v-if="furthest >= 3"
           :ref="sectionRef(3)"
@@ -760,101 +768,93 @@ function dotLabel(n: Step): string {
           :data-active="step === 3 ? 'true' : undefined"
           class="mx-auto flex min-h-full max-w-xl snap-start flex-col justify-center gap-8 py-16 transition-opacity duration-300 motion-reduce:transition-none"
           :class="step === 3 ? '' : 'cursor-pointer opacity-40'"
-          data-testid="onboarding-step-github"
+          data-testid="onboarding-step-assistant"
           @click="step !== 3 && goToStep(3)"
         >
           <UPageHeader
-            title="Connect GitHub."
-            description="Share previews and publish when you are ready. You can do this later."
+            title="Set up your assistant."
+            description="Pick the assistant that makes changes to your site, then set it up in Terminal. OpenCode is free to start; the others use the account you already have."
             :ui="HEADER_UI"
           />
 
-          <UCard
-            variant="outline"
-            :ui="{ root: 'overflow-hidden rounded-xl', body: 'divide-y divide-default p-0 sm:p-0' }"
-          >
-            <SettingsRow
-              v-for="tool in tools"
-              :key="tool.id"
-              :icon="tool.icon"
-              :description="tool.description"
-              :data-testid="tool.testId"
+          <div class="flex flex-col gap-4">
+            <URadioGroup
+              :model-value="selectedCardId"
+              :items="cardItems"
+              variant="card"
+              indicator="start"
+              aria-label="Assistant"
+              class="w-full"
+              :ui="{ fieldset: 'gap-2', item: 'w-full items-start', wrapper: 'min-w-0 flex-1' }"
+              @update:model-value="(id) => select(String(id))"
             >
-              <template #title>
-                <UIcon
-                  :name="tool.ready ? 'i-hugeicons-checkmark-circle-02' : 'i-hugeicons-alert-circle'"
-                  :class="tool.ready ? 'text-success' : 'text-muted'"
-                  class="size-3.5"
-                  aria-hidden="true"
-                />
-                {{ tool.title }}
+              <template #label="{ item }">
+                <span
+                  class="flex flex-wrap items-center gap-2"
+                  :data-testid="`onboarding-provider-${item.row.id}`"
+                  :data-selected="selectedRow?.id === item.row.id ? 'true' : undefined"
+                  :data-phase="item.row.phase"
+                >
+                  <ProviderIcon :provider="item.row.id" class="size-4" />
+                  <span class="text-highlighted font-medium">{{ item.row.name }}</span>
+                  <UBadge
+                    v-if="item.row.recommended"
+                    color="neutral"
+                    variant="subtle"
+                    size="sm"
+                    class="rounded-full"
+                    label="Recommended"
+                  />
+                  <span
+                    v-if="notInstalled(item.row)"
+                    class="text-muted ms-auto text-xs font-normal"
+                    :data-testid="`onboarding-not-installed-${item.row.id}`"
+                  >
+                    Not installed
+                  </span>
+                </span>
               </template>
-              <template #actions>
-                <UBadge
-                  color="neutral"
-                  :variant="tool.ready ? 'subtle' : 'outline'"
-                  :label="tool.ready ? 'Ready' : 'Optional'"
-                />
+              <template #description="{ item }">
+                <span class="flex flex-col gap-1">
+                  <span>{{ item.row.description }}</span>
+                  <span v-if="hasDetails(item.row)" class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                    <UBadge
+                      v-if="item.row.status"
+                      :color="toneColor(item.row.tone)"
+                      variant="soft"
+                      size="sm"
+                      :icon="toneIcon(item.row.tone)"
+                      :label="item.row.status"
+                      :data-testid="`onboarding-status-${item.row.id}`"
+                    />
+                    <span
+                      v-if="item.row.phase === 'ready' && item.row.version"
+                      :data-testid="`onboarding-version-${item.row.id}`"
+                    >
+                      Version {{ item.row.version }}<template v-if="sourceLabel(item.row.source)">
+                        · {{ sourceLabel(item.row.source) }}</template
+                      >
+                    </span>
+                  </span>
+                  <!--
+                    The selected assistant's install guide opens inside its card. Clicks and
+                    keys stop here so its buttons don't also select the card.
+                  -->
+                  <span
+                    v-if="guideRow && guideRow.id === item.row.id"
+                    class="mt-3 block cursor-auto"
+                    @click.stop
+                    @keydown.stop
+                  >
+                    <CliGuide embedded :row="guideRow" :checking="checking" @recheck="recheck" />
+                  </span>
+                </span>
               </template>
-            </SettingsRow>
-
-            <SettingsRow
-              icon="i-hugeicons-user-circle"
-              align="start"
-              data-testid="onboarding-github-account"
-            >
-              <template #title>
-                <UIcon
-                  :name="githubSignedIn ? 'i-hugeicons-checkmark-circle-02' : 'i-hugeicons-alert-circle'"
-                  :class="githubSignedIn ? 'text-success' : 'text-muted'"
-                  class="size-3.5"
-                  aria-hidden="true"
-                />
-                GitHub account
-              </template>
-              <template #description>
-                <template v-if="githubSignedIn">
-                  <template v-if="gh.user">Signed in as {{ gh.user.login }}. </template>
-                  <template v-else>You're signed in to GitHub. </template>
-                  Share previews and publish when you are ready.
-                </template>
-                <template v-else>Sign in so orso can open your sites and share your changes.</template>
-              </template>
-
-              <template #actions>
-                <UBadge
-                  color="neutral"
-                  :variant="githubSignedIn ? 'subtle' : 'outline'"
-                  :label="githubSignedIn ? 'Ready' : 'Optional'"
-                />
-              </template>
-            </SettingsRow>
-          </UCard>
-
-          <GhGuide v-if="!githubSignedIn || tools.some((tool) => !tool.ready)" />
-
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <UButton
-              color="neutral"
-              variant="ghost"
-              label="Skip for now"
-              data-testid="onboarding-github-skip"
-              @click="emit('continue')"
-            />
-            <UButton
-              color="neutral"
-              variant="ghost"
-              size="sm"
-              icon="i-hugeicons-refresh"
-              loading-icon="i-hugeicons-refresh"
-              label="Recheck"
-              :loading="checking"
-              :disabled="checking"
-              data-testid="setup-recheck"
-              @click="recheck"
-            />
+            </URadioGroup>
           </div>
+
         </section>
+
         </template>
       </main>
 
