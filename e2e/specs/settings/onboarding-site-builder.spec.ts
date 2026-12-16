@@ -45,7 +45,7 @@ test("the Site builder card downloads Node and git as one, and the GitHub step h
   await expect(page.getByTestId("github-guide-git")).toHaveCount(0);
   await expect(github).not.toContainText("xcode-select");
   await expect(github).not.toContainText("Install Git");
-  await page.getByTestId("onboarding-github-skip").click();
+  await page.getByTestId("github-guide-sign-in-button").click();
 
   const step = page.getByTestId("onboarding-step-site");
   await expect(step).toHaveAttribute("data-active", "true");

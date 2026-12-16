@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// First-run setup, in three short steps: connect GitHub (optional), add the
-// site builder, then pick an assistant. The wizard keeps the component name
+// First-run setup, in three short steps: sign in to GitHub, add the site
+// builder, then pick an assistant. The wizard keeps the component name
 // (and the `continue` event) used by App.vue, but replaces the old single card.
 //
 // Copy rules: never show "agent", "CLI", "ACP", "SDK", "npx", "PATH" or
@@ -441,9 +441,7 @@ function syncStartStep() {
   const chatReady =
     cards.value.some((row) => row.chatReady) ||
     view.value?.providers.some((provider) => provider.chatReady) === true;
-  // GitHub is optional: once the user has moved past it, it no longer holds the form back.
-  const githubDone = githubSignedIn.value || step.value > 1;
-  const target = onboardingStartStep({ githubDone, siteReady: resolveSiteReady() });
+  const target = onboardingStartStep({ githubSignedIn: githubSignedIn.value, siteReady: resolveSiteReady() });
   // Only into steps not reached yet, so a user who went back to a step stays there.
   if (target > furthest.value) step.value = target;
   if (chatReady) {
@@ -489,7 +487,7 @@ const nextDisabled = computed(() => {
   // Can chat is done, as `setupIncomplete` counts it; OpenCode's Console sign-in stays optional.
   if (step.value === 3) return !selectedRow.value?.chatReady;
   if (step.value === 2) return !siteReady.value;
-  return false;
+  return !githubSignedIn.value;
 });
 
 function next() {
@@ -558,7 +556,7 @@ function dotLabel(n: Step): string {
         </p>
 
         <template v-else>
-        <!-- 1. GitHub (optional) -->
+        <!-- 1. GitHub -->
         <section
           :ref="sectionRef(1)"
           data-step="1"
@@ -570,7 +568,7 @@ function dotLabel(n: Step): string {
         >
           <UPageHeader
             title="Connect GitHub."
-            description="Share previews and publish when you are ready. You can do this later."
+            description="orso opens your sites from GitHub and shares your changes there."
             :ui="HEADER_UI"
           />
 
@@ -598,7 +596,7 @@ function dotLabel(n: Step): string {
                 <UBadge
                   color="neutral"
                   :variant="tool.ready ? 'subtle' : 'outline'"
-                  :label="tool.ready ? 'Ready' : 'Optional'"
+                  :label="tool.ready ? 'Ready' : 'Required'"
                 />
               </template>
             </SettingsRow>
@@ -630,7 +628,7 @@ function dotLabel(n: Step): string {
                 <UBadge
                   color="neutral"
                   :variant="githubSignedIn ? 'subtle' : 'outline'"
-                  :label="githubSignedIn ? 'Ready' : 'Optional'"
+                  :label="githubSignedIn ? 'Ready' : 'Required'"
                 />
               </template>
             </SettingsRow>
@@ -638,14 +636,7 @@ function dotLabel(n: Step): string {
 
           <GhGuide v-if="!githubSignedIn || tools.some((tool) => !tool.ready)" />
 
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <UButton
-              color="neutral"
-              variant="ghost"
-              label="Skip for now"
-              data-testid="onboarding-github-skip"
-              @click.stop="next"
-            />
+          <div class="flex flex-wrap items-center justify-end gap-2">
             <UButton
               color="neutral"
               variant="ghost"

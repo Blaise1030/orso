@@ -179,35 +179,23 @@ describe("onboarding order: GitHub, site builder, assistant", () => {
     expect(w.find("[data-testid='github-guide-sign-in-button']").exists()).toBe(true);
   });
 
-  it("keeps GitHub optional: Skip for now and Continue both go on to the site builder", async () => {
-    const w = mountCheck({}, fresh());
+  it("requires GitHub: no Skip for now, and Continue waits for the sign-in", async () => {
+    let next = fresh();
+    const w = mountCheck({ setupStatus: vi.fn(async () => next) }, async () => next);
     await flushPromises();
-    expect(testId(w, "onboarding-next").attributes("disabled")).toBeUndefined();
+    expect(w.find("[data-testid='onboarding-github-skip']").exists()).toBe(false);
+    expect(testId(w, "onboarding-next").attributes("disabled")).toBeDefined();
+    await testId(w, "onboarding-next").trigger("click");
+    await flushPromises();
+    expect(active(w, "onboarding-step-github")).toBe(true);
 
-    await testId(w, "onboarding-github-skip").trigger("click");
+    next = { ...fresh(), githubSignedIn: true };
+    await testId(w, "setup-recheck").trigger("click");
     await flushPromises();
     expect(testId(w, "onboarding-step-site").attributes("data-step")).toBe("2");
     expect(active(w, "onboarding-step-site")).toBe(true);
     expect(testId(w, "onboarding-next").text()).toBe("Continue");
     expect(w.emitted("continue")).toBeUndefined();
-
-    const again = mountCheck({}, fresh());
-    await flushPromises();
-    await testId(again, "onboarding-next").trigger("click");
-    await flushPromises();
-    expect(active(again, "onboarding-step-site")).toBe(true);
-    expect(again.emitted("continue")).toBeUndefined();
-  });
-
-  it("after GitHub is skipped, a finished site builder still moves on to the assistant", async () => {
-    const w = mountCheck({}, status({ githubSignedIn: false, node: notDownloaded() }));
-    await flushPromises();
-    await testId(w, "onboarding-github-skip").trigger("click");
-    await flushPromises();
-
-    h.daemon.emit({ type: "setup.runtime", runtime: "node", phase: "ready", version: "24.0.0", source: "managed" });
-    await flushPromises();
-    expect(active(w, "onboarding-step-assistant")).toBe(true);
   });
 
   it("starts on the site builder once GitHub is signed in", async () => {
@@ -838,21 +826,25 @@ describe("F1.5: Retry fetches only what is missing", () => {
 });
 
 describe("onboarding step 1: GitHub", () => {
-  it("keeps GitHub optional and skips it to the site builder", async () => {
+  it("says GitHub is needed, and marks the account Required until signed in", async () => {
+    const w = mountCheck({}, fresh());
+    await flushPromises();
+
+    expect(w.text()).toContain("Connect GitHub.");
+    expect(w.text()).toContain("orso opens your sites from GitHub and shares your changes there.");
+    expect(w.text()).not.toContain("You can do this later");
+    expect(testId(w, "onboarding-github-account").text()).toContain("Required");
+    expect(testId(w, "onboarding-github-account").text()).not.toContain("Optional");
+  });
+
+  it("lets a signed-in user continue from GitHub", async () => {
     const w = mountCheck();
     await flushPromises();
     await toGithub(w);
-
-    expect(w.text()).toContain("Connect GitHub.");
-    expect(w.text()).toContain(
-      "Share previews and publish when you are ready. You can do this later.",
-    );
-    expect(w.find("[data-testid='onboarding-github-account']").exists()).toBe(true);
-
-    await testId(w, "onboarding-github-skip").trigger("click");
+    expect(testId(w, "onboarding-github-account").text()).toContain("Ready");
+    await testId(w, "onboarding-next").trigger("click");
     await flushPromises();
     expect(active(w, "onboarding-step-site")).toBe(true);
-    expect(w.emitted("continue")).toBeUndefined();
   });
 
   it("with orso's own sign-in, has no GitHub tools row and no gh install step", async () => {

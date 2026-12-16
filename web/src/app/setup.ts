@@ -8,11 +8,12 @@ const DISMISSED_KEY = "cms:setup-dismissed";
 export const SETUP_WAIT_MS = 8000;
 
 /**
- * Required first-run pieces still missing: a chat-ready assistant, and the site
- * builder when the daemon reports one. GitHub stays optional (sign-in later).
+ * Required first-run pieces still missing: a GitHub sign-in, a chat-ready assistant, and the
+ * site builder when the daemon reports one. The GitHub CLI and a system git aren't required.
  */
 export function setupIncomplete(s: SetupStatus): boolean {
   return (
+    !s.githubSignedIn ||
     !s.providers.some((p) => p.chatReady) ||
     // Older daemons do not report the site builder; do not block on its absence.
     (s.node != null && s.node.phase !== "ready" && s.node.phase !== "updateAvailable")
@@ -21,11 +22,10 @@ export function setupIncomplete(s: SetupStatus): boolean {
 
 /**
  * Which onboarding step to open: the first unfinished one, in the order GitHub (1), site
- * builder (2), assistant (3). GitHub is done when signed in, or when the user skipped it.
- * With everything done it opens on the last step.
+ * builder (2), assistant (3). With everything done it opens on the last step.
  */
-export function onboardingStartStep(s: { githubDone: boolean; siteReady: boolean }): 1 | 2 | 3 {
-  if (!s.githubDone) return 1;
+export function onboardingStartStep(s: { githubSignedIn: boolean; siteReady: boolean }): 1 | 2 | 3 {
+  if (!s.githubSignedIn) return 1;
   if (!s.siteReady) return 2;
   return 3;
 }

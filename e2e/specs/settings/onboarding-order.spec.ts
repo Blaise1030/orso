@@ -1,5 +1,5 @@
-// Issue #388: first-run setup goes GitHub, then the site builder, then the assistant. GitHub
-// stays optional: "Skip for now" moves on to the site builder instead of leaving setup.
+// Issue #388: first-run setup goes GitHub, then the site builder, then the assistant. GitHub is
+// required: step 1 has no "Skip for now", and Continue waits for the sign-in.
 import { expect, test } from "@playwright/test";
 
 import { startorso, type orsoEnv } from "../../fixtures/daemon";
@@ -13,7 +13,7 @@ test.afterEach(async () => {
   await orso.stop();
 });
 
-test("setup opens on GitHub, skips on to the site builder, and ends on the assistant", async ({ page }) => {
+test("setup opens on GitHub, needs the sign-in, then the site builder, and ends on the assistant", async ({ page }) => {
   await page.goto(`${orso.origin}/?t=${orso.token}`);
 
   const github = page.getByTestId("onboarding-step-github");
@@ -23,7 +23,11 @@ test("setup opens on GitHub, skips on to the site builder, and ends on the assis
   await expect(page.getByTestId("onboarding-dot-2")).toHaveAttribute("aria-label", "Step 2 of 3: Site builder");
   await expect(page.getByTestId("onboarding-dot-3")).toHaveAttribute("aria-label", "Step 3 of 3: Assistant");
 
-  await page.getByTestId("onboarding-github-skip").click();
+  await expect(page.getByTestId("onboarding-github-skip")).toHaveCount(0);
+  await expect(page.getByTestId("onboarding-next")).toBeDisabled();
+
+  // orso's own sign-in; the stub approves on the second poll and the form moves on.
+  await page.getByTestId("github-guide-sign-in-button").click();
   const site = page.getByTestId("onboarding-step-site");
   await expect(site).toHaveAttribute("data-active", "true");
   await expect(site).toHaveAttribute("data-step", "2");

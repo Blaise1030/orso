@@ -24,6 +24,9 @@ test("onboarding step 1 signs in to GitHub without the GitHub CLI", async ({ pag
   await expect(page.getByTestId("onboarding-github-tools")).toHaveCount(0);
   await expect(github).not.toContainText("brew install gh");
   await expect(github).not.toContainText("gh auth login");
+  // Required: no way past it but signing in.
+  await expect(page.getByTestId("onboarding-github-skip")).toHaveCount(0);
+  await expect(page.getByTestId("onboarding-next")).toBeDisabled();
 
   await page.getByTestId("github-guide-sign-in-button").click();
   await expect(page.getByTestId("github-guide-code")).toHaveText("ABCD-1234");

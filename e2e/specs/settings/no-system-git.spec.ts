@@ -60,9 +60,9 @@ const tripwireCalls = () => (fs.existsSync(tripwireLog) ? fs.readFileSync(tripwi
 test("onboarding, the starter and an assistant commit never run a git from PATH", async ({ page }) => {
   await page.goto(`${orso.origin}/?t=${orso.token}`);
 
-  // Step 1 is GitHub; a new user can leave it for later.
+  // Step 1 is GitHub: sign in with orso's own sign-in (the stub approves on its second poll).
   await expect(page.getByTestId("onboarding-step-github")).toHaveAttribute("data-active", "true");
-  await page.getByTestId("onboarding-github-skip").click();
+  await page.getByTestId("github-guide-sign-in-button").click();
 
   // Onboarding step 2: the Site builder downloads Node and orso's git.
   await expect(page.getByTestId("onboarding-step-site")).toHaveAttribute("data-active", "true");
