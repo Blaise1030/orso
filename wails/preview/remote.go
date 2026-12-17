@@ -115,7 +115,7 @@ func (o *Origins) remoteProxy(target *url.URL) http.Handler {
 					return err
 				}
 			}
-			if o.bridge != "" && wantsBridge(res) {
+			if o.bridge != "" && res.StatusCode == http.StatusOK && wantsBridge(res) { // a refused deployment (401/403) stays bridge-free so screenshots fall back to sharing (F4.5)
 				return addBridge(res, o.bridge)
 			}
 			return nil
