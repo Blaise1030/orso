@@ -31,6 +31,8 @@ const props = defineProps<{
   size?: "xs" | "sm";
   /** Component that renders a segment with `to` (e.g. vue-router's `RouterLink`). */
   link?: Component;
+  /** Unselected segments with an icon show only the icon; the label stays for screen readers. */
+  collapseInactive?: boolean;
 }>();
 const emit = defineEmits<{ "update:modelValue": [value: T] }>();
 
@@ -81,7 +83,7 @@ const segmentClass = (active: boolean) => [
       @click="!linked(item) && emit('update:modelValue', item.value)"
     >
       <UIcon v-if="item.icon" :name="item.icon" class="size-3.5 shrink-0" aria-hidden="true" />
-      {{ item.label }}
+      <span :class="{ 'sr-only': collapseInactive && item.icon && item.value !== modelValue }">{{ item.label }}</span>
       <span
         v-if="item.badge"
         :class="[
