@@ -290,11 +290,11 @@ it("offers create in an empty list and opens a read-only collection", async () =
  expect(empty.text()).toContain("No entries yet");
  expect(empty.get('[data-testid="content-new-entry"]').attributes("disabled")).toBeUndefined();
  empty.unmount();
- const readOnly = await setup({ listContentCollections: async () => [{ ...blog, fields, editable: false, supportedForEditing: true, reason: "Start the preview to edit content" }] }); await flushPromises();
+ const readOnly = await setup({ listContentCollections: async () => [{ ...blog, fields, editable: false, supportedForEditing: true, reason: "This collection is read-only" }] }); await flushPromises();
  await readOnly.get('[data-collection-name="blog"]').trigger("click"); await flushPromises();
  await readOnly.get('[data-entry-id="welcome"]').trigger("click"); await flushPromises();
  expect(readOnly.vm.$route.path).toBe("/p/p/content/blog/welcome");
- expect(readOnly.get('[data-testid="content-read-only"]').text()).toBe("Start the preview to edit content");
+ expect(readOnly.get('[data-testid="content-read-only"]').text()).toBe("This collection is read-only");
  readOnly.unmount();
 });
 it("labels the collection list and filters it as you type", async () => {
@@ -414,12 +414,12 @@ it.each(["selection-first", "refresh-first"])("keeps the user's entry selection 
  expect(w.text()).not.toContain("Loading content…");
  w.unmount();
 });
-it("keeps showing a draft's form with Save disabled while the preview is unavailable", async () => {
+it("keeps showing a draft's form with Save disabled while the collection turns read-only", async () => {
  const site = { collection: "site", id: "site", path: "src/content/site.json", kind: "json", source: "{}", fields: { title: "Site" }, branch: "content/a", hash: "h1" };
  const fields = { type: "object", required: true, properties: { title: { type: "string", required: true } } };
  let editable = true;
  const w = await setup({
-  listContentCollections: async () => [{ name: "site", kind: "json", fields, editable, reason: editable ? null : "Start the preview to edit content" }],
+  listContentCollections: async () => [{ name: "site", kind: "json", fields, editable, reason: editable ? null : "This collection is read-only" }],
   listContentEntries: async () => [site], contentEntry: async () => site,
  }, "/p/p/content/site/site"); await flushPromises();
  await w.get('[data-testid="field-title"]').setValue("Edited"); await flushPromises();
@@ -428,7 +428,7 @@ it("keeps showing a draft's form with Save disabled while the preview is unavail
  fsChange("src/content/blog/en/other.md"); await flushPromises();
  expect(w.find('[data-testid="content-form"]').exists()).toBe(true);
  expect((w.get('[data-testid="field-title"]').element as HTMLInputElement).value).toBe("Edited");
- expect(w.get('[data-testid="content-read-only"]').text()).toBe("Start the preview to edit content");
+ expect(w.get('[data-testid="content-read-only"]').text()).toBe("This collection is read-only");
  expect(w.get('[data-testid="content-save"]').attributes("disabled")).toBeDefined();
  editable = true;
  fsChange("src/content/blog/en/other.md"); await flushPromises();
@@ -436,9 +436,9 @@ it("keeps showing a draft's form with Save disabled while the preview is unavail
  expect(w.get('[data-testid="content-save"]').attributes("disabled")).toBeUndefined();
  w.unmount();
 });
-it("keeps supported collections listed while the preview is down and hides only unsupported ones", async () => {
+it("keeps read-only supported collections listed and hides only unsupported ones", async () => {
  const w = await setup({ listContentCollections: async () => [
-  { name: "blog", kind: "markdown", editable: false, supportedForEditing: true, reason: "Start the preview to edit content" },
+  { name: "blog", kind: "markdown", editable: false, supportedForEditing: true, reason: "This collection is read-only" },
   { name: "legacy", kind: "markdown", editable: false, supportedForEditing: false, reason: "Pattern is not supported" },
  ] }); await flushPromises();
  const names = w.findAll('[data-testid="content-collection"]').map(c => c.text());

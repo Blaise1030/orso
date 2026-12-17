@@ -208,10 +208,14 @@ func TestCollectionsFromOrsoJsonContent(t *testing.T) {
 }
 
 func TestSettingsCollectionPreviewSetsHasPreviewPath(t *testing.T) {
-	root := settingsProject(t, "orso.json", `{"content":[{"name":"helpDocs","path":"src/content/help","pattern":"*.md","kind":"markdown","preview":"/help/{slug}/"}]}`)
+	root := settingsProject(t, "orso.json", `{"content":[{"name":"helpDocs","path":"src/content/help","pattern":"*.md","kind":"markdown","preview":"/help/{slug}/"},{"name":"notes","path":"src/content/notes","pattern":"*.md","kind":"markdown"}]}`)
 	c := must(ListCollections(root))
-	if len(c) != 1 || !c[0].HasPreviewPath || dig(asArrIdx(wire(c), 0), "hasPreviewPath") != true {
+	if len(c) != 2 || !c[0].HasPreviewPath || dig(asArrIdx(wire(c), 0), "hasPreviewPath") != true {
 		t.Fatalf("%+v", c)
+	}
+	// No preview key: no preview link (F2.3).
+	if c[1].HasPreviewPath || dig(asArrIdx(wire(c), 1), "hasPreviewPath") != false {
+		t.Fatalf("collection without preview has a preview link: %+v", c[1])
 	}
 }
 

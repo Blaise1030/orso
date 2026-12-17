@@ -96,6 +96,13 @@ for (const framework of [
     git(projectDir, ["push", "-q", "origin", "main"]);
     const { branch } = await startChange(orso, "Edit content");
 
+    // The dev server is up and answering before any save, so a save that asked it would show in the log.
+    await page.goto(`${orso.origin}/?t=${orso.token}`);
+    await page.goto(`${orso.origin}/p/${orso.projectId}`);
+    await page.getByTestId("workspace-tab-preview").click();
+    const log = path.join(tmp, "requests.log");
+    await expect.poll(() => (fs.existsSync(log) ? fs.readFileSync(log, "utf8") : ""), { timeout: 60_000 }).toContain("GET /");
+
     // F2.1: the Content tab lists both collections from orso.yml.
     await openContent(page, orso);
     await expect(collectionRow(page, "posts")).toBeVisible({ timeout: 60_000 });
@@ -149,10 +156,7 @@ for (const framework of [
     expect(await previewPath("posts", "hello")).toEqual({ status: 200, body: { path: "/posts/hello/" } });
     expect(await previewPath("notes", "a")).toEqual({ status: 200, body: { path: "" } });
 
-    // The dev server saw the preview frame's page, and never a content request.
-    await page.getByTestId("workspace-tab-preview").click();
-    const log = path.join(tmp, "requests.log");
-    await expect.poll(() => (fs.existsSync(log) ? fs.readFileSync(log, "utf8") : "")).toContain("GET /");
+    // The running dev server never got a content request.
     expect(fs.readFileSync(log, "utf8")).not.toContain("__orso");
   });
 }

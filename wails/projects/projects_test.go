@@ -26,7 +26,7 @@ func TestCreateCopiesTemplateInitsGitAndReturnsIDAndPort(t *testing.T) {
 		t.Fatal(body)
 	}
 	// The template ships its own orso.yml, so there is nothing to ask before the preview starts.
-	if body["devserver"] == "needsSetup" {
+	if body["devserver"] != "ready" {
 		t.Fatal(body)
 	}
 	if port := body["port"].(float64); port <= 1024 || port >= 65536 {
@@ -501,7 +501,7 @@ func TestInitHTTPWritesOrsoYmlAndStartsPreview(t *testing.T) {
 		t.Fatal(p.Devserver)
 	}
 	status, body := a.call("POST", "/api/projects/"+info.ID+"/init", nil)
-	if status != http.StatusOK || body["id"] != info.ID || body["devserver"] == "needsSetup" {
+	if status != http.StatusOK || body["id"] != info.ID || body["devserver"] != "ready" {
 		t.Fatal(status, body)
 	}
 	if !isFile(filepath.Join(tmp, info.ID, "orso.yml")) {

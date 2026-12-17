@@ -111,14 +111,19 @@ func TestInitWritesNoDevKeyAndTellsNobodyToAddOrso(t *testing.T) {
 	tmp := t.TempDir()
 	msg := must(Init(tmp, false, testAssets(t), fakeSettings{}))
 	// No dev key: the daemon picks the command from the project (F1.2-F1.4).
-	for _, file := range []string{"orso.yml", "orso.json"} {
-		var v map[string]any
-		if err := yaml.Unmarshal([]byte(StarterSettings(file)), &v); err != nil {
-			t.Fatal(err)
-		}
-		if _, ok := v["dev"]; ok {
-			t.Errorf("%s starter has a dev key", file)
-		}
+	written, err := os.ReadFile(filepath.Join(tmp, "orso.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v map[string]any
+	if err := yaml.Unmarshal(written, &v); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := v["dev"]; ok {
+		t.Errorf("orso init wrote a dev key:\n%s", written)
+	}
+	if _, ok := v["install"]; !ok {
+		t.Errorf("orso init wrote no starter settings:\n%s", written)
 	}
 	for _, gone := range []string{"orso()", "integrations/orso", "astro.config"} {
 		if strings.Contains(msg, gone) {
