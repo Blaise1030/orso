@@ -36,6 +36,8 @@ let answer: ReturnType<typeof vi.fn>;
 let mounted: ReturnType<typeof mount> | null = null;
 
 beforeEach(() => {
+  // The app on the daemon's own origin (its default address): same-site with the preview.
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL("http://127.0.0.1:7800/");
   answer = vi.fn(async () => undefined);
   hDaemon.daemon = createFakeDaemon({ previewAccess: async () => ({ port: PORT, token: "pt" }), answerScreenshot: answer });
 });
@@ -253,13 +255,72 @@ describe("ScreenshotHost", () => {
     expectNoLeftoverListeners(added, removed);
   });
 
-  it("answers with the bridge's own message when its capture fails", async () => {
+  // F3.4: a capture that throws, or comes out blank, says so in the bridge's own words.
+  it.each(["The capture came out blank.", "cross-origin"])("answers with the bridge's own message when its capture fails (%s)", async (error) => {
     mountHost();
     const { win } = await askAndLoad();
-    reply(win, { op: "capture", id: lastCapture(win).id, ok: false, error: "The capture came out blank." });
+    reply(win, { op: "capture", id: lastCapture(win).id, ok: false, error });
     await flushPromises();
-    expect(answer).toHaveBeenCalledWith("site-1", "r1", { error: "The capture came out blank." });
+    expect(answer).toHaveBeenCalledWith("site-1", "r1", { error });
     expect(captureFrame()).toBeNull();
+  });
+
+  // F3.4: the bridge gets 3 seconds to capture (not BrowserFrame's default 10).
+  it("says the page took too long when the capture takes more than 3 seconds", async () => {
+    vi.useFakeTimers();
+    mountHost();
+    await askAndLoad();
+    await vi.advanceTimersByTimeAsync(2_999);
+    expect(answer).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await flushPromises();
+    expect(answer).toHaveBeenCalledWith("site-1", "r1", { error: "The page took too long to capture." });
+    expect(captureFrame()).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  // F3.3: the page loaded, but nothing on it answered the hello, or its bridge can't capture.
+  it.each([
+    ["never answers", null],
+    ["says capture: false", { op: "ready", capture: false }],
+  ])("says the page can't screenshot itself when its bridge %s", async (_, ready) => {
+    vi.useFakeTimers();
+    mountHost();
+    hDaemon.daemon.emit({ ...REQUEST });
+    await flushPromises();
+    const el = captureFrame()!;
+    const win = fakeWindow(el);
+    el.dispatchEvent(new Event("load"));
+    if (ready) reply(win, ready);
+    // The page gets its 5 seconds, from the request, like any other.
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(answer).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await flushPromises();
+    expect(answer).toHaveBeenCalledWith("site-1", "r1", { error: "This page can't screenshot itself (no orso bridge)." });
+    expect(captureFrame()).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  // F3.3: a window on another site than the daemon can't frame the preview (its cookie isn't sent).
+  // It answers only after the 5 seconds a page gets, so a window that can take the shot wins (F3.5).
+  it("says why, without loading anything, when this window is on another site than the preview", async () => {
+    vi.useFakeTimers();
+    // The app at 127.0.0.1, the daemon (and so the preview) reached as localhost.
+    hDaemon.daemon.config.value = { origin: "http://localhost:7800" };
+    mountHost();
+    hDaemon.daemon.emit({ ...REQUEST });
+    await flushPromises();
+    expect(captureFrame()).toBeNull();
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(answer).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await flushPromises();
+    expect(captureFrame()).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(answer).toHaveBeenCalledWith("site-1", "r1", {
+      error: "This orso window is on another site than the preview, so it can't load the page.",
+    });
   });
 
   it("does not start a second capture while one is running, and ignores a 404 for an answer that lost", async () => {

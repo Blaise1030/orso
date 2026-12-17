@@ -49,19 +49,24 @@ function printed(reply: string): { path: string; width: number; height: number; 
   return JSON.parse(reply.slice(reply.indexOf("{"), reply.lastIndexOf("}") + 1));
 }
 
-/** The app open on the project, its dev server up: the state an agent asks for a screenshot in. */
-async function openApp(page: import("@playwright/test").Page, env: Env, project: TemplateProject) {
-  await page.goto(`${env.origin}/?t=${env.token}`);
+/** Waits until the project's dev server is in `state`. */
+async function devServerIs(env: Env, project: string, state: string) {
   await expect
     .poll(
       async () => {
         const res = await api(env.origin, env.token, "GET", "/api/projects");
         const { projects } = (await res.json()) as { projects: { id: string; devserver: string }[] };
-        return projects.find((p) => p.id === project.id)?.devserver;
+        return projects.find((p) => p.id === project)?.devserver;
       },
       { timeout: 180_000 },
     )
-    .toBe("ready");
+    .toBe(state);
+}
+
+/** The app open on the project, its dev server up: the state an agent asks for a screenshot in. */
+async function openApp(page: import("@playwright/test").Page, env: Env, project: TemplateProject) {
+  await page.goto(`${env.origin}/?t=${env.token}`);
+  await devServerIs(env, project.id, "ready");
   await page.goto(`${env.origin}/p/${project.id}`);
   await expect(page.getByTestId("preview-frame")).toBeVisible({ timeout: 60_000 });
   // The home page has been compiled and shown: the dev server answers the hidden frame at once,
@@ -220,6 +225,8 @@ test.describe("on a 2x screen", () => {
 });
 
 test("with no app window open it says so within 10 seconds and saves nothing", async ({ orso, templateProject }) => {
+  // The dev server is up (a starting one is refused before any window is asked: F3.2).
+  await devServerIs(orso, templateProject.id, "ready");
   const started = Date.now();
   const reply = await askAgentForAScreenshot(orso, templateProject.id);
   expect(Date.now() - started).toBeLessThan(10_000);
@@ -228,4 +235,38 @@ test("with no app window open it says so within 10 seconds and saves nothing", a
   expect(reply).not.toContain("approximate");
   const dir = path.join(orso.tmp, "projects", ".orso", templateProject.id, "screenshots");
   expect(fs.existsSync(dir) ? fs.readdirSync(dir) : []).toEqual([]);
+});
+
+test("with the dev server crashed the agent is told why at once, and no window is asked", async ({ orso, templateProject }) => {
+  // A settings file the dev server can't start from: it stops at once, with that reason.
+  const file = fs.existsSync(path.join(templateProject.dir, "orso.yml")) ? "orso.yml" : "orso.json";
+  fs.writeFileSync(path.join(templateProject.dir, file), file === "orso.yml" ? "dev: astro dev\n" : `{"dev": "astro dev"}\n`);
+  const restarted = await api(orso.origin, orso.token, "POST", `/api/projects/${templateProject.id}/devserver/restart`);
+  expect(restarted.ok).toBe(true);
+  await devServerIs(orso, templateProject.id, "crashed");
+
+  const started = Date.now();
+  const reply = await askAgentForAScreenshot(orso, templateProject.id);
+  // Well inside the 9 seconds a request waits for a window: none was asked.
+  expect(Date.now() - started).toBeLessThan(6_000);
+  expect(reply).not.toMatch(/^exit 0\n/);
+  expect(reply).toContain(`orso ctl: The dev server crashed: ${file}: dev must contain {port}`);
+  expect(reply).not.toContain(NO_WINDOW);
+});
+
+test("a second screenshot while one is being taken is refused at once, and the first goes on", async ({ orso, templateProject }) => {
+  await devServerIs(orso, templateProject.id, "ready");
+  // No window is open, so whichever arrives first waits its 9 seconds for one.
+  const timed = (ask: Promise<string>) => ask.then((reply) => ({ reply, at: Date.now() }));
+  const replies = await Promise.all([
+    timed(askAgentForAScreenshot(orso, templateProject.id)),
+    timed(askAgentForAScreenshot(orso, templateProject.id)),
+  ]);
+  const busy = replies.filter((r) => r.reply.includes("orso ctl: A screenshot is already being taken, try again. (409 Conflict)"));
+  expect(busy).toHaveLength(1);
+  const first = replies.find((r) => r !== busy[0])!;
+  // The first was not disturbed: it ended its own way, for its own reason...
+  expect(first.reply).toContain(NO_WINDOW);
+  // ...and the second was refused at once, not after waiting its turn.
+  expect(first.at - busy[0]!.at).toBeGreaterThan(4_000);
 });

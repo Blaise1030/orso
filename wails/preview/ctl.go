@@ -8,6 +8,7 @@ package preview
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 
@@ -80,6 +81,25 @@ func (s *Service) PreviewStatus(project string) (map[string]any, error) {
 	return v, nil
 }
 
+// shotReady: a screenshot needs the dev server up; otherwise the agent hears its state (and why
+// it crashed) at once, and no window is asked.
+func (s *Service) shotReady(project string) error {
+	v, err := s.PreviewStatus(project)
+	if err != nil || v["devserver"] == Ready {
+		return err
+	}
+	message, _ := v["message"].(string)
+	switch message = tidy(message); {
+	case v["devserver"] == Crashed && message != "":
+		return platform.DevserverErr("The dev server crashed: " + message)
+	case v["devserver"] == Crashed:
+		return platform.DevserverErr("The dev server crashed.")
+	case v["devserver"] == NeedsSetup:
+		return platform.DevserverErr("The project isn't set up yet, so it has no dev server: set it up in orso, then try again.")
+	}
+	return platform.DevserverErr(fmt.Sprintf("The dev server is %s, try again when it's ready.", v["devserver"]))
+}
+
 func (c ctl) previewStatus(w http.ResponseWriter, r *http.Request) {
 	var v any
 	id, err := c.authorize(r)
@@ -117,6 +137,9 @@ func (c ctl) screenshot(w http.ResponseWriter, r *http.Request) {
 	id, err := c.authorize(r, &want)
 	if err == nil {
 		want.Path, want.Device, err = ShotTarget(want.Path, want.Device)
+	}
+	if err == nil {
+		err = c.s.shotReady(id)
 	}
 	if err == nil {
 		shot, err = c.s.Screenshots.Request(r.Context(), id, want.Path, want.Device)

@@ -356,7 +356,7 @@ func TestAWindowsMessageReachesTheAgentShortAndOnOneLine(t *testing.T) {
 func TestASecondRequestWhileOneWaitsIsRefusedAndTheFirstIsNotDisturbed(t *testing.T) {
 	e := newShotEnv(t)
 	first, id := e.waiting(t)
-	if res := <-e.command(context.Background()); status(res.err) != 409 {
+	if res := <-e.command(context.Background()); status(res.err) != 409 || res.err.Error() != "A screenshot is already being taken, try again." {
 		t.Fatal(res.err)
 	}
 	if s, _ := e.answer(e.project, id, "image/png", png(10, 10)); s != 200 {
@@ -417,6 +417,21 @@ func TestWhenTwoWindowsAnswerTheFirstWinsAndOneFileIsSaved(t *testing.T) {
 	}
 	if res := <-cmd; res.err != nil || res.shot.Width != 10 || len(e.saved(e.project)) != 1 {
 		t.Fatal(res)
+	}
+}
+
+// F3.5: a window that can't take it, answering first, wins too: a later PNG is refused and saves nothing.
+func TestWhenAWindowsReasonComesFirstALaterPNGIsRefused(t *testing.T) {
+	e := newShotEnv(t)
+	cmd, id := e.waiting(t)
+	if s, _ := e.answer(e.project, id, "application/json", must(json.Marshal(map[string]any{"error": "no bridge"}))); s != 200 {
+		t.Fatal(s)
+	}
+	if s, _ := e.answer(e.project, id, "image/png", png(10, 10)); s != 404 {
+		t.Fatal(s)
+	}
+	if res := <-cmd; res.err == nil || res.err.Error() != "no bridge" || len(e.saved(e.project)) != 0 {
+		t.Fatal(res, e.saved(e.project))
 	}
 }
 
