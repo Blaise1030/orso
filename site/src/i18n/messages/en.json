@@ -37,7 +37,7 @@
       "download": "Download",
       "changelog": "Changelog",
       "compare": "Compare",
-    "releases": "Releases",
+      "releases": "Releases",
       "blogTopics": "Blog topics",
       "llms": "llms.txt",
       "brand": "Brand",
@@ -80,12 +80,12 @@
     "hero": {
       "headline": "Your GitHub repository is already a CMS.",
       "body": "Orso is a Mac app that lets your content team edit the site in your repo, with forms, a live preview and their own AI agent. Every edit is a pull request you review. Nothing goes live until someone clicks Publish.",
-      "secondary": "See demo",
-      "note": "Free, open-source Mac app. Content stays in your repo.",
+      "secondary": "Watch the tour",
+      "note": "Free Mac app. Open source. Your Markdown stays put.",
       "shotAlt": "Orso previewing the site's home page: the intro paragraph was picked with the element picker, and the assistant beside it has shortened it on request.",
       "rotating": {
         "pr": "Every edit is a pull request.",
-        "preview": "Every change has a live preview.",
+        "preview": "Pick it on the page. Change it in one ask.",
         "agent": "Your team gets its own AI agent.",
         "publish": "Nothing goes live until you publish."
       },
@@ -312,11 +312,28 @@
         "number": "#42",
         "status": "Ready to merge",
         "steps": {
-          "release": { "who": "v1.4", "text": "was released" },
-          "blog": { "who": "Claude", "text": "wrote the blog post", "meta": "+38" },
-          "help": { "who": "Claude", "text": "updated the help docs", "meta": "+6 −2" },
-          "checks": { "who": "Preview and checks", "text": "passed" },
-          "review": { "who": "Maya", "text": "approved the change" }
+          "release": {
+            "who": "v1.4",
+            "text": "was released"
+          },
+          "blog": {
+            "who": "Claude",
+            "text": "wrote the blog post",
+            "meta": "+38"
+          },
+          "help": {
+            "who": "Claude",
+            "text": "updated the help docs",
+            "meta": "+6 −2"
+          },
+          "checks": {
+            "who": "Preview and checks",
+            "text": "passed"
+          },
+          "review": {
+            "who": "Maya",
+            "text": "approved the change"
+          }
         }
       },
       "artAlt": "A pull request opened after a release: an agent writes the blog post and updates the help docs, then a preview and checks pass and a teammate approves, ready to merge.",
@@ -470,7 +487,11 @@
             "body": "Your site is built with Astro and lives on GitHub, and you want its content to stay as files in your repo. Every edit, by a person or a coding agent, goes live through a GitHub pull request you review. The agent runs on your existing Claude Code subscription, so Orso adds no AI charges. You need a Mac."
           }
         },
-        "columns": { "topic": "", "them": "Builder.io", "orso": "Orso" },
+        "columns": {
+          "topic": "",
+          "them": "Builder.io",
+          "orso": "Orso"
+        },
         "rows": {
           "what": {
             "topic": "What it is",
@@ -533,13 +554,34 @@
           }
         },
         "sources": {
-          "pricing": { "label": "Builder.io pricing", "href": "https://www.builder.io/pricing" },
-          "content": { "label": "Builder.io Content (Agentic CMS)", "href": "https://www.builder.io/platform/content" },
-          "how": { "label": "How Builder works: a technical overview", "href": "https://www.builder.io/c/docs/how-builder-works-technical" },
-          "home": { "label": "Builder.io home page (Code and Content products)", "href": "https://www.builder.io/" },
-          "status": { "label": "Builder.io status page", "href": "https://status.builder.io/" },
-          "astro": { "label": "Astro docs: use a CMS with Astro", "href": "https://docs.astro.build/en/guides/cms/" },
-          "orso": { "label": "Orso README", "href": "https://github.com/Blaise1030/orso#readme" }
+          "pricing": {
+            "label": "Builder.io pricing",
+            "href": "https://www.builder.io/pricing"
+          },
+          "content": {
+            "label": "Builder.io Content (Agentic CMS)",
+            "href": "https://www.builder.io/platform/content"
+          },
+          "how": {
+            "label": "How Builder works: a technical overview",
+            "href": "https://www.builder.io/c/docs/how-builder-works-technical"
+          },
+          "home": {
+            "label": "Builder.io home page (Code and Content products)",
+            "href": "https://www.builder.io/"
+          },
+          "status": {
+            "label": "Builder.io status page",
+            "href": "https://status.builder.io/"
+          },
+          "astro": {
+            "label": "Astro docs: use a CMS with Astro",
+            "href": "https://docs.astro.build/en/guides/cms/"
+          },
+          "orso": {
+            "label": "Orso README",
+            "href": "https://github.com/Blaise1030/orso#readme"
+          }
         }
       },
       "decap-tina": {
@@ -561,7 +603,12 @@
             "body": "Your Astro site is on GitHub and editors need to change more than form fields: they can ask a coding agent for a new section or a layout change and see it in a live preview. Every edit goes through a pull request at no cost, and the agent uses your own Claude Code subscription. You need a Mac."
           }
         },
-        "columns": { "topic": "", "decap": "Decap CMS", "tina": "TinaCMS", "orso": "Orso" },
+        "columns": {
+          "topic": "",
+          "decap": "Decap CMS",
+          "tina": "TinaCMS",
+          "orso": "Orso"
+        },
         "rows": {
           "content": {
             "topic": "Where content lives",
@@ -619,16 +666,46 @@
           }
         },
         "sources": {
-          "decap": { "label": "Decap CMS overview", "href": "https://decapcms.org/docs/intro/" },
-          "decapWorkflow": { "label": "Decap CMS editorial workflows", "href": "https://decapcms.org/docs/editorial-workflows/" },
-          "decapLicence": { "label": "Decap CMS on GitHub (MIT licence)", "href": "https://github.com/decaporg/decap-cms" },
-          "tina": { "label": "TinaCMS docs: introduction", "href": "https://tina.io/docs" },
-          "tinaPricing": { "label": "TinaCMS pricing", "href": "https://tina.io/pricing" },
-          "tinaWorkflow": { "label": "TinaCloud editorial workflow", "href": "https://tina.io/docs/tinacloud/editorial-workflow" },
-          "tinaAstro": { "label": "TinaCMS with Astro", "href": "https://tina.io/docs/frameworks/astro" },
-          "tinaLicence": { "label": "TinaCMS on GitHub (Apache 2.0 licence)", "href": "https://github.com/tinacms/tinacms" },
-          "astro": { "label": "Astro docs: use a CMS with Astro", "href": "https://docs.astro.build/en/guides/cms/" },
-          "orso": { "label": "Orso README", "href": "https://github.com/Blaise1030/orso#readme" }
+          "decap": {
+            "label": "Decap CMS overview",
+            "href": "https://decapcms.org/docs/intro/"
+          },
+          "decapWorkflow": {
+            "label": "Decap CMS editorial workflows",
+            "href": "https://decapcms.org/docs/editorial-workflows/"
+          },
+          "decapLicence": {
+            "label": "Decap CMS on GitHub (MIT licence)",
+            "href": "https://github.com/decaporg/decap-cms"
+          },
+          "tina": {
+            "label": "TinaCMS docs: introduction",
+            "href": "https://tina.io/docs"
+          },
+          "tinaPricing": {
+            "label": "TinaCMS pricing",
+            "href": "https://tina.io/pricing"
+          },
+          "tinaWorkflow": {
+            "label": "TinaCloud editorial workflow",
+            "href": "https://tina.io/docs/tinacloud/editorial-workflow"
+          },
+          "tinaAstro": {
+            "label": "TinaCMS with Astro",
+            "href": "https://tina.io/docs/frameworks/astro"
+          },
+          "tinaLicence": {
+            "label": "TinaCMS on GitHub (Apache 2.0 licence)",
+            "href": "https://github.com/tinacms/tinacms"
+          },
+          "astro": {
+            "label": "Astro docs: use a CMS with Astro",
+            "href": "https://docs.astro.build/en/guides/cms/"
+          },
+          "orso": {
+            "label": "Orso README",
+            "href": "https://github.com/Blaise1030/orso#readme"
+          }
         }
       },
       "astro-cms": {
@@ -650,7 +727,12 @@
             "body": "A Mac app on top of your Astro site's GitHub repo. Editors use forms and a live preview, or ask a coding agent for layout changes, and every edit is a GitHub pull request you review. Free and MIT-licensed, using your own Claude Code subscription. Mac, Astro and GitHub only."
           }
         },
-        "columns": { "topic": "", "hosted": "Hosted headless CMS", "git": "Git-based CMS", "orso": "Orso" },
+        "columns": {
+          "topic": "",
+          "hosted": "Hosted headless CMS",
+          "git": "Git-based CMS",
+          "orso": "Orso"
+        },
         "rows": {
           "content": {
             "topic": "Where content lives",
@@ -694,16 +776,46 @@
           }
         },
         "sources": {
-          "astro": { "label": "Astro docs: use a CMS with Astro", "href": "https://docs.astro.build/en/guides/cms/" },
-          "builder": { "label": "How Builder works: a technical overview", "href": "https://www.builder.io/c/docs/how-builder-works-technical" },
-          "decap": { "label": "Decap CMS overview", "href": "https://decapcms.org/docs/intro/" },
-          "decapWorkflow": { "label": "Decap CMS editorial workflows", "href": "https://decapcms.org/docs/editorial-workflows/" },
-          "tina": { "label": "TinaCMS docs: introduction", "href": "https://tina.io/docs" },
-          "tinaPricing": { "label": "TinaCMS pricing", "href": "https://tina.io/pricing" },
-          "keystatic": { "label": "Keystatic", "href": "https://keystatic.com/" },
-          "keystaticLicence": { "label": "Keystatic on GitHub (MIT licence)", "href": "https://github.com/Thinkmill/keystatic" },
-          "pages": { "label": "Pages CMS pricing", "href": "https://pagescms.org/pricing/" },
-          "orso": { "label": "Orso README", "href": "https://github.com/Blaise1030/orso#readme" }
+          "astro": {
+            "label": "Astro docs: use a CMS with Astro",
+            "href": "https://docs.astro.build/en/guides/cms/"
+          },
+          "builder": {
+            "label": "How Builder works: a technical overview",
+            "href": "https://www.builder.io/c/docs/how-builder-works-technical"
+          },
+          "decap": {
+            "label": "Decap CMS overview",
+            "href": "https://decapcms.org/docs/intro/"
+          },
+          "decapWorkflow": {
+            "label": "Decap CMS editorial workflows",
+            "href": "https://decapcms.org/docs/editorial-workflows/"
+          },
+          "tina": {
+            "label": "TinaCMS docs: introduction",
+            "href": "https://tina.io/docs"
+          },
+          "tinaPricing": {
+            "label": "TinaCMS pricing",
+            "href": "https://tina.io/pricing"
+          },
+          "keystatic": {
+            "label": "Keystatic",
+            "href": "https://keystatic.com/"
+          },
+          "keystaticLicence": {
+            "label": "Keystatic on GitHub (MIT licence)",
+            "href": "https://github.com/Thinkmill/keystatic"
+          },
+          "pages": {
+            "label": "Pages CMS pricing",
+            "href": "https://pagescms.org/pricing/"
+          },
+          "orso": {
+            "label": "Orso README",
+            "href": "https://github.com/Blaise1030/orso#readme"
+          }
         }
       }
     }
