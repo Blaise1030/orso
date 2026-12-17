@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-// The page side: the bridge the orso Astro integration injects into every preview page.
+// The page side: the bridge orso injects into every preview page.
 import { readFileSync } from "node:fs";
-const bridgeSource = readFileSync(`${process.cwd()}/../packages/astro/src/bridge.js`, "utf8");
+const bridgeSource = readFileSync(`${process.cwd()}/../packages/bridge/bridge.js`, "utf8");
 import { isBridgeMessage } from "./frameBridge";
 import { crashPrompt, type PageError, pageErrorPrompt } from "./pageErrors";
 

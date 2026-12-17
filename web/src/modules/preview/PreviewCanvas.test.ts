@@ -490,7 +490,7 @@ describe("PreviewCanvas", () => {
     });
 
     describe("F1.8: a frame whose page can't take comments says why", () => {
-      const UPDATE = "Update the Orso Astro integration";
+      const UPDATE = "Remove the old Orso integration from this site";
       const BUILD = "This page failed to build. Fix the error to comment.";
       const NOT_RUNNING = "This page isn't running: it failed to build, or the dev server is stopped.";
       const ready = (version: number) => ({ op: "ready", version, capture: true });

@@ -47,7 +47,7 @@ export interface ContentLifecycle {
 /** File events within this window coalesce into one trailing refresh. */
 export const REFRESH_DELAY_MS = 250;
 const CONTENT_FILES = ["astro.config.mjs", "src/content.config.ts"];
-const CONTENT_DIRS = ["src/content", "src/assets", "packages/astro"];
+const CONTENT_DIRS = ["src/content", "src/assets"];
 /** Whether a changed project path can change the catalog or an entry; "" is the watcher's overflow. */
 export function affectsContent(path: string): boolean {
   return path === "" || CONTENT_FILES.includes(path)
