@@ -223,7 +223,8 @@ func New(cfg Config) (*Daemon, error) {
 		Catalog: plugins.NewCatalog(plugins.Config{RuntimeDir: cfg.RuntimeDir, CatalogURL: cfg.PluginsCatalogURL,
 			PublicKey: cfg.PluginsPublicKey, AppVersion: cfg.Version})})
 	review.Register(mux, review.Deps{Projects: projectsView, GitHub: ghReview, Labels: settings.PRLabels,
-		Scope: func(dir string) string { return settings.SitePrefix(dir, parser) }})
+		Scope: func(dir string) string { return settings.SitePrefix(dir, parser) },
+		Frame: origins.FrameRemote})
 	preview.Register(mux, previewSvc)
 	preview.RegisterCtl(mux, previewSvc, chats, events)
 	registerCtl(mux, chats, projectsView, events)

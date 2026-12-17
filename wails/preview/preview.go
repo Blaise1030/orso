@@ -15,6 +15,8 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/netip"
+	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -220,6 +222,7 @@ type OriginServer struct {
 	noAuth bool
 	srv    *http.Server
 	done   chan struct{}
+	target string // a remote origin's deployment (scheme://host), "" for a dev server's
 }
 
 // BindOrigin serves app on a free 127.0.0.1 port outside avoid, behind the preview gate.
@@ -274,8 +277,17 @@ func (g *gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	dropFragment(r)
 	t, has := queryValue(r.URL.RawQuery, TokenParam)
 	viaQuery := has && ctEq(t, g.token)
-	ok := g.config.NoAuth || viaQuery || daemonCredentials(r.Header, g.config.Token)
-	for _, c := range cookieValues(r.Header, g.cookie) {
+	// Cookies only from this origin's own pages: another port of the host (another preview
+	// origin, maybe a pull request author's deployment) gets them sent along too.
+	cookies := r.Header
+	// An image may come with them too: the app shows a preview's favicon and OG image, and another
+	// page learns no more from an image than its size.
+	image := r.Method == http.MethodGet && r.Header.Get("Origin") == "" && r.Header.Get("Sec-Fetch-Dest") == "image"
+	if !image && !platform.CookieOriginAllowed(r, g.config.Origin) {
+		cookies = http.Header{"Authorization": r.Header.Values("Authorization")}
+	}
+	ok := g.config.NoAuth || viaQuery || daemonCredentials(cookies, g.config.Token)
+	for _, c := range cookieValues(cookies, g.cookie) {
 		ok = ok || ctEq(c, g.token)
 	}
 	if !ok {
@@ -412,7 +424,8 @@ type Origins struct {
 	config    Config
 	projects  Registry
 	transport *http.Transport
-	bridge    string // BridgeScript for this daemon's app origins; "" adds none
+	remote    *http.Transport // to pull request deployments
+	bridge    string          // BridgeScript for this daemon's app origins; "" adds none
 
 	mu   sync.Mutex
 	live map[string]*OriginServer
@@ -432,7 +445,8 @@ func NewOrigins(c Config, projects Registry) *Origins {
 			IdleConnTimeout:    2 * time.Second,
 			DisableCompression: true, // bytes pass through as the dev server sent them
 		},
-		live: map[string]*OriginServer{},
+		remote: remoteTransport(os.Getenv(PrivateDeploymentsEnv) == "1"),
+		live:   map[string]*OriginServer{},
 	}
 }
 
@@ -454,6 +468,41 @@ func (o *Origins) Ensure(id string) (Access, error) {
 	return s.Access(), nil
 }
 
+// shortcut: a pull request's origin stays open until the project's Release or daemon shutdown,
+// even after the pull request closes; close it on platform.ChangeMerged or when idle if ports pile up.
+// EnsureRemote returns the preview origin of pull request pr's deployment at target, opened on
+// first use. The origin forwards to target's host alone, fixed here: a new head's deployment at
+// another host gets a new origin and the old one closes.
+func (o *Origins) EnsureRemote(projectID string, pr int, target *url.URL) (Access, error) {
+	if (target.Scheme != "http" && target.Scheme != "https") || target.Host == "" || target.User != nil {
+		return Access{}, platform.BadReq("a preview needs an http(s) address without credentials")
+	}
+	if _, ok := o.projects.Get(projectID); !ok {
+		return Access{}, platform.Enoent("no such project: " + projectID)
+	}
+	key := remoteKey(projectID, pr)
+	base := &url.URL{Scheme: target.Scheme, Host: target.Host}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if s, ok := o.live[key]; ok {
+		if s.target == base.String() {
+			return s.Access(), nil
+		}
+		s.Close()
+		delete(o.live, key)
+	}
+	s, err := BindOrigin(o.config, o.remoteProxy(base), o.projects.ClaimedPorts())
+	if err != nil {
+		return Access{}, platform.IOErr("cannot open a preview port: " + err.Error())
+	}
+	s.target = base.String()
+	o.live[key] = s
+	return s.Access(), nil
+}
+
+// remoteKey keys a pull request's origin; a project id has no '#', so it never meets a project's.
+func remoteKey(projectID string, pr int) string { return projectID + "#" + strconv.Itoa(pr) }
+
 // Port is the project's preview port, 0 when its origin isn't open.
 func (o *Origins) Port(id string) int {
 	o.mu.Lock()
@@ -467,10 +516,15 @@ func (o *Origins) Port(id string) int {
 // Release closes the project's origin and frees its port.
 func (o *Origins) Release(id string) {
 	o.mu.Lock()
-	s := o.live[id]
-	delete(o.live, id)
+	var closing []*OriginServer
+	for k, s := range o.live {
+		if k == id || strings.HasPrefix(k, id+"#") {
+			closing = append(closing, s)
+			delete(o.live, k)
+		}
+	}
 	o.mu.Unlock()
-	if s != nil {
+	for _, s := range closing {
 		s.Close()
 	}
 }

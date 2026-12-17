@@ -5,11 +5,6 @@ import ShotPicker from "./ShotPicker.vue";
 import { resetShotQueuesForTest, useShotQueue } from "./queue";
 
 const cap = vi.hoisted(() => ({ start: vi.fn(), grab: vi.fn(), active: false }));
-const desk = vi.hoisted(() => ({ available: false, capture: vi.fn() }));
-vi.mock("./desktop", () => ({
-  desktopCaptureAvailable: () => desk.available,
-  desktopCapture: desk.capture,
-}));
 vi.mock("./capture", async (orig) => {
   const actual = await orig<typeof import("./capture")>();
   class TabCapture {
@@ -20,7 +15,7 @@ vi.mock("./capture", async (orig) => {
     grab = cap.grab;
     stop() {}
   }
-  // Images from the preview or the desktop app pass through as they are.
+  // Images from the preview pass through as they are.
   const fitShot = async (dataUrl: string) => ({ dataUrl, mime: "image/png" as const });
   return { ...actual, TabCapture, fitShot };
 });
@@ -38,12 +33,11 @@ beforeEach(() => {
   resetShotQueuesForTest();
   cap.start.mockReset().mockResolvedValue(undefined);
   cap.grab.mockReset().mockResolvedValue({ dataUrl: "data:image/png;base64,AAA=", mime: "image/png" });
-  desk.available = false;
-  desk.capture.mockReset();
   vi.stubGlobal("requestAnimationFrame", (cb: () => void) => setTimeout(cb, 0));
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  delete document.documentElement.dataset.desktop;
   document.body.innerHTML = "";
 });
 
@@ -64,6 +58,7 @@ async function pickArea(w: ReturnType<typeof mountPicker>, side = "change") {
 }
 
 describe("ShotPicker capture order", () => {
+  // Catches: a screenshot of a framed preview asking to share the screen when its bridge can do it.
   it("takes the screenshot from the preview itself, without asking to share the screen", async () => {
     const captureSide = vi.fn(async () => "data:image/png;base64,PREVIEW=");
     const w = mountPicker({ canCapture: (side) => side === "change", captureSide });
@@ -75,21 +70,6 @@ describe("ShotPicker capture order", () => {
     expect(cap.grab).not.toHaveBeenCalled();
   });
 
-  it("uses the desktop app's snapshot when the preview can't capture itself", async () => {
-    desk.available = true;
-    desk.capture.mockResolvedValue("data:image/png;base64,DESKTOP=");
-    const captureSide = vi.fn(async () => {
-      throw new Error("The capture came out blank.");
-    });
-    const w = mountPicker({ canCapture: () => true, captureSide });
-    const { source, image } = await pickArea(w);
-    expect(cap.start).not.toHaveBeenCalled();
-    expect(captureSide).toHaveBeenCalled();
-    expect(desk.capture).toHaveBeenCalledWith(AREA.rect);
-    expect(source).toBe("desktop");
-    expect(image.attributes("src")).toBe("data:image/png;base64,DESKTOP=");
-  });
-
   it("falls back to sharing the tab, asked for when picking starts, without a bridge or the desktop app", async () => {
     const w = mountPicker({ canCapture: () => false, captureSide: vi.fn() });
     const { source } = await pickArea(w, "live");
@@ -98,17 +78,32 @@ describe("ShotPicker capture order", () => {
     expect(source).toBe("tab");
   });
 
-  it("falls back to the tab when the desktop snapshot fails too", async () => {
-    desk.available = true;
-    desk.capture.mockRejectedValue(new Error("no"));
-    const w = mountPicker(null);
+  // Catches: the Wails Mac app still trying the Tauri `capture_region` it doesn't have, which
+  // skips the share prompt at Pick time and then fails.
+  it("shares the tab, with no desktop snapshot, in the Mac app when the preview has no bridge", async () => {
+    const invoke = vi.fn();
+    vi.stubGlobal("__TAURI_INTERNALS__", { invoke });
+    document.documentElement.dataset.desktop = "macos";
+    const w = mountPicker({ canCapture: () => false, captureSide: vi.fn() });
     const { source } = await pickArea(w);
-    // No prompt at Pick time (the desktop app was expected to work), so the tab is asked now.
-    expect(cap.start).not.toHaveBeenCalled();
-    expect(cap.grab).toHaveBeenCalled();
+    expect(invoke).not.toHaveBeenCalled();
+    expect(cap.start).toHaveBeenCalledTimes(1);
     expect(source).toBe("tab");
   });
-});
+
+  // Catches: a page whose self-capture fails (a password page the bridge never reached, a blank
+  // result) leaving no screenshot instead of falling back to sharing the tab.
+  it("falls back to sharing the tab when the preview's own capture fails", async () => {
+    const captureSide = vi.fn(async () => {
+      throw new Error("The capture came out blank.");
+    });
+    const w = mountPicker({ canCapture: () => true, captureSide });
+    const { source } = await pickArea(w);
+    expect(captureSide).toHaveBeenCalled();
+    expect(cap.grab).toHaveBeenCalledWith(AREA.rect);
+    expect(source).toBe("tab");
+  });
+})
 
 describe("ShotPicker", () => {
   it("shares the tab when picking starts, cuts out the picked area and queues it with a note", async () => {

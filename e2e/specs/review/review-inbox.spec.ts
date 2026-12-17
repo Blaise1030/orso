@@ -1,5 +1,4 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 
 import { chatCheckpoint, pushPullHead, startChange } from "../../fixtures/daemon";
 import { expect, openChangePanel, openPrMenu, test } from "../../fixtures/orso";
@@ -10,26 +9,18 @@ function git(cwd: string, args: string[]): string {
 
 const PR = 3;
 
-/** orso's preview bridge with self-capture, as `astro build` injects it with ORSO_PREVIEW=1. */
-function previewBridge(): string {
-  const src = (f: string) => readFileSync(new URL(`../../../packages/astro/src/${f}`, import.meta.url), "utf8");
-  return `(() => {\n${src("capture.js")}\n${src("bridge.js")}\n})();`;
-}
-
 async function openReview(
   page: import("@playwright/test").Page,
   orso: import("../../fixtures/daemon").orsoEnv,
-  { bridge = false }: { bridge?: boolean } = {},
 ) {
   const { origin, token, projectId, bareRemote, github } = orso;
   // A teammate's change, labelled for review, with its head where GitHub keeps it.
   const sha = pushPullHead(orso, PR, "serve.mjs", "// Fix the hero copy\n");
   // Its deploy published a preview, which the Preview pane frames; nothing builds locally.
+  // The deployed page carries no bridge: the remote preview origin adds it.
   github.addSitePage(
     "/pr-3/",
-    bridge
-      ? `<!doctype html><html><head><script>${previewBridge()}</script></head><body style="margin:0;background:#fff"><h1 style="font:700 48px sans-serif;color:#1d4ed8">Fresh hero copy</h1></body></html>\n`
-      : "<h1>Fresh hero copy</h1>\n",
+    `<!doctype html><html><head></head><body style="margin:0;background:#fff"><h1 style="font:700 48px sans-serif;color:#1d4ed8">Fresh hero copy</h1></body></html>\n`,
   );
   github.setPrStatus({ deployment: { environment_url: `${github.baseUrl}/sites/pr-3/` } });
   github.addReviewPr({
@@ -230,7 +221,7 @@ test("reviewer queues a screenshot comment and sends it with the image on the as
   expect(review.body).toContain(`/acme/site/blob/${commit!.sha}/${commit!.files[0]}?raw=true)`);
 });
 
-test("a preview built with orso's bridge screenshots itself, without asking to share the screen", async ({ page, orso }) => {
+test("a deployed preview screenshots itself, without asking to share the screen", async ({ page, orso }) => {
   const { github } = orso;
   // Screen sharing would need a prompt: here it only records that it was asked.
   await page.addInitScript(() => {
@@ -240,7 +231,7 @@ test("a preview built with orso's bridge screenshots itself, without asking to s
       throw new DOMException("denied", "NotAllowedError");
     };
   });
-  await openReview(page, orso, { bridge: true });
+  await openReview(page, orso);
   await expectPreview(page);
 
   await page.getByTestId("browser-frame-pick-change").click();

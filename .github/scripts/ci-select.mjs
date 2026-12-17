@@ -18,13 +18,17 @@ import { fileURLToPath } from "node:url";
 
 // wails/ folders that are Platform layers, the binaries or the desktop shell, not product modules.
 const GO_SHARED_DIRS = new Set(["platform", "server", "static", "cmd", "frontend", "scripts"]);
-// Modules that emit a platform event, and the modules that subscribe to it without importing them.
+// Modules that emit a platform event, and the modules that subscribe to it without importing them;
+// also modules server wires into another without an import.
 // shortcut: kept by hand (no Go source parser, by the spec); add a pair when a module subscribes to an event.
-const GO_EVENT_LISTENERS = { changes: ["review"] }; // review cleans assets on platform.ChangeMerged
+const GO_EVENT_LISTENERS = {
+  changes: ["review"], // review cleans assets on platform.ChangeMerged
+  preview: ["review"], // review frames deployments through preview's remote origin (Deps.Frame)
+};
 // Non-Go inputs the daemon tests read or embed, and the modules whose tests read them.
 const GO_INPUTS = [
   // The bridge and the fake dev server live here: preview's tests supervise the fake one.
-  ["packages/astro/", ["content", "projects", "preview"]],
+  ["packages/astro/", ["content", "projects", "preview", "review"]],
   ["templates/astro-starter/", ["content", "projects"]],
   ["services/plugins-api/test/fixtures/", ["plugins"]],
   ["docs/branch-protection.md", ["changes"]],

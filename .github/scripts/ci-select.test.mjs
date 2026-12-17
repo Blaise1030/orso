@@ -70,6 +70,10 @@ test("a module that emits an event runs the specs of the modules that listen for
   assert.equal(select(["wails/changes/merge.go"], fixture(), goList).e2e_specs, "specs/smoke.spec.ts specs/review/");
 });
 
+test("preview runs review's specs: review frames deployments through preview's remote origin", () => {
+  assert.match(select(["wails/preview/remote.go"], fixture(), goList).e2e_specs, /specs\/review\//);
+});
+
 test("shared Go code runs go test and every e2e spec", () => {
   const shared = ["wails/platform/git.go", "wails/server/server.go", "wails/cmd/orso/main.go", "wails/go.mod", "wails/main.go"];
   for (const f of [...shared, "wails/frontend/index.html", "wails/scripts/bundle.sh"]) {
