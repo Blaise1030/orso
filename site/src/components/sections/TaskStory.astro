@@ -30,14 +30,12 @@ const sizes = "(min-width: 72rem) 68rem, 100vw";
 ---
 
 <!--
-  A centred section title, then each step as its own block of three frame rows: number, title and
+  Each step has three frame rows: number, title and
   a one-line intro; the step's visual full width (a clip, or a slideshow of screens); two explanation
   points side by side (stacked below md).
 -->
 <section id="how-it-works" aria-labelledby="taskstory-title">
-  <div class="frame-cell px-6 pt-16 text-center md:px-10 md:pt-24">
-    <h2 id="taskstory-title" class="mx-auto max-w-3xl text-title tracking-display text-ink">{t("home.taskStory.title")}</h2>
-  </div>
+  <h2 id="taskstory-title" class="sr-only">{t("home.taskStory.title")}</h2>
 
   {steps.map((step, index) => (
     <article aria-labelledby={`taskstory-${step.key}`}>
