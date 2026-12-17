@@ -1,0 +1,60 @@
+import fs from "node:fs";
+import path from "node:path";
+
+import { startorso } from "../../fixtures/daemon";
+import { openCanvas, pickHeading } from "../../fixtures/fakeFrameworkSite";
+import { expect, test } from "../../fixtures/orso";
+
+// Opt-in: installs and runs the real frameworks, which needs the network and minutes.
+test.skip(!process.env.ORSO_E2E_REAL_FRAMEWORKS, "set ORSO_E2E_REAL_FRAMEWORKS=1 to run the real Next.js and Nuxt apps");
+
+const write = (dir: string, files: Record<string, string>) => {
+  for (const [name, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+    fs.writeFileSync(path.join(dir, name), text);
+  }
+};
+const json = (v: unknown) => JSON.stringify(v, null, 2) + "\n";
+const IGNORE = "node_modules/\n.next/\n.nuxt/\n.output/\npackage-lock.json\n";
+
+const sites: Record<string, Record<string, string>> = {
+  next: {
+    "package.json": json({
+      name: "site",
+      private: true,
+      scripts: { dev: "next dev" },
+      dependencies: { next: "latest", react: "latest", "react-dom": "latest" },
+    }),
+    "app/layout.js": "export default function Root({ children }) { return <html lang=\"en\"><body>{children}</body></html>; }\n",
+    "app/page.js": "export default function Page() { return <h1>Hello from Next</h1>; }\n",
+  },
+  nuxt: {
+    "package.json": json({ name: "site", private: true, scripts: { dev: "nuxt dev" }, dependencies: { nuxt: "latest" } }),
+    "nuxt.config.ts": "export default defineNuxtConfig({ compatibilityDate: '2025-01-01', devtools: { enabled: false } });\n",
+    "app.vue": "<template><h1>Hello from Nuxt</h1></template>\n",
+  },
+};
+
+for (const [name, files] of Object.entries(sites)) {
+  test(`real ${name}: the preview loads through orso, the picker works and no dev request is blocked`, async ({ page }) => {
+    // No `dev` in orso.yml and a real install: orso picks the flags from package.json.
+    const env = await startorso({
+      seed: (dir) => write(dir, { ...files, "orso.yml": "{}\n", ".gitignore": IGNORE }),
+    });
+    const problems: string[] = [];
+    page.on("console", (m) => /blocked|cross-origin|websocket/i.test(m.text()) && problems.push(m.text()));
+    page.on("requestfailed", (r) => /_next\/|_nuxt\/|__nextjs|_nuxt_icon|hmr/i.test(r.url()) && problems.push(`failed ${r.url()}`));
+    try {
+      await openCanvas(page, env, env.projectId);
+      // npm install and the first compile are slow: this one step gets the long wait.
+      await expect(page.frameLocator("[data-testid='board-iframe-desktop']").locator("h1").first()).toContainText(
+        `Hello from ${name === "next" ? "Next" : "Nuxt"}`,
+        { timeout: 240_000 },
+      );
+      expect(await pickHeading(page)).toBe(1);
+      expect(problems).toEqual([]);
+    } finally {
+      await env.stop();
+    }
+  });
+}
