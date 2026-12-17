@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.1.33
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.32...v0.1.33)
+
+### Features
+
+- **ctl:** Agent chooses the screenshot's page and size ([#398](https://github.com/Blaise1030/CMS/pull/398))
+- **assistant:** Tell agents to check visual changes with ctl screenshot ([#400](https://github.com/Blaise1030/CMS/pull/400))
+- **ctl:** Agent gets a plain reason when a screenshot fails ([#405](https://github.com/Blaise1030/CMS/pull/405))
+- **ctl:** Keep only the newest 10 screenshots per project ([#401](https://github.com/Blaise1030/CMS/pull/401))
+- **ui:** Open setup on a minimal GitHub welcome, without the setup terminal ([#402](https://github.com/Blaise1030/CMS/pull/402))
+
+### Fixes
+
+- **preview:** Stop showing masked cross-origin "Script error." as a page error ([#403](https://github.com/Blaise1030/CMS/pull/403))
+- **assistant:** Tell agents about ctl screenshot's --path and --device ([#409](https://github.com/Blaise1030/CMS/pull/409))
+
 ## v0.1.32
 
 [compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.31...v0.1.32)
