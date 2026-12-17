@@ -22,7 +22,7 @@ var bridgeMark = []byte("orso:preview")
 // bridge); a bigger one is a 502.
 const bridgePageLimit = 16 << 20
 
-// BridgeScript is `previewBridge` from packages/astro/src/index.js: capture.js then bridge.js
+// BridgeScript is capture.js then bridge.js (packages/bridge)
 // (sources) in one function, talking only to origins.
 func BridgeScript(sources string, origins []string) string {
 	if origins == nil {

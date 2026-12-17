@@ -499,8 +499,8 @@ func changeStatus(projectsView platform.Projects, id string) (any, error) {
 // previewBridge: capture.js and bridge.js from the embedded integration, for preview.Config.Bridge
 // ("" before go generate, so no bridge rather than half of one).
 func previewBridge() string {
-	capture, err1 := fs.ReadFile(static.Integration, "capture.js")
-	bridge, err2 := fs.ReadFile(static.Integration, "bridge.js")
+	capture, err1 := fs.ReadFile(static.Bridge, "capture.js")
+	bridge, err2 := fs.ReadFile(static.Bridge, "bridge.js")
 	if err1 != nil || err2 != nil {
 		return ""
 	}
