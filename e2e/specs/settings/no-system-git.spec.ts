@@ -95,6 +95,9 @@ test("onboarding, the starter and an assistant commit never run a git from PATH"
   await page.getByTestId("chat-agent").click();
   await page.locator("[data-testid='chat-model-item'][data-provider='cursor']").first().click();
   await expect(page.getByTestId("chat-agent")).toHaveAttribute("data-provider", "cursor");
+  // An edit left uncommitted, so the turn ends with a checkpoint to save (its git runs too).
+  // The starter used to leave orso's set-up files for this; it now ships them committed.
+  fs.writeFileSync(path.join(projectDir, "draft.md"), "A draft the assistant leaves alone.\n");
   await page.getByTestId("chat-input").fill("Add a note and commit it");
   await page.getByTestId("chat-send").click();
   const panel = page.getByTestId("chat-panel");
