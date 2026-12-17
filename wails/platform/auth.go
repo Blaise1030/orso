@@ -116,18 +116,21 @@ func bearerToken(r *http.Request) (string, bool) {
 	return strings.CutPrefix(v, "Bearer ")
 }
 
-func cookieToken(r *http.Request) (string, bool) {
+// cookieTokens is every session cookie r carries: another page of the host may have set one
+// with a narrower path, which the browser sends first.
+func cookieTokens(r *http.Request) []string {
+	var out []string
 	for _, v := range r.Header.Values("Cookie") {
 		if _, ok := headerText(v); !ok {
 			continue
 		}
 		for _, c := range strings.Split(v, ";") {
 			if t, ok := strings.CutPrefix(strings.TrimSpace(c), SessionCookie+"="); ok {
-				return t, true
+				out = append(out, t)
 			}
 		}
 	}
-	return "", false
+	return out
 }
 
 // CookieOriginAllowed says whether a cookie may authenticate r: a browser request from
@@ -136,7 +139,9 @@ func cookieToken(r *http.Request) (string, bool) {
 func CookieOriginAllowed(r *http.Request, configured string) bool {
 	vals := r.Header.Values("Origin")
 	if len(vals) == 0 {
-		return true // not a cross-origin browser request (a navigation, a same-origin GET)
+		// A GET has no Origin; Fetch Metadata tells another site's subresource from a navigation.
+		site := r.Header.Get("Sec-Fetch-Site")
+		return (site != "same-site" && site != "cross-site") || r.Header.Get("Sec-Fetch-Mode") == "navigate"
 	}
 	o := vals[0]
 	if configured != "" && o == strings.TrimRight(configured, "/") {
@@ -161,7 +166,7 @@ func RequireAuth(cfg AuthConfig, isPublicShell func(method, path string) bool, n
 		}
 		match := func(t string, ok bool) bool { return ok && ctEq(t, cfg.Token) }
 		viaQuery := match(queryToken(r))
-		ok := viaQuery || match(bearerToken(r)) || (match(cookieToken(r)) && CookieOriginAllowed(r, cfg.Origin))
+		ok := viaQuery || match(bearerToken(r)) || (CookieOriginAllowed(r, cfg.Origin) && slices.ContainsFunc(cookieTokens(r), func(t string) bool { return ctEq(t, cfg.Token) }))
 		if !ok && (isPublicShell == nil || !isPublicShell(r.Method, path)) {
 			Reply(w, 0, nil, Unauth("missing or invalid token"))
 			return

@@ -138,8 +138,24 @@ func TestSessionCookieIsRefusedFromAnotherOrigin(t *testing.T) {
 			t.Errorf("%s from %s: %d, want %d", c.host, c.origin, w.Code, c.want)
 		}
 	}
+	// A GET carries no Origin; Fetch Metadata still tells another site's <img> from a navigation.
+	if w := serve(h, "127.0.0.1:7800", "/api/nope", "Cookie", "wb_session=abc123", "Sec-Fetch-Site", "same-site", "Sec-Fetch-Mode", "no-cors"); w.Code != 401 {
+		t.Fatal("same-site image", w.Code)
+	}
+	if w := serve(h, "127.0.0.1:7800", "/api/nope", "Cookie", "wb_session=abc123", "Sec-Fetch-Site", "same-site", "Sec-Fetch-Mode", "navigate"); w.Code != 404 {
+		t.Fatal("navigation", w.Code)
+	}
 	// The token itself is no cookie a page gets for free: it still works from anywhere.
 	if w := serve(h, "127.0.0.1:7800", "/api/nope", "Authorization", "Bearer abc123", "Origin", "http://127.0.0.1:5999"); w.Code != 404 {
+		t.Fatal(w.Code)
+	}
+}
+
+// Catches: a page on another port of the host setting "wb_session=x; Path=/api", which the
+// browser then sends first, logging the user out of the API.
+func TestASecondSessionCookieDoesNotShadowTheRealOne(t *testing.T) {
+	h := app(false, "abc123", "")
+	if w := serve(h, "localhost", "/api/nope", "Cookie", "wb_session=x; wb_session=abc123"); w.Code != 404 {
 		t.Fatal(w.Code)
 	}
 }
