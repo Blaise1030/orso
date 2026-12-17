@@ -26,6 +26,7 @@ const routes: [string, RegExp, Handler][] = [
   ["GET", /^\/api\/health$/, () => ({ body: { ok: true, version: "demo" } })],
   ["GET", /^\/api\/projects$/, () => ({ body: { projects: [DEMO_PROJECT] } })],
   ["GET", /^\/api\/setup\/status$/, () => ({ body: setup.setupStatus() })],
+  ["POST", /^\/api\/setup\/terminal$/, (_m, _q, body) => setup.runInTerminal(String((body as { command?: unknown })?.command ?? ""))],
   ["POST", /^\/api\/setup\/dismiss$/, () => ({ body: setup.dismissSetup() })],
   ["GET", /^\/api\/setup\/runtimes$/, () => ({ body: setup.setupRuntimes() })],
   ["POST", /^\/api\/setup\/runtimes\/node\/(download|retry)$/, () => ({ body: setup.downloadNode() })],

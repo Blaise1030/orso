@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { INSTALL_GUIDES } from "@/modules/assistant";
 import { setupIncomplete } from "@/app/setup";
 import * as setup from "./setup";
 
 describe("demo first-run setup", () => {
   beforeEach(() => setup.resetSetup());
+  afterEach(() => vi.useRealTimers());
 
   it("starts like a brand-new machine, so the wizard shows", () => {
     const status = setup.setupStatus();
@@ -22,6 +23,17 @@ describe("demo first-run setup", () => {
     expect(setup.setupStatus().providers.find((p) => p.id === "opencode")).toMatchObject({ signedIn: true, chatReady: true });
     expect(setup.chatProviders().map((p) => p.id)).toEqual(["opencode"]);
     expect(setup.terminalScript("rm -rf /")).toBeNull();
+  });
+
+  it("'Run in Terminal' refuses anything but an exact setup command, and changes nothing", async () => {
+    vi.useFakeTimers();
+    const before = setup.setupStatus();
+    const install = INSTALL_GUIDES.claude!.install;
+    for (const command of ["rm -rf /", `${install}; rm -rf /`, `rm -rf / && ${install}`, ` ${install}`, ""]) {
+      expect(setup.runInTerminal(command).status, command).toBe(400);
+    }
+    await vi.runAllTimersAsync();
+    expect(setup.setupStatus()).toEqual(before);
   });
 
   it("downloads the site builder with progress events", async () => {
