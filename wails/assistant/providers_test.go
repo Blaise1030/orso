@@ -41,12 +41,26 @@ func TestGitGuideKeepsTheAgentInThisFolder(t *testing.T) {
 	}
 }
 
+// F5.1: the guide sends the agent to look at a visual change, says what the shot can't show,
+// and what to do when it can't be taken.
+func TestGuideSaysToLookAtAVisualChangeAndWhatTheShotMayMiss(t *testing.T) {
+	// The "Check your work" section, where the ctl commands are.
+	section := strings.SplitN(strings.SplitN(OrsoGuide, "## Check your work", 2)[1], "\n## ", 2)[0]
+	for _, s := range []string{"ctl screenshot", "visual change", "before saying it is done", "background image", "web font",
+		"`::before`", "`::after`", "not the site",
+		"only the home page", "If the command fails", "couldn't check it visually"} {
+		if !strings.Contains(section, s) {
+			t.Fatalf("Check your work section lacks %q", s)
+		}
+	}
+}
+
 func TestAgentGuideAddsTheOrsoLayerToTheGitGuide(t *testing.T) {
 	g := AgentGuide()
 	if !strings.HasPrefix(g, OrsoGuide) || !strings.HasSuffix(g, GitGuide) || !strings.Contains(g, "orso ctl") {
 		t.Fatal("guide layering")
 	}
-	for _, cmd := range []string{"preview-status", "change-status", "restart-preview", "refresh-preview", "refresh-content"} {
+	for _, cmd := range []string{"preview-status", "change-status", "restart-preview", "refresh-preview", "refresh-content", "screenshot"} {
 		if !strings.Contains(g, `"$ORSO_HOOK_EXE" ctl `+cmd) {
 			t.Fatal(cmd)
 		}

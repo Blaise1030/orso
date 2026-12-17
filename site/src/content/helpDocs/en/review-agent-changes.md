@@ -11,6 +11,8 @@ The assistant works on your current task, just like you do. Nothing reaches your
 
 Open the pages the assistant touched in the **Preview** tab. Read the text, click the links and check the layout on a narrow window too.
 
+After a change to how the site looks, the assistant can check its work with a picture of your home page. The picture is a rough copy, so it can miss background images, some fonts and small details, and it doesn't show your other pages. The **Preview** tab shows the real page, so always check there too.
+
 ## See which files changed
 
 Choose **Changes** in the header to see every file the task changed, and exactly what was added and removed in each. Each time the assistant saves, the chat also shows a checkpoint line listing the files it touched.
