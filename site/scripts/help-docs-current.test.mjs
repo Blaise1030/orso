@@ -19,10 +19,10 @@ const removed = [
   /\bGet latest\b/i,
   /\bOpen preview\b/i,
   /\bSign in with GitHub\b/i,
-  /\borso\(\)/, // "add orso() to astro.config"
+  /\borso\(/, // "add orso() to astro.config", "orso({ collections })"
   /\borsoGlob\b/, // "load collections with orsoGlob"
   /integrations\/orso\b/, // "copy the integration into integrations/orso/"
-  /\b(needs?|requires?) Astro\b/i, // "Content editing needs Astro"
+  /\b(needs?|requires?|only works with|must use)\b[^.\n]{0,20}\bAstro\b/i, // "Content editing needs Astro", "needs an Astro site"
 ];
 
 test("help articles don't name removed app labels", () => {
@@ -99,10 +99,12 @@ test("Connect GitHub's setup steps say git comes with the site builder download"
 
 test("setup-orso tells the agent to write orso.yml content and never to add orso code", () => {
   const skill = readFileSync(join(root, "../skills/setup-orso/SKILL.md"), "utf8");
+  assert.match(skill, /\b(write|add)\b[^\n]*`content`/i, "the skill never tells the agent to write content");
   assert.match(skill, /orso\.yml/, "the skill never mentions orso.yml");
-  assert.match(skill, /`content`/, "the skill never tells the agent to write content");
   assert.match(skill, /`dev`[^\n]*only when[^\n]*default/i, "the skill doesn't say to set dev only when the defaults don't fit");
-  for (const line of skill.split("\n").filter((l) => /orso\(\)|orsoGlob|integrations\/orso/.test(l))) {
-    assert.match(line, /\b(don't|do not|never|remove)\b/i, `an instruction to add orso code: "${line}"`);
+  assert.match(skill, /\b(never|don't|do not)\b[^.\n]*\badd\b[^.\n]*orso\(\)[^.\n]*orsoGlob[^.\n]*integrations\/orso/i, "the skill never says not to add orso(), orsoGlob or integrations/orso/");
+  // Every other mention must be the prohibition itself, not an instruction to add them.
+  for (const line of skill.split("\n").filter((l) => /orso\(|orsoGlob|integrations\/orso/.test(l))) {
+    assert.match(line, /\b(never|don't|do not)\b[^.]*\b(add|use)\b/i, `an instruction to add orso code: "${line}"`);
   }
 });
