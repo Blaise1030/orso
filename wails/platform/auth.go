@@ -130,10 +130,10 @@ func cookieToken(r *http.Request) (string, bool) {
 	return "", false
 }
 
-// cookieOriginAllowed says whether the session cookie may authenticate r: a browser request from
+// CookieOriginAllowed says whether a cookie may authenticate r: a browser request from
 // another origin can't use it. Browsers ignore the port for SameSite, so a page on another port
 // of the daemon's host (a preview origin) would otherwise send the cookie along.
-func cookieOriginAllowed(r *http.Request, configured string) bool {
+func CookieOriginAllowed(r *http.Request, configured string) bool {
 	vals := r.Header.Values("Origin")
 	if len(vals) == 0 {
 		return true // not a cross-origin browser request (a navigation, a same-origin GET)
@@ -161,7 +161,7 @@ func RequireAuth(cfg AuthConfig, isPublicShell func(method, path string) bool, n
 		}
 		match := func(t string, ok bool) bool { return ok && ctEq(t, cfg.Token) }
 		viaQuery := match(queryToken(r))
-		ok := viaQuery || match(bearerToken(r)) || (match(cookieToken(r)) && cookieOriginAllowed(r, cfg.Origin))
+		ok := viaQuery || match(bearerToken(r)) || (match(cookieToken(r)) && CookieOriginAllowed(r, cfg.Origin))
 		if !ok && (isPublicShell == nil || !isPublicShell(r.Method, path)) {
 			Reply(w, 0, nil, Unauth("missing or invalid token"))
 			return

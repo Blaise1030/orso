@@ -277,8 +277,14 @@ func (g *gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	dropFragment(r)
 	t, has := queryValue(r.URL.RawQuery, TokenParam)
 	viaQuery := has && ctEq(t, g.token)
-	ok := g.config.NoAuth || viaQuery || daemonCredentials(r.Header, g.config.Token)
-	for _, c := range cookieValues(r.Header, g.cookie) {
+	// Cookies only from this origin's own pages: another port of the host (another preview
+	// origin, maybe a pull request author's deployment) gets them sent along too.
+	cookies := r.Header
+	if !platform.CookieOriginAllowed(r, g.config.Origin) {
+		cookies = http.Header{"Authorization": r.Header.Values("Authorization")}
+	}
+	ok := g.config.NoAuth || viaQuery || daemonCredentials(cookies, g.config.Token)
+	for _, c := range cookieValues(cookies, g.cookie) {
 		ok = ok || ctEq(c, g.token)
 	}
 	if !ok {

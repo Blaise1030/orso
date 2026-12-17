@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/net/websocket"
 )
@@ -268,6 +269,7 @@ func raw(t *testing.T, addr, method, path string, extra []string, body string) r
 		t.Fatal(err)
 	}
 	defer c.Close()
+	c.SetDeadline(time.Now().Add(10 * time.Second)) // an upgraded socket never closes by itself
 	io.WriteString(c, req)
 	buf, _ := io.ReadAll(c)
 	head, rest, ok := strings.Cut(string(buf), "\r\n\r\n")
@@ -351,6 +353,12 @@ func TestUnauthenticatedRequestsAreRefused(t *testing.T) {
 		{"/", []string{"Cookie: orso_preview_1=" + token}, 401}, // another origin's cookie
 		{"/hmr", wsHeaders, 401},
 		{"/", []string{"Host: evil.example", e.cookie()}, 403}, // DNS rebinding
+		// A page on another port of the host (another preview origin, maybe a pull request
+		// author's deployment): browsers send the host's cookies along, so the Origin decides.
+		{"/", []string{e.cookie(), "Origin: http://localhost:4999"}, 401},
+		{"/", []string{"Cookie: wb_session=" + daemonToken, "Origin: http://localhost:4999"}, 401},
+		{"/hmr", append([]string{e.cookie(), "Origin: http://localhost:4999"}, wsHeaders...), 401},
+		{"/", []string{e.cookie(), "Origin: http://localhost"}, 200}, // its own page
 	} {
 		if r := raw(t, e.preview, "GET", c.path, c.extra, ""); r.status != c.want {
 			t.Errorf("%s %v: %d", c.path, c.extra, r.status)
