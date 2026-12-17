@@ -4,6 +4,7 @@ package preview
 // can be added to its pages. The deployment is a real HTTP server on loopback.
 
 import (
+	"compress/gzip"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -31,7 +32,16 @@ func newRemoteEnv(t *testing.T, daemonTok string) *remoteEnv {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
-		fmt.Fprint(w, `<!doctype html><html><head><link rel="stylesheet" href="style.css"></head><body><img src="/logo.png"></body></html>`)
+		page := `<!doctype html><html><head><link rel="stylesheet" href="style.css"></head><body><img src="/logo.png"></body></html>`
+		// Like real hosts (Pages, Netlify, Vercel): compressed whenever the client accepts it.
+		if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+			w.Header().Set("Content-Encoding", "gzip")
+			gz := gzip.NewWriter(w)
+			fmt.Fprint(gz, page)
+			gz.Close()
+			return
+		}
+		fmt.Fprint(w, page)
 	})
 	mux.HandleFunc("GET /about/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
@@ -44,6 +54,11 @@ func newRemoteEnv(t *testing.T, daemonTok string) *remoteEnv {
 	mux.HandleFunc("GET /locked", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
 		w.WriteHeader(401)
+		fmt.Fprint(w, "<html><head></head><body>Password required</body></html>")
+	})
+	mux.HandleFunc("GET /forbidden", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		w.WriteHeader(403)
 		fmt.Fprint(w, "<html><head></head><body>Password required</body></html>")
 	})
 	mux.HandleFunc("GET /to-other", func(w http.ResponseWriter, r *http.Request) {
@@ -77,8 +92,10 @@ func (e *remoteEnv) cookieHeader() string {
 // the bridge (every screenshot would then ask to share the screen).
 func TestRemotePreviewForwardsPathsAndAddsTheBridgeToPages(t *testing.T) {
 	e := newRemoteEnv(t, "")
-	home := raw(t, e.addr, "GET", "/", nil, "")
-	if home.status != 200 || !strings.Contains(home.body, "<head><script>"+BridgeScript(testBridge, AppOrigins(e.cfg))+"</script><link") {
+	// The browser accepts compressed pages; the bridge still has to go into a plain one.
+	home := raw(t, e.addr, "GET", "/", []string{"Accept-Encoding: gzip, deflate, br"}, "")
+	if home.status != 200 || home.headers["content-encoding"] != "" || !strings.Contains(home.body, "capture()") ||
+		!strings.Contains(home.body, "<head><script>"+BridgeScript(testBridge, AppOrigins(e.cfg))+"</script><link") {
 		t.Fatal(home)
 	}
 	about := raw(t, e.addr, "GET", "/about/?q=1", nil, "")
@@ -92,12 +109,31 @@ func TestRemotePreviewForwardsPathsAndAddsTheBridgeToPages(t *testing.T) {
 	}
 }
 
-// Catches: a deployment's 401 shown with the bridge (the page would claim self-capture works on
-// a password page) or rewritten into something else.
+// Catches: a deployment's 401 or 403 shown with the bridge (the page would claim self-capture
+// works on a password page) or rewritten into something else.
 func TestRemotePreviewShowsTheDeploymentsRefusalWithoutTheBridge(t *testing.T) {
 	e := newRemoteEnv(t, "")
-	r := raw(t, e.addr, "GET", "/locked", nil, "")
-	if r.status != 401 || !strings.Contains(r.body, "Password required") || strings.Contains(r.body, "capture()") {
+	for path, status := range map[string]int{"/locked": 401, "/forbidden": 403} {
+		r := raw(t, e.addr, "GET", path, nil, "")
+		if r.status != status || !strings.Contains(r.body, "Password required") || strings.Contains(r.body, "capture()") {
+			t.Fatal(path, r)
+		}
+	}
+}
+
+// Catches: a proxy that dials an https deployment over plain http, or sends it the wrong Host
+// (real pull request previews are https, on a shared host that routes by name).
+func TestRemotePreviewReachesAnHTTPSDeploymentByItsName(t *testing.T) {
+	e := newRemoteEnv(t, "")
+	tls := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, "tls=%v host=%s", r.TLS != nil, r.Host)
+	}))
+	t.Cleanup(tls.Close)
+	e.origins.transport.TLSClientConfig = tls.Client().Transport.(*http.Transport).TLSClientConfig
+	target := must(url.Parse(tls.URL))
+	a := must(e.origins.EnsureRemote("site", 9, target))
+	r := raw(t, fmt.Sprintf("127.0.0.1:%d", a.Port), "GET", "/", nil, "")
+	if r.status != 200 || r.body != "tls=true host="+target.Host {
 		t.Fatal(r)
 	}
 }

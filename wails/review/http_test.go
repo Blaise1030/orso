@@ -210,6 +210,8 @@ type env struct {
 	head string
 	// framed: the (project, change, deployment URL) of each Frame call.
 	framed *[]string
+	// frameErr, when set, is what Frame fails with.
+	frameErr *error
 }
 
 // setup: signed in as ada, project "site" cloned from a local origin (refs/pull/7/head), and
@@ -218,12 +220,15 @@ func setup(t *testing.T, push bool) *env {
 	work, head := fixture(t)
 	gh := &fakeGitHub{push: push}
 	mux := http.NewServeMux()
-	framed := &[]string{}
+	framed, frameErr := &[]string{}, new(error)
 	Register(mux, Deps{
 		Projects: platform.ProjectMap{"site": {Dir: work, Repo: "acme/site"}, "local": {Dir: work}},
 		GitHub:   gh,
 		Frame: func(_ *http.Request, project string, n uint64, deploy string) (string, error) {
 			*framed = append(*framed, fmt.Sprintf("%s %d %s", project, n, deploy))
+			if *frameErr != nil {
+				return "", *frameErr
+			}
 			return "http://127.0.0.1:5999/?t=abc", nil
 		},
 		Labels: func(string) []string { return []string{"orso"} },
@@ -231,7 +236,7 @@ func setup(t *testing.T, push bool) *env {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return &env{srv, gh, work, head, framed}
+	return &env{srv, gh, work, head, framed, frameErr}
 }
 
 func (e *env) do(t *testing.T, method, path string, body any) (*http.Response, []byte) {
@@ -533,6 +538,17 @@ func TestPreviewFramesTheHeadsDeploymentThroughTheRemotePreviewOrigin(t *testing
 	}
 	if !reflect.DeepEqual(*e.framed, []string{"site 7 https://pr-7.site.test/"}) {
 		t.Fatal(*e.framed)
+	}
+}
+
+// Catches: a route that falls back to the deployment's own address when its origin can't open
+// (the frame would load it with no bridge, outside the proxy).
+func TestPreviewThatCannotOpenAnOriginFailsRatherThanFramingTheDeployment(t *testing.T) {
+	e := setup(t, true)
+	*e.frameErr = platform.IOErr("cannot open a preview port")
+	status, body := e.do(t, "GET", "/api/projects/site/reviews/7/preview", nil)
+	if status.StatusCode == 200 || strings.Contains(string(body), "pr-7.site.test") {
+		t.Fatal(status.StatusCode, string(body))
 	}
 }
 
