@@ -16,6 +16,7 @@ import (
 	"net/http/httputil"
 	"net/netip"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -414,7 +415,8 @@ type Origins struct {
 	config    Config
 	projects  Registry
 	transport *http.Transport
-	bridge    string // BridgeScript for this daemon's app origins; "" adds none
+	remote    *http.Transport // to pull request deployments
+	bridge    string          // BridgeScript for this daemon's app origins; "" adds none
 
 	mu   sync.Mutex
 	live map[string]*OriginServer
@@ -434,7 +436,8 @@ func NewOrigins(c Config, projects Registry) *Origins {
 			IdleConnTimeout:    2 * time.Second,
 			DisableCompression: true, // bytes pass through as the dev server sent them
 		},
-		live: map[string]*OriginServer{},
+		remote: remoteTransport(os.Getenv(PrivateDeploymentsEnv) == "1"),
+		live:   map[string]*OriginServer{},
 	}
 }
 

@@ -6,20 +6,65 @@ package preview
 
 import (
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httputil"
+	"net/netip"
 	"net/url"
 	"strings"
+	"syscall"
+	"time"
 
 	"github.com/Blaise1030/orso/wails/platform"
 )
+
+// PrivateDeploymentsEnv set to "1" lets a deployment be on a loopback or private address (tests).
+const PrivateDeploymentsEnv = "ORSO_PREVIEW_PRIVATE_DEPLOYMENTS"
+
+// publicAddress says whether ip may be dialled for a deployment: not loopback, private,
+// link-local, unspecified or multicast.
+func publicAddress(ip string) bool {
+	a, err := netip.ParseAddr(ip)
+	if err != nil {
+		return false
+	}
+	a = a.Unmap()
+	return !(a.IsLoopback() || a.IsPrivate() || a.IsLinkLocalUnicast() || a.IsLinkLocalMulticast() ||
+		a.IsInterfaceLocalMulticast() || a.IsMulticast() || a.IsUnspecified())
+}
+
+// dialPublic refuses a connection to a non-public address. It checks the address dialled, after
+// the name is resolved, so a name rebound to 127.0.0.1 is refused too.
+func dialPublic(_, address string, _ syscall.RawConn) error {
+	host, _, err := net.SplitHostPort(address)
+	if err != nil || !publicAddress(host) {
+		return fmt.Errorf("the deployment's address %s is not public", address)
+	}
+	return nil
+}
+
+// remoteTransport reaches deployments on the internet: public addresses only (unless
+// allowPrivate), and limits on a host that stalls.
+func remoteTransport(allowPrivate bool) *http.Transport {
+	d := &net.Dialer{Timeout: connectTimeout}
+	if !allowPrivate {
+		d.Control = dialPublic
+	}
+	return &http.Transport{
+		DialContext:           d.DialContext,
+		TLSHandshakeTimeout:   10 * time.Second,
+		ResponseHeaderTimeout: 30 * time.Second,
+		IdleConnTimeout:       2 * time.Second,
+		DisableCompression:    true, // plain bodies, so the bridge can go into pages
+	}
+}
 
 // remoteProxy forwards every request to target (scheme and host only) and to nowhere else:
 // the request's own host, absolute-form target and forwarding headers are ignored, no redirect
 // is followed, and a redirect to another host is refused rather than handed to the browser.
 func (o *Origins) remoteProxy(target *url.URL) http.Handler {
 	return &httputil.ReverseProxy{
-		Transport: o.transport,
+		Transport: o.remote,
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.Out.URL = &url.URL{
 				Scheme:   target.Scheme,

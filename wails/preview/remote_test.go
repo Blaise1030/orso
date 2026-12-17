@@ -24,6 +24,7 @@ type remoteEnv struct {
 }
 
 func newRemoteEnv(t *testing.T, daemonTok string) *remoteEnv {
+	t.Setenv(PrivateDeploymentsEnv, "1") // the test deployments are on loopback
 	e := &remoteEnv{previewEnv: newPreviewEnv(t, daemonTok)}
 	e.other = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		e.hits.Add(1)
@@ -126,6 +127,31 @@ func TestRemotePreviewShowsTheDeploymentsRefusalWithoutTheBridge(t *testing.T) {
 	}
 }
 
+// Catches: a deployment address that is, or later resolves to (DNS rebinding), a loopback or
+// private address: the proxy would hand a pull request author's page the reviewer's local and
+// LAN services.
+func TestRemotePreviewRefusesLoopbackAndPrivateAddresses(t *testing.T) {
+	e := newPreviewEnv(t, "")
+	var hits atomic.Int32
+	local := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hits.Add(1) }))
+	t.Cleanup(local.Close)
+	a := must(e.origins.EnsureRemote("site", 7, must(url.Parse(local.URL))))
+	r := raw(t, fmt.Sprintf("127.0.0.1:%d", a.Port), "GET", "/", nil, "")
+	if r.status != 502 || hits.Load() != 0 {
+		t.Fatal(r, hits.Load())
+	}
+	for _, ip := range []string{"127.0.0.1", "::1", "10.0.0.5", "192.168.1.1", "172.16.0.1", "169.254.169.254", "0.0.0.0", "fd00::1", "::ffff:127.0.0.1"} {
+		if publicAddress(ip) {
+			t.Errorf("%s counted as public", ip)
+		}
+	}
+	for _, ip := range []string{"104.16.0.1", "2606:4700::1"} {
+		if !publicAddress(ip) {
+			t.Errorf("%s counted as private", ip)
+		}
+	}
+}
+
 // Catches: a proxy that dials an https deployment over plain http, or sends it the wrong Host
 // (real pull request previews are https, on a shared host that routes by name).
 func TestRemotePreviewReachesAnHTTPSDeploymentByItsName(t *testing.T) {
@@ -134,7 +160,7 @@ func TestRemotePreviewReachesAnHTTPSDeploymentByItsName(t *testing.T) {
 		fmt.Fprintf(w, "tls=%v host=%s", r.TLS != nil, r.Host)
 	}))
 	t.Cleanup(tls.Close)
-	e.origins.transport.TLSClientConfig = tls.Client().Transport.(*http.Transport).TLSClientConfig
+	e.origins.remote.TLSClientConfig = tls.Client().Transport.(*http.Transport).TLSClientConfig
 	target := must(url.Parse(tls.URL))
 	a := must(e.origins.EnsureRemote("site", 9, target))
 	r := raw(t, fmt.Sprintf("127.0.0.1:%d", a.Port), "GET", "/", nil, "")
