@@ -140,7 +140,9 @@ func TestRemotePreviewRefusesLoopbackAndPrivateAddresses(t *testing.T) {
 	if r.status != 502 || hits.Load() != 0 {
 		t.Fatal(r, hits.Load())
 	}
-	for _, ip := range []string{"127.0.0.1", "::1", "10.0.0.5", "192.168.1.1", "172.16.0.1", "169.254.169.254", "0.0.0.0", "fd00::1", "::ffff:127.0.0.1"} {
+	for _, ip := range []string{"127.0.0.1", "::1", "10.0.0.5", "192.168.1.1", "172.16.0.1", "169.254.169.254", "0.0.0.0", "fd00::1", "::ffff:127.0.0.1",
+		"100.100.100.100", "0.1.2.3", "192.0.0.8", "198.18.0.1", "240.0.0.1", "255.255.255.255",
+		"::127.0.0.1", "64:ff9b::a00:1", "fec0::1"} {
 		if publicAddress(ip) {
 			t.Errorf("%s counted as public", ip)
 		}
