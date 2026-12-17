@@ -277,7 +277,7 @@ it("refuses the back link while the draft is dirty", async () => {
  w.unmount();
 });
 it("shows the neutral pane for a collection the sidebar hides", async () => {
- const legacy = { name: "legacy", kind: "markdown", editable: false, supportedForEditing: false, reason: "Use orsoGlob() to make this collection editable" };
+ const legacy = { name: "legacy", kind: "markdown", editable: false, supportedForEditing: false, reason: "Pattern is not supported" };
  const w = await setup({ listContentCollections: async () => [blog, legacy] }, "/p/p/content/legacy"); await flushPromises();
  expect(w.findAll('[data-collection-name]').map(c => c.attributes("data-collection-name"))).toEqual(["blog"]);
  expect(w.text()).toContain("Choose a collection.");
@@ -439,7 +439,7 @@ it("keeps showing a draft's form with Save disabled while the preview is unavail
 it("keeps supported collections listed while the preview is down and hides only unsupported ones", async () => {
  const w = await setup({ listContentCollections: async () => [
   { name: "blog", kind: "markdown", editable: false, supportedForEditing: true, reason: "Start the preview to edit content" },
-  { name: "legacy", kind: "markdown", editable: false, supportedForEditing: false, reason: "Use orsoGlob() to make this collection editable" },
+  { name: "legacy", kind: "markdown", editable: false, supportedForEditing: false, reason: "Pattern is not supported" },
  ] }); await flushPromises();
  const names = w.findAll('[data-testid="content-collection"]').map(c => c.text());
  expect(names).toContain("Blog"); expect(names).not.toContain("Legacy");
@@ -458,16 +458,18 @@ it("leaves collections hidden on purpose out of the list without a warning", asy
  const mixed = await setup({ listContentCollections: async () => [
   blog,
   { name: "blogI18n", kind: "markdown", editable: false, supportedForEditing: false, hidden: true, reason: "Collection is hidden from orso" },
-  { name: "legacy", kind: "markdown", editable: false, supportedForEditing: false, reason: "Collection does not use orsoGlob" },
+  { name: "legacy", kind: "markdown", editable: false, supportedForEditing: false, reason: "Collection is read-only" },
  ] }); await flushPromises();
- expect(toast.warning).toHaveBeenCalledWith("1 collection is hidden", { description: "legacy: Collection does not use orsoGlob" });
+ expect(toast.warning).toHaveBeenCalledWith("1 collection is hidden", { description: "legacy: Collection is read-only" });
  mixed.unmount();
 });
-it("explains an empty catalog: the site needs the orso-astro integration", async () => {
+it("explains an empty catalog: describe the content in orso.yml, with a help link and an agent action", async () => {
  const w = await setup({ listContentCollections: async () => [] }); await flushPromises();
- const empty = w.get('[data-testid="content-empty-catalog"]').text();
- for (const part of ["orso-astro", "orso()", "astro.config", "orsoGlob", "src/content.config.ts", "preview starts"]) expect(empty).toContain(part);
- expect(w.get('[data-testid="content-setup-toolkit"]').text()).toMatch(/Set up with assistant/i);
+ const empty = w.get('[data-testid="content-empty-catalog"]');
+ expect(empty.text()).toContain("orso.yml");
+ expect(empty.text()).not.toMatch(/orso\(\)|orsoGlob|orso-astro|integration/);
+ expect(empty.get('a[href$="/help/orso-yml-content/"]').exists()).toBe(true);
+ expect(w.get('[data-testid="content-setup-toolkit"]').text()).toBe("Ask the agent to set it up");
  expect(w.text()).not.toContain("Select a collection and entry");
  w.unmount();
  const listed = await setup(); await flushPromises();
@@ -475,7 +477,7 @@ it("explains an empty catalog: the site needs the orso-astro integration", async
  listed.unmount();
 });
 
-it("asks the agent to set up the toolkit from the empty catalog", async () => {
+it("asks the agent to write content in orso.yml from the empty catalog", async () => {
  const w = await setup({ listContentCollections: async () => [] }); await flushPromises();
  await w.get('[data-testid="content-setup-toolkit"]').trigger("click");
  expect(useAgentOutboxStore().messages[0]).toEqual({
@@ -483,7 +485,7 @@ it("asks the agent to set up the toolkit from the empty catalog", async () => {
   text: SETUP_TOOLKIT_PROMPT,
   submit: true,
  });
- expect(toast.info).toHaveBeenCalledWith("Asked the agent to set up the toolkit");
+ expect(toast.info).toHaveBeenCalledWith("Asked the agent to set up the content");
  w.unmount();
 });
 const blogPreview = { ...blog, hasPreviewPath: true };
