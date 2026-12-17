@@ -219,7 +219,7 @@ export interface ReviewPreview {
   /** The head commit this describes. */
   headSha: string;
   /** What the frame loads: the daemon's remote preview origin for the deployment (`?t=` is its first-load token); "" for none. */
-  url?: string;
+  url: string;
   /** The deployment's own address, for a link to share. */
   deployUrl?: string;
   liveUrl?: string;

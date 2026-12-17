@@ -120,6 +120,15 @@ describe("BrowserFrame", () => {
     expect(src(w, "change")).toBe("http://127.0.0.1:5999/pricing?x=1&t=abc");
   });
 
+  // Catches: "Open in new tab" putting a preview origin's first-load token in the browser's history.
+  it("opens a side in a new tab without its first-load token", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const w = mountFrame([{ ...CHANGE, url: "http://127.0.0.1:5999/", token: "abc" }, LIVE]);
+    await w.findAll("[data-testid='browser-frame-open']")[0]!.trigger("click");
+    expect(open).toHaveBeenCalledWith("http://127.0.0.1:5999/", "_blank", "noopener,noreferrer");
+    open.mockRestore();
+  });
+
   it("opens a typed path on every side", async () => {
     const w = mountFrame([CHANGE, LIVE]);
     expect(src(w, "change")).toBe("https://pr-7.site.test/");

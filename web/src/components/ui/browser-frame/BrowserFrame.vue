@@ -140,7 +140,9 @@ const deviceItems = computed<DropdownMenuItem[]>(() =>
   })),
 );
 
-function openExternal(src: string | null) {
+/** Opens side i in a new tab, without its first-load token (the frame already set its cookie). */
+function openExternal(i: number) {
+  const src = frameUrl(props.frames[i]?.url, path.value);
   if (src) window.open(src, "_blank", "noopener,noreferrer");
 }
 
@@ -427,7 +429,7 @@ defineExpose({ open, canCapture, captureSide });
           aria-label="Open in new tab"
           :disabled="!srcs[0]"
           data-testid="browser-frame-open"
-          @click="openExternal(srcs[0] ?? null)"
+          @click="openExternal(0)"
         />
       </UTooltip>
     </div>
@@ -502,7 +504,7 @@ defineExpose({ open, canCapture, captureSide });
               :aria-label="`Open ${frame.label} in new tab`"
               :disabled="!srcs[i]"
               data-testid="browser-frame-open"
-              @click="openExternal(srcs[i] ?? null)"
+              @click="openExternal(i)"
             />
           </UTooltip>
         </div>
