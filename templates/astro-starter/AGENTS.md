@@ -4,7 +4,7 @@ Static Astro site. The home page is a get-started shell written in code; sample 
 
 ## Content model
 
-- Collection schemas, loaders and preview paths live in `src/content/collections.js` as `collections`. Edit this file to add a collection or change a field. Each collection uses `orsoGlob` from `./integrations/orso/index.js`. Each entry is `{ collection, previewPath? }`. `astro.config.mjs` passes `collections` to `orso({ collections })`; `src/content.config.ts` re-exports from `virtual:orso/collections`.
+- The Orso Content tab reads its collections from `orso.yml` (`content`): each has a `name`, `path`, `pattern`, `kind`, `fields` and an optional `preview` page (`/posts/{slug}/`). Edit `orso.yml` to add a collection or change a field, and keep `src/content.config.ts` (the Astro schema) in step.
 - Starter ships one sample model:
   - `posts` ← `src/content/posts/*.md`: `title`, `date` (`YYYY-MM-DD`). Page: `/posts/{id}/`.
 - An entry's id is its file name without `.md`.
@@ -18,12 +18,12 @@ Static Astro site. The home page is a get-started shell written in code; sample 
 - `src/lib/pages.ts` / `src/lib/seo.ts` — sitemap paths and absolute URL / JSON-LD helpers.
 - `src/layouts/Base.astro` — document chrome; imports `src/styles/global.css`.
 - `src/pages/robots.txt.ts`, `sitemap.xml.ts` — build-time SEO stubs.
-- `integrations/orso/` — Orso integration sources (no content models). Do not edit; a scaffold overwrites this folder.
+- `orso.yml` — what the Orso Content tab lists and edits.
 
 ## Conventions
 
 - Home copy: edit `src/pages/index.astro`. Nav and footer: `src/site.ts`.
-- New content type: edit `collections.js`, add a folder under `src/content/`, add routes as needed.
+- New content type: edit `orso.yml` and `src/content.config.ts`, add a folder under `src/content/`, add routes as needed.
 - Links: root-relative paths (`/posts/hello-orso/`). Use `absoluteUrl()` only for full URLs.
 - Styling: Tailwind utilities + design tokens in `src/styles/global.css`. `npm test` runs the design-token check.
 - Keep the Orso-managed preview server running; do not `npm run build` after ordinary edits.

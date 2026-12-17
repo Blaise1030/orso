@@ -136,7 +136,7 @@ func New(cfg Config) (*Daemon, error) {
 
 	parser := contentParser{}
 	site := siteSettings{parser}
-	assets := projects.Assets{Template: static.Template, Integration: static.Integration, Skills: static.Skills, Schema: static.Schema}
+	assets := projects.Assets{Template: static.Template, Skills: static.Skills, Schema: static.Schema}
 	reg := projects.Open(cfg.ProjectsDir, projects.Options{
 		Install: !cfg.NoDevServers, Assets: assets, Settings: site,
 		RecordDeps: func(dir string) { preview.RecordDeps(previewSettings{site}, dir) },
@@ -208,7 +208,7 @@ func New(cfg Config) (*Daemon, error) {
 		platform.Reply(w, http.StatusOK, map[string]any{"status": "ok", "version": cfg.Version}, nil)
 	})
 	mux.Handle("GET /ws/events", eventsSocket(events, cfg.Origin))
-	content.Register(mux, projectsView, content.Deps{Previews: contentEndpoints{reg, devservers}, Events: events, Identity: contentIdentity{gh}})
+	content.Register(mux, projectsView, content.Deps{Events: events, Identity: contentIdentity{gh}})
 	mux.Handle("/api/design", &design.Service{Projects: projectsView, Starter: starter})
 	(&settings.Service{Projects: projectsView, Content: parser, Events: events}).Register(mux)
 	(&settings.Setup{PrefsDir: settings.DefaultPrefsDir(), ProjectsDir: cfg.ProjectsDir, SearchPath: cfg.SearchPath,

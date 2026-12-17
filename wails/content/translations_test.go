@@ -38,7 +38,6 @@ func translationsEnv(t *testing.T, yml string, preview bool, files ...string) i1
 	deps := Deps{}
 	if preview {
 		collection = "blog"
-		deps.Previews = &previews{ep: fakeEndpoint(t)}
 	}
 	write(t, filepath.Join(dir, "astro.config.mjs"), "export default {}\n")
 	write(t, filepath.Join(dir, "orso.yml"), strings.Replace(yml, "name: pages", "name: "+collection, 1))

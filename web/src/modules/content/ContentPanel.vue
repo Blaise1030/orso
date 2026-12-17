@@ -575,14 +575,15 @@ function askAI(text: string) {
           </div>
           <UEmpty v-if="!store.loading && !store.error && !store.collections.length" variant="naked" icon="i-hugeicons-file-01" title="No content collections" class="h-full" data-testid="content-empty-catalog">
             <template #description>
-              Content editing needs the orso-astro integration: <code>orso()</code> in astro.config and <code>orsoGlob</code> loaders in src/content.config.ts. Collections appear once the preview starts.
+              Describe your content in <code>orso.yml</code> and its collections appear here.
+              <a href="https://projectorso.cc/help/orso-yml-content/" target="_blank" rel="noopener" class="text-highlighted underline underline-offset-4" data-testid="content-help-link">How to describe content</a>
             </template>
             <template #actions>
               <UButton
                 color="neutral"
                 variant="outline"
                 icon="i-hugeicons-sparkles"
-                label="Set up with assistant"
+                label="Ask the agent to set it up"
                 data-testid="content-setup-toolkit"
                 @click="askAgentToSetupToolkit"
               />

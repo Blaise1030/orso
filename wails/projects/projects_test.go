@@ -25,8 +25,8 @@ func TestCreateCopiesTemplateInitsGitAndReturnsIDAndPort(t *testing.T) {
 	if body["id"] != "my-cool-site" || body["name"] != "My Cool Site" {
 		t.Fatal(body)
 	}
-	// The template ships without orso.yml: ask first before the preview starts.
-	if body["devserver"] != "needsSetup" {
+	// The template ships its own orso.yml, so there is nothing to ask before the preview starts.
+	if body["devserver"] != "ready" {
 		t.Fatal(body)
 	}
 	if port := body["port"].(float64); port <= 1024 || port >= 65536 {
@@ -34,7 +34,7 @@ func TestCreateCopiesTemplateInitsGitAndReturnsIDAndPort(t *testing.T) {
 	}
 	dir := filepath.Join(tmp, "my-cool-site")
 	for _, f := range []string{"package.json", "package-lock.json", "AGENTS.md", "DESIGN.md", ".gitignore",
-		"astro.config.mjs", "src/content.config.ts", "src/site.ts", "src/content/posts/hello-orso.md",
+		"astro.config.mjs", "orso.yml", "src/content.config.ts", "src/site.ts", "src/content/posts/hello-orso.md",
 		"src/pages/index.astro", "src/pages/posts/index.astro"} {
 		if !isFile(filepath.Join(dir, f)) {
 			t.Errorf("missing %s", f)
@@ -492,12 +492,16 @@ func TestInitHTTPWritesOrsoYmlAndStartsPreview(t *testing.T) {
 	tmp := t.TempDir()
 	a := app(t, tmp)
 	info := must(a.reg.Create("Bare"))
+	// A project with no settings file yet: the starter's own orso.yml is removed.
+	if err := os.Remove(filepath.Join(tmp, info.ID, "orso.yml")); err != nil {
+		t.Fatal(err)
+	}
 	fakeRuntime{a.reg}.Start(info.ID)
 	if p, _ := a.reg.Get(info.ID); p.Devserver != NeedsSetup {
 		t.Fatal(p.Devserver)
 	}
 	status, body := a.call("POST", "/api/projects/"+info.ID+"/init", nil)
-	if status != http.StatusOK || body["id"] != info.ID || body["devserver"] == "needsSetup" {
+	if status != http.StatusOK || body["id"] != info.ID || body["devserver"] != "ready" {
 		t.Fatal(status, body)
 	}
 	if !isFile(filepath.Join(tmp, info.ID, "orso.yml")) {

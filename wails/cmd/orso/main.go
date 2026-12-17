@@ -17,8 +17,8 @@ import (
 	"github.com/Blaise1030/orso/wails/platform"
 )
 
-// Init is `orso init` (src/projects/init.rs run): vendor integrations/orso and the bundled
-// skills into dir and write a starter settings file. Wired by the integrator, e.g. to
+// Init is `orso init` (src/projects/init.rs run): refresh the bundled skills into dir and
+// write a starter settings file. Wired by the integrator, e.g. to
 // projects.Init(dir, force, assets, settings); msg is printed as is.
 var Init func(dir string, force bool) (msg string, err error)
 
@@ -29,7 +29,7 @@ Usage: orso <COMMAND>
 Commands:
   serve  Run the orso daemon.
   ctl    App state for the agent in a orso chat (prints JSON).
-  init   Copy integrations/orso into a site and write a starter orso.json.
+  init   Add the bundled agent skills to a site and write a starter orso.yml.
   help   Print this message
 
 Options:
@@ -111,8 +111,8 @@ func runCtl(args []string, stdout io.Writer) (int, error) {
 }
 
 func runInit(args []string, stdout io.Writer) (int, error) {
-	fs, help := newFlagSet("init", stdout, "Copy integrations/orso into a site and write a starter orso.json.\n\nUsage: orso init [OPTIONS] [DIR]")
-	force := fs.Bool("force", false, "Replace an existing orso.json.")
+	fs, help := newFlagSet("init", stdout, "Add the bundled agent skills to a site and write a starter orso.yml.\n\nUsage: orso init [OPTIONS] [DIR]")
+	force := fs.Bool("force", false, "Replace an existing settings file (orso.yml or orso.json).")
 	pos, err := parseInterleaved(fs, help, args)
 	if err != nil {
 		return 0, err

@@ -76,11 +76,11 @@ func TestConfirmFlagParsing(t *testing.T) {
 
 // --- init.rs ---
 
-func TestInitWritesIntegrationSkillsAndOrsoJSON(t *testing.T) {
+func TestInitWritesSkillsAndSettingsNoIntegration(t *testing.T) {
 	tmp := t.TempDir()
 	msg := must(Init(tmp, false, testAssets(t), fakeSettings{}))
-	if !isFile(filepath.Join(tmp, "integrations/orso/index.js")) || exists(filepath.Join(tmp, "integrations/orso/panel")) {
-		t.Fatal("integration not vendored")
+	if exists(filepath.Join(tmp, "integrations")) {
+		t.Fatal("init vendored an integration")
 	}
 	for _, name := range BundledSkillNames {
 		for _, tree := range siteSkillTrees {
@@ -96,14 +96,38 @@ func TestInitWritesIntegrationSkillsAndOrsoJSON(t *testing.T) {
 	if shipped := must(os.ReadFile(filepath.Join(tmp, SchemaPath))); string(shipped) != string(testAssets(t).Schema) {
 		t.Fatal("schema differs")
 	}
-	for _, want := range []string{DefaultInstall, "{port}", "{host}"} {
-		if !strings.Contains(settings, want) {
-			t.Errorf("settings lack %q", want)
-		}
+	if !strings.Contains(settings, DefaultInstall) {
+		t.Errorf("settings lack the install command")
 	}
-	for _, want := range []string{SchemaPath, "orso()", ".agents/skills/frontend-design/"} {
+	for _, want := range []string{SchemaPath, ".agents/skills/frontend-design/"} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("message lacks %q", want)
+		}
+	}
+}
+
+// F5.2: init writes no dev key (the daemon picks the command) and does not tell the user to add orso().
+func TestInitWritesNoDevKeyAndTellsNobodyToAddOrso(t *testing.T) {
+	tmp := t.TempDir()
+	msg := must(Init(tmp, false, testAssets(t), fakeSettings{}))
+	// No dev key: the daemon picks the command from the project (F1.2-F1.4).
+	written, err := os.ReadFile(filepath.Join(tmp, "orso.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v map[string]any
+	if err := yaml.Unmarshal(written, &v); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := v["dev"]; ok {
+		t.Errorf("orso init wrote a dev key:\n%s", written)
+	}
+	if _, ok := v["install"]; !ok {
+		t.Errorf("orso init wrote no starter settings:\n%s", written)
+	}
+	for _, gone := range []string{"orso()", "integrations/orso", "astro.config"} {
+		if strings.Contains(msg, gone) {
+			t.Errorf("message still mentions %q:\n%s", gone, msg)
 		}
 	}
 }
@@ -150,9 +174,6 @@ func TestInitWritesSkillsUnderOrsoJSONRoot(t *testing.T) {
 	if !strings.Contains(msg, "kept existing") || !strings.Contains(msg, "site/.agents/skills/frontend-design/") {
 		t.Fatal(msg)
 	}
-	if !isFile(filepath.Join(site, "integrations/orso/index.js")) || exists(filepath.Join(tmp, "integrations/orso")) {
-		t.Fatal("integration in the wrong place")
-	}
 	for _, name := range BundledSkillNames {
 		if !isFile(filepath.Join(site, ".agents/skills", name, "SKILL.md")) {
 			t.Errorf("missing %s", name)
@@ -169,7 +190,7 @@ func TestInitHonorsRootBeforeAstroConfigExists(t *testing.T) {
 	os.MkdirAll(site, 0o755)
 	os.WriteFile(filepath.Join(tmp, "orso.json"), []byte(`{"root":"web"}`+"\n"), 0o644)
 	must(Init(tmp, false, testAssets(t), fakeSettings{}))
-	if !isFile(filepath.Join(site, "integrations/orso/index.js")) || !isFile(filepath.Join(site, ".agents/skills/frontend-design-saas/SKILL.md")) {
+	if !isFile(filepath.Join(site, ".agents/skills/frontend-design-saas/SKILL.md")) {
 		t.Fatal("not vendored under root")
 	}
 }
@@ -179,14 +200,9 @@ func TestInitPreservesOrsoYmlWithoutForce(t *testing.T) {
 	must(Init(tmp, false, testAssets(t), fakeSettings{}))
 	custom := "# mine\ninstall: pnpm install\n"
 	os.WriteFile(filepath.Join(tmp, "orso.yml"), []byte(custom), 0o644)
-	stale := filepath.Join(tmp, "integrations/orso/stale-marker.js")
-	os.WriteFile(stale, []byte("// stale"), 0o644)
 	msg := must(Init(tmp, false, testAssets(t), fakeSettings{}))
 	if string(must(os.ReadFile(filepath.Join(tmp, "orso.yml")))) != custom || !strings.Contains(msg, "kept existing") {
 		t.Fatal(msg)
-	}
-	if exists(stale) || !isFile(filepath.Join(tmp, "integrations/orso/index.js")) {
-		t.Fatal("integration not refreshed")
 	}
 }
 
@@ -207,6 +223,36 @@ func TestInitRejectsMissingDir(t *testing.T) {
 	_, err := Init(filepath.Join(t.TempDir(), "nope"), false, testAssets(t), fakeSettings{})
 	if err == nil || !strings.Contains(err.Error(), "nope") {
 		t.Fatal(err)
+	}
+}
+
+// F5.1: the starter describes its content in orso.yml and carries no orso code.
+func TestStarterTemplateDescribesContentInOrsoYmlWithoutTheIntegration(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join(template, "orso.yml"))
+	if err != nil {
+		t.Fatal("the starter has no orso.yml: ", err)
+	}
+	// One starter: the template's orso.yml is what `orso init` writes, less the schema comment
+	// (a new project has no schemas/ folder for it to point at).
+	if want := strings.TrimPrefix(StarterSettings("orso.yml"), YAMLSchemaComment+"\n"); string(raw) != want {
+		t.Fatalf("templates/astro-starter/orso.yml differs from StarterSettings(\"orso.yml\"):\n%s", raw)
+	}
+	if exists(filepath.Join(template, "integrations")) {
+		t.Fatal("template ships integrations/")
+	}
+	if cfg := string(must(os.ReadFile(filepath.Join(template, "astro.config.mjs")))); strings.Contains(cfg, "orso") {
+		t.Fatalf("astro.config.mjs mentions orso:\n%s", cfg)
+	}
+}
+
+// F6.2: a new site gets the template and skills only, nothing vendored from an integration.
+func TestExtractTemplateWritesOrsoYmlAndNoIntegration(t *testing.T) {
+	dest := t.TempDir()
+	if err := ExtractTemplate(testAssets(t), dest); err != nil {
+		t.Fatal(err)
+	}
+	if !isFile(filepath.Join(dest, "orso.yml")) || exists(filepath.Join(dest, "integrations")) {
+		t.Fatal("orso.yml missing or integrations/ present")
 	}
 }
 

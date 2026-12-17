@@ -1,15 +1,14 @@
 package content
 
 // Project-scoped read-only content inventory (src/content/catalog.rs). Collection metadata comes
-// from the settings file's `content` when set, otherwise `.astro/orso-content.json`.
+// from the settings file's `content`; without it the project has no collections.
 //
-// shortcut: no catalog or list-value cache (Rust caches per settings/manifest stamp); every call
+// shortcut: no catalog or list-value cache (Rust caches per settings stamp); every call
 // rereads. Add one if listing large collections gets slow.
 
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"os"
 	"path"
 	"path/filepath"
@@ -17,9 +16,6 @@ import (
 
 	"github.com/Blaise1030/orso/wails/platform"
 )
-
-// manifestFile is written by the orso Astro integration during astro dev and astro sync.
-const manifestFile = ".astro/orso-content.json"
 
 const unsupportedReason = "Unsupported collection loader or schema; content is read-only"
 
@@ -61,9 +57,8 @@ type Collection struct {
 	I18n                *CollectionI18n `json:"i18n,omitempty"`
 	AllowCustomMessage  bool            `json:"allowCustomMessage,omitempty"`
 
-	exclude      []string
-	delimiters   *delimiters
-	fromSettings bool
+	exclude    []string
+	delimiters *delimiters
 }
 
 func (c *Collection) base() string    { s, _ := asStr(path2(c.Loader, "base")); return s }
@@ -116,157 +111,6 @@ func opsResolve(nodeType string, ops *Obj) *ContentOps {
 		return nil
 	}
 	return r
-}
-
-// manifestCollections reads the site's manifest; empty when missing, unreadable or invalid.
-func manifestCollections(project, site, prefix string) []*Collection {
-	rel, ok := within(project, site)
-	if !ok {
-		return nil
-	}
-	file := manifestFile
-	if rel != "" {
-		file = rel + "/" + manifestFile
-	}
-	text, utf8ok, err := readFile(project, file)
-	if err != nil || !utf8ok {
-		return nil
-	}
-	v, err := parseJSON([]byte(text))
-	if err != nil {
-		return nil
-	}
-	m := asObj(v)
-	if n, ok := m.V("version").(json.Number); !ok || n.String() != "1" {
-		return nil
-	}
-	items, ok := asArr(m.V("collections"))
-	if !ok {
-		return nil
-	}
-	var out []*Collection
-	for _, item := range items {
-		c, ok := manifestCollection(asObj(item))
-		if !ok {
-			return nil
-		}
-		// Bases are relative to the Astro root; make them repo-relative.
-		if loader := asObj(c.Loader); loader != nil {
-			if b, ok := asStr(loader.V("base")); ok {
-				loader.Set("base", prefix+b)
-			}
-		}
-		out = append(out, c)
-	}
-	return out
-}
-
-// manifestCollection deserialises one manifest collection the way serde would; ok is false
-// for a shape serde would refuse (which empties the whole catalog).
-func manifestCollection(o *Obj) (*Collection, bool) {
-	if o == nil {
-		return nil, false
-	}
-	name, ok1 := asStr(o.V("name"))
-	kind, ok2 := asStr(o.V("kind"))
-	if !ok1 || !ok2 {
-		return nil, false
-	}
-	c := &Collection{Name: name, Kind: kind, Loader: o.V("loader"), Fields: o.V("fields")}
-	good := true
-	optStr := func(k string) *string {
-		v := o.V(k)
-		if v == nil {
-			return nil
-		}
-		s, ok := asStr(v)
-		good = good && ok
-		return &s
-	}
-	optBool := func(k string) bool {
-		v := o.V(k)
-		if v == nil {
-			good = good && !o.Has(k)
-			return false
-		}
-		b, ok := asBool(v)
-		good = good && ok
-		return b
-	}
-	c.Label = optStr("label")
-	c.Singleton = optStr("singleton")
-	c.Reason = optStr("reason")
-	c.Preview = optStr("preview")
-	c.Format = optStr("format")
-	c.Editable = optBool("editable")
-	c.SupportedForEditing = optBool("supportedForEditing")
-	c.Hidden = optBool("hidden")
-	c.HasPreviewPath = optBool("hasPreviewPath")
-	c.List = optBool("list")
-	c.Subfolders = optBool("subfolders")
-	// serde keeps any JSON value for view; only an object means anything to the editor.
-	c.View = asObj(o.V("view"))
-	c.Filename = o.V("filename")
-	if v := o.V("create"); v != nil {
-		cr := asObj(v)
-		if cr == nil {
-			return nil, false
-		}
-		c.Create = NewObj()
-		if l := optStr2(cr, "label", &good); l != nil {
-			c.Create.Set("label", *l)
-		}
-	}
-	if v := o.V("operations"); v != nil {
-		ops := asObj(v)
-		var r ContentOps
-		var okC, okR, okD bool
-		r.Create, okC = asBool(ops.V("create"))
-		r.Rename, okR = asBool(ops.V("rename"))
-		r.Delete, okD = asBool(ops.V("delete"))
-		if !okC || !okR || !okD {
-			return nil, false
-		}
-		if !(r.Create && r.Rename && r.Delete) {
-			c.Operations = &r
-		}
-	}
-	if v := o.V("exclude"); v != nil {
-		items, ok := asArr(v)
-		if !ok {
-			return nil, false
-		}
-		for _, it := range items {
-			s, ok := asStr(it)
-			if !ok {
-				return nil, false
-			}
-			c.exclude = append(c.exclude, s)
-		}
-	}
-	if v := o.V("delimiters"); v != nil {
-		pair, ok := asArr(v)
-		if !ok || len(pair) != 2 {
-			return nil, false
-		}
-		open, ok1 := asStr(pair[0])
-		closing, ok2 := asStr(pair[1])
-		if !ok1 || !ok2 {
-			return nil, false
-		}
-		c.delimiters = &delimiters{open, closing}
-	}
-	return c, good
-}
-
-func optStr2(o *Obj, k string, good *bool) *string {
-	v := o.V(k)
-	if v == nil {
-		return nil
-	}
-	s, ok := asStr(v)
-	*good = *good && ok
-	return &s
 }
 
 // supported: the loader names a relative base and a pattern this daemon can list.
@@ -368,7 +212,6 @@ func collectionFromConfig(cfg *Obj, prefix string, components *Obj) (*Collection
 		Format:              formatp,
 		exclude:             nil,
 		delimiters:          delims,
-		fromSettings:        true,
 	}
 	if l, ok := asStr(cfg.V("label")); ok {
 		c.Label = &l
@@ -411,7 +254,7 @@ func fileSingletonID(p, fallback string) string {
 	return name
 }
 
-// finish applies editability, keeping the manifest's read-only reason when it gives one.
+// finish sets each collection's Editable flag, and a default Reason when it is read-only.
 func finish(collections []*Collection) []*Collection {
 	for _, c := range collections {
 		c.Editable = !c.Hidden && c.SupportedForEditing && supported(c) && c.Fields != nil && !requiredUnsupported(c.Fields)
@@ -442,18 +285,6 @@ func navFromSettings(nodes []*Obj) []*NavNode {
 	return out
 }
 
-func navFromCollections(collections []*Collection) []*NavNode {
-	out := []*NavNode{}
-	for _, c := range collections {
-		t := "collection"
-		if c.Singleton != nil {
-			t = "file"
-		}
-		out = append(out, &NavNode{Name: c.Name, Label: c.Label, Type: t})
-	}
-	return out
-}
-
 // ListCatalog: collections plus sidebar nav.
 func ListCatalog(project string) ([]*Collection, []*NavNode, error) {
 	s, err := settingsForCatalog(project)
@@ -462,8 +293,7 @@ func ListCatalog(project string) ([]*Collection, []*NavNode, error) {
 	}
 	prefix := s.sitePrefix()
 	if len(s.content) == 0 {
-		collections := finish(manifestCollections(project, s.siteDir(project), prefix))
-		return collections, navFromCollections(collections), nil
+		return nil, []*NavNode{}, nil
 	}
 	var collections []*Collection
 	for _, node := range flattenContent(s.content) {

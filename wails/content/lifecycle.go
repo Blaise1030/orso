@@ -705,7 +705,7 @@ func (h handlers) renameEntry(req *renameRequest) (*Entry, error) {
 	}
 
 	// Stage: the renamed entry's owned image paths and self-references, then every reference
-	// holder. Settings-backed collections are patched locally; others need /__orso.
+	// holder. Every patch is local.
 	named := func(name string) *Collection {
 		for _, x := range collections {
 			if x.Name == name {
@@ -713,21 +713,6 @@ func (h handlers) renameEntry(req *renameRequest) (*Entry, error) {
 			}
 		}
 		return nil
-	}
-	needsEndpoint := !c.fromSettings
-	for _, j := range jobs {
-		if t := named(j.entry.collection); t == nil || !t.fromSettings {
-			needsEndpoint = true
-		}
-	}
-	var ep *Endpoint
-	if needsEndpoint {
-		if ep, err = h.endpoint(req.project); err != nil {
-			return nil, err
-		}
-		if ep == nil {
-			return nil, devserverErr(PreviewSaveReason)
-		}
 	}
 	entryDir := path.Dir(oldRel)
 	oldPrefix, newPrefix := relative(entryDir, oldAssets)+"/", relative(entryDir, newAssets)+"/"
@@ -754,12 +739,7 @@ func (h handlers) renameEntry(req *renameRequest) (*Entry, error) {
 	if b := strings.ReplaceAll(parsed.Body, "]("+oldPrefix, "]("+newPrefix); c.Kind != "json" && b != parsed.Body {
 		body = &b
 	}
-	var newSource string
-	if c.fromSettings {
-		newSource, err = patchLocal(c, source, fields, body)
-	} else {
-		newSource, err = integrationPatch(ep, c.Name, source, fields, nil, body)
-	}
+	newSource, err := patchLocal(c, source, fields, body)
 	if err != nil {
 		return nil, inEntry(err, c.Name, id)
 	}
@@ -769,19 +749,18 @@ func (h handlers) renameEntry(req *renameRequest) (*Entry, error) {
 	}
 	var staged []stagedRewrite
 	for _, j := range jobs {
-		var next string
-		if t := named(j.entry.collection); t != nil && t.fromSettings {
-			next, err = patchLocal(t, j.entry.source, j.fields, nil)
-		} else {
-			next, err = integrationPatch(ep, j.entry.collection, j.entry.source, j.fields, nil, nil)
+		t := named(j.entry.collection)
+		if t == nil {
+			return nil, platform.BadReq("Unknown collection " + j.entry.collection)
 		}
+		next, err := patchLocal(t, j.entry.source, j.fields, nil)
 		if err != nil {
 			return nil, inEntry(err, j.entry.collection, j.entry.id)
 		}
 		staged = append(staged, stagedRewrite{j.entry, next})
 	}
 
-	// Re-verify immediately before mutating: the endpoint ran outside git's view.
+	// Re-verify immediately before mutating: the patches ran outside git's view.
 	if _, err := requireContentChange(root, req.branch); err != nil {
 		return nil, err
 	}

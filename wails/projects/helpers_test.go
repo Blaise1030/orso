@@ -26,10 +26,9 @@ func testAssets(t *testing.T) Assets {
 		t.Fatal(err)
 	}
 	return Assets{
-		Template:    os.DirFS(filepath.Join(repoRoot, "templates/astro-starter")),
-		Integration: os.DirFS(filepath.Join(repoRoot, "packages/astro/src")),
-		Skills:      os.DirFS(filepath.Join(repoRoot, "skills/vendor/vibesdk")),
-		Schema:      schema,
+		Template: os.DirFS(filepath.Join(repoRoot, "templates/astro-starter")),
+		Skills:   os.DirFS(filepath.Join(repoRoot, "skills/vendor/vibesdk")),
+		Schema:   schema,
 	}
 }
 

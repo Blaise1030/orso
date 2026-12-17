@@ -80,7 +80,7 @@ func (e *env) putHello(fields any) (int, any) {
 
 func TestLocalProjectsRejectWritesOnMain(t *testing.T) {
 	dir := scaffold(t)
-	writeContentManifest(t, dir, "")
+	writeFixtureContent(t, dir, "")
 	seedFixtureContent(t, dir, "")
 	e := newEnv(t, dir)
 	original := e.file(blogWelcome)
@@ -214,22 +214,6 @@ func TestListFileProblemsAreReportedAtTheItemIndex(t *testing.T) {
 	}
 }
 
-func TestSaveManifestBackedStillNeedsPreview(t *testing.T) {
-	dir := scaffold(t)
-	write(t, filepath.Join(dir, "astro.config.mjs"), "export default {}\n")
-	writeContentManifest(t, dir, "")
-	seedFixtureContent(t, dir, "")
-	run(t, dir, "add", "-A")
-	run(t, dir, "commit", "-qm", "seed", "--allow-empty")
-	run(t, dir, "checkout", "-q", "-b", "content/edit-content")
-	e := newEnv(t, dir)
-	code, v := e.call("POST", "/api/content/entry", js(`{"project":"site","collection":"blog","slug":"no-preview","branch":"content/edit-content",
-	  "fields":{"title":"Launch week","description":"What shipped","pubDate":"2026-10-12","tags":["launch"]},"body":""}`))
-	if code != 502 || dig(v, "error", "message") != PreviewSaveReason {
-		t.Fatal(code, wire(v))
-	}
-}
-
 func readonlyEnv(t *testing.T) *env {
 	e := settingsEnv(t, postsSettings, "---\ntitle: Hello\ndate: 2026-01-01\n---\nBody\n")
 	write(t, filepath.Join(e.dir, "orso.json"), `{"content":[{"name":"posts","path":"src/content/posts","pattern":"*.md","kind":"markdown",
@@ -279,6 +263,23 @@ func TestReadonlyIsComparedWithTheWorkingFileNotHead(t *testing.T) {
 		t.Fatal(code, wire(v))
 	}
 	if code, v := e.putHello(js(`{"title":"Updated","date":"2026-03-03"}`)); code != 200 {
+		t.Fatal(code, wire(v))
+	}
+}
+
+func TestPreviewPathWithoutAPreviewKeyIsEmptyNotAnError(t *testing.T) {
+	e := settingsEnv(t, postsSettings, "---\ntitle: Hello\n---\nBody\n")
+	code, v := e.call("POST", "/api/content/preview-path", obj("project", "site", "collection", "posts", "id", "hello"))
+	if code != 200 || dig(v, "path") != "" {
+		t.Fatal(code, wire(v))
+	}
+}
+
+func TestPreviewPathUsesThePreviewKey(t *testing.T) {
+	e := settingsEnv(t, `{"content":[{"name":"posts","path":"src/content/posts","pattern":"*.md","kind":"markdown","preview":"/blog/{slug}/"}]}`,
+		"---\ntitle: Hello\n---\nBody\n")
+	code, v := e.call("POST", "/api/content/preview-path", obj("project", "site", "collection", "posts", "id", "hello"))
+	if code != 200 || dig(v, "path") != "/blog/hello/" {
 		t.Fatal(code, wire(v))
 	}
 }

@@ -148,6 +148,11 @@ func upstream() http.Handler {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		io.WriteString(w, index)
 	})
+	mux.HandleFunc("GET /no-such-page", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusNotFound)
+		io.WriteString(w, index)
+	})
 	mux.HandleFunc("GET /with-bridge", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
 		io.WriteString(w, withBridgePage)
@@ -300,6 +305,14 @@ func TestHTMLIsForwardedByteForByteAtTheOriginRootWithTheBridgeAdded(t *testing.
 		t.Fatal(r)
 	}
 	if _, ok := r.headers["set-cookie"]; ok {
+		t.Fatal(r)
+	}
+}
+
+// The site's own 404 page gets the bridge too, so it can still be captured and commented on.
+func TestAnHTMLErrorPageGetsTheBridgeAndKeepsItsStatus(t *testing.T) {
+	e := newPreviewEnv(t, "")
+	if r := raw(t, e.preview, "GET", "/no-such-page", nil, ""); r.status != 404 || r.body != e.servedIndex() {
 		t.Fatal(r)
 	}
 }

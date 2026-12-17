@@ -277,7 +277,7 @@ it("refuses the back link while the draft is dirty", async () => {
  w.unmount();
 });
 it("shows the neutral pane for a collection the sidebar hides", async () => {
- const legacy = { name: "legacy", kind: "markdown", editable: false, supportedForEditing: false, reason: "Use orsoGlob() to make this collection editable" };
+ const legacy = { name: "legacy", kind: "markdown", editable: false, supportedForEditing: false, reason: "Pattern is not supported" };
  const w = await setup({ listContentCollections: async () => [blog, legacy] }, "/p/p/content/legacy"); await flushPromises();
  expect(w.findAll('[data-collection-name]').map(c => c.attributes("data-collection-name"))).toEqual(["blog"]);
  expect(w.text()).toContain("Choose a collection.");
@@ -290,11 +290,11 @@ it("offers create in an empty list and opens a read-only collection", async () =
  expect(empty.text()).toContain("No entries yet");
  expect(empty.get('[data-testid="content-new-entry"]').attributes("disabled")).toBeUndefined();
  empty.unmount();
- const readOnly = await setup({ listContentCollections: async () => [{ ...blog, fields, editable: false, supportedForEditing: true, reason: "Start the preview to edit content" }] }); await flushPromises();
+ const readOnly = await setup({ listContentCollections: async () => [{ ...blog, fields, editable: false, supportedForEditing: true, reason: "This collection is read-only" }] }); await flushPromises();
  await readOnly.get('[data-collection-name="blog"]').trigger("click"); await flushPromises();
  await readOnly.get('[data-entry-id="welcome"]').trigger("click"); await flushPromises();
  expect(readOnly.vm.$route.path).toBe("/p/p/content/blog/welcome");
- expect(readOnly.get('[data-testid="content-read-only"]').text()).toBe("Start the preview to edit content");
+ expect(readOnly.get('[data-testid="content-read-only"]').text()).toBe("This collection is read-only");
  readOnly.unmount();
 });
 it("labels the collection list and filters it as you type", async () => {
@@ -414,12 +414,12 @@ it.each(["selection-first", "refresh-first"])("keeps the user's entry selection 
  expect(w.text()).not.toContain("Loading content…");
  w.unmount();
 });
-it("keeps showing a draft's form with Save disabled while the preview is unavailable", async () => {
+it("keeps showing a draft's form with Save disabled while the collection turns read-only", async () => {
  const site = { collection: "site", id: "site", path: "src/content/site.json", kind: "json", source: "{}", fields: { title: "Site" }, branch: "content/a", hash: "h1" };
  const fields = { type: "object", required: true, properties: { title: { type: "string", required: true } } };
  let editable = true;
  const w = await setup({
-  listContentCollections: async () => [{ name: "site", kind: "json", fields, editable, reason: editable ? null : "Start the preview to edit content" }],
+  listContentCollections: async () => [{ name: "site", kind: "json", fields, editable, reason: editable ? null : "This collection is read-only" }],
   listContentEntries: async () => [site], contentEntry: async () => site,
  }, "/p/p/content/site/site"); await flushPromises();
  await w.get('[data-testid="field-title"]').setValue("Edited"); await flushPromises();
@@ -428,7 +428,7 @@ it("keeps showing a draft's form with Save disabled while the preview is unavail
  fsChange("src/content/blog/en/other.md"); await flushPromises();
  expect(w.find('[data-testid="content-form"]').exists()).toBe(true);
  expect((w.get('[data-testid="field-title"]').element as HTMLInputElement).value).toBe("Edited");
- expect(w.get('[data-testid="content-read-only"]').text()).toBe("Start the preview to edit content");
+ expect(w.get('[data-testid="content-read-only"]').text()).toBe("This collection is read-only");
  expect(w.get('[data-testid="content-save"]').attributes("disabled")).toBeDefined();
  editable = true;
  fsChange("src/content/blog/en/other.md"); await flushPromises();
@@ -436,10 +436,10 @@ it("keeps showing a draft's form with Save disabled while the preview is unavail
  expect(w.get('[data-testid="content-save"]').attributes("disabled")).toBeUndefined();
  w.unmount();
 });
-it("keeps supported collections listed while the preview is down and hides only unsupported ones", async () => {
+it("keeps read-only supported collections listed and hides only unsupported ones", async () => {
  const w = await setup({ listContentCollections: async () => [
-  { name: "blog", kind: "markdown", editable: false, supportedForEditing: true, reason: "Start the preview to edit content" },
-  { name: "legacy", kind: "markdown", editable: false, supportedForEditing: false, reason: "Use orsoGlob() to make this collection editable" },
+  { name: "blog", kind: "markdown", editable: false, supportedForEditing: true, reason: "This collection is read-only" },
+  { name: "legacy", kind: "markdown", editable: false, supportedForEditing: false, reason: "Pattern is not supported" },
  ] }); await flushPromises();
  const names = w.findAll('[data-testid="content-collection"]').map(c => c.text());
  expect(names).toContain("Blog"); expect(names).not.toContain("Legacy");
@@ -458,16 +458,18 @@ it("leaves collections hidden on purpose out of the list without a warning", asy
  const mixed = await setup({ listContentCollections: async () => [
   blog,
   { name: "blogI18n", kind: "markdown", editable: false, supportedForEditing: false, hidden: true, reason: "Collection is hidden from orso" },
-  { name: "legacy", kind: "markdown", editable: false, supportedForEditing: false, reason: "Collection does not use orsoGlob" },
+  { name: "legacy", kind: "markdown", editable: false, supportedForEditing: false, reason: "Collection is read-only" },
  ] }); await flushPromises();
- expect(toast.warning).toHaveBeenCalledWith("1 collection is hidden", { description: "legacy: Collection does not use orsoGlob" });
+ expect(toast.warning).toHaveBeenCalledWith("1 collection is hidden", { description: "legacy: Collection is read-only" });
  mixed.unmount();
 });
-it("explains an empty catalog: the site needs the orso-astro integration", async () => {
+it("explains an empty catalog: describe the content in orso.yml, with a help link and an agent action", async () => {
  const w = await setup({ listContentCollections: async () => [] }); await flushPromises();
- const empty = w.get('[data-testid="content-empty-catalog"]').text();
- for (const part of ["orso-astro", "orso()", "astro.config", "orsoGlob", "src/content.config.ts", "preview starts"]) expect(empty).toContain(part);
- expect(w.get('[data-testid="content-setup-toolkit"]').text()).toMatch(/Set up with assistant/i);
+ const empty = w.get('[data-testid="content-empty-catalog"]');
+ expect(empty.text()).toContain("orso.yml");
+ expect(empty.text()).not.toMatch(/orso\(\)|orsoGlob|orso-astro|integration/);
+ expect(empty.find('a[href$="/help/orso-yml-content/"]').exists()).toBe(true);
+ expect(w.get('[data-testid="content-setup-toolkit"]').text()).toBe("Ask the agent to set it up");
  expect(w.text()).not.toContain("Select a collection and entry");
  w.unmount();
  const listed = await setup(); await flushPromises();
@@ -475,7 +477,7 @@ it("explains an empty catalog: the site needs the orso-astro integration", async
  listed.unmount();
 });
 
-it("asks the agent to set up the toolkit from the empty catalog", async () => {
+it("asks the agent to write content in orso.yml from the empty catalog", async () => {
  const w = await setup({ listContentCollections: async () => [] }); await flushPromises();
  await w.get('[data-testid="content-setup-toolkit"]').trigger("click");
  expect(useAgentOutboxStore().messages[0]).toEqual({
@@ -483,7 +485,7 @@ it("asks the agent to set up the toolkit from the empty catalog", async () => {
   text: SETUP_TOOLKIT_PROMPT,
   submit: true,
  });
- expect(toast.info).toHaveBeenCalledWith("Asked the agent to set up the toolkit");
+ expect(toast.info).toHaveBeenCalledWith("Asked the agent to set up the content");
  w.unmount();
 });
 const blogPreview = { ...blog, hasPreviewPath: true };

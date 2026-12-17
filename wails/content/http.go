@@ -8,14 +8,8 @@ import (
 	"github.com/Blaise1030/orso/wails/platform"
 )
 
-// PreviewReason is why collections the preview defines are read-only while it is stopped.
-const PreviewReason = "Start the preview to edit content"
-
-// Previews finds a project's running preview content endpoint (POST /__orso). The dev-server
-// port implements it; it returns nil while no preview with the integration is ready.
-type Previews interface {
-	ContentEndpoint(project string) (*Endpoint, error)
-}
+// maxRequestBody caps a content request body.
+const maxRequestBody = 2 * 1024 * 1024
 
 // Events publishes daemon events (checkpoint.created, fs.change); *platform.EventBus has it.
 type Events interface {
@@ -28,10 +22,9 @@ type Identity interface {
 	Identity() (name, email string)
 }
 
-// Deps are the other modules content works with; nil members mean "none": no preview is ever
-// running, events go nowhere, and commit templates get empty user tokens.
+// Deps are the other modules content works with; nil members mean "none": events go nowhere,
+// and commit templates get empty user tokens.
 type Deps struct {
-	Previews Previews
 	Events   Events
 	Identity Identity
 }
@@ -112,18 +105,6 @@ func (h handlers) collections(w http.ResponseWriter, r *http.Request) {
 		collections, nav, err := ListCatalog(q.project.Dir)
 		if err != nil {
 			return nil, err
-		}
-		ep, err := h.endpoint(q.projectID)
-		if err != nil {
-			return nil, err
-		}
-		if ep == nil {
-			for _, c := range collections {
-				if c.Editable && !c.fromSettings {
-					c.Editable = false
-					c.Reason = strp(PreviewReason)
-				}
-			}
 		}
 		if collections == nil {
 			collections = []*Collection{}
@@ -263,7 +244,7 @@ func (h handlers) save(create bool) http.HandlerFunc {
 // one) and returns the object for the optional ones.
 func jsonBody(r *http.Request, shape string, required ...string) (*Obj, []string, error) {
 	bad := func(msg string) error { return platform.BadReq("expected JSON body {" + shape + "}: " + msg) }
-	data, err := readAllLimited(r, maxEndpointBody)
+	data, err := readAllLimited(r, maxRequestBody)
 	if err != nil {
 		return nil, nil, bad(err.Error())
 	}
@@ -341,18 +322,8 @@ func (h handlers) previewPath(w http.ResponseWriter, r *http.Request) {
 			}
 			return map[string]any{"path": path}, nil
 		}
-		ep, err := h.endpoint(f[0])
-		if err != nil {
-			return nil, err
-		}
-		if ep == nil {
-			return nil, devserverErr(PreviewReason)
-		}
-		path, err := integrationPreviewPath(ep, f[1], f[2], fields)
-		if err != nil {
-			return nil, err
-		}
-		return map[string]any{"path": path}, nil
+		// No preview key: the entry has no preview link.
+		return map[string]any{"path": ""}, nil
 	}()
 	platform.Reply(w, http.StatusOK, body, err)
 }

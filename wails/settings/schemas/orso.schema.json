@@ -40,7 +40,7 @@
     },
     "content": {
       "type": "array",
-      "description": "CMS content: collections, single files, and groups that nest them under a sidebar heading. When this is a non-empty array the daemon builds its content catalog from the settings file alone and ignores the Astro manifest (.astro/orso-content.json); when omitted or empty, the manifest path is used unchanged.",
+      "description": "CMS content: collections, single files, and groups that nest them under a sidebar heading. The daemon builds its content catalog from this key alone; when omitted or empty, the project has no editable content.",
       "items": { "$ref": "#/$defs/contentNode" }
     },
     "components": {

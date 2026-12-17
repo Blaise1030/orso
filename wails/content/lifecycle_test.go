@@ -20,12 +20,12 @@ const (
 )
 
 const welcomeSource = `---
-title: Welcome to the blog
-description: News, ideas, and updates from the Acme team.
+title: "Welcome to the blog"
+description: "News, ideas, and updates from the Acme team."
 pubDate: "2026-10-11"
-coverImage: ../../../assets/blog/welcome/cover.png
-coverAlt: A cover
-tags: [news]
+coverImage: "../../../assets/blog/welcome/cover.png"
+coverAlt: "A cover"
+tags: ["news"]
 ---
 
 ## Welcome
@@ -34,24 +34,23 @@ tags: [news]
 `
 
 const launchSource = `---
-title: Launch
-description: Launch notes
+title: "Launch"
+description: "Launch notes"
 pubDate: "2026-10-12"
-# Related reading stays commented.
-relatedPosts: [welcome]
+relatedPosts: ["welcome"]
 ---
 Read [the welcome post](/blog/welcome) first.
 `
 
-func lifecycleEnv(t *testing.T, change bool) (*env, *previews, *events) {
-	e, p, ev := previewEnv(t, change)
+func lifecycleEnv(t *testing.T, change bool) (*env, *events) {
+	e, ev := previewEnv(t, change)
 	write(t, filepath.Join(e.dir, coverPNG), "cover")
 	write(t, filepath.Join(e.dir, diagramPNG), "diagram")
 	write(t, filepath.Join(e.dir, blogWelcome), welcomeSource)
 	write(t, filepath.Join(e.dir, blogLaunch), launchSource)
 	run(t, e.dir, "add", "-A", "src")
 	run(t, e.dir, "commit", "-qm", "fixture")
-	return e, p, ev
+	return e, ev
 }
 
 func (e *env) rename(collection, id, slug string) (int, any) {
@@ -101,7 +100,7 @@ func (e *env) unchanged(before map[string]string, base string) {
 }
 
 func TestRenameAndDeleteRequireAnActiveChange(t *testing.T) {
-	e, _, _ := lifecycleEnv(t, false)
+	e, _ := lifecycleEnv(t, false)
 	before := e.snapshot()
 	for _, f := range []func() (int, any){
 		func() (int, any) { return e.rename("blog", "launch", "renamed") },
@@ -116,16 +115,16 @@ func TestRenameAndDeleteRequireAnActiveChange(t *testing.T) {
 }
 
 func TestImpactReportsSchemaReferencesOwnedAssetsAndProseLinks(t *testing.T) {
-	e, _, _ := lifecycleEnv(t, true)
+	e, _ := lifecycleEnv(t, true)
 	code, v := e.call("POST", "/api/content/entry/impact", obj("project", "site", "collection", "blog", "id", "welcome"))
 	expect(t, code, v, 200)
 	eqJSON(t, dig(v, "references"), `[{"collection":"blog","id":"launch","path":"`+blogLaunch+`","field":"relatedPosts"}]`)
 	eqJSON(t, dig(v, "assets"), `["`+coverPNG+`","`+diagramPNG+`"]`)
-	eqJSON(t, dig(v, "proseLinks"), `[{"collection":"blog","id":"launch","path":"`+blogLaunch+`","url":"/blog/welcome","line":8}]`)
+	eqJSON(t, dig(v, "proseLinks"), `[{"collection":"blog","id":"launch","path":"`+blogLaunch+`","url":"/blog/welcome","line":7}]`)
 }
 
 func TestRenameRewritesReferencesAndOwnedAssetsInOneReversibleCheckpoint(t *testing.T) {
-	e, _, ev := lifecycleEnv(t, true)
+	e, ev := lifecycleEnv(t, true)
 	write(t, filepath.Join(e.dir, "README.md"), "staged\n")
 	run(t, e.dir, "add", "README.md")
 	write(t, filepath.Join(e.dir, "README.md"), "staged then unstaged\n")
@@ -155,7 +154,7 @@ func TestRenameRewritesReferencesAndOwnedAssetsInOneReversibleCheckpoint(t *test
 	if e.file("src/assets/blog/hello/cover.png") != "cover" {
 		t.Fatal("cover")
 	}
-	if e.file(blogLaunch) != strings.Replace(launchSource, "[welcome]", "[hello]", 1) {
+	if e.file(blogLaunch) != strings.Replace(launchSource, `["welcome"]`, `["hello"]`, 1) {
 		t.Fatal(e.file(blogLaunch))
 	}
 	if run(t, e.dir, "rev-parse", "HEAD^") != base {
@@ -178,7 +177,7 @@ func TestRenameRewritesReferencesAndOwnedAssetsInOneReversibleCheckpoint(t *test
 }
 
 func TestDeleteRefusesReferencedEntriesAndRemovesEntryAndAssetsReversibly(t *testing.T) {
-	e, _, _ := lifecycleEnv(t, true)
+	e, _ := lifecycleEnv(t, true)
 	before, base := e.snapshot(), e.head()
 	code, v := e.delete("blog", "welcome")
 	if code != 409 || reason(v) != "entry_referenced" || dig(arr(dig(v, "error", "details"))[0], "id") != "launch" {
@@ -212,7 +211,7 @@ func TestDeleteRefusesReferencedEntriesAndRemovesEntryAndAssetsReversibly(t *tes
 }
 
 func TestRenameIsAllOrNothingWhenAReferenceFailsValidation(t *testing.T) {
-	e, _, _ := lifecycleEnv(t, true)
+	e, _ := lifecycleEnv(t, true)
 	write(t, filepath.Join(e.dir, "src/content/blog/en/broken.md"), "---\ntitle: Broken\npubDate: \"2026-10-12\"\nrelatedPosts: [welcome]\n---\n")
 	run(t, e.dir, "add", "-A", "src")
 	run(t, e.dir, "commit", "-qm", "broken")
@@ -225,7 +224,7 @@ func TestRenameIsAllOrNothingWhenAReferenceFailsValidation(t *testing.T) {
 }
 
 func TestFailedCheckpointRollsBackRenameAndDelete(t *testing.T) {
-	e, _, _ := lifecycleEnv(t, true)
+	e, _ := lifecycleEnv(t, true)
 	before, base := e.snapshot(), e.head()
 	lock := filepath.Join(e.dir, ".git/index.lock")
 	write(t, lock, "")
@@ -249,7 +248,7 @@ func TestFailedCheckpointRollsBackRenameAndDelete(t *testing.T) {
 }
 
 func TestRenameRejectsStaleBranchDuplicateAndInvalidSlugs(t *testing.T) {
-	e, _, _ := lifecycleEnv(t, true)
+	e, _ := lifecycleEnv(t, true)
 	before := e.snapshot()
 	entry := e.read("blog", "welcome")
 	body := obj("project", "site", "collection", "blog", "id", "welcome", "slug", "hello", "branch", e.branch(), "hash", "0")
@@ -282,21 +281,8 @@ func TestRenameRejectsStaleBranchDuplicateAndInvalidSlugs(t *testing.T) {
 	e.unchanged(before, "")
 }
 
-func TestRenameWithoutAReadyPreviewChangesNothing(t *testing.T) {
-	e, p, _ := lifecycleEnv(t, true)
-	before, base := e.snapshot(), e.head()
-	hash := dig(e.read("blog", "welcome"), "hash")
-	p.stop()
-	code, v := e.call("POST", "/api/content/entry/rename", obj("project", "site", "collection", "blog", "id", "welcome",
-		"slug", "hello", "branch", e.branch(), "hash", hash))
-	if code != 502 || dig(v, "error", "code") != "DEVSERVER_ERR" || dig(v, "error", "message") != PreviewSaveReason {
-		t.Fatal(code, toJSON(v, ""))
-	}
-	e.unchanged(before, base)
-}
-
 func TestSymlinkedOwnedAssetDirectoryIsRejectedWithoutTouchingOutside(t *testing.T) {
-	e, _, _ := lifecycleEnv(t, true)
+	e, _ := lifecycleEnv(t, true)
 	outside := t.TempDir()
 	write(t, filepath.Join(outside, "secret.png"), "secret")
 	owned := filepath.Join(e.dir, "src/assets/blog/launch")

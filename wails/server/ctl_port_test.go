@@ -7,7 +7,6 @@ package server
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -21,7 +20,6 @@ import (
 	"time"
 
 	"github.com/Blaise1030/orso/wails/changes"
-	"github.com/Blaise1030/orso/wails/content"
 	"github.com/Blaise1030/orso/wails/platform"
 	"github.com/Blaise1030/orso/wails/preview"
 	"github.com/Blaise1030/orso/wails/projects"
@@ -264,16 +262,16 @@ func TestBranchProtectionDocShipsWithTheDaemon(t *testing.T) {
 	}
 }
 
-// --- content endpoint (state.rs content_endpoint) ----------------------------------------------
+// --- dev server content token (state.rs) -------------------------------------------------------
 
-// ctlEndpoints is the daemon's registry, dev servers and content-endpoint adapter, wired as New
+// ctlEndpoints is the daemon's registry and dev servers, wired as New
 // wires them but with a stand-in dev server (AppState::with_options(.., custom)).
-func ctlEndpoints(t *testing.T, launch func(preview.LaunchSpec) *exec.Cmd) (*projects.Registry, *preview.DevServers, contentEndpoints) {
+func ctlEndpoints(t *testing.T, launch func(preview.LaunchSpec) *exec.Cmd) (*projects.Registry, *preview.DevServers) {
 	t.Helper()
 	tmp := t.TempDir()
 	site := siteSettings{contentParser{}}
 	reg := projects.Open(tmp, projects.Options{Settings: site, Assets: projects.Assets{Template: static.Template,
-		Integration: static.Integration, Skills: static.Skills, Schema: static.Schema}})
+		Skills: static.Skills, Schema: static.Schema}})
 	if e := reg.InitError(); e != "" {
 		t.Fatal(e)
 	}
@@ -283,7 +281,7 @@ func ctlEndpoints(t *testing.T, launch func(preview.LaunchSpec) *exec.Cmd) (*pro
 		preview.CustomOptions(launch), origins)
 	t.Cleanup(origins.Shutdown)
 	t.Cleanup(devs.Shutdown)
-	return reg, devs, contentEndpoints{reg, devs}
+	return reg, devs
 }
 
 func ctlWaitReady(t *testing.T, reg *projects.Registry, id string) {
@@ -301,28 +299,16 @@ func ctlWaitReady(t *testing.T, reg *projects.Registry, id string) {
 	}
 }
 
-// Port of tests/preview/devserver_token.rs::each_start_injects_a_fresh_token_and_resolves_the_endpoint.
-func TestEachStartInjectsAFreshTokenAndResolvesTheEndpoint(t *testing.T) {
-	reg, devs, eps := ctlEndpoints(t, func(spec preview.LaunchSpec) *exec.Cmd {
+// Port of tests/preview/devserver_token.rs::each_start_injects_a_fresh_token.
+func TestEachStartInjectsAFreshToken(t *testing.T) {
+	reg, devs := ctlEndpoints(t, func(spec preview.LaunchSpec) *exec.Cmd {
 		return exec.Command("sh", "-c", "printf %s \"$ORSO_CONTENT_TOKEN\" > token.txt\n"+
 			"echo \"  Local http://127.0.0.1:"+strconv.Itoa(spec.Port)+"/\"\nexec sleep 300")
 	})
 	info := ctlMust(reg.Create("Site"))
 	id := info.ID
 	p, _ := reg.Get(id)
-	if err := devs.Start(id); err != nil { // create starts supervision; with no settings file it waits for setup
-		t.Fatal(err)
-	}
-	// The starter has no settings file; without one the preview waits for setup instead of starting.
-	if err := os.WriteFile(filepath.Join(p.Dir, "orso.yml"), []byte("{}\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if ep, err := eps.ContentEndpoint(id); ep != nil || err != nil {
-		t.Fatal("an endpoint before the dev server started:", ep, err)
-	}
-	if _, err := eps.ContentEndpoint("missing"); err == nil {
-		t.Fatal("no error for an unknown project")
-	}
+	// The starter ships orso.yml, so creating it already starts the preview.
 
 	readToken := func() string { return string(ctlMust(os.ReadFile(filepath.Join(p.Dir, "token.txt")))) }
 	isHex64 := func(s string) bool {
@@ -344,19 +330,11 @@ func TestEachStartInjectsAFreshTokenAndResolvesTheEndpoint(t *testing.T) {
 	if !isHex64(tok) {
 		t.Fatalf("%q", tok)
 	}
-	ep, err := eps.ContentEndpoint(id)
-	p, _ = reg.Get(id)
-	if err != nil || ep == nil || ep.URL != fmt.Sprintf("http://127.0.0.1:%d/__orso", p.Port) || ep.Token != tok {
-		t.Fatal(ep, err, p.Port)
-	}
 	if got, ok := devs.ContentToken(id); !ok || got != tok {
 		t.Fatal(got, ok)
 	}
 
 	devs.Stop(id)
-	if ep, err := eps.ContentEndpoint(id); ep != nil || err != nil {
-		t.Fatal("an endpoint after stop:", ep, err)
-	}
 	if got, ok := devs.ContentToken(id); ok {
 		t.Fatal("a token after stop:", got)
 	}
@@ -370,9 +348,6 @@ func TestEachStartInjectsAFreshTokenAndResolvesTheEndpoint(t *testing.T) {
 	if !isHex64(again) || again == tok {
 		t.Fatal("each start generates a new token:", again, tok)
 	}
-	if ep, err := eps.ContentEndpoint(id); err != nil || ep == nil || ep.Token != again {
-		t.Fatal(ep, err)
-	}
 
 	devs.Shutdown()
 	if got, ok := devs.ContentToken(id); ok {
@@ -381,68 +356,3 @@ func TestEachStartInjectsAFreshTokenAndResolvesTheEndpoint(t *testing.T) {
 }
 
 const ctlSource = "---\ntitle: Old\ndescription: Desc\npubDate: 2024-01-02\n---\n\nOriginal body.\n"
-
-// ctlPatch is the integration's patch request (content.integrationPatch) to ep.
-func ctlPatch(t *testing.T, ep *content.Endpoint, fields map[string]any) (int, map[string]any) {
-	t.Helper()
-	body := ctlMust(json.Marshal(map[string]any{"op": "patch", "collection": "blog", "source": ctlSource,
-		"fields": fields, "unset": []any{}}))
-	req := ctlMust(http.NewRequest("POST", ep.URL, bytes.NewReader(body)))
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("x-orso-content-token", ep.Token)
-	res, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer res.Body.Close()
-	var v map[string]any
-	_ = json.NewDecoder(res.Body).Decode(&v)
-	return res.StatusCode, v
-}
-
-// Port of tests/content/content_endpoint.rs::fake_dev_server_patches_through_the_integration_endpoint.
-func TestFakeDevServerPatchesThroughTheIntegrationEndpoint(t *testing.T) {
-	script := ctlMust(filepath.Abs("../../packages/astro/test/fixtures/fake-devserver.mjs"))
-	if _, err := os.Stat(filepath.Join(filepath.Dir(script), "../../node_modules/astro")); err != nil {
-		t.Skip("packages/astro dependencies are not installed")
-	}
-	node, err := exec.LookPath("node")
-	if err != nil {
-		t.Skip("node is not installed")
-	}
-	reg, devs, eps := ctlEndpoints(t, func(spec preview.LaunchSpec) *exec.Cmd {
-		return exec.Command(node, script, strconv.Itoa(spec.Port))
-	})
-	id := ctlMust(reg.Create("Site")).ID
-	p, _ := reg.Get(id)
-	if err := os.WriteFile(filepath.Join(p.Dir, "orso.yml"), []byte("{}\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := devs.Start(id); err != nil {
-		t.Fatal(err)
-	}
-	ctlWaitReady(t, reg, id)
-	ep, err := eps.ContentEndpoint(id)
-	if err != nil || ep == nil {
-		t.Fatal(ep, err)
-	}
-
-	s, v := ctlPatch(t, ep, map[string]any{"title": "New"})
-	src, _ := v["source"].(string)
-	if s != http.StatusOK || !strings.Contains(src, "title: New") || strings.Contains(src, "title: Old") ||
-		!strings.Contains(src, "\nOriginal body.\n") {
-		t.Fatal(s, v)
-	}
-
-	s, v = ctlPatch(t, ep, map[string]any{"pubDate": "2024-02-30"})
-	issues, _ := v["issues"].([]any)
-	if s != http.StatusUnprocessableEntity || v["error"] != "invalid_schema" || len(issues) == 0 ||
-		!reflect.DeepEqual(issues[0].(map[string]any)["path"], []any{"pubDate"}) {
-		t.Fatal(s, v)
-	}
-
-	devs.Stop(id)
-	if ep, err := eps.ContentEndpoint(id); ep != nil || err != nil {
-		t.Fatal("an endpoint after the preview stopped:", ep, err)
-	}
-}
