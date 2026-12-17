@@ -280,7 +280,10 @@ func (g *gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Cookies only from this origin's own pages: another port of the host (another preview
 	// origin, maybe a pull request author's deployment) gets them sent along too.
 	cookies := r.Header
-	if !platform.CookieOriginAllowed(r, g.config.Origin) {
+	// An image may come with them too: the app shows a preview's favicon and OG image, and another
+	// page learns no more from an image than its size.
+	image := r.Method == http.MethodGet && r.Header.Get("Origin") == "" && r.Header.Get("Sec-Fetch-Dest") == "image"
+	if !image && !platform.CookieOriginAllowed(r, g.config.Origin) {
 		cookies = http.Header{"Authorization": r.Header.Values("Authorization")}
 	}
 	ok := g.config.NoAuth || viaQuery || daemonCredentials(cookies, g.config.Token)

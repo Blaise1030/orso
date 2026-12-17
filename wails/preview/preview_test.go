@@ -359,6 +359,9 @@ func TestUnauthenticatedRequestsAreRefused(t *testing.T) {
 		{"/", []string{"Cookie: wb_session=" + daemonToken, "Origin: http://localhost:4999"}, 401},
 		{"/hmr", append([]string{e.cookie(), "Origin: http://localhost:4999"}, wsHeaders...), 401},
 		{"/", []string{e.cookie(), "Origin: http://localhost"}, 200}, // its own page
+		// The app's page details show the preview's favicon and OG image with the cookie.
+		{"/", []string{e.cookie(), "Sec-Fetch-Site: same-site", "Sec-Fetch-Mode: no-cors", "Sec-Fetch-Dest: image"}, 200},
+		{"/", []string{e.cookie(), "Sec-Fetch-Site: same-site", "Sec-Fetch-Mode: no-cors", "Sec-Fetch-Dest: script"}, 401},
 	} {
 		if r := raw(t, e.preview, "GET", c.path, c.extra, ""); r.status != c.want {
 			t.Errorf("%s %v: %d", c.path, c.extra, r.status)
