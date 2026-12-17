@@ -1,8 +1,8 @@
 # Any framework: remove the orso() Astro integration — slice plan
 
-- Status: draft
+- Status: approved (2026-12-17)
 - Spec: docs/specs/2026-12-17-remove-orso-integration.md
-- Parent: <filled in when tracked>
+- Parent: #413
 - Cost: $unknown (the host reports no usage) · model claude-opus-5-5 · review claude-opus-5-5 · generated 2026-12-17
 
 ```mermaid
@@ -18,7 +18,7 @@ Slices 1–3 run in parallel. Only slice 1 edits `wails/settings/settings.go` an
 
 ## Slice 1: Preview any framework, in any folder
 
-- Tracker:
+- Tracker: #414
 - Depends on: none
 - Flow: Site owner opens a Next.js, Nuxt or Astro project, at the repo root or in a subfolder, that has no orso() and no integrations/orso/ → sees the live preview, can pick an element and comment on it
 - Acceptance criteria:
@@ -42,7 +42,7 @@ Slices 1–3 run in parallel. Only slice 1 edits `wails/settings/settings.go` an
 
 ## Slice 2: Edit content from orso.yml only
 
-- Tracker:
+- Tracker: #415
 - Depends on: none
 - Flow: Site owner opens the Content tab → sees the collections from orso.yml, edits an entry and saves it, with no orso code in the site
 - Acceptance criteria:
@@ -65,7 +65,7 @@ Slices 1–3 run in parallel. Only slice 1 edits `wails/settings/settings.go` an
 
 ## Slice 3: Screenshot a pull request preview without sharing the screen
 
-- Tracker:
+- Tracker: #416
 - Depends on: none
 - Flow: Reviewer opens a pull request whose preview is deployed, picks an area → gets a screenshot comment with no screen-sharing prompt
 - Acceptance criteria:
@@ -86,7 +86,7 @@ Slices 1–3 run in parallel. Only slice 1 edits `wails/settings/settings.go` an
 
 ## Slice 4: Set up a site with orso.yml, and say so in the help
 
-- Tracker:
+- Tracker: #417
 - Depends on: 1, 2
 - Flow: New user adopts an existing repo with the setup skill → gets an orso.yml and no orso code, and the help centre describes that
 - Acceptance criteria:
@@ -102,7 +102,7 @@ Slices 1–3 run in parallel. Only slice 1 edits `wails/settings/settings.go` an
 
 ## Slice 5: Delete the integration
 
-- Tracker:
+- Tracker: #418
 - Depends on: 1, 2, 3
 - Flow: Maintainer builds orso → there is one copy of the bridge and no integration code
 - Acceptance criteria:

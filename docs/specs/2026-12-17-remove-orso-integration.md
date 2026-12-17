@@ -1,7 +1,7 @@
 # Any framework: remove the orso() Astro integration
 
 - Status: approved (2026-12-17)
-- Tracker: none yet (the plan creates the parent issue)
+- Tracker: #413
 - Areas: see the table below
 - Cost: $unknown (the host reports no usage) · model claude-opus-5-5 · review claude-opus-5-5 · generated 2026-12-17
 
