@@ -362,6 +362,8 @@ func TestUnauthenticatedRequestsAreRefused(t *testing.T) {
 		// The app's page details show the preview's favicon and OG image with the cookie.
 		{"/", []string{e.cookie(), "Sec-Fetch-Site: same-site", "Sec-Fetch-Mode: no-cors", "Sec-Fetch-Dest: image"}, 200},
 		{"/", []string{e.cookie(), "Sec-Fetch-Site: same-site", "Sec-Fetch-Mode: no-cors", "Sec-Fetch-Dest: script"}, 401},
+		// The app frames its preview from another port: that framed load keeps the cookie.
+		{"/", []string{e.cookie(), "Sec-Fetch-Site: same-site", "Sec-Fetch-Mode: navigate", "Sec-Fetch-Dest: iframe"}, 200},
 	} {
 		if r := raw(t, e.preview, "GET", c.path, c.extra, ""); r.status != c.want {
 			t.Errorf("%s %v: %d", c.path, c.extra, r.status)
