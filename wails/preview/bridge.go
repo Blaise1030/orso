@@ -77,10 +77,12 @@ func afterHeadTag(html []byte) (int, bool) {
 	}
 }
 
-// wantsBridge: a full HTML page, a 200 HTML answer to a GET that isn't compressed.
+// wantsBridge: a full HTML page, a 200 or error (4xx/5xx) HTML answer to a GET that isn't
+// compressed. Error pages count: a site's own 404 page is a page the person can see.
 func wantsBridge(res *http.Response) bool {
 	media, _, _ := mime.ParseMediaType(res.Header.Get("Content-Type"))
-	return res.Request != nil && res.Request.Method == http.MethodGet && res.StatusCode == http.StatusOK &&
+	ok := res.StatusCode == http.StatusOK || res.StatusCode >= http.StatusBadRequest
+	return res.Request != nil && res.Request.Method == http.MethodGet && ok &&
 		media == "text/html" && res.Header.Get("Content-Encoding") == ""
 }
 
