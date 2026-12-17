@@ -205,10 +205,38 @@ func (s *Screenshots) Answer(project, requestID, contentType string, body []byte
 		answer <- outcome{err: notSaved}
 		return platform.IOErr("saving the screenshot failed")
 	}
+	pruneShots(dir, path)
 	// shortcut: Rust removes the file when the command gave up while it was being saved; here
 	// the buffered answer is just never read. Add a handshake if orphan files show up.
 	answer <- outcome{shot: Shot{Path: path, Width: w, Height: h}}
 	return nil
+}
+
+// keepShots: how many PNGs a project's screenshots folder keeps.
+const keepShots = 10
+
+// pruneShots deletes the oldest PNGs in dir by modified time until keepShots remain. The one
+// just saved always stays. Best effort: a file it can't read or delete is left.
+func pruneShots(dir, saved string) {
+	type shot struct {
+		path string
+		mod  time.Time
+	}
+	var older []shot
+	entries, _ := os.ReadDir(dir)
+	for _, d := range entries {
+		p := filepath.Join(dir, d.Name())
+		if !d.Type().IsRegular() || filepath.Ext(p) != ".png" || p == saved {
+			continue
+		}
+		if info, err := d.Info(); err == nil {
+			older = append(older, shot{p, info.ModTime()})
+		}
+	}
+	slices.SortFunc(older, func(a, b shot) int { return b.mod.Compare(a.mod) })
+	for _, s := range older[min(len(older), keepShots-1):] {
+		os.Remove(s.path)
+	}
 }
 
 // hidden: a control character, or one that draws nothing but changes how the text reads.
