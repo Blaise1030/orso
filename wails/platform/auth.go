@@ -130,6 +130,21 @@ func cookieToken(r *http.Request) (string, bool) {
 	return "", false
 }
 
+// cookieOriginAllowed says whether the session cookie may authenticate r: a browser request from
+// another origin can't use it. Browsers ignore the port for SameSite, so a page on another port
+// of the daemon's host (a preview origin) would otherwise send the cookie along.
+func cookieOriginAllowed(r *http.Request, configured string) bool {
+	vals := r.Header.Values("Origin")
+	if len(vals) == 0 {
+		return true // not a cross-origin browser request (a navigation, a same-origin GET)
+	}
+	o := vals[0]
+	if configured != "" && o == strings.TrimRight(configured, "/") {
+		return true
+	}
+	return (strings.HasPrefix(o, "http://") || strings.HasPrefix(o, "https://")) && strings.EqualFold(authority(o), r.Host)
+}
+
 // RequireAuth is the token middleware; it passes everything through with NoAuth.
 // isPublicShell says which static app-shell requests need no token (src/static.rs
 // is_public_shell_request; they carry no data). A valid ?t= still mints the session cookie.
@@ -146,7 +161,7 @@ func RequireAuth(cfg AuthConfig, isPublicShell func(method, path string) bool, n
 		}
 		match := func(t string, ok bool) bool { return ok && ctEq(t, cfg.Token) }
 		viaQuery := match(queryToken(r))
-		ok := viaQuery || match(bearerToken(r)) || match(cookieToken(r))
+		ok := viaQuery || match(bearerToken(r)) || (match(cookieToken(r)) && cookieOriginAllowed(r, cfg.Origin))
 		if !ok && (isPublicShell == nil || !isPublicShell(r.Method, path)) {
 			Reply(w, 0, nil, Unauth("missing or invalid token"))
 			return

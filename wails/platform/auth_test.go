@@ -117,6 +117,33 @@ func TestQueryTokenSetsSessionCookieAndCookieAuthenticates(t *testing.T) {
 	}
 }
 
+// Catches: a page on another port of the same host (a preview origin, whose page may be a pull
+// request author's deployment) riding the session cookie into the API: browsers ignore the port
+// for SameSite, so only the Origin tells it apart.
+func TestSessionCookieIsRefusedFromAnotherOrigin(t *testing.T) {
+	h := app(false, "abc123", "https://app.example.com")
+	for _, c := range []struct {
+		host, origin string
+		want         int
+	}{
+		{"127.0.0.1:7800", "http://127.0.0.1:5999", 401}, // a preview origin of the daemon's host
+		{"127.0.0.1:7800", "http://localhost:7800", 401},
+		{"127.0.0.1:7800", "null", 401},
+		{"127.0.0.1:7800", "http://127.0.0.1:7800", 404}, // the app itself: authenticated
+		{"localhost:5173", "http://localhost:5173", 404},  // the dev server's proxy keeps the Host
+		{"127.0.0.1:7800", "https://app.example.com", 404}, // the configured hosted app
+	} {
+		w := serve(h, c.host, "/api/nope", "Cookie", "wb_session=abc123", "Origin", c.origin)
+		if w.Code != c.want {
+			t.Errorf("%s from %s: %d, want %d", c.host, c.origin, w.Code, c.want)
+		}
+	}
+	// The token itself is no cookie a page gets for free: it still works from anywhere.
+	if w := serve(h, "127.0.0.1:7800", "/api/nope", "Authorization", "Bearer abc123", "Origin", "http://127.0.0.1:5999"); w.Code != 404 {
+		t.Fatal(w.Code)
+	}
+}
+
 func assertForbiddenUnauth(t *testing.T, w *httptest.ResponseRecorder) {
 	t.Helper()
 	if w.Code != 403 || errCode(t, w) != "UNAUTH" {
