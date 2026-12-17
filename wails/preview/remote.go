@@ -101,7 +101,7 @@ func (o *Origins) remoteProxy(target *url.URL) http.Handler {
 		},
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
 			platform.Reply(w, 0, nil, platform.DevserverErr(
-				fmt.Sprintf("the preview at %s did not answer: %v", target.Host, err)).WithStatus(http.StatusBadGateway))
+				fmt.Sprintf("the preview at %s could not be shown: %v", target.Host, err)).WithStatus(http.StatusBadGateway))
 		},
 	}
 }
@@ -117,12 +117,24 @@ func keepRedirectOnHost(res *http.Response, target *url.URL) error {
 	if err != nil {
 		return fmt.Errorf("redirect to an unreadable address")
 	}
-	if !strings.EqualFold(u.Host, target.Host) {
-		return fmt.Errorf("redirect to %s refused: it is not %s", u.Host, target.Host)
+	// Same scheme, host and port, or the proxy (fetching target's scheme) would loop or leave.
+	if u.Scheme != target.Scheme || !strings.EqualFold(u.Hostname(), target.Hostname()) || portOf(u) != portOf(target) {
+		return fmt.Errorf("redirect to %s://%s refused: the preview stays on %s", u.Scheme, u.Host, target)
 	}
 	u.Scheme, u.Host, u.User = "", "", nil
 	res.Header.Set("Location", u.String())
 	return nil
+}
+
+// portOf is u's port, the scheme's default when it names none.
+func portOf(u *url.URL) string {
+	if p := u.Port(); p != "" {
+		return p
+	}
+	if u.Scheme == "https" {
+		return "443"
+	}
+	return "80"
 }
 
 // FrameRemote is the address a frame loads for change n's deployment at deployURL: its remote

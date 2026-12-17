@@ -266,6 +266,26 @@ func TestEnsureRemoteChecksTheTargetAndReusesOrReplacesTheOrigin(t *testing.T) {
 	}
 }
 
+// Catches: a same-host redirect refused for naming the default port, and an http deployment's
+// upgrade to https rewritten to a path (the proxy would fetch over http again: a redirect loop).
+func TestKeepRedirectOnHostComparesSchemeAndPort(t *testing.T) {
+	target := must(url.Parse("https://pr-7.site.test"))
+	for loc, want := range map[string]string{
+		"https://pr-7.site.test:443/x?y=1": "/x?y=1",
+		"https://PR-7.site.test/x":         "/x",
+		"/x":                               "/x",
+		"http://pr-7.site.test/x":          "",
+		"https://pr-7.site.test:8443/x":    "",
+		"https://other.test/x":             "",
+	} {
+		res := &http.Response{Header: http.Header{"Location": {loc}}, Request: &http.Request{URL: must(url.Parse("https://pr-7.site.test/a"))}}
+		err := keepRedirectOnHost(res, target)
+		if got := res.Header.Get("Location"); (want == "") != (err != nil) || (want != "" && got != want) {
+			t.Errorf("%s: %q, %v; want %q", loc, got, err, want)
+		}
+	}
+}
+
 func raw2(port int) (*http.Response, error) {
 	return http.Get(fmt.Sprintf("http://127.0.0.1:%d/", port))
 }

@@ -459,6 +459,8 @@ func (o *Origins) Ensure(id string) (Access, error) {
 	return s.Access(), nil
 }
 
+// shortcut: a pull request's origin stays open until the project's Release or daemon shutdown,
+// even after the pull request closes; close it on platform.ChangeMerged or when idle if ports pile up.
 // EnsureRemote returns the preview origin of pull request pr's deployment at target, opened on
 // first use. The origin forwards to target's host alone, fixed here: a new head's deployment at
 // another host gets a new origin and the old one closes.
