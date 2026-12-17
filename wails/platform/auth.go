@@ -140,8 +140,16 @@ func CookieOriginAllowed(r *http.Request, configured string) bool {
 	vals := r.Header.Values("Origin")
 	if len(vals) == 0 {
 		// A GET has no Origin; Fetch Metadata tells another site's subresource from a navigation.
+		// Only a top-level one: another site framing the app could trick clicks onto it.
 		site := r.Header.Get("Sec-Fetch-Site")
-		return (site != "same-site" && site != "cross-site") || r.Header.Get("Sec-Fetch-Mode") == "navigate"
+		if site != "same-site" && site != "cross-site" {
+			return true
+		}
+		switch r.Header.Get("Sec-Fetch-Dest") {
+		case "iframe", "frame", "embed", "object":
+			return false
+		}
+		return r.Header.Get("Sec-Fetch-Mode") == "navigate"
 	}
 	o := vals[0]
 	if configured != "" && o == strings.TrimRight(configured, "/") {

@@ -145,6 +145,15 @@ func TestSessionCookieIsRefusedFromAnotherOrigin(t *testing.T) {
 	if w := serve(h, "127.0.0.1:7800", "/api/nope", "Cookie", "wb_session=abc123", "Sec-Fetch-Site", "same-site", "Sec-Fetch-Mode", "navigate"); w.Code != 404 {
 		t.Fatal("navigation", w.Code)
 	}
+	// A page on another port framing the app (clickjacking) is a navigation too, but not a top-level one.
+	for _, dest := range []string{"iframe", "frame", "embed", "object"} {
+		if w := serve(h, "127.0.0.1:7800", "/api/nope", "Cookie", "wb_session=abc123", "Sec-Fetch-Site", "same-site", "Sec-Fetch-Mode", "navigate", "Sec-Fetch-Dest", dest); w.Code != 401 {
+			t.Fatal("framed by another site", dest, w.Code)
+		}
+	}
+	if w := serve(h, "127.0.0.1:7800", "/api/nope", "Cookie", "wb_session=abc123", "Sec-Fetch-Site", "same-origin", "Sec-Fetch-Mode", "navigate", "Sec-Fetch-Dest", "iframe"); w.Code == 401 {
+		t.Fatal("framed by the app itself", w.Code)
+	}
 	// The token itself is no cookie a page gets for free: it still works from anywhere.
 	if w := serve(h, "127.0.0.1:7800", "/api/nope", "Authorization", "Bearer abc123", "Origin", "http://127.0.0.1:5999"); w.Code != 404 {
 		t.Fatal(w.Code)
