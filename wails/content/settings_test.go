@@ -491,3 +491,21 @@ func TestContentRejectsComponentCycle(t *testing.T) {
 		t.Fatal(errs)
 	}
 }
+
+func TestRootNeedsNoAstroConfigButMustBeAFolderInsideTheProject(t *testing.T) {
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "apps/web/package.json"), "{}\n")
+	write(t, filepath.Join(dir, "file.txt"), "x")
+	if s, errs := validateSettings(dir, fobj(`{"root":"apps/web"}`)); len(errs) != 0 || s.root != "apps/web" {
+		t.Fatal(errs)
+	}
+	for root, want := range map[string]string{
+		"../" + filepath.Base(t.TempDir()): "must stay inside the project",
+		"missing":                          "does not exist",
+		"file.txt":                         "must be a directory",
+	} {
+		if _, errs := validateSettings(dir, fobj(`{"root":"`+root+`"}`)); errs["root"] != want {
+			t.Fatal(root, errs)
+		}
+	}
+}

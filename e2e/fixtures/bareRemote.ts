@@ -104,7 +104,7 @@ export function createBareRemote(root: string, repo = DEFAULT_REPO, seed?: (dir:
 }
 
 /** The tiny stand-in site most e2e specs run against: a static server with orso's bridge. */
-function writeStubSite(src: string): void {
+export function writeStubSite(src: string): void {
   fs.writeFileSync(path.join(src, "package.json"), PACKAGE_JSON);
   fs.writeFileSync(path.join(src, "serve.mjs"), SERVE_MJS);
   fs.writeFileSync(path.join(src, "orso-bridge.js"), bridgeSource());

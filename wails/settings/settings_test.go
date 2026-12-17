@@ -211,27 +211,93 @@ func TestRejectsSymlinkEscape(t *testing.T) {
 	}
 }
 
-func TestRootNeedsAstroConfig(t *testing.T) {
+func TestRootNeedsNoAstroConfig(t *testing.T) {
 	dir := t.TempDir()
-	web := filepath.Join(dir, "apps/web")
-	if err := os.MkdirAll(web, 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, "apps/web"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	writeSettings(t, dir, `{"root":"apps/web"}`)
-	if _, errs := load(dir); errs["root"] == "" {
+	if s, errs := load(dir); errs != nil || s.Root != "apps/web" {
 		t.Fatal(errs)
 	}
-	for _, name := range []string{"astro.config.ts", "astro.config.mjs"} {
-		entries, _ := os.ReadDir(web)
-		for _, e := range entries {
-			if strings.HasPrefix(e.Name(), "astro.config.") {
-				os.Remove(filepath.Join(web, e.Name()))
-			}
+}
+
+func TestRootMustBeAFolderInsideTheProject(t *testing.T) {
+	dir, outside := t.TempDir(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "file.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ root, want string }{
+		{"../" + filepath.Base(outside), "must stay inside the project"},
+		{"missing", "does not exist"},
+		{"file.txt", "must be a directory"},
+	} {
+		writeSettings(t, dir, `{"root":"`+c.root+`"}`)
+		if _, errs := load(dir); errs["root"] != c.want {
+			t.Fatal(c.root, errs)
 		}
-		writeAstro(t, web, name)
-		if s, errs := load(dir); errs != nil || s.Root != "apps/web" {
-			t.Fatal(name, errs)
+	}
+}
+
+func TestDefaultDevForPicksTheFrameworksFlags(t *testing.T) {
+	const next = "npm run dev -- --port {port} --hostname {host}"
+	const nuxt = "npm run dev -- --port {port} --host {host}"
+	const astro = "npm run dev -- --port {port} --host {host} --ignore-lock"
+	for _, c := range []struct{ name, pkg, want string }{
+		{"next in dependencies", `{"dependencies":{"next":"15.0.0"}}`, next},
+		{"next in devDependencies", `{"devDependencies":{"next":"15.0.0"}}`, next},
+		{"nuxt", `{"dependencies":{"nuxt":"3.0.0"}}`, nuxt},
+		{"nuxt in devDependencies", `{"devDependencies":{"nuxt":"3.0.0"}}`, nuxt},
+		{"neither", `{"dependencies":{"astro":"5.0.0"}}`, astro},
+		{"invalid JSON", `{nope`, astro},
+		{"empty", ``, astro},
+	} {
+		if got := DefaultDevFor([]byte(c.pkg)); got != c.want {
+			t.Errorf("%s: %q", c.name, got)
 		}
+	}
+}
+
+func writePkg(t *testing.T, dir, body string) {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDevDefaultFollowsThePackageJSONOfTheSite(t *testing.T) {
+	const nextDev = "npm run dev -- --port {port} --hostname {host}"
+	const nextPkg = `{"dependencies":{"next":"15.0.0"}}`
+	dir := t.TempDir()
+	writePkg(t, dir, nextPkg)
+	writeSettings(t, dir, `{"install":"true"}`)
+	if s, errs := load(dir); errs != nil || s.Dev != nextDev {
+		t.Fatal(s, errs)
+	}
+
+	// With a root, the root's package.json decides, not the project's.
+	rooted := t.TempDir()
+	writePkg(t, rooted, `{"dependencies":{"nuxt":"3.0.0"}}`)
+	writePkg(t, filepath.Join(rooted, "apps/web"), nextPkg)
+	writeSettings(t, rooted, `{"root":"apps/web"}`)
+	if s, errs := load(rooted); errs != nil || s.Dev != nextDev {
+		t.Fatal(s, errs)
+	}
+
+	// A dev command in the file runs as written.
+	writeSettings(t, dir, `{"dev":"pnpm dev --port {port}"}`)
+	if s, errs := load(dir); errs != nil || s.Dev != "pnpm dev --port {port}" {
+		t.Fatal(s, errs)
+	}
+
+	// No settings file at all.
+	bare := t.TempDir()
+	writePkg(t, bare, nextPkg)
+	if s, errs := load(bare); errs != nil || s.Dev != nextDev || s.Install != DefaultInstall {
+		t.Fatal(s, errs)
 	}
 }
 

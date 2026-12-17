@@ -12,7 +12,7 @@
     },
     "root": {
       "type": "string",
-      "description": "Site folder relative to the repo root, containing an astro.config.* file. Default \".\" (the repo root itself). An empty string means unset."
+      "description": "Site folder relative to the repo root, the one with your site's package.json. Default \".\" (the repo root itself). An empty string means unset."
     },
     "installDir": {
       "type": "string",
@@ -23,7 +23,7 @@
       "description": "Install command. Default \"npm install --no-audit --no-fund --no-progress\". An empty string means unset."
     },
     "dev": {
-      "description": "Dev-server command; must contain {port} (replaced with the preview port; {host} is replaced with 127.0.0.1). Default \"npm run dev -- --port {port} --host {host} --ignore-lock\". An empty string means unset.",
+      "description": "Dev-server command; must contain {port} (replaced with the preview port; {host} is replaced with 127.0.0.1). Default: picked from the site's package.json: \"npm run dev -- --port {port} --hostname {host}\" for Next.js, \"npm run dev -- --port {port} --host {host}\" for Nuxt, otherwise \"npm run dev -- --port {port} --host {host} --ignore-lock\". An empty string means unset.",
       "anyOf": [
         { "type": "string", "pattern": "\\{port\\}" },
         { "const": "" }

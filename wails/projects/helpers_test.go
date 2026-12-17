@@ -34,7 +34,7 @@ func testAssets(t *testing.T) Assets {
 }
 
 // fakeSettings stands in for the settings port: defaults when there is no file, `dev` must
-// contain {port}, and a root other than "." needs an astro.config.mjs.
+// contain {port}, and `root` is not checked.
 type fakeSettings struct{}
 
 func (fakeSettings) Load(dir string) (Loaded, error) {
@@ -62,11 +62,6 @@ func (fakeSettings) Load(dir string) (Loaded, error) {
 	}
 	if i, ok := v["install"].(string); ok {
 		s.Install = i
-	}
-	if s.Root != "." {
-		if _, err := os.Stat(filepath.Join(dir, s.Root, "astro.config.mjs")); err != nil {
-			return s, errors.New(file + ": root must contain an Astro config")
-		}
 	}
 	return s, nil
 }
