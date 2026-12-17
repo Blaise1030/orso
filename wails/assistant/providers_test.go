@@ -48,7 +48,7 @@ func TestGuideSaysToLookAtAVisualChangeAndWhatTheShotMayMiss(t *testing.T) {
 	section := strings.SplitN(strings.SplitN(OrsoGuide, "## Check your work", 2)[1], "\n## ", 2)[0]
 	for _, s := range []string{"ctl screenshot", "visual change", "before saying it is done", "background image", "web font",
 		"`::before`", "`::after`", "not the site",
-		"only the home page", "If the command fails", "couldn't check it visually"} {
+		"`--path /the/page`", "`--device tablet`", "`--device mobile`", "If the command fails", "couldn't check it visually"} {
 		if !strings.Contains(section, s) {
 			t.Fatalf("Check your work section lacks %q", s)
 		}
