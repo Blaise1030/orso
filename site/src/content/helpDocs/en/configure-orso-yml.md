@@ -4,7 +4,7 @@ description: Tell orso how to install and run your site when the defaults don't 
 category: existing-site
 order: 5
 ---
-By default, orso runs `npm install --no-audit --no-fund --no-progress` and `npm run dev -- --port {port} --host {host} --ignore-lock` at the root of your repo. Add an `orso.yml` at the repo root when your site needs something else. See [Is my site compatible?](/help/is-my-site-compatible/) for the full checklist.
+By default, orso runs `npm install --no-audit --no-fund --no-progress` and the dev command picked from your `package.json` (`npm run dev -- --port {port} --host {host} --ignore-lock` unless it is a Next.js or Nuxt site) at the root of your repo. Add an `orso.yml` at the repo root when your site needs something else. See [Is my site compatible?](/help/is-my-site-compatible/) for the full checklist.
 
 You don't have to write the file yourself. Open **Settings** for the project: every field below has a form with its help text and default, and the YAML is one click away if you'd rather edit it directly. Saving writes `orso.yml`.
 
@@ -29,13 +29,13 @@ Every field is optional.
 
 | Field        | What it does                                     | Default                                 |
 | ------------ | ------------------------------------------------ | --------------------------------------- |
-| `root`       | The folder that holds `astro.config.*`           | `.`                                     |
+| `root`       | The folder that holds the site's `package.json`  | `.`                                     |
 | `installDir` | Where to run the install command                 | The repo root                           |
 | `install`    | The install command                              | `npm install --no-audit --no-fund --no-progress` |
-| `dev`        | The dev server command. It must contain `{port}` | `npm run dev -- --port {port} --host {host} --ignore-lock` |
+| `dev`        | The dev server command. It must contain `{port}` | Picked from `package.json` |
 | `prLabels`   | Labels added to pull requests orso opens; labelled pull requests show in the Tasks menu | `[orso]`. Use `[]` for none             |
 | `mergeMethod` | How **Publish** merges a task: `squash` adds the whole task as one commit, `merge` keeps each saved step as its own commit | `squash` |
-| `content`    | Collections, single files and sidebar groups orso shows in the Content tab, with their fields, list view, filename template, and preview link | Read from your Astro content config |
+| `content`    | Collections, single files and sidebar groups orso shows in the Content tab, with their fields, list view, filename template, and preview link | None: the Content tab is empty until you add it |
 | `contentMerge` | When `true`, saves keep keys that are not in the schema. When `false`, saves rewrite the document from the schema | `true` |
 | `components` | Reusable field definitions that fields in `content` refer to by name | None |
 | `media`      | The folder uploads are saved in (`input`, from the repo root) and the path entries store for them (`output`). See [Media](/help/media/) | Uploads go to `src/assets/<collection>/<entry>/` |
@@ -48,8 +48,9 @@ Older projects kept these settings in `orso.json`. orso still reads it when ther
 
 ## When you need it
 
-- You use pnpm, yarn or bun.
-- Your Astro site is in a subfolder, as in a monorepo.
+- You want the Content tab to show your content. Add `content` ([how](/help/orso-yml-content/)).
+- You use pnpm, yarn or bun, or the dev command orso picks doesn't fit.
+- Your site is in a subfolder, as in a monorepo.
 - You want different labels on orso's pull requests, so reviewers can filter them.
 
 For every key, its default and more examples, see the [orso.yml reference](/help/orso-yml-overview/).
