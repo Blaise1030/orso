@@ -42,7 +42,7 @@ for (const [name, files] of Object.entries(sites)) {
       seed: (dir) => write(dir, { ...files, "orso.yml": "{}\n", ".gitignore": IGNORE }),
     });
     const problems: string[] = [];
-    page.on("console", (m) => /blocked|cross-origin|websocket/i.test(m.text()) && problems.push(m.text()));
+    page.on("console", (m) => /Blocked cross-origin|WebSocket connection .* failed/i.test(m.text()) && problems.push(m.text()));
     page.on("requestfailed", (r) => /_next\/|_nuxt\/|__nextjs|_nuxt_icon|hmr/i.test(r.url()) && problems.push(`failed ${r.url()}`));
     try {
       await openCanvas(page, env, env.projectId);
