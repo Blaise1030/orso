@@ -99,7 +99,7 @@ test("setup shows three steps, download button and requirements", () => {
   const s = messages().home.setup;
   assert.equal(s.title, "Set it up in an afternoon");
   assert.deepEqual(Object.values(s.steps).map((x) => x.title), ["Download the Mac app.", "Open your repo.", "Run the setup skill."]);
-  assert.equal(s.requirements, "macOS 11 or later · Astro 7 · a GitHub repo");
+  assert.equal(s.requirements, "macOS 11 or later · a site with a dev script · a GitHub repo");
   const src = read("src/components/sections/Setup.astro");
   assert.match(src, /DownloadButton/);
   assert.match(src, /\/help\/is-my-site-compatible\//);
