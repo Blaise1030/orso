@@ -9,14 +9,13 @@ tags: ["announcement","astro","open source"]
 
 I've always been drawn to tools that help other people build.
 
-My website-building journey started as a teenager, with the simplicity of [Universe](https://universeapp.com) (UniVer.se), the visual no-code builder that is shutting down. 
+My website-building journey started when I was a teenager, with [Universe](https://universeapp.com), a simple visual no-code builder that has since shut down.
 
-That was the first tool that made "anyone can build a site" feel real to me.  
-I wanted that same feeling for myself, so I built my own website builder as a React SPA, using react-grid-editor for the layout. I didn't know web development or SSR then.
+It was the first tool that made "anyone can build a site" feel real to me. I wanted to make something like it, so I built my own website builder as a React SPA, using react-grid-editor for the layout. I didn't know much about web development or server-side rendering back then.
 
 ![Universe homepage with a banner that says Universe is shutting down, the UniVer.se wordmark, and the top of a phone showing its drag-and-drop editor](../../../assets/blog/introducing-orso/universe-homepage.png)
 
- Once I was deeper in the industry and into static hosting, I used [GrapesJS](https://grapesjs.com) to edit static sites on S3, with Alpine.js and Tailwind. That idea never took off. The market was crowded, and reliability kept getting in the way.
+Later, once I was working in the industry and using static hosting, I used [GrapesJS](https://grapesjs.com) to edit static sites on S3, with Alpine.js and Tailwind. That idea never took off. The market was crowded, and reliability kept getting in the way.
 
 ### Now to the AI age
 
