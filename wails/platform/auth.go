@@ -140,22 +140,29 @@ func CookieOriginAllowed(r *http.Request, configured string) bool {
 	vals := r.Header.Values("Origin")
 	if len(vals) == 0 {
 		// A GET has no Origin; Fetch Metadata tells another site's subresource from a navigation.
-		// Only a top-level one: another site framing the app could trick clicks onto it.
 		site := r.Header.Get("Sec-Fetch-Site")
-		if site != "same-site" && site != "cross-site" {
-			return true
-		}
-		switch r.Header.Get("Sec-Fetch-Dest") {
-		case "iframe", "frame", "embed", "object":
-			return false
-		}
-		return r.Header.Get("Sec-Fetch-Mode") == "navigate"
+		return (site != "same-site" && site != "cross-site") || r.Header.Get("Sec-Fetch-Mode") == "navigate"
 	}
 	o := vals[0]
 	if configured != "" && o == strings.TrimRight(configured, "/") {
 		return true
 	}
 	return (strings.HasPrefix(o, "http://") || strings.HasPrefix(o, "https://")) && strings.EqualFold(authority(o), r.Host)
+}
+
+// framedByAnotherSite says whether another site is loading r as a frame. The app refuses its
+// cookie then, so a page on another port (a pull request's preview) can't trick clicks onto it.
+// Previews keep CookieOriginAllowed alone: the app frames them from another port on purpose.
+func framedByAnotherSite(r *http.Request) bool {
+	site := r.Header.Get("Sec-Fetch-Site")
+	if site != "same-site" && site != "cross-site" {
+		return false
+	}
+	switch r.Header.Get("Sec-Fetch-Dest") {
+	case "iframe", "frame", "embed", "object":
+		return true
+	}
+	return false
 }
 
 // RequireAuth is the token middleware; it passes everything through with NoAuth.
@@ -174,7 +181,7 @@ func RequireAuth(cfg AuthConfig, isPublicShell func(method, path string) bool, n
 		}
 		match := func(t string, ok bool) bool { return ok && ctEq(t, cfg.Token) }
 		viaQuery := match(queryToken(r))
-		ok := viaQuery || match(bearerToken(r)) || (CookieOriginAllowed(r, cfg.Origin) && slices.ContainsFunc(cookieTokens(r), func(t string) bool { return ctEq(t, cfg.Token) }))
+		ok := viaQuery || match(bearerToken(r)) || (CookieOriginAllowed(r, cfg.Origin) && !framedByAnotherSite(r) && slices.ContainsFunc(cookieTokens(r), func(t string) bool { return ctEq(t, cfg.Token) }))
 		if !ok && (isPublicShell == nil || !isPublicShell(r.Method, path)) {
 			Reply(w, 0, nil, Unauth("missing or invalid token"))
 			return
