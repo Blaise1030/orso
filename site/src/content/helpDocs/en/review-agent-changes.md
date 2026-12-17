@@ -11,7 +11,7 @@ The assistant works on your current task, just like you do. Nothing reaches your
 
 Open the pages the assistant touched in the **Preview** tab. Read the text, click the links and check the layout on a narrow window too.
 
-After a change to how the site looks, the assistant can check its work with a picture of your home page. The picture is a rough copy, so it can miss background images, some fonts and small details, and it doesn't show your other pages. The **Preview** tab shows the real page, so always check there too.
+After a change to how the site looks, the assistant can check its work with a picture of any page of your preview, at desktop, tablet or mobile size. The picture is a rough copy, so it can miss background images, some fonts and small details. If it can't take the picture, for example because the preview hasn't started, it tells you why. The **Preview** tab shows the real page, so always check there too.
 
 ## See which files changed
 
