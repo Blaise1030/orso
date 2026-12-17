@@ -9,16 +9,16 @@ These keys tell orso where your site is and how to start it. You only need them 
 
 | Key | Type | Default | What it does |
 | --- | --- | --- | --- |
-| `root` | string | `.` | The folder that holds `astro.config.*`, from the repo root |
+| `root` | string | `.` | The folder that holds the site's `package.json`, from the repo root |
 | `installDir` | string | `.` | The folder the install command runs in, from the repo root |
 | `install` | string | `npm install --no-audit --no-fund --no-progress` | The command that installs your site's packages |
-| `dev` | string | `npm run dev -- --port {port} --host {host} --ignore-lock` | The command that starts your site's dev server. It must contain `{port}` |
+| `dev` | string | Picked from your `package.json` (see below) | The command that starts your site's dev server. It must contain `{port}` |
 
 An empty value, such as `install: ""`, means the default.
 
 ## `root`
 
-Set `root` when your Astro site is in a subfolder, as in a monorepo. orso runs the `dev` command in this folder, and reads the paths in `content` from inside it.
+Set `root` when your site is in a subfolder, as in a monorepo. orso runs the `dev` command in this folder, and reads the paths in `content` from inside it.
 
 ```yaml
 root: site
@@ -28,7 +28,7 @@ root: site
 
 - be a relative path, such as `site` or `apps/web`;
 - name a folder that exists inside the repo;
-- contain an `astro.config.*` file.
+- contain the site's `package.json`.
 
 `orso.yml` itself stays at the repo root. `installDir` and the `input` folder of `media` are still read from the repo root, not from `root`.
 
@@ -65,6 +65,8 @@ dev: pnpm dev --port {port} --host {host}
 ```
 
 Use whatever flags your package manager needs to pass these through. With npm, put `--` before them, as the default does.
+
+When `dev` is not set, orso picks the command from your `package.json`: a Next.js site gets `npm run dev -- --port {port} --hostname {host}`, a Nuxt site gets `npm run dev -- --port {port} --host {host}`, and any other site gets `npm run dev -- --port {port} --host {host} --ignore-lock`. Set `dev` only when the one orso picks doesn't fit.
 
 ## A monorepo example
 

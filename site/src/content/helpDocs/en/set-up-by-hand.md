@@ -1,60 +1,41 @@
 ---
 title: Set up your site by hand
-description: The manual steps to make an existing Astro site work with orso.
+description: The manual steps to make an existing site work with orso.
 category: existing-site
 order: 3
 ---
 
-If you prefer not to use [the agent skill](/help/set-up-with-the-agent-skill/), these are the steps it would take. Do them on a new branch.
+If you prefer not to use [the agent skill](/help/set-up-with-the-agent-skill/), these are the steps it would take. Do them on a new branch. Your site's code doesn't change: orso is set up by one file, `orso.yml`.
 
-## 1. Copy the integration
+## 1. Add `orso.yml`
 
-The integration is plain JavaScript copied into your site. There is no npm package.
+Put an `orso.yml` at the repo root. Start with `content`, which tells orso what the Content tab shows:
 
-```sh
-tmp=$(mktemp -d)
-git clone --depth 1 --filter=blob:none --sparse https://github.com/Blaise1030/orso "$tmp"
-git -C "$tmp" sparse-checkout set packages/astro/src
-mkdir -p integrations/orso
-rsync -a --delete --exclude 'marketing*.js' "$tmp/packages/astro/src/" integrations/orso/
-rm -rf "$tmp"
+```yaml
+content:
+  - name: posts
+    label: Posts
+    path: src/content/posts
+    pattern: "*.md"
+    fields:
+      - { name: title, type: string }
+      - { name: body, type: rich-text }
 ```
 
-Then add its dependencies: `yaml`, `js-yaml`, `jsonc-parser` and `linkedom`. The config fails to load without `linkedom`.
+Every key is in [orso.yml: content](/help/orso-yml-content/). Without `content`, the Content tab is empty. See [Make your content collections editable](/help/make-collections-editable/).
 
-Don't edit files in `integrations/orso/`. They are replaced when you update.
+## 2. Set `dev` only if you need to
 
-## 2. Update `astro.config.mjs`
+orso picks the dev command from your `package.json`. Add `dev`, `install` or `root` only when the defaults don't fit, such as with pnpm or a site in a subfolder. See [Configure orso.yml](/help/configure-orso-yml/).
 
-Add `orso()` as the last integration. Keep your existing settings.
+orso previews your site at the root of its own address, so links that start with `/` work as written. If your live site itself needs a `base` (for example a site served from a subpath), keep it. The preview still opens at `/`.
 
-```js
-import { orso } from "./integrations/orso/index.js";
+You don't add a script for the preview tools. orso adds its preview bridge to every page it previews, which lets you pick elements, comment on the canvas, see page errors and use the address bar.
 
-export default defineConfig({
-  integrations: [/* your integrations */, orso()],
-});
-```
+## 3. Add `DESIGN.md`
 
-orso previews your site at the root of its own address, so links that start with `/` work as written. `orso()` connects live updates itself when orso runs the dev server.
+Put a `DESIGN.md` at the repo root. It holds your colours, fonts and spacing in YAML front matter, followed by a short description of the look.
 
-You don't add a script for the preview tools. orso adds its preview bridge to every page it previews, which lets you pick elements, comment on the canvas, see page errors and use the address bar. `orso()` is what the Content tab and page checks need.
-
-If your config still has settings for an older orso, remove them: a `base` read from `PUBLIC_BASE`, a `vite.server.hmr` block read from `ORSO_DEV_PORT` or `ORSO_PROXY_PORT`, and any link helper that adds `import.meta.env.BASE_URL`.
-
-## 3. Check your links
-
-There's nothing to change: write links the plain way (`/about/`, `/help/install-orso/`) in components, Markdown, scripts and CSS. If your live site itself needs a `base` (for example a site served from a subpath), keep it. The preview still opens at `/`.
-
-## 4. Make collections editable
-
-See [Make your content collections editable](/help/make-collections-editable/).
-
-## 5. Add `DESIGN.md` and, if needed, `orso.yml`
-
-- Put a `DESIGN.md` at the repo root. It holds your colours, fonts and spacing in YAML front matter, followed by a short description of the look.
-- Add `orso.yml` only when the defaults don't fit. See [Configure orso.yml](/help/configure-orso-yml/).
-
-## 6. Check it
+## 4. Check it
 
 Run the dev server, then open the repo in orso. The preview should load, and the Content tab should list your collections. If it doesn't, see [The preview is blank or broken](/help/preview-not-loading/).
