@@ -13,6 +13,8 @@ content:
   - name: date
     type: date
     required: true
+  - name: body
+    type: rich-text
   view:
     fields:
     - title
