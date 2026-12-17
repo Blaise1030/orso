@@ -141,9 +141,13 @@ func (o *Origins) FrameRemote(r *http.Request, projectID string, n uint64, deplo
 	if r.Host != "" {
 		host = hostName(r.Host)
 	}
-	u := fmt.Sprintf("http://%s:%d/", host, a.Port)
-	if a.Token != nil {
-		u += "?" + TokenParam + "=" + *a.Token
+	// The deployment's own path too: some are served under one (GitHub Pages' pr-preview).
+	u := url.URL{Scheme: "http", Host: fmt.Sprintf("%s:%d", host, a.Port), Path: target.Path, RawPath: target.RawPath}
+	if u.Path == "" {
+		u.Path = "/"
 	}
-	return u, nil
+	if a.Token != nil {
+		u.RawQuery = TokenParam + "=" + *a.Token
+	}
+	return u.String(), nil
 }

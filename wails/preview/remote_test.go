@@ -271,12 +271,17 @@ func raw2(port int) (*http.Response, error) {
 }
 
 // Catches: a frame address on the wrong host (the preview cookie would not be same-site with the
-// app), a missing first-load token, or a non-http deployment URL getting an origin.
+// app), a missing first-load token, a deployment's path dropped, or a non-http deployment URL getting an origin.
 func TestFrameRemoteAddressesTheOriginOnTheHostTheAppUsed(t *testing.T) {
 	e := newRemoteEnv(t, daemonToken)
 	req := httptest.NewRequest("GET", "http://orso.localhost:7800/api/x", nil)
 	got := must(e.origins.FrameRemote(req, "site", 7, e.deploy.URL))
 	if want := fmt.Sprintf("http://orso.localhost:%d/?t=%s", e.remote.Port, *e.remote.Token); got != want {
+		t.Fatal(got, want)
+	}
+	// A deployment served under a path (GitHub Pages' pr-preview, say) opens at that path.
+	if got, want := must(e.origins.FrameRemote(req, "site", 7, e.deploy.URL+"/sites/pr-3/")),
+		fmt.Sprintf("http://orso.localhost:%d/sites/pr-3/?t=%s", e.remote.Port, *e.remote.Token); got != want {
 		t.Fatal(got, want)
 	}
 	if got := must(e.origins.FrameRemote(req, "site", 7, "javascript:alert(1)")); got != "" {
