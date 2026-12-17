@@ -2,7 +2,9 @@ package static
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -120,15 +122,23 @@ func TestSchemaIsTheReposFile(t *testing.T) {
 
 func TestBridgeEmbedsBridgeAndCaptureOnly(t *testing.T) {
 	generated(t)
-	paths := Paths(Bridge)
-	for _, want := range []string{"bridge.js", "capture.js"} {
-		if !has(paths, want) {
-			t.Errorf("missing %s", want)
+	if got := Paths(Bridge); !slices.Equal(got, []string{"bridge.js", "capture.js"}) {
+		t.Fatalf("embedded bridge files = %v, want [bridge.js capture.js]", got)
+	}
+	for _, name := range []string{"bridge.js", "capture.js"} {
+		want, err := os.ReadFile("../../packages/bridge/" + name)
+		got, _ := fs.ReadFile(Bridge, name)
+		if err != nil || string(got) != string(want) {
+			t.Errorf("embedded %s drifted from packages/bridge: run `go generate ./static` (%v)", name, err)
 		}
 	}
-	for _, p := range paths {
-		if strings.HasPrefix(p, "test/") || p == "package.json" {
-			t.Errorf("unexpected %s", p)
+}
+
+// F6.1: the integration is gone everywhere, not only from the template.
+func TestOrsoIntegrationFoldersAreGone(t *testing.T) {
+	for _, dir := range []string{"packages/astro", "site/integrations/orso", "templates/astro-starter/integrations/orso"} {
+		if _, err := os.Stat("../../" + dir); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("%s still exists (%v)", dir, err)
 		}
 	}
 }
