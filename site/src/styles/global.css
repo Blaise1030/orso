@@ -16,7 +16,7 @@
  */
 @theme static {
   /* Colour: proof paper, ink, hairlines. Status colours carry meaning, not decoration. */
-  --color-surface: #faf9f6;
+  --color-surface: #ffffff;
   --color-studio: #e9e5dc;
   --color-forest: #305542;
   --color-surface-raised: #ffffff;
@@ -122,7 +122,7 @@
 /* Dark mode: the same tokens with neutral values, following the visitor's system setting. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-surface: #0c0c0d;
+    --color-surface: #000000;
     --color-studio: #262823;
     --color-forest: #adcfb9;
     --color-surface-raised: #141416;

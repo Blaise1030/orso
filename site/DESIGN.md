@@ -3,7 +3,7 @@ version: alpha
 name: Project Orso
 description: Developer tools for content teams.
 colors:
-  surface: "#faf9f6"
+  surface: "#ffffff"
   studio: "#e9e5dc"
   forest: "#305542"
   studio-dark: "#262823"
@@ -29,7 +29,7 @@ colors:
   status-review: "#2563eb"
   status-live: "#15803d"
   status-danger: "#b91c1c"
-  surface-dark: "#0c0c0d"
+  surface-dark: "#000000"
   surface-raised-dark: "#141416"
   sand-dark: "#18181a"
   mist-dark: "#222225"
@@ -108,7 +108,7 @@ Light mode is the default; dark mode follows the visitor's system setting by giv
 
 | Token | Utility | Light | Dark | Use |
 | --- | --- | --- | --- | --- |
-| `--color-surface` | `bg-surface` | `#faf9f6` porcelain | `#0c0c0d` | Page background, `theme-color` |
+| `--color-surface` | `bg-surface` | `#ffffff` | `#000000` | Page background, `theme-color` |
 | `--color-studio` | `bg-studio` | `#e9e5dc` | `#262823` | Inset tour backdrop |
 | `--color-forest` | `text-forest` | `#305542` | `#adcfb9` | Secondary tour action |
 | `--color-surface-raised` | `bg-surface-raised` | `#ffffff` | `#141416` | Product panels, inputs, mini-site paper |
