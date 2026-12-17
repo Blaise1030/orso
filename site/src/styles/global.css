@@ -16,15 +16,17 @@
  */
 @theme static {
   /* Colour: proof paper, ink, hairlines. Status colours carry meaning, not decoration. */
-  --color-surface: #fafaf9;
+  --color-surface: #faf9f6;
+  --color-studio: #e9e5dc;
+  --color-forest: #305542;
   --color-surface-raised: #ffffff;
   --color-sand: #f4f4f5;
   --color-mist: #eaeae7;
   --color-ridge: #c4c4c0;
   --color-glow: #fafaf9;
-  --color-ink: #18181b;
-  --color-muted: #52525b;
-  --color-line: #e4e4e7;
+  --color-ink: #191918;
+  --color-muted: #696860;
+  --color-line: #e4e1da;
   --color-line-strong: #a1a1aa;
   --color-accent: #18181b;
   --color-accent-hover: #3f3f46;
@@ -120,6 +122,8 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --color-surface: #0c0c0d;
+    --color-studio: #262823;
+    --color-forest: #adcfb9;
     --color-surface-raised: #141416;
     --color-sand: #18181a;
     --color-mist: #222225;
@@ -255,54 +259,6 @@
 }
 
 /*
- * The hero's rotating line: every line sits in the same grid cell (so the box keeps the widest
- * line's size and nothing shifts); the active one rises in from a soft blur, the others fade out.
- */
-@utility rotator {
-  display: inline-grid;
-}
-@utility rotator-item {
-  grid-area: 1 / 1;
-  opacity: 0;
-  translate: 0 0.35em;
-  filter: blur(6px);
-  transition:
-    opacity var(--transition-duration-gentle) var(--ease-gentle),
-    translate var(--transition-duration-slow) var(--ease-settle),
-    filter var(--transition-duration-gentle) var(--ease-gentle);
-  &[data-active] {
-    opacity: 1;
-    translate: 0 0;
-    filter: blur(0);
-  }
-}
-
-/*
- * Logo marquee: `marquee` fades the rows out at both edges; each `marquee-track` holds two copies
- * of a row and slides left by one copy, so the loop is seamless (`marquee-reverse` slides right).
- * A row pauses while hovered. Under reduced motion the track stands still and wraps.
- */
-@utility marquee {
-  overflow: hidden;
-  mask-image: linear-gradient(to right, transparent, black 12%, black 88%, transparent);
-}
-@utility marquee-row {
-  &:hover > * {
-    animation-play-state: paused;
-  }
-}
-@utility marquee-track {
-  display: flex;
-  width: max-content;
-  animation: marquee 48s linear infinite;
-  @media (prefers-reduced-motion: reduce) {
-    width: auto;
-    flex-wrap: wrap;
-    justify-content: center;
-    animation: none;
-  }
-}
-/*
  * Release illustration (`RepoOpsArt`): its rows arrive one after another, hold, then fade together and
  * start over. One 12s cycle shared by every row, so the loop never drifts; `art-step-1` to
  * `art-step-6` differ only in when their row arrives. Static under prefers-reduced-motion.
@@ -344,13 +300,6 @@
   0%, 64% { opacity: 0; translate: 0 0.5rem; }
   68%, 91% { opacity: 1; translate: 0 0; }
   96%, 100% { opacity: 0; translate: 0 0; }
-}
-@utility marquee-reverse {
-  animation-direction: reverse;
-}
-@keyframes marquee {
-  from { translate: 0 0; }
-  to { translate: -50% 0; }
 }
 
 /*

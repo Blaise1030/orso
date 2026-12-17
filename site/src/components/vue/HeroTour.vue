@@ -26,7 +26,7 @@ const props = withDefaults(
 );
 
 const active = ref(0);
-const paused = ref(false); // the visitor's Pause button
+const paused = ref(true); // Keep the opening example in view until the visitor starts the tour.
 const holding = ref(false); // hover or keyboard focus inside the window
 const inView = ref(false);
 const reducedMotion = ref(true); // until mounted: no progress line in the static HTML
@@ -65,7 +65,7 @@ onBeforeUnmount(() => {
 <template>
   <section ref="root" :aria-label="props.labels.tour" aria-roledescription="carousel" class="w-full">
     <div
-      class="relative"
+      class="relative rounded-xl bg-studio p-3 md:p-10"
       @mouseenter="holding = true"
       @mouseleave="holding = false"
       @focusin="holding = true"
@@ -73,7 +73,7 @@ onBeforeUnmount(() => {
     >
       <!-- The window keeps the first screen's proportions; every screen fills it from the top-left. -->
       <div
-        class="relative isolate transform-gpu overflow-hidden rounded-xl shadow-soft"
+        class="relative isolate transform-gpu overflow-hidden rounded-lg shadow-raised ring-1 ring-ink/10"
         :style="{ aspectRatio: `${props.slides[0]?.shot.width} / ${props.slides[0]?.shot.height}` }"
       >
         <figure
@@ -92,7 +92,7 @@ onBeforeUnmount(() => {
             :alt="slide.alt"
             :sizes="props.sizes"
             :eager="index === 0"
-            :play="slide.play && index === active"
+            :play="slide.play && index === active && !paused && !reducedMotion"
           />
         </figure>
       </div>
@@ -123,7 +123,7 @@ onBeforeUnmount(() => {
         :icon="paused ? 'i-hugeicons-play' : 'i-hugeicons-pause'"
         :label="paused ? props.labels.play : props.labels.pause"
         class="press absolute right-4 bottom-4 rounded-full bg-surface-raised shadow-soft"
-        @click="paused = !paused"
+        @click="paused = !paused; holding = false"
       />
     </div>
 

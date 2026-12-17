@@ -69,16 +69,10 @@
   "home": {
     "hero": {
       "headline": "Repositori GitHub anda sudah menjadi CMS.",
-      "body": "Berikan pemasar dan penulis editor untuk Markdown yang sudah anda miliki. Setiap perubahan ialah pull request yang anda semak. Tiada apa-apa disiarkan sehingga anda tekan Publish.",
+      "body": "Pasukan anda menyunting laman secara visual dalam Orso. Anda menyemak setiap perubahan sebagai pull request.",
       "secondary": "Tonton lawatan",
-      "note": "Aplikasi Mac percuma. Sumber terbuka. Markdown kekal di repo anda.",
-      "shotAlt": "Orso sedang menunjukkan pratonton halaman utama laman: perenggan pengenalan dipilih dengan pemilih elemen, dan pembantu di sebelahnya telah memendekkannya atas permintaan.",
-      "rotating": {
-        "pr": "Setiap suntingan ialah pull request.",
-        "preview": "Pilih di halaman. Ubah dengan satu permintaan.",
-        "agent": "Pasukan anda mendapat ejen AI sendiri.",
-        "publish": "Tiada apa yang disiarkan sehingga anda Publish."
-      },
+      "note": "Percuma dan sumber terbuka · Kandungan anda kekal di GitHub",
+      "shotAlt": "Pratonton laman studio seni bina dalam Orso dengan pengenalan yang dipilih dan dipendekkan oleh pembantu.",
       "tour": {
         "label": "Lawatan produk",
         "pause": "Jeda",
