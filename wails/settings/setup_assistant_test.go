@@ -156,7 +156,7 @@ func installRuntime(t *testing.T, store string, id assistant.RuntimeID, version 
 	return root
 }
 
-func TestStatusReportsRuntimeAndOpenCodeNeedsSignInForFreeModels(t *testing.T) {
+func TestStatusReportsRuntimeAndOpenCodeChatsSignedOut(t *testing.T) {
 	store := filepath.Join(t.TempDir(), "runtimes")
 	lock := writeLock(t, testLock(runtimeArchive(ocVersion)))
 	installRuntime(t, store, assistant.RuntimeOpenCode, ocVersion, [][2]string{{"bin/opencode", fmt.Sprintf(`#!/bin/sh
@@ -172,10 +172,7 @@ echo "%[1]s"
 	oc := providerOf(t, body, "opencode")
 	rt := oc["runtime"].(obj)
 	if rt["phase"] != "ready" || rt["version"] != ocVersion || rt["source"] != "managed" ||
-		oc["installed"] != true || oc["signedIn"] != false || oc["freeModels"] != true || oc["chatReady"] != false {
-		t.Fatal(oc)
-	}
-	if r, _ := oc["reason"].(string); !strings.HasPrefix(r, "Sign in to") || !strings.HasSuffix(r, "to use free models.") {
+		oc["installed"] != true || oc["signedIn"] != false || oc["freeModels"] != true || oc["chatReady"] != true || oc["reason"] != nil {
 		t.Fatal(oc)
 	}
 	claude := providerOf(t, body, "claude")

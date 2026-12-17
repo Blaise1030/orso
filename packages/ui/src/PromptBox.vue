@@ -6,7 +6,8 @@ import UTextarea from "@nuxt/ui/components/Textarea.vue";
 /**
  * The chat composer's frame: chips in the header, the text box, and a footer with a start side
  * (attach, pickers) and an end side (send). It owns no sending: the consumer reacts to `keydown`
- * and `paste` and fills the slots. When `locked` carries a reason, it replaces the text box.
+ * and `paste` and fills the slots. When `locked` carries a reason, it replaces the text box. The
+ * `input` slot replaces the plain textarea (the app's editor with inline badges).
  */
 defineProps<{ placeholder: string; locked?: string | null }>();
 const text = defineModel<string>({ default: "" });
@@ -22,6 +23,7 @@ defineExpose({ focus: () => textarea.value?.textareaRef?.focus() });
     <template v-if="$slots.chips" #header><slot name="chips" /></template>
     <template #body>
       <p v-if="locked" data-testid="chat-locked" class="text-muted min-h-10 py-1 text-sm">{{ locked }}</p>
+      <slot v-else-if="$slots.input" name="input" />
       <UTextarea
         v-else
         ref="textarea"

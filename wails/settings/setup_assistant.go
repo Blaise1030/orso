@@ -320,14 +320,9 @@ func (s *Setup) providerStatus(p assistant.Provider, found func(string) bool) Pr
 	if available || managed {
 		signedIn = s.probeSignedIn(id)
 	}
-	// OpenCode free models need a working Console login; elsewhere an unknown probe is OK so a
-	// flaky status command doesn't block a working CLI.
-	var chatReady bool
-	if id == "opencode" {
-		chatReady = runnable && signedIn != nil && *signedIn
-	} else {
-		chatReady = runnable && (signedIn == nil || *signedIn)
-	}
+	// OpenCode's free models work signed out (checked against opencode 2.4.2 over ACP).
+	// Elsewhere an unknown probe is OK so a flaky status command doesn't block a working CLI.
+	chatReady := runnable && (freeModels || signedIn == nil || *signedIn)
 	name := display(id)
 	var reason *string
 	switch {

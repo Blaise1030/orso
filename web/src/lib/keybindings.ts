@@ -39,6 +39,7 @@ export const ACTIONS: readonly (Action & { id: ActionId })[] = [
   { id: "newTask", label: "New task", defaultKey: "Mod+N" },
   { id: "chat", label: "Show or hide chat", defaultKey: "Mod+J" },
   { id: "reviewMode", label: "Switch between My work and Reviews", defaultKey: "Mod+Shift+R" },
+  { id: "selectElement", label: "Select an element in the preview", defaultKey: "Mod+Shift+C" },
   ...goActions,
 ];
 
@@ -50,6 +51,7 @@ export type ActionId =
   | "newTask"
   | "chat"
   | "reviewMode"
+  | "selectElement"
   | `go:${GoTab}`;
 
 export interface ParsedBinding {

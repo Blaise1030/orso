@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-import { startChange, chatCheckpoint } from "../../fixtures/daemon";
+import { api, startChange, chatCheckpoint } from "../../fixtures/daemon";
 import { expect, openChangePanel, test } from "../../fixtures/orso";
 
 function git(cwd: string, args: string[]): string {
@@ -26,6 +26,8 @@ function commitDistinctEdit(cwd: string, content: string) {
 
 test("lists open changes newest first and switches working tree", async ({ page, orso }) => {
   const { origin, token, projectId, projectDir } = orso;
+  // The Code tab is off until turned on in Settings.
+  await api(origin, token, "PUT", "/api/setup/features", { enabled: ["code"] });
 
   await page.goto(`${origin}/?t=${token}`);
   await page.goto(`${origin}/p/${projectId}`);

@@ -22,7 +22,7 @@ export interface StreamBatch {
   cancel(): void;
 }
 
-const TERMINAL = new Set(["turn_end", "permission", "error"]);
+const TERMINAL = new Set(["turn_end", "permission", "question", "error"]);
 /** A throttled rAF (background tab) must not hold text hostage longer than this. */
 const FALLBACK_MS = 50;
 

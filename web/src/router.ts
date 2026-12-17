@@ -34,6 +34,11 @@ const ProjectPreviewPage = { name: "ProjectPreviewPage", render: () => null };
 
 // Project pages live under `/p/`, the prefix the daemon serves `index.html` for (see
 // `spaRoutePrefixes` in wails/static/static.go), so deep links and reloads work.
+/** Plugins and Code are off until turned on in Settings: until then a link to one opens the first tab. */
+function leaveIfHidden(tab: ProjectTab, id: string) {
+  return isTabHidden(tab) ? { name: `project-${firstTab()}`, params: { id } } : true;
+}
+
 export const routes: RouteRecordRaw[] = [
   { path: "/", name: "home", component: HomePage },
   { path: "/settings", name: "app-settings", component: AppSettingsPage },
@@ -65,6 +70,7 @@ export const routes: RouteRecordRaw[] = [
         path: "code/:path(.*)?",
         name: "project-code",
         component: FilesPanel,
+        beforeEnter: (to) => leaveIfHidden("code", to.params.id as string),
         props: (r) => ({ projectId: r.params.id as string, path: (r.params.path as string) || undefined }),
       },
       {
@@ -100,9 +106,7 @@ export const routes: RouteRecordRaw[] = [
         path: "plugins",
         name: "project-plugins",
         component: PluginsPanel,
-        // Plugins is an experimental feature: until it's turned on, a link to it opens the first tab.
-        beforeEnter: (to) =>
-          isTabHidden("plugins") ? { name: `project-${firstTab()}`, params: { id: to.params.id } } : true,
+        beforeEnter: (to) => leaveIfHidden("plugins", to.params.id as string),
         props: (r) => ({ projectId: r.params.id as string }),
       },
       {

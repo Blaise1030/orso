@@ -83,6 +83,7 @@ test("orso journey demo", async ({ browser }) => {
   test.setTimeout(30 * 60_000);
   const env = await startDemo();
   const tmp = fs.mkdtempSync(path.join(env.tmp, "journey-"));
+  const raw = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "orso-journey-")), "raw.webm");
   const { context, page, started } = await openContext(browser, env, SCHEME, VP, tmp, (p) =>
     p.addInitScript(() => localStorage.setItem("orso.chat.panelLayout", "sidebar")),
   );
@@ -249,11 +250,12 @@ test("orso journey demo", async ({ browser }) => {
     throw error;
   } finally {
     await context.close();
+    // The recording lives under env.tmp, which env.stop() deletes: keep a copy first.
+    await page.video()!.saveAs(raw);
     await env.stop();
   }
 
   // Cut the beats out of the raw recording and join them with crossfades.
-  const raw = await page.video()!.path();
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   const parts = segments.map(([a, b], i) => `[0:v]trim=start=${a.toFixed(2)}:end=${b.toFixed(2)},setpts=PTS-STARTPTS,fps=30[s${i}]`);
   let last = "s0";

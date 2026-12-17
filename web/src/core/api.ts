@@ -425,6 +425,16 @@ export function createApi(
       empty("POST", `/api/chat/${enc(project)}/${enc(chatId)}/message`, { body: { text } }),
     approveChat: (project: string, chatId: string, requestId: string, allow: boolean) =>
       empty("POST", `/api/chat/${enc(project)}/${enc(chatId)}/approve`, { body: { requestId, allow } }),
+    answerChatQuestion: (
+      project: string,
+      chatId: string,
+      requestId: string,
+      action: "accept" | "decline" | "cancel",
+      content?: Record<string, unknown>,
+    ) =>
+      empty("POST", `/api/chat/${enc(project)}/${enc(chatId)}/answer`, {
+        body: { requestId, action, content },
+      }),
     stopChat: (project: string, chatId: string) =>
       empty("POST", `/api/chat/${enc(project)}/${enc(chatId)}/stop`),
     setChatModel: (project: string, chatId: string, model: string) =>

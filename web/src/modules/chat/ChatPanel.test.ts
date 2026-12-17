@@ -1,13 +1,15 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PANEL_LAYOUT_KEY, useChatPanelLayout } from "@/lib/chatPanelLayout";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { promptText, typeIntoPrompt } from "@/test/promptInput";
 import { createPinia, setActivePinia } from "pinia";
 import { createApi } from "@/core/api";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
-vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), dismiss: vi.fn() } }));
 
 import { createMemoryHistory, createRouter } from "vue-router";
 import ChatPanel from "./ChatPanel.vue";
@@ -154,7 +156,7 @@ async function fetchMock(input: RequestInfo | URL, init: RequestInit = {}): Prom
     if (histories[id]) histories[id]!.model = body.modelId;
     return json({ model: body.modelId });
   }
-  if (/^\/api\/chat\/p1\/[^/]+\/approve$/.test(path) && method === "POST") return new Response(null, { status: 204 });
+  if (/^\/api\/chat\/p1\/[^/]+\/(approve|answer)$/.test(path) && method === "POST") return new Response(null, { status: 204 });
   if (/^\/api\/changes\/conflicts\/[^/]+\/sync\/[^/]+\/end$/.test(path) && method === "POST")
     return new Response(null, { status: 204 });
   const startSync = path.match(/^\/api\/changes\/conflicts\/([^/]+)\/sync$/);
@@ -348,7 +350,7 @@ function setupWith(providers: { id: string; chatReady: boolean; signedIn?: boole
 }
 
 async function send(w: Awaited<ReturnType<typeof mountPanel>>, text: string) {
-  await w.find("[data-testid='chat-input']").setValue(text);
+  await typeIntoPrompt(w, text);
   await w.find("[data-testid='chat-send']").trigger("click");
   await vi.waitFor(() => expect(messagePosts().length).toBeGreaterThan(0));
   await flushPromises();
@@ -415,6 +417,87 @@ describe("ChatPanel", () => {
     const post = calls.find((c) => c.url.endsWith("/api/chat/p1/c1/approve"))!;
     expect(JSON.parse(String(post.init.body))).toEqual({ requestId: "7", allow: true });
     expect(w.find("[data-testid='chat-approval']").exists()).toBe(false);
+  });
+
+  it("replaces the composer with the agent's question until it is answered", async () => {
+    chats = [{ id: "c1", provider: "opencode", model: null, title: "Chat", updatedAt: 1, live: true, running: true }];
+    histories.c1 = {
+      provider: "opencode", model: null, running: true,
+      chunks: [
+        { type: "user_text", session_id: "s", text: "go" },
+        {
+          type: "question", session_id: "s", request_id: "0", message: "Questions",
+          requested_schema: {
+            type: "object",
+            properties: {
+              q0: { type: "string", title: "Colour", oneOf: [{ const: "Red", title: "Red" }, { const: "Blue", title: "Blue" }] },
+              q0_custom: { type: "string", title: "Colour (other)" },
+            },
+          },
+        },
+      ],
+      pendingPermissions: ["0"],
+    } as History;
+    useChatStore().setActive("p1", "c1");
+    const w = await mountPanel();
+    expect(w.find("[data-testid='chat-question']").exists()).toBe(true);
+    expect(w.find("[data-testid='chat-composer']").exists()).toBe(false);
+    await w.get("[data-testid='chat-question-option-q0-1']").trigger("click");
+    await flushPromises();
+    const post = calls.find((c) => c.url.endsWith("/api/chat/p1/c1/answer"))!;
+    expect(JSON.parse(String(post.init.body))).toEqual({ requestId: "0", action: "accept", content: { q0: "Blue" } });
+    expect(w.find("[data-testid='chat-question']").exists()).toBe(false);
+    expect(w.find("[data-testid='chat-composer']").exists()).toBe(true);
+  });
+
+  it("shows a pending approval before a question the agent asked at the same time", async () => {
+    chats = [{ id: "c1", provider: "claude", model: null, title: "Chat", updatedAt: 1, live: true, running: true }];
+    histories.c1 = {
+      provider: "claude", model: null, running: true,
+      chunks: [
+        { type: "permission", session_id: "s", request_id: "7", tool_call: { title: "Run a command" }, options: [] },
+        { type: "question", session_id: "s", request_id: "8", message: "Speed?", requested_schema: { type: "object", properties: { q: { type: "string" } } } },
+      ],
+      pendingPermissions: ["7", "8"],
+    } as History;
+    useChatStore().setActive("p1", "c1");
+    const w = await mountPanel();
+    expect(w.find("[data-testid='chat-approval']").exists()).toBe(true);
+    expect(w.find("[data-testid='chat-question']").exists()).toBe(false);
+    await w.get("[data-testid='chat-approval-allow']").trigger("click");
+    await flushPromises();
+    expect(w.find("[data-testid='chat-approval']").exists()).toBe(false);
+    expect(w.find("[data-testid='chat-question']").exists()).toBe(true);
+  });
+
+  it("declines the question on Skip", async () => {
+    chats = [{ id: "c1", provider: "opencode", model: null, title: "Chat", updatedAt: 1, live: true, running: true }];
+    histories.c1 = {
+      provider: "opencode", model: null, running: true,
+      chunks: [
+        { type: "question", session_id: "s", request_id: "4", message: "Name?", requested_schema: { type: "object", properties: { name: { type: "string" } } } },
+      ],
+      pendingPermissions: ["4"],
+    } as History;
+    useChatStore().setActive("p1", "c1");
+    const w = await mountPanel();
+    await w.get("[data-testid='chat-question-skip']").trigger("click");
+    await flushPromises();
+    const post = calls.find((c) => c.url.endsWith("/api/chat/p1/c1/answer"))!;
+    expect(JSON.parse(String(post.init.body))).toEqual({ requestId: "4", action: "decline" });
+  });
+
+  it("ignores an answered question left in the transcript", async () => {
+    chats = [{ id: "c1", provider: "opencode", model: null, title: "Chat", updatedAt: 1, live: true, running: false }];
+    histories.c1 = {
+      provider: "opencode", model: null, running: false,
+      chunks: [{ type: "question", session_id: "s", request_id: "5", message: "Old", requested_schema: {} }],
+      pendingPermissions: [],
+    } as History;
+    useChatStore().setActive("p1", "c1");
+    const w = await mountPanel();
+    expect(w.find("[data-testid='chat-question']").exists()).toBe(false);
+    expect(w.find("[data-testid='chat-composer']").exists()).toBe(true);
   });
 
   it("shows one approval at a time and says how many more are waiting", async () => {
@@ -584,8 +667,7 @@ describe("ChatPanel", () => {
 
   it("clears the sent chat's persisted draft immediately, not after a debounce", async () => {
     const w = await mountPanel();
-    const input = w.get<HTMLTextAreaElement>("[data-testid='chat-input']");
-    await input.setValue("send me");
+    await typeIntoPrompt(w, "send me");
     const id = useChatStore().activeChatId("p1") ?? "draft";
     // Let the debounce persist it, as a real typing pause would.
     await new Promise((r) => setTimeout(r, 350));
@@ -606,15 +688,14 @@ describe("ChatPanel", () => {
     histories.c2 = { provider: "cursor", model: null, running: false, chunks: [{ type: "user_text", session_id: "s", text: "Two body" }] };
     useChatStore().setActive("p1", "c1");
     const w = await mountPanel();
-    const input = () => w.get<HTMLTextAreaElement>("[data-testid='chat-input']");
-    await input().setValue("draft for one");
+    await typeIntoPrompt(w, "draft for one");
     useChatStore().setActive("p1", "c2");
     await flushPromises();
-    expect((input().element as HTMLTextAreaElement).value).toBe("");
-    await input().setValue("draft for two");
+    expect(promptText(w)).toBe("");
+    await typeIntoPrompt(w, "draft for two");
     useChatStore().setActive("p1", "c1");
     await flushPromises();
-    expect((input().element as HTMLTextAreaElement).value).toBe("draft for one");
+    expect(promptText(w)).toBe("draft for one");
     expect(messagePosts()).toHaveLength(0);
   });
 
@@ -625,7 +706,7 @@ describe("ChatPanel", () => {
     const w = await mountPanel();
     await w.get("[data-testid='chat-message-edit']").trigger("click");
     await flushPromises();
-    expect((w.get<HTMLTextAreaElement>("[data-testid='chat-input']").element as HTMLTextAreaElement).value).toBe("Make it pop");
+    expect(promptText(w)).toBe("Make it pop");
     expect(messagePosts()).toHaveLength(0);
   });
 
@@ -801,7 +882,7 @@ describe("ChatPanel", () => {
     await input.trigger("change");
     await vi.waitFor(() => expect(w.find("[data-testid='chat-attachment']").text()).toContain("cat.png"));
     expect(calls.some((c) => c.method === "POST" && c.url === `${ORIGIN}/api/chat/p1/attachments`)).toBe(true);
-    await w.find("[data-testid='chat-input']").setValue("use this image");
+    await typeIntoPrompt(w, "use this image");
     await w.find("[data-testid='chat-send']").trigger("click");
     await vi.waitFor(() => expect(messagePosts()).toHaveLength(1));
     expect(textOf(messagePosts()[0]!)).toContain("/state/p1/attachments/abc123.png");
@@ -934,7 +1015,7 @@ describe("ChatPanel", () => {
         git: { phase: "downloading", version: null, source: null, progress: 30, message: null },
       };
       const w = await mountPanel();
-      await w.find("[data-testid='chat-input']").setValue("Make the title bigger");
+      await typeIntoPrompt(w, "Make the title bigger");
       const send = () => w.find("[data-testid='chat-send']");
       expect(send().attributes("aria-label")).toBe("Downloading Git…");
       expect(send().attributes("disabled")).toBeDefined();
@@ -945,15 +1026,17 @@ describe("ChatPanel", () => {
       expect(send().attributes("disabled")).toBeUndefined();
     });
 
-    it("opens setup from the picker's last item", async () => {
+    it("opens Settings → Assistant from the picker's last item", async () => {
       const w = await mountPanel();
       const picker = agentPicker(w);
       await picker.open();
       const item = [...document.body.querySelectorAll<HTMLElement>("[data-testid='chat-agent-setup']")].at(-1)!;
-      expect(item.textContent).toContain("Set up another assistant…");
+      expect(item.textContent).toContain("Manage assistants…");
+      const push = vi.spyOn(w.router, "push");
       item.click();
       await flushPromises();
-      expect(assistantDialogOpen.value).toBe(true);
+      expect(push).toHaveBeenCalledWith("/settings?tab=assistant");
+      expect(assistantDialogOpen.value).toBe(false);
     });
 
     it("maps a missing-binary send failure to a Set up action", async () => {
@@ -1022,7 +1105,7 @@ describe("ChatPanel", () => {
       await flushPromises();
 
       expect(document.body.querySelector("[role=dialog]")).toBeNull();
-      expect((w.find("[data-testid='chat-input']").element as HTMLTextAreaElement).value).toBe(
+      expect(promptText(w)).toBe(
         "edit the notes",
       );
       expect(messagePosts()).toHaveLength(1);
@@ -1279,12 +1362,11 @@ describe("ChatPanel", () => {
     await send(w, "hi");
     const id = useChatStore().activeChatId("p1")!;
     await vi.waitFor(() => expect(w.find("[data-testid='chat-stop']").exists()).toBe(true));
-    const input = w.find<HTMLTextAreaElement>("[data-testid='chat-input']");
-    await input.setValue("next");
-    await input.trigger("keydown", { key: "Enter" });
+    await typeIntoPrompt(w, "next");
+    await w.get("[data-testid='chat-input']").trigger("keydown", { key: "Enter" });
     await flushPromises();
     expect(messagePosts()).toHaveLength(1);
-    expect(input.element.value).toBe("");
+    expect(promptText(w)).toBe("");
     expect(w.get("[data-testid='chat-queued']").text()).toContain("next");
     finish(id, [{ type: "turn_end", session_id: "s", stop_reason: "end_turn" }]);
     await vi.waitFor(() => expect(messagePosts()).toHaveLength(2));
@@ -1297,7 +1379,7 @@ describe("ChatPanel", () => {
     await send(w, "first");
     const id = useChatStore().activeChatId("p1")!;
     for (const text of ["second", "third", "fourth"]) {
-      await w.get("[data-testid='chat-input']").setValue(text);
+      await typeIntoPrompt(w, text);
       await w.get("[data-testid='chat-queue']").trigger("click");
     }
     expect(messagePosts()).toHaveLength(1);
@@ -1318,7 +1400,7 @@ describe("ChatPanel", () => {
     await send(w, "first");
     const id = useChatStore().activeChatId("p1")!;
     for (const text of ["second", "third"]) {
-      await w.get("[data-testid='chat-input']").setValue(text);
+      await typeIntoPrompt(w, text);
       await w.get("[data-testid='chat-queue']").trigger("click");
     }
     const sendButtons = w.findAll("[data-testid='chat-queued-send']");
@@ -1337,7 +1419,7 @@ describe("ChatPanel", () => {
     const w = await mountPanel();
     await send(w, "first");
     const id = useChatStore().activeChatId("p1")!;
-    await w.get("[data-testid='chat-input']").setValue("next");
+    await typeIntoPrompt(w, "next");
     await w.get("[data-testid='chat-queue']").trigger("click");
     await w.get("[data-testid='chat-stop']").trigger("click");
     finish(id, [{ type: "turn_end", session_id: "s", stop_reason: "cancelled" }]);
@@ -1354,7 +1436,7 @@ describe("ChatPanel", () => {
     await send(w, "first");
     const id = useChatStore().activeChatId("p1")!;
     for (const text of ["second", "third", "fourth"]) {
-      await w.get("[data-testid='chat-input']").setValue(text);
+      await typeIntoPrompt(w, text);
       await w.get("[data-testid='chat-queue']").trigger("click");
     }
     await w.get("[data-testid='chat-stop']").trigger("click");
@@ -1378,14 +1460,14 @@ describe("ChatPanel", () => {
     const w = await mountPanel();
     await send(w, "first");
     const id = useChatStore().activeChatId("p1")!;
-    await w.get("[data-testid='chat-input']").setValue("held");
+    await typeIntoPrompt(w, "held");
     await w.get("[data-testid='chat-queue']").trigger("click");
     await w.get("[data-testid='chat-stop']").trigger("click");
     finish(id, [{ type: "turn_end", session_id: "s", stop_reason: "cancelled" }]);
     await flushPromises();
     expect(messagePosts()).toHaveLength(1);
     expect(w.get("[data-testid='chat-queued']").text()).toContain("held");
-    await w.get("[data-testid='chat-input']").setValue("fresh");
+    await typeIntoPrompt(w, "fresh");
     await w.get("[data-testid='chat-send']").trigger("click");
     await flushPromises();
     await vi.waitFor(() => expect(messagePosts()).toHaveLength(2));
@@ -1399,7 +1481,7 @@ describe("ChatPanel", () => {
     const w = await mountPanel();
     await send(w, "first");
     const id = useChatStore().activeChatId("p1")!;
-    await w.get("[data-testid='chat-input']").setValue("next");
+    await typeIntoPrompt(w, "next");
     await w.get("[data-testid='chat-queue']").trigger("click");
     await w.get("[data-testid='chat-stop']").trigger("click");
     finish(id, [{ type: "turn_end", session_id: "s", stop_reason: "cancelled" }]);
@@ -1419,7 +1501,7 @@ describe("ChatPanel", () => {
     await send(w, "first");
     const id = useChatStore().activeChatId("p1")!;
     await w.get("[data-testid='chat-stop']").trigger("click");
-    await w.get("[data-testid='chat-input']").setValue("next");
+    await typeIntoPrompt(w, "next");
     await w.get("[data-testid='chat-queue']").trigger("click");
     finish(id, [{ type: "turn_end", session_id: "s", stop_reason: "cancelled" }]);
     await vi.waitFor(() => expect(messagePosts()).toHaveLength(2));
@@ -1430,7 +1512,7 @@ describe("ChatPanel", () => {
     const w = await mountPanel();
     await send(w, "first");
     const id = useChatStore().activeChatId("p1")!;
-    await w.get("[data-testid='chat-input']").setValue("next");
+    await typeIntoPrompt(w, "next");
     await w.get("[data-testid='chat-queue']").trigger("click");
     messageFailure = json({ error: { code: "UNKNOWN", message: "temporary failure" } }, 500);
     finish(id, [{ type: "turn_end", session_id: "s", stop_reason: "end_turn" }]);
@@ -1451,7 +1533,7 @@ describe("ChatPanel", () => {
     Object.defineProperty(input.element, "files", { value: [new File(["image"], "cat.png", { type: "image/png" })], configurable: true });
     await input.trigger("change");
     await vi.waitFor(() => expect(w.find("[data-testid='chat-attachment']").exists()).toBe(true));
-    await w.get("[data-testid='chat-input']").setValue("use this");
+    await typeIntoPrompt(w, "use this");
     await w.get("[data-testid='chat-queue']").trigger("click");
     expect(messagePosts()).toHaveLength(1);
     finish(id, [{ type: "turn_end", session_id: "s", stop_reason: "end_turn" }]);
@@ -1463,7 +1545,7 @@ describe("ChatPanel", () => {
     const w = await mountPanel();
     await send(w, "first");
     const id = useChatStore().activeChatId("p1")!;
-    await w.get("[data-testid='chat-input']").setValue("next");
+    await typeIntoPrompt(w, "next");
     await w.get("[data-testid='chat-queue']").trigger("click");
     useChatStore().newChat("p1");
     await flushPromises();
@@ -1480,7 +1562,7 @@ describe("ChatPanel", () => {
     const w = await mountPanel();
     await send(w, "first");
     const id = useChatStore().activeChatId("p1")!;
-    await w.get("[data-testid='chat-input']").setValue("next");
+    await typeIntoPrompt(w, "next");
     await w.get("[data-testid='chat-queue']").trigger("click");
     let release!: () => void;
     historyGate = new Promise<void>(resolve => { release = resolve; });
@@ -1512,13 +1594,13 @@ describe("ChatPanel", () => {
     let release!: () => void;
     messageGate = new Promise<void>(resolve => { release = resolve; });
     const w = await mountPanel();
-    await w.get("[data-testid='chat-input']").setValue("first chat");
+    await typeIntoPrompt(w, "first chat");
     await w.get("[data-testid='chat-send']").trigger("click");
     await vi.waitFor(() => expect(messagePosts()).toHaveLength(1));
     const first = useChatStore().activeChatId("p1")!;
     useChatStore().newChat("p1");
     await flushPromises();
-    await w.get("[data-testid='chat-input']").setValue("second chat");
+    await typeIntoPrompt(w, "second chat");
     await w.get("[data-testid='chat-send']").trigger("click");
     await vi.waitFor(() => expect(messagePosts()).toHaveLength(2));
     expect(textOf(messagePosts()[1]!)).toBe("second chat");
@@ -1535,7 +1617,7 @@ describe("ChatPanel", () => {
     let release!: () => void;
     createGate = new Promise<void>(resolve => { release = resolve; });
     const w = await mountPanel();
-    await w.get("[data-testid='chat-input']").setValue("draft prompt");
+    await typeIntoPrompt(w, "draft prompt");
     await w.get("[data-testid='chat-send']").trigger("click");
     await vi.waitFor(() => expect(createPosts()).toHaveLength(1));
     useChatStore().setActive("p1", "existing");
@@ -1552,7 +1634,7 @@ describe("ChatPanel", () => {
     const w = await mountPanel();
     await send(w, "first");
     const id = useChatStore().activeChatId("p1")!;
-    await w.get("[data-testid='chat-input']").setValue("next");
+    await typeIntoPrompt(w, "next");
     await w.get("[data-testid='chat-queue']").trigger("click");
     histories[id]!.running = false;
     h.daemon.simulateReconnect();
@@ -1584,7 +1666,7 @@ describe("ChatPanel", () => {
       "Fix typos on the About page",
     ]);
     await suggestions[1]!.trigger("click");
-    expect(w.find<HTMLTextAreaElement>("[data-testid='chat-input']").element.value).toBe(
+    expect(promptText(w)).toBe(
       "Make the homepage headline punchier",
     );
     expect(createPosts()).toHaveLength(0);
@@ -1598,7 +1680,7 @@ describe("ChatPanel", () => {
     expect(w.find("[data-testid='chat-error']").text()).toBe("A chat turn is already running");
     expect(useChatStore().running.p1 ?? null).toBeNull();
     messageFailure = null;
-    await w.get("[data-testid='chat-input']").setValue("try again");
+    await typeIntoPrompt(w, "try again");
     await w.get("[data-testid='chat-send']").trigger("click");
     await vi.waitFor(() => expect(messagePosts()).toHaveLength(2));
     expect(textOf(messagePosts()[1]!)).toBe("try again");
@@ -1688,6 +1770,31 @@ describe("ChatPanel", () => {
     expect(w.emitted("minimize")).toHaveLength(1);
   });
 
+  it("moves the floating chat to the sidebar from its header", async () => {
+    const w = mount(ChatPanel, {
+      props: { projectId: "p1", active: true, layout: "floating" },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    const layout = useChatPanelLayout();
+    layout.set("floating");
+    await w.get("[data-testid='agent-dock-sidebar']").trigger("click");
+    expect(layout.layout.value).toBe("sidebar");
+    expect(localStorage.getItem(PANEL_LAYOUT_KEY)).toBe("sidebar");
+    layout.set("floating");
+  });
+
+  it("pops the docked chat out into the floating window", async () => {
+    const w = mount(ChatPanel, { props: { projectId: "p1", active: true }, attachTo: document.body });
+    await flushPromises();
+    expect(w.find("[data-testid='agent-dock-sidebar']").exists()).toBe(false);
+    const layout = useChatPanelLayout();
+    layout.set("sidebar");
+    await w.get("[data-testid='agent-pop-out']").trigger("click");
+    expect(layout.layout.value).toBe("floating");
+    expect(localStorage.getItem(PANEL_LAYOUT_KEY)).toBeNull();
+  });
+
   it("loads a chat picked from the history", async () => {
     histories["c-old"] = {
       chunks: [
@@ -1771,12 +1878,12 @@ describe("ChatPanel", () => {
     let release!: () => void;
     historyGate = new Promise((r) => (release = r));
     const w = await mountPanel();
-    await w.find("[data-testid='chat-input']").setValue("hi");
+    await typeIntoPrompt(w, "hi");
     const sendButton = w.find<HTMLButtonElement>("[data-testid='chat-send']");
     expect(sendButton.element.disabled).toBe(true);
     await sendButton.trigger("click");
     await flushPromises();
-    expect(w.find<HTMLTextAreaElement>("[data-testid='chat-input']").element.value).toBe("hi");
+    expect(promptText(w)).toBe("hi");
     expect(createPosts()).toHaveLength(0);
     release();
     await flushPromises();
@@ -1802,7 +1909,7 @@ describe("ChatPanel", () => {
     const vm = w.vm as unknown as { insert(t: string): void; send(t: string): Promise<void> };
     vm.insert("Fix the footer");
     await flushPromises();
-    expect(w.find<HTMLTextAreaElement>("[data-testid='chat-input']").element.value).toBe("Fix the footer");
+    expect(promptText(w)).toBe("Fix the footer");
     await vm.send("Ship it");
     await vi.waitFor(() => expect(messagePosts()).toHaveLength(1));
     expect(textOf(messagePosts()[0]!)).toBe("Ship it");
@@ -2176,53 +2283,79 @@ describe("ChatPanel", () => {
     type Vm = { insertReference(t: string): void };
     const ref1 = '[element <section id="hero"> "Stop building" in src/Hero.astro:5:69] /p/attachments/a.png ';
     const ref2 = "[element <h1> at `h1`]";
-    const input = (w: Awaited<ReturnType<typeof mountPanel>>) =>
-      w.find<HTMLTextAreaElement>("[data-testid='chat-input']");
     const badges = (w: Awaited<ReturnType<typeof mountPanel>>) =>
-      w.findAll("[data-testid='chat-reference']");
+      w.findAll("[data-testid='chat-reference']").map((b) => b.text());
+    type EditorEl = HTMLElement & { editor: { commands: { insertContent: (c: string) => boolean; focus: (p: string) => boolean } } };
+    /** Type at the end of the input, after any badges, as the person would. */
+    const typeAtEnd = async (w: Awaited<ReturnType<typeof mountPanel>>, text: string) => {
+      const { editor } = w.get("[data-testid='chat-input']").element as EditorEl;
+      editor.commands.focus("end");
+      editor.commands.insertContent(text);
+      await flushPromises();
+    };
+    const clickSend = async (w: Awaited<ReturnType<typeof mountPanel>>) => {
+      await w.get("[data-testid='chat-send']").trigger("click");
+      await vi.waitFor(() => expect(messagePosts().length).toBeGreaterThan(0));
+      await flushPromises();
+    };
 
-    it("shows a picked element as a badge instead of a tag in the input", async () => {
+    it("puts a picked element in the text as an inline badge", async () => {
       const w = await mountPanel();
       const vm = w.vm as unknown as Vm;
       vm.insertReference(ref1);
       vm.insertReference(ref2);
       await flushPromises();
-      expect(input(w).element.value).toBe("");
-      expect(badges(w).map((b) => b.text())).toEqual(["section#hero", "h1"]);
+      expect(badges(w)).toEqual(["section#hero", "h1"]);
+      // The badges are inside the input, not chips beside it.
+      expect(w.get("[data-testid='chat-input']").findAll("[data-testid='chat-reference']")).toHaveLength(2);
     });
 
-    it("sends each picked element ahead of the typed text", async () => {
+    it("sends each badge as its reference, where it sits in the sentence", async () => {
       const w = await mountPanel();
-      const vm = w.vm as unknown as Vm;
-      vm.insertReference(ref1);
-      vm.insertReference(ref2);
+      await typeIntoPrompt(w, "Make ");
+      (w.vm as unknown as Vm).insertReference(ref2);
       await flushPromises();
-      await send(w, "make it shorter");
-      expect(textOf(messagePosts()[0]!)).toBe(`${ref1.trim()} ${ref2} make it shorter`);
+      await typeAtEnd(w, "bigger");
+      await clickSend(w);
+      expect(textOf(messagePosts()[0]!)).toBe(`Make ${ref2} bigger`);
     });
 
-    it("removes a picked element with its badge and clears them after sending", async () => {
+    it("picks the same element once, removes a badge with its close button, and clears after sending", async () => {
       const w = await mountPanel();
       const vm = w.vm as unknown as Vm;
       vm.insertReference(ref1);
       vm.insertReference(ref2);
+      vm.insertReference(ref2);
       await flushPromises();
+      expect(badges(w)).toEqual(["section#hero", "h1"]);
       await w.findAll("[data-testid='chat-reference-remove']")[1]!.trigger("click");
-      expect(badges(w).map((b) => b.text())).toEqual(["section#hero"]);
-      await send(w, "only the hero");
-      expect(textOf(messagePosts()[0]!)).toBe(`${ref1.trim()} only the hero`);
-      expect(badges(w)).toHaveLength(0);
-      vm.insertReference(ref2);
       await flushPromises();
-      expect(badges(w).map((b) => b.text())).toEqual(["h1"]);
+      expect(badges(w)).toEqual(["section#hero"]);
+      await typeAtEnd(w, "only the hero");
+      await clickSend(w);
+      expect(textOf(messagePosts()[0]!)).toBe(`${ref1.trim()}  only the hero`);
+      expect(badges(w)).toHaveLength(0);
+      expect(promptText(w)).toBe("");
     });
 
     it("sends with only picked elements", async () => {
       const w = await mountPanel();
       (w.vm as unknown as Vm).insertReference(ref2);
       await flushPromises();
-      await send(w, "");
+      await clickSend(w);
       expect(textOf(messagePosts()[0]!)).toBe(ref2);
+    });
+
+    it("gives a badge its screenshot path once it arrives", async () => {
+      const w = await mountPanel();
+      const vm = w.vm as unknown as Vm & { replaceReference(from: string, to: string): void };
+      vm.insertReference(ref2);
+      await flushPromises();
+      vm.replaceReference(ref2, `${ref2} /p/attachments/b.png`);
+      await flushPromises();
+      expect(badges(w)).toEqual(["h1"]);
+      await clickSend(w);
+      expect(textOf(messagePosts()[0]!)).toBe(`${ref2} /p/attachments/b.png`);
     });
   });
 });

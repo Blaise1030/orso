@@ -20,6 +20,7 @@ const empty = { render: () => null };
 const mounted: { unmount(): void }[] = [];
 beforeEach(() => {
   setFeature("plugins", false);
+  setFeature("code", true);
   resetOverrides();
   vi.stubGlobal("navigator", { platform: "MacIntel", userAgent: "" });
 });
@@ -173,6 +174,15 @@ it("keeps tabs missing from a saved order, and drops unknown ones", async () => 
   localStorage.setItem("orso.rail.order", JSON.stringify(["code", "gone", "preview"]));
   const { w } = await setup("/p/site/preview");
   expect(order(w)).toEqual(["code", "preview", "content", "design", "settings"]);
+});
+
+it("has no Code tab until Code is turned on in Settings", async () => {
+  setFeature("code", false);
+  const { w } = await setup("/p/site/preview");
+  expect(order(w)).toEqual(["preview", "content", "design", "settings"]);
+  setFeature("code", true);
+  await flushPromises();
+  expect(order(w)).toContain("code");
 });
 
 it("has no Plugins tab or key until Plugins is turned on, then shows it at once", async () => {

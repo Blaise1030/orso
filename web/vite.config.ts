@@ -33,9 +33,13 @@ export default defineConfig(({ mode }) => ({
         // real panel width instead of their content's.
         splitter: { slots: { panel: "flex *:min-w-0 *:flex-1" } },
         button: {
+          // Pressing scales the button down a touch, so a click is felt at once.
+          slots: { base: "transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100 disabled:active:scale-100 aria-disabled:active:scale-100" },
           // Secondary (neutral subtle) buttons are white like outline ones; grey `soft` stays for
           // selected states.
           compoundVariants: [
+            // 3% of a small icon button is under a pixel: icon-only buttons press deeper to be felt.
+            { square: true, class: "active:scale-[0.9]" },
             {
               color: "neutral",
               variant: "subtle",

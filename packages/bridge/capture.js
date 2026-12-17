@@ -4,11 +4,12 @@
  *
  * The visible page is copied with its computed styles inlined and same-origin images inlined
  * as data URLs, drawn through an SVG `foreignObject` onto a canvas, and the requested area is
- * cut out. Known gaps: web fonts fall back to system fonts; CSS background images, pseudo
+ * cut out. Given `root` (a picked element), only that element is copied, drawn where it sits
+ * over its nearest background colour: far less work than the whole page. Known gaps: web fonts fall back to system fonts; CSS background images, pseudo
  * elements, video, canvas, iframes and cross-origin images don't show. The parent falls back
  * to another capture when this throws or comes out blank.
  */
-async function __orsoCaptureRect(rect, maxSide = 1600) {
+async function __orsoCaptureRect(rect, maxSide = 1600, root = null) {
   const SVG_NS = "http://www.w3.org/2000/svg";
   const XHTML_NS = "http://www.w3.org/1999/xhtml";
   const width = innerWidth;
@@ -60,18 +61,28 @@ async function __orsoCaptureRect(rect, maxSide = 1600) {
     );
   }
 
-  const body = copy(document.body);
-  // The body becomes a block in an XHTML document, scrolled where the reader is.
   const page = document.createElementNS(XHTML_NS, "div");
   const htmlStyle = getComputedStyle(document.documentElement);
-  page.setAttribute(
-    "style",
-    `width:${width}px;height:${height}px;overflow:hidden;background:${htmlStyle.backgroundColor || "#fff"};`,
-  );
-  const inner = document.createElementNS(XHTML_NS, "div");
-  inner.setAttribute("style", `transform:translate(${-scrollX}px,${-scrollY}px);`);
-  inner.append(body);
-  page.append(inner);
+  const pageStyle = `width:${width}px;height:${height}px;overflow:hidden;position:relative;`;
+  if (root) {
+    // Just the element, pinned where it is on screen, over the colour it sits on.
+    const box = root.getBoundingClientRect();
+    const clone = copy(root);
+    clone.setAttribute(
+      "style",
+      `${clone.getAttribute("style")}position:absolute;left:${box.left}px;top:${box.top}px;margin:0;` +
+        `width:${box.width}px;height:${box.height}px;box-sizing:border-box;transform:none;`,
+    );
+    page.setAttribute("style", `${pageStyle}background:${backdrop(root, htmlStyle)};`);
+    page.append(clone);
+  } else {
+    // The body becomes a block in an XHTML document, scrolled where the reader is.
+    page.setAttribute("style", `${pageStyle}background:${htmlStyle.backgroundColor || "#fff"};`);
+    const inner = document.createElementNS(XHTML_NS, "div");
+    inner.setAttribute("style", `transform:translate(${-scrollX}px,${-scrollY}px);`);
+    inner.append(copy(document.body));
+    page.append(inner);
+  }
   await inlineImages(page);
 
   const svg = document.createElementNS(SVG_NS, "svg");
@@ -103,6 +114,15 @@ async function __orsoCaptureRect(rect, maxSide = 1600) {
   ctx.drawImage(image, x, y, w, h, 0, 0, canvas.width, canvas.height);
   if (isBlank(ctx, canvas.width, canvas.height)) throw new Error("The capture came out blank.");
   return canvas.toDataURL("image/png");
+}
+
+/** The first solid background colour behind `el` (its ancestors', then the page's). */
+function backdrop(el, htmlStyle) {
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    const color = getComputedStyle(node).backgroundColor;
+    if (color && color !== "transparent" && !/rgba\([^)]*,\s*0\)$/.test(color)) return color;
+  }
+  return htmlStyle.backgroundColor || "#fff";
 }
 
 /** One colour everywhere: nothing was drawn worth sending. */

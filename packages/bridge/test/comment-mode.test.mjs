@@ -118,11 +118,20 @@ function fakePage({ scrollX = 0, scrollY = 0, pathname = "/pricing", capture = f
     parent,
     URL,
     CSS: { escape: (s) => s },
+    // Frames are counted, so a test can tell the capture waited for the app to paint.
+    requestAnimationFrame: (cb) => {
+      frames.count++;
+      setTimeout(cb, 0);
+    },
     scrollX,
     scrollY,
   };
   context.window = context;
-  const prelude = capture ? "async function __orsoCaptureRect() { return 'data:image/png;base64,AA'; }" : "";
+  const frames = { count: 0 };
+  context.frames = frames;
+  const prelude = capture
+    ? "async function __orsoCaptureRect() { window.framesBeforeCapture = window.frames.count; return 'data:image/png;base64,AA'; }"
+    : "";
   vm.runInNewContext(
     `(() => { const __orsoAppOrigins = ["${APP}"]; ${prelude}\n${SOURCE}\n})();`,
     context,
@@ -146,7 +155,7 @@ function fakePage({ scrollX = 0, scrollY = 0, pathname = "/pricing", capture = f
     await new Promise((r) => setTimeout(r, 0));
     return e;
   };
-  return { make, html, body, document, posted, send, dispatch, selectors, layer: () => byId["__orso-pins"] ?? null };
+  return { make, html, body, document, posted, send, dispatch, selectors, context, layer: () => byId["__orso-pins"] ?? null };
 }
 
 const messages = (page, op) => page.posted.filter((m) => m.op === op);
@@ -241,6 +250,31 @@ test("the plain element picker still returns just the element, and ignores blank
   assert.equal("point" in pick, false);
 });
 
+test("the plain picker reports the pick before its screenshot, which follows as pick-shot", async () => {
+  const page = fakePage({ capture: true });
+  const h1 = page.make("h1", { parent: page.body, rect: { left: 0, top: 0, width: 100, height: 40 } });
+  await page.send({ op: "pick:start" });
+  await page.dispatch("click", { target: h1, clientX: 5, clientY: 5 });
+  assert.equal(page.context.framesBeforeCapture, 2, "the capture waits two frames, so the app paints the pick first");
+
+  const ops = page.posted.map((m) => m.op).filter((op) => op === "pick" || op === "pick-shot");
+  assert.deepEqual(ops, ["pick", "pick-shot"], "the pick goes first");
+  const [pick] = messages(page, "pick");
+  assert.equal("screenshot" in pick.element, false, "no picture waits inside the pick");
+  const [shot] = messages(page, "pick-shot");
+  assert.equal(shot.id, pick.shot);
+  assert.equal(shot.screenshot, "data:image/png;base64,AA");
+});
+
+test("without self-capture the plain pick names no screenshot to wait for", async () => {
+  const page = fakePage();
+  const h1 = page.make("h1", { parent: page.body, rect: { left: 0, top: 0, width: 100, height: 40 } });
+  await page.send({ op: "pick:start" });
+  await page.dispatch("click", { target: h1, clientX: 5, clientY: 5 });
+  assert.equal("shot" in messages(page, "pick")[0], false);
+  assert.equal(messages(page, "pick-shot").length, 0);
+});
+
 test("F1.1: C, V and Esc are forwarded to the app, with whether focus is in an editable field", async () => {
   const page = fakePage();
   const key = (props) => page.dispatch("keydown", { key: "c", ctrlKey: false, metaKey: false, altKey: false, ...props });
@@ -281,6 +315,21 @@ test("F1.1: shortcuts with a modifier, and every other key, are not forwarded", 
   await key({ key: "Enter" });
 
   assert.deepEqual(messages(page, "key"), []);
+});
+
+test("a key with ⌘ or Ctrl goes to the app as a shortcut, so app shortcuts work while the page has focus", async () => {
+  const page = fakePage();
+  const key = (props) => page.dispatch("keydown", { ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...props });
+
+  await key({ key: "C", code: "KeyC", metaKey: true, shiftKey: true });
+  await key({ key: "k", code: "KeyK", ctrlKey: true });
+  await key({ key: "v", code: "KeyV", altKey: true });
+  await key({ key: "a", code: "KeyA" });
+
+  assert.deepEqual(
+    messages(page, "shortcut").map(({ code, metaKey, ctrlKey, shiftKey }) => [code, metaKey, ctrlKey, shiftKey]),
+    [["KeyC", true, false, true], ["KeyK", false, true, false]],
+  );
 });
 
 test("a review (area) pin still draws its box and posts pin; a comment pin is a marker at its point", async () => {

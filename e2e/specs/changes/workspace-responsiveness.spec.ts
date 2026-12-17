@@ -1,10 +1,12 @@
-import { startChange } from "../../fixtures/daemon";
+import { api, startChange } from "../../fixtures/daemon";
 import { expect, test } from "../../fixtures/orso";
 
 // The workspace stays cheap to use: menus don't restyle the whole page, modules survive a
 // tab switch, and the chat's edge fade doesn't repaint the transcript on every scroll frame.
 test("menus, module switches and chat scrolling avoid whole-page work", async ({ page, orso }) => {
   const { origin, token, projectId } = orso;
+  // The Code tab is off until turned on in Settings.
+  await api(origin, token, "PUT", "/api/setup/features", { enabled: ["code"] });
   await page.goto(`${origin}/?t=${token}`);
   await page.goto(`${origin}/p/${projectId}`);
   await expect(page.getByTestId("preview-panel")).toBeVisible({ timeout: 60_000 });
