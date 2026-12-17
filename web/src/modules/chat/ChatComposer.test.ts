@@ -27,7 +27,7 @@ function testRouter() {
 
 /** ModelPicker navigates to Settings, so every mount needs a router. */
 function mountWithRouter(
-  props: Record<string, unknown>,
+  props: InstanceType<typeof ChatComposer>["$props"],
   options: { attachTo?: HTMLElement; router?: ReturnType<typeof testRouter> } = {},
 ) {
   const router = options.router ?? testRouter();
@@ -52,7 +52,6 @@ function mountComposer(autoApprove: boolean, locked: string | null = null) {
       locked,
       attachments: [],
       attaching: false,
-      references: [],
       autoApprove,
     },
     { attachTo: document.body },
@@ -86,7 +85,6 @@ describe("ChatComposer page context", () => {
       blocked: null,
       attachments: [],
       attaching: false,
-      references: [],
       autoApprove: false,
       pageContext: { tab: "preview", fields: { path: "/about" } },
     });
@@ -109,7 +107,6 @@ describe("ChatComposer page context", () => {
       blocked: null,
       attachments: [],
       attaching: false,
-      references: [],
       autoApprove: false,
       pageContext: { tab: "preview", fields: { path: "/about" } },
     });
@@ -157,7 +154,6 @@ describe("ChatComposer approvals menu", () => {
         blocked: null,
         attachments: [],
         attaching: false,
-        references: [],
         autoApprove,
       },
       { attachTo: document.body },
@@ -206,7 +202,6 @@ describe("ChatComposer assistant setup", () => {
         locked: null,
         attachments: [],
         attaching: false,
-        references: [],
         autoApprove: false,
       },
       { attachTo: document.body, router },
@@ -253,7 +248,6 @@ describe("ChatComposer model groups", () => {
         blocked: null,
         attachments: [],
         attaching: false,
-        references: [],
         autoApprove: false,
       },
       { attachTo: document.body },
@@ -297,7 +291,6 @@ describe("ChatComposer model groups", () => {
         blocked: null,
         attachments: [],
         attaching: false,
-        references: [],
         autoApprove: false,
       },
       { attachTo: document.body },
@@ -334,7 +327,6 @@ describe("ChatComposer model favorites", () => {
         blocked: null,
         attachments: [],
         attaching: false,
-        references: [],
         autoApprove: false,
       },
       { attachTo: document.body },
@@ -367,7 +359,6 @@ describe("ChatComposer model picker", () => {
     blocked: null,
     attachments: [],
     attaching: false,
-    references: [],
     autoApprove: false,
   };
 
@@ -427,7 +418,6 @@ describe("ChatComposer send and stop", () => {
     blocked: null,
     attachments: [],
     attaching: false,
-    references: [],
     autoApprove: false,
   };
 
