@@ -1,7 +1,7 @@
 package preview
 
 // The preview bridge in every HTML page the preview serves (src/preview/mod.rs bridge_script,
-// with_bridge): the same script `orso()` injects in `astro dev`, so a site works with orso
+// with_bridge), so a site works with orso
 // without adding it to its config. A page that already carries the bridge is left as it is.
 
 import (
@@ -14,7 +14,7 @@ import (
 	"strconv"
 )
 
-// bridgeMark is in every version of bridge.js: a page carrying it (a site with `orso()`) needs
+// bridgeMark is in every version of bridge.js: a page carrying it (a site from before orso added it itself) needs
 // no second copy.
 var bridgeMark = []byte("orso:preview")
 

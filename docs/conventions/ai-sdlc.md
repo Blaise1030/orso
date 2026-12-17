@@ -38,7 +38,7 @@ This runs on the `chore(release): vX.Y.Z` PR that `release-pr.yml` keeps open on
 1. **Security.**
    - `govulncheck ./...` in `wails/` (`go install golang.org/x/vuln/cmd/govulncheck@latest`).
    - `pnpm -C web audit --prod`.
-   - `npm audit --omit=dev` in `packages/astro`, `templates/astro-starter` and `services/plugins-api`.
+   - `npm audit --omit=dev` in `templates/astro-starter` and `services/plugins-api`.
    - `gitleaks git --log-opts="<last tag>..HEAD"`.
    - `security-review` over the diff since the last tag. Follow [SECURITY.md](../../SECURITY.md).
 2. **Full regression** on `release/next`: `just test` **and** `just e2e`. Each PR runs only the specs it affects; this runs the whole suite on the Go daemon `just build` writes.

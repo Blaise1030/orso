@@ -65,7 +65,7 @@ http
   });
 `;
 
-/** orso's preview bridge (with self-capture), as the `orso()` integration injects it. */
+/** orso's preview bridge (with self-capture), as an old `orso()` integration injected it. */
 function bridgeSource(): string {
   const src = (name: string) =>
     fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../../packages/bridge", name), "utf8");

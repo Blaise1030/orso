@@ -1,5 +1,5 @@
 /**
- * Preview bridge, injected inline into every page by `orso()` during `astro dev` and into
+ * Preview bridge, injected inline into every page by the daemon into every preview page and into
  * pull request preview builds (`ORSO_PREVIEW=1`), together with `capture.js`.
  *
  * orso serves every preview at the root of an origin of its own, so the app's frame is always
