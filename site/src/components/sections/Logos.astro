@@ -1,5 +1,4 @@
 ---
-import UBadge from "@nuxt/ui/components/Badge.vue";
 import { getI18n } from "../../i18n";
 
 const { t } = getI18n(Astro.url);
@@ -7,15 +6,15 @@ const { t } = getI18n(Astro.url);
 /**
  * `file` names a symbol in public/logos/ (`*-mark.svg` are the lockups cropped to the symbol).
  */
-type Tile = { name: string; file: string; soon?: boolean };
+type Tile = { name: string; file: string };
 const stack: Tile[] = [
   { name: "Astro", file: "astro-mark" },
   { name: "Markdown", file: "markdown" },
   { name: "GitHub", file: "github-mark" },
-  { name: "Next.js", file: "nextjs", soon: true },
-  { name: "Nuxt", file: "nuxt", soon: true },
-  { name: "Remix", file: "remix", soon: true },
-  { name: "Svelte", file: "svelte", soon: true },
+  { name: "Next.js", file: "nextjs" },
+  { name: "Nuxt", file: "nuxt" },
+  { name: "Remix", file: "remix" },
+  { name: "Svelte", file: "svelte" },
 ];
 const agents: Tile[] = [
   { name: "Claude Code", file: "claude-mark" },
@@ -46,14 +45,11 @@ const rows = [
             <ul class:list={["m-0 flex list-none gap-4 p-0 pr-4 motion-reduce:flex-wrap motion-reduce:justify-center motion-reduce:pr-0", copy > 0 && "motion-reduce:hidden"]} aria-hidden={copy > 0 ? "true" : undefined}>
               {row.tiles.map((tile) => (
                 <li class="group/tile flex h-32 w-52 shrink-0 flex-col justify-between rounded-xl bg-sand p-5">
-                  <div class="flex items-start justify-between gap-2">
-                    <picture>
-                      <source srcset={`/logos/${tile.file}-on-dark.svg`} media="(prefers-color-scheme: dark)" />
-                      <img src={`/logos/${tile.file}.svg`} alt="" width="28" height="28" loading="lazy"
-                        class="size-7 object-contain opacity-60 grayscale transition duration-gentle ease-gentle group-hover/tile:opacity-100 group-hover/tile:grayscale-0" />
-                    </picture>
-                    {tile.soon && <UBadge color="neutral" variant="outline" size="sm" class="rounded-full" label={t("home.logos.comingSoon")} />}
-                  </div>
+                  <picture>
+                    <source srcset={`/logos/${tile.file}-on-dark.svg`} media="(prefers-color-scheme: dark)" />
+                    <img src={`/logos/${tile.file}.svg`} alt="" width="28" height="28" loading="lazy"
+                      class="size-7 object-contain opacity-60 grayscale transition duration-gentle ease-gentle group-hover/tile:opacity-100 group-hover/tile:grayscale-0" />
+                  </picture>
                   <span class="text-body font-medium text-ink">{tile.name}</span>
                 </li>
               ))}
