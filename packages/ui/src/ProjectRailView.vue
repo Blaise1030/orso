@@ -50,6 +50,7 @@ const idle = "text-muted hover:text-highlighted hover:bg-transparent";
         :model-value="mode"
         :label="labels.mode"
         :link="link"
+        collapse-inactive
         class="gap-0.5"
         data-testid="mode-switch"
         @update:model-value="emit('update:mode', $event as M)"

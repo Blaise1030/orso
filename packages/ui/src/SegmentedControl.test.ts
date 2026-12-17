@@ -25,4 +25,12 @@ describe("SegmentedControl", () => {
     expect(w.findAll("a").map((a) => a.attributes("href"))).toEqual(["/review", "/build"]);
     expect(w.get("a[aria-current='page']").text()).toBe("My work");
   });
+
+  it("hides the label of unselected segments with an icon when collapseInactive is set", () => {
+    const withIcons = items.map((i) => ({ ...i, icon: "i-x" }));
+    const w = mount(SegmentedControl, { props: { items: withIcons, modelValue: "build", label: "Mode", collapseInactive: true } });
+    const [review, build] = w.findAll("button");
+    expect(review!.get("span.sr-only").text()).toBe("Reviews");
+    expect(build!.find("span.sr-only").exists()).toBe(false);
+  });
 });
