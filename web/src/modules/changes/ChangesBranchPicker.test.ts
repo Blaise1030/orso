@@ -129,8 +129,8 @@ describe("ChangesBranchPicker", () => {
     expect(item().hasAttribute("data-disabled")).toBe(true);
 
     emitGitReady(h.daemon);
-    await flushPromises();
-    expect(item().textContent).toContain("New task");
+    // The open palette re-renders its items a tick after the store changes; wait for it rather than racing it.
+    await vi.waitFor(() => expect(item().textContent).toContain("New task"));
     expect(item().hasAttribute("data-disabled")).toBe(false);
     wrapper.unmount();
   });
