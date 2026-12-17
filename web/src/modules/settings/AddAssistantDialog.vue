@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import type { TabsItem } from "@nuxt/ui";
+import type { SlideoverProps, TabsItem } from "@nuxt/ui";
 import UAlert from "@nuxt/ui/components/Alert.vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UCheckbox from "@nuxt/ui/components/Checkbox.vue";
@@ -14,6 +14,9 @@ import UTextarea from "@nuxt/ui/components/Textarea.vue";
 import { useDaemon } from "@/core/daemon";
 import type { AcpRegistryAgent } from "@/core/types";
 import { useAssistantStore } from "@/modules/assistant";
+
+/** The testid sits on the sheet panel itself. */
+const sheetContent = { "data-testid": "add-assistant-sheet" } as SlideoverProps["content"];
 
 const open = defineModel<boolean>("open", { default: false });
 const store = useAssistantStore();
@@ -140,7 +143,7 @@ function pickAgent(agent: AcpRegistryAgent) {
     inset
     title="Add assistant"
     description="Add a local ACP command or an agent from the ACP Registry."
-    :content="{ 'data-testid': 'add-assistant-sheet' }"
+    :content="sheetContent"
   >
     <template #body>
       <div class="flex min-h-0 flex-1 flex-col gap-4">
