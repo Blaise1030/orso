@@ -73,3 +73,26 @@ func keepRedirectOnHost(res *http.Response, target *url.URL) error {
 	res.Header.Set("Location", u.String())
 	return nil
 }
+
+// FrameRemote is the address a frame loads for change n's deployment at deployURL: its remote
+// preview origin on the host the request reached the daemon by (so it is same-site with the
+// app), with the origin's first-load token. "" when deployURL is not an http(s) address.
+func (o *Origins) FrameRemote(r *http.Request, projectID string, n uint64, deployURL string) (string, error) {
+	target, err := url.Parse(deployURL)
+	if err != nil || (target.Scheme != "http" && target.Scheme != "https") || target.Host == "" || target.User != nil {
+		return "", nil
+	}
+	a, err := o.EnsureRemote(projectID, int(n), target)
+	if err != nil {
+		return "", err
+	}
+	host := "127.0.0.1"
+	if r.Host != "" {
+		host = hostName(r.Host)
+	}
+	u := fmt.Sprintf("http://%s:%d/", host, a.Port)
+	if a.Token != nil {
+		u += "?" + TokenParam + "=" + *a.Token
+	}
+	return u, nil
+}

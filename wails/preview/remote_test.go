@@ -201,3 +201,17 @@ func TestEnsureRemoteChecksTheTargetAndReusesOrReplacesTheOrigin(t *testing.T) {
 func raw2(port int) (*http.Response, error) {
 	return http.Get(fmt.Sprintf("http://127.0.0.1:%d/", port))
 }
+
+// Catches: a frame address on the wrong host (the preview cookie would not be same-site with the
+// app), a missing first-load token, or a non-http deployment URL getting an origin.
+func TestFrameRemoteAddressesTheOriginOnTheHostTheAppUsed(t *testing.T) {
+	e := newRemoteEnv(t, daemonToken)
+	req := httptest.NewRequest("GET", "http://orso.localhost:7800/api/x", nil)
+	got := must(e.origins.FrameRemote(req, "site", 7, e.deploy.URL))
+	if want := fmt.Sprintf("http://orso.localhost:%d/?t=%s", e.remote.Port, *e.remote.Token); got != want {
+		t.Fatal(got, want)
+	}
+	if got := must(e.origins.FrameRemote(req, "site", 7, "javascript:alert(1)")); got != "" {
+		t.Fatal(got)
+	}
+}
