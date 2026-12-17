@@ -446,7 +446,7 @@ func validateMerged(c *Collection, merged *Obj) error {
 
 func fileMode(p string) (fs.FileMode, error) { return modeOf(p) }
 
-// saveLocal merges, validates and renders a settings-backed save old is nil
+// saveLocal merges, validates and renders a settings-backed save. old is nil
 // on create.
 func saveLocal(c *Collection, target string, req *saveRequest, created, merge bool) (old *string, mode fs.FileMode, source string, err error) {
 	mode = 0o644

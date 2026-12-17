@@ -22,7 +22,8 @@ type Identity interface {
 	Identity() (name, email string)
 }
 
-// Deps are the other modules content works with; nil members mean "none": events go nowhere, and commit templates get empty user tokens.
+// Deps are the other modules content works with; nil members mean "none": events go nowhere,
+// and commit templates get empty user tokens.
 type Deps struct {
 	Events   Events
 	Identity Identity

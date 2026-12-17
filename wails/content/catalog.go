@@ -113,16 +113,6 @@ func opsResolve(nodeType string, ops *Obj) *ContentOps {
 	return r
 }
 
-func optStr2(o *Obj, k string, good *bool) *string {
-	v := o.V(k)
-	if v == nil {
-		return nil
-	}
-	s, ok := asStr(v)
-	*good = *good && ok
-	return &s
-}
-
 // supported: the loader names a relative base and a pattern this daemon can list.
 func supported(c *Collection) bool {
 	base, ok1 := asStr(path2(c.Loader, "base"))
@@ -264,7 +254,7 @@ func fileSingletonID(p, fallback string) string {
 	return name
 }
 
-// finish applies editability, .
+// finish sets each collection's Editable flag, and a default Reason when it is read-only.
 func finish(collections []*Collection) []*Collection {
 	for _, c := range collections {
 		c.Editable = !c.Hidden && c.SupportedForEditing && supported(c) && c.Fields != nil && !requiredUnsupported(c.Fields)

@@ -296,6 +296,8 @@ func (d *DevServers) getPath() string {
 }
 
 // ContentToken: the token the project's current dev server was started with.
+// shortcut: the daemon no longer calls /__orso, so only sites still running the orso() integration
+// read ORSO_CONTENT_TOKEN; remove the token with packages/astro (slice 5 of #413).
 func (d *DevServers) ContentToken(id string) (string, bool) {
 	d.stateMu.Lock()
 	defer d.stateMu.Unlock()
