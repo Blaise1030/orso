@@ -7,7 +7,7 @@ import path from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { repoRoot, startorso, type orsoEnv } from "../../fixtures/daemon";
+import { api, repoRoot, startorso, type orsoEnv } from "../../fixtures/daemon";
 
 let orso: orsoEnv;
 test.beforeEach(async () => {
@@ -22,6 +22,8 @@ test.afterEach(async ({ page }) => {
 test("projects, GitHub account, chat history and rail order carry over from the Rust daemon", async ({ page }) => {
   // Nothing in localStorage but the chat layout: the dismissal must come from setup-dismissed.
   await page.addInitScript(() => localStorage.setItem("orso.chat.panelLayout", "sidebar"));
+  // The Code tab is off until turned on in Settings, and the saved order puts it first.
+  await api(orso.origin, orso.token, "PUT", "/api/setup/features", { enabled: ["code"] });
   await page.goto(`${orso.origin}/?t=${orso.token}`);
   await expect(page.getByTestId("project-grid")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId("setup-check")).toHaveCount(0);

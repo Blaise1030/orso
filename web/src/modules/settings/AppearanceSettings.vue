@@ -7,6 +7,7 @@ import USelect from "@nuxt/ui/components/Select.vue";
 import USwitch from "@nuxt/ui/components/Switch.vue";
 import { useChatPanelLayout, type ChatPanelLayout } from "@/lib/chatPanelLayout";
 import { useChatSteps } from "@/lib/chatSteps";
+import { isFeatureOn, setFeature } from "@/lib/features";
 import { useTheme, type ThemePreference } from "@/lib/theme";
 import {
   SOUND_PACKS,
@@ -162,6 +163,23 @@ function playSample() {
             aria-label="Show assistant steps"
             data-testid="appearance-show-steps"
             @update:model-value="chatSteps.set"
+          />
+        </template>
+      </SettingsRow>
+    </SettingsSection>
+
+    <SettingsSection label="Project tabs" icon="i-hugeicons-source-code">
+      <SettingsRow
+        icon="i-hugeicons-source-code"
+        title="Code"
+        description="Adds a Code tab to each project, where you browse and edit the site's files. Off by default."
+      >
+        <template #actions>
+          <USwitch
+            :model-value="isFeatureOn('code')"
+            aria-label="Code tab"
+            data-testid="appearance-code-tab"
+            @update:model-value="(on: boolean) => setFeature('code', on)"
           />
         </template>
       </SettingsRow>

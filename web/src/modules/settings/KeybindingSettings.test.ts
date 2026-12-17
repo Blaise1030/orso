@@ -47,8 +47,14 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 // These cover every action, so Plugins (an experimental tab, off by default) is turned on;
 // AppSettingsPage.test.ts covers its Go to key staying out of the list while it is off.
-beforeEach(() => setFeature("plugins", true));
-afterEach(() => setFeature("plugins", false));
+beforeEach(() => {
+  setFeature("plugins", true);
+  setFeature("code", true);
+});
+afterEach(() => {
+  setFeature("plugins", false);
+  setFeature("code", false);
+});
 
 describe("the Keybindings section", () => {
   it("lists every action with its label and binding, and Reset only where it differs (F4.1)", async () => {

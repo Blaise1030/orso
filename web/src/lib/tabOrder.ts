@@ -25,10 +25,15 @@ export const HIDDEN_TABS: ReadonlySet<ProjectTab> = new Set<ProjectTab>(["review
 
 /**
  * Whether a tab is left out of the rail, its keys and the first tab a project opens on: the
- * always-hidden ones above, and Plugins until its experimental feature is turned on. Reactive.
+ * always-hidden ones above, and Plugins and Code until they're turned on in Settings. Reactive.
  */
 export function isTabHidden(tab: ProjectTab): boolean {
-  return HIDDEN_TABS.has(tab) || (tab === "plugins" && !isFeatureOn("plugins"));
+  return HIDDEN_TABS.has(tab) || (isOptionalTab(tab) && !isFeatureOn(tab));
+}
+
+/** Tabs that are off until the designer turns them on in App settings. */
+export function isOptionalTab(tab: ProjectTab | null): tab is "plugins" | "code" {
+  return tab === "plugins" || tab === "code";
 }
 
 function readSaved(): unknown {
