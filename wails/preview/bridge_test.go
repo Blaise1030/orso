@@ -35,3 +35,14 @@ func TestBridgeGoesRightAfterTheHeadTag(t *testing.T) {
 		}
 	}
 }
+
+func TestAPageGetsExactlyOneBridge(t *testing.T) {
+	script := BridgeScript(`post("orso:preview")`, []string{"http://127.0.0.1:7800"})
+	once, ok := withBridge([]byte("<html><head></head><body></body></html>"), script)
+	if !ok || strings.Count(string(once), "orso:preview") != 1 {
+		t.Fatalf("%q", once)
+	}
+	if again, ok := withBridge(once, script); ok {
+		t.Fatalf("a second bridge: %q", again)
+	}
+}

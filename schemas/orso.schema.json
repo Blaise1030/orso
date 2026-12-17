@@ -12,7 +12,7 @@
     },
     "root": {
       "type": "string",
-      "description": "Site folder relative to the repo root, containing an astro.config.* file. Default \".\" (the repo root itself). An empty string means unset."
+      "description": "Site folder relative to the repo root, the one with your site's package.json. Default \".\" (the repo root itself). An empty string means unset."
     },
     "installDir": {
       "type": "string",

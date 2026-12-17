@@ -193,15 +193,7 @@ func validateRoot(project, value string) (string, string) {
 	if meta, err := os.Stat(canon); err != nil || !meta.IsDir() {
 		return "", "must be a directory"
 	}
-	entries, _ := os.ReadDir(canon)
-	for _, e := range entries {
-		if strings.HasPrefix(e.Name(), "astro.config.") {
-			if meta, err := os.Stat(filepath.Join(canon, e.Name())); err == nil && meta.Mode().IsRegular() {
-				return normalized, ""
-			}
-		}
-	}
-	return "", "must contain an astro.config.* file"
+	return normalized, ""
 }
 
 func componentsOf(raw *Obj, errs map[string]string) *Obj {

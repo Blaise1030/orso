@@ -39,6 +39,37 @@ var SettingsFiles = []string{SettingsYAML, SettingsJSON}
 // DefaultPRLabels are the labels on orso's pull requests when the file sets no prLabels.
 var DefaultPRLabels = []string{"orso"}
 
+// DefaultDevFor is the dev command for a site with no `dev` setting: Next.js and Nuxt name the
+// host flag differently and reject --ignore-lock; any other site (or an unreadable package.json)
+// gets DefaultDev.
+func DefaultDevFor(packageJSON []byte) string {
+	var pkg struct {
+		Dependencies    map[string]any `json:"dependencies"`
+		DevDependencies map[string]any `json:"devDependencies"`
+	}
+	if json.Unmarshal(packageJSON, &pkg) != nil {
+		return DefaultDev
+	}
+	has := func(name string) bool {
+		_, a := pkg.Dependencies[name]
+		_, b := pkg.DevDependencies[name]
+		return a || b
+	}
+	switch {
+	case has("next"):
+		return "npm run dev -- --port {port} --hostname {host}"
+	case has("nuxt"):
+		return "npm run dev -- --port {port} --host {host}"
+	}
+	return DefaultDev
+}
+
+// devFor is DefaultDevFor for the package.json in dir.
+func devFor(dir string) string {
+	b, _ := os.ReadFile(filepath.Join(dir, "package.json"))
+	return DefaultDevFor(b)
+}
+
 // FieldErrors maps a field (or "_file") to its problem; JSON-encoded in key order like BTreeMap.
 type FieldErrors map[string]string
 
@@ -240,21 +271,6 @@ func stringField(raw Object, key string, errs FieldErrors) (string, bool) {
 	return s, s != ""
 }
 
-func hasAstroConfig(dir string) bool {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return false
-	}
-	for _, e := range entries {
-		if strings.HasPrefix(e.Name(), "astro.config.") {
-			if meta, err := os.Stat(filepath.Join(dir, e.Name())); err == nil && meta.Mode().IsRegular() {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 func canonical(path string) (string, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
@@ -265,7 +281,7 @@ func canonical(path string) (string, error) {
 
 // validateDir checks a directory field (root/installDir) and returns its normalized value, or
 // records an error under key.
-func validateDir(project, key, value string, explicit, requireAstro bool, errs FieldErrors) (string, bool) {
+func validateDir(project, key, value string, errs FieldErrors) (string, bool) {
 	if filepath.IsAbs(value) || strings.HasPrefix(value, "/") {
 		errs[key] = "must be a relative path"
 		return "", false
@@ -289,10 +305,6 @@ func validateDir(project, key, value string, explicit, requireAstro bool, errs F
 		errs[key] = "must be a directory"
 		return "", false
 	}
-	if requireAstro && explicit && !hasAstroConfig(canon) {
-		errs[key] = "must contain an astro.config.* file"
-		return "", false
-	}
 	return normalized, true
 }
 
@@ -304,7 +316,7 @@ func Validate(project string, raw Object, content ContentParser) (*ProjectSettin
 	errs := FieldErrors{}
 	out := Defaults()
 
-	dir := func(key string, requireAstro bool, def string) string {
+	dir := func(key, def string) string {
 		value, set := stringField(raw, key, errs)
 		if !set {
 			if _, bad := errs[key]; bad {
@@ -312,14 +324,15 @@ func Validate(project string, raw Object, content ContentParser) (*ProjectSettin
 			}
 			value = def
 		}
-		v, _ := validateDir(project, key, value, set, requireAstro, errs)
+		v, _ := validateDir(project, key, value, errs)
 		return v
 	}
-	out.Root = dir("root", true, d.Root)
-	out.InstallDir = dir("installDir", false, d.InstallDir)
+	out.Root = dir("root", d.Root)
+	out.InstallDir = dir("installDir", d.InstallDir)
 	if v, set := stringField(raw, "install", errs); set {
 		out.Install = v
 	}
+	out.Dev = devFor(joinRel(project, out.Root))
 	if v, set := stringField(raw, "dev", errs); set {
 		if strings.Contains(v, "{port}") {
 			out.Dev = v
@@ -455,7 +468,9 @@ func Load(project string, content ContentParser) (*ProjectSettings, FieldErrors)
 	file := SettingsFile(project)
 	b, err := os.ReadFile(filepath.Join(project, file))
 	if errors.Is(err, fs.ErrNotExist) {
-		return Defaults(), nil
+		s := Defaults()
+		s.Dev = devFor(project)
+		return s, nil
 	}
 	if err == nil && !utf8.Valid(b) {
 		err = errors.New("stream did not contain valid UTF-8")
@@ -509,7 +524,7 @@ func InstallDirLenient(project string) string {
 	if !set {
 		return project
 	}
-	if normalized, ok := validateDir(project, "installDir", value, true, false, errs); ok {
+	if normalized, ok := validateDir(project, "installDir", value, errs); ok {
 		return joinRel(project, normalized)
 	}
 	return project
