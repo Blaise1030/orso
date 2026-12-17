@@ -218,7 +218,10 @@ export interface ReviewPreview {
   state: "deploying" | "ready" | "failed" | "none";
   /** The head commit this describes. */
   headSha: string;
-  url?: string;
+  /** What the frame loads: the daemon's remote preview origin for the deployment (`?t=` is its first-load token); "" for none. */
+  url: string;
+  /** The deployment's own address, for a link to share. */
+  deployUrl?: string;
   liveUrl?: string;
 }
 
@@ -452,6 +455,14 @@ export type UiChunk =
       tool_call: Record<string, unknown>;
       options: unknown;
     }
+  | {
+      /** The agent asks the person something (ACP form elicitation); answered with /answer. */
+      type: "question";
+      session_id: string;
+      request_id: string;
+      message: string;
+      requested_schema: unknown;
+    }
   | { type: "turn_end"; session_id: string; stop_reason: string }
   | { type: "unknown"; session_id: string; update: unknown }
   | { type: "error"; message: string }
@@ -470,7 +481,7 @@ export interface ChatHistory {
   provider: string;
   model: string | null;
   running: boolean;
-  /** Request ids of permission prompts the agent is still blocked on. */
+  /** Request ids of permission prompts and questions the agent is still blocked on. */
   pendingPermissions?: string[];
 }
 

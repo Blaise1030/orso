@@ -97,12 +97,12 @@ describe("F1.8: the tool is disabled when no frame's page can take a comment", (
   it("is available until every frame has a reason, and the reason is the frames' own", () => {
     const { store } = setup();
     expect(store.disabledReason).toBeNull();
-    store.setFrameReasons({ desktop: "Update the Orso Astro integration" });
+    store.setFrameReasons({ desktop: "Remove the old Orso integration from this site" });
     expect(store.disabledReason).toBeNull();
-    store.setFrameReasons({ desktop: "Update the Orso Astro integration", tablet: "Update the Orso Astro integration", mobile: null });
+    store.setFrameReasons({ desktop: "Remove the old Orso integration from this site", tablet: "Remove the old Orso integration from this site", mobile: null });
     expect(store.disabledReason).toBeNull();
-    store.setFrameReasons({ desktop: "Update the Orso Astro integration", tablet: "Update the Orso Astro integration", mobile: "Update the Orso Astro integration" });
-    expect(store.disabledReason).toBe("Update the Orso Astro integration");
+    store.setFrameReasons({ desktop: "Remove the old Orso integration from this site", tablet: "Remove the old Orso integration from this site", mobile: "Remove the old Orso integration from this site" });
+    expect(store.disabledReason).toBe("Remove the old Orso integration from this site");
   });
 
   it("names each distinct reason once when the frames differ", () => {

@@ -27,9 +27,13 @@ export type BridgeMessage =
    * `element.screenshot`, when present, is a PNG data URL the page took of the element. Comment
    * mode adds where the click landed and the page it was on.
    */
-  | { type: typeof BRIDGE_TYPE; op: "pick"; element: PickedElement; point?: PickPoint; path?: string }
+  | { type: typeof BRIDGE_TYPE; op: "pick"; element: PickedElement; point?: PickPoint; path?: string; shot?: number }
+  /** The picture of the pick numbered `id` (`shot` on its `pick`), sent once the page took it. */
+  | { type: typeof BRIDGE_TYPE; op: "pick-shot"; id: number; screenshot: string }
   /** A shortcut key pressed inside the page, and whether focus was in a field there. */
   | { type: typeof BRIDGE_TYPE; op: "key"; key: BridgeKey; editable: boolean }
+  /** A ⌘/Ctrl key pressed inside the frame, so an app shortcut still works while the page has focus. */
+  | { type: typeof BRIDGE_TYPE; op: "shortcut"; key: string; code: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean }
   /**
    * A pin in the page was clicked. A canvas comment pin also says where its marker is in the
    * frame (`cx`, `cy`, the frame's viewport px); a review pin sends only its id.
@@ -60,6 +64,12 @@ export function isBridgeMessage(data: unknown): data is BridgeMessage {
   if (message.op === "ready") return typeof message.version === "number";
   if (message.op === "key") {
     return (message.key === "c" || message.key === "v" || message.key === "Escape") && typeof message.editable === "boolean";
+  }
+  if (message.op === "shortcut") {
+    return (
+      isString(message.key) && isString(message.code) &&
+      ["metaKey", "ctrlKey", "altKey", "shiftKey"].every((k) => typeof message[k] === "boolean")
+    );
   }
   if (message.op === "pin") {
     const sane = (n: unknown) => typeof n === "number" && Number.isFinite(n) && Math.abs(n) <= 1e7;
@@ -93,7 +103,10 @@ export function isBridgeMessage(data: unknown): data is BridgeMessage {
       optionalString(error.hint)
     );
   }
+  const shotId = (n: unknown) => typeof n === "number" && Number.isInteger(n) && n > 0;
+  if (message.op === "pick-shot") return shotId(message.id) && isString(message.screenshot) && PNG_DATA_URL.test(message.screenshot);
   if (message.op !== "pick") return false;
+  if (message.shot !== undefined && !shotId(message.shot)) return false;
   const element = message.element as Record<string, unknown> | null;
   const point = message.point as Record<string, unknown> | undefined;
   if (point !== undefined) {

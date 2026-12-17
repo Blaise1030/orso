@@ -5,7 +5,7 @@ import { useDaemon } from "@/core/daemon";
 import type { DevserverState } from "@/core/types";
 import { errorMessage, readPref, writePref } from "@orso/utils";
 import { useAgentOutboxStore } from "@/modules/chat";
-import type { PickedElement } from "./elementPicker";
+import { elementPrompt, type PickedElement } from "./elementPicker";
 import { DEVICE_WIDTH, type Device } from "@/components/ui/browser-frame";
 import { crashPrompt, pageErrorPrompt, type PageError } from "./pageErrors";
 
@@ -88,6 +88,11 @@ export const usePreviewStore = defineStore("preview", () => {
   function pick(element: PickedElement) {
     outbox.send({ kind: "element", element });
     picking.value = false;
+  }
+
+  /** The picked element's screenshot was saved: its badge now names the file for the agent. */
+  function attachPickScreenshot(element: PickedElement, screenshot: string) {
+    outbox.replace(elementPrompt(element).trim(), elementPrompt({ ...element, screenshot }).trim());
   }
 
   /** Put a fix request for a page error in the agent's input, to edit before sending. */
@@ -176,6 +181,7 @@ export const usePreviewStore = defineStore("preview", () => {
     toggleDark,
     setPicking,
     pick,
+    attachPickScreenshot,
     fixPageError,
     fixCheck,
     fixCrash,

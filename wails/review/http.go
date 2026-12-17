@@ -108,6 +108,9 @@ type Deps struct {
 	GitHub   GitHub
 	// Labels is settings::pr_labels(dir).
 	Labels func(dir string) []string
+	// Frame is the remote preview origin's address for change n's deployment at deployURL (the
+	// request names the host the app reaches the daemon by).
+	Frame func(r *http.Request, projectID string, n uint64, deployURL string) (string, error)
 	// Scope is settings' site prefix ("site/", "" for the whole repo) the diff is limited to.
 	Scope func(dir string) string
 }
@@ -671,8 +674,11 @@ func (h handlers) shots(r *http.Request, req ShotReviewIn) error {
 type ReviewPreview struct {
 	State   string `json:"state"`
 	HeadSha string `json:"headSha"`
-	URL     string `json:"url,omitempty"`
-	LiveURL string `json:"liveUrl,omitempty"`
+	// URL is what the frame loads: the remote preview origin of the deployment, "" for none.
+	URL string `json:"url"`
+	// DeployURL is the deployment's own address, for a link to share.
+	DeployURL string `json:"deployUrl,omitempty"`
+	LiveURL   string `json:"liveUrl,omitempty"`
 }
 
 // GET /api/projects/{id}/reviews/{n}/preview → ReviewPreview of the change's current head.
@@ -719,7 +725,10 @@ func (h handlers) reviewPreview(r *http.Request) (*ReviewPreview, error) {
 	<-done
 	out := &ReviewPreview{State: previewState(url, deploy), HeadSha: d.HeadSha, LiveURL: live}
 	if url != nil {
-		out.URL = *url
+		out.DeployURL = *url
+		if out.URL, err = h.Frame(r, r.PathValue("id"), n, *url); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }

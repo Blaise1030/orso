@@ -18,6 +18,7 @@ import { useCommentsStore } from "./comments";
 import { usePinMenuStore } from "./pinMenu";
 import PreviewCanvas from "./PreviewCanvas.vue";
 import { useChatPanelLayout } from "@/lib/chatPanelLayout";
+import { isMacPlatform } from "@/lib/desktop";
 
 /** The project's preview origin: the daemon's host (the test page's), its own port. */
 const PORT = 56066;
@@ -256,6 +257,25 @@ describe("PreviewPanel", () => {
     }
   });
 
+  it("toggles picking with the select-element shortcut, from the app or from inside the page", async () => {
+    const w = await mountPanel("ready", {}, { attach: true });
+    await bridgeWindow(w);
+    const store = usePreviewStore();
+    const mac = isMacPlatform();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "C", code: "KeyC", shiftKey: true, metaKey: mac, ctrlKey: !mac }));
+    await flushPromises();
+    expect(store.picking).toBe(true);
+    // The page has focus: the bridge forwards the key.
+    fromFrame(w, { op: "shortcut", key: "C", code: "KeyC", metaKey: mac, ctrlKey: !mac, altKey: false, shiftKey: true });
+    await flushPromises();
+    expect(store.picking).toBe(false);
+    // Another shortcut from the page does nothing here.
+    fromFrame(w, { op: "shortcut", key: "k", code: "KeyK", metaKey: mac, ctrlKey: !mac, altKey: false, shiftKey: false });
+    await flushPromises();
+    expect(store.picking).toBe(false);
+    w.unmount();
+  });
+
   it("drives picking over the bridge and mentions the pick with its screenshot", async () => {
     const attachChatFile = vi.fn(async () => "/state/shot.png");
     const w = await mountPanel("ready", { attachChatFile }, { attach: true });
@@ -278,14 +298,43 @@ describe("PreviewPanel", () => {
         screenshot: "data:image/png;base64,iVBORw0KGgo=",
       },
     });
+    // The mention lands at once, before the screenshot is saved…
+    const [message] = useAgentOutboxStore().messages;
+    expect(message).toMatchObject({ kind: "element", element: { label: "h1", file: "src/pages/index.astro" } });
+    expect((message as { element: { screenshot?: string } }).element.screenshot).toBeUndefined();
+    expect(store.picking).toBe(false);
+    // …and its badge then names the saved file.
     await flushPromises();
     expect(attachChatFile).toHaveBeenCalledWith("site-1", expect.any(Blob));
-    const [message] = useAgentOutboxStore().messages;
-    expect(message).toMatchObject({
-      kind: "element",
-      element: { label: "h1", file: "src/pages/index.astro", screenshot: "/state/shot.png" },
+    expect(useAgentOutboxStore().messages[1]).toEqual({
+      kind: "reference-update",
+      from: '[element <h1> "Hi" in src/pages/index.astro]',
+      to: '[element <h1> "Hi" in src/pages/index.astro] /state/shot.png',
     });
-    expect(store.picking).toBe(false);
+    w.unmount();
+  });
+
+  it("mentions a pick at once and attaches the screenshot that follows it", async () => {
+    const attachChatFile = vi.fn(async () => "/state/shot.png");
+    const w = await mountPanel("ready", { attachChatFile }, { attach: true });
+    await bridgeWindow(w);
+    fromFrame(w, { op: "pick", shot: 3, element: { label: "p", tag: "<p>", selector: "main > p", text: "" } });
+    const outbox = useAgentOutboxStore();
+    expect(outbox.messages).toEqual([
+      { kind: "element", element: { label: "p", tag: "<p>", selector: "main > p", text: "" } },
+    ]);
+    expect(attachChatFile).not.toHaveBeenCalled();
+    fromFrame(w, { op: "pick-shot", id: 3, screenshot: "data:image/png;base64,iVBORw0KGgo=" });
+    await flushPromises();
+    expect(outbox.messages[1]).toEqual({
+      kind: "reference-update",
+      from: "[element <p> at `main > p`]",
+      to: "[element <p> at `main > p`] /state/shot.png",
+    });
+    // A picture nobody is waiting for is ignored.
+    fromFrame(w, { op: "pick-shot", id: 3, screenshot: "data:image/png;base64,iVBORw0KGgo=" });
+    await flushPromises();
+    expect(outbox.messages).toHaveLength(2);
     w.unmount();
   });
 
@@ -501,7 +550,7 @@ describe("PreviewPanel", () => {
     it("F1.8: when no frame's page can take comments, the Comment button and the C shortcut stay off and the reason shows; they work again once the pages recover", async () => {
       const { w, comments } = await canvasPanel();
       const canvas = w.findComponent(PreviewCanvas);
-      const UPDATE = "Update the Orso Astro integration";
+      const UPDATE = "Remove the old Orso integration from this site";
       const off = { desktop: UPDATE, tablet: UPDATE, mobile: UPDATE };
 
       canvas.vm.$emit("reasons", off);
@@ -526,7 +575,7 @@ describe("PreviewPanel", () => {
 
     it("F1.8: while one frame can still take a comment, the button and C work", async () => {
       const { w, comments } = await canvasPanel();
-      const UPDATE = "Update the Orso Astro integration";
+      const UPDATE = "Remove the old Orso integration from this site";
       w.findComponent(PreviewCanvas).vm.$emit("reasons", { desktop: UPDATE, tablet: null, mobile: UPDATE });
       await flushPromises();
       expect(w.get("[data-testid='board-comment']").attributes("disabled")).toBeUndefined();

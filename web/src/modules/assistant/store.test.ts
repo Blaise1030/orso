@@ -712,4 +712,25 @@ describe("assistant store", () => {
     expect(removeAgent).toHaveBeenCalledWith("dsh");
     expect(setupStatus.mock.calls.length).toBeGreaterThan(loads);
   });
+  it("suggests registry agents that aren't added yet, in the suggested order", async () => {
+    const agent = (id: string) => ({ id, name: id, description: "", version: "1.0.0", platforms: ["npx"] });
+    const store = setup({
+      setupStatus: async () => status({ providers: [provider("opencode"), provider("gemini")] }),
+      setupRuntimes: async () => snapshot(),
+      acpRegistry: async () => [agent("cline"), agent("gemini"), agent("qwen-code"), agent("grok-build")],
+    });
+    await store.load();
+    await store.loadSuggestions();
+    expect(store.suggestions.map((a) => a.id)).toEqual(["grok-build", "qwen-code"]);
+  });
+
+  it("shows no suggestions when the registry can't be reached", async () => {
+    const store = setup({
+      acpRegistry: async () => {
+        throw new Error("offline");
+      },
+    });
+    await store.loadSuggestions();
+    expect(store.suggestions).toEqual([]);
+  });
 });

@@ -10,6 +10,7 @@ const router = () => createRouter({ history: createMemoryHistory(), routes });
 
 afterEach(() => {
   setFeature("plugins", false);
+  setFeature("code", false);
   localStorage.clear();
 });
 
@@ -38,6 +39,15 @@ describe("router", () => {
     const r = router();
     await r.push("/p/site/plugins");
     expect(r.currentRoute.value.path).toBe("/p/site/content");
+  });
+
+  it("sends a Code link to the first tab until Code is turned on", async () => {
+    const r = router();
+    await r.push("/p/site/code/src/index.astro");
+    expect(r.currentRoute.value.name).toBe("project-preview");
+    setFeature("code", true);
+    await r.push("/p/site/code/src/index.astro");
+    expect(r.currentRoute.value.name).toBe("project-code");
   });
 
   it("opens a Plugins link once Plugins is turned on", async () => {

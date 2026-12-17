@@ -48,7 +48,7 @@ const DEPLOY_SLOW = "Published. The site is taking longer than usual to update."
 const DEPLOY_UNVERIFIED = "Published. The site should update shortly.";
 /** One toast for the deploy being watched, so a later publish updates it instead of stacking. */
 const DEPLOY_TOAST_ID = "orso-deploy";
-/** One toast for a failed conflict action: a repeat replaces it, and a later success closes it. */
+/** One toast for a failed conflict or sync action: a repeat replaces it, a later success or a branch switch closes it. */
 const CONFLICT_TOAST_ID = "changes-conflict";
 
 export const SQUASH_UNAVAILABLE =
@@ -372,6 +372,7 @@ export const useChangesStore = defineStore("changes", () => {
         : await daemon.api.createChange(id, trimmed);
       projectId.value = id;
       active.value = change;
+      clearConflictNotice();
       prUrl.value = null;
       status.value = null;
       liveUrl.value = null;
@@ -406,6 +407,12 @@ export const useChangesStore = defineStore("changes", () => {
   }
 
   /** `remote` picks up a task PR's branch that isn't local yet. */
+  /** The writer left the branch a conflict was about: its error no longer applies. */
+  function clearConflictNotice() {
+    toast.dismiss(CONFLICT_TOAST_ID);
+    syncError.value = null;
+  }
+
   async function performSwitch(id: string, branch: string, remote = false): Promise<Change> {
     toast.info("Opening this draft…");
     // The old change's poll must not fire mid-switch.
@@ -418,6 +425,7 @@ export const useChangesStore = defineStore("changes", () => {
         : await daemon.api.switchChange(id, branch);
       projectId.value = id;
       active.value = change;
+      clearConflictNotice();
       prUrl.value = change.prUrl ?? null;
       status.value = null;
       liveUrl.value = null;
@@ -473,7 +481,7 @@ export const useChangesStore = defineStore("changes", () => {
     const provider = useAgentProvidersStore().preferred;
     if (!provider) {
       syncError.value = SYNC_UNAVAILABLE;
-      toast.error(SYNC_UNAVAILABLE);
+      toast.error(SYNC_UNAVAILABLE, { id: CONFLICT_TOAST_ID });
       return;
     }
     syncError.value = null;
@@ -486,7 +494,7 @@ export const useChangesStore = defineStore("changes", () => {
     } catch {
       // The daemon's own copy talks about git, so only our plain sentence is shown.
       syncError.value = SYNC_START_FAILED;
-      toast.error(SYNC_START_FAILED);
+      toast.error(SYNC_START_FAILED, { id: CONFLICT_TOAST_ID });
     }
   }
 
@@ -515,7 +523,7 @@ export const useChangesStore = defineStore("changes", () => {
         return;
       }
       syncError.value = SYNC_REQUEST_FAILED;
-      toast.error(SYNC_REQUEST_FAILED);
+      toast.error(SYNC_REQUEST_FAILED, { id: CONFLICT_TOAST_ID });
     }
   }
 
@@ -527,7 +535,7 @@ export const useChangesStore = defineStore("changes", () => {
     } catch {
       // The session may be gone (a combine can finish, or another tab ended it).
       // Never reject: the click gets one plain line instead of an unhandled error.
-      toast.error(SYNC_REQUEST_FAILED);
+      toast.error(SYNC_REQUEST_FAILED, { id: CONFLICT_TOAST_ID });
     }
   }
 
@@ -737,6 +745,7 @@ export const useChangesStore = defineStore("changes", () => {
         await daemon.api.leaveChange(id);
         projectId.value = id;
         active.value = null;
+        clearConflictNotice();
         prUrl.value = null;
         status.value = null;
         protectionHint.value = null;

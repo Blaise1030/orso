@@ -20,6 +20,9 @@ import { frameHref, framePath } from "@orso/utils";
 import { type PickedElement, relativeFile } from "./elementPicker";
 import { BRIDGE_TYPE, dataUrlToBlob, isBridgeMessage } from "./frameBridge";
 import { useChatPanelLayout } from "@/lib/chatPanelLayout";
+import { isMacPlatform } from "@/lib/desktop";
+import { useActionHandler } from "@/lib/keybindingDispatch";
+import { bindingFor, bindingKbds, matchesEvent } from "@/lib/keybindings";
 import { insetShellClass } from "@/lib/insetShell";
 import { auditHtml, type PageAudit } from "./checks/auditDocument";
 import type { Finding } from "./checks/findings";
@@ -72,8 +75,8 @@ const state = computed<DevserverState>(
  * The daemon serves the preview at the root of an origin of its own (a loopback port that
  * proxies the dev server), so the site runs with base `/` as in production. The frame is
  * therefore always cross-origin: everything the panel does inside it (picking, appearance,
- * address, errors, Page details) goes through the bridge the orso Astro integration injects
- * into every dev page (see `packages/astro/src/bridge.js`), and messages are exchanged with
+ * address, errors, Page details) goes through the bridge orso injects
+ * into every dev page (see `packages/bridge/bridge.js`), and messages are exchanged with
  * that origin only.
  */
 const access = ref<PreviewAccess | null>(null);
@@ -354,6 +357,10 @@ function onFrameMessage(e: MessageEvent) {
     case "cancel":
       store.setPicking(false);
       return;
+    case "shortcut":
+      // Only this shortcut is taken from the page, so a site can't drive the rest of the app.
+      if (matchesEvent(bindingFor("selectElement"), e.data as unknown as KeyboardEvent, isMacPlatform())) togglePicking();
+      return;
     case "fix":
       store.fixCheck(e.data.text);
       return;
@@ -366,8 +373,14 @@ function onFrameMessage(e: MessageEvent) {
     case "pick":
       // A comment-mode click belongs to the canvas, not to the chat's input.
       if (e.data.point) return;
-      void pickElement(e.data.element);
+      pickElement(e.data.element, e.data.shot);
       return;
+    case "pick-shot": {
+      const mention = shotsComing.get(e.data.id);
+      shotsComing.delete(e.data.id);
+      if (mention) void attachScreenshot(mention, e.data.screenshot);
+      return;
+    }
   }
 }
 
@@ -406,6 +419,13 @@ function onFrameKey(input: KeyInput) {
   if (input.key === "Escape" && !input.editable) pinMenu.close();
   comments.handleKey({ ...input, editable: input.editable || isEditableTarget(document.activeElement) });
 }
+
+/** The select-element shortcut: same as the toolbar button, while the preview is on screen. */
+function togglePicking() {
+  if (state.value !== "ready" || crossSite.value || !isShown()) return;
+  store.setPicking(!store.picking);
+}
+useActionHandler("selectElement", togglePicking);
 
 function toggleComment() {
   store.setPicking(false);
@@ -611,26 +631,33 @@ function syncPicker() {
   postToFrame(store.picking ? "pick:start" : "pick:stop");
 }
 
+/** Picks whose screenshot the page is still taking, by the `shot` number it gave them. */
+const shotsComing = new Map<number, PickedElement>();
+
 /**
- * Mention a picked element. The page sends its screenshot as a data URL; the daemon saves it
- * for the agent, and the mention carries the saved file's path instead.
+ * Mention a picked element at once. Its screenshot (a PNG data URL, sent with the pick by an
+ * older bridge or after it as `pick-shot`) is saved by the daemon later, and the badge then
+ * names the saved file for the agent.
  */
-async function pickElement(picked: PickedElement) {
-  const projectId = props.projectId;
+function pickElement(picked: PickedElement, shot?: number) {
   const { screenshot, ...rest } = picked;
   const mention: PickedElement = rest;
-  if (mention.file) mention.file = relativeFile(mention.file, projectId);
+  if (mention.file) mention.file = relativeFile(mention.file, props.projectId);
   store.setPicking(false);
-  const shot = screenshot ? dataUrlToBlob(screenshot) : null;
-  if (shot) {
-    try {
-      mention.screenshot = await daemon.api.attachChatFile(projectId, shot);
-    } catch (e) {
-      // The mention is still useful without the picture.
-      console.warn("element screenshot failed", e);
-    }
-  }
   store.pick(mention);
+  if (screenshot) void attachScreenshot(mention, screenshot);
+  else if (shot !== undefined) shotsComing.set(shot, mention);
+}
+
+async function attachScreenshot(mention: PickedElement, dataUrl: string) {
+  const blob = dataUrlToBlob(dataUrl);
+  if (!blob) return;
+  try {
+    store.attachPickScreenshot(mention, await daemon.api.attachChatFile(props.projectId, blob));
+  } catch (e) {
+    // The mention is still useful without the picture.
+    console.warn("element screenshot failed", e);
+  }
 }
 
 watch(() => store.picking, syncPicker);
@@ -788,7 +815,10 @@ function newPage() {
             <span :data-testid="item.testid">{{ item.label }}</span>
           </template>
         </UDropdownMenu>
-        <UTooltip :text="store.picking ? 'Cancel selection (Esc)' : 'Select an element to mention in the chat'">
+        <UTooltip
+          :text="store.picking ? 'Cancel selection (Esc)' : 'Select an element to mention in the chat'"
+          :kbds="store.picking ? undefined : bindingKbds('selectElement')"
+        >
           <UButton
             color="neutral"
             :variant="store.picking ? 'soft' : 'ghost'"

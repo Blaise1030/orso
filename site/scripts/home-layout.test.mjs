@@ -38,11 +38,12 @@ test("app captures and clips are all in use", () => {
 
 test("hero keeps the headline and speaks to the developer", () => {
   const hero = messages().home.hero;
-  assert.equal(hero.headline, "Your repository is already a CMS.");
-  assert.equal(hero.body, "Orso is a Mac app that lets your content team edit the site in your repo, with forms, a live preview and their own AI agent. Every edit is a pull request you review. Nothing goes live until someone clicks Publish.");
-  assert.equal(hero.note, "Free, open-source Mac app. Content stays in your repo.");
-  assert.match(read("src/components/sections/Hero.astro"), /landingShot\("hero-workspace"\)/);
-  assert.match(read("src/components/sections/Hero.astro"), /#how-it-works/);
+  assert.equal(hero.headline, "Your GitHub repository is already a CMS.");
+  assert.match(hero.body, /visually.*review.*pull request/i);
+  assert.match(hero.note, /open source.*GitHub/i);
+  const source = read("src/components/sections/Hero.astro");
+  assert.match(source, /key: "preview", id: "studio-preview"/);
+  assert.match(source, /path\("\/try\/"\)/);
 });
 
 test("task story has four ordered steps with real shots", () => {

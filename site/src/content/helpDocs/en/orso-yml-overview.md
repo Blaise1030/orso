@@ -9,7 +9,7 @@ order: 1
 
 Older projects keep the same settings in `orso.json`. orso reads `orso.json` only when there is no `orso.yml`, and once `orso.yml` exists it ignores `orso.json`. A new project always gets `orso.yml`.
 
-The file stays at the repo root even when your site is in a subfolder. In that case, set `root` to the folder that holds `astro.config.*`. Paths in `content` are then read from inside that folder. `installDir` and the `input` folder of `media` are still read from the repo root.
+The file stays at the repo root even when your site is in a subfolder. In that case, set `root` to the folder that holds the site's `package.json`. Paths in `content` are then read from inside that folder. `installDir` and the `input` folder of `media` are still read from the repo root.
 
 ## Edit it
 
@@ -97,7 +97,7 @@ The first line is a comment that points editors such as VS Code at orso's schema
 | Key | What it does | Article |
 | --- | --- | --- |
 | `$schema` | Points editors at the schema, in `orso.json`. orso keeps it and ignores it | This page |
-| `root` | The folder that holds `astro.config.*` | [Project](/help/orso-yml-project/) |
+| `root` | The folder that holds the site's `package.json` | [Project](/help/orso-yml-project/) |
 | `installDir` | The folder the install command runs in | [Project](/help/orso-yml-project/) |
 | `install` | The command that installs your site's packages | [Project](/help/orso-yml-project/) |
 | `dev` | The command that starts your site's dev server | [Project](/help/orso-yml-project/) |

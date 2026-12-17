@@ -1,0 +1,317 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+const noop = () => {};
+
+async function fakeWindow(source, extra = {}) {
+  const vm = await import("node:vm");
+  const posted = [];
+  const targets = [];
+  const listeners = {};
+  // Copied out of the sandbox, so they compare like plain objects.
+  const parent = {
+    postMessage: (m, target) => {
+      posted.push(JSON.parse(JSON.stringify(m)));
+      targets.push(target);
+    },
+  };
+  const doc = { addEventListener: noop, removeEventListener: noop, documentElement: { style: {} } };
+  const context = {
+    addEventListener: (type, fn) => (listeners[type] = fn),
+    removeEventListener: noop,
+    document: doc,
+    location: { href: "https://pr-3.site.test/pricing", pathname: "/pricing" },
+    parent,
+    URL,
+    ...extra,
+  };
+  context.window = context;
+  vm.runInNewContext(source, context);
+  const send = async (data, origin = "http://orso.localhost:7800") => {
+    listeners.message({ source: parent, origin, data: { type: "orso:preview", ...data } });
+    await new Promise((r) => setTimeout(r, 0));
+  };
+  const fire = (type, event) => listeners[type](event);
+  return { posted, targets, send, fire };
+}
+
+const bridgeSource = async () => {
+  const { readFileSync } = await import("node:fs");
+  return readFileSync(new URL("../bridge.js", import.meta.url), "utf8");
+};
+
+test("the bridge talks only to the app origins it was given, never to *", async () => {
+  const bridge = await bridgeSource();
+  const page = await fakeWindow(`(() => {
+    const __orsoAppOrigins = ["http://127.0.0.1:7800", "http://localhost:5173"];
+    ${bridge}
+  })();`);
+  // Before any handshake the page's address goes to each app origin by name.
+  assert.deepEqual(page.posted, [
+    { type: "orso:preview", op: "path", url: "https://pr-3.site.test/pricing" },
+    { type: "orso:preview", op: "path", url: "https://pr-3.site.test/pricing" },
+  ]);
+  assert.deepEqual(page.targets, ["http://127.0.0.1:7800", "http://localhost:5173"]);
+
+  // Another loopback page (some other local server framing the preview) is ignored.
+  await page.send({ op: "hello" }, "http://localhost:3000");
+  await page.send({ op: "snapshot" }, "http://127.0.0.1:7801");
+  assert.equal(page.posted.length, 2);
+
+  // The app's own origin gets answers, addressed to it alone.
+  await page.send({ op: "hello" }, "http://localhost:5173");
+  assert.deepEqual(page.posted.slice(2).map((m) => m.op), ["ready", "path"]);
+  assert.deepEqual(page.targets.slice(2), ["http://localhost:5173", "http://localhost:5173"]);
+  assert.ok(!page.targets.includes("*"));
+});
+
+test("the bridge reports the page's uncaught errors", async () => {
+  const bridge = await bridgeSource();
+  const page = await fakeWindow(`(() => {
+    const __orsoAppOrigins = ["http://127.0.0.1:7800"];
+    ${bridge}
+  })();`);
+  page.fire("error", {
+    error: Object.assign(new Error("boom"), { stack: "Error: boom\n    at x.js:1:2" }),
+    message: "boom",
+    filename: "http://127.0.0.1:4999/src/x.js",
+    lineno: 1,
+    colno: 2,
+  });
+  assert.deepEqual(page.posted.at(-1), {
+    type: "orso:preview",
+    op: "error",
+    error: {
+      kind: "runtime",
+      message: "Error: boom",
+      stack: "Error: boom\n    at x.js:1:2",
+      file: "http://127.0.0.1:4999/src/x.js:1:2",
+    },
+  });
+  // A cross-origin script's masked error carries nothing to fix, so it isn't reported.
+  const before = page.posted.length;
+  page.fire("error", { error: null, message: "Script error.", filename: "", lineno: 0, colno: 0 });
+  assert.equal(page.posted.length, before);
+  page.fire("unhandledrejection", { reason: "nope" });
+  assert.deepEqual(page.posted.at(-1).error, { kind: "runtime", message: "nope" });
+  // A later handshake replays the last error, so an app that missed it still shows it.
+  await page.send({ op: "hello" }, "http://127.0.0.1:7800");
+  assert.deepEqual(page.posted.at(-1), { type: "orso:preview", op: "error", error: { kind: "runtime", message: "nope" } });
+});
+
+test("the bridge answers the handshake and captures an area when it can", async () => {
+  const { readFileSync } = await import("node:fs");
+  const bridge = readFileSync(new URL("../bridge.js", import.meta.url), "utf8");
+  const withCapture = `(() => {
+    async function __orsoCaptureRect(rect) { return "data:image/png;base64," + rect.width + "x" + rect.height; }
+    ${bridge}
+  })();`;
+  const page = await fakeWindow(withCapture);
+  // No app origins named (a deployed build): nothing goes out before the handshake.
+  assert.deepEqual(page.posted, []);
+  await page.send({ op: "hello" });
+  assert.deepEqual(page.posted[0], { type: "orso:preview", op: "ready", version: 4, capture: true, pins: true });
+  assert.deepEqual(page.posted[1], { type: "orso:preview", op: "path", url: "https://pr-3.site.test/pricing" });
+  assert.deepEqual(page.targets, ["http://orso.localhost:7800", "http://orso.localhost:7800"]);
+  await page.send({ op: "capture", id: 7, rect: { x: 1, y: 2, width: 30, height: 40 } });
+  assert.deepEqual(page.posted.at(-1), { type: "orso:preview", op: "capture", id: 7, ok: true, dataUrl: "data:image/png;base64,30x40" });
+  // Only a loopback parent (orso itself) is answered.
+  const before = page.posted.length;
+  await page.send({ op: "hello" }, "https://evil.example");
+  assert.equal(page.posted.length, before);
+
+  // The dev bridge says it can't capture.
+  const dev = await fakeWindow(bridge);
+  await dev.send({ op: "hello" });
+  assert.equal(dev.posted.find((m) => m.op === "ready").capture, false);
+  await dev.send({ op: "capture", id: 1, rect: { x: 0, y: 0, width: 10, height: 10 } });
+  assert.deepEqual(dev.posted.at(-1), {
+    type: "orso:preview",
+    op: "capture",
+    id: 1,
+    ok: false,
+    error: "This preview can't capture itself.",
+  });
+});
+
+test("the bridge says how far the page is scrolled", async () => {
+  const page = await fakeWindow(await bridgeSource(), { scrollX: 0, scrollY: 1840.5 });
+  await page.send({ op: "where", id: 4 });
+  assert.deepEqual(page.posted.at(-1), { type: "orso:preview", op: "where", id: 4, x: 0, y: 1840.5 });
+});
+
+/** Just enough DOM for the pin layer: elements with children, styles, text and listeners. */
+function fakeDom() {
+  const byId = {};
+  const make = (tag) => {
+    const el = {
+      tagName: tag.toUpperCase(),
+      children: [],
+      attrs: {},
+      listeners: {},
+      style: {},
+      textContent: "",
+      id: "",
+      setAttribute(k, v) {
+        this.attrs[k] = String(v);
+      },
+      append(...kids) {
+        this.children.push(...kids);
+        for (const k of kids) if (k.id) byId[k.id] = k;
+      },
+      remove() {
+        delete byId[this.id];
+        root.children = root.children.filter((c) => c !== this);
+      },
+      addEventListener(type, fn) {
+        this.listeners[type] = fn;
+      },
+    };
+    return el;
+  };
+  const root = make("html");
+  root.style = {};
+  return {
+    root,
+    document: {
+      addEventListener: noop,
+      removeEventListener: noop,
+      documentElement: root,
+      createElement: make,
+      getElementById: (id) => byId[id] ?? null,
+    },
+  };
+}
+
+test("the bridge pins comments on the page they were left on, and says which was clicked", async () => {
+  const dom = fakeDom();
+  const location = { href: "https://pr-3.site.test/pricing", pathname: "/pricing" };
+  let shotLayerShown = null;
+  const page = await fakeWindow(
+    `(() => {
+      async function __orsoCaptureRect() {
+        const layer = document.getElementById("__orso-pins");
+        shot(layer ? layer.style.display : "none");
+        return "data:image/png;base64,x";
+      }
+      ${await bridgeSource()}
+    })();`,
+    { document: dom.document, location, shot: (d) => (shotLayerShown = d !== "none") },
+  );
+  const layer = () => dom.document.getElementById("__orso-pins");
+  await page.send({
+    op: "pins",
+    pins: [
+      { id: "r1-1", n: 1, path: "/pricing/", x: 10, y: 1800, w: 300, h: 120, title: "Hero is cut off" },
+      { id: "r1-2", n: 2, path: "/", x: 0, y: 0, w: 50, h: 50, title: "Other page" },
+      { id: "bad", n: "<b>3</b>", path: "/pricing", x: "nope", y: -5, w: 10, h: 10, title: "<img src=x>" },
+    ],
+  });
+  const boxes = layer().children;
+  assert.equal(boxes.length, 2, "only this page's pins");
+  assert.match(boxes[0].attrs.style, /left:10px;top:1800px;width:300px;height:120px/);
+  const dot = boxes[0].children[0];
+  assert.equal(dot.textContent, "1");
+  assert.equal(dot.attrs.title, "Hero is cut off");
+  // Bad numbers become 0 and text stays text.
+  assert.match(boxes[1].attrs.style, /left:0px;top:0px;/);
+  assert.equal(boxes[1].children[0].textContent, "<b>3</b>");
+  assert.equal(boxes[1].children[0].attrs.title, "<img src=x>");
+
+  dot.listeners.click({ preventDefault: noop, stopPropagation: noop });
+  assert.deepEqual(page.posted.at(-1), { type: "orso:preview", op: "pin", id: "r1-1" });
+
+  // A screenshot never shows the pins; they come back after.
+  await page.send({ op: "capture", id: 9, rect: { x: 0, y: 0, width: 5, height: 5 } });
+  assert.equal(shotLayerShown, false);
+  assert.notEqual(layer().style.display, "none");
+
+  // Another page: its own pins. None: no layer.
+  location.pathname = "/";
+  page.fire("popstate", {});
+  assert.equal(layer().children.length, 1);
+  await page.send({ op: "pins", pins: [] });
+  assert.equal(layer(), null);
+});
+
+test("a capture that fails says why", async () => {
+  const { readFileSync } = await import("node:fs");
+  const bridge = readFileSync(new URL("../bridge.js", import.meta.url), "utf8");
+  const page = await fakeWindow(`(() => {
+    async function __orsoCaptureRect() { throw new Error("The capture came out blank."); }
+    ${bridge}
+  })();`);
+  await page.send({ op: "capture", id: 2, rect: { x: 0, y: 0, width: 5, height: 5 } });
+  assert.deepEqual(page.posted.at(-1), {
+    type: "orso:preview",
+    op: "capture",
+    id: 2,
+    ok: false,
+    error: "The capture came out blank.",
+  });
+});
+
+
+test("full-page mode pins viewport units to the device height and reports the page height", async () => {
+  const bridge = await bridgeSource();
+  const posted = [];
+  const listeners = {};
+  const parent = { postMessage: (m) => posted.push(JSON.parse(JSON.stringify(m))) };
+  // A stylesheet rule and an inline style, each sized in viewport units.
+  const declarations = (entries) => {
+    const style = Object.assign([...Object.keys(entries)], {
+      getPropertyValue: (p) => entries[p],
+      getPropertyPriority: () => "",
+      setProperty: (p, v) => (entries[p] = v),
+    });
+    return { style, entries };
+  };
+  const hero = declarations({ "min-height": "100vh" });
+  const half = declarations({ height: "calc(50dvh - 2rem)" });
+  const inline = declarations({ height: "25vh" });
+  let observed = null;
+  const context = {
+    addEventListener: (type, fn) => (listeners[type] = fn),
+    removeEventListener: noop,
+    requestAnimationFrame: (fn) => setTimeout(fn, 0),
+    ResizeObserver: class {
+      constructor(fn) {
+        observed = fn;
+      }
+      observe() {}
+    },
+    document: {
+      addEventListener: noop,
+      removeEventListener: noop,
+      head: {},
+      body: {},
+      documentElement: { style: {}, scrollHeight: 3210.4 },
+      styleSheets: [{ cssRules: [{ style: hero.style }, { cssRules: [{ style: half.style }] }] }],
+      querySelectorAll: () => [{ style: inline.style }],
+    },
+    location: { href: "http://127.0.0.1:4321/" },
+    parent,
+    URL,
+  };
+  context.window = context;
+  const vm = await import("node:vm");
+  vm.runInNewContext(`(() => { const __orsoAppOrigins = ["http://127.0.0.1:7800"]; ${bridge} })();`, context);
+  const send = async (data) => {
+    listeners.message({ source: parent, origin: "http://127.0.0.1:7800", data: { type: "orso:preview", ...data } });
+    await new Promise((r) => setTimeout(r, 5));
+  };
+
+  await send({ op: "fullpage", height: 900 });
+  assert.equal(hero.entries["min-height"], "900px");
+  assert.equal(half.entries.height, "calc(450px - 2rem)");
+  assert.equal(inline.entries.height, "225px");
+  assert.deepEqual(posted.at(-1), { type: "orso:preview", op: "size", height: 3211 });
+
+  // The page grows: one more report. Unchanged: none.
+  context.document.documentElement.scrollHeight = 4000;
+  observed();
+  await new Promise((r) => setTimeout(r, 5));
+  observed();
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(posted.filter((m) => m.op === "size").map((m) => m.height), [3211, 4000]);
+});

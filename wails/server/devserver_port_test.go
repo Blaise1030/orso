@@ -116,6 +116,8 @@ func devserverSite(t *testing.T, script string) (d *Daemon, projectsDir, scratch
 	if err := os.WriteFile(filepath.Join(projectsDir, "site", "orso.yml"), []byte(settings), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	// Commit it: the starter ships its own orso.yml, and a task's worktree checks out HEAD.
+	devserverGit(t, filepath.Join(projectsDir, "site"), "commit", "-qam", "test dev command")
 	d = devserverDaemon(t, projectsDir)
 	if s, v := devserverCall(t, d, "POST", "/api/projects/site/devserver/restart", nil); s != 200 {
 		t.Fatal(s, v)

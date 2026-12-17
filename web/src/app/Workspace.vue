@@ -3,7 +3,7 @@ import { computed, KeepAlive, watch } from "vue";
 import { RouterView, useRoute, useRouter } from "vue-router";
 import type { Project } from "@/core/types";
 import { projectPath, projectTabFromRoute } from "@/router";
-import { firstTab, isTabHidden } from "@/lib/tabOrder";
+import { firstTab, isOptionalTab, isTabHidden } from "@/lib/tabOrder";
 import { PreviewPanel } from "@/modules/preview";
 import { ConflictView, useChangesStore } from "@/modules/changes";
 import { insetShellClass } from "@/lib/insetShell";
@@ -21,10 +21,10 @@ const route = useRoute();
 const router = useRouter();
 const tab = computed(() => projectTabFromRoute(route.name));
 const changes = useChangesStore();
-// A tab can be hidden while it is open (Plugins turned off in Settings, or the daemon's saved
-// choice arriving at start-up): leave it for the first tab rather than show a hidden page.
+// A tab can be hidden while it is open (Plugins or Code turned off in Settings, or the daemon's
+// saved choice arriving at start-up): leave it for the first tab rather than show a hidden page.
 watch(
-  () => tab.value === "plugins" && isTabHidden("plugins"),
+  () => isOptionalTab(tab.value) && isTabHidden(tab.value),
   (hidden) => {
     if (hidden) void router.replace(projectPath(props.project.id, firstTab()));
   },

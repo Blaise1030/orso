@@ -691,8 +691,8 @@ const copied = ref<string | null>(null);
         <section class="flex flex-col gap-1.5">
           <h3 class="text-muted text-xs font-medium">Deploy preview</h3>
           <a
-            v-if="preview?.url"
-            :href="preview.url"
+            v-if="preview?.deployUrl"
+            :href="preview.deployUrl"
             target="_blank"
             rel="noopener noreferrer"
             class="text-primary flex items-center gap-1 truncate hover:underline"

@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { createMemoryHistory, createRouter } from "vue-router";
 import ChatComposer from "./ChatComposer.vue";
-import type { PageContext } from "./pageContext";
 
 enableAutoUnmount(afterEach);
 
@@ -26,27 +25,9 @@ function testRouter() {
   });
 }
 
-type ComposerMountProps = {
-  modelValue: string;
-  provider: string | null;
-  model: string | null;
-  providers: string[];
-  models: Record<string, { id: string; name: string }[]>;
-  providerLocked: boolean;
-  streaming: boolean;
-  blocked: string | null;
-  locked?: string | null;
-  attachments: { name: string; path: string }[];
-  attaching: boolean;
-  references: { label: string; full: string }[];
-  autoApprove: boolean;
-  pageContext?: PageContext | null;
-  canResume?: boolean;
-};
-
 /** ModelPicker navigates to Settings, so every mount needs a router. */
 function mountWithRouter(
-  props: ComposerMountProps,
+  props: InstanceType<typeof ChatComposer>["$props"],
   options: { attachTo?: HTMLElement; router?: ReturnType<typeof testRouter> } = {},
 ) {
   const router = options.router ?? testRouter();
@@ -71,7 +52,6 @@ function mountComposer(autoApprove: boolean, locked: string | null = null) {
       locked,
       attachments: [],
       attaching: false,
-      references: [],
       autoApprove,
     },
     { attachTo: document.body },
@@ -105,7 +85,6 @@ describe("ChatComposer page context", () => {
       blocked: null,
       attachments: [],
       attaching: false,
-      references: [],
       autoApprove: false,
       pageContext: { tab: "preview", fields: { path: "/about" } },
     });
@@ -128,7 +107,6 @@ describe("ChatComposer page context", () => {
       blocked: null,
       attachments: [],
       attaching: false,
-      references: [],
       autoApprove: false,
       pageContext: { tab: "preview", fields: { path: "/about" } },
     });
@@ -148,8 +126,9 @@ describe("ChatComposer lock", () => {
     expect(w.find("[data-testid='chat-input']").exists()).toBe(false);
   });
 
-  it("shows the input when nothing is locking it", () => {
+  it("shows the input when nothing is locking it", async () => {
     const w = mountComposer(false);
+    await flushPromises(); // the editor joins the page a tick after mount
     expect(w.find("[data-testid='chat-input']").exists()).toBe(true);
     expect(w.find("[data-testid='chat-locked']").exists()).toBe(false);
   });
@@ -175,7 +154,6 @@ describe("ChatComposer approvals menu", () => {
         blocked: null,
         attachments: [],
         attaching: false,
-        references: [],
         autoApprove,
       },
       { attachTo: document.body },
@@ -224,14 +202,13 @@ describe("ChatComposer assistant setup", () => {
         locked: null,
         attachments: [],
         attaching: false,
-        references: [],
         autoApprove: false,
       },
       { attachTo: document.body, router },
     );
     await openPicker(w);
     const item = inBody("[data-testid='chat-agent-setup']")[0]!;
-    expect(item.textContent?.trim()).toBe("Manage assistants…");
+    expect(item.textContent).toContain("Manage assistants…");
     item.click();
     await flushPromises();
     expect(router.currentRoute.value.fullPath).toBe("/settings?tab=assistant");
@@ -240,10 +217,12 @@ describe("ChatComposer assistant setup", () => {
     expect(w.find("[data-testid='chat-agent']").attributes("data-provider")).toBe("cursor");
   });
 
-  it("uses assistant wording, never developer jargon", () => {
+  it("uses assistant wording, never developer jargon", async () => {
     const w = mountComposer(false);
-    const input = w.find<HTMLTextAreaElement>("[data-testid='chat-input']");
-    expect(input.attributes("placeholder")).toBe("Ask your assistant to change your site");
+    await flushPromises();
+    const input = w.get("[data-testid='chat-input']");
+    expect(input.attributes("aria-label")).toBe("Ask your assistant to change your site");
+    expect(input.find("p").attributes("data-placeholder")).toBe("Ask your assistant to change your site");
     expect(w.find("[data-testid='chat-agent']").attributes("aria-label")).toBe("Assistant and model");
     const text = w.text().toLowerCase();
     for (const word of ["agent", "cli", "acp", "sdk", "npx", "path"]) {
@@ -271,7 +250,6 @@ describe("ChatComposer model groups", () => {
         blocked: null,
         attachments: [],
         attaching: false,
-        references: [],
         autoApprove: false,
       },
       { attachTo: document.body },
@@ -315,7 +293,6 @@ describe("ChatComposer model groups", () => {
         blocked: null,
         attachments: [],
         attaching: false,
-        references: [],
         autoApprove: false,
       },
       { attachTo: document.body },
@@ -352,7 +329,6 @@ describe("ChatComposer model favorites", () => {
         blocked: null,
         attachments: [],
         attaching: false,
-        references: [],
         autoApprove: false,
       },
       { attachTo: document.body },
@@ -385,7 +361,6 @@ describe("ChatComposer model picker", () => {
     blocked: null,
     attachments: [],
     attaching: false,
-    references: [],
     autoApprove: false,
   };
 
@@ -445,7 +420,6 @@ describe("ChatComposer send and stop", () => {
     blocked: null,
     attachments: [],
     attaching: false,
-    references: [],
     autoApprove: false,
   };
 

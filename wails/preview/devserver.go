@@ -232,10 +232,10 @@ func configuredCommand(s SiteSettings, spec LaunchSpec) *exec.Cmd {
 	return cmd
 }
 
-// launchEnv: the content token, the preview origin's port (HMR goes there) and the app
+// launchEnv: the preview origin's port (HMR goes there) and the app
 // origins the preview bridge answers. The site runs with base `/`.
-func launchEnv(spec LaunchSpec, token string, appOrigins []string) []string {
-	env := []string{"ORSO_CONTENT_TOKEN=" + token}
+func launchEnv(spec LaunchSpec, appOrigins []string) []string {
+	var env []string
 	if spec.PreviewPort > 0 {
 		env = append(env, "ORSO_PREVIEW_PORT="+strconv.Itoa(spec.PreviewPort))
 	}
@@ -270,7 +270,6 @@ type DevServers struct {
 
 	stateMu sync.Mutex
 	crashes map[string]string // why each crashed project stopped
-	tokens  map[string]string // ORSO_CONTENT_TOKEN per supervised project
 
 	mu      sync.Mutex // held while starting/stopping, like the Rust tokio mutex
 	running map[string]*running
@@ -278,7 +277,7 @@ type DevServers struct {
 
 func NewDevServers(projects Registry, events Events, settings SettingsReader, opts Options, origins *Origins) *DevServers {
 	return &DevServers{projects: projects, events: events, settings: settings, opts: opts,
-		origins: origins, path: opts.Path, crashes: map[string]string{}, tokens: map[string]string{},
+		origins: origins, path: opts.Path, crashes: map[string]string{},
 		running: map[string]*running{}}
 }
 
@@ -295,16 +294,6 @@ func (d *DevServers) getPath() string {
 	return d.path
 }
 
-// ContentToken: the token the project's current dev server was started with.
-// shortcut: the daemon no longer calls /__orso, so only sites still running the orso() integration
-// read ORSO_CONTENT_TOKEN; remove the token with packages/astro (slice 5 of #413).
-func (d *DevServers) ContentToken(id string) (string, bool) {
-	d.stateMu.Lock()
-	defer d.stateMu.Unlock()
-	t, ok := d.tokens[id]
-	return t, ok
-}
-
 // CrashMessage: why the project's dev server stopped, while it is crashed.
 func (d *DevServers) CrashMessage(id string) (string, bool) {
 	d.stateMu.Lock()
@@ -314,16 +303,6 @@ func (d *DevServers) CrashMessage(id string) (string, bool) {
 }
 
 func (d *DevServers) Enabled() bool { return d.opts.Launcher != Disabled }
-
-func (d *DevServers) setToken(id, token string) {
-	d.stateMu.Lock()
-	if token == "" {
-		delete(d.tokens, id)
-	} else {
-		d.tokens[id] = token
-	}
-	d.stateMu.Unlock()
-}
 
 // Start (re)starts supervision with a fresh crash budget, stopping any previous process. A busy
 // persisted port is replaced. Without a settings file it parks as needsSetup and spawns nothing.
@@ -335,7 +314,6 @@ func (d *DevServers) Start(id string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if !d.settings.HasFile(project.Dir) {
-		d.setToken(id, "")
 		if old := d.running[id]; old != nil {
 			delete(d.running, id)
 			old.halt()
@@ -350,7 +328,6 @@ func (d *DevServers) Start(id string) error {
 		delete(d.running, id)
 		old.halt()
 	}
-	d.setToken(id, "")
 	port, err := d.projects.EnsureFreePort(id)
 	if err != nil {
 		// No supervisor will run: make the failure visible so it isn't left starting forever.
@@ -373,13 +350,11 @@ func (d *DevServers) Start(id string) error {
 		}
 	}
 	d.setState(id, Starting, port, nil)
-	token := randomToken()
-	d.setToken(id, token)
 	r := &running{stop: make(chan struct{}), done: make(chan struct{})}
 	d.running[id] = r
 	go func() {
 		defer close(r.done)
-		d.supervise(id, r.stop, token, previewPort)
+		d.supervise(id, r.stop, previewPort)
 	}()
 	return nil
 }
@@ -387,7 +362,6 @@ func (d *DevServers) Start(id string) error {
 // Stop stops the project's dev server for good and waits until its process group is gone.
 func (d *DevServers) Stop(id string) {
 	d.mu.Lock()
-	d.setToken(id, "")
 	old := d.running[id]
 	delete(d.running, id)
 	d.mu.Unlock()
@@ -413,9 +387,6 @@ func (d *DevServers) Shutdown() {
 	d.mu.Lock()
 	all := d.running
 	d.running = map[string]*running{}
-	d.stateMu.Lock()
-	d.tokens = map[string]string{}
-	d.stateMu.Unlock()
 	d.mu.Unlock()
 	for _, r := range all {
 		close(r.stop)
@@ -474,7 +445,7 @@ func sleepOrStop(delay time.Duration, stop <-chan struct{}) bool {
 	}
 }
 
-func (d *DevServers) supervise(id string, stop <-chan struct{}, token string, previewPort int) {
+func (d *DevServers) supervise(id string, stop <-chan struct{}, previewPort int) {
 	crashes := 0
 	port := 0
 	for {
@@ -518,7 +489,7 @@ func (d *DevServers) supervise(id string, stop <-chan struct{}, token string, pr
 					break
 				}
 			}
-			result, message, stable = d.runOnce(id, project.Dir, port, stop, settings, token, previewPort)
+			result, message, stable = d.runOnce(id, project.Dir, port, stop, settings, previewPort)
 		}
 		switch result {
 		case stopped:
@@ -582,7 +553,7 @@ func signalGroup(pgid int, sig syscall.Signal) {
 }
 
 func (d *DevServers) runOnce(id, dir string, port int, stop <-chan struct{}, settings *SiteSettings,
-	token string, previewPort int) (runResult, string, bool) {
+	previewPort int) (runResult, string, bool) {
 	spec := LaunchSpec{ProjectID: id, Dir: dir, Port: port, PreviewPort: previewPort}
 	var cmd *exec.Cmd
 	switch d.opts.Launcher {
@@ -605,7 +576,7 @@ func (d *DevServers) runOnce(id, dir string, port int, stop <-chan struct{}, set
 	if path := d.getPath(); path != "" {
 		env = append(env, "PATH="+path)
 	}
-	cmd.Env = append(env, launchEnv(spec, token, d.opts.AppOrigins)...)
+	cmd.Env = append(env, launchEnv(spec, d.opts.AppOrigins)...)
 	cmd.Stdin = nil
 	// Own group, so terminating also reaches npm's node grandchild.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}

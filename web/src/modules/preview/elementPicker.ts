@@ -1,6 +1,6 @@
 /**
  * An element picked in the preview, described for the agent. The preview is cross-origin, so
- * the page's bridge (`packages/astro/src/bridge.js`) runs the picker and describes the element;
+ * the page's bridge (`packages/bridge/bridge.js`) runs the picker and describes the element;
  * the app only turns the description into a mention.
  */
 export interface PickedElement {

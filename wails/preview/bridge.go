@@ -1,8 +1,7 @@
 package preview
 
 // The preview bridge in every HTML page the preview serves (src/preview/mod.rs bridge_script,
-// with_bridge): the same script `orso()` injects in `astro dev`, so a site works with orso
-// without adding it to its config. A page that already carries the bridge is left as it is.
+// with_bridge), so a site works with orso without adding anything to its config. A page that already carries the bridge is left as it is.
 
 import (
 	"bytes"
@@ -14,16 +13,16 @@ import (
 	"strconv"
 )
 
-// bridgeMark is in every version of bridge.js: a page carrying it (a site with `orso()`) needs
-// no second copy.
+// bridgeMark is in every version of bridge.js: a page carrying it (a site that still has the
+// old integration) needs no second copy.
 var bridgeMark = []byte("orso:preview")
 
 // bridgePageLimit: the largest HTML page the preview serves (it reads the page whole to add the
 // bridge); a bigger one is a 502.
 const bridgePageLimit = 16 << 20
 
-// BridgeScript is `previewBridge` from packages/astro/src/index.js: capture.js then bridge.js
-// (sources) in one function, talking only to origins.
+// BridgeScript is capture.js then bridge.js (sources, from packages/bridge) in one function,
+// talking only to origins.
 func BridgeScript(sources string, origins []string) string {
 	if origins == nil {
 		origins = []string{}

@@ -350,6 +350,8 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
           ORSO_GITHUB_CACHE_TTL_MS: "0",
           ORSO_GITHUB_WEB_URL: stub.baseUrl,
           ORSO_GITHUB_GIT_URL: gitUrl,
+          // Pull request deployments are fixture servers on loopback, which a real one may not be.
+          ORSO_PREVIEW_PRIVATE_DEPLOYMENTS: "1",
           // App-wide preferences (keybindings, rail order) live beside the runtime folder. Keep them
           // in this run's folder, so a spec never writes the machine's real ones or reads them back.
           ORSO_RUNTIME_DIR: runtimeDir,

@@ -45,6 +45,7 @@ while True:
     mid = msg.get("id")
     params = msg.get("params") or {}
     if method == "initialize":
+        FORM = ((params.get("clientCapabilities") or {}).get("elicitation") or {}).get("form") is not None
         send({"jsonrpc": "2.0", "id": mid, "result": {
             "protocolVersion": 1, "agentCapabilities": {},
             "agentInfo": {"name": "fake-agent", "version": "0.1.0"},
@@ -137,6 +138,21 @@ while True:
                                      "text": "COMMIT: Add sitemap and robots"}})
             send({"jsonrpc": "2.0", "id": mid, "result": {"stopReason": "end_turn"}})
             continue
+        if "ask me" in text:
+            if not FORM:
+                outcome_text = "no form elicitation"
+            else:
+                send({"jsonrpc": "2.0", "id": 9001, "method": "elicitation/create",
+                      "params": {"sessionId": sid, "mode": "form", "message": "Pick a colour",
+                                 "requestedSchema": {"type": "object", "properties": {
+                                     "q0": {"type": "string", "title": "Colour",
+                                            "oneOf": [{"const": "Red", "title": "Red"},
+                                                      {"const": "Blue", "title": "Blue"}]}}}}})
+                resp = json.loads(sys.stdin.readline())  # elicitation response
+                result = resp.get("result") or {}
+                outcome_text = result.get("action", "unknown") + " " + json.dumps(result.get("content"))
+            update(sid, {"sessionUpdate": "agent_message_chunk",
+                         "content": {"type": "text", "text": "question answer: " + outcome_text}})
         if "permission" in text:
             if "ordered" in text:
                 opts = [{"optionId": "always", "name": "Always", "kind": "allow_always"},

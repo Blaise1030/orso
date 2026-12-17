@@ -288,6 +288,17 @@ describe("AppSettingsPage", () => {
     expect(isFeatureOn("plugins")).toBe(false);
   });
 
+  it("has the Code tab off under Appearance until switched on", async () => {
+    const { w } = await mountPage("/settings?tab=appearance");
+    const toggle = w.get("[data-testid='appearance-code-tab']");
+    expect(toggle.attributes("aria-checked")).toBe("false");
+    await toggle.trigger("click");
+    await flushPromises();
+    expect(isFeatureOn("code")).toBe(true);
+    expect(JSON.parse(localStorage.getItem(FEATURES_KEY)!)).toEqual(["code"]);
+    setFeature("code", false);
+  });
+
   it("leaves Go to Plugins out of Keybindings until Plugins is turned on", async () => {
     const { w } = await mountPage("/settings?tab=keybindings");
     expect(w.find("[data-testid='keybinding-row-go:plugins']").exists()).toBe(false);

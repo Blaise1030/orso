@@ -48,6 +48,8 @@ export interface BrowserFrameSide {
   key: string;
   label: string;
   url: string | null;
+  /** The first-load token of a preview origin: added to every address as `?t=`. */
+  token?: string;
   /** A short state shown on the side's strip while it is collapsed (e.g. "Deploying…"). */
   status?: string;
 }
@@ -103,7 +105,15 @@ const goBack = () => canGoBack.value && at.value--;
 const goForward = () => canGoForward.value && at.value++;
 const reload = () => reloadNonce.value++;
 
-const srcs = computed(() => props.frames.map((f) => frameUrl(f.url, path.value)));
+const srcs = computed(() =>
+  props.frames.map((f) => {
+    const src = frameUrl(f.url, path.value);
+    if (!src || !f.token) return src;
+    const u = new URL(src);
+    u.searchParams.set("t", f.token);
+    return u.toString();
+  }),
+);
 
 /** Each side fits its own width; the toolbar shows the first side's zoom (side by side, they match). */
 const scales = ref<Record<string, number>>({});
@@ -130,7 +140,9 @@ const deviceItems = computed<DropdownMenuItem[]>(() =>
   })),
 );
 
-function openExternal(src: string | null) {
+/** Opens side i in a new tab, without its first-load token (the frame already set its cookie). */
+function openExternal(i: number) {
+  const src = frameUrl(props.frames[i]?.url, path.value);
   if (src) window.open(src, "_blank", "noopener,noreferrer");
 }
 
@@ -176,7 +188,7 @@ watch(picking, (side) => {
 onBeforeUnmount(() => window.removeEventListener("keydown", onPickKey));
 
 /**
- * orso's preview bridge in a framed page (pull request previews built with `ORSO_PREVIEW=1`):
+ * orso's preview bridge in a framed page (the daemon adds it to every preview):
  * a `hello` on each load, answered with `ready` and whether the page can capture itself.
  */
 const BRIDGE = "orso:preview";
@@ -417,7 +429,7 @@ defineExpose({ open, canCapture, captureSide });
           aria-label="Open in new tab"
           :disabled="!srcs[0]"
           data-testid="browser-frame-open"
-          @click="openExternal(srcs[0] ?? null)"
+          @click="openExternal(0)"
         />
       </UTooltip>
     </div>
@@ -492,7 +504,7 @@ defineExpose({ open, canCapture, captureSide });
               :aria-label="`Open ${frame.label} in new tab`"
               :disabled="!srcs[i]"
               data-testid="browser-frame-open"
-              @click="openExternal(srcs[i] ?? null)"
+              @click="openExternal(i)"
             />
           </UTooltip>
         </div>

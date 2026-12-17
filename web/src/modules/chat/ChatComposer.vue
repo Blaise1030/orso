@@ -11,10 +11,9 @@ import UIcon from "@nuxt/ui/components/Icon.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import { pageContextBadge, viewportBadge, type PageContext } from "./pageContext";
 import ModelPicker from "./ModelPicker.vue";
+import PromptEditor from "./PromptEditor.vue";
 
 export type ChatAttachment = { name: string; path: string };
-/** An element picked from the preview, carried with the next message. */
-export type ChatReference = { label: string; full: string };
 
 const props = defineProps<{
   providers: string[];
@@ -34,8 +33,6 @@ const props = defineProps<{
   attachments: ChatAttachment[];
   /** An upload is in flight. */
   attaching: boolean;
-  /** Elements picked from the preview for the next message. */
-  references: ChatReference[];
   /** Ambient page context that will be sent with the next message. */
   pageContext?: PageContext | null;
   /** Run the assistant's tools without asking. */
@@ -54,7 +51,6 @@ const emit = defineEmits<{
   resume: [];
   attach: [files: File[]];
   removeAttachment: [index: number];
-  removeReference: [index: number];
   clearPageContext: [];
   clearViewport: [];
   setAutoApprove: [on: boolean];
@@ -83,7 +79,7 @@ const approvalItems = computed<MenuItem[][]>(() => [
     },
   ],
 ]);
-const prompt = ref<{ focus: () => void } | null>(null);
+const editor = ref<InstanceType<typeof PromptEditor> | null>(null);
 const dropping = ref(false);
 
 const canSend = computed(
@@ -91,7 +87,7 @@ const canSend = computed(
     !props.blocked &&
     !props.locked &&
     !props.attaching &&
-    (!!text.value.trim() || props.attachments.length > 0 || props.references.length > 0) &&
+    (!!text.value.trim() || props.attachments.length > 0) &&
     !!provider.value,
 );
 /** Empty draft + held queue: primary action resumes instead of sending. */
@@ -150,7 +146,11 @@ function onDrop(e: DragEvent) {
   if (files.length) emit("attach", files);
 }
 
-defineExpose({ focus: () => prompt.value?.focus() });
+defineExpose({
+  focus: () => editor.value?.focus(),
+  /** Put a badge for a picked element or selection where the cursor is. */
+  insertReference: (full: string) => editor.value?.insertReference(full),
+});
 </script>
 
 <template>
@@ -171,15 +171,17 @@ defineExpose({ focus: () => prompt.value?.focus() });
         Drop files for your assistant
       </div>
       <!-- `as="div"`: sending is driven by our own keydown/buttons (attachments-only sends, queueing). -->
-      <PromptBox
-        ref="prompt"
-        v-model="text"
-        placeholder="Ask your assistant to change your site"
-        :locked="locked"
-        @keydown="onKeydown"
-        @paste="onPaste"
-      >
-        <template v-if="attachments.length || attaching || references.length || pageContext" #chips>
+      <PromptBox placeholder="Ask your assistant to change your site" :locked="locked">
+        <template #input>
+          <PromptEditor
+            ref="editor"
+            v-model="text"
+            placeholder="Ask your assistant to change your site"
+            @keydown="onKeydown"
+            @paste="onPaste"
+          />
+        </template>
+        <template v-if="attachments.length || attaching || pageContext" #chips>
           <ContextChip
             v-if="pageContext"
             icon="i-hugeicons-location-01"
@@ -197,17 +199,6 @@ defineExpose({ focus: () => prompt.value?.focus() });
             remove-testid="chat-device-remove"
             data-testid="chat-device"
             @remove="emit('clearViewport')"
-          />
-          <ContextChip
-            v-for="(reference, i) in references"
-            :key="reference.full"
-            icon="i-hugeicons-cursor-pointer-01"
-            :label="reference.label"
-            :remove-label="`Remove ${reference.label}`"
-            remove-side="end"
-            remove-testid="chat-reference-remove"
-            data-testid="chat-reference"
-            @remove="emit('removeReference', i)"
           />
           <ContextChip
             v-for="(a, i) in attachments"

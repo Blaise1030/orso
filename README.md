@@ -65,20 +65,18 @@ once it meets these requirements:
 | --- | --- |
 | Default branch `main` | Changes, sync and publishing |
 | Astro `>=7.3.0 <8`, with a `dev` script | Live preview |
-| `orso init` in the site (copies `integrations/orso/`, writes starter `orso.json`), then `orso()` in the config, plus `yaml`, `js-yaml`, `jsonc-parser`, `linkedom` | Content tab and page checks |
-| Collections loaded with `orsoGlob` (`*.md`, `*.mdx` or `*.json`, with a schema) | Editable content |
+| An `orso.yml` at the repo root describing the content (`orso init` writes a starter `orso.json`) | Content tab |
 | `DESIGN.md` at the root | Design tab |
 | A deploy that records GitHub Deployments with an `environment_url` | Preview and Open live site links |
 | `orso.json` when you use pnpm/yarn or the site isn't at the repo root | Install and dev commands |
 | `orso.json` `prLabels` (optional, default `["orso"]`, `[]` for none) | Labels on the PRs orso opens, so reviewers can filter them |
 | `orso.json` `mergeMethod` (optional, `"squash"` by default or `"merge"`) | How Publish merges the PR. Squash keeps orso's per-turn checkpoints off `main`; a repo that disallows squash falls back to a merge commit |
-| Pull request preview builds with `ORSO_PREVIEW=1` (optional; never production) | Review screenshots of the preview without a screen-sharing prompt |
 | Push access to create the `orso-review-assets` branch (optional) | Screenshot comments and images on review comments; orso keeps them on that branch, deletes it when no open change needs it, and it can be deleted any time |
 
 Or from the site root, with the Orso binary on your `PATH`:
 
 ```sh
-orso init          # integrations/orso/ + starter orso.json; prints the orso() snippet
+orso init          # starter orso.json
 ```
 
 Let your coding agent do the rest. Install the skills, then ask it to "set up this site for orso":
@@ -88,9 +86,9 @@ npx skills add Blaise1030/orso --skill setup-orso       # adopt or update orso i
 npx skills add Blaise1030/orso --skill working-in-orso  # day-to-day editing rules
 ```
 
-The skill checks the repo, runs `orso init` when needed, wires `orso()` and collections on a
-branch, migrates sites still using the old `orso-astro` package, and verifies the dev server
-and content manifest before it reports.
+The skill checks the repo, runs `orso init` when needed, wires `orso.yml` on a
+branch, removes any old `orso()` integration code, and verifies the dev server
+and `orso.yml` before it reports.
 
 ## Publishing your site
 
@@ -128,7 +126,7 @@ Before you share previews with others, protect `main` so merges need a review. S
 | --- | --- |
 | `wails/` | Go daemon (`orso` binary, `wails/cmd/orso`): API, preview, agents, publish, sync; and the Mac app (`wails/main.go`, [docs/desktop-release.md](docs/desktop-release.md)) |
 | `web/` | Vue SPA (embedded in release builds; Vite in dev), built on Nuxt UI |
-| `packages/astro/` | `orso-astro`, the Astro integration that powers content editing |
+| `packages/bridge/` | The preview bridge (`bridge.js`, `capture.js`) the daemon injects into every preview page |
 | `e2e/` | Playwright tests against the built Go daemon |
 | `templates/` | Starter site templates |
 | `scripts/install.sh` | Installer for GitHub Release tarballs |
@@ -143,7 +141,7 @@ Before you share previews with others, protect `main` so merges need a review. S
 ### Run it
 
 ```sh
-just setup   # first time: install web, orso-astro and template dependencies
+just setup   # first time: install web and template dependencies
 just dev     # daemon on :7800, Vite on :5173
 ```
 
@@ -154,7 +152,7 @@ In this dev UI the preview frame loads the project's dev server directly (`127.0
 so Astro islands hydrate. The daemon-served build frames the proxied preview instead. Because the
 direct frame is cross-origin, the element picker and appearance controls use a small
 `postMessage` bridge. The daemon's preview proxy adds it to every page it serves; a directly
-framed dev server has it only when the site has `orso()`, which injects it into dev pages. The page-error overlay and address-bar
+framed dev server has it only when the site serves it itself. The page-error overlay and address-bar
 history still need the proxied preview.
 
 Without `just`:
@@ -176,7 +174,7 @@ directory above. A CLI you installed yourself is used as a fallback. Override pr
 
 ```sh
 just build   # SPA (+ PWA check), then the Go daemon (target/go/orso) that embeds web/dist
-just test    # web build, Go tests, web unit tests, orso-astro package and template tests
+just test    # web build, Go tests, web unit tests, preview bridge and template tests
 just e2e     # Playwright (rebuilds the Go daemon with the embedded UI)
 ```
 

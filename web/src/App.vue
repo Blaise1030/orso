@@ -145,7 +145,7 @@ onBeforeUnmount(() => {
 
 <template>
   <!-- Nuxt UI context: tooltips, overlays, portals and the toaster (default look, top centre). -->
-  <UApp :toaster="{ position: 'top-center' }">
+  <UApp :toaster="{ position: 'top-center' }" :tooltip="{ delayDuration: 400, skipDelayDuration: 300 }">
     <DaemonUnreachable
       v-if="showOffline"
       class="bg-background text-foreground"

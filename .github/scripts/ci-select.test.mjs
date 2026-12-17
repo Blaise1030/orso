@@ -70,6 +70,10 @@ test("a module that emits an event runs the specs of the modules that listen for
   assert.equal(select(["wails/changes/merge.go"], fixture(), goList).e2e_specs, "specs/smoke.spec.ts specs/review/");
 });
 
+test("preview runs review's specs: review frames deployments through preview's remote origin", () => {
+  assert.match(select(["wails/preview/remote.go"], fixture(), goList).e2e_specs, /specs\/review\//);
+});
+
 test("shared Go code runs go test and every e2e spec", () => {
   const shared = ["wails/platform/git.go", "wails/server/server.go", "wails/cmd/orso/main.go", "wails/go.mod", "wails/main.go"];
   for (const f of [...shared, "wails/frontend/index.html", "wails/scripts/bundle.sh"]) {
@@ -108,11 +112,11 @@ test("the CI files themselves, or no diff, run everything", () => {
 });
 
 test("files the Go tests read run go test", () => {
-  for (const f of ["packages/astro/src/bridge.js", "templates/astro-starter/orso.yml", "agent-runtime.lock.json", "schemas/orso.json", "skills/vendor/vibesdk/SKILL.md"]) {
+  for (const f of ["packages/bridge/bridge.js", "templates/astro-starter/orso.yml", "agent-runtime.lock.json", "schemas/orso.json", "skills/vendor/vibesdk/SKILL.md"]) {
     assert.equal(select([f], fixture(), goList).go_test, true, f);
   }
   // Packages feed most flows, so every spec runs.
-  assert.equal(select(["packages/astro/src/bridge.js"], fixture(), goList).e2e_all, true);
+  assert.equal(select(["packages/bridge/bridge.js"], fixture(), goList).e2e_all, true);
 });
 
 test("a changed module runs its own specs even when go list doesn't show its package", () => {

@@ -7,6 +7,7 @@ import { appShot, type AppShotData } from "./appShots";
  */
 export const LANDING_SHOTS = [
   "hero-workspace",
+  "studio-preview",
   "task-new",
   "task-edit",
   "review-inbox",

@@ -10,7 +10,9 @@ export type AgentMessage =
   | { kind: "text"; text: string; submit?: boolean; newChat?: boolean }
   | { kind: "element"; element: PickedElement }
   /** Text selected in the content editor, with the file it came from. */
-  | { kind: "selection"; path: string; text: string };
+  | { kind: "selection"; path: string; text: string }
+  /** A badge already in the input gets new text (a picked element's screenshot arrived). */
+  | { kind: "reference-update"; from: string; to: string };
 
 /** Picks and selections land as a badge in the input, not as typed text. */
 export function isReference(message: AgentMessage): boolean {
@@ -25,6 +27,7 @@ export function isRequest(message: AgentMessage): boolean {
 export function agentPrompt(message: AgentMessage): string {
   if (message.kind === "element") return elementPrompt(message.element);
   if (message.kind === "selection") return selectionPrompt(message.path, message.text);
+  if (message.kind === "reference-update") return message.to;
   return message.text;
 }
 
@@ -39,9 +42,14 @@ export const useAgentOutboxStore = defineStore("agentOutbox", () => {
     sent.value++;
   }
 
+  /** Swap a badge's text without bringing the agent into view again. */
+  function replace(from: string, to: string) {
+    messages.value.push({ kind: "reference-update", from, to });
+  }
+
   function drain(): AgentMessage[] {
     return messages.value.splice(0);
   }
 
-  return { messages, sent, send, drain };
+  return { messages, sent, send, replace, drain };
 });

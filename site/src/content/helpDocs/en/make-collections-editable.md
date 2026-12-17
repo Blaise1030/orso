@@ -1,38 +1,33 @@
 ---
 title: Make your content collections editable
-description: Load your collections with orsoGlob so they appear in the Content tab.
+description: Describe your collections in orso.yml so they appear in the Content tab.
 category: existing-site
 order: 4
 ---
 
-orso can edit a content collection when it is loaded with `orsoGlob` and has a schema. Collections loaded another way still show in the Content tab, but as read-only. For editing entries, see [Edit blog posts and other collections](/help/edit-blog-posts-and-collections/).
+The Content tab shows what `content` in `orso.yml` lists, and nothing else. Add each collection you want to edit as a node. For editing entries, see [Edit blog posts and other collections](/help/edit-blog-posts-and-collections/).
 
-## Switch the loader
+## Describe a collection
 
-```ts
-import { defineCollection } from "astro:content";
-import { z } from "astro/zod";
-import { orsoGlob } from "../integrations/orso/index.js";
-
-const blog = defineCollection({
-  loader: orsoGlob({ base: "./src/content/blog", pattern: "*.md" }),
-  schema: z.object({
-    title: z.string(),
-    pubDate: z.coerce.date(),
-  }),
-});
+```yaml
+content:
+  - name: blog
+    label: Blog
+    path: src/content/blog
+    pattern: "*.md"
+    fields:
+      - { name: title, type: string }
+      - { name: pubDate, type: date }
+      - { name: body, type: rich-text }
 ```
 
 ## Rules
 
-- The pattern must be exactly `*.md`, `*.mdx` or `*.json`. A JSON collection can also name one file, such as `pattern: "site.json"`.
-- Files in nested folders (`**/*.md`) are read-only here. Give each folder its own collection, or use a tree collection (below).
-- The collection needs a schema, and `base` must be inside the repo.
-- For a single settings file, use `orsoGlob({ base, pattern: "site.json", singleton: "site" })`.
+- `pattern` picks the files. Use `*.md`, `*.mdx` or `*.json`, or another format listed in [orso.yml: content](/help/orso-yml-content/).
+- For a single settings file, use `type: file` with the file's `path`.
+- To edit entries kept in nested folders, such as docs grouped by section, give the collection a tree layout (below).
 
 ## Collections with folders
-
-To edit entries kept in nested folders, such as docs grouped by section, describe the collection in `orso.yml` with a tree layout:
 
 ```yaml
 content:
@@ -47,24 +42,19 @@ The Content tab then shows the folders, which you can fold, and lists the entrie
 
 ## How fields appear
 
-orso builds the editing form from your schema. Each field gets an input that suits its type, such as text, dates, numbers, lists or images. The body of a Markdown file opens in the rich-text editor.
+orso builds the editing form from the `fields` you list. Each field gets an input that suits its type, such as text, dates, numbers, lists or images. The body of a Markdown file opens in the rich-text editor.
 
 ## Open the right page in the preview
 
-To show an entry's page next to the editor, register the collection with a preview path in `astro.config.mjs`:
+To show an entry's page next to the editor, set `preview` on the collection, with `{slug}` standing for the entry:
 
-```js
-orso({
-  collections: {
-    blog: { collection: blog, previewPath: ({ slug }) => `/blog/${slug}/` },
-  },
-});
+```yaml
+content:
+  - name: blog
+    path: src/content/blog
+    preview: /blog/{slug}/
 ```
 
-Then re-export the collections from `src/content.config.ts`:
-
-```ts
-export { collections } from "virtual:orso/collections";
-```
+Keep the `fields` from above on the same collection.
 
 Open an entry, then choose **Show preview beside the editor**, the two-column icon at the top right of the editor. Choose it again (**Hide preview**) to close the preview.

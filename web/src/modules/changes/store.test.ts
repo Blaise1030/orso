@@ -145,6 +145,26 @@ describe("changes store", () => {
     expect(store.active).toEqual({ branch: "content/fix-typo", title: "Fix the typo" });
   });
 
+  it("switching branch closes the last branch's conflict toast and sync error; a failed switch keeps them", async () => {
+    let fail = true;
+    const switchChange = vi.fn(async () => {
+      if (fail) throw new Error("checkout failed");
+      return { branch: "content/alpha", title: "Alpha" };
+    });
+    const store = setup({ switchChange, tree: vi.fn(async () => ({ entries: [] })) });
+    store.syncError = "Couldn't start combining";
+    h.toastDismiss.mockClear();
+
+    await expect(store.switchTo("site", "content/alpha")).rejects.toThrow();
+    expect(h.toastDismiss).not.toHaveBeenCalledWith("changes-conflict");
+    expect(store.syncError).toBe("Couldn't start combining");
+
+    fail = false;
+    await store.switchTo("site", "content/alpha");
+    expect(h.toastDismiss).toHaveBeenCalledWith("changes-conflict");
+    expect(store.syncError).toBeNull();
+  });
+
   it("switchTo a remote task with a chat running fetches nothing until confirmed", async () => {
     const switchChange = vi.fn(async () => ({ branch: "content/fix-typo", title: "Fix the typo" }));
     const stopChat = vi.fn(async () => ({ stopped: true }));
@@ -1531,7 +1551,7 @@ describe("changes store sync chats", () => {
     expect(startSyncChat).not.toHaveBeenCalled();
     expect(store.syncSessionId).toBeNull();
     expect(store.syncError).toBe("Your assistant isn't available.");
-    expect(h.toastError).toHaveBeenCalledWith("Your assistant isn't available.");
+    expect(h.toastError).toHaveBeenCalledWith("Your assistant isn't available.", { id: "changes-conflict" });
   });
 
   it("sync_start_error_is_plain", async () => {
@@ -1546,7 +1566,7 @@ describe("changes store sync chats", () => {
 
     expect(store.syncSessionId).toBeNull();
     expect(store.syncError).toBe("Couldn't start combining. Please try again.");
-    expect(h.toastError).toHaveBeenCalledWith("Couldn't start combining. Please try again.");
+    expect(h.toastError).toHaveBeenCalledWith("Couldn't start combining. Please try again.", { id: "changes-conflict" });
   });
 
   it("endSyncChat_drops_a_pending_push", async () => {
@@ -1744,7 +1764,7 @@ describe("changes store sync chats", () => {
 
     await expect(store.pickMyself("site")).resolves.toBeUndefined();
 
-    expect(h.toastError).toHaveBeenCalledWith("Something went wrong. Please try again.");
+    expect(h.toastError).toHaveBeenCalledWith("Something went wrong. Please try again.", { id: "changes-conflict" });
     expect(store.selectedConflictId).toBeNull();
     expect(store.currentConflict).toBeNull();
   });

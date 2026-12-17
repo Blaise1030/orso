@@ -1,25 +1,27 @@
 ---
 title: Privacy policy
-description: How Project Orso collects, uses and protects personal information.
-updated: "2026-01-01"
+description: What Project Orso does with your information, on this website and in the Mac app.
+updated: "2026-12-17"
 ---
 
-This policy explains what personal information Project Orso collects when you use this website and the Project Orso product, why we collect it, and the choices you have.
+Project Orso is a free, open-source Mac app. It has no accounts and no servers that hold your content. This policy explains what happens to your information when you visit this website or use the app.
 
-## What we collect
+## This website
 
-- **Account details** such as your name and email address when you sign up.
-- **Content you add**, including projects, tasks and comments.
-- **Usage information** such as pages visited and the browser you use, collected to keep the service working.
+This website does not use analytics, advertising or tracking cookies. Like any website, the company that hosts it may keep standard server logs, such as your IP address and the pages you request, to keep the site running and secure.
 
-## How we use it
+## The Mac app
 
-We use this information to run the service, answer support requests, send the emails you have asked for and improve the product. We do not sell personal information.
+- **Your content stays with you.** Your site, its pages and its files stay on your Mac and in your own GitHub repository. Project Orso never receives a copy.
+- **GitHub.** When you sign in to GitHub, the app keeps your sign-in on your Mac and uses it only to talk to GitHub for you. GitHub's privacy statement applies to what you store there.
+- **Your AI agent.** When you ask the agent to do something, your request and the files it needs are sent to the AI provider you chose, such as Anthropic (Claude Code), OpenAI (Codex), Cursor or OpenCode. That provider's privacy policy applies to that data.
+- **Plugins.** The app may download a list of available plugins. Plugins you install are made by other companies, and their own privacy policies apply to them.
+- **No usage tracking.** The app does not send usage data or crash reports to Project Orso.
 
-## Your choices
+## Questions
 
-You can update or delete your account at any time from your settings. To ask for a copy of your data, or to ask a question about this policy, email [privacy@example.com](mailto:privacy@example.com).
+The source code is public, so you can check how the app works yourself. To ask about this policy, [open an issue on GitHub](https://github.com/Blaise1030/orso/issues).
 
 ## Changes to this policy
 
-When we change this policy we update the date above, and we tell account holders by email about any significant change.
+When we change this policy we update the date above.

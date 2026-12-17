@@ -48,18 +48,18 @@ func envMap(env []string) map[string]string {
 
 func TestDevServerEnvNamesThePreviewOriginAndAppOrigins(t *testing.T) {
 	spec := LaunchSpec{ProjectID: "site", Dir: "/tmp/site", Port: 4567, PreviewPort: 4999}
-	env := envMap(launchEnv(spec, "tok", []string{"http://127.0.0.1:7800", "http://localhost:5173"}))
-	if env["ORSO_CONTENT_TOKEN"] != "tok" || env["ORSO_PREVIEW_PORT"] != "4999" ||
+	env := envMap(launchEnv(spec, []string{"http://127.0.0.1:7800", "http://localhost:5173"}))
+	if env["ORSO_PREVIEW_PORT"] != "4999" ||
 		env["ORSO_APP_ORIGINS"] != "http://127.0.0.1:7800,http://localhost:5173" {
 		t.Fatal(env)
 	}
-	for _, gone := range []string{"PUBLIC_BASE", "ORSO_DEV_PORT", "ORSO_PROXY_PORT"} {
+	for _, gone := range []string{"ORSO_CONTENT_TOKEN", "PUBLIC_BASE", "ORSO_DEV_PORT", "ORSO_PROXY_PORT"} {
 		if _, ok := env[gone]; ok {
 			t.Fatal(gone)
 		}
 	}
 	spec.PreviewPort = 0
-	bare := envMap(launchEnv(spec, "tok", nil))
+	bare := envMap(launchEnv(spec, nil))
 	if _, ok := bare["ORSO_PREVIEW_PORT"]; ok {
 		t.Fatal(bare)
 	}
@@ -720,45 +720,6 @@ func TestDisabledSupervisionLeavesProjectsStartingAndRestartIsANoop(t *testing.T
 	s, v := call(e.mux, "POST", "/api/projects/site/devserver/restart", nil)
 	if s != 200 || v["devserver"] != "starting" || v["port"] != float64(info.Port) {
 		t.Fatal(s, v)
-	}
-}
-
-// tests/preview/devserver_token.rs. AppState.content_endpoint (http://127.0.0.1:{port}/__orso
-// plus this token) is daemon wiring; the token half is here.
-func TestEachStartInjectsAFreshTokenAndResolvesTheEndpoint(t *testing.T) {
-	e := newDevEnv(t, CustomOptions(func(spec LaunchSpec) *exec.Cmd {
-		return exec.Command("sh", "-c", fmt.Sprintf("printf %%s \"$ORSO_CONTENT_TOKEN\" > token.txt\necho \"  Local http://127.0.0.1:%d/\"\nexec sleep 300", spec.Port))
-	}))
-	e.reg.add(t, e.root, "site")
-	writeFile(t, e.file("site", "orso.yml"), "{}\n")
-	if _, ok := e.d.ContentToken("site"); ok {
-		t.Fatal("token before start")
-	}
-	start := func() string {
-		w := e.watch()
-		os.Remove(e.file("site", "token.txt"))
-		must(0, e.d.Start("site"))
-		w.status("site", "ready")
-		tok := string(must(os.ReadFile(e.file("site", "token.txt"))))
-		if len(tok) != 64 || strings.Trim(tok, "0123456789abcdef") != "" {
-			t.Fatalf("%q", tok)
-		}
-		if got, _ := e.d.ContentToken("site"); got != tok {
-			t.Fatal(got, tok)
-		}
-		return tok
-	}
-	first := start()
-	e.d.Stop("site")
-	if _, ok := e.d.ContentToken("site"); ok {
-		t.Fatal("token after stop")
-	}
-	if start() == first {
-		t.Fatal("each start generates a new token")
-	}
-	e.d.Shutdown()
-	if _, ok := e.d.ContentToken("site"); ok {
-		t.Fatal("token after shutdown")
 	}
 }
 
