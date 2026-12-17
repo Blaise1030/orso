@@ -21,3 +21,6 @@ docs/demos/*
 
 # Private workspace. Never committed.
 .launch/
+
+# private competitor research reports, never published
+rem-reports/
