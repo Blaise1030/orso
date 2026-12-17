@@ -37,7 +37,7 @@ describe("formNode", () => {
     const dev = at(orsoSchema, "dev");
     expect(labelFor("dev", dev)).toBe("Dev command");
     expect(dev.meta.description).toContain("must contain {port}");
-    expect(placeholderOf(dev)).toBe("npm run dev -- --port {port} --host {host} --ignore-lock");
+    expect(placeholderOf(dev)).toBe("Picked from package.json (Astro, Next.js or Nuxt)");
     expect(placeholderOf(at(contentNodeSchema, "path"))).toBe("src/content/posts");
     expect(labelFor("mergeMethod", at(orsoSchema, "mergeMethod"))).toBe("Merge method");
     expect(at(orsoSchema, "$schema").meta.hidden).toBe(true);

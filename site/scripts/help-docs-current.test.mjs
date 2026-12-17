@@ -14,7 +14,16 @@ const siteConfig = readFileSync(join(root, "src/site.ts"), "utf8");
 
 // Labels the app removed or renamed: the button is "Sync with live site", the entry
 // preview toggle replaced "Open preview", and GitHub is connected, not signed in to, in-app.
-const removed = [/\bGet latest\b/i, /\bOpen preview\b/i, /\bSign in with GitHub\b/i];
+// Sites need no orso code and no Astro: the preview and Content tab run from orso.yml alone (#417).
+const removed = [
+  /\bGet latest\b/i,
+  /\bOpen preview\b/i,
+  /\bSign in with GitHub\b/i,
+  /\borso\(\)/, // "add orso() to astro.config"
+  /\borsoGlob\b/, // "load collections with orsoGlob"
+  /integrations\/orso\b/, // "copy the integration into integrations/orso/"
+  /\b(needs?|requires?) Astro\b/i, // "Content editing needs Astro"
+];
 
 test("help articles don't name removed app labels", () => {
   for (const { file, text } of help) {
@@ -85,5 +94,15 @@ test("Connect GitHub's setup steps say git comes with the site builder download"
   assert.match(steps, /Git comes with the site builder download/i, "the Connect GitHub steps don't say git comes with the site builder");
   for (const [, step] of steps.matchAll(/^\s*(?:-|\d+\.)\s+\*\*([^*]+)\*\*/gm)) {
     assert.doesNotMatch(step, /\bGit\b(?!Hub)/, `a Connect GitHub step is about Git: "${step}"`);
+  }
+});
+
+test("setup-orso tells the agent to write orso.yml content and never to add orso code", () => {
+  const skill = readFileSync(join(root, "../skills/setup-orso/SKILL.md"), "utf8");
+  assert.match(skill, /orso\.yml/, "the skill never mentions orso.yml");
+  assert.match(skill, /`content`/, "the skill never tells the agent to write content");
+  assert.match(skill, /`dev`[^\n]*only when[^\n]*default/i, "the skill doesn't say to set dev only when the defaults don't fit");
+  for (const line of skill.split("\n").filter((l) => /orso\(\)|orsoGlob|integrations\/orso/.test(l))) {
+    assert.match(line, /\b(don't|do not|never|remove)\b/i, `an instruction to add orso code: "${line}"`);
   }
 });
