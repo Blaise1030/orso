@@ -136,21 +136,20 @@ func (e *env) committedNames() []string {
 	return out
 }
 
-func imageEnv(t *testing.T) *env { e, _, _ := previewEnv(t, true); return e }
+func imageEnv(t *testing.T) *env { e, _ := previewEnv(t, true); return e }
 
 // subfolderEnv: the fixture site under site/ with orso.json {"root":"site"}.
 func subfolderEnv(t *testing.T) *env {
 	dir := t.TempDir()
 	gitInit(t, dir)
 	write(t, filepath.Join(dir, ".gitignore"), ".astro/\nnode_modules/\n")
-	write(t, filepath.Join(dir, "orso.json"), `{"root":"site"}`)
 	write(t, filepath.Join(dir, "site/astro.config.mjs"), "export default {}\n")
-	writeContentManifest(t, dir, "site/")
+	writeFixtureContent(t, dir, "site/")
 	seedFixtureContent(t, dir, "site/")
 	run(t, dir, "add", "-A")
 	run(t, dir, "commit", "-qm", "seed", "--allow-empty")
 	run(t, dir, "checkout", "-q", "-b", "content/add-images")
-	return envWith(t, dir, Deps{Previews: &previews{ep: fakeEndpoint(t)}})
+	return envWith(t, dir, Deps{})
 }
 
 func TestByteInspectionAcceptsRealImagesUpToTenMiB(t *testing.T) {
@@ -414,19 +413,6 @@ func TestMislabeledSvgOrArbitraryBytesRollBackEverything(t *testing.T) {
 	}
 }
 
-func TestImageSaveWithoutAReadyPreviewStagesNothing(t *testing.T) {
-	e, p, _ := previewEnv(t, true)
-	before := e.imageSnap()
-	opened := e.read("blog", "welcome")
-	p.stop()
-	body := "![Pixel](orso-image:img-1)\n"
-	code, v := e.saveImages("PUT", e.update(opened, NewObj(), &body, imgs(img("img-1", "Pixel", "pixel.png"))), part{"img-1", "pixel.png", pngBytes})
-	if code != 502 || dig(v, "error", "code") != "DEVSERVER_ERR" {
-		t.Fatal(code, toJSON(v, ""))
-	}
-	e.untouched(before)
-}
-
 func TestOversizedImageIsRejectedWithAClearReason(t *testing.T) {
 	e := imageEnv(t)
 	before := e.imageSnap()
@@ -462,7 +448,7 @@ func TestSchemaValidationFailureRollsBackStagedAssets(t *testing.T) {
 	e := imageEnv(t)
 	before := e.imageSnap()
 	opened := e.read("blog", "welcome")
-	code, v := e.saveImages("PUT", e.update(opened, obj("coverImage", "orso-image:cover"), nil, imgs(img("cover", "Cover", "cover.png"))), part{"cover", "cover.png", pngBytes})
+	code, v := e.saveImages("PUT", e.update(opened, obj("coverImage", "orso-image:cover", "tags", "not-a-list"), nil, imgs(img("cover", "Cover", "cover.png"))), part{"cover", "cover.png", pngBytes})
 	if code != 422 || reason(v) != "invalid_schema" {
 		t.Fatal(code, toJSON(v, ""))
 	}

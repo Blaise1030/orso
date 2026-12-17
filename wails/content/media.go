@@ -456,7 +456,7 @@ func (h handlers) mediaUpload(w http.ResponseWriter, r *http.Request) {
 			}
 			switch part.FormName() {
 			case "branch", "path":
-				b, err := io.ReadAll(io.LimitReader(part, maxEndpointBody))
+				b, err := io.ReadAll(io.LimitReader(part, maxRequestBody))
 				if err != nil {
 					return nil, formErr(err)
 				}

@@ -48,7 +48,7 @@ func expect(t *testing.T, code int, v any, status int, path ...any) {
 func reason(v any) any { return dig(v, "error", "reason") }
 
 func TestGithubProjectsRejectWritesOnMain(t *testing.T) {
-	e, _, _ := previewEnv(t, false)
+	e, _ := previewEnv(t, false)
 	entry := e.read("blog", "welcome")
 	bare := filepath.Join(t.TempDir(), "remote.git")
 	run(t, e.dir, "clone", "-q", "--bare", e.dir, bare)
@@ -63,7 +63,7 @@ func TestGithubProjectsRejectWritesOnMain(t *testing.T) {
 }
 
 func TestCreateAndUpdateSucceedOnActiveChangeWithScopedCheckpoints(t *testing.T) {
-	e, _, ev := previewEnv(t, true)
+	e, ev := previewEnv(t, true)
 	branch := e.branch()
 	fields := launchFields()
 	fields.Set("coverImage", "./cover.png")
@@ -105,7 +105,7 @@ func TestCreateAndUpdateSucceedOnActiveChangeWithScopedCheckpoints(t *testing.T)
 }
 
 func TestStaleHashAndChangedBranchRejectWithoutWrites(t *testing.T) {
-	e, _, _ := previewEnv(t, true)
+	e, _ := previewEnv(t, true)
 	branch := e.branch()
 	entry := e.read("blog", "welcome")
 	before, base := e.file(blogWelcome), e.head()
@@ -131,7 +131,7 @@ func TestStaleHashAndChangedBranchRejectWithoutWrites(t *testing.T) {
 }
 
 func TestDuplicateAndInvalidSlugsReject(t *testing.T) {
-	e, _, _ := previewEnv(t, true)
+	e, _ := previewEnv(t, true)
 	branch, base := e.branch(), e.head()
 	code, v := e.call("POST", "/api/content/entry", e.post(branch, "blog", "welcome", launchFields(), ""))
 	if code != 409 || reason(v) != "duplicate_slug" {
@@ -161,12 +161,12 @@ func detailPaths(v any) []string {
 }
 
 func TestSchemaErrorsContainFieldPathsAndLeaveFilesUntouched(t *testing.T) {
-	e, _, _ := previewEnv(t, true)
+	e, _ := previewEnv(t, true)
 	branch := e.branch()
 	entry := e.read("blog", "welcome")
 	before := e.file(blogWelcome)
-	code, v := e.call("PUT", "/api/content/entry", e.put("welcome", branch, dig(entry, "hash"), obj("pubDate", "2026-02-30")))
-	if code != 422 || reason(v) != "invalid_schema" || detailPaths(v)[0] != `["pubDate"]` {
+	code, v := e.call("PUT", "/api/content/entry", e.put("welcome", branch, dig(entry, "hash"), obj("tags", "not-a-list")))
+	if code != 422 || reason(v) != "invalid_schema" || detailPaths(v)[0] != `["tags"]` {
 		t.Fatal(code, toJSON(v, ""))
 	}
 	if _, ok := asStr(dig(arr(dig(v, "error", "details"))[0], "message")); !ok || e.file(blogWelcome) != before {
@@ -182,7 +182,7 @@ func TestSchemaErrorsContainFieldPathsAndLeaveFilesUntouched(t *testing.T) {
 }
 
 func TestSymlinkEscapesRejectWithoutWritingOutside(t *testing.T) {
-	e, _, _ := previewEnv(t, true)
+	e, _ := previewEnv(t, true)
 	branch := e.branch()
 	outside := t.TempDir()
 	secret := "---\ntitle: T\ndescription: D\npubDate: \"2026-10-11\"\n---\n"
@@ -214,7 +214,7 @@ func TestSymlinkEscapesRejectWithoutWritingOutside(t *testing.T) {
 }
 
 func TestUnchangedSavePreservesMtimeAndCreatesNoCheckpoint(t *testing.T) {
-	e, _, _ := previewEnv(t, true)
+	e, _ := previewEnv(t, true)
 	branch := e.branch()
 	entry := e.read("blog", "welcome")
 	mtime := must(os.Stat(filepath.Join(e.dir, blogWelcome))).ModTime()
@@ -227,7 +227,7 @@ func TestUnchangedSavePreservesMtimeAndCreatesNoCheckpoint(t *testing.T) {
 }
 
 func TestUnrelatedStagedAndUnstagedChangesSurviveASave(t *testing.T) {
-	e, _, _ := previewEnv(t, true)
+	e, _ := previewEnv(t, true)
 	branch := e.branch()
 	write(t, filepath.Join(e.dir, "README.md"), "staged\n")
 	run(t, e.dir, "add", "README.md")
@@ -250,7 +250,7 @@ func TestUnrelatedStagedAndUnstagedChangesSurviveASave(t *testing.T) {
 }
 
 func TestDanglingAndEmptyReferencesAreRefusedWithoutWrites(t *testing.T) {
-	e, _, _ := previewEnv(t, true)
+	e, _ := previewEnv(t, true)
 	branch := e.branch()
 	welcome := e.read("blog", "welcome")
 	before := e.file(blogWelcome)
@@ -280,48 +280,6 @@ func TestDanglingAndEmptyReferencesAreRefusedWithoutWrites(t *testing.T) {
 	expect(t, code, v, 200)
 	code, v = e.call("PUT", "/api/content/entry", e.put("welcome", branch, dig(welcome, "hash"), obj("relatedPosts", js(`["related"]`))))
 	expect(t, code, v, 200)
-}
-
-func TestWithoutAReadyPreviewCollectionsAreReadOnlyAndSavesWriteNothing(t *testing.T) {
-	e, p, _ := previewEnv(t, true)
-	manifest := filepath.Join(e.dir, manifestFile)
-	m := asObj(js(e.file(manifestFile)))
-	pages := manifestEntry("pages", "src/content/pages", "*.md", "markdown", NewObj())
-	pages.Set("supportedForEditing", false)
-	pages.Set("reason", "Uses a custom loader")
-	m.Set("collections", append(arr(m.V("collections")), pages))
-	write(t, manifest, toJSON(m, ""))
-	branch := e.branch()
-	entry := e.read("blog", "welcome")
-	p.stop()
-
-	code, v := e.call("GET", "/api/content/collections?project=site", nil)
-	expect(t, code, v, 200)
-	cs := arr(dig(v, "collections"))
-	if len(cs) != 3 {
-		t.Fatal(toJSON(v, ""))
-	}
-	for _, c := range cs {
-		want := PreviewReason
-		if dig(c, "name") == "pages" {
-			want = "Uses a custom loader"
-		}
-		if dig(c, "editable") != false || dig(c, "reason") != want {
-			t.Fatal(toJSON(c, ""))
-		}
-	}
-	before, base := e.file(blogWelcome), e.head()
-	code, v = e.call("PUT", "/api/content/entry", e.put("welcome", branch, dig(entry, "hash"), obj("title", "Changed")))
-	if code != 502 || dig(v, "error", "code") != "DEVSERVER_ERR" || dig(v, "error", "message") != PreviewSaveReason {
-		t.Fatal(code, toJSON(v, ""))
-	}
-	code, v = e.call("POST", "/api/content/entry", e.post(branch, "blog", "fresh", launchFields(), ""))
-	if code != 502 || dig(v, "error", "code") != "DEVSERVER_ERR" {
-		t.Fatal(code, toJSON(v, ""))
-	}
-	if e.file(blogWelcome) != before || e.exists("src/content/blog/en/fresh.md") || e.head() != base || e.status() != "" {
-		t.Fatal("wrote")
-	}
 }
 
 func treeEnv(t *testing.T, filename any) *env {

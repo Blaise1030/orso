@@ -177,7 +177,7 @@ func TestFileAtRejectsNonHexSha(t *testing.T) {
 // The Rust test also starts the fake dev server; history reads don't need it.
 func contentProject(t *testing.T) (*http.ServeMux, string) {
 	dir := scaffold(t)
-	writeContentManifest(t, dir, "")
+	writeFixtureContent(t, dir, "")
 	seedFixtureContent(t, dir, "")
 	run(t, dir, "checkout", "-q", "-b", "content/edit-content")
 	mux := http.NewServeMux()

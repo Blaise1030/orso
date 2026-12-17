@@ -5,8 +5,7 @@ package content
 //
 // Under a per-project lock: require an active change on the opened branch, check the hash,
 // resolve only catalog-declared paths without following symlinks, validate the complete
-// candidate (locally for settings-backed collections, else through the preview's /__orso
-// endpoint), write through a same-directory temporary file and rename, then checkpoint only
+// candidate locally, write through a same-directory temporary file and rename, then checkpoint only
 // the entry path plus any images attached through `images`.
 
 import (
@@ -31,9 +30,6 @@ import (
 	"github.com/Blaise1030/orso/wails/changes"
 	"github.com/Blaise1030/orso/wails/platform"
 )
-
-// PreviewSaveReason is why manifest-backed collections can't be saved without the preview.
-const PreviewSaveReason = "Preview is not running; start the preview to save content"
 
 type saveRequest struct {
 	project, collection, branch string
@@ -450,7 +446,7 @@ func validateMerged(c *Collection, merged *Obj) error {
 
 func fileMode(p string) (fs.FileMode, error) { return modeOf(p) }
 
-// saveLocal merges, validates and renders a settings-backed save without /__orso. old is nil
+// saveLocal merges, validates and renders a settings-backed save old is nil
 // on create.
 func saveLocal(c *Collection, target string, req *saveRequest, created, merge bool) (old *string, mode fs.FileMode, source string, err error) {
 	mode = 0o644
@@ -624,14 +620,6 @@ func translatedRel(c *Collection, id, rel string, created bool, locale *string) 
 	return p, &[2]string{entryRel, l}, nil
 }
 
-// endpoint: the project's running /__orso endpoint, nil when the preview isn't running.
-func (h handlers) endpoint(project string) (*Endpoint, error) {
-	if h.deps.Previews == nil {
-		return nil, nil
-	}
-	return h.deps.Previews.ContentEndpoint(project)
-}
-
 // saveEntry creates or updates an entry on the active change.
 func (h handlers) saveEntry(req *saveRequest) (*SavedEntry, error) {
 	p, err := h.projects.Get(req.project)
@@ -723,74 +711,24 @@ func (h handlers) saveEntry(req *saveRequest) (*SavedEntry, error) {
 	var old *string
 	var mode fs.FileMode
 	var source string
-	if c.fromSettings {
-		if !created {
-			current, err := readCurrent(target)
-			if err != nil {
-				return nil, err
-			}
-			if hashOf(current) != req.hash {
-				return nil, stale()
-			}
-		}
-		merge := true
-		if s, err := loadSettings(root); err == nil {
-			merge = s.contentMerge
-		}
-		if old, mode, source, err = saveLocal(c, target, req, created, merge); err != nil {
-			return nil, err
-		}
-		if !created && old != nil && *old == source {
-			return &SavedEntry{Entry: finish(c.entry(id, rel, source, branch))}, nil
-		}
-	} else {
-		ep, err := h.endpoint(req.project)
+	if !created {
+		current, err := readCurrent(target)
 		if err != nil {
 			return nil, err
 		}
-		if ep == nil {
-			return nil, devserverErr(PreviewSaveReason)
+		if hashOf(current) != req.hash {
+			return nil, stale()
 		}
-		if created {
-			initialFields := fields.Clone()
-			for _, k := range req.unset {
-				initialFields.Delete(k)
-			}
-			b := ""
-			if body != nil {
-				b = *body
-			}
-			initial, err := renderDocument(c.Kind, nil, nil, initialFields, b)
-			if err != nil {
-				return nil, platform.BadReq(err.Error())
-			}
-			if source, err = integrationPatch(ep, c.Name, initial, NewObj(), nil, nil); err != nil {
-				return nil, err
-			}
-			mode = 0o644
-		} else {
-			current, err := readCurrent(target)
-			if err != nil {
-				return nil, err
-			}
-			if hashOf(current) != req.hash {
-				return nil, stale()
-			}
-			if mode, err = fileMode(target); err != nil {
-				return nil, err
-			}
-			b := body
-			if documentKind(c.Kind) {
-				b = nil
-			}
-			if source, err = integrationPatch(ep, c.Name, current, fields, req.unset, b); err != nil {
-				return nil, err
-			}
-			if source == current {
-				return &SavedEntry{Entry: finish(c.entry(id, rel, current, branch))}, nil
-			}
-			old = &current
-		}
+	}
+	merge := true
+	if s, err := loadSettings(root); err == nil {
+		merge = s.contentMerge
+	}
+	if old, mode, source, err = saveLocal(c, target, req, created, merge); err != nil {
+		return nil, err
+	}
+	if !created && old != nil && *old == source {
+		return &SavedEntry{Entry: finish(c.entry(id, rel, source, branch))}, nil
 	}
 
 	// Every reference in the saved entry must name an existing entry of its target, and a
@@ -810,7 +748,7 @@ func (h handlers) saveEntry(req *saveRequest) (*SavedEntry, error) {
 		return nil, err
 	}
 
-	// Re-verify immediately before mutating: the endpoint ran outside git's view.
+	// Re-verify immediately before mutating: the save ran outside git's view.
 	if _, err := requireContentChange(root, req.branch); err != nil {
 		return nil, err
 	}

@@ -17,17 +17,9 @@ import (
 	"github.com/Blaise1030/orso/wails/platform"
 )
 
-func blogFields() any {
-	return js(`{"type":"object","properties":{"title":{"type":"string","required":true},"pubDate":{"type":"date","required":true},"coverImage":{"type":"image","required":false}}}`)
-}
-
-func emptyFields() any { return js(`{"type":"object","properties":{}}`) }
-
-func TestManifestCatalogAndRawEntries(t *testing.T) {
+func TestCatalogAndRawEntries(t *testing.T) {
 	root := t.TempDir()
-	writeManifest(t, root,
-		manifestEntry("blog", "src/content/blog/en", "*.md", "markdown", blogFields()),
-		manifestEntry("helpDocs", "src/content/helpDocs/en", "*.md", "markdown", emptyFields()))
+	writeFixtureContent(t, root, "")
 	source := "---\r\ntitle: 'Quoted' # comment\r\ntags: [one, two]\r\n---\r\n\r\nBody\r\n"
 	write(t, filepath.Join(root, "src/content/blog/en/post.md"), source)
 	write(t, filepath.Join(root, "src/content/helpDocs/en/getting-started.md"), "---\ntitle: Start\n---\nBody\n")
@@ -84,8 +76,7 @@ func TestCatalogUnderSubfolderRoot(t *testing.T) {
 	root := t.TempDir()
 	site := filepath.Join(root, "site")
 	write(t, filepath.Join(site, "astro.config.mjs"), "export default {}")
-	write(t, filepath.Join(root, "orso.json"), `{"root":"site"}`)
-	writeContentManifest(t, root, "site/")
+	writeFixtureContent(t, root, "site/")
 	source := "---\ntitle: Welcome\n---\nBody\n"
 	write(t, filepath.Join(site, "src/content/blog/en/welcome.md"), source)
 	gitInit(t, root)
@@ -109,41 +100,7 @@ func TestCatalogUnderSubfolderRoot(t *testing.T) {
 	}
 }
 
-func TestHasPreviewPathDefaultsFalseAndPassesThroughTrue(t *testing.T) {
-	root := t.TempDir()
-	help := manifestEntry("helpDocs", "src/content/helpDocs/en", "*.md", "markdown", emptyFields())
-	help.Set("hasPreviewPath", true)
-	writeManifest(t, root, manifestEntry("blog", "src/content/blog/en", "*.md", "markdown", blogFields()), help)
-	collections := must(ListCollections(root))
-	if collections[0].HasPreviewPath || !collections[1].HasPreviewPath {
-		t.Fatal("hasPreviewPath")
-	}
-	w := wire(collections)
-	if dig(asArrIdx(w, 0), "hasPreviewPath") != false || dig(asArrIdx(w, 1), "hasPreviewPath") != true {
-		t.Fatal(w)
-	}
-}
-
-func TestHiddenDefaultsFalseAndAHiddenCollectionIsNeverEditable(t *testing.T) {
-	root := t.TempDir()
-	tr := manifestEntry("blogI18n", "src/content/blog/zh", "*.md", "markdown", blogFields())
-	tr.Set("hidden", true)
-	tr.Set("reason", "Collection is hidden from orso")
-	writeManifest(t, root, manifestEntry("blog", "src/content/blog/en", "*.md", "markdown", blogFields()), tr)
-	c := must(ListCollections(root))
-	if c[0].Hidden || !c[0].Editable || !c[1].Hidden || c[1].Editable {
-		t.Fatalf("%+v %+v", c[0], c[1])
-	}
-	if *c[1].Reason != "Collection is hidden from orso" {
-		t.Fatal(*c[1].Reason)
-	}
-	w := wire(c)
-	if dig(asArrIdx(w, 0), "hidden") != false || dig(asArrIdx(w, 1), "hidden") != true {
-		t.Fatal(w)
-	}
-}
-
-func TestMissingManifestListsNothing(t *testing.T) {
+func TestNoContentListsNothing(t *testing.T) {
 	root := t.TempDir()
 	write(t, filepath.Join(root, "src/content/blog/en/other.md"), "---\ntitle: Other\n---\nBody\n")
 	if len(must(ListCollections(root))) != 0 {
@@ -157,85 +114,38 @@ func TestMissingManifestListsNothing(t *testing.T) {
 	}
 }
 
-func TestInvalidManifestsListNothing(t *testing.T) {
-	blog := string(must(manifestEntry("blog", "src/content/blog/en", "*.md", "markdown", blogFields()).MarshalJSON()))
-	for _, contents := range []string{
-		"{not json",
-		`{"version":2,"collections":[` + blog + `]}`,
-		`{"collections":[` + blog + `]}`,
-		`{"version":1}`,
-	} {
-		root := t.TempDir()
-		write(t, filepath.Join(root, manifestFile), contents)
-		if len(must(ListCollections(root))) != 0 {
-			t.Fatal(contents)
-		}
-	}
-}
-
-func TestUnsupportedLoaderIsVisibleWithItsReason(t *testing.T) {
-	root := t.TempDir()
-	remote := manifestEntry("remote", "", "", "json", nil)
-	remote.Set("loader", nil)
-	remote.Set("supportedForEditing", false)
-	remote.Set("reason", "Collection does not use orsoGlob")
-	writeManifest(t, root, remote)
-	c := must(ListCollections(root))
-	if len(c) != 1 || c[0].Name != "remote" || c[0].Editable || c[0].SupportedForEditing {
-		t.Fatalf("%+v", c)
-	}
-	if *c[0].Reason != "Collection does not use orsoGlob" {
-		t.Fatal(*c[0].Reason)
-	}
-	if len(must(ListEntries(root, "remote"))) != 0 {
-		t.Fatal("entries")
-	}
-}
-
-func TestUnsupportedPatternWithoutReasonGetsTheDefaultReason(t *testing.T) {
-	root := t.TempDir()
-	write(t, filepath.Join(root, "posts/custom.txt"), "---\ntitle: Custom\n---\nBody")
-	writeManifest(t, root, manifestEntry("custom", "posts", "*.txt", "markdown", emptyFields()))
-	c := must(ListCollections(root))
-	if c[0].Editable || *c[0].Reason != unsupportedReason {
-		t.Fatalf("%+v", c[0])
-	}
-}
-
 func TestRequiredUnsupportedSchemaIsReadOnly(t *testing.T) {
-	root := t.TempDir()
-	writeManifest(t, root, manifestEntry("blog", "posts", "*.md", "markdown",
-		js(`{"type":"object","properties":{"special":{"type":"unsupported","required":true,"reason":"Unknown transform"}}}`)))
+	root := settingsProject(t, "orso.json", `{"content":[{"name":"blog","path":"posts","pattern":"*.md","kind":"markdown","fields":[{"name":"special","type":"unsupported","required":true,"reason":"Unknown transform"}]}]}`)
 	c := must(ListCollections(root))
 	if c[0].Editable {
 		t.Fatal("editable")
 	}
-	eqJSON(t, dig(c[0].Fields, "properties", "special"), `{"type":"unsupported","required":true,"reason":"Unknown transform"}`)
+	eqJSON(t, dig(c[0].Fields, "properties", "special"), `{"type":"unsupported","required":true,"notEmpty":true}`)
 	if !strings.Contains(*c[0].Reason, "schema") {
 		t.Fatal(*c[0].Reason)
 	}
 }
 
-func TestCatalogCacheFollowsTheManifestAndRoot(t *testing.T) {
+func TestCatalogFollowsOrsoYmlAndRoot(t *testing.T) {
 	root := t.TempDir()
-	coll := func(name string) *Obj { return manifestEntry(name, "posts", "*.md", "markdown", emptyFields()) }
-	writeManifest(t, root, coll("a"))
-	if must(ListCollections(root))[0].Name != "a" || must(ListCollections(root))[0].Name != "a" {
+	coll := func(name string) string {
+		return `{"content":[{"name":"` + name + `","path":"posts","pattern":"*.md","kind":"markdown"}]}`
+	}
+	write(t, filepath.Join(root, "orso.yml"), coll("a"))
+	if must(ListCollections(root))[0].Name != "a" {
 		t.Fatal("a")
 	}
-	writeManifest(t, root, coll("bb"))
+	write(t, filepath.Join(root, "orso.yml"), coll("bb"))
 	c := must(ListCollections(root))
 	if c[0].Name != "bb" || c[0].base() != "posts" {
 		t.Fatalf("%+v", c[0])
 	}
-	site := filepath.Join(root, "site")
-	write(t, filepath.Join(site, "astro.config.mjs"), "export default {}")
-	writeManifest(t, site, coll("bb"))
-	write(t, filepath.Join(root, "orso.json"), `{"root":"site"}`)
+	write(t, filepath.Join(root, "site/astro.config.mjs"), "export default {}")
+	write(t, filepath.Join(root, "orso.yml"), `{"root":"site",`+strings.TrimPrefix(coll("bb"), "{"))
 	if b := must(ListCollections(root))[0].base(); b != "site/posts" {
 		t.Fatal(b)
 	}
-	os.Remove(filepath.Join(site, manifestFile))
+	write(t, filepath.Join(root, "orso.yml"), `{"root":"site"}`)
 	if len(must(ListCollections(root))) != 0 {
 		t.Fatal("listed")
 	}
@@ -244,7 +154,7 @@ func TestCatalogCacheFollowsTheManifestAndRoot(t *testing.T) {
 func TestEscapingSymlinksAreNotReadable(t *testing.T) {
 	root, outside := t.TempDir(), t.TempDir()
 	write(t, filepath.Join(outside, "secret.md"), "secret")
-	writeContentManifest(t, root, "")
+	writeFixtureContent(t, root, "")
 	os.MkdirAll(filepath.Join(root, "src/content/blog/en"), 0o755)
 	if err := os.Symlink(filepath.Join(outside, "secret.md"), filepath.Join(root, "src/content/blog/en/secret.md")); err != nil {
 		t.Fatal(err)
@@ -261,16 +171,6 @@ func TestEscapingSymlinksAreNotReadable(t *testing.T) {
 	}
 	if _, err := ReadEntry(root, "blog", "secret"); err == nil {
 		t.Fatal("read the symlink")
-	}
-}
-
-func TestEscapingManifestSymlinkIsIgnored(t *testing.T) {
-	root, outside := t.TempDir(), t.TempDir()
-	writeContentManifest(t, outside, "")
-	os.MkdirAll(filepath.Join(root, ".astro"), 0o755)
-	os.Symlink(filepath.Join(outside, manifestFile), filepath.Join(root, manifestFile))
-	if len(must(ListCollections(root))) != 0 {
-		t.Fatal("followed the manifest symlink")
 	}
 }
 
@@ -322,26 +222,6 @@ func TestOmittedRequiredDefaultsTrueInDescriptor(t *testing.T) {
 	}
 }
 
-func TestCollectionsPreferContentOverManifest(t *testing.T) {
-	root := settingsProject(t, "orso.json", `{"content":[{"name":"from-json","path":"src/content/posts","pattern":"*.md","kind":"markdown"}]}`)
-	writeManifest(t, root, manifestEntry("from-manifest", "src/content/blog", "*.md", "markdown", emptyFields()))
-	if got := names(must(ListCollections(root))); !reflect.DeepEqual(got, []string{"from-json"}) {
-		t.Fatal(got)
-	}
-}
-
-func TestEmptyContentArrayUsesManifest(t *testing.T) {
-	root := settingsProject(t, "orso.json", `{"content":[]}`)
-	writeManifest(t, root, manifestEntry("blog", "src/content/blog", "*.md", "markdown", emptyFields()))
-	c, nav, err := ListCatalog(root)
-	if err != nil || !reflect.DeepEqual(names(c), []string{"blog"}) {
-		t.Fatal(err, names(c))
-	}
-	if len(nav) != 1 || nav[0].Name != "blog" || nav[0].Type != "collection" {
-		t.Fatalf("%+v", nav)
-	}
-}
-
 func invalidSettingsErr(t *testing.T, err error) *platform.Error {
 	t.Helper()
 	var e *platform.Error
@@ -351,9 +231,8 @@ func invalidSettingsErr(t *testing.T, err error) *platform.Error {
 	return e
 }
 
-func TestInvalidContentDoesNotFallBackToManifest(t *testing.T) {
+func TestInvalidContentIsAnError(t *testing.T) {
 	root := settingsProject(t, "orso.json", `{"content":[{"name":"posts","path":"src/content/posts","pattern":"**/*.md","kind":"markdown"}]}`)
-	writeManifest(t, root, manifestEntry("from-manifest", "src/content/blog", "*.md", "markdown", emptyFields()))
 	_, err := ListCollections(root)
 	if e := invalidSettingsErr(t, err); !strings.Contains(strings.ToLower(e.Message), "content") {
 		t.Fatal(e.Message)
@@ -539,5 +418,15 @@ func TestCodeFieldLanguageFromLanguageOrOptionsFormat(t *testing.T) {
 	// The flat orso key wins over the Pages CMS spelling when both are set.
 	if dig(p, "both", "language") != "html" || asObj(dig(p, "plain")).Has("language") {
 		t.Fatal(wire(p))
+	}
+}
+
+func TestAstroManifestIsIgnoredWhenOrsoYmlHasNoContent(t *testing.T) {
+	root := settingsProject(t, "orso.yml", "{}\n")
+	write(t, filepath.Join(root, ".astro/orso-content.json"),
+		`{"version":1,"collections":[{"name":"blog","loader":{"base":"src/content/blog","pattern":"*.md"},"kind":"markdown","supportedForEditing":true,"fields":{"type":"object","properties":{}}}]}`)
+	write(t, filepath.Join(root, "src/content/blog/post.md"), "---\ntitle: Post\n---\nBody\n")
+	if got := names(must(ListCollections(root))); len(got) != 0 {
+		t.Fatalf("listed %v from .astro/orso-content.json", got)
 	}
 }
