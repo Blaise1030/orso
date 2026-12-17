@@ -1,6 +1,6 @@
 {
   "site": {
-    "tagline": "Your repo was a CMS all along",
+    "tagline": "Your GitHub repository is already a CMS",
     "description": "Give your team an editor for the Markdown in your repo. Every change is a pull request. Content stays yours.",
     "homeLabel": "{name} home",
     "alpha": "Alpha",
@@ -78,7 +78,7 @@
   },
   "home": {
     "hero": {
-      "headline": "Your repo was a CMS all along.",
+      "headline": "Your GitHub repository is already a CMS.",
       "body": "Orso is a Mac app that lets your content team edit the site in your repo, with forms, a live preview and their own AI agent. Every edit is a pull request you review. Nothing goes live until someone clicks Publish.",
       "secondary": "Watch the tour",
       "note": "Free Mac app. Open source. Your Markdown stays put.",
@@ -160,7 +160,7 @@
             },
             "second": {
               "title": "Ask the agent",
-              "body": "For anything a form can't do, such as a new section or a layout change, they ask their own agent in plain English and watch the preview update."
+              "body": "For anything a form can't do, such as a new section or a layout change, they ask their own agent in plain English and watch the preview update. The agent can check its own work on desktop, tablet and mobile."
             }
           },
           "shotAlt": "The Launch week post open in Orso's Content editor: its fields on the left, the live preview of the page on the right."

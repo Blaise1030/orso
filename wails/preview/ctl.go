@@ -8,6 +8,7 @@ package preview
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 
@@ -34,8 +35,9 @@ type ctl struct {
 	events Events
 }
 
-// authorize parses {project, token} and checks the hook token; answers the project id.
-func (c ctl) authorize(r *http.Request) (string, error) {
+// authorize parses {project, token} and checks the hook token; answers the project id. The
+// body's other fields go into each of more.
+func (c ctl) authorize(r *http.Request, more ...any) (string, error) {
 	var req struct {
 		Project *string `json:"project"`
 		Token   *string `json:"token"`
@@ -43,6 +45,11 @@ func (c ctl) authorize(r *http.Request) (string, error) {
 	b, err := io.ReadAll(r.Body)
 	if err == nil {
 		err = json.Unmarshal(b, &req)
+	}
+	for _, m := range more {
+		if err == nil {
+			err = json.Unmarshal(b, m)
+		}
 	}
 	if err == nil && (req.Project == nil || req.Token == nil) {
 		err = errMissing
@@ -74,6 +81,25 @@ func (s *Service) PreviewStatus(project string) (map[string]any, error) {
 	return v, nil
 }
 
+// shotReady: a screenshot needs the dev server up; otherwise the agent hears its state (and why
+// it crashed) at once, and no window is asked.
+func (s *Service) shotReady(project string) error {
+	v, err := s.PreviewStatus(project)
+	if err != nil || v["devserver"] == Ready {
+		return err
+	}
+	message, _ := v["message"].(string)
+	switch message = tidy(message); {
+	case v["devserver"] == Crashed && message != "":
+		return platform.DevserverErr("The dev server crashed: " + message)
+	case v["devserver"] == Crashed:
+		return platform.DevserverErr("The dev server crashed.")
+	case v["devserver"] == NeedsSetup:
+		return platform.DevserverErr("The project isn't set up yet, so it has no dev server: set it up in orso, then try again.")
+	}
+	return platform.DevserverErr(fmt.Sprintf("The dev server is %s, try again when it's ready.", v["devserver"]))
+}
+
 func (c ctl) previewStatus(w http.ResponseWriter, r *http.Request) {
 	var v any
 	id, err := c.authorize(r)
@@ -103,12 +129,20 @@ func (c ctl) refreshPreview(w http.ResponseWriter, r *http.Request) {
 	platform.Reply(w, 200, map[string]any{"ok": true}, err)
 }
 
-// screenshot asks the app for a picture of the preview: {path, width, height}.
+// screenshot asks the app for a picture of a preview page, {project, token, path?, device?}:
+// answers {path, width, height}.
 func (c ctl) screenshot(w http.ResponseWriter, r *http.Request) {
 	var shot any
-	id, err := c.authorize(r)
+	var want struct{ Path, Device string }
+	id, err := c.authorize(r, &want)
 	if err == nil {
-		shot, err = c.s.Screenshots.Request(r.Context(), id)
+		want.Path, want.Device, err = ShotTarget(want.Path, want.Device)
+	}
+	if err == nil {
+		err = c.s.shotReady(id)
+	}
+	if err == nil {
+		shot, err = c.s.Screenshots.Request(r.Context(), id, want.Path, want.Device)
 	}
 	platform.Reply(w, 200, shot, err)
 }

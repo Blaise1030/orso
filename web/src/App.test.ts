@@ -52,6 +52,8 @@ describe("App screenshots", () => {
     const { w } = mountWith(complete);
     await flushPromises();
     expect(w.find("[data-testid='screenshot-host']").exists()).toBe(false);
+    // The app on the daemon's own origin: a cross-site window answers without a frame.
+    (h.daemon as ReturnType<typeof createFakeDaemon>).config.value = { origin: window.location.origin };
     (h.daemon as ReturnType<typeof createFakeDaemon>).emit({
       type: "preview.capture",
       projectId: "site-1",
@@ -65,7 +67,7 @@ describe("App screenshots", () => {
 });
 
 describe("App setup gate", () => {
-  it("shows onboarding on demand from settings, even when setup is complete, and leaves it on Skip", async () => {
+  it("shows onboarding on demand from settings, even when setup is complete, and leaves it on Start building", async () => {
     const { w } = mountWith(complete);
     await flushPromises();
     expect(w.find("[data-testid='shell']").exists()).toBe(true);
@@ -74,7 +76,8 @@ describe("App setup gate", () => {
     await flushPromises();
     expect(w.find("[data-testid='setup-check']").exists()).toBe(true);
 
-    await w.get("[data-testid='onboarding-skip']").trigger("click");
+    // Start building on the last step emits `continue`; there is no Skip.
+    w.findComponent({ name: "SetupCheck" }).vm.$emit("continue");
     await flushPromises();
     expect(w.find("[data-testid='setup-check']").exists()).toBe(false);
     expect(w.find("[data-testid='shell']").exists()).toBe(true);
@@ -189,7 +192,7 @@ describe("App setup gate", () => {
       providers: [{ id: "claude", name: "Claude", available: true, chatReady: false }],
     });
     await flushPromises();
-    await w.find("[data-testid='onboarding-skip']").trigger("click");
+    w.findComponent({ name: "SetupCheck" }).vm.$emit("continue");
     await flushPromises();
     expect(w.find("[data-testid='shell']").exists()).toBe(true);
     expect(localStorage.length).toBe(1);

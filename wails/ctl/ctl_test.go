@@ -16,7 +16,7 @@ func TestRequestTargetsTheCtlRouteWithProjectAndToken(t *testing.T) {
 		if !IsCommand(route) {
 			t.Fatal(route)
 		}
-		url, body := RequestFor(route, "http://127.0.0.1:7800/", "site", "tok")
+		url, body := RequestFor(route, "http://127.0.0.1:7800/", "site", "tok", nil)
 		if url != "http://127.0.0.1:7800/api/ctl/"+route {
 			t.Fatal(url)
 		}
@@ -55,7 +55,7 @@ func env(url string) func(string) (string, bool) {
 func TestRunSucceedsOnAJSONAnswer(t *testing.T) {
 	url, seen := stub(t, 200, `{"devserver":"ready"}`)
 	var out strings.Builder
-	if code := RunWith("preview-status", env(url), &out, io.Discard); code != 0 {
+	if code := RunWith("preview-status", nil, env(url), &out, io.Discard); code != 0 {
 		t.Fatal(code)
 	}
 	if got := seen(); !reflect.DeepEqual(got, []string{`{"project":"site","token":"tok"}`}) {
@@ -69,7 +69,7 @@ func TestRunSucceedsOnAJSONAnswer(t *testing.T) {
 func TestScreenshotPrintsPathSizeAndTheSameNoteEveryTime(t *testing.T) {
 	url, seen := stub(t, 200, `{"path":"/state/p/screenshots/a.png","width":1440,"height":900}`)
 	for range 2 {
-		out, err := call("screenshot", env(url))
+		out, err := call("screenshot", nil, env(url))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -85,7 +85,7 @@ func TestScreenshotPrintsPathSizeAndTheSameNoteEveryTime(t *testing.T) {
 
 func TestScreenshotFailureHasNoNote(t *testing.T) {
 	url, _ := stub(t, http.StatusGatewayTimeout, `{"error":{"code":"AGENT_ERR","message":"No orso window took the screenshot."}}`)
-	_, err := call("screenshot", env(url))
+	_, err := call("screenshot", nil, env(url))
 	if err == nil || !strings.Contains(err.Error(), "No orso window took the screenshot.") || strings.Contains(err.Error(), "approximate") {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestScreenshotFailureHasNoNote(t *testing.T) {
 
 func TestOtherCommandsPrintTheDaemonsAnswerAsIs(t *testing.T) {
 	url, _ := stub(t, 200, `{"devserver":"ready"}`)
-	out, err := call("preview-status", env(url))
+	out, err := call("preview-status", nil, env(url))
 	var v map[string]any
 	if err != nil || json.Unmarshal([]byte(out), &v) != nil || !reflect.DeepEqual(v, map[string]any{"devserver": "ready"}) {
 		t.Fatal(out, err)
@@ -106,7 +106,7 @@ func TestOtherCommandsPrintTheDaemonsAnswerAsIs(t *testing.T) {
 func TestRunFailsWhenTheDaemonRefuses(t *testing.T) {
 	url, _ := stub(t, http.StatusForbidden, `{"error":{"code":"EUNAUTH","message":"invalid hook token"}}`)
 	var errOut strings.Builder
-	if code := RunWith("change-status", env(url), io.Discard, &errOut); code != 1 {
+	if code := RunWith("change-status", nil, env(url), io.Discard, &errOut); code != 1 {
 		t.Fatal(code)
 	}
 	if errOut.String() != "orso ctl: invalid hook token (403 Forbidden)\n" {
@@ -126,7 +126,7 @@ func TestRunWithoutSessionEnvFailsAndSendsNothing(t *testing.T) {
 				return full(k)
 			}
 			var out, errOut strings.Builder
-			if code := RunWith(cmd, partial, &out, &errOut); code != 1 || out.Len() != 0 {
+			if code := RunWith(cmd, nil, partial, &out, &errOut); code != 1 || out.Len() != 0 {
 				t.Fatal(missing, code)
 			}
 			if errOut.String() != "orso ctl: "+NotInSession+"\n" {
@@ -145,7 +145,72 @@ func TestNoteReplacesInPlaceAndNonJSONIsNull(t *testing.T) {
 		t.Fatal(got)
 	}
 	url, _ := stub(t, 200, `not json`)
-	if out, err := call("refresh-preview", env(url)); err != nil || out != "null" {
+	if out, err := call("refresh-preview", nil, env(url)); err != nil || out != "null" {
 		t.Fatal(out, err)
+	}
+}
+
+// F2.1, F2.2: the page and size the agent chose go to the daemon; without them, "/" at desktop.
+func TestScreenshotSendsThePathAndDeviceAndDefaultsToTheHomePageAtDesktop(t *testing.T) {
+	url, seen := stub(t, 200, `{"path":"/s/a.png","width":390,"height":844}`)
+	for _, args := range [][]string{{"--path", "/about?tab=2", "--device", "mobile"}, {"--device=tablet"}, nil} {
+		if code := RunWith("screenshot", args, env(url), io.Discard, io.Discard); code != 0 {
+			t.Fatal(args, code)
+		}
+	}
+	want := []string{
+		`{"device":"mobile","path":"/about?tab=2","project":"site","token":"tok"}`,
+		`{"device":"tablet","path":"/","project":"site","token":"tok"}`,
+		`{"device":"desktop","path":"/","project":"site","token":"tok"}`,
+	}
+	if got := seen(); !reflect.DeepEqual(got, want) {
+		t.Fatal(got)
+	}
+}
+
+// F2.1, F2.2: another size, or a page off the project's preview, is refused before any request,
+// in one line (exit 2, a usage error), even outside an agent session.
+func TestABadDeviceOrAPathWithASchemeOrHostIsRefusedBeforeAnyRequest(t *testing.T) {
+	url, seen := stub(t, 200, `{}`)
+	devices := "--device must be desktop, tablet or mobile"
+	path := "--path must be a path on the project's preview, like /about (no scheme or host)"
+	for _, c := range []struct {
+		args []string
+		msg  string
+	}{
+		{[]string{"--device", "tv"}, devices},
+		{[]string{"--device", "Mobile"}, devices},
+		{[]string{"--path", "https://example.com/"}, path},
+		{[]string{"--path", "//example.com/about"}, path},
+		{[]string{"--path", "about"}, path},
+		{[]string{"--path", "/\\example.com"}, path},
+		{[]string{"--path", "/a b"}, path},
+		{[]string{"x"}, "unexpected argument 'x' found"},
+		{[]string{"--nope"}, "flag provided but not defined: -nope"},
+	} {
+		for _, lookup := range []func(string) (string, bool){env(url), func(string) (string, bool) { return "", false }} {
+			var out, errOut strings.Builder
+			if code := RunWith("screenshot", c.args, lookup, &out, &errOut); code != 2 || out.Len() != 0 {
+				t.Fatal(c.args, code)
+			}
+			line := errOut.String()
+			if !strings.HasPrefix(line, "orso ctl: "+c.msg) || strings.Count(line, "\n") != 1 {
+				t.Fatalf("%v: %q", c.args, line)
+			}
+		}
+	}
+	if len(seen()) != 0 {
+		t.Fatal(seen())
+	}
+}
+
+func TestOtherCommandsTakeNoArguments(t *testing.T) {
+	url, seen := stub(t, 200, `{}`)
+	var errOut strings.Builder
+	if code := RunWith("preview-status", []string{"--path", "/"}, env(url), io.Discard, &errOut); code != 2 || len(seen()) != 0 {
+		t.Fatal(code, seen())
+	}
+	if errOut.String() != "orso ctl: unexpected argument '--path' found\n" {
+		t.Fatalf("%q", errOut.String())
 	}
 }

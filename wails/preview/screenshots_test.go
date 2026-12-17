@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -142,7 +143,7 @@ type cmdResult struct {
 func (e *shotEnv) command(ctx context.Context) chan cmdResult {
 	out := make(chan cmdResult, 1)
 	go func() {
-		s, err := e.shots.Request(ctx, e.project)
+		s, err := e.shots.Request(ctx, e.project, "/", "desktop")
 		out <- cmdResult{s, err}
 	}()
 	return out
@@ -356,7 +357,7 @@ func TestAWindowsMessageReachesTheAgentShortAndOnOneLine(t *testing.T) {
 func TestASecondRequestWhileOneWaitsIsRefusedAndTheFirstIsNotDisturbed(t *testing.T) {
 	e := newShotEnv(t)
 	first, id := e.waiting(t)
-	if res := <-e.command(context.Background()); status(res.err) != 409 {
+	if res := <-e.command(context.Background()); status(res.err) != 409 || res.err.Error() != "A screenshot is already being taken, try again." {
 		t.Fatal(res.err)
 	}
 	if s, _ := e.answer(e.project, id, "image/png", png(10, 10)); s != 200 {
@@ -420,6 +421,21 @@ func TestWhenTwoWindowsAnswerTheFirstWinsAndOneFileIsSaved(t *testing.T) {
 	}
 }
 
+// F3.5: a window that can't take it, answering first, wins too: a later PNG is refused and saves nothing.
+func TestWhenAWindowsReasonComesFirstALaterPNGIsRefused(t *testing.T) {
+	e := newShotEnv(t)
+	cmd, id := e.waiting(t)
+	if s, _ := e.answer(e.project, id, "application/json", must(json.Marshal(map[string]any{"error": "no bridge"}))); s != 200 {
+		t.Fatal(s)
+	}
+	if s, _ := e.answer(e.project, id, "image/png", png(10, 10)); s != 404 {
+		t.Fatal(s)
+	}
+	if res := <-cmd; res.err == nil || res.err.Error() != "no bridge" || len(e.saved(e.project)) != 0 {
+		t.Fatal(res, e.saved(e.project))
+	}
+}
+
 func TestACommandThatGoesAwayFreesTheProjectForTheNextOne(t *testing.T) {
 	e := newShotEnv(t)
 	ch := e.events.subscribe()
@@ -450,5 +466,98 @@ func TestAScreenshotThatCannotBeSavedSaysSoInsteadOfBlamingTheWindows(t *testing
 	res := <-cmd
 	if status(res.err) == 504 || res.err.Error() != "The screenshot couldn't be saved." {
 		t.Fatal(res.err)
+	}
+}
+
+func TestShotTargetKeepsPathsOnThePreviewAndKnowsThreeDevices(t *testing.T) {
+	for _, ok := range [][2]string{{"/", "desktop"}, {"/about", "tablet"}, {"/posts/a?x=1&y=%20#top", "mobile"}, {"/@x/y:z", "desktop"}} {
+		if p, d, err := ShotTarget(ok[0], ok[1]); err != nil || p != ok[0] || d != ok[1] {
+			t.Fatal(ok, p, d, err)
+		}
+	}
+	if p, d, err := ShotTarget("", ""); err != nil || p != "/" || d != "desktop" {
+		t.Fatal(p, d, err)
+	}
+	for _, bad := range []string{"about", "https://x.test/", "//x.test", `/\x.test`, "/a b", "/a\tb", "/" + strings.Repeat("a", 2048)} {
+		if _, _, err := ShotTarget(bad, "desktop"); status(err) != 400 {
+			t.Fatal(bad, err)
+		}
+	}
+	for _, bad := range []string{"tv", "Desktop", " mobile"} {
+		if _, _, err := ShotTarget("/", bad); status(err) != 400 || err.Error() != `--device must be desktop, tablet or mobile, not "`+bad+`"` {
+			t.Fatal(bad, err)
+		}
+	}
+}
+
+// F4.2: saving a screenshot deletes the oldest PNGs, by modified time, until 10 remain.
+func TestOnlyTheNewest10ScreenshotsAreKept(t *testing.T) {
+	e := newShotEnv(t)
+	dir := e.shotsDir(e.project)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	put := func(name string, ageMinutes int) {
+		p := filepath.Join(dir, name)
+		at := time.Now().Add(-time.Duration(ageMinutes) * time.Minute)
+		if err := os.WriteFile(p, png(10, 10), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(p, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 13 earlier screenshots, their names and ages in no particular order. The new one makes 14,
+	// so the 4 oldest (ages 13, 12, 11, 10) go.
+	ages := map[string]int{"m": 5, "a": 13, "k": 1, "c": 9, "z": 12, "b": 7, "y": 2, "d": 11,
+		"x": 6, "e": 3, "w": 10, "f": 8, "v": 4}
+	for name, age := range ages {
+		put(name+".png", age)
+	}
+	put("notes.txt", 60) // not a screenshot: left alone however old it is
+	window := e.window(t, png(10, 10))
+	res := <-e.command(context.Background())
+	<-window
+	if res.err != nil {
+		t.Fatal(res.err)
+	}
+	got := e.saved(e.project)
+	want := []string{filepath.Base(res.shot.Path), "b.png", "c.png", "e.png", "f.png", "k.png",
+		"m.png", "notes.txt", "v.png", "x.png", "y.png"}
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Fatalf("kept %v, want %v", got, want)
+	}
+}
+
+// F4.2 boundary: with 10 PNGs after a save, nothing is deleted.
+func TestTenScreenshotsAreAllKept(t *testing.T) {
+	e := newShotEnv(t)
+	dir := e.shotsDir(e.project)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var want []string
+	for i := range 9 {
+		p := filepath.Join(dir, string(rune('a'+i))+".png")
+		at := time.Now().Add(-time.Duration(i+1) * time.Minute)
+		if err := os.WriteFile(p, png(10, 10), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(p, at, at); err != nil {
+			t.Fatal(err)
+		}
+		want = append(want, filepath.Base(p))
+	}
+	window := e.window(t, png(10, 10))
+	res := <-e.command(context.Background())
+	<-window
+	if res.err != nil {
+		t.Fatal(res.err)
+	}
+	want = append(want, filepath.Base(res.shot.Path))
+	slices.Sort(want)
+	if got := e.saved(e.project); !slices.Equal(got, want) {
+		t.Fatalf("kept %v, want %v", got, want)
 	}
 }

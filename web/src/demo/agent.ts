@@ -19,7 +19,7 @@ export interface AgentHooks {
 }
 
 export const HEADLINE_KEY = "orso-demo:headline";
-const OLD_HEADLINE = "Your repository is already a CMS.";
+const OLD_HEADLINE = "Your GitHub repository is already a CMS.";
 const NEW_HEADLINE = "Your repo is the CMS.";
 const EN_JSON = "src/i18n/messages/en.json";
 

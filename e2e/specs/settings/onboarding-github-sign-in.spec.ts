@@ -23,17 +23,22 @@ test("onboarding step 1 signs in to GitHub without the GitHub CLI", async ({ pag
   // No GitHub CLI to install or run.
   await expect(page.getByTestId("onboarding-github-tools")).toHaveCount(0);
   await expect(github).not.toContainText("brew install gh");
+  // The other way in: gh's own sign-in command, to copy.
+  await expect(page.getByTestId("onboarding-github-copy")).toBeVisible();
+  await expect(github).toContainText("gh auth login --web");
+  // Required: no way past it but signing in (no Skip, no bottom bar, no Continue yet).
+  await expect(page.getByTestId("onboarding-skip")).toHaveCount(0);
+  await expect(page.getByTestId("onboarding-next")).toHaveCount(0);
+  await expect(page.getByTestId("onboarding-github-continue")).toHaveCount(0);
+
+  await page.getByTestId("onboarding-github-sign-in-button").click();
+  await expect(page.getByTestId("onboarding-github-code")).toHaveText("ABCD-1234");
+  await expect(page.getByTestId("onboarding-github-open")).toHaveAttribute("href", "https://github.com/login/device");
+  // While the code shows, the gh command is not offered as well.
   await expect(github).not.toContainText("gh auth login");
-  // Required: no way past it but signing in.
-  await expect(page.getByTestId("onboarding-github-skip")).toHaveCount(0);
-  await expect(page.getByTestId("onboarding-next")).toBeDisabled();
 
-  await page.getByTestId("github-guide-sign-in-button").click();
-  await expect(page.getByTestId("github-guide-code")).toHaveText("ABCD-1234");
-  await expect(page.getByTestId("github-guide-open")).toHaveAttribute("href", "https://github.com/login/device");
-
-  // The stub approves on the second poll; the guide goes and the account row shows the user.
-  await expect(page.getByTestId("github-guide")).toHaveCount(0, { timeout: 15_000 });
+  // The stub approves on the second poll; the sign-in goes and the account line shows the user.
+  await expect(page.getByTestId("onboarding-github-sign-in")).toHaveCount(0, { timeout: 15_000 });
   await expect(page.getByTestId("onboarding-github-account")).toContainText(`Signed in as ${STUB_USER.login}`);
   // Signed in counts as done: the form moves on to the site builder.
   await expect(page.getByTestId("onboarding-step-site")).toHaveAttribute("data-active", "true");

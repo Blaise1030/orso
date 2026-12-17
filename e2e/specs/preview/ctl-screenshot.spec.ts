@@ -21,12 +21,12 @@ function pngSize(file: string): { width: number; height: number } {
  * What the agent saw: starts a chat with the fake agent that runs `"$ORSO_HOOK_EXE" ctl screenshot`
  * on a prompt, sends one, and returns its reply once the turn ends.
  */
-async function askAgentForAScreenshot(env: Env, project: string): Promise<string> {
+async function askAgentForAScreenshot(env: Env, project: string, args = ""): Promise<string> {
   const p = encodeURIComponent(project);
   const created = await api(env.origin, env.token, "POST", `/api/chat/${p}`, { provider: "fake-screenshot" });
   if (!created.ok) throw new Error(`chat create failed: ${await created.text()}`);
   const { id } = (await created.json()) as { id: string };
-  const sent = await api(env.origin, env.token, "POST", `/api/chat/${p}/${id}/message`, { text: "take a screenshot" });
+  const sent = await api(env.origin, env.token, "POST", `/api/chat/${p}/${id}/message`, { text: `take a screenshot ${args}` });
   if (!sent.ok) throw new Error(`chat message failed: ${await sent.text()}`);
   let reply = "";
   await expect
@@ -49,19 +49,24 @@ function printed(reply: string): { path: string; width: number; height: number; 
   return JSON.parse(reply.slice(reply.indexOf("{"), reply.lastIndexOf("}") + 1));
 }
 
-/** The app open on the project, its dev server up: the state an agent asks for a screenshot in. */
-async function openApp(page: import("@playwright/test").Page, env: Env, project: TemplateProject) {
-  await page.goto(`${env.origin}/?t=${env.token}`);
+/** Waits until the project's dev server is in `state`. */
+async function devServerIs(env: Env, project: string, state: string) {
   await expect
     .poll(
       async () => {
         const res = await api(env.origin, env.token, "GET", "/api/projects");
         const { projects } = (await res.json()) as { projects: { id: string; devserver: string }[] };
-        return projects.find((p) => p.id === project.id)?.devserver;
+        return projects.find((p) => p.id === project)?.devserver;
       },
       { timeout: 180_000 },
     )
-    .toBe("ready");
+    .toBe(state);
+}
+
+/** The app open on the project, its dev server up: the state an agent asks for a screenshot in. */
+async function openApp(page: import("@playwright/test").Page, env: Env, project: TemplateProject) {
+  await page.goto(`${env.origin}/?t=${env.token}`);
+  await devServerIs(env, project.id, "ready");
   await page.goto(`${env.origin}/p/${project.id}`);
   await expect(page.getByTestId("preview-frame")).toBeVisible({ timeout: 60_000 });
   // The home page has been compiled and shown: the dev server answers the hidden frame at once,
@@ -139,6 +144,72 @@ test("the person's preview frame keeps its page and nothing from the capture is 
   await expect(page.getByTestId("viewport-size")).toHaveAttribute("aria-label", /^Viewport: Tablet/);
 });
 
+/** The person opens `path` in the visible preview, so the dev server has compiled it. */
+async function showInPreview(page: import("@playwright/test").Page, path: string, heading: string) {
+  const address = page.getByTestId("preview-address");
+  await address.fill(path);
+  await address.press("Enter");
+  await expect(page.frameLocator("[data-testid='preview-frame']").locator("h1", { hasText: heading })).toBeVisible({
+    timeout: 120_000,
+  });
+}
+
+/** The page the hidden capture frame opens, once it has opened one. */
+async function watchCaptureFrame(page: import("@playwright/test").Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __captureSrc: string | null };
+    w.__captureSrc = null;
+    new MutationObserver(() => {
+      const el = document.querySelector<HTMLIFrameElement>("iframe[data-testid='browser-frame-iframe-capture']");
+      if (el?.src) w.__captureSrc ??= el.src;
+    }).observe(document.body, { childList: true, subtree: true, attributes: true });
+  });
+  return () => page.evaluate(() => (window as unknown as { __captureSrc: string | null }).__captureSrc);
+}
+
+test("an agent chooses the page and the size: /posts at mobile is 390:844", async ({ page, orso, templateProject }) => {
+  await openApp(page, orso, templateProject);
+  // The starter has no /about; /posts is its other page.
+  await showInPreview(page, "/posts", "Sample posts");
+  const opened = await watchCaptureFrame(page);
+  const shot = printed(await askAgentForAScreenshot(orso, templateProject.id, "--path /posts --device mobile"));
+  expect(pngSize(shot.path)).toEqual({ width: shot.width, height: shot.height });
+  expect(Math.max(shot.width, shot.height)).toBeLessThanOrEqual(1600);
+  expect(shot.width * 844).toBe(shot.height * 390);
+  expect(new URL((await opened())!).pathname).toMatch(/^\/posts\/?$/);
+});
+
+test("a page that doesn't exist is still a PNG: what the person would see", async ({ page, orso, templateProject }) => {
+  // The site's own 404 page carries the bridge (Astro's built-in one has no scripts: F3.3, slice 3).
+  fs.writeFileSync(
+    path.join(templateProject.dir, "src", "pages", "404.astro"),
+    `---\nimport Base from "../layouts/Base.astro";\n---\n<Base title="Not found"><h1>Not found</h1></Base>\n`,
+  );
+  await openApp(page, orso, templateProject);
+  await showInPreview(page, "/no-such-page", "Not found");
+  // It really is a 404, served on the preview origin (the frame's cookie lets the request in).
+  const origin = new URL((await page.getByTestId("preview-frame").getAttribute("src"))!).origin;
+  expect((await page.context().request.get(`${origin}/no-such-page`)).status()).toBe(404);
+  const opened = await watchCaptureFrame(page);
+  const shot = printed(await askAgentForAScreenshot(orso, templateProject.id, "--path /no-such-page"));
+  expectDesktopShot(shot);
+  expectDesktopShotAt1x(shot);
+  expect(new URL((await opened())!).pathname).toBe("/no-such-page");
+});
+
+test("a size it doesn't know, or a page off the preview, is refused before anything is asked", async ({ orso, templateProject }) => {
+  // No window is open: a request would wait for one. A refusal comes at once, in one line.
+  for (const [args, message] of [
+    ["--device tv", "--device must be desktop, tablet or mobile"],
+    ["--path https://example.com/", "--path must be a path on the project's preview"],
+  ] as const) {
+    const reply = await askAgentForAScreenshot(orso, templateProject.id, args);
+    expect(reply).toMatch(/^exit 2\n/);
+    expect(reply).toContain(`orso ctl: ${message}`);
+    expect(reply).not.toContain(NO_WINDOW);
+  }
+});
+
 test.describe("on a 2x screen", () => {
   test.use({ deviceScaleFactor: 2 });
 
@@ -154,6 +225,8 @@ test.describe("on a 2x screen", () => {
 });
 
 test("with no app window open it says so within 10 seconds and saves nothing", async ({ orso, templateProject }) => {
+  // The dev server is up (a starting one is refused before any window is asked: F3.2).
+  await devServerIs(orso, templateProject.id, "ready");
   const started = Date.now();
   const reply = await askAgentForAScreenshot(orso, templateProject.id);
   expect(Date.now() - started).toBeLessThan(10_000);
@@ -162,4 +235,38 @@ test("with no app window open it says so within 10 seconds and saves nothing", a
   expect(reply).not.toContain("approximate");
   const dir = path.join(orso.tmp, "projects", ".orso", templateProject.id, "screenshots");
   expect(fs.existsSync(dir) ? fs.readdirSync(dir) : []).toEqual([]);
+});
+
+test("with the dev server crashed the agent is told why at once, and no window is asked", async ({ orso, templateProject }) => {
+  // A settings file the dev server can't start from: it stops at once, with that reason.
+  const file = fs.existsSync(path.join(templateProject.dir, "orso.yml")) ? "orso.yml" : "orso.json";
+  fs.writeFileSync(path.join(templateProject.dir, file), file === "orso.yml" ? "dev: astro dev\n" : `{"dev": "astro dev"}\n`);
+  const restarted = await api(orso.origin, orso.token, "POST", `/api/projects/${templateProject.id}/devserver/restart`);
+  expect(restarted.ok).toBe(true);
+  await devServerIs(orso, templateProject.id, "crashed");
+
+  const started = Date.now();
+  const reply = await askAgentForAScreenshot(orso, templateProject.id);
+  // Well inside the 9 seconds a request waits for a window: none was asked.
+  expect(Date.now() - started).toBeLessThan(6_000);
+  expect(reply).not.toMatch(/^exit 0\n/);
+  expect(reply).toContain(`orso ctl: The dev server crashed: ${file}: dev must contain {port}`);
+  expect(reply).not.toContain(NO_WINDOW);
+});
+
+test("a second screenshot while one is being taken is refused at once, and the first goes on", async ({ orso, templateProject }) => {
+  await devServerIs(orso, templateProject.id, "ready");
+  // No window is open, so whichever arrives first waits its 9 seconds for one.
+  const timed = (ask: Promise<string>) => ask.then((reply) => ({ reply, at: Date.now() }));
+  const replies = await Promise.all([
+    timed(askAgentForAScreenshot(orso, templateProject.id)),
+    timed(askAgentForAScreenshot(orso, templateProject.id)),
+  ]);
+  const busy = replies.filter((r) => r.reply.includes("orso ctl: A screenshot is already being taken, try again. (409 Conflict)"));
+  expect(busy).toHaveLength(1);
+  const first = replies.find((r) => r !== busy[0])!;
+  // The first was not disturbed: it ended its own way, for its own reason...
+  expect(first.reply).toContain(NO_WINDOW);
+  // ...and the second was refused at once, not after waiting its turn.
+  expect(first.at - busy[0]!.at).toBeGreaterThan(4_000);
 });

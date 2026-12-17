@@ -322,6 +322,44 @@ func TestScreenshotPrintsOnePrettyJSONObjectAndExitsZero(t *testing.T) {
 	}
 }
 
+// F2.1, F2.2 through the real binary: the chosen page and size are sent; a bad size or a page
+// off the preview is refused in one line and nothing is sent.
+func TestScreenshotSendsThePageAndSizeAndRefusesBadOnesBeforeAnyRequest(t *testing.T) {
+	bodies := make(chan map[string]string, 8)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]string
+		json.NewDecoder(r.Body).Decode(&body)
+		bodies <- body
+		json.NewEncoder(w).Encode(map[string]any{"path": "/s/a.png", "width": 390, "height": 844})
+	}))
+	defer srv.Close()
+	session := []string{"ORSO_URL=" + srv.URL, "ORSO_PROJECT=p1", "ORSO_HOOK_TOKEN=tok"}
+	cmd := orso("ctl", "screenshot", "--path", "/about", "--device", "mobile")
+	cmd.Env = append(cmd.Env, session...)
+	if code, stdout, stderr := output(t, cmd); code != 0 || len(bodies) != 1 {
+		t.Fatal(code, stdout, stderr)
+	}
+	if body := <-bodies; body["path"] != "/about" || body["device"] != "mobile" {
+		t.Fatal(body)
+	}
+	path := "orso ctl: --path must be a path on the project's preview, like /about (no scheme or host)\n"
+	for bad, want := range map[string]string{
+		"--device tv":                 "orso ctl: --device must be desktop, tablet or mobile, not \"tv\"\n",
+		"--path https://example.com/": path,
+		"--path //example.com":        path,
+	} {
+		cmd := orso(append([]string{"ctl", "screenshot"}, strings.Fields(bad)...)...)
+		cmd.Env = append(cmd.Env, session...)
+		code, stdout, stderr := output(t, cmd)
+		if code != 2 || stdout != "" || stderr != want {
+			t.Fatal(bad, code, stdout, stderr)
+		}
+	}
+	if len(bodies) != 0 {
+		t.Fatal(<-bodies)
+	}
+}
+
 func without(env []string, keys ...string) []string {
 	var out []string
 	for _, kv := range env {

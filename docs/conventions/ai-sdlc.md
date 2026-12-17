@@ -18,6 +18,7 @@ This doc holds **this repo's rules** for each step.
 | Labels | ready: `agent-ready` · blocked: `needs-your-input` · lane: `lane:*` |
 | Specs | `docs/specs/<YYYY-MM-DD>-<slug>.md` |
 | Plans | `docs/plans/<YYYY-MM-DD>-<slug>.md` |
+| Spec and plan PR | One PR carries both. Merge it into `main` when the plan is approved and its slices are tracked, before any slice starts, so builders read them from `main` |
 | Demos | `docs/demos/<issue>-<slug>.mp4` (not committed), embedded inline in the PR's **Evidence** with `gh pr create/edit --attach` (gh 2.105+; see [git.md](git.md)). Record with the demo helper in `e2e/landing/demokit/`: `openContext` gives a staged demo daemon plus recording, `clip()` in `capture.spec.ts` trims and encodes, and `Demo` comes from `e2e/landing/demokit/`. Run `just landing-shots` (add `ONLY=<id>`) |
 | Retros and trial log | `docs/retros/<YYYY-MM-DD>-<slug>.md`, `docs/retros/trial-log.md` |
 | Integration: branch names, base, building on unmerged work, PR target | [branching.md](branching.md) |
