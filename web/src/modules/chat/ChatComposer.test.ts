@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { createMemoryHistory, createRouter } from "vue-router";
 import ChatComposer from "./ChatComposer.vue";
 
 enableAutoUnmount(afterEach);
@@ -14,9 +15,32 @@ async function openPicker(w: { find: (s: string) => { trigger: (e: string, o?: o
 }
 const inBody = (selector: string) => [...document.body.querySelectorAll<HTMLElement>(selector)];
 
-function mountComposer(autoApprove: boolean, locked: string | null = null) {
+function testRouter() {
+  return createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: "/", component: { template: "<div />" } },
+      { path: "/settings", component: { template: "<div />" } },
+    ],
+  });
+}
+
+/** ModelPicker navigates to Settings, so every mount needs a router. */
+function mountWithRouter(
+  props: Record<string, unknown>,
+  options: { attachTo?: HTMLElement; router?: ReturnType<typeof testRouter> } = {},
+) {
+  const router = options.router ?? testRouter();
   return mount(ChatComposer, {
-    props: {
+    props,
+    global: { stubs, plugins: [router] },
+    ...(options.attachTo ? { attachTo: options.attachTo } : {}),
+  });
+}
+
+function mountComposer(autoApprove: boolean, locked: string | null = null) {
+  return mountWithRouter(
+    {
       modelValue: "",
       provider: "cursor",
       model: null,
@@ -31,9 +55,8 @@ function mountComposer(autoApprove: boolean, locked: string | null = null) {
       references: [],
       autoApprove,
     },
-    global: { stubs },
-    attachTo: document.body,
-  });
+    { attachTo: document.body },
+  );
 }
 
 describe("ChatComposer submit keys", () => {
@@ -52,23 +75,20 @@ describe("ChatComposer submit keys", () => {
 
 describe("ChatComposer page context", () => {
   it("shows a badge for the current page context", () => {
-    const w = mount(ChatComposer, {
-      props: {
-        modelValue: "",
-        provider: "cursor",
-        model: null,
-        providers: ["cursor"],
-        models: {},
-        providerLocked: false,
-        streaming: false,
-        blocked: null,
-        attachments: [],
-        attaching: false,
-        references: [],
-        autoApprove: false,
-        pageContext: { tab: "preview", fields: { path: "/about" } },
-      },
-      global: { stubs },
+    const w = mountWithRouter({
+      modelValue: "",
+      provider: "cursor",
+      model: null,
+      providers: ["cursor"],
+      models: {},
+      providerLocked: false,
+      streaming: false,
+      blocked: null,
+      attachments: [],
+      attaching: false,
+      references: [],
+      autoApprove: false,
+      pageContext: { tab: "preview", fields: { path: "/about" } },
     });
     expect(w.find("[data-testid='chat-page-context']").text()).toContain("Preview · /about");
   });
@@ -78,23 +98,20 @@ describe("ChatComposer page context", () => {
   });
 
   it("offers a dismiss control before the context label", async () => {
-    const w = mount(ChatComposer, {
-      props: {
-        modelValue: "",
-        provider: "cursor",
-        model: null,
-        providers: ["cursor"],
-        models: {},
-        providerLocked: false,
-        streaming: false,
-        blocked: null,
-        attachments: [],
-        attaching: false,
-        references: [],
-        autoApprove: false,
-        pageContext: { tab: "preview", fields: { path: "/about" } },
-      },
-      global: { stubs },
+    const w = mountWithRouter({
+      modelValue: "",
+      provider: "cursor",
+      model: null,
+      providers: ["cursor"],
+      models: {},
+      providerLocked: false,
+      streaming: false,
+      blocked: null,
+      attachments: [],
+      attaching: false,
+      references: [],
+      autoApprove: false,
+      pageContext: { tab: "preview", fields: { path: "/about" } },
     });
     const badge = w.find("[data-testid='chat-page-context']");
     const remove = badge.find("[data-testid='chat-page-context-remove']");
@@ -127,8 +144,8 @@ describe("ChatComposer approvals menu", () => {
 
   // The approvals menu is a real Nuxt UI dropdown (teleported to body), so open it first.
   async function openApprovals(autoApprove: boolean) {
-    const w = mount(ChatComposer, {
-      props: {
+    const w = mountWithRouter(
+      {
         modelValue: "",
         provider: "cursor",
         model: null,
@@ -142,9 +159,8 @@ describe("ChatComposer approvals menu", () => {
         references: [],
         autoApprove,
       },
-      global: { stubs },
-      attachTo: document.body,
-    });
+      { attachTo: document.body },
+    );
     await w.find("[data-testid='chat-auto-approve']").trigger("keydown", { key: "Enter" });
     await flushPromises();
     const item = (id: string) => document.body.querySelector<HTMLElement>(`[data-testid='${id}']`);
@@ -172,14 +188,36 @@ describe("ChatComposer approvals menu", () => {
 });
 
 describe("ChatComposer assistant setup", () => {
-  it("ends the assistant list with a setup action and emits it", async () => {
-    const w = mountComposer(false);
+  it("ends the assistant list with a link to Settings → Assistant", async () => {
+    const router = testRouter();
+    await router.push("/");
+    await router.isReady();
+    const w = mountWithRouter(
+      {
+        modelValue: "",
+        provider: "cursor",
+        model: null,
+        providers: ["cursor"],
+        models: {},
+        providerLocked: false,
+        streaming: false,
+        blocked: null,
+        locked: null,
+        attachments: [],
+        attaching: false,
+        references: [],
+        autoApprove: false,
+      },
+      { attachTo: document.body, router },
+    );
     await openPicker(w);
     const item = inBody("[data-testid='chat-agent-setup']")[0]!;
-    expect(item.textContent).toContain("Set up another assistant…");
+    expect(item.textContent?.trim()).toBe("Manage assistants…");
     item.click();
     await flushPromises();
-    expect(w.emitted("setup")).toHaveLength(1);
+    expect(router.currentRoute.value.fullPath).toBe("/settings?tab=assistant");
+    // Picker must not ask the chat to open the setup dialog (Settings owns setup).
+    expect(w.emitted("setup")).toBeUndefined();
     expect(w.find("[data-testid='chat-agent']").attributes("data-provider")).toBe("cursor");
   });
 
@@ -197,8 +235,8 @@ describe("ChatComposer assistant setup", () => {
 
 describe("ChatComposer model groups", () => {
   it("lists provider tabs; models and search share one panel", async () => {
-    const w = mount(ChatComposer, {
-      props: {
+    const w = mountWithRouter(
+      {
         modelValue: "",
         provider: "opencode",
         model: null,
@@ -217,9 +255,8 @@ describe("ChatComposer model groups", () => {
         references: [],
         autoApprove: false,
       },
-      global: { stubs },
-      attachTo: document.body,
-    });
+      { attachTo: document.body },
+    );
     await openPicker(w);
 
     expect(inBody("[data-testid='chat-agent-sub'][data-provider='opencode']")).toHaveLength(1);
@@ -243,8 +280,8 @@ describe("ChatComposer model groups", () => {
   });
 
   it("shows every assistant as a tab when several are available", async () => {
-    const w = mount(ChatComposer, {
-      props: {
+    const w = mountWithRouter(
+      {
         modelValue: "",
         provider: "cursor",
         model: null,
@@ -262,9 +299,8 @@ describe("ChatComposer model groups", () => {
         references: [],
         autoApprove: false,
       },
-      global: { stubs },
-      attachTo: document.body,
-    });
+      { attachTo: document.body },
+    );
     await openPicker(w);
 
     const agents = inBody("[data-testid='chat-agent-sub']").map((el) =>
@@ -282,8 +318,8 @@ describe("ChatComposer model favorites", () => {
   beforeEach(() => localStorage.clear());
 
   it("lists starred models on the favorites tab", async () => {
-    const w = mount(ChatComposer, {
-      props: {
+    const w = mountWithRouter(
+      {
         modelValue: "",
         provider: "claude",
         model: "sonnet",
@@ -300,8 +336,8 @@ describe("ChatComposer model favorites", () => {
         references: [],
         autoApprove: false,
       },
-      attachTo: document.body,
-    });
+      { attachTo: document.body },
+    );
     await openPicker(w);
     inBody("[data-testid='chat-agent-sub'][data-provider='cursor']")[0]!.click();
     await flushPromises();
@@ -335,7 +371,7 @@ describe("ChatComposer model picker", () => {
   };
 
   it("checks the selected provider and model, and picks across providers", async () => {
-    const w = mount(ChatComposer, { props, attachTo: document.body });
+    const w = mountWithRouter(props, { attachTo: document.body });
     await openPicker(w);
     const tab = (p: string) => inBody(`[data-testid='chat-agent-sub'][data-provider='${p}']`)[0]!;
     expect(tab("claude").getAttribute("aria-selected")).toBe("true");
@@ -358,16 +394,16 @@ describe("ChatComposer model picker", () => {
   });
 
   it("filters the active tab's models with the search box", async () => {
-    const w = mount(ChatComposer, {
-      props: {
+    const w = mountWithRouter(
+      {
         ...props,
         provider: "opencode",
         model: null,
         providers: ["opencode"],
         models: { opencode: [{ id: "deepseek/flash", name: "deepseek/flash" }, { id: "qwen/coder", name: "qwen/coder" }] },
       },
-      attachTo: document.body,
-    });
+      { attachTo: document.body },
+    );
     await openPicker(w);
     const search = inBody("input[data-testid='chat-model-search']")[0] as HTMLInputElement;
     expect(search.placeholder).toBe("Search OpenCode models…");
@@ -395,7 +431,7 @@ describe("ChatComposer send and stop", () => {
   };
 
   it("sends with UChatPromptSubmit while idle", async () => {
-    const w = mount(ChatComposer, { props: { ...base, streaming: false } });
+    const w = mountWithRouter({ ...base, streaming: false });
     const send = w.get("[data-testid='chat-send']");
     expect(send.attributes("aria-label")).toBe("Send");
     expect(w.find("[data-testid='chat-stop']").exists()).toBe(false);
@@ -404,7 +440,7 @@ describe("ChatComposer send and stop", () => {
   });
 
   it("queues and stops while a turn runs", async () => {
-    const w = mount(ChatComposer, { props: { ...base, streaming: true } });
+    const w = mountWithRouter({ ...base, streaming: true });
     expect(w.find("[data-testid='chat-send']").exists()).toBe(false);
     await w.get("[data-testid='chat-queue']").trigger("click");
     expect(w.emitted("submit")).toEqual([["hi"]]);
@@ -415,9 +451,7 @@ describe("ChatComposer send and stop", () => {
   });
 
   it("offers Resume thread when the queue is held and the draft is empty", async () => {
-    const w = mount(ChatComposer, {
-      props: { ...base, modelValue: "", streaming: false, canResume: true },
-    });
+    const w = mountWithRouter({ ...base, modelValue: "", streaming: false, canResume: true });
     const resume = w.get("[data-testid='chat-resume']");
     expect(resume.attributes("aria-label")).toBe("Resume thread");
     expect(w.find("[data-testid='chat-send']").exists()).toBe(false);
@@ -428,9 +462,7 @@ describe("ChatComposer send and stop", () => {
   });
 
   it("keeps Send when the queue is held but the draft has text", async () => {
-    const w = mount(ChatComposer, {
-      props: { ...base, modelValue: "hi", streaming: false, canResume: true },
-    });
+    const w = mountWithRouter({ ...base, modelValue: "hi", streaming: false, canResume: true });
     expect(w.find("[data-testid='chat-resume']").exists()).toBe(false);
     expect(w.find("[data-testid='chat-send']").exists()).toBe(true);
   });

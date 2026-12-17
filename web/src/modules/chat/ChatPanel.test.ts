@@ -945,15 +945,18 @@ describe("ChatPanel", () => {
       expect(send().attributes("disabled")).toBeUndefined();
     });
 
-    it("opens setup from the picker's last item", async () => {
+    it("opens Settings → Assistant from the picker's last item", async () => {
       const w = await mountPanel();
       const picker = agentPicker(w);
       await picker.open();
       const item = [...document.body.querySelectorAll<HTMLElement>("[data-testid='chat-agent-setup']")].at(-1)!;
-      expect(item.textContent).toContain("Set up another assistant…");
+      expect(item.textContent?.trim()).toBe("Manage assistants…");
+      const push = vi.spyOn(w.router, "push");
       item.click();
       await flushPromises();
-      expect(assistantDialogOpen.value).toBe(true);
+      // Spy: mounting AppSettingsPage in this harness can abort the navigation.
+      expect(push).toHaveBeenCalledWith("/settings?tab=assistant");
+      expect(assistantDialogOpen.value).toBe(false);
     });
 
     it("maps a missing-binary send failure to a Set up action", async () => {

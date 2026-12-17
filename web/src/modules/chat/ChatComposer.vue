@@ -58,8 +58,6 @@ const emit = defineEmits<{
   clearPageContext: [];
   clearViewport: [];
   setAutoApprove: [on: boolean];
-  /** The user wants to set up another assistant; the caller opens its setup. */
-  setup: [];
 }>();
 const text = defineModel<string>({ required: true });
 const provider = defineModel<string | null>("provider", { required: true });
@@ -67,10 +65,6 @@ const provider = defineModel<string | null>("provider", { required: true });
 const model = defineModel<string | null>("model", { required: true });
 
 const pickerOpen = ref(false);
-
-function setupAnother() {
-  emit("setup");
-}
 /** Tool approvals: an ask/auto pair; the mode in force shows a check (see `#item-trailing`). */
 const approvalItems = computed<MenuItem[][]>(() => [
   [{ type: "label", label: "Tool approvals" }],
@@ -263,7 +257,6 @@ defineExpose({ focus: () => prompt.value?.focus() });
             :providers="providers"
             :models="models"
             :provider-locked="providerLocked"
-            @setup="setupAnother"
           />
           <UDropdownMenu :items="approvalItems" :content="{ align: 'start' }" :ui="{ content: 'w-56' }">
             <UButton

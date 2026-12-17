@@ -1159,7 +1159,6 @@ defineExpose({ insert, insertReference, send: sendWithPageContext, startNew, bus
         @clear-page-context="clearPageContext"
         @clear-viewport="clearViewport"
         @set-auto-approve="setAutoApprove"
-        @setup="openSetup"
       />
     </div>
 
