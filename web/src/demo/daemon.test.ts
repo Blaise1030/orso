@@ -1,27 +1,44 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApi } from "@/core/api";
 import { INSTALL_GUIDES } from "@/modules/assistant";
 import { installFakeDaemon } from "./daemon";
 import { resetSetup } from "./setup";
 
-describe("demo daemon", () => {
+const guide = INSTALL_GUIDES.claude!;
+const claude = async (api: ReturnType<typeof createApi>) => (await api.setupStatus()).providers.find((p) => p.id === "claude");
+
+describe("demo daemon: the setup screen's 'Run in Terminal'", () => {
+  let api: ReturnType<typeof createApi>;
+  beforeEach(() => {
+    resetSetup();
+    vi.stubGlobal("EventSource", class {}); // happy-dom has none; the fake daemon proxies the browser's
+    installFakeDaemon();
+    api = createApi({ origin: location.origin, token: "" });
+    vi.useFakeTimers();
+  });
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
-  it("answers the setup screen's 'Run in Terminal', and the assistant shows as installed", async () => {
-    resetSetup();
-    vi.stubGlobal("EventSource", class {}); // happy-dom has none; the fake daemon proxies the browser's
-    installFakeDaemon();
-    const api = createApi({ origin: location.origin, token: "" });
-    vi.useFakeTimers();
-
-    await expect(api.runInTerminal(INSTALL_GUIDES.claude!.install)).resolves.toEqual({ opened: true });
+  it("opens the install command, and the assistant shows as installed a moment later", async () => {
+    await expect(api.runInTerminal(guide.install)).resolves.toEqual({ opened: true });
+    expect(await claude(api)).toMatchObject({ installed: false });
     await vi.runAllTimersAsync();
+    expect(await claude(api)).toMatchObject({ installed: true, signedIn: false });
+  });
 
-    const status = await api.setupStatus();
-    expect(status.providers.find((p) => p.id === "claude")).toMatchObject({ installed: true });
+  it("opens the sign-in command, and the assistant shows as signed in a moment later", async () => {
+    await api.runInTerminal(guide.install);
+    await vi.runAllTimersAsync();
+    await expect(api.runInTerminal(guide.signIn!)).resolves.toEqual({ opened: true });
+    expect(await claude(api)).toMatchObject({ signedIn: false });
+    await vi.runAllTimersAsync();
+    expect(await claude(api)).toMatchObject({ signedIn: true, chatReady: true });
+  });
+
+  it("refuses a command that is not a setup step with a 400", async () => {
+    await expect(api.runInTerminal("rm -rf /")).rejects.toMatchObject({ status: 400 });
   });
 });
