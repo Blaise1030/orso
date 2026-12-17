@@ -10,6 +10,7 @@ const claude = async (api: ReturnType<typeof createApi>) => (await api.setupStat
 
 describe("demo daemon: the setup screen's 'Run in Terminal'", () => {
   let api: ReturnType<typeof createApi>;
+  const real = { fetch: window.fetch, WebSocket: window.WebSocket };
   beforeEach(() => {
     resetSetup();
     vi.stubGlobal("EventSource", class {}); // happy-dom has none; the fake daemon proxies the browser's
@@ -20,6 +21,7 @@ describe("demo daemon: the setup screen's 'Run in Terminal'", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    Object.assign(window, real); // installFakeDaemon wraps these; don't stack a wrapper per test
   });
 
   it("opens the install command, and the assistant shows as installed a moment later", async () => {
@@ -38,7 +40,11 @@ describe("demo daemon: the setup screen's 'Run in Terminal'", () => {
     expect(await claude(api)).toMatchObject({ signedIn: true, chatReady: true });
   });
 
-  it("refuses a command that is not a setup step with a 400", async () => {
-    await expect(api.runInTerminal("rm -rf /")).rejects.toMatchObject({ status: 400 });
+  it("refuses a command that is not a setup step with the real daemon's 400", async () => {
+    await expect(api.runInTerminal("rm -rf /")).rejects.toMatchObject({
+      status: 400,
+      code: "BADREQ",
+      message: "orso can't run that command for you",
+    });
   });
 });
