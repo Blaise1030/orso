@@ -16,6 +16,14 @@ gh run view "$id" --log-failed     # on failure: read, fix, commit, push, run ag
 
 Fix the cause, not the test. If a failure looks flaky, rerun only the failed jobs once (`gh run rerun "$id" --failed`); if it fails again, treat it as real. Don't mark the PR ready for review while the latest commit's run is red, cancelled or missing.
 
+**Show the result on the PR.** A run started with `gh workflow run` doesn't appear in the PR's checks, so a PR can look green while CI is still running or never ran. When the run finishes, post its result on the commit it tested:
+
+```bash
+sha=$(gh run view "$id" --json headSha --jq .headSha)
+state=$(gh run view "$id" --json conclusion --jq 'if .conclusion == "success" then "success" else "failure" end')
+gh api "repos/{owner}/{repo}/statuses/$sha" -f state="$state" -f context=ci.yml -f target_url="$(gh run view "$id" --json url --jq .url)"
+```
+
 **Locally, run only what is fast.** Format, vet and the narrow tests for what you touched, plus the e2e spec you added or changed. Don't run `just test`, `just e2e` or a full `just test-affected --e2e` before every push: CI runs them, and parallel agents running them at once slow the whole machine down.
 
 **E2E runs the Go daemon.** The Playwright fixtures start `target/go/orso`, and `just build` and `just test-affected --e2e` build it first (`pnpm -C web build`, `go generate ./static`, then `go build ./cmd/orso` in `wails/`). Go builds are incremental: seconds after a small edit. To run a spec on your own, run `just build`, then `pnpm -C e2e e2e specs/<module>/<file>.spec.ts`. To run any spec against another build, set `ORSO_BIN`.
