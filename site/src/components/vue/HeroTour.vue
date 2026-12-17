@@ -65,7 +65,7 @@ onBeforeUnmount(() => {
 <template>
   <section ref="root" :aria-label="props.labels.tour" aria-roledescription="carousel" class="w-full">
     <div
-      class="relative rounded-xl bg-studio p-3 md:p-10"
+      class="relative rounded-xl bg-studio p-2 md:p-5"
       @mouseenter="holding = true"
       @mouseleave="holding = false"
       @focusin="holding = true"
