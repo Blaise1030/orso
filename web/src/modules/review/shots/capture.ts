@@ -135,7 +135,7 @@ const toDataUrl = (blob: Blob) =>
   });
 
 /**
- * An image from another capture (the preview's own, the desktop app's) at most 1600 px on its
+ * An image from another capture (the preview's own) at most 1600 px on its
  * longest side, PNG or JPEG over 1 MB, like a tab capture.
  */
 export async function fitShot(dataUrl: string): Promise<Shot> {

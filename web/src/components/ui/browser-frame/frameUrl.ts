@@ -37,3 +37,12 @@ export function frameUrl(base: string | null | undefined, path: string): string 
   u.hash = target.hash;
   return u.toString();
 }
+
+/** A preview origin's address as the daemon sends it (`…/?t=token`): the address and its first-load token apart. */
+export function splitFirstLoadToken(address: string | null | undefined): { url: string | null; token: string | undefined } {
+  if (!address || !isHttpUrl(address)) return { url: address || null, token: undefined };
+  const u = new URL(address);
+  const token = u.searchParams.get("t") ?? undefined;
+  u.searchParams.delete("t");
+  return { url: u.toString(), token };
+}

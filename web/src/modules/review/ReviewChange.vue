@@ -15,6 +15,7 @@ import { useDaemon } from "@/core/daemon";
 import {
   BrowserFrame,
   isHttpUrl,
+  splitFirstLoadToken,
   type BrowserFramePick,
   type BrowserFramePin,
   type BrowserFrameSide,
@@ -261,18 +262,20 @@ const copyItems = computed(() => {
     const url = change.value.url;
     items.push({ label: "Copy GitHub link", icon: "i-hugeicons-github", onSelect: () => copyLink(url, "GitHub link") });
   }
-  const previewUrl = preview.value?.url;
+  const previewUrl = preview.value?.deployUrl ?? preview.value?.url;
   if (previewUrl && isHttpUrl(previewUrl)) {
     items.push({ label: "Copy preview link", icon: "i-hugeicons-computer-video", onSelect: () => copyLink(previewUrl, "Preview link") });
   }
   return items;
 });
 
+const remote = computed(() => splitFirstLoadToken(preview.value?.url));
 const frames = computed<BrowserFrameSide[]>(() => [
   {
     key: "change",
     label: CHANGE_LABEL,
-    url: preview.value?.url ?? null,
+    url: remote.value.url,
+    token: remote.value.token,
     status: preview.value ? CHANGE_STATUS[preview.value.state] || undefined : "Loading…",
   },
   {

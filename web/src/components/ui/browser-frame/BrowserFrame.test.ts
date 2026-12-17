@@ -4,7 +4,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { defineComponent, h, ref, type PropType } from "vue";
 import { TooltipProvider } from "reka-ui";
 import BrowserFrame, { type BrowserFrameSide } from "./BrowserFrame.vue";
-import { frameUrl, isHttpUrl, normalizePath } from "./frameUrl";
+import { frameUrl, isHttpUrl, normalizePath, splitFirstLoadToken } from "./frameUrl";
 
 // Every measured pane reports this size (happy-dom lays nothing out); 0 = unmeasured.
 const size = vi.hoisted(() => ({ width: 0, height: 0 }));
@@ -66,6 +66,14 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("splitFirstLoadToken", () => {
+  it("takes ?t= off a preview origin's address", () => {
+    expect(splitFirstLoadToken("http://orso.localhost:5999/?t=abc")).toEqual({ url: "http://orso.localhost:5999/", token: "abc" });
+    expect(splitFirstLoadToken("http://127.0.0.1:5999/")).toEqual({ url: "http://127.0.0.1:5999/", token: undefined });
+    expect(splitFirstLoadToken(undefined)).toEqual({ url: null, token: undefined });
+  });
+});
+
 describe("frameUrl", () => {
   it("opens the path on the base's site, under its prefix", () => {
     expect(frameUrl("https://site.test/", "/pricing")).toBe("https://site.test/pricing");
@@ -100,6 +108,16 @@ describe("BrowserFrame", () => {
     expect(w.find("[data-testid='browser-frame-back']").exists()).toBe(false);
     expect(src(w, "change")).toBe("https://pr-7.site.test/");
     w.unmount();
+  });
+
+  // Catches: a remote preview origin framed without its first-load token (the page would answer
+  // 401), on the first load or after a typed path.
+  it("adds a side's first-load token to its address as ?t=", async () => {
+    const w = mountFrame([{ ...CHANGE, url: "http://127.0.0.1:5999/", token: "abc" }, LIVE]);
+    expect(src(w, "change")).toBe("http://127.0.0.1:5999/?t=abc");
+    expect(src(w, "live")).toBe("https://site.test/docs/");
+    await go(w, "/pricing?x=1");
+    expect(src(w, "change")).toBe("http://127.0.0.1:5999/pricing?x=1&t=abc");
   });
 
   it("opens a typed path on every side", async () => {

@@ -8,15 +8,14 @@ import type { BrowserFramePick } from "@/components/ui/browser-frame";
 import { DEVICE_WIDTH } from "@/components/ui/browser-frame";
 import { CaptureUnavailable, fitShot, TabCapture } from "./capture";
 import type { CssRect } from "./crop";
-import { desktopCapture, desktopCaptureAvailable } from "./desktop";
 import { newShotId, useShotQueue } from "./queue";
 
 /**
  * Turns an area picked on the Review page's frames into a queued screenshot comment, and a note
  * written in a popover at the selection. The screenshot comes from, in order:
- * 1. the preview itself, when its build carries orso's bridge (`ORSO_PREVIEW=1`);
- * 2. the desktop app's snapshot of its own window;
- * 3. sharing this tab (the browser asks once, when picking starts).
+ * 1. the preview itself, through the bridge the remote preview origin adds to its pages;
+ * 2. sharing this tab (the browser asks once, when picking starts), for a page without the bridge
+ *    (a deployment that answers 401 or 403, say).
  * Without any of them a note is still possible.
  */
 const props = defineProps<{
@@ -41,10 +40,10 @@ const unavailable = ref<string | null>(null);
 const notesOnly = ref(false);
 
 /** A way to screenshot `side` that doesn't ask to share the screen. */
-const promptFree = (side: string) => !!props.bridge?.canCapture(side) || desktopCaptureAvailable();
+const promptFree = (side: string) => !!props.bridge?.canCapture(side);
 
 // Asked from the Pick click, so the browser accepts the request to share the tab; not needed
-// when the preview or the desktop app can take the screenshot.
+// when the preview can take the screenshot itself.
 watch(
   () => props.picking,
   async (side) => {
@@ -58,7 +57,7 @@ watch(
   },
 );
 
-type Source = "preview" | "desktop" | "tab";
+type Source = "preview" | "tab";
 const draft = ref<{ area: BrowserFramePick; image: string | null; source: Source | null } | null>(null);
 
 /** The screenshot of `area`, from the first source that gives one. */
@@ -68,13 +67,6 @@ async function shoot(area: BrowserFramePick): Promise<{ dataUrl: string; source:
       return { dataUrl: (await fitShot(await props.bridge.captureSide(area.side, area.rect))).dataUrl, source: "preview" };
     } catch {
       // The page couldn't (cross-origin images, a blank result…): try the next way.
-    }
-  }
-  if (desktopCaptureAvailable()) {
-    try {
-      return { dataUrl: (await fitShot(await desktopCapture(area.rect))).dataUrl, source: "desktop" };
-    } catch {
-      // Fall back to sharing the tab.
     }
   }
   return { dataUrl: (await capture.grab(area.rect)).dataUrl, source: "tab" };

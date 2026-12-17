@@ -855,6 +855,18 @@ describe("ReviewChange", () => {
       expect(w.find("[data-testid='review-compare']").exists()).toBe(false);
     });
 
+    // Catches: the remote preview origin framed without its first-load token (a 401 page), or the
+    // frame on the deployment's own address (no bridge, so screenshots ask to share the screen).
+    it("frames the remote preview origin with its first-load token, not the deployment", async () => {
+      const reviewPreview = vi.fn(async () => ({
+        ...READY,
+        url: "http://orso.localhost:5999/?t=abc",
+        deployUrl: "https://pr-7.acme.pages.dev/",
+      }));
+      const { w } = await mountChange({ ...base(), reviewPreview });
+      expect(frame(w, "change").attributes("src")).toBe("http://orso.localhost:5999/?t=abc");
+    });
+
     it("folds one side at a time and remembers it in this browser", async () => {
       const { w } = await mountChange({ ...base(), reviewPreview: vi.fn(async () => READY) });
       const hideChange = w.get("[data-testid='browser-frame-collapse-change']");

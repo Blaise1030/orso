@@ -48,6 +48,8 @@ export interface BrowserFrameSide {
   key: string;
   label: string;
   url: string | null;
+  /** The first-load token of a preview origin: added to every address as `?t=`. */
+  token?: string;
   /** A short state shown on the side's strip while it is collapsed (e.g. "Deploying…"). */
   status?: string;
 }
@@ -103,7 +105,15 @@ const goBack = () => canGoBack.value && at.value--;
 const goForward = () => canGoForward.value && at.value++;
 const reload = () => reloadNonce.value++;
 
-const srcs = computed(() => props.frames.map((f) => frameUrl(f.url, path.value)));
+const srcs = computed(() =>
+  props.frames.map((f) => {
+    const src = frameUrl(f.url, path.value);
+    if (!src || !f.token) return src;
+    const u = new URL(src);
+    u.searchParams.set("t", f.token);
+    return u.toString();
+  }),
+);
 
 /** Each side fits its own width; the toolbar shows the first side's zoom (side by side, they match). */
 const scales = ref<Record<string, number>>({});
