@@ -9,7 +9,7 @@ import test from "node:test";
 import vm from "node:vm";
 
 const noop = () => {};
-const SOURCE = readFileSync(new URL("../src/bridge.js", import.meta.url), "utf8");
+const SOURCE = readFileSync(new URL("../bridge.js", import.meta.url), "utf8");
 const APP = "http://127.0.0.1:7800";
 
 /** Just enough DOM for the bridge: elements with a tree, a box, attributes and listeners. */

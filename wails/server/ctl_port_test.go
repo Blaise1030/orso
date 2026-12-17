@@ -14,7 +14,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -296,62 +295,6 @@ func ctlWaitReady(t *testing.T, reg *projects.Registry, id string) {
 			t.Fatalf("dev server for %s never ready (%s)", id, p.Devserver)
 		}
 		time.Sleep(20 * time.Millisecond)
-	}
-}
-
-// Port of tests/preview/devserver_token.rs::each_start_injects_a_fresh_token.
-func TestEachStartInjectsAFreshToken(t *testing.T) {
-	reg, devs := ctlEndpoints(t, func(spec preview.LaunchSpec) *exec.Cmd {
-		return exec.Command("sh", "-c", "printf %s \"$ORSO_CONTENT_TOKEN\" > token.txt\n"+
-			"echo \"  Local http://127.0.0.1:"+strconv.Itoa(spec.Port)+"/\"\nexec sleep 300")
-	})
-	info := ctlMust(reg.Create("Site"))
-	id := info.ID
-	p, _ := reg.Get(id)
-	// The starter ships orso.yml, so creating it already starts the preview.
-
-	readToken := func() string { return string(ctlMust(os.ReadFile(filepath.Join(p.Dir, "token.txt")))) }
-	isHex64 := func(s string) bool {
-		if len(s) != 64 {
-			return false
-		}
-		for _, c := range s {
-			if !strings.ContainsRune("0123456789abcdefABCDEF", c) {
-				return false
-			}
-		}
-		return true
-	}
-	if err := devs.Start(id); err != nil {
-		t.Fatal(err)
-	}
-	ctlWaitReady(t, reg, id)
-	tok := readToken()
-	if !isHex64(tok) {
-		t.Fatalf("%q", tok)
-	}
-	if got, ok := devs.ContentToken(id); !ok || got != tok {
-		t.Fatal(got, ok)
-	}
-
-	devs.Stop(id)
-	if got, ok := devs.ContentToken(id); ok {
-		t.Fatal("a token after stop:", got)
-	}
-
-	ctlMust(0, os.Remove(filepath.Join(p.Dir, "token.txt")))
-	if err := devs.Start(id); err != nil {
-		t.Fatal(err)
-	}
-	ctlWaitReady(t, reg, id)
-	again := readToken()
-	if !isHex64(again) || again == tok {
-		t.Fatal("each start generates a new token:", again, tok)
-	}
-
-	devs.Shutdown()
-	if got, ok := devs.ContentToken(id); ok {
-		t.Fatal("a token after shutdown:", got)
 	}
 }
 

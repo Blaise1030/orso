@@ -27,8 +27,8 @@ const GO_EVENT_LISTENERS = {
 };
 // Non-Go inputs the daemon tests read or embed, and the modules whose tests read them.
 const GO_INPUTS = [
-  // The bridge and the fake dev server live here: preview's tests supervise the fake one.
-  ["packages/astro/", ["content", "projects", "preview", "review"]],
+  // The preview bridge is embedded by `go generate ./static`; preview and review serve and screenshot it.
+  ["packages/bridge/", ["preview", "review"]],
   ["templates/astro-starter/", ["content", "projects"]],
   ["services/plugins-api/test/fixtures/", ["plugins"]],
   ["docs/branch-protection.md", ["changes"]],

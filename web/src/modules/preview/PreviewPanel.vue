@@ -72,8 +72,8 @@ const state = computed<DevserverState>(
  * The daemon serves the preview at the root of an origin of its own (a loopback port that
  * proxies the dev server), so the site runs with base `/` as in production. The frame is
  * therefore always cross-origin: everything the panel does inside it (picking, appearance,
- * address, errors, Page details) goes through the bridge the orso Astro integration injects
- * into every dev page (see `packages/astro/src/bridge.js`), and messages are exchanged with
+ * address, errors, Page details) goes through the bridge orso injects
+ * into every dev page (see `packages/bridge/bridge.js`), and messages are exchanged with
  * that origin only.
  */
 const access = ref<PreviewAccess | null>(null);

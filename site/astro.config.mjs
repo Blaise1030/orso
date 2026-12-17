@@ -3,7 +3,6 @@ import { fileURLToPath } from "node:url";
 import mdx from "@astrojs/mdx";
 import ui from "@nuxt/ui/vite";
 import { defineConfig, fontProviders } from "astro/config";
-import { orso } from "./integrations/orso/index.js";
 import { pagefindIndex } from "./integrations/pagefind.js";
 import { site } from "./src/site.ts";
 
@@ -51,9 +50,6 @@ export default defineConfig({
   ],
   integrations: [
     mdx(),
-    // Orso's preview bridge only. The collections are plain Astro ones (src/content.config.ts) and
-    // the editor reads its content model from orso.yml.
-    orso(),
     // Nuxt UI components (Vue), rendered to static HTML in .astro files and hydrated as islands.
     vue({ appEntrypoint: "/src/vue-app.ts" }),
     // Search indexes for the blog and help search boxes (build only; see integrations/pagefind.js).

@@ -22,8 +22,8 @@ const PACKAGE_JSON =
 /**
  * Stand-in dev server: serves files from the working tree at its root (`/` → `index.html`,
  * 404 otherwise), as orso's preview origin expects, and prints the Astro-style ready line.
- * Like the `orso()` integration, it puts orso's preview bridge (`orso-bridge.js`, copied from
- * `packages/astro/src`) into every HTML page, talking to the app origins the daemon names in
+ * Like orso itself, it puts orso's preview bridge (`orso-bridge.js`, copied from
+ * `packages/bridge`) into every HTML page, talking to the app origins the daemon names in
  * `ORSO_APP_ORIGINS`: the preview frame is cross-origin, so the app needs it for the address bar,
  * history, picking and Page details. The supervisor appends `--port N --host 127.0.0.1 --ignore-lock`.
  */
@@ -65,10 +65,10 @@ http
   });
 `;
 
-/** orso's preview bridge (with self-capture), as the `orso()` integration injects it. */
+/** orso's preview bridge (with self-capture), as an old `orso()` integration injected it. */
 function bridgeSource(): string {
   const src = (name: string) =>
-    fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../../packages/astro/src", name), "utf8");
+    fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../../packages/bridge", name), "utf8");
   return `${src("capture.js")}\n${src("bridge.js")}\n`;
 }
 

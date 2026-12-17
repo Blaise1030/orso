@@ -188,7 +188,7 @@ watch(picking, (side) => {
 onBeforeUnmount(() => window.removeEventListener("keydown", onPickKey));
 
 /**
- * orso's preview bridge in a framed page (pull request previews built with `ORSO_PREVIEW=1`):
+ * orso's preview bridge in a framed page (the daemon adds it to every preview):
  * a `hello` on each load, answered with `ready` and whether the page can capture itself.
  */
 const BRIDGE = "orso:preview";

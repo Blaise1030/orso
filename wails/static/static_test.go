@@ -2,12 +2,12 @@ package static
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -54,33 +54,9 @@ func TestTemplateDropsTheLegacyHelperAndSchemaRegistry(t *testing.T) {
 			t.Errorf("still embeds %s", gone)
 		}
 	}
-	astro := Paths(Integration)
-	if !has(astro, "index.js") {
-		t.Error("integration index.js missing")
-	}
 	// Content is described in the site's orso.yml, never by an integration.
 	if !has(paths, "orso.yml") || has(paths, "src/content/collections.js") {
 		t.Error("the template describes its content in orso.yml only")
-	}
-	for _, gone := range []string{"marketing.js", "marketing-preview-paths.js"} {
-		if has(astro, gone) {
-			t.Errorf("still embeds %s", gone)
-		}
-	}
-}
-
-func TestOrsoAstroContainsPackageSourcesOnly(t *testing.T) {
-	generated(t)
-	paths := Paths(Integration)
-	for _, want := range []string{"index.js", "manifest.js", "patch.js", "endpoint.js", "bridge.js"} {
-		if !has(paths, want) {
-			t.Errorf("missing %s", want)
-		}
-	}
-	for _, p := range paths {
-		if p == "package.json" || p == "README.md" || strings.HasPrefix(p, "src/") || strings.HasPrefix(p, "test/") || strings.HasPrefix(p, "node_modules/") {
-			t.Errorf("unexpected %s", p)
-		}
 	}
 }
 
@@ -144,47 +120,25 @@ func TestSchemaIsTheReposFile(t *testing.T) {
 	}
 }
 
-func jsFiles(t *testing.T, root string) []string {
-	var out []string
-	filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			t.Fatal(err)
+func TestBridgeEmbedsBridgeAndCaptureOnly(t *testing.T) {
+	generated(t)
+	if got := Paths(Bridge); !slices.Equal(got, []string{"bridge.js", "capture.js"}) {
+		t.Fatalf("embedded bridge files = %v, want [bridge.js capture.js]", got)
+	}
+	for _, name := range []string{"bridge.js", "capture.js"} {
+		want, err := os.ReadFile("../../packages/bridge/" + name)
+		got, _ := fs.ReadFile(Bridge, name)
+		if err != nil || string(got) != string(want) {
+			t.Errorf("embedded %s drifted from packages/bridge: run `go generate ./static` (%v)", name, err)
 		}
-		if !d.IsDir() && filepath.Ext(p) == ".js" {
-			rel, _ := filepath.Rel(root, p)
-			out = append(out, filepath.ToSlash(rel))
-		}
-		return nil
-	})
-	slices.Sort(out)
-	return out
+	}
 }
 
-func TestSyncedIntegrationsOrsoMatchPackagesAstroSrc(t *testing.T) {
-	canonical := "../../packages/astro/src"
-	var rel []string
-	for _, p := range jsFiles(t, canonical) {
-		// Panel UI is owned by the CMS app; do not vendor minified bundles into sites.
-		if !strings.HasPrefix(p, "panel") {
-			rel = append(rel, p)
-		}
-	}
-	for _, must := range []string{"checks/page.js", "checks/meta.js", "bridge.js"} {
-		if !has(rel, must) {
-			t.Fatalf("canonical missing %s", must)
-		}
-	}
-	for _, site := range []string{"site"} {
-		synced := filepath.Join("../..", site, "integrations/orso")
-		for _, p := range rel {
-			a, _ := os.ReadFile(filepath.Join(canonical, p))
-			b, err := os.ReadFile(filepath.Join(synced, p))
-			if err != nil || string(a) != string(b) {
-				t.Errorf("%s: %s missing or drifted; run: just sync-orso-integration", site, p)
-			}
-		}
-		if got := jsFiles(t, synced); !slices.Equal(got, rel) {
-			t.Errorf("%s: stale files in integrations/orso; run: just sync-orso-integration\n%v\n%v", site, got, rel)
+// F6.1: the integration is gone everywhere, not only from the template.
+func TestOrsoIntegrationFoldersAreGone(t *testing.T) {
+	for _, dir := range []string{"packages/astro", "site/integrations/orso", "templates/astro-starter/integrations/orso"} {
+		if _, err := os.Stat("../../" + dir); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("%s still exists (%v)", dir, err)
 		}
 	}
 }

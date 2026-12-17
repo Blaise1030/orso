@@ -1,6 +1,6 @@
 /**
- * Self-capture for PR preview builds (`ORSO_PREVIEW=1`), injected with the preview bridge so
- * orso can screenshot an area of the deployed preview without asking to share the screen.
+ * Self-capture, injected with the preview bridge so orso can screenshot an area of a preview
+ * without asking to share the screen.
  *
  * The visible page is copied with its computed styles inlined and same-origin images inlined
  * as data URLs, drawn through an SVG `foreignObject` onto a canvas, and the requested area is

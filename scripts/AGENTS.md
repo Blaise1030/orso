@@ -1,6 +1,6 @@
 # Repo scripts
 
-Install/release/sync helpers (`install.sh`, `sync-orso-integration.sh`). Shell must stay POSIX-ish + idempotent; dry-run where destructive.
+Install/release helpers (`install.sh`). Shell must stay POSIX-ish + idempotent; dry-run where destructive.
 
 ## Autonomous workflow
 1. Smallest change that satisfies the request; reproduce/verify with the command named above.

@@ -7,10 +7,9 @@ go_ldflags := "-X github.com/Blaise1030/orso/wails/platform.Version=$(node -p \"
 default:
     @just --list
 
-# Install web, orso-astro package and template dependencies
+# Install web and template dependencies
 setup:
     pnpm -C web install --frozen-lockfile
-    npm --prefix packages/astro ci
     npm --prefix templates/astro-starter ci
 
 # Daemon (API on :7800) + Vite dev server (HMR, proxies /api /ws /preview to the daemon).
@@ -30,17 +29,16 @@ build:
     pnpm -C web build
     cd wails && go generate ./static && go build -ldflags "{{go_ldflags}}" -o ../target/go/orso ./cmd/orso
 
-# Everything: web build first (the daemon embeds web/dist), then Go (the content tests' fake
-# dev server runs packages/astro, so its deps come first), web unit tests, orso-astro, template
+# Everything: web build first (the daemon embeds web/dist), then Go, web unit tests, the preview
+# bridge, template
 test:
     pnpm -C web install --frozen-lockfile
     pnpm -C web build
-    npm --prefix packages/astro ci
     npm --prefix templates/astro-starter ci
     npm --prefix services/plugins-api ci
     cd wails && go generate ./static && go test ./...
     pnpm -C web test
-    npm --prefix packages/astro test
+    node --test packages/bridge/test/*.test.mjs
     npm --prefix templates/astro-starter test
     npm --prefix services/plugins-api test
 
@@ -48,10 +46,6 @@ test:
 # Includes uncommitted changes. `just test-affected origin/main --e2e` adds the affected e2e specs.
 test-affected *args:
     node .github/scripts/test-affected.mjs {{args}}
-
-# Copy `packages/astro/src` runtime files into the template integrations/orso copy.
-sync-orso-integration:
-    ./scripts/sync-orso-integration.sh
 
 # The whole Playwright suite (the release checklist runs it). Rebuilds the daemon first so the
 # current `web/dist` is embedded.

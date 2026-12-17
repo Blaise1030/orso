@@ -501,7 +501,7 @@ describe("PreviewPanel", () => {
     it("F1.8: when no frame's page can take comments, the Comment button and the C shortcut stay off and the reason shows; they work again once the pages recover", async () => {
       const { w, comments } = await canvasPanel();
       const canvas = w.findComponent(PreviewCanvas);
-      const UPDATE = "Update the Orso Astro integration";
+      const UPDATE = "Remove the old Orso integration from this site";
       const off = { desktop: UPDATE, tablet: UPDATE, mobile: UPDATE };
 
       canvas.vm.$emit("reasons", off);
@@ -526,7 +526,7 @@ describe("PreviewPanel", () => {
 
     it("F1.8: while one frame can still take a comment, the button and C work", async () => {
       const { w, comments } = await canvasPanel();
-      const UPDATE = "Update the Orso Astro integration";
+      const UPDATE = "Remove the old Orso integration from this site";
       w.findComponent(PreviewCanvas).vm.$emit("reasons", { desktop: UPDATE, tablet: null, mobile: UPDATE });
       await flushPromises();
       expect(w.get("[data-testid='board-comment']").attributes("disabled")).toBeUndefined();

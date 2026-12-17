@@ -23,7 +23,6 @@ The agent that wrote a spec, plan or PR reviews it last, not first. Review a sli
 
 - Build output and generated lockfiles: `web/dist`, `target/`, lockfiles.
 - Crowdin-written translations (`site/src/i18n/messages/zh.json`, `ms.json`, and `site/src/content/<collection>/zh|ms/`).
-- Generated Orso integration sources in `site/integrations/orso/`.
 
 ## Escalate to a human
 

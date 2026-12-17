@@ -1,6 +1,6 @@
 # orso — autonomous agent guide
 
-Local site-builder daemon: Go daemon (`wails/`, binary `orso` from `wails/cmd/orso`) with embedded Vue UI (`web/`), the Mac app (`wails/main.go`, a Wails window running the daemon in-process), Astro integration (`packages/astro/`) and starter template (`templates/astro-starter/`).
+Local site-builder daemon: Go daemon (`wails/`, binary `orso` from `wails/cmd/orso`) with embedded Vue UI (`web/`), the Mac app (`wails/main.go`, a Wails window running the daemon in-process), preview bridge (`packages/bridge/`, embedded in the daemon) and starter template (`templates/astro-starter/`).
 
 **Read the nearest `AGENTS.md` before editing a directory.** Root rules here; each module directory has its own.
 

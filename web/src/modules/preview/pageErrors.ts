@@ -1,6 +1,6 @@
 /**
  * An error the framed page hit, described for the agent. The preview is cross-origin, so the
- * page's bridge (`packages/astro/src/bridge.js`) watches for the dev server's error overlay and
+ * page's bridge (`packages/bridge/bridge.js`) watches for the dev server's error overlay and
  * uncaught errors and reports them in this shape.
  */
 export interface PageError {

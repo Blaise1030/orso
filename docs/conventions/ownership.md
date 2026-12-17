@@ -25,7 +25,7 @@ Every module has moved, so each team's CODEOWNERS block is its module folders.
 
 | Team | Owns | Web (`web/src/modules/`) | Go (`wails/`) |
 |---|---|---|---|
-| Editing | Content forms, schema, design tokens, files, the Astro integration (`packages/astro`, the `integrations/orso` bridge) | `content`, `content-schema`, `design`, `files` | `content/`, `design/`, `files/` |
+| Editing | Content forms, schema, design tokens, files, the preview bridge (`packages/bridge`) | `content`, `content-schema`, `design`, `files` | `content/`, `design/`, `files/` |
 | Tasks & publishing | Tasks (branches), checkpoints, get latest, conflicts, publish | `changes`, `checkpoints` | `changes/`, `checkpoints/` |
 | Review & collaboration | Review inbox, Approve / Send back, screenshots, share preview, GitHub, invites | `review`, `github` | `github/`, `review/` |
 | Assistant | Chat, providers, agent installs, terminal | `chat`, `assistant` | `assistant/`, `chat/`, `terminal/` |
@@ -46,7 +46,7 @@ Any team may change these, but **Platform reviews the change**, because they are
 ## Placement calls
 
 - `wails/changes/sync.go` (the agent helping with a sync) belongs to Tasks & publishing, and Assistant reviews it.
-- `templates/astro-starter/` belongs to Sites & onboarding, except its `integrations/orso/` bridge, which belongs to Editing along with `packages/astro/`.
+- `templates/astro-starter/` belongs to Sites & onboarding; `packages/bridge/` belongs to Editing.
 
 ## Every team's definition of done
 
