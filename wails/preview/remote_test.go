@@ -1,0 +1,203 @@
+package preview
+
+// A remote preview origin: a pull request's deployment framed through the daemon, so the bridge
+// can be added to its pages. The deployment is a real HTTP server on loopback.
+
+import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"sync/atomic"
+	"testing"
+)
+
+type remoteEnv struct {
+	*previewEnv
+	deploy *httptest.Server
+	other  *httptest.Server // another host: must never be reached
+	hits   atomic.Int32     // requests the other host saw
+	remote Access
+	addr   string
+}
+
+func newRemoteEnv(t *testing.T, daemonTok string) *remoteEnv {
+	e := &remoteEnv{previewEnv: newPreviewEnv(t, daemonTok)}
+	e.other = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		e.hits.Add(1)
+	}))
+	t.Cleanup(e.other.Close)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><html><head><link rel="stylesheet" href="style.css"></head><body><img src="/logo.png"></body></html>`)
+	})
+	mux.HandleFunc("GET /about/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<html><head></head><body>about `+r.URL.RawQuery+`</body></html>`)
+	})
+	mux.HandleFunc("GET /style.css", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/css")
+		fmt.Fprint(w, "<head>body{}")
+	})
+	mux.HandleFunc("GET /locked", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		w.WriteHeader(401)
+		fmt.Fprint(w, "<html><head></head><body>Password required</body></html>")
+	})
+	mux.HandleFunc("GET /to-other", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, e.other.URL+"/landed", http.StatusFound)
+	})
+	mux.HandleFunc("GET /to-self", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "http://"+r.Host+"/about/?x=1", http.StatusFound)
+	})
+	mux.HandleFunc("/echo", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, "host=%s uri=%s auth=%q cookie=%q xfh=%q", r.Host, r.RequestURI,
+			r.Header.Get("Authorization"), r.Header.Get("Cookie"), r.Header.Get("X-Forwarded-Host"))
+	})
+	e.deploy = httptest.NewServer(mux)
+	t.Cleanup(e.deploy.Close)
+	e.remote = must(e.origins.EnsureRemote("site", 7, must(url.Parse(e.deploy.URL))))
+	if e.remote.Port == 0 {
+		t.Fatal("no remote origin was opened")
+	}
+	e.addr = fmt.Sprintf("127.0.0.1:%d", e.remote.Port)
+	return e
+}
+
+func (e *remoteEnv) cookieHeader() string {
+	if e.remote.Token == nil {
+		return ""
+	}
+	return fmt.Sprintf("Cookie: orso_preview_%d=%s", e.remote.Port, *e.remote.Token)
+}
+
+// Catches: a remote origin that is not at the deployment, or pages that reach the frame without
+// the bridge (every screenshot would then ask to share the screen).
+func TestRemotePreviewForwardsPathsAndAddsTheBridgeToPages(t *testing.T) {
+	e := newRemoteEnv(t, "")
+	home := raw(t, e.addr, "GET", "/", nil, "")
+	if home.status != 200 || !strings.Contains(home.body, "<head><script>"+BridgeScript(testBridge, AppOrigins(e.cfg))+"</script><link") {
+		t.Fatal(home)
+	}
+	about := raw(t, e.addr, "GET", "/about/?q=1", nil, "")
+	if about.status != 200 || !strings.Contains(about.body, "about q=1") || !strings.Contains(about.body, "capture()") {
+		t.Fatal(about)
+	}
+	// Other assets pass untouched, even when their text looks like a <head>.
+	css := raw(t, e.addr, "GET", "/style.css", nil, "")
+	if css.status != 200 || css.body != "<head>body{}" {
+		t.Fatal(css)
+	}
+}
+
+// Catches: a deployment's 401 shown with the bridge (the page would claim self-capture works on
+// a password page) or rewritten into something else.
+func TestRemotePreviewShowsTheDeploymentsRefusalWithoutTheBridge(t *testing.T) {
+	e := newRemoteEnv(t, "")
+	r := raw(t, e.addr, "GET", "/locked", nil, "")
+	if r.status != 401 || !strings.Contains(r.body, "Password required") || strings.Contains(r.body, "capture()") {
+		t.Fatal(r)
+	}
+}
+
+// Catches: SSRF past the fixed host, through a request line naming another host or a Host header.
+func TestRemotePreviewOnlyEverReachesTheHostItWasMadeFor(t *testing.T) {
+	e := newRemoteEnv(t, "")
+	otherHost := strings.TrimPrefix(e.other.URL, "http://")
+	deployHost := strings.TrimPrefix(e.deploy.URL, "http://")
+	for _, c := range []struct {
+		path  string
+		extra []string
+	}{
+		{e.other.URL + "/echo", nil},              // absolute-form request target
+		{"/echo", []string{"Host: " + otherHost}}, // a Host header naming it
+		{"/echo", []string{"X-Forwarded-Host: " + otherHost}},
+	} {
+		r := raw(t, e.addr, "GET", c.path, c.extra, "")
+		if r.status == 200 && !strings.HasPrefix(r.body, "host="+deployHost+" ") {
+			t.Errorf("%s %v went elsewhere: %s", c.path, c.extra, r.body)
+		}
+	}
+	if n := e.hits.Load(); n != 0 {
+		t.Fatalf("the other host was reached %d times", n)
+	}
+}
+
+// Catches: following a redirect to another host (or handing it to the browser to follow in the
+// orso origin's name), and a same-host redirect that leaves the proxy.
+func TestRemotePreviewFollowsNoRedirectToAnotherHost(t *testing.T) {
+	e := newRemoteEnv(t, "")
+	r := raw(t, e.addr, "GET", "/to-other", nil, "")
+	if r.status != 502 || r.headers["location"] != "" || e.hits.Load() != 0 {
+		t.Fatal(r, e.hits.Load())
+	}
+	// Its own host stays on the proxy: the Location is rewritten to the same path.
+	r = raw(t, e.addr, "GET", "/to-self", nil, "")
+	if r.status != 302 || r.headers["location"] != "/about/?x=1" {
+		t.Fatal(r)
+	}
+}
+
+// Catches: orso's token or cookies reaching the deployment (which any pull request author can
+// point at a server of their own), while the deployment's own cookie still works.
+func TestRemotePreviewForwardsNoOrsoCookieOrToken(t *testing.T) {
+	e := newRemoteEnv(t, daemonToken)
+	token := *e.remote.Token
+	r := raw(t, e.addr, "GET", "/echo?t="+token+"&keep=1", []string{
+		"Authorization: Bearer " + daemonToken,
+		fmt.Sprintf("Cookie: sess=deploy; wb_session=%s; orso_preview_%d=%s; orso_preview_9=x", daemonToken, e.remote.Port, token),
+	}, "")
+	// The first-load token redirects (no forwarding at all); the cookie it sets carries on.
+	if r.status != 302 {
+		t.Fatal(r)
+	}
+	r = raw(t, e.addr, "GET", "/echo?keep=1", []string{
+		"Authorization: Bearer " + daemonToken,
+		fmt.Sprintf("Cookie: sess=deploy; wb_session=%s; orso_preview_%d=%s; orso_preview_9=x", daemonToken, e.remote.Port, token),
+	}, "")
+	for _, secret := range []string{daemonToken, token, "orso_preview", "wb_session"} {
+		if strings.Contains(r.body, secret) {
+			t.Fatalf("%q reached the deployment: %s", secret, r.body)
+		}
+	}
+	if !strings.Contains(r.body, `cookie="sess=deploy"`) || !strings.Contains(r.body, "uri=/echo?keep=1") {
+		t.Fatal(r.body)
+	}
+}
+
+// Catches: a target that is not a plain http(s) host, a second origin per pull request, and an
+// origin that keeps the old deployment's host when the head moves.
+func TestEnsureRemoteChecksTheTargetAndReusesOrReplacesTheOrigin(t *testing.T) {
+	e := newRemoteEnv(t, "")
+	for _, bad := range []string{"file:///etc/passwd", "javascript:alert(1)", "http://", "http://u:p@example.com/", "//example.com"} {
+		if _, err := e.origins.EnsureRemote("site", 8, must(url.Parse(bad))); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+	if _, err := e.origins.EnsureRemote("nope", 7, must(url.Parse(e.deploy.URL))); err == nil {
+		t.Error("unknown project accepted")
+	}
+	// Same deployment, same origin (any path on it).
+	if a := must(e.origins.EnsureRemote("site", 7, must(url.Parse(e.deploy.URL+"/x")))); a.Port != e.remote.Port {
+		t.Fatal("not reused")
+	}
+	// A new head's deployment lives elsewhere: a new origin, and the old one is closed.
+	a := must(e.origins.EnsureRemote("site", 7, must(url.Parse(e.other.URL))))
+	if a.Port == 0 || a.Port == e.remote.Port {
+		t.Fatal("old origin kept")
+	}
+	if r := raw(t, fmt.Sprintf("127.0.0.1:%d", a.Port), "GET", "/echo", nil, ""); e.hits.Load() != 1 || r.status != 200 {
+		t.Fatal(r, e.hits.Load())
+	}
+	// Releasing the project closes its pull request origins too.
+	e.origins.Release("site")
+	if _, err := raw2(a.Port); err == nil {
+		t.Fatal("remote origin still open after Release")
+	}
+}
+
+func raw2(port int) (*http.Response, error) {
+	return http.Get(fmt.Sprintf("http://127.0.0.1:%d/", port))
+}

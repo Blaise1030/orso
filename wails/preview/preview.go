@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/netip"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -220,6 +221,7 @@ type OriginServer struct {
 	noAuth bool
 	srv    *http.Server
 	done   chan struct{}
+	target string // a remote origin's deployment (scheme://host), "" for a dev server's
 }
 
 // BindOrigin serves app on a free 127.0.0.1 port outside avoid, behind the preview gate.
@@ -454,6 +456,39 @@ func (o *Origins) Ensure(id string) (Access, error) {
 	return s.Access(), nil
 }
 
+// EnsureRemote returns the preview origin of pull request pr's deployment at target, opened on
+// first use. The origin forwards to target's host alone, fixed here: a new head's deployment at
+// another host gets a new origin and the old one closes.
+func (o *Origins) EnsureRemote(projectID string, pr int, target *url.URL) (Access, error) {
+	if (target.Scheme != "http" && target.Scheme != "https") || target.Host == "" || target.User != nil {
+		return Access{}, platform.BadReq("a preview needs an http(s) address without credentials")
+	}
+	if _, ok := o.projects.Get(projectID); !ok {
+		return Access{}, platform.Enoent("no such project: " + projectID)
+	}
+	key := remoteKey(projectID, pr)
+	base := &url.URL{Scheme: target.Scheme, Host: target.Host}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if s, ok := o.live[key]; ok {
+		if s.target == base.String() {
+			return s.Access(), nil
+		}
+		s.Close()
+		delete(o.live, key)
+	}
+	s, err := BindOrigin(o.config, o.remoteProxy(base), o.projects.ClaimedPorts())
+	if err != nil {
+		return Access{}, platform.IOErr("cannot open a preview port: " + err.Error())
+	}
+	s.target = base.String()
+	o.live[key] = s
+	return s.Access(), nil
+}
+
+// remoteKey keys a pull request's origin; a project id has no '#', so it never meets a project's.
+func remoteKey(projectID string, pr int) string { return projectID + "#" + strconv.Itoa(pr) }
+
 // Port is the project's preview port, 0 when its origin isn't open.
 func (o *Origins) Port(id string) int {
 	o.mu.Lock()
@@ -467,10 +502,15 @@ func (o *Origins) Port(id string) int {
 // Release closes the project's origin and frees its port.
 func (o *Origins) Release(id string) {
 	o.mu.Lock()
-	s := o.live[id]
-	delete(o.live, id)
+	var closing []*OriginServer
+	for k, s := range o.live {
+		if k == id || strings.HasPrefix(k, id+"#") {
+			closing = append(closing, s)
+			delete(o.live, k)
+		}
+	}
 	o.mu.Unlock()
-	if s != nil {
+	for _, s := range closing {
 		s.Close()
 	}
 }
