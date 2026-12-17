@@ -98,11 +98,17 @@ export async function openCanvas(
 /** Pick the page's heading with the comment tool and say how many bridges the page carries. */
 export async function pickHeading(page: Page): Promise<number> {
   await expect(frame(page).locator("h1").first()).toBeVisible({ timeout: 120_000 });
-  await page.getByTestId("preview-board").focus();
-  await page.keyboard.press("c");
-  await expect(page.getByTestId("board-comment")).toHaveAttribute("aria-pressed", "true");
-  await frame(page).locator("h1").first().click();
-  await expect(page.getByTestId("comment-element")).toContainText("h1", { timeout: 30_000 });
+  // A dev server may reload the page once while it warms up (Nuxt does); retry the whole pick.
+  await expect(async () => {
+    const tool = page.getByTestId("board-comment");
+    if ((await tool.getAttribute("aria-pressed")) !== "true") {
+      await page.getByTestId("preview-board").focus();
+      await page.keyboard.press("c");
+    }
+    await expect(tool).toHaveAttribute("aria-pressed", "true", { timeout: 5_000 });
+    await frame(page).locator("h1").first().click({ timeout: 10_000 });
+    await expect(page.getByTestId("comment-element")).toContainText("h1", { timeout: 10_000 });
+  }).toPass({ timeout: 60_000 });
   const scripts = await frame(page).locator("script").allTextContents();
   return scripts.filter((s) => s.includes("orso:preview")).length;
 }
