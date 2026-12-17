@@ -35,7 +35,7 @@ Choose the back arrow (**Back to inbox**) to move on to the next one.
 
 orso can attach screenshots to review comments. It stores the images on a branch called `orso-review-assets` in your repo, and deletes the branch when no open task needs it. You can also delete it yourself at any time.
 
-For this to work, you need push access to the repo. If the site's preview builds set `ORSO_PREVIEW=1`, orso can take the screenshots without asking to share your screen. Never set it for production builds.
+For this to work, you need push access to the repo.
 
 ## As the author
 

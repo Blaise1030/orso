@@ -42,4 +42,4 @@ Use the collection's controls to add a new entry or delete one. The entry's ID i
 
 ## Read-only collections
 
-A collection marked read-only can be viewed but not edited in the Content tab, and you can ask the assistant to edit its files. To make one editable, describe it in `content` in `orso.yml`. See [Make your content collections editable](/help/make-collections-editable/).
+A collection marked read-only can be viewed but not edited in the Content tab, and you can ask the assistant to edit its files. A collection is read-only when its entry in `content` in `orso.yml` has no `fields`, uses a file format orso can't edit, or has a required field of a type orso doesn't support. See [Make your content collections editable](/help/make-collections-editable/).

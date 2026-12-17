@@ -22,7 +22,7 @@ Remove them. See [Set up your site by hand](/help/set-up-by-hand/) for the curre
 
 ## The preview doesn't update when I edit
 
-orso connects live updates when it runs the dev server. Remove any `vite.server.hmr` block left over from an older orso. Reloading the preview shows your latest saved edits in the meantime.
+Remove any `vite.server.hmr` block left over from an older orso, so live updates reach the preview the way your dev server sends them. Reloading the preview shows your latest saved edits in the meantime.
 
 ## I can't pick elements or comment on the page
 

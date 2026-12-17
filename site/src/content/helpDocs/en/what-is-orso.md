@@ -9,7 +9,7 @@ orso is a Mac app for editing your website. You edit pages in a visual editor, a
 
 ## How it works
 
-- **Your site is a plain project in your repo.** It lives in a Git repo on GitHub that you own. If you stop using orso, the site still builds and deploys without it.
+- **Your site is an ordinary web project, with no orso code in it.** It lives in a Git repo on GitHub that you own. If you stop using orso, the site still builds and deploys without it.
 - **orso runs on your Mac.** Your repo, its preview and the assistant all run on your own computer. orso hosts nothing.
 - **Every edit happens on a task.** A task is a Git branch with a readable title, such as "Update pricing page". Your live site never changes until you publish.
 - **Publishing is a pull request.** You [share a preview](/help/share-a-preview/), a teammate [reviews it](/help/review-a-change/) and approves it, and [publishing](/help/publish-your-changes/) merges it into `main`, which deploys your live site.

@@ -55,4 +55,6 @@ content:
     preview: /blog/{slug}/
 ```
 
+Keep the `fields` from above on the same collection.
+
 Open an entry, then choose **Show preview beside the editor**, the two-column icon at the top right of the editor. Choose it again (**Hide preview**) to close the preview.

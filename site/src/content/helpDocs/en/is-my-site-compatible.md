@@ -28,7 +28,6 @@ An existing site works in orso once it meets a few requirements. orso needs no c
 ## Optional
 
 - `prLabels` in `orso.yml` sets the labels on pull requests orso opens, and open pull requests with those labels show in the Tasks menu. The default is `[orso]`. Use `[]` for none.
-- Pull request preview builds with `ORSO_PREVIEW=1` (never in production) let orso take review screenshots without a screen-sharing prompt.
 - Push access to create an `orso-review-assets` branch lets orso attach screenshots to review comments. orso deletes the branch when no open task needs it, and you can delete it at any time.
 
 ## The dev command

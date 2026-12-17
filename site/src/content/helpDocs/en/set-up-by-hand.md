@@ -5,7 +5,7 @@ category: existing-site
 order: 3
 ---
 
-If you prefer not to use [the agent skill](/help/set-up-with-the-agent-skill/), these are the steps it would take. Do them on a new branch. Your site's code doesn't change: orso is set up by one file, `orso.yml`.
+If you prefer not to use [the agent skill](/help/set-up-with-the-agent-skill/), these are the steps it would take. Do them on a new branch. Your site's code doesn't change: orso is set up by one file, `orso.yml`. (Running `orso init` also adds agent skills and a schema file, but nothing your site builds with.)
 
 ## 1. Add `orso.yml`
 
@@ -24,7 +24,7 @@ content:
 
 Every key is in [orso.yml: content](/help/orso-yml-content/). Without `content`, the Content tab is empty. See [Make your content collections editable](/help/make-collections-editable/).
 
-## 2. Set `dev` only if you need to
+## 2. Change commands only if you need to
 
 orso picks the dev command from your `package.json`. Add `dev`, `install` or `root` only when the defaults don't fit, such as with pnpm or a site in a subfolder. See [Configure orso.yml](/help/configure-orso-yml/).
 
@@ -39,3 +39,14 @@ Put a `DESIGN.md` at the repo root. It holds your colours, fonts and spacing in 
 ## 4. Check it
 
 Run the dev server, then open the repo in orso. The preview should load, and the Content tab should list your collections. If it doesn't, see [The preview is blank or broken](/help/preview-not-loading/).
+
+## Coming from an older orso?
+
+Older versions of orso asked you to copy an integration into your site. Your site no longer needs it. Remove:
+
+- orso's integration folder under `integrations/`, its entry in your config's integrations, and its runtime packages (`yaml`, `js-yaml`, `jsonc-parser`, `linkedom`) if nothing else uses them;
+- an `orso-astro` dependency and any script that syncs it;
+- the orso loaders in your content config: switch them back to your framework's own, and describe the same collections in `content` in `orso.yml`;
+- settings left over for the preview: a `base` read from `PUBLIC_BASE`, a `vite.server.hmr` block read from `ORSO_DEV_PORT` or `ORSO_PROXY_PORT`, and any link helper that adds `import.meta.env.BASE_URL`.
+
+The page checks that ran after `npm run build` were part of that code and are gone with it.

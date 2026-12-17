@@ -61,8 +61,9 @@ content:
 ```
 
 3. Add `dev` only when the defaults don't fit. With `dev` unset, orso picks the command from
-   `package.json`: Next.js and Nuxt get their own, anything else runs
-   `npm run dev -- --port {port} --host {host} --ignore-lock`. It must contain `{port}`
+   `package.json`: Next.js gets `npm run dev -- --port {port} --hostname {host}`, Nuxt
+   `npm run dev -- --port {port} --host {host}`, and anything else
+   `npm run dev -- --port {port} --host {host} --ignore-lock`. A `dev` you set must contain `{port}`
    (and `{host}` is replaced with `127.0.0.1`). Also set `install` for pnpm/yarn/bun, and `root` when
    the site is in a subfolder (the folder holding its `package.json`); `installDir` is where
    the install runs. All keys are optional:
@@ -79,7 +80,8 @@ dev: pnpm dev --port {port} --host {host}
 5. Only if asked and the repo has no `AGENTS.md`: add a short one with the file map and these
    orso rules. The dev server is managed by orso; don't start, stop or build. After editing,
    check `"$ORSO_HOOK_EXE" ctl preview-status`, and if it is `crashed` run
-   `"$ORSO_HOOK_EXE" ctl restart-preview` once.
+   `"$ORSO_HOOK_EXE" ctl restart-preview` once. After adding or renaming content, run
+   `"$ORSO_HOOK_EXE" ctl refresh-content`, then `"$ORSO_HOOK_EXE" ctl refresh-preview`.
 
 orso previews the site at the root of its own address, so leave root-relative links
 (`/about`, `src="/logo.svg"`) alone. If the live site needs a `base`, keep it and tell the
@@ -116,8 +118,9 @@ Recommend protecting `main` so publishing needs a review (orso shows a hint unti
 ## Phase 4 — Verify
 
 1. Install with the repo's package manager.
-2. Start the dev server the way orso does and confirm the home page loads at `/`, then stop it
-   (for example `npm run dev -- --port 4399 --host 127.0.0.1`, or the `dev` you set).
+2. Start the dev server with the command orso uses (the `dev` you set, or the one it picks in
+   Phase 2 step 3), with `{port}` as `4399` and `{host}` as `127.0.0.1`. Confirm the home page
+   loads at `/`, then stop it.
 3. Re-read `orso.yml`: every `path` exists, and `dev` contains `{port}`.
 4. `npm run build` passes.
 

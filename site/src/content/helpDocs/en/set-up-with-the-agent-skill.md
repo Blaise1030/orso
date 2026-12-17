@@ -30,7 +30,7 @@ Open your coding agent (such as Claude Code, Codex or Cursor) in the repo and as
    - `dev`, `install` or `root`, only when the defaults don't fit
    - `DESIGN.md`, if you want one
 
-   It doesn't add code to your site.
+   It doesn't add code to your site. If your site has code from an older orso (an `orso-astro` package, or orso's integration in your config and content loaders), the skill removes it and moves your collections into `content`.
 3. **Verifies** that the dev server starts and the build passes before it reports back.
 
 ## 3. Review and merge
