@@ -86,6 +86,16 @@ watch(
   },
 );
 
+// The chat header's dock / pop-out buttons switch the layout: open the chat where it lands.
+watch(
+  () => panelLayout.floating.value,
+  async (floating) => {
+    await nextTick();
+    if (floating) floatingHost.value?.expand();
+    else shell.value?.openChat();
+  },
+);
+
 function loadChanges(id: string) {
   void changes.load(id).then(() => {
     // The live branch (`main`, or e.g. `master` for such a clone) names the live site everywhere.

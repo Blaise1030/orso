@@ -8,6 +8,7 @@ import { ref, type Ref } from "vue";
 const h = vi.hoisted(() => ({
   insert: null as any,
   insertReference: null as any,
+  replaceReference: null as any,
   send: null as any,
   startNew: null as any,
   busy: null as unknown as Ref<boolean>,
@@ -22,7 +23,7 @@ vi.mock("./ChatPanel.vue", async () => {
       props: { projectId: String, active: Boolean, layout: { type: String, default: "sidebar" } },
       emits: ["close"],
       setup(props, { emit, expose }) {
-        expose({ insert: h.insert, insertReference: h.insertReference, send: h.send, startNew: h.startNew, busy: h.busy });
+        expose({ insert: h.insert, insertReference: h.insertReference, replaceReference: h.replaceReference, send: h.send, startNew: h.startNew, busy: h.busy });
         return () =>
           render("div", { "data-testid": "chat-stub", "data-active": String(props.active), "data-layout": props.layout }, [
             render("button", {
@@ -47,6 +48,7 @@ const elementText = '[element <h1> "Hi" at `h1`]';
 beforeEach(() => {
   h.insert = vi.fn();
   h.insertReference = vi.fn();
+  h.replaceReference = vi.fn();
   h.send = vi.fn(async () => undefined);
   h.startNew = vi.fn();
   h.busy = ref(false);
@@ -95,6 +97,17 @@ describe("AgentPanel", () => {
     expect(h.insertReference).toHaveBeenCalledWith(elementText);
     expect(h.send).not.toHaveBeenCalled();
     expect(useAgentOutboxStore().messages).toEqual([]);
+  });
+
+  it("updates a badge in place when its screenshot arrives, without bringing the chat up again", async () => {
+    await mountPanel();
+    const outbox = useAgentOutboxStore();
+    const sent = outbox.sent;
+    outbox.replace(elementText, `${elementText} /state/shot.png`);
+    await flushPromises();
+    expect(h.replaceReference).toHaveBeenCalledWith(elementText, `${elementText} /state/shot.png`);
+    expect(h.insertReference).not.toHaveBeenCalled();
+    expect(outbox.sent).toBe(sent);
   });
 
   it("puts a content-editor selection in the chat input as a badge, naming its file", async () => {

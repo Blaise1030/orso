@@ -57,8 +57,8 @@ describe("the Keybindings section", () => {
     for (const a of ACTIONS) {
       expect(get(w, `keybinding-row-${a.id}`).text()).toContain(a.label);
     }
-    expect(ACTIONS).toHaveLength(13);
-    expect(w.findAll("[data-testid^='keybinding-row-']")).toHaveLength(13);
+    expect(ACTIONS).toHaveLength(14);
+    expect(w.findAll("[data-testid^='keybinding-row-']")).toHaveLength(14);
     expect(get(w, "keybinding-binding-newTask").text()).toBe("⌘N");
     expect(get(w, "keybinding-binding-reviewMode").text()).toBe("⇧⌘R");
     expect(get(w, "keybinding-binding-chat").text()).toBe("⇧⌘K");

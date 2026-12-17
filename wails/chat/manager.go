@@ -449,6 +449,8 @@ func toChunks(ev acpEvent) []Chunk {
 		c.Type, c.Entries = Plan, u["entries"]
 	case evPermission:
 		c.Type, c.RequestID, c.ToolCall, c.Options = Permission, ev.RequestID, ev.ToolCall, ev.Options
+	case evQuestion:
+		c.Type, c.RequestID, c.Message, c.Update = Question, ev.RequestID, ev.Text, ev.Update
 	case evPromptEnded:
 		c.Type, c.StopReason = TurnEnd, ev.StopReason
 	case evUnknown:
@@ -507,6 +509,13 @@ func (m *Manager) applyEvent(l *liveChat, ev acpEvent) {
 			continue
 		}
 		l.record(c)
+	}
+	if ev.Kind == evQuestion {
+		if drafting { // nobody sees a draft ask's chat
+			go func() { _ = l.client.answerPermission(ev.RequestID, false) }()
+		} else {
+			m.events.Emit("chat.permission", map[string]any{"projectId": l.project, "chatId": l.chat})
+		}
 	}
 	if ev.Kind == evPermission {
 		switch {
@@ -718,6 +727,18 @@ func (m *Manager) Answer(project, chat, requestID string, allow bool) error {
 		return errNotLive()
 	}
 	if err := l.client.answerPermission(requestID, allow); err != nil {
+		return platform.AgentErr(err.Error())
+	}
+	return nil
+}
+
+// AnswerQuestion replies to an elicitation/create; an id that is not pending still succeeds.
+func (m *Manager) AnswerQuestion(project, chat, requestID, action string, content map[string]any) error {
+	l := m.live(project, chat)
+	if l == nil {
+		return errNotLive()
+	}
+	if err := l.client.answerQuestion(requestID, action, content); err != nil {
 		return platform.AgentErr(err.Error())
 	}
 	return nil

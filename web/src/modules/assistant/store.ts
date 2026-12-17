@@ -3,6 +3,7 @@ import { computed, onScopeDispose, ref, watch } from "vue";
 import { useDaemon } from "@/core/daemon";
 import { ApiError } from "@/core/api";
 import type {
+  AcpRegistryAgent,
   RuntimePhase,
   RuntimeStatus,
   SetupProvider,
@@ -47,6 +48,9 @@ export function toastSetupCheckFailed(recheck: () => void) {
     actions: [{ label: "Check again", onClick: recheck }],
   });
 }
+
+/** ACP Registry agents Settings offers to add in one click, in this order (npx installs only). */
+export const SUGGESTED_AGENTS = ["grok-build", "gemini", "github-copilot-cli", "qwen-code", "kimi-code"];
 
 const EMPTY_RUNTIME: RuntimeStatus = {
   phase: "notDownloaded",
@@ -379,6 +383,23 @@ export const useAssistantStore = defineStore("assistant", () => {
     await load();
   }
 
+  /** Registry agents to suggest; empty until `loadSuggestions` succeeds. */
+  const registryAgents = ref<AcpRegistryAgent[]>([]);
+  const suggestions = computed(() => {
+    const added = new Set(providers.value.map((p) => p.id));
+    const byId = new Map(registryAgents.value.map((a) => [a.id, a]));
+    return SUGGESTED_AGENTS.flatMap((id) => (added.has(id) ? [] : (byId.get(id) ?? [])));
+  });
+
+  async function loadSuggestions() {
+    try {
+      registryAgents.value = await daemon.api.acpRegistry();
+    } catch {
+      // Offline or the registry is down: suggestions are optional, so show none.
+      registryAgents.value = [];
+    }
+  }
+
   async function removeAgent(id: string) {
     await daemon.api.removeAgent(id);
     await load();
@@ -484,6 +505,8 @@ export const useAssistantStore = defineStore("assistant", () => {
     verify,
     addLocalAgent,
     addRegistryAgent,
+    suggestions,
+    loadSuggestions,
     removeAgent,
     signOut,
     openGuide,

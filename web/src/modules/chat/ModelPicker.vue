@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from "vue";
+import { useRouter } from "vue-router";
 import { refDebounced } from "@vueuse/core";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import UInput from "@nuxt/ui/components/Input.vue";
 import UPopover from "@nuxt/ui/components/Popover.vue";
+import { settingsPath } from "@/router";
 import { loadModelFavorites, toggleModelFavorite } from "./modelFavorites";
 import ProviderIcon from "./ProviderIcon.vue";
 import { groupModels } from "./modelGroups";
@@ -19,13 +21,12 @@ const props = defineProps<{
   providerLocked: boolean;
 }>();
 
-const emit = defineEmits<{ setup: [] }>();
-
 const provider = defineModel<string | null>("provider", { required: true });
 /** `null` keeps the assistant's own default. */
 const model = defineModel<string | null>("model", { required: true });
 const open = defineModel<boolean>("open", { default: false });
 
+const router = useRouter();
 const DEFAULT_MODEL = "default";
 const labels: Record<string, string> = { cursor: "Cursor", claude: "Claude", codex: "Codex", opencode: "OpenCode" };
 const labelOf = (p: string) => labels[p] ?? p;
@@ -185,9 +186,10 @@ function toggleFavorite(value: string) {
   favorites.value = toggleModelFavorite(favorites.value, value);
 }
 
-function setupAnother() {
+/** Setup and adding assistants live in Settings → Assistant. */
+function openAssistantSettings() {
   open.value = false;
-  emit("setup");
+  void router.push(settingsPath("assistant"));
 }
 </script>
 
@@ -319,10 +321,10 @@ function setupAnother() {
             variant="ghost"
             size="sm"
             icon="i-hugeicons-settings-04"
-            label="Set up another assistant…"
+            label="Manage assistants…"
             class="text-default w-full justify-start font-normal"
             data-testid="chat-agent-setup"
-            @click="setupAnother"
+            @click="openAssistantSettings"
           />
         </div>
       </div>

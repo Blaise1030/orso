@@ -22,7 +22,9 @@ import { DEVICE_WIDTH } from "@/components/ui/browser-frame";
 import { usePreviewStore } from "@/modules/preview";
 import { isMacDesktop } from "@/lib/desktop";
 import { projectTabFromRoute, type ProjectTab } from "@/router";
-import ChatComposer, { type ChatAttachment, type ChatReference } from "./ChatComposer.vue";
+import ChatComposer, { type ChatAttachment } from "./ChatComposer.vue";
+import { useChatPanelLayout } from "@/lib/chatPanelLayout";
+import ChatQuestion from "./ChatQuestion.vue";
 import ChatHistory from "./ChatHistory.vue";
 import ChatMessage from "./ChatMessage.vue";
 import ChatTranscript from "./ChatTranscript.vue";
@@ -39,7 +41,7 @@ import {
   type StickyPageContext,
 } from "./pageContext";
 import { PHASE_LABEL, SYNC_ACTIONS, syncIsTerminal, syncPhaseBadge } from "./parts";
-import { referenceLabel } from "./references";
+import { expandReferences, promptPreview, referenceToken, replaceReferenceToken } from "./promptTokens";
 import ChatTitle from "./ChatTitle.vue";
 import { spawnRecovery, type RecoveryAction } from "./recovery";
 import { buildChatStreamUrl, createChatStream, type ChatStream } from "./stream";
@@ -56,6 +58,7 @@ const props = withDefaults(
   { layout: "sidebar" },
 );
 const emit = defineEmits<{ minimize: []; close: [] }>();
+const panelLayout = useChatPanelLayout();
 const macDesktop = isMacDesktop();
 const route = useRoute();
 const preview = usePreviewStore();
@@ -82,6 +85,30 @@ const autoApprove = computed(() => projects.projects.find((p) => p.id === props.
 function pendingPermissions(history: ChatHistoryData): PermissionChunk[] {
   const pending = new Set(history.pendingPermissions ?? []);
   return history.chunks.filter((c): c is PermissionChunk => c.type === "permission" && pending.has(c.request_id));
+}
+
+type QuestionChunk = Extract<UiChunk, { type: "question" }>;
+/** Questions the agent is waiting on; the first replaces the composer until it is answered. */
+const questions = ref<QuestionChunk[]>([]);
+
+function pendingQuestions(history: ChatHistoryData): QuestionChunk[] {
+  const pending = new Set(history.pendingPermissions ?? []);
+  return history.chunks.filter((c): c is QuestionChunk => c.type === "question" && pending.has(c.request_id));
+}
+
+/** Answer the question (`content`) or skip it (`null`, sent as decline). */
+async function answerQuestion(chunk: QuestionChunk, content: Record<string, unknown> | null) {
+  const id = activeId.value;
+  if (!id) return;
+  answering.value = true;
+  try {
+    await daemon.api.answerChatQuestion(props.projectId, id, chunk.request_id, content ? "accept" : "decline", content ?? undefined);
+    questions.value = questions.value.filter((q) => q.request_id !== chunk.request_id);
+  } catch (e) {
+    toast.error(`Couldn't send your answer: ${errorMessage(e)}`);
+  } finally {
+    answering.value = false;
+  }
 }
 
 /** What kind of tool the agent wants to run, in words. */
@@ -191,8 +218,6 @@ const chosen = ref<string | null>(null);
 let opening = 0;
 let openId: string | null = null;
 let openPromise: Promise<ChatHistoryData | null> = Promise.resolve(null);
-/** Elements picked in the preview, sent ahead of the typed text. */
-const references = ref<ChatReference[]>([]);
 /** Files uploaded for the next message; the agent reads them from their saved paths. */
 const attachments = ref<ChatAttachment[]>([]);
 const attaching = ref(false);
@@ -377,7 +402,10 @@ function applyChunk(id: string, chunk: UiChunk) {
     store.clearChatSending(props.projectId, id);
     // Nothing can still be waiting once the turn is over.
     permissions.value = [];
+    questions.value = [];
     void drainQueue();
+  } else if (chunk.type === "question") {
+    if (!questions.value.some((q) => q.request_id === chunk.request_id)) questions.value.push(chunk);
   } else if (chunk.type === "permission") {
     // With auto-approve on, the daemon has already allowed it; there is nothing to ask.
     if (!autoApprove.value && !permissions.value.some((p) => p.request_id === chunk.request_id))
@@ -424,6 +452,7 @@ async function loadChat(id: string): Promise<ChatHistoryData | null> {
   agentProviders.setModel(history.provider, history.model);
   setTranscript(history.chunks);
   permissions.value = pendingPermissions(history);
+  questions.value = pendingQuestions(history);
   resetWindowToTail();
   store.setChatRunning(props.projectId, id, history.running);
   if (id === activeId.value) startStream(id);
@@ -456,6 +485,7 @@ async function reload(id: string) {
     if (id !== activeId.value) return;
     setTranscript(history.chunks);
     permissions.value = pendingPermissions(history);
+    questions.value = pendingQuestions(history);
     store.setChatRunning(props.projectId, id, history.running);
     // Reconnect so the stream skips this snapshot and then follows live chunks,
     // including the checkpoint the daemon records just after the turn.
@@ -739,22 +769,19 @@ function sendWithPageContext(text: string, previewText = text) {
 }
 
 function submit(text: string) {
-  const picked = references.value.map((r) => r.full);
-  const typed = text.trim();
-  const previewText = typed
-    || references.value.map((r) => r.label).join(", ")
-    || attachments.value.map((a) => a.name).join(", ");
+  // Badges (picked elements, selections) are sent as their reference text, where they sit.
+  const typed = expandReferences(text).trim();
+  const previewText = promptPreview(text).trim() || attachments.value.map((a) => a.name).join(", ");
   // Clear the draft synchronously (incl. its persisted copy) so a sent text
   // cannot resurrect as a draft if the app closes before the debounce fires.
   if (activeId.value) store.clearDraft(props.projectId, activeId.value);
   else input.value = "";
-  references.value = [];
   const paths = attachments.value.map((a) => a.path);
   attachments.value = [];
   // Context after the typed text; attachment paths stay last so display splitting still works.
   void send(
     attachmentMessage(
-      withPageContext([...picked, typed].filter(Boolean).join(" "), pageContext.value),
+      withPageContext(typed, pageContext.value),
       paths,
     ),
     previewText,
@@ -849,13 +876,21 @@ function recoverError() {
   else if (errorRecovery.value === "setup") openAssistantSetup();
 }
 
-/** Carry a picked element into the next message as a badge. */
+/** Carry a picked element into the next message as a badge where the cursor is (once). */
 function insertReference(text: string) {
   const full = text.trim();
-  if (full && !references.value.some((r) => r.full === full)) {
-    references.value.push({ label: referenceLabel(full), full });
+  if (!full || input.value.includes(referenceToken(full))) {
+    composer.value?.focus();
+    return;
   }
-  composer.value?.focus();
+  // The composer may be hidden (a question replaces it): the badge then waits at the end.
+  if (composer.value) composer.value.insertReference(full);
+  else input.value = input.value ? `${input.value} ${referenceToken(full)} ` : `${referenceToken(full)} `;
+}
+
+/** Give a badge new text in place; a badge already sent (or removed) stays as it was. */
+function replaceReference(from: string, to: string) {
+  input.value = replaceReferenceToken(input.value, from.trim(), to.trim());
 }
 
 function suggest(text: string) {
@@ -868,7 +903,7 @@ function loadEarlierMessages() {
   if (messages.value.length - windowStart.value > WINDOW_MAX) windowEnd.value = windowStart.value + WINDOW_MAX;
 }
 
-defineExpose({ insert, insertReference, send: sendWithPageContext, startNew, busy });
+defineExpose({ insert, insertReference, replaceReference, send: sendWithPageContext, startNew, busy });
 </script>
 
 <template>
@@ -920,10 +955,32 @@ defineExpose({ insert, insertReference, send: sendWithPageContext, startNew, bus
           color="neutral"
           variant="ghost"
           size="sm"
+          icon="i-hugeicons-sidebar-right"
+          aria-label="Move chat to the sidebar"
+          title="Move to sidebar"
+          data-testid="agent-dock-sidebar"
+          @click="panelLayout.set('sidebar')"
+        />
+        <UButton
+          color="neutral"
+          variant="ghost"
+          size="sm"
           icon="i-hugeicons-minus-sign"
           aria-label="Minimize agent"
           data-testid="agent-minimize"
           @click="emit('minimize')"
+        />
+      </template>
+      <template v-else #end>
+        <UButton
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          icon="i-hugeicons-square-arrow-up-right"
+          aria-label="Pop the chat out into a floating window"
+          title="Pop out"
+          data-testid="agent-pop-out"
+          @click="panelLayout.set('floating')"
         />
       </template>
     </ChatHeader>
@@ -1132,8 +1189,19 @@ defineExpose({ insert, insertReference, send: sendWithPageContext, startNew, bus
           <UButton size="sm" label="Set up your assistant" data-testid="chat-setup" @click="openSetup" />
         </template>
       </UAlert>
+      <!-- One request at a time: a pending approval (one click) goes first, then the question. -->
+      <ChatQuestion
+        v-if="questions[0] && !permissions.length && !syncTerminal"
+        :key="questions[0].request_id"
+        :message="questions[0].message"
+        :schema="questions[0].requested_schema"
+        :more="questions.length - 1"
+        :busy="answering"
+        @answer="answerQuestion(questions[0]!, $event)"
+        @skip="answerQuestion(questions[0]!, null)"
+      />
       <ChatComposer
-        v-if="!syncTerminal"
+        v-else-if="!syncTerminal"
         ref="composer"
         v-model="input"
         v-model:provider="provider"
@@ -1147,7 +1215,6 @@ defineExpose({ insert, insertReference, send: sendWithPageContext, startNew, bus
         :locked="composerLocked"
         :attachments="attachments"
         :attaching="attaching"
-        :references="references"
         :page-context="pageContext"
         :auto-approve="autoApprove"
         @submit="submit"
@@ -1155,11 +1222,9 @@ defineExpose({ insert, insertReference, send: sendWithPageContext, startNew, bus
         @resume="resumeQueue"
         @attach="attach"
         @remove-attachment="attachments.splice($event, 1)"
-        @remove-reference="references.splice($event, 1)"
         @clear-page-context="clearPageContext"
         @clear-viewport="clearViewport"
         @set-auto-approve="setAutoApprove"
-        @setup="openSetup"
       />
     </div>
 

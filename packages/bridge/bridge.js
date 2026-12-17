@@ -30,6 +30,8 @@
    * space, and stays on after a click (the app turns it off) so the next click can't reach the page.
    */
   let commenting = false;
+  /** Numbers each pick whose picture follows in a `pick-shot` message. */
+  let shotSeq = 0;
   /** A comment click is still being described (its picture is being taken). */
   let describing = false;
   let overlay = null;
@@ -182,9 +184,22 @@
     if (!el) return;
     if (describing) return;
     const element = describe(el);
-    const point = commenting ? pointOf(e, el) : null;
-    if (!commenting) stop();
-    else describing = true;
+    if (!commenting) {
+      // Report the pick at once; the picture follows as `pick-shot`, so the mention doesn't
+      // wait for the redraw.
+      stop();
+      const shot = typeof __orsoCaptureRect === "function" ? ++shotSeq : undefined;
+      post("pick", shot ? { element, shot } : { element });
+      if (!shot) return;
+      // Let the app show the mention before the capture's synchronous work: the frame often
+      // shares the app's main thread.
+      await afterPaint();
+      const screenshot = await shoot(el);
+      if (screenshot) post("pick-shot", { id: shot, screenshot });
+      return;
+    }
+    const point = pointOf(e, el);
+    describing = true;
     try {
       // A picture of the element goes with the mention when the page can take one.
       const shot = await shoot(el);
@@ -192,8 +207,15 @@
     } finally {
       describing = false;
     }
-    post("pick", point ? { element, point, path: location.pathname } : { element });
+    post("pick", { element, point, path: location.pathname });
   }
+
+  /** Resolves after the next two frames, so whatever was just posted has been painted. */
+  const afterPaint = () =>
+    new Promise((resolve) => {
+      if (typeof requestAnimationFrame !== "function") return setTimeout(resolve, 0);
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
 
   /** A PNG data URL of the visible part of `el`, or null. */
   async function shoot(el) {
@@ -201,7 +223,7 @@
     const r = el.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) return null;
     try {
-      return await withoutPins(() => __orsoCaptureRect({ x: r.left, y: r.top, width: r.width, height: r.height }));
+      return await withoutPins(() => __orsoCaptureRect({ x: r.left, y: r.top, width: r.width, height: r.height }, undefined, el));
     } catch {
       // The mention is still useful without the picture.
       return null;
@@ -622,7 +644,13 @@
   document.addEventListener(
     "keydown",
     (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      if (e.repeat) return;
+      // A key with ⌘/Ctrl may be an app shortcut (select an element): the app decides.
+      if (e.ctrlKey || e.metaKey) {
+        post("shortcut", { key: e.key, code: e.code, metaKey: e.metaKey, ctrlKey: e.ctrlKey, altKey: e.altKey, shiftKey: e.shiftKey });
+        return;
+      }
+      if (e.altKey) return;
       const key = FORWARDED_KEYS[String(e.key).length === 1 ? String(e.key).toLowerCase() : e.key];
       if (!key) return;
       post("key", { key, editable: isEditable(document.activeElement) });

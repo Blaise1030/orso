@@ -455,6 +455,14 @@ export type UiChunk =
       tool_call: Record<string, unknown>;
       options: unknown;
     }
+  | {
+      /** The agent asks the person something (ACP form elicitation); answered with /answer. */
+      type: "question";
+      session_id: string;
+      request_id: string;
+      message: string;
+      requested_schema: unknown;
+    }
   | { type: "turn_end"; session_id: string; stop_reason: string }
   | { type: "unknown"; session_id: string; update: unknown }
   | { type: "error"; message: string }
@@ -473,7 +481,7 @@ export interface ChatHistory {
   provider: string;
   model: string | null;
   running: boolean;
-  /** Request ids of permission prompts the agent is still blocked on. */
+  /** Request ids of permission prompts and questions the agent is still blocked on. */
   pendingPermissions?: string[];
 }
 

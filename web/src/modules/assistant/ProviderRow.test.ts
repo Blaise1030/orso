@@ -51,7 +51,7 @@ describe("ProviderRow phases", () => {
     );
 
     expect(w.text()).toContain("OpenCode");
-    expect(w.text()).toContain("Free models after you sign in.");
+    expect(w.text()).toContain("Free models, no account needed.");
     expect(w.text()).toContain("Recommended");
     expect(action(w).text()).toBe(LABELS.setUp);
     expect(w.find("[data-testid='assistant-status-opencode']").exists()).toBe(false);
@@ -82,11 +82,10 @@ describe("ProviderRow phases", () => {
     expect(w.emitted("action")).toEqual([["signIn"]]);
   });
 
-  it("asks OpenCode to sign in even when free models are available", () => {
-    const w = render(provider("opencode", { signedIn: false, chatReady: false, freeModels: true }));
+  it("shows signed-out OpenCode as connected, since its free models need no account", () => {
+    const w = render(provider("opencode", { signedIn: false, chatReady: true, freeModels: true }));
 
-    expect(w.get("[data-testid='assistant-status-opencode']").text()).toBe(LABELS.signInRequired);
-    expect(action(w).text()).toBe(LABELS.connect);
+    expect(w.get("[data-testid='assistant-status-opencode']").text()).toBe(LABELS.connected);
   });
 
   it("says Not ready, not Connected, when a signed-in assistant can't chat", async () => {

@@ -38,6 +38,7 @@ const (
 	ToolCallUpdate = "tool_call_update"
 	Plan           = "plan"
 	Permission     = "permission"
+	Question       = "question"
 	TurnEnd        = "turn_end"
 	Unknown        = "unknown"
 	ErrorChunk     = "error"
@@ -81,6 +82,13 @@ func (c Chunk) MarshalJSON() ([]byte, error) {
 			ToolCall  json.RawMessage `json:"tool_call"`
 			Options   json.RawMessage `json:"options"`
 		}{s, c.RequestID, raw(c.ToolCall), raw(c.Options)})
+	case Question:
+		return marshal(struct {
+			sid
+			RequestID string          `json:"request_id"`
+			Message   string          `json:"message"`
+			Schema    json.RawMessage `json:"requested_schema"`
+		}{s, c.RequestID, c.Message, raw(c.Update)})
 	case TurnEnd:
 		return marshal(struct {
 			sid
@@ -123,7 +131,8 @@ var required = map[string][]string{
 	TextDelta: {"session_id", "text"}, ThoughtDelta: {"session_id", "text"}, UserText: {"session_id", "text"},
 	ToolCall: {"session_id", "tool_call"}, ToolCallUpdate: {"session_id", "tool_call"},
 	Plan: {"session_id", "entries"}, Permission: {"session_id", "request_id", "tool_call", "options"},
-	TurnEnd: {"session_id", "stop_reason"}, Unknown: {"session_id", "update"},
+	Question: {"session_id", "request_id", "message", "requested_schema"},
+	TurnEnd:  {"session_id", "stop_reason"}, Unknown: {"session_id", "update"},
 	ErrorChunk: {"message"}, SyncStatus: {"phase", "text"}, Checkpoint: {},
 }
 
@@ -140,6 +149,7 @@ func (c *Chunk) UnmarshalJSON(data []byte) error {
 		Entries    json.RawMessage `json:"entries"`
 		Options    json.RawMessage `json:"options"`
 		Update     json.RawMessage `json:"update"`
+		Schema     json.RawMessage `json:"requested_schema"`
 		RequestID  *string         `json:"request_id"`
 		StopReason *string         `json:"stop_reason"`
 		Message    *string         `json:"message"`
@@ -171,6 +181,9 @@ func (c *Chunk) UnmarshalJSON(data []byte) error {
 		ToolCall: w.ToolCall, Entries: w.Entries, Options: w.Options, Update: w.Update,
 		RequestID: str(w.RequestID), StopReason: str(w.StopReason), Message: str(w.Message),
 		Phase: str(w.Phase), Sha: w.Sha, Summary: w.Summary, Files: w.Files, Blocked: w.Blocked}
+	if c.Type == Question {
+		c.Update = w.Schema
+	}
 	if c.Type == Checkpoint && c.Files == nil {
 		c.Files = []string{}
 	}
