@@ -55,8 +55,8 @@ describe("AddAssistantDialog", () => {
     await flushPromises();
     const sheet = q('[data-testid="add-assistant-sheet"]');
     expect(sheet).toBeTruthy();
-    expect(q('[data-side="right"]')).toBeTruthy();
-    expect(q('[data-testid="add-assistant-sheet-overlay"]')).toBeTruthy();
+    expect(sheet!.getAttribute("data-side")).toBe("right");
+    expect(q('[data-slot="overlay"]')).toBeTruthy();
   });
 
   it("puts Add in the sheet footer", async () => {
@@ -101,13 +101,8 @@ describe("AddAssistantDialog", () => {
     await flushPromises();
     const submit = q('[data-testid="add-assistant-registry-submit"]') as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
-    // Check the license checkbox (Nuxt UI may wrap input).
-    const ack = document.body.querySelector<HTMLInputElement>(
-      '[data-testid="add-assistant-license-ack"] input',
-    )!;
-    ack.checked = true;
-    ack.dispatchEvent(new Event("change", { bubbles: true }));
-    ack.dispatchEvent(new Event("input", { bubbles: true }));
+    // UCheckbox is a Reka button role=checkbox, not a native input.
+    q('[data-testid="add-assistant-license-ack"]')!.click();
     await flushPromises();
     q('[data-testid="add-assistant-registry-submit"]')!.click();
     await flushPromises();
