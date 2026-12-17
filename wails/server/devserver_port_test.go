@@ -112,7 +112,8 @@ func devserverSite(t *testing.T, script string) (d *Daemon, projectsDir, scratch
 	}
 	t.Setenv("ORSO_TEST_DIR", scratch)
 	settings := `{"install":"true","dev":"sh ` + sh + ` {port}"}`
-	if err := os.WriteFile(filepath.Join(projectsDir, "site", "orso.json"), []byte(settings), 0o644); err != nil {
+	// The starter's own orso.yml is replaced (JSON is YAML), so the test's dev command is the one that runs.
+	if err := os.WriteFile(filepath.Join(projectsDir, "site", "orso.yml"), []byte(settings), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	d = devserverDaemon(t, projectsDir)
@@ -277,17 +278,18 @@ func TestRealAstroDevServerIsServedThroughItsPreviewOrigin(t *testing.T) {
 	}
 }
 
-// Port of tests/content/content_e2e.rs::real_astro_saves_content_through_the_integration.
-func TestRealAstroSavesContentThroughTheIntegration(t *testing.T) {
+// The Content tab lists the starter's collections from orso.yml alone, with no integration.
+func TestRealAstroListsContentFromOrsoYml(t *testing.T) {
 	devserverNeedsNetwork(t)
 	projectsDir := t.TempDir()
 	d := devserverDaemon(t, projectsDir)
 	id := devserverCreateAndInit(t, d, "Content E2E")
 	dir := filepath.Join(projectsDir, id)
-	for _, f := range []string{"integrations/orso/index.js", ".astro/orso-content.json"} {
-		if fi, err := os.Stat(filepath.Join(dir, f)); err != nil || fi.IsDir() {
-			t.Fatal(f, err)
-		}
+	if fi, err := os.Stat(filepath.Join(dir, "orso.yml")); err != nil || fi.IsDir() {
+		t.Fatal("orso.yml", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "integrations")); err == nil {
+		t.Fatal("the starter ships an integration")
 	}
 
 	s, v := devserverCall(t, d, "GET", "/api/content/collections?project="+id, nil)
@@ -343,8 +345,8 @@ func TestRealNpmInstallAndSiteBuilds(t *testing.T) {
 	if st := devserverGit(t, dir, "status", "--porcelain"); st != "" {
 		t.Fatal("node_modules must be ignored:", st)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "integrations/orso/index.js")); err != nil {
-		t.Fatal(err)
+	if _, err := os.Stat(filepath.Join(dir, "integrations")); err == nil {
+		t.Fatal("the starter ships an integration")
 	}
 	pkgJSON, _ := os.ReadFile(filepath.Join(dir, "package.json"))
 	var pkg struct{ Dependencies map[string]any }

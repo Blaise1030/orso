@@ -1,8 +1,6 @@
 import mdx from "@astrojs/mdx";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, fontProviders } from "astro/config";
-import { orso } from "./integrations/orso/index.js";
-import { collections } from "./src/content/collections.js";
 import { site } from "./src/site.ts";
 
 // Absolute URL of the live site, used for canonical links, the sitemap, social cards and
@@ -27,7 +25,7 @@ export default defineConfig({
       },
     },
   ],
-  integrations: [mdx(), orso({ collections })],
+  integrations: [mdx()],
   vite: {
     plugins: [tailwindcss()],
     // Orso's conflict preview and the template tests run the site with node_modules symlinked

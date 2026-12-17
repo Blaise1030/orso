@@ -12,10 +12,9 @@ import (
 // Assets are the files the Rust daemon embeds (src/static.rs). go:embed cannot reach outside
 // wails/, so the daemon passes them in, e.g. os.DirFS of the repo dirs or an embed.FS.
 type Assets struct {
-	Template    fs.FS  // templates/astro-starter
-	Integration fs.FS  // packages/astro/src
-	Skills      fs.FS  // skills/vendor/vibesdk
-	Schema      []byte // schemas/orso.schema.json
+	Template fs.FS  // templates/astro-starter
+	Skills   fs.FS  // skills/vendor/vibesdk
+	Schema   []byte // schemas/orso.schema.json
 }
 
 // BundledSkillNames are the skill folders refreshed from Assets.Skills.
@@ -26,11 +25,10 @@ var siteSkillTrees = []string{".agents/skills", ".claude/skills"}
 
 // The RustEmbed excludes: build artifacts in a dev checkout never leak into scaffolds.
 var (
-	templateExcludes    = []string{"node_modules", "dist", ".astro", "integrations/orso"}
-	integrationExcludes = []string{"node_modules", "test", "panel"}
+	templateExcludes = []string{"node_modules", "dist", ".astro"}
 )
 
-// ExtractTemplate writes the template into dest, then the integration and bundled skills.
+// ExtractTemplate writes the template into dest, then the bundled skills.
 func ExtractTemplate(a Assets, dest string) error {
 	if a.Template == nil {
 		return fmt.Errorf("the starter template is not available")
@@ -38,23 +36,7 @@ func ExtractTemplate(a Assets, dest string) error {
 	if err := extract(a.Template, dest, templateExcludes); err != nil {
 		return err
 	}
-	if err := ExtractIntegration(a, dest); err != nil {
-		return err
-	}
 	return ExtractSkills(a, dest)
-}
-
-// ExtractIntegration replaces siteRoot/integrations/orso with the integration sources, so
-// stale files do not linger.
-func ExtractIntegration(a Assets, siteRoot string) error {
-	if a.Integration == nil {
-		return fmt.Errorf("the orso integration is not available")
-	}
-	dest := filepath.Join(siteRoot, "integrations", "orso")
-	if err := os.RemoveAll(dest); err != nil {
-		return err
-	}
-	return extract(a.Integration, dest, integrationExcludes)
 }
 
 // ExtractSkills refreshes only the BundledSkillNames folders in both skill trees; other

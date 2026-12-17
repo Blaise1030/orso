@@ -166,38 +166,6 @@ func (rt runtime) Stop(id string) {
 
 func (rt runtime) SetAutoApprove(id string, on bool) { rt.chats.SetAutoApprove(id, on) }
 
-// contentEndpoints is content.Previews (state.rs content_endpoint).
-type contentEndpoints struct {
-	reg  *projects.Registry
-	devs *preview.DevServers
-}
-
-// contentEndpointWait: how long a save waits for a Starting preview to become ready.
-const contentEndpointWait = 60 * time.Second
-
-func (c contentEndpoints) ContentEndpoint(project string) (*content.Endpoint, error) {
-	deadline := time.Now().Add(contentEndpointWait)
-	var p projects.Project
-	for {
-		var ok bool
-		if p, ok = c.reg.Get(project); !ok {
-			return nil, platform.Enoent("no such project: " + project)
-		}
-		if p.Devserver != projects.Starting || time.Now().After(deadline) {
-			break
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-	if p.Devserver != projects.Ready {
-		return nil, nil
-	}
-	token, ok := c.devs.ContentToken(project)
-	if !ok {
-		return nil, nil
-	}
-	return &content.Endpoint{URL: fmt.Sprintf("http://127.0.0.1:%d/__orso", p.Port), Token: token}, nil
-}
-
 // --- github ---------------------------------------------------------------------------------
 
 func signedIn(a *github.Auth) bool { return a.Status().User != nil }

@@ -20,7 +20,7 @@ type tree struct {
 
 var trees = []tree{
 	{"web/dist", "web", nil, true},
-	{"templates/astro-starter", "template", []string{"node_modules", "dist", ".astro", "integrations/orso"}, false},
+	{"templates/astro-starter", "template", []string{"node_modules", "dist", ".astro"}, false},
 	{"packages/astro/src", "integration", []string{"node_modules", "test", "panel"}, false},
 	{"skills/vendor/vibesdk", "skills", []string{"README.md"}, false},
 }

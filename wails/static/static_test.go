@@ -58,9 +58,9 @@ func TestTemplateDropsTheLegacyHelperAndSchemaRegistry(t *testing.T) {
 	if !has(astro, "index.js") {
 		t.Error("integration index.js missing")
 	}
-	// Content models belong to the site, not the integration.
-	if !has(paths, "src/content/collections.js") {
-		t.Error("src/content/collections.js missing")
+	// Content is described in the site's orso.yml, never by an integration.
+	if !has(paths, "orso.yml") || has(paths, "src/content/collections.js") {
+		t.Error("the template describes its content in orso.yml only")
 	}
 	for _, gone := range []string{"marketing.js", "marketing-preview-paths.js"} {
 		if has(astro, gone) {
@@ -118,7 +118,7 @@ func TestContentEditorTemplateFilesAreEmbedded(t *testing.T) {
 	generated(t)
 	for _, p := range []string{
 		"astro.config.mjs", "src/content.config.ts", "src/pages/index.astro", "src/pages/posts/index.astro",
-		"src/pages/posts/[slug].astro", "src/content/posts/hello-orso.md", "src/content/collections.js",
+		"src/pages/posts/[slug].astro", "src/content/posts/hello-orso.md", "orso.yml",
 	} {
 		if _, ok := file(Template, p); !ok {
 			t.Errorf("missing template file: %s", p)
@@ -174,7 +174,7 @@ func TestSyncedIntegrationsOrsoMatchPackagesAstroSrc(t *testing.T) {
 			t.Fatalf("canonical missing %s", must)
 		}
 	}
-	for _, site := range []string{"templates/astro-starter", "site"} {
+	for _, site := range []string{"site"} {
 		synced := filepath.Join("../..", site, "integrations/orso")
 		for _, p := range rel {
 			a, _ := os.ReadFile(filepath.Join(canonical, p))

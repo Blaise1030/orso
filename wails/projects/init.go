@@ -12,7 +12,6 @@ import (
 // Port of src/projects/init.rs (`orso init`) and the src/settings constants it writes.
 const (
 	DefaultInstall    = "npm install --no-audit --no-fund --no-progress"
-	DefaultDev        = "npm run dev -- --port {port} --host {host} --ignore-lock"
 	SchemaPath        = "schemas/orso.schema.json"
 	SchemaRef         = "./schemas/orso.schema.json"
 	YAMLSchemaComment = "# yaml-language-server: $schema=./schemas/orso.schema.json"
@@ -22,7 +21,6 @@ const (
 // shortcut: hand-written rather than rendered from one value by the settings port; a test
 // keeps the two formats equal. Render through settings once it is ported.
 const starterYAML = `install: ` + DefaultInstall + `
-dev: ` + DefaultDev + `
 content:
 - name: posts
   label: Posts
@@ -56,7 +54,6 @@ content:
 const starterJSON = `{
   "$schema": "` + SchemaRef + `",
   "install": "` + DefaultInstall + `",
-  "dev": "` + DefaultDev + `",
   "content": [
     {
       "name": "posts",
@@ -102,12 +99,6 @@ const starterJSON = `{
 }
 `
 
-// OrsoConfigSnippet is printed after a successful init (init does not edit astro.config).
-const OrsoConfigSnippet = `import { orso } from "./integrations/orso/index.js";
-
-// in defineConfig({ … }):
-integrations: [/* existing integrations */, orso()],`
-
 // StarterSettings is the starter for file: YAML led by the schema comment, or JSON with
 // $schema first for a project that keeps orso.json.
 func StarterSettings(file string) string {
@@ -127,7 +118,7 @@ func settingsFile(dir string) string {
 	return "orso.yml"
 }
 
-// Init vendors the integration and bundled skills into the site root and writes a starter
+// Init refreshes the bundled skills into the site root and writes a starter
 // settings file when missing (or when force). The error is a message for the user.
 func Init(dir string, force bool, a Assets, settings Settings) (string, error) {
 	dir, err := resolveDir(dir)
@@ -156,9 +147,6 @@ func Init(dir string, force bool, a Assets, settings Settings) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := ExtractIntegration(a, site); err != nil {
-		return "", fmt.Errorf("could not write integrations/orso: %v", err)
-	}
 	if err := ExtractSkills(a, site); err != nil {
 		return "", fmt.Errorf("could not write agent skills: %v", err)
 	}
@@ -169,7 +157,6 @@ func Init(dir string, force bool, a Assets, settings Settings) (string, error) {
 	}
 	var msg strings.Builder
 	fmt.Fprintf(&msg, "Initialized Orso in %s\n", dir)
-	fmt.Fprintf(&msg, "  %sintegrations/orso/  (refreshed)\n", prefix)
 	for _, name := range BundledSkillNames {
 		fmt.Fprintf(&msg, "  %s.agents/skills/%s/  (refreshed)\n", prefix, name)
 	}
@@ -179,8 +166,6 @@ func Init(dir string, force bool, a Assets, settings Settings) (string, error) {
 	} else {
 		fmt.Fprintf(&msg, "  %s            (kept existing; pass --force to replace)\n", file)
 	}
-	msg.WriteString("\nAdd orso() to astro.config (last among integrations):\n\n")
-	msg.WriteString(OrsoConfigSnippet + "\n")
 	return msg.String(), nil
 }
 
