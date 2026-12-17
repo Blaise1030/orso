@@ -468,7 +468,7 @@ it("explains an empty catalog: describe the content in orso.yml, with a help lin
  const empty = w.get('[data-testid="content-empty-catalog"]');
  expect(empty.text()).toContain("orso.yml");
  expect(empty.text()).not.toMatch(/orso\(\)|orsoGlob|orso-astro|integration/);
- expect(empty.get('a[href$="/help/orso-yml-content/"]').exists()).toBe(true);
+ expect(empty.find('a[href$="/help/orso-yml-content/"]').exists()).toBe(true);
  expect(w.get('[data-testid="content-setup-toolkit"]').text()).toBe("Ask the agent to set it up");
  expect(w.text()).not.toContain("Select a collection and entry");
  w.unmount();
