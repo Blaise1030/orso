@@ -129,8 +129,8 @@ func TestSessionCookieIsRefusedFromAnotherOrigin(t *testing.T) {
 		{"127.0.0.1:7800", "http://127.0.0.1:5999", 401}, // a preview origin of the daemon's host
 		{"127.0.0.1:7800", "http://localhost:7800", 401},
 		{"127.0.0.1:7800", "null", 401},
-		{"127.0.0.1:7800", "http://127.0.0.1:7800", 404}, // the app itself: authenticated
-		{"localhost:5173", "http://localhost:5173", 404},  // the dev server's proxy keeps the Host
+		{"127.0.0.1:7800", "http://127.0.0.1:7800", 404},   // the app itself: authenticated
+		{"localhost:5173", "http://localhost:5173", 404},   // the dev server's proxy keeps the Host
 		{"127.0.0.1:7800", "https://app.example.com", 404}, // the configured hosted app
 	} {
 		w := serve(h, c.host, "/api/nope", "Cookie", "wb_session=abc123", "Origin", c.origin)
