@@ -29,13 +29,13 @@
 
 | # | Fix | File | Approved? |
 |---|---|---|---|
-| 1 | A slice that documents or describes another slice's behaviour (guide, help, landing) depends on that slice; never run them in parallel | shipit `plan.md` (dependency rule) | |
-| 2 | Before dispatch, check every slice's `Touches:` path exists on the base; if not, update the plan (paths only) and say so | shipit `SKILL.md` § Dispatch step 1 | |
-| 3 | After a green `ci.yml` run, post it as a commit status on the PR head (`gh api repos/{owner}/{repo}/statuses/<sha> -f state=success -f context=ci.yml -f target_url=<run>`), so the PR shows it | docs/conventions/verification.md § The loop | |
-| 4 | Run Go tests on `ubuntu-latest`; keep macOS only for the darwin build. Or find the 15-min cutoff first | .github/workflows/ci.yml | |
-| 5 | Stacked slices share one worktree, or create the upper layer with `gh stack` from the lower layer's worktree | docs/conventions/branching.md § Stacked PRs | |
-| 6 | Merge the spec/plan PR when the plan is approved, so slices read them from main | docs/conventions/ai-sdlc.md | |
-| 7 | Keep buildit red-run evidence in the worktree (git-ignored), not `/tmp` | buildit `build.md` | |
+| 1 | A slice that documents or describes another slice's behaviour (guide, help, landing) depends on that slice; never run them in parallel | shipit `plan.md` (dependency rule) | yes, Blaise1030/shipit#158 |
+| 2 | Before dispatch, check every slice's `Touches:` path exists on the base; if not, update the plan (paths only) and say so | shipit `SKILL.md` § Dispatch step 1 | yes, Blaise1030/shipit#158 |
+| 3 | After a green `ci.yml` run, post it as a commit status on the PR head (`gh api repos/{owner}/{repo}/statuses/<sha> -f state=success -f context=ci.yml -f target_url=<run>`), so the PR shows it | docs/conventions/verification.md § The loop | yes, this PR |
+| 4 | Run Go tests on `ubuntu-latest`; keep macOS only for the darwin build. Or find the 15-min cutoff first | .github/workflows/ci.yml | not yet |
+| 5 | Stacked slices share one worktree, or create the upper layer with `gh stack` from the lower layer's worktree | docs/conventions/branching.md § Stacked PRs | not yet |
+| 6 | Merge the spec/plan PR when the plan is approved, so slices read them from main | docs/conventions/ai-sdlc.md | yes, this PR |
+| 7 | Keep buildit red-run evidence in the worktree (git-ignored), not `/tmp` | buildit `build.md` | not yet |
 
 ## Keep doing
 
