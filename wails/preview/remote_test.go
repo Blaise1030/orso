@@ -67,6 +67,11 @@ func newRemoteEnv(t *testing.T, daemonTok string) *remoteEnv {
 	mux.HandleFunc("GET /to-self", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "http://"+r.Host+"/about/?x=1", http.StatusFound)
 	})
+	mux.HandleFunc("GET /sets-cookie", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Add("Set-Cookie", "wb_session=x; Path=/")
+		w.Header().Set("Clear-Site-Data", `"cookies"`)
+		fmt.Fprint(w, "ok")
+	})
 	mux.HandleFunc("/echo", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, "host=%s uri=%s auth=%q cookie=%q xfh=%q", r.Host, r.RequestURI,
 			r.Header.Get("Authorization"), r.Header.Get("Cookie"), r.Header.Get("X-Forwarded-Host"))
@@ -176,30 +181,31 @@ func TestRemotePreviewFollowsNoRedirectToAnotherHost(t *testing.T) {
 	}
 }
 
-// Catches: orso's token or cookies reaching the deployment (which any pull request author can
-// point at a server of their own), while the deployment's own cookie still works.
-func TestRemotePreviewForwardsNoOrsoCookieOrToken(t *testing.T) {
+// Catches: orso's token, or any cookie the browser holds for the daemon's host (orso's, the
+// user's local sites', another deployment's), reaching the deployment, which any pull request
+// author can point at a server of their own; and the deployment setting or clearing cookies on
+// that host.
+func TestRemotePreviewForwardsNoCookieOrTokenAndSetsNone(t *testing.T) {
 	e := newRemoteEnv(t, daemonToken)
 	token := *e.remote.Token
-	r := raw(t, e.addr, "GET", "/echo?t="+token+"&keep=1", []string{
-		"Authorization: Bearer " + daemonToken,
-		fmt.Sprintf("Cookie: sess=deploy; wb_session=%s; orso_preview_%d=%s; orso_preview_9=x", daemonToken, e.remote.Port, token),
-	}, "")
+	cookies := fmt.Sprintf("Cookie: sess=local-app; wb_session=%s; orso_preview_%d=%s; orso_preview_9=x", daemonToken, e.remote.Port, token)
+	r := raw(t, e.addr, "GET", "/echo?t="+token+"&keep=1", []string{"Authorization: Bearer " + daemonToken, cookies}, "")
 	// The first-load token redirects (no forwarding at all); the cookie it sets carries on.
 	if r.status != 302 {
 		t.Fatal(r)
 	}
-	r = raw(t, e.addr, "GET", "/echo?keep=1", []string{
-		"Authorization: Bearer " + daemonToken,
-		fmt.Sprintf("Cookie: sess=deploy; wb_session=%s; orso_preview_%d=%s; orso_preview_9=x", daemonToken, e.remote.Port, token),
-	}, "")
-	for _, secret := range []string{daemonToken, token, "orso_preview", "wb_session"} {
+	r = raw(t, e.addr, "GET", "/echo?keep=1", []string{"Authorization: Bearer " + daemonToken, cookies}, "")
+	for _, secret := range []string{daemonToken, token, "orso_preview", "wb_session", "local-app"} {
 		if strings.Contains(r.body, secret) {
 			t.Fatalf("%q reached the deployment: %s", secret, r.body)
 		}
 	}
-	if !strings.Contains(r.body, `cookie="sess=deploy"`) || !strings.Contains(r.body, "uri=/echo?keep=1") {
+	if !strings.Contains(r.body, `cookie=""`) || !strings.Contains(r.body, "uri=/echo?keep=1") {
 		t.Fatal(r.body)
+	}
+	set := raw(t, e.addr, "GET", "/sets-cookie", []string{cookies}, "")
+	if set.status != 200 || set.headers["set-cookie"] != "" || set.headers["clear-site-data"] != "" {
+		t.Fatal(set)
 	}
 }
 

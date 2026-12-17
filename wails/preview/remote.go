@@ -29,8 +29,10 @@ func (o *Origins) remoteProxy(target *url.URL) http.Handler {
 				RawQuery: withoutToken(pr.In.URL.RawQuery),
 			}
 			pr.Out.Host = target.Host
-			// The gate already did this; the proxy must hold even if mounted without it.
-			stripCredentials(pr.Out.Header)
+			// No cookie at all: the browser's cookies for the daemon's host are orso's and the
+			// user's local sites', never the deployment's. (Password-protected previews are out.)
+			pr.Out.Header.Del("Cookie")
+			pr.Out.Header.Del("Authorization")
 			for _, h := range []string{"X-Forwarded-Host", "X-Forwarded-For", "X-Forwarded-Proto", "Forwarded"} {
 				pr.Out.Header.Del(h)
 			}
@@ -38,6 +40,10 @@ func (o *Origins) remoteProxy(target *url.URL) http.Handler {
 			pr.Out.Header.Del("Accept-Encoding")
 		},
 		ModifyResponse: func(res *http.Response) error {
+			// Cookies belong to the host, not the port: the deployment may not set or clear the
+			// cookies of orso or the user's local sites.
+			res.Header.Del("Set-Cookie")
+			res.Header.Del("Clear-Site-Data")
 			if res.StatusCode >= 300 && res.StatusCode < 400 {
 				if err := keepRedirectOnHost(res, target); err != nil {
 					return err
