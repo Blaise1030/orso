@@ -142,7 +142,7 @@ type cmdResult struct {
 func (e *shotEnv) command(ctx context.Context) chan cmdResult {
 	out := make(chan cmdResult, 1)
 	go func() {
-		s, err := e.shots.Request(ctx, e.project)
+		s, err := e.shots.Request(ctx, e.project, "/", "desktop")
 		out <- cmdResult{s, err}
 	}()
 	return out
@@ -450,5 +450,26 @@ func TestAScreenshotThatCannotBeSavedSaysSoInsteadOfBlamingTheWindows(t *testing
 	res := <-cmd
 	if status(res.err) == 504 || res.err.Error() != "The screenshot couldn't be saved." {
 		t.Fatal(res.err)
+	}
+}
+
+func TestShotTargetKeepsPathsOnThePreviewAndKnowsThreeDevices(t *testing.T) {
+	for _, ok := range [][2]string{{"/", "desktop"}, {"/about", "tablet"}, {"/posts/a?x=1&y=%20#top", "mobile"}, {"/@x/y:z", "desktop"}} {
+		if p, d, err := ShotTarget(ok[0], ok[1]); err != nil || p != ok[0] || d != ok[1] {
+			t.Fatal(ok, p, d, err)
+		}
+	}
+	if p, d, err := ShotTarget("", ""); err != nil || p != "/" || d != "desktop" {
+		t.Fatal(p, d, err)
+	}
+	for _, bad := range []string{"about", "https://x.test/", "//x.test", `/\x.test`, "/a b", "/a\tb", "/" + strings.Repeat("a", 2048)} {
+		if _, _, err := ShotTarget(bad, "desktop"); status(err) != 400 {
+			t.Fatal(bad, err)
+		}
+	}
+	for _, bad := range []string{"tv", "Desktop", " mobile"} {
+		if _, _, err := ShotTarget("/", bad); status(err) != 400 || err.Error() != `--device must be desktop, tablet or mobile, not "`+bad+`"` {
+			t.Fatal(bad, err)
+		}
 	}
 }

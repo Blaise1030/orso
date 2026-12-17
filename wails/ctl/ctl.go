@@ -6,12 +6,15 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"strings"
 	"time"
+
+	"github.com/Blaise1030/orso/wails/preview"
 )
 
 // NotInSession is the one sentence printed when the ORSO_* session variables are missing.
@@ -28,8 +31,13 @@ var Commands = []struct{ Name, Help string }{
 	{"change-status", "The active change, unsaved edits, and other open changes."},
 	{"refresh-preview", "Remount the preview iframe in the app UI."},
 	{"refresh-content", "Reload Content collections, entry lists, and the open entry in the app UI."},
-	{"screenshot", "A PNG of the preview's home page at desktop size: prints its path and size."},
+	{"screenshot", "A PNG of a preview page (" + screenshotFlags + "): prints its path and size."},
 }
+
+const screenshotFlags = "--path /about, default /; --device desktop|tablet|mobile, default desktop"
+
+// usageError is a bad argument: exit 2, like the CLI's own usage errors.
+type usageError struct{ error }
 
 // IsCommand reports whether name is a ctl subcommand (its route is the same name).
 func IsCommand(name string) bool {
@@ -41,25 +49,33 @@ func IsCommand(name string) bool {
 	return false
 }
 
-// RequestFor is the endpoint URL and JSON body for cmd.
-func RequestFor(cmd, base, project, token string) (string, []byte) {
-	body, _ := json.Marshal(struct {
-		Project string `json:"project"`
-		Token   string `json:"token"`
-	}{project, token})
+// RequestFor is the endpoint URL and JSON body for cmd: {project, token} plus cmd's own fields.
+func RequestFor(cmd, base, project, token string, fields map[string]string) (string, []byte) {
+	all := map[string]string{"project": project, "token": token}
+	for k, v := range fields {
+		all[k] = v
+	}
+	body, _ := json.Marshal(all)
 	return strings.TrimRight(base, "/") + "/api/ctl/" + cmd, body
 }
 
-// Run runs cmd with the process environment and returns the exit code.
-func Run(cmd string) int {
-	return RunWith(cmd, os.LookupEnv, os.Stdout, os.Stderr)
+// Run runs cmd with its arguments and the process environment, and returns the exit code.
+func Run(cmd string, args []string) int {
+	return RunWith(cmd, args, os.LookupEnv, os.Stdout, os.Stderr)
 }
 
 // RunWith reads ORSO_* through lookup: pretty JSON on stdout, errors on stderr.
-func RunWith(cmd string, lookup func(string) (string, bool), stdout, stderr io.Writer) int {
-	out, err := call(cmd, lookup)
+func RunWith(cmd string, args []string, lookup func(string) (string, bool), stdout, stderr io.Writer) int {
+	out, err := call(cmd, args, lookup)
+	if errors.Is(err, flag.ErrHelp) {
+		fmt.Fprintf(stdout, "Usage: orso ctl %s [OPTIONS]\n\nOptions: %s\n", cmd, screenshotFlags)
+		return 0
+	}
 	if err != nil {
 		fmt.Fprintf(stderr, "orso ctl: %v\n", err)
+		if errors.As(err, new(usageError)) {
+			return 2
+		}
 		return 1
 	}
 	fmt.Fprintln(stdout, out)
@@ -68,14 +84,18 @@ func RunWith(cmd string, lookup func(string) (string, bool), stdout, stderr io.W
 
 // call is what cmd prints on success (pretty JSON), or the one sentence to print on failure.
 // Nothing is sent without the session's ORSO_* variables.
-func call(cmd string, lookup func(string) (string, bool)) (string, error) {
+func call(cmd string, args []string, lookup func(string) (string, bool)) (string, error) {
+	fields, err := parseArgs(cmd, args)
+	if err != nil {
+		return "", err
+	}
 	base, ok1 := lookup("ORSO_URL")
 	project, ok2 := lookup("ORSO_PROJECT")
 	token, ok3 := lookup("ORSO_HOOK_TOKEN")
 	if !ok1 || !ok2 || !ok3 {
 		return "", errors.New(NotInSession)
 	}
-	url, body := RequestFor(cmd, base, project, token)
+	url, body := RequestFor(cmd, base, project, token, fields)
 	answer, err := send(url, body)
 	if err != nil {
 		return "", err
@@ -88,6 +108,35 @@ func call(cmd string, lookup func(string) (string, bool)) (string, error) {
 		return "null", nil
 	}
 	return out.String(), nil
+}
+
+// parseArgs checks cmd's arguments before anything is sent: only screenshot takes any, and its
+// page and size are checked by the daemon's own rule.
+func parseArgs(cmd string, args []string) (map[string]string, error) {
+	unexpected := func(arg string) error { return usageError{fmt.Errorf("unexpected argument '%s' found", arg)} }
+	if cmd != "screenshot" {
+		if len(args) > 0 {
+			return nil, unexpected(args[0])
+		}
+		return nil, nil
+	}
+	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	path := fs.String("path", "/", "")
+	device := fs.String("device", "desktop", "")
+	if err := fs.Parse(args); errors.Is(err, flag.ErrHelp) {
+		return nil, err
+	} else if err != nil {
+		return nil, usageError{err}
+	}
+	if fs.NArg() > 0 {
+		return nil, unexpected(fs.Arg(0))
+	}
+	p, d, err := preview.ShotTarget(*path, *device)
+	if err != nil {
+		return nil, usageError{err}
+	}
+	return map[string]string{"path": p, "device": d}, nil
 }
 
 func send(url string, body []byte) (json.RawMessage, error) {

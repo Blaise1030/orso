@@ -107,10 +107,7 @@ func runCtl(args []string, stdout io.Writer) (int, error) {
 	if !ctl.IsCommand(args[0]) {
 		return 0, usageErr(fmt.Sprintf("unrecognized subcommand '%s'", args[0]))
 	}
-	if len(args) > 1 {
-		return 0, usageErr(fmt.Sprintf("unexpected argument '%s' found", args[1]))
-	}
-	return ctl.Run(args[0]), nil
+	return ctl.Run(args[0], args[1:]), nil
 }
 
 func runInit(args []string, stdout io.Writer) (int, error) {

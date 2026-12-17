@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
-import { BrowserFrame } from "@/components/ui/browser-frame";
+import { BrowserFrame, DESKTOP_MIN_WIDTH, DEVICE_WIDTH, type Device } from "@/components/ui/browser-frame";
 import { useDaemon } from "@/core/daemon";
 import { previewOrigin } from "@/core/previewOrigin";
 
 /**
  * Takes the screenshots agents ask for (`orso ctl screenshot`). The daemon can't see the page, so
  * it sends `preview.capture` to every open window; this is the window's answer. It loads the
- * page in a frame of its own that nobody sees, lays it out at desktop size, asks the page's
+ * page in a frame of its own that nobody sees, lays it out at the asked device's size, asks the page's
  * bridge for its first screen, sends the PNG back and removes the frame. The preview frame the
  * person is looking at is never touched. Mounted once in the app shell, so any open window
  * answers whatever route it is showing; the daemon keeps the first answer and ignores the rest.
@@ -16,8 +16,9 @@ const daemon = useDaemon();
 
 /** The frame's own key, so its test id never collides with a visible frame's. */
 const KEY = "capture";
-/** Desktop size, as the preview lays it out (CSS px). */
-const VIEWPORT = { width: 1440, height: 900 };
+/** Viewport heights per device (CSS px); widths are the preview's own (DEVICE_WIDTH). */
+const HEIGHT: Record<Device, number> = { desktop: 900, tablet: 1024, mobile: 844 };
+const viewport = (device: Device) => ({ width: DEVICE_WIDTH[device] ?? DESKTOP_MIN_WIDTH, height: HEIGHT[device] });
 /** How long the page gets to load and say its bridge is ready, then how long the capture gets. */
 const READY_MS = 5_000;
 const CAPTURE_MS = 3_000;
@@ -25,8 +26,11 @@ const CAPTURE_MS = 3_000;
 interface Job {
   projectId: string;
   requestId: string;
-  /** The preview origin's root; the frame opens its home page. */
+  /** The preview origin's root. */
   base: string;
+  /** The page the agent asked for (checked by the daemon); the frame keeps it on `base`'s origin. */
+  path: string;
+  device: Device;
 }
 const job = shallowRef<Job | null>(null);
 /** Set while a request is being handled (even before its frame is mounted): one at a time. */
@@ -74,7 +78,8 @@ async function capture(current: Job) {
     if (!el || !frame.value) throw new Error("The page didn't load in time, try again.");
     // The frame's own rectangle, cut at the viewport: the first screen and no more.
     const { left, top, width, height } = el.getBoundingClientRect();
-    const first = { x: left, y: top, width: Math.min(width, VIEWPORT.width), height: Math.min(height, VIEWPORT.height) };
+    const size = viewport(current.device);
+    const first = { x: left, y: top, width: Math.min(width, size.width), height: Math.min(height, size.height) };
     const dataUrl = await frame.value.captureSide(KEY, first, CAPTURE_MS);
     const png = pngBlob(dataUrl);
     if (!png) throw new Error("The page didn't give a PNG.");
@@ -92,14 +97,15 @@ watch(
   },
 );
 
-async function onRequest(e: { projectId: string; requestId: string }) {
+async function onRequest(e: { projectId: string; requestId: string; path: string; device: Device }) {
   if (busy) return;
   busy = true;
   try {
+    if (!Object.hasOwn(HEIGHT, e.device)) throw new Error(`Unknown device "${e.device}".`);
     const access = await daemon.api.previewAccess(e.projectId);
     if (gone) return;
     const base = `${previewOrigin(access, daemon.config.value.origin)}/`;
-    const current: Job = { projectId: e.projectId, requestId: e.requestId, base };
+    const current: Job = { projectId: e.projectId, requestId: e.requestId, base, path: e.path, device: e.device };
     job.value = current;
     readyTimer = setTimeout(
       () => job.value === current && answer(current, { error: "The page didn't load in time, try again." }),
@@ -134,13 +140,13 @@ onBeforeUnmount(() => {
       left: '0',
       top: '0',
       zIndex: -1,
-      width: `${VIEWPORT.width}px`,
-      height: `${VIEWPORT.height}px`,
+      width: `${viewport(job.device).width}px`,
+      height: `${viewport(job.device).height}px`,
       opacity: 0,
       pointerEvents: 'none',
       overflow: 'hidden',
     }"
   >
-    <BrowserFrame ref="frame" :frames="frames" bare />
+    <BrowserFrame ref="frame" :frames="frames" :device="job.device" :start-path="job.path" bare />
   </div>
 </template>

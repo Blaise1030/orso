@@ -6,7 +6,8 @@ edits `about.md`, and reports one edit step. `edit` mode edits `notes.md` and
 replies with one short line. `sync` mode takes the latest side of every collided
 file, stages everything, and replies; `garbage` mode leaves the collision for the
 writer; `screenshot` mode runs `"$ORSO_HOOK_EXE" ctl screenshot` with the hook token it was given
-and replies with what the command printed; `commit` mode edits `notes.md`, then runs
+(plus whatever follows "screenshot" in the prompt, as arguments) and replies with what the
+command printed; `commit` mode edits `notes.md`, then runs
 `git add` and `git commit` from its `PATH` (the git shim), as an assistant does, and replies
 with what git printed and every `git` on its `PATH`; it answers the daemon's hidden checkpoint
 title prompt with one `COMMIT:` line. Every mode ends the turn normally so the daemon
@@ -15,6 +16,7 @@ checkpoints, except a prompt that contains "[hold]": that turn keeps running unt
 
 import json
 import os
+import shlex
 import subprocess
 import sys
 
@@ -122,8 +124,10 @@ while True:
             reply(session_id, fixture_reply())
         elif mode == "screenshot":
             # What an agent does: run the CLI from its environment and read what it prints.
+            words = shlex.split(text)
+            args = words[words.index("screenshot") + 1 :] if "screenshot" in words else []
             ran = subprocess.run(
-                [os.environ["ORSO_HOOK_EXE"], "ctl", "screenshot"],
+                [os.environ["ORSO_HOOK_EXE"], "ctl", "screenshot", *args],
                 capture_output=True,
                 text=True,
                 check=False,

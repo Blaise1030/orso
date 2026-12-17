@@ -34,8 +34,9 @@ type ctl struct {
 	events Events
 }
 
-// authorize parses {project, token} and checks the hook token; answers the project id.
-func (c ctl) authorize(r *http.Request) (string, error) {
+// authorize parses {project, token} and checks the hook token; answers the project id. The
+// body's other fields go into each of more.
+func (c ctl) authorize(r *http.Request, more ...any) (string, error) {
 	var req struct {
 		Project *string `json:"project"`
 		Token   *string `json:"token"`
@@ -43,6 +44,11 @@ func (c ctl) authorize(r *http.Request) (string, error) {
 	b, err := io.ReadAll(r.Body)
 	if err == nil {
 		err = json.Unmarshal(b, &req)
+	}
+	for _, m := range more {
+		if err == nil {
+			err = json.Unmarshal(b, m)
+		}
 	}
 	if err == nil && (req.Project == nil || req.Token == nil) {
 		err = errMissing
@@ -103,12 +109,17 @@ func (c ctl) refreshPreview(w http.ResponseWriter, r *http.Request) {
 	platform.Reply(w, 200, map[string]any{"ok": true}, err)
 }
 
-// screenshot asks the app for a picture of the preview: {path, width, height}.
+// screenshot asks the app for a picture of a preview page, {project, token, path?, device?}:
+// answers {path, width, height}.
 func (c ctl) screenshot(w http.ResponseWriter, r *http.Request) {
 	var shot any
-	id, err := c.authorize(r)
+	var want struct{ Path, Device string }
+	id, err := c.authorize(r, &want)
 	if err == nil {
-		shot, err = c.s.Screenshots.Request(r.Context(), id)
+		want.Path, want.Device, err = ShotTarget(want.Path, want.Device)
+	}
+	if err == nil {
+		shot, err = c.s.Screenshots.Request(r.Context(), id, want.Path, want.Device)
 	}
 	platform.Reply(w, 200, shot, err)
 }
