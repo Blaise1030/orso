@@ -247,6 +247,7 @@ func TestDefaultDevForPicksTheFrameworksFlags(t *testing.T) {
 		{"next in dependencies", `{"dependencies":{"next":"15.0.0"}}`, next},
 		{"next in devDependencies", `{"devDependencies":{"next":"15.0.0"}}`, next},
 		{"nuxt", `{"dependencies":{"nuxt":"3.0.0"}}`, nuxt},
+		{"nuxt in devDependencies", `{"devDependencies":{"nuxt":"3.0.0"}}`, nuxt},
 		{"neither", `{"dependencies":{"astro":"5.0.0"}}`, astro},
 		{"invalid JSON", `{nope`, astro},
 		{"empty", ``, astro},
