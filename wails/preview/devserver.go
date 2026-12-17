@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/Blaise1030/orso/wails/platform"
+	sitesettings "github.com/Blaise1030/orso/wails/settings"
 )
 
 // MaxRestarts: crash restarts before the server is parked as crashed.
@@ -70,7 +71,7 @@ type SettingsReader interface {
 
 // DefaultSettings is ProjectSettings::defaults() for project dir.
 func DefaultSettings(dir string) SiteSettings {
-	return SiteSettings{Dev: "npm run dev -- --port {port} --host {host} --ignore-lock",
+	return SiteSettings{Dev: sitesettings.DefaultDev,
 		Install: "npm install", SiteDir: dir, InstallDir: dir}
 }
 
