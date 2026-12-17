@@ -51,4 +51,4 @@ If a frame's page can't take comments, orso says why under that frame. When no f
 
 - **This page failed to build.** The dev server found an error in your site. Fix it (you can ask the assistant: "fix the error shown in the preview") and the tool can be used again, with no reload of orso. See [The preview is blank or broken](/help/preview-not-loading/).
 - **This page isn't running.** The page didn't answer, so its dev server is probably stopped or the page failed to build. Fix the error or restart the dev server.
-- **Update the Orso Astro integration.** The page is running an older copy of orso's preview bridge than comments need. Ask the assistant to update it. The tool can be used again once the page loads with the new copy.
+- **Update the Orso Astro integration.** Your site still carries an old copy of orso's code, and its preview bridge is older than comments need. Your site no longer needs that code: ask the assistant to remove it ([how](/help/set-up-with-the-agent-skill/)). The tool can be used again once the page reloads.

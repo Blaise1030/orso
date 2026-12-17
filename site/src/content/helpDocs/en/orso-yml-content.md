@@ -5,9 +5,9 @@ category: orso-yml
 order: 2
 ---
 
-`content` lists what the Content tab shows: collections, single files, and groups that put them under a heading in the sidebar. Each item is a node. When `content` has at least one node, orso builds the Content tab from `orso.yml` alone and ignores your Astro content config. When `content` is missing or empty, nothing changes.
+`content` lists what the Content tab shows: collections, single files, and groups that put them under a heading in the sidebar. Each item is a node. orso builds the Content tab from `orso.yml` alone, whatever framework your site uses. When `content` is missing or empty, the Content tab shows **No content collections**, with a link to this article and an **Ask the agent to set it up** button.
 
-If `content` has a mistake, the Content tab shows the error instead of falling back to your Astro collections. Paths are relative to the folder named by `root` (see [Project settings](/help/orso-yml-project/)).
+If `content` has a mistake, the Content tab shows the error. Paths are relative to the folder named by `root` (see [Project settings](/help/orso-yml-project/)).
 
 ```yaml
 content:

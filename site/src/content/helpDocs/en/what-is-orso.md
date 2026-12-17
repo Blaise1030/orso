@@ -26,6 +26,6 @@ orso downloads the site builder (Node and Git) for you. The assistant is install
 
 - [Install orso](/help/install-orso/) to get set up.
 - [Create your first site](/help/create-your-first-site/) if you are starting from scratch.
-- [Is my site compatible?](/help/is-my-site-compatible/) if you already have an Astro site.
+- [Is my site compatible?](/help/is-my-site-compatible/) if you already have a site.
 
 orso is free and open source under the MIT licence.

@@ -45,8 +45,8 @@ Make these edits on a new branch, one commit per step.
 2. Write `content`: one node per collection of files the user wants to edit (`path`, `pattern`,
    `fields`, and `preview` when entries have a page), and `type: file` for a single settings
    file. Replace the starter `posts` collection with the site's real content, or remove it.
-   Without `content` the Content tab is empty. The format is in the help article
-   the help article `/help/orso-yml-content/` and the schema in `schemas/orso.schema.json`.
+   Without `content` the Content tab is empty. Every key is in the help article
+   https://projectorso.cc/help/orso-yml-content/.
 
 ```yaml
 content:

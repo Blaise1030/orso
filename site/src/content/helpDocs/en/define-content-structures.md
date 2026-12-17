@@ -5,7 +5,7 @@ category: existing-site
 order: 6
 ---
 
-Besides install and dev settings, `orso.yml` can describe your content itself: which collections and single files orso shows in the Content tab, which fields each entry has, and how the entry list is sorted and searched. When `content` is set, orso uses it instead of the collections it would otherwise read from your Astro content config. When it is empty or missing, nothing changes. For the other `orso.yml` fields, see [Configure orso.yml](/help/configure-orso-yml/).
+Besides install and dev settings, `orso.yml` can describe your content itself: which collections and single files orso shows in the Content tab, which fields each entry has, and how the entry list is sorted and searched. The Content tab shows only what `content` lists. When it is empty or missing, the Content tab is empty. For the other `orso.yml` fields, see [Configure orso.yml](/help/configure-orso-yml/).
 
 ## Define a collection
 
