@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { createMemoryHistory, createRouter } from "vue-router";
 import ChatComposer from "./ChatComposer.vue";
+import type { PageContext } from "./pageContext";
 
 enableAutoUnmount(afterEach);
 
@@ -25,9 +26,27 @@ function testRouter() {
   });
 }
 
+type ComposerMountProps = {
+  modelValue: string;
+  provider: string | null;
+  model: string | null;
+  providers: string[];
+  models: Record<string, { id: string; name: string }[]>;
+  providerLocked: boolean;
+  streaming: boolean;
+  blocked: string | null;
+  locked?: string | null;
+  attachments: { name: string; path: string }[];
+  attaching: boolean;
+  references: { label: string; full: string }[];
+  autoApprove: boolean;
+  pageContext?: PageContext | null;
+  canResume?: boolean;
+};
+
 /** ModelPicker navigates to Settings, so every mount needs a router. */
 function mountWithRouter(
-  props: Record<string, unknown>,
+  props: ComposerMountProps,
   options: { attachTo?: HTMLElement; router?: ReturnType<typeof testRouter> } = {},
 ) {
   const router = options.router ?? testRouter();
