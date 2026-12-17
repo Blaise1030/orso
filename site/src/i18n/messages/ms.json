@@ -1,6 +1,6 @@
 {
   "site": {
-    "tagline": "Repositori anda sudah menjadi CMS",
+    "tagline": "Repositori GitHub anda sudah menjadi CMS",
     "description": "Berikan pasukan editor untuk Markdown dalam repo anda. Setiap perubahan ialah pull request. Kandungan kekal milik anda.",
     "homeLabel": "Laman utama {name}",
     "alpha": "Alpha",
@@ -68,7 +68,7 @@
   },
   "home": {
     "hero": {
-      "headline": "Repositori anda sudah menjadi CMS.",
+      "headline": "Repositori GitHub anda sudah menjadi CMS.",
       "body": "Berikan pemasar dan penulis editor untuk Markdown yang sudah anda miliki. Setiap perubahan ialah pull request yang anda semak. Tiada apa-apa disiarkan sehingga anda tekan Publish.",
       "secondary": "Lihat demo",
       "note": "Percuma dan sumber terbuka. Berjalan pada mesin anda. Kandungan kekal dalam repo anda.",

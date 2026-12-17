@@ -1,6 +1,6 @@
 {
   "site": {
-    "tagline": "你的仓库本身就是 CMS",
+    "tagline": "你的 GitHub 仓库本身就是 CMS",
     "description": "给团队一个编辑器，直接改仓库里的 Markdown。每次修改都是拉取请求。内容始终归你。",
     "homeLabel": "{name} 首页",
     "alpha": "Alpha",
@@ -68,7 +68,7 @@
   },
   "home": {
     "hero": {
-      "headline": "你的仓库本身就是 CMS。",
+      "headline": "你的 GitHub 仓库本身就是 CMS。",
       "body": "给市场人员和写作者一个编辑器，直接改你已有的 Markdown。每次修改都是你审核的拉取请求。在你点击 Publish 之前，不会上线。",
       "secondary": "观看演示",
       "note": "免费开源。在你自己的机器上运行。内容始终保留在你的仓库中。",
