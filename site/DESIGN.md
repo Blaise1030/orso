@@ -3,15 +3,19 @@ version: alpha
 name: Project Orso
 description: Developer tools for content teams.
 colors:
-  surface: "#fafaf9"
+  surface: "#ffffff"
+  studio: "#e9e5dc"
+  forest: "#305542"
+  studio-dark: "#262823"
+  forest-dark: "#adcfb9"
   surface-raised: "#ffffff"
   sand: "#f4f4f5"
   mist: "#eaeae7"
   ridge: "#c4c4c0"
   glow: "#fafaf9"
-  ink: "#18181b"
-  muted: "#52525b"
-  line: "#e4e4e7"
+  ink: "#191918"
+  muted: "#696860"
+  line: "#e4e1da"
   line-strong: "#a1a1aa"
   accent: "#18181b"
   accent-hover: "#3f3f46"
@@ -25,7 +29,7 @@ colors:
   status-review: "#2563eb"
   status-live: "#15803d"
   status-danger: "#b91c1c"
-  surface-dark: "#0c0c0d"
+  surface-dark: "#000000"
   surface-raised-dark: "#141416"
   sand-dark: "#18181a"
   mist-dark: "#222225"
@@ -104,15 +108,17 @@ Light mode is the default; dark mode follows the visitor's system setting by giv
 
 | Token | Utility | Light | Dark | Use |
 | --- | --- | --- | --- | --- |
-| `--color-surface` | `bg-surface` | `#fafaf9` proof paper | `#0c0c0d` | Page background, `theme-color` |
+| `--color-surface` | `bg-surface` | `#ffffff` | `#000000` | Page background, `theme-color` |
+| `--color-studio` | `bg-studio` | `#e9e5dc` | `#262823` | Inset tour backdrop |
+| `--color-forest` | `text-forest` | `#305542` | `#adcfb9` | Secondary tour action |
 | `--color-surface-raised` | `bg-surface-raised` | `#ffffff` | `#141416` | Product panels, inputs, mini-site paper |
 | `--color-sand` | `bg-sand` | `#f4f4f5` | `#18181a` | Quiet bands, rails, inset panels |
 | `--color-mist` | `bg-mist` | `#eaeae7` | `#222225` | Selection, legal note, subtle blocks |
 | `--color-ridge` | `fill-ridge` | `#c4c4c0` | `#3f3f46` | Muted illustration strokes |
 | `--color-glow` | `fill-glow` | `#fafaf9` | `#e4e4e7` | Illustration highlights |
-| `--color-ink` | `text-ink` | `#18181b` | `#f4f4f5` | Headings, body, primary buttons |
-| `--color-muted` | `text-muted` | `#52525b` | `#a1a1aa` | Supporting text, labels, metadata |
-| `--color-line` | `border-line` | `#e4e4e7` | `#27272a` | Hairline dividers and panel edges |
+| `--color-ink` | `text-ink` | `#191918` | `#f4f4f5` | Headings, body, primary buttons |
+| `--color-muted` | `text-muted` | `#696860` | `#a1a1aa` | Supporting text, labels, metadata |
+| `--color-line` | `border-line` | `#e4e1da` | `#27272a` | Hairline dividers and panel edges |
 | `--color-line-strong` | `border-line-strong` | `#a1a1aa` | `#52525b` | Outline buttons, link underlines |
 | `--color-accent` | `bg-accent`, `text-accent`, `bg-primary` | `#18181b` | `#f4f4f5` | Black primary (near-white in dark mode; Nuxt UI `--ui-primary`), focus ring, links |
 | `--color-accent-hover` | `hover:bg-accent-hover` | `#3f3f46` | `#d4d4d8` | Accent hover |
@@ -140,9 +146,9 @@ The scale has six roles (`--text-*`): `label` 0.75rem/1.5, `small` 0.875rem/1.55
 
 The home page is a **simple open column**: product-first, on Orso tokens, content left-aligned in the `max-w-6xl` column. Below the hero each section is a row (`frame` / `frame-cell`), but rows draw no rails, rules or handles, and side-by-side cells sit in a plain grid with `gap-10` — no hairline splits. The FAQ is one centred `max-w-3xl` column: title and intro above the accordion, text left-aligned, so answers keep a readable line length. Centred statements (the RepoCms intro, the footer CTA) sit in a plain padded row with no arch or panel behind them. Blog, Help and legal keep the open `page mx-auto max-w-6xl` column; interiors use stacked hairline lists and a quiet help nav instead of bordered card grids.
 
-Home order: hero (left-aligned headline, lead, dual CTAs, one inset product shot) → logos (title, body, marks) → task story (centred title, then each of the four steps as its own block of three frame rows: number, title and one-line intro; the full-width shot; two explanation points side by side from `md` up; no scroll behaviour) → repo-as-CMS → what you keep → setup → FAQ → footer CTA. The hero uses `pt-section` (`md:pt-section-wide` at the page top); every other section is frame rows, separated by their padding.
+Home order: centred hero → logos → four-step task story → repo-as-CMS → what you keep → setup → FAQ → footer CTA.
 
-The hero shows the product tour spanning the full `max-w-6xl` column. No sand plate and no `shadow-raised` on the shot.
+The tour sits on `bg-studio` with a hairline and `shadow-raised`. Its light and dark opening images use the Orso workspace capture with an illustrative studio page and matching assistant copy. [Interior photograph via Unsplash](https://images.unsplash.com/photo-1600210492486-724fe5c67fb0).
 
 ## Elevation & Depth
 
@@ -163,7 +169,7 @@ Buttons use `--radius-md` (0.5rem) and are compact, never pills. Product panels,
 | --- | --- | --- |
 | `--transition-duration-quick` | 160ms | Link and nav colour changes |
 | `--transition-duration-gentle` | 320ms | Buttons, tab underline, FAQ open/close |
-| `--transition-duration-slow` | 700ms | Hero words, the hero's rotating line |
+| `--transition-duration-slow` | 700ms | Hero words and tour crossfades |
 | `--ease-gentle` | cubic-bezier(0.22, 0.61, 0.36, 1) | Hovers |
 | `--ease-settle` | cubic-bezier(0.16, 1, 0.3, 1) | The hero sequence |
 | `--motion-stagger` | 45ms | Delay between hero words |
@@ -171,13 +177,13 @@ Buttons use `--radius-md` (0.5rem) and are compact, never pills. Product panels,
 | `--spacing-handle` | 0.5rem | Side of the square handles on frame rules |
 | `--spacing-grid` | 2.5rem | Cell size of the `bg-grid` hairline grid behind the footer band |
 
-There is one orchestrated page-load moment: the hero headline arrives word by word with a short blur, followed by the lead, actions and product panel. Nothing fades in on scroll. Two ambient loops are allowed: the logo marquee and the release illustration in `RepoOpsArt` (`art-step-*`, a 12s cycle: rows arrive in turn, hold, fade and restart; static under `prefers-reduced-motion`). Motion after load answers an action (a tab click, an FAQ opening, a page change). Scrolling is the browser's own: no smoothed or eased wheel scrolling and no `scroll-behavior: smooth`, so anchor links jump straight to their section. Under `prefers-reduced-motion: reduce` every animation, transition and view transition is switched off.
+The hero headline arrives word by word, followed by the lead, actions and product panel. Nothing fades in on scroll. Ambient loops are limited to the logo strips and the release illustration in `RepoOpsArt`. Keep native scrolling and disable transitions and animations under `prefers-reduced-motion`.
 
 ## Components
 
 - **Header**: full width (gutter padding only, no `max-w-6xl`): wordmark plus name on the left; the main links (`site.nav`: Product, How it works, FAQ, Blog, Help) centred on the bar from `lg` up as Nuxt UI ghost buttons (muted, ink on hover; the current section's link in ink with `aria-current`) with one shared `nav-pill` (`bg-mist`, `rounded-md`) behind them that slides (`duration-gentle`, `ease-settle`) to the hovered or focused link and fades out when the pointer leaves; home anchors resolve to `/#…` on other pages; language menu and the segmented download control on the right. Below `lg` the centred links are hidden and the footer carries them. No bottom border. Background is a `from-surface` → transparent vertical fade (not frosted glass) so page content softens under the sticky bar.
-- **Hero**: left-aligned serif display headline, then a rotating line in muted serif `title` (`home.hero.rotating`: four short statements stacked in one grid cell via `rotator` / `rotator-item`, the active one rising in from a soft blur every 2.8 s; the first line stays put under reduced motion, and screen readers get all four once), lead, dual CTAs, then the product tour (`HeroTour.vue`, after resurf.so): one large app window (`rounded-xl`, `shadow-soft`, fixed to the first capture's proportions, each screen cropped from the top-left) cycling six real captures — Preview, Tasks, Content, Reviews, Changes, Publish (`home.hero.tour`) — with round `bg-surface-raised` arrows straddling its edges from `md` up and a Play/Pause pill at its bottom-right; under it a centred caption (screen name in `ink` medium, then one muted line) and a strip of `tour-thumb` thumbnails, the current one ringed in `accent` with a 2px `tour-progress` line filling along its foot over 6 s; the tour advances when the line fills, holds while hovered or focused or off screen, and does not autoplay under reduced motion.
-- **Logos**: a centred title and body, then two marquee rows of soft tiles (after resurf.so): the site stack on top (Astro, Markdown, GitHub, then Next.js, Nuxt, Remix and Svelte with an outline Coming soon badge) drifting left, the agents below (Claude Code, Cursor, Codex, OpenCode, repeated to fill) drifting right. Tiles are `bg-sand` `rounded-xl`, `w-52 h-32`, a brand symbol top-left (`size-7`, grey at 60% until the tile is hovered, then full colour) and the name at the foot. `marquee` fades both edges with a mask; each `marquee-track` holds two copies of its row (the second `aria-hidden`) and slides one copy every 48 s; a row pauses on hover; under reduced motion the tracks stand still and wrap, centred. Lockup logos use symbol-only crops (`public/logos/*-mark.svg`, same artwork with a cropped `viewBox`).
+- **Hero**: centred serif headline, brief lead, primary download and quieter tour link. The six-screen tour opens paused. Visitors can play it or navigate by thumbnail or desktop arrows.
+- **Logos**: two softly masked strips of `bg-sand` tiles. Site tools move left and agents move right (`--animate-logos`, 48s per loop). Hover pauses each row. Reduced motion shows each logo once in a wrapping layout.
 - **TaskStory** (`#how-it-works`): a centred title row, then four task steps (start, edit, review, publish), each its own block of three frame rows: step number, title and one-line intro; the step's visual full width (a clip for start and edit, a slideshow for review — inbox, conversation, what changed — and publish — greenlit, published); two explanation points side by side as `bg-sand` cards with `rounded-xl` corners (`gap-4`, `p-8`, no border or shadow).
 - **RepoCms**: the centred label, title and body in a plain row, then two feature cards side by side from `md` up (after resurf.so): each a `bg-sand` `rounded-xl` card whose top is a painting (`Painting.astro`, flat `bg-night/20` scrim, `aspect-square`, `sm:aspect-5/4`) with a crop of a real capture floating on it in a `rounded-lg` `shadow-raised` window, then the point's title (`text-heading`, Geist 400) and body under it. Agents: the assistant panel cropped from `hero-workspace` on El Greco's *View of Toledo*; Diff: the `repo-diff` capture on Altdorfer's *Danube Landscape*. (The `git` point's copy is kept in `en.json` but not shown.)
 - **Keep** (after resurf.so): a title row, then a bento grid of `bg-sand` `rounded-xl` cards (`gap-4`, `p-8`, `min-h-80`) — one column on mobile, two at `sm`, four at `lg` where the first and last span two. Each card shows a small decorative illustration (`aria-hidden`) built from real UI parts — white `bg-surface` `rounded-lg` `border-line` `shadow-soft` pieces with Nuxt UI badges and Hugeicons — above its title and line: repo, a file tree on `main` with `launch-week.md` marked Modified; deploy, host chips (Cloudflare, Netlify, Vercel, a dashed "Any host"); rules, a checks list (Branch protection, Required reviews, CODEOWNERS) with `status-live` ticks; agent plan, Claude Code / Cursor / Codex tiles with their marks; nothing to host, a Mac app tile with "No server" and "No database" badges; nothing to undo, a short commit history on `main` using the demo's task names. Copy for the illustrations is in `home.keep.art`.

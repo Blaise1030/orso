@@ -4,11 +4,10 @@ import HeroTour from "../vue/HeroTour.vue";
 import DownloadButton from "../vue/DownloadButton.vue";
 import { getI18n } from "../../i18n";
 import { landingShot } from "../../lib/landingShots";
-import { site } from "../../site";
 
-// The product tour under the hero: real captures, each with a screen name and one line from `home.hero.tour.slides`.
+// The opening illustration uses the workspace capture with an example studio site.
 const tourShots = [
-  { key: "preview", id: "hero-workspace", alt: "home.hero.shotAlt", play: true },
+  { key: "preview", id: "studio-preview", alt: "home.hero.shotAlt" },
   { key: "task", id: "task-new", alt: "home.taskStory.steps.start.shotAlt" },
   { key: "content", id: "task-edit", alt: "home.taskStory.steps.edit.shotAlt", play: true },
   { key: "reviews", id: "review-inbox", alt: "home.taskStory.steps.review.slides.inbox.alt" },
@@ -36,70 +35,29 @@ const tourLabels = {
 const headline = t("home.hero.headline");
 // Chinese has no spaces between words, so it animates as one phrase.
 const words = locale === "zh" ? [headline] : headline.split(" ");
-// Short lines that take turns under the headline (the first one shows without motion).
-const rotating = Object.values(group<Record<string, string>>("home.hero.rotating"));
 ---
 
-<section class="pt-section md:pt-section-wide" id="product">
+<section class="pt-14 pb-section md:pt-20" id="product">
   <div class="page">
-    <div class="w-full md:max-w-3/4">
-      <h1 class="text-display tracking-display text-ink">
+    <div class="mx-auto max-w-3xl text-center">
+      <h1 class="text-display tracking-display text-balance text-ink">
         {words.map((word, index) => (
           <><span class="word" style={`--word-delay: ${index * 45}ms`}>{word}</span>{" "}</>
         ))}
       </h1>
-      <p class="rise-2 m-0 mt-2 font-display text-title tracking-display text-muted">
-        <span class="rotator" data-rotator aria-hidden="true">
-          {rotating.map((line, index) => (
-            <span class="rotator-item" data-rotator-item data-active={index === 0 ? "" : undefined}>{line}</span>
-          ))}
-        </span>
-        <span class="sr-only">{rotating.join(" ")}</span>
-      </p>
-      <p class="rise-2 mt-6 max-w-measure text-body text-muted md:mt-6">
+      <p class="rise-2 mx-auto mt-5 max-w-md text-body text-balance text-muted">
         {t("home.hero.body")}
       </p>
-      <div class="rise-3 mt-8 flex flex-wrap items-center gap-3">
+      <div class="rise-3 mt-7 flex flex-wrap items-center justify-center gap-3">
         <DownloadButton client:load labels={group("download")} />
-        <UButton color="neutral" variant="outline" size="lg" icon="i-hugeicons-play-circle" label={t("home.hero.secondary")} to={path("/try/")} />
-        <UButton
-          color="neutral"
-          variant="ghost"
-          size="lg"
-          class="press"
-          trailing-icon="i-hugeicons-arrow-up-right-01"
-          label={t("download.feedback")}
-          to={site.release.feedbackUrl}
-          rel="noopener noreferrer"
-          target="_blank"
-        />
+        <UButton class="press text-forest" color="neutral" variant="ghost" size="lg" icon="i-hugeicons-play-circle" label={t("home.hero.secondary")} to={path("/try/")} />
       </div>
       <p class="rise-3 mt-4 text-small text-muted">{t("home.hero.note")}</p>
     </div>
   </div>
 
   {/* The product tour: a large app window, caption and thumbnail strip, spanning the column. */}
-  <div class="rise-3 mt-12 w-full px-gutter md:mt-16 md:px-0">
+  <div class="rise-3 mt-10 w-full px-3 md:mt-12 md:px-6">
     <HeroTour client:load slides={tour} labels={tourLabels} sizes="(min-width: 72rem) 72rem, 100vw" />
   </div>
 </section>
-
-<script>
-  // Cycle the hero's rotating lines. Skipped under reduced motion (the first line stays).
-  function startRotators() {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    document.querySelectorAll<HTMLElement>("[data-rotator]:not([data-bound])").forEach((rotator) => {
-      rotator.dataset.bound = "";
-      const items = [...rotator.querySelectorAll<HTMLElement>("[data-rotator-item]")];
-      if (items.length < 2) return;
-      let index = 0;
-      const timer = window.setInterval(() => {
-        if (!rotator.isConnected) return window.clearInterval(timer);
-        items[index]!.removeAttribute("data-active");
-        index = (index + 1) % items.length;
-        items[index]!.setAttribute("data-active", "");
-      }, 2800);
-    });
-  }
-  document.addEventListener("astro:page-load", startRotators);
-</script>

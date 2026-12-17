@@ -1,27 +1,31 @@
 ---
 title: Terms of service
 description: The terms that apply when you use Project Orso and this website.
-updated: "2026-01-01"
+updated: "2026-12-17"
 ---
 
-These terms apply to your use of this website and the Project Orso product. By creating an account you agree to them.
+These terms apply to your use of this website and the Project Orso Mac app.
 
-## Your account
+## The software
 
-You are responsible for the activity on your account and for keeping your sign-in details safe. Tell us straight away if you think someone else has access.
+Project Orso is free and open source under the [MIT licence](https://github.com/Blaise1030/orso/blob/main/LICENSE). You can use, copy, change and share it under that licence. There are no paid plans.
+
+## No warranty
+
+The app is provided "as is", without any warranty, as the MIT licence says. Keep your site in version control and check changes before you publish them. We are not responsible for lost work, broken sites or other harm that comes from using the app.
+
+## Other services
+
+The app works with services you sign up for yourself, such as GitHub and your AI provider. Your use of those services is covered by their own terms and any charges they make.
 
 ## Your content
 
-You own the projects and other content you add. You give Project Orso permission to store and display that content only so we can provide the service to you and the people you share it with.
+Your sites and content belong to you. Project Orso does not receive or store them.
 
-## Plans and payment
+## Changes
 
-Paid plans are billed in advance each month. You can cancel at any time, and your plan stays active until the end of the period you have paid for.
-
-## Ending the service
-
-You can close your account whenever you like. We may suspend accounts that break these terms, and we will tell you why.
+We may update these terms. When we do, we change the date above.
 
 ## Contact
 
-Questions about these terms? Email [legal@example.com](mailto:legal@example.com).
+Questions about these terms? [Open an issue on GitHub](https://github.com/Blaise1030/orso/issues).

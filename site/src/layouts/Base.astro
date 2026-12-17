@@ -153,6 +153,16 @@ const languages = localeKeys.map((key) => ({
           </nav>
           <div class="ml-auto flex min-w-0 shrink items-center gap-1 sm:gap-2">
             <LocaleMenu client:idle items={languages} label={t("site.language")} />
+            <UButton
+              to={site.secondaryCta.href}
+              aria-label={t(`nav.${site.secondaryCta.key}`)}
+              icon="i-simple-icons-github"
+              color="neutral"
+              variant="ghost"
+              class="press shrink-0"
+              target="_blank"
+              rel="noopener noreferrer"
+            />
             <DownloadButton client:load compact labels={group("download")} />
           </div>
         </div>
