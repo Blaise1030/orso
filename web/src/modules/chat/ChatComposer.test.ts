@@ -212,6 +212,8 @@ describe("ChatComposer assistant setup", () => {
     item.click();
     await flushPromises();
     expect(router.currentRoute.value.fullPath).toBe("/settings?tab=assistant");
+    // Picker must not ask the chat to open the setup dialog (Settings owns setup).
+    expect(w.emitted("setup")).toBeUndefined();
     expect(w.find("[data-testid='chat-agent']").attributes("data-provider")).toBe("cursor");
   });
 

@@ -1035,6 +1035,7 @@ describe("ChatPanel", () => {
       const push = vi.spyOn(w.router, "push");
       item.click();
       await flushPromises();
+      // Spy: mounting AppSettingsPage in this harness can abort the navigation.
       expect(push).toHaveBeenCalledWith("/settings?tab=assistant");
       expect(assistantDialogOpen.value).toBe(false);
     });
