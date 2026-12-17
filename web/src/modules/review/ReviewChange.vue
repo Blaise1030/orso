@@ -262,7 +262,7 @@ const copyItems = computed(() => {
     const url = change.value.url;
     items.push({ label: "Copy GitHub link", icon: "i-hugeicons-github", onSelect: () => copyLink(url, "GitHub link") });
   }
-  const previewUrl = preview.value?.deployUrl ?? preview.value?.url;
+  const previewUrl = preview.value?.deployUrl;
   if (previewUrl && isHttpUrl(previewUrl)) {
     items.push({ label: "Copy preview link", icon: "i-hugeicons-computer-video", onSelect: () => copyLink(previewUrl, "Preview link") });
   }

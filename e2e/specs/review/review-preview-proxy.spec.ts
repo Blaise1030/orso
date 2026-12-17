@@ -1,7 +1,7 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 
-import { pushPullHead } from "../../fixtures/daemon";
+import { api, pushPullHead } from "../../fixtures/daemon";
 import { expect, test } from "../../fixtures/orso";
 
 const PR = 3;
@@ -104,6 +104,10 @@ test("a pull request preview is framed through orso and screenshots itself witho
     expect(framed.hostname).toBe(new URL(orso.origin).hostname);
     expect(framed.port).not.toBe(String(site.port));
     expect(framed.port).not.toBe(new URL(orso.origin).port);
+    // ...and it is the remote preview origin the daemon opened for this deployment.
+    const route = await (await api(orso.origin, orso.token, "GET", `/api/projects/${orso.projectId}/reviews/${PR}/preview`)).json();
+    expect(route.deployUrl).toBe(site.url);
+    expect(framed.origin).toBe(new URL(route.url).origin);
     // Its relative CSS and root-relative image came through the same origin.
     await expect(frame.locator("h1")).toHaveCSS("color", "rgb(29, 78, 216)");
     await expect(frame.locator("#logo")).toHaveJSProperty("naturalWidth", 1);

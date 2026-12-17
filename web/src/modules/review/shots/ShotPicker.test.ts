@@ -37,6 +37,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  delete document.documentElement.dataset.desktop;
   document.body.innerHTML = "";
 });
 
@@ -85,7 +86,6 @@ describe("ShotPicker capture order", () => {
     document.documentElement.dataset.desktop = "macos";
     const w = mountPicker({ canCapture: () => false, captureSide: vi.fn() });
     const { source } = await pickArea(w);
-    delete document.documentElement.dataset.desktop;
     expect(invoke).not.toHaveBeenCalled();
     expect(cap.start).toHaveBeenCalledTimes(1);
     expect(source).toBe("tab");

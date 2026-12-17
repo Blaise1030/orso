@@ -121,6 +121,7 @@ export const reviewPreview = (): ReviewPreview => ({
   state: "ready",
   headSha: REVIEW_HEAD,
   url: new URL("/?preview=mei-pricing", location.origin).href,
+  deployUrl: new URL("/?preview=mei-pricing", location.origin).href,
   liveUrl: new URL("/", location.origin).href,
 });
 

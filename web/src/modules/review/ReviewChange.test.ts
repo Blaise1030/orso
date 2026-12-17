@@ -58,7 +58,7 @@ async function openChanges(w: { findAll: (s: string) => { trigger: (e: string, o
 async function mountChange(api: Record<string, unknown>, page: "conversation" | "files" = "files") {
   h.daemon = createFakeDaemon({
     liveSiteUrl: vi.fn(async () => "https://acme.pages.dev"),
-    reviewPreview: vi.fn(async () => ({ state: "none", headSha: "abc" })),
+    reviewPreview: vi.fn(async () => ({ state: "none", headSha: "abc", url: "" })),
     reviewConversation: vi.fn(async () => emptyTalk()),
     ...api,
   });
@@ -340,7 +340,7 @@ describe("ReviewChange", () => {
         .fn()
         .mockResolvedValue(diffOf(DIFF));
       const reviewConversation = vi.fn(async () => ({ items: [], checks: [], reviewers: [] }));
-      const reviewPreview = vi.fn(async () => ({ state: "none", headSha: "abc" }));
+      const reviewPreview = vi.fn(async () => ({ state: "none", headSha: "abc", url: "" }));
       const { w } = await mountChange({ review, reviewDiff, reviewConversation, reviewPreview }, "conversation");
       const button = () => w.get("[data-testid='review-refresh']");
       expect(button().attributes("aria-label")).toBe("Refresh");
@@ -371,7 +371,7 @@ describe("ReviewChange", () => {
         .fn()
         .mockResolvedValueOnce({ ...DETAIL })
         .mockRejectedValueOnce(new ApiError("UNKNOWN", "GitHub is unreachable", 502));
-      const reviewPreview = vi.fn(async () => ({ state: "none", headSha: "abc" }));
+      const reviewPreview = vi.fn(async () => ({ state: "none", headSha: "abc", url: "" }));
       const { w } = await mountChange({ review, reviewDiff: vi.fn(async () => diffOf(DIFF)), reviewPreview }, "files");
       const previews = reviewPreview.mock.calls.length;
       await w.get("[data-testid='review-refresh']").trigger("click");
@@ -536,7 +536,12 @@ describe("ReviewChange", () => {
           ...base(),
           review: vi.fn(async () => ({ ...DETAIL, labels: [{ name: "orso", color: "ffffff" }] })),
           reviewConversation: vi.fn(async () => TALK),
-          reviewPreview: vi.fn(async () => ({ state: "ready", headSha: "abc", url: "https://pr-7.acme.pages.dev/" })),
+          reviewPreview: vi.fn(async () => ({
+            state: "ready",
+            headSha: "abc",
+            url: "http://127.0.0.1:5999/?t=abc",
+            deployUrl: "https://pr-7.acme.pages.dev/",
+          })),
         },
         "conversation",
       );
@@ -829,10 +834,12 @@ describe("ReviewChange", () => {
 
   describe("preview", () => {
     const base = () => ({ review: vi.fn(async () => ({ ...DETAIL })), reviewDiff: vi.fn(async () => diffOf(DIFF)) });
+    // As the daemon sends it: the frame's remote preview origin, and the deployment to share.
     const READY = {
       state: "ready",
       headSha: "abc",
-      url: "https://pr-7.acme.pages.dev/",
+      url: "http://127.0.0.1:5999/?t=abc",
+      deployUrl: "https://pr-7.acme.pages.dev/",
       liveUrl: "https://acme.pages.dev/",
     };
     const frame = (w: Awaited<ReturnType<typeof mountChange>>["w"], key: string) =>
@@ -847,7 +854,7 @@ describe("ReviewChange", () => {
       const reviewPreview = vi.fn(async () => READY);
       const { w } = await mountChange({ ...base(), reviewPreview });
       expect(reviewPreview).toHaveBeenCalledWith("site", 7);
-      expect(frame(w, "change").attributes("src")).toBe("https://pr-7.acme.pages.dev/");
+      expect(frame(w, "change").attributes("src")).toBe("http://127.0.0.1:5999/?t=abc");
       expect(frame(w, "live").attributes("src")).toBe("https://acme.pages.dev/");
       expect(shown(w, "change") && shown(w, "live")).toBe(true);
       // Another origin: its own scripts may run, never with orso's.
@@ -899,7 +906,7 @@ describe("ReviewChange", () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       const reviewPreview = vi
         .fn()
-        .mockResolvedValueOnce({ state: "deploying", headSha: "abc", liveUrl: "https://acme.pages.dev/" })
+        .mockResolvedValueOnce({ state: "deploying", headSha: "abc", url: "", liveUrl: "https://acme.pages.dev/" })
         .mockResolvedValue(READY);
       const { w } = await mountChange({ ...base(), reviewPreview });
       expect(w.get("[data-testid='review-preview-deploying']").text()).toContain("Deploying preview…");
@@ -913,7 +920,7 @@ describe("ReviewChange", () => {
       await vi.advanceTimersByTimeAsync(5500);
       await flushPromises();
       expect(reviewPreview).toHaveBeenCalledTimes(2);
-      expect(frame(w, "change").attributes("src")).toBe("https://pr-7.acme.pages.dev/");
+      expect(frame(w, "change").attributes("src")).toBe("http://127.0.0.1:5999/?t=abc");
       // Once deployed it unfolds on its own.
       expect(shown(w, "change")).toBe(true);
       await vi.advanceTimersByTimeAsync(20_000);
@@ -924,7 +931,7 @@ describe("ReviewChange", () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       const reviewPreview = vi
         .fn()
-        .mockResolvedValueOnce({ state: "deploying", headSha: "abc" })
+        .mockResolvedValueOnce({ state: "deploying", headSha: "abc", url: "" })
         .mockResolvedValue(READY);
       const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
       try {
@@ -953,7 +960,7 @@ describe("ReviewChange", () => {
     it("explains a site without deploy previews and points at what changed", async () => {
       const { w } = await mountChange({
         ...base(),
-        reviewPreview: vi.fn(async () => ({ state: "none", headSha: "abc" })),
+        reviewPreview: vi.fn(async () => ({ state: "none", headSha: "abc", url: "" })),
         liveSiteUrl: vi.fn(async () => null),
       });
       expect(w.get("[data-testid='review-preview-none']").text()).toContain(
@@ -967,7 +974,12 @@ describe("ReviewChange", () => {
     it("notes a missing live site on its own side", async () => {
       const { w } = await mountChange({
         ...base(),
-        reviewPreview: vi.fn(async () => ({ state: "ready", headSha: "abc", url: "https://pr-7.acme.pages.dev/" })),
+        reviewPreview: vi.fn(async () => ({
+            state: "ready",
+            headSha: "abc",
+            url: "http://127.0.0.1:5999/?t=abc",
+            deployUrl: "https://pr-7.acme.pages.dev/",
+          })),
         liveSiteUrl: vi.fn(async () => null),
       });
       // Without a live site it starts folded, saying so; unfolded, it explains.
@@ -994,7 +1006,7 @@ describe("ReviewChange", () => {
 
     it("stops checking on unmount", async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
-      const reviewPreview = vi.fn(async () => ({ state: "deploying", headSha: "abc" }));
+      const reviewPreview = vi.fn(async () => ({ state: "deploying", headSha: "abc", url: "" }));
       const { w } = await mountChange({ ...base(), reviewPreview });
       w.unmount();
       await vi.advanceTimersByTimeAsync(30_000);
