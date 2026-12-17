@@ -228,18 +228,14 @@ func TestInitRejectsMissingDir(t *testing.T) {
 
 // F5.1: the starter describes its content in orso.yml and carries no orso code.
 func TestStarterTemplateDescribesContentInOrsoYmlWithoutTheIntegration(t *testing.T) {
-	var settings struct {
-		Content []struct{ Name, Path string }
-	}
 	raw, err := os.ReadFile(filepath.Join(template, "orso.yml"))
 	if err != nil {
 		t.Fatal("the starter has no orso.yml: ", err)
 	}
-	if err := yaml.Unmarshal(raw, &settings); err != nil {
-		t.Fatal(err)
-	}
-	if len(settings.Content) != 1 || settings.Content[0].Name != "posts" || settings.Content[0].Path != "src/content/posts" {
-		t.Fatalf("content: %+v", settings.Content)
+	// One starter: the template's orso.yml is what `orso init` writes, less the schema comment
+	// (a new project has no schemas/ folder for it to point at).
+	if want := strings.TrimPrefix(StarterSettings("orso.yml"), YAMLSchemaComment+"\n"); string(raw) != want {
+		t.Fatalf("templates/astro-starter/orso.yml differs from StarterSettings(\"orso.yml\"):\n%s", raw)
 	}
 	if exists(filepath.Join(template, "integrations")) {
 		t.Fatal("template ships integrations/")

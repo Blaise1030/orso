@@ -1,3 +1,4 @@
+install: npm install --no-audit --no-fund --no-progress
 content:
 - name: posts
   label: Posts
