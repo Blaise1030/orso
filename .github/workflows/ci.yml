@@ -26,7 +26,7 @@ jobs:
       e2e: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.e2e == 'true' }}
       web: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.web == 'true' }}
       template: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.template == 'true' }}
-      package: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.package == 'true' }}
+      bridge: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.bridge == 'true' }}
       plugins-api: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.plugins-api == 'true' }}
       # Which tests to run inside the jobs above (.github/scripts/ci-select.mjs).
       web_all: ${{ steps.select.outputs.web_all }}
@@ -76,7 +76,7 @@ jobs:
             workflow: &workflow
               - .github/workflows/ci.yml
             # Everything the Go daemon compiles, embeds or reads in its tests: web/dist, the
-            # template, packages/astro and skills/vendor are embedded (`go generate ./static`), and
+            # template, packages/bridge and skills/vendor are embedded (`go generate ./static`), and
             # the tests read schemas/, docs/branch-protection.md and the plugins-api test key.
             daemon: &daemon
               - *workflow
@@ -87,7 +87,7 @@ jobs:
               - services/plugins-api/test/fixtures/**
               - skills/vendor/**
               - web/**
-              - packages/astro/**
+              - packages/bridge/**
               - templates/astro-starter/**
             e2e:
               - *daemon
@@ -98,9 +98,9 @@ jobs:
             template:
               - *workflow
               - templates/astro-starter/**
-            package:
+            bridge:
               - *workflow
-              - packages/astro/**
+              - packages/bridge/**
             plugins-api:
               - *workflow
               - services/plugins-api/**
@@ -140,12 +140,117 @@ jobs:
           go generate ./static
       - name: Vet
         run: go vet ./...
-      # Content tests run packages/astro's real `POST /__orso` endpoint in a fake dev server;
-      # template and scaffold tests copy templates/astro-starter. Both need node_modules.
-      - name: Install content package and template deps
+      # Template and scaffold tests copy templates/astro-starter, which needs node_modules.
+      - name: Install template deps
+        run: npm --prefix ../templates/astro-starter ci
+      - name: Test
+        run: go test ./...
+
+  web:
+    name: Web
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm -C web install --frozen-lockfile
+      # vue-tsc type check, Vite build and the PWA check.
+      - run: pnpm -C web build
+      - name: Test (all)
+        if: needs.changes.outputs.web_all == 'true'
+        run: pnpm -C web test
+      # Vitest follows the import graph from the changed files to the tests that use them.
+      # The architecture test reads files from disk rather than importing them, so it always runs.
+      - name: Test (affected)
+        if: needs.changes.outputs.web_all != 'true'
+        env:
+          RELATED: ${{ needs.changes.outputs.web_related }}
         run: |
-          npm --prefix ../packages/astro ci
-          npm --prefix ../templates/astro-starter ci
+          # shellcheck disable=SC2086 # word splitting is intended: one path per changed file
+          pnpm -C web exec vitest related --run --passWithNoTests src/architecture.test.ts $RELATED
+
+  template:
+    name: Template (astro-starter)
+    needs: changes
+    if: needs.changes.outputs.template == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: templates/astro-starter
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: templates/astro-starter/package-lock.json
+      - run: npm ci
+      # Builds the site, then runs scripts/*.test.mjs.
+      - run: npm test
+
+  bridge:
+    name: Preview bridge
+    needs: changes
+    if: needs.changes.outputs.bridge == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # No dependencies: the bridge is plain browser JS run in node's vm.
+      - run: node --test packages/bridge/test/*.test.mjs
+
+  plugins-api:
+              - *workflow
+              - services/plugins-api/**
+
+  # The Go daemon (wails/). macOS only: the desktop shell in the root package builds on macOS alone.
+  daemon:
+    name: Daemon (Go, macOS)
+    needs: changes
+    if: needs.changes.outputs.daemon == 'true'
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: wails
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: wails/go.mod
+          cache-dependency-path: wails/go.sum
+      - name: Format
+        run: |
+          unformatted=$(gofmt -l .)
+          [ -z "$unformatted" ] || { echo "::error::gofmt -l . lists files:"; echo "$unformatted"; exit 1; }
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      # The daemon embeds web/dist (go generate ./static copies it in), so it must exist first.
+      - name: Build the web app and embed it
+        run: |
+          pnpm -C ../web install --frozen-lockfile
+          pnpm -C ../web build
+          go generate ./static
+      - name: Vet
+        run: go vet ./...
+      # Template and scaffold tests copy templates/astro-starter, which needs node_modules.
+      - name: Install template deps
+        run: npm --prefix ../templates/astro-starter ci
       - name: Test
         run: go test ./...
 

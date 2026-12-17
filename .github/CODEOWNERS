@@ -11,9 +11,9 @@
 # Default owner (also owns every "Escalate to a human" path in REVIEW.md)
 *    @Blaise1030
 
-# ── Editing: content forms, schema, design tokens, files, the Astro integration ──
+# ── Editing: content forms, schema, design tokens, files, the preview bridge ──
 /web/src/modules/content-schema/     @Blaise1030
-/packages/astro/                     @Blaise1030
+/packages/bridge/                    @Blaise1030
 # content (moved to the module layout)
 /web/src/modules/content/            @Blaise1030
 /wails/content/                      @Blaise1030
@@ -75,9 +75,6 @@
 /web/src/modules/plugins/            @Blaise1030
 /wails/plugins/                      @Blaise1030
 /e2e/specs/plugins/                  @Blaise1030
-# The bridge inside site/ and the starter belongs to Editing (after the two folders above).
-/site/integrations/orso/             @Blaise1030
-/templates/astro-starter/integrations/orso/  @Blaise1030
 
 # ── Platform: layers, wiring, security, desktop app, CI and release ──
 # Listed last so shared seams stay with Platform even inside a feature team's folder.
