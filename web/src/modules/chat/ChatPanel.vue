@@ -958,6 +958,8 @@ defineExpose({ insert, insertReference, replaceReference, send: sendWithPageCont
           icon="i-hugeicons-sidebar-right"
           aria-label="Move chat to the sidebar"
           title="Move to sidebar"
+          class="group"
+          :ui="{ leadingIcon: 'transition-transform duration-200 ease-out [@media(hover:hover)]:group-hover:translate-x-0.5 motion-reduce:transition-none' }"
           data-testid="agent-dock-sidebar"
           @click="panelLayout.set('sidebar')"
         />
@@ -979,6 +981,8 @@ defineExpose({ insert, insertReference, replaceReference, send: sendWithPageCont
           icon="i-hugeicons-square-arrow-up-right"
           aria-label="Pop the chat out into a floating window"
           title="Pop out"
+          class="group"
+          :ui="{ leadingIcon: 'transition-transform duration-200 ease-out [@media(hover:hover)]:group-hover:translate-x-px [@media(hover:hover)]:group-hover:-translate-y-px motion-reduce:transition-none' }"
           data-testid="agent-pop-out"
           @click="panelLayout.set('floating')"
         />
@@ -1039,7 +1043,7 @@ defineExpose({ insert, insertReference, replaceReference, send: sendWithPageCont
       <Transition
         enter-active-class="transition duration-200 ease-out"
         enter-from-class="translate-y-2 opacity-0"
-        leave-active-class="transition duration-150 ease-in"
+        leave-active-class="transition duration-150 ease-out"
         leave-to-class="translate-y-2 opacity-0"
       >
         <div

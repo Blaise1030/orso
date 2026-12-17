@@ -25,11 +25,14 @@ const emit = defineEmits<{
 const fields = computed(() => questionFields(props.schema));
 const answers = ref<QuestionAnswers>({});
 const step = ref(0);
+/** Which way the last step went, so the next question slides in from that side; none on open. */
+const direction = ref<"forward" | "back" | null>(null);
 watch(
   () => props.schema,
   () => {
     answers.value = {};
     step.value = 0;
+    direction.value = null;
   },
 );
 
@@ -47,7 +50,15 @@ const showNext = computed(() => {
 function next() {
   if (!currentDone.value || props.busy) return;
   if (last.value) send();
-  else step.value++;
+  else {
+    direction.value = "forward";
+    step.value++;
+  }
+}
+
+function back() {
+  direction.value = "back";
+  step.value--;
 }
 
 function picked(field: QuestionField, value: string): boolean {
@@ -96,7 +107,16 @@ function send() {
     </div>
 
     <div class="flex min-h-0 flex-col gap-4 overflow-y-auto px-3 py-3">
-      <div v-for="field in current ? [current] : []" :key="field.key" class="flex flex-col gap-1.5" :data-testid="`chat-question-field-${field.key}`">
+      <div
+        v-for="field in current ? [current] : []"
+        :key="field.key"
+        :class="[
+          'flex flex-col gap-1.5',
+          direction && 'animate-in fade-in duration-150 ease-out motion-reduce:animate-none',
+          direction === 'forward' && 'slide-in-from-right-2',
+          direction === 'back' && 'slide-in-from-left-2',
+        ]"
+        :data-testid="`chat-question-field-${field.key}`">
         <div v-if="fields.length > 1 || field.title !== message">
           <p class="text-default text-sm">{{ field.title }}</p>
           <p v-if="field.description" class="text-muted text-xs">{{ field.description }}</p>
@@ -197,7 +217,7 @@ function send() {
         label="Back"
         :disabled="busy"
         data-testid="chat-question-back"
-        @click="step--"
+        @click="back"
       />
       <UButton
         v-if="showNext"

@@ -96,7 +96,7 @@ defineExpose({ expand, minimize, toggle, close: minimize });
     <Transition
       enter-active-class="transition duration-150 ease-out"
       enter-from-class="scale-90 opacity-0"
-      leave-active-class="transition duration-100 ease-in"
+      leave-active-class="transition duration-100 ease-out"
       leave-to-class="scale-90 opacity-0"
     >
       <div
@@ -127,10 +127,11 @@ defineExpose({ expand, minimize, toggle, close: minimize });
       title="Assistant — drag to move it to another edge"
       :class="cn(
         'pointer-events-auto absolute flex touch-none items-center justify-center rounded-full ring-1 select-none',
-        'bg-default text-muted ring-accented shadow-sm hover:bg-elevated hover:text-highlighted focus-visible:outline-primary focus-visible:outline-2 focus-visible:outline-offset-2',
-        drag ? 'cursor-grabbing scale-105' : 'cursor-grab transition-[left,top,transform] duration-200 ease-out hover:scale-105 active:scale-95',
+        'top-0 left-0 bg-default text-muted ring-accented shadow-sm hover:bg-elevated hover:text-highlighted focus-visible:outline-primary focus-visible:outline-2 focus-visible:outline-offset-2',
+        // Moves with `translate` (no layout per frame); hover grows it only with a real pointer.
+        drag ? 'cursor-grabbing scale-105' : 'cursor-grab transition-[translate,scale] duration-200 ease-out [@media(hover:hover)]:hover:scale-105 active:scale-95',
       )"
-      :style="{ left: `${fab.x}px`, top: `${fab.y}px`, width: `${FAB_SIZE}px`, height: `${FAB_SIZE}px` }"
+      :style="{ translate: `${fab.x}px ${fab.y}px`, width: `${FAB_SIZE}px`, height: `${FAB_SIZE}px` }"
       @pointerdown="onPointerDown"
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
