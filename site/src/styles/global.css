@@ -104,6 +104,7 @@
   --transition-duration-slow: 700ms;
   --motion-stagger: 45ms;
   --animate-rise: rise var(--transition-duration-slow) var(--ease-settle) both;
+  --animate-logos: logo-scroll 48s linear infinite;
   --animate-word: word-rise 900ms var(--ease-settle) both;
 
   @keyframes rise {
@@ -256,6 +257,20 @@
   background-size: var(--spacing-grid) var(--spacing-grid);
   background-position: center top;
   mask-image: radial-gradient(ellipse at 50% 30%, black 40%, transparent 85%);
+}
+
+/* Each half repeats the same sequence, including the trailing gap. */
+@keyframes logo-scroll {
+  to { translate: -50% 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .logo-track {
+    display: flex;
+    width: max-content;
+    animation: var(--animate-logos);
+  }
+  .logo-reverse { animation-direction: reverse; }
+  .logo-track:hover { animation-play-state: paused; }
 }
 
 /*

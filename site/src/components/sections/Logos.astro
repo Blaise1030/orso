@@ -24,8 +24,8 @@ const agents: Tile[] = [
   { name: "OpenCode", file: "opencode-mark" },
 ];
 const rows = [
-  { label: t("home.logos.stack"), tiles: stack },
-  { label: t("home.logos.agents"), tiles: agents },
+  { label: t("home.logos.stack"), tiles: stack, copies: 2, reverse: false },
+  { label: t("home.logos.agents"), tiles: agents, copies: 4, reverse: true },
 ];
 ---
 
@@ -37,23 +37,29 @@ const rows = [
     <p class="mt-4 text-body text-muted">{t("home.logos.body")}</p>
   </div>
 
-  <div class="mx-auto mt-10 max-w-3xl space-y-8 px-6">
+  <div class="mt-10 space-y-4 overflow-hidden motion-safe:mask-x-from-90%">
     {rows.map((row) => (
       <div>
-        <h3 class="mb-4 text-center text-label text-muted">{row.label}</h3>
-        <ul class="m-0 flex list-none flex-wrap justify-center gap-x-8 gap-y-5 p-0">
-          {row.tiles.map((tile) => (
-            <li class="group/tile flex items-center gap-2 text-body font-medium text-ink">
-              <picture>
-                <source srcset={`/logos/${tile.file}-on-dark.svg`} media="(prefers-color-scheme: dark)" />
-                <img src={`/logos/${tile.file}.svg`} alt="" width="24" height="24" loading="lazy"
-                  class="size-6 object-contain opacity-75 grayscale transition duration-gentle ease-gentle group-hover/tile:opacity-100 group-hover/tile:grayscale-0" />
-              </picture>
-              {tile.name}
-              {tile.soon && <UBadge color="neutral" variant="outline" size="sm" label={t("home.logos.comingSoon")} />}
-            </li>
+        <h3 class="sr-only">{row.label}</h3>
+        <div class:list={["logo-track", row.reverse && "logo-reverse"]}>
+          {Array.from({ length: row.copies }, (_, copy) => (
+            <ul class:list={["m-0 flex list-none gap-4 p-0 pr-4 motion-reduce:flex-wrap motion-reduce:justify-center motion-reduce:pr-0", copy > 0 && "motion-reduce:hidden"]} aria-hidden={copy > 0 ? "true" : undefined}>
+              {row.tiles.map((tile) => (
+                <li class="group/tile flex h-32 w-52 shrink-0 flex-col justify-between rounded-xl bg-sand p-5">
+                  <div class="flex items-start justify-between gap-2">
+                    <picture>
+                      <source srcset={`/logos/${tile.file}-on-dark.svg`} media="(prefers-color-scheme: dark)" />
+                      <img src={`/logos/${tile.file}.svg`} alt="" width="28" height="28" loading="lazy"
+                        class="size-7 object-contain opacity-60 grayscale transition duration-gentle ease-gentle group-hover/tile:opacity-100 group-hover/tile:grayscale-0" />
+                    </picture>
+                    {tile.soon && <UBadge color="neutral" variant="outline" size="sm" class="rounded-full" label={t("home.logos.comingSoon")} />}
+                  </div>
+                  <span class="text-body font-medium text-ink">{tile.name}</span>
+                </li>
+              ))}
+            </ul>
           ))}
-        </ul>
+        </div>
       </div>
     ))}
   </div>
