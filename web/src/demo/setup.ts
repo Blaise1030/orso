@@ -137,6 +137,14 @@ export function githubSignOut() {
   return { signedOut: true as const };
 }
 
+/** `POST /api/setup/terminal`: no real Terminal in a browser, so the command "finishes" a moment later and the wizard's polling sees it. */
+export function runInTerminal(command: string) {
+  const script = terminalScript(command);
+  if (!script) return { body: { error: { code: "BAD_REQUEST", message: "not a setup command" } }, status: 400 };
+  void sleep(1500).then(script.done);
+  return { body: { opened: true as const } };
+}
+
 /** What the built-in terminal prints for a setup command, and what the command changes. */
 export function terminalScript(command: string): { lines: string[]; done: () => void } | null {
   for (const [id, guide] of Object.entries(INSTALL_GUIDES)) {

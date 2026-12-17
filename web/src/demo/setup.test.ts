@@ -24,6 +24,15 @@ describe("demo first-run setup", () => {
     expect(setup.terminalScript("rm -rf /")).toBeNull();
   });
 
+  it("'Run in Terminal' installs the assistant a moment later, and refuses other commands", async () => {
+    vi.useFakeTimers();
+    expect(setup.runInTerminal(INSTALL_GUIDES.claude!.install)).toEqual({ body: { opened: true } });
+    await vi.runAllTimersAsync();
+    expect(setup.setupStatus().providers.find((p) => p.id === "claude")).toMatchObject({ installed: true });
+    expect(setup.runInTerminal("rm -rf /").status).toBe(400);
+    vi.useRealTimers();
+  });
+
   it("downloads the site builder with progress events", async () => {
     vi.useFakeTimers();
     const events: unknown[] = [];
