@@ -27,7 +27,6 @@ import {
   toolLabel,
   type AgentErrorData,
   type CheckpointData,
-  type MessageGroup,
   type ToolInput,
 } from "./parts";
 import { segmentReferences } from "./references";
@@ -88,9 +87,11 @@ async function copyText() {
 /** Attached images that failed to load (e.g. a cross-site daemon); shown as file chips. */
 const broken = reactive(new Set<string>());
 
-/** Finished steps follow Appearance; in-flight “Working…” always stays visible. */
-const showStepsGroup = (group: Extract<MessageGroup, { kind: "steps" }>) =>
-  group.working || chatSteps.enabled.value;
+/**
+ * Steps follow Appearance, running or not: a group that showed only while running would push the
+ * chat down and pull it back on every step. The panel's own “Working on it…” covers the wait.
+ */
+const showStepsGroup = () => chatSteps.enabled.value;
 
 /** Agent text is untrusted: replacing the parser's default `html` plugin leaves raw HTML as escaped text. */
 const parserOptions: StreamMarkdownParserOptions = { plugins: [{ name: "html" }] };
@@ -293,7 +294,7 @@ function act(action: "setup" | "signIn" | "retry", data: unknown) {
         <template v-for="(group, i) in groups" :key="i">
           <template v-if="group.kind === 'steps'">
             <UChatTool
-              v-if="showStepsGroup(group)"
+              v-if="showStepsGroup()"
               data-testid="chat-steps"
               :data-status="group.working ? 'running' : undefined"
               :text="stepsTitle(group)"

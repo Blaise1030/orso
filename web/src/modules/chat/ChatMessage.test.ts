@@ -300,7 +300,7 @@ describe("ChatMessage", () => {
     w.unmount();
   });
 
-  it("hides finished steps when the appearance preference is off, but still shows Working…", async () => {
+  it("hides steps, finished or running, when the appearance preference is off", async () => {
     useChatSteps().set(false);
     const done = await render([
       { type: "step-start" },
@@ -314,7 +314,8 @@ describe("ChatMessage", () => {
     const running = await render([
       { type: "dynamic-tool", toolName: "shell", toolCallId: "t1", state: "input-available", input: { command: "ls" } },
     ]);
-    expect(running.find("[data-testid='chat-steps']").text()).toContain("Working…");
+    // A running group that appeared and vanished would shift the chat on every step.
+    expect(running.find("[data-testid='chat-steps']").exists()).toBe(false);
     running.unmount();
   });
 
