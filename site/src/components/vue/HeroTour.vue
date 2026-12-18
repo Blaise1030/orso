@@ -32,15 +32,12 @@ const holding = ref(false); // hover or keyboard focus inside the window
 const inView = ref(false);
 const reducedMotion = ref(true); // until mounted: no progress line in the static HTML
 const root = ref<HTMLElement | null>(null);
-const thumbs = ref<HTMLElement[]>([]);
 
 const playing = computed(() => !paused.value && !holding.value && inView.value);
 
 function go(index: number) {
   const count = props.slides.length;
   active.value = (index + count) % count;
-  // Keep the active thumbnail visible when the strip scrolls (small screens).
-  thumbs.value[active.value]?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
 }
 
 const showLabel = (slide: TourSlide) => props.labels.show.replace("{label}", slide.label);
@@ -141,7 +138,6 @@ onBeforeUnmount(() => {
     <ul class="m-0 mt-6 flex list-none gap-4 overflow-x-auto px-1 py-3 max-lg:mask-x-from-85% max-lg:px-6 md:justify-center">
       <li v-for="(slide, index) in props.slides" :key="slide.shot.id" class="shrink-0">
         <button
-          ref="thumbs"
           type="button"
           class="tour-thumb"
           :aria-label="showLabel(slide)"
