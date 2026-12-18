@@ -49,11 +49,11 @@ func turnEnd(m *Manager, d TurnEndDeps, ended TurnEnded) {
 		}
 	}
 	out, err := checkpoints.FinishTurn(d.Events, d.Projects, ended.ProjectID, summary, d.PendingUpdate)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "orso: checkpoint after chat turn failed: %v\n", err)
-		return
-	}
 	switch {
+	case err != nil:
+		// Say why in the chat (e.g. the commit couldn't be signed), or the edits silently stay uncommitted.
+		fmt.Fprintf(os.Stderr, "orso: checkpoint after chat turn failed: %v\n", err)
+		m.Record(ended.ProjectID, ended.ChatID, CheckpointChunk("", "", nil, err.Error()))
 	case out.Committed != nil:
 		m.Record(ended.ProjectID, ended.ChatID, CheckpointChunk(out.Committed.Sha, out.Committed.Summary, out.Files, ""))
 	case out.Blocked != "":

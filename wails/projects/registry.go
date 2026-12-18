@@ -659,7 +659,9 @@ func (r *Registry) scaffold(dir string, source Source, identity Identity) error 
 		if err := git(dir, nil, 0, "add", "-A"); err != nil {
 			return err
 		}
-		return git(dir, nil, 0, "commit", "-m", "Initial commit from astro-starter template")
+		// platform.Run, so the commit is signed when the user's git config asks for it.
+		_, err := platform.Run(dir, "commit", "-m", "Initial commit from astro-starter template")
+		return err
 	}
 	// Into the (empty) directory just created.
 	if err := git(dir, source.Env, cloneTimeout, "clone", "--", source.URL, "."); err != nil {
