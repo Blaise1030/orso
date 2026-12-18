@@ -82,3 +82,31 @@ func UseFake(t testing.TB) *FakeGit {
 	Use(t, platform.ManagedGit(f.Launcher))
 	return f
 }
+
+// FakeSigner is a gpg.program that signs anything (ok) or always fails with "No secret key".
+// args is the arguments git last ran it with, "" when it never ran.
+func FakeSigner(t *testing.T, ok bool) (program string, args func() string) {
+	t.Helper()
+	dir := t.TempDir()
+	program, marker := filepath.Join(dir, "gpg"), filepath.Join(dir, "called")
+	body := "#!/bin/sh\ncat >/dev/null\necho \"$*\" >'" + marker + "'\n"
+	if ok {
+		body += "echo '[GNUPG:] SIG_CREATED ' >&2\necho '-----BEGIN PGP SIGNATURE-----'\necho fake\necho '-----END PGP SIGNATURE-----'\n"
+	} else {
+		body += "echo 'gpg: signing failed: No secret key' >&2\nexit 2\n"
+	}
+	if err := os.WriteFile(program, []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return program, func() string { b, _ := os.ReadFile(marker); return strings.TrimSpace(string(b)) }
+}
+
+// IsSigned is whether commit rev in repo carries a signature.
+func IsSigned(t *testing.T, repo, rev string) bool {
+	t.Helper()
+	out, err := exec.Command("git", "-C", repo, "cat-file", "-p", rev).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Contains(string(out), "\ngpgsig ")
+}

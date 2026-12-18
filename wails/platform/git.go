@@ -18,8 +18,18 @@ import (
 
 // Git runs git with orso's fixed config. index, when set, becomes GIT_INDEX_FILE; env adds
 // variables for this one call.
+// A commit is signed when the repo's git config says commit.gpgsign=true; git commit reads
+// that itself, commit-tree only signs with -S.
 func Git(dir, index string, env []string, args ...string) (string, error) {
-	cmd, err := GitCommand(append([]string{"-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "-c", "core.quotepath=off"}, args...)...)
+	fixed := []string{"-c", "core.hooksPath=/dev/null", "-c", "core.quotepath=off"}
+	signing := len(args) > 0 && (args[0] == "commit" || args[0] == "commit-tree") && signsCommits(dir)
+	switch {
+	case !signing:
+		fixed = append(fixed, "-c", "commit.gpgsign=false")
+	case args[0] == "commit-tree":
+		args = append([]string{"commit-tree", "-S"}, args[1:]...)
+	}
+	cmd, err := GitCommand(append(fixed, args...)...)
 	if err != nil {
 		return "", err
 	}
@@ -34,9 +44,23 @@ func Git(dir, index string, env []string, args ...string) (string, error) {
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if err != nil {
+		if signing {
+			return "", GitErr("Couldn't sign the commit: " + strings.TrimSpace(stderr.String()))
+		}
 		return "", &GitFailure{Args: args, Err: err, Stderr: strings.TrimSpace(stderr.String())}
 	}
 	return string(out), nil
+}
+
+// signsCommits is whether dir's git config (repo, global or system) asks for signed commits.
+func signsCommits(dir string) bool {
+	cmd, err := GitCommand("config", "--bool", "--get", "commit.gpgsign")
+	if err != nil {
+		return false
+	}
+	cmd.Dir = dir
+	out, err := cmd.Output()
+	return err == nil && strings.TrimSpace(string(out)) == "true"
 }
 
 // GitFailure is a git command that failed; callers map it to an Error.
