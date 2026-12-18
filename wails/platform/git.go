@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -23,16 +24,24 @@ import (
 func Git(dir, index string, env []string, args ...string) (string, error) {
 	fixed := []string{"-c", "core.hooksPath=/dev/null", "-c", "core.quotepath=off"}
 	signing := len(args) > 0 && (args[0] == "commit" || args[0] == "commit-tree") && signsCommits(dir)
+	ctx := context.Background()
 	switch {
 	case !signing:
 		fixed = append(fixed, "-c", "commit.gpgsign=false")
 	case args[0] == "commit-tree":
 		args = append([]string{"commit-tree", "-S"}, args[1:]...)
 	}
-	cmd, err := GitCommand(append(fixed, args...)...)
+	if signing {
+		// Callers hold Lock(dir): a passphrase prompt nobody answers must not block the repo.
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, signTimeout)
+		defer cancel()
+	}
+	cmd, err := GitCommandContext(ctx, append(fixed, args...)...)
 	if err != nil {
 		return "", err
 	}
+	cmd.WaitDelay = time.Second // the signer may outlive git and hold stderr open
 	cmd.Dir = dir
 	if index != "" {
 		env = append(env, "GIT_INDEX_FILE="+index, "GIT_LITERAL_PATHSPECS=1")
@@ -44,12 +53,23 @@ func Git(dir, index string, env []string, args ...string) (string, error) {
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if err != nil {
-		if signing {
-			return "", GitErr("Couldn't sign the commit: " + strings.TrimSpace(stderr.String()))
+		msg := strings.TrimSpace(stderr.String())
+		switch {
+		case signing && ctx.Err() != nil:
+			return "", GitErr("Couldn't sign the commit: the signing program didn't answer within " + signTimeout.String())
+		case signing && signingFailed(msg):
+			return "", GitErr("Couldn't sign the commit: " + msg)
 		}
-		return "", &GitFailure{Args: args, Err: err, Stderr: strings.TrimSpace(stderr.String())}
+		return "", &GitFailure{Args: args, Err: err, Stderr: msg}
 	}
 	return string(out), nil
+}
+
+// signingFailed is whether git's stderr blames the signer (gpg, x509 or ssh-keygen), not
+// something else such as a bad tree or a missing identity.
+func signingFailed(stderr string) bool {
+	lower := strings.ToLower(stderr)
+	return strings.Contains(lower, "sign") || strings.Contains(lower, "gpg") || strings.Contains(lower, "ssh")
 }
 
 // signsCommits is whether dir's git config (repo, global or system) asks for signed commits.
@@ -425,3 +445,6 @@ func copyFile(from, to string) error {
 	}
 	return FromIO(err)
 }
+
+// signTimeout is how long a commit waits for the signer (a passphrase prompt) before giving up.
+var signTimeout = 2 * time.Minute

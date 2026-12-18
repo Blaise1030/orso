@@ -4,8 +4,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Blaise1030/orso/wails/platform"
 	"github.com/Blaise1030/orso/wails/platform/gittest"
@@ -23,7 +25,7 @@ func signingRepo(t *testing.T, sign bool, program string) string {
 	systemGit(t, repo, "add", "-A")
 	systemGit(t, repo, "commit", "-q", "-m", "first")
 	for _, kv := range [][2]string{{"user.name", "T"}, {"user.email", "t@e"}, {"user.signingkey", "ABC123"},
-		{"gpg.program", program}, {"commit.gpgsign", map[bool]string{true: "true", false: "false"}[sign]}} {
+		{"gpg.program", program}, {"commit.gpgsign", strconv.FormatBool(sign)}} {
 		systemGit(t, repo, "config", kv[0], kv[1])
 	}
 	if err := os.WriteFile(filepath.Join(repo, "a.md"), []byte("b\n"), 0o644); err != nil {
@@ -103,5 +105,32 @@ func TestASigningFailureMakesNoCommitAndSaysTheCommitCouldNotBeSigned(t *testing
 				t.Fatalf("a.md = %q, want the edit kept", got)
 			}
 		})
+	}
+}
+
+func TestACommitThatFailsForAnotherReasonIsNotBlamedOnSigning(t *testing.T) {
+	program, _ := gittest.FakeSigner(t, true)
+	repo := signingRepo(t, true, program)
+	_, err := platform.Run(repo, "commit-tree", "4b825dc642cb6eb9a060e54bf8d69288fbee4904", "-p", strings.Repeat("0", 40), "-m", "x")
+	if err == nil || strings.Contains(err.Error(), "Couldn't sign the commit") {
+		t.Fatalf("err = %v, want git's own error, not a signing one", err)
+	}
+}
+
+func TestASignerThatNeverAnswersGivesUpWithoutACommit(t *testing.T) {
+	restore := platform.SetSignTimeout(300 * time.Millisecond)
+	defer restore()
+	program := filepath.Join(t.TempDir(), "gpg")
+	if err := os.WriteFile(program, []byte("#!/bin/sh\nsleep 30\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	repo := signingRepo(t, true, program)
+	before, start := head(t, repo), time.Now()
+	err := platform.CheckpointPaths(repo, "edit", []string{"a.md"})
+	if err == nil || !strings.HasPrefix(err.Error(), "Couldn't sign the commit: ") || time.Since(start) > 10*time.Second {
+		t.Fatalf("err = %v after %s, want a signing error well before the signer's 30 s", err, time.Since(start))
+	}
+	if head(t, repo) != before {
+		t.Fatal("HEAD moved although signing timed out")
 	}
 }

@@ -3,6 +3,7 @@ package projects
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -14,7 +15,7 @@ import (
 func signingGlobally(t *testing.T, sign, ok bool) (args func() string) {
 	program, args := gittest.FakeSigner(t, ok)
 	global := filepath.Join(t.TempDir(), "gitconfig")
-	config := "[commit]\n\tgpgsign = " + map[bool]string{true: "true", false: "false"}[sign] +
+	config := "[commit]\n\tgpgsign = " + strconv.FormatBool(sign) +
 		"\n[gpg]\n\tprogram = " + program + "\n[user]\n\tsigningkey = ABC123\n"
 	if err := os.WriteFile(global, []byte(config), 0o644); err != nil {
 		t.Fatal(err)

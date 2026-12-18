@@ -1,6 +1,7 @@
 package changes
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -12,7 +13,7 @@ import (
 func resolve(t *testing.T, sign, ok bool) (dir, commit string, args func() string, err error) {
 	dir, tip, incoming := conflictFixture(t, "base\n", "yours\n", "latest\n")
 	program, args := gittest.FakeSigner(t, ok)
-	gitq(t, dir, "config", "commit.gpgsign", map[bool]string{true: "true", false: "false"}[sign])
+	gitq(t, dir, "config", "commit.gpgsign", strconv.FormatBool(sign))
 	gitq(t, dir, "config", "gpg.program", program)
 	gitq(t, dir, "config", "user.signingkey", "ABC123")
 	commit, err = MergeCommit(dir, gitq(t, dir, "rev-parse", tip+"^{tree}"), tip, incoming, Identity{"Ada", "ada@example.com"}, "Resolve")
