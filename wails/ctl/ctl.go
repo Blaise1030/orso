@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -32,6 +33,10 @@ var Commands = []struct{ Name, Help string }{
 	{"refresh-preview", "Remount the preview iframe in the app UI."},
 	{"refresh-content", "Reload Content collections, entry lists, and the open entry in the app UI."},
 	{"screenshot", "A PNG of a preview page (" + screenshotFlags + "): prints its path and size."},
+	{"navigate", "Open a page of the site in the preview (--path /blog)."},
+	{"click", "Click an element in the preview, with a pointer the person sees (--selector CSS)."},
+	{"hover", "Move the pointer onto an element in the preview (--selector CSS)."},
+	{"type", "Click a field in the preview and type into it (--selector CSS --text TEXT)."},
 }
 
 const screenshotFlags = "--path /about, default /; --device desktop|tablet|mobile, default desktop"
@@ -66,9 +71,28 @@ func Run(cmd string, args []string) int {
 
 // RunWith reads ORSO_* through lookup: pretty JSON on stdout, errors on stderr.
 func RunWith(cmd string, args []string, lookup func(string) (string, bool), stdout, stderr io.Writer) int {
+	// An agent finding its way (`ctl --help`, `ctl help`, a mistyped name) gets every command.
+	if !IsCommand(cmd) {
+		w, code := stdout, 0
+		if cmd != "--help" && cmd != "-h" && cmd != "help" {
+			fmt.Fprintf(stderr, "orso ctl: unknown command %q\n\n", cmd)
+			w, code = stderr, 2
+		}
+		fmt.Fprintln(w, "Usage: \"$ORSO_HOOK_EXE\" ctl <command> [OPTIONS]  (prints JSON)\n\nCommands:")
+		for _, c := range Commands {
+			fmt.Fprintf(w, "  %-16s %s\n", c.Name, c.Help)
+		}
+		return code
+	}
 	out, err := call(cmd, args, lookup)
 	if errors.Is(err, flag.ErrHelp) {
-		fmt.Fprintf(stdout, "Usage: orso ctl %s [OPTIONS]\n\nOptions: %s\n", cmd, screenshotFlags)
+		flags := screenshotFlags
+		if cmd == "navigate" {
+			flags = "--path /a/page"
+		} else if cmd != "screenshot" {
+			flags = "--selector CSS (one visible element)" + map[bool]string{true: "; --text TEXT", false: ""}[cmd == "type"]
+		}
+		fmt.Fprintf(stdout, "Usage: orso ctl %s [OPTIONS]\n\nOptions: %s\n", cmd, flags)
 		return 0
 	}
 	if err != nil {
@@ -114,6 +138,27 @@ func call(cmd string, args []string, lookup func(string) (string, bool)) (string
 // page and size are checked by the daemon's own rule.
 func parseArgs(cmd string, args []string) (map[string]string, error) {
 	unexpected := func(arg string) error { return usageError{fmt.Errorf("unexpected argument '%s' found", arg)} }
+	if slices.Contains(preview.ActKinds, cmd) {
+		return parseActArgs(cmd, args)
+	}
+	if cmd == "navigate" {
+		fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
+		fs.SetOutput(io.Discard)
+		path := fs.String("path", "", "")
+		if err := fs.Parse(args); errors.Is(err, flag.ErrHelp) {
+			return nil, err
+		} else if err != nil {
+			return nil, usageError{err}
+		}
+		if fs.NArg() > 0 || *path == "" {
+			return nil, usageError{errors.New("usage: orso ctl navigate --path /blog")}
+		}
+		p, _, err := preview.ShotTarget(*path, "")
+		if err != nil {
+			return nil, usageError{err}
+		}
+		return map[string]string{"path": p}, nil
+	}
 	if cmd != "screenshot" {
 		if len(args) > 0 {
 			return nil, unexpected(args[0])
@@ -137,6 +182,30 @@ func parseArgs(cmd string, args []string) (map[string]string, error) {
 		return nil, usageError{err}
 	}
 	return map[string]string{"path": p, "device": d}, nil
+}
+
+// parseActArgs: click and hover take --selector, type also --text; checked by the daemon's rule.
+func parseActArgs(cmd string, args []string) (map[string]string, error) {
+	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	selector := fs.String("selector", "", "")
+	text := fs.String("text", "", "")
+	if err := fs.Parse(args); errors.Is(err, flag.ErrHelp) {
+		return nil, err
+	} else if err != nil {
+		return nil, usageError{err}
+	}
+	if fs.NArg() > 0 {
+		return nil, usageError{fmt.Errorf("unexpected argument '%s' found", fs.Arg(0))}
+	}
+	if err := preview.ActTarget(cmd, *selector, *text); err != nil {
+		return nil, usageError{err}
+	}
+	fields := map[string]string{"selector": *selector}
+	if cmd == "type" {
+		fields["text"] = *text
+	}
+	return fields, nil
 }
 
 func send(url string, body []byte) (json.RawMessage, error) {

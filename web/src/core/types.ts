@@ -524,6 +524,29 @@ export interface PreviewCaptureEvent {
   device: "desktop" | "tablet" | "mobile";
 }
 
+/**
+ * An agent asked to use the preview (`orso ctl click|hover|type`). The window showing the
+ * preview acts and answers `POST /api/projects/{projectId}/actions/{requestId}`.
+ */
+export interface PreviewActEvent {
+  type: "preview.act";
+  projectId: string;
+  requestId: string;
+  action: "click" | "hover" | "type";
+  /** A CSS selector that must match one visible element. */
+  selector: string;
+  /** What to type; empty for click and hover. */
+  text: string;
+}
+
+/** An agent opened a page of the site in the preview (`orso ctl navigate --path`). */
+export interface PreviewNavigateEvent {
+  type: "preview.navigate";
+  projectId: string;
+  /** A path on the project's preview, checked by the daemon. */
+  path: string;
+}
+
 /** The dev server is about to reinstall the draft's packages (its deps changed). */
 export interface PreviewDepsInstallingEvent {
   type: "preview.deps_installing";
@@ -580,6 +603,8 @@ export type DaemonEvent =
   | ChangesUpdatedEvent
   | PreviewReloadEvent
   | PreviewCaptureEvent
+  | PreviewActEvent
+  | PreviewNavigateEvent
   | PreviewDepsInstallingEvent
   | ContentRefreshEvent
   | ChatTurnEvent

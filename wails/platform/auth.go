@@ -26,6 +26,10 @@ var hookPaths = []string{
 	"/api/ctl/refresh-preview",
 	"/api/ctl/refresh-content",
 	"/api/ctl/screenshot",
+	"/api/ctl/click",
+	"/api/ctl/navigate",
+	"/api/ctl/hover",
+	"/api/ctl/type",
 }
 
 // ctEq is constant-time string equality (length is not hidden).

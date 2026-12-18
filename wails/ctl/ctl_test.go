@@ -214,3 +214,61 @@ func TestOtherCommandsTakeNoArguments(t *testing.T) {
 		t.Fatalf("%q", errOut.String())
 	}
 }
+
+// The agent's preview commands send their flags to the daemon; a missing selector or text is a
+// usage error (exit 2) and sends nothing.
+func TestPreviewCommandsSendTheirFlagsAndRefuseMissingOnes(t *testing.T) {
+	url, seen := stub(t, 200, `{"action":"click","element":"<button> Buy"}`)
+	for _, c := range []struct {
+		cmd  string
+		args []string
+	}{
+		{"navigate", []string{"--path", "/blog"}},
+		{"click", []string{"--selector", "#buy"}},
+		{"hover", []string{"--selector=nav a"}},
+		{"type", []string{"--selector", "input[name=q]", "--text", "hello world"}},
+	} {
+		if code := RunWith(c.cmd, c.args, env(url), io.Discard, io.Discard); code != 0 {
+			t.Fatal(c, code)
+		}
+	}
+	want := []string{
+		`{"path":"/blog","project":"site","token":"tok"}`,
+		`{"project":"site","selector":"#buy","token":"tok"}`,
+		`{"project":"site","selector":"nav a","token":"tok"}`,
+		`{"project":"site","selector":"input[name=q]","text":"hello world","token":"tok"}`,
+	}
+	if got := seen(); !reflect.DeepEqual(got, want) {
+		t.Fatal(got)
+	}
+	for _, c := range []struct {
+		cmd  string
+		args []string
+	}{{"click", nil}, {"type", []string{"--selector", "#q"}}, {"navigate", nil}} {
+		if code := RunWith(c.cmd, c.args, env(url), io.Discard, io.Discard); code != 2 {
+			t.Fatal(c, code)
+		}
+	}
+	if len(seen()) != len(want) {
+		t.Fatal("sent a bad command", seen())
+	}
+}
+
+// `ctl` alone, `ctl help` and a mistyped name list every command, the agent's new ones included.
+func TestHelpListsThePreviewCommands(t *testing.T) {
+	for _, c := range []struct {
+		cmd  string
+		code int
+	}{{"help", 0}, {"--help", 0}, {"clik", 2}} {
+		var out, errs strings.Builder
+		if code := RunWith(c.cmd, nil, env("http://127.0.0.1:1"), &out, &errs); code != c.code {
+			t.Fatal(c, code)
+		}
+		text := out.String() + errs.String()
+		for _, name := range []string{"navigate", "click", "hover", "type", "screenshot"} {
+			if !strings.Contains(text, "  "+name+" ") {
+				t.Fatal(c.cmd, name, text)
+			}
+		}
+	}
+}

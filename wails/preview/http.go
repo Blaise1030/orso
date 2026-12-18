@@ -23,6 +23,7 @@ type Service struct {
 	Origins     *Origins
 	DevServers  *DevServers
 	Screenshots *Screenshots
+	Actions     *Actions
 }
 
 // Register adds the routes of src/preview/http.rs and the legacy /preview/{id}/… redirect.
@@ -31,6 +32,7 @@ func Register(mux *http.ServeMux, s *Service) {
 	mux.HandleFunc("POST /api/projects/{id}/devserver/restart", s.restart)
 	mux.HandleFunc("GET /api/projects/{id}/preview", s.preview)
 	mux.HandleFunc("POST /api/projects/{id}/screenshots/{request}", s.answerScreenshot)
+	mux.HandleFunc("POST /api/projects/{id}/actions/{request}", s.answerAction)
 	mux.HandleFunc("GET /api/projects/{id}/pins", s.listPins)
 	mux.HandleFunc("POST /api/projects/{id}/pins", s.createPin)
 	mux.HandleFunc("PATCH /api/projects/{id}/pins/{pin}", s.patchPin)
@@ -81,6 +83,20 @@ func (s *Service) answerScreenshot(w http.ResponseWriter, r *http.Request) {
 		if err == nil {
 			ct, _, _ := strings.Cut(r.Header.Get("Content-Type"), ";")
 			err = s.Screenshots.Answer(id, r.PathValue("request"), strings.TrimSpace(ct), body)
+		}
+	}
+	platform.Reply(w, http.StatusOK, map[string]any{"ok": true}, err)
+}
+
+// POST /api/projects/{id}/actions/{request}: {"action", "element"} or {"error": message}.
+func (s *Service) answerAction(w http.ResponseWriter, r *http.Request) {
+	id, err := s.project(r)
+	if err == nil {
+		var body []byte
+		if body, err = io.ReadAll(http.MaxBytesReader(w, r.Body, 16*1024)); err != nil {
+			err = platform.BadReq(err.Error())
+		} else {
+			err = s.Actions.Answer(id, r.PathValue("request"), body)
 		}
 	}
 	platform.Reply(w, http.StatusOK, map[string]any{"ok": true}, err)

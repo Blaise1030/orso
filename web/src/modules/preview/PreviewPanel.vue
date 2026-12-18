@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { useElementSize, useEventListener } from "@vueuse/core";
 import type { DropdownMenuItem, SplitterItem } from "@nuxt/ui";
 import UButton from "@nuxt/ui/components/Button.vue";
@@ -14,11 +14,11 @@ import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import { isCrossSite } from "@/core/config";
 import { useDaemon } from "@/core/daemon";
 import { type PreviewAccess, previewHref, previewOrigin } from "@/core/previewOrigin";
-import type { DevserverState } from "@/core/types";
+import type { DevserverState, PreviewActEvent } from "@/core/types";
 import { CleanupChangeButton } from "@/modules/changes";
 import { frameHref, framePath } from "@orso/utils";
 import { type PickedElement, relativeFile } from "./elementPicker";
-import { BRIDGE_TYPE, dataUrlToBlob, isBridgeMessage } from "./frameBridge";
+import { BRIDGE_TYPE, dataUrlToBlob, isBridgeMessage, type BridgeMessage } from "./frameBridge";
 import { useChatPanelLayout } from "@/lib/chatPanelLayout";
 import { isMacPlatform } from "@/lib/desktop";
 import { useActionHandler } from "@/lib/keybindingDispatch";
@@ -213,6 +213,22 @@ const LABEL: Record<DevserverState, string> = {
 // --- Browser shell ---------------------------------------------------------------------------
 
 const frame = ref<HTMLIFrameElement | null>(null);
+const offNavigate = daemon.on("preview.navigate", (e) => {
+  if (e.projectId === props.projectId) goTo(framePath(new URL(e.path, "http://frame.invalid").href, "/"));
+});
+onBeforeUnmount(offNavigate);
+/** The agent is driving the page (`orso ctl click|hover|type`): shows the glow. */
+const controlling = ref(false);
+const offAct = daemon.on("preview.act", (e) => {
+  if (e.projectId !== props.projectId) return;
+  controlling.value = true;
+  void actInFrame(e)
+    .catch((err: unknown) => ({ error: err instanceof Error ? err.message : String(err) }))
+    .then((answer) => daemon.api.answerAction(e.projectId, e.requestId, answer))
+    .catch(() => {})
+    .finally(() => setTimeout(() => (controlling.value = false), 300));
+});
+onBeforeUnmount(offAct);
 /**
  * On the canvas: the frame the bridge drives (the one you clicked into, else Desktop). Picking,
  * page details and the address bar follow it; appearance goes to every canvas frame.
@@ -320,6 +336,97 @@ watch(canvasTarget, (now, before) => {
   refreshPageDetails();
 });
 
+/**
+ * The page the frame is on, from its bridge: it feeds the address bar
+ * and the reload target, and it is the only way the back/forward stack learns where the reader went.
+ */
+function onFramePath(url: string) {
+  const path = framePath(url, "/");
+  if (!history.visit(path)) {
+    // The page the frame was sent away from reported in again: either late, or it reloaded
+    // itself and cancelled the navigation (the dev server tells open pages to reload after a
+    // save). Load the requested page again; a few tries, so a page that sends the frame
+    // straight back can't loop.
+    const want = history.awaiting();
+    if (want && retries < MAX_NAV_RETRIES) {
+      retries++;
+      retryNonce.value++;
+      startHref.value = loadHref(want);
+    }
+    return;
+  }
+  retries = 0;
+  store.setFramePath(props.projectId, history.current.value);
+  // Re-audit after client-side navigations reported by the bridge.
+  refreshPageDetails();
+}
+
+// --- The agent using the page through the bridge (iframe preview) -----------------------------
+
+type ActReply = Extract<BridgeMessage, { op: "act:at" | "act:done" }>;
+const actWaits = new Map<number, (reply: ActReply | null) => void>();
+let actSeq = 0;
+
+/** Send an act op to the page and wait for its reply (null: no answer in time). */
+function askFrame(op: "act:find" | "act:do", extra: Record<string, unknown>): Promise<ActReply | null> {
+  const id = ++actSeq;
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      actWaits.delete(id);
+      resolve(null);
+    }, 8000);
+    actWaits.set(id, (reply) => {
+      clearTimeout(timer);
+      actWaits.delete(id);
+      resolve(reply);
+    });
+    postToFrame(op, { id, ...extra });
+  });
+}
+
+/**
+ * The agent's pointer over the frame: where it is (frame viewport px), how long its glide takes,
+ * its caption, and whether it is pressing. Drawn by the app over the iframe, never in the page.
+ */
+const agentPointer = ref<{ x: number; y: number; glide: number; caption: string; pressing: boolean; shown: boolean } | null>(null);
+let pointerFade: ReturnType<typeof setTimeout> | undefined;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** `orso ctl click|hover|type` on the iframe preview: find, glide there, then act. */
+async function actInFrame(e: PreviewActEvent): Promise<{ action: string; element: string } | { error: string }> {
+  if (!frameOrigin.value || !frame.value || state.value !== "ready") return { error: "The preview isn't showing a page right now." };
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const found = await askFrame("act:find", { action: e.action, selector: e.selector, smooth: !still });
+  if (!found) return { error: "The page didn't answer: it may still be loading, or orso's preview script isn't in it." };
+  if ("error" in found && found.error) return { error: found.error };
+  if (!("x" in found)) return { error: "The page didn't answer." };
+  clearTimeout(pointerFade);
+  const from = agentPointer.value ?? { x: frame.value.clientWidth / 2, y: frame.value.clientHeight / 2 };
+  const dist = Math.hypot(found.x - from.x, found.y - from.y);
+  const glide = still ? 0 : Math.round(Math.min(Math.max(dist / 1.2, 250), 650));
+  const verb = e.action === "click" ? "Clicking" : e.action === "hover" ? "Pointing at" : "Typing into";
+  agentPointer.value = { x: from.x, y: from.y, glide: 0, caption: `${verb} ${found.name}`, pressing: false, shown: true };
+  await nextTick();
+  agentPointer.value = { ...agentPointer.value, x: found.x, y: found.y, glide };
+  // Hover follows the pointer along its eased path.
+  const steps = glide ? 10 : 1;
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    const k = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+    setTimeout(() => postToFrame("act:move", { x: from.x + (found.x - from.x) * k, y: from.y + (found.y - from.y) * k }), glide * t);
+  }
+  await sleep(glide + 80);
+  if (e.action !== "hover") {
+    agentPointer.value = { ...agentPointer.value, pressing: true };
+    setTimeout(() => agentPointer.value && (agentPointer.value = { ...agentPointer.value, pressing: false }), 180);
+  }
+  const done = await askFrame("act:do", { action: e.action, x: found.x, y: found.y, text: e.text, smooth: !still });
+  pointerFade = setTimeout(() => agentPointer.value && (agentPointer.value = { ...agentPointer.value, shown: false }), 1500);
+  if (!done) return { error: "The page didn't answer: it may have navigated away mid-action." };
+  if ("error" in done && done.error) return { error: done.error };
+  return { action: e.action, element: found.element };
+}
+
 function onFrameMessage(e: MessageEvent) {
   // Only the framed page, and only while it is on the preview origin.
   if (!e.source || e.source !== bridgeFrame.value?.contentWindow) return;
@@ -328,29 +435,12 @@ function onFrameMessage(e: MessageEvent) {
   switch (e.data.op) {
     case "ready":
       return;
-    case "path": {
-      // The frame only reveals its page this way: it feeds the address bar and the reload
-      // target, and it is the only way the back/forward stack learns where the reader went.
-      const path = framePath(e.data.url, "/");
-      if (!history.visit(path)) {
-        // The page the frame was sent away from reported in again: either late, or it reloaded
-        // itself and cancelled the navigation (the dev server tells open pages to reload after a
-        // save). Load the requested page again; a few tries, so a page that sends the frame
-        // straight back can't loop.
-        const want = history.awaiting();
-        if (want && retries < MAX_NAV_RETRIES) {
-          retries++;
-          retryNonce.value++;
-          startHref.value = loadHref(want);
-        }
-        return;
-      }
-      retries = 0;
-      store.setFramePath(props.projectId, history.current.value);
-      // Re-audit after client-side navigations reported by the bridge.
-      refreshPageDetails();
+    case "path":
+      return onFramePath(e.data.url);
+    case "act:at":
+    case "act:done":
+      actWaits.get(e.data.id)?.(e.data);
       return;
-    }
     case "snapshot":
       applyAudit(auditHtml(e.data.html, framePath(e.data.url, "/"), e.data.url));
       return;
@@ -521,7 +611,15 @@ watch(
   },
 );
 
+/** orso started a page load in the frame (new address, reload, navigate or retry) that hasn't finished. */
+const frameLoading = ref(true);
+watch(
+  () => [props.projectId, startHref.value, store.reloadNonce, store.navigateNonce, retryNonce.value],
+  () => (frameLoading.value = true),
+);
+
 function onLoad() {
+  frameLoading.value = false;
   // The previous document's error went with it.
   pageError.value = null;
   // Introduce the app, so the bridge answers this origin from now on (and replays the page's
@@ -688,6 +786,11 @@ function navigate() {
   // Resolved on its own, so typing works before the preview origin is known.
   const path = framePath(new URL(frameHref(draft.value, "/"), "http://frame.invalid").href, "/");
   draft.value = null;
+  goTo(path);
+}
+
+/** Open `path` in the frame, as typing it in the address bar does (the agent's navigate too). */
+function goTo(path: string) {
   // The page the frame is showing or still loading: its report may arrive after this one.
   const leaving = currentPath.value;
   // The frame hides its path: remember the one we asked for, so a reload, a pick session and
@@ -1024,6 +1127,45 @@ function newPage() {
                   data-testid="preview-frame"
                   @load="onLoad"
                 />
+                <!-- Painted in the frame's own backdrop so the page doesn't flash; the spinner waits a beat, so fast loads show nothing. -->
+                <Transition leave-active-class="transition-opacity duration-150" leave-to-class="opacity-0">
+                  <div
+                    v-if="frameLoading"
+                    class="pointer-events-none absolute inset-0 flex items-center justify-center"
+                    :class="store.dark ? 'bg-neutral-950 text-neutral-400' : 'bg-white text-neutral-500'"
+                    data-testid="preview-frame-loading"
+                  >
+                    <div class="preview-loading-hint flex items-center gap-2 text-sm" role="status">
+                      <UIcon name="i-hugeicons-loading-03" class="size-4 animate-spin" aria-hidden="true" />
+                      <span>Loading page…</span>
+                    </div>
+                  </div>
+                </Transition>
+                <!-- The agent is driving the page: a glow inside the frame's edge. -->
+                <div
+                  v-if="controlling"
+                  class="preview-agent-glow pointer-events-none absolute inset-0"
+                  data-testid="preview-agent-glow"
+                  aria-hidden="true"
+                />
+                <span class="sr-only" role="status">{{ controlling ? "The assistant is using the preview" : "" }}</span>
+                <!-- The agent's pointer over the preview. -->
+                <div
+                  v-if="agentPointer"
+                  class="preview-agent-pointer pointer-events-none absolute top-0 left-0"
+                  :class="{ 'opacity-0': !agentPointer.shown }"
+                  :style="{
+                    transform: `translate(${agentPointer.x * (zoomed ? fit.scale : 1)}px, ${agentPointer.y * (zoomed ? fit.scale : 1)}px)`,
+                    transitionDuration: `${agentPointer.glide}ms, 300ms`,
+                  }"
+                  data-testid="preview-agent-pointer"
+                  aria-hidden="true"
+                >
+                  <svg width="15" height="21" viewBox="-1 -1 15 21" class="block transition-transform duration-100" :class="{ 'scale-[0.82]': agentPointer.pressing }" style="transform-origin: 0 0">
+                    <path d="M0 0 L0 17 L4.5 12.5 L7.5 19 L10 18 L7 11.5 L13 11.5 Z" fill="black" stroke="white" stroke-width="1.5" stroke-linejoin="round" />
+                  </svg>
+                  <span class="absolute top-5 left-4 rounded-md bg-neutral-900/90 px-2 py-1 text-xs font-medium whitespace-nowrap text-white">{{ agentPointer.caption }}</span>
+                </div>
                 <!-- A device-sized frame has no visible edge against the panel; outline it. -->
                 <div
                   v-if="store.device !== 'desktop'"
@@ -1083,3 +1225,31 @@ function newPage() {
     </div>
   </div>
 </template>
+
+<style scoped>
+/* The agent is driving the preview: an inner glow that breathes. */
+.preview-agent-glow {
+  box-shadow:
+    inset 0 0 0 2px color-mix(in oklab, var(--ui-primary) 85%, transparent),
+    inset 0 0 18px 2px color-mix(in oklab, var(--ui-primary) 55%, transparent);
+  animation: preview-agent-glow 1.6s ease-in-out infinite alternate;
+}
+@keyframes preview-agent-glow {
+  from { opacity: 0.6; }
+  to { opacity: 1; }
+}
+.preview-agent-pointer {
+  transition-property: transform, opacity;
+  transition-timing-function: cubic-bezier(0.45, 0, 0.55, 1), ease;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.35));
+}
+.preview-loading-hint {
+  animation: preview-loading-hint 0.2s ease-out 0.25s both;
+}
+@keyframes preview-loading-hint {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .preview-agent-glow { animation: none; }
+}
+</style>

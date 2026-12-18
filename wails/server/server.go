@@ -150,6 +150,7 @@ func New(cfg Config) (*Daemon, error) {
 
 	gh := github.Open(cfg.Github, stateDir)
 	chats := chat.NewManager(events, stateDir)
+	chats.Guide = assistant.AgentGuide()
 
 	// Preview: origins, dev servers, screenshots and the fs.change watcher.
 	pcfg := preview.Config{Token: cfg.Token, NoAuth: cfg.NoAuth, Origin: cfg.Origin, Port: cfg.Port,
@@ -166,7 +167,7 @@ func New(cfg Config) (*Daemon, error) {
 	devservers := preview.NewDevServers(preg, events, previewSettings{site}, opts, origins)
 	watcher := preview.NewWatcher(events)
 	previewSvc := &preview.Service{Config: pcfg, Projects: preg, Origins: origins, DevServers: devservers,
-		Screenshots: preview.NewScreenshots(stateDir, events)}
+		Screenshots: preview.NewScreenshots(stateDir, events), Actions: preview.NewActions(events)}
 
 	// Changes, with the sync chat and conflict previews.
 	var chatDeps chat.Deps
