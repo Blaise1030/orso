@@ -296,8 +296,9 @@ func replyTo(t *testing.T, c *acpClient, sid, text string) string {
 func TestTheGuideGoesWithTheFirstTurnOnly(t *testing.T) {
 	c, sid := spawnFake(t)
 	c.guide = "GUIDE-MARK: run orso ctl"
-	if first := replyTo(t, c, sid, "hi"); !strings.Contains(first, "GUIDE-MARK") || !strings.Contains(first, "hi") {
-		t.Fatalf("first turn should carry the guide and the message: %q", first)
+	// The person's text comes first, so an agent that reads a leading /command still sees it.
+	if first := replyTo(t, c, sid, "/review hi"); !strings.Contains(first, "GUIDE-MARK") || strings.Index(first, "/review hi") > strings.Index(first, "GUIDE-MARK") {
+		t.Fatalf("first turn should carry the message, then the guide: %q", first)
 	}
 	if second := replyTo(t, c, sid, "again"); strings.Contains(second, "GUIDE-MARK") {
 		t.Fatalf("the guide went again: %q", second)

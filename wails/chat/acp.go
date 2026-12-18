@@ -474,7 +474,8 @@ func (c *acpClient) prompt(ctx context.Context, sid, text string) error {
 	blocks := []any{map[string]any{"type": "text", "text": text}}
 	withGuide := c.guide != "" && !c.guided
 	if withGuide {
-		blocks = append([]any{map[string]any{"type": "text", "text": "<orso-app-instructions>\n" + c.guide + "\n</orso-app-instructions>"}}, blocks...)
+		// After the person's text, so an agent that reads a leading /command still sees it first.
+		blocks = append(blocks, map[string]any{"type": "text", "text": "<orso-app-instructions>\n" + c.guide + "\n</orso-app-instructions>"})
 	}
 	c.rpcMu.Unlock()
 	err := c.writeLocked(map[string]any{"jsonrpc": "2.0", "id": id, "method": "session/prompt",
