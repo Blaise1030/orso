@@ -121,7 +121,7 @@
     "logos": {
       "label": "Works with your stack",
       "title": "Works with the stack you already have",
-      "body": "Astro, Markdown and GitHub for the site. Claude Code, Cursor, Codex or OpenCode for the agent. Use your existing Claude Code subscription, or whichever plan you already pay for. Orso adds no AI usage charges.",
+      "body": "Astro, Next.js, Nuxt or any npm site on GitHub. Claude Code, Cursor, Codex or OpenCode for the agent. Use your existing Claude Code subscription, or whichever plan you already pay for. Orso adds no AI usage charges.",
       "stack": "Stack",
       "agents": "Agents",
       "comingSoon": "Coming soon"
@@ -226,10 +226,10 @@
         },
         "skill": {
           "title": "Run the setup skill.",
-          "body": "It adds the integration and DESIGN.md (and orso.yml if needed) on a branch you review. Starting from scratch instead? Use the built-in Astro template."
+          "body": "It writes orso.yml (and DESIGN.md if you want one) on a branch you review. No orso code goes into your site. Starting from scratch instead? Use the built-in Astro template."
         }
       },
-      "requirements": "macOS 11 or later · Astro 7 · a GitHub repo",
+      "requirements": "macOS 11 or later · a site with a dev script · a GitHub repo",
       "requirementsLink": "Is my site compatible?",
       "shotAlt": "Orso's Projects screen, with the acme/site repository ready to open.",
       "shotCaption": "Open any repo you can push to, or start from the Astro template.",
@@ -248,7 +248,7 @@
       "items": {
         "sites": {
           "question": "Which sites does it work with, and what does it add to my repo?",
-          "answer": "Astro 7 sites with a main branch. New sites start from Orso's template. For an existing site, Orso adds a small integration and loads your collections through it. A setup skill makes those changes on a branch for you to review."
+          "answer": "Any site that starts with a dev script, including Astro, Next.js and Nuxt, on a main branch. New sites start from Orso's Astro template. For an existing site, an orso.yml at the repo root describes your collections; Orso adds no code to the site. A setup skill writes that file on a branch for you to review."
         },
         "live": {
           "question": "Who decides what goes live?",

@@ -14,7 +14,7 @@ orso doesn't install or update the assistants for you. To reinstall or update on
 
 ## Check your account
 
-Claude Code, Codex and Cursor need an account with that provider. Make sure you are signed in and your plan includes access. Claude Code uses your existing Claude Code subscription. If you don't have a plan, try **OpenCode**, which runs free models after a free sign-in. See [Choose an assistant](/help/choose-an-assistant/).
+Claude Code, Codex and Cursor need an account with that provider. Make sure you are signed in and your plan includes access. Claude Code uses your existing Claude Code subscription. If you don't have a plan, try **OpenCode**, which runs free models without an account. See [Choose an assistant](/help/choose-an-assistant/).
 
 ## Where orso keeps its tools
 
