@@ -16,6 +16,8 @@ test("the project header fits without overlap at every width", async ({ page, or
   await page.setViewportSize({ width: 1600, height: 800 });
   await expect(page.getByTestId("share-preview")).toBeVisible({ timeout: 30_000 });
 
+  // Which fold each width ended on: full buttons, icon-only buttons, or the menu.
+  const folds = new Set<string>();
   for (const width of [1440, 1280, 1100, 1000, 900, 800, 720, 600]) {
     await page.setViewportSize({ width, height: 800 });
     // Every button in the rail: none may overlap another, or reach past the rail.
@@ -28,6 +30,7 @@ test("the project header fits without overlap at every width", async ({ page, or
               .map((el) => ({ el, r: el.getBoundingClientRect() }))
               .filter(({ r }) => r.width > 0 && r.height > 0);
             const clash: string[] = [];
+            if (rail.left < -1 || rail.right > innerWidth + 1) clash.push("the rail leaves the window");
             for (const { el, r } of boxes) {
               if (r.left < rail.left - 1 || r.right > rail.right + 1) clash.push(`${el.textContent?.trim() || el.getAttribute("aria-label")} leaves the rail`);
             }
@@ -49,7 +52,11 @@ test("the project header fits without overlap at every width", async ({ page, or
         { message: `header at ${width}px` },
       )
       .toEqual([]);
+    const share = page.getByTestId("share-preview");
+    folds.add(!(await share.isVisible()) ? "menu" : (await share.innerText()).trim() ? "full" : "icons");
   }
+  // On the way down it folds in steps: labels go first, then the buttons go into the menu.
+  expect([...folds]).toEqual(["full", "icons", "menu"]);
 
   // With room, Share and Changes are buttons; short of room, they fold into one menu.
   await page.setViewportSize({ width: 1600, height: 800 });

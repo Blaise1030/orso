@@ -42,16 +42,22 @@ func TestTurnEndAppendsCheckpointChunk(t *testing.T) {
 	if _, blocked := cp["blocked"]; sha == "" || len(files) != 1 || files[0] != "note.md" || blocked || cp["summary"] != "Add sitemap and robots" {
 		t.Fatal(cp)
 	}
-	// The turn end refreshes Content but leaves the preview to hot reload.
+	// The turn end refreshes Content but leaves the preview to hot reload (both would be sent
+	// before the checkpoint, so they are queued by now).
+	refreshed := false
 	for drained := false; !drained; {
 		select {
 		case ev := <-events:
 			if strings.Contains(ev, `"preview.reload"`) {
 				t.Fatal("turn end remounted the preview:", ev)
 			}
+			refreshed = refreshed || strings.Contains(ev, `"content.refresh"`)
 		default:
 			drained = true
 		}
+	}
+	if !refreshed {
+		t.Fatal("turn end didn't refresh Content")
 	}
 	transcript := string(must(os.ReadFile(filepath.Join(e.stateDir(), e.project, "chats", id+".jsonl"))))
 	if !strings.Contains(transcript, `"type":"checkpoint"`) {

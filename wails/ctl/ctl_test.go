@@ -228,8 +228,13 @@ func TestPreviewCommandsSendTheirFlagsAndRefuseMissingOnes(t *testing.T) {
 		{"hover", []string{"--selector=nav a"}},
 		{"type", []string{"--selector", "input[name=q]", "--text", "hello world"}},
 	} {
-		if code := RunWith(c.cmd, c.args, env(url), io.Discard, io.Discard); code != 0 {
+		var out strings.Builder
+		if code := RunWith(c.cmd, c.args, env(url), &out, io.Discard); code != 0 {
 			t.Fatal(c, code)
+		}
+		// The agent reads what the window did from what the command prints.
+		if !strings.Contains(out.String(), `"element": "<button> Buy"`) {
+			t.Fatal(c.cmd, out.String())
 		}
 	}
 	want := []string{
@@ -244,7 +249,7 @@ func TestPreviewCommandsSendTheirFlagsAndRefuseMissingOnes(t *testing.T) {
 	for _, c := range []struct {
 		cmd  string
 		args []string
-	}{{"click", nil}, {"type", []string{"--selector", "#q"}}, {"navigate", nil}} {
+	}{{"click", nil}, {"hover", nil}, {"type", []string{"--selector", "#q"}}, {"navigate", nil}} {
 		if code := RunWith(c.cmd, c.args, env(url), io.Discard, io.Discard); code != 2 {
 			t.Fatal(c, code)
 		}
