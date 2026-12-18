@@ -172,6 +172,11 @@ var vcsDirs = []string{".git", ".hg", ".svn", ".bzr", "_darcs", ".fossil", ".jj"
 // CheckpointPaths commits only the given project-relative files as "checkpoint: <summary>",
 // through a private index so the user's staged changes are left alone. Requires a HEAD.
 func CheckpointPaths(dir, summary string, paths []string) error {
+	return CommitPaths(dir, checkpointPrefix+cleanSummary(summary), paths)
+}
+
+// CommitPaths is CheckpointPaths with message as the whole commit message.
+func CommitPaths(dir, message string, paths []string) error {
 	l := Lock(dir)
 	l.Lock()
 	defer l.Unlock()
@@ -291,7 +296,6 @@ func CheckpointPaths(dir, summary string, paths []string) error {
 	if _, err := runIndex(dir, prepared, append([]string{"reset", "--quiet", tree, "--"}, paths...)...); err != nil {
 		return err
 	}
-	message := checkpointPrefix + cleanSummary(summary)
 	sha, err := trimmed(runIndex(dir, commitIndex, "commit-tree", tree, "-p", head, "-m", message))
 	if err != nil {
 		return err

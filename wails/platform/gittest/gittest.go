@@ -84,12 +84,12 @@ func UseFake(t testing.TB) *FakeGit {
 }
 
 // FakeSigner is a gpg.program that signs anything (ok) or always fails with "No secret key".
-// args is the arguments git last ran it with, "" when it never ran.
+// args is the arguments of each run, one line per run, "" when it never ran.
 func FakeSigner(t *testing.T, ok bool) (program string, args func() string) {
 	t.Helper()
 	dir := t.TempDir()
 	program, marker := filepath.Join(dir, "gpg"), filepath.Join(dir, "called")
-	body := "#!/bin/sh\ncat >/dev/null\necho \"$*\" >'" + marker + "'\n"
+	body := "#!/bin/sh\ncat >/dev/null\necho \"$*\" >>'" + marker + "'\n"
 	if ok {
 		body += "echo '[GNUPG:] SIG_CREATED ' >&2\necho '-----BEGIN PGP SIGNATURE-----'\necho fake\necho '-----END PGP SIGNATURE-----'\n"
 	} else {
