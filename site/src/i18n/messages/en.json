@@ -217,16 +217,13 @@
       "title": "Set it up in an afternoon",
       "steps": {
         "download": {
-          "title": "Download the Mac app.",
-          "body": "Free and open source."
+          "title": "Download the Mac app."
         },
         "open": {
-          "title": "Open your repo.",
-          "body": "Connect GitHub, pick the repo, and Orso starts the preview."
+          "title": "Open your repo."
         },
         "skill": {
-          "title": "Run the setup skill.",
-          "body": "It adds the integration and DESIGN.md (and orso.yml if needed) on a branch you review. Starting from scratch instead? Use the built-in Astro template."
+          "title": "Run the setup skill."
         }
       },
       "requirements": "macOS 11 or later · Astro 7 · a GitHub repo",

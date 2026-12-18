@@ -226,16 +226,13 @@
       "title": "一个下午就能设置好",
       "steps": {
         "download": {
-          "title": "下载 Mac 应用。",
-          "body": "免费且开源。"
+          "title": "下载 Mac 应用。"
         },
         "open": {
-          "title": "打开你的仓库。",
-          "body": "连接 GitHub，选择仓库，Orso 就会启动预览。"
+          "title": "打开你的仓库。"
         },
         "skill": {
-          "title": "运行设置技能。",
-          "body": "它会在一个供你审核的分支上添加集成和 DESIGN.md（需要时还有 orso.yml）。想从零开始？请使用内置的 Astro 模板。"
+          "title": "运行设置技能。"
         }
       },
       "requirements": "macOS 11 或更高版本 · Astro 7 · 一个 GitHub 仓库",
