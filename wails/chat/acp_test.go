@@ -276,3 +276,40 @@ func TestQuestionChunkRoundTrips(t *testing.T) {
 		t.Fatalf("%+v", back)
 	}
 }
+
+// replyTo sends text and collects the fake agent's reply (it echoes every prompt block).
+func replyTo(t *testing.T, c *acpClient, sid, text string) string {
+	t.Helper()
+	must(0, c.prompt(context.Background(), sid, text))
+	var out strings.Builder
+	for {
+		ev := next(t, c)
+		if ev.Kind == "agent_message_chunk" {
+			out.WriteString(ev.Text)
+		}
+		if ev.Kind == evPromptEnded {
+			return out.String()
+		}
+	}
+}
+
+func TestTheGuideGoesWithTheFirstTurnOnly(t *testing.T) {
+	c, sid := spawnFake(t)
+	c.guide = "GUIDE-MARK: run orso ctl"
+	if first := replyTo(t, c, sid, "hi"); !strings.Contains(first, "GUIDE-MARK") || !strings.Contains(first, "hi") {
+		t.Fatalf("first turn should carry the guide and the message: %q", first)
+	}
+	if second := replyTo(t, c, sid, "again"); strings.Contains(second, "GUIDE-MARK") {
+		t.Fatalf("the guide went again: %q", second)
+	}
+}
+
+// The Manager hands its guide to every chat's agent, so a chat agent knows the orso ctl commands
+// (it never had them before: only the terminal providers were given the guide).
+func TestAChatsAgentGetsTheManagersGuide(t *testing.T) {
+	e := newEnv(t)
+	e.chats.Guide = "GUIDE-MARK: run orso ctl"
+	id := e.createChat(t, "")
+	e.message(t, id, "hi")
+	e.waitText(t, id, "GUIDE-MARK")
+}
