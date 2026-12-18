@@ -46,7 +46,11 @@ func (c ctl) authorize(r *http.Request, more ...any) (string, error) {
 		Project *string `json:"project"`
 		Token   *string `json:"token"`
 	}
-	b, err := io.ReadAll(r.Body)
+	// Any local process can reach these routes (no daemon token): read at most ctlBodyMax.
+	b, err := io.ReadAll(io.LimitReader(r.Body, ctlBodyMax+1))
+	if err == nil && len(b) > ctlBodyMax {
+		err = errTooLarge
+	}
 	if err == nil {
 		err = json.Unmarshal(b, &req)
 	}
@@ -68,6 +72,11 @@ func (c ctl) authorize(r *http.Request, more ...any) (string, error) {
 }
 
 var errMissing = errors.New("missing field")
+
+// ctlBodyMax fits the largest ctl body (a 500-byte selector and 2,000 characters of text).
+const ctlBodyMax = 16 << 10
+
+var errTooLarge = errors.New("body too large")
 
 // PreviewStatus is {devserver, port, previewPath: "/", message?} (ctl preview_status_value);
 // message is the output tail while crashed.

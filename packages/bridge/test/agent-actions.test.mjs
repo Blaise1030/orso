@@ -24,8 +24,9 @@ function fakePage() {
   const typed = [];
   const matches = {};
   let top = null;
-  const el = (tag, { rect = { left: 100, top: 40, width: 80, height: 20 }, text = "", field = false, disabled = false } = {}) => {
+  const el = (tag, { rect = { left: 100, top: 40, width: 80, height: 20 }, text = "", field = false, disabled = false, visibility = "visible" } = {}) => {
     const node = {
+      visibility,
       tagName: tag.toUpperCase(),
       innerText: text,
       value: field ? "" : undefined,
@@ -74,7 +75,7 @@ function fakePage() {
     URL,
     innerWidth: 1280,
     innerHeight: 800,
-    getComputedStyle: () => ({ visibility: "visible" }),
+    getComputedStyle: (node) => ({ visibility: node.visibility }),
     MouseEvent: FakeEvent,
     PointerEvent: FakeEvent,
     InputEvent: FakeEvent,
@@ -131,6 +132,11 @@ test("act:find refuses what a person couldn't click, saying why", async () => {
   assert.match(await why("#off", "click", off), /is disabled/);
   assert.equal(await why("#off", "hover", off), undefined, "hovering a disabled element is fine");
   assert.match(await why("#label", "type", label), /not a text field/);
+  const ghost = page.el("button", { visibility: "hidden" });
+  page.put("#ghost", ghost);
+  assert.match(await why("#ghost", "click", ghost), /is hidden/);
+  // Refused means untouched: nothing was sent to any of them.
+  for (const node of [a, b, covered, off, tiny, label, ghost]) assert.deepEqual(node.events, []);
 });
 
 test("act:do clicks the found element like a person, and hover only points at it", async () => {
@@ -139,7 +145,7 @@ test("act:do clicks the found element like a person, and hover only points at it
   page.put("#buy", buy);
   page.onTop(buy);
   await page.send({ op: "act:find", id: 3, selector: "#buy", action: "click" });
-  const done = await page.send({ op: "act:do", id: 3, action: "click", x: 140, y: 50 });
+  const done = await page.send({ op: "act:do", id: 3, find: 3, action: "click", x: 140, y: 50 });
   assert.deepEqual(done, { type: "orso:preview", op: "act:done", id: 3 });
   assert.deepEqual(buy.events, ["pointerover", "mouseover", "pointermove", "mousemove", "pointerdown", "mousedown", "pointerup", "mouseup", "click"]);
   assert.ok(buy.focused);
@@ -148,7 +154,7 @@ test("act:do clicks the found element like a person, and hover only points at it
   page.put("#menu", menu);
   page.onTop(menu);
   await page.send({ op: "act:find", id: 4, selector: "#menu", action: "hover" });
-  await page.send({ op: "act:do", id: 4, action: "hover", x: 140, y: 50 });
+  await page.send({ op: "act:do", id: 4, find: 4, action: "hover", x: 140, y: 50 });
   assert.ok(!menu.events.includes("click") && !menu.events.includes("mousedown"), menu.events.join());
   assert.ok(menu.events.includes("mouseover"));
 });
@@ -159,7 +165,7 @@ test("act:do types into the field it clicked, then reports the change", async ()
   page.put("input[name=q]", q);
   page.onTop(q);
   await page.send({ op: "act:find", id: 5, selector: "input[name=q]", action: "type" });
-  const done = await page.send({ op: "act:do", id: 5, action: "type", text: "hello world", x: 140, y: 50 });
+  const done = await page.send({ op: "act:do", id: 5, find: 5, action: "type", text: "hello world", x: 140, y: 50 });
   assert.deepEqual(done, { type: "orso:preview", op: "act:done", id: 5 });
   assert.deepEqual(page.typed, [["insertText", "hello world"]]);
   assert.deepEqual(q.events.slice(-2), ["click", "change"]);
@@ -181,4 +187,22 @@ test("act:find never names a field by what is typed in it, so a password can't r
   assert.equal(at.op, "act:at");
   assert.ok(!JSON.stringify(at).includes("hunter2"), JSON.stringify(at));
   assert.equal(at.element, "<input>");
+});
+
+test("a late act:do can't act on the element a newer act:find found", async () => {
+  const page = fakePage();
+  const first = page.el("button");
+  const second = page.el("button");
+  page.put("#first", first);
+  page.put("#second", second);
+  page.onTop(first);
+  await page.send({ op: "act:find", id: 8, selector: "#first", action: "click" });
+  page.onTop(second);
+  await page.send({ op: "act:find", id: 9, selector: "#second", action: "click" });
+  const late = await page.send({ op: "act:do", id: 10, find: 8, action: "click", x: 140, y: 50 });
+  assert.match(late.error, /went away/);
+  assert.deepEqual(second.events, []);
+  const done = await page.send({ op: "act:do", id: 11, find: 9, action: "click", x: 140, y: 50 });
+  assert.equal(done.error, undefined);
+  assert.ok(second.events.includes("click"));
 });

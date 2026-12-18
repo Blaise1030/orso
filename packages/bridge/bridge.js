@@ -628,7 +628,7 @@
     }
     if (action !== "hover" && (el.disabled || el.getAttribute("aria-disabled") === "true")) return fail(`The element matching "${selector}" is disabled.`);
     if (action === "type" && !(el.matches("input, textarea") || el.isContentEditable)) return fail(`The element matching "${selector}" is not a text field.`);
-    actTarget = el;
+    actTarget = { el, find: id };
     // A field is named by its label, never by its value: what the person typed (a password) must not reach the agent.
     const field = el.matches("input, textarea, select") || el.isContentEditable;
     const text = ((field ? "" : el.innerText) || el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.getAttribute("name") || "").replace(/\s+/g, " ").trim().slice(0, 60);
@@ -662,7 +662,8 @@
 
   async function actDo(data) {
     const id = data.id;
-    const el = actTarget;
+    // Only the element this action's own act:find found: a late act:do must not hit a newer one.
+    const el = actTarget && actTarget.find === data.find ? actTarget.el : null;
     const x = +data.x;
     const y = +data.y;
     if (!el || !el.isConnected) return post("act:done", { id, error: "The element went away before the pointer reached it." });

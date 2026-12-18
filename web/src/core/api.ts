@@ -404,6 +404,9 @@ export function createApi(
      */
     answerScreenshot: (project: string, requestId: string, answer: Blob | { error: string }) =>
       empty("POST", `/api/projects/${enc(project)}/screenshots/${enc(requestId)}`, answer instanceof Blob ? { blob: answer } : { body: answer }),
+    /** Take an agent's `preview.act` before acting: rejects when another window took it first. */
+    claimAction: (project: string, requestId: string) =>
+      empty("POST", `/api/projects/${enc(project)}/actions/${enc(requestId)}/claim`),
     /** Answer an agent's `preview.act`: what was done, or why it couldn't be. */
     answerAction: (project: string, requestId: string, answer: { action: string; element: string } | { error: string }) =>
       empty("POST", `/api/projects/${enc(project)}/actions/${enc(requestId)}`, { body: answer }),

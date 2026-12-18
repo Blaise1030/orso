@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/Blaise1030/orso/wails/platform"
 )
@@ -14,7 +15,8 @@ import (
 func newActEnv(t *testing.T) (*ctlEnv, http.Handler) {
 	e := &ctlEnv{shotEnv: newShotEnv(t)}
 	e.hooks = &fakeHooks{map[string]string{e.project: "hook-secret"}}
-	s := &Service{Projects: e.reg, Screenshots: e.shots, Actions: NewActions(e.events)}
+	e.actions = NewActions(e.events)
+	s := &Service{Projects: e.reg, Screenshots: e.shots, Actions: e.actions}
 	RegisterCtl(e.mux, s, e.hooks, e.events)
 	e.app = platform.RequireAuth(platform.AuthConfig{Token: "daemon-secret"}, nil, e.mux)
 	answers := http.NewServeMux()
@@ -43,11 +45,21 @@ func TestCtlClickAsksTheWindowAndRepliesWithItsAnswer(t *testing.T) {
 		if ev["action"] != "click" || ev["selector"] != "#buy" || ev["projectId"] != e.project {
 			t.Errorf("event %v", ev)
 		}
-		r := httptest.NewRequest("POST", "/api/projects/"+e.project+"/actions/"+ev["requestId"].(string), bytes.NewReader([]byte(`{"action":"click","element":"<button> Buy"}`)))
-		w := httptest.NewRecorder()
-		answers.ServeHTTP(w, r)
-		if w.Code != 200 {
-			t.Errorf("answer: %d %s", w.Code, w.Body)
+		base := "/api/projects/" + e.project + "/actions/" + ev["requestId"].(string)
+		post := func(path, body string) int {
+			w := httptest.NewRecorder()
+			answers.ServeHTTP(w, httptest.NewRequest("POST", path, bytes.NewReader([]byte(body))))
+			return w.Code
+		}
+		// Two windows have the project open: the first claim wins, the second is told no.
+		if s := post(base+"/claim", ""); s != 200 {
+			t.Errorf("first claim: %d", s)
+		}
+		if s := post(base+"/claim", ""); s != 409 {
+			t.Errorf("second claim: %d", s)
+		}
+		if s := post(base, `{"action":"click","element":"<button> Buy"}`); s != 200 {
+			t.Errorf("answer: %d", s)
 		}
 	}()
 	body := must(json.Marshal(map[string]string{"project": e.project, "token": "hook-secret", "selector": "#buy"}))
@@ -110,6 +122,28 @@ func TestCtlNavigateSendsOnlyAPreviewPage(t *testing.T) {
 	for len(ch) > 0 {
 		if ev := <-ch; ev["type"] == "preview.navigate" {
 			t.Fatal("sent a bad page", ev)
+		}
+	}
+}
+
+// Any local process can reach the hook routes (no daemon token): a huge body is refused unread.
+func TestCtlRefusesAHugeBody(t *testing.T) {
+	e, _ := newActEnv(t)
+	huge := append([]byte(`{"project":"site","token":"x","selector":"`), bytes.Repeat([]byte("a"), 1<<20)...)
+	if s, _ := e.send("POST", "/api/ctl/click", append(huge, '"', '}'), nil); s != 400 {
+		t.Fatal(s)
+	}
+}
+
+// No window takes the action: the command says so (504) and the project is free again.
+func TestCtlActWithNoWindowSaysSoAndFreesTheProject(t *testing.T) {
+	e, _ := newActEnv(t)
+	e.reg.SetDevserver(e.project, Ready)
+	e.actions.SetWait(20 * time.Millisecond)
+	body := must(json.Marshal(map[string]string{"project": e.project, "token": "hook-secret", "selector": "#a"}))
+	for range 2 { // the second would be a 409 if the first were still held
+		if s, v := e.send("POST", "/api/ctl/click", body, nil); s != 504 || errMessage(v) != NoActor {
+			t.Fatal(s, v)
 		}
 	}
 }

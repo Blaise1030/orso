@@ -220,13 +220,19 @@ onBeforeUnmount(offNavigate);
 /** The agent is driving the page (`orso ctl click|hover|type`): shows the glow. */
 const controlling = ref(false);
 const offAct = daemon.on("preview.act", (e) => {
-  if (e.projectId !== props.projectId) return;
-  controlling.value = true;
-  void actInFrame(e)
-    .catch((err: unknown) => ({ error: err instanceof Error ? err.message : String(err) }))
-    .then((answer) => daemon.api.answerAction(e.projectId, e.requestId, answer))
-    .catch(() => {})
-    .finally(() => setTimeout(() => (controlling.value = false), 300));
+  // Only a preview the person can see acts, and only the window that claims the request first.
+  if (e.projectId !== props.projectId || !isShown()) return;
+  void daemon.api.claimAction(e.projectId, e.requestId).then(
+    () => {
+      controlling.value = true;
+      return actInFrame(e)
+        .catch((err: unknown) => ({ error: err instanceof Error ? err.message : String(err) }))
+        .then((answer) => daemon.api.answerAction(e.projectId, e.requestId, answer))
+        .catch(() => {})
+        .finally(() => setTimeout(() => (controlling.value = false), 300));
+    },
+    () => {},
+  );
 });
 onBeforeUnmount(offAct);
 /**
@@ -367,14 +373,20 @@ type ActReply = Extract<BridgeMessage, { op: "act:at" | "act:done" }>;
 const actWaits = new Map<number, (reply: ActReply | null) => void>();
 let actSeq = 0;
 
-/** Send an act op to the page and wait for its reply (null: no answer in time). */
-function askFrame(op: "act:find" | "act:do", extra: Record<string, unknown>): Promise<ActReply | null> {
+/**
+ * The whole action's time limit, under the daemon's 9 s wait: an action still running when the
+ * daemon gives up would land after the agent was told it failed, and a retry would click twice.
+ */
+const ACT_BUDGET_MS = 7000;
+
+/** Send an act op to the page and wait for its reply (null: no answer within `ms`). */
+function askFrame(op: "act:find" | "act:do", extra: Record<string, unknown>, ms: number): Promise<ActReply | null> {
   const id = ++actSeq;
   return new Promise((resolve) => {
     const timer = setTimeout(() => {
       actWaits.delete(id);
       resolve(null);
-    }, 8000);
+    }, Math.max(ms, 0));
     actWaits.set(id, (reply) => {
       clearTimeout(timer);
       actWaits.delete(id);
@@ -395,15 +407,19 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** `orso ctl click|hover|type` on the iframe preview: find, glide there, then act. */
 async function actInFrame(e: PreviewActEvent): Promise<{ action: string; element: string } | { error: string }> {
   if (!frameOrigin.value || !frame.value || state.value !== "ready") return { error: "The preview isn't showing a page right now." };
+  const deadline = Date.now() + ACT_BUDGET_MS;
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const found = await askFrame("act:find", { action: e.action, selector: e.selector, smooth: !still });
+  const findId = actSeq + 1;
+  const found = await askFrame("act:find", { action: e.action, selector: e.selector, smooth: !still }, deadline - Date.now());
   if (!found) return { error: "The page didn't answer: it may still be loading, or orso's preview script isn't in it." };
   if ("error" in found && found.error) return { error: found.error };
   if (!("x" in found)) return { error: "The page didn't answer." };
   clearTimeout(pointerFade);
   const from = agentPointer.value ?? { x: frame.value.clientWidth / 2, y: frame.value.clientHeight / 2 };
   const dist = Math.hypot(found.x - from.x, found.y - from.y);
+  // Too little time left to glide and act: say so rather than click after the daemon gave up.
   const glide = still ? 0 : Math.round(Math.min(Math.max(dist / 1.2, 250), 650));
+  if (deadline - Date.now() < glide + 1500) return { error: "The page took too long to answer, so nothing was done." };
   const verb = e.action === "click" ? "Clicking" : e.action === "hover" ? "Pointing at" : "Typing into";
   agentPointer.value = { x: from.x, y: from.y, glide: 0, caption: `${verb} ${found.name}`, pressing: false, shown: true };
   await nextTick();
@@ -420,7 +436,8 @@ async function actInFrame(e: PreviewActEvent): Promise<{ action: string; element
     agentPointer.value = { ...agentPointer.value, pressing: true };
     setTimeout(() => agentPointer.value && (agentPointer.value = { ...agentPointer.value, pressing: false }), 180);
   }
-  const done = await askFrame("act:do", { action: e.action, x: found.x, y: found.y, text: e.text, smooth: !still });
+  // `find` ties this step to its act:find, so a late act:do can't act on a newer action's element.
+  const done = await askFrame("act:do", { action: e.action, find: findId, x: found.x, y: found.y, text: e.text, smooth: !still }, deadline - Date.now());
   pointerFade = setTimeout(() => agentPointer.value && (agentPointer.value = { ...agentPointer.value, shown: false }), 1500);
   if (!done) return { error: "The page didn't answer: it may have navigated away mid-action." };
   if ("error" in done && done.error) return { error: done.error };

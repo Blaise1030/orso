@@ -33,6 +33,7 @@ func Register(mux *http.ServeMux, s *Service) {
 	mux.HandleFunc("GET /api/projects/{id}/preview", s.preview)
 	mux.HandleFunc("POST /api/projects/{id}/screenshots/{request}", s.answerScreenshot)
 	mux.HandleFunc("POST /api/projects/{id}/actions/{request}", s.answerAction)
+	mux.HandleFunc("POST /api/projects/{id}/actions/{request}/claim", s.claimAction)
 	mux.HandleFunc("GET /api/projects/{id}/pins", s.listPins)
 	mux.HandleFunc("POST /api/projects/{id}/pins", s.createPin)
 	mux.HandleFunc("PATCH /api/projects/{id}/pins/{pin}", s.patchPin)
@@ -98,6 +99,15 @@ func (s *Service) answerAction(w http.ResponseWriter, r *http.Request) {
 		} else {
 			err = s.Actions.Answer(id, r.PathValue("request"), body)
 		}
+	}
+	platform.Reply(w, http.StatusOK, map[string]any{"ok": true}, err)
+}
+
+// POST /api/projects/{id}/actions/{request}/claim: the window that gets 200 acts; any other gets 409.
+func (s *Service) claimAction(w http.ResponseWriter, r *http.Request) {
+	id, err := s.project(r)
+	if err == nil {
+		err = s.Actions.Claim(id, r.PathValue("request"))
 	}
 	platform.Reply(w, http.StatusOK, map[string]any{"ok": true}, err)
 }

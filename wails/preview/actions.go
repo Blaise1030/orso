@@ -54,6 +54,7 @@ type Actions struct {
 type actSlot struct {
 	requestID string
 	answer    chan actOutcome // buffered 1
+	claimed   bool
 }
 
 func NewActions(events Events) *Actions {
@@ -114,6 +115,7 @@ func (a *Actions) Request(ctx context.Context, project, kind, selector, text str
 		return o.res, nil
 	case <-timer.C:
 	case <-ctx.Done():
+		return ActResult{}, platform.AgentErr("The command was stopped before the preview acted.").WithStatus(504)
 	}
 	return ActResult{}, platform.AgentErr(NoActor).WithStatus(504)
 }
@@ -153,5 +155,22 @@ func (a *Actions) Answer(project, requestID string, body []byte) error {
 		return nil
 	}
 	answer <- actOutcome{res: ActResult{Action: tidy(v.Action), Element: tidy(v.Element)}}
+	return nil
+}
+
+// Claim lets one window take a request before it acts: every open window hears preview.act, and
+// without this each would click its own copy of the page (a form sent twice).
+func (a *Actions) Claim(project, requestID string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	sl, ok := a.slots[project]
+	if !ok || sl.requestID != requestID {
+		return platform.Enoent("No action is waiting for that request")
+	}
+	if sl.claimed {
+		return platform.Conflict("another window is taking this action")
+	}
+	sl.claimed = true
+	a.slots[project] = sl
 	return nil
 }
