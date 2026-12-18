@@ -259,14 +259,18 @@
   mask-image: radial-gradient(ellipse at 50% 30%, black 40%, transparent 85%);
 }
 
-/* Each half repeats the same sequence, including the trailing gap. */
+/* Each half repeats the same sequence, including the trailing gap.
+ * Layout stays a single horizontal track on every device; only the
+ * animation is gated so reduced-motion never falls into a wrapping stack. */
 @keyframes logo-scroll {
   to { translate: -50% 0; }
 }
+.logo-track {
+  display: flex;
+  width: max-content;
+}
 @media (prefers-reduced-motion: no-preference) {
   .logo-track {
-    display: flex;
-    width: max-content;
     animation: var(--animate-logos);
   }
   .logo-reverse { animation-direction: reverse; }

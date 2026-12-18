@@ -36,13 +36,13 @@ const rows = [
     <p class="mt-4 text-body text-muted">{t("home.logos.body")}</p>
   </div>
 
-  <div class="mt-10 space-y-4 overflow-hidden motion-safe:mask-x-from-90%">
+  <div class="mt-10 space-y-4 overflow-x-auto motion-safe:overflow-x-hidden motion-safe:mask-x-from-90%">
     {rows.map((row) => (
       <div>
         <h3 class="sr-only">{row.label}</h3>
         <div class:list={["logo-track", row.reverse && "logo-reverse"]}>
           {Array.from({ length: row.copies }, (_, copy) => (
-            <ul class:list={["m-0 flex list-none gap-4 p-0 pr-4 motion-reduce:flex-wrap motion-reduce:justify-center motion-reduce:pr-0", copy > 0 && "motion-reduce:hidden"]} aria-hidden={copy > 0 ? "true" : undefined}>
+            <ul class:list={["m-0 flex list-none flex-nowrap gap-4 p-0 pr-4", copy > 0 && "motion-reduce:hidden"]} aria-hidden={copy > 0 ? "true" : undefined}>
               {row.tiles.map((tile) => (
                 <li class="group/tile flex h-32 w-52 shrink-0 flex-col justify-between rounded-xl bg-sand p-5">
                   <picture>
