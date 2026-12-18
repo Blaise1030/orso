@@ -170,3 +170,15 @@ test("act:do without a found element says so and sends nothing", async () => {
   const done = await page.send({ op: "act:do", id: 6, action: "click", x: 1, y: 1 });
   assert.match(done.error, /went away/);
 });
+
+test("act:find never names a field by what is typed in it, so a password can't reach the agent", async () => {
+  const page = fakePage();
+  const pw = page.el("input", { field: true });
+  pw.value = "hunter2";
+  page.put("#pw", pw);
+  page.onTop(pw);
+  const at = await page.send({ op: "act:find", id: 7, selector: "#pw", action: "type" });
+  assert.equal(at.op, "act:at");
+  assert.ok(!JSON.stringify(at).includes("hunter2"), JSON.stringify(at));
+  assert.equal(at.element, "<input>");
+});

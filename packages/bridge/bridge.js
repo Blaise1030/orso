@@ -629,7 +629,9 @@
     if (action !== "hover" && (el.disabled || el.getAttribute("aria-disabled") === "true")) return fail(`The element matching "${selector}" is disabled.`);
     if (action === "type" && !(el.matches("input, textarea") || el.isContentEditable)) return fail(`The element matching "${selector}" is not a text field.`);
     actTarget = el;
-    const text = (el.innerText || el.value || el.getAttribute("aria-label") || el.getAttribute("placeholder") || "").replace(/\s+/g, " ").trim().slice(0, 60);
+    // A field is named by its label, never by its value: what the person typed (a password) must not reach the agent.
+    const field = el.matches("input, textarea, select") || el.isContentEditable;
+    const text = ((field ? "" : el.innerText) || el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.getAttribute("name") || "").replace(/\s+/g, " ").trim().slice(0, 60);
     const tag = el.tagName.toLowerCase();
     post("act:at", { id, x, y, element: text ? `<${tag}> ${text}` : `<${tag}>`, name: text || tag });
   }
