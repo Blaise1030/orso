@@ -21,7 +21,10 @@ func TestTurnEndAppendsCheckpointChunk(t *testing.T) {
 			t.Fatal(err, string(out))
 		}
 	}
-	WireTurnEnd(e.chats, TurnEndDeps{Events: &platform.EventBus{}, Projects: platform.ProjectMap{"site": {Dir: dir}}, StateDir: e.stateDir()})
+	bus := &platform.EventBus{}
+	events, cancel := bus.Subscribe()
+	defer cancel()
+	WireTurnEnd(e.chats, TurnEndDeps{Events: bus, Projects: platform.ProjectMap{"site": {Dir: dir}}, StateDir: e.stateDir()})
 	id := e.createChat(t, "")
 	must(0, os.WriteFile(filepath.Join(dir, "note.md"), []byte("edited by the agent\n"), 0o644))
 	e.message(t, id, "edit something")
@@ -38,6 +41,17 @@ func TestTurnEndAppendsCheckpointChunk(t *testing.T) {
 	files, _ := cp["files"].([]any)
 	if _, blocked := cp["blocked"]; sha == "" || len(files) != 1 || files[0] != "note.md" || blocked || cp["summary"] != "Add sitemap and robots" {
 		t.Fatal(cp)
+	}
+	// The turn end refreshes Content but leaves the preview to hot reload.
+	for drained := false; !drained; {
+		select {
+		case ev := <-events:
+			if strings.Contains(ev, `"preview.reload"`) {
+				t.Fatal("turn end remounted the preview:", ev)
+			}
+		default:
+			drained = true
+		}
 	}
 	transcript := string(must(os.ReadFile(filepath.Join(e.stateDir(), e.project, "chats", id+".jsonl"))))
 	if !strings.Contains(transcript, `"type":"checkpoint"`) {
