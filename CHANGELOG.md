@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.1.35
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.34...v0.1.35)
+
+### Fixes
+
+- **platform:** Refuse the session cookie when another site frames the app ([#432](https://github.com/Blaise1030/CMS/pull/432))
+
 ## v0.1.34
 
 [compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.33...v0.1.34)
