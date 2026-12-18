@@ -120,7 +120,7 @@ test("landing renders the sections in the agreed order", () => {
   const order = ["<Hero", "<Logos", "<TaskStory", "<RepoCms", "<Keep", "<Setup", "<Faq"].map((tag) => home.indexOf(tag));
   assert.ok(order.every((i) => i >= 0), "every section rendered");
   assert.deepEqual([...order].sort((a, b) => a - b), order);
-  assert.match(home, /max-w-6xl/);
+  assert.match(home, /max-w-page/);
   assert.ok(!home.includes("<Bands"));
 });
 

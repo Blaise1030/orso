@@ -66,15 +66,17 @@ onBeforeUnmount(() => {
 <template>
   <section ref="root" :aria-label="props.labels.tour" aria-roledescription="carousel" class="w-full">
     <div
-      class="relative isolate overflow-hidden rounded-xl p-2 md:p-5"
+      class="relative isolate rounded-xl p-2 md:p-5"
       @mouseenter="holding = true"
       @mouseleave="holding = false"
       @focusin="holding = true"
       @focusout="holding = false"
     >
-      <!-- Painted backdrop + night scrim from the Astro parent (Painting.astro). -->
-      <slot name="backdrop" />
-      <div class="absolute inset-0 -z-10 bg-night/20" aria-hidden="true" />
+      <!-- Clip the painting to the rounded stage; keep overflow visible so edge arrows can hang out. -->
+      <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-xl" aria-hidden="true">
+        <slot name="backdrop" />
+        <div class="absolute inset-0 bg-night/20" />
+      </div>
       <!-- The window keeps the first screen's proportions; every screen fills it from the top-left. -->
       <div
         class="relative isolate transform-gpu overflow-hidden rounded-lg shadow-raised ring-1 ring-ink/10"
