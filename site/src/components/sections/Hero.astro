@@ -2,6 +2,7 @@
 import UButton from "@nuxt/ui/components/Button.vue";
 import HeroTour from "../vue/HeroTour.vue";
 import DownloadButton from "../vue/DownloadButton.vue";
+import Painting from "../Painting.astro";
 import { getI18n } from "../../i18n";
 import { landingShot } from "../../lib/landingShots";
 
@@ -56,8 +57,11 @@ const words = locale === "zh" ? [headline] : headline.split(" ");
     </div>
   </div>
 
-  {/* The product tour: a large app window, caption and thumbnail strip, spanning the column. */}
-  <div class="rise-3 mt-10 w-full px-3 md:mt-12 md:px-6">
-    <HeroTour client:load slides={tour} labels={tourLabels} sizes="(min-width: 72rem) 72rem, 100vw" />
+  {/* The product tour: a large app window on a painting, caption and thumbnail strip, spanning the column.
+      Side padding leaves room for the round arrows that hang past the stage edge. */}
+  <div class="rise-3 mt-10 w-full px-gutter md:mt-12 md:px-gutter-wide">
+    <HeroTour client:load slides={tour} labels={tourLabels} sizes="(min-width: 80rem) 80rem, 100vw">
+      <Painting slot="backdrop" id="bridge" eager />
+    </HeroTour>
   </div>
 </section>

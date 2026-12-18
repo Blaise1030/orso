@@ -5,11 +5,12 @@ import type { AppShotData } from "../../lib/appShotTypes";
 import AppShot from "./AppShot.vue";
 
 /**
- * The hero's product tour: one large app window with round arrows on its edges and a Play/Pause
- * pill, a caption under it (bold screen name, then one line), and a strip of thumbnails. The active
- * thumbnail is outlined in the accent and a hairline fills along its foot; when it is full the tour
- * moves on. It plays only while on screen, holds while hovered or focused, and never autoplays under
- * prefers-reduced-motion (the progress line is not drawn, so nothing advances).
+ * The hero's product tour: one large app window on a painted backdrop (slotted in from Astro), with
+ * round arrows on its edges and a Play/Pause pill, a caption under it (bold screen name, then one
+ * line), and a strip of thumbnails. The active thumbnail is outlined in the accent and a hairline
+ * fills along its foot; when it is full the tour moves on. It plays only while on screen, holds
+ * while hovered or focused, and never autoplays under prefers-reduced-motion (the progress line is
+ * not drawn, so nothing advances).
  */
 export type TourSlide = { shot: AppShotData; alt: string; label: string; caption: string; play?: boolean };
 export type TourLabels = { tour: string; pause: string; play: string; previous: string; next: string; show: string };
@@ -31,15 +32,12 @@ const holding = ref(false); // hover or keyboard focus inside the window
 const inView = ref(false);
 const reducedMotion = ref(true); // until mounted: no progress line in the static HTML
 const root = ref<HTMLElement | null>(null);
-const thumbs = ref<HTMLElement[]>([]);
 
 const playing = computed(() => !paused.value && !holding.value && inView.value);
 
 function go(index: number) {
   const count = props.slides.length;
   active.value = (index + count) % count;
-  // Keep the active thumbnail visible when the strip scrolls (small screens).
-  thumbs.value[active.value]?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
 }
 
 const showLabel = (slide: TourSlide) => props.labels.show.replace("{label}", slide.label);
@@ -65,12 +63,17 @@ onBeforeUnmount(() => {
 <template>
   <section ref="root" :aria-label="props.labels.tour" aria-roledescription="carousel" class="w-full">
     <div
-      class="relative rounded-xl bg-studio p-2 md:p-5"
+      class="relative isolate rounded-xl p-2 md:p-5"
       @mouseenter="holding = true"
       @mouseleave="holding = false"
       @focusin="holding = true"
       @focusout="holding = false"
     >
+      <!-- Clip the painting to the rounded stage; keep overflow visible so edge arrows can hang out. -->
+      <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-xl" aria-hidden="true">
+        <slot name="backdrop" />
+        <div class="absolute inset-0 bg-night/20" />
+      </div>
       <!-- The window keeps the first screen's proportions; every screen fills it from the top-left. -->
       <div
         class="relative isolate transform-gpu overflow-hidden rounded-lg shadow-raised ring-1 ring-ink/10"
@@ -135,7 +138,6 @@ onBeforeUnmount(() => {
     <ul class="m-0 mt-6 flex list-none gap-4 overflow-x-auto px-1 py-3 max-lg:mask-x-from-85% max-lg:px-6 md:justify-center">
       <li v-for="(slide, index) in props.slides" :key="slide.shot.id" class="shrink-0">
         <button
-          ref="thumbs"
           type="button"
           class="tour-thumb"
           :aria-label="showLabel(slide)"

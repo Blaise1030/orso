@@ -36,8 +36,9 @@ test("built sample Blog and Help articles render Markdown and navigation", () =>
   // Task story: numbered how-it-works steps, no bento grid.
   assert.match(home, /id="how-it-works"[\s\S]*?<ol\b/);
   assert.doesNotMatch(home, /id="capabilities"/);
-  // Open-canvas home: no painting stages behind hero / how-it-works mocks.
-  assert.doesNotMatch(home, /\/paintings\/[^"'\s]*(?:danube|bridge|toledo|rocks)/);
+  // Hero tour stage uses the bridge painting; how-it-works stays open-canvas (no painting).
+  assert.match(home, /id="product"[\s\S]*?\/paintings\/altdorfer-bridge/);
+  assert.doesNotMatch(home, /id="how-it-works"[\s\S]*?\/paintings\//);
 });
 
 test("built sample blog categories link their posts", () => {

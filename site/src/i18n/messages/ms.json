@@ -226,16 +226,13 @@
       "title": "Sediakan dalam masa satu petang",
       "steps": {
         "download": {
-          "title": "Muat turun aplikasi Mac.",
-          "body": "Percuma dan sumber terbuka."
+          "title": "Muat turun aplikasi Mac."
         },
         "open": {
-          "title": "Buka repo anda.",
-          "body": "Sambung GitHub, pilih repo, dan Orso memulakan pratonton."
+          "title": "Buka repo anda."
         },
         "skill": {
-          "title": "Jalankan skill persediaan.",
-          "body": "Ia menambah integrasi dan DESIGN.md (serta orso.yml jika perlu) pada cabang yang anda semak. Mahu bermula dari kosong? Gunakan templat Astro terbina dalam."
+          "title": "Jalankan skill persediaan."
         }
       },
       "requirements": "macOS 11 atau lebih baharu · Astro 7 · repo GitHub",

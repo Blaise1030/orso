@@ -15,7 +15,7 @@ const { t } = getI18n(Astro.url);
 ---
 
 <Base description={t("site.description")} jsonLd={[website(), organization(), softwareApplication()]}>
-  <div class="mx-auto w-full max-w-6xl">
+  <div class="mx-auto w-full max-w-page">
     <Hero />
   </div>
   <!-- Below the hero the page is one railed frame; each section is a row (see `frame` in global.css).

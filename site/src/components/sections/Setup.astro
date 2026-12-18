@@ -17,16 +17,15 @@ const requirementsHref = docs.some((doc) => doc.id === "is-my-site-compatible") 
 const steps = ["download", "open", "skill"].map((key) => ({
   key,
   title: t(`home.setup.steps.${key}.title`),
-  body: t(`home.setup.steps.${key}.body`),
 }));
 const projects = await landingShot("setup-projects");
 ---
 
 <!--
-  After resurf.so: one large sand panel, centred — the title, then the three steps as pill tabs with
-  the chosen step's line under them, the requirements, and a laptop whose screen shows the chosen
-  step (cut off by the panel's bottom edge). Step 2 is the real Projects screen; steps 1 and 3 are
-  small panels built from real copy and the commands in the "Set up with the agent skill" article.
+  After resurf.so: one large sand panel, centred — the title, then the three steps as pill tabs, the
+  requirements, and a laptop whose screen shows the chosen step (cut off by the panel's bottom edge).
+  Step 2 is the real Projects screen; steps 1 and 3 are small panels built from real copy and the
+  commands in the "Set up with the agent skill" article.
 -->
 <section id="setup" aria-labelledby="setup-title">
   <div class="frame-cell px-6 pt-16 md:px-10 md:pt-20">
@@ -37,7 +36,7 @@ const projects = await landingShot("setup-projects");
       <h2 id="setup-title" class="mx-auto mb-6 max-w-3xl text-title tracking-display text-on-night">{t("home.setup.title")}</h2>
 
       <SetupSteps client:visible steps={steps} label={t("home.setup.tabsLabel")} aspect={`${projects.width} / ${projects.height}`}>
-        <p slot="after-body" class="m-0 text-small text-on-night/80">
+        <p slot="after-body" class="m-0 mt-4 text-small text-on-night/80">
           {t("home.setup.requirements")}
           {" · "}
           <a class="link text-on-night" href={path(requirementsHref)}>{t("home.setup.requirementsLink")}</a>
@@ -51,14 +50,17 @@ const projects = await landingShot("setup-projects");
         <div slot="screen-open" class="size-full">
           <AppShot shot={projects} alt={t("home.setup.shotAlt")} sizes="(min-width: 64rem) 56rem, 100vw" class="size-full rounded-none border-0" />
         </div>
-        <div slot="screen-skill" class="flex size-full flex-col gap-6 bg-night-raised px-8 pt-12 text-left font-mono text-small text-on-night md:px-12 md:pt-16">
-          <div>
-            <p class="m-0 text-label text-on-night/60">{t("home.setup.skillShot.repo")}</p>
-            <p class="m-0 mt-2 break-all"><span class="text-on-night/60" aria-hidden="true">$ </span>npx skills add Blaise1030/orso --skill setup-orso</p>
-          </div>
-          <div>
-            <p class="m-0 text-label text-on-night/60">{t("home.setup.skillShot.ask")}</p>
-            <p class="m-0 mt-2"><span class="text-on-night/60" aria-hidden="true">&gt; </span>{t("home.setup.skillShot.prompt")}</p>
+        {/* On small screens, lay out at a wider canvas then scale down so the command stays readable. */}
+        <div slot="screen-skill" class="size-full overflow-hidden bg-night-raised">
+          <div class="flex h-full origin-top-left flex-col gap-6 px-8 pt-12 text-left font-mono text-small text-on-night max-md:w-[130%] max-md:scale-75 md:size-full md:px-12 md:pt-16">
+            <div>
+              <p class="m-0 text-label text-on-night/60">{t("home.setup.skillShot.repo")}</p>
+              <p class="m-0 mt-2 break-all"><span class="text-on-night/60" aria-hidden="true">$ </span>npx skills add Blaise1030/orso --skill setup-orso</p>
+            </div>
+            <div>
+              <p class="m-0 text-label text-on-night/60">{t("home.setup.skillShot.ask")}</p>
+              <p class="m-0 mt-2"><span class="text-on-night/60" aria-hidden="true">&gt; </span>{t("home.setup.skillShot.prompt")}</p>
+            </div>
           </div>
         </div>
       </SetupSteps>

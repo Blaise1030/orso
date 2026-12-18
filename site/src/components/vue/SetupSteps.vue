@@ -4,13 +4,13 @@ import UBadge from "@nuxt/ui/components/Badge.vue";
 import UTabs from "@nuxt/ui/components/Tabs.vue";
 
 /**
- * Setup steps as pill tabs: choosing a step shows its one-line description under the tabs and
- * cross-fades the laptop screen below to that step's picture. Below `lg` the tabs stack so labels
- * aren't truncated; from `lg` they sit in one centred pill row. Pictures come in as named slots,
- * one per step key (`screen-<key>`), so the page can pass a real capture or a small panel. The laptop
- * is a `bg-night` bezel with a notch; its wrapper shows only the top, so the panel's edge cuts it off.
+ * Setup steps as pill tabs: choosing a step cross-fades the laptop screen below to that step's
+ * picture. Below `lg` the tabs stack so labels aren't truncated; from `lg` they sit in one centred
+ * pill row. Pictures come in as named slots, one per step key (`screen-<key>`), so the page can pass
+ * a real capture or a small panel. The laptop is a `bg-night` bezel with a notch; its wrapper shows
+ * only the top, so the panel's edge cuts it off.
  */
-export type SetupStep = { key: string; title: string; body: string };
+export type SetupStep = { key: string; title: string };
 
 const props = defineProps<{ steps: SetupStep[]; label: string; aspect: string }>();
 
@@ -57,9 +57,6 @@ const items = computed(() =>
       </template>
     </UTabs>
 
-    <p class="mx-auto mt-4 min-h-14 max-w-measure text-body text-on-night/90" aria-live="polite">
-      {{ props.steps[index]?.body }}
-    </p>
     <slot name="after-body" />
     <div class="mx-auto mt-8 aspect-16/7 w-full max-w-4xl overflow-hidden md:mt-10">
       <div class="relative rounded-t-xl bg-night px-3 pt-6 shadow-raised md:px-4 md:pt-8">
