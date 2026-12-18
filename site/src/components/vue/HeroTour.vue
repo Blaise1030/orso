@@ -5,11 +5,12 @@ import type { AppShotData } from "../../lib/appShotTypes";
 import AppShot from "./AppShot.vue";
 
 /**
- * The hero's product tour: one large app window with round arrows on its edges and a Play/Pause
- * pill, a caption under it (bold screen name, then one line), and a strip of thumbnails. The active
- * thumbnail is outlined in the accent and a hairline fills along its foot; when it is full the tour
- * moves on. It plays only while on screen, holds while hovered or focused, and never autoplays under
- * prefers-reduced-motion (the progress line is not drawn, so nothing advances).
+ * The hero's product tour: one large app window on a painted backdrop (slotted in from Astro), with
+ * round arrows on its edges and a Play/Pause pill, a caption under it (bold screen name, then one
+ * line), and a strip of thumbnails. The active thumbnail is outlined in the accent and a hairline
+ * fills along its foot; when it is full the tour moves on. It plays only while on screen, holds
+ * while hovered or focused, and never autoplays under prefers-reduced-motion (the progress line is
+ * not drawn, so nothing advances).
  */
 export type TourSlide = { shot: AppShotData; alt: string; label: string; caption: string; play?: boolean };
 export type TourLabels = { tour: string; pause: string; play: string; previous: string; next: string; show: string };
@@ -65,12 +66,15 @@ onBeforeUnmount(() => {
 <template>
   <section ref="root" :aria-label="props.labels.tour" aria-roledescription="carousel" class="w-full">
     <div
-      class="relative rounded-xl bg-studio p-2 md:p-5"
+      class="relative isolate overflow-hidden rounded-xl p-2 md:p-5"
       @mouseenter="holding = true"
       @mouseleave="holding = false"
       @focusin="holding = true"
       @focusout="holding = false"
     >
+      <!-- Painted backdrop + night scrim from the Astro parent (Painting.astro). -->
+      <slot name="backdrop" />
+      <div class="absolute inset-0 -z-10 bg-night/20" aria-hidden="true" />
       <!-- The window keeps the first screen's proportions; every screen fills it from the top-left. -->
       <div
         class="relative isolate transform-gpu overflow-hidden rounded-lg shadow-raised ring-1 ring-ink/10"
