@@ -50,14 +50,17 @@ const projects = await landingShot("setup-projects");
         <div slot="screen-open" class="size-full">
           <AppShot shot={projects} alt={t("home.setup.shotAlt")} sizes="(min-width: 64rem) 56rem, 100vw" class="size-full rounded-none border-0" />
         </div>
-        <div slot="screen-skill" class="flex size-full flex-col gap-6 bg-night-raised px-8 pt-12 text-left font-mono text-small text-on-night md:px-12 md:pt-16">
-          <div>
-            <p class="m-0 text-label text-on-night/60">{t("home.setup.skillShot.repo")}</p>
-            <p class="m-0 mt-2 break-all"><span class="text-on-night/60" aria-hidden="true">$ </span>npx skills add Blaise1030/orso --skill setup-orso</p>
-          </div>
-          <div>
-            <p class="m-0 text-label text-on-night/60">{t("home.setup.skillShot.ask")}</p>
-            <p class="m-0 mt-2"><span class="text-on-night/60" aria-hidden="true">&gt; </span>{t("home.setup.skillShot.prompt")}</p>
+        {/* On small screens, lay out at a wider canvas then scale down so the command stays readable. */}
+        <div slot="screen-skill" class="size-full overflow-hidden bg-night-raised">
+          <div class="flex h-full origin-top-left flex-col gap-6 px-8 pt-12 text-left font-mono text-small text-on-night max-md:w-[130%] max-md:scale-75 md:size-full md:px-12 md:pt-16">
+            <div>
+              <p class="m-0 text-label text-on-night/60">{t("home.setup.skillShot.repo")}</p>
+              <p class="m-0 mt-2 break-all"><span class="text-on-night/60" aria-hidden="true">$ </span>npx skills add Blaise1030/orso --skill setup-orso</p>
+            </div>
+            <div>
+              <p class="m-0 text-label text-on-night/60">{t("home.setup.skillShot.ask")}</p>
+              <p class="m-0 mt-2"><span class="text-on-night/60" aria-hidden="true">&gt; </span>{t("home.setup.skillShot.prompt")}</p>
+            </div>
           </div>
         </div>
       </SetupSteps>
