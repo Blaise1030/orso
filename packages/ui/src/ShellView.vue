@@ -152,7 +152,7 @@ watch(
           <div class="bg-shell flex h-full min-h-0 w-full flex-col overflow-hidden">
             <header
               v-if="!hideTopBar || hasRail"
-              :class="['bg-sidebar flex h-12 shrink-0 items-center gap-3 py-1.5', topBarClass]"
+              :class="['bg-sidebar flex min-h-12 shrink-0 items-center gap-3 py-1.5', topBarClass]"
               :data-tauri-drag-region="dragRegion"
               data-shell-bar
               data-testid="top-bar"

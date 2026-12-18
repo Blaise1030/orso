@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="M extends string | number">
-import type { Component } from "vue";
+import { onBeforeUnmount, onMounted, ref, type Component } from "vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import USeparator from "@nuxt/ui/components/Separator.vue";
 import MaybeTooltip from "./MaybeTooltip.vue";
@@ -32,6 +32,34 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ "update:mode": [value: M] }>();
 
+/**
+ * How far the footer's actions fold to fit beside the rest: 0 full, 1 icons only, 2 one menu
+ * (`FOLDS`). Measured, not a breakpoint: the room needed depends on the task's name and which tabs
+ * are on. It folds one step at a time while it overflows, and unfolds a step only once the width
+ * that step had (remembered from when it showed) fits, so it never flickers at an edge.
+ */
+const FOLDS = 2;
+const nav = ref<HTMLElement | null>(null);
+const start = ref<HTMLElement | null>(null);
+const footer = ref<HTMLElement | null>(null);
+const fold = ref(0);
+const widths: number[] = [];
+function fit() {
+  if (!nav.value || !start.value || !footer.value) return;
+  widths[fold.value] = footer.value.scrollWidth;
+  // 8px: the footer's own start padding and the gap between the groups.
+  const room = nav.value.clientWidth - start.value.scrollWidth - 8;
+  if (widths[fold.value] > room && fold.value < FOLDS) fold.value++;
+  else if (fold.value > 0 && widths[fold.value - 1] !== undefined && widths[fold.value - 1] <= room) fold.value--;
+}
+let observer: ResizeObserver | null = null;
+onMounted(() => {
+  if (typeof ResizeObserver === "undefined") return;
+  observer = new ResizeObserver(fit);
+  for (const el of [nav.value, start.value, footer.value]) if (el) observer.observe(el);
+});
+onBeforeUnmount(() => observer?.disconnect());
+
 /** The selected tab shows its label; the others are icon-only. */
 const tabUi = (active: boolean) => ({
   base: ["h-6 justify-center rounded-[5px] transition-none", active ? "gap-1.5 px-2 py-0" : "size-6 gap-0 p-0"].join(" "),
@@ -43,8 +71,10 @@ const idle = "text-muted hover:text-highlighted hover:bg-transparent";
 </script>
 
 <template>
-  <nav class="flex w-full min-w-0 shrink-0 items-center justify-between gap-0.5" :aria-label="labels.rail" data-testid="project-rail">
-    <div class="flex min-w-0 items-center gap-0.5">
+  <!-- A container: the rail and its slots drop labels to icons as it narrows (`@max-*/rail`); when
+       even that doesn't fit, the footer wraps onto a second row instead of drawing over the tabs. -->
+  <nav ref="nav" class="@container/rail flex w-full min-w-0 shrink-0 flex-wrap items-center justify-between gap-x-0.5 gap-y-1.5" :aria-label="labels.rail" data-testid="project-rail">
+    <div ref="start" class="flex min-w-0 items-center gap-0.5">
       <SegmentedControl
         :items="modes"
         :model-value="mode"
@@ -88,7 +118,7 @@ const idle = "text-muted hover:text-highlighted hover:bg-transparent";
                 <span
                   v-if="activeTab === tab.id"
                   aria-hidden="true"
-                  class="text-xs whitespace-nowrap"
+                  class="text-xs whitespace-nowrap @max-3xl/rail:hidden"
                   data-testid="rail-tab-label"
                   :data-tab="tab.id"
                 >{{ tab.label }}</span>
@@ -99,8 +129,8 @@ const idle = "text-muted hover:text-highlighted hover:bg-transparent";
       </template>
     </div>
 
-    <div class="ml-1 flex shrink-0 items-center gap-1.5" data-testid="project-rail-footer">
-      <slot name="footer" :reviewing="reviewing" />
+    <div ref="footer" class="ml-auto flex shrink-0 items-center gap-1.5 ps-1" data-testid="project-rail-footer">
+      <slot name="footer" :reviewing="reviewing" :fold="fold" />
     </div>
   </nav>
 </template>

@@ -25,7 +25,7 @@ import { useBranchChangesStore } from "./branchChanges";
  * links out, share, ask for a greenlight, publish. On the live site: New task. (Sync with
  * the live site sits beside the task picker.)
  */
-const props = defineProps<{ projectId: string; repo: string | null }>();
+const props = defineProps<{ projectId: string; repo: string | null; /** The rail is short of room: 1 icons only, 2 one menu. */ fold?: number }>();
 const store = useChangesStore();
 const assistant = useAssistantStore();
 
@@ -220,6 +220,8 @@ function openChanges() {
   </template>
   <TaskActionsView
     v-else
+    :fold="fold"
+    more-label="More task actions"
     :share="showShare ? shareAction : null"
     :changes="{
       label: 'Changes',
@@ -246,7 +248,8 @@ function openChanges() {
           :data-state="status?.state ?? 'unshared'"
         >
           <UIcon :name="icon.name" class="size-3.5 shrink-0" :class="icon.class" aria-hidden="true" />
-          <span class="text-xs whitespace-nowrap">{{ label }}</span>
+          <!-- Icon-only in a tight rail; the button's aria-label keeps the status. -->
+          <span class="text-xs whitespace-nowrap @max-lg/rail:hidden">{{ label }}</span>
           <span
             v-if="store.protectionHint"
             class="bg-warning ring-background absolute -top-0.5 -right-0.5 size-2 rounded-full ring-2"
