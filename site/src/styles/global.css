@@ -260,22 +260,18 @@
 }
 
 /* Each half repeats the same sequence, including the trailing gap.
- * Layout stays a single horizontal track on every device; only the
- * animation is gated so reduced-motion never falls into a wrapping stack. */
+ * Always scrolls — this marquee is not gated on prefers-reduced-motion
+ * (see the override under the global reduce rule below). */
 @keyframes logo-scroll {
   to { translate: -50% 0; }
 }
 .logo-track {
   display: flex;
   width: max-content;
+  animation: var(--animate-logos);
 }
-@media (prefers-reduced-motion: no-preference) {
-  .logo-track {
-    animation: var(--animate-logos);
-  }
-  .logo-reverse { animation-direction: reverse; }
-  .logo-track:hover { animation-play-state: paused; }
-}
+.logo-reverse { animation-direction: reverse; }
+.logo-track:hover { animation-play-state: paused; }
 
 /*
  * Release illustration (`RepoOpsArt`): its rows arrive one after another, hold, then fade together and
@@ -598,6 +594,11 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  /* Logos marquee keeps scrolling under reduced motion (intentional). */
+  .logo-track {
+    animation-duration: 48s !important;
+    animation-iteration-count: infinite !important;
   }
   ::view-transition-group(*),
   ::view-transition-old(*),
