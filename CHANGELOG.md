@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.1.36
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.35...v0.1.36)
+
+### Features
+
+- **changes:** Sign orso's commits when your git config asks for it ([#436](https://github.com/Blaise1030/CMS/pull/436))
+
 ## v0.1.35
 
 [compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.34...v0.1.35)
