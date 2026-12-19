@@ -154,7 +154,7 @@
             },
             "second": {
               "title": "Ask the agent",
-              "body": "For anything a form can't do, such as a new section or a layout change, they ask their own agent in plain English and watch the preview update. The agent can check its own work on desktop, tablet and mobile."
+              "body": "For anything a form can't do, such as a new section or a layout change, they ask their own agent in plain English and watch the preview update. The agent can check its own work on desktop, tablet and mobile, and try the page the way a visitor would: it opens pages, clicks and types while you watch."
             }
           },
           "shotAlt": "The Launch week post open in Orso's Content editor: its fields on the left, the live preview of the page on the right."
