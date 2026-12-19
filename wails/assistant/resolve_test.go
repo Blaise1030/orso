@@ -241,3 +241,14 @@ func TestRegistryListsBinaryPlatforms(t *testing.T) {
 		}
 	}
 }
+
+// A login shell that prints text at start (zsh's "Restored session: …") or exit must not leak it into PATH.
+func TestLoginShellPathIgnoresStartupBanner(t *testing.T) {
+	shell := filepath.Join(t.TempDir(), "fakeshell")
+	script := "#!/bin/sh\necho 'Restored session: Sun 13 Dec 2026'\nPATH=/a/bin:/b/bin /bin/sh -c \"$2\"\necho logout\n"
+	if err := os.WriteFile(shell, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SHELL", shell)
+	eq(t, LoginShellPath(), "/a/bin:/b/bin")
+}

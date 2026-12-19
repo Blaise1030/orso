@@ -10,6 +10,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +19,7 @@ import (
 	"golang.org/x/net/websocket"
 
 	"github.com/Blaise1030/orso/wails/github"
+	"github.com/Blaise1030/orso/wails/platform/gittest"
 )
 
 const token = "deadbeef"
@@ -27,10 +30,17 @@ func newDaemon(t *testing.T, mutate func(*Config)) *Daemon {
 	t.Setenv("ORSO_RUNTIME_DIR", tmp+"/runtime") // app prefs stay out of the real data dir
 	gh := github.DefaultConfig()
 	gh.APIURL, gh.WebURL, gh.GhPath = "http://127.0.0.1:1", "http://127.0.0.1:1", ""
+	gh.GitURL = "file://" + tmp + "/git"
 	cfg := Config{ProjectsDir: tmp + "/projects", Token: token, AgentsConfig: tmp + "/agents.json",
 		Github: gh, HookExe: "orso", RuntimeDir: tmp + "/runtime", Version: "test", NoDevServers: true}
 	if mutate != nil {
 		mutate(&cfg)
+	}
+	// New projects download their template from the git URL: seed it unless a test did.
+	if root, ok := strings.CutPrefix(cfg.Github.GitURL, "file://"); ok {
+		if _, err := os.Stat(filepath.Join(root, "Blaise1030", "orso.git")); err != nil {
+			gittest.SeedTemplates(t, root)
+		}
 	}
 	d, err := New(cfg)
 	if err != nil {
@@ -154,6 +164,19 @@ func TestShellIsPublicButAPIAndPreviewStillRequireAToken(t *testing.T) {
 		if res := do(d, "GET", p, nil); res.StatusCode != 401 {
 			t.Errorf("%s: %d", p, res.StatusCode)
 		}
+	}
+}
+
+func TestAppResponsesForbidFramingByOtherOrigins(t *testing.T) {
+	d := newDaemon(t, nil)
+	// The shell, a public API route, a refused API route and an unknown route: every daemon-port response.
+	for _, p := range []string{"/", "/api/health", "/api/projects", "/api/nope"} {
+		if got := do(d, "GET", p, nil).Header.Get("Content-Security-Policy"); got != "frame-ancestors 'self'" {
+			t.Errorf("%s: CSP %q", p, got)
+		}
+	}
+	if got := do(d, "GET", "/", map[string]string{"Host": "evil.example"}).Header.Get("Content-Security-Policy"); got != "frame-ancestors 'self'" {
+		t.Errorf("refused host: CSP %q", got)
 	}
 }
 

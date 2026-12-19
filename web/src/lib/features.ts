@@ -1,15 +1,15 @@
 import { ref } from "vue";
 
 /**
- * Experimental features: parts of the app that stay hidden until the designer turns them on in
- * App settings → Experimental. Off by default. The daemon keeps the list (the desktop UI's
+ * Optional parts of the app that stay hidden until the designer turns them on in App settings
+ * (Plugins under Experimental, the Code tab under Appearance). Off by default. The daemon keeps the list (the desktop UI's
  * origin, and so its localStorage, changes on every launch); localStorage is the copy read
  * synchronously at start-up, so a hidden tab never flashes in before the daemon answers.
  */
-export type FeatureId = "plugins";
+export type FeatureId = "plugins" | "code";
 
 /** Every feature the app knows, in the order Settings lists them. */
-export const FEATURES: readonly FeatureId[] = ["plugins"];
+export const FEATURES: readonly FeatureId[] = ["plugins", "code"];
 
 export const FEATURES_KEY = "orso.features";
 

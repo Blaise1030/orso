@@ -14,7 +14,7 @@ import (
 func init() {
 	NewDaemon = func(cfg Config) (Daemon, error) { return server.New(serverConfig(cfg)) }
 	Init = func(dir string, force bool) (string, error) {
-		return projects.Init(dir, force, projects.Assets{Template: static.Template,
+		return projects.Init(dir, force, projects.Assets{
 			Skills: static.Skills, Schema: static.Schema}, server.SiteSettings())
 	}
 }

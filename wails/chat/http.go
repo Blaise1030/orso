@@ -83,6 +83,7 @@ func Register(mux *http.ServeMux, d Deps) {
 	mux.HandleFunc("POST /api/chat/{project}/{chat}/message", h.message)
 	mux.HandleFunc("POST /api/chat/{project}/{chat}/stop", h.stop)
 	mux.HandleFunc("POST /api/chat/{project}/{chat}/approve", h.approve)
+	mux.HandleFunc("POST /api/chat/{project}/{chat}/answer", h.answer)
 	mux.HandleFunc("POST /api/chat/{project}/{chat}/model", h.setModel)
 }
 
@@ -443,6 +444,38 @@ func (h handlers) approve(w http.ResponseWriter, r *http.Request) {
 				return platform.BadReq("expected JSON body " + shape + ": missing field")
 			}
 			return h.Chats.Answer(project, chat, *req.RequestID, *req.Allow)
+		}()
+	}
+	noContent(w, http.StatusNoContent, err)
+}
+
+// POST /api/chat/{project}/{chat}/answer {requestId, action, content?}: action is accept,
+// decline or cancel; content (accept) maps the question's property names to the answers.
+func (h handlers) answer(w http.ResponseWriter, r *http.Request) {
+	project, _, chat, err := h.chat(r)
+	if err == nil {
+		err = func() error {
+			if _, err := h.record(project, chat); err != nil {
+				return err
+			}
+			var req struct {
+				RequestID *string        `json:"requestId"`
+				Action    *string        `json:"action"`
+				Content   map[string]any `json:"content"`
+			}
+			shape := "{requestId, action, content?}"
+			if err := platform.DecodeBody(r, &req, shape); err != nil {
+				return err
+			}
+			if req.RequestID == nil || req.Action == nil {
+				return platform.BadReq("expected JSON body " + shape + ": missing field")
+			}
+			switch *req.Action {
+			case "accept", "decline", "cancel":
+			default:
+				return platform.BadReq("action must be accept, decline or cancel")
+			}
+			return h.Chats.AnswerQuestion(project, chat, *req.RequestID, *req.Action, req.Content)
 		}()
 	}
 	noContent(w, http.StatusNoContent, err)

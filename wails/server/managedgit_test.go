@@ -48,11 +48,16 @@ func installGit(t *testing.T, runtimeDir, version string) {
 	}
 }
 
+// The launcher is where the download will put it, so the built-in terminal can put its folder
+// first while git is still downloading (#325).
 func TestOnAMacWithoutManagedGitStartupDownloadsIt(t *testing.T) {
-	d := gitDaemon(t, gitLock, assistant.DarwinArm64, nil)
+	var runtimeDir string
+	d := gitDaemon(t, gitLock, assistant.DarwinArm64, func(dir string) { runtimeDir = dir })
 
-	if kind, _ := d.git.startup(); kind != startupDownload {
-		t.Fatal(kind)
+	kind, launcher := d.git.startup()
+
+	if kind != startupDownload || launcher != filepath.Join(runtimeDir, "git/2.56.1/orso-bin/git") {
+		t.Fatal(kind, launcher)
 	}
 }
 

@@ -2,11 +2,11 @@ import { computed, shallowRef, type Component } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { hugeicon } from "@/lib/hugeicon";
 import type { ActionId } from "@/lib/keybindings";
-import { HIDDEN_TABS } from "@/lib/tabOrder";
+import { isTabHidden } from "@/lib/tabOrder";
 import { useDaemon } from "@/core/daemon";
 import type { ContentEntrySummary } from "@/core/types";
 import { THEME_LABELS, useTheme, type ThemePreference } from "@/lib/theme";
-import { SOUND_PACKS, useTypingSound, type SoundPack, type TypingSoundSetting } from "@/lib/typingSound";
+import { SOUND_LABELS, SOUND_PACKS, useTypingSound, type TypingSoundSetting } from "@/lib/typingSound";
 import { getLatest } from "@/modules/changes";
 import { useFilesStore } from "@/modules/files";
 import { useProjectsStore } from "@/modules/projects";
@@ -94,7 +94,7 @@ export function usePaletteGroups(ui: { showChanges(): void; showNewChange(): voi
     const navigate: PaletteItem[] = [];
     if (id) {
       navigate.push({ id: "nav:home", label: "Go to Home", icon: House, action: "projects", run: go("/") });
-      for (const tab of TABS.filter(t => !HIDDEN_TABS.has(t.id))) navigate.push({ id: `nav:${tab.id}`, label: `Go to ${tab.label}`, icon: tab.icon, action: `go:${tab.id}` as ActionId, run: go(projectPath(id, tab.id)) });
+      for (const tab of TABS.filter(t => !isTabHidden(t.id))) navigate.push({ id: `nav:${tab.id}`, label: `Go to ${tab.label}`, icon: tab.icon, action: `go:${tab.id}` as ActionId, run: go(projectPath(id, tab.id)) });
     }
     if (navigate.length) out.push({ heading: "Navigate", items: navigate });
 
@@ -128,7 +128,7 @@ export function usePaletteGroups(ui: { showChanges(): void; showNewChange(): voi
         });
       }
 
-      if (files.projectId === id && files.paths.length) {
+      if (files.projectId === id && files.paths.length && !isTabHidden("code")) {
         out.push({
           heading: "Files",
           searchOnly: true,
@@ -167,7 +167,7 @@ export function usePaletteGroups(ui: { showChanges(): void; showNewChange(): voi
     });
 
     const soundOptions: { id: TypingSoundSetting; label: string }[] = [
-      ...(Object.keys(SOUND_PACKS) as SoundPack[]).map((id) => ({ id, label: SOUND_PACKS[id].label })),
+      ...SOUND_PACKS.map((id) => ({ id, label: SOUND_LABELS[id] })),
       { id: "off", label: "Off" },
     ];
     out.push({

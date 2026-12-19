@@ -26,7 +26,8 @@ function deliverToChat() {
   const panel = chat.value;
   if (!panel || outbox.messages.length === 0) return;
   for (const message of outbox.drain()) {
-    if (isReference(message)) panel.insertReference(agentPrompt(message));
+    if (message.kind === "reference-update") panel.replaceReference(message.from, message.to);
+    else if (isReference(message)) panel.insertReference(agentPrompt(message));
     else if (!isRequest(message)) panel.insert(agentPrompt(message));
     else {
       if (message.kind === "text" && message.newChat) panel.startNew();

@@ -5,7 +5,7 @@ category: review-publish
 order: 1
 ---
 
-When your task is ready for others to see, choose **Share preview** in the header. If there's nothing in the task yet, make an edit first.
+When your task is ready for others to see, choose **Share preview** in the header. On a narrow window it's in the **⋯** menu at the right of the header. If there's nothing in the task yet, make an edit first.
 
 ## What happens
 

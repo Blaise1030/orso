@@ -177,3 +177,40 @@ func TestWithPathFirstPutsTheFolderFirst(t *testing.T) {
 		t.Fatal(line)
 	}
 }
+
+func TestStoppingPeriodicWorkWaitsForTheRunInProgressThenStartsNoOther(t *testing.T) {
+	// Each round ends with a tick and the stop both pending; a run after the stop shows within a few.
+	for round := 0; round < 30; round++ {
+		started := make(chan struct{}, 1)
+		release := make(chan struct{})
+		var runs atomic.Int32
+		task := platform.Every(time.Millisecond, func() {
+			if runs.Add(1) == 1 {
+				started <- struct{}{}
+				<-release
+			}
+		})
+		select {
+		case <-started:
+		case <-time.After(5 * time.Second):
+			t.Fatal("the work never ran")
+		}
+
+		stopped := make(chan struct{})
+		go func() { task.Stop(); close(stopped) }()
+		select {
+		case <-stopped:
+			t.Fatal("stop returned while a run was still in progress")
+		case <-time.After(20 * time.Millisecond):
+		}
+		close(release)
+		select {
+		case <-stopped:
+		case <-time.After(5 * time.Second):
+			t.Fatal("stop never returned after the run finished")
+		}
+		if runs.Load() != 1 {
+			t.Fatalf("round %d: the work ran %d times, want 1: a run started after the stop", round, runs.Load())
+		}
+	}
+}

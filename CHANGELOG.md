@@ -1,5 +1,50 @@
 # Changelog
 
+## v0.1.37
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.36...v0.1.37)
+
+Your assistant can now use the preview you're looking at. Ask it to open a page, click a button or fill in a form, and you watch its pointer do it while the preview's edge glows. It also checks what it built the way a visitor would.
+
+Chat assistants now get orso's instructions with their first message, so they know these commands. The preview no longer reloads when the assistant finishes a turn: your edits arrive live, and the page keeps its place. With assistant steps hidden, the chat no longer jumps while the assistant works. On a narrow window, the header folds its buttons into a menu instead of overlapping, and the preview shows "Loading page…" while a page loads.
+
+### Features
+
+- **preview:** Let the chat agent open pages, click, hover and type in the preview ([#438](https://github.com/Blaise1030/CMS/pull/438))
+
+## v0.1.36
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.35...v0.1.36)
+
+### Features
+
+- **changes:** Sign orso's commits when your git config asks for it ([#436](https://github.com/Blaise1030/CMS/pull/436))
+
+## v0.1.35
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.34...v0.1.35)
+
+### Fixes
+
+- **platform:** Refuse the session cookie when another site frames the app ([#432](https://github.com/Blaise1030/CMS/pull/432))
+
+## v0.1.34
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.33...v0.1.34)
+
+### Features
+
+- **ui:** Show only the icon on the unselected Reviews / My work tab ([#411](https://github.com/Blaise1030/CMS/pull/411))
+- **preview:** Preview Next.js and Nuxt sites, in any folder ([#423](https://github.com/Blaise1030/CMS/pull/423))
+- **content:** Edit content from orso.yml only, for any framework ([#424](https://github.com/Blaise1030/CMS/pull/424))
+- **review:** Screenshot a pull request preview through a remote preview origin ([#422](https://github.com/Blaise1030/CMS/pull/422))
+- **chat:** Ask questions over ACP, inline element badges, select shortcut ([#431](https://github.com/Blaise1030/CMS/pull/431))
+- **chat:** Open assistant setup from Settings, not the model picker ([#428](https://github.com/Blaise1030/CMS/pull/428))
+
+### Fixes
+
+- **site:** Answer Run in Terminal in the /try demo ([#421](https://github.com/Blaise1030/CMS/pull/421))
+
 ## v0.1.33
 
 [compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.32...v0.1.33)

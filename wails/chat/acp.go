@@ -27,6 +27,7 @@ var errAgentExited = errors.New("ACP agent exited")
 const (
 	evSessionEnded = "session_end"
 	evPermission   = "permission"
+	evQuestion     = "question"
 	evPromptEnded  = "prompt_ended"
 	evAgentExited  = "agent_exited"
 	evUnknown      = "unknown"
@@ -103,6 +104,16 @@ type rpcResult struct {
 type openPermission struct {
 	rpcID   json.RawMessage
 	options json.RawMessage
+	// question: an elicitation/create, answered with {action, content} instead of an outcome.
+	question bool
+}
+
+// cancelReply is how an open request is answered when the turn is stopped.
+func (p openPermission) cancelReply() map[string]any {
+	if p.question {
+		return map[string]any{"action": "cancel"}
+	}
+	return map[string]any{"outcome": map[string]any{"outcome": "cancelled"}}
 }
 
 // acpClient is safe for concurrent use: a caller can cancel while a prompt is in flight.
@@ -119,6 +130,10 @@ type acpClient struct {
 	// until a new user message clears it.
 	cancelled bool
 	exited    bool
+	// guide is what the app tells every agent (orso ctl, changes, words to use); it goes ahead of
+	// this process's first prompt that completes, so new and resumed sessions both have it.
+	guide  string
+	guided bool
 
 	permMu      sync.Mutex
 	permissions map[string]openPermission
@@ -270,6 +285,22 @@ func (c *acpClient) handle(line []byte) {
 		// The UI answers; the reader keeps going so a cancel can still be written and read.
 		c.events.push(acpEvent{Kind: evPermission, SessionID: sid, RequestID: requestID,
 			ToolCall: params["toolCall"], Options: options})
+	case method != nil && *method == "elicitation/create" && hasID:
+		var mode string
+		_ = json.Unmarshal(params["mode"], &mode)
+		if mode != "form" {
+			_ = c.writeLine(map[string]any{"jsonrpc": "2.0", "id": id, "result": map[string]any{"action": "decline"}})
+			return
+		}
+		var requestID string
+		if json.Unmarshal(id, &requestID) != nil {
+			requestID = compactJSON(id)
+		}
+		c.permMu.Lock()
+		c.permissions[requestID] = openPermission{rpcID: id, question: true}
+		c.permMu.Unlock()
+		c.events.push(acpEvent{Kind: evQuestion, SessionID: sid, RequestID: requestID,
+			Text: rawString(params["message"]), Update: params["requestedSchema"]})
 	case method != nil && hasID:
 		_ = c.writeLine(map[string]any{"jsonrpc": "2.0", "id": id,
 			"error": map[string]any{"code": -32601, "message": "method not found"}})
@@ -362,8 +393,10 @@ func (c *acpClient) request(ctx context.Context, method string, params any) (jso
 
 func (c *acpClient) initialize(ctx context.Context) error {
 	res, err := c.request(ctx, "initialize", map[string]any{
-		"protocolVersion":    1,
-		"clientCapabilities": map[string]any{},
+		"protocolVersion": 1,
+		// Form elicitation lets agents ask the person a question (Claude's AskUserQuestion,
+		// OpenCode's question tool, Codex's user input); URL mode (out-of-band sign-in) is not shown.
+		"clientCapabilities": map[string]any{"elicitation": map[string]any{"form": map[string]any{}}},
 		"clientInfo":         map[string]any{"name": "orso", "version": platform.Version},
 	})
 	if err != nil {
@@ -438,10 +471,15 @@ func (c *acpClient) prompt(ctx context.Context, sid, text string) error {
 	ch := make(chan rpcResult, 1)
 	c.pending[id] = ch
 	c.prompts[id] = true
+	blocks := []any{map[string]any{"type": "text", "text": text}}
+	withGuide := c.guide != "" && !c.guided
+	if withGuide {
+		// After the person's text, so an agent that reads a leading /command still sees it first.
+		blocks = append(blocks, map[string]any{"type": "text", "text": "<orso-app-instructions>\n" + c.guide + "\n</orso-app-instructions>"})
+	}
 	c.rpcMu.Unlock()
 	err := c.writeLocked(map[string]any{"jsonrpc": "2.0", "id": id, "method": "session/prompt",
-		"params": map[string]any{"sessionId": sid,
-			"prompt": []any{map[string]any{"type": "text", "text": text}}}})
+		"params": map[string]any{"sessionId": sid, "prompt": blocks}})
 	c.stdinMu.Unlock()
 	if err != nil {
 		c.unregister(id)
@@ -458,6 +496,10 @@ func (c *acpClient) prompt(ctx context.Context, sid, text string) error {
 	}
 	c.rpcMu.Lock()
 	delete(c.prompts, id)
+	// Only a turn that ran used the guide up; a busy or failed prompt sends it again.
+	if withGuide {
+		c.guided = true
+	}
 	c.rpcMu.Unlock()
 	var out struct {
 		StopReason any `json:"stopReason"`
@@ -491,8 +533,36 @@ func (c *acpClient) answerPermission(requestID string, allow bool) error {
 	if !ok {
 		return nil
 	}
+	if p.question { // a refused question (draft asks) is declined
+		return c.writeLine(map[string]any{"jsonrpc": "2.0", "id": p.rpcID, "result": map[string]any{"action": "decline"}})
+	}
 	return c.writeLine(map[string]any{"jsonrpc": "2.0", "id": p.rpcID,
 		"result": map[string]any{"outcome": permissionOutcome(allow, p.options)}})
+}
+
+// answerQuestion replies to an elicitation/create: action is accept, decline or cancel, and
+// content (accept only) holds the person's answers keyed by the schema's property names.
+func (c *acpClient) answerQuestion(requestID, action string, content map[string]any) error {
+	c.permMu.Lock()
+	p, ok := c.permissions[requestID]
+	if ok && p.question {
+		delete(c.permissions, requestID)
+	}
+	c.permMu.Unlock()
+	if !ok || !p.question {
+		return nil
+	}
+	result := map[string]any{"action": action}
+	if action == "accept" {
+		result["content"] = content
+	}
+	return c.writeLine(map[string]any{"jsonrpc": "2.0", "id": p.rpcID, "result": result})
+}
+
+func rawString(v json.RawMessage) string {
+	var s string
+	_ = json.Unmarshal(v, &s)
+	return s
 }
 
 // cancel answers open permission requests as cancelled (or the agent would read the cancel
@@ -509,7 +579,7 @@ func (c *acpClient) cancel(sid string) error {
 	defer c.stdinMu.Unlock()
 	for _, p := range open {
 		if err := c.writeLocked(map[string]any{"jsonrpc": "2.0", "id": p.rpcID,
-			"result": map[string]any{"outcome": map[string]any{"outcome": "cancelled"}}}); err != nil {
+			"result": p.cancelReply()}); err != nil {
 			return err
 		}
 	}

@@ -15,7 +15,7 @@ import (
 )
 
 // generated fails the test when `go generate ./static` has not run: a daemon without the
-// template cannot scaffold (Rust fails to compile in that case).
+// skills cannot scaffold.
 func generated(t *testing.T) {
 	t.Helper()
 	if Schema == nil {
@@ -24,56 +24,6 @@ func generated(t *testing.T) {
 }
 
 func has(paths []string, p string) bool { return slices.Contains(paths, p) }
-
-func TestTemplateContainsContentModelAndExcludesBuildArtifacts(t *testing.T) {
-	generated(t)
-	paths := Paths(Template)
-	for _, want := range []string{
-		"package.json", "package-lock.json", "AGENTS.md", "DESIGN.md", "README.md", ".gitignore",
-		".github/workflows/deploy.yml", "skills-lock.json", ".claude/skills/copywriting/SKILL.md",
-		".agents/skills/copywriting/SKILL.md", ".claude/skills/frontend-design/SKILL.md",
-		"wrangler.toml", "astro.config.mjs", "src/content.config.ts", "src/site.ts",
-		"src/content/posts/hello-orso.md", "src/pages/index.astro", "src/pages/posts/index.astro",
-	} {
-		if !has(paths, want) {
-			t.Errorf("missing %s", want)
-		}
-	}
-	for _, p := range paths {
-		if strings.HasPrefix(p, "node_modules/") || strings.HasPrefix(p, "dist/") {
-			t.Errorf("build artifact embedded: %s", p)
-		}
-	}
-}
-
-func TestTemplateDropsTheLegacyHelperAndSchemaRegistry(t *testing.T) {
-	generated(t)
-	paths := Paths(Template)
-	for _, gone := range []string{"scripts/orso-content.mjs", "scripts/orso-content.test.mjs", "src/content-schemas.mjs"} {
-		if has(paths, gone) {
-			t.Errorf("still embeds %s", gone)
-		}
-	}
-	// Content is described in the site's orso.yml, never by an integration.
-	if !has(paths, "orso.yml") || has(paths, "src/content/collections.js") {
-		t.Error("the template describes its content in orso.yml only")
-	}
-}
-
-func TestTemplateDoesNotEmbedOrsoAstro(t *testing.T) {
-	generated(t)
-	paths := Paths(Template)
-	for _, want := range []string{"package.json", "astro.config.mjs", "src/content.config.ts"} {
-		if !has(paths, want) {
-			t.Errorf("missing %s", want)
-		}
-	}
-	for _, p := range paths {
-		if strings.HasPrefix(p, "integrations/orso") || strings.HasPrefix(p, "packages/astro") {
-			t.Errorf("unexpected %s", p)
-		}
-	}
-}
 
 func TestBundledSkillsEmbedTheThreeFrontendDesignSkills(t *testing.T) {
 	generated(t)
@@ -90,24 +40,19 @@ func TestBundledSkillsEmbedTheThreeFrontendDesignSkills(t *testing.T) {
 	}
 }
 
-func TestContentEditorTemplateFilesAreEmbedded(t *testing.T) {
+// F2.7 (framework templates): the app embeds no template, only the starter DESIGN.md the
+// Design tab offers.
+func TestNoTemplateIsEmbeddedOnlyTheStarterDesign(t *testing.T) {
 	generated(t)
-	for _, p := range []string{
-		"astro.config.mjs", "src/content.config.ts", "src/pages/index.astro", "src/pages/posts/index.astro",
-		"src/pages/posts/[slug].astro", "src/content/posts/hello-orso.md", "orso.yml",
-	} {
-		if _, ok := file(Template, p); !ok {
-			t.Errorf("missing template file: %s", p)
+	entries, _ := embedded.ReadDir("embedded")
+	for _, e := range entries {
+		if !slices.Contains([]string{".gitignore", "web", "bridge", "skills", "orso.schema.json", "DESIGN.md"}, e.Name()) {
+			t.Errorf("unexpected embedded/%s: the app embeds no template", e.Name())
 		}
 	}
-	for _, p := range []string{
-		"src/content-schemas.mjs", "scripts/orso-content.mjs", "scripts/orso-content.test.mjs",
-		"src/pages/blog/index.astro", "src/pages/help/index.astro", "src/content/blog/en/welcome.md",
-		"src/content/helpDocs/en/getting-started.md",
-	} {
-		if _, ok := file(Template, p); ok {
-			t.Errorf("stale template file: %s", p)
-		}
+	want, err := os.ReadFile("../../templates/astro-starter/DESIGN.md")
+	if err != nil || len(want) == 0 || string(StarterDesign) != string(want) {
+		t.Fatal("StarterDesign is not templates/astro-starter/DESIGN.md: run `go generate ./static`", err)
 	}
 }
 

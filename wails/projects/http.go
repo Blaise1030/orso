@@ -37,6 +37,7 @@ func Register(mux *http.ServeMux, reg *Registry, gh GitHub, rt Runtime) {
 	h := handlers{reg, gh, rt}
 	mux.HandleFunc("GET /api/projects", h.list)
 	mux.HandleFunc("POST /api/projects", h.create)
+	mux.HandleFunc("GET /api/templates", h.templates)
 	mux.HandleFunc("POST /api/github/clone", h.clone)
 	mux.HandleFunc("PATCH /api/projects/{id}", h.update)
 	mux.HandleFunc("DELETE /api/projects/{id}", h.remove)
@@ -73,17 +74,25 @@ func (h handlers) list(w http.ResponseWriter, r *http.Request) {
 	platform.Reply(w, http.StatusOK, map[string]any{"projects": h.reg.List()}, nil)
 }
 
-// POST /api/projects {name} → 201 the new project.
+// GET /api/templates → {templates}, in the gallery's order.
+func (h handlers) templates(w http.ResponseWriter, r *http.Request) {
+	platform.Reply(w, http.StatusOK, map[string]any{"templates": Templates}, nil)
+}
+
+// POST /api/projects {name, template?} → 201 the new project; an unlisted template is 400.
 func (h handlers) create(w http.ResponseWriter, r *http.Request) {
-	const shape = `{"name": string}`
-	var req struct{ Name *string }
+	const shape = `{"name": string, "template"?: string}`
+	var req struct {
+		Name     *string
+		Template string
+	}
 	err := decode(r, &req, shape, false)
 	if err == nil && req.Name == nil {
 		err = platform.BadReq("expected JSON body " + shape + ": missing field `name`")
 	}
 	var info Info
 	if err == nil {
-		info, err = h.createAndStart(*req.Name, Source{}, h.gh.Identity())
+		info, err = h.createAndStart(*req.Name, Source{Template: req.Template}, h.gh.Identity())
 	}
 	platform.Reply(w, http.StatusCreated, info, err)
 }

@@ -48,19 +48,16 @@ test("hero keeps the headline and speaks to the developer", () => {
 
 test("task story has four ordered steps with real shots", () => {
   const story = messages().home.taskStory;
-  assert.equal(story.title, "From request to live page, using the proven workflow developers rely on.");
-  assert.deepEqual(Object.values(story.steps).map((s) => s.title), ["Start a task", "Edit, or ask the agent", "You review it", "Publish"]);
+  assert.equal(story.title, "How a post goes live");
+  assert.deepEqual(Object.values(story.steps).map((s) => s.title), ["Start a task", "Write the post", "Review the changes", "Publish"]);
   const src = read("src/components/sections/TaskStory.astro");
-  // Each step is its own block: intro, full-width visual, then two points side by side.
-  assert.match(src, /<article\b/);
-  assert.match(src, /md:grid-cols-2/);
+  assert.match(src, /Walkthrough/);
   for (const id of ["task-new", "task-edit", "review-inbox", "review-conversation", "review-changes", "task-publish", "task-merged"]) {
     assert.match(src, new RegExp(`"${id}"`), `${id} is shown`);
   }
-  // Steps 1 and 2 play a clip of the action; 3 and 4 step through it as slides.
-  assert.match(src, /ShotSlideshow/);
   const html = built();
   for (const clip of ["task-new", "task-edit"]) assert.match(html, new RegExp(`/app/${clip}-light\\.webm`));
+  assert.match(html, /Watch the tour/);
 });
 
 test("every slide and clip has its own alt text", () => {
@@ -95,14 +92,17 @@ test("keep grid lists six things the developer keeps", () => {
   assert.match(read("src/components/sections/Keep.astro"), /grid-cols-1[^"]*sm:grid-cols-2[^"]*lg:grid-cols-3/);
 });
 
-test("setup shows three steps, download button and requirements", () => {
+test("setup shows two starting paths, copyable commands and a download", () => {
   const s = messages().home.setup;
-  assert.equal(s.title, "Set it up in an afternoon");
-  assert.deepEqual(Object.values(s.steps).map((x) => x.title), ["Download the Mac app.", "Open your repo.", "Run the setup skill."]);
-  assert.equal(s.requirements, "macOS 11 or later · Astro 7 · a GitHub repo");
+  assert.equal(s.title, "Set up Orso");
+  assert.equal(s.existing, "Existing site");
+  assert.equal(s.newSite, "New site");
+  assert.match(s.command, /npx skills add Blaise1030\/orso --skill setup-orso/);
   const src = read("src/components/sections/Setup.astro");
-  assert.match(src, /DownloadButton/);
+  assert.match(src, /SetupPaths/);
+  assert.match(src, /id="toledo"/);
   assert.match(src, /\/help\/is-my-site-compatible\//);
+  assert.match(read("src/components/vue/SetupPaths.vue"), /DownloadButton/);
 });
 
 test("FAQ keeps the developer questions and JSON-LD matches", () => {
@@ -120,7 +120,7 @@ test("landing renders the sections in the agreed order", () => {
   const order = ["<Hero", "<Logos", "<TaskStory", "<RepoCms", "<Keep", "<Setup", "<Faq"].map((tag) => home.indexOf(tag));
   assert.ok(order.every((i) => i >= 0), "every section rendered");
   assert.deepEqual([...order].sort((a, b) => a - b), order);
-  assert.match(home, /max-w-6xl/);
+  assert.match(read("src/components/sections/Hero.astro"), /max-w-page/);
   assert.ok(!home.includes("<Bands"));
 });
 

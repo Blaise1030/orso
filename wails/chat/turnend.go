@@ -37,9 +37,8 @@ func WireTurnEnd(m *Manager, d TurnEndDeps) {
 }
 
 func turnEnd(m *Manager, d TurnEndDeps, ended TurnEnded) {
-	ids := map[string]any{"projectId": ended.ProjectID}
-	d.Events.Emit("preview.reload", ids)
-	d.Events.Emit("content.refresh", ids)
+	// No preview.reload: the dev server hot-reloads edits, and a remount would drop the page's state.
+	d.Events.Emit("content.refresh", map[string]any{"projectId": ended.ProjectID})
 	summary := ended.Summary
 	if p, err := d.Projects.Get(ended.ProjectID); err == nil {
 		if files, err := checkpoints.ChangedPaths(p.Dir); err == nil && len(files) > 0 {
@@ -49,11 +48,11 @@ func turnEnd(m *Manager, d TurnEndDeps, ended TurnEnded) {
 		}
 	}
 	out, err := checkpoints.FinishTurn(d.Events, d.Projects, ended.ProjectID, summary, d.PendingUpdate)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "orso: checkpoint after chat turn failed: %v\n", err)
-		return
-	}
 	switch {
+	case err != nil:
+		// Say why in the chat (e.g. the commit couldn't be signed), or the edits silently stay uncommitted.
+		fmt.Fprintf(os.Stderr, "orso: checkpoint after chat turn failed: %v\n", err)
+		m.Record(ended.ProjectID, ended.ChatID, CheckpointChunk("", "", nil, err.Error()))
 	case out.Committed != nil:
 		m.Record(ended.ProjectID, ended.ChatID, CheckpointChunk(out.Committed.Sha, out.Committed.Summary, out.Files, ""))
 	case out.Blocked != "":

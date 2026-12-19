@@ -8,6 +8,7 @@
 package projects
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -60,9 +61,10 @@ func OrsoIdentity() Identity { return Identity{Name: "orso", Email: "orso@localh
 // Source is where a new project's files come from: the template when Repo is empty, else a
 // clone of URL with Env (K=V, may carry the GitHub token) added to git's environment.
 type Source struct {
-	Repo string
-	URL  string
-	Env  []string
+	Repo     string
+	URL      string
+	Env      []string
+	Template string // template id when Repo is empty; "" means DefaultTemplate
 }
 
 // Project is a registered project.
@@ -142,10 +144,12 @@ func joinRel(dir, rel string) string {
 
 // Options configure a Registry.
 type Options struct {
-	Install    bool // run the install command during create; tests turn it off
-	Assets     Assets
-	Settings   Settings
-	RecordDeps func(dir string) // preview devserver record_deps, after a successful install
+	Install bool // run the install command during create; tests turn it off
+	Assets  Assets
+	// TemplateRepo is the git URL templates are downloaded from (TemplateRepo(GitURL)).
+	TemplateRepo string
+	Settings     Settings
+	RecordDeps   func(dir string) // preview devserver record_deps, after a successful install
 }
 
 // Registry is src/projects ProjectRegistry.
@@ -642,7 +646,11 @@ func (r *Registry) scaffold(dir string, source Source, identity Identity) error 
 		return platform.FromIO(err)
 	}
 	if source.Repo == "" {
-		if err := ExtractTemplate(r.opts.Assets, dir); err != nil {
+		id := cmp.Or(source.Template, DefaultTemplate)
+		if err := r.downloadTemplate(id, dir); err != nil {
+			return err
+		}
+		if err := ExtractSkills(r.opts.Assets, dir); err != nil {
 			return platform.FromIO(err)
 		}
 		if r.opts.Install {
@@ -659,7 +667,9 @@ func (r *Registry) scaffold(dir string, source Source, identity Identity) error 
 		if err := git(dir, nil, 0, "add", "-A"); err != nil {
 			return err
 		}
-		return git(dir, nil, 0, "commit", "-m", "Initial commit from astro-starter template")
+		// platform.Run, so the commit is signed when the user's git config asks for it.
+		_, err := platform.Run(dir, "commit", "-m", "Initial commit from "+id+" template")
+		return err
 	}
 	// Into the (empty) directory just created.
 	if err := git(dir, source.Env, cloneTimeout, "clone", "--", source.URL, "."); err != nil {
@@ -736,9 +746,7 @@ func git(dir string, env []string, timeout time.Duration, args ...string) error 
 		return err
 	}
 	cmd.Dir = dir
-	if len(env) > 0 {
-		cmd.Env = append(os.Environ(), env...)
-	}
+	cmd.Env = append(cmd.Env, env...)
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {

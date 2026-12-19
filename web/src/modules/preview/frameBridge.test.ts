@@ -103,3 +103,20 @@ describe("isBridgeMessage: pin clicks", () => {
     expect(isBridgeMessage(pin({ id: "3", cx: 1e12, cy: 1 }))).toBe(false);
   });
 });
+
+describe("isBridgeMessage: agent actions", () => {
+  const msg = (op: string, rest: Record<string, unknown>) => ({ type: BRIDGE_TYPE, op, ...rest });
+  it("takes where the element is, or why not", () => {
+    expect(isBridgeMessage(msg("act:at", { id: 1, x: 10, y: 20, element: "<a> Blog", name: "Blog" }))).toBe(true);
+    expect(isBridgeMessage(msg("act:at", { id: 1, error: "Nothing matches" }))).toBe(true);
+    expect(isBridgeMessage(msg("act:done", { id: 2 }))).toBe(true);
+    expect(isBridgeMessage(msg("act:done", { id: 2, error: "gone" }))).toBe(true);
+  });
+  it("refuses bad ids, numbers and oversized page text", () => {
+    expect(isBridgeMessage(msg("act:at", { id: 0, x: 1, y: 1, element: "a", name: "a" }))).toBe(false);
+    expect(isBridgeMessage(msg("act:at", { id: 1, x: NaN, y: 1, element: "a", name: "a" }))).toBe(false);
+    expect(isBridgeMessage(msg("act:at", { id: 1, x: 1, y: 1, element: "a".repeat(201), name: "a" }))).toBe(false);
+    expect(isBridgeMessage(msg("act:at", { id: 1, x: 1, y: 1 }))).toBe(false);
+    expect(isBridgeMessage(msg("act:done", { id: 1, error: 5 }))).toBe(false);
+  });
+});

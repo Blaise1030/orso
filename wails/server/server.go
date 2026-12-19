@@ -85,7 +85,7 @@ type Daemon struct {
 	runtimes   *assistant.RuntimeManager
 	git        *managedGit
 	stopFollow func()                // the managed-git and Node install subscribers
-	gitWaiting []*platform.ReadyTask // work that waited for git (composition::Subscribers)
+	gitWaiting []*platform.ReadyTask // work that waited for git (composition::Subscribers), and the periodic cleanup
 }
 
 // New builds the state and router (AppState::new + composition::build_router). It fails when
@@ -136,9 +136,9 @@ func New(cfg Config) (*Daemon, error) {
 
 	parser := contentParser{}
 	site := siteSettings{parser}
-	assets := projects.Assets{Template: static.Template, Skills: static.Skills, Schema: static.Schema}
+	assets := projects.Assets{Skills: static.Skills, Schema: static.Schema}
 	reg := projects.Open(cfg.ProjectsDir, projects.Options{
-		Install: !cfg.NoDevServers, Assets: assets, Settings: site,
+		Install: !cfg.NoDevServers, Assets: assets, Settings: site, TemplateRepo: projects.TemplateRepo(cfg.Github.GitURL),
 		RecordDeps: func(dir string) { preview.RecordDeps(previewSettings{site}, dir) },
 	})
 	if e := reg.InitError(); e != "" {
@@ -150,6 +150,7 @@ func New(cfg Config) (*Daemon, error) {
 
 	gh := github.Open(cfg.Github, stateDir)
 	chats := chat.NewManager(events, stateDir)
+	chats.Guide = assistant.AgentGuide()
 
 	// Preview: origins, dev servers, screenshots and the fs.change watcher.
 	pcfg := preview.Config{Token: cfg.Token, NoAuth: cfg.NoAuth, Origin: cfg.Origin, Port: cfg.Port,
@@ -166,7 +167,7 @@ func New(cfg Config) (*Daemon, error) {
 	devservers := preview.NewDevServers(preg, events, previewSettings{site}, opts, origins)
 	watcher := preview.NewWatcher(events)
 	previewSvc := &preview.Service{Config: pcfg, Projects: preg, Origins: origins, DevServers: devservers,
-		Screenshots: preview.NewScreenshots(stateDir, events)}
+		Screenshots: preview.NewScreenshots(stateDir, events), Actions: preview.NewActions(events)}
 
 	// Changes, with the sync chat and conflict previews.
 	var chatDeps chat.Deps
@@ -202,14 +203,13 @@ func New(cfg Config) (*Daemon, error) {
 	ghReview := reviewGitHub{gh, site.workerName}
 	review.CleanAssetsOnMerge(events, ghReview) // composition::start_subscribers
 
-	starter, _ := fs.ReadFile(static.Template, "DESIGN.md")
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, _ *http.Request) {
 		platform.Reply(w, http.StatusOK, map[string]any{"status": "ok", "version": cfg.Version}, nil)
 	})
 	mux.Handle("GET /ws/events", eventsSocket(events, cfg.Origin))
 	content.Register(mux, projectsView, content.Deps{Events: events, Identity: contentIdentity{gh}})
-	mux.Handle("/api/design", &design.Service{Projects: projectsView, Starter: starter})
+	mux.Handle("/api/design", &design.Service{Projects: projectsView, Starter: static.StarterDesign})
 	(&settings.Service{Projects: projectsView, Content: parser, Events: events}).Register(mux)
 	(&settings.Setup{PrefsDir: settings.DefaultPrefsDir(), ProjectsDir: cfg.ProjectsDir, SearchPath: cfg.SearchPath,
 		GitHub: githubSession{gh}, Terminal: terminal.DefaultLauncher(), Agents: agents,
@@ -244,6 +244,7 @@ func New(cfg Config) (*Daemon, error) {
 		static.IsPublicShellRequest, mux)
 	h = platform.CheckHost(cfg.Origin, h)
 	h = cors(cfg.Origin, h)
+	h = denyFraming(h)
 
 	git := &managedGit{target: target, runtimes: runtimes, events: events, refreshPaths: func() {
 		p := resolver.ChildPath("")
@@ -287,21 +288,12 @@ func (d *Daemon) Serve(ctx context.Context, ln net.Listener) error {
 			return projects.Identity(identity)
 		}),
 		d.changes.Previews.RerunWhenGitReady(d.events),
+		// The once-a-minute cleanup; listed here so shutdown waits for a run in progress too.
+		platform.Every(time.Minute, func() {
+			d.changes.Previews.Prune(d.changes.Conflicts.ActiveIDs())
+			d.changes.Sweep()
+		}),
 	}
-	stopCleanup := make(chan struct{})
-	go func() {
-		tick := time.NewTicker(time.Minute)
-		defer tick.Stop()
-		for {
-			select {
-			case <-stopCleanup:
-				return
-			case <-tick.C:
-				d.changes.Previews.Prune(d.changes.Conflicts.ActiveIDs())
-				d.changes.Sweep()
-			}
-		}
-	}()
 
 	srv := &http.Server{Handler: d.Handler, ReadHeaderTimeout: 30 * time.Second}
 	served := make(chan error, 1)
@@ -322,7 +314,6 @@ func (d *Daemon) Serve(ctx context.Context, ln net.Listener) error {
 		err = nil
 	}
 	d.Close()
-	close(stopCleanup)
 	return err
 }
 
@@ -424,6 +415,15 @@ func fallback(mux *http.ServeMux, shell http.Handler) http.Handler {
 			}
 		}
 		shell.ServeHTTP(w, r)
+	})
+}
+
+// denyFraming stops other origins, such as a preview port, from framing the logged-in app
+// (clickjacking). Preview ports run their own servers, so previews can still be framed.
+func denyFraming(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Security-Policy", "frame-ancestors 'self'")
+		next.ServeHTTP(w, r)
 	})
 }
 

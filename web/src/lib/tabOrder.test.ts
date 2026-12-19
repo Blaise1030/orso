@@ -16,6 +16,7 @@ import { setFeature } from "./features";
 
 afterEach(() => {
   setFeature("plugins", false);
+  setFeature("code", false);
   localStorage.clear();
 });
 
@@ -42,6 +43,12 @@ describe("tabs behind a feature", () => {
     expect(isTabHidden("plugins")).toBe(true);
     setFeature("plugins", true);
     expect(isTabHidden("plugins")).toBe(false);
+  });
+
+  it("hides Code until it is turned on in Settings", () => {
+    expect(isTabHidden("code")).toBe(true);
+    setFeature("code", true);
+    expect(isTabHidden("code")).toBe(false);
   });
 
   it("keeps Review and History hidden, and the other tabs shown, either way", () => {

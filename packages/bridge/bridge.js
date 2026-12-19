@@ -30,6 +30,8 @@
    * space, and stays on after a click (the app turns it off) so the next click can't reach the page.
    */
   let commenting = false;
+  /** Numbers each pick whose picture follows in a `pick-shot` message. */
+  let shotSeq = 0;
   /** A comment click is still being described (its picture is being taken). */
   let describing = false;
   let overlay = null;
@@ -182,9 +184,22 @@
     if (!el) return;
     if (describing) return;
     const element = describe(el);
-    const point = commenting ? pointOf(e, el) : null;
-    if (!commenting) stop();
-    else describing = true;
+    if (!commenting) {
+      // Report the pick at once; the picture follows as `pick-shot`, so the mention doesn't
+      // wait for the redraw.
+      stop();
+      const shot = typeof __orsoCaptureRect === "function" ? ++shotSeq : undefined;
+      post("pick", shot ? { element, shot } : { element });
+      if (!shot) return;
+      // Let the app show the mention before the capture's synchronous work: the frame often
+      // shares the app's main thread.
+      await afterPaint();
+      const screenshot = await shoot(el);
+      if (screenshot) post("pick-shot", { id: shot, screenshot });
+      return;
+    }
+    const point = pointOf(e, el);
+    describing = true;
     try {
       // A picture of the element goes with the mention when the page can take one.
       const shot = await shoot(el);
@@ -192,8 +207,15 @@
     } finally {
       describing = false;
     }
-    post("pick", point ? { element, point, path: location.pathname } : { element });
+    post("pick", { element, point, path: location.pathname });
   }
+
+  /** Resolves after the next two frames, so whatever was just posted has been painted. */
+  const afterPaint = () =>
+    new Promise((resolve) => {
+      if (typeof requestAnimationFrame !== "function") return setTimeout(resolve, 0);
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
 
   /** A PNG data URL of the visible part of `el`, or null. */
   async function shoot(el) {
@@ -201,7 +223,7 @@
     const r = el.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) return null;
     try {
-      return await withoutPins(() => __orsoCaptureRect({ x: r.left, y: r.top, width: r.width, height: r.height }));
+      return await withoutPins(() => __orsoCaptureRect({ x: r.left, y: r.top, width: r.width, height: r.height }, undefined, el));
     } catch {
       // The mention is still useful without the picture.
       return null;
@@ -573,6 +595,109 @@
     queueMeasure();
   }
 
+  // --- The agent using the page (`orso ctl click|hover|type`) ---------------------------------
+  // The app finds the element (act:find), glides its pointer there sending moves (act:move), then
+  // has the input land (act:do). Events are made by script, so the page sees isTrusted false and
+  // CSS :hover doesn't apply; links, buttons, menus and forms work as for a person.
+  let actTarget = null;
+  let hoverAt = null;
+
+  async function actFind(data) {
+    const id = data.id;
+    const selector = String(data.selector || "");
+    const action = data.action;
+    const fail = (error) => post("act:at", { id, error });
+    let els;
+    try {
+      els = document.querySelectorAll(selector);
+    } catch {
+      return fail(`"${selector}" is not a valid CSS selector.`);
+    }
+    if (els.length === 0) return fail(`Nothing on the page matches "${selector}".`);
+    if (els.length > 1) return fail(`${els.length} elements match "${selector}": use a selector that matches one.`);
+    const el = els[0];
+    el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: data.smooth ? "smooth" : "instant" });
+    if (data.smooth) await new Promise((r) => setTimeout(r, 450));
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1 || getComputedStyle(el).visibility === "hidden") return fail(`The element matching "${selector}" is hidden.`);
+    const x = Math.min(Math.max(r.left + r.width / 2, 0), innerWidth - 1);
+    const y = Math.min(Math.max(r.top + r.height / 2, 0), innerHeight - 1);
+    const top = document.elementFromPoint(x, y);
+    if (!top || (top !== el && !el.contains(top))) {
+      return fail(`The element matching "${selector}" is covered by ${top ? "<" + top.tagName.toLowerCase() + ">" : "something else"}.`);
+    }
+    if (action !== "hover" && (el.disabled || el.getAttribute("aria-disabled") === "true")) return fail(`The element matching "${selector}" is disabled.`);
+    if (action === "type" && !(el.matches("input, textarea") || el.isContentEditable)) return fail(`The element matching "${selector}" is not a text field.`);
+    actTarget = { el, find: id };
+    // A field is named by its label, never by its value: what the person typed (a password) must not reach the agent.
+    const field = el.matches("input, textarea, select") || el.isContentEditable;
+    const text = ((field ? "" : el.innerText) || el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.getAttribute("name") || "").replace(/\s+/g, " ").trim().slice(0, 60);
+    const tag = el.tagName.toLowerCase();
+    post("act:at", { id, x, y, element: text ? `<${tag}> ${text}` : `<${tag}>`, name: text || tag });
+  }
+
+  function mouse(type, el, x, y, extra) {
+    const init = Object.assign({ bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, view: window }, extra);
+    const Ctor = type.startsWith("pointer") && typeof PointerEvent === "function" ? PointerEvent : MouseEvent;
+    el.dispatchEvent(new Ctor(type, type.startsWith("pointer") ? Object.assign({ pointerId: 1, pointerType: "mouse", isPrimary: true }, init) : init));
+  }
+
+  // The pointer passing over the page: enter/leave as it crosses elements, a move on each step.
+  function actMove(x, y) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    const el = document.elementFromPoint(x, y);
+    if (!el) return;
+    if (el !== hoverAt) {
+      if (hoverAt) {
+        mouse("pointerout", hoverAt, x, y);
+        mouse("mouseout", hoverAt, x, y);
+      }
+      mouse("pointerover", el, x, y);
+      mouse("mouseover", el, x, y);
+      hoverAt = el;
+    }
+    mouse("pointermove", el, x, y);
+    mouse("mousemove", el, x, y);
+  }
+
+  async function actDo(data) {
+    const id = data.id;
+    // Only the element this action's own act:find found: a late act:do must not hit a newer one.
+    const el = actTarget && actTarget.find === data.find ? actTarget.el : null;
+    const x = +data.x;
+    const y = +data.y;
+    if (!el || !el.isConnected) return post("act:done", { id, error: "The element went away before the pointer reached it." });
+    actMove(x, y);
+    if (data.action === "hover") return post("act:done", { id });
+    mouse("pointerdown", el, x, y, { button: 0, buttons: 1 });
+    mouse("mousedown", el, x, y, { button: 0, buttons: 1 });
+    if (typeof el.focus === "function") el.focus({ preventScroll: true });
+    mouse("pointerup", el, x, y, { button: 0 });
+    mouse("mouseup", el, x, y, { button: 0 });
+    // A click event activates links and buttons the way a real click does.
+    mouse("click", el, x, y, { button: 0, detail: 1 });
+    if (data.action !== "type") return post("act:done", { id });
+    // Text arrives a few characters at a time, within 0.8 s however long it is.
+    const text = String(data.text || "");
+    const chars = Array.from(text);
+    const steps = data.smooth ? Math.min(Math.max(Math.floor(chars.length / 2), 1), 20) : 1;
+    const per = Math.ceil(chars.length / steps);
+    for (let i = 0; i < chars.length; i += per) {
+      const chunk = chars.slice(i, i + per).join("");
+      if (!document.execCommand("insertText", false, chunk)) {
+        // No editing command here: set the value the way frameworks watch for, then say so.
+        const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+        const setter = Object.getOwnPropertyDescriptor(proto, "value");
+        if (!setter || !("value" in el)) return post("act:done", { id, error: "The text couldn't be typed into the field." });
+        setter.set.call(el, el.value + chunk);
+        el.dispatchEvent(new InputEvent("input", { bubbles: true, data: chunk, inputType: "insertText" }));
+      }
+      if (data.smooth) await new Promise((r) => setTimeout(r, 800 / steps));
+    }
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+    post("act:done", { id });
+  }
+
   addEventListener("message", (e) => {
     if (e.source !== parent || !trusted(e.origin) || !e.data || e.data.type !== TYPE) return;
     parentOrigin = e.origin;
@@ -603,6 +728,12 @@
       });
     } else if (e.data.op === "pins") {
       setPins(e.data.pins, e.data.scale);
+    } else if (e.data.op === "act:find") {
+      void actFind(e.data);
+    } else if (e.data.op === "act:move") {
+      actMove(+e.data.x, +e.data.y);
+    } else if (e.data.op === "act:do") {
+      void actDo(e.data);
     } else if (e.data.op === "pin:at") {
       // The app covers a frame that isn't in use, so a click on one of its pins never reaches the
       // page: the app says where the click landed (frame px) and the pin under it opens.
@@ -622,7 +753,13 @@
   document.addEventListener(
     "keydown",
     (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      if (e.repeat) return;
+      // A key with ⌘/Ctrl may be an app shortcut (select an element): the app decides.
+      if (e.ctrlKey || e.metaKey) {
+        post("shortcut", { key: e.key, code: e.code, metaKey: e.metaKey, ctrlKey: e.ctrlKey, altKey: e.altKey, shiftKey: e.shiftKey });
+        return;
+      }
+      if (e.altKey) return;
       const key = FORWARDED_KEYS[String(e.key).length === 1 ? String(e.key).toLowerCase() : e.key];
       if (!key) return;
       post("key", { key, editable: isEditable(document.activeElement) });

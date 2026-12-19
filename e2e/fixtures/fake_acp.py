@@ -113,8 +113,11 @@ while True:
         send({"jsonrpc": "2.0", "id": mid, "result": {}})
     elif method == "session/prompt":
         session_id = params.get("sessionId", "")
+        # The person's message; the daemon's guide block (first turn of a chat) is not theirs.
         text = " ".join(
-            block.get("text", "") for block in params.get("prompt") or [] if isinstance(block, dict)
+            block.get("text", "")
+            for block in params.get("prompt") or []
+            if isinstance(block, dict) and not block.get("text", "").startswith("<orso-app-instructions>")
         )
         if "[hold]" in text:
             # A turn still running: no reply until the daemon cancels it.

@@ -7,11 +7,12 @@ import USelect from "@nuxt/ui/components/Select.vue";
 import USwitch from "@nuxt/ui/components/Switch.vue";
 import { useChatPanelLayout, type ChatPanelLayout } from "@/lib/chatPanelLayout";
 import { useChatSteps } from "@/lib/chatSteps";
+import { isFeatureOn, setFeature } from "@/lib/features";
 import { useTheme, type ThemePreference } from "@/lib/theme";
 import {
+  SOUND_LABELS,
   SOUND_PACKS,
   useTypingSound,
-  type SoundPack,
   type TypingSoundSetting,
 } from "@/lib/typingSound";
 import SettingsRow from "./SettingsRow.vue";
@@ -44,7 +45,7 @@ const themeValue = computed(() => theme.preference.value);
 
 const SOUND_OPTIONS: { value: TypingSoundSetting; label: string }[] = [
   { value: "off", label: "Off" },
-  ...(Object.keys(SOUND_PACKS) as SoundPack[]).map((id) => ({ value: id, label: SOUND_PACKS[id].label })),
+  ...SOUND_PACKS.map((id) => ({ value: id, label: SOUND_LABELS[id] })),
 ];
 const soundValue = computed(() => typingSound.setting.value);
 
@@ -53,7 +54,7 @@ function onTheme(value: ThemePreference) {
 }
 
 function onSound(value: unknown) {
-  if (value === "off" || (typeof value === "string" && value in SOUND_PACKS)) {
+  if (value === "off" || (typeof value === "string" && value in SOUND_LABELS)) {
     typingSound.set(value as TypingSoundSetting);
   }
 }
@@ -162,6 +163,23 @@ function playSample() {
             aria-label="Show assistant steps"
             data-testid="appearance-show-steps"
             @update:model-value="chatSteps.set"
+          />
+        </template>
+      </SettingsRow>
+    </SettingsSection>
+
+    <SettingsSection label="Project tabs" icon="i-hugeicons-source-code">
+      <SettingsRow
+        icon="i-hugeicons-source-code"
+        title="Code"
+        description="Adds a Code tab to each project, where you browse and edit the site's files. Off by default."
+      >
+        <template #actions>
+          <USwitch
+            :model-value="isFeatureOn('code')"
+            aria-label="Code tab"
+            data-testid="appearance-code-tab"
+            @update:model-value="(on: boolean) => setFeature('code', on)"
           />
         </template>
       </SettingsRow>

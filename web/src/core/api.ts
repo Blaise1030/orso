@@ -48,6 +48,7 @@ import {
   type GithubStatus,
   type Health,
   type Project,
+  type Template,
   type ProviderSignInState,
   type ProviderVerifyResult,
   type ReviewDetail,
@@ -300,7 +301,9 @@ export function createApi(
 
     listProjects: async (): Promise<Project[]> =>
       (await json<{ projects: Project[] }>("GET", "/api/projects")).projects,
-    createProject: (name: string) => json<Project>("POST", "/api/projects", { body: { name } }),
+    templates: () => json<{ templates: Template[] }>("GET", "/api/templates"),
+    createProject: (name: string, template?: string) =>
+      json<Project>("POST", "/api/projects", { body: { name, template } }),
     updateProject: (id: string, patch: { autoApprove?: boolean; name?: string }) =>
       json<Project>("PATCH", `/api/projects/${enc(id)}`, { body: patch }),
     deleteProject: (id: string) =>
@@ -404,6 +407,12 @@ export function createApi(
      */
     answerScreenshot: (project: string, requestId: string, answer: Blob | { error: string }) =>
       empty("POST", `/api/projects/${enc(project)}/screenshots/${enc(requestId)}`, answer instanceof Blob ? { blob: answer } : { body: answer }),
+    /** Take an agent's `preview.act` before acting: rejects when another window took it first. */
+    claimAction: (project: string, requestId: string) =>
+      empty("POST", `/api/projects/${enc(project)}/actions/${enc(requestId)}/claim`),
+    /** Answer an agent's `preview.act`: what was done, or why it couldn't be. */
+    answerAction: (project: string, requestId: string, answer: { action: string; element: string } | { error: string }) =>
+      empty("POST", `/api/projects/${enc(project)}/actions/${enc(requestId)}`, { body: answer }),
     /** A saved attachment by file name, for `<img>` (authenticated by the session cookie). */
     /** One review (comment, greenlight or send back) carrying queued screenshot comments. */
     reviewWithShots: (project: string, number: number, body: ReviewWithShots) =>
@@ -425,6 +434,16 @@ export function createApi(
       empty("POST", `/api/chat/${enc(project)}/${enc(chatId)}/message`, { body: { text } }),
     approveChat: (project: string, chatId: string, requestId: string, allow: boolean) =>
       empty("POST", `/api/chat/${enc(project)}/${enc(chatId)}/approve`, { body: { requestId, allow } }),
+    answerChatQuestion: (
+      project: string,
+      chatId: string,
+      requestId: string,
+      action: "accept" | "decline" | "cancel",
+      content?: Record<string, unknown>,
+    ) =>
+      empty("POST", `/api/chat/${enc(project)}/${enc(chatId)}/answer`, {
+        body: { requestId, action, content },
+      }),
     stopChat: (project: string, chatId: string) =>
       empty("POST", `/api/chat/${enc(project)}/${enc(chatId)}/stop`),
     setChatModel: (project: string, chatId: string, model: string) =>

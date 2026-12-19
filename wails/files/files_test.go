@@ -102,7 +102,7 @@ func TestTreeAndFileReads(t *testing.T) {
 	}
 	w := raw(app, "GET", "/api/file?project=site&path=pic.svg&raw=true")
 	if w.Code != 200 || w.Header().Get("Content-Type") != "image/svg+xml" ||
-		w.Header().Get("Content-Security-Policy") != "sandbox" || w.Body.String() != "<svg/>" {
+		w.Header().Get("Content-Security-Policy") != "sandbox; frame-ancestors 'self'" || w.Body.String() != "<svg/>" {
 		t.Fatal(w.Code, w.Header(), w.Body.String())
 	}
 

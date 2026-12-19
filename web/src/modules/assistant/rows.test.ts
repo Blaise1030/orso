@@ -169,9 +169,9 @@ describe("row state", () => {
       { status: LABELS.signInRequired, action: "signIn", actionLabel: LABELS.signIn, tone: "warning" },
     ],
     [
-      "OpenCode with unknown sign-in still needs Console login",
-      provider("opencode", { signedIn: null, chatReady: true, freeModels: true }),
-      { status: LABELS.signInRequired, action: "signIn", actionLabel: LABELS.signIn, tone: "warning" },
+      "OpenCode signed out still chats on free models",
+      provider("opencode", { signedIn: false, chatReady: true, freeModels: true }),
+      { status: LABELS.connected, action: "connect", tone: "success" },
     ],
     [
       "runtime ready but chat not",
@@ -260,7 +260,7 @@ describe("copy", () => {
     expect(rows[0]).toMatchObject({
       id: "opencode",
       recommended: true,
-      description: "Free models after you sign in.",
+      description: "Free models, no account needed.",
     });
     expect(rows[1]!.recommended).toBe(false);
   });

@@ -44,6 +44,15 @@ export interface Project {
   repo: string | null;
 }
 
+/** `GET /api/templates`: a starter a new project can be made from, in the gallery's order. */
+export interface Template {
+  id: string;
+  name: string;
+  description: string;
+  /** Icon key the gallery maps to an icon, e.g. "astro". */
+  framework: string;
+}
+
 /** `GET /api/checkpoints`: the history of the site `root` (`.` = whole repo), newest first. */
 export interface CheckpointLog {
   checkpoints: Checkpoint[];
@@ -455,6 +464,14 @@ export type UiChunk =
       tool_call: Record<string, unknown>;
       options: unknown;
     }
+  | {
+      /** The agent asks the person something (ACP form elicitation); answered with /answer. */
+      type: "question";
+      session_id: string;
+      request_id: string;
+      message: string;
+      requested_schema: unknown;
+    }
   | { type: "turn_end"; session_id: string; stop_reason: string }
   | { type: "unknown"; session_id: string; update: unknown }
   | { type: "error"; message: string }
@@ -473,7 +490,7 @@ export interface ChatHistory {
   provider: string;
   model: string | null;
   running: boolean;
-  /** Request ids of permission prompts the agent is still blocked on. */
+  /** Request ids of permission prompts and questions the agent is still blocked on. */
   pendingPermissions?: string[];
 }
 
@@ -514,6 +531,29 @@ export interface PreviewCaptureEvent {
   /** A path on the project's preview origin, with its query. */
   path: string;
   device: "desktop" | "tablet" | "mobile";
+}
+
+/**
+ * An agent asked to use the preview (`orso ctl click|hover|type`). The window showing the
+ * preview acts and answers `POST /api/projects/{projectId}/actions/{requestId}`.
+ */
+export interface PreviewActEvent {
+  type: "preview.act";
+  projectId: string;
+  requestId: string;
+  action: "click" | "hover" | "type";
+  /** A CSS selector that must match one visible element. */
+  selector: string;
+  /** What to type; empty for click and hover. */
+  text: string;
+}
+
+/** An agent opened a page of the site in the preview (`orso ctl navigate --path`). */
+export interface PreviewNavigateEvent {
+  type: "preview.navigate";
+  projectId: string;
+  /** A path on the project's preview, checked by the daemon. */
+  path: string;
 }
 
 /** The dev server is about to reinstall the draft's packages (its deps changed). */
@@ -572,6 +612,8 @@ export type DaemonEvent =
   | ChangesUpdatedEvent
   | PreviewReloadEvent
   | PreviewCaptureEvent
+  | PreviewActEvent
+  | PreviewNavigateEvent
   | PreviewDepsInstallingEvent
   | ContentRefreshEvent
   | ChatTurnEvent

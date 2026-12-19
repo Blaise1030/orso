@@ -114,7 +114,7 @@ const railTabs = computed<RailTab<RouteLocationRaw>[]>(() =>
     >
       <!-- What you are working on: the task (change) picker. -->
       <template #start><slot name="start" /></template>
-      <template #footer="{ reviewing: isReviewing }"><slot name="footer" :reviewing="isReviewing" /></template>
+      <template #footer="{ reviewing: isReviewing, fold }"><slot name="footer" :reviewing="isReviewing" :fold="fold" /></template>
     </ProjectRailView>
   </TooltipProvider>
 </template>

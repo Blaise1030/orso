@@ -12,9 +12,8 @@ import (
 // Assets are the files the Rust daemon embeds (src/static.rs). go:embed cannot reach outside
 // wails/, so the daemon passes them in, e.g. os.DirFS of the repo dirs or an embed.FS.
 type Assets struct {
-	Template fs.FS  // templates/astro-starter
-	Skills   fs.FS  // skills/vendor/vibesdk
-	Schema   []byte // schemas/orso.schema.json
+	Skills fs.FS  // skills/vendor/vibesdk
+	Schema []byte // schemas/orso.schema.json
 }
 
 // BundledSkillNames are the skill folders refreshed from Assets.Skills.
@@ -22,22 +21,6 @@ var BundledSkillNames = []string{"frontend-design", "frontend-design-landing-pag
 
 // siteSkillTrees are the agent skill trees under the site root.
 var siteSkillTrees = []string{".agents/skills", ".claude/skills"}
-
-// The RustEmbed excludes: build artifacts in a dev checkout never leak into scaffolds.
-var (
-	templateExcludes = []string{"node_modules", "dist", ".astro"}
-)
-
-// ExtractTemplate writes the template into dest, then the bundled skills.
-func ExtractTemplate(a Assets, dest string) error {
-	if a.Template == nil {
-		return fmt.Errorf("the starter template is not available")
-	}
-	if err := extract(a.Template, dest, templateExcludes); err != nil {
-		return err
-	}
-	return ExtractSkills(a, dest)
-}
 
 // ExtractSkills refreshes only the BundledSkillNames folders in both skill trees; other
 // project skills are left alone.

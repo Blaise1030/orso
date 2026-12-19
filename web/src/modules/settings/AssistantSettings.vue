@@ -83,7 +83,24 @@ function onKeyMove(event: KeyboardEvent, id: string, delta: number) {
 
 onMounted(() => {
   if (!store.snapshot) void store.load();
+  void store.loadSuggestions();
 });
+
+/** The suggested agent being added; its license link next to Add is the consent. */
+const adding = ref<string | null>(null);
+const addError = ref<string | null>(null);
+
+async function addSuggested(id: string) {
+  adding.value = id;
+  addError.value = null;
+  try {
+    await store.addRegistryAgent(id, true);
+  } catch (e) {
+    addError.value = e instanceof Error ? e.message : "Could not add the assistant.";
+  } finally {
+    adding.value = null;
+  }
+}
 
 async function recheck() {
   rechecking.value = true;
@@ -238,6 +255,48 @@ onBeforeUnmount(() => {
     >
       Drag to set your order. New chats start with the first connected assistant.
     </p>
+    <div
+      v-if="!loading && store.suggestions.length"
+      class="px-4 py-3"
+      data-testid="assistant-settings-suggestions"
+    >
+      <p class="text-muted pb-2 text-xs font-medium">More assistants</p>
+      <ul class="flex flex-col gap-2">
+        <li
+          v-for="agent in store.suggestions"
+          :key="agent.id"
+          class="flex items-center justify-between gap-3"
+          :data-testid="`assistant-suggestion-${agent.id}`"
+        >
+          <div class="min-w-0">
+            <p class="text-sm">{{ agent.name }}</p>
+            <p class="text-muted truncate text-xs">
+              {{ agent.description }}
+              <a
+                v-if="agent.licenseUrl"
+                class="underline"
+                :href="agent.licenseUrl"
+                target="_blank"
+                rel="noreferrer"
+              >License</a>
+            </p>
+          </div>
+          <UButton
+            color="neutral"
+            variant="outline"
+            size="sm"
+            icon="i-hugeicons-add-01"
+            label="Add"
+            :title="agent.licenseUrl ? 'Adding accepts its license' : undefined"
+            :loading="adding === agent.id"
+            :disabled="adding !== null"
+            :data-testid="`assistant-suggestion-add-${agent.id}`"
+            @click="addSuggested(agent.id)"
+          />
+        </li>
+      </ul>
+      <p v-if="addError" class="text-error pt-2 text-xs" data-testid="assistant-suggestion-error">{{ addError }}</p>
+    </div>
   </SettingsSection>
   <AddAssistantDialog v-model:open="showAdd" />
 </template>

@@ -176,7 +176,11 @@ type madeCheckpoint struct {
 // Returns nil when nothing changed.
 func commitSelected(root, message string, paths []string, prefix bool) (*madeCheckpoint, error) {
 	before, _ := platform.Run(root, "rev-parse", "-q", "--verify", "HEAD")
-	if err := platform.CheckpointPaths(root, message, paths); err != nil {
+	commit := platform.CheckpointPaths
+	if !prefix {
+		commit = platform.CommitPaths
+	}
+	if err := commit(root, message, paths); err != nil {
 		return nil, err
 	}
 	after, err := platform.Run(root, "rev-parse", "HEAD")
@@ -185,26 +189,6 @@ func commitSelected(root, message string, paths []string, prefix bool) (*madeChe
 	}
 	if strings.TrimSpace(after) == strings.TrimSpace(before) {
 		return nil, nil
-	}
-	if !prefix {
-		// shortcut: platform has no CommitPaths without the `checkpoint:` prefix, so the commit
-		// is rewritten with the template's subject (same tree and parent; index untouched). Use
-		// a platform.CommitPaths once it exists.
-		l := platform.Lock(root)
-		l.Lock()
-		err := func() error {
-			head := strings.TrimSpace(after)
-			sha, err := platform.Run(root, "commit-tree", head+"^{tree}", "-p", head+"^", "-m", message)
-			if err != nil {
-				return err
-			}
-			_, err = platform.Run(root, "update-ref", "-m", message, "HEAD", strings.TrimSpace(sha), head)
-			return err
-		}()
-		l.Unlock()
-		if err != nil {
-			return nil, err
-		}
 	}
 	out, err := platform.Run(root, "log", "-1", "--format=%H%x00%s%x00%an%x00%at")
 	if err != nil {

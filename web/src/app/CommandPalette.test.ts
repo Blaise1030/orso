@@ -4,6 +4,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
+import { setFeature } from "@/lib/features";
 import { clearBinding, resetOverrides, setBinding } from "@/lib/keybindings";
 
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
@@ -64,6 +65,7 @@ async function type(text: string) {
 
 beforeEach(() => {
   localStorage.clear();
+  setFeature("code", true);
   assistantDialogOpen.value = false;
   newTaskOpen.value = false;
   vi.stubGlobal("navigator", { platform: "MacIntel", userAgent: "" });

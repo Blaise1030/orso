@@ -1,4 +1,5 @@
 install: npm install --no-audit --no-fund --no-progress
+dev: npm run dev -- --port {port} --host {host} --ignore-lock
 content:
 - name: posts
   label: Posts

@@ -72,6 +72,7 @@
       "body": "团队在 Orso 中直接编辑网页。每次改动都会生成拉取请求，由你审核。",
       "secondary": "观看导览",
       "note": "免费开源 · 内容始终保存在 GitHub 上",
+      "landingAlt": "Orso 正在预览陶艺网站，标题中的“home”已选中，右侧是编辑助手。",
       "shotAlt": "Orso 正在预览建筑工作室的网站，助手已精简所选的介绍段落。",
       "tour": {
         "label": "产品导览",
@@ -123,6 +124,10 @@
           "description": "审核拉取请求，再一键上线。",
           "alt": "Orso 的更改菜单覆盖在预览之上，列出线上网站和未完成的草稿，旁边是 Review 和 Publish 按钮。"
         }
+      },
+      "landscape": {
+        "pause": "暂停山景动画",
+        "play": "播放山景动画"
       }
     },
     "logos": {
@@ -136,11 +141,11 @@
       "outro": "同样的文件。同样的历史。同样的部署。"
     },
     "taskStory": {
-      "title": "从需求到上线页面，沿用开发者信赖的成熟工作流。",
+      "title": "一篇文章如何上线",
       "steps": {
         "start": {
           "title": "创建任务",
-          "body": "线上网站不能直接编辑。每次更改都从一个任务开始，队友可以从 Tasks 菜单接手任何未完成的任务。",
+          "body": "给文章起名“Launch week”，并给团队写一段说明。Orso 会给这个任务单独的分支，线上网站保持不变。",
           "points": {
             "first": {
               "title": "给更改起个名字",
@@ -154,8 +159,8 @@
           "shotAlt": "Orso 中的 New task 面板，已输入标题“New post: Launch week”和一段简短描述。"
         },
         "edit": {
-          "title": "自己编辑，或交给智能体",
-          "body": "日常编辑用表单，其余的交给智能体。",
+          "title": "撰写文章",
+          "body": "在编辑器里写作、放入封面图，并在手机尺寸下检查版式。更大的改动可以在 Orso 里交给编程智能体。",
           "points": {
             "first": {
               "title": "表单与富文本",
@@ -169,8 +174,8 @@
           "shotAlt": "Orso 内容编辑器中打开的 Launch week 文章：左边是字段，右边是页面的实时预览。"
         },
         "review": {
-          "title": "由你审核",
-          "body": "任务会进入你的 Reviews 收件箱。",
+          "title": "审核更改",
+          "body": "分享预览以打开待审草稿。队友可以查看文章、批准，或附上备注退回。",
           "points": {
             "first": {
               "title": "查看预览",
@@ -194,11 +199,12 @@
               "alt": "该任务的 What changed：新的 launch-week.md 文章，每一行新增内容都已高亮。",
               "caption": "What changed 与拉取请求里的差异完全一致。"
             }
-          }
+          },
+          "shotAlt": "Orso 显示这篇上线文章的新 Markdown 文件，改动的行已高亮。"
         },
         "publish": {
           "title": "发布",
-          "body": "批准之后，上线只需点一下。",
+          "body": "审核完成后，Publish 会合并这项更改。部署代码的同一套流程现在也会发布这篇文章。",
           "points": {
             "first": {
               "title": "合并到 main",
@@ -218,37 +224,43 @@
               "alt": "同一个任务已标记为 Published，带有其已部署预览和 GitHub 上拉取请求的链接。",
               "caption": "已发布。你现有的部署会让它上线。"
             }
-          }
+          },
+          "shotAlt": "已批准的 Launch week 文章，并打开了 Publish 命令。"
         }
+      },
+      "watch": "观看导览",
+      "enlarge": "放大“{title}”的截图",
+      "tour": {
+        "close": "关闭导览",
+        "zoomIn": "放大",
+        "zoomOut": "缩小"
       }
     },
     "setup": {
-      "title": "一个下午就能设置好",
-      "steps": {
-        "download": {
-          "title": "下载 Mac 应用。",
-          "body": "免费且开源。"
-        },
-        "open": {
-          "title": "打开你的仓库。",
-          "body": "连接 GitHub，选择仓库，Orso 就会启动预览。"
-        },
-        "skill": {
-          "title": "运行设置技能。",
-          "body": "它会在一个供你审核的分支上添加集成和 DESIGN.md（需要时还有 orso.yml）。想从零开始？请使用内置的 Astro 模板。"
-        }
-      },
-      "requirements": "macOS 11 或更高版本 · Astro 7 · 一个 GitHub 仓库",
-      "requirementsLink": "我的网站兼容吗？",
-      "shotAlt": "Orso 的 Projects 界面，acme/site 仓库已准备好打开。",
-      "shotCaption": "打开任何你有推送权限的仓库，或从 Astro 模板开始。",
-      "tabsLabel": "设置步骤",
-      "downloadShot": "提供 Apple Silicon 和 Intel 版本",
-      "skillShot": {
-        "repo": "在你网站的仓库中",
-        "ask": "然后询问你的编程智能体",
-        "prompt": "Set up this site for orso."
-      }
+      "title": "设置 Orso",
+      "pathsLabel": "选择起点",
+      "existing": "现有网站",
+      "newSite": "新网站",
+      "existingBody": "连接你已经在用的 GitHub 仓库。在项目文件夹中运行命令，再请编程智能体准备可编辑字段。",
+      "newBody": "先在 Mac 上得到一个首页和博客。连接 GitHub 之前，可以试用设计控件并写下第一篇文章。",
+      "compat": "检查网站兼容性",
+      "starterGuide": "阅读入门指南",
+      "panelExisting": "项目设置",
+      "panelNew": "从模板创建",
+      "guide": "指南",
+      "copy": "复制",
+      "copied": "已复制",
+      "copyCommand": "复制设置命令",
+      "copyPrompt": "复制智能体提示",
+      "terminal": "终端 · zsh",
+      "agent": "Claude Code",
+      "command": "npx skills add Blaise1030/orso --skill setup-orso",
+      "prompt": "Set up this site for orso.",
+      "noteBefore": "审阅生成的 orso.yml 文件，然后在 Orso 中打开仓库。你也可以",
+      "noteLink": "手动设置",
+      "starterTitle": "支持的框架",
+      "starterSteps": "在 Orso 中选择 Create from a template，再选择 Astro starter。为网站命名，然后选择 Create project。",
+      "requirementsLink": "我的网站兼容吗？"
     },
     "faq": {
       "title": "常见问题，一一解答。",

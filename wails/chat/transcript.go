@@ -46,7 +46,7 @@ func TranscriptPath(stateDir, project, chat string) (string, bool) {
 // durableImmediate chunks are boundaries: they hit disk at once. Others may wait in a batch.
 func durableImmediate(c Chunk) bool {
 	switch c.Type {
-	case UserText, Permission, TurnEnd, ErrorChunk, SyncStatus, Checkpoint:
+	case UserText, Permission, Question, TurnEnd, ErrorChunk, SyncStatus, Checkpoint:
 		return true
 	}
 	return false

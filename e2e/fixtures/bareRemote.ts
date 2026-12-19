@@ -117,6 +117,46 @@ export function writeStubSite(src: string): void {
   );
 }
 
+/**
+ * `{root}/Blaise1030/orso.git`: a bare stand-in for orso's GitHub repo, which new projects
+ * download their template from. It holds this checkout's `templates/` (tracked and new files)
+ * on `main` and on the release tag a built daemon asks for (`v` + package.json's version). It
+ * allows `--filter`, as GitHub does; the daemon reaches it through the `file://` URL, where git
+ * honours the filter (it ignores it for a plain path).
+ */
+export function createTemplateRemote(root: string): string {
+  const checkout = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+  const src = path.join(root, "src-orso");
+  const files = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "-z", "--", "templates"], {
+    cwd: checkout,
+    encoding: "utf8",
+  });
+  for (const rel of files.split("\0").filter(Boolean)) {
+    const from = path.join(checkout, rel);
+    if (!fs.existsSync(from) && !isSymlink(from)) continue; // deleted in the working tree, still tracked
+    fs.mkdirSync(path.dirname(path.join(src, rel)), { recursive: true });
+    fs.cpSync(from, path.join(src, rel), { verbatimSymlinks: true });
+  }
+  const { version } = JSON.parse(fs.readFileSync(path.join(checkout, "package.json"), "utf8")) as { version: string };
+  const id = ["-c", "user.name=orso", "-c", "user.email=orso@localhost", "-c", "commit.gpgsign=false", "-c", "tag.gpgSign=false"];
+  git(src, ["init", "-b", "main"]);
+  git(src, [...id, "add", "-A"]);
+  git(src, [...id, "commit", "-m", "templates"]);
+  git(src, [...id, "tag", `v${version}`]);
+  const bare = path.join(root, "Blaise1030", "orso.git");
+  git(root, ["clone", "--bare", src, bare]);
+  git(bare, ["config", "uploadpack.allowFilter", "true"]);
+  return bare;
+}
+
+function isSymlink(p: string): boolean {
+  try {
+    return fs.lstatSync(p).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
 /** `file://` URL base pointing at `root` (no trailing slash). */
 export function fileGitUrl(root: string): string {
   return `file://${root}`;

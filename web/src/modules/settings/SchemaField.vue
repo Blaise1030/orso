@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import type { z } from "zod";
 import { parse as parseYaml, stringify } from "yaml";
 import UButton from "@nuxt/ui/components/Button.vue";
@@ -106,6 +106,9 @@ function pickVariant(i: number) {
   const n = node.value;
   if (n.kind === "union" && i !== variant.value) set(emptyValue(n.options[i]!));
 }
+
+// A closed card mounts only its summary; its fields mount the first time it opens and stay.
+const opened = reactive(new Set<string | number>());
 
 const newKey = ref("");
 function addKey() {
@@ -278,14 +281,14 @@ function addKey() {
         <UButton color="neutral" variant="ghost" size="sm" icon="i-hugeicons-cancel-01" aria-label="Remove" :disabled="disabled" @click="forward([...path, i], undefined)" />
       </div>
     </template>
-    <details v-for="(item, i) in list" v-else :key="i" class="border-default bg-default group rounded-md border" :data-testid="`${testid}.${i}`">
+    <details v-for="(item, i) in list" v-else :key="i" class="border-default bg-default group rounded-md border" :data-testid="`${testid}.${i}`" @toggle="opened.add(i)">
       <summary class="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm">
         <UIcon name="i-hugeicons-arrow-right-01" class="size-3.5 shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" />
         <span class="text-highlighted truncate font-medium">{{ itemTitle(node.element, item, i) }}</span>
         <span v-if="problemsUnder(problems, [...path, i])" class="text-error text-xs">{{ problemsUnder(problems, [...path, i]) }} problem(s)</span>
         <UButton class="ml-auto" color="neutral" variant="ghost" size="xs" icon="i-hugeicons-delete-02" aria-label="Remove" :disabled="disabled" @click.prevent="forward([...path, i], undefined)" />
       </summary>
-      <div class="px-3 pt-1 pb-3">
+      <div v-if="opened.has(i)" class="px-3 pt-1 pb-3">
         <SchemaField :schema="node.element" :value="item" :path="[...path, i]" :problems="problems" :disabled="disabled" @set="forward" />
       </div>
     </details>
@@ -297,14 +300,14 @@ function addKey() {
   <!-- Maps: one card per key, and a field to add a key. -->
   <div v-else-if="node.kind === 'record'" class="grid gap-2" :data-testid="testid">
     <p v-for="e in errors" :key="e" class="text-error text-xs">{{ e }}</p>
-    <details v-for="(item, k) in obj" :key="k" class="border-default bg-default group rounded-md border">
+    <details v-for="(item, k) in obj" :key="k" class="border-default bg-default group rounded-md border" @toggle="opened.add(k)">
       <summary class="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm">
         <UIcon name="i-hugeicons-arrow-right-01" class="size-3.5 shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" />
         <span class="text-highlighted truncate font-medium">{{ k }}</span>
         <span v-if="problemsUnder(problems, [...path, k])" class="text-error text-xs">{{ problemsUnder(problems, [...path, k]) }} problem(s)</span>
         <UButton class="ml-auto" color="neutral" variant="ghost" size="xs" icon="i-hugeicons-delete-02" :aria-label="`Remove ${k}`" :disabled="disabled" @click.prevent="forward([...path, k], undefined)" />
       </summary>
-      <div class="px-3 pt-1 pb-3">
+      <div v-if="opened.has(k)" class="px-3 pt-1 pb-3">
         <SchemaField :schema="node.value" :value="item" :path="[...path, k]" :problems="problems" :disabled="disabled" @set="forward" />
       </div>
     </details>

@@ -186,6 +186,10 @@ type stopGate struct{ entered, release chan struct{} }
 
 // Manager holds every live chat. It is safe for concurrent use.
 type Manager struct {
+	// Guide is what every agent is told about working in orso (assistant.AgentGuide); the daemon
+	// sets it. Empty sends nothing.
+	Guide string
+
 	mu       sync.Mutex
 	chats    map[key]*entry
 	stopping map[string]bool // projects inside StopProject; cleared only once they have no entries
@@ -301,8 +305,9 @@ func (m *Manager) start(project, chat, cwd string, argv, env []string) (*liveCha
 		m.clearReservation(k, mine)
 		return nil, err
 	}
-	// shortcut: the Cursor project rule (assistant::providers::write_cursor_rule) is not
-	// written; add it when the assistant port exposes it.
+	// Every agent hears how to work in orso (and its `orso ctl` commands) with its first prompt;
+	// this replaces the Cursor-only project rule, which was never written.
+	client.guide = m.Guide
 
 	l := &liveChat{client: client, acpSessionID: sid, hookToken: token, project: project, chat: chat,
 		cwd: cwd, cancel: mine.cancel, history: LoadTranscript(m.stateDir, project, chat),
@@ -449,6 +454,8 @@ func toChunks(ev acpEvent) []Chunk {
 		c.Type, c.Entries = Plan, u["entries"]
 	case evPermission:
 		c.Type, c.RequestID, c.ToolCall, c.Options = Permission, ev.RequestID, ev.ToolCall, ev.Options
+	case evQuestion:
+		c.Type, c.RequestID, c.Message, c.Update = Question, ev.RequestID, ev.Text, ev.Update
 	case evPromptEnded:
 		c.Type, c.StopReason = TurnEnd, ev.StopReason
 	case evUnknown:
@@ -507,6 +514,13 @@ func (m *Manager) applyEvent(l *liveChat, ev acpEvent) {
 			continue
 		}
 		l.record(c)
+	}
+	if ev.Kind == evQuestion {
+		if drafting { // nobody sees a draft ask's chat
+			go func() { _ = l.client.answerPermission(ev.RequestID, false) }()
+		} else {
+			m.events.Emit("chat.permission", map[string]any{"projectId": l.project, "chatId": l.chat})
+		}
 	}
 	if ev.Kind == evPermission {
 		switch {
@@ -718,6 +732,18 @@ func (m *Manager) Answer(project, chat, requestID string, allow bool) error {
 		return errNotLive()
 	}
 	if err := l.client.answerPermission(requestID, allow); err != nil {
+		return platform.AgentErr(err.Error())
+	}
+	return nil
+}
+
+// AnswerQuestion replies to an elicitation/create; an id that is not pending still succeeds.
+func (m *Manager) AnswerQuestion(project, chat, requestID, action string, content map[string]any) error {
+	l := m.live(project, chat)
+	if l == nil {
+		return errNotLive()
+	}
+	if err := l.client.answerQuestion(requestID, action, content); err != nil {
 		return platform.AgentErr(err.Error())
 	}
 	return nil

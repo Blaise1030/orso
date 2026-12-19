@@ -102,7 +102,7 @@ defineExpose({ finish });
     <template v-if="open && rect && card && step">
       <!-- Highlight around the control the step is about; clicks still reach it. -->
       <div
-        class="ring-primary pointer-events-none fixed z-[90] rounded-lg ring-2 ring-offset-2 ring-offset-transparent transition-all duration-200"
+        class="ring-primary pointer-events-none fixed z-[90] rounded-lg ring-2 ring-offset-2 ring-offset-transparent transition-[left,top,width,height] duration-200 ease-in-out"
         :style="{ left: `${rect.left - 3}px`, top: `${rect.top - 3}px`, width: `${rect.width + 6}px`, height: `${rect.height + 6}px` }"
         aria-hidden="true"
       />
@@ -110,7 +110,7 @@ defineExpose({ finish });
         role="dialog"
         aria-modal="false"
         :aria-label="step.title"
-        class="bg-default ring-default fixed z-[91] grid gap-2 rounded-lg p-3 shadow-lg ring transition-all duration-200"
+        class="bg-default ring-default fixed z-[91] grid gap-2 rounded-lg p-3 shadow-lg ring transition-[left,top] duration-200 ease-in-out"
         :style="{ left: `${card.left}px`, top: `${card.top}px`, width: `${CARD_W}px` }"
         data-testid="coach-mark"
         :data-step="index"

@@ -45,12 +45,12 @@ const panels = computed<Panel[]>(() => [
   {
     id: "workspace",
     slot: "workspace-panel",
-    defaultSize: props.showChat ? 65 : 100,
+    defaultSize: props.showChat ? 60 : 100,
     minSize: props.showChat ? 30 : 100,
     class: "min-w-0",
   },
   ...(props.showChat
-    ? [{ id: "chat", slot: "chat-panel", defaultSize: 35, minSize: 22, collapsible: true, collapsedSize: 0, class: "min-w-0" }]
+    ? [{ id: "chat", slot: "chat-panel", defaultSize: 40, minSize: 22, collapsible: true, collapsedSize: 0, class: "min-w-0" }]
     : []),
 ]);
 
@@ -69,7 +69,7 @@ let workspaceSize = 65;
 const chatOpen = ref(true);
 watch(chatOpen, (open) => emit("chatOpen", open), { immediate: true });
 
-// Pages without an agent drop the chat column; a saved 65/35 split would leave its space empty.
+// Pages without an agent drop the chat column; a saved 60/40 split would leave its space empty.
 watch(
   () => props.showChat,
   (show, was) => {
@@ -89,27 +89,50 @@ function onExpand(index: number) {
   if (index === 1) chatOpen.value = true;
 }
 
+/**
+ * Showing or hiding the chat slides the column instead of jumping. The chat keeps its open width
+ * while it moves, so its text doesn't rewrap every frame; dragging the handle is never animated.
+ */
+const root = ref<HTMLElement | null>(null);
+const chatContent = ref<HTMLElement | null>(null);
+const slideWidth = ref<number | null>(null);
+let slideEnd: ReturnType<typeof setTimeout> | undefined;
+function slide(run: () => void) {
+  const width = root.value?.clientWidth ?? 0;
+  if (!width || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return run();
+  const before = chatContent.value?.offsetWidth ?? 0;
+  run();
+  const after = ((chatPanel.value?.getSize() ?? 0) * width) / 100;
+  slideWidth.value = Math.round(Math.max(before, after));
+  clearTimeout(slideEnd);
+  slideEnd = setTimeout(() => (slideWidth.value = null), 260);
+}
+
 function toggleChat() {
-  if (chatOpen.value) chatPanel.value?.collapse();
-  else chatPanel.value?.expand();
+  slide(() => {
+    if (chatOpen.value) chatPanel.value?.collapse();
+    else chatPanel.value?.expand();
+  });
 }
 
 function openChat() {
-  if (!props.chatDetached) chatPanel.value?.expand();
+  if (!props.chatDetached) slide(() => chatPanel.value?.expand());
 }
 defineExpose({ openChat, toggleChat, chatOpen });
 
 watch(
   () => props.chatDetached,
   (detached) => {
-    if (detached) chatPanel.value?.collapse();
-    else chatPanel.value?.expand();
+    slide(() => {
+      if (detached) chatPanel.value?.collapse();
+      else chatPanel.value?.expand();
+    });
   },
 );
 </script>
 
 <template>
-  <div class="app-shell flex h-full overflow-hidden" data-shell>
+  <div ref="root" class="app-shell flex h-full overflow-hidden" data-shell :data-sliding="slideWidth !== null || undefined">
     <div class="flex min-w-0 flex-1 flex-col overflow-hidden">
       <USplitter
         ref="splitter"
@@ -129,7 +152,7 @@ watch(
           <div class="bg-shell flex h-full min-h-0 w-full flex-col overflow-hidden">
             <header
               v-if="!hideTopBar || hasRail"
-              :class="['bg-sidebar flex h-12 shrink-0 items-center gap-3 py-1.5', topBarClass]"
+              :class="['bg-sidebar flex min-h-12 shrink-0 items-center gap-3 py-1.5', topBarClass]"
               :data-tauri-drag-region="dragRegion"
               data-shell-bar
               data-testid="top-bar"
@@ -176,7 +199,12 @@ watch(
           />
         </template>
         <template #chat-panel>
-          <div class="bg-background h-full min-h-0 w-full overflow-hidden" data-shell-chat>
+          <div
+            ref="chatContent"
+            class="bg-background h-full min-h-0 w-full overflow-hidden"
+            :style="slideWidth !== null ? { width: `${slideWidth}px`, minWidth: `${slideWidth}px` } : undefined"
+            data-shell-chat
+          >
             <slot name="chat" />
           </div>
         </template>
@@ -184,3 +212,10 @@ watch(
     </div>
   </div>
 </template>
+
+<style>
+/* Only while the chat is shown or hidden from a button or shortcut, never while dragging. */
+[data-shell][data-sliding] [data-panel] {
+  transition: flex-grow 220ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+</style>

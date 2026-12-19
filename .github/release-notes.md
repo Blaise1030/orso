@@ -10,3 +10,7 @@ To thank someone the tracker doesn't know about, write the line yourself, e.g.:
 
 Thanks, <name>, for reporting <bug>.
 -->
+
+Typing sounds now come in 23 keyboard switches, from Cherry MX and Topre to an IBM buckling spring, and every one clicks on the way down and on the way up. Pick one in Settings → Appearance; your current choice carries over.
+
+When your assistant clicks, hovers or types in the preview, the preview now glows blue, so you can tell at a glance that it is working there. The agent panel is also roomier: the floating panel is up to 480px wide, and the docked chat opens at 40% of the window.

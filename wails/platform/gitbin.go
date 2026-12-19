@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"os"
 	"os/exec"
 	"sync"
 	"sync/atomic"
@@ -34,8 +35,10 @@ const (
 // GitBin is which git orso runs. Held process-wide: startup sets it, and the "git is ready"
 // subscriber in `server` updates it when a managed git install or update finishes.
 type GitBin struct {
-	Kind     GitBinKind
-	Launcher string // GitManaged only
+	Kind GitBinKind
+	// Launcher is the managed git launcher: the one that runs (GitManaged), or the one the
+	// download will install (GitNotReady, for PATH only; it may not exist yet).
+	Launcher string
 }
 
 // SystemGit, NotReadyGit and ManagedGit build the three GitBins.
@@ -84,13 +87,10 @@ func GitIsReady() error {
 	return err
 }
 
-// GitCommand is a git process. Every git process orso starts begins here.
+// GitCommand is a git process. Every git process orso starts begins here. Callers adding
+// variables append to cmd.Env, which already holds the environment.
 func GitCommand(args ...string) (*exec.Cmd, error) {
-	program, err := GitProgram()
-	if err != nil {
-		return nil, err
-	}
-	return exec.Command(program, args...), nil
+	return GitCommandContext(context.Background(), args...)
 }
 
 // GitCommandContext is GitCommand bound to ctx.
@@ -99,7 +99,12 @@ func GitCommandContext(ctx context.Context, args ...string) (*exec.Cmd, error) {
 	if err != nil {
 		return nil, err
 	}
-	return exec.CommandContext(ctx, program, args...), nil
+	cmd := exec.CommandContext(ctx, program, args...)
+	// Read-only commands such as `git status` would otherwise take .git/index.lock to save a
+	// refreshed index, and a checkpoint taking that lock at the same moment fails. Commands
+	// that write still take it.
+	cmd.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0")
+	return cmd, nil
 }
 
 // IsGitNotReady is whether err says managed git is still downloading.
@@ -170,6 +175,32 @@ func WhenGitReady(events *EventBus, work func()) *ReadyTask {
 				if json.Unmarshal([]byte(text), &event) == nil && event.Type == GitReady {
 					work()
 				}
+			}
+		}
+	}()
+	return t
+}
+
+// Every runs work every interval until stopped. Like WhenGitReady's task, Stop waits for the run
+// in progress, so a git it started never outlives the daemon.
+func Every(interval time.Duration, work func()) *ReadyTask {
+	t := &ReadyTask{stop: make(chan struct{}), done: make(chan struct{})}
+	go func() {
+		defer close(t.done)
+		tick := time.NewTicker(interval)
+		defer tick.Stop()
+		for {
+			select {
+			case <-t.stop:
+				return
+			case <-tick.C:
+			}
+			// A tick and a stop can be ready together; the stop wins.
+			select {
+			case <-t.stop:
+				return
+			default:
+				work()
 			}
 		}
 	}()

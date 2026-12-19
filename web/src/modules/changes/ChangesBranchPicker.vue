@@ -270,7 +270,7 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
           variant="subtle"
           size="sm"
           :label="store.active ? 'TASK' : 'LIVE'"
-          class="shrink-0 px-1.5 py-0 text-[10px] font-semibold tracking-wide"
+          class="shrink-0 px-1.5 py-0 text-[10px] font-semibold tracking-wide @max-md/rail:hidden"
           :data-testid="store.active ? 'working-on' : 'on-live'"
         />
       </template>

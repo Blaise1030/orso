@@ -66,9 +66,7 @@ func gitRaw(dir string, env []string, input []byte, args ...string) (int, []byte
 		return -1, nil, nil, err
 	}
 	cmd.Dir = dir
-	if len(env) > 0 {
-		cmd.Env = append(os.Environ(), env...)
-	}
+	cmd.Env = append(cmd.Env, env...)
 	if input != nil {
 		cmd.Stdin = bytes.NewReader(input)
 	}
@@ -106,8 +104,12 @@ func Text(dir string, args ...string) (string, error) {
 func MergeCommit(dir, tree, tip, incoming string, author Identity, message string) (string, error) {
 	env := []string{"GIT_AUTHOR_NAME=" + author.Name, "GIT_AUTHOR_EMAIL=" + author.Email,
 		"GIT_COMMITTER_NAME=" + author.Name, "GIT_COMMITTER_EMAIL=" + author.Email}
-	out, err := checked(dir, env, nil, "commit-tree", tree, "-p", tip, "-p", incoming, "-m", message)
-	return strings.TrimSpace(string(out)), err
+	// platform.Git, so the merge is signed when the user's git config asks for it.
+	out, err := platform.Git(dir, "", env, "commit-tree", tree, "-p", tip, "-p", incoming, "-m", message)
+	if err != nil {
+		return "", platform.AsGitErr(err)
+	}
+	return strings.TrimSpace(out), nil
 }
 
 func ensureTip(dir, branch, tip string) error {

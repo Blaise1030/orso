@@ -1,7 +1,10 @@
+import { api } from "../fixtures/daemon";
 import { expect, test } from "../fixtures/orso";
 
 test("opens a cloned project and shows file tree and preview", async ({ page, orso }) => {
   const { origin, token, projectId } = orso;
+  // The Code tab is off until turned on in Settings.
+  await api(origin, token, "PUT", "/api/setup/features", { enabled: ["code"] });
   await page.goto(`${origin}/?t=${token}`);
   await page.goto(`${origin}/p/${projectId}`);
 
