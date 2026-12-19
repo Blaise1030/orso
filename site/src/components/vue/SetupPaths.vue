@@ -101,7 +101,7 @@ async function copy(kind: "command" | "prompt", value: string) {
       </div>
     </div>
 
-    <div class="grid min-w-0 grid-cols-1 overflow-hidden rounded-xl border border-on-night/20 bg-night/80 shadow-raised">
+    <div class="grid min-w-0 grid-cols-1 overflow-hidden rounded-setup border border-on-night/20 bg-night/80 shadow-raised">
       <div class="col-start-1 row-start-1 flex items-center gap-2 border-b border-on-night/15 px-5 py-4 text-small text-on-night" :class="{ invisible: path !== 'existing' }">
         <span>{{ props.labels.panelExisting }}</span>
         <a class="link ml-auto text-small text-on-night-muted" :href="props.guideHref">{{ props.labels.guide }}</a>

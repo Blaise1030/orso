@@ -229,24 +229,22 @@ onBeforeUnmount(() => {
       :close="false"
       :title="tourShot.title"
       :description="tourShot.body"
-      :ui="{ overlay: 'z-50 bg-night/90', content: 'z-50 bg-night text-on-night', header: 'sr-only', body: 'flex min-h-0 flex-1 flex-col p-4 sm:p-6' }"
+      :ui="{ overlay: 'z-50 bg-surface/90', content: 'z-50 bg-surface text-ink', header: 'sr-only', body: 'flex min-h-0 flex-1 flex-col p-4 sm:p-6' }"
     >
       <template #body>
         <div class="flex items-center justify-end gap-2">
           <UButton
             color="neutral"
-            variant="ghost"
+            variant="outline"
             icon="i-hugeicons-search-add"
             :aria-label="zoomed ? props.labels.zoomOut : props.labels.zoomIn"
-            class="text-on-night"
             @click="zoomed = !zoomed; playing = false"
           />
           <UButton
             color="neutral"
-            variant="ghost"
+            variant="outline"
             icon="i-hugeicons-cancel-01"
             :aria-label="props.labels.close"
-            class="text-on-night"
             @click="closeTour"
           />
         </div>
@@ -266,32 +264,34 @@ onBeforeUnmount(() => {
           />
         </div>
         <div class="mx-auto mt-6 max-w-measure text-center">
-          <p class="text-heading font-medium text-on-night">{{ tourShot.title }}</p>
-          <p class="mt-2 text-small text-on-night-muted">{{ tourShot.body }}</p>
+          <p class="text-heading font-medium text-ink">{{ tourShot.title }}</p>
+          <p class="mt-2 text-small text-muted">{{ tourShot.body }}</p>
         </div>
         <div class="mt-6 flex items-center justify-center gap-2">
-          <UButton color="neutral" variant="ghost" icon="i-hugeicons-arrow-left-01" :aria-label="props.labels.previous" class="text-on-night" @click="stepTour(-1); playing = false" />
+          <UButton color="neutral" variant="outline" icon="i-hugeicons-arrow-left-01" :aria-label="props.labels.previous" @click="stepTour(-1); playing = false" />
           <UButton
             color="neutral"
-            variant="solid"
+            variant="outline"
             :icon="playing ? 'i-hugeicons-pause' : 'i-hugeicons-play'"
             :aria-label="playing ? props.labels.pause : props.labels.play"
             @click="playing = !playing"
           />
-          <UButton color="neutral" variant="ghost" icon="i-hugeicons-arrow-right-01" :aria-label="props.labels.next" class="text-on-night" @click="stepTour(1); playing = false" />
+          <UButton color="neutral" variant="outline" icon="i-hugeicons-arrow-right-01" :aria-label="props.labels.next" @click="stepTour(1); playing = false" />
         </div>
         <div class="mx-auto mt-4 flex w-full max-w-md gap-1">
-          <button
+          <UButton
             v-for="(screen, index) in props.screens"
             :key="screen.key"
-            type="button"
-            class="h-7 flex-1"
+            color="neutral"
+            variant="outline"
+            class="h-7 flex-1 justify-center px-1"
+            :class="{ 'ring-ink': index === tourIndex }"
             :aria-label="screen.label"
             :aria-current="index === tourIndex ? 'true' : undefined"
             @click="tourIndex = index; playing = false"
           >
-            <span class="block h-1 rounded-full" :class="index === tourIndex ? 'bg-on-night' : 'bg-night-line'" />
-          </button>
+            <span class="block h-1 w-2/3 rounded-full" :class="index === tourIndex ? 'bg-ink' : 'bg-ridge'" />
+          </UButton>
         </div>
       </template>
     </UModal>

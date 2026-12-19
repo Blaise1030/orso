@@ -151,6 +151,8 @@ Home order: centred hero → logos → how a post goes live → repo-as-CMS → 
 
 The landing page and its scrollable areas hide scrollbar tracks and thumbs while keeping normal scrolling.
 
+The full-screen walkthrough follows the page colour scheme and uses neutral outline buttons for playback, navigation, zoom and close. Setup's painting fades out at rounded ends, and its instruction panel uses `rounded-setup` (2rem).
+
 In light mode, the Setup tint concentrates behind the introduction (60% night) and drops to 18% over the surrounding landscape. A single soft-edged mask (`setup-fade.png`) fades painting and tint together into the page in both themes. The mask is wider on smaller screens to keep text legible. The outer painting uses `blur-setup` (4rem), with a sharp centre. The compatibility button uses a trailing right arrow.
 
 The hero lead uses `on-night` for contrast. On phones, `hero-mobile-shade` darkens the painting across the full width of the copy. The hero landscape fades into `bg-background`, the page surface. The tour caption and thumbnails sit on that same background as the logos section below. Setup fades from `bg-background` to transparent across its top and bottom padding, over the radial painting fade.

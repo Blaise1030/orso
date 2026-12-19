@@ -100,6 +100,7 @@
   --radius-md: 0.5rem;
   --radius-lg: 0.75rem;
   --radius-xl: 1rem;
+  --radius-setup: 2rem;
   --radius-full: 9999px;
   --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.05), 0 18px 40px -20px rgb(0 0 0 / 0.18);
   --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.06), 0 24px 48px -24px rgb(0 0 0 / 0.35), 0 48px 80px -40px rgb(0 0 0 / 0.25);
@@ -352,7 +353,7 @@
   /* One continuous alpha ramp for the painting and tint together. */
   mask: url("/paintings/setup-fade.png") center / 100% 100% no-repeat;
 }
-@media (width < 64rem) {
+@media (width < 80rem) {
   .setup-art {
     mask-size: 140% 100%;
     mask-position: center;
