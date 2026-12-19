@@ -5,6 +5,7 @@ package projects
 
 import (
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"net/http"
 	"os"
@@ -65,6 +66,7 @@ func TestTemplatesComeFromTheReleaseTagOrMainForADevBuild(t *testing.T) {
 
 // F2.6: a release build downloads the tag named for its version, and fails when it is missing.
 func TestAReleaseBuildDownloadsItsVersionsTag(t *testing.T) {
+	// Sets the process-wide version: this package runs no tests in parallel (t.Parallel).
 	previous := platform.Version
 	platform.Version = "9.9.9"
 	t.Cleanup(func() { platform.Version = previous })
@@ -240,5 +242,40 @@ func TestEveryTemplateIsReadyForOrso(t *testing.T) {
 				t.Errorf("%s: missing %s", tpl.ID, f)
 			}
 		}
+	}
+}
+
+// Only a listed template id is downloaded: an id is a folder name, never a path.
+func TestAnUnknownTemplateIsRefusedAndLeavesNothing(t *testing.T) {
+	tmp := t.TempDir()
+	reg := openReg(t, tmp, false)
+	for _, id := range []string{"../..", "nope"} {
+		_, err := reg.CreateFrom("site", Source{Template: id}, OrsoIdentity())
+		var e *platform.Error
+		if !errors.As(err, &e) || e.Code != "BADREQ" || !strings.Contains(e.Message, id) {
+			t.Fatalf("template %q: %v", id, err)
+		}
+	}
+	if exists(filepath.Join(tmp, "site")) || len(reg.List()) != 0 {
+		t.Fatal("an unknown template left a project")
+	}
+}
+
+// F4.1: a release whose tree lacks the template folder is a failed download too.
+func TestAReleaseWithoutTheTemplateFolderIs502(t *testing.T) {
+	tmp := t.TempDir()
+	reg := openReg(t, filepath.Join(tmp, "projects"), false)
+	work := filepath.Join(tmp, "work")
+	gitCLI(t, tmp, "clone", "-q", reg.opts.TemplateRepo, work)
+	gitCLI(t, work, "rm", "-rq", "templates/"+DefaultTemplate)
+	gitCLI(t, work, "-c", "user.name=orso", "-c", "user.email=orso@localhost", "commit", "-q", "-m", "drop")
+	gitCLI(t, work, "push", "-q", "origin", "HEAD:main")
+	_, err := reg.Create("site")
+	var e *platform.Error
+	if !errors.As(err, &e) || e.Code != "GITHUB_ERR" || !strings.Contains(e.Message, DefaultTemplate) {
+		t.Fatal(err)
+	}
+	if exists(filepath.Join(tmp, "projects", "site")) || len(reg.List()) != 0 {
+		t.Fatal("left a project")
 	}
 }
