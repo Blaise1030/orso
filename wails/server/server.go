@@ -245,6 +245,7 @@ func New(cfg Config) (*Daemon, error) {
 		static.IsPublicShellRequest, mux)
 	h = platform.CheckHost(cfg.Origin, h)
 	h = cors(cfg.Origin, h)
+	h = denyFraming(h)
 
 	git := &managedGit{target: target, runtimes: runtimes, events: events, refreshPaths: func() {
 		p := resolver.ChildPath("")
@@ -425,6 +426,15 @@ func fallback(mux *http.ServeMux, shell http.Handler) http.Handler {
 			}
 		}
 		shell.ServeHTTP(w, r)
+	})
+}
+
+// denyFraming stops other origins, such as a preview port, from framing the logged-in app
+// (clickjacking). Preview ports run their own servers, so previews can still be framed.
+func denyFraming(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Security-Policy", "frame-ancestors 'self'")
+		next.ServeHTTP(w, r)
 	})
 }
 
