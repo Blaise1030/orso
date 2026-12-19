@@ -355,10 +355,12 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 		}
 		for i, c := range changes {
 			// A PR for other commits belongs to an earlier change that had this name.
-			if st := states[i]; st != nil && PRMatches(p.Dir, c.Branch, st.HeadSHA) {
+			st := states[i]
+			matches := st != nil && PRMatches(p.Dir, c.Branch, st.HeadSHA)
+			if matches {
 				items[i]["prState"] = st.State
 			}
-			if t := prTitle(p.Dir, c.Branch, states[i]); t != "" {
+			if t := prTitle(st, matches); t != "" {
 				items[i]["title"] = t
 			}
 		}
@@ -399,10 +401,11 @@ func (s *Service) active(w http.ResponseWriter, r *http.Request) {
 	platform.Reply(w, http.StatusOK, change, err)
 }
 
-// prTitle is st's title when st is c's PR: open, or holding the branch's work (a merged or
-// closed PR for other commits belonged to an earlier change of that name). "" otherwise.
-func prTitle(dir, branch string, st *PRRef) string {
-	if st == nil || (st.State == PRMerged || st.State == PRClosed) && !PRMatches(dir, branch, st.HeadSHA) {
+// prTitle is st's title when st is the branch's PR: open (even with commits not fetched yet, so
+// no prState), or holding the branch's work (matches). A merged or closed PR for other commits
+// belonged to an earlier change of that name. "" otherwise.
+func prTitle(st *PRRef, matches bool) string {
+	if st == nil || (st.State == PRMerged || st.State == PRClosed) && !matches {
 		return ""
 	}
 	return strings.TrimSpace(st.Title)
@@ -414,7 +417,7 @@ func (s *Service) titleByPR(p platform.Project, c *Change) {
 		return
 	}
 	if st := s.GitHub.PRStates(p.Repo, []string{c.Branch}, prStateTimeout); len(st) == 1 {
-		if t := prTitle(p.Dir, c.Branch, st[0]); t != "" {
+		if t := prTitle(st[0], st[0] != nil && PRMatches(p.Dir, c.Branch, st[0].HeadSHA)); t != "" {
 			c.Title = t
 		}
 	}
@@ -439,8 +442,8 @@ func (s *Service) switchTo(w http.ResponseWriter, r *http.Request) {
 		change, err = Switch(p.Dir, branch)
 	}
 	if err == nil {
-		s.titleByPR(p, change)
 		s.restartPreview(id)
+		s.titleByPR(p, change)
 	}
 	platform.Reply(w, http.StatusOK, change, err)
 }
