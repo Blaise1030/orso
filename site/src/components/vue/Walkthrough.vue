@@ -47,7 +47,9 @@ const tourShot = computed(() => props.screens[tourIndex.value]!);
 let timer: number | undefined;
 let motionQuery: MediaQueryList | undefined;
 
-function select(index: number) {
+const animateStep = ref(false);
+function select(index: number, event: MouseEvent) {
+  animateStep.value = event.detail > 0 && !reduced.value;
   active.value = (index + props.steps.length) % props.steps.length;
 }
 
@@ -123,26 +125,33 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="flex w-full items-center gap-3 py-5 text-left text-heading font-medium"
-              :class="index === active ? 'text-ink' : 'text-muted hover:text-ink'"
+              :class="[index === active ? 'text-ink' : 'text-muted hover:text-ink', animateStep && 'transition-colors duration-quick ease-gentle']"
               :aria-expanded="index === active"
               :aria-controls="`walk-step-${step.key}`"
-              @click="select(index)"
+              @click="select(index, $event)"
             >
               <span class="flex-1">{{ step.title }}</span>
               <UIcon
-                :name="index === active ? 'i-hugeicons-arrow-down-01' : 'i-hugeicons-arrow-right-01'"
+                name="i-hugeicons-arrow-right-01"
                 class="size-5 shrink-0"
+                :class="{ 'rotate-90': index === active, 'transition-transform duration-quick ease-gentle': animateStep }"
                 aria-hidden="true"
               />
             </button>
           </h3>
-          <p
+          <div
             :id="`walk-step-${step.key}`"
-            class="pb-5 text-body text-muted"
-            :hidden="index !== active"
+            class="grid"
+            :class="[
+              index === active ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
+              animateStep && 'transition-[grid-template-rows,opacity] duration-quick ease-gentle',
+            ]"
+            :inert="index !== active"
           >
-            {{ step.body }}
-          </p>
+            <div class="overflow-hidden">
+              <p class="pb-5 text-body text-muted">{{ step.body }}</p>
+            </div>
+          </div>
         </li>
       </ol>
 
