@@ -29,7 +29,7 @@ Every module has moved, so each team's CODEOWNERS block is its module folders.
 | Tasks & publishing | Tasks (branches), checkpoints, get latest, conflicts, publish | `changes`, `checkpoints` | `changes/`, `checkpoints/` |
 | Review & collaboration | Review inbox, Approve / Send back, screenshots, share preview, GitHub, invites | `review`, `github` | `github/`, `review/` |
 | Assistant | Chat, providers, agent installs, terminal | `chat`, `assistant` | `assistant/`, `chat/`, `terminal/` |
-| Sites & onboarding | Projects home, new site from `templates/astro-starter`, dev server, preview, setup, settings | `projects`, `preview`, `settings` | `preview/`, `projects/`, `settings/`. `platform/prefs.go` is Platform's file; each module owns its own keys in it |
+| Sites & onboarding | Projects home, new site from `templates/*`, dev server, preview, setup, settings | `projects`, `preview`, `settings` | `preview/`, `projects/`, `settings/`. `platform/prefs.go` is Platform's file; each module owns its own keys in it |
 | Growth & docs | Homepage, help centre, blog (`site/`) | — | — |
 | Platform | Layers, wiring, security, desktop app, CI and release | `app/`, `core/`, `components/`, `ui/`, `lib/`, `test/`, the layer folders | `platform/` (auth, errors, events, prefs, shell, git), `server/`, `cmd/orso/`, the Mac app (`*.go`, `build/`, `frontend/`, `scripts/`), `ctl/`, `gitshim/`, `static/`; `.github/` |
 
@@ -46,7 +46,7 @@ Any team may change these, but **Platform reviews the change**, because they are
 ## Placement calls
 
 - `wails/changes/sync.go` (the agent helping with a sync) belongs to Tasks & publishing, and Assistant reviews it.
-- `templates/astro-starter/` belongs to Sites & onboarding; `packages/bridge/` belongs to Editing.
+- `templates/*` belong to Sites & onboarding; `packages/bridge/` belongs to Editing.
 
 ## Every team's definition of done
 

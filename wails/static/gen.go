@@ -20,7 +20,6 @@ type tree struct {
 
 var trees = []tree{
 	{"web/dist", "web", nil, true},
-	{"templates/astro-starter", "template", []string{"node_modules", "dist", ".astro"}, false},
 	{"packages/bridge", "bridge", []string{"test"}, false},
 	{"skills/vendor/vibesdk", "skills", []string{"README.md"}, false},
 }
@@ -43,9 +42,11 @@ func main() {
 		}
 		check(copyTree(src, filepath.Join(out, t.dst), t.exclude))
 	}
-	schema, err := os.ReadFile(filepath.Join(root, "schemas/orso.schema.json"))
-	check(err)
-	check(os.WriteFile(filepath.Join(out, "orso.schema.json"), schema, 0o644))
+	for src, dst := range map[string]string{"schemas/orso.schema.json": "orso.schema.json", "templates/astro-starter/DESIGN.md": "DESIGN.md"} {
+		data, err := os.ReadFile(filepath.Join(root, src))
+		check(err)
+		check(os.WriteFile(filepath.Join(out, dst), data, 0o644))
+	}
 }
 
 // copyTree copies src into dst, skipping excluded paths and every .DS_Store.

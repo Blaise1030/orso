@@ -1,5 +1,5 @@
-// Package static is src/static.rs: the embedded assets (the built SPA, the scaffold template,
-// the preview bridge sources, the vendored frontend-design skills and the settings
+// Package static is src/static.rs: the embedded assets (the built SPA, the starter DESIGN.md
+// for the Design tab, the preview bridge sources, the vendored frontend-design skills and the settings
 // schema), the public-shell auth allowlist, and the SPA router fallback.
 //
 // go:embed cannot reach outside wails/, so gen.go copies the repo files into embedded/
@@ -35,12 +35,12 @@ var (
 	// WebApp is the built web app (web/dist). Missing when web/dist was not built; the daemon
 	// then answers with a build hint.
 	WebApp = sub("web")
-	// Template is the Astro scaffold (templates/astro-starter, without build artifacts).
-	Template = sub("template")
 	// Bridge is the preview bridge (packages/bridge: bridge.js and capture.js).
 	Bridge = sub("bridge")
 	// Skills are the frontend-design skills vendored from Cloudflare VibeSDK.
 	Skills = sub("skills")
+	// StarterDesign is the starter DESIGN.md the Design tab offers a project without one.
+	StarterDesign, _ = embedded.ReadFile("embedded/DESIGN.md")
 	// Schema is schemas/orso.schema.json (src/settings SCHEMA_JSON); nil before go generate.
 	Schema, _ = embedded.ReadFile("embedded/orso.schema.json")
 )

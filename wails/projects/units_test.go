@@ -233,8 +233,10 @@ func TestStarterTemplateDescribesContentInOrsoYmlWithoutTheIntegration(t *testin
 		t.Fatal("the starter has no orso.yml: ", err)
 	}
 	// One starter: the template's orso.yml is what `orso init` writes, less the schema comment
-	// (a new project has no schemas/ folder for it to point at).
-	if want := strings.TrimPrefix(StarterSettings("orso.yml"), YAMLSchemaComment+"\n"); string(raw) != want {
+	// (a new project has no schemas/ folder for it to point at), plus the template's own dev
+	// command (F5.3 of the framework templates spec), which init leaves to the daemon.
+	const dev = "dev: npm run dev -- --port {port} --host {host} --ignore-lock\n"
+	if want := strings.TrimPrefix(StarterSettings("orso.yml"), YAMLSchemaComment+"\n"); strings.Replace(string(raw), dev, "", 1) != want {
 		t.Fatalf("templates/astro-starter/orso.yml differs from StarterSettings(\"orso.yml\"):\n%s", raw)
 	}
 	if exists(filepath.Join(template, "integrations")) {
@@ -246,13 +248,21 @@ func TestStarterTemplateDescribesContentInOrsoYmlWithoutTheIntegration(t *testin
 }
 
 // F6.2: a new site gets the template and skills only, nothing vendored from an integration.
-func TestExtractTemplateWritesOrsoYmlAndNoIntegration(t *testing.T) {
-	dest := t.TempDir()
-	if err := ExtractTemplate(testAssets(t), dest); err != nil {
+func TestANewSiteHasOrsoYmlAndNoIntegration(t *testing.T) {
+	tmp := t.TempDir()
+	info, err := openReg(t, tmp, false).Create("site")
+	if err != nil {
 		t.Fatal(err)
 	}
+	dest := filepath.Join(tmp, info.ID)
 	if !isFile(filepath.Join(dest, "orso.yml")) || exists(filepath.Join(dest, "integrations")) {
 		t.Fatal("orso.yml missing or integrations/ present")
+	}
+	for _, stale := range []string{"scripts/orso-content.mjs", "scripts/orso-content.test.mjs", "src/content-schemas.mjs",
+		"src/content/collections.js", "node_modules", "dist", ".astro"} {
+		if exists(filepath.Join(dest, stale)) {
+			t.Errorf("a new site has %s", stale)
+		}
 	}
 }
 

@@ -269,7 +269,7 @@ func ctlEndpoints(t *testing.T, launch func(preview.LaunchSpec) *exec.Cmd) (*pro
 	t.Helper()
 	tmp := t.TempDir()
 	site := siteSettings{contentParser{}}
-	reg := projects.Open(tmp, projects.Options{Settings: site, Assets: projects.Assets{Template: static.Template,
+	reg := projects.Open(tmp, projects.Options{Settings: site, Assets: projects.Assets{
 		Skills: static.Skills, Schema: static.Schema}})
 	if e := reg.InitError(); e != "" {
 		t.Fatal(e)

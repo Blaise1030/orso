@@ -5,7 +5,7 @@ import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
 
-import { createBareRemote, DEFAULT_REPO, fileGitUrl } from "./bareRemote";
+import { createBareRemote, createTemplateRemote, DEFAULT_REPO, fileGitUrl } from "./bareRemote";
 import { SETUP_TARGET, startFakeGit, type FakeGit } from "./fakeGit";
 import { startGithubStub, type GitCommit } from "./githubStub";
 
@@ -278,6 +278,8 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
     fs.cpSync(path.join(opts.data, "prefs"), path.join(tmp, "prefs"), { recursive: true });
   }
   const bareRemote = createBareRemote(gitRoot, DEFAULT_REPO, opts.seed);
+  // New projects download their template from orso's repo under the git URL.
+  createTemplateRemote(gitRoot);
   // PRs report the branch's real tip in the bare remote, as GitHub does.
   const stub = await startGithubStub("cid", {
     headSha: (ref) => {

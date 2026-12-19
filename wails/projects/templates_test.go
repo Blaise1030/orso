@@ -1,0 +1,282 @@
+package projects
+
+// Framework templates (docs/specs/2026-12-19-framework-templates.md): a new project's template
+// is downloaded from the orso repo at the app's release tag, never embedded in the app.
+
+import (
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/Blaise1030/orso/wails/content"
+	"github.com/Blaise1030/orso/wails/platform"
+	"github.com/Blaise1030/orso/wails/settings"
+	"gopkg.in/yaml.v3"
+)
+
+// files lists every file under dir (forward slashes), skipping .git and the bundled skills,
+// which ExtractSkills refreshes over the template's own copies.
+func files(t *testing.T, dir string) []string {
+	t.Helper()
+	var out []string
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel := filepath.ToSlash(must(filepath.Rel(dir, p)))
+		if rel == ".git" {
+			return filepath.SkipDir
+		}
+		for _, tree := range siteSkillTrees {
+			for _, name := range BundledSkillNames {
+				if rel == tree+"/"+name {
+					return filepath.SkipDir
+				}
+			}
+		}
+		if !d.IsDir() {
+			out = append(out, rel)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// F2.6
+func TestTemplatesComeFromTheReleaseTagOrMainForADevBuild(t *testing.T) {
+	for version, want := range map[string]string{"dev": "main", "0.1.37": "v0.1.37", "1.0.0": "v1.0.0"} {
+		if got := templateRef(version); got != want {
+			t.Errorf("templateRef(%q) = %q, want %q", version, got, want)
+		}
+	}
+	if got := TemplateRepo("https://github.com/"); got != "https://github.com/Blaise1030/orso.git" {
+		t.Errorf("TemplateRepo = %q", got)
+	}
+}
+
+// F2.6: a release build downloads the tag named for its version, and fails when it is missing.
+func TestAReleaseBuildDownloadsItsVersionsTag(t *testing.T) {
+	// Sets the process-wide version: this package runs no tests in parallel (t.Parallel).
+	previous := platform.Version
+	platform.Version = "9.9.9"
+	t.Cleanup(func() { platform.Version = previous })
+	tmp := t.TempDir()
+	reg := openReg(t, filepath.Join(tmp, "projects"), false)
+	if _, err := reg.Create("site"); err == nil {
+		t.Fatal("created from main although v9.9.9 does not exist")
+	}
+	// The tag points at a commit main doesn't have: only a download of the tag has its file.
+	work := filepath.Join(tmp, "work")
+	gitCLI(t, tmp, "clone", "-q", reg.opts.TemplateRepo, work)
+	os.WriteFile(filepath.Join(work, "templates", DefaultTemplate, "released.txt"), []byte("v9.9.9\n"), 0o644)
+	gitCLI(t, work, "add", "-A")
+	gitCLI(t, work, "-c", "user.name=orso", "-c", "user.email=orso@localhost", "commit", "-q", "-m", "release")
+	gitCLI(t, work, "push", "-q", "origin", "HEAD:refs/tags/v9.9.9")
+	info, err := reg.Create("site")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !isFile(filepath.Join(tmp, "projects", info.ID, "released.txt")) {
+		t.Fatal("the project was not made from tag v9.9.9")
+	}
+}
+
+// F2.1, F2.8: the project holds the template folder's files and nothing else from the repo,
+// whether the template is named or left to the default.
+func TestCreateCopiesOnlyTheTemplateFolder(t *testing.T) {
+	// The template is what git has (tracked and new files), not a local node_modules or dist.
+	listed := gitCLI(t, filepath.Join(repoRoot, "templates", DefaultTemplate), "ls-files", "-co", "--exclude-standard")
+	var want []string
+	for _, f := range strings.Split(listed, "\n") {
+		if !slices.ContainsFunc(BundledSkillNames, func(n string) bool {
+			return strings.HasPrefix(f, ".agents/skills/"+n+"/") || strings.HasPrefix(f, ".claude/skills/"+n+"/")
+		}) {
+			want = append(want, f)
+		}
+	}
+	slices.Sort(want)
+	for _, id := range []string{"", DefaultTemplate} {
+		tmp := t.TempDir()
+		reg := openReg(t, tmp, false)
+		info, err := reg.CreateFrom("site", Source{Template: id}, OrsoIdentity())
+		if err != nil {
+			t.Fatalf("template %q: %v", id, err)
+		}
+		dir := filepath.Join(tmp, info.ID)
+		if got := files(t, dir); !slices.Equal(got, want) {
+			t.Fatalf("template %q: project files differ from templates/%s\n got %v\nwant %v", id, DefaultTemplate, got, want)
+		}
+		if exists(filepath.Join(dir, "templates")) || exists(filepath.Join(dir, "README.md")) &&
+			string(must(os.ReadFile(filepath.Join(dir, "README.md")))) == "outside templates/\n" {
+			t.Fatal("files from outside the template folder came along")
+		}
+	}
+}
+
+// F2.2, F2.8: POST /api/projects with no template makes a fresh repo on main, one commit
+// naming astro-starter, authored as the signed-in user (or orso), and no remote.
+func TestCreateCommitsOnceAsTheUserWithNoRemote(t *testing.T) {
+	for _, who := range []Identity{{Name: "Ada", Email: "ada@example.com"}, OrsoIdentity()} {
+		tmp := t.TempDir()
+		reg := openReg(t, tmp, false)
+		mux := http.NewServeMux()
+		Register(mux, reg, &fakeGitHub{identity: who}, fakeRuntime{reg})
+		status, body := testApp{reg, mux}.call("POST", "/api/projects", map[string]any{"name": "Site"})
+		if status != http.StatusCreated {
+			t.Fatalf("create: %d %v", status, body)
+		}
+		dir := filepath.Join(tmp, body["id"].(string))
+		want := who.Name + " <" + who.Email + ">|" + who.Name + " <" + who.Email + ">|Initial commit from astro-starter template"
+		if got := gitCLI(t, dir, "log", "--format=%an <%ae>|%cn <%ce>|%s"); got != want {
+			t.Fatalf("log = %q, want %q", got, want)
+		}
+		if got := gitCLI(t, dir, "rev-parse", "--abbrev-ref", "HEAD"); got != "main" {
+			t.Fatal(got)
+		}
+		if got := gitCLI(t, dir, "remote"); got != "" {
+			t.Fatalf("remotes = %q", got)
+		}
+		if got := gitCLI(t, dir, "status", "--porcelain"); got != "" {
+			t.Fatalf("uncommitted: %q", got)
+		}
+	}
+}
+
+// F2.3
+func TestCreateAddsTheBundledSkillsToBothTrees(t *testing.T) {
+	tmp := t.TempDir()
+	reg := openReg(t, tmp, false)
+	info, err := reg.Create("site")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(tmp, info.ID)
+	for _, tree := range siteSkillTrees {
+		for _, name := range BundledSkillNames {
+			if !isFile(filepath.Join(dir, tree, name, "SKILL.md")) {
+				t.Errorf("missing %s/%s/SKILL.md", tree, name)
+			}
+		}
+	}
+}
+
+// F4.1, F4.2: a failed download is a 502 GITHUB_ERR naming the template, and leaves no project.
+func TestAFailedDownloadIs502AndLeavesNothing(t *testing.T) {
+	tmp := t.TempDir()
+	projectsDir := filepath.Join(tmp, "projects")
+	reg := Open(projectsDir, Options{Assets: testAssets(t), Settings: fakeSettings{},
+		TemplateRepo: "file://" + filepath.Join(tmp, "nowhere", "orso.git")})
+	a := appFor(reg)
+	status, body := a.call("POST", "/api/projects", map[string]any{"name": "Site"})
+	e, _ := body["error"].(map[string]any)
+	msg, _ := e["message"].(string)
+	if status != http.StatusBadGateway || errCode(body) != "GITHUB_ERR" ||
+		!strings.Contains(msg, "astro-starter") || !strings.Contains(msg, "connection") ||
+		strings.Contains(msg, "fatal") || strings.Contains(msg, "orso.git") {
+		t.Fatalf("create: %d %v", status, body)
+	}
+	if list := a.list(t); len(list) != 0 {
+		t.Fatalf("registered %v", list)
+	}
+	entries, _ := os.ReadDir(projectsDir)
+	for _, e := range entries {
+		if e.Name() != StateDir {
+			t.Errorf("left %s in the projects dir", e.Name())
+		}
+	}
+}
+
+type contentSection struct{}
+
+func (contentSection) ParseSection(raw json.RawMessage, errs settings.FieldErrors) settings.ContentSection {
+	s := content.ParseSection(raw, errs)
+	return settings.ContentSection{Content: s.Content}
+}
+
+// F5.1–F5.3, for every template: no orso dependency, a valid orso.yml that sets install and
+// dev and has a posts collection, and the agent and design docs.
+func TestEveryTemplateIsReadyForOrso(t *testing.T) {
+	for _, tpl := range Templates {
+		dir := filepath.Join(repoRoot, "templates", tpl.ID)
+		var pkg struct{ Dependencies, DevDependencies map[string]any }
+		if err := json.Unmarshal(must(os.ReadFile(filepath.Join(dir, "package.json"))), &pkg); err != nil {
+			t.Fatal(tpl.ID, err)
+		}
+		for _, deps := range []map[string]any{pkg.Dependencies, pkg.DevDependencies} {
+			for name := range deps {
+				if strings.Contains(name, "orso") {
+					t.Errorf("%s depends on %s", tpl.ID, name)
+				}
+			}
+		}
+		var raw map[string]any
+		if err := yaml.Unmarshal(must(os.ReadFile(filepath.Join(dir, "orso.yml"))), &raw); err != nil {
+			t.Fatal(tpl.ID, err)
+		}
+		for _, key := range []string{"install", "dev"} {
+			if v, _ := raw[key].(string); v == "" {
+				t.Errorf("%s: orso.yml does not set %s", tpl.ID, key)
+			}
+		}
+		s, errs := settings.Load(dir, contentSection{})
+		if len(errs) != 0 {
+			t.Errorf("%s: orso.yml is invalid: %v", tpl.ID, errs)
+			continue
+		}
+		var collections []struct{ Name, Type string }
+		_ = json.Unmarshal(s.Content, &collections)
+		if !slices.ContainsFunc(collections, func(c struct{ Name, Type string }) bool { return c.Name == "posts" && c.Type == "collection" }) {
+			t.Errorf("%s: no posts collection in %s", tpl.ID, s.Content)
+		}
+		for _, f := range []string{"DESIGN.md", "AGENTS.md", "README.md"} {
+			if !isFile(filepath.Join(dir, f)) {
+				t.Errorf("%s: missing %s", tpl.ID, f)
+			}
+		}
+	}
+}
+
+// Only a listed template id is downloaded: an id is a folder name, never a path.
+func TestAnUnknownTemplateIsRefusedAndLeavesNothing(t *testing.T) {
+	tmp := t.TempDir()
+	reg := openReg(t, tmp, false)
+	for _, id := range []string{"../..", "nope"} {
+		_, err := reg.CreateFrom("site", Source{Template: id}, OrsoIdentity())
+		var e *platform.Error
+		if !errors.As(err, &e) || e.Code != "BADREQ" || !strings.Contains(e.Message, id) {
+			t.Fatalf("template %q: %v", id, err)
+		}
+	}
+	if exists(filepath.Join(tmp, "site")) || len(reg.List()) != 0 {
+		t.Fatal("an unknown template left a project")
+	}
+}
+
+// F4.1: a release whose tree lacks the template folder is a failed download too.
+func TestAReleaseWithoutTheTemplateFolderIs502(t *testing.T) {
+	tmp := t.TempDir()
+	reg := openReg(t, filepath.Join(tmp, "projects"), false)
+	work := filepath.Join(tmp, "work")
+	gitCLI(t, tmp, "clone", "-q", reg.opts.TemplateRepo, work)
+	gitCLI(t, work, "rm", "-rq", "templates/"+DefaultTemplate)
+	gitCLI(t, work, "-c", "user.name=orso", "-c", "user.email=orso@localhost", "commit", "-q", "-m", "drop")
+	gitCLI(t, work, "push", "-q", "origin", "HEAD:main")
+	_, err := reg.Create("site")
+	var e *platform.Error
+	if !errors.As(err, &e) || e.Code != "GITHUB_ERR" || !strings.Contains(e.Message, DefaultTemplate) {
+		t.Fatal(err)
+	}
+	if exists(filepath.Join(tmp, "projects", "site")) || len(reg.List()) != 0 {
+		t.Fatal("left a project")
+	}
+}
