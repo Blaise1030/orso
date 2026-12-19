@@ -37,6 +37,8 @@ const props = defineProps<{
 }>();
 
 const path = ref<"existing" | "new">("existing");
+const selectedStyle = "bg-on-night text-night hover:bg-on-night hover:text-night active:bg-on-night active:text-night";
+const idleStyle = "bg-transparent text-on-night hover:bg-night-ghost hover:text-on-night active:bg-night-ghost active:text-on-night";
 const copied = ref<"command" | "prompt" | null>(null);
 
 async function copy(kind: "command" | "prompt", value: string) {
@@ -67,7 +69,7 @@ async function copy(kind: "command" | "prompt", value: string) {
           :label="props.labels.existing"
           :aria-pressed="path === 'existing'"
           class="press"
-          :class="path === 'existing' ? 'bg-on-night text-night' : 'bg-transparent text-on-night'"
+          :class="path === 'existing' ? selectedStyle : idleStyle"
           @click="path = 'existing'"
         />
         <UButton
@@ -78,7 +80,7 @@ async function copy(kind: "command" | "prompt", value: string) {
           :label="props.labels.newSite"
           :aria-pressed="path === 'new'"
           class="press"
-          :class="path === 'new' ? 'bg-on-night text-night' : 'bg-transparent text-on-night'"
+          :class="path === 'new' ? selectedStyle : idleStyle"
           @click="path = 'new'"
         />
       </div>
