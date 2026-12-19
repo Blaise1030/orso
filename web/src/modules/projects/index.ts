@@ -5,4 +5,6 @@
 export { default as GitWaiting } from "./GitWaiting.vue";
 export { default as ProjectSetupPrompt } from "./ProjectSetupPrompt.vue";
 export { default as ProjectsGrid } from "./ProjectsGrid.vue";
+export { default as RepoBrowser } from "./RepoBrowser.vue";
+export { default as TemplateGallery } from "./TemplateGallery.vue";
 export { useProjectsStore } from "./store";
