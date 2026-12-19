@@ -1,0 +1,14 @@
+{
+  "name": "eleventy-starter",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "eleventy --serve",
+    "build": "eleventy",
+    "test": "eleventy && node --test scripts/*.test.mjs"
+  },
+  "dependencies": {
+    "@11ty/eleventy": "3.1.8"
+  }
+}
