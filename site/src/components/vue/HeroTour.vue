@@ -96,12 +96,13 @@ onBeforeUnmount(() => {
             v-for="(slide, index) in props.slides"
             :key="slide.shot.id"
             :leading-icon="slide.icon"
-            :ui="{ leadingIcon: 'size-4 max-md:hidden' }"
+            :ui="{ leadingIcon: 'size-3.5 max-md:hidden' }"
             color="neutral"
-            :variant="index === active ? 'solid' : 'ghost'"
+            size="sm"
+            :variant="index === active ? 'soft' : 'ghost'"
             :aria-label="showLabel(slide)"
             :aria-current="index === active ? 'true' : undefined"
-            class="press relative shrink-0 overflow-hidden rounded-md px-1 py-1.5 text-label md:px-3 md:py-2 md:text-small"
+            class="press relative shrink-0 overflow-hidden rounded-md px-1 py-1.5 text-label md:px-2 md:py-1"
             @click="go(index)"
           >
             {{ slide.label }}
@@ -117,10 +118,11 @@ onBeforeUnmount(() => {
         <UButton
           v-if="!reducedMotion"
           color="neutral"
-          variant="outline"
+          variant="soft"
+          size="sm"
           :icon="paused ? 'i-hugeicons-play' : 'i-hugeicons-pause'"
           :aria-label="paused ? props.labels.play : props.labels.pause"
-          class="press shrink-0 rounded-md max-md:size-7 max-md:justify-center max-md:p-1"
+          class="press size-7 shrink-0 justify-center rounded-md p-1"
           @click="paused = !paused; holding = false"
         />
       </div>
