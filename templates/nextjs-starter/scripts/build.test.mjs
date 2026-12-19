@@ -8,6 +8,7 @@ import { test } from "node:test";
 
 const out = path.resolve("out");
 // Read from the Markdown files themselves, not through src/lib/posts.js, which the build uses.
+// shortcut: titles are compared as written, so one with JSON escapes or HTML characters fails here.
 const posts = fs
   .readdirSync("src/content/posts")
   .filter((file) => file.endsWith(".md"))

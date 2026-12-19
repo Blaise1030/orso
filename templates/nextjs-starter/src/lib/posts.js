@@ -4,25 +4,28 @@ import path from "node:path";
 const dir = path.join(process.cwd(), "src/content/posts");
 
 // Front matter is one `key: value` per line. Orso writes each value as JSON (`date: "2026-11-20"`);
-// a plain value (`title: Hello`) is read as text.
-// shortcut: no YAML lists, nesting or single quotes; add a YAML parser if posts need them.
+// any other value (`title: Hello`, `title: true`) is read as the text it is.
+// shortcut: no YAML lists, nesting, comments or single quotes; add a YAML parser if posts need them.
 function value(text) {
   try {
-    return JSON.parse(text);
+    const parsed = JSON.parse(text);
+    if (typeof parsed === "string") return parsed;
   } catch {
-    return text;
+    // Not JSON: plain text.
   }
+  return text;
 }
 
 function read(file) {
   const source = fs.readFileSync(path.join(dir, file), "utf8");
-  const [, head = "", body = source] = source.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/) ?? [];
-  const post = { slug: file.replace(/\.md$/, ""), title: "", date: "", body };
+  const [, head = "", body = source] = source.match(/^---\r?\n(?:([\s\S]*?)\r?\n)?---\r?\n?([\s\S]*)$/) ?? [];
+  const fields = { title: "", date: "" };
   for (const line of head.split(/\r?\n/)) {
     const [, key, text] = line.match(/^(\w+):\s*(.*)$/) ?? [];
-    if (key) post[key] = value(text.trim());
+    if (key) fields[key] = value(text.trim());
   }
-  return post;
+  // The file name is the slug, whatever the front matter says.
+  return { ...fields, slug: file.replace(/\.md$/, ""), body };
 }
 
 /** Every post in src/content/posts/, newest first. */
