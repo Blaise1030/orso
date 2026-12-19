@@ -103,3 +103,19 @@ func TestAnOpenCombineBlocksPublishingTheSameChange(t *testing.T) {
 		t.Fatal(s, v)
 	}
 }
+
+// F2.6 (#495): a combine finished some other way no longer blocks Publish.
+func TestACombineFinishedAnotherWayDoesNotBlockPublishing(t *testing.T) {
+	p := sharedProject(t)
+	p.collide(t)
+	publish := "/api/changes/content%2Flaunch/publish"
+	if s, v := p.call("POST", publish, map[string]any{"project": "site"}); s != 200 || conflictOf(v)["sessionId"] == nil {
+		t.Fatal(s, v)
+	}
+	_, v := p.call("GET", "/api/changes/conflicts?project=site", nil)
+	incoming := v["sessions"].([]any)[0].(map[string]any)["incoming"].(string)
+	gitCLI(t, p.dir, "merge", "-q", "-s", "ours", "-m", "combined by hand", incoming)
+	if s, v := p.call("POST", publish, map[string]any{"project": "site"}); strings.Contains(toJSON(v), "combine") {
+		t.Fatal("Publish still blocked:", s, v)
+	}
+}

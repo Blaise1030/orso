@@ -32,6 +32,9 @@ type ConflictSession struct {
 type ConflictSessions struct {
 	StateDir string
 	Projects platform.Projects
+	// Stale hears of each combine List removed: combined when its branch holds the incoming
+	// commit, else the branch was deleted.
+	Stale func(project, id string, combined bool)
 }
 
 // combineID is branch encoded to be safe in a URL and a path, in lower case for disks that
@@ -48,7 +51,8 @@ func (c *ConflictSessions) projectRoot(project string) string {
 	return filepath.Join(c.StateDir, "combine", project)
 }
 
-// ActiveIDs lists the preview keys (previewID) of every project's combines.
+// ActiveIDs lists the preview keys (previewID) of every project's combines. Like List, it
+// removes stale combines and ends their chats.
 func (c *ConflictSessions) ActiveIDs() []string {
 	ids := []string{}
 	projects, _ := os.ReadDir(filepath.Join(c.StateDir, "combine"))
@@ -230,7 +234,8 @@ func (c *ConflictSessions) Get(project, id string) (*ConflictSession, error) {
 	return c.read(project, dir, id)
 }
 
-// List is projectID's combines: its combine worktrees that have MERGE_HEAD.
+// List is projectID's combines: its combine worktrees that have MERGE_HEAD. It removes stale
+// ones (see staleness) and tells Stale, so a cache here must keep that clean-up.
 // shortcut: re-reads every combine from git (merge-tree included) on each call; cache if
 // projects ever hold more than a handful of combines.
 func (c *ConflictSessions) List(projectID string) []ConflictSession {
@@ -241,11 +246,50 @@ func (c *ConflictSessions) List(projectID string) []ConflictSession {
 	}
 	entries, _ := os.ReadDir(c.projectRoot(projectID))
 	for _, e := range entries {
-		if s, err := c.read(projectID, dir, e.Name()); err == nil {
+		s, err := c.read(projectID, dir, e.Name())
+		if err != nil {
+			continue
+		}
+		if stale, _ := staleness(s); !stale {
 			list = append(list, *s)
+		} else if combined, dropped := c.drop(projectID, dir, s.ID); dropped && c.Stale != nil {
+			c.Stale(projectID, s.ID, combined)
 		}
 	}
 	return list
+}
+
+// staleness: nothing is left to combine when the branch already holds the incoming commit
+// (combined another way) or was deleted (#495).
+func staleness(s *ConflictSession) (stale, combined bool) {
+	// Only "no such ref" (status 1) is a deleted branch: any other git failure keeps the combine.
+	status, _, _, err := gitRaw(s.Dir, nil, nil, "rev-parse", "-q", "--verify", "refs/heads/"+s.Branch)
+	if err != nil || status > 1 {
+		return false, false
+	}
+	if status == 1 {
+		return true, false
+	}
+	combined = isAncestor(s.Dir, s.Incoming, "refs/heads/"+s.Branch)
+	return combined, combined
+}
+
+// drop aborts and removes combine id if it is still stale under the project's git lock.
+func (c *ConflictSessions) drop(project, dir, id string) (combined, dropped bool) {
+	l := platform.Lock(dir)
+	l.Lock()
+	defer l.Unlock()
+	s, err := c.read(project, dir, id)
+	if err != nil {
+		return false, false
+	}
+	stale, combined := staleness(s)
+	if !stale {
+		return false, false
+	}
+	_, _, _, _ = gitRaw(s.Worktree, nil, nil, "merge", "--abort")
+	removeCombine(dir, s.Worktree)
+	return combined, true
 }
 
 // candidate is the result so far: the worktree's index as a tree once every file is chosen.

@@ -591,12 +591,34 @@ func (s *Service) combined(record SyncRecord) {
 	if !found {
 		return
 	}
-	if err := s.Conflicts.Abandon(project, record.Sync.ConflictSessionID); err != nil {
+	// ENOENT: List already removed it once the branch held the incoming commit (#495).
+	var e *platform.Error
+	if err := s.Conflicts.Abandon(project, record.Sync.ConflictSessionID); err != nil && !(errors.As(err, &e) && e.Code == "ENOENT") {
 		log.Printf("orso: cannot finish conflict session %s: %v", record.Sync.ConflictSessionID, err)
 	}
 	s.Previews.RemoveSession(previewID(project, record.Sync.ConflictSessionID))
 	if err := s.EndSync(project, record.ID, PhaseCombined, SyncDone); err != nil {
 		log.Printf("orso: cannot finish sync chat %s: %v", record.ID, err)
+	}
+}
+
+// endStaleChat is ConflictSessions.Stale: combine id was removed as stale, so its previews go
+// and its open chat ends, as combined when the branch holds the incoming commit (#495).
+func (s *Service) endStaleChat(project, id string, combined bool) {
+	s.Previews.RemoveSession(previewID(project, id))
+	if s.Store == nil {
+		return
+	}
+	phase, copy := PhaseEnded, SyncEnded
+	if combined {
+		phase, copy = PhaseCombined, SyncDone
+	}
+	for _, r := range s.Store.List(project) {
+		if isActive(r) && r.Sync.ConflictSessionID == id {
+			if err := s.EndSync(project, r.ID, phase, copy); err != nil {
+				log.Printf("orso: cannot end sync chat %s: %v", r.ID, err)
+			}
+		}
 	}
 }
 
