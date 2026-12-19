@@ -1,7 +1,8 @@
 /**
  * Landing-page in-page links. The header and footer point at `/#section`, which the view
  * transitions router treats as a navigation and cuts the CSS smooth scroll short. This
- * intercepts those clicks and eases to the section. Smooth discrete wheel steps separately.
+ * intercepts those clicks and eases to the section. Vertical wheel and trackpad input
+ * share a moving target so continuous gestures never restart the animation.
  */
 
 const HOME = "data-home";
@@ -11,12 +12,6 @@ let stop: (() => void) | undefined;
 
 function reducedMotion() {
   return matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-function durationMs() {
-  const raw = getComputedStyle(document.documentElement).getPropertyValue("--transition-duration-slow").trim();
-  const value = Number.parseFloat(raw);
-  return raw.endsWith("ms") ? value : value * 1000;
 }
 
 /** Sample `--ease-settle`: cubic-bezier(0.16, 1, 0.3, 1). */
@@ -69,42 +64,59 @@ function cancelScroll() {
   stop = undefined;
 }
 
-function scrollToY(top: number, duration = durationMs() || 700) {
+function startScroll(tick: FrameRequestCallback) {
   cancelScroll();
-  const from = window.scrollY;
-  const delta = top - from;
-  if (reducedMotion() || Math.abs(delta) < 1) {
-    window.scrollTo({ top, behavior: "instant" });
-    return;
-  }
-  const started = performance.now();
   const onInterrupt = () => cancelScroll();
   window.addEventListener("touchstart", onInterrupt, { passive: true });
   window.addEventListener("keydown", onInterrupt);
   window.addEventListener("pointerdown", onInterrupt);
   stop = () => {
-    wheelTarget = undefined;
+    wheel = undefined;
     window.removeEventListener("keydown", onInterrupt);
     window.removeEventListener("pointerdown", onInterrupt);
     window.removeEventListener("touchstart", onInterrupt);
   };
+  frame = requestAnimationFrame(tick);
+}
+
+function scrollToY(top: number) {
+  const from = window.scrollY;
+  const delta = top - from;
+  if (reducedMotion() || Math.abs(delta) < 1) {
+    cancelScroll();
+    window.scrollTo({ top, behavior: "instant" });
+    return;
+  }
+  const duration = 1200;
+  const started = performance.now();
   const tick = (now: number) => {
     const t = Math.min(1, (now - started) / duration);
     window.scrollTo({ top: from + delta * settle(t), behavior: "instant" });
     if (t < 1) frame = requestAnimationFrame(tick);
     else cancelScroll();
   };
-  frame = requestAnimationFrame(tick);
+  startScroll(tick);
 }
 
-let wheelTarget: number | undefined;
+let wheel: { position: number; target: number; time: number } | undefined;
+
+function glide(now: number) {
+  if (!wheel) return;
+  const elapsed = Math.max(0, now - wheel.time);
+  wheel.time = now;
+  // Keep fractional movement between frames, even on high-refresh-rate screens.
+  wheel.position += (wheel.target - wheel.position) * (1 - Math.exp(-elapsed / 145));
+  const done = Math.abs(wheel.target - wheel.position) < 0.5;
+  window.scrollTo({ top: done ? wheel.target : wheel.position, behavior: "instant" });
+  if (done) cancelScroll();
+  else frame = requestAnimationFrame(glide);
+}
+
 function onWheel(event: WheelEvent) {
   const { deltaMode, deltaX, deltaY } = event;
-  // Browsers report most trackpad gestures as small or fractional pixel deltas.
-  const discrete = deltaMode === WheelEvent.DOM_DELTA_LINE ||
-    (deltaMode === WheelEvent.DOM_DELTA_PIXEL && Math.abs(deltaY) >= 100 && deltaY % 100 === 0);
   const target = event.target;
-  if (!discrete || !deltaY || deltaX || event.ctrlKey || event.shiftKey || event.metaKey ||
+  if (deltaMode === WheelEvent.DOM_DELTA_PAGE || Math.abs(deltaY) <= Math.abs(deltaX) ||
+      event.ctrlKey || event.shiftKey || event.metaKey ||
       event.defaultPrevented || !event.cancelable || reducedMotion() ||
       !(target instanceof Element) || !target.closest("main, header, footer") ||
       document.querySelector('[role="dialog"][data-state="open"]')) {
@@ -117,13 +129,16 @@ function onWheel(event: WheelEvent) {
       return;
     }
   }
-  const delta = deltaMode === WheelEvent.DOM_DELTA_LINE ? deltaY * 40 : deltaY;
+  const delta = (deltaMode === WheelEvent.DOM_DELTA_LINE ? deltaY * 40 : deltaY) * 0.65;
   const max = document.documentElement.scrollHeight - window.innerHeight;
-  const base = wheelTarget !== undefined && (wheelTarget - window.scrollY) * delta > 0 ? wheelTarget : window.scrollY;
-  const top = Math.max(0, Math.min(max, base + delta));
   event.preventDefault();
-  scrollToY(top, 240);
-  if (frame) wheelTarget = top;
+  if (!wheel) {
+    startScroll(glide);
+    wheel = { position: window.scrollY, target: window.scrollY, time: performance.now() };
+  }
+  const reversing = (wheel.target - wheel.position) * delta < 0;
+  const base = reversing ? wheel.position : wheel.target;
+  wheel.target = Math.max(0, Math.min(max, base + delta));
 }
 
 function onClick(event: MouseEvent) {

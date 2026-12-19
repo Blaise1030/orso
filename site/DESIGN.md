@@ -149,7 +149,7 @@ The home page is a **simple open column**: product-first, on Orso tokens, with t
 
 Home order: centred hero → logos → how a post goes live → repo-as-CMS → what you keep → setup → FAQ → footer CTA.
 
-Landing-page section links and discrete mouse-wheel steps scroll smoothly unless the visitor prefers reduced motion. Continuous touchpad and touch gestures stay native. The landing page and its scrollable areas hide scrollbar tracks and thumbs.
+Landing-page section links ease over 1.2 seconds. Vertical wheel and trackpad gestures travel 65% of the input distance, with a 145ms easing time constant and immediate reversal. Touchscreen gestures and reduced-motion scrolling stay native. The landing page and its scrollable areas hide scrollbar tracks and thumbs.
 
 The Alpha badge uses warm amber (`bg-alpha`) with `text-night` in both colour schemes.
 
