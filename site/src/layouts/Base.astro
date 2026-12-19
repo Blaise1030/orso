@@ -120,11 +120,16 @@ const languages = localeKeys.map((key) => ({
     >
     {header && (
       <header
-        class="sticky top-0 z-40 bg-gradient-to-b from-surface from-55% to-transparent pb-6"
+        class="sticky top-0 z-40 pb-6"
         data-home-header={here === "/" ? "" : undefined}
-        data-at-top={here === "/" ? "" : undefined}
+        data-over-hero={here === "/" ? "" : undefined}
         transition:animate="none"
       >
+        <div
+          aria-hidden="true"
+          data-header-background
+          class:list={["pointer-events-none absolute inset-0 bg-gradient-to-b from-surface from-55% to-transparent", here === "/" && "opacity-0"]}
+        ></div>
         <div class="page relative flex min-h-header w-full items-center gap-x-4 py-1">
           <a class="-m-1 shrink-0 rounded-sm p-1" href={path("/")} aria-label={t("site.homeLabel", { name: site.name })}><Wordmark /></a>
           <!-- Centred on the bar (not between its neighbours), from lg up; below lg the footer carries these links. -->
@@ -183,8 +188,16 @@ const languages = localeKeys.map((key) => ({
     <script>
       document.addEventListener("astro:page-load", () => {
         const header = document.querySelector("[data-home-header]");
-        if (!header) return;
-        const syncBackground = () => header.toggleAttribute("data-at-top", window.scrollY <= 0);
+        const background = header?.querySelector<HTMLElement>("[data-header-background]");
+        if (!header || !background) return;
+        let previous = -1;
+        const syncBackground = () => {
+          const opacity = Math.min(1, Math.max(0, window.scrollY / 120));
+          if (opacity === previous) return;
+          previous = opacity;
+          background.style.opacity = String(opacity);
+          header.toggleAttribute("data-over-hero", opacity < 0.5);
+        };
         syncBackground();
         window.addEventListener("scroll", syncBackground, { passive: true });
         document.addEventListener("astro:before-swap", () => window.removeEventListener("scroll", syncBackground), { once: true });
