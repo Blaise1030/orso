@@ -12,7 +12,8 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:8080.
+Then open http://localhost:8080. 11ty's dev server listens on every network interface, so other
+devices on your network can open it too.
 
 ## Edit these first
 
