@@ -303,7 +303,7 @@ func TestSweepExpiresAfterAnHour(t *testing.T) {
 	if st.Phase != PhaseExpired || st.EndedAt == nil || h.chats.isLive("site", chat) || exists(filepath.Join(h.stateDir, "sync", chat)) || !slices.Contains(h.notes(chat), SyncExpired) {
 		t.Fatal(st, h.notes(chat))
 	}
-	if _, err := h.svc.Conflicts.Get("site", h.session); err != nil {
+	if _, err := h.svc.Conflicts.Get("site", h.session); err != nil || !exists(h.site(chat)) {
 		t.Fatal("F2.9: expiring the chat must keep the combine:", err)
 	}
 	assertPlain(t, SyncExpired)
@@ -351,7 +351,8 @@ func TestRecoverEndsABrokenSync(t *testing.T) {
 	svc, chats := h.restarted()
 	svc.Recover()
 	st := h.rec(chat).Sync
-	if st.Phase != PhaseEnded || st.EndedAt == nil || !slices.Contains(notesOf(chats, chat), SyncRecoveryFail) ||
+	// No longer mid-merge, so no longer a combine, but ending the chat never removes it (F2.9).
+	if st.Phase != PhaseEnded || st.EndedAt == nil || !slices.Contains(notesOf(chats, chat), SyncRecoveryFail) || !exists(site) ||
 		gitq(t, h.dir, "rev-parse", "content/page") != tip || gitq(t, h.dir, "show", "content/page:page.md") != "mine" {
 		t.Fatal(st)
 	}
@@ -421,6 +422,37 @@ func TestEndingAChatPutsBackTheCombine(t *testing.T) {
 	}
 }
 
+// F2.8: a chat whose combine worktree is gone has nothing to work in after a restart.
+func TestRecoverEndsAChatWhoseCombineIsGone(t *testing.T) {
+	h := newSyncSetup(t, "", "true")
+	chat := h.startLeft("fake-leave-gone")
+	h.chats.shutdown()
+	gitq(t, h.dir, "worktree", "remove", "--force", h.site(chat))
+	svc, chats := h.restarted()
+	svc.Recover()
+	if st := h.rec(chat).Sync; st.Phase != PhaseEnded || !slices.Contains(notesOf(chats, chat), SyncRecoveryFail) {
+		t.Fatal(st, notesOf(chats, chat))
+	}
+}
+
+// F2.9: a choice the writer made before the chat survives it, whatever the agent staged.
+func TestEndingAChatKeepsTheWritersChoices(t *testing.T) {
+	h := newSyncSetup(t, "", "true")
+	if _, err := h.svc.Conflicts.Choose("site", h.session, "page.md", Latest); err != nil {
+		t.Fatal(err)
+	}
+	h.provider("fake-restage", "printf 'mine\\n' > page.md\ngit add -A\nsleep 5\n")
+	chat := must(h.svc.StartSync("site", h.session, "fake-restage"))
+	h.waitFor("the agent to stage", func() bool { return gitq(t, h.site(""), "show", ":page.md") == "mine" })
+	if err := h.svc.End("site", chat); err != nil {
+		t.Fatal(err)
+	}
+	session, err := h.svc.Conflicts.Get("site", h.session)
+	if err != nil || session.Choices["page.md"] != Latest || read(t, filepath.Join(h.site(""), "page.md")) != "latest\n" {
+		t.Fatal(err, session)
+	}
+}
+
 func TestMarkersLeaveANoteAndKeepWorking(t *testing.T) {
 	h := newSyncSetup(t, "", "true")
 	h.provider("fake-leave", "exit 0\n")
@@ -454,6 +486,8 @@ func TestDraftMovedEnds(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.waitForPhase(chat, PhaseEnded)
+	// The chat's own folder goes last, so EndSync is done once it is gone.
+	h.waitFor("the end", func() bool { return !exists(filepath.Join(h.stateDir, "sync", chat)) })
 	if st := h.rec(chat).Sync; st.EndedAt == nil || !slices.Contains(h.notes(chat), SyncDraftMoved) {
 		t.Fatal(st, h.notes(chat))
 	}
