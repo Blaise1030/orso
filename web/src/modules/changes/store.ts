@@ -676,6 +676,8 @@ export const useChangesStore = defineStore("changes", () => {
       conflictError.value = errorMessage(e);
       throw e;
     }
+    // A teammate pushed again first: the daemon opened the next combine, under the same id.
+    if (!pushed && conflictSessions.value.some((s) => s.id === sessionId)) await startSyncChat(id, sessionId);
   }
 
   async function abandonConflict(id: string) {

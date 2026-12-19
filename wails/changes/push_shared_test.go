@@ -182,3 +182,28 @@ func TestFinishingACombineOnAnUnsharedChangePushesNothing(t *testing.T) {
 		t.Fatal("an unshared change was pushed:", out)
 	}
 }
+
+func TestFinishingACombineAfterAnotherTeammatePushOpensTheNextCombine(t *testing.T) {
+	p := sharedProject(t)
+	p.collide(t)
+	s, v := p.call("POST", "/api/changes/content%2Flaunch/share", map[string]any{"project": "site"})
+	id, _ := conflictOf(v)["sessionId"].(string)
+	if s != 200 || id == "" {
+		t.Fatal(s, v)
+	}
+	if s, v := p.call("POST", "/api/changes/conflicts/"+id+"/choice", map[string]any{"project": "site", "path": "README.md", "choice": "yours"}); s != 200 {
+		t.Fatal(s, v)
+	}
+	before := rev(t, p.remote, "refs/heads/content/launch")
+	p.teammateEdits(t, "README.md", "theirs again\n")
+	s, v = p.call("POST", "/api/changes/conflicts/"+id+"/finish", map[string]any{"project": "site"})
+	if s != 200 || v["pushed"] != false {
+		t.Fatal(s, v)
+	}
+	if rev(t, p.remote, "refs/heads/content/launch") == before {
+		t.Fatal("the teammate's second push is missing")
+	}
+	if list := p.svc.Conflicts.List("site"); len(list) != 1 || list[0].Branch != "content/launch" {
+		t.Fatal("the new collision didn't open a combine:", list)
+	}
+}

@@ -1860,6 +1860,15 @@ describe("conflict actions", () => {
     expect(h.toastSuccess).toHaveBeenCalledWith("Combined and shared.");
   });
 
+  it("a finish whose push met another teammate push starts combining again", async () => {
+    const startSyncChat = vi.fn(async () => ({ chatId: "c2" }));
+    const store = await openStore({ startSyncChat, listConflicts: vi.fn(async () => [session]) });
+    useAgentProvidersStore().provider = "fake";
+    await store.chooseConflict("site", "src/a.mdx", "yours");
+    await store.finishConflict("site");
+    expect(startSyncChat).toHaveBeenCalledWith("site", "s1", "fake");
+  });
+
   it("a finish that pushed nothing doesn't claim it is shared", async () => {
     const store = await openStore({ finishConflict: vi.fn(async () => ({ pushed: false })) });
     await store.chooseConflict("site", "src/a.mdx", "yours");
