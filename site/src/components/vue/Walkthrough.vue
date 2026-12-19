@@ -169,7 +169,7 @@ onBeforeUnmount(() => {
             :alt="current.alt"
             sizes="(min-width: 64rem) 40rem, 100vw"
             :play="Boolean(current.play) && !reduced"
-            class="aspect-video! w-full overflow-hidden rounded-lg shadow-raised"
+            class="aspect-16/10! w-full overflow-hidden rounded-lg shadow-raised"
           />
         </div>
       </button>
