@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
+import UIcon from "@nuxt/ui/components/Icon.vue";
 import UPageCard from "@nuxt/ui/components/PageCard.vue";
 import type { Project, Template } from "@/core/types";
 import NewProjectDialog from "./NewProjectDialog.vue";
@@ -8,10 +9,17 @@ import { useProjectsStore } from "./store";
 const emit = defineEmits<{ created: [project: Project] }>();
 const store = useProjectsStore();
 
-// Framework keys from GET /api/templates, mapped to the app's Hugeicons set (it has no brand logos).
-const FRAMEWORK_ICON: Record<string, string> = {
-  astro: "i-hugeicons-rocket-01",
+// Framework keys from GET /api/templates → Simple Icons brand marks (the set the landing page uses).
+// Full literal names: Nuxt UI bundles only the icon names it finds in src/.
+const FRAMEWORK_LOGO: Record<string, string> = {
+  astro: "i-simple-icons-astro",
+  next: "i-simple-icons-nextdotjs",
+  nuxt: "i-simple-icons-nuxt",
+  eleventy: "i-simple-icons-eleventy",
+  svelte: "i-simple-icons-svelte",
+  "react-router": "i-simple-icons-remix",
 };
+const logo = (framework: string) => FRAMEWORK_LOGO[framework] ?? "i-hugeicons-frameworks";
 
 const picked = ref<Template | null>(null);
 const showNew = ref(false);
@@ -38,14 +46,12 @@ onMounted(() => {
         as="button"
         type="button"
         variant="outline"
-        :icon="FRAMEWORK_ICON[template.framework] ?? 'i-hugeicons-frameworks'"
         :title="template.name"
         :description="template.description"
         class="border-default hover:bg-elevated/50 focus-visible:outline-primary border text-left transition-colors focus-visible:outline-2"
         :ui="{
           container: 'gap-0 p-0 sm:p-0 lg:flex',
           wrapper: 'px-3 py-2.5 border-t border-default',
-          leading: 'px-3 pt-2.5 mb-0',
           title: 'text-sm font-medium',
           description: 'text-xs text-muted',
         }"
@@ -53,12 +59,14 @@ onMounted(() => {
         @click="pick(template)"
         @keydown.enter.prevent="pick(template)"
       >
-        <!-- Layout sketch of a site, not real content. -->
-        <span class="bg-muted order-first flex aspect-[16/10] flex-col gap-1.5 rounded-t-lg p-3" aria-hidden="true">
-          <span class="bg-accented h-2 w-1/3 rounded-full" />
-          <span class="bg-accented mt-1 h-3 w-3/4 rounded" />
-          <span class="bg-elevated h-2 w-full rounded" />
-          <span class="bg-elevated min-h-0 flex-1 rounded" />
+        <!-- Thumbnail: the framework's logo; the card's title names it for screen readers. -->
+        <span
+          class="bg-muted order-first flex aspect-[16/10] items-center justify-center rounded-t-lg"
+          aria-hidden="true"
+          data-testid="template-logo"
+          :data-logo="logo(template.framework)"
+        >
+          <UIcon :name="logo(template.framework)" class="text-highlighted size-12" />
         </span>
       </UPageCard>
     </div>

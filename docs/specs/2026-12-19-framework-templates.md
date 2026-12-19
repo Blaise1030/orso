@@ -34,7 +34,7 @@ Assumed: "Remix" means React Router v7 framework mode, which is what Remix becam
 ## Flows
 
 ### F1: Pick a template
-`User opens Projects → sees six template cards (Astro, Next.js, Nuxt, 11ty, SvelteKit, Remix (React Router)), each with its framework icon, name and a one-line description`
+`User opens Projects → sees six template cards (Astro, Next.js, Nuxt, 11ty, SvelteKit, Remix (React Router)), each with its framework's logo as the thumbnail, its name and a one-line description`
 
 - F1.1: Given the Projects screen, when it loads, then the gallery shows one card for each entry in `GET /api/templates`, in the response's order, with Astro first.
 - F1.2: Given the gallery, when the user clicks a card, then the New project dialog opens and names that template ("New Next.js site").

@@ -57,6 +57,20 @@ afterEach(() => {
 });
 
 describe("TemplateGallery", () => {
+  it("shows each framework's logo as the card's thumbnail, and a generic icon for an unknown one", async () => {
+    TEMPLATES.push({ id: "mystery-starter", name: "Mystery", description: "?", framework: "mystery" });
+    try {
+      const g = await mountGallery();
+      const logo = (id: string) => card(g, id).find("[data-testid='template-logo']").attributes("data-logo");
+      expect(logo("nextjs-starter")).toBe("i-simple-icons-nextdotjs");
+      expect(logo("astro-starter")).toBe("i-simple-icons-astro");
+      expect(logo("eleventy-starter")).toBe("i-simple-icons-eleventy");
+      expect(logo("mystery-starter")).toBe("i-hugeicons-frameworks");
+    } finally {
+      TEMPLATES.pop();
+    }
+  });
+
   // F1.1
   it("shows one card per template from GET /api/templates, in the response's order", async () => {
     const g = await mountGallery();
