@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.1.37
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.36...v0.1.37)
+
+Your assistant can now use the preview you're looking at. Ask it to open a page, click a button or fill in a form, and you watch its pointer do it while the preview's edge glows. It also checks what it built the way a visitor would.
+
+Chat assistants now get orso's instructions with their first message, so they know these commands. The preview no longer reloads when the assistant finishes a turn: your edits arrive live, and the page keeps its place. With assistant steps hidden, the chat no longer jumps while the assistant works. On a narrow window, the header folds its buttons into a menu instead of overlapping, and the preview shows "Loading page…" while a page loads.
+
+### Features
+
+- **preview:** Let the chat agent open pages, click, hover and type in the preview ([#438](https://github.com/Blaise1030/CMS/pull/438))
+
 ## v0.1.36
 
 [compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.35...v0.1.36)
