@@ -22,7 +22,7 @@ Templates are the only part of orso still tied to Astro.
 
 ## Decisions (from the user)
 
-- Ship five new templates: Next.js, Nuxt, 11ty, SvelteKit and Remix.
+- Ship six new templates: Next.js, Nuxt, 11ty, SvelteKit, Remix and TanStack Start (TanStack Start added by the user on 2026-12-19).
 - **Nothing is embedded.** Every template, Astro included, is downloaded from this repo's `templates/<id>/` on GitHub when a project is created.
 - The download comes from **the app's release tag**, so a template always matches the app version that created it.
 - **No orso package or plugin in any template.** Each one is a plain site for its framework.
@@ -34,7 +34,7 @@ Assumed: "Remix" means React Router v7 framework mode, which is what Remix becam
 ## Flows
 
 ### F1: Pick a template
-`User opens Projects → sees six template cards (Astro, Next.js, Nuxt, 11ty, SvelteKit, Remix (React Router)), each with its framework's logo as the thumbnail, its name and a one-line description`
+`User opens Projects → sees seven template cards (Astro, Next.js, Nuxt, 11ty, SvelteKit, Remix (React Router), TanStack Start), each with its framework's logo as the thumbnail, its name and a one-line description`
 
 - F1.1: Given the Projects screen, when it loads, then the gallery shows one card for each entry in `GET /api/templates`, in the response's order, with Astro first.
 - F1.2: Given the gallery, when the user clicks a card, then the New project dialog opens and names that template ("New Next.js site").
@@ -55,7 +55,7 @@ Assumed: "Remix" means React Router v7 framework mode, which is what Remix becam
 ### F3: Edit content in a new template
 `User opens the Content tab → sees Posts with the sample posts; edits a title → sees the new title on the post's page in the preview`
 
-- F3.1: Given a project from any of the five new templates, when the Content tab opens, then it lists a `Posts` collection with at least two sample posts.
+- F3.1: Given a project from any of the new templates, when the Content tab opens, then it lists a `Posts` collection with at least two sample posts.
 - F3.2: Given F3.1, when the user changes a post's title and saves, then the post's `preview` path (`/posts/{slug}/`) shows the new title once the dev server reloads.
 - F3.3: Given F3.1, when the user creates a new post, then it appears on the posts index page.
 
@@ -122,12 +122,13 @@ type Template struct {
 	Name        string `json:"name"`        // "Next.js"
 	Description string `json:"description"` // one line for the card
 	Framework   string `json:"framework"`   // icon key the web app maps to an icon it already has:
-	                                          // "astro" | "next" | "nuxt" | "eleventy" | "svelte" | "react-router"
+	                                          // "astro" | "next" | "nuxt" | "eleventy" | "svelte" | "react-router" | "tanstack"
 }
 
-// Order is part of the contract (F1.1): Astro, Next.js, Nuxt, 11ty, SvelteKit, Remix.
+// Order is part of the contract (F1.1): Astro, Next.js, Nuxt, 11ty, SvelteKit, Remix, TanStack Start.
 var Templates = []Template{ /* astro-starter, nextjs-starter, nuxt-starter,
-                               eleventy-starter, sveltekit-starter, react-router-starter */ }
+                               eleventy-starter, sveltekit-starter, react-router-starter,
+                               tanstack-start-starter */ }
 
 // wails/projects/registry.go (CHANGED)
 type Source struct {
@@ -165,6 +166,7 @@ Each template sets `dev` in `orso.yml` for its framework, for example `npx @11ty
 | 11ty | 11ty collections |
 | Next.js | `fs` plus a Markdown parser |
 | SvelteKit, React Router | `import.meta.glob` |
+| TanStack Start | `import.meta.glob` in a server function, so post text stays on the server |
 
 ## Out of scope
 
@@ -184,4 +186,4 @@ None. All three were answered on 2026-12-19:
 
 ## Release notes
 
-New sites can start from Next.js, Nuxt, 11ty, SvelteKit or Remix templates, as well as Astro. orso downloads the template when you create a project, so the app stays small. Creating a project now needs an internet connection.
+New sites can start from Next.js, Nuxt, 11ty, SvelteKit, Remix or TanStack Start templates, as well as Astro. orso downloads the template when you create a project, so the app stays small. Creating a project now needs an internet connection.
