@@ -983,7 +983,10 @@ describe("onboarding step 4: your first site", () => {
     await flushPromises();
 
     await buttonNamed(w, "Skip for now").trigger("click");
+    await flushPromises();
     expect(w.emitted("continue")).toHaveLength(1);
+    // Closes on the Projects screen: no project page was pushed.
+    expect(w.vm.$router.currentRoute.value.path).toBe("/");
   });
 
   // F6.5
@@ -1012,16 +1015,18 @@ describe("onboarding step 4: your first site", () => {
     await flushPromises();
     await testId(w, "template-astro-starter").trigger("click");
     await flushPromises();
-    const input = document.body.querySelector<HTMLInputElement>("input[aria-label='Project name']")!;
-    input.value = "Offline Site";
-    input.dispatchEvent(new Event("input"));
+    const input = document.body.querySelector<HTMLInputElement>("input[aria-label='Project name']");
+    expect(input, "the New project dialog's name field").not.toBeNull();
+    input!.value = "Offline Site";
+    input!.dispatchEvent(new Event("input"));
     await flushPromises();
-    document.body.querySelector<HTMLFormElement>("#new-project-form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    document.body.querySelector<HTMLFormElement>("#new-project-form")?.dispatchEvent(new Event("submit", { cancelable: true }));
     await flushPromises();
 
-    expect(createProject).toHaveBeenCalledOnce();
+    expect(createProject).toHaveBeenCalledExactlyOnceWith("Offline Site", "astro-starter");
     expect(document.body.querySelector("[role='dialog'] [role='alert']")?.textContent?.trim()).toBe(DOWNLOAD_FAILED);
     expect(w.emitted("continue")).toBeUndefined();
     expect(active(w, "onboarding-step-first-site")).toBe(true);
+    expect(w.vm.$router.currentRoute.value.path).toBe("/");
   });
 });
