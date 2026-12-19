@@ -1,5 +1,53 @@
 # Changelog
 
+## v0.1.38
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.37...v0.1.38)
+
+Typing sounds now come in 23 keyboard switches, from Cherry MX and Topre to an IBM buckling spring, and every one clicks on the way down and on the way up. Pick one in Settings → Appearance; your current choice carries over.
+
+When your assistant clicks, hovers or types in the preview, the preview now glows blue, so you can tell at a glance that it is working there. The agent panel is also roomier: the floating panel is up to 480px wide, and the docked chat opens at 40% of the window.
+
+### Features
+
+- **ui:** Use clackety for typing sounds, with 23 switch packs ([#441](https://github.com/Blaise1030/CMS/pull/441))
+- **ui:** Blue glow while the agent drives the preview, and a wider agent panel ([#443](https://github.com/Blaise1030/CMS/pull/443))
+- **projects:** Download the starter template from GitHub instead of embedding it ([#465](https://github.com/Blaise1030/CMS/pull/465))
+- **projects:** Pick a template from a gallery the daemon serves ([#467](https://github.com/Blaise1030/CMS/pull/467))
+- **projects:** Show each framework's logo as its template card's thumbnail ([#483](https://github.com/Blaise1030/CMS/pull/483))
+- **onboarding:** Let a new user start a first site from onboarding ([#485](https://github.com/Blaise1030/CMS/pull/485))
+- **projects:** Create a site from a minimal Next.js template ([#472](https://github.com/Blaise1030/CMS/pull/472))
+- **projects:** Add a minimal Nuxt starter template ([#482](https://github.com/Blaise1030/CMS/pull/482))
+- **projects:** Add the 11ty template ([#479](https://github.com/Blaise1030/CMS/pull/479))
+- **projects:** Add a SvelteKit starter template ([#478](https://github.com/Blaise1030/CMS/pull/478))
+- **projects:** Add the Remix (React Router) starter template ([#484](https://github.com/Blaise1030/CMS/pull/484))
+- **templates:** Add a TanStack Start starter template ([#486](https://github.com/Blaise1030/CMS/pull/486), [#492](https://github.com/Blaise1030/CMS/pull/492))
+- **ui:** Rework the Projects home; open a local folder as a project ([8ec113cc](https://github.com/Blaise1030/CMS/commit/8ec113cc))
+- **site:** Bare header until scroll; drop header on /try ([3eda5bbb](https://github.com/Blaise1030/CMS/commit/3eda5bbb))
+- **changes:** Keep a combine in a git worktree so it survives a restart ([#502](https://github.com/Blaise1030/CMS/pull/502))
+- **projects:** Read a project's GitHub repo from its origin ([#501](https://github.com/Blaise1030/CMS/pull/501))
+- **changes:** Drop the hidden Get latest catch-up at turn end ([#500](https://github.com/Blaise1030/CMS/pull/500))
+- **changes:** Title a change by its PR or its branch ([#507](https://github.com/Blaise1030/CMS/pull/507))
+- **ui:** Send feedback from the app and from agents ([77f5fab7](https://github.com/Blaise1030/CMS/commit/77f5fab7))
+- **changes:** Stop blocking on a combine finished some other way ([#505](https://github.com/Blaise1030/CMS/pull/505))
+- **changes:** Push a shared change after its combine finishes ([#509](https://github.com/Blaise1030/CMS/pull/509))
+- **changes:** Run the AI combine chat in the combine worktree ([#508](https://github.com/Blaise1030/CMS/pull/508))
+
+### Performance
+
+- **settings:** Mount a collapsed settings item only when it is opened ([#457](https://github.com/Blaise1030/CMS/pull/457))
+
+### Fixes
+
+- **chat:** Keep shell startup text out of the login PATH ([#456](https://github.com/Blaise1030/CMS/pull/456))
+- **security:** Send frame-ancestors so a preview port can't frame the app ([#458](https://github.com/Blaise1030/CMS/pull/458))
+- **server:** Wait for an in-flight cleanup run at shutdown ([#459](https://github.com/Blaise1030/CMS/pull/459))
+- **terminal:** Put managed git first in the built-in terminal while git is still downloading ([#460](https://github.com/Blaise1030/CMS/pull/460))
+- **deps:** Patch css-what and semver advisories in the astro starter ([#464](https://github.com/Blaise1030/CMS/pull/464))
+- **changes:** Stop daemon git from holding index.lock during status ([#475](https://github.com/Blaise1030/CMS/pull/475))
+- **changes:** Don't block Publish on a leftover combine ([#490](https://github.com/Blaise1030/CMS/pull/490))
+- **e2e:** Make three specs pass with the header's Send feedback button ([#510](https://github.com/Blaise1030/CMS/pull/510))
+
 ## v0.1.37
 
 [compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.36...v0.1.37)
