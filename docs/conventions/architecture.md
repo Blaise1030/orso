@@ -66,7 +66,7 @@ Each kind of configuration has one owner:
 
 ## Other code
 
-- `packages/bridge/` is the preview bridge the daemon embeds and injects into every preview page. `templates/astro-starter/` is the starter that new sites are made from. `wails/main.go` is the Mac app.
+- `packages/bridge/` is the preview bridge the daemon embeds and injects into every preview page. `templates/*` are the starters new sites are made from; the daemon downloads one from this repo at the app's release tag (`wails/projects/templates.go`), and the app embeds none. `wails/main.go` is the Mac app.
 - `packages/ui/` (`@orso/ui`) holds presentational Vue components that `web/` and `site/` both render. Source only: each consumer aliases `@orso/ui` to it, nothing is published or installed. Components there take props and emit events; they never touch Pinia, the router or the daemon, so the app's stores stay in `web/src/` and feed them. Rules and how to extract a component: [packages/ui/AGENTS.md](../../packages/ui/AGENTS.md).
 - Skills: none of the repo skills decide where code goes. Read the nearest `AGENTS.md` before editing a directory.
 - Update [docs/architecture.md](../architecture.md) when layers, ports or modules change.

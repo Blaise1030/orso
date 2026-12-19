@@ -75,9 +75,9 @@ jobs:
           filters: |
             workflow: &workflow
               - .github/workflows/ci.yml
-            # Everything the Go daemon compiles, embeds or reads in its tests: web/dist, the
-            # template, packages/bridge and skills/vendor are embedded (`go generate ./static`), and
-            # the tests read schemas/, docs/branch-protection.md and the plugins-api test key.
+            # Everything the Go daemon compiles, embeds or reads in its tests: web/dist, the starter
+            # DESIGN.md, packages/bridge and skills/vendor are embedded (`go generate ./static`), and
+            # the tests read schemas/, templates/, docs/branch-protection.md and the plugins-api test key.
             daemon: &daemon
               - *workflow
               - wails/**
@@ -88,7 +88,7 @@ jobs:
               - skills/vendor/**
               - web/**
               - packages/bridge/**
-              - templates/astro-starter/**
+              - templates/**
             e2e:
               - *daemon
               - e2e/**
@@ -97,7 +97,7 @@ jobs:
               - web/**
             template:
               - *workflow
-              - templates/astro-starter/**
+              - templates/**
             bridge:
               - *workflow
               - packages/bridge/**
@@ -178,22 +178,27 @@ jobs:
           pnpm -C web exec vitest related --run --passWithNoTests src/architecture.test.ts $RELATED
 
   template:
-    name: Template (astro-starter)
+    name: Template (${{ matrix.template }})
     needs: changes
     if: needs.changes.outputs.template == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # One row per entry in wails/projects/templates.go Templates.
+        template: [astro-starter]
     defaults:
       run:
-        working-directory: templates/astro-starter
+        working-directory: templates/${{ matrix.template }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: templates/astro-starter/package-lock.json
+          cache-dependency-path: templates/${{ matrix.template }}/package-lock.json
       - run: npm ci
-      # Builds the site, then runs scripts/*.test.mjs.
+      # Builds the site, then runs scripts/*.test.mjs, which check the posts index lists every sample post.
       - run: npm test
 
   bridge:
