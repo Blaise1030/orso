@@ -453,6 +453,54 @@ func TestEndingAChatKeepsTheWritersChoices(t *testing.T) {
 	}
 }
 
+// Restoring cleans a folder: never one the agent swapped the combine for, such as the
+// writer's own checkout mid-merge.
+func TestEndingAChatNeverRestoresOutsideTheCombine(t *testing.T) {
+	h := newSyncSetup(t, "", "true")
+	chat := h.startLeft("fake-leave-swap")
+	h.chats.shutdown()
+	session, _ := h.svc.Conflicts.Get("site", h.session)
+	if err := os.Rename(h.site(chat), filepath.Join(h.tmp, "moved")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(h.dir, h.site(chat)); err != nil {
+		t.Fatal(err)
+	}
+	gitRaw(h.dir, nil, nil, "merge", "--no-commit", "--no-ff", session.Incoming)
+	write(t, filepath.Join(h.dir, "keep.txt"), "keep\n")
+	if err := h.svc.End("site", chat); err != nil {
+		t.Fatal(err)
+	}
+	if !exists(filepath.Join(h.dir, "keep.txt")) || !strings.Contains(read(t, filepath.Join(h.dir, "page.md")), "<<<<<<< ") {
+		t.Fatal("the writer's checkout was restored over")
+	}
+}
+
+// A chat outlived its combine (abandoned around it) and a new combine took the same folder:
+// ending the old chat must not put its saved state over the new one.
+func TestEndingAChatLeavesANewerCombineAlone(t *testing.T) {
+	h := newSyncSetup(t, "", "true")
+	chat := h.startLeft("fake-leave-newer")
+	h.chats.shutdown()
+	if err := h.svc.Conflicts.Abandon("site", h.session); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(h.dir, "other.md"), "more of mine\n")
+	gitq(t, h.dir, "add", "other.md")
+	gitq(t, h.dir, "commit", "-q", "-m", "more")
+	incoming := gitq(t, h.dir, "rev-parse", "main")
+	if _, err := h.svc.Conflicts.Start(h.dir, "site", "content/page", incoming); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(h.site(chat), "note.md"), "the writer's\n")
+	if err := h.svc.End("site", chat); err != nil {
+		t.Fatal(err)
+	}
+	if !exists(filepath.Join(h.site(chat), "note.md")) {
+		t.Fatal("the newer combine was restored over")
+	}
+}
+
 func TestMarkersLeaveANoteAndKeepWorking(t *testing.T) {
 	h := newSyncSetup(t, "", "true")
 	h.provider("fake-leave", "exit 0\n")

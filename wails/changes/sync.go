@@ -261,15 +261,29 @@ func (s *Service) restoreCombine(project string, r SyncRecord) {
 	l := platform.Lock(p.Dir)
 	l.Lock()
 	defer l.Unlock()
-	if mergeHead(wt) == "" {
+	// Only the combine this chat started on: one that finished, or a newer one in its folder, is
+	// not its to put back.
+	if head, err := Text(wt, "rev-parse", "HEAD"); err != nil || head != r.Sync.Tip || mergeHead(wt) != r.Sync.Incoming {
 		return
 	}
 	if err := func() error {
-		index, err := Text(wt, "rev-parse", "--path-format=absolute", "--git-path", "index")
+		// The agent works in this folder: it must still be a worktree of the project, not a
+		// symlink or a .git file pointing somewhere else.
+		if fi, err := os.Lstat(wt); err != nil || !fi.IsDir() {
+			return errors.New("not the combine's folder")
+		}
+		gitDir, err := Text(wt, "rev-parse", "--absolute-git-dir")
 		if err != nil {
 			return err
 		}
-		if err := os.WriteFile(index, saved, 0o644); err != nil {
+		common, err := Text(p.Dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
+		if err != nil {
+			return err
+		}
+		if !strings.HasPrefix(gitDir, filepath.Join(common, "worktrees")+string(filepath.Separator)) {
+			return errors.New("not a worktree of the project: " + gitDir)
+		}
+		if err := os.WriteFile(filepath.Join(gitDir, "index"), saved, 0o644); err != nil {
 			return err
 		}
 		if _, err := checked(wt, nil, nil, "checkout-index", "-f", "-a", "-q"); err != nil {
