@@ -29,6 +29,11 @@ func TestOriginRepoParsesGitHubOriginsAndRejectsTheRest(t *testing.T) {
 		{"owner only", "https://github.com", "https://github.com/owner", ""},
 		{"too deep", "https://github.com", "https://github.com/owner/name/extra.git", ""},
 		{"empty name", "https://github.com", "https://github.com/owner/.git", ""},
+		// The repo goes into GitHub API paths: only GitHub's owner/name characters pass.
+		{"dot-dot owner", "https://github.com", "https://github.com/../name.git", ""},
+		{"query in name", "https://github.com", "https://github.com/owner/name?state=all", ""},
+		{"escaped slash in name", "https://github.com", "https://github.com/owner/na%2Fme.git", ""},
+		{"dots and dashes", "https://github.com", "https://github.com/my-org/my.site_1.git", "my-org/my.site_1"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
