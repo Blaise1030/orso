@@ -15,7 +15,6 @@ import { isMacDesktop } from "@/lib/desktop";
 import { errorMessage } from "@orso/utils";
 import { GithubAccount } from "@/modules/github";
 import InviteDialog from "./InviteDialog.vue";
-import NewProjectDialog from "./NewProjectDialog.vue";
 import RepoBrowser from "./RepoBrowser.vue";
 import TemplateGallery from "./TemplateGallery.vue";
 import { STATUS_LABEL } from "./status";
@@ -38,7 +37,6 @@ const STATUS_COLOR = {
   needsSetup: "neutral",
 } as const satisfies Record<Project["devserver"], string>;
 
-const showNew = ref(false);
 const inviteProject = ref<Project | null>(null);
 const pendingDelete = ref<Project | null>(null);
 const deleting = ref(false);
@@ -177,12 +175,10 @@ function open(project: Project) {
           </section>
         </div>
         <RepoBrowser />
-        <TemplateGallery @create="showNew = true" />
+        <TemplateGallery @created="open" />
       </div>
     </div>
   </div>
-
-  <NewProjectDialog v-model:open="showNew" @created="open" />
 
   <InviteDialog
     v-if="inviteProject"

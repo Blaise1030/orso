@@ -57,6 +57,9 @@ beforeEach(() => {
   localStorage.clear();
   api = {
     listProjects: vi.fn(async () => [p("a", "ready"), p("b", "crashed")]),
+    templates: vi.fn(async () => ({
+      templates: [{ id: "astro-starter", name: "Astro", description: "Astro site", framework: "astro" }],
+    })),
     createProject: vi.fn(async (name: string) => ({ ...p("new", "starting"), name })),
     deleteProject: vi.fn(async (id: string) => ({ deleted: id })),
     setupStatus: vi.fn(async () => ({
@@ -152,7 +155,7 @@ describe("ProjectsGrid", () => {
     await flushPromises();
     document.body.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
     await flushPromises();
-    expect(api.createProject).toHaveBeenCalledWith("Landing");
+    expect(api.createProject).toHaveBeenCalledWith("Landing", "astro-starter");
     expect(router.currentRoute.value.path).toBe("/p/new/preview");
     w.unmount();
   });

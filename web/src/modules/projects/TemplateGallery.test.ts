@@ -1,16 +1,97 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from "vitest";
-import { mount } from "@vue/test-utils";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
+import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
+import type { Project, Template } from "@/core/types";
+
+const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
+vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
+vi.mock("@/lib/toast", () => ({ toast: { info: vi.fn(), success: vi.fn(), error: vi.fn() } }));
+
 import TemplateGallery from "./TemplateGallery.vue";
 
+// Not the daemon's real order: the gallery must follow the response, not sort or hard-code.
+const TEMPLATES: Template[] = [
+  { id: "astro-starter", name: "Astro", description: "A blog-ready Astro site.", framework: "astro" },
+  { id: "nextjs-starter", name: "Next.js", description: "A Next.js site.", framework: "next" },
+  { id: "eleventy-starter", name: "11ty", description: "An 11ty site.", framework: "eleventy" },
+];
+
+const created: Project = { id: "landing", name: "Landing", port: 4000, devserver: "starting", autoApprove: false, repo: null };
+let api: { templates: ReturnType<typeof vi.fn>; createProject: ReturnType<typeof vi.fn> };
+let w: VueWrapper | undefined;
+
+async function mountGallery() {
+  api = {
+    templates: vi.fn(async () => ({ templates: TEMPLATES })),
+    createProject: vi.fn(async () => created),
+  };
+  h.daemon = createFakeDaemon(api);
+  setActivePinia(createPinia());
+  w = mount(TemplateGallery, { attachTo: document.body });
+  await flushPromises();
+  return w;
+}
+
+function card(g: VueWrapper, id: string) {
+  const c = g.find<HTMLElement>(`[data-testid='template-${id}']`);
+  expect(c.exists(), `card ${id}`).toBe(true);
+  return c;
+}
+
+const dialogTitle = () => document.body.querySelector("[role='dialog'] h2")?.textContent?.trim();
+
+async function createSite(name: string) {
+  const input = document.body.querySelector<HTMLInputElement>("input[aria-label='Project name']")!;
+  input.value = name;
+  input.dispatchEvent(new Event("input"));
+  await flushPromises();
+  document.body.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  await flushPromises();
+}
+
+afterEach(() => {
+  w?.unmount();
+  w = undefined;
+});
+
 describe("TemplateGallery", () => {
-  it("offers the Astro template and asks the page to create", async () => {
-    const w = mount(TemplateGallery);
-    expect(w.text()).toContain("Create from a template");
-    const card = w.get("[data-testid='template-astro-starter']");
-    expect(card.text()).toContain("Astro starter");
-    expect(card.text()).toContain("Get-started Astro site with a sample posts model");
-    await card.trigger("click");
-    expect(w.emitted("create")).toHaveLength(1);
+  // F1.1
+  it("shows one card per template from GET /api/templates, in the response's order", async () => {
+    const g = await mountGallery();
+    expect(api.templates).toHaveBeenCalledOnce();
+    const cards = g.findAll("[data-testid^='template-'][data-testid$='-starter']");
+    expect(cards.map((c) => c.attributes("data-testid"))).toEqual([
+      "template-astro-starter",
+      "template-nextjs-starter",
+      "template-eleventy-starter",
+    ]);
+    expect(cards[0]!.text()).toContain("Astro");
+    expect(cards[0]!.text()).toContain("A blog-ready Astro site.");
+    expect(cards[1]!.text()).toContain("Next.js");
+  });
+
+  // F1.2
+  it("opens the New project dialog naming the clicked template, and creates from it", async () => {
+    const g = await mountGallery();
+    expect(dialogTitle()).toBeUndefined();
+    await card(g, "nextjs-starter").trigger("click");
+    await flushPromises();
+    expect(dialogTitle()).toBe("New Next.js site");
+    await createSite("Landing");
+    expect(api.createProject).toHaveBeenCalledWith("Landing", "nextjs-starter");
+    expect(g.emitted("created")).toEqual([[created]]);
+  });
+
+  // F1.3
+  it("opens the same dialog when Enter is pressed on a focused card", async () => {
+    const g = await mountGallery();
+    const eleventy = card(g, "eleventy-starter");
+    eleventy.element.focus();
+    expect(document.activeElement).toBe(eleventy.element);
+    await eleventy.trigger("keydown", { key: "Enter" });
+    await flushPromises();
+    expect(dialogTitle()).toBe("New 11ty site");
   });
 });
