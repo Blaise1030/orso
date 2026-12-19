@@ -36,6 +36,12 @@ const props = defineProps<{
 }>();
 
 const active = ref(0);
+const stepIcons: Record<string, string> = {
+  start: "i-hugeicons-task-add-01",
+  edit: "i-hugeicons-edit-02",
+  review: "i-hugeicons-file-search",
+  publish: "i-hugeicons-rocket-01",
+};
 const open = ref(false);
 const tourIndex = ref(0);
 const playing = ref(false);
@@ -171,6 +177,7 @@ onBeforeUnmount(() => {
               :aria-controls="`walk-step-${step.key}`"
               @click="select(index, $event)"
             >
+              <UIcon v-if="stepIcons[step.key]" :name="stepIcons[step.key]!" class="size-5 shrink-0" aria-hidden="true" />
               <span class="flex-1">{{ step.title }}</span>
               <UIcon
                 name="i-hugeicons-arrow-right-01"
