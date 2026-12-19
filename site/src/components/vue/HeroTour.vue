@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import UButton from "@nuxt/ui/components/Button.vue";
+import UCard from "@nuxt/ui/components/Card.vue";
 import type { AppShotData } from "../../lib/appShotTypes";
 import AppShot from "./AppShot.vue";
 
@@ -61,10 +62,13 @@ onBeforeUnmount(() => {
 
 <template>
   <section ref="root" :aria-label="props.labels.tour" aria-roledescription="carousel" class="w-full">
-    <div class="flex w-full flex-col gap-5 md:gap-6">
+    <UCard
+      class="w-full overflow-hidden rounded-xl bg-surface/90 shadow-raised ring-line backdrop-blur-md"
+      :ui="{ header: 'flex items-center gap-1 p-1 sm:p-2 md:gap-2', body: 'p-0 sm:p-0' }"
+    >
       <!-- The window keeps the first screen's proportions; every screen fills it from the top-left. -->
       <div
-        class="relative isolate order-last transform-gpu overflow-hidden rounded-lg shadow-raised ring-1 ring-ink/10"
+        class="relative isolate transform-gpu overflow-hidden"
         @mouseenter="holding = true"
         @mouseleave="holding = false"
         :style="{ aspectRatio: `${props.slides[0]?.shot.width} / ${props.slides[0]?.shot.height}` }"
@@ -80,7 +84,7 @@ onBeforeUnmount(() => {
           :aria-label="slide.label"
         >
           <AppShot
-            class="size-full"
+            class="size-full border-0 lg:rounded-none"
             :shot="slide.shot"
             :alt="slide.alt"
             :sizes="props.sizes"
@@ -90,7 +94,7 @@ onBeforeUnmount(() => {
         </figure>
       </div>
 
-      <div class="mx-auto flex w-fit max-w-full items-center gap-1 rounded-lg border border-line bg-surface/90 p-1 shadow-soft backdrop-blur-md md:gap-2">
+      <template #header>
         <div ref="strip" class="relative flex min-w-0 gap-1 overflow-x-auto rounded-md md:gap-2">
           <UButton
             v-for="(slide, index) in props.slides"
@@ -122,11 +126,11 @@ onBeforeUnmount(() => {
           size="sm"
           :icon="paused ? 'i-hugeicons-play' : 'i-hugeicons-pause'"
           :aria-label="paused ? props.labels.play : props.labels.pause"
-          class="press size-7 shrink-0 justify-center rounded-md p-1"
+          class="press ml-auto size-7 shrink-0 justify-center rounded-md p-1"
           @click="paused = !paused; holding = false"
         />
-      </div>
-    </div>
+      </template>
+    </UCard>
 
     <p class="sr-only" aria-live="polite">{{ props.slides[active]?.caption }}</p>
   </section>
