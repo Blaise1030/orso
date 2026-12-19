@@ -1,6 +1,6 @@
 # Git state from the repository
 
-- Status: approved (2026-12-19)
+- Status: draft (revised after plan review: F1.1, F2.1, F2.3, F2.8, new F2.10)
 - Tracker: #491 (blocks #489)
 - Areas: `wails/projects`, `wails/changes` (sessions, conflicts, sync, http), `wails/chat` (sync record), `wails/server` (preview pruning, `PendingUpdate` wiring at `server.go:201`), `web/src/modules/changes`, `web/src/modules/projects`, `e2e/specs/changes/`
 - Model: claude-opus-5-5 · review opus · generated 2026-12-19
@@ -30,14 +30,14 @@ Terms:
 | Combine | resolving the files where `B` and incoming commits (the live branch, or `origin/B` when someone else pushed to `B`) changed the same lines |
 | Yours / Latest / Both | for one file: `B`'s version (git's "ours"), the incoming version ("theirs"), or both, built by today's `both()` (`wails/changes/conflicts.go:302`) |
 | Combine worktree | the git worktree where one combine runs, under `{StateDir}/combine/` |
-| GitHub web URL | the daemon's GitHub host setting (`https://github.com`, or the e2e GitHub stub's URL in tests) |
+| GitHub git URL | the base clones use for `origin` (`GitURL`, `wails/github/github.go:407`): `https://github.com`, or a `file://` base in e2e |
 
 ## Flows
 
 ### F1: The GitHub repo comes from `origin`
 `writer opens a project → sees it connected exactly when its origin is a GitHub repo`
 
-- F1.1: Given a project whose `origin` is `<GitHub web URL>/owner/name(.git)` or `git@<its host>:owner/name(.git)`, then the project's `repo` is `owner/name`.
+- F1.1: Given a project whose `origin` is `<GitHub git URL>/owner/name(.git)` or `git@<its host>:owner/name(.git)`, then the project's `repo` is `owner/name`.
 - F1.2: Given a project with no `origin`, one that isn't a GitHub URL (GitLab, a local path), or a git error reading it (missing folder), then `repo` is `null`, and Share and Publish behave as they do for a local site.
 - F1.3: Given `git remote add origin <github url>` is run outside orso, when the project list is next read, then the project shows `owner/name` with no restart.
 - F1.4: `projects.json` no longer stores `repo`. An existing `repo` key is ignored on load and dropped on the next write. Clones already have `origin`, so no project loses its link.
@@ -45,14 +45,15 @@ Terms:
 ### F2: A combine is a real git merge that survives a restart
 `writer starts a combine, restarts orso → sees the same combine with the choices already made`
 
-- F2.1: When a combine starts for change `B`, then a combine worktree is created **detached** at `B`'s tip (git won't check out `B` twice) and `git merge --no-commit --no-ff <incoming>` runs in it. Its path is `{StateDir}/combine/{project}/{B}`, so the branch is read from the path; the old tip is the worktree's `HEAD` and the incoming commit is its `MERGE_HEAD`. Nothing else is recorded. The writer's project folder and its preview are not touched.
+- F2.1: When a combine starts for change `B`, then a combine worktree is created **detached** at `B`'s tip (git won't check out `B` twice) and `git merge --no-commit --no-ff <incoming>` runs in it. Its path is `{StateDir}/combine/{project}/{id}`, where `id` is `B` encoded to be safe in a URL and a path (branches like `content/x` have slashes), so the branch is decoded from the path; the old tip is the worktree's `HEAD` and the incoming commit is its `MERGE_HEAD`. Nothing else is recorded. The writer's project folder and its preview are not touched.
 - F2.2: The combines listed for a project are exactly its combine worktrees that have `MERGE_HEAD`. A combine's files are the merge's conflicted paths, recomputed with `git merge-tree --write-tree HEAD MERGE_HEAD` (today's `discover`, `wails/changes/conflicts.go:169`). A file is unresolved while `git ls-files -u` lists it.
-- F2.3: When the writer picks Yours, Latest or Both for a file, then that worktree's index and file get that version (`checkout --ours/--theirs`, or `both()`'s output for Both) and are staged. The combine reports a file's choice by comparing its staged blob with each side.
+- F2.3: When the writer picks Yours, Latest or Both for a file, then that worktree's index and file get that version (`checkout --ours/--theirs`, or `both()`'s output for Both) and are staged. When the chosen side deleted the file, the choice is `git rm`; Both isn't offered for a deleted side, as today. The combine reports a file's choice by comparing its staged blob with each side.
 - F2.4: Given a combine with two choices made, when the daemon restarts, then `GET /api/changes/conflicts` lists the same combine with both choices, and finishing it works.
 - F2.5: When every file is resolved and the writer finishes, then the worktree commits the merge, `B` moves from its old tip to that commit only if `B` still points at the old tip (today's `ensureTip` and `AdvanceBranch`, `conflicts.go:115,128`, which also fast-forward the project folder when `B` is checked out), and the worktree is removed.
 - F2.6: Given `B` already contains the combine's incoming commit (combined another way) or `B` was deleted, when combines are listed, then that combine is removed (`git merge --abort`, then `git worktree remove --force`), any open combine chat for `B` is ended, and it is not listed. This replaces today's `dropStaleConflicts` (`wails/changes/http.go:579`). Nothing else stops Get latest or Publish.
 - F2.7: When the writer abandons a combine, then `git merge --abort` runs and the worktree is removed. `B` is unchanged.
-- F2.8: The AI combine chat works in that same worktree. Its record keeps the branch, not a session id, so it still opens after a restart. Today's `Recover` and `worktreeMatches` (`wails/changes/sync.go:249,270`) check the record against the combine worktree instead of the chat's own worktree.
+- F2.8: The AI combine chat works in that same worktree. Its record keeps `conflictSessionId`, which is now the id derived from `B`, so it still opens after a restart with no wire change. Today's `Recover` and `worktreeMatches` (`wails/changes/sync.go:249,270`) check the record against the combine worktree instead of the chat's own worktree; a record whose combine worktree is gone (including old random ids) is ended. When the chat lands its result, `combined()` (`sync.go:594`) finishes the combine instead of abandoning it.
+- F2.10: Given a combine worktree left without `MERGE_HEAD` (orso stopped mid-start, or after committing but before moving `B`), it isn't listed, and starting a combine for `B` removes it first. `B` is unchanged in both cases.
 - F2.9: Ending or expiring a combine chat (`EndSync`, `Sweep`) never removes the combine worktree; only Finish, Abandon and F2.6 do. While a chat is active, the Yours/Latest/Both choices are disabled, as starting a second chat already is (`activeForProject`).
 
 ### F3: After a combine, a shared change is pushed; nothing is published
@@ -76,7 +77,7 @@ This replaces today's automatic finish at turn end with one more click, so that 
 
 Each fact is read from git when it's needed, at the existing seam, so callers don't change:
 
-- **Remote:** `platformView.Get` (`registry.go:359`) and `Info.Repo` fill `Repo` from `git remote get-url origin`, parsed against the GitHub web URL; any git error gives `""`. About 40 readers of `p.Repo` stay as they are. That is one local git call per read; cache only if profiling shows it matters.
+- **Remote:** `platformView.Get` (`registry.go:359`) and `Info.Repo` fill `Repo` from one `git config --get remote.origin.url`, parsed against the GitHub git URL (passed in through `projects.Options`); any git error gives `""`. About 40 readers of `p.Repo` stay as they are. That is one local git call per read; cache only if profiling shows it matters.
 - **Combines:** `ConflictSessions` keeps its methods (`Start`, `List`, `Get`, `Choose`, `Finish`, `Abandon`, `ActiveIDs`) but holds no map. Each method reads or changes the combine worktree. The id is derived from the branch, stable and safe in a URL, so `{id}` in today's routes still works.
 - **Reuse:** `discover` (merge-tree), `both()`, `ensureTip` and `AdvanceBranch` (`conflicts.go`); `prepare` and `RemoveWorktree` (`sync.go`). **Removed:** the in-memory map and TTL (`sessions.go`), `candidateTree` and `MergedTree` (the result preview's tree becomes `git write-tree` in the combine worktree), `dropStaleConflicts`, `s.pending`, and the web store's `pendingPush`.
 - **Share after combining:** the web store drops `pendingPush`. After `conflicts/{id}/finish`, the daemon pushes when F3.1 holds and returns `{pushed: bool}`.
@@ -92,8 +93,8 @@ Shapes:
 // wails/projects (CHANGED): stored.Repo removed; Info.Repo derived.
 func originRepo(dir, githubWebURL string) string // "owner/name" or ""
 
-// wails/changes (CHANGED): ConflictSession loses ExpiresAt; Dir is the combine worktree,
-// {StateDir}/combine/{project}/{branch}. Tip = its HEAD, Incoming = its MERGE_HEAD.
+// wails/changes (CHANGED): ConflictSession loses ExpiresAt. Dir stays the project folder;
+// new Worktree is {StateDir}/combine/{project}/{id}. Tip = its HEAD, Incoming = its MERGE_HEAD.
 type ConflictSession struct {
 	ID, ProjectID, Branch, Tip, Incoming, Base string
 	Files   []ConflictFile
@@ -104,8 +105,8 @@ type ConflictSession struct {
 ```
 
 ```go
-// wails/chat (CHANGED): SyncState.ConflictSessionID → SyncState.Branch is the key; the
-// worktree is the combine worktree (F2.8), so changes/sync.go no longer makes its own.
+// wails/chat: SyncState unchanged; ConflictSessionID now holds the derived id (F2.8).
+// changes/sync.go uses the combine worktree instead of making its own.
 ```
 
 Wire changes: `ConflictSession.expiresAt` is removed and `finish` returns `{pushed}`. Both get contract tests updated in `wails/changes/*_test.go` and rows in `docs/conventions/testing.md`'s Route contracts table. `wails/server/server.go:293` prunes previews against the derived ids. Shared seams (`wails/server`, `wails/chat`) are flagged for Platform review.
