@@ -26,6 +26,7 @@ var Templates = []Template{
 	{ID: "nextjs-starter", Name: "Next.js", Description: "A minimal Next.js site with Markdown posts.", Framework: "next"},
 	{ID: "nuxt-starter", Name: "Nuxt", Description: "A minimal Nuxt site with Markdown posts.", Framework: "nuxt"},
 	{ID: "eleventy-starter", Name: "11ty", Description: "A minimal 11ty site with Markdown posts.", Framework: "eleventy"},
+	{ID: "sveltekit-starter", Name: "SvelteKit", Description: "A minimal SvelteKit site with Markdown posts.", Framework: "svelte"},
 }
 
 // DefaultTemplate is the template a project gets when none is named.

@@ -1,0 +1,103 @@
+/* The site's only stylesheet. Colours and sizes are the variables below (see DESIGN.md). */
+:root {
+  --surface: #f6f4ef;
+  --ink: #2a2e33;
+  --muted: #5b6269;
+  --line: #ddd7cb;
+  --accent: #3b5a72;
+  --on-accent: #f6f4ef;
+  --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --width: 42rem;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #25272a;
+    --ink: #eae6de;
+    --muted: #a9adb0;
+    --line: #3c3f43;
+    --accent: #a3bdd1;
+    --on-accent: #1d2023;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0 auto;
+  max-width: var(--width);
+  padding: 0 1.25rem;
+  background: var(--surface);
+  color: var(--ink);
+  font: 1.0625rem/1.7 var(--font);
+}
+
+header,
+footer {
+  display: flex;
+  justify-content: space-between;
+  padding: 1.5rem 0;
+}
+
+header {
+  border-bottom: 1px solid var(--line);
+}
+
+footer {
+  margin-top: 4rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+a {
+  color: var(--accent);
+}
+
+.brand {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+h1 {
+  margin: 3rem 0 1rem;
+  font-size: 2.5rem;
+  font-weight: 300;
+  line-height: 1.1;
+}
+
+.lead {
+  color: var(--muted);
+  font-size: 1.25rem;
+}
+
+.button {
+  display: inline-block;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--accent);
+  color: var(--on-accent);
+  text-decoration: none;
+}
+
+.posts {
+  padding: 0;
+  list-style: none;
+}
+
+.posts li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+time {
+  color: var(--muted);
+  font-size: 0.875rem;
+}

@@ -186,7 +186,7 @@ jobs:
       fail-fast: false
       matrix:
         # One row per entry in wails/projects/templates.go Templates.
-        template: [astro-starter, nextjs-starter, nuxt-starter, eleventy-starter]
+        template: [astro-starter, nextjs-starter, nuxt-starter, eleventy-starter, sveltekit-starter]
     defaults:
       run:
         working-directory: templates/${{ matrix.template }}

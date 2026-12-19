@@ -248,7 +248,7 @@ func TestEveryTemplateIsReadyForOrso(t *testing.T) {
 
 // minimalTemplates are the new templates (F5.7, F5.8): the dependencies each may have (the
 // framework, its official adapter or content module, at most one Markdown/front-matter parser)
-// and the files its README names first, in this order: home page, layout, the one CSS file, posts folder.
+// and the files its README names first: home page, layout, the one CSS file (readme[2]), posts folder.
 // astro-starter predates the rule.
 var minimalTemplates = map[string]struct{ deps, readme []string }{
 	"nextjs-starter": {
@@ -263,11 +263,20 @@ var minimalTemplates = map[string]struct{ deps, readme []string }{
 		deps:   []string{"@11ty/eleventy"},
 		readme: []string{"src/index.njk", "src/_includes/layout.njk", "src/style.css", "src/content/posts/"},
 	},
+	"sveltekit-starter": {
+		deps:   []string{"@sveltejs/kit", "@sveltejs/adapter-static", "@sveltejs/vite-plugin-svelte", "svelte", "vite", "marked"},
+		readme: []string{"src/routes/+page.svelte", "src/routes/+layout.svelte", "src/app.css", "src/content/posts/"},
+	},
 }
 
 // F5.7, F5.8, for every new template: only allowed dependencies, and a README that gets a reader
 // running with `npm install` and `npm run dev` and names the files to edit first.
 func TestEveryNewTemplateIsMinimalAndEasyToStart(t *testing.T) {
+	for id := range minimalTemplates {
+		if !slices.ContainsFunc(Templates, func(tpl Template) bool { return tpl.ID == id }) {
+			t.Errorf("%s is in minimalTemplates but not in Templates", id)
+		}
+	}
 	for _, tpl := range Templates {
 		if tpl.ID == "astro-starter" {
 			continue
@@ -290,7 +299,14 @@ func TestEveryNewTemplateIsMinimalAndEasyToStart(t *testing.T) {
 			}
 		}
 		readme := string(must(os.ReadFile(filepath.Join(dir, "README.md"))))
-		for _, want := range append([]string{"npm install", "npm run dev"}, rule.readme...) {
+		// The first code block is the way from clone to a running site: at most three commands.
+		if parts := strings.SplitN(readme, "```", 3); len(parts) < 3 {
+			t.Errorf("%s: README.md has no code block with the commands to run it", tpl.ID)
+		} else if _, block, _ := strings.Cut(parts[1], "\n"); len(strings.Split(strings.TrimSpace(block), "\n")) > 3 ||
+			!strings.Contains(block, "npm install") || !strings.Contains(block, "npm run dev") {
+			t.Errorf("%s: README.md's first code block is %q, want at most three commands with npm install and npm run dev", tpl.ID, block)
+		}
+		for _, want := range rule.readme {
 			if !strings.Contains(readme, want) {
 				t.Errorf("%s: README.md does not mention %s", tpl.ID, want)
 			}
@@ -314,7 +330,10 @@ func TestEveryNewTemplateIsMinimalAndEasyToStart(t *testing.T) {
 				strings.HasPrefix(f, "_site/") {
 				continue
 			}
-			if ext := filepath.Ext(f); ext == ".css" || ext == ".scss" || ext == ".sass" || ext == ".less" {
+			ext := filepath.Ext(f)
+			// A <style> block in a component is a stylesheet too.
+			inline := (ext == ".svelte" || ext == ".vue") && strings.Contains(string(must(os.ReadFile(filepath.Join(dir, f)))), "<style")
+			if inline || ext == ".css" || ext == ".scss" || ext == ".sass" || ext == ".less" {
 				styles = append(styles, f)
 			}
 		}
