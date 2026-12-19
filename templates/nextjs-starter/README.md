@@ -5,6 +5,8 @@ Markdown files.
 
 ## Run it
 
+In Orso the site starts by itself. On your own machine, after cloning:
+
 ```bash
 npm install
 npm run dev
