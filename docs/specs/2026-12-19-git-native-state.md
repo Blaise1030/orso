@@ -1,6 +1,6 @@
 # Git state from the repository
 
-- Status: draft (F5 added 2026-12-20: titles derived; F1–F4 approved 2026-12-19)
+- Status: approved (2026-12-19; F5 approved 2026-12-20)
 - Tracker: #491 (blocks #489)
 - Areas: `wails/projects`, `wails/changes` (sessions, conflicts, sync, http), `wails/chat` (sync record), `wails/server` (preview pruning, `PendingUpdate` wiring at `server.go:201`), `web/src/modules/changes`, `web/src/modules/projects`, `e2e/specs/changes/`
 - Model: claude-opus-5-5 · review opus · generated 2026-12-19
@@ -135,7 +135,9 @@ Tests: Go tests restart the `Service` mid-combine (F2.4), move the branch outsid
 
 ## Open questions
 
-- F5 trade-off: an unshared change shows a lowercase, punctuation-free title (above). Accept, or keep the typed title in git config until the change is shared?
+- None.
+- Decided 2026-12-20:
+  - Q: F5 trade-off (unshared titles come from the slug)? → A: Accepted; titles fully derived.
 - Decided 2026-12-19:
   - Q: F4.1, no automatic finish at turn end? → A: Accepted with the spec.
   - Q: F3.1, push after any combine on a shared change? → A: Accepted with the spec.

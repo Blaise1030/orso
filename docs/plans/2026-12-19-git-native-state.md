@@ -1,6 +1,6 @@
 # Git state from the repository: slice plan
 
-- Status: draft (Slice 7 added 2026-12-20; Slices 1–6 approved 2026-12-19)
+- Status: approved (2026-12-19; Slice 7 approved 2026-12-20)
 - Spec: docs/specs/2026-12-19-git-native-state.md
 - Parent: #491
 - Model: claude-opus-5-5 · review opus · generated 2026-12-19
@@ -122,7 +122,7 @@ S1 (the walking skeleton of the main flow), S2 and S6 start in parallel. S3, S4 
 
 ## Slice 7: A change's title comes from its PR or its branch
 
-- Tracker:
+- Tracker: #504
 - Depends on: none
 - Flow: writer opens the task picker → sees each change titled by its PR, or by its branch name made readable
 - Acceptance criteria:
