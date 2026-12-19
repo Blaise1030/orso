@@ -519,7 +519,7 @@
 @utility tour-progress {
   position: absolute;
   inset-inline: 0;
-  bottom: 0;
+  top: 0;
   height: 2px;
   background: var(--color-alpha);
   transform-origin: left;

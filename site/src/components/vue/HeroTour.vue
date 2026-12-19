@@ -92,6 +92,14 @@ onBeforeUnmount(() => {
             :play="slide.play && index === active && !paused && !reducedMotion"
           />
         </figure>
+        <span
+          v-if="!reducedMotion"
+          :key="active"
+          class="tour-progress pointer-events-none z-10"
+          :style="{ animationDuration: `${props.interval}ms`, animationPlayState: playing ? 'running' : 'paused' }"
+          aria-hidden="true"
+          @animationend="go(active + 1)"
+        />
       </div>
 
       <template #header>
@@ -110,13 +118,6 @@ onBeforeUnmount(() => {
             @click="go(index)"
           >
             {{ slide.label }}
-            <span
-              v-if="index === active && !reducedMotion"
-              class="tour-progress"
-              :style="{ animationDuration: `${props.interval}ms`, animationPlayState: playing ? 'running' : 'paused' }"
-              aria-hidden="true"
-              @animationend="go(active + 1)"
-            />
           </UButton>
         </div>
         <UButton
