@@ -4,6 +4,8 @@
 
 The same drawing technique produced *Cedar Pass* (`cedar-pass.webp`, 1440 × 960) for the walkthrough and *Amber Valley* (`amber-valley.webp`) and *Moonlit Inlet* (`moonlit-inlet.webp`), both 1200 × 960, for the feature cards.
 
+*Wildflower Meadow* (`wildflower-meadow.webp`, 1920 × 1440) is an original code-generated landscape for the closing CTA and footer.
+
 ## Historical paintings
 
 Public-domain Renaissance landscapes used behind the product previews on the home page and as blog card covers. Every

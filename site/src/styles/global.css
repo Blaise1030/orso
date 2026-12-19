@@ -325,10 +325,21 @@
   top: 0;
   height: min(68rem, 70%);
   overflow: hidden;
+  /* Fade the painting and its dark base together into the page. */
+  mask-image: linear-gradient(
+    to top,
+    transparent,
+    color-mix(in oklab, black 4%, transparent) 6%,
+    color-mix(in oklab, black 15%, transparent) 12%,
+    color-mix(in oklab, black 31%, transparent) 18%,
+    color-mix(in oklab, black 69%, transparent) 30%,
+    color-mix(in oklab, black 85%, transparent) 36%,
+    color-mix(in oklab, black 96%, transparent) 42%,
+    black 48%
+  );
 }
 .hero-landscape {
-  -webkit-mask-image: linear-gradient(to bottom, transparent, black 9%, black 90%, transparent);
-  mask-image: linear-gradient(to bottom, transparent, black 9%, black 90%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, black 9%);
 }
 .hero-scrim {
   background:

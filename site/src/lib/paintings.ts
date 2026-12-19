@@ -47,6 +47,14 @@ const classics = {
 
 export const paintings = {
   ...classics,
+  meadow: {
+    file: "wildflower-meadow.webp",
+    width: 1920,
+    height: 1440,
+    title: "Wildflower Meadow",
+    artist: "Orso",
+    date: "2026",
+  },
   cedar: {
     file: "cedar-pass.webp",
     width: 1440,

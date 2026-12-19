@@ -117,7 +117,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="hero-landscape-stage bg-gradient-to-b from-night from-70% to-transparent">
+  <div class="hero-landscape-stage bg-night">
     <div ref="root" class="hero-landscape pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
       <img
         :src="props.src"
