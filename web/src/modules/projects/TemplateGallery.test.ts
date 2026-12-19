@@ -13,8 +13,8 @@ import TemplateGallery from "./TemplateGallery.vue";
 
 // Not the daemon's real order: the gallery must follow the response, not sort or hard-code.
 const TEMPLATES: Template[] = [
-  { id: "astro-starter", name: "Astro", description: "A blog-ready Astro site.", framework: "astro" },
   { id: "nextjs-starter", name: "Next.js", description: "A Next.js site.", framework: "next" },
+  { id: "astro-starter", name: "Astro", description: "A blog-ready Astro site.", framework: "astro" },
   { id: "eleventy-starter", name: "11ty", description: "An 11ty site.", framework: "eleventy" },
 ];
 
@@ -63,13 +63,13 @@ describe("TemplateGallery", () => {
     expect(api.templates).toHaveBeenCalledOnce();
     const cards = g.findAll("button");
     expect(cards.map((c) => c.attributes("data-testid"))).toEqual([
-      "template-astro-starter",
       "template-nextjs-starter",
+      "template-astro-starter",
       "template-eleventy-starter",
     ]);
-    expect(cards[0]!.text()).toContain("Astro");
-    expect(cards[0]!.text()).toContain("A blog-ready Astro site.");
-    expect(cards[1]!.text()).toContain("Next.js");
+    expect(cards[0]!.text()).toContain("Next.js");
+    expect(cards[1]!.text()).toContain("Astro");
+    expect(cards[1]!.text()).toContain("A blog-ready Astro site.");
   });
 
   // F1.2

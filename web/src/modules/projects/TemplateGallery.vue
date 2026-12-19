@@ -30,7 +30,8 @@ onMounted(() => {
   <section class="flex flex-col gap-3" data-testid="template-gallery">
     <h2 class="text-highlighted text-lg font-medium">Create from a template</h2>
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <!-- A real <button> root keeps the card keyboard-reachable; UPageCard only links with `to`. -->
+      <!-- A real <button> root keeps the card keyboard-reachable; UPageCard only links with `to`.
+           The explicit Enter handler matches the browser's own button behaviour and makes it testable without one. -->
       <UPageCard
         v-for="template in store.templates"
         :key="template.id"
