@@ -1,6 +1,6 @@
 # Git state from the repository
 
-- Status: draft (revised after plan review: F1.1, F2.1, F2.3, F2.8, new F2.10)
+- Status: approved (2026-12-19)
 - Tracker: #491 (blocks #489)
 - Areas: `wails/projects`, `wails/changes` (sessions, conflicts, sync, http), `wails/chat` (sync record), `wails/server` (preview pruning, `PendingUpdate` wiring at `server.go:201`), `web/src/modules/changes`, `web/src/modules/projects`, `e2e/specs/changes/`
 - Model: claude-opus-5-5 · review opus · generated 2026-12-19

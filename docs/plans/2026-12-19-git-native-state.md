@@ -1,6 +1,6 @@
 # Git state from the repository: slice plan
 
-- Status: draft
+- Status: approved (2026-12-19)
 - Spec: docs/specs/2026-12-19-git-native-state.md
 - Parent: #491
 - Model: claude-opus-5-5 · review opus · generated 2026-12-19
@@ -18,7 +18,7 @@ S1 (the walking skeleton of the main flow), S2 and S6 start in parallel. S3, S4 
 
 ## Slice 1: A combine survives a restart
 
-- Tracker:
+- Tracker: #493
 - Depends on: none
 - Flow: writer starts a combine, picks a version for one file, restarts orso → sees the same combine with that choice, and finishes it
 - Acceptance criteria:
@@ -39,7 +39,7 @@ S1 (the walking skeleton of the main flow), S2 and S6 start in parallel. S3, S4 
 
 ## Slice 2: A project shows the GitHub repo its origin points at
 
-- Tracker:
+- Tracker: #494
 - Depends on: none
 - Flow: writer adds a GitHub `origin` to a local site outside orso → sees the project connected as `owner/name`, with no restart
 - Acceptance criteria:
@@ -57,7 +57,7 @@ S1 (the walking skeleton of the main flow), S2 and S6 start in parallel. S3, S4 
 
 ## Slice 3: A combine finished some other way stops blocking
 
-- Tracker:
+- Tracker: #495
 - Depends on: S1
 - Flow: writer combines a change outside orso (or deletes it) → sees no combine listed, and Get latest and Publish work
 - Acceptance criteria:
@@ -72,7 +72,7 @@ S1 (the walking skeleton of the main flow), S2 and S6 start in parallel. S3, S4 
 
 ## Slice 4: The AI combine chat works in the combine worktree
 
-- Tracker:
+- Tracker: #496
 - Depends on: S1
 - Flow: writer asks the assistant to combine, restarts orso mid-chat → sees the chat reopen on the same combine
 - Acceptance criteria:
@@ -88,7 +88,7 @@ S1 (the walking skeleton of the main flow), S2 and S6 start in parallel. S3, S4 
 
 ## Slice 5: A shared change is pushed after its combine
 
-- Tracker:
+- Tracker: #497
 - Depends on: S1
 - Flow: writer clicks Share, has to combine first, finishes → sees the change shared without clicking again, even after a reload
 - Acceptance criteria:
@@ -105,7 +105,7 @@ S1 (the walking skeleton of the main flow), S2 and S6 start in parallel. S3, S4 
 
 ## Slice 6: Get latest leaves no hidden to-do
 
-- Tracker:
+- Tracker: #498
 - Depends on: none
 - Flow: writer clicks Get latest while the assistant is working → sees the other changes updated, then Get latest offered again on the current one
 - Acceptance criteria:
