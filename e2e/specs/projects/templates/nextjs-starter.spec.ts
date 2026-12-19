@@ -30,6 +30,8 @@ test("a Next.js site runs in the preview, and its posts are listed, edited and a
 }) => {
   // Create runs `npm install` for the template, and Next compiles each route on first request.
   test.setTimeout(600_000);
+  const errors: string[] = [];
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   await page.goto(`${orso.origin}/?t=${orso.token}`);
   await page.getByTestId("template-gallery").getByRole("button", { name: /^Next\.js/ }).click();
   const dialog = page.getByRole("dialog");
@@ -54,6 +56,10 @@ test("a Next.js site runs in the preview, and its posts are listed, edited and a
   expect(home.status).toBe(200);
   expect(home.headers.get("content-type")).toContain("text/html");
   expect(await home.text()).toContain("__orsoAppOrigins");
+  // The page hydrates in the preview frame, despite what the bridge changes on <html>.
+  const frame = page.frameLocator('[data-testid="preview-frame"]');
+  await expect(frame.getByRole("heading", { level: 1, name: "Starter" })).toBeVisible({ timeout: 180_000 });
+  await expect(frame.locator("html")).toHaveCSS("overscroll-behavior-y", "none");
 
   // F3.1: Content lists Posts with both samples.
   await page.getByTestId("workspace-tab-content").click();
@@ -85,4 +91,5 @@ test("a Next.js site runs in the preview, and its posts are listed, edited and a
   await page.getByTestId("content-save").click();
   expect((await saved).ok()).toBe(true);
   await expectPreviewToShow(orso, id, "/posts/", "A brand new post");
+  expect(errors.filter((e) => e.includes("hydration"))).toEqual([]);
 });

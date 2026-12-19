@@ -8,7 +8,8 @@ export const metadata = {
 
 export default function Layout({ children }) {
   return (
-    <html lang="en">
+    // Orso's preview styles <html> before React hydrates; without this, the dev overlay reports it.
+    <html lang="en" suppressHydrationWarning>
       <body>
         <header>
           <Link href="/" className="brand">
