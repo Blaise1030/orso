@@ -5,14 +5,15 @@ How a security review of this repo judges a change: what must always hold, what 
 
 ## Threat model
 
-- None written down yet.
+- The chat agent runs as the user, with the user's files and a shell, and no OS sandbox. orso guards the assistant's normal path, not a hostile one.
+- Accepted risk: the git shim is a guardrail, not a security boundary (#326). It only answers `git` found on `PATH`. An assistant with a shell can run a git binary by its absolute path (`/usr/bin/git`, the managed launcher, `$ORSO_REAL_GIT`), or edit `.git` directly, and so skip the allowlist. Hiding the path would not help: the same files and commands stay reachable. Closing this needs an OS sandbox around the agent, which orso does not have.
 
 ## Invariants
 
 Rules that must hold on every change. A change that breaks one is a finding, whatever else it does.
 
 - Every daemon route except `GET /api/health` requires the token (`Authorization: Bearer`, the `wb_session` cookie, or `?t=` on first visit) and passes the Host-header allowlist (`wails/platform/auth.go`).
-- Chat agents' `git` stays default-deny: only the allowlist in `wails/gitshim/gitshim.go` reaches the real git.
+- Chat agents' `git` on `PATH` stays default-deny: only the allowlist in `wails/gitshim/gitshim.go` reaches the real git. A git run by absolute path is the accepted risk above, not a finding.
 - Tokens and secrets never appear in logs or in the web client bundle.
 - File paths from requests and agents stay inside the project folder.
 
@@ -23,7 +24,7 @@ The kinds of violation a review reports.
 - Authentication bypass (token or Host allowlist).
 - Token or secret leaks (logs, bundle, URLs beyond first visit, CI output).
 - Path traversal out of the project folder.
-- Agent sandbox escape (git commands outside the allowlist, shell escapes).
+- Agent sandbox escape (git on `PATH` reaching commands outside the allowlist, shell escapes). Not a git run by absolute path (see Threat model).
 - Secrets exposed in CI workflows.
 
 ## Severity
