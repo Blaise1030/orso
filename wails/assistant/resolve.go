@@ -405,12 +405,11 @@ func LoginShellPath() string {
 	if err != nil {
 		return ""
 	}
-	_, rest, ok := strings.Cut(string(out), marker)
-	path, _, ok2 := strings.Cut(rest, marker)
-	if !ok || !ok2 {
+	_, path, ok := strings.Cut(string(out), marker)
+	if path, _, ok = strings.Cut(path, marker); !ok {
 		return ""
 	}
-	return strings.TrimSpace(path)
+	return path
 }
 
 func runCLIVersion(ctx context.Context, executable string) (string, error) {
