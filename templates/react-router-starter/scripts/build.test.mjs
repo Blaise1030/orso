@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import routes from "../app/routes.js";
+import config from "../react-router.config.js";
 
 const out = path.resolve("build/client");
 // Read from the Markdown files themselves, not through app/posts.server.js, which the build uses.
@@ -28,6 +29,16 @@ const pages = fs
 test("the build has exactly the home page, the posts index and one page per post", () => {
   assert.ok(posts.length >= 2, "the starter ships at least two sample posts");
   assert.deepEqual(pages, ["/", "/posts/", ...posts.map((post) => `/posts/${post.slug}/`)].sort());
+});
+
+test("only Markdown files in src/content/posts/ get a page (not .DS_Store or other files)", () => {
+  const stray = "src/content/posts/.DS_Store";
+  fs.writeFileSync(stray, "");
+  try {
+    assert.deepEqual(config.prerender().sort(), ["/", "/posts/", ...posts.map((post) => `/posts/${post.slug}/`)].sort());
+  } finally {
+    fs.rmSync(stray);
+  }
 });
 
 test("app/routes.js holds only the three routes, none nested in another layout", () => {
@@ -59,12 +70,14 @@ test("every page is in the one layout, app/root.jsx", () => {
   }
 });
 
-test("no post's Markdown ships in the browser's JavaScript: loaders run at build time", () => {
+test("no post's text ships in the browser's JavaScript: loaders run at build time", () => {
   const assets = fs.readdirSync(out, { recursive: true }).filter((file) => file.endsWith(".js"));
   assert.ok(assets.length > 0, "no JavaScript in the build");
   for (const post of posts) {
     for (const asset of assets) {
-      assert.ok(!fs.readFileSync(path.join(out, asset), "utf8").includes(post.body), `${post.slug} is in ${asset}`);
+      const js = fs.readFileSync(path.join(out, asset), "utf8");
+      // The title is plain text, so it also catches a post shipped as rendered HTML.
+      assert.ok(!js.includes(post.body) && !js.includes(post.title), `${post.slug} is in ${asset}`);
     }
   }
 });

@@ -9,7 +9,7 @@ export function loader({ params }) {
   return { title: post.title, date: post.date, html: marked.parse(post.body) };
 }
 
-export const meta = ({ loaderData }) => [{ title: loaderData?.title }];
+export const meta = ({ loaderData }) => [{ title: loaderData?.title ?? "No such post" }];
 
 export default function Post({ loaderData }) {
   return (

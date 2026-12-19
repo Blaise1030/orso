@@ -14,7 +14,9 @@ static site (`build/client/`): `react-router.config.js` sets `ssr: false` and pr
   before React hydrates.
 - The posts pages get their data from their `loader`, which runs only on the server (at build
   time for the static site), so the Markdown and `marked` never ship to the browser. Keep post
-  reading in loaders and in `*.server.js` files.
+  reading in loaders and in `*.server.js` files. The build writes each page's loader data beside
+  its HTML (`_.data`); that is page data, not JavaScript.
+- Links are plain `<a href>`, so each page loads in full from its prerendered HTML. Keep them so.
 - `react-router.config.js` lists the pages to prerender, one per post file. `vite.config.js` makes
   that list again in dev when a post is added or removed, so a new post has its page without a
   restart.
@@ -36,6 +38,6 @@ static site (`build/client/`): `react-router.config.js` sets `ssr: false` and pr
 - Keep it small: no CSS framework, UI library, linter, TypeScript or test framework. Style with
   the variables in `app/app.css` (`DESIGN.md`).
 - Links end in a slash (`/posts/hello-orso/`).
-- Orso runs the `dev` command from `orso.yml`: don't start a second dev server, or run
+- Orso runs the `dev` command from `orso.yml`: don't start a second dev server, and don't run
   `npm run build` after ordinary edits.
 - `npm test` builds the site and checks it with Node's built-in `node --test` (`scripts/*.test.mjs`).
