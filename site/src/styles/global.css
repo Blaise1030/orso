@@ -354,18 +354,19 @@
   transform-origin: 50% 44%;
 }
 .setup-art {
-  --fade: var(--spacing-setup);
-  mask-image: linear-gradient(
-    to bottom,
+  --fade: calc(var(--spacing-setup) * 1.15);
+  /* Mirror the same gently eased opacity curve at both ends. */
+  --setup-ramp:
     transparent,
+    color-mix(in oklab, black 4%, transparent) calc(var(--fade) * .125),
     color-mix(in oklab, black 15%, transparent) calc(var(--fade) * .25),
+    color-mix(in oklab, black 31%, transparent) calc(var(--fade) * .375),
+    color-mix(in oklab, black 69%, transparent) calc(var(--fade) * .625),
     color-mix(in oklab, black 85%, transparent) calc(var(--fade) * .75),
-    black var(--fade),
-    black calc(100% - var(--fade)),
-    color-mix(in oklab, black 85%, transparent) calc(100% - var(--fade) * .75),
-    color-mix(in oklab, black 15%, transparent) calc(100% - var(--fade) * .25),
-    transparent
-  );
+    color-mix(in oklab, black 96%, transparent) calc(var(--fade) * .875),
+    black var(--fade);
+  mask-image: linear-gradient(to bottom, var(--setup-ramp)), linear-gradient(to top, var(--setup-ramp));
+  mask-composite: intersect;
 }
 @media (prefers-color-scheme: light) {
   .setup-shade {
@@ -381,9 +382,8 @@
   transform: scale(1.25);
 }
 .setup-art-sharp {
-  --setup-focus: linear-gradient(to bottom, transparent, black var(--fade), black calc(100% - var(--fade)), transparent);
-  -webkit-mask-image: var(--setup-focus);
-  mask-image: var(--setup-focus);
+  mask-image: inherit;
+  mask-composite: inherit;
 }
 .hero-mist {
   mask-image: linear-gradient(90deg, black 12%, transparent 39%, transparent 61%, black 88%);

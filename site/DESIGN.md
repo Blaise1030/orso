@@ -155,7 +155,7 @@ The full-screen walkthrough follows the page colour scheme and uses neutral outl
 
 Existing site uses a dark Mac terminal with decorative window lights (`terminal-close`, `terminal-minimize`, `terminal-expand`), a green `terminal-prompt` and a coral `claude` label. The prompt markers and cursor are visual only; each Copy button copies the command or instruction alone.
 
-In light mode, the Setup tint concentrates behind the introduction (60% night) and drops to 18% over the surrounding landscape. A vertical mask fades the painting and tint together across the top and bottom padding in both themes. The blurred copy (`blur-setup`, 4rem) shows through at those edges. The compatibility button uses a trailing right arrow.
+In light mode, the Setup tint concentrates behind the introduction (60% night) and drops to 18% over the surrounding landscape. Mirrored, eased fades blend the painting and tint over 115% of the top and bottom padding. The blurred copy (`blur-setup`, 4rem) shows through at those edges. Both setup paths use an outlined guide button with a trailing right arrow.
 
 The hero lead uses `on-night` for contrast. On phones, `hero-mobile-shade` darkens the painting across the full width of the copy. The hero landscape fades into `bg-background`, the page surface. The tour caption and thumbnails sit on that same background as the logos section below.
 

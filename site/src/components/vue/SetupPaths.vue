@@ -90,15 +90,13 @@ async function copy(kind: "command" | "prompt", value: string) {
         <p class="col-start-1 row-start-1" :class="{ invisible: path !== 'existing' }">{{ props.labels.existingBody }}</p>
         <p class="col-start-1 row-start-1" :class="{ invisible: path !== 'new' }">{{ props.labels.newBody }}</p>
         <UButton
-          :to="props.compatHref"
-          :label="props.labels.compat"
+          :to="path === 'existing' ? props.compatHref : props.starterHref"
+          :label="path === 'existing' ? props.labels.compat : props.labels.starterGuide"
           trailing-icon="i-hugeicons-arrow-right-02"
           color="neutral"
           variant="outline"
           class="press col-start-1 row-start-2 mt-5 justify-self-start bg-night/70 text-small text-on-night ring-on-night/40 hover:bg-night-ghost hover:text-on-night active:bg-night active:text-on-night"
-          :class="{ invisible: path !== 'existing' }"
         />
-        <a class="link col-start-1 row-start-2 mt-5 justify-self-start text-small" :class="{ invisible: path !== 'new' }" :href="props.starterHref">{{ props.labels.starterGuide }}</a>
       </div>
     </div>
 
