@@ -17,10 +17,10 @@ const steps = [
 ] as const;
 ---
 
-<div class="flex size-full flex-col gap-4 p-5 text-left">
+<div class="flex size-full flex-col gap-4 p-5 text-left md:max-lg:gap-2 md:max-lg:p-3">
   <div class="flex items-center gap-3">
     <UIcon name="i-hugeicons-git-pull-request" class="size-5 shrink-0 text-status-live" />
-    <p class="m-0 min-w-0 flex-1 text-label font-medium text-ink sm:text-small">{t("home.repoCms.art.title")} <span class="font-normal text-muted">{t("home.repoCms.art.number")}</span></p>
+    <p class="m-0 min-w-0 flex-1 text-label font-medium text-ink lg:text-small">{t("home.repoCms.art.title")} <span class="font-normal text-muted">{t("home.repoCms.art.number")}</span></p>
     <p class="art-step-6 m-0 flex shrink-0 items-center gap-1.5 rounded-full bg-status-live/10 px-2 text-label font-medium whitespace-nowrap text-status-live">
       <span class="size-1.5 rounded-full bg-status-live"></span>{t("home.repoCms.art.status")}
     </p>
@@ -28,12 +28,12 @@ const steps = [
 
   <ol class="m-0 flex list-none flex-col p-0">
     {steps.map((step, index) => (
-      <li class:list={["relative flex items-center gap-3 pb-3 last:pb-0", `art-step-${index + 1}`]}>
+      <li class:list={["relative flex items-center gap-3 pb-3 last:pb-0 md:max-lg:gap-2 md:max-lg:not-last:pb-2", `art-step-${index + 1}`]}>
         {index < steps.length - 1 && <span class="absolute top-7 bottom-0 left-3.5 w-px bg-line" aria-hidden="true"></span>}
         <span class:list={["relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border bg-surface", step.done ? "border-status-live/40 text-status-live" : "border-line text-muted"]}>
           <UIcon name={step.icon} class="size-4" />
         </span>
-        <p class="m-0 min-w-0 text-label text-muted sm:text-small">
+        <p class="m-0 min-w-0 text-label text-muted lg:text-small">
           <span class="font-medium text-ink">{t(`home.repoCms.art.steps.${step.key}.who`)}</span>{" "}
           {t(`home.repoCms.art.steps.${step.key}.text`)}
           {step.meta && <span class="ml-1 font-mono text-label text-ink">{t(`home.repoCms.art.steps.${step.key}.meta`)}</span>}
