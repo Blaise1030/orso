@@ -465,8 +465,9 @@ func TestAPreviewSnapshotBuildRunsOnlyManagedGit(t *testing.T) {
 		}
 		return n
 	}
-	// One add and one remove per built side, then a prune (at start, and after each build).
-	if worktree("add") != 2 || worktree("remove") != 2 || worktree("prune") < 2 {
+	// The combine's worktree, then one add and one remove per built side, then a prune (at
+	// start, and after each build).
+	if worktree("add") != 3 || worktree("remove") != 2 || worktree("prune") < 2 {
 		t.Fatalf("the snapshot builds' worktrees did not use the managed git (add %d, remove %d, prune %d): %v",
 			worktree("add"), worktree("remove"), worktree("prune"), calls)
 	}

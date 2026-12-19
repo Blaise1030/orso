@@ -45,6 +45,8 @@ export type orsoEnv = {
     /** Serve a deployed site's page from the stub, at `${baseUrl}/sites{path}`. */
     addSitePage: (path: string, html: string) => void;
   };
+  /** Stop the daemon and start it again on the same folders and port. */
+  restart: () => Promise<void>;
   stop: () => Promise<void>;
 };
 
@@ -328,13 +330,13 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
     }) + "\n",
   );
 
-  const launch = (runtimeDir: string) => {
+  const launch = (runtimeDir: string, port = "0") => {
     const child = spawn(
       orsoBin(root, opts.bin),
       [
         "serve",
         "--port",
-        "0",
+        port,
         "--projects-dir",
         projectsDir,
         "--token",
@@ -416,7 +418,8 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
     return false;
   };
 
-  let { daemon, ready } = launch(path.join(tmp, "prefs", "runtimes"));
+  let runtimeDir = path.join(tmp, "prefs", "runtimes");
+  let { daemon, ready } = launch(runtimeDir);
   let origin = await ready;
   let projectId = "";
   let projectDir = "";
@@ -431,11 +434,12 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
     if (!(await halt(daemon))) throw new Error("orso did not exit within 10s of SIGTERM");
     if (opts.gitDownload === "held") fakeGit.hold();
     else fakeGit.breakNext();
-    ({ daemon, ready } = launch(path.join(tmp, "prefs-git-missing", "runtimes")));
+    runtimeDir = path.join(tmp, "prefs-git-missing", "runtimes");
+    ({ daemon, ready } = launch(runtimeDir));
     origin = await ready;
   }
 
-  return {
+  const env: orsoEnv = {
     origin,
     token: E2E_TOKEN,
     projectId,
@@ -469,6 +473,12 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
       gitCommits: () => stub.gitCommits(),
       branchTip: (branch) => stub.branchTip(branch),
     },
+    restart: async () => {
+      if (!(await halt(daemon))) throw new Error("orso did not exit within 10s of SIGTERM");
+      // The same port, as the app has: the page's saved state is per origin.
+      ({ daemon, ready } = launch(runtimeDir, new URL(env.origin).port));
+      env.origin = await ready;
+    },
     stop: async () => {
       const timedOut = !(await halt(daemon));
       await stub.close();
@@ -479,4 +489,5 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
       if (timedOut) throw new Error("orso did not exit within 10s of SIGTERM");
     },
   };
+  return env;
 }

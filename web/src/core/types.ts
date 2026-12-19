@@ -322,7 +322,6 @@ export interface ConflictSession {
   tip: string;
   incoming: string;
   base: string;
-  expiresAt: number;
   choices: Record<string, ConflictChoice>;
   files: ConflictFile[];
   candidate?: ConflictCandidate;

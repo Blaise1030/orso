@@ -15,7 +15,7 @@ import { useChangesStore } from "./store";
 
 const session = {
   id: "s1", projectId: "site", branch: "content/page", tip: "a", incoming: "b", base: "c",
-  expiresAt: 100, choices: {},
+  choices: {},
   files: [{ path: "src/content/sections/hero.mdx", binary: false, oursOid: "d", theirsOid: "e", baseOid: "f", patch: "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-old\n+new\n" }],
 };
 
