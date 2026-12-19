@@ -33,6 +33,7 @@ export type orsoEnv = {
     protectionGets: () => number;
     setMainRulesetRequiresPr: (requiresPr: boolean) => void;
     readyForReviewCalls: () => string[];
+    mergeCalls: () => string[];
     setGraphqlStatus: (status: number | null) => void;
     addReviewPr: (seed: import("./githubStub").ReviewPrSeed) => void;
     /** Close a seeded PR: gone from open listings, `closed` everywhere else. */
@@ -466,6 +467,7 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
       protectionGets: () => stub.protectionGets(),
       setMainRulesetRequiresPr: (requiresPr) => stub.setMainRulesetRequiresPr(requiresPr),
       readyForReviewCalls: () => stub.readyForReviewCalls(),
+      mergeCalls: () => stub.mergeCalls(),
       setGraphqlStatus: (status) => stub.setGraphqlStatus(status),
       addReviewPr: (seed) => stub.addReviewPr(seed),
       closeReviewPr: (number) => stub.closeReviewPr(number),
