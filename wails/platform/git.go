@@ -46,9 +46,7 @@ func Git(dir, index string, env []string, args ...string) (string, error) {
 	if index != "" {
 		env = append(env, "GIT_INDEX_FILE="+index, "GIT_LITERAL_PATHSPECS=1")
 	}
-	if len(env) > 0 {
-		cmd.Env = append(os.Environ(), env...)
-	}
+	cmd.Env = append(cmd.Env, env...)
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()

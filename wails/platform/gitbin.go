@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"os"
 	"os/exec"
 	"sync"
 	"sync/atomic"
@@ -86,13 +87,10 @@ func GitIsReady() error {
 	return err
 }
 
-// GitCommand is a git process. Every git process orso starts begins here.
+// GitCommand is a git process. Every git process orso starts begins here. Callers adding
+// variables append to cmd.Env, which already holds the environment.
 func GitCommand(args ...string) (*exec.Cmd, error) {
-	program, err := GitProgram()
-	if err != nil {
-		return nil, err
-	}
-	return exec.Command(program, args...), nil
+	return GitCommandContext(context.Background(), args...)
 }
 
 // GitCommandContext is GitCommand bound to ctx.
@@ -101,7 +99,12 @@ func GitCommandContext(ctx context.Context, args ...string) (*exec.Cmd, error) {
 	if err != nil {
 		return nil, err
 	}
-	return exec.CommandContext(ctx, program, args...), nil
+	cmd := exec.CommandContext(ctx, program, args...)
+	// Read-only commands such as `git status` would otherwise take .git/index.lock to save a
+	// refreshed index, and a checkpoint taking that lock at the same moment fails. Commands
+	// that write still take it.
+	cmd.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0")
+	return cmd, nil
 }
 
 // IsGitNotReady is whether err says managed git is still downloading.

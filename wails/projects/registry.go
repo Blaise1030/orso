@@ -746,9 +746,7 @@ func git(dir string, env []string, timeout time.Duration, args ...string) error 
 		return err
 	}
 	cmd.Dir = dir
-	if len(env) > 0 {
-		cmd.Env = append(os.Environ(), env...)
-	}
+	cmd.Env = append(cmd.Env, env...)
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {

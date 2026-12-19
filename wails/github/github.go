@@ -1102,7 +1102,7 @@ func globalGitIdentity(global string) *Identity {
 			return ""
 		}
 		if global != "" {
-			cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL="+global)
+			cmd.Env = append(cmd.Env, "GIT_CONFIG_GLOBAL="+global)
 		}
 		out, err := cmd.Output()
 		if err != nil {

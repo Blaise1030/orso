@@ -66,9 +66,7 @@ func gitRaw(dir string, env []string, input []byte, args ...string) (int, []byte
 		return -1, nil, nil, err
 	}
 	cmd.Dir = dir
-	if len(env) > 0 {
-		cmd.Env = append(os.Environ(), env...)
-	}
+	cmd.Env = append(cmd.Env, env...)
 	if input != nil {
 		cmd.Stdin = bytes.NewReader(input)
 	}
