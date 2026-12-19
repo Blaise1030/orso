@@ -399,11 +399,18 @@ func LoginShellPath() string {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, shell, "-ilc", `printf %s "$PATH"`).Output()
+	// Markers keep out anything the shell prints at start or exit (zsh's "Restored session: …").
+	const marker = "__ORSO_LOGIN_PATH__"
+	out, err := exec.CommandContext(ctx, shell, "-ilc", `printf '`+marker+`%s`+marker+`' "$PATH"`).Output()
 	if err != nil {
 		return ""
 	}
-	return strings.TrimSpace(string(out))
+	_, rest, ok := strings.Cut(string(out), marker)
+	path, _, ok2 := strings.Cut(rest, marker)
+	if !ok || !ok2 {
+		return ""
+	}
+	return strings.TrimSpace(path)
 }
 
 func runCLIVersion(ctx context.Context, executable string) (string, error) {
