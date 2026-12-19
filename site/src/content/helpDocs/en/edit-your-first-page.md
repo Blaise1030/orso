@@ -13,6 +13,8 @@ orso never edits your live site directly. Every edit goes on a task: a Git branc
 2. Give it a title that says what you are doing, such as "Rewrite the home page headline". Add a description if it helps your reviewer.
 3. Choose **Create task**.
 
+orso names the task's branch after its title, so until you share it the task shows the branch name made readable: "Rewrite the home page headline" stays as it is, but capitals after the first letter and punctuation drop out, and a leading "New post:" or "New page:" is left off. Once you [share it](/help/share-a-preview/), the task takes its pull request's title. Rename the pull request on GitHub and orso shows the new title.
+
 If you start editing while you're on the live site, orso opens the same **New task** form when you save.
 
 To switch to another task, or go back to the live site, choose the current task in the header.
