@@ -63,8 +63,10 @@ func changesNewSync(t *testing.T, build string) *changesSync {
 }
 
 func (h *changesSync) stateDir() string { return filepath.Join(h.projectsDir, projects.StateDir) }
-func (h *changesSync) site(chatID string) string {
-	return filepath.Join(h.stateDir(), "sync", chatID, "site")
+
+// site is where a sync chat works: its combine's worktree (#496).
+func (h *changesSync) site(string) string {
+	return filepath.Join(h.stateDir(), "combine", h.project, h.session)
 }
 
 // provider registers id as the fake ACP agent that runs script in its cwd before each reply.
@@ -186,7 +188,7 @@ func TestRealChatPostMessageAfterRestartUsesTheSyncWorktree(t *testing.T) {
 	})
 	b, _ = os.ReadFile(seen)
 	if got, _ := filepath.EvalSymlinks(strings.TrimSpace(string(b))); got != site {
-		t.Fatalf("the resumed agent ran in %q, not the sync's worktree %q", got, site)
+		t.Fatalf("the resumed agent ran in %q, not the combine's worktree %q", got, site)
 	}
 	if !restarted.chats.IsLive(h.project, id) {
 		t.Fatal("the resumed agent is not live")
