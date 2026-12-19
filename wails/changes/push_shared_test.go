@@ -119,3 +119,91 @@ func TestACombineFinishedAnotherWayDoesNotBlockPublishing(t *testing.T) {
 		t.Fatal("Publish still blocked:", s, v)
 	}
 }
+
+// combineAfterCollision: a collision on the shared change opened by route, every file kept as
+// ours, then finished; the finish reply.
+func (p *ghProject) combineAfterCollision(t *testing.T, route string) map[string]any {
+	t.Helper()
+	p.collide(t)
+	s, v := p.call("POST", "/api/changes/content%2Flaunch/"+route, map[string]any{"project": "site"})
+	id, _ := conflictOf(v)["sessionId"].(string)
+	if s != 200 || id == "" {
+		t.Fatal(s, v)
+	}
+	if s, v := p.call("POST", "/api/changes/conflicts/"+id+"/choice", map[string]any{"project": "site", "path": "README.md", "choice": "yours"}); s != 200 {
+		t.Fatal(s, v)
+	}
+	s, v = p.call("POST", "/api/changes/conflicts/"+id+"/finish", map[string]any{"project": "site"})
+	if s != 200 {
+		t.Fatal(s, v)
+	}
+	return v
+}
+
+func TestFinishingACombineOnASharedChangePushesIt(t *testing.T) {
+	p := sharedProject(t)
+	v := p.combineAfterCollision(t, "share")
+	if v["pushed"] != true {
+		t.Fatal("finish must report the push:", v)
+	}
+	if rev(t, p.remote, "refs/heads/content/launch") != rev(t, p.dir, "refs/heads/content/launch") {
+		t.Fatal("the combined change didn't reach GitHub")
+	}
+}
+
+func TestFinishingACombineStartedByPublishPushesButNeverPublishes(t *testing.T) {
+	p := sharedProject(t)
+	// GitHub answers, with a ready PR: a resumed publish would reach the merge.
+	p.gh.set("ok", fakePR{Number: 1, Branch: "content/launch"})
+	v := p.combineAfterCollision(t, "publish")
+	if v["pushed"] != true || rev(t, p.remote, "refs/heads/content/launch") != rev(t, p.dir, "refs/heads/content/launch") {
+		t.Fatal("the combined change didn't reach GitHub:", v)
+	}
+	if n := p.gh.merges.Load(); n != 0 {
+		t.Fatal("finishing a combine published the change:", n)
+	}
+}
+
+func TestFinishingACombineOnAnUnsharedChangePushesNothing(t *testing.T) {
+	p := sharedProject(t)
+	other := must(Create(p.dir, "New post: Other"))
+	commitFile(t, p.dir, "README.md", "mine\n", "mine")
+	live := pushTeammateBranch(t, p.tmp, p.remote, "main", "README.md")
+	gitCLI(t, p.dir, "fetch", "-q", "origin")
+	s := must(p.svc.Conflicts.Start(p.dir, "site", other.Branch, live))
+	if code, v := p.call("POST", "/api/changes/conflicts/"+s.ID+"/choice", map[string]any{"project": "site", "path": "README.md", "choice": "yours"}); code != 200 {
+		t.Fatal(code, v)
+	}
+	code, v := p.call("POST", "/api/changes/conflicts/"+s.ID+"/finish", map[string]any{"project": "site"})
+	if code != 200 || v["pushed"] != false {
+		t.Fatal(code, v)
+	}
+	if out := gitCLI(t, p.remote, "branch", "--list", other.Branch); out != "" {
+		t.Fatal("an unshared change was pushed:", out)
+	}
+}
+
+func TestFinishingACombineAfterAnotherTeammatePushOpensTheNextCombine(t *testing.T) {
+	p := sharedProject(t)
+	p.collide(t)
+	s, v := p.call("POST", "/api/changes/content%2Flaunch/share", map[string]any{"project": "site"})
+	id, _ := conflictOf(v)["sessionId"].(string)
+	if s != 200 || id == "" {
+		t.Fatal(s, v)
+	}
+	if s, v := p.call("POST", "/api/changes/conflicts/"+id+"/choice", map[string]any{"project": "site", "path": "README.md", "choice": "yours"}); s != 200 {
+		t.Fatal(s, v)
+	}
+	before := rev(t, p.remote, "refs/heads/content/launch")
+	p.teammateEdits(t, "README.md", "theirs again\n")
+	s, v = p.call("POST", "/api/changes/conflicts/"+id+"/finish", map[string]any{"project": "site"})
+	if s != 200 || v["pushed"] != false {
+		t.Fatal(s, v)
+	}
+	if rev(t, p.remote, "refs/heads/content/launch") == before {
+		t.Fatal("the teammate's second push is missing")
+	}
+	if list := p.svc.Conflicts.List("site"); len(list) != 1 || list[0].Branch != "content/launch" {
+		t.Fatal("the new collision didn't open a combine:", list)
+	}
+}

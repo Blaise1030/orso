@@ -26,13 +26,6 @@ interface PendingSwitch {
   remote?: true;
 }
 
-/** A share/publish that hit a colliding remote copy, retried once combining succeeds. */
-interface PendingPush {
-  kind: "share" | "publish";
-  projectId: string;
-  branch: string;
-}
-
 /** How often the active change's PR status is re-read while it has a PR. */
 export const STATUS_POLL_MS = 20_000;
 
@@ -133,8 +126,6 @@ export const useChangesStore = defineStore("changes", () => {
   const syncSessionId = ref<string | null>(null);
   /** A plain sentence about why starting or stopping a combine failed. */
   const syncError = ref<string | null>(null);
-  /** The share/publish to retry once the writer's assistant has combined a push collision. */
-  const pendingPush = ref<PendingPush | null>(null);
   let pollTimer: ReturnType<typeof setTimeout> | null = null;
   /** Bumped by every stop/refresh: a refresh that finds it changed is stale and neither
    *  applies its result nor schedules a poll, so at most one timer ever exists. */
@@ -510,8 +501,6 @@ export const useChangesStore = defineStore("changes", () => {
   ) {
     if (!sessionId || !chatId) return;
     syncError.value = null;
-    // The writer cancelled the combine: a share/publish held for it must not fire later.
-    pendingPush.value = null;
     try {
       await daemon.api.endSyncChat(id, sessionId, chatId);
       if (syncSessionId.value === sessionId) syncSessionId.value = null;
@@ -545,23 +534,8 @@ export const useChangesStore = defineStore("changes", () => {
     await startSyncChat(id, sessionId);
   }
 
-  /** Continue the share/publish that hit a collision, now that combining succeeded. */
-  async function retryPendingPush(id: string) {
-    const pending = pendingPush.value;
-    if (!pending || pending.projectId !== id) return;
-    pendingPush.value = null;
-    try {
-      if (pending.kind === "publish") {
-        await publish(id, pending.branch);
-      } else {
-        await share(id, pending.branch);
-      }
-    } catch (e) {
-      toast.error(errorMessage(e));
-    }
-  }
-
-  /** Follow the open sync chat; when it lands, refresh everything and finish a pending push. */
+  /** Follow the open sync chat; when it lands, refresh everything. The daemon pushes a shared
+   *  change itself after its combine; publishing stays an explicit click. */
   async function onSyncChanged(id: string, event: SyncChangedEvent) {
     if (event.projectId !== id || event.conflictSessionId !== syncSessionId.value) return;
     await useChatStore().load(id);
@@ -575,7 +549,6 @@ export const useChangesStore = defineStore("changes", () => {
         () => undefined,
       ),
     ]);
-    await retryPendingPush(id);
     // Get latest can leave a combine per conflicting change, but only one runs at a time.
     const next = conflictSessions.value.find((s) => s.id !== event.conflictSessionId);
     if (next) await startSyncChat(id, next.id);
@@ -682,13 +655,15 @@ export const useChangesStore = defineStore("changes", () => {
     const sessionId = selectedConflictId.value;
     if (!sessionId || !candidate.value?.complete) return;
     conflictError.value = null;
+    let pushed: boolean;
     try {
-      await daemon.api.finishConflict(id, sessionId);
+      ({ pushed } = await daemon.api.finishConflict(id, sessionId));
     } catch (e) {
       failConflictAction(id, "Couldn't finish resolving", e);
       throw e;
     }
     toast.dismiss(CONFLICT_TOAST_ID);
+    if (pushed) toast.success("Combined and shared.");
     selectedConflictId.value = null;
     currentConflict.value = null;
     candidate.value = null;
@@ -701,6 +676,8 @@ export const useChangesStore = defineStore("changes", () => {
       conflictError.value = errorMessage(e);
       throw e;
     }
+    // A teammate pushed again first: the daemon opened the next combine, under the same id.
+    if (!pushed && conflictSessions.value.some((s) => s.id === sessionId)) await startSyncChat(id, sessionId);
   }
 
   async function abandonConflict(id: string) {
@@ -846,7 +823,6 @@ export const useChangesStore = defineStore("changes", () => {
       const result = await daemon.api.shareChange(id, branch);
       projectId.value = id;
       if (result.conflict) {
-        pendingPush.value = { kind: "share", projectId: id, branch };
         await startSyncChat(id, result.conflict.sessionId);
         return null;
       }
@@ -961,8 +937,8 @@ export const useChangesStore = defineStore("changes", () => {
    * ready, merge it on GitHub, then clean up onto updated `main`. Clean up stays available when
    * the merge happened outside orso, or when this post-publish cleanup fails.
    *
-   * Returns `combining` when someone else moved the change first: the combine dialog opens and
-   * publishing retries automatically once it succeeds.
+   * Returns `combining` when someone else moved the change first: the combine dialog opens.
+   * Finishing it pushes the change but never publishes it; Publish is offered again.
    */
   async function publish(id: string, branch: string): Promise<"published" | "combining"> {
     publishing.value = true;
@@ -971,7 +947,6 @@ export const useChangesStore = defineStore("changes", () => {
       const result = await daemon.api.publishChange(id, branch);
       projectId.value = id;
       if (result && "conflict" in result) {
-        pendingPush.value = { kind: "publish", projectId: id, branch };
         await startSyncChat(id, result.conflict.sessionId);
         return "combining";
       }
@@ -1033,7 +1008,6 @@ export const useChangesStore = defineStore("changes", () => {
     conflictError,
     syncSessionId,
     syncError,
-    pendingPush,
     load,
     list,
     refreshDefaultBranch,

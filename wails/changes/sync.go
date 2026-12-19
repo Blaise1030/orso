@@ -597,6 +597,8 @@ func (s *Service) combined(record SyncRecord) {
 		log.Printf("orso: cannot finish conflict session %s: %v", record.Sync.ConflictSessionID, err)
 	}
 	s.Previews.RemoveSession(previewID(project, record.Sync.ConflictSessionID))
+	// Before the chat ends, so the writer's refresh on "combined" sees the change shared (F3.1).
+	s.pushIfShared(project, record.Sync.Branch)
 	if err := s.EndSync(project, record.ID, PhaseCombined, SyncDone); err != nil {
 		log.Printf("orso: cannot finish sync chat %s: %v", record.ID, err)
 	}

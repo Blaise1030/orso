@@ -24,7 +24,7 @@ beforeEach(() => {
   h.daemon = createFakeDaemon({
     getConflict: vi.fn(async () => session),
     chooseConflict: vi.fn(async () => ({ tree: "tree", complete: true })),
-    finishConflict: vi.fn(async () => ({ commit: "merged" })),
+    finishConflict: vi.fn(async () => ({ pushed: false })),
     abandonConflict: vi.fn(async () => ({ abandoned: true })),
     tree: vi.fn(async () => ({ entries: [] })),
   });

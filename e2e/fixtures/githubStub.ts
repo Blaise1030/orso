@@ -99,6 +99,8 @@ export type GithubStub = {
   setMainRulesetRequiresPr: (requiresPr: boolean) => void;
   /** PR node ids of every GraphQL `markPullRequestReadyForReview` mutation received. */
   readyForReviewCalls: () => string[];
+  /** Paths of every `PUT /repos/{o}/{r}/pulls/{n}/merge` received (answered 404: merging isn't stubbed). */
+  mergeCalls: () => string[];
   /** PR node ids of every GraphQL `convertPullRequestToDraft` mutation received. */
   convertToDraftCalls: () => string[];
   /** Force `POST /graphql` to return this HTTP status (null = normal). */
@@ -153,6 +155,7 @@ export function startGithubStub(
   let rulesetRequiresPr = false;
   let graphqlStatus: number | null = null;
   const readyCalls: string[] = [];
+  const mergeCalls: string[] = [];
   const draftCalls: string[] = [];
   const pullsPosts: PullsPost[] = [];
   const prs: StoredPr[] = [];
@@ -691,6 +694,9 @@ export function startGithubStub(
       }
     }
 
+    if (req.method === "PUT" && /^\/repos\/[^/]+\/[^/]+\/pulls\/\d+\/merge$/.test(url.pathname)) {
+      mergeCalls.push(url.pathname);
+    }
     res.writeHead(404).end();
   });
 
@@ -714,6 +720,7 @@ export function startGithubStub(
           rulesetRequiresPr = requiresPr;
         },
         readyForReviewCalls: () => readyCalls.slice(),
+        mergeCalls: () => mergeCalls.slice(),
         convertToDraftCalls: () => draftCalls.slice(),
         addReviewPr: (seed) => {
           reviewPrs.push(seed);

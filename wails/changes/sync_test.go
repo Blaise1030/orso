@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Blaise1030/orso/wails/platform"
 )
 
 var forbidden = []string{"branch", "commit", "merge", "conflict", "worktree", "checkout", "clone", "git", "origin", "main", "markers", "npm", "<<<<<<<"}
@@ -593,5 +595,37 @@ func TestAStaleWatchdogDoesNotCancelANewerTurn(t *testing.T) {
 	time.Sleep(1800 * time.Millisecond)
 	if !h.chats.IsRunning("site", chat) || slices.Contains(h.notes(chat), SyncTooLong) {
 		t.Fatal("the older turn's timer touched the newer turn", h.notes(chat))
+	}
+}
+
+func TestAChatThatCombinesASharedChangePushesIt(t *testing.T) {
+	h := newSyncSetup(t, "", "true")
+	remote := filepath.Join(h.tmp, "remote.git")
+	gitq(t, h.tmp, "init", "-q", "--bare", remote)
+	gitq(t, h.dir, "remote", "add", "origin", remote)
+	gitq(t, h.dir, "push", "-q", "-u", "origin", "content/page")
+	h.svc.Projects = platform.ProjectMap{"site": {Dir: h.dir, Repo: "acme/site"}, "other": {Dir: h.tmp}}
+	h.svc.GitHub = &fakeGitHub{signedIn: true}
+	h.provider("fake-resolve-shared", resolveTheirs)
+	chat := must(h.svc.StartSync("site", h.session, "fake-resolve-shared"))
+	h.waitForPhase(chat, PhaseCombined)
+	h.waitFor("the combined change on GitHub", func() bool {
+		return gitq(t, remote, "rev-parse", "content/page") == gitq(t, h.dir, "rev-parse", "content/page")
+	})
+}
+
+func TestAChatThatCombinesAnUnsharedChangePushesNothing(t *testing.T) {
+	h := newSyncSetup(t, "", "true")
+	remote := filepath.Join(h.tmp, "remote.git")
+	gitq(t, h.tmp, "init", "-q", "--bare", remote)
+	gitq(t, h.dir, "remote", "add", "origin", remote)
+	h.svc.Projects = platform.ProjectMap{"site": {Dir: h.dir, Repo: "acme/site"}, "other": {Dir: h.tmp}}
+	h.svc.GitHub = &fakeGitHub{signedIn: true}
+	h.provider("fake-resolve-unshared", resolveTheirs)
+	chat := must(h.svc.StartSync("site", h.session, "fake-resolve-unshared"))
+	h.waitForPhase(chat, PhaseCombined)
+	h.waitForGone(chat)
+	if out := gitq(t, remote, "branch", "--list", "content/page"); out != "" {
+		t.Fatal("an unshared change was pushed:", out)
 	}
 }
