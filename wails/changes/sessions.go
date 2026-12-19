@@ -5,7 +5,7 @@ package changes
 // incoming commit. The change's branch stays untouched until Finish (#493).
 
 import (
-	"encoding/base64"
+	"encoding/hex"
 	"log"
 	"os"
 	"path/filepath"
@@ -34,11 +34,12 @@ type ConflictSessions struct {
 	Projects platform.Projects
 }
 
-// combineID is branch encoded to be safe in a URL and a path; branchOf decodes it.
-func combineID(branch string) string { return base64.RawURLEncoding.EncodeToString([]byte(branch)) }
+// combineID is branch encoded to be safe in a URL and a path, in lower case for disks that
+// fold case; branchOf decodes it.
+func combineID(branch string) string { return hex.EncodeToString([]byte(branch)) }
 
 func branchOf(id string) (string, bool) {
-	b, err := base64.RawURLEncoding.DecodeString(id)
+	b, err := hex.DecodeString(id)
 	branch := string(b)
 	return branch, err == nil && strings.HasPrefix(branch, "content/") && combineID(branch) == id
 }
@@ -101,7 +102,8 @@ func (c *ConflictSessions) Start(dir, projectID, branch, incoming string) (*Conf
 	if _, err := checked(dir, nil, nil, "worktree", "add", "--detach", "--quiet", wt, tip); err != nil {
 		return nil, err
 	}
-	status, _, stderr, err := gitRaw(wt, nil, nil, "merge", "--no-commit", "--no-ff", incoming)
+	// rerere off: a recorded resolution would be staged as a choice the writer never made.
+	status, _, stderr, err := gitRaw(wt, nil, nil, "-c", "rerere.enabled=false", "merge", "--no-commit", "--no-ff", "--no-verify-signatures", incoming)
 	if err == nil && status != 1 {
 		err = platform.GitErr("git merge failed: " + strings.TrimSpace(string(stderr)))
 	}
@@ -114,6 +116,10 @@ func (c *ConflictSessions) Start(dir, projectID, branch, incoming string) (*Conf
 
 // mergeHead is the worktree's MERGE_HEAD, or "" when it has none.
 func mergeHead(wt string) string {
+	// No .git: git would search the folders above for a repository.
+	if _, err := os.Stat(filepath.Join(wt, ".git")); err != nil {
+		return ""
+	}
 	status, out, _, err := gitRaw(wt, nil, nil, "rev-parse", "-q", "--verify", "MERGE_HEAD")
 	if err != nil || status != 0 {
 		return ""
@@ -225,6 +231,8 @@ func (c *ConflictSessions) Get(project, id string) (*ConflictSession, error) {
 }
 
 // List is projectID's combines: its combine worktrees that have MERGE_HEAD.
+// shortcut: re-reads every combine from git (merge-tree included) on each call; cache if
+// projects ever hold more than a handful of combines.
 func (c *ConflictSessions) List(projectID string) []ConflictSession {
 	list := []ConflictSession{}
 	dir, err := c.projectDir(projectID)
@@ -371,6 +379,9 @@ func (c *ConflictSessions) Abandon(project, id string) error {
 	l := platform.Lock(s.Dir)
 	l.Lock()
 	defer l.Unlock()
+	if s, err = c.Get(project, id); err != nil {
+		return err
+	}
 	_, _, _, _ = gitRaw(s.Worktree, nil, nil, "merge", "--abort")
 	removeCombine(s.Dir, s.Worktree)
 	return nil

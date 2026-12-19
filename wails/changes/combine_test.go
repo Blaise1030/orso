@@ -6,6 +6,7 @@ package changes
 import (
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -258,5 +259,37 @@ func TestLeftoverWorktreesWithoutMergeHeadAreUnlistedAndReplacedOnStart(t *testi
 			t.Fatal("branch moved")
 		}
 		must(0, c.Abandon("site", again.ID))
+	}
+}
+
+func TestCombineIDsDifferOnACaseInsensitiveDisk(t *testing.T) {
+	// APFS folds case: two ids that differ only in case would share a folder.
+	if id := combineID("content/Page-B"); strings.ToLower(id) != id {
+		t.Fatal("id has upper case:", id)
+	}
+}
+
+func TestStartIgnoresRecordedResolutions(t *testing.T) {
+	dir, tip, incoming := conflictFixture(t, "old\n", "mine\n", "latest\n")
+	gitq(t, dir, "config", "rerere.enabled", "true")
+	gitq(t, dir, "config", "rerere.autoupdate", "true")
+	exec.Command("git", "-C", dir, "merge", "-q", incoming).Run() // conflicts; rerere records the resolution below
+	write(t, filepath.Join(dir, "page.md"), "resolved earlier\n")
+	gitq(t, dir, "commit", "-q", "-am", "resolved")
+	gitq(t, dir, "reset", "-q", "--hard", tip)
+	c := newSessions(t, dir)
+	s := must(c.Start(dir, "site", "content/page", incoming))
+	if len(s.Choices) != 0 || gitq(t, s.Worktree, "ls-files", "-u") == "" {
+		t.Fatal("a recorded resolution was staged as a choice:", s.Choices)
+	}
+}
+
+func TestALeftoverFolderNeverReadsAnEnclosingRepository(t *testing.T) {
+	dir, _, incoming := conflictFixture(t, "old\n", "mine\n", "latest\n")
+	exec.Command("git", "-C", dir, "merge", "-q", incoming).Run() // conflicts: the enclosing repository is mid-merge
+	c := &ConflictSessions{StateDir: filepath.Join(dir, ".orso"), Projects: platform.ProjectMap{"site": {Dir: dir}}}
+	must(0, os.MkdirAll(combineDir(c, combineID("content/page")), 0o755))
+	if len(c.List("site")) != 0 {
+		t.Fatal("a folder with no .git was read as a combine")
 	}
 }
