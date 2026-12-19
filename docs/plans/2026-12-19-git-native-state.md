@@ -1,6 +1,6 @@
 # Git state from the repository: slice plan
 
-- Status: approved (2026-12-19)
+- Status: draft (Slice 7 added 2026-12-20; Slices 1–6 approved 2026-12-19)
 - Spec: docs/specs/2026-12-19-git-native-state.md
 - Parent: #491
 - Model: claude-opus-5-5 · review opus · generated 2026-12-19
@@ -12,6 +12,7 @@ graph LR
   S1 --> S5[S5 shared change pushed after combine]
   S2[S2 repo from origin]
   S6[S6 Get latest leaves no to-do]
+  S7[S7 titles from PR or branch]
 ```
 
 S1 (the walking skeleton of the main flow), S2 and S6 start in parallel. S3, S4 and S5 start when S1 merges, or stack on it (`gh stack`, [branching.md](../conventions/branching.md)). S3 and S4 are independent because the chat record keeps `conflictSessionId` (F2.8).
@@ -119,6 +120,24 @@ S1 (the walking skeleton of the main flow), S2 and S6 start in parallel. S3, S4 
 - Not in this slice: —
 - Done when: every criterion above has a passing test, the end-to-end test passes, the required checks are green, and the PR links this item
 
+## Slice 7: A change's title comes from its PR or its branch
+
+- Tracker:
+- Depends on: none
+- Flow: writer opens the task picker → sees each change titled by its PR, or by its branch name made readable
+- Acceptance criteria:
+  - F5.1: Given a change with a PR (open, draft or merged), when the task list is read, then its title is the PR's title, so a rename on GitHub shows on the next read.
+  - F5.2: Given a change with no PR, then its title is its branch name made readable: `content/` dropped, dashes to spaces, first letter capitalised (`content/fix-hero` → "Fix hero").
+  - F5.3: Creating a change or picking up a task no longer writes `branch.<b>.description`; an existing one is ignored.
+  - F5.4: Given GitHub can't be reached, then titles fall back to F5.2 and the list still loads.
+- End-to-end test: `e2e/specs/changes/titles-derived.spec.ts` (GitHub stub): create "Fix hero!" → picker shows "Fix hero" → share → stub renames the PR to "Hero refresh" → reload → picker shows "Hero refresh".
+- Unit tests: F5.1 (title from the PR list), F5.2 (readable branch name), F5.3 (no `description` written on create or pickup; an existing one ignored), F5.4 (GitHub error → fallback, 200).
+- Touches: `wails/changes/changes.go` (`branchTitle`, `CreateEnv`), `remote.go` (`SetTitle` removed), `http.go` (`list`, pickup at `:457`), the GitHub port's PR list (title field), `e2e/specs/changes/`
+- Builds: titles derived in `GET /api/changes`; removes `SetTitle` and the `description` writes.
+- Owner: Tasks & publishing  ·  Shared seams: the GitHub port (`wails/server/adapters.go`) if the PR list needs a title field
+- Not in this slice: renaming a change before it is shared.
+- Done when: every criterion above has a passing test, the end-to-end test passes, the required checks are green, and the PR links this item
+
 ## Criteria coverage
 
 | Criteria | Slice |
@@ -129,6 +148,7 @@ S1 (the walking skeleton of the main flow), S2 and S6 start in parallel. S3, S4 
 | F2.8, F2.9 | S4 |
 | F3.1, F3.2, F3.3 | S5 |
 | F4.1, F4.2 | S6 |
+| F5.1, F5.2, F5.3, F5.4 | S7 |
 
 ## Deployment
 

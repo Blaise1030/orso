@@ -1,6 +1,6 @@
 # Git state from the repository
 
-- Status: approved (2026-12-19)
+- Status: draft (F5 added 2026-12-20: titles derived; F1–F4 approved 2026-12-19)
 - Tracker: #491 (blocks #489)
 - Areas: `wails/projects`, `wails/changes` (sessions, conflicts, sync, http), `wails/chat` (sync record), `wails/server` (preview pruning, `PendingUpdate` wiring at `server.go:201`), `web/src/modules/changes`, `web/src/modules/projects`, `e2e/specs/changes/`
 - Model: claude-opus-5-5 · review opus · generated 2026-12-19
@@ -16,7 +16,7 @@ Orso keeps its own copies of facts git already knows. When git changes without o
 | "Finish Get latest at turn end" | daemon memory `s.pending` (`wails/changes/http.go:814,867`) | Lost on restart |
 | "Retry this share/publish after combining" | browser `pendingPush` (`web/src/modules/changes/store.ts:137`) | Lost on reload |
 
-The rest of change status is already read from git (up to date, shared, merged: `wails/changes/remote.go`) or from GitHub, which owns PR state. The branch title and task markers live in the repo's own git config (`branch.<b>.description`, `branch.<b>.orsoTask`). These stay as they are.
+The rest of change status is already read from git (up to date, shared, merged: `wails/changes/remote.go`) or from GitHub, which owns PR state. The task marker (`branch.<b>.orsoTask`) and the writer's note for a change (`branch.<b>.orsoDescription`, the PR body before it is shared) are things the writer said, not git facts; they stay in the repo's git config. The title (`branch.<b>.description`) is a copy: of the typed name (already in the branch slug) or of the PR title (already on GitHub). It is local-only, so a teammate or a fresh clone never sees it (F5).
 
 Terms:
 
@@ -73,6 +73,16 @@ The rule reads only git, so it doesn't depend on what started the combine (Share
 
 This replaces today's automatic finish at turn end with one more click, so that orso holds no to-do of its own.
 
+### F5: A change's title comes from its PR or its branch
+`writer opens the task picker → sees each change titled by its PR, or by its branch name made readable`
+
+- F5.1: Given a change with a PR (open, draft or merged), when the task list is read, then its title is the PR's title, so a rename on GitHub shows on the next read.
+- F5.2: Given a change with no PR, then its title is its branch name made readable: `content/` dropped, dashes to spaces, first letter capitalised (`content/fix-hero` → "Fix hero").
+- F5.3: Creating a change or picking up a task no longer writes `branch.<b>.description`; an existing one is ignored.
+- F5.4: Given GitHub can't be reached, then titles fall back to F5.2 and the list still loads.
+
+Trade-off: until a change is shared, its title is what the slug keeps of the typed name: lowercase, no punctuation, at most 48 characters (`slugify`, `wails/changes/changes.go:61`).
+
 ## Approach
 
 Each fact is read from git when it's needed, at the existing seam, so callers don't change:
@@ -80,6 +90,7 @@ Each fact is read from git when it's needed, at the existing seam, so callers do
 - **Remote:** `platformView.Get` (`registry.go:359`) and `Info.Repo` fill `Repo` from one `git config --get remote.origin.url`, parsed against the GitHub git URL (passed in through `projects.Options`); any git error gives `""`. About 40 readers of `p.Repo` stay as they are. That is one local git call per read; cache only if profiling shows it matters.
 - **Combines:** `ConflictSessions` keeps its methods (`Start`, `List`, `Get`, `Choose`, `Finish`, `Abandon`, `ActiveIDs`) but holds no map. Each method reads or changes the combine worktree. The id is derived from the branch, stable and safe in a URL, so `{id}` in today's routes still works.
 - **Reuse:** `discover` (merge-tree), `both()`, `ensureTip` and `AdvanceBranch` (`conflicts.go`); `prepare` and `RemoveWorktree` (`sync.go`). **Removed:** the in-memory map and TTL (`sessions.go`), `candidateTree` and `MergedTree` (the result preview's tree becomes `git write-tree` in the combine worktree), `dropStaleConflicts`, `s.pending`, and the web store's `pendingPush`.
+- **Titles:** `branchTitle` (`changes.go:259`) stops reading git config; `GET /api/changes` takes titles from the PR list it already fetches for `prState` (`http.go:319`), falling back to the readable branch name.
 - **Share after combining:** the web store drops `pendingPush`. After `conflicts/{id}/finish`, the daemon pushes when F3.1 holds and returns `{pushed: bool}`.
 
 Rejected:
@@ -117,13 +128,15 @@ Tests: Go tests restart the `Service` mid-combine (F2.4), move the branch outsid
 
 - Remotes other than GitHub (owner decision: they count as unconnected).
 - Combining more than one change at a time. Today's limit of one combine per change stays.
-- Moving the branch title and task markers out of git config.
+- Moving the task marker and the writer's note out of git config.
+- Renaming a change before it is shared.
 - PR state, which stays with GitHub.
 - Connect to GitHub (#489), which is specced on top of this.
 
 ## Open questions
 
-- None. Decided 2026-12-19:
+- F5 trade-off: an unshared change shows a lowercase, punctuation-free title (above). Accept, or keep the typed title in git config until the change is shared?
+- Decided 2026-12-19:
   - Q: F4.1, no automatic finish at turn end? → A: Accepted with the spec.
   - Q: F3.1, push after any combine on a shared change? → A: Accepted with the spec.
   - Q: Scope? → A: This spec first; #489's Connect spec is revised on top of it.
