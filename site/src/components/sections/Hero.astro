@@ -37,13 +37,13 @@ const tourLabels = {
 const headline = t("home.hero.headline");
 // Chinese has no spaces between words, so it animates as one phrase.
 const words = locale === "zh" ? [headline] : headline.split(" ");
-const alps = paintingSize("alps");
+const alps = paintingSize("daybreak");
 ---
 
 <section class="hero-painted relative isolate overflow-hidden bg-background pb-8 md:pb-12" id="product">
   <HeroLandscape
     client:load
-    src={paintingUrl("alps")}
+    src={paintingUrl("daybreak")}
     width={alps.width}
     height={alps.height}
     pauseLabel={t("home.hero.landscape.pause")}

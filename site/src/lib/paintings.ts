@@ -1,8 +1,8 @@
 /**
- * Figure-free Renaissance landscapes used as painted backdrops behind the product previews.
+ * Landscape art used as painted backdrops behind the product previews.
  * Files live in `public/paintings/`; sources and licences are listed in `public/paintings/CREDITS.md`.
  */
-export const paintings = {
+const classics = {
   danube: {
     file: "altdorfer-danube.webp",
     width: 1200,
@@ -45,11 +45,31 @@ export const paintings = {
   },
 } as const;
 
+export const paintings = {
+  ...classics,
+  daybreak: {
+    file: "alpine-daybreak.webp",
+    width: 1920,
+    height: 1080,
+    title: "Alpine Daybreak",
+    artist: "Orso",
+    date: "2026",
+  },
+  dusk: {
+    file: "hilltown-dusk.webp",
+    width: 1920,
+    height: 1080,
+    title: "Hilltown at Dusk",
+    artist: "Orso",
+    date: "2026",
+  },
+} as const;
+
 export type PaintingId = keyof typeof paintings;
 
 /** Picks a stable painting for a seed (e.g. a post id), so each card keeps the same backdrop. */
 export const paintingFor = (seed: string): PaintingId => {
-  const ids = Object.keys(paintings) as PaintingId[];
+  const ids = Object.keys(classics) as PaintingId[];
   // FNV-1a: small, stable hash.
   const n = [...seed].reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0, 2166136261);
   return ids[n % ids.length];

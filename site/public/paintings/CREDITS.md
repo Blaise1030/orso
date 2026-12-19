@@ -1,5 +1,9 @@
 # Painted backdrops
 
+*Alpine Daybreak* (`alpine-daybreak.webp`) and *Hilltown at Dusk* (`hilltown-dusk.webp`) are original landscapes generated with AI-written drawing code for Orso in 2026. Both are 1920 × 1080 WebP images.
+
+## Historical paintings
+
 Public-domain Renaissance landscapes used behind the product previews on the home page and as blog card covers. Every
 image is a landscape with no figures; two are cropped details of larger works so the staffage is
 out of frame. Each file is a resized, WebP-compressed copy of the Wikimedia Commons original.
