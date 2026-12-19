@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { api, type orsoEnv } from "../../../fixtures/daemon";
 import { expect, test } from "../../../fixtures/orso";
 
@@ -56,6 +58,24 @@ test("an 11ty site runs in the preview, and its posts are listed, edited and add
   expect(await home.text()).toContain("__orsoAppOrigins");
   const frame = page.frameLocator('[data-testid="preview-frame"]');
   await expect(frame.getByRole("heading", { level: 1, name: "Starter" })).toBeVisible({ timeout: 60_000 });
+
+  // A saved post reloads its open page in full through the proxy, so orso's bridge runs again.
+  // 11ty's in-place update (domDiff) would rebuild the page without the bridge's overlays and pins.
+  const direct = await page.context().newPage();
+  await direct.setExtraHTTPHeaders({ Authorization: `Bearer ${orso.token}` });
+  const access = await api(orso.origin, orso.token, "GET", `/api/projects/${id}/preview`);
+  const { port } = (await access.json()) as { port: number };
+  await direct.goto(`http://127.0.0.1:${port}/posts/second-post/`);
+  await direct.evaluate(() => Object.assign(window, { loadedBeforeSave: true }));
+  const file = path.join(orso.tmp, "projects", id, "src/content/posts/second-post.md");
+  const original = fs.readFileSync(file, "utf8");
+  fs.writeFileSync(file, original.replace(SAMPLES["second-post"], "Edited on disk"));
+  await expect(direct.getByRole("heading", { level: 1 })).toHaveText("Edited on disk", { timeout: 60_000 });
+  expect(await direct.evaluate(() => "loadedBeforeSave" in window)).toBe(false);
+  expect(await direct.content()).toContain("__orsoAppOrigins");
+  fs.writeFileSync(file, original);
+  await expect(direct.getByRole("heading", { level: 1 })).toHaveText(SAMPLES["second-post"], { timeout: 60_000 });
+  await direct.close();
 
   // F3.1: Content lists Posts with both samples.
   await page.getByTestId("workspace-tab-content").click();
