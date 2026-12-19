@@ -105,7 +105,7 @@ func (s *Service) StartSync(project, sessionID, provider string) (string, error)
 		if s.activeForProject(project) != nil {
 			return "", "", SyncRecord{}, SyncState{}, platform.Conflict("Combining is in progress.")
 		}
-		p, err := s.Projects.Get(project)
+		_, err := s.Projects.Get(project)
 		if err != nil {
 			return "", "", SyncRecord{}, SyncState{}, internal("project", err)
 		}
@@ -126,7 +126,7 @@ func (s *Service) StartSync(project, sessionID, provider string) (string, error)
 		}
 		chat := randomHex(8)
 		chatDir := filepath.Join(s.syncDir(), chat)
-		site := session.Worktree
+		site := session.Worktree // the chat works in the combine itself
 		files := make([]string, len(session.Files))
 		for i, f := range session.Files {
 			files[i] = f.Path
@@ -139,7 +139,7 @@ func (s *Service) StartSync(project, sessionID, provider string) (string, error)
 		record := SyncRecord{ID: chat, Provider: provider, Title: &title, CreatedAt: now, UpdatedAt: now,
 			Kind: KindSync, Cwd: &site, Sync: &stCopy}
 		if err := s.prepare(project, chatDir, session, record); err != nil {
-			RemoveWorktree(p.Dir, chatDir)
+			_ = os.RemoveAll(chatDir) // only the saved index: the combine is not the chat's
 			return "", "", SyncRecord{}, SyncState{}, internal("worktree", err)
 		}
 		return chat, site, record, st, nil
@@ -240,7 +240,9 @@ func (s *Service) EndSync(project, chat, phase, copy string) error {
 		_ = s.Chats.Cancel(project, chat)
 		s.Chats.Forget(project, chat)
 	}
-	s.restoreCombine(project, *updated)
+	if phase != PhaseCombined { // a landed chat's combine is finished: nothing to put back
+		s.restoreCombine(project, *updated)
+	}
 	// A chat from before #496 has a worktree of its own here.
 	s.discardWorktree(project, filepath.Join(s.syncDir(), chat))
 	return nil
@@ -248,7 +250,7 @@ func (s *Service) EndSync(project, chat, phase, copy string) error {
 
 // restoreCombine puts back the combine's index StartSync kept, and its files from that index:
 // what the agent edited, staged or added is undone. A combine that finished meanwhile (or a
-// chat with no copy) is left alone. Failures are logged.
+// chat with no saved index) is left alone. Failures are logged.
 func (s *Service) restoreCombine(project string, r SyncRecord) {
 	saved, err := os.ReadFile(filepath.Join(s.syncDir(), r.ID, "index"))
 	p, perr := s.Projects.Get(project)
@@ -283,7 +285,12 @@ func (s *Service) restoreCombine(project string, r SyncRecord) {
 		if !strings.HasPrefix(gitDir, filepath.Join(common, "worktrees")+string(filepath.Separator)) {
 			return errors.New("not a worktree of the project: " + gitDir)
 		}
-		if err := os.WriteFile(filepath.Join(gitDir, "index"), saved, 0o644); err != nil {
+		// Write then rename, so a crash never leaves the combine with half an index.
+		tmp := filepath.Join(gitDir, "index.orso-restore")
+		if err := os.WriteFile(tmp, saved, 0o600); err != nil {
+			return err
+		}
+		if err := os.Rename(tmp, filepath.Join(gitDir, "index")); err != nil {
 			return err
 		}
 		if _, err := checked(wt, nil, nil, "checkout-index", "-f", "-a", "-q"); err != nil {
@@ -317,8 +324,8 @@ func (s *Service) restoreCombine(project string, r SyncRecord) {
 	}
 }
 
-// Recover reconciles sync chats left by a restart. A working sync whose worktree still sits at
-// the recorded tip mid-merge with the recorded incoming side keeps going; anything else ends.
+// Recover reconciles sync chats left by a restart. A working sync whose combine is still at the
+// recorded tip mid-merge with the recorded incoming side keeps going; anything else ends.
 // Never moves a branch, commits, aborts a merge or checks anything out.
 func (s *Service) Recover() {
 	if s.Store == nil {

@@ -148,12 +148,13 @@ const deletionNote = computed(() => {
 });
 
 const finishBlocked = computed(
-  () => busy.value || previewLoading.value || !store.candidate?.complete || previews.value?.result.status === "invalid"
+  () => busy.value || combining.value || previewLoading.value || !store.candidate?.complete || previews.value?.result.status === "invalid"
     || (previews.value?.result.status === "ready" && !resultFrameReady.value && !textOnly.value),
 );
 /** Shown on hover over a disabled Save, so it always says why. */
 const finishReason = computed(() => {
   if (!finishBlocked.value || busy.value) return undefined;
+  if (combining.value) return "Wait for the assistant, or stop it, first.";
   if (!store.candidate?.complete) return "Choose a version for every part first.";
   if (previews.value?.result.status === "invalid") return "The site doesn't work with these choices. Try a different version.";
   return "Waiting for the preview of the result to load.";
@@ -196,7 +197,7 @@ async function abandon() {
         </div>
         <div class="flex items-center gap-2">
           <template v-if="!confirmAbandon">
-            <UButton color="neutral" variant="ghost" size="sm" label="Cancel" data-testid="abandon-conflict" @click="confirmAbandon = true" />
+            <UButton color="neutral" variant="ghost" size="sm" label="Cancel" data-testid="abandon-conflict" :disabled="combining" @click="confirmAbandon = true" />
           </template>
           <template v-else>
             <span class="text-muted text-sm">Stop and keep your task as it is?</span>
