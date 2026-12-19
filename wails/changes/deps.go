@@ -224,7 +224,5 @@ type Service struct {
 	Deps
 	Conflicts *ConflictSessions
 
-	updates   sync.Mutex // conflict_updates: Get latest and pushes, one at a time
-	pendingMu sync.Mutex
-	pending   map[string]bool // projects whose Get latest skipped the checkout
+	updates sync.Mutex // conflict_updates: Get latest and pushes, one at a time
 }

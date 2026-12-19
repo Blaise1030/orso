@@ -463,7 +463,7 @@ export const useChangesStore = defineStore("changes", () => {
     pendingSwitch.value = null;
   }
 
-  /** Refresh every view after a Get latest (ours, or one the daemon finished later). */
+  /** Refresh every view after a Get latest. */
   async function applyUpdate(id: string, result: ChangesUpdate) {
     await refreshTreeAndPreview();
     // Branch tips (and so "last edited") moved; a failed list refresh is not an update failure.

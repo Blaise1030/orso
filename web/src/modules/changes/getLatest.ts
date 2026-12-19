@@ -25,7 +25,7 @@ const DIVERGED =
   "Your copy of the live site has edits that are not on GitHub, so it was left as is. Ask a developer to bring it back in line with GitHub.";
 
 function skippedNote(result: ChangesUpdate): string | undefined {
-  return result.skipped ? "Your current task will update when your assistant finishes." : undefined;
+  return result.skipped ? "Your assistant is working on it. Sync again when it finishes." : undefined;
 }
 
 export function report(result: ChangesUpdate) {
@@ -45,7 +45,7 @@ export function report(result: ChangesUpdate) {
     return;
   }
   if (skipped) {
-    toast.info("Syncing with the live site", { description: skipped });
+    toast.info("Your current task wasn't updated", { description: skipped });
     return;
   }
   toast.success("Up to date with the live site", {
