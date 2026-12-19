@@ -27,6 +27,7 @@ var Templates = []Template{
 	{ID: "nuxt-starter", Name: "Nuxt", Description: "A minimal Nuxt site with Markdown posts.", Framework: "nuxt"},
 	{ID: "eleventy-starter", Name: "11ty", Description: "A minimal 11ty site with Markdown posts.", Framework: "eleventy"},
 	{ID: "sveltekit-starter", Name: "SvelteKit", Description: "A minimal SvelteKit site with Markdown posts.", Framework: "svelte"},
+	{ID: "react-router-starter", Name: "Remix (React Router)", Description: "A minimal React Router (Remix) site with Markdown posts.", Framework: "react-router"},
 }
 
 // DefaultTemplate is the template a project gets when none is named.
