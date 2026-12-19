@@ -176,6 +176,32 @@ func WhenGitReady(events *EventBus, work func()) *ReadyTask {
 	return t
 }
 
+// Every runs work every interval until stopped. Like WhenGitReady's task, Stop waits for the run
+// in progress, so a git it started never outlives the daemon.
+func Every(interval time.Duration, work func()) *ReadyTask {
+	t := &ReadyTask{stop: make(chan struct{}), done: make(chan struct{})}
+	go func() {
+		defer close(t.done)
+		tick := time.NewTicker(interval)
+		defer tick.Stop()
+		for {
+			select {
+			case <-t.stop:
+				return
+			case <-tick.C:
+			}
+			// A tick and a stop can be ready together; the stop wins.
+			select {
+			case <-t.stop:
+				return
+			default:
+				work()
+			}
+		}
+	}()
+	return t
+}
+
 // StopAll stops every task at once and waits up to within for the runs in progress. A run
 // still going then is left to finish on its own.
 func StopAll(tasks []*ReadyTask, within time.Duration) {

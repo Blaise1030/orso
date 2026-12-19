@@ -85,7 +85,7 @@ type Daemon struct {
 	runtimes   *assistant.RuntimeManager
 	git        *managedGit
 	stopFollow func()                // the managed-git and Node install subscribers
-	gitWaiting []*platform.ReadyTask // work that waited for git (composition::Subscribers)
+	gitWaiting []*platform.ReadyTask // work that waited for git (composition::Subscribers), and the periodic cleanup
 }
 
 // New builds the state and router (AppState::new + composition::build_router). It fails when
@@ -289,21 +289,12 @@ func (d *Daemon) Serve(ctx context.Context, ln net.Listener) error {
 			return projects.Identity(identity)
 		}),
 		d.changes.Previews.RerunWhenGitReady(d.events),
+		// The once-a-minute cleanup; listed here so shutdown waits for a run in progress too.
+		platform.Every(time.Minute, func() {
+			d.changes.Previews.Prune(d.changes.Conflicts.ActiveIDs())
+			d.changes.Sweep()
+		}),
 	}
-	stopCleanup := make(chan struct{})
-	go func() {
-		tick := time.NewTicker(time.Minute)
-		defer tick.Stop()
-		for {
-			select {
-			case <-stopCleanup:
-				return
-			case <-tick.C:
-				d.changes.Previews.Prune(d.changes.Conflicts.ActiveIDs())
-				d.changes.Sweep()
-			}
-		}
-	}()
 
 	srv := &http.Server{Handler: d.Handler, ReadHeaderTimeout: 30 * time.Second}
 	served := make(chan error, 1)
@@ -324,7 +315,6 @@ func (d *Daemon) Serve(ctx context.Context, ln net.Listener) error {
 		err = nil
 	}
 	d.Close()
-	close(stopCleanup)
 	return err
 }
 
