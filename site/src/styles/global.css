@@ -318,14 +318,12 @@
 [data-home-header] [data-send-link] {
   border-radius: var(--radius-full);
 }
-[data-home-header] a[download],
-[data-home-header] a[target="_self"] {
-  border-start-start-radius: var(--radius-full);
-  border-end-start-radius: var(--radius-full);
+[data-home-header] > .page > nav {
+  height: auto;
 }
+[data-home-header] a[target="_self"],
 [data-home-header] a[target="_self"] + button {
-  border-start-end-radius: var(--radius-full);
-  border-end-end-radius: var(--radius-full);
+  border-radius: 0;
 }
 @media (min-width: 64rem) and (width < 75rem) {
   [data-home-header] > .page > nav {
