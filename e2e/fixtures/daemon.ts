@@ -45,7 +45,7 @@ export type orsoEnv = {
     /** Serve a deployed site's page from the stub, at `${baseUrl}/sites{path}`. */
     addSitePage: (path: string, html: string) => void;
   };
-  /** Stop the daemon and start it again on the same folders; `origin` then names the new one. */
+  /** Stop the daemon and start it again on the same folders and port. */
   restart: () => Promise<void>;
   stop: () => Promise<void>;
 };
@@ -330,13 +330,13 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
     }) + "\n",
   );
 
-  const launch = (runtimeDir: string) => {
+  const launch = (runtimeDir: string, port = "0") => {
     const child = spawn(
       orsoBin(root, opts.bin),
       [
         "serve",
         "--port",
-        "0",
+        port,
         "--projects-dir",
         projectsDir,
         "--token",
@@ -475,7 +475,8 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
     },
     restart: async () => {
       if (!(await halt(daemon))) throw new Error("orso did not exit within 10s of SIGTERM");
-      ({ daemon, ready } = launch(runtimeDir));
+      // The same port, as the app has: the page's saved state is per origin.
+      ({ daemon, ready } = launch(runtimeDir, new URL(env.origin).port));
       env.origin = await ready;
     },
     stop: async () => {

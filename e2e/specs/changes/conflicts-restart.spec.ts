@@ -47,13 +47,13 @@ test("a combine and its choices survive a daemon restart", async ({ page, orso }
   await expect(page.getByTestId("conflict-progress")).toHaveText("1 of 2 decided");
 
   await orso.restart();
-  await page.goto(`${orso.origin}/?t=${token}`);
-  await page.goto(`${orso.origin}/p/${projectId}`);
+  await page.reload();
   await expect(page.getByTestId("sync-pick")).toBeVisible({ timeout: 60_000 });
   await page.getByTestId("sync-pick").click();
   await expect(page.getByTestId("conflict-view")).toBeVisible();
   await expect(page.getByTestId("conflict-progress")).toHaveText("1 of 2 decided");
-  await expect(page.getByTestId("conflict-item").first()).toContainText("Latest");
+  await expect(page.getByTestId("conflict-item").first()).toContainText("Live site version");
+  await expect(page.getByTestId("conflict-item").nth(1)).toContainText("Needs a decision");
 
   await page.getByTestId("conflict-item").nth(1).click();
   await page.getByTestId("keep-yours").click();
@@ -64,6 +64,9 @@ test("a combine and its choices survive a daemon restart", async ({ page, orso }
 
   const merged = git(projectDir, ["rev-parse", "HEAD"]);
   expect(git(projectDir, ["rev-list", "--parents", "-n", "1", merged])).toBe(`${merged} ${before} ${latest}`);
+  // Items are listed by path: about.html kept the live site's version, index.html yours.
+  expect(git(projectDir, ["show", `${merged}:about.html`])).toBe("<h1>Latest about.html</h1>");
+  expect(git(projectDir, ["show", `${merged}:index.html`])).toBe("<h1>Your index.html</h1>");
   const listed = await api(orso.origin, token, "GET", `/api/changes/conflicts?project=${projectId}`);
   expect((await listed.json()).sessions).toEqual([]);
 });

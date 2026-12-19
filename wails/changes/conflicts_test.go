@@ -215,7 +215,7 @@ func TestFinishChecksResultBuildEvenWhenPreviewWasNeverOpened(t *testing.T) {
 
 func TestConflictAPIListsChoicesAndFinishesOnlyItsProject(t *testing.T) {
 	dir, _, incoming := conflictFixture(t, "old\n", "mine\n", "latest\n")
-	a, svc := newServiceApp(t, Deps{Projects: platform.ProjectMap{"site": {Dir: dir}}})
+	a, svc := newServiceApp(t, Deps{StateDir: t.TempDir(), Projects: platform.ProjectMap{"site": {Dir: dir}}})
 	s := must(svc.Conflicts.Start(dir, "site", "content/page", incoming))
 	if code, v := a.call("GET", "/api/changes/conflicts?project=site", nil); code != 200 || v["sessions"].([]any)[0].(map[string]any)["id"] != s.ID {
 		t.Fatal(code, v)
@@ -253,7 +253,7 @@ func TestConflictAPIListsChoicesAndFinishesOnlyItsProject(t *testing.T) {
 
 func TestStaleConflictIsDroppedOnceTheBranchHoldsIncoming(t *testing.T) {
 	dir, _, incoming := conflictFixture(t, "old\n", "mine\n", "latest\n")
-	_, svc := newServiceApp(t, Deps{Projects: platform.ProjectMap{"site": {Dir: dir}}})
+	_, svc := newServiceApp(t, Deps{StateDir: t.TempDir(), Projects: platform.ProjectMap{"site": {Dir: dir}}})
 	must(svc.Conflicts.Start(dir, "site", "content/page", incoming))
 	svc.dropStaleConflicts("site")
 	if len(svc.Conflicts.List("site")) != 1 {

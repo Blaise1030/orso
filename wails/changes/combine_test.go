@@ -56,7 +56,8 @@ func TestStartMakesADetachedMidMergeWorktreeAndLeavesTheProjectAlone(t *testing.
 		gitq(t, wt, "rev-parse", "MERGE_HEAD") != incoming {
 		t.Fatal("worktree is not detached at the tip mid-merge")
 	}
-	got := must(c.Get("site", s.ID))
+	restarted := &ConflictSessions{StateDir: c.StateDir, Projects: c.Projects}
+	got := must(restarted.Get("site", s.ID))
 	if got.Branch != "content/a-b" || got.Tip != tip || got.Incoming != incoming {
 		t.Fatal("id does not round-trip to the branch:", got)
 	}
@@ -64,6 +65,26 @@ func TestStartMakesADetachedMidMergeWorktreeAndLeavesTheProjectAlone(t *testing.
 		read(t, filepath.Join(dir, "page.md")) != "mine\n" || gitq(t, dir, "rev-parse", "content/a-b") != tip {
 		t.Fatal("project folder touched")
 	}
+	if names(t, c.StateDir) != "combine" || names(t, filepath.Join(c.StateDir, "combine")) != "site" || names(t, filepath.Join(c.StateDir, "combine", "site")) != s.ID {
+		t.Fatal("something besides the worktree was recorded")
+	}
+}
+
+func names(t *testing.T, dir string) string {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, e := range entries {
+		out = append(out, e.Name())
+	}
+	return strings.Join(out, ",")
+}
+
+// worktrees is how many worktrees dir's repository has, its own checkout included.
+func worktrees(t *testing.T, dir string) int {
+	return strings.Count(gitq(t, dir, "worktree", "list", "--porcelain"), "worktree ")
 }
 
 func TestListIsTheWorktreesWithMergeHeadAndFilesComeFromMergeTree(t *testing.T) {
@@ -101,8 +122,9 @@ func TestEachChoiceIsStagedInTheWorktreeAndReadBack(t *testing.T) {
 			t.Fatal(choice, "not staged:", staged)
 		}
 		content := read(t, filepath.Join(s.Worktree, "page.md"))
-		want := map[Choice]string{Latest: "latest a", Yours: "mine a", Both: "mine a\nlatest a"}[choice]
-		if !strings.Contains(content, want) || gitq(t, s.Worktree, "diff", "--name-only") != "" {
+		want := map[Choice]string{Latest: "start\nlatest a\n" + seps + "end\n", Yours: "start\nmine a\n" + seps + "end\n",
+			Both: "start\nmine a\nlatest a\n" + seps + "end\n"}[choice]
+		if content != want || gitq(t, s.Worktree, "show", ":page.md")+"\n" != want || gitq(t, s.Worktree, "diff", "--name-only") != "" {
 			t.Fatal(choice, "file:", content)
 		}
 		if got := must(c.Get("site", s.ID)).Choices["page.md"]; got != choice {
@@ -131,7 +153,8 @@ func TestChoosingADeletedSideRemovesTheFile(t *testing.T) {
 	if !exists(filepath.Join(s.Worktree, "page.md")) {
 		t.Fatal("latest not restored")
 	}
-	if read(t, filepath.Join(s.Worktree, "page.md")) != "latest\n" || must(c.Get("site", s.ID)).Choices["page.md"] != Latest {
+	if read(t, filepath.Join(s.Worktree, "page.md")) != "latest\n" || gitq(t, s.Worktree, "show", ":page.md") != "latest" ||
+		must(c.Get("site", s.ID)).Choices["page.md"] != Latest {
 		t.Fatal("latest not restored")
 	}
 }
@@ -188,7 +211,7 @@ func TestFinishMovesTheBranchAndRemovesTheWorktreeOnlyFromTheOldTip(t *testing.T
 		read(t, filepath.Join(dir, "page.md")) != "latest\n" {
 		t.Fatal("branch not moved to the merge")
 	}
-	if exists(s.Worktree) || strings.Contains(gitq(t, dir, "worktree", "list"), s.Worktree) || len(c.List("site")) != 0 {
+	if exists(s.Worktree) || worktrees(t, dir) != 1 || len(c.List("site")) != 0 {
 		t.Fatal("worktree left behind")
 	}
 }
@@ -202,7 +225,7 @@ func TestAbandonAbortsAndRemovesTheWorktree(t *testing.T) {
 	if gitq(t, dir, "rev-parse", "content/page") != tip || gitq(t, dir, "status", "--porcelain") != "" {
 		t.Fatal("branch changed")
 	}
-	if exists(s.Worktree) || strings.Contains(gitq(t, dir, "worktree", "list"), s.Worktree) || len(c.List("site")) != 0 {
+	if exists(s.Worktree) || worktrees(t, dir) != 1 || len(c.List("site")) != 0 {
 		t.Fatal("worktree left behind")
 	}
 	if _, err := c.Get("site", s.ID); err == nil {
@@ -215,7 +238,7 @@ func TestLeftoverWorktreesWithoutMergeHeadAreUnlistedAndReplacedOnStart(t *testi
 	for _, leave := range map[string]func(wt string){
 		"stopped mid-start":              func(wt string) { gitq(t, wt, "merge", "--abort") },
 		"stopped after the merge commit": func(wt string) { gitq(t, wt, "commit", "-q", "-am", "combined") },
-		"stopped before worktree add":    func(wt string) { gitq(t, dir, "worktree", "remove", "--force", wt); os.MkdirAll(wt, 0o755) },
+		"stopped before worktree add":    func(wt string) { gitq(t, dir, "worktree", "remove", "--force", wt); must(0, os.MkdirAll(wt, 0o755)) },
 	} {
 		c := newSessions(t, dir)
 		s := must(c.Start(dir, "site", "content/page", incoming))
