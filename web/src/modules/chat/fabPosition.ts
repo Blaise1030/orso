@@ -11,7 +11,7 @@ export const FAB_KEY = "orso.chat.fab";
 export const FAB_SIZE = 36;
 export const FAB_MARGIN = 16;
 const GAP = 10;
-const PANEL_W = 384;
+const PANEL_W = 480;
 const PANEL_H = 640;
 
 /** Bottom-right corner. */
