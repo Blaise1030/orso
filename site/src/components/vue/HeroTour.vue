@@ -90,8 +90,8 @@ onBeforeUnmount(() => {
         </figure>
       </div>
 
-      <div class="mx-auto mt-5 flex w-fit max-w-full items-center gap-2 rounded-lg border border-line bg-surface/90 p-1 shadow-soft backdrop-blur-md md:mt-9">
-        <div ref="strip" class="relative flex min-w-0 gap-2 overflow-x-auto rounded-md">
+      <div class="mx-auto mt-5 flex w-fit max-w-full items-center gap-1 rounded-lg border border-line bg-surface/90 p-1 shadow-soft backdrop-blur-md md:mt-9 md:gap-2">
+        <div ref="strip" class="relative flex min-w-0 gap-1 overflow-x-auto rounded-md md:gap-2">
           <UButton
             v-for="(slide, index) in props.slides"
             :key="slide.shot.id"
@@ -99,7 +99,7 @@ onBeforeUnmount(() => {
             :variant="index === active ? 'solid' : 'ghost'"
             :aria-label="showLabel(slide)"
             :aria-current="index === active ? 'true' : undefined"
-            class="press relative shrink-0 overflow-hidden rounded-md px-3 py-2 text-small"
+            class="press relative shrink-0 overflow-hidden rounded-md px-1 py-1.5 text-label md:px-3 md:py-2 md:text-small"
             @click="go(index)"
           >
             {{ slide.label }}
@@ -118,7 +118,7 @@ onBeforeUnmount(() => {
           variant="outline"
           :icon="paused ? 'i-hugeicons-play' : 'i-hugeicons-pause'"
           :aria-label="paused ? props.labels.play : props.labels.pause"
-          class="press shrink-0 rounded-md"
+          class="press shrink-0 rounded-md max-md:size-7 max-md:justify-center max-md:p-1"
           @click="paused = !paused; holding = false"
         />
       </div>
