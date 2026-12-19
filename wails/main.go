@@ -35,7 +35,11 @@ var splash embed.FS
 
 func main() {
 	// Chat agents run this binary as $ORSO_HOOK_EXE: `ctl <cmd>` and the git launcher's `git-shim`.
-	if len(os.Args) >= 3 && os.Args[1] == "ctl" {
+	// `ctl` alone lists the commands instead of opening a second window.
+	if len(os.Args) >= 2 && os.Args[1] == "ctl" {
+		if len(os.Args) == 2 {
+			os.Exit(ctl.Run("help", nil))
+		}
 		os.Exit(ctl.Run(os.Args[2], os.Args[3:]))
 	}
 	if len(os.Args) > 1 && os.Args[1] == "git-shim" {

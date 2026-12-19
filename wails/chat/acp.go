@@ -130,6 +130,10 @@ type acpClient struct {
 	// until a new user message clears it.
 	cancelled bool
 	exited    bool
+	// guide is what the app tells every agent (orso ctl, changes, words to use); it goes ahead of
+	// this process's first prompt that completes, so new and resumed sessions both have it.
+	guide  string
+	guided bool
 
 	permMu      sync.Mutex
 	permissions map[string]openPermission
@@ -467,10 +471,15 @@ func (c *acpClient) prompt(ctx context.Context, sid, text string) error {
 	ch := make(chan rpcResult, 1)
 	c.pending[id] = ch
 	c.prompts[id] = true
+	blocks := []any{map[string]any{"type": "text", "text": text}}
+	withGuide := c.guide != "" && !c.guided
+	if withGuide {
+		// After the person's text, so an agent that reads a leading /command still sees it first.
+		blocks = append(blocks, map[string]any{"type": "text", "text": "<orso-app-instructions>\n" + c.guide + "\n</orso-app-instructions>"})
+	}
 	c.rpcMu.Unlock()
 	err := c.writeLocked(map[string]any{"jsonrpc": "2.0", "id": id, "method": "session/prompt",
-		"params": map[string]any{"sessionId": sid,
-			"prompt": []any{map[string]any{"type": "text", "text": text}}}})
+		"params": map[string]any{"sessionId": sid, "prompt": blocks}})
 	c.stdinMu.Unlock()
 	if err != nil {
 		c.unregister(id)
@@ -487,6 +496,10 @@ func (c *acpClient) prompt(ctx context.Context, sid, text string) error {
 	}
 	c.rpcMu.Lock()
 	delete(c.prompts, id)
+	// Only a turn that ran used the guide up; a busy or failed prompt sends it again.
+	if withGuide {
+		c.guided = true
+	}
 	c.rpcMu.Unlock()
 	var out struct {
 		StopReason any `json:"stopReason"`

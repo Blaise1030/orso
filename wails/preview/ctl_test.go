@@ -23,8 +23,9 @@ func (h *fakeHooks) TokenMatches(project, token string) bool {
 
 type ctlEnv struct {
 	*shotEnv
-	hooks *fakeHooks
-	app   http.Handler
+	hooks   *fakeHooks
+	app     http.Handler
+	actions *Actions
 }
 
 func newCtlEnv(t *testing.T) *ctlEnv {

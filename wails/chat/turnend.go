@@ -37,9 +37,8 @@ func WireTurnEnd(m *Manager, d TurnEndDeps) {
 }
 
 func turnEnd(m *Manager, d TurnEndDeps, ended TurnEnded) {
-	ids := map[string]any{"projectId": ended.ProjectID}
-	d.Events.Emit("preview.reload", ids)
-	d.Events.Emit("content.refresh", ids)
+	// No preview.reload: the dev server hot-reloads edits, and a remount would drop the page's state.
+	d.Events.Emit("content.refresh", map[string]any{"projectId": ended.ProjectID})
 	summary := ended.Summary
 	if p, err := d.Projects.Get(ended.ProjectID); err == nil {
 		if files, err := checkpoints.ChangedPaths(p.Dir); err == nil && len(files) > 0 {

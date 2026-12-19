@@ -223,6 +223,20 @@ describe("PreviewPanel", () => {
     floating.unmount();
   });
 
+  it("shows a loading state until the frame loads, and again on reload", async () => {
+    const w = await mountPanel("ready", {}, { attach: true });
+    const loading = () => w.find('[data-testid="preview-frame-loading"]').exists();
+    expect(loading()).toBe(true);
+    expect(w.get('[data-testid="preview-frame-loading"]').text()).toContain("Loading page…");
+    frameEl(w).dispatchEvent(new Event("load"));
+    await flushPromises();
+    expect(loading()).toBe(false);
+    usePreviewStore().reload();
+    await flushPromises();
+    expect(loading()).toBe(true);
+    w.unmount();
+  });
+
   it("reopens the page the frame was on when the view reloads", async () => {
     const w = await mountPanel();
     // The frame reports where the reader went (the injected bridge forwards it); the agent's
@@ -980,5 +994,133 @@ describe("PreviewPanel", () => {
     await flushPromises();
     expect(w.find("[data-testid='status-dot']").attributes("data-state")).toBe("ready");
     w.unmount();
+  });
+
+  describe("the agent using the preview", () => {
+    /** Reduced motion: no glide, so the steps happen without long waits. */
+    const still = () =>
+      vi.spyOn(window, "matchMedia").mockImplementation(
+        (q: string) => ({ matches: q.includes("reduce"), media: q, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList,
+      );
+    const ops = (sent: { message: Record<string, unknown> }[]) => sent.map((s) => s.message.op);
+
+    it("finds the element, shows the pointer and glow, clicks, and answers the daemon", async () => {
+      still();
+      const answerAction = vi.fn(async () => ({ ok: true }));
+      const claimAction = vi.fn(async () => ({ ok: true }));
+      const w = await mountPanel("ready", { answerAction, claimAction }, { attach: true });
+      const { sent } = await bridgeWindow(w);
+      hDaemon.daemon.emit({ type: "preview.act", projectId: "site-1", requestId: "r1", action: "click", selector: "#buy", text: "" });
+      await flushPromises();
+      expect(ops(sent)).toContain("act:find");
+      const find = sent.find((s) => s.message.op === "act:find")!.message;
+      expect(find).toMatchObject({ action: "click", selector: "#buy" });
+      expect(w.find("[data-testid='preview-agent-glow']").exists()).toBe(true);
+      expect(w.text()).toContain("The assistant is using the preview");
+
+      fromFrame(w, { op: "act:at", id: find.id, x: 140, y: 50, element: "<button> Buy", name: "Buy" });
+      await vi.waitFor(() => expect(ops(sent)).toContain("act:do"));
+      const act = sent.find((s) => s.message.op === "act:do")!.message;
+      expect(act).toMatchObject({ action: "click", x: 140, y: 50 });
+      expect(w.find("[data-testid='preview-agent-pointer']").exists()).toBe(true);
+      expect(w.text()).toContain("Clicking Buy");
+
+      fromFrame(w, { op: "act:done", id: act.id });
+      await vi.waitFor(() => expect(answerAction).toHaveBeenCalledWith("site-1", "r1", { action: "click", element: "<button> Buy" }));
+      await vi.waitFor(() => expect(w.find("[data-testid='preview-agent-glow']").exists()).toBe(false));
+      w.unmount();
+    });
+
+    it("passes the page's reason back when it can't act, and ignores another project's request", async () => {
+      still();
+      const answerAction = vi.fn(async () => ({ ok: true }));
+      const claimAction = vi.fn(async () => ({ ok: true }));
+      const w = await mountPanel("ready", { answerAction, claimAction }, { attach: true });
+      const { sent } = await bridgeWindow(w);
+      hDaemon.daemon.emit({ type: "preview.act", projectId: "other", requestId: "r0", action: "click", selector: "#a", text: "" });
+      await flushPromises();
+      expect(ops(sent)).not.toContain("act:find");
+
+      hDaemon.daemon.emit({ type: "preview.act", projectId: "site-1", requestId: "r2", action: "type", selector: "#q", text: "hi" });
+      await flushPromises();
+      expect(ops(sent)).toContain("act:find");
+      const find = sent.find((s) => s.message.op === "act:find")!.message;
+      fromFrame(w, { op: "act:at", id: find.id, error: 'Nothing on the page matches "#q".' });
+      await vi.waitFor(() => expect(answerAction).toHaveBeenCalledWith("site-1", "r2", { error: 'Nothing on the page matches "#q".' }));
+      expect(ops(sent)).not.toContain("act:do");
+      w.unmount();
+    });
+
+    it("acts only once it has claimed the request, so two open windows don't both click", async () => {
+      still();
+      const answerAction = vi.fn(async () => ({ ok: true }));
+      const claimAction = vi.fn(async () => {
+        throw new Error("another window is taking this action");
+      });
+      const w = await mountPanel("ready", { answerAction, claimAction }, { attach: true });
+      const { sent } = await bridgeWindow(w);
+      hDaemon.daemon.emit({ type: "preview.act", projectId: "site-1", requestId: "r3", action: "click", selector: "#buy", text: "" });
+      await flushPromises();
+      expect(claimAction).toHaveBeenCalledWith("site-1", "r3");
+      expect(ops(sent)).not.toContain("act:find");
+      expect(answerAction).not.toHaveBeenCalled();
+      expect(w.find("[data-testid='preview-agent-glow']").exists()).toBe(false);
+      w.unmount();
+    });
+
+    it("types the agent's text into the field it found", async () => {
+      still();
+      const answerAction = vi.fn(async () => ({ ok: true }));
+      const claimAction = vi.fn(async () => ({ ok: true }));
+      const w = await mountPanel("ready", { answerAction, claimAction }, { attach: true });
+      const { sent } = await bridgeWindow(w);
+      hDaemon.daemon.emit({ type: "preview.act", projectId: "site-1", requestId: "r4", action: "type", selector: "#q", text: "hi there" });
+      await flushPromises();
+      expect(ops(sent)).toContain("act:find");
+      const find = sent.find((s) => s.message.op === "act:find")!.message;
+      fromFrame(w, { op: "act:at", id: find.id, x: 10, y: 20, element: "<input> Search", name: "Search" });
+      await vi.waitFor(() => expect(ops(sent)).toContain("act:do"));
+      const act = sent.find((s) => s.message.op === "act:do")!.message;
+      expect(act).toMatchObject({ action: "type", text: "hi there", find: find.id });
+      expect(w.text()).toContain("Typing into Search");
+      fromFrame(w, { op: "act:done", id: act.id });
+      await vi.waitFor(() => expect(answerAction).toHaveBeenCalledWith("site-1", "r4", { action: "type", element: "<input> Search" }));
+      w.unmount();
+    });
+
+    it("gives up within its time limit and never clicks after the daemon stopped waiting", async () => {
+      still();
+      const answerAction = vi.fn(async () => ({ ok: true }));
+      const claimAction = vi.fn(async () => ({ ok: true }));
+      const w = await mountPanel("ready", { answerAction, claimAction }, { attach: true });
+      const { sent } = await bridgeWindow(w);
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+      try {
+        hDaemon.daemon.emit({ type: "preview.act", projectId: "site-1", requestId: "r5", action: "click", selector: "#slow", text: "" });
+        await flushPromises();
+        expect(ops(sent)).toContain("act:find");
+        const find = sent.find((s) => s.message.op === "act:find")!.message;
+        // The daemon waits 9 s; the window must have answered before then.
+        await vi.advanceTimersByTimeAsync(7500);
+        expect(answerAction).toHaveBeenCalledWith("site-1", "r5", { error: expect.stringMatching(/didn't answer/) });
+        // The page answers late: nothing is clicked.
+        fromFrame(w, { op: "act:at", id: find.id, x: 1, y: 1, element: "<a>", name: "a" });
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(ops(sent)).not.toContain("act:do");
+      } finally {
+        vi.useRealTimers();
+      }
+      w.unmount();
+    });
+
+    it("opens the page the agent asks for", async () => {
+      const w = await mountPanel("ready");
+      hDaemon.daemon.emit({ type: "preview.navigate", projectId: "other", path: "/nope" });
+      hDaemon.daemon.emit({ type: "preview.navigate", projectId: "site-1", path: "/blog?page=2" });
+      await flushPromises();
+      expect(address(w)).toBe("/blog?page=2");
+      expect(frameEl(w).src).toContain("/blog?page=2");
+      w.unmount();
+    });
   });
 });

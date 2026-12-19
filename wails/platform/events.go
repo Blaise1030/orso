@@ -12,6 +12,8 @@ import (
 const (
 	ChangeMerged    = "change.merged"    // {projectId, repo, pr}
 	PreviewCapture  = "preview.capture"  // {projectId, requestId, path, device}
+	PreviewAct      = "preview.act"      // {projectId, requestId, action, selector, text}
+	PreviewNavigate = "preview.navigate" // {projectId, path}
 	PluginInstalled = "plugin.installed" // {projectId, pluginId}
 	PluginRemoved   = "plugin.removed"   // {projectId, pluginId}
 )

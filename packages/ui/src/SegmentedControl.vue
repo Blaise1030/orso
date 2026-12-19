@@ -83,7 +83,13 @@ const segmentClass = (active: boolean) => [
       @click="!linked(item) && emit('update:modelValue', item.value)"
     >
       <UIcon v-if="item.icon" :name="item.icon" class="size-3.5 shrink-0" aria-hidden="true" />
-      <span :class="{ 'sr-only': collapseInactive && item.icon && item.value !== modelValue }">{{ item.label }}</span>
+      <!-- In a tight project rail (`@container/rail`) the selected one goes icon-only too; screen readers keep the name. -->
+      <span
+        :class="{
+          'sr-only': collapseInactive && item.icon && item.value !== modelValue,
+          '@max-xl/rail:sr-only': collapseInactive && item.icon,
+        }"
+      >{{ item.label }}</span>
       <span
         v-if="item.badge"
         :class="[

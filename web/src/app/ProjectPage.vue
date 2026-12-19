@@ -186,7 +186,7 @@ const TOUR: CoachStep[] = [
             <ChangesBranchPicker
               :project-id="project.id"
               badge
-              :button-class="changes.syncsWithLive ? 'h-7 min-w-0 max-w-56 rounded-e-none' : 'h-7 min-w-0 max-w-56'"
+              :button-class="changes.syncsWithLive ? 'h-7 min-w-0 max-w-56 @max-xl/rail:max-w-32 rounded-e-none' : 'h-7 min-w-0 max-w-56 @max-xl/rail:max-w-32'"
             />
             <!-- On the live site too: it pulls GitHub's main into your copy. -->
             <GetLatestButton
@@ -195,9 +195,9 @@ const TOUR: CoachStep[] = [
             />
           </div>
         </template>
-        <template #footer="{ reviewing }">
+        <template #footer="{ reviewing, fold }">
           <!-- Task controls and the chat belong to your own work, so they step aside while reviewing. App settings live in the app menu (⌘,). -->
-          <TaskActions v-if="!reviewing" :project-id="project.id" :repo="project.repo ?? null" />
+          <TaskActions v-if="!reviewing" :project-id="project.id" :repo="project.repo ?? null" :fold="fold" />
           <UTooltip v-if="sidebarChat && !reviewing" :text="dockedChatOpen ? 'Hide chat' : 'Show chat'" :kbds="bindingKbds('chat')" :content="{ side: 'bottom' }">
             <UButton
               type="button"

@@ -46,7 +46,15 @@ export type BridgeMessage =
   | { type: typeof BRIDGE_TYPE; op: "error"; error: PageError }
   | { type: typeof BRIDGE_TYPE; op: "error-cleared" }
   /** Full-page mode (the canvas): the page's whole height in CSS px. */
-  | { type: typeof BRIDGE_TYPE; op: "size"; height: number };
+  | { type: typeof BRIDGE_TYPE; op: "size"; height: number }
+  /**
+   * The element an agent action (`act:find`) names, scrolled into view: where its centre is in
+   * the frame's viewport px, and how to describe it; or why it can't be used.
+   */
+  | { type: typeof BRIDGE_TYPE; op: "act:at"; id: number; x: number; y: number; element: string; name: string }
+  | { type: typeof BRIDGE_TYPE; op: "act:at"; id: number; error: string }
+  /** The action's input landed (`act:do`), or why it didn't. */
+  | { type: typeof BRIDGE_TYPE; op: "act:done"; id: number; error?: string };
 
 const isString = (value: unknown): value is string => typeof value === "string";
 const optionalString = (value: unknown) => value === undefined || isString(value);
@@ -104,6 +112,15 @@ export function isBridgeMessage(data: unknown): data is BridgeMessage {
     );
   }
   const shotId = (n: unknown) => typeof n === "number" && Number.isInteger(n) && n > 0;
+  // Agent actions: text from the page is only shown and handed to the agent (tidied by the daemon), capped here.
+  const short = (v: unknown, max: number) => isString(v) && v.length <= max;
+  if (message.op === "act:at") {
+    if (!shotId(message.id)) return false;
+    if (message.error !== undefined) return short(message.error, 1000);
+    const sane = (n: unknown) => typeof n === "number" && Number.isFinite(n) && Math.abs(n) <= 1e7;
+    return sane(message.x) && sane(message.y) && short(message.element, 200) && short(message.name, 200);
+  }
+  if (message.op === "act:done") return shotId(message.id) && (message.error === undefined || short(message.error, 1000));
   if (message.op === "pick-shot") return shotId(message.id) && isString(message.screenshot) && PNG_DATA_URL.test(message.screenshot);
   if (message.op !== "pick") return false;
   if (message.shot !== undefined && !shotId(message.shot)) return false;

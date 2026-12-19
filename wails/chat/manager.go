@@ -186,6 +186,10 @@ type stopGate struct{ entered, release chan struct{} }
 
 // Manager holds every live chat. It is safe for concurrent use.
 type Manager struct {
+	// Guide is what every agent is told about working in orso (assistant.AgentGuide); the daemon
+	// sets it. Empty sends nothing.
+	Guide string
+
 	mu       sync.Mutex
 	chats    map[key]*entry
 	stopping map[string]bool // projects inside StopProject; cleared only once they have no entries
@@ -301,8 +305,9 @@ func (m *Manager) start(project, chat, cwd string, argv, env []string) (*liveCha
 		m.clearReservation(k, mine)
 		return nil, err
 	}
-	// shortcut: the Cursor project rule (assistant::providers::write_cursor_rule) is not
-	// written; add it when the assistant port exposes it.
+	// Every agent hears how to work in orso (and its `orso ctl` commands) with its first prompt;
+	// this replaces the Cursor-only project rule, which was never written.
+	client.guide = m.Guide
 
 	l := &liveChat{client: client, acpSessionID: sid, hookToken: token, project: project, chat: chat,
 		cwd: cwd, cancel: mine.cancel, history: LoadTranscript(m.stateDir, project, chat),

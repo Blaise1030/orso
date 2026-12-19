@@ -20,13 +20,17 @@ type HookTokens interface {
 	TokenMatches(project, token string) bool
 }
 
-// RegisterCtl adds /api/ctl/{preview-status,restart-preview,refresh-preview,screenshot}.
+// RegisterCtl adds /api/ctl/{preview-status,restart-preview,refresh-preview,screenshot,click,hover,type}.
 func RegisterCtl(mux *http.ServeMux, s *Service, hooks HookTokens, events Events) {
 	c := ctl{s, hooks, events}
 	mux.HandleFunc("POST /api/ctl/preview-status", c.previewStatus)
 	mux.HandleFunc("POST /api/ctl/restart-preview", c.restartPreview)
 	mux.HandleFunc("POST /api/ctl/refresh-preview", c.refreshPreview)
 	mux.HandleFunc("POST /api/ctl/screenshot", c.screenshot)
+	mux.HandleFunc("POST /api/ctl/navigate", c.navigate)
+	for _, kind := range ActKinds {
+		mux.HandleFunc("POST /api/ctl/"+kind, c.act(kind))
+	}
 }
 
 type ctl struct {
@@ -42,7 +46,11 @@ func (c ctl) authorize(r *http.Request, more ...any) (string, error) {
 		Project *string `json:"project"`
 		Token   *string `json:"token"`
 	}
-	b, err := io.ReadAll(r.Body)
+	// Any local process can reach these routes (no daemon token): read at most ctlBodyMax.
+	b, err := io.ReadAll(io.LimitReader(r.Body, ctlBodyMax+1))
+	if err == nil && len(b) > ctlBodyMax {
+		err = errTooLarge
+	}
 	if err == nil {
 		err = json.Unmarshal(b, &req)
 	}
@@ -64,6 +72,11 @@ func (c ctl) authorize(r *http.Request, more ...any) (string, error) {
 }
 
 var errMissing = errors.New("missing field")
+
+// ctlBodyMax fits the largest ctl body (a 500-byte selector and 2,000 characters of text).
+const ctlBodyMax = 16 << 10
+
+var errTooLarge = errors.New("body too large")
 
 // PreviewStatus is {devserver, port, previewPath: "/", message?} (ctl preview_status_value);
 // message is the output tail while crashed.
@@ -145,6 +158,45 @@ func (c ctl) screenshot(w http.ResponseWriter, r *http.Request) {
 		shot, err = c.s.Screenshots.Request(r.Context(), id, want.Path, want.Device)
 	}
 	platform.Reply(w, 200, shot, err)
+}
+
+// navigate opens a page of the site in the app's preview, {project, token, path}: answers
+// {ok, path} once the app is told (like refresh-preview, it doesn't wait for the page to load).
+func (c ctl) navigate(w http.ResponseWriter, r *http.Request) {
+	var want struct{ Path string }
+	id, err := c.authorize(r, &want)
+	if err == nil && want.Path == "" {
+		err = platform.BadReq("--path is required, like /blog")
+	}
+	if err == nil {
+		want.Path, _, err = ShotTarget(want.Path, "")
+	}
+	if err == nil {
+		err = c.s.shotReady(id)
+	}
+	if err == nil {
+		c.events.Emit("preview.navigate", map[string]any{"projectId": id, "path": want.Path})
+	}
+	platform.Reply(w, 200, map[string]any{"ok": true, "path": want.Path}, err)
+}
+
+// act has the app use the preview, {project, token, selector, text?}: answers {action, element}.
+func (c ctl) act(kind string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var res any
+		var want struct{ Selector, Text string }
+		id, err := c.authorize(r, &want)
+		if err == nil {
+			err = ActTarget(kind, want.Selector, want.Text)
+		}
+		if err == nil {
+			err = c.s.shotReady(id)
+		}
+		if err == nil {
+			res, err = c.s.Actions.Request(r.Context(), id, kind, want.Selector, want.Text)
+		}
+		platform.Reply(w, 200, res, err)
+	}
 }
 
 // AuthorizeHook parses a ctl body {project, token} and checks the live chat's hook token; the
