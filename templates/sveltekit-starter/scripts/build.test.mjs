@@ -50,3 +50,13 @@ test("every page shares the one layout, src/routes/+layout.svelte", () => {
     assert.ok(html.includes('class="brand"'), `${route} is not in the layout`);
   }
 });
+
+test("no post's Markdown ships to the browser: pages are prerendered on the server", () => {
+  const assets = fs.readdirSync(path.join(out, "_app"), { recursive: true }).filter((file) => file.endsWith(".js"));
+  for (const file of fs.readdirSync("src/content/posts")) {
+    const body = fs.readFileSync(path.join("src/content/posts", file), "utf8").split(/^---$/m).pop().trim().slice(0, 40);
+    for (const asset of assets) {
+      assert.ok(!fs.readFileSync(path.join(out, "_app", asset), "utf8").includes(body), `${file} is in _app/${asset}`);
+    }
+  }
+});

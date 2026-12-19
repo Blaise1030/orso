@@ -7,7 +7,9 @@ Minimal SvelteKit site in plain JavaScript (Svelte 5), built as a static site (`
 
 - `/`: `src/routes/+page.svelte`
 - `/posts/`: `src/routes/posts/+page.svelte`
-- `/posts/{slug}/`: `src/routes/posts/[slug]/+page.svelte`, loaded by `+page.js` beside it
+- `/posts/{slug}/`: `src/routes/posts/[slug]/+page.svelte`
+- Each posts page gets its data from the `+page.server.js` beside it, which runs only on the
+  server, so the Markdown and `marked` never ship to the browser. Keep post reading there.
 - Every page shares `src/routes/+layout.svelte`, which imports the one stylesheet, `src/app.css`.
   `src/routes/+layout.js` prerenders every page and ends every address in a slash.
 

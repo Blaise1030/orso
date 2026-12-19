@@ -23,7 +23,7 @@ Then open http://localhost:5173.
   `hello-orso.md` is shown at `/posts/hello-orso/`.
 
 The post pages are `src/routes/posts/+page.svelte` (the list) and
-`src/routes/posts/[slug]/+page.svelte` (one post). `src/lib/posts.js` reads the Markdown files with
+`src/routes/posts/[slug]/+page.svelte` (one post); the `+page.server.js` beside each loads its posts. `src/lib/posts.js` reads the Markdown files with
 Vite's `import.meta.glob`.
 
 ## Publish it
