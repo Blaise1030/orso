@@ -3,6 +3,7 @@ package projects
 // Route contracts for templates (docs/conventions/testing.md § Route contracts).
 
 import (
+	"maps"
 	"net/http"
 	"os"
 	"testing"
@@ -21,8 +22,10 @@ func TestTemplatesRouteListsTheTemplatesInOrder(t *testing.T) {
 			t.Errorf("templates[%d] = %v, want %+v", i, got, tpl)
 		}
 	}
-	if first := list[0].(map[string]any); first["id"] != "astro-starter" {
-		t.Errorf("first template is %v, want astro-starter", first["id"])
+	astro := map[string]any{"id": "astro-starter", "name": "Astro",
+		"description": "A blog-ready Astro site with Markdown posts.", "framework": "astro"}
+	if first := list[0].(map[string]any); !maps.Equal(first, astro) {
+		t.Errorf("first template is %v, want %v", first, astro)
 	}
 }
 

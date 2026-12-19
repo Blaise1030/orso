@@ -61,7 +61,7 @@ describe("TemplateGallery", () => {
   it("shows one card per template from GET /api/templates, in the response's order", async () => {
     const g = await mountGallery();
     expect(api.templates).toHaveBeenCalledOnce();
-    const cards = g.findAll("[data-testid^='template-'][data-testid$='-starter']");
+    const cards = g.findAll("button");
     expect(cards.map((c) => c.attributes("data-testid"))).toEqual([
       "template-astro-starter",
       "template-nextjs-starter",
