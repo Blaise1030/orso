@@ -22,9 +22,9 @@ const created: Project = { id: "landing", name: "Landing", port: 4000, devserver
 let api: { templates: ReturnType<typeof vi.fn>; createProject: ReturnType<typeof vi.fn> };
 let w: VueWrapper | undefined;
 
-async function mountGallery() {
+async function mountGallery(templates = TEMPLATES) {
   api = {
-    templates: vi.fn(async () => ({ templates: TEMPLATES })),
+    templates: vi.fn(async () => ({ templates })),
     createProject: vi.fn(async () => created),
   };
   h.daemon = createFakeDaemon(api);

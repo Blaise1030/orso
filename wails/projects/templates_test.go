@@ -255,6 +255,10 @@ var minimalTemplates = map[string]struct{ deps, readme []string }{
 		deps:   []string{"next", "react", "react-dom", "marked"},
 		readme: []string{"src/app/page.js", "src/app/layout.js", "src/app/globals.css", "src/content/posts/"},
 	},
+	"nuxt-starter": {
+		deps:   []string{"nuxt", "@nuxt/content"},
+		readme: []string{"src/pages/index.vue", "src/app.vue", "src/assets/main.css", "src/content/posts/"},
+	},
 }
 
 // F5.7, F5.8, for every new template: only allowed dependencies, and a README that gets a reader
@@ -287,6 +291,12 @@ func TestEveryNewTemplateIsMinimalAndEasyToStart(t *testing.T) {
 				t.Errorf("%s: README.md does not mention %s", tpl.ID, want)
 			}
 		}
+		// The first code block is the clone-to-running steps: at most three commands.
+		if _, steps, ok := strings.Cut(readme, "```bash\n"); !ok {
+			t.Errorf("%s: README.md has no bash block of steps to run it", tpl.ID)
+		} else if steps, _, _ = strings.Cut(steps, "```"); strings.Count(steps, "\n") > 3 {
+			t.Errorf("%s: README.md takes more than three commands to run it:\n%s", tpl.ID, steps)
+		}
 		for _, f := range rule.readme {
 			if !exists(filepath.Join(dir, f)) {
 				t.Errorf("%s: README.md names %s, which the template does not have", tpl.ID, f)
@@ -294,7 +304,9 @@ func TestEveryNewTemplateIsMinimalAndEasyToStart(t *testing.T) {
 		}
 		var styles []string
 		for _, f := range files(t, dir) {
-			if strings.HasPrefix(f, "node_modules/") || strings.HasPrefix(f, ".next/") || strings.HasPrefix(f, "out/") {
+			if strings.HasPrefix(f, "node_modules/") || strings.HasPrefix(f, ".next/") ||
+				strings.HasPrefix(f, "out/") || strings.HasPrefix(f, ".nuxt/") ||
+				strings.HasPrefix(f, ".output/") || strings.HasPrefix(f, ".data/") {
 				continue
 			}
 			if ext := filepath.Ext(f); ext == ".css" || ext == ".scss" || ext == ".sass" || ext == ".less" {

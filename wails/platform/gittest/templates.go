@@ -22,7 +22,9 @@ func SeedTemplates(t testing.TB, root string) string {
 		t.Fatal(cacheErr)
 	}
 	bare := filepath.Join(root, "Blaise1030", "orso.git")
-	for _, args := range [][]string{{"clone", "-q", "--bare", cache, bare}, {"-C", bare, "config", "uploadpack.allowFilter", "true"}} {
+	// No background gc after a test pushes to it: it would still be writing when the test removes it.
+	for _, args := range [][]string{{"clone", "-q", "--bare", cache, bare}, {"-C", bare, "config", "uploadpack.allowFilter", "true"},
+		{"-C", bare, "config", "receive.autogc", "false"}} {
 		if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v\n%s", args, err, out)
 		}
@@ -41,7 +43,9 @@ var (
 func seed() (string, error) {
 	run := func(dir string, args ...string) (string, error) {
 		cmd := exec.Command("git", append([]string{"-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null",
-			"-c", "user.name=orso", "-c", "user.email=orso@localhost"}, args...)...)
+			"-c", "user.name=orso", "-c", "user.email=orso@localhost",
+			// No background repack after the commit: it races the --bare clone below, which then misses objects.
+			"-c", "gc.auto=0", "-c", "maintenance.auto=false"}, args...)...)
 		cmd.Dir = dir
 		out, err := cmd.Output()
 		if err != nil {
