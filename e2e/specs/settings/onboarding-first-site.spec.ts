@@ -6,7 +6,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 import { DEFAULT_REPO } from "../../fixtures/bareRemote";
-import { startorso, type orsoEnv } from "../../fixtures/daemon";
+import { signInAndClone, startorso, waitForGit, type orsoEnv } from "../../fixtures/daemon";
 
 let orso: orsoEnv | undefined;
 test.afterEach(async () => {
@@ -79,9 +79,11 @@ test("a new user opens one of their GitHub repositories in onboarding, and the c
 test("a user who already has a project gets no first-site step, and the assistant step ends with Start building", async ({
   page,
 }) => {
-  // The default daemon: signed in, one cloned project, the site builder not downloaded yet, so
-  // onboarding opens by itself on step 2.
-  const env = (orso = await startorso());
+  // First-run setup as above, but signed in with one cloned project before onboarding opens. The
+  // site builder is still missing, so onboarding opens by itself on step 2.
+  const env = await fresh();
+  await waitForGit(env.origin, env.token);
+  await signInAndClone(env.origin, env.token);
   await page.goto(`${env.origin}/?t=${env.token}`);
   await expect(page.getByTestId("onboarding-step-site")).toHaveAttribute("data-active", "true");
   await page.getByTestId("onboarding-site-primary").click();
