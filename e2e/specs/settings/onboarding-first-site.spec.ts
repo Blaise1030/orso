@@ -8,18 +8,20 @@ import { expect, test, type Page } from "@playwright/test";
 import { DEFAULT_REPO } from "../../fixtures/bareRemote";
 import { startorso, type orsoEnv } from "../../fixtures/daemon";
 
-let orso: orsoEnv;
-test.beforeEach(async () => {
-  // A fresh daemon with no projects: signed out of GitHub, site builder missing, the stub
-  // assistant already chat-ready.
-  orso = await startorso({ setup: { gitServeMs: 0, nodeServeMs: 0 } });
-});
+let orso: orsoEnv | undefined;
 test.afterEach(async () => {
-  await orso.stop();
+  await orso?.stop();
+  orso = undefined;
 });
 
+/** A fresh daemon with no projects: signed out of GitHub, site builder missing, the stub assistant chat-ready. */
+async function fresh(): Promise<orsoEnv> {
+  orso = await startorso({ setup: { gitServeMs: 0, nodeServeMs: 0 } });
+  return orso;
+}
+
 /** Through the first three steps; the assistant step's button now reads Continue (F6.1). */
-async function toFirstSite(page: Page) {
+async function toFirstSite(page: Page, orso: orsoEnv) {
   await page.goto(`${orso.origin}/?t=${orso.token}`);
   await page.getByTestId("onboarding-github-sign-in-button").click();
   await expect(page.getByTestId("onboarding-step-site")).toHaveAttribute("data-active", "true");
@@ -40,7 +42,8 @@ async function toFirstSite(page: Page) {
 test("a new user picks a template in onboarding, names the site, and the project opens", async ({ page }) => {
   // Create runs `npm install` for the template, as in create-from-template.spec.ts.
   test.setTimeout(600_000);
-  const step = await toFirstSite(page);
+  const env = await fresh();
+  const step = await toFirstSite(page, env);
 
   await step.getByRole("button", { name: "Start from a template" }).click();
   await step.getByTestId("template-gallery").getByRole("button", { name: /^Astro/ }).click();
@@ -51,21 +54,44 @@ test("a new user picks a template in onboarding, names the site, and the project
 
   await expect(page).toHaveURL(/\/p\/first-site\//, { timeout: 300_000 });
   await expect(page.getByTestId("setup-check")).toHaveCount(0);
-  expect(fs.existsSync(path.join(orso.tmp, "projects", "first-site", "orso.yml"))).toBe(true);
+  expect(fs.existsSync(path.join(env.tmp, "projects", "first-site", "orso.yml"))).toBe(true);
 });
 
 // F6.1, F6.3
 test("a new user opens one of their GitHub repositories in onboarding, and the cloned project opens", async ({
   page,
 }) => {
-  const step = await toFirstSite(page);
+  const env = await fresh();
+  const step = await toFirstSite(page, env);
 
   await step.getByRole("button", { name: "Use a GitHub repository" }).click();
   const repos = step.getByTestId("repo-browser");
   await repos.getByRole("button", { name: `Open ${DEFAULT_REPO}` }).click();
 
-  await expect(page).toHaveURL(/\/p\/[^/]+\//, { timeout: 60_000 });
+  // The clone is named after the repository.
+  const id = DEFAULT_REPO.split("/")[1]!;
+  await expect(page).toHaveURL(new RegExp(`/p/${id}/`), { timeout: 60_000 });
   await expect(page.getByTestId("setup-check")).toHaveCount(0);
-  const id = decodeURIComponent(new URL(page.url()).pathname.split("/")[2]!);
-  expect(fs.existsSync(path.join(orso.tmp, "projects", id, ".git"))).toBe(true);
+  expect(fs.existsSync(path.join(env.tmp, "projects", id, ".git"))).toBe(true);
+});
+
+// F6.5
+test("a user who already has a project gets no first-site step, and the assistant step ends with Start building", async ({
+  page,
+}) => {
+  // The default daemon: signed in, one cloned project, the site builder not downloaded yet, so
+  // onboarding opens by itself on step 2.
+  const env = (orso = await startorso());
+  await page.goto(`${env.origin}/?t=${env.token}`);
+  await expect(page.getByTestId("onboarding-step-site")).toHaveAttribute("data-active", "true");
+  await page.getByTestId("onboarding-site-primary").click();
+  await expect(page.getByTestId("onboarding-site-ready")).toBeVisible({ timeout: 60_000 });
+
+  // The ready site builder moves the form on to the assistant step by itself.
+  await expect(page.getByTestId("onboarding-step-assistant")).toHaveAttribute("data-active", "true");
+  await expect(page.getByTestId("onboarding-next")).toHaveText("Start building");
+  await expect(page.locator("[data-testid^='onboarding-dot-']")).toHaveCount(3);
+  await page.getByTestId("onboarding-next").click();
+  await expect(page.getByTestId("setup-check")).toHaveCount(0);
+  await expect(page.getByTestId("onboarding-step-first-site")).toHaveCount(0);
 });

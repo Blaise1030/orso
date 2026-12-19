@@ -31,17 +31,20 @@ test("setup opens on GitHub, needs the sign-in, then the site builder, and ends 
   await expect(site).toHaveAttribute("data-active", "true");
   await expect(site).toHaveAttribute("data-step", "2");
   await expect(page.getByTestId("onboarding-dot-1")).toHaveAttribute("aria-label", "Go to step 1: GitHub");
-  await expect(page.getByTestId("onboarding-dot-2")).toHaveAttribute("aria-label", "Step 2 of 3: Site builder");
-  await expect(page.getByTestId("onboarding-dot-3")).toHaveAttribute("aria-label", "Step 3 of 3: Assistant");
+  await expect(page.getByTestId("onboarding-dot-2")).toHaveAttribute("aria-label", "Step 2 of 4: Site builder");
+  await expect(page.getByTestId("onboarding-dot-3")).toHaveAttribute("aria-label", "Step 3 of 4: Assistant");
 
   await page.getByTestId("onboarding-site-primary").click();
   await expect(page.getByTestId("onboarding-site-ready")).toBeVisible({ timeout: 60_000 });
 
-  // The assistant is ready, so the last step offers Start building, which opens the shell.
+  // The assistant is ready; with no projects yet, Continue goes on to "Your first site", whose
+  // Skip for now opens the shell.
   const assistant = page.getByTestId("onboarding-step-assistant");
   await expect(assistant).toHaveAttribute("data-active", "true");
   await expect(assistant).toHaveAttribute("data-step", "3");
-  await expect(page.getByTestId("onboarding-next")).toHaveText("Start building");
+  await expect(page.getByTestId("onboarding-next")).toHaveText("Continue");
   await page.getByTestId("onboarding-next").click();
+  await expect(page.getByTestId("onboarding-step-first-site")).toHaveAttribute("data-active", "true");
+  await page.getByTestId("onboarding-skip").click();
   await expect(page.getByTestId("setup-check")).toHaveCount(0);
 });
