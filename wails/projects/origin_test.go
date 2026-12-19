@@ -138,3 +138,24 @@ func TestStoredRepoIsIgnoredAndDroppedOnWrite(t *testing.T) {
 		t.Fatalf("repo key must be dropped on write: %s", data)
 	}
 }
+
+// F1.1 for a local folder: opening one with a GitHub origin answers with its repo, also when it
+// is already a project (that answer comes straight from OpenLocal).
+func TestOpenLocalAnswersWithTheRepoFromOrigin(t *testing.T) {
+	tmp := t.TempDir()
+	a := app(t, filepath.Join(tmp, "projects"))
+	dir := filepath.Join(tmp, "site")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitCLI(t, dir, "init", "-q")
+	gitCLI(t, dir, "remote", "add", "origin", "https://github.com/owner/site.git")
+	status, body := a.call("POST", "/api/projects/open", map[string]any{"path": dir})
+	if status != http.StatusCreated || body["repo"] != "owner/site" {
+		t.Fatalf("open: %d %v", status, body)
+	}
+	status, again := a.call("POST", "/api/projects/open", map[string]any{"path": dir})
+	if status != http.StatusOK || again["repo"] != "owner/site" {
+		t.Fatalf("open again: %d %v", status, again)
+	}
+}

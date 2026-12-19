@@ -164,9 +164,10 @@ func (h handlers) openLocal(w http.ResponseWriter, r *http.Request) {
 		if startErr := h.rt.Start(info.ID); startErr != nil {
 			log.Printf("orso: cannot start dev server for %s: %v", info.ID, startErr)
 		}
-		if p, ok := h.reg.Get(info.ID); ok {
-			info = p.Info()
-		}
+	}
+	// Re-read for the dev server state and the repo from origin, also when it was already open.
+	if latest, ok := h.reg.Info(info.ID); err == nil && ok {
+		info = latest
 	}
 	status := http.StatusOK
 	if created {
