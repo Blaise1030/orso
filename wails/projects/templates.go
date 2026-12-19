@@ -2,6 +2,7 @@ package projects
 
 import (
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"slices"
@@ -67,7 +68,9 @@ func (r *Registry) downloadTemplate(id, dir string) error {
 		err = fmt.Errorf("templates/%s is not in %s at %s", id, r.opts.TemplateRepo, templateRef(platform.Version))
 	}
 	if err != nil {
-		return platform.GithubErr(fmt.Sprintf("Couldn't download the %s template. Check your internet connection and try again. (%v)", id, err))
+		// Git's own output goes to the log, not to the user: it reads as noise in the dialog.
+		log.Printf("orso: downloading template %s: %v", id, err)
+		return platform.GithubErr(fmt.Sprintf("Couldn't download the %s template. Check your internet connection and try again.", id))
 	}
 	// Symlinks are copied as the files they point to, as the embedded template was; the
 	// template comes from the release tag, which the spec trusts. A template's own .git is

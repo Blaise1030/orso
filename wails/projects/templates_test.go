@@ -181,7 +181,8 @@ func TestAFailedDownloadIs502AndLeavesNothing(t *testing.T) {
 	e, _ := body["error"].(map[string]any)
 	msg, _ := e["message"].(string)
 	if status != http.StatusBadGateway || errCode(body) != "GITHUB_ERR" ||
-		!strings.Contains(msg, "astro-starter") || !strings.Contains(msg, "connection") {
+		!strings.Contains(msg, "astro-starter") || !strings.Contains(msg, "connection") ||
+		strings.Contains(msg, "fatal") || strings.Contains(msg, "orso.git") {
 		t.Fatalf("create: %d %v", status, body)
 	}
 	if list := a.list(t); len(list) != 0 {
