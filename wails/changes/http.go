@@ -974,17 +974,17 @@ func (s *Service) conflictPreviews(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		yours := s.Previews.Prepare(session.Dir, id, SourceYours, session.Tip)
-		latest := s.Previews.Prepare(session.Dir, id, SourceLatest, session.Incoming)
+		yours := s.Previews.Prepare(session.Dir, previewID(project, id), SourceYours, session.Tip)
+		latest := s.Previews.Prepare(session.Dir, previewID(project, id), SourceLatest, session.Incoming)
 		var result PreviewState
 		if candidate.Complete {
 			commit, err := PreviewCommit(session.Dir, candidate.Tree, session.Tip)
 			if err != nil {
 				return nil, err
 			}
-			result = s.Previews.Prepare(session.Dir, id, SourceResult, commit)
+			result = s.Previews.Prepare(session.Dir, previewID(project, id), SourceResult, commit)
 		} else {
-			s.Previews.RemoveSource(id, SourceResult)
+			s.Previews.RemoveSource(previewID(project, id), SourceResult)
 			result = unavailablePreview("Choose a version for every part to see the result")
 		}
 		return map[string]any{"yours": yours, "latest": latest, "result": result}, nil
@@ -1012,7 +1012,7 @@ func (s *Service) conflictPreviewPage(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			return nil, platform.BadReq("unknown source")
 		}
-		return map[string]any{"found": s.Previews.HasPage(id, source, q[2])}, nil
+		return map[string]any{"found": s.Previews.HasPage(previewID(q[0], id), source, q[2])}, nil
 	}()
 	platform.Reply(w, http.StatusOK, body, err)
 }
@@ -1056,7 +1056,7 @@ func (s *Service) chooseConflict(w http.ResponseWriter, r *http.Request) {
 	var candidate *Candidate
 	if err == nil {
 		if candidate, err = s.Conflicts.Choose(*req.Project, id, *req.Path, *req.Choice); err == nil {
-			s.Previews.RemoveSource(id, SourceResult)
+			s.Previews.RemoveSource(previewID(*req.Project, id), SourceResult)
 		}
 	}
 	platform.Reply(w, http.StatusOK, candidate, err)
@@ -1072,7 +1072,7 @@ func (s *Service) finishConflict(w http.ResponseWriter, r *http.Request) {
 	var commit string
 	if err == nil {
 		if commit, err = s.Conflicts.FinishValidated(*req.Project, id, s.GitHub.Identity(), s.Previews); err == nil {
-			s.Previews.RemoveSession(id)
+			s.Previews.RemoveSession(previewID(*req.Project, id))
 		}
 	}
 	platform.Reply(w, http.StatusOK, map[string]any{"commit": commit}, err)
@@ -1087,7 +1087,7 @@ func (s *Service) abandonConflict(w http.ResponseWriter, r *http.Request) {
 	_, err := s.sessionBody(r, &req, &req.Project, "invalid project")
 	if err == nil {
 		if err = s.Conflicts.Abandon(*req.Project, id); err == nil {
-			s.Previews.RemoveSession(id)
+			s.Previews.RemoveSession(previewID(*req.Project, id))
 		}
 	}
 	platform.Reply(w, http.StatusOK, map[string]any{"abandoned": true}, err)

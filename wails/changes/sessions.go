@@ -48,13 +48,13 @@ func (c *ConflictSessions) projectRoot(project string) string {
 	return filepath.Join(c.StateDir, "combine", project)
 }
 
-// ActiveIDs lists the ids of every project's combines.
+// ActiveIDs lists the preview keys (previewID) of every project's combines.
 func (c *ConflictSessions) ActiveIDs() []string {
 	ids := []string{}
 	projects, _ := os.ReadDir(filepath.Join(c.StateDir, "combine"))
 	for _, p := range projects {
 		for _, s := range c.List(p.Name()) {
-			ids = append(ids, s.ID)
+			ids = append(ids, previewID(p.Name(), s.ID))
 		}
 	}
 	return ids
@@ -355,7 +355,7 @@ func (c *ConflictSessions) finish(project, id string, author Identity, previews 
 		if err != nil {
 			return "", err
 		}
-		if st := previews.Prepare(s.Dir, id, SourceResult, preview); st.Status == "invalid" {
+		if st := previews.Prepare(s.Dir, previewID(project, id), SourceResult, preview); st.Status == "invalid" {
 			return "", platform.Conflict("The proposed result has a build error: " + st.Errors)
 		}
 	}
@@ -386,3 +386,6 @@ func (c *ConflictSessions) Abandon(project, id string) error {
 	removeCombine(s.Dir, s.Worktree)
 	return nil
 }
+
+// previewID keys a combine's previews: ids repeat across projects (they are the branch).
+func previewID(project, id string) string { return project + "/" + id }

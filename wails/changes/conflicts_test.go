@@ -207,10 +207,10 @@ func TestFinishChecksResultBuildEvenWhenPreviewWasNeverOpened(t *testing.T) {
 	if _, err := sessions.FinishValidated("site", s.ID, orsoIdentity, previews); err == nil {
 		t.Fatal("an invalid result must prevent a merge")
 	}
-	if gitq(t, dir, "rev-parse", "HEAD") != tip || !previews.IsInvalid(s.ID, SourceResult) {
+	if gitq(t, dir, "rev-parse", "HEAD") != tip || !previews.IsInvalid(previewID("site", s.ID), SourceResult) {
 		t.Fatal("merged or not invalid")
 	}
-	previews.RemoveSession(s.ID)
+	previews.RemoveSession(previewID("site", s.ID))
 }
 
 func TestConflictAPIListsChoicesAndFinishesOnlyItsProject(t *testing.T) {

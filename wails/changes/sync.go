@@ -594,7 +594,7 @@ func (s *Service) combined(record SyncRecord) {
 	if err := s.Conflicts.Abandon(project, record.Sync.ConflictSessionID); err != nil {
 		log.Printf("orso: cannot finish conflict session %s: %v", record.Sync.ConflictSessionID, err)
 	}
-	s.Previews.RemoveSession(record.Sync.ConflictSessionID)
+	s.Previews.RemoveSession(previewID(project, record.Sync.ConflictSessionID))
 	if err := s.EndSync(project, record.ID, PhaseCombined, SyncDone); err != nil {
 		log.Printf("orso: cannot finish sync chat %s: %v", record.ID, err)
 	}

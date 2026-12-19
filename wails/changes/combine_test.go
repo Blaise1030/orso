@@ -293,3 +293,35 @@ func TestALeftoverFolderNeverReadsAnEnclosingRepository(t *testing.T) {
 		t.Fatal("a folder with no .git was read as a combine")
 	}
 }
+
+func TestPreviewsOfTwoProjectsOnTheSameBranchAreKeptApart(t *testing.T) {
+	brokenFixture := func() (string, string) {
+		dir, _, incoming := conflictFixture(t, "old\n", "mine\n", "latest\n")
+		write(t, filepath.Join(dir, "package.json"), `{"scripts":{"build":"echo 'SyntaxError: broken page' >&2; exit 1"}}`)
+		gitq(t, dir, "add", "package.json")
+		gitq(t, dir, "commit", "-q", "-m", "broken build")
+		return dir, incoming
+	}
+	dirA, incomingA := brokenFixture()
+	dirB, incomingB := brokenFixture()
+	previews := NewConflictPreviews(t.TempDir(), shBuilder, httptestOpener)
+	a, svc := newServiceApp(t, Deps{StateDir: t.TempDir(), Previews: previews,
+		Projects: platform.ProjectMap{"a": {Dir: dirA}, "b": {Dir: dirB}}})
+	sA := must(svc.Conflicts.Start(dirA, "a", "content/page", incomingA))
+	sB := must(svc.Conflicts.Start(dirB, "b", "content/page", incomingB))
+	for _, project := range []string{"a", "b"} {
+		if code, v := a.call("GET", "/api/changes/conflicts/"+sA.ID+"/previews?project="+project, nil); code != 200 {
+			t.Fatal(code, v)
+		}
+	}
+	if !previews.IsInvalid(previewID("b", sB.ID), SourceYours) {
+		t.Fatal("b's preview was not built")
+	}
+	if code, v := a.call("POST", "/api/changes/conflicts/"+sA.ID+"/abandon", map[string]any{"project": "a"}); code != 200 {
+		t.Fatal(code, v)
+	}
+	previews.Prune(svc.Conflicts.ActiveIDs())
+	if !previews.IsInvalid(previewID("b", sB.ID), SourceYours) {
+		t.Fatal("abandoning a's combine dropped b's preview")
+	}
+}
