@@ -22,7 +22,6 @@ vi.mock("@/lib/toast", () => ({ toast: toastMock }));
 
 import SetupCheck from "./SetupCheck.vue";
 import { useAssistantStore, PROVIDER_NAMES } from "@/modules/assistant";
-import { useProjectsStore } from "@/modules/projects";
 
 const runtime = (over: Partial<RuntimeStatus> = {}): RuntimeStatus => ({
   phase: "ready",
@@ -942,10 +941,9 @@ const ASTRO: Template = { id: "astro-starter", name: "Astro", description: "A bl
 const EXISTING: Project = { id: "blog", name: "Blog", port: 4000, devserver: "ready", autoApprove: false, repo: null };
 const DOWNLOAD_FAILED = "Couldn't download the astro-starter template. Check your connection and try again.";
 
-/** Onboarding with everything ready, and the project list loaded as `list`. */
+/** Onboarding with everything ready, and the daemon's project list `list` (onboarding loads it). */
 async function mountWithProjects(list: Project[], api: Record<string, unknown> = {}) {
   const w = mountCheck({ listProjects: vi.fn(async () => list), templates: vi.fn(async () => ({ templates: [ASTRO] })), ...api });
-  await useProjectsStore().load();
   await toAssistant(w);
   return w;
 }
@@ -977,8 +975,10 @@ describe("onboarding step 4: your first site", () => {
   });
 
   // F6.4
-  it("Skip for now leaves onboarding, as Start building does", async () => {
+  it("Skip for now leaves onboarding on the Projects screen, as Start building does", async () => {
     const w = await mountWithProjects([]);
+    // Reopened from Settings → "Setup guide", the page underneath is Settings.
+    await w.vm.$router.push("/settings");
     await testId(w, "onboarding-next").trigger("click");
     await flushPromises();
 

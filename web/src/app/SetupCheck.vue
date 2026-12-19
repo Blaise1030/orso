@@ -69,6 +69,8 @@ watch(
   },
   { immediate: true },
 );
+// The shell loads the list on connect; load it here too if that hasn't happened or failed.
+if (!projects.loaded && !projects.loading) void projects.load();
 const STEPS = computed(() => (firstSite.value ? ALL_STEPS : ALL_STEPS.slice(0, 3)));
 const lastStep = computed(() => STEPS.value.length as Step);
 
@@ -77,6 +79,12 @@ const startWith = ref<"template" | "repo" | null>(null);
 
 async function openCreated(project: Project) {
   await router.push(projectPath(project.id));
+  emit("continue");
+}
+
+/** Skip for now: close on the Projects screen, even when onboarding was reopened from Settings. */
+async function skipFirstSite() {
+  await router.push("/");
   emit("continue");
 }
 
@@ -886,6 +894,7 @@ function dotLabel(n: Step): string {
             />
           </div>
 
+          <!-- The gallery hands back the new project to open; the repo list opens its project itself. -->
           <TemplateGallery v-if="startWith === 'template'" @created="openCreated" />
           <RepoBrowser v-else-if="startWith === 'repo'" @opened="emit('continue')" />
         </section>
@@ -936,7 +945,7 @@ function dotLabel(n: Step): string {
             variant="outline"
             label="Skip for now"
             data-testid="onboarding-skip"
-            @click="emit('continue')"
+            @click="skipFirstSite"
           />
           <UButton
             v-else
