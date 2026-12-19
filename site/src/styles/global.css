@@ -172,6 +172,11 @@
     scroll-padding-top: calc(var(--spacing-header) + var(--spacing-gutter));
     -webkit-text-size-adjust: 100%;
   }
+  @media (prefers-reduced-motion: no-preference) {
+    html[data-home] {
+      scroll-behavior: smooth;
+    }
+  }
   html[data-home], html[data-home] * {
     scrollbar-width: none;
   }

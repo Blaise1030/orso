@@ -149,7 +149,7 @@ The home page is a **simple open column**: product-first, on Orso tokens, with t
 
 Home order: centred hero → logos → how a post goes live → repo-as-CMS → what you keep → setup → FAQ → footer CTA.
 
-The landing page and its scrollable areas hide scrollbar tracks and thumbs while keeping normal scrolling.
+Landing-page section links scroll smoothly unless the visitor prefers reduced motion. Wheel and touch scrolling stay native. The landing page and its scrollable areas hide scrollbar tracks and thumbs.
 
 The Alpha badge uses warm amber (`bg-alpha`) with `text-night` in both colour schemes.
 
