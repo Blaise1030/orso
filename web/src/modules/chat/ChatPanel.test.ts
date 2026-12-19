@@ -617,7 +617,8 @@ describe("ChatPanel", () => {
     chats = [{ id: "c1", provider: "cursor", model: null, title: "Huge chat", updatedAt: 1, live: true, running: false }];
     histories.c1 = {
       provider: "cursor", model: null, running: false,
-      chunks: Array.from({ length: 50 }, (_, i) => [
+      // 62 messages: just over the 60 cap, so the tail trims (a bigger chat only makes the test slower).
+      chunks: Array.from({ length: 31 }, (_, i) => [
         { type: "user_text", session_id: "s", text: `Prompt ${i}` },
         { type: "text_delta", session_id: "s", text: `Reply ${i}` },
         { type: "turn_end", session_id: "s", stop_reason: "end_turn" },
@@ -627,18 +628,18 @@ describe("ChatPanel", () => {
     const w = await mountPanel();
     expect(w.findAll("[data-testid='chat-message']")).toHaveLength(10);
     const viewport = w.get<HTMLElement>("[data-testid='chat-viewport']");
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 6; i++) {
       viewport.element.scrollTop = 0;
       await viewport.trigger("scroll");
     }
-    // Mounted count is capped even though all 100 messages are in the transcript.
+    // Mounted count is capped even though all 62 messages are in the transcript.
     expect(w.findAll("[data-testid='chat-message']").length).toBeLessThanOrEqual(60);
     expect(w.text()).toContain("Prompt 0");
     const jump = w.find("[data-testid='chat-jump-latest']");
     expect(jump.exists()).toBe(true);
     await jump.trigger("click");
     await flushPromises();
-    expect(w.text()).toContain("Reply 49");
+    expect(w.text()).toContain("Reply 30");
     expect(w.text()).not.toContain("Prompt 0");
     expect(w.find("[data-testid='chat-jump-latest']").exists()).toBe(false);
   });
@@ -647,7 +648,8 @@ describe("ChatPanel", () => {
     chats = [{ id: "c1", provider: "cursor", model: null, title: "Huge chat", updatedAt: 1, live: true, running: false }];
     histories.c1 = {
       provider: "cursor", model: null, running: false,
-      chunks: Array.from({ length: 50 }, (_, i) => [
+      // 62 messages: just over the 60 cap, so the tail trims (a bigger chat only makes the test slower).
+      chunks: Array.from({ length: 31 }, (_, i) => [
         { type: "user_text", session_id: "s", text: `Prompt ${i}` },
         { type: "text_delta", session_id: "s", text: `Reply ${i}` },
         { type: "turn_end", session_id: "s", stop_reason: "end_turn" },
@@ -656,7 +658,7 @@ describe("ChatPanel", () => {
     useChatStore().setActive("p1", "c1");
     const w = await mountPanel();
     const viewport = w.get<HTMLElement>("[data-testid='chat-viewport']");
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 6; i++) {
       viewport.element.scrollTop = 0;
       await viewport.trigger("scroll");
     }
@@ -1257,7 +1259,8 @@ describe("ChatPanel", () => {
     chats = [{ id: "c1", provider: "cursor", model: null, title: "Huge chat", updatedAt: 1, live: true, running: true }];
     histories.c1 = {
       provider: "cursor", model: null, running: true,
-      chunks: Array.from({ length: 50 }, (_, i) => [
+      // 62 messages: just over the 60 cap, so the tail trims (a bigger chat only makes the test slower).
+      chunks: Array.from({ length: 31 }, (_, i) => [
         { type: "user_text", session_id: "s", text: `Prompt ${i}` },
         { type: "text_delta", session_id: "s", text: `Reply ${i}` },
       ]).flat(),
@@ -1265,7 +1268,7 @@ describe("ChatPanel", () => {
     useChatStore().setActive("p1", "c1");
     const w = await mountPanel();
     const viewport = w.get<HTMLElement>("[data-testid='chat-viewport']");
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 6; i++) {
       viewport.element.scrollTop = 0;
       await viewport.trigger("scroll");
     }
