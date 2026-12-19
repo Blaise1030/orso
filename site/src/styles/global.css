@@ -95,6 +95,7 @@
   --spacing-setup-bleed: clamp(6rem, 10vw, 10rem);
   --blur-setup: 4rem;
   --spacing-header: 3.25rem;
+  --spacing-home-header: 3.75rem;
   --spacing-rise: 0.75rem;
   --spacing-handle: 0.5rem;
   --spacing-grid: 2.5rem;
@@ -301,7 +302,7 @@
 .logo-track:hover { animation-play-state: paused; }
 
 [data-home-header] > .page {
-  @apply gap-x-2 pt-3 pb-0;
+  @apply min-h-home-header gap-x-2 py-2;
 }
 [data-home-header] > .page > :is(a, nav, div) {
   @apply m-0 h-11 rounded-full bg-surface-raised/95 p-1 shadow-header-pill ring-1 ring-line/70 backdrop-blur-md;
@@ -310,14 +311,11 @@
   @apply inline-flex items-center justify-center px-2.5;
 }
 [data-home-header] > .page > div {
-  @apply ml-auto gap-1 pl-2;
+  @apply ml-auto gap-1 px-2;
 }
 @media (width < 40rem) {
   [data-home-header] > .page {
     @apply px-3;
-  }
-  [data-home-header] > .page > div {
-    @apply pr-2;
   }
 }
 [data-home-header] .nav-pill,
@@ -345,12 +343,12 @@
 }
 /* The hero overlaps the header so the landscape shows between the pills. */
 .hero-painted {
-  margin-top: calc(-1 * (var(--spacing-header) + 1.5rem));
-  padding-top: calc(var(--spacing-header) + 1.5rem + 3.5rem);
+  margin-top: calc(-1 * var(--spacing-home-header));
+  padding-top: calc(var(--spacing-home-header) + 3.5rem);
 }
 @media (min-width: 48rem) {
   .hero-painted {
-    padding-top: calc(var(--spacing-header) + 1.5rem + 5rem);
+    padding-top: calc(var(--spacing-home-header) + 5rem);
   }
 }
 .hero-landscape-stage {
