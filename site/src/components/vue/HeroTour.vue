@@ -4,7 +4,6 @@ import UButton from "@nuxt/ui/components/Button.vue";
 import type { AppShotData } from "../../lib/appShotTypes";
 import AppShot from "./AppShot.vue";
 
-// The painted stage stays still as visitors switch between product screens.
 export type TourSlide = { shot: AppShotData; alt: string; label: string; caption: string; play?: boolean };
 export type TourLabels = { tour: string; pause: string; play: string; previous: string; next: string; show: string };
 
@@ -15,7 +14,6 @@ const props = withDefaults(
     sizes?: string;
     /** Milliseconds each screen stays before the next one. */
     interval?: number;
-    backdrop: string;
   }>(),
   { sizes: "100vw", interval: 6000 },
 );
@@ -64,10 +62,8 @@ onBeforeUnmount(() => {
 <template>
   <section ref="root" :aria-label="props.labels.tour" aria-roledescription="carousel" class="w-full">
     <div
-      class="relative isolate overflow-hidden rounded-xl px-4 pt-8 pb-4 ring-1 ring-ink/10 md:px-[12%] md:pt-[7%] md:pb-6"
+      class="relative isolate overflow-hidden rounded-xl bg-background px-4 pt-8 pb-4 ring-1 ring-ink/10 md:px-[12%] md:pt-[7%] md:pb-6"
     >
-      <img :src="props.backdrop" alt="" class="pointer-events-none absolute inset-0 -z-20 size-full object-cover" />
-      <div class="pointer-events-none absolute inset-0 -z-10 bg-surface/35" />
       <!-- The window keeps the first screen's proportions; every screen fills it from the top-left. -->
       <div
         class="relative isolate transform-gpu overflow-hidden rounded-lg shadow-raised ring-1 ring-ink/10"
