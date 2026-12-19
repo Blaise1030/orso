@@ -8,6 +8,7 @@ import path from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { api } from "../fixtures/daemon";
 import { openContext, project, ROOT, settle, startDemo } from "../landing/demo";
 import { interactionLatencies, renderReport, type EventEntry, type FlowRun } from "./inp";
 
@@ -87,6 +88,8 @@ const FLOWS: { name: string; run: (page: Page) => Promise<number[]> }[] = [
 test("INP of the key flows", async ({ browser }) => {
   const env = await startDemo();
   try {
+    // The Code tab is a feature flag, off by default; the navigation flows click it.
+    await api(env.origin, env.token, "PUT", "/api/setup/features", { enabled: ["code"] });
     const runs: FlowRun[] = [];
     for (const rate of CPU) {
       const { context, page } = await openContext(browser, env, "light", { width: 1440, height: 900 }, undefined, (p) =>

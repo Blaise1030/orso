@@ -104,6 +104,35 @@ describe("SettingsPanel", () => {
     expect(store.dirty).toBe(true);
   });
 
+  it("mounts a closed card's fields only when it is opened", async () => {
+    const settings = { root: "apps/web", content: [{ name: "posts", path: "src/content/posts" }], components: { hero: { type: "object" } } };
+    const { w, fns } = await setup({ settings: vi.fn(async () => doc({ settings, source: stringify(settings) })) }, { view: "form" });
+    // A real click on the summary, so the browser opens the card and fires its toggle event.
+    const open = async (card: ReturnType<typeof el>, to: boolean) => {
+      (card.get("summary").element as HTMLElement).click();
+      await vi.waitFor(() => expect((card.element as HTMLDetailsElement).open).toBe(to));
+      await flushPromises();
+    };
+    const post = el(w, "setting-content.0");
+    expect(post.findAll('[data-testid^="setting-content.0."]')).toHaveLength(0);
+    const hero = el(w, "setting-components").get("details");
+    expect(hero.findAll('[data-testid^="setting-components.hero"]')).toHaveLength(0);
+
+    await open(post, true);
+    await open(hero, true);
+    const name = el(w, "setting-content.0.name").get("input");
+    expect((name.element as HTMLInputElement).value).toBe("posts");
+    expect(hero.find('[data-testid="setting-components.hero.type"]').exists()).toBe(true);
+    await name.setValue("blog");
+    await el(w, "settings-save").trigger("click");
+    await flushPromises();
+    expect(fns.saveSettings.mock.calls.at(-1)?.[0].source).toContain("name: blog");
+
+    await open(post, false);
+    expect(post.find('[data-testid="setting-content.0.name"]').exists()).toBe(true);
+    w.unmount();
+  });
+
   it("shows the settings file's text and name", async () => {
     const { w } = await setup();
     expect(shown(w)).toEqual({ root: "apps/web" });
