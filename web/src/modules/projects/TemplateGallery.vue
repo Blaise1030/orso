@@ -18,6 +18,7 @@ const FRAMEWORK_LOGO: Record<string, string> = {
   eleventy: "i-simple-icons-eleventy",
   svelte: "i-simple-icons-svelte",
   "react-router": "i-simple-icons-remix",
+  tanstack: "i-simple-icons-tanstack",
 };
 const logo = (framework: string) => FRAMEWORK_LOGO[framework] ?? "i-hugeicons-frameworks";
 

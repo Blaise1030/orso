@@ -58,20 +58,24 @@ afterEach(() => {
 
 describe("TemplateGallery", () => {
   it("shows each framework's logo as the card's thumbnail, and a generic icon for an unknown one", async () => {
-    TEMPLATES.push({ id: "mystery-starter", name: "Mystery", description: "?", framework: "mystery" });
+    TEMPLATES.push(
+      { id: "tanstack-start-starter", name: "TanStack Start", description: "A TanStack Start site.", framework: "tanstack" },
+      { id: "mystery-starter", name: "Mystery", description: "?", framework: "mystery" },
+    );
     try {
       const g = await mountGallery();
       const logo = (id: string) => card(g, id).find("[data-testid='template-logo']").attributes("data-logo");
       expect(logo("nextjs-starter")).toBe("i-simple-icons-nextdotjs");
       expect(logo("astro-starter")).toBe("i-simple-icons-astro");
       expect(logo("eleventy-starter")).toBe("i-simple-icons-eleventy");
+      expect(logo("tanstack-start-starter")).toBe("i-simple-icons-tanstack");
       expect(logo("mystery-starter")).toBe("i-hugeicons-frameworks");
       // The logo is the only icon on a card: no leading icon above the title.
       for (const id of ["nextjs-starter", "astro-starter", "eleventy-starter", "mystery-starter"]) {
         expect(card(g, id).findAll("svg, .iconify, [class*='i-']").length, id).toBe(1);
       }
     } finally {
-      TEMPLATES.pop();
+      TEMPLATES.splice(-2);
     }
   });
 
