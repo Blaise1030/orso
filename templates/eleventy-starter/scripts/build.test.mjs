@@ -36,8 +36,12 @@ test("the posts index links every post by its title", () => {
 
 test("every page shares the one layout, src/_includes/layout.njk", () => {
   assert.deepEqual(fs.readdirSync("src/_includes"), ["layout.njk"]);
-  for (const route of pages) {
+  // The layout's own markup around each page's content: the head, header and footer.
+  const frame = (route) => {
     const html = fs.readFileSync(path.join(out, route, "index.html"), "utf8");
-    assert.ok(html.includes('class="brand"'), `${route} is not in the layout`);
-  }
+    return [html.match(/<link rel="stylesheet"[^>]*>/)?.[0], html.match(/<header>[\s\S]*<\/header>/)?.[0], html.match(/<footer>[\s\S]*<\/footer>/)?.[0]];
+  };
+  const home = frame("/");
+  assert.ok(home.every(Boolean), "the home page has no stylesheet link, header or footer");
+  for (const route of pages) assert.deepEqual(frame(route), home, `${route} is not in the layout`);
 });

@@ -19,7 +19,7 @@ async function preview(orso: orsoEnv, id: string, route: string) {
 /** The route's HTML once the dev server has caught up: polls until it contains `text`. */
 async function expectPreviewToShow(orso: orsoEnv, id: string, route: string, text: string) {
   await expect
-    .poll(async () => (await (await preview(orso, id, route)).text()).includes(text), { timeout: 120_000 })
+    .poll(async () => (await (await preview(orso, id, route)).text()).includes(text), { timeout: 60_000 })
     .toBe(true);
 }
 
@@ -28,8 +28,6 @@ test("an 11ty site runs in the preview, and its posts are listed, edited and add
   orso,
   page,
 }) => {
-  // Create runs `npm install` for the template.
-  test.setTimeout(600_000);
   // Wide enough for the preview beside the Content editor.
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto(`${orso.origin}/?t=${orso.token}`);
@@ -38,7 +36,7 @@ test("an 11ty site runs in the preview, and its posts are listed, edited and add
   await expect(dialog.getByRole("heading", { name: "New 11ty site" })).toBeVisible();
   await dialog.getByPlaceholder("Project name").fill("Eleventy Site");
   await dialog.getByRole("button", { name: "Create project" }).click();
-  await expect(page).toHaveURL(/\/p\/eleventy-site\//, { timeout: 300_000 });
+  await expect(page).toHaveURL(/\/p\/eleventy-site\//, { timeout: 120_000 });
   const id = "eleventy-site";
   await expect
     .poll(
@@ -47,7 +45,7 @@ test("an 11ty site runs in the preview, and its posts are listed, edited and add
         const { projects } = (await res.json()) as { projects: { id: string; devserver: string }[] };
         return projects.find((p) => p.id === id)?.devserver;
       },
-      { timeout: 180_000 },
+      { timeout: 60_000 },
     )
     .toBe("ready");
 
