@@ -29,6 +29,8 @@ interface Props {
   published?: string;
   /** Keep the page out of search results. */
   noindex?: boolean;
+  /** Site header. Off on the full-window demo page. */
+  header?: boolean;
   /** Closing footer. Off on the full-window demo page. */
   footer?: boolean;
   /** The "Edit this page" pill that opens the demo on this page. Off on the demo page itself. */
@@ -44,6 +46,7 @@ const {
   type = "website",
   published,
   noindex = false,
+  header = true,
   footer = true,
   editor = true,
 } = Astro.props;
@@ -115,9 +118,11 @@ const languages = localeKeys.map((key) => ({
       class="sr-only rounded-md bg-accent px-4 py-2 text-on-accent focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50"
       href="#main">{t("site.skipToContent")}</a
     >
+    {header && (
       <header
         class="site-header sticky top-0 z-40 data-[over-hero]:relative"
         data-over-hero={here === "/" ? "" : undefined}
+        data-at-top
       >
         <div class="page relative flex min-h-header w-full items-center gap-x-2 py-2">
           <a class="-m-1 shrink-0 rounded-sm p-1" href={path("/")} aria-label={t("site.homeLabel", { name: site.name })}><Wordmark /></a>
@@ -166,6 +171,7 @@ const languages = localeKeys.map((key) => ({
           </div>
         </div>
       </header>
+    )}
 
     <!-- A page whose root has data-fill becomes a column, so that root can grow (flex-1) to meet the footer. -->
     <main id="main" class="flex-1 has-[>[data-fill]]:flex has-[>[data-fill]]:flex-col"><slot /></main>
@@ -187,6 +193,11 @@ const languages = localeKeys.map((key) => ({
         observer.observe(hero);
         document.addEventListener("astro:before-swap", () => observer.disconnect(), { once: true });
       });
+
+      // Header group cards appear once the page scrolls off the top.
+      const syncAtTop = () => document.querySelector(".site-header")?.toggleAttribute("data-at-top", scrollY < 8);
+      addEventListener("scroll", syncAtTop, { passive: true });
+      document.addEventListener("astro:page-load", syncAtTop);
 
       // Header nav: slide one shared pill to the hovered or focused link; fade it out on leave.
       // The first show places it without sliding in from the edge.

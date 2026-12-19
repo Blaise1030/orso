@@ -312,6 +312,10 @@
 .site-header > .page > :is(a, nav, div) {
   @apply m-0 h-11 rounded-full bg-surface-raised/75 p-1 shadow-header-pill ring-1 ring-line/70 backdrop-blur-xl;
 }
+/* At the top of a page (and over the home hero) the groups sit bare; their cards appear once it scrolls. */
+.site-header:is([data-at-top], [data-over-hero]) > .page > :is(a, nav, div) {
+  @apply bg-transparent shadow-none ring-0 backdrop-blur-none;
+}
 .site-header > .page > a {
   @apply inline-flex items-center justify-center px-2.5;
 }

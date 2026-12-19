@@ -27,7 +27,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="flex h-[calc(100dvh-var(--spacing-header))] flex-col overflow-hidden bg-surface">
+  <div class="flex h-dvh flex-col overflow-hidden bg-surface">
     <h1 class="sr-only">{{ labels.title }}</h1>
     <!-- Always visible, so nobody mistakes the demo for their own project. -->
     <UBanner
