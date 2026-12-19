@@ -4,7 +4,7 @@ import UButton from "@nuxt/ui/components/Button.vue";
 import type { AppShotData } from "../../lib/appShotTypes";
 import AppShot from "./AppShot.vue";
 
-export type TourSlide = { shot: AppShotData; alt: string; label: string; caption: string; play?: boolean };
+export type TourSlide = { shot: AppShotData; icon: string; alt: string; label: string; caption: string; play?: boolean };
 export type TourLabels = { tour: string; pause: string; play: string; previous: string; next: string; show: string };
 
 const props = withDefaults(
@@ -95,6 +95,8 @@ onBeforeUnmount(() => {
           <UButton
             v-for="(slide, index) in props.slides"
             :key="slide.shot.id"
+            :leading-icon="slide.icon"
+            :ui="{ leadingIcon: 'size-4 max-md:hidden' }"
             color="neutral"
             :variant="index === active ? 'solid' : 'ghost'"
             :aria-label="showLabel(slide)"

@@ -9,17 +9,18 @@ import { paintingSize, paintingUrl } from "../../lib/paintings";
 
 // The opening illustration uses the workspace capture with an example studio site.
 const tourShots = [
-  { key: "preview", id: "studio-preview", alt: "home.hero.shotAlt" },
-  { key: "task", id: "task-new", alt: "home.taskStory.steps.start.shotAlt" },
-  { key: "content", id: "task-edit", alt: "home.taskStory.steps.edit.shotAlt", play: true },
-  { key: "reviews", id: "review-inbox", alt: "home.taskStory.steps.review.slides.inbox.alt" },
-  { key: "changes", id: "review-changes", alt: "home.taskStory.steps.review.slides.changes.alt" },
-  { key: "publish", id: "task-publish", alt: "home.taskStory.steps.publish.slides.approved.alt" },
+  { key: "preview", icon: "i-hugeicons-view", id: "studio-preview", alt: "home.hero.shotAlt" },
+  { key: "task", icon: "i-hugeicons-task-01", id: "task-new", alt: "home.taskStory.steps.start.shotAlt" },
+  { key: "content", icon: "i-hugeicons-file-02", id: "task-edit", alt: "home.taskStory.steps.edit.shotAlt", play: true },
+  { key: "reviews", icon: "i-hugeicons-comment-01", id: "review-inbox", alt: "home.taskStory.steps.review.slides.inbox.alt" },
+  { key: "changes", icon: "i-hugeicons-git-compare", id: "review-changes", alt: "home.taskStory.steps.review.slides.changes.alt" },
+  { key: "publish", icon: "i-hugeicons-rocket-01", id: "task-publish", alt: "home.taskStory.steps.publish.slides.approved.alt" },
 ] as const;
 const { t, group, path, locale } = getI18n(Astro.url);
 const tour = await Promise.all(
   tourShots.map(async (slide) => ({
     shot: await landingShot(slide.id),
+    icon: slide.icon,
     alt: t(slide.alt),
     label: t(`home.hero.tour.slides.${slide.key}.label`),
     caption: t(`home.hero.tour.slides.${slide.key}.caption`),
