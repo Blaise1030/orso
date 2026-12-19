@@ -1665,6 +1665,26 @@ describe("changes store sync chats", () => {
     }
   });
 
+  it("onSyncChanged_combined_starts_the_next_leftover_combine", async () => {
+    const startSyncChat = vi.fn(async () => ({ chatId: "c2" }));
+    const listConflicts = vi.fn(async () => [{ id: "s2", branch: "content/b" }]);
+    const store = setupSync({ startSyncChat, listConflicts });
+    useAgentProvidersStore().provider = "fake";
+    store.projectId = "site";
+    store.syncSessionId = "s1";
+
+    await store.onSyncChanged("site", {
+      type: "sync.changed",
+      projectId: "site",
+      conflictSessionId: "s1",
+      chatId: "c1",
+      phase: "combined",
+    });
+
+    expect(startSyncChat).toHaveBeenCalledWith("site", "s2", "fake");
+    expect(store.syncSessionId).toBe("s2");
+  });
+
   it("onSyncChanged_ignores_other_project", async () => {
     const activeChange = vi.fn();
     const store = setupSync({ activeChange });
