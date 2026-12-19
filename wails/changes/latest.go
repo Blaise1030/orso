@@ -122,7 +122,7 @@ func getLatest(dir string, env []string, leaveCheckout bool) (*Update, error) {
 		if err != nil {
 			return nil, err
 		}
-		change := Change{Branch: branch, Title: branchTitle(dir, branch)}
+		change := Change{Branch: branch, Title: branchTitle(branch)}
 		switch {
 		case target == "" && !conflict: // up to date
 		case leaveCheckout && branch == current:
@@ -141,7 +141,7 @@ func getLatest(dir string, env []string, leaveCheckout bool) (*Update, error) {
 		for _, m := range plan {
 			if m.branch == current {
 				update.MainUpdated = false
-				update.Skipped = &Change{Branch: current, Title: branchTitle(dir, current)}
+				update.Skipped = &Change{Branch: current, Title: branchTitle(current)}
 				continue
 			}
 			kept = append(kept, m)

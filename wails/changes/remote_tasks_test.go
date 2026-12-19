@@ -200,7 +200,8 @@ func TestSwitchRemotePicksUpTheHeadOfAnOpenTaskPR(t *testing.T) {
 		gitCLI(t, p.dir, "rev-parse", "--abbrev-ref", "content/fix-typo@{upstream}") != "origin/content/fix-typo" {
 		t.Fatal(s, v)
 	}
-	if _, v := p.call("GET", "/api/changes/active?project=site", nil); v["title"] != "Fix the typo" {
+	// Only the task list asks GitHub; the active change is titled by its branch.
+	if _, v := p.call("GET", "/api/changes/active?project=site", nil); v["title"] != "Fix typo" {
 		t.Fatal(v)
 	}
 	_, v = p.call("GET", "/api/changes?project=site", nil)
@@ -331,7 +332,7 @@ func TestActiveOnAMarkedBranchIsTheTaskWithoutGithub(t *testing.T) {
 	}
 	gitCLI(t, work, "config", "branch.feature/y.orsoTask", "true")
 	gitCLI(t, work, "config", "branch.feature/y.description", "Feature Y")
-	if a := must(Active(work)); a.Branch != "feature/y" || a.Title != "Feature Y" {
+	if a := must(Active(work)); a.Branch != "feature/y" || a.Title != "Feature/y" {
 		t.Fatal(a)
 	}
 }
@@ -430,7 +431,7 @@ func TestSwitchRemotePicksUpALabelledPROnAnyBranch(t *testing.T) {
 		t.Fatal(s, v)
 	}
 	active := "/api/changes/active?project=site"
-	if s, v := p.call("GET", active, nil); s != 200 || v["title"] != "Feature X" {
+	if s, v := p.call("GET", active, nil); s != 200 || v["title"] != "Feature/x" {
 		t.Fatal(s, v)
 	}
 	p.gh.set("fail")

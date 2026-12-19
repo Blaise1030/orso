@@ -226,7 +226,7 @@ func toChangesRef(r *github.PrRef) *changes.PRRef {
 	if r == nil {
 		return nil
 	}
-	return &changes.PRRef{State: string(r.State), HeadSHA: r.HeadSHA}
+	return &changes.PRRef{State: string(r.State), HeadSHA: r.HeadSHA, Title: r.Title}
 }
 
 func (g changesGitHub) HasToken() bool             { return g.a.Token() != "" }

@@ -1224,6 +1224,17 @@ func TestPrStatesRunConcurrentlyAndTimeOutPerBranch(t *testing.T) {
 	}
 }
 
+func TestPrStatesCarryEachPRsTitle(t *testing.T) {
+	base := routes(t, map[string]http.HandlerFunc{
+		"GET /repos/acme/site/pulls":           ok(arr{openPullJSON(4, "content/x")}),
+		"GET /repos/acme/site/pulls/4/reviews": ok(arr{}),
+	})
+	refs := statusAuth(t, base).PRStates("acme/site", []string{"content/x"}, time.Second)
+	if len(refs) != 1 || refs[0] == nil || refs[0].Title != "content/x" {
+		t.Fatal(refs)
+	}
+}
+
 // protectionWith is MainProtection against a mock with the given classic-protection answer and
 // rulesets (nil: the rules endpoint fails with 500).
 func protectionWith(t *testing.T, code int, classic obj, rules any, delay time.Duration) BranchProtection {

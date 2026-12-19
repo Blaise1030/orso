@@ -107,6 +107,8 @@ export type GithubStub = {
   addReviewPr: (seed: ReviewPrSeed) => void;
   /** Close a seeded PR: left out of open listings, served as `closed` everywhere else. */
   closeReviewPr: (number: number) => void;
+  /** Rename a PR the daemon opened, as someone editing its title on GitHub. */
+  renamePr: (number: number, title: string) => void;
   /** Bodies of every `POST …/pulls/{n}/reviews` the daemon sent. */
   reviewPosts: () => ReviewPost[];
   /** Bodies of every `POST …/issues/{n}/comments` the daemon sent. */
@@ -722,6 +724,11 @@ export function startGithubStub(
         },
         closeReviewPr: (number) => {
           closedReviewPrs.add(number);
+        },
+        renamePr: (number, title) => {
+          const pr = prs.find((p) => p.number === number);
+          if (!pr) throw new Error(`no stub PR #${number}`);
+          pr.title = title;
         },
         commentPosts: () => commentPosts.slice(),
         gitCommits: () => gitCommitLog.slice(),

@@ -357,6 +357,9 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 			// A PR for other commits belongs to an earlier change that had this name.
 			if st := states[i]; st != nil && PRMatches(p.Dir, c.Branch, st.HeadSHA) {
 				items[i]["prState"] = st.State
+				if t := strings.TrimSpace(st.Title); t != "" {
+					items[i]["title"] = t
+				}
 			}
 		}
 		for _, pull := range pr.pulls {
@@ -443,8 +446,6 @@ func (s *Service) pickUp(id string, p platform.Project, branch string) (*Change,
 	if pull == nil {
 		return nil, platform.BadReq(branch + " is not the branch of an open task pull request")
 	}
-	// A new branch, or a local one becoming a task now, is titled after its PR.
-	retitle := !HasLocalBranch(p.Dir, branch) || !IsTaskBranch(p.Dir, branch)
 	if err := s.saveEdits(id, p, false); err != nil {
 		return nil, err
 	}
@@ -456,13 +457,8 @@ func (s *Service) pickUp(id string, p platform.Project, branch string) (*Change,
 	if err != nil {
 		return nil, err
 	}
-	if retitle {
-		if err := SetTitle(p.Dir, branch, pull.Title); err != nil {
-			return nil, err
-		}
-		if change, err = Get(p.Dir, branch); err != nil {
-			return nil, err
-		}
+	if t := strings.TrimSpace(pull.Title); t != "" {
+		change.Title = t
 	}
 	s.restartPreview(id)
 	return change, nil
