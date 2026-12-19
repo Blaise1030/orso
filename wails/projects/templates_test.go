@@ -267,6 +267,10 @@ var minimalTemplates = map[string]struct{ deps, readme []string }{
 		deps:   []string{"@sveltejs/kit", "@sveltejs/adapter-static", "@sveltejs/vite-plugin-svelte", "svelte", "vite", "marked"},
 		readme: []string{"src/routes/+page.svelte", "src/routes/+layout.svelte", "src/app.css", "src/content/posts/"},
 	},
+	"react-router-starter": {
+		deps:   []string{"react-router", "@react-router/dev", "react", "react-dom", "vite", "marked"},
+		readme: []string{"app/routes/home.jsx", "app/root.jsx", "app/app.css", "src/content/posts/"},
+	},
 }
 
 // F5.7, F5.8, for every new template: only allowed dependencies, and a README that gets a reader
@@ -332,7 +336,7 @@ func TestEveryNewTemplateIsMinimalAndEasyToStart(t *testing.T) {
 			}
 			ext := filepath.Ext(f)
 			// A <style> block in a component is a stylesheet too.
-			inline := (ext == ".svelte" || ext == ".vue") && strings.Contains(string(must(os.ReadFile(filepath.Join(dir, f)))), "<style")
+			inline := (ext == ".svelte" || ext == ".vue" || ext == ".jsx") && strings.Contains(string(must(os.ReadFile(filepath.Join(dir, f)))), "<style")
 			if inline || ext == ".css" || ext == ".scss" || ext == ".sass" || ext == ".less" {
 				styles = append(styles, f)
 			}
