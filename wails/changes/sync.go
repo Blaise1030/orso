@@ -591,7 +591,9 @@ func (s *Service) combined(record SyncRecord) {
 	if !found {
 		return
 	}
-	if err := s.Conflicts.Abandon(project, record.Sync.ConflictSessionID); err != nil {
+	// ENOENT: List already removed it once the branch held the incoming commit (#495).
+	var e *platform.Error
+	if err := s.Conflicts.Abandon(project, record.Sync.ConflictSessionID); err != nil && !(errors.As(err, &e) && e.Code == "ENOENT") {
 		log.Printf("orso: cannot finish conflict session %s: %v", record.Sync.ConflictSessionID, err)
 	}
 	s.Previews.RemoveSession(previewID(project, record.Sync.ConflictSessionID))

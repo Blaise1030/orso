@@ -317,3 +317,11 @@ func TestListEndsTheChatOfAStaleCombine(t *testing.T) {
 		}
 	}
 }
+
+// #495 review: a git failure is not a deleted branch, so it never throws a combine away.
+func TestStalenessKeepsACombineWhenGitCannotAnswer(t *testing.T) {
+	s := &ConflictSession{Dir: filepath.Join(t.TempDir(), "missing"), Branch: "content/page", Incoming: strings.Repeat("a", 40)}
+	if stale, _ := staleness(s); stale {
+		t.Fatal("a failed git call counted as a deleted branch")
+	}
+}
