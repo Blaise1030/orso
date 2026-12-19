@@ -321,9 +321,11 @@
 [data-home-header] > .page > nav {
   height: auto;
 }
-[data-home-header] a[target="_self"],
+[data-home-header] a[target="_self"] {
+  border-radius: var(--radius-full) 0 0 var(--radius-full);
+}
 [data-home-header] a[target="_self"] + button {
-  border-radius: 0;
+  border-radius: 0 var(--radius-full) var(--radius-full) 0;
 }
 @media (min-width: 64rem) and (width < 75rem) {
   [data-home-header] > .page > nav {
