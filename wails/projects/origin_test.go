@@ -66,6 +66,16 @@ func TestOriginRepoIsEmptyWithoutOriginOrOnGitError(t *testing.T) {
 	if got := originRepo(plain, "https://github.com"); got != "" {
 		t.Fatalf("folder inside another repo: %q", got)
 	}
+	// Nor an origin set in the user's global git config.
+	global := filepath.Join(t.TempDir(), "gitconfig")
+	if err := os.WriteFile(global, []byte("[remote \"origin\"]\n\turl = https://github.com/global/repo.git\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", global)
+	alone := t.TempDir()
+	if got := originRepo(alone, "https://github.com"); got != "" {
+		t.Fatalf("folder with no repo, origin in global config: %q", got)
+	}
 }
 
 // F1.3: an origin added outside orso shows on the next GET /api/projects, with no restart.
@@ -75,7 +85,7 @@ func TestProjectListShowsAnOriginAddedOutsideOrso(t *testing.T) {
 	if repo, ok := created["repo"]; !ok || repo != nil {
 		t.Fatal("a template project starts unconnected", created)
 	}
-	gitCLI(t, a.reg.dir+"/"+created["id"].(string), "remote", "add", "origin", "https://github.com/owner/site.git")
+	gitCLI(t, filepath.Join(a.reg.dir, created["id"].(string)), "remote", "add", "origin", "https://github.com/owner/site.git")
 	list := a.list(t)
 	if got := list[0].(map[string]any)["repo"]; got != "owner/site" {
 		t.Fatalf("repo = %v, want owner/site", got)
