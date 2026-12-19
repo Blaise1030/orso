@@ -312,6 +312,14 @@
 [data-home-header] > .page > div {
   @apply ml-auto gap-1 pl-2;
 }
+@media (width < 40rem) {
+  [data-home-header] > .page {
+    @apply px-3;
+  }
+  [data-home-header] > .page > div {
+    @apply pr-2;
+  }
+}
 [data-home-header] .nav-pill,
 [data-home-header] nav a,
 [data-home-header] .page > div > a,
