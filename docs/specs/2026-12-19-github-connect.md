@@ -1,6 +1,6 @@
 # Connect a local site to GitHub
 
-- Status: draft
+- Status: draft (on hold: revised after #491, git state from the repository)
 - Tracker: #489
 - Areas: `wails/github`, `wails/projects`, `wails/platform` (git), `wails/changes`, `wails/assistant` (guide text), `web/src/modules/projects`, `web/src/modules/github`, `web/src/modules/changes`, `e2e/specs/projects/`
 - Cost: unknown · model claude-opus-5-5 · review claude-opus-5-5 · generated 2026-12-19
