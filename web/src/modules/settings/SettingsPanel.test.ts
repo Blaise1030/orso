@@ -106,15 +106,15 @@ describe("SettingsPanel", () => {
 
   it("mounts a closed list item's or map entry's fields only once it is opened, and keeps them after", async () => {
     const settings = { root: "apps/web", content: [{ name: "posts", path: "src/content/posts" }], components: { hero: { type: "object" } } };
-    const { w } = await setup({ settings: vi.fn(async () => doc({ settings, source: stringify(settings) })) }, { view: "form" });
+    const { w, fns } = await setup({ settings: vi.fn(async () => doc({ settings, source: stringify(settings) })) }, { view: "form" });
     const open = async (card: ReturnType<typeof el>, to: boolean) => {
       (card.element as HTMLDetailsElement).open = to;
       await card.trigger("toggle");
     };
     const post = el(w, "setting-content.0");
-    expect(post.find('[data-testid="setting-content.0.name"]').exists()).toBe(false);
+    expect(post.findAll('[data-testid^="setting-content.0."]')).toHaveLength(0);
     const hero = el(w, "setting-components").get("details");
-    expect(hero.find('[data-testid="setting-components.hero.type"]').exists()).toBe(false);
+    expect(hero.findAll('[data-testid^="setting-components.hero"]')).toHaveLength(0);
 
     await open(post, true);
     await open(hero, true);
@@ -122,7 +122,9 @@ describe("SettingsPanel", () => {
     expect((name.element as HTMLInputElement).value).toBe("posts");
     expect(hero.find('[data-testid="setting-components.hero.type"]').exists()).toBe(true);
     await name.setValue("blog");
-    expect(useSettingsStore().text).toContain("name: blog");
+    await el(w, "settings-save").trigger("click");
+    await flushPromises();
+    expect(fns.saveSettings.mock.calls.at(-1)?.[0].source).toContain("name: blog");
 
     await open(post, false);
     expect(post.find('[data-testid="setting-content.0.name"]').exists()).toBe(true);
