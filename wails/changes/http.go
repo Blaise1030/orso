@@ -566,6 +566,9 @@ func (s *Service) share(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
+		if t := strings.TrimSpace(pr.Title); t != "" {
+			change.Title = t
+		}
 		return map[string]any{"branch": change.Branch, "title": change.Title, "prUrl": pr.HTMLURL,
 			"protectionHint": s.protectionHint(id, p.Repo, DefaultBranch(p.Dir))}, nil
 	}()

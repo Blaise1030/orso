@@ -123,3 +123,12 @@ func TestActiveAndSwitchTitleASharedChangeByItsPR(t *testing.T) {
 		t.Fatal(s, v)
 	}
 }
+
+// F5.1: sharing a change whose PR already exists answers with the PR's title, not the branch's.
+func TestShareOfAChangeWithAPRAnswersWithThePRsTitle(t *testing.T) {
+	p := newGHProject(t)
+	p.gh.set("", fakePR{Number: 7, Title: "Launch party", Branch: "content/launch", SHA: rev(t, p.dir, "content/launch")})
+	if s, v := p.call("POST", "/api/changes/content%2Flaunch/share", map[string]any{"project": "site"}); s != 200 || v["title"] != "Launch party" {
+		t.Fatal(s, v)
+	}
+}
