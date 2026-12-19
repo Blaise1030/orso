@@ -80,6 +80,7 @@
   --spacing-gutter-wide: 2.5rem;
   --spacing-section: 4.5rem;
   --spacing-section-wide: 7rem;
+  --spacing-setup: clamp(14rem, 18vw, 17rem);
   --spacing-header: 3.25rem;
   --spacing-rise: 0.75rem;
   --spacing-handle: 0.5rem;
@@ -330,40 +331,19 @@
 .hero-peaks {
   transform-origin: 50% 44%;
 }
-#setup {
-  padding-block: calc(var(--spacing-section-wide) + 4rem);
-}
 .setup-art {
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    transparent,
-    color-mix(in oklab, black 18%, transparent) 10%,
-    color-mix(in oklab, black 55%, transparent) 20%,
-    black 34%,
-    black 66%,
-    color-mix(in oklab, black 55%, transparent) 80%,
-    color-mix(in oklab, black 18%, transparent) 90%,
-    transparent
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    transparent,
-    color-mix(in oklab, black 18%, transparent) 10%,
-    color-mix(in oklab, black 55%, transparent) 20%,
-    black 34%,
-    black 66%,
-    color-mix(in oklab, black 55%, transparent) 80%,
-    color-mix(in oklab, black 18%, transparent) 90%,
-    transparent
-  );
+  --setup-fade: radial-gradient(ellipse 75% 50% at center, black 65%, transparent);
+  -webkit-mask-image: var(--setup-fade);
+  mask-image: var(--setup-fade);
 }
 .setup-art-soft {
   filter: blur(2.25rem);
   transform: scale(1.12);
 }
 .setup-art-sharp {
-  -webkit-mask-image: linear-gradient(to bottom, transparent, black 28%, black 72%, transparent);
-  mask-image: linear-gradient(to bottom, transparent, black 28%, black 72%, transparent);
+  --setup-focus: radial-gradient(ellipse 75% 50% at center, black 48%, transparent 85%);
+  -webkit-mask-image: var(--setup-focus);
+  mask-image: var(--setup-focus);
 }
 .hero-mist {
   mask-image: linear-gradient(90deg, black 12%, transparent 39%, transparent 61%, black 88%);
