@@ -250,3 +250,19 @@ func TestConflictAPIListsChoicesAndFinishesOnlyItsProject(t *testing.T) {
 		t.Fatal("not finished")
 	}
 }
+
+func TestStaleConflictIsDroppedOnceTheBranchHoldsIncoming(t *testing.T) {
+	dir, _, incoming := conflictFixture(t, "old\n", "mine\n", "latest\n")
+	_, svc := newServiceApp(t, Deps{Projects: platform.ProjectMap{"site": {Dir: dir}}})
+	must(svc.Conflicts.Start(dir, "site", "content/page", incoming))
+	svc.dropStaleConflicts("site")
+	if len(svc.Conflicts.List("site")) != 1 {
+		t.Fatal("a live combine was dropped")
+	}
+	// Combined another way: the branch now holds incoming.
+	gitq(t, dir, "merge", "-q", "-s", "ours", "-m", "combined", incoming)
+	svc.dropStaleConflicts("site")
+	if len(svc.Conflicts.List("site")) != 0 {
+		t.Fatal("a stale combine still blocks")
+	}
+}

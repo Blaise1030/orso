@@ -557,6 +557,7 @@ func (s *Service) pushAfterCombining(id string, p platform.Project, branch strin
 	}
 	s.updates.Lock()
 	defer s.updates.Unlock()
+	s.dropStaleConflicts(id)
 	// Only this change's own combine blocks it.
 	for _, c := range s.Conflicts.List(id) {
 		if c.Branch == branch {
@@ -571,6 +572,16 @@ func (s *Service) pushAfterCombining(id string, p platform.Project, branch strin
 		return s.Conflicts.Start(p.Dir, id, branch, integration.Incoming)
 	}
 	return nil, Push(p.Dir, branch, env)
+}
+
+// dropStaleConflicts abandons id's sessions whose branch already holds the incoming commits:
+// the change was combined another way, so nothing is left to finish (#488).
+func (s *Service) dropStaleConflicts(id string) {
+	for _, c := range s.Conflicts.List(id) {
+		if isAncestor(c.Dir, c.Incoming, "refs/heads/"+c.Branch) {
+			_ = s.Conflicts.Abandon(c.ID)
+		}
+	}
 }
 
 // publishStepError: writer-plain copy for a failed publish step; git/GitHub details never
@@ -831,6 +842,7 @@ func (s *Service) runUpdate(id string, leaveCheckout bool) (*updateResult, error
 	}
 	s.updates.Lock()
 	defer s.updates.Unlock()
+	s.dropStaleConflicts(id)
 	if len(s.Conflicts.List(id)) > 0 {
 		return nil, platform.Conflict(finishFirst)
 	}

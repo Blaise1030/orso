@@ -576,6 +576,9 @@ export const useChangesStore = defineStore("changes", () => {
       ),
     ]);
     await retryPendingPush(id);
+    // Get latest can leave a combine per conflicting change, but only one runs at a time.
+    const next = conflictSessions.value.find((s) => s.id !== event.conflictSessionId);
+    if (next) await startSyncChat(id, next.id);
   }
 
   /** Re-read the active change (the agent may have started or switched one); refresh every
