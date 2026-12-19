@@ -22,7 +22,7 @@ const cards: {
 }[] = [
   {
     key: "agents",
-    painting: "amber",
+    painting: "danube",
     shot: null,
     alt: t("home.repoCms.artAlt"),
     crop: "",
@@ -54,7 +54,7 @@ const cards: {
     {cards.map((card) => (
       <li class="flex min-w-0 flex-col overflow-hidden rounded-xl bg-sand">
         <div class="relative isolate flex aspect-square items-center justify-center overflow-hidden p-8 sm:aspect-5/4 sm:p-12">
-          <Painting id={card.painting} />
+          <Painting id={card.painting} class={card.key === "agents" ? "object-left" : undefined} />
           <div class="absolute inset-0 bg-night/20" aria-hidden="true"></div>
           <figure class:list={["relative m-0 overflow-hidden rounded-lg border border-line bg-surface shadow-raised", card.frame]}>
             {card.shot ? (

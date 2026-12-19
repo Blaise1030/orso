@@ -355,14 +355,18 @@
   transform-origin: 50% 44%;
 }
 .setup-art {
-  /* One continuous alpha ramp for the painting and tint together. */
-  mask: url("/paintings/setup-fade.png") center / 100% 100% no-repeat;
-}
-@media (width < 80rem) {
-  .setup-art {
-    mask-size: 140% 100%;
-    mask-position: center;
-  }
+  --fade: var(--spacing-setup);
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in oklab, black 15%, transparent) calc(var(--fade) * .25),
+    color-mix(in oklab, black 85%, transparent) calc(var(--fade) * .75),
+    black var(--fade),
+    black calc(100% - var(--fade)),
+    color-mix(in oklab, black 85%, transparent) calc(100% - var(--fade) * .75),
+    color-mix(in oklab, black 15%, transparent) calc(100% - var(--fade) * .25),
+    transparent
+  );
 }
 @media (prefers-color-scheme: light) {
   .setup-shade {
@@ -378,7 +382,7 @@
   transform: scale(1.25);
 }
 .setup-art-sharp {
-  --setup-focus: radial-gradient(ellipse 78% 64% at 50% 50%, black 34%, transparent 85%);
+  --setup-focus: linear-gradient(to bottom, transparent, black var(--fade), black calc(100% - var(--fade)), transparent);
   -webkit-mask-image: var(--setup-focus);
   mask-image: var(--setup-focus);
 }
