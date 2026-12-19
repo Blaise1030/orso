@@ -175,7 +175,6 @@ async function fetchMock(input: RequestInfo | URL, init: RequestInit = {}): Prom
       tip: "tip",
       incoming: "incoming",
       base: "base",
-      expiresAt: Date.now() + 60_000,
       choices: {},
       files: [],
     });

@@ -48,7 +48,10 @@ func New(d Deps) *Service {
 	if d.Events == nil {
 		d.Events = &platform.EventBus{}
 	}
-	return &Service{Deps: d, Conflicts: &ConflictSessions{}, pending: map[string]bool{}}
+	if d.StateDir == "" {
+		d.StateDir = filepath.Join(os.TempDir(), "orso-state-"+randomHex(8))
+	}
+	return &Service{Deps: d, Conflicts: &ConflictSessions{StateDir: d.StateDir, Projects: d.Projects}, pending: map[string]bool{}}
 }
 
 // Register adds the /api/changes routes for projects, with no GitHub, chats or previews wired.
@@ -579,7 +582,7 @@ func (s *Service) pushAfterCombining(id string, p platform.Project, branch strin
 func (s *Service) dropStaleConflicts(id string) {
 	for _, c := range s.Conflicts.List(id) {
 		if isAncestor(c.Dir, c.Incoming, "refs/heads/"+c.Branch) {
-			_ = s.Conflicts.Abandon(c.ID)
+			_ = s.Conflicts.Abandon(id, c.ID)
 		}
 	}
 }
@@ -891,7 +894,7 @@ func (s *Service) runUpdate(id string, leaveCheckout bool) (*updateResult, error
 
 // projectSession: session id of this project (its id and checkout both match), else ENOENT.
 func (s *Service) projectSession(project, id string) (*ConflictSession, error) {
-	session, err := s.Conflicts.Get(id)
+	session, err := s.Conflicts.Get(project, id)
 	if err != nil {
 		return nil, err
 	}
@@ -946,7 +949,7 @@ func (s *Service) getConflict(w http.ResponseWriter, r *http.Request) {
 			}
 			d.Files = append(d.Files, conflictFileDetail{f, patch})
 		}
-		if d.Candidate, err = candidateTree(session.Dir, session.MergedTree, session.Files, session.Choices); err != nil {
+		if d.Candidate, err = candidate(session); err != nil {
 			return nil, err
 		}
 		return d, nil
@@ -967,7 +970,7 @@ func (s *Service) conflictPreviews(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		candidate, err := candidateTree(session.Dir, session.MergedTree, session.Files, session.Choices)
+		candidate, err := candidate(session)
 		if err != nil {
 			return nil, err
 		}
@@ -1052,7 +1055,7 @@ func (s *Service) chooseConflict(w http.ResponseWriter, r *http.Request) {
 	}
 	var candidate *Candidate
 	if err == nil {
-		if candidate, err = s.Conflicts.Choose(id, *req.Path, *req.Choice); err == nil {
+		if candidate, err = s.Conflicts.Choose(*req.Project, id, *req.Path, *req.Choice); err == nil {
 			s.Previews.RemoveSource(id, SourceResult)
 		}
 	}
@@ -1068,7 +1071,7 @@ func (s *Service) finishConflict(w http.ResponseWriter, r *http.Request) {
 	_, err := s.sessionBody(r, &req, &req.Project, "invalid project")
 	var commit string
 	if err == nil {
-		if commit, err = s.Conflicts.FinishValidated(id, s.GitHub.Identity(), s.Previews); err == nil {
+		if commit, err = s.Conflicts.FinishValidated(*req.Project, id, s.GitHub.Identity(), s.Previews); err == nil {
 			s.Previews.RemoveSession(id)
 		}
 	}
@@ -1083,7 +1086,7 @@ func (s *Service) abandonConflict(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	_, err := s.sessionBody(r, &req, &req.Project, "invalid project")
 	if err == nil {
-		if err = s.Conflicts.Abandon(id); err == nil {
+		if err = s.Conflicts.Abandon(*req.Project, id); err == nil {
 			s.Previews.RemoveSession(id)
 		}
 	}

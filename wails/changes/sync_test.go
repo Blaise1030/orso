@@ -225,7 +225,7 @@ func TestEndMarksTheChatAndRemovesTheWorktree(t *testing.T) {
 	if st.Phase != PhaseEnded || st.EndedAt == nil || h.chats.isLive("site", chat) || exists(h.site(chat)) || exists(filepath.Join(h.stateDir, "sync", chat)) {
 		t.Fatal(st)
 	}
-	if _, err := h.svc.Conflicts.Get(h.session); err != nil {
+	if _, err := h.svc.Conflicts.Get("site", h.session); err != nil {
 		t.Fatal("the conflict session must survive:", err)
 	}
 	found := false
@@ -427,7 +427,7 @@ func TestResolvedTurnBuildsAndLands(t *testing.T) {
 	if gitq(t, h.dir, "show", "content/page:page.md") != "latest" {
 		t.Fatal("not landed")
 	}
-	h.waitFor("the conflict session to finish", func() bool { _, err := h.svc.Conflicts.Get(h.session); return err != nil })
+	h.waitFor("the conflict session to finish", func() bool { _, err := h.svc.Conflicts.Get("site", h.session); return err != nil })
 	chunks := h.chats.history("site", chat)
 	if last := chunks[len(chunks)-1]; last.kind != "status" || last.phase != "combined" || last.text != SyncDone {
 		t.Fatal(chunks)
@@ -503,7 +503,7 @@ func TestSecondBuildFailureEnds(t *testing.T) {
 	if !slices.Contains(h.notes(chat), SyncBuildFailed) || gitq(t, h.dir, "rev-parse", "content/page") != st.Tip || gitq(t, h.dir, "show", "content/page:page.md") != "mine" {
 		t.Fatal(h.notes(chat))
 	}
-	if _, err := h.svc.Conflicts.Get(h.session); err != nil {
+	if _, err := h.svc.Conflicts.Get("site", h.session); err != nil {
 		t.Fatal("the writer can still pick the changes themselves:", err)
 	}
 }

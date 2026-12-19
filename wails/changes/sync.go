@@ -109,7 +109,7 @@ func (s *Service) StartSync(project, sessionID, provider string) (string, error)
 		if err != nil {
 			return "", "", SyncRecord{}, SyncState{}, internal("project", err)
 		}
-		session, err := s.Conflicts.Get(sessionID)
+		session, err := s.Conflicts.Get(project, sessionID)
 		if err != nil {
 			return "", "", SyncRecord{}, SyncState{}, internal("session "+sessionID, err)
 		}
@@ -591,7 +591,7 @@ func (s *Service) combined(record SyncRecord) {
 	if !found {
 		return
 	}
-	if err := s.Conflicts.Abandon(record.Sync.ConflictSessionID); err != nil {
+	if err := s.Conflicts.Abandon(project, record.Sync.ConflictSessionID); err != nil {
 		log.Printf("orso: cannot finish conflict session %s: %v", record.Sync.ConflictSessionID, err)
 	}
 	s.Previews.RemoveSession(record.Sync.ConflictSessionID)

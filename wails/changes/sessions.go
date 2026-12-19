@@ -1,76 +1,60 @@
 package changes
 
-// In-memory conflict sessions; the branch remains untouched until Finish
-// (src/changes/conflict_sessions.rs).
+// Conflict sessions ("combines") live in git, not memory: each is a worktree at
+// {StateDir}/combine/{project}/{id}, detached at the change's tip and mid-merge with the
+// incoming commit. The change's branch stays untouched until Finish (#493).
 
 import (
-	"sync"
-	"time"
+	"encoding/base64"
+	"log"
+	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/Blaise1030/orso/wails/platform"
 )
 
-const sessionTTL = time.Hour
-
 // ConflictSession is one change's collision with incoming commits, and the choices so far.
 type ConflictSession struct {
-	ID         string            `json:"id"`
-	ProjectID  string            `json:"projectId"`
-	Branch     string            `json:"branch"`
-	Tip        string            `json:"tip"`
-	Incoming   string            `json:"incoming"`
-	Base       string            `json:"base"`
-	Files      []ConflictFile    `json:"files"`
-	ExpiresAt  uint64            `json:"expiresAt"`
-	Choices    map[string]Choice `json:"choices"`
-	Dir        string            `json:"-"`
-	MergedTree string            `json:"-"`
+	ID        string            `json:"id"`
+	ProjectID string            `json:"projectId"`
+	Branch    string            `json:"branch"`
+	Tip       string            `json:"tip"`      // the worktree's HEAD
+	Incoming  string            `json:"incoming"` // the worktree's MERGE_HEAD
+	Base      string            `json:"base"`
+	Files     []ConflictFile    `json:"files"`
+	Choices   map[string]Choice `json:"choices"` // read from the worktree's index
+	Dir       string            `json:"-"`       // the project folder
+	Worktree  string            `json:"-"`
 }
 
-func (s ConflictSession) clone() ConflictSession {
-	choices := make(map[string]Choice, len(s.Choices))
-	for k, v := range s.Choices {
-		choices[k] = v
-	}
-	s.Choices = choices
-	return s
-}
-
-// ConflictSessions holds the live sessions. The zero value is ready to use.
+// ConflictSessions reads and changes the combine worktrees under StateDir; it holds no state.
 type ConflictSessions struct {
-	mu      sync.Mutex
-	entries map[string]ConflictSession
-	now     func() time.Time // test seam
+	StateDir string
+	Projects platform.Projects
 }
 
-func (c *ConflictSessions) nowSecs() uint64 {
-	if c.now != nil {
-		return uint64(c.now().Unix())
-	}
-	return uint64(time.Now().Unix())
+// combineID is branch encoded to be safe in a URL and a path; branchOf decodes it.
+func combineID(branch string) string { return base64.RawURLEncoding.EncodeToString([]byte(branch)) }
+
+func branchOf(id string) (string, bool) {
+	b, err := base64.RawURLEncoding.DecodeString(id)
+	branch := string(b)
+	return branch, err == nil && strings.HasPrefix(branch, "content/") && combineID(branch) == id
 }
 
-// prune drops expired sessions. Callers hold mu.
-func (c *ConflictSessions) prune() {
-	if c.entries == nil {
-		c.entries = map[string]ConflictSession{}
-	}
-	now := c.nowSecs()
-	for id, s := range c.entries {
-		if s.ExpiresAt <= now {
-			delete(c.entries, id)
-		}
-	}
+func (c *ConflictSessions) projectRoot(project string) string {
+	return filepath.Join(c.StateDir, "combine", project)
 }
 
-// ActiveIDs lists the ids of the sessions that have not expired.
+// ActiveIDs lists the ids of every project's combines.
 func (c *ConflictSessions) ActiveIDs() []string {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.prune()
 	ids := []string{}
-	for id := range c.entries {
-		ids = append(ids, id)
+	projects, _ := os.ReadDir(filepath.Join(c.StateDir, "combine"))
+	for _, p := range projects {
+		for _, s := range c.List(p.Name()) {
+			ids = append(ids, s.ID)
+		}
 	}
 	return ids
 }
@@ -89,81 +73,195 @@ func isFullSHA(sha string) bool {
 
 const finishFirst = "Finish or abandon the open conflict before running Get latest again"
 
-// Start opens a session for merging incoming into branch. One per project and branch.
+// Start opens a combine for merging incoming into branch. One per project and branch; a
+// leftover worktree without MERGE_HEAD is removed first.
 func (c *ConflictSessions) Start(dir, projectID, branch, incoming string) (*ConflictSession, error) {
-	if len(branch) < 8 || branch[:8] != "content/" || !isFullSHA(incoming) {
+	if len(branch) < 8 || branch[:8] != "content/" || !isFullSHA(incoming) || !safeName(projectID) {
 		return nil, platform.BadReq("invalid branch or incoming commit")
 	}
-	for _, s := range c.List(projectID) {
-		if s.Branch == branch {
+	id := combineID(branch)
+	wt := filepath.Join(c.projectRoot(projectID), id)
+	if _, err := os.Stat(wt); err == nil {
+		if mergeHead(wt) != "" {
 			return nil, platform.Conflict(finishFirst)
 		}
+		removeCombine(dir, wt)
 	}
 	tip, err := Text(dir, "rev-parse", "--verify", "refs/heads/"+branch)
 	if err != nil {
 		return nil, err
 	}
-	base, err := Text(dir, "merge-base", tip, incoming)
-	if err != nil {
+	if _, _, err := discover(dir, tip, incoming); err != nil {
 		return nil, err
 	}
-	tree, files, err := discover(dir, tip, incoming)
-	if err != nil {
+	if err := os.MkdirAll(c.projectRoot(projectID), 0o755); err != nil {
+		return nil, platform.FromIO(err)
+	}
+	// Detached: git won't check out a branch the project folder may have checked out.
+	if _, err := checked(dir, nil, nil, "worktree", "add", "--detach", "--quiet", wt, tip); err != nil {
 		return nil, err
 	}
-	s := ConflictSession{ID: randomHex(16), ProjectID: projectID, Branch: branch, Tip: tip,
-		Incoming: incoming, Base: base, Files: files, ExpiresAt: c.nowSecs() + uint64(sessionTTL/time.Second),
-		Choices: map[string]Choice{}, Dir: dir, MergedTree: tree}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.prune()
-	for _, other := range c.entries {
-		if other.ProjectID == projectID && other.Branch == branch {
-			return nil, platform.Conflict(finishFirst)
+	status, _, stderr, err := gitRaw(wt, nil, nil, "merge", "--no-commit", "--no-ff", incoming)
+	if err == nil && status != 1 {
+		err = platform.GitErr("git merge failed: " + strings.TrimSpace(string(stderr)))
+	}
+	if err != nil {
+		removeCombine(dir, wt)
+		return nil, err
+	}
+	return c.read(projectID, dir, id)
+}
+
+// mergeHead is the worktree's MERGE_HEAD, or "" when it has none.
+func mergeHead(wt string) string {
+	status, out, _, err := gitRaw(wt, nil, nil, "rev-parse", "-q", "--verify", "MERGE_HEAD")
+	if err != nil || status != 0 {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// removeCombine removes a combine worktree, registered or not. Failures are logged: a
+// leftover without MERGE_HEAD is unlisted and replaced by the next Start.
+func removeCombine(projectDir, wt string) {
+	if _, stderr, err := runPlain(projectDir, "worktree", "remove", "--force", wt); err != nil {
+		_ = os.RemoveAll(wt)
+		if _, stderr2, err := runPlain(projectDir, "worktree", "prune"); err != nil {
+			log.Printf("orso: cannot remove combine worktree %s: %v %s %s", wt, err, stderr, stderr2)
 		}
 	}
-	c.entries[s.ID] = s
-	out := s.clone()
-	return &out, nil
 }
 
-// Get is a live session, or ENOENT.
-func (c *ConflictSessions) Get(id string) (*ConflictSession, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.prune()
-	s, found := c.entries[id]
-	if !found {
-		return nil, platform.Enoent("conflict session expired or not found")
+func safeName(s string) bool { return s != "" && s != "." && s != ".." && filepath.Base(s) == s }
+
+// read is the combine at id: ENOENT unless its worktree is mid-merge.
+func (c *ConflictSessions) read(project, dir, id string) (*ConflictSession, error) {
+	branch, ok := branchOf(id)
+	if !ok || !safeName(project) {
+		return nil, platform.Enoent("conflict session not found")
 	}
-	out := s.clone()
-	return &out, nil
+	wt := filepath.Join(c.projectRoot(project), id)
+	incoming := mergeHead(wt)
+	if incoming == "" {
+		return nil, platform.Enoent("conflict session not found")
+	}
+	tip, err := Text(wt, "rev-parse", "--verify", "HEAD")
+	if err != nil {
+		return nil, err
+	}
+	base, err := Text(wt, "merge-base", tip, incoming)
+	if err != nil {
+		return nil, err
+	}
+	_, files, err := discover(wt, tip, incoming)
+	if err != nil {
+		return nil, err
+	}
+	choices, err := indexChoices(wt, files)
+	if err != nil {
+		return nil, err
+	}
+	return &ConflictSession{ID: id, ProjectID: project, Branch: branch, Tip: tip, Incoming: incoming,
+		Base: base, Files: files, Choices: choices, Dir: dir, Worktree: wt}, nil
 }
 
-// List is projectID's live sessions.
+// indexChoices reads each file's choice from the index: none while it is unmerged, else the
+// side whose blob is staged (a deleted side when nothing is), else Both.
+func indexChoices(wt string, files []ConflictFile) (map[string]Choice, error) {
+	out, err := checked(wt, nil, nil, "ls-files", "-s", "-z")
+	if err != nil {
+		return nil, err
+	}
+	staged, unmerged := map[string]string{}, map[string]bool{}
+	for _, entry := range strings.Split(string(out), "\x00") {
+		meta, path, found := strings.Cut(entry, "\t")
+		if parts := strings.Fields(meta); found && len(parts) == 3 {
+			if parts[2] == "0" {
+				staged[path] = parts[1]
+			} else {
+				unmerged[path] = true
+			}
+		}
+	}
+	choices := map[string]Choice{}
+	for _, f := range files {
+		oid, present := staged[f.Path]
+		switch {
+		case unmerged[f.Path]:
+		case !present && f.OursDeleted:
+			choices[f.Path] = Yours
+		case !present && f.TheirsDeleted:
+			choices[f.Path] = Latest
+		case !present:
+		case oid == f.OursOID:
+			choices[f.Path] = Yours
+		case oid == f.TheirsOID:
+			choices[f.Path] = Latest
+		default:
+			choices[f.Path] = Both
+		}
+	}
+	return choices, nil
+}
+
+func (c *ConflictSessions) projectDir(project string) (string, error) {
+	if c.Projects == nil {
+		return "", platform.Enoent("conflict session not found")
+	}
+	p, err := c.Projects.Get(project)
+	if err != nil {
+		return "", err
+	}
+	return p.Dir, nil
+}
+
+// Get is project's combine id, or ENOENT.
+func (c *ConflictSessions) Get(project, id string) (*ConflictSession, error) {
+	dir, err := c.projectDir(project)
+	if err != nil {
+		return nil, err
+	}
+	return c.read(project, dir, id)
+}
+
+// List is projectID's combines: its combine worktrees that have MERGE_HEAD.
 func (c *ConflictSessions) List(projectID string) []ConflictSession {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.prune()
 	list := []ConflictSession{}
-	for _, s := range c.entries {
-		if s.ProjectID == projectID {
-			list = append(list, s.clone())
+	dir, err := c.projectDir(projectID)
+	if err != nil || !safeName(projectID) {
+		return list
+	}
+	entries, _ := os.ReadDir(c.projectRoot(projectID))
+	for _, e := range entries {
+		if s, err := c.read(projectID, dir, e.Name()); err == nil {
+			list = append(list, *s)
 		}
 	}
 	return list
 }
 
-// Choose records the version kept for path and returns the new candidate.
-func (c *ConflictSessions) Choose(id, path string, choice Choice) (*Candidate, error) {
-	s, err := c.Get(id)
+// candidate is the result so far: the worktree's index as a tree once every file is chosen.
+func candidate(s *ConflictSession) (*Candidate, error) {
+	if len(s.Choices) < len(s.Files) {
+		return &Candidate{}, nil
+	}
+	tree, err := Text(s.Worktree, "write-tree")
+	if err != nil {
+		return nil, err
+	}
+	return &Candidate{Tree: tree, Complete: true}, nil
+}
+
+// Choose stages the version kept for path in the combine worktree and returns the candidate.
+func (c *ConflictSessions) Choose(project, id, path string, choice Choice) (*Candidate, error) {
+	s, err := c.Get(project, id)
 	if err != nil {
 		return nil, err
 	}
 	l := platform.Lock(s.Dir)
 	l.Lock()
 	defer l.Unlock()
-	if s, err = c.Get(id); err != nil {
+	if s, err = c.Get(project, id); err != nil {
 		return nil, err
 	}
 	var file *ConflictFile
@@ -178,50 +276,74 @@ func (c *ConflictSessions) Choose(id, path string, choice Choice) (*Candidate, e
 	if (file.Binary || file.OursDeleted || file.TheirsDeleted) && choice == Both {
 		return nil, platform.BadReq("Keep both is unavailable when a side is deleted or binary")
 	}
-	s.Choices[path] = choice
-	candidate, err := candidateTree(s.Dir, s.MergedTree, s.Files, s.Choices)
-	if err != nil {
+	if choice == Yours && file.OursDeleted || choice == Latest && file.TheirsDeleted {
+		if _, err := checked(s.Worktree, nil, nil, "rm", "-q", "--force", "--ignore-unmatch", "--", path); err != nil {
+			return nil, err
+		}
+	} else {
+		// update-index rather than checkout --ours/--theirs, so a file already chosen can be
+		// chosen again (its unmerged stages are gone by then).
+		mode, oid := file.OursMode, file.OursOID
+		switch choice {
+		case Latest:
+			mode, oid = file.TheirsMode, file.TheirsOID
+		case Both:
+			b, err := both(s.Worktree, *file)
+			if err != nil {
+				return nil, err
+			}
+			out, err := checked(s.Worktree, nil, b, "hash-object", "-w", "--stdin")
+			if err != nil {
+				return nil, err
+			}
+			oid = strings.TrimSpace(string(out))
+		}
+		if _, err := checked(s.Worktree, nil, nil, "update-index", "--add", "--cacheinfo", mode+","+oid+","+path); err != nil {
+			return nil, err
+		}
+		if _, err := checked(s.Worktree, nil, nil, "checkout-index", "-f", "-u", "--", path); err != nil {
+			return nil, err
+		}
+	}
+	if s, err = c.Get(project, id); err != nil {
 		return nil, err
 	}
-	c.mu.Lock()
-	c.entries[id] = *s
-	c.mu.Unlock()
-	return candidate, nil
+	return candidate(s)
 }
 
-// Finish commits the complete candidate as a merge by author and moves the branch to it.
-func (c *ConflictSessions) Finish(id string, author Identity) (string, error) {
-	return c.finish(id, author, nil)
+// Finish commits the complete combine as a merge by author and moves the branch to it.
+func (c *ConflictSessions) Finish(project, id string, author Identity) (string, error) {
+	return c.finish(project, id, author, nil)
 }
 
 // FinishValidated is Finish that first refuses a result whose preview build is broken.
-func (c *ConflictSessions) FinishValidated(id string, author Identity, previews *ConflictPreviews) (string, error) {
-	return c.finish(id, author, previews)
+func (c *ConflictSessions) FinishValidated(project, id string, author Identity, previews *ConflictPreviews) (string, error) {
+	return c.finish(project, id, author, previews)
 }
 
-func (c *ConflictSessions) finish(id string, author Identity, previews *ConflictPreviews) (string, error) {
-	s, err := c.Get(id)
+func (c *ConflictSessions) finish(project, id string, author Identity, previews *ConflictPreviews) (string, error) {
+	s, err := c.Get(project, id)
 	if err != nil {
 		return "", err
 	}
 	l := platform.Lock(s.Dir)
 	l.Lock()
 	defer l.Unlock()
-	if s, err = c.Get(id); err != nil {
+	if s, err = c.Get(project, id); err != nil {
 		return "", err
 	}
 	if err := ensureTip(s.Dir, s.Branch, s.Tip); err != nil {
 		return "", err
 	}
-	candidate, err := candidateTree(s.Dir, s.MergedTree, s.Files, s.Choices)
+	result, err := candidate(s)
 	if err != nil {
 		return "", err
 	}
-	if !candidate.Complete {
+	if !result.Complete {
 		return "", platform.Conflict("Choose a version for every part first")
 	}
 	if previews != nil {
-		preview, err := PreviewCommit(s.Dir, candidate.Tree, s.Tip)
+		preview, err := PreviewCommit(s.Dir, result.Tree, s.Tip)
 		if err != nil {
 			return "", err
 		}
@@ -229,26 +351,27 @@ func (c *ConflictSessions) finish(id string, author Identity, previews *Conflict
 			return "", platform.Conflict("The proposed result has a build error: " + st.Errors)
 		}
 	}
-	commit, err := MergeCommit(s.Dir, candidate.Tree, s.Tip, s.Incoming, author, "Get latest from "+DefaultBranch(s.Dir))
+	commit, err := MergeCommit(s.Worktree, result.Tree, s.Tip, s.Incoming, author, "Get latest from "+DefaultBranch(s.Dir))
 	if err != nil {
 		return "", err
 	}
 	if err := AdvanceBranch(s.Dir, s.Branch, s.Tip, commit); err != nil {
 		return "", err
 	}
-	c.mu.Lock()
-	delete(c.entries, id)
-	c.mu.Unlock()
+	removeCombine(s.Dir, s.Worktree)
 	return commit, nil
 }
 
-// Abandon drops a live session; nothing in git changes.
-func (c *ConflictSessions) Abandon(id string) error {
-	if _, err := c.Get(id); err != nil {
+// Abandon aborts the merge and removes the combine worktree; the branch doesn't change.
+func (c *ConflictSessions) Abandon(project, id string) error {
+	s, err := c.Get(project, id)
+	if err != nil {
 		return err
 	}
-	c.mu.Lock()
-	delete(c.entries, id)
-	c.mu.Unlock()
+	l := platform.Lock(s.Dir)
+	l.Lock()
+	defer l.Unlock()
+	_, _, _, _ = gitRaw(s.Worktree, nil, nil, "merge", "--abort")
+	removeCombine(s.Dir, s.Worktree)
 	return nil
 }
