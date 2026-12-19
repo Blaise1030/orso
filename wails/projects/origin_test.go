@@ -21,6 +21,7 @@ func TestOriginRepoParsesGitHubOriginsAndRejectsTheRest(t *testing.T) {
 		{"ssh without .git", "https://github.com", "git@github.com:owner/name", "owner/name"},
 		{"file base", "file:///tmp/git", "file:///tmp/git/owner/name.git", "owner/name"},
 		{"file base without .git", "file:///tmp/git", "file:///tmp/git/owner/name", "owner/name"},
+		{"ssh against a file base", "file:///tmp/git", "git@github.com:owner/name.git", ""},
 		{"gitlab", "https://github.com", "https://gitlab.com/owner/name.git", ""},
 		{"gitlab ssh", "https://github.com", "git@gitlab.com:owner/name.git", ""},
 		{"local path", "https://github.com", "/srv/git/owner/name.git", ""},
@@ -54,7 +55,9 @@ func TestOriginRepoIsEmptyWithoutOriginOrOnGitError(t *testing.T) {
 	// A project folder that isn't a repo must not borrow the origin of a repo around it.
 	gitCLI(t, dir, "remote", "add", "origin", "https://github.com/parent/repo.git")
 	plain := filepath.Join(dir, "plain")
-	os.MkdirAll(plain, 0o755)
+	if err := os.MkdirAll(plain, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	if got := originRepo(plain, "https://github.com"); got != "" {
 		t.Fatalf("folder inside another repo: %q", got)
 	}
@@ -87,7 +90,9 @@ func TestStoredRepoIsIgnoredAndDroppedOnWrite(t *testing.T) {
 	}
 	gitCLI(t, dir, "init", "-q")
 	state := filepath.Join(tmp, StateDir)
-	os.MkdirAll(state, 0o755)
+	if err := os.MkdirAll(state, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	file := filepath.Join(state, registryFile)
 	if err := os.WriteFile(file, []byte(`[{"id":"site","name":"Site","port":4321,"repo":"acme/old"}]`), 0o644); err != nil {
 		t.Fatal(err)

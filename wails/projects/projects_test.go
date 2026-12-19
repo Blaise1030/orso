@@ -409,6 +409,9 @@ func TestCreateFromCloneCopiesTheRepoRecordsItAndSetsTheIdentity(t *testing.T) {
 		!strings.HasSuffix(gitCLI(t, dir, "remote", "get-url", "origin"), "acme/site.git") {
 		t.Fatal("clone not set up")
 	}
+	if data, _ := os.ReadFile(filepath.Join(projectsDir, StateDir, registryFile)); strings.Contains(string(data), "repo") {
+		t.Fatalf("projects.json must not store the repo: %s", data)
+	}
 	if p, ok := open().Get(info.ID); !ok || p.Repo != "acme/site" {
 		t.Fatal("cloned project lost its repo after a restart", p)
 	}
