@@ -25,8 +25,11 @@ afterEach(() => {
 const input = () => document.body.querySelector<HTMLInputElement>("input[aria-label='Project name']");
 const alertText = () => document.body.querySelector("[role='dialog'] [role='alert']")?.textContent?.trim();
 
+const createButton = () =>
+  [...document.body.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim() === "Create project");
+
 async function submit() {
-  document.body.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  createButton()!.click();
   await flushPromises();
 }
 
@@ -51,6 +54,7 @@ describe("NewProjectDialog", () => {
     expect(w.emitted("update:open")).toBeUndefined();
     expect(w.emitted("created")).toBeUndefined();
     expect(input()!.value).toBe("Offline Site");
+    expect(createButton()?.disabled).toBe(false);
 
     await submit();
 
