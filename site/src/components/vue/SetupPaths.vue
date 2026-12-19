@@ -84,24 +84,23 @@ async function copy(kind: "command" | "prompt", value: string) {
           @click="path = 'new'"
         />
       </div>
-      <p class="mt-5 max-w-measure text-body text-on-night">
-        {{ path === "existing" ? props.labels.existingBody : props.labels.newBody }}
-      </p>
-      <a
-        class="link mt-5 inline-block text-small text-on-night"
-        :href="path === 'existing' ? props.compatHref : props.starterHref"
-      >
-        {{ path === "existing" ? props.labels.compat : props.labels.starterGuide }}
-      </a>
+      <!-- Shared grid cells reserve the taller option at each screen width. -->
+      <div class="mt-5 grid max-w-measure text-body text-on-night">
+        <p class="col-start-1 row-start-1" :class="{ invisible: path !== 'existing' }">{{ props.labels.existingBody }}</p>
+        <p class="col-start-1 row-start-1" :class="{ invisible: path !== 'new' }">{{ props.labels.newBody }}</p>
+        <a class="link col-start-1 row-start-2 mt-5 justify-self-start text-small" :class="{ invisible: path !== 'existing' }" :href="props.compatHref">{{ props.labels.compat }}</a>
+        <a class="link col-start-1 row-start-2 mt-5 justify-self-start text-small" :class="{ invisible: path !== 'new' }" :href="props.starterHref">{{ props.labels.starterGuide }}</a>
+      </div>
     </div>
 
-    <div class="overflow-hidden rounded-xl border border-on-night/20 bg-night/80 shadow-raised">
-      <div class="flex items-center gap-2 border-b border-on-night/15 px-5 py-4 text-small text-on-night">
-        <span>{{ path === "existing" ? props.labels.panelExisting : props.labels.panelNew }}</span>
-        <a v-if="path === 'existing'" class="link ml-auto text-small text-on-night-muted" :href="props.guideHref">{{ props.labels.guide }}</a>
+    <div class="grid min-w-0 grid-cols-1 overflow-hidden rounded-xl border border-on-night/20 bg-night/80 shadow-raised">
+      <div class="col-start-1 row-start-1 flex items-center gap-2 border-b border-on-night/15 px-5 py-4 text-small text-on-night" :class="{ invisible: path !== 'existing' }">
+        <span>{{ props.labels.panelExisting }}</span>
+        <a class="link ml-auto text-small text-on-night-muted" :href="props.guideHref">{{ props.labels.guide }}</a>
       </div>
+      <div class="col-start-1 row-start-1 flex items-center border-b border-on-night/15 px-5 py-4 text-small text-on-night" :class="{ invisible: path !== 'new' }">{{ props.labels.panelNew }}</div>
 
-      <div v-if="path === 'existing'" class="px-5 py-2">
+      <div class="col-start-1 row-start-2 px-5 py-2" :class="{ invisible: path !== 'existing' }" :inert="path !== 'existing'">
         <div class="border-b border-on-night/15 py-4">
           <div class="mb-2 flex items-center justify-between gap-3">
             <p class="m-0 text-small text-on-night-muted">{{ props.labels.terminal }}</p>
@@ -138,7 +137,7 @@ async function copy(kind: "command" | "prompt", value: string) {
         </p>
       </div>
 
-      <div v-else>
+      <div class="col-start-1 row-start-2" :class="{ invisible: path !== 'new' }" :inert="path !== 'new'">
         <div class="flex h-32 items-center justify-center gap-3 bg-night-raised">
           <img src="/logos/astro-mark-on-dark.svg" alt="" width="42" height="42" class="size-10" />
           <p class="m-0 font-display text-title text-on-night">{{ props.labels.starterTitle }}</p>
