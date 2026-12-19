@@ -248,7 +248,7 @@ func TestEveryTemplateIsReadyForOrso(t *testing.T) {
 
 // minimalTemplates are the new templates (F5.7, F5.8): the dependencies each may have (the
 // framework, its official adapter or content module, at most one Markdown/front-matter parser)
-// and the files its README names first (home page, layout, CSS file, posts folder).
+// and the files its README names first, in this order: home page, layout, the one CSS file, posts folder.
 // astro-starter predates the rule.
 var minimalTemplates = map[string]struct{ deps, readme []string }{
 	"nextjs-starter": {
@@ -292,6 +292,18 @@ func TestEveryNewTemplateIsMinimalAndEasyToStart(t *testing.T) {
 				t.Errorf("%s: README.md names %s, which the template does not have", tpl.ID, f)
 			}
 		}
+		var styles []string
+		for _, f := range files(t, dir) {
+			if strings.HasPrefix(f, "node_modules/") || strings.HasPrefix(f, ".next/") || strings.HasPrefix(f, "out/") {
+				continue
+			}
+			if ext := filepath.Ext(f); ext == ".css" || ext == ".scss" || ext == ".sass" || ext == ".less" {
+				styles = append(styles, f)
+			}
+		}
+		if len(styles) != 1 || styles[0] != rule.readme[2] {
+			t.Errorf("%s: styles are %v, want only %s", tpl.ID, styles, rule.readme[2])
+		}
 	}
 }
 
@@ -327,5 +339,26 @@ func TestAReleaseWithoutTheTemplateFolderIs502(t *testing.T) {
 	}
 	if exists(filepath.Join(tmp, "projects", "site")) || len(reg.List()) != 0 {
 		t.Fatal("left a project")
+	}
+}
+
+// F5.4: CI's Template job builds every template: its matrix lists exactly the Templates ids.
+func TestCIBuildsEveryTemplate(t *testing.T) {
+	var ci struct {
+		Jobs struct {
+			Template struct {
+				Strategy struct{ Matrix struct{ Template []string } }
+			}
+		}
+	}
+	if err := yaml.Unmarshal(must(os.ReadFile(filepath.Join(repoRoot, ".github/workflows/ci.yml"))), &ci); err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, tpl := range Templates {
+		ids = append(ids, tpl.ID)
+	}
+	if got := ci.Jobs.Template.Strategy.Matrix.Template; !slices.Equal(got, ids) {
+		t.Fatalf("ci.yml Template matrix = %v, want %v", got, ids)
 	}
 }

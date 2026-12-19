@@ -1,35 +1,46 @@
 // Checks the static build in out/ (`npm test` builds it first): the site has exactly the
-// pages /, /posts/ and /posts/<slug>/ for each post, and the posts index lists every post.
+// pages /, /posts/ and /posts/<slug>/ for each post, all in the one layout, and the posts index
+// lists every post.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { getPosts } from "../src/lib/posts.js";
 
 const out = path.resolve("out");
-const posts = getPosts();
+// Read from the Markdown files themselves, not through src/lib/posts.js, which the build uses.
+const posts = fs
+  .readdirSync("src/content/posts")
+  .filter((file) => file.endsWith(".md"))
+  .map((file) => {
+    const title = fs.readFileSync(path.join("src/content/posts", file), "utf8").match(/^title:\s*"?(.*?)"?\s*$/m)[1];
+    return { slug: file.slice(0, -3), title };
+  });
+// Next adds these error pages to every build.
+const errorPages = new Set(["/404/", "/404.html", "/_not-found/"]);
+const pages = fs
+  .readdirSync(out, { recursive: true })
+  .filter((file) => file.endsWith(".html") && !file.startsWith("_next"))
+  .map((file) => (path.basename(file) === "index.html" ? `/${path.dirname(file)}/`.replace(/^\/\.\/$/, "/") : `/${file}`))
+  .filter((route) => !errorPages.has(route))
+  .sort();
 
 test("the build has exactly the home page, the posts index and one page per post", () => {
-  const pages = fs
-    .readdirSync(out, { recursive: true })
-    .filter((file) => path.basename(file) === "index.html")
-    .map((file) => `/${path.dirname(file)}/`.replace(/^\/\.\/$/, "/"))
-    // Next adds these error pages to every build.
-    .filter((route) => route !== "/404/" && route !== "/_not-found/")
-    .sort();
+  assert.ok(posts.length >= 2, "the starter ships at least two sample posts");
   assert.deepEqual(pages, ["/", "/posts/", ...posts.map((post) => `/posts/${post.slug}/`)].sort());
 });
 
 test("the posts index links every post by its title", () => {
   const html = fs.readFileSync(path.join(out, "posts/index.html"), "utf8");
-  assert.ok(posts.length >= 2, "the starter ships at least two sample posts");
   for (const post of posts) {
-    assert.ok(html.includes(`href="/posts/${post.slug}/"`), `no link to ${post.slug}`);
-    assert.ok(html.includes(`>${post.title}</a>`), `no title ${post.title}`);
+    assert.ok(html.includes(`<a href="/posts/${post.slug}/">${post.title}</a>`), `no link to ${post.slug}`);
   }
 });
 
 test("every page shares the one layout, src/app/layout.js", () => {
   const layouts = fs.readdirSync("src/app", { recursive: true }).filter((file) => /^layout\.[jt]sx?$/.test(path.basename(file)));
   assert.deepEqual(layouts, ["layout.js"]);
+  for (const route of pages) {
+    const html = fs.readFileSync(path.join(out, route.endsWith("/") ? `${route}index.html` : route), "utf8");
+    assert.ok(html.includes('class="brand"'), `${route} is not in the layout`);
+  }
 });
