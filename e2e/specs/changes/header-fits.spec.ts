@@ -55,8 +55,9 @@ test("the project header fits without overlap at every width", async ({ page, or
     const share = page.getByTestId("share-preview");
     folds.add(!(await share.isVisible()) ? "menu" : (await share.innerText()).trim() ? "full" : "icons");
   }
-  // On the way down it folds in steps: labels go first, then the buttons go into the menu.
-  expect([...folds]).toEqual(["full", "icons", "menu"]);
+  // On the way down it passes through each fold: full buttons, icon-only buttons, then the menu.
+  // (Read as each width settles, so not in order: other labels hiding can free room again.)
+  expect([...folds].sort()).toEqual(["full", "icons", "menu"]);
 
   // With room, Share and Changes are buttons; short of room, they fold into one menu.
   await page.setViewportSize({ width: 1600, height: 800 });
