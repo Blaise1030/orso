@@ -1,6 +1,6 @@
 # Git state from the repository
 
-- Status: draft
+- Status: approved (2026-12-19)
 - Tracker: #491 (blocks #489)
 - Areas: `wails/projects`, `wails/changes` (sessions, conflicts, sync, http), `wails/chat` (sync record), `wails/server` (preview pruning, `PendingUpdate` wiring at `server.go:201`), `web/src/modules/changes`, `web/src/modules/projects`, `e2e/specs/changes/`
 - Model: claude-opus-5-5 · review opus · generated 2026-12-19
@@ -70,7 +70,7 @@ The rule reads only git, so it doesn't depend on what started the combine (Share
 - F4.1: Given the checked-out change was skipped because the assistant was working, when the turn ends, then nothing runs by itself. The change shows Get latest as available, because git shows the live site has commits the change doesn't (`NeedsLatest`, `wails/changes/http.go:779`).
 - F4.2: `s.pending`, `FinishPendingUpdate` and its `PendingUpdate:` wiring (`wails/server/server.go:201`) are removed.
 
-This replaces today's automatic finish at turn end with one more click. It is my proposal, so that orso holds no to-do of its own. Overrule it at the gate to keep the automatic finish.
+This replaces today's automatic finish at turn end with one more click, so that orso holds no to-do of its own.
 
 ## Approach
 
@@ -122,9 +122,9 @@ Tests: Go tests restart the `Service` mid-combine (F2.4), move the branch outsid
 
 ## Open questions
 
-- F4.1 replaces the automatic finish at turn end with a click (my proposal, above).
-- F3.1 also pushes after a combine started by Get latest or Publish on an already-shared change (it follows from deriving the rule from git).
-- Decided 2026-12-19:
+- None. Decided 2026-12-19:
+  - Q: F4.1, no automatic finish at turn end? → A: Accepted with the spec.
+  - Q: F3.1, push after any combine on a shared change? → A: Accepted with the spec.
   - Q: Scope? → A: This spec first; #489's Connect spec is revised on top of it.
   - Q: Where does a combine live? → A: A real `git merge` in a worktree per change.
   - Q: After a combine? → A: Share resumes when the change was already shared; Publish never resumes.
