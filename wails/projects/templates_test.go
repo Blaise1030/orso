@@ -271,6 +271,11 @@ var minimalTemplates = map[string]struct{ deps, readme []string }{
 		deps:   []string{"react-router", "@react-router/dev", "react", "react-dom", "vite", "marked"},
 		readme: []string{"app/routes/home.jsx", "app/root.jsx", "app/app.css", "src/content/posts/"},
 	},
+	// TanStack Start is a Vite plugin: vite and @vitejs/plugin-react are part of the framework here.
+	"tanstack-start-starter": {
+		deps:   []string{"@tanstack/react-start", "@tanstack/react-router", "react", "react-dom", "vite", "@vitejs/plugin-react", "marked"},
+		readme: []string{"src/routes/index.jsx", "src/routes/__root.jsx", "src/styles.css", "src/content/posts/"},
+	},
 }
 
 // F5.7, F5.8, for every new template: only allowed dependencies, and a README that gets a reader
@@ -331,7 +336,8 @@ func TestEveryNewTemplateIsMinimalAndEasyToStart(t *testing.T) {
 			if strings.HasPrefix(f, "node_modules/") || strings.HasPrefix(f, ".next/") ||
 				strings.HasPrefix(f, "out/") || strings.HasPrefix(f, ".nuxt/") ||
 				strings.HasPrefix(f, ".output/") || strings.HasPrefix(f, ".data/") ||
-				strings.HasPrefix(f, "_site/") {
+				strings.HasPrefix(f, "_site/") || strings.HasPrefix(f, "dist/") ||
+				strings.HasPrefix(f, ".tanstack/") {
 				continue
 			}
 			ext := filepath.Ext(f)
