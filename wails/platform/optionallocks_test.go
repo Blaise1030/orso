@@ -16,6 +16,7 @@ var optionalLocks = []string{"-c", "alias.optlocks=!printenv GIT_OPTIONAL_LOCKS 
 // Breaks if daemon git takes optional locks: a read-only `git status` (change polling) would
 // hold .git/index.lock and a checkpoint taking it at the same moment fails with "File exists".
 func TestGitRunsWithoutOptionalLocks(t *testing.T) {
+	t.Setenv("GIT_OPTIONAL_LOCKS", "1") // the daemon's own value must not decide the result
 	for name, env := range map[string][]string{"no env": nil, "extra env": {"ORSO_TEST=1"}} {
 		out, err := platform.Git(t.TempDir(), "", env, optionalLocks...)
 		if err != nil {
@@ -28,6 +29,7 @@ func TestGitRunsWithoutOptionalLocks(t *testing.T) {
 }
 
 func TestGitCommandRunsWithoutOptionalLocks(t *testing.T) {
+	t.Setenv("GIT_OPTIONAL_LOCKS", "1") // the daemon's own value must not decide the result
 	cmd, err := platform.GitCommand(optionalLocks...)
 	if err != nil {
 		t.Fatal(err)
