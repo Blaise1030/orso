@@ -15,8 +15,6 @@ type TurnEndDeps struct {
 	StateDir string
 	// SyncTurnEnd is changes::sync_chat::on_turn_end, run for a sync chat's turn (nil: ignored).
 	SyncTurnEnd func(TurnEnded)
-	// PendingUpdate is changes::finish_pending_update (nil: none).
-	PendingUpdate func(projectID string)
 }
 
 // WireTurnEnd checkpoints the agent's edits after each finished turn and records the result
@@ -47,7 +45,7 @@ func turnEnd(m *Manager, d TurnEndDeps, ended TurnEnded) {
 			}
 		}
 	}
-	out, err := checkpoints.FinishTurn(d.Events, d.Projects, ended.ProjectID, summary, d.PendingUpdate)
+	out, err := checkpoints.FinishTurn(d.Events, d.Projects, ended.ProjectID, summary)
 	switch {
 	case err != nil:
 		// Say why in the chat (e.g. the commit couldn't be signed), or the edits silently stay uncommitted.

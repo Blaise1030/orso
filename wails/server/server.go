@@ -199,8 +199,7 @@ func New(cfg Config) (*Daemon, error) {
 	chatDeps = chat.Deps{Projects: projectsView, StateDir: stateDir, Chats: chats, Agents: chatAgents{agents},
 		Sync: changesSvc, AutoApprove: func(id string) bool { p, _ := reg.Get(id); return p.AutoApprove }}
 	chat.WireTurnEnd(chats, chat.TurnEndDeps{Events: events, Projects: projectsView, StateDir: stateDir,
-		SyncTurnEnd:   func(e chat.TurnEnded) { changesSvc.OnTurnEnd(e.ProjectID, e.ChatID, e.StopReason) },
-		PendingUpdate: changesSvc.FinishPendingUpdate})
+		SyncTurnEnd: func(e chat.TurnEnded) { changesSvc.OnTurnEnd(e.ProjectID, e.ChatID, e.StopReason) }})
 
 	ghReview := reviewGitHub{gh, site.workerName}
 	review.CleanAssetsOnMerge(events, ghReview) // composition::start_subscribers

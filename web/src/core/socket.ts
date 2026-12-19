@@ -21,7 +21,6 @@ const SHAPES: Record<DaemonEventType, Shape> = {
   "checkpoint.created": { projectId: "string", sha: "string", summary: "string" },
   "fs.change": { projectId: "string", path: "string", kind: "string" },
   "checkpoint.blocked": { projectId: "string", reason: "string" },
-  "changes.updated": { projectId: "string" },
   "sync.changed": { projectId: "string", conflictSessionId: "string", chatId: "string", phase: "string" },
   "preview.reload": { projectId: "string" },
   "preview.capture": { projectId: "string", requestId: "string", path: "string", device: "string" },

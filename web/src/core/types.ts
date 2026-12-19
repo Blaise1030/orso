@@ -578,14 +578,6 @@ export interface SyncChangedEvent {
   phase: SyncPhase;
 }
 
-/** The daemon finished a Get latest that had skipped the current change (agent went idle). */
-export interface ChangesUpdatedEvent {
-  type: "changes.updated";
-  projectId: string;
-  result?: ChangesUpdate;
-  error?: string;
-}
-
 /** An assistant (or the site builder) moved through its download lifecycle. */
 export interface SetupRuntimeEvent {
   type: "setup.runtime";
@@ -610,7 +602,6 @@ export type DaemonEvent =
   | CheckpointCreatedEvent
   | FsChangeEvent
   | CheckpointBlockedEvent
-  | ChangesUpdatedEvent
   | PreviewReloadEvent
   | PreviewCaptureEvent
   | PreviewActEvent

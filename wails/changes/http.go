@@ -51,7 +51,7 @@ func New(d Deps) *Service {
 	if d.StateDir == "" {
 		d.StateDir = filepath.Join(os.TempDir(), "orso-state-"+randomHex(8))
 	}
-	return &Service{Deps: d, Conflicts: &ConflictSessions{StateDir: d.StateDir, Projects: d.Projects}, pending: map[string]bool{}}
+	return &Service{Deps: d, Conflicts: &ConflictSessions{StateDir: d.StateDir, Projects: d.Projects}}
 }
 
 // Register adds the /api/changes routes for projects, with no GitHub, chats or previews wired.
@@ -794,7 +794,7 @@ type updateResult struct {
 }
 
 // POST /api/changes/update {project} → Get latest. While the project's agent runs a turn the
-// checkout is left alone (skipped) and caught up by FinishPendingUpdate at the turn end.
+// checkout is left alone (skipped); GET /api/changes/sync then offers Get latest again.
 func (s *Service) update(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Project *string `json:"project"`
@@ -808,29 +808,6 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request) {
 		res, err = s.runUpdate(*req.Project, s.anyRunning(*req.Project))
 	}
 	platform.Reply(w, http.StatusOK, res, err)
-}
-
-// FinishPendingUpdate finishes a Get latest that skipped the checked-out change, now that
-// nothing edits it (turn end). Emits changes.updated with the result or the error.
-func (s *Service) FinishPendingUpdate(project string) {
-	s.pendingMu.Lock()
-	pending := s.pending[project]
-	delete(s.pending, project)
-	s.pendingMu.Unlock()
-	if !pending {
-		return
-	}
-	res, err := s.runUpdate(project, false)
-	fields := map[string]any{"projectId": project, "result": res}
-	if err != nil {
-		var e *platform.Error
-		msg := err.Error()
-		if errors.As(err, &e) {
-			msg = e.Message
-		}
-		fields = map[string]any{"projectId": project, "error": msg}
-	}
-	s.emit("changes.updated", fields)
 }
 
 func (s *Service) runUpdate(id string, leaveCheckout bool) (*updateResult, error) {
@@ -865,13 +842,6 @@ func (s *Service) runUpdate(id string, leaveCheckout bool) (*updateResult, error
 	if err != nil {
 		return nil, err
 	}
-	s.pendingMu.Lock()
-	if u.Skipped != nil {
-		s.pending[id] = true
-	} else {
-		delete(s.pending, id)
-	}
-	s.pendingMu.Unlock()
 	live := DefaultBranch(p.Dir)
 	incomingRef := "refs/heads/" + live
 	if u.MainDiverged {

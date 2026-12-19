@@ -12,6 +12,9 @@ command printed; `commit` mode edits `notes.md`, then runs
 with what git printed and every `git` on its `PATH`; it answers the daemon's hidden checkpoint
 title prompt with one `COMMIT:` line. Every mode ends the turn normally so the daemon
 checkpoints, except a prompt that contains "[hold]": that turn keeps running until it is stopped.
+A prompt with "[wait:<path>]" touches `<path>.started`, then runs as usual once `<path>` exists,
+so a spec can act while a turn is running and then end it normally (it ignores a cancel while
+it waits; use "[hold]" for a turn that gets stopped).
 """
 
 import json
@@ -19,6 +22,7 @@ import os
 import shlex
 import subprocess
 import sys
+import time
 
 mode = sys.argv[1] if len(sys.argv) > 1 else "edit"
 fixture = sys.argv[2] if len(sys.argv) > 2 else ""
@@ -122,6 +126,12 @@ while True:
         if "[hold]" in text:
             # A turn still running: no reply until the daemon cancels it.
             continue
+        wait = text.split("[wait:", 1)[1].split("]", 1)[0] if "[wait:" in text else ""
+        if wait:
+            open(wait + ".started", "a").close()
+            deadline = time.time() + 120  # a spec that failed before ending the turn
+            while not os.path.exists(wait) and time.time() < deadline:
+                time.sleep(0.05)
         if mode == "chat":
             edit("about.md", session_id)
             reply(session_id, fixture_reply())

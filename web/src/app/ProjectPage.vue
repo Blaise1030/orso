@@ -9,7 +9,7 @@ import Workspace from "@/app/Workspace.vue";
 import { useDaemon } from "@/core/daemon";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
-import { report, ChangesBranchPicker, GetLatestButton, NewChangeDialog, TaskActions, newTaskOpen, useChangesStore } from "@/modules/changes";
+import { ChangesBranchPicker, GetLatestButton, NewChangeDialog, TaskActions, newTaskOpen, useChangesStore } from "@/modules/changes";
 import { GitWaiting, ProjectSetupPrompt, useProjectsStore } from "@/modules/projects";
 import { useAssistantStore } from "@/modules/assistant";
 import { AgentFloatingHost, AgentPanel, useAgentOutboxStore } from "@/modules/chat";
@@ -115,15 +115,6 @@ const offBlocked = daemon.on("checkpoint.blocked", (e) => {
   if (e.projectId !== props.id) return;
   toast.error(e.reason);
 });
-const offUpdated = daemon.on("changes.updated", (e) => {
-  if (e.projectId !== props.id) return;
-  if (e.error || !e.result) {
-    toast.error(e.error ?? "Couldn't sync with the live site");
-    return;
-  }
-  report(e.result);
-  void changes.applyUpdate(props.id, e.result).catch(() => undefined);
-});
 const offSync = daemon.on("sync.changed", (e) => {
   void changes.onSyncChanged(props.id, e).catch(() => undefined);
 });
@@ -134,7 +125,6 @@ const offTurn = daemon.on("chat.turn", (e) => {
 onBeforeUnmount(() => {
   newTaskOpen.value = false;
   offBlocked();
-  offUpdated();
   offSync();
   offTurn();
   changes.stopStatusPolling();
