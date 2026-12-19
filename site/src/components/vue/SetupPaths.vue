@@ -176,7 +176,7 @@ async function copy(kind: "command" | "prompt", value: string) {
       </div>
 
       <div class="col-start-1 row-start-2 flex flex-col" :class="{ invisible: path !== 'new' }" :inert="path !== 'new'">
-        <ul class="m-0 grid h-32 list-none grid-cols-4 items-center bg-night-raised px-2 text-on-night sm:px-10" :aria-label="props.labels.starterTitle">
+        <ul class="m-0 grid min-h-32 grow list-none grid-cols-4 items-center bg-night-raised px-2 text-on-night sm:px-10" :aria-label="props.labels.starterTitle">
           <li v-for="framework in frameworks" :key="framework.name" class="flex flex-col items-center gap-2 text-label sm:text-small">
             <UIcon :name="framework.icon" class="size-8 sm:size-10" aria-hidden="true" />
             {{ framework.name }}
