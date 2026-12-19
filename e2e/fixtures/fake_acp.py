@@ -13,7 +13,8 @@ with what git printed and every `git` on its `PATH`; it answers the daemon's hid
 title prompt with one `COMMIT:` line. Every mode ends the turn normally so the daemon
 checkpoints, except a prompt that contains "[hold]": that turn keeps running until it is stopped.
 A prompt with "[wait:<path>]" touches `<path>.started`, then runs as usual once `<path>` exists,
-so a spec can act while a turn is running and then end it normally.
+so a spec can act while a turn is running and then end it normally (it ignores a cancel while
+it waits; use "[hold]" for a turn that gets stopped).
 """
 
 import json

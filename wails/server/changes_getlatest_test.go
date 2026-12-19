@@ -66,7 +66,8 @@ func TestTurnEndAfterASkippedGetLatestRunsNoUpdate(t *testing.T) {
 	tip := changesRev(t, dir, "content/page")
 	changesWrite(t, gate, "")
 	changesWaitFor(t, "the turn-end checkpoint", func() bool { return changesRev(t, dir, "content/page") != tip })
-	// The old turn-end catch-up ran within moments of the checkpoint; give it the chance to show.
+	// The old turn-end catch-up ran within moments of the checkpoint; give one the chance to show
+	// (a catch-up slower than this would slip past).
 	time.Sleep(time.Second)
 	if changesIsAncestor(dir, main, "content/page") {
 		t.Fatal("the turn end updated the checked-out change by itself")

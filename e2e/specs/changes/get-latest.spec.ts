@@ -140,7 +140,8 @@ test("get latest during a turn leaves the current change for the writer to updat
   await expect
     .poll(() => git(projectDir, ["rev-list", "--count", "content/second-change"]), { timeout: 30_000 })
     .not.toBe(before);
-  // Today's turn-end catch-up ran within moments of the checkpoint; give it the chance to show.
+  // The old turn-end catch-up ran within moments of the checkpoint; give one the chance to show
+  // (a catch-up slower than this would slip past).
   await page.waitForTimeout(2_000);
   expect(isAncestor(projectDir, remoteMain, "content/second-change")).toBe(false);
   const sync = await api(origin, token, "GET", `/api/changes/sync?project=${project}`);
