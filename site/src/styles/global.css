@@ -94,8 +94,7 @@
   --spacing-setup: clamp(14rem, 18vw, 17rem);
   --spacing-setup-bleed: clamp(6rem, 10vw, 10rem);
   --blur-setup: 4rem;
-  --spacing-header: 3.25rem;
-  --spacing-home-header: 3.75rem;
+  --spacing-header: 3.75rem;
   --spacing-rise: 0.75rem;
   --spacing-handle: 0.5rem;
   --spacing-grid: 2.5rem;
@@ -301,54 +300,51 @@
 .logo-reverse { animation-direction: reverse; }
 .logo-track:hover { animation-play-state: paused; }
 
-[data-home-header] > .page {
-  @apply min-h-home-header gap-x-2 py-2;
-}
-[data-home-header] > .page > :is(a, nav, div) {
+.site-header > .page > :is(a, nav, div) {
   @apply m-0 h-11 rounded-full bg-surface-raised/95 p-1 shadow-header-pill ring-1 ring-line/70 backdrop-blur-md;
 }
-[data-home-header] > .page > a {
+.site-header > .page > a {
   @apply inline-flex items-center justify-center px-2.5;
 }
-[data-home-header] > .page > div {
+.site-header > .page > div {
   @apply ml-auto gap-1 px-2;
 }
 @media (width < 40rem) {
-  [data-home-header] > .page {
+  .site-header > .page {
     @apply px-3;
   }
 }
-[data-home-header] .nav-pill,
-[data-home-header] nav a,
-[data-home-header] .page > div > a,
-[data-home-header] [data-send-link] {
+.site-header .nav-pill,
+.site-header nav a,
+.site-header .page > div > a,
+.site-header [data-send-link] {
   border-radius: var(--radius-full);
 }
-[data-home-header] > .page > nav {
+.site-header > .page > nav {
   height: auto;
 }
-[data-home-header] a[target="_self"] {
+.site-header a[target="_self"] {
   border-radius: var(--radius-full) 0 0 var(--radius-full);
 }
-[data-home-header] a[target="_self"] + button {
+.site-header a[target="_self"] + button {
   border-radius: 0 var(--radius-full) var(--radius-full) 0;
 }
 @media (min-width: 64rem) and (width < 75rem) {
-  [data-home-header] > .page > nav {
+  .site-header > .page > nav {
     @apply relative left-auto mx-auto translate-x-0;
   }
-  [data-home-header] > .page > div {
+  .site-header > .page > div {
     margin-left: 0;
   }
 }
 /* The hero overlaps the header so the landscape shows between the pills. */
 .hero-painted {
-  margin-top: calc(-1 * var(--spacing-home-header));
-  padding-top: calc(var(--spacing-home-header) + 3.5rem);
+  margin-top: calc(-1 * var(--spacing-header));
+  padding-top: calc(var(--spacing-header) + 3.5rem);
 }
 @media (min-width: 48rem) {
   .hero-painted {
-    padding-top: calc(var(--spacing-home-header) + 5rem);
+    padding-top: calc(var(--spacing-header) + 5rem);
   }
 }
 .hero-landscape-stage {
