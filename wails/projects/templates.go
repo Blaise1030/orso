@@ -24,6 +24,7 @@ type Template struct {
 var Templates = []Template{
 	{ID: "astro-starter", Name: "Astro", Description: "A blog-ready Astro site with Markdown posts.", Framework: "astro"},
 	{ID: "nextjs-starter", Name: "Next.js", Description: "A minimal Next.js site with Markdown posts.", Framework: "next"},
+	{ID: "nuxt-starter", Name: "Nuxt", Description: "A minimal Nuxt site with Markdown posts.", Framework: "nuxt"},
 }
 
 // DefaultTemplate is the template a project gets when none is named.
