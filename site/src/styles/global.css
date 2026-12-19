@@ -86,6 +86,7 @@
   --spacing-section: 4.5rem;
   --spacing-section-wide: 7rem;
   --spacing-setup: clamp(14rem, 18vw, 17rem);
+  --blur-setup: 4rem;
   --spacing-setup-fade: calc(var(--spacing-setup) + 10rem);
   --spacing-header: 3.25rem;
   --spacing-rise: 0.75rem;
@@ -350,9 +351,9 @@
 }
 .setup-art {
   --setup-fade: radial-gradient(
-    ellipse 100% 96% at 50% 50%,
-    black 50%,
-    color-mix(in oklab, black 58%, transparent) 74%,
+    ellipse 85% 73% at 50% 50%,
+    black 53%,
+    color-mix(in oklab, black 48%, transparent) 74%,
     transparent 100%
   );
   -webkit-mask-image: var(--setup-fade);
@@ -372,8 +373,8 @@
       var(--setup-direction, to bottom),
       var(--color-surface),
       color-mix(in oklab, var(--color-surface) 90%, transparent) 20%,
-      color-mix(in oklab, var(--color-surface) 50%, transparent) 50%,
-      color-mix(in oklab, var(--color-surface) 10%, transparent) 80%,
+      color-mix(in oklab, var(--color-surface) 65%, transparent) 50%,
+      color-mix(in oklab, var(--color-surface) 20%, transparent) 80%,
       transparent
     );
   }
@@ -382,11 +383,11 @@
   }
 }
 .setup-art-soft {
-  filter: blur(2.25rem);
-  transform: scale(1.12);
+  filter: blur(var(--blur-setup));
+  transform: scale(1.25);
 }
 .setup-art-sharp {
-  --setup-focus: radial-gradient(ellipse 96% 90% at 50% 50%, black 52%, transparent 96%);
+  --setup-focus: radial-gradient(ellipse 78% 64% at 50% 50%, black 34%, transparent 85%);
   -webkit-mask-image: var(--setup-focus);
   mask-image: var(--setup-focus);
 }

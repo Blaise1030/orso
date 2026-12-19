@@ -88,7 +88,15 @@ async function copy(kind: "command" | "prompt", value: string) {
       <div class="mt-5 grid max-w-measure text-body text-on-night">
         <p class="col-start-1 row-start-1" :class="{ invisible: path !== 'existing' }">{{ props.labels.existingBody }}</p>
         <p class="col-start-1 row-start-1" :class="{ invisible: path !== 'new' }">{{ props.labels.newBody }}</p>
-        <a class="link col-start-1 row-start-2 mt-5 justify-self-start text-small" :class="{ invisible: path !== 'existing' }" :href="props.compatHref">{{ props.labels.compat }}</a>
+        <UButton
+          :to="props.compatHref"
+          :label="props.labels.compat"
+          trailing-icon="i-hugeicons-arrow-right-02"
+          color="neutral"
+          variant="outline"
+          class="press col-start-1 row-start-2 mt-5 justify-self-start bg-night/70 text-small text-on-night ring-on-night/40 hover:bg-night-ghost hover:text-on-night active:bg-night active:text-on-night"
+          :class="{ invisible: path !== 'existing' }"
+        />
         <a class="link col-start-1 row-start-2 mt-5 justify-self-start text-small" :class="{ invisible: path !== 'new' }" :href="props.starterHref">{{ props.labels.starterGuide }}</a>
       </div>
     </div>
