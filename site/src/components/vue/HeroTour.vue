@@ -90,8 +90,8 @@ onBeforeUnmount(() => {
         </figure>
       </div>
 
-      <div class="mx-auto mt-5 flex w-fit max-w-full items-center gap-1 rounded-lg bg-surface/90 p-1 shadow-soft backdrop-blur-md md:mt-9">
-        <div ref="strip" class="relative flex min-w-0 overflow-x-auto rounded-md">
+      <div class="mx-auto mt-5 flex w-fit max-w-full items-center gap-2 rounded-lg bg-surface/90 p-1 shadow-soft backdrop-blur-md md:mt-9">
+        <div ref="strip" class="relative flex min-w-0 gap-2 overflow-x-auto rounded-md">
           <UButton
             v-for="(slide, index) in props.slides"
             :key="slide.shot.id"
@@ -115,7 +115,7 @@ onBeforeUnmount(() => {
         <UButton
           v-if="!reducedMotion"
           color="neutral"
-          variant="ghost"
+          variant="outline"
           :icon="paused ? 'i-hugeicons-play' : 'i-hugeicons-pause'"
           :aria-label="paused ? props.labels.play : props.labels.pause"
           class="press shrink-0 rounded-md"
