@@ -292,6 +292,17 @@ func TestListEndsTheChatOfAStaleCombine(t *testing.T) {
 	h := newSyncSetup(t, "", "true")
 	h.provider("fake-slow", "sleep 3\n")
 	chat := h.start("fake-slow")
+	// Combine ids repeat across projects and other combines may have chats: only this one ends.
+	others := map[string]SyncRecord{
+		"other": {ID: "aaaaaaaaaaaaaaaa", Kind: KindSync, Sync: &SyncState{ConflictSessionID: h.session, Phase: PhaseWorking}},
+		"site":  {ID: "bbbbbbbbbbbbbbbb", Kind: KindSync, Sync: &SyncState{ConflictSessionID: "636f6e74656e742f6f74686572", Phase: PhaseWorking}},
+	}
+	for project, r := range others {
+		must(0, h.store.Insert(project, r))
+	}
+	if len(h.svc.Conflicts.List("site")) != 1 {
+		t.Fatal("a live combine was dropped")
+	}
 	gitq(t, h.dir, "merge", "-q", "-s", "ours", "-m", "combined", h.rec(chat).Sync.Incoming)
 	if s, v := h.call("GET", "/api/changes/conflicts?project=site", nil); s != 200 || len(v["sessions"].([]any)) != 0 {
 		t.Fatal(s, v)
@@ -299,5 +310,10 @@ func TestListEndsTheChatOfAStaleCombine(t *testing.T) {
 	st := h.rec(chat).Sync
 	if !phaseTerminal(st.Phase) || st.EndedAt == nil || h.chats.isLive("site", chat) || exists(h.site(chat)) {
 		t.Fatal("the stale combine's chat is still open:", st)
+	}
+	for project, r := range others {
+		if got, _ := h.store.Get(project, r.ID); !isActive(got) {
+			t.Fatal("another combine's chat was ended:", project, got.Sync)
+		}
 	}
 }

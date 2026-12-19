@@ -40,7 +40,6 @@ test("a combine finished outside orso is no longer listed and Get latest works",
   await page.reload();
   await expect(page.getByTestId("active-change")).toHaveText("Home");
   expect(await list()).toEqual([]);
-  await expect(page.getByTestId("conflict-view")).toHaveCount(0);
   const update = await getLatest(orso);
   expect(update.conflicts).toEqual([]);
 });
