@@ -309,6 +309,9 @@
     animation: sticky-header-in var(--transition-duration-switch) var(--ease-gentle);
   }
 }
+.site-header:not([data-over-hero]) {
+  @apply bg-surface/30 backdrop-blur-md;
+}
 .site-header > .page > :is(a, nav, div) {
   @apply m-0 h-11 rounded-full bg-surface-raised/95 p-1 shadow-header-pill ring-1 ring-line/70 backdrop-blur-md;
 }
