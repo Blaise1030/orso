@@ -10,3 +10,7 @@ To thank someone the tracker doesn't know about, write the line yourself, e.g.:
 
 Thanks, <name>, for reporting <bug>.
 -->
+
+Your assistant can now use the preview you're looking at. Ask it to open a page, click a button or fill in a form, and you watch its pointer do it while the preview's edge glows. It also checks what it built the way a visitor would.
+
+Chat assistants now get orso's instructions with their first message, so they know these commands. The preview no longer reloads when the assistant finishes a turn: your edits arrive live, and the page keeps its place. With assistant steps hidden, the chat no longer jumps while the assistant works. On a narrow window, the header folds its buttons into a menu instead of overlapping, and the preview shows "Loading page…" while a page loads.
