@@ -74,7 +74,7 @@ function scrollToY(top: number) {
   const from = window.scrollY;
   const delta = top - from;
   if (reducedMotion() || Math.abs(delta) < 1) {
-    window.scrollTo(0, top);
+    window.scrollTo({ top, behavior: "instant" });
     return;
   }
   const duration = durationMs() || 700;
@@ -88,7 +88,7 @@ function scrollToY(top: number) {
   };
   const tick = (now: number) => {
     const t = Math.min(1, (now - started) / duration);
-    window.scrollTo(0, from + delta * settle(t));
+    window.scrollTo({ top: from + delta * settle(t), behavior: "instant" });
     if (t < 1) frame = requestAnimationFrame(tick);
     else cancelScroll();
   };
