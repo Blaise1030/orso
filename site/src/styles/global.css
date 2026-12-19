@@ -358,6 +358,24 @@
   -webkit-mask-image: var(--setup-fade);
   mask-image: var(--setup-fade);
 }
+@media (prefers-color-scheme: light) {
+  .setup-shade {
+    mask-image: linear-gradient(to bottom, transparent, black var(--spacing-setup), black calc(100% - var(--spacing-setup)), transparent);
+  }
+  .setup-edge {
+    background-image: linear-gradient(
+      var(--setup-direction, to bottom),
+      var(--color-surface),
+      color-mix(in oklab, var(--color-surface) 90%, transparent) 20%,
+      color-mix(in oklab, var(--color-surface) 50%, transparent) 50%,
+      color-mix(in oklab, var(--color-surface) 10%, transparent) 80%,
+      transparent
+    );
+  }
+  .setup-edge:last-child {
+    --setup-direction: to top;
+  }
+}
 .setup-art-soft {
   filter: blur(2.25rem);
   transform: scale(1.12);
