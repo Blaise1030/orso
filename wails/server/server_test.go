@@ -157,6 +157,19 @@ func TestShellIsPublicButAPIAndPreviewStillRequireAToken(t *testing.T) {
 	}
 }
 
+func TestAppResponsesForbidFramingByOtherOrigins(t *testing.T) {
+	d := newDaemon(t, nil)
+	// The shell, a public API route, a refused API route and an unknown route: every daemon-port response.
+	for _, p := range []string{"/", "/api/health", "/api/projects", "/api/nope"} {
+		if got := do(d, "GET", p, nil).Header.Get("Content-Security-Policy"); got != "frame-ancestors 'self'" {
+			t.Errorf("%s: CSP %q", p, got)
+		}
+	}
+	if got := do(d, "GET", "/", map[string]string{"Host": "evil.example"}).Header.Get("Content-Security-Policy"); got != "frame-ancestors 'self'" {
+		t.Errorf("refused host: CSP %q", got)
+	}
+}
+
 func TestHostAllowlistStillAppliesToTheShellAndHealth(t *testing.T) {
 	d := newDaemon(t, func(c *Config) { c.Origin = "https://app.orso.test" })
 	for _, host := range []string{"evil.example", ""} {

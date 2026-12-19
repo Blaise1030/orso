@@ -58,10 +58,11 @@ func (h handlers) file(w http.ResponseWriter, r *http.Request) {
 			platform.Reply(w, 0, nil, err)
 			return
 		}
-		// sandbox CSP + nosniff: a served .html/.svg can't script the daemon's origin.
+		// sandbox CSP + nosniff: a served .html/.svg can't script the daemon's origin; frame-ancestors
+		// keeps server.denyFraming's rule, which this header replaces.
 		w.Header().Set("Content-Type", ct)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Content-Security-Policy", "sandbox")
+		w.Header().Set("Content-Security-Policy", "sandbox; frame-ancestors 'self'")
 		_, _ = w.Write(b)
 		return
 	}
