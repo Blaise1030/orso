@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// GET /api/templates lists Templates as JSON, in their order: Astro first (F1.1).
+// GET /api/templates lists Templates as JSON, in their order: Astro first, then Next.js (F1.1).
 func TestTemplatesRouteListsTheTemplatesInOrder(t *testing.T) {
 	status, body := app(t, t.TempDir()).call("GET", "/api/templates", nil)
 	list, _ := body["templates"].([]any)
@@ -26,6 +26,11 @@ func TestTemplatesRouteListsTheTemplatesInOrder(t *testing.T) {
 		"description": "A blog-ready Astro site with Markdown posts.", "framework": "astro"}
 	if first := list[0].(map[string]any); !maps.Equal(first, astro) {
 		t.Errorf("first template is %v, want %v", first, astro)
+	}
+	next := map[string]any{"id": "nextjs-starter", "name": "Next.js",
+		"description": "A minimal Next.js site with Markdown posts.", "framework": "next"}
+	if len(list) < 2 || !maps.Equal(list[1].(map[string]any), next) {
+		t.Errorf("templates = %v, want %v second", list, next)
 	}
 }
 

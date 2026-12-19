@@ -246,6 +246,67 @@ func TestEveryTemplateIsReadyForOrso(t *testing.T) {
 	}
 }
 
+// minimalTemplates are the new templates (F5.7, F5.8): the dependencies each may have (the
+// framework, its official adapter or content module, at most one Markdown/front-matter parser)
+// and the files its README names first, in this order: home page, layout, the one CSS file, posts folder.
+// astro-starter predates the rule.
+var minimalTemplates = map[string]struct{ deps, readme []string }{
+	"nextjs-starter": {
+		deps:   []string{"next", "react", "react-dom", "marked"},
+		readme: []string{"src/app/page.js", "src/app/layout.js", "src/app/globals.css", "src/content/posts/"},
+	},
+}
+
+// F5.7, F5.8, for every new template: only allowed dependencies, and a README that gets a reader
+// running with `npm install` and `npm run dev` and names the files to edit first.
+func TestEveryNewTemplateIsMinimalAndEasyToStart(t *testing.T) {
+	for _, tpl := range Templates {
+		if tpl.ID == "astro-starter" {
+			continue
+		}
+		rule, ok := minimalTemplates[tpl.ID]
+		if !ok {
+			t.Errorf("%s: add its allowed dependencies and README paths to minimalTemplates", tpl.ID)
+			continue
+		}
+		dir := filepath.Join(repoRoot, "templates", tpl.ID)
+		var pkg struct{ Dependencies, DevDependencies map[string]any }
+		if err := json.Unmarshal(must(os.ReadFile(filepath.Join(dir, "package.json"))), &pkg); err != nil {
+			t.Fatal(tpl.ID, err)
+		}
+		for _, deps := range []map[string]any{pkg.Dependencies, pkg.DevDependencies} {
+			for name := range deps {
+				if !slices.Contains(rule.deps, name) {
+					t.Errorf("%s: %s is not an allowed dependency %v", tpl.ID, name, rule.deps)
+				}
+			}
+		}
+		readme := string(must(os.ReadFile(filepath.Join(dir, "README.md"))))
+		for _, want := range append([]string{"npm install", "npm run dev"}, rule.readme...) {
+			if !strings.Contains(readme, want) {
+				t.Errorf("%s: README.md does not mention %s", tpl.ID, want)
+			}
+		}
+		for _, f := range rule.readme {
+			if !exists(filepath.Join(dir, f)) {
+				t.Errorf("%s: README.md names %s, which the template does not have", tpl.ID, f)
+			}
+		}
+		var styles []string
+		for _, f := range files(t, dir) {
+			if strings.HasPrefix(f, "node_modules/") || strings.HasPrefix(f, ".next/") || strings.HasPrefix(f, "out/") {
+				continue
+			}
+			if ext := filepath.Ext(f); ext == ".css" || ext == ".scss" || ext == ".sass" || ext == ".less" {
+				styles = append(styles, f)
+			}
+		}
+		if len(styles) != 1 || styles[0] != rule.readme[2] {
+			t.Errorf("%s: styles are %v, want only %s", tpl.ID, styles, rule.readme[2])
+		}
+	}
+}
+
 // Only a listed template id is downloaded: an id is a folder name, never a path.
 func TestAnUnknownTemplateIsRefusedAndLeavesNothing(t *testing.T) {
 	tmp := t.TempDir()
@@ -278,5 +339,26 @@ func TestAReleaseWithoutTheTemplateFolderIs502(t *testing.T) {
 	}
 	if exists(filepath.Join(tmp, "projects", "site")) || len(reg.List()) != 0 {
 		t.Fatal("left a project")
+	}
+}
+
+// F5.4: CI's Template job builds every template: its matrix lists exactly the Templates ids.
+func TestCIBuildsEveryTemplate(t *testing.T) {
+	var ci struct {
+		Jobs struct {
+			Template struct {
+				Strategy struct{ Matrix struct{ Template []string } }
+			}
+		}
+	}
+	if err := yaml.Unmarshal(must(os.ReadFile(filepath.Join(repoRoot, ".github/workflows/ci.yml"))), &ci); err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, tpl := range Templates {
+		ids = append(ids, tpl.ID)
+	}
+	if got := ci.Jobs.Template.Strategy.Matrix.Template; !slices.Equal(got, ids) {
+		t.Fatalf("ci.yml Template matrix = %v, want %v", got, ids)
 	}
 }

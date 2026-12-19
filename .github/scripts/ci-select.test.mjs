@@ -112,7 +112,7 @@ test("the CI files themselves, or no diff, run everything", () => {
 });
 
 test("files the Go tests read run go test", () => {
-  for (const f of ["packages/bridge/bridge.js", "templates/astro-starter/orso.yml", "agent-runtime.lock.json", "schemas/orso.json", "skills/vendor/vibesdk/SKILL.md"]) {
+  for (const f of ["packages/bridge/bridge.js", "templates/astro-starter/orso.yml", "templates/nextjs-starter/package.json", "agent-runtime.lock.json", "schemas/orso.json", "skills/vendor/vibesdk/SKILL.md"]) {
     assert.equal(select([f], fixture(), goList).go_test, true, f);
   }
   // Packages feed most flows, so every spec runs.
