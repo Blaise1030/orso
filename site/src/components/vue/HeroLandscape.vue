@@ -124,9 +124,19 @@ onBeforeUnmount(() => {
         :width="props.width"
         :height="props.height"
         alt=""
-        class="hero-peaks absolute inset-0 size-full object-cover object-center"
+        class="hero-peaks-soft absolute inset-0 size-full object-cover object-center"
         decoding="async"
       />
+      <div class="hero-peaks-frame absolute inset-0">
+        <img
+          :src="props.src"
+          :width="props.width"
+          :height="props.height"
+          alt=""
+          class="hero-peaks absolute inset-0 size-full object-cover object-center"
+          decoding="async"
+        />
+      </div>
       <div class="hero-mist absolute inset-0">
         <canvas ref="mistA" width="1600" height="180" class="hero-mist-bank" />
         <canvas ref="mistB" width="1440" height="140" class="hero-mist-bank hero-mist-bank-near" />

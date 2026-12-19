@@ -34,9 +34,12 @@ const labels = {
 };
 ---
 
-<section class="relative isolate overflow-hidden py-section-wide" id="setup" aria-labelledby="setup-title">
-  <Painting id="toledo" />
-  <div class="absolute inset-0 bg-night/70" aria-hidden="true"></div>
+<section class="relative isolate overflow-hidden bg-surface py-section-wide" id="setup" aria-labelledby="setup-title">
+  <div class="setup-art pointer-events-none absolute inset-0" aria-hidden="true">
+    <Painting id="toledo" class="setup-art-soft" />
+    <Painting id="toledo" class="setup-art-sharp" />
+    <div class="absolute inset-0 bg-night/70"></div>
+  </div>
   <div class="relative z-10 mx-auto w-full max-w-6xl px-6 md:px-10">
     <SetupPaths
       client:visible

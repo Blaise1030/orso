@@ -276,22 +276,57 @@
 /*
  * Hero landscape: the Alps slowly approach while two mist banks drift across the valley.
  * Transform-only loops, paused off screen or by the control, and held still under reduced motion.
+ * A still, blurred copy of the painting sits under the sharp one so the edges dissolve.
  */
+.hero-painted {
+  margin-top: calc(-1 * (var(--spacing-header) + 1.5rem));
+  padding-top: calc(var(--spacing-header) + 1.5rem + 3.5rem);
+}
+@media (min-width: 48rem) {
+  .hero-painted {
+    padding-top: calc(var(--spacing-header) + 1.5rem + 5rem);
+  }
+}
 .hero-landscape-stage {
   position: absolute;
   inset-inline: 0;
   top: 0;
-  height: min(64rem, 92vh);
+  height: min(68rem, 100%);
   overflow: hidden;
-  mask-image: linear-gradient(to bottom, black 58%, transparent);
+}
+.hero-landscape {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, black 9%, black 90%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, black 9%, black 90%, transparent);
 }
 .hero-scrim {
   background:
-    radial-gradient(ellipse 52% 48% at 50% 22%, color-mix(in oklab, var(--color-night) 82%, transparent), transparent 72%),
-    color-mix(in oklab, var(--color-night) 32%, transparent);
+    radial-gradient(ellipse 52% 48% at 50% 22%, color-mix(in oklab, var(--color-night) 68%, transparent), transparent 72%),
+    color-mix(in oklab, var(--color-night) 22%, transparent);
+}
+.hero-peaks-soft {
+  filter: blur(1.75rem);
+  transform: scale(1.1);
+  -webkit-mask-image: radial-gradient(ellipse 94% 90% at 50% 48%, transparent 68%, black 100%);
+  mask-image: radial-gradient(ellipse 94% 90% at 50% 48%, transparent 68%, black 100%);
+}
+.hero-peaks-frame {
+  -webkit-mask-image: radial-gradient(ellipse 100% 100% at 50% 50%, black 86%, transparent 100%);
+  mask-image: radial-gradient(ellipse 100% 100% at 50% 50%, black 86%, transparent 100%);
 }
 .hero-peaks {
   transform-origin: 50% 44%;
+}
+.setup-art {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, black 11%, black 89%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, black 11%, black 89%, transparent);
+}
+.setup-art-soft {
+  filter: blur(1.5rem);
+  transform: scale(1.08);
+}
+.setup-art-sharp {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, black 14%, black 86%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, black 14%, black 86%, transparent);
 }
 .hero-mist {
   mask-image: linear-gradient(90deg, black 12%, transparent 39%, transparent 61%, black 88%);
