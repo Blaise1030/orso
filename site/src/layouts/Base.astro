@@ -186,6 +186,9 @@ const languages = localeKeys.map((key) => ({
     {editor && <EditorMode client:idle label={t("site.editThisPage")} href={`${path("/try/")}?path=${encodeURIComponent(Astro.url.pathname)}`} />}
 
     <script>
+      import { bindSmoothScroll } from "../lib/smoothScroll";
+      document.addEventListener("astro:page-load", bindSmoothScroll);
+
       document.addEventListener("astro:page-load", () => {
         const header = document.querySelector("[data-home-header]");
         const background = header?.querySelector<HTMLElement>("[data-header-background]");

@@ -77,9 +77,8 @@ const alps = paintingSize("daybreak");
       </div>
     </div>
 
-    {/* The product tour sits on the moving landscape, with no second painting of its own. */}
-    <div class="rise-3 mt-10 w-full px-2 md:mt-12 md:px-gutter-wide">
-       <HeroTour client:load plain slides={tour} labels={tourLabels} sizes="(min-width: 80rem) 80rem, 100vw" />
+    <div class="mt-10 w-full px-2 md:mt-12 md:px-gutter-wide">
+      <HeroTour client:load backdrop={paintingUrl("meadow")} slides={tour} labels={tourLabels} sizes="(min-width: 80rem) 57rem, (min-width: 48rem) 76vw, 90vw" />
     </div>
   </div>
 </section>

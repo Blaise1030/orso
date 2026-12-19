@@ -1,17 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import type { AppShotData } from "../../lib/appShotTypes";
 import AppShot from "./AppShot.vue";
 
-/**
- * The hero's product tour: one large app window on a painted backdrop (slotted in from Astro), with
- * round arrows on its edges and a Play/Pause pill, a caption under it (bold screen name, then one
- * line), and a strip of thumbnails. The active thumbnail is outlined in the accent and a hairline
- * fills along its foot; when it is full the tour moves on. It plays only while on screen, holds
- * while hovered or focused, and never autoplays under prefers-reduced-motion (the progress line is
- * not drawn, so nothing advances).
- */
+// The painted stage stays still as visitors switch between product screens.
 export type TourSlide = { shot: AppShotData; alt: string; label: string; caption: string; play?: boolean };
 export type TourLabels = { tour: string; pause: string; play: string; previous: string; next: string; show: string };
 
@@ -22,12 +15,9 @@ const props = withDefaults(
     sizes?: string;
     /** Milliseconds each screen stays before the next one. */
     interval?: number;
-    /** Caption colours for a dark hero. */
-    onDark?: boolean;
-    /** Skip the inner painted stage when the hero already has a landscape. */
-    plain?: boolean;
+    backdrop: string;
   }>(),
-  { sizes: "100vw", interval: 6000, onDark: false, plain: false },
+  { sizes: "100vw", interval: 6000 },
 );
 
 const active = ref(0);
@@ -37,7 +27,14 @@ const inView = ref(false);
 const reducedMotion = ref(true); // until mounted: no progress line in the static HTML
 const root = ref<HTMLElement | null>(null);
 
-const playing = computed(() => !paused.value && !holding.value && inView.value);
+const playing = computed(() => !paused.value && !holding.value && inView.value && !reducedMotion.value);
+const strip = ref<HTMLElement | null>(null);
+watch(active, () => {
+  const row = strip.value;
+  const item = row?.querySelector<HTMLElement>('[aria-current="true"]');
+  if (!row || !item || row.scrollWidth <= row.clientWidth) return;
+  row.scrollLeft = item.offsetLeft - (row.clientWidth - item.offsetWidth) / 2;
+}, { flush: "post" });
 
 function go(index: number) {
   const count = props.slides.length;
@@ -67,20 +64,15 @@ onBeforeUnmount(() => {
 <template>
   <section ref="root" :aria-label="props.labels.tour" aria-roledescription="carousel" class="w-full">
     <div
-      class="relative isolate rounded-xl p-2 md:p-5"
-      @mouseenter="holding = true"
-      @mouseleave="holding = false"
-      @focusin="holding = true"
-      @focusout="holding = false"
+      class="relative isolate overflow-hidden rounded-xl px-4 pt-8 pb-4 ring-1 ring-ink/10 md:px-[12%] md:pt-[7%] md:pb-6"
     >
-      <!-- Clip the painting to the rounded stage; keep overflow visible so edge arrows can hang out. -->
-      <div v-if="!props.plain" class="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-xl" aria-hidden="true">
-        <slot name="backdrop" />
-        <div class="absolute inset-0 bg-night/20" />
-      </div>
+      <img :src="props.backdrop" alt="" class="pointer-events-none absolute inset-0 -z-20 size-full object-cover" />
+      <div class="pointer-events-none absolute inset-0 -z-10 bg-surface/35" />
       <!-- The window keeps the first screen's proportions; every screen fills it from the top-left. -->
       <div
         class="relative isolate transform-gpu overflow-hidden rounded-lg shadow-raised ring-1 ring-ink/10"
+        @mouseenter="holding = true"
+        @mouseleave="holding = false"
         :style="{ aspectRatio: `${props.slides[0]?.shot.width} / ${props.slides[0]?.shot.height}` }"
       >
         <figure
@@ -104,74 +96,40 @@ onBeforeUnmount(() => {
         </figure>
       </div>
 
-      <UButton
-        color="neutral"
-        variant="outline"
-        size="xl"
-        icon="i-hugeicons-arrow-left-01"
-        :aria-label="props.labels.previous"
-        class="press absolute top-1/2 left-0 hidden -translate-x-1/2 -translate-y-1/2 rounded-full bg-surface-raised shadow-soft md:inline-flex"
-        @click="go(active - 1)"
-      />
-      <UButton
-        color="neutral"
-        variant="outline"
-        size="xl"
-        icon="i-hugeicons-arrow-right-01"
-        :aria-label="props.labels.next"
-        class="press absolute top-1/2 right-0 hidden translate-x-1/2 -translate-y-1/2 rounded-full bg-surface-raised shadow-soft md:inline-flex"
-        @click="go(active + 1)"
-      />
-      <UButton
-        v-if="!reducedMotion"
-        color="neutral"
-        variant="outline"
-        size="lg"
-        :icon="paused ? 'i-hugeicons-play' : 'i-hugeicons-pause'"
-        :label="paused ? props.labels.play : props.labels.pause"
-        class="press absolute right-4 bottom-4 rounded-full bg-surface-raised shadow-soft"
-        @click="paused = !paused; holding = false"
-      />
+      <div class="mx-auto mt-5 flex w-fit max-w-full items-center gap-1 rounded-full bg-surface/90 p-1 shadow-soft backdrop-blur-md md:mt-9">
+        <div ref="strip" class="relative flex min-w-0 overflow-x-auto rounded-full">
+          <UButton
+            v-for="(slide, index) in props.slides"
+            :key="slide.shot.id"
+            color="neutral"
+            :variant="index === active ? 'solid' : 'ghost'"
+            :aria-label="showLabel(slide)"
+            :aria-current="index === active ? 'true' : undefined"
+            class="press relative shrink-0 overflow-hidden rounded-full px-3 py-2 text-small"
+            @click="go(index)"
+          >
+            {{ slide.label }}
+            <span
+              v-if="index === active && !reducedMotion"
+              class="tour-progress"
+              :style="{ animationDuration: `${props.interval}ms`, animationPlayState: playing ? 'running' : 'paused' }"
+              aria-hidden="true"
+              @animationend="go(active + 1)"
+            />
+          </UButton>
+        </div>
+        <UButton
+          v-if="!reducedMotion"
+          color="neutral"
+          variant="ghost"
+          :icon="paused ? 'i-hugeicons-play' : 'i-hugeicons-pause'"
+          :aria-label="paused ? props.labels.play : props.labels.pause"
+          class="press shrink-0 rounded-full"
+          @click="paused = !paused; holding = false"
+        />
+      </div>
     </div>
 
-    <p class="mx-auto mt-6 max-w-measure text-center text-body" :class="props.onDark ? 'text-on-night-muted' : 'text-muted'" aria-live="polite">
-      <span class="font-medium" :class="props.onDark ? 'text-on-night' : 'text-ink'">{{ props.slides[active]?.label }}</span>
-      {{ " " }}{{ props.slides[active]?.caption }}
-    </p>
-
-    <ul class="m-0 mt-6 flex list-none gap-4 overflow-x-auto px-1 py-3 max-lg:mask-x-from-85% max-lg:px-6 md:justify-center">
-      <li v-for="(slide, index) in props.slides" :key="slide.shot.id" class="shrink-0">
-        <button
-          type="button"
-          class="tour-thumb"
-          :aria-label="showLabel(slide)"
-          :aria-current="index === active ? 'true' : undefined"
-          @click="go(index)"
-        >
-          <picture>
-            <source media="(prefers-color-scheme: dark)" :srcset="slide.shot.dark.srcSet" sizes="10rem" />
-            <img
-              :src="slide.shot.light.src"
-              :srcset="slide.shot.light.srcSet"
-              sizes="10rem"
-              :width="slide.shot.width"
-              :height="slide.shot.height"
-              alt=""
-              loading="lazy"
-              decoding="async"
-              class="block h-full w-full object-cover object-top-left"
-            />
-          </picture>
-          <span
-            v-if="index === active && !reducedMotion"
-            :key="`progress-${active}`"
-            class="tour-progress"
-            :style="{ animationDuration: `${props.interval}ms`, animationPlayState: playing ? 'running' : 'paused' }"
-            aria-hidden="true"
-            @animationend="go(active + 1)"
-          />
-        </button>
-      </li>
-    </ul>
+    <p class="sr-only" aria-live="polite">{{ props.slides[active]?.caption }}</p>
   </section>
 </template>

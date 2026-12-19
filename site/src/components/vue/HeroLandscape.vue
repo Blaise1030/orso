@@ -146,7 +146,7 @@ onBeforeUnmount(() => {
     <button
       v-if="!reduced"
       type="button"
-      class="hero-motion pointer-events-auto absolute top-1/3 right-4 z-10 grid size-8 place-items-center rounded-full border border-on-night/20 bg-night/40 text-on-night md:right-8"
+      class="hero-motion pointer-events-auto absolute top-20 right-4 z-10 grid size-8 place-items-center rounded-full border border-on-night/20 bg-night/40 text-on-night md:top-1/3 md:right-8"
       :aria-label="paused ? props.playLabel : props.pauseLabel"
       :aria-pressed="paused"
       @click="paused = !paused; sync()"

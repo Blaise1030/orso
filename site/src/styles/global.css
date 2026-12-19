@@ -330,7 +330,7 @@
   position: absolute;
   inset-inline: 0;
   top: 0;
-  height: min(68rem, 70%);
+  height: min(68rem, 100%);
   overflow: hidden;
   /* Fade the painting and its dark base together into the page. */
   mask-image: linear-gradient(
@@ -516,43 +516,12 @@
   96%, 100% { opacity: 0; translate: 0 0; }
 }
 
-/*
- * Hero tour thumbnails: a small rounded capture that lifts slightly on hover; the current one gets an
- * accent ring. `tour-progress` is the hairline that fills along the current thumbnail's foot; the
- * tour moves on when it ends (it is not drawn under reduced motion, so nothing advances there).
- */
-@utility tour-thumb {
-  position: relative;
-  display: block;
-  width: 10rem;
-  aspect-ratio: 16 / 10;
-  overflow: hidden;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
-  cursor: pointer;
-  opacity: 0.7;
-  transition:
-    opacity var(--transition-duration-gentle) var(--ease-gentle),
-    translate var(--transition-duration-gentle) var(--ease-settle),
-    box-shadow var(--transition-duration-gentle) var(--ease-gentle);
-  @media (hover: hover) and (pointer: fine) {
-    &:hover {
-      opacity: 1;
-      translate: 0 -0.125rem;
-    }
-  }
-  &[aria-current="true"] {
-    opacity: 1;
-    box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-accent);
-  }
-}
 @utility tour-progress {
   position: absolute;
   inset-inline: 0;
   bottom: 0;
   height: 2px;
-  background: var(--color-accent);
+  background: var(--color-alpha);
   transform-origin: left;
   animation-name: tour-progress;
   animation-timing-function: linear;
