@@ -75,7 +75,7 @@ type Project struct {
 	Port                    int
 	Devserver               DevserverStatus
 	AutoApprove             bool
-	Repo                    string // owner/name when opened from GitHub
+	Repo                    string // owner/name from origin, read on every Get or List; never stored
 	ProtectionHintDismissed bool
 	// Local: opened from a folder elsewhere on this machine (OpenLocal). Dir is that folder;
 	// orso never moves or deletes it, nor rewrites its commit author.
@@ -107,7 +107,6 @@ type stored struct {
 	Name                    string  `json:"name"`
 	Port                    int     `json:"port"`
 	AutoApprove             bool    `json:"autoApprove"`
-	Repo                    *string `json:"repo,omitempty"`
 	ProtectionHintDismissed bool    `json:"protectionHintDismissed,omitempty"`
 	Path                    *string `json:"path,omitempty"` // a Local project's folder
 }
@@ -118,7 +117,6 @@ type storedIn struct {
 	Name                    *string `json:"name"`
 	Port                    *uint16 `json:"port"`
 	AutoApprove             bool    `json:"autoApprove"`
-	Repo                    *string `json:"repo"`
 	ProtectionHintDismissed bool    `json:"protectionHintDismissed"`
 	Path                    *string `json:"path"`
 }
@@ -154,8 +152,10 @@ type Options struct {
 	Assets  Assets
 	// TemplateRepo is the git URL templates are downloaded from (TemplateRepo(GitURL)).
 	TemplateRepo string
-	Settings     Settings
-	RecordDeps   func(dir string) // preview devserver record_deps, after a successful install
+	// GitURL is the GitHub git URL (github.Config.GitURL) a project's origin is parsed against.
+	GitURL     string
+	Settings   Settings
+	RecordDeps func(dir string) // preview devserver record_deps, after a successful install
 }
 
 // Registry is src/projects ProjectRegistry.
@@ -194,9 +194,6 @@ func Open(projectsDir string, opts Options) *Registry {
 		}
 		p := Project{ID: s.ID, Name: s.Name, Dir: filepath.Join(projectsDir, s.ID), Port: s.Port,
 			Devserver: Starting, AutoApprove: s.AutoApprove, ProtectionHintDismissed: s.ProtectionHintDismissed}
-		if s.Repo != nil {
-			p.Repo = *s.Repo
-		}
 		if s.Path != nil && filepath.IsAbs(*s.Path) {
 			p.Dir, p.Local = *s.Path, true
 		}
@@ -339,22 +336,33 @@ func (r *Registry) ClaimedPorts() map[int]bool {
 
 func (r *Registry) List() []Info {
 	r.mu.Lock()
-	defer r.mu.Unlock()
+	list := append([]Project(nil), r.projects...)
+	r.mu.Unlock()
 	out := []Info{}
-	for _, p := range r.projects {
-		out = append(out, p.Info())
+	for _, p := range list {
+		out = append(out, r.withRepo(p).Info())
 	}
 	return out
 }
 
 func (r *Registry) Get(id string) (Project, bool) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	i := r.index(id)
+	var p Project
+	if i >= 0 {
+		p = r.projects[i]
+	}
+	r.mu.Unlock()
 	if i < 0 {
 		return Project{}, false
 	}
-	return r.projects[i], true
+	return r.withRepo(p), true // git runs outside r.mu
+}
+
+// withRepo fills p.Repo from its origin (F1: the repo comes from git, not projects.json).
+func (r *Registry) withRepo(p Project) Project {
+	p.Repo = originRepo(p.Dir, r.opts.GitURL)
+	return p
 }
 
 // Platform is the live registry as the platform.Projects the other modules take.
@@ -489,7 +497,10 @@ func (r *Registry) Update(id string, name *string, autoApprove *bool) (Info, err
 			p.AutoApprove = *autoApprove
 		}
 	})
-	return p.Info(), err
+	if err != nil {
+		return Info{}, err
+	}
+	return r.withRepo(p).Info(), nil
 }
 
 // ProtectionHintDismissed is false for unknown ids.
@@ -556,14 +567,14 @@ func (r *Registry) CreateFrom(name string, source Source, identity Identity) (In
 		_ = os.RemoveAll(dir)
 		return Info{}, built
 	}
-	p := Project{ID: id, Name: name, Dir: dir, Port: port, Devserver: Starting, Repo: source.Repo}
+	p := Project{ID: id, Name: name, Dir: dir, Port: port, Devserver: Starting}
 	r.projects = append(r.projects, p)
 	if err := r.persist(); err != nil {
 		r.projects = r.projects[:len(r.projects)-1]
 		_ = os.RemoveAll(dir)
 		return Info{}, err
 	}
-	return p.Info(), nil
+	return r.withRepo(p).Info(), nil
 }
 
 // Delete removes the project and its directory; the caller confirms. Staged: move the dir to
@@ -893,10 +904,6 @@ func (r *Registry) persist() error {
 	list := []stored{}
 	for _, p := range r.projects {
 		s := stored{ID: p.ID, Name: p.Name, Port: p.Port, AutoApprove: p.AutoApprove, ProtectionHintDismissed: p.ProtectionHintDismissed}
-		if p.Repo != "" {
-			repo := p.Repo
-			s.Repo = &repo
-		}
 		if p.Local {
 			path := p.Dir
 			s.Path = &path
@@ -955,7 +962,7 @@ func parseStored(data []byte) ([]stored, error) {
 			return nil, errors.New("missing field id, name or port")
 		}
 		out = append(out, stored{ID: *s.ID, Name: *s.Name, Port: int(*s.Port), AutoApprove: s.AutoApprove,
-			Repo: s.Repo, ProtectionHintDismissed: s.ProtectionHintDismissed, Path: s.Path})
+			ProtectionHintDismissed: s.ProtectionHintDismissed, Path: s.Path})
 	}
 	return out, nil
 }
