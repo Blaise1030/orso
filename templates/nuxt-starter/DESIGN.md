@@ -40,8 +40,12 @@ there are no images or cards.
 
 ## Tokens
 
-Every value above is a CSS variable at the top of `src/assets/main.css`. Use `var(--…)` in new
-rules, and change a value there and here together.
+The colours, the font and the column width are CSS variables at the top of `src/assets/main.css`
+(`--surface`, `--ink`, `--muted`, `--line`, `--accent`, `--on-accent`, `--font`, `--width`). Use
+`var(--…)` in new rules, and change a value there and here together. A `-dark` key is the dark-mode
+value of the same variable (`surface-dark` is `--surface` in the `prefers-color-scheme: dark`
+block). The type sizes, `rounded.md` and `spacing.gutter` are written into their rules (`h1`,
+`body`, `.button`).
 
 ## Pages
 
