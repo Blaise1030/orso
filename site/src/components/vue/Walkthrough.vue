@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from "v
 import UButton from "@nuxt/ui/components/Button.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
+import UProgress from "@nuxt/ui/components/Progress.vue";
 import type { AppShotData } from "../../lib/appShotTypes";
 import AppShot from "./AppShot.vue";
 
@@ -147,7 +148,8 @@ onBeforeUnmount(() => {
         <UButton
           v-if="!reduced"
           color="neutral"
-          variant="ghost"
+          variant="outline"
+          size="lg"
           :icon="paused ? 'i-hugeicons-play' : 'i-hugeicons-pause'"
           :aria-label="paused ? props.labels.play : props.labels.pause"
           class="press"
@@ -278,20 +280,26 @@ onBeforeUnmount(() => {
           />
           <UButton color="neutral" variant="outline" icon="i-hugeicons-arrow-right-01" :aria-label="props.labels.next" @click="stepTour(1); playing = false" />
         </div>
-        <div class="mx-auto mt-4 flex w-full max-w-md gap-1">
-          <UButton
-            v-for="(screen, index) in props.screens"
-            :key="screen.key"
+        <div class="relative mx-auto mt-4 flex min-h-7 w-full max-w-md items-center">
+          <UProgress
+            :model-value="tourIndex + 1"
+            :max="props.screens.length"
+            :aria-label="props.labels.tour"
             color="neutral"
-            variant="outline"
-            class="h-7 flex-1 justify-center px-1"
-            :class="{ 'ring-ink': index === tourIndex }"
-            :aria-label="screen.label"
-            :aria-current="index === tourIndex ? 'true' : undefined"
-            @click="tourIndex = index; playing = false"
-          >
-            <span class="block h-1 w-2/3 rounded-full" :class="index === tourIndex ? 'bg-ink' : 'bg-ridge'" />
-          </UButton>
+            size="sm"
+            class="w-full"
+          />
+          <div class="absolute inset-0 flex">
+            <button
+              v-for="(screen, index) in props.screens"
+              :key="screen.key"
+              type="button"
+              class="flex-1 cursor-pointer rounded-sm focus-visible:ring-2 focus-visible:ring-ink"
+              :aria-label="screen.label"
+              :aria-current="index === tourIndex ? 'true' : undefined"
+              @click="tourIndex = index; playing = false"
+            />
+          </div>
         </div>
       </template>
     </UModal>
