@@ -92,6 +92,7 @@
   --spacing-section: 4.5rem;
   --spacing-section-wide: 7rem;
   --spacing-setup: clamp(14rem, 18vw, 17rem);
+  --spacing-setup-bleed: clamp(6rem, 10vw, 10rem);
   --blur-setup: 4rem;
   --spacing-header: 3.25rem;
   --spacing-rise: 0.75rem;
@@ -382,10 +383,10 @@
   }
 }
 .setup-art {
-  --fade: calc(var(--spacing-setup) * 1.15);
+  --fade: calc(var(--spacing-setup) * 1.15 + var(--spacing-setup-bleed));
   /* Mirror the same gently eased opacity curve at both ends. */
   --setup-ramp:
-    transparent,
+    transparent 1%,
     color-mix(in oklab, black 4%, transparent) calc(var(--fade) * .125),
     color-mix(in oklab, black 15%, transparent) calc(var(--fade) * .25),
     color-mix(in oklab, black 31%, transparent) calc(var(--fade) * .375),
