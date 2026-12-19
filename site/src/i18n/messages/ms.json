@@ -133,7 +133,7 @@
     "logos": {
       "label": "Serasi dengan stack anda",
       "title": "Berfungsi dengan stack yang sudah anda miliki",
-      "body": "Astro, Markdown dan GitHub untuk laman. Claude Code, Cursor, Codex atau OpenCode untuk ejen. Gunakan langganan Claude Code sedia ada, atau pelan mana-mana yang sudah anda bayar. Orso tidak menambah sebarang caj penggunaan AI.",
+      "body": "Astro, Next.js, Nuxt, 11ty, SvelteKit, Remix atau TanStack Start, bersama Markdown dan GitHub, untuk laman. Claude Code, Cursor, Codex atau OpenCode untuk ejen. Gunakan langganan Claude Code sedia ada, atau pelan mana-mana yang sudah anda bayar. Orso tidak menambah sebarang caj penggunaan AI.",
       "stack": "Stack",
       "agents": "Ejen",
       "comingSoon": "Akan datang",
@@ -242,7 +242,7 @@
       "existing": "Laman sedia ada",
       "newSite": "Laman baharu",
       "existingBody": "Sambungkan repo GitHub yang sudah anda guna. Jalankan arahan dalam folder projek, kemudian minta ejen pengekodan menyediakan medan yang boleh disunting.",
-      "newBody": "Mulakan dengan halaman utama dan blog pada Mac anda. Cuba kawalan reka bentuk dan tulis catatan pertama sebelum menyambung GitHub.",
+      "newBody": "Pilih templat Astro, Next.js, Nuxt, 11ty, SvelteKit, Remix atau TanStack Start, dan mulakan dengan halaman utama dan blog pada Mac anda. Cuba kawalan reka bentuk dan tulis catatan pertama sebelum menyambung GitHub.",
       "compat": "Semak keserasian laman",
       "starterGuide": "Baca panduan permulaan",
       "panelExisting": "Persediaan projek",
@@ -256,10 +256,10 @@
       "agent": "Claude Code",
       "command": "npx skills add Blaise1030/orso --skill setup-orso",
       "prompt": "Set up this site for orso.",
-      "noteBefore": "Semak fail orso.yml yang dicadangkan, kemudian buka repo dalam Orso. Anda juga boleh ",
+      "noteBefore": "Semak fail orso.yml yang dicadangkan, kemudian pilih Open project… dalam Orso dan pilih folder laman. Anda juga boleh ",
       "noteLink": "menyediakannya secara manual",
       "starterTitle": "Rangka kerja yang disokong",
-      "starterSteps": "Dalam Orso, pilih Create from a template dan pilih Astro starter. Namakan laman anda dan pilih Create project.",
+      "starterSteps": "Dalam Orso, pilih New project… dan pilih satu rangka kerja. Namakan laman anda dan pilih Create project.",
       "requirementsLink": "Adakah laman saya serasi?"
     },
     "faq": {
@@ -269,7 +269,7 @@
       "items": {
         "sites": {
           "question": "Laman apakah yang disokong, dan apakah yang ditambah pada repo saya?",
-          "answer": "Laman Astro 7 dengan branch main. Laman baharu bermula daripada templat Orso. Untuk laman sedia ada, Orso menambah integrasi kecil dan memuatkan koleksi anda melaluinya. Skil persediaan akan membuat perubahan itu pada satu branch untuk anda semak."
+          "answer": "Laman dalam repo GitHub dengan branch main dan skrip dev. Laman baharu bermula daripada salah satu templat Orso: Astro, Next.js, Nuxt, 11ty, SvelteKit, Remix atau TanStack Start. Untuk laman sedia ada, Orso tidak menambah kod: tetapannya disimpan dalam satu fail orso.yml, yang ditulis oleh skil persediaan pada satu branch untuk anda semak."
         },
         "live": {
           "question": "Siapa yang menentukan apa yang disiarkan?",
