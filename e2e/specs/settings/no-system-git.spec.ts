@@ -75,6 +75,7 @@ test("onboarding, the starter and an assistant commit never run a git from PATH"
   await page.getByTestId("onboarding-skip").click();
 
   // The Projects screen: create the starter site.
+  await page.getByRole("button", { name: "New project…" }).click();
   await page.getByTestId("template-astro-starter").click();
   await page.getByPlaceholder("Project name").fill("My first site");
   await page.getByRole("button", { name: "Create project" }).click();

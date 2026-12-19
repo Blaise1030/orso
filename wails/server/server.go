@@ -64,6 +64,8 @@ type Config struct {
 	NoDevServers bool
 	// WrapStatic wraps the app-shell fallback (the desktop shell's marker); nil serves it as is.
 	WrapStatic func(http.Handler) http.Handler
+	// PickFolder shows the desktop app's native folder picker ("" when cancelled); nil outside it.
+	PickFolder func() (string, error)
 }
 
 // Daemon is the composed app state plus its router.
@@ -218,6 +220,9 @@ func New(cfg Config) (*Daemon, error) {
 	}).Register(mux)
 	rt := runtime{reg, watcher, devservers, chats}
 	projects.Register(mux, reg, projectsGitHub{githubSession{gh}}, rt)
+	if cfg.PickFolder != nil {
+		projects.RegisterFolderPicker(mux, cfg.PickFolder)
+	}
 	github.Register(mux, gh, identityApplier{reg})
 	plugins.Register(mux, &plugins.Installer{Projects: projectsView, Events: events, RuntimeDir: cfg.RuntimeDir,
 		Catalog: plugins.NewCatalog(plugins.Config{RuntimeDir: cfg.RuntimeDir, CatalogURL: cfg.PluginsCatalogURL,

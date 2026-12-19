@@ -39,10 +39,25 @@ func Register(mux *http.ServeMux, reg *Registry, gh GitHub, rt Runtime) {
 	mux.HandleFunc("POST /api/projects", h.create)
 	mux.HandleFunc("GET /api/templates", h.templates)
 	mux.HandleFunc("POST /api/github/clone", h.clone)
+	mux.HandleFunc("POST /api/projects/open", h.openLocal)
 	mux.HandleFunc("PATCH /api/projects/{id}", h.update)
 	mux.HandleFunc("DELETE /api/projects/{id}", h.remove)
 	mux.HandleFunc("POST /api/projects/{id}/protection-hint/dismiss", h.dismissProtectionHint)
 	mux.HandleFunc("POST /api/projects/{id}/init", h.init)
+}
+
+// RegisterFolderPicker adds POST /api/projects/pick-folder → {path}: the desktop app's native
+// folder picker, so the web app can open a local folder. path is null when the user cancels.
+// Only the desktop shell registers it; elsewhere the route is 404 and the app asks for a path.
+func RegisterFolderPicker(mux *http.ServeMux, pick func() (string, error)) {
+	mux.HandleFunc("POST /api/projects/pick-folder", func(w http.ResponseWriter, r *http.Request) {
+		path, err := pick()
+		var out *string
+		if path != "" {
+			out = &path
+		}
+		platform.Reply(w, http.StatusOK, map[string]any{"path": out}, err)
+	})
 }
 
 type handlers struct {
@@ -127,6 +142,37 @@ func (h handlers) clone(w http.ResponseWriter, r *http.Request) {
 		}()
 	}
 	platform.Reply(w, http.StatusCreated, info, err)
+}
+
+// POST /api/projects/open {path} → 201 the new, started project for that local folder, or 200
+// the existing one when it's already open. The folder stays where it is.
+func (h handlers) openLocal(w http.ResponseWriter, r *http.Request) {
+	const shape = `{"path": string}`
+	var req struct {
+		Path *string `json:"path"`
+	}
+	err := decode(r, &req, shape, true)
+	if err == nil && req.Path == nil {
+		err = platform.BadReq("expected JSON body " + shape + ": missing field `path`")
+	}
+	var info Info
+	created := false
+	if err == nil {
+		info, created, err = h.reg.OpenLocal(*req.Path)
+	}
+	if created {
+		if startErr := h.rt.Start(info.ID); startErr != nil {
+			log.Printf("orso: cannot start dev server for %s: %v", info.ID, startErr)
+		}
+		if p, ok := h.reg.Get(info.ID); ok {
+			info = p.Info()
+		}
+	}
+	status := http.StatusOK
+	if created {
+		status = http.StatusCreated
+	}
+	platform.Reply(w, status, info, err)
 }
 
 // createAndStart creates the project and starts it. Go handlers are not cancelled when the

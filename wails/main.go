@@ -80,6 +80,10 @@ func main() {
 		PluginsCatalogURL: os.Getenv("ORSO_PLUGINS_CATALOG_URL"), PluginsPublicKey: os.Getenv("ORSO_PLUGINS_PUBLIC_KEY"),
 		Version: platform.Version, WrapStatic: desktopShellHandler(static.WebApp, fullscreen),
 	}
+	// Headless has no window to pick a folder in.
+	if !*headless {
+		cfg.PickFolder = pickFolder
+	}
 	if v, ok := os.LookupEnv("ORSO_RUNTIME_BASE"); ok {
 		cfg.RuntimeBaseURL = &v
 	}

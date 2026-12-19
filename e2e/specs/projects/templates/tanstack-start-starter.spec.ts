@@ -36,8 +36,9 @@ test("a TanStack Start site runs in the preview, and its posts are listed, edite
   const errors: string[] = [];
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   await page.goto(`${orso.origin}/?t=${orso.token}`);
+  await page.getByRole("button", { name: "New project…" }).click();
   await page.getByTestId("template-gallery").getByRole("button", { name: /^TanStack Start/ }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = page.getByRole("dialog", { name: /^New .+ site$/ });
   await expect(dialog.getByRole("heading", { name: "New TanStack Start site" })).toBeVisible();
   await dialog.getByPlaceholder("Project name").fill("TanStack Site");
   await dialog.getByRole("button", { name: "Create project" }).click();

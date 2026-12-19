@@ -33,8 +33,9 @@ test("a SvelteKit site runs in the preview, and its posts are listed, edited and
   // Wide enough for the preview beside the Content editor.
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto(`${orso.origin}/?t=${orso.token}`);
+  await page.getByRole("button", { name: "New project…" }).click();
   await page.getByTestId("template-gallery").getByRole("button", { name: /^SvelteKit/ }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = page.getByRole("dialog", { name: /^New .+ site$/ });
   await expect(dialog.getByRole("heading", { name: "New SvelteKit site" })).toBeVisible();
   await dialog.getByPlaceholder("Project name").fill("Svelte Site");
   await dialog.getByRole("button", { name: "Create project" }).click();

@@ -77,6 +77,9 @@ type Project struct {
 	AutoApprove             bool
 	Repo                    string // owner/name when opened from GitHub
 	ProtectionHintDismissed bool
+	// Local: opened from a folder elsewhere on this machine (OpenLocal). Dir is that folder;
+	// orso never moves or deletes it, nor rewrites its commit author.
+	Local bool
 }
 
 // Info is the API view: {id, name, port, devserver, autoApprove, repo}.
@@ -87,10 +90,11 @@ type Info struct {
 	Devserver   DevserverStatus `json:"devserver"`
 	AutoApprove bool            `json:"autoApprove"`
 	Repo        *string         `json:"repo"`
+	Local       bool            `json:"local,omitempty"` // removing it only forgets it; the folder stays
 }
 
 func (p Project) Info() Info {
-	info := Info{ID: p.ID, Name: p.Name, Port: p.Port, Devserver: p.Devserver, AutoApprove: p.AutoApprove}
+	info := Info{ID: p.ID, Name: p.Name, Port: p.Port, Devserver: p.Devserver, AutoApprove: p.AutoApprove, Local: p.Local}
 	if p.Repo != "" {
 		repo := p.Repo
 		info.Repo = &repo
@@ -105,6 +109,7 @@ type stored struct {
 	AutoApprove             bool    `json:"autoApprove"`
 	Repo                    *string `json:"repo,omitempty"`
 	ProtectionHintDismissed bool    `json:"protectionHintDismissed,omitempty"`
+	Path                    *string `json:"path,omitempty"` // a Local project's folder
 }
 
 // storedIn mirrors serde's required fields: id, name and port must be present.
@@ -115,6 +120,7 @@ type storedIn struct {
 	AutoApprove             bool    `json:"autoApprove"`
 	Repo                    *string `json:"repo"`
 	ProtectionHintDismissed bool    `json:"protectionHintDismissed"`
+	Path                    *string `json:"path"`
 }
 
 // Settings is what this package needs from the settings port (src/settings).
@@ -191,6 +197,9 @@ func Open(projectsDir string, opts Options) *Registry {
 		if s.Repo != nil {
 			p.Repo = *s.Repo
 		}
+		if s.Path != nil && filepath.IsAbs(*s.Path) {
+			p.Dir, p.Local = *s.Path, true
+		}
 		if st, err := os.Stat(p.Dir); err == nil && st.IsDir() {
 			r.projects = append(r.projects, p)
 		}
@@ -227,7 +236,9 @@ func (r *Registry) dirs() []string {
 	defer r.mu.Unlock()
 	var out []string
 	for _, p := range r.projects {
-		out = append(out, p.Dir)
+		if !p.Local { // a folder of the user's own keeps its commit author
+			out = append(out, p.Dir)
+		}
 	}
 	return out
 }
@@ -568,6 +579,9 @@ func (r *Registry) Delete(id string) error {
 	if i < 0 {
 		return noSuch(id)
 	}
+	if r.projects[i].Local {
+		return r.forget(i)
+	}
 	dir := r.projects[i].Dir
 	if err := r.ensureInsideProjectsDir(dir); err != nil {
 		return err
@@ -609,6 +623,113 @@ func (r *Registry) Delete(id string) error {
 		log.Printf("orso: deleted project %s but could not clean %s: %v", id, state, err)
 	}
 	return nil
+}
+
+// forget drops a Local project from the registry and its orso state, never its folder. r.mu held.
+func (r *Registry) forget(i int) error {
+	project := r.projects[i]
+	r.projects = append(r.projects[:i:i], r.projects[i+1:]...)
+	if err := r.persist(); err != nil {
+		r.projects = append(r.projects[:i:i], append([]Project{project}, r.projects[i:]...)...)
+		return err
+	}
+	state := filepath.Join(r.dir, StateDir, project.ID)
+	if err := os.RemoveAll(state); err != nil {
+		log.Printf("orso: removed project %s but could not clean %s: %v", project.ID, state, err)
+	}
+	return nil
+}
+
+// OpenLocal adds an existing git repository on this machine as a project, where it is. Opening
+// a folder that is already a project returns that project, and created false.
+func (r *Registry) OpenLocal(path string) (info Info, created bool, err error) {
+	if err := r.checkWritable(); err != nil {
+		return Info{}, false, err
+	}
+	dir, err := r.localDir(path)
+	if err != nil {
+		return Info{}, false, err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, p := range r.projects {
+		if p.Dir == dir {
+			return p.Info(), false, nil
+		}
+	}
+	name := filepath.Base(dir)
+	if len([]rune(name)) > MaxNameLen {
+		name = string([]rune(name)[:MaxNameLen])
+	}
+	slug := Slugify(name)
+	if slug == "" {
+		slug = "project"
+	}
+	id := slug
+	for n := 2; ; n++ {
+		// The id names the project's state dir and must never match a folder a create would use.
+		_, statErr := os.Lstat(filepath.Join(r.dir, id))
+		if r.index(id) < 0 && !r.reservedIDs[id] && errors.Is(statErr, fs.ErrNotExist) {
+			break
+		}
+		id = fmt.Sprintf("%s-%d", slug, n)
+	}
+	port, err := r.allocatePort()
+	if err != nil {
+		return Info{}, false, err
+	}
+	p := Project{ID: id, Name: name, Dir: dir, Port: port, Devserver: Starting, Local: true}
+	r.projects = append(r.projects, p)
+	if err := r.persist(); err != nil {
+		r.projects = r.projects[:len(r.projects)-1]
+		return Info{}, false, err
+	}
+	return p.Info(), true, nil
+}
+
+// localDir checks a folder the user asked to open and returns its real path. It must be a git
+// repository, and not the disk, the home folder, or anything holding or inside the projects
+// dir: the assistant works anywhere in a project, and orso keeps its state there.
+func (r *Registry) localDir(path string) (string, error) {
+	if !filepath.IsAbs(path) {
+		return "", platform.BadReq("give the folder's full path")
+	}
+	dir, err := filepath.EvalSymlinks(filepath.Clean(path))
+	if err != nil {
+		return "", platform.BadReq("no such folder: " + path)
+	}
+	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+		return "", platform.BadReq("not a folder: " + path)
+	}
+	refuse := platform.BadReq("orso can't open this folder as a project; choose the site's own folder")
+	if filepath.Dir(dir) == dir {
+		return "", refuse
+	}
+	if home, err := os.UserHomeDir(); err == nil {
+		if h, err := filepath.EvalSymlinks(home); err == nil && h == dir {
+			return "", refuse
+		}
+	}
+	if err := os.MkdirAll(r.dir, 0o755); err != nil {
+		return "", platform.FromIO(err)
+	}
+	root, err := filepath.EvalSymlinks(r.dir)
+	if err != nil {
+		return "", platform.FromIO(err)
+	}
+	if within(dir, root) || within(root, dir) {
+		return "", refuse
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".git")); err != nil {
+		return "", platform.BadReq("this folder isn't a git repository: open the folder that holds .git")
+	}
+	return dir, nil
+}
+
+// within reports whether path is dir or inside it.
+func within(path, dir string) bool {
+	rel, err := filepath.Rel(dir, path)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 // ensureInsideProjectsDir: defence in depth, the dir must be a direct, non-symlink child.
@@ -776,6 +897,10 @@ func (r *Registry) persist() error {
 			repo := p.Repo
 			s.Repo = &repo
 		}
+		if p.Local {
+			path := p.Dir
+			s.Path = &path
+		}
 		list = append(list, s)
 	}
 	state := filepath.Join(r.dir, StateDir)
@@ -830,7 +955,7 @@ func parseStored(data []byte) ([]stored, error) {
 			return nil, errors.New("missing field id, name or port")
 		}
 		out = append(out, stored{ID: *s.ID, Name: *s.Name, Port: int(*s.Port), AutoApprove: s.AutoApprove,
-			Repo: s.Repo, ProtectionHintDismissed: s.ProtectionHintDismissed})
+			Repo: s.Repo, ProtectionHintDismissed: s.ProtectionHintDismissed, Path: s.Path})
 	}
 	return out, nil
 }

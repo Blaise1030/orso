@@ -312,6 +312,10 @@ export function createApi(
       }),
     cloneProject: (repo: string, name?: string) =>
       json<Project>("POST", "/api/github/clone", { body: name ? { repo, name } : { repo } }),
+    /** Open a git repository already on this machine, where it is (an existing project when it's open). */
+    openLocalProject: (path: string) => json<Project>("POST", "/api/projects/open", { body: { path } }),
+    /** The Mac app's native folder picker; `path` is null when cancelled. 404 outside the Mac app. */
+    pickFolder: () => json<{ path: string | null }>("POST", "/api/projects/pick-folder"),
     githubStatus: () => json<GithubStatus>("GET", "/api/github/status"),
     setupStatus: () => json<SetupStatus>("GET", "/api/setup/status"),
     /** Persist onboarding dismissal across desktop relaunches. */

@@ -88,7 +88,10 @@ watch(
 
 <template>
   <section class="flex flex-col gap-3" data-testid="repo-browser">
-    <h2 class="text-highlighted text-lg font-medium">Open a project</h2>
+    <!-- The home page puts its own heading here (with a back button). -->
+    <slot name="heading">
+      <h2 class="text-highlighted text-lg font-medium">Open a project</h2>
+    </slot>
     <p
       v-if="!authChecked"
       class="text-muted flex items-center gap-2 text-sm"

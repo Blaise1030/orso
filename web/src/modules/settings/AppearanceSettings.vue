@@ -17,7 +17,6 @@ import {
 } from "@/lib/typingSound";
 import SettingsRow from "./SettingsRow.vue";
 import SettingsSection from "./SettingsSection.vue";
-import ThemePreview from "./ThemePreview.vue";
 
 const theme = useTheme();
 const typingSound = useTypingSound();
@@ -36,10 +35,10 @@ function onLayout(value: unknown) {
   }
 }
 
-const THEMES: { id: ThemePreference; label: string }[] = [
-  { id: "light", label: "Light" },
-  { id: "dark", label: "Dark" },
-  { id: "system", label: "Auto" },
+const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+  { value: "system", label: "Auto" },
 ];
 const themeValue = computed(() => theme.preference.value);
 
@@ -49,8 +48,10 @@ const SOUND_OPTIONS: { value: TypingSoundSetting; label: string }[] = [
 ];
 const soundValue = computed(() => typingSound.setting.value);
 
-function onTheme(value: ThemePreference) {
-  theme.setPreference(value);
+function onTheme(value: unknown) {
+  if (value === "light" || value === "dark" || value === "system") {
+    theme.setPreference(value);
+  }
 }
 
 function onSound(value: unknown) {
@@ -73,32 +74,19 @@ function playSample() {
         icon="i-hugeicons-sun-cloud-01"
         title="Appearance"
         description="Light, dark, or whatever the Mac is doing."
-        align="start"
       >
-        <div role="group" aria-label="Appearance" class="mt-1.5 grid w-full grid-cols-3 gap-3">
-          <UButton
-            v-for="option in THEMES"
-            :key="option.id"
-            color="neutral"
-            variant="ghost"
-            size="xs"
-            block
-            :active="themeValue === option.id"
-            :aria-pressed="themeValue === option.id"
-            :data-testid="`appearance-theme-${option.id}`"
-            :ui="{ base: 'flex-col gap-1.5 p-1 hover:bg-transparent active:bg-transparent' }"
-            @click="onTheme(option.id)"
-          >
-            <ThemePreview
-              :mode="option.id"
-              class="aspect-[5/3] w-full transition-[border-color,box-shadow]"
-              :class="themeValue === option.id ? 'border-primary ring-1 ring-primary' : 'hover:border-accented'"
-            />
-            <span :class="themeValue === option.id ? 'text-highlighted font-medium' : 'text-muted'">
-              {{ option.label }}
-            </span>
-          </UButton>
-        </div>
+        <template #actions>
+          <USelect
+            id="appearance-theme"
+            :model-value="themeValue"
+            :items="THEME_OPTIONS"
+            size="sm"
+            class="w-36"
+            aria-label="Appearance"
+            data-testid="appearance-theme"
+            @update:model-value="onTheme"
+          />
+        </template>
       </SettingsRow>
     </SettingsSection>
 

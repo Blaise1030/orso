@@ -272,7 +272,7 @@ async function capture(browser: Browser, scheme: Scheme): Promise<void> {
     // Setup: the Projects screen, where you open the repo.
     await page.setViewportSize(PROJECTS);
     await page.goto(env.origin + "/");
-    await page.getByTestId("template-astro-starter").waitFor();
+    await page.getByTestId("home-actions").waitFor();
     await settle(page, 2500);
     await still(page, "setup-projects", scheme);
 

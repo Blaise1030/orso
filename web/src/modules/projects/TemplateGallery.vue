@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
-import UPageCard from "@nuxt/ui/components/PageCard.vue";
+import UCard from "@nuxt/ui/components/Card.vue";
 import type { Project, Template } from "@/core/types";
 import NewProjectDialog from "./NewProjectDialog.vue";
 import { useProjectsStore } from "./store";
@@ -37,40 +37,43 @@ onMounted(() => {
 
 <template>
   <section class="flex flex-col gap-3" data-testid="template-gallery">
-    <h2 class="text-highlighted text-lg font-medium">Create from a template</h2>
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <!-- A real <button> root keeps the card keyboard-reachable; UPageCard only links with `to`.
+    <!-- The home page puts its own heading here (with a back button). -->
+    <slot name="heading">
+      <h2 class="text-highlighted text-lg font-medium">Create from a template</h2>
+    </slot>
+    <UCard :ui="{ body: 'divide-y divide-default p-0 sm:p-0' }" data-testid="template-list">
+      <!-- A real <button> row keeps each template keyboard-reachable.
            The explicit Enter handler matches the browser's own button behaviour and makes it testable without one. -->
-      <UPageCard
+      <button
         v-for="template in store.templates"
         :key="template.id"
-        as="button"
         type="button"
-        variant="outline"
-        :title="template.name"
-        :description="template.description"
-        class="border-default hover:bg-elevated/50 focus-visible:outline-primary border text-left transition-colors focus-visible:outline-2"
-        :ui="{
-          container: 'gap-0 p-0 sm:p-0 lg:flex',
-          wrapper: 'px-3 py-2.5 border-t border-default',
-          title: 'text-sm font-medium',
-          description: 'text-xs text-muted',
-        }"
+        class="hover:bg-elevated/50 focus-visible:outline-primary flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors first:rounded-t-lg last:rounded-b-lg focus-visible:outline-2"
         :data-testid="`template-${template.id}`"
         @click="pick(template)"
         @keydown.enter.prevent="pick(template)"
       >
-        <!-- Thumbnail: the framework's logo; the card's title names it for screen readers. -->
+        <!-- Avatar: the framework's logo; the name beside it labels the row for screen readers. -->
         <span
-          class="bg-muted order-first flex aspect-[16/10] items-center justify-center rounded-t-lg"
+          class="bg-muted flex size-9 shrink-0 items-center justify-center rounded-md"
           aria-hidden="true"
           data-testid="template-logo"
           :data-logo="logo(template.framework)"
         >
-          <UIcon :name="logo(template.framework)" class="text-highlighted size-12" />
+          <UIcon :name="logo(template.framework)" class="text-highlighted size-5" />
         </span>
-      </UPageCard>
-    </div>
+        <span class="min-w-0 flex-1">
+          <span class="text-highlighted block truncate text-sm font-medium">{{ template.name }}</span>
+          <span class="text-muted block truncate text-xs">{{ template.description }}</span>
+        </span>
+        <!-- Looks like the Open buttons in the other lists; the whole row is the real button. -->
+        <span
+          class="ring-accented text-default shrink-0 rounded-md px-2.5 py-1.5 text-xs font-medium ring ring-inset"
+          aria-hidden="true"
+          >Create</span
+        >
+      </button>
+    </UCard>
     <NewProjectDialog v-model:open="showNew" :template="picked" @created="emit('created', $event)" />
   </section>
 </template>

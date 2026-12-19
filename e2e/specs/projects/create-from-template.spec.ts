@@ -64,6 +64,7 @@ test("the gallery's Astro card opens with Enter, names the template and creates 
   // Create runs `npm install` for the template, as above.
   test.setTimeout(600_000);
   await page.goto(`${orso.origin}/?t=${orso.token}`);
+  await page.getByRole("button", { name: "New project…" }).click();
   const gallery = page.getByTestId("template-gallery");
   const astro = gallery.getByRole("button", { name: /^Astro/ });
   await expect(astro).toBeVisible();
@@ -71,7 +72,7 @@ test("the gallery's Astro card opens with Enter, names the template and creates 
 
   await astro.focus();
   await page.keyboard.press("Enter");
-  const dialog = page.getByRole("dialog");
+  const dialog = page.getByRole("dialog", { name: /^New .+ site$/ });
   await expect(dialog.getByRole("heading", { name: "New Astro site" })).toBeVisible();
 
   await dialog.getByPlaceholder("Project name").fill("Gallery Site");
@@ -93,8 +94,9 @@ test("a failed download keeps the New project dialog open with the error, and a 
   fs.renameSync(bare, aside);
   execFileSync("git", ["init", "-q", "--bare", bare]);
   await page.goto(`${orso.origin}/?t=${orso.token}`);
+  await page.getByRole("button", { name: "New project…" }).click();
   await page.getByTestId("template-gallery").getByRole("button", { name: /^Astro/ }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = page.getByRole("dialog", { name: /^New .+ site$/ });
   const name = dialog.getByPlaceholder("Project name");
   await name.fill("Offline Site");
   const failed = page.waitForResponse((r) => r.url().endsWith("/api/projects") && r.request().method() === "POST");

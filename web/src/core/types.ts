@@ -42,6 +42,8 @@ export interface Project {
   autoApprove: boolean;
   /** `owner/name` when opened from GitHub; null for template projects. */
   repo: string | null;
+  /** Opened from a folder on this machine: removing it only forgets it, the folder stays. */
+  local?: boolean;
 }
 
 /** `GET /api/templates`: a starter a new project can be made from, in the gallery's order. */

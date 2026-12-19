@@ -64,6 +64,18 @@ export const useProjectsStore = defineStore("projects", () => {
     }
   }
 
+  /** Open a git repository on this machine as a project, where it is. */
+  async function openLocal(path: string): Promise<Project> {
+    const project = await daemon.api.openLocalProject(path);
+    projects.value = [...projects.value.filter((p) => p.id !== project.id), project];
+    return project;
+  }
+
+  /** The Mac app's native folder picker: the chosen folder, or null when cancelled. */
+  async function pickFolder(): Promise<string | null> {
+    return (await daemon.api.pickFolder()).path;
+  }
+
   /** Delete a project (the api client sends the daemon's mandatory `?confirm=true`). */
   async function remove(id: string) {
     await daemon.api.deleteProject(id);
@@ -105,6 +117,8 @@ export const useProjectsStore = defineStore("projects", () => {
     templates,
     loadTemplates,
     cloneRepo,
+    openLocal,
+    pickFolder,
     load,
     create,
     remove,

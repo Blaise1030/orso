@@ -33,8 +33,9 @@ test("an 11ty site runs in the preview, and its posts are listed, edited and add
   // Wide enough for the preview beside the Content editor.
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto(`${orso.origin}/?t=${orso.token}`);
+  await page.getByRole("button", { name: "New project…" }).click();
   await page.getByTestId("template-gallery").getByRole("button", { name: /^11ty/ }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = page.getByRole("dialog", { name: /^New .+ site$/ });
   await expect(dialog.getByRole("heading", { name: "New 11ty site" })).toBeVisible();
   await dialog.getByPlaceholder("Project name").fill("Eleventy Site");
   await dialog.getByRole("button", { name: "Create project" }).click();
