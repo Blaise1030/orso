@@ -104,12 +104,14 @@ describe("SettingsPanel", () => {
     expect(store.dirty).toBe(true);
   });
 
-  it("mounts a closed list item's or map entry's fields only once it is opened, and keeps them after", async () => {
+  it("mounts a closed card's fields only when it is opened", async () => {
     const settings = { root: "apps/web", content: [{ name: "posts", path: "src/content/posts" }], components: { hero: { type: "object" } } };
     const { w, fns } = await setup({ settings: vi.fn(async () => doc({ settings, source: stringify(settings) })) }, { view: "form" });
+    // A real click on the summary, so the browser opens the card and fires its toggle event.
     const open = async (card: ReturnType<typeof el>, to: boolean) => {
-      (card.element as HTMLDetailsElement).open = to;
-      await card.trigger("toggle");
+      (card.get("summary").element as HTMLElement).click();
+      await vi.waitFor(() => expect((card.element as HTMLDetailsElement).open).toBe(to));
+      await flushPromises();
     };
     const post = el(w, "setting-content.0");
     expect(post.findAll('[data-testid^="setting-content.0."]')).toHaveLength(0);
