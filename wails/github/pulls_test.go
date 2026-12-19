@@ -1224,14 +1224,30 @@ func TestPrStatesRunConcurrentlyAndTimeOutPerBranch(t *testing.T) {
 	}
 }
 
-func TestPrStatesCarryEachPRsTitle(t *testing.T) {
+func TestPrStatesCarryEachPRsTitleOpenDraftOrMerged(t *testing.T) {
 	base := routes(t, map[string]http.HandlerFunc{
-		"GET /repos/acme/site/pulls":           ok(arr{openPullJSON(4, "content/x")}),
+		"GET /repos/acme/site/pulls": func(w http.ResponseWriter, r *http.Request) {
+			head := strings.TrimPrefix(r.URL.Query().Get("head"), "acme:")
+			pr := openPullJSON(4, head)
+			pr["title"] = "Title of " + strings.TrimPrefix(head, "content/")
+			switch head {
+			case "content/draft":
+				pr["draft"] = true
+			case "content/merged":
+				pr["state"], pr["merged_at"] = "closed", "2026-10-04T00:00:00Z"
+			}
+			jsonReply(w, 200, arr{pr})
+		},
 		"GET /repos/acme/site/pulls/4/reviews": ok(arr{}),
 	})
-	refs := statusAuth(t, base).PRStates("acme/site", []string{"content/x"}, time.Second)
-	if len(refs) != 1 || refs[0] == nil || refs[0].Title != "content/x" {
-		t.Fatal(refs)
+	refs := statusAuth(t, base).PRStates("acme/site", []string{"content/open", "content/draft", "content/merged"}, time.Second)
+	for i, want := range []string{"Title of open", "Title of draft", "Title of merged"} {
+		if refs[i] == nil || refs[i].Title != want {
+			t.Fatal(i, refs[i])
+		}
+	}
+	if refs[1].State != PrDraft || refs[2].State != PrMerged {
+		t.Fatal(refs[1], refs[2])
 	}
 }
 
