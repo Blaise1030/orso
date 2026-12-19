@@ -116,3 +116,5 @@ One line per event: `YYYY-MM-DD · phase · issue/PR · what happened`.
 2026-12-20 | build | https://github.com/Blaise1030/orso/pull/505 | cost $unknown | build session · review session | stacked on #502; host reports no spend
 2026-12-20 | build | https://github.com/Blaise1030/orso/pull/509 | cost $unknown | build session · review session | S5 #497; 1 pass, 0 Blockers; test_critic Blocker (F3.2 test couldn't fail) fixed; failed-push reason left for human (wire fixed by spec)
 2026-12-20 | build | https://github.com/Blaise1030/orso/pull/508 | cost $unknown | build session · review session | CI caught a stale server test helper; review found a restore-over-newer-combine Blocker
+2026-12-20 | build | https://github.com/Blaise1030/orso/pull/507 | cost $unknown | build session · review session | slice 7 #504; review pass 1 found a Blocker in share title, fixed; existing e2e caught the active-route gap
+2026-12-20 | integrate | #491 slices | cost $unknown | session | 8 PRs merged; #505/#509/#508 merged red only on 3 specs main broke at 77f5fab7 (owner approved); #501 rebase once pushed missing commits, restored from the CI run's head sha before merge
