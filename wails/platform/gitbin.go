@@ -34,8 +34,10 @@ const (
 // GitBin is which git orso runs. Held process-wide: startup sets it, and the "git is ready"
 // subscriber in `server` updates it when a managed git install or update finishes.
 type GitBin struct {
-	Kind     GitBinKind
-	Launcher string // GitManaged only
+	Kind GitBinKind
+	// Launcher is the managed git launcher: the one that runs (GitManaged), or the one the
+	// download will install (GitNotReady, for PATH only; it may not exist yet).
+	Launcher string
 }
 
 // SystemGit, NotReadyGit and ManagedGit build the three GitBins.

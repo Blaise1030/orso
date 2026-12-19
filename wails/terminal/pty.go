@@ -53,13 +53,14 @@ func ioctl(f *os.File, req, arg uintptr) error {
 
 // command: the login shell runs the line, so installers' PATH changes and the user's own PATH
 // apply (a Finder-launched daemon has launchd's minimal PATH). Managed git's launcher folder goes
-// first, inside the shell line, so the command finds it before /usr/bin.
+// first, inside the shell line, so the command finds it before /usr/bin; while managed git is
+// still downloading, the folder it will be installed in goes first.
 func command(line string, git platform.GitBin) *exec.Cmd {
 	shell := os.Getenv("SHELL")
 	if shell == "" {
 		shell = "/bin/zsh"
 	}
-	if git.Kind == platform.GitManaged {
+	if git.Launcher != "" {
 		line = platform.WithPathFirst(filepath.Dir(git.Launcher), line)
 	}
 	cmd := exec.Command(shell, "-lic", line)
