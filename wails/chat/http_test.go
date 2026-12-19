@@ -250,8 +250,11 @@ func TestChatMessageAgainstFakeACPAppendsTranscript(t *testing.T) {
 	e := newEnv(t)
 	id := e.createChat(t, "fast")
 	e.message(t, id, "hello")
-	d := e.waitText(t, id, "fake reply: hello")
-	if d["provider"] != "fake" || d["model"] != "fast" || d["running"] != false || !strings.Contains(chunkTextOf(d), "hello") {
+	// The reply text lands before turn_end; running is only false once turn_end is recorded.
+	d := e.waitDetail(t, id, func(b map[string]any) bool {
+		return hasChunk(b, func(c map[string]any) bool { return c["type"] == "turn_end" })
+	}, "turn_end")
+	if d["provider"] != "fake" || d["model"] != "fast" || d["running"] != false || !strings.Contains(chunkTextOf(d), "fake reply: hello") {
 		t.Fatal(d)
 	}
 	_, list := e.call(t, "GET", "/api/chat/"+e.project, nil)
@@ -262,6 +265,8 @@ func TestChatMessageAgainstFakeACPAppendsTranscript(t *testing.T) {
 	if _, ok := c["updatedAt"].(float64); !ok {
 		t.Fatal(c)
 	}
+	// Live history can show turn_end a moment before the deltas reach disk; closing flushes them.
+	e.chats.Forget(e.project, id)
 	transcript := string(must(os.ReadFile(filepath.Join(e.stateDir(), e.project, "chats", id+".jsonl"))))
 	if !strings.Contains(transcript, "fake reply: hello") || !strings.Contains(transcript, `"type":"user_text"`) {
 		t.Fatal(transcript)
