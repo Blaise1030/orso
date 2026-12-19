@@ -47,6 +47,30 @@ const classics = {
 
 export const paintings = {
   ...classics,
+  cedar: {
+    file: "cedar-pass.webp",
+    width: 1440,
+    height: 960,
+    title: "Cedar Pass",
+    artist: "Orso",
+    date: "2026",
+  },
+  amber: {
+    file: "amber-valley.webp",
+    width: 1200,
+    height: 960,
+    title: "Amber Valley",
+    artist: "Orso",
+    date: "2026",
+  },
+  inlet: {
+    file: "moonlit-inlet.webp",
+    width: 1200,
+    height: 960,
+    title: "Moonlit Inlet",
+    artist: "Orso",
+    date: "2026",
+  },
   daybreak: {
     file: "alpine-daybreak.webp",
     width: 1920,

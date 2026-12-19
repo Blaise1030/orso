@@ -87,8 +87,6 @@
   --spacing-section-wide: 7rem;
   --spacing-setup: clamp(14rem, 18vw, 17rem);
   --blur-setup: 4rem;
-  --spacing-setup-edge: clamp(1rem, calc(50% - 33rem), 16vw);
-  --spacing-setup-fade: calc(var(--spacing-setup) + 10rem);
   --spacing-header: 3.25rem;
   --spacing-rise: 0.75rem;
   --spacing-handle: 0.5rem;
@@ -351,26 +349,14 @@
   transform-origin: 50% 44%;
 }
 .setup-art {
-  --setup-fade: radial-gradient(
-    ellipse 85% 73% at 50% 50%,
-    black 53%,
-    color-mix(in oklab, black 48%, transparent) 74%,
-    transparent 100%
-  );
-  -webkit-mask-image: var(--setup-fade);
-  mask-image: var(--setup-fade);
+  /* One continuous alpha ramp for the painting and tint together. */
+  mask: url("/paintings/setup-fade.png") center / 100% 100% no-repeat;
 }
-.setup-art::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    to right,
-    var(--color-surface),
-    transparent var(--spacing-setup-edge),
-    transparent calc(100% - var(--spacing-setup-edge)),
-    var(--color-surface)
-  );
+@media (width < 64rem) {
+  .setup-art {
+    mask-size: 140% 100%;
+    mask-position: center;
+  }
 }
 @media (prefers-color-scheme: light) {
   .setup-shade {
@@ -379,20 +365,6 @@
       color-mix(in oklab, var(--color-night) 60%, transparent),
       color-mix(in oklab, var(--color-night) 18%, transparent)
     );
-    mask-image: linear-gradient(to bottom, transparent, black var(--spacing-setup), black calc(100% - var(--spacing-setup)), transparent);
-  }
-  .setup-edge {
-    background-image: linear-gradient(
-      var(--setup-direction, to bottom),
-      var(--color-surface),
-      color-mix(in oklab, var(--color-surface) 90%, transparent) 20%,
-      color-mix(in oklab, var(--color-surface) 78%, transparent) 50%,
-      color-mix(in oklab, var(--color-surface) 30%, transparent) 80%,
-      transparent
-    );
-  }
-  .setup-edge:last-child {
-    --setup-direction: to top;
   }
 }
 .setup-art-soft {
