@@ -12,6 +12,8 @@ vi.mock("@/lib/toast", () => ({ toast: toastMock }));
 
 import ConflictView from "./ConflictView.vue";
 import { useChangesStore } from "./store";
+import { useChatStore } from "@/modules/chat";
+import type { ChatSummary } from "@/core/types";
 
 const session = {
   id: "s1", projectId: "site", branch: "content/page", tip: "a", incoming: "b", base: "c",
@@ -69,6 +71,23 @@ describe("ConflictView", () => {
     expect(wrapper.get("[data-testid='conflict-item']").text()).toContain("Live site version");
     expect(wrapper.get("[data-testid='use-latest']").attributes("aria-pressed")).toBe("true");
     expect(wrapper.get("[data-testid='keep-yours']").attributes("aria-pressed")).toBe("false");
+  });
+
+  it("disables Yours, Latest and Both while the assistant is combining this change", async () => {
+    const store = useChangesStore();
+    await store.openConflict("site", "s1");
+    const sync = (phase: string) => ({ id: "c1", kind: "sync", sync: { conflictSessionId: "s1", phase } }) as unknown as ChatSummary;
+    useChatStore().chats = { site: [sync("working")] };
+    const wrapper = mount(ConflictView, { props: { projectId: "site" } });
+    await flushPromises();
+    for (const id of ["keep-yours", "use-latest", "keep-both"]) {
+      expect(wrapper.get(`[data-testid='${id}']`).attributes("disabled"), id).toBeDefined();
+    }
+    useChatStore().chats = { site: [sync("ended")] };
+    await flushPromises();
+    for (const id of ["keep-yours", "use-latest", "keep-both"]) {
+      expect(wrapper.get(`[data-testid='${id}']`).attributes("disabled"), id).toBeUndefined();
+    }
   });
 
   it("offers Keep both only when both sides are text that still exists", async () => {

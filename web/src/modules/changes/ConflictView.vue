@@ -10,6 +10,7 @@ import type { ConflictChoice, ConflictPreviews, ConflictPreviewState } from "@/c
 import { useDaemon } from "@/core/daemon";
 import { previewHref } from "@/core/previewOrigin";
 import { sectionIdForFile } from "@/modules/preview";
+import { syncIsTerminal, useChatStore } from "@/modules/chat";
 import ConflictFile from "./ConflictFile.vue";
 import { CHOICE_LABEL, conflictLabel, conflictSubject } from "./conflictLabels";
 import { useChangesStore } from "./store";
@@ -114,6 +115,11 @@ async function frameLoaded(source: "yours" | "latest" | "result") {
 
 const decided = computed(() => session.value?.files.filter((f) => session.value?.choices[f.path]).length ?? 0);
 const choice = computed(() => (file.value ? session.value?.choices[file.value.path] : undefined));
+/** The assistant is combining this change: picking by hand would race it (the daemon refuses). */
+const chats = useChatStore();
+const combining = computed(() => (chats.chats[props.projectId] ?? []).some(
+  (c) => c.kind === "sync" && c.sync?.conflictSessionId === session.value?.id && !syncIsTerminal(c.sync?.phase),
+));
 const canKeepBoth = computed(() => !!file.value && !file.value.binary && !file.value.oursDeleted && !file.value.theirsDeleted);
 
 /** The two versions a writer picks between, each shown as a selectable preview card. */
@@ -263,7 +269,7 @@ async function abandon() {
           :leading-icon="choice === 'both' ? 'i-hugeicons-checkmark-circle-02' : 'i-hugeicons-circle'"
           :ui="{ leadingIcon: choice === 'both' ? 'text-primary' : 'text-dimmed' }"
           :aria-pressed="choice === 'both'"
-          :disabled="busy || !canKeepBoth"
+          :disabled="busy || combining || !canKeepBoth"
           data-testid="keep-both"
           @click="choose('both')"
         >
@@ -287,7 +293,7 @@ async function abandon() {
               :ui="{ leadingIcon: choice === card.choice ? 'text-primary' : 'text-dimmed' }"
               :label="card.label"
               :aria-pressed="choice === card.choice"
-              :disabled="busy"
+              :disabled="busy || combining"
               :data-testid="card.testid"
               @click="choose(card.choice)"
             />

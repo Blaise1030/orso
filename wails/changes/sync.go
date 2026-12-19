@@ -93,8 +93,8 @@ func nowMs() uint64 { return uint64(time.Now().UnixMilli()) }
 
 func (s *Service) syncDir() string { return filepath.Join(s.StateDir, "sync") }
 
-// StartSync opens a sync chat for conflict session sessionID: a worktree at the draft tip
-// mid-merge with the live site, a sync record pointing at it, and the agent's first turn.
+// StartSync opens a sync chat for conflict session sessionID: a sync record pointing at the
+// combine's worktree (at the draft tip, mid-merge with the live site) and the agent's first turn.
 func (s *Service) StartSync(project, sessionID, provider string) (string, error) {
 	if s.Store == nil || s.Chats == nil {
 		return "", internal("chats", platform.IOErr("no chat manager"))
@@ -126,7 +126,7 @@ func (s *Service) StartSync(project, sessionID, provider string) (string, error)
 		}
 		chat := randomHex(8)
 		chatDir := filepath.Join(s.syncDir(), chat)
-		site := filepath.Join(chatDir, "site")
+		site := session.Worktree
 		files := make([]string, len(session.Files))
 		for i, f := range session.Files {
 			files[i] = f.Path
@@ -138,7 +138,7 @@ func (s *Service) StartSync(project, sessionID, provider string) (string, error)
 		stCopy := st
 		record := SyncRecord{ID: chat, Provider: provider, Title: &title, CreatedAt: now, UpdatedAt: now,
 			Kind: KindSync, Cwd: &site, Sync: &stCopy}
-		if err := s.prepare(project, p.Dir, chatDir, site, session, record); err != nil {
+		if err := s.prepare(project, chatDir, session, record); err != nil {
 			RemoveWorktree(p.Dir, chatDir)
 			return "", "", SyncRecord{}, SyncState{}, internal("worktree", err)
 		}
@@ -164,22 +164,23 @@ func (s *Service) StartSync(project, sessionID, provider string) (string, error)
 	return chat, nil
 }
 
-// prepare creates the worktree at the draft tip, merges the live site into it and records the
-// chat. Any error leaves the cleanup to StartSync.
-func (s *Service) prepare(project, projectDir, chatDir, site string, session *ConflictSession, record SyncRecord) error {
+// prepare keeps a copy of the combine's index (the writer's choices so far, for EndSync to put
+// back) and records the chat. The chat works in the combine's worktree. Any error leaves the
+// cleanup to StartSync.
+func (s *Service) prepare(project, chatDir string, session *ConflictSession, record SyncRecord) error {
 	if err := os.MkdirAll(chatDir, 0o755); err != nil {
 		return platform.FromIO(err)
 	}
-	if _, err := checked(projectDir, nil, nil, "worktree", "add", "--detach", "--quiet", site, session.Tip); err != nil {
-		return err
-	}
-	status, _, stderr, err := gitRaw(site, nil, nil, "merge", "--no-commit", "--no-ff", session.Incoming)
+	index, err := Text(session.Worktree, "rev-parse", "--path-format=absolute", "--git-path", "index")
 	if err != nil {
 		return err
 	}
-	// 0 is a clean (still uncommitted) merge, 1 a collision; both are fine.
-	if status != 0 && status != 1 {
-		return platform.GitErr("git merge failed: " + strings.TrimSpace(string(stderr)))
+	b, err := os.ReadFile(index)
+	if err != nil {
+		return platform.FromIO(err)
+	}
+	if err := os.WriteFile(filepath.Join(chatDir, "index"), b, 0o600); err != nil {
+		return platform.FromIO(err)
 	}
 	return s.Store.Insert(project, record)
 }
@@ -206,8 +207,8 @@ func (s *Service) End(project, chat string) error {
 	return s.EndSync(project, chat, PhaseEnded, SyncEnded)
 }
 
-// EndSync ends a sync chat: no running turn, one final status line, no worktree. Ending an
-// already-terminal chat is a no-op.
+// EndSync ends a sync chat: no running turn, one final status line, and its combine put back as
+// the writer left it (the combine itself stays: F2.9). Ending an already-terminal chat is a no-op.
 func (s *Service) EndSync(project, chat, phase, copy string) error {
 	// The chat id names a directory this call deletes.
 	if !validChatID(chat) {
@@ -239,8 +240,67 @@ func (s *Service) EndSync(project, chat, phase, copy string) error {
 		_ = s.Chats.Cancel(project, chat)
 		s.Chats.Forget(project, chat)
 	}
+	s.restoreCombine(project, *updated)
+	// A chat from before #496 has a worktree of its own here.
 	s.discardWorktree(project, filepath.Join(s.syncDir(), chat))
 	return nil
+}
+
+// restoreCombine puts back the combine's index StartSync kept, and its files from that index:
+// what the agent edited, staged or added is undone. A combine that finished meanwhile (or a
+// chat with no copy) is left alone. Failures are logged.
+func (s *Service) restoreCombine(project string, r SyncRecord) {
+	saved, err := os.ReadFile(filepath.Join(s.syncDir(), r.ID, "index"))
+	p, perr := s.Projects.Get(project)
+	// It cleans the folder: only ever the combine's own worktree.
+	if _, ok := branchOf(r.Sync.ConflictSessionID); err != nil || perr != nil || r.Cwd == nil || !ok ||
+		*r.Cwd != filepath.Join(s.Conflicts.projectRoot(project), r.Sync.ConflictSessionID) {
+		return
+	}
+	wt := *r.Cwd
+	l := platform.Lock(p.Dir)
+	l.Lock()
+	defer l.Unlock()
+	if mergeHead(wt) == "" {
+		return
+	}
+	if err := func() error {
+		index, err := Text(wt, "rev-parse", "--path-format=absolute", "--git-path", "index")
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(index, saved, 0o644); err != nil {
+			return err
+		}
+		if _, err := checked(wt, nil, nil, "checkout-index", "-f", "-a", "-q"); err != nil {
+			return err
+		}
+		out, err := checked(wt, nil, nil, "ls-files", "-u", "-z")
+		if err != nil {
+			return err
+		}
+		stages := map[string]string{}
+		for _, entry := range strings.Split(string(out), "\x00") {
+			meta, path, found := strings.Cut(entry, "\t")
+			if f := strings.Fields(meta); found && len(f) == 3 {
+				stages[path] += f[2]
+			}
+		}
+		for path, st := range stages {
+			args := []string{"--literal-pathspecs", "checkout", "-m", "--", path}
+			// checkout -m needs both sides; a modify/delete gets the side that is left.
+			if !strings.Contains(st, "2") || !strings.Contains(st, "3") {
+				args = []string{"checkout-index", "-f", "--stage=" + st[len(st)-1:], "--", path}
+			}
+			if _, err := checked(wt, nil, nil, args...); err != nil {
+				return err
+			}
+		}
+		_, err = checked(wt, nil, nil, "clean", "-f", "-d", "-q")
+		return err
+	}(); err != nil {
+		log.Printf("orso: cannot put back combine %s after its chat: %v", wt, err)
+	}
 }
 
 // Recover reconciles sync chats left by a restart. A working sync whose worktree still sits at
@@ -256,7 +316,7 @@ func (s *Service) Recover() {
 				continue
 			}
 			// A restart mid-check leaves unknown partial state: only working can resume.
-			if record.Sync.Phase == PhaseWorking && worktreeMatches(record) {
+			if record.Sync.Phase == PhaseWorking && s.worktreeMatches(project, record) {
 				continue
 			}
 			if err := s.EndSync(project, record.ID, PhaseEnded, SyncRecoveryFail); err != nil {
@@ -266,19 +326,15 @@ func (s *Service) Recover() {
 	}
 }
 
-// worktreeMatches: the worktree is where StartSync left it. Any git failure means no.
-func worktreeMatches(r SyncRecord) bool {
+// worktreeMatches: the chat works in its combine's worktree, still at the recorded tip mid-merge
+// with the recorded incoming side. A chat from before combines had worktrees has none (#496).
+// Any git failure means no.
+func (s *Service) worktreeMatches(project string, r SyncRecord) bool {
 	if r.Cwd == nil || r.Sync == nil {
 		return false
 	}
-	if st, err := os.Stat(*r.Cwd); err != nil || !st.IsDir() {
-		return false
-	}
-	if head, err := Text(*r.Cwd, "rev-parse", "HEAD"); err != nil || head != r.Sync.Tip {
-		return false
-	}
-	status, out, _, err := gitRaw(*r.Cwd, nil, nil, "rev-parse", "-q", "--verify", "MERGE_HEAD")
-	return err == nil && status == 0 && strings.TrimSpace(string(out)) == r.Sync.Incoming
+	combine, err := s.Conflicts.Get(project, r.Sync.ConflictSessionID)
+	return err == nil && combine.Worktree == *r.Cwd && combine.Tip == r.Sync.Tip && combine.Incoming == r.Sync.Incoming
 }
 
 // Sweep expires syncs older than an hour and removes worktrees left behind by terminal ones.
@@ -581,20 +637,19 @@ func (s *Service) Land(record SyncRecord, commit string) error {
 	if errors.As(err, &e) && e.Code == "CONFLICT" {
 		return &landMoved{err}
 	}
+	if _, ok := branchOf(live.Sync.ConflictSessionID); err == nil && ok {
+		// The combine is finished, under the same lock as the move, as Finish does.
+		removeCombine(p.Dir, filepath.Join(s.Conflicts.projectRoot(project), live.Sync.ConflictSessionID))
+	}
 	return err
 }
 
-// combined finishes a landed sync: its conflict session and previews are done, then the chat
-// ends combined. Best effort.
+// combined finishes a landed sync (Land already finished its combine): its previews are done,
+// then the chat ends combined. Best effort.
 func (s *Service) combined(record SyncRecord) {
 	project, found := s.projectOf(record.ID)
 	if !found {
 		return
-	}
-	// ENOENT: List already removed it once the branch held the incoming commit (#495).
-	var e *platform.Error
-	if err := s.Conflicts.Abandon(project, record.Sync.ConflictSessionID); err != nil && !(errors.As(err, &e) && e.Code == "ENOENT") {
-		log.Printf("orso: cannot finish conflict session %s: %v", record.Sync.ConflictSessionID, err)
 	}
 	s.Previews.RemoveSession(previewID(project, record.Sync.ConflictSessionID))
 	// Before the chat ends, so the writer's refresh on "combined" sees the change shared (F3.1).
