@@ -151,7 +151,7 @@ Home order: centred hero → logos → how a post goes live → repo-as-CMS → 
 
 The landing page and its scrollable areas hide scrollbar tracks and thumbs while keeping normal scrolling.
 
-In light mode, the Setup tint concentrates behind the introduction (60% night) and drops to 18% over the surrounding landscape. It tapers off at both edges and the page background fades through 100%, 90%, 65%, 20% and 0% opacity. Dark mode uses 100%, 80% and 0%. The outer painting uses `blur-setup` (4rem), with a sharp centre. On mobile, the lower fade extends behind the panel by an extra 10rem (`setup-fade`). The compatibility button uses a trailing right arrow.
+In light mode, the Setup tint concentrates behind the introduction (60% night) and drops to 18% over the surrounding landscape. It tapers off at both edges and the page background fades through 100%, 90%, 78%, 30% and 0% opacity. Dark mode uses 100%, 80% and 0%. The side fades (`setup-edge`) fill the outer gutters up to 16vw. The outer painting uses `blur-setup` (4rem), with a sharp centre. On mobile, the lower fade extends behind the panel by an extra 10rem (`setup-fade`). The compatibility button uses a trailing right arrow.
 
 The hero lead uses `on-night` for contrast. On phones, `hero-mobile-shade` darkens the painting across the full width of the copy. The hero landscape fades into `bg-background`, the page surface. The tour caption and thumbnails sit on that same background as the logos section below. Setup fades from `bg-background` to transparent across its top and bottom padding, over the radial painting fade.
 
