@@ -80,49 +80,41 @@ test("the gallery's Astro card opens with Enter, names the template and creates 
   expect(fs.existsSync(path.join(orso.tmp, "projects", "gallery-site", "orso.yml"))).toBe(true);
 });
 
-// Slice 3: F4.3 — with the template repo unreachable, the dialog keeps the name and shows the
+// Slice 3: F4.3 — with the template repo empty, the dialog keeps the name and shows the
 // daemon's error; once the repo is back, submitting again creates the site.
 test("a failed download keeps the New project dialog open with the error, and a retry creates the site", async ({
   orso,
   page,
 }) => {
-  // The retry runs `npm install` for the template, as above.
+  // The retry runs `npm install` for the template, as above; its 300 s wait outlasts the default.
   test.setTimeout(600_000);
   const bare = path.join(orso.tmp, "git", "Blaise1030", "orso.git");
   const aside = `${bare}.aside`;
   fs.renameSync(bare, aside);
   execFileSync("git", ["init", "-q", "--bare", bare]);
-  const restore = () => {
-    if (!fs.existsSync(aside)) return;
-    fs.rmSync(bare, { recursive: true, force: true });
-    fs.renameSync(aside, bare);
-  };
-  try {
-    await page.goto(`${orso.origin}/?t=${orso.token}`);
-    await page.getByTestId("template-gallery").getByRole("button", { name: /^Astro/ }).click();
-    const dialog = page.getByRole("dialog");
-    const name = dialog.getByPlaceholder("Project name");
-    await name.fill("Offline Site");
-    const failed = page.waitForResponse((r) => r.url().endsWith("/api/projects") && r.request().method() === "POST");
-    await dialog.getByRole("button", { name: "Create project" }).click();
-    expect((await failed).status()).toBe(502);
+  await page.goto(`${orso.origin}/?t=${orso.token}`);
+  await page.getByTestId("template-gallery").getByRole("button", { name: /^Astro/ }).click();
+  const dialog = page.getByRole("dialog");
+  const name = dialog.getByPlaceholder("Project name");
+  await name.fill("Offline Site");
+  const failed = page.waitForResponse((r) => r.url().endsWith("/api/projects") && r.request().method() === "POST");
+  await dialog.getByRole("button", { name: "Create project" }).click();
+  expect((await failed).status()).toBe(502);
 
-    const alert = dialog.getByRole("alert");
-    await expect(alert).toContainText("astro-starter");
-    await expect(alert).toContainText("connection");
-    // A dialog that is closing still shows its text for the length of its animation.
-    await expect(dialog).toHaveAttribute("data-state", "open");
-    await expect(dialog.getByRole("heading", { name: "New Astro site" })).toBeVisible();
-    await expect(name).toHaveValue("Offline Site");
-    await expect(page).not.toHaveURL(/\/p\//);
+  const alert = dialog.getByRole("alert");
+  await expect(alert).toContainText("astro-starter");
+  await expect(alert).toContainText("connection");
+  // A dialog that is closing still shows its text for the length of its animation.
+  await expect(dialog).toHaveAttribute("data-state", "open");
+  await expect(dialog.getByRole("heading", { name: "New Astro site" })).toBeVisible();
+  await expect(name).toHaveValue("Offline Site");
+  await expect(page).not.toHaveURL(/\/p\//);
 
-    restore();
-    await dialog.getByRole("button", { name: "Create project" }).click();
-    await expect(page).toHaveURL(/\/p\/offline-site\//, { timeout: 300_000 });
-    await expect(dialog).toBeHidden();
-  } finally {
-    restore();
-  }
+  fs.rmSync(bare, { recursive: true, force: true });
+  fs.renameSync(aside, bare);
+  await dialog.getByRole("button", { name: "Create project" }).click();
+  await expect(page).toHaveURL(/\/p\/offline-site\//, { timeout: 300_000 });
+  await expect(dialog).toBeHidden();
 });
 
 async function templates(orso: orsoEnv): Promise<unknown[]> {

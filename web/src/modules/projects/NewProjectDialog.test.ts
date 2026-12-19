@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
+import { createMemoryHistory, createRouter } from "vue-router";
 import { ApiError } from "@/core/api";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 import type { Project, Template } from "@/core/types";
@@ -42,7 +43,12 @@ describe("NewProjectDialog", () => {
       .mockResolvedValueOnce(created);
     h.daemon = createFakeDaemon({ createProject });
     setActivePinia(createPinia());
-    w = mount(NewProjectDialog, { props: { open: true, template: ASTRO }, attachTo: document.body });
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/", component: { template: "<div />" } }] });
+    w = mount(NewProjectDialog, {
+      props: { open: true, template: ASTRO },
+      attachTo: document.body,
+      global: { plugins: [router] },
+    });
     await flushPromises();
 
     input()!.value = "Offline Site";
