@@ -48,7 +48,7 @@
   --color-on-night: #fafafa;
   --color-on-night-muted: #a1a1aa;
   --color-hero-mobile-shade: color-mix(in oklab, var(--color-night) 65%, transparent);
-  --color-header-on-hero: var(--color-on-night);
+  --shadow-header-pill: 0 2px 5px rgb(0 0 0 / 0.08), 0 6px 16px rgb(0 0 0 / 0.06);
   --color-status-draft: #b45309;
   --color-status-review: #2563eb;
   --color-status-live: #15803d;
@@ -300,26 +300,42 @@
 .logo-reverse { animation-direction: reverse; }
 .logo-track:hover { animation-play-state: paused; }
 
-/*
- * Hero landscape: the Alps slowly approach while two mist banks drift across the valley.
- * Transform-only loops, paused off screen or by the control, and held still under reduced motion.
- * A still, blurred copy of the painting sits under the sharp one so the edges dissolve.
- */
-[data-home-header][data-over-hero] > [aria-hidden="true"] {
-  opacity: 0;
+[data-home-header] > .page {
+  @apply gap-x-2 pt-3 pb-0;
 }
-[data-home-header][data-over-hero] > .page {
-  --color-ink: var(--color-header-on-hero);
-  --color-muted: var(--color-header-on-hero);
-  --color-surface: var(--color-night);
-  --color-mist: var(--color-night-ghost);
-  --ui-text: var(--color-ink);
-  --ui-text-toned: var(--color-muted);
-  --ui-text-highlighted: var(--color-ink);
-  --ui-text-muted: var(--color-muted);
-  --ui-bg: var(--color-night);
-  --ui-bg-elevated: var(--color-night-raised);
+[data-home-header] > .page > :is(a, nav, div) {
+  @apply m-0 h-11 rounded-full bg-surface-raised/95 p-1 shadow-header-pill ring-1 ring-line/70 backdrop-blur-md;
 }
+[data-home-header] > .page > a {
+  @apply inline-flex items-center justify-center px-2.5;
+}
+[data-home-header] > .page > div {
+  @apply ml-auto gap-1 pl-2;
+}
+[data-home-header] .nav-pill,
+[data-home-header] nav a,
+[data-home-header] .page > div > a,
+[data-home-header] [data-send-link] {
+  border-radius: var(--radius-full);
+}
+[data-home-header] a[download],
+[data-home-header] a[target="_self"] {
+  border-start-start-radius: var(--radius-full);
+  border-end-start-radius: var(--radius-full);
+}
+[data-home-header] a[target="_self"] + button {
+  border-start-end-radius: var(--radius-full);
+  border-end-end-radius: var(--radius-full);
+}
+@media (min-width: 64rem) and (width < 75rem) {
+  [data-home-header] > .page > nav {
+    @apply relative left-auto mx-auto translate-x-0;
+  }
+  [data-home-header] > .page > div {
+    margin-left: 0;
+  }
+}
+/* The hero overlaps the header so the landscape shows between the pills. */
 .hero-painted {
   margin-top: calc(-1 * (var(--spacing-header) + 1.5rem));
   padding-top: calc(var(--spacing-header) + 1.5rem + 3.5rem);

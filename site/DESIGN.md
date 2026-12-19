@@ -155,7 +155,7 @@ The Alpha badge uses warm amber (`bg-alpha`) with `text-night` in both colour sc
 
 Landing interactions: the Setup selection slides in 200ms (`duration-switch`); Copy confirms in terminal green without resizing. The walkthrough zoom cue appears on hover or keyboard focus and stays visible on touchscreens. Guide and external footer arrows move in the link direction on pointer hover. These cues use `duration-quick` (160ms) and respect reduced motion.
 
-On the landing page the transparent header scrolls away with the hero. It becomes sticky with page colours only once the bottom of the hero passes the top of the viewport.
+On the landing page, the brand, navigation and actions each sit in a separate rounded pill with a fine border and `shadow-header-pill`. The space between them is transparent. They scroll away with the hero and become sticky only after it leaves the viewport. Below `lg`, only the brand and actions appear.
 
 The full-screen walkthrough uses a 70% page surface over a blurred backdrop in both colour schemes, with neutral outline buttons for playback, navigation, zoom and close. Setup's instruction panel uses `rounded-xl` corners, a compact 2rem title bar with the title beside the window controls, and a 15:8 desktop frame that grows to fit its content. New site shows four labelled framework marks: Astro, Next.js, Nuxt and 11ty.
 
@@ -165,7 +165,7 @@ In light mode, the Setup tint concentrates behind the introduction (60% night) a
 
 The hero lead uses `on-night` for contrast. On phones, `hero-mobile-shade` darkens the painting across the full width of the copy. A single eased mask blends the painting and its dark base into `bg-background` over the lower 48% of the landscape, fading upward from the page surface. One frosted `rounded-xl` card (`bg-surface/60`, `backdrop-blur-xl`) contains the demo and toolbar, with tabs on the left and playback at the far right. The image sits flush below the toolbar, with 4px of side and bottom padding on phones and 8px from `sm` up.
 
-The hero uses the original *Alpine Daybreak* landscape with a slow approach, drifting mist, a pause control and a dark overlay for readability. The painting runs under the header and its edges blur and fade into the page. At the top, the header is transparent and uses `header-on-hero` for light navigation; scrolling restores the usual surface fade. The opening slide uses supplied light and dark screenshots of Orso editing a pottery site, cropped to the window edges.
+The hero uses the original *Alpine Daybreak* landscape with a slow approach, drifting mist, a pause control and a dark overlay for readability. The painting runs under the header and its edges blur and fade into the page. The opening slide uses supplied light and dark screenshots of Orso editing a pottery site, cropped to the window edges.
 
 ## Elevation & Depth
 
