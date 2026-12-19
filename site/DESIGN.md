@@ -151,6 +151,8 @@ Home order: centred hero → logos → how a post goes live → repo-as-CMS → 
 
 The landing page and its scrollable areas hide scrollbar tracks and thumbs while keeping normal scrolling.
 
+The Alpha badge uses warm amber (`bg-alpha`) with `text-night` in both colour schemes.
+
 The full-screen walkthrough uses a 70% page surface over a blurred backdrop in both colour schemes, with neutral outline buttons for playback, navigation, zoom and close. Setup's instruction panel uses `rounded-xl` corners, a compact 2rem title bar with the title beside the window controls, and a 15:8 desktop frame that grows to fit its content. New site shows four labelled framework marks: Astro, Next.js, Nuxt and 11ty.
 
 Existing site uses a dark Mac terminal with decorative window lights (`terminal-close`, `terminal-minimize`, `terminal-expand`), a green `terminal-prompt` and a coral `claude` label. The prompt markers and cursor are visual only; each Copy button copies the command or instruction alone.
