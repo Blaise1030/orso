@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import UButton from "@nuxt/ui/components/Button.vue";
+import UIcon from "@nuxt/ui/components/Icon.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
 import type { AppShotData } from "../../lib/appShotTypes";
 import AppShot from "./AppShot.vue";
@@ -128,7 +129,11 @@ onBeforeUnmount(() => {
               @click="select(index)"
             >
               <span class="flex-1">{{ step.title }}</span>
-              <span class="text-muted" aria-hidden="true">→</span>
+              <UIcon
+                :name="index === active ? 'i-hugeicons-arrow-down-01' : 'i-hugeicons-arrow-right-01'"
+                class="size-5 shrink-0"
+                aria-hidden="true"
+              />
             </button>
           </h3>
           <p

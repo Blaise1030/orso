@@ -332,7 +332,12 @@
   transform-origin: 50% 44%;
 }
 .setup-art {
-  --setup-fade: radial-gradient(ellipse 75% 50% at center, black 65%, transparent);
+  --setup-fade: radial-gradient(
+    ellipse 94% 82% at 50% 50%,
+    black 36%,
+    color-mix(in oklab, black 62%, transparent) 64%,
+    transparent 100%
+  );
   -webkit-mask-image: var(--setup-fade);
   mask-image: var(--setup-fade);
 }
@@ -341,7 +346,7 @@
   transform: scale(1.12);
 }
 .setup-art-sharp {
-  --setup-focus: radial-gradient(ellipse 75% 50% at center, black 48%, transparent 85%);
+  --setup-focus: radial-gradient(ellipse 90% 76% at 50% 50%, black 44%, transparent 94%);
   -webkit-mask-image: var(--setup-focus);
   mask-image: var(--setup-focus);
 }
