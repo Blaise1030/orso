@@ -54,8 +54,11 @@ test("a Nuxt site runs in the preview, and its posts are listed, edited and adde
     .toBe("ready");
 
   // F2.5: the home page through the preview proxy, with orso's bridge injected.
-  const home = await preview(orso, id, "/");
-  expect(home.status).toBe(200);
+  // Nuxt answers 503 with its own loading page while Vite builds the app on first start.
+  let home = await preview(orso, id, "/");
+  await expect
+    .poll(async () => (home = await preview(orso, id, "/")).status, { timeout: 180_000 })
+    .toBe(200);
   expect(home.headers.get("content-type")).toContain("text/html");
   expect(await home.text()).toContain("__orsoAppOrigins");
   // The page hydrates in the preview frame, despite what the bridge changes on <html> before Vue hydrates.
