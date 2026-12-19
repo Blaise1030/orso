@@ -30,6 +30,12 @@ test("the build has exactly the home page, the posts index and one page per post
   assert.deepEqual(pages, ["/", "/posts/", ...posts.map((post) => `/posts/${post.slug}/`)].sort());
 });
 
+test("the only pages are the home page, the posts index and a post", () => {
+  // Nuxt prerenders only the pages a link reaches, so the build alone would miss an unlinked page.
+  const files = fs.readdirSync("src/pages", { recursive: true }).filter((file) => file.endsWith(".vue"));
+  assert.deepEqual(files.sort(), ["index.vue", "posts/[slug].vue", "posts/index.vue"]);
+});
+
 test("the posts index links every post by its title", () => {
   const html = fs.readFileSync(path.join(out, "posts/index.html"), "utf8");
   for (const post of posts) {

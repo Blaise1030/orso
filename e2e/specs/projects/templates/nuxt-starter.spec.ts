@@ -102,5 +102,5 @@ test("a Nuxt site runs in the preview, and its posts are listed, edited and adde
   await page.getByTestId("content-save").click();
   expect((await saved).ok()).toBe(true);
   await expectPreviewToShow(orso, id, "/posts/", "A brand new post");
-  expect(errors.filter((e) => e.includes("hydration"))).toEqual([]);
+  expect(errors.filter((e) => /hydration/i.test(e))).toEqual([]);
 });

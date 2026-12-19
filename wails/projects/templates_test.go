@@ -291,6 +291,12 @@ func TestEveryNewTemplateIsMinimalAndEasyToStart(t *testing.T) {
 				t.Errorf("%s: README.md does not mention %s", tpl.ID, want)
 			}
 		}
+		// The first code block is the clone-to-running steps: at most three commands.
+		if _, steps, ok := strings.Cut(readme, "```bash\n"); !ok {
+			t.Errorf("%s: README.md has no bash block of steps to run it", tpl.ID)
+		} else if steps, _, _ = strings.Cut(steps, "```"); strings.Count(steps, "\n") > 3 {
+			t.Errorf("%s: README.md takes more than three commands to run it:\n%s", tpl.ID, steps)
+		}
 		for _, f := range rule.readme {
 			if !exists(filepath.Join(dir, f)) {
 				t.Errorf("%s: README.md names %s, which the template does not have", tpl.ID, f)
