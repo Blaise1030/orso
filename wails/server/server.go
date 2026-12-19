@@ -140,7 +140,7 @@ func New(cfg Config) (*Daemon, error) {
 	site := siteSettings{parser}
 	assets := projects.Assets{Skills: static.Skills, Schema: static.Schema}
 	reg := projects.Open(cfg.ProjectsDir, projects.Options{
-		Install: !cfg.NoDevServers, Assets: assets, Settings: site, TemplateRepo: projects.TemplateRepo(cfg.Github.GitURL),
+		Install: !cfg.NoDevServers, Assets: assets, Settings: site, TemplateRepo: projects.TemplateRepo(cfg.Github.GitURL), GitURL: cfg.Github.GitURL,
 		RecordDeps: func(dir string) { preview.RecordDeps(previewSettings{site}, dir) },
 	})
 	if e := reg.InitError(); e != "" {

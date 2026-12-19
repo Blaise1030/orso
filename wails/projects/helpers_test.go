@@ -112,7 +112,7 @@ func (fakeRuntime) SetAutoApprove(string, bool) {}
 // openReg is AppState::with_scaffold_install(config, install).
 func openReg(t *testing.T, dir string, install bool) *Registry {
 	return Open(dir, Options{Install: install, Assets: testAssets(t), Settings: fakeSettings{},
-		TemplateRepo: TemplateRepo(gittest.SeedTemplates(t, t.TempDir()))})
+		TemplateRepo: TemplateRepo(gittest.SeedTemplates(t, t.TempDir())), GitURL: "https://github.com"})
 }
 
 type testApp struct {
