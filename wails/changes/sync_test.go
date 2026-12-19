@@ -44,7 +44,7 @@ func TestSyncStartCreatesWorktreeRecordAndIntro(t *testing.T) {
 		t.Fatal(rec)
 	}
 	st, site := rec.Sync, h.site(chat)
-	if *rec.Cwd != site || st.Phase != PhaseWorking || st.ConflictSessionID != h.session || st.Branch != "content/page" ||
+	if *rec.Cwd != site || exists(filepath.Join(h.stateDir, "sync", chat, "site")) || st.Phase != PhaseWorking || st.ConflictSessionID != h.session || st.Branch != "content/page" ||
 		!slices.Equal(st.Files, []string{"page.md"}) || st.EndedAt != nil || st.RepairAttempted {
 		t.Fatal(st)
 	}
@@ -113,8 +113,8 @@ func TestMissingCLIIsUnavailable(t *testing.T) {
 	if n := h.notes(chat); !slices.Equal(n, []string{SyncUnavailable}) {
 		t.Fatal("one plain line and nothing else:", n)
 	}
-	if exists(h.site(chat)) || exists(filepath.Join(h.stateDir, "sync", chat)) {
-		t.Fatal("worktree left behind")
+	if !exists(h.site(chat)) || exists(filepath.Join(h.stateDir, "sync", chat)) {
+		t.Fatal("the combine must stay and the chat's own files go")
 	}
 	if gitq(t, h.dir, "rev-parse", "content/page") != tip || gitq(t, h.dir, "show", "content/page:page.md") != "mine" {
 		t.Fatal("draft moved")
@@ -212,7 +212,8 @@ func TestHTTPFinishChoiceAbandonBlockedWhileCombining(t *testing.T) {
 	}
 }
 
-func TestEndMarksTheChatAndRemovesTheWorktree(t *testing.T) {
+// F2.9: ending a chat never removes the combine's worktree.
+func TestEndMarksTheChatAndKeepsTheCombine(t *testing.T) {
 	h := newSyncSetup(t, "", "true")
 	h.provider("fake-slow", "sleep 3\n")
 	chat := h.start("fake-slow")
@@ -224,7 +225,7 @@ func TestEndMarksTheChatAndRemovesTheWorktree(t *testing.T) {
 		t.Fatal(s, v)
 	}
 	st := h.rec(chat).Sync
-	if st.Phase != PhaseEnded || st.EndedAt == nil || h.chats.isLive("site", chat) || exists(h.site(chat)) || exists(filepath.Join(h.stateDir, "sync", chat)) {
+	if st.Phase != PhaseEnded || st.EndedAt == nil || h.chats.isLive("site", chat) || !exists(h.site(chat)) || exists(filepath.Join(h.stateDir, "sync", chat)) {
 		t.Fatal(st)
 	}
 	if _, err := h.svc.Conflicts.Get("site", h.session); err != nil {
@@ -243,7 +244,7 @@ func TestEndMarksTheChatAndRemovesTheWorktree(t *testing.T) {
 	}
 }
 
-func TestEndCancelsForgetsAndRemoves(t *testing.T) {
+func TestEndCancelsAndForgetsButKeepsTheCombine(t *testing.T) {
 	h := newSyncSetup(t, "", "true")
 	h.provider("fake-slow-end", "sleep 5\n")
 	chat := h.start("fake-slow-end")
@@ -254,7 +255,7 @@ func TestEndCancelsForgetsAndRemoves(t *testing.T) {
 		t.Fatal(s, v)
 	}
 	st := h.rec(chat).Sync
-	if st.Phase != PhaseEnded || st.EndedAt == nil || h.chats.isLive("site", chat) || exists(h.site(chat)) {
+	if st.Phase != PhaseEnded || st.EndedAt == nil || h.chats.isLive("site", chat) || !exists(h.site(chat)) {
 		t.Fatal(st)
 	}
 	h.waitForNote(chat, SyncEnded)
@@ -302,6 +303,9 @@ func TestSweepExpiresAfterAnHour(t *testing.T) {
 	if st.Phase != PhaseExpired || st.EndedAt == nil || h.chats.isLive("site", chat) || exists(filepath.Join(h.stateDir, "sync", chat)) || !slices.Contains(h.notes(chat), SyncExpired) {
 		t.Fatal(st, h.notes(chat))
 	}
+	if _, err := h.svc.Conflicts.Get("site", h.session); err != nil || !exists(h.site(chat)) {
+		t.Fatal("F2.9: expiring the chat must keep the combine:", err)
+	}
 	assertPlain(t, SyncExpired)
 }
 
@@ -347,7 +351,8 @@ func TestRecoverEndsABrokenSync(t *testing.T) {
 	svc, chats := h.restarted()
 	svc.Recover()
 	st := h.rec(chat).Sync
-	if st.Phase != PhaseEnded || st.EndedAt == nil || !slices.Contains(notesOf(chats, chat), SyncRecoveryFail) || exists(site) ||
+	// No longer mid-merge, so no longer a combine, but ending the chat never removes it (F2.9).
+	if st.Phase != PhaseEnded || st.EndedAt == nil || !slices.Contains(notesOf(chats, chat), SyncRecoveryFail) || !exists(site) ||
 		gitq(t, h.dir, "rev-parse", "content/page") != tip || gitq(t, h.dir, "show", "content/page:page.md") != "mine" {
 		t.Fatal(st)
 	}
@@ -363,9 +368,136 @@ func TestRecoverEndsACheckingSync(t *testing.T) {
 	svc, chats := h.restarted()
 	svc.Recover()
 	st := h.rec(chat).Sync
-	if st.Phase != PhaseEnded || st.EndedAt == nil || !slices.Contains(notesOf(chats, chat), SyncRecoveryFail) || exists(site) ||
+	if st.Phase != PhaseEnded || st.EndedAt == nil || !slices.Contains(notesOf(chats, chat), SyncRecoveryFail) || !exists(site) ||
 		gitq(t, h.dir, "rev-parse", "content/page") != tip || gitq(t, h.dir, "show", "content/page:page.md") != "mine" {
 		t.Fatal(st)
+	}
+	if _, err := svc.Conflicts.Get("site", h.session); err != nil {
+		t.Fatal("the combine must survive its chat:", err)
+	}
+}
+
+// F2.8: a chat recorded before combines had worktrees (a random session id, a worktree of its
+// own) still matches its old worktree, but has no combine to work in: it is ended.
+func TestRecoverEndsAChatFromBeforeCombineWorktrees(t *testing.T) {
+	h := newSyncSetup(t, "", "true")
+	session, _ := h.svc.Conflicts.Get("site", h.session)
+	chat := "0123456789abcdef"
+	site := filepath.Join(h.stateDir, "sync", chat, "site")
+	gitq(t, h.dir, "worktree", "add", "-q", "--detach", site, session.Tip)
+	gitRaw(site, nil, nil, "merge", "--no-commit", "--no-ff", session.Incoming)
+	rec := syncRecord(chat, nowMs(), PhaseWorking, &site)
+	rec.Sync.ConflictSessionID, rec.Sync.Tip, rec.Sync.Incoming = "9f8e7d6c5b4a3210", session.Tip, session.Incoming
+	h.store.Insert("site", rec)
+	svc, chats := h.restarted()
+	svc.Recover()
+	if st := h.rec(chat).Sync; st.Phase != PhaseEnded || !slices.Contains(notesOf(chats, chat), SyncRecoveryFail) || exists(site) {
+		t.Fatal(st, notesOf(chats, chat), exists(site))
+	}
+	if _, err := svc.Conflicts.Get("site", h.session); err != nil {
+		t.Fatal("the combine must survive:", err)
+	}
+}
+
+// F2.9: ending a chat leaves the combine as the writer left it: what the agent staged, edited
+// or added is undone, and nothing is decided that the writer didn't decide.
+func TestEndingAChatPutsBackTheCombine(t *testing.T) {
+	h := newSyncSetup(t, "", "true")
+	before := read(t, filepath.Join(h.site(""), "page.md"))
+	h.provider("fake-scribble", "echo scribble >> page.md\necho x > stray.md\n")
+	chat := must(h.svc.StartSync("site", h.session, "fake-scribble"))
+	h.waitForNote(chat, "1 page still needs a decision.")
+	if err := h.svc.End("site", chat); err != nil {
+		t.Fatal(err)
+	}
+	session, err := h.svc.Conflicts.Get("site", h.session)
+	if err != nil || len(session.Choices) != 0 {
+		t.Fatal(err, session)
+	}
+	if got := gitq(t, h.site(""), "status", "--porcelain"); got != "UU page.md" {
+		t.Fatal(got)
+	}
+	if got := read(t, filepath.Join(h.site(""), "page.md")); strings.Contains(got, "scribble") || !strings.Contains(got, "<<<<<<< ") || !strings.Contains(before, "<<<<<<< ") {
+		t.Fatal(got)
+	}
+}
+
+// F2.8: a chat whose combine worktree is gone has nothing to work in after a restart.
+func TestRecoverEndsAChatWhoseCombineIsGone(t *testing.T) {
+	h := newSyncSetup(t, "", "true")
+	chat := h.startLeft("fake-leave-gone")
+	h.chats.shutdown()
+	gitq(t, h.dir, "worktree", "remove", "--force", h.site(chat))
+	svc, chats := h.restarted()
+	svc.Recover()
+	if st := h.rec(chat).Sync; st.Phase != PhaseEnded || !slices.Contains(notesOf(chats, chat), SyncRecoveryFail) {
+		t.Fatal(st, notesOf(chats, chat))
+	}
+}
+
+// F2.9: a choice the writer made before the chat survives it, whatever the agent staged.
+func TestEndingAChatKeepsTheWritersChoices(t *testing.T) {
+	h := newSyncSetup(t, "", "true")
+	if _, err := h.svc.Conflicts.Choose("site", h.session, "page.md", Latest); err != nil {
+		t.Fatal(err)
+	}
+	h.provider("fake-restage", "printf 'mine\\n' > page.md\ngit add -A\nsleep 5\n")
+	chat := must(h.svc.StartSync("site", h.session, "fake-restage"))
+	h.waitFor("the agent to stage", func() bool { return gitq(t, h.site(""), "show", ":page.md") == "mine" })
+	if err := h.svc.End("site", chat); err != nil {
+		t.Fatal(err)
+	}
+	session, err := h.svc.Conflicts.Get("site", h.session)
+	if err != nil || session.Choices["page.md"] != Latest || read(t, filepath.Join(h.site(""), "page.md")) != "latest\n" {
+		t.Fatal(err, session)
+	}
+}
+
+// Restoring cleans a folder: never one the agent swapped the combine for, such as the
+// writer's own checkout mid-merge.
+func TestEndingAChatNeverRestoresOutsideTheCombine(t *testing.T) {
+	h := newSyncSetup(t, "", "true")
+	chat := h.startLeft("fake-leave-swap")
+	h.chats.shutdown()
+	session, _ := h.svc.Conflicts.Get("site", h.session)
+	if err := os.Rename(h.site(chat), filepath.Join(h.tmp, "moved")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(h.dir, h.site(chat)); err != nil {
+		t.Fatal(err)
+	}
+	gitRaw(h.dir, nil, nil, "merge", "--no-commit", "--no-ff", session.Incoming)
+	write(t, filepath.Join(h.dir, "keep.txt"), "keep\n")
+	if err := h.svc.End("site", chat); err != nil {
+		t.Fatal(err)
+	}
+	if !exists(filepath.Join(h.dir, "keep.txt")) || !strings.Contains(read(t, filepath.Join(h.dir, "page.md")), "<<<<<<< ") {
+		t.Fatal("the writer's checkout was restored over")
+	}
+}
+
+// A chat outlived its combine (abandoned around it) and a new combine took the same folder:
+// ending the old chat must not put its saved state over the new one.
+func TestEndingAChatLeavesANewerCombineAlone(t *testing.T) {
+	h := newSyncSetup(t, "", "true")
+	chat := h.startLeft("fake-leave-newer")
+	h.chats.shutdown()
+	if err := h.svc.Conflicts.Abandon("site", h.session); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(h.dir, "other.md"), "more of mine\n")
+	gitq(t, h.dir, "add", "other.md")
+	gitq(t, h.dir, "commit", "-q", "-m", "more")
+	incoming := gitq(t, h.dir, "rev-parse", "main")
+	if _, err := h.svc.Conflicts.Start(h.dir, "site", "content/page", incoming); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(h.site(chat), "note.md"), "the writer's\n")
+	if err := h.svc.End("site", chat); err != nil {
+		t.Fatal(err)
+	}
+	if !exists(filepath.Join(h.site(chat), "note.md")) {
+		t.Fatal("the newer combine was restored over")
 	}
 }
 
@@ -402,12 +534,13 @@ func TestDraftMovedEnds(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.waitForPhase(chat, PhaseEnded)
+	// The chat's own folder goes last, so EndSync is done once it is gone.
+	h.waitFor("the end", func() bool { return !exists(filepath.Join(h.stateDir, "sync", chat)) })
 	if st := h.rec(chat).Sync; st.EndedAt == nil || !slices.Contains(h.notes(chat), SyncDraftMoved) {
 		t.Fatal(st, h.notes(chat))
 	}
-	h.waitForGone(chat)
-	if gitq(t, h.dir, "show", "content/page:page.md") != "mine" {
-		t.Fatal("landed")
+	if gitq(t, h.dir, "show", "content/page:page.md") != "mine" || !exists(h.site(chat)) {
+		t.Fatal("landed, or the combine went")
 	}
 	assertPlain(t, SyncDraftMoved)
 }
@@ -500,7 +633,7 @@ func TestSecondBuildFailureEnds(t *testing.T) {
 	h.provider("fake-resolve-bad", "paths=$(git diff --name-only --diff-filter=U)\n[ -n \"$paths\" ] && git checkout --theirs -- $paths\ngit add -A\n")
 	chat := must(h.svc.StartSync("site", h.session, "fake-resolve-bad"))
 	h.waitForPhase(chat, PhaseEnded)
-	h.waitForGone(chat)
+	h.waitForNote(chat, SyncBuildFailed)
 	st := h.rec(chat).Sync
 	if !slices.Contains(h.notes(chat), SyncBuildFailed) || gitq(t, h.dir, "rev-parse", "content/page") != st.Tip || gitq(t, h.dir, "show", "content/page:page.md") != "mine" {
 		t.Fatal(h.notes(chat))
@@ -522,6 +655,30 @@ func TestMessageDuringCheckingIsRejected(t *testing.T) {
 	tip := gitq(t, h.dir, "rev-parse", "content/page")
 	if n := gitq(t, h.dir, "rev-list", "--first-parent", "--count", before+".."+tip); n != "1" || len(h.userTexts(chat)) != 1 {
 		t.Fatal(n, h.userTexts(chat))
+	}
+}
+
+// F2.8: landing finishes the combine in the same step: B holds the merge and the combine's
+// worktree is gone, so the combine is never seen as left behind in between.
+func TestLandFinishesTheCombine(t *testing.T) {
+	h := newSyncSetup(t, "", "true")
+	session, _ := h.svc.Conflicts.Get("site", h.session)
+	gitq(t, session.Worktree, "checkout", "--theirs", "--", "page.md")
+	gitq(t, session.Worktree, "add", "-A")
+	tree := gitq(t, session.Worktree, "write-tree")
+	commit, err := MergeCommit(h.dir, tree, session.Tip, session.Incoming, Identity{"Ada", "ada@example.com"}, "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	site := session.Worktree
+	rec := syncRecord("landing", nowMs(), PhaseChecking, &site)
+	rec.Sync.ConflictSessionID, rec.Sync.Tip, rec.Sync.Incoming = h.session, session.Tip, session.Incoming
+	h.store.Insert("site", rec)
+	if err := h.svc.Land(rec, commit); err != nil {
+		t.Fatal(err)
+	}
+	if gitq(t, h.dir, "rev-parse", "content/page") != commit || exists(site) || len(h.svc.Conflicts.List("site")) != 0 {
+		t.Fatal("B must hold the merge and the combine be finished")
 	}
 }
 
