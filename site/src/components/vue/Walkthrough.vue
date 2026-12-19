@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from "vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
@@ -48,7 +48,28 @@ let timer: number | undefined;
 let motionQuery: MediaQueryList | undefined;
 
 const animateStep = ref(false);
+const walkthrough = ref<HTMLElement | null>(null);
+const inView = ref(false);
+const pageVisible = ref(false);
+const paused = ref(false);
+let observer: IntersectionObserver | undefined;
+
+function syncVisibility() {
+  pageVisible.value = !document.hidden;
+  reduced.value = motionQuery?.matches ?? true;
+}
+
+watchEffect((onCleanup) => {
+  if (!inView.value || !pageVisible.value || paused.value || reduced.value || open.value) return;
+  const interval = window.setInterval(() => {
+    animateStep.value = true;
+    active.value = (active.value + 1) % props.steps.length;
+  }, 7200);
+  onCleanup(() => window.clearInterval(interval));
+});
+
 function select(index: number, event: MouseEvent) {
+  paused.value = true;
   animateStep.value = event.detail > 0 && !reduced.value;
   active.value = (index + props.steps.length) % props.steps.length;
 }
@@ -91,11 +112,20 @@ function onKey(event: KeyboardEvent) {
 
 onMounted(() => {
   motionQuery = matchMedia("(prefers-reduced-motion: reduce)");
-  reduced.value = motionQuery.matches;
+  syncVisibility();
+  motionQuery.addEventListener("change", syncVisibility);
+  document.addEventListener("visibilitychange", syncVisibility);
+  observer = new IntersectionObserver(([entry]) => {
+    inView.value = (entry?.intersectionRatio ?? 0) >= 0.5;
+  }, { threshold: 0.5 });
+  if (walkthrough.value) observer.observe(walkthrough.value);
   window.addEventListener("keydown", onKey);
 });
 
 onBeforeUnmount(() => {
+  observer?.disconnect();
+  motionQuery?.removeEventListener("change", syncVisibility);
+  document.removeEventListener("visibilitychange", syncVisibility);
   window.clearTimeout(timer);
   window.removeEventListener("keydown", onKey);
 });
@@ -107,18 +137,29 @@ onBeforeUnmount(() => {
       <h2 id="taskstory-title" class="text-title tracking-display text-ink">
         <slot name="title" />
       </h2>
-      <UButton
-        color="neutral"
-        variant="outline"
-        size="lg"
-        icon="i-hugeicons-play"
-        :label="props.watchLabel"
-        class="press self-start md:self-auto"
-        @click="showTour(0, true)"
-      />
+      <div class="flex items-center gap-2">
+        <UButton
+          v-if="!reduced"
+          color="neutral"
+          variant="ghost"
+          :icon="paused ? 'i-hugeicons-play' : 'i-hugeicons-pause'"
+          :aria-label="paused ? props.labels.play : props.labels.pause"
+          class="press"
+          @click="paused = !paused"
+        />
+        <UButton
+          color="neutral"
+          variant="outline"
+          size="lg"
+          icon="i-hugeicons-play"
+          :label="props.watchLabel"
+          class="press"
+          @click="showTour(0, true)"
+        />
+      </div>
     </div>
 
-    <div class="mt-10 grid items-start gap-10 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:gap-16">
+    <div ref="walkthrough" class="mt-10 grid items-start gap-10 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:gap-16" @focusin="paused = true">
       <ol class="m-0 list-none p-0">
         <li v-for="(step, index) in props.steps" :key="step.key" class="border-t border-line last:border-b">
           <h3>
