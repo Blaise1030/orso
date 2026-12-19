@@ -32,6 +32,7 @@ const GO_INPUTS = [
   ["templates/astro-starter/", ["content", "projects"]],
   ["templates/nextjs-starter/", ["projects"]], // projects' tests check every template
   ["templates/nuxt-starter/", ["projects"]], // projects' tests check every template
+  ["templates/eleventy-starter/", ["projects"]], // projects' tests check every template
   ["services/plugins-api/test/fixtures/", ["plugins"]],
   ["docs/branch-protection.md", ["changes"]],
   ["agent-runtime.lock.json", ["assistant"]],

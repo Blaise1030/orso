@@ -259,6 +259,10 @@ var minimalTemplates = map[string]struct{ deps, readme []string }{
 		deps:   []string{"nuxt", "@nuxt/content"},
 		readme: []string{"src/pages/index.vue", "src/app.vue", "src/assets/main.css", "src/content/posts/"},
 	},
+	"eleventy-starter": {
+		deps:   []string{"@11ty/eleventy"},
+		readme: []string{"src/index.njk", "src/_includes/layout.njk", "src/style.css", "src/content/posts/"},
+	},
 }
 
 // F5.7, F5.8, for every new template: only allowed dependencies, and a README that gets a reader
@@ -306,7 +310,8 @@ func TestEveryNewTemplateIsMinimalAndEasyToStart(t *testing.T) {
 		for _, f := range files(t, dir) {
 			if strings.HasPrefix(f, "node_modules/") || strings.HasPrefix(f, ".next/") ||
 				strings.HasPrefix(f, "out/") || strings.HasPrefix(f, ".nuxt/") ||
-				strings.HasPrefix(f, ".output/") || strings.HasPrefix(f, ".data/") {
+				strings.HasPrefix(f, ".output/") || strings.HasPrefix(f, ".data/") ||
+				strings.HasPrefix(f, "_site/") {
 				continue
 			}
 			if ext := filepath.Ext(f); ext == ".css" || ext == ".scss" || ext == ".sass" || ext == ".less" {

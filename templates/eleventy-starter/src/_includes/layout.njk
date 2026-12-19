@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ title | escape }}</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/">Starter</a>
+      <nav><a href="/posts/">Posts</a></nav>
+    </header>
+    <main>
+      <h1>{{ title | escape }}</h1>
+      {% if page.inputPath.includes("/content/posts/") %}<time datetime="{{ page.date | day }}">{{ page.date | day }}</time>{% endif %}
+      {{ content | safe }}
+    </main>
+    <footer>Made with 11ty and Orso.</footer>
+  </body>
+</html>
