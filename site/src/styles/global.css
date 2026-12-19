@@ -353,6 +353,22 @@
 .hero-peaks {
   transform-origin: 50% 44%;
 }
+.footer-wash {
+  --footer-links-end: 80%;
+  background: linear-gradient(
+    to bottom,
+    var(--color-surface),
+    color-mix(in oklab, var(--color-surface) 76%, transparent) 23%,
+    color-mix(in oklab, var(--color-surface) 94%, transparent) 45%,
+    color-mix(in oklab, var(--color-surface) 88%, transparent) var(--footer-links-end),
+    color-mix(in oklab, var(--color-night) 38%, transparent) 96%
+  );
+}
+@media (width >= 64rem) {
+  .footer-wash {
+    --footer-links-end: 65%;
+  }
+}
 .setup-art {
   --fade: calc(var(--spacing-setup) * 1.15);
   /* Mirror the same gently eased opacity curve at both ends. */

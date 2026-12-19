@@ -1,8 +1,9 @@
 ---
 // Site footer: the closing CTA, then the brand, tagline and copyright beside four link columns, then a
-// huge "Orso" wordmark cut off by the page's bottom edge — all on the page background. Links are ghost neutral
+// huge "Orso" wordmark cut off by the page's bottom edge. Links are ghost neutral
 // buttons (the site's secondary style); external links carry a trailing arrow. Group and link data live in `src/site.ts`.
 import BearMark from "./BearMark.astro";
+import Painting from "./Painting.astro";
 import UButton from "@nuxt/ui/components/Button.vue";
 import DownloadButton from "./vue/DownloadButton.vue";
 import { getI18n } from "../i18n";
@@ -31,13 +32,17 @@ const year = new Date().getFullYear();
 const watermark = site.name.split(" ").at(-1);
 ---
 
-<footer class="relative w-full" id="site-footer">
-  <div class="bg-surface">
+<footer class="relative isolate w-full bg-surface" id="site-footer">
+  <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
+    <Painting id="amber" />
+    <div class="footer-wash absolute inset-0"></div>
+  </div>
+  <div>
     <div class="frame frame-end">
       <div class="frame-cell flex flex-col items-center px-6 py-16 text-center md:px-16 md:py-24">
         <div class="flex flex-col items-center gap-4" id="cta">
           <h2 class="text-title tracking-display text-ink">{t("home.cta.title")}</h2>
-          <p class="text-muted">{t("home.cta.body")}</p>
+          <p class="max-w-measure text-balance text-ink/80">{t("home.cta.body")}</p>
           <div id="get-orso" class="mt-2 flex flex-wrap items-center justify-center gap-3">
             <DownloadButton client:visible labels={group("download")} />
             <UButton
@@ -52,13 +57,13 @@ const watermark = site.name.split(" ").at(-1);
               target="_blank"
             />
           </div>
-          <p class="text-small text-muted">{t("home.cta.platforms")}</p>
+          <p class="text-small text-ink/80">{t("home.cta.platforms")}</p>
         </div>
       </div>
     </div>
   </div>
 
-  <div class="bg-surface">
+  <div>
     <div class="page mx-auto max-w-6xl pt-section">
       <!-- After resurf.so: the brand and tagline in the left third beside four link columns. -->
       <div class="grid gap-12 lg:grid-cols-3">
@@ -66,8 +71,8 @@ const watermark = site.name.split(" ").at(-1);
           <a class="group/brand inline-flex text-ink" href={path("/")} aria-label={t("site.homeLabel", { name: site.name })}>
             <BearMark class="h-10 w-auto transition-transform duration-gentle ease-settle group-hover/brand:-translate-y-0.5" />
           </a>
-          <p class="mt-4 max-w-xs text-body text-muted">{t("site.tagline")}</p>
-          <p class="m-0 mt-6 text-small text-muted">{t("footer.copyright", { year: String(year), name: site.name })}</p>
+          <p class="mt-4 max-w-xs text-body text-ink/80">{t("site.tagline")}</p>
+          <p class="m-0 mt-6 text-small text-ink/80">{t("footer.copyright", { year: String(year), name: site.name })}</p>
         </div>
 
         <nav class="grid w-full grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4 lg:col-span-2" aria-label={t("footer.label")}>
@@ -80,7 +85,7 @@ const watermark = site.name.split(" ").at(-1);
                     <UButton
                       color="neutral"
                       variant="ghost"
-                      class="press -ms-2.5 text-body font-normal text-muted hover:text-ink"
+                      class="press -ms-2.5 text-body font-normal text-ink/80 hover:text-ink"
                       label={link.label}
                       to={path(link.href)}
                       trailing-icon={external(link.href) ? "i-hugeicons-arrow-up-right-01" : undefined}
@@ -103,7 +108,7 @@ const watermark = site.name.split(" ").at(-1);
       so the word runs off the page's bottom edge; it scales to the column width at any size.
     -->
     <div class="page mx-auto mt-20 max-w-6xl" aria-hidden="true">
-      <svg class="block h-auto w-full text-mist" viewBox="20 135 754 315">
+      <svg class="block h-auto w-full text-on-night/75" viewBox="20 135 754 315">
         <text x="0" y="500" font-size="500" fill="currentColor" class="font-display">{watermark}</text>
       </svg>
     </div>
