@@ -66,6 +66,20 @@ func TestTheTerminalFindsManagedGitBeforeUsrBin(t *testing.T) {
 	}
 }
 
+// #325: a terminal opened while managed git downloads still puts its folder first, so a git the
+// download installs mid-command is found before the system's.
+func TestWhileManagedGitDownloadsTheTerminalPutsItsFolderFirst(t *testing.T) {
+	tmp := t.TempDir()
+	launcher := gitScript(t, filepath.Join(tmp, "orso-bin"), "managed")
+	system := filepath.Join(tmp, "usr-bin")
+	gitScript(t, system, "system")
+
+	downloading := platform.GitBin{Kind: platform.GitNotReady, Launcher: launcher}
+	if got := afterPathHelper(t, "git", downloading, system); got != "managed" {
+		t.Fatal(got)
+	}
+}
+
 // Linux runs the system git: the terminal's PATH is the login shell's own.
 func TestWithoutManagedGitTheTerminalKeepsTheLoginPath(t *testing.T) {
 	system := filepath.Join(t.TempDir(), "usr-bin")

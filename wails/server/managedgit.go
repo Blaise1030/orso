@@ -58,6 +58,7 @@ const (
 	// startupInstalled runs the installed managed git's launcher.
 	startupInstalled
 	// startupDownload: managed git is missing; download it, answer git_not_ready until it is in.
+	// The launcher is where the download will put it.
 	startupDownload
 )
 
@@ -72,7 +73,8 @@ func (m *managedGit) startup() (gitStartupKind, string) {
 	if launcher := m.installedLauncher(phase); launcher != "" {
 		return startupInstalled, launcher
 	}
-	return startupDownload, ""
+	pinned, _ := m.runtimes.Lock().Runtime(assistant.RuntimeGit) // managesGit checked it
+	return startupDownload, filepath.Join(m.runtimes.Store(), string(assistant.RuntimeGit), pinned.Version, assistant.GitLauncher)
 }
 
 // start decides which git runs and, on a Mac without managed git, starts downloading it with
@@ -84,7 +86,8 @@ func (m *managedGit) start() {
 	case startupInstalled:
 		platform.SetGitBin(platform.ManagedGit(launcher))
 	case startupDownload:
-		platform.SetGitBin(platform.NotReadyGit())
+		// The launcher's folder lets the built-in terminal put managed git first meanwhile.
+		platform.SetGitBin(platform.GitBin{Kind: platform.GitNotReady, Launcher: launcher})
 		go func() {
 			if _, err := m.runtimes.Download(assistant.RuntimeGit); err != nil {
 				log.Printf("orso: cannot download git: %v", err)
