@@ -305,6 +305,9 @@
  * Transform-only loops, paused off screen or by the control, and held still under reduced motion.
  * A still, blurred copy of the painting sits under the sharp one so the edges dissolve.
  */
+[data-home-header][data-over-hero] > [aria-hidden="true"] {
+  opacity: 0;
+}
 [data-home-header][data-over-hero] > .page {
   --color-ink: var(--color-header-on-hero);
   --color-muted: var(--color-header-on-hero);
@@ -521,7 +524,7 @@
   inset-inline: 0;
   top: 0;
   height: 2px;
-  background: var(--color-alpha);
+  background: var(--ui-primary);
   transform-origin: left;
   animation-name: tour-progress;
   animation-timing-function: linear;
