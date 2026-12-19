@@ -72,6 +72,9 @@ importers:
       '@iconify-json/hugeicons':
         specifier: ^1.2.36
         version: 1.2.36
+      '@iconify-json/simple-icons':
+        specifier: ^1.2.107
+        version: 1.2.107
       '@iconify/vue':
         specifier: 5.0.5
         version: 5.0.5(vue@3.5.43(typescript@6.0.3))
@@ -1101,6 +1104,9 @@ packages:
 
   '@iconify-json/hugeicons@1.2.36':
     resolution: {integrity: sha512-AN5LVEmU7X/ynnA+HItRZq+YtFLtbjeFezRI3cPwpAuHerzi5WhwaH7ChoXakJqVLL/CvorDWl9rUFJBSG4nEA==}
+
+  '@iconify-json/simple-icons@1.2.107':
+    resolution: {integrity: sha512-rSewGYyWwItIp+wn9sUC6V4ILwwkOxYaVVrw3Tn/oL3R1OuQUEvgyY7Tu9B9sJCBwq2b2yogbyJ7xaxa7EFXFA==}
 
   '@iconify/collections@1.0.765':
     resolution: {integrity: sha512-tNn4orTF0GFTjtXbWXeX5K6lW3Fc0zmrVlyxdDw5ZUJ7R5IVOoX4H0V2ES8TtewEaQXwWGvMnCG469mLMMsaaQ==}
@@ -6370,6 +6376,10 @@ snapshots:
   '@fontsource-variable/geist@5.3.0': {}
 
   '@iconify-json/hugeicons@1.2.36':
+    dependencies:
+      '@iconify/types': 2.0.0
+
+  '@iconify-json/simple-icons@1.2.107':
     dependencies:
       '@iconify/types': 2.0.0
 
