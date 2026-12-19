@@ -22,8 +22,12 @@ const props = withDefaults(
     sizes?: string;
     /** Milliseconds each screen stays before the next one. */
     interval?: number;
+    /** Caption colours for a dark hero. */
+    onDark?: boolean;
+    /** Skip the inner painted stage when the hero already has a landscape. */
+    plain?: boolean;
   }>(),
-  { sizes: "100vw", interval: 6000 },
+  { sizes: "100vw", interval: 6000, onDark: false, plain: false },
 );
 
 const active = ref(0);
@@ -70,7 +74,7 @@ onBeforeUnmount(() => {
       @focusout="holding = false"
     >
       <!-- Clip the painting to the rounded stage; keep overflow visible so edge arrows can hang out. -->
-      <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-xl" aria-hidden="true">
+      <div v-if="!props.plain" class="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-xl" aria-hidden="true">
         <slot name="backdrop" />
         <div class="absolute inset-0 bg-night/20" />
       </div>
@@ -130,8 +134,8 @@ onBeforeUnmount(() => {
       />
     </div>
 
-    <p class="mx-auto mt-6 max-w-measure text-center text-body text-muted" aria-live="polite">
-      <span class="font-medium text-ink">{{ props.slides[active]?.label }}</span>
+    <p class="mx-auto mt-6 max-w-measure text-center text-body" :class="props.onDark ? 'text-on-night-muted' : 'text-muted'" aria-live="polite">
+      <span class="font-medium" :class="props.onDark ? 'text-on-night' : 'text-ink'">{{ props.slides[active]?.label }}</span>
       {{ " " }}{{ props.slides[active]?.caption }}
     </p>
 

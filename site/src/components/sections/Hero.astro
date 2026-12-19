@@ -1,10 +1,11 @@
 ---
 import UButton from "@nuxt/ui/components/Button.vue";
 import HeroTour from "../vue/HeroTour.vue";
+import HeroLandscape from "../vue/HeroLandscape.vue";
 import DownloadButton from "../vue/DownloadButton.vue";
-import Painting from "../Painting.astro";
 import { getI18n } from "../../i18n";
 import { landingShot } from "../../lib/landingShots";
+import { paintingSize, paintingUrl } from "../../lib/paintings";
 
 // The opening illustration uses the workspace capture with an example studio site.
 const tourShots = [
@@ -36,32 +37,41 @@ const tourLabels = {
 const headline = t("home.hero.headline");
 // Chinese has no spaces between words, so it animates as one phrase.
 const words = locale === "zh" ? [headline] : headline.split(" ");
+const alps = paintingSize("alps");
 ---
 
-<section class="pt-14 pb-section md:pt-20" id="product">
-  <div class="page">
-    <div class="mx-auto max-w-3xl text-center">
-      <h1 class="text-display tracking-display text-balance text-ink">
-        {words.map((word, index) => (
-          <><span class="word" style={`--word-delay: ${index * 45}ms`}>{word}</span>{" "}</>
-        ))}
-      </h1>
-      <p class="rise-2 mx-auto mt-5 max-w-md text-body text-balance text-muted">
-        {t("home.hero.body")}
-      </p>
-      <div class="rise-3 mt-7 flex flex-wrap items-center justify-center gap-3">
-        <DownloadButton client:load labels={group("download")} />
-        <UButton class="press text-forest" color="neutral" variant="ghost" size="lg" icon="i-hugeicons-play-circle" label={t("home.hero.secondary")} to={path("/try/")} />
-      </div>
-      <p class="rise-3 mt-4 text-small text-muted">{t("home.hero.note")}</p>
-    </div>
-  </div>
+<section class="relative isolate overflow-hidden bg-night pt-14 pb-section text-on-night md:pt-20" id="product">
+  <HeroLandscape
+    client:load
+    src={paintingUrl("alps")}
+    width={alps.width}
+    height={alps.height}
+    pauseLabel={t("home.hero.landscape.pause")}
+    playLabel={t("home.hero.landscape.play")}
+  />
 
-  {/* The product tour: a large app window on a painting, caption and thumbnail strip, spanning the column.
-      Side padding leaves room for the round arrows that hang past the stage edge. */}
-  <div class="rise-3 mt-10 w-full px-gutter md:mt-12 md:px-gutter-wide">
-    <HeroTour client:load slides={tour} labels={tourLabels} sizes="(min-width: 80rem) 80rem, 100vw">
-      <Painting slot="backdrop" id="bridge" eager />
-    </HeroTour>
+  <div class="relative z-10 mx-auto w-full max-w-page">
+    <div class="page">
+      <div class="mx-auto max-w-3xl text-center">
+        <h1 class="text-display tracking-display text-balance text-on-night">
+          {words.map((word, index) => (
+            <><span class="word" style={`--word-delay: ${index * 45}ms`}>{word}</span>{" "}</>
+          ))}
+        </h1>
+        <p class="rise-2 mx-auto mt-5 max-w-md text-body text-balance text-on-night-muted">
+          {t("home.hero.body")}
+        </p>
+        <div class="rise-3 mt-7 flex flex-wrap items-center justify-center gap-3">
+          <DownloadButton client:load onDark labels={group("download")} />
+          <UButton class="press text-on-night" color="neutral" variant="ghost" size="lg" icon="i-hugeicons-play-circle" label={t("home.hero.secondary")} to={path("/try/")} />
+        </div>
+        <p class="rise-3 mt-4 text-small text-on-night-muted">{t("home.hero.note")}</p>
+      </div>
+    </div>
+
+    {/* The product tour sits on the moving landscape, with no second painting of its own. */}
+    <div class="rise-3 mt-10 w-full px-gutter md:mt-12 md:px-gutter-wide">
+      <HeroTour client:load onDark plain slides={tour} labels={tourLabels} sizes="(min-width: 80rem) 80rem, 100vw" />
+    </div>
   </div>
 </section>

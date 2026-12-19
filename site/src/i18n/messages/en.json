@@ -116,6 +116,10 @@
             "caption": "Once a task is greenlit, Publish merges it into main."
           }
         }
+      },
+      "landscape": {
+        "pause": "Pause mountain animation",
+        "play": "Play mountain animation"
       }
     },
     "logos": {
@@ -127,11 +131,11 @@
       "comingSoon": "Coming soon"
     },
     "taskStory": {
-      "title": "From request to live page, using the proven workflow developers rely on.",
+      "title": "How a post goes live",
       "steps": {
         "start": {
           "title": "Start a task",
-          "body": "The live site can't be edited directly. Every change begins as a task, and a teammate can pick up any open one from the Tasks menu.",
+          "body": "Name the post “Launch week” and add a brief for your team. Orso gives the task its own branch so the live site stays as it is.",
           "points": {
             "first": {
               "title": "Name the change",
@@ -145,8 +149,8 @@
           "shotAlt": "The New task panel in Orso, with the title \"New post: Launch week\" and a short description typed in."
         },
         "edit": {
-          "title": "Edit, or ask the agent",
-          "body": "Forms for everyday edits, an agent for everything else.",
+          "title": "Write the post",
+          "body": "Write in the editor, drop in a cover image and check the layout on mobile. For a bigger change, ask your coding agent in Orso.",
           "points": {
             "first": {
               "title": "Forms and rich text",
@@ -160,8 +164,8 @@
           "shotAlt": "The Launch week post open in Orso's Content editor: its fields on the left, the live preview of the page on the right."
         },
         "review": {
-          "title": "You review it",
-          "body": "The task lands in your Reviews inbox.",
+          "title": "Review the changes",
+          "body": "Share a preview to open a draft for review. A teammate can check the post, approve it or send it back with notes.",
           "points": {
             "first": {
               "title": "Check the preview",
@@ -185,11 +189,12 @@
               "alt": "What changed for the task: the new launch-week.md post, every added line highlighted.",
               "caption": "What changed is the same diff the pull request holds."
             }
-          }
+          },
+          "shotAlt": "Orso showing the new Markdown file for the launch post, with the changed lines highlighted."
         },
         "publish": {
           "title": "Publish",
-          "body": "Once it's approved, going live is one click.",
+          "body": "Once the review is done, Publish merges the change. The same process that deploys your code now publishes the post.",
           "points": {
             "first": {
               "title": "Merge to main",
@@ -209,34 +214,43 @@
               "alt": "The same task marked Published, with links to its deployed preview and its pull request on GitHub.",
               "caption": "Published. Your existing deploy takes it live."
             }
-          }
+          },
+          "shotAlt": "The approved Launch week post with the Publish command open."
         }
+      },
+      "watch": "Watch the tour",
+      "enlarge": "Enlarge screenshot for {title}",
+      "tour": {
+        "close": "Close tour",
+        "zoomIn": "Zoom in",
+        "zoomOut": "Zoom out"
       }
     },
     "setup": {
-      "title": "Set it up in an afternoon",
-      "steps": {
-        "download": {
-          "title": "Download the Mac app."
-        },
-        "open": {
-          "title": "Open your repo."
-        },
-        "skill": {
-          "title": "Run the setup skill."
-        }
-      },
-      "requirements": "macOS 11 or later · Astro 7 · a GitHub repo",
-      "requirementsLink": "Is my site compatible?",
-      "shotAlt": "Orso's Projects screen, with the acme/site repository ready to open.",
-      "shotCaption": "Open any repo you can push to, or start from the Astro template.",
-      "tabsLabel": "Setup steps",
-      "downloadShot": "Apple Silicon and Intel builds",
-      "skillShot": {
-        "repo": "In your site's repo",
-        "ask": "Then ask your coding agent",
-        "prompt": "Set up this site for orso."
-      }
+      "title": "Set up Orso",
+      "pathsLabel": "Choose your starting point",
+      "existing": "Existing site",
+      "newSite": "New site",
+      "existingBody": "Connect a GitHub repo you already use. Run the command in your project folder, then ask your coding agent to prepare the editable fields.",
+      "newBody": "Start with a homepage and a blog on your Mac. Try the design controls and write your first post before you connect GitHub.",
+      "compat": "Check site compatibility",
+      "starterGuide": "Read the starter guide",
+      "panelExisting": "Project setup",
+      "panelNew": "Create from a template",
+      "guide": "Guide",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyCommand": "Copy setup command",
+      "copyPrompt": "Copy agent prompt",
+      "terminal": "In your terminal",
+      "agent": "In your coding agent",
+      "command": "npx skills add Blaise1030/orso --skill setup-orso",
+      "prompt": "Set up this site for orso.",
+      "noteBefore": "Review the proposed orso.yml file, then open the repo in Orso. You can also ",
+      "noteLink": "set it up by hand",
+      "starterTitle": "Astro starter",
+      "starterSteps": "In Orso, choose Create from a template and select Astro starter. Name your site and choose Create project.",
+      "requirementsLink": "Is my site compatible?"
     },
     "faq": {
       "title": "Questions, answered.",

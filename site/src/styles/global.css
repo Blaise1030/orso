@@ -274,6 +274,79 @@
 .logo-track:hover { animation-play-state: paused; }
 
 /*
+ * Hero landscape: the Alps slowly approach while two mist banks drift across the valley.
+ * Transform-only loops, paused off screen or by the control, and held still under reduced motion.
+ */
+.hero-landscape-stage {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: min(64rem, 92vh);
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, black 58%, transparent);
+}
+.hero-scrim {
+  background:
+    radial-gradient(ellipse 52% 48% at 50% 22%, color-mix(in oklab, var(--color-night) 82%, transparent), transparent 72%),
+    color-mix(in oklab, var(--color-night) 32%, transparent);
+}
+.hero-peaks {
+  transform-origin: 50% 44%;
+}
+.hero-mist {
+  mask-image: linear-gradient(90deg, black 12%, transparent 39%, transparent 61%, black 88%);
+}
+.hero-mist-bank {
+  position: absolute;
+  top: 16%;
+  left: -100%;
+  width: 200%;
+  height: 39%;
+  opacity: 0.85;
+}
+.hero-mist-bank-near {
+  top: 31%;
+  height: 27%;
+  opacity: 0.65;
+}
+.hero-landscape[data-drift] .hero-peaks {
+  animation: hero-approach 14s ease-in-out -5s alternate infinite;
+}
+.hero-landscape[data-drift] .hero-mist-bank {
+  animation: hero-mist 42s linear -12s infinite;
+}
+.hero-landscape[data-drift] .hero-mist-bank-near {
+  animation-duration: 26s;
+  animation-delay: -3s;
+}
+.hero-motion-pause {
+  width: 0.5rem;
+  height: 0.625rem;
+  border-inline: 2px solid currentColor;
+}
+.hero-motion-play {
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 0.3rem 0 0.3rem 0.5rem;
+  border-color: transparent transparent transparent currentColor;
+}
+@keyframes hero-approach {
+  from { transform: scale(1); }
+  to { transform: scale(1.115); }
+}
+@keyframes hero-mist {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(50%, 0, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-mist,
+  .hero-motion {
+    display: none;
+  }
+}
+
+/*
  * Release illustration (`RepoOpsArt`): its rows arrive one after another, hold, then fade together and
  * start over. One 12s cycle shared by every row, so the loop never drifts; `art-step-1` to
  * `art-step-6` differ only in when their row arrives. Static under prefers-reduced-motion.

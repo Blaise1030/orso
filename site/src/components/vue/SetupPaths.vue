@@ -1,0 +1,151 @@
+<script setup lang="ts">
+import { ref } from "vue";
+import UButton from "@nuxt/ui/components/Button.vue";
+import type { DownloadLabels } from "./DownloadButton.vue";
+import DownloadButton from "./DownloadButton.vue";
+
+const props = defineProps<{
+  labels: {
+    paths: string;
+    existing: string;
+    newSite: string;
+    existingBody: string;
+    newBody: string;
+    compat: string;
+    starterGuide: string;
+    panelExisting: string;
+    panelNew: string;
+    guide: string;
+    copy: string;
+    copied: string;
+    copyCommand: string;
+    copyPrompt: string;
+    terminal: string;
+    agent: string;
+    command: string;
+    prompt: string;
+    noteBefore: string;
+    noteLink: string;
+    starterTitle: string;
+    starterSteps: string;
+  };
+  download: DownloadLabels;
+  compatHref: string;
+  starterHref: string;
+  guideHref: string;
+  handHref: string;
+}>();
+
+const path = ref<"existing" | "new">("existing");
+const copied = ref<"command" | "prompt" | null>(null);
+
+async function copy(kind: "command" | "prompt", value: string) {
+  try {
+    await navigator.clipboard.writeText(value);
+    copied.value = kind;
+    window.setTimeout(() => {
+      if (copied.value === kind) copied.value = null;
+    }, 2000);
+  } catch {
+    copied.value = null;
+  }
+}
+</script>
+
+<template>
+  <div class="grid items-center gap-10 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-16">
+    <div>
+      <h2 id="setup-title" class="text-title tracking-display text-on-night">
+        <slot name="title" />
+      </h2>
+      <div class="mt-7 inline-flex rounded-lg border border-on-night/20 bg-night/50 p-1" role="group" :aria-label="props.labels.paths">
+        <UButton
+          variant="ghost"
+          color="neutral"
+          size="sm"
+          icon="i-simple-icons-github"
+          :label="props.labels.existing"
+          :aria-pressed="path === 'existing'"
+          class="press"
+          :class="path === 'existing' ? 'bg-on-night text-night' : 'bg-transparent text-on-night'"
+          @click="path = 'existing'"
+        />
+        <UButton
+          variant="ghost"
+          color="neutral"
+          size="sm"
+          icon="i-hugeicons-add-01"
+          :label="props.labels.newSite"
+          :aria-pressed="path === 'new'"
+          class="press"
+          :class="path === 'new' ? 'bg-on-night text-night' : 'bg-transparent text-on-night'"
+          @click="path = 'new'"
+        />
+      </div>
+      <p class="mt-5 max-w-measure text-body text-on-night">
+        {{ path === "existing" ? props.labels.existingBody : props.labels.newBody }}
+      </p>
+      <a
+        class="link mt-5 inline-block text-small text-on-night"
+        :href="path === 'existing' ? props.compatHref : props.starterHref"
+      >
+        {{ path === "existing" ? props.labels.compat : props.labels.starterGuide }}
+      </a>
+    </div>
+
+    <div class="overflow-hidden rounded-xl border border-on-night/20 bg-night/80 shadow-raised">
+      <div class="flex items-center gap-2 border-b border-on-night/15 px-5 py-4 text-small text-on-night">
+        <span>{{ path === "existing" ? props.labels.panelExisting : props.labels.panelNew }}</span>
+        <a v-if="path === 'existing'" class="link ml-auto text-small text-on-night-muted" :href="props.guideHref">{{ props.labels.guide }}</a>
+      </div>
+
+      <div v-if="path === 'existing'" class="px-5 py-2">
+        <div class="border-b border-on-night/15 py-4">
+          <div class="mb-2 flex items-center justify-between gap-3">
+            <p class="m-0 text-small text-on-night-muted">{{ props.labels.terminal }}</p>
+            <UButton
+              color="neutral"
+              variant="outline"
+              size="xs"
+              :label="copied === 'command' ? props.labels.copied : props.labels.copy"
+              :aria-label="props.labels.copyCommand"
+              class="press"
+              @click="copy('command', props.labels.command)"
+            />
+          </div>
+          <code class="block font-mono text-small text-on-night">{{ props.labels.command }}</code>
+        </div>
+        <div class="py-4">
+          <div class="mb-2 flex items-center justify-between gap-3">
+            <p class="m-0 text-small text-on-night-muted">{{ props.labels.agent }}</p>
+            <UButton
+              color="neutral"
+              variant="outline"
+              size="xs"
+              :label="copied === 'prompt' ? props.labels.copied : props.labels.copy"
+              :aria-label="props.labels.copyPrompt"
+              class="press"
+              @click="copy('prompt', props.labels.prompt)"
+            />
+          </div>
+          <code class="block font-mono text-small text-on-night">{{ props.labels.prompt }}</code>
+        </div>
+        <p class="m-0 border-t border-on-night/15 py-4 text-small text-on-night-muted">
+          {{ props.labels.noteBefore }}
+          <a class="link text-on-night" :href="props.handHref">{{ props.labels.noteLink }}</a>
+        </p>
+      </div>
+
+      <div v-else>
+        <div class="flex h-32 items-center justify-center gap-3 bg-night-raised">
+          <img src="/logos/astro-mark-on-dark.svg" alt="" width="42" height="42" class="size-10" />
+          <p class="m-0 font-display text-title text-on-night">{{ props.labels.starterTitle }}</p>
+        </div>
+        <div class="flex flex-col items-start gap-5 px-5 py-5">
+          <p class="m-0 text-small text-on-night">{{ props.labels.starterSteps }}</p>
+          <DownloadButton client:visible onDark :labels="props.download" />
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
