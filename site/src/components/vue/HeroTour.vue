@@ -61,9 +61,7 @@ onBeforeUnmount(() => {
 
 <template>
   <section ref="root" :aria-label="props.labels.tour" aria-roledescription="carousel" class="w-full">
-    <div
-      class="relative isolate overflow-hidden rounded-xl bg-background px-4 pt-8 pb-4 ring-1 ring-ink/10 md:px-[12%] md:pt-[7%] md:pb-6"
-    >
+    <div class="mx-auto max-w-5xl">
       <!-- The window keeps the first screen's proportions; every screen fills it from the top-left. -->
       <div
         class="relative isolate transform-gpu overflow-hidden rounded-lg shadow-raised ring-1 ring-ink/10"
@@ -92,8 +90,8 @@ onBeforeUnmount(() => {
         </figure>
       </div>
 
-      <div class="mx-auto mt-5 flex w-fit max-w-full items-center gap-1 rounded-full bg-surface/90 p-1 shadow-soft backdrop-blur-md md:mt-9">
-        <div ref="strip" class="relative flex min-w-0 overflow-x-auto rounded-full">
+      <div class="mx-auto mt-5 flex w-fit max-w-full items-center gap-1 rounded-lg bg-surface/90 p-1 shadow-soft backdrop-blur-md md:mt-9">
+        <div ref="strip" class="relative flex min-w-0 overflow-x-auto rounded-md">
           <UButton
             v-for="(slide, index) in props.slides"
             :key="slide.shot.id"
@@ -101,7 +99,7 @@ onBeforeUnmount(() => {
             :variant="index === active ? 'solid' : 'ghost'"
             :aria-label="showLabel(slide)"
             :aria-current="index === active ? 'true' : undefined"
-            class="press relative shrink-0 overflow-hidden rounded-full px-3 py-2 text-small"
+            class="press relative shrink-0 overflow-hidden rounded-md px-3 py-2 text-small"
             @click="go(index)"
           >
             {{ slide.label }}
@@ -120,7 +118,7 @@ onBeforeUnmount(() => {
           variant="ghost"
           :icon="paused ? 'i-hugeicons-play' : 'i-hugeicons-pause'"
           :aria-label="paused ? props.labels.play : props.labels.pause"
-          class="press shrink-0 rounded-full"
+          class="press shrink-0 rounded-md"
           @click="paused = !paused; holding = false"
         />
       </div>
