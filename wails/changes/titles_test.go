@@ -104,3 +104,22 @@ func TestListTitleFallsBackToTheBranchWhenGithubFails(t *testing.T) {
 		t.Fatal(s, row)
 	}
 }
+
+// F5.1: the header's active change and a switch back to a shared change carry its PR's title;
+// GitHub failing falls back to the branch.
+func TestActiveAndSwitchTitleASharedChangeByItsPR(t *testing.T) {
+	p := newGHProject(t)
+	p.gh.set("", fakePR{Number: 7, Title: "Launch party", Branch: "content/launch", SHA: rev(t, p.dir, "content/launch")})
+	active := "/api/changes/active?project=site"
+	if s, v := p.call("GET", active, nil); s != 200 || v["title"] != "Launch party" {
+		t.Fatal(s, v)
+	}
+	must(Create(p.dir, "Other"))
+	if s, v := p.call("POST", "/api/changes/content%2Flaunch/switch", map[string]any{"project": "site"}); s != 200 || v["title"] != "Launch party" {
+		t.Fatal(s, v)
+	}
+	p.gh.set("fail")
+	if s, v := p.call("GET", active, nil); s != 200 || v["title"] != "Launch" {
+		t.Fatal(s, v)
+	}
+}

@@ -357,9 +357,9 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 			// A PR for other commits belongs to an earlier change that had this name.
 			if st := states[i]; st != nil && PRMatches(p.Dir, c.Branch, st.HeadSHA) {
 				items[i]["prState"] = st.State
-				if t := strings.TrimSpace(st.Title); t != "" {
-					items[i]["title"] = t
-				}
+			}
+			if t := prTitle(p.Dir, c.Branch, states[i]); t != "" {
+				items[i]["title"] = t
 			}
 		}
 		for _, pull := range pr.pulls {
@@ -393,7 +393,31 @@ func (s *Service) active(w http.ResponseWriter, r *http.Request) {
 	if err == nil && change == nil {
 		err = platform.Enoent("no active change")
 	}
+	if err == nil {
+		s.titleByPR(p, change)
+	}
 	platform.Reply(w, http.StatusOK, change, err)
+}
+
+// prTitle is st's title when st is c's PR: open, or holding the branch's work (a merged or
+// closed PR for other commits belonged to an earlier change of that name). "" otherwise.
+func prTitle(dir, branch string, st *PRRef) string {
+	if st == nil || (st.State == PRMerged || st.State == PRClosed) && !PRMatches(dir, branch, st.HeadSHA) {
+		return ""
+	}
+	return strings.TrimSpace(st.Title)
+}
+
+// titleByPR retitles c after its PR, as GET /api/changes does; GitHub failing keeps c's title.
+func (s *Service) titleByPR(p platform.Project, c *Change) {
+	if p.Repo == "" || !s.GitHub.HasToken() {
+		return
+	}
+	if st := s.GitHub.PRStates(p.Repo, []string{c.Branch}, prStateTimeout); len(st) == 1 {
+		if t := prTitle(p.Dir, c.Branch, st[0]); t != "" {
+			c.Title = t
+		}
+	}
 }
 
 // POST /api/changes/{branch}/switch {project, remote?} → {branch, title}. With remote it picks
@@ -415,6 +439,7 @@ func (s *Service) switchTo(w http.ResponseWriter, r *http.Request) {
 		change, err = Switch(p.Dir, branch)
 	}
 	if err == nil {
+		s.titleByPR(p, change)
 		s.restartPreview(id)
 	}
 	platform.Reply(w, http.StatusOK, change, err)

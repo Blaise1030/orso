@@ -131,7 +131,7 @@ func TestRealGithubSwitchRemotePicksUpALabelledPROnAnyBranch(t *testing.T) {
 		t.Fatal(p.current(t))
 	}
 	active := "/api/changes/active?project=" + p.id
-	if s, v := p.call(t, "GET", active, nil); s != 200 || v["title"] != "Feature/x" {
+	if s, v := p.call(t, "GET", active, nil); s != 200 || v["title"] != "Feature X" {
 		t.Fatal(s, v)
 	}
 	p.gh.set(true)

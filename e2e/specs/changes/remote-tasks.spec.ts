@@ -134,7 +134,8 @@ test("a teammate's task PR is listed as a remote row and picking it up checks it
   const out = await api(origin, token, "POST", "/api/github/signout");
   expect(out.ok).toBe(true);
   await page.reload();
-  await expect(page.getByTestId("active-change")).toHaveText("Fix the typo", { timeout: 60_000 });
+  // GitHub can't be asked, so the title falls back to the branch name made readable (F5.4).
+  await expect(page.getByTestId("active-change")).toHaveText("Fix typo", { timeout: 60_000 });
   await page.getByTestId("changes-menu").click();
   await expect(row("content/fix-typo")).toHaveCount(1);
   await expect(row("content/local-one")).toHaveCount(1);
