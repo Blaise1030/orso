@@ -80,11 +80,16 @@ test("a combine started by Publish pushes but publishes nothing, and Publish is 
   const branch = await shareThenCollide(page, orso);
   await page.getByTestId("task-status").click();
   await page.getByTestId("publish-change").click();
+  const prsOpened = orso.github.pullsPosts().length;
   await finishAfterReload(page);
 
   await expect(notifications(page)).toContainText("Combined and shared.");
   expect(git(orso.bareRemote, ["rev-parse", `refs/heads/${branch}`])).toBe(git(orso.projectDir, ["rev-parse", branch]));
+  // Nothing of publishing ran: no PR opened, readied or merged, and the change is still open.
   expect(orso.github.mergeCalls()).toEqual([]);
+  expect(orso.github.readyForReviewCalls()).toEqual([]);
+  expect(orso.github.pullsPosts()).toHaveLength(prsOpened);
+  await expect(page.getByTestId("active-change")).toHaveText("Home");
   await page.getByTestId("task-status").click();
   await expect(page.getByTestId("publish-change")).toBeEnabled();
 });

@@ -1864,7 +1864,9 @@ describe("conflict actions", () => {
     const store = await openStore({ finishConflict: vi.fn(async () => ({ pushed: false })) });
     await store.chooseConflict("site", "src/a.mdx", "yours");
     await store.finishConflict("site");
-    expect(h.toastSuccess).not.toHaveBeenCalled();
+    for (const t of [h.toastSuccess, h.toastInfo]) {
+      expect(t.mock.calls.flat().join(" ")).not.toContain("shared");
+    }
   });
 
   it("a successful finish and a successful abandon each close the failure toast", async () => {

@@ -153,6 +153,8 @@ func TestFinishingACombineOnASharedChangePushesIt(t *testing.T) {
 
 func TestFinishingACombineStartedByPublishPushesButNeverPublishes(t *testing.T) {
 	p := sharedProject(t)
+	// GitHub answers, with a ready PR: a resumed publish would reach the merge.
+	p.gh.set("ok", fakePR{Number: 1, Branch: "content/launch"})
 	v := p.combineAfterCollision(t, "publish")
 	if v["pushed"] != true || rev(t, p.remote, "refs/heads/content/launch") != rev(t, p.dir, "refs/heads/content/launch") {
 		t.Fatal("the combined change didn't reach GitHub:", v)
