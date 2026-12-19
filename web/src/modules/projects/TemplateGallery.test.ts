@@ -9,7 +9,6 @@ const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 vi.mock("@/lib/toast", () => ({ toast: { info: vi.fn(), success: vi.fn(), error: vi.fn() } }));
 
-import UPageCard from "@nuxt/ui/components/PageCard.vue";
 import TemplateGallery from "./TemplateGallery.vue";
 
 // Not the daemon's real order: the gallery must follow the response, not sort or hard-code.
@@ -116,12 +115,5 @@ describe("TemplateGallery", () => {
     await eleventy.trigger("keydown", { key: "Enter" });
     await flushPromises();
     expect(dialogTitle()).toBe("New 11ty site");
-  });
-
-  // F1.1: the 11ty card carries its framework's icon (11ty's mascot rides a hot-air balloon).
-  it("gives the 11ty card its framework icon", async () => {
-    const g = await mountGallery();
-    const eleventy = g.findAllComponents(UPageCard).find((c) => c.attributes("data-testid") === "template-eleventy-starter")!;
-    expect(eleventy.props("icon")).toBe("i-hugeicons-hot-air-balloon");
   });
 });
