@@ -263,11 +263,20 @@ var minimalTemplates = map[string]struct{ deps, readme []string }{
 		deps:   []string{"@11ty/eleventy"},
 		readme: []string{"src/index.njk", "src/_includes/layout.njk", "src/style.css", "src/content/posts/"},
 	},
+	"sveltekit-starter": {
+		deps:   []string{"@sveltejs/kit", "@sveltejs/adapter-static", "@sveltejs/vite-plugin-svelte", "svelte", "vite", "marked"},
+		readme: []string{"src/routes/+page.svelte", "src/routes/+layout.svelte", "src/app.css", "src/content/posts/"},
+	},
 }
 
 // F5.7, F5.8, for every new template: only allowed dependencies, and a README that gets a reader
 // running with `npm install` and `npm run dev` and names the files to edit first.
 func TestEveryNewTemplateIsMinimalAndEasyToStart(t *testing.T) {
+	for id := range minimalTemplates {
+		if !slices.ContainsFunc(Templates, func(tpl Template) bool { return tpl.ID == id }) {
+			t.Errorf("%s is in minimalTemplates but not in Templates", id)
+		}
+	}
 	for _, tpl := range Templates {
 		if tpl.ID == "astro-starter" {
 			continue
