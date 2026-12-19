@@ -94,7 +94,10 @@ describe("createApi", () => {
 
     fetchMock.mockResolvedValueOnce(json({ id: "b" }));
     await api(fetchMock).createProject("Site", "astro-starter");
-    expect(fetchMock.mock.calls[1]![1]!.body).toBe('{"name":"Site","template":"astro-starter"}');
+    const [url, post] = fetchMock.mock.calls[1]!;
+    expect(url).toBe("http://127.0.0.1:7800/api/projects");
+    expect(post!.method).toBe("POST");
+    expect(post!.body).toBe('{"name":"Site","template":"astro-starter"}');
   });
 
   it("requires confirm on delete", async () => {
