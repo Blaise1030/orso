@@ -27,6 +27,14 @@ test("the build has exactly the home page, the posts index and one page per post
   assert.deepEqual(pages, ["/", "/posts/", ...posts.map((post) => `/posts/${post.slug}/`)].sort());
 });
 
+test("src/routes holds only the three routes (an endpoint leaves no HTML page to count)", () => {
+  const routes = fs
+    .readdirSync("src/routes", { recursive: true })
+    .filter((file) => /^\+(page|server)\b/.test(path.basename(file)))
+    .map((file) => `/${path.dirname(file)}/`.replace(/^\/\.\/$/, "/"));
+  assert.deepEqual([...new Set(routes)].sort(), ["/", "/posts/", "/posts/[slug]/"]);
+});
+
 test("the posts index links every post by its title", () => {
   const html = fs.readFileSync(path.join(out, "posts/index.html"), "utf8");
   for (const post of posts) {
