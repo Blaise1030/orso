@@ -200,7 +200,7 @@ export function pushPullHead(
  * On a Mac the daemon downloads its own git when it starts, and answers `git_not_ready` until it
  * is in. Wait for it (the fake archive is tiny); `git: null` means the daemon runs the system git.
  */
-async function waitForGit(origin: string, token: string): Promise<void> {
+export async function waitForGit(origin: string, token: string): Promise<void> {
   const deadline = Date.now() + 60_000;
   let last: unknown = null;
   while (Date.now() < deadline) {
@@ -216,7 +216,7 @@ async function waitForGit(origin: string, token: string): Promise<void> {
   throw new Error(`timed out waiting for managed git: ${JSON.stringify(last)}`);
 }
 
-async function signInAndClone(origin: string, token: string): Promise<string> {
+export async function signInAndClone(origin: string, token: string): Promise<string> {
   const device = await api(origin, token, "POST", "/api/github/device");
   if (!device.ok) throw new Error(`device start failed: ${await device.text()}`);
 

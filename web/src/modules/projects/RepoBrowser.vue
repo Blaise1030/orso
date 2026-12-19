@@ -15,6 +15,8 @@ import { useProjectsStore } from "./store";
 const gh = useGithubStore();
 const projects = useProjectsStore();
 const router = useRouter();
+/** After the opened project's page is pushed; onboarding closes on it. */
+const emit = defineEmits<{ opened: [] }>();
 
 const filter = ref("");
 const opening = ref<string | null>(null);
@@ -49,6 +51,7 @@ async function open(fullName: string) {
   const local = projects.projects.find((p) => p.repo === fullName);
   if (local) {
     await router.push(projectPath(local.id));
+    emit("opened");
     return;
   }
   opening.value = fullName;
@@ -56,6 +59,7 @@ async function open(fullName: string) {
   try {
     const created = await projects.cloneRepo(fullName);
     await router.push(projectPath(created.id));
+    emit("opened");
   } catch (e) {
     openError.value = openErrorMessage(e);
   } finally {
