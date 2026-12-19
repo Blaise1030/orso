@@ -94,6 +94,9 @@ func TestProjectListShowsAnOriginAddedOutsideOrso(t *testing.T) {
 	if err != nil || p.Repo != "owner/site" {
 		t.Fatal("platform view", p, err)
 	}
+	if status, body := a.call("POST", "/api/projects/"+created["id"].(string)+"/init", nil); status != http.StatusOK || body["repo"] != "owner/site" {
+		t.Fatal("init answer", status, body)
+	}
 	// The preview's restart answer is the project's Info.
 	if info, ok := a.reg.Info(created["id"].(string)); !ok || info.Repo == nil || *info.Repo != "owner/site" {
 		t.Fatal("Info", info, ok)
