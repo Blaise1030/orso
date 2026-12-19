@@ -167,7 +167,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <div ref="walkthrough" class="mt-10 grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] lg:gap-16" @focusin="paused = true">
+    <div ref="walkthrough" class="mt-10 grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] lg:gap-8" @focusin="paused = true">
       <ol class="m-0 list-none p-0">
         <li v-for="(step, index) in props.steps" :key="step.key" class="border-t border-line last:border-b">
           <h3>
