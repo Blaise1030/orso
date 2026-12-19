@@ -10,3 +10,5 @@ To thank someone the tracker doesn't know about, write the line yourself, e.g.:
 
 Thanks, <name>, for reporting <bug>.
 -->
+
+Typing sounds now come in 23 keyboard switches, from Cherry MX and Topre to an IBM buckling spring, and every one clicks on the way down and on the way up. Pick one in Settings → Appearance; your current choice carries over.

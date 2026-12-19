@@ -625,10 +625,10 @@ describe("Appearance settings", () => {
     );
     expect(soundSelect).toBeTruthy();
 
-    soundSelect!.vm.$emit("update:model-value", "mx-blue");
+    soundSelect!.vm.$emit("update:model-value", "cherry-mx-blue-abs");
     await flushPromises();
-    expect(useTypingSound().setting.value).toBe("mx-blue");
-    expect(localStorage.getItem("orso.typingSound")).toBe("mx-blue");
+    expect(useTypingSound().setting.value).toBe("cherry-mx-blue-abs");
+    expect(localStorage.getItem("orso.typingSound")).toBe("cherry-mx-blue-abs");
   });
 
   it("toggles showing assistant steps, off by default", async () => {

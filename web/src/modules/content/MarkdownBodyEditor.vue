@@ -17,7 +17,7 @@ import { bodyExtensions, canRoundTrip, STARTER_KIT } from "./markdown";
 import { listNamedBlocks } from "./namedBlocks";
 import ImageDialog, { IMAGE_REGISTRY, markdownImage, type ExistingImage, type PendingImage } from "./ImageDialog.vue";
 import LinkPopover from "./LinkPopover.vue";
-import { keySound, loadPack, playSample, typesText, useTypingSound } from "@/lib/typingSound";
+import { loadPack, playKey, typesText, useTypingSound } from "@/lib/typingSound";
 
 /**
  * Body editor for Markdown/MDX entries. `body` is the draft body and `original` the loaded one.
@@ -397,8 +397,8 @@ const dragTargets = {
 };
 
 const typingSound = useTypingSound();
-/** Release samples for keys still held down, by `KeyboardEvent.code`. */
-const heldKeys = new Map<string, AudioBuffer>();
+/** Keys pressed with a sound, by `KeyboardEvent.code`, so only their keyup plays a release. */
+const heldKeys = new Set<string>();
 const TypingSound = Extension.create({
   name: "typingSound",
   addProseMirrorPlugins() {
@@ -407,15 +407,13 @@ const TypingSound = Extension.create({
         handleKeyDown: (_view, event) => {
           const pack = typingSound.setting.value;
           if (pack === "off" || !typesText(event)) return false;
-          const release = keySound(pack, event.key);
-          if (release) heldKeys.set(event.code, release);
+          playKey(event.code, "down");
+          heldKeys.add(event.code);
           return false;
         },
         handleDOMEvents: {
           keyup: (_view, event) => {
-            const release = heldKeys.get(event.code);
-            heldKeys.delete(event.code);
-            if (release) playSample(release);
+            if (heldKeys.delete(event.code)) playKey(event.code, "up");
             return false;
           },
         },
