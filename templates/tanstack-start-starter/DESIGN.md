@@ -40,7 +40,7 @@ there are no images or cards.
 
 ## Tokens
 
-Every value above is a CSS variable at the top of `src/styles.css`. Use `var(--…)` in new
+The colours, the font and the width are CSS variables at the top of `src/styles.css`. Use `var(--…)` in new
 rules, and change a value there and here together.
 
 ## Pages

@@ -35,6 +35,7 @@ export function sortPosts(files) {
 }
 
 // Every post in src/content/posts/, newest first. Vite adds a new file to the glob in dev.
+// shortcut: parses every post on each call; cache it if a site grows to hundreds of posts.
 function readPosts() {
   return sortPosts(import.meta.glob("/src/content/posts/*.md", { query: "?raw", import: "default", eager: true }));
 }
