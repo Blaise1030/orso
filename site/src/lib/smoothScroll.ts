@@ -66,6 +66,15 @@ function cancelScroll() {
 
 function startScroll(tick: FrameRequestCallback) {
   cancelScroll();
+  // Each instant scrollTo can emit scrollend. Let Astro save the viewport once
+  // per glide instead of exhausting WebKit's history.replaceState quota.
+  let pendingEnd = false;
+  const deferEnd = (event: Event) => {
+    if (event.target !== document && event.target !== window) return;
+    pendingEnd = true;
+    event.stopImmediatePropagation();
+  };
+  window.addEventListener("scrollend", deferEnd, true);
   const onInterrupt = () => cancelScroll();
   window.addEventListener("touchstart", onInterrupt, { passive: true });
   window.addEventListener("keydown", onInterrupt);
@@ -75,6 +84,8 @@ function startScroll(tick: FrameRequestCallback) {
     window.removeEventListener("keydown", onInterrupt);
     window.removeEventListener("pointerdown", onInterrupt);
     window.removeEventListener("touchstart", onInterrupt);
+    window.removeEventListener("scrollend", deferEnd, true);
+    if (pendingEnd) document.dispatchEvent(new Event("scrollend", { bubbles: true }));
   };
   frame = requestAnimationFrame(tick);
 }
