@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 vi.mock("@/lib/toast", () => ({ toast: { info: vi.fn(), success: vi.fn(), error: vi.fn() } }));
 
+import UPageCard from "@nuxt/ui/components/PageCard.vue";
 import TemplateGallery from "./TemplateGallery.vue";
 
 // Not the daemon's real order: the gallery must follow the response, not sort or hard-code.
@@ -115,5 +116,12 @@ describe("TemplateGallery", () => {
     await eleventy.trigger("keydown", { key: "Enter" });
     await flushPromises();
     expect(dialogTitle()).toBe("New 11ty site");
+  });
+
+  // F1.1: each card carries its framework's icon; an unmapped framework gets the generic one.
+  it("gives the Next.js card its framework icon", async () => {
+    const g = await mountGallery();
+    const icons = g.findAllComponents(UPageCard).map((c) => c.props("icon"));
+    expect(icons).toEqual(["i-hugeicons-next", "i-hugeicons-rocket-01", "i-hugeicons-frameworks"]);
   });
 });
