@@ -102,20 +102,20 @@ async function copy(kind: "command" | "prompt", value: string) {
       </div>
     </div>
 
-    <div class="grid min-w-0 grid-cols-1 overflow-hidden rounded-setup border border-on-night/20 bg-night/80 shadow-raised">
-      <div class="col-start-1 row-start-1 grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-night-line bg-night-ghost px-5 py-3 text-small text-on-night" :class="{ invisible: path !== 'existing' }">
+    <div class="grid w-full min-w-0 grid-cols-1 grid-rows-[auto_1fr] overflow-hidden rounded-xl border border-on-night/20 bg-night/80 shadow-raised lg:before:col-start-1 lg:before:row-span-2 lg:before:row-start-1 lg:before:aspect-15/8 lg:before:w-full">
+      <div class="col-start-1 row-start-1 flex min-h-8 items-center gap-3 border-b border-line bg-surface px-3 text-small text-ink" :class="{ invisible: path !== 'existing' }">
         <span class="flex gap-1.5" aria-hidden="true">
           <span class="size-3 rounded-full bg-terminal-close"></span>
           <span class="size-3 rounded-full bg-terminal-minimize"></span>
           <span class="size-3 rounded-full bg-terminal-expand"></span>
         </span>
-        <span class="flex items-center gap-2 font-medium">
-          <UIcon name="i-hugeicons-folder-01" class="hidden size-4 sm:block" aria-hidden="true" />
+        <span class="flex items-center gap-1.5 font-semibold whitespace-nowrap">
+          <UIcon name="i-hugeicons-folder-01" class="size-4 text-muted" aria-hidden="true" />
           {{ props.labels.panelExisting }}
         </span>
-        <a class="link justify-self-end text-small text-on-night" :href="props.guideHref">{{ props.labels.guide }}</a>
+        <a class="link ml-auto text-label text-muted" :href="props.guideHref">{{ props.labels.guide }}</a>
       </div>
-      <div class="col-start-1 row-start-1 flex items-center border-b border-on-night/15 px-5 py-4 text-small text-on-night" :class="{ invisible: path !== 'new' }">{{ props.labels.panelNew }}</div>
+      <div class="col-start-1 row-start-1 flex min-h-8 items-center border-b border-on-night/15 px-4 text-small text-on-night" :class="{ invisible: path !== 'new' }">{{ props.labels.panelNew }}</div>
 
       <div class="col-start-1 row-start-2 bg-night px-5 sm:px-6" :class="{ invisible: path !== 'existing' }" :inert="path !== 'existing'">
         <div class="border-b border-night-line py-4">

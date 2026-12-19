@@ -151,7 +151,7 @@ Home order: centred hero → logos → how a post goes live → repo-as-CMS → 
 
 The landing page and its scrollable areas hide scrollbar tracks and thumbs while keeping normal scrolling.
 
-The full-screen walkthrough follows the page colour scheme and uses neutral outline buttons for playback, navigation, zoom and close. Setup's instruction panel uses `rounded-setup` (2rem).
+The full-screen walkthrough follows the page colour scheme and uses neutral outline buttons for playback, navigation, zoom and close. Setup's instruction panel uses `rounded-xl` corners, a compact 2rem title bar with the title beside the window controls, and a 15:8 desktop frame that grows to fit its content.
 
 Existing site uses a dark Mac terminal with decorative window lights (`terminal-close`, `terminal-minimize`, `terminal-expand`), a green `terminal-prompt` and a coral `claude` label. The prompt markers and cursor are visual only; each Copy button copies the command or instruction alone.
 
