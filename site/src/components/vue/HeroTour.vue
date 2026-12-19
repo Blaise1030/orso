@@ -63,12 +63,12 @@ onBeforeUnmount(() => {
 <template>
   <section ref="root" :aria-label="props.labels.tour" aria-roledescription="carousel" class="w-full">
     <UCard
-      class="w-full overflow-hidden rounded-xl bg-surface/60 shadow-raised ring-line/60 backdrop-blur-xl"
+      class="w-full divide-y-0 overflow-hidden rounded-xl bg-surface/60 shadow-raised ring-line/60 backdrop-blur-xl"
       :ui="{ header: 'flex items-center gap-1 p-1 sm:p-2 md:gap-2', body: 'p-1 pt-0 sm:p-2 sm:pt-0' }"
     >
       <!-- The window keeps the first screen's proportions; every screen fills it from the top-left. -->
       <div
-        class="relative isolate transform-gpu overflow-hidden rounded-md ring-1 ring-ink/10"
+        class="relative isolate transform-gpu overflow-hidden rounded-md"
         @mouseenter="holding = true"
         @mouseleave="holding = false"
         :style="{ aspectRatio: `${props.slides[0]?.shot.width} / ${props.slides[0]?.shot.height}` }"
