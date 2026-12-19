@@ -149,7 +149,7 @@ The home page is a **simple open column**: product-first, on Orso tokens, with t
 
 Home order: centred hero → logos → how a post goes live → repo-as-CMS → what you keep → setup → FAQ → footer CTA.
 
-The hero landscape fades into `bg-background`, the page surface. The tour caption and thumbnails sit on that same background as the logos section below. Setup fades from `bg-background` to transparent across its top and bottom padding, over the radial painting fade.
+The hero lead uses `on-night` for contrast. On phones, `hero-mobile-shade` darkens the painting across the full width of the copy. The hero landscape fades into `bg-background`, the page surface. The tour caption and thumbnails sit on that same background as the logos section below. Setup fades from `bg-background` to transparent across its top and bottom padding, over the radial painting fade.
 
 The hero is a full-bleed Alps landscape (`verhaecht-alps`) with a slow approach and drifting mist, a pause control, and a `bg-night/55` scrim so the headline and tour stay readable. The painting runs under the header and its edges blur and fade into the page. At the top, the header is transparent and uses `header-on-hero` for light navigation; scrolling restores the usual surface fade. The tour window sits on that landscape. Its light and dark opening images use the Orso workspace capture with an illustrative studio page and matching assistant copy. [Interior photograph via Unsplash](https://images.unsplash.com/photo-1600210492486-724fe5c67fb0).
 

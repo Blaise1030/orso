@@ -41,6 +41,7 @@
   --color-night-ghost: #2f2f36;
   --color-on-night: #fafafa;
   --color-on-night-muted: #a1a1aa;
+  --color-hero-mobile-shade: color-mix(in oklab, var(--color-night) 65%, transparent);
   --color-header-on-hero: var(--color-on-night);
   --color-status-draft: #b45309;
   --color-status-review: #2563eb;
@@ -321,6 +322,11 @@
   background:
     radial-gradient(ellipse 52% 48% at 50% 22%, color-mix(in oklab, var(--color-night) 68%, transparent), transparent 72%),
     color-mix(in oklab, var(--color-night) 22%, transparent);
+}
+@media (width < 48rem) {
+  .hero-scrim {
+    background: linear-gradient(to bottom, var(--color-hero-mobile-shade) 65%, transparent);
+  }
 }
 .hero-peaks-soft {
   filter: blur(1.75rem);
