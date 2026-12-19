@@ -153,6 +153,8 @@ The landing page and its scrollable areas hide scrollbar tracks and thumbs while
 
 The Alpha badge uses warm amber (`bg-alpha`) with `text-night` in both colour schemes.
 
+Landing interactions: the Setup selection slides in 200ms (`duration-switch`); Copy confirms in terminal green without resizing. The walkthrough zoom cue appears on hover or keyboard focus and stays visible on touchscreens. Guide and external footer arrows move in the link direction on pointer hover. These cues use `duration-quick` (160ms) and respect reduced motion.
+
 On the landing page, the header background fades from transparent to full opacity over the first 120px of scrolling. Navigation switches to the page colours halfway through.
 
 The full-screen walkthrough uses a 70% page surface over a blurred backdrop in both colour schemes, with neutral outline buttons for playback, navigation, zoom and close. Setup's instruction panel uses `rounded-xl` corners, a compact 2rem title bar with the title beside the window controls, and a 15:8 desktop frame that grows to fit its content. New site shows four labelled framework marks: Astro, Next.js, Nuxt and 11ty.

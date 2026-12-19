@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { onBeforeUnmount, ref } from "vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import type { DownloadLabels } from "./DownloadButton.vue";
@@ -44,17 +44,17 @@ const frameworks = [
   { name: "11ty", icon: "i-simple-icons-eleventy" },
 ];
 const path = ref<"existing" | "new">("existing");
-const selectedStyle = "bg-on-night text-night hover:bg-on-night hover:text-night active:bg-on-night active:text-night";
-const idleStyle = "bg-transparent text-on-night hover:bg-night-ghost hover:text-on-night active:bg-night-ghost active:text-on-night";
+const pathButton = "press relative justify-center text-on-night hover:bg-transparent hover:text-on-night active:bg-transparent active:text-on-night mix-blend-difference";
 const copied = ref<"command" | "prompt" | null>(null);
+let copyTimer: number | undefined;
+onBeforeUnmount(() => window.clearTimeout(copyTimer));
 
 async function copy(kind: "command" | "prompt", value: string) {
   try {
     await navigator.clipboard.writeText(value);
     copied.value = kind;
-    window.setTimeout(() => {
-      if (copied.value === kind) copied.value = null;
-    }, 2000);
+    window.clearTimeout(copyTimer);
+    copyTimer = window.setTimeout(() => { copied.value = null; }, 2000);
   } catch {
     copied.value = null;
   }
@@ -67,7 +67,10 @@ async function copy(kind: "command" | "prompt", value: string) {
       <h2 id="setup-title" class="text-title tracking-display text-on-night">
         <slot name="title" />
       </h2>
-      <div class="mt-7 inline-flex rounded-lg border border-on-night/20 bg-night/50 p-1" role="group" :aria-label="props.labels.paths">
+      <div class="setup-switch relative isolate mt-7 grid w-72 max-w-full grid-cols-2 rounded-lg border border-on-night/20 bg-night/80 p-1" role="group" :aria-label="props.labels.paths">
+        <span aria-hidden="true" class="pointer-events-none absolute inset-1">
+          <span class="setup-selection block h-full w-1/2 rounded-md bg-on-night" :class="{ 'translate-x-full': path === 'new' }"></span>
+        </span>
         <UButton
           variant="ghost"
           color="neutral"
@@ -75,8 +78,7 @@ async function copy(kind: "command" | "prompt", value: string) {
           icon="i-simple-icons-github"
           :label="props.labels.existing"
           :aria-pressed="path === 'existing'"
-          class="press"
-          :class="path === 'existing' ? selectedStyle : idleStyle"
+          :class="pathButton"
           @click="path = 'existing'"
         />
         <UButton
@@ -86,8 +88,7 @@ async function copy(kind: "command" | "prompt", value: string) {
           icon="i-hugeicons-add-01"
           :label="props.labels.newSite"
           :aria-pressed="path === 'new'"
-          class="press"
-          :class="path === 'new' ? selectedStyle : idleStyle"
+          :class="pathButton"
           @click="path = 'new'"
         />
       </div>
@@ -101,7 +102,7 @@ async function copy(kind: "command" | "prompt", value: string) {
           trailing-icon="i-hugeicons-arrow-right-02"
           color="neutral"
           variant="outline"
-          class="press col-start-1 row-start-2 mt-5 justify-self-start bg-night/70 text-small text-on-night ring-on-night/40 hover:bg-night-ghost hover:text-on-night active:bg-night active:text-on-night"
+          class="press guide-link col-start-1 row-start-2 mt-5 justify-self-start bg-night/70 text-small text-on-night ring-on-night/40 hover:bg-night-ghost hover:text-on-night active:bg-night active:text-on-night"
         />
       </div>
     </div>
@@ -135,7 +136,8 @@ async function copy(kind: "command" | "prompt", value: string) {
               :label="copied === 'command' ? props.labels.copied : props.labels.copy"
               :aria-label="props.labels.copyCommand"
               :icon="copied === 'command' ? 'i-hugeicons-tick-02' : 'i-hugeicons-copy-01'"
-              class="press bg-transparent text-on-night ring-night-line hover:bg-night-ghost hover:text-on-night active:bg-night-ghost"
+              :data-copied="copied === 'command'"
+              class="press setup-copy bg-transparent text-on-night ring-night-line hover:bg-night-ghost hover:text-on-night active:bg-night-ghost"
               @click="copy('command', props.labels.command)"
             />
           </div>
@@ -157,7 +159,8 @@ async function copy(kind: "command" | "prompt", value: string) {
               :label="copied === 'prompt' ? props.labels.copied : props.labels.copy"
               :aria-label="props.labels.copyPrompt"
               :icon="copied === 'prompt' ? 'i-hugeicons-tick-02' : 'i-hugeicons-copy-01'"
-              class="press bg-transparent text-on-night ring-night-line hover:bg-night-ghost hover:text-on-night active:bg-night-ghost"
+              :data-copied="copied === 'prompt'"
+              class="press setup-copy bg-transparent text-on-night ring-night-line hover:bg-night-ghost hover:text-on-night active:bg-night-ghost"
               @click="copy('prompt', props.labels.prompt)"
             />
           </div>

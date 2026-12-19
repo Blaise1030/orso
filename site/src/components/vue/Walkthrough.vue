@@ -207,7 +207,7 @@ onBeforeUnmount(() => {
 
       <button
         type="button"
-        class="relative isolate block w-full overflow-hidden rounded-xl lg:order-first"
+        class="walk-preview relative isolate block w-full cursor-zoom-in overflow-hidden rounded-xl lg:order-first"
         :aria-label="props.enlargeLabel.replace('{title}', current.title)"
         @click="showTour(active + 1)"
       >
@@ -221,6 +221,9 @@ onBeforeUnmount(() => {
             :play="Boolean(current.play) && !reduced"
             class="aspect-16/10! w-full overflow-hidden rounded-lg shadow-raised"
           />
+          <span class="walk-zoom absolute right-6 bottom-6 grid size-9 place-items-center rounded-full bg-surface text-ink shadow-soft ring-1 ring-line md:right-12 md:bottom-12" aria-hidden="true">
+            <UIcon name="i-hugeicons-search-add" class="size-5" />
+          </span>
         </div>
       </button>
     </div>

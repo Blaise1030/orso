@@ -115,6 +115,7 @@
   --ease-gentle: cubic-bezier(0.22, 0.61, 0.36, 1);
   --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
   --transition-duration-quick: 160ms;
+  --transition-duration-switch: 200ms;
   --transition-duration-gentle: 320ms;
   --transition-duration-slow: 700ms;
   --motion-stagger: 45ms;
@@ -530,9 +531,11 @@
     opacity var(--transition-duration-gentle) var(--ease-gentle),
     translate var(--transition-duration-gentle) var(--ease-settle),
     box-shadow var(--transition-duration-gentle) var(--ease-gentle);
-  &:hover {
-    opacity: 1;
-    translate: 0 -0.125rem;
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      opacity: 1;
+      translate: 0 -0.125rem;
+    }
   }
   &[aria-current="true"] {
     opacity: 1;
@@ -617,6 +620,53 @@
   transition: scale var(--transition-duration-quick) var(--ease-gentle);
   &:active {
     scale: 0.97;
+  }
+}
+
+.setup-copy {
+  min-width: 6rem;
+  justify-content: center;
+}
+.setup-copy[data-copied="true"] {
+  color: var(--color-terminal-prompt);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .setup-switch:not(:has(:focus-visible)) .setup-selection {
+    transition: translate var(--transition-duration-switch) var(--ease-settle);
+  }
+  .setup-copy:not(:focus-visible) {
+    transition: scale var(--transition-duration-quick) var(--ease-gentle),
+      color var(--transition-duration-quick) var(--ease-gentle);
+  }
+  .walk-preview:active:not(:focus-visible) .walk-zoom {
+    scale: 0.95;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .walk-zoom {
+    opacity: 0;
+  }
+  .walk-preview:is(:hover, :focus-visible) .walk-zoom {
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .walk-preview:not(:focus-visible) .walk-zoom {
+      transition: opacity var(--transition-duration-quick) var(--ease-gentle),
+        scale var(--transition-duration-quick) var(--ease-settle);
+    }
+    .walk-preview:not(:hover, :focus-visible) .walk-zoom {
+      scale: 0.92;
+    }
+    .guide-link [data-slot="trailingIcon"],
+    [data-home] #site-footer a[target="_blank"] [data-slot="trailingIcon"] {
+      transition: translate var(--transition-duration-quick) var(--ease-settle);
+    }
+    .guide-link:hover [data-slot="trailingIcon"] {
+      translate: 0.1875rem 0;
+    }
+    [data-home] #site-footer a[target="_blank"]:hover [data-slot="trailingIcon"] {
+      translate: 0.125rem -0.125rem;
+    }
   }
 }
 
