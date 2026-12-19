@@ -63,7 +63,15 @@ const alps = paintingSize("alps");
         </p>
         <div class="rise-3 mt-7 flex flex-wrap items-center justify-center gap-3">
           <DownloadButton client:load onDark labels={group("download")} />
-          <UButton class="press text-on-night" color="neutral" variant="ghost" size="lg" icon="i-hugeicons-play-circle" label={t("home.hero.secondary")} to={path("/try/")} />
+          <UButton
+            class="press text-on-night hover:bg-night-ghost hover:text-on-night active:bg-night-ghost active:text-on-night"
+            color="neutral"
+            variant="ghost"
+            size="lg"
+            icon="i-hugeicons-play-circle"
+            label={t("home.hero.secondary")}
+            to={path("/try/")}
+          />
         </div>
         <p class="rise-3 mt-4 text-small text-on-night-muted">{t("home.hero.note")}</p>
       </div>
