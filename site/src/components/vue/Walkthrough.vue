@@ -107,7 +107,7 @@ onBeforeUnmount(() => {
       </h2>
       <UButton
         color="neutral"
-        variant="ghost"
+        variant="outline"
         size="lg"
         icon="i-hugeicons-play"
         :label="props.watchLabel"
