@@ -165,7 +165,7 @@ In light mode, the Setup tint concentrates behind the introduction (60% night) a
 
 The hero lead uses `on-night` for contrast. On phones, `hero-mobile-shade` darkens the painting across the full width of the copy. A single eased mask blends the painting and its dark base into `bg-background` over the lower 48% of the landscape, fading upward from the page surface. The tour window sits directly over the landscape without an outer card, with a translucent `rounded-lg` toolbar and `rounded-md` controls below it.
 
-The hero uses the original *Alpine Daybreak* landscape with a slow approach, drifting mist, a pause control and a dark overlay for readability. The painting runs under the header and its edges blur and fade into the page. At the top, the header is transparent and uses `header-on-hero` for light navigation; scrolling restores the usual surface fade. The opening slide uses supplied light and dark screenshots of Orso editing its own landing page, cropped to the window edges.
+The hero uses the original *Alpine Daybreak* landscape with a slow approach, drifting mist, a pause control and a dark overlay for readability. The painting runs under the header and its edges blur and fade into the page. At the top, the header is transparent and uses `header-on-hero` for light navigation; scrolling restores the usual surface fade. The opening slide uses supplied light and dark screenshots of Orso editing a pottery site, cropped to the window edges.
 
 ## Elevation & Depth
 
