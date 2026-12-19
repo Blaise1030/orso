@@ -1,7 +1,7 @@
 /**
  * Landing-page in-page links. The header and footer point at `/#section`, which the view
  * transitions router treats as a navigation and cuts the CSS smooth scroll short. This
- * intercepts those clicks, eases to the section, and leaves wheel and touch scrolling native.
+ * intercepts those clicks and eases to the section. Smooth discrete wheel steps separately.
  */
 
 const HOME = "data-home";
@@ -69,7 +69,7 @@ function cancelScroll() {
   stop = undefined;
 }
 
-function scrollToY(top: number) {
+function scrollToY(top: number, duration = durationMs() || 700) {
   cancelScroll();
   const from = window.scrollY;
   const delta = top - from;
@@ -77,13 +77,15 @@ function scrollToY(top: number) {
     window.scrollTo({ top, behavior: "instant" });
     return;
   }
-  const duration = durationMs() || 700;
   const started = performance.now();
   const onInterrupt = () => cancelScroll();
-  window.addEventListener("wheel", onInterrupt, { passive: true });
   window.addEventListener("touchstart", onInterrupt, { passive: true });
+  window.addEventListener("keydown", onInterrupt);
+  window.addEventListener("pointerdown", onInterrupt);
   stop = () => {
-    window.removeEventListener("wheel", onInterrupt);
+    wheelTarget = undefined;
+    window.removeEventListener("keydown", onInterrupt);
+    window.removeEventListener("pointerdown", onInterrupt);
     window.removeEventListener("touchstart", onInterrupt);
   };
   const tick = (now: number) => {
@@ -93,6 +95,35 @@ function scrollToY(top: number) {
     else cancelScroll();
   };
   frame = requestAnimationFrame(tick);
+}
+
+let wheelTarget: number | undefined;
+function onWheel(event: WheelEvent) {
+  const { deltaMode, deltaX, deltaY } = event;
+  // Browsers report most trackpad gestures as small or fractional pixel deltas.
+  const discrete = deltaMode === WheelEvent.DOM_DELTA_LINE ||
+    (deltaMode === WheelEvent.DOM_DELTA_PIXEL && Math.abs(deltaY) >= 100 && deltaY % 100 === 0);
+  const target = event.target;
+  if (!discrete || !deltaY || deltaX || event.ctrlKey || event.shiftKey || event.metaKey ||
+      event.defaultPrevented || !event.cancelable || reducedMotion() ||
+      !(target instanceof Element) || !target.closest("main, header, footer") ||
+      document.querySelector('[role="dialog"][data-state="open"]')) {
+    cancelScroll();
+    return;
+  }
+  for (let el: Element | null = target; el && el !== document.body; el = el.parentElement) {
+    if (el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY)) {
+      cancelScroll();
+      return;
+    }
+  }
+  const delta = deltaMode === WheelEvent.DOM_DELTA_LINE ? deltaY * 40 : deltaY;
+  const max = document.documentElement.scrollHeight - window.innerHeight;
+  const base = wheelTarget !== undefined && (wheelTarget - window.scrollY) * delta > 0 ? wheelTarget : window.scrollY;
+  const top = Math.max(0, Math.min(max, base + delta));
+  event.preventDefault();
+  scrollToY(top, 240);
+  if (frame) wheelTarget = top;
 }
 
 function onClick(event: MouseEvent) {
@@ -116,11 +147,13 @@ export function bindSmoothScroll() {
   if (document.documentElement.dataset.smoothScroll === "") return;
   document.documentElement.dataset.smoothScroll = "";
   document.addEventListener("click", onClick, true);
+  window.addEventListener("wheel", onWheel, { passive: false });
   document.addEventListener(
     "astro:before-swap",
     () => {
       cancelScroll();
       document.removeEventListener("click", onClick, true);
+      window.removeEventListener("wheel", onWheel);
       delete document.documentElement.dataset.smoothScroll;
     },
     { once: true },

@@ -149,7 +149,7 @@ The home page is a **simple open column**: product-first, on Orso tokens, with t
 
 Home order: centred hero → logos → how a post goes live → repo-as-CMS → what you keep → setup → FAQ → footer CTA.
 
-Landing-page section links scroll smoothly unless the visitor prefers reduced motion. Wheel and touch scrolling stay native. The landing page and its scrollable areas hide scrollbar tracks and thumbs.
+Landing-page section links and discrete mouse-wheel steps scroll smoothly unless the visitor prefers reduced motion. Continuous touchpad and touch gestures stay native. The landing page and its scrollable areas hide scrollbar tracks and thumbs.
 
 The Alpha badge uses warm amber (`bg-alpha`) with `text-night` in both colour schemes.
 
@@ -163,7 +163,7 @@ Existing site uses a dark Mac terminal with decorative window lights (`terminal-
 
 In light mode, the Setup tint concentrates behind the introduction (60% night) and drops to 18% over the surrounding landscape. The painting extends 6–10rem (`setup-bleed`) behind the lower Keep cards and the top of FAQ. Mirrored fades cover that overlap plus 115% of Setup’s vertical padding. The blurred copy (`blur-setup`, 4rem) shows through at those edges. Both setup paths use an outlined guide button with a trailing right arrow.
 
-The hero lead uses `on-night` for contrast. On phones, `hero-mobile-shade` darkens the painting across the full width of the copy. A single eased mask blends the painting and its dark base into `bg-background` over the lower 48% of the landscape, fading upward from the page surface. The tour window sits directly over the landscape without an outer card, with a translucent `rounded-lg` toolbar and `rounded-md` controls below it.
+The hero lead uses `on-night` for contrast. On phones, `hero-mobile-shade` darkens the painting across the full width of the copy. A single eased mask blends the painting and its dark base into `bg-background` over the lower 48% of the landscape, fading upward from the page surface. The translucent `rounded-lg` toolbar with `rounded-md` controls sits above the demo window, directly over the landscape.
 
 The hero uses the original *Alpine Daybreak* landscape with a slow approach, drifting mist, a pause control and a dark overlay for readability. The painting runs under the header and its edges blur and fade into the page. At the top, the header is transparent and uses `header-on-hero` for light navigation; scrolling restores the usual surface fade. The opening slide uses supplied light and dark screenshots of Orso editing a pottery site, cropped to the window edges.
 

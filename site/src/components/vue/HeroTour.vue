@@ -61,10 +61,10 @@ onBeforeUnmount(() => {
 
 <template>
   <section ref="root" :aria-label="props.labels.tour" aria-roledescription="carousel" class="w-full">
-    <div class="w-full">
+    <div class="flex w-full flex-col gap-5 md:gap-6">
       <!-- The window keeps the first screen's proportions; every screen fills it from the top-left. -->
       <div
-        class="relative isolate transform-gpu overflow-hidden rounded-lg shadow-raised ring-1 ring-ink/10"
+        class="relative isolate order-last transform-gpu overflow-hidden rounded-lg shadow-raised ring-1 ring-ink/10"
         @mouseenter="holding = true"
         @mouseleave="holding = false"
         :style="{ aspectRatio: `${props.slides[0]?.shot.width} / ${props.slides[0]?.shot.height}` }"
@@ -90,7 +90,7 @@ onBeforeUnmount(() => {
         </figure>
       </div>
 
-      <div class="mx-auto mt-5 flex w-fit max-w-full items-center gap-1 rounded-lg border border-line bg-surface/90 p-1 shadow-soft backdrop-blur-md md:mt-9 md:gap-2">
+      <div class="mx-auto flex w-fit max-w-full items-center gap-1 rounded-lg border border-line bg-surface/90 p-1 shadow-soft backdrop-blur-md md:gap-2">
         <div ref="strip" class="relative flex min-w-0 gap-1 overflow-x-auto rounded-md md:gap-2">
           <UButton
             v-for="(slide, index) in props.slides"
