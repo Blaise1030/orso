@@ -94,6 +94,10 @@ func TestProjectListShowsAnOriginAddedOutsideOrso(t *testing.T) {
 	if err != nil || p.Repo != "owner/site" {
 		t.Fatal("platform view", p, err)
 	}
+	// The preview's restart answer is the project's Info.
+	if info, ok := a.reg.Info(created["id"].(string)); !ok || info.Repo == nil || *info.Repo != "owner/site" {
+		t.Fatal("Info", info, ok)
+	}
 }
 
 // F1.4: a stored repo key is ignored on load and dropped on the next write.

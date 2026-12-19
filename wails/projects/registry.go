@@ -75,7 +75,7 @@ type Project struct {
 	Port                    int
 	Devserver               DevserverStatus
 	AutoApprove             bool
-	Repo                    string // owner/name from origin, read on every Get or List; never stored
+	Repo                    string // owner/name from origin, filled by List, Info and Platform().Get; never stored
 	ProtectionHintDismissed bool
 	// Local: opened from a folder elsewhere on this machine (OpenLocal). Dir is that folder;
 	// orso never moves or deletes it, nor rewrites its commit author.
@@ -345,18 +345,25 @@ func (r *Registry) List() []Info {
 	return out
 }
 
+// Get is the project with Repo empty: it runs no git, since the preview proxy calls it on every
+// request. Platform().Get and Info fill Repo.
 func (r *Registry) Get(id string) (Project, bool) {
 	r.mu.Lock()
+	defer r.mu.Unlock()
 	i := r.index(id)
-	var p Project
-	if i >= 0 {
-		p = r.projects[i]
-	}
-	r.mu.Unlock()
 	if i < 0 {
 		return Project{}, false
 	}
-	return r.withRepo(p), true // git runs outside r.mu
+	return r.projects[i], true
+}
+
+// Info is the API view of one project.
+func (r *Registry) Info(id string) (Info, bool) {
+	p, ok := r.Get(id)
+	if !ok {
+		return Info{}, false
+	}
+	return r.withRepo(p).Info(), true
 }
 
 // withRepo fills p.Repo from its origin (F1: the repo comes from git, not projects.json).
@@ -375,7 +382,7 @@ func (v platformView) Get(id string) (platform.Project, error) {
 	if !ok {
 		return platform.Project{}, noSuch(id)
 	}
-	return platform.Project{Dir: p.Dir, Repo: p.Repo}, nil
+	return platform.Project{Dir: p.Dir, Repo: v.r.withRepo(p).Repo}, nil
 }
 
 func (v platformView) IDs() []string {
