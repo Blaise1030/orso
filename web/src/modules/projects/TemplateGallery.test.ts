@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 vi.mock("@/lib/toast", () => ({ toast: { info: vi.fn(), success: vi.fn(), error: vi.fn() } }));
 
+import UPageCard from "@nuxt/ui/components/PageCard.vue";
 import TemplateGallery from "./TemplateGallery.vue";
 
 // Not the daemon's real order: the gallery must follow the response, not sort or hard-code.
@@ -22,9 +23,9 @@ const created: Project = { id: "landing", name: "Landing", port: 4000, devserver
 let api: { templates: ReturnType<typeof vi.fn>; createProject: ReturnType<typeof vi.fn> };
 let w: VueWrapper | undefined;
 
-async function mountGallery() {
+async function mountGallery(templates = TEMPLATES) {
   api = {
-    templates: vi.fn(async () => ({ templates: TEMPLATES })),
+    templates: vi.fn(async () => ({ templates })),
     createProject: vi.fn(async () => created),
   };
   h.daemon = createFakeDaemon(api);
@@ -115,5 +116,13 @@ describe("TemplateGallery", () => {
     await eleventy.trigger("keydown", { key: "Enter" });
     await flushPromises();
     expect(dialogTitle()).toBe("New 11ty site");
+  });
+
+  // F1.1: each card carries its framework's icon; an unmapped framework gets the generic one.
+  it("gives the Nuxt card its framework icon", async () => {
+    const nuxt = { id: "nuxt-starter", name: "Nuxt", description: "A Nuxt site.", framework: "nuxt" };
+    const g = await mountGallery([...TEMPLATES, nuxt]);
+    const icons = g.findAllComponents(UPageCard).map((c) => c.props("icon"));
+    expect(icons.at(-1)).toBe("i-hugeicons-mountain");
   });
 });
