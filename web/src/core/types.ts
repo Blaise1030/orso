@@ -49,7 +49,7 @@ export interface Template {
   id: string;
   name: string;
   description: string;
-  /** Icon key: "astro", "next", "nuxt", "eleventy", "svelte" or "react-router". */
+  /** Icon key the gallery maps to an icon, e.g. "astro". */
   framework: string;
 }
 
