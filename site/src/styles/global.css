@@ -39,6 +39,11 @@
   --color-night-raised: #242427;
   --color-night-line: #3f3f46;
   --color-night-ghost: #2f2f36;
+  --color-terminal-close: #ff5f57;
+  --color-terminal-minimize: #febc2e;
+  --color-terminal-expand: #28c840;
+  --color-terminal-prompt: #96dfb3;
+  --color-claude: #ed9876;
   --color-on-night: #fafafa;
   --color-on-night-muted: #a1a1aa;
   --color-hero-mobile-shade: color-mix(in oklab, var(--color-night) 65%, transparent);

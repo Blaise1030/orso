@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import UButton from "@nuxt/ui/components/Button.vue";
+import UIcon from "@nuxt/ui/components/Icon.vue";
 import type { DownloadLabels } from "./DownloadButton.vue";
 import DownloadButton from "./DownloadButton.vue";
 
@@ -102,42 +103,64 @@ async function copy(kind: "command" | "prompt", value: string) {
     </div>
 
     <div class="grid min-w-0 grid-cols-1 overflow-hidden rounded-setup border border-on-night/20 bg-night/80 shadow-raised">
-      <div class="col-start-1 row-start-1 flex items-center gap-2 border-b border-on-night/15 px-5 py-4 text-small text-on-night" :class="{ invisible: path !== 'existing' }">
-        <span>{{ props.labels.panelExisting }}</span>
-        <a class="link ml-auto text-small text-on-night-muted" :href="props.guideHref">{{ props.labels.guide }}</a>
+      <div class="col-start-1 row-start-1 grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-night-line bg-night-ghost px-5 py-3 text-small text-on-night" :class="{ invisible: path !== 'existing' }">
+        <span class="flex gap-1.5" aria-hidden="true">
+          <span class="size-3 rounded-full bg-terminal-close"></span>
+          <span class="size-3 rounded-full bg-terminal-minimize"></span>
+          <span class="size-3 rounded-full bg-terminal-expand"></span>
+        </span>
+        <span class="flex items-center gap-2 font-medium">
+          <UIcon name="i-hugeicons-folder-01" class="hidden size-4 sm:block" aria-hidden="true" />
+          {{ props.labels.panelExisting }}
+        </span>
+        <a class="link justify-self-end text-small text-on-night" :href="props.guideHref">{{ props.labels.guide }}</a>
       </div>
       <div class="col-start-1 row-start-1 flex items-center border-b border-on-night/15 px-5 py-4 text-small text-on-night" :class="{ invisible: path !== 'new' }">{{ props.labels.panelNew }}</div>
 
-      <div class="col-start-1 row-start-2 px-5 py-2" :class="{ invisible: path !== 'existing' }" :inert="path !== 'existing'">
-        <div class="border-b border-on-night/15 py-4">
-          <div class="mb-2 flex items-center justify-between gap-3">
-            <p class="m-0 text-small text-on-night-muted">{{ props.labels.terminal }}</p>
+      <div class="col-start-1 row-start-2 bg-night px-5 sm:px-6" :class="{ invisible: path !== 'existing' }" :inert="path !== 'existing'">
+        <div class="border-b border-night-line py-4">
+          <div class="mb-3 flex items-center justify-between gap-3">
+            <p class="m-0 flex items-center gap-2 font-mono text-small text-on-night-muted">
+              <UIcon name="i-hugeicons-computer-terminal-01" class="size-4" aria-hidden="true" />
+              {{ props.labels.terminal }}
+            </p>
             <UButton
               color="neutral"
               variant="outline"
               size="xs"
               :label="copied === 'command' ? props.labels.copied : props.labels.copy"
               :aria-label="props.labels.copyCommand"
-              class="press"
+              :icon="copied === 'command' ? 'i-hugeicons-tick-02' : 'i-hugeicons-copy-01'"
+              class="press bg-transparent text-on-night ring-night-line hover:bg-night-ghost hover:text-on-night active:bg-night-ghost"
               @click="copy('command', props.labels.command)"
             />
           </div>
-          <code class="block font-mono text-small text-on-night">{{ props.labels.command }}</code>
+          <div class="flex gap-3 font-mono text-small text-on-night">
+            <span class="select-none text-terminal-prompt" aria-hidden="true">%</span>
+            <code class="min-w-0 wrap-anywhere">{{ props.labels.command }}</code>
+          </div>
         </div>
         <div class="py-4">
-          <div class="mb-2 flex items-center justify-between gap-3">
-            <p class="m-0 text-small text-on-night-muted">{{ props.labels.agent }}</p>
+          <div class="mb-3 flex items-center justify-between gap-3">
+            <p class="m-0 flex items-center gap-2 font-mono text-small font-medium text-claude">
+              <span class="size-5 bg-current mask-[url(/logos/claude-mark.svg)] mask-contain mask-center mask-no-repeat" aria-hidden="true"></span>
+              {{ props.labels.agent }}
+            </p>
             <UButton
               color="neutral"
               variant="outline"
               size="xs"
               :label="copied === 'prompt' ? props.labels.copied : props.labels.copy"
               :aria-label="props.labels.copyPrompt"
-              class="press"
+              :icon="copied === 'prompt' ? 'i-hugeicons-tick-02' : 'i-hugeicons-copy-01'"
+              class="press bg-transparent text-on-night ring-night-line hover:bg-night-ghost hover:text-on-night active:bg-night-ghost"
               @click="copy('prompt', props.labels.prompt)"
             />
           </div>
-          <code class="block font-mono text-small text-on-night">{{ props.labels.prompt }}</code>
+          <div class="flex items-start gap-3 rounded-md bg-night-ghost px-3 py-2.5 font-mono text-small text-on-night">
+            <span class="select-none text-claude" aria-hidden="true">❯</span>
+            <code>{{ props.labels.prompt }}<span class="ml-1 inline-block h-4 w-2 align-middle bg-on-night" aria-hidden="true"></span></code>
+          </div>
         </div>
         <p class="m-0 border-t border-on-night/15 py-4 text-small text-on-night-muted">
           {{ props.labels.noteBefore }}
