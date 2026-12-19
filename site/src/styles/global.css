@@ -333,9 +333,9 @@
 }
 .setup-art {
   --setup-fade: radial-gradient(
-    ellipse 94% 82% at 50% 50%,
-    black 36%,
-    color-mix(in oklab, black 62%, transparent) 64%,
+    ellipse 100% 96% at 50% 50%,
+    black 50%,
+    color-mix(in oklab, black 58%, transparent) 74%,
     transparent 100%
   );
   -webkit-mask-image: var(--setup-fade);
@@ -346,7 +346,7 @@
   transform: scale(1.12);
 }
 .setup-art-sharp {
-  --setup-focus: radial-gradient(ellipse 90% 76% at 50% 50%, black 44%, transparent 94%);
+  --setup-focus: radial-gradient(ellipse 96% 90% at 50% 50%, black 52%, transparent 96%);
   -webkit-mask-image: var(--setup-focus);
   mask-image: var(--setup-focus);
 }
