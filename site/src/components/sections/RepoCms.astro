@@ -1,4 +1,5 @@
 ---
+import UBadge from "@nuxt/ui/components/Badge.vue";
 import Painting from "../Painting.astro";
 import RepoOpsArt from "../RepoOpsArt.astro";
 import { getI18n } from "../../i18n";
@@ -22,7 +23,7 @@ const cards: {
 }[] = [
   {
     key: "agents",
-    painting: "toledo",
+    painting: "danube",
     shot: null,
     alt: t("home.repoCms.artAlt"),
     crop: "",
@@ -30,7 +31,7 @@ const cards: {
   },
   {
     key: "diff",
-    painting: "danube",
+    painting: "inlet",
     shot: await landingShot("repo-diff"),
     alt: t("home.repoCms.shotAlt"),
     crop: "object-left-top",
@@ -40,9 +41,9 @@ const cards: {
 ---
 
 <section id="repo-cms" aria-labelledby="repo-cms-title">
-  <div class="frame-cell flex flex-col items-center px-6 pt-16 pb-10 text-center md:px-16 md:pt-24">
+  <div class="frame-cell flex flex-col items-center px-6 pt-8 pb-10 text-center md:px-16 md:pt-12">
     <div class="flex max-w-measure flex-col items-center">
-      <p class="font-mono text-label text-muted">{t("home.repoCms.label")}</p>
+      <UBadge color="neutral" variant="subtle" class="rounded-full font-mono text-label" label={t("home.repoCms.label")} />
       <h2 id="repo-cms-title" class="mt-4 text-title tracking-display text-ink">
         {t("home.repoCms.title")}
       </h2>
@@ -54,7 +55,7 @@ const cards: {
     {cards.map((card) => (
       <li class="flex min-w-0 flex-col overflow-hidden rounded-xl bg-sand">
         <div class="relative isolate flex aspect-square items-center justify-center overflow-hidden p-8 sm:aspect-5/4 sm:p-12">
-          <Painting id={card.painting} />
+          <Painting id={card.painting} class={card.key === "agents" ? "object-left" : undefined} />
           <div class="absolute inset-0 bg-night/20" aria-hidden="true"></div>
           <figure class:list={["relative m-0 overflow-hidden rounded-lg border border-line bg-surface shadow-raised", card.frame]}>
             {card.shot ? (

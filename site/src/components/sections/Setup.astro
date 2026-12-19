@@ -1,69 +1,56 @@
 ---
-import AppShot from "../vue/AppShot.vue";
-import BearMark from "../BearMark.astro";
 import Painting from "../Painting.astro";
-import DownloadButton from "../vue/DownloadButton.vue";
-import SetupSteps from "../vue/SetupSteps.vue";
+import SetupPaths from "../vue/SetupPaths.vue";
 import { getI18n } from "../../i18n";
 import { loadHelp } from "../../lib/help";
-import { landingShot } from "../../lib/landingShots";
 
 const { t, group, path, locale } = getI18n(Astro.url);
-
-// Link the compatibility article only when it exists; otherwise the Help home.
 const { docs } = await loadHelp(locale);
 const requirementsHref = docs.some((doc) => doc.id === "is-my-site-compatible") ? "/help/is-my-site-compatible/" : "/help/";
 
-const steps = ["download", "open", "skill"].map((key) => ({
-  key,
-  title: t(`home.setup.steps.${key}.title`),
-}));
-const projects = await landingShot("setup-projects");
+const labels = {
+  paths: t("home.setup.pathsLabel"),
+  existing: t("home.setup.existing"),
+  newSite: t("home.setup.newSite"),
+  existingBody: t("home.setup.existingBody"),
+  newBody: t("home.setup.newBody"),
+  compat: t("home.setup.compat"),
+  starterGuide: t("home.setup.starterGuide"),
+  panelExisting: t("home.setup.panelExisting"),
+  panelNew: t("home.setup.panelNew"),
+  guide: t("home.setup.guide"),
+  copy: t("home.setup.copy"),
+  copied: t("home.setup.copied"),
+  copyCommand: t("home.setup.copyCommand"),
+  copyPrompt: t("home.setup.copyPrompt"),
+  terminal: t("home.setup.terminal"),
+  agent: t("home.setup.agent"),
+  command: t("home.setup.command"),
+  prompt: t("home.setup.prompt"),
+  noteBefore: t("home.setup.noteBefore"),
+  noteLink: t("home.setup.noteLink"),
+  starterTitle: t("home.setup.starterTitle"),
+  starterSteps: t("home.setup.starterSteps"),
+};
 ---
 
-<!--
-  After resurf.so: one large sand panel, centred — the title, then the three steps as pill tabs, the
-  requirements, and a laptop whose screen shows the chosen step (cut off by the panel's bottom edge).
-  Step 2 is the real Projects screen; steps 1 and 3 are small panels built from real copy and the
-  commands in the "Set up with the agent skill" article.
--->
-<section id="setup" aria-labelledby="setup-title">
-  <div class="frame-cell px-6 pt-16 md:px-10 md:pt-20">
-    <div class="relative isolate overflow-hidden rounded-xl border border-line bg-sand px-6 pt-12 text-center md:px-10 md:pt-16 lg:px-16">
-      <!-- Painted backdrop across the whole panel under an even night tint (no fade), so light text reads on it. -->
-      <Painting id="alps" class="-z-10" />
-      <div class="absolute inset-0 -z-10 bg-night/45" aria-hidden="true"></div>
-      <h2 id="setup-title" class="mx-auto mb-6 max-w-3xl text-title tracking-display text-on-night">{t("home.setup.title")}</h2>
-
-      <SetupSteps client:visible steps={steps} label={t("home.setup.tabsLabel")} aspect={`${projects.width} / ${projects.height}`}>
-        <p slot="after-body" class="m-0 mt-4 text-small text-on-night/80">
-          {t("home.setup.requirements")}
-          {" · "}
-          <a class="link text-on-night" href={path(requirementsHref)}>{t("home.setup.requirementsLink")}</a>
-        </p>
-
-        <div slot="screen-download" class="flex size-full flex-col items-center gap-5 bg-surface px-4 pt-16 text-center sm:px-8 md:pt-24">
-          <BearMark class="h-12 w-auto shrink-0 text-ink" />
-          <DownloadButton client:visible labels={group("download")} />
-          <p class="m-0 text-small text-muted">{t("home.setup.downloadShot")}</p>
-        </div>
-        <div slot="screen-open" class="size-full">
-          <AppShot shot={projects} alt={t("home.setup.shotAlt")} sizes="(min-width: 64rem) 56rem, 100vw" class="size-full rounded-none border-0" />
-        </div>
-        {/* On small screens, lay out at a wider canvas then scale down so the command stays readable. */}
-        <div slot="screen-skill" class="size-full overflow-hidden bg-night-raised">
-          <div class="flex h-full origin-top-left flex-col gap-6 px-8 pt-12 text-left font-mono text-small text-on-night max-md:w-[130%] max-md:scale-75 md:size-full md:px-12 md:pt-16">
-            <div>
-              <p class="m-0 text-label text-on-night/60">{t("home.setup.skillShot.repo")}</p>
-              <p class="m-0 mt-2 break-all"><span class="text-on-night/60" aria-hidden="true">$ </span>npx skills add Blaise1030/orso --skill setup-orso</p>
-            </div>
-            <div>
-              <p class="m-0 text-label text-on-night/60">{t("home.setup.skillShot.ask")}</p>
-              <p class="m-0 mt-2"><span class="text-on-night/60" aria-hidden="true">&gt; </span>{t("home.setup.skillShot.prompt")}</p>
-            </div>
-          </div>
-        </div>
-      </SetupSteps>
-    </div>
+<section class="relative isolate bg-background py-setup" id="setup" aria-labelledby="setup-title">
+  <div class="setup-art pointer-events-none absolute inset-x-0 -inset-y-setup-bleed overflow-hidden" aria-hidden="true">
+    <Painting id="dusk" class="setup-art-soft" />
+    <Painting id="dusk" class="setup-art-sharp" />
+    <div class="setup-shade absolute inset-0 bg-night/70"></div>
+  </div>
+  <div class="relative z-10 mx-auto w-full max-w-6xl px-6 md:px-10">
+    <SetupPaths
+      client:visible
+      labels={labels}
+      download={group("download")}
+      compatHref={path(requirementsHref)}
+      starterHref={path("/help/create-your-first-site/")}
+      guideHref={path("/help/set-up-with-the-agent-skill/")}
+      handHref={path("/help/set-up-by-hand/")}
+    >
+      <Fragment slot="title">{t("home.setup.title")}</Fragment>
+    </SetupPaths>
   </div>
 </section>

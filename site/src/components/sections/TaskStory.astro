@@ -1,70 +1,85 @@
 ---
-import AppShot from "../vue/AppShot.vue";
-import ShotSlideshow from "../vue/ShotSlideshow.vue";
+import Walkthrough from "../vue/Walkthrough.vue";
 import { getI18n } from "../../i18n";
-import { landingShot, type LandingShotId } from "../../lib/landingShots";
+import { landingShot } from "../../lib/landingShots";
+import { paintingUrl } from "../../lib/paintings";
 
-const { t, group } = getI18n(Astro.url);
+const { t } = getI18n(Astro.url);
 
-type SlideCopy = { alt: string; caption: string };
-
-/** A slideshow's slides, in order, each with its alt text and caption from `home.taskStory.steps.<step>.slides`. */
-async function slides(step: string, ids: Record<string, LandingShotId>) {
-  const copy = group<Record<string, SlideCopy>>(`home.taskStory.steps.${step}.slides`);
-  return Promise.all(Object.entries(ids).map(async ([key, id]) => ({ shot: await landingShot(id), ...copy[key]! })));
-}
-
-// Steps 1 and 2 play a short clip of the action (the still shows with reduced motion);
-// 3 and 4 step through the screens a reviewer and a publisher see.
 const steps = [
-  { key: "start", shot: await landingShot("task-new") },
-  { key: "edit", shot: await landingShot("task-edit") },
-  {
-    key: "review",
-    slides: await slides("review", { inbox: "review-inbox", conversation: "review-conversation", changes: "review-changes" }),
-  },
-  { key: "publish", slides: await slides("publish", { approved: "task-publish", merged: "task-merged" }) },
+  { key: "start", id: "task-new" as const, play: true },
+  { key: "edit", id: "task-edit" as const, play: true },
+  { key: "review", id: "review-changes" as const },
+  { key: "publish", id: "task-publish" as const },
 ];
-const points = ["first", "second"];
-const sizes = "(min-width: 72rem) 68rem, 100vw";
+
+const walkSteps = await Promise.all(
+  steps.map(async (step) => ({
+    key: step.key,
+    title: t(`home.taskStory.steps.${step.key}.title`),
+    body: t(`home.taskStory.steps.${step.key}.body`),
+    shot: await landingShot(step.id),
+    alt: t(`home.taskStory.steps.${step.key}.shotAlt`),
+    play: Boolean(step.play),
+  })),
+);
+
+const tourIds = [
+  { key: "preview", id: "studio-preview" as const, title: "home.hero.tour.slides.preview.label", body: "home.hero.tour.slides.preview.caption", alt: "home.hero.shotAlt" },
+  { key: "start", id: "task-new" as const, title: "home.taskStory.steps.start.title", body: "home.taskStory.steps.start.body", alt: "home.taskStory.steps.start.shotAlt", play: true },
+  { key: "edit", id: "task-edit" as const, title: "home.taskStory.steps.edit.title", body: "home.taskStory.steps.edit.body", alt: "home.taskStory.steps.edit.shotAlt", play: true },
+  { key: "review-inbox", id: "review-inbox" as const, title: "home.hero.tour.slides.reviews.label", body: "home.hero.tour.slides.reviews.caption", alt: "home.taskStory.steps.review.slides.inbox.alt" },
+  { key: "review-conversation", id: "review-conversation" as const, title: "home.hero.tour.slides.reviews.label", body: "home.taskStory.steps.review.slides.conversation.caption", alt: "home.taskStory.steps.review.slides.conversation.alt" },
+  { key: "review", id: "review-changes" as const, title: "home.taskStory.steps.review.title", body: "home.taskStory.steps.review.body", alt: "home.taskStory.steps.review.shotAlt" },
+  { key: "publish", id: "task-publish" as const, title: "home.taskStory.steps.publish.title", body: "home.taskStory.steps.publish.body", alt: "home.taskStory.steps.publish.shotAlt" },
+  { key: "merged", id: "task-merged" as const, title: "home.hero.tour.slides.publish.label", body: "home.taskStory.steps.publish.slides.merged.caption", alt: "home.taskStory.steps.publish.slides.merged.alt" },
+] as const;
+
+const screens = await Promise.all(
+  tourIds.map(async (screen) => ({
+    key: screen.key,
+    title: t(screen.title),
+    body: t(screen.body),
+    label: t(screen.title),
+    shot: await landingShot(screen.id),
+    alt: t(screen.alt),
+    play: "play" in screen,
+  })),
+);
+
+const labels = {
+  tour: t("home.hero.tour.label"),
+  close: t("home.taskStory.tour.close"),
+  pause: t("home.hero.tour.pause"),
+  play: t("home.hero.tour.play"),
+  previous: t("home.hero.tour.previous"),
+  next: t("home.hero.tour.next"),
+  zoomIn: t("home.taskStory.tour.zoomIn"),
+  zoomOut: t("home.taskStory.tour.zoomOut"),
+};
 ---
 
-<!--
-  Each step has three frame rows: number, title and
-  a one-line intro; the step's visual full width (a clip, or a slideshow of screens); two explanation
-  points side by side (stacked below md).
--->
-<section id="how-it-works" aria-labelledby="taskstory-title">
-  <h2 id="taskstory-title" class="sr-only">{t("home.taskStory.title")}</h2>
-
-  {steps.map((step, index) => (
-    <article aria-labelledby={`taskstory-${step.key}`}>
-      <header class:list={["frame-cell px-6 pb-4 md:px-10", index === 0 ? "pt-10" : "pt-16 md:pt-20"]}>
-        <p class="font-mono text-label text-muted">{String(index + 1).padStart(2, "0")}</p>
-        <h3 id={`taskstory-${step.key}`} class="mt-4 max-w-3xl font-display text-title font-normal tracking-display text-ink">
-          {t(`home.taskStory.steps.${step.key}.title`)}
-        </h3>
-        <p class="mt-4 max-w-measure text-body text-muted">{t(`home.taskStory.steps.${step.key}.body`)}</p>
-      </header>
-
-      <div class="frame-cell min-w-0 px-0 pt-6 pb-4 md:py-8 lg:px-8">
-        {step.slides ? (
-          <ShotSlideshow client:visible slides={step.slides} label={t(`home.taskStory.steps.${step.key}.title`)} sizes={sizes} />
-        ) : (
-          <figure class="m-0">
-            <AppShot shot={step.shot!} alt={t(`home.taskStory.steps.${step.key}.shotAlt`)} sizes={sizes} play />
-          </figure>
-        )}
-      </div>
-
-      <ul class="frame-cell m-0 grid list-none gap-4 px-4 py-0 md:grid-cols-2 md:px-6">
-        {points.map((point) => (
-          <li class="min-w-0 rounded-xl bg-sand p-8">
-            <h4 class="text-body font-medium text-ink">{t(`home.taskStory.steps.${step.key}.points.${point}.title`)}</h4>
-            <p class="mt-2 max-w-measure text-small text-muted">{t(`home.taskStory.steps.${step.key}.points.${point}.body`)}</p>
-          </li>
-        ))}
-      </ul>
-    </article>
-  ))}
+<section class="frame-cell px-4 py-16 md:px-5 md:py-20" id="how-it-works" aria-labelledby="taskstory-title">
+  <Walkthrough
+    client:visible
+    steps={walkSteps}
+    screens={screens}
+    labels={labels}
+    watchLabel={t("home.taskStory.watch")}
+    enlargeLabel={t("home.taskStory.enlarge")}
+      painting={paintingUrl("cedar")}
+  >
+    <Fragment slot="title">{t("home.taskStory.title")}</Fragment>
+  </Walkthrough>
+  <!-- Keep the step copy in the static HTML for readers without JavaScript. -->
+  <noscript>
+    <ol class="mt-8 list-decimal space-y-4 pl-5">
+      {walkSteps.map((step) => (
+        <li>
+          <strong>{step.title}</strong>
+          <p>{step.body}</p>
+        </li>
+      ))}
+    </ol>
+  </noscript>
 </section>

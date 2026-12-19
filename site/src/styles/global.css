@@ -14,6 +14,10 @@
  * Keep each token on one line: scripts/design-tokens.test.mjs allows colour literals only on
  * custom-property lines in this file.
  */
+@theme inline {
+  --color-background: var(--color-surface);
+}
+
 @theme static {
   /* Colour: proof paper, ink, hairlines. Status colours carry meaning, not decoration. */
   --color-surface: #ffffff;
@@ -35,8 +39,16 @@
   --color-night-raised: #242427;
   --color-night-line: #3f3f46;
   --color-night-ghost: #2f2f36;
+  --color-terminal-close: #ff5f57;
+  --color-terminal-minimize: #febc2e;
+  --color-alpha: #ffcf70;
+  --color-terminal-expand: #28c840;
+  --color-terminal-prompt: #96dfb3;
+  --color-claude: #ed9876;
   --color-on-night: #fafafa;
   --color-on-night-muted: #a1a1aa;
+  --color-hero-mobile-shade: color-mix(in oklab, var(--color-night) 65%, transparent);
+  --color-header-on-hero: var(--color-on-night);
   --color-status-draft: #b45309;
   --color-status-review: #2563eb;
   --color-status-live: #15803d;
@@ -79,6 +91,9 @@
   --spacing-gutter-wide: 2.5rem;
   --spacing-section: 4.5rem;
   --spacing-section-wide: 7rem;
+  --spacing-setup: clamp(14rem, 18vw, 17rem);
+  --spacing-setup-bleed: clamp(6rem, 10vw, 10rem);
+  --blur-setup: 4rem;
   --spacing-header: 3.25rem;
   --spacing-rise: 0.75rem;
   --spacing-handle: 0.5rem;
@@ -100,6 +115,7 @@
   --ease-gentle: cubic-bezier(0.22, 0.61, 0.36, 1);
   --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
   --transition-duration-quick: 160ms;
+  --transition-duration-switch: 200ms;
   --transition-duration-gentle: 320ms;
   --transition-duration-slow: 700ms;
   --motion-stagger: 45ms;
@@ -155,6 +171,17 @@
     color-scheme: light dark;
     scroll-padding-top: calc(var(--spacing-header) + var(--spacing-gutter));
     -webkit-text-size-adjust: 100%;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html[data-home] {
+      scroll-behavior: smooth;
+    }
+  }
+  html[data-home], html[data-home] * {
+    scrollbar-width: none;
+  }
+  html[data-home]::-webkit-scrollbar, html[data-home] *::-webkit-scrollbar {
+    display: none;
   }
   body {
     background-color: var(--color-surface);
@@ -274,6 +301,181 @@
 .logo-track:hover { animation-play-state: paused; }
 
 /*
+ * Hero landscape: the Alps slowly approach while two mist banks drift across the valley.
+ * Transform-only loops, paused off screen or by the control, and held still under reduced motion.
+ * A still, blurred copy of the painting sits under the sharp one so the edges dissolve.
+ */
+[data-home-header][data-over-hero] > [aria-hidden="true"] {
+  opacity: 0;
+}
+[data-home-header][data-over-hero] > .page {
+  --color-ink: var(--color-header-on-hero);
+  --color-muted: var(--color-header-on-hero);
+  --color-surface: var(--color-night);
+  --color-mist: var(--color-night-ghost);
+  --ui-text: var(--color-ink);
+  --ui-text-toned: var(--color-muted);
+  --ui-text-highlighted: var(--color-ink);
+  --ui-text-muted: var(--color-muted);
+  --ui-bg: var(--color-night);
+  --ui-bg-elevated: var(--color-night-raised);
+}
+.hero-painted {
+  margin-top: calc(-1 * (var(--spacing-header) + 1.5rem));
+  padding-top: calc(var(--spacing-header) + 1.5rem + 3.5rem);
+}
+@media (min-width: 48rem) {
+  .hero-painted {
+    padding-top: calc(var(--spacing-header) + 1.5rem + 5rem);
+  }
+}
+.hero-landscape-stage {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: min(68rem, 100%);
+  overflow: hidden;
+  /* Fade the painting and its dark base together into the page. */
+  mask-image: linear-gradient(
+    to top,
+    transparent,
+    color-mix(in oklab, black 4%, transparent) 6%,
+    color-mix(in oklab, black 15%, transparent) 12%,
+    color-mix(in oklab, black 31%, transparent) 18%,
+    color-mix(in oklab, black 69%, transparent) 30%,
+    color-mix(in oklab, black 85%, transparent) 36%,
+    color-mix(in oklab, black 96%, transparent) 42%,
+    black 48%
+  );
+}
+.hero-landscape {
+  mask-image: linear-gradient(to bottom, transparent, black 9%);
+}
+.hero-scrim {
+  background:
+    radial-gradient(ellipse 52% 48% at 50% 22%, color-mix(in oklab, var(--color-night) 68%, transparent), transparent 72%),
+    color-mix(in oklab, var(--color-night) 22%, transparent);
+}
+@media (width < 48rem) {
+  .hero-scrim {
+    background: linear-gradient(to bottom, var(--color-hero-mobile-shade) 65%, transparent);
+  }
+}
+.hero-peaks-soft {
+  filter: blur(1.75rem);
+  transform: scale(1.1);
+  -webkit-mask-image: radial-gradient(ellipse 94% 90% at 50% 48%, transparent 68%, black 100%);
+  mask-image: radial-gradient(ellipse 94% 90% at 50% 48%, transparent 68%, black 100%);
+}
+.hero-peaks-frame {
+  -webkit-mask-image: radial-gradient(ellipse 100% 100% at 50% 50%, black 86%, transparent 100%);
+  mask-image: radial-gradient(ellipse 100% 100% at 50% 50%, black 86%, transparent 100%);
+}
+.hero-peaks {
+  transform-origin: 50% 44%;
+}
+.footer-wash {
+  --footer-links-end: 80%;
+  background: linear-gradient(
+    to bottom,
+    var(--color-surface),
+    color-mix(in oklab, var(--color-surface) 76%, transparent) 23%,
+    color-mix(in oklab, var(--color-surface) 94%, transparent) 45%,
+    color-mix(in oklab, var(--color-surface) 88%, transparent) var(--footer-links-end),
+    color-mix(in oklab, var(--color-night) 38%, transparent) 96%
+  );
+}
+@media (width >= 64rem) {
+  .footer-wash {
+    --footer-links-end: 65%;
+  }
+}
+.setup-art {
+  --fade: calc(var(--spacing-setup) * 1.15 + var(--spacing-setup-bleed));
+  /* Mirror the same gently eased opacity curve at both ends. */
+  --setup-ramp:
+    transparent 1%,
+    color-mix(in oklab, black 4%, transparent) calc(var(--fade) * .125),
+    color-mix(in oklab, black 15%, transparent) calc(var(--fade) * .25),
+    color-mix(in oklab, black 31%, transparent) calc(var(--fade) * .375),
+    color-mix(in oklab, black 69%, transparent) calc(var(--fade) * .625),
+    color-mix(in oklab, black 85%, transparent) calc(var(--fade) * .75),
+    color-mix(in oklab, black 96%, transparent) calc(var(--fade) * .875),
+    black var(--fade);
+  mask-image: linear-gradient(to bottom, var(--setup-ramp)), linear-gradient(to top, var(--setup-ramp));
+  mask-composite: intersect;
+}
+@media (prefers-color-scheme: light) {
+  .setup-shade {
+    background: radial-gradient(
+      ellipse 45% 55% at 28% 50%,
+      color-mix(in oklab, var(--color-night) 60%, transparent),
+      color-mix(in oklab, var(--color-night) 18%, transparent)
+    );
+  }
+}
+.setup-art-soft {
+  filter: blur(var(--blur-setup));
+  transform: scale(1.25);
+}
+.setup-art-sharp {
+  mask-image: inherit;
+  mask-composite: inherit;
+}
+.hero-mist {
+  mask-image: linear-gradient(90deg, black 12%, transparent 39%, transparent 61%, black 88%);
+}
+.hero-mist-bank {
+  position: absolute;
+  top: 16%;
+  left: -100%;
+  width: 200%;
+  height: 39%;
+  opacity: 0.85;
+}
+.hero-mist-bank-near {
+  top: 31%;
+  height: 27%;
+  opacity: 0.65;
+}
+.hero-landscape[data-drift] .hero-peaks {
+  animation: hero-approach 14s ease-in-out -5s alternate infinite;
+}
+.hero-landscape[data-drift] .hero-mist-bank {
+  animation: hero-mist 42s linear -12s infinite;
+}
+.hero-landscape[data-drift] .hero-mist-bank-near {
+  animation-duration: 26s;
+  animation-delay: -3s;
+}
+.hero-motion-pause {
+  width: 0.5rem;
+  height: 0.625rem;
+  border-inline: 2px solid currentColor;
+}
+.hero-motion-play {
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 0.3rem 0 0.3rem 0.5rem;
+  border-color: transparent transparent transparent currentColor;
+}
+@keyframes hero-approach {
+  from { transform: scale(1); }
+  to { transform: scale(1.115); }
+}
+@keyframes hero-mist {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(50%, 0, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-mist,
+  .hero-motion {
+    display: none;
+  }
+}
+
+/*
  * Release illustration (`RepoOpsArt`): its rows arrive one after another, hold, then fade together and
  * start over. One 12s cycle shared by every row, so the loop never drifts; `art-step-1` to
  * `art-step-6` differ only in when their row arrives. Static under prefers-reduced-motion.
@@ -317,41 +519,12 @@
   96%, 100% { opacity: 0; translate: 0 0; }
 }
 
-/*
- * Hero tour thumbnails: a small rounded capture that lifts slightly on hover; the current one gets an
- * accent ring. `tour-progress` is the hairline that fills along the current thumbnail's foot; the
- * tour moves on when it ends (it is not drawn under reduced motion, so nothing advances there).
- */
-@utility tour-thumb {
-  position: relative;
-  display: block;
-  width: 10rem;
-  aspect-ratio: 16 / 10;
-  overflow: hidden;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
-  cursor: pointer;
-  opacity: 0.7;
-  transition:
-    opacity var(--transition-duration-gentle) var(--ease-gentle),
-    translate var(--transition-duration-gentle) var(--ease-settle),
-    box-shadow var(--transition-duration-gentle) var(--ease-gentle);
-  &:hover {
-    opacity: 1;
-    translate: 0 -0.125rem;
-  }
-  &[aria-current="true"] {
-    opacity: 1;
-    box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-accent);
-  }
-}
 @utility tour-progress {
   position: absolute;
   inset-inline: 0;
-  bottom: 0;
+  top: 0;
   height: 2px;
-  background: var(--color-accent);
+  background: var(--ui-primary);
   transform-origin: left;
   animation-name: tour-progress;
   animation-timing-function: linear;
@@ -424,6 +597,53 @@
   transition: scale var(--transition-duration-quick) var(--ease-gentle);
   &:active {
     scale: 0.97;
+  }
+}
+
+.setup-copy {
+  min-width: 6rem;
+  justify-content: center;
+}
+.setup-copy[data-copied="true"] {
+  color: var(--color-terminal-prompt);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .setup-switch:not(:has(:focus-visible)) .setup-selection {
+    transition: translate var(--transition-duration-switch) var(--ease-settle);
+  }
+  .setup-copy:not(:focus-visible) {
+    transition: scale var(--transition-duration-quick) var(--ease-gentle),
+      color var(--transition-duration-quick) var(--ease-gentle);
+  }
+  .walk-preview:active:not(:focus-visible) .walk-zoom {
+    scale: 0.95;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .walk-zoom {
+    opacity: 0;
+  }
+  .walk-preview:is(:hover, :focus-visible) .walk-zoom {
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .walk-preview:not(:focus-visible) .walk-zoom {
+      transition: opacity var(--transition-duration-quick) var(--ease-gentle),
+        scale var(--transition-duration-quick) var(--ease-settle);
+    }
+    .walk-preview:not(:hover, :focus-visible) .walk-zoom {
+      scale: 0.92;
+    }
+    .guide-link [data-slot="trailingIcon"],
+    [data-home] #site-footer a[target="_blank"] [data-slot="trailingIcon"] {
+      transition: translate var(--transition-duration-quick) var(--ease-settle);
+    }
+    .guide-link:hover [data-slot="trailingIcon"] {
+      translate: 0.1875rem 0;
+    }
+    [data-home] #site-footer a[target="_blank"]:hover [data-slot="trailingIcon"] {
+      translate: 0.125rem -0.125rem;
+    }
   }
 }
 

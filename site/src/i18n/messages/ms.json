@@ -72,6 +72,7 @@
       "body": "Pasukan anda menyunting laman secara visual dalam Orso. Anda menyemak setiap perubahan sebagai pull request.",
       "secondary": "Tonton lawatan",
       "note": "Percuma dan sumber terbuka · Kandungan anda kekal di GitHub",
+      "landingAlt": "Orso memaparkan laman tembikar di sebelah pembantu penyuntingan, dengan perkataan “home” dipilih dalam tajuk.",
       "shotAlt": "Pratonton laman studio seni bina dalam Orso dengan pengenalan yang dipilih dan dipendekkan oleh pembantu.",
       "tour": {
         "label": "Lawatan produk",
@@ -123,6 +124,10 @@
           "description": "Semak pull request, kemudian satu butang menyiarkannya.",
           "alt": "Menu perubahan Orso di atas pratonton, menyenaraikan laman langsung dan draf terbuka, di sebelah Review dan Publish."
         }
+      },
+      "landscape": {
+        "pause": "Jeda animasi gunung",
+        "play": "Mainkan animasi gunung"
       }
     },
     "logos": {
@@ -136,11 +141,11 @@
       "outro": "Fail yang sama. Sejarah yang sama. Proses deploy yang sama."
     },
     "taskStory": {
-      "title": "Daripada permintaan hingga halaman langsung, menggunakan aliran kerja terbukti yang diandalkan pembangun.",
+      "title": "Bagaimana catatan disiarkan",
       "steps": {
         "start": {
           "title": "Mulakan tugasan",
-          "body": "Laman langsung tidak boleh disunting terus. Setiap perubahan bermula sebagai tugasan, dan rakan sepasukan boleh mengambil mana-mana tugasan terbuka daripada menu Tasks.",
+          "body": "Namakan catatan “Launch week” dan tambah ringkasan untuk pasukan. Orso memberi tugasan itu cabang sendiri supaya laman langsung kekal seperti asal.",
           "points": {
             "first": {
               "title": "Namakan perubahan",
@@ -154,8 +159,8 @@
           "shotAlt": "Panel New task dalam Orso, dengan tajuk \"New post: Launch week\" dan penerangan ringkas yang ditaip."
         },
         "edit": {
-          "title": "Sunting, atau minta ejen",
-          "body": "Borang untuk suntingan harian, ejen untuk yang lain.",
+          "title": "Tulis catatan",
+          "body": "Tulis dalam editor, masukkan imej muka depan dan semak reka letak pada telefon. Untuk perubahan lebih besar, minta ejen pengekodan dalam Orso.",
           "points": {
             "first": {
               "title": "Borang dan teks kaya",
@@ -169,8 +174,8 @@
           "shotAlt": "Catatan Launch week dibuka dalam editor Content Orso: medannya di sebelah kiri, pratonton langsung halaman di sebelah kanan."
         },
         "review": {
-          "title": "Anda menyemaknya",
-          "body": "Tugasan masuk ke peti masuk Reviews anda.",
+          "title": "Semak perubahan",
+          "body": "Kongsi pratonton untuk membuka draf semakan. Rakan sepasukan boleh menyemak catatan, meluluskannya atau menghantarnya semula dengan nota.",
           "points": {
             "first": {
               "title": "Semak pratonton",
@@ -194,11 +199,12 @@
               "alt": "What changed untuk tugasan itu: catatan launch-week.md yang baharu, setiap baris tambahan diserlahkan.",
               "caption": "What changed ialah diff yang sama dengan yang ada pada pull request."
             }
-          }
+          },
+          "shotAlt": "Orso menunjukkan fail Markdown baharu untuk catatan pelancaran, dengan baris yang berubah diserlahkan."
         },
         "publish": {
           "title": "Publish",
-          "body": "Sebaik diluluskan, menyiarkannya hanya satu klik.",
+          "body": "Selepas semakan selesai, Publish menggabungkan perubahan. Proses yang sama yang men-deploy kod anda kini menerbitkan catatan itu.",
           "points": {
             "first": {
               "title": "Gabung ke main",
@@ -218,34 +224,43 @@
               "alt": "Tugasan yang sama ditandakan Published, dengan pautan ke pratonton yang di-deploy dan pull request-nya di GitHub.",
               "caption": "Diterbitkan. Deploy sedia ada anda menyiarkannya."
             }
-          }
+          },
+          "shotAlt": "Catatan Launch week yang diluluskan dengan arahan Publish dibuka."
         }
+      },
+      "watch": "Tonton lawatan",
+      "enlarge": "Besarkan tangkapan skrin untuk {title}",
+      "tour": {
+        "close": "Tutup lawatan",
+        "zoomIn": "Zum masuk",
+        "zoomOut": "Zum keluar"
       }
     },
     "setup": {
-      "title": "Sediakan dalam masa satu petang",
-      "steps": {
-        "download": {
-          "title": "Muat turun aplikasi Mac."
-        },
-        "open": {
-          "title": "Buka repo anda."
-        },
-        "skill": {
-          "title": "Jalankan skill persediaan."
-        }
-      },
-      "requirements": "macOS 11 atau lebih baharu · Astro 7 · repo GitHub",
-      "requirementsLink": "Adakah laman saya serasi?",
-      "shotAlt": "Skrin Projects Orso, dengan repositori acme/site sedia untuk dibuka.",
-      "shotCaption": "Buka mana-mana repo yang boleh anda push, atau mulakan daripada templat Astro.",
-      "tabsLabel": "Langkah persediaan",
-      "downloadShot": "Binaan Apple Silicon dan Intel",
-      "skillShot": {
-        "repo": "Dalam repo laman anda",
-        "ask": "Kemudian minta ejen pengekodan anda",
-        "prompt": "Set up this site for orso."
-      }
+      "title": "Sediakan Orso",
+      "pathsLabel": "Pilih titik mula",
+      "existing": "Laman sedia ada",
+      "newSite": "Laman baharu",
+      "existingBody": "Sambungkan repo GitHub yang sudah anda guna. Jalankan arahan dalam folder projek, kemudian minta ejen pengekodan menyediakan medan yang boleh disunting.",
+      "newBody": "Mulakan dengan halaman utama dan blog pada Mac anda. Cuba kawalan reka bentuk dan tulis catatan pertama sebelum menyambung GitHub.",
+      "compat": "Semak keserasian laman",
+      "starterGuide": "Baca panduan permulaan",
+      "panelExisting": "Persediaan projek",
+      "panelNew": "Cipta daripada templat",
+      "guide": "Panduan",
+      "copy": "Salin",
+      "copied": "Disalin",
+      "copyCommand": "Salin arahan persediaan",
+      "copyPrompt": "Salin gesaan ejen",
+      "terminal": "Terminal · zsh",
+      "agent": "Claude Code",
+      "command": "npx skills add Blaise1030/orso --skill setup-orso",
+      "prompt": "Set up this site for orso.",
+      "noteBefore": "Semak fail orso.yml yang dicadangkan, kemudian buka repo dalam Orso. Anda juga boleh ",
+      "noteLink": "menyediakannya secara manual",
+      "starterTitle": "Rangka kerja yang disokong",
+      "starterSteps": "Dalam Orso, pilih Create from a template dan pilih Astro starter. Namakan laman anda dan pilih Create project.",
+      "requirementsLink": "Adakah laman saya serasi?"
     },
     "faq": {
       "title": "Soalan, terjawab.",

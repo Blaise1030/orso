@@ -28,8 +28,8 @@ const rows = [
 ];
 ---
 
-<section class="frame-cell py-16 md:py-20" id="logos" aria-labelledby="logos-title">
-  <div class="mx-auto flex max-w-measure flex-col items-center px-6 text-center">
+<section class="frame-cell grid grid-cols-1 items-center gap-10 pt-section pb-16 md:pt-section-wide md:pb-20 lg:grid-cols-[2fr_3fr] lg:gap-16 lg:px-10" id="logos" aria-labelledby="logos-title">
+  <div class="mx-auto max-w-measure px-6 text-center lg:px-0 lg:text-left">
     <h2 id="logos-title" class="text-title tracking-display text-ink">
       {t("home.logos.title")}
     </h2>
@@ -37,7 +37,7 @@ const rows = [
   </div>
 
   {/* Always the masked marquee — not gated on prefers-reduced-motion. */}
-  <div class="mt-10 space-y-4 overflow-x-hidden mask-x-from-90%">
+  <div class="min-w-0 space-y-4 overflow-x-hidden mask-x-from-90%">
     {rows.map((row) => (
       <div>
         <h3 class="sr-only">{row.label}</h3>
