@@ -68,7 +68,7 @@ onBeforeUnmount(() => {
     >
       <!-- The window keeps the first screen's proportions; every screen fills it from the top-left. -->
       <div
-        class="relative isolate transform-gpu overflow-hidden rounded-sm sm:rounded-md"
+        class="relative isolate transform-gpu overflow-hidden rounded-sm border border-line sm:rounded-md"
         @mouseenter="holding = true"
         @mouseleave="holding = false"
         :style="{ aspectRatio: `${props.slides[0]?.shot.width} / ${props.slides[0]?.shot.height}` }"
