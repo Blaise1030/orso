@@ -37,6 +37,8 @@ export type orsoEnv = {
     addReviewPr: (seed: import("./githubStub").ReviewPrSeed) => void;
     /** Close a seeded PR: gone from open listings, `closed` everywhere else. */
     closeReviewPr: (number: number) => void;
+    /** Rename a PR the daemon opened, as an edit on GitHub. */
+    renamePr: (number: number, title: string) => void;
     reviewPosts: () => import("./githubStub").ReviewPost[];
     commentPosts: () => { path: string; body: { body?: string } }[];
     /** Commits made through the stub's Git Data API (e.g. on `orso-review-assets`). */
@@ -467,6 +469,7 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
       setGraphqlStatus: (status) => stub.setGraphqlStatus(status),
       addReviewPr: (seed) => stub.addReviewPr(seed),
       closeReviewPr: (number) => stub.closeReviewPr(number),
+      renamePr: (number, title) => stub.renamePr(number, title),
       reviewPosts: () => stub.reviewPosts(),
       addSitePage: (path, html) => stub.addSitePage(path, html),
       commentPosts: () => stub.commentPosts(),

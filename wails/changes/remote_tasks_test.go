@@ -331,7 +331,7 @@ func TestActiveOnAMarkedBranchIsTheTaskWithoutGithub(t *testing.T) {
 	}
 	gitCLI(t, work, "config", "branch.feature/y.orsoTask", "true")
 	gitCLI(t, work, "config", "branch.feature/y.description", "Feature Y")
-	if a := must(Active(work)); a.Branch != "feature/y" || a.Title != "Feature Y" {
+	if a := must(Active(work)); a.Branch != "feature/y" || a.Title != "Feature/y" {
 		t.Fatal(a)
 	}
 }

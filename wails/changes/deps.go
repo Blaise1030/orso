@@ -51,10 +51,11 @@ type PullRequest struct {
 	Draft   bool
 }
 
-// PRRef is a pull request's state and head commit (src/github PrRef).
+// PRRef is a pull request's state, head commit and title (src/github PrRef).
 type PRRef struct {
 	State   string
 	HeadSHA string
+	Title   string
 }
 
 // PRStatus is GET /api/changes/{branch}/status's pr (src/github PrStatus).

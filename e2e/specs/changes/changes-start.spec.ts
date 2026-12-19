@@ -24,9 +24,8 @@ test("starts a change, checkpoints on the branch, suffixes collisions", async ({
   await expect(page.getByTestId("active-change")).toHaveText("Launch week");
 
   expect(git(projectDir, ["branch", "--show-current"])).toBe("content/launch-week");
-  expect(git(projectDir, ["config", "--get", "branch.content/launch-week.description"])).toBe(
-    "Launch week",
-  );
+  // The title is derived from the branch: nothing is stored in git config (F5.3).
+  expect(() => git(projectDir, ["config", "--get", "branch.content/launch-week.description"])).toThrow();
 
   // Fake CLI turn-end hook → git::checkpoint, not a raw git commit.
   await chatCheckpoint(orso, "edit the notes");
@@ -53,5 +52,6 @@ test("starts a change, checkpoints on the branch, suffixes collisions", async ({
   await expect
     .poll(() => git(projectDir, ["branch", "--show-current"]))
     .toBe("content/launch-week-2");
-  await expect(page.getByTestId("active-change")).toHaveText("Launch week");
+  // Unshared, the title is the branch name made readable, suffix included (F5.2).
+  await expect(page.getByTestId("active-change")).toHaveText("Launch week 2");
 });

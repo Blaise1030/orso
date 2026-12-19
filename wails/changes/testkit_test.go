@@ -217,7 +217,7 @@ func (g *fakeGitHub) PRRef(_, branch string) (*PRRef, error) {
 	if p == nil {
 		return nil, err
 	}
-	return &PRRef{State: p.state(), HeadSHA: p.SHA}, nil
+	return &PRRef{State: p.state(), HeadSHA: p.SHA, Title: p.Title}, nil
 }
 
 func (g *fakeGitHub) PRStatus(repo, branch string) (*PRStatus, error) {

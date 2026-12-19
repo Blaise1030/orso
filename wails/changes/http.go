@@ -355,8 +355,13 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 		}
 		for i, c := range changes {
 			// A PR for other commits belongs to an earlier change that had this name.
-			if st := states[i]; st != nil && PRMatches(p.Dir, c.Branch, st.HeadSHA) {
+			st := states[i]
+			matches := st != nil && PRMatches(p.Dir, c.Branch, st.HeadSHA)
+			if matches {
 				items[i]["prState"] = st.State
+			}
+			if t := prTitle(st, matches); t != "" {
+				items[i]["title"] = t
 			}
 		}
 		for _, pull := range pr.pulls {
@@ -390,7 +395,32 @@ func (s *Service) active(w http.ResponseWriter, r *http.Request) {
 	if err == nil && change == nil {
 		err = platform.Enoent("no active change")
 	}
+	if err == nil {
+		s.titleByPR(p, change)
+	}
 	platform.Reply(w, http.StatusOK, change, err)
+}
+
+// prTitle is st's title when st is the branch's PR: open (even with commits not fetched yet, so
+// no prState), or holding the branch's work (matches). A merged or closed PR for other commits
+// belonged to an earlier change of that name. "" otherwise.
+func prTitle(st *PRRef, matches bool) string {
+	if st == nil || (st.State == PRMerged || st.State == PRClosed) && !matches {
+		return ""
+	}
+	return strings.TrimSpace(st.Title)
+}
+
+// titleByPR retitles c after its PR, as GET /api/changes does; GitHub failing keeps c's title.
+func (s *Service) titleByPR(p platform.Project, c *Change) {
+	if p.Repo == "" || !s.GitHub.HasToken() {
+		return
+	}
+	if st := s.GitHub.PRStates(p.Repo, []string{c.Branch}, prStateTimeout); len(st) == 1 {
+		if t := prTitle(st[0], st[0] != nil && PRMatches(p.Dir, c.Branch, st[0].HeadSHA)); t != "" {
+			c.Title = t
+		}
+	}
 }
 
 // POST /api/changes/{branch}/switch {project, remote?} → {branch, title}. With remote it picks
@@ -413,6 +443,7 @@ func (s *Service) switchTo(w http.ResponseWriter, r *http.Request) {
 	}
 	if err == nil {
 		s.restartPreview(id)
+		s.titleByPR(p, change)
 	}
 	platform.Reply(w, http.StatusOK, change, err)
 }
@@ -443,8 +474,6 @@ func (s *Service) pickUp(id string, p platform.Project, branch string) (*Change,
 	if pull == nil {
 		return nil, platform.BadReq(branch + " is not the branch of an open task pull request")
 	}
-	// A new branch, or a local one becoming a task now, is titled after its PR.
-	retitle := !HasLocalBranch(p.Dir, branch) || !IsTaskBranch(p.Dir, branch)
 	if err := s.saveEdits(id, p, false); err != nil {
 		return nil, err
 	}
@@ -456,13 +485,8 @@ func (s *Service) pickUp(id string, p platform.Project, branch string) (*Change,
 	if err != nil {
 		return nil, err
 	}
-	if retitle {
-		if err := SetTitle(p.Dir, branch, pull.Title); err != nil {
-			return nil, err
-		}
-		if change, err = Get(p.Dir, branch); err != nil {
-			return nil, err
-		}
+	if t := strings.TrimSpace(pull.Title); t != "" {
+		change.Title = t
 	}
 	s.restartPreview(id)
 	return change, nil
@@ -544,6 +568,9 @@ func (s *Service) share(w http.ResponseWriter, r *http.Request) {
 		pr, err := s.findOrOpenPR(p, change)
 		if err != nil {
 			return nil, err
+		}
+		if t := strings.TrimSpace(pr.Title); t != "" {
+			change.Title = t
 		}
 		return map[string]any{"branch": change.Branch, "title": change.Title, "prUrl": pr.HTMLURL,
 			"protectionHint": s.protectionHint(id, p.Repo, DefaultBranch(p.Dir))}, nil
