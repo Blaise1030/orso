@@ -360,6 +360,11 @@
 }
 @media (prefers-color-scheme: light) {
   .setup-shade {
+    background: radial-gradient(
+      ellipse 45% 55% at 28% 50%,
+      color-mix(in oklab, var(--color-night) 60%, transparent),
+      color-mix(in oklab, var(--color-night) 18%, transparent)
+    );
     mask-image: linear-gradient(to bottom, transparent, black var(--spacing-setup), black calc(100% - var(--spacing-setup)), transparent);
   }
   .setup-edge {
