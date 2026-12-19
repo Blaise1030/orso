@@ -44,6 +44,15 @@ export interface Project {
   repo: string | null;
 }
 
+/** `GET /api/templates`: a starter a new project can be made from, in the gallery's order. */
+export interface Template {
+  id: string;
+  name: string;
+  description: string;
+  /** Icon key the gallery maps to an icon, e.g. "astro". */
+  framework: string;
+}
+
 /** `GET /api/checkpoints`: the history of the site `root` (`.` = whole repo), newest first. */
 export interface CheckpointLog {
   checkpoints: Checkpoint[];

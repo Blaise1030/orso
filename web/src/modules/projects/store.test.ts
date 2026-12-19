@@ -4,9 +4,9 @@ import { createPinia, setActivePinia } from "pinia";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 import type { Project } from "@/core/types";
 
-const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon, toastInfo: vi.fn() }));
+const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon, toastInfo: vi.fn(), toastError: vi.fn() }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
-vi.mock("@/lib/toast", () => ({ toast: { info: h.toastInfo, success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { info: h.toastInfo, success: vi.fn(), error: h.toastError } }));
 
 import { useProjectsStore } from "./store";
 
@@ -48,11 +48,28 @@ describe("projects store", () => {
     expect(store.loaded).toBe(false);
   });
 
+  it("loads the templates, and toasts when they can't be loaded", async () => {
+    const tpl = { id: "astro-starter", name: "Astro", description: "d", framework: "astro" };
+    const templates = vi.fn(async () => ({ templates: [tpl] }));
+    const store = setup({ templates });
+    await store.loadTemplates();
+    expect(store.templates).toEqual([tpl]);
+
+    const failing = setup({
+      templates: vi.fn(async () => {
+        throw new Error("daemon down");
+      }),
+    });
+    await failing.loadTemplates();
+    expect(failing.templates).toEqual([]);
+    expect(h.toastError).toHaveBeenCalledWith("daemon down");
+  });
+
   it("creates a project with a trimmed name", async () => {
     const createProject = vi.fn(async (name: string) => project("my-site", { name }));
     const store = setup({ createProject });
-    const created = await store.create("  My Site ");
-    expect(createProject).toHaveBeenCalledWith("My Site");
+    const created = await store.create("  My Site ", "astro-starter");
+    expect(createProject).toHaveBeenCalledWith("My Site", "astro-starter");
     expect(created.id).toBe("my-site");
     expect(store.projects).toHaveLength(1);
     expect(store.projects[0]!.name).toBe("My Site");

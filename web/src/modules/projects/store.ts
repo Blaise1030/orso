@@ -2,7 +2,7 @@ import { defineStore } from "pinia";
 import { onScopeDispose, ref } from "vue";
 import { toast } from "@/lib/toast";
 import { useDaemon } from "@/core/daemon";
-import type { Project } from "@/core/types";
+import type { Project, Template } from "@/core/types";
 import { errorMessage } from "@orso/utils";
 
 export const useProjectsStore = defineStore("projects", () => {
@@ -13,6 +13,7 @@ export const useProjectsStore = defineStore("projects", () => {
   const loaded = ref(false);
   const creating = ref(false);
   const error = ref<string | null>(null);
+  const templates = ref<Template[]>([]);
 
   async function load() {
     loading.value = true;
@@ -27,13 +28,22 @@ export const useProjectsStore = defineStore("projects", () => {
     }
   }
 
+  /** Load the starters the gallery offers, in the daemon's order. */
+  async function loadTemplates() {
+    try {
+      templates.value = (await daemon.api.templates()).templates;
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  }
+
   /** Create a project (the caller navigates to it). Throws on failure so the dialog can show the error. */
-  async function create(name: string): Promise<Project> {
+  async function create(name: string, template?: string): Promise<Project> {
     const trimmed = name.trim();
     if (!trimmed) throw new Error("Project name is required");
     creating.value = true;
     try {
-      const project = await daemon.api.createProject(trimmed);
+      const project = await daemon.api.createProject(trimmed, template);
       projects.value = [...projects.value.filter((p) => p.id !== project.id), project];
       return project;
     } finally {
@@ -92,6 +102,8 @@ export const useProjectsStore = defineStore("projects", () => {
     loaded,
     creating,
     error,
+    templates,
+    loadTemplates,
     cloneRepo,
     load,
     create,

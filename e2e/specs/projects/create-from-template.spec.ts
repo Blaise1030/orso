@@ -57,3 +57,31 @@ test("with the template repo empty, create answers GITHUB_ERR naming the templat
   expect(await projects(orso)).toEqual(before);
   expect(fs.existsSync(path.join(orso.tmp, "projects", "offline-site"))).toBe(false);
 });
+
+// Slice 2: F1.1, F1.3 — the gallery lists the daemon's templates, and Enter on a card opens the
+// New project dialog for it.
+test("the gallery's Astro card opens with Enter, names the template and creates the site", async ({ orso, page }) => {
+  // Create runs `npm install` for the template, as above.
+  test.setTimeout(600_000);
+  await page.goto(`${orso.origin}/?t=${orso.token}`);
+  const gallery = page.getByTestId("template-gallery");
+  const astro = gallery.getByRole("button", { name: /^Astro/ });
+  await expect(astro).toBeVisible();
+  await expect(gallery.getByRole("button")).toHaveCount((await templates(orso)).length);
+
+  await astro.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "New Astro site" })).toBeVisible();
+
+  await dialog.getByPlaceholder("Project name").fill("Gallery Site");
+  await dialog.getByRole("button", { name: "Create project" }).click();
+  await expect(page).toHaveURL(/\/p\/gallery-site\//, { timeout: 300_000 });
+  expect(fs.existsSync(path.join(orso.tmp, "projects", "gallery-site", "orso.yml"))).toBe(true);
+});
+
+async function templates(orso: orsoEnv): Promise<unknown[]> {
+  const res = await api(orso.origin, orso.token, "GET", "/api/templates");
+  expect(res.status).toBe(200);
+  return ((await res.json()) as { templates: unknown[] }).templates;
+}
