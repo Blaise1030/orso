@@ -259,7 +259,7 @@ onBeforeUnmount(() => {
           />
         </div>
         <div
-          class="mt-4 min-h-0 flex-1 overflow-auto"
+          class="mt-4 min-h-0 flex-1 overflow-auto max-md:flex max-md:flex-col"
           :class="zoomed ? 'cursor-zoom-out' : 'cursor-zoom-in'"
           @click="zoomed = !zoomed; playing = false"
         >
@@ -269,8 +269,8 @@ onBeforeUnmount(() => {
             sizes="90vw"
             eager
             :play="Boolean(tourShot.play) && playing && !reduced"
-            class="mx-auto overflow-hidden rounded-lg"
-            :class="zoomed ? 'w-[min(90rem,150%)]' : 'max-h-[70vh] w-auto max-w-full'"
+            class="mx-auto overflow-hidden rounded-lg max-md:my-auto max-md:shrink-0"
+            :class="zoomed ? 'w-[min(90rem,150%)]' : 'max-h-[70vh] w-full max-w-full md:w-auto'"
           />
         </div>
         <div class="mx-auto mt-6 max-w-measure text-center">
