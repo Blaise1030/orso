@@ -119,7 +119,12 @@ const languages = localeKeys.map((key) => ({
       href="#main">{t("site.skipToContent")}</a
     >
     {header && (
-      <header class="sticky top-0 z-40 bg-gradient-to-b from-surface from-55% to-transparent pb-6" transition:animate="none">
+      <header
+        class="sticky top-0 z-40 bg-gradient-to-b from-surface from-55% to-transparent pb-6"
+        data-home-header={here === "/" ? "" : undefined}
+        data-at-top={here === "/" ? "" : undefined}
+        transition:animate="none"
+      >
         <div class="page relative flex min-h-header w-full items-center gap-x-4 py-1">
           <a class="-m-1 shrink-0 rounded-sm p-1" href={path("/")} aria-label={t("site.homeLabel", { name: site.name })}><Wordmark /></a>
           <!-- Centred on the bar (not between its neighbours), from lg up; below lg the footer carries these links. -->
@@ -176,6 +181,15 @@ const languages = localeKeys.map((key) => ({
     {editor && <EditorMode client:idle label={t("site.editThisPage")} href={`${path("/try/")}?path=${encodeURIComponent(Astro.url.pathname)}`} />}
 
     <script>
+      document.addEventListener("astro:page-load", () => {
+        const header = document.querySelector("[data-home-header]");
+        if (!header) return;
+        const syncBackground = () => header.toggleAttribute("data-at-top", window.scrollY <= 0);
+        syncBackground();
+        window.addEventListener("scroll", syncBackground, { passive: true });
+        document.addEventListener("astro:before-swap", () => window.removeEventListener("scroll", syncBackground), { once: true });
+      });
+
       // Header nav: slide one shared pill to the hovered or focused link; fade it out on leave.
       // The first show places it without sliding in from the edge.
       function bindNavPill() {

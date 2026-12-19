@@ -37,6 +37,7 @@
   --color-night-ghost: #2f2f36;
   --color-on-night: #fafafa;
   --color-on-night-muted: #a1a1aa;
+  --color-header-on-hero: var(--color-on-night);
   --color-status-draft: #b45309;
   --color-status-review: #2563eb;
   --color-status-live: #15803d;
@@ -278,6 +279,19 @@
  * Transform-only loops, paused off screen or by the control, and held still under reduced motion.
  * A still, blurred copy of the painting sits under the sharp one so the edges dissolve.
  */
+[data-home-header][data-at-top] {
+  background-image: none;
+  --color-ink: var(--color-header-on-hero);
+  --color-muted: var(--color-header-on-hero);
+  --color-surface: var(--color-night);
+  --color-mist: var(--color-night-ghost);
+  --ui-text: var(--color-ink);
+  --ui-text-toned: var(--color-muted);
+  --ui-text-highlighted: var(--color-ink);
+  --ui-text-muted: var(--color-muted);
+  --ui-bg: var(--color-night);
+  --ui-bg-elevated: var(--color-night-raised);
+}
 .hero-painted {
   margin-top: calc(-1 * (var(--spacing-header) + 1.5rem));
   padding-top: calc(var(--spacing-header) + 1.5rem + 3.5rem);
@@ -316,17 +330,40 @@
 .hero-peaks {
   transform-origin: 50% 44%;
 }
+#setup {
+  padding-block: calc(var(--spacing-section-wide) + 4rem);
+}
 .setup-art {
-  -webkit-mask-image: linear-gradient(to bottom, transparent, black 11%, black 89%, transparent);
-  mask-image: linear-gradient(to bottom, transparent, black 11%, black 89%, transparent);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in oklab, black 18%, transparent) 10%,
+    color-mix(in oklab, black 55%, transparent) 20%,
+    black 34%,
+    black 66%,
+    color-mix(in oklab, black 55%, transparent) 80%,
+    color-mix(in oklab, black 18%, transparent) 90%,
+    transparent
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in oklab, black 18%, transparent) 10%,
+    color-mix(in oklab, black 55%, transparent) 20%,
+    black 34%,
+    black 66%,
+    color-mix(in oklab, black 55%, transparent) 80%,
+    color-mix(in oklab, black 18%, transparent) 90%,
+    transparent
+  );
 }
 .setup-art-soft {
-  filter: blur(1.5rem);
-  transform: scale(1.08);
+  filter: blur(2.25rem);
+  transform: scale(1.12);
 }
 .setup-art-sharp {
-  -webkit-mask-image: linear-gradient(to bottom, transparent, black 14%, black 86%, transparent);
-  mask-image: linear-gradient(to bottom, transparent, black 14%, black 86%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, black 28%, black 72%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, black 28%, black 72%, transparent);
 }
 .hero-mist {
   mask-image: linear-gradient(90deg, black 12%, transparent 39%, transparent 61%, black 88%);
