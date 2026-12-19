@@ -116,7 +116,7 @@ onBeforeUnmount(() => {
       />
     </div>
 
-    <div class="mt-10 grid items-center gap-10 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:gap-16">
+    <div class="mt-10 grid items-start gap-10 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:gap-16">
       <ol class="m-0 list-none p-0">
         <li v-for="(step, index) in props.steps" :key="step.key" class="border-t border-line last:border-b">
           <h3>
