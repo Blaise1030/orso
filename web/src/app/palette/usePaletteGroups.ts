@@ -6,7 +6,7 @@ import { isTabHidden } from "@/lib/tabOrder";
 import { useDaemon } from "@/core/daemon";
 import type { ContentEntrySummary } from "@/core/types";
 import { THEME_LABELS, useTheme, type ThemePreference } from "@/lib/theme";
-import { SOUND_PACKS, useTypingSound, type SoundPack, type TypingSoundSetting } from "@/lib/typingSound";
+import { SOUND_LABELS, SOUND_PACKS, useTypingSound, type TypingSoundSetting } from "@/lib/typingSound";
 import { getLatest } from "@/modules/changes";
 import { useFilesStore } from "@/modules/files";
 import { useProjectsStore } from "@/modules/projects";
@@ -167,7 +167,7 @@ export function usePaletteGroups(ui: { showChanges(): void; showNewChange(): voi
     });
 
     const soundOptions: { id: TypingSoundSetting; label: string }[] = [
-      ...(Object.keys(SOUND_PACKS) as SoundPack[]).map((id) => ({ id, label: SOUND_PACKS[id].label })),
+      ...SOUND_PACKS.map((id) => ({ id, label: SOUND_LABELS[id] })),
       { id: "off", label: "Off" },
     ];
     out.push({

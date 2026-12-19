@@ -10,9 +10,9 @@ import { useChatSteps } from "@/lib/chatSteps";
 import { isFeatureOn, setFeature } from "@/lib/features";
 import { useTheme, type ThemePreference } from "@/lib/theme";
 import {
+  SOUND_LABELS,
   SOUND_PACKS,
   useTypingSound,
-  type SoundPack,
   type TypingSoundSetting,
 } from "@/lib/typingSound";
 import SettingsRow from "./SettingsRow.vue";
@@ -45,7 +45,7 @@ const themeValue = computed(() => theme.preference.value);
 
 const SOUND_OPTIONS: { value: TypingSoundSetting; label: string }[] = [
   { value: "off", label: "Off" },
-  ...(Object.keys(SOUND_PACKS) as SoundPack[]).map((id) => ({ value: id, label: SOUND_PACKS[id].label })),
+  ...SOUND_PACKS.map((id) => ({ value: id, label: SOUND_LABELS[id] })),
 ];
 const soundValue = computed(() => typingSound.setting.value);
 
@@ -54,7 +54,7 @@ function onTheme(value: ThemePreference) {
 }
 
 function onSound(value: unknown) {
-  if (value === "off" || (typeof value === "string" && value in SOUND_PACKS)) {
+  if (value === "off" || (typeof value === "string" && value in SOUND_LABELS)) {
     typingSound.set(value as TypingSoundSetting);
   }
 }

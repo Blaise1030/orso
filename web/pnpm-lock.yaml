@@ -168,6 +168,9 @@ importers:
       ai:
         specifier: 7.0.143
         version: 7.0.143(zod@4.6.7)
+      clackety:
+        specifier: 0.2.2
+        version: 0.2.2
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
@@ -2853,6 +2856,9 @@ packages:
   chokidar@5.0.0:
     resolution: {integrity: sha512-TQMmc3w+5AxjpL8iIiwebF73dRDF4fBIieAqGn9RGCWaEVwQ6Fb2cGe31Yns0RRIzii5goJ1Y7xbMwo1TxMplw==}
     engines: {node: '>= 20.19.0'}
+
+  clackety@0.2.2:
+    resolution: {integrity: sha512-QjVx1e+T2IC0LNzo2YjqX8G5p48LBBosodCOzj/fzaPfhrI8EPcJdv5EHcOBAaQJXhlFsrir3pCL2o6kgdBYJQ==}
 
   clsx@2.1.1:
     resolution: {integrity: sha512-eYm0QWBtUrBWZWG0d386OGAw16Z995PiOVo2B7bjWSbHedGl5e0ZWaq65kOGgUSNesEIDkB9ISbTg/JK9dhCZA==}
@@ -8314,6 +8320,8 @@ snapshots:
   chokidar@5.0.0:
     dependencies:
       readdirp: 5.1.1
+
+  clackety@0.2.2: {}
 
   clsx@2.1.1: {}
 

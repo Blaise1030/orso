@@ -63,6 +63,7 @@
     "@wterm/ghostty": "0.6.0",
     "@wterm/vue": "0.6.0",
     "ai": "7.0.143",
+    "clackety": "0.2.2",
     "clsx": "^2.1.1",
     "codemirror": "^6.0.2",
     "embla-carousel-vue": "^8.6.0",
