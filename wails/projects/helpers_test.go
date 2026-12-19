@@ -16,6 +16,8 @@ import (
 	"testing"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/Blaise1030/orso/wails/platform/gittest"
 )
 
 const repoRoot = "../.."
@@ -26,9 +28,8 @@ func testAssets(t *testing.T) Assets {
 		t.Fatal(err)
 	}
 	return Assets{
-		Template: os.DirFS(filepath.Join(repoRoot, "templates/astro-starter")),
-		Skills:   os.DirFS(filepath.Join(repoRoot, "skills/vendor/vibesdk")),
-		Schema:   schema,
+		Skills: os.DirFS(filepath.Join(repoRoot, "skills/vendor/vibesdk")),
+		Schema: schema,
 	}
 }
 
@@ -110,7 +111,8 @@ func (fakeRuntime) SetAutoApprove(string, bool) {}
 
 // openReg is AppState::with_scaffold_install(config, install).
 func openReg(t *testing.T, dir string, install bool) *Registry {
-	return Open(dir, Options{Install: install, Assets: testAssets(t), Settings: fakeSettings{}})
+	return Open(dir, Options{Install: install, Assets: testAssets(t), Settings: fakeSettings{},
+		TemplateRepo: TemplateRepo(gittest.SeedTemplates(t, t.TempDir()))})
 }
 
 type testApp struct {

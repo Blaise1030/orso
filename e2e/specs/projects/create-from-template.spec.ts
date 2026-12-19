@@ -1,0 +1,59 @@
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+
+import { api, type orsoEnv } from "../../fixtures/daemon";
+import { expect, test } from "../../fixtures/orso";
+
+/**
+ * Framework templates, slice 1 (docs/specs/2026-12-19-framework-templates.md): a new project's
+ * template is downloaded from orso's repo (here the bare `Blaise1030/orso` remote `startorso`
+ * seeds from this checkout), never taken from the app.
+ */
+
+type Project = { id: string; devserver: string };
+
+async function projects(orso: orsoEnv): Promise<Project[]> {
+  const res = await api(orso.origin, orso.token, "GET", "/api/projects");
+  return ((await res.json()) as { projects: Project[] }).projects;
+}
+
+// F2.4, F2.5 (astro-starter)
+test("a downloaded Astro project installs, starts and serves its home page with the bridge", async ({ orso }) => {
+  // Create runs `npm install` for the template; same budget as the templateProject fixture.
+  test.setTimeout(600_000);
+  const created = await api(orso.origin, orso.token, "POST", "/api/projects", { name: "Downloaded" });
+  expect(created.status).toBe(201);
+  const { id } = (await created.json()) as { id: string };
+  // Installed by create itself, with orso.yml's install command, before anything starts it.
+  expect(fs.existsSync(path.join(orso.tmp, "projects", id, "node_modules", "astro", "package.json"))).toBe(true);
+  await expect.poll(async () => (await projects(orso)).find((p) => p.id === id)?.devserver, { timeout: 180_000 }).toBe("ready");
+  const access = (await (await api(orso.origin, orso.token, "GET", `/api/projects/${id}/preview`)).json()) as {
+    port: number;
+  };
+  const home = await fetch(`http://127.0.0.1:${access.port}/`, { headers: { Authorization: `Bearer ${orso.token}` } });
+  expect(home.status).toBe(200);
+  expect(home.headers.get("content-type")).toContain("text/html");
+  const html = await home.text();
+  // The starter's home page (src/site.ts names it "Starter"), with orso's bridge injected.
+  expect(html).toMatch(/<h1[^>]*>Starter<\/h1>/);
+  expect(html).toContain("__orsoAppOrigins");
+});
+
+// F4.1, F4.2
+test("with the template repo empty, create answers GITHUB_ERR naming the template and adds no project", async ({ orso }) => {
+  const bare = path.join(orso.tmp, "git", "Blaise1030", "orso.git");
+  fs.rmSync(bare, { recursive: true, force: true });
+  execFileSync("git", ["init", "-q", "--bare", bare]);
+  const before = await projects(orso);
+
+  const res = await api(orso.origin, orso.token, "POST", "/api/projects", { name: "Offline Site" });
+  expect(res.status).toBe(502);
+  const { error } = (await res.json()) as { error: { code: string; message: string } };
+  expect(error.code).toBe("GITHUB_ERR");
+  expect(error.message).toContain("astro-starter");
+  expect(error.message).toContain("connection");
+
+  expect(await projects(orso)).toEqual(before);
+  expect(fs.existsSync(path.join(orso.tmp, "projects", "offline-site"))).toBe(false);
+});

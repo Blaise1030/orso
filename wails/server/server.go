@@ -136,9 +136,9 @@ func New(cfg Config) (*Daemon, error) {
 
 	parser := contentParser{}
 	site := siteSettings{parser}
-	assets := projects.Assets{Template: static.Template, Skills: static.Skills, Schema: static.Schema}
+	assets := projects.Assets{Skills: static.Skills, Schema: static.Schema}
 	reg := projects.Open(cfg.ProjectsDir, projects.Options{
-		Install: !cfg.NoDevServers, Assets: assets, Settings: site,
+		Install: !cfg.NoDevServers, Assets: assets, Settings: site, TemplateRepo: projects.TemplateRepo(cfg.Github.GitURL),
 		RecordDeps: func(dir string) { preview.RecordDeps(previewSettings{site}, dir) },
 	})
 	if e := reg.InitError(); e != "" {
@@ -203,14 +203,13 @@ func New(cfg Config) (*Daemon, error) {
 	ghReview := reviewGitHub{gh, site.workerName}
 	review.CleanAssetsOnMerge(events, ghReview) // composition::start_subscribers
 
-	starter, _ := fs.ReadFile(static.Template, "DESIGN.md")
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, _ *http.Request) {
 		platform.Reply(w, http.StatusOK, map[string]any{"status": "ok", "version": cfg.Version}, nil)
 	})
 	mux.Handle("GET /ws/events", eventsSocket(events, cfg.Origin))
 	content.Register(mux, projectsView, content.Deps{Events: events, Identity: contentIdentity{gh}})
-	mux.Handle("/api/design", &design.Service{Projects: projectsView, Starter: starter})
+	mux.Handle("/api/design", &design.Service{Projects: projectsView, Starter: static.StarterDesign})
 	(&settings.Service{Projects: projectsView, Content: parser, Events: events}).Register(mux)
 	(&settings.Setup{PrefsDir: settings.DefaultPrefsDir(), ProjectsDir: cfg.ProjectsDir, SearchPath: cfg.SearchPath,
 		GitHub: githubSession{gh}, Terminal: terminal.DefaultLauncher(), Agents: agents,
