@@ -29,7 +29,7 @@ interface Props {
   published?: string;
   /** Keep the page out of search results. */
   noindex?: boolean;
-  /** Site chrome header. Off on the landing page (Gui-style open canvas). */
+  /** Site header. Off on the full-window demo page. */
   header?: boolean;
   /** Closing footer. Off on the full-window demo page. */
   footer?: boolean;
@@ -120,16 +120,11 @@ const languages = localeKeys.map((key) => ({
     >
     {header && (
       <header
-        class="sticky top-0 z-40 pb-6 data-[over-hero]:relative"
-        data-home-header={here === "/" ? "" : undefined}
+        class="site-header sticky top-0 z-40 data-[over-hero]:relative"
         data-over-hero={here === "/" ? "" : undefined}
-        transition:animate="none"
+        data-at-top
       >
-        <div
-          aria-hidden="true"
-          class="pointer-events-none absolute inset-0 bg-gradient-to-b from-surface from-55% to-transparent"
-        ></div>
-        <div class="page relative flex min-h-header w-full items-center gap-x-4 py-1">
+        <div class="page relative flex min-h-header w-full items-center gap-x-2 py-2">
           <a class="-m-1 shrink-0 rounded-sm p-1" href={path("/")} aria-label={t("site.homeLabel", { name: site.name })}><Wordmark /></a>
           <!-- Centred on the bar (not between its neighbours), from lg up; below lg the footer carries these links. -->
           <!--
@@ -189,7 +184,7 @@ const languages = localeKeys.map((key) => ({
       document.addEventListener("astro:page-load", bindSmoothScroll);
 
       document.addEventListener("astro:page-load", () => {
-        const header = document.querySelector("[data-home-header]");
+        const header = document.querySelector("[data-home] .site-header");
         const hero = document.getElementById("product");
         if (!header || !hero) return;
         const observer = new IntersectionObserver(([entry]) => {
@@ -198,6 +193,11 @@ const languages = localeKeys.map((key) => ({
         observer.observe(hero);
         document.addEventListener("astro:before-swap", () => observer.disconnect(), { once: true });
       });
+
+      // Header group cards appear once the page scrolls off the top.
+      const syncAtTop = () => document.querySelector(".site-header")?.toggleAttribute("data-at-top", scrollY < 8);
+      addEventListener("scroll", syncAtTop, { passive: true });
+      document.addEventListener("astro:page-load", syncAtTop);
 
       // Header nav: slide one shared pill to the hovered or focused link; fade it out on leave.
       // The first show places it without sliding in from the edge.

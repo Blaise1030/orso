@@ -126,7 +126,7 @@
     "logos": {
       "label": "Works with your stack",
       "title": "Works with the stack you already have",
-      "body": "Astro, Markdown and GitHub for the site. Claude Code, Cursor, Codex or OpenCode for the agent. Use your existing Claude Code subscription, or whichever plan you already pay for. Orso adds no AI usage charges.",
+      "body": "Astro, Next.js, Nuxt, 11ty, SvelteKit, Remix or TanStack Start, with Markdown and GitHub, for the site. Claude Code, Cursor, Codex or OpenCode for the agent. Use your existing Claude Code subscription, or whichever plan you already pay for. Orso adds no AI usage charges.",
       "stack": "Stack",
       "agents": "Agents",
       "comingSoon": "Coming soon"
@@ -233,7 +233,7 @@
       "existing": "Existing site",
       "newSite": "New site",
       "existingBody": "Connect a GitHub repo you already use. Run the command in your project folder, then ask your coding agent to prepare the editable fields.",
-      "newBody": "Start with a homepage and a blog on your Mac. Try the design controls and write your first post before you connect GitHub.",
+      "newBody": "Pick a template for Astro, Next.js, Nuxt, 11ty, SvelteKit, Remix or TanStack Start, and start with a homepage and a blog on your Mac. Try the design controls and write your first post before you connect GitHub.",
       "compat": "Check site compatibility",
       "starterGuide": "Read the starter guide",
       "panelExisting": "Project setup",
@@ -247,10 +247,10 @@
       "agent": "Claude Code",
       "command": "npx skills add Blaise1030/orso --skill setup-orso",
       "prompt": "Set up this site for orso.",
-      "noteBefore": "Review the proposed orso.yml file, then open the repo in Orso. You can also ",
+      "noteBefore": "Review the proposed orso.yml file, then choose Open project… in Orso and pick the site's folder. You can also ",
       "noteLink": "set it up by hand",
       "starterTitle": "Supported frameworks",
-      "starterSteps": "In Orso, choose Create from a template and select Astro starter. Name your site and choose Create project.",
+      "starterSteps": "In Orso, choose New project… and pick a framework. Name your site and choose Create project.",
       "requirementsLink": "Is my site compatible?"
     },
     "faq": {
@@ -260,7 +260,7 @@
       "items": {
         "sites": {
           "question": "Which sites does it work with, and what does it add to my repo?",
-          "answer": "Astro 7 sites with a main branch. New sites start from Orso's template. For an existing site, Orso adds a small integration and loads your collections through it. A setup skill makes those changes on a branch for you to review."
+          "answer": "Sites in a GitHub repo with a main branch and a dev script. New sites start from one of Orso's templates: Astro, Next.js, Nuxt, 11ty, SvelteKit, Remix or TanStack Start. For an existing site, Orso adds no code: its settings live in one orso.yml file, which a setup skill writes on a branch for you to review."
         },
         "live": {
           "question": "Who decides what goes live?",

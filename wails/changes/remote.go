@@ -118,15 +118,6 @@ func Description(dir, branch string) string {
 	return strings.TrimSpace(out)
 }
 
-// SetTitle stores title as branch's display title; blank is ignored.
-func SetTitle(dir, branch, title string) error {
-	if title = strings.TrimSpace(title); title == "" {
-		return nil
-	}
-	_, err := git(dir, "config", "branch."+branch+".description", title)
-	return err
-}
-
 // markTask marks branch as a task. The caller holds platform.Lock(dir).
 func markTask(dir, branch string) error {
 	if strings.HasPrefix(branch, "content/") {
@@ -189,7 +180,7 @@ func PickUp(dir, branch string, env []string) (*Change, error) {
 	if err := markTask(dir, branch); err != nil {
 		return nil, err
 	}
-	return &Change{Branch: branch, Title: branchTitle(dir, branch)}, nil
+	return &Change{Branch: branch, Title: branchTitle(branch)}, nil
 }
 
 // PRMerge is what GitHub says about a change's pull request, for Cleanup.

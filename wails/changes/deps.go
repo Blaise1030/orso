@@ -51,10 +51,11 @@ type PullRequest struct {
 	Draft   bool
 }
 
-// PRRef is a pull request's state and head commit (src/github PrRef).
+// PRRef is a pull request's state, head commit and title (src/github PrRef).
 type PRRef struct {
 	State   string
 	HeadSHA string
+	Title   string
 }
 
 // PRStatus is GET /api/changes/{branch}/status's pr (src/github PrStatus).
@@ -224,7 +225,5 @@ type Service struct {
 	Deps
 	Conflicts *ConflictSessions
 
-	updates   sync.Mutex // conflict_updates: Get latest and pushes, one at a time
-	pendingMu sync.Mutex
-	pending   map[string]bool // projects whose Get latest skipped the checkout
+	updates sync.Mutex // conflict_updates: Get latest and pushes, one at a time
 }

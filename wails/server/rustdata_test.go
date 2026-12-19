@@ -49,7 +49,15 @@ func TestRustWrittenDataLoadsInGo(t *testing.T) {
 	if err := os.CopyFS(data, os.DirFS("../../e2e/fixtures/rust-written")); err != nil {
 		t.Fatal(err)
 	}
+	// The fixture's folders lost their .git; the Rust daemon's clones had a GitHub origin, which
+	// is where the repo is read from now (projects.json's repo key is ignored).
+	for _, id := range []string{"site", "second-site"} {
+		dir := filepath.Join(data, "projects", id)
+		changesGit(t, dir, "init", "-q")
+		changesGit(t, dir, "remote", "add", "origin", "https://github.com/acme/site.git")
+	}
 	d := newDaemon(t, func(c *Config) {
+		c.Github.GitURL = "https://github.com"
 		c.ProjectsDir = data + "/projects"
 		// Prefs are the runtime dir's parent, as in ~/Library/Application Support/orso/runtimes.
 		c.RuntimeDir = data + "/prefs/runtimes"

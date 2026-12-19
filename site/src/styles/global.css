@@ -48,7 +48,7 @@
   --color-on-night: #fafafa;
   --color-on-night-muted: #a1a1aa;
   --color-hero-mobile-shade: color-mix(in oklab, var(--color-night) 65%, transparent);
-  --color-header-on-hero: var(--color-on-night);
+  --shadow-header-pill: 0 2px 5px rgb(0 0 0 / 0.08), 0 6px 16px rgb(0 0 0 / 0.06);
   --color-status-draft: #b45309;
   --color-status-review: #2563eb;
   --color-status-live: #15803d;
@@ -94,7 +94,7 @@
   --spacing-setup: clamp(14rem, 18vw, 17rem);
   --spacing-setup-bleed: clamp(6rem, 10vw, 10rem);
   --blur-setup: 4rem;
-  --spacing-header: 3.25rem;
+  --spacing-header: 3.75rem;
   --spacing-rise: 0.75rem;
   --spacing-handle: 0.5rem;
   --spacing-grid: 2.5rem;
@@ -300,33 +300,64 @@
 .logo-reverse { animation-direction: reverse; }
 .logo-track:hover { animation-play-state: paused; }
 
-/*
- * Hero landscape: the Alps slowly approach while two mist banks drift across the valley.
- * Transform-only loops, paused off screen or by the control, and held still under reduced motion.
- * A still, blurred copy of the painting sits under the sharp one so the edges dissolve.
- */
-[data-home-header][data-over-hero] > [aria-hidden="true"] {
-  opacity: 0;
+@keyframes sticky-header-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
-[data-home-header][data-over-hero] > .page {
-  --color-ink: var(--color-header-on-hero);
-  --color-muted: var(--color-header-on-hero);
-  --color-surface: var(--color-night);
-  --color-mist: var(--color-night-ghost);
-  --ui-text: var(--color-ink);
-  --ui-text-toned: var(--color-muted);
-  --ui-text-highlighted: var(--color-ink);
-  --ui-text-muted: var(--color-muted);
-  --ui-bg: var(--color-night);
-  --ui-bg-elevated: var(--color-night-raised);
+@media (prefers-reduced-motion: no-preference) {
+  html[data-home] .site-header:not([data-over-hero]) {
+    animation: sticky-header-in var(--transition-duration-switch) var(--ease-gentle);
+  }
 }
+.site-header > .page > :is(a, nav, div) {
+  @apply m-0 h-11 rounded-full bg-surface-raised/75 p-1 shadow-header-pill ring-1 ring-line/70 backdrop-blur-xl;
+}
+/* At the top of a page (and over the home hero) the groups sit bare; their cards appear once it scrolls. */
+.site-header:is([data-at-top], [data-over-hero]) > .page > :is(a, nav, div) {
+  @apply bg-transparent shadow-none ring-0 backdrop-blur-none;
+}
+.site-header > .page > a {
+  @apply inline-flex items-center justify-center px-2.5;
+}
+.site-header > .page > div {
+  @apply ml-auto gap-1 px-2;
+}
+@media (width < 40rem) {
+  .site-header > .page {
+    @apply px-3;
+  }
+}
+.site-header .nav-pill,
+.site-header nav a,
+.site-header .page > div > a,
+.site-header [data-send-link] {
+  border-radius: var(--radius-full);
+}
+.site-header > .page > nav {
+  height: auto;
+}
+.site-header a[target="_self"] {
+  border-radius: var(--radius-full) 0 0 var(--radius-full);
+}
+.site-header a[target="_self"] + button {
+  border-radius: 0 var(--radius-full) var(--radius-full) 0;
+}
+@media (min-width: 64rem) and (width < 75rem) {
+  .site-header > .page > nav {
+    @apply relative left-auto mx-auto translate-x-0;
+  }
+  .site-header > .page > div {
+    margin-left: 0;
+  }
+}
+/* The hero overlaps the header so the landscape shows between the pills. */
 .hero-painted {
-  margin-top: calc(-1 * (var(--spacing-header) + 1.5rem));
-  padding-top: calc(var(--spacing-header) + 1.5rem + 3.5rem);
+  margin-top: calc(-1 * var(--spacing-header));
+  padding-top: calc(var(--spacing-header) + 3.5rem);
 }
 @media (min-width: 48rem) {
   .hero-painted {
-    padding-top: calc(var(--spacing-header) + 1.5rem + 5rem);
+    padding-top: calc(var(--spacing-header) + 5rem);
   }
 }
 .hero-landscape-stage {

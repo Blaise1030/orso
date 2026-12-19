@@ -391,7 +391,13 @@ func TestCreateFromCloneCopiesTheRepoRecordsItAndSetsTheIdentity(t *testing.T) {
 	gitCLI(t, tmp, "clone", "--bare", src, bare)
 
 	projectsDir := filepath.Join(tmp, "projects")
-	reg := openReg(t, projectsDir, false)
+	// The repo comes from origin, parsed against the GitHub git URL the clone used.
+	open := func() *Registry {
+		reg := openReg(t, projectsDir, false)
+		reg.opts.GitURL = "file://" + filepath.Join(tmp, "git")
+		return reg
+	}
+	reg := open()
 	info := must(reg.CreateFrom("site", Source{Repo: "acme/site", URL: "file://" + bare}, Identity{Name: "Ada", Email: "ada@example.com"}))
 	if info.Repo == nil || *info.Repo != "acme/site" {
 		t.Fatal(info)
@@ -403,8 +409,11 @@ func TestCreateFromCloneCopiesTheRepoRecordsItAndSetsTheIdentity(t *testing.T) {
 		!strings.HasSuffix(gitCLI(t, dir, "remote", "get-url", "origin"), "acme/site.git") {
 		t.Fatal("clone not set up")
 	}
-	if p, ok := openReg(t, projectsDir, false).Get(info.ID); !ok || p.Repo != "acme/site" {
-		t.Fatal("repo not persisted", p)
+	if data, _ := os.ReadFile(filepath.Join(projectsDir, StateDir, registryFile)); strings.Contains(string(data), "repo") {
+		t.Fatalf("projects.json must not store the repo: %s", data)
+	}
+	if p, err := open().Platform().Get(info.ID); err != nil || p.Repo != "acme/site" {
+		t.Fatal("cloned project lost its repo after a restart", p)
 	}
 	// Template projects serialize repo: null.
 	must(reg.Create("Other"))

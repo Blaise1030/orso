@@ -160,10 +160,11 @@ type SentBack struct {
 	Comment  string `json:"comment"`
 }
 
-// PrRef is a pull request's state and head commit.
+// PrRef is a pull request's state, head commit and title.
 type PrRef struct {
 	State   PrState
 	HeadSHA string
+	Title   string
 }
 
 // PublishResult is MergePR's result: the change's pull request, now merged.
@@ -1254,13 +1255,13 @@ func (a *Auth) PRStatus(repo, headBranch string) (*PrStatus, error) {
 	return st, nil
 }
 
-// PRRef is just the state and head of headBranch's pull request; nil without one.
+// PRRef is just the state, head and title of headBranch's pull request; nil without one.
 func (a *Auth) PRRef(repo, headBranch string) (*PrRef, error) {
 	got, err := a.pullAndState(repo, headBranch)
 	if err != nil || got == nil {
 		return nil, err
 	}
-	return &PrRef{State: got.state, HeadSHA: got.pull.headSHA()}, nil
+	return &PrRef{State: got.state, HeadSHA: got.pull.headSHA(), Title: got.pull.Title}, nil
 }
 
 // PRStates is PRRef of each branch, looked up concurrently. Best effort: an error or a lookup

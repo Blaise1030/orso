@@ -9,3 +9,4 @@ export { openWebLink } from "./links";
 export { useAgentOutboxStore } from "./outbox";
 export { useAgentProvidersStore } from "./providers";
 export { useChatStore } from "./store";
+export { syncIsTerminal } from "./parts";

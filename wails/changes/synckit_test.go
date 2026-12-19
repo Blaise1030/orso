@@ -391,7 +391,10 @@ func (h *syncSetup) restarted() (*Service, *fakeChats) {
 	return svc, chats
 }
 
-func (h *syncSetup) site(chat string) string { return filepath.Join(h.stateDir, "sync", chat, "site") }
+// site is where a sync chat works: its combine's worktree (#496), whatever the chat.
+func (h *syncSetup) site(string) string {
+	return filepath.Join(h.stateDir, "combine", "site", h.session)
+}
 
 func (h *syncSetup) url(suffix string) string {
 	return "/api/changes/conflicts/" + h.session + "/sync" + suffix

@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -48,7 +49,12 @@ func New(d Deps) *Service {
 	if d.Events == nil {
 		d.Events = &platform.EventBus{}
 	}
-	return &Service{Deps: d, Conflicts: &ConflictSessions{}, pending: map[string]bool{}}
+	if d.StateDir == "" {
+		d.StateDir = filepath.Join(os.TempDir(), "orso-state-"+randomHex(8))
+	}
+	s := &Service{Deps: d, Conflicts: &ConflictSessions{StateDir: d.StateDir, Projects: d.Projects}}
+	s.Conflicts.Stale = s.endStaleChat
+	return s
 }
 
 // Register adds the /api/changes routes for projects, with no GitHub, chats or previews wired.
@@ -352,8 +358,13 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 		}
 		for i, c := range changes {
 			// A PR for other commits belongs to an earlier change that had this name.
-			if st := states[i]; st != nil && PRMatches(p.Dir, c.Branch, st.HeadSHA) {
+			st := states[i]
+			matches := st != nil && PRMatches(p.Dir, c.Branch, st.HeadSHA)
+			if matches {
 				items[i]["prState"] = st.State
+			}
+			if t := prTitle(st, matches); t != "" {
+				items[i]["title"] = t
 			}
 		}
 		for _, pull := range pr.pulls {
@@ -387,7 +398,32 @@ func (s *Service) active(w http.ResponseWriter, r *http.Request) {
 	if err == nil && change == nil {
 		err = platform.Enoent("no active change")
 	}
+	if err == nil {
+		s.titleByPR(p, change)
+	}
 	platform.Reply(w, http.StatusOK, change, err)
+}
+
+// prTitle is st's title when st is the branch's PR: open (even with commits not fetched yet, so
+// no prState), or holding the branch's work (matches). A merged or closed PR for other commits
+// belonged to an earlier change of that name. "" otherwise.
+func prTitle(st *PRRef, matches bool) string {
+	if st == nil || (st.State == PRMerged || st.State == PRClosed) && !matches {
+		return ""
+	}
+	return strings.TrimSpace(st.Title)
+}
+
+// titleByPR retitles c after its PR, as GET /api/changes does; GitHub failing keeps c's title.
+func (s *Service) titleByPR(p platform.Project, c *Change) {
+	if p.Repo == "" || !s.GitHub.HasToken() {
+		return
+	}
+	if st := s.GitHub.PRStates(p.Repo, []string{c.Branch}, prStateTimeout); len(st) == 1 {
+		if t := prTitle(st[0], st[0] != nil && PRMatches(p.Dir, c.Branch, st[0].HeadSHA)); t != "" {
+			c.Title = t
+		}
+	}
 }
 
 // POST /api/changes/{branch}/switch {project, remote?} → {branch, title}. With remote it picks
@@ -410,6 +446,7 @@ func (s *Service) switchTo(w http.ResponseWriter, r *http.Request) {
 	}
 	if err == nil {
 		s.restartPreview(id)
+		s.titleByPR(p, change)
 	}
 	platform.Reply(w, http.StatusOK, change, err)
 }
@@ -440,8 +477,6 @@ func (s *Service) pickUp(id string, p platform.Project, branch string) (*Change,
 	if pull == nil {
 		return nil, platform.BadReq(branch + " is not the branch of an open task pull request")
 	}
-	// A new branch, or a local one becoming a task now, is titled after its PR.
-	retitle := !HasLocalBranch(p.Dir, branch) || !IsTaskBranch(p.Dir, branch)
 	if err := s.saveEdits(id, p, false); err != nil {
 		return nil, err
 	}
@@ -453,13 +488,8 @@ func (s *Service) pickUp(id string, p platform.Project, branch string) (*Change,
 	if err != nil {
 		return nil, err
 	}
-	if retitle {
-		if err := SetTitle(p.Dir, branch, pull.Title); err != nil {
-			return nil, err
-		}
-		if change, err = Get(p.Dir, branch); err != nil {
-			return nil, err
-		}
+	if t := strings.TrimSpace(pull.Title); t != "" {
+		change.Title = t
 	}
 	s.restartPreview(id)
 	return change, nil
@@ -541,6 +571,9 @@ func (s *Service) share(w http.ResponseWriter, r *http.Request) {
 		pr, err := s.findOrOpenPR(p, change)
 		if err != nil {
 			return nil, err
+		}
+		if t := strings.TrimSpace(pr.Title); t != "" {
+			change.Title = t
 		}
 		return map[string]any{"branch": change.Branch, "title": change.Title, "prUrl": pr.HTMLURL,
 			"protectionHint": s.protectionHint(id, p.Repo, DefaultBranch(p.Dir))}, nil
@@ -780,7 +813,7 @@ type updateResult struct {
 }
 
 // POST /api/changes/update {project} → Get latest. While the project's agent runs a turn the
-// checkout is left alone (skipped) and caught up by FinishPendingUpdate at the turn end.
+// checkout is left alone (skipped); GET /api/changes/sync then offers Get latest again.
 func (s *Service) update(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Project *string `json:"project"`
@@ -794,29 +827,6 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request) {
 		res, err = s.runUpdate(*req.Project, s.anyRunning(*req.Project))
 	}
 	platform.Reply(w, http.StatusOK, res, err)
-}
-
-// FinishPendingUpdate finishes a Get latest that skipped the checked-out change, now that
-// nothing edits it (turn end). Emits changes.updated with the result or the error.
-func (s *Service) FinishPendingUpdate(project string) {
-	s.pendingMu.Lock()
-	pending := s.pending[project]
-	delete(s.pending, project)
-	s.pendingMu.Unlock()
-	if !pending {
-		return
-	}
-	res, err := s.runUpdate(project, false)
-	fields := map[string]any{"projectId": project, "result": res}
-	if err != nil {
-		var e *platform.Error
-		msg := err.Error()
-		if errors.As(err, &e) {
-			msg = e.Message
-		}
-		fields = map[string]any{"projectId": project, "error": msg}
-	}
-	s.emit("changes.updated", fields)
 }
 
 func (s *Service) runUpdate(id string, leaveCheckout bool) (*updateResult, error) {
@@ -850,13 +860,6 @@ func (s *Service) runUpdate(id string, leaveCheckout bool) (*updateResult, error
 	if err != nil {
 		return nil, err
 	}
-	s.pendingMu.Lock()
-	if u.Skipped != nil {
-		s.pending[id] = true
-	} else {
-		delete(s.pending, id)
-	}
-	s.pendingMu.Unlock()
 	live := DefaultBranch(p.Dir)
 	incomingRef := "refs/heads/" + live
 	if u.MainDiverged {
@@ -879,7 +882,7 @@ func (s *Service) runUpdate(id string, leaveCheckout bool) (*updateResult, error
 
 // projectSession: session id of this project (its id and checkout both match), else ENOENT.
 func (s *Service) projectSession(project, id string) (*ConflictSession, error) {
-	session, err := s.Conflicts.Get(id)
+	session, err := s.Conflicts.Get(project, id)
 	if err != nil {
 		return nil, err
 	}
@@ -934,7 +937,7 @@ func (s *Service) getConflict(w http.ResponseWriter, r *http.Request) {
 			}
 			d.Files = append(d.Files, conflictFileDetail{f, patch})
 		}
-		if d.Candidate, err = candidateTree(session.Dir, session.MergedTree, session.Files, session.Choices); err != nil {
+		if d.Candidate, err = candidate(session); err != nil {
 			return nil, err
 		}
 		return d, nil
@@ -955,21 +958,21 @@ func (s *Service) conflictPreviews(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		candidate, err := candidateTree(session.Dir, session.MergedTree, session.Files, session.Choices)
+		candidate, err := candidate(session)
 		if err != nil {
 			return nil, err
 		}
-		yours := s.Previews.Prepare(session.Dir, id, SourceYours, session.Tip)
-		latest := s.Previews.Prepare(session.Dir, id, SourceLatest, session.Incoming)
+		yours := s.Previews.Prepare(session.Dir, previewID(project, id), SourceYours, session.Tip)
+		latest := s.Previews.Prepare(session.Dir, previewID(project, id), SourceLatest, session.Incoming)
 		var result PreviewState
 		if candidate.Complete {
 			commit, err := PreviewCommit(session.Dir, candidate.Tree, session.Tip)
 			if err != nil {
 				return nil, err
 			}
-			result = s.Previews.Prepare(session.Dir, id, SourceResult, commit)
+			result = s.Previews.Prepare(session.Dir, previewID(project, id), SourceResult, commit)
 		} else {
-			s.Previews.RemoveSource(id, SourceResult)
+			s.Previews.RemoveSource(previewID(project, id), SourceResult)
 			result = unavailablePreview("Choose a version for every part to see the result")
 		}
 		return map[string]any{"yours": yours, "latest": latest, "result": result}, nil
@@ -997,7 +1000,7 @@ func (s *Service) conflictPreviewPage(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			return nil, platform.BadReq("unknown source")
 		}
-		return map[string]any{"found": s.Previews.HasPage(id, source, q[2])}, nil
+		return map[string]any{"found": s.Previews.HasPage(previewID(q[0], id), source, q[2])}, nil
 	}()
 	platform.Reply(w, http.StatusOK, body, err)
 }
@@ -1040,27 +1043,52 @@ func (s *Service) chooseConflict(w http.ResponseWriter, r *http.Request) {
 	}
 	var candidate *Candidate
 	if err == nil {
-		if candidate, err = s.Conflicts.Choose(id, *req.Path, *req.Choice); err == nil {
-			s.Previews.RemoveSource(id, SourceResult)
+		if candidate, err = s.Conflicts.Choose(*req.Project, id, *req.Path, *req.Choice); err == nil {
+			s.Previews.RemoveSource(previewID(*req.Project, id), SourceResult)
 		}
 	}
 	platform.Reply(w, http.StatusOK, candidate, err)
 }
 
-// POST /api/changes/conflicts/{id}/finish {project} → {commit}.
+// POST /api/changes/conflicts/{id}/finish {project} → {pushed}: pushed is whether the
+// finished change was shared before and so went to GitHub too (F3.1). It never publishes.
 func (s *Service) finishConflict(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Project *string `json:"project"`
 	}
 	id := r.PathValue("id")
-	_, err := s.sessionBody(r, &req, &req.Project, "invalid project")
-	var commit string
+	session, err := s.sessionBody(r, &req, &req.Project, "invalid project")
+	pushed := false
 	if err == nil {
-		if commit, err = s.Conflicts.FinishValidated(id, s.GitHub.Identity(), s.Previews); err == nil {
-			s.Previews.RemoveSession(id)
+		if _, err = s.Conflicts.FinishValidated(*req.Project, id, s.GitHub.Identity(), s.Previews); err == nil {
+			s.Previews.RemoveSession(previewID(*req.Project, id))
+			pushed = s.pushIfShared(*req.Project, session.Branch)
 		}
 	}
-	platform.Reply(w, http.StatusOK, map[string]any{"commit": commit}, err)
+	platform.Reply(w, http.StatusOK, map[string]any{"pushed": pushed}, err)
+}
+
+// pushIfShared pushes branch as Share does when it was shared before (origin/branch exists)
+// and is ahead of it, whatever started the combine just finished. Best effort: the combine is
+// already done, so a failed push leaves Share to the writer. Whether it pushed.
+func (s *Service) pushIfShared(project, branch string) bool {
+	p, err := s.Projects.Get(project)
+	if err != nil || p.Repo == "" {
+		return false
+	}
+	remote, err := revParse(p.Dir, "refs/remotes/origin/"+branch)
+	if err != nil {
+		return false
+	}
+	local, err := revParse(p.Dir, "refs/heads/"+branch)
+	if err != nil || local == remote || !isAncestor(p.Dir, remote, local) {
+		return false
+	}
+	conflict, err := s.pushAfterCombining(project, p, branch)
+	if err != nil {
+		log.Printf("orso: cannot push %s after its combine: %v", branch, err)
+	}
+	return err == nil && conflict == nil
 }
 
 // POST /api/changes/conflicts/{id}/abandon {project} → {abandoned: true}.
@@ -1071,8 +1099,8 @@ func (s *Service) abandonConflict(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	_, err := s.sessionBody(r, &req, &req.Project, "invalid project")
 	if err == nil {
-		if err = s.Conflicts.Abandon(id); err == nil {
-			s.Previews.RemoveSession(id)
+		if err = s.Conflicts.Abandon(*req.Project, id); err == nil {
+			s.Previews.RemoveSession(previewID(*req.Project, id))
 		}
 	}
 	platform.Reply(w, http.StatusOK, map[string]any{"abandoned": true}, err)

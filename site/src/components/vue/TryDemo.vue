@@ -2,7 +2,6 @@
 import { onMounted, ref } from "vue";
 import UBanner from "@nuxt/ui/components/Banner.vue";
 import UButton from "@nuxt/ui/components/Button.vue";
-import DownloadButton, { type DownloadLabels } from "./DownloadButton.vue";
 
 /**
  * The `/try` page: the real Orso app (`/app-demo/demo.html`, built from `web/` on a fake daemon by
@@ -11,7 +10,6 @@ import DownloadButton, { type DownloadLabels } from "./DownloadButton.vue";
  */
 defineProps<{
   labels: { title: string; frameTitle: string; loading: string; demoBadge: string; demoNotice: string; back: string };
-  download: DownloadLabels;
   backHref: string;
 }>();
 
@@ -29,7 +27,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="flex h-dvh flex-col bg-surface">
+  <div class="flex h-dvh flex-col overflow-hidden bg-surface">
     <h1 class="sr-only">{{ labels.title }}</h1>
     <!-- Always visible, so nobody mistakes the demo for their own project. -->
     <UBanner
@@ -42,7 +40,6 @@ onMounted(() => {
       <template #leading>
         <UButton :to="backHref" color="neutral" variant="outline" class="bg-transparent text-on-night ring-night-line hover:bg-night-raised" icon="i-hugeicons-arrow-left-02" :aria-label="labels.back" :title="labels.back" />
       </template>
-      <template #actions><DownloadButton compact on-dark :labels="download" /></template>
     </UBanner>
     <div class="relative min-h-0 flex-1">
       <p v-if="!ready" class="absolute inset-0 m-0 flex items-center justify-center text-small text-muted" role="status">

@@ -92,7 +92,7 @@ spacing:
   section: 4.5rem
   section-wide: 7rem
   setup: "clamp(14rem, 18vw, 17rem)"
-  header: 3.25rem
+  header: 3.75rem
   rise: 0.75rem
   handle: 0.5rem
 ---
@@ -149,13 +149,13 @@ The home page is a **simple open column**: product-first, on Orso tokens, with t
 
 Home order: centred hero → logos → how a post goes live → repo-as-CMS → what you keep → setup → FAQ → footer CTA.
 
-Landing-page section links and discrete mouse-wheel steps scroll smoothly unless the visitor prefers reduced motion. Continuous touchpad and touch gestures stay native. The landing page and its scrollable areas hide scrollbar tracks and thumbs.
+Landing-page section links ease over 1.2 seconds. Vertical wheel and trackpad gestures travel 65% of the input distance, with a 145ms easing time constant and immediate reversal. Touchscreen gestures and reduced-motion scrolling stay native. The landing page and its scrollable areas hide scrollbar tracks and thumbs.
 
 The Alpha badge uses warm amber (`bg-alpha`) with `text-night` in both colour schemes.
 
 Landing interactions: the Setup selection slides in 200ms (`duration-switch`); Copy confirms in terminal green without resizing. The walkthrough zoom cue appears on hover or keyboard focus and stays visible on touchscreens. Guide and external footer arrows move in the link direction on pointer hover. These cues use `duration-quick` (160ms) and respect reduced motion.
 
-On the landing page the transparent header scrolls away with the hero. It becomes sticky with page colours only once the bottom of the hero passes the top of the viewport.
+Every page uses the same 60px header with three rounded pills for the brand, navigation and actions. Each pill has a 75% raised surface, `backdrop-blur-xl`, a fine border and `shadow-header-pill`. The space between pills stays clear and transparent, including when sticky. Allow 8px above and below the pills and on both sides inside the actions pill. As the hero leaves the viewport, the sticky header fades in over 200ms, or appears immediately with reduced motion. Below `lg`, only the brand and actions appear.
 
 The full-screen walkthrough uses a 70% page surface over a blurred backdrop in both colour schemes, with neutral outline buttons for playback, navigation, zoom and close. Setup's instruction panel uses `rounded-xl` corners, a compact 2rem title bar with the title beside the window controls, and a 15:8 desktop frame that grows to fit its content. New site shows four labelled framework marks: Astro, Next.js, Nuxt and 11ty.
 
@@ -165,7 +165,7 @@ In light mode, the Setup tint concentrates behind the introduction (60% night) a
 
 The hero lead uses `on-night` for contrast. On phones, `hero-mobile-shade` darkens the painting across the full width of the copy. A single eased mask blends the painting and its dark base into `bg-background` over the lower 48% of the landscape, fading upward from the page surface. One frosted `rounded-xl` card (`bg-surface/60`, `backdrop-blur-xl`) contains the demo and toolbar, with tabs on the left and playback at the far right. The image sits flush below the toolbar, with 4px of side and bottom padding on phones and 8px from `sm` up.
 
-The hero uses the original *Alpine Daybreak* landscape with a slow approach, drifting mist, a pause control and a dark overlay for readability. The painting runs under the header and its edges blur and fade into the page. At the top, the header is transparent and uses `header-on-hero` for light navigation; scrolling restores the usual surface fade. The opening slide uses supplied light and dark screenshots of Orso editing a pottery site, cropped to the window edges.
+The hero uses the original *Alpine Daybreak* landscape with a slow approach, drifting mist, a pause control and a dark overlay for readability. The painting runs under the header and its edges blur and fade into the page. The opening slide uses supplied light and dark screenshots of Orso editing a pottery site, cropped to the window edges.
 
 ## Elevation & Depth
 
@@ -200,7 +200,7 @@ The hero headline arrives word by word, followed by the lead, actions and produc
 
 ## Components
 
-- **Header**: full width (gutter padding only, no `max-w-6xl`): wordmark plus name on the left; the main links (`site.nav`: Product, How it works, FAQ, Blog, Help) centred on the bar from `lg` up as Nuxt UI ghost buttons (muted, ink on hover; the current section's link in ink with `aria-current`) with one shared `nav-pill` (`bg-mist`, `rounded-md`) behind them that slides (`duration-gentle`, `ease-settle`) to the hovered or focused link and fades out when the pointer leaves; home anchors resolve to `/#…` on other pages; language menu and the segmented download control on the right. Below `lg` the centred links are hidden and the footer carries them. No bottom border. Background is a `from-surface` → transparent vertical fade (not frosted glass) so page content softens under the sticky bar.
+- **Header**: full width with gutter padding. The wordmark sits on the left; the main links (`site.nav`: Product, How it works, FAQ, Blog, Help) are centred from `lg` up as Nuxt UI ghost buttons (muted, ink on hover; the current section's link in ink with `aria-current`). One shared `nav-pill` (`bg-mist`, `rounded-full`) slides (`duration-gentle`, `ease-settle`) to the hovered or focused link and fades out when the pointer leaves. Home anchors resolve to `/#…` on other pages. Language, GitHub and download controls sit on the right. The demo fills the remaining viewport below the header.
 - **Hero**: full-bleed *Alpine Daybreak* with drifting mist (`HeroLandscape.vue`), a pause control, centred serif headline in `on-night`, brief lead, primary download and quieter tour link, in a `max-w-page` column. The six-screen tour opens paused. During playback a primary-colour progress line runs along the top edge of each screenshot or video. Its labels scroll horizontally on small screens while playback stays within reach.
 - **Logos**: from `lg`, the heading and description sit on the left and two softly masked strips of `bg-sand` tiles on the right in a 2:3 split. Smaller screens centre the copy above the tiles. Site tools move left and agents move right (`--animate-logos`, 48s per loop). Hover pauses each row. The marquee always scrolls (it does not honour `prefers-reduced-motion`).
 - **TaskStory** (`#how-it-works`): title and **Watch the tour** on one row, then the capture on *Cedar Pass* on the left and four steps on the right (start, write, review, publish). Below `lg`, steps stack above the capture. Choosing a step swaps the capture. Watch the tour, or the capture, opens a full-screen dialog with play, next, previous, zoom and keyboard arrows.

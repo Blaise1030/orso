@@ -1,0 +1,30 @@
+install: npm install --no-audit --no-fund --no-progress
+dev: npm run dev -- --port {port} --hostname {host}
+content:
+- name: posts
+  label: Posts
+  type: collection
+  path: src/content/posts
+  pattern: '*.md'
+  kind: markdown
+  preview: /posts/{slug}/
+  fields:
+  - name: title
+    type: string
+    required: true
+  - name: date
+    type: date
+    required: true
+  - name: body
+    type: rich-text
+  view:
+    fields:
+    - title
+    - date
+    primary: title
+    sort:
+    - date
+    - title
+    default:
+      sort: date
+      order: desc

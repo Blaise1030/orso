@@ -1500,16 +1500,6 @@ describe("changes store sync chats", () => {
     conflictSessions: { "content/a": "s1" },
   };
 
-  const merged: PrStatus = {
-    number: 1,
-    url: "https://github.com/acme/site/pull/1",
-    state: "merged",
-    checks: "none",
-    previewUrl: null,
-    mergeable: true,
-    mergeableState: "clean",
-    upToDate: true,
-  };
 
   function setupSync(api: Record<string, unknown> = {}) {
     const store = setup({
@@ -1569,53 +1559,11 @@ describe("changes store sync chats", () => {
     expect(h.toastError).toHaveBeenCalledWith("Couldn't start combining. Please try again.", { id: "changes-conflict" });
   });
 
-  it("endSyncChat_drops_a_pending_push", async () => {
-    const startSyncChat = vi
-      .fn()
-      .mockResolvedValueOnce({ chatId: "c1" })
-      .mockResolvedValueOnce({ chatId: "c2" });
-    const endSyncChat = vi.fn(async () => undefined);
-    const publishChange = vi
-      .fn()
-      .mockResolvedValueOnce({ conflict: { branch: "content/a", sessionId: "s1" } })
-      .mockResolvedValueOnce(merged);
-    const store = setupSync({ startSyncChat, endSyncChat, publishChange });
-    useAgentProvidersStore().provider = "fake";
-    store.projectId = "site";
-    store.active = { branch: "content/a", title: "A" };
-
-    try {
-      await expect(store.publish("site", "content/a")).resolves.toBe("combining");
-      expect(store.pendingPush).toEqual({ kind: "publish", projectId: "site", branch: "content/a" });
-
-      await store.endSyncChat("site");
-
-      expect(endSyncChat).toHaveBeenCalledWith("site", "s1", "c1");
-      expect(store.pendingPush).toBeNull();
-      expect(store.syncSessionId).toBeNull();
-
-      // A later combine finishes; the publish the writer cancelled must not fire.
-      await store.startSyncChat("site", "s2");
-      await store.onSyncChanged("site", {
-        type: "sync.changed",
-        projectId: "site",
-        conflictSessionId: "s2",
-        chatId: "c2",
-        phase: "combined",
-      });
-
-      expect(publishChange).toHaveBeenCalledTimes(1);
-    } finally {
-      store.stopStatusPolling();
-    }
-  });
-
-  it("onSyncChanged_combined_refreshes_and_retries_pending_push", async () => {
+  it("onSyncChanged_combined_refreshes_and_never_publishes", async () => {
     const startSyncChat = vi.fn(async () => ({ chatId: "c1" }));
     const publishChange = vi
       .fn()
-      .mockResolvedValueOnce({ conflict: { branch: "content/a", sessionId: "s1" } })
-      .mockResolvedValueOnce(merged);
+      .mockResolvedValueOnce({ conflict: { branch: "content/a", sessionId: "s1" } });
     const cleanupChange = vi.fn(async () => ({ branch: "main", mainUpdated: true }));
     const activeChange = vi.fn(async () => ({ branch: "content/a", title: "A" }));
     const listChanges = vi.fn(async () => ({ changes: [], defaultBranch: "main" }));
@@ -1652,17 +1600,34 @@ describe("changes store sync chats", () => {
       expect(activeChange).toHaveBeenCalledWith("site");
       expect(listChanges).toHaveBeenCalledWith("site");
       expect(listConflicts).toHaveBeenCalledWith("site");
-      expect(publishChange).toHaveBeenCalledTimes(2);
-      expect(cleanupChange).toHaveBeenCalledWith("site", "content/a");
-      expect(store.active).toBeNull();
-      expect(store.status).toBeNull();
-      // A retry merges too; "live" waits for the deploy, which this publish has no commit for.
-      expect(h.toastSuccess).not.toHaveBeenCalled();
-      expect(h.toastInfo).toHaveBeenCalledWith("Published. The site should update shortly.");
+      // Publishing stays an explicit click (F3.2): the daemon may push the change, never merge it.
+      expect(publishChange).toHaveBeenCalledTimes(1);
+      expect(cleanupChange).not.toHaveBeenCalled();
+      expect(store.active).toEqual({ branch: "content/a", title: "A" });
     } finally {
       store.stopStatusPolling();
       store.stopDeployTracking();
     }
+  });
+
+  it("onSyncChanged_combined_starts_the_next_leftover_combine", async () => {
+    const startSyncChat = vi.fn(async () => ({ chatId: "c2" }));
+    const listConflicts = vi.fn(async () => [{ id: "s2", branch: "content/b" }]);
+    const store = setupSync({ startSyncChat, listConflicts });
+    useAgentProvidersStore().provider = "fake";
+    store.projectId = "site";
+    store.syncSessionId = "s1";
+
+    await store.onSyncChanged("site", {
+      type: "sync.changed",
+      projectId: "site",
+      conflictSessionId: "s1",
+      chatId: "c1",
+      phase: "combined",
+    });
+
+    expect(startSyncChat).toHaveBeenCalledWith("site", "s2", "fake");
+    expect(store.syncSessionId).toBe("s2");
   });
 
   it("onSyncChanged_ignores_other_project", async () => {
@@ -1779,7 +1744,7 @@ describe("conflict actions", () => {
     const store = setup({
       getConflict: vi.fn(async () => session),
       chooseConflict: vi.fn(async () => ({ tree: "t", complete: true })),
-      finishConflict: vi.fn(async () => ({ commit: "m" })),
+      finishConflict: vi.fn(async () => ({ pushed: false })),
       abandonConflict: vi.fn(async () => ({ abandoned: true })),
       listConflicts: vi.fn(async () => []),
       listChanges: vi.fn(async () => ({ changes: [], defaultBranch: "main" })),
@@ -1886,6 +1851,31 @@ describe("conflict actions", () => {
     expect(h.toastDismiss).not.toHaveBeenCalled();
     await store.chooseConflict("site", "src/a.mdx", "yours");
     expect(h.toastDismiss).toHaveBeenCalledWith("changes-conflict");
+  });
+
+  it("a finish that pushed the change says it is shared", async () => {
+    const store = await openStore({ finishConflict: vi.fn(async () => ({ pushed: true })) });
+    await store.chooseConflict("site", "src/a.mdx", "yours");
+    await store.finishConflict("site");
+    expect(h.toastSuccess).toHaveBeenCalledWith("Combined and shared.");
+  });
+
+  it("a finish whose push met another teammate push starts combining again", async () => {
+    const startSyncChat = vi.fn(async () => ({ chatId: "c2" }));
+    const store = await openStore({ startSyncChat, listConflicts: vi.fn(async () => [session]) });
+    useAgentProvidersStore().provider = "fake";
+    await store.chooseConflict("site", "src/a.mdx", "yours");
+    await store.finishConflict("site");
+    expect(startSyncChat).toHaveBeenCalledWith("site", "s1", "fake");
+  });
+
+  it("a finish that pushed nothing doesn't claim it is shared", async () => {
+    const store = await openStore({ finishConflict: vi.fn(async () => ({ pushed: false })) });
+    await store.chooseConflict("site", "src/a.mdx", "yours");
+    await store.finishConflict("site");
+    for (const t of [h.toastSuccess, h.toastInfo]) {
+      expect(t.mock.calls.flat().join(" ")).not.toContain("shared");
+    }
   });
 
   it("a successful finish and a successful abandon each close the failure toast", async () => {

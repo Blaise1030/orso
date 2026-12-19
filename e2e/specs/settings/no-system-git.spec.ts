@@ -69,12 +69,13 @@ test("onboarding, the starter and an assistant commit never run a git from PATH"
   await page.getByTestId("onboarding-site-primary").click();
   await expect(page.getByTestId("onboarding-site-ready")).toBeVisible();
 
-  // Step 3 is the assistant, already set up here: Start building.
+  // Step 3 is the assistant, already set up here; step 4 is skipped for the Projects screen.
   await expect(page.getByTestId("onboarding-step-assistant")).toHaveAttribute("data-active", "true");
-  await expect(page.getByTestId("onboarding-next")).toHaveText("Start building");
   await page.getByTestId("onboarding-next").click();
+  await page.getByTestId("onboarding-skip").click();
 
   // The Projects screen: create the starter site.
+  await page.getByRole("button", { name: "New project…" }).click();
   await page.getByTestId("template-astro-starter").click();
   await page.getByPlaceholder("Project name").fill("My first site");
   await page.getByRole("button", { name: "Create project" }).click();

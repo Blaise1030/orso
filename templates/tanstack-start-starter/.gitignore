@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.tanstack/
+.DS_Store
+# Made by the TanStack Start plugin on every dev and build.
+src/routeTree.gen.ts

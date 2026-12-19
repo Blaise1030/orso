@@ -42,6 +42,8 @@ export interface Project {
   autoApprove: boolean;
   /** `owner/name` when opened from GitHub; null for template projects. */
   repo: string | null;
+  /** Opened from a folder on this machine: removing it only forgets it, the folder stays. */
+  local?: boolean;
 }
 
 /** `GET /api/templates`: a starter a new project can be made from, in the gallery's order. */
@@ -320,7 +322,6 @@ export interface ConflictSession {
   tip: string;
   incoming: string;
   base: string;
-  expiresAt: number;
   choices: Record<string, ConflictChoice>;
   files: ConflictFile[];
   candidate?: ConflictCandidate;
@@ -357,6 +358,12 @@ export interface SharedChange {
 
 /** Result of `POST /api/changes/{branch}/publish`: the merged PR, or a combine to finish. */
 export type PublishResult = PublishedPr | null | { conflict: PendingCombine };
+
+/** Result of `POST /api/changes/conflicts/{id}/finish`: whether the change, shared before, was
+ *  pushed too. Finishing never publishes. */
+export interface ConflictFinish {
+  pushed: boolean;
+}
 
 export interface TreeEntry {
   name: string;
@@ -577,14 +584,6 @@ export interface SyncChangedEvent {
   phase: SyncPhase;
 }
 
-/** The daemon finished a Get latest that had skipped the current change (agent went idle). */
-export interface ChangesUpdatedEvent {
-  type: "changes.updated";
-  projectId: string;
-  result?: ChangesUpdate;
-  error?: string;
-}
-
 /** An assistant (or the site builder) moved through its download lifecycle. */
 export interface SetupRuntimeEvent {
   type: "setup.runtime";
@@ -609,7 +608,6 @@ export type DaemonEvent =
   | CheckpointCreatedEvent
   | FsChangeEvent
   | CheckpointBlockedEvent
-  | ChangesUpdatedEvent
   | PreviewReloadEvent
   | PreviewCaptureEvent
   | PreviewActEvent

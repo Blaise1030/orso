@@ -246,6 +246,113 @@ func TestEveryTemplateIsReadyForOrso(t *testing.T) {
 	}
 }
 
+// minimalTemplates are the new templates (F5.7, F5.8): the dependencies each may have (the
+// framework, its official adapter or content module, at most one Markdown/front-matter parser)
+// and the files its README names first: home page, layout, the one CSS file (readme[2]), posts folder.
+// astro-starter predates the rule.
+var minimalTemplates = map[string]struct{ deps, readme []string }{
+	"nextjs-starter": {
+		deps:   []string{"next", "react", "react-dom", "marked"},
+		readme: []string{"src/app/page.js", "src/app/layout.js", "src/app/globals.css", "src/content/posts/"},
+	},
+	"nuxt-starter": {
+		deps:   []string{"nuxt", "@nuxt/content"},
+		readme: []string{"src/pages/index.vue", "src/app.vue", "src/assets/main.css", "src/content/posts/"},
+	},
+	"eleventy-starter": {
+		deps:   []string{"@11ty/eleventy"},
+		readme: []string{"src/index.njk", "src/_includes/layout.njk", "src/style.css", "src/content/posts/"},
+	},
+	"sveltekit-starter": {
+		deps:   []string{"@sveltejs/kit", "@sveltejs/adapter-static", "@sveltejs/vite-plugin-svelte", "svelte", "vite", "marked"},
+		readme: []string{"src/routes/+page.svelte", "src/routes/+layout.svelte", "src/app.css", "src/content/posts/"},
+	},
+	"react-router-starter": {
+		deps:   []string{"react-router", "@react-router/dev", "react", "react-dom", "vite", "marked"},
+		readme: []string{"app/routes/home.jsx", "app/root.jsx", "app/app.css", "src/content/posts/"},
+	},
+	// TanStack Start is a Vite plugin: vite and @vitejs/plugin-react are part of the framework here.
+	"tanstack-start-starter": {
+		deps:   []string{"@tanstack/react-start", "@tanstack/react-router", "react", "react-dom", "vite", "@vitejs/plugin-react", "marked"},
+		readme: []string{"src/routes/index.jsx", "src/routes/__root.jsx", "src/styles.css", "src/content/posts/"},
+	},
+}
+
+// F5.7, F5.8, for every new template: only allowed dependencies, and a README that gets a reader
+// running with `npm install` and `npm run dev` and names the files to edit first.
+func TestEveryNewTemplateIsMinimalAndEasyToStart(t *testing.T) {
+	for id := range minimalTemplates {
+		if !slices.ContainsFunc(Templates, func(tpl Template) bool { return tpl.ID == id }) {
+			t.Errorf("%s is in minimalTemplates but not in Templates", id)
+		}
+	}
+	for _, tpl := range Templates {
+		if tpl.ID == "astro-starter" {
+			continue
+		}
+		rule, ok := minimalTemplates[tpl.ID]
+		if !ok {
+			t.Errorf("%s: add its allowed dependencies and README paths to minimalTemplates", tpl.ID)
+			continue
+		}
+		dir := filepath.Join(repoRoot, "templates", tpl.ID)
+		var pkg struct{ Dependencies, DevDependencies map[string]any }
+		if err := json.Unmarshal(must(os.ReadFile(filepath.Join(dir, "package.json"))), &pkg); err != nil {
+			t.Fatal(tpl.ID, err)
+		}
+		for _, deps := range []map[string]any{pkg.Dependencies, pkg.DevDependencies} {
+			for name := range deps {
+				if !slices.Contains(rule.deps, name) {
+					t.Errorf("%s: %s is not an allowed dependency %v", tpl.ID, name, rule.deps)
+				}
+			}
+		}
+		readme := string(must(os.ReadFile(filepath.Join(dir, "README.md"))))
+		// The first code block is the way from clone to a running site: at most three commands.
+		if parts := strings.SplitN(readme, "```", 3); len(parts) < 3 {
+			t.Errorf("%s: README.md has no code block with the commands to run it", tpl.ID)
+		} else if _, block, _ := strings.Cut(parts[1], "\n"); len(strings.Split(strings.TrimSpace(block), "\n")) > 3 ||
+			!strings.Contains(block, "npm install") || !strings.Contains(block, "npm run dev") {
+			t.Errorf("%s: README.md's first code block is %q, want at most three commands with npm install and npm run dev", tpl.ID, block)
+		}
+		for _, want := range rule.readme {
+			if !strings.Contains(readme, want) {
+				t.Errorf("%s: README.md does not mention %s", tpl.ID, want)
+			}
+		}
+		// The first code block is the clone-to-running steps: at most three commands.
+		if _, steps, ok := strings.Cut(readme, "```bash\n"); !ok {
+			t.Errorf("%s: README.md has no bash block of steps to run it", tpl.ID)
+		} else if steps, _, _ = strings.Cut(steps, "```"); strings.Count(steps, "\n") > 3 {
+			t.Errorf("%s: README.md takes more than three commands to run it:\n%s", tpl.ID, steps)
+		}
+		for _, f := range rule.readme {
+			if !exists(filepath.Join(dir, f)) {
+				t.Errorf("%s: README.md names %s, which the template does not have", tpl.ID, f)
+			}
+		}
+		var styles []string
+		for _, f := range files(t, dir) {
+			if strings.HasPrefix(f, "node_modules/") || strings.HasPrefix(f, ".next/") ||
+				strings.HasPrefix(f, "out/") || strings.HasPrefix(f, ".nuxt/") ||
+				strings.HasPrefix(f, ".output/") || strings.HasPrefix(f, ".data/") ||
+				strings.HasPrefix(f, "_site/") || strings.HasPrefix(f, "dist/") ||
+				strings.HasPrefix(f, ".tanstack/") {
+				continue
+			}
+			ext := filepath.Ext(f)
+			// A <style> block in a component is a stylesheet too.
+			inline := (ext == ".svelte" || ext == ".vue" || ext == ".jsx") && strings.Contains(string(must(os.ReadFile(filepath.Join(dir, f)))), "<style")
+			if inline || ext == ".css" || ext == ".scss" || ext == ".sass" || ext == ".less" {
+				styles = append(styles, f)
+			}
+		}
+		if len(styles) != 1 || styles[0] != rule.readme[2] {
+			t.Errorf("%s: styles are %v, want only %s", tpl.ID, styles, rule.readme[2])
+		}
+	}
+}
+
 // Only a listed template id is downloaded: an id is a folder name, never a path.
 func TestAnUnknownTemplateIsRefusedAndLeavesNothing(t *testing.T) {
 	tmp := t.TempDir()
@@ -278,5 +385,26 @@ func TestAReleaseWithoutTheTemplateFolderIs502(t *testing.T) {
 	}
 	if exists(filepath.Join(tmp, "projects", "site")) || len(reg.List()) != 0 {
 		t.Fatal("left a project")
+	}
+}
+
+// F5.4: CI's Template job builds every template: its matrix lists exactly the Templates ids.
+func TestCIBuildsEveryTemplate(t *testing.T) {
+	var ci struct {
+		Jobs struct {
+			Template struct {
+				Strategy struct{ Matrix struct{ Template []string } }
+			}
+		}
+	}
+	if err := yaml.Unmarshal(must(os.ReadFile(filepath.Join(repoRoot, ".github/workflows/ci.yml"))), &ci); err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, tpl := range Templates {
+		ids = append(ids, tpl.ID)
+	}
+	if got := ci.Jobs.Template.Strategy.Matrix.Template; !slices.Equal(got, ids) {
+		t.Fatalf("ci.yml Template matrix = %v, want %v", got, ids)
 	}
 }

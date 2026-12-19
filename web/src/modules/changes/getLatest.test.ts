@@ -28,9 +28,11 @@ describe("report", () => {
     expect(toast.success).toHaveBeenCalledWith("Up to date with the live site", expect.anything());
   });
 
-  it("says it is syncing with the live site while the agent works", () => {
+  it("asks the writer to sync again once the agent finishes, promising no update by itself", () => {
     report(result({ skipped: change("content/a", "A") }));
-    expect(toast.info).toHaveBeenCalledWith("Syncing with the live site", expect.anything());
+    expect(toast.info).toHaveBeenCalledWith("Your current task wasn't updated", {
+      description: "Your assistant is working on it. Sync again when it finishes.",
+    });
   });
 
   it("says the draft updated but the live site was left as is", () => {

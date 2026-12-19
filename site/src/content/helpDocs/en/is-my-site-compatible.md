@@ -11,7 +11,7 @@ An existing site works in orso once it meets a few requirements. orso needs no c
 
 | Requirement | Why |
 | --- | --- |
-| The site is on GitHub and you have write access | orso clones, pushes and opens pull requests |
+| The site is a Git repository whose `origin` is on GitHub, and you have write access | orso pushes and opens pull requests. A site without a GitHub `origin` still opens, but only on your Mac: you can't share or publish it from orso |
 | The default branch is `main` | Changes, sync and publishing all work against `main` |
 | A `dev` script in `package.json` that starts the dev server, or a `dev` command in `orso.yml` | orso starts the dev server for the live preview |
 

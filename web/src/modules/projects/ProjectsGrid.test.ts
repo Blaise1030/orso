@@ -8,7 +8,7 @@ import type { GithubUser, Project } from "@/core/types";
 
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
-vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
 import { useGithubStore } from "@/modules/github";
 import ProjectsGrid from "./ProjectsGrid.vue";
@@ -77,14 +77,20 @@ afterEach(() => {
 });
 
 describe("ProjectsGrid", () => {
-  it("puts the brand mark above Recent and the account control in the page header", async () => {
+  it("orders the page: brand, start actions, then recent projects; the account is in the header", async () => {
     const w = mountGrid({ user: { login: "ada", id: 1, name: "Ada", avatarUrl: "" } });
     await flushPromises();
     const brand = w.get("[data-testid='home-brand']");
     expect(brand.get("[data-testid='home-logo']").classes()).toContain("size-14");
     expect(brand.get("h1").text()).toBe("orso");
-    expect(brand.get("p").text()).toBe("Build and edit your sites with your assistant");
-    expect(brand.element.nextElementSibling?.querySelector("h2")?.textContent).toBe("Recent");
+    const actions = brand.element.nextElementSibling as HTMLElement;
+    expect(actions.dataset.testid).toBe("home-actions");
+    expect([...actions.querySelectorAll("button")].map((b) => b.textContent?.trim())).toEqual([
+      "Open project…",
+      "New project…",
+      "Clone…",
+    ]);
+    expect(w.findAll("h2").map((h) => h.text())).toEqual(["Recent projects"]);
     const header = w.get("[data-testid='page-header']");
     expect(header.classes()).toEqual(expect.arrayContaining(["relative", "z-10", "bg-canvas"]));
     expect(header.find("[aria-hidden='true'].bg-linear-to-b").exists()).toBe(true);
@@ -93,14 +99,156 @@ describe("ProjectsGrid", () => {
     w.unmount();
   });
 
-  it("shows recent projects first, then the two ways to start one", async () => {
+  it("swaps the view in place, no dialog, and hides the start actions there", async () => {
     const w = mountGrid();
     await flushPromises();
-    expect(w.findAll("h2").map((h) => h.text())).toEqual([
-      "Recent",
-      "Open a project",
-      "Create from a template",
-    ]);
+    const shown = () =>
+      ["home-actions", "home-recent", "home-open", "home-new", "home-clone"].filter((id) =>
+        w.find(`[data-testid='${id}']`).exists(),
+      );
+    expect(shown()).toEqual(["home-actions", "home-recent"]);
+    byText("New project…")!.click();
+    await flushPromises();
+    expect(shown()).toEqual(["home-new"]);
+    expect(w.find("[data-testid='home-new'] [data-testid='template-astro-starter']").exists()).toBe(true);
+    await w.get("button[aria-label='Back to recent projects']").trigger("click");
+    byText("Clone…")!.click();
+    await flushPromises();
+    expect(shown()).toEqual(["home-clone"]);
+    expect(w.find("[data-testid='home-clone'] [data-testid='repo-browser']").exists()).toBe(true);
+    expect(document.body.querySelector("[role='dialog']")).toBeNull();
+    w.unmount();
+  });
+
+  it.each([
+    ["New project…", "home-new", "Create from a template"],
+    ["Clone…", "home-clone", "Clone a repository"],
+    ["Open project…", "home-open", "Open a folder"],
+  ])("%s has a heading with a back button to recent projects", async (button, id, heading) => {
+    const w = mountGrid();
+    await flushPromises();
+    byText(button)!.click();
+    await flushPromises();
+    const view = w.get(`[data-testid='${id}']`);
+    expect(view.get("h2").text()).toBe(heading);
+    await view.get("button[aria-label='Back to recent projects']").trigger("click");
+    await flushPromises();
+    expect(w.find(`[data-testid='${id}']`).exists()).toBe(false);
+    expect(w.find("[data-testid='home-recent']").exists()).toBe(true);
+    w.unmount();
+  });
+
+  it("opens a local folder by path in a browser", async () => {
+    api.openLocalProject = vi.fn(async (path: string) => ({ ...p("mine", "starting"), local: true, name: path }));
+    const w = mountGrid();
+    await flushPromises();
+    byText("Open project…")!.click();
+    await flushPromises();
+    const input = w.get("[data-testid='home-open'] input[aria-label='Folder path']");
+    await input.setValue("/Users/ada/site");
+    await w.get("[data-testid='home-open'] form").trigger("submit");
+    await flushPromises();
+    expect(api.openLocalProject).toHaveBeenCalledWith("/Users/ada/site");
+    expect(router.currentRoute.value.path).toBe("/p/mine/preview");
+    w.unmount();
+  });
+
+  it("shows why a folder can't be opened", async () => {
+    api.openLocalProject = vi.fn(async () => {
+      throw new Error("this folder isn't a git repository");
+    });
+    const w = mountGrid();
+    await flushPromises();
+    byText("Open project…")!.click();
+    await flushPromises();
+    await w.get("[data-testid='home-open'] input").setValue("/tmp/x");
+    await w.get("[data-testid='home-open'] form").trigger("submit");
+    await flushPromises();
+    expect(w.get("[data-testid='home-open'] [role='alert']").text()).toContain("isn't a git repository");
+    expect(router.currentRoute.value.path).toBe("/");
+    w.unmount();
+  });
+
+  it("uses the native folder picker in the Mac app, and does nothing when it's cancelled", async () => {
+    document.documentElement.dataset.desktop = "macos";
+    try {
+      api.pickFolder = vi
+        .fn()
+        .mockResolvedValueOnce({ path: null })
+        .mockResolvedValueOnce({ path: "/Users/ada/site" });
+      api.openLocalProject = vi.fn(async () => ({ ...p("mine", "starting"), local: true }));
+      const w = mountGrid();
+      await flushPromises();
+      byText("Open project…")!.click();
+      await flushPromises();
+      expect(api.pickFolder).toHaveBeenCalledTimes(1);
+      expect(api.openLocalProject).not.toHaveBeenCalled();
+      expect(w.find("[data-testid='home-open']").exists()).toBe(false);
+
+      byText("Open project…")!.click();
+      await flushPromises();
+      expect(api.openLocalProject).toHaveBeenCalledWith("/Users/ada/site");
+      expect(router.currentRoute.value.path).toBe("/p/mine/preview");
+      w.unmount();
+    } finally {
+      delete document.documentElement.dataset.desktop;
+    }
+  });
+
+  it("removes a local project from orso without saying its files are deleted", async () => {
+    api.listProjects = vi.fn(async () => [{ ...p("a", "ready"), local: true }]);
+    const w = mountGrid();
+    await flushPromises();
+    await w.find("[aria-label='Actions for Site a']").trigger("click");
+    await flushPromises();
+    ([...document.body.querySelectorAll("[role='menuitem']")].find((m) =>
+      m.textContent?.includes("Remove from orso"),
+    ) as HTMLElement).click();
+    await flushPromises();
+    expect(document.body.textContent).toContain("Remove Site a from orso?");
+    expect(document.body.textContent).toContain("Its folder and files stay where they are.");
+    expect(document.body.textContent).not.toContain("permanently");
+    byText("Remove")!.click();
+    await flushPromises();
+    expect(api.deleteProject).toHaveBeenCalledWith("a");
+    w.unmount();
+  });
+
+  it.each([
+    ["ada/site", "ada/site"],
+    ["https://github.com/ada/site", "ada/site"],
+    ["https://github.com/ada/site.git", "ada/site"],
+  ])("clones %s from Clone…, then opens it", async (typed, repo) => {
+    api.cloneProject = vi.fn(async () => ({ ...p("cloned", "starting"), repo }));
+    const w = mountGrid();
+    await flushPromises();
+    byText("Clone…")!.click();
+    await flushPromises();
+    const input = document.body.querySelector<HTMLInputElement>("input[aria-label='Repository']")!;
+    input.value = typed;
+    input.dispatchEvent(new Event("input"));
+    await flushPromises();
+    document.body.querySelector("[data-testid='home-clone'] form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    await flushPromises();
+    expect(api.cloneProject).toHaveBeenCalledWith(repo);
+    expect(router.currentRoute.value.path).toBe("/p/cloned/preview");
+    w.unmount();
+  });
+
+  it("won't clone something that isn't owner/name or a GitHub URL", async () => {
+    api.cloneProject = vi.fn();
+    const w = mountGrid();
+    await flushPromises();
+    byText("Clone…")!.click();
+    await flushPromises();
+    const input = document.body.querySelector<HTMLInputElement>("input[aria-label='Repository']")!;
+    input.value = "just-a-name";
+    input.dispatchEvent(new Event("input"));
+    await flushPromises();
+    expect(document.body.querySelector<HTMLButtonElement>("[data-testid='home-clone'] form button[type='submit']")!.disabled).toBe(true);
+    document.body.querySelector("[data-testid='home-clone'] form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    await flushPromises();
+    expect(api.cloneProject).not.toHaveBeenCalled();
     w.unmount();
   });
 
@@ -144,16 +292,18 @@ describe("ProjectsGrid", () => {
     w.unmount();
   });
 
-  it("creates a project from the dialog", async () => {
+  it("creates a project from New project…", async () => {
     const w = mountGrid();
     await flushPromises();
-    await w.get("[data-testid='template-astro-starter']").trigger("click");
+    byText("New project…")!.click();
+    await flushPromises();
+    (document.body.querySelector("[data-testid='template-astro-starter']") as HTMLElement).click();
     await flushPromises();
     const input = document.body.querySelector<HTMLInputElement>("input[aria-label='Project name']")!;
     input.value = "Landing";
     input.dispatchEvent(new Event("input"));
     await flushPromises();
-    document.body.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    [...document.body.querySelectorAll("form")].at(-1)!.dispatchEvent(new Event("submit", { cancelable: true }));
     await flushPromises();
     expect(api.createProject).toHaveBeenCalledWith("Landing", "astro-starter");
     expect(router.currentRoute.value.path).toBe("/p/new/preview");

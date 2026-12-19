@@ -8,5 +8,5 @@ const { t, path, group } = getI18n(Astro.url);
 ---
 
 <Base title={t("try.title")} description={t("try.description")} header={false} footer={false} editor={false}>
-  <TryDemo client:load labels={group("try")} download={group("download")} backHref={path("/")} />
+  <TryDemo client:load labels={group("try")} backHref={path("/")} />
 </Base>

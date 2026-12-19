@@ -18,7 +18,7 @@ test("the project header fits without overlap at every width", async ({ page, or
 
   // Which fold each width ended on: full buttons, icon-only buttons, or the menu.
   const folds = new Set<string>();
-  for (const width of [1440, 1280, 1100, 1000, 900, 800, 720, 600]) {
+  for (const width of [1600, 1440, 1280, 1100, 1000, 900, 800, 720, 600]) {
     await page.setViewportSize({ width, height: 800 });
     // Every button in the rail: none may overlap another, or reach past the rail.
     await expect

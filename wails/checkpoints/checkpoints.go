@@ -285,9 +285,8 @@ type TurnOutcome struct {
 var turnLocks sync.Map // project id -> *sync.Mutex
 
 // FinishTurn checkpoints the agent's edits at the end of a chat turn, serialised per project,
-// emitting checkpoint.blocked / checkpoint.created. pendingUpdate (changes::finish_pending_update,
-// nil for none) runs in the background once the turn's edits are saved.
-func FinishTurn(events *platform.EventBus, projects platform.Projects, projectID string, summary *string, pendingUpdate func(projectID string)) (TurnOutcome, error) {
+// emitting checkpoint.blocked / checkpoint.created.
+func FinishTurn(events *platform.EventBus, projects platform.Projects, projectID string, summary *string) (TurnOutcome, error) {
 	l, _ := turnLocks.LoadOrStore(projectID, &sync.Mutex{})
 	l.(*sync.Mutex).Lock()
 	defer l.(*sync.Mutex).Unlock()
@@ -312,9 +311,6 @@ func FinishTurn(events *platform.EventBus, projects platform.Projects, projectID
 	cp, err := Create(p.Dir, message)
 	if err != nil {
 		return TurnOutcome{}, err
-	}
-	if pendingUpdate != nil {
-		go pendingUpdate(projectID)
 	}
 	if cp == nil {
 		return TurnOutcome{}, nil

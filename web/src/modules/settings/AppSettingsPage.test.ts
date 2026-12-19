@@ -593,26 +593,23 @@ describe("GitHub settings", () => {
 });
 
 describe("Appearance settings", () => {
-  it("changes the theme with the visual choices", async () => {
+  it("changes the theme from the Appearance select", async () => {
     const { w } = await mountPage();
     await openTab(w, "appearance");
     expect(w.get("[data-testid='appearance-settings']").text()).toContain("Light and dark");
     expect(w.get("[data-testid='appearance-settings']").text()).toContain("Typing");
-    expect(w.get("[data-testid='appearance-theme-light']").attributes("aria-pressed")).toBe(
-      "false",
-    );
+    const themeSelect = w
+      .findAllComponents(SelectRoot)
+      .find((s) => s.find("[data-testid='appearance-theme']").exists());
+    expect(themeSelect).toBeTruthy();
 
-    await w.get("[data-testid='appearance-theme-dark']").trigger("click");
+    themeSelect!.vm.$emit("update:model-value", "dark");
     await flushPromises();
     expect(document.documentElement.classList.contains("dark")).toBe(true);
     expect(localStorage.getItem("orso.theme")).toBe("dark");
-    expect(w.get("[data-testid='appearance-theme-dark']").attributes("aria-pressed")).toBe("true");
 
-    await w.get("[data-testid='appearance-theme-system']").trigger("click");
+    themeSelect!.vm.$emit("update:model-value", "system");
     await flushPromises();
-    expect(w.get("[data-testid='appearance-theme-system']").attributes("aria-pressed")).toBe(
-      "true",
-    );
     expect(localStorage.getItem("orso.theme")).toBeNull();
   });
 

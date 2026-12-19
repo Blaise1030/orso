@@ -138,7 +138,9 @@ export function createTemplateRemote(root: string): string {
     fs.cpSync(from, path.join(src, rel), { verbatimSymlinks: true });
   }
   const { version } = JSON.parse(fs.readFileSync(path.join(checkout, "package.json"), "utf8")) as { version: string };
-  const id = ["-c", "user.name=orso", "-c", "user.email=orso@localhost", "-c", "commit.gpgsign=false", "-c", "tag.gpgSign=false"];
+  // No background repack after the commit: it races the --bare clone below, which then fails.
+  const id = ["-c", "user.name=orso", "-c", "user.email=orso@localhost", "-c", "commit.gpgsign=false", "-c", "tag.gpgSign=false",
+    "-c", "gc.auto=0", "-c", "maintenance.auto=false"];
   git(src, ["init", "-b", "main"]);
   git(src, [...id, "add", "-A"]);
   git(src, [...id, "commit", "-m", "templates"]);

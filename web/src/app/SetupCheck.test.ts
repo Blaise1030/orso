@@ -3,9 +3,10 @@ import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import { createPinia, setActivePinia } from "pinia";
+import { createMemoryHistory, createRouter } from "vue-router";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 import { ApiError, NetworkError } from "@/core/api";
-import type { RuntimeStatus, SetupProvider, SetupStatus } from "@/core/types";
+import type { Project, RuntimeStatus, SetupProvider, SetupStatus, Template } from "@/core/types";
 
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
@@ -92,7 +93,8 @@ function mountCheck(
     ...api,
   });
   setActivePinia(createPinia());
-  return mount(SetupCheck, { attachTo: document.body });
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/:p(.*)*", component: { template: "<div />" } }] });
+  return mount(SetupCheck, { attachTo: document.body, global: { plugins: [router] } });
 }
 
 /** The fake daemon's api, as the vi.fn stubs mountCheck put there. */
@@ -932,5 +934,99 @@ describe("onboarding copy and failures", () => {
     expect(JSON.stringify(toastMock.error.mock.calls)).not.toContain("127.0.0.1");
     expect(w.text()).not.toContain("cannot reach daemon");
     expect(w.text()).not.toContain("127.0.0.1");
+  });
+});
+
+const ASTRO: Template = { id: "astro-starter", name: "Astro", description: "A blog-ready Astro site.", framework: "astro" };
+const EXISTING: Project = { id: "blog", name: "Blog", port: 4000, devserver: "ready", autoApprove: false, repo: null };
+const DOWNLOAD_FAILED = "Couldn't download the astro-starter template. Check your connection and try again.";
+
+/** Onboarding with everything ready, and the daemon's project list `list` (onboarding loads it). */
+async function mountWithProjects(list: Project[], api: Record<string, unknown> = {}) {
+  const w = mountCheck({ listProjects: vi.fn(async () => list), templates: vi.fn(async () => ({ templates: [ASTRO] })), ...api });
+  await toAssistant(w);
+  return w;
+}
+
+const buttonNamed = (w: ReturnType<typeof mount>, name: string) => {
+  const b = w.findAll("button").find((x) => x.text().trim() === name);
+  expect(b, `button "${name}"`).toBeDefined();
+  return b!;
+};
+
+describe("onboarding step 4: your first site", () => {
+  // F6.1
+  it("with no projects, Continue on the assistant step opens 'Your first site' with its two choices", async () => {
+    const w = await mountWithProjects([]);
+    expect(testId(w, "onboarding-next").text()).toBe("Continue");
+    expect(w.findAll("[data-testid^='onboarding-dot-']")).toHaveLength(4);
+
+    await testId(w, "onboarding-next").trigger("click");
+    await flushPromises();
+
+    expect(w.emitted("continue")).toBeUndefined();
+    expect(active(w, "onboarding-step-first-site")).toBe(true);
+    const step = testId(w, "onboarding-step-first-site");
+    expect(step.get("h1, h2").text()).toBe("Your first site");
+    const choices = step.findAll("button").map((b) => b.text().trim());
+    expect(choices).toContain("Start from a template");
+    expect(choices).toContain("Use a GitHub repository");
+    expect(testId(w, "onboarding-dot-4").attributes("aria-current")).toBe("step");
+  });
+
+  // F6.4
+  it("Skip for now leaves onboarding on the Projects screen, as Start building does", async () => {
+    const w = await mountWithProjects([]);
+    // Reopened from Settings → "Setup guide", the page underneath is Settings.
+    await w.vm.$router.push("/settings");
+    await testId(w, "onboarding-next").trigger("click");
+    await flushPromises();
+
+    await buttonNamed(w, "Skip for now").trigger("click");
+    await flushPromises();
+    expect(w.emitted("continue")).toHaveLength(1);
+    // Closes on the Projects screen: no project page was pushed.
+    expect(w.vm.$router.currentRoute.value.path).toBe("/");
+  });
+
+  // F6.5
+  it("with a project already, there is no 4th step and the assistant step ends with Start building", async () => {
+    const w = await mountWithProjects([EXISTING]);
+
+    expect(testId(w, "onboarding-next").text()).toBe("Start building");
+    expect(w.findAll("[data-testid^='onboarding-dot-']")).toHaveLength(3);
+    await testId(w, "onboarding-next").trigger("click");
+    await flushPromises();
+
+    expect(w.emitted("continue")).toHaveLength(1);
+    expect(w.find("[data-testid='onboarding-step-first-site']").exists()).toBe(false);
+  });
+
+  // F6.6
+  it("a failed template download shows the error and keeps onboarding open", async () => {
+    const createProject = vi.fn(async () => {
+      throw new ApiError("GITHUB_ERR", DOWNLOAD_FAILED, 502);
+    });
+    const w = await mountWithProjects([], { createProject });
+    await testId(w, "onboarding-next").trigger("click");
+    await flushPromises();
+
+    await buttonNamed(w, "Start from a template").trigger("click");
+    await flushPromises();
+    await testId(w, "template-astro-starter").trigger("click");
+    await flushPromises();
+    const input = document.body.querySelector<HTMLInputElement>("input[aria-label='Project name']");
+    expect(input, "the New project dialog's name field").not.toBeNull();
+    input!.value = "Offline Site";
+    input!.dispatchEvent(new Event("input"));
+    await flushPromises();
+    document.body.querySelector<HTMLFormElement>("#new-project-form")?.dispatchEvent(new Event("submit", { cancelable: true }));
+    await flushPromises();
+
+    expect(createProject).toHaveBeenCalledExactlyOnceWith("Offline Site", "astro-starter");
+    expect(document.body.querySelector("[role='dialog'] [role='alert']")?.textContent?.trim()).toBe(DOWNLOAD_FAILED);
+    expect(w.emitted("continue")).toBeUndefined();
+    expect(active(w, "onboarding-step-first-site")).toBe(true);
+    expect(w.vm.$router.currentRoute.value.path).toBe("/");
   });
 });

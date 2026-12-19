@@ -30,6 +30,12 @@ const GO_INPUTS = [
   // The preview bridge is embedded by `go generate ./static`; preview and review serve and screenshot it.
   ["packages/bridge/", ["preview", "review"]],
   ["templates/astro-starter/", ["content", "projects"]],
+  ["templates/nextjs-starter/", ["projects"]], // projects' tests check every template
+  ["templates/nuxt-starter/", ["projects"]], // projects' tests check every template
+  ["templates/eleventy-starter/", ["projects"]], // projects' tests check every template
+  ["templates/sveltekit-starter/", ["projects"]], // projects' tests check every template
+  ["templates/react-router-starter/", ["projects"]], // projects' tests check every template
+  ["templates/tanstack-start-starter/", ["projects"]], // projects' tests check every template
   ["services/plugins-api/test/fixtures/", ["plugins"]],
   ["docs/branch-protection.md", ["changes"]],
   ["agent-runtime.lock.json", ["assistant"]],

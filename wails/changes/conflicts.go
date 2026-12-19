@@ -1,6 +1,6 @@
 package changes
 
-// Git plumbing for an immutable, checkout-free conflict candidate (src/changes/conflicts.rs).
+// Git plumbing for conflicts: what collides, Keep both, and moving the branch.
 
 import (
 	"bytes"
@@ -272,51 +272,4 @@ func both(dir string, f ConflictFile) ([]byte, error) {
 		return nil, platform.GitErr("git merge-file failed: " + string(stderr))
 	}
 	return out, nil
-}
-
-// candidateTree is mergedTree with every chosen file replaced, through a throwaway index.
-func candidateTree(dir, mergedTree string, files []ConflictFile, choices map[string]Choice) (*Candidate, error) {
-	index := filepath.Join(os.TempDir(), "wb-index-"+randomHex(8))
-	defer os.Remove(index)
-	env := []string{"GIT_INDEX_FILE=" + index}
-	if _, err := checked(dir, env, nil, "read-tree", mergedTree); err != nil {
-		return nil, err
-	}
-	complete := true
-	for _, f := range files {
-		choice, chosen := choices[f.Path]
-		if !chosen {
-			complete = false
-			continue
-		}
-		if choice == Yours && f.OursDeleted || choice == Latest && f.TheirsDeleted {
-			if _, err := checked(dir, env, nil, "update-index", "--force-remove", "--", f.Path); err != nil {
-				return nil, err
-			}
-			continue
-		}
-		mode, oid := f.OursMode, f.OursOID
-		switch choice {
-		case Latest:
-			mode, oid = f.TheirsMode, f.TheirsOID
-		case Both:
-			b, err := both(dir, f)
-			if err != nil {
-				return nil, err
-			}
-			out, err := checked(dir, nil, b, "hash-object", "-w", "--stdin")
-			if err != nil {
-				return nil, err
-			}
-			oid = strings.TrimSpace(string(out))
-		}
-		if _, err := checked(dir, env, nil, "update-index", "--add", "--cacheinfo", mode, oid, f.Path); err != nil {
-			return nil, err
-		}
-	}
-	out, err := checked(dir, env, nil, "write-tree")
-	if err != nil {
-		return nil, err
-	}
-	return &Candidate{Tree: strings.TrimSpace(string(out)), Complete: complete}, nil
 }

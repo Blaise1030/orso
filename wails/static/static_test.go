@@ -25,7 +25,7 @@ func generated(t *testing.T) {
 
 func has(paths []string, p string) bool { return slices.Contains(paths, p) }
 
-func TestBundledSkillsEmbedTheThreeFrontendDesignSkills(t *testing.T) {
+func TestBundledSkillsEmbedEveryBundledSkill(t *testing.T) {
 	generated(t)
 	paths := Paths(Skills)
 	for _, name := range BundledSkillNames {

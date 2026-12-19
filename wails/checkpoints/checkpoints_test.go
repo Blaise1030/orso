@@ -338,17 +338,13 @@ func TestFinishTurnCommitsAndListsFiles(t *testing.T) {
 	write(t, filepath.Join(dir, "a.md"), "a\n")
 	events := &platform.EventBus{}
 	summary := "Add posts"
-	updated := make(chan string, 2)
-	out := must(FinishTurn(events, projects, "site", &summary, func(id string) { updated <- id }))
-	if id := <-updated; id != "site" {
-		t.Fatal(id)
-	}
+	out := must(FinishTurn(events, projects, "site", &summary))
 	if out.Committed == nil || strings.Join(out.Files, ",") != "a.md,b.md" || out.Committed.Summary != "Add posts" ||
 		out.Committed.Sha != gitCLI(t, dir, "rev-parse", "HEAD") {
 		t.Fatal(out)
 	}
 	again := "Again"
-	if out := must(FinishTurn(events, projects, "site", &again, nil)); out.Committed != nil || out.Blocked != "" {
+	if out := must(FinishTurn(events, projects, "site", &again)); out.Committed != nil || out.Blocked != "" {
 		t.Fatal(out)
 	}
 }
@@ -357,7 +353,7 @@ func TestFinishTurnBlockedOnMainWithRemote(t *testing.T) {
 	_, dir, _ := project(t)
 	projects := platform.ProjectMap{"gh": {Dir: dir, Repo: "acme/site"}}
 	events := &platform.EventBus{}
-	if out := must(FinishTurn(events, projects, "gh", nil, nil)); out.Committed != nil || out.Blocked != "" {
+	if out := must(FinishTurn(events, projects, "gh", nil)); out.Committed != nil || out.Blocked != "" {
 		t.Fatal("talk-only turn", out)
 	}
 	write(t, filepath.Join(dir, "package.json"), "{\"edited\": true}\n")
@@ -365,7 +361,7 @@ func TestFinishTurnBlockedOnMainWithRemote(t *testing.T) {
 	defer cancel()
 	base := gitCLI(t, dir, "rev-parse", "HEAD")
 	edit := "Edit"
-	if out := must(FinishTurn(events, projects, "gh", &edit, func(string) { t.Error("pending update after a blocked turn") })); out.Blocked == "" {
+	if out := must(FinishTurn(events, projects, "gh", &edit)); out.Blocked == "" {
 		t.Fatal(out)
 	}
 	if gitCLI(t, dir, "rev-parse", "HEAD") != base {

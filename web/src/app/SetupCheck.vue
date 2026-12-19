@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// First-run setup, in three short steps: sign in to GitHub on a full-screen
-// welcome, add the site builder, then set up an assistant. The wizard keeps the component name
+// First-run setup, in short steps: sign in to GitHub on a full-screen
+// welcome, add the site builder, set up an assistant, then (with no projects yet) start a first site. The wizard keeps the component name
 // (and the `continue` event) used by App.vue, but replaces the old single card.
 //
 // Copy rules: never show "agent", "CLI", "ACP", "SDK", "npx", "PATH" or
@@ -23,6 +23,10 @@ import BearMark from "@/app/BearMark.vue";
 import { ProviderIcon } from "@/modules/chat";
 import { PROVIDER_NAMES, deriveRow, type AssistantRow, type RowTone, formatDownloadSize, sourceLabel, CliGuide, toastSetupCheckFailed, useAssistantStore, siteBuilderCard } from "@/modules/assistant";
 import { GH_COMMANDS, useGithubStore } from "@/modules/github";
+import { RepoBrowser, TemplateGallery, useProjectsStore } from "@/modules/projects";
+import { useRouter } from "vue-router";
+import { projectPath } from "@/router";
+import type { Project } from "@/core/types";
 import CommandBlock from "@/components/CommandBlock.vue";
 import { onboardingStartStep } from "@/app/setup";
 import {
@@ -41,14 +45,48 @@ const emit = defineEmits<{ continue: [] }>();
 const daemon = useDaemon();
 const gh = useGithubStore();
 const assistant = useAssistantStore();
+const projects = useProjectsStore();
+const router = useRouter();
 
-type Step = 1 | 2 | 3;
+type Step = 1 | 2 | 3 | 4;
 
-const STEPS: readonly { n: Step; label: string }[] = [
+const ALL_STEPS: readonly { n: Step; label: string }[] = [
   { n: 1, label: "GitHub" },
   { n: 2, label: "Site builder" },
   { n: 3, label: "Assistant" },
+  { n: 4, label: "Your first site" },
 ];
+
+/**
+ * "Your first site" shows only for a user with no projects. Decided once, when the list loads, so
+ * the project the step itself creates doesn't remove the step while it opens.
+ */
+const firstSite = ref(false);
+watch(
+  () => projects.loaded,
+  (loaded) => {
+    if (loaded) firstSite.value = projects.projects.length === 0;
+  },
+  { immediate: true },
+);
+// The shell loads the list on connect; load it here too if that hasn't happened or failed.
+if (!projects.loaded && !projects.loading) void projects.load();
+const STEPS = computed(() => (firstSite.value ? ALL_STEPS : ALL_STEPS.slice(0, 3)));
+const lastStep = computed(() => STEPS.value.length as Step);
+
+/** Step 4: which way the user picked to start. */
+const startWith = ref<"template" | "repo" | null>(null);
+
+async function openCreated(project: Project) {
+  await router.push(projectPath(project.id));
+  emit("continue");
+}
+
+/** Skip for now: close on the Projects screen, even when onboarding was reopened from Settings. */
+async function skipFirstSite() {
+  await router.push("/");
+  emit("continue");
+}
 
 /** Step titles: a page header without its default rule and padding. */
 const HEADER_UI = {
@@ -453,7 +491,7 @@ const nextLabel = computed(() => {
     if (selectedRow.value.phase === "downloading") return "Downloading…";
     if (selectedRow.value.phase === "finishing") return "Setting up…";
   }
-  return step.value === 3 ? "Start building" : "Continue";
+  return step.value === lastStep.value ? "Start building" : "Continue";
 });
 
 const nextDisabled = computed(() => {
@@ -465,7 +503,7 @@ const nextDisabled = computed(() => {
 
 function next() {
   if (nextDisabled.value) return;
-  if (step.value === 3) {
+  if (step.value === lastStep.value) {
     emit("continue");
     return;
   }
@@ -481,10 +519,11 @@ function goToStep(n: Step) {
 }
 
 function dotLabel(n: Step): string {
-  const label = STEPS.find((s) => s.n === n)?.label ?? "";
-  if (n === step.value) return `Step ${n} of 3: ${label}`;
+  const label = STEPS.value.find((s) => s.n === n)?.label ?? "";
+  const total = STEPS.value.length;
+  if (n === step.value) return `Step ${n} of ${total}: ${label}`;
   if (n <= furthest.value) return `Go to step ${n}: ${label}`;
-  return `Step ${n} of 3: ${label}`;
+  return `Step ${n} of ${total}: ${label}`;
 }
 </script>
 
@@ -819,6 +858,47 @@ function dotLabel(n: Step): string {
 
         </section>
 
+        <!-- 4. Your first site: only for a user with no projects yet -->
+        <section
+          v-if="firstSite && furthest >= 4"
+          :ref="sectionRef(4)"
+          data-step="4"
+          :data-active="step === 4 ? 'true' : undefined"
+          class="mx-auto flex min-h-full max-w-xl snap-start flex-col justify-center gap-8 py-16 transition-opacity duration-300 motion-reduce:transition-none"
+          :class="step === 4 ? '' : 'cursor-pointer opacity-40'"
+          data-testid="onboarding-step-first-site"
+          @click="step !== 4 && goToStep(4)"
+        >
+          <UPageHeader
+            title="Your first site"
+            description="Start from a template, or open a site you already keep on GitHub."
+            :ui="HEADER_UI"
+          />
+
+          <div class="flex flex-wrap gap-2">
+            <UButton
+              :color="startWith === 'template' ? 'primary' : 'neutral'"
+              :variant="startWith === 'template' ? 'solid' : 'outline'"
+              icon="i-hugeicons-dashboard-square-add"
+              label="Start from a template"
+              :aria-pressed="startWith === 'template'"
+              @click="startWith = 'template'"
+            />
+            <UButton
+              :color="startWith === 'repo' ? 'primary' : 'neutral'"
+              :variant="startWith === 'repo' ? 'solid' : 'outline'"
+              icon="i-hugeicons-github"
+              label="Use a GitHub repository"
+              :aria-pressed="startWith === 'repo'"
+              @click="startWith = 'repo'"
+            />
+          </div>
+
+          <!-- The gallery hands back the new project to open; the repo list opens its project itself. -->
+          <TemplateGallery v-if="startWith === 'template'" @created="openCreated" />
+          <RepoBrowser v-else-if="startWith === 'repo'" @opened="emit('continue')" />
+        </section>
+
         </template>
       </main>
 
@@ -860,6 +940,15 @@ function dotLabel(n: Step): string {
             @click="back"
           />
           <UButton
+            v-if="step === 4"
+            color="neutral"
+            variant="outline"
+            label="Skip for now"
+            data-testid="onboarding-skip"
+            @click="skipFirstSite"
+          />
+          <UButton
+            v-else
             :label="nextLabel"
             :disabled="nextDisabled"
             data-testid="onboarding-next"
