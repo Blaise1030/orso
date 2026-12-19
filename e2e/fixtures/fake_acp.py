@@ -128,7 +128,8 @@ while True:
         wait = text.split("[wait:", 1)[1].split("]", 1)[0] if "[wait:" in text else ""
         if wait:
             open(wait + ".started", "a").close()
-            while not os.path.exists(wait):
+            deadline = time.time() + 120  # a spec that failed before ending the turn
+            while not os.path.exists(wait) and time.time() < deadline:
                 time.sleep(0.05)
         if mode == "chat":
             edit("about.md", session_id)

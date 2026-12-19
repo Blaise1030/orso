@@ -143,6 +143,8 @@ test("get latest during a turn leaves the current change for the writer to updat
   // Today's turn-end catch-up ran within moments of the checkpoint; give it the chance to show.
   await page.waitForTimeout(2_000);
   expect(isAncestor(projectDir, remoteMain, "content/second-change")).toBe(false);
+  const sync = await api(origin, token, "GET", `/api/changes/sync?project=${project}`);
+  expect(await sync.json()).toEqual({ needed: true });
   const button = page.getByTestId("get-latest");
   await expect(button).toBeEnabled();
 
