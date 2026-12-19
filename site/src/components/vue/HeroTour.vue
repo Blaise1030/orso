@@ -61,7 +61,7 @@ onBeforeUnmount(() => {
 
 <template>
   <section ref="root" :aria-label="props.labels.tour" aria-roledescription="carousel" class="w-full">
-    <div class="mx-auto max-w-5xl">
+    <div class="w-full">
       <!-- The window keeps the first screen's proportions; every screen fills it from the top-left. -->
       <div
         class="relative isolate transform-gpu overflow-hidden rounded-lg shadow-raised ring-1 ring-ink/10"

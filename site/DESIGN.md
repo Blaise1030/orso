@@ -165,7 +165,7 @@ In light mode, the Setup tint concentrates behind the introduction (60% night) a
 
 The hero lead uses `on-night` for contrast. On phones, `hero-mobile-shade` darkens the painting across the full width of the copy. A single eased mask blends the painting and its dark base into `bg-background` over the lower 48% of the landscape, fading upward from the page surface. The tour window sits directly over the landscape without an outer card, with a translucent `rounded-lg` toolbar and `rounded-md` controls below it.
 
-The hero uses the original *Alpine Daybreak* landscape with a slow approach, drifting mist, a pause control and a dark overlay for readability. The painting runs under the header and its edges blur and fade into the page. At the top, the header is transparent and uses `header-on-hero` for light navigation; scrolling restores the usual surface fade. The tour window sits on that landscape. Its light and dark opening images use the Orso workspace capture with an illustrative studio page and matching assistant copy. [Interior photograph via Unsplash](https://images.unsplash.com/photo-1600210492486-724fe5c67fb0).
+The hero uses the original *Alpine Daybreak* landscape with a slow approach, drifting mist, a pause control and a dark overlay for readability. The painting runs under the header and its edges blur and fade into the page. At the top, the header is transparent and uses `header-on-hero` for light navigation; scrolling restores the usual surface fade. The opening slide uses supplied light and dark screenshots of Orso editing its own landing page, cropped to the window edges.
 
 ## Elevation & Depth
 
@@ -175,7 +175,7 @@ Depth comes from tone (surface, sand, night), 1px hairlines, and a black-tinted 
 
 The landing page uses original landscapes generated with drawing code. Files, sources and licences are in `public/paintings/CREDITS.md`; ids in `src/lib/paintings.ts`. Crop decorative paintings to fill and use a dark overlay for legibility. The hero and Setup paintings keep a blurred copy under the sharp picture so the edges soften into the page. The hero mist and approach loop pause off screen, from the pause control, and under `prefers-reduced-motion`.
 
-Product shots: the hero tour fills `max-w-5xl` (64rem); the walkthrough shows one capture on *Cedar Pass*. Every capture comes from the staged demo (`just landing-shots`) in light and dark. Clips (hero, walkthrough start and edit) autoplay muted and loop, and show the still under `prefers-reduced-motion`.
+Product shots: the hero tour fills the page column between the gutters (75rem maximum); the walkthrough shows one capture on *Cedar Pass*. Other captures come from the staged demo (`just landing-shots`) in light and dark. Clips (hero, walkthrough start and edit) autoplay muted and loop, and show the still under `prefers-reduced-motion`.
 
 
 ## Shapes

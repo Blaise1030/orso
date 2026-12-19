@@ -7,9 +7,8 @@ import { getI18n } from "../../i18n";
 import { landingShot } from "../../lib/landingShots";
 import { paintingSize, paintingUrl } from "../../lib/paintings";
 
-// The opening illustration uses the workspace capture with an example studio site.
 const tourShots = [
-  { key: "preview", icon: "i-hugeicons-view", id: "studio-preview", alt: "home.hero.shotAlt" },
+  { key: "preview", icon: "i-hugeicons-view", id: "landing-preview", alt: "home.hero.landingAlt" },
   { key: "task", icon: "i-hugeicons-task-01", id: "task-new", alt: "home.taskStory.steps.start.shotAlt" },
   { key: "content", icon: "i-hugeicons-file-02", id: "task-edit", alt: "home.taskStory.steps.edit.shotAlt", play: true },
   { key: "reviews", icon: "i-hugeicons-comment-01", id: "review-inbox", alt: "home.taskStory.steps.review.slides.inbox.alt" },
@@ -79,7 +78,7 @@ const alps = paintingSize("daybreak");
     </div>
 
     <div class="mt-10 w-full px-2 md:mt-12 md:px-gutter-wide">
-      <HeroTour client:load slides={tour} labels={tourLabels} sizes="(min-width: 69rem) 64rem, (min-width: 48rem) calc(100vw - 5rem), calc(100vw - 1rem)" />
+      <HeroTour client:load slides={tour} labels={tourLabels} sizes="(min-width: 80rem) 75rem, (min-width: 48rem) calc(100vw - 5rem), calc(100vw - 1rem)" />
     </div>
   </div>
 </section>

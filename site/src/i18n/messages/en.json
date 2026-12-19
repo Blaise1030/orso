@@ -82,6 +82,7 @@
       "body": "Your team edits the site visually in Orso. You review every change as a pull request.",
       "secondary": "Watch the tour",
       "note": "Free and open source · Your content stays in GitHub",
+      "landingAlt": "Orso showing its own landing page beside the editing assistant.",
       "shotAlt": "Orso previewing an architecture studio’s site with the introduction selected and shortened by the assistant.",
       "tour": {
         "label": "Product tour",
