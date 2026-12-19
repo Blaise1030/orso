@@ -63,12 +63,12 @@ onBeforeUnmount(() => {
 <template>
   <section ref="root" :aria-label="props.labels.tour" aria-roledescription="carousel" class="w-full">
     <UCard
-      class="w-full divide-y-0 overflow-hidden rounded-xl bg-surface/60 shadow-soft ring-line/60 backdrop-blur-xl"
+      class="w-full divide-y-0 overflow-hidden rounded-md bg-surface/60 shadow-soft ring-line/60 backdrop-blur-xl sm:rounded-xl"
       :ui="{ header: 'flex items-center gap-1 p-1 sm:p-2 md:gap-2', body: 'p-1 pt-0 sm:p-2 sm:pt-0' }"
     >
       <!-- The window keeps the first screen's proportions; every screen fills it from the top-left. -->
       <div
-        class="relative isolate transform-gpu overflow-hidden rounded-md"
+        class="relative isolate transform-gpu overflow-hidden rounded-sm sm:rounded-md"
         @mouseenter="holding = true"
         @mouseleave="holding = false"
         :style="{ aspectRatio: `${props.slides[0]?.shot.width} / ${props.slides[0]?.shot.height}` }"
@@ -103,7 +103,7 @@ onBeforeUnmount(() => {
       </div>
 
       <template #header>
-        <div ref="strip" class="relative flex min-w-0 gap-1 overflow-x-auto rounded-md md:gap-2">
+        <div ref="strip" class="relative flex min-w-0 gap-1 overflow-x-auto rounded-sm sm:rounded-md lg:gap-2">
           <UButton
             v-for="(slide, index) in props.slides"
             :key="slide.shot.id"
@@ -114,7 +114,7 @@ onBeforeUnmount(() => {
             :variant="index === active ? 'soft' : 'ghost'"
             :aria-label="showLabel(slide)"
             :aria-current="index === active ? 'true' : undefined"
-            class="press relative shrink-0 overflow-hidden rounded-md px-1 py-1.5 text-label md:px-2 md:py-1"
+            class="press relative shrink-0 overflow-hidden rounded-sm px-1 py-1.5 text-label sm:rounded-md md:px-2 md:py-1"
             @click="go(index)"
           >
             {{ slide.label }}
@@ -127,7 +127,7 @@ onBeforeUnmount(() => {
           size="sm"
           :icon="paused ? 'i-hugeicons-play' : 'i-hugeicons-pause'"
           :aria-label="paused ? props.labels.play : props.labels.pause"
-          class="press ml-auto size-7 shrink-0 justify-center rounded-md p-1"
+          class="press ml-auto size-7 shrink-0 justify-center rounded-sm p-1 sm:rounded-md"
           @click="paused = !paused; holding = false"
         />
       </template>
