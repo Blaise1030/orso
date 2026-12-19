@@ -30,6 +30,8 @@ test("a Next.js site runs in the preview, and its posts are listed, edited and a
 }) => {
   // Create runs `npm install` for the template, and Next compiles each route on first request.
   test.setTimeout(600_000);
+  // Wide enough for the preview beside the Content editor.
+  await page.setViewportSize({ width: 1600, height: 900 });
   const errors: string[] = [];
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   await page.goto(`${orso.origin}/?t=${orso.token}`);
@@ -74,6 +76,10 @@ test("a Next.js site runs in the preview, and its posts are listed, edited and a
   await page.locator('[data-entry-id="hello-orso"]').click();
   const title = page.getByTestId("field-title");
   await expect(title).toHaveValue(SAMPLES["hello-orso"]);
+  // Watch the post's page beside the editor while editing it.
+  await page.getByTestId("content-split-preview").click();
+  const side = page.getByTestId("content-split-pane").frameLocator("iframe").getByRole("heading", { level: 1 });
+  await expect(side).toHaveText(SAMPLES["hello-orso"], { timeout: 180_000 });
   await title.fill("Renamed in orso");
   await page.getByTestId("content-save").click();
   // On main, Save asks for a change first and then saves on its branch.
@@ -82,6 +88,8 @@ test("a Next.js site runs in the preview, and its posts are listed, edited and a
   await change.getByRole("button", { name: "Create task" }).click();
   await expect(page.getByTestId("content-unsaved")).toHaveCount(0, { timeout: 60_000 });
   await expectPreviewToShow(orso, id, "/posts/hello-orso/", "Renamed in orso");
+  // The page framed beside the editor shows it too, without a manual refresh.
+  await expect(side).toHaveText("Renamed in orso", { timeout: 60_000 });
 
   // F3.3: a new post appears on the posts index.
   await page.getByTestId("content-back").click();
