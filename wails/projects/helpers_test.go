@@ -27,10 +27,15 @@ func testAssets(t *testing.T) Assets {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Assets{
-		Skills: os.DirFS(filepath.Join(repoRoot, "skills/vendor/vibesdk")),
-		Schema: schema,
+	// The same layout static/gen.go embeds: the vendored skills plus orso's own bundled ones.
+	skills := t.TempDir()
+	if err := os.CopyFS(skills, os.DirFS(filepath.Join(repoRoot, "skills/vendor/vibesdk"))); err != nil {
+		t.Fatal(err)
 	}
+	if err := os.CopyFS(filepath.Join(skills, "send-orso-feedback"), os.DirFS(filepath.Join(repoRoot, "skills/send-orso-feedback"))); err != nil {
+		t.Fatal(err)
+	}
+	return Assets{Skills: os.DirFS(skills), Schema: schema}
 }
 
 // fakeSettings stands in for the settings port: defaults when there is no file, `dev` must

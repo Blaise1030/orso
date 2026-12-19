@@ -12,12 +12,12 @@ import (
 // Assets are the files the Rust daemon embeds (src/static.rs). go:embed cannot reach outside
 // wails/, so the daemon passes them in, e.g. os.DirFS of the repo dirs or an embed.FS.
 type Assets struct {
-	Skills fs.FS  // skills/vendor/vibesdk
+	Skills fs.FS  // skills/vendor/vibesdk + skills/send-orso-feedback
 	Schema []byte // schemas/orso.schema.json
 }
 
 // BundledSkillNames are the skill folders refreshed from Assets.Skills.
-var BundledSkillNames = []string{"frontend-design", "frontend-design-landing-page", "frontend-design-saas"}
+var BundledSkillNames = []string{"frontend-design", "frontend-design-landing-page", "frontend-design-saas", "send-orso-feedback"}
 
 // siteSkillTrees are the agent skill trees under the site root.
 var siteSkillTrees = []string{".agents/skills", ".claude/skills"}

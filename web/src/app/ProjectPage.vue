@@ -12,6 +12,7 @@ import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import { ChangesBranchPicker, GetLatestButton, NewChangeDialog, TaskActions, newTaskOpen, useChangesStore } from "@/modules/changes";
 import { GitWaiting, ProjectSetupPrompt, useProjectsStore } from "@/modules/projects";
 import { useAssistantStore } from "@/modules/assistant";
+import { FeedbackButton } from "@/modules/settings";
 import { AgentFloatingHost, AgentPanel, useAgentOutboxStore } from "@/modules/chat";
 import { useChatPanelLayout } from "@/lib/chatPanelLayout";
 import { bindingKbds } from "@/lib/keybindings";
@@ -188,6 +189,7 @@ const TOUR: CoachStep[] = [
         <template #footer="{ reviewing, fold }">
           <!-- Task controls and the chat belong to your own work, so they step aside while reviewing. App settings live in the app menu (⌘,). -->
           <TaskActions v-if="!reviewing" :project-id="project.id" :repo="project.repo ?? null" :fold="fold" />
+          <FeedbackButton />
           <UTooltip v-if="sidebarChat && !reviewing" :text="dockedChatOpen ? 'Hide chat' : 'Show chat'" :kbds="bindingKbds('chat')" :content="{ side: 'bottom' }">
             <UButton
               type="button"

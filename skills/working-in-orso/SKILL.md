@@ -92,6 +92,10 @@ The app's **New page** button (the + at the end of the preview toolbar) opens a 
 
 Edits after a greenlight void it. Tell them it needs a **new greenlight** before publish.
 
+## Problems with orso itself
+
+If they hit a problem with orso (not their site) or have an idea for it, offer to send a report with the `send-orso-feedback` skill.
+
 ## When unsure
 
 Ask one short plain-words question before editing.
