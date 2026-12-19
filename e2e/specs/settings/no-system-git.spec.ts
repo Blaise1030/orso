@@ -75,7 +75,7 @@ test("onboarding, the starter and an assistant commit never run a git from PATH"
   await page.getByTestId("onboarding-next").click();
 
   // The Projects screen: create the starter site.
-  await page.getByText("Astro starter", { exact: true }).click();
+  await page.getByTestId("template-astro-starter").click();
   await page.getByPlaceholder("Project name").fill("My first site");
   await page.getByRole("button", { name: "Create project" }).click();
   // Creating the starter runs its real `npm install`, which takes a while on a cold cache.

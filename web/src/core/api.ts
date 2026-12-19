@@ -48,6 +48,7 @@ import {
   type GithubStatus,
   type Health,
   type Project,
+  type Template,
   type ProviderSignInState,
   type ProviderVerifyResult,
   type ReviewDetail,
@@ -300,7 +301,9 @@ export function createApi(
 
     listProjects: async (): Promise<Project[]> =>
       (await json<{ projects: Project[] }>("GET", "/api/projects")).projects,
-    createProject: (name: string) => json<Project>("POST", "/api/projects", { body: { name } }),
+    templates: () => json<{ templates: Template[] }>("GET", "/api/templates"),
+    createProject: (name: string, template?: string) =>
+      json<Project>("POST", "/api/projects", { body: { name, template } }),
     updateProject: (id: string, patch: { autoApprove?: boolean; name?: string }) =>
       json<Project>("PATCH", `/api/projects/${enc(id)}`, { body: patch }),
     deleteProject: (id: string) =>

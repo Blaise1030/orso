@@ -87,6 +87,16 @@ describe("createApi", () => {
     expect((post!.headers as Record<string, string>).Authorization).toBeUndefined();
   });
 
+  it("lists templates and creates a project from a named one", async () => {
+    const fetchMock = vi.fn<FetchLike>(async () => json({ templates: [{ id: "astro-starter" }] }));
+    expect(await api(fetchMock).templates()).toEqual({ templates: [{ id: "astro-starter" }] });
+    expect(fetchMock.mock.calls[0]![0]).toBe("http://127.0.0.1:7800/api/templates");
+
+    fetchMock.mockResolvedValueOnce(json({ id: "b" }));
+    await api(fetchMock).createProject("Site", "astro-starter");
+    expect(fetchMock.mock.calls[1]![1]!.body).toBe('{"name":"Site","template":"astro-starter"}');
+  });
+
   it("requires confirm on delete", async () => {
     const fetchMock = vi.fn<FetchLike>(async () => json({ deleted: "p" }));
     await api(fetchMock).deleteProject("p1");
