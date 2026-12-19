@@ -118,7 +118,6 @@ const languages = localeKeys.map((key) => ({
       <header
         class="site-header sticky top-0 z-40 data-[over-hero]:relative"
         data-over-hero={here === "/" ? "" : undefined}
-        transition:animate="none"
       >
         <div class="page relative flex min-h-header w-full items-center gap-x-2 py-2">
           <a class="-m-1 shrink-0 rounded-sm p-1" href={path("/")} aria-label={t("site.homeLabel", { name: site.name })}><Wordmark /></a>
