@@ -14,6 +14,10 @@
  * Keep each token on one line: scripts/design-tokens.test.mjs allows colour literals only on
  * custom-property lines in this file.
  */
+@theme inline {
+  --color-background: var(--color-surface);
+}
+
 @theme static {
   /* Colour: proof paper, ink, hairlines. Status colours carry meaning, not decoration. */
   --color-surface: #ffffff;
@@ -306,7 +310,7 @@
   position: absolute;
   inset-inline: 0;
   top: 0;
-  height: min(68rem, 100%);
+  height: min(68rem, 70%);
   overflow: hidden;
 }
 .hero-landscape {

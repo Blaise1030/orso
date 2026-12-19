@@ -40,7 +40,7 @@ const words = locale === "zh" ? [headline] : headline.split(" ");
 const alps = paintingSize("alps");
 ---
 
-<section class="hero-painted relative isolate overflow-hidden bg-night pb-section md:pb-section-wide text-on-night" id="product">
+<section class="hero-painted relative isolate overflow-hidden bg-background pb-section md:pb-section-wide" id="product">
   <HeroLandscape
     client:load
     src={paintingUrl("alps")}
@@ -71,7 +71,7 @@ const alps = paintingSize("alps");
 
     {/* The product tour sits on the moving landscape, with no second painting of its own. */}
     <div class="rise-3 mt-10 w-full px-gutter md:mt-12 md:px-gutter-wide">
-      <HeroTour client:load onDark plain slides={tour} labels={tourLabels} sizes="(min-width: 80rem) 80rem, 100vw" />
+       <HeroTour client:load plain slides={tour} labels={tourLabels} sizes="(min-width: 80rem) 80rem, 100vw" />
     </div>
   </div>
 </section>
