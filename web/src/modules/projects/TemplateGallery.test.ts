@@ -66,6 +66,10 @@ describe("TemplateGallery", () => {
       expect(logo("astro-starter")).toBe("i-simple-icons-astro");
       expect(logo("eleventy-starter")).toBe("i-simple-icons-eleventy");
       expect(logo("mystery-starter")).toBe("i-hugeicons-frameworks");
+      // The logo is the only icon on a card: no leading icon above the title.
+      for (const id of ["nextjs-starter", "astro-starter", "eleventy-starter", "mystery-starter"]) {
+        expect(card(g, id).findAll("svg, .iconify, [class*='i-']").length, id).toBe(1);
+      }
     } finally {
       TEMPLATES.pop();
     }
