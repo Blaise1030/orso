@@ -15,6 +15,7 @@ graph LR
   S2 --> S7[7: SvelteKit]
   S2 --> S8[8: Remix / React Router]
   S2 --> S9[9: Onboarding: choose how to start]
+  S2 --> S10[10: TanStack Start]
   S3 --> S9
 ```
 
@@ -113,7 +114,7 @@ Slice 1 comes first. After it, slices 2 and 3 run in parallel. After slice 2 mer
 - Not in this slice: retrying automatically, and offline caching
 - Done when: every criterion above has a passing test, the end-to-end test passes, the required checks are green, and the PR links this item.
 
-## Slices 4–8: User creates a <framework> site and edits its posts
+## Slices 4–8 and 10: User creates a <framework> site and edits its posts
 
 One slice per template. They all have the same shape:
 
@@ -124,8 +125,9 @@ One slice per template. They all have the same shape:
 | 6 | `eleventy-starter` | 11ty | 11ty collections |
 | 7 | `sveltekit-starter` | SvelteKit | `import.meta.glob` |
 | 8 | `react-router-starter` | Remix (React Router) | `import.meta.glob` |
+| 10 | `tanstack-start-starter` | TanStack Start | `import.meta.glob` in a server function (added 2026-12-19) |
 
-- Tracker: #448 (Next.js), #449 (Nuxt), #450 (11ty), #451 (SvelteKit), #452 (Remix)
+- Tracker: #448 (Next.js), #449 (Nuxt), #450 (11ty), #451 (SvelteKit), #452 (Remix), #486 (TanStack Start)
 - Depends on: 2
 - Flow: User clicks the <framework> card and names the site → sees it running in the preview. Then the user opens Content → sees Posts, edits a title → sees it on the post's page.
 - Acceptance criteria (for `<id>`):
@@ -188,8 +190,8 @@ One slice per template. They all have the same shape:
 |---|---|
 | F1.1, F1.2, F1.3, F4.4 | 2 |
 | F2.1, F2.2, F2.3, F2.4, F2.6, F2.7, F2.8, F4.1, F4.2, F5.5 | 1 |
-| F2.5, F5.1, F5.2, F5.3, F5.4 | 1 (astro-starter), 4–8 (one template each) |
-| F3.1, F3.2, F3.3, F5.6, F5.7, F5.8 | 4–8 (one template each) |
+| F2.5, F5.1, F5.2, F5.3, F5.4 | 1 (astro-starter), 4–8 and 10 (one template each) |
+| F3.1, F3.2, F3.3, F5.6, F5.7, F5.8 | 4–8 and 10 (one template each) |
 | F4.3 | 3 |
 | F6.1–F6.6 | 9 |
 
