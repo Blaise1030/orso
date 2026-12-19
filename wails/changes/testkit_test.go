@@ -106,6 +106,7 @@ type fakeGitHub struct {
 	mode     string
 	pulls    []fakePR
 	hits     atomic.Int64
+	merges   atomic.Int64 // MergePR calls
 	closed   []uint64
 	closeErr error
 	env      []string
@@ -271,6 +272,7 @@ func (g *fakeGitHub) ConvertToDraft(string, string) (*PRStatus, error) {
 	return nil, githubErr("not in the fake")
 }
 func (g *fakeGitHub) MergePR(string, string, string) (*PublishResult, error) {
+	g.merges.Add(1)
 	return nil, githubErr("not in the fake")
 }
 func (g *fakeGitHub) MainProtection(string, string) BranchProtection { return ProtectionUnknown }

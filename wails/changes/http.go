@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -1049,20 +1050,45 @@ func (s *Service) chooseConflict(w http.ResponseWriter, r *http.Request) {
 	platform.Reply(w, http.StatusOK, candidate, err)
 }
 
-// POST /api/changes/conflicts/{id}/finish {project} → {commit}.
+// POST /api/changes/conflicts/{id}/finish {project} → {pushed}: pushed is whether the
+// finished change was shared before and so went to GitHub too (F3.1). It never publishes.
 func (s *Service) finishConflict(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Project *string `json:"project"`
 	}
 	id := r.PathValue("id")
-	_, err := s.sessionBody(r, &req, &req.Project, "invalid project")
-	var commit string
+	session, err := s.sessionBody(r, &req, &req.Project, "invalid project")
+	pushed := false
 	if err == nil {
-		if commit, err = s.Conflicts.FinishValidated(*req.Project, id, s.GitHub.Identity(), s.Previews); err == nil {
+		if _, err = s.Conflicts.FinishValidated(*req.Project, id, s.GitHub.Identity(), s.Previews); err == nil {
 			s.Previews.RemoveSession(previewID(*req.Project, id))
+			pushed = s.pushIfShared(*req.Project, session.Branch)
 		}
 	}
-	platform.Reply(w, http.StatusOK, map[string]any{"commit": commit}, err)
+	platform.Reply(w, http.StatusOK, map[string]any{"pushed": pushed}, err)
+}
+
+// pushIfShared pushes branch as Share does when it was shared before (origin/branch exists)
+// and is ahead of it, whatever started the combine just finished. Best effort: the combine is
+// already done, so a failed push leaves Share to the writer. Whether it pushed.
+func (s *Service) pushIfShared(project, branch string) bool {
+	p, err := s.Projects.Get(project)
+	if err != nil || p.Repo == "" {
+		return false
+	}
+	remote, err := revParse(p.Dir, "refs/remotes/origin/"+branch)
+	if err != nil {
+		return false
+	}
+	local, err := revParse(p.Dir, "refs/heads/"+branch)
+	if err != nil || local == remote || !isAncestor(p.Dir, remote, local) {
+		return false
+	}
+	conflict, err := s.pushAfterCombining(project, p, branch)
+	if err != nil {
+		log.Printf("orso: cannot push %s after its combine: %v", branch, err)
+	}
+	return err == nil && conflict == nil
 }
 
 // POST /api/changes/conflicts/{id}/abandon {project} → {abandoned: true}.
