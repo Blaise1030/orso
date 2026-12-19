@@ -248,7 +248,7 @@
       "prompt": "Set up this site for orso.",
       "noteBefore": "Review the proposed orso.yml file, then open the repo in Orso. You can also ",
       "noteLink": "set it up by hand",
-      "starterTitle": "Astro starter",
+      "starterTitle": "Supported frameworks",
       "starterSteps": "In Orso, choose Create from a template and select Astro starter. Name your site and choose Create project.",
       "requirementsLink": "Is my site compatible?"
     },

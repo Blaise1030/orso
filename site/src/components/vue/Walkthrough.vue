@@ -231,7 +231,12 @@ onBeforeUnmount(() => {
       :close="false"
       :title="tourShot.title"
       :description="tourShot.body"
-      :ui="{ overlay: 'z-50 bg-surface/90', content: 'z-50 bg-surface text-ink', header: 'sr-only', body: 'flex min-h-0 flex-1 flex-col p-4 sm:p-6' }"
+      :ui="{
+        overlay: 'z-50 bg-surface/70 backdrop-blur-xl',
+        content: 'z-50 bg-transparent text-ink',
+        header: 'sr-only',
+        body: 'flex min-h-0 flex-1 flex-col p-4 sm:p-6',
+      }"
     >
       <template #body>
         <div class="flex items-center justify-end gap-2">

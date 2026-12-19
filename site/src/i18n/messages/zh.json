@@ -257,7 +257,7 @@
       "prompt": "Set up this site for orso.",
       "noteBefore": "审阅生成的 orso.yml 文件，然后在 Orso 中打开仓库。你也可以",
       "noteLink": "手动设置",
-      "starterTitle": "Astro 入门模板",
+      "starterTitle": "支持的框架",
       "starterSteps": "在 Orso 中选择 Create from a template，再选择 Astro starter。为网站命名，然后选择 Create project。",
       "requirementsLink": "我的网站兼容吗？"
     },

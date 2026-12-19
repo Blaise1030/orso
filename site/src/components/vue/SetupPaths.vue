@@ -37,6 +37,12 @@ const props = defineProps<{
   handHref: string;
 }>();
 
+const frameworks = [
+  { name: "Astro", icon: "i-simple-icons-astro" },
+  { name: "Next.js", icon: "i-simple-icons-nextdotjs" },
+  { name: "Nuxt", icon: "i-simple-icons-nuxt" },
+  { name: "11ty", icon: "i-simple-icons-eleventy" },
+];
 const path = ref<"existing" | "new">("existing");
 const selectedStyle = "bg-on-night text-night hover:bg-on-night hover:text-night active:bg-on-night active:text-night";
 const idleStyle = "bg-transparent text-on-night hover:bg-night-ghost hover:text-on-night active:bg-night-ghost active:text-on-night";
@@ -167,10 +173,12 @@ async function copy(kind: "command" | "prompt", value: string) {
       </div>
 
       <div class="col-start-1 row-start-2" :class="{ invisible: path !== 'new' }" :inert="path !== 'new'">
-        <div class="flex h-32 items-center justify-center gap-3 bg-night-raised">
-          <img src="/logos/astro-mark-on-dark.svg" alt="" width="42" height="42" class="size-10" />
-          <p class="m-0 font-display text-title text-on-night">{{ props.labels.starterTitle }}</p>
-        </div>
+        <ul class="m-0 grid h-32 list-none grid-cols-4 items-center bg-night-raised px-2 text-on-night sm:px-10" :aria-label="props.labels.starterTitle">
+          <li v-for="framework in frameworks" :key="framework.name" class="flex flex-col items-center gap-2 text-label sm:text-small">
+            <UIcon :name="framework.icon" class="size-8 sm:size-10" aria-hidden="true" />
+            {{ framework.name }}
+          </li>
+        </ul>
         <div class="flex flex-col items-start gap-5 px-5 py-5">
           <p class="m-0 text-small text-on-night">{{ props.labels.starterSteps }}</p>
           <DownloadButton client:visible onDark :labels="props.download" />

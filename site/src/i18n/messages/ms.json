@@ -257,7 +257,7 @@
       "prompt": "Set up this site for orso.",
       "noteBefore": "Semak fail orso.yml yang dicadangkan, kemudian buka repo dalam Orso. Anda juga boleh ",
       "noteLink": "menyediakannya secara manual",
-      "starterTitle": "Astro starter",
+      "starterTitle": "Rangka kerja yang disokong",
       "starterSteps": "Dalam Orso, pilih Create from a template dan pilih Astro starter. Namakan laman anda dan pilih Create project.",
       "requirementsLink": "Adakah laman saya serasi?"
     },
