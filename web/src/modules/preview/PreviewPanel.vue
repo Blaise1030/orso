@@ -1244,11 +1244,13 @@ function newPage() {
 </template>
 
 <style scoped>
-/* The agent is driving the preview: an inner glow that breathes. */
+/* The agent is driving the preview: a blue inner glow that breathes. */
 .preview-agent-glow {
+  /* Tailwind blue-500, written out: an unused theme variable isn't emitted. */
+  --agent-glow: oklch(62.3% 0.214 259.815);
   box-shadow:
-    inset 0 0 0 2px color-mix(in oklab, var(--ui-primary) 85%, transparent),
-    inset 0 0 18px 2px color-mix(in oklab, var(--ui-primary) 55%, transparent);
+    inset 0 0 0 2px color-mix(in oklab, var(--agent-glow) 85%, transparent),
+    inset 0 0 18px 2px color-mix(in oklab, var(--agent-glow) 55%, transparent);
   animation: preview-agent-glow 1.6s ease-in-out infinite alternate;
 }
 @keyframes preview-agent-glow {

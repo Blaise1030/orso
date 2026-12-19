@@ -45,12 +45,12 @@ const panels = computed<Panel[]>(() => [
   {
     id: "workspace",
     slot: "workspace-panel",
-    defaultSize: props.showChat ? 65 : 100,
+    defaultSize: props.showChat ? 60 : 100,
     minSize: props.showChat ? 30 : 100,
     class: "min-w-0",
   },
   ...(props.showChat
-    ? [{ id: "chat", slot: "chat-panel", defaultSize: 35, minSize: 22, collapsible: true, collapsedSize: 0, class: "min-w-0" }]
+    ? [{ id: "chat", slot: "chat-panel", defaultSize: 40, minSize: 22, collapsible: true, collapsedSize: 0, class: "min-w-0" }]
     : []),
 ]);
 
@@ -69,7 +69,7 @@ let workspaceSize = 65;
 const chatOpen = ref(true);
 watch(chatOpen, (open) => emit("chatOpen", open), { immediate: true });
 
-// Pages without an agent drop the chat column; a saved 65/35 split would leave its space empty.
+// Pages without an agent drop the chat column; a saved 60/40 split would leave its space empty.
 watch(
   () => props.showChat,
   (show, was) => {
