@@ -359,6 +359,12 @@ export interface SharedChange {
 /** Result of `POST /api/changes/{branch}/publish`: the merged PR, or a combine to finish. */
 export type PublishResult = PublishedPr | null | { conflict: PendingCombine };
 
+/** Result of `POST /api/changes/conflicts/{id}/finish`: whether the change, shared before, was
+ *  pushed too. Finishing never publishes. */
+export interface ConflictFinish {
+  pushed: boolean;
+}
+
 export interface TreeEntry {
   name: string;
   path: string;

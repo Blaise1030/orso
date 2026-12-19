@@ -35,6 +35,7 @@ import {
   type SyncPhase,
   type PendingCombine,
   type PublishResult,
+  type ConflictFinish,
   type PublishedPr,
   type DeployState,
   type DeployStatus,
@@ -490,7 +491,7 @@ export function createApi(
     chooseConflict: (project: string, id: string, path: string, choice: ConflictChoice) =>
       json<ConflictCandidate>("POST", `/api/changes/conflicts/${enc(id)}/choice`, { body: { project, path, choice } }),
     finishConflict: (project: string, id: string) =>
-      json<{ commit: string }>("POST", `/api/changes/conflicts/${enc(id)}/finish`, { body: { project } }),
+      json<ConflictFinish>("POST", `/api/changes/conflicts/${enc(id)}/finish`, { body: { project } }),
     abandonConflict: (project: string, id: string) =>
       json<{ abandoned: true }>("POST", `/api/changes/conflicts/${enc(id)}/abandon`, { body: { project } }),
     /** Open the chat that combines this draft with the latest site. */
