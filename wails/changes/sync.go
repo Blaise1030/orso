@@ -600,6 +600,26 @@ func (s *Service) combined(record SyncRecord) {
 	}
 }
 
+// endStaleChat is ConflictSessions.Stale: combine id was removed as stale, so its previews go
+// and its open chat ends, as combined when the branch holds the incoming commit (#495).
+func (s *Service) endStaleChat(project, id string, combined bool) {
+	s.Previews.RemoveSession(previewID(project, id))
+	if s.Store == nil {
+		return
+	}
+	phase, copy := PhaseEnded, SyncEnded
+	if combined {
+		phase, copy = PhaseCombined, SyncDone
+	}
+	for _, r := range s.Store.List(project) {
+		if isActive(r) && r.Sync.ConflictSessionID == id {
+			if err := s.EndSync(project, r.ID, phase, copy); err != nil {
+				log.Printf("orso: cannot end sync chat %s: %v", r.ID, err)
+			}
+		}
+	}
+}
+
 // turnLimit: how long a sync prompt may run. ORSO_SYNC_TURN_LIMIT_SECS is a test seam.
 func turnLimit() time.Duration {
 	if secs, err := strconv.ParseUint(strings.TrimSpace(os.Getenv("ORSO_SYNC_TURN_LIMIT_SECS")), 10, 64); err == nil && secs > 0 {

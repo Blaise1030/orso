@@ -251,18 +251,53 @@ func TestConflictAPIListsChoicesAndFinishesOnlyItsProject(t *testing.T) {
 	}
 }
 
-func TestStaleConflictIsDroppedOnceTheBranchHoldsIncoming(t *testing.T) {
+// F2.6 (#495): a combine whose branch already holds its incoming commit is removed when listed.
+func TestListRemovesACombineWhoseBranchAlreadyHoldsIncoming(t *testing.T) {
 	dir, _, incoming := conflictFixture(t, "old\n", "mine\n", "latest\n")
-	_, svc := newServiceApp(t, Deps{StateDir: t.TempDir(), Projects: platform.ProjectMap{"site": {Dir: dir}}})
-	must(svc.Conflicts.Start(dir, "site", "content/page", incoming))
-	svc.dropStaleConflicts("site")
+	a, svc := newServiceApp(t, Deps{StateDir: t.TempDir(), Projects: platform.ProjectMap{"site": {Dir: dir}}})
+	s := must(svc.Conflicts.Start(dir, "site", "content/page", incoming))
 	if len(svc.Conflicts.List("site")) != 1 {
 		t.Fatal("a live combine was dropped")
 	}
 	// Combined another way: the branch now holds incoming.
 	gitq(t, dir, "merge", "-q", "-s", "ours", "-m", "combined", incoming)
-	svc.dropStaleConflicts("site")
-	if len(svc.Conflicts.List("site")) != 0 {
-		t.Fatal("a stale combine still blocks")
+	if l := svc.Conflicts.List("site"); len(l) != 0 {
+		t.Fatal("a stale combine is still listed:", l)
+	}
+	if exists(s.Worktree) || strings.Contains(gitq(t, dir, "worktree", "list"), s.Worktree) {
+		t.Fatal("the stale combine's worktree was kept")
+	}
+	if code, v := a.call("POST", "/api/changes/update", map[string]any{"project": "site"}); code != 200 {
+		t.Fatal("Get latest still blocked:", code, v)
+	}
+}
+
+// F2.6 (#495): a combine whose branch was deleted is removed when listed.
+func TestListRemovesACombineWhoseBranchWasDeleted(t *testing.T) {
+	dir, _, incoming := conflictFixture(t, "old\n", "mine\n", "latest\n")
+	sessions := newSessions(t, dir)
+	s := must(sessions.Start(dir, "site", "content/page", incoming))
+	gitq(t, dir, "checkout", "-q", "main")
+	gitq(t, dir, "branch", "-q", "-D", "content/page")
+	if l := sessions.List("site"); len(l) != 0 {
+		t.Fatal("a combine for a deleted branch is still listed:", l)
+	}
+	if exists(s.Worktree) || strings.Contains(gitq(t, dir, "worktree", "list"), s.Worktree) {
+		t.Fatal("the stale combine's worktree was kept")
+	}
+}
+
+// F2.6 (#495): removing a stale combine ends the combine chat opened for it.
+func TestListEndsTheChatOfAStaleCombine(t *testing.T) {
+	h := newSyncSetup(t, "", "true")
+	h.provider("fake-slow", "sleep 3\n")
+	chat := h.start("fake-slow")
+	gitq(t, h.dir, "merge", "-q", "-s", "ours", "-m", "combined", h.rec(chat).Sync.Incoming)
+	if s, v := h.call("GET", "/api/changes/conflicts?project=site", nil); s != 200 || len(v["sessions"].([]any)) != 0 {
+		t.Fatal(s, v)
+	}
+	st := h.rec(chat).Sync
+	if !phaseTerminal(st.Phase) || st.EndedAt == nil || h.chats.isLive("site", chat) || exists(h.site(chat)) {
+		t.Fatal("the stale combine's chat is still open:", st)
 	}
 }
