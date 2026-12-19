@@ -23,6 +23,7 @@ type Template struct {
 // Templates are the starters, in the order the gallery shows them.
 var Templates = []Template{
 	{ID: "astro-starter", Name: "Astro", Description: "A blog-ready Astro site with Markdown posts.", Framework: "astro"},
+	{ID: "nextjs-starter", Name: "Next.js", Description: "A minimal Next.js site with Markdown posts.", Framework: "next"},
 }
 
 // DefaultTemplate is the template a project gets when none is named.

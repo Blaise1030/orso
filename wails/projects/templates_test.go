@@ -246,6 +246,55 @@ func TestEveryTemplateIsReadyForOrso(t *testing.T) {
 	}
 }
 
+// minimalTemplates are the new templates (F5.7, F5.8): the dependencies each may have (the
+// framework, its official adapter or content module, at most one Markdown/front-matter parser)
+// and the files its README names first (home page, layout, CSS file, posts folder).
+// astro-starter predates the rule.
+var minimalTemplates = map[string]struct{ deps, readme []string }{
+	"nextjs-starter": {
+		deps:   []string{"next", "react", "react-dom", "marked"},
+		readme: []string{"src/app/page.js", "src/app/layout.js", "src/app/globals.css", "src/content/posts/"},
+	},
+}
+
+// F5.7, F5.8, for every new template: only allowed dependencies, and a README that gets a reader
+// running with `npm install` and `npm run dev` and names the files to edit first.
+func TestEveryNewTemplateIsMinimalAndEasyToStart(t *testing.T) {
+	for _, tpl := range Templates {
+		if tpl.ID == "astro-starter" {
+			continue
+		}
+		rule, ok := minimalTemplates[tpl.ID]
+		if !ok {
+			t.Errorf("%s: add its allowed dependencies and README paths to minimalTemplates", tpl.ID)
+			continue
+		}
+		dir := filepath.Join(repoRoot, "templates", tpl.ID)
+		var pkg struct{ Dependencies, DevDependencies map[string]any }
+		if err := json.Unmarshal(must(os.ReadFile(filepath.Join(dir, "package.json"))), &pkg); err != nil {
+			t.Fatal(tpl.ID, err)
+		}
+		for _, deps := range []map[string]any{pkg.Dependencies, pkg.DevDependencies} {
+			for name := range deps {
+				if !slices.Contains(rule.deps, name) {
+					t.Errorf("%s: %s is not an allowed dependency %v", tpl.ID, name, rule.deps)
+				}
+			}
+		}
+		readme := string(must(os.ReadFile(filepath.Join(dir, "README.md"))))
+		for _, want := range append([]string{"npm install", "npm run dev"}, rule.readme...) {
+			if !strings.Contains(readme, want) {
+				t.Errorf("%s: README.md does not mention %s", tpl.ID, want)
+			}
+		}
+		for _, f := range rule.readme {
+			if !exists(filepath.Join(dir, f)) {
+				t.Errorf("%s: README.md names %s, which the template does not have", tpl.ID, f)
+			}
+		}
+	}
+}
+
 // Only a listed template id is downloaded: an id is a folder name, never a path.
 func TestAnUnknownTemplateIsRefusedAndLeavesNothing(t *testing.T) {
 	tmp := t.TempDir()
