@@ -4,11 +4,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { sortPosts } from "../src/posts.js";
 
+// Out of order on purpose: sortPosts puts them newest first.
 const posts = sortPosts({
-  "/src/content/posts/orso.md": '---\ntitle: "It\'s here: \\"quoted\\""\ndate: "2026-12-19"\n---\n\nBody **text**.\n',
-  "/src/content/posts/plain.md": "---\ntitle: Plain title\ndate: 2026-12-01\nslug: elsewhere\nbody: not the body\n---\nPlain body\n",
   "/src/content/posts/typed.md": "---\ntitle: true\ndate: 2026\n---\n",
   "/src/content/posts/empty.md": "---\n---\nOnly a body\n",
+  "/src/content/posts/orso.md": '---\ntitle: "It\'s here: \\"quoted\\""\ndate: "2026-12-19"\n---\n\nBody **text**.\n',
+  "/src/content/posts/plain.md": "---\ntitle: Plain title\ndate: 2026-12-01\nslug: elsewhere\nbody: not the body\n---\nPlain body\n",
 });
 const post = (slug) => posts.find((p) => p.slug === slug);
 
