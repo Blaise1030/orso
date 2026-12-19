@@ -151,7 +151,7 @@ Home order: centred hero → logos → how a post goes live → repo-as-CMS → 
 
 The landing page and its scrollable areas hide scrollbar tracks and thumbs while keeping normal scrolling.
 
-On mobile, Setup’s lower fade extends behind the panel by an extra 10rem (`setup-fade`), with 70% page background at its midpoint.
+Both Setup fades use 100% page background at the outer edge, 80% at the midpoint and 0% toward the content. On mobile, the lower fade extends behind the panel by an extra 10rem (`setup-fade`).
 
 The hero lead uses `on-night` for contrast. On phones, `hero-mobile-shade` darkens the painting across the full width of the copy. The hero landscape fades into `bg-background`, the page surface. The tour caption and thumbnails sit on that same background as the logos section below. Setup fades from `bg-background` to transparent across its top and bottom padding, over the radial painting fade.
 
