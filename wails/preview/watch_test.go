@@ -153,7 +153,12 @@ func TestHoldWatchesUntilTheLastHolderReleases(t *testing.T) {
 	if _, err := w.Hold("p", filepath.Join(dir, "missing")); err == nil {
 		t.Fatal("a missing dir is an error")
 	}
-	if _, err := w.Hold("p", dir); err != nil || !watching() {
-		t.Fatal("a failed hold must not count as a holder", err)
+	c, err := w.Hold("p", dir)
+	if err != nil || !watching() {
+		t.Fatal("a failed hold must not count as a holder: the next hold must start watching", err)
+	}
+	c()
+	if watching() {
+		t.Fatal("a failed hold must not count as a holder")
 	}
 }

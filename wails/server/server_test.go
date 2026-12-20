@@ -6,6 +6,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -233,67 +234,137 @@ func TestEventsSocketRefusesAForeignOrigin(t *testing.T) {
 	}
 }
 
-// A project's files are watched only while a socket holds it (its page is open in the UI).
-func TestOnlyAProjectASocketHoldsIsWatched(t *testing.T) {
+// watchHarness is a served daemon with local-folder projects registered before it starts, a
+// listener socket that holds nothing and sees every event, and probe writes that tell whether a
+// project is watched (an fs.change arrives) or not (none does).
+type watchHarness struct {
+	t      *testing.T
+	url    string
+	dirs   map[string]string
+	ids    []string
+	listen *websocket.Conn
+	n      int
+}
+
+func newWatchHarness(t *testing.T, projects int) *watchHarness {
 	d := newDaemon(t, nil)
-	dir := t.TempDir() // a local folder, so no template download: git may not be ready
-	if err := os.Mkdir(filepath.Join(dir, ".git"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	info, _, err := d.registry.OpenLocal(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	p, _ := d.registry.Get(info.ID)
-	srv := httptest.NewServer(d.Handler)
-	defer srv.Close()
-	dial := func() *websocket.Conn {
-		ws, err := websocket.Dial("ws"+srv.URL[4:]+"/ws/events?t="+token, "", srv.URL)
+	h := &watchHarness{t: t, dirs: map[string]string{}}
+	for range projects {
+		dir := t.TempDir() // a local folder, so no template download: git may not be ready
+		if err := os.Mkdir(filepath.Join(dir, ".git"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		info, _, err := d.registry.OpenLocal(dir)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return ws
+		p, _ := d.registry.Get(info.ID)
+		h.dirs[info.ID], h.ids = p.Dir, append(h.ids, info.ID)
 	}
-	// sawChange: an fs.change for path reaches ws within wait.
-	sawChange := func(ws *websocket.Conn, path string, wait time.Duration) bool {
-		_ = ws.SetReadDeadline(time.Now().Add(wait))
-		for {
-			var msg string
-			if websocket.Message.Receive(ws, &msg) != nil {
-				return false
-			}
-			var v map[string]any
-			_ = json.Unmarshal([]byte(msg), &v)
-			if v["type"] == "fs.change" && v["path"] == path {
-				return true
-			}
-		}
-	}
-	write := func(name string) {
-		if err := os.WriteFile(filepath.Join(p.Dir, name), []byte("x"), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	listener := dial() // holds nothing, sees every event
-	defer listener.Close()
-
-	write("before.md")
-	if sawChange(listener, "before.md", 500*time.Millisecond) {
-		t.Fatal("an unopened project was watched")
-	}
-	page := dial()
-	if err := websocket.Message.Send(page, `{"type":"watch","projectId":"`+info.ID+`"}`); err != nil {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(200 * time.Millisecond) // the hold's first scan
-	write("open.md")
-	if !sawChange(listener, "open.md", 5*time.Second) {
-		t.Fatal("the held project was not watched")
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- d.Serve(ctx, ln) }() // the startup path, with the projects already registered
+	t.Cleanup(func() { cancel(); <-done })
+	h.url = "http://" + ln.Addr().String()
+	h.listen = h.dial()
+	t.Cleanup(func() { h.listen.Close() })
+	return h
+}
+
+func (h *watchHarness) dial() *websocket.Conn {
+	ws, err := websocket.Dial("ws"+h.url[4:]+"/ws/events?t="+token, "", h.url)
+	if err != nil {
+		h.t.Fatal(err)
 	}
-	page.Close() // the page's connection goes away: its hold is released
-	time.Sleep(200 * time.Millisecond)
-	write("after.md")
-	if sawChange(listener, "after.md", 500*time.Millisecond) {
-		t.Fatal("a released project was still watched")
+	return ws
+}
+
+func (h *watchHarness) watch(ws *websocket.Conn, id string) {
+	if err := websocket.Message.Send(ws, `{"type":"watch","projectId":"`+id+`"}`); err != nil {
+		h.t.Fatal(err)
 	}
+}
+
+// probe writes a new file into project id and reports whether its fs.change arrives within wait.
+func (h *watchHarness) probe(id string, wait time.Duration) bool {
+	h.n++
+	name := fmt.Sprintf("probe-%d.md", h.n)
+	if err := os.WriteFile(filepath.Join(h.dirs[id], name), []byte("x"), 0o644); err != nil {
+		h.t.Fatal(err)
+	}
+	_ = h.listen.SetReadDeadline(time.Now().Add(wait))
+	for {
+		var msg string
+		if websocket.Message.Receive(h.listen, &msg) != nil {
+			return false
+		}
+		var v map[string]any
+		_ = json.Unmarshal([]byte(msg), &v)
+		if v["type"] == "fs.change" && v["projectId"] == id && v["path"] == name {
+			return true
+		}
+	}
+}
+
+// eventually: the socket messages are asynchronous, so a state is awaited, never slept for. A
+// probe is quiet when no event arrives in 500 ms, five poll intervals.
+func (h *watchHarness) eventually(id string, watched bool, why string) {
+	h.t.Helper()
+	wait := 500 * time.Millisecond
+	if watched {
+		wait = time.Second
+	}
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); {
+		if h.probe(id, wait) == watched {
+			return
+		}
+	}
+	h.t.Fatal(why)
+}
+
+func TestNoProjectIsWatchedWhenTheDaemonStarts(t *testing.T) {
+	h := newWatchHarness(t, 1)
+	if h.probe(h.ids[0], 500*time.Millisecond) {
+		t.Fatal("a registered project was watched at startup, with no page open")
+	}
+}
+
+// A socket holds one project at a time: naming another moves the watch, "" drops it.
+func TestASocketWatchesOnlyTheProjectItNames(t *testing.T) {
+	h := newWatchHarness(t, 2)
+	a, b := h.ids[0], h.ids[1]
+	page := h.dial()
+	defer page.Close()
+
+	h.watch(page, a)
+	h.eventually(a, true, "the named project was not watched")
+	if h.probe(b, 500*time.Millisecond) {
+		t.Fatal("a project the socket did not name was watched")
+	}
+	h.watch(page, b)
+	h.eventually(b, true, "switching did not watch the new project")
+	h.eventually(a, false, "switching did not release the old project")
+	h.watch(page, "")
+	h.eventually(b, false, "an empty projectId did not release the project")
+}
+
+// Two pages on one project: closing one keeps it watched, closing the last releases it.
+func TestAProjectStaysWatchedUntilItsLastSocketCloses(t *testing.T) {
+	h := newWatchHarness(t, 1)
+	id := h.ids[0]
+	first, second := h.dial(), h.dial()
+	h.watch(first, id)
+	h.watch(second, id)
+	h.eventually(id, true, "the held project was not watched")
+	first.Close()
+	time.Sleep(300 * time.Millisecond) // let the server see the close before checking it changed nothing
+	if !h.probe(id, 5*time.Second) {
+		t.Fatal("closing one of two pages stopped the watch")
+	}
+	second.Close()
+	h.eventually(id, false, "closing the last page did not release the project")
 }
