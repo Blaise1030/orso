@@ -530,6 +530,16 @@ func (s *Service) protectionHint(project, repo, live string) any {
 
 const noRemote = "this project has no GitHub remote — open a repository first"
 
+// needsUpload refuses to share or publish on a linked site whose live branch never reached
+// GitHub (Connect linked it, but its upload failed): the app opens Connect to GitHub at Retry.
+// Connect pushes with -u, so refs/remotes/origin/<live> exists exactly when GitHub has it.
+func needsUpload(dir string) error {
+	if ok(dir, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/"+DefaultBranch(dir)) {
+		return nil
+	}
+	return platform.Conflict("Your site isn't on GitHub yet. Upload it with Connect to GitHub first.").WithReason("needs_upload")
+}
+
 // findOrOpenPR reuses branch's PR or opens a draft titled after the change.
 func (s *Service) findOrOpenPR(p platform.Project, change *Change) (*PullRequest, error) {
 	pr, err := s.GitHub.FindPR(p.Repo, change.Branch)
@@ -555,6 +565,9 @@ func (s *Service) share(w http.ResponseWriter, r *http.Request) {
 		}
 		if p.Repo == "" {
 			return nil, platform.BadReq(noRemote)
+		}
+		if err := needsUpload(p.Dir); err != nil {
+			return nil, err
 		}
 		change, err := Get(p.Dir, branch)
 		if err != nil {
@@ -635,6 +648,9 @@ func (s *Service) publish(w http.ResponseWriter, r *http.Request) {
 		}
 		if p.Repo == "" {
 			return nil, platform.BadReq(noRemote)
+		}
+		if err := needsUpload(p.Dir); err != nil {
+			return nil, err
 		}
 		conflict, err := s.pushAfterCombining(id, p, branch)
 		if err != nil {
