@@ -20,6 +20,7 @@ function setup(health: () => Promise<unknown>) {
           onclose: null,
           onerror: null,
           close: vi.fn(),
+          send: vi.fn(),
         } as SocketLike & { url: string };
         sockets.push(s);
         return s;

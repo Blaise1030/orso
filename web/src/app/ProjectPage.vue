@@ -104,6 +104,8 @@ function loadChanges(id: string) {
   }).catch(() => undefined);
 }
 watch(() => props.id, loadChanges, { immediate: true });
+// Only the open project's files are watched (fs.change); idle projects cost the daemon nothing.
+watch(() => props.id, (id) => daemon.watch(id), { immediate: true });
 // Tasks couldn't load while git downloaded; they load as soon as it's ready, with no click.
 watch(
   () => assistant.gitReady,
@@ -137,6 +139,7 @@ onBeforeUnmount(() => {
   offUpdated();
   offSync();
   offTurn();
+  daemon.watch(null);
   changes.stopStatusPolling();
 });
 

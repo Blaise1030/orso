@@ -7,6 +7,7 @@ import type { DaemonEvent, DaemonEventType } from "@/core/types";
 export function createFakeDaemon(api: Record<string, unknown> = {}) {
   const handlers = new Map<string, Set<(e: DaemonEvent) => void>>();
   const reconnect = new Set<() => void>();
+  const watched: (string | null)[] = [];
   return {
     api: {
       previewAccess: async () => ({ port: 56066, token: "pt" }),
@@ -26,6 +27,11 @@ export function createFakeDaemon(api: Record<string, unknown> = {}) {
     onReconnected(handler: () => void) {
       reconnect.add(handler);
       return () => reconnect.delete(handler);
+    },
+    /** Every `watch()` call, in order. */
+    watched,
+    watch(projectId: string | null) {
+      watched.push(projectId);
     },
     emit(event: DaemonEvent) {
       for (const h of handlers.get(event.type) ?? []) h(event);
