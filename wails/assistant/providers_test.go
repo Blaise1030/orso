@@ -91,7 +91,7 @@ func TestGitGuideNoLongerStartsOrSwitchesChanges(t *testing.T) {
 
 // #529: with no origin the assistant sends the writer to the app instead of linking a repo itself.
 func TestGitGuideSendsTheWriterToConnectToGitHub(t *testing.T) {
-	for _, s := range []string{"If there is no `origin`", "`gh repo create`", "`git remote`", "Connect to GitHub on the site's card"} {
+	for _, s := range []string{"If there is no `origin`", "do not create or link a repository yourself", "never run `gh repo create`", "never add or change a remote with `git remote`", "Tell them to choose Connect to GitHub on the site's card"} {
 		if !strings.Contains(GitGuide, s) {
 			t.Errorf("GitGuide lacks %q", s)
 		}
