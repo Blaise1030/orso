@@ -134,3 +134,84 @@ func TestRemoveWorktreesUnderNeverRemovesTheRepoItself(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// newRepo is a repo with one commit at root/repo.
+func newRepo(t *testing.T, root string) string {
+	t.Helper()
+	repo := filepath.Join(root, "repo")
+	if err := os.MkdirAll(repo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	systemGit(t, repo, "init", "-q", "-b", "main")
+	systemGit(t, repo, "commit", "-q", "--allow-empty", "-m", "base")
+	return repo
+}
+
+// Git lists the path in .git/worktrees/<name>/gitdir as it is, unnormalised; anything that can
+// write to .git (an agent, say) can point it anywhere.
+func TestRemoveWorktreesUnderSkipsAPathThatClimbsOutOfTheFolder(t *testing.T) {
+	root := t.TempDir()
+	repo := newRepo(t, root)
+	victim := filepath.Join(root, "victim")
+	systemGit(t, repo, "worktree", "add", "--detach", "-q", victim, "HEAD")
+	if err := os.WriteFile(filepath.Join(victim, "precious.md"), []byte("x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ours := filepath.Join(root, "orso")
+	if err := os.MkdirAll(ours, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitdir := filepath.Join(repo, ".git/worktrees/victim/gitdir")
+	if err := os.WriteFile(gitdir, []byte(ours+"/../victim/.git\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	_ = platform.RemoveWorktreesUnder(repo, ours)
+
+	if _, err := os.Stat(filepath.Join(victim, "precious.md")); err != nil {
+		t.Fatal("removed a worktree outside the folder:", err)
+	}
+	if len(listedWorktrees(t, repo)) != 2 {
+		t.Fatal("forgot a worktree outside the folder")
+	}
+}
+
+func TestRemoveWorktreesUnderDoesNotFollowAFolderThatIsASymlink(t *testing.T) {
+	root := t.TempDir()
+	repo := newRepo(t, root)
+	mine := filepath.Join(root, "elsewhere/mine")
+	systemGit(t, repo, "worktree", "add", "--detach", "-q", mine, "HEAD")
+	if err := os.WriteFile(filepath.Join(mine, "draft.md"), []byte("unsaved\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// orso's folder, swapped for a link to the user's folder.
+	ours := filepath.Join(root, "orso")
+	if err := os.Symlink(filepath.Join(root, "elsewhere"), ours); err != nil {
+		t.Fatal(err)
+	}
+
+	_ = platform.RemoveWorktreesUnder(repo, ours)
+
+	if _, err := os.Stat(filepath.Join(mine, "draft.md")); err != nil {
+		t.Fatal("removed the user's worktree through a symlink:", err)
+	}
+	if len(listedWorktrees(t, repo)) != 2 {
+		t.Fatal("forgot the user's worktree through a symlink")
+	}
+}
+
+func TestRemoveWorktreesUnderIgnoresAnEmptyOrRelativeFolder(t *testing.T) {
+	root := t.TempDir()
+	repo := newRepo(t, root)
+	mine := filepath.Join(root, "drive/mine")
+	systemGit(t, repo, "worktree", "add", "--detach", "-q", mine, "HEAD")
+	if err := os.RemoveAll(filepath.Join(root, "drive")); err != nil {
+		t.Fatal(err)
+	}
+
+	_ = platform.RemoveWorktreesUnder(repo, "", "drive", ".")
+
+	if len(listedWorktrees(t, repo)) != 2 {
+		t.Fatal("an empty or relative folder matched the user's worktree")
+	}
+}

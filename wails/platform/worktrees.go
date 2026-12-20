@@ -34,10 +34,19 @@ func RemoveWorktreesUnder(repo string, dirs ...string) error {
 }
 
 // under is whether path is one of dirs or inside one. Git lists real paths, so each dir is
-// compared as given and with its symlinks resolved.
+// compared as given and with its parent's symlinks resolved; never its own, so a dir swapped
+// for a link can't reach the link's target. A path git lists unnormalised (an edited .git can
+// say anything) and a dir that is relative or the root match nothing.
 func under(path string, dirs []string) bool {
+	if !filepath.IsAbs(path) || filepath.Clean(path) != path {
+		return false
+	}
 	for _, dir := range dirs {
-		for _, d := range []string{dir, realPath(dir)} {
+		dir = filepath.Clean(dir)
+		if !filepath.IsAbs(dir) || filepath.Dir(dir) == dir {
+			continue
+		}
+		for _, d := range []string{dir, filepath.Join(realPath(filepath.Dir(dir)), filepath.Base(dir))} {
 			if path == d || strings.HasPrefix(path, d+string(filepath.Separator)) {
 				return true
 			}
