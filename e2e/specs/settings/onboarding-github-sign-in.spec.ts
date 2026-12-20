@@ -76,7 +76,8 @@ test("onboarding step 1 signs in to GitHub without the GitHub CLI", async ({ pag
   await expect(page.getByTestId("onboarding-step-assistant")).toHaveAttribute("data-active", "true", { timeout: 60_000 });
   await page.getByTestId("onboarding-next").click();
   const step = page.getByTestId("onboarding-step-first-site");
-  await step.getByRole("button", { name: "Use a GitHub repository" }).click();
+  // Step 4's choices are radio cards: click the card, as onboarding-first-site.spec does.
+  await step.locator("[data-slot='item']").filter({ has: page.getByRole("radio", { name: "Use a GitHub repository" }) }).click();
   const repos = step.getByTestId("repo-browser").getByTestId("repo-item");
   await expect(repos).toHaveText([/acme\/blog/, /acme\/docs/]);
 });
