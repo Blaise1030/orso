@@ -29,8 +29,10 @@ const running = ref(false);
 const repo = ref(props.retryRepo ?? "");
 /** Whether connecting pushed the site (an empty repo) or only linked it (one with its history). */
 const uploaded = ref(false);
+/** The words for a site linked to `name` whose upload failed (or never happened). */
+const notUploaded = (name: string) => `Your site is linked to ${name}, but it wasn't uploaded.`;
 /** Why the last Confirm failed, shown in the dialog (a toast would sit behind the modal). */
-const error = ref<string | null>(null);
+const error = ref<string | null>(props.retryRepo ? notUploaded(props.retryRepo) : null);
 /** What git or GitHub said, under the plain error when it isn't plain itself. */
 const detail = ref<string | null>(null);
 /** The last failure may pass on a second try (git, GitHub or the network failing, not a 4xx
@@ -82,9 +84,7 @@ async function confirm() {
       error.value = errorMessage(e);
     } else {
       error.value =
-        reason === "push_failed"
-          ? `Your site is linked to ${repo.value}, but it wasn't uploaded.`
-          : `Couldn't connect to ${repo.value}.`;
+        reason === "push_failed" ? notUploaded(repo.value) : `Couldn't connect to ${repo.value}.`;
       detail.value = errorMessage(e);
     }
   } finally {

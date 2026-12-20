@@ -250,6 +250,7 @@ describe("TaskActions before the site is on GitHub", () => {
   it("on a site with no repo, Share opens Connect to GitHub, and closing it shares nothing", async () => {
     const shareChange = vi.fn();
     const { wrapper } = await mountActions(task, null, { repo: null, api: { shareChange } });
+    vi.mocked(toast.error).mockClear();
     expect(dialog(wrapper).exists()).toBe(false);
     await wrapper.get('[data-testid="share-preview"]').trigger("click");
     await flushPromises();

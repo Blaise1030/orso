@@ -71,6 +71,8 @@ test("Share on a local site opens Connect to GitHub; connecting shares nothing u
   await dialog.getByRole("button", { name: "Confirm" }).click();
   await expect(dialog.getByTestId("connect-github-done")).toContainText("Your site is on GitHub", { timeout: 60_000 });
   await dialog.getByRole("button", { name: "Done" }).click();
+  // Checked again after the dialog's work, so a late toast from the first Share is caught too.
+  await expect(notifications(page).locator("li")).toHaveCount(0);
 
   // F4.3: the live site was uploaded, but the change wasn't pushed and no pull request opened.
   expect(has(bare, "refs/heads/main")).toBe(true);
@@ -108,6 +110,9 @@ test("Share on a site whose upload failed opens Connect to GitHub at Retry; afte
     await dialog.getByRole("button", { name: "Retry" }).click();
     await expect(dialog.getByTestId("connect-github-done")).toContainText("Your site is on GitHub", { timeout: 60_000 });
     await dialog.getByRole("button", { name: "Done" }).click();
+    await expect(notifications(page).locator("li")).toHaveCount(0);
+    // F4.3: Retry uploaded the live site only, not the change.
+    expect(has(bare, `refs/heads/${branch}`)).toBe(false);
     expect(orso.github.pullsPosts()).toHaveLength(0);
 
     await page.getByTestId("share-preview").click();

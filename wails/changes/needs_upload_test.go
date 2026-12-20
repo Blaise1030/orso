@@ -42,16 +42,21 @@ func TestShareAndPublishAnswerNeedsUploadWhenTheSiteWasNeverUploaded(t *testing.
 	}
 }
 
-// Once the live branch is on GitHub, share goes ahead as before.
-func TestShareGoesAheadOnceTheLiveBranchIsOnGitHub(t *testing.T) {
-	p := neverUploaded(t)
-	gitCLI(t, p.dir, "fetch", "-q", "origin")
+// Once the live branch is on GitHub, share and publish go ahead as before: the change is pushed.
+// (The fake GitHub opens no pull requests, so each then stops at that later step.)
+func TestShareAndPublishGoAheadOnceTheLiveBranchIsOnGitHub(t *testing.T) {
+	for _, action := range []string{"share", "publish"} {
+		t.Run(action, func(t *testing.T) {
+			p := neverUploaded(t)
+			gitCLI(t, p.dir, "fetch", "-q", "origin")
 
-	s, v := p.call("POST", "/api/changes/content%2Flaunch/share", map[string]any{"project": "site"})
-	if errReason(v) == "needs_upload" {
-		t.Fatal(s, v)
-	}
-	if rev(t, p.remote, "refs/heads/content/launch") != rev(t, p.dir, "refs/heads/content/launch") {
-		t.Fatal("not pushed", s, v)
+			s, v := p.call("POST", "/api/changes/content%2Flaunch/"+action, map[string]any{"project": "site"})
+			if s == 409 || errReason(v) == "needs_upload" {
+				t.Fatal(s, v)
+			}
+			if rev(t, p.remote, "refs/heads/content/launch") != rev(t, p.dir, "refs/heads/content/launch") {
+				t.Fatal("not pushed", s, v)
+			}
+		})
 	}
 }

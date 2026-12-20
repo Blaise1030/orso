@@ -269,6 +269,8 @@ describe("ConnectGithubDialog", () => {
     await flushPromises();
     expect(testid("repo-list")).toBeNull();
     expect(testid("connect-github-confirm")?.textContent).toContain("will be uploaded to GitHub as ada/blog");
+    // Why it opened here instead of sharing: the same words as a failed upload.
+    expect(alertText()).toContain("linked to ada/blog, but it wasn't uploaded");
     expect(button("Confirm")).toBeUndefined();
     expect(button("Retry"), "a Retry button").toBeDefined();
 
