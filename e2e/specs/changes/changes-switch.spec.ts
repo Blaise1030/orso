@@ -57,8 +57,9 @@ test("lists open changes newest first and switches working tree", async ({ page,
   await expect(items).toHaveCount(2);
   await expect(items.nth(0)).toContainText("Second change");
   await expect(items.nth(1)).toContainText("First change");
-  await expect(items.nth(0)).toContainText(/ago|just now|\d/i);
-  await expect(items.nth(1)).toContainText(/ago|just now|\d/i);
+  // Each row names its branch on the same line as the title.
+  await expect(items.nth(0).getByTestId("change-branch")).not.toBeEmpty();
+  await expect(items.nth(1).getByTestId("change-branch")).not.toBeEmpty();
 
   // Switch to the first-created change (second in the newest-first list).
   await items.nth(1).click();
