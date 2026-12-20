@@ -216,36 +216,12 @@
   a[data-segment] {
     cursor: default !important;
   }
-  /* macOS draws thick, track-lined scrollbars when the system is set to always show them. Keep
-     every scroller thin and track-free, and show the thumb only while its scroller moves
-     (`lib/scrollbars.ts` marks it). The chat's auto-scroll hides even that. */
+  /* No scrollbars anywhere: every scroller still scrolls by wheel, trackpad and keys. */
   * {
-    scrollbar-width: thin;
-    scrollbar-color: transparent transparent;
+    scrollbar-width: none;
   }
   *::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
-  *::-webkit-scrollbar-track,
-  *::-webkit-scrollbar-corner {
-    background: transparent;
-  }
-  *::-webkit-scrollbar-thumb {
-    background-color: transparent;
-    border-radius: 9999px;
-  }
-  *[data-scrolling] {
-    scrollbar-color: color-mix(in oklab, var(--foreground) 28%, transparent) transparent;
-  }
-  *[data-scrolling]::-webkit-scrollbar-thumb {
-    background-color: color-mix(in oklab, var(--foreground) 28%, transparent);
-  }
-  [data-autoscrolling] {
-    scrollbar-color: transparent transparent;
-  }
-  [data-autoscrolling]::-webkit-scrollbar-thumb {
-    background-color: transparent;
+    display: none;
   }
 }
 
