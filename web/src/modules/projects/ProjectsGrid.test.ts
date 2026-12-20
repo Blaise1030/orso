@@ -22,6 +22,8 @@ const p = (id: string, devserver: Project["devserver"]): Project => ({
   repo: null,
 });
 
+const ada: GithubUser = { login: "ada", id: 42, name: "Ada", avatarUrl: "a.png" };
+
 let api: Record<string, ReturnType<typeof vi.fn>>;
 let router: Router;
 
@@ -351,6 +353,31 @@ describe("ProjectsGrid", () => {
     expect(document.body.textContent).toContain("They open this site");
     const link = document.body.querySelector<HTMLAnchorElement>("[data-testid='invite-collaborators-link']");
     expect(link?.getAttribute("href")).toBe("https://github.com/acme/site/settings/access");
+    w.unmount();
+  });
+
+  // Connect to GitHub F1.1
+  it("offers Connect to GitHub only for a project with no repo, and it opens the dialog", async () => {
+    api.listProjects = vi.fn(async () => [p("a", "ready"), { ...p("b", "ready"), repo: "acme/site" }]);
+    api.githubStatus = vi.fn(async () => ({ configured: true, deviceFlow: true, source: "oauth", user: ada }));
+    const w = mountGrid({ user: ada });
+    await flushPromises();
+    const menuItems = async (name: string) => {
+      await w.find(`[aria-label='Actions for ${name}']`).trigger("click");
+      await flushPromises();
+      const items = [...document.body.querySelectorAll<HTMLElement>("[role='menuitem']")];
+      return items;
+    };
+    const linked = (await menuItems("Site b")).map((m) => m.textContent?.trim());
+    expect(linked).toContain("Invite");
+    expect(linked).not.toContain("Connect to GitHub");
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    await flushPromises();
+    const connect = (await menuItems("Site a")).find((m) => m.textContent?.trim() === "Connect to GitHub");
+    expect(connect).toBeTruthy();
+    connect!.click();
+    await flushPromises();
+    expect(document.body.querySelector<HTMLInputElement>("input[aria-label='Repository name']")?.value).toBe("a");
     w.unmount();
   });
 
