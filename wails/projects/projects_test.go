@@ -344,7 +344,7 @@ func TestDeleteRemovesTheProjectsCombineWorktrees(t *testing.T) {
 	}
 }
 
-func TestRemovingALocalProjectRemovesItsCombinesAndPrunesTheirWorktreeEntries(t *testing.T) {
+func TestRemovingALocalProjectRemovesItsCombinesAndOnlyTheirWorktreeEntries(t *testing.T) {
 	tmp := t.TempDir()
 	projects := filepath.Join(tmp, "projects")
 	a := app(t, projects)
@@ -359,6 +359,10 @@ func TestRemovingALocalProjectRemovesItsCombinesAndPrunesTheirWorktreeEntries(t 
 	id := body["id"].(string)
 	combine := filepath.Join(projects, ".orso", "combine", id)
 	gitCLI(t, repo, "worktree", "add", "--detach", "--quiet", filepath.Join(combine, "abc"), "HEAD")
+	// The user's own worktree, on a drive that is unplugged right now: not orso's to forget.
+	unplugged := filepath.Join(tmp, "unplugged")
+	gitCLI(t, repo, "worktree", "add", "--detach", "--quiet", unplugged, "HEAD")
+	os.RemoveAll(unplugged)
 
 	if status, v := a.call("DELETE", "/api/projects/"+id+"?confirm=true", nil); status != http.StatusOK {
 		t.Fatal(status, v)
@@ -368,6 +372,9 @@ func TestRemovingALocalProjectRemovesItsCombinesAndPrunesTheirWorktreeEntries(t 
 	}
 	if exists(filepath.Join(repo, ".git", "worktrees", "abc")) {
 		t.Fatal("the combine's worktree entry was left in the kept folder")
+	}
+	if !isDir(filepath.Join(repo, ".git", "worktrees", "unplugged")) {
+		t.Fatal("removing a local project forgot the user's own worktree")
 	}
 	if gitCLI(t, repo, "log", "-1", "--format=%s") != "init" {
 		t.Fatal("removing a local project touched its folder")
