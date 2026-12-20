@@ -4,6 +4,7 @@ import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 import type { GithubRepo, GithubUser, Project } from "@/core/types";
+import { createMemoryHistory, createRouter } from "vue-router";
 
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
@@ -16,13 +17,16 @@ import ConnectGithubDialog from "./ConnectGithubDialog.vue";
 const ADA: GithubUser = { login: "ada", id: 42, name: "Ada", avatarUrl: "a.png" };
 // The id is not the name's slug, so a default taken from the name shows.
 const SITE: Project = { id: "my-site", name: "Bakery", port: 4000, devserver: "ready", autoApprove: false, repo: null };
-const created = (fullName: string, isPrivate: boolean): GithubRepo => ({
+const repo = (fullName: string, canPush = true): GithubRepo => ({
   fullName,
-  private: isPrivate,
+  private: true,
   defaultBranch: "main",
-  canPush: true,
+  canPush,
   pushedAt: null,
 });
+const REPOS = [repo("ada/blog"), repo("acme/locked", false)];
+const linked = (uploaded: boolean) =>
+  vi.fn(async (id: string, r: string) => ({ project: { ...SITE, id, repo: r }, uploaded }));
 
 let w: VueWrapper | undefined;
 afterEach(() => {
@@ -35,111 +39,158 @@ function mountDialog(user: GithubUser | null, api: Record<string, unknown> = {})
   h.daemon = createFakeDaemon({
     githubStatus: vi.fn(async () => ({ configured: true, deviceFlow: true, source: user ? "oauth" : null, user })),
     setupStatus: vi.fn(async () => ({ git: true, gh: false, githubSignedIn: user !== null, providers: [], projectsDir: "/p" })),
+    githubRepos: vi.fn(async () => REPOS),
     ...api,
   });
   setActivePinia(createPinia());
-  w = mount(ConnectGithubDialog, { props: { open: true, project: SITE }, attachTo: document.body });
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/", component: { template: "<div />" } }] });
+  w = mount(ConnectGithubDialog, {
+    props: { open: true, project: SITE },
+    global: { plugins: [router] },
+    attachTo: document.body,
+  });
   return w;
 }
 
-const nameInput = () => document.body.querySelector<HTMLInputElement>("input[aria-label='Repository name']");
-const privateBox = () =>
-  [...document.body.querySelectorAll<HTMLElement>("[role='checkbox']")].find((b) =>
-    b.closest("[data-testid='connect-github-private']"),
-  );
 const button = (label: string) =>
-  [...document.body.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim() === label);
+  [...document.body.querySelectorAll<HTMLButtonElement>("button")].find(
+    (b) => b.textContent?.trim() === label || b.getAttribute("aria-label") === label,
+  );
 const testid = (id: string) => document.body.querySelector(`[data-testid='${id}']`);
+const createLink = () =>
+  [...document.body.querySelectorAll<HTMLAnchorElement>("a")].find((a) => a.textContent?.trim() === "Create on GitHub");
+const alertText = () => document.body.querySelector("[role='dialog'] [role='alert']")?.textContent ?? "";
+
+/** Picks `fullName` in the list and lands on the confirm step. */
+async function pick(fullName: string) {
+  await flushPromises();
+  const use = button(`Use ${fullName}`);
+  expect(use, `a Use button for ${fullName}`).toBeDefined();
+  use!.click();
+  await flushPromises();
+}
 
 describe("ConnectGithubDialog", () => {
   // F1.6
-  it("signed out, shows the GitHub sign-in step and not the repo form", async () => {
+  it("signed out, shows the GitHub sign-in step and not the repo list", async () => {
     mountDialog(null);
     await flushPromises();
     expect(testid("github-guide")).not.toBeNull();
-    expect(nameInput()).toBeNull();
+    expect(createLink()).toBeUndefined();
+    expect(testid("repo-list")).toBeNull();
   });
 
-  // F1.2
-  it("names the repo after the project and makes it private by default", async () => {
+  // F1.2, F1.3
+  it("links to GitHub's new-repository form, filled in with the project id and private, and says what to do there", async () => {
+    mountDialog(ADA, {
+      githubStatus: vi.fn(async () => ({
+        configured: true,
+        deviceFlow: true,
+        source: "oauth",
+        user: ADA,
+        manageAccessUrl: "https://github.com/apps/projectorso/installations/new",
+      })),
+    });
+    await flushPromises();
+    const link = createLink();
+    expect(link?.getAttribute("href")).toBe("https://github.com/new?name=my-site&owner=%40me&visibility=private");
+    expect(link?.getAttribute("target")).toBe("_blank");
+    const steps = testid("connect-github-create")?.textContent ?? "";
+    expect(steps).toContain("don't add a README");
+    expect(steps).toContain("give orso access");
+    expect(steps).toContain("pick it below");
+  });
+
+  // F1.3: without orso's app (a custom OAuth app or gh), the new repo is listed with no access step.
+  it("doesn't ask for an access step when there is no app to give access to", async () => {
     mountDialog(ADA);
     await flushPromises();
-    expect(nameInput()?.value).toBe("my-site");
-    expect(privateBox()?.getAttribute("aria-checked")).toBe("true");
+    const steps = testid("connect-github-create")?.textContent ?? "";
+    expect(steps).toContain("pick it below");
+    expect(steps).not.toContain("give orso access");
   });
 
-  // F1.3, F1.4
-  it("says where the site goes and that it may go live, creates nothing until Confirm, then connects", async () => {
-    const githubCreateRepo = vi.fn(async (name: string, isPrivate: boolean) => created(`ada/${name}`, isPrivate));
-    const connectProject = vi.fn(async (id: string, repo: string) => ({ project: { ...SITE, id, repo }, uploaded: true }));
-    mountDialog(ADA, { githubCreateRepo, connectProject });
+  // F2.1, F2.2
+  it("lists only repos the writer can push to; a pick says where the site goes, links nothing until Confirm, then connects", async () => {
+    const connectProject = linked(true);
+    mountDialog(ADA, { connectProject });
     await flushPromises();
+    expect(button("Use ada/blog")).toBeDefined();
+    expect(button("Use acme/locked")).toBeUndefined();
+    await pick("ada/blog");
 
-    button("Continue")!.click();
-    await flushPromises();
     const confirm = testid("connect-github-confirm")?.textContent ?? "";
-    expect(confirm).toContain("will be uploaded to GitHub as ada/my-site");
+    expect(confirm).toContain("will be uploaded to GitHub as ada/blog");
     expect(confirm).toContain("this also puts your live site online");
-    expect(githubCreateRepo).not.toHaveBeenCalled();
+    expect(confirm).toContain("If ada/blog already holds this site's history, nothing is uploaded or overwritten");
     expect(connectProject).not.toHaveBeenCalled();
 
     button("Confirm")!.click();
     await flushPromises();
-    expect(githubCreateRepo).toHaveBeenCalledWith("my-site", true);
-    expect(connectProject).toHaveBeenCalledWith("my-site", "ada/my-site");
+    expect(connectProject).toHaveBeenCalledWith("my-site", "ada/blog");
     expect(testid("connect-github-done")?.textContent).toContain("Your site is on GitHub");
     const link = document.body.querySelector<HTMLAnchorElement>("[data-testid='connect-github-done'] a");
-    expect(link?.getAttribute("href")).toBe("https://github.com/ada/my-site");
+    expect(link?.getAttribute("href")).toBe("https://github.com/ada/blog");
   });
 
-  // F1.2: the public option.
-  it("creates a public repo when Private is unticked", async () => {
-    const githubCreateRepo = vi.fn(async (name: string, isPrivate: boolean) => created(`ada/${name}`, isPrivate));
-    const connectProject = vi.fn(async (id: string, repo: string) => ({ project: { ...SITE, id, repo }, uploaded: true }));
-    mountDialog(ADA, { githubCreateRepo, connectProject });
-    await flushPromises();
-    privateBox()!.click();
-    await flushPromises();
-    button("Continue")!.click();
-    await flushPromises();
+  // F2.3
+  it("says the site is linked and nothing was uploaded when the repo already had its history", async () => {
+    mountDialog(ADA, { connectProject: linked(false) });
+    await pick("ada/blog");
     button("Confirm")!.click();
     await flushPromises();
-    expect(githubCreateRepo).toHaveBeenCalledWith("my-site", false);
+    const done = testid("connect-github-done")?.textContent ?? "";
+    expect(done).toContain("linked to");
+    expect(done).toContain("Nothing was uploaded or overwritten");
+    expect(done).not.toContain("Your site is on GitHub");
+  });
+
+  // F2.4
+  it("says a repo with other files can't be used, and Back returns to the list to create one instead", async () => {
+    const connectProject = vi.fn(async () => {
+      throw new ApiError("CONFLICT", "ada/blog already has other files. Create a new repository on GitHub instead.", 409, {
+        reason: "unrelated_history",
+      });
+    });
+    mountDialog(ADA, { connectProject });
+    await pick("ada/blog");
+    button("Confirm")!.click();
+    await flushPromises();
+    expect(alertText()).toContain("ada/blog already has other files");
+    expect(testid("connect-github-done")).toBeNull();
+
+    button("Back")!.click();
+    await flushPromises();
+    expect(createLink()).toBeDefined();
+    expect(button("Use ada/blog")).toBeDefined();
+    expect(alertText()).toBe("");
   });
 
   // F2.6
   it("says in the dialog that the site is already connected elsewhere when its origin points somewhere else", async () => {
-    const githubCreateRepo = vi.fn(async (name: string, isPrivate: boolean) => created(`ada/${name}`, isPrivate));
     const connectProject = vi.fn(async () => {
       throw new ApiError("CONFLICT", "conflict", 409, { reason: "has_origin" });
     });
-    mountDialog(ADA, { githubCreateRepo, connectProject });
-    await flushPromises();
-    button("Continue")!.click();
-    await flushPromises();
+    mountDialog(ADA, { connectProject });
+    await pick("ada/blog");
     button("Confirm")!.click();
     await flushPromises();
-    expect(document.body.querySelector("[role='dialog'] [role='alert']")?.textContent ?? "").toContain(
-      "already connected somewhere else",
-    );
+    expect(alertText()).toContain("already connected somewhere else");
     expect(testid("connect-github-done")).toBeNull();
   });
 
-  // Confirm can't start a second create while one runs.
+  // Confirm can't start a second connect while one runs.
   it("disables Confirm while connecting", async () => {
-    let finish!: (r: GithubRepo) => void;
-    const githubCreateRepo = vi.fn(() => new Promise<GithubRepo>((r) => (finish = r)));
-    const connectProject = vi.fn(async (id: string, repo: string) => ({ project: { ...SITE, id, repo }, uploaded: true }));
-    mountDialog(ADA, { githubCreateRepo, connectProject });
-    await flushPromises();
-    button("Continue")!.click();
-    await flushPromises();
+    let finish!: (r: { project: Project; uploaded: boolean }) => void;
+    const connectProject = vi.fn(() => new Promise((r) => (finish = r)));
+    mountDialog(ADA, { connectProject });
+    await pick("ada/blog");
     button("Confirm")!.click();
     await flushPromises();
     expect(button("Confirm")?.disabled).toBe(true);
     button("Confirm")!.click();
-    finish(created("ada/my-site", true));
+    finish({ project: { ...SITE, repo: "ada/blog" }, uploaded: true });
     await flushPromises();
-    expect(githubCreateRepo).toHaveBeenCalledTimes(1);
+    expect(connectProject).toHaveBeenCalledTimes(1);
   });
 });

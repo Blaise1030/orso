@@ -34,14 +34,15 @@ func connectSetup(t *testing.T) (connectApp, string) {
 	return a, filepath.Join(reg.dir, id)
 }
 
-// bare makes an empty bare repo for owner/name, as GitHub's create does.
+// bare makes an empty bare repo for owner/name, as GitHub's create does: its HEAD names main,
+// GitHub's default branch, whatever git's own default is.
 func (a connectApp) bare(t *testing.T, repo string) string {
 	t.Helper()
 	dir := filepath.Join(a.remote, repo+".git")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	gitCLI(t, dir, "init", "-q", "--bare")
+	gitCLI(t, dir, "init", "-q", "--bare", "--initial-branch=main")
 	return dir
 }
 
@@ -62,7 +63,7 @@ func originURL(t *testing.T, dir string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// F1.4: an empty repo gets origin, the local main pushed with -u, and origin/HEAD set to it.
+// F1.4, F2.2, F3.4: an empty repo gets origin, the local main pushed with -u, and origin/HEAD set to it.
 func TestConnectToAnEmptyRepoAddsOriginAndUploadsMain(t *testing.T) {
 	a, dir := connectSetup(t)
 	bare := a.bare(t, "ada/site")
@@ -128,8 +129,8 @@ func TestConnectRefusesAProjectWithAnotherOrigin(t *testing.T) {
 	}
 }
 
-// Until linking a non-empty repo lands (slice 2), one with branches is refused, nothing is
-// pushed and the origin connect added is removed again.
+// F2.4: a repo whose history doesn't share a commit with the site (here only a README) is
+// refused, nothing is pushed and the origin connect added is removed with its fetched refs.
 func TestConnectRefusesANonEmptyRepoAndRemovesTheOriginItAdded(t *testing.T) {
 	a, dir := connectSetup(t)
 	bare := a.bare(t, "ada/other")
@@ -178,6 +179,24 @@ func TestConnectKeepsOriginWhenTheUploadFails(t *testing.T) {
 	}
 }
 
+// F3.4: picking the same repo again after a failed upload links and uploads it.
+func TestConnectAgainAfterAFailedUploadUploads(t *testing.T) {
+	a, dir := connectSetup(t)
+	bare := a.bare(t, "ada/site")
+	gitCLI(t, dir, "branch", "-m", "main", "trunk")
+	if status, body := a.connect("ada/site"); status != http.StatusInternalServerError {
+		t.Fatal(status, body)
+	}
+	gitCLI(t, dir, "branch", "-m", "trunk", "main")
+
+	if status, body := a.connect("ada/site"); status != http.StatusOK || body["uploaded"] != true {
+		t.Fatal(status, body)
+	}
+	if local, remote := gitCLI(t, dir, "rev-parse", "main"), gitCLI(t, bare, "rev-parse", "main"); local != remote {
+		t.Fatalf("remote main %s, local main %s", remote, local)
+	}
+}
+
 // A project whose .git is gone must not borrow a repo around it: nothing is added or pushed there.
 func TestConnectRefusesAProjectWithoutItsOwnRepo(t *testing.T) {
 	a, dir := connectSetup(t)
@@ -211,5 +230,174 @@ func TestConnectNeedsARepo(t *testing.T) {
 	}
 	if status, body := a.call("POST", "/api/projects/nope/github", map[string]any{"repo": "ada/site"}); status != http.StatusNotFound {
 		t.Fatal(status, body)
+	}
+}
+
+// commitOn adds an empty commit to branch of the bare repo, as someone pushing to GitHub would.
+func commitOn(t *testing.T, bare, branch, from, msg string) {
+	t.Helper()
+	work := t.TempDir()
+	gitCLI(t, work, "clone", "-q", "--branch", from, bare, ".")
+	gitCLI(t, work, "checkout", "-q", "-B", branch)
+	gitCLI(t, work, "-c", "user.name=G", "-c", "user.email=g@example.com", "commit", "-q", "--allow-empty", "-m", msg)
+	gitCLI(t, work, "push", "-q", "origin", branch)
+}
+
+// F2.3: a repo whose default branch (here master) contains the site's main is linked as it is:
+// origin/HEAD names master, so master becomes the live branch, and nothing is pushed.
+func TestConnectLinksARepoThatContainsTheSiteWithoutPushing(t *testing.T) {
+	a, dir := connectSetup(t)
+	bare := a.bare(t, "ada/site")
+	gitCLI(t, dir, "push", "-q", bare, "main:master")
+	gitCLI(t, bare, "symbolic-ref", "HEAD", "refs/heads/master")
+	commitOn(t, bare, "master", "master", "teammate")
+	before := gitCLI(t, bare, "for-each-ref")
+
+	status, body := a.connect("ada/site")
+	if status != http.StatusOK || body["uploaded"] != false {
+		t.Fatal(status, body)
+	}
+	if got := originURL(t, dir); got != "file://"+a.remote+"/ada/site.git" {
+		t.Fatal("origin", got)
+	}
+	if got := gitCLI(t, dir, "symbolic-ref", "refs/remotes/origin/HEAD"); got != "refs/remotes/origin/master" {
+		t.Fatal("origin/HEAD", got)
+	}
+	if after := gitCLI(t, bare, "for-each-ref"); after != before {
+		t.Fatalf("remote changed:\n%s\nwas\n%s", after, before)
+	}
+}
+
+// F2.3: a repo whose main shares a commit with the site's main, each with work of its own since,
+// is linked without pushing or overwriting either side.
+func TestConnectLinksARepoWithACommonCommitWithoutPushing(t *testing.T) {
+	a, dir := connectSetup(t)
+	bare := a.bare(t, "ada/site")
+	gitCLI(t, dir, "push", "-q", bare, "main")
+	commitOn(t, bare, "main", "main", "theirs")
+	gitCLI(t, dir, "-c", "user.name=G", "-c", "user.email=g@example.com", "commit", "-q", "--allow-empty", "-m", "ours")
+	local, before := gitCLI(t, dir, "rev-parse", "main"), gitCLI(t, bare, "rev-parse", "main")
+
+	status, body := a.connect("ada/site")
+	if status != http.StatusOK || body["uploaded"] != false {
+		t.Fatal(status, body)
+	}
+	if got := gitCLI(t, dir, "symbolic-ref", "refs/remotes/origin/HEAD"); got != "refs/remotes/origin/main" {
+		t.Fatal("origin/HEAD", got)
+	}
+	if got := gitCLI(t, bare, "rev-parse", "main"); got != before {
+		t.Fatal("remote main moved", got)
+	}
+	if got := gitCLI(t, dir, "rev-parse", "main"); got != local {
+		t.Fatal("local main moved", got)
+	}
+	if got := a.list(t)[0].(map[string]any)["repo"]; got != "ada/site" {
+		t.Fatal("list", got)
+	}
+}
+
+// F2.3: a repo behind the site's main (a push would succeed) is linked without pushing.
+func TestConnectLinksARepoBehindTheSiteWithoutPushing(t *testing.T) {
+	a, dir := connectSetup(t)
+	bare := a.bare(t, "ada/site")
+	gitCLI(t, dir, "push", "-q", bare, "main")
+	gitCLI(t, dir, "-c", "user.name=G", "-c", "user.email=g@example.com", "commit", "-q", "--allow-empty", "-m", "ours")
+	before := gitCLI(t, bare, "rev-parse", "main")
+
+	status, body := a.connect("ada/site")
+	if status != http.StatusOK || body["uploaded"] != false {
+		t.Fatal(status, body)
+	}
+	if got := gitCLI(t, bare, "rev-parse", "main"); got != before {
+		t.Fatal("pushed", got)
+	}
+}
+
+// F2.4: an origin that already named the unrelated repo is left as it was.
+func TestConnectRefusingAnUnrelatedRepoKeepsAnOriginThatWasThere(t *testing.T) {
+	a, dir := connectSetup(t)
+	bare := a.bare(t, "ada/other")
+	seed := t.TempDir()
+	gitCLI(t, seed, "init", "-q", "-b", "main")
+	gitCLI(t, seed, "-c", "user.name=G", "-c", "user.email=g@example.com", "commit", "-q", "--allow-empty", "-m", "README")
+	gitCLI(t, seed, "push", "-q", bare, "main")
+	url := "file://" + a.remote + "/ada/other.git"
+	gitCLI(t, dir, "remote", "add", "origin", url)
+
+	if status, body := a.connect("ada/other"); status != http.StatusConflict || reason(body) != "unrelated_history" {
+		t.Fatal(status, body)
+	}
+	if got := originURL(t, dir); got != url {
+		t.Fatal("origin", got)
+	}
+	// Its unrelated branches aren't left behind as if the site had been uploaded there.
+	if refs := gitCLI(t, dir, "for-each-ref", "refs/remotes/origin"); refs != "" {
+		t.Fatal("fetched refs kept", refs)
+	}
+}
+
+// F2.4: a tag named main on GitHub doesn't stand in for the site's main in the history check.
+func TestConnectRefusesAnUnrelatedRepoWithATagNamedMain(t *testing.T) {
+	a, dir := connectSetup(t)
+	bare := a.bare(t, "ada/other")
+	seed := t.TempDir()
+	gitCLI(t, seed, "init", "-q", "-b", "trunk")
+	gitCLI(t, seed, "-c", "user.name=G", "-c", "user.email=g@example.com", "commit", "-q", "--allow-empty", "-m", "README")
+	gitCLI(t, seed, "update-ref", "refs/tags/main", "HEAD")
+	gitCLI(t, seed, "push", "-q", bare, "trunk", "refs/tags/main")
+	gitCLI(t, bare, "symbolic-ref", "HEAD", "refs/heads/trunk")
+
+	if status, body := a.connect("ada/other"); status != http.StatusConflict || reason(body) != "unrelated_history" {
+		t.Fatal(status, body)
+	}
+	if got := originURL(t, dir); got != "" {
+		t.Fatal("origin kept", got)
+	}
+	if tags := gitCLI(t, dir, "tag", "--list"); tags != "" {
+		t.Fatal("GitHub's tags kept", tags)
+	}
+}
+
+// A site with no local main can't be checked against GitHub's history: it says so, rather than
+// calling the repo unrelated.
+func TestConnectSaysWhenTheSiteHasNoMain(t *testing.T) {
+	a, dir := connectSetup(t)
+	bare := a.bare(t, "ada/site")
+	gitCLI(t, dir, "push", "-q", bare, "main")
+	gitCLI(t, dir, "branch", "-m", "main", "trunk")
+
+	status, body := a.connect("ada/site")
+	if status != http.StatusBadRequest || reason(body) == "unrelated_history" {
+		t.Fatal(status, body)
+	}
+	if got := originURL(t, dir); got != "" {
+		t.Fatal("origin kept", got)
+	}
+}
+
+// A repo emptied since an earlier fetch counts as empty: stale tracking refs are pruned.
+func TestConnectTreatsARepoEmptiedSinceTheLastFetchAsEmpty(t *testing.T) {
+	a, dir := connectSetup(t)
+	bare := a.bare(t, "ada/site")
+	gitCLI(t, dir, "push", "-q", bare, "main:stale")
+	gitCLI(t, dir, "remote", "add", "origin", "file://"+a.remote+"/ada/site.git")
+	gitCLI(t, dir, "fetch", "-q", "origin")
+	gitCLI(t, bare, "update-ref", "-d", "refs/heads/stale")
+
+	if status, body := a.connect("ada/site"); status != http.StatusOK || body["uploaded"] != true {
+		t.Fatal(status, body)
+	}
+}
+
+// A fetch that fails (here: no such repo) takes back the origin it added, so another repo can
+// still be picked.
+func TestConnectRemovesTheOriginItAddedWhenTheFetchFails(t *testing.T) {
+	a, dir := connectSetup(t)
+
+	if status, body := a.connect("ada/missing"); status < 400 {
+		t.Fatal(status, body)
+	}
+	if got := originURL(t, dir); got != "" {
+		t.Fatal("origin kept", got)
 	}
 }

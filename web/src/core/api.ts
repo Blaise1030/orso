@@ -391,8 +391,6 @@ export function createApi(
     githubRepos: async (): Promise<GithubRepo[]> =>
       (await json<{ repos: GithubRepo[] }>("GET", "/api/github/repos")).repos,
     /** A new, empty repo under the signed-in account. */
-    githubCreateRepo: (name: string, isPrivate: boolean) =>
-      json<GithubRepo>("POST", "/api/github/repos", { body: { name, private: isPrivate } }),
     dismissProtectionHint: (id: string) =>
       json<{ dismissed: true }>("POST", `/api/projects/${enc(id)}/protection-hint/dismiss`),
     /** Write starter `orso.json` + skills, then start the preview. */

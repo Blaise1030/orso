@@ -1,7 +1,5 @@
-import { execFileSync } from "node:child_process";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import path from "node:path";
 
 export const STUB_TOKEN = "tok";
 /** The user token the stub's device flow hands out with `{ app: true }`: a GitHub App's (`ghu_`). */
@@ -129,8 +127,9 @@ export type GithubStub = {
   addSitePage: (path: string, html: string) => void;
   /** The `scope` of every `POST /login/device/code` received. */
   deviceScopes: () => string[];
-  /** Replace what `GET /user/repos` lists (default: `acme/site`), as access changing on GitHub. */
-  setRepos: (fullNames: string[]) => void;
+  /** Replace what `GET /user/repos` lists (default: `acme/site`), as access changing on GitHub;
+   *  repos in `noPush` are listed without push access. */
+  setRepos: (fullNames: string[], noPush?: string[]) => void;
   /** Number of `refresh_token` grants received at `/login/oauth/access_token`. */
   refreshes: () => number;
   close: () => Promise<void>;
@@ -152,8 +151,6 @@ const nodeId = (number: number) => `PR_kwStub${number}`;
 export type GithubStubOptions = {
   /** Real head commit of a PR's branch (e.g. read from the bare remote); null = unknown. */
   headSha?: (ref: string) => string | null;
-  /** The daemon's git URL root: `POST /user/repos` makes an empty bare `{gitRoot}/{login}/{name}.git`. */
-  gitRoot?: string;
   /** Sign in as orso's GitHub App: an expiring `ghu_` token with a refresh token. */
   app?: boolean;
   /** With `app`: the signed-in token's `expires_in` (default 8 hours). */
@@ -183,6 +180,7 @@ export function startGithubStub(
   let rulesetRequiresPr = false;
   let graphqlStatus: number | null = null;
   let userRepos = ["acme/site"];
+  let noPushRepos = new Set<string>();
   const readyCalls: string[] = [];
   const mergeCalls: string[] = [];
   const draftCalls: string[] = [];
@@ -355,30 +353,6 @@ export function startGithubStub(
       return;
     }
 
-    if (req.method === "POST" && url.pathname === "/user/repos" && opts.gitRoot) {
-      if (auth !== `Bearer ${STUB_TOKEN}`) {
-        sendJson(res, 401, { message: "Bad credentials" });
-        return;
-      }
-      let raw = "";
-      req.on("data", (c) => {
-        raw += c;
-      });
-      req.on("end", () => {
-        let body: { name?: string; private?: boolean } = {};
-        try {
-          body = JSON.parse(raw || "{}") as typeof body;
-        } catch {
-          res.writeHead(400).end();
-          return;
-        }
-        const full = `${STUB_USER.login}/${body.name}`;
-        execFileSync("git", ["init", "-q", "--bare", path.join(opts.gitRoot!, `${full}.git`)]);
-        sendJson(res, 201, { full_name: full, private: body.private !== false, default_branch: "main", permissions: { push: true } });
-      });
-      return;
-    }
-
     // One installation of orso's app, on two repositories (neither is in `/user/repos`).
     if (req.method === "GET" && url.pathname.startsWith("/user/installations")) {
       if (auth !== `Bearer ${STUB_TOKEN}`) {
@@ -414,7 +388,12 @@ export function startGithubStub(
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(
         JSON.stringify(
-          userRepos.map((full_name) => ({ full_name, private: true, default_branch: "main", permissions: { push: true } })),
+          userRepos.map((full_name) => ({
+            full_name,
+            private: true,
+            default_branch: "main",
+            permissions: { push: !noPushRepos.has(full_name) },
+          })),
         ),
       );
       return;
@@ -842,8 +821,9 @@ export function startGithubStub(
         gitCommits: () => gitCommitLog.slice(),
         branchTip: (branch) => refs.get(branch) ?? null,
         reviewPosts: () => reviewPosts.slice(),
-        setRepos: (fullNames) => {
+        setRepos: (fullNames, noPush = []) => {
           userRepos = fullNames;
+          noPushRepos = new Set(noPush);
         },
         addSitePage: (path, html) => {
           sitePages.set(path, html);
