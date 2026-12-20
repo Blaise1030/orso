@@ -13,6 +13,10 @@ export const useGithubStore = defineStore("github", () => {
   const deviceFlow = ref(false);
   const source = ref<GithubStatus["source"]>(null);
   const user = ref<GithubUser | null>(null);
+  /** Where to choose the repositories orso's app can use; null when there is no such link. */
+  const manageAccessUrl = ref<string | null>(null);
+  /** Why the person was signed out, from the daemon; null when there is nothing to say. */
+  const notice = ref<GithubStatus["notice"] | null>(null);
   /** Cached `GET /api/setup/status` for the GitHub settings page. */
   const setup = ref<SetupStatus | null>(null);
   /** True after a failed `loadSetup`; cleared on the next successful fetch. */
@@ -37,6 +41,8 @@ export const useGithubStore = defineStore("github", () => {
     if (before !== signIns) return; // a sign-in finished while this was in flight
     source.value = s.source;
     user.value = s.user;
+    manageAccessUrl.value = s.manageAccessUrl ?? null;
+    notice.value = s.notice ?? null;
   }
 
   /** Fetch setup prerequisites and the GitHub account; keeps the last good setup on failure. */
@@ -79,6 +85,16 @@ export const useGithubStore = defineStore("github", () => {
     }
   }
 
+  /** The device-flow poll answer has no repository-access link; read just that from the status. */
+  async function loadManageAccessUrl() {
+    try {
+      const url = (await daemon.api.githubStatus()).manageAccessUrl ?? null;
+      if (source.value === "oauth") manageAccessUrl.value = url; // signed out meanwhile: keep it cleared
+    } catch {
+      // Without it the list keeps the no-link text; the next status load fills it in.
+    }
+  }
+
   async function poll(id: number, interval: number) {
     timer = null;
     if (id !== flow || !device.value) return;
@@ -99,6 +115,7 @@ export const useGithubStore = defineStore("github", () => {
           device.value = null;
           // No command runs for orso's own sign-in; dev fresh setup counts this instead.
           markRan(GH_COMMANDS.signIn);
+          void loadManageAccessUrl();
           break;
         case "expired":
           error.value = "The sign-in code expired. Try again.";
@@ -127,6 +144,7 @@ export const useGithubStore = defineStore("github", () => {
     await daemon.api.githubSignOut();
     user.value = null;
     source.value = null;
+    manageAccessUrl.value = null;
     repos.value = [];
     void load().catch(() => {}); // a gh login may still apply
   }
@@ -148,11 +166,18 @@ export const useGithubStore = defineStore("github", () => {
     }
   }
 
+  /** Make a new, empty repo under the signed-in account. */
+  async function createRepo(name: string, isPrivate: boolean): Promise<GithubRepo> {
+    return daemon.api.githubCreateRepo(name, isPrivate);
+  }
+
   return {
     configured,
     deviceFlow,
     source,
     user,
+    manageAccessUrl,
+    notice,
     setup,
     setupError,
     device,
@@ -165,5 +190,6 @@ export const useGithubStore = defineStore("github", () => {
     cancel,
     signOut,
     loadRepos,
+    createRepo,
   };
 });

@@ -15,6 +15,7 @@ import type { Project } from "@/core/types";
 import { isMacDesktop } from "@/lib/desktop";
 import { errorMessage } from "@orso/utils";
 import { GithubAccount } from "@/modules/github";
+import ConnectGithubDialog from "./ConnectGithubDialog.vue";
 import InviteDialog from "./InviteDialog.vue";
 import RepoBrowser from "./RepoBrowser.vue";
 import TemplateGallery from "./TemplateGallery.vue";
@@ -123,11 +124,15 @@ const STATUS_COLOR = {
 } as const satisfies Record<Project["devserver"], string>;
 
 const inviteProject = ref<Project | null>(null);
+const connectProject = ref<Project | null>(null);
 const pendingDelete = ref<Project | null>(null);
 const deleting = ref(false);
 
 function actionsFor(project: Project): DropdownMenuItem[] {
   return [
+    ...(project.repo
+      ? []
+      : [{ label: "Connect to GitHub", icon: "i-hugeicons-github", onSelect: () => (connectProject.value = project) }]),
     { label: "Invite", icon: "i-hugeicons-user-add-01", onSelect: () => (inviteProject.value = project) },
     {
       label: project.local ? "Remove from orso" : "Delete",
@@ -343,6 +348,13 @@ function open(project: Project) {
     :name="inviteProject.name"
     :repo="inviteProject.repo"
     @update:open="(o) => !o && (inviteProject = null)"
+  />
+
+  <ConnectGithubDialog
+    v-if="connectProject"
+    :open="connectProject !== null"
+    :project="connectProject"
+    @update:open="(o) => !o && (connectProject = null)"
   />
 
   <UModal

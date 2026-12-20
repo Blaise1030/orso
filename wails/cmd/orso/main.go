@@ -179,6 +179,7 @@ var envFlags = map[string]string{
 	"github-api-url":      "ORSO_GITHUB_API_URL",
 	"github-web-url":      "ORSO_GITHUB_WEB_URL",
 	"github-git-url":      "ORSO_GITHUB_GIT_URL",
+	"github-app-slug":     "ORSO_GITHUB_APP_SLUG",
 	"github-cache-ttl-ms": "ORSO_GITHUB_CACHE_TTL_MS",
 	"ui-url":              "ORSO_UI_URL",
 	"runtime-dir":         "ORSO_RUNTIME_DIR",
@@ -200,10 +201,11 @@ func parseServe(args []string, stdout io.Writer) (Config, error) {
 		return err
 	})
 	agents := fs.String("agents-config", "", "Path to agents.json (default: ~/.config/orso/agents.json).")
-	clientID := fs.String("github-client-id", "", "GitHub OAuth App client id for \"Sign in with GitHub\" (defaults to orso's own app unless --github-api-url is set) [env: ORSO_GITHUB_CLIENT_ID].")
+	clientID := fs.String("github-client-id", "", "GitHub App (or OAuth App) client id for \"Sign in with GitHub\" (defaults to orso's own app unless --github-api-url is set) [env: ORSO_GITHUB_CLIENT_ID].")
 	apiURL := fs.String("github-api-url", "", "GitHub REST API base (tests/e2e: stub server) [env: ORSO_GITHUB_API_URL].")
 	webURL := fs.String("github-web-url", "", "GitHub web base for OAuth device flow (defaults to --github-api-url when set) [env: ORSO_GITHUB_WEB_URL].")
 	gitURL := fs.String("github-git-url", "", "Base for clone URLs: {git_url}/{owner}/{repo}.git [env: ORSO_GITHUB_GIT_URL].")
+	appSlug := fs.String("github-app-slug", "", "GitHub App URL name, for the links to choose which repositories orso can use (defaults to orso's own app's along with its client id) [env: ORSO_GITHUB_APP_SLUG].")
 	var ttl *time.Duration
 	fs.Func("github-cache-ttl-ms", "Milliseconds a GitHub GET is reused before revalidating [env: ORSO_GITHUB_CACHE_TTL_MS].", func(s string) error {
 		ms, err := strconv.ParseUint(s, 10, 64)
@@ -253,11 +255,13 @@ func parseServe(args []string, stdout io.Writer) (Config, error) {
 	if given["github-git-url"] {
 		gh.GitURL = *gitURL
 	}
-	if !given["github-api-url"] {
-		gh.ClientID = github.DefaultClientID // orso's app only exists on github.com
-	}
 	if *clientID != "" {
 		gh.ClientID = *clientID
+	} else if !given["github-api-url"] {
+		gh.ClientID, gh.AppSlug = github.DefaultClientID, github.DefaultAppSlug // orso's app only exists on github.com
+	}
+	if *appSlug != "" {
+		gh.AppSlug = *appSlug
 	}
 	gh.GhPath = platform.ResolveGh("gh")
 	if ttl != nil {

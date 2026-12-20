@@ -7,6 +7,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import CommandBlock from "@/components/CommandBlock.vue";
+import ReauthNotice from "./ReauthNotice.vue";
 import { GH_COMMANDS, GH_GUIDE_POLL_MS } from "./guide";
 import { useGithubStore } from "./store";
 import { freshHidesGithubUser, freshStatus } from "@/app/freshSetup";
@@ -155,7 +156,8 @@ function copyCode(code: string) {
               <p class="text-muted text-xs">orso finishes signing in once you approve it on GitHub.</p>
             </template>
             <template v-else>
-              <p class="text-muted">Sign in so orso can open your sites and share your changes.</p>
+              <ReauthNotice />
+              <p v-if="!gh.notice" class="text-muted">Sign in so orso can open your sites and share your changes.</p>
               <p v-if="gh.error" class="text-error" role="alert">{{ gh.error }}</p>
               <UButton
                 class="self-start"

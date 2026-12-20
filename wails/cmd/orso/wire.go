@@ -28,6 +28,6 @@ func serverConfig(c Config) server.Config {
 		RuntimeLock: c.RuntimeLock, RuntimeTarget: assistant.RuntimeTarget(c.RuntimeTarget), PluginsCatalogURL: c.PluginsCatalogURL, PluginsPublicKey: c.PluginsPublicKey,
 		Version: platform.Version,
 		Github: github.Config{ClientID: gh.ClientID, APIURL: gh.APIURL, WebURL: gh.WebURL, GitURL: gh.GitURL,
-			GhPath: gh.GhPath, GitGlobalConfig: gh.GitGlobalConfig, GetCacheTTL: gh.GetCacheTTL},
+			GhPath: gh.GhPath, GitGlobalConfig: gh.GitGlobalConfig, GetCacheTTL: gh.GetCacheTTL, AppSlug: gh.AppSlug},
 	}
 }

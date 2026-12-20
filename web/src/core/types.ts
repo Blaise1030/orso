@@ -46,6 +46,12 @@ export interface Project {
   local?: boolean;
 }
 
+/** `POST /api/projects/{id}/github`: the linked project, and whether its live branch was uploaded. */
+export interface ConnectResult {
+  project: Project;
+  uploaded: boolean;
+}
+
 /** `GET /api/templates`: a starter a new project can be made from, in the gallery's order. */
 export interface Template {
   id: string;
@@ -646,6 +652,10 @@ export interface GithubStatus {
   /** Where the account comes from: an in-app session or the machine's `gh` login. */
   source: "oauth" | "cli" | null;
   user: GithubUser | null;
+  /** Where to choose the repositories orso's GitHub App can use; only for an in-app session. */
+  manageAccessUrl?: string;
+  /** Set while signed out after orso dropped a sign-in made with its old OAuth app. */
+  notice?: "reauthRepoAccess";
 }
 
 /** Download lifecycle of an assistant (or the site builder), mirroring the daemon. */

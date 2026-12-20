@@ -29,6 +29,7 @@ type GithubConfig struct {
 	GhPath          string // the GitHub CLI; "" disables the CLI login
 	GitGlobalConfig string // global git config to read the identity from (tests); "" = real one
 	GetCacheTTL     time.Duration
+	AppSlug         string // the GitHub App's URL name for the repository-access links; "" hides them
 }
 
 // DefaultGithub is GithubConfig::default.
