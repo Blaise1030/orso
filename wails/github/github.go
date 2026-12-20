@@ -22,6 +22,7 @@ import (
 	"io/fs"
 	"math"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -60,6 +61,9 @@ type Config struct {
 	// Global git config file to read the commit identity from (tests); "" = the real one.
 	GitGlobalConfig string
 	GetCacheTTL     time.Duration
+	// AppSlug is the GitHub App's URL name, for the repository-access links; "" hides them.
+	// Flag --github-app-slug, env ORSO_GITHUB_APP_SLUG.
+	AppSlug string
 }
 
 // DefaultClientID is orso's GitHub App (or OAuth App), for sign-in through the device flow (config.rs
@@ -98,6 +102,9 @@ type Status struct {
 	DeviceFlow bool    `json:"deviceFlow"` // a client id is configured
 	Source     *string `json:"source"`     // "oauth" or "cli"
 	User       *User   `json:"user"`
+	// ManageAccessURL is where to choose the repositories the app can use: set for a device-flow
+	// session when AppSlug is.
+	ManageAccessURL *string `json:"manageAccessUrl,omitempty"`
 }
 
 type DeviceStart struct {
@@ -275,7 +282,11 @@ func (a *Auth) Status() Status {
 	a.mu.Unlock()
 	if s != nil {
 		u := s.User
-		return Status{Configured: true, DeviceFlow: deviceFlow, Source: ptr("oauth"), User: &u}
+		st := Status{Configured: true, DeviceFlow: deviceFlow, Source: ptr("oauth"), User: &u}
+		if a.cfg.AppSlug != "" {
+			st.ManageAccessURL = ptr(a.web() + "/apps/" + url.PathEscape(a.cfg.AppSlug) + "/installations/new")
+		}
+		return st
 	}
 	st := Status{DeviceFlow: deviceFlow, User: a.cliState().user}
 	st.Configured = deviceFlow || st.User != nil

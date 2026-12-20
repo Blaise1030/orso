@@ -1727,6 +1727,18 @@ func TestConfigFromEnvReadsTheE2EOverrides(t *testing.T) {
 	}
 }
 
+// F1.4 and F1.6 wiring: the Mac app reads the app slug from the environment; unset, there is none.
+func TestConfigFromEnvReadsTheAppSlug(t *testing.T) {
+	if cfg := ConfigFromEnv(func(k string) string {
+		return map[string]string{"ORSO_GITHUB_APP_SLUG": "projectorso"}[k]
+	}); cfg.AppSlug != "projectorso" {
+		t.Fatal(cfg)
+	}
+	if cfg := ConfigFromEnv(func(string) string { return "" }); cfg.AppSlug != "" {
+		t.Fatal(cfg)
+	}
+}
+
 // Not a Rust test: wrangler.toml parsing for ProjectWorkerName.
 func TestWorkerNameFromWranglerReadsTheQuotedName(t *testing.T) {
 	dir, site := t.TempDir(), t.TempDir()

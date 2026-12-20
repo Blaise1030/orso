@@ -129,6 +129,8 @@ export type GithubStub = {
   addSitePage: (path: string, html: string) => void;
   /** The `scope` of every `POST /login/device/code` received. */
   deviceScopes: () => string[];
+  /** Replace what `GET /user/repos` lists (default: `acme/site`), as access changing on GitHub. */
+  setRepos: (fullNames: string[]) => void;
   close: () => Promise<void>;
 };
 
@@ -168,6 +170,7 @@ export function startGithubStub(
   let adminProtectionGetCount = 0;
   let rulesetRequiresPr = false;
   let graphqlStatus: number | null = null;
+  let userRepos = ["acme/site"];
   const readyCalls: string[] = [];
   const mergeCalls: string[] = [];
   const draftCalls: string[] = [];
@@ -381,14 +384,9 @@ export function startGithubStub(
       }
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(
-        JSON.stringify([
-          {
-            full_name: "acme/site",
-            private: true,
-            default_branch: "main",
-            permissions: { push: true },
-          },
-        ]),
+        JSON.stringify(
+          userRepos.map((full_name) => ({ full_name, private: true, default_branch: "main", permissions: { push: true } })),
+        ),
       );
       return;
     }
@@ -815,6 +813,9 @@ export function startGithubStub(
         gitCommits: () => gitCommitLog.slice(),
         branchTip: (branch) => refs.get(branch) ?? null,
         reviewPosts: () => reviewPosts.slice(),
+        setRepos: (fullNames) => {
+          userRepos = fullNames;
+        },
         addSitePage: (path, html) => {
           sitePages.set(path, html);
         },

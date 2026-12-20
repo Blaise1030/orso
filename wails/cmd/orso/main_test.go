@@ -204,6 +204,23 @@ func TestServeDefaults(t *testing.T) {
 	}
 }
 
+// F1.4 and F1.6 wiring: `orso serve` takes the app slug from its flag or the environment, and
+// hands it to the daemon; unset, there is none.
+func TestServeReadsTheAppSlug(t *testing.T) {
+	clearEnv(t)
+	if cfg, _ := parseServe(nil, io.Discard); cfg.Github.AppSlug != "" || serverConfig(cfg).Github.AppSlug != "" {
+		t.Fatalf("%+v", cfg.Github)
+	}
+	cfg, err := parseServe([]string{"--github-app-slug", "flagslug"}, io.Discard)
+	if err != nil || cfg.Github.AppSlug != "flagslug" || serverConfig(cfg).Github.AppSlug != "flagslug" {
+		t.Fatalf("%v %+v", err, cfg.Github)
+	}
+	t.Setenv("ORSO_GITHUB_APP_SLUG", "envslug")
+	if cfg, _ := parseServe(nil, io.Discard); cfg.Github.AppSlug != "envslug" {
+		t.Fatalf("%+v", cfg.Github)
+	}
+}
+
 func TestServeFlagsAndEnv(t *testing.T) {
 	clearEnv(t)
 	t.Setenv("ORSO_GITHUB_CLIENT_ID", "cid")
