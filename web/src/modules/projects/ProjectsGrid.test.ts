@@ -130,7 +130,7 @@ describe("ProjectsGrid", () => {
     byText(button)!.click();
     await flushPromises();
     const view = w.get(`[data-testid='${id}']`);
-    expect(view.get("h2").text()).toBe(heading);
+    expect(view.findAll("h2").map((h) => h.text())).toEqual([heading]); // once: no repeated label
     await view.get("button[aria-label='Back to recent projects']").trigger("click");
     await flushPromises();
     expect(w.find(`[data-testid='${id}']`).exists()).toBe(false);

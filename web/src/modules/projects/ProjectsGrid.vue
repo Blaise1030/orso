@@ -235,9 +235,7 @@ function open(project: Project) {
             <UButton v-bind="BACK" @click="view = 'recent'" />
             <h2 class="text-highlighted text-lg font-medium">Create from a template</h2>
           </div>
-          <TemplateGallery @created="created">
-            <template #heading />
-          </TemplateGallery>
+          <TemplateGallery :heading="false" @created="created" />
         </section>
 
         <section v-else-if="view === 'clone'" class="flex flex-col gap-3" data-testid="home-clone">
