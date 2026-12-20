@@ -103,7 +103,7 @@ onBeforeUnmount(() => {
       </div>
 
       <template #header>
-        <div ref="strip" class="relative flex min-w-0 gap-1 overflow-x-auto rounded-sm sm:rounded-md lg:gap-2">
+        <div ref="strip" class="relative flex min-w-0 gap-0.5 overflow-x-auto rounded-sm sm:rounded-md">
           <UButton
             v-for="(slide, index) in props.slides"
             :key="slide.shot.id"
