@@ -42,7 +42,7 @@ Acceptance criteria:
 - F2.1: Given the stored access token expires within 5 minutes, when a GitHub call or git command needs the token, then orso first refreshes it with `grant_type=refresh_token`, `client_id` and `refresh_token` at `/login/oauth/access_token`, saves the new pair, and uses the new token.
 - F2.2: Given several callers need a refresh at the same moment, when they run, then GitHub receives one refresh request and every caller uses its result.
 - F2.3: Given another orso process already refreshed and rewrote the session file, when this process needs a refresh, then it re-reads the file first and uses the newer token instead of spending its old refresh token. GitHub replaces the refresh token on every refresh, so spending a stale one would fail.
-- F2.4: Given GitHub answers a refresh with `bad_refresh_token`, when it happens, then the session is cleared and the caller gets the existing "your GitHub session expired — sign in again" error.
+- F2.4: Given GitHub answers a refresh with `bad_refresh_token`, or an API call gets a 401, when it happens, then orso re-reads the session file first. If the file holds a different token (another orso process refreshed it), orso uses that token and keeps the session. Otherwise the session is cleared and the caller gets the existing "your GitHub session expired — sign in again" error.
 - F2.5: Given a refresh fails for any other reason (network down, 5xx), when the current token hasn't expired yet, then orso uses it without an error. When it has expired, the caller gets "cannot reach GitHub" and the session is kept. In neither case is the session signed out.
 - F2.6: Given a session has no refresh token (a custom OAuth app, or a GitHub App with expiry turned off), when callers need the token, then orso uses it as today and never refreshes.
 
@@ -147,7 +147,7 @@ interface GithubStatus { /* ... */ manageAccessUrl?: string; notice?: "reauthRep
 
 Text that changes along with this: "OAuth App" in the `--github-client-id` help (`cmd/orso/main.go:203`), the device-flow-disabled error (`github.go:559`), and the doc comments at `github.go:51,61`. They become "GitHub App (or OAuth App)".
 
-**Repository list (F1.3).** GitHub's docs don't say whether `GET /user/repos` with a GitHub App user token lists only the app's repositories. The first slice checks this on github.com. If the answer is no, the plan adds the installation endpoints (`/user/installations/{id}/repositories`).
+**Repository list (F1.3).** Checked on github.com on 2026-12-20: with a projectorso user token and the app installed nowhere, `GET /user/repos` listed 57 public repositories, while `GET /user/installations` listed none. A GitHub App token can read any public repository, so `/user/repos` isn't limited to the app's repositories. For a GitHub App token (prefix `ghu_`), the list therefore comes from `GET /user/installations` followed by `GET /user/installations/{id}/repositories` for each installation, mapped to the same `RepoInfo` and sorted by `pushed_at`. Other tokens (custom OAuth apps) keep `GET /user/repos`.
 
 ## Out of scope
 
@@ -156,6 +156,7 @@ Text that changes along with this: "OAuth App" in the `--github-client-id` help 
 - Creating repositories from orso. Orso doesn't do this today.
 - Organisation approval. A member who isn't an admin can only *request* the install; GitHub handles that request.
 - Revoking the old OAuth token from orso. Revoking needs the client secret, so F3.2 tells the person how to do it on GitHub instead.
+- Refreshing after a 401 on a token orso thought was still fresh (a clock more than 5 minutes off, or an access token revoked on its own). The person signs in again, as today.
 - Moving tokens to the macOS Keychain. They stay in the 0600 session file, as today.
 
 ## Open questions
