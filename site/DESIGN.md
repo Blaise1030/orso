@@ -165,7 +165,7 @@ In light mode, the Setup tint concentrates behind the introduction (60% night) a
 
 The hero lead uses `on-night` for contrast. On phones, `hero-mobile-shade` darkens the painting across the full width of the copy. A single eased mask blends the painting and its dark base into `bg-background` over the lower 48% of the landscape, fading upward from the page surface. One frosted `rounded-xl` card (`bg-surface/60`, `backdrop-blur-xl`) contains the demo and toolbar, with tabs 2px apart on the left and playback at the far right. The selected tab has a `ring-line-strong` outline; the other tabs keep the same ring at opacity 0. The toolbar has 2px of padding above and below on phones and 4px from `sm` up; the sides stay 4px and 8px. The image sits flush below the toolbar, with 4px of side and bottom padding on phones and 8px from `sm` up.
 
-The hero uses the original *Alpine Daybreak* landscape with a slow approach, drifting mist, a pause control and a dark overlay for readability. The painting runs under the header and its edges blur and fade into the page. The opening slide uses supplied light and dark screenshots of Orso editing a pottery site, cropped to the window edges.
+The hero uses the original *Alpine Daybreak* landscape with a slow approach, drifting mist, a pause control and a dark overlay for readability. The painting runs under the header and its edges blur and fade into the page. Phones download a smaller copy of that painting; the full 1920 px file stays for large screens. The opening slide uses supplied light and dark screenshots of Orso editing a pottery site, cropped to the window edges.
 
 ## Elevation & Depth
 

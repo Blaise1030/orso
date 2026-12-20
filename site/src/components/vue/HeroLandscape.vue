@@ -8,6 +8,7 @@ import { onBeforeUnmount, onMounted, ref } from "vue";
  */
 const props = defineProps<{
   src: string;
+  srcset?: string;
   width: number;
   height: number;
   pauseLabel: string;
@@ -125,24 +126,31 @@ onBeforeUnmount(() => {
 <template>
   <div class="hero-landscape-stage bg-night">
     <div ref="root" class="hero-landscape pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+      <!-- The blurred copy is the largest paint on a phone, so it loads first and at high priority. -->
       <img
         :src="props.src"
+        :srcset="props.srcset"
+        sizes="100vw"
         :width="props.width"
         :height="props.height"
         alt=""
         class="hero-peaks-soft absolute inset-0 size-full object-cover object-center"
-        decoding="async"
-        fetchpriority="low"
+        decoding="sync"
+        fetchpriority="high"
+        loading="eager"
       />
       <div class="hero-peaks-frame absolute inset-0">
         <img
           :src="props.src"
+          :srcset="props.srcset"
+          sizes="100vw"
           :width="props.width"
           :height="props.height"
           alt=""
           class="hero-peaks absolute inset-0 size-full object-cover object-center"
           decoding="async"
           fetchpriority="high"
+          loading="eager"
         />
       </div>
       <div class="hero-mist absolute inset-0">

@@ -5,7 +5,7 @@ import HeroLandscape from "../vue/HeroLandscape.vue";
 import DownloadButton from "../vue/DownloadButton.vue";
 import { getI18n } from "../../i18n";
 import { landingShot } from "../../lib/landingShots";
-import { paintingSize, paintingUrl } from "../../lib/paintings";
+import { paintingSize, paintingSrcSet, paintingUrl } from "../../lib/paintings";
 
 const tourShots = [
   { key: "preview", icon: "i-hugeicons-view", id: "landing-preview", alt: "home.hero.landingAlt" },
@@ -38,12 +38,14 @@ const headline = t("home.hero.headline");
 // Chinese has no spaces between words, so it animates as one phrase.
 const words = locale === "zh" ? [headline] : headline.split(" ");
 const alps = paintingSize("daybreak");
+const alpsSrcSet = paintingSrcSet("daybreak");
 ---
 
 <section class="hero-painted relative isolate overflow-hidden bg-background pb-8 md:pb-12" id="product">
   <HeroLandscape
     client:load
     src={paintingUrl("daybreak")}
+    srcset={alpsSrcSet}
     width={alps.width}
     height={alps.height}
     pauseLabel={t("home.hero.landscape.pause")}
