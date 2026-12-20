@@ -654,6 +654,8 @@ export interface GithubStatus {
   user: GithubUser | null;
   /** Where to choose the repositories orso's GitHub App can use; only for an in-app session. */
   manageAccessUrl?: string;
+  /** Set while signed out after orso dropped a sign-in made with its old OAuth app. */
+  notice?: "reauthRepoAccess";
 }
 
 /** Download lifecycle of an assistant (or the site builder), mirroring the daemon. */

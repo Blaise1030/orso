@@ -1,3 +1,4 @@
+Signing in with GitHub now lets you choose which repositories orso can use, and orso asks only for the permissions it needs. If you were signed in before, sign in again once to choose your repositories, then remove the old orso app from your GitHub settings.
 <!--
 The next release's write-up. Write it once, here, in any PR to main; plain text, no headings.
 The release PR (release-pr.yml) moves it into CHANGELOG.md under the new version's heading, above the
