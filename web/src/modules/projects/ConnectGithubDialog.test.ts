@@ -273,6 +273,8 @@ describe("ConnectGithubDialog", () => {
     expect(alertText()).toContain("linked to ada/blog, but it wasn't uploaded");
     expect(button("Confirm")).toBeUndefined();
     expect(button("Retry"), "a Retry button").toBeDefined();
+    // The site stays linked to ada/blog, so another repo would only be refused.
+    expect(button("Back")).toBeUndefined();
 
     button("Retry")!.click();
     await flushPromises();

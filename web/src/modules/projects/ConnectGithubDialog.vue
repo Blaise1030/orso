@@ -142,7 +142,7 @@ async function confirm() {
     <template #footer>
       <div class="flex w-full justify-end gap-2">
         <template v-if="gh.user && step === 'confirm'">
-          <UButton color="neutral" variant="outline" label="Back" :disabled="running" @click="back" />
+          <UButton v-if="!retryRepo" color="neutral" variant="outline" label="Back" :disabled="running" @click="back" />
           <UButton :label="retry ? 'Retry' : 'Confirm'" :loading="running" :disabled="running" @click="confirm" />
         </template>
         <UButton v-else-if="step === 'done'" label="Done" @click="open = false" />

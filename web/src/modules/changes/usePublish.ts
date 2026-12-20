@@ -1,7 +1,8 @@
 import { computed, type MaybeRefOrGetter, toValue } from "vue";
 import { toast } from "@/lib/toast";
 import { errorMessage } from "@orso/utils";
-import { ApiError, GIT_WAITING } from "@/core/api";
+import { GIT_WAITING } from "@/core/api";
+import { ApiError } from "@/infrastructure";
 import { useAssistantStore } from "@/modules/assistant";
 import { useChangesStore } from "./store";
 
