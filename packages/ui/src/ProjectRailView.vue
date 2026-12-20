@@ -96,7 +96,7 @@ const card = "bg-island/90 backdrop-blur-xl border border-default rounded-full s
         <USeparator orientation="vertical" class="mx-1 h-4" decorative data-testid="project-rail-home-divider" />
 
         <div
-          class="bg-elevated border-default inline-flex shrink-0 items-center gap-0.5 rounded-full border p-0.5"
+          class="inline-flex shrink-0 items-center gap-0.5"
           role="group"
           :aria-label="labels.tabs"
           data-testid="rail-tabs"

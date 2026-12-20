@@ -81,6 +81,7 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
         <div class="bg-island/90 backdrop-blur-xl border border-default rounded-full shadow-pill flex items-center p-1 pointer-events-auto ml-auto shrink-0 gap-2" data-pill>
           <SegmentedControl
             v-model="mode"
+            bare
             label="Editor"
             :items="[
               { value: 'form', label: 'Form', icon: 'i-hugeicons-left-to-right-list-bullet', testid: 'settings-mode-form' },

@@ -33,6 +33,8 @@ const props = defineProps<{
   link?: Component;
   /** Unselected segments with an icon show only the icon; the label stays for screen readers. */
   collapseInactive?: boolean;
+  /** No track: the segments sit straight on what holds them (e.g. a header pill). */
+  bare?: boolean;
 }>();
 const emit = defineEmits<{ "update:modelValue": [value: T] }>();
 
@@ -59,8 +61,9 @@ const segmentClass = (active: boolean) => [
   <div
     v-bind="rest"
     :class="[
-      'bg-elevated inline-flex shrink-0 items-center gap-0.5 rounded-full',
-      size === 'sm' ? 'p-[3px]' : 'p-0.5',
+      'inline-flex shrink-0 items-center gap-0.5 rounded-full',
+      !bare && 'bg-elevated',
+      !bare && (size === 'sm' ? 'p-[3px]' : 'p-0.5'),
       attrs.class,
     ]"
     role="group"
