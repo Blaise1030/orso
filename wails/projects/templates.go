@@ -69,17 +69,27 @@ func (r *Registry) downloadTemplate(id, dir string) error {
 	if err == nil {
 		err = git(tmp, env, cloneTimeout, "sparse-checkout", "set", "templates/"+id)
 	}
-	src := filepath.Join(tmp, "templates", id)
-	if st, statErr := os.Stat(src); err == nil && (statErr != nil || !st.IsDir()) {
-		err = fmt.Errorf("templates/%s is not in %s at %s", id, r.opts.TemplateRepo, templateRef(platform.Version))
+	// The template is opened through the clone's root, so neither a link in it nor a linked
+	// templates/ can lead out of the template (#511): such a link fails the download instead of
+	// copying, say, the user's SSH key. Links that stay in the template (each one's
+	// CLAUDE.md -> AGENTS.md) are copied as the files they point to.
+	var root *os.Root
+	if err == nil {
+		var repo *os.Root
+		if repo, err = os.OpenRoot(tmp); err == nil {
+			root, err = repo.OpenRoot(filepath.Join("templates", id))
+			repo.Close()
+		}
+		if err != nil {
+			err = fmt.Errorf("templates/%s is not in %s at %s: %w", id, r.opts.TemplateRepo, templateRef(platform.Version), err)
+		}
 	}
 	if err != nil {
 		// Git's own output goes to the log, not to the user: it reads as noise in the dialog.
 		log.Printf("orso: downloading template %s: %v", id, err)
 		return platform.GithubErr(fmt.Sprintf("Couldn't download the %s template. Check your internet connection and try again.", id))
 	}
-	// Symlinks are copied as the files they point to, as the embedded template was; the
-	// template comes from the release tag, which the spec trusts. A template's own .git is
-	// never copied: the project gets a fresh repo.
-	return platform.FromIO(extract(os.DirFS(src), dir, []string{".git"}))
+	defer root.Close()
+	// A template's own .git is never copied: the project gets a fresh repo.
+	return platform.FromIO(extract(root.FS(), dir, []string{".git"}))
 }

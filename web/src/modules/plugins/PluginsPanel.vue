@@ -146,6 +146,7 @@ async function confirmDisconnect(removeSkill: boolean) {
     />
 
     <UModal
+      :ui="{ content: 'max-w-md' }"
       v-model:open="disconnectOpen"
       title="Disconnect"
       :description="`Also remove \`.agents/skills/${disconnecting}/\`? It's committed, so teammates may use it.`"

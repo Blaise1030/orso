@@ -6,6 +6,7 @@ package github
 import (
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -1251,19 +1252,29 @@ func TestPrStatesCarryEachPRsTitleOpenDraftOrMerged(t *testing.T) {
 	}
 }
 
-// protectionWith is MainProtection against a mock with the given classic-protection answer and
-// rulesets (nil: the rules endpoint fails with 500).
-func protectionWith(t *testing.T, code int, classic obj, rules any, delay time.Duration) BranchProtection {
+// protectionWith is MainProtection against a mock answering GET /branches/main with code and
+// branch, and the rulesets (nil: the rules endpoint fails with 500). Any request to the classic
+// /protection endpoint, which needs Administration access, fails the test (F4.4).
+func protectionWith(t *testing.T, code int, branch obj, rules any, delay time.Duration) BranchProtection {
 	base := routes(t, map[string]http.HandlerFunc{
-		"GET /repos/acme/site/branches/main/protection": func(w http.ResponseWriter, r *http.Request) {
+		"GET /repos/acme/site/branches/main": func(w http.ResponseWriter, r *http.Request) {
 			select {
 			case <-time.After(delay):
 			case <-r.Context().Done():
 				return
 			}
-			jsonReply(w, code, classic)
+			jsonReply(w, code, branch)
+		},
+		"/repos/acme/site/branches/main/protection": func(w http.ResponseWriter, r *http.Request) {
+			t.Errorf("asked %s %s, which needs Administration access", r.Method, r.URL.Path)
+			jsonReply(w, 500, obj{"message": "boom"})
 		},
 		"GET /repos/acme/site/rules/branches/main": func(w http.ResponseWriter, r *http.Request) {
+			select {
+			case <-time.After(delay):
+			case <-r.Context().Done():
+				return
+			}
 			if rules == nil {
 				jsonReply(w, 500, obj{"message": "boom"})
 				return
@@ -1274,36 +1285,79 @@ func protectionWith(t *testing.T, code int, classic obj, rules any, delay time.D
 	return statusAuth(t, base).MainProtection("acme/site", "main")
 }
 
-func TestMainProtectionMapsClassicProtectionAndRulesets(t *testing.T) {
-	unprotected := obj{"message": "Branch not protected"}
-	none := arr{}
+// F4.1
+func TestMainProtectionReadsProtectedFromTheBranch(t *testing.T) {
+	if got := protectionWith(t, 200, obj{"name": "main", "protected": true}, arr{}, 0); got != Protected {
+		t.Fatal(got)
+	}
+}
+
+// F4.2
+func TestMainProtectionCountsARulesetThatRequiresAPullRequest(t *testing.T) {
+	rules := arr{obj{"type": "deletion"}, obj{"type": "pull_request"}}
+	if got := protectionWith(t, 200, obj{"name": "main", "protected": false}, rules, 0); got != Protected {
+		t.Fatal(got)
+	}
+}
+
+// F4.3: neither source says protected.
+func TestMainProtectionIsUnprotectedWhenNeitherSourceSaysSo(t *testing.T) {
+	if got := protectionWith(t, 200, obj{"name": "main", "protected": false}, arr{obj{"type": "deletion"}}, 0); got != Unprotected {
+		t.Fatal(got)
+	}
+}
+
+// F4.3: a call that fails, or a branch that doesn't say, is unknown, so we never nag.
+func TestMainProtectionIsUnknownWhenACallFails(t *testing.T) {
+	unprotected := obj{"name": "main", "protected": false}
 	for _, c := range []struct {
-		name    string
-		code    int
-		classic obj
-		rules   any
-		want    BranchProtection
+		name   string
+		code   int
+		branch obj
+		rules  any
 	}{
-		{"classic 200", 200, obj{}, none, Protected},
-		{"classic 404 unprotected", 404, unprotected, none, Unprotected},
-		// Repo hidden from the caller: GitHub says "Not Found", not "Branch not protected".
-		{"404 Not Found", 404, obj{"message": "Not Found"}, none, ProtectionUnknown},
-		// No admin rights: GitHub refuses to say, so we must not nag.
-		{"403", 403, obj{"message": "x"}, none, ProtectionUnknown},
-		{"500", 500, obj{"message": "x"}, none, ProtectionUnknown},
-		{"ruleset requires a pull request", 404, unprotected, arr{obj{"type": "deletion"}, obj{"type": "pull_request"}}, Protected},
-		{"ruleset without a pull request rule", 404, unprotected, arr{obj{"type": "deletion"}}, Unprotected},
-		{"rules endpoint fails", 404, unprotected, nil, ProtectionUnknown},
+		{"branch 404", 404, obj{"message": "Not Found"}, arr{}},
+		{"branch 403", 403, obj{"message": "x"}, arr{}},
+		{"branch 500", 500, obj{"message": "x"}, arr{}},
+		{"branch without protected", 200, obj{"name": "main"}, arr{}},
+		{"rules endpoint fails", 200, unprotected, nil},
 	} {
-		if got := protectionWith(t, c.code, c.classic, c.rules, 0); got != c.want {
-			t.Errorf("%s: %d want %d", c.name, got, c.want)
+		if got := protectionWith(t, c.code, c.branch, c.rules, 0); got != ProtectionUnknown {
+			t.Errorf("%s: %d want unknown", c.name, got)
 		}
+	}
+}
+
+// F4.3 "as today": one source saying protected is enough, even when the other call fails.
+func TestMainProtectionTrustsEitherSourceSayingProtected(t *testing.T) {
+	if got := protectionWith(t, 500, obj{"message": "x"}, arr{obj{"type": "pull_request"}}, 0); got != Protected {
+		t.Errorf("branch fails, ruleset needs a PR: %d", got)
+	}
+	if got := protectionWith(t, 200, obj{"name": "main", "protected": true}, nil, 0); got != Protected {
+		t.Errorf("branch protected, rules fail: %d", got)
+	}
+}
+
+// F4.4: nothing in the daemon calls the classic endpoint, which needs Administration access.
+func TestNoCodeCallsTheClassicProtectionEndpoint(t *testing.T) {
+	err := filepath.WalkDir("..", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		src, err := os.ReadFile(path)
+		if err == nil && strings.Contains(string(src), `/protection"`) {
+			t.Errorf("%s calls /branches/{branch}/protection", path)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 
 func TestASlowProtectionLookupGivesUpAsUnknown(t *testing.T) {
 	started := time.Now()
-	if got := protectionWith(t, 200, obj{}, arr{}, 20*time.Second); got != ProtectionUnknown {
+	if got := protectionWith(t, 200, obj{"name": "main", "protected": true}, arr{}, 20*time.Second); got != ProtectionUnknown {
 		t.Fatal(got)
 	}
 	if time.Since(started) >= 6*time.Second {
@@ -1667,8 +1721,26 @@ func TestConfigFromEnvReadsTheE2EOverrides(t *testing.T) {
 	// Unset: the defaults with orso's own client ID, and the device flow on https://github.com,
 	// not the API host.
 	want := DefaultConfig()
-	want.ClientID = "Ov23liUU4NzEYSAS8jY8"
+	want.ClientID, want.AppSlug = "Iv23li4VaFpvRceC7Baa", "projectorso"
 	if cfg = ConfigFromEnv(func(string) string { return "" }); cfg != want {
+		t.Fatal(cfg)
+	}
+}
+
+// F1.4, F1.6 and F3 wiring: the Mac app runs orso's own app and its slug together by default; a
+// custom API host or client ID gets no slug unless the environment names one.
+func TestConfigFromEnvReadsTheAppSlug(t *testing.T) {
+	from := func(env map[string]string) Config { return ConfigFromEnv(func(k string) string { return env[k] }) }
+	if cfg := from(nil); cfg.ClientID != "Iv23li4VaFpvRceC7Baa" || cfg.AppSlug != "projectorso" {
+		t.Fatal(cfg)
+	}
+	if cfg := from(map[string]string{"ORSO_GITHUB_API_URL": "https://ghe.example/api/v3"}); cfg.ClientID != "" || cfg.AppSlug != "" {
+		t.Fatal(cfg)
+	}
+	if cfg := from(map[string]string{"ORSO_GITHUB_CLIENT_ID": "cid"}); cfg.ClientID != "cid" || cfg.AppSlug != "" {
+		t.Fatal(cfg)
+	}
+	if cfg := from(map[string]string{"ORSO_GITHUB_CLIENT_ID": "cid", "ORSO_GITHUB_APP_SLUG": "myslug"}); cfg.AppSlug != "myslug" {
 		t.Fatal(cfg)
 	}
 }

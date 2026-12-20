@@ -110,6 +110,8 @@ describe("GhGuide", () => {
         .fn()
         .mockResolvedValueOnce({ status: "pending" })
         .mockResolvedValueOnce({ status: "signedIn", user: { login: "ada", id: 1, name: null, avatarUrl: "" } });
+      const writeText = vi.fn(async () => {});
+      Object.defineProperty(window.navigator, "clipboard", { configurable: true, value: { writeText } });
       const { w } = mountGuide(async () => setup(), deviceFlow, {
         githubDeviceStart: vi.fn(async () => ({
           userCode: "ABCD-1234",
@@ -123,6 +125,8 @@ describe("GhGuide", () => {
       await w.get("[data-testid='github-guide-sign-in-button']").trigger("click");
       await vi.advanceTimersByTimeAsync(0);
       expect(w.get("[data-testid='github-guide-code']").text()).toBe("ABCD-1234");
+      await w.get("[data-testid='github-guide-code-copy']").trigger("click");
+      expect(writeText).toHaveBeenCalledWith("ABCD-1234");
       expect(w.get("[data-testid='github-guide-open']").attributes("href")).toBe("https://github.com/login/device");
       await vi.advanceTimersByTimeAsync(10_000);
       expect(githubDevicePoll).toHaveBeenCalledTimes(2);
@@ -150,6 +154,23 @@ describe("GhGuide", () => {
       await flushPromises();
       expect(w.get("[data-testid='github-guide-code']").text()).toBe("ABCD-1234");
       expect(w.find("[data-testid='github-guide-open']").exists()).toBe(false);
+    });
+
+    it("F3.2: says why the old sign-in was dropped and links to GitHub's app settings", async () => {
+      const { w } = mountGuide(async () => setup(), async () => ({ ...(await deviceFlow()), notice: "reauthRepoAccess" }));
+      await flushPromises();
+      const notice = w.get("[data-testid='github-reauth-notice']");
+      expect(notice.text()).toBe(
+        "orso now asks GitHub for access to only the repositories you choose. Sign in again to pick them, then remove the old orso app under GitHub → Settings → Applications → Authorized OAuth Apps.",
+      );
+      expect(notice.get("a").attributes("href")).toBe("https://github.com/settings/applications");
+      expect(w.find("[data-testid='github-guide-sign-in-button']").exists()).toBe(true);
+    });
+
+    it("F3.2: shows no notice when no old sign-in was dropped", async () => {
+      const { w } = mountGuide(async () => setup(), deviceFlow);
+      await flushPromises();
+      expect(w.find("[data-testid='github-reauth-notice']").exists()).toBe(false);
     });
 
     it("shows why sign-in failed and offers it again", async () => {

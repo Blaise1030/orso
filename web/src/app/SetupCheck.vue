@@ -22,7 +22,7 @@ import type { RuntimePhase, RuntimeStatus, SetupProvider, SetupStatus } from "@/
 import BearMark from "@/app/BearMark.vue";
 import { ProviderIcon } from "@/modules/chat";
 import { PROVIDER_NAMES, deriveRow, type AssistantRow, type RowTone, formatDownloadSize, sourceLabel, CliGuide, toastSetupCheckFailed, useAssistantStore, siteBuilderCard } from "@/modules/assistant";
-import { GH_COMMANDS, useGithubStore } from "@/modules/github";
+import { GH_COMMANDS, ReauthNotice, useGithubStore } from "@/modules/github";
 import { RepoBrowser, TemplateGallery, useProjectsStore } from "@/modules/projects";
 import { useRouter } from "vue-router";
 import { projectPath } from "@/router";
@@ -525,6 +525,16 @@ function dotLabel(n: Step): string {
   if (n <= furthest.value) return `Go to step ${n}: ${label}`;
   return `Step ${n} of ${total}: ${label}`;
 }
+
+// The one-time code is typed on github.com: copying it saves retyping (and typos).
+const codeCopied = ref(false);
+let codeCopiedTimer: ReturnType<typeof setTimeout> | undefined;
+function copyCode(code: string) {
+  void navigator.clipboard?.writeText(code).catch(() => {}); // best-effort, as in CommandBlock
+  codeCopied.value = true;
+  clearTimeout(codeCopiedTimer);
+  codeCopiedTimer = setTimeout(() => (codeCopied.value = false), 1500);
+}
 </script>
 
 <template>
@@ -595,14 +605,27 @@ function dotLabel(n: Step): string {
             />
           </p>
           <div v-else class="flex w-full max-w-xs flex-col items-center gap-4" data-testid="onboarding-github-sign-in">
+            <ReauthNotice class="text-sm" />
             <!-- orso's own sign-in: a one-time code to enter on github.com. -->
             <template v-if="gh.device">
               <p class="text-muted text-sm">Open GitHub and enter this code:</p>
-              <code
-                class="bg-elevated text-highlighted rounded-md px-3 py-1.5 font-mono text-lg tracking-widest select-all"
-                data-testid="onboarding-github-code"
-                >{{ gh.device.userCode }}</code
-              >
+              <div class="bg-elevated flex items-center gap-1 rounded-md">
+                <code
+                  class="text-highlighted py-1.5 ps-3 font-mono text-lg tracking-widest select-all"
+                  data-testid="onboarding-github-code"
+                  >{{ gh.device.userCode }}</code
+                >
+                <UButton
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  class="me-1"
+                  :icon="codeCopied ? 'i-hugeicons-tick-02' : 'i-hugeicons-copy-01'"
+                  :aria-label="codeCopied ? 'Copied' : 'Copy the code'"
+                  data-testid="onboarding-github-code-copy"
+                  @click="copyCode(gh.device.userCode)"
+                />
+              </div>
               <div class="flex gap-2">
                 <UButton
                   v-if="gh.device.verificationUri.startsWith('https://')"

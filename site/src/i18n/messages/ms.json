@@ -6,7 +6,13 @@
     "alpha": "Alpha",
     "skipToContent": "Langkau ke kandungan",
     "editThisPage": "Sunting halaman ini",
-    "language": "Bahasa"
+    "language": "Bahasa",
+    "cookies": {
+      "text": "Kami mengira lawatan untuk menambah baik laman ini. Dengan izin anda, kami juga menetapkan kuki untuk mengetahui apabila anda kembali.",
+      "privacy": "Privasi",
+      "accept": "Terima",
+      "decline": "Tolak"
+    }
   },
   "nav": {
     "product": "Produk",

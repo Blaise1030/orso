@@ -4,6 +4,7 @@ package projects
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -84,6 +85,8 @@ func (fakeSettings) HasFile(dir string) bool {
 type fakeGitHub struct {
 	mu       sync.Mutex
 	identity Identity
+	gitURL   string          // CloneURL's base; "" for one that never resolves
+	noPush   map[string]bool // repos CanPush says no to
 }
 
 func (g *fakeGitHub) Identity() Identity {
@@ -93,7 +96,10 @@ func (g *fakeGitHub) Identity() Identity {
 }
 func (g *fakeGitHub) ValidateRepo(repo string) (string, error) { return repo, nil }
 func (g *fakeGitHub) GitEnv() ([]string, error)                { return nil, nil }
-func (g *fakeGitHub) CloneURL(repo string) string              { return "file:///nonexistent/" + repo + ".git" }
+func (g *fakeGitHub) CloneURL(repo string) string {
+	return cmp.Or(g.gitURL, "file:///nonexistent") + "/" + repo + ".git"
+}
+func (g *fakeGitHub) CanPush(repo string) (bool, error) { return !g.noPush[repo], nil }
 
 // fakeRuntime parks projects without a settings file as needsSetup, like the dev server
 // supervisor, and marks the rest ready.

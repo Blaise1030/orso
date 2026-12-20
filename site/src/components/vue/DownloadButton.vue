@@ -7,6 +7,7 @@ import UFieldGroup from "@nuxt/ui/components/FieldGroup.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
 import { site } from "../../site";
 import { mailtoLink, sendLink } from "../../lib/sendLink";
+import { track } from "../../lib/analytics";
 
 const { repo, sponsorUrl, downloads } = site.release;
 
@@ -56,6 +57,10 @@ const fullLabel = computed(() => props.labels.button.replace("{platform}", prima
 
 /** The link still downloads the file; the thank-you popup opens alongside it. */
 const downloaded = ref<Download | null>(null);
+function download(d: Download) {
+  downloaded.value = d;
+  track("download", { target: d.target, ext: d.ext });
+}
 const open = computed({
   get: () => downloaded.value !== null,
   set: (value) => { if (!value) downloaded.value = null; },
@@ -88,7 +93,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
     target: "_self",
     rel: "noopener noreferrer",
     slot: "download" as const,
-    onSelect: () => (downloaded.value = d),
+    onSelect: () => download(d),
   })),
   [{ label: props.labels.allReleases, icon: "i-simple-icons-github", to: `${repo}/releases/latest`, rel: "noopener noreferrer", class: "text-muted" }],
 ]);
@@ -109,7 +114,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
       target="_self"
       rel="noopener noreferrer"
       class="press min-w-0"
-      @click="downloaded = primary"
+      @click="download(primary)"
     >
       <template v-if="compact">
         <span class="sm:hidden">{{ props.labels.short }}</span>

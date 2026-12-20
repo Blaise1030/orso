@@ -147,7 +147,7 @@ type runtime struct {
 
 func (rt runtime) watch(id string) {
 	if p, ok := rt.reg.Get(id); ok {
-		if err := rt.watcher.Start(id, p.Dir); err != nil {
+		if err := rt.watcher.Resume(id, p.Dir); err != nil {
 			fmt.Fprintf(os.Stderr, "orso: cannot watch %s: %v\n", id, err)
 		}
 	}
@@ -229,7 +229,7 @@ func toChangesRef(r *github.PrRef) *changes.PRRef {
 	return &changes.PRRef{State: string(r.State), HeadSHA: r.HeadSHA, Title: r.Title}
 }
 
-func (g changesGitHub) HasToken() bool             { return g.a.Token() != "" }
+func (g changesGitHub) HasToken() bool             { return g.a.HasToken() }
 func (g changesGitHub) SignedIn() bool             { return signedIn(g.a) }
 func (g changesGitHub) GitEnv() ([]string, error)  { return g.a.GitEnv() }
 func (g changesGitHub) Identity() changes.Identity { return changes.Identity(g.a.Identity()) }

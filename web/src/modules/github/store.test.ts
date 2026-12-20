@@ -122,7 +122,10 @@ describe("github store", () => {
   it("a status check that started before sign-in finished doesn't sign the user back out", async () => {
     let answer!: (s: unknown) => void;
     const gh = setup({
-      githubStatus: vi.fn(() => new Promise((r) => (answer = r))),
+      // Only this first check hangs; the sign-in's own status read answers at once.
+      githubStatus: vi
+        .fn(async () => ({ configured: true, deviceFlow: true, source: "oauth", user: ada }))
+        .mockImplementationOnce(() => new Promise((r) => (answer = r as (s: unknown) => void))),
       githubDeviceStart: vi.fn(async () => ({ userCode: "C", verificationUri: "https://github.com/login/device", expiresIn: 900, interval: 1 })),
       githubDevicePoll: vi.fn(async () => ({ status: "signedIn", user: ada })),
     });
@@ -136,6 +139,58 @@ describe("github store", () => {
     expect(gh.source).toBe("oauth");
   });
 
+  it("loads where to manage repository access with the status", async () => {
+    const url = "https://github.com/apps/projectorso/installations/new";
+    const gh = setup({
+      githubStatus: vi.fn(async () => ({ configured: true, deviceFlow: true, source: "oauth", user: ada, manageAccessUrl: url })),
+    });
+    await gh.load();
+    expect(gh.manageAccessUrl).toBe(url);
+  });
+
+  it("loads where to manage repository access, and an in-app sign-in fetches it", async () => {
+    const url = "https://github.com/apps/projectorso/installations/new";
+    const githubStatus = vi
+      .fn()
+      .mockResolvedValue({ configured: true, deviceFlow: true, source: null, user: null })
+      .mockResolvedValueOnce({ configured: true, deviceFlow: true, source: null, user: null })
+      .mockResolvedValueOnce({ configured: true, deviceFlow: true, source: "oauth", user: ada, manageAccessUrl: url });
+    const gh = setup({
+      githubStatus,
+      githubDeviceStart: vi.fn(async () => ({ userCode: "C", verificationUri: "u", expiresIn: 900, interval: 1 })),
+      githubDevicePoll: vi.fn(async () => ({ status: "signedIn", user: ada })),
+      githubSignOut: vi.fn(async () => {}),
+    });
+    await gh.load();
+    expect(gh.manageAccessUrl).toBeNull();
+    await gh.signIn();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(gh.manageAccessUrl).toBe(url);
+
+    await gh.signOut();
+    await flushPromises();
+    expect(gh.manageAccessUrl).toBeNull();
+  });
+
+  it("a sign-out while the post-sign-in status read is in flight keeps the link cleared", async () => {
+    const url = "https://github.com/apps/projectorso/installations/new";
+    let answer!: (s: unknown) => void;
+    const gh = setup({
+      githubStatus: vi
+        .fn(async () => ({ configured: true, deviceFlow: true, source: null, user: null }))
+        .mockImplementationOnce(() => new Promise((r) => (answer = r as (s: unknown) => void))),
+      githubDeviceStart: vi.fn(async () => ({ userCode: "C", verificationUri: "u", expiresIn: 900, interval: 1 })),
+      githubDevicePoll: vi.fn(async () => ({ status: "signedIn", user: ada })),
+      githubSignOut: vi.fn(async () => {}),
+    });
+    await gh.signIn();
+    await vi.advanceTimersByTimeAsync(1000);
+    await gh.signOut();
+    answer({ configured: true, deviceFlow: true, source: "oauth", user: ada, manageAccessUrl: url });
+    await flushPromises();
+    expect(gh.manageAccessUrl).toBeNull();
+  });
+
   it("in dev fresh setup, an in-app sign-in counts as the GitHub sign-in step done", async () => {
     enableFreshSetup(true);
     const gh = setup({
@@ -147,6 +202,14 @@ describe("github store", () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(freshHidesGithubUser()).toBe(false);
     enableFreshSetup(false);
+  });
+
+  it("creates a repo under the account", async () => {
+    const repo = { fullName: "ada/site", private: false, defaultBranch: "main", canPush: true, pushedAt: null };
+    const githubCreateRepo = vi.fn(async () => repo);
+    const gh = setup({ githubCreateRepo });
+    expect(await gh.createRepo("site", false)).toEqual(repo);
+    expect(githubCreateRepo).toHaveBeenCalledWith("site", false);
   });
 
   it("signs out", async () => {

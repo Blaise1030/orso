@@ -192,7 +192,7 @@ func TestServeDefaults(t *testing.T) {
 		cfg.AgentsConfig != "/home/u/.config/orso/agents.json" || cfg.NoAuth || len(cfg.Token) != 64 ||
 		cfg.Github.APIURL != "https://api.github.com" || cfg.Github.WebURL != "https://github.com" ||
 		cfg.Github.GitURL != "https://github.com" || cfg.Github.GetCacheTTL != 15*time.Second ||
-		cfg.Github.ClientID != "Ov23liUU4NzEYSAS8jY8" || cfg.RuntimeBaseURL != nil || cfg.RuntimeDir == "" || cfg.OpenBrowser {
+		cfg.Github.ClientID != "Iv23li4VaFpvRceC7Baa" || cfg.RuntimeBaseURL != nil || cfg.RuntimeDir == "" || cfg.OpenBrowser {
 		t.Fatalf("%+v", cfg)
 	}
 	// A custom API host gets no default client ID: orso's github.com app can't sign in there.
@@ -201,6 +201,29 @@ func TestServeDefaults(t *testing.T) {
 	}
 	if cfg, _ := parseServe([]string{"--no-auth"}, io.Discard); cfg.Token != "" {
 		t.Fatal("--no-auth must not generate a token")
+	}
+}
+
+// F1.4, F1.6 and F3 wiring: `orso serve` runs orso's own app and its slug together by default, and
+// takes another slug from its flag or the environment; a custom API host or client ID gets no slug.
+func TestServeReadsTheAppSlug(t *testing.T) {
+	clearEnv(t)
+	if cfg, _ := parseServe(nil, io.Discard); cfg.Github.ClientID != "Iv23li4VaFpvRceC7Baa" || cfg.Github.AppSlug != "projectorso" || serverConfig(cfg).Github.AppSlug != "projectorso" {
+		t.Fatalf("%+v", cfg.Github)
+	}
+	if cfg, _ := parseServe([]string{"--github-api-url", "https://ghe.example/api/v3"}, io.Discard); cfg.Github.ClientID != "" || cfg.Github.AppSlug != "" {
+		t.Fatalf("%+v", cfg.Github)
+	}
+	if cfg, _ := parseServe([]string{"--github-client-id", "cid"}, io.Discard); cfg.Github.ClientID != "cid" || cfg.Github.AppSlug != "" {
+		t.Fatalf("%+v", cfg.Github)
+	}
+	cfg, err := parseServe([]string{"--github-app-slug", "flagslug"}, io.Discard)
+	if err != nil || cfg.Github.AppSlug != "flagslug" || serverConfig(cfg).Github.AppSlug != "flagslug" {
+		t.Fatalf("%v %+v", err, cfg.Github)
+	}
+	t.Setenv("ORSO_GITHUB_APP_SLUG", "envslug")
+	if cfg, _ := parseServe(nil, io.Discard); cfg.Github.AppSlug != "envslug" {
+		t.Fatalf("%+v", cfg.Github)
 	}
 }
 

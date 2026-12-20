@@ -169,6 +169,14 @@ describe("onboarding step 1: GitHub", () => {
     expect(w.find("[data-testid='onboarding-skip']").exists()).toBe(false);
   });
 
+  it("#535 F3.2: says why an old-app sign-in was dropped, beside the sign-in button", async () => {
+    const w = mountCheck({ githubStatus: vi.fn(async () => ({ ...signedOut, notice: "reauthRepoAccess" })) }, signedOutStatus());
+    await flushPromises();
+    const notice = testId(w, "onboarding-step-github").get("[data-testid='github-reauth-notice']");
+    expect(notice.text()).toContain("orso now asks GitHub for access to only the repositories you choose.");
+    expect(notice.get("a").attributes("href")).toBe("https://github.com/settings/applications");
+  });
+
   it("keeps Continue disabled while signed out and enables it after sign-in", async () => {
     let account: typeof signedOut | typeof signedIn = signedOut;
     const w = mountCheck({ githubStatus: vi.fn(async () => account) }, signedOutStatus());
@@ -242,6 +250,10 @@ describe("onboarding step 1: GitHub", () => {
 
     expect(githubDeviceStart).toHaveBeenCalledTimes(1);
     expect(testId(w, "onboarding-github-code").text()).toBe("ABCD-1234");
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(window.navigator, "clipboard", { configurable: true, value: { writeText } });
+    await testId(w, "onboarding-github-code-copy").trigger("click");
+    expect(writeText).toHaveBeenCalledWith("ABCD-1234");
     // While the code shows, the gh command is not offered as well.
     expect(w.find("[data-testid='onboarding-github-copy']").exists()).toBe(false);
   });

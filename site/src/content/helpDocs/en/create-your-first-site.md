@@ -21,9 +21,9 @@ New to orso? The last step of the setup, **Your first site**, offers the same te
 
 ## Where your project lives
 
-The new project lives on your Mac only. orso doesn't create a GitHub repo for it, so you can't share a preview of it or publish it from orso yet.
+The new project lives on your Mac only, so you can't share a preview of it or publish it from orso yet.
 
-To put it on GitHub later, add a GitHub repo as the project's `origin` remote (for example with `git remote add origin …` in the project folder, then push). orso reads the repo from `origin`, so it picks this up without a restart.
+To put it on GitHub, open the project's **⋯** menu on the Projects screen and choose **Connect to GitHub**. Sign in to GitHub if orso asks, pick a name for the new repository (it's private unless you untick **Private**), then choose **Continue** and **Confirm**. orso creates the repository under your GitHub account and uploads your site to it. If your site deploys from GitHub, as the Astro template does, this also puts your live site online. Once it's done, the project shows its GitHub repository on the Projects screen.
 
 ## What you get
 

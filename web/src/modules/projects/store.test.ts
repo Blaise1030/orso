@@ -116,6 +116,16 @@ describe("projects store", () => {
     expect(created.repo).toBe("acme/site");
   });
 
+  it("connects a project to a GitHub repo and shows the repo on its card", async () => {
+    const connectProject = vi.fn(async () => ({ project: project("a", { repo: "ada/a" }), uploaded: true }));
+    const store = setup({ listProjects: async () => [project("a"), project("b")], connectProject });
+    await store.load();
+    const result = await store.connectRepo("a", "ada/a");
+    expect(connectProject).toHaveBeenCalledWith("a", "ada/a");
+    expect(result.uploaded).toBe(true);
+    expect(store.projects.map((p) => p.repo)).toEqual(["ada/a", null]);
+  });
+
   it("patches autoApprove", async () => {
     const updateProject = vi.fn(async (id: string) => project(id, { autoApprove: true }));
     const store = setup({ listProjects: async () => [project("a")], updateProject });
