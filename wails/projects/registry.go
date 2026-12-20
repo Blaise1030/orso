@@ -230,9 +230,10 @@ func (r *Registry) checkWritable() error {
 
 func (r *Registry) dirs() []string {
 	r.mu.Lock()
-	defer r.mu.Unlock()
+	list := append([]Project(nil), r.projects...)
+	r.mu.Unlock()
 	var out []string
-	for _, p := range r.projects {
+	for _, p := range list {
 		// A folder of the user's own keeps its commit author (platform.Git fills a missing one
 		// per commit); a folder that isn't a repo has no config to write to.
 		if _, err := os.Stat(filepath.Join(p.Dir, ".git")); !p.Local && err == nil {
@@ -245,6 +246,7 @@ func (r *Registry) dirs() []string {
 // ApplyIdentity authors every project's future commits as id (sign-in / sign-out). false, with
 // nothing written, while managed git downloads.
 func (r *Registry) ApplyIdentity(id Identity) bool {
+	platform.SetCommitIdentity(id.Name, id.Email) // and commits in a repo with none (opened folders)
 	for _, dir := range r.dirs() {
 		err := SetIdentity(dir, id)
 		switch {
@@ -262,6 +264,7 @@ func (r *Registry) ApplyIdentity(id Identity) bool {
 // managed git downloads, the scan waits for it: nothing is set, it is logged once, and
 // RescanWhenGitReady runs it then.
 func (r *Registry) EnsureIdentities(id Identity) {
+	platform.SetCommitIdentity(id.Name, id.Email)
 	if r.scanIdentities(id) {
 		return
 	}

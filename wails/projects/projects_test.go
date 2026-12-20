@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"sort"
@@ -446,6 +447,52 @@ func TestIdentityScansSkipAProjectFolderThatIsNotAGitRepo(t *testing.T) {
 	reg.ApplyIdentity(Identity{Name: "Ada", Email: "ada@example.com"})
 	if logged.Len() > 0 {
 		t.Fatalf("identity scan tried a folder with no repo: %s", logged.String())
+	}
+	if exists(filepath.Join(dir, ".git")) {
+		t.Fatal("identity scan made the folder a repo")
+	}
+}
+
+// A folder opened from disk with no git identity anywhere: its checkpoints are by whoever the
+// projects' identity was last applied for, and its config is left alone.
+func TestOpenedFolderWithNoGitIdentityCommitsAsTheAppliedIdentity(t *testing.T) {
+	home := t.TempDir()
+	global := filepath.Join(home, "gitconfig")
+	os.WriteFile(global, nil, 0o644)
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("GIT_CONFIG_GLOBAL", global)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	t.Setenv("EMAIL", "")
+	t.Cleanup(func() { platform.SetCommitIdentity("orso", "orso@localhost") })
+
+	tmp := t.TempDir()
+	reg := openReg(t, filepath.Join(tmp, "projects"), false)
+	folder := filepath.Join(tmp, "mine")
+	os.MkdirAll(folder, 0o755)
+	gitCLI(t, folder, "init", "-b", "main")
+	os.WriteFile(filepath.Join(folder, "a.md"), []byte("a"), 0o644)
+	gitCLI(t, folder, "add", "-A")
+	gitCLI(t, folder, "-c", "user.name=T", "-c", "user.email=t@e", "commit", "-m", "init")
+	if _, _, err := reg.OpenLocal(folder); err != nil {
+		t.Fatal(err)
+	}
+	checkpointBy := func(want string) {
+		t.Helper()
+		os.WriteFile(filepath.Join(folder, "a.md"), []byte(want), 0o644)
+		if _, err := platform.CheckpointSHA(folder, "edit"); err != nil {
+			t.Fatal(err)
+		}
+		if got := gitCLI(t, folder, "log", "-1", "--format=%an <%ae>"); got != want {
+			t.Fatalf("checkpoint by %q, want %q", got, want)
+		}
+	}
+	reg.EnsureIdentities(OrsoIdentity()) // daemon start, nobody signed in
+	checkpointBy("orso <orso@localhost>")
+	reg.ApplyIdentity(Identity{Name: "Ada Lovelace", Email: "42+ada@users.noreply.github.com"}) // sign-in
+	checkpointBy("Ada Lovelace <42+ada@users.noreply.github.com>")
+	if out, err := exec.Command("git", "-C", folder, "config", "--local", "--get-regexp", `^user\.`).Output(); err == nil {
+		t.Fatalf("identity written into the opened folder: %s", out)
 	}
 }
 

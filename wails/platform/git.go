@@ -453,22 +453,18 @@ func copyFile(from, to string) error {
 // signTimeout is how long a commit waits for the signer (a passphrase prompt) before giving up.
 var signTimeout = 2 * time.Minute
 
-// commitIdentity answers who orso commits as where git has no identity (SetCommitIdentity).
-var commitIdentity atomic.Pointer[func() (name, email string)]
+// commitIdentity is who orso commits as where git config has no identity (SetCommitIdentity).
+var commitIdentity atomic.Pointer[[2]string]
 
 // SetCommitIdentity sets who orso's commits are by where git config has no user.name or
-// user.email (the signed-in GitHub user); nil means orso <orso@localhost>.
-func SetCommitIdentity(identity func() (name, email string)) {
-	if identity == nil {
-		commitIdentity.Store(nil)
-		return
-	}
-	commitIdentity.Store(&identity)
-}
+// user.email: the identity orso gives its projects (the signed-in GitHub user, else orso).
+// Until it is set, orso <orso@localhost>. A stored value, so a commit never waits on GitHub.
+func SetCommitIdentity(name, email string) { commitIdentity.Store(&[2]string{name, email}) }
 
-// identityArgs is `-c user.name=… -c user.email=…` for each of the two git config has no value
-// for in dir, so a commit never fails with "Author identity unknown" (or takes git's
-// account@host guess), nothing is written to the repo, and the user's own identity wins.
+// identityArgs is `-c user.name=… -c user.email=…` when git config in dir lacks either, so a
+// commit never fails with "Author identity unknown" (or takes git's account@host guess),
+// nothing is written to the repo, and a whole identity of the user's own wins. A half-set one
+// is replaced whole, as github.Auth treats it, rather than mixing two people.
 func identityArgs(dir string, env []string) []string {
 	cmd, err := GitCommand("config", "--get-regexp", `^user\.(name|email)$`)
 	if err != nil {
@@ -477,21 +473,14 @@ func identityArgs(dir string, env []string) []string {
 	cmd.Dir = dir
 	cmd.Env = append(cmd.Env, env...)
 	out, _ := cmd.Output() // exit 1: neither is set
+	// "user.name " is a value (even an empty one, the user's own config); "user.name" alone is not.
 	set := "\n" + string(out)
-	hasName, hasEmail := strings.Contains(set, "\nuser.name "), strings.Contains(set, "\nuser.email ")
-	if hasName && hasEmail {
+	if strings.Contains(set, "\nuser.name ") && strings.Contains(set, "\nuser.email ") {
 		return nil
 	}
-	name, email := "orso", "orso@localhost"
-	if f := commitIdentity.Load(); f != nil {
-		name, email = (*f)()
+	id := [2]string{"orso", "orso@localhost"}
+	if p := commitIdentity.Load(); p != nil {
+		id = *p
 	}
-	var args []string
-	if !hasName {
-		args = append(args, "-c", "user.name="+name)
-	}
-	if !hasEmail {
-		args = append(args, "-c", "user.email="+email)
-	}
-	return args
+	return []string{"-c", "user.name=" + id[0], "-c", "user.email=" + id[1]}
 }
