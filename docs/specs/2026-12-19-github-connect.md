@@ -1,6 +1,6 @@
 # Connect a local site to GitHub
 
-- Status: draft
+- Status: approved (2026-12-20)
 - Tracker: #489
 - Areas: `wails/github`, `wails/projects`, `wails/changes`, `wails/gitshim`, `wails/assistant` (guide text), `web/src/modules/projects`, `web/src/modules/github`, `web/src/modules/changes`, `e2e/specs/projects/`, `e2e/specs/changes/`, `e2e/fixtures/githubStub.ts`
 - Cost: unknown · model claude-opus-5-5 · review claude-opus-5-5 · generated 2026-12-19, revised 2026-12-20
@@ -9,9 +9,9 @@
 
 A site made from a starter template is a local git repo with no `origin`: create runs `git init -b main` and adds no remote (`wails/projects/registry.go:800`). Since #491, a project's `repo` (`owner/name`) is read from its `origin` URL every time (`wails/projects/origin.go:17`, `registry.go:371`); it is no longer stored. So a site is connected exactly when its `origin` points at GitHub, but no route and no button in the app adds one. Once a writer has a local site, they can't share or publish it:
 
-- **Share** on a change returns 400 "this project has no GitHub remote — open a repository first" (`noRemote`, `wails/changes/http.go:531`), shown as a toast with no next step. Publish and the live link are hidden while `repo` is null (`SharePreviewButton.vue:36-52`).
+- **Share** on a change returns 400 "this project has no GitHub remote — open a repository first" (`noRemote`, `wails/changes/http.go:531`), shown as a toast with no next step. Publish is hidden while `repo` is null (`usePublish.ts:16-18`).
 - **Asking the assistant** fails partway. `gh repo create --source --push` creates the GitHub repo, then its `git remote add` is refused by the assistant's git shim (`wails/gitshim/gitshim.go`: `remote` is list-only, `push` denied). The writer is left with an empty GitHub repo and a local site, as reported in #489. Since #519 the refusal (`ConnectMsg`, `gitshim.go:33-38`) tells the assistant to ask the writer to open Terminal and run `git remote add` and `git push` themselves, which a non-technical writer can't be expected to do.
-- The "Connect GitHub" buttons that do exist (`TaskActions.vue:283`, `SharePreviewButton.vue:143`) only open sign-in.
+- The "Connect GitHub" button that does exist (`TaskActions.vue:283`) only opens sign-in.
 
 Facts to build on: sign-in already asks for the `repo` scope (`wails/github/github.go:37`), so creating repos needs no new permission. `apiJSON` (`github.go:871`) handles GitHub API calls, `GitEnv()` (`github.go:411`) gives push credentials, `CanPush(repo)` (`github.go:752`) already exists (the review module uses it), and `GET /api/github/repos` lists repos as `RepoInfo` with `canPush` (`github.go:113`). A remote added by any route shows up on the next project list read (F1.3 of `docs/specs/2026-12-19-git-native-state.md`).
 
@@ -23,7 +23,7 @@ Facts to build on: sign-in already asks for the `repo` scope (`wails/github/gith
 | Project card | a site's tile on the Projects screen; its menu is `actionsFor` in `ProjectsGrid.vue` |
 | Change | a draft: a `content/<slug>` branch |
 | Share | push a change's branch and open or update its draft PR (`TaskActions`) |
-| Publish (a change) | mark the change's PR ready and merge it into the live branch (`SharePreviewButton`) |
+| Publish (a change) | mark the change's PR ready and merge it into the live branch (`TaskActions` status menu, `usePublish.ts`) |
 | Live branch | the branch the live site is built from: the GitHub repo's default branch (read from `origin/HEAD`, `platform.DefaultBranch`, `wails/platform/git.go:345`), or `main` when that isn't set. A template site starts on `main` |
 | Upload | push the local live branch to GitHub. On a template with a deploy workflow (today the Astro starter, `templates/astro-starter/.github/workflows/deploy.yml`), this also puts the live site online |
 
@@ -63,7 +63,7 @@ The **Connect to GitHub dialog** has three steps: *choose* (create new, or pick 
 `writer clicks Share on a change in a local site → sees the Connect to GitHub dialog, then can share`
 
 - F4.1: Given a project with `repo: null`, when they click Share (`TaskActions`), then the Connect to GitHub dialog opens and no toast error appears.
-- F4.2: Given a linked project whose live branch was never uploaded (F3.2, dialog closed), when they click Share (`TaskActions`) or Publish (`SharePreviewButton`) on a change, then the dialog opens at the connect step for that repo, showing the confirm wording (F1.3) and Retry, instead of failing.
+- F4.2: Given a linked project whose live branch was never uploaded (F3.2, dialog closed), when they click Share (`TaskActions`) or Publish (`TaskActions` status menu) on a change, then the dialog opens at the connect step for that repo, showing the confirm wording (F1.3) and Retry, instead of failing.
 - F4.3: Given they finish connecting, then Share is available again and sharing the change is a separate, explicit click. Connecting never pushes a change's branch or opens a PR.
 
 ### F5: The assistant points to the app
@@ -141,6 +141,7 @@ Every new route, and the new `needs_upload` answer on Share and Publish, gets an
 ## Open questions
 
 - None. Decided:
+  - 2026-12-20, after approval: F4.2, Terms and Problem named `SharePreviewButton` for Publish, but that component isn't mounted in the app (only the unused `ChangePanel` imports it). Publish is in `TaskActions`' status menu (`usePublish.ts`), so the references now point there. Same behaviour; the owner confirms at the plan gate.
   - 2026-12-20 Q: Upload on connect? → A: **Push on connect.** Creating or picking a repo links it and uploads the live branch in one step, after a confirm that says plainly the site goes to GitHub and may go live. This replaces the 2026-12-19 answer ("an explicit Upload site to GitHub step; nothing is pushed on connect").
   - 2026-12-20 Q: Where is Connect to GitHub offered, and which choices? → A: On the project card menu when `repo` is null; both pick existing and create new (confirmed again).
   - 2026-12-19 Q: Existing repo with unrelated history? → A: Link only if empty or related; otherwise explain and offer Create new.
