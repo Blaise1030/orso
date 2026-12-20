@@ -192,7 +192,9 @@ describe("ConnectGithubDialog", () => {
     button("Confirm")!.click();
     await flushPromises();
     expect(alertText()).toContain("linked to ada/blog, but it wasn't uploaded");
-    expect(alertText()).toContain("remote rejected");
+    // Plain words lead; git's own output is only the detail underneath.
+    expect(alertText()).not.toContain("exit status");
+    expect(testid("connect-github-detail")?.textContent).toContain("remote rejected");
     expect(button("Confirm")).toBeUndefined();
 
     button("Retry")!.click();
@@ -212,8 +214,13 @@ describe("ConnectGithubDialog", () => {
     button("Confirm")!.click();
     await flushPromises();
     expect(alertText()).toContain("ada/blog");
-    expect(alertText()).toContain("could not resolve host");
-    expect(button("Retry")).toBeDefined();
+    expect(alertText()).not.toContain("git fetch failed");
+    expect(testid("connect-github-detail")?.textContent).toContain("could not resolve host");
+    expect(button("Retry"), "a Retry button").toBeDefined();
+    button("Retry")!.click();
+    await flushPromises();
+    expect(connectProject).toHaveBeenCalledTimes(2);
+    expect(connectProject).toHaveBeenLastCalledWith("my-site", "ada/blog");
   });
 
   // F2.4: a refusal won't change on a retry, so there is none; Back is the way on.

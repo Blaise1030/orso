@@ -30,6 +30,8 @@ const repo = ref("");
 const uploaded = ref(false);
 /** Why the last Confirm failed, shown in the dialog (a toast would sit behind the modal). */
 const error = ref<string | null>(null);
+/** What git or GitHub said, under the plain error when it isn't plain itself. */
+const detail = ref<string | null>(null);
 /** The last failure may pass on a second try (an upload or fetch), so Confirm reads Retry. */
 const retry = ref(false);
 /** Answers that connecting again won't change: the writer goes Back instead. */
@@ -51,12 +53,14 @@ onMounted(async () => {
 function pick(fullName: string) {
   repo.value = fullName;
   error.value = null;
+  detail.value = null;
   retry.value = false;
   step.value = "confirm";
 }
 
 function back() {
   error.value = null;
+  detail.value = null;
   retry.value = false;
   step.value = "choose";
 }
@@ -65,20 +69,24 @@ async function confirm() {
   if (running.value) return;
   running.value = true;
   error.value = null;
+  detail.value = null;
   try {
     uploaded.value = (await projects.connectRepo(props.project.id, repo.value)).uploaded;
     step.value = "done";
   } catch (e) {
     const reason = e instanceof ApiError ? e.reason : undefined;
     retry.value = !REFUSALS.includes(reason ?? "");
-    error.value =
-      reason === "has_origin"
-        ? `${props.project.name} is already connected somewhere else, so it can't be put on GitHub from here.`
-        : reason === "push_failed"
-          ? `Your site is linked to ${repo.value}, but it wasn't uploaded: ${errorMessage(e)}`
-          : retry.value
-            ? `Couldn't connect to ${repo.value}: ${errorMessage(e)}`
-            : errorMessage(e);
+    if (reason === "has_origin") {
+      error.value = `${props.project.name} is already connected somewhere else, so it can't be put on GitHub from here.`;
+    } else if (!retry.value) {
+      error.value = errorMessage(e);
+    } else {
+      error.value =
+        reason === "push_failed"
+          ? `Your site is linked to ${repo.value}, but it wasn't uploaded.`
+          : `Couldn't connect to ${repo.value}.`;
+      detail.value = errorMessage(e);
+    }
   } finally {
     running.value = false;
   }
@@ -121,6 +129,9 @@ async function confirm() {
           nothing is uploaded or overwritten.
         </p>
         <p v-if="error" class="text-error text-sm" role="alert">{{ error }}</p>
+        <p v-if="detail" class="text-muted font-mono text-xs break-words" data-testid="connect-github-detail">
+          {{ detail }}
+        </p>
       </div>
       <p v-else-if="step === 'done'" class="text-default text-sm" data-testid="connect-github-done">
         {{ uploaded ? "Your site is on GitHub:" : "Your site is linked to" }}

@@ -175,7 +175,7 @@ export function createEmptyRemote(root: string, repo: string): string {
 /**
  * Makes pushes to `bare` fail (`blocked`) or work again, by making its `objects/` read-only.
  * A `pre-receive` hook won't do: orso's git passes `-c core.hooksPath=/dev/null`, and a local
- * receive-pack inherits it.
+ * receive-pack inherits it. Root ignores the mode, so this needs a non-root runner (CI's is).
  */
 export function blockPushes(bare: string, blocked: boolean): void {
   const chmod = (dir: string) => {

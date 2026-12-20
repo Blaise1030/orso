@@ -218,7 +218,8 @@ func TestConnectAgainAfterAnUploadLinksWithoutUploading(t *testing.T) {
 	}
 }
 
-// readOnly makes dir and the folders in it read-only until the test ends, so git can't write there.
+// readOnly makes dir and the folders in it read-only until the test ends, so git can't write there
+// (unless the tests run as root, which ignores the mode).
 func readOnly(t *testing.T, dir string) {
 	t.Helper()
 	var dirs []string

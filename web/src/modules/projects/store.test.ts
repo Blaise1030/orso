@@ -138,13 +138,16 @@ describe("projects store", () => {
     expect(store.projects.map((p) => p.repo)).toEqual(["ada/a", null]);
   });
 
-  it("leaves the card as it was when connecting was refused", async () => {
+  it.each([
+    ["refused", new ApiError("CONFLICT", "other files", 409, { reason: "unrelated_history" })],
+    ["failed before linking", new ApiError("GIT_ERR", "git fetch failed", 500)],
+  ])("leaves the card as it was when connecting was %s", async (_, err) => {
     const connectProject = vi.fn(async () => {
-      throw new ApiError("CONFLICT", "other files", 409, { reason: "unrelated_history" });
+      throw err;
     });
     const store = setup({ listProjects: async () => [project("a")], connectProject });
     await store.load();
-    await expect(store.connectRepo("a", "ada/a")).rejects.toThrow("other files");
+    await expect(store.connectRepo("a", "ada/a")).rejects.toBe(err);
     expect(store.projects[0]!.repo).toBeNull();
   });
 
