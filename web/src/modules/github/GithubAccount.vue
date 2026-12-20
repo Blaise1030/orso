@@ -61,6 +61,14 @@ const menuItems = computed<DropdownMenuItem[]>(() => {
   } else {
     items.push({ label: "Sign out", icon: "i-hugeicons-logout-03", onSelect: () => void signOut() });
   }
+  if (gh.manageAccessUrl) {
+    items.push({
+      label: "Manage repository access",
+      icon: "i-hugeicons-link-square-02",
+      to: gh.manageAccessUrl,
+      target: "_blank",
+    });
+  }
   items.push({
     label: "Settings",
     icon: "i-hugeicons-settings-01",

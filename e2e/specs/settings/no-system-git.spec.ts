@@ -67,9 +67,9 @@ test("onboarding, the starter and an assistant commit never run a git from PATH"
   // Onboarding step 2: the Site builder downloads Node and orso's git.
   await expect(page.getByTestId("onboarding-step-site")).toHaveAttribute("data-active", "true");
   await page.getByTestId("onboarding-site-primary").click();
-  await expect(page.getByTestId("onboarding-site-ready")).toBeVisible();
 
-  // Step 3 is the assistant, already set up here; step 4 is skipped for the Projects screen.
+  // Once it is ready the form moves on to step 3, the assistant, already set up here; step 4 is
+  // skipped for the Projects screen.
   await expect(page.getByTestId("onboarding-step-assistant")).toHaveAttribute("data-active", "true");
   await page.getByTestId("onboarding-next").click();
   await page.getByTestId("onboarding-skip").click();

@@ -4,6 +4,8 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 
 export const STUB_TOKEN = "tok";
+/** The user token the stub's device flow hands out with `{ app: true }`: a GitHub App's (`ghu_`). */
+export const STUB_APP_TOKEN = "ghu_stub";
 export const STUB_USER = {
   login: "ada",
   id: 42,
@@ -125,6 +127,12 @@ export type GithubStub = {
   branchTip: (branch: string) => string | null;
   /** Serve `html` at `GET /sites{path}`: a deployed site a deployment's URL can point at. */
   addSitePage: (path: string, html: string) => void;
+  /** The `scope` of every `POST /login/device/code` received. */
+  deviceScopes: () => string[];
+  /** Replace what `GET /user/repos` lists (default: `acme/site`), as access changing on GitHub. */
+  setRepos: (fullNames: string[]) => void;
+  /** Number of `refresh_token` grants received at `/login/oauth/access_token`. */
+  refreshes: () => number;
   close: () => Promise<void>;
 };
 
@@ -146,7 +154,16 @@ export type GithubStubOptions = {
   headSha?: (ref: string) => string | null;
   /** The daemon's git URL root: `POST /user/repos` makes an empty bare `{gitRoot}/{login}/{name}.git`. */
   gitRoot?: string;
+  /** Sign in as orso's GitHub App: an expiring `ghu_` token with a refresh token. */
+  app?: boolean;
+  /** With `app`: the signed-in token's `expires_in` (default 8 hours). */
+  appExpiresIn?: number;
+  /** With `app`: answer a `refresh_token` grant with `bad_refresh_token` (default: a new pair). */
+  refuseRefresh?: boolean;
 };
+
+/** The pair a `refresh_token` grant returns; from then on only this token is accepted. */
+export const STUB_REFRESHED = { token: "ghu_refreshed", refreshToken: "ghr_refreshed" };
 
 /** Minimal GitHub API stub: device flow + `/user` + repos + draft pulls + GraphQL
  *  draft toggles (`markPullRequestReadyForReview`, `convertPullRequestToDraft`). */
@@ -155,12 +172,17 @@ export function startGithubStub(
   opts: GithubStubOptions = {},
 ): Promise<GithubStub> {
   let pollCount = 0;
+  const deviceScopes: string[] = [];
+  let refreshCount = 0;
+  /** The app token the stub accepts: the signed-in one until a refresh replaces it. */
+  let appToken = STUB_APP_TOKEN;
   let pullsStatus: number | null = null;
   let mainProtected = true;
   let protectionGetCount = 0;
   let adminProtectionGetCount = 0;
   let rulesetRequiresPr = false;
   let graphqlStatus: number | null = null;
+  let userRepos = ["acme/site"];
   const readyCalls: string[] = [];
   const mergeCalls: string[] = [];
   const draftCalls: string[] = [];
@@ -242,7 +264,8 @@ export function startGithubStub(
   });
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
-    const auth = req.headers.authorization;
+    // The app's token is good wherever the OAuth one is.
+    const auth = req.headers.authorization === `Bearer ${appToken}` ? `Bearer ${STUB_TOKEN}` : req.headers.authorization;
 
     // A deployed site, framed by the review preview.
     const page = req.method === "GET" && url.pathname.startsWith("/sites/") && sitePages.get(url.pathname.slice(6));
@@ -262,6 +285,7 @@ export function startGithubStub(
           res.writeHead(400).end();
           return;
         }
+        deviceScopes.push(new URLSearchParams(body).get("scope") ?? "");
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(
           JSON.stringify({
@@ -282,6 +306,23 @@ export function startGithubStub(
         body += c;
       });
       req.on("end", () => {
+        const form = new URLSearchParams(body);
+        if (form.get("grant_type") === "refresh_token") {
+          refreshCount += 1;
+          if (form.get("client_id") !== clientId || form.get("refresh_token") !== "ghr_stub" || opts.refuseRefresh) {
+            sendJson(res, 200, { error: "bad_refresh_token", error_description: "The refresh token passed is incorrect or expired." });
+            return;
+          }
+          appToken = STUB_REFRESHED.token;
+          sendJson(res, 200, {
+            access_token: STUB_REFRESHED.token,
+            token_type: "bearer",
+            expires_in: 28800,
+            refresh_token: STUB_REFRESHED.refreshToken,
+            refresh_token_expires_in: 15897600,
+          });
+          return;
+        }
         if (!body.includes("device_code=dev123")) {
           res.writeHead(400).end();
           return;
@@ -291,7 +332,13 @@ export function startGithubStub(
         if (pollCount === 1) {
           res.end(JSON.stringify({ error: "authorization_pending" }));
         } else {
-          res.end(JSON.stringify({ access_token: STUB_TOKEN, token_type: "bearer" }));
+          res.end(
+            JSON.stringify(
+              opts.app
+                ? { access_token: STUB_APP_TOKEN, token_type: "bearer", expires_in: opts.appExpiresIn ?? 28800, refresh_token: "ghr_stub", refresh_token_expires_in: 15897600 }
+                : { access_token: STUB_TOKEN, token_type: "bearer" },
+            ),
+          );
         }
       });
       return;
@@ -332,6 +379,32 @@ export function startGithubStub(
       return;
     }
 
+    // One installation of orso's app, on two repositories (neither is in `/user/repos`).
+    if (req.method === "GET" && url.pathname.startsWith("/user/installations")) {
+      if (auth !== `Bearer ${STUB_TOKEN}`) {
+        sendJson(res, 401, { message: "Bad credentials" });
+        return;
+      }
+      const repo = (name: string, pushed_at: string) => ({
+        full_name: `acme/${name}`,
+        private: true,
+        default_branch: "main",
+        permissions: { push: true },
+        pushed_at,
+      });
+      if (url.pathname === "/user/installations") {
+        sendJson(res, 200, { total_count: 1, installations: [{ id: 7, account: { login: "acme" } }] });
+      } else if (url.pathname === "/user/installations/7/repositories") {
+        sendJson(res, 200, {
+          total_count: 2,
+          repositories: [repo("docs", "2026-12-01T00:00:00Z"), repo("blog", "2026-12-10T00:00:00Z")],
+        });
+      } else {
+        sendJson(res, 404, { message: "Not Found" });
+      }
+      return;
+    }
+
     if (req.method === "GET" && url.pathname === "/user/repos") {
       if (auth !== `Bearer ${STUB_TOKEN}`) {
         res.writeHead(401, { "Content-Type": "application/json" });
@@ -340,14 +413,9 @@ export function startGithubStub(
       }
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(
-        JSON.stringify([
-          {
-            full_name: "acme/site",
-            private: true,
-            default_branch: "main",
-            permissions: { push: true },
-          },
-        ]),
+        JSON.stringify(
+          userRepos.map((full_name) => ({ full_name, private: true, default_branch: "main", permissions: { push: true } })),
+        ),
       );
       return;
     }
@@ -774,12 +842,17 @@ export function startGithubStub(
         gitCommits: () => gitCommitLog.slice(),
         branchTip: (branch) => refs.get(branch) ?? null,
         reviewPosts: () => reviewPosts.slice(),
+        setRepos: (fullNames) => {
+          userRepos = fullNames;
+        },
         addSitePage: (path, html) => {
           sitePages.set(path, html);
         },
         setGraphqlStatus: (code) => {
           graphqlStatus = code;
         },
+        deviceScopes: () => deviceScopes.slice(),
+        refreshes: () => refreshCount,
         close: () =>
           new Promise((done, err) => {
             server.close((e) => (e ? err(e) : done()));

@@ -184,6 +184,56 @@ func TestSignInListReposAndAuthorCommits(t *testing.T) {
 	}
 }
 
+// F1.4, F1.5 and F1.6 wiring: the repository-access link is offered only for a device-flow
+// session with an app slug, and points at the app's installation page on the web host.
+func TestStatusLinksToRepositoryAccessOnlyForADeviceFlowSessionWithASlug(t *testing.T) {
+	base := fakeGithub(t, false)
+	cfg := oauthCfg(base)
+	cfg.AppSlug = "projectorso"
+	state := t.TempDir()
+	a := newApp(Open(cfg, state))
+	if _, body := a.call(t, "GET", "/api/github/status"); body["manageAccessUrl"] != nil {
+		t.Fatal("signed out:", body)
+	}
+	signIn(t, a)
+	// The same session on a daemon whose web host differs from its API host: the link uses the web host.
+	cfg.WebURL = "https://web.example/"
+	again := newApp(Open(cfg, state))
+	if _, body := again.call(t, "GET", "/api/github/status"); body["manageAccessUrl"] != "https://web.example/apps/projectorso/installations/new" {
+		t.Fatal(body)
+	}
+
+	// No slug (a custom app): no link.
+	noSlug := newApp(Open(oauthCfg(fakeGithub(t, false)), t.TempDir()))
+	signIn(t, noSlug)
+	if _, body := noSlug.call(t, "GET", "/api/github/status"); body["source"] != "oauth" || body["manageAccessUrl"] != nil {
+		t.Fatal(body)
+	}
+
+	// A gh login isn't orso's app: no link, even with a slug.
+	cli := cliCfg(t, fakeGh(t, t.TempDir(), true))
+	cli.AppSlug = "projectorso"
+	if body := Open(cli, t.TempDir()).Status(); body.Source == nil || *body.Source != "cli" || body.ManageAccessURL != nil {
+		t.Fatal(body)
+	}
+}
+
+// #535 F3.2 wiring: the notice reaches the web UI as "notice" in GET /api/github/status.
+func TestStatusSaysWhyTheOldAppsSessionWasDropped(t *testing.T) {
+	for _, c := range []struct {
+		clientID string
+		want     string
+	}{{DefaultClientID, `{"configured":true,"deviceFlow":true,"notice":"reauthRepoAccess","source":null,"user":null}`}, {"cid", `{"configured":true,"deviceFlow":true,"source":null,"user":null}`}} {
+		state := t.TempDir()
+		writeSessionFor(t, state, oldClientID)
+		cfg := oauthCfg(fakeGithub(t, false))
+		cfg.ClientID = c.clientID
+		if _, body := newApp(Open(cfg, state)).call(t, "GET", "/api/github/status"); jsonOf(body) != c.want {
+			t.Fatal(c.clientID, jsonOf(body))
+		}
+	}
+}
+
 // device_sign_in_goes_to_the_web_host_not_the_api_host
 func TestDeviceSignInGoesToTheWebHostNotTheAPIHost(t *testing.T) {
 	cfg := oauthCfg(fakeGithub(t, false))

@@ -60,22 +60,26 @@ async function run() {
 
 <template>
   <div class="flex flex-col gap-2">
-    <div class="bg-elevated flex items-center gap-1 rounded-md">
-      <code class="min-w-0 flex-1 overflow-x-auto px-3 py-2 font-mono text-xs whitespace-nowrap">{{ command }}</code>
+    <!-- Command, copy and run on one line; Run is secondary so the step's own button stays the primary one. -->
+    <div class="bg-elevated flex items-center gap-1 rounded-md pe-1">
+      <code
+        class="min-w-0 flex-1 overflow-x-auto px-3 py-2 font-mono text-xs leading-5 whitespace-nowrap [scrollbar-width:none]"
+        >{{ command }}</code>
       <UButton
         color="neutral"
         variant="ghost"
         size="xs"
-        class="me-1"
         :icon="copied ? 'i-hugeicons-tick-02' : 'i-hugeicons-copy-01'"
         :aria-label="copied ? 'Copied' : `Copy ${what}`"
         :data-testid="copyTestid"
         @click="copy"
       />
-    </div>
-    <div v-if="runnable" class="flex flex-wrap items-center gap-2">
       <UButton
-        size="sm"
+        v-if="runnable"
+        color="neutral"
+        variant="outline"
+        size="xs"
+        class="shrink-0"
         icon="i-hugeicons-command-line"
         :label="runner ? 'Run' : 'Run in Terminal'"
         :loading="opening"
@@ -83,9 +87,7 @@ async function run() {
         :data-testid="copyTestid ? `${copyTestid}-run` : undefined"
         @click="run"
       />
-      <p v-if="opened" class="text-muted text-xs" aria-live="polite">
-        Opened in Terminal. Follow the steps there.
-      </p>
     </div>
+    <p v-if="opened" class="text-muted text-xs" aria-live="polite">Opened in Terminal. Follow the steps there.</p>
   </div>
 </template>

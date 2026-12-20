@@ -1068,24 +1068,38 @@ func (a *Auth) setPRDraft(nodeID string, toDraft bool) error {
 	payload, _ := json.Marshal(map[string]any{"query": query, "variables": map[string]string{"id": nodeID}})
 	var status int
 	var body []byte
-	if token := a.Token(); token != "" {
-		req, err := http.NewRequest(http.MethodPost, graphqlURL(a.api()), strings.NewReader(string(payload)))
-		if err != nil {
-			return unreachable(err)
+	token, err := a.Token()
+	if err != nil {
+		return err
+	}
+	if token != "" {
+		post := func(token string) error {
+			req, err := http.NewRequest(http.MethodPost, graphqlURL(a.api()), strings.NewReader(string(payload)))
+			if err != nil {
+				return unreachable(err)
+			}
+			req.Header.Set("Authorization", "Bearer "+token)
+			req.Header.Set("Content-Type", "application/json")
+			res, err := a.do(req)
+			if err != nil {
+				return err
+			}
+			if body, err = readBody(res); err != nil {
+				return err
+			}
+			status = res.StatusCode
+			if status == http.StatusUnauthorized {
+				a.SignOutIfToken(token)
+				return platform.Unauth(sessionExpired)
+			}
+			return nil
 		}
-		req.Header.Set("Authorization", "Bearer "+token)
-		req.Header.Set("Content-Type", "application/json")
-		res, err := a.do(req)
+		err := post(token)
+		if newer, ok := a.newerToken(token, err); ok {
+			err = post(newer)
+		}
 		if err != nil {
 			return err
-		}
-		if body, err = readBody(res); err != nil {
-			return err
-		}
-		status = res.StatusCode
-		if status == http.StatusUnauthorized {
-			a.SignOutIfToken(token)
-			return platform.Unauth("your GitHub session expired — sign in again")
 		}
 	} else {
 		if a.cliState().user == nil {
@@ -1792,7 +1806,11 @@ func (a *Auth) RawFile(repo, sha, path string) ([]byte, error) {
 	a.rawMu.Unlock()
 	apiPath := fmt.Sprintf("/repos/%s/contents/%s?ref=%s", repo, path, urlencode(sha))
 	var data []byte
-	if token := a.Token(); token != "" {
+	token, err := a.Token()
+	if err != nil {
+		return nil, err
+	}
+	if token != "" {
 		req, err := http.NewRequest(http.MethodGet, a.api()+apiPath, nil)
 		if err != nil {
 			return nil, unreachable(err)
@@ -1915,8 +1933,8 @@ func (a *Auth) DeployState(repo, sha string) DeployState {
 // the branch's `protected` flag and its rulesets (read concurrently); unknown on anything unclear or after
 // protectionTimeout. Never fails.
 func (a *Auth) MainProtection(repo, live string) BranchProtection {
-	token := a.Token()
-	if token == "" {
+	token, err := a.Token()
+	if err != nil || token == "" {
 		return ProtectionUnknown
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), protectionTimeout)

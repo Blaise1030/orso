@@ -5,9 +5,10 @@
 // machine's GitHub CLI login ("cli"). The CLI token is never read: the daemon only runs
 // `gh api ...` and lets git call `gh auth git-credential`.
 //
-// The session (token + profile) lives in {state dir}/github.json, mode 0600. The token goes to
-// the GitHub API as a bearer token and to git per command through GIT_CONFIG_* variables, so
-// it never appears in argv or in a repo's config.
+// The session (token, plus refresh token and expiry when the app issues them, client id and
+// profile) lives in {state dir}/github.json, mode 0600. The token goes to the GitHub API as a
+// bearer token and to git per command through GIT_CONFIG_* variables, so it never appears in
+// argv or in a repo's config.
 package github
 
 import (
@@ -19,10 +20,14 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log"
+	"math"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -33,8 +38,9 @@ import (
 
 const (
 	sessionFile = "github.json"
-	// repo: clone and push (private repos included). read:user: profile name for authorship.
-	scopes     = "repo read:user"
+	// repo: clone and push (private repos included), for a custom OAuth App. GitHub Apps ignore
+	// scope: their permissions are set on the app.
+	scopes     = "repo"
 	formType   = "application/x-www-form-urlencoded"
 	githubJSON = "application/vnd.github+json"
 	// How long a successful `gh api user` is reused.
@@ -44,11 +50,19 @@ const (
 	// Retry delay while serving the last good login through a transient gh failure.
 	cliStaleRetry = 10 * time.Second
 	reposPath     = "/user/repos?per_page=100&sort=pushed"
+	// A token expiring sooner is refreshed before use; the refresh gives up after refreshTimeout.
+	refreshWindow  = 5 * time.Minute
+	refreshTimeout = 10 * time.Second
+	// After a failed refresh, callers within refreshRetry reuse its outcome instead of asking again.
+	refreshRetry = 30 * time.Second
+	// How long a refused refresh token waits for another orso process to save the pair it just got.
+	refusedGrace   = time.Second
+	sessionExpired = "your GitHub session expired — sign in again"
 )
 
 // Config is src/config.rs GithubConfig.
 type Config struct {
-	ClientID string // OAuth App client id; "" disables device-flow sign-in
+	ClientID string // GitHub App (or OAuth App) client id; "" disables device-flow sign-in
 	APIURL   string // REST API base
 	WebURL   string // base for /login/device/code and /login/oauth/access_token
 	GitURL   string // base for clone URLs
@@ -56,11 +70,21 @@ type Config struct {
 	// Global git config file to read the commit identity from (tests); "" = the real one.
 	GitGlobalConfig string
 	GetCacheTTL     time.Duration
+	// AppSlug is the GitHub App's URL name, for the repository-access links; "" hides them.
+	// Flag --github-app-slug, env ORSO_GITHUB_APP_SLUG.
+	AppSlug string
 }
 
-// DefaultClientID is orso's GitHub OAuth App, for sign-in through the device flow (config.rs
-// DEFAULT_CLIENT_ID). Not a secret: the device flow uses no client secret.
-const DefaultClientID = "Ov23liUU4NzEYSAS8jY8"
+// DefaultClientID is orso's GitHub App, for sign-in through the device flow. Not a secret: the
+// device flow uses no client secret.
+const DefaultClientID = "Iv23li4VaFpvRceC7Baa"
+
+// DefaultAppSlug is orso's GitHub App's URL name; it defaults exactly when DefaultClientID does.
+const DefaultAppSlug = "projectorso"
+
+// oldClientID is the OAuth App orso signed in with before its GitHub App (F3.1): with
+// DefaultClientID, a session file with no client ID is this app's.
+const oldClientID = "Ov23liUU4NzEYSAS8jY8"
 
 // DefaultConfig matches GithubConfig::default().
 func DefaultConfig() Config {
@@ -94,6 +118,10 @@ type Status struct {
 	DeviceFlow bool    `json:"deviceFlow"` // a client id is configured
 	Source     *string `json:"source"`     // "oauth" or "cli"
 	User       *User   `json:"user"`
+	// ManageAccessURL is where to choose the repositories the app can use: set for a device-flow
+	// session when AppSlug is.
+	ManageAccessURL *string `json:"manageAccessUrl,omitempty"`
+	Notice          *string `json:"notice,omitempty"`
 }
 
 type DeviceStart struct {
@@ -174,9 +202,13 @@ func PRBody(changeTitle, description string) string {
 	return "Preview of change: " + strings.TrimSpace(changeTitle)
 }
 
+// session is the saved sign-in. The fields after Token are optional, so older files still parse.
 type session struct {
-	Token string `json:"token"`
-	User  User   `json:"user"`
+	Token        string    `json:"token"`
+	RefreshToken string    `json:"refreshToken,omitempty"`
+	ExpiresAt    time.Time `json:"expiresAt,omitzero"` // zero: never expires
+	ClientID     string    `json:"clientId,omitempty"` // the app the token was issued to
+	User         User      `json:"user"`
 }
 
 type pending struct {
@@ -217,9 +249,15 @@ type Auth struct {
 	mu      sync.Mutex // session and pending
 	session *session
 	pending *pending
+	notice  *string // Status.Notice while signed out; set by Open, cleared by sign-in
 
 	cliMu sync.Mutex // held across a gh refresh so concurrent callers share one
-	cli   *cliState
+	// Held across a token refresh so concurrent callers share one; never a.mu, so Status and
+	// Identity don't wait on the network.
+	refreshMu     sync.Mutex
+	refreshFailAt time.Time // the last failed refresh and its error, under refreshMu
+	refreshErr    error
+	cli           *cliState
 
 	applied   *Identity // the identity last written to the projects
 	appliedMu sync.Mutex
@@ -235,15 +273,39 @@ type rawFile struct {
 	data []byte
 }
 
-// Open loads a saved session from stateDir if there is one.
+// Open loads a saved session from stateDir if there is one. A session issued to another app than
+// cfg's is deleted (F3.1); one with no client ID gets cfg's written into it.
 func Open(cfg Config, stateDir string) *Auth {
 	a := &Auth{cfg: cfg, path: filepath.Join(stateDir, sessionFile), http: &http.Client{Timeout: 30 * time.Second}, cache: newGetCache(cfg.GetCacheTTL)}
-	if b, err := os.ReadFile(a.path); err == nil {
-		var s session
-		if json.Unmarshal(b, &s) == nil {
-			a.session = &s
+	b, err := os.ReadFile(a.path)
+	var s session
+	if err != nil || json.Unmarshal(b, &s) != nil {
+		return a
+	}
+	issuedTo := s.ClientID
+	if issuedTo == "" {
+		// Written before sessions named their app: under orso's app, by the old OAuth app.
+		issuedTo = cfg.ClientID
+		if cfg.ClientID == DefaultClientID {
+			issuedTo = oldClientID
 		}
 	}
+	if issuedTo != cfg.ClientID {
+		log.Printf("orso: signed out of GitHub: the saved sign-in was for another app (%q, running %q)", issuedTo, cfg.ClientID)
+		_ = os.Remove(a.path)
+		if issuedTo == oldClientID && cfg.ClientID == DefaultClientID {
+			a.notice = ptr("reauthRepoAccess") // F3.2
+		}
+		return a
+	}
+	if s.ClientID != cfg.ClientID {
+		s.ClientID = cfg.ClientID
+		// Best effort: unwritten, the next start stamps it again.
+		if b, err := json.MarshalIndent(s, "", "  "); err == nil {
+			_ = writePrivate(a.path, b)
+		}
+	}
+	a.session = &s
 	return a
 }
 
@@ -263,13 +325,17 @@ func ptr[T any](v T) *T { return &v }
 func (a *Auth) Status() Status {
 	deviceFlow := a.cfg.ClientID != ""
 	a.mu.Lock()
-	s := a.session
+	s, notice := a.session, a.notice
 	a.mu.Unlock()
 	if s != nil {
 		u := s.User
-		return Status{Configured: true, DeviceFlow: deviceFlow, Source: ptr("oauth"), User: &u}
+		st := Status{Configured: true, DeviceFlow: deviceFlow, Source: ptr("oauth"), User: &u}
+		if a.cfg.AppSlug != "" {
+			st.ManageAccessURL = ptr(a.web() + "/apps/" + url.PathEscape(a.cfg.AppSlug) + "/installations/new")
+		}
+		return st
 	}
-	st := Status{DeviceFlow: deviceFlow, User: a.cliState().user}
+	st := Status{DeviceFlow: deviceFlow, User: a.cliState().user, Notice: notice}
 	st.Configured = deviceFlow || st.User != nil
 	if st.User != nil {
 		st.Source = ptr("cli")
@@ -366,14 +432,170 @@ func (a *Auth) runGh(args []string, timeout time.Duration, input []byte) (ghOutp
 	return ghOutput{code: cmd.ProcessState.ExitCode(), stdout: stdout.Bytes(), stderr: strings.TrimSpace(stderr.String())}, nil
 }
 
-// Token is the device-flow session token, "" without one.
-func (a *Auth) Token() string {
+// Token returns a usable session token, refreshing first when it expires within 5 minutes (F2).
+// "" with nil error means no device-flow session. Errors follow F2.4 and F2.5.
+func (a *Auth) Token() (string, error) {
 	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.session == nil {
+	s := a.session
+	a.mu.Unlock()
+	if !s.due() {
+		return s.token(), nil
+	}
+	a.refreshMu.Lock()
+	defer a.refreshMu.Unlock()
+	// Another caller, or another orso process, may have refreshed it meanwhile (F2.2, F2.3).
+	if s = a.reload(); !s.due() {
+		return s.token(), nil
+	}
+	if time.Since(a.refreshFailAt) < refreshRetry {
+		return failedOutcome(s, a.refreshErr)
+	}
+	return a.refresh(s)
+}
+
+func (s *session) token() string {
+	if s == nil {
 		return ""
 	}
-	return a.session.Token
+	return s.Token
+}
+
+// due: s expires within refreshWindow and can be refreshed (F2.1, F2.6).
+func (s *session) due() bool {
+	return s != nil && s.RefreshToken != "" && !s.ExpiresAt.IsZero() && time.Until(s.ExpiresAt) < refreshWindow
+}
+
+// reload is the session after adopting the session file's, if another orso process saved another token.
+func (a *Auth) reload() *session {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.adoptFile()
+	return a.session
+}
+
+// adoptFile takes the session file's session when it holds another token than this one. Signed
+// out here, it stays signed out. a.mu must be held. shortcut: it doesn't check the file's client
+// ID (Open does, on start), so another orso process on another app can hand over its session until
+// the next restart; check it here if two apps ever share a projects folder.
+func (a *Auth) adoptFile() {
+	if a.session == nil {
+		return
+	}
+	b, err := os.ReadFile(a.path)
+	var s session
+	if err == nil && json.Unmarshal(b, &s) == nil && s.Token != "" && s.Token != a.session.Token {
+		a.session = &s
+	}
+}
+
+// refresh trades s's refresh token for a new pair and saves it (F2.1). Under refreshMu.
+func (a *Auth) refresh(s *session) (string, error) {
+	clientID := s.ClientID
+	if clientID == "" {
+		clientID = a.cfg.ClientID
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), refreshTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, a.web()+"/login/oauth/access_token", strings.NewReader(form([][2]string{
+		{"client_id", clientID}, {"grant_type", "refresh_token"}, {"refresh_token", s.RefreshToken},
+	})))
+	if err != nil {
+		return a.refreshFailed(s, err)
+	}
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Content-Type", formType)
+	req.Header.Set("User-Agent", "orso")
+	asked := time.Now()
+	res, err := a.http.Do(req)
+	if err != nil {
+		return a.refreshFailed(s, err)
+	}
+	var tok struct {
+		AccessToken  string `json:"access_token"`
+		RefreshToken string `json:"refresh_token"`
+		ExpiresIn    uint64 `json:"expires_in"`
+		Error        string `json:"error"`
+	}
+	err = json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&tok)
+	res.Body.Close()
+	switch {
+	case tok.Error == "bad_refresh_token": // F2.4: spent or expired, unless another orso process replaced it
+		// That process may have spent it a moment ago and not saved its new pair yet.
+		for deadline := time.Now().Add(refusedGrace); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+			if t := a.reload().token(); t != s.Token {
+				return t, nil
+			}
+		}
+		if a.SignOutIfToken(s.Token) {
+			return "", platform.Unauth(sessionExpired)
+		}
+		return a.reload().token(), nil
+	case err != nil || !success(res.StatusCode) || tok.AccessToken == "":
+		return a.refreshFailed(s, fmt.Errorf("GitHub answered %s %s", statusText(res.StatusCode), tok.Error))
+	}
+	next := session{Token: tok.AccessToken, RefreshToken: tok.RefreshToken, ExpiresAt: expiresAt(asked, tok.ExpiresIn), ClientID: clientID, User: s.User}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.session == nil || a.session.Token != s.Token {
+		return a.session.token(), nil // signed out or signed in again meanwhile
+	}
+	if b, err := json.MarshalIndent(next, "", "  "); err == nil {
+		// A failed write still leaves the new pair in use here; the next start signs in again.
+		_ = writePrivate(a.path, b)
+	}
+	a.session, a.refreshFailAt = &next, time.Time{}
+	return next.Token, nil
+}
+
+// refreshFailed records that asking GitHub failed, for refreshRetry, and returns the outcome.
+// Under refreshMu.
+func (a *Auth) refreshFailed(s *session, err error) (string, error) {
+	a.refreshFailAt, a.refreshErr = time.Now(), err
+	return failedOutcome(s, err)
+}
+
+// failedOutcome: a refresh that failed for any reason but a refused refresh token never signs
+// out. s's token serves until it expires (F2.5).
+func failedOutcome(s *session, err error) (string, error) {
+	if time.Now().Before(s.ExpiresAt) {
+		return s.Token, nil
+	}
+	return "", unreachable(err)
+}
+
+// expiresAt is when a token GitHub issued at asked, valid for `in` seconds, expires; zero (never)
+// for 0 or a time too large for a time.Duration.
+func expiresAt(asked time.Time, in uint64) time.Time {
+	if in > 0 && in < math.MaxInt64/uint64(time.Second) {
+		return asked.Add(time.Duration(in) * time.Second)
+	}
+	return time.Time{}
+}
+
+func isExpired(err error) bool {
+	var e *platform.Error
+	return errors.As(err, &e) && e.Message == sessionExpired
+}
+
+// newerToken is the token to retry with after GitHub answered token with err: a 401 that left
+// the session in place with another token (F2.4: another orso process refreshed it).
+func (a *Auth) newerToken(token string, err error) (string, bool) {
+	if !isExpired(err) {
+		return "", false
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.session == nil || a.session.Token == token {
+		return "", false
+	}
+	return a.session.Token, true
+}
+
+// HasToken reports whether a device-flow session exists, without refreshing or any network call.
+func (a *Auth) HasToken() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.session != nil
 }
 
 // Identity is the signed-in person's commit identity, or OrsoIdentity. With the GitHub CLI it
@@ -409,11 +631,15 @@ func (a *Auth) CloneURL(repo string) string {
 
 // GitEnv authenticates git to git_url with the session token, else through gh.
 func (a *Auth) GitEnv() ([]string, error) {
-	if t := a.Token(); t != "" {
+	t, err := a.Token()
+	if t != "" {
 		return GitAuthEnv(a.cfg.GitURL, t), nil
 	}
-	if a.cliState().user != nil {
+	if a.cliState().user != nil { // also when the session just expired, as when signed out
 		return GitCLIEnv(a.cfg.GitURL, a.cfg.GhPath), nil
+	}
+	if err != nil {
+		return nil, err
 	}
 	return nil, NotSignedIn()
 }
@@ -493,6 +719,7 @@ func (a *Auth) PollDevice() (*PollOutcome, error) {
 	deviceCode := p.deviceCode
 	a.mu.Unlock()
 
+	asked := time.Now() // the token's lifetime counts from GitHub's answer, not after fetchUser
 	res, err := a.postForm(a.web()+"/login/oauth/access_token", form([][2]string{
 		{"client_id", clientID}, {"device_code", deviceCode}, {"grant_type", "urn:ietf:params:oauth:grant-type:device_code"},
 	}))
@@ -501,6 +728,8 @@ func (a *Auth) PollDevice() (*PollOutcome, error) {
 	}
 	var tok struct {
 		AccessToken      *string `json:"access_token"`
+		RefreshToken     string  `json:"refresh_token"`
+		ExpiresIn        uint64  `json:"expires_in"` // seconds; 0 when the token never expires
 		Error            *string `json:"error"`
 		ErrorDescription *string `json:"error_description"`
 		Interval         *uint64 `json:"interval"`
@@ -514,7 +743,8 @@ func (a *Auth) PollDevice() (*PollOutcome, error) {
 			a.clearPending(deviceCode)
 			return nil, err
 		}
-		ok, err := a.commitSession(deviceCode, session{Token: *tok.AccessToken, User: user})
+		s := session{Token: *tok.AccessToken, RefreshToken: tok.RefreshToken, ExpiresAt: expiresAt(asked, tok.ExpiresIn), ClientID: clientID, User: user}
+		ok, err := a.commitSession(deviceCode, s)
 		switch {
 		case err != nil:
 			a.clearPending(deviceCode)
@@ -556,7 +786,7 @@ func (a *Auth) PollDevice() (*PollOutcome, error) {
 	// Terminal: incorrect_device_code, device_flow_disabled, bad credentials, ...
 	a.clearPending(deviceCode)
 	if errCode == "device_flow_disabled" {
-		return nil, githubErr(`Device Flow is not enabled for this GitHub OAuth App: tick "Enable Device Flow" in its settings`)
+		return nil, githubErr(`Device Flow is not enabled for this GitHub App (or OAuth App): tick "Enable Device Flow" in its settings`)
 	}
 	why := "no token in the response"
 	if tok.ErrorDescription != nil {
@@ -584,9 +814,11 @@ func (a *Auth) SignOut() {
 }
 
 // SignOutIfToken clears the session (and its file) only if it holds token; reports whether it did.
+// A session file holding another token (another orso process refreshed it) is taken instead (F2.4).
 func (a *Auth) SignOutIfToken(token string) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	a.adoptFile()
 	if a.session == nil || a.session.Token != token {
 		return false
 	}
@@ -611,7 +843,7 @@ func (a *Auth) commitSession(deviceCode string, s session) (bool, error) {
 	if err := writePrivate(a.path, b); err != nil {
 		return false, err
 	}
-	a.session, a.pending = &s, nil
+	a.session, a.pending, a.notice = &s, nil, nil
 	return true, nil
 }
 
@@ -620,12 +852,12 @@ func writePrivate(path string, b []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return platform.FromIO(err)
 	}
-	tmp := path + ".tmp"
-	_ = os.Remove(tmp) // a leftover could carry looser permissions; O_EXCL also refuses a symlink
-	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	// 0600 under a fresh name (O_EXCL, so never a symlink), so two orso processes never share one.
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
 	if err != nil {
 		return platform.FromIO(err)
 	}
+	tmp := f.Name()
 	_, err = f.Write(b)
 	if cerr := f.Close(); err == nil {
 		err = cerr
@@ -640,7 +872,8 @@ func writePrivate(path string, b []byte) error {
 	return nil
 }
 
-// Repos lists the repositories the user can access, most recently pushed first (first 100).
+// Repos lists the repositories the user can access, most recently pushed first (the first 100
+// from /user/repos; with a GitHub App token, every repository its installations reach).
 func (a *Auth) Repos() ([]RepoInfo, error) {
 	r, _, err := a.ReposChecked()
 	return r, err
@@ -649,30 +882,117 @@ func (a *Auth) Repos() ([]RepoInfo, error) {
 // ReposChecked is Repos, also reporting whether this call cleared the session (or the cached
 // CLI login) because GitHub or gh said it was no longer signed in.
 func (a *Auth) ReposChecked() ([]RepoInfo, bool, error) {
-	token := a.Token()
+	token, err := a.Token()
+	if isExpired(err) {
+		return nil, true, githubErr(sessionExpired).WithStatus(400) // Token cleared the session
+	}
+	if err != nil {
+		return nil, false, err
+	}
 	if token == "" {
 		return a.cliRepos()
 	}
-	req, _ := http.NewRequest(http.MethodGet, a.api()+reposPath, nil)
+	repos, cleared, err := a.reposWith(token)
+	if newer, ok := a.newerToken(token, err); ok {
+		return a.reposWith(newer)
+	}
+	return repos, cleared, err
+}
+
+// reposWith is ReposChecked with token.
+func (a *Auth) reposWith(token string) ([]RepoInfo, bool, error) {
+	if strings.HasPrefix(token, "ghu_") {
+		return a.installationRepos(token)
+	}
+	var repos []apiRepo
+	if cleared, err := a.tokenGet(token, reposPath, &repos); err != nil {
+		return nil, cleared, err
+	}
+	return infos(repos), false, nil
+}
+
+// installationRepos lists what a GitHub App's user token (ghu_) can reach through the app's
+// installations, most recently pushed first. /user/repos would also list every public repository
+// the user can read, which the app can't write to.
+func (a *Auth) installationRepos(token string) ([]RepoInfo, bool, error) {
+	type installation struct {
+		ID uint64 `json:"id"`
+	}
+	installs, cleared, err := tokenAll(a, token, "/user/installations", func(p struct {
+		Installations []installation `json:"installations"`
+	}) []installation {
+		return p.Installations
+	})
+	if err != nil {
+		return nil, cleared, err
+	}
+	var repos []apiRepo
+	for _, in := range installs {
+		page, cleared, err := tokenAll(a, token, fmt.Sprintf("/user/installations/%d/repositories", in.ID), func(p struct {
+			Repositories []apiRepo `json:"repositories"`
+		}) []apiRepo {
+			return p.Repositories
+		})
+		if errors.Is(err, errRefused) {
+			continue // suspended, or an org whose SAML session has lapsed: list the others
+		}
+		if err != nil {
+			return nil, cleared, err
+		}
+		repos = append(repos, page...)
+	}
+	// RFC 3339 times in UTC sort as strings; never pushed goes last.
+	sort.SliceStable(repos, func(i, j int) bool {
+		pi, pj := repos[i].PushedAt, repos[j].PushedAt
+		return pi != nil && (pj == nil || *pi > *pj)
+	})
+	return infos(repos), false, nil
+}
+
+// tokenAll is every item of a paginated list at path (no query), as getAll, but read with token
+// directly through tokenGet: getAll's 401 can't report a cleared session, and the list should be
+// fresh each time it opens.
+func tokenAll[P, T any](a *Auth, token, path string, items func(P) []T) ([]T, bool, error) {
+	all := []T{}
+	for page := 1; page <= maxPages; page++ {
+		var p P
+		if cleared, err := a.tokenGet(token, fmt.Sprintf("%s?per_page=%d&page=%d", path, pageSize, page), &p); err != nil {
+			return nil, cleared, err
+		}
+		batch := items(p)
+		all = append(all, batch...)
+		if len(batch) < pageSize {
+			break
+		}
+	}
+	return all, false, nil
+}
+
+// tokenGet is a GET of path with token, uncached. A 401 forgets the session so the UI offers
+// sign-in, and reports whether it did.
+func (a *Auth) tokenGet(token, path string, v any) (bool, error) {
+	req, _ := http.NewRequest(http.MethodGet, a.api()+path, nil)
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Accept", githubJSON)
 	res, err := a.do(req)
 	if err != nil {
-		return nil, false, err
+		return false, err
 	}
 	if res.StatusCode == http.StatusUnauthorized {
 		res.Body.Close()
-		// Revoked or expired token: forget the session so the UI offers sign-in. Only if it is
-		// still the rejected token: a slow 401 must not wipe a newer session.
+		// Revoked or expired token: only if it is still the rejected token, so a slow 401 can't
+		// wipe a newer session.
 		cleared := a.SignOutIfToken(token)
-		return nil, cleared, githubErr("your GitHub session expired — sign in again").WithStatus(400)
+		return cleared, githubErr(sessionExpired).WithStatus(400)
 	}
-	var repos []apiRepo
-	if err := parse(res, &repos); err != nil {
-		return nil, false, err
+	if res.StatusCode == http.StatusForbidden || res.StatusCode == http.StatusNotFound {
+		return false, fmt.Errorf("%w: %w", errRefused, parse(res, v))
 	}
-	return infos(repos), false, nil
+	return false, parse(res, v)
 }
+
+// errRefused marks a tokenGet that GitHub answered 403 or 404; it wraps the usual error.
+var errRefused = errors.New("GitHub refused")
 
 func infos(repos []apiRepo) []RepoInfo {
 	out := make([]RepoInfo, len(repos))
@@ -802,11 +1122,17 @@ func (a *Auth) EnsureHead(repo string, number uint64, headSHA string) error {
 
 // getJSON is a GET of path: with a token through the GET cache, through `gh api` without.
 func (a *Auth) getJSON(path string, v any) error {
-	token := a.Token()
+	token, err := a.Token()
+	if err != nil {
+		return err
+	}
 	if token == "" {
 		return a.apiJSON(http.MethodGet, path, nil, v)
 	}
 	body, err := a.cachedGet(token, path)
+	if newer, ok := a.newerToken(token, err); ok {
+		body, err = a.cachedGet(newer, path)
+	}
 	if err != nil {
 		return err
 	}
@@ -867,7 +1193,7 @@ func (a *Auth) storeGet(res *http.Response, token, url, key string) ([]byte, err
 	}
 	if res.StatusCode == http.StatusUnauthorized {
 		a.SignOutIfToken(token)
-		return nil, platform.Unauth("your GitHub session expired — sign in again")
+		return nil, platform.Unauth(sessionExpired)
 	}
 	if !success(res.StatusCode) {
 		return nil, githubError(res.StatusCode, body)
@@ -915,29 +1241,16 @@ func (a *Auth) apiRaw(method, path string, body any) (int, []byte, error) {
 			return 0, nil, platform.BadReq(err.Error())
 		}
 	}
-	if token := a.Token(); token != "" {
-		req, err := http.NewRequest(method, a.api()+path, bytes.NewReader(input))
-		if err != nil {
-			return 0, nil, unreachable(err)
+	token, err := a.Token()
+	if err != nil {
+		return 0, nil, err
+	}
+	if token != "" {
+		status, out, err := a.tokenRaw(token, method, path, body != nil, input)
+		if newer, ok := a.newerToken(token, err); ok {
+			return a.tokenRaw(newer, method, path, body != nil, input)
 		}
-		req.Header.Set("Authorization", "Bearer "+token)
-		req.Header.Set("Accept", githubJSON)
-		if body != nil {
-			req.Header.Set("Content-Type", "application/json")
-		}
-		res, err := a.do(req)
-		if err != nil {
-			return 0, nil, err
-		}
-		out, err := readBody(res)
-		if err != nil {
-			return 0, nil, err
-		}
-		if res.StatusCode == http.StatusUnauthorized {
-			a.SignOutIfToken(token)
-			return 0, nil, platform.Unauth("your GitHub session expired — sign in again")
-		}
-		return res.StatusCode, out, nil
+		return status, out, err
 	}
 	if a.cliState().user == nil {
 		return 0, nil, NotSignedIn()
@@ -961,6 +1274,32 @@ func (a *Auth) apiRaw(method, path string, body any) (int, []byte, error) {
 		return status, out.stdout, nil
 	}
 	return 0, nil, githubErr("GitHub CLI: " + firstRunes(out.stderr, 300))
+}
+
+// tokenRaw is apiRaw's REST call with token; input is the JSON body when hasBody.
+func (a *Auth) tokenRaw(token, method, path string, hasBody bool, input []byte) (int, []byte, error) {
+	req, err := http.NewRequest(method, a.api()+path, bytes.NewReader(input))
+	if err != nil {
+		return 0, nil, unreachable(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Accept", githubJSON)
+	if hasBody {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	res, err := a.do(req)
+	if err != nil {
+		return 0, nil, err
+	}
+	out, err := readBody(res)
+	if err != nil {
+		return 0, nil, err
+	}
+	if res.StatusCode == http.StatusUnauthorized {
+		a.SignOutIfToken(token)
+		return 0, nil, platform.Unauth(sessionExpired)
+	}
+	return res.StatusCode, out, nil
 }
 
 func success(status int) bool { return status >= 200 && status < 300 }
