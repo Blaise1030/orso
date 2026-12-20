@@ -636,10 +636,7 @@ func (r *Registry) Delete(id string) error {
 			log.Printf("orso: deleted project %s but could not clean %s: %v", id, trash, err)
 		}
 	}
-	state := filepath.Join(r.dir, StateDir, id)
-	if err := os.RemoveAll(state); err != nil {
-		log.Printf("orso: deleted project %s but could not clean %s: %v", id, state, err)
-	}
+	r.dropState(project, false)
 	return nil
 }
 
@@ -651,11 +648,24 @@ func (r *Registry) forget(i int) error {
 		r.projects = append(r.projects[:i:i], append([]Project{project}, r.projects[i:]...)...)
 		return err
 	}
-	state := filepath.Join(r.dir, StateDir, project.ID)
-	if err := os.RemoveAll(state); err != nil {
-		log.Printf("orso: removed project %s but could not clean %s: %v", project.ID, state, err)
-	}
+	r.dropState(project, true)
 	return nil
+}
+
+// dropState best-effort removes a dropped project's daemon state and its combine worktrees
+// (changes keeps them in StateDir/combine/{id}). When the folder is kept, git's entries for
+// those worktrees are pruned from it too.
+func (r *Registry) dropState(p Project, keptDir bool) {
+	for _, dir := range []string{filepath.Join(r.dir, StateDir, p.ID), filepath.Join(r.dir, StateDir, "combine", p.ID)} {
+		if err := os.RemoveAll(dir); err != nil {
+			log.Printf("orso: removed project %s but could not clean %s: %v", p.ID, dir, err)
+		}
+	}
+	if keptDir {
+		if _, err := platform.Run(p.Dir, "worktree", "prune"); err != nil {
+			log.Printf("orso: removed project %s but could not prune its worktrees: %v", p.ID, err)
+		}
+	}
 }
 
 // OpenLocal adds an existing git repository on this machine as a project, where it is. Opening

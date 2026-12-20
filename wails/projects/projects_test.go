@@ -322,6 +322,46 @@ func TestDeleteOfProjectWhoseDirVanishedDropsTheEntry(t *testing.T) {
 	}
 }
 
+// An open combine is a git worktree at .orso/combine/{project}/{id} (see changes/sessions.go).
+func TestDeleteRemovesTheProjectsCombineWorktrees(t *testing.T) {
+	tmp := t.TempDir()
+	a := app(t, tmp)
+	id := a.create(t, "Combined")["id"].(string)
+	combine := filepath.Join(tmp, ".orso", "combine", id)
+	gitCLI(t, filepath.Join(tmp, id), "worktree", "add", "--detach", "--quiet", filepath.Join(combine, "abc"), "HEAD")
+
+	if status, v := a.call("DELETE", "/api/projects/"+id+"?confirm=true", nil); status != http.StatusOK {
+		t.Fatal(status, v)
+	}
+	if exists(combine) {
+		t.Fatal("the combine worktree outlived its project")
+	}
+}
+
+func TestRemovingALocalProjectRemovesItsCombinesAndPrunesTheirWorktreeEntries(t *testing.T) {
+	tmp := t.TempDir()
+	projects := filepath.Join(tmp, "projects")
+	a := app(t, projects)
+	repo := filepath.Join(tmp, "repo")
+	os.Mkdir(repo, 0o755)
+	gitCLI(t, repo, "init", "--quiet")
+	gitCLI(t, repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "--allow-empty", "-m", "init")
+	_, body := a.call("POST", "/api/projects/open", map[string]any{"path": repo})
+	id := body["id"].(string)
+	combine := filepath.Join(projects, ".orso", "combine", id)
+	gitCLI(t, repo, "worktree", "add", "--detach", "--quiet", filepath.Join(combine, "abc"), "HEAD")
+
+	if status, v := a.call("DELETE", "/api/projects/"+id+"?confirm=true", nil); status != http.StatusOK {
+		t.Fatal(status, v)
+	}
+	if exists(combine) {
+		t.Fatal("the combine worktree outlived its project")
+	}
+	if exists(filepath.Join(repo, ".git", "worktrees", "abc")) {
+		t.Fatal("the combine's worktree entry was left in the kept folder")
+	}
+}
+
 func TestTrashLeftoversArePurgedOnStart(t *testing.T) {
 	tmp := t.TempDir()
 	leftover := filepath.Join(tmp, ".orso/trash/old-1")
