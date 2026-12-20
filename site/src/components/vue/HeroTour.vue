@@ -114,7 +114,7 @@ onBeforeUnmount(() => {
             :variant="index === active ? 'soft' : 'ghost'"
             :aria-label="showLabel(slide)"
             :aria-current="index === active ? 'true' : undefined"
-            class="press relative shrink-0 overflow-hidden rounded-sm px-1 py-1.5 text-label sm:rounded-md md:px-2 md:py-1"
+            class="press relative shrink-0 overflow-hidden rounded-sm px-1 py-1.5 text-label ring-1 ring-inset ring-line-strong sm:rounded-md md:px-2 md:py-1"
             @click="go(index)"
           >
             {{ slide.label }}
