@@ -93,10 +93,12 @@ export type GithubStub = {
   setPullsStatus: (status: number | null) => void;
   /** Change PR state / checks / reviews / deployment served by the status endpoints. */
   setPrStatus: (patch: PrStatusPatch) => void;
-  /** `GET /repos/{o}/{r}/branches/main/protection`: 200 when true (default), 404 when false. */
+  /** `protected` in `GET /repos/{o}/{r}/branches/main`: true by default. */
   setMainProtected: (isProtected: boolean) => void;
-  /** Number of branch-protection lookups the daemon made. */
+  /** Number of branch-protection lookups the daemon made (its `rules/branches/main` reads). */
   protectionGets: () => number;
+  /** Requests to the classic `…/branches/main/protection`, which needs Administration (answered 500). */
+  adminProtectionGets: () => number;
   /** `GET /repos/{o}/{r}/rules/branches/main`: a `pull_request` rule when true, else `[]`. */
   setMainRulesetRequiresPr: (requiresPr: boolean) => void;
   /** PR node ids of every GraphQL `markPullRequestReadyForReview` mutation received. */
@@ -156,6 +158,7 @@ export function startGithubStub(
   let pullsStatus: number | null = null;
   let mainProtected = true;
   let protectionGetCount = 0;
+  let adminProtectionGetCount = 0;
   let rulesetRequiresPr = false;
   let graphqlStatus: number | null = null;
   const readyCalls: string[] = [];
@@ -349,24 +352,24 @@ export function startGithubStub(
       return;
     }
 
-    if (
-      req.method === "GET" &&
-      /^\/repos\/[^/]+\/[^/]+\/branches\/main\/protection$/.test(url.pathname)
-    ) {
+    if (/^\/repos\/[^/]+\/[^/]+\/branches\/main\/protection$/.test(url.pathname)) {
+      adminProtectionGetCount += 1;
+      sendJson(res, 500, { message: "the classic protection endpoint needs Administration" });
+      return;
+    }
+
+    // shortcut: main's tip is a commit no clone has, so Get latest always looks needed, as when
+    // this route was a 404; serve the bare remote's real tip when a spec tests "Already up to date".
+    if (req.method === "GET" && /^\/repos\/[^/]+\/[^/]+\/branches\/main$/.test(url.pathname)) {
       if (auth !== `Bearer ${STUB_TOKEN}`) {
-        res.writeHead(401, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ message: "Bad credentials" }));
+        sendJson(res, 401, { message: "Bad credentials" });
         return;
       }
-      protectionGetCount += 1;
-      res.writeHead(mainProtected ? 200 : 404, { "Content-Type": "application/json" });
-      res.end(
-        JSON.stringify(
-          mainProtected
-            ? { required_pull_request_reviews: { required_approving_review_count: 1 } }
-            : { message: "Branch not protected" },
-        ),
-      );
+      sendJson(res, 200, {
+        name: "main",
+        commit: { sha: STUB_HEAD_SHA },
+        protected: mainProtected,
+      });
       return;
     }
 
@@ -374,6 +377,7 @@ export function startGithubStub(
       req.method === "GET" &&
       /^\/repos\/[^/]+\/[^/]+\/rules\/branches\/main$/.test(url.pathname)
     ) {
+      protectionGetCount += 1;
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(
         JSON.stringify(
@@ -744,6 +748,7 @@ export function startGithubStub(
           mainProtected = isProtected;
         },
         protectionGets: () => protectionGetCount,
+        adminProtectionGets: () => adminProtectionGetCount,
         setMainRulesetRequiresPr: (requiresPr) => {
           rulesetRequiresPr = requiresPr;
         },

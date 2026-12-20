@@ -137,19 +137,19 @@ describe("githubStub", () => {
     }
   });
 
-  it("serves main branch protection as 200 or 404", async () => {
+  it("serves main's protection in the branch, and 500 for the classic /protection endpoint", async () => {
     const stub = await startGithubStub();
     try {
-      const get = () =>
-        fetch(`${stub.baseUrl}/repos/acme/site/branches/main/protection`, {
+      const get = (path: string) =>
+        fetch(`${stub.baseUrl}/repos/acme/site/branches/main${path}`, {
           headers: { Authorization: `Bearer ${STUB_TOKEN}` },
         });
-      expect((await get()).status).toBe(200);
+      expect(await (await get("")).json()).toMatchObject({ name: "main", protected: true });
       stub.setMainProtected(false);
-      const res = await get();
-      expect(res.status).toBe(404);
-      expect(await res.json()).toMatchObject({ message: "Branch not protected" });
-      expect(stub.protectionGets()).toBe(2);
+      expect(await (await get("")).json()).toMatchObject({ name: "main", protected: false });
+      expect(stub.adminProtectionGets()).toBe(0);
+      expect((await get("/protection")).status).toBe(500);
+      expect(stub.adminProtectionGets()).toBe(1);
     } finally {
       await stub.close();
     }

@@ -62,8 +62,10 @@ test("unprotected main: hint after share, dismissal survives reload", async ({
   // Shared and up to date: there is nothing left to push, so Share steps aside.
   await expect(page.getByTestId("share-preview")).toBeHidden();
   await expect(page.getByTestId("task-status-hint")).toBeHidden();
-  // Dismissed: the daemon no longer asks GitHub at all.
+  // Dismissed: the daemon no longer checks protection.
   expect(github.protectionGets()).toBe(1);
+  // Never the classic endpoint, which needs Administration access.
+  expect(github.adminProtectionGets()).toBe(0);
 });
 
 test("protected main: no hint after share", async ({ page, orso }) => {
@@ -77,6 +79,7 @@ test("protected main: no hint after share", async ({ page, orso }) => {
   await expect(page.getByTestId("share-preview")).toBeHidden();
   await expect(page.getByTestId("task-status-hint")).toBeHidden();
   expect(orso.github.protectionGets()).toBeGreaterThan(0);
+  expect(orso.github.adminProtectionGets()).toBe(0);
 });
 
 test("main protected by a ruleset requiring PRs: no hint after share", async ({
@@ -94,4 +97,5 @@ test("main protected by a ruleset requiring PRs: no hint after share", async ({
   await expect(page.getByTestId("share-preview")).toBeHidden();
   await expect(page.getByTestId("task-status-hint")).toBeHidden();
   expect(orso.github.protectionGets()).toBeGreaterThan(0);
+  expect(orso.github.adminProtectionGets()).toBe(0);
 });
