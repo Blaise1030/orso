@@ -220,7 +220,7 @@ function goBack() {
       :data-tauri-drag-region="macDesktop ? 'deep' : undefined"
       data-testid="app-settings-header"
     >
-      <div class="bg-island/90 border-default shadow-pill flex items-center gap-1 rounded-full border p-1 pe-3 backdrop-blur-xl" data-pill>
+      <div class="bg-island/90 border-default shadow-pill flex items-center gap-1 rounded-full border px-1 py-0.5 pe-3 backdrop-blur-xl" data-pill>
         <UButton
           color="neutral"
           variant="ghost"

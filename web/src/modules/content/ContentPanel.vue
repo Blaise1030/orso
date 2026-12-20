@@ -603,7 +603,7 @@ function askAI(text: string) {
         :class="showSplit ? 'end-2' : 'end-[max(0.45rem,var(--shell-chat,0px))]'"
         data-full-bleed
       >
-        <div class="bg-island/90 backdrop-blur-xl border border-default rounded-full shadow-pill flex items-center p-1 pointer-events-auto min-w-0 gap-1 ps-2 pe-2" data-pill>
+        <div class="bg-island/90 backdrop-blur-xl border border-default rounded-full shadow-pill flex items-center px-1 py-0.5 pointer-events-auto min-w-0 gap-1 ps-2 pe-2" data-pill>
         <UButton type="button" color="neutral" variant="ghost" size="sm" square icon="i-hugeicons-arrow-left-01" :aria-label="backLabel" :title="backLabel" data-testid="content-back" @click="backToList" />
         <template v-if="store.entry">
           <div class="flex min-w-0 items-center gap-1 px-1">
@@ -627,7 +627,7 @@ function askAI(text: string) {
         </template>
         </div>
         <template v-if="store.entry">
-          <div class="bg-island/90 backdrop-blur-xl border border-default rounded-full shadow-pill flex items-center p-1 pointer-events-auto ml-auto shrink-0 gap-1 empty:hidden" data-pill>
+          <div class="bg-island/90 backdrop-blur-xl border border-default rounded-full shadow-pill flex items-center px-1 py-0.5 pointer-events-auto ml-auto shrink-0 gap-1 empty:hidden" data-pill>
             <span v-if="wordCount !== null" class="text-muted hidden px-2 text-xs @lg/inset:inline" data-testid="content-word-count">{{ wordCount }} {{ wordCount === 1 ? "word" : "words" }}</span>
             <UButton
               v-if="openEntryCollection?.hasPreviewPath === true"

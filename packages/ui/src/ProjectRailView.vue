@@ -69,7 +69,7 @@ const tabUi = (active: boolean) => ({
 const current = "bg-white text-highlighted font-medium ring ring-default hover:bg-white dark:bg-accented dark:hover:bg-accented";
 const idle = "text-muted hover:text-highlighted hover:bg-transparent";
 /** Each end of the rail is a floating card on the canvas. */
-const card = "bg-island/90 backdrop-blur-xl border border-default rounded-full shadow-pill flex items-center p-1";
+const card = "bg-island/90 backdrop-blur-xl border border-default rounded-full shadow-pill flex items-center px-1 py-0.5";
 </script>
 
 <template>

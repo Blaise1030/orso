@@ -92,7 +92,7 @@ function onNewChange() {
 
 /** The list opens centred on the screen, like the app's command palette; keeps the testid the e2e specs drive. */
 const modalUi = {
-  overlay: "bg-transparent bg-[linear-gradient(to_bottom,var(--background),transparent_50%)] backdrop-blur-xl place-items-start justify-items-center pt-[15vh] sm:pt-[15vh]",
+  overlay: "bg-transparent bg-[linear-gradient(to_bottom,var(--background),color-mix(in_oklab,var(--background)_75%,transparent)_50%,color-mix(in_oklab,var(--background)_60%,transparent))] backdrop-blur-xl place-items-start justify-items-center pt-[15vh] sm:pt-[15vh]",
   content: "sm:max-w-2xl bg-transparent ring-0 shadow-none",
   body: "p-0",
 };

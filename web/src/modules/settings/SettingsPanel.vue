@@ -74,11 +74,11 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
   <div class="relative flex h-full min-h-0 flex-col" data-testid="settings-panel">
     <template v-if="store.doc">
       <header class="pointer-events-none absolute start-2 end-[max(0.45rem,var(--shell-chat,0px))] top-(--shell-top) z-10 flex items-center justify-between gap-2" data-full-bleed>
-        <div class="bg-island/90 backdrop-blur-xl border border-default rounded-full shadow-pill flex items-center p-1 pointer-events-auto min-w-0 gap-1 ps-2 pe-2" data-pill>
+        <div class="bg-island/90 backdrop-blur-xl border border-default rounded-full shadow-pill flex items-center px-1 py-0.5 pointer-events-auto min-w-0 gap-1 ps-2 pe-2" data-pill>
         <h2 class="text-highlighted truncate px-1 text-sm font-medium" data-testid="settings-file">{{ store.file }}</h2>
         <UBadge color="neutral" variant="subtle" size="sm" icon="i-hugeicons-git-branch" :label="store.doc.branch" class="min-w-0 truncate" />
         </div>
-        <div class="bg-island/90 backdrop-blur-xl border border-default rounded-full shadow-pill flex items-center p-1 pointer-events-auto ml-auto shrink-0 gap-2" data-pill>
+        <div class="bg-island/90 backdrop-blur-xl border border-default rounded-full shadow-pill flex items-center px-1 py-0.5 pointer-events-auto ml-auto shrink-0 gap-2" data-pill>
           <SegmentedControl
             v-model="mode"
             bare
