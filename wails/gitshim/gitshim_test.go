@@ -256,9 +256,15 @@ func TestConnectingRefusalPointsToTheUser(t *testing.T) {
 			t.Errorf("%q: %q", c.args, stderr.String())
 		}
 	}
-	for _, s := range []string{"Terminal in the site's folder", "git remote add origin", "git push -u origin main", "Share preview"} {
+	// #529: the writer connects in the app, not in Terminal; sharing still goes through Share preview.
+	for _, s := range []string{"ask them to choose Connect to GitHub on the site's card on the Projects screen", "ask them to choose Share preview"} {
 		if !strings.Contains(ConnectMsg, s) {
 			t.Errorf("ConnectMsg lacks %q", s)
+		}
+	}
+	for _, s := range []string{"Terminal", "git remote add", "git push"} {
+		if strings.Contains(ConnectMsg, s) {
+			t.Errorf("ConnectMsg still says %q", s)
 		}
 	}
 }

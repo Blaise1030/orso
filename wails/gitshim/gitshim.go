@@ -33,9 +33,8 @@ const (
 	// ConnectMsg is the stderr for `push` and `remote add`: connecting to GitHub and pushing stay
 	// the user's own actions (#489), so the refusal says what the user can do instead.
 	ConnectMsg = DeniedMsg + ". Pushing and connecting to GitHub are for the user to do: to share a change," +
-		" ask them to choose Share preview in orso; to connect a local site to a GitHub repo, ask them to open" +
-		" Terminal in the site's folder and run `git remote add origin <repo url>`, then push main with" +
-		" `git push -u origin main`."
+		" ask them to choose Share preview in orso; to put a local site on GitHub, ask them to choose" +
+		" Connect to GitHub on the site's card on the Projects screen."
 	// shimMarker sits near the top of the launcher, so "the next git on PATH" skips it.
 	shimMarker = "orso git-shim"
 	// stateDir is src/projects STATE_DIR.
