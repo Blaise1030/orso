@@ -222,6 +222,9 @@ func TestConnectAgainAfterAnUploadLinksWithoutUploading(t *testing.T) {
 // (unless the tests run as root, which ignores the mode).
 func readOnly(t *testing.T, dir string) {
 	t.Helper()
+	if os.Geteuid() == 0 {
+		t.Skip("root ignores folder modes")
+	}
 	var dirs []string
 	_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
 		if err == nil && d.IsDir() {

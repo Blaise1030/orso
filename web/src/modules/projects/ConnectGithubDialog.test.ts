@@ -223,16 +223,20 @@ describe("ConnectGithubDialog", () => {
     expect(connectProject).toHaveBeenLastCalledWith("my-site", "ada/blog");
   });
 
-  // F2.4: a refusal won't change on a retry, so there is none; Back is the way on.
-  it("offers no Retry when the repo was refused", async () => {
+  // F2.4 and other answers the request itself caused: trying again can't change them, so there
+  // is no Retry; the daemon's own words are the error, and Back is the way on.
+  it.each([
+    ["the repo was refused", new ApiError("CONFLICT", "ada/blog already has other files.", 409, { reason: "unrelated_history" })],
+    ["the site has no main to compare", new ApiError("BADREQ", "This site has no main branch to compare with ada/blog.", 400)],
+  ])("offers no Retry when %s", async (_, err) => {
     const connectProject = vi.fn(async () => {
-      throw new ApiError("CONFLICT", "ada/blog already has other files.", 409, { reason: "unrelated_history" });
+      throw err;
     });
     mountDialog(ADA, { connectProject });
     await pick("ada/blog");
     button("Confirm")!.click();
     await flushPromises();
-    expect(alertText()).toContain("already has other files");
+    expect(alertText()).toContain(err.message);
     expect(button("Retry")).toBeUndefined();
     expect(button("Back")).toBeDefined();
   });

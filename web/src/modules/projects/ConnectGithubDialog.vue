@@ -32,10 +32,9 @@ const uploaded = ref(false);
 const error = ref<string | null>(null);
 /** What git or GitHub said, under the plain error when it isn't plain itself. */
 const detail = ref<string | null>(null);
-/** The last failure may pass on a second try (an upload or fetch), so Confirm reads Retry. */
+/** The last failure may pass on a second try (git, GitHub or the network failing, not a 4xx
+ *  answer to the request itself), so Confirm reads Retry. */
 const retry = ref(false);
-/** Answers that connecting again won't change: the writer goes Back instead. */
-const REFUSALS = ["has_origin", "unrelated_history", "no_push_access"];
 
 // GitHub's documented prefill for its new-repository form; the writer can change any of it there.
 const newRepoUrl = `https://github.com/new?${new URLSearchParams({ name: props.project.id, owner: "@me", visibility: "private" })}`;
@@ -75,7 +74,7 @@ async function confirm() {
     step.value = "done";
   } catch (e) {
     const reason = e instanceof ApiError ? e.reason : undefined;
-    retry.value = !REFUSALS.includes(reason ?? "");
+    retry.value = !(e instanceof ApiError) || e.status >= 500;
     if (reason === "has_origin") {
       error.value = `${props.project.name} is already connected somewhere else, so it can't be put on GitHub from here.`;
     } else if (!retry.value) {
