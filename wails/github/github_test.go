@@ -3,9 +3,11 @@ package github
 // Ports of the src/github/mod.rs unit tests that cover the ported code.
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -261,6 +263,16 @@ func setPending(a *Auth, code string) {
 	a.mu.Unlock()
 }
 
+// sessionToken is the session's token as it stands, without refreshing it.
+func sessionToken(a *Auth) string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.session == nil {
+		return ""
+	}
+	return a.session.Token
+}
+
 func exists(path string) bool { _, err := os.Stat(path); return err == nil }
 
 func TestCommitSessionRefusesAfterSignOutOrANewFlow(t *testing.T) {
@@ -272,7 +284,7 @@ func TestCommitSessionRefusesAfterSignOutOrANewFlow(t *testing.T) {
 	// Signed out while the poll was in flight.
 	setPending(auth, "dc1")
 	auth.SignOut()
-	if ok, err := auth.commitSession("dc1", s); ok || err != nil || exists(file) || auth.Token() != "" {
+	if ok, err := auth.commitSession("dc1", s); ok || err != nil || exists(file) || sessionToken(auth) != "" {
 		t.Fatal("committed after sign-out")
 	}
 	// A newer flow replaced the one being polled.
@@ -281,7 +293,7 @@ func TestCommitSessionRefusesAfterSignOutOrANewFlow(t *testing.T) {
 		t.Fatal("committed an old flow")
 	}
 	// Still the same flow: committed.
-	if ok, err := auth.commitSession("dc2", s); !ok || err != nil || !exists(file) || auth.Token() != "tok" || auth.pending != nil {
+	if ok, err := auth.commitSession("dc2", s); !ok || err != nil || !exists(file) || sessionToken(auth) != "tok" || auth.pending != nil {
 		t.Fatal("not committed", err)
 	}
 	if fi, _ := os.Stat(file); fi.Mode().Perm() != 0o600 {
@@ -297,10 +309,10 @@ func TestSignOutIfTokenOnlyClearsTheMatchingSession(t *testing.T) {
 	if ok, _ := auth.commitSession("dc", session{Token: "new", User: ada()}); !ok {
 		t.Fatal("commit")
 	}
-	if auth.SignOutIfToken("old") || auth.Token() != "new" || !exists(file) {
+	if auth.SignOutIfToken("old") || sessionToken(auth) != "new" || !exists(file) {
 		t.Fatal("cleared the wrong session")
 	}
-	if !auth.SignOutIfToken("new") || auth.Token() != "" || exists(file) {
+	if !auth.SignOutIfToken("new") || sessionToken(auth) != "" || exists(file) {
 		t.Fatal("not cleared")
 	}
 }
@@ -767,5 +779,478 @@ func TestSignInWithAnAbsurdExpirySavesNoExpiry(t *testing.T) {
 	saved := signInWith(t, obj{"access_token": "ghu_x", "token_type": "bearer", "expires_in": uint64(1) << 62, "refresh_token": "ghr_x"}, nil)
 	if _, ok := saved["expiresAt"]; ok || saved["refreshToken"] != "ghr_x" {
 		t.Fatal(saved)
+	}
+}
+
+// #534 F2: refreshing an expiring GitHub App token.
+
+const expiredMsg = "your GitHub session expired — sign in again"
+
+// writeExpiring saves a session for token that expires in `in` (negative: already expired), with
+// refresh as its refresh token ("" for none), issued to client "cid".
+func writeExpiring(t *testing.T, dir, token, refresh string, in time.Duration) {
+	t.Helper()
+	b, _ := json.Marshal(session{Token: token, RefreshToken: refresh, ExpiresAt: time.Now().Add(in), ClientID: "cid", User: ada()})
+	if err := os.WriteFile(filepath.Join(dir, sessionFile), b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func savedSession(t *testing.T, dir string) session {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(dir, sessionFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var s session
+	if err := json.Unmarshal(b, &s); err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// refreshAuth opens dir against a mock GitHub whose token endpoint is refresh, and counts the
+// requests it gets. more adds API routes.
+func refreshAuth(t *testing.T, dir string, refresh http.HandlerFunc, more ...map[string]http.HandlerFunc) (*Auth, *atomic.Int32) {
+	var n atomic.Int32
+	rs := map[string]http.HandlerFunc{
+		"POST /login/oauth/access_token": func(w http.ResponseWriter, r *http.Request) {
+			n.Add(1)
+			refresh(w, r)
+		},
+	}
+	for _, m := range more {
+		maps.Copy(rs, m)
+	}
+	cfg := testCfg()
+	cfg.ClientID = "cid"
+	cfg.APIURL = routes(t, rs)
+	cfg.WebURL = cfg.APIURL
+	return Open(cfg, dir), &n
+}
+
+// onlyNew answers v to the token "new" and 401 to any other.
+func onlyNew(v any) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer new" {
+			jsonReply(w, 401, obj{"message": "Bad credentials"})
+			return
+		}
+		jsonReply(w, 200, v)
+	}
+}
+
+// newPair answers a refresh of r_old with the pair new / r_new, valid 8 hours.
+func newPair(t *testing.T) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		r.ParseForm()
+		if r.PostForm.Get("grant_type") != "refresh_token" || r.PostForm.Get("client_id") != "cid" || r.PostForm.Get("refresh_token") != "r_old" {
+			t.Error("refresh form", r.PostForm)
+		}
+		jsonReply(w, 200, obj{"access_token": "new", "token_type": "bearer", "expires_in": 28800, "refresh_token": "r_new", "refresh_token_expires_in": 15897600})
+	}
+}
+
+// F2.1
+func TestATokenExpiringWithinFiveMinutesIsRefreshedSavedAndUsed(t *testing.T) {
+	dir := t.TempDir()
+	writeExpiring(t, dir, "old", "r_old", 4*time.Minute)
+	auth, n := refreshAuth(t, dir, newPair(t))
+	before := time.Now()
+	if tok, err := auth.Token(); tok != "new" || err != nil {
+		t.Fatal(tok, err)
+	}
+	s := savedSession(t, dir)
+	if n.Load() != 1 || s.Token != "new" || s.RefreshToken != "r_new" || s.ClientID != "cid" || s.ExpiresAt.Before(before.Add(8*time.Hour)) || s.ExpiresAt.After(time.Now().Add(8*time.Hour)) {
+		t.Fatal(n.Load(), s)
+	}
+}
+
+// F2.1: a git command refreshes the token itself before using it.
+func TestGitEnvRefreshesAnExpiringToken(t *testing.T) {
+	dir := t.TempDir()
+	writeExpiring(t, dir, "old", "r_old", time.Minute)
+	auth, n := refreshAuth(t, dir, newPair(t))
+	// Built at run time: a base64 literal here trips secret scanners.
+	want := "AUTHORIZATION: basic " + base64.StdEncoding.EncodeToString([]byte("x-access-token:new"))
+	if env, err := auth.GitEnv(); err != nil || n.Load() != 1 || !strings.Contains(strings.Join(env, "\n"), want) {
+		t.Fatal(env, err, n.Load())
+	}
+}
+
+// F2.1: GitHub calls outside the repository list refresh first too.
+func TestGitHubCallsRefreshAnExpiringToken(t *testing.T) {
+	dir := t.TempDir()
+	writeExpiring(t, dir, "old", "r_old", time.Minute)
+	auth, _ := refreshAuth(t, dir, newPair(t), map[string]http.HandlerFunc{
+		"GET /repos/acme/site":                     onlyNew(obj{"full_name": "acme/site", "permissions": obj{"push": true}}),
+		"GET /repos/acme/site/branches/main":       onlyNew(obj{"protected": true}),
+		"GET /repos/acme/site/rules/branches/main": onlyNew(arr{}),
+	})
+	if p := auth.MainProtection("acme/site", "main"); p != Protected {
+		t.Fatal(p)
+	}
+	if ok, err := auth.CanPush("acme/site"); !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+}
+
+// F2.4: a 401 on another GitHub call also takes the newer token another orso process saved.
+func TestA401OnAnyCallTakesANewerTokenFromTheFile(t *testing.T) {
+	dir := t.TempDir()
+	writeExpiring(t, dir, "old", "", 8*time.Hour)
+	auth, _ := refreshAuth(t, dir, newPair(t), map[string]http.HandlerFunc{
+		"GET /repos/acme/site": func(w http.ResponseWriter, r *http.Request) {
+			if r.Header.Get("Authorization") != "Bearer new" {
+				writeExpiring(t, dir, "new", "r_new", 8*time.Hour)
+			}
+			onlyNew(obj{"full_name": "acme/site", "permissions": obj{"push": true}})(w, r)
+		},
+	})
+	if ok, err := auth.CanPush("acme/site"); !ok || err != nil || savedSession(t, dir).Token != "new" {
+		t.Fatal(ok, err)
+	}
+}
+
+// F2.1: with more than 5 minutes left, the token is used as it is.
+func TestATokenWithMoreThanFiveMinutesLeftIsNotRefreshed(t *testing.T) {
+	dir := t.TempDir()
+	writeExpiring(t, dir, "old", "r_old", 6*time.Minute)
+	auth, n := refreshAuth(t, dir, newPair(t))
+	if tok, err := auth.Token(); tok != "old" || err != nil || n.Load() != 0 {
+		t.Fatal(tok, err, n.Load())
+	}
+}
+
+// F2.2
+func TestConcurrentCallersShareOneRefresh(t *testing.T) {
+	dir := t.TempDir()
+	writeExpiring(t, dir, "old", "r_old", time.Minute)
+	pair := newPair(t)
+	auth, n := refreshAuth(t, dir, func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(100 * time.Millisecond) // every caller is waiting by the time GitHub answers
+		pair(w, r)
+	})
+	var wg sync.WaitGroup
+	got := make([]string, 10)
+	for i := range got {
+		wg.Go(func() {
+			tok, err := auth.Token()
+			if err != nil {
+				t.Error(err)
+			}
+			got[i] = tok
+		})
+	}
+	wg.Wait()
+	if n.Load() != 1 {
+		t.Fatal("refresh requests:", n.Load())
+	}
+	for _, tok := range got {
+		if tok != "new" {
+			t.Fatal(got)
+		}
+	}
+}
+
+// F2.3: another orso process refreshed first; spending the old refresh token would fail.
+func TestANewerTokenInTheFileIsUsedInsteadOfRefreshing(t *testing.T) {
+	dir := t.TempDir()
+	writeExpiring(t, dir, "old", "r_old", time.Minute)
+	auth, n := refreshAuth(t, dir, newPair(t))
+	if sessionToken(auth) != "old" {
+		t.Fatal("not loaded at open")
+	}
+	writeExpiring(t, dir, "other", "r_other", 8*time.Hour)
+	if tok, err := auth.Token(); tok != "other" || err != nil || n.Load() != 0 {
+		t.Fatal(tok, err, n.Load())
+	}
+	if s := savedSession(t, dir); s.Token != "other" || s.RefreshToken != "r_other" {
+		t.Fatal(s)
+	}
+}
+
+// F2.4: GitHub refuses the refresh token.
+func TestARefusedRefreshTokenSignsOutUnlessTheFileHasANewerToken(t *testing.T) {
+	for _, newer := range []bool{false, true} {
+		t.Run(fmt.Sprint("newer token in the file: ", newer), func(t *testing.T) {
+			dir := t.TempDir()
+			writeExpiring(t, dir, "old", "r_old", time.Minute)
+			auth, _ := refreshAuth(t, dir, func(w http.ResponseWriter, r *http.Request) {
+				if newer { // another orso process spent r_old a moment earlier
+					writeExpiring(t, dir, "other", "r_other", 8*time.Hour)
+				}
+				jsonReply(w, 200, obj{"error": "bad_refresh_token", "error_description": "The refresh token passed is incorrect or expired."})
+			})
+			tok, err := auth.Token()
+			if newer {
+				if tok != "other" || err != nil || !auth.HasToken() || savedSession(t, dir).Token != "other" {
+					t.Fatal(tok, err)
+				}
+				return
+			}
+			if e := errCode(t, err); tok != "" || e.Code != "UNAUTH" || e.Message != expiredMsg {
+				t.Fatal(tok, err)
+			}
+			if auth.HasToken() || exists(filepath.Join(dir, sessionFile)) {
+				t.Fatal("session kept")
+			}
+		})
+	}
+}
+
+// F2.4: GitHub answers an API call with a 401.
+func TestA401SignsOutUnlessTheFileHasANewerToken(t *testing.T) {
+	for _, newer := range []bool{false, true} {
+		t.Run(fmt.Sprint("newer token in the file: ", newer), func(t *testing.T) {
+			dir := t.TempDir()
+			writeExpiring(t, dir, "old", "r_old", 8*time.Hour)
+			cfg := testCfg()
+			cfg.APIURL = routes(t, map[string]http.HandlerFunc{
+				"GET /user/repos": func(w http.ResponseWriter, r *http.Request) {
+					if r.Header.Get("Authorization") == "Bearer other" {
+						w.Write([]byte(reposJSON))
+						return
+					}
+					if newer { // another orso process refreshed, which revoked "old"
+						writeExpiring(t, dir, "other", "r_other", 8*time.Hour)
+					}
+					jsonReply(w, 401, obj{"message": "Bad credentials"})
+				},
+			})
+			auth := Open(cfg, dir)
+			repos, cleared, err := auth.ReposChecked()
+			if newer {
+				if err != nil || cleared || len(repos) != 1 || !auth.HasToken() || savedSession(t, dir).Token != "other" {
+					t.Fatal(repos, cleared, err)
+				}
+				return
+			}
+			if e := errCode(t, err); !cleared || e.Status != 400 || e.Message != expiredMsg {
+				t.Fatal(cleared, err)
+			}
+			if auth.HasToken() || exists(filepath.Join(dir, sessionFile)) {
+				t.Fatal("session kept")
+			}
+		})
+	}
+}
+
+// F2.5: a refresh that fails for any other reason never signs out.
+func TestAFailedRefreshKeepsTheSession(t *testing.T) {
+	down := func(w http.ResponseWriter, r *http.Request) {
+		c, _, _ := w.(http.Hijacker).Hijack() // the connection drops without an answer
+		c.Close()
+	}
+	for _, c := range []struct {
+		name string
+		fail http.HandlerFunc
+	}{
+		{"5xx", reply(502, obj{"message": "Bad gateway"})},
+		{"network down", down},
+		{"another OAuth error", ok(obj{"error": "incorrect_client_credentials"})},
+	} {
+		t.Run(c.name+", still valid", func(t *testing.T) {
+			dir := t.TempDir()
+			writeExpiring(t, dir, "old", "r_old", time.Minute)
+			auth, n := refreshAuth(t, dir, c.fail)
+			if tok, err := auth.Token(); tok != "old" || err != nil || n.Load() != 1 {
+				t.Fatal(tok, err, n.Load())
+			}
+			if s := savedSession(t, dir); s.Token != "old" || s.RefreshToken != "r_old" {
+				t.Fatal(s)
+			}
+		})
+		t.Run(c.name+", expired", func(t *testing.T) {
+			dir := t.TempDir()
+			writeExpiring(t, dir, "old", "r_old", -time.Minute)
+			auth, n := refreshAuth(t, dir, c.fail)
+			tok, err := auth.Token()
+			if e := errCode(t, err); tok != "" || n.Load() != 1 || !strings.HasPrefix(e.Message, "cannot reach GitHub") {
+				t.Fatal(tok, err, n.Load())
+			}
+			if !auth.HasToken() || savedSession(t, dir).RefreshToken != "r_old" {
+				t.Fatal("signed out")
+			}
+		})
+	}
+}
+
+// F2.6: nothing to refresh with; the token is used as today, even past its expiry.
+func TestATokenWithoutARefreshTokenIsNeverRefreshed(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		write func(dir string)
+	}{
+		{"expired GitHub App token", func(dir string) { writeExpiring(t, dir, "old", "", -time.Hour) }},
+		{"OAuth App token, no expiry", func(dir string) { writeSession(t, dir, "old") }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			c.write(dir)
+			auth, n := refreshAuth(t, dir, newPair(t))
+			if tok, err := auth.Token(); tok != "old" || err != nil || n.Load() != 0 {
+				t.Fatal(tok, err, n.Load())
+			}
+		})
+	}
+}
+
+// A refresh waits on the network under its own lock: the sign-in status doesn't wait for it.
+func TestStatusDoesNotWaitForARefresh(t *testing.T) {
+	dir := t.TempDir()
+	writeExpiring(t, dir, "old", "r_old", time.Minute)
+	release := make(chan struct{})
+	auth, n := refreshAuth(t, dir, func(w http.ResponseWriter, r *http.Request) { <-release })
+	defer close(release)
+	go auth.Token()
+	for n.Load() == 0 {
+		time.Sleep(time.Millisecond)
+	}
+	done := make(chan Status, 1)
+	go func() { done <- auth.Status() }()
+	select {
+	case st := <-done:
+		if st.User == nil || st.User.Login != "ada" {
+			t.Fatal(st)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("Status waited for the refresh")
+	}
+}
+
+// F2.2 on the failure path: callers waiting on a failed refresh reuse its outcome instead of
+// asking GitHub again one after another.
+func TestConcurrentCallersShareOneFailedRefresh(t *testing.T) {
+	for _, expired := range []bool{false, true} {
+		t.Run(fmt.Sprint("expired: ", expired), func(t *testing.T) {
+			dir := t.TempDir()
+			in := time.Minute
+			if expired {
+				in = -time.Minute
+			}
+			writeExpiring(t, dir, "old", "r_old", in)
+			auth, n := refreshAuth(t, dir, func(w http.ResponseWriter, r *http.Request) {
+				time.Sleep(100 * time.Millisecond)
+				jsonReply(w, 502, obj{"message": "Bad gateway"})
+			})
+			var wg sync.WaitGroup
+			for range 10 {
+				wg.Go(func() {
+					tok, err := auth.Token()
+					if !expired && (tok != "old" || err != nil) {
+						t.Error(tok, err)
+					}
+					if expired && (tok != "" || err == nil || !strings.HasPrefix(err.Error(), "cannot reach GitHub")) {
+						t.Error(tok, err)
+					}
+				})
+			}
+			wg.Wait()
+			if n.Load() != 1 {
+				t.Fatal("refresh requests:", n.Load())
+			}
+		})
+	}
+}
+
+// A failed refresh is tried again 30 s after GitHub was last asked, however often callers come.
+func TestAFailedRefreshIsTriedAgainAfterThirtySeconds(t *testing.T) {
+	dir := t.TempDir()
+	writeExpiring(t, dir, "old", "r_old", 4*time.Minute)
+	auth, n := refreshAuth(t, dir, reply(502, obj{"message": "Bad gateway"}))
+	wait := func(d time.Duration) { // as if d passed since the last failure was recorded
+		auth.refreshMu.Lock()
+		auth.refreshFailAt = auth.refreshFailAt.Add(-d)
+		auth.refreshMu.Unlock()
+	}
+	auth.Token()
+	wait(25 * time.Second)
+	auth.Token() // inside the 30 s: reuses the failure
+	if n.Load() != 1 {
+		t.Fatal("asked again within 30 s:", n.Load())
+	}
+	wait(10 * time.Second) // 35 s after GitHub was asked
+	auth.Token()
+	if n.Load() != 2 {
+		t.Fatal("not asked again after 30 s:", n.Load())
+	}
+}
+
+// F2.4: two orso processes refreshing at the same moment. The other one's new pair lands in the
+// file just after GitHub refused this one's (already spent) refresh token: still signed in.
+func TestARefusedRefreshWaitsBrieflyForTheOtherProcesssToken(t *testing.T) {
+	dir := t.TempDir()
+	writeExpiring(t, dir, "old", "r_old", time.Minute)
+	auth, _ := refreshAuth(t, dir, func(w http.ResponseWriter, r *http.Request) {
+		time.AfterFunc(300*time.Millisecond, func() { writeExpiring(t, dir, "other", "r_other", 8*time.Hour) })
+		jsonReply(w, 200, obj{"error": "bad_refresh_token"})
+	})
+	if tok, err := auth.Token(); tok != "other" || err != nil || !auth.HasToken() {
+		t.Fatal(tok, err)
+	}
+}
+
+// After a refused refresh token clears the session, git falls back to the GitHub CLI's login,
+// as it does when signed out.
+func TestGitEnvFallsBackToTheCLIAfterARefusedRefresh(t *testing.T) {
+	dir := t.TempDir()
+	writeExpiring(t, dir, "old", "r_old", time.Minute)
+	var n atomic.Int32
+	cfg := testCfg()
+	cfg.ClientID = "cid"
+	cfg.GhPath = writeGh(t, dir, okGh)
+	cfg.APIURL = routes(t, map[string]http.HandlerFunc{
+		"POST /login/oauth/access_token": func(w http.ResponseWriter, r *http.Request) {
+			n.Add(1)
+			jsonReply(w, 200, obj{"error": "bad_refresh_token"})
+		},
+	})
+	cfg.WebURL = cfg.APIURL
+	env, err := Open(cfg, dir).GitEnv()
+	if want := GitCLIEnv(cfg.GitURL, cfg.GhPath); err != nil || n.Load() != 1 || !reflect.DeepEqual(env, want) {
+		t.Fatal(env, err, n.Load())
+	}
+}
+
+// F2.4 on a write: a POST GitHub answered 401 is sent again with the newer token from the file.
+func TestA401OnAWriteIsSentAgainWithANewerToken(t *testing.T) {
+	dir := t.TempDir()
+	writeExpiring(t, dir, "old", "", 8*time.Hour)
+	var posts atomic.Int32
+	auth, _ := refreshAuth(t, dir, newPair(t), map[string]http.HandlerFunc{
+		"POST /user/repos": func(w http.ResponseWriter, r *http.Request) {
+			posts.Add(1)
+			if r.Header.Get("Authorization") != "Bearer new" {
+				writeExpiring(t, dir, "new", "r_new", 8*time.Hour)
+				jsonReply(w, 401, obj{"message": "Bad credentials"})
+				return
+			}
+			jsonReply(w, 201, obj{"full_name": "ada/site", "private": true, "default_branch": "main"})
+		},
+	})
+	if r, err := auth.CreateRepo("site", true); err != nil || r.FullName != "ada/site" || posts.Load() != 2 {
+		t.Fatal(r, err, posts.Load())
+	}
+}
+
+// Two orso processes saving the session at once never trip over each other's temp file.
+func TestConcurrentSessionWritesDoNotCollide(t *testing.T) {
+	path := filepath.Join(t.TempDir(), sessionFile)
+	var wg sync.WaitGroup
+	for i := range 4 {
+		wg.Go(func() {
+			for range 200 {
+				if err := writePrivate(path, []byte(fmt.Sprintf(`{"token":"t%d"}`, i))); err != nil {
+					t.Error(err)
+					return
+				}
+			}
+		})
+	}
+	wg.Wait()
+	var s session
+	if b, err := os.ReadFile(path); err != nil || json.Unmarshal(b, &s) != nil || !strings.HasPrefix(s.Token, "t") {
+		t.Fatal(string(b), err)
 	}
 }

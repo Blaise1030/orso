@@ -131,6 +131,8 @@ export type GithubStub = {
   deviceScopes: () => string[];
   /** Replace what `GET /user/repos` lists (default: `acme/site`), as access changing on GitHub. */
   setRepos: (fullNames: string[]) => void;
+  /** Number of `refresh_token` grants received at `/login/oauth/access_token`. */
+  refreshes: () => number;
   close: () => Promise<void>;
 };
 
@@ -154,7 +156,14 @@ export type GithubStubOptions = {
   gitRoot?: string;
   /** Sign in as orso's GitHub App: an expiring `ghu_` token with a refresh token. */
   app?: boolean;
+  /** With `app`: the signed-in token's `expires_in` (default 8 hours). */
+  appExpiresIn?: number;
+  /** With `app`: answer a `refresh_token` grant with `bad_refresh_token` (default: a new pair). */
+  refuseRefresh?: boolean;
 };
+
+/** The pair a `refresh_token` grant returns; from then on only this token is accepted. */
+export const STUB_REFRESHED = { token: "ghu_refreshed", refreshToken: "ghr_refreshed" };
 
 /** Minimal GitHub API stub: device flow + `/user` + repos + draft pulls + GraphQL
  *  draft toggles (`markPullRequestReadyForReview`, `convertPullRequestToDraft`). */
@@ -164,6 +173,9 @@ export function startGithubStub(
 ): Promise<GithubStub> {
   let pollCount = 0;
   const deviceScopes: string[] = [];
+  let refreshCount = 0;
+  /** The app token the stub accepts: the signed-in one until a refresh replaces it. */
+  let appToken = STUB_APP_TOKEN;
   let pullsStatus: number | null = null;
   let mainProtected = true;
   let protectionGetCount = 0;
@@ -253,7 +265,7 @@ export function startGithubStub(
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     // The app's token is good wherever the OAuth one is.
-    const auth = req.headers.authorization === `Bearer ${STUB_APP_TOKEN}` ? `Bearer ${STUB_TOKEN}` : req.headers.authorization;
+    const auth = req.headers.authorization === `Bearer ${appToken}` ? `Bearer ${STUB_TOKEN}` : req.headers.authorization;
 
     // A deployed site, framed by the review preview.
     const page = req.method === "GET" && url.pathname.startsWith("/sites/") && sitePages.get(url.pathname.slice(6));
@@ -294,6 +306,23 @@ export function startGithubStub(
         body += c;
       });
       req.on("end", () => {
+        const form = new URLSearchParams(body);
+        if (form.get("grant_type") === "refresh_token") {
+          refreshCount += 1;
+          if (form.get("client_id") !== clientId || form.get("refresh_token") !== "ghr_stub" || opts.refuseRefresh) {
+            sendJson(res, 200, { error: "bad_refresh_token", error_description: "The refresh token passed is incorrect or expired." });
+            return;
+          }
+          appToken = STUB_REFRESHED.token;
+          sendJson(res, 200, {
+            access_token: STUB_REFRESHED.token,
+            token_type: "bearer",
+            expires_in: 28800,
+            refresh_token: STUB_REFRESHED.refreshToken,
+            refresh_token_expires_in: 15897600,
+          });
+          return;
+        }
         if (!body.includes("device_code=dev123")) {
           res.writeHead(400).end();
           return;
@@ -306,7 +335,7 @@ export function startGithubStub(
           res.end(
             JSON.stringify(
               opts.app
-                ? { access_token: STUB_APP_TOKEN, token_type: "bearer", expires_in: 28800, refresh_token: "ghr_stub", refresh_token_expires_in: 15897600 }
+                ? { access_token: STUB_APP_TOKEN, token_type: "bearer", expires_in: opts.appExpiresIn ?? 28800, refresh_token: "ghr_stub", refresh_token_expires_in: 15897600 }
                 : { access_token: STUB_TOKEN, token_type: "bearer" },
             ),
           );
@@ -823,6 +852,7 @@ export function startGithubStub(
           graphqlStatus = code;
         },
         deviceScopes: () => deviceScopes.slice(),
+        refreshes: () => refreshCount,
         close: () =>
           new Promise((done, err) => {
             server.close((e) => (e ? err(e) : done()));
