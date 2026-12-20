@@ -23,7 +23,7 @@ func TestABuildRunsTheProcessWideGit(t *testing.T) {
 	}
 
 	// The worktree is added, then removed, all with the process-wide git.
-	for _, command := range []string{"worktree add", "worktree remove", "worktree prune"} {
+	for _, command := range []string{"worktree add", "worktree list", "worktree remove"} {
 		if !fake.Ran(repo, command) {
 			t.Fatalf("git %s: %v", command, fake.CallsIn(repo))
 		}
@@ -53,15 +53,16 @@ func TestWhileGitDownloadsABuildIsTurnedAwayAndWritesNothing(t *testing.T) {
 	}
 }
 
-func TestSweepPrunesWithTheProcessWideGit(t *testing.T) {
+func TestSweepRunsTheProcessWideGit(t *testing.T) {
 	tmp := t.TempDir()
 	repo := filepath.Join(tmp, "repo")
 	fixture(t, repo, ".", writesDist)
+	os.MkdirAll(filepath.Join(tmp, "previews/orphan"), 0o755)
 	fake := gittest.UseFake(t)
 
 	Sweep(repo, filepath.Join(tmp, "previews"), nil)
 
-	if !fake.Ran(repo, "worktree prune") {
+	if !fake.Ran(repo, "worktree list") {
 		t.Fatal(fake.CallsIn(repo))
 	}
 }

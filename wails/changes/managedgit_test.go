@@ -71,9 +71,11 @@ func TestWhileGitDownloadsAPreviewCachesNothingAndBuildsOnceGitIsReady(t *testin
 func TestWhileGitDownloadsTheStartupPruneWaitsForGit(t *testing.T) {
 	repo := previewRepo(t, "true")
 	previewCommit(t, repo, "<h1>Yours</h1>\n")
-	stale := filepath.Join(t.TempDir(), "stale")
+	base := filepath.Join(t.TempDir(), "previews")
+	stale := filepath.Join(base, "stale")
 	gitq(t, repo, "worktree", "add", "--detach", "-q", stale, "HEAD")
 	os.RemoveAll(stale)
+	mine := offlineWorktree(t, repo)
 	// Not gitq: the prune can delete .git/worktrees mid-list, failing the list; -1 makes eventually retry.
 	listed := func() int {
 		out, err := exec.Command("git", "-C", repo, "worktree", "list", "--porcelain").Output()
@@ -82,7 +84,7 @@ func TestWhileGitDownloadsTheStartupPruneWaitsForGit(t *testing.T) {
 		}
 		return strings.Count(string(out), "worktree ")
 	}
-	m := NewConflictPreviews(filepath.Join(t.TempDir(), "previews"), gitAwareBuilder, httptestOpener)
+	m := NewConflictPreviews(base, gitAwareBuilder, httptestOpener)
 	events := &platform.EventBus{}
 	gittest.Use(t, platform.NotReadyGit())
 	task := m.RerunWhenGitReady(events)
@@ -90,7 +92,7 @@ func TestWhileGitDownloadsTheStartupPruneWaitsForGit(t *testing.T) {
 
 	m.Startup([]string{repo})
 
-	if listed() != 2 {
+	if listed() != 3 {
 		t.Fatal("pruned without git")
 	}
 	if m.gitWait.Lines() != 1 {
@@ -99,20 +101,23 @@ func TestWhileGitDownloadsTheStartupPruneWaitsForGit(t *testing.T) {
 	fake := gittest.New(t)
 	platform.SetGitBin(platform.ManagedGit(fake.Launcher))
 	events.Emit(platform.GitReady, nil)
-	eventually(t, "the prune runs once git is ready", func() bool { return listed() == 1 })
-	if !fake.Ran(repo, "worktree prune") {
+	eventually(t, "the prune runs once git is ready", func() bool { return listed() == 2 })
+	if !fake.Ran(repo, "worktree remove") {
 		t.Fatal(fake.CallsIn(repo))
+	}
+	if !listsWorktree(t, repo, mine) {
+		t.Fatal("the prune forgot the user's offline worktree")
 	}
 }
 
-func TestStartupSweepPrunesWithTheProcessWideGit(t *testing.T) {
+func TestStartupSweepRunsTheProcessWideGit(t *testing.T) {
 	repo := previewRepo(t, "true")
 	previewCommit(t, repo, "<h1>Yours</h1>\n")
 	fake := gittest.UseFake(t)
 
 	StartupSweep(filepath.Join(t.TempDir(), "base"), t.TempDir(), []string{repo})
 
-	if !fake.Ran(repo, "worktree prune") {
+	if !fake.Ran(repo, "worktree list") {
 		t.Fatal(fake.CallsIn(repo))
 	}
 }

@@ -88,6 +88,58 @@ func worktrees(t *testing.T, dir string) int {
 	return strings.Count(gitq(t, dir, "worktree", "list", "--porcelain"), "worktree ")
 }
 
+// offlineWorktree gives repo a worktree of the user's on an unplugged drive: git keeps its
+// entry, its folder is gone. Returns the path git lists for it.
+func offlineWorktree(t *testing.T, repo string) string {
+	drive := t.TempDir()
+	gitq(t, repo, "worktree", "add", "--detach", "-q", filepath.Join(drive, "mine"), "HEAD")
+	real := filepath.Join(must(filepath.EvalSymlinks(drive)), "mine")
+	os.RemoveAll(drive)
+	return real
+}
+
+// listsWorktree is whether git lists a worktree of repo at path (a real path, as git gives it).
+func listsWorktree(t *testing.T, repo, path string) bool {
+	return strings.Contains(gitq(t, repo, "worktree", "list", "--porcelain")+"\n", "worktree "+path+"\n")
+}
+
+func TestRemovingACombineLeftoverKeepsTheUsersOfflineWorktree(t *testing.T) {
+	dir, _, _ := twoFileFixture(t)
+	mine := offlineWorktree(t, dir)
+	// A leftover folder git doesn't list as a worktree.
+	wt := filepath.Join(t.TempDir(), "combine", "site", "abc")
+	os.MkdirAll(wt, 0o755)
+	write(t, filepath.Join(wt, "a.md"), "x\n")
+
+	removeCombine(dir, wt)
+
+	if !listsWorktree(t, dir, mine) {
+		t.Fatal("removing a combine forgot the user's offline worktree")
+	}
+	if exists(wt) {
+		t.Fatal("the leftover folder is still there")
+	}
+}
+
+func TestRemovingACombineWhoseFolderIsGoneForgetsOnlyItsEntry(t *testing.T) {
+	dir, _, _ := twoFileFixture(t)
+	mine := offlineWorktree(t, dir)
+	root := t.TempDir()
+	wt := filepath.Join(root, "combine", "site", "abc")
+	gitq(t, dir, "worktree", "add", "--detach", "-q", wt, "HEAD")
+	listed := filepath.Join(must(filepath.EvalSymlinks(root)), "combine", "site", "abc")
+	os.RemoveAll(filepath.Join(root, "combine"))
+
+	removeCombine(dir, wt)
+
+	if listsWorktree(t, dir, listed) {
+		t.Fatal("the combine's entry is still listed")
+	}
+	if !listsWorktree(t, dir, mine) {
+		t.Fatal("removing a combine forgot the user's offline worktree")
+	}
+}
+
 func TestListIsTheWorktreesWithMergeHeadAndFilesComeFromMergeTree(t *testing.T) {
 	dir, _, incoming := twoFileFixture(t)
 	c := newSessions(t, dir)

@@ -109,6 +109,7 @@ type ConflictPreviews struct {
 	waitMu        sync.Mutex
 	waitingBuilds map[previewKey]waitingBuild
 	waitingPrunes []string
+	swept         []string // the folders Startup removed, whose worktree entries waitingPrunes drop
 	gitWait       platform.GitWaitLog
 }
 
@@ -121,14 +122,18 @@ func NewConflictPreviews(base string, build SnapshotBuilder, open OriginOpener) 
 }
 
 // Startup runs at daemon start, before any conflict session: removes every built side a
-// previous run left, plus legacy temp-dir builds, then prunes the checkouts' stale worktrees.
-// While managed git downloads the prunes wait for it (RerunWhenGitReady).
+// previous run left, plus legacy temp-dir builds, then the checkouts' entries for those
+// worktrees. While managed git downloads the prunes wait for it (RerunWhenGitReady).
 func (m *ConflictPreviews) Startup(repos []string) {
-	unpruned := StartupSweep(m.Base, os.TempDir(), repos)
+	swept := leftovers(m.Base, os.TempDir())
+	unpruned := sweep(swept, repos)
 	if len(unpruned) == 0 {
 		return
 	}
 	m.gitWait.Note("Pruning conflict preview worktrees")
+	m.waitMu.Lock()
+	m.swept = swept
+	m.waitMu.Unlock()
 	m.addPrunes(unpruned)
 	// Git may have become ready while this ran, before the prunes were recorded.
 	if platform.GitIsReady() == nil {
@@ -155,10 +160,10 @@ func (m *ConflictPreviews) RerunWhenGitReady(events *platform.EventBus) *platfor
 // gitReady: git is ready, so prune and build what waited for it.
 func (m *ConflictPreviews) gitReady() {
 	m.waitMu.Lock()
-	prunes := m.waitingPrunes
+	prunes, swept := m.waitingPrunes, m.swept
 	m.waitingPrunes = nil
 	m.waitMu.Unlock()
-	m.addPrunes(pruneWorktrees(prunes))
+	m.addPrunes(removeWorktrees(prunes, swept))
 	m.waitMu.Lock()
 	keys := make([]previewKey, 0, len(m.waitingBuilds))
 	for key := range m.waitingBuilds {
@@ -462,31 +467,40 @@ func safeRoute(rest string) (string, bool) {
 }
 
 // StartupSweep removes base (this daemon's conflict previews), tmp/orso-conflict-previews and
-// tmp/wb-preview-* folders (where older versions built), then prunes each repo's worktrees.
-// Returns the repos it could not prune because git isn't ready yet.
+// tmp/wb-preview-* folders (where older versions built), then each repo's entries for the
+// worktrees in them. Returns the repos it could not clean because git isn't ready yet.
 func StartupSweep(base, tmp string, repos []string) []string {
-	_ = os.RemoveAll(base)
-	_ = os.RemoveAll(filepath.Join(tmp, "orso-conflict-previews"))
+	return sweep(leftovers(base, tmp), repos)
+}
+
+// leftovers is the folders StartupSweep removes.
+func leftovers(base, tmp string) []string {
+	dirs := []string{base, filepath.Join(tmp, "orso-conflict-previews")}
 	if entries, err := os.ReadDir(tmp); err == nil {
 		for _, e := range entries {
 			if strings.HasPrefix(e.Name(), "wb-preview-") && e.IsDir() {
-				_ = os.RemoveAll(filepath.Join(tmp, e.Name()))
+				dirs = append(dirs, filepath.Join(tmp, e.Name()))
 			}
 		}
 	}
-	return pruneWorktrees(repos)
+	return dirs
 }
 
-// pruneWorktrees runs `git worktree prune` in each repo. Returns the repos left because git
-// isn't ready.
-func pruneWorktrees(repos []string) []string {
+func sweep(dirs, repos []string) []string {
+	for _, dir := range dirs {
+		_ = os.RemoveAll(dir)
+	}
+	return removeWorktrees(repos, dirs)
+}
+
+// removeWorktrees removes each repo's worktrees under dirs, never the user's own (a bare
+// `git worktree prune` would forget those that are offline). Returns the repos left because
+// git isn't ready.
+func removeWorktrees(repos, dirs []string) []string {
 	for done, repo := range repos {
-		cmd, err := platform.GitCommand("-c", "core.hooksPath=/dev/null", "worktree", "prune")
-		if err != nil {
+		if err := platform.RemoveWorktreesUnder(repo, dirs...); platform.IsGitNotReady(err) {
 			return append([]string(nil), repos[done:]...)
 		}
-		cmd.Dir = repo
-		_ = cmd.Run()
 	}
 	return nil
 }

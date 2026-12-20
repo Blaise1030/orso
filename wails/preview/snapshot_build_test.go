@@ -145,16 +145,50 @@ func TestBuildRunsInOrsoRoot(t *testing.T) {
 	}
 }
 
-func TestSweepRemovesOrphansAndPrunes(t *testing.T) {
+// offlineWorktree gives repo a worktree of the user's on an unplugged drive: git keeps its
+// entry, its folder is gone. Returns the path git lists for it.
+func offlineWorktree(t *testing.T, repo string) string {
+	drive := t.TempDir()
+	gitT(t, repo, "worktree", "add", "--detach", "-q", filepath.Join(drive, "mine"), "HEAD")
+	real := filepath.Join(must(filepath.EvalSymlinks(drive)), "mine")
+	os.RemoveAll(drive)
+	return real
+}
+
+// listsWorktree is whether git lists a worktree of repo at path (a real path, as git gives it).
+func listsWorktree(t *testing.T, repo, path string) bool {
+	return strings.Contains(gitT(t, repo, "worktree", "list", "--porcelain")+"\n", "worktree "+path+"\n")
+}
+
+func TestBuildKeepsTheUsersOfflineWorktree(t *testing.T) {
+	tmp := t.TempDir()
+	repo := filepath.Join(tmp, "repo")
+	rev := fixture(t, repo, ".", writesDist)
+	mine := offlineWorktree(t, repo)
+
+	if err := Build(settings, repo, rev, filepath.Join(tmp, "previews/out"), time.Minute); err != nil {
+		t.Fatal(err)
+	}
+
+	if !listsWorktree(t, repo, mine) {
+		t.Fatal("a preview build forgot the user's offline worktree")
+	}
+	if worktrees(t, repo) != 2 {
+		t.Fatal("the build's worktree is left")
+	}
+}
+
+func TestSweepRemovesOrphansAndTheirWorktreesOnly(t *testing.T) {
 	tmp := t.TempDir()
 	repo := filepath.Join(tmp, "repo")
 	fixture(t, repo, ".", writesDist)
+	mine := offlineWorktree(t, repo)
 	base := filepath.Join(tmp, "previews")
 	os.MkdirAll(filepath.Join(base, "keep"), 0o755)
 	os.MkdirAll(filepath.Join(base, "orphan"), 0o755)
 	stale := filepath.Join(base, "stale")
 	gitT(t, repo, "worktree", "add", "--detach", "-q", stale, "HEAD")
-	if worktrees(t, repo) != 2 {
+	if worktrees(t, repo) != 3 {
 		t.Fatal("no stale worktree")
 	}
 	Sweep(repo, base, []string{filepath.Join(base, "keep")})
@@ -166,7 +200,10 @@ func TestSweepRemovesOrphansAndPrunes(t *testing.T) {
 			t.Fatal(gone)
 		}
 	}
-	if worktrees(t, repo) != 1 {
+	if !listsWorktree(t, repo, mine) {
+		t.Fatal("the sweep forgot the user's offline worktree")
+	}
+	if worktrees(t, repo) != 2 {
 		t.Fatal("not pruned")
 	}
 }

@@ -46,13 +46,6 @@ func gitNoHooks(dir string, args ...string) (*exec.Cmd, error) {
 	return cmd, nil
 }
 
-// runGitQuietly runs a cleanup git command; with no git to run there is nothing to clean.
-func runGitQuietly(dir string, args ...string) {
-	if cmd, err := gitNoHooks(dir, args...); err == nil {
-		_ = cmd.Run()
-	}
-}
-
 // Build builds revision and moves its dist to out. A settings file that fails to load means
 // the defaults. While managed git downloads it answers git_not_ready (a *platform.Error, not a
 // *BuildError) and writes nothing: the build can run once git is ready.
@@ -186,9 +179,10 @@ func classifyFailure(stdout, stderr []byte) *BuildError {
 }
 
 // Sweep removes every directory under base not in keep (left by a crash or an older orso),
-// then forgets worktrees whose directories are gone.
+// with git's entries for the worktrees among them.
 func Sweep(repo, base string, keep []string) {
 	entries, _ := os.ReadDir(base)
+	var removed []string
 	for _, e := range entries {
 		p := filepath.Join(base, e.Name())
 		kept := false
@@ -197,15 +191,17 @@ func Sweep(repo, base string, keep []string) {
 		}
 		if !kept && e.IsDir() {
 			_ = os.RemoveAll(p)
+			removed = append(removed, p)
 		}
 	}
-	runGitQuietly(repo, "worktree", "prune")
+	if len(removed) > 0 {
+		_ = platform.RemoveWorktreesUnder(repo, removed...)
+	}
 }
 
 func removeWorktree(repo, dir string) {
-	runGitQuietly(repo, "worktree", "remove", "--force", dir)
+	_ = platform.RemoveWorktreesUnder(repo, dir)
 	_ = os.RemoveAll(dir)
-	runGitQuietly(repo, "worktree", "prune")
 }
 
 // linkNodeModules lets a checkout at dir build with the dependencies installed at installed.
