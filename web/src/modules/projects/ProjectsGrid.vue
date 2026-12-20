@@ -309,24 +309,26 @@ function open(project: Project) {
                   {{ project.repo }}
                 </span>
               </span>
-              <UButton
-                color="neutral"
-                variant="outline"
-                size="sm"
-                label="Open"
-                :to="projectPath(project.id)"
-                :aria-label="`Open ${project.name}`"
-              />
-              <UDropdownMenu :items="actionsFor(project)" :content="{ align: 'end' }">
+              <div class="flex items-center gap-1">
                 <UButton
                   color="neutral"
                   variant="outline"
                   size="sm"
-                  icon="i-hugeicons-more-vertical"
-                  :aria-label="`Actions for ${project.name}`"
-                  @keydown.enter.stop
+                  label="Open"
+                  :to="projectPath(project.id)"
+                  :aria-label="`Open ${project.name}`"
                 />
-              </UDropdownMenu>
+                <UDropdownMenu :items="actionsFor(project)" :content="{ align: 'end' }">
+                  <UButton
+                    color="neutral"
+                    variant="outline"
+                    size="sm"
+                    icon="i-hugeicons-more-vertical"
+                    :aria-label="`Actions for ${project.name}`"
+                    @keydown.enter.stop
+                  />
+                </UDropdownMenu>
+              </div>
             </div>
           </UCard>
         </section>
