@@ -242,6 +242,10 @@ describe("onboarding step 1: GitHub", () => {
 
     expect(githubDeviceStart).toHaveBeenCalledTimes(1);
     expect(testId(w, "onboarding-github-code").text()).toBe("ABCD-1234");
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(window.navigator, "clipboard", { configurable: true, value: { writeText } });
+    await testId(w, "onboarding-github-code-copy").trigger("click");
+    expect(writeText).toHaveBeenCalledWith("ABCD-1234");
     // While the code shows, the gh command is not offered as well.
     expect(w.find("[data-testid='onboarding-github-copy']").exists()).toBe(false);
   });
