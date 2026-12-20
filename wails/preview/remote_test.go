@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -209,27 +210,23 @@ func TestRemotePreviewFollowsNoRedirectToAnotherHost(t *testing.T) {
 	}
 }
 
-// Catches: orso's token, or any cookie the browser holds for the daemon's host (orso's, the
-// user's local sites', another deployment's), reaching the deployment, which any pull request
-// author can point at a server of their own; and the deployment setting or clearing cookies on
-// that host.
+// Catches: orso's token, or any cookie the browser holds for the preview's host, reaching the
+// deployment, which any pull request author can point at a server of their own; the deployment
+// setting or clearing cookies; and a remote origin asking for a token its frame can't keep (#425).
 func TestRemotePreviewForwardsNoCookieOrTokenAndSetsNone(t *testing.T) {
 	e := newRemoteEnv(t, daemonToken)
-	token := *e.remote.Token
-	cookies := fmt.Sprintf("Cookie: sess=local-app; wb_session=%s; orso_preview_%d=%s; orso_preview_9=x", daemonToken, e.remote.Port, token)
-	r := raw(t, e.addr, "GET", "/echo?t="+token+"&keep=1", []string{"Authorization: Bearer " + daemonToken, cookies}, "")
-	// The first-load token redirects (no forwarding at all); the cookie it sets carries on.
-	if r.status != 302 {
-		t.Fatal(r)
+	if e.remote.Token != nil {
+		t.Fatal("a remote origin has a token")
 	}
-	r = raw(t, e.addr, "GET", "/echo?keep=1", []string{"Authorization: Bearer " + daemonToken, cookies}, "")
-	for _, secret := range []string{daemonToken, token, "orso_preview", "wb_session", "local-app"} {
+	cookies := fmt.Sprintf("Cookie: sess=local-app; wb_session=%s; orso_preview_9=x", daemonToken)
+	r := raw(t, e.addr, "GET", "/echo?keep=1", []string{"Authorization: Bearer " + daemonToken, cookies}, "")
+	for _, secret := range []string{daemonToken, "orso_preview", "wb_session", "local-app"} {
 		if strings.Contains(r.body, secret) {
 			t.Fatalf("%q reached the deployment: %s", secret, r.body)
 		}
 	}
-	if !strings.Contains(r.body, `cookie=""`) || !strings.Contains(r.body, "uri=/echo?keep=1") {
-		t.Fatal(r.body)
+	if r.status != 200 || !strings.Contains(r.body, `cookie=""`) || !strings.Contains(r.body, "uri=/echo?keep=1") {
+		t.Fatal(r)
 	}
 	set := raw(t, e.addr, "GET", "/sets-cookie", []string{cookies}, "")
 	if set.status != 200 || set.headers["set-cookie"] != "" || set.headers["clear-site-data"] != "" {
@@ -292,19 +289,28 @@ func raw2(port int) (*http.Response, error) {
 	return http.Get(fmt.Sprintf("http://127.0.0.1:%d/", port))
 }
 
-// Catches: a frame address on the wrong host (the preview cookie would not be same-site with the
-// app), a missing first-load token, a deployment's path dropped, or a non-http deployment URL getting an origin.
-func TestFrameRemoteAddressesTheOriginOnTheHostTheAppUsed(t *testing.T) {
+// Catches: a frame address on the app's host (the pull request's script would share the cookie
+// jar of every app on it, #425), a host shared by two pull requests, a first-load token, a
+// deployment's path dropped, or a non-http deployment URL getting an origin.
+func TestFrameRemoteAddressesTheOriginOnAHostOfItsOwn(t *testing.T) {
 	e := newRemoteEnv(t, daemonToken)
 	req := httptest.NewRequest("GET", "http://orso.localhost:7800/api/x", nil)
-	got := must(e.origins.FrameRemote(req, "site", 7, e.deploy.URL))
-	if want := fmt.Sprintf("http://orso.localhost:%d/?t=%s", e.remote.Port, *e.remote.Token); got != want {
-		t.Fatal(got, want)
+	got := must(url.Parse(must(e.origins.FrameRemote(req, "site", 7, e.deploy.URL))))
+	if !strings.HasSuffix(got.Hostname(), ".localhost") || got.Hostname() == "orso.localhost" ||
+		got.Port() != strconv.Itoa(e.remote.Port) || got.Path != "/" || got.RawQuery != "" {
+		t.Fatal(got)
+	}
+	// It serves under that name: hostAllowed takes any *.localhost one.
+	if r := raw(t, e.addr, "GET", "/about/", []string{"Host: " + got.Host}, ""); r.status != 200 {
+		t.Fatal(r)
+	}
+	other := must(url.Parse(must(e.origins.FrameRemote(req, "site", 8, e.deploy.URL))))
+	if other.Hostname() == got.Hostname() {
+		t.Fatal("two pull requests share a host:", other.Hostname())
 	}
 	// A deployment served under a path (GitHub Pages' pr-preview, say) opens at that path.
-	if got, want := must(e.origins.FrameRemote(req, "site", 7, e.deploy.URL+"/sites/pr-3/")),
-		fmt.Sprintf("http://orso.localhost:%d/sites/pr-3/?t=%s", e.remote.Port, *e.remote.Token); got != want {
-		t.Fatal(got, want)
+	if p := must(url.Parse(must(e.origins.FrameRemote(req, "site", 7, e.deploy.URL+"/sites/pr-3/")))); p.Host != got.Host || p.Path != "/sites/pr-3/" {
+		t.Fatal(p)
 	}
 	if got := must(e.origins.FrameRemote(req, "site", 7, "javascript:alert(1)")); got != "" {
 		t.Fatal(got)

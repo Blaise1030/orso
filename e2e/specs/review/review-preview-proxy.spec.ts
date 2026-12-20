@@ -98,10 +98,14 @@ test("a pull request preview is framed through orso and screenshots itself witho
     const iframe = page.locator('iframe[data-testid="browser-frame-iframe-change"]');
     const frame = page.frameLocator('iframe[data-testid="browser-frame-iframe-change"]');
 
-    // The frame is on a preview origin of the daemon's host, not on the deployment.
+    // The frame is on a preview origin of its own host, not on the deployment or the daemon's host.
     await expect(frame.locator("h1")).toHaveText("Fixture home", { timeout: 30_000 });
     const framed = new URL((await iframe.getAttribute("src"))!);
-    expect(framed.hostname).toBe(new URL(orso.origin).hostname);
+    expect(framed.hostname).toMatch(/\.localhost$/);
+    expect(framed.hostname).not.toBe(new URL(orso.origin).hostname);
+    // So its script can't read another local app's cookies on the daemon's host (#425).
+    await page.context().addCookies([{ name: "local_app", value: "secret", url: orso.origin }]);
+    expect(await frame.locator("h1").evaluate(() => document.cookie)).not.toContain("local_app");
     expect(framed.port).not.toBe(String(site.port));
     expect(framed.port).not.toBe(new URL(orso.origin).port);
     // ...and it is the remote preview origin the daemon opened for this deployment.
