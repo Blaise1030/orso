@@ -368,7 +368,9 @@ describe("ProjectsGrid", () => {
       const items = [...document.body.querySelectorAll<HTMLElement>("[role='menuitem']")];
       return items;
     };
-    expect((await menuItems("Site b")).map((m) => m.textContent?.trim())).not.toContain("Connect to GitHub");
+    const linked = (await menuItems("Site b")).map((m) => m.textContent?.trim());
+    expect(linked).toContain("Invite");
+    expect(linked).not.toContain("Connect to GitHub");
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     await flushPromises();
     const connect = (await menuItems("Site a")).find((m) => m.textContent?.trim() === "Connect to GitHub");

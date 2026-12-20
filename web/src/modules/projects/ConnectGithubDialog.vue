@@ -5,6 +5,7 @@ import UCheckbox from "@nuxt/ui/components/Checkbox.vue";
 import UFormField from "@nuxt/ui/components/FormField.vue";
 import UInput from "@nuxt/ui/components/Input.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
+import { ApiError } from "@/core/api";
 import type { Project } from "@/core/types";
 import { toast } from "@/lib/toast";
 import { errorMessage } from "@orso/utils";
@@ -53,7 +54,11 @@ async function confirm() {
     await projects.connectRepo(props.project.id, created.fullName);
     step.value = "done";
   } catch (e) {
-    toast.error(errorMessage(e));
+    toast.error(
+      e instanceof ApiError && e.reason === "has_origin"
+        ? `${props.project.name} is already connected somewhere else, so it can't be put on GitHub from here.`
+        : errorMessage(e),
+    );
   } finally {
     running.value = false;
   }

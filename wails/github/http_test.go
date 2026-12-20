@@ -367,7 +367,9 @@ func TestCreateRepoMakesAnEmptyRepoUnderTheAccount(t *testing.T) {
 		t.Fatal(got)
 	}
 	// Public when asked.
-	a.post(t, "/api/github/repos", `{"name":"site","private":false}`)
+	if status, _ := a.post(t, "/api/github/repos", `{"name":"site","private":false}`); status != http.StatusCreated {
+		t.Fatal(status)
+	}
 	if len(got) != 2 || got[1]["private"] != false {
 		t.Fatal(got)
 	}
@@ -385,5 +387,22 @@ func TestCreateRepoRefusesABadNameWithoutCallingGitHub(t *testing.T) {
 	}
 	if calls.Load() != 0 {
 		t.Fatal("GitHub was called", calls.Load())
+	}
+}
+
+// Signed out, create asks for sign-in; any other refusal is GITHUB_ERR with GitHub's message.
+func TestCreateRepoFailuresSayWhy(t *testing.T) {
+	signedOut := newApp(Open(testCfg(), t.TempDir()))
+	if status, body := signedOut.post(t, "/api/github/repos", `{"name":"site","private":true}`); status != http.StatusBadRequest ||
+		body["error"].(map[string]any)["reason"] != "github_sign_in" {
+		t.Fatal("signed out", status, body)
+	}
+	base := mockAPI(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		jsonReply(w, 500, map[string]string{"message": "repository creation failed"})
+	}))
+	status, body := newApp(statusAuth(t, base)).post(t, "/api/github/repos", `{"name":"site","private":true}`)
+	e := body["error"].(map[string]any)
+	if status != http.StatusBadGateway || e["code"] != "GITHUB_ERR" || !strings.Contains(e["message"].(string), "repository creation failed") {
+		t.Fatal("refused", status, body)
 	}
 }

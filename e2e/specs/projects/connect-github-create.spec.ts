@@ -38,8 +38,8 @@ test("a local site gets a new GitHub repo from its card menu, and its main is up
   await dialog.getByRole("button", { name: "Continue" }).click();
 
   const confirm = dialog.getByTestId("connect-github-confirm");
-  await expect(confirm).toContainText(repo);
-  await expect(confirm).toContainText("live site");
+  await expect(confirm).toContainText(`will be uploaded to GitHub as ${repo}`);
+  await expect(confirm).toContainText("this also puts your live site online");
   // Nothing is created before Confirm.
   expect(fs.existsSync(bare)).toBe(false);
   await dialog.getByRole("button", { name: "Confirm" }).click();

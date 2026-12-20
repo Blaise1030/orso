@@ -154,6 +154,20 @@ func TestConnectRefusesANonEmptyRepoAndRemovesTheOriginItAdded(t *testing.T) {
 	}
 }
 
+// A push that fails (here: no local main) keeps origin, so connecting again retries the upload.
+func TestConnectKeepsOriginWhenTheUploadFails(t *testing.T) {
+	a, dir := connectSetup(t)
+	a.bare(t, "ada/site")
+	gitCLI(t, dir, "branch", "-m", "main", "trunk")
+
+	if status, body := a.connect("ada/site"); status != http.StatusInternalServerError || errCode(body) != "GIT_ERR" {
+		t.Fatal(status, body)
+	}
+	if got := originURL(t, dir); got != "file://"+a.remote+"/ada/site.git" {
+		t.Fatal("origin", got)
+	}
+}
+
 func TestConnectNeedsARepo(t *testing.T) {
 	a, _ := connectSetup(t)
 	if status, body := a.call("POST", "/api/projects/site/github", map[string]any{}); status != http.StatusBadRequest {
