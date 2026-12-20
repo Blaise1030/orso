@@ -61,7 +61,7 @@ const moreItems = computed(() => [
       <span class="inline-flex">
         <UButton
           color="neutral"
-          variant="ghost"
+          variant="outline"
           size="sm"
           :icon="share.icon"
           :label="(fold ?? 0) >= 1 ? undefined : share.label"

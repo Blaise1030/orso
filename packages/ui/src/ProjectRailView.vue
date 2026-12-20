@@ -69,7 +69,7 @@ const tabUi = (active: boolean) => ({
 const current = "bg-white text-highlighted font-medium shadow-sm hover:bg-white dark:bg-accented dark:hover:bg-accented";
 const idle = "text-muted hover:text-highlighted hover:bg-transparent";
 /** Each end of the rail is a floating card on the canvas. */
-const card = "bg-background/90 backdrop-blur-xl border border-default rounded-full shadow-pill flex items-center p-1";
+const card = "bg-island/90 backdrop-blur-xl border border-default rounded-full shadow-pill flex items-center p-1";
 </script>
 
 <template>
@@ -96,7 +96,7 @@ const card = "bg-background/90 backdrop-blur-xl border border-default rounded-fu
         <USeparator orientation="vertical" class="mx-1 h-4" decorative data-testid="project-rail-home-divider" />
 
         <div
-          class="bg-elevated inline-flex shrink-0 items-center gap-0.5 rounded-full p-0.5"
+          class="bg-elevated border-default inline-flex shrink-0 items-center gap-0.5 rounded-full border p-0.5"
           role="group"
           :aria-label="labels.tabs"
           data-testid="rail-tabs"

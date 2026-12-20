@@ -135,7 +135,7 @@ const inputProps = {
           </p>
         </template>
         <template #item-trailing="{ item }">
-          <UIcon v-if="item.checked" name="i-hugeicons-tick-02" class="text-highlighted size-4" />
+          <UIcon v-if="item.checked" name="i-hugeicons-tick-02" class="text-success size-4" />
         </template>
       </UCommandPalette>
     </template>

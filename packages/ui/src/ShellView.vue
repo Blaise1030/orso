@@ -227,7 +227,7 @@ watch(
             :style="slideWidth !== null ? { width: `${slideWidth}px`, minWidth: `${slideWidth}px` } : undefined"
             data-shell-chat
           >
-            <div class="pointer-events-auto bg-background/90 h-full min-h-0 overflow-hidden rounded-xl shadow-pill border border-default backdrop-blur-xl">
+            <div class="pointer-events-auto bg-island/90 h-full min-h-0 overflow-hidden rounded-xl shadow-pill border border-default backdrop-blur-xl">
               <slot name="chat" />
             </div>
           </div>

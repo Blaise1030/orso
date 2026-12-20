@@ -40,7 +40,7 @@ function badge(item: object) {
       <UIcon
         :name="item.checked ? 'i-hugeicons-checkmark-circle-02' : 'i-hugeicons-circle'"
         class="size-4 shrink-0"
-        :class="item.checked ? 'text-primary' : 'text-dimmed'"
+        :class="item.checked ? 'text-success' : 'text-dimmed'"
       />
     </template>
     <!-- The tags lead the title, so a task's state reads first. -->

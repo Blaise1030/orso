@@ -196,7 +196,7 @@ describe("ChangesBranchPicker", () => {
     expect(wrapper.get('[data-testid="changes-menu"]').text()).toContain("main");
     await openMenu(wrapper);
     const check = document.body.querySelector('[data-testid="live-site"] svg');
-    expect(check?.classList.contains("text-primary")).toBe(true);
+    expect(check?.classList.contains("text-success")).toBe(true);
   });
 
   it("uses a command search field to filter changes", async () => {
