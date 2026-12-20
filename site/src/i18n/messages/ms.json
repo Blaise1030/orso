@@ -78,7 +78,7 @@
       "body": "Pasukan anda menyunting laman secara visual dalam Orso. Anda menyemak setiap perubahan sebagai pull request.",
       "secondary": "Tonton lawatan",
       "note": "Percuma dan sumber terbuka · Kandungan anda kekal di GitHub",
-      "landingAlt": "Orso memaparkan laman tembikar di sebelah pembantu penyuntingan, dengan perkataan “home” dipilih dalam tajuk.",
+      "landingAlt": "Orso memaparkan laman tembikar pada saiz desktop, tablet dan mudah alih, dengan sembang pembantu di sebelahnya.",
       "shotAlt": "Pratonton laman studio seni bina dalam Orso dengan pengenalan yang dipilih dan dipendekkan oleh pembantu.",
       "tour": {
         "label": "Lawatan produk",
@@ -248,7 +248,7 @@
       "existing": "Laman sedia ada",
       "newSite": "Laman baharu",
       "existingBody": "Sambungkan repo GitHub yang sudah anda guna. Jalankan arahan dalam folder projek, kemudian minta ejen pengekodan menyediakan medan yang boleh disunting.",
-      "newBody": "Pilih templat Astro, Next.js, Nuxt, 11ty, SvelteKit, Remix atau TanStack Start, dan mulakan dengan halaman utama dan blog pada Mac anda. Cuba kawalan reka bentuk dan tulis catatan pertama sebelum menyambung GitHub.",
+      "newBody": "Pilih templat Astro, Next.js, Nuxt, 11ty, SvelteKit, Remix atau TanStack Start, dan mulakan dengan halaman utama dan blog pada Mac anda. Cuba kawalan reka bentuk dan tulis catatan pertama. Apabila sedia, Connect to GitHub meletakkan laman itu dalam repositori baharu atau repositori yang sudah anda miliki.",
       "compat": "Semak keserasian laman",
       "starterGuide": "Baca panduan permulaan",
       "panelExisting": "Persediaan projek",
@@ -291,7 +291,7 @@
         },
         "requirements": {
           "question": "Apakah yang diperlukan pasukan saya untuk menjalankannya?",
-          "answer": "Sebuah Mac dengan macOS 11 atau lebih baharu, akaun GitHub dengan akses ke repo, dan tempat ejen yang sudah anda bayar (atau OpenCode, yang percuma). Orso ialah aplikasi desktop: tiada apa-apa untuk dihoskan dan tiada pelayan untuk dijalankan. Windows dan Linux tidak disokong."
+          "answer": "Sebuah Mac dengan macOS 11 atau lebih baharu, akaun GitHub dengan akses ke repo, dan tempat ejen yang sudah anda bayar (atau OpenCode, yang percuma). Apabila anda log masuk ke GitHub, anda memilih repositori yang boleh digunakan oleh Orso. Orso ialah aplikasi desktop: tiada apa-apa untuk dihoskan dan tiada pelayan untuk dijalankan. Windows dan Linux tidak disokong."
         },
         "free": {
           "question": "Bagaimana ia boleh percuma?",

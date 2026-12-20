@@ -13,6 +13,10 @@ For the setup steps, see [Connect GitHub](/help/sign-in-with-github/).
 - If the code expired, or you cancelled on GitHub, start again: each code works for about 15 minutes.
 - Signed in with the GitHub CLI instead? Run `gh auth status` in Terminal. If you aren't signed in, run `gh auth login --web`.
 
+## orso signed you out after an update
+
+orso now asks GitHub for access to only the repositories you choose. If you signed in with an older version, orso signs you out once and says why. Choose **Sign in with GitHub** again and pick your repositories on GitHub. Then remove the old orso app: on GitHub, open **Settings → Applications → Authorized OAuth Apps**.
+
 ## A repo is missing from the list
 
 - You need write access to the repo. Ask its owner to add you.

@@ -31,7 +31,7 @@ You can edit in three ways:
 
 - **In the Content tab.** Open a blog post or other entry, edit its fields and body, then choose **Save**. The preview updates after you save. See [Edit blog posts and other collections](/help/edit-blog-posts-and-collections/).
 - **With the assistant.** Describe what you want, such as "make the hero headline shorter and friendlier", and the agent edits the files for you. See [Write good requests](/help/write-good-requests/).
-- **In the Code tab.** Edit the files directly if you are comfortable with Astro.
+- **In the Code tab.** Edit the files directly if you are comfortable with code. The tab is off at first: turn it on in **App settings** → **Appearance** → **Project tabs** → **Code**.
 
 ## Check the preview
 

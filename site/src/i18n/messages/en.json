@@ -88,7 +88,7 @@
       "body": "Your team edits the site visually in Orso. You review every change as a pull request.",
       "secondary": "Watch the tour",
       "note": "Free and open source · Your content stays in GitHub",
-      "landingAlt": "Orso showing a pottery site with the word “home” selected in the headline beside the editing assistant.",
+      "landingAlt": "Orso previewing a pottery site at desktop, tablet and mobile sizes, with the assistant's chat beside it.",
       "shotAlt": "Orso previewing an architecture studio’s site with the introduction selected and shortened by the assistant.",
       "tour": {
         "label": "Product tour",
@@ -239,7 +239,7 @@
       "existing": "Existing site",
       "newSite": "New site",
       "existingBody": "Connect a GitHub repo you already use. Run the command in your project folder, then ask your coding agent to prepare the editable fields.",
-      "newBody": "Pick a template for Astro, Next.js, Nuxt, 11ty, SvelteKit, Remix or TanStack Start, and start with a homepage and a blog on your Mac. Try the design controls and write your first post before you connect GitHub.",
+      "newBody": "Pick a template for Astro, Next.js, Nuxt, 11ty, SvelteKit, Remix or TanStack Start, and start with a homepage and a blog on your Mac. Try the design controls and write your first post. When you're ready, Connect to GitHub puts the site in a new repository or one you already have.",
       "compat": "Check site compatibility",
       "starterGuide": "Read the starter guide",
       "panelExisting": "Project setup",
@@ -282,7 +282,7 @@
         },
         "requirements": {
           "question": "What does my team need to run it?",
-          "answer": "A Mac with macOS 11 or later, a GitHub account with access to the repo, and an agent seat you already pay for (or OpenCode, which is free). Orso is a desktop app: there is nothing to host and no server to run. Windows and Linux aren't supported."
+          "answer": "A Mac with macOS 11 or later, a GitHub account with access to the repo, and an agent seat you already pay for (or OpenCode, which is free). When you sign in to GitHub, you choose which repositories Orso can use. Orso is a desktop app: there is nothing to host and no server to run. Windows and Linux aren't supported."
         },
         "free": {
           "question": "How is this free?",
