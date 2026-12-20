@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, defineAsyncComponent, ref, watch } from "vue";
+import type { Project } from "@/core/types";
 import { useRouter } from "vue-router";
 import { bindingKbds } from "@/lib/keybindings";
 import { toast } from "@/lib/toast";
@@ -14,7 +15,6 @@ import { errorMessage } from "@orso/utils";
 import { GIT_WAITING } from "@/core/api";
 import { ApiError } from "@/infrastructure";
 import { useAssistantStore } from "@/modules/assistant";
-import { ConnectGithubDialog, useProjectsStore } from "@/modules/projects";
 import { newTaskOpen } from "./newTask";
 import ProtectionHint from "./ProtectionHint.vue";
 import { PR_STATE_LABEL } from "./prStatus";
@@ -147,17 +147,20 @@ const statusItems = computed<DropdownMenuItem[][]>(() => {
 
 /** Nothing new to push once the branch tip is the PR head. */
 const showShare = computed(() => !status.value?.upToDate);
-const projects = useProjectsStore();
-const project = computed(() => projects.projects.find((p) => p.id === props.projectId) ?? null);
+// Loaded on use: @/modules/projects imports @/router, which this module must not load first
+// (routerCycle.test.ts: the Changes tab would render blank).
+const projectsModule = () => import("@/modules/projects");
+const ConnectGithubDialog = defineAsyncComponent(() => projectsModule().then((m) => m.ConnectGithubDialog));
 /**
  * Connect to GitHub, opened by Share or Publish before the site is on GitHub (spec F4): `retryRepo`
  * opens it at Retry for a linked site that was never uploaded. Connecting never shares by itself.
  */
-const connect = ref<{ retryRepo?: string } | null>(null);
-function openConnect() {
-  connect.value = props.repo ? { retryRepo: props.repo } : {};
+const connect = ref<{ project: Project; retryRepo?: string } | null>(null);
+async function openConnect() {
+  const project = (await projectsModule()).useProjectsStore().projects.find((p) => p.id === props.projectId);
+  if (project) connect.value = { project, retryRepo: props.repo ?? undefined };
 }
-const publishing = usePublish(() => props.projectId, () => props.repo, openConnect);
+const publishing = usePublish(() => props.projectId, () => props.repo, () => void openConnect());
 /** GitHub opens no pull request for a task without edits, so the first share waits for one. */
 const shareBlocked = computed(() => !store.prUrl && !store.hasEdits);
 const shareLabel = computed(() => {
@@ -175,11 +178,11 @@ const shareAction = computed(() => ({
 async function onShare() {
   const branch = store.active?.branch;
   if (!branch) return;
-  if (!props.repo) return openConnect();
+  if (!props.repo) return void openConnect();
   try {
     await store.share(props.projectId, branch);
   } catch (e) {
-    if (e instanceof ApiError && e.reason === "needs_upload") openConnect();
+    if (e instanceof ApiError && e.reason === "needs_upload") void openConnect();
     else if (!store.needsSignIn) toast.error(errorMessage(e));
   }
 }
@@ -302,9 +305,9 @@ function openChanges() {
     </template>
   </TaskActionsView>
   <ConnectGithubDialog
-    v-if="connect && project"
+    v-if="connect"
     :open="true"
-    :project="project"
+    :project="connect.project"
     :retry-repo="connect.retryRepo"
     @update:open="(o: boolean) => !o && (connect = null)"
   />

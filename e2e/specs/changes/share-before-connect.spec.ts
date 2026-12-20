@@ -38,6 +38,9 @@ async function localSiteWithAnEdit(
   fs.mkdirSync(dir);
   writeStubSite(dir);
   git(dir, "init", "-q", "-b", "main");
+  // A folder of the writer's own carries their git identity; CI's runner has none to fall back to.
+  git(dir, "config", "user.name", "Ada");
+  git(dir, "config", "user.email", "ada@example.com");
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "site");
   const opened = await api(orso.origin, orso.token, "POST", "/api/projects/open", { path: dir });
