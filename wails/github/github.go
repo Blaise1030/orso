@@ -80,7 +80,7 @@ type Config struct {
 const DefaultClientID = "Iv23li4VaFpvRceC7Baa"
 
 // DefaultAppSlug is orso's GitHub App's URL name; it defaults exactly when DefaultClientID does.
-const DefaultAppSlug = "projectorso"
+const DefaultAppSlug = "orso-integration"
 
 // oldClientID is the OAuth App orso signed in with before its GitHub App (F3.1): with
 // DefaultClientID, a session file with no client ID is this app's.
