@@ -15,7 +15,7 @@ import path from "node:path";
 
 import { test, type Browser, type Frame, type Page } from "@playwright/test";
 
-import { pushPullHead, type orsoEnv } from "../fixtures/daemon";
+import { api, pushPullHead, type orsoEnv } from "../fixtures/daemon";
 import {
   IMG_DIR,
   openContext,
@@ -217,16 +217,31 @@ async function openEntry(env: orsoEnv, page: Page, split: boolean): Promise<void
   const toggle = page.getByTestId("content-split-preview");
   if (split && (await toggle.getAttribute("aria-pressed")) !== "true") await toggle.click();
   if (split) {
-    await postShows(page, "What’s shipping");
+    await blogShows(env, page, `/blog/${TASK.slug}/`, "What’s shipping");
   }
   await settle(page, 1500);
 }
 
-/** Reload the frame showing the post. */
-async function reloadPost(page: Page): Promise<void> {
+/** Reload the frames showing `urlPart` (by default the post). */
+async function reloadPost(page: Page, urlPart = `/blog/${TASK.slug}/`): Promise<void> {
   for (const frame of page.frames()) {
-    if (frame.url().includes(`/blog/${TASK.slug}/`)) await frame.evaluate(() => location.reload()).catch(() => {});
+    if (new URL(frame.url(), "http://x").pathname.endsWith(urlPart)) await frame.evaluate(() => location.reload()).catch(() => {});
   }
+}
+
+/**
+ * Wait until the blog page at `urlPart` shows `text`. Astro's dev server sometimes starts without
+ * syncing its content (an empty blog, or a 404 for a new post); restart it once then.
+ */
+async function blogShows(env: orsoEnv, page: Page, urlPart: string, text: string): Promise<void> {
+  await frameShows(page, urlPart, text, 30_000).catch(async () => {
+    console.log(`· the preview at ${urlPart} lacks "${text}"; restarting the dev server`);
+    const res = await api(env.origin, env.token, "POST", `/api/projects/${env.projectId}/devserver/restart`);
+    if (!res.ok) throw new Error(`devserver restart failed: ${res.status} ${await res.text()}`);
+    await previewReady(page);
+    await reloadPost(page, urlPart);
+    await frameShows(page, urlPart, text, 180_000);
+  });
 }
 
 /** Show the last conversation in the docked chat instead of a fresh one. */
@@ -239,11 +254,11 @@ async function reopenLatestChat(page: Page): Promise<void> {
 }
 
 /** Point the Preview tab at the blog, so panels open over a page of posts, not this landing page. */
-async function showBlog(page: Page): Promise<void> {
+async function showBlog(env: orsoEnv, page: Page): Promise<void> {
   const address = page.getByTestId("preview-address");
   await address.fill("/blog/");
   await address.press("Enter");
-  await frameShows(page, "/blog/", "Introducing Orso");
+  await blogShows(env, page, "/blog/", "Introducing Orso");
   await settle(page, 1200);
 }
 
@@ -279,7 +294,7 @@ async function capture(browser: Browser, scheme: Scheme): Promise<void> {
     await page.setViewportSize(WIDE);
     await page.goto(project(env, "preview"));
     await previewReady(page);
-    await showBlog(page);
+    await showBlog(env, page);
     const previewOrigin = new URL((await page.getByTestId("preview-frame").getAttribute("src"))!).origin;
 
     stage("start a task");
@@ -296,7 +311,7 @@ async function capture(browser: Browser, scheme: Scheme): Promise<void> {
       async (p) => {
         await p.goto(project(env, "preview"));
         await previewReady(p);
-        await showBlog(p);
+        await showBlog(env, p);
       },
       async (p) => {
         await p.getByTestId("header-new-task").click();
@@ -306,6 +321,8 @@ async function capture(browser: Browser, scheme: Scheme): Promise<void> {
         await p.waitForTimeout(400);
         await p.getByRole("button", { name: "Create task", exact: true }).click();
         await p.getByTestId("task-picker-group").getByText("Launch week").waitFor();
+        // End on the task's own preview of the blog, not its "Starting dev server…" spinner.
+        await frameShows(p, "/blog/", "Introducing Orso");
       });
     if (!recorded) await createTask(page);
     await page.reload();
@@ -395,7 +412,7 @@ async function capture(browser: Browser, scheme: Scheme): Promise<void> {
     await page.goto(project(env, "preview"));
     await previewReady(page);
     // As the e2e review spec does: wait for the badge to count the task, then open Reviews.
-    await page.getByTestId("mode-switch").getByText("Reviews").click();
+    await page.getByTestId("place-review").click();
     await page.getByTestId("review-item").filter({ hasText: "Launch week" }).waitFor({ timeout: 180_000 });
     await settle(page, 1200);
     await still(page, "review-inbox", scheme);

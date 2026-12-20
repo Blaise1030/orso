@@ -68,7 +68,8 @@ onBeforeUnmount(() => {
       class="w-full divide-y-0 overflow-hidden rounded-md bg-surface/60 shadow-soft ring-line/60 backdrop-blur-xl sm:rounded-xl"
       :ui="{ header: 'flex items-center gap-1 px-1 py-0.5 sm:px-2 sm:py-1 md:gap-2', body: 'p-1 pt-0 sm:p-2 sm:pt-0' }"
     >
-      <!-- The window keeps the first screen's proportions; every screen fills it from the top-left. -->
+      <!-- The window keeps the first screen's proportions; every screen fits its width from the top,
+           so a wider screen isn't zoomed in and cropped at the right. -->
       <div
         class="relative isolate transform-gpu overflow-hidden rounded-sm border border-line sm:rounded-md"
         @mouseenter="holding = true"
@@ -87,7 +88,7 @@ onBeforeUnmount(() => {
         >
           <AppShot
             v-if="seen.has(index)"
-            class="size-full border-0 lg:rounded-none"
+            class="w-full border-0 lg:rounded-none"
             :shot="slide.shot"
             :alt="slide.alt"
             :sizes="props.sizes"
