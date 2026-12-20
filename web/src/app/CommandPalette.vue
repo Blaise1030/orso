@@ -116,7 +116,7 @@ const inputProps = {
     title="Command palette"
     description="Search commands, content and files"
     scrollable
-    :ui="{ overlay: 'bg-transparent bg-[linear-gradient(to_bottom,color-mix(in_oklab,var(--ui-bg)_92%,transparent),color-mix(in_oklab,var(--ui-bg)_45%,transparent)_50%)] backdrop-blur-xl place-items-start justify-items-center pt-[15vh] sm:pt-[15vh]', content: 'sm:max-w-2xl bg-transparent ring-0 shadow-none' }"
+    :ui="{ overlay: 'bg-transparent bg-[linear-gradient(to_bottom,var(--background),transparent_50%)] backdrop-blur-xl place-items-start justify-items-center pt-[15vh] sm:pt-[15vh]', content: 'sm:max-w-2xl bg-transparent ring-0 shadow-none' }"
   >
     <template #content>
       <UCommandPalette
