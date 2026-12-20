@@ -1,19 +1,19 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { onMounted, ref } from "vue";
 import UButton from "@nuxt/ui/components/Button.vue";
-import UCheckbox from "@nuxt/ui/components/Checkbox.vue";
-import UFormField from "@nuxt/ui/components/FormField.vue";
-import UInput from "@nuxt/ui/components/Input.vue";
+import ULink from "@nuxt/ui/components/Link.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
 import { ApiError } from "@/infrastructure";
 import type { Project } from "@/core/types";
 import { errorMessage } from "@orso/utils";
 import { GhGuide, useGithubStore } from "@/modules/github";
+import RepoBrowser from "./RepoBrowser.vue";
 import { useProjectsStore } from "./store";
 
 /**
- * Connect to GitHub: choose a name for a new repo, confirm where the site goes, then create the
- * repo and connect (link it and upload the site). Signed out, GitHub's sign-in comes first.
+ * Connect to GitHub: pick a repo the writer can push to (a new one is made on GitHub's own form
+ * first: orso's GitHub App can't create repositories), confirm where the site goes, then connect
+ * (link it, and upload the site when the repo is empty). Signed out, GitHub's sign-in comes first.
  */
 const open = defineModel<boolean>("open", { default: false });
 const props = defineProps<{ project: Project }>();
@@ -24,17 +24,15 @@ const projects = useProjectsStore();
 /** The daemon has said who, if anyone, is signed in. */
 const checked = ref(gh.user !== null);
 const step = ref<"choose" | "confirm" | "done">("choose");
-// A project id is already lowercase letters, digits and hyphens: a name GitHub takes as it is.
-const name = ref(props.project.id);
-const isPrivate = ref(true);
 const running = ref(false);
 const repo = ref("");
+/** Whether connecting pushed the site (an empty repo) or only linked it (one with its history). */
+const uploaded = ref(false);
 /** Why the last Confirm failed, shown in the dialog (a toast would sit behind the modal). */
 const error = ref<string | null>(null);
 
-/** GitHub's repo name characters (validPart in wails/github). */
-const validName = computed(() => /^(?!\.{1,2}$)(?!-)[\w.-]{1,100}$/.test(name.value.trim()));
-const target = computed(() => `${gh.user?.login ?? ""}/${name.value.trim()}`);
+// GitHub's documented prefill for its new-repository form; the writer can change any of it there.
+const newRepoUrl = `https://github.com/new?${new URLSearchParams({ name: props.project.id, owner: "@me", visibility: "private" })}`;
 
 onMounted(async () => {
   try {
@@ -46,14 +44,23 @@ onMounted(async () => {
   }
 });
 
+function pick(fullName: string) {
+  repo.value = fullName;
+  error.value = null;
+  step.value = "confirm";
+}
+
+function back() {
+  error.value = null;
+  step.value = "choose";
+}
+
 async function confirm() {
   if (running.value) return;
   running.value = true;
   error.value = null;
   try {
-    const created = await gh.createRepo(name.value.trim(), isPrivate.value);
-    repo.value = created.fullName;
-    await projects.connectRepo(props.project.id, created.fullName);
+    uploaded.value = (await projects.connectRepo(props.project.id, repo.value)).uploaded;
     step.value = "done";
   } catch (e) {
     error.value =
@@ -73,42 +80,46 @@ async function confirm() {
         <p class="text-default text-sm">Sign in to GitHub first.</p>
         <GhGuide />
       </div>
-      <form
-        v-else-if="checked && step === 'choose'"
-        id="connect-github-choose"
-        class="flex flex-col gap-3"
-        @submit.prevent="validName && (step = 'confirm')"
-      >
-        <UFormField label="New repository name" :error="validName ? undefined : 'Use letters, numbers, dots, dashes or underscores.'">
-          <UInput v-model="name" class="w-full" aria-label="Repository name" />
-        </UFormField>
-        <UCheckbox
-          v-model="isPrivate"
-          label="Private"
-          description="Only you and people you invite can see it. Untick to make it public."
-          data-testid="connect-github-private"
-        />
-      </form>
+      <div v-else-if="checked && step === 'choose'" class="flex flex-col gap-4">
+        <div class="flex flex-col gap-2" data-testid="connect-github-create">
+          <p class="text-default text-sm">
+            New repository? Make it on GitHub and don't add a README, so it starts empty. Then
+            {{ gh.manageAccessUrl ? "give orso access to it and" : "" }} pick it below.
+          </p>
+          <UButton
+            :to="newRepoUrl"
+            target="_blank"
+            color="neutral"
+            variant="outline"
+            class="self-start"
+            icon="i-hugeicons-link-square-02"
+            label="Create on GitHub"
+          />
+        </div>
+        <RepoBrowser can-push @pick="pick">
+          <template #heading>
+            <h3 class="text-highlighted text-sm font-medium">Your repositories</h3>
+          </template>
+        </RepoBrowser>
+      </div>
       <div v-else-if="step === 'confirm'" class="flex flex-col gap-3">
         <p class="text-default text-sm" data-testid="connect-github-confirm">
-          Your site will be uploaded to GitHub as <strong>{{ target }}</strong>. If your site deploys from GitHub, as the
-          Astro starter does, this also puts your live site online.
+          Your site will be uploaded to GitHub as <strong>{{ repo }}</strong>. If your site deploys from GitHub, as the
+          Astro starter does, this also puts your live site online. If {{ repo }} already holds this site's history,
+          nothing is uploaded or overwritten.
         </p>
         <p v-if="error" class="text-error text-sm" role="alert">{{ error }}</p>
       </div>
       <p v-else-if="step === 'done'" class="text-default text-sm" data-testid="connect-github-done">
-        Your site is on GitHub:
-        <a :href="`https://github.com/${repo}`" target="_blank" rel="noopener noreferrer" class="text-primary underline">{{ repo }}</a>
+        {{ uploaded ? "Your site is on GitHub:" : "Your site is linked to" }}
+        <ULink :to="`https://github.com/${repo}`" target="_blank" class="text-primary underline">{{ repo }}</ULink
+        >{{ uploaded ? "" : ". Nothing was uploaded or overwritten: it already shares your site's history." }}
       </p>
     </template>
     <template #footer>
       <div class="flex w-full justify-end gap-2">
-        <template v-if="gh.user && step === 'choose'">
-          <UButton color="neutral" variant="outline" label="Cancel" @click="open = false" />
-          <UButton type="submit" form="connect-github-choose" label="Continue" :disabled="!validName" />
-        </template>
-        <template v-else-if="step === 'confirm'">
-          <UButton color="neutral" variant="outline" label="Back" :disabled="running" @click="step = 'choose'" />
+        <template v-if="gh.user && step === 'confirm'">
+          <UButton color="neutral" variant="outline" label="Back" :disabled="running" @click="back" />
           <UButton label="Confirm" :loading="running" :disabled="running" @click="confirm" />
         </template>
         <UButton v-else-if="step === 'done'" label="Done" @click="open = false" />
