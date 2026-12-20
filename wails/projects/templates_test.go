@@ -393,39 +393,62 @@ func TestAReleaseWithoutTheTemplateFolderIs502(t *testing.T) {
 	}
 }
 
-// #511: a template symlink that points outside the template folder (a user's SSH key, or
-// a file elsewhere in the repo) is refused, so the file it points at never lands in a project.
+// #511: a symlink that leads out of the template folder (to a user's SSH key, say, or a file
+// elsewhere in the repo) is refused, so the file it points at never lands in a project.
 func TestATemplateSymlinkOutOfTheTemplateIsRefused(t *testing.T) {
 	tmp := t.TempDir()
 	secret := filepath.Join(tmp, "id_ed25519")
+	outside := filepath.Join(tmp, "outside")
 	if err := os.WriteFile(secret, []byte("PRIVATE KEY\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	// The relative link reaches the repo's root README.md, which the sparse clone checks out.
-	for target, leak := range map[string]string{secret: "PRIVATE KEY", "../../README.md": "outside templates/"} {
+	// A folder outside the repo shaped like templates/, for a repo whose templates/ links to it.
+	if err := os.MkdirAll(filepath.Join(outside, DefaultTemplate), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(outside, DefaultTemplate, "notes.txt"), []byte("PRIVATE KEY\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := func(target, name string) func(t *testing.T, work string) {
+		return func(t *testing.T, work string) {
+			if err := os.Symlink(target, filepath.Join(work, filepath.FromSlash(name))); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for _, c := range []struct {
+		name, leak, code, msg string
+		setup                 func(t *testing.T, work string)
+	}{
+		{"absolute link out", "PRIVATE KEY", "IO", "notes.txt", link(secret, "templates/"+DefaultTemplate+"/notes.txt")},
+		// The relative link reaches the repo's root README.md, which the sparse clone checks out.
+		{"relative link out", "outside templates/", "IO", "notes.txt", link("../../README.md", "templates/"+DefaultTemplate+"/notes.txt")},
+		{"templates/ is a link", "PRIVATE KEY", "GITHUB_ERR", DefaultTemplate, func(t *testing.T, work string) {
+			gitCLI(t, work, "rm", "-rq", "templates")
+			link(outside, "templates")(t, work)
+		}},
+	} {
 		projects := filepath.Join(t.TempDir(), "projects")
 		reg := openReg(t, projects, false)
 		work := filepath.Join(t.TempDir(), "work")
 		gitCLI(t, tmp, "clone", "-q", reg.opts.TemplateRepo, work)
-		if err := os.Symlink(target, filepath.Join(work, "templates", DefaultTemplate, "notes.txt")); err != nil {
-			t.Fatal(err)
-		}
+		c.setup(t, work)
 		gitCLI(t, work, "add", "-A")
 		gitCLI(t, work, "-c", "user.name=orso", "-c", "user.email=orso@localhost", "commit", "-q", "-m", "link")
 		gitCLI(t, work, "push", "-q", "origin", "HEAD:main")
 		_, err := reg.Create("site")
 		filepath.WalkDir(projects, func(p string, d fs.DirEntry, _ error) error {
-			if b, _ := os.ReadFile(p); d != nil && !d.IsDir() && strings.Contains(string(b), leak) {
-				t.Errorf("link to %s: %s holds the linked file", target, p)
+			if b, _ := os.ReadFile(p); d != nil && !d.IsDir() && strings.Contains(string(b), c.leak) {
+				t.Errorf("%s: %s holds the linked file", c.name, p)
 			}
 			return nil
 		})
 		var e *platform.Error
-		if !errors.As(err, &e) || e.Code != "IO" || !strings.Contains(e.Message, "notes.txt") {
-			t.Fatalf("link to %s: created the project with the link (%v)", target, err)
+		if !errors.As(err, &e) || e.Code != c.code || !strings.Contains(e.Message, c.msg) {
+			t.Fatalf("%s: want a %s error naming %s, got %v", c.name, c.code, c.msg, err)
 		}
 		if exists(filepath.Join(projects, "site")) || len(reg.List()) != 0 {
-			t.Fatalf("link to %s: left a project", target)
+			t.Fatalf("%s: left a project", c.name)
 		}
 	}
 }
