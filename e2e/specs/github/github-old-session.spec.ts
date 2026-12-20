@@ -44,6 +44,6 @@ test("a session from before this change is kept for a custom app, and one for an
   await page.getByRole("button", { name: "Clone…" }).click();
   await expect(browser.getByTestId("repo-sign-in")).toBeVisible();
   await expect(browser.getByTestId("github-guide-sign-in-button")).toBeVisible();
-  await expect(browser.getByTestId("github-guide-notice")).toHaveCount(0);
+  await expect(browser.getByTestId("github-reauth-notice")).toHaveCount(0);
   expect(fs.existsSync(sessionPath())).toBe(false);
 });

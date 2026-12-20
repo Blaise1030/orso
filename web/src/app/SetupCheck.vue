@@ -22,7 +22,7 @@ import type { RuntimePhase, RuntimeStatus, SetupProvider, SetupStatus } from "@/
 import BearMark from "@/app/BearMark.vue";
 import { ProviderIcon } from "@/modules/chat";
 import { PROVIDER_NAMES, deriveRow, type AssistantRow, type RowTone, formatDownloadSize, sourceLabel, CliGuide, toastSetupCheckFailed, useAssistantStore, siteBuilderCard } from "@/modules/assistant";
-import { GH_COMMANDS, useGithubStore } from "@/modules/github";
+import { GH_COMMANDS, ReauthNotice, useGithubStore } from "@/modules/github";
 import { RepoBrowser, TemplateGallery, useProjectsStore } from "@/modules/projects";
 import { useRouter } from "vue-router";
 import { projectPath } from "@/router";
@@ -605,6 +605,7 @@ function copyCode(code: string) {
             />
           </p>
           <div v-else class="flex w-full max-w-xs flex-col items-center gap-4" data-testid="onboarding-github-sign-in">
+            <ReauthNotice class="text-sm" />
             <!-- orso's own sign-in: a one-time code to enter on github.com. -->
             <template v-if="gh.device">
               <p class="text-muted text-sm">Open GitHub and enter this code:</p>

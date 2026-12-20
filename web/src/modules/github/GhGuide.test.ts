@@ -159,7 +159,7 @@ describe("GhGuide", () => {
     it("F3.2: says why the old sign-in was dropped and links to GitHub's app settings", async () => {
       const { w } = mountGuide(async () => setup(), async () => ({ ...(await deviceFlow()), notice: "reauthRepoAccess" }));
       await flushPromises();
-      const notice = w.get("[data-testid='github-guide-notice']");
+      const notice = w.get("[data-testid='github-reauth-notice']");
       expect(notice.text()).toBe(
         "orso now asks GitHub for access to only the repositories you choose. Sign in again to pick them, then remove the old orso app under GitHub → Settings → Applications → Authorized OAuth Apps.",
       );
@@ -170,7 +170,7 @@ describe("GhGuide", () => {
     it("F3.2: shows no notice when no old sign-in was dropped", async () => {
       const { w } = mountGuide(async () => setup(), deviceFlow);
       await flushPromises();
-      expect(w.find("[data-testid='github-guide-notice']").exists()).toBe(false);
+      expect(w.find("[data-testid='github-reauth-notice']").exists()).toBe(false);
     });
 
     it("shows why sign-in failed and offers it again", async () => {
