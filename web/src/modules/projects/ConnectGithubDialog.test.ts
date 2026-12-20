@@ -5,9 +5,9 @@ import { createPinia, setActivePinia } from "pinia";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 import type { GithubRepo, GithubUser, Project } from "@/core/types";
 
-const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon, toastError: vi.fn() }));
+const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
-vi.mock("@/lib/toast", () => ({ toast: { info: vi.fn(), success: vi.fn(), error: h.toastError } }));
+vi.mock("@/lib/toast", () => ({ toast: { info: vi.fn(), success: vi.fn(), error: vi.fn() } }));
 
 import { ApiError } from "@/core/api";
 
@@ -108,7 +108,7 @@ describe("ConnectGithubDialog", () => {
   });
 
   // F2.6
-  it("says the site is already connected elsewhere when its origin points somewhere else", async () => {
+  it("says in the dialog that the site is already connected elsewhere when its origin points somewhere else", async () => {
     const githubCreateRepo = vi.fn(async (name: string, isPrivate: boolean) => created(`ada/${name}`, isPrivate));
     const connectProject = vi.fn(async () => {
       throw new ApiError("CONFLICT", "conflict", 409, { reason: "has_origin" });
@@ -119,7 +119,9 @@ describe("ConnectGithubDialog", () => {
     await flushPromises();
     button("Confirm")!.click();
     await flushPromises();
-    expect(h.toastError).toHaveBeenCalledWith(expect.stringContaining("already connected somewhere else"));
+    expect(document.body.querySelector("[role='dialog'] [role='alert']")?.textContent ?? "").toContain(
+      "already connected somewhere else",
+    );
     expect(testid("connect-github-done")).toBeNull();
   });
 
