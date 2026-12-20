@@ -163,7 +163,11 @@ func (m *ConflictPreviews) gitReady() {
 	prunes, swept := m.waitingPrunes, m.swept
 	m.waitingPrunes = nil
 	m.waitMu.Unlock()
-	m.addPrunes(removeWorktrees(prunes, swept))
+	// Under mu, so no side is building: a build's worktree under Base is never removed mid-build.
+	m.mu.Lock()
+	left := removeWorktrees(prunes, swept)
+	m.mu.Unlock()
+	m.addPrunes(left)
 	m.waitMu.Lock()
 	keys := make([]previewKey, 0, len(m.waitingBuilds))
 	for key := range m.waitingBuilds {

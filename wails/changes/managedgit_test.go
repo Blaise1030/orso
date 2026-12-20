@@ -3,6 +3,7 @@ package changes
 // src/changes/conflict_preview.rs, conflicts.rs and mod.rs managed-git tests.
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -108,6 +109,40 @@ func TestWhileGitDownloadsTheStartupPruneWaitsForGit(t *testing.T) {
 	if !listsWorktree(t, repo, mine) {
 		t.Fatal("the prune forgot the user's offline worktree")
 	}
+}
+
+// The startup cleanup that waited for git removes worktrees under the previews folder, where a
+// conflict preview may be building by then: it must wait for that build, not remove its worktree.
+func TestTheStartupCleanupThatWaitedForGitLeavesARunningBuildAlone(t *testing.T) {
+	repo := previewRepo(t, "true")
+	previewCommit(t, repo, "<h1>Yours</h1>\n")
+	building, finish := make(chan string), make(chan struct{})
+	survived := make(chan bool, 1)
+	builder := func(repo, revision, out string, timeout time.Duration) error {
+		wt := filepath.Join(filepath.Dir(out), ".build-live")
+		gitq(t, repo, "worktree", "add", "--detach", "-q", wt, revision)
+		building <- wt
+		<-finish
+		survived <- exists(filepath.Join(wt, ".git"))
+		return errors.New("done")
+	}
+	m := NewConflictPreviews(filepath.Join(t.TempDir(), "previews"), builder, httptestOpener)
+	m.swept, m.waitingPrunes = []string{m.Base}, []string{repo}
+	go m.Prepare(repo, "s", SourceYours, "HEAD")
+	<-building
+
+	cleaned := make(chan struct{})
+	go func() { m.gitReady(); close(cleaned) }()
+	select {
+	case <-cleaned:
+	case <-time.After(2 * time.Second):
+	}
+	close(finish)
+
+	if !<-survived {
+		t.Fatal("the startup cleanup removed a running build's worktree")
+	}
+	<-cleaned
 }
 
 func TestStartupSweepRunsTheProcessWideGit(t *testing.T) {
