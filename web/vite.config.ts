@@ -50,13 +50,16 @@ export default defineConfig(({ mode }) => ({
             content: "divide-y-0 ring-0 sm:ring-0 shadow-none sm:shadow-none bg-transparent",
           },
         },
+        // Menus are frosted glass: the page shows through, blurred.
+        dropdownMenu: { slots: { content: "bg-default/80 backdrop-blur-xl" } },
+        contextMenu: { slots: { content: "bg-default/80 backdrop-blur-xl" } },
         // Single-line fields are pills like the buttons; a textarea keeps a soft corner so lines fit.
         input: { slots: { base: "rounded-full" } },
         inputNumber: { slots: { base: "rounded-full" } },
-        inputMenu: { slots: { base: "rounded-full" } },
+        inputMenu: { slots: { base: "rounded-full", content: "bg-default/80 backdrop-blur-xl" } },
         inputTags: { slots: { base: "rounded-full" } },
-        select: { slots: { base: "rounded-full" } },
-        selectMenu: { slots: { base: "rounded-full" } },
+        select: { slots: { base: "rounded-full", content: "bg-default/80 backdrop-blur-xl" } },
+        selectMenu: { slots: { base: "rounded-full", content: "bg-default/80 backdrop-blur-xl" } },
         textarea: { slots: { base: "rounded-xl" } },
         button: {
           // Every button is a pill; pressing scales it down a touch, so a click is felt at once.
