@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log"
 	"math"
 	"net/http"
 	"net/url"
@@ -290,6 +291,7 @@ func Open(cfg Config, stateDir string) *Auth {
 		}
 	}
 	if issuedTo != cfg.ClientID {
+		log.Printf("orso: signed out of GitHub: the saved sign-in was for another app (%q, running %q)", issuedTo, cfg.ClientID)
 		_ = os.Remove(a.path)
 		if issuedTo == oldClientID && cfg.ClientID == DefaultClientID {
 			a.notice = ptr("reauthRepoAccess") // F3.2
@@ -472,7 +474,9 @@ func (a *Auth) reload() *session {
 }
 
 // adoptFile takes the session file's session when it holds another token than this one. Signed
-// out here, it stays signed out. a.mu must be held.
+// out here, it stays signed out. a.mu must be held. shortcut: it doesn't check the file's client
+// ID (Open does, on start), so another orso process on another app can hand over its session until
+// the next restart; check it here if two apps ever share a projects folder.
 func (a *Auth) adoptFile() {
 	if a.session == nil {
 		return
