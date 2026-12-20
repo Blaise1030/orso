@@ -4,6 +4,7 @@ import { ClientRouter } from "astro:transitions";
 import UButton from "@nuxt/ui/components/Button.vue";
 import Footer from "../components/Footer.astro";
 import EditorMode from "../components/vue/EditorMode.vue";
+import CookieBanner from "../components/vue/CookieBanner.vue";
 import Wordmark from "../components/Wordmark.astro";
 import DownloadButton from "../components/vue/DownloadButton.vue";
 import LocaleMenu from "../components/vue/LocaleMenu.vue";
@@ -177,10 +178,18 @@ const languages = localeKeys.map((key) => ({
     <main id="main" class="flex-1 has-[>[data-fill]]:flex has-[>[data-fill]]:flex-col"><slot /></main>
 
     {footer && <Footer />}
+    <CookieBanner
+      client:idle
+      transition:persist
+      privacyHref="/privacy/"
+      labels={{ text: t("site.cookies.text"), privacy: t("site.cookies.privacy"), accept: t("site.cookies.accept"), decline: t("site.cookies.decline") }}
+    />
     {editor && <EditorMode client:idle label={t("site.editThisPage")} href={`${path("/try/")}?path=${encodeURIComponent(Astro.url.pathname)}`} />}
 
     <script>
       import { bindSmoothScroll } from "../lib/smoothScroll";
+      import { startAnalytics } from "../lib/analytics";
+      startAnalytics();
       document.addEventListener("astro:page-load", bindSmoothScroll);
 
       document.addEventListener("astro:page-load", () => {
