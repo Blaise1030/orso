@@ -358,7 +358,8 @@ export function startGithubStub(
       return;
     }
 
-    // shortcut: every repo gets acme/site's main tip (headSha reads its bare remote); scope by repo when a spec needs two.
+    // shortcut: main's tip is a commit no clone has, so Get latest always looks needed, as when
+    // this route was a 404; serve the bare remote's real tip when a spec tests "Already up to date".
     if (req.method === "GET" && /^\/repos\/[^/]+\/[^/]+\/branches\/main$/.test(url.pathname)) {
       if (auth !== `Bearer ${STUB_TOKEN}`) {
         sendJson(res, 401, { message: "Bad credentials" });
@@ -366,7 +367,7 @@ export function startGithubStub(
       }
       sendJson(res, 200, {
         name: "main",
-        commit: { sha: opts.headSha?.("main") ?? STUB_HEAD_SHA },
+        commit: { sha: STUB_HEAD_SHA },
         protected: mainProtected,
       });
       return;
