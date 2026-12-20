@@ -1,6 +1,6 @@
 # Connect a local site to GitHub: slice plan
 
-- Status: draft
+- Status: approved (2026-12-20). The owner approved: (1) the post-approval spec correction that Publish lives in `TaskActions`' status menu (`usePublish.ts`), not `SharePreviewButton`; (2) `RepoBrowser` keeps clone-and-open by default and only emits `pick` when the new `canPush` prop is on, so `SetupCheck.vue` is unchanged; (3) deployment is merge only
 - Spec: docs/specs/2026-12-19-github-connect.md
 - Parent: #489
 - Cost: unknown · model claude-opus-5-5 · review claude-opus-5-5 · generated 2026-12-20
@@ -24,7 +24,7 @@ Every slice that changes what the writer sees runs `finding-help-docs-drift` and
 
 ## Slice 1: Writer creates a new GitHub repo for a local site and sees it uploaded
 
-- Tracker:
+- Tracker: #524
 - Depends on: none
 - Flow: signed-in writer opens a local site's card menu → Connect to GitHub → Create new → confirms → sees "your site is on GitHub" with a link, and the card shows `owner/name`
 - Acceptance criteria:
@@ -45,7 +45,7 @@ Every slice that changes what the writer sees runs `finding-help-docs-drift` and
 
 ## Slice 2: Writer links a repo they already have
 
-- Tracker:
+- Tracker: #525
 - Depends on: S1
 - Flow: writer → Connect to GitHub → Use existing → filters and picks a repo → confirms → sees it linked (and uploaded if it was empty), or a plain reason it can't be with Create new offered
 - Acceptance criteria:
@@ -64,7 +64,7 @@ Every slice that changes what the writer sees runs `finding-help-docs-drift` and
 
 ## Slice 3: Writer picks a name that's already taken
 
-- Tracker:
+- Tracker: #526
 - Depends on: S1
 - Flow: writer → Create new with a name that exists in their account → Confirm → sees "that name is taken" and edits the name
 - Acceptance criteria:
@@ -79,7 +79,7 @@ Every slice that changes what the writer sees runs `finding-help-docs-drift` and
 
 ## Slice 4: Writer retries a failed link or upload
 
-- Tracker:
+- Tracker: #527
 - Depends on: S1
 - Flow: the upload fails after the repo was created → writer sees a plain error naming the repo, with Retry → clicks Retry → sees the same repo linked and uploaded, with no second repo created
 - Acceptance criteria:
@@ -96,7 +96,7 @@ Every slice that changes what the writer sees runs `finding-help-docs-drift` and
 
 ## Slice 5: Writer clicks Share or Publish before the site is on GitHub
 
-- Tracker:
+- Tracker: #528
 - Depends on: S4 (which includes S1)
 - Flow: writer clicks Share on a change in a local site → sees the Connect to GitHub dialog instead of an error → connects → clicks Share → the change is shared
 - Acceptance criteria:
@@ -113,7 +113,7 @@ Every slice that changes what the writer sees runs `finding-help-docs-drift` and
 
 ## Slice 6: Writer asks the assistant to put the site on GitHub and is pointed to the app
 
-- Tracker:
+- Tracker: #529
 - Depends on: S1 (so `main` never tells writers about a button that doesn't exist yet; it can be written in parallel and merged after S1)
 - Flow: writer asks the assistant to put the site on GitHub → the assistant tells them to choose Connect to GitHub on the site's card
 - Acceptance criteria:
@@ -151,4 +151,4 @@ All 21 criteria, each in one slice. F2.5 and F2.6 are in S1 because they guard t
 
 ## Deployment
 
-Merge only: it ships in the next desktop release through `release/next`. No migration, config or flag: sign-in already asks for the `repo` scope, and nothing new is stored. Same as the #491 plan. (ai-sdlc.md has no Deployment rule: ⚠️ confirm.)
+Merge only: it ships in the next desktop release through `release/next`. No migration, config or flag: sign-in already asks for the `repo` scope, and nothing new is stored. Same as the #491 plan. No deployment item: the owner confirmed merge only on 2026-12-20.

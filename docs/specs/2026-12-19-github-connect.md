@@ -141,7 +141,7 @@ Every new route, and the new `needs_upload` answer on Share and Publish, gets an
 ## Open questions
 
 - None. Decided:
-  - 2026-12-20, after approval: F4.2, Terms and Problem named `SharePreviewButton` for Publish, but that component isn't mounted in the app (only the unused `ChangePanel` imports it). Publish is in `TaskActions`' status menu (`usePublish.ts`), so the references now point there. Same behaviour; the owner confirms at the plan gate.
+  - 2026-12-20, after approval: F4.2, Terms and Problem named `SharePreviewButton` for Publish, but that component isn't mounted in the app (only the unused `ChangePanel` imports it). Publish is in `TaskActions`' status menu (`usePublish.ts`), so the references now point there. Same behaviour; the owner confirmed it at the plan gate (2026-12-20).
   - 2026-12-20 Q: Upload on connect? → A: **Push on connect.** Creating or picking a repo links it and uploads the live branch in one step, after a confirm that says plainly the site goes to GitHub and may go live. This replaces the 2026-12-19 answer ("an explicit Upload site to GitHub step; nothing is pushed on connect").
   - 2026-12-20 Q: Where is Connect to GitHub offered, and which choices? → A: On the project card menu when `repo` is null; both pick existing and create new (confirmed again).
   - 2026-12-19 Q: Existing repo with unrelated history? → A: Link only if empty or related; otherwise explain and offer Create new.
