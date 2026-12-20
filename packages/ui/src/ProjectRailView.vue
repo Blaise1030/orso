@@ -62,25 +62,32 @@ onBeforeUnmount(() => observer?.disconnect());
 
 /** The selected tab shows its label; the others are icon-only. */
 const tabUi = (active: boolean) => ({
-  base: ["h-6 justify-center rounded-[5px] transition-none", active ? "gap-1.5 px-2 py-0" : "size-6 gap-0 p-0"].join(" "),
+  // Padding and gap animate with the label, so switching tabs slides rather than jumps.
+  base: [
+    "h-6 justify-center rounded-md py-0 transition-[color,background-color,box-shadow,padding,gap] duration-200 ease-out motion-reduce:transition-none",
+    active ? "gap-1.5 px-2" : "gap-0 px-[4.5px]",
+  ].join(" "),
   leadingIcon: "size-3.5",
 });
 /** Tabs sit on a segmented track like the mode switch; the selected one is raised. */
-const current = "bg-white text-highlighted font-medium shadow-xs ring-1 ring-default hover:bg-white dark:bg-accented dark:hover:bg-accented";
+const current = "bg-white text-highlighted font-medium ring ring-default hover:bg-white dark:bg-accented dark:hover:bg-accented";
 const idle = "text-muted hover:text-highlighted hover:bg-transparent";
+/** Each end of the rail is a floating card on the canvas. */
+const card = "bg-island/90 backdrop-blur-xl border border-default rounded-full shadow-pill flex items-center px-1 py-0.5";
 </script>
 
 <template>
   <!-- A container: the rail and its slots drop labels to icons as it narrows (`@max-*/rail`); when
        even that doesn't fit, the footer wraps onto a second row instead of drawing over the tabs. -->
   <nav ref="nav" class="@container/rail flex w-full min-w-0 shrink-0 flex-wrap items-center justify-between gap-x-0.5 gap-y-1.5" :aria-label="labels.rail" data-testid="project-rail">
-    <div ref="start" class="flex min-w-0 items-center gap-0.5">
+    <div ref="start" :class="[card, 'min-w-0 gap-0.5']" data-pill>
       <SegmentedControl
         :items="modes"
         :model-value="mode"
         :label="labels.mode"
         :link="link"
         collapse-inactive
+        bare
         class="gap-0.5"
         data-testid="mode-switch"
         @update:model-value="emit('update:mode', $event as M)"
@@ -94,7 +101,7 @@ const idle = "text-muted hover:text-highlighted hover:bg-transparent";
         <USeparator orientation="vertical" class="mx-1 h-4" decorative data-testid="project-rail-home-divider" />
 
         <div
-          class="bg-elevated border-default inline-flex shrink-0 items-center gap-0.5 rounded-md border p-px"
+          class="inline-flex shrink-0 items-center gap-0.5"
           role="group"
           :aria-label="labels.tabs"
           data-testid="rail-tabs"
@@ -115,13 +122,18 @@ const idle = "text-muted hover:text-highlighted hover:bg-transparent";
                 :data-testid="`workspace-tab-${tab.id}`"
                 :ui="tabUi(activeTab === tab.id)"
               >
+                <!-- Every tab keeps its label; a 0fr/1fr grid column opens it on the selected one. -->
                 <span
-                  v-if="activeTab === tab.id"
                   aria-hidden="true"
-                  class="text-xs whitespace-nowrap @max-3xl/rail:hidden"
-                  data-testid="rail-tab-label"
-                  :data-tab="tab.id"
-                >{{ tab.label }}</span>
+                  class="grid transition-[grid-template-columns,opacity] duration-200 ease-out motion-reduce:transition-none @max-3xl/rail:hidden"
+                  :class="activeTab === tab.id ? 'grid-cols-[1fr] opacity-100' : 'grid-cols-[0fr] opacity-0'"
+                >
+                  <span
+                    class="overflow-hidden text-xs whitespace-nowrap"
+                    :data-testid="activeTab === tab.id ? 'rail-tab-label' : undefined"
+                    :data-tab="activeTab === tab.id ? tab.id : undefined"
+                  >{{ tab.label }}</span>
+                </span>
               </UButton>
             </MaybeTooltip>
           </div>
@@ -129,7 +141,7 @@ const idle = "text-muted hover:text-highlighted hover:bg-transparent";
       </template>
     </div>
 
-    <div ref="footer" class="ml-auto flex shrink-0 items-center gap-1.5 ps-1" data-testid="project-rail-footer">
+    <div ref="footer" :class="[card, 'ml-auto shrink-0 gap-1.5']" data-pill data-testid="project-rail-footer">
       <slot name="footer" :reviewing="reviewing" :fold="fold" />
     </div>
   </nav>

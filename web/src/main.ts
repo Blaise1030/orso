@@ -8,13 +8,11 @@ import "./index.css";
 import App from "./App.vue";
 import { useDaemon } from "./core/daemon";
 import { loadKeybindingOverrides } from "./lib/keybindingOverrides";
-import { installScrollbarHiding } from "./lib/scrollbars";
 import { createAppRouter } from "./router";
 
 // Resolve the daemon config first: it removes the one-time `?t=` token from the URL, and the
 // router must not pick that token up as part of its initial route.
 useDaemon();
-installScrollbarHiding();
 // The designer's own keys, from this browser's copy, so a rebound key works from the first paint.
 loadKeybindingOverrides();
 

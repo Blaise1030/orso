@@ -104,7 +104,7 @@ defineExpose({ expand, minimize, toggle, close: minimize });
         v-show="expanded"
         data-testid="agent-floating-panel"
         :data-edge="position.edge"
-        class="border-default bg-background pointer-events-auto absolute flex flex-col overflow-hidden rounded-xl border shadow-xl"
+        class="border-default bg-island/90 backdrop-blur-xl pointer-events-auto absolute flex flex-col overflow-hidden rounded-xl border shadow-pill"
         :style="{
           left: `${panel.x}px`,
           top: `${panel.y}px`,

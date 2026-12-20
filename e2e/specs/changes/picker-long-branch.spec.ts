@@ -24,7 +24,7 @@ function shownInFull(el: Locator): Promise<boolean> {
   });
 }
 
-test("a long branch name and its tags are shown in full, with the tags on their own line (#263)", async ({ page, orso }) => {
+test("a long branch name and its tags are shown in full, with the tags leading the title (#263)", async ({ page, orso }) => {
   const { origin, token, projectId, bareRemote, tmp, github } = orso;
   const branch = "feature/pricing-page-copy-with-a-long-name-that-keeps-going-and-going";
 
@@ -49,7 +49,7 @@ test("a long branch name and its tags are shown in full, with the tags on their 
   await expect(row.getByTestId("change-remote")).toBeVisible();
 
   // The title, the whole branch name and both tags are laid out in full, inside the row, inside the list.
-  const title = row.locator('[data-slot="itemLabel"]');
+  const title = row.getByText("Pricing page copy", { exact: true });
   const branchText = row.getByTestId("change-branch");
   const remote = row.getByTestId("change-remote");
   await expect(title).toHaveText("Pricing page copy");
@@ -60,7 +60,7 @@ test("a long branch name and its tags are shown in full, with the tags on their 
   }
   expect(await inside(row, page.getByTestId("changes-menu-content"))).toBe(true);
 
-  // The tags sit on their own line under the branch name, so they don't take its width.
-  const [b, t] = [await branchText.boundingBox(), await state.boundingBox()];
-  expect(t!.y).toBeGreaterThanOrEqual(b!.y + b!.height);
+  // The tags lead the title on its line.
+  const [t, s] = [await title.boundingBox(), await state.boundingBox()];
+  expect(s!.x).toBeLessThan(t!.x + 1);
 });

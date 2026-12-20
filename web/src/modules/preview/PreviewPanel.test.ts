@@ -120,7 +120,7 @@ describe("PreviewPanel", () => {
     w.unmount();
   });
 
-  it("opens Page details as a resizable sidebar from the toolbar", async () => {
+  it("opens Page details as an island beside the chat from the toolbar", async () => {
     const w = await mountPanel();
     expect(w.get("[data-testid='page-details-toggle']").attributes("aria-pressed")).toBe("false");
     expect(w.find("[data-testid='page-details-sidebar']").exists()).toBe(false);
@@ -128,7 +128,7 @@ describe("PreviewPanel", () => {
     expect(w.get("[data-testid='page-details-toggle']").attributes("aria-pressed")).toBe("true");
     const sidebar = w.get("[data-testid='page-details-sidebar']");
     expect(sidebar.text()).toContain("Page details");
-    expect(w.find("[data-slot='handle']").exists()).toBe(true);
+    expect(sidebar.classes()).toContain("w-[clamp(18rem,25vw,24rem)]");
     await w.get("[data-testid='page-details-close']").trigger("click");
     expect(w.find("[data-testid='page-details-sidebar']").exists()).toBe(false);
     w.unmount();
@@ -207,20 +207,15 @@ describe("PreviewPanel", () => {
     w.unmount();
   });
 
-  it("uses a full radius only when the agent sits in the bottom chrome", async () => {
+  it("runs the preview flush, with no frame, in both chat layouts", async () => {
+    for (const layout of ["sidebar", "floating"] as const) {
+      useChatPanelLayout().set(layout);
+      const w = await mountPanel();
+      await flushPromises();
+      expect(w.get("[data-testid='preview-shell']").classes().join(" ")).not.toMatch(/\bborder\b|rounded/);
+      w.unmount();
+    }
     useChatPanelLayout().set("sidebar");
-    const docked = await mountPanel();
-    expect(docked.get("[data-testid='preview-shell']").classes()).toContain("rounded-t-xl");
-    expect(docked.get("[data-testid='preview-shell']").classes()).toContain("rounded-b-none");
-    expect(docked.get("[data-testid='preview-shell']").classes()).not.toContain("rounded-xl");
-    docked.unmount();
-
-    const floating = await mountPanel();
-    useChatPanelLayout().set("floating");
-    await flushPromises();
-    expect(floating.get("[data-testid='preview-shell']").classes()).toContain("rounded-xl");
-    useChatPanelLayout().set("sidebar");
-    floating.unmount();
   });
 
   it("shows a loading state until the frame loads, and again on reload", async () => {
@@ -880,17 +875,14 @@ describe("PreviewPanel", () => {
     });
   });
 
-  it("outlines a device-sized preview so its edge is visible", async () => {
+  it("outlines the site card at every device size", async () => {
     const w = await mountPanel();
     const store = usePreviewStore();
-    const boundary = () => w.find("[data-testid='preview-boundary']");
-    expect(boundary().exists()).toBe(false);
-    store.setDevice("tablet");
-    await flushPromises();
-    expect(boundary().exists()).toBe(true);
-    store.setDevice("desktop");
-    await flushPromises();
-    expect(boundary().exists()).toBe(false);
+    for (const device of ["desktop", "tablet"] as const) {
+      store.setDevice(device);
+      await flushPromises();
+      expect(w.get("[data-testid='preview-canvas']").classes()).toEqual(expect.arrayContaining(["border", "border-accented"]));
+    }
     w.unmount();
   });
 

@@ -33,6 +33,8 @@ const props = defineProps<{
   link?: Component;
   /** Unselected segments with an icon show only the icon; the label stays for screen readers. */
   collapseInactive?: boolean;
+  /** No track: the segments sit straight on what holds them (e.g. a header pill). */
+  bare?: boolean;
 }>();
 const emit = defineEmits<{ "update:modelValue": [value: T] }>();
 
@@ -46,10 +48,10 @@ const rest = computed(() => {
 
 const linked = (item: Segment<T>) => Boolean(item.to && props.link);
 const segmentClass = (active: boolean) => [
-  "inline-flex items-center gap-1.5 rounded-[5px] px-2 font-medium whitespace-nowrap transition-colors",
+  "inline-flex items-center gap-1.5 rounded-md px-2 font-medium whitespace-nowrap transition-[color,background-color,box-shadow] duration-200 ease-out motion-reduce:transition-none",
   "focus-visible:outline-primary focus-visible:outline-2 focus-visible:-outline-offset-1",
   props.size === "sm" ? "h-7 text-sm" : "h-6 text-xs",
-  active ? "bg-white text-highlighted shadow-xs ring-1 ring-default dark:bg-accented" : "text-muted hover:text-highlighted",
+  active ? "bg-white text-highlighted ring ring-default dark:bg-accented" : "text-muted hover:text-highlighted",
   props.disabled && "pointer-events-none opacity-60",
 ];
 </script>
@@ -59,8 +61,9 @@ const segmentClass = (active: boolean) => [
   <div
     v-bind="rest"
     :class="[
-      'bg-elevated border-default inline-flex shrink-0 items-center gap-0.5 rounded-md border',
-      size === 'sm' ? 'p-0.5' : 'p-px',
+      'inline-flex shrink-0 items-center gap-0.5 rounded-full',
+      !bare && 'bg-elevated',
+      !bare && (size === 'sm' ? 'p-[3px]' : 'p-0.5'),
       attrs.class,
     ]"
     role="group"
@@ -84,12 +87,15 @@ const segmentClass = (active: boolean) => [
     >
       <UIcon v-if="item.icon" :name="item.icon" class="size-3.5 shrink-0" aria-hidden="true" />
       <!-- In a tight project rail (`@container/rail`) the selected one goes icon-only too; screen readers keep the name. -->
+      <!-- Collapsing labels open and close (a 0fr/1fr grid column) instead of popping. -->
       <span
-        :class="{
-          'sr-only': collapseInactive && item.icon && item.value !== modelValue,
-          '@max-xl/rail:sr-only': collapseInactive && item.icon,
-        }"
-      >{{ item.label }}</span>
+        v-if="collapseInactive && item.icon"
+        class="-ms-1.5 grid transition-[grid-template-columns,opacity,margin] duration-200 ease-out motion-reduce:transition-none @max-xl/rail:sr-only"
+        :class="item.value === modelValue ? 'ms-0 grid-cols-[1fr] opacity-100' : 'grid-cols-[0fr] opacity-0'"
+      >
+        <span class="overflow-hidden">{{ item.label }}</span>
+      </span>
+      <span v-else>{{ item.label }}</span>
       <span
         v-if="item.badge"
         :class="[

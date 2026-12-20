@@ -202,7 +202,7 @@ async function restore() {
             variant="outline"
             size="sm"
             icon="i-hugeicons-arrow-left-01"
-            class="self-start"
+            class="rounded-full bg-island/90 ring-default shadow-pill backdrop-blur-xl self-start"
             aria-label="Back to timeline"
             @click="open()"
           />
@@ -302,7 +302,7 @@ async function restore() {
           </aside>
         </template>
         <template #diffs>
-          <div class="bg-default h-full min-h-0 w-full overflow-y-auto">
+          <div class="h-full min-h-0 w-full overflow-y-auto">
             <div ref="diffs" class="flex flex-col gap-3 p-3">
               <section
                 v-for="file in store.diff.files"

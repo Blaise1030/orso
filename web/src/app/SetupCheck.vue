@@ -16,6 +16,7 @@ import UProgress from "@nuxt/ui/components/Progress.vue";
 import USeparator from "@nuxt/ui/components/Separator.vue";
 import { errorMessage } from "@orso/utils";
 import { useDaemon } from "@/core/daemon";
+import { isMacDesktop } from "@/lib/desktop";
 import { toast } from "@/lib/toast";
 import type { RuntimePhase, RuntimeStatus, SetupProvider, SetupStatus } from "@/core/types";
 import BearMark from "@/app/BearMark.vue";
@@ -40,6 +41,8 @@ import { COMMAND_RUNNER } from "@/components/commandRunner";
 /** `initial`: a status the caller already fetched; without it the check fetches its own. */
 const props = defineProps<{ initial?: SetupStatus }>();
 const emit = defineEmits<{ continue: [] }>();
+/** On macOS the title-bar strip drags the window. */
+const macDesktop = isMacDesktop();
 
 const daemon = useDaemon();
 const gh = useGithubStore();
@@ -550,8 +553,11 @@ function copyCode(code: string) {
     class="bg-background text-default flex h-screen flex-col"
     data-testid="setup-check"
   >
-    <header class="flex items-center justify-between gap-3 px-6 pt-5 sm:px-10">
-      <BearMark class="size-8" data-testid="onboarding-logo" />
+    <!-- A title-bar strip (it drags the window on macOS); the logo sits with the steps, clear of the traffic lights. -->
+    <header
+      class="flex h-11 shrink-0 items-start justify-end gap-3 px-6 pt-3 sm:px-10"
+      :data-tauri-drag-region="macDesktop ? '' : undefined"
+    >
       <UBadge
         v-if="freshSetup"
         color="warning"
@@ -592,6 +598,7 @@ function copyCode(code: string) {
         >
           <!-- Left: a muted lead-in, then the step's question -->
           <div class="col-span-2 flex flex-col gap-6 md:col-span-1">
+            <BearMark class="size-10" data-testid="onboarding-logo" />
             <nav class="flex items-center gap-1.5" aria-label="Setup steps">
               <UButton
                 v-for="item in STEPS"

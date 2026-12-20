@@ -51,15 +51,6 @@ watch(open, async (isOpen) => {
 
 const triggerLabel = computed(() => store.active?.title ?? store.defaultBranch);
 
-function formatEdited(ts?: number): string {
-  if (ts == null) return "";
-  const diffSec = Math.max(0, Math.floor(Date.now() / 1000 - ts));
-  if (diffSec < 60) return "just now";
-  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
-  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
-  return `${Math.floor(diffSec / 86400)}d ago`;
-}
-
 async function onSelect(branch: string) {
   if (store.active?.branch === branch) {
     open.value = false;
@@ -100,7 +91,11 @@ function onNewChange() {
 }
 
 /** The list opens centred on the screen, like the app's command palette; keeps the testid the e2e specs drive. */
-const modalUi = { content: "top-[15vh] translate-y-0 overflow-hidden sm:max-w-lg", body: "p-0" };
+const modalUi = {
+  overlay: "bg-transparent bg-[linear-gradient(to_bottom,var(--background),color-mix(in_oklab,var(--background)_75%,transparent)_50%,color-mix(in_oklab,var(--background)_60%,transparent))] backdrop-blur-xl place-items-start justify-items-center pt-[15vh] sm:pt-[15vh]",
+  content: "sm:max-w-2xl bg-transparent ring-0 shadow-none",
+  body: "p-0",
+};
 
 /** A row in the menu: Live site, an open change, or the list's loading/empty note. */
 interface ChangeRow extends CommandPaletteItem {
@@ -119,7 +114,7 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
   const rows: ChangeRow[] = [
     {
       label: "Live site",
-      description: store.defaultBranch,
+      suffix: store.defaultBranch,
       slot: "change",
       checked: !store.active,
       disabled: busy,
@@ -135,8 +130,8 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
   for (const c of store.items) {
     tasks.push({
       label: c.title,
-      // The branch is searchable too, as before.
-      description: `${c.branch}${c.lastEdited != null ? ` · ${formatEdited(c.lastEdited)}` : ""}`,
+      // The branch is searchable too (the palette searches suffixes).
+      suffix: c.branch,
       slot: "change",
       checked: c.branch === store.active?.branch,
       // The active task's status is polled for the header; use it so the two never disagree.
@@ -155,9 +150,9 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
     { id: "changes", items: rows },
     { id: "tasks", label: "Tasks", items: tasks },
   ];
-  // Split mode puts New change on the primary segment while closed; once the list is open, offer it here.
+  // Split mode puts New change on the primary segment while closed; once the list is open, offer it first.
   if (!props.split || open.value) {
-    groupsList.push({
+    groupsList.unshift({
       id: "actions",
       items: [{ label: newTaskLabel.value, icon: "i-hugeicons-plus-sign", disabled: !assistant.gitReady, "data-testid": "new-change", onSelect: onNewChange }],
     });
@@ -255,7 +250,7 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
   <template v-else>
     <UButton
       color="neutral"
-      variant="outline"
+      variant="ghost"
       size="sm"
       :icon="badge ? undefined : 'i-hugeicons-git-branch'"
       trailing-icon="i-hugeicons-unfold-more"
@@ -266,13 +261,15 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
     >
       <template v-if="badge" #leading>
         <UBadge
-          :color="store.active ? 'neutral' : 'success'"
+          v-if="store.active"
+          color="neutral"
           variant="subtle"
           size="sm"
-          :label="store.active ? 'TASK' : 'LIVE'"
+          label="TASK"
           class="shrink-0 px-1.5 py-0 text-[10px] font-semibold tracking-wide @max-md/rail:hidden"
-          :data-testid="store.active ? 'working-on' : 'on-live'"
+          data-testid="working-on"
         />
+        <span v-else class="bg-success size-1.5 shrink-0 rounded-full" data-testid="on-live"><span class="sr-only">Live</span></span>
       </template>
       <span class="truncate" data-testid="active-change">{{ triggerLabel }}</span>
     </UButton>
@@ -283,6 +280,7 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
     v-model:open="open"
     title="Tasks"
     description="Search and switch tasks"
+    scrollable
     :ui="modalUi"
   >
     <template #content>

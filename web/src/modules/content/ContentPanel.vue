@@ -5,6 +5,7 @@ import { toast } from "@/lib/toast";
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter } from "vue-router";
 import type { DropdownMenuItem, ModalProps, SplitterItem, TableColumn, TabsItem } from "@nuxt/ui";
 import UAlert from "@nuxt/ui/components/Alert.vue";
+import UBadge from "@nuxt/ui/components/Badge.vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UCard from "@nuxt/ui/components/Card.vue";
 import UDropdownMenu from "@nuxt/ui/components/DropdownMenu.vue";
@@ -211,7 +212,8 @@ function toggleSidebar() {
   if (sidebarOpen.value) panel?.collapse?.(); else panel?.expand?.();
 }
 /** Split preview: the entry's page, full height beside the editor, with the same drag handle. */
-const PREVIEW_PANEL: SplitterItem = { id: "content-split-preview", slot: "split-preview", order: 3, defaultSize: 45, minSize: 25 };
+/** In px, so the page never gets too narrow to read, whatever the window. */
+const PREVIEW_PANEL: SplitterItem = { id: "content-split-preview", slot: "split-preview", order: 3, sizeUnit: "px", defaultSize: 480, minSize: 360 };
 const showSplit = computed(() => splitPreview.value && !!store.entry && openEntryCollection.value?.hasPreviewPath === true);
 const panels = computed<SplitterItem[]>(() => [
   ...(editing.value ? [] : [COLLECTIONS_PANEL]),
@@ -491,12 +493,13 @@ function askAI(text: string) {
       :items="panels"
       auto-save-id="content-sidebar"
       class="h-full min-h-0 overflow-hidden"
+      :class="showSplit && 'pe-[max(0.45rem,var(--shell-chat,0px))]'"
       :ui="{ handle: 'flex items-center justify-center' }"
       @collapse="panelToggled($event, false)"
       @expand="panelToggled($event, true)"
     >
       <template #collections>
-        <nav class="bg-default flex h-full min-h-0 w-full min-w-0 flex-col gap-2 px-1.5 pb-2" aria-label="Content collections" data-testid="content-collections-sidebar">
+        <nav class="flex h-full min-h-0 w-full min-w-0 flex-col gap-2 px-1.5 pb-2" aria-label="Content collections" data-testid="content-collections-sidebar">
           <div class="flex h-11 shrink-0 items-center gap-1.5">
             <UInput
               v-model="collectionQuery"
@@ -540,7 +543,7 @@ function askAI(text: string) {
         />
       </template>
       <template #editor>
-      <div class="@container/inset bg-default h-full min-h-0 w-full min-w-0 overflow-hidden">
+      <div class="@container/inset h-full min-h-0 w-full min-w-0 overflow-hidden">
       <div v-if="!editing" class="flex h-full min-h-0 flex-col">
         <UAlert v-if="store.error" role="alert" color="error" variant="subtle" icon="i-hugeicons-alert-circle" :description="store.error" class="mx-4 mb-2 w-auto" />
         <MediaLibrary
@@ -594,12 +597,18 @@ function askAI(text: string) {
         </template>
       </div>
       <form v-else ref="editorForm" class="relative flex h-full min-h-0 flex-col" :data-testid="store.entry && store.descriptor ? 'content-form' : undefined" @submit.prevent="store.entry && store.descriptor && !store.readOnlyReason && save()" @keydown.esc="history.selectedSha && history.select(null)">
-      <header class="bg-default relative z-10 flex h-11 shrink-0 items-center gap-1 px-2">
-        <UButton type="button" color="neutral" variant="outline" size="sm" square icon="i-hugeicons-arrow-left-01" :aria-label="backLabel" :title="backLabel" data-testid="content-back" @click="backToList" />
+      <!-- Beside the split preview the editor isn't under the chat, so the bar only stops short of the chat without it. -->
+      <header
+        class="pointer-events-none absolute start-2 top-(--shell-top) z-10 flex items-center justify-between gap-2"
+        :class="showSplit ? 'end-2' : 'end-[max(0.45rem,var(--shell-chat,0px))]'"
+        data-full-bleed
+      >
+        <div class="bg-island/90 backdrop-blur-xl border border-default rounded-full shadow-pill flex items-center px-1 py-0.5 pointer-events-auto min-w-0 gap-1 ps-2 pe-2" data-pill>
+        <UButton type="button" color="neutral" variant="ghost" size="sm" square icon="i-hugeicons-arrow-left-01" :aria-label="backLabel" :title="backLabel" data-testid="content-back" @click="backToList" />
         <template v-if="store.entry">
           <div class="flex min-w-0 items-center gap-1 px-1">
             <h2 class="text-highlighted truncate text-sm font-medium" data-testid="content-entry-title">{{ humanize(store.entry.id) }}</h2>
-            <p class="text-muted hidden truncate text-xs @xl/inset:block" :title="`${store.entry.path} · ${store.entry.branch || 'No branch'}`">{{ store.entry.branch || 'No branch' }}</p>
+            <UBadge color="neutral" variant="subtle" size="sm" icon="i-hugeicons-git-branch" :label="store.entry.branch || 'No branch'" class="hidden min-w-0 truncate @xl/inset:inline-flex" :title="`${store.entry.path} · ${store.entry.branch || 'No branch'}`" />
           </div>
           <UDropdownMenu v-if="locales.length" :items="localeMenu" :content="{ align: 'start' }" :ui="{ content: 'min-w-48' }">
             <UButton
@@ -615,7 +624,10 @@ function askAI(text: string) {
               data-testid="content-locale-menu"
             />
           </UDropdownMenu>
-          <div class="ml-auto flex shrink-0 items-center gap-1">
+        </template>
+        </div>
+        <template v-if="store.entry">
+          <div class="bg-island/90 backdrop-blur-xl border border-default rounded-full shadow-pill flex items-center px-1 py-0.5 pointer-events-auto ml-auto shrink-0 gap-1 empty:hidden" data-pill>
             <span v-if="wordCount !== null" class="text-muted hidden px-2 text-xs @lg/inset:inline" data-testid="content-word-count">{{ wordCount }} {{ wordCount === 1 ? "word" : "words" }}</span>
             <UButton
               v-if="openEntryCollection?.hasPreviewPath === true"
@@ -638,8 +650,7 @@ function askAI(text: string) {
         </template>
       </header>
       <div class="relative min-h-0 flex-1">
-      <div class="from-(--ui-bg) pointer-events-none absolute inset-x-0 top-0 z-10 h-5 bg-linear-to-b to-transparent" aria-hidden="true" />
-      <div class="h-full overflow-auto [container-type:size]">
+      <div class="h-full overflow-auto pt-[calc(var(--shell-top,0px)+2.7rem)] [container-type:size]" :class="showSplit ? undefined : 'pe-(--shell-chat)'">
       <div class="flex flex-col gap-3 px-4 empty:hidden">
         <UAlert v-if="store.error" role="alert" color="error" variant="subtle" icon="i-hugeicons-alert-circle" :description="store.error" />
         <p v-if="store.loading" class="text-muted text-sm">Loading content…</p>
@@ -671,7 +682,7 @@ function askAI(text: string) {
           <div class="flex min-h-full w-full flex-col gap-3 @3xl:flex-row">
           <aside
             v-show="!hasFieldsPanel || fieldsOpen"
-            class="bg-default border border-default mt-4 mr-2 min-w-0 rounded-lg px-3 pt-3 pb-3 @3xl:sticky @3xl:top-4 @3xl:order-2 @3xl:max-h-[100cqh] @3xl:w-80 @3xl:shrink-0 @3xl:self-start @3xl:overflow-y-auto"
+            class="bg-default border border-default mt-4 ms-2 me-2 min-w-0 rounded-lg px-3 pt-3 pb-3 @3xl:order-2 @3xl:w-80 @3xl:shrink-0 @3xl:self-start"
             :class="{ 'order-2': !hasFieldsPanel }"
             data-testid="content-side"
           >
@@ -739,7 +750,6 @@ function askAI(text: string) {
       </template>
       <div v-if="store.entry && store.descriptor" class="h-24" aria-hidden="true" />
       </div>
-      <div class="from-(--ui-bg) via-(--ui-bg)/60 pointer-events-none absolute inset-x-0 bottom-0 z-10 h-10 bg-linear-to-t to-transparent" aria-hidden="true" />
       </div>
       <Transition enter-active-class="transition duration-150 ease-out" enter-from-class="translate-y-2 opacity-0" leave-active-class="transition duration-100 ease-out" leave-to-class="translate-y-2 opacity-0">
         <div v-if="store.creating || (store.entry && store.descriptor && (store.dirty || store.saving))" role="status" class="absolute bottom-4 z-20 w-[min(28rem,calc(100%-2rem))] -translate-x-1/2" :style="{ left: `${unsavedCentre}px` }" data-testid="content-unsaved">
@@ -821,9 +831,10 @@ function askAI(text: string) {
       </template>
       <template #split-preview>
         <!-- The entry's page on the live preview, in the review page's browser frame (fits the width). -->
-        <aside class="bg-default border-default flex h-full min-h-0 w-full flex-col border-l p-1.5 pt-0" data-testid="content-split-pane">
+        <aside class="flex h-full min-h-0 w-full flex-col ps-1.5 pt-[calc(var(--shell-top,0px)+0.25rem)]" data-testid="content-split-pane">
           <TooltipProvider v-if="splitPath && splitBase" :delay-duration="300">
           <BrowserFrame
+            floating
             ref="splitFrame"
             :key="`${projectId}:${splitBase}`"
             :frames="[{ key: 'preview', label: 'Preview', url: splitBase }]"

@@ -53,10 +53,10 @@ async function openMenu(wrapper: ReturnType<typeof mount>) {
 }
 
 describe("ChangesBranchPicker", () => {
-  it("shows LIVE or TASK inside the button in place of the branch icon", async () => {
+  it("shows a live dot or TASK inside the button in place of the branch icon", async () => {
     const { store, wrapper } = mountPicker({ active: null, badge: true });
     const button = () => wrapper.get('[data-testid="changes-menu"]');
-    expect(button().get('[data-testid="on-live"]').text()).toBe("LIVE");
+    expect(button().get('[data-testid="on-live"]').text()).toBe("Live");
     expect(button().find(".i-hugeicons-git-branch, [class*='git-branch']").exists()).toBe(false);
     store.active = { branch: "content/pricing", title: "Pricing" };
     await flushPromises();
@@ -196,7 +196,7 @@ describe("ChangesBranchPicker", () => {
     expect(wrapper.get('[data-testid="changes-menu"]').text()).toContain("main");
     await openMenu(wrapper);
     const check = document.body.querySelector('[data-testid="live-site"] svg');
-    expect(check?.classList.contains("opacity-100")).toBe(true);
+    expect(check?.classList.contains("text-success")).toBe(true);
   });
 
   it("uses a command search field to filter changes", async () => {
@@ -205,8 +205,8 @@ describe("ChangesBranchPicker", () => {
     const search = document.body.querySelector<HTMLInputElement>('[data-testid="changes-search"]');
     expect(search).toBeTruthy();
     expect(search?.placeholder).toBe("Search tasks…");
-    // The search field is shorter than the palette's default input height.
-    expect(search?.parentElement?.classList.contains("[&>input]:h-9")).toBe(true);
+    // The search field is a large, Spotlight-style input.
+    expect(search?.parentElement?.classList.contains("[&>input]:h-16")).toBe(true);
     // The search field filters a listbox of changes (the command palette).
     expect(search?.closest('[role="listbox"], :has([role="listbox"])')?.querySelector('[data-testid="change-item"], [data-testid="live-site"]')).toBeTruthy();
   });

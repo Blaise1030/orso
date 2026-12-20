@@ -337,10 +337,18 @@ function set(next: CanvasView) {
   schedule();
 }
 
+/** A CSS length in px set on the canvas or an ancestor (`--shell-top` etc.); 0 when unset. */
+const insetPx = (el: HTMLElement, name: string) => parseFloat(getComputedStyle(el).getPropertyValue(name)) || 0;
+
+/** Fits the frames into what the floating top bar, chat and toolbar leave visible. */
 function fit() {
   const el = root.value;
   if (!el) return;
-  set(fitView(bounds, el.clientWidth, el.clientHeight));
+  const top = insetPx(el, "--shell-top");
+  const right = insetPx(el, "--shell-chat") + insetPx(el, "--details-w");
+  const bottom = insetPx(el, "--canvas-bottom");
+  const next = fitView(bounds, el.clientWidth - right, el.clientHeight - top - bottom);
+  set({ ...next, y: next.y + top });
 }
 
 function zoomBy(factor: number) {
@@ -554,7 +562,7 @@ const frameStyle = computed(() => ({
 
     <p
       v-if="commentReason"
-      class="bg-default border-default text-warning pointer-events-none absolute bottom-14 left-1/2 flex max-w-[90%] -translate-x-1/2 items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs shadow-xs"
+      class="bg-default border-default text-warning pointer-events-none absolute bottom-[calc(var(--canvas-bottom,0px)+3.5rem)] left-[calc((100%-calc(var(--shell-chat,0px)+var(--details-w,0px)))/2)] flex max-w-[90%] -translate-x-1/2 items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs shadow-xs"
       role="status"
       data-testid="board-comment-reason"
     >
@@ -562,7 +570,8 @@ const frameStyle = computed(() => ({
       <span>{{ commentReason }}</span>
     </p>
     <div
-      class="bg-default border-default absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-md border p-px shadow-xs"
+      class="bg-island/90 border-default shadow-pill absolute bottom-[calc(var(--canvas-bottom,0px)+0.5rem)] left-[calc((100%-calc(var(--shell-chat,0px)+var(--details-w,0px)))/2)] flex -translate-x-1/2 items-center gap-0.5 rounded-full border p-1 backdrop-blur-xl"
+      data-pill
       data-testid="board-zoom"
       @pointerdown.stop
     >
@@ -628,7 +637,7 @@ const frameStyle = computed(() => ({
 
 <style scoped>
 .preview-board {
-  background-color: var(--ui-bg-muted);
+  background-color: var(--ui-bg);
   background-image: radial-gradient(circle, var(--ui-border-accented) 1px, transparent 1.25px);
 }
 /* While the board moves: no frame takes input, and the board composites as one layer. */

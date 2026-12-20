@@ -49,7 +49,7 @@
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
-  --radius: 0.5rem;
+  --radius: 0.75rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.205 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -133,6 +133,8 @@
 
 /* Compact density: every p-/m-/gap-/h-/size- utility derives from --spacing (default 0.25rem). */
 @theme {
+  /* The landing page header pill's shadow (site/src/styles/global.css --shadow-header-pill). */
+  --shadow-pill: 0 1px 3px rgb(0 0 0 / 0.05), 0 4px 10px rgb(0 0 0 / 0.04);
   --spacing: 0.225rem;
   --text-sm: 0.8125rem;
   --text-sm--line-height: calc(1.125 / 0.8125);
@@ -145,6 +147,7 @@
 
 @theme inline {
   --color-background: var(--background);
+  --color-island: var(--island);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
@@ -213,36 +216,12 @@
   a[data-segment] {
     cursor: default !important;
   }
-  /* macOS draws thick, track-lined scrollbars when the system is set to always show them. Keep
-     every scroller thin and track-free, and show the thumb only while its scroller moves
-     (`lib/scrollbars.ts` marks it). The chat's auto-scroll hides even that. */
+  /* No scrollbars anywhere: every scroller still scrolls by wheel, trackpad and keys. */
   * {
-    scrollbar-width: thin;
-    scrollbar-color: transparent transparent;
+    scrollbar-width: none;
   }
   *::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
-  *::-webkit-scrollbar-track,
-  *::-webkit-scrollbar-corner {
-    background: transparent;
-  }
-  *::-webkit-scrollbar-thumb {
-    background-color: transparent;
-    border-radius: 9999px;
-  }
-  *[data-scrolling] {
-    scrollbar-color: color-mix(in oklab, var(--foreground) 28%, transparent) transparent;
-  }
-  *[data-scrolling]::-webkit-scrollbar-thumb {
-    background-color: color-mix(in oklab, var(--foreground) 28%, transparent);
-  }
-  [data-autoscrolling] {
-    scrollbar-color: transparent transparent;
-  }
-  [data-autoscrolling]::-webkit-scrollbar-thumb {
-    background-color: transparent;
+    display: none;
   }
 }
 
@@ -283,19 +262,33 @@ file-tree-container {
   initial-value: 0px;
 }
 
+/* The page behind every island: secondary in light mode, near-black in dark so cards lift off it. */
+:root {
+  --shell-base: var(--secondary);
+}
+.dark {
+  --shell-base: var(--background);
+}
+/* Floating islands (pills, cards): white in light mode, a lifted grey over the near-black page in dark. */
+:root {
+  --island: var(--background);
+}
+.dark {
+  --island: oklch(0.215 0 0);
+}
 /*
  * The shell frame around the inset. Inside a task (a change, not the live site) it takes a
  * light primary tint, so it is always clear you are working on a draft.
  */
 @utility bg-shell {
-  background-color: var(--shell-bg, var(--background));
+  background-color: var(--shell-bg, var(--shell-base));
 }
 .shell-in-task {
-  --shell-bg: color-mix(in oklab, var(--primary) 2.5%, var(--background));
+  --shell-bg: color-mix(in oklab, var(--primary) 2.5%, var(--shell-base));
 }
 /* A dark background hides a faint tint, so dark mode mixes in more. */
 .dark .shell-in-task {
-  --shell-bg: color-mix(in oklab, var(--primary) 5%, var(--background));
+  --shell-bg: color-mix(in oklab, var(--primary) 5%, var(--shell-base));
 }
 
 /* The window's backdrop: the projects page and a page's frame (top bar, gutters). Solid. */
@@ -314,4 +307,16 @@ file-tree-container {
   font-size: 0.6875rem !important;
   line-height: 1.125rem !important;
   font-weight: 500;
+}
+
+/* Floating pills (top bar groups, preview toolbar, page bars): like the landing page header, every control inside is round. */
+[data-pill] :is(button, a, [data-segment]) {
+  border-radius: 9999px;
+}
+
+/* `overflow: hidden` boxes are scroll containers the user can't scroll; with the blanket
+   `overscroll-behavior: none` above they would swallow the wheel instead of passing it to the
+   scroller around them (a rounded table inside a list). Let them chain. */
+.overflow-hidden {
+  overscroll-behavior: auto;
 }

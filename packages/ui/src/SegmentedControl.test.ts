@@ -26,11 +26,13 @@ describe("SegmentedControl", () => {
     expect(w.get("a[aria-current='page']").text()).toBe("My work");
   });
 
-  it("hides the label of unselected segments with an icon when collapseInactive is set", () => {
+  it("collapses the label of unselected segments with an icon when collapseInactive is set", () => {
     const withIcons = items.map((i) => ({ ...i, icon: "i-x" }));
     const w = mount(SegmentedControl, { props: { items: withIcons, modelValue: "build", label: "Mode", collapseInactive: true } });
     const [review, build] = w.findAll("button");
-    expect(review!.get("span.sr-only").text()).toBe("Reviews");
-    expect(build!.find("span.sr-only").exists()).toBe(false);
+    // Still in the DOM for screen readers; a zero-width grid column hides it, so it can animate open.
+    expect(review!.get("span.grid").classes()).toContain("grid-cols-[0fr]");
+    expect(review!.get("span.grid").text()).toBe("Reviews");
+    expect(build!.get("span.grid").classes()).toContain("grid-cols-[1fr]");
   });
 });

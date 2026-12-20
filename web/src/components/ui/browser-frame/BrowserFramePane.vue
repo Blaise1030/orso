@@ -8,7 +8,8 @@ import { frameFit, type Device } from "./devices";
  * when this pane is narrower, scaled down to fill exactly its width, refitted as the pane
  * resizes, the same way the preview page fits its frame.
  */
-const props = defineProps<{ src: string | null; title: string; device: Device; reloadNonce: number; testid: string }>();
+/** `floating`: the page itself is the card (rounded, outlined), on a transparent pane. */
+const props = defineProps<{ src: string | null; title: string; device: Device; reloadNonce: number; testid: string; floating?: boolean }>();
 const emit = defineEmits<{ fit: [scale: number]; load: [frame: HTMLIFrameElement] }>();
 defineSlots<{ default(): unknown }>();
 
@@ -24,12 +25,13 @@ watch(
 </script>
 
 <template>
-  <div ref="viewport" class="bg-default flex min-h-0 flex-1 justify-center overflow-auto">
+  <div ref="viewport" class="flex min-h-0 flex-1 justify-center overflow-auto" :class="floating ? undefined : 'bg-default'">
     <slot v-if="!src" />
     <!-- Sized to the scaled frame, so the pane centres and clips what is actually shown. -->
     <div
       v-else
       class="relative h-full shrink-0 overflow-hidden"
+      :class="floating && 'border-accented shadow-pill rounded-xl border'"
       :data-testid="`${testid}-canvas`"
       :style="zoomed ? { width: `${fit.width! * fit.scale}px` } : { width: fit.width ? `${fit.width}px` : '100%' }"
     >
@@ -50,7 +52,7 @@ watch(
       />
       <!-- A device-sized frame has no visible edge against the pane; outline it. -->
       <div
-        v-if="device !== 'desktop'"
+        v-if="device !== 'desktop' && !floating"
         class="border-default pointer-events-none absolute inset-0 border"
         aria-hidden="true"
       />

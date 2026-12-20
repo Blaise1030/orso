@@ -30,7 +30,7 @@ const disabled = computed(
     <span class="inline-flex">
       <UButton
         color="neutral"
-        variant="outline"
+        variant="ghost"
         size="sm"
         square
         icon="i-hugeicons-cloud-download"

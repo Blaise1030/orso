@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { useElementSize, useEventListener } from "@vueuse/core";
-import type { DropdownMenuItem, SplitterItem } from "@nuxt/ui";
+import type { DropdownMenuItem } from "@nuxt/ui";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UAlert from "@nuxt/ui/components/Alert.vue";
 import UChip from "@nuxt/ui/components/Chip.vue";
@@ -9,7 +9,6 @@ import UDropdownMenu from "@nuxt/ui/components/DropdownMenu.vue";
 import UEmpty from "@nuxt/ui/components/Empty.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import UInput from "@nuxt/ui/components/Input.vue";
-import USplitter from "@nuxt/ui/components/Splitter.vue";
 import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import { isCrossSite } from "@/core/config";
 import { useDaemon } from "@/core/daemon";
@@ -54,7 +53,7 @@ const panelLayout = useChatPanelLayout();
 const shellClass = computed(() =>
   insetShellClass(panelLayout.floating.value, {
     flushTop: panelLayout.floating.value,
-    extra: "flex min-h-0 flex-1 flex-col",
+    extra: "relative flex min-h-0 flex-1 flex-col bg-transparent",
   }),
 );
 const daemon = useDaemon();
@@ -129,6 +128,22 @@ const fit = computed(() =>
   frameFit(store.device, viewportSize.width.value, viewportSize.height.value),
 );
 const zoomed = computed(() => fit.value.scale < 1);
+/** Switching device glides the site card from its old width to the new one; the page inside is
+ *  already laid out at the new size, so the card reveals it. Starts from wherever a running glide is. */
+const siteCard = ref<HTMLElement | null>(null);
+let glide: Animation | undefined;
+watch(
+  () => store.device,
+  async () => {
+    const el = siteCard.value;
+    if (!el || typeof el.animate !== "function" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const from = el.offsetWidth;
+    glide?.cancel();
+    await nextTick();
+    const to = el.offsetWidth;
+    if (from !== to) glide = el.animate({ width: [`${from}px`, `${to}px`] }, { duration: 300, easing: "cubic-bezier(0.32, 0.72, 0, 1)" });
+  },
+);
 const zoomPercent = computed(() => Math.round(fit.value.scale * 100));
 
 const DEVICES: { id: Device; label: string; icon: string }[] = [
@@ -650,6 +665,9 @@ function onLoad() {
 // --- Page details (SEO snapshot + findings) ----------------------------------------------------
 
 const detailsOpen = ref(false);
+/** The details island's width; with the chat's, it is what the page and canvas keep clear of. */
+const detailsCard = ref<InstanceType<typeof PageDetailsSidebar> | null>(null);
+const detailsWidth = useElementSize(() => detailsCard.value?.$el as HTMLElement | undefined, undefined, { box: "border-box" }).width;
 const pageMeta = ref<PageMeta | null>(null);
 const pageFindings = ref<Finding[]>([]);
 const pageResources = ref<ResourceSummary | null>(null);
@@ -669,35 +687,6 @@ function applyAudit(audit: PageAudit) {
 /** Ask the bridge for the page's HTML; the audit runs here when it arrives. */
 function refreshPageDetails() {
   postToFrame("snapshot");
-}
-
-/** The frame, plus the Page details sidebar beside it when that is open. */
-const splitItems = computed<SplitterItem[]>(() => [
-  {
-    id: "preview-frame",
-    slot: "frame",
-    order: 1,
-    defaultSize: detailsOpen.value ? 72 : 100,
-    minSize: detailsOpen.value ? 40 : 100,
-  },
-  ...(detailsOpen.value
-    ? [
-        {
-          id: "page-details",
-          slot: "details",
-          order: 2,
-          defaultSize: 28,
-          minSize: 16,
-          maxSize: 45,
-          collapsible: true,
-          collapsedSize: 0,
-        },
-      ]
-    : []),
-]);
-
-function onSplitCollapse(index: number) {
-  if (splitItems.value[index]?.id === "page-details") detailsOpen.value = false;
 }
 
 function togglePageDetails() {
@@ -837,8 +826,8 @@ function newPage() {
 
 <template>
   <div ref="panelRoot" class="flex h-full min-h-0 flex-col" data-testid="preview-panel">
-    <div data-testid="preview-shell" :class="shellClass">
-      <div class="bg-default flex h-10 shrink-0 items-center gap-0.5 border-b border-default px-1.5">
+    <div data-testid="preview-shell" :class="shellClass" :style="{ '--details-w': `${detailsOpen ? detailsWidth + 8 : 0}px` }">
+      <div class="bg-island/90 backdrop-blur-xl border border-default rounded-full shadow-pill absolute bottom-2 left-[calc((100%-calc(var(--shell-chat,0px)+var(--details-w,0px)))/2)] z-20 flex w-[min(48rem,calc(100%-calc(var(--shell-chat,0px)+var(--details-w,0px))-1rem))] -translate-x-1/2 items-center gap-0.5 p-1" data-pill data-testid="preview-toolbar">
         <UTooltip text="Back">
           <UButton
             color="neutral"
@@ -876,7 +865,9 @@ function newPage() {
           <UInput
             :model-value="draft ?? currentPath"
             size="sm"
+            variant="soft"
             class="min-w-0 flex-1"
+            :ui="{ base: 'rounded-full bg-elevated' }"
             aria-label="Preview address"
             spellcheck="false"
             autocomplete="off"
@@ -903,7 +894,7 @@ function newPage() {
 
         <CleanupChangeButton :project-id="projectId" />
 
-        <UDropdownMenu :items="deviceItems" :content="{ align: 'end', side: 'bottom' }">
+        <UDropdownMenu :items="deviceItems" :content="{ align: 'end', side: 'top' }">
           <UButton
             color="neutral"
             variant="ghost"
@@ -922,7 +913,7 @@ function newPage() {
             <span :data-testid="item.testid">{{ item.label }}</span>
           </template>
         </UDropdownMenu>
-        <UDropdownMenu :items="appearanceItems" :content="{ align: 'end', side: 'bottom' }">
+        <UDropdownMenu :items="appearanceItems" :content="{ align: 'end', side: 'top' }">
           <UButton
             color="neutral"
             :variant="store.rtl || store.dark ? 'soft' : 'ghost'"
@@ -992,7 +983,6 @@ function newPage() {
             size="sm"
             square
             icon="i-hugeicons-plus-sign"
-            class="ms-0.5"
             aria-label="New page"
             data-testid="preview-new-page"
             @click="newPage"
@@ -1000,22 +990,15 @@ function newPage() {
         </UTooltip>
       </div>
 
-      <USplitter
-        :items="splitItems"
-        auto-save-id="preview-page-details"
-        class="relative min-h-0 flex-1"
-        :ui="{ handle: 'border-default flex items-center justify-center border-l' }"
-        @collapse="onSplitCollapse"
-      >
-        <template #resize-handle>
-          <div
-            class="bg-accented group-hover:bg-inverted/70 group-data-[resize-handle-state=drag]:bg-inverted h-8 w-1 rounded-full transition-colors"
-            aria-hidden="true"
-          />
-        </template>
-        <template #frame>
+      <!-- The page (or canvas) fills the whole preview; the details island and its handle float over it. -->
+      <div class="absolute inset-0 flex min-h-0 flex-col" data-testid="preview-stage">
           <div class="relative flex h-full min-h-0 min-w-0 flex-col">
-            <div ref="viewport" class="bg-default flex min-h-0 flex-1 justify-center overflow-clip">
+            <!-- The canvas fills the whole outlet and the islands float on it; a single page sits in a padded card. -->
+            <div
+              ref="viewport"
+              class="flex min-h-0 flex-1 justify-center overflow-clip"
+              :class="store.canvas ? undefined : 'ps-3 pe-[max(0.675rem,calc(var(--shell-chat,0px)+var(--details-w,0px)))] pt-[calc(var(--shell-top,0px)+0.25rem)] pb-13'"
+            >
               <UEmpty
                 v-if="state === 'crashed'"
                 variant="naked"
@@ -1085,6 +1068,7 @@ function newPage() {
               </UEmpty>
               <PreviewCanvas
                 v-else-if="store.canvas"
+                style="--canvas-bottom: 48px"
                 :href="startHref"
                 :dark="store.dark"
                 :reload-key="`${projectId}:${store.reloadNonce}:${store.navigateNonce}`"
@@ -1122,7 +1106,8 @@ function newPage() {
                    containers, and WebKit then shifts the scaled frame off to one side. -->
               <div
                 v-else
-                class="relative h-full shrink-0 overflow-clip"
+                ref="siteCard"
+                class="relative h-full shrink-0 overflow-clip rounded-xl shadow-pill border border-accented"
                 data-testid="preview-canvas"
                 :style="zoomed ? { width: `${fit.width! * fit.scale}px` } : { width: fit.width ? `${fit.width}px` : '100%' }"
               >
@@ -1183,13 +1168,6 @@ function newPage() {
                   </svg>
                   <span class="absolute top-5 left-4 rounded-md bg-neutral-900/90 px-2 py-1 text-xs font-medium whitespace-nowrap text-white">{{ agentPointer.caption }}</span>
                 </div>
-                <!-- A device-sized frame has no visible edge against the panel; outline it. -->
-                <div
-                  v-if="store.device !== 'desktop'"
-                  class="border-default pointer-events-none absolute inset-0 border"
-                  data-testid="preview-boundary"
-                  aria-hidden="true"
-                />
               </div>
             </div>
 
@@ -1201,7 +1179,7 @@ function newPage() {
               icon="i-hugeicons-alert-02"
               :title="pageError.kind === 'build' ? 'This page failed to build' : 'This page threw an error'"
               :description="pageError.message"
-              class="bg-default absolute inset-x-3 bottom-3 w-auto shadow-lg"
+              class="bg-default absolute start-3 end-[max(0.675rem,calc(var(--shell-chat,0px)+var(--details-w,0px)))] bottom-14 z-20 w-auto rounded-xl shadow-pill"
               :ui="{ description: 'text-muted line-clamp-2 font-mono text-xs break-words' }"
               role="alert"
               data-testid="page-error"
@@ -1225,20 +1203,25 @@ function newPage() {
               </template>
             </UAlert>
           </div>
-        </template>
-        <template #details>
-          <PageDetailsSidebar
-            :meta="pageMeta"
-            :findings="pageFindings"
-            :resources="pageResources"
-            :path="currentPath"
-            :page-url="pageHref(currentPath)"
-            @close="detailsOpen = false"
-            @refresh="refreshPageDetails"
-            @fix="store.fixCheck($event)"
-          />
-        </template>
-      </USplitter>
+      </div>
+      <!-- An island beside the chat's, under the floating top bar: 18–24rem, growing with the window. -->
+      <div
+        v-if="detailsOpen"
+        class="pointer-events-none absolute inset-0 z-10 flex justify-end pt-(--shell-top) pb-3 pe-[max(0.675rem,var(--shell-chat,0px))]"
+      >
+        <PageDetailsSidebar
+          ref="detailsCard"
+          class="pointer-events-auto w-[clamp(18rem,25vw,24rem)] bg-island/90 border-default shadow-pill overflow-hidden rounded-xl border backdrop-blur-xl"
+          :meta="pageMeta"
+          :findings="pageFindings"
+          :resources="pageResources"
+          :path="currentPath"
+          :page-url="pageHref(currentPath)"
+          @close="detailsOpen = false"
+          @refresh="refreshPageDetails"
+          @fix="store.fixCheck($event)"
+        />
+      </div>
     </div>
   </div>
 </template>

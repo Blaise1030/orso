@@ -210,6 +210,7 @@ function openChanges() {
       <UButton
         color="primary"
         size="sm"
+        class="rounded-full px-3"
         icon="i-hugeicons-plus-sign"
         :label="assistant.gitReady ? 'New task' : GIT_WAITING"
         :disabled="!assistant.gitReady"
@@ -238,7 +239,7 @@ function openChanges() {
       <UDropdownMenu :items="statusItems" :modal="false" :content="{ align: 'end' }" :ui="{ content: 'min-w-60' }">
         <UButton
           color="neutral"
-          variant="outline"
+          variant="ghost"
           size="sm"
           trailing-icon="i-hugeicons-arrow-down-01"
           :ui="{ trailingIcon: 'size-3.5 text-dimmed' }"
@@ -277,7 +278,7 @@ function openChanges() {
       <UButton
         v-if="store.needsSignIn"
         color="neutral"
-        variant="outline"
+        variant="ghost"
         size="sm"
         icon="i-hugeicons-login-03"
         label="Connect GitHub"

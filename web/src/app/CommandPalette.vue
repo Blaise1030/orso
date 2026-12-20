@@ -115,7 +115,8 @@ const inputProps = {
     v-model:open="open"
     title="Command palette"
     description="Search commands, content and files"
-    :ui="{ content: 'top-[15vh] translate-y-0 overflow-hidden sm:max-w-2xl' }"
+    scrollable
+    :ui="{ overlay: 'bg-transparent bg-[linear-gradient(to_bottom,var(--background),color-mix(in_oklab,var(--background)_75%,transparent)_50%,color-mix(in_oklab,var(--background)_60%,transparent))] backdrop-blur-xl place-items-start justify-items-center pt-[15vh] sm:pt-[15vh]', content: 'sm:max-w-2xl bg-transparent ring-0 shadow-none' }"
   >
     <template #content>
       <UCommandPalette
@@ -126,7 +127,7 @@ const inputProps = {
         preserve-group-order
         :input="inputProps"
         :placeholder="page === 'changes' ? 'Switch to task…' : 'Type a command or search…'"
-        :ui="{ content: 'max-h-[min(480px,60vh)]', itemLabelSuffix: 'text-xs' }"
+        :ui="{ root: 'divide-y-0', input: '[&>input]:h-16 [&>input]:text-lg [&>input]:ps-11 [&_[data-slot=leadingIcon]]:size-6', viewport: 'divide-y-0', item: 'items-center px-2.5 py-2 gap-2.5 data-highlighted:not-data-disabled:before:bg-default/60 data-highlighted:not-data-disabled:before:shadow-xs dark:data-highlighted:not-data-disabled:before:bg-accented', itemLabelSuffix: 'text-xs text-muted', itemLeadingIcon: 'text-highlighted', itemTrailingIcon: 'text-highlighted', itemLabelBase: 'text-highlighted' }"
       >
         <template #empty>
           <p class="text-muted py-6 text-center text-sm">
@@ -134,7 +135,7 @@ const inputProps = {
           </p>
         </template>
         <template #item-trailing="{ item }">
-          <UIcon v-if="item.checked" name="i-hugeicons-tick-02" class="size-4" />
+          <UIcon v-if="item.checked" name="i-hugeicons-tick-02" class="text-success size-4" />
         </template>
       </UCommandPalette>
     </template>

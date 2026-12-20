@@ -330,7 +330,7 @@ function reveal(path: string) {
           variant="outline"
           size="sm"
           icon="i-hugeicons-arrow-left-01"
-          class="self-start"
+          class="rounded-full bg-island/90 ring-default shadow-pill backdrop-blur-xl self-start"
           aria-label="Back to inbox"
           data-testid="review-back"
           @click="back()"
@@ -675,12 +675,12 @@ function reveal(path: string) {
                 />
               </template>
               <template #tree>
-                <aside class="bg-default flex h-full w-full flex-col overflow-hidden px-1 pt-1">
+                <aside class="flex h-full w-full flex-col overflow-hidden px-1 pt-1">
                   <ChangedFilesTree fill :files="store.diff.files" @select="reveal" />
                 </aside>
               </template>
               <template #diffs>
-                <div class="bg-default h-full min-h-0 w-full overflow-y-auto">
+                <div class="h-full min-h-0 w-full overflow-y-auto">
                   <div ref="diffs" class="flex flex-col gap-3 p-3">
                     <section
                       v-for="file in store.diff.files"

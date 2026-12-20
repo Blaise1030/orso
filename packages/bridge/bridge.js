@@ -889,6 +889,13 @@
   // app's own scrollers turn it off too). Opened on its own, the page keeps the browser's default.
   const root = document.documentElement;
   if (window.parent !== window && root && root.style) root.style.overscrollBehavior = "none";
+  // Nor scrollbars: orso's own scrollers show none, so the page inside its frame matches.
+  if (window.parent !== window && document.head && typeof document.createElement === "function") {
+    const style = document.createElement("style");
+    style.dataset.orso = "scrollbars";
+    style.textContent = "*{scrollbar-width:none}*::-webkit-scrollbar{display:none}";
+    document.head.appendChild(style);
+  }
   if (typeof MutationObserver === "function" && document.documentElement) {
     new MutationObserver(scanOverlay).observe(document.documentElement, { childList: true, subtree: true });
     scanOverlay();

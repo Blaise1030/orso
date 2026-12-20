@@ -185,7 +185,7 @@ async function abandon() {
 
 
 <template>
-  <div class="bg-default absolute inset-0 z-20 flex min-h-0 flex-col" data-testid="conflict-view">
+  <div class="bg-shell absolute inset-0 z-20 flex min-h-0 flex-col pt-(--shell-top) pe-(--shell-chat)" data-testid="conflict-view">
     <header class="px-4 py-3">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0">

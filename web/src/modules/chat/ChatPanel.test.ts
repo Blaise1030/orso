@@ -1748,7 +1748,7 @@ describe("ChatPanel", () => {
       attachTo: document.body,
     });
     await flushPromises();
-    expect(docked.get("[data-testid='chat-panel']").classes()).toContain("bg-background");
+    expect(docked.get("[data-testid='chat-panel']").classes()).toContain("bg-transparent");
     expect(docked.get("[data-testid='chat-panel']").classes()).not.toContain("bg-card");
     docked.unmount();
 
@@ -1757,7 +1757,7 @@ describe("ChatPanel", () => {
       attachTo: document.body,
     });
     await flushPromises();
-    expect(floating.get("[data-testid='chat-panel']").classes()).toContain("bg-background");
+    expect(floating.get("[data-testid='chat-panel']").classes()).toContain("bg-transparent");
     floating.unmount();
   });
 

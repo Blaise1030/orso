@@ -140,7 +140,6 @@ function pickAgent(agent: AcpRegistryAgent) {
   <USlideover
     v-model:open="open"
     side="right"
-    inset
     title="Add assistant"
     description="Add a local ACP command or an agent from the ACP Registry."
     :content="sheetContent"

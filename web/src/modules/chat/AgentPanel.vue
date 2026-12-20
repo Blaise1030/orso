@@ -43,7 +43,7 @@ watch([() => outbox.messages.length, chat], deliverToChat, {
 
 <template>
   <div
-    class="bg-background h-full min-h-0"
+    class="bg-transparent h-full min-h-0"
     data-testid="agent-panel"
   >
     <ChatPanel

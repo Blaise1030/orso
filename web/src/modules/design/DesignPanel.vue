@@ -37,7 +37,7 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload));
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col" data-testid="design-panel">
+  <div class="relative flex h-full min-h-0 flex-col" data-testid="design-panel">
     <UAlert
       v-if="store.invalid"
       role="alert"
@@ -69,11 +69,12 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload));
       </template>
     </UEmpty>
     <template v-else-if="store.doc">
-      <header class="relative z-10 flex h-11 shrink-0 items-center gap-1 bg-default px-2">
-        <div class="pointer-events-none absolute inset-x-0 top-full h-6 bg-linear-to-b from-(--ui-bg) to-transparent" aria-hidden="true" />
+      <header class="pointer-events-none absolute start-2 end-[max(0.45rem,var(--shell-chat,0px))] top-(--shell-top) z-10 flex items-center justify-between gap-2" data-full-bleed>
+        <div class="bg-island/90 backdrop-blur-xl border border-default rounded-full shadow-pill flex items-center px-1 py-0.5 pointer-events-auto min-w-0 gap-1 ps-2 pe-2" data-pill>
         <h2 class="text-highlighted truncate px-1 text-sm font-medium">DESIGN.md</h2>
         <UBadge color="neutral" variant="subtle" size="sm" icon="i-hugeicons-git-branch" :label="store.doc.branch" class="min-w-0 truncate" />
-        <div class="ml-auto flex shrink-0 items-center gap-2">
+        </div>
+        <div class="bg-island/90 backdrop-blur-xl border border-default rounded-full shadow-pill flex items-center px-1 py-0.5 pointer-events-auto ml-auto shrink-0 gap-2" data-pill>
           <UButton
             type="button"
             color="neutral"
@@ -106,7 +107,7 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload));
           />
         </div>
       </header>
-      <div class="min-h-0 flex-1 overflow-auto [container-type:size]">
+      <div class="min-h-0 flex-1 overflow-auto pt-[calc(var(--shell-top,0px)+2.7rem)] pe-(--shell-chat) [container-type:size]">
         <div class="flex flex-col gap-3 px-4">
           <p v-if="store.error" role="alert" class="text-error text-sm" data-testid="design-error">{{ store.error }}</p>
           <UAlert

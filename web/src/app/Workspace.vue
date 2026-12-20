@@ -53,7 +53,7 @@ const insetShell = computed(() =>
       />
       <div
         v-show="tab !== 'preview'"
-        class="flex min-h-0 flex-1 flex-col"
+        class="pt-(--shell-top) pe-(--shell-chat) has-[[data-full-bleed]]:pt-0 has-[[data-full-bleed]]:pe-0 flex min-h-0 flex-1 flex-col"
         :class="insetShell"
         data-testid="workspace-surface"
       >
