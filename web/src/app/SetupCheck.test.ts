@@ -83,6 +83,7 @@ const signedIn = {
 function mountCheck(
   api: Record<string, unknown> = {},
   value: SetupStatus | (() => Promise<SetupStatus>) = status(),
+  stubs: Record<string, boolean> = {},
 ) {
   h.daemon = createFakeDaemon({
     setupStatus: vi.fn(typeof value === "function" ? value : async () => value),
@@ -94,7 +95,7 @@ function mountCheck(
   });
   setActivePinia(createPinia());
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/:p(.*)*", component: { template: "<div />" } }] });
-  return mount(SetupCheck, { attachTo: document.body, global: { plugins: [router] } });
+  return mount(SetupCheck, { attachTo: document.body, global: { plugins: [router], stubs } });
 }
 
 /** The fake daemon's api, as the vi.fn stubs mountCheck put there. */
@@ -163,8 +164,13 @@ describe("onboarding step 1: GitHub", () => {
     expect(w.find("[data-testid='onboarding-github-account']").exists()).toBe(false);
     expect(w.find("[data-testid='onboarding-github-skip']").exists()).toBe(false);
     expect(w.find("[data-testid='onboarding-github-tools']").exists()).toBe(false);
-    // The welcome stands alone: no bottom bar (dots, Back, Continue) and no Skip.
-    expect(w.find("[data-testid='onboarding-dot-1']").exists()).toBe(false);
+    // Step 1 has the progress dots, but no Back and no Skip.
+    expect(testId(w, "onboarding-dot-1").attributes("aria-current")).toBe("step");
+    // A step not reached yet can't be jumped to.
+    expect(testId(w, "onboarding-dot-2").attributes("disabled")).toBeDefined();
+    await testId(w, "onboarding-dot-2").trigger("click");
+    await flushPromises();
+    expect(active(w, "onboarding-step-github")).toBe(true);
     expect(w.find("[data-testid='onboarding-back']").exists()).toBe(false);
     expect(w.find("[data-testid='onboarding-skip']").exists()).toBe(false);
   });
@@ -174,7 +180,7 @@ describe("onboarding step 1: GitHub", () => {
     const w = mountCheck({ githubStatus: vi.fn(async () => account) }, signedOutStatus());
     await flushPromises();
 
-    // The welcome has no bottom bar, and no Continue until signed in.
+    // No Continue until signed in.
     expect(w.find("[data-testid='onboarding-next']").exists()).toBe(false);
     expect(w.find("[data-testid='onboarding-github-continue']").exists()).toBe(false);
 
@@ -308,9 +314,7 @@ describe("onboarding step 2: site builder", () => {
 
     await toSite(w);
     expect(w.text()).toContain("Add the site builder.");
-    expect(w.text()).toContain(
-      "orso uses this to install packages and preview your site. It is downloaded once.",
-    );
+    expect(w.text()).toContain("orso uses it to build and preview your sites.");
     expect(testId(w, "onboarding-site-primary").text()).toContain("Download");
     expect(testId(w, "onboarding-next").attributes("disabled")).toBeDefined();
 
@@ -446,6 +450,9 @@ describe("onboarding step 2: the site builder includes git", () => {
 
     h.daemon.emit({ type: "setup.runtime", runtime: "node", phase: "ready", version: "26.13.0", source: "managed" });
     await nextTick();
+    // Ready moves the form on by itself; back on step 2 the card says Ready.
+    expect(active(w, "onboarding-step-assistant")).toBe(true);
+    await toSite(w);
     expect(w.find("[data-testid='onboarding-site-ready']").exists()).toBe(true);
     expect(testId(w, "onboarding-next").attributes("disabled")).toBeUndefined();
   });
@@ -475,6 +482,9 @@ describe("onboarding step 2: the site builder includes git", () => {
 
     h.daemon.emit({ type: "setup.runtime", runtime: "git", phase: "ready", version: "2.56.1", source: "managed" });
     await nextTick();
+    // Ready moves the form on by itself; back on step 2 the card says Ready, with no bar.
+    expect(active(w, "onboarding-step-assistant")).toBe(true);
+    await toSite(w);
     expect(w.find("[data-testid='onboarding-site-progress']").exists()).toBe(false);
     expect(w.find("[data-testid='onboarding-site-ready']").exists()).toBe(true);
     expect(testId(w, "onboarding-next").attributes("disabled")).toBeUndefined();
@@ -673,9 +683,8 @@ describe("onboarding step 3: assistant", () => {
 
     expect(active(w, "onboarding-step-assistant")).toBe(true);
     expect(w.text()).toContain("Set up your assistant.");
-    expect(w.text()).toContain(
-      "Pick the assistant that makes changes to your site, then set it up. orso opens Terminal for its installer. OpenCode is free to start; the others use the account you already have.",
-    );
+    expect(w.text()).toContain("Pick the one that makes changes to your site.");
+    expect(w.text()).toContain("OpenCode is free to start; the others use your plan.");
 
     const ids = ["opencode", "claude", "codex", "cursor"];
     for (const id of ids) {
@@ -833,9 +842,10 @@ describe("onboarding step 3: assistant", () => {
     await flushPromises();
 
     expect(active(w, "onboarding-step-assistant")).toBe(true);
-    // Done steps stay above in the scroll, but aren't the active one.
-    expect(testId(w, "onboarding-step-github").attributes("data-active")).toBeUndefined();
-    expect(testId(w, "onboarding-step-site").attributes("data-active")).toBeUndefined();
+    // One step at a time: the done steps aren't on the page.
+    expect(w.findAll("[data-step]")).toHaveLength(1);
+    expect(w.find("[data-testid='onboarding-step-github']").exists()).toBe(false);
+    expect(w.find("[data-testid='onboarding-step-site']").exists()).toBe(false);
   });
 
   it("finishes with Start building", async () => {
@@ -882,14 +892,28 @@ describe("onboarding step 3: assistant", () => {
     const w = mountCheck();
     await toAssistant(w);
 
+    // An icon button, named for screen readers.
+    expect(testId(w, "onboarding-back").attributes("aria-label")).toBe("Back");
     await testId(w, "onboarding-back").trigger("click");
     await flushPromises();
     expect(active(w, "onboarding-step-site")).toBe(true);
+    expect(w.findAll("[data-step]")).toHaveLength(1);
 
     await testId(w, "onboarding-back").trigger("click");
     await flushPromises();
     expect(active(w, "onboarding-step-github")).toBe(true);
+    expect(w.findAll("[data-step]")).toHaveLength(1);
     expect(w.find("[data-testid='onboarding-back']").exists()).toBe(false);
+  });
+
+  it("moves focus to the new step's heading once it has faded in", async () => {
+    const w = mountCheck({}, status(), { transition: false });
+    await toAssistant(w);
+
+    await testId(w, "onboarding-back").trigger("click");
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(testId(w, "onboarding-step-site").get("h2").element);
+    });
   });
 
   it("lets a completed dot jump back", async () => {
@@ -912,7 +936,7 @@ describe("onboarding copy and failures", () => {
     expect(welcome.text()).not.toMatch(banned);
     welcome.unmount();
 
-    // Signed in with everything ready: all three steps are on the page.
+    // Signed in with everything ready: walk each of the three steps.
     const w = mountCheck();
     await toGithub(w);
     expect(w.text()).not.toMatch(banned);
@@ -958,6 +982,13 @@ const buttonNamed = (w: ReturnType<typeof mount>, name: string) => {
   return b!;
 };
 
+/** The radio control of the option card whose label is `name`. */
+const radioNamed = (w: ReturnType<typeof mount>, name: string) => {
+  const item = w.findAll("[data-slot='item']").find((i) => i.text().includes(name));
+  expect(item, `option "${name}"`).toBeDefined();
+  return item!.get("[role='radio']");
+};
+
 describe("onboarding step 4: your first site", () => {
   // F6.1
   it("with no projects, Continue on the assistant step opens 'Your first site' with its two choices", async () => {
@@ -971,10 +1002,13 @@ describe("onboarding step 4: your first site", () => {
     expect(w.emitted("continue")).toBeUndefined();
     expect(active(w, "onboarding-step-first-site")).toBe(true);
     const step = testId(w, "onboarding-step-first-site");
-    expect(step.get("h1, h2").text()).toBe("Your first site");
-    const choices = step.findAll("button").map((b) => b.text().trim());
-    expect(choices).toContain("Start from a template");
-    expect(choices).toContain("Use a GitHub repository");
+    expect(step.get("h2").text()).toContain("Your first site");
+    // Two radio cards, neither picked yet.
+    const choices = step.findAll("[role='radio']");
+    expect(choices).toHaveLength(2);
+    for (const name of ["Start from a template", "Use a GitHub repository"]) {
+      expect(radioNamed(w, name).attributes("aria-checked")).toBe("false");
+    }
     expect(testId(w, "onboarding-dot-4").attributes("aria-current")).toBe("step");
   });
 
@@ -1015,8 +1049,9 @@ describe("onboarding step 4: your first site", () => {
     await testId(w, "onboarding-next").trigger("click");
     await flushPromises();
 
-    await buttonNamed(w, "Start from a template").trigger("click");
+    await radioNamed(w, "Start from a template").trigger("click");
     await flushPromises();
+    expect(radioNamed(w, "Start from a template").attributes("aria-checked")).toBe("true");
     await testId(w, "template-astro-starter").trigger("click");
     await flushPromises();
     const input = document.body.querySelector<HTMLInputElement>("input[aria-label='Project name']");

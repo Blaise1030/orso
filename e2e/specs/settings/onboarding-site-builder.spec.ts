@@ -85,9 +85,11 @@ test("the Site builder card downloads Node and git as one, and the GitHub step h
   await expect(page.getByTestId("onboarding-next")).toBeDisabled();
 
   // Ready only once git is in too; then the form moves on to the assistant, step 3, by itself.
-  await expect(page.getByTestId("onboarding-site-ready")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId("onboarding-step-assistant")).toHaveAttribute("data-active", "true", { timeout: 60_000 });
   expect((await runtimes(orso)).git?.phase).toBe("ready");
+  // Back on step 2, the card says Ready, with no bar and no error.
+  await page.getByTestId("onboarding-dot-2").click();
+  await expect(page.getByTestId("onboarding-site-ready")).toBeVisible();
   await expect(page.getByTestId("onboarding-site-progress")).toHaveCount(0);
   await expect(page.getByTestId("onboarding-site-error")).toHaveCount(0);
-  await expect(page.getByTestId("onboarding-step-assistant")).toHaveAttribute("data-active", "true");
 });

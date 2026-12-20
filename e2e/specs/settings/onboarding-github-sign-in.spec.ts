@@ -26,7 +26,7 @@ test("onboarding step 1 signs in to GitHub without the GitHub CLI", async ({ pag
   // The other way in: gh's own sign-in command, to copy.
   await expect(page.getByTestId("onboarding-github-copy")).toBeVisible();
   await expect(github).toContainText("gh auth login --web");
-  // Required: no way past it but signing in (no Skip, no bottom bar, no Continue yet).
+  // Required: no way past it but signing in (no Skip, no Continue yet).
   await expect(page.getByTestId("onboarding-skip")).toHaveCount(0);
   await expect(page.getByTestId("onboarding-next")).toHaveCount(0);
   await expect(page.getByTestId("onboarding-github-continue")).toHaveCount(0);
@@ -38,8 +38,11 @@ test("onboarding step 1 signs in to GitHub without the GitHub CLI", async ({ pag
   await expect(github).not.toContainText("gh auth login");
 
   // The stub approves on the second poll; the sign-in goes and the account line shows the user.
-  await expect(page.getByTestId("onboarding-github-sign-in")).toHaveCount(0, { timeout: 15_000 });
-  await expect(page.getByTestId("onboarding-github-account")).toContainText(`Signed in as ${STUB_USER.login}`);
   // Signed in counts as done: the form moves on to the site builder.
-  await expect(page.getByTestId("onboarding-step-site")).toHaveAttribute("data-active", "true");
+  await expect(page.getByTestId("onboarding-step-site")).toHaveAttribute("data-active", "true", { timeout: 15_000 });
+  // Back on step 1, the sign-in is gone and the account line shows the user.
+  await page.getByTestId("onboarding-dot-1").click();
+  await expect(github).toHaveAttribute("data-active", "true");
+  await expect(page.getByTestId("onboarding-github-sign-in")).toHaveCount(0);
+  await expect(page.getByTestId("onboarding-github-account")).toContainText(`Signed in as ${STUB_USER.login}`);
 });

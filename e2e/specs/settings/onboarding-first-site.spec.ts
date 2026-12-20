@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { DEFAULT_REPO } from "../../fixtures/bareRemote";
 import { signInAndClone, startorso, waitForGit, type orsoEnv } from "../../fixtures/daemon";
@@ -20,14 +20,20 @@ async function fresh(): Promise<orsoEnv> {
   return orso;
 }
 
+/** Clicks the option card whose radio is named `name`, and checks that it is picked. */
+async function pick(step: Locator, name: string) {
+  await step.locator("[data-slot='item']").filter({ has: step.page().getByRole("radio", { name }) }).click();
+  await expect(step.getByRole("radio", { name })).toBeChecked();
+}
+
 /** Through the first three steps; the assistant step's button now reads Continue (F6.1). */
 async function toFirstSite(page: Page, orso: orsoEnv) {
   await page.goto(`${orso.origin}/?t=${orso.token}`);
   await page.getByTestId("onboarding-github-sign-in-button").click();
   await expect(page.getByTestId("onboarding-step-site")).toHaveAttribute("data-active", "true");
   await page.getByTestId("onboarding-site-primary").click();
-  await expect(page.getByTestId("onboarding-site-ready")).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByTestId("onboarding-step-assistant")).toHaveAttribute("data-active", "true");
+  // The ready site builder moves the form on to the assistant step by itself.
+  await expect(page.getByTestId("onboarding-step-assistant")).toHaveAttribute("data-active", "true", { timeout: 60_000 });
   await expect(page.getByTestId("onboarding-next")).toHaveText("Continue");
   await page.getByTestId("onboarding-next").click();
 
@@ -45,7 +51,7 @@ test("a new user picks a template in onboarding, names the site, and the project
   const env = await fresh();
   const step = await toFirstSite(page, env);
 
-  await step.getByRole("button", { name: "Start from a template" }).click();
+  await pick(step, "Start from a template");
   await step.getByTestId("template-gallery").getByRole("button", { name: /^Astro/ }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: "New Astro site" })).toBeVisible();
@@ -64,7 +70,7 @@ test("a new user opens one of their GitHub repositories in onboarding, and the c
   const env = await fresh();
   const step = await toFirstSite(page, env);
 
-  await step.getByRole("button", { name: "Use a GitHub repository" }).click();
+  await pick(step, "Use a GitHub repository");
   const repos = step.getByTestId("repo-browser");
   await repos.getByRole("button", { name: `Open ${DEFAULT_REPO}` }).click();
 
@@ -87,10 +93,9 @@ test("a user who already has a project gets no first-site step, and the assistan
   await page.goto(`${env.origin}/?t=${env.token}`);
   await expect(page.getByTestId("onboarding-step-site")).toHaveAttribute("data-active", "true");
   await page.getByTestId("onboarding-site-primary").click();
-  await expect(page.getByTestId("onboarding-site-ready")).toBeVisible({ timeout: 60_000 });
 
   // The ready site builder moves the form on to the assistant step by itself.
-  await expect(page.getByTestId("onboarding-step-assistant")).toHaveAttribute("data-active", "true");
+  await expect(page.getByTestId("onboarding-step-assistant")).toHaveAttribute("data-active", "true", { timeout: 60_000 });
   await expect(page.getByTestId("onboarding-next")).toHaveText("Start building");
   await expect(page.locator("[data-testid^='onboarding-dot-']")).toHaveCount(3);
   await page.getByTestId("onboarding-next").click();

@@ -1,17 +1,16 @@
 <script setup lang="ts">
-// First-run setup, in short steps: sign in to GitHub on a full-screen
-// welcome, add the site builder, set up an assistant, then (with no projects yet) start a first site. The wizard keeps the component name
+// First-run setup, one step at a time in two columns: sign in to GitHub, add the site builder, set up
+// an assistant, then (with no projects yet) start a first site. The wizard keeps the component name
 // (and the `continue` event) used by App.vue, but replaces the old single card.
 //
 // Copy rules: never show "agent", "CLI", "ACP", "SDK", "npx", "PATH" or
 // "runtime" to the user. Keep the product words: assistant, site, download.
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from "vue";
 import UAvatar from "@nuxt/ui/components/Avatar.vue";
 import UBadge from "@nuxt/ui/components/Badge.vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UCard from "@nuxt/ui/components/Card.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
-import UPageHeader from "@nuxt/ui/components/PageHeader.vue";
 import URadioGroup from "@nuxt/ui/components/RadioGroup.vue";
 import UProgress from "@nuxt/ui/components/Progress.vue";
 import USeparator from "@nuxt/ui/components/Separator.vue";
@@ -75,7 +74,12 @@ const STEPS = computed(() => (firstSite.value ? ALL_STEPS : ALL_STEPS.slice(0, 3
 const lastStep = computed(() => STEPS.value.length as Step);
 
 /** Step 4: which way the user picked to start. */
-const startWith = ref<"template" | "repo" | null>(null);
+const startWith = ref<"template" | "repo" | undefined>(undefined);
+/** `iconName`, not `icon`: URadioGroup would draw its own icon for `icon` as well. */
+const START_ITEMS = [
+  { value: "template", label: "Start from a template", iconName: "i-hugeicons-dashboard-square-add" },
+  { value: "repo", label: "Use a GitHub repository", iconName: "i-hugeicons-github" },
+];
 
 async function openCreated(project: Project) {
   await router.push(projectPath(project.id));
@@ -88,12 +92,38 @@ async function skipFirstSite() {
   emit("continue");
 }
 
-/** Step titles: a page header without its default rule and padding. */
-const HEADER_UI = {
-  root: "border-none py-0",
-  title: "font-semibold tracking-tight text-balance",
-  description: "mt-2 max-w-xl text-base",
+/** Each step's heading (a muted lead-in, then the question) and the hint above its content. */
+const COPY: Record<Step, { lead: string; title: string; hint: string }> = {
+  1: { lead: "Welcome to orso.", title: "Sign in to GitHub to get started.", hint: "Your sign-in stays on this Mac." },
+  2: { lead: "Add the site builder.", title: "orso uses it to build and preview your sites.", hint: "Downloaded once" },
+  3: {
+    lead: "Set up your assistant.",
+    title: "Pick the one that makes changes to your site.",
+    hint: "Choose one. OpenCode is free to start; the others use your plan.",
+  },
+  4: { lead: "Your first site.", title: "How do you want to start?", hint: "Choose one" },
 };
+
+const STEP_TESTID: Record<Step, string> = {
+  1: "onboarding-step-github",
+  2: "onboarding-step-site",
+  3: "onboarding-step-assistant",
+  4: "onboarding-step-first-site",
+};
+
+/**
+ * Option cards: a 2-column grid of bordered cards. The real radio stays (visually hidden) for
+ * keyboard and screen readers; each card draws its own circle, a filled check once picked.
+ */
+const CHOICE_UI = {
+  fieldset: "grid grid-cols-1 gap-2 sm:grid-cols-2",
+  item: "bg-elevated/50 has-data-[state=checked]:border-inverted has-data-[state=checked]:bg-elevated/50",
+  wrapper: "flex-row items-center text-start",
+  label: "w-full font-normal",
+};
+
+/** The step's heading takes focus once it has faded in, so screen readers announce the new step. */
+const heading = ref<HTMLElement | null>(null);
 
 /** The square tile behind a provider or package icon. */
 const AVATAR_UI = { root: "bg-background rounded-lg border border-default", icon: "text-default size-5" };
@@ -214,12 +244,6 @@ function notInstalled(row: AssistantRow): boolean {
   return row.action === "setup" && row.phase !== "ready";
 }
 
-/** Whether a card has a status/version line; without one it adds no empty row. */
-function hasDetails(row: AssistantRow): boolean {
-  if (row.status) return true;
-  return row.phase === "ready" && row.version != null;
-}
-
 /** Picking an assistant only shows its guide; a command runs only from its Run button. */
 function select(id: string) {
   selectedId.value = id;
@@ -234,53 +258,11 @@ if (freshSetup.value) {
   });
 }
 
-// The form is one continuous scroll (Typeform-style): every step reached so far
-// stays on the page, the active one scrolls into view, and scrolling back up to
-// an earlier step makes it the active one again.
+// One step shows at a time; the dots go back to any step reached so far.
 const furthest = ref<Step>(1);
 watch(step, (n) => {
   if (n > furthest.value) furthest.value = n;
 });
-
-const sections = new Map<Step, HTMLElement>();
-let autoScrolling: ReturnType<typeof setTimeout> | null = null;
-
-function sectionRef(n: Step) {
-  return (el: unknown) => {
-    if (el instanceof HTMLElement) {
-      sections.set(n, el);
-      observer?.observe(el);
-    } else {
-      sections.delete(n);
-    }
-  };
-}
-
-function scrollToStep(n: Step) {
-  const el = sections.get(n);
-  if (!el) return;
-  if (autoScrolling) clearTimeout(autoScrolling);
-  autoScrolling = setTimeout(() => (autoScrolling = null), 700);
-  el.scrollIntoView?.({ behavior: "smooth", block: "start" });
-}
-
-watch(step, (n) => void nextTick(() => scrollToStep(n)), { flush: "post" });
-
-const observer =
-  typeof IntersectionObserver === "undefined"
-    ? null
-    : new IntersectionObserver(
-        (entries) => {
-          if (autoScrolling) return;
-          for (const entry of entries) {
-            if (!entry.isIntersecting) continue;
-            const n = Number((entry.target as HTMLElement).dataset.step) as Step;
-            if (n && n !== step.value && n <= furthest.value) step.value = n;
-          }
-        },
-        { threshold: 0.6 },
-      );
-onBeforeUnmount(() => observer?.disconnect());
 
 // Step 2: the site builder. One card covers Node and, on a Mac, orso's own git, which starts
 // downloading by itself when orso starts: Download starts Node and joins git's download.
@@ -542,444 +524,396 @@ function copyCode(code: string) {
     class="bg-background text-default flex h-screen flex-col"
     data-testid="setup-check"
   >
-    <!-- The form: one continuous scroll of steps -->
-    <div class="flex min-h-0 flex-1 flex-col">
-      <header class="flex items-center justify-end gap-3 px-6 pt-5 sm:px-10">
-        <UBadge
-          v-if="freshSetup"
-          color="warning"
-          variant="subtle"
-          size="sm"
-          label="Dev: fresh setup"
-          title="Dev build: each step counts as not done until its command succeeds here."
-          data-testid="onboarding-fresh-setup"
-        />
-      </header>
+    <header v-if="freshSetup" class="flex items-center justify-end gap-3 px-6 pt-5 sm:px-10">
+      <UBadge
+        color="warning"
+        variant="subtle"
+        size="sm"
+        label="Dev: fresh setup"
+        title="Dev build: each step counts as not done until its command succeeds here."
+        data-testid="onboarding-fresh-setup"
+      />
+    </header>
 
-      <main
-        class="min-h-0 flex-1 snap-y snap-proximity overflow-y-auto px-6 sm:px-10"
-        data-testid="onboarding-scroll"
+    <main class="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 sm:px-10" data-testid="onboarding-scroll">
+      <p
+        v-if="!status && !failed"
+        class="text-muted m-auto flex items-center gap-2 text-sm"
+        data-testid="setup-loading"
       >
-        <p
-          v-if="!status && !failed"
-          class="text-muted flex min-h-full items-center justify-center gap-2 text-sm"
-          data-testid="setup-loading"
-        >
-          <UIcon name="i-hugeicons-loading-03" class="size-3.5 animate-spin" aria-hidden="true" />
-          Checking your setup…
-        </p>
+        <UIcon name="i-hugeicons-loading-03" class="size-3.5 animate-spin" aria-hidden="true" />
+        Checking your setup…
+      </p>
 
-        <template v-else>
-        <!-- 1. Welcome: sign in to GitHub -->
+      <!-- One step at a time: the old one fades out, then the new one fades in. -->
+      <Transition
+        v-else
+        mode="out-in"
+        enter-active-class="transition-opacity duration-150 ease-out motion-reduce:transition-none"
+        enter-from-class="opacity-0"
+        leave-active-class="transition-opacity duration-150 ease-out motion-reduce:transition-none"
+        leave-to-class="opacity-0"
+        @after-enter="heading?.focus()"
+      >
         <section
-          :ref="sectionRef(1)"
-          data-step="1"
-          :data-active="step === 1 ? 'true' : undefined"
-          class="mx-auto flex min-h-full max-w-xl snap-start flex-col items-center justify-center gap-8 py-16 text-center transition-opacity duration-300 motion-reduce:transition-none"
-          :class="step === 1 ? '' : 'cursor-pointer opacity-40'"
-          data-testid="onboarding-step-github"
-          @click="step !== 1 && goToStep(1)"
+          :key="step"
+          :data-step="step"
+          data-active="true"
+          :data-testid="STEP_TESTID[step]"
+          class="m-auto grid w-full max-w-[840px] grid-cols-[auto_1fr] gap-x-12 gap-y-8 py-12 md:grid-cols-[2fr_3fr]"
         >
-          <BearMark class="size-14" data-testid="onboarding-logo" />
-          <div class="flex flex-col gap-2">
-            <h1 class="text-highlighted text-lg font-semibold tracking-tight">Welcome to orso</h1>
-            <p class="text-muted text-xs">Sign in with GitHub to get started.</p>
+          <!-- Left: a muted lead-in, then the step's question -->
+          <div class="col-span-2 flex flex-col gap-6 md:col-span-1">
+            <BearMark v-if="step === 1" class="size-10" data-testid="onboarding-logo" />
+            <h2 ref="heading" tabindex="-1" class="text-2xl leading-tight font-normal text-balance outline-none">
+              <span class="text-muted block">{{ COPY[step].lead }}</span>
+              <span class="text-highlighted block">{{ COPY[step].title }}</span>
+            </h2>
           </div>
 
-          <p
-            v-if="githubSignedIn"
-            class="flex items-center gap-2 text-sm"
-            data-testid="onboarding-github-account"
-          >
-            <UIcon name="i-hugeicons-checkmark-circle-02" class="text-success size-4" aria-hidden="true" />
-            <template v-if="gh.user">Signed in as {{ gh.user.login }}.</template>
-            <template v-else>You're signed in to GitHub.</template>
-            <UButton
-              v-if="gh.user"
-              color="neutral"
-              variant="link"
-              size="sm"
-              label="Sign out"
-              data-testid="onboarding-github-sign-out"
-              @click.stop="signOut"
-            />
-          </p>
-          <div v-else class="flex w-full max-w-xs flex-col items-center gap-4" data-testid="onboarding-github-sign-in">
-            <!-- orso's own sign-in: a one-time code to enter on github.com. -->
-            <template v-if="gh.device">
-              <p class="text-muted text-sm">Open GitHub and enter this code:</p>
-              <div class="bg-elevated flex items-center gap-1 rounded-md">
-                <code
-                  class="text-highlighted py-1.5 ps-3 font-mono text-lg tracking-widest select-all"
-                  data-testid="onboarding-github-code"
-                  >{{ gh.device.userCode }}</code
-                >
+          <!-- Right: a hint, then the step's content -->
+          <div class="col-span-2 flex min-w-0 flex-col gap-3 md:col-span-1">
+            <p class="text-muted text-sm">{{ COPY[step].hint }}</p>
+
+            <!-- 1. Sign in to GitHub -->
+            <template v-if="step === 1">
+              <p
+                v-if="githubSignedIn"
+                class="flex flex-wrap items-center gap-2 text-sm"
+                data-testid="onboarding-github-account"
+              >
+                <UIcon name="i-hugeicons-checkmark-circle-02" class="text-success size-4" aria-hidden="true" />
+                <template v-if="gh.user">Signed in as {{ gh.user.login }}.</template>
+                <template v-else>You're signed in to GitHub.</template>
                 <UButton
+                  v-if="gh.user"
                   color="neutral"
-                  variant="ghost"
-                  size="xs"
-                  class="me-1"
-                  :icon="codeCopied ? 'i-hugeicons-tick-02' : 'i-hugeicons-copy-01'"
-                  :aria-label="codeCopied ? 'Copied' : 'Copy the code'"
-                  data-testid="onboarding-github-code-copy"
-                  @click="copyCode(gh.device.userCode)"
+                  variant="link"
+                  size="sm"
+                  label="Sign out"
+                  data-testid="onboarding-github-sign-out"
+                  @click="signOut"
                 />
-              </div>
-              <div class="flex gap-2">
-                <UButton
-                  v-if="gh.device.verificationUri.startsWith('https://')"
-                  icon="i-hugeicons-link-square-02"
-                  label="Open GitHub"
-                  :href="gh.device.verificationUri"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-testid="onboarding-github-open"
-                />
-                <UButton color="neutral" variant="ghost" label="Cancel" @click.stop="gh.cancel()" />
-              </div>
-            </template>
-            <template v-else>
-              <template v-if="gh.deviceFlow">
-                <UButton
-                  block
-                  label="Sign in with GitHub"
-                  data-testid="onboarding-github-sign-in-button"
-                  @click.stop="gh.signIn()"
-                >
-                  <template #leading>
-                    <!-- GitHub's own mark (Octicons mark-github, MIT); hugeicons only has an outline. -->
-                    <svg viewBox="0 0 16 16" class="size-4" fill="currentColor" aria-hidden="true">
-                      <path
-                        d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"
-                      />
-                    </svg>
-                  </template>
-                </UButton>
-                <p v-if="gh.error" class="text-error text-sm" role="alert">{{ gh.error }}</p>
-                <USeparator label="or" />
-              </template>
-              <CommandBlock class="w-full text-start" :command="GH_COMMANDS.signIn" what="the sign-in command" copy-testid="onboarding-github-copy" />
-            </template>
-          </div>
-
-          <UButton
-            v-if="githubSignedIn"
-            label="Continue"
-            data-testid="onboarding-github-continue"
-            @click.stop="next"
-          />
-          <UButton
-            v-else
-            color="neutral"
-            variant="ghost"
-            size="xs"
-            class="text-muted"
-            icon="i-hugeicons-refresh"
-            loading-icon="i-hugeicons-refresh"
-            label="Refresh"
-            :loading="checking"
-            :disabled="checking"
-            data-testid="setup-recheck"
-            @click.stop="recheck"
-          />
-        </section>
-
-        <!-- 2. Site builder (Node) -->
-        <section
-          v-if="furthest >= 2"
-          :ref="sectionRef(2)"
-          data-step="2"
-          :data-active="step === 2 ? 'true' : undefined"
-          class="mx-auto flex min-h-full max-w-xl snap-start flex-col justify-center gap-8 py-16 transition-opacity duration-300 motion-reduce:transition-none"
-          :class="step === 2 ? '' : 'cursor-pointer opacity-40'"
-          data-testid="onboarding-step-site"
-          @click="step !== 2 && goToStep(2)"
-        >
-          <UPageHeader
-            title="Add the site builder."
-            description="orso uses this to install packages and preview your site. It is downloaded once."
-            :ui="HEADER_UI"
-          />
-
-          <UCard
-            variant="outline"
-            :ui="{ root: 'rounded-xl', body: 'flex flex-col gap-3 p-4 sm:p-5' }"
-            data-testid="onboarding-site"
-          >
-            <div class="flex items-start gap-3">
-              <UAvatar size="lg" icon="i-hugeicons-package" :ui="AVATAR_UI" />
-
-              <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="text-highlighted font-medium">Site builder</span>
-                  <UBadge
-                    v-if="siteReady && sitePresent"
-                    color="success"
-                    variant="subtle"
-                    size="sm"
-                    label="Ready"
-                    data-testid="onboarding-site-ready"
-                  />
-                </div>
-                <p class="text-muted text-sm">Lets orso build and preview your site.</p>
-                <p
-                  v-if="formatDownloadSize(site.downloadBytes)"
-                  class="text-muted text-xs"
-                  data-testid="onboarding-site-size"
-                >
-                  {{ formatDownloadSize(site.downloadBytes) }}
-                </p>
-                <p
-                  v-if="
-                    (site.phase === 'ready' || site.phase === 'updateAvailable') && site.version
-                  "
-                  class="text-muted text-xs"
-                  data-testid="onboarding-site-version"
-                >
-                  Version {{ site.version }}<template v-if="sourceLabel(site.source)">
-                    · {{ sourceLabel(site.source) }}</template
-                  >
-                </p>
-              </div>
-
-              <UButton
-                v-if="sitePresent"
-                :color="siteSecondary ? 'neutral' : 'primary'"
-                :variant="siteSecondary ? 'outline' : 'solid'"
-                :icon="siteIcon"
-                :label="siteLabel"
-                :disabled="siteDisabled"
-                data-testid="onboarding-site-primary"
-                @click="startSite"
-              />
-            </div>
-
-            <p
-              v-if="sitePresent && site.phase === 'downloadError'"
-              class="text-error text-sm"
-              role="alert"
-              data-testid="onboarding-site-error"
-            >
-              The download didn't finish{{ site.message ? `: ${site.message}` : "." }}
-            </p>
-
-            <div
-              v-if="sitePresent && (site.phase === 'downloading' || site.phase === 'finishing')"
-              class="flex items-center gap-3"
-              data-testid="onboarding-site-progress"
-            >
-              <UProgress
-                :model-value="site.progress ?? 0"
-                size="sm"
-                :get-value-label="() => `Downloading the site builder: ${site.progress ?? 0}%`"
-                class="max-w-72"
-              />
-              <span class="text-muted text-xs tabular-nums">
-                {{ site.progress ?? 0 }}%
-              </span>
-            </div>
-
-            <p v-if="!sitePresent" class="text-muted text-sm">
-              This version of orso doesn't need a separate download.
-            </p>
-          </UCard>
-        </section>
-
-        <!-- 3. Assistant -->
-        <section
-          v-if="furthest >= 3"
-          :ref="sectionRef(3)"
-          data-step="3"
-          :data-active="step === 3 ? 'true' : undefined"
-          class="mx-auto flex min-h-full max-w-xl snap-start flex-col justify-center gap-8 py-16 transition-opacity duration-300 motion-reduce:transition-none"
-          :class="step === 3 ? '' : 'cursor-pointer opacity-40'"
-          data-testid="onboarding-step-assistant"
-          @click="step !== 1 && goToStep(3)"
-        >
-          <UPageHeader
-            title="Set up your assistant."
-            description="Pick the assistant that makes changes to your site, then set it up. orso opens Terminal for its installer. OpenCode is free to start; the others use the account you already have."
-            :ui="HEADER_UI"
-          />
-
-          <div class="flex flex-col gap-4">
-            <URadioGroup
-              :model-value="selectedCardId"
-              :items="cardItems"
-              variant="card"
-              indicator="start"
-              aria-label="Assistant"
-              class="w-full"
-              :ui="{ fieldset: 'gap-2', item: 'w-full items-start', wrapper: 'min-w-0 flex-1' }"
-              @update:model-value="(id) => select(String(id))"
-            >
-              <template #label="{ item }">
-                <span
-                  class="flex flex-wrap items-center gap-2"
-                  :data-testid="`onboarding-provider-${item.row.id}`"
-                  :data-selected="selectedRow?.id === item.row.id ? 'true' : undefined"
-                  :data-phase="item.row.phase"
-                >
-                  <ProviderIcon :provider="item.row.id" class="size-4" />
-                  <span class="text-highlighted font-medium">{{ item.row.name }}</span>
-                  <UBadge
-                    v-if="item.row.recommended"
-                    color="neutral"
-                    variant="subtle"
-                    size="sm"
-                    class="rounded-full"
-                    label="Recommended"
-                  />
-                  <span
-                    v-if="notInstalled(item.row)"
-                    class="text-muted ms-auto text-xs font-normal"
-                    :data-testid="`onboarding-not-installed-${item.row.id}`"
-                  >
-                    Not installed
-                  </span>
-                </span>
-              </template>
-              <template #description="{ item }">
-                <span class="flex flex-col gap-1">
-                  <span>{{ item.row.description }}</span>
-                  <span v-if="hasDetails(item.row)" class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                    <UBadge
-                      v-if="item.row.status"
-                      :color="toneColor(item.row.tone)"
-                      variant="soft"
-                      size="sm"
-                      :icon="toneIcon(item.row.tone)"
-                      :label="item.row.status"
-                      :data-testid="`onboarding-status-${item.row.id}`"
-                    />
-                    <span
-                      v-if="item.row.phase === 'ready' && item.row.version"
-                      :data-testid="`onboarding-version-${item.row.id}`"
+              </p>
+              <div v-else class="flex w-full max-w-sm flex-col items-start gap-4" data-testid="onboarding-github-sign-in">
+                <!-- orso's own sign-in: a one-time code to enter on github.com. -->
+                <template v-if="gh.device">
+                  <p class="text-muted text-sm">Open GitHub and enter this code:</p>
+                  <div class="bg-elevated flex items-center gap-1 rounded-md">
+                    <code
+                      class="text-highlighted py-1.5 ps-3 font-mono text-lg tracking-widest select-all"
+                      data-testid="onboarding-github-code"
+                      >{{ gh.device.userCode }}</code
                     >
-                      Version {{ item.row.version }}<template v-if="sourceLabel(item.row.source)">
-                        · {{ sourceLabel(item.row.source) }}</template
-                      >
+                    <UButton
+                      color="neutral"
+                      variant="ghost"
+                      size="xs"
+                      class="me-1"
+                      :icon="codeCopied ? 'i-hugeicons-tick-02' : 'i-hugeicons-copy-01'"
+                      :aria-label="codeCopied ? 'Copied' : 'Copy the code'"
+                      data-testid="onboarding-github-code-copy"
+                      @click="copyCode(gh.device.userCode)"
+                    />
+                  </div>
+                  <div class="flex gap-2">
+                    <UButton
+                      v-if="gh.device.verificationUri.startsWith('https://')"
+                      icon="i-hugeicons-link-square-02"
+                      label="Open GitHub"
+                      :href="gh.device.verificationUri"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-testid="onboarding-github-open"
+                    />
+                    <UButton color="neutral" variant="ghost" label="Cancel" @click="gh.cancel()" />
+                  </div>
+                </template>
+                <template v-else>
+                  <template v-if="gh.deviceFlow">
+                    <UButton
+                      block
+                      label="Sign in with GitHub"
+                      data-testid="onboarding-github-sign-in-button"
+                      @click="gh.signIn()"
+                    >
+                      <template #leading>
+                        <!-- GitHub's own mark (Octicons mark-github, MIT); hugeicons only has an outline. -->
+                        <svg viewBox="0 0 16 16" class="size-4" fill="currentColor" aria-hidden="true">
+                          <path
+                            d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"
+                          />
+                        </svg>
+                      </template>
+                    </UButton>
+                    <p v-if="gh.error" class="text-error text-sm" role="alert">{{ gh.error }}</p>
+                    <USeparator label="or" />
+                  </template>
+                  <CommandBlock class="w-full text-start" :command="GH_COMMANDS.signIn" what="the sign-in command" copy-testid="onboarding-github-copy" />
+                </template>
+              </div>
+            </template>
+
+            <!-- 2. Site builder (Node) -->
+            <UCard
+              v-else-if="step === 2"
+              variant="outline"
+              :ui="{ root: 'rounded-xl', body: 'flex flex-col gap-3 p-4 sm:p-5' }"
+              data-testid="onboarding-site"
+            >
+              <div class="flex items-start gap-3">
+                <UAvatar size="lg" icon="i-hugeicons-package" :ui="AVATAR_UI" />
+
+                <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-highlighted font-medium">Site builder</span>
+                    <UBadge
+                      v-if="siteReady && sitePresent"
+                      color="success"
+                      variant="subtle"
+                      size="sm"
+                      label="Ready"
+                      data-testid="onboarding-site-ready"
+                    />
+                  </div>
+                  <p class="text-muted text-sm">Lets orso build and preview your site.</p>
+                  <p
+                    v-if="formatDownloadSize(site.downloadBytes)"
+                    class="text-muted text-xs"
+                    data-testid="onboarding-site-size"
+                  >
+                    {{ formatDownloadSize(site.downloadBytes) }}
+                  </p>
+                  <p
+                    v-if="
+                      (site.phase === 'ready' || site.phase === 'updateAvailable') && site.version
+                    "
+                    class="text-muted text-xs"
+                    data-testid="onboarding-site-version"
+                  >
+                    Version {{ site.version }}<template v-if="sourceLabel(site.source)">
+                      · {{ sourceLabel(site.source) }}</template
+                    >
+                  </p>
+                </div>
+
+                <UButton
+                  v-if="sitePresent"
+                  :color="siteSecondary ? 'neutral' : 'primary'"
+                  :variant="siteSecondary ? 'outline' : 'solid'"
+                  :icon="siteIcon"
+                  :label="siteLabel"
+                  :disabled="siteDisabled"
+                  data-testid="onboarding-site-primary"
+                  @click="startSite"
+                />
+              </div>
+
+              <p
+                v-if="sitePresent && site.phase === 'downloadError'"
+                class="text-error text-sm"
+                role="alert"
+                data-testid="onboarding-site-error"
+              >
+                The download didn't finish{{ site.message ? `: ${site.message}` : "." }}
+              </p>
+
+              <div
+                v-if="sitePresent && (site.phase === 'downloading' || site.phase === 'finishing')"
+                class="flex items-center gap-3"
+                data-testid="onboarding-site-progress"
+              >
+                <UProgress
+                  :model-value="site.progress ?? 0"
+                  size="sm"
+                  :get-value-label="() => `Downloading the site builder: ${site.progress ?? 0}%`"
+                  class="max-w-72"
+                />
+                <span class="text-muted text-xs tabular-nums">
+                  {{ site.progress ?? 0 }}%
+                </span>
+              </div>
+
+              <p v-if="!sitePresent" class="text-muted text-sm">
+                This version of orso doesn't need a separate download.
+              </p>
+            </UCard>
+
+            <!-- 3. Assistant -->
+            <template v-else-if="step === 3">
+              <URadioGroup
+                :model-value="selectedCardId"
+                :items="cardItems"
+                variant="card"
+                color="neutral"
+                indicator="hidden"
+                aria-label="Assistant"
+                class="w-full"
+                :ui="CHOICE_UI"
+                @update:model-value="(id) => select(String(id))"
+              >
+                <template #label="{ item }">
+                  <span
+                    class="flex items-center gap-3"
+                    :data-testid="`onboarding-provider-${item.row.id}`"
+                    :data-selected="selectedRow?.id === item.row.id ? 'true' : undefined"
+                    :data-phase="item.row.phase"
+                  >
+                    <ProviderIcon :provider="item.row.id" class="size-5 shrink-0" />
+                    <span class="flex min-w-0 flex-1 flex-col gap-1">
+                      <span class="text-highlighted font-medium">{{ item.row.name }}</span>
+                      <span class="text-muted flex flex-wrap items-center gap-1.5 text-xs">
+                        <UBadge
+                          v-if="item.row.recommended"
+                          color="neutral"
+                          variant="subtle"
+                          size="sm"
+                          class="rounded-full"
+                          label="Recommended"
+                        />
+                        <span v-if="notInstalled(item.row)" :data-testid="`onboarding-not-installed-${item.row.id}`">
+                          Not installed
+                        </span>
+                        <UBadge
+                          v-if="item.row.status"
+                          :color="toneColor(item.row.tone)"
+                          variant="soft"
+                          size="sm"
+                          :icon="toneIcon(item.row.tone)"
+                          :label="item.row.status"
+                          :data-testid="`onboarding-status-${item.row.id}`"
+                        />
+                        <span
+                          v-if="item.row.phase === 'ready' && item.row.version"
+                          :data-testid="`onboarding-version-${item.row.id}`"
+                        >
+                          Version {{ item.row.version }}<template v-if="sourceLabel(item.row.source)">
+                            · {{ sourceLabel(item.row.source) }}</template
+                          >
+                        </span>
+                      </span>
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      class="flex size-5 shrink-0 items-center justify-center rounded-full"
+                      :class="selectedRow?.id === item.row.id ? 'bg-inverted text-inverted' : 'ring-accented ring ring-inset'"
+                    >
+                      <UIcon v-if="selectedRow?.id === item.row.id" name="i-hugeicons-tick-02" class="size-3.5" />
                     </span>
                   </span>
-                  <!--
-                    The selected assistant's install guide opens inside its card. Clicks and
-                    keys stop here so its buttons don't also select the card.
-                  -->
-                  <span
-                    v-if="guideRow && guideRow.id === item.row.id"
-                    class="mt-3 block cursor-auto"
-                    @click.stop
-                    @keydown.stop
-                  >
-                    <CliGuide embedded :row="guideRow" :checking="checking" @recheck="recheck" />
+                </template>
+              </URadioGroup>
+              <!-- The selected assistant's install guide, until it can chat. -->
+              <CliGuide v-if="guideRow" embedded :row="guideRow" :checking="checking" class="mt-2" @recheck="recheck" />
+            </template>
+
+            <!-- 4. Your first site: only for a user with no projects yet -->
+            <template v-else-if="step === 4">
+              <URadioGroup
+                v-model="startWith"
+                :items="START_ITEMS"
+                variant="card"
+                color="neutral"
+                indicator="hidden"
+                aria-label="How to start"
+                class="w-full"
+                :ui="CHOICE_UI"
+              >
+                <template #label="{ item }">
+                  <span class="flex items-center gap-3">
+                    <UIcon :name="item.iconName" class="size-5 shrink-0" aria-hidden="true" />
+                    <span class="text-highlighted min-w-0 flex-1 font-medium">{{ item.label }}</span>
+                    <span
+                      aria-hidden="true"
+                      class="flex size-5 shrink-0 items-center justify-center rounded-full"
+                      :class="startWith === item.value ? 'bg-inverted text-inverted' : 'ring-accented ring ring-inset'"
+                    >
+                      <UIcon v-if="startWith === item.value" name="i-hugeicons-tick-02" class="size-3.5" />
+                    </span>
                   </span>
-                </span>
-              </template>
-            </URadioGroup>
+                </template>
+              </URadioGroup>
+
+              <!-- The gallery hands back the new project to open; the repo list opens its project itself. -->
+              <TemplateGallery v-if="startWith === 'template'" class="mt-2" @created="openCreated" />
+              <RepoBrowser v-else-if="startWith === 'repo'" class="mt-2" @opened="emit('continue')" />
+            </template>
           </div>
 
-        </section>
-
-        <!-- 4. Your first site: only for a user with no projects yet -->
-        <section
-          v-if="firstSite && furthest >= 4"
-          :ref="sectionRef(4)"
-          data-step="4"
-          :data-active="step === 4 ? 'true' : undefined"
-          class="mx-auto flex min-h-full max-w-xl snap-start flex-col justify-center gap-8 py-16 transition-opacity duration-300 motion-reduce:transition-none"
-          :class="step === 4 ? '' : 'cursor-pointer opacity-40'"
-          data-testid="onboarding-step-first-site"
-          @click="step !== 4 && goToStep(4)"
-        >
-          <UPageHeader
-            title="Your first site"
-            description="Start from a template, or open a site you already keep on GitHub."
-            :ui="HEADER_UI"
-          />
-
-          <div class="flex flex-wrap gap-2">
+          <!-- Back sits under the question, on Continue's line -->
+          <div class="flex items-center">
             <UButton
-              :color="startWith === 'template' ? 'primary' : 'neutral'"
-              :variant="startWith === 'template' ? 'solid' : 'outline'"
-              icon="i-hugeicons-dashboard-square-add"
-              label="Start from a template"
-              :aria-pressed="startWith === 'template'"
-              @click="startWith = 'template'"
-            />
-            <UButton
-              :color="startWith === 'repo' ? 'primary' : 'neutral'"
-              :variant="startWith === 'repo' ? 'solid' : 'outline'"
-              icon="i-hugeicons-github"
-              label="Use a GitHub repository"
-              :aria-pressed="startWith === 'repo'"
-              @click="startWith = 'repo'"
+              v-if="step > 1"
+              color="neutral"
+              variant="ghost"
+              icon="i-hugeicons-arrow-left-01"
+              aria-label="Back"
+              data-testid="onboarding-back"
+              @click="back"
             />
           </div>
 
-          <!-- The gallery hands back the new project to open; the repo list opens its project itself. -->
-          <TemplateGallery v-if="startWith === 'template'" @created="openCreated" />
-          <RepoBrowser v-else-if="startWith === 'repo'" @opened="emit('continue')" />
+          <div class="flex items-center justify-end gap-2 md:justify-start">
+            <template v-if="step === 1">
+              <UButton
+                v-if="githubSignedIn"
+                label="Continue"
+                data-testid="onboarding-github-continue"
+                @click="next"
+              />
+              <UButton
+                v-else
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                class="text-muted"
+                icon="i-hugeicons-refresh"
+                loading-icon="i-hugeicons-refresh"
+                label="Refresh"
+                :loading="checking"
+                :disabled="checking"
+                data-testid="setup-recheck"
+                @click="recheck"
+              />
+            </template>
+            <UButton
+              v-else-if="step === 4"
+              color="neutral"
+              variant="outline"
+              label="Skip for now"
+              data-testid="onboarding-skip"
+              @click="skipFirstSite"
+            />
+            <UButton
+              v-else
+              :label="nextLabel"
+              :disabled="nextDisabled"
+              data-testid="onboarding-next"
+              @click="next"
+            />
+          </div>
         </section>
+      </Transition>
+    </main>
 
-        </template>
-      </main>
-
-      <!-- The welcome stands alone: it has its own Continue once signed in. -->
-      <footer
-        v-if="step !== 1"
-        class="grid grid-cols-[1fr_auto_1fr] items-center gap-4 px-6 py-4 sm:px-10"
-      >
-        <div class="flex min-w-0 items-center">
-          <BearMark class="text-muted size-5" />
-        </div>
-
-        <div class="flex items-center justify-center gap-2" aria-label="Setup steps">
-          <UButton
-            v-for="item in STEPS"
-            :key="item.n"
-            :color="item.n === step ? 'primary' : 'neutral'"
-            variant="solid"
-            class="h-2.5 rounded-full p-0 transition-colors disabled:cursor-default disabled:opacity-100 motion-reduce:transition-none"
-            :class="[
-              item.n === step ? 'bg-primary w-5' : 'w-2.5',
-              item.n < step ? 'bg-inverted/40 hover:bg-inverted' : '',
-              item.n > step ? 'bg-inverted/15 disabled:bg-inverted/15' : '',
-            ]"
-            :aria-label="dotLabel(item.n)"
-            :aria-current="item.n === step ? 'step' : undefined"
-            :disabled="item.n > furthest"
-            :data-testid="`onboarding-dot-${item.n}`"
-            @click="goToStep(item.n)"
-          />
-        </div>
-
-        <div class="flex items-center justify-end gap-2">
-          <UButton
-            color="neutral"
-            variant="ghost"
-            label="Back"
-            data-testid="onboarding-back"
-            @click="back"
-          />
-          <UButton
-            v-if="step === 4"
-            color="neutral"
-            variant="outline"
-            label="Skip for now"
-            data-testid="onboarding-skip"
-            @click="skipFirstSite"
-          />
-          <UButton
-            v-else
-            :label="nextLabel"
-            :disabled="nextDisabled"
-            data-testid="onboarding-next"
-            @click="next"
-          />
-        </div>
-      </footer>
-    </div>
-
-
+    <nav v-if="status || failed" class="flex items-center justify-center gap-1.5 py-6" aria-label="Setup steps">
+      <UButton
+        v-for="item in STEPS"
+        :key="item.n"
+        color="neutral"
+        variant="solid"
+        class="h-2 rounded-full p-0 transition-colors disabled:cursor-default disabled:opacity-100 motion-reduce:transition-none"
+        :class="[
+          item.n === step ? 'bg-inverted w-5' : 'w-2',
+          item.n !== step && item.n <= furthest ? 'bg-inverted/30 hover:bg-inverted/60' : '',
+          item.n > furthest ? 'bg-inverted/15 disabled:bg-inverted/15' : '',
+        ]"
+        :aria-label="dotLabel(item.n)"
+        :aria-current="item.n === step ? 'step' : undefined"
+        :disabled="item.n > furthest"
+        :data-testid="`onboarding-dot-${item.n}`"
+        @click="goToStep(item.n)"
+      />
+    </nav>
   </div>
 </template>

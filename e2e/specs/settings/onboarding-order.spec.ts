@@ -19,8 +19,9 @@ test("setup opens on GitHub, needs the sign-in, then the site builder, and ends 
   const github = page.getByTestId("onboarding-step-github");
   await expect(github).toHaveAttribute("data-active", "true");
   await expect(github).toHaveAttribute("data-step", "1");
-  // The welcome stands alone: no bottom bar, no Skip, no Continue until signed in.
-  await expect(page.getByTestId("onboarding-dot-1")).toHaveCount(0);
+  // Step 1 of the dots; no Back, no Skip, no Continue until signed in.
+  await expect(page.getByTestId("onboarding-dot-1")).toHaveAttribute("aria-current", "step");
+  await expect(page.getByTestId("onboarding-back")).toHaveCount(0);
   await expect(page.getByTestId("onboarding-skip")).toHaveCount(0);
   await expect(page.getByTestId("onboarding-next")).toHaveCount(0);
   await expect(page.getByTestId("onboarding-github-continue")).toHaveCount(0);
@@ -35,12 +36,11 @@ test("setup opens on GitHub, needs the sign-in, then the site builder, and ends 
   await expect(page.getByTestId("onboarding-dot-3")).toHaveAttribute("aria-label", "Step 3 of 4: Assistant");
 
   await page.getByTestId("onboarding-site-primary").click();
-  await expect(page.getByTestId("onboarding-site-ready")).toBeVisible({ timeout: 60_000 });
 
   // The assistant is ready; with no projects yet, Continue goes on to "Your first site", whose
   // Skip for now opens the shell.
   const assistant = page.getByTestId("onboarding-step-assistant");
-  await expect(assistant).toHaveAttribute("data-active", "true");
+  await expect(assistant).toHaveAttribute("data-active", "true", { timeout: 60_000 });
   await expect(assistant).toHaveAttribute("data-step", "3");
   await expect(page.getByTestId("onboarding-next")).toHaveText("Continue");
   await page.getByTestId("onboarding-next").click();
