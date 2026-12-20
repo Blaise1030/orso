@@ -147,6 +147,7 @@
 
 @theme inline {
   --color-background: var(--background);
+  --color-island: var(--island);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
@@ -291,6 +292,13 @@ file-tree-container {
 }
 .dark {
   --shell-base: var(--background);
+}
+/* Floating islands (pills, cards): white in light mode, a lifted grey over the near-black page in dark. */
+:root {
+  --island: var(--background);
+}
+.dark {
+  --island: oklch(0.215 0 0);
 }
 /*
  * The shell frame around the inset. Inside a task (a change, not the live site) it takes a

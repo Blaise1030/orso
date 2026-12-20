@@ -355,7 +355,7 @@ defineExpose({ open, canCapture, captureSide });
     <div
       v-if="!bare"
       :class="floating
-        ? 'bg-background/90 border-default shadow-pill absolute inset-x-2 top-0 z-20 mx-auto flex max-w-3xl items-center gap-0.5 rounded-full border p-1 backdrop-blur-xl'
+        ? 'bg-island/90 border-default shadow-pill absolute inset-x-2 top-0 z-20 mx-auto flex max-w-3xl items-center gap-0.5 rounded-full border p-1 backdrop-blur-xl'
         : 'bg-default border-default flex h-10 shrink-0 items-center gap-0.5 border-b px-1.5'"
       :data-pill="floating || undefined"
       data-testid="browser-frame-toolbar"

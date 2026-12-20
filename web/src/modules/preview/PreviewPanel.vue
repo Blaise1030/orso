@@ -811,7 +811,7 @@ function newPage() {
 <template>
   <div ref="panelRoot" class="flex h-full min-h-0 flex-col" data-testid="preview-panel">
     <div data-testid="preview-shell" :class="shellClass" :style="{ '--details-w': `${detailsOpen ? detailsWidth + 8 : 0}px` }">
-      <div class="bg-background/90 backdrop-blur-xl border border-default rounded-full shadow-pill absolute bottom-2 left-[calc((100%-calc(var(--shell-chat,0px)+var(--details-w,0px)))/2)] z-20 flex w-[min(48rem,calc(100%-calc(var(--shell-chat,0px)+var(--details-w,0px))-1rem))] -translate-x-1/2 items-center gap-0.5 p-1" data-pill data-testid="preview-toolbar">
+      <div class="bg-island/90 backdrop-blur-xl border border-default rounded-full shadow-pill absolute bottom-2 left-[calc((100%-calc(var(--shell-chat,0px)+var(--details-w,0px)))/2)] z-20 flex w-[min(48rem,calc(100%-calc(var(--shell-chat,0px)+var(--details-w,0px))-1rem))] -translate-x-1/2 items-center gap-0.5 p-1" data-pill data-testid="preview-toolbar">
         <UTooltip text="Back">
           <UButton
             color="neutral"
@@ -1194,7 +1194,7 @@ function newPage() {
       >
         <PageDetailsSidebar
           ref="detailsCard"
-          class="pointer-events-auto w-[clamp(18rem,25vw,24rem)] bg-background/90 border-default shadow-pill overflow-hidden rounded-xl border backdrop-blur-xl"
+          class="pointer-events-auto w-[clamp(18rem,25vw,24rem)] bg-island/90 border-default shadow-pill overflow-hidden rounded-xl border backdrop-blur-xl"
           :meta="pageMeta"
           :findings="pageFindings"
           :resources="pageResources"

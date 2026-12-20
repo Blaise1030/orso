@@ -35,7 +35,7 @@ describe("Shell", () => {
     const column = chatPanel(w).get("[data-shell-chat]");
     expect(column.classes().join(" ")).not.toMatch(/\bbg-/);
     const card = column.get("div");
-    expect(card.classes()).toEqual(expect.arrayContaining(["bg-background/90", "backdrop-blur-xl", "rounded-xl"]));
+    expect(card.classes()).toEqual(expect.arrayContaining(["bg-island/90", "backdrop-blur-xl", "rounded-xl"]));
     w.unmount();
   });
 

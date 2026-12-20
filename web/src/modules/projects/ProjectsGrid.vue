@@ -50,7 +50,7 @@ const BACK = {
   variant: "outline",
   size: "sm",
   icon: "i-hugeicons-arrow-left-01",
-  class: "rounded-full bg-background/90 ring-default shadow-pill backdrop-blur-xl",
+  class: "rounded-full bg-island/90 ring-default shadow-pill backdrop-blur-xl",
   "aria-label": "Back to recent projects",
 } as const;
 

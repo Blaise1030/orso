@@ -41,7 +41,7 @@ import { COMMAND_RUNNER } from "@/components/commandRunner";
 /** `initial`: a status the caller already fetched; without it the check fetches its own. */
 const props = defineProps<{ initial?: SetupStatus }>();
 const emit = defineEmits<{ continue: [] }>();
-/** The macOS app draws the traffic lights over the window's top-left corner. */
+/** On macOS the title-bar strip drags the window. */
 const macDesktop = isMacDesktop();
 
 const daemon = useDaemon();
@@ -553,13 +553,11 @@ function copyCode(code: string) {
     class="bg-background text-default flex h-screen flex-col"
     data-testid="setup-check"
   >
-    <!-- On macOS the logo drops below the traffic lights, and the strip above it drags the window. -->
+    <!-- A title-bar strip (it drags the window on macOS); the logo sits with the steps, clear of the traffic lights. -->
     <header
-      class="flex items-center justify-between gap-3 px-6 sm:px-10"
-      :class="macDesktop ? 'pt-12 fullscreen:pt-5' : 'pt-5'"
+      class="flex h-11 shrink-0 items-start justify-end gap-3 px-6 pt-3 sm:px-10"
       :data-tauri-drag-region="macDesktop ? '' : undefined"
     >
-      <BearMark class="size-8" data-testid="onboarding-logo" />
       <UBadge
         v-if="freshSetup"
         color="warning"
@@ -600,6 +598,7 @@ function copyCode(code: string) {
         >
           <!-- Left: a muted lead-in, then the step's question -->
           <div class="col-span-2 flex flex-col gap-6 md:col-span-1">
+            <BearMark class="size-10" data-testid="onboarding-logo" />
             <nav class="flex items-center gap-1.5" aria-label="Setup steps">
               <UButton
                 v-for="item in STEPS"

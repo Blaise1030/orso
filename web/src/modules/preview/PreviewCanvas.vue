@@ -570,7 +570,7 @@ const frameStyle = computed(() => ({
       <span>{{ commentReason }}</span>
     </p>
     <div
-      class="bg-background/90 border-default shadow-pill absolute bottom-[calc(var(--canvas-bottom,0px)+0.5rem)] left-[calc((100%-calc(var(--shell-chat,0px)+var(--details-w,0px)))/2)] flex -translate-x-1/2 items-center gap-0.5 rounded-full border p-1 backdrop-blur-xl"
+      class="bg-island/90 border-default shadow-pill absolute bottom-[calc(var(--canvas-bottom,0px)+0.5rem)] left-[calc((100%-calc(var(--shell-chat,0px)+var(--details-w,0px)))/2)] flex -translate-x-1/2 items-center gap-0.5 rounded-full border p-1 backdrop-blur-xl"
       data-pill
       data-testid="board-zoom"
       @pointerdown.stop
