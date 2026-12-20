@@ -697,6 +697,9 @@ func (a *Auth) installationRepos(token string) ([]RepoInfo, bool, error) {
 		}) []apiRepo {
 			return p.Repositories
 		})
+		if errors.Is(err, errRefused) {
+			continue // suspended, or an org whose SAML session has lapsed: list the others
+		}
 		if err != nil {
 			return nil, cleared, err
 		}
@@ -745,8 +748,14 @@ func (a *Auth) tokenGet(token, path string, v any) (bool, error) {
 		cleared := a.SignOutIfToken(token)
 		return cleared, githubErr("your GitHub session expired — sign in again").WithStatus(400)
 	}
+	if res.StatusCode == http.StatusForbidden || res.StatusCode == http.StatusNotFound {
+		return false, fmt.Errorf("%w: %w", errRefused, parse(res, v))
+	}
 	return false, parse(res, v)
 }
+
+// errRefused marks a tokenGet that GitHub answered 403 or 404; it wraps the usual error.
+var errRefused = errors.New("GitHub refused")
 
 func infos(repos []apiRepo) []RepoInfo {
 	out := make([]RepoInfo, len(repos))

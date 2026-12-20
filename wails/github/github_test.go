@@ -738,3 +738,21 @@ func TestAnOAuthTokenStillListsUserRepos(t *testing.T) {
 		t.Fatal(jsonOf(repos), err)
 	}
 }
+
+// One installation GitHub won't list (suspended, or an org enforcing SAML without an active
+// session) is left out; the other installations' repositories still show.
+func TestAnInstallationGitHubRefusesIsLeftOut(t *testing.T) {
+	dir := t.TempDir()
+	writeSession(t, dir, "ghu_x")
+	cfg := testCfg()
+	cfg.APIURL = routes(t, map[string]http.HandlerFunc{
+		"GET /user/installations":                ok(obj{"total_count": 3, "installations": arr{obj{"id": 1}, obj{"id": 2}, obj{"id": 3}}}),
+		"GET /user/installations/1/repositories": reply(403, obj{"message": "Resource protected by organization SAML enforcement."}),
+		"GET /user/installations/2/repositories": reply(404, obj{"message": "Not Found"}),
+		"GET /user/installations/3/repositories": ok(obj{"total_count": 1, "repositories": arr{obj{"full_name": "ada/site", "default_branch": "main"}}}),
+	})
+	repos, cleared, err := Open(cfg, dir).ReposChecked()
+	if err != nil || cleared || len(repos) != 1 || repos[0].FullName != "ada/site" {
+		t.Fatal(jsonOf(repos), cleared, err)
+	}
+}
