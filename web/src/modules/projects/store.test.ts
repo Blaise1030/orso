@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon, toastInfo: 
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 vi.mock("@/lib/toast", () => ({ toast: { info: h.toastInfo, success: vi.fn(), error: h.toastError } }));
 
+import { ApiError } from "@/core/api";
 import { useProjectsStore } from "./store";
 
 const project = (id: string, over: Partial<Project> = {}): Project => ({
@@ -124,6 +125,27 @@ describe("projects store", () => {
     expect(connectProject).toHaveBeenCalledWith("a", "ada/a");
     expect(result.uploaded).toBe(true);
     expect(store.projects.map((p) => p.repo)).toEqual(["ada/a", null]);
+  });
+
+  // F3.2: the link is kept when the upload fails, so the card shows the repo.
+  it("shows the repo on the card when connecting linked it but the upload failed", async () => {
+    const connectProject = vi.fn(async () => {
+      throw new ApiError("GIT_ERR", "git push failed", 500, { reason: "push_failed" });
+    });
+    const store = setup({ listProjects: async () => [project("a"), project("b")], connectProject });
+    await store.load();
+    await expect(store.connectRepo("a", "ada/a")).rejects.toMatchObject({ reason: "push_failed" });
+    expect(store.projects.map((p) => p.repo)).toEqual(["ada/a", null]);
+  });
+
+  it("leaves the card as it was when connecting was refused", async () => {
+    const connectProject = vi.fn(async () => {
+      throw new ApiError("CONFLICT", "other files", 409, { reason: "unrelated_history" });
+    });
+    const store = setup({ listProjects: async () => [project("a")], connectProject });
+    await store.load();
+    await expect(store.connectRepo("a", "ada/a")).rejects.toThrow("other files");
+    expect(store.projects[0]!.repo).toBeNull();
   });
 
   it("patches autoApprove", async () => {

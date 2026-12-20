@@ -30,6 +30,10 @@ const repo = ref("");
 const uploaded = ref(false);
 /** Why the last Confirm failed, shown in the dialog (a toast would sit behind the modal). */
 const error = ref<string | null>(null);
+/** The last failure may pass on a second try (an upload or fetch), so Confirm reads Retry. */
+const retry = ref(false);
+/** Answers that connecting again won't change: the writer goes Back instead. */
+const REFUSALS = ["has_origin", "unrelated_history", "no_push_access"];
 
 // GitHub's documented prefill for its new-repository form; the writer can change any of it there.
 const newRepoUrl = `https://github.com/new?${new URLSearchParams({ name: props.project.id, owner: "@me", visibility: "private" })}`;
@@ -47,11 +51,13 @@ onMounted(async () => {
 function pick(fullName: string) {
   repo.value = fullName;
   error.value = null;
+  retry.value = false;
   step.value = "confirm";
 }
 
 function back() {
   error.value = null;
+  retry.value = false;
   step.value = "choose";
 }
 
@@ -63,10 +69,16 @@ async function confirm() {
     uploaded.value = (await projects.connectRepo(props.project.id, repo.value)).uploaded;
     step.value = "done";
   } catch (e) {
+    const reason = e instanceof ApiError ? e.reason : undefined;
+    retry.value = !REFUSALS.includes(reason ?? "");
     error.value =
-      e instanceof ApiError && e.reason === "has_origin"
+      reason === "has_origin"
         ? `${props.project.name} is already connected somewhere else, so it can't be put on GitHub from here.`
-        : errorMessage(e);
+        : reason === "push_failed"
+          ? `Your site is linked to ${repo.value}, but it wasn't uploaded: ${errorMessage(e)}`
+          : retry.value
+            ? `Couldn't connect to ${repo.value}: ${errorMessage(e)}`
+            : errorMessage(e);
   } finally {
     running.value = false;
   }
@@ -120,7 +132,7 @@ async function confirm() {
       <div class="flex w-full justify-end gap-2">
         <template v-if="gh.user && step === 'confirm'">
           <UButton color="neutral" variant="outline" label="Back" :disabled="running" @click="back" />
-          <UButton label="Confirm" :loading="running" :disabled="running" @click="confirm" />
+          <UButton :label="retry ? 'Retry' : 'Confirm'" :loading="running" :disabled="running" @click="confirm" />
         </template>
         <UButton v-else-if="step === 'done'" label="Done" @click="open = false" />
         <UButton v-else color="neutral" variant="outline" label="Close" @click="open = false" />

@@ -179,6 +179,78 @@ describe("ConnectGithubDialog", () => {
     expect(testid("connect-github-done")).toBeNull();
   });
 
+  // F3.2, F3.3
+  it("says the site is linked but wasn't uploaded, and Retry connects the same repo again", async () => {
+    const connectProject = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new ApiError("GIT_ERR", "git push failed (exit status 1): remote rejected", 500, { reason: "push_failed" }),
+      )
+      .mockImplementationOnce(linked(true));
+    mountDialog(ADA, { connectProject });
+    await pick("ada/blog");
+    button("Confirm")!.click();
+    await flushPromises();
+    expect(alertText()).toContain("linked to ada/blog, but it wasn't uploaded");
+    expect(alertText()).toContain("remote rejected");
+    expect(button("Confirm")).toBeUndefined();
+
+    button("Retry")!.click();
+    await flushPromises();
+    expect(connectProject).toHaveBeenCalledTimes(2);
+    expect(connectProject).toHaveBeenLastCalledWith("my-site", "ada/blog");
+    expect(testid("connect-github-done")?.textContent).toContain("Your site is on GitHub");
+  });
+
+  // Spec § Terms: any failed connect names the repo and offers Retry (here: GitHub unreachable).
+  it("names the repo and offers Retry when connecting fails for another reason", async () => {
+    const connectProject = vi.fn(async () => {
+      throw new ApiError("GIT_ERR", "git fetch failed: could not resolve host", 500);
+    });
+    mountDialog(ADA, { connectProject });
+    await pick("ada/blog");
+    button("Confirm")!.click();
+    await flushPromises();
+    expect(alertText()).toContain("ada/blog");
+    expect(alertText()).toContain("could not resolve host");
+    expect(button("Retry")).toBeDefined();
+  });
+
+  // F2.4: a refusal won't change on a retry, so there is none; Back is the way on.
+  it("offers no Retry when the repo was refused", async () => {
+    const connectProject = vi.fn(async () => {
+      throw new ApiError("CONFLICT", "ada/blog already has other files.", 409, { reason: "unrelated_history" });
+    });
+    mountDialog(ADA, { connectProject });
+    await pick("ada/blog");
+    button("Confirm")!.click();
+    await flushPromises();
+    expect(alertText()).toContain("already has other files");
+    expect(button("Retry")).toBeUndefined();
+    expect(button("Back")).toBeDefined();
+  });
+
+  // Retry can't start a second connect while one runs.
+  it("disables Retry while connecting", async () => {
+    let finish!: (r: { project: Project; uploaded: boolean }) => void;
+    const connectProject = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError("GIT_ERR", "push failed", 500, { reason: "push_failed" }))
+      .mockImplementationOnce(() => new Promise((r) => (finish = r)));
+    mountDialog(ADA, { connectProject });
+    await pick("ada/blog");
+    button("Confirm")!.click();
+    await flushPromises();
+    expect(button("Retry"), "a Retry button").toBeDefined();
+    button("Retry")!.click();
+    await flushPromises();
+    expect(button("Retry")?.disabled).toBe(true);
+    button("Retry")!.click();
+    finish({ project: { ...SITE, repo: "ada/blog" }, uploaded: true });
+    await flushPromises();
+    expect(connectProject).toHaveBeenCalledTimes(2);
+  });
+
   // Confirm can't start a second connect while one runs.
   it("disables Confirm while connecting", async () => {
     let finish!: (r: { project: Project; uploaded: boolean }) => void;

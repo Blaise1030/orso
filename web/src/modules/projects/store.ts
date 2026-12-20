@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { onScopeDispose, ref } from "vue";
 import { toast } from "@/lib/toast";
 import { useDaemon } from "@/core/daemon";
+import { ApiError } from "@/infrastructure";
 import type { ConnectResult, Project, Template } from "@/core/types";
 import { errorMessage } from "@orso/utils";
 
@@ -64,11 +65,19 @@ export const useProjectsStore = defineStore("projects", () => {
     }
   }
 
-  /** Link a project to its GitHub repo and upload the site; the card then shows the repo. */
+  /** Link a project to its GitHub repo and upload the site; the card then shows the repo,
+   *  also when the upload failed (`push_failed`), since the link is kept. */
   async function connectRepo(id: string, repo: string): Promise<ConnectResult> {
-    const result = await daemon.api.connectProject(id, repo);
-    projects.value = projects.value.map((p) => (p.id === id ? result.project : p));
-    return result;
+    try {
+      const result = await daemon.api.connectProject(id, repo);
+      projects.value = projects.value.map((p) => (p.id === id ? result.project : p));
+      return result;
+    } catch (e) {
+      if (e instanceof ApiError && e.reason === "push_failed") {
+        projects.value = projects.value.map((p) => (p.id === id ? { ...p, repo } : p));
+      }
+      throw e;
+    }
   }
 
   /** Open a git repository on this machine as a project, where it is. */
