@@ -139,6 +139,15 @@ describe("github store", () => {
     expect(gh.source).toBe("oauth");
   });
 
+  it("loads where to manage repository access with the status", async () => {
+    const url = "https://github.com/apps/projectorso/installations/new";
+    const gh = setup({
+      githubStatus: vi.fn(async () => ({ configured: true, deviceFlow: true, source: "oauth", user: ada, manageAccessUrl: url })),
+    });
+    await gh.load();
+    expect(gh.manageAccessUrl).toBe(url);
+  });
+
   it("loads where to manage repository access, and an in-app sign-in fetches it", async () => {
     const url = "https://github.com/apps/projectorso/installations/new";
     const githubStatus = vi

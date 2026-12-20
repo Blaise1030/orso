@@ -113,6 +113,18 @@ describe("GithubAccount", () => {
     expect(item?.closest("a")?.getAttribute("href") ?? item?.getAttribute("href")).toBe(url);
   });
 
+  it("has no Manage repository access item without the app's page", async () => {
+    const w = mountWith({
+      configured: true, deviceFlow: true, source: "oauth",
+      user: { login: "ada", id: 1, name: "Ada", avatarUrl: "a.png" },
+    });
+    await flushPromises();
+    await w.find("[data-testid='github-account']").trigger("click");
+    await flushPromises();
+    expect(document.body.textContent).toContain("Settings");
+    expect(document.body.textContent).not.toContain("Manage repository access");
+  });
+
   it("shows the GitHub CLI account without a Sign out item", async () => {
     const w = mountWith({
       configured: true, deviceFlow: false, source: "cli",

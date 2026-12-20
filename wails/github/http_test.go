@@ -184,19 +184,22 @@ func TestSignInListReposAndAuthorCommits(t *testing.T) {
 	}
 }
 
-// device_sign_in_goes_to_the_web_host_not_the_api_host
 // F1.4, F1.5 and F1.6 wiring: the repository-access link is offered only for a device-flow
 // session with an app slug, and points at the app's installation page on the web host.
 func TestStatusLinksToRepositoryAccessOnlyForADeviceFlowSessionWithASlug(t *testing.T) {
 	base := fakeGithub(t, false)
 	cfg := oauthCfg(base)
 	cfg.AppSlug = "projectorso"
-	a := newApp(Open(cfg, t.TempDir()))
+	state := t.TempDir()
+	a := newApp(Open(cfg, state))
 	if _, body := a.call(t, "GET", "/api/github/status"); body["manageAccessUrl"] != nil {
 		t.Fatal("signed out:", body)
 	}
 	signIn(t, a)
-	if _, body := a.call(t, "GET", "/api/github/status"); body["manageAccessUrl"] != base+"/apps/projectorso/installations/new" {
+	// The same session on a daemon whose web host differs from its API host: the link uses the web host.
+	cfg.WebURL = "https://web.example/"
+	again := newApp(Open(cfg, state))
+	if _, body := again.call(t, "GET", "/api/github/status"); body["manageAccessUrl"] != "https://web.example/apps/projectorso/installations/new" {
 		t.Fatal(body)
 	}
 
@@ -215,6 +218,7 @@ func TestStatusLinksToRepositoryAccessOnlyForADeviceFlowSessionWithASlug(t *test
 	}
 }
 
+// device_sign_in_goes_to_the_web_host_not_the_api_host
 func TestDeviceSignInGoesToTheWebHostNotTheAPIHost(t *testing.T) {
 	cfg := oauthCfg(fakeGithub(t, false))
 	cfg.APIURL = "http://127.0.0.1:9" // nothing listens: a sign-in request sent here fails

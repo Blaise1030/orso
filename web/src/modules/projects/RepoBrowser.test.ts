@@ -289,6 +289,14 @@ describe("RepoBrowser", () => {
     expect(link?.getAttribute("href")).toBe(url);
   });
 
+  // F1.5, F1.6: no app page (a custom app, or a gh login), no link.
+  it("with repositories and no app page, has no repository-access link", async () => {
+    mountBrowser();
+    await flushPromises();
+    expect(items()).toHaveLength(2);
+    expect(document.body.textContent).not.toContain("Manage repository access");
+  });
+
   // F1.7
   it("reloads the repositories when the window gets focus back", async () => {
     const githubRepos = vi.fn(async () => repos);
@@ -296,6 +304,8 @@ describe("RepoBrowser", () => {
     await flushPromises();
     expect(githubRepos).toHaveBeenCalledTimes(1);
     window.dispatchEvent(new Event("blur"));
+    await flushPromises();
+    expect(githubRepos).toHaveBeenCalledTimes(1);
     window.dispatchEvent(new Event("focus"));
     await flushPromises();
     expect(githubRepos).toHaveBeenCalledTimes(2);
