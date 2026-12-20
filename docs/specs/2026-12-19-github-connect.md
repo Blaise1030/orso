@@ -151,4 +151,4 @@ Every new route, and the new `needs_upload` answer on Share and Publish, gets an
 
 ## Release notes
 
-Put a local site on GitHub from the app: Connect to GitHub links a repository you already have, or helps you make a new one on GitHub, and uploads your site in the same step.
+Put a local site on GitHub from the app: Connect to GitHub links a repository you already have, or helps you make a new one on GitHub, and uploads your site in the same step when the repository is empty.
