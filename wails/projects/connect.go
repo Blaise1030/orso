@@ -31,7 +31,7 @@ func (r *Registry) Connect(id, repo, url string, env []string) (Info, bool, erro
 	} else if !strings.EqualFold(originRepo(p.Dir, r.opts.GitURL), repo) {
 		return Info{}, false, platform.Conflict("This site is already connected somewhere else.").WithReason("has_origin")
 	}
-	if err := git(p.Dir, env, cloneTimeout, "fetch", "origin"); err != nil {
+	if err := git(p.Dir, env, cloneTimeout, "fetch", "--no-tags", "origin"); err != nil {
 		return Info{}, false, err
 	}
 	// A repo with branches is linked only when its default branch shares history with main;
@@ -46,7 +46,7 @@ func (r *Registry) Connect(id, repo, url string, env []string) (Info, bool, erro
 			undo()
 			return Info{}, false, err
 		}
-		if _, err := platform.Git(p.Dir, "", nil, "merge-base", "main", "refs/remotes/origin/HEAD"); err != nil {
+		if _, err := platform.Git(p.Dir, "", nil, "merge-base", "refs/heads/main", "refs/remotes/origin/HEAD"); err != nil {
 			undo()
 			return Info{}, false, platform.Conflict(repo + " already has other files. Create a new repository on GitHub instead.").WithReason("unrelated_history")
 		}

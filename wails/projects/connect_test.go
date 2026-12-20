@@ -330,3 +330,25 @@ func TestConnectRefusingAnUnrelatedRepoKeepsAnOriginThatWasThere(t *testing.T) {
 		t.Fatal("origin", got)
 	}
 }
+
+// F2.4: a tag named main on GitHub doesn't stand in for the site's main in the history check.
+func TestConnectRefusesAnUnrelatedRepoWithATagNamedMain(t *testing.T) {
+	a, dir := connectSetup(t)
+	bare := a.bare(t, "ada/other")
+	seed := t.TempDir()
+	gitCLI(t, seed, "init", "-q", "-b", "trunk")
+	gitCLI(t, seed, "-c", "user.name=G", "-c", "user.email=g@example.com", "commit", "-q", "--allow-empty", "-m", "README")
+	gitCLI(t, seed, "update-ref", "refs/tags/main", "HEAD")
+	gitCLI(t, seed, "push", "-q", bare, "trunk", "refs/tags/main")
+	gitCLI(t, bare, "symbolic-ref", "HEAD", "refs/heads/trunk")
+
+	if status, body := a.connect("ada/other"); status != http.StatusConflict || reason(body) != "unrelated_history" {
+		t.Fatal(status, body)
+	}
+	if got := originURL(t, dir); got != "" {
+		t.Fatal("origin kept", got)
+	}
+	if tags := gitCLI(t, dir, "tag", "--list"); tags != "" {
+		t.Fatal("GitHub's tags kept", tags)
+	}
+}
