@@ -44,6 +44,8 @@ Drag any assistant in the list to change the order. New chats start with the fir
 
 The assistant floats over the workspace. Choose its button to open it. If the button is in your way, drag it to any edge of the window.
 
+To keep the chat open beside your work, choose **Move to sidebar** in the chat's header. Choose **Pop out** to float it again. You can also pick **Sidebar** or **Floating** in **App settings** → **Appearance**.
+
 ## Switch providers
 
 You can change providers from the assistant's setup screen at any time. Your project and changes are not affected.

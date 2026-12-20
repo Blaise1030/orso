@@ -10,7 +10,7 @@ orso uses GitHub to open your site, push your changes and open pull requests. Yo
 ## Connect GitHub
 
 1. Choose **Connect GitHub** in the top-right. This opens **Settings → GitHub**. (The setup screen shows the same step.)
-2. Choose **Sign in with GitHub**. orso shows a one-time code.
+2. Choose **Sign in with GitHub**. orso shows a one-time code, with a button to copy it.
 3. Choose **Open GitHub**, enter the code, and approve **orso**.
 4. Back in orso, the step finishes by itself.
 
@@ -26,7 +26,7 @@ If you're signed in to the GitHub CLI (`gh`), orso uses that sign-in and stores 
 
 ## Who your commits are from
 
-Commits use your global Git name and email when they are set (`git config --global user.name` and `user.email`). Otherwise they use your GitHub name and its noreply address.
+Commits use your Git name and email when they are set (`git config user.name` and `user.email`, for example with `--global`). Otherwise they use your GitHub name and its noreply address. If you aren't signed in to GitHub either, they're from **orso** (`orso@localhost`).
 
 Pages CMS's `settings.commit.identity` (`app` or `user`) is accepted in `orso.yml` for compatibility and ignored: orso always commits as the signed-in user above, never as a GitHub App.
 

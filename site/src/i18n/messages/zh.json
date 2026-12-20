@@ -78,7 +78,7 @@
       "body": "团队在 Orso 中直接编辑网页。每次改动都会生成拉取请求，由你审核。",
       "secondary": "观看导览",
       "note": "免费开源 · 内容始终保存在 GitHub 上",
-      "landingAlt": "Orso 正在预览陶艺网站，标题中的“home”已选中，右侧是编辑助手。",
+      "landingAlt": "Orso 以桌面、平板和手机尺寸预览一个陶艺网站，旁边是助手的对话。",
       "shotAlt": "Orso 正在预览建筑工作室的网站，助手已精简所选的介绍段落。",
       "tour": {
         "label": "产品导览",
@@ -248,7 +248,7 @@
       "existing": "现有网站",
       "newSite": "新网站",
       "existingBody": "连接你已经在用的 GitHub 仓库。在项目文件夹中运行命令，再请编程智能体准备可编辑字段。",
-      "newBody": "选择 Astro、Next.js、Nuxt、11ty、SvelteKit、Remix 或 TanStack Start 模板，先在 Mac 上得到一个首页和博客。连接 GitHub 之前，可以试用设计控件并写下第一篇文章。",
+      "newBody": "选择 Astro、Next.js、Nuxt、11ty、SvelteKit、Remix 或 TanStack Start 模板，先在 Mac 上得到一个首页和博客。试用设计控件，写下第一篇文章。准备好后，用 Connect to GitHub 把网站放进一个新仓库或你已有的仓库。",
       "compat": "检查网站兼容性",
       "starterGuide": "阅读入门指南",
       "panelExisting": "项目设置",
@@ -291,7 +291,7 @@
         },
         "requirements": {
           "question": "我的团队需要什么才能运行它？",
-          "answer": "一台装有 macOS 11 或更高版本的 Mac、一个有权访问该仓库的 GitHub 账号，以及一个你已在付费的智能体席位（或免费的 OpenCode）。Orso 是桌面应用：无需托管，也无需运行服务器。不支持 Windows 和 Linux。"
+          "answer": "一台装有 macOS 11 或更高版本的 Mac、一个有权访问该仓库的 GitHub 账号，以及一个你已在付费的智能体席位（或免费的 OpenCode）。登录 GitHub 时，由你选择 Orso 可以使用哪些仓库。Orso 是桌面应用：无需托管，也无需运行服务器。不支持 Windows 和 Linux。"
         },
         "free": {
           "question": "为什么是免费的？",
