@@ -1,8 +1,8 @@
 # GitHub App sign-in: slice plan
 
-- Status: draft
+- Status: approved (2026-12-20)
 - Spec: [docs/specs/2026-12-20-github-app-signin.md](../specs/2026-12-20-github-app-signin.md)
-- Parent: <filled in when tracked>
+- Parent: #531
 - Cost: unknown · model claude-opus-5-5 · review claude-opus-5-5 · generated 2026-12-20
 
 Orso's app is registered: **projectorso**, client ID `Iv23li4VaFpvRceC7Baa`, install URL `https://github.com/apps/projectorso/installations/new`.
@@ -21,7 +21,7 @@ Slices 1, 2 and 5 start together. Slice 3 follows slice 1. Slice 6 follows 2 and
 
 ## Slice 1: Sign in with orso's app
 
-- Tracker: <id>
+- Tracker: #532
 - Depends on: none
 - Flow: person clicks Sign in with GitHub → enters the code → orso lists the repositories the app can reach
 - Acceptance criteria:
@@ -39,7 +39,7 @@ Slices 1, 2 and 5 start together. Slice 3 follows slice 1. Slice 6 follows 2 and
 
 ## Slice 2: Repository access links
 
-- Tracker: <id>
+- Tracker: #533
 - Depends on: none
 - Flow: person with no repositories, or wanting to change access → sees a link to choose repositories on GitHub → comes back → the list has reloaded
 - Acceptance criteria:
@@ -57,7 +57,7 @@ Slices 1, 2 and 5 start together. Slice 3 follows slice 1. Slice 6 follows 2 and
 
 ## Slice 3: Stay signed in past 8 hours
 
-- Tracker: <id>
+- Tracker: #534
 - Depends on: 1
 - Flow: person keeps using orso for days → isn't asked to sign in again until the refresh token runs out or access is revoked
 - Acceptance criteria:
@@ -78,7 +78,7 @@ Slices 1, 2 and 5 start together. Slice 3 follows slice 1. Slice 6 follows 2 and
 
 ## Slice 4: Switch to orso's app and move old sign-ins
 
-- Tracker: <id>
+- Tracker: #535
 - Depends on: 2, 3
 - Flow: person signed in with the old app updates orso → is signed out → sees why and how to revoke the old access → signs in again
 - Acceptance criteria:
@@ -96,7 +96,7 @@ Slices 1, 2 and 5 start together. Slice 3 follows slice 1. Slice 6 follows 2 and
 
 ## Slice 5: Protection check without Administration
 
-- Tracker: <id>
+- Tracker: #536
 - Depends on: none
 - Flow: person publishes a change on a repo whose main branch is protected → orso still opens a PR instead of pushing to main
 - Acceptance criteria:
@@ -114,7 +114,7 @@ Slices 1, 2 and 5 start together. Slice 3 follows slice 1. Slice 6 follows 2 and
 
 ## Slice 6: Setup docs
 
-- Tracker: <id>
+- Tracker: #537
 - Depends on: 2, 3
 - Flow: admin reads `docs/github-setup.md` → registers their own GitHub App with exactly orso's permissions
 - Acceptance criteria:
@@ -141,7 +141,7 @@ Slices 1, 2 and 5 start together. Slice 3 follows slice 1. Slice 6 follows 2 and
 
 ## Deployment
 
-- Tracker: <id> · Blocked by: every slice item · Deployed by: a human, ticking each step at release
+- Tracker: #538 · Blocked by: every slice item · Deployed by: a human, ticking each step at release
 
 1. [ ] Make **projectorso** public: github.com/settings/apps/projectorso → Advanced → Make public (github.com; before the release that includes slice 4). A private app can only be installed by its owner, so nobody else could sign in.
 2. [ ] Merge the `chore(release): vX.Y.Z` PR after the [Release](../conventions/ai-sdlc.md#release) checks (orso; slices 1–6). Slice 4 is the switch: once it merges, the next release moves everyone to projectorso.

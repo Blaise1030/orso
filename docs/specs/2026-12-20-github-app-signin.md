@@ -1,7 +1,7 @@
 # GitHub App sign-in: choose which repositories orso can use
 
 - Status: approved (2026-12-20)
-- Tracker: none yet
+- Tracker: #531
 - Areas: `wails/github/` (sign-in, session, token use), `wails/server/adapters.go` (`HasToken`), `wails/cmd/orso/` (flags), `web/src/modules/github/`, `web/src/modules/projects/RepoBrowser.vue`, `web/src/modules/settings/GithubSettings.vue`, `docs/github-setup.md`, `e2e/fixtures/githubStub.ts`, `e2e/specs/settings/onboarding-github-sign-in.spec.ts`
 - Cost: unknown · model claude-opus-5-5 · review claude-opus-5-5 · generated 2026-12-20
 
