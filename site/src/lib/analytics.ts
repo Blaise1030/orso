@@ -37,6 +37,8 @@ export function startAnalytics() {
     defaults: "2025-05-24",
     persistence: persistence(),
     autocapture: false,
+    // Core Web Vitals (LCP, INP, CLS, FCP) from real visitors: PostHog's Web analytics › Web vitals tab.
+    capture_performance: { web_vitals: true },
     disable_session_recording: true,
   });
 }
