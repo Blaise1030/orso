@@ -49,6 +49,14 @@ const (
 	// Retry delay while serving the last good login through a transient gh failure.
 	cliStaleRetry = 10 * time.Second
 	reposPath     = "/user/repos?per_page=100&sort=pushed"
+	// A token expiring sooner is refreshed before use; the refresh gives up after refreshTimeout.
+	refreshWindow  = 5 * time.Minute
+	refreshTimeout = 10 * time.Second
+	// After a failed refresh, callers within refreshRetry reuse its outcome instead of asking again.
+	refreshRetry = 30 * time.Second
+	// How long a refused refresh token waits for another orso process to save the pair it just got.
+	refusedGrace   = time.Second
+	sessionExpired = "your GitHub session expired — sign in again"
 )
 
 // Config is src/config.rs GithubConfig.
@@ -234,7 +242,12 @@ type Auth struct {
 	pending *pending
 
 	cliMu sync.Mutex // held across a gh refresh so concurrent callers share one
-	cli   *cliState
+	// Held across a token refresh so concurrent callers share one; never a.mu, so Status and
+	// Identity don't wait on the network.
+	refreshMu     sync.Mutex
+	refreshFailAt time.Time // the last failed refresh and its error, under refreshMu
+	refreshErr    error
+	cli           *cliState
 
 	applied   *Identity // the identity last written to the projects
 	appliedMu sync.Mutex
@@ -385,14 +398,168 @@ func (a *Auth) runGh(args []string, timeout time.Duration, input []byte) (ghOutp
 	return ghOutput{code: cmd.ProcessState.ExitCode(), stdout: stdout.Bytes(), stderr: strings.TrimSpace(stderr.String())}, nil
 }
 
-// Token is the device-flow session token, "" without one.
-func (a *Auth) Token() string {
+// Token returns a usable session token, refreshing first when it expires within 5 minutes (F2).
+// "" with nil error means no device-flow session. Errors follow F2.4 and F2.5.
+func (a *Auth) Token() (string, error) {
 	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.session == nil {
+	s := a.session
+	a.mu.Unlock()
+	if !s.due() {
+		return s.token(), nil
+	}
+	a.refreshMu.Lock()
+	defer a.refreshMu.Unlock()
+	// Another caller, or another orso process, may have refreshed it meanwhile (F2.2, F2.3).
+	if s = a.reload(); !s.due() {
+		return s.token(), nil
+	}
+	if time.Since(a.refreshFailAt) < refreshRetry {
+		return failedOutcome(s, a.refreshErr)
+	}
+	return a.refresh(s)
+}
+
+func (s *session) token() string {
+	if s == nil {
 		return ""
 	}
-	return a.session.Token
+	return s.Token
+}
+
+// due: s expires within refreshWindow and can be refreshed (F2.1, F2.6).
+func (s *session) due() bool {
+	return s != nil && s.RefreshToken != "" && !s.ExpiresAt.IsZero() && time.Until(s.ExpiresAt) < refreshWindow
+}
+
+// reload is the session after adopting the session file's, if another orso process saved another token.
+func (a *Auth) reload() *session {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.adoptFile()
+	return a.session
+}
+
+// adoptFile takes the session file's session when it holds another token than this one. Signed
+// out here, it stays signed out. a.mu must be held.
+func (a *Auth) adoptFile() {
+	if a.session == nil {
+		return
+	}
+	b, err := os.ReadFile(a.path)
+	var s session
+	if err == nil && json.Unmarshal(b, &s) == nil && s.Token != "" && s.Token != a.session.Token {
+		a.session = &s
+	}
+}
+
+// refresh trades s's refresh token for a new pair and saves it (F2.1). Under refreshMu.
+func (a *Auth) refresh(s *session) (string, error) {
+	clientID := s.ClientID
+	if clientID == "" {
+		clientID = a.cfg.ClientID
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), refreshTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, a.web()+"/login/oauth/access_token", strings.NewReader(form([][2]string{
+		{"client_id", clientID}, {"grant_type", "refresh_token"}, {"refresh_token", s.RefreshToken},
+	})))
+	if err != nil {
+		return a.refreshFailed(s, err)
+	}
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Content-Type", formType)
+	req.Header.Set("User-Agent", "orso")
+	asked := time.Now()
+	res, err := a.http.Do(req)
+	if err != nil {
+		return a.refreshFailed(s, err)
+	}
+	var tok struct {
+		AccessToken  string `json:"access_token"`
+		RefreshToken string `json:"refresh_token"`
+		ExpiresIn    uint64 `json:"expires_in"`
+		Error        string `json:"error"`
+	}
+	err = json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&tok)
+	res.Body.Close()
+	switch {
+	case tok.Error == "bad_refresh_token": // F2.4: spent or expired, unless another orso process replaced it
+		// That process may have spent it a moment ago and not saved its new pair yet.
+		for deadline := time.Now().Add(refusedGrace); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+			if t := a.reload().token(); t != s.Token {
+				return t, nil
+			}
+		}
+		if a.SignOutIfToken(s.Token) {
+			return "", platform.Unauth(sessionExpired)
+		}
+		return a.reload().token(), nil
+	case err != nil || !success(res.StatusCode) || tok.AccessToken == "":
+		return a.refreshFailed(s, fmt.Errorf("GitHub answered %s %s", statusText(res.StatusCode), tok.Error))
+	}
+	next := session{Token: tok.AccessToken, RefreshToken: tok.RefreshToken, ExpiresAt: expiresAt(asked, tok.ExpiresIn), ClientID: clientID, User: s.User}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.session == nil || a.session.Token != s.Token {
+		return a.session.token(), nil // signed out or signed in again meanwhile
+	}
+	if b, err := json.MarshalIndent(next, "", "  "); err == nil {
+		// A failed write still leaves the new pair in use here; the next start signs in again.
+		_ = writePrivate(a.path, b)
+	}
+	a.session, a.refreshFailAt = &next, time.Time{}
+	return next.Token, nil
+}
+
+// refreshFailed records that asking GitHub failed, for refreshRetry, and returns the outcome.
+// Under refreshMu.
+func (a *Auth) refreshFailed(s *session, err error) (string, error) {
+	a.refreshFailAt, a.refreshErr = time.Now(), err
+	return failedOutcome(s, err)
+}
+
+// failedOutcome: a refresh that failed for any reason but a refused refresh token never signs
+// out. s's token serves until it expires (F2.5).
+func failedOutcome(s *session, err error) (string, error) {
+	if time.Now().Before(s.ExpiresAt) {
+		return s.Token, nil
+	}
+	return "", unreachable(err)
+}
+
+// expiresAt is when a token GitHub issued at asked, valid for `in` seconds, expires; zero (never)
+// for 0 or a time too large for a time.Duration.
+func expiresAt(asked time.Time, in uint64) time.Time {
+	if in > 0 && in < math.MaxInt64/uint64(time.Second) {
+		return asked.Add(time.Duration(in) * time.Second)
+	}
+	return time.Time{}
+}
+
+func isExpired(err error) bool {
+	var e *platform.Error
+	return errors.As(err, &e) && e.Message == sessionExpired
+}
+
+// newerToken is the token to retry with after GitHub answered token with err: a 401 that left
+// the session in place with another token (F2.4: another orso process refreshed it).
+func (a *Auth) newerToken(token string, err error) (string, bool) {
+	if !isExpired(err) {
+		return "", false
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.session == nil || a.session.Token == token {
+		return "", false
+	}
+	return a.session.Token, true
+}
+
+// HasToken reports whether a device-flow session exists, without refreshing or any network call.
+func (a *Auth) HasToken() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.session != nil
 }
 
 // Identity is the signed-in person's commit identity, or OrsoIdentity. With the GitHub CLI it
@@ -428,11 +595,15 @@ func (a *Auth) CloneURL(repo string) string {
 
 // GitEnv authenticates git to git_url with the session token, else through gh.
 func (a *Auth) GitEnv() ([]string, error) {
-	if t := a.Token(); t != "" {
+	t, err := a.Token()
+	if t != "" {
 		return GitAuthEnv(a.cfg.GitURL, t), nil
 	}
-	if a.cliState().user != nil {
+	if a.cliState().user != nil { // also when the session just expired, as when signed out
 		return GitCLIEnv(a.cfg.GitURL, a.cfg.GhPath), nil
+	}
+	if err != nil {
+		return nil, err
 	}
 	return nil, NotSignedIn()
 }
@@ -536,10 +707,7 @@ func (a *Auth) PollDevice() (*PollOutcome, error) {
 			a.clearPending(deviceCode)
 			return nil, err
 		}
-		s := session{Token: *tok.AccessToken, RefreshToken: tok.RefreshToken, ClientID: clientID, User: user}
-		if tok.ExpiresIn > 0 && tok.ExpiresIn < math.MaxInt64/uint64(time.Second) { // larger would overflow: never expires
-			s.ExpiresAt = asked.Add(time.Duration(tok.ExpiresIn) * time.Second)
-		}
+		s := session{Token: *tok.AccessToken, RefreshToken: tok.RefreshToken, ExpiresAt: expiresAt(asked, tok.ExpiresIn), ClientID: clientID, User: user}
 		ok, err := a.commitSession(deviceCode, s)
 		switch {
 		case err != nil:
@@ -610,9 +778,11 @@ func (a *Auth) SignOut() {
 }
 
 // SignOutIfToken clears the session (and its file) only if it holds token; reports whether it did.
+// A session file holding another token (another orso process refreshed it) is taken instead (F2.4).
 func (a *Auth) SignOutIfToken(token string) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	a.adoptFile()
 	if a.session == nil || a.session.Token != token {
 		return false
 	}
@@ -646,12 +816,12 @@ func writePrivate(path string, b []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return platform.FromIO(err)
 	}
-	tmp := path + ".tmp"
-	_ = os.Remove(tmp) // a leftover could carry looser permissions; O_EXCL also refuses a symlink
-	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	// 0600 under a fresh name (O_EXCL, so never a symlink), so two orso processes never share one.
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
 	if err != nil {
 		return platform.FromIO(err)
 	}
+	tmp := f.Name()
 	_, err = f.Write(b)
 	if cerr := f.Close(); err == nil {
 		err = cerr
@@ -676,10 +846,25 @@ func (a *Auth) Repos() ([]RepoInfo, error) {
 // ReposChecked is Repos, also reporting whether this call cleared the session (or the cached
 // CLI login) because GitHub or gh said it was no longer signed in.
 func (a *Auth) ReposChecked() ([]RepoInfo, bool, error) {
-	token := a.Token()
+	token, err := a.Token()
+	if isExpired(err) {
+		return nil, true, githubErr(sessionExpired).WithStatus(400) // Token cleared the session
+	}
+	if err != nil {
+		return nil, false, err
+	}
 	if token == "" {
 		return a.cliRepos()
 	}
+	repos, cleared, err := a.reposWith(token)
+	if newer, ok := a.newerToken(token, err); ok {
+		return a.reposWith(newer)
+	}
+	return repos, cleared, err
+}
+
+// reposWith is ReposChecked with token.
+func (a *Auth) reposWith(token string) ([]RepoInfo, bool, error) {
 	if strings.HasPrefix(token, "ghu_") {
 		return a.installationRepos(token)
 	}
@@ -762,7 +947,7 @@ func (a *Auth) tokenGet(token, path string, v any) (bool, error) {
 		// Revoked or expired token: only if it is still the rejected token, so a slow 401 can't
 		// wipe a newer session.
 		cleared := a.SignOutIfToken(token)
-		return cleared, githubErr("your GitHub session expired — sign in again").WithStatus(400)
+		return cleared, githubErr(sessionExpired).WithStatus(400)
 	}
 	if res.StatusCode == http.StatusForbidden || res.StatusCode == http.StatusNotFound {
 		return false, fmt.Errorf("%w: %w", errRefused, parse(res, v))
@@ -901,11 +1086,17 @@ func (a *Auth) EnsureHead(repo string, number uint64, headSHA string) error {
 
 // getJSON is a GET of path: with a token through the GET cache, through `gh api` without.
 func (a *Auth) getJSON(path string, v any) error {
-	token := a.Token()
+	token, err := a.Token()
+	if err != nil {
+		return err
+	}
 	if token == "" {
 		return a.apiJSON(http.MethodGet, path, nil, v)
 	}
 	body, err := a.cachedGet(token, path)
+	if newer, ok := a.newerToken(token, err); ok {
+		body, err = a.cachedGet(newer, path)
+	}
 	if err != nil {
 		return err
 	}
@@ -966,7 +1157,7 @@ func (a *Auth) storeGet(res *http.Response, token, url, key string) ([]byte, err
 	}
 	if res.StatusCode == http.StatusUnauthorized {
 		a.SignOutIfToken(token)
-		return nil, platform.Unauth("your GitHub session expired — sign in again")
+		return nil, platform.Unauth(sessionExpired)
 	}
 	if !success(res.StatusCode) {
 		return nil, githubError(res.StatusCode, body)
@@ -1014,29 +1205,16 @@ func (a *Auth) apiRaw(method, path string, body any) (int, []byte, error) {
 			return 0, nil, platform.BadReq(err.Error())
 		}
 	}
-	if token := a.Token(); token != "" {
-		req, err := http.NewRequest(method, a.api()+path, bytes.NewReader(input))
-		if err != nil {
-			return 0, nil, unreachable(err)
+	token, err := a.Token()
+	if err != nil {
+		return 0, nil, err
+	}
+	if token != "" {
+		status, out, err := a.tokenRaw(token, method, path, body != nil, input)
+		if newer, ok := a.newerToken(token, err); ok {
+			return a.tokenRaw(newer, method, path, body != nil, input)
 		}
-		req.Header.Set("Authorization", "Bearer "+token)
-		req.Header.Set("Accept", githubJSON)
-		if body != nil {
-			req.Header.Set("Content-Type", "application/json")
-		}
-		res, err := a.do(req)
-		if err != nil {
-			return 0, nil, err
-		}
-		out, err := readBody(res)
-		if err != nil {
-			return 0, nil, err
-		}
-		if res.StatusCode == http.StatusUnauthorized {
-			a.SignOutIfToken(token)
-			return 0, nil, platform.Unauth("your GitHub session expired — sign in again")
-		}
-		return res.StatusCode, out, nil
+		return status, out, err
 	}
 	if a.cliState().user == nil {
 		return 0, nil, NotSignedIn()
@@ -1060,6 +1238,32 @@ func (a *Auth) apiRaw(method, path string, body any) (int, []byte, error) {
 		return status, out.stdout, nil
 	}
 	return 0, nil, githubErr("GitHub CLI: " + firstRunes(out.stderr, 300))
+}
+
+// tokenRaw is apiRaw's REST call with token; input is the JSON body when hasBody.
+func (a *Auth) tokenRaw(token, method, path string, hasBody bool, input []byte) (int, []byte, error) {
+	req, err := http.NewRequest(method, a.api()+path, bytes.NewReader(input))
+	if err != nil {
+		return 0, nil, unreachable(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Accept", githubJSON)
+	if hasBody {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	res, err := a.do(req)
+	if err != nil {
+		return 0, nil, err
+	}
+	out, err := readBody(res)
+	if err != nil {
+		return 0, nil, err
+	}
+	if res.StatusCode == http.StatusUnauthorized {
+		a.SignOutIfToken(token)
+		return 0, nil, platform.Unauth(sessionExpired)
+	}
+	return res.StatusCode, out, nil
 }
 
 func success(status int) bool { return status >= 200 && status < 300 }
