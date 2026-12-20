@@ -327,14 +327,20 @@ func TestDeleteRemovesTheProjectsCombineWorktrees(t *testing.T) {
 	tmp := t.TempDir()
 	a := app(t, tmp)
 	id := a.create(t, "Combined")["id"].(string)
+	other := a.create(t, "Neighbour")["id"].(string)
 	combine := filepath.Join(tmp, ".orso", "combine", id)
+	otherCombine := filepath.Join(tmp, ".orso", "combine", other, "abc")
 	gitCLI(t, filepath.Join(tmp, id), "worktree", "add", "--detach", "--quiet", filepath.Join(combine, "abc"), "HEAD")
+	gitCLI(t, filepath.Join(tmp, other), "worktree", "add", "--detach", "--quiet", otherCombine, "HEAD")
 
 	if status, v := a.call("DELETE", "/api/projects/"+id+"?confirm=true", nil); status != http.StatusOK {
 		t.Fatal(status, v)
 	}
 	if exists(combine) {
 		t.Fatal("the combine worktree outlived its project")
+	}
+	if !isDir(otherCombine) {
+		t.Fatal("deleting one project removed another project's combine")
 	}
 }
 
@@ -346,7 +352,10 @@ func TestRemovingALocalProjectRemovesItsCombinesAndPrunesTheirWorktreeEntries(t 
 	os.Mkdir(repo, 0o755)
 	gitCLI(t, repo, "init", "--quiet")
 	gitCLI(t, repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "--allow-empty", "-m", "init")
-	_, body := a.call("POST", "/api/projects/open", map[string]any{"path": repo})
+	status, body := a.call("POST", "/api/projects/open", map[string]any{"path": repo})
+	if status != http.StatusCreated {
+		t.Fatalf("open: %d %v", status, body)
+	}
 	id := body["id"].(string)
 	combine := filepath.Join(projects, ".orso", "combine", id)
 	gitCLI(t, repo, "worktree", "add", "--detach", "--quiet", filepath.Join(combine, "abc"), "HEAD")
@@ -359,6 +368,9 @@ func TestRemovingALocalProjectRemovesItsCombinesAndPrunesTheirWorktreeEntries(t 
 	}
 	if exists(filepath.Join(repo, ".git", "worktrees", "abc")) {
 		t.Fatal("the combine's worktree entry was left in the kept folder")
+	}
+	if gitCLI(t, repo, "log", "-1", "--format=%s") != "init" {
+		t.Fatal("removing a local project touched its folder")
 	}
 }
 
