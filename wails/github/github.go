@@ -757,6 +757,26 @@ func (a *Auth) CanPush(repo string) (bool, error) {
 	return r.Permissions != nil && r.Permissions.Push, nil
 }
 
+// CreateRepo makes an empty repo (no README, so the site's own history is its first commit)
+// under the signed-in account.
+func (a *Auth) CreateRepo(name string, private bool) (RepoInfo, error) {
+	if !validPart(name) {
+		return RepoInfo{}, platform.BadReq(fmt.Sprintf("not a GitHub repository name: %q", name))
+	}
+	status, out, err := a.apiRaw(http.MethodPost, "/user/repos", map[string]any{"name": name, "private": private, "auto_init": false})
+	if err != nil {
+		return RepoInfo{}, err
+	}
+	if !success(status) {
+		return RepoInfo{}, githubErr(fmt.Sprintf("GitHub couldn't create the repository: %s", firstRunes(string(out), 300)))
+	}
+	var r apiRepo
+	if json.Unmarshal(out, &r) != nil {
+		return RepoInfo{}, githubErr("unexpected response from GitHub")
+	}
+	return r.info(), nil
+}
+
 // MainHead is the commit GitHub's live branch (the project's default branch) currently points at.
 func (a *Auth) MainHead(repo, live string) (string, error) {
 	var b struct {

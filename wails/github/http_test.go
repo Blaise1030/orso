@@ -334,3 +334,56 @@ func TestStatusAppliesTheCLIIdentityToExistingProjects(t *testing.T) {
 		t.Fatal(a.projects.name())
 	}
 }
+
+func (a app) post(t *testing.T, uri, body string) (int, map[string]any) {
+	t.Helper()
+	w := httptest.NewRecorder()
+	a.mux.ServeHTTP(w, httptest.NewRequest("POST", uri, strings.NewReader(body)))
+	var out map[string]any
+	_ = json.Unmarshal(w.Body.Bytes(), &out)
+	return w.Code, out
+}
+
+// Connect to GitHub F1.4: POST /api/github/repos creates an empty repo under the signed-in
+// account (POST /user/repos, auto_init false) and answers 201 with it as RepoInfo.
+func TestCreateRepoMakesAnEmptyRepoUnderTheAccount(t *testing.T) {
+	var got []map[string]any
+	base := mockAPI(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/user/repos" {
+			http.NotFound(w, r)
+			return
+		}
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		got = append(got, body)
+		jsonReply(w, 201, map[string]any{"full_name": "ada/site", "private": true, "default_branch": "main", "permissions": map[string]bool{"push": true}})
+	}))
+	a := newApp(statusAuth(t, base))
+	status, body := a.post(t, "/api/github/repos", `{"name":"site","private":true}`)
+	if status != http.StatusCreated || body["fullName"] != "ada/site" || body["canPush"] != true || body["private"] != true {
+		t.Fatal(status, body)
+	}
+	if len(got) != 1 || jsonOf(got[0]) != `{"auto_init":false,"name":"site","private":true}` {
+		t.Fatal(got)
+	}
+	// Public when asked.
+	a.post(t, "/api/github/repos", `{"name":"site","private":false}`)
+	if len(got) != 2 || got[1]["private"] != false {
+		t.Fatal(got)
+	}
+}
+
+// A name GitHub wouldn't take is refused before any request.
+func TestCreateRepoRefusesABadNameWithoutCallingGitHub(t *testing.T) {
+	var calls atomic.Int32
+	base := mockAPI(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { calls.Add(1) }))
+	a := newApp(statusAuth(t, base))
+	for _, body := range []string{`{"name":"../x","private":true}`, `{"name":"","private":true}`, `{"private":true}`} {
+		if status, out := a.post(t, "/api/github/repos", body); status != http.StatusBadRequest {
+			t.Fatal(body, status, out)
+		}
+	}
+	if calls.Load() != 0 {
+		t.Fatal("GitHub was called", calls.Load())
+	}
+}
