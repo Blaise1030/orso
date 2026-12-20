@@ -163,3 +163,25 @@ function isSymlink(p: string): boolean {
 export function fileGitUrl(root: string): string {
   return `file://${root}`;
 }
+
+/** `{root}/{repo}.git`: an empty bare repo, as GitHub makes one (HEAD on main, whatever git's own default is). */
+export function createEmptyRemote(root: string, repo: string): string {
+  const bare = path.join(root, `${repo}.git`);
+  fs.mkdirSync(bare, { recursive: true });
+  git(bare, ["init", "-q", "--bare", "--initial-branch=main"]);
+  return bare;
+}
+
+/**
+ * Makes pushes to `bare` fail (`blocked`) or work again, by making its `objects/` read-only.
+ * A `pre-receive` hook won't do: orso's git passes `-c core.hooksPath=/dev/null`, and a local
+ * receive-pack inherits it. Root ignores the mode, so this needs a non-root runner (CI's is).
+ */
+export function blockPushes(bare: string, blocked: boolean): void {
+  const chmod = (dir: string) => {
+    fs.chmodSync(dir, blocked ? 0o555 : 0o755);
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) if (e.isDirectory()) chmod(path.join(dir, e.name));
+  };
+  // Unblock from the top, so the folders below can be listed and opened.
+  chmod(path.join(bare, "objects"));
+}

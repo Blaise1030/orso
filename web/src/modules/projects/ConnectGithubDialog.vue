@@ -30,6 +30,11 @@ const repo = ref("");
 const uploaded = ref(false);
 /** Why the last Confirm failed, shown in the dialog (a toast would sit behind the modal). */
 const error = ref<string | null>(null);
+/** What git or GitHub said, under the plain error when it isn't plain itself. */
+const detail = ref<string | null>(null);
+/** The last failure may pass on a second try (git, GitHub or the network failing, not a 4xx
+ *  answer to the request itself), so Confirm reads Retry. */
+const retry = ref(false);
 
 // GitHub's documented prefill for its new-repository form; the writer can change any of it there.
 const newRepoUrl = `https://github.com/new?${new URLSearchParams({ name: props.project.id, owner: "@me", visibility: "private" })}`;
@@ -47,11 +52,15 @@ onMounted(async () => {
 function pick(fullName: string) {
   repo.value = fullName;
   error.value = null;
+  detail.value = null;
+  retry.value = false;
   step.value = "confirm";
 }
 
 function back() {
   error.value = null;
+  detail.value = null;
+  retry.value = false;
   step.value = "choose";
 }
 
@@ -59,14 +68,24 @@ async function confirm() {
   if (running.value) return;
   running.value = true;
   error.value = null;
+  detail.value = null;
   try {
     uploaded.value = (await projects.connectRepo(props.project.id, repo.value)).uploaded;
     step.value = "done";
   } catch (e) {
-    error.value =
-      e instanceof ApiError && e.reason === "has_origin"
-        ? `${props.project.name} is already connected somewhere else, so it can't be put on GitHub from here.`
-        : errorMessage(e);
+    const reason = e instanceof ApiError ? e.reason : undefined;
+    retry.value = !(e instanceof ApiError) || e.status >= 500;
+    if (reason === "has_origin") {
+      error.value = `${props.project.name} is already connected somewhere else, so it can't be put on GitHub from here.`;
+    } else if (!retry.value) {
+      error.value = errorMessage(e);
+    } else {
+      error.value =
+        reason === "push_failed"
+          ? `Your site is linked to ${repo.value}, but it wasn't uploaded.`
+          : `Couldn't connect to ${repo.value}.`;
+      detail.value = errorMessage(e);
+    }
   } finally {
     running.value = false;
   }
@@ -109,6 +128,9 @@ async function confirm() {
           nothing is uploaded or overwritten.
         </p>
         <p v-if="error" class="text-error text-sm" role="alert">{{ error }}</p>
+        <p v-if="detail" class="text-muted font-mono text-xs break-words" data-testid="connect-github-detail">
+          {{ detail }}
+        </p>
       </div>
       <p v-else-if="step === 'done'" class="text-default text-sm" data-testid="connect-github-done">
         {{ uploaded ? "Your site is on GitHub:" : "Your site is linked to" }}
@@ -120,7 +142,7 @@ async function confirm() {
       <div class="flex w-full justify-end gap-2">
         <template v-if="gh.user && step === 'confirm'">
           <UButton color="neutral" variant="outline" label="Back" :disabled="running" @click="back" />
-          <UButton label="Confirm" :loading="running" :disabled="running" @click="confirm" />
+          <UButton :label="retry ? 'Retry' : 'Confirm'" :loading="running" :disabled="running" @click="confirm" />
         </template>
         <UButton v-else-if="step === 'done'" label="Done" @click="open = false" />
         <UButton v-else color="neutral" variant="outline" label="Close" @click="open = false" />
