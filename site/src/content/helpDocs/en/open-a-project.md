@@ -28,4 +28,4 @@ orso clones it into your projects folder. Deleting a cloned project from its **�
 
 orso reads the GitHub repo from the project's `origin` remote each time it opens the project. If you add or change `origin` outside orso, for example with `git remote add origin …`, orso uses the new repo without a restart.
 
-A project whose `origin` isn't a GitHub repo, or that has no `origin`, works on your Mac only. You can edit it, but you can't share a preview or publish from orso. See [Is my site compatible?](/help/is-my-site-compatible/).
+A project with no `origin` works on your Mac only until you put it on GitHub: choose **Connect to GitHub** in its **⋯** menu, or **Share preview** in a task, which opens the same dialog. A project whose `origin` isn't a GitHub repo can be edited, but you can't share a preview or publish from orso. See [Is my site compatible?](/help/is-my-site-compatible/).
