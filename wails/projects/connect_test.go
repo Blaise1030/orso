@@ -168,6 +168,28 @@ func TestConnectKeepsOriginWhenTheUploadFails(t *testing.T) {
 	}
 }
 
+// A project whose .git is gone must not borrow a repo around it: nothing is added or pushed there.
+func TestConnectRefusesAProjectWithoutItsOwnRepo(t *testing.T) {
+	a, dir := connectSetup(t)
+	bare := a.bare(t, "ada/site")
+	if err := os.RemoveAll(filepath.Join(dir, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	outer := a.reg.dir
+	gitCLI(t, outer, "init", "-q", "-b", "main")
+	gitCLI(t, outer, "-c", "user.name=G", "-c", "user.email=g@example.com", "commit", "-q", "--allow-empty", "-m", "outer")
+
+	if status, body := a.connect("ada/site"); status != http.StatusBadRequest {
+		t.Fatal(status, body)
+	}
+	if got := originURL(t, outer); got != "" {
+		t.Fatal("origin added to the outer repo", got)
+	}
+	if refs := gitCLI(t, bare, "for-each-ref"); refs != "" {
+		t.Fatal("pushed", refs)
+	}
+}
+
 func TestConnectNeedsARepo(t *testing.T) {
 	a, _ := connectSetup(t)
 	if status, body := a.call("POST", "/api/projects/site/github", map[string]any{}); status != http.StatusBadRequest {

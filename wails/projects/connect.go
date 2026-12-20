@@ -1,6 +1,8 @@
 package projects
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/Blaise1030/orso/wails/platform"
@@ -14,6 +16,10 @@ func (r *Registry) Connect(id, repo, url string, env []string) (Info, bool, erro
 	p, ok := r.Get(id)
 	if !ok {
 		return Info{}, false, noSuch(id)
+	}
+	// Without its own .git, git would act on a repo around the project and push that.
+	if _, err := os.Stat(filepath.Join(p.Dir, ".git")); err != nil {
+		return Info{}, false, platform.BadReq("this project isn't a git repository")
 	}
 	added := false
 	if out, _ := platform.Git(p.Dir, "", nil, "config", "--local", "--get", "remote.origin.url"); strings.TrimSpace(out) == "" {
