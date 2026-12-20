@@ -802,6 +802,7 @@ function askAI(text: string) {
         </template>
       </UModal>
       <UModal
+        :ui="{ content: 'max-w-md' }"
         v-model:open="confirmRestore"
         title="Replace unsaved edits?"
         description="Your unsaved edits to this entry are replaced by this version. Nothing is saved until you choose Save."

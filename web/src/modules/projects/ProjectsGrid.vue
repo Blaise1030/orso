@@ -346,6 +346,7 @@ function open(project: Project) {
   />
 
   <UModal
+    :ui="{ content: 'max-w-md' }"
     :open="pendingDelete !== null"
     :title="pendingDelete?.local ? `Remove ${pendingDelete?.name} from orso?` : `Delete ${pendingDelete?.name}?`"
     :description="

@@ -471,7 +471,7 @@ async function restore() {
       title="Restore this checkpoint?"
       :description="restoreDescription"
       :close="false"
-      :ui="{ footer: 'justify-end' }"
+      :ui="{ content: 'max-w-md', footer: 'justify-end' }"
     >
       <template #footer>
         <UButton color="neutral" variant="outline" label="Cancel" @click="confirming = false" />
