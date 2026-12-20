@@ -48,6 +48,8 @@ export type orsoEnv = {
     branchTip: (branch: string) => string | null;
     /** Serve a deployed site's page from the stub, at `${baseUrl}/sites{path}`. */
     addSitePage: (path: string, html: string) => void;
+    /** Replace what `GET /user/repos` lists. */
+    setRepos: (fullNames: string[]) => void;
   };
   /** Stop the daemon and start it again on the same folders and port. */
   restart: () => Promise<void>;
@@ -477,6 +479,7 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
       renamePr: (number, title) => stub.renamePr(number, title),
       reviewPosts: () => stub.reviewPosts(),
       addSitePage: (path, html) => stub.addSitePage(path, html),
+      setRepos: (fullNames) => stub.setRepos(fullNames),
       commentPosts: () => stub.commentPosts(),
       gitCommits: () => stub.gitCommits(),
       branchTip: (branch) => stub.branchTip(branch),

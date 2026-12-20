@@ -185,6 +185,36 @@ func TestSignInListReposAndAuthorCommits(t *testing.T) {
 }
 
 // device_sign_in_goes_to_the_web_host_not_the_api_host
+// F1.4, F1.5 and F1.6 wiring: the repository-access link is offered only for a device-flow
+// session with an app slug, and points at the app's installation page on the web host.
+func TestStatusLinksToRepositoryAccessOnlyForADeviceFlowSessionWithASlug(t *testing.T) {
+	base := fakeGithub(t, false)
+	cfg := oauthCfg(base)
+	cfg.AppSlug = "projectorso"
+	a := newApp(Open(cfg, t.TempDir()))
+	if _, body := a.call(t, "GET", "/api/github/status"); body["manageAccessUrl"] != nil {
+		t.Fatal("signed out:", body)
+	}
+	signIn(t, a)
+	if _, body := a.call(t, "GET", "/api/github/status"); body["manageAccessUrl"] != base+"/apps/projectorso/installations/new" {
+		t.Fatal(body)
+	}
+
+	// No slug (a custom app): no link.
+	noSlug := newApp(Open(oauthCfg(fakeGithub(t, false)), t.TempDir()))
+	signIn(t, noSlug)
+	if _, body := noSlug.call(t, "GET", "/api/github/status"); body["source"] != "oauth" || body["manageAccessUrl"] != nil {
+		t.Fatal(body)
+	}
+
+	// A gh login isn't orso's app: no link, even with a slug.
+	cli := cliCfg(t, fakeGh(t, t.TempDir(), true))
+	cli.AppSlug = "projectorso"
+	if body := Open(cli, t.TempDir()).Status(); body.Source == nil || *body.Source != "cli" || body.ManageAccessURL != nil {
+		t.Fatal(body)
+	}
+}
+
 func TestDeviceSignInGoesToTheWebHostNotTheAPIHost(t *testing.T) {
 	cfg := oauthCfg(fakeGithub(t, false))
 	cfg.APIURL = "http://127.0.0.1:9" // nothing listens: a sign-in request sent here fails
