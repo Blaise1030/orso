@@ -1912,7 +1912,7 @@ func (a *Auth) DeployState(repo, sha string) DeployState {
 }
 
 // MainProtection is the branch protection of live (the project's default branch) on repo, from
-// the classic endpoint and rulesets (read concurrently); unknown on anything unclear or after
+// the branch's `protected` flag and its rulesets (read concurrently); unknown on anything unclear or after
 // protectionTimeout. Never fails.
 func (a *Auth) MainProtection(repo, live string) BranchProtection {
 	token := a.Token()
@@ -1939,18 +1939,20 @@ func (a *Auth) MainProtection(repo, live string) BranchProtection {
 	var rulesNeedPR *bool
 	var wg sync.WaitGroup
 	wg.Go(func() {
-		res, body, ok := get("/repos/" + repo + "/branches/" + live + "/protection")
-		switch {
-		case !ok:
-		case success(res.StatusCode):
+		// The branch's `protected`, not /protection: that one needs Administration access.
+		res, body, ok := get("/repos/" + repo + "/branches/" + live)
+		if !ok || !success(res.StatusCode) {
+			return
+		}
+		var b struct {
+			Protected *bool `json:"protected"`
+		}
+		if json.Unmarshal(body, &b) != nil || b.Protected == nil {
+			return
+		}
+		classic = Unprotected
+		if *b.Protected {
 			classic = Protected
-		case res.StatusCode == http.StatusNotFound:
-			var m struct {
-				Message *string `json:"message"`
-			}
-			if json.Unmarshal(body, &m) == nil && m.Message != nil && *m.Message == "Branch not protected" {
-				classic = Unprotected
-			}
 		}
 	})
 	wg.Go(func() {

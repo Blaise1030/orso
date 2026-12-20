@@ -31,6 +31,7 @@ export type orsoEnv = {
     baseUrl: string;
     setMainProtected: (isProtected: boolean) => void;
     protectionGets: () => number;
+    adminProtectionGets: () => number;
     setMainRulesetRequiresPr: (requiresPr: boolean) => void;
     readyForReviewCalls: () => string[];
     mergeCalls: () => string[];
@@ -466,6 +467,7 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
       baseUrl: stub.baseUrl,
       setMainProtected: (isProtected) => stub.setMainProtected(isProtected),
       protectionGets: () => stub.protectionGets(),
+      adminProtectionGets: () => stub.adminProtectionGets(),
       setMainRulesetRequiresPr: (requiresPr) => stub.setMainRulesetRequiresPr(requiresPr),
       readyForReviewCalls: () => stub.readyForReviewCalls(),
       mergeCalls: () => stub.mergeCalls(),
