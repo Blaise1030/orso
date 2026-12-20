@@ -28,15 +28,51 @@ const (
 var ignoredDirs = map[string]bool{".git": true, "node_modules": true, "dist": true, ".astro": true,
 	".vite": true, ".wrangler": true, ".cache": true}
 
-// Watcher runs one watch loop per project.
+// Watcher runs one watch loop per held project: only projects open in the UI are watched, so
+// idle projects cost nothing.
 type Watcher struct {
 	events  Events
 	mu      sync.Mutex
 	running map[string]chan struct{}
+	holdMu  sync.Mutex // serialises holds and releases, so a start never outlives its last holder
+	holders map[string]int
 }
 
 func NewWatcher(events Events) *Watcher {
-	return &Watcher{events: events, running: map[string]chan struct{}{}}
+	return &Watcher{events: events, running: map[string]chan struct{}{}, holders: map[string]int{}}
+}
+
+// Hold watches dir for project id until every holder has released it; release is idempotent.
+func (w *Watcher) Hold(id, dir string) (release func(), err error) {
+	w.holdMu.Lock()
+	defer w.holdMu.Unlock()
+	if w.holders[id] == 0 {
+		if err := w.Start(id, dir); err != nil {
+			return nil, err
+		}
+	}
+	w.holders[id]++
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			w.holdMu.Lock()
+			defer w.holdMu.Unlock()
+			if w.holders[id]--; w.holders[id] <= 0 {
+				delete(w.holders, id)
+				w.Stop(id)
+			}
+		})
+	}, nil
+}
+
+// Resume restarts a held project's watch after a Stop (a delete that failed); unheld, no-op.
+func (w *Watcher) Resume(id, dir string) error {
+	w.holdMu.Lock()
+	defer w.holdMu.Unlock()
+	if w.holders[id] == 0 {
+		return nil
+	}
+	return w.Start(id, dir)
 }
 
 type entry struct {

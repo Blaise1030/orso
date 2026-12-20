@@ -232,3 +232,68 @@ func TestEventsSocketRefusesAForeignOrigin(t *testing.T) {
 		t.Fatalf("%d %s", res.StatusCode, b)
 	}
 }
+
+// A project's files are watched only while a socket holds it (its page is open in the UI).
+func TestOnlyAProjectASocketHoldsIsWatched(t *testing.T) {
+	d := newDaemon(t, nil)
+	dir := t.TempDir() // a local folder, so no template download: git may not be ready
+	if err := os.Mkdir(filepath.Join(dir, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	info, _, err := d.registry.OpenLocal(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, _ := d.registry.Get(info.ID)
+	srv := httptest.NewServer(d.Handler)
+	defer srv.Close()
+	dial := func() *websocket.Conn {
+		ws, err := websocket.Dial("ws"+srv.URL[4:]+"/ws/events?t="+token, "", srv.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ws
+	}
+	// sawChange: an fs.change for path reaches ws within wait.
+	sawChange := func(ws *websocket.Conn, path string, wait time.Duration) bool {
+		_ = ws.SetReadDeadline(time.Now().Add(wait))
+		for {
+			var msg string
+			if websocket.Message.Receive(ws, &msg) != nil {
+				return false
+			}
+			var v map[string]any
+			_ = json.Unmarshal([]byte(msg), &v)
+			if v["type"] == "fs.change" && v["path"] == path {
+				return true
+			}
+		}
+	}
+	write := func(name string) {
+		if err := os.WriteFile(filepath.Join(p.Dir, name), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	listener := dial() // holds nothing, sees every event
+	defer listener.Close()
+
+	write("before.md")
+	if sawChange(listener, "before.md", 500*time.Millisecond) {
+		t.Fatal("an unopened project was watched")
+	}
+	page := dial()
+	if err := websocket.Message.Send(page, `{"type":"watch","projectId":"`+info.ID+`"}`); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(200 * time.Millisecond) // the hold's first scan
+	write("open.md")
+	if !sawChange(listener, "open.md", 5*time.Second) {
+		t.Fatal("the held project was not watched")
+	}
+	page.Close() // the page's connection goes away: its hold is released
+	time.Sleep(200 * time.Millisecond)
+	write("after.md")
+	if sawChange(listener, "after.md", 500*time.Millisecond) {
+		t.Fatal("a released project was still watched")
+	}
+}

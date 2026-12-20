@@ -121,3 +121,39 @@ func TestAccessEventsAreNotChanges(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// A project is watched only while something (an open project page) holds it.
+func TestHoldWatchesUntilTheLastHolderReleases(t *testing.T) {
+	dir := t.TempDir()
+	w := NewWatcher(&fakeEvents{})
+	defer w.Shutdown()
+	watching := func() bool { w.mu.Lock(); defer w.mu.Unlock(); return w.running["p"] != nil }
+
+	if err := w.Resume("p", dir); err != nil || watching() {
+		t.Fatal("an unheld project must not be watched", err)
+	}
+	a, err := w.Hold("p", dir)
+	if err != nil || !watching() {
+		t.Fatal("first hold must start watching", err)
+	}
+	b, _ := w.Hold("p", dir)
+	a()
+	a() // releasing twice is one release
+	if !watching() {
+		t.Fatal("a second holder keeps it watched")
+	}
+	w.Stop("p") // project deleted…
+	if err := w.Resume("p", dir); err != nil || !watching() {
+		t.Fatal("…then restored: still held, so watched again", err)
+	}
+	b()
+	if watching() {
+		t.Fatal("the last release must stop watching")
+	}
+	if _, err := w.Hold("p", filepath.Join(dir, "missing")); err == nil {
+		t.Fatal("a missing dir is an error")
+	}
+	if _, err := w.Hold("p", dir); err != nil || !watching() {
+		t.Fatal("a failed hold must not count as a holder", err)
+	}
+}

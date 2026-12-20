@@ -5,6 +5,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"log"
@@ -209,7 +210,13 @@ func New(cfg Config) (*Daemon, error) {
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, _ *http.Request) {
 		platform.Reply(w, http.StatusOK, map[string]any{"status": "ok", "version": cfg.Version}, nil)
 	})
-	mux.Handle("GET /ws/events", eventsSocket(events, cfg.Origin))
+	mux.Handle("GET /ws/events", eventsSocket(events, cfg.Origin, func(id string) (func(), error) {
+		p, ok := reg.Get(id)
+		if !ok {
+			return nil, platform.Enoent("no such project: " + id)
+		}
+		return watcher.Hold(id, p.Dir)
+	}))
 	content.Register(mux, projectsView, content.Deps{Events: events, Identity: contentIdentity{gh}})
 	mux.Handle("/api/design", &design.Service{Projects: projectsView, Starter: static.StarterDesign})
 	(&settings.Service{Projects: projectsView, Content: parser, Events: events}).Register(mux)
@@ -275,10 +282,7 @@ func (d *Daemon) Serve(ctx context.Context, ln net.Listener) error {
 	var repos []string
 	for _, info := range d.registry.List() {
 		if p, ok := d.registry.Get(info.ID); ok {
-			repos = append(repos, p.Dir)
-			if err := d.watcher.Start(p.ID, p.Dir); err != nil {
-				log.Printf("orso: cannot watch %s: %v", p.ID, err)
-			}
+			repos = append(repos, p.Dir) // not watched here: a project page holds its watch over /ws/events
 		}
 	}
 	// No conflict session is live yet, so every conflict preview on disk is a leftover.
@@ -352,19 +356,44 @@ func realGit() string {
 }
 
 // eventsSocket is WS /ws/events (src/http/events.rs): every bus event as a text frame. A
-// browser Origin must be the daemon, loopback or the configured app.
-func eventsSocket(events *platform.EventBus, origin string) http.Handler {
+// browser Origin must be the daemon, loopback or the configured app. The client's one message,
+// {"type":"watch","projectId":id} ("" for none), names the project it shows: that project's
+// files are watched (fs.change) while the connection holds it, and released when it closes.
+func eventsSocket(events *platform.EventBus, origin string, watch func(id string) (release func(), err error)) http.Handler {
 	ws := websocket.Server{
 		Handshake: func(*websocket.Config, *http.Request) error { return nil }, // origin checked below
 		Handler: func(conn *websocket.Conn) {
+			conn.MaxPayloadBytes = 4 << 10 // only small watch messages come in
 			sub := conn.Request().Context().Value(subKey{}).(subscription)
 			defer sub.cancel()
 			closed := make(chan struct{})
-			go func() { // clients only listen; reading notices the close
-				var discard []byte
-				for websocket.Message.Receive(conn, &discard) == nil {
+			go func() { // reading also notices the close
+				release := func() {}
+				defer func() { release(); close(closed) }()
+				for {
+					var text string
+					if websocket.Message.Receive(conn, &text) != nil {
+						return
+					}
+					var m struct {
+						Type      string `json:"type"`
+						ProjectID string `json:"projectId"`
+					}
+					if json.Unmarshal([]byte(text), &m) != nil || m.Type != "watch" {
+						continue
+					}
+					next := func() {}
+					if m.ProjectID != "" {
+						r, err := watch(m.ProjectID)
+						if err != nil {
+							log.Printf("orso: cannot watch %s: %v", m.ProjectID, err)
+						} else {
+							next = r
+						}
+					}
+					release() // after the new hold, so re-sending the same project never restarts it
+					release = next
 				}
-				close(closed)
 			}()
 			for {
 				select {
