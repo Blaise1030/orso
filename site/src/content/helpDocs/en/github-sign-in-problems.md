@@ -16,7 +16,8 @@ For the setup steps, see [Connect GitHub](/help/sign-in-with-github/).
 ## A repo is missing from the list
 
 - You need write access to the repo. Ask its owner to add you.
-- For organisation repos, an organisation owner may need to approve **orso** the first time (on GitHub: the organisation's **Settings → Third-party access**). Until then, its repos don't appear.
+- orso may only see the repos you chose for it on GitHub. If orso shows **Choose repositories on GitHub** or **Manage repository access**, choose it, add the repo on GitHub, then come back to orso: the list updates by itself.
+- For organisation repos, an organisation owner may need to approve **orso** the first time. Until then, its repos don't appear.
 
 ## Pushing or opening pull requests fails
 
