@@ -69,6 +69,8 @@ export function createDaemon(deps: DaemonDeps) {
     start: () => socket.connect(),
     stop: () => socket.close(),
     retry: () => socket.retryNow(),
+    /** Watch one project's files for `fs.change` (the open project page), or none. */
+    watch: (projectId: string | null) => socket.watch(projectId),
     /** Subscribe to one event type. Returns an unsubscribe function. */
     on<T extends DaemonEventType>(type: T, handler: Handler<T>): () => void {
       let set = handlers.get(type);

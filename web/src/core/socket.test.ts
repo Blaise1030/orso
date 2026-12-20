@@ -69,12 +69,16 @@ class FakeSocket implements SocketLike {
   onclose: SocketLike["onclose"] = null;
   onerror: SocketLike["onerror"] = null;
   closed = false;
+  sent: string[] = [];
   readonly url: string;
   constructor(url: string) {
     this.url = url;
   }
   close() {
     this.closed = true;
+  }
+  send(data: string) {
+    this.sent.push(data);
   }
   open() {
     this.onopen?.({});
@@ -136,6 +140,31 @@ function harness(overrides: Partial<EventSocketOptions> = {}) {
 }
 
 describe("createEventSocket", () => {
+  it("tells the daemon which project to watch, again after every reconnect", () => {
+    const h = harness();
+    const watch = (id: string) => JSON.stringify({ type: "watch", projectId: id });
+    h.socket.connect();
+    h.socket.watch("p1"); // not open yet: sent once it opens
+    expect(h.sockets[0].sent).toEqual([]);
+    h.sockets[0].open();
+    expect(h.sockets[0].sent).toEqual([watch("p1")]);
+    h.socket.watch("p2");
+    h.socket.watch(null);
+    expect(h.sockets[0].sent).toEqual([watch("p1"), watch("p2"), watch("")]);
+    h.socket.watch("p3");
+    h.sockets[0].drop();
+    h.fire();
+    h.sockets[1].open();
+    expect(h.sockets[1].sent).toEqual([watch("p3")]);
+  });
+
+  it("sends nothing on open when no project is watched", () => {
+    const h = harness();
+    h.socket.connect();
+    h.sockets[0].open();
+    expect(h.sockets[0].sent).toEqual([]);
+  });
+
   it("opens, reports status and delivers decoded events (dropping junk)", () => {
     const h = harness();
     h.socket.connect();
