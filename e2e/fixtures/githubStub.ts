@@ -358,6 +358,7 @@ export function startGithubStub(
       return;
     }
 
+    // shortcut: every repo gets acme/site's main tip (headSha reads its bare remote); scope by repo when a spec needs two.
     if (req.method === "GET" && /^\/repos\/[^/]+\/[^/]+\/branches\/main$/.test(url.pathname)) {
       if (auth !== `Bearer ${STUB_TOKEN}`) {
         sendJson(res, 401, { message: "Bad credentials" });

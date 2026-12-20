@@ -1939,7 +1939,8 @@ func (a *Auth) MainProtection(repo, live string) BranchProtection {
 	var rulesNeedPR *bool
 	var wg sync.WaitGroup
 	wg.Go(func() {
-		// The branch's `protected`, not /protection: that one needs Administration access.
+		// The branch's `protected`, not /protection: that one needs Administration access. GitHub
+		// also sets `protected` for any ruleset on the branch, even one without a pull_request rule.
 		res, body, ok := get("/repos/" + repo + "/branches/" + live)
 		if !ok || !success(res.StatusCode) {
 			return

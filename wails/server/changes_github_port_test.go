@@ -44,6 +44,7 @@ func TestRealGithubRoutesNameMasterAsTheLiveBranch(t *testing.T) {
 		t.Fatalf("created PR: %v", created)
 	}
 	seen := p.gh.seen()
+	// Only the protection check reads the branch while sharing; sync's tip read comes later.
 	for _, want := range []string{"GET /repos/acme/site/branches/master", "GET /repos/acme/site/rules/branches/master"} {
 		if !slices.Contains(seen, want) {
 			t.Fatalf("no %q in %q", want, seen)
