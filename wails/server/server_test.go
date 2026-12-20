@@ -261,6 +261,9 @@ func newWatchHarness(t *testing.T, projects int) *watchHarness {
 		p, _ := d.registry.Get(info.ID)
 		h.dirs[info.ID], h.ids = p.Dir, append(h.ids, info.ID)
 	}
+	// The system git, as on Linux: on a Mac, Serve would download managed git into the test's
+	// temp dir and could still be writing it when the test removes the dir.
+	d.git.target = ""
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
