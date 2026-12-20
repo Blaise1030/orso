@@ -256,6 +256,51 @@ describe("RepoBrowser", () => {
     expect(document.body.textContent).not.toContain("No repositories match.");
   });
 
+  // F1.4
+  it("with no repositories, links to choosing them on GitHub when the app's page is known", async () => {
+    const url = "https://github.com/apps/projectorso/installations/new";
+    mountBrowser({ api: { githubRepos: vi.fn(async () => []) } });
+    useGithubStore().manageAccessUrl = url;
+    await flushPromises();
+    expect(document.body.textContent).toContain("orso can't see any repositories yet");
+    const link = [...document.body.querySelectorAll("a")].find((a) => a.textContent?.includes("Choose repositories on GitHub"));
+    expect(link?.getAttribute("href")).toBe(url);
+    expect(document.body.textContent).not.toContain("Ask whoever set up");
+  });
+
+  // F1.6
+  it("with no repositories and no app page, asks whoever set up GitHub access, with no link", async () => {
+    mountBrowser({ api: { githubRepos: vi.fn(async () => []) } });
+    await flushPromises();
+    expect(document.body.textContent).toContain(
+      "No repositories yet. Ask whoever set up orso's GitHub access to add some.",
+    );
+    expect(document.body.querySelectorAll("a")).toHaveLength(0);
+  });
+
+  // F1.5
+  it("with repositories, links to managing repository access", async () => {
+    const url = "https://github.com/apps/projectorso/installations/new";
+    mountBrowser();
+    useGithubStore().manageAccessUrl = url;
+    await flushPromises();
+    expect(items()).toHaveLength(2);
+    const link = [...document.body.querySelectorAll("a")].find((a) => a.textContent?.includes("Manage repository access"));
+    expect(link?.getAttribute("href")).toBe(url);
+  });
+
+  // F1.7
+  it("reloads the repositories when the window gets focus back", async () => {
+    const githubRepos = vi.fn(async () => repos);
+    mountBrowser({ api: { githubRepos } });
+    await flushPromises();
+    expect(githubRepos).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new Event("blur"));
+    window.dispatchEvent(new Event("focus"));
+    await flushPromises();
+    expect(githubRepos).toHaveBeenCalledTimes(2);
+  });
+
   it("says nothing matches when the filter excludes everything", async () => {
     mountBrowser();
     await flushPromises();

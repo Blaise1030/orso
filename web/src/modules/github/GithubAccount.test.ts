@@ -97,6 +97,22 @@ describe("GithubAccount", () => {
     expect(router.currentRoute.value.path).toBe("/settings");
   });
 
+  // F1.5
+  it("offers Manage repository access in the account menu when the app's page is known", async () => {
+    const url = "https://github.com/apps/projectorso/installations/new";
+    const w = mountWith({
+      configured: true, deviceFlow: true, source: "oauth", manageAccessUrl: url,
+      user: { login: "ada", id: 1, name: "Ada", avatarUrl: "a.png" },
+    });
+    await flushPromises();
+    await w.find("[data-testid='github-account']").trigger("click");
+    await flushPromises();
+    const item = [...document.body.querySelectorAll("[role='menuitem']")].find((m) =>
+      m.textContent?.includes("Manage repository access"),
+    );
+    expect(item?.closest("a")?.getAttribute("href") ?? item?.getAttribute("href")).toBe(url);
+  });
+
   it("shows the GitHub CLI account without a Sign out item", async () => {
     const w = mountWith({
       configured: true, deviceFlow: false, source: "cli",

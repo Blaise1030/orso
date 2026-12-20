@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
+import { useWindowFocus } from "@vueuse/core";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UCard from "@nuxt/ui/components/Card.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import UInput from "@nuxt/ui/components/Input.vue";
+import ULink from "@nuxt/ui/components/Link.vue";
 import { errorMessage } from "@orso/utils";
 import { useGithubStore, GhGuide } from "@/modules/github";
 import { projectPath } from "@/router";
@@ -84,6 +86,12 @@ watch(
     if (u) void load();
   },
 );
+
+// Repository access is changed on GitHub; coming back to orso shows the change.
+const focused = useWindowFocus();
+watch(focused, (f) => {
+  if (f && gh.user) void load();
+});
 </script>
 
 <template>
@@ -145,9 +153,24 @@ watch(
           v-if="loaded && !gh.reposLoading && !loadError && shown.length === 0"
           class="text-muted px-4 py-2.5 text-sm"
         >
-          {{ filter.trim() ? "No repositories match." : "No repositories yet." }}
+          <template v-if="filter.trim()">No repositories match.</template>
+          <template v-else-if="gh.manageAccessUrl">
+            orso can't see any repositories yet.
+            <ULink :to="gh.manageAccessUrl" target="_blank" class="text-highlighted underline underline-offset-4">
+              Choose repositories on GitHub
+            </ULink>
+          </template>
+          <template v-else>No repositories yet. Ask whoever set up orso's GitHub access to add some.</template>
         </p>
       </UCard>
+      <ULink
+        v-if="gh.manageAccessUrl && gh.repos.length > 0"
+        :to="gh.manageAccessUrl"
+        target="_blank"
+        class="text-muted self-start text-sm underline underline-offset-4"
+      >
+        Manage repository access
+      </ULink>
     </template>
     <!-- Outside the branches above: a rejected token signs the user out, but the failure must stay visible. -->
     <p v-if="loadError" class="text-error text-sm" role="alert">

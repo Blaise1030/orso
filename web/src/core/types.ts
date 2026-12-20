@@ -652,6 +652,8 @@ export interface GithubStatus {
   /** Where the account comes from: an in-app session or the machine's `gh` login. */
   source: "oauth" | "cli" | null;
   user: GithubUser | null;
+  /** Where to choose the repositories orso's GitHub App can use; only for an in-app session. */
+  manageAccessUrl?: string;
 }
 
 /** Download lifecycle of an assistant (or the site builder), mirroring the daemon. */
