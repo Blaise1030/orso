@@ -1,7 +1,6 @@
 package projects
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -17,8 +16,9 @@ func (r *Registry) Connect(id, repo, url string, env []string) (Info, bool, erro
 	if !ok {
 		return Info{}, false, noSuch(id)
 	}
-	// Without its own .git, git would act on a repo around the project and push that.
-	if _, err := os.Stat(filepath.Join(p.Dir, ".git")); err != nil {
+	// Without a repo of its own, git would act on a repo around the project and push that.
+	ceiling := "GIT_CEILING_DIRECTORIES=" + filepath.Dir(p.Dir)
+	if _, err := platform.Git(p.Dir, "", []string{ceiling}, "rev-parse", "--git-dir"); err != nil {
 		return Info{}, false, platform.BadReq("this project isn't a git repository")
 	}
 	added := false

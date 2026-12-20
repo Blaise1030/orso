@@ -182,7 +182,11 @@ func TestConnectKeepsOriginWhenTheUploadFails(t *testing.T) {
 func TestConnectRefusesAProjectWithoutItsOwnRepo(t *testing.T) {
 	a, dir := connectSetup(t)
 	bare := a.bare(t, "ada/site")
+	// An empty .git folder isn't a repo: git skips it and looks further up.
 	if err := os.RemoveAll(filepath.Join(dir, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, ".git"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	outer := a.reg.dir
