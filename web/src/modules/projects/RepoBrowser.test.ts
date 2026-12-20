@@ -389,4 +389,13 @@ describe("RepoBrowser", () => {
     expect(cloneProject).not.toHaveBeenCalled();
     expect(router.currentRoute.value.path).toBe("/");
   });
+
+  // Connect to GitHub: with canPush and no repo the writer can push to, one access link, not two.
+  it("with canPush and only repos the writer can't push to, shows the empty list's link alone", async () => {
+    mountBrowser({ api: { githubRepos: vi.fn(async () => [repos[1]]) }, props: { canPush: true } });
+    useGithubStore().manageAccessUrl = "https://github.com/apps/projectorso/installations/new";
+    await flushPromises();
+    const links = [...document.body.querySelectorAll("a")].map((a) => a.textContent?.trim());
+    expect(links).toEqual(["Choose repositories on GitHub"]);
+  });
 });

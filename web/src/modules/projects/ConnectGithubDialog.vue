@@ -83,8 +83,8 @@ async function confirm() {
       <div v-else-if="checked && step === 'choose'" class="flex flex-col gap-4">
         <div class="flex flex-col gap-2" data-testid="connect-github-create">
           <p class="text-default text-sm">
-            New repository? Make it on GitHub and don't add a README, so it starts empty. Then give orso access to it
-            and pick it below.
+            New repository? Make it on GitHub and don't add a README, so it starts empty. Then
+            {{ gh.manageAccessUrl ? "give orso access to it and" : "" }} pick it below.
           </p>
           <UButton
             :to="newRepoUrl"
@@ -113,7 +113,7 @@ async function confirm() {
       <p v-else-if="step === 'done'" class="text-default text-sm" data-testid="connect-github-done">
         {{ uploaded ? "Your site is on GitHub:" : "Your site is linked to" }}
         <ULink :to="`https://github.com/${repo}`" target="_blank" class="text-primary underline">{{ repo }}</ULink
-        >{{ uploaded ? "" : ". Nothing was uploaded: it already had your site's history." }}
+        >{{ uploaded ? "" : ". Nothing was uploaded or overwritten: it already shares your site's history." }}
       </p>
     </template>
     <template #footer>

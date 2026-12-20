@@ -34,11 +34,12 @@ const openError = ref<string | null>(null);
 const REPO_LIMIT = 5;
 const verb = computed(() => (props.canPush ? "Use" : "Open"));
 
+/** Every repo this list offers, before the filter. */
+const listed = computed(() => gh.repos.filter((r) => !props.canPush || r.canPush));
+
 const shown = computed(() => {
   const q = filter.value.trim().toLowerCase();
-  return gh.repos
-    .filter((r) => (!props.canPush || r.canPush) && (!q || r.fullName.toLowerCase().includes(q)))
-    .slice(0, REPO_LIMIT);
+  return listed.value.filter((r) => !q || r.fullName.toLowerCase().includes(q)).slice(0, REPO_LIMIT);
 });
 
 /** A focus reload runs behind what is shown, so rows and links don't move under a click. */
@@ -176,7 +177,7 @@ watch(focused, (f) => {
         </p>
       </UCard>
       <ULink
-        v-if="gh.manageAccessUrl && gh.repos.length > 0"
+        v-if="gh.manageAccessUrl && listed.length > 0"
         :to="gh.manageAccessUrl"
         target="_blank"
         class="text-muted self-start text-sm underline underline-offset-4"

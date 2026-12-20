@@ -82,7 +82,15 @@ describe("ConnectGithubDialog", () => {
 
   // F1.2, F1.3
   it("links to GitHub's new-repository form, filled in with the project id and private, and says what to do there", async () => {
-    mountDialog(ADA);
+    mountDialog(ADA, {
+      githubStatus: vi.fn(async () => ({
+        configured: true,
+        deviceFlow: true,
+        source: "oauth",
+        user: ADA,
+        manageAccessUrl: "https://github.com/apps/projectorso/installations/new",
+      })),
+    });
     await flushPromises();
     const link = createLink();
     expect(link?.getAttribute("href")).toBe("https://github.com/new?name=my-site&owner=%40me&visibility=private");
@@ -91,6 +99,15 @@ describe("ConnectGithubDialog", () => {
     expect(steps).toContain("don't add a README");
     expect(steps).toContain("give orso access");
     expect(steps).toContain("pick it below");
+  });
+
+  // F1.3: without orso's app (a custom OAuth app or gh), the new repo is listed with no access step.
+  it("doesn't ask for an access step when there is no app to give access to", async () => {
+    mountDialog(ADA);
+    await flushPromises();
+    const steps = testid("connect-github-create")?.textContent ?? "";
+    expect(steps).toContain("pick it below");
+    expect(steps).not.toContain("give orso access");
   });
 
   // F2.1, F2.2
@@ -124,7 +141,7 @@ describe("ConnectGithubDialog", () => {
     await flushPromises();
     const done = testid("connect-github-done")?.textContent ?? "";
     expect(done).toContain("linked to");
-    expect(done).toContain("Nothing was uploaded");
+    expect(done).toContain("Nothing was uploaded or overwritten");
     expect(done).not.toContain("Your site is on GitHub");
   });
 
