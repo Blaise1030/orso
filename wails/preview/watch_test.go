@@ -162,3 +162,21 @@ func TestHoldWatchesUntilTheLastHolderReleases(t *testing.T) {
 		t.Fatal("a failed hold must not count as a holder")
 	}
 }
+
+// A change between the page loading its tree and the watch's first snapshot would be missed, so a
+// new watch tells the page to refresh once (a project-wide fs.change) after taking it.
+func TestANewWatchAsksForOneRefreshAfterItsFirstSnapshot(t *testing.T) {
+	events := &fakeEvents{}
+	ch := events.subscribe()
+	w := NewWatcher(events)
+	defer w.Shutdown()
+	release, err := w.Hold("p", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	ev := nextFsChange(t, ch, "")
+	if ev["projectId"] != "p" || ev["kind"] != "modify" {
+		t.Fatal(ev)
+	}
+}

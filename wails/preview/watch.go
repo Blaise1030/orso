@@ -11,7 +11,9 @@ package preview
 // or kqueue/inotify if large sites make the walk costly.
 
 import (
+	"encoding/json"
 	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
 	"sort"
@@ -34,7 +36,7 @@ type Watcher struct {
 	events  Events
 	mu      sync.Mutex
 	running map[string]chan struct{}
-	holdMu  sync.Mutex // serialises holds and releases, so a start never outlives its last holder
+	holdMu  sync.Mutex // guards holders; never held across a scan
 	holders map[string]int
 }
 
@@ -45,34 +47,89 @@ func NewWatcher(events Events) *Watcher {
 // Hold watches dir for project id until every holder has released it; release is idempotent.
 func (w *Watcher) Hold(id, dir string) (release func(), err error) {
 	w.holdMu.Lock()
-	defer w.holdMu.Unlock()
-	if w.holders[id] == 0 {
-		if err := w.Start(id, dir); err != nil {
+	first := w.holders[id] == 0
+	w.holders[id]++
+	w.holdMu.Unlock()
+	var once sync.Once
+	release = func() { once.Do(func() { w.release(id) }) }
+	if first {
+		if err := w.startHeld(id, dir); err != nil {
+			release()
 			return nil, err
 		}
 	}
-	w.holders[id]++
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			w.holdMu.Lock()
-			defer w.holdMu.Unlock()
-			if w.holders[id]--; w.holders[id] <= 0 {
-				delete(w.holders, id)
-				w.Stop(id)
-			}
-		})
-	}, nil
+	return release, nil
+}
+
+func (w *Watcher) release(id string) {
+	w.holdMu.Lock()
+	defer w.holdMu.Unlock()
+	if w.holders[id]--; w.holders[id] <= 0 {
+		delete(w.holders, id)
+		w.Stop(id)
+	}
 }
 
 // Resume restarts a held project's watch after a Stop (a delete that failed); unheld, no-op.
 func (w *Watcher) Resume(id, dir string) error {
 	w.holdMu.Lock()
-	defer w.holdMu.Unlock()
-	if w.holders[id] == 0 {
+	held := w.holders[id] > 0
+	w.holdMu.Unlock()
+	if !held {
 		return nil
 	}
-	return w.Start(id, dir)
+	return w.startHeld(id, dir)
+}
+
+// startHeld runs Start outside holdMu (a large project's first scan is slow and must not stall
+// other projects' holds), then undoes it if every holder released the project meanwhile.
+func (w *Watcher) startHeld(id, dir string) error {
+	if err := w.Start(id, dir); err != nil {
+		return err
+	}
+	w.holdMu.Lock()
+	defer w.holdMu.Unlock()
+	if w.holders[id] == 0 {
+		w.Stop(id)
+	}
+	return nil
+}
+
+// Follow serves one client connection's watch messages until recv fails: each
+// {"type":"watch","projectId":id} ("" for none) moves the connection's single hold to that
+// project, and returning releases it. dirOf resolves a project id to its folder.
+//
+// shortcut: a hold that fails (unknown project, missing folder) is only logged and not retried
+// until the client names a project again; report it to the client if users hit it.
+func (w *Watcher) Follow(recv func() (string, error), dirOf func(id string) (string, error)) {
+	release := func() {}
+	defer func() { release() }()
+	for {
+		text, err := recv()
+		if err != nil {
+			return
+		}
+		var m struct {
+			Type      string `json:"type"`
+			ProjectID string `json:"projectId"`
+		}
+		if json.Unmarshal([]byte(text), &m) != nil || m.Type != "watch" {
+			continue
+		}
+		next := func() {}
+		if m.ProjectID != "" {
+			dir, err := dirOf(m.ProjectID)
+			if err == nil {
+				next, err = w.Hold(m.ProjectID, dir)
+			}
+			if err != nil {
+				log.Printf("orso: cannot watch %q: %v", m.ProjectID, err)
+				next = func() {}
+			}
+		}
+		release() // after the new hold, so re-sending the same project never restarts it
+		release = next
+	}
 }
 
 type entry struct {
@@ -169,6 +226,8 @@ func (w *Watcher) Start(id, dir string) error {
 	}
 	w.running[id] = stop
 	w.mu.Unlock()
+	// Changes made before the first snapshot went unseen: the client refreshes the whole project.
+	w.events.Emit("fs.change", map[string]any{"projectId": id, "path": "", "kind": "modify"})
 	go func() {
 		t := time.NewTicker(coalesce)
 		defer t.Stop()

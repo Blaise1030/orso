@@ -5,7 +5,6 @@ package server
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io/fs"
 	"log"
@@ -210,12 +209,14 @@ func New(cfg Config) (*Daemon, error) {
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, _ *http.Request) {
 		platform.Reply(w, http.StatusOK, map[string]any{"status": "ok", "version": cfg.Version}, nil)
 	})
-	mux.Handle("GET /ws/events", eventsSocket(events, cfg.Origin, func(id string) (func(), error) {
-		p, ok := reg.Get(id)
-		if !ok {
-			return nil, platform.Enoent("no such project: " + id)
-		}
-		return watcher.Hold(id, p.Dir)
+	mux.Handle("GET /ws/events", eventsSocket(events, cfg.Origin, func(recv func() (string, error)) {
+		watcher.Follow(recv, func(id string) (string, error) {
+			p, ok := reg.Get(id)
+			if !ok {
+				return "", platform.Enoent("no such project")
+			}
+			return p.Dir, nil
+		})
 	}))
 	content.Register(mux, projectsView, content.Deps{Events: events, Identity: contentIdentity{gh}})
 	mux.Handle("/api/design", &design.Service{Projects: projectsView, Starter: static.StarterDesign})
@@ -359,7 +360,7 @@ func realGit() string {
 // browser Origin must be the daemon, loopback or the configured app. The client's one message,
 // {"type":"watch","projectId":id} ("" for none), names the project it shows: that project's
 // files are watched (fs.change) while the connection holds it, and released when it closes.
-func eventsSocket(events *platform.EventBus, origin string, watch func(id string) (release func(), err error)) http.Handler {
+func eventsSocket(events *platform.EventBus, origin string, follow func(recv func() (string, error))) http.Handler {
 	ws := websocket.Server{
 		Handshake: func(*websocket.Config, *http.Request) error { return nil }, // origin checked below
 		Handler: func(conn *websocket.Conn) {
@@ -368,32 +369,12 @@ func eventsSocket(events *platform.EventBus, origin string, watch func(id string
 			defer sub.cancel()
 			closed := make(chan struct{})
 			go func() { // reading also notices the close
-				release := func() {}
-				defer func() { release(); close(closed) }()
-				for {
+				defer close(closed)
+				follow(func() (string, error) {
 					var text string
-					if websocket.Message.Receive(conn, &text) != nil {
-						return
-					}
-					var m struct {
-						Type      string `json:"type"`
-						ProjectID string `json:"projectId"`
-					}
-					if json.Unmarshal([]byte(text), &m) != nil || m.Type != "watch" {
-						continue
-					}
-					next := func() {}
-					if m.ProjectID != "" {
-						r, err := watch(m.ProjectID)
-						if err != nil {
-							log.Printf("orso: cannot watch %s: %v", m.ProjectID, err)
-						} else {
-							next = r
-						}
-					}
-					release() // after the new hold, so re-sending the same project never restarts it
-					release = next
-				}
+					err := websocket.Message.Receive(conn, &text)
+					return text, err
+				})
 			}()
 			for {
 				select {
