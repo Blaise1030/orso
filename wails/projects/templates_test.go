@@ -388,6 +388,36 @@ func TestAReleaseWithoutTheTemplateFolderIs502(t *testing.T) {
 	}
 }
 
+// #511: a template symlink that points outside the template folder (a user's SSH key, say)
+// is refused, so the file it points at never lands in a new project.
+func TestATemplateSymlinkOutOfTheTemplateIsRefused(t *testing.T) {
+	tmp := t.TempDir()
+	secret := filepath.Join(tmp, "id_ed25519")
+	os.WriteFile(secret, []byte("PRIVATE KEY\n"), 0o600)
+	reg := openReg(t, filepath.Join(tmp, "projects"), false)
+	work := filepath.Join(tmp, "work")
+	gitCLI(t, tmp, "clone", "-q", reg.opts.TemplateRepo, work)
+	if err := os.Symlink(secret, filepath.Join(work, "templates", DefaultTemplate, "notes.txt")); err != nil {
+		t.Fatal(err)
+	}
+	gitCLI(t, work, "add", "-A")
+	gitCLI(t, work, "-c", "user.name=orso", "-c", "user.email=orso@localhost", "commit", "-q", "-m", "link")
+	gitCLI(t, work, "push", "-q", "origin", "HEAD:main")
+	_, err := reg.Create("site")
+	filepath.WalkDir(filepath.Join(tmp, "projects"), func(p string, d fs.DirEntry, _ error) error {
+		if b, _ := os.ReadFile(p); d != nil && !d.IsDir() && strings.Contains(string(b), "PRIVATE KEY") {
+			t.Errorf("%s holds the linked file", p)
+		}
+		return nil
+	})
+	if err == nil || !strings.Contains(err.Error(), "notes.txt") {
+		t.Fatalf("created the project with the link (%v)", err)
+	}
+	if exists(filepath.Join(tmp, "projects", "site")) || len(reg.List()) != 0 {
+		t.Fatal("left a project")
+	}
+}
+
 // F5.4: CI's Template job builds every template: its matrix lists exactly the Templates ids.
 func TestCIBuildsEveryTemplate(t *testing.T) {
 	var ci struct {

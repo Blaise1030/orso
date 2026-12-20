@@ -78,8 +78,14 @@ func (r *Registry) downloadTemplate(id, dir string) error {
 		log.Printf("orso: downloading template %s: %v", id, err)
 		return platform.GithubErr(fmt.Sprintf("Couldn't download the %s template. Check your internet connection and try again.", id))
 	}
-	// Symlinks are copied as the files they point to, as the embedded template was; the
-	// template comes from the release tag, which the spec trusts. A template's own .git is
-	// never copied: the project gets a fresh repo.
-	return platform.FromIO(extract(os.DirFS(src), dir, []string{".git"}))
+	// Symlinks are copied as the files they point to (each template's CLAUDE.md -> AGENTS.md),
+	// but read through os.Root, so a link out of the template folder (#511) fails the download
+	// instead of copying, say, the user's SSH key. A template's own .git is never copied: the
+	// project gets a fresh repo.
+	root, err := os.OpenRoot(src)
+	if err != nil {
+		return platform.FromIO(err)
+	}
+	defer root.Close()
+	return platform.FromIO(extract(root.FS(), dir, []string{".git"}))
 }
