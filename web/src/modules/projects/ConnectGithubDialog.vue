@@ -14,27 +14,30 @@ import { useProjectsStore } from "./store";
  * Connect to GitHub: pick a repo the writer can push to (a new one is made on GitHub's own form
  * first: orso's GitHub App can't create repositories), confirm where the site goes, then connect
  * (link it, and upload the site when the repo is empty). Signed out, GitHub's sign-in comes first.
+ * With `retryRepo` (a linked site whose upload never happened), it opens at connect, offering Retry.
  */
 const open = defineModel<boolean>("open", { default: false });
-const props = defineProps<{ project: Project }>();
+const props = defineProps<{ project: Project; retryRepo?: string }>();
 
 const gh = useGithubStore();
 const projects = useProjectsStore();
 
 /** The daemon has said who, if anyone, is signed in. */
 const checked = ref(gh.user !== null);
-const step = ref<"choose" | "confirm" | "done">("choose");
+const step = ref<"choose" | "confirm" | "done">(props.retryRepo ? "confirm" : "choose");
 const running = ref(false);
-const repo = ref("");
+const repo = ref(props.retryRepo ?? "");
 /** Whether connecting pushed the site (an empty repo) or only linked it (one with its history). */
 const uploaded = ref(false);
+/** The words for a site linked to `name` whose upload failed (or never happened). */
+const notUploaded = (name: string) => `Your site is linked to ${name}, but it wasn't uploaded.`;
 /** Why the last Confirm failed, shown in the dialog (a toast would sit behind the modal). */
-const error = ref<string | null>(null);
+const error = ref<string | null>(props.retryRepo ? notUploaded(props.retryRepo) : null);
 /** What git or GitHub said, under the plain error when it isn't plain itself. */
 const detail = ref<string | null>(null);
 /** The last failure may pass on a second try (git, GitHub or the network failing, not a 4xx
  *  answer to the request itself), so Confirm reads Retry. */
-const retry = ref(false);
+const retry = ref(Boolean(props.retryRepo));
 
 // GitHub's documented prefill for its new-repository form; the writer can change any of it there.
 const newRepoUrl = `https://github.com/new?${new URLSearchParams({ name: props.project.id, owner: "@me", visibility: "private" })}`;
@@ -81,9 +84,7 @@ async function confirm() {
       error.value = errorMessage(e);
     } else {
       error.value =
-        reason === "push_failed"
-          ? `Your site is linked to ${repo.value}, but it wasn't uploaded.`
-          : `Couldn't connect to ${repo.value}.`;
+        reason === "push_failed" ? notUploaded(repo.value) : `Couldn't connect to ${repo.value}.`;
       detail.value = errorMessage(e);
     }
   } finally {
@@ -141,7 +142,7 @@ async function confirm() {
     <template #footer>
       <div class="flex w-full justify-end gap-2">
         <template v-if="gh.user && step === 'confirm'">
-          <UButton color="neutral" variant="outline" label="Back" :disabled="running" @click="back" />
+          <UButton v-if="!retryRepo" color="neutral" variant="outline" label="Back" :disabled="running" @click="back" />
           <UButton :label="retry ? 'Retry' : 'Confirm'" :loading="running" :disabled="running" @click="confirm" />
         </template>
         <UButton v-else-if="step === 'done'" label="Done" @click="open = false" />

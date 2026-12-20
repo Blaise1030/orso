@@ -7,6 +7,8 @@ order: 1
 
 When your task is ready for others to see, choose **Share preview** in the header. On a narrow window it's in the **⋯** menu at the right of the header. If there's nothing in the task yet, make an edit first.
 
+If the site isn't on GitHub yet, **Share preview** opens **Connect to GitHub** instead (see [Create your first site](/help/create-your-first-site/)). Connecting doesn't share your task: choose **Share preview** again when it's done. The same happens if a site was linked but its upload failed, and the dialog offers **Retry**. **Publish** does the same in that case.
+
 ## What happens
 
 1. orso pushes your task's branch to GitHub.
