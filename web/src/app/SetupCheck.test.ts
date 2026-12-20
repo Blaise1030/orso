@@ -84,6 +84,7 @@ function mountCheck(
   api: Record<string, unknown> = {},
   value: SetupStatus | (() => Promise<SetupStatus>) = status(),
   stubs: Record<string, boolean> = {},
+  props: { initial?: SetupStatus } = {},
 ) {
   h.daemon = createFakeDaemon({
     setupStatus: vi.fn(typeof value === "function" ? value : async () => value),
@@ -95,7 +96,7 @@ function mountCheck(
   });
   setActivePinia(createPinia());
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/:p(.*)*", component: { template: "<div />" } }] });
-  return mount(SetupCheck, { attachTo: document.body, global: { plugins: [router], stubs } });
+  return mount(SetupCheck, { props, attachTo: document.body, global: { plugins: [router], stubs } });
 }
 
 /** The fake daemon's api, as the vi.fn stubs mountCheck put there. */
@@ -295,7 +296,7 @@ describe("onboarding step 1: GitHub", () => {
     expect(active(w, "onboarding-step-site")).toBe(true);
     expect(active(w, "onboarding-step-github")).toBe(false);
     expect(w.find("[data-testid='onboarding-step-assistant']").exists()).toBe(false);
-    expect(w.text()).toContain("Add the site builder.");
+    expect(w.text()).toContain("Add it to build and preview your sites.");
   });
 });
 
@@ -313,8 +314,8 @@ describe("onboarding step 2: site builder", () => {
     await flushPromises();
 
     await toSite(w);
-    expect(w.text()).toContain("Add the site builder.");
-    expect(w.text()).toContain("orso uses it to build and preview your sites.");
+    expect(w.text()).toContain("Add it to build and preview your sites.");
+    expect(w.text()).toContain("Next, the site builder.");
     expect(testId(w, "onboarding-site-primary").text()).toContain("Download");
     expect(testId(w, "onboarding-next").attributes("disabled")).toBeDefined();
 
@@ -837,6 +838,17 @@ describe("onboarding step 3: assistant", () => {
     expect(testId(w, "onboarding-next").attributes("disabled")).toBeUndefined();
   });
 
+  it("with the status already fetched, opens straight on the assistant step, never showing step 1", async () => {
+    // As App.vue mounts it, with the status it fetched; the assistant list still loads.
+    const w = mountCheck({}, status(), { transition: false }, { initial: status() });
+    expect(w.find("[data-testid='onboarding-step-github']").exists()).toBe(false);
+
+    await flushPromises();
+    expect(active(w, "onboarding-step-assistant")).toBe(true);
+    // Nothing moved on under the user, so focus stays put.
+    expect(document.activeElement).not.toBe(testId(w, "onboarding-step-assistant").get("h1").element);
+  });
+
   it("opens on the assistant step when GitHub and the site builder are ready", async () => {
     const w = mountCheck();
     await flushPromises();
@@ -912,7 +924,7 @@ describe("onboarding step 3: assistant", () => {
 
     await testId(w, "onboarding-back").trigger("click");
     await vi.waitFor(() => {
-      expect(document.activeElement).toBe(testId(w, "onboarding-step-site").get("h2").element);
+      expect(document.activeElement).toBe(testId(w, "onboarding-step-site").get("h1").element);
     });
   });
 
@@ -1002,7 +1014,7 @@ describe("onboarding step 4: your first site", () => {
     expect(w.emitted("continue")).toBeUndefined();
     expect(active(w, "onboarding-step-first-site")).toBe(true);
     const step = testId(w, "onboarding-step-first-site");
-    expect(step.get("h2").text()).toContain("Your first site");
+    expect(step.get("h1").text()).toContain("Your first site");
     // Two radio cards, neither picked yet.
     const choices = step.findAll("[role='radio']");
     expect(choices).toHaveLength(2);

@@ -15,16 +15,17 @@ test.afterEach(async () => {
 
 type Fade = { step: string; property: string; ms: number };
 
-/** Clicks `testid` and returns the transitions and animations run on a step's own element in the next 450 ms. */
+/** Clicks `testid` and returns the transitions and animations it starts on a step's own element in the next 450 ms. */
 function fadesAfterClicking(page: Page, testid: string): Promise<Fade[]> {
   return page.evaluate(async (id) => {
     const seen = new Map<Animation, { step: string; property: string; ms: number }>();
+    const before = new Set(document.getAnimations()); // a fade still ending isn't this click's
     document.querySelector<HTMLElement>(`[data-testid='${id}']`)!.click();
     const until = performance.now() + 450;
     while (performance.now() < until) {
       for (const a of document.getAnimations()) {
         const target = (a.effect as KeyframeEffect | null)?.target as HTMLElement | null;
-        if (!target?.matches("[data-step]") || seen.has(a)) continue;
+        if (!target?.matches("[data-step]") || seen.has(a) || before.has(a)) continue;
         const property = (a as CSSTransition).transitionProperty ?? (a as CSSAnimation).animationName;
         seen.set(a, { step: target.dataset.testid ?? "", property, ms: Number(a.effect!.getTiming().duration) });
       }
@@ -62,9 +63,16 @@ test("shows one step at a time, fades between them, focuses the heading and goes
   await expect(github.getByRole("heading")).toBeFocused();
   await expect(page.getByRole("button", { name: "Back" })).toHaveCount(0);
 
-  // Under reduced motion the step swaps without a fade.
+  // Under reduced motion the step swaps without a fade, and without a blank moment in between.
   await page.emulateMedia({ reducedMotion: "reduce" });
   expect(await fadesAfterClicking(page, "onboarding-github-continue")).toEqual([]);
   await expect(site).toHaveAttribute("data-active", "true");
   await expect(site.getByRole("heading")).toBeFocused();
+  const shownAfterThreeFrames = await page.evaluate(async () => {
+    document.querySelector<HTMLElement>("[data-testid='onboarding-back']")!.click();
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+    return document.querySelector("[data-step]")?.getAttribute("data-testid") ?? null;
+  });
+  expect(shownAfterThreeFrames).toBe("onboarding-step-github");
+  await expect(github.getByRole("heading")).toBeFocused();
 });

@@ -95,13 +95,13 @@ async function skipFirstSite() {
 /** Each step's heading (a muted lead-in, then the question) and the hint above its content. */
 const COPY: Record<Step, { lead: string; title: string; hint: string }> = {
   1: { lead: "Welcome to orso.", title: "Sign in to GitHub to get started.", hint: "Your sign-in stays on this Mac." },
-  2: { lead: "Add the site builder.", title: "orso uses it to build and preview your sites.", hint: "Downloaded once" },
+  2: { lead: "Next, the site builder.", title: "Add it to build and preview your sites.", hint: "Downloaded once." },
   3: {
     lead: "Set up your assistant.",
     title: "Pick the one that makes changes to your site.",
     hint: "Choose one. OpenCode is free to start; the others use your plan.",
   },
-  4: { lead: "Your first site.", title: "How do you want to start?", hint: "Choose one" },
+  4: { lead: "Your first site.", title: "How do you want to start?", hint: "Choose one." },
 };
 
 const STEP_TESTID: Record<Step, string> = {
@@ -446,22 +446,32 @@ function syncStartStep() {
   }
 }
 
+/**
+ * Whether the first step to show is known. Until then the loading line shows, so a returning user
+ * doesn't see step 1 first and then a fade to their step.
+ */
+const started = ref(false);
+function start() {
+  syncStartStep();
+  started.value = true;
+}
+
 watch([() => assistant.providers, () => assistant.node, () => assistant.gitReady, githubSignedIn, status], syncStartStep, {
   deep: true,
 });
 
 onMounted(() => {
   if (!status.value) {
-    void recheck().finally(syncStartStep);
+    void recheck().finally(start);
   } else if (!assistant.snapshot) {
     void assistant
       .load()
       .catch(() => {
         // The step falls back to an empty assistant list; Skip setup stays available.
       })
-      .finally(syncStartStep);
+      .finally(start);
   } else {
-    syncStartStep();
+    start();
   }
   gh.load().catch(() => {
     // Without GitHub status the account row keeps the manual sign-in hint.
@@ -537,7 +547,7 @@ function copyCode(code: string) {
 
     <main class="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 sm:px-10" data-testid="onboarding-scroll">
       <p
-        v-if="!status && !failed"
+        v-if="!started"
         class="text-muted m-auto flex items-center gap-2 text-sm"
         data-testid="setup-loading"
       >
@@ -549,9 +559,9 @@ function copyCode(code: string) {
       <Transition
         v-else
         mode="out-in"
-        enter-active-class="transition-opacity duration-150 ease-out motion-reduce:transition-none"
+        enter-active-class="transition-opacity duration-150 ease-out motion-reduce:duration-0"
         enter-from-class="opacity-0"
-        leave-active-class="transition-opacity duration-150 ease-out motion-reduce:transition-none"
+        leave-active-class="transition-opacity duration-150 ease-out motion-reduce:duration-0"
         leave-to-class="opacity-0"
         @after-enter="heading?.focus()"
       >
@@ -565,10 +575,10 @@ function copyCode(code: string) {
           <!-- Left: a muted lead-in, then the step's question -->
           <div class="col-span-2 flex flex-col gap-6 md:col-span-1">
             <BearMark v-if="step === 1" class="size-10" data-testid="onboarding-logo" />
-            <h2 ref="heading" tabindex="-1" class="text-2xl leading-tight font-normal text-balance outline-none">
+            <h1 ref="heading" tabindex="-1" class="text-2xl leading-tight font-normal text-balance outline-none">
               <span class="text-muted block">{{ COPY[step].lead }}</span>
               <span class="text-highlighted block">{{ COPY[step].title }}</span>
-            </h2>
+            </h1>
           </div>
 
           <!-- Right: a hint, then the step's content -->
@@ -896,16 +906,16 @@ function copyCode(code: string) {
       </Transition>
     </main>
 
-    <nav v-if="status || failed" class="flex items-center justify-center gap-1.5 py-6" aria-label="Setup steps">
+    <nav v-if="started" class="flex items-center justify-center gap-1.5 py-6" aria-label="Setup steps">
       <UButton
         v-for="item in STEPS"
         :key="item.n"
         color="neutral"
         variant="solid"
-        class="h-2 rounded-full p-0 transition-colors disabled:cursor-default disabled:opacity-100 motion-reduce:transition-none"
+        class="relative h-2 rounded-full p-0 transition-colors after:absolute after:-inset-x-[3px] after:-inset-y-2 disabled:cursor-default disabled:opacity-100 motion-reduce:transition-none"
         :class="[
           item.n === step ? 'bg-inverted w-5' : 'w-2',
-          item.n !== step && item.n <= furthest ? 'bg-inverted/30 hover:bg-inverted/60' : '',
+          item.n !== step && item.n <= furthest ? 'bg-inverted/40 hover:bg-inverted/70' : '',
           item.n > furthest ? 'bg-inverted/15 disabled:bg-inverted/15' : '',
         ]"
         :aria-label="dotLabel(item.n)"
