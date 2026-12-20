@@ -197,13 +197,13 @@ const TOUR: CoachStep[] = [
             <UButton
               type="button"
               color="neutral"
-              variant="outline"
+              variant="ghost"
               square
               icon="i-hugeicons-chat-bot"
               :aria-label="dockedChatOpen ? 'Hide chat' : 'Show chat'"
               :aria-pressed="dockedChatOpen"
               data-testid="chat-toggle"
-              :ui="{ base: 'size-7 justify-center rounded-md', leadingIcon: 'size-4.5' }"
+              :ui="{ base: 'size-7 justify-center rounded-full', leadingIcon: 'size-4.5' }"
               @click="shell?.toggleChat()"
             />
           </UTooltip>
@@ -213,10 +213,10 @@ const TOUR: CoachStep[] = [
     <template #workspace>
       <!-- First visit: three steps through the model (task → review → publish). -->
       <CoachMarks v-if="project && !needsSetup" :steps="TOUR" tour-id="modes" />
-      <ProjectSetupPrompt v-if="project && needsSetup" :project-id="project.id" />
+      <ProjectSetupPrompt v-if="project && needsSetup" class="pt-(--shell-top) pe-(--shell-chat)" :project-id="project.id" />
       <!-- orso's own git is still downloading: wait here, and open the project when it's in. -->
       <template v-else-if="project && gitUnknown" />
-      <GitWaiting v-else-if="project && !assistant.gitReady" />
+      <GitWaiting v-else-if="project && !assistant.gitReady" class="pt-(--shell-top) pe-(--shell-chat)" />
       <Workspace v-else-if="project" :project="project" />
       <NewChangeDialog v-if="project" v-model:open="newTaskOpen" :project-id="project.id" />
     </template>

@@ -46,10 +46,10 @@ const rest = computed(() => {
 
 const linked = (item: Segment<T>) => Boolean(item.to && props.link);
 const segmentClass = (active: boolean) => [
-  "inline-flex items-center gap-1.5 rounded-[5px] px-2 font-medium whitespace-nowrap transition-colors",
+  "inline-flex items-center gap-1.5 rounded-md px-2 font-medium whitespace-nowrap transition-colors",
   "focus-visible:outline-primary focus-visible:outline-2 focus-visible:-outline-offset-1",
   props.size === "sm" ? "h-7 text-sm" : "h-6 text-xs",
-  active ? "bg-white text-highlighted shadow-xs ring-1 ring-default dark:bg-accented" : "text-muted hover:text-highlighted",
+  active ? "bg-white text-highlighted shadow-sm dark:bg-accented" : "text-muted hover:text-highlighted",
   props.disabled && "pointer-events-none opacity-60",
 ];
 </script>
@@ -59,8 +59,8 @@ const segmentClass = (active: boolean) => [
   <div
     v-bind="rest"
     :class="[
-      'bg-elevated border-default inline-flex shrink-0 items-center gap-0.5 rounded-md border',
-      size === 'sm' ? 'p-0.5' : 'p-px',
+      'bg-elevated inline-flex shrink-0 items-center gap-0.5 rounded-full',
+      size === 'sm' ? 'p-[3px]' : 'p-0.5',
       attrs.class,
     ]"
     role="group"

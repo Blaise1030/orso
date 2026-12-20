@@ -389,7 +389,7 @@ watch(() => props.collection.name, resetViewState, { immediate: true });
       </template>
     </ul>
     <div v-else-if="useTable" class="min-h-0 flex-1 overflow-auto px-4 pb-4">
-      <div class="border-default overflow-hidden rounded-md border">
+      <div class="border-default overflow-hidden rounded-md border bg-white dark:bg-black">
         <table data-testid="content-entry-table" class="w-full border-collapse text-left text-sm">
           <thead class="sticky top-0 z-10">
             <tr class="text-muted border-default bg-sidebar border-b text-xs">

@@ -55,7 +55,7 @@ async function submit() {
 </script>
 
 <template>
-  <USlideover v-model:open="open" side="right" inset :title="heading" :description="description" data-testid="new-change-sheet">
+  <USlideover v-model:open="open" side="right" :title="heading" :description="description" data-testid="new-change-sheet">
     <template #body>
       <!-- The footer's submit button targets this form by id, so Enter in the field and the button both create. -->
       <form id="new-change-form" class="grid gap-4" @submit.prevent="submit">

@@ -42,7 +42,7 @@ const moreItems = computed(() => [
     <UDropdownMenu v-if="(fold ?? 0) >= 2" :items="moreItems" :modal="false" :content="{ align: 'end' }">
       <UButton
         color="neutral"
-        variant="outline"
+        variant="ghost"
         size="sm"
         square
         icon="i-hugeicons-more-horizontal"
@@ -61,7 +61,7 @@ const moreItems = computed(() => [
       <span class="inline-flex">
         <UButton
           color="neutral"
-          variant="outline"
+          variant="ghost"
           size="sm"
           :icon="share.icon"
           :label="(fold ?? 0) >= 1 ? undefined : share.label"
@@ -89,7 +89,7 @@ const moreItems = computed(() => [
         />
       </MaybeTooltip>
       <slot name="status">
-        <UButton color="neutral" variant="outline" size="sm" trailing-icon="i-hugeicons-arrow-down-01" :ui="{ trailingIcon: 'size-3.5 text-dimmed' }">
+        <UButton color="neutral" variant="ghost" size="sm" trailing-icon="i-hugeicons-arrow-down-01" :ui="{ trailingIcon: 'size-3.5 text-dimmed' }">
           <UIcon name="i-hugeicons-circle" class="size-3.5 shrink-0" aria-hidden="true" />
           <span class="text-xs whitespace-nowrap">{{ statusLabel }}</span>
         </UButton>

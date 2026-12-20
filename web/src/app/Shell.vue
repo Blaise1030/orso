@@ -13,7 +13,7 @@ defineProps<{ showChat?: boolean; chatDetached?: boolean; hideTopBar?: boolean }
 const slots = useSlots();
 const macDesktop = isMacDesktop();
 /** Header gutter to the screen edge (`px-3`); the traffic lights end ~80px from the window's left edge. */
-const topBarClass = !macDesktop ? "px-3" : "pr-3 pl-24 fullscreen:px-3";
+const topBarClass = !macDesktop ? "px-2" : "pr-2 pl-24 fullscreen:px-2";
 
 const shell = ref<InstanceType<typeof ShellView> | null>(null);
 defineExpose({

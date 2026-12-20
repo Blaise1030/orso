@@ -909,7 +909,7 @@ defineExpose({ insert, insertReference, replaceReference, send: sendWithPageCont
 <template>
   <div
     data-testid="chat-panel"
-    class="text-default bg-background flex h-full min-h-0 flex-col"
+    class="text-default bg-transparent flex h-full min-h-0 flex-col"
   >
     <ChatHeader
       data-testid="chat-header"

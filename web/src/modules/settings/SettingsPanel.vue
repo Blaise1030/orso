@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from "vue-router";
 import UAlert from "@nuxt/ui/components/Alert.vue";
+import UBadge from "@nuxt/ui/components/Badge.vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
 import { useDaemon } from "@/core/daemon";
@@ -70,13 +71,14 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col" data-testid="settings-panel">
+  <div class="relative flex h-full min-h-0 flex-col" data-testid="settings-panel">
     <template v-if="store.doc">
-      <header class="bg-default relative z-10 flex h-11 shrink-0 items-center gap-1 px-2">
-        <div class="from-(--ui-bg) pointer-events-none absolute inset-x-0 top-full h-6 bg-linear-to-b to-transparent" aria-hidden="true" />
+      <header class="pointer-events-none absolute start-2 end-[max(0.45rem,var(--shell-chat,0px))] top-(--shell-top) z-10 flex items-center justify-between gap-2" data-full-bleed>
+        <div class="bg-background/90 backdrop-blur-xl border border-default rounded-full shadow-pill flex items-center p-1 pointer-events-auto min-w-0 gap-1 ps-2 pe-2" data-pill>
         <h2 class="text-highlighted truncate px-1 text-sm font-medium" data-testid="settings-file">{{ store.file }}</h2>
-        <p class="text-muted truncate text-xs">{{ store.doc.branch }}</p>
-        <div class="ml-auto flex shrink-0 items-center gap-2">
+        <UBadge color="neutral" variant="subtle" size="sm" icon="i-hugeicons-git-branch" :label="store.doc.branch" class="min-w-0 truncate" />
+        </div>
+        <div class="bg-background/90 backdrop-blur-xl border border-default rounded-full shadow-pill flex items-center p-1 pointer-events-auto ml-auto shrink-0 gap-2" data-pill>
           <SegmentedControl
             v-model="mode"
             label="Editor"
@@ -126,7 +128,7 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
       </header>
       <!-- The whole area scrolls (wheel anywhere, scrollbar at the edge); only the centred column holds content. -->
       <div class="relative min-h-0 flex-1">
-      <div class="h-full overflow-y-auto" data-testid="settings-scroll">
+      <div class="h-full overflow-y-auto pt-[calc(var(--shell-top,0px)+2.7rem)] pe-(--shell-chat)" data-testid="settings-scroll">
       <div class="mx-auto flex w-full max-w-2xl flex-col gap-2 px-4 pt-4 empty:hidden">
           <p v-if="store.error" role="alert" class="text-error text-sm" data-testid="settings-error">{{ store.error }}</p>
           <UAlert
@@ -203,7 +205,6 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
         </div>
       </div>
       </div>
-      <div class="from-(--ui-bg) pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-linear-to-t to-transparent" aria-hidden="true" />
       </div>
       <NewChangeDialog v-model:open="showNewChange" :project-id="props.projectId" :heading="store.needsChange ? 'Create a task to save' : undefined" :notice="store.needsChange ? 'You\'re on the live site, which can\'t be edited directly. Your settings edits are kept and saved on the new task.' : undefined" @created="resume" />
     </template>

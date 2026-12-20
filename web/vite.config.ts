@@ -42,9 +42,25 @@ export default defineConfig(({ mode }) => ({
             footer: "border-t border-default bg-muted rounded-b-[inherit]",
           },
         },
+        // Side sheets: no background, border, ring, shadow or dividers; the form sits on the overlay,
+        // which is the page background behind the sheet (28rem, its max-w-md) fading out to the left.
+        slideover: {
+          slots: {
+            overlay: "bg-[linear-gradient(to_left,color-mix(in_oklab,var(--ui-bg)_75%,transparent)_28rem,transparent)] backdrop-blur-sm",
+            content: "divide-y-0 ring-0 sm:ring-0 shadow-none sm:shadow-none bg-transparent",
+          },
+        },
+        // Single-line fields are pills like the buttons; a textarea keeps a soft corner so lines fit.
+        input: { slots: { base: "rounded-full" } },
+        inputNumber: { slots: { base: "rounded-full" } },
+        inputMenu: { slots: { base: "rounded-full" } },
+        inputTags: { slots: { base: "rounded-full" } },
+        select: { slots: { base: "rounded-full" } },
+        selectMenu: { slots: { base: "rounded-full" } },
+        textarea: { slots: { base: "rounded-xl" } },
         button: {
-          // Pressing scales the button down a touch, so a click is felt at once.
-          slots: { base: "transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100 disabled:active:scale-100 aria-disabled:active:scale-100" },
+          // Every button is a pill; pressing scales it down a touch, so a click is felt at once.
+          slots: { base: "rounded-full transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100 disabled:active:scale-100 aria-disabled:active:scale-100" },
           // Secondary (neutral subtle) buttons are white like outline ones; grey `soft` stays for
           // selected states.
           compoundVariants: [

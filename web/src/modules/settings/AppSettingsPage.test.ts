@@ -144,12 +144,7 @@ describe("AppSettingsPage", () => {
     expect(w.find("[data-testid='app-settings-tab-about']").exists()).toBe(true);
     expect(w.find("[data-testid='app-settings-account']").exists()).toBe(true);
     const inset = w.get("[data-testid='app-settings-inset']");
-    expect(inset.classes()).toContain("border-default");
-    expect(inset.classes()).not.toContain("ring-inset");
-    expect(inset.classes()).not.toContain("shadow-sm");
-    expect(inset.classes()).toContain("rounded-t-xl");
-    expect(inset.classes()).toContain("rounded-b-none");
-    expect(inset.classes()).not.toContain("rounded-xl");
+    expect(inset.classes().join(" ")).not.toMatch(/\bborder\b|rounded|shadow/);
     const canvas = w.get("[data-testid='app-settings-canvas']");
     expect(canvas.classes()).toContain("px-0");
     expect(canvas.classes()).toContain("pb-0");
@@ -162,7 +157,8 @@ describe("AppSettingsPage", () => {
     document.documentElement.dataset.desktop = "macos";
     const { w } = await mountPage();
     const header = w.get("[data-testid='app-settings-header']");
-    expect(header.classes()).toContain("h-12");
+    expect(header.classes()).toEqual(expect.arrayContaining(["absolute", "top-0"]));
+    expect(header.find("[data-pill]").exists()).toBe(true);
     expect(header.classes()).toContain("pl-24");
     expect(header.find("[data-testid='app-settings-back']").exists()).toBe(true);
     expect(w.get("[data-testid='app-settings-nav']").classes()).not.toContain("pt-11");

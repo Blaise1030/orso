@@ -27,7 +27,7 @@ const diff = computed(() =>
 <template>
   <div class="flex h-full min-h-0 flex-col gap-2 p-2" data-testid="version-diff">
     <div class="flex shrink-0 items-center justify-between gap-2">
-      <UButton type="button" color="neutral" variant="outline" size="sm" icon="i-hugeicons-arrow-left-01" label="Back to editor" @click="$emit('back')" />
+      <UButton type="button" color="neutral" variant="outline" size="sm" icon="i-hugeicons-arrow-left-01" class="rounded-full bg-background/90 ring-default shadow-pill backdrop-blur-xl" label="Back to editor" @click="$emit('back')" />
       <UButton
         type="button"
         size="sm"

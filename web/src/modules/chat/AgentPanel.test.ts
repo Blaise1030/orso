@@ -74,7 +74,7 @@ describe("AgentPanel", () => {
 
   it("uses the app background when docked", async () => {
     const w = await mountPanel();
-    expect(w.get("[data-testid='agent-panel']").classes()).toContain("bg-background");
+    expect(w.get("[data-testid='agent-panel']").classes()).toContain("bg-transparent");
     expect(w.get("[data-testid='agent-panel']").classes()).not.toContain("bg-card");
   });
 
@@ -85,7 +85,7 @@ describe("AgentPanel", () => {
     });
     await flushPromises();
     expect(stub(w, "chat-stub").attributes("data-layout")).toBe("floating");
-    expect(w.get("[data-testid='agent-panel']").classes()).toContain("bg-background");
+    expect(w.get("[data-testid='agent-panel']").classes()).toContain("bg-transparent");
     await stub(w, "chat-stub-close").trigger("click");
     expect(w.emitted("close")).toHaveLength(1);
   });

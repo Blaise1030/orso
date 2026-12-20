@@ -133,67 +133,24 @@ describe("Workspace", () => {
     w.unmount();
   });
 
-  it("frames the inset the same whether the agent is docked or floating", async () => {
+  it("runs the inset flush, with no frame, whether the agent is docked or floating", async () => {
     for (const floating of [false, true]) {
       floatingLayout.value = floating;
       const { w } = await setup("/p/site/content");
       const root = w.get("[data-testid='workspace-root']");
       expect(root.classes()).toContain("px-0");
       expect(root.classes()).toContain("pb-0");
-      expect(w.get("[data-testid='workspace-surface']").classes()).toContain("rounded-t-xl");
+      const surface = w.get("[data-testid='workspace-surface']").classes();
+      expect(surface.join(" ")).not.toMatch(/\bbg-default/);
+      expect(surface.join(" ")).not.toMatch(/\bborder\b|rounded/);
       w.unmount();
     }
     floatingLayout.value = false;
   });
 
-  it("outlines non-preview tabs with the inset shell", async () => {
-    const { w, router } = await setup("/p/site/content");
-    const surface = () => w.get("[data-testid='workspace-surface']");
-    expect(surface().classes()).toContain("border");
-    expect(surface().classes()).toContain("border-default");
-    expect(surface().classes()).not.toContain("shadow-sm");
-    expect(surface().classes()).toContain("rounded-t-xl");
-    expect(surface().classes()).toContain("rounded-b-none");
-    expect(surface().classes()).not.toContain("rounded-xl");
-
-    await router.push("/p/site/preview");
-    await flushPromises();
-    expect((surface().element as HTMLElement).style.display).toBe("none");
-    w.unmount();
-  });
-
-  it("uses top-only rounding on History and Review when docked", async () => {
-    const router = createRouter({
-      history: createMemoryHistory(),
-      routes: [
-        { path: "/p/:id/history", name: "project-history", component: empty },
-        { path: "/p/:id/review", name: "project-review", component: empty },
-      ],
-    });
-    await router.push("/p/site/history");
-    await router.isReady();
-    const w = mount(Workspace, {
-      props: { project },
-      global: { plugins: [router], stubs: { PreviewPanel: PreviewStub } },
-    });
-    await flushPromises();
-    expect(w.get("[data-testid='workspace-surface']").classes()).toContain("rounded-t-xl");
-    expect(w.get("[data-testid='workspace-surface']").classes()).toContain("rounded-b-none");
-
-    await router.push("/p/site/review");
-    await flushPromises();
-    const reviewSurface = w.get("[data-testid='workspace-surface']");
-    expect(reviewSurface.classes()).toContain("rounded-t-xl");
-    expect(reviewSurface.classes()).toContain("rounded-b-none");
-    expect(reviewSurface.classes()).not.toContain("ring-inset");
-
-    await router.push("/p/site/history");
-    await flushPromises();
-    expect(w.get("[data-testid='workspace-surface']").classes()).not.toContain("after:ring-inset");
-
-    await router.push("/p/site/content");
-    await flushPromises();
-    expect(w.get("[data-testid='workspace-surface']").classes()).toContain("border-default");
+  it("hides the inset surface on the preview tab", async () => {
+    const { w } = await setup("/p/site/preview");
+    expect((w.get("[data-testid='workspace-surface']").element as HTMLElement).style.display).toBe("none");
     w.unmount();
   });
 

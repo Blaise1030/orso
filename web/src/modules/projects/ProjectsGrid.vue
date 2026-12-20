@@ -50,6 +50,7 @@ const BACK = {
   variant: "outline",
   size: "sm",
   icon: "i-hugeicons-arrow-left-01",
+  class: "rounded-full bg-background/90 ring-default shadow-pill backdrop-blur-xl",
   "aria-label": "Back to recent projects",
 } as const;
 
@@ -198,6 +199,7 @@ function open(project: Project) {
         <div v-if="view === 'recent'" class="grid grid-cols-3 gap-2" data-testid="home-actions">
           <UButton
             block
+            class="rounded-full"
             icon="i-hugeicons-folder-open"
             label="Open project…"
             :loading="openingFolder"
@@ -208,7 +210,8 @@ function open(project: Project) {
             :key="a.view"
             block
             color="neutral"
-            variant="outline"
+            variant="soft"
+            class="rounded-full"
             :icon="a.icon"
             :label="a.label"
             @click="toggle(a.view)"

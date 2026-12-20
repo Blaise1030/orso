@@ -30,6 +30,16 @@ const props = withDefaults(
 const slots = useSlots();
 const hasRail = !!slots.rail;
 
+/** The top bar floats over the workspace; pages clear it with `--shell-top` (its live height, taller when the rail wraps). */
+const topBar = ref<HTMLElement | null>(null);
+const topBarHeight = ref(0);
+watch(topBar, (el, _, onCleanup) => {
+  if (!el || typeof ResizeObserver === "undefined") return;
+  const observer = new ResizeObserver(() => { topBarHeight.value = el.offsetHeight; });
+  observer.observe(el);
+  onCleanup(() => observer.disconnect());
+});
+
 /** The splitter's panel list (the shape of Nuxt UI's `SplitterItem`). */
 interface Panel {
   id: string;
@@ -96,6 +106,15 @@ function onExpand(index: number) {
 const root = ref<HTMLElement | null>(null);
 const chatContent = ref<HTMLElement | null>(null);
 const slideWidth = ref<number | null>(null);
+/** The docked chat's column width; the outlet under it keeps its content clear with `--shell-chat` (6px more, so the handle sits mid-gap). */
+const chatWidth = ref(0);
+watch(chatContent, (el, _, onCleanup) => {
+  const panel = el?.parentElement;
+  if (!panel || typeof ResizeObserver === "undefined") return void (chatWidth.value = 0);
+  const observer = new ResizeObserver(() => { chatWidth.value = panel.offsetWidth; });
+  observer.observe(panel);
+  onCleanup(() => observer.disconnect());
+});
 let slideEnd: ReturnType<typeof setTimeout> | undefined;
 function slide(run: () => void) {
   const width = root.value?.clientWidth ?? 0;
@@ -132,16 +151,30 @@ watch(
 </script>
 
 <template>
-  <div ref="root" class="app-shell flex h-full overflow-hidden" data-shell :data-sliding="slideWidth !== null || undefined">
-    <div class="flex min-w-0 flex-1 flex-col overflow-hidden">
+  <!-- One surface: the outlet fills the window, and the top bar and docked chat float over it.
+       The splitter above it only sizes the chat; it lets clicks through everywhere but its bar, chat and handle. -->
+  <div
+    ref="root"
+    class="app-shell bg-shell relative flex h-full overflow-hidden"
+    data-shell
+    :data-sliding="slideWidth !== null || undefined"
+    :style="{ '--shell-top': `${topBarHeight}px`, '--shell-chat': `${chatWidth ? chatWidth + 6 : 0}px` }"
+  >
+    <div class="absolute inset-0 flex min-h-0 flex-col overflow-hidden" data-testid="workspace-stack">
+      <div class="min-h-0 flex-1 overflow-hidden" data-testid="workspace-frame">
+        <slot name="workspace" />
+      </div>
+      <slot name="floating-agent" />
+    </div>
+    <div class="pointer-events-none relative flex min-w-0 flex-1 flex-col overflow-hidden">
       <USplitter
         ref="splitter"
         :items="panels as never"
         :auto-save-id="autoSaveId"
-        class="bg-shell min-h-0 flex-1"
+        class="min-h-0 flex-1"
         :ui="{
           handle: [
-            'flex w-px items-center justify-center bg-shell after:absolute after:inset-y-0 after:left-1/2 after:w-2 after:-translate-x-1/2',
+            'pointer-events-auto flex w-px items-center justify-center after:absolute after:inset-y-0 after:left-1/2 after:w-2 after:-translate-x-1/2',
             chatDetached ? 'hidden' : '',
           ].join(' '),
         }"
@@ -149,10 +182,11 @@ watch(
         @expand="onExpand"
       >
         <template #workspace-panel>
-          <div class="bg-shell flex h-full min-h-0 w-full flex-col overflow-hidden">
+          <div class="relative h-full min-h-0 w-full">
             <header
               v-if="!hideTopBar || hasRail"
-              :class="['bg-sidebar flex min-h-12 shrink-0 items-center gap-3 py-1.5', topBarClass]"
+              ref="topBar"
+              :class="['pointer-events-auto absolute inset-x-0 top-0 z-30 flex min-h-11 items-center gap-3 py-1.5', topBarClass]"
               :data-tauri-drag-region="dragRegion"
               data-shell-bar
               data-testid="top-bar"
@@ -178,18 +212,6 @@ watch(
                 />
               </div>
             </header>
-            <div
-              class="bg-shell relative flex min-h-0 flex-1 flex-col overflow-hidden"
-              data-testid="workspace-stack"
-            >
-              <div
-                class="min-h-0 flex-1 overflow-hidden"
-                data-testid="workspace-frame"
-              >
-                <slot name="workspace" />
-              </div>
-              <slot name="floating-agent" />
-            </div>
           </div>
         </template>
         <template #resize-handle>
@@ -201,11 +223,13 @@ watch(
         <template #chat-panel>
           <div
             ref="chatContent"
-            class="bg-background h-full min-h-0 w-full overflow-hidden"
+            class="h-full min-h-0 w-full overflow-hidden pt-1.5 pb-3 ps-[6px] pe-1.5"
             :style="slideWidth !== null ? { width: `${slideWidth}px`, minWidth: `${slideWidth}px` } : undefined"
             data-shell-chat
           >
-            <slot name="chat" />
+            <div class="pointer-events-auto bg-background/90 h-full min-h-0 overflow-hidden rounded-xl shadow-pill border border-default backdrop-blur-xl">
+              <slot name="chat" />
+            </div>
           </div>
         </template>
       </USplitter>

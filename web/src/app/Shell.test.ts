@@ -29,12 +29,13 @@ describe("Shell", () => {
     w.unmount();
   });
 
-  it("paints the docked chat column with the app background", async () => {
+  it("floats the docked chat as a card on the shell canvas", async () => {
     const w = mountShell(false);
     await flushPromises();
-    const surface = chatPanel(w).find("div");
-    expect(surface.classes()).toContain("bg-background");
-    expect(surface.classes()).not.toContain("bg-sidebar");
+    const column = chatPanel(w).get("[data-shell-chat]");
+    expect(column.classes().join(" ")).not.toMatch(/\bbg-/);
+    const card = column.get("div");
+    expect(card.classes()).toEqual(expect.arrayContaining(["bg-background/90", "backdrop-blur-xl", "rounded-xl"]));
     w.unmount();
   });
 
@@ -87,7 +88,7 @@ describe("Shell", () => {
       const w = mountShell(false);
       expect(topBar(w).attributes("data-tauri-drag-region")).toBeUndefined();
       expect(topBar(w).classes()).not.toContain("pl-24");
-      expect(topBar(w).classes()).toContain("px-3");
+      expect(topBar(w).classes()).toContain("px-2");
       w.unmount();
     });
 

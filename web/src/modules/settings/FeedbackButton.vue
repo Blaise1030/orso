@@ -18,14 +18,14 @@ onMounted(() => {
   <UTooltip text="Send feedback" :content="{ side: 'bottom' }">
     <UButton
       color="neutral"
-      variant="outline"
+      variant="ghost"
       square
-      icon="i-hugeicons-message-01"
+      icon="i-hugeicons-information-circle"
       aria-label="Send feedback"
       :to="feedbackUrl(version, system)"
       target="_blank"
       data-testid="feedback-button"
-      :ui="{ base: 'size-7 justify-center rounded-md', leadingIcon: 'size-4.5' }"
+      :ui="{ base: 'size-7 justify-center rounded-full', leadingIcon: 'size-4.5' }"
     />
   </UTooltip>
 </template>

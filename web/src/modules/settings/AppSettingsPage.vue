@@ -209,29 +209,32 @@ function goBack() {
 
 <template>
   <!-- `app-shell`: the same frame as a project page, see-through in the macOS window. -->
-  <div class="app-shell bg-shell flex h-full min-h-0 flex-col overflow-hidden" data-testid="app-settings-page">
-    <!-- Same height, gutters and button size as the project page's top bar, so the two match. -->
+  <div class="app-shell bg-shell relative flex h-full min-h-0 flex-col overflow-hidden" data-testid="app-settings-page">
+    <!-- Floats over the page like the project page's top bar (same gutters, a pill, no fill), so
+         the sidebar and settings scroll under it instead of being cut off at its edge. -->
     <header
       :class="[
-        'bg-shell flex h-12 shrink-0 items-center gap-2 py-1.5',
-        macDesktop ? 'pr-3 pl-24 fullscreen:px-3' : 'px-3',
+        'absolute inset-x-0 top-0 z-30 flex min-h-11 items-center gap-2 py-1.5',
+        macDesktop ? 'pr-2 pl-24 fullscreen:px-2' : 'px-2',
       ]"
       :data-tauri-drag-region="macDesktop ? 'deep' : undefined"
       data-testid="app-settings-header"
     >
-      <UButton
-        color="neutral"
-        variant="outline"
-        size="sm"
-        square
-        icon="i-hugeicons-arrow-left-01"
-        aria-label="Back to app"
-        title="Back to app"
-        :ui="{ base: 'size-7 justify-center rounded-md', leadingIcon: 'size-4.5' }"
-        data-testid="app-settings-back"
-        @click="goBack"
-      />
-      <span class="text-highlighted text-sm font-medium" data-testid="app-settings-header-title">Settings</span>
+      <div class="bg-background/90 border-default shadow-pill flex items-center gap-1 rounded-full border p-1 pe-3 backdrop-blur-xl" data-pill>
+        <UButton
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          square
+          icon="i-hugeicons-arrow-left-01"
+          aria-label="Back to app"
+          title="Back to app"
+          :ui="{ base: 'size-7 justify-center', leadingIcon: 'size-4.5' }"
+          data-testid="app-settings-back"
+          @click="goBack"
+        />
+        <span class="text-highlighted text-sm font-medium" data-testid="app-settings-header-title">Settings</span>
+      </div>
     </header>
     <div class="flex min-h-0 min-w-0 flex-1 flex-col px-0 pb-0" data-testid="app-settings-canvas">
       <div :class="insetShell" data-testid="app-settings-inset">
@@ -242,7 +245,7 @@ function goBack() {
           <nav
             aria-label="Settings"
             data-testid="app-settings-nav"
-            class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-3"
+            class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 pt-[3.15rem] pb-3"
           >
 
         <div class="flex flex-col gap-2" data-testid="app-settings-sidebar-header">
@@ -319,7 +322,7 @@ function goBack() {
           data-testid="app-settings-content"
           @scroll.passive="onScroll"
         >
-          <div class="mx-auto flex w-full max-w-3xl flex-col gap-12 px-6 py-8 sm:px-8">
+          <div class="mx-auto flex w-full max-w-3xl flex-col gap-12 px-6 pt-[3.6rem] pb-8 sm:px-8">
         <div class="flex items-center justify-between gap-3">
           <h1 class="text-highlighted text-2xl font-semibold tracking-tight">Settings</h1>
           <div class="flex shrink-0 items-center gap-2" data-testid="app-settings-account">
@@ -342,7 +345,7 @@ function goBack() {
           :id="`settings-${section.id}`"
           :key="section.id"
           :ref="(el) => bindSection(section.id, el)"
-          class="flex scroll-mt-6 flex-col gap-6"
+          class="flex scroll-mt-16 flex-col gap-6"
           :aria-label="section.label"
           :data-testid="`app-settings-section-${section.id}`"
         >
