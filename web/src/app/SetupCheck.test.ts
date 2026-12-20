@@ -157,7 +157,7 @@ describe("onboarding step 1: GitHub", () => {
     expect(w.find("[data-testid='onboarding-step-site']").exists()).toBe(false);
     expect(w.find("[data-testid='onboarding-step-assistant']").exists()).toBe(false);
     const step = testId(w, "onboarding-step-github");
-    expect(step.find("[data-testid='onboarding-logo']").exists()).toBe(true);
+    expect(w.find("[data-testid='onboarding-logo']").exists()).toBe(true);
     expect(step.text()).toContain("Welcome to orso");
     expect(step.find("[data-testid='onboarding-github-sign-in-button']").exists()).toBe(true);
     expect(step.text()).toContain("or");

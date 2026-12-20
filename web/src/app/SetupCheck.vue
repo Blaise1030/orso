@@ -125,6 +125,20 @@ const CHOICE_UI = {
 /** The step's heading takes focus once it has faded in, so screen readers announce the new step. */
 const heading = ref<HTMLElement | null>(null);
 
+/** Characters of the heading (lead-in, then question) typed so far; restarts on each step. */
+const typed = ref(Infinity);
+let typing: ReturnType<typeof setInterval> | undefined;
+function typeHeading() {
+  clearInterval(typing);
+  const total = COPY[step.value].lead.length + COPY[step.value].title.length;
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return void (typed.value = total);
+  typed.value = 0;
+  typing = setInterval(() => {
+    if (++typed.value >= total) clearInterval(typing);
+  }, 18);
+}
+onBeforeUnmount(() => clearInterval(typing));
+
 /** The square tile behind a provider or package icon. */
 const AVATAR_UI = { root: "bg-background rounded-lg border border-default", icon: "text-default size-5" };
 
@@ -451,6 +465,8 @@ function syncStartStep() {
  * doesn't see step 1 first and then a fade to their step.
  */
 const started = ref(false);
+// Type each step's heading as it appears, starting once the loading line gives way to the form.
+watch([step, started], () => started.value && typeHeading());
 function start() {
   syncStartStep();
   started.value = true;
@@ -534,8 +550,10 @@ function copyCode(code: string) {
     class="bg-background text-default flex h-screen flex-col"
     data-testid="setup-check"
   >
-    <header v-if="freshSetup" class="flex items-center justify-end gap-3 px-6 pt-5 sm:px-10">
+    <header class="flex items-center justify-between gap-3 px-6 pt-5 sm:px-10">
+      <BearMark class="size-8" data-testid="onboarding-logo" />
       <UBadge
+        v-if="freshSetup"
         color="warning"
         variant="subtle"
         size="sm"
@@ -570,42 +588,81 @@ function copyCode(code: string) {
           :data-step="step"
           data-active="true"
           :data-testid="STEP_TESTID[step]"
-          class="m-auto grid w-full max-w-[840px] grid-cols-[auto_1fr] gap-x-12 gap-y-8 py-12 md:grid-cols-[2fr_3fr]"
+          class="mx-auto mt-[8vh] mb-auto grid w-full max-w-[840px] grid-cols-[auto_1fr] gap-x-12 gap-y-8 py-12 md:grid-cols-[2fr_3fr]"
         >
           <!-- Left: a muted lead-in, then the step's question -->
           <div class="col-span-2 flex flex-col gap-6 md:col-span-1">
-            <BearMark v-if="step === 1" class="size-10" data-testid="onboarding-logo" />
+            <nav class="flex items-center gap-1.5" aria-label="Setup steps">
+              <UButton
+                v-for="item in STEPS"
+                :key="item.n"
+                color="neutral"
+                variant="solid"
+                class="relative h-1 rounded-full p-0 transition-colors after:absolute after:-inset-x-[3px] after:-inset-y-2.5 disabled:cursor-default disabled:opacity-100 motion-reduce:transition-none"
+                :class="[
+                  item.n === step ? 'bg-inverted w-8' : 'w-4',
+                  item.n !== step && item.n <= furthest ? 'bg-inverted/40 hover:bg-inverted/70' : '',
+                  item.n > furthest ? 'bg-inverted/15 disabled:bg-inverted/15' : '',
+                ]"
+                :aria-label="dotLabel(item.n)"
+                :aria-current="item.n === step ? 'step' : undefined"
+                :disabled="item.n > furthest"
+                :data-testid="`onboarding-dot-${item.n}`"
+                @click="goToStep(item.n)"
+              />
+            </nav>
             <h1 ref="heading" tabindex="-1" class="text-2xl leading-tight font-normal text-balance outline-none">
-              <span class="text-muted block">{{ COPY[step].lead }}</span>
-              <span class="text-highlighted block">{{ COPY[step].title }}</span>
+              <span class="sr-only">{{ COPY[step].lead }} {{ COPY[step].title }}</span>
+              <!-- Typed text over the invisible rest, so lines wrap where they will end up and nothing shifts. -->
+              <span
+                v-for="(part, i) in [COPY[step].lead, COPY[step].title]"
+                :key="i"
+                aria-hidden="true"
+                class="block"
+                :class="i === 0 ? 'text-muted' : 'text-highlighted'"
+                >{{ part.slice(0, Math.max(0, typed - (i ? COPY[step].lead.length : 0)))
+                }}<span class="invisible">{{
+                  part.slice(Math.max(0, typed - (i ? COPY[step].lead.length : 0)))
+                }}</span></span
+              >
             </h1>
           </div>
 
           <!-- Right: a hint, then the step's content -->
-          <div class="col-span-2 flex min-w-0 flex-col gap-3 md:col-span-1">
+          <div
+            class="col-span-2 flex w-full min-w-0 flex-col gap-3 md:col-span-1"
+            :class="step === 1 ? 'md:max-w-xs md:justify-self-center' : ''"
+          >
             <p class="text-muted text-sm">{{ COPY[step].hint }}</p>
 
             <!-- 1. Sign in to GitHub -->
             <template v-if="step === 1">
-              <p
+              <div
                 v-if="githubSignedIn"
-                class="flex flex-wrap items-center gap-2 text-sm"
+                class="bg-elevated/50 border-default flex w-full max-w-xs items-center gap-3 rounded-lg border px-3 py-2.5 text-sm"
                 data-testid="onboarding-github-account"
               >
-                <UIcon name="i-hugeicons-checkmark-circle-02" class="text-success size-4" aria-hidden="true" />
-                <template v-if="gh.user">Signed in as {{ gh.user.login }}.</template>
-                <template v-else>You're signed in to GitHub.</template>
+                <UAvatar v-if="gh.user" :src="gh.user.avatarUrl" alt="" size="md" />
+                <UIcon v-else name="i-hugeicons-github" class="size-5 shrink-0" aria-hidden="true" />
+                <span class="flex min-w-0 flex-1 flex-col">
+                  <span v-if="gh.user" class="text-highlighted truncate font-medium">{{ gh.user.name || gh.user.login }}</span>
+                  <span class="text-muted flex items-center gap-1 text-xs">
+                    <UIcon name="i-hugeicons-checkmark-circle-02" class="text-success size-3.5" aria-hidden="true" />
+                    <template v-if="gh.user">Signed in as {{ gh.user.login }}.</template>
+                    <template v-else>You're signed in to GitHub.</template>
+                  </span>
+                </span>
                 <UButton
                   v-if="gh.user"
                   color="neutral"
-                  variant="link"
+                  variant="ghost"
                   size="sm"
                   label="Sign out"
                   data-testid="onboarding-github-sign-out"
                   @click="signOut"
                 />
-              </p>
-              <div v-else class="flex w-full max-w-sm flex-col items-start gap-4" data-testid="onboarding-github-sign-in">
+              </div>
+              <div v-else class="flex w-full max-w-xs flex-col items-start gap-4" data-testid="onboarding-github-sign-in">
                 <!-- orso's own sign-in: a one-time code to enter on github.com. -->
                 <template v-if="gh.device">
                   <p class="text-muted text-sm">Open GitHub and enter this code:</p>
@@ -771,16 +828,18 @@ function copyCode(code: string) {
                   >
                     <ProviderIcon :provider="item.row.id" class="size-5 shrink-0" />
                     <span class="flex min-w-0 flex-1 flex-col gap-1">
-                      <span class="text-highlighted font-medium">{{ item.row.name }}</span>
-                      <span class="text-muted flex flex-wrap items-center gap-1.5 text-xs">
+                      <span class="flex items-center gap-2">
+                        <span class="text-highlighted font-medium">{{ item.row.name }}</span>
                         <UBadge
                           v-if="item.row.recommended"
                           color="neutral"
                           variant="subtle"
                           size="sm"
-                          class="rounded-full"
+                          class="ml-auto rounded-full"
                           label="Recommended"
                         />
+                      </span>
+                      <span class="text-muted flex flex-wrap items-center gap-1.5 text-xs">
                         <span v-if="notInstalled(item.row)" :data-testid="`onboarding-not-installed-${item.row.id}`">
                           Not installed
                         </span>
@@ -793,14 +852,6 @@ function copyCode(code: string) {
                           :label="item.row.status"
                           :data-testid="`onboarding-status-${item.row.id}`"
                         />
-                        <span
-                          v-if="item.row.phase === 'ready' && item.row.version"
-                          :data-testid="`onboarding-version-${item.row.id}`"
-                        >
-                          Version {{ item.row.version }}<template v-if="sourceLabel(item.row.source)">
-                            · {{ sourceLabel(item.row.source) }}</template
-                          >
-                        </span>
                       </span>
                     </span>
                     <span
@@ -848,82 +899,60 @@ function copyCode(code: string) {
               <TemplateGallery v-if="startWith === 'template'" class="mt-2" @created="openCreated" />
               <RepoBrowser v-else-if="startWith === 'repo'" class="mt-2" @opened="emit('continue')" />
             </template>
-          </div>
 
-          <!-- Back sits under the question, on Continue's line -->
-          <div class="flex items-center">
-            <UButton
-              v-if="step > 1"
-              color="neutral"
-              variant="ghost"
-              icon="i-hugeicons-arrow-left-01"
-              aria-label="Back"
-              data-testid="onboarding-back"
-              @click="back"
-            />
-          </div>
-
-          <div class="flex items-center justify-end gap-2 md:justify-start">
-            <template v-if="step === 1">
+            <!-- Back and Continue sit right under the step's content, so the gap stays the same on every step -->
+            <div class="mt-3 flex items-center gap-2">
               <UButton
-                v-if="githubSignedIn"
-                label="Continue"
-                data-testid="onboarding-github-continue"
-                @click="next"
+                v-if="step > 1"
+                color="neutral"
+                variant="outline"
+                icon="i-hugeicons-arrow-left-01"
+                aria-label="Back"
+                data-testid="onboarding-back"
+                @click="back"
+              />
+              <template v-if="step === 1">
+                <UButton
+                  v-if="githubSignedIn"
+                  label="Continue"
+                  data-testid="onboarding-github-continue"
+                  @click="next"
+                />
+                <UButton
+                  v-else
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  class="text-muted"
+                  icon="i-hugeicons-refresh"
+                  loading-icon="i-hugeicons-refresh"
+                  label="Refresh"
+                  :loading="checking"
+                  :disabled="checking"
+                  data-testid="setup-recheck"
+                  @click="recheck"
+                />
+              </template>
+              <UButton
+                v-else-if="step === 4"
+                color="neutral"
+                variant="outline"
+                label="Skip for now"
+                data-testid="onboarding-skip"
+                @click="skipFirstSite"
               />
               <UButton
                 v-else
-                color="neutral"
-                variant="ghost"
-                size="xs"
-                class="text-muted"
-                icon="i-hugeicons-refresh"
-                loading-icon="i-hugeicons-refresh"
-                label="Refresh"
-                :loading="checking"
-                :disabled="checking"
-                data-testid="setup-recheck"
-                @click="recheck"
+                :label="nextLabel"
+                :disabled="nextDisabled"
+                data-testid="onboarding-next"
+                @click="next"
               />
-            </template>
-            <UButton
-              v-else-if="step === 4"
-              color="neutral"
-              variant="outline"
-              label="Skip for now"
-              data-testid="onboarding-skip"
-              @click="skipFirstSite"
-            />
-            <UButton
-              v-else
-              :label="nextLabel"
-              :disabled="nextDisabled"
-              data-testid="onboarding-next"
-              @click="next"
-            />
+            </div>
           </div>
         </section>
       </Transition>
     </main>
 
-    <nav v-if="started" class="flex items-center justify-center gap-1.5 py-6" aria-label="Setup steps">
-      <UButton
-        v-for="item in STEPS"
-        :key="item.n"
-        color="neutral"
-        variant="solid"
-        class="relative h-2 rounded-full p-0 transition-colors after:absolute after:-inset-x-[3px] after:-inset-y-2 disabled:cursor-default disabled:opacity-100 motion-reduce:transition-none"
-        :class="[
-          item.n === step ? 'bg-inverted w-5' : 'w-2',
-          item.n !== step && item.n <= furthest ? 'bg-inverted/40 hover:bg-inverted/70' : '',
-          item.n > furthest ? 'bg-inverted/15 disabled:bg-inverted/15' : '',
-        ]"
-        :aria-label="dotLabel(item.n)"
-        :aria-current="item.n === step ? 'step' : undefined"
-        :disabled="item.n > furthest"
-        :data-testid="`onboarding-dot-${item.n}`"
-        @click="goToStep(item.n)"
-      />
-    </nav>
   </div>
 </template>
