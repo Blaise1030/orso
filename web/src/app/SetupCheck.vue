@@ -16,6 +16,7 @@ import UProgress from "@nuxt/ui/components/Progress.vue";
 import USeparator from "@nuxt/ui/components/Separator.vue";
 import { errorMessage } from "@orso/utils";
 import { useDaemon } from "@/core/daemon";
+import { isMacDesktop } from "@/lib/desktop";
 import { toast } from "@/lib/toast";
 import type { RuntimePhase, RuntimeStatus, SetupProvider, SetupStatus } from "@/core/types";
 import BearMark from "@/app/BearMark.vue";
@@ -40,6 +41,8 @@ import { COMMAND_RUNNER } from "@/components/commandRunner";
 /** `initial`: a status the caller already fetched; without it the check fetches its own. */
 const props = defineProps<{ initial?: SetupStatus }>();
 const emit = defineEmits<{ continue: [] }>();
+/** The macOS app draws the traffic lights over the window's top-left corner. */
+const macDesktop = isMacDesktop();
 
 const daemon = useDaemon();
 const gh = useGithubStore();
@@ -550,7 +553,12 @@ function copyCode(code: string) {
     class="bg-background text-default flex h-screen flex-col"
     data-testid="setup-check"
   >
-    <header class="flex items-center justify-between gap-3 px-6 pt-5 sm:px-10">
+    <!-- On macOS the logo drops below the traffic lights, and the strip above it drags the window. -->
+    <header
+      class="flex items-center justify-between gap-3 px-6 sm:px-10"
+      :class="macDesktop ? 'pt-12 fullscreen:pt-5' : 'pt-5'"
+      :data-tauri-drag-region="macDesktop ? '' : undefined"
+    >
       <BearMark class="size-8" data-testid="onboarding-logo" />
       <UBadge
         v-if="freshSetup"
