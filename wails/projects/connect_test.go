@@ -178,6 +178,24 @@ func TestConnectKeepsOriginWhenTheUploadFails(t *testing.T) {
 	}
 }
 
+// F3.4: picking the same repo again after a failed upload links and uploads it.
+func TestConnectAgainAfterAFailedUploadUploads(t *testing.T) {
+	a, dir := connectSetup(t)
+	bare := a.bare(t, "ada/site")
+	gitCLI(t, dir, "branch", "-m", "main", "trunk")
+	if status, body := a.connect("ada/site"); status != http.StatusInternalServerError {
+		t.Fatal(status, body)
+	}
+	gitCLI(t, dir, "branch", "-m", "trunk", "main")
+
+	if status, body := a.connect("ada/site"); status != http.StatusOK || body["uploaded"] != true {
+		t.Fatal(status, body)
+	}
+	if local, remote := gitCLI(t, dir, "rev-parse", "main"), gitCLI(t, bare, "rev-parse", "main"); local != remote {
+		t.Fatalf("remote main %s, local main %s", remote, local)
+	}
+}
+
 // A project whose .git is gone must not borrow a repo around it: nothing is added or pushed there.
 func TestConnectRefusesAProjectWithoutItsOwnRepo(t *testing.T) {
 	a, dir := connectSetup(t)
@@ -274,5 +292,41 @@ func TestConnectLinksARepoWithACommonCommitWithoutPushing(t *testing.T) {
 	}
 	if got := a.list(t)[0].(map[string]any)["repo"]; got != "ada/site" {
 		t.Fatal("list", got)
+	}
+}
+
+// F2.3: a repo behind the site's main (a push would succeed) is linked without pushing.
+func TestConnectLinksARepoBehindTheSiteWithoutPushing(t *testing.T) {
+	a, dir := connectSetup(t)
+	bare := a.bare(t, "ada/site")
+	gitCLI(t, dir, "push", "-q", bare, "main")
+	gitCLI(t, dir, "-c", "user.name=G", "-c", "user.email=g@example.com", "commit", "-q", "--allow-empty", "-m", "ours")
+	before := gitCLI(t, bare, "rev-parse", "main")
+
+	status, body := a.connect("ada/site")
+	if status != http.StatusOK || body["uploaded"] != false {
+		t.Fatal(status, body)
+	}
+	if got := gitCLI(t, bare, "rev-parse", "main"); got != before {
+		t.Fatal("pushed", got)
+	}
+}
+
+// F2.4: an origin that already named the unrelated repo is left as it was.
+func TestConnectRefusingAnUnrelatedRepoKeepsAnOriginThatWasThere(t *testing.T) {
+	a, dir := connectSetup(t)
+	bare := a.bare(t, "ada/other")
+	seed := t.TempDir()
+	gitCLI(t, seed, "init", "-q", "-b", "main")
+	gitCLI(t, seed, "-c", "user.name=G", "-c", "user.email=g@example.com", "commit", "-q", "--allow-empty", "-m", "README")
+	gitCLI(t, seed, "push", "-q", bare, "main")
+	url := "file://" + a.remote + "/ada/other.git"
+	gitCLI(t, dir, "remote", "add", "origin", url)
+
+	if status, body := a.connect("ada/other"); status != http.StatusConflict || reason(body) != "unrelated_history" {
+		t.Fatal(status, body)
+	}
+	if got := originURL(t, dir); got != url {
+		t.Fatal("origin", got)
 	}
 }

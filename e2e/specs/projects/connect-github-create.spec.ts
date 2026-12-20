@@ -71,6 +71,8 @@ test("a local site gets a repo made on GitHub: the dialog links to GitHub's form
     await expect(card).toContainText(repo);
 
     expect(rev(bare, "refs/heads/main")).toBe(rev(path.join(orso.tmp, "projects", id), "refs/heads/main"));
+    // F1.2: orso has no way to create a repository itself.
+    expect((await api(orso.origin, orso.token, "POST", "/api/github/repos", { name: "x", private: true })).status).toBe(405);
   } finally {
     await orso.stop();
   }

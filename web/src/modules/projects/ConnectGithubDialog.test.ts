@@ -98,6 +98,7 @@ describe("ConnectGithubDialog", () => {
     const connectProject = linked(true);
     mountDialog(ADA, { connectProject });
     await flushPromises();
+    expect(button("Use ada/blog")).toBeDefined();
     expect(button("Use acme/locked")).toBeUndefined();
     await pick("ada/blog");
 
