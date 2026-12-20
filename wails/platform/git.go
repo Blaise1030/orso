@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 )
@@ -19,11 +20,16 @@ import (
 
 // Git runs git with orso's fixed config. index, when set, becomes GIT_INDEX_FILE; env adds
 // variables for this one call.
+// A commit gets orso's identity for what git config lacks (identityArgs).
 // A commit is signed when the repo's git config says commit.gpgsign=true; git commit reads
 // that itself, commit-tree only signs with -S.
 func Git(dir, index string, env []string, args ...string) (string, error) {
 	fixed := []string{"-c", "core.hooksPath=/dev/null", "-c", "core.quotepath=off"}
-	signing := len(args) > 0 && (args[0] == "commit" || args[0] == "commit-tree") && signsCommits(dir)
+	commits := len(args) > 0 && (args[0] == "commit" || args[0] == "commit-tree")
+	signing := commits && signsCommits(dir)
+	if commits {
+		fixed = append(fixed, identityArgs(dir, env)...)
+	}
 	ctx := context.Background()
 	switch {
 	case !signing:
@@ -446,3 +452,35 @@ func copyFile(from, to string) error {
 
 // signTimeout is how long a commit waits for the signer (a passphrase prompt) before giving up.
 var signTimeout = 2 * time.Minute
+
+// commitIdentity is who orso commits as where git config has no identity (SetCommitIdentity).
+var commitIdentity atomic.Pointer[[2]string]
+
+// SetCommitIdentity sets who orso's commits are by where git config has no user.name or
+// user.email: the identity orso gives its projects (the signed-in GitHub user, else orso).
+// Until it is set, orso <orso@localhost>. A stored value, so a commit never waits on GitHub.
+func SetCommitIdentity(name, email string) { commitIdentity.Store(&[2]string{name, email}) }
+
+// identityArgs is `-c user.name=… -c user.email=…` when git config in dir lacks either, so a
+// commit never fails with "Author identity unknown" (or takes git's account@host guess),
+// nothing is written to the repo, and a whole identity of the user's own wins. A half-set one
+// is replaced whole, as github.Auth treats it, rather than mixing two people.
+func identityArgs(dir string, env []string) []string {
+	cmd, err := GitCommand("config", "--get-regexp", `^user\.(name|email)$`)
+	if err != nil {
+		return nil
+	}
+	cmd.Dir = dir
+	cmd.Env = append(cmd.Env, env...)
+	out, _ := cmd.Output() // exit 1: neither is set
+	// "user.name " is a value (even an empty one, the user's own config); "user.name" alone is not.
+	set := "\n" + string(out)
+	if strings.Contains(set, "\nuser.name ") && strings.Contains(set, "\nuser.email ") {
+		return nil
+	}
+	id := [2]string{"orso", "orso@localhost"}
+	if p := commitIdentity.Load(); p != nil {
+		id = *p
+	}
+	return []string{"-c", "user.name=" + id[0], "-c", "user.email=" + id[1]}
+}
