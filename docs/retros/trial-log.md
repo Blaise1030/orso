@@ -111,3 +111,4 @@ One line per event: `YYYY-MM-DD · phase · issue/PR · what happened`.
 2026-12-19 | build | https://github.com/Blaise1030/orso/pull/502 | cost $unknown | build session · review session | S1 #493; 1 pass, 0 Blockers; CI content-editor flaked once; sent back once for cross-project preview key regression
 2026-12-19 | build | all slices | n/a | session | builder subagents could not remove their own isolated worktrees; parent removed them
 2026-12-20 | spec | F5 / Slice 7 added | cost $unknown | claude-opus-5-5 | goldfish review skipped for F5 (owner said continue); S3–S5 chained on S1 via gh stack because #502 unmerged
+2026-12-20 | build | https://github.com/Blaise1030/orso/pull/518 | cost $unknown | build session · review session | #516; 1 PR pass, 0 PR Blockers; test_critic found 3 Blockers pre-PR (daemon-side criteria only tested at the watcher); new socket test failed in the full suite until it stopped depending on template download
