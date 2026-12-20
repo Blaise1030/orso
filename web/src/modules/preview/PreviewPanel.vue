@@ -128,6 +128,22 @@ const fit = computed(() =>
   frameFit(store.device, viewportSize.width.value, viewportSize.height.value),
 );
 const zoomed = computed(() => fit.value.scale < 1);
+/** Switching device glides the site card from its old width to the new one; the page inside is
+ *  already laid out at the new size, so the card reveals it. Starts from wherever a running glide is. */
+const siteCard = ref<HTMLElement | null>(null);
+let glide: Animation | undefined;
+watch(
+  () => store.device,
+  async () => {
+    const el = siteCard.value;
+    if (!el || typeof el.animate !== "function" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const from = el.offsetWidth;
+    glide?.cancel();
+    await nextTick();
+    const to = el.offsetWidth;
+    if (from !== to) glide = el.animate({ width: [`${from}px`, `${to}px`] }, { duration: 300, easing: "cubic-bezier(0.32, 0.72, 0, 1)" });
+  },
+);
 const zoomPercent = computed(() => Math.round(fit.value.scale * 100));
 
 const DEVICES: { id: Device; label: string; icon: string }[] = [
@@ -1090,6 +1106,7 @@ function newPage() {
                    containers, and WebKit then shifts the scaled frame off to one side. -->
               <div
                 v-else
+                ref="siteCard"
                 class="relative h-full shrink-0 overflow-clip rounded-xl shadow-pill border border-accented"
                 data-testid="preview-canvas"
                 :style="zoomed ? { width: `${fit.width! * fit.scale}px` } : { width: fit.width ? `${fit.width}px` : '100%' }"
