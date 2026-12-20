@@ -57,12 +57,12 @@ func TestSweepRunsTheProcessWideGit(t *testing.T) {
 	tmp := t.TempDir()
 	repo := filepath.Join(tmp, "repo")
 	fixture(t, repo, ".", writesDist)
-	os.MkdirAll(filepath.Join(tmp, "previews/orphan"), 0o755)
+	gitT(t, repo, "worktree", "add", "--detach", "-q", filepath.Join(tmp, "previews/orphan"), "HEAD")
 	fake := gittest.UseFake(t)
 
 	Sweep(repo, filepath.Join(tmp, "previews"), nil)
 
-	if !fake.Ran(repo, "worktree list") {
+	if !fake.Ran(repo, "worktree remove") {
 		t.Fatal(fake.CallsIn(repo))
 	}
 }

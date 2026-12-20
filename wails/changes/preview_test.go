@@ -169,7 +169,7 @@ func TestStartupSweepRemovesLeftoversAndTheirWorktreesOnly(t *testing.T) {
 	os.MkdirAll(filepath.Join(tmp, "unrelated"), 0o755)
 	write(t, filepath.Join(tmp, "wb-preview-file"), "not a dir")
 	StartupSweep(base, tmp, []string{repo})
-	if exists(base) || exists(filepath.Join(tmp, "orso-conflict-previews")) || exists(filepath.Join(tmp, "wb-preview-abc")) {
+	if exists(base) || exists(filepath.Join(tmp, "orso-conflict-previews")) || exists(filepath.Join(tmp, "wb-preview-abc")) || exists(filepath.Join(tmp, "wb-preview-old")) {
 		t.Fatal("left over")
 	}
 	if !exists(filepath.Join(tmp, "unrelated")) || !exists(filepath.Join(tmp, "wb-preview-file")) {

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Blaise1030/orso/wails/platform"
+	"github.com/Blaise1030/orso/wails/platform/gittest"
 )
 
 // listedWorktrees is the paths `git worktree list` gives for repo, main worktree first.
@@ -49,22 +50,30 @@ func TestRemoveWorktreesUnderRemovesOnlyThoseWorktreesAndKeepsTheUsersOfflineOne
 	}
 	systemGit(t, repo, "init", "-q", "-b", "main")
 	systemGit(t, repo, "commit", "-q", "--allow-empty", "-m", "base")
-	for _, wt := range []string{"orso/live", "orso/gone/wt", "orso/broken", "drive/user"} {
+	// orso2 starts with "orso" but is not inside it.
+	for _, wt := range []string{"orso/live", "orso/gone/wt", "orso/broken", "drive/user", "orso2/user"} {
 		systemGit(t, repo, "worktree", "add", "--detach", "-q", filepath.Join(root, wt), "HEAD")
 	}
-	for _, gone := range []string{"orso/gone", "orso/broken/.git", "drive"} {
+	for _, gone := range []string{"orso/gone", "orso/broken/.git", "drive", "orso2"} {
 		if err := os.RemoveAll(filepath.Join(root, gone)); err != nil {
 			t.Fatal(err)
 		}
 	}
+	// Callers may name the folder through a symlink.
+	alias := filepath.Join(t.TempDir(), "alias")
+	if err := os.Symlink(root, alias); err != nil {
+		t.Fatal(err)
+	}
 
-	if err := platform.RemoveWorktreesUnder(repo, filepath.Join(root, "orso")); err != nil {
+	if err := platform.RemoveWorktreesUnder(repo, filepath.Join(alias, "orso")); err != nil {
 		t.Fatal(err)
 	}
 
 	paths := listedWorktrees(t, repo)
-	if !listed(paths, filepath.Join(real, "drive/user")) {
-		t.Fatal("forgot the user's offline worktree:", paths)
+	for _, user := range []string{"drive/user", "orso2/user"} {
+		if !listed(paths, filepath.Join(real, user)) {
+			t.Fatal("forgot the user's offline worktree", user, paths)
+		}
 	}
 	for _, wt := range []string{"orso/live", "orso/gone/wt", "orso/broken"} {
 		if listed(paths, filepath.Join(real, wt)) {
@@ -74,8 +83,30 @@ func TestRemoveWorktreesUnderRemovesOnlyThoseWorktreesAndKeepsTheUsersOfflineOne
 			t.Fatal("kept the folder of", wt)
 		}
 	}
-	if len(paths) != 2 {
+	if len(paths) != 3 {
 		t.Fatal(paths)
+	}
+}
+
+func TestRemoveWorktreesUnderRunsTheProcessWideGit(t *testing.T) {
+	root := t.TempDir()
+	repo := filepath.Join(root, "repo")
+	if err := os.MkdirAll(repo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	systemGit(t, repo, "init", "-q", "-b", "main")
+	systemGit(t, repo, "commit", "-q", "--allow-empty", "-m", "base")
+	systemGit(t, repo, "worktree", "add", "--detach", "-q", filepath.Join(root, "orso/wt"), "HEAD")
+	fake := gittest.UseFake(t)
+
+	if err := platform.RemoveWorktreesUnder(repo, filepath.Join(root, "orso")); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, command := range []string{"worktree list", "worktree remove"} {
+		if !fake.Ran(repo, command) {
+			t.Fatalf("git %s: %v", command, fake.CallsIn(repo))
+		}
 	}
 }
 
@@ -86,11 +117,20 @@ func TestRemoveWorktreesUnderNeverRemovesTheRepoItself(t *testing.T) {
 		t.Fatal(err)
 	}
 	systemGit(t, repo, "init", "-q", "-b", "main")
-	systemGit(t, repo, "commit", "-q", "--allow-empty", "-m", "base")
+	if err := os.WriteFile(filepath.Join(repo, "page.md"), []byte("x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	systemGit(t, repo, "add", ".")
+	systemGit(t, repo, "commit", "-q", "-m", "base")
 
-	_ = platform.RemoveWorktreesUnder(repo, root)
+	err := platform.RemoveWorktreesUnder(repo, root)
 
-	if _, err := os.Stat(filepath.Join(repo, ".git")); err != nil {
-		t.Fatal("removed the repo:", err)
+	for _, kept := range []string{".git", "page.md"} {
+		if _, err := os.Stat(filepath.Join(repo, kept)); err != nil {
+			t.Fatal("removed the repo:", err)
+		}
+	}
+	if err != nil {
+		t.Fatal(err)
 	}
 }

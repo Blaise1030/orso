@@ -113,11 +113,13 @@ func TestWhileGitDownloadsTheStartupPruneWaitsForGit(t *testing.T) {
 func TestStartupSweepRunsTheProcessWideGit(t *testing.T) {
 	repo := previewRepo(t, "true")
 	previewCommit(t, repo, "<h1>Yours</h1>\n")
+	base := filepath.Join(t.TempDir(), "base")
+	gitq(t, repo, "worktree", "add", "--detach", "-q", filepath.Join(base, ".build-1"), "HEAD")
 	fake := gittest.UseFake(t)
 
-	StartupSweep(filepath.Join(t.TempDir(), "base"), t.TempDir(), []string{repo})
+	StartupSweep(base, t.TempDir(), []string{repo})
 
-	if !fake.Ran(repo, "worktree list") {
+	if !fake.Ran(repo, "worktree remove") {
 		t.Fatal(fake.CallsIn(repo))
 	}
 }
