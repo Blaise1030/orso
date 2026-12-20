@@ -15,6 +15,7 @@ import type { Project } from "@/core/types";
 import { isMacDesktop } from "@/lib/desktop";
 import { errorMessage } from "@orso/utils";
 import { GithubAccount } from "@/modules/github";
+import ConnectGithubDialog from "./ConnectGithubDialog.vue";
 import InviteDialog from "./InviteDialog.vue";
 import RepoBrowser from "./RepoBrowser.vue";
 import TemplateGallery from "./TemplateGallery.vue";
@@ -123,11 +124,15 @@ const STATUS_COLOR = {
 } as const satisfies Record<Project["devserver"], string>;
 
 const inviteProject = ref<Project | null>(null);
+const connectProject = ref<Project | null>(null);
 const pendingDelete = ref<Project | null>(null);
 const deleting = ref(false);
 
 function actionsFor(project: Project): DropdownMenuItem[] {
   return [
+    ...(project.repo
+      ? []
+      : [{ label: "Connect to GitHub", icon: "i-hugeicons-github", onSelect: () => (connectProject.value = project) }]),
     { label: "Invite", icon: "i-hugeicons-user-add-01", onSelect: () => (inviteProject.value = project) },
     {
       label: project.local ? "Remove from orso" : "Delete",
@@ -235,9 +240,7 @@ function open(project: Project) {
             <UButton v-bind="BACK" @click="view = 'recent'" />
             <h2 class="text-highlighted text-lg font-medium">Create from a template</h2>
           </div>
-          <TemplateGallery @created="created">
-            <template #heading />
-          </TemplateGallery>
+          <TemplateGallery :heading="false" @created="created" />
         </section>
 
         <section v-else-if="view === 'clone'" class="flex flex-col gap-3" data-testid="home-clone">
@@ -311,24 +314,26 @@ function open(project: Project) {
                   {{ project.repo }}
                 </span>
               </span>
-              <UButton
-                color="neutral"
-                variant="outline"
-                size="sm"
-                label="Open"
-                :to="projectPath(project.id)"
-                :aria-label="`Open ${project.name}`"
-              />
-              <UDropdownMenu :items="actionsFor(project)" :content="{ align: 'end' }">
+              <div class="flex items-center gap-1">
                 <UButton
                   color="neutral"
                   variant="outline"
                   size="sm"
-                  icon="i-hugeicons-more-vertical"
-                  :aria-label="`Actions for ${project.name}`"
-                  @keydown.enter.stop
+                  label="Open"
+                  :to="projectPath(project.id)"
+                  :aria-label="`Open ${project.name}`"
                 />
-              </UDropdownMenu>
+                <UDropdownMenu :items="actionsFor(project)" :content="{ align: 'end' }">
+                  <UButton
+                    color="neutral"
+                    variant="outline"
+                    size="sm"
+                    icon="i-hugeicons-more-vertical"
+                    :aria-label="`Actions for ${project.name}`"
+                    @keydown.enter.stop
+                  />
+                </UDropdownMenu>
+              </div>
             </div>
           </UCard>
         </section>
@@ -345,7 +350,15 @@ function open(project: Project) {
     @update:open="(o) => !o && (inviteProject = null)"
   />
 
+  <ConnectGithubDialog
+    v-if="connectProject"
+    :open="connectProject !== null"
+    :project="connectProject"
+    @update:open="(o) => !o && (connectProject = null)"
+  />
+
   <UModal
+    :ui="{ content: 'max-w-md' }"
     :open="pendingDelete !== null"
     :title="pendingDelete?.local ? `Remove ${pendingDelete?.name} from orso?` : `Delete ${pendingDelete?.name}?`"
     :description="

@@ -1,0 +1,215 @@
+package projects
+
+import (
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/Blaise1030/orso/wails/platform/gittest"
+)
+
+// Connect to GitHub (docs/specs/2026-12-19-github-connect.md): POST /api/projects/{id}/github.
+
+type connectApp struct {
+	testApp
+	gh     *fakeGitHub
+	remote string // the stand-in for GitHub: <remote>/<owner>/<name>.git
+}
+
+// connectSetup is the router with a template project "site" and a file:// GitHub at remote.
+func connectSetup(t *testing.T) (connectApp, string) {
+	t.Helper()
+	remote := t.TempDir()
+	gitURL := "file://" + remote
+	reg := Open(t.TempDir(), Options{Assets: testAssets(t), Settings: fakeSettings{},
+		TemplateRepo: TemplateRepo(gittest.SeedTemplates(t, t.TempDir())), GitURL: gitURL})
+	gh := &fakeGitHub{identity: OrsoIdentity(), gitURL: gitURL, noPush: map[string]bool{}}
+	mux := http.NewServeMux()
+	Register(mux, reg, gh, fakeRuntime{reg})
+	a := connectApp{testApp{reg, mux}, gh, remote}
+	id := a.create(t, "Site")["id"].(string)
+	return a, filepath.Join(reg.dir, id)
+}
+
+// bare makes an empty bare repo for owner/name, as GitHub's create does.
+func (a connectApp) bare(t *testing.T, repo string) string {
+	t.Helper()
+	dir := filepath.Join(a.remote, repo+".git")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitCLI(t, dir, "init", "-q", "--bare")
+	return dir
+}
+
+func (a connectApp) connect(repo string) (int, map[string]any) {
+	return a.call("POST", "/api/projects/site/github", map[string]any{"repo": repo})
+}
+
+func reason(body map[string]any) any {
+	if e, ok := body["error"].(map[string]any); ok {
+		return e["reason"]
+	}
+	return nil
+}
+
+func originURL(t *testing.T, dir string) string {
+	t.Helper()
+	out, _ := exec.Command("git", "-C", dir, "config", "--get", "remote.origin.url").Output()
+	return strings.TrimSpace(string(out))
+}
+
+// F1.4: an empty repo gets origin, the local main pushed with -u, and origin/HEAD set to it.
+func TestConnectToAnEmptyRepoAddsOriginAndUploadsMain(t *testing.T) {
+	a, dir := connectSetup(t)
+	bare := a.bare(t, "ada/site")
+
+	status, body := a.connect("ada/site")
+	if status != http.StatusOK || body["uploaded"] != true {
+		t.Fatal(status, body)
+	}
+	if project, _ := body["project"].(map[string]any); project["repo"] != "ada/site" || project["id"] != "site" {
+		t.Fatal("project", body)
+	}
+	if got := originURL(t, dir); got != "file://"+a.remote+"/ada/site.git" {
+		t.Fatal("origin", got)
+	}
+	if local, remote := gitCLI(t, dir, "rev-parse", "main"), gitCLI(t, bare, "rev-parse", "main"); local != remote {
+		t.Fatalf("remote main %s, local main %s", remote, local)
+	}
+	if got := gitCLI(t, dir, "rev-parse", "--abbrev-ref", "main@{upstream}"); got != "origin/main" {
+		t.Fatal("upstream", got)
+	}
+	if got := gitCLI(t, dir, "symbolic-ref", "refs/remotes/origin/HEAD"); got != "refs/remotes/origin/main" {
+		t.Fatal("origin/HEAD", got)
+	}
+	// The card reads the repo from origin.
+	if got := a.list(t)[0].(map[string]any)["repo"]; got != "ada/site" {
+		t.Fatal("list", got)
+	}
+}
+
+// F2.5: a repo the writer can't push to is refused before origin is touched.
+func TestConnectRefusesARepoWithoutPushAccess(t *testing.T) {
+	a, dir := connectSetup(t)
+	a.bare(t, "acme/site")
+	a.gh.noPush["acme/site"] = true
+
+	status, body := a.connect("acme/site")
+	if status != http.StatusForbidden || reason(body) != "no_push_access" {
+		t.Fatal(status, body)
+	}
+	if got := originURL(t, dir); got != "" {
+		t.Fatal("origin added", got)
+	}
+}
+
+// F2.6: an origin pointing anywhere else is kept as it is; the same repo as origin passes.
+func TestConnectRefusesAProjectWithAnotherOrigin(t *testing.T) {
+	a, dir := connectSetup(t)
+	a.bare(t, "ada/site")
+	gitlab := "https://gitlab.com/ada/site.git"
+	gitCLI(t, dir, "remote", "add", "origin", gitlab)
+
+	status, body := a.connect("ada/site")
+	if status != http.StatusConflict || reason(body) != "has_origin" {
+		t.Fatal(status, body)
+	}
+	if got := originURL(t, dir); got != gitlab {
+		t.Fatal("origin changed", got)
+	}
+
+	gitCLI(t, dir, "remote", "set-url", "origin", "file://"+a.remote+"/ada/site.git")
+	if status, body := a.connect("ada/site"); status != http.StatusOK || body["uploaded"] != true {
+		t.Fatal("same repo as origin", status, body)
+	}
+}
+
+// Until linking a non-empty repo lands (slice 2), one with branches is refused, nothing is
+// pushed and the origin connect added is removed again.
+func TestConnectRefusesANonEmptyRepoAndRemovesTheOriginItAdded(t *testing.T) {
+	a, dir := connectSetup(t)
+	bare := a.bare(t, "ada/other")
+	seed := t.TempDir()
+	gitCLI(t, seed, "init", "-q", "-b", "main")
+	gitCLI(t, seed, "-c", "user.name=G", "-c", "user.email=g@example.com", "commit", "-q", "--allow-empty", "-m", "README")
+	gitCLI(t, seed, "push", "-q", bare, "main")
+	before := gitCLI(t, bare, "rev-parse", "main")
+
+	status, body := a.connect("ada/other")
+	if status != http.StatusConflict || reason(body) != "unrelated_history" {
+		t.Fatal(status, body)
+	}
+	if got := originURL(t, dir); got != "" {
+		t.Fatal("origin kept", got)
+	}
+	if refs := gitCLI(t, dir, "for-each-ref", "refs/remotes/origin"); refs != "" {
+		t.Fatal("fetched refs kept", refs)
+	}
+	if got := gitCLI(t, bare, "rev-parse", "main"); got != before {
+		t.Fatal("remote changed", got)
+	}
+}
+
+// GitHub names ignore case: an origin naming the same repo in other case is the same repo.
+func TestConnectTakesAnOriginThatDiffersOnlyInCase(t *testing.T) {
+	a, dir := connectSetup(t)
+	a.bare(t, "Ada/Site")
+	gitCLI(t, dir, "remote", "add", "origin", "file://"+a.remote+"/Ada/Site.git")
+	if status, body := a.connect("ada/site"); status != http.StatusOK || body["uploaded"] != true {
+		t.Fatal(status, body)
+	}
+}
+
+// A push that fails (here: no local main) keeps origin, so connecting again retries the upload.
+func TestConnectKeepsOriginWhenTheUploadFails(t *testing.T) {
+	a, dir := connectSetup(t)
+	a.bare(t, "ada/site")
+	gitCLI(t, dir, "branch", "-m", "main", "trunk")
+
+	if status, body := a.connect("ada/site"); status != http.StatusInternalServerError || errCode(body) != "GIT_ERR" {
+		t.Fatal(status, body)
+	}
+	if got := originURL(t, dir); got != "file://"+a.remote+"/ada/site.git" {
+		t.Fatal("origin", got)
+	}
+}
+
+// A project whose .git is gone must not borrow a repo around it: nothing is added or pushed there.
+func TestConnectRefusesAProjectWithoutItsOwnRepo(t *testing.T) {
+	a, dir := connectSetup(t)
+	bare := a.bare(t, "ada/site")
+	// An empty .git folder isn't a repo: git skips it and looks further up.
+	if err := os.RemoveAll(filepath.Join(dir, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	outer := a.reg.dir
+	gitCLI(t, outer, "init", "-q", "-b", "main")
+	gitCLI(t, outer, "-c", "user.name=G", "-c", "user.email=g@example.com", "commit", "-q", "--allow-empty", "-m", "outer")
+
+	if status, body := a.connect("ada/site"); status != http.StatusBadRequest {
+		t.Fatal(status, body)
+	}
+	if got := originURL(t, outer); got != "" {
+		t.Fatal("origin added to the outer repo", got)
+	}
+	if refs := gitCLI(t, bare, "for-each-ref"); refs != "" {
+		t.Fatal("pushed", refs)
+	}
+}
+
+func TestConnectNeedsARepo(t *testing.T) {
+	a, _ := connectSetup(t)
+	if status, body := a.call("POST", "/api/projects/site/github", map[string]any{}); status != http.StatusBadRequest {
+		t.Fatal(status, body)
+	}
+	if status, body := a.call("POST", "/api/projects/nope/github", map[string]any{"repo": "ada/site"}); status != http.StatusNotFound {
+		t.Fatal(status, body)
+	}
+}

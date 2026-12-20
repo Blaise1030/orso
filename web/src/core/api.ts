@@ -45,6 +45,7 @@ import {
   type DeviceStart,
   type DevicePoll,
   type FileContent,
+  type ConnectResult,
   type GithubRepo,
   type GithubStatus,
   type Health,
@@ -313,6 +314,9 @@ export function createApi(
       }),
     cloneProject: (repo: string, name?: string) =>
       json<Project>("POST", "/api/github/clone", { body: name ? { repo, name } : { repo } }),
+    /** Link a project to GitHub repo `owner/name`; uploads its live branch when GitHub has none. */
+    connectProject: (id: string, repo: string) =>
+      json<ConnectResult>("POST", `/api/projects/${enc(id)}/github`, { body: { repo } }),
     /** Open a git repository already on this machine, where it is (an existing project when it's open). */
     openLocalProject: (path: string) => json<Project>("POST", "/api/projects/open", { body: { path } }),
     /** The Mac app's native folder picker; `path` is null when cancelled. 404 outside the Mac app. */
@@ -386,6 +390,9 @@ export function createApi(
     githubSignOut: () => json<{ signedOut: true }>("POST", "/api/github/signout"),
     githubRepos: async (): Promise<GithubRepo[]> =>
       (await json<{ repos: GithubRepo[] }>("GET", "/api/github/repos")).repos,
+    /** A new, empty repo under the signed-in account. */
+    githubCreateRepo: (name: string, isPrivate: boolean) =>
+      json<GithubRepo>("POST", "/api/github/repos", { body: { name, private: isPrivate } }),
     dismissProtectionHint: (id: string) =>
       json<{ dismissed: true }>("POST", `/api/projects/${enc(id)}/protection-hint/dismiss`),
     /** Write starter `orso.json` + skills, then start the preview. */

@@ -6,7 +6,13 @@
     "alpha": "Alpha",
     "skipToContent": "跳到主要内容",
     "editThisPage": "编辑此页面",
-    "language": "语言"
+    "language": "语言",
+    "cookies": {
+      "text": "我们会统计访问量来改进本网站。经您同意，我们还会设置 Cookie，以便识别您再次访问。",
+      "privacy": "隐私",
+      "accept": "接受",
+      "decline": "拒绝"
+    }
   },
   "nav": {
     "product": "产品",

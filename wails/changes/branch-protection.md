@@ -7,15 +7,18 @@ does it once in GitHub.
 
 ## When orso shows the hint
 
-After **Share preview**, orso asks GitHub about `main` in two ways at once: classic
-branch protection (`GET /repos/{owner}/{repo}/branches/main/protection`) and repository
-rulesets (`GET /repos/{owner}/{repo}/rules/branches/main`).
+After **Share preview**, orso asks GitHub about `main` in two ways at once: the branch's
+`protected` flag (`GET /repos/{owner}/{repo}/branches/main`) and repository rulesets
+(`GET /repos/{owner}/{repo}/rules/branches/main`). Neither needs admin access.
 
 | GitHub answers | Meaning | Hint |
 |----------------|---------|------|
-| classic 200, or a ruleset with a "require a pull request" rule | `main` is protected | hidden |
-| classic 404 "Branch not protected", and no ruleset requires a pull request | `main` is unprotected | shown |
-| 403, 404 "Not Found", any error, or no answer within 3 seconds | you are not an admin, or GitHub did not say | hidden |
+| `protected: true`, or a ruleset with a "require a pull request" rule | `main` is protected | hidden |
+| `protected: false`, and no ruleset requires a pull request | `main` is unprotected | shown |
+| any error, or no answer within 3 seconds | GitHub did not say | hidden |
+
+GitHub sets `protected` for a classic protection rule and for any ruleset on `main`, even
+one that doesn't require a pull request.
 
 **Dismiss** hides the hint for that project for good. orso remembers it in the
 project registry (`{projects-dir}/.orso/projects.json`), so it stays hidden after a

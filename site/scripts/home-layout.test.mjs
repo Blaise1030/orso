@@ -46,6 +46,15 @@ test("hero keeps the headline and speaks to the developer", () => {
   assert.match(source, /path\("\/try\/"\)/);
 });
 
+test("hero painting offers smaller copies and loads the large paint first", () => {
+  assert.match(read("src/components/sections/Hero.astro"), /paintingSrcSet\("daybreak"\)/);
+  assert.match(read("src/components/vue/HeroLandscape.vue"), /hero-peaks-soft[\s\S]*fetchpriority="high"/);
+  assert.match(read("src/lib/paintings.ts"), /daybreak: \[640, 960, 1280, 1920\]/);
+  for (const width of [640, 960, 1280]) {
+    assert.ok(existsSync(resolve(root, `public/paintings/alpine-daybreak-${width}.webp`)), `alpine-daybreak-${width}.webp`);
+  }
+});
+
 test("task story has four ordered steps with real shots", () => {
   const story = messages().home.taskStory;
   assert.equal(story.title, "How a post goes live");

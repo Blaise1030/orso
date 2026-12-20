@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Blaise1030/orso/wails/gitshim"
 	"github.com/Blaise1030/orso/wails/platform"
 )
 
@@ -200,6 +201,23 @@ func TestServeDefaults(t *testing.T) {
 	}
 	if cfg, _ := parseServe([]string{"--no-auth"}, io.Discard); cfg.Token != "" {
 		t.Fatal("--no-auth must not generate a token")
+	}
+}
+
+// F1.4 and F1.6 wiring: `orso serve` takes the app slug from its flag or the environment, and
+// hands it to the daemon; unset, there is none.
+func TestServeReadsTheAppSlug(t *testing.T) {
+	clearEnv(t)
+	if cfg, _ := parseServe(nil, io.Discard); cfg.Github.AppSlug != "" || serverConfig(cfg).Github.AppSlug != "" {
+		t.Fatalf("%+v", cfg.Github)
+	}
+	cfg, err := parseServe([]string{"--github-app-slug", "flagslug"}, io.Discard)
+	if err != nil || cfg.Github.AppSlug != "flagslug" || serverConfig(cfg).Github.AppSlug != "flagslug" {
+		t.Fatalf("%v %+v", err, cfg.Github)
+	}
+	t.Setenv("ORSO_GITHUB_APP_SLUG", "envslug")
+	if cfg, _ := parseServe(nil, io.Discard); cfg.Github.AppSlug != "envslug" {
+		t.Fatalf("%+v", cfg.Github)
 	}
 }
 
@@ -491,8 +509,8 @@ func TestSwitchWithoutArgumentsIsNotHeadMoving(t *testing.T) {
 // Go-only: denied commands never reach git through the binary either.
 func TestDeniedCommandsNeverRunGit(t *testing.T) {
 	log := filepath.Join(t.TempDir(), "git.log")
-	for _, args := range [][]string{{"push"}, {"-c", "alias.x=!touch /tmp/x", "x"}, {"reset", "--hard"}} {
-		if code, _, stderr := runShim(t, log, args, true); code != 1 || stderr != "orso: that git command is not allowed from the assistant\n" {
+	for args, want := range map[string]string{"push": gitshim.ConnectMsg, "-c alias.x=!touch /tmp/x x": gitshim.DeniedMsg, "reset --hard": gitshim.DeniedMsg} {
+		if code, _, stderr := runShim(t, log, strings.Fields(args), true); code != 1 || stderr != want+"\n" {
 			t.Errorf("%v: %d %q", args, code, stderr)
 		}
 	}

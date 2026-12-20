@@ -75,6 +75,7 @@ export interface SocketLike {
   onclose: ((ev: unknown) => void) | null;
   onerror: ((ev: unknown) => void) | null;
   close(): void;
+  send(data: string): void;
 }
 export type SocketFactory = (url: string) => SocketLike;
 
@@ -100,6 +101,8 @@ export interface EventSocket {
   /** Drop any backoff and reconnect immediately (the "Retry" button). */
   retryNow(): void;
   close(): void;
+  /** Watch this project's files (`fs.change`), or none; kept across reconnects. */
+  watch(projectId: string | null): void;
   readonly status: ConnectionStatus;
 }
 
@@ -120,6 +123,12 @@ export function createEventSocket(opts: EventSocketOptions): EventSocket {
   let delay = initialDelay;
   let everOpened = false;
   let closed = true;
+  let watched: string | null = null;
+  let live = false; // the current socket is open
+
+  function sendWatch() {
+    if (socket && live) socket.send(JSON.stringify({ type: "watch", projectId: watched ?? "" }));
+  }
 
   function setStatus(next: ConnectionStatus) {
     if (next === status) return;
@@ -153,8 +162,11 @@ export function createEventSocket(opts: EventSocketOptions): EventSocket {
       return;
     }
     socket = s;
+    live = false;
     s.onopen = () => {
       if (socket !== s) return;
+      live = true;
+      if (watched) sendWatch();
       const reconnected = everOpened;
       everOpened = true;
       failures = 0;
@@ -200,6 +212,11 @@ export function createEventSocket(opts: EventSocketOptions): EventSocket {
       delay = initialDelay;
       setStatus("connecting");
       open();
+    },
+    watch(projectId) {
+      if (projectId === watched) return;
+      watched = projectId;
+      sendWatch();
     },
     retryNow() {
       closed = false;

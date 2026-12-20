@@ -147,7 +147,7 @@ type runtime struct {
 
 func (rt runtime) watch(id string) {
 	if p, ok := rt.reg.Get(id); ok {
-		if err := rt.watcher.Start(id, p.Dir); err != nil {
+		if err := rt.watcher.Resume(id, p.Dir); err != nil {
 			fmt.Fprintf(os.Stderr, "orso: cannot watch %s: %v\n", id, err)
 		}
 	}

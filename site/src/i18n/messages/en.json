@@ -6,7 +6,13 @@
     "alpha": "Alpha",
     "skipToContent": "Skip to content",
     "editThisPage": "Edit this page",
-    "language": "Language"
+    "language": "Language",
+    "cookies": {
+      "text": "We count visits to improve this site. With your OK we also set cookies to tell when you come back.",
+      "privacy": "Privacy",
+      "accept": "Accept",
+      "decline": "Decline"
+    }
   },
   "nav": {
     "product": "Product",
@@ -845,8 +851,8 @@
       "on-night": "On night"
     },
     "socialCard": "Social card",
-    "socialCardNote": "1200 × 630 PNG, used when a link to the site is shared.",
-    "socialCardAlt": "The Orso social card",
+    "socialCardNote": "1200 × 675 PNG, used when a link to the site is shared.",
+    "socialCardAlt": "Orso windows editing a launch-week page and previewing a furniture site",
     "download": "Download {format}",
     "usageTitle": "Using the brand",
     "usage": {

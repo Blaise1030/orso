@@ -44,21 +44,26 @@ func TestRealGithubRoutesNameMasterAsTheLiveBranch(t *testing.T) {
 		t.Fatalf("created PR: %v", created)
 	}
 	seen := p.gh.seen()
-	for _, want := range []string{"GET /repos/acme/site/branches/master/protection", "GET /repos/acme/site/rules/branches/master"} {
+	// Only the protection check reads the branch while sharing; sync's tip read comes later.
+	for _, want := range []string{"GET /repos/acme/site/branches/master", "GET /repos/acme/site/rules/branches/master"} {
 		if !slices.Contains(seen, want) {
 			t.Fatalf("no %q in %q", want, seen)
 		}
 	}
+	asked := len(seen)
 
 	// Get latest's "anything new?" asks GitHub for master's tip.
 	if s, v := p.call(t, "GET", "/api/changes/sync?project="+p.id, nil); s != 200 {
 		t.Fatal(s, v)
 	}
 	seen = p.gh.seen()
-	if !slices.Contains(seen, "GET /repos/acme/site/branches/master") {
-		t.Fatalf("master's tip never asked: %q", seen)
+	if !slices.Contains(seen[asked:], "GET /repos/acme/site/branches/master") {
+		t.Fatalf("master's tip never asked: %q", seen[asked:])
 	}
 	for _, r := range seen {
+		if strings.Contains(r, "/protection") {
+			t.Fatalf("asked for classic protection, which needs Administration: %q", seen)
+		}
 		if strings.Contains(r, "/branches/main") {
 			t.Fatalf("asked for main: %q", seen)
 		}

@@ -1,6 +1,6 @@
 # Painted backdrops
 
-*Alpine Daybreak* (`alpine-daybreak.webp`) and *Hilltown at Dusk* (`hilltown-dusk.webp`) are original landscapes generated with AI-written drawing code for Orso in 2026. Both are 1920 × 1080 WebP images.
+*Alpine Daybreak* (`alpine-daybreak.webp`) and *Hilltown at Dusk* (`hilltown-dusk.webp`) are original landscapes generated with AI-written drawing code for Orso in 2026. Both are 1920 × 1080 WebP images. The hero also ships `alpine-daybreak-640.webp`, `alpine-daybreak-960.webp` and `alpine-daybreak-1280.webp` so smaller screens do not download the full file.
 
 The same drawing technique produced *Cedar Pass* (`cedar-pass.webp`, 1440 × 960) for the walkthrough and *Amber Valley* (`amber-valley.webp`) and *Moonlit Inlet* (`moonlit-inlet.webp`), both 1200 × 960, for the feature cards.
 

@@ -11,7 +11,7 @@ const url = computed(() => collaboratorsUrl(props.repo));
 </script>
 
 <template>
-  <UModal v-model:open="open" title="Invite a teammate" :description="`Share ${name} in three steps.`">
+  <UModal v-model:open="open" :ui="{ content: 'max-w-md' }" title="Invite a teammate" :description="`Share ${name} in three steps.`">
     <template #body>
       <ol class="text-default grid list-decimal gap-2 pl-5 text-sm">
         <li>Add your teammate on GitHub</li>

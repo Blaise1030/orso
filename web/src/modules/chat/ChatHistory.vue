@@ -136,6 +136,7 @@ function confirmDelete() {
   </UPopover>
 
   <UModal
+    :ui="{ content: 'max-w-md' }"
     :open="pendingDelete !== null"
     title="Delete this chat?"
     :description="`“${pendingDelete ? titleOf(pendingDelete) : ''}” and its messages will be removed. Changes your assistant made to your site stay.`"

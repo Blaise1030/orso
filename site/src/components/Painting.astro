@@ -20,5 +20,6 @@ const { width, height } = paintingSize(id);
   aria-hidden="true"
   decoding="async"
   loading={eager ? "eager" : "lazy"}
+  fetchpriority={eager ? "high" : "low"}
   class:list={["absolute inset-0 size-full object-cover", className]}
 />

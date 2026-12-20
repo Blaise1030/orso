@@ -115,3 +115,18 @@ export const paintingSize = (id: PaintingId) => {
   const { width, height } = paintings[id];
   return { width, height };
 };
+
+/** Smaller copies of the hero painting, so a phone does not download the 1920 px file. */
+const paintingWidths: Partial<Record<PaintingId, readonly number[]>> = {
+  daybreak: [640, 960, 1280, 1920],
+};
+
+/** `srcset` for a painting that has smaller copies; otherwise `undefined`. */
+export const paintingSrcSet = (id: PaintingId) => {
+  const widths = paintingWidths[id];
+  if (!widths) return undefined;
+  const file = paintings[id].file.replace(/\.webp$/, "");
+  return widths
+    .map((width) => (width === paintings[id].width ? `${paintingUrl(id)} ${width}w` : `/paintings/${file}-${width}.webp ${width}w`))
+    .join(", ");
+};

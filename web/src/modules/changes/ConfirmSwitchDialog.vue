@@ -21,6 +21,7 @@ async function confirm() {
 
 <template>
   <UModal
+    :ui="{ content: 'max-w-md' }"
     :open="store.pendingSwitch !== null"
     :close="false"
     :content="content"

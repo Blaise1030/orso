@@ -4,6 +4,7 @@ import { ClientRouter } from "astro:transitions";
 import UButton from "@nuxt/ui/components/Button.vue";
 import Footer from "../components/Footer.astro";
 import EditorMode from "../components/vue/EditorMode.vue";
+import CookieBanner from "../components/vue/CookieBanner.vue";
 import Wordmark from "../components/Wordmark.astro";
 import DownloadButton from "../components/vue/DownloadButton.vue";
 import LocaleMenu from "../components/vue/LocaleMenu.vue";
@@ -95,7 +96,7 @@ const languages = localeKeys.map((key) => ({
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={ogImage} />
     {image === site.ogImage && <meta property="og:image:width" content="1200" />}
-    {image === site.ogImage && <meta property="og:image:height" content="630" />}
+    {image === site.ogImage && <meta property="og:image:height" content="675" />}
     <meta property="og:image:alt" content={imageAlt} />
     {published && <meta property="article:published_time" content={published} />}
     <meta name="twitter:card" content="summary_large_image" />
@@ -145,7 +146,7 @@ const languages = localeKeys.map((key) => ({
                       color="neutral"
                       variant="ghost"
                       class:list={[
-                        "text-small font-normal transition-colors duration-quick ease-gentle hover:bg-transparent hover:text-ink focus-visible:bg-transparent",
+                        "header-quiet text-small font-normal transition-colors duration-quick ease-gentle hover:bg-transparent hover:text-ink focus-visible:bg-transparent",
                         current ? "text-ink" : "text-muted",
                       ]}
                       aria-current={current ? "page" : undefined}
@@ -163,7 +164,7 @@ const languages = localeKeys.map((key) => ({
               icon="i-simple-icons-github"
               color="neutral"
               variant="ghost"
-              class="press shrink-0"
+              class="header-quiet press shrink-0"
               target="_blank"
               rel="noopener noreferrer"
             />
@@ -177,10 +178,18 @@ const languages = localeKeys.map((key) => ({
     <main id="main" class="flex-1 has-[>[data-fill]]:flex has-[>[data-fill]]:flex-col"><slot /></main>
 
     {footer && <Footer />}
+    <CookieBanner
+      client:idle
+      transition:persist
+      privacyHref="/privacy/"
+      labels={{ text: t("site.cookies.text"), privacy: t("site.cookies.privacy"), accept: t("site.cookies.accept"), decline: t("site.cookies.decline") }}
+    />
     {editor && <EditorMode client:idle label={t("site.editThisPage")} href={`${path("/try/")}?path=${encodeURIComponent(Astro.url.pathname)}`} />}
 
     <script>
       import { bindSmoothScroll } from "../lib/smoothScroll";
+      import { startAnalytics } from "../lib/analytics";
+      startAnalytics();
       document.addEventListener("astro:page-load", bindSmoothScroll);
 
       document.addEventListener("astro:page-load", () => {

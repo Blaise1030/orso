@@ -38,6 +38,7 @@ async function confirm() {
 
 <template>
   <UModal
+    :ui="{ content: 'max-w-md' }"
     :open="change !== null"
     :content="content"
     :title="change ? `Delete “${change.title}”?` : ''"

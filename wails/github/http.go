@@ -1,6 +1,7 @@
 package github
 
 import (
+	"encoding/json"
 	"net/http"
 
 	"github.com/Blaise1030/orso/wails/platform"
@@ -22,6 +23,7 @@ func Register(mux *http.ServeMux, auth *Auth, projects IdentityApplier) {
 	mux.HandleFunc("POST /api/github/device/poll", h.devicePoll)
 	mux.HandleFunc("POST /api/github/signout", h.signOut)
 	mux.HandleFunc("GET /api/github/repos", h.repos)
+	mux.HandleFunc("POST /api/github/repos", h.createRepo)
 }
 
 type handlers struct {
@@ -84,4 +86,18 @@ func (h handlers) repos(w http.ResponseWriter, r *http.Request) {
 		ApplyCurrent(h.auth, h.projects)
 	}
 	platform.Reply(w, http.StatusOK, map[string]any{"repos": repos}, err)
+}
+
+// POST /api/github/repos {name, private} → 201 RepoInfo: a new, empty repo under the account.
+func (h handlers) createRepo(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Name    string `json:"name"`
+		Private bool   `json:"private"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		platform.Reply(w, 0, nil, platform.BadReq(`expected JSON body {"name": string, "private": bool}`))
+		return
+	}
+	repo, err := h.auth.CreateRepo(req.Name, req.Private)
+	platform.Reply(w, http.StatusCreated, repo, err)
 }
