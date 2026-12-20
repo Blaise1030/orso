@@ -154,25 +154,31 @@ func TestSafeRouteRejectsTraversal(t *testing.T) {
 	}
 }
 
-func TestStartupSweepRemovesLeftoversAndPrunesWorktrees(t *testing.T) {
+func TestStartupSweepRemovesLeftoversAndTheirWorktreesOnly(t *testing.T) {
 	root := t.TempDir()
 	tmp, base, repo := filepath.Join(root, "tmp"), filepath.Join(root, "state/conflict-previews"), filepath.Join(root, "repo")
 	os.MkdirAll(repo, 0o755)
 	gitq(t, repo, "init", "-q", "-b", "main")
 	gitq(t, repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "base")
-	gitq(t, repo, "worktree", "add", "--detach", "-q", filepath.Join(tmp, "orso-conflict-previews/.build-1"), "HEAD")
+	mine := offlineWorktree(t, repo)
+	for _, wt := range []string{filepath.Join(tmp, "orso-conflict-previews/.build-1"), filepath.Join(tmp, "wb-preview-old"), filepath.Join(base, ".build-2")} {
+		gitq(t, repo, "worktree", "add", "--detach", "-q", wt, "HEAD")
+	}
 	os.MkdirAll(filepath.Join(base, "0123/assets"), 0o755)
 	os.MkdirAll(filepath.Join(tmp, "wb-preview-abc/dist"), 0o755)
 	os.MkdirAll(filepath.Join(tmp, "unrelated"), 0o755)
 	write(t, filepath.Join(tmp, "wb-preview-file"), "not a dir")
 	StartupSweep(base, tmp, []string{repo})
-	if exists(base) || exists(filepath.Join(tmp, "orso-conflict-previews")) || exists(filepath.Join(tmp, "wb-preview-abc")) {
+	if exists(base) || exists(filepath.Join(tmp, "orso-conflict-previews")) || exists(filepath.Join(tmp, "wb-preview-abc")) || exists(filepath.Join(tmp, "wb-preview-old")) {
 		t.Fatal("left over")
 	}
 	if !exists(filepath.Join(tmp, "unrelated")) || !exists(filepath.Join(tmp, "wb-preview-file")) {
 		t.Fatal("swept something unrelated")
 	}
-	if wt := gitq(t, repo, "worktree", "list", "--porcelain"); strings.Count(wt, "worktree ") != 1 {
+	if !listsWorktree(t, repo, mine) {
+		t.Fatal("the sweep forgot the user's offline worktree")
+	}
+	if wt := gitq(t, repo, "worktree", "list", "--porcelain"); strings.Count(wt, "worktree ") != 2 {
 		t.Fatal(wt)
 	}
 }

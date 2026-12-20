@@ -3,6 +3,7 @@ package changes
 // src/changes/conflict_preview.rs, conflicts.rs and mod.rs managed-git tests.
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -71,9 +72,11 @@ func TestWhileGitDownloadsAPreviewCachesNothingAndBuildsOnceGitIsReady(t *testin
 func TestWhileGitDownloadsTheStartupPruneWaitsForGit(t *testing.T) {
 	repo := previewRepo(t, "true")
 	previewCommit(t, repo, "<h1>Yours</h1>\n")
-	stale := filepath.Join(t.TempDir(), "stale")
+	base := filepath.Join(t.TempDir(), "previews")
+	stale := filepath.Join(base, "stale")
 	gitq(t, repo, "worktree", "add", "--detach", "-q", stale, "HEAD")
 	os.RemoveAll(stale)
+	mine := offlineWorktree(t, repo)
 	// Not gitq: the prune can delete .git/worktrees mid-list, failing the list; -1 makes eventually retry.
 	listed := func() int {
 		out, err := exec.Command("git", "-C", repo, "worktree", "list", "--porcelain").Output()
@@ -82,7 +85,7 @@ func TestWhileGitDownloadsTheStartupPruneWaitsForGit(t *testing.T) {
 		}
 		return strings.Count(string(out), "worktree ")
 	}
-	m := NewConflictPreviews(filepath.Join(t.TempDir(), "previews"), gitAwareBuilder, httptestOpener)
+	m := NewConflictPreviews(base, gitAwareBuilder, httptestOpener)
 	events := &platform.EventBus{}
 	gittest.Use(t, platform.NotReadyGit())
 	task := m.RerunWhenGitReady(events)
@@ -90,7 +93,7 @@ func TestWhileGitDownloadsTheStartupPruneWaitsForGit(t *testing.T) {
 
 	m.Startup([]string{repo})
 
-	if listed() != 2 {
+	if listed() != 3 {
 		t.Fatal("pruned without git")
 	}
 	if m.gitWait.Lines() != 1 {
@@ -99,20 +102,59 @@ func TestWhileGitDownloadsTheStartupPruneWaitsForGit(t *testing.T) {
 	fake := gittest.New(t)
 	platform.SetGitBin(platform.ManagedGit(fake.Launcher))
 	events.Emit(platform.GitReady, nil)
-	eventually(t, "the prune runs once git is ready", func() bool { return listed() == 1 })
-	if !fake.Ran(repo, "worktree prune") {
+	eventually(t, "the prune runs once git is ready", func() bool { return listed() == 2 })
+	if !fake.Ran(repo, "worktree remove") {
 		t.Fatal(fake.CallsIn(repo))
+	}
+	if !listsWorktree(t, repo, mine) {
+		t.Fatal("the prune forgot the user's offline worktree")
 	}
 }
 
-func TestStartupSweepPrunesWithTheProcessWideGit(t *testing.T) {
+// The startup cleanup that waited for git removes worktrees under the previews folder, where a
+// conflict preview may be building by then: it must wait for that build, not remove its worktree.
+func TestTheStartupCleanupThatWaitedForGitLeavesARunningBuildAlone(t *testing.T) {
 	repo := previewRepo(t, "true")
 	previewCommit(t, repo, "<h1>Yours</h1>\n")
+	building, finish := make(chan string), make(chan struct{})
+	survived := make(chan bool, 1)
+	builder := func(repo, revision, out string, timeout time.Duration) error {
+		wt := filepath.Join(filepath.Dir(out), ".build-live")
+		gitq(t, repo, "worktree", "add", "--detach", "-q", wt, revision)
+		building <- wt
+		<-finish
+		survived <- exists(filepath.Join(wt, ".git"))
+		return errors.New("done")
+	}
+	m := NewConflictPreviews(filepath.Join(t.TempDir(), "previews"), builder, httptestOpener)
+	m.swept, m.waitingPrunes = []string{m.Base}, []string{repo}
+	go m.Prepare(repo, "s", SourceYours, "HEAD")
+	<-building
+
+	cleaned := make(chan struct{})
+	go func() { m.gitReady(); close(cleaned) }()
+	select {
+	case <-cleaned:
+	case <-time.After(2 * time.Second):
+	}
+	close(finish)
+
+	if !<-survived {
+		t.Fatal("the startup cleanup removed a running build's worktree")
+	}
+	<-cleaned
+}
+
+func TestStartupSweepRunsTheProcessWideGit(t *testing.T) {
+	repo := previewRepo(t, "true")
+	previewCommit(t, repo, "<h1>Yours</h1>\n")
+	base := filepath.Join(t.TempDir(), "base")
+	gitq(t, repo, "worktree", "add", "--detach", "-q", filepath.Join(base, ".build-1"), "HEAD")
 	fake := gittest.UseFake(t)
 
-	StartupSweep(filepath.Join(t.TempDir(), "base"), t.TempDir(), []string{repo})
+	StartupSweep(base, t.TempDir(), []string{repo})
 
-	if !fake.Ran(repo, "worktree prune") {
+	if !fake.Ran(repo, "worktree remove") {
 		t.Fatal(fake.CallsIn(repo))
 	}
 }

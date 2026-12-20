@@ -64,7 +64,7 @@ func verdictOf(t *testing.T, st SyncState, dir string) (int, int) {
 	return v, n
 }
 
-func TestRemoveWorktreePrunesAMissingSite(t *testing.T) {
+func TestRemoveWorktreeForgetsAMissingSiteAndKeepsTheUsersOfflineWorktree(t *testing.T) {
 	tmp := t.TempDir()
 	project := filepath.Join(tmp, "project")
 	os.MkdirAll(project, 0o755)
@@ -72,13 +72,18 @@ func TestRemoveWorktreePrunesAMissingSite(t *testing.T) {
 	write(t, filepath.Join(project, "page.md"), "x\n")
 	sh(t, project, "add", ".")
 	sh(t, project, "commit", "-qm", "base")
+	mine := offlineWorktree(t, project)
 	chat := filepath.Join(tmp, "chat")
 	site := filepath.Join(chat, "site")
 	sh(t, project, "worktree", "add", "--detach", "--quiet", site, "HEAD")
+	listed := filepath.Join(must(filepath.EvalSymlinks(tmp)), "chat", "site")
 	os.RemoveAll(site)
 	RemoveWorktree(project, chat)
-	if list := sh(t, project, "worktree", "list", "--porcelain"); strings.Contains(list, site) || exists(chat) {
-		t.Fatal(list)
+	if listsWorktree(t, project, listed) || exists(chat) {
+		t.Fatal("the sync worktree is left")
+	}
+	if !listsWorktree(t, project, mine) {
+		t.Fatal("removing a sync worktree forgot the user's offline worktree")
 	}
 }
 

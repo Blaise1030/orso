@@ -786,32 +786,16 @@ func (s *Service) setPhase(project, chat, phase string) (*SyncRecord, error) {
 	return r, err
 }
 
-// RemoveWorktree removes a sync chat's worktree (pruning a stale entry when the site is
-// already gone) and its directory. Failures are logged: a leftover is recoverable.
+// RemoveWorktree removes a sync chat's worktree (only its entry when the site is already
+// gone) and its directory. Failures are logged: a leftover is recoverable.
 func RemoveWorktree(projectDir, chatDir string) {
 	site := filepath.Join(chatDir, "site")
-	args := []string{"worktree", "prune"}
-	if _, err := os.Stat(site); err == nil {
-		args = []string{"worktree", "remove", "--force", site}
-	}
-	if _, stderr, err := runPlain(projectDir, args...); err != nil {
-		log.Printf("orso: cannot %s sync worktree %s: %v %s", args[1], site, err, stderr)
+	if err := platform.RemoveWorktreesUnder(projectDir, site); err != nil {
+		log.Printf("orso: cannot remove sync worktree %s: %v", site, err)
 	}
 	if err := os.RemoveAll(chatDir); err != nil {
 		log.Printf("orso: cannot remove %s: %v", chatDir, err)
 	}
-}
-
-func runPlain(dir string, args ...string) (string, string, error) {
-	cmd, err := platform.GitCommand(append([]string{"-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"}, args...)...)
-	if err != nil {
-		return "", "", err
-	}
-	cmd.Dir = dir
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	err = cmd.Run()
-	return stdout.String(), strings.TrimSpace(stderr.String()), err
 }
 
 // discardWorktree is RemoveWorktree for a chat, through the project's checkout.

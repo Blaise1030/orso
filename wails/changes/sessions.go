@@ -131,15 +131,13 @@ func mergeHead(wt string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// removeCombine removes a combine worktree, registered or not. Failures are logged: a
-// leftover without MERGE_HEAD is unlisted and replaced by the next Start.
+// removeCombine removes a combine worktree, registered or not, and no other worktree's entry.
+// Failures are logged: a leftover without MERGE_HEAD is unlisted and replaced by the next Start.
 func removeCombine(projectDir, wt string) {
-	if _, stderr, err := runPlain(projectDir, "worktree", "remove", "--force", wt); err != nil {
-		_ = os.RemoveAll(wt)
-		if _, stderr2, err := runPlain(projectDir, "worktree", "prune"); err != nil {
-			log.Printf("orso: cannot remove combine worktree %s: %v %s %s", wt, err, stderr, stderr2)
-		}
+	if err := platform.RemoveWorktreesUnder(projectDir, wt); err != nil {
+		log.Printf("orso: cannot remove combine worktree %s: %v", wt, err)
 	}
+	_ = os.RemoveAll(wt)
 }
 
 func safeName(s string) bool { return s != "" && s != "." && s != ".." && filepath.Base(s) == s }
