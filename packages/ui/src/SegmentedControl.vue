@@ -51,7 +51,7 @@ const segmentClass = (active: boolean) => [
   "inline-flex items-center gap-1.5 rounded-md px-2 font-medium whitespace-nowrap transition-colors",
   "focus-visible:outline-primary focus-visible:outline-2 focus-visible:-outline-offset-1",
   props.size === "sm" ? "h-7 text-sm" : "h-6 text-xs",
-  active ? "bg-white text-highlighted shadow-sm dark:bg-accented" : "text-muted hover:text-highlighted",
+  active ? "bg-white text-highlighted ring ring-default dark:bg-accented" : "text-muted hover:text-highlighted",
   props.disabled && "pointer-events-none opacity-60",
 ];
 </script>

@@ -66,7 +66,7 @@ const tabUi = (active: boolean) => ({
   leadingIcon: "size-3.5",
 });
 /** Tabs sit on a segmented track like the mode switch; the selected one is raised. */
-const current = "bg-white text-highlighted font-medium shadow-sm hover:bg-white dark:bg-accented dark:hover:bg-accented";
+const current = "bg-white text-highlighted font-medium ring ring-default hover:bg-white dark:bg-accented dark:hover:bg-accented";
 const idle = "text-muted hover:text-highlighted hover:bg-transparent";
 /** Each end of the rail is a floating card on the canvas. */
 const card = "bg-island/90 backdrop-blur-xl border border-default rounded-full shadow-pill flex items-center p-1";
@@ -83,6 +83,7 @@ const card = "bg-island/90 backdrop-blur-xl border border-default rounded-full s
         :label="labels.mode"
         :link="link"
         collapse-inactive
+        bare
         class="gap-0.5"
         data-testid="mode-switch"
         @update:model-value="emit('update:mode', $event as M)"
