@@ -587,8 +587,9 @@ func TestDeviceSignInAsksForTheRepoScopeOnly(t *testing.T) {
 	}
 }
 
-// deviceGithub approves the device flow at once with token (an access-token response's fields).
-func deviceGithub(t *testing.T, token obj) string {
+// deviceGithub approves the device flow at once with token (an access-token response's fields),
+// and sends the time /user was asked on userAsked, when given.
+func deviceGithub(t *testing.T, token obj, userAsked chan<- time.Time) string {
 	return mockAPI(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/login/device/code":
@@ -596,6 +597,9 @@ func deviceGithub(t *testing.T, token obj) string {
 		case "/login/oauth/access_token":
 			jsonReply(w, 200, token)
 		case "/user":
+			if userAsked != nil {
+				userAsked <- time.Now()
+			}
 			w.Write([]byte(adaJSON))
 		default:
 			http.NotFound(w, r)
@@ -604,9 +608,9 @@ func deviceGithub(t *testing.T, token obj) string {
 }
 
 // signInWith signs in through the device flow and returns the session file's JSON.
-func signInWith(t *testing.T, token obj) map[string]any {
+func signInWith(t *testing.T, token obj, userAsked chan<- time.Time) map[string]any {
 	dir := t.TempDir()
-	auth := Open(oauthCfg(deviceGithub(t, token)), dir)
+	auth := Open(oauthCfg(deviceGithub(t, token, userAsked)), dir)
 	if _, err := auth.StartDevice(); err != nil {
 		t.Fatal(err)
 	}
@@ -627,22 +631,23 @@ func signInWith(t *testing.T, token obj) map[string]any {
 
 // #532 F1.2: a GitHub App's token expires; the session keeps what refreshing it needs.
 func TestSignInSavesTheRefreshTokenExpiryAndClientID(t *testing.T) {
+	userAsked := make(chan time.Time, 1)
 	before := time.Now()
-	saved := signInWith(t, obj{"access_token": "ghu_x", "token_type": "bearer", "expires_in": 28800, "refresh_token": "ghr_x", "refresh_token_expires_in": 15897600})
-	after := time.Now()
+	saved := signInWith(t, obj{"access_token": "ghu_x", "token_type": "bearer", "expires_in": 28800, "refresh_token": "ghr_x", "refresh_token_expires_in": 15897600}, userAsked)
 	if saved["token"] != "ghu_x" || saved["refreshToken"] != "ghr_x" || saved["clientId"] != "cid" {
 		t.Fatal(saved)
 	}
 	s, _ := saved["expiresAt"].(string)
 	at, err := time.Parse(time.RFC3339Nano, s)
-	if err != nil || at.Before(before.Add(8*time.Hour).Truncate(time.Second)) || at.After(after.Add(8*time.Hour)) {
+	// Counted from GitHub's answer, not after the profile fetch that follows it (up to 30 s).
+	if err != nil || at.Before(before.Add(8*time.Hour)) || at.After((<-userAsked).Add(8*time.Hour)) {
 		t.Fatal(saved["expiresAt"], err)
 	}
 }
 
 // An OAuth App's token never expires: nothing to refresh, so no expiry or refresh token is saved.
 func TestSignInWithANonExpiringTokenSavesNoExpiry(t *testing.T) {
-	saved := signInWith(t, obj{"access_token": "gho_x", "token_type": "bearer"})
+	saved := signInWith(t, obj{"access_token": "gho_x", "token_type": "bearer"}, nil)
 	if _, ok := saved["expiresAt"]; ok || saved["refreshToken"] != nil || saved["token"] != "gho_x" || saved["clientId"] != "cid" {
 		t.Fatal(saved)
 	}
@@ -754,5 +759,13 @@ func TestAnInstallationGitHubRefusesIsLeftOut(t *testing.T) {
 	repos, cleared, err := Open(cfg, dir).ReposChecked()
 	if err != nil || cleared || len(repos) != 1 || repos[0].FullName != "ada/site" {
 		t.Fatal(jsonOf(repos), cleared, err)
+	}
+}
+
+// An expires_in too large for a time.Duration reads as never expiring, not as a time in the past.
+func TestSignInWithAnAbsurdExpirySavesNoExpiry(t *testing.T) {
+	saved := signInWith(t, obj{"access_token": "ghu_x", "token_type": "bearer", "expires_in": uint64(1) << 62, "refresh_token": "ghr_x"}, nil)
+	if _, ok := saved["expiresAt"]; ok || saved["refreshToken"] != "ghr_x" {
+		t.Fatal(saved)
 	}
 }

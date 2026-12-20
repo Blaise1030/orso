@@ -5,9 +5,10 @@
 // machine's GitHub CLI login ("cli"). The CLI token is never read: the daemon only runs
 // `gh api ...` and lets git call `gh auth git-credential`.
 //
-// The session (token + profile) lives in {state dir}/github.json, mode 0600. The token goes to
-// the GitHub API as a bearer token and to git per command through GIT_CONFIG_* variables, so
-// it never appears in argv or in a repo's config.
+// The session (token, plus refresh token and expiry when the app issues them, client id and
+// profile) lives in {state dir}/github.json, mode 0600. The token goes to the GitHub API as a
+// bearer token and to git per command through GIT_CONFIG_* variables, so it never appears in
+// argv or in a repo's config.
 package github
 
 import (
@@ -19,6 +20,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"net/http"
 	"os"
 	"os/exec"
@@ -499,6 +501,7 @@ func (a *Auth) PollDevice() (*PollOutcome, error) {
 	deviceCode := p.deviceCode
 	a.mu.Unlock()
 
+	asked := time.Now() // the token's lifetime counts from GitHub's answer, not after fetchUser
 	res, err := a.postForm(a.web()+"/login/oauth/access_token", form([][2]string{
 		{"client_id", clientID}, {"device_code", deviceCode}, {"grant_type", "urn:ietf:params:oauth:grant-type:device_code"},
 	}))
@@ -523,8 +526,8 @@ func (a *Auth) PollDevice() (*PollOutcome, error) {
 			return nil, err
 		}
 		s := session{Token: *tok.AccessToken, RefreshToken: tok.RefreshToken, ClientID: clientID, User: user}
-		if tok.ExpiresIn > 0 {
-			s.ExpiresAt = time.Now().Add(time.Duration(tok.ExpiresIn) * time.Second)
+		if tok.ExpiresIn > 0 && tok.ExpiresIn < math.MaxInt64/uint64(time.Second) { // larger would overflow: never expires
+			s.ExpiresAt = asked.Add(time.Duration(tok.ExpiresIn) * time.Second)
 		}
 		ok, err := a.commitSession(deviceCode, s)
 		switch {
@@ -652,7 +655,8 @@ func writePrivate(path string, b []byte) error {
 	return nil
 }
 
-// Repos lists the repositories the user can access, most recently pushed first (first 100).
+// Repos lists the repositories the user can access, most recently pushed first (the first 100
+// from /user/repos; with a GitHub App token, every repository its installations reach).
 func (a *Auth) Repos() ([]RepoInfo, error) {
 	r, _, err := a.ReposChecked()
 	return r, err
@@ -714,7 +718,8 @@ func (a *Auth) installationRepos(token string) ([]RepoInfo, bool, error) {
 }
 
 // tokenAll is every item of a paginated list at path (no query), as getAll, but read with token
-// directly through tokenGet.
+// directly through tokenGet: getAll's 401 can't report a cleared session, and the list should be
+// fresh each time it opens.
 func tokenAll[P, T any](a *Auth, token, path string, items func(P) []T) ([]T, bool, error) {
 	all := []T{}
 	for page := 1; page <= maxPages; page++ {
