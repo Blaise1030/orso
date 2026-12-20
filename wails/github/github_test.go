@@ -5,6 +5,7 @@ package github
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -567,5 +568,163 @@ func TestMainHeadReadsTheGithubBranchTip(t *testing.T) {
 	}))
 	if sha, err := statusAuth(t, base).MainHead("acme/site", "main"); sha != "abc" || err != nil {
 		t.Fatal(sha, err)
+	}
+}
+
+// #532 F1.1: GitHub Apps ignore scope; custom OAuth apps need repo, and nothing more.
+func TestDeviceSignInAsksForTheRepoScopeOnly(t *testing.T) {
+	forms := make(chan map[string][]string, 1)
+	base := mockAPI(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.ParseForm()
+		forms <- r.PostForm
+		jsonReply(w, 200, obj{"device_code": "dc", "user_code": "ABCD-1234", "verification_uri": "https://github.com/login/device", "expires_in": 900, "interval": 5})
+	}))
+	if _, err := Open(oauthCfg(base), t.TempDir()).StartDevice(); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-forms; !reflect.DeepEqual(got["scope"], []string{"repo"}) || !reflect.DeepEqual(got["client_id"], []string{"cid"}) {
+		t.Fatal(got)
+	}
+}
+
+// deviceGithub approves the device flow at once with token (an access-token response's fields).
+func deviceGithub(t *testing.T, token obj) string {
+	return mockAPI(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/login/device/code":
+			jsonReply(w, 200, obj{"device_code": "dc", "user_code": "ABCD-1234", "verification_uri": "https://github.com/login/device", "expires_in": 900, "interval": 5})
+		case "/login/oauth/access_token":
+			jsonReply(w, 200, token)
+		case "/user":
+			w.Write([]byte(adaJSON))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+}
+
+// signInWith signs in through the device flow and returns the session file's JSON.
+func signInWith(t *testing.T, token obj) map[string]any {
+	dir := t.TempDir()
+	auth := Open(oauthCfg(deviceGithub(t, token)), dir)
+	if _, err := auth.StartDevice(); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := auth.PollDevice(); err != nil || out.Status != "signedIn" {
+		t.Fatal(out, err)
+	}
+	file := filepath.Join(dir, sessionFile)
+	if fi, err := os.Stat(file); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatal(fi, err)
+	}
+	b, _ := os.ReadFile(file)
+	var saved map[string]any
+	if err := json.Unmarshal(b, &saved); err != nil {
+		t.Fatal(err)
+	}
+	return saved
+}
+
+// #532 F1.2: a GitHub App's token expires; the session keeps what refreshing it needs.
+func TestSignInSavesTheRefreshTokenExpiryAndClientID(t *testing.T) {
+	before := time.Now()
+	saved := signInWith(t, obj{"access_token": "ghu_x", "token_type": "bearer", "expires_in": 28800, "refresh_token": "ghr_x", "refresh_token_expires_in": 15897600})
+	after := time.Now()
+	if saved["token"] != "ghu_x" || saved["refreshToken"] != "ghr_x" || saved["clientId"] != "cid" {
+		t.Fatal(saved)
+	}
+	s, _ := saved["expiresAt"].(string)
+	at, err := time.Parse(time.RFC3339Nano, s)
+	if err != nil || at.Before(before.Add(8*time.Hour).Truncate(time.Second)) || at.After(after.Add(8*time.Hour)) {
+		t.Fatal(saved["expiresAt"], err)
+	}
+}
+
+// An OAuth App's token never expires: nothing to refresh, so no expiry or refresh token is saved.
+func TestSignInWithANonExpiringTokenSavesNoExpiry(t *testing.T) {
+	saved := signInWith(t, obj{"access_token": "gho_x", "token_type": "bearer"})
+	if _, ok := saved["expiresAt"]; ok || saved["refreshToken"] != nil || saved["token"] != "gho_x" || saved["clientId"] != "cid" {
+		t.Fatal(saved)
+	}
+}
+
+// installationsGithub: installation 1 has 150 repositories (two pages), installation 2 has two.
+// /user/repos would list every public repository the user can read, so it must not be asked.
+func installationsGithub(t *testing.T) string {
+	repo := func(name string, pushed any) obj {
+		return obj{"full_name": name, "private": true, "default_branch": "main", "permissions": obj{"push": true}, "pushed_at": pushed}
+	}
+	return routes(t, map[string]http.HandlerFunc{
+		"GET /user/installations": func(w http.ResponseWriter, r *http.Request) {
+			if r.Header.Get("Authorization") != "Bearer ghu_x" {
+				jsonReply(w, 401, obj{"message": "Bad credentials"})
+				return
+			}
+			jsonReply(w, 200, obj{"total_count": 2, "installations": arr{obj{"id": 1}, obj{"id": 2}}})
+		},
+		"GET /user/installations/1/repositories": func(w http.ResponseWriter, r *http.Request) {
+			// acme/r0 … acme/r149, pushed on 2026-01-01 plus i hours.
+			jsonReply(w, 200, obj{"total_count": 150, "repositories": paged(r, 150, func(i int) obj {
+				return repo(fmt.Sprintf("acme/r%d", i), time.Date(2026, 1, 1, i, 0, 0, 0, time.UTC).Format(time.RFC3339))
+			})})
+		},
+		"GET /user/installations/2/repositories": ok(obj{"total_count": 2, "repositories": arr{
+			repo("ada/never-pushed", nil), repo("ada/newest", "2026-12-01T00:00:00Z"),
+		}}),
+		"GET /user/repos": func(w http.ResponseWriter, r *http.Request) {
+			t.Error("asked /user/repos with an app token")
+			jsonReply(w, 200, arr{})
+		},
+	})
+}
+
+// #532 F1.3: signed in with orso's app (a ghu_ token), the list is what its installations reach.
+func TestAnAppTokenListsTheInstallationsRepositoriesNewestPushFirst(t *testing.T) {
+	dir := t.TempDir()
+	writeSession(t, dir, "ghu_x")
+	cfg := testCfg()
+	cfg.APIURL = installationsGithub(t)
+	repos, cleared, err := Open(cfg, dir).ReposChecked()
+	if err != nil || cleared {
+		t.Fatal(err, cleared)
+	}
+	if len(repos) != 152 {
+		t.Fatal(len(repos))
+	}
+	// Both installations, both pages; the newest push first and the one never pushed last.
+	if repos[0].FullName != "ada/newest" || repos[1].FullName != "acme/r149" || repos[150].FullName != "acme/r0" || repos[151].FullName != "ada/never-pushed" {
+		t.Fatal(repos[0], repos[1], repos[150], repos[151])
+	}
+	if !repos[0].CanPush || !repos[0].Private || repos[0].DefaultBranch != "main" {
+		t.Fatal(repos[0])
+	}
+	for i := 1; i < 151; i++ {
+		if *repos[i].PushedAt > *repos[i-1].PushedAt {
+			t.Fatal("not newest first at", i, repos[i-1], repos[i])
+		}
+	}
+}
+
+// Any other token (a custom OAuth App's) still lists /user/repos.
+func TestAnOAuthTokenStillListsUserRepos(t *testing.T) {
+	dir := t.TempDir()
+	writeSession(t, dir, "gho_x")
+	cfg := testCfg()
+	cfg.APIURL = routes(t, map[string]http.HandlerFunc{
+		"GET /user/repos": func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.RawQuery != "per_page=100&sort=pushed" || r.Header.Get("Authorization") != "Bearer gho_x" {
+				t.Error(r.URL.RawQuery, r.Header.Get("Authorization"))
+			}
+			w.Write([]byte(reposJSON))
+		},
+		"GET /user/installations": func(w http.ResponseWriter, r *http.Request) {
+			t.Error("asked /user/installations with an OAuth token")
+			jsonReply(w, 200, obj{"total_count": 0, "installations": arr{}})
+		},
+	})
+	repos, _, err := Open(cfg, dir).ReposChecked()
+	want := []RepoInfo{{FullName: "acme/site", Private: true, DefaultBranch: "main", CanPush: true, PushedAt: ptr("2026-10-20T12:00:00Z")}}
+	if err != nil || !reflect.DeepEqual(repos, want) {
+		t.Fatal(jsonOf(repos), err)
 	}
 }
