@@ -62,7 +62,11 @@ onBeforeUnmount(() => observer?.disconnect());
 
 /** The selected tab shows its label; the others are icon-only. */
 const tabUi = (active: boolean) => ({
-  base: ["h-6 justify-center rounded-md transition-none", active ? "gap-1.5 px-2 py-0" : "size-6 gap-0 p-0"].join(" "),
+  // Padding and gap animate with the label, so switching tabs slides rather than jumps.
+  base: [
+    "h-6 justify-center rounded-md py-0 transition-[color,background-color,box-shadow,padding,gap] duration-200 ease-out motion-reduce:transition-none",
+    active ? "gap-1.5 px-2" : "gap-0 px-[4.5px]",
+  ].join(" "),
   leadingIcon: "size-3.5",
 });
 /** Tabs sit on a segmented track like the mode switch; the selected one is raised. */
@@ -118,13 +122,18 @@ const card = "bg-island/90 backdrop-blur-xl border border-default rounded-full s
                 :data-testid="`workspace-tab-${tab.id}`"
                 :ui="tabUi(activeTab === tab.id)"
               >
+                <!-- Every tab keeps its label; a 0fr/1fr grid column opens it on the selected one. -->
                 <span
-                  v-if="activeTab === tab.id"
                   aria-hidden="true"
-                  class="text-xs whitespace-nowrap @max-3xl/rail:hidden"
-                  data-testid="rail-tab-label"
-                  :data-tab="tab.id"
-                >{{ tab.label }}</span>
+                  class="grid transition-[grid-template-columns,opacity] duration-200 ease-out motion-reduce:transition-none @max-3xl/rail:hidden"
+                  :class="activeTab === tab.id ? 'grid-cols-[1fr] opacity-100' : 'grid-cols-[0fr] opacity-0'"
+                >
+                  <span
+                    class="overflow-hidden text-xs whitespace-nowrap"
+                    :data-testid="activeTab === tab.id ? 'rail-tab-label' : undefined"
+                    :data-tab="activeTab === tab.id ? tab.id : undefined"
+                  >{{ tab.label }}</span>
+                </span>
               </UButton>
             </MaybeTooltip>
           </div>

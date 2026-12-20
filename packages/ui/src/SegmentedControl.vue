@@ -48,7 +48,7 @@ const rest = computed(() => {
 
 const linked = (item: Segment<T>) => Boolean(item.to && props.link);
 const segmentClass = (active: boolean) => [
-  "inline-flex items-center gap-1.5 rounded-md px-2 font-medium whitespace-nowrap transition-colors",
+  "inline-flex items-center gap-1.5 rounded-md px-2 font-medium whitespace-nowrap transition-[color,background-color,box-shadow] duration-200 ease-out motion-reduce:transition-none",
   "focus-visible:outline-primary focus-visible:outline-2 focus-visible:-outline-offset-1",
   props.size === "sm" ? "h-7 text-sm" : "h-6 text-xs",
   active ? "bg-white text-highlighted ring ring-default dark:bg-accented" : "text-muted hover:text-highlighted",
@@ -87,12 +87,15 @@ const segmentClass = (active: boolean) => [
     >
       <UIcon v-if="item.icon" :name="item.icon" class="size-3.5 shrink-0" aria-hidden="true" />
       <!-- In a tight project rail (`@container/rail`) the selected one goes icon-only too; screen readers keep the name. -->
+      <!-- Collapsing labels open and close (a 0fr/1fr grid column) instead of popping. -->
       <span
-        :class="{
-          'sr-only': collapseInactive && item.icon && item.value !== modelValue,
-          '@max-xl/rail:sr-only': collapseInactive && item.icon,
-        }"
-      >{{ item.label }}</span>
+        v-if="collapseInactive && item.icon"
+        class="-ms-1.5 grid transition-[grid-template-columns,opacity,margin] duration-200 ease-out motion-reduce:transition-none @max-xl/rail:sr-only"
+        :class="item.value === modelValue ? 'ms-0 grid-cols-[1fr] opacity-100' : 'grid-cols-[0fr] opacity-0'"
+      >
+        <span class="overflow-hidden">{{ item.label }}</span>
+      </span>
+      <span v-else>{{ item.label }}</span>
       <span
         v-if="item.badge"
         :class="[
