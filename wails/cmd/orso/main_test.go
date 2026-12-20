@@ -208,7 +208,7 @@ func TestServeDefaults(t *testing.T) {
 // takes another slug from its flag or the environment; a custom API host or client ID gets no slug.
 func TestServeReadsTheAppSlug(t *testing.T) {
 	clearEnv(t)
-	if cfg, _ := parseServe(nil, io.Discard); cfg.Github.ClientID != "Iv23li4VaFpvRceC7Baa" || cfg.Github.AppSlug != "projectorso" || serverConfig(cfg).Github.AppSlug != "projectorso" {
+	if cfg, _ := parseServe(nil, io.Discard); cfg.Github.ClientID != "Iv23li4VaFpvRceC7Baa" || cfg.Github.AppSlug != "orso-integration" || serverConfig(cfg).Github.AppSlug != "orso-integration" {
 		t.Fatalf("%+v", cfg.Github)
 	}
 	if cfg, _ := parseServe([]string{"--github-api-url", "https://ghe.example/api/v3"}, io.Discard); cfg.Github.ClientID != "" || cfg.Github.AppSlug != "" {
