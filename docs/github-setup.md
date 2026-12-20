@@ -5,7 +5,7 @@
 1. Install the [GitHub CLI](https://cli.github.com) (`brew install gh`).
 2. Run `gh auth login` once and follow the prompts.
 3. Start `orso serve`. You are signed in: your avatar and name appear in the top-right,
-   and **Open a project** lists your repositories.
+   and **Clone…** on the Projects screen lists your repositories.
 
 No GitHub App or client ID is needed, and orso never stores your token: it runs
 `gh api …` for your profile, repositories and pull requests (Share preview, Ready for review,
@@ -19,16 +19,29 @@ The daemon runs `gh` from its own environment, so start it from a shell where `g
 
 ## In-app sign-in without the GitHub CLI
 
-**Sign in with GitHub** in the top-right works with no setup: orso signs in with its own app.
-An in-app session takes priority over the CLI login.
+Choose **Connect GitHub** in the top-right, then **Sign in with GitHub**. It works with no setup:
+orso signs in with its own app. An in-app session takes priority over the CLI login.
+After signing in, choose **Choose repositories on GitHub** (or **Manage repository access**) to
+pick which repositories orso can use. Until you do, the list can be empty.
 
 orso keeps the session in `.orso/github.json` inside your projects directory (`~/orso-projects`
 by default), readable only by you. **Sign out** deletes that file. To revoke orso's access on
 GitHub itself, go to github.com → Settings → Applications → **Authorized GitHub Apps** and
-revoke it there.
+revoke it there. To also remove its repository access, uninstall it under
+**Installed GitHub Apps**.
 
 **Signed in before orso moved to a GitHub App?** The old orso was an OAuth App. Remove it under
 github.com → Settings → Applications → **Authorized OAuth Apps** → orso → **Revoke**.
+
+## What a GitHub App can access
+
+orso acts as the signed-in person, through the app. It can change only the repositories the app
+is installed on (and that the person can reach), with only the permissions in the table below.
+Like any GitHub sign-in, it can also read public repositories.
+
+Each person installs the app on their own repositories and picks which ones. For an
+organisation's repositories, an organisation owner (or an admin of those repositories) installs
+it. When a member asks for it, GitHub asks the owner to approve.
 
 ## Optional: your organisation's own GitHub App
 
@@ -56,9 +69,10 @@ instead of orso's.
      | Deployments | Read-only | Deployments and their statuses (the Preview and live-site links) |
      | Metadata | Read-only | Always on for every GitHub App |
 
-   - **Account permissions:** none. Your name on commits comes
-     from your public profile, which a GitHub App can read without any account permission.
-   - **Where can this GitHub App be installed?** *Any account*.
+   - **Account permissions:** none. orso reads your GitHub name (used for commits when git has
+     no global name), which needs no account permission.
+   - **Where can this GitHub App be installed?** *Any account*, so each person can install it on
+     their own repositories.
 2. Choose *Create GitHub App*, then copy its **Client ID** (it starts with `Iv`). orso needs no
    client secret and no private key.
 
@@ -69,20 +83,20 @@ ORSO_GITHUB_CLIENT_ID=<client-id> ORSO_GITHUB_APP_SLUG=<slug> orso serve
 # or: orso serve --github-client-id <client-id> --github-app-slug <slug>
 ```
 
+The Mac app reads the same two variables from its environment, which an app opened from Finder
+doesn't share with your shell. Set them with `launchctl setenv ORSO_GITHUB_CLIENT_ID <client-id>`
+and `launchctl setenv ORSO_GITHUB_APP_SLUG <slug>`, then open the app.
+
 The slug turns on the links to choose repositories: **Choose repositories on GitHub** when orso
-can't see any yet, and **Manage repository access** on the Projects screen and in the account
-menu. They open `https://github.com/apps/<slug>/installations/new`. Without the slug, sign-in
-still works, but people must find the app's install page themselves.
+can't see any yet, and **Manage repository access** under **Clone…** on the Projects screen, in
+the setup wizard and in the account menu. They open
+`https://github.com/apps/<slug>/installations/new`. Without the slug, sign-in still works, but
+people must find the app's install page themselves.
 
-### What the app can access
-
-orso acts as the signed-in person, through the app: it reaches only the repositories the app is
-installed on that the person can also reach, with only the permissions in the table above.
-Each person (or, for an organisation's repositories, an organisation owner) installs the app and
-picks the repositories. GitHub asks an owner to approve when a member requests it.
-
-An OAuth App client ID still works too. orso then asks for the `repo` scope, which covers every
-repository the person can reach, and there's no way to pick individual repositories.
+An existing OAuth App client ID (with **Enable Device Flow** ticked) keeps working. orso then
+asks for the `repo` scope, which covers every repository the person can reach, and there's no
+way to pick individual repositories. Don't set a slug for an OAuth App: the links would point to
+a page that doesn't exist. New setups should use a GitHub App.
 
 ## Known limitations
 
