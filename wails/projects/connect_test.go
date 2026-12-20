@@ -329,6 +329,10 @@ func TestConnectRefusingAnUnrelatedRepoKeepsAnOriginThatWasThere(t *testing.T) {
 	if got := originURL(t, dir); got != url {
 		t.Fatal("origin", got)
 	}
+	// Its unrelated branches aren't left behind as if the site had been uploaded there.
+	if refs := gitCLI(t, dir, "for-each-ref", "refs/remotes/origin"); refs != "" {
+		t.Fatal("fetched refs kept", refs)
+	}
 }
 
 // F2.4: a tag named main on GitHub doesn't stand in for the site's main in the history check.
@@ -350,5 +354,49 @@ func TestConnectRefusesAnUnrelatedRepoWithATagNamedMain(t *testing.T) {
 	}
 	if tags := gitCLI(t, dir, "tag", "--list"); tags != "" {
 		t.Fatal("GitHub's tags kept", tags)
+	}
+}
+
+// A site with no local main can't be checked against GitHub's history: it says so, rather than
+// calling the repo unrelated.
+func TestConnectSaysWhenTheSiteHasNoMain(t *testing.T) {
+	a, dir := connectSetup(t)
+	bare := a.bare(t, "ada/site")
+	gitCLI(t, dir, "push", "-q", bare, "main")
+	gitCLI(t, dir, "branch", "-m", "main", "trunk")
+
+	status, body := a.connect("ada/site")
+	if status != http.StatusBadRequest || reason(body) == "unrelated_history" {
+		t.Fatal(status, body)
+	}
+	if got := originURL(t, dir); got != "" {
+		t.Fatal("origin kept", got)
+	}
+}
+
+// A repo emptied since an earlier fetch counts as empty: stale tracking refs are pruned.
+func TestConnectTreatsARepoEmptiedSinceTheLastFetchAsEmpty(t *testing.T) {
+	a, dir := connectSetup(t)
+	bare := a.bare(t, "ada/site")
+	gitCLI(t, dir, "push", "-q", bare, "main:stale")
+	gitCLI(t, dir, "remote", "add", "origin", "file://"+a.remote+"/ada/site.git")
+	gitCLI(t, dir, "fetch", "-q", "origin")
+	gitCLI(t, bare, "update-ref", "-d", "refs/heads/stale")
+
+	if status, body := a.connect("ada/site"); status != http.StatusOK || body["uploaded"] != true {
+		t.Fatal(status, body)
+	}
+}
+
+// A fetch that fails (here: no such repo) takes back the origin it added, so another repo can
+// still be picked.
+func TestConnectRemovesTheOriginItAddedWhenTheFetchFails(t *testing.T) {
+	a, dir := connectSetup(t)
+
+	if status, body := a.connect("ada/missing"); status < 400 {
+		t.Fatal(status, body)
+	}
+	if got := originURL(t, dir); got != "" {
+		t.Fatal("origin kept", got)
 	}
 }

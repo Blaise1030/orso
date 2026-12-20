@@ -31,16 +31,30 @@ func (r *Registry) Connect(id, repo, url string, env []string) (Info, bool, erro
 	} else if !strings.EqualFold(originRepo(p.Dir, r.opts.GitURL), repo) {
 		return Info{}, false, platform.Conflict("This site is already connected somewhere else.").WithReason("has_origin")
 	}
-	if err := git(p.Dir, env, cloneTimeout, "fetch", "--no-tags", "origin"); err != nil {
+	if err := git(p.Dir, env, cloneTimeout, "fetch", "--prune", "--no-tags", "origin"); err != nil {
+		if added {
+			_ = git(p.Dir, nil, 0, "remote", "remove", "origin")
+		}
 		return Info{}, false, err
 	}
 	// A repo with branches is linked only when its default branch shares history with main;
 	// then that branch is the live one and nothing is pushed.
 	if refs, _ := platform.Git(p.Dir, "", nil, "for-each-ref", "--count=1", "refs/remotes/origin"); strings.TrimSpace(refs) != "" {
+		// undo takes back the origin this call added, or else the refs it fetched, so a refused
+		// repo never looks like the site was uploaded there.
 		undo := func() {
 			if added {
 				_ = git(p.Dir, nil, 0, "remote", "remove", "origin") // also drops the fetched refs
+				return
 			}
+			out, _ := platform.Git(p.Dir, "", nil, "for-each-ref", "--format=%(refname)", "refs/remotes/origin")
+			for _, ref := range strings.Fields(out) {
+				_ = git(p.Dir, nil, 0, "update-ref", "--no-deref", "-d", ref)
+			}
+		}
+		if _, err := platform.Git(p.Dir, "", nil, "rev-parse", "--verify", "--quiet", "refs/heads/main"); err != nil {
+			undo()
+			return Info{}, false, platform.BadReq("This site has no main branch to compare with " + repo + ".")
 		}
 		if err := git(p.Dir, env, cloneTimeout, "remote", "set-head", "origin", "--auto"); err != nil {
 			undo()
