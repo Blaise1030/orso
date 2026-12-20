@@ -22,6 +22,7 @@ import (
 	"io/fs"
 	"math"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -283,7 +284,7 @@ func (a *Auth) Status() Status {
 		u := s.User
 		st := Status{Configured: true, DeviceFlow: deviceFlow, Source: ptr("oauth"), User: &u}
 		if a.cfg.AppSlug != "" {
-			st.ManageAccessURL = ptr(a.web() + "/apps/" + a.cfg.AppSlug + "/installations/new")
+			st.ManageAccessURL = ptr(a.web() + "/apps/" + url.PathEscape(a.cfg.AppSlug) + "/installations/new")
 		}
 		return st
 	}

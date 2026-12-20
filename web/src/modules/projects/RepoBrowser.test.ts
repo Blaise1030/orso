@@ -311,6 +311,27 @@ describe("RepoBrowser", () => {
     expect(githubRepos).toHaveBeenCalledTimes(2);
   });
 
+  it("a focus reload keeps what is shown in place, without a loading row", async () => {
+    const url = "https://github.com/apps/projectorso/installations/new";
+    let finish!: (r: unknown) => void;
+    const githubRepos = vi
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockImplementationOnce(() => new Promise((r) => (finish = r)));
+    mountBrowser({ api: { githubRepos } });
+    useGithubStore().manageAccessUrl = url;
+    await flushPromises();
+    window.dispatchEvent(new Event("blur"));
+    window.dispatchEvent(new Event("focus"));
+    await flushPromises();
+    expect(githubRepos).toHaveBeenCalledTimes(2);
+    expect(document.body.querySelector("[data-testid='repo-loading']")).toBeNull();
+    expect(document.body.textContent).toContain("Choose repositories on GitHub");
+    finish(repos);
+    await flushPromises();
+    expect(items()).toHaveLength(2);
+  });
+
   it("says nothing matches when the filter excludes everything", async () => {
     mountBrowser();
     await flushPromises();

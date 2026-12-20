@@ -35,16 +35,21 @@ const shown = computed(() => {
   return gh.repos.filter((r) => !q || r.fullName.toLowerCase().includes(q)).slice(0, REPO_LIMIT);
 });
 
-async function load() {
+/** A focus reload runs behind what is shown, so rows and links don't move under a click. */
+const quiet = ref(false);
+
+async function load(background = false) {
   // Signing in while the mount-time load is in flight would otherwise fetch twice.
   if (gh.reposLoading) return;
   loadError.value = null;
+  quiet.value = background;
   try {
     await gh.loadRepos();
   } catch (e) {
     loadError.value = errorMessage(e);
   } finally {
     loaded.value = true;
+    quiet.value = false;
   }
 }
 
@@ -90,7 +95,7 @@ watch(
 // Repository access is changed on GitHub; coming back to orso shows the change.
 const focused = useWindowFocus();
 watch(focused, (f) => {
-  if (f && gh.user) void load();
+  if (f && gh.user) void load(true);
 });
 </script>
 
@@ -124,7 +129,7 @@ watch(focused, (f) => {
       />
       <UCard :ui="{ body: 'divide-y divide-default p-0 sm:p-0' }" data-testid="repo-list">
         <div
-          v-if="!loaded || gh.reposLoading"
+          v-if="!loaded || (gh.reposLoading && !quiet)"
           class="text-muted flex items-center gap-2 px-4 py-2.5 text-sm"
           data-testid="repo-loading"
           role="status"
@@ -150,7 +155,7 @@ watch(focused, (f) => {
           />
         </div>
         <p
-          v-if="loaded && !gh.reposLoading && !loadError && shown.length === 0"
+          v-if="loaded && (!gh.reposLoading || quiet) && !loadError && shown.length === 0"
           class="text-muted px-4 py-2.5 text-sm"
         >
           <template v-if="filter.trim()">No repositories match.</template>

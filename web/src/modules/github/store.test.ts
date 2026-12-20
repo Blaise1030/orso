@@ -172,6 +172,25 @@ describe("github store", () => {
     expect(gh.manageAccessUrl).toBeNull();
   });
 
+  it("a sign-out while the post-sign-in status read is in flight keeps the link cleared", async () => {
+    const url = "https://github.com/apps/projectorso/installations/new";
+    let answer!: (s: unknown) => void;
+    const gh = setup({
+      githubStatus: vi
+        .fn(async () => ({ configured: true, deviceFlow: true, source: null, user: null }))
+        .mockImplementationOnce(() => new Promise((r) => (answer = r as (s: unknown) => void))),
+      githubDeviceStart: vi.fn(async () => ({ userCode: "C", verificationUri: "u", expiresIn: 900, interval: 1 })),
+      githubDevicePoll: vi.fn(async () => ({ status: "signedIn", user: ada })),
+      githubSignOut: vi.fn(async () => {}),
+    });
+    await gh.signIn();
+    await vi.advanceTimersByTimeAsync(1000);
+    await gh.signOut();
+    answer({ configured: true, deviceFlow: true, source: "oauth", user: ada, manageAccessUrl: url });
+    await flushPromises();
+    expect(gh.manageAccessUrl).toBeNull();
+  });
+
   it("in dev fresh setup, an in-app sign-in counts as the GitHub sign-in step done", async () => {
     enableFreshSetup(true);
     const gh = setup({

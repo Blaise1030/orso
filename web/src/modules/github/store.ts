@@ -85,7 +85,8 @@ export const useGithubStore = defineStore("github", () => {
   /** The device-flow poll answer has no repository-access link; read just that from the status. */
   async function loadManageAccessUrl() {
     try {
-      manageAccessUrl.value = (await daemon.api.githubStatus()).manageAccessUrl ?? null;
+      const url = (await daemon.api.githubStatus()).manageAccessUrl ?? null;
+      if (source.value === "oauth") manageAccessUrl.value = url; // signed out meanwhile: keep it cleared
     } catch {
       // Without it the list keeps the no-link text; the next status load fills it in.
     }
