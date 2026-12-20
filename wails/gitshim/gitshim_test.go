@@ -213,12 +213,12 @@ func TestRunRefusesBeforeExec(t *testing.T) {
 		t.Fatal(stderr.String())
 	}
 	stderr.Reset()
-	if run([]string{"push"}, &stderr, fake) != 1 || stderr.String() != DeniedMsg+"\n" {
+	if run([]string{"push"}, &stderr, fake) != 1 || stderr.String() != ConnectMsg+"\n" {
 		t.Fatal(stderr.String())
 	}
 	t.Setenv(AllowEnv, "1")
 	stderr.Reset()
-	if run([]string{"push"}, &stderr, fake) != 1 || stderr.String() != DeniedMsg+"\n" {
+	if run([]string{"push"}, &stderr, fake) != 1 || stderr.String() != ConnectMsg+"\n" {
 		t.Fatal("the allow env must not open the allowlist:", stderr.String())
 	}
 	if len(execd) != 0 {
@@ -227,5 +227,33 @@ func TestRunRefusesBeforeExec(t *testing.T) {
 	run([]string{"checkout", "main"}, &stderr, fake)
 	if len(execd) != 1 {
 		t.Fatal("app checkout did not exec")
+	}
+}
+
+// #489: refusing to connect a site to GitHub or push tells the assistant what the user can do.
+func TestConnectingRefusalPointsToTheUser(t *testing.T) {
+	fake := func(string, []string) error { t.Fatal("a denied command reached git"); return nil }
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"push"}, ConnectMsg},
+		{[]string{"push", "-u", "origin", "main"}, ConnectMsg},
+		{[]string{"remote", "add", "origin", "https://github.com/o/r.git"}, ConnectMsg},
+		{[]string{"-C", "site", "remote", "add", "origin", "u"}, ConnectMsg},
+		{[]string{"remote", "remove", "origin"}, DeniedMsg},
+		{[]string{"remote", "set-url", "origin", "u"}, DeniedMsg},
+		{[]string{"reset", "--hard"}, DeniedMsg},
+		{[]string{"-c", "alias.push=!sh", "push"}, DeniedMsg},
+	} {
+		var stderr bytes.Buffer
+		if run(c.args, &stderr, fake) != 1 || stderr.String() != c.want+"\n" {
+			t.Errorf("%q: %q", c.args, stderr.String())
+		}
+	}
+	for _, s := range []string{"orso's terminal", "git remote add origin", "git push -u origin main", "Share preview"} {
+		if !strings.Contains(ConnectMsg, s) {
+			t.Errorf("ConnectMsg lacks %q", s)
+		}
 	}
 }

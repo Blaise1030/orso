@@ -492,7 +492,7 @@ func TestSwitchWithoutArgumentsIsNotHeadMoving(t *testing.T) {
 func TestDeniedCommandsNeverRunGit(t *testing.T) {
 	log := filepath.Join(t.TempDir(), "git.log")
 	for _, args := range [][]string{{"push"}, {"-c", "alias.x=!touch /tmp/x", "x"}, {"reset", "--hard"}} {
-		if code, _, stderr := runShim(t, log, args, true); code != 1 || stderr != "orso: that git command is not allowed from the assistant\n" {
+		if code, _, stderr := runShim(t, log, args, true); code != 1 || !strings.HasPrefix(stderr, "orso: that git command is not allowed from the assistant") {
 			t.Errorf("%v: %d %q", args, code, stderr)
 		}
 	}

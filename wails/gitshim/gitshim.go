@@ -29,6 +29,11 @@ const (
 	BlockedMsg = "orso: switching drafts is only allowed from the app"
 	// DeniedMsg is the stderr when the assistant runs a git command outside the allowlist.
 	DeniedMsg = "orso: that git command is not allowed from the assistant"
+	// ConnectMsg is the stderr for `push` and `remote add`: connecting to GitHub and pushing stay
+	// the user's own actions (#489), so the refusal says what the user can do instead.
+	ConnectMsg = DeniedMsg + ". Pushing and connecting to GitHub are for the user to do: to share a change," +
+		" ask them to choose Share preview in orso; to connect a local site to a GitHub repo, ask them to run" +
+		" `git remote add origin <repo url>` and then `git push -u origin main` in orso's terminal."
 	// shimMarker sits near the top of the launcher, so "the next git on PATH" skips it.
 	shimMarker = "orso git-shim"
 	// stateDir is src/projects STATE_DIR.
@@ -264,13 +269,27 @@ func run(args []string, stderr io.Writer, execGit func(string, []string) error) 
 		fmt.Fprintln(stderr, BlockedMsg)
 		return 1
 	case !IsAllowed(args):
-		fmt.Fprintln(stderr, DeniedMsg)
+		fmt.Fprintln(stderr, deniedMsg(args))
 		return 1
 	}
 	git := realGit()
 	err := execGit(git, args)
 	fmt.Fprintf(stderr, "orso: cannot run git (%s): %v\n", git, err)
 	return 1
+}
+
+// deniedMsg is ConnectMsg for `push` and `remote add`, else DeniedMsg.
+func deniedMsg(args []string) string {
+	if hasForbiddenGlobals(args) {
+		return DeniedMsg
+	}
+	if start, ok := subcommandStart(args); ok {
+		rest := args[start+1:]
+		if args[start] == "push" || (args[start] == "remote" && len(rest) > 0 && rest[0] == "add") {
+			return ConnectMsg
+		}
+	}
+	return DeniedMsg
 }
 
 // realGit is $ORSO_REAL_GIT when it names a path, else the first `git` on PATH that is not
