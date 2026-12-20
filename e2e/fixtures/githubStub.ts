@@ -315,7 +315,13 @@ export function startGithubStub(
         raw += c;
       });
       req.on("end", () => {
-        const body = JSON.parse(raw || "{}") as { name?: string; private?: boolean };
+        let body: { name?: string; private?: boolean } = {};
+        try {
+          body = JSON.parse(raw || "{}") as typeof body;
+        } catch {
+          res.writeHead(400).end();
+          return;
+        }
         const full = `${STUB_USER.login}/${body.name}`;
         execFileSync("git", ["init", "-q", "--bare", path.join(opts.gitRoot!, `${full}.git`)]);
         sendJson(res, 201, { full_name: full, private: body.private !== false, default_branch: "main", permissions: { push: true } });

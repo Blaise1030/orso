@@ -5,7 +5,7 @@ import UCheckbox from "@nuxt/ui/components/Checkbox.vue";
 import UFormField from "@nuxt/ui/components/FormField.vue";
 import UInput from "@nuxt/ui/components/Input.vue";
 import UModal from "@nuxt/ui/components/Modal.vue";
-import { ApiError } from "@/core/api";
+import { ApiError } from "@/infrastructure";
 import type { Project } from "@/core/types";
 import { toast } from "@/lib/toast";
 import { errorMessage } from "@orso/utils";

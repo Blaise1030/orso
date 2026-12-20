@@ -154,6 +154,16 @@ func TestConnectRefusesANonEmptyRepoAndRemovesTheOriginItAdded(t *testing.T) {
 	}
 }
 
+// GitHub names ignore case: an origin naming the same repo in other case is the same repo.
+func TestConnectTakesAnOriginThatDiffersOnlyInCase(t *testing.T) {
+	a, dir := connectSetup(t)
+	a.bare(t, "Ada/Site")
+	gitCLI(t, dir, "remote", "add", "origin", "file://"+a.remote+"/Ada/Site.git")
+	if status, body := a.connect("ada/site"); status != http.StatusOK || body["uploaded"] != true {
+		t.Fatal(status, body)
+	}
+}
+
 // A push that fails (here: no local main) keeps origin, so connecting again retries the upload.
 func TestConnectKeepsOriginWhenTheUploadFails(t *testing.T) {
 	a, dir := connectSetup(t)
