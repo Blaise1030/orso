@@ -377,7 +377,7 @@ describe("ProjectsGrid", () => {
     expect(connect).toBeTruthy();
     connect!.click();
     await flushPromises();
-    expect(document.body.querySelector<HTMLInputElement>("input[aria-label='Repository name']")?.value).toBe("a");
+    expect(document.body.querySelector("[data-testid='connect-github-create'] a")?.getAttribute("href")).toContain("name=a&");
     w.unmount();
   });
 

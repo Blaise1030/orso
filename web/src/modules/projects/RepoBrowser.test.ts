@@ -29,7 +29,11 @@ const signedOutStatus: GithubStatus = { configured: false, deviceFlow: false, so
 enableAutoUnmount(afterEach);
 
 let router: Router;
-function mountBrowser({ api = {}, signedIn = true }: { api?: Record<string, unknown>; signedIn?: boolean } = {}) {
+function mountBrowser({
+  api = {},
+  signedIn = true,
+  props = {},
+}: { api?: Record<string, unknown>; signedIn?: boolean; props?: Record<string, unknown> } = {}) {
   h.daemon = createFakeDaemon({
     githubRepos: vi.fn(async () => repos),
     githubStatus: vi.fn(async () => (signedIn ? signedInStatus : signedOutStatus)),
@@ -44,7 +48,7 @@ function mountBrowser({ api = {}, signedIn = true }: { api?: Record<string, unkn
       { path: "/p/:id/:tab?", component: { template: "<div />" } },
     ],
   });
-  return mount(RepoBrowser, { global: { plugins: [router] }, attachTo: document.body });
+  return mount(RepoBrowser, { props, global: { plugins: [router] }, attachTo: document.body });
 }
 
 const items = () => [...document.body.querySelectorAll<HTMLElement>("[data-testid='repo-item']")];
@@ -369,5 +373,20 @@ describe("RepoBrowser", () => {
     await flushPromises();
     expect(items()).toHaveLength(5);
     expect(items()[0]!.textContent).toContain("acme/repo-1");
+  });
+
+  // Connect to GitHub, F2.1: the dialog picks a repo to link instead of cloning it.
+  it("with canPush, lists only repos the writer can push to and emits the pick without cloning", async () => {
+    const cloneProject = vi.fn(async () => project);
+    const w = mountBrowser({ api: { cloneProject }, props: { canPush: true } });
+    await flushPromises();
+    expect(items().map((i) => i.textContent)).toEqual([expect.stringContaining("acme/site")]);
+    const use = firstOpen();
+    expect(use.getAttribute("aria-label")).toBe("Use acme/site");
+    use.click();
+    await flushPromises();
+    expect(w.emitted("pick")).toEqual([["acme/site"]]);
+    expect(cloneProject).not.toHaveBeenCalled();
+    expect(router.currentRoute.value.path).toBe("/");
   });
 });

@@ -17,8 +17,11 @@ import { useProjectsStore } from "./store";
 const gh = useGithubStore();
 const projects = useProjectsStore();
 const router = useRouter();
-/** After the opened project's page is pushed; onboarding closes on it. */
-const emit = defineEmits<{ opened: [] }>();
+/** With canPush, only repos the writer can push to are listed, and choosing one emits `pick`
+ *  instead of cloning it (Connect to GitHub links it to a local site). */
+const props = defineProps<{ canPush?: boolean }>();
+/** `opened`: after the opened project's page is pushed; onboarding closes on it. */
+const emit = defineEmits<{ opened: []; pick: [fullName: string] }>();
 
 const filter = ref("");
 const opening = ref<string | null>(null);
@@ -29,10 +32,13 @@ const loadError = ref<string | null>(null);
 const openError = ref<string | null>(null);
 
 const REPO_LIMIT = 5;
+const verb = computed(() => (props.canPush ? "Use" : "Open"));
 
 const shown = computed(() => {
   const q = filter.value.trim().toLowerCase();
-  return gh.repos.filter((r) => !q || r.fullName.toLowerCase().includes(q)).slice(0, REPO_LIMIT);
+  return gh.repos
+    .filter((r) => (!props.canPush || r.canPush) && (!q || r.fullName.toLowerCase().includes(q)))
+    .slice(0, REPO_LIMIT);
 });
 
 /** A focus reload runs behind what is shown, so rows and links don't move under a click. */
@@ -54,6 +60,7 @@ async function load(background = false) {
 }
 
 async function open(fullName: string) {
+  if (props.canPush) return emit("pick", fullName);
   if (opening.value) return;
   const local = projects.projects.find((p) => p.repo === fullName);
   if (local) {
@@ -146,10 +153,10 @@ watch(focused, (f) => {
             color="neutral"
             variant="outline"
             size="sm"
-            :label="opening === r.fullName ? undefined : 'Open'"
+            :label="opening === r.fullName ? undefined : verb"
             :loading="opening === r.fullName"
             :disabled="opening !== null"
-            :aria-label="opening === r.fullName ? `Opening ${r.fullName}` : `Open ${r.fullName}`"
+            :aria-label="opening === r.fullName ? `Opening ${r.fullName}` : `${verb} ${r.fullName}`"
             :aria-busy="opening === r.fullName"
             @click="open(r.fullName)"
           />

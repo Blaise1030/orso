@@ -62,7 +62,7 @@ func originURL(t *testing.T, dir string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// F1.4: an empty repo gets origin, the local main pushed with -u, and origin/HEAD set to it.
+// F1.4, F2.2, F3.4: an empty repo gets origin, the local main pushed with -u, and origin/HEAD set to it.
 func TestConnectToAnEmptyRepoAddsOriginAndUploadsMain(t *testing.T) {
 	a, dir := connectSetup(t)
 	bare := a.bare(t, "ada/site")
@@ -128,8 +128,8 @@ func TestConnectRefusesAProjectWithAnotherOrigin(t *testing.T) {
 	}
 }
 
-// Until linking a non-empty repo lands (slice 2), one with branches is refused, nothing is
-// pushed and the origin connect added is removed again.
+// F2.4: a repo whose history doesn't share a commit with the site (here only a README) is
+// refused, nothing is pushed and the origin connect added is removed with its fetched refs.
 func TestConnectRefusesANonEmptyRepoAndRemovesTheOriginItAdded(t *testing.T) {
 	a, dir := connectSetup(t)
 	bare := a.bare(t, "ada/other")
@@ -211,5 +211,68 @@ func TestConnectNeedsARepo(t *testing.T) {
 	}
 	if status, body := a.call("POST", "/api/projects/nope/github", map[string]any{"repo": "ada/site"}); status != http.StatusNotFound {
 		t.Fatal(status, body)
+	}
+}
+
+// commitOn adds an empty commit to branch of the bare repo, as someone pushing to GitHub would.
+func commitOn(t *testing.T, bare, branch, from, msg string) {
+	t.Helper()
+	work := t.TempDir()
+	gitCLI(t, work, "clone", "-q", "--branch", from, bare, ".")
+	gitCLI(t, work, "checkout", "-q", "-B", branch)
+	gitCLI(t, work, "-c", "user.name=G", "-c", "user.email=g@example.com", "commit", "-q", "--allow-empty", "-m", msg)
+	gitCLI(t, work, "push", "-q", "origin", branch)
+}
+
+// F2.3: a repo whose default branch (here master) contains the site's main is linked as it is:
+// origin/HEAD names master, so master becomes the live branch, and nothing is pushed.
+func TestConnectLinksARepoThatContainsTheSiteWithoutPushing(t *testing.T) {
+	a, dir := connectSetup(t)
+	bare := a.bare(t, "ada/site")
+	gitCLI(t, dir, "push", "-q", bare, "main:master")
+	gitCLI(t, bare, "symbolic-ref", "HEAD", "refs/heads/master")
+	commitOn(t, bare, "master", "master", "teammate")
+	before := gitCLI(t, bare, "for-each-ref")
+
+	status, body := a.connect("ada/site")
+	if status != http.StatusOK || body["uploaded"] != false {
+		t.Fatal(status, body)
+	}
+	if got := originURL(t, dir); got != "file://"+a.remote+"/ada/site.git" {
+		t.Fatal("origin", got)
+	}
+	if got := gitCLI(t, dir, "symbolic-ref", "refs/remotes/origin/HEAD"); got != "refs/remotes/origin/master" {
+		t.Fatal("origin/HEAD", got)
+	}
+	if after := gitCLI(t, bare, "for-each-ref"); after != before {
+		t.Fatalf("remote changed:\n%s\nwas\n%s", after, before)
+	}
+}
+
+// F2.3: a repo whose main shares a commit with the site's main, each with work of its own since,
+// is linked without pushing or overwriting either side.
+func TestConnectLinksARepoWithACommonCommitWithoutPushing(t *testing.T) {
+	a, dir := connectSetup(t)
+	bare := a.bare(t, "ada/site")
+	gitCLI(t, dir, "push", "-q", bare, "main")
+	commitOn(t, bare, "main", "main", "theirs")
+	gitCLI(t, dir, "-c", "user.name=G", "-c", "user.email=g@example.com", "commit", "-q", "--allow-empty", "-m", "ours")
+	local, before := gitCLI(t, dir, "rev-parse", "main"), gitCLI(t, bare, "rev-parse", "main")
+
+	status, body := a.connect("ada/site")
+	if status != http.StatusOK || body["uploaded"] != false {
+		t.Fatal(status, body)
+	}
+	if got := gitCLI(t, dir, "symbolic-ref", "refs/remotes/origin/HEAD"); got != "refs/remotes/origin/main" {
+		t.Fatal("origin/HEAD", got)
+	}
+	if got := gitCLI(t, bare, "rev-parse", "main"); got != before {
+		t.Fatal("remote main moved", got)
+	}
+	if got := gitCLI(t, dir, "rev-parse", "main"); got != local {
+		t.Fatal("local main moved", got)
+	}
+	if got := a.list(t)[0].(map[string]any)["repo"]; got != "ada/site" {
+		t.Fatal("list", got)
 	}
 }
