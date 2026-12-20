@@ -1006,6 +1006,7 @@ func TestA401SignsOutUnlessTheFileHasANewerToken(t *testing.T) {
 			dir := t.TempDir()
 			writeExpiring(t, dir, "old", "r_old", 8*time.Hour)
 			cfg := testCfg()
+			cfg.ClientID = "cid" // the app writeExpiring's session was issued to
 			cfg.APIURL = routes(t, map[string]http.HandlerFunc{
 				"GET /user/repos": func(w http.ResponseWriter, r *http.Request) {
 					if r.Header.Get("Authorization") == "Bearer other" {
@@ -1252,5 +1253,132 @@ func TestConcurrentSessionWritesDoNotCollide(t *testing.T) {
 	var s session
 	if b, err := os.ReadFile(path); err != nil || json.Unmarshal(b, &s) != nil || !strings.HasPrefix(s.Token, "t") {
 		t.Fatal(string(b), err)
+	}
+}
+
+// #535 F3: a session is kept only for the app orso runs with.
+
+// writeSessionFor saves a session for "tok" issued to clientID ("" writes no clientId, as every
+// file from before #532 has).
+func writeSessionFor(t *testing.T, dir, clientID string) {
+	t.Helper()
+	b, _ := json.Marshal(session{Token: "tok", ClientID: clientID, User: ada()})
+	if err := os.WriteFile(filepath.Join(dir, sessionFile), b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// orsoAppCfg runs with orso's own app, as releases do.
+func orsoAppCfg() Config {
+	c := testCfg()
+	c.ClientID, c.AppSlug = DefaultClientID, DefaultAppSlug
+	return c
+}
+
+func customAppCfg() Config {
+	c := testCfg()
+	c.ClientID = "cid"
+	return c
+}
+
+// F3.1: a session issued to another app is deleted on start. With orso's app, a file with no
+// client ID is the old OAuth app's.
+func TestOpenDropsASessionIssuedToAnotherApp(t *testing.T) {
+	for _, c := range []struct {
+		name, fileID string
+		cfg          Config
+	}{
+		{"no client ID, orso's app", "", orsoAppCfg()},
+		{"the old app, orso's app", oldClientID, orsoAppCfg()},
+		{"another app, orso's app", "other", orsoAppCfg()},
+		{"another app, a custom app", "other", customAppCfg()},
+		{"the old app, a custom app", oldClientID, customAppCfg()},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeSessionFor(t, dir, c.fileID)
+			auth := Open(c.cfg, dir)
+			if sessionToken(auth) != "" || auth.Status().User != nil || exists(filepath.Join(dir, sessionFile)) {
+				t.Fatal("kept a session for another app")
+			}
+		})
+	}
+}
+
+// F3.2: dropping the old app's session, under orso's app, leaves a notice until sign-in.
+func TestDroppingTheOldAppsSessionLeavesANoticeUntilSignIn(t *testing.T) {
+	for _, c := range []struct {
+		name, fileID string
+		cfg          Config
+		notice       bool
+	}{
+		{"no client ID, orso's app", "", orsoAppCfg(), true},
+		{"the old app, orso's app", oldClientID, orsoAppCfg(), true},
+		{"another app, orso's app", "other", orsoAppCfg(), false},
+		{"the old app, a custom app", oldClientID, customAppCfg(), false},
+		{"another app, a custom app", "other", customAppCfg(), false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeSessionFor(t, dir, c.fileID)
+			n := Open(c.cfg, dir).Status().Notice
+			if c.notice != (n != nil) || (n != nil && *n != "reauthRepoAccess") {
+				t.Fatal(n)
+			}
+		})
+	}
+	// A restart forgets it: the file is gone, so nothing tells the next Open.
+	dir := t.TempDir()
+	writeSessionFor(t, dir, "")
+	Open(orsoAppCfg(), dir)
+	if n := Open(orsoAppCfg(), dir).Status().Notice; n != nil {
+		t.Fatal("notice survived a restart", *n)
+	}
+	// Signing in clears it.
+	dir = t.TempDir()
+	writeSessionFor(t, dir, oldClientID)
+	cfg := orsoAppCfg()
+	cfg.APIURL = deviceGithub(t, obj{"access_token": "ghu_x", "token_type": "bearer"}, nil)
+	cfg.WebURL = cfg.APIURL
+	auth := Open(cfg, dir)
+	if auth.Status().Notice == nil {
+		t.Fatal("no notice before sign-in")
+	}
+	if _, err := auth.StartDevice(); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := auth.PollDevice(); err != nil || out.Status != "signedIn" {
+		t.Fatal(out, err)
+	}
+	auth.SignOut()
+	if n := auth.Status().Notice; n != nil {
+		t.Fatal("notice kept after sign-in", *n)
+	}
+}
+
+// F3.3: a session issued to the app orso runs with survives a restart untouched.
+func TestOpenKeepsASessionForTheRunningApp(t *testing.T) {
+	for _, cfg := range []Config{orsoAppCfg(), customAppCfg()} {
+		dir := t.TempDir()
+		writeSessionFor(t, dir, cfg.ClientID)
+		before, _ := os.ReadFile(filepath.Join(dir, sessionFile))
+		auth := Open(cfg, dir)
+		after, _ := os.ReadFile(filepath.Join(dir, sessionFile))
+		if sessionToken(auth) != "tok" || auth.Status().Notice != nil || string(after) != string(before) {
+			t.Fatal(cfg.ClientID, string(after))
+		}
+	}
+}
+
+// F3.4: under a custom app, a file with no client ID is that app's: kept, and stamped with it.
+func TestACustomAppKeepsAndStampsASessionWithNoClientID(t *testing.T) {
+	dir := t.TempDir()
+	writeSessionFor(t, dir, "")
+	auth := Open(customAppCfg(), dir)
+	if sessionToken(auth) != "tok" || auth.Status().Notice != nil {
+		t.Fatal("dropped the custom app's session")
+	}
+	if s := savedSession(t, dir); s.ClientID != "cid" || s.Token != "tok" || s.User.Login != "ada" {
+		t.Fatal(s)
 	}
 }

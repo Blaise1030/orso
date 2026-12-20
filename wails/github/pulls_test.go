@@ -1721,20 +1721,26 @@ func TestConfigFromEnvReadsTheE2EOverrides(t *testing.T) {
 	// Unset: the defaults with orso's own client ID, and the device flow on https://github.com,
 	// not the API host.
 	want := DefaultConfig()
-	want.ClientID = "Ov23liUU4NzEYSAS8jY8"
+	want.ClientID, want.AppSlug = "Iv23li4VaFpvRceC7Baa", "projectorso"
 	if cfg = ConfigFromEnv(func(string) string { return "" }); cfg != want {
 		t.Fatal(cfg)
 	}
 }
 
-// F1.4 and F1.6 wiring: the Mac app reads the app slug from the environment; unset, there is none.
+// F1.4, F1.6 and F3 wiring: the Mac app runs orso's own app and its slug together by default; a
+// custom API host or client ID gets no slug unless the environment names one.
 func TestConfigFromEnvReadsTheAppSlug(t *testing.T) {
-	if cfg := ConfigFromEnv(func(k string) string {
-		return map[string]string{"ORSO_GITHUB_APP_SLUG": "projectorso"}[k]
-	}); cfg.AppSlug != "projectorso" {
+	from := func(env map[string]string) Config { return ConfigFromEnv(func(k string) string { return env[k] }) }
+	if cfg := from(nil); cfg.ClientID != "Iv23li4VaFpvRceC7Baa" || cfg.AppSlug != "projectorso" {
 		t.Fatal(cfg)
 	}
-	if cfg := ConfigFromEnv(func(string) string { return "" }); cfg.AppSlug != "" {
+	if cfg := from(map[string]string{"ORSO_GITHUB_API_URL": "https://ghe.example/api/v3"}); cfg.ClientID != "" || cfg.AppSlug != "" {
+		t.Fatal(cfg)
+	}
+	if cfg := from(map[string]string{"ORSO_GITHUB_CLIENT_ID": "cid"}); cfg.ClientID != "cid" || cfg.AppSlug != "" {
+		t.Fatal(cfg)
+	}
+	if cfg := from(map[string]string{"ORSO_GITHUB_CLIENT_ID": "cid", "ORSO_GITHUB_APP_SLUG": "myslug"}); cfg.AppSlug != "myslug" {
 		t.Fatal(cfg)
 	}
 }

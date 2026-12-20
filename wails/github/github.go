@@ -74,9 +74,16 @@ type Config struct {
 	AppSlug string
 }
 
-// DefaultClientID is orso's GitHub App (or OAuth App), for sign-in through the device flow (config.rs
-// DEFAULT_CLIENT_ID). Not a secret: the device flow uses no client secret.
-const DefaultClientID = "Ov23liUU4NzEYSAS8jY8"
+// DefaultClientID is orso's GitHub App, for sign-in through the device flow. Not a secret: the
+// device flow uses no client secret.
+const DefaultClientID = "Iv23li4VaFpvRceC7Baa"
+
+// DefaultAppSlug is orso's GitHub App's URL name; it defaults exactly when DefaultClientID does.
+const DefaultAppSlug = "projectorso"
+
+// oldClientID is the OAuth App orso signed in with before its GitHub App (F3.1): with
+// DefaultClientID, a session file with no client ID is this app's.
+const oldClientID = "Ov23liUU4NzEYSAS8jY8"
 
 // DefaultConfig matches GithubConfig::default().
 func DefaultConfig() Config {
@@ -113,6 +120,7 @@ type Status struct {
 	// ManageAccessURL is where to choose the repositories the app can use: set for a device-flow
 	// session when AppSlug is.
 	ManageAccessURL *string `json:"manageAccessUrl,omitempty"`
+	Notice          *string `json:"notice,omitempty"`
 }
 
 type DeviceStart struct {
@@ -240,6 +248,7 @@ type Auth struct {
 	mu      sync.Mutex // session and pending
 	session *session
 	pending *pending
+	notice  *string // Status.Notice while signed out; set by Open, cleared by sign-in
 
 	cliMu sync.Mutex // held across a gh refresh so concurrent callers share one
 	// Held across a token refresh so concurrent callers share one; never a.mu, so Status and
@@ -263,15 +272,38 @@ type rawFile struct {
 	data []byte
 }
 
-// Open loads a saved session from stateDir if there is one.
+// Open loads a saved session from stateDir if there is one. A session issued to another app than
+// cfg's is deleted (F3.1); one with no client ID gets cfg's written into it.
 func Open(cfg Config, stateDir string) *Auth {
 	a := &Auth{cfg: cfg, path: filepath.Join(stateDir, sessionFile), http: &http.Client{Timeout: 30 * time.Second}, cache: newGetCache(cfg.GetCacheTTL)}
-	if b, err := os.ReadFile(a.path); err == nil {
-		var s session
-		if json.Unmarshal(b, &s) == nil {
-			a.session = &s
+	b, err := os.ReadFile(a.path)
+	var s session
+	if err != nil || json.Unmarshal(b, &s) != nil {
+		return a
+	}
+	issuedTo := s.ClientID
+	if issuedTo == "" {
+		// Written before sessions named their app: under orso's app, by the old OAuth app.
+		issuedTo = cfg.ClientID
+		if cfg.ClientID == DefaultClientID {
+			issuedTo = oldClientID
 		}
 	}
+	if issuedTo != cfg.ClientID {
+		_ = os.Remove(a.path)
+		if issuedTo == oldClientID && cfg.ClientID == DefaultClientID {
+			a.notice = ptr("reauthRepoAccess") // F3.2
+		}
+		return a
+	}
+	if s.ClientID != cfg.ClientID {
+		s.ClientID = cfg.ClientID
+		// Best effort: unwritten, the next start stamps it again.
+		if b, err := json.MarshalIndent(s, "", "  "); err == nil {
+			_ = writePrivate(a.path, b)
+		}
+	}
+	a.session = &s
 	return a
 }
 
@@ -291,7 +323,7 @@ func ptr[T any](v T) *T { return &v }
 func (a *Auth) Status() Status {
 	deviceFlow := a.cfg.ClientID != ""
 	a.mu.Lock()
-	s := a.session
+	s, notice := a.session, a.notice
 	a.mu.Unlock()
 	if s != nil {
 		u := s.User
@@ -301,7 +333,7 @@ func (a *Auth) Status() Status {
 		}
 		return st
 	}
-	st := Status{DeviceFlow: deviceFlow, User: a.cliState().user}
+	st := Status{DeviceFlow: deviceFlow, User: a.cliState().user, Notice: notice}
 	st.Configured = deviceFlow || st.User != nil
 	if st.User != nil {
 		st.Source = ptr("cli")
@@ -807,7 +839,7 @@ func (a *Auth) commitSession(deviceCode string, s session) (bool, error) {
 	if err := writePrivate(a.path, b); err != nil {
 		return false, err
 	}
-	a.session, a.pending = &s, nil
+	a.session, a.pending, a.notice = &s, nil, nil
 	return true, nil
 }
 
