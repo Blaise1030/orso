@@ -64,7 +64,7 @@ test("onboarding step 1 signs in to GitHub without the GitHub CLI", async ({ pag
   expect(Date.parse(saved.expiresAt) - Date.now()).toBeLessThanOrEqual(8 * 3600_000);
 
   // F1.3: "Open a project" lists the installation's two repositories, newest push first, and not
-  // the one only /user/repos has.
+  // the one only /user/repos has. Keep the exact list: the stub answers /user/repos to the app token too.
   await page.getByTestId("onboarding-site-primary").click();
   await expect(page.getByTestId("onboarding-site-ready")).toBeVisible({ timeout: 60_000 });
   await page.getByTestId("onboarding-next").click();

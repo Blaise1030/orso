@@ -648,29 +648,39 @@ func TestSignInWithANonExpiringTokenSavesNoExpiry(t *testing.T) {
 	}
 }
 
-// installationsGithub: installation 1 has 150 repositories (two pages), installation 2 has two.
-// /user/repos would list every public repository the user can read, so it must not be asked.
+// installationsGithub: 101 installations (two pages). Installation 1 has 150 repositories (two
+// pages), installation 101 has two, the rest none. /user/repos would also list every public
+// repository the user can read, so it must not be asked.
 func installationsGithub(t *testing.T) string {
 	repo := func(name string, pushed any) obj {
 		return obj{"full_name": name, "private": true, "default_branch": "main", "permissions": obj{"push": true}, "pushed_at": pushed}
 	}
-	return routes(t, map[string]http.HandlerFunc{
-		"GET /user/installations": func(w http.ResponseWriter, r *http.Request) {
+	authed := func(h http.HandlerFunc) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
 			if r.Header.Get("Authorization") != "Bearer ghu_x" {
 				jsonReply(w, 401, obj{"message": "Bad credentials"})
 				return
 			}
-			jsonReply(w, 200, obj{"total_count": 2, "installations": arr{obj{"id": 1}, obj{"id": 2}}})
-		},
-		"GET /user/installations/1/repositories": func(w http.ResponseWriter, r *http.Request) {
-			// acme/r0 … acme/r149, pushed on 2026-01-01 plus i hours.
-			jsonReply(w, 200, obj{"total_count": 150, "repositories": paged(r, 150, func(i int) obj {
-				return repo(fmt.Sprintf("acme/r%d", i), time.Date(2026, 1, 1, i, 0, 0, 0, time.UTC).Format(time.RFC3339))
-			})})
-		},
-		"GET /user/installations/2/repositories": ok(obj{"total_count": 2, "repositories": arr{
-			repo("ada/never-pushed", nil), repo("ada/newest", "2026-12-01T00:00:00Z"),
-		}}),
+			h(w, r)
+		}
+	}
+	return routes(t, map[string]http.HandlerFunc{
+		"GET /user/installations": authed(func(w http.ResponseWriter, r *http.Request) {
+			jsonReply(w, 200, obj{"total_count": 101, "installations": paged(r, 101, func(i int) obj { return obj{"id": i + 1} })})
+		}),
+		"GET /user/installations/{id}/repositories": authed(func(w http.ResponseWriter, r *http.Request) {
+			switch r.PathValue("id") {
+			case "1":
+				// acme/r0 … acme/r149, pushed on 2026-01-01 plus i hours.
+				jsonReply(w, 200, obj{"total_count": 150, "repositories": paged(r, 150, func(i int) obj {
+					return repo(fmt.Sprintf("acme/r%d", i), time.Date(2026, 1, 1, i, 0, 0, 0, time.UTC).Format(time.RFC3339))
+				})})
+			case "101":
+				jsonReply(w, 200, obj{"total_count": 2, "repositories": arr{repo("ada/never-pushed", nil), repo("ada/newest", "2026-12-01T00:00:00Z")}})
+			default:
+				jsonReply(w, 200, obj{"total_count": 0, "repositories": arr{}})
+			}
+		}),
 		"GET /user/repos": func(w http.ResponseWriter, r *http.Request) {
 			t.Error("asked /user/repos with an app token")
 			jsonReply(w, 200, arr{})
@@ -691,7 +701,7 @@ func TestAnAppTokenListsTheInstallationsRepositoriesNewestPushFirst(t *testing.T
 	if len(repos) != 152 {
 		t.Fatal(len(repos))
 	}
-	// Both installations, both pages; the newest push first and the one never pushed last.
+	// Both pages of installations, both pages of repositories; the newest push first and the one never pushed last.
 	if repos[0].FullName != "ada/newest" || repos[1].FullName != "acme/r149" || repos[150].FullName != "acme/r0" || repos[151].FullName != "ada/never-pushed" {
 		t.Fatal(repos[0], repos[1], repos[150], repos[151])
 	}
