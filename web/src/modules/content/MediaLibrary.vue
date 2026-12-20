@@ -161,7 +161,7 @@ const confirmContent = { "data-testid": "media-delete-dialog" } as ModalProps["c
       </div>
     </div>
     <p v-if="!branch && mode === 'manage'" class="text-muted text-xs" data-testid="media-needs-change">Start a change to upload or delete files.</p>
-    <UModal v-model:open="confirmOpen" title="Delete file?" :description="deleting ? `${deleting.name} is removed from the library on this change. Entries that use it will show a broken image.` : ''" :content="confirmContent">
+    <UModal :ui="{ content: 'max-w-md' }" v-model:open="confirmOpen" title="Delete file?" :description="deleting ? `${deleting.name} is removed from the library on this change. Entries that use it will show a broken image.` : ''" :content="confirmContent">
       <template #footer>
         <div class="flex w-full justify-end gap-2">
           <UButton type="button" color="neutral" variant="outline" label="Cancel" data-testid="media-delete-cancel" @click="deleting = null" />

@@ -20,6 +20,7 @@ function setup(health: () => Promise<unknown>) {
           onclose: null,
           onerror: null,
           close: vi.fn(),
+          send: vi.fn(),
         } as SocketLike & { url: string };
         sockets.push(s);
         return s;
@@ -50,6 +51,18 @@ describe("createDaemon", () => {
     off();
     send({ type: "chat.turn", projectId: "p", chatId: "c2" });
     expect(seen).toEqual(["turn:c1", "fs:x.md"]);
+  });
+
+  it("asks the daemon over the socket to watch the open project", () => {
+    const { daemon, sockets } = setup(async () => ({}));
+    daemon.start();
+    daemon.watch("p");
+    sockets[0]!.onopen?.({});
+    daemon.watch(null);
+    expect(vi.mocked(sockets[0]!.send).mock.calls.map(([m]) => JSON.parse(m))).toEqual([
+      { type: "watch", projectId: "p" },
+      { type: "watch", projectId: "" },
+    ]);
   });
 
   it("reports reason=network when nothing answers", async () => {

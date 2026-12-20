@@ -66,6 +66,7 @@ async function restore() {
     />
 
     <UModal
+      :ui="{ content: 'max-w-md' }"
       v-if="!checkpoint.blocked"
       v-model:open="confirming"
       title="Restore this checkpoint?"

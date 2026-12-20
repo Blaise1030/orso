@@ -149,6 +149,14 @@ describe("github store", () => {
     enableFreshSetup(false);
   });
 
+  it("creates a repo under the account", async () => {
+    const repo = { fullName: "ada/site", private: false, defaultBranch: "main", canPush: true, pushedAt: null };
+    const githubCreateRepo = vi.fn(async () => repo);
+    const gh = setup({ githubCreateRepo });
+    expect(await gh.createRepo("site", false)).toEqual(repo);
+    expect(githubCreateRepo).toHaveBeenCalledWith("site", false);
+  });
+
   it("signs out", async () => {
     const signOut = vi.fn(async () => ({ signedOut: true }));
     const gh = setup({ githubSignOut: signOut });

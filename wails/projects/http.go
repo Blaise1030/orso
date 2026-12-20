@@ -18,6 +18,7 @@ type GitHub interface {
 	ValidateRepo(repo string) (string, error) // github::validate_repo: "owner/name" or BADREQ
 	GitEnv() ([]string, error)                // K=V that authenticate git to GitHub
 	CloneURL(repo string) string              // "<git_url>/<repo>.git"
+	CanPush(repo string) (bool, error)        // the signed-in user may push to repo
 }
 
 // Runtime is what the routes need from the preview, watcher and chat ports.
@@ -44,6 +45,7 @@ func Register(mux *http.ServeMux, reg *Registry, gh GitHub, rt Runtime) {
 	mux.HandleFunc("DELETE /api/projects/{id}", h.remove)
 	mux.HandleFunc("POST /api/projects/{id}/protection-hint/dismiss", h.dismissProtectionHint)
 	mux.HandleFunc("POST /api/projects/{id}/init", h.init)
+	mux.HandleFunc("POST /api/projects/{id}/github", h.connect)
 }
 
 // RegisterFolderPicker adds POST /api/projects/pick-folder → {path}: the desktop app's native
@@ -278,4 +280,42 @@ func hasConfirm(query string) bool {
 		}
 	}
 	return false
+}
+
+// POST /api/projects/{id}/github {repo: "owner/name"} → {project, uploaded}.
+// 403 no_push_access when the writer can't push to it; Registry.Connect says the rest.
+func (h handlers) connect(w http.ResponseWriter, r *http.Request) {
+	const shape = `{"repo": "owner/name"}`
+	var req struct {
+		Repo *string `json:"repo"`
+	}
+	err := decode(r, &req, shape, true)
+	if err == nil && req.Repo == nil {
+		err = platform.BadReq("expected JSON body " + shape + ": missing field `repo`")
+	}
+	id := r.PathValue("id")
+	if _, ok := h.reg.Get(id); err == nil && !ok {
+		err = noSuch(id)
+	}
+	if err != nil {
+		platform.Reply(w, 0, nil, err)
+		return
+	}
+	info, uploaded, err := func() (Info, bool, error) {
+		repo, err := h.gh.ValidateRepo(*req.Repo)
+		if err != nil {
+			return Info{}, false, err
+		}
+		if can, err := h.gh.CanPush(repo); err != nil {
+			return Info{}, false, err
+		} else if !can {
+			return Info{}, false, platform.Sandbox("You can't upload to " + repo + ".").WithReason("no_push_access")
+		}
+		env, err := h.gh.GitEnv()
+		if err != nil {
+			return Info{}, false, err
+		}
+		return h.reg.Connect(id, repo, h.gh.CloneURL(repo), env)
+	}()
+	platform.Reply(w, http.StatusOK, map[string]any{"project": info, "uploaded": uploaded}, err)
 }

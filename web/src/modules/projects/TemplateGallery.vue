@@ -6,6 +6,8 @@ import type { Project, Template } from "@/core/types";
 import NewProjectDialog from "./NewProjectDialog.vue";
 import { useProjectsStore } from "./store";
 
+// The home page shows its own heading, with a back button, so it turns this one off.
+const { heading = true } = defineProps<{ heading?: boolean }>();
 const emit = defineEmits<{ created: [project: Project] }>();
 const store = useProjectsStore();
 
@@ -37,10 +39,7 @@ onMounted(() => {
 
 <template>
   <section class="flex flex-col gap-3" data-testid="template-gallery">
-    <!-- The home page puts its own heading here (with a back button). -->
-    <slot name="heading">
-      <h2 class="text-highlighted text-lg font-medium">Create from a template</h2>
-    </slot>
+    <h2 v-if="heading" class="text-highlighted text-lg font-medium">Create from a template</h2>
     <UCard :ui="{ body: 'divide-y divide-default p-0 sm:p-0' }" data-testid="template-list">
       <!-- A real <button> row keeps each template keyboard-reachable.
            The explicit Enter handler matches the browser's own button behaviour and makes it testable without one. -->

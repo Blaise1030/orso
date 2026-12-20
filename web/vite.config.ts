@@ -32,6 +32,16 @@ export default defineConfig(({ mode }) => ({
         // resizable panels did, so views that measure their own size (the preview fit) see the
         // real panel width instead of their content's.
         splitter: { slots: { panel: "flex *:min-w-0 *:flex-1" } },
+        // No divider under a modal's header: the body follows it directly. The footer is shaded,
+        // with its own top border, so its actions read apart; it inherits the dialog's rounded
+        // corners (none when fullscreen).
+        modal: {
+          slots: {
+            content: "divide-y-0",
+            body: "pt-1 sm:pt-1", // just room for a focused field's ring; the body scrolls, so it clips
+            footer: "border-t border-default bg-muted rounded-b-[inherit]",
+          },
+        },
         button: {
           // Pressing scales the button down a touch, so a click is felt at once.
           slots: { base: "transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100 disabled:active:scale-100 aria-disabled:active:scale-100" },

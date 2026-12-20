@@ -2,7 +2,7 @@ import { defineStore } from "pinia";
 import { onScopeDispose, ref } from "vue";
 import { toast } from "@/lib/toast";
 import { useDaemon } from "@/core/daemon";
-import type { Project, Template } from "@/core/types";
+import type { ConnectResult, Project, Template } from "@/core/types";
 import { errorMessage } from "@orso/utils";
 
 export const useProjectsStore = defineStore("projects", () => {
@@ -64,6 +64,13 @@ export const useProjectsStore = defineStore("projects", () => {
     }
   }
 
+  /** Link a project to its GitHub repo and upload the site; the card then shows the repo. */
+  async function connectRepo(id: string, repo: string): Promise<ConnectResult> {
+    const result = await daemon.api.connectProject(id, repo);
+    projects.value = projects.value.map((p) => (p.id === id ? result.project : p));
+    return result;
+  }
+
   /** Open a git repository on this machine as a project, where it is. */
   async function openLocal(path: string): Promise<Project> {
     const project = await daemon.api.openLocalProject(path);
@@ -117,6 +124,7 @@ export const useProjectsStore = defineStore("projects", () => {
     templates,
     loadTemplates,
     cloneRepo,
+    connectRepo,
     openLocal,
     pickFolder,
     load,

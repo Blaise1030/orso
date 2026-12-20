@@ -110,6 +110,8 @@ describe("GhGuide", () => {
         .fn()
         .mockResolvedValueOnce({ status: "pending" })
         .mockResolvedValueOnce({ status: "signedIn", user: { login: "ada", id: 1, name: null, avatarUrl: "" } });
+      const writeText = vi.fn(async () => {});
+      Object.defineProperty(window.navigator, "clipboard", { configurable: true, value: { writeText } });
       const { w } = mountGuide(async () => setup(), deviceFlow, {
         githubDeviceStart: vi.fn(async () => ({
           userCode: "ABCD-1234",
@@ -123,6 +125,8 @@ describe("GhGuide", () => {
       await w.get("[data-testid='github-guide-sign-in-button']").trigger("click");
       await vi.advanceTimersByTimeAsync(0);
       expect(w.get("[data-testid='github-guide-code']").text()).toBe("ABCD-1234");
+      await w.get("[data-testid='github-guide-code-copy']").trigger("click");
+      expect(writeText).toHaveBeenCalledWith("ABCD-1234");
       expect(w.get("[data-testid='github-guide-open']").attributes("href")).toBe("https://github.com/login/device");
       await vi.advanceTimersByTimeAsync(10_000);
       expect(githubDevicePoll).toHaveBeenCalledTimes(2);

@@ -38,6 +38,7 @@ async function submit() {
 <template>
   <UModal
     v-model:open="open"
+    :ui="{ content: 'max-w-md' }"
     :title="template ? `New ${template.name} site` : 'New project'"
     description="Scaffolds a site from the template and starts its dev server."
   >

@@ -141,6 +141,16 @@ describe("ProjectPage", () => {
     expect(w.find("[data-testid='leave-task']").exists()).toBe(false);
   });
 
+  it("watches only the open project's files: switching moves the watch, leaving drops it", async () => {
+    const w = await mountAt("/p/a");
+    expect(h.daemon.watched).toEqual(["a"]);
+    await w.setProps({ id: "b" });
+    expect(h.daemon.watched).toEqual(["a", "b"]);
+    w.unmount();
+    pages.splice(pages.indexOf(w), 1);
+    expect(h.daemon.watched).toEqual(["a", "b", null]);
+  });
+
   it("shows the project named by the route", async () => {
     const w = await mountAt("/p/a");
     expect(w.find("[data-testid='workspace']").text()).toBe("a");
