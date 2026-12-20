@@ -1,17 +1,28 @@
 // Issue #357: a new user with no GitHub CLI signs in to GitHub from onboarding step 1 through
 // orso's own sign-in (the GitHub device flow), with no `brew install gh` or `gh auth login`.
+// Issue #532: the sign-in is orso's GitHub App, so the repositories are the ones it can reach.
+import fs from "node:fs";
+import path from "node:path";
+
 import { expect, test } from "@playwright/test";
 
 import { startorso, type orsoEnv } from "../../fixtures/daemon";
-import { STUB_USER } from "../../fixtures/githubStub";
+import { STUB_APP_TOKEN, STUB_USER, startGithubStub, type GithubStub } from "../../fixtures/githubStub";
 
 let orso: orsoEnv;
+let stub: GithubStub;
 test.beforeEach(async () => {
-  // First run, signed out of the GitHub CLI; the daemon has a client ID, as releases do.
-  orso = await startorso({ setup: { gitServeMs: 0, nodeServeMs: 0 } });
+  // First run, signed out of the GitHub CLI; the daemon has a client ID, as releases do. GitHub
+  // signs in as a GitHub App: an expiring user token, and repositories through its installation.
+  stub = await startGithubStub("cid", { app: true });
+  orso = await startorso({
+    setup: { gitServeMs: 0, nodeServeMs: 0 },
+    env: { ORSO_GITHUB_API_URL: stub.baseUrl, ORSO_GITHUB_WEB_URL: stub.baseUrl },
+  });
 });
 test.afterEach(async () => {
   await orso.stop();
+  await stub.close();
 });
 
 test("onboarding step 1 signs in to GitHub without the GitHub CLI", async ({ page }) => {
@@ -42,4 +53,23 @@ test("onboarding step 1 signs in to GitHub without the GitHub CLI", async ({ pag
   await expect(page.getByTestId("onboarding-github-account")).toContainText(`Signed in as ${STUB_USER.login}`);
   // Signed in counts as done: the form moves on to the site builder.
   await expect(page.getByTestId("onboarding-step-site")).toHaveAttribute("data-active", "true");
+
+  // F1.1: only the repo scope was asked for (no read:user).
+  expect(stub.deviceScopes()).toEqual(["repo"]);
+  // F1.2: the session keeps what refreshing the token will need.
+  const saved = JSON.parse(fs.readFileSync(path.join(orso.tmp, "projects", ".orso", "github.json"), "utf8"));
+  expect(saved).toMatchObject({ token: STUB_APP_TOKEN, refreshToken: "ghr_stub", clientId: "cid" });
+  // The stub's token lasts 8 hours.
+  expect(Date.parse(saved.expiresAt) - Date.now()).toBeGreaterThan(7 * 3600_000);
+  expect(Date.parse(saved.expiresAt) - Date.now()).toBeLessThanOrEqual(8 * 3600_000);
+
+  // F1.3: "Open a project" lists the installation's two repositories, newest push first, and not
+  // the one only /user/repos has.
+  await page.getByTestId("onboarding-site-primary").click();
+  await expect(page.getByTestId("onboarding-site-ready")).toBeVisible({ timeout: 60_000 });
+  await page.getByTestId("onboarding-next").click();
+  const step = page.getByTestId("onboarding-step-first-site");
+  await step.getByRole("button", { name: "Use a GitHub repository" }).click();
+  const repos = step.getByTestId("repo-browser").getByTestId("repo-item");
+  await expect(repos).toHaveText([/acme\/blog/, /acme\/docs/]);
 });
