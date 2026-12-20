@@ -14,11 +14,12 @@ import { expect, test } from "../../fixtures/orso";
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", ["-c", "user.name=E2E", "-c", "user.email=e2e@example.com", ...args], { cwd, encoding: "utf8" }).trim();
 
-/** An empty bare repo at `{gitRoot}/{repo}.git`, as GitHub makes one; with `readme`, one commit of its own. */
+/** An empty bare repo at `{gitRoot}/{repo}.git`, as GitHub makes one (HEAD on main); with `readme`, one commit of its own. */
 function githubRepo(gitRoot: string, repo: string, readme = false) {
   const bare = path.join(gitRoot, `${repo}.git`);
   fs.mkdirSync(bare, { recursive: true });
-  git(bare, "init", "-q", "--bare");
+  // GitHub's default branch is main, whatever git's own default is.
+  git(bare, "init", "-q", "--bare", "--initial-branch=main");
   if (readme) {
     const seed = fs.mkdtempSync(path.join(gitRoot, "seed-"));
     git(seed, "init", "-q", "-b", "main");

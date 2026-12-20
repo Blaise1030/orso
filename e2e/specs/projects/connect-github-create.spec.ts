@@ -52,7 +52,7 @@ test("a local site gets a repo made on GitHub: the dialog links to GitHub's form
 
     // The writer makes the repo on GitHub and gives orso access; coming back to the window lists it.
     fs.mkdirSync(bare, { recursive: true });
-    execFileSync("git", ["init", "-q", "--bare"], { cwd: bare });
+    execFileSync("git", ["init", "-q", "--bare", "--initial-branch=main"], { cwd: bare });
     orso.github.setRepos([repo]);
     await page.evaluate(() => {
       window.dispatchEvent(new Event("blur"));

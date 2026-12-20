@@ -34,14 +34,15 @@ func connectSetup(t *testing.T) (connectApp, string) {
 	return a, filepath.Join(reg.dir, id)
 }
 
-// bare makes an empty bare repo for owner/name, as GitHub's create does.
+// bare makes an empty bare repo for owner/name, as GitHub's create does: its HEAD names main,
+// GitHub's default branch, whatever git's own default is.
 func (a connectApp) bare(t *testing.T, repo string) string {
 	t.Helper()
 	dir := filepath.Join(a.remote, repo+".git")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	gitCLI(t, dir, "init", "-q", "--bare")
+	gitCLI(t, dir, "init", "-q", "--bare", "--initial-branch=main")
 	return dir
 }
 
