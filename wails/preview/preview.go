@@ -223,6 +223,7 @@ type OriginServer struct {
 	srv    *http.Server
 	done   chan struct{}
 	target string // a remote origin's deployment (scheme://host), "" for a dev server's
+	host   string // a remote origin's own host name (<random>.localhost), "" for a dev server's
 }
 
 // BindOrigin serves app on a free 127.0.0.1 port outside avoid, behind the preview gate.
@@ -474,11 +475,22 @@ func (o *Origins) Ensure(id string) (Access, error) {
 // first use. The origin forwards to target's host alone, fixed here: a new head's deployment at
 // another host gets a new origin and the old one closes.
 func (o *Origins) EnsureRemote(projectID string, pr int, target *url.URL) (Access, error) {
+	s, err := o.ensureRemote(projectID, pr, target)
+	if err != nil {
+		return Access{}, err
+	}
+	return s.Access(), nil
+}
+
+// ensureRemote is EnsureRemote returning the origin itself. A remote origin has no token: it
+// serves a public deployment, and is framed from its own site (FrameRemote), where a preview
+// cookie would be a third-party one.
+func (o *Origins) ensureRemote(projectID string, pr int, target *url.URL) (*OriginServer, error) {
 	if (target.Scheme != "http" && target.Scheme != "https") || target.Host == "" || target.User != nil {
-		return Access{}, platform.BadReq("a preview needs an http(s) address without credentials")
+		return nil, platform.BadReq("a preview needs an http(s) address without credentials")
 	}
 	if _, ok := o.projects.Get(projectID); !ok {
-		return Access{}, platform.Enoent("no such project: " + projectID)
+		return nil, platform.Enoent("no such project: " + projectID)
 	}
 	key := remoteKey(projectID, pr)
 	base := &url.URL{Scheme: target.Scheme, Host: target.Host}
@@ -486,18 +498,22 @@ func (o *Origins) EnsureRemote(projectID string, pr int, target *url.URL) (Acces
 	defer o.mu.Unlock()
 	if s, ok := o.live[key]; ok {
 		if s.target == base.String() {
-			return s.Access(), nil
+			return s, nil
 		}
 		s.Close()
 		delete(o.live, key)
 	}
-	s, err := BindOrigin(o.config, o.remoteProxy(base), o.projects.ClaimedPorts())
+	c := o.config
+	c.NoAuth = true
+	s, err := BindOrigin(c, o.remoteProxy(base), o.projects.ClaimedPorts())
 	if err != nil {
-		return Access{}, platform.IOErr("cannot open a preview port: " + err.Error())
+		return nil, platform.IOErr("cannot open a preview port: " + err.Error())
 	}
 	s.target = base.String()
+	// Its own host, so its own cookie jar: browsers share cookies across ports (#425).
+	s.host = randomToken()[:20] + ".localhost"
 	o.live[key] = s
-	return s.Access(), nil
+	return s, nil
 }
 
 // remoteKey keys a pull request's origin; a project id has no '#', so it never meets a project's.
