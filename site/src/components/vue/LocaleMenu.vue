@@ -28,7 +28,7 @@ const items: DropdownMenuItem[] = props.items.map((item) => ({
       size="lg"
       icon="i-hugeicons-translate"
       :aria-label="`${props.label}: ${current.label}`"
-      class="text-muted"
+      class="header-quiet text-muted"
     />
     <template #item-trailing="{ item }">
       <UIcon v-if="item.current" name="i-hugeicons-tick-02" class="size-4 shrink-0 text-ink" aria-hidden="true" />
