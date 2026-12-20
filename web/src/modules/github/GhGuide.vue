@@ -155,7 +155,19 @@ function copyCode(code: string) {
               <p class="text-muted text-xs">orso finishes signing in once you approve it on GitHub.</p>
             </template>
             <template v-else>
-              <p class="text-muted">Sign in so orso can open your sites and share your changes.</p>
+              <!-- shortcut: the notice only follows orso's own app, which only exists on github.com; take WebURL from the daemon if that changes. -->
+              <p v-if="gh.notice === 'reauthRepoAccess'" class="text-default" data-testid="github-guide-notice">
+                orso now asks GitHub for access to only the repositories you choose. Sign in again to pick them, then
+                remove the old orso app under
+                <a
+                  href="https://github.com/settings/applications"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="text-highlighted underline underline-offset-4"
+                  >GitHub → Settings → Applications → Authorized OAuth Apps</a
+                >.
+              </p>
+              <p v-else class="text-muted">Sign in so orso can open your sites and share your changes.</p>
               <p v-if="gh.error" class="text-error" role="alert">{{ gh.error }}</p>
               <UButton
                 class="self-start"

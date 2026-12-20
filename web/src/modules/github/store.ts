@@ -15,6 +15,8 @@ export const useGithubStore = defineStore("github", () => {
   const user = ref<GithubUser | null>(null);
   /** Where to choose the repositories orso's app can use; null when there is no such link. */
   const manageAccessUrl = ref<string | null>(null);
+  /** Why the person was signed out, from the daemon; null when there is nothing to say. */
+  const notice = ref<GithubStatus["notice"] | null>(null);
   /** Cached `GET /api/setup/status` for the GitHub settings page. */
   const setup = ref<SetupStatus | null>(null);
   /** True after a failed `loadSetup`; cleared on the next successful fetch. */
@@ -40,6 +42,7 @@ export const useGithubStore = defineStore("github", () => {
     source.value = s.source;
     user.value = s.user;
     manageAccessUrl.value = s.manageAccessUrl ?? null;
+    notice.value = s.notice ?? null;
   }
 
   /** Fetch setup prerequisites and the GitHub account; keeps the last good setup on failure. */
@@ -174,6 +177,7 @@ export const useGithubStore = defineStore("github", () => {
     source,
     user,
     manageAccessUrl,
+    notice,
     setup,
     setupError,
     device,
