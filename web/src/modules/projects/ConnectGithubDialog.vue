@@ -14,18 +14,19 @@ import { useProjectsStore } from "./store";
  * Connect to GitHub: pick a repo the writer can push to (a new one is made on GitHub's own form
  * first: orso's GitHub App can't create repositories), confirm where the site goes, then connect
  * (link it, and upload the site when the repo is empty). Signed out, GitHub's sign-in comes first.
+ * With `retryRepo` (a linked site whose upload never happened), it opens at connect, offering Retry.
  */
 const open = defineModel<boolean>("open", { default: false });
-const props = defineProps<{ project: Project }>();
+const props = defineProps<{ project: Project; retryRepo?: string }>();
 
 const gh = useGithubStore();
 const projects = useProjectsStore();
 
 /** The daemon has said who, if anyone, is signed in. */
 const checked = ref(gh.user !== null);
-const step = ref<"choose" | "confirm" | "done">("choose");
+const step = ref<"choose" | "confirm" | "done">(props.retryRepo ? "confirm" : "choose");
 const running = ref(false);
-const repo = ref("");
+const repo = ref(props.retryRepo ?? "");
 /** Whether connecting pushed the site (an empty repo) or only linked it (one with its history). */
 const uploaded = ref(false);
 /** Why the last Confirm failed, shown in the dialog (a toast would sit behind the modal). */
@@ -34,7 +35,7 @@ const error = ref<string | null>(null);
 const detail = ref<string | null>(null);
 /** The last failure may pass on a second try (git, GitHub or the network failing, not a 4xx
  *  answer to the request itself), so Confirm reads Retry. */
-const retry = ref(false);
+const retry = ref(Boolean(props.retryRepo));
 
 // GitHub's documented prefill for its new-repository form; the writer can change any of it there.
 const newRepoUrl = `https://github.com/new?${new URLSearchParams({ name: props.project.id, owner: "@me", visibility: "private" })}`;

@@ -9,6 +9,9 @@ import { useChangesStore } from "./store";
 import { newTaskOpen } from "./newTask";
 import { clearBinding, resetOverrides, setBinding } from "@/lib/keybindings";
 import { emitGitReady, gitDownloading } from "@/test/managedGit";
+import { ApiError } from "@/core/api";
+import { toast } from "@/lib/toast";
+import { useProjectsStore } from "@/modules/projects";
 
 const routerPush = vi.hoisted(() => vi.fn());
 vi.mock("vue-router", async (orig) => ({ ...(await orig<typeof import("vue-router")>()), useRouter: () => ({ push: routerPush }) }));
@@ -28,19 +31,25 @@ function pr(state: PrStatus["state"], extra: Partial<PrStatus> = {}): PrStatus {
   return { state, checks: "none", url: "https://github.com/acme/site/pull/1", ...extra } as PrStatus;
 }
 
-async function mountActions(active: { branch: string; title: string } | null, status: PrStatus | null = null) {
+async function mountActions(
+  active: { branch: string; title: string } | null,
+  status: PrStatus | null = null,
+  { repo = "acme/site", api = {} }: { repo?: string | null; api?: Record<string, unknown> } = {},
+) {
   d.daemon = createFakeDaemon({
     listChanges: vi.fn(async () => ({ changes: [], defaultBranch: "main" })),
     getActiveChange: vi.fn(async () => null),
     branchDiff: vi.fn(async () => ({ base: "origin/main", branch: "content/pricing", diff: DIFF })),
+    ...api,
   });
   setActivePinia(createPinia());
+  useProjectsStore().projects = [{ id: "site", name: "Site", port: 4000, devserver: "ready", autoApprove: false, repo }];
   const store = useChangesStore();
   store.active = active;
   store.status = status;
   if (status) store.prUrl = status.url;
   const wrapper = mount(TaskActions, {
-    props: { projectId: "site", repo: "acme/site" },
+    props: { projectId: "site", repo },
     attachTo: document.body,
     global: {
       stubs: {
@@ -48,6 +57,11 @@ async function mountActions(active: { branch: string; title: string } | null, st
         // The header's TooltipProvider supplies tooltips in the app.
         UTooltip: { props: ["text", "kbds"], template: `<div :data-tooltip="text" :data-kbds="(kbds ?? []).join(' ')"><slot /></div>` },
         ProtectionHint: { template: '<div data-testid="protection-hint">Protect main so merges need review</div>' },
+        ConnectGithubDialog: {
+          props: ["open", "project", "retryRepo"],
+          emits: ["update:open"],
+          template: `<div data-testid="connect-github-dialog" :data-open="open" :data-project="project.id" :data-retry-repo="retryRepo ?? ''"><button data-testid="connect-github-close" @click="$emit('update:open', false)" /></div>`,
+        },
       },
     },
   });
@@ -223,5 +237,78 @@ describe("TaskActions", () => {
     await wrapper.get('[data-testid="task-status"]').trigger("keydown", { key: "Enter" });
     await flushPromises();
     expect(new DOMWrapper(document.body).get('[data-testid="task-checks"]').text()).toBe("Checks failing");
+  });
+});
+
+// Connect to GitHub before sharing (docs/specs/2026-12-19-github-connect.md, F4).
+describe("TaskActions before the site is on GitHub", () => {
+  const needsUpload = () =>
+    new ApiError("CONFLICT", "Your site isn't on GitHub yet.", 409, { reason: "needs_upload" });
+  const dialog = (w: { find: (s: string) => DOMWrapper<Element> }) => w.find('[data-testid="connect-github-dialog"]');
+
+  // F4.1, F4.3
+  it("on a site with no repo, Share opens Connect to GitHub, and closing it shares nothing", async () => {
+    const shareChange = vi.fn();
+    const { wrapper } = await mountActions(task, null, { repo: null, api: { shareChange } });
+    expect(dialog(wrapper).exists()).toBe(false);
+    await wrapper.get('[data-testid="share-preview"]').trigger("click");
+    await flushPromises();
+    expect(dialog(wrapper).exists(), "the Connect to GitHub dialog").toBe(true);
+    expect(dialog(wrapper).attributes("data-open")).toBe("true");
+    expect(dialog(wrapper).attributes("data-project")).toBe("site");
+    expect(dialog(wrapper).attributes("data-retry-repo")).toBe("");
+    expect(shareChange).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+
+    // Done in the dialog closes it; sharing stays a separate click.
+    await wrapper.get('[data-testid="connect-github-close"]').trigger("click");
+    await flushPromises();
+    expect(dialog(wrapper).exists()).toBe(false);
+    expect(shareChange).not.toHaveBeenCalled();
+  });
+
+  // F4.2
+  it("when Share finds the site never uploaded, opens Connect to GitHub at Retry for its repo, with no toast", async () => {
+    const shareChange = vi.fn(async () => {
+      throw needsUpload();
+    });
+    const { wrapper } = await mountActions(task, null, { api: { shareChange } });
+    vi.mocked(toast.error).mockClear();
+    await wrapper.get('[data-testid="share-preview"]').trigger("click");
+    await flushPromises();
+    expect(shareChange).toHaveBeenCalledTimes(1);
+    expect(dialog(wrapper).exists(), "the Connect to GitHub dialog").toBe(true);
+    expect(dialog(wrapper).attributes("data-open")).toBe("true");
+    expect(dialog(wrapper).attributes("data-retry-repo")).toBe("acme/site");
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  // F4.2
+  it("when Publish finds the site never uploaded, opens Connect to GitHub at Retry for its repo, with no toast", async () => {
+    const publishChange = vi.fn(async () => {
+      throw needsUpload();
+    });
+    const { wrapper } = await mountActions(task, pr("draft"), { api: { publishChange } });
+    vi.mocked(toast.error).mockClear();
+    await wrapper.get('[data-testid="task-status"]').trigger("keydown", { key: "Enter" });
+    await flushPromises();
+    await new DOMWrapper(document.body).get('[data-testid="publish-change"]').trigger("click");
+    await flushPromises();
+    expect(publishChange).toHaveBeenCalledTimes(1);
+    expect(dialog(wrapper).exists(), "the Connect to GitHub dialog").toBe(true);
+    expect(dialog(wrapper).attributes("data-retry-repo")).toBe("acme/site");
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("still shows other Share errors as a toast", async () => {
+    const shareChange = vi.fn(async () => {
+      throw new ApiError("GITHUB_ERR", "GitHub is down", 502);
+    });
+    const { wrapper } = await mountActions(task, null, { api: { shareChange } });
+    vi.mocked(toast.error).mockClear();
+    await wrapper.get('[data-testid="share-preview"]').trigger("click");
+    await flushPromises();
+    expect(toast.error).toHaveBeenCalledWith("GitHub is down");
+    expect(dialog(wrapper).exists()).toBe(false);
   });
 });

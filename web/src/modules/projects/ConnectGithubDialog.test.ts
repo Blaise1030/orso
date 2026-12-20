@@ -35,7 +35,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-function mountDialog(user: GithubUser | null, api: Record<string, unknown> = {}) {
+function mountDialog(user: GithubUser | null, api: Record<string, unknown> = {}, props: Record<string, unknown> = {}) {
   h.daemon = createFakeDaemon({
     githubStatus: vi.fn(async () => ({ configured: true, deviceFlow: true, source: user ? "oauth" : null, user })),
     setupStatus: vi.fn(async () => ({ git: true, gh: false, githubSignedIn: user !== null, providers: [], projectsDir: "/p" })),
@@ -45,7 +45,7 @@ function mountDialog(user: GithubUser | null, api: Record<string, unknown> = {})
   setActivePinia(createPinia());
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/", component: { template: "<div />" } }] });
   w = mount(ConnectGithubDialog, {
-    props: { open: true, project: SITE },
+    props: { open: true, project: SITE, ...props },
     global: { plugins: [router] },
     attachTo: document.body,
   });
@@ -260,6 +260,22 @@ describe("ConnectGithubDialog", () => {
     finish({ project: { ...SITE, repo: "ada/blog" }, uploaded: true });
     await flushPromises();
     expect(connectProject).toHaveBeenCalledTimes(2);
+  });
+
+  // F4.2: opened from Share or Publish on a linked site that was never uploaded.
+  it("with retryRepo, opens at the connect step for that repo, with the confirm wording and Retry", async () => {
+    const connectProject = linked(true);
+    mountDialog(ADA, { connectProject }, { project: { ...SITE, repo: "ada/blog" }, retryRepo: "ada/blog" });
+    await flushPromises();
+    expect(testid("repo-list")).toBeNull();
+    expect(testid("connect-github-confirm")?.textContent).toContain("will be uploaded to GitHub as ada/blog");
+    expect(button("Confirm")).toBeUndefined();
+    expect(button("Retry"), "a Retry button").toBeDefined();
+
+    button("Retry")!.click();
+    await flushPromises();
+    expect(connectProject).toHaveBeenCalledWith("my-site", "ada/blog");
+    expect(testid("connect-github-done")?.textContent).toContain("Your site is on GitHub");
   });
 
   // Confirm can't start a second connect while one runs.

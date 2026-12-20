@@ -1,12 +1,19 @@
 import { computed, type MaybeRefOrGetter, toValue } from "vue";
 import { toast } from "@/lib/toast";
 import { errorMessage } from "@orso/utils";
-import { GIT_WAITING } from "@/core/api";
+import { ApiError, GIT_WAITING } from "@/core/api";
 import { useAssistantStore } from "@/modules/assistant";
 import { useChangesStore } from "./store";
 
-/** When the active task can be published, why not, and the publish action itself. */
-export function usePublish(projectId: MaybeRefOrGetter<string>, repo: MaybeRefOrGetter<string | null>) {
+/**
+ * When the active task can be published, why not, and the publish action itself.
+ * `onNeedsUpload` takes a `needs_upload` answer (the site was never uploaded to GitHub) instead of a toast.
+ */
+export function usePublish(
+  projectId: MaybeRefOrGetter<string>,
+  repo: MaybeRefOrGetter<string | null>,
+  onNeedsUpload?: () => void,
+) {
   const store = useChangesStore();
   const assistant = useAssistantStore();
   /** orso's own git is still downloading: publishing waits for it. */
@@ -49,7 +56,8 @@ export function usePublish(projectId: MaybeRefOrGetter<string>, repo: MaybeRefOr
       // Publish reports "live" only once the site's deploy has shipped (see the store).
       await store.publish(toValue(projectId), branch);
     } catch (e) {
-      toast.error(errorMessage(e));
+      if (onNeedsUpload && e instanceof ApiError && e.reason === "needs_upload") onNeedsUpload();
+      else toast.error(errorMessage(e));
     }
   }
 
