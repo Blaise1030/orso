@@ -35,7 +35,7 @@ Open your coding agent (such as Claude Code, Codex or Cursor) in the repo and as
 
 ## 3. Review and merge
 
-Read through the branch, open a pull request and merge it into `main`. Then open the repo in orso with **Open a project**.
+Read through the branch, open a pull request and merge it into `main`. Then open it in orso: **Open project…** if the repo is already on your Mac, or **Clone…** to fetch it from GitHub. See [Open or clone a project](/help/open-a-project/).
 
 ## Updating later
 

@@ -5,6 +5,7 @@
  * Route components are exported as lazy loaders so importing this file doesn't pull the settings
  * pages into the main bundle.
  */
+export { default as FeedbackButton } from "./FeedbackButton.vue";
 export { default as SettingsRow } from "./SettingsRow.vue";
 export { useSettingsStore } from "./store";
 

@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Blaise1030/orso/wails/gitshim"
 	"github.com/Blaise1030/orso/wails/platform"
 )
 
@@ -491,8 +492,8 @@ func TestSwitchWithoutArgumentsIsNotHeadMoving(t *testing.T) {
 // Go-only: denied commands never reach git through the binary either.
 func TestDeniedCommandsNeverRunGit(t *testing.T) {
 	log := filepath.Join(t.TempDir(), "git.log")
-	for _, args := range [][]string{{"push"}, {"-c", "alias.x=!touch /tmp/x", "x"}, {"reset", "--hard"}} {
-		if code, _, stderr := runShim(t, log, args, true); code != 1 || stderr != "orso: that git command is not allowed from the assistant\n" {
+	for args, want := range map[string]string{"push": gitshim.ConnectMsg, "-c alias.x=!touch /tmp/x x": gitshim.DeniedMsg, "reset --hard": gitshim.DeniedMsg} {
+		if code, _, stderr := runShim(t, log, strings.Fields(args), true); code != 1 || stderr != want+"\n" {
 			t.Errorf("%v: %d %q", args, code, stderr)
 		}
 	}

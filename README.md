@@ -84,6 +84,7 @@ Let your coding agent do the rest. Install the skills, then ask it to "set up th
 ```sh
 npx skills add Blaise1030/orso --skill setup-orso       # adopt or update orso in a repo
 npx skills add Blaise1030/orso --skill working-in-orso  # day-to-day editing rules
+npx skills add Blaise1030/orso --skill send-orso-feedback  # report orso bugs and ideas
 ```
 
 The skill checks the repo, runs `orso init` when needed, wires `orso.yml` on a

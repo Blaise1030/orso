@@ -109,8 +109,8 @@ func (r previewRegistry) Get(id string) (preview.Project, bool) {
 
 func (r previewRegistry) List() []preview.Project {
 	var out []preview.Project
-	for _, info := range r.Registry.List() {
-		if p, ok := r.Registry.Get(info.ID); ok {
+	for _, id := range r.Registry.Platform().IDs() { // IDs, not List: List runs git per project
+		if p, ok := r.Registry.Get(id); ok {
 			out = append(out, toPreview(p))
 		}
 	}
@@ -123,11 +123,11 @@ func (r previewRegistry) SetDevserver(id, state string) (string, int, bool) {
 }
 
 func (r previewRegistry) Info(id string) (any, error) {
-	p, ok := r.Registry.Get(id)
+	info, ok := r.Registry.Info(id)
 	if !ok {
 		return nil, platform.Enoent("no such project: " + id)
 	}
-	return p.Info(), nil
+	return info, nil
 }
 
 // identityApplier is the registry as github.IdentityApplier.
@@ -226,7 +226,7 @@ func toChangesRef(r *github.PrRef) *changes.PRRef {
 	if r == nil {
 		return nil
 	}
-	return &changes.PRRef{State: string(r.State), HeadSHA: r.HeadSHA}
+	return &changes.PRRef{State: string(r.State), HeadSHA: r.HeadSHA, Title: r.Title}
 }
 
 func (g changesGitHub) HasToken() bool             { return g.a.Token() != "" }

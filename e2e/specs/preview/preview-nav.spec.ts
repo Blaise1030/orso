@@ -14,8 +14,8 @@ test("preview back and forward move through the frame's history", async ({ page,
   await address.fill("/posts/hello-orso");
   await address.press("Enter");
   await expect(address).toHaveValue("/posts/hello-orso", { timeout: 60_000 });
-  await page.getByLabel("Back").click();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(address).toHaveValue("/posts", { timeout: 30_000 });
-  await page.getByLabel("Forward").click();
+  await page.getByRole("button", { name: "Forward", exact: true }).click();
   await expect(address).toHaveValue("/posts/hello-orso", { timeout: 30_000 });
 });

@@ -140,9 +140,6 @@ func TestCreateSuffixesOnCollision(t *testing.T) {
 	if current(t, work) != "content/launch-week" {
 		t.Fatal(current(t, work))
 	}
-	if got := gitCLI(t, work, "config", "--get", "branch.content/launch-week.description"); got != "Launch week" {
-		t.Fatal(got)
-	}
 	second := must(Create(work, "New post: Launch week"))
 	if second.Branch != "content/launch-week-2" || current(t, work) != "content/launch-week-2" {
 		t.Fatal(second)

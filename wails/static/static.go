@@ -1,5 +1,5 @@
 // Package static is src/static.rs: the embedded assets (the built SPA, the starter DESIGN.md
-// for the Design tab, the preview bridge sources, the vendored frontend-design skills and the settings
+// for the Design tab, the preview bridge sources, the bundled agent skills and the settings
 // schema), the public-shell auth allowlist, and the SPA router fallback.
 //
 // go:embed cannot reach outside wails/, so gen.go copies the repo files into embedded/
@@ -37,7 +37,7 @@ var (
 	WebApp = sub("web")
 	// Bridge is the preview bridge (packages/bridge: bridge.js and capture.js).
 	Bridge = sub("bridge")
-	// Skills are the frontend-design skills vendored from Cloudflare VibeSDK.
+	// Skills are the frontend-design skills vendored from Cloudflare VibeSDK, plus send-orso-feedback.
 	Skills = sub("skills")
 	// StarterDesign is the starter DESIGN.md the Design tab offers a project without one.
 	StarterDesign, _ = embedded.ReadFile("embedded/DESIGN.md")
@@ -46,7 +46,7 @@ var (
 )
 
 // BundledSkillNames are the skill folders refreshed from Skills.
-var BundledSkillNames = []string{"frontend-design", "frontend-design-landing-page", "frontend-design-saas"}
+var BundledSkillNames = []string{"frontend-design", "frontend-design-landing-page", "frontend-design-saas", "send-orso-feedback"}
 
 // Paths lists every file in f (forward slashes, sorted): template_paths / orso_astro_paths.
 func Paths(f fs.FS) []string {

@@ -14,6 +14,7 @@ export function createFakeDaemon(api: Record<string, unknown> = {}) {
       attachmentUrl: (project: string, name: string) =>
         `http://127.0.0.1:7800/api/chat/${project}/attachments/${name}`,
       changesSyncNeeded: async () => true,
+      health: async () => ({ status: "ok", version: "0.0.0-test" }),
       ...api,
     },
     config: ref<DaemonConfig>({ origin: "http://127.0.0.1:7800" }),

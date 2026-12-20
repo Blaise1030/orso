@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/Blaise1030/orso/wails/platform"
 )
@@ -187,17 +189,13 @@ func ensureClean(dir, action string) error {
 }
 
 // Create fetches origin/<default> when there is a remote, creates a unique content/<slug>
-// branch from the latest default branch (DefaultBranch, usually main), checks it out and stores
-// the title in the branch description. Local-only projects branch from the local default branch.
+// branch from the latest default branch (DefaultBranch, usually main) and checks it out. Its
+// title is the branch name made readable. Local-only projects branch from the local default branch.
 func Create(dir, rawTitle string) (*Change, error) { return CreateEnv(dir, rawTitle, nil) }
 
 // CreateEnv is Create with env (from GitHub.GitEnv) authenticating the fetch; nil falls back to
 // the user's own git setup.
 func CreateEnv(dir, rawTitle string, env []string) (*Change, error) {
-	title, err := DisplayTitle(rawTitle)
-	if err != nil {
-		return nil, err
-	}
 	base, err := BranchName(rawTitle)
 	if err != nil {
 		return nil, err
@@ -238,10 +236,7 @@ func CreateEnv(dir, rawTitle string, env []string) (*Change, error) {
 			return nil, platform.Conflict("Save or discard your edits before starting a new change")
 		}
 	}
-	if _, err := git(dir, "config", "branch."+branch+".description", title); err != nil {
-		return nil, err
-	}
-	return &Change{Branch: branch, Title: title}, nil
+	return &Change{Branch: branch, Title: branchTitle(branch)}, nil
 }
 
 // SetDescription stores what a change is for (its GitHub page body once shared); blank clears it.
@@ -255,14 +250,12 @@ func SetDescription(dir, branch, text string) error {
 	return err
 }
 
-// branchTitle is the branch description, or the branch name made readable.
-func branchTitle(dir, branch string) string {
-	if t, err := git(dir, "config", "--get", "branch."+branch+".description"); err == nil {
-		if t = strings.TrimSpace(t); t != "" {
-			return t
-		}
-	}
-	return strings.ReplaceAll(strings.TrimPrefix(branch, "content/"), "-", " ")
+// branchTitle is the branch name made readable: content/fix-hero is "Fix hero". GET
+// /api/changes swaps in the PR's title when the change has one.
+func branchTitle(branch string) string {
+	t := strings.ReplaceAll(strings.TrimPrefix(branch, "content/"), "-", " ")
+	r, n := utf8.DecodeRuneInString(t)
+	return string(unicode.ToUpper(r)) + t[n:]
 }
 
 // Get loads a change branch with its title.
@@ -273,7 +266,7 @@ func Get(dir, branch string) (*Change, error) {
 	if !branchExists(dir, branch) {
 		return nil, platform.Enoent("no such branch: " + branch)
 	}
-	return &Change{Branch: branch, Title: branchTitle(dir, branch)}, nil
+	return &Change{Branch: branch, Title: branchTitle(branch)}, nil
 }
 
 // Active is the current branch when it is a task, else nil.
@@ -285,7 +278,7 @@ func Active(dir string) (*Change, error) {
 	if !IsTaskBranch(dir, branch) {
 		return nil, nil
 	}
-	return &Change{Branch: branch, Title: branchTitle(dir, branch)}, nil
+	return &Change{Branch: branch, Title: branchTitle(branch)}, nil
 }
 
 // List: local task branches whose tip is not in main, newest tip first. A picked-up branch
@@ -318,7 +311,7 @@ func List(dir string) ([]Change, error) {
 			}
 			continue
 		}
-		c := Change{Branch: branch, Title: branchTitle(dir, branch)}
+		c := Change{Branch: branch, Title: branchTitle(branch)}
 		if n, err := strconv.ParseInt(ts, 10, 64); err == nil {
 			c.LastEdited = &n
 		}
@@ -341,7 +334,7 @@ func Switch(dir, branch string) (*Change, error) {
 	if _, err := run(dir, allowCheckout, "checkout", branch); err != nil {
 		return nil, err
 	}
-	return &Change{Branch: branch, Title: branchTitle(dir, branch)}, nil
+	return &Change{Branch: branch, Title: branchTitle(branch)}, nil
 }
 
 // LeaveToMain checks out the default branch (the live site) and keeps the change branch. No-op

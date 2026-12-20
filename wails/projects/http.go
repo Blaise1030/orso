@@ -164,9 +164,10 @@ func (h handlers) openLocal(w http.ResponseWriter, r *http.Request) {
 		if startErr := h.rt.Start(info.ID); startErr != nil {
 			log.Printf("orso: cannot start dev server for %s: %v", info.ID, startErr)
 		}
-		if p, ok := h.reg.Get(info.ID); ok {
-			info = p.Info()
-		}
+	}
+	// Re-read for the dev server state and the repo from origin, also when it was already open.
+	if latest, ok := h.reg.Info(info.ID); err == nil && ok {
+		info = latest
 	}
 	status := http.StatusOK
 	if created {
@@ -194,8 +195,8 @@ func (h handlers) createAndStart(name string, source Source, used Identity) (Inf
 	if err := h.rt.Start(info.ID); err != nil {
 		log.Printf("orso: cannot start dev server for %s: %v", info.ID, err)
 	}
-	if p, ok := h.reg.Get(info.ID); ok {
-		return p.Info(), nil
+	if latest, ok := h.reg.Info(info.ID); ok {
+		return latest, nil
 	}
 	return info, nil
 }
@@ -242,12 +243,12 @@ func (h handlers) init(w http.ResponseWriter, r *http.Request) {
 	if err := h.rt.Start(id); err != nil {
 		log.Printf("orso: cannot start dev server for %s after init: %v", id, err)
 	}
-	p, ok = h.reg.Get(id)
+	info, ok := h.reg.Info(id)
 	if !ok {
 		platform.Reply(w, 0, nil, noSuch(id))
 		return
 	}
-	platform.Reply(w, http.StatusOK, p.Info(), nil)
+	platform.Reply(w, http.StatusOK, info, nil)
 }
 
 // DELETE /api/projects/{id}?confirm=true → {deleted: id}. The flag is mandatory.

@@ -99,6 +99,8 @@ export type GithubStub = {
   setMainRulesetRequiresPr: (requiresPr: boolean) => void;
   /** PR node ids of every GraphQL `markPullRequestReadyForReview` mutation received. */
   readyForReviewCalls: () => string[];
+  /** Paths of every `PUT /repos/{o}/{r}/pulls/{n}/merge` received (answered 404: merging isn't stubbed). */
+  mergeCalls: () => string[];
   /** PR node ids of every GraphQL `convertPullRequestToDraft` mutation received. */
   convertToDraftCalls: () => string[];
   /** Force `POST /graphql` to return this HTTP status (null = normal). */
@@ -107,6 +109,8 @@ export type GithubStub = {
   addReviewPr: (seed: ReviewPrSeed) => void;
   /** Close a seeded PR: left out of open listings, served as `closed` everywhere else. */
   closeReviewPr: (number: number) => void;
+  /** Rename a PR the daemon opened, as someone editing its title on GitHub. */
+  renamePr: (number: number, title: string) => void;
   /** Bodies of every `POST …/pulls/{n}/reviews` the daemon sent. */
   reviewPosts: () => ReviewPost[];
   /** Bodies of every `POST …/issues/{n}/comments` the daemon sent. */
@@ -151,6 +155,7 @@ export function startGithubStub(
   let rulesetRequiresPr = false;
   let graphqlStatus: number | null = null;
   const readyCalls: string[] = [];
+  const mergeCalls: string[] = [];
   const draftCalls: string[] = [];
   const pullsPosts: PullsPost[] = [];
   const prs: StoredPr[] = [];
@@ -689,6 +694,9 @@ export function startGithubStub(
       }
     }
 
+    if (req.method === "PUT" && /^\/repos\/[^/]+\/[^/]+\/pulls\/\d+\/merge$/.test(url.pathname)) {
+      mergeCalls.push(url.pathname);
+    }
     res.writeHead(404).end();
   });
 
@@ -712,6 +720,7 @@ export function startGithubStub(
           rulesetRequiresPr = requiresPr;
         },
         readyForReviewCalls: () => readyCalls.slice(),
+        mergeCalls: () => mergeCalls.slice(),
         convertToDraftCalls: () => draftCalls.slice(),
         addReviewPr: (seed) => {
           reviewPrs.push(seed);
@@ -722,6 +731,11 @@ export function startGithubStub(
         },
         closeReviewPr: (number) => {
           closedReviewPrs.add(number);
+        },
+        renamePr: (number, title) => {
+          const pr = prs.find((p) => p.number === number);
+          if (!pr) throw new Error(`no stub PR #${number}`);
+          pr.title = title;
         },
         commentPosts: () => commentPosts.slice(),
         gitCommits: () => gitCommitLog.slice(),

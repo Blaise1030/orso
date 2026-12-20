@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-import { getLatest, startChange, chatCheckpoint, type orsoEnv } from "../../fixtures/daemon";
+import { api, getLatest, startChange, chatCheckpoint, type orsoEnv } from "../../fixtures/daemon";
 import { expect, expectShared, openChangePanel, test } from "../../fixtures/orso";
 
 function git(cwd: string, args: string[]): string {
@@ -107,4 +107,52 @@ test("get latest merges new main into every open change without force-pushing", 
 
   // The active preview shows the new main content.
   await expect(preview.locator("body")).toContainText("Fresh from main");
+});
+
+test("get latest during a turn leaves the current change for the writer to update later", async ({ page, orso }) => {
+  const { origin, token, projectId, projectDir } = orso;
+
+  await page.goto(`${origin}/?t=${token}`);
+  await page.goto(`${origin}/p/${projectId}`);
+  await expect(page.getByTestId("preview-panel")).toBeVisible({ timeout: 60_000 });
+
+  await newChange(page, orso, "New post: First change", "First change");
+  await chatCheckpoint(orso, "edit the notes");
+  await newChange(page, orso, "New post: Second change", "Second change");
+  await chatCheckpoint(orso, "edit the notes");
+  const remoteMain = pushToRemoteMain(orso);
+
+  // The assistant starts a turn that keeps running until `go` exists.
+  const go = path.join(orso.tmp, "go");
+  const project = encodeURIComponent(projectId);
+  const created = await api(origin, token, "POST", `/api/chat/${project}`, { provider: "fake" });
+  const { id } = (await created.json()) as { id: string };
+  const before = git(projectDir, ["rev-list", "--count", "content/second-change"]);
+  await api(origin, token, "POST", `/api/chat/${project}/${id}/message`, { text: `[wait:${go}] edit the notes` });
+  await expect.poll(() => fs.existsSync(`${go}.started`), { timeout: 30_000 }).toBe(true);
+
+  const result = await getLatest(orso);
+  expect(result.updated.map((c) => c.branch)).toEqual(["content/first-change"]);
+  expect(result.skipped?.branch).toBe("content/second-change");
+
+  // The turn ends (its checkpoint lands); nothing updates the current change by itself.
+  fs.writeFileSync(go, "");
+  await expect
+    .poll(() => git(projectDir, ["rev-list", "--count", "content/second-change"]), { timeout: 30_000 })
+    .not.toBe(before);
+  // The old turn-end catch-up ran within moments of the checkpoint; give one the chance to show
+  // (a catch-up slower than this would slip past).
+  await page.waitForTimeout(2_000);
+  expect(isAncestor(projectDir, remoteMain, "content/second-change")).toBe(false);
+  const sync = await api(origin, token, "GET", `/api/changes/sync?project=${project}`);
+  expect(await sync.json()).toEqual({ needed: true });
+  const button = page.getByTestId("get-latest");
+  await expect(button).toBeEnabled();
+
+  await button.click();
+  await expect.poll(() => isAncestor(projectDir, remoteMain, "content/second-change"), { timeout: 30_000 }).toBe(true);
+  await expect(page.getByTestId("preview-frame")).toBeVisible();
+  await expect(page.frameLocator('[data-testid="preview-frame"]').locator("body")).toContainText("Fresh from main", {
+    timeout: 30_000,
+  });
 });

@@ -350,6 +350,28 @@
     margin-left: 0;
   }
 }
+/* The home hero is a dark painting in both colour schemes, so the bare header uses light type. */
+.site-header[data-over-hero] > .page > a,
+.site-header[data-over-hero] > .page > a .wordmark {
+  color: var(--color-on-night);
+  --bear-mark-cutout: var(--color-night);
+}
+.site-header[data-over-hero] .header-quiet,
+.site-header[data-over-hero] .header-quiet:hover,
+.site-header[data-over-hero] .header-quiet:focus-visible,
+.site-header[data-over-hero] nav a[aria-current="page"] {
+  color: var(--color-on-night);
+}
+.site-header[data-over-hero] .header-quiet:hover,
+.site-header[data-over-hero] .header-quiet:focus-visible {
+  background-color: color-mix(in oklab, var(--color-on-night) 16%, transparent);
+}
+.site-header[data-over-hero] .nav-pill {
+  background-color: color-mix(in oklab, var(--color-on-night) 18%, transparent);
+}
+.site-header[data-over-hero] :focus-visible {
+  outline-color: var(--color-on-night);
+}
 /* The hero overlaps the header so the landscape shows between the pills. */
 .hero-painted {
   margin-top: calc(-1 * var(--spacing-header));

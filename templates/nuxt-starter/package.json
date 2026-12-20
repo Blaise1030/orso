@@ -14,5 +14,10 @@
   "dependencies": {
     "@nuxt/content": "3.17.0",
     "nuxt": "4.7.1"
+  },
+  "overrides": {
+    "tar": "^8.0.2",
+    "minimatch": "^11.0.8",
+    "zod": "^4.6.6"
   }
 }

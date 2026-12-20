@@ -1224,6 +1224,33 @@ func TestPrStatesRunConcurrentlyAndTimeOutPerBranch(t *testing.T) {
 	}
 }
 
+func TestPrStatesCarryEachPRsTitleOpenDraftOrMerged(t *testing.T) {
+	base := routes(t, map[string]http.HandlerFunc{
+		"GET /repos/acme/site/pulls": func(w http.ResponseWriter, r *http.Request) {
+			head := strings.TrimPrefix(r.URL.Query().Get("head"), "acme:")
+			pr := openPullJSON(4, head)
+			pr["title"] = "Title of " + strings.TrimPrefix(head, "content/")
+			switch head {
+			case "content/draft":
+				pr["draft"] = true
+			case "content/merged":
+				pr["state"], pr["merged_at"] = "closed", "2026-10-04T00:00:00Z"
+			}
+			jsonReply(w, 200, arr{pr})
+		},
+		"GET /repos/acme/site/pulls/4/reviews": ok(arr{}),
+	})
+	refs := statusAuth(t, base).PRStates("acme/site", []string{"content/open", "content/draft", "content/merged"}, time.Second)
+	for i, want := range []string{"Title of open", "Title of draft", "Title of merged"} {
+		if refs[i] == nil || refs[i].Title != want {
+			t.Fatal(i, refs[i])
+		}
+	}
+	if refs[1].State != PrDraft || refs[2].State != PrMerged {
+		t.Fatal(refs[1], refs[2])
+	}
+}
+
 // protectionWith is MainProtection against a mock with the given classic-protection answer and
 // rulesets (nil: the rules endpoint fails with 500).
 func protectionWith(t *testing.T, code int, classic obj, rules any, delay time.Duration) BranchProtection {

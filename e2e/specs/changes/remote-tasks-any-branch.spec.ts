@@ -35,6 +35,8 @@ test("a labelled PR on feature/x is picked up, shared to its own branch, and dro
   const sha = pushTeammateBranch(orso, "feature/x", "feature.md");
   github.addReviewPr({ number: 201, title: "Feature X copy", author: "bob", headSha: sha, head: "feature/x" });
 
+  // Wide enough that Share stays a button beside this title; header-fits covers the folds.
+  await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto(`${origin}/?t=${token}`);
   await page.goto(`${origin}/p/${projectId}`);
   await expect(page.getByTestId("preview-panel")).toBeVisible({ timeout: 60_000 });

@@ -133,7 +133,7 @@
     "logos": {
       "label": "兼容你的技术栈",
       "title": "与你现有的技术栈搭配使用",
-      "body": "网站用 Astro、Markdown 和 GitHub。智能体用 Claude Code、Cursor、Codex 或 OpenCode。沿用你现有的 Claude Code 订阅，或任何你已在付费的方案。Orso 不收取任何 AI 使用费。",
+      "body": "网站用 Astro、Next.js、Nuxt、11ty、SvelteKit、Remix 或 TanStack Start，加上 Markdown 和 GitHub。智能体用 Claude Code、Cursor、Codex 或 OpenCode。沿用你现有的 Claude Code 订阅，或任何你已在付费的方案。Orso 不收取任何 AI 使用费。",
       "stack": "技术栈",
       "agents": "智能体",
       "comingSoon": "即将推出",
@@ -242,7 +242,7 @@
       "existing": "现有网站",
       "newSite": "新网站",
       "existingBody": "连接你已经在用的 GitHub 仓库。在项目文件夹中运行命令，再请编程智能体准备可编辑字段。",
-      "newBody": "先在 Mac 上得到一个首页和博客。连接 GitHub 之前，可以试用设计控件并写下第一篇文章。",
+      "newBody": "选择 Astro、Next.js、Nuxt、11ty、SvelteKit、Remix 或 TanStack Start 模板，先在 Mac 上得到一个首页和博客。连接 GitHub 之前，可以试用设计控件并写下第一篇文章。",
       "compat": "检查网站兼容性",
       "starterGuide": "阅读入门指南",
       "panelExisting": "项目设置",
@@ -256,10 +256,10 @@
       "agent": "Claude Code",
       "command": "npx skills add Blaise1030/orso --skill setup-orso",
       "prompt": "Set up this site for orso.",
-      "noteBefore": "审阅生成的 orso.yml 文件，然后在 Orso 中打开仓库。你也可以",
+      "noteBefore": "审阅生成的 orso.yml 文件，然后在 Orso 中用 Open project… 打开网站所在的文件夹。你也可以",
       "noteLink": "手动设置",
       "starterTitle": "支持的框架",
-      "starterSteps": "在 Orso 中选择 Create from a template，再选择 Astro starter。为网站命名，然后选择 Create project。",
+      "starterSteps": "在 Orso 中选择 New project…，再选择一个框架。为网站命名，然后选择 Create project。",
       "requirementsLink": "我的网站兼容吗？"
     },
     "faq": {
@@ -269,7 +269,7 @@
       "items": {
         "sites": {
           "question": "它支持哪些网站？会给我的仓库添加什么？",
-          "answer": "支持带有 main 分支的 Astro 7 网站。新网站可以从 Orso 的模板开始。对于现有网站，Orso 会添加一个小型集成，并通过它加载你的集合。一个设置技能会在分支上完成这些修改，供你审核。"
+          "answer": "支持放在 GitHub 仓库中、带有 main 分支和 dev 脚本的网站。新网站可以从 Orso 的模板开始：Astro、Next.js、Nuxt、11ty、SvelteKit、Remix 或 TanStack Start。对于现有网站，Orso 不会添加任何代码：它的设置都在一个 orso.yml 文件里，由设置技能在分支上写好，供你审核。"
         },
         "live": {
           "question": "由谁决定什么内容上线？",

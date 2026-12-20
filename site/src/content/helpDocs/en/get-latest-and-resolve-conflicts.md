@@ -15,11 +15,23 @@ If the button is greyed out and says **Already up to date**, there is nothing ne
 
 Sync before you [share a preview](/help/share-a-preview/), and before you [publish](/help/publish-your-changes/), so you are testing your task against the current site.
 
+If you sync while the assistant is working, orso updates your other tasks but leaves the one the assistant is working on as it is. When the assistant has finished, choose **Sync with live site** again to bring the latest into that task too. orso doesn't do this for you.
+
 ## When you and a teammate changed the same thing
 
 If someone else edited the same part of a page you did, orso opens a chat with your assistant. The assistant keeps both changes, then checks that the site still builds. When it's done, it says your changes and the latest site are combined.
 
-If the assistant can't finish, choose **Pick the changes myself** to decide by hand, or **Combine again** to let the assistant try once more.
+The same happens when you choose **Share preview**, **Update preview** or **Publish** and a teammate has pushed to the same task since you last did.
+
+If the assistant can't finish, choose **Pick the changes myself** to decide by hand, or **Combine again** to let the assistant try once more. While the assistant is combining, you can't pick changes yourself.
+
+Combining keeps going across a restart. If you quit orso, or your Mac restarts, part-way through, orso opens the combine where you left it, with the choices you'd already made.
+
+### After combining a shared task
+
+If the task was already shared, orso pushes the combined task to its pull request as soon as the combine finishes, and says **Combined and shared.** The preview updates as usual.
+
+orso never publishes after a combine, even when **Publish** started it. Check the preview, then choose **Publish** again.
 
 ## Pick the changes yourself
 

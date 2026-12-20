@@ -20,6 +20,7 @@ const props = withDefaults(
 );
 
 const active = ref(0);
+const seen = ref(new Set([0])); // Only mount screens the visitor has opened, so hidden slides do not download yet.
 const paused = ref(true); // Keep the opening example in view until the visitor starts the tour.
 const holding = ref(false); // hover or keyboard focus inside the window
 const inView = ref(false);
@@ -28,7 +29,8 @@ const root = ref<HTMLElement | null>(null);
 
 const playing = computed(() => !paused.value && !holding.value && inView.value && !reducedMotion.value);
 const strip = ref<HTMLElement | null>(null);
-watch(active, () => {
+watch(active, (index) => {
+  if (!seen.value.has(index)) seen.value = new Set(seen.value).add(index);
   const row = strip.value;
   const item = row?.querySelector<HTMLElement>('[aria-current="true"]');
   if (!row || !item || row.scrollWidth <= row.clientWidth) return;
@@ -64,7 +66,7 @@ onBeforeUnmount(() => {
   <section ref="root" :aria-label="props.labels.tour" aria-roledescription="carousel" class="w-full">
     <UCard
       class="w-full divide-y-0 overflow-hidden rounded-md bg-surface/60 shadow-soft ring-line/60 backdrop-blur-xl sm:rounded-xl"
-      :ui="{ header: 'flex items-center gap-1 p-1 sm:p-2 md:gap-2', body: 'p-1 pt-0 sm:p-2 sm:pt-0' }"
+      :ui="{ header: 'flex items-center gap-1 px-1 py-0.5 sm:px-2 sm:py-1 md:gap-2', body: 'p-1 pt-0 sm:p-2 sm:pt-0' }"
     >
       <!-- The window keeps the first screen's proportions; every screen fills it from the top-left. -->
       <div
@@ -84,6 +86,7 @@ onBeforeUnmount(() => {
           :aria-label="slide.label"
         >
           <AppShot
+            v-if="seen.has(index)"
             class="size-full border-0 lg:rounded-none"
             :shot="slide.shot"
             :alt="slide.alt"
@@ -103,7 +106,7 @@ onBeforeUnmount(() => {
       </div>
 
       <template #header>
-        <div ref="strip" class="relative flex min-w-0 gap-1 overflow-x-auto rounded-sm sm:rounded-md lg:gap-2">
+        <div ref="strip" class="relative flex min-w-0 gap-0.5 overflow-x-auto rounded-sm sm:rounded-md">
           <UButton
             v-for="(slide, index) in props.slides"
             :key="slide.shot.id"
@@ -114,7 +117,8 @@ onBeforeUnmount(() => {
             :variant="index === active ? 'soft' : 'ghost'"
             :aria-label="showLabel(slide)"
             :aria-current="index === active ? 'true' : undefined"
-            class="press relative shrink-0 overflow-hidden rounded-sm px-1 py-1.5 text-label sm:rounded-md md:px-2 md:py-1"
+            class="press relative shrink-0 overflow-hidden rounded-sm px-1 py-1.5 text-label ring-1 ring-inset sm:rounded-md md:px-2 md:py-1"
+            :class="index === active ? 'ring-line-strong' : 'ring-line-strong/0'"
             @click="go(index)"
           >
             {{ slide.label }}

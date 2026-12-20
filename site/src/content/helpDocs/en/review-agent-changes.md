@@ -13,7 +13,7 @@ Open the pages the assistant touched in the **Preview** tab. Read the text, clic
 
 After a change to how the site looks, the assistant can check its work with a picture of any page of your preview, at desktop, tablet or mobile size. The picture is a rough copy, so it can miss background images, some fonts and small details. If it can't take the picture, for example because the preview hasn't started, it tells you why. The **Preview** tab shows the real page, so always check there too.
 
-The assistant can also try the page the way a visitor would. Ask it to "open the pricing page and click Buy", or to fill in a form, and it opens the page, clicks, points at or types into one thing at a time. You watch its pointer move in the **Preview** tab, and the edge of the preview glows while it is in control. It clicks only what a visitor could: something visible, not covered and not switched off. If it can't, it tells you why. To stop it, stop the chat.
+The assistant can also try the page the way a visitor would. Ask it to "open the pricing page and click Buy", or to fill in a form, and it opens the page, clicks, points at or types into one thing at a time. You watch its pointer move in the **Preview** tab, and the preview glows blue while it is in control. It clicks only what a visitor could: something visible, not covered and not switched off. If it can't, it tells you why. To stop it, stop the chat.
 
 ## See which files changed
 

@@ -22,6 +22,7 @@ var trees = []tree{
 	{"web/dist", "web", nil, true},
 	{"packages/bridge", "bridge", []string{"test"}, false},
 	{"skills/vendor/vibesdk", "skills", []string{"README.md"}, false},
+	{"skills/send-orso-feedback", "skills/send-orso-feedback", nil, false},
 }
 
 func main() {

@@ -140,7 +140,7 @@ func New(cfg Config) (*Daemon, error) {
 	site := siteSettings{parser}
 	assets := projects.Assets{Skills: static.Skills, Schema: static.Schema}
 	reg := projects.Open(cfg.ProjectsDir, projects.Options{
-		Install: !cfg.NoDevServers, Assets: assets, Settings: site, TemplateRepo: projects.TemplateRepo(cfg.Github.GitURL),
+		Install: !cfg.NoDevServers, Assets: assets, Settings: site, TemplateRepo: projects.TemplateRepo(cfg.Github.GitURL), GitURL: cfg.Github.GitURL,
 		RecordDeps: func(dir string) { preview.RecordDeps(previewSettings{site}, dir) },
 	})
 	if e := reg.InitError(); e != "" {
@@ -199,8 +199,7 @@ func New(cfg Config) (*Daemon, error) {
 	chatDeps = chat.Deps{Projects: projectsView, StateDir: stateDir, Chats: chats, Agents: chatAgents{agents},
 		Sync: changesSvc, AutoApprove: func(id string) bool { p, _ := reg.Get(id); return p.AutoApprove }}
 	chat.WireTurnEnd(chats, chat.TurnEndDeps{Events: events, Projects: projectsView, StateDir: stateDir,
-		SyncTurnEnd:   func(e chat.TurnEnded) { changesSvc.OnTurnEnd(e.ProjectID, e.ChatID, e.StopReason) },
-		PendingUpdate: changesSvc.FinishPendingUpdate})
+		SyncTurnEnd: func(e chat.TurnEnded) { changesSvc.OnTurnEnd(e.ProjectID, e.ChatID, e.StopReason) }})
 
 	ghReview := reviewGitHub{gh, site.workerName}
 	review.CleanAssetsOnMerge(events, ghReview) // composition::start_subscribers
