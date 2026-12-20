@@ -218,6 +218,22 @@ func TestStatusLinksToRepositoryAccessOnlyForADeviceFlowSessionWithASlug(t *test
 	}
 }
 
+// #535 F3.2 wiring: the notice reaches the web UI as "notice" in GET /api/github/status.
+func TestStatusSaysWhyTheOldAppsSessionWasDropped(t *testing.T) {
+	for _, c := range []struct {
+		clientID string
+		want     string
+	}{{DefaultClientID, `{"configured":true,"deviceFlow":true,"notice":"reauthRepoAccess","source":null,"user":null}`}, {"cid", `{"configured":true,"deviceFlow":true,"source":null,"user":null}`}} {
+		state := t.TempDir()
+		writeSessionFor(t, state, oldClientID)
+		cfg := oauthCfg(fakeGithub(t, false))
+		cfg.ClientID = c.clientID
+		if _, body := newApp(Open(cfg, state)).call(t, "GET", "/api/github/status"); jsonOf(body) != c.want {
+			t.Fatal(c.clientID, jsonOf(body))
+		}
+	}
+}
+
 // device_sign_in_goes_to_the_web_host_not_the_api_host
 func TestDeviceSignInGoesToTheWebHostNotTheAPIHost(t *testing.T) {
 	cfg := oauthCfg(fakeGithub(t, false))

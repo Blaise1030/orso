@@ -1350,8 +1350,11 @@ func TestDroppingTheOldAppsSessionLeavesANoticeUntilSignIn(t *testing.T) {
 	if out, err := auth.PollDevice(); err != nil || out.Status != "signedIn" {
 		t.Fatal(out, err)
 	}
-	auth.SignOut()
-	if n := auth.Status().Notice; n != nil {
+	// Status hides it while signed in, so check what a later sign-out would show.
+	auth.mu.Lock()
+	n := auth.notice
+	auth.mu.Unlock()
+	if n != nil {
 		t.Fatal("notice kept after sign-in", *n)
 	}
 }
