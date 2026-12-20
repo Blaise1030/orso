@@ -20,6 +20,7 @@ const props = withDefaults(
 );
 
 const active = ref(0);
+const seen = ref(new Set([0])); // Only mount screens the visitor has opened, so hidden slides do not download yet.
 const paused = ref(true); // Keep the opening example in view until the visitor starts the tour.
 const holding = ref(false); // hover or keyboard focus inside the window
 const inView = ref(false);
@@ -28,7 +29,8 @@ const root = ref<HTMLElement | null>(null);
 
 const playing = computed(() => !paused.value && !holding.value && inView.value && !reducedMotion.value);
 const strip = ref<HTMLElement | null>(null);
-watch(active, () => {
+watch(active, (index) => {
+  if (!seen.value.has(index)) seen.value = new Set(seen.value).add(index);
   const row = strip.value;
   const item = row?.querySelector<HTMLElement>('[aria-current="true"]');
   if (!row || !item || row.scrollWidth <= row.clientWidth) return;
@@ -84,6 +86,7 @@ onBeforeUnmount(() => {
           :aria-label="slide.label"
         >
           <AppShot
+            v-if="seen.has(index)"
             class="size-full border-0 lg:rounded-none"
             :shot="slide.shot"
             :alt="slide.alt"

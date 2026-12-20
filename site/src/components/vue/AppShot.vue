@@ -36,6 +36,7 @@ const props = withDefaults(
         :height="props.shot.height"
         :alt="props.alt"
         :loading="props.eager ? 'eager' : 'lazy'"
+        :fetchpriority="props.eager ? 'high' : 'auto'"
         decoding="async"
         class="block size-full rounded-[inherit] object-cover object-top-left"
       />

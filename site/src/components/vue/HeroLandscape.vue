@@ -84,9 +84,15 @@ function sync() {
   const landscape = root.value;
   if (!landscape) return;
   if (!reduced.value && inView.value && !ready.value && mistA.value && mistB.value) {
-    makeMist(mistA.value);
-    makeMist(mistB.value);
     ready.value = true;
+    const draw = () => {
+      if (mistA.value && mistB.value) {
+        makeMist(mistA.value);
+        makeMist(mistB.value);
+      }
+    };
+    if ("requestIdleCallback" in window) requestIdleCallback(draw, { timeout: 1200 });
+    else window.setTimeout(draw, 1);
   }
   landscape.toggleAttribute("data-drift", drifting());
 }
@@ -126,6 +132,7 @@ onBeforeUnmount(() => {
         alt=""
         class="hero-peaks-soft absolute inset-0 size-full object-cover object-center"
         decoding="async"
+        fetchpriority="low"
       />
       <div class="hero-peaks-frame absolute inset-0">
         <img
@@ -135,6 +142,7 @@ onBeforeUnmount(() => {
           alt=""
           class="hero-peaks absolute inset-0 size-full object-cover object-center"
           decoding="async"
+          fetchpriority="high"
         />
       </div>
       <div class="hero-mist absolute inset-0">

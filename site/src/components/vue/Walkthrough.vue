@@ -211,7 +211,7 @@ onBeforeUnmount(() => {
         :aria-label="props.enlargeLabel.replace('{title}', current.title)"
         @click="showTour(active + 1)"
       >
-        <img :src="props.painting" alt="" class="absolute inset-0 size-full object-cover" width="1200" height="750" />
+        <img :src="props.painting" alt="" class="absolute inset-0 size-full object-cover" width="1440" height="960" loading="lazy" decoding="async" />
         <div class="absolute inset-0 bg-night/25" aria-hidden="true" />
         <div class="relative p-4 md:p-8">
           <AppShot
