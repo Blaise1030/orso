@@ -1220,18 +1220,18 @@ func TestA401OnAWriteIsSentAgainWithANewerToken(t *testing.T) {
 	writeExpiring(t, dir, "old", "", 8*time.Hour)
 	var posts atomic.Int32
 	auth, _ := refreshAuth(t, dir, newPair(t), map[string]http.HandlerFunc{
-		"POST /user/repos": func(w http.ResponseWriter, r *http.Request) {
+		"POST /repos/ada/site/issues/1/comments": func(w http.ResponseWriter, r *http.Request) {
 			posts.Add(1)
 			if r.Header.Get("Authorization") != "Bearer new" {
 				writeExpiring(t, dir, "new", "r_new", 8*time.Hour)
 				jsonReply(w, 401, obj{"message": "Bad credentials"})
 				return
 			}
-			jsonReply(w, 201, obj{"full_name": "ada/site", "private": true, "default_branch": "main"})
+			jsonReply(w, 201, obj{"id": 9, "body": "hi", "user": obj{"login": "ada"}, "created_at": "2026-12-20T00:00:00Z"})
 		},
 	})
-	if r, err := auth.CreateRepo("site", true); err != nil || r.FullName != "ada/site" || posts.Load() != 2 {
-		t.Fatal(r, err, posts.Load())
+	if c, err := auth.AddComment("ada/site", 1, "hi"); err != nil || c == nil || posts.Load() != 2 {
+		t.Fatal(c, err, posts.Load())
 	}
 }
 
