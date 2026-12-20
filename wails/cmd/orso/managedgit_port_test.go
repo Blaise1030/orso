@@ -407,8 +407,8 @@ func TestASyncAndAConflictPreviewRunOnlyManagedGit(t *testing.T) {
 
 	calls, _ := d.managedCallsIn(site)
 	// Startup work that waited while git downloaded ran once it was ready: the author check and
-	// the prune of stale conflict preview worktrees.
-	for _, command := range []string{"config --local user.name", "worktree prune"} {
+	// the listing that finds stale conflict preview worktrees to remove.
+	for _, command := range []string{"config --local user.name", "worktree list"} {
 		found := false
 		for _, args := range calls {
 			found = found || strings.Contains(args, " "+command+" ")
@@ -465,11 +465,11 @@ func TestAPreviewSnapshotBuildRunsOnlyManagedGit(t *testing.T) {
 		}
 		return n
 	}
-	// The combine's worktree, then one add and one remove per built side, then a prune (at
-	// start, and after each build).
-	if worktree("add") != 3 || worktree("remove") != 2 || worktree("prune") < 2 {
-		t.Fatalf("the snapshot builds' worktrees did not use the managed git (add %d, remove %d, prune %d): %v",
-			worktree("add"), worktree("remove"), worktree("prune"), calls)
+	// The combine's worktree, then one add and one remove per built side, each remove found by a
+	// list (as is the stale worktrees' cleanup at start).
+	if worktree("add") != 3 || worktree("remove") != 2 || worktree("list") < 3 {
+		t.Fatalf("the snapshot builds' worktrees did not use the managed git (add %d, remove %d, list %d): %v",
+			worktree("add"), worktree("remove"), worktree("list"), calls)
 	}
 	if trap := d.trapCalls(); trap != "" {
 		t.Fatalf("git ran from PATH: %s", trap)
