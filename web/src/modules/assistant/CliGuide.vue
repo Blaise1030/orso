@@ -127,8 +127,9 @@ const stuckReason = computed(() =>
       </p>
       <UButton
         color="neutral"
-        variant="outline"
+        variant="ghost"
         size="xs"
+        class="text-muted"
         icon="i-hugeicons-refresh"
         label="Check again"
         :loading="checking"
