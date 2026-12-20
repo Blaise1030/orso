@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createBareRemote, DEFAULT_REPO } from "./bareRemote";
+import { blockPushes, createBareRemote, createEmptyRemote, DEFAULT_REPO } from "./bareRemote";
 
 const tmpDirs: string[] = [];
 
@@ -28,5 +28,28 @@ describe("bareRemote", () => {
     });
     expect(tree).toContain("package.json");
     expect(tree).toContain(".gitignore");
+  });
+});
+
+describe("blockPushes", () => {
+  it("makes a push to an empty remote fail until it is unblocked", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "bare-remote-"));
+    tmpDirs.push(root);
+    const bare = createEmptyRemote(root, "ada/site");
+    const src = path.join(root, "src");
+    fs.mkdirSync(src);
+    const git = (...args: string[]) =>
+      execFileSync("git", ["-c", "user.name=E", "-c", "user.email=e@example.com", "-c", "core.hooksPath=/dev/null", ...args], {
+        cwd: src,
+        stdio: "pipe",
+      });
+    git("init", "-q", "-b", "main");
+    git("commit", "-q", "--allow-empty", "-m", "site");
+
+    blockPushes(bare, true);
+    expect(() => git("push", "-q", bare, "main")).toThrow();
+    blockPushes(bare, false);
+    git("push", "-q", bare, "main");
+    expect(execFileSync("git", ["-C", bare, "rev-parse", "main"], { encoding: "utf8" }).trim()).toMatch(/^[0-9a-f]{40}$/);
   });
 });

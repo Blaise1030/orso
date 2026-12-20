@@ -165,18 +165,79 @@ func TestConnectTakesAnOriginThatDiffersOnlyInCase(t *testing.T) {
 	}
 }
 
-// A push that fails (here: no local main) keeps origin, so connecting again retries the upload.
+// F3.2: a site with no local main can't be uploaded: push_failed, and origin is kept, so
+// connecting again retries the upload.
 func TestConnectKeepsOriginWhenTheUploadFails(t *testing.T) {
 	a, dir := connectSetup(t)
 	a.bare(t, "ada/site")
 	gitCLI(t, dir, "branch", "-m", "main", "trunk")
 
-	if status, body := a.connect("ada/site"); status != http.StatusInternalServerError || errCode(body) != "GIT_ERR" {
+	if status, body := a.connect("ada/site"); status != http.StatusInternalServerError || errCode(body) != "GIT_ERR" || reason(body) != "push_failed" {
 		t.Fatal(status, body)
 	}
 	if got := originURL(t, dir); got != "file://"+a.remote+"/ada/site.git" {
 		t.Fatal("origin", got)
 	}
+}
+
+// F3.2: GitHub refusing the push (here: a remote that can't store objects) is push_failed, and
+// origin is kept.
+func TestConnectKeepsOriginWhenGitHubRejectsThePush(t *testing.T) {
+	a, dir := connectSetup(t)
+	bare := a.bare(t, "ada/site")
+	readOnly(t, filepath.Join(bare, "objects"))
+
+	if status, body := a.connect("ada/site"); status != http.StatusInternalServerError || errCode(body) != "GIT_ERR" || reason(body) != "push_failed" {
+		t.Fatal(status, body)
+	}
+	if got := originURL(t, dir); got != "file://"+a.remote+"/ada/site.git" {
+		t.Fatal("origin", got)
+	}
+	if refs := gitCLI(t, bare, "for-each-ref"); refs != "" {
+		t.Fatal("pushed", refs)
+	}
+}
+
+// F3.3: connecting a repo that is already linked and uploaded succeeds again and uploads nothing.
+func TestConnectAgainAfterAnUploadLinksWithoutUploading(t *testing.T) {
+	a, dir := connectSetup(t)
+	bare := a.bare(t, "ada/site")
+	if status, body := a.connect("ada/site"); status != http.StatusOK || body["uploaded"] != true {
+		t.Fatal(status, body)
+	}
+	before := gitCLI(t, bare, "for-each-ref")
+
+	if status, body := a.connect("ada/site"); status != http.StatusOK || body["uploaded"] != false {
+		t.Fatal(status, body)
+	}
+	if after := gitCLI(t, bare, "for-each-ref"); after != before {
+		t.Fatalf("remote changed: %s → %s", before, after)
+	}
+	if got := originURL(t, dir); got != "file://"+a.remote+"/ada/site.git" {
+		t.Fatal("origin", got)
+	}
+}
+
+// readOnly makes dir and the folders in it read-only until the test ends, so git can't write there.
+func readOnly(t *testing.T, dir string) {
+	t.Helper()
+	var dirs []string
+	_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+		if err == nil && d.IsDir() {
+			dirs = append(dirs, p)
+		}
+		return err
+	})
+	for _, d := range dirs {
+		if err := os.Chmod(d, 0o555); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Cleanup(func() {
+		for _, d := range dirs {
+			_ = os.Chmod(d, 0o755)
+		}
+	})
 }
 
 // F3.4: picking the same repo again after a failed upload links and uploads it.
