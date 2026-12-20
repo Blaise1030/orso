@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 )
@@ -19,11 +20,16 @@ import (
 
 // Git runs git with orso's fixed config. index, when set, becomes GIT_INDEX_FILE; env adds
 // variables for this one call.
+// A commit gets orso's identity for what git config lacks (identityArgs).
 // A commit is signed when the repo's git config says commit.gpgsign=true; git commit reads
 // that itself, commit-tree only signs with -S.
 func Git(dir, index string, env []string, args ...string) (string, error) {
 	fixed := []string{"-c", "core.hooksPath=/dev/null", "-c", "core.quotepath=off"}
-	signing := len(args) > 0 && (args[0] == "commit" || args[0] == "commit-tree") && signsCommits(dir)
+	commits := len(args) > 0 && (args[0] == "commit" || args[0] == "commit-tree")
+	signing := commits && signsCommits(dir)
+	if commits {
+		fixed = append(fixed, identityArgs(dir, env)...)
+	}
 	ctx := context.Background()
 	switch {
 	case !signing:
@@ -446,3 +452,46 @@ func copyFile(from, to string) error {
 
 // signTimeout is how long a commit waits for the signer (a passphrase prompt) before giving up.
 var signTimeout = 2 * time.Minute
+
+// commitIdentity answers who orso commits as where git has no identity (SetCommitIdentity).
+var commitIdentity atomic.Pointer[func() (name, email string)]
+
+// SetCommitIdentity sets who orso's commits are by where git config has no user.name or
+// user.email (the signed-in GitHub user); nil means orso <orso@localhost>.
+func SetCommitIdentity(identity func() (name, email string)) {
+	if identity == nil {
+		commitIdentity.Store(nil)
+		return
+	}
+	commitIdentity.Store(&identity)
+}
+
+// identityArgs is `-c user.name=… -c user.email=…` for each of the two git config has no value
+// for in dir, so a commit never fails with "Author identity unknown" (or takes git's
+// account@host guess), nothing is written to the repo, and the user's own identity wins.
+func identityArgs(dir string, env []string) []string {
+	cmd, err := GitCommand("config", "--get-regexp", `^user\.(name|email)$`)
+	if err != nil {
+		return nil
+	}
+	cmd.Dir = dir
+	cmd.Env = append(cmd.Env, env...)
+	out, _ := cmd.Output() // exit 1: neither is set
+	set := "\n" + string(out)
+	hasName, hasEmail := strings.Contains(set, "\nuser.name "), strings.Contains(set, "\nuser.email ")
+	if hasName && hasEmail {
+		return nil
+	}
+	name, email := "orso", "orso@localhost"
+	if f := commitIdentity.Load(); f != nil {
+		name, email = (*f)()
+	}
+	var args []string
+	if !hasName {
+		args = append(args, "-c", "user.name="+name)
+	}
+	if !hasEmail {
+		args = append(args, "-c", "user.email="+email)
+	}
+	return args
+}

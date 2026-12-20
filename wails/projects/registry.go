@@ -233,7 +233,9 @@ func (r *Registry) dirs() []string {
 	defer r.mu.Unlock()
 	var out []string
 	for _, p := range r.projects {
-		if !p.Local { // a folder of the user's own keeps its commit author
+		// A folder of the user's own keeps its commit author (platform.Git fills a missing one
+		// per commit); a folder that isn't a repo has no config to write to.
+		if _, err := os.Stat(filepath.Join(p.Dir, ".git")); !p.Local && err == nil {
 			out = append(out, p.Dir)
 		}
 	}

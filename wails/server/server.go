@@ -151,6 +151,8 @@ func New(cfg Config) (*Daemon, error) {
 	projectsView := reg.Platform()
 
 	gh := github.Open(cfg.Github, stateDir)
+	// Commits in a repo with no git identity (a folder opened from disk) are by whoever is signed in.
+	platform.SetCommitIdentity(func() (string, string) { id := gh.Identity(); return id.Name, id.Email })
 	chats := chat.NewManager(events, stateDir)
 	chats.Guide = assistant.AgentGuide()
 

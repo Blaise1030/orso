@@ -5,6 +5,7 @@ package projects
 import (
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -427,6 +428,24 @@ func TestStartupRepairsAHalfWrittenIdentity(t *testing.T) {
 	reg.EnsureIdentities(OrsoIdentity())
 	if gitCLI(t, dir, "config", "--local", "user.email") != "orso@localhost" {
 		t.Fatal("identity not repaired")
+	}
+}
+
+// A project folder that isn't a git repo (yet) is skipped, not run `git config --local` in.
+func TestIdentityScansSkipAProjectFolderThatIsNotAGitRepo(t *testing.T) {
+	tmp := t.TempDir()
+	reg := openReg(t, tmp, false)
+	dir := filepath.Join(tmp, must(reg.Create("Site")).ID)
+	if err := os.RemoveAll(filepath.Join(dir, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	var logged strings.Builder
+	log.SetOutput(&logged)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	reg.EnsureIdentities(OrsoIdentity())
+	reg.ApplyIdentity(Identity{Name: "Ada", Email: "ada@example.com"})
+	if logged.Len() > 0 {
+		t.Fatalf("identity scan tried a folder with no repo: %s", logged.String())
 	}
 }
 
