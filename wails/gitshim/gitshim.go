@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 )
@@ -32,8 +33,9 @@ const (
 	// ConnectMsg is the stderr for `push` and `remote add`: connecting to GitHub and pushing stay
 	// the user's own actions (#489), so the refusal says what the user can do instead.
 	ConnectMsg = DeniedMsg + ". Pushing and connecting to GitHub are for the user to do: to share a change," +
-		" ask them to choose Share preview in orso; to connect a local site to a GitHub repo, ask them to run" +
-		" `git remote add origin <repo url>` and then `git push -u origin main` in orso's terminal."
+		" ask them to choose Share preview in orso; to connect a local site to a GitHub repo, ask them to open" +
+		" Terminal in the site's folder and run `git remote add origin <repo url>`, then push main with" +
+		" `git push -u origin main`."
 	// shimMarker sits near the top of the launcher, so "the next git on PATH" skips it.
 	shimMarker = "orso git-shim"
 	// stateDir is src/projects STATE_DIR.
@@ -285,7 +287,9 @@ func deniedMsg(args []string) string {
 	}
 	if start, ok := subcommandStart(args); ok {
 		rest := args[start+1:]
-		if args[start] == "push" || (args[start] == "remote" && len(rest) > 0 && rest[0] == "add") {
+		// `remote` takes `-v` before its subcommand.
+		sub := slices.IndexFunc(rest, func(a string) bool { return !strings.HasPrefix(a, "-") })
+		if args[start] == "push" || (args[start] == "remote" && sub >= 0 && rest[sub] == "add") {
 			return ConnectMsg
 		}
 	}

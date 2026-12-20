@@ -241,6 +241,11 @@ func TestConnectingRefusalPointsToTheUser(t *testing.T) {
 		{[]string{"push", "-u", "origin", "main"}, ConnectMsg},
 		{[]string{"remote", "add", "origin", "https://github.com/o/r.git"}, ConnectMsg},
 		{[]string{"-C", "site", "remote", "add", "origin", "u"}, ConnectMsg},
+		{[]string{"remote", "-v", "add", "origin", "u"}, ConnectMsg},
+		{[]string{"-C", "site", "push"}, ConnectMsg},
+		{[]string{"--git-dir=.git", "push"}, ConnectMsg},
+		{[]string{"--no-pager", "push"}, ConnectMsg},
+		{[]string{"remote", "remove", "add"}, DeniedMsg},
 		{[]string{"remote", "remove", "origin"}, DeniedMsg},
 		{[]string{"remote", "set-url", "origin", "u"}, DeniedMsg},
 		{[]string{"reset", "--hard"}, DeniedMsg},
@@ -251,7 +256,7 @@ func TestConnectingRefusalPointsToTheUser(t *testing.T) {
 			t.Errorf("%q: %q", c.args, stderr.String())
 		}
 	}
-	for _, s := range []string{"orso's terminal", "git remote add origin", "git push -u origin main", "Share preview"} {
+	for _, s := range []string{"Terminal in the site's folder", "git remote add origin", "git push -u origin main", "Share preview"} {
 		if !strings.Contains(ConnectMsg, s) {
 			t.Errorf("ConnectMsg lacks %q", s)
 		}
