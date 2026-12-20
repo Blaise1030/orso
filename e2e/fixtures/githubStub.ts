@@ -1,5 +1,7 @@
+import { execFileSync } from "node:child_process";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
+import path from "node:path";
 
 export const STUB_TOKEN = "tok";
 export const STUB_USER = {
@@ -140,6 +142,8 @@ const nodeId = (number: number) => `PR_kwStub${number}`;
 export type GithubStubOptions = {
   /** Real head commit of a PR's branch (e.g. read from the bare remote); null = unknown. */
   headSha?: (ref: string) => string | null;
+  /** The daemon's git URL root: `POST /user/repos` makes an empty bare `{gitRoot}/{login}/{name}.git`. */
+  gitRoot?: string;
 };
 
 /** Minimal GitHub API stub: device flow + `/user` + repos + draft pulls + GraphQL
@@ -298,6 +302,24 @@ export function startGithubStub(
       }
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify(STUB_USER));
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/user/repos" && opts.gitRoot) {
+      if (auth !== `Bearer ${STUB_TOKEN}`) {
+        sendJson(res, 401, { message: "Bad credentials" });
+        return;
+      }
+      let raw = "";
+      req.on("data", (c) => {
+        raw += c;
+      });
+      req.on("end", () => {
+        const body = JSON.parse(raw || "{}") as { name?: string; private?: boolean };
+        const full = `${STUB_USER.login}/${body.name}`;
+        execFileSync("git", ["init", "-q", "--bare", path.join(opts.gitRoot!, `${full}.git`)]);
+        sendJson(res, 201, { full_name: full, private: body.private !== false, default_branch: "main", permissions: { push: true } });
+      });
       return;
     }
 

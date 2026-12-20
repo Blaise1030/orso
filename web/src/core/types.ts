@@ -46,6 +46,12 @@ export interface Project {
   local?: boolean;
 }
 
+/** `POST /api/projects/{id}/github`: the linked project, and whether its live branch was uploaded. */
+export interface ConnectResult {
+  project: Project;
+  uploaded: boolean;
+}
+
 /** `GET /api/templates`: a starter a new project can be made from, in the gallery's order. */
 export interface Template {
   id: string;

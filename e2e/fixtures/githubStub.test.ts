@@ -1,3 +1,8 @@
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import { startGithubStub, STUB_HEAD_SHA, STUB_TOKEN, STUB_USER } from "./githubStub";
@@ -34,6 +39,26 @@ describe("githubStub", () => {
       expect(await user.json()).toMatchObject(STUB_USER);
     } finally {
       await stub.close();
+    }
+  });
+
+  it("creates a repo as an empty bare remote under the git root, owned by the signed-in user", async () => {
+    const gitRoot = fs.mkdtempSync(path.join(os.tmpdir(), "stub-git-"));
+    const stub = await startGithubStub("cid", { gitRoot });
+    try {
+      const res = await fetch(`${stub.baseUrl}/user/repos`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${STUB_TOKEN}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "my-site", private: true, auto_init: false }),
+      });
+      expect(res.status).toBe(201);
+      expect(await res.json()).toMatchObject({ full_name: `${STUB_USER.login}/my-site`, private: true, permissions: { push: true } });
+      const bare = path.join(gitRoot, STUB_USER.login, "my-site.git");
+      expect(execFileSync("git", ["rev-parse", "--is-bare-repository"], { cwd: bare, encoding: "utf8" }).trim()).toBe("true");
+      expect(execFileSync("git", ["for-each-ref"], { cwd: bare, encoding: "utf8" })).toBe("");
+    } finally {
+      await stub.close();
+      fs.rmSync(gitRoot, { recursive: true, force: true });
     }
   });
 

@@ -148,6 +148,11 @@ export const useGithubStore = defineStore("github", () => {
     }
   }
 
+  /** Make a new, empty repo under the signed-in account. */
+  async function createRepo(name: string, isPrivate: boolean): Promise<GithubRepo> {
+    return daemon.api.githubCreateRepo(name, isPrivate);
+  }
+
   return {
     configured,
     deviceFlow,
@@ -165,5 +170,6 @@ export const useGithubStore = defineStore("github", () => {
     cancel,
     signOut,
     loadRepos,
+    createRepo,
   };
 });

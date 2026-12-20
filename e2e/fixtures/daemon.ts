@@ -287,6 +287,7 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
   createTemplateRemote(gitRoot);
   // PRs report the branch's real tip in the bare remote, as GitHub does.
   const stub = await startGithubStub("cid", {
+    gitRoot,
     headSha: (ref) => {
       try {
         return execFileSync("git", ["rev-parse", "--verify", "-q", `refs/heads/${ref}`], {
