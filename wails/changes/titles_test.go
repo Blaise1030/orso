@@ -162,7 +162,7 @@ func TestOldTasksListAsDraftsAndReadingThemTouchesNoRefOrPR(t *testing.T) {
 		t.Fatal(s, a)
 	}
 	if allRefs(t, p.dir) != local || allRefs(t, p.remote) != remote {
-		t.Fatalf("refs moved:\n%s\n---\n%s", local, allRefs(t, p.dir))
+		t.Fatalf("refs moved:\nlocal before:\n%s\nlocal after:\n%s\nremote before:\n%s\nremote after:\n%s", local, allRefs(t, p.dir), remote, allRefs(t, p.remote))
 	}
 	if len(p.gh.closed) != 0 || p.gh.merges.Load() != 0 {
 		t.Fatal("touched a PR", p.gh.closed, p.gh.merges.Load())

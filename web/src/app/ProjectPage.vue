@@ -159,7 +159,7 @@ const TOUR: CoachStep[] = [
   {
     anchors: ['[data-testid="mode-switch"]'],
     title: "Review, then publish",
-    body: "Tasks sent to you land in Review. Once a task is greenlit, publish it and it goes live. Your own work stays in Drafts.",
+    body: "Drafts sent to you for review land in Reviews. Once one is greenlit, publish it and it goes live. Your own drafts stay in Drafts.",
   },
 ];
 </script>

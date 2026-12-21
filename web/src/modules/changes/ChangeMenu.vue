@@ -42,6 +42,7 @@ function badge(item: object) {
         class="size-4 shrink-0"
         :class="item.checked ? 'text-success' : 'text-dimmed'"
       />
+      <!-- shortcut: the palette exposes no selected state per row, so the mark is spoken as text; use aria-current/aria-selected if UCommandPalette gains it. -->
       <span v-if="item.checked" class="sr-only">Current</span>
     </template>
     <!-- The tags lead the title, so a task's state reads first. -->

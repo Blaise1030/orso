@@ -65,9 +65,9 @@ test("old tasks show as drafts in the switcher, and picking one switches to it",
   await expect(hero.getByTestId("change-pr-state")).toHaveAttribute("data-state", "unshared");
   const rows = menu.locator('[data-testid="live-site"], [data-testid="change-item"]');
   await expect(rows.first()).toHaveAttribute("data-testid", "live-site");
-  await expect(hero.getByText("Current")).toBeAttached();
-  await expect(spring.getByText("Current")).toHaveCount(0);
-  await expect(menu.getByTestId("live-site").getByText("Current")).toHaveCount(0);
+  await expect(hero.getByText("Current", { exact: true })).toBeAttached();
+  await expect(spring.getByText("Current", { exact: true })).toHaveCount(0);
+  await expect(menu.getByTestId("live-site").getByText("Current", { exact: true })).toHaveCount(0);
 
   // F7.3: opening and listing deleted or rewrote nothing, here or on GitHub.
   expect(refs(projectDir)).toBe(localBefore);
