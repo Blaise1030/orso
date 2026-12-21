@@ -21,8 +21,8 @@ function seedTask(dir: string, branch: string, heading: string): string {
   return git(dir, ["rev-parse", "HEAD"]);
 }
 
-/** Every branch and its commit, locally and on GitHub's stand-in. */
-const refs = (dir: string) => git(dir, ["for-each-ref", "--format=%(refname) %(objectname)", "refs/heads"]);
+/** Every branch and tag with its commit. */
+const refs = (dir: string) => git(dir, ["for-each-ref", "--format=%(refname) %(objectname)", "refs/heads", "refs/tags"]);
 
 // F5.1, F5.2, F7.1–F7.3, F8.3: open tasks from before the upgrade are the drafts in the switcher.
 test("old tasks show as drafts in the switcher, and picking one switches to it", async ({ page, orso }) => {
@@ -30,11 +30,12 @@ test("old tasks show as drafts in the switcher, and picking one switches to it",
   // The Code tab is off until turned on in Settings.
   await api(origin, token, "PUT", "/api/setup/features", { enabled: ["code"] });
 
-  // One task shared as a PR titled "Spring launch"; the other never shared, and checked out.
-  const springTip = seedTask(projectDir, "content/spring-launch", "Spring launch page");
-  git(projectDir, ["push", "-q", "origin", "content/spring-launch"]);
-  github.addReviewPr({ number: 12, title: "Spring launch", author: "ada", headSha: springTip, head: "content/spring-launch" });
-  seedTask(projectDir, "content/fix-hero", "Fix hero page");
+  // One task shared as a PR titled "Spring launch" (its branch alone would read "Spring"); the
+  // other never shared, and checked out.
+  const springTip = seedTask(projectDir, "content/spring", "Spring launch page");
+  git(projectDir, ["push", "-q", "origin", "content/spring"]);
+  github.addReviewPr({ number: 12, title: "Spring launch", author: "ada", headSha: springTip, head: "content/spring" });
+  const heroTip = seedTask(projectDir, "content/fix-hero", "Fix hero page");
   const localBefore = refs(projectDir);
   const remoteBefore = refs(bareRemote);
 
@@ -55,30 +56,42 @@ test("old tasks show as drafts in the switcher, and picking one switches to it",
   await page.getByTestId("changes-menu").click();
   const menu = page.getByTestId("changes-menu-content");
   await expect(menu.getByRole("group", { name: "Drafts" })).toBeVisible();
-  const spring = menu.locator('[data-testid="change-item"][data-branch="content/spring-launch"]');
+  const spring = menu.locator('[data-testid="change-item"][data-branch="content/spring"]');
   const hero = menu.locator('[data-testid="change-item"][data-branch="content/fix-hero"]');
-  await expect(spring).toContainText("Spring launch", { timeout: 30_000 });
-  await expect(hero).toContainText("Fix hero");
-  // The PR is kept: its row shows its review state, not "Not shared".
-  await expect(spring.getByTestId("change-pr-state")).not.toHaveText("Not shared");
+  await expect(spring.getByText("Spring launch", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(hero.getByText("Fix hero", { exact: true })).toBeVisible();
+  // The PR is kept: its row shows it open.
+  await expect(spring.getByTestId("change-pr-state")).toHaveAttribute("data-state", "open");
+  await expect(hero.getByTestId("change-pr-state")).toHaveAttribute("data-state", "unshared");
   const rows = menu.locator('[data-testid="live-site"], [data-testid="change-item"]');
   await expect(rows.first()).toHaveAttribute("data-testid", "live-site");
   await expect(hero.getByText("Current")).toBeAttached();
   await expect(spring.getByText("Current")).toHaveCount(0);
   await expect(menu.getByTestId("live-site").getByText("Current")).toHaveCount(0);
 
-  // F5.2: picking the other draft switches to it; the editor and the preview follow.
+  // F7.3: opening and listing deleted or rewrote nothing, here or on GitHub.
+  expect(refs(projectDir)).toBe(localBefore);
+  expect(refs(bareRemote)).toBe(remoteBefore);
+
+  // F5.2: an edit not yet saved on Fix hero is saved to it first, then the switch happens and
+  // the editor and the preview follow.
+  fs.writeFileSync(path.join(projectDir, "index.html"), "<h1>Fix hero page, edited</h1>\n");
   await spring.click();
   await expect(page.getByTestId("active-change")).toHaveText("Spring launch");
-  expect(git(projectDir, ["branch", "--show-current"])).toBe("content/spring-launch");
+  expect(git(projectDir, ["branch", "--show-current"])).toBe("content/spring");
+  expect(git(projectDir, ["show", "content/fix-hero:index.html"])).toContain("Fix hero page, edited");
+  expect(git(projectDir, ["rev-parse", "content/fix-hero^"])).toBe(heroTip);
+  expect(git(projectDir, ["rev-parse", "content/spring"])).toBe(springTip);
   await expect(preview.locator("h1")).toHaveText("Spring launch page", { timeout: 60_000 });
   await page.getByTestId("workspace-tab-code").click();
   await expect(page.getByTestId("files-panel")).toBeVisible();
   await page.locator('[data-item-path="index.html"]').click();
   await expect(page.getByTestId("file-content")).toContainText("Spring launch page");
 
-  // F7.3: nothing deleted or rewritten, here or on GitHub; the PR is still open.
-  expect(refs(projectDir)).toBe(localBefore);
+  // F7.3: GitHub's copy and the PR are untouched: no new PR, no merge, still open.
   expect(refs(bareRemote)).toBe(remoteBefore);
   expect(github.pullsPosts()).toHaveLength(0);
+  expect(github.mergeCalls()).toHaveLength(0);
+  await page.getByTestId("changes-menu").click();
+  await expect(spring.getByTestId("change-pr-state")).toHaveAttribute("data-state", "open");
 });

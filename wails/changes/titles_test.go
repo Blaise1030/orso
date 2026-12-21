@@ -143,7 +143,8 @@ func allRefs(t *testing.T, dir string) string {
 func TestOldTasksListAsDraftsAndReadingThemTouchesNoRefOrPR(t *testing.T) {
 	p := newGHProject(t) // content/launch, pushed
 	p.gh.set("", fakePR{Number: 7, Title: "Spring launch", Branch: "content/launch", SHA: rev(t, p.dir, "content/launch")})
-	must(Create(p.dir, "Fix hero"))
+	// An old task: a content/* branch made with plain git, so nothing names it but its branch.
+	gitCLI(t, p.dir, "switch", "-q", "-c", "content/fix-hero", "main")
 	commitFile(t, p.dir, "hero.md", "hero\n", "checkpoint: hero.md")
 	local, remote := allRefs(t, p.dir), allRefs(t, p.remote)
 
