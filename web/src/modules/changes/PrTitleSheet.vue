@@ -37,7 +37,7 @@ function submit() {
     <template #body>
       <form id="pr-title-form" @submit.prevent="submit">
         <UFormField label="Title" name="title" required>
-          <UInput v-model="title" class="w-full" aria-label="Pull request title" data-testid="pr-title-input" autofocus />
+          <UInput v-model="title" class="w-full" :maxlength="256" aria-label="Pull request title" data-testid="pr-title-input" autofocus />
         </UFormField>
       </form>
     </template>

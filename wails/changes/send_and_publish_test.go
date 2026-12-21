@@ -5,6 +5,7 @@ package changes
 
 import (
 	"fmt"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -118,5 +119,24 @@ func TestMainProtectionIsRememberedOnlyWhenGitHubAnswered(t *testing.T) {
 	p.call("GET", "/api/changes?project=site", nil)
 	if n := gh.lookups.Load(); n != 2 {
 		t.Fatal("lookups", n)
+	}
+}
+
+// GitHub caps a pull request title at 256 characters: a longer one is refused before anything is
+// pushed, with a plain reason instead of GitHub's generic failure.
+func TestATitleOverGitHubsLimitIsRefusedBeforePushing(t *testing.T) {
+	for _, action := range []string{"share", "publish"} {
+		t.Run(action, func(t *testing.T) {
+			p, gh := publishProject(t)
+			commitFile(t, p.dir, "more.md", "more\n", "checkpoint: more.md")
+			before := rev(t, p.remote, "refs/heads/content/launch")
+			s, v := p.call("POST", "/api/changes/content%2Flaunch/"+action, map[string]any{"project": "site", "title": strings.Repeat("é", 257)})
+			if s != 400 || len(gh.titles) != 0 || rev(t, p.remote, "refs/heads/content/launch") != before {
+				t.Fatal(s, v, gh.titles)
+			}
+			if s, v := p.call("POST", "/api/changes/content%2Flaunch/share", map[string]any{"project": "site", "title": strings.Repeat("é", 256)}); s != 200 {
+				t.Fatal(s, v)
+			}
+		})
 	}
 }

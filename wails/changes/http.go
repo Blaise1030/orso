@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Blaise1030/orso/wails/platform"
 )
@@ -167,6 +168,10 @@ func (s *Service) readBody(r *http.Request, shape string) (string, platform.Proj
 	}
 	if req.Project == nil {
 		return "", platform.Project{}, req, platform.BadReq("expected JSON body " + shape + ": missing field `project`")
+	}
+	// GitHub caps a pull request title at 256 characters.
+	if utf8.RuneCountInString(strings.TrimSpace(req.Title)) > 256 {
+		return "", platform.Project{}, req, platform.BadReq("The title is too long: keep it under 256 characters.")
 	}
 	p, err := s.Projects.Get(*req.Project)
 	return *req.Project, p, req, err

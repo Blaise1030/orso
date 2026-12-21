@@ -210,6 +210,8 @@ async function onTitle(title: string) {
   if (!branch) return;
   try {
     // A combine to finish first answers no pull request: it opens instead.
+    // shortcut: the confirmed title and the review request are dropped then; the writer picks Send
+    // for review again after the combine. Keep them pending on the store if writers trip on it.
     if (await store.share(props.projectId, branch, title)) await store.markReady(props.projectId, branch);
   } catch (e) {
     if (e instanceof ApiError && e.reason === "needs_upload") void openConnect();
