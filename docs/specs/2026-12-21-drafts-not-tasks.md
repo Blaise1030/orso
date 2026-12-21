@@ -1,6 +1,6 @@
 # Drafts instead of tasks
 
-- Status: draft
+- Status: approved (2026-12-21)
 - Tracker: none yet
 - Areas: `wails/changes`, `wails/assistant` (the git guide the assistant follows), `web/src/modules/changes`, `web/src/app` (ProjectPage, ProjectRail, command palette, coach-mark tour), `web/src/modules/{content,settings,design,chat}` (the callers that handle `CHANGE_REQUIRED`), `web/src/lib/keybindings.ts`, `packages/ui` (TaskActionsView, ProjectRailView), `e2e/specs`, `site/src/content/helpDocs`
 - Cost: unknown · model claude-opus-5-5 · review claude-opus-5-5 · generated 2026-12-21
@@ -45,7 +45,7 @@ flowchart LR
 ### F1: Opening a project brings in the latest live site
 `writer opens a GitHub project → sees the live site as it is on GitHub now`
 
-- F1.1: Given GitHub's `main` has commits the local `main` lacks, when the writer opens the project, then local `main` is fast-forwarded to `origin/main` before the Live site preview loads. This reuses the fast-forward that publish cleanup already does.
+- F1.1: Given GitHub's `main` has commits the local `main` lacks, when the writer opens the project, then local `main` is fast-forwarded to `origin/main` before the Live site preview loads. The writer stays on whatever draft they had open.
 - F1.2: Given local `main` can't be fast-forwarded (it has commits GitHub lacks), when the project opens, then local `main` is left untouched. New drafts still start from GitHub's `main`, as they do today.
 - F1.3: Given GitHub can't be reached, when the project opens, then it opens on local `main` with no error dialog.
 
@@ -106,6 +106,8 @@ An open task is what the task picker lists today: a `content/*` branch (or one o
 - F8.1: Given the rendered text of the changes module, ProjectPage, ProjectRail, the command palette, the keyboard shortcut labels and the coach-mark tour, then none contains "task" or "tasks" (case-insensitive); a unit test checks each of them.
 - F8.2: Given the assistant's git guide, then it says drafts start on their own and never asks the writer to create a task or change.
 - F8.3: Given the mode switch at the left of the top bar (today "Reviews · My work"), then it reads "Reviews · Drafts".
+- F8.4: Given a draft's status menu, then it has no "Back to draft" action, and a draft whose pull request is shared but not sent for review shows "Preview shared" (not "Draft").
+- F8.5: Given the entry list, then a post with a draft status keeps its "Draft" badge.
 
 ## Approach
 
@@ -139,7 +141,7 @@ newDraft(): Promise<void>                       // NEW: F3
 renameDraft(branch: string, name: string): Promise<void> // NEW: F4.4
 ```
 
-Project open (F1.1) runs the fast-forward that publish cleanup already uses; the plan decides where it's triggered.
+Project open (F1.1) moves `main` without checking it out, so the writer stays on their draft; the plan names the trigger.
 
 ## Out of scope
 
@@ -152,7 +154,7 @@ Project open (F1.1) runs the fast-forward that publish cleanup already uses; the
 
 ## Open questions
 
-- **The word "draft" already means two things in orso.** A pull request can be a "Draft" (with a "Back to draft" action in the status menu), and a post can have a draft status (a "Draft" badge in the entry list). Recommended: keep "draft" for this feature, remove "Back to draft" (Send for review replaces that step), show a shared-but-not-sent pull request as "Preview shared", and leave the post status badge as is, since it lives in the entry list. Alternative: call these "edits" or "versions" instead.
+- None.
 
 ## Clarifications
 
@@ -162,6 +164,7 @@ Project open (F1.1) runs the fast-forward that publish cleanup already uses; the
 - Q: How are drafts named? → A: Automatically, from what started them; renamable.
 - Q: How do you start another draft? → A: A New draft item in the UI, always cut from `main`.
 - Q: What happens to existing tasks? → A: All open tasks become drafts; the current one stays current.
+- Q: "Draft" already names a pull request state and a post status. Keep the word? → A: Yes. Remove "Back to draft", show a shared-but-not-sent pull request as "Preview shared", and keep the post status badge (F8.4, F8.5).
 
 The "What changes" table and this Clarifications list are added to the template on purpose, for the gate reader.
 
