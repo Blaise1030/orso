@@ -21,9 +21,9 @@ import { useProjectsStore } from "@/modules/projects";
 import { previewHref } from "@/core/previewOrigin";
 import { BrowserFrame } from "@/components/ui/browser-frame";
 import { TooltipProvider } from "reka-ui";
-import { readPref, writePref } from "@orso/utils";
+import { errorMessage, readPref, writePref } from "@orso/utils";
 import { useDaemon } from "@/core/daemon";
-import { NewChangeDialog, useChangesStore } from "@/modules/changes";
+import { useChangesStore } from "@/modules/changes";
 import type { Change, ContentCollection, ContentNavNode } from "@/core/types";
 import EntryList from "./EntryList.vue";
 import MediaLibrary from "./MediaLibrary.vue";
@@ -71,11 +71,19 @@ watch(() => props.projectId, id => void store.open(id), {immediate:true});
 watch(() => changes.defaultBranch, branch => { store.liveBranch = branch; }, { immediate: true });
 onBeforeRouteLeave(() => store.canLeave());
 onBeforeRouteUpdate(() => store.canLeave());
-const showNewChange = ref(false);
-// Saving on the live site asks for a task through the New task dialog (no inline alert); closing it
-// without creating one leaves the draft as it is.
-watch(() => store.needsChange, needs => { if (needs) showNewChange.value = true; });
-watch(showNewChange, open => { if (!open && store.needsChange) store.needsChange = false; });
+// A save the Live site refuses starts a draft named after the entry (no naming prompt) and is
+// retried there; a draft that can't start says why and leaves the edit as it is.
+watch(() => store.needsChange, async needs => {
+  if (!needs) return;
+  try { await changes.ensureDraft(draftName()); }
+  catch (e) { store.needsChange = false; toast.error(errorMessage(e)); return; }
+  if (changes.active) await resume(changes.active);
+});
+/** The entry's saved title (a new entry's typed one), else its readable slug. */
+function draftName(): string {
+  const title = store.creating ? store.draftFields.title : store.entry?.fields?.title;
+  return typeof title === "string" && title.trim() ? title.trim() : humanize(store.creation?.slug ?? store.entry?.id ?? "untitled");
+}
 
 async function save() {
   try {
@@ -826,7 +834,6 @@ function askAI(text: string) {
           </div>
         </template>
       </UModal>
-      <NewChangeDialog v-model:open="showNewChange" :project-id="props.projectId" :heading="store.needsChange ? 'Create a task to save' : undefined" :notice="store.needsChange ? 'You\'re on the live site, which can\'t be edited directly. Your edits are kept and saved on the new task.' : undefined" @created="resume" />
       </div>
       </template>
       <template #split-preview>

@@ -8,6 +8,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 import { ApiError } from "@/core/api";
 import { useProjectsStore } from "@/modules/projects";
+import { useChangesStore } from "@/modules/changes";
 import type { Project } from "@/core/types";
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon, toastError: vi.fn() }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
@@ -330,20 +331,21 @@ it("renames the document from its slug field", async () => {
  w.unmount();
 });
 
-it("resumes a slug rename on the new change after Create Change", async () => {
+it("a slug rename on the Live site starts a draft named after the entry and renames there", async () => {
  const fields = { type: "object", required: true, properties: { title: { type: "string", required: true } } };
  const onMain = new ApiError("CHANGE_REQUIRED", "Start a task first", 409);
- const renamed = { ...welcome, id: "welcome-again", branch: "content/b", hash: "h2" };
+ const renamed = { ...welcome, id: "welcome-again", branch: "content/welcome", hash: "h2" };
  const rename = vi.fn().mockRejectedValueOnce(onMain).mockResolvedValue({ entry: renamed, entries: [renamed] });
+ const createChange = vi.fn(async (_p: string, title: string) => ({ branch: "content/welcome", title }));
  const w = await setup({
   listContentCollections: async () => [{ ...blog, fields }],
-  renameContentEntry: rename,
+  renameContentEntry: rename, createChange,
  }, "/p/p/content/blog/welcome"); await flushPromises();
+ useChangesStore().projectId = "p";
  await w.get('[data-testid="content-slug"]').setValue("welcome-again");
  await w.get('[data-testid="content-slug-apply"]').trigger("click"); await flushPromises();
- expect(useContentStore().needsChange).toBe(true);
- await useContentStore().resumeSave("content/b"); await flushPromises();
- expect(rename).toHaveBeenLastCalledWith(expect.objectContaining({ id: "welcome", slug: "welcome-again", branch: "content/b" }));
+ expect(createChange).toHaveBeenCalledWith("p", "Welcome");
+ expect(rename).toHaveBeenLastCalledWith(expect.objectContaining({ id: "welcome", slug: "welcome-again", branch: "content/welcome" }));
  expect(useContentStore().entry?.id).toBe("welcome-again");
  w.unmount();
 });

@@ -89,6 +89,7 @@ async function setup(api: Record<string, unknown> = {}, collections: object[] = 
     ...api,
   });
   setActivePinia(createPinia());
+  useChangesStore().projectId = "p";
   if (branch) useChangesStore().active = { branch, title: "X" };
   const router = await contentRouter();
   w = mount(RouterView, { global: { plugins: [router] }, attachTo: document.body });
@@ -210,20 +211,25 @@ it("disables create when a required field cannot be edited at all", async () => 
   expect(el<HTMLButtonElement>("content-new-entry")!.title).toContain("custom");
 });
 
-it("on main opens the New task dialog when saving a draft", async () => {
+// F2.1, F2.3: saving a new entry on the Live site starts a draft named after it and creates it there.
+it("on main saving a new entry starts a draft named after it, asking nothing", async () => {
   const createContentEntry = vi.fn()
     .mockRejectedValueOnce(new ApiError("CHANGE_REQUIRED", "Start a task first", 409))
     .mockResolvedValueOnce(untitled);
-  await setup({ createContentEntry }, [blog], null);
+  const createChange = vi.fn(async (_p: string, title: string) => ({ branch: "content/spring-launch", title }));
+  // The refused create wrote nothing, so the new draft has no such entry yet.
+  const contentEntry = async () => { throw new ApiError("ENOENT", "no such entry", 404); };
+  await setup({ createContentEntry, createChange, contentEntry }, [blog], null);
   await choose("blog");
   el("content-new-entry")!.click(); await flushPromises();
+  const input = el<HTMLInputElement>("field-title")!;
+  input.value = "Spring launch!";
+  input.dispatchEvent(new Event("input")); await flushPromises();
   el("content-save")!.click(); await flushPromises();
-  expect(createContentEntry).toHaveBeenLastCalledWith(expect.objectContaining({ branch: "main", slug: "untitled" }));
-  expect(useContentStore().needsChange).toBe(true);
-  expect(document.body.querySelector("[role=dialog]")?.textContent).toContain("Create a task to save");
-  await useContentStore().resumeSave("content/spring-launch");
-  await flushPromises();
-  expect(createContentEntry).toHaveBeenLastCalledWith(expect.objectContaining({ branch: "content/spring-launch", slug: "untitled" }));
+  expect(document.body.querySelector("[role=dialog]")).toBeNull();
+  expect(createChange).toHaveBeenCalledWith("p", "Spring launch!");
+  await vi.waitFor(() => expect(createContentEntry).toHaveBeenCalledTimes(2));
+  expect(createContentEntry).toHaveBeenLastCalledWith(expect.objectContaining({ branch: "content/spring-launch", slug: "untitled", fields: expect.objectContaining({ title: "Spring launch!" }) }));
   expect(useContentStore().entry?.id).toBe("untitled");
   expect(useContentStore().needsChange).toBe(false);
   expect(el("content-needs-change")).toBeNull();

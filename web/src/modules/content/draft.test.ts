@@ -7,8 +7,9 @@ import { createPinia, setActivePinia } from "pinia";
 import { createFakeDaemon, type FakeDaemon } from "@/test/fakeDaemon";
 import { ApiError } from "@/core/api";
 import { EditorView } from "@codemirror/view";
-const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
+const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon, toastError: vi.fn() }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
+vi.mock("@/lib/toast", () => ({ toast: { warning: vi.fn(), success: vi.fn(), info: vi.fn(), dismiss: vi.fn(), loading: vi.fn(), error: h.toastError } }));
 import { useContentStore } from "./store";
 import { useChangesStore } from "@/modules/changes";
 
@@ -24,6 +25,8 @@ async function setup(api: Record<string, unknown> = {}, loaded = entry()) {
     contentEntry: async () => loaded, updateContentEntry: vi.fn(async () => entry({ hash: "h2" })), ...api,
   });
   setActivePinia(createPinia());
+  // ProjectPage opens the project in the Changes store; a draft starts in it.
+  useChangesStore().projectId = "p";
   const router = await contentRouter();
   w = mount(RouterView, { global: { plugins: [router] }, attachTo: document.body }); mounted.push(w);
   await flushPromises();
@@ -164,25 +167,66 @@ it("treats a stale hash as a conflict that retains input", async () => {
   expect(useContentStore().draftFields.title).toBe("Mine");
 });
 
-it("opens the New task dialog on main and resumes the pending save on the new branch", async () => {
+// F2.1, F2.3, F4.1: a save the Live site refuses starts a draft named after the entry, with no
+// naming prompt, and lands on it.
+it("on the Live site a save starts a draft named after the entry and saves there, asking nothing", async () => {
   const needs = new ApiError("CHANGE_REQUIRED", "Start a task first", 409);
   const saved = vi.fn()
     .mockRejectedValueOnce(needs)
-    .mockResolvedValueOnce(entry({ branch: "content/new", hash: "h2" }));
-  const createChange = vi.fn(async (_p: string, title: string) => ({ branch: "content/new", title }));
+    .mockResolvedValueOnce(entry({ branch: "content/welcome", hash: "h2", fields: { title: "Mine", subtitle: "Sub" } }));
+  const createChange = vi.fn(async (_p: string, title: string) => ({ branch: "content/welcome", title }));
   await setup({ updateContentEntry: saved, createChange, listChanges: async () => ({ changes: [], defaultBranch: "main" }), activeChange: async () => null }, entry({ branch: "main" }));
   await w.get('[data-testid="field-title"]').setValue("Mine");
   await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
-  expect(w.find('[data-testid="content-needs-change"]').exists()).toBe(false);
-  expect(document.body.querySelector("[role=dialog]")?.textContent).toContain("Create a task to save");
-  const input = document.body.querySelector("[role=dialog] input") as HTMLInputElement;
-  input.value = "My change"; input.dispatchEvent(new Event("input", { bubbles: true })); await flushPromises();
-  (document.body.querySelector("[role=dialog] button[type=submit]") as HTMLButtonElement).click(); await flushPromises();
-  expect(createChange).toHaveBeenCalledWith("p", "My change");
+  expect(document.body.querySelector("[role=dialog]")).toBeNull();
+  expect(createChange).toHaveBeenCalledTimes(1);
+  expect(createChange).toHaveBeenCalledWith("p", "Welcome");
+  expect(useChangesStore().active).toEqual({ branch: "content/welcome", title: "Welcome" });
   expect(saved).toHaveBeenCalledTimes(2);
-  expect(saved.mock.calls[1][0]).toMatchObject({ branch: "content/new", hash: "h1", fields: { title: "Mine" } });
+  expect(saved.mock.calls[1][0]).toMatchObject({ branch: "content/welcome", hash: "h1", fields: { title: "Mine" } });
   expect(useContentStore().dirty).toBe(false);
-  expect(w.find('[data-testid="content-needs-change"]').exists()).toBe(false);
+});
+
+// F2.4: two saves refused before the first draft exists start one draft, and the edits land on it.
+it("two saves refused on the Live site start one draft", async () => {
+  const needs = new ApiError("CHANGE_REQUIRED", "Start a task first", 409);
+  const saved = vi.fn()
+    .mockRejectedValueOnce(needs).mockRejectedValueOnce(needs)
+    .mockResolvedValue(entry({ branch: "content/welcome", hash: "h2", fields: { title: "Mine", subtitle: "Sub" } }));
+  const createChange = vi.fn(async (_p: string, title: string) => ({ branch: "content/welcome", title }));
+  await setup({ updateContentEntry: saved, createChange, listChanges: async () => ({ changes: [], defaultBranch: "main" }), activeChange: async () => null }, entry({ branch: "main" }));
+  await w.get('[data-testid="field-title"]').setValue("Mine");
+  const form = w.get('[data-testid="content-save"]');
+  await Promise.all([form.trigger("submit"), form.trigger("submit")]); await flushPromises();
+  expect(createChange).toHaveBeenCalledTimes(1);
+  expect(saved.mock.calls.at(-1)![0]).toMatchObject({ branch: "content/welcome", fields: { title: "Mine" } });
+  expect(useContentStore().dirty).toBe(false);
+  expect(document.body.querySelector("[role=dialog]")).toBeNull();
+});
+
+// F2.5, F2.6: a save the daemon takes (on a draft, or on main in a local-only project) starts no draft.
+it("a save the daemon takes starts no draft", async () => {
+  const createChange = vi.fn();
+  for (const branch of ["main", "content/a"]) {
+    await setup({ createChange, updateContentEntry: vi.fn(async () => entry({ branch, hash: "h2", fields: { title: "Mine", subtitle: "Sub" } })) }, entry({ branch }));
+    await w.get('[data-testid="field-title"]').setValue("Mine");
+    await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
+    expect(update()).toHaveBeenCalledWith(expect.objectContaining({ branch }));
+    expect(useContentStore().dirty).toBe(false);
+  }
+  expect(createChange).not.toHaveBeenCalled();
+});
+
+// A draft that can't start says why and keeps the edit.
+it("keeps the edit and says why when the draft can't start", async () => {
+  const saved = vi.fn().mockRejectedValue(new ApiError("CHANGE_REQUIRED", "Start a task first", 409));
+  const createChange = vi.fn(async () => { throw new Error("Couldn't reach GitHub"); });
+  await setup({ updateContentEntry: saved, createChange }, entry({ branch: "main" }));
+  await w.get('[data-testid="field-title"]').setValue("Mine");
+  await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
+  expect(h.toastError).toHaveBeenCalledWith("Couldn't reach GitHub");
+  expect(useContentStore().draftFields.title).toBe("Mine");
+  expect(useContentStore().needsChange).toBe(false);
 });
 
 it("takes the live branch from the Changes store, so a master repo's live site is master", async () => {
@@ -217,9 +261,6 @@ it("keeps the draft and reports the new branch when the resumed save conflicts",
   await setup({ updateContentEntry: saved, createChange, contentEntry: async () => (reads++ ? disk : entry({ branch: "main" })) }, entry({ branch: "main" }));
   await w.get('[data-testid="field-title"]').setValue("Mine");
   await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
-  const input = document.body.querySelector("[role=dialog] input") as HTMLInputElement;
-  input.value = "C"; input.dispatchEvent(new Event("input", { bubbles: true })); await flushPromises();
-  (document.body.querySelector("[role=dialog] button[type=submit]") as HTMLButtonElement).click(); await flushPromises();
   expect(w.find('[data-testid="content-needs-change"]').exists()).toBe(false);
   expect(w.get('[data-testid="content-conflict"]').text()).toContain("content/new");
   expect(useContentStore().draftFields.title).toBe("Mine");
