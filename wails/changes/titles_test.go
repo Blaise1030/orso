@@ -132,3 +132,38 @@ func TestShareOfAChangeWithAPRAnswersWithThePRsTitle(t *testing.T) {
 		t.Fatal(s, v)
 	}
 }
+
+// allRefs is every ref in dir with the commit it points at.
+func allRefs(t *testing.T, dir string) string {
+	return gitCLI(t, dir, "for-each-ref", "--format=%(refname) %(objectname)")
+}
+
+// F7.1–F7.3: tasks from an earlier version list as drafts (PR title, else branch title, PR
+// kept), the checked-out one is current, and reading them moves, deletes or closes nothing.
+func TestOldTasksListAsDraftsAndReadingThemTouchesNoRefOrPR(t *testing.T) {
+	p := newGHProject(t) // content/launch, pushed
+	p.gh.set("", fakePR{Number: 7, Title: "Spring launch", Branch: "content/launch", SHA: rev(t, p.dir, "content/launch")})
+	must(Create(p.dir, "Fix hero"))
+	commitFile(t, p.dir, "hero.md", "hero\n", "checkpoint: hero.md")
+	local, remote := allRefs(t, p.dir), allRefs(t, p.remote)
+
+	s, v := p.call("GET", "/api/changes?project=site", nil)
+	rows, _ := v["changes"].([]any)
+	got := map[string]map[string]any{}
+	for _, r := range rows {
+		row := r.(map[string]any)
+		got[row["branch"].(string)] = row
+	}
+	if s != 200 || len(rows) != 2 || got["content/launch"]["title"] != "Spring launch" || got["content/launch"]["prState"] != "open" || got["content/fix-hero"]["title"] != "Fix hero" {
+		t.Fatal(s, v)
+	}
+	if s, a := p.call("GET", "/api/changes/active?project=site", nil); s != 200 || a["branch"] != "content/fix-hero" {
+		t.Fatal(s, a)
+	}
+	if allRefs(t, p.dir) != local || allRefs(t, p.remote) != remote {
+		t.Fatalf("refs moved:\n%s\n---\n%s", local, allRefs(t, p.dir))
+	}
+	if len(p.gh.closed) != 0 || p.gh.merges.Load() != 0 {
+		t.Fatal("touched a PR", p.gh.closed, p.gh.merges.Load())
+	}
+}
