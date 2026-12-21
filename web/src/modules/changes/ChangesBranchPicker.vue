@@ -26,7 +26,7 @@ const props = defineProps<{
   buttonClass?: string;
   embedded?: boolean;
   split?: boolean;
-  /** Show LIVE / TASK inside the trigger in place of the branch icon. */
+  /** Show LIVE / DRAFT inside the trigger in place of the branch icon. */
   badge?: boolean;
 }>();
 const store = useChangesStore();
@@ -125,7 +125,7 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
   // Already-listed tasks stay on screen while the list refreshes; "Loading…" only on the first load.
   const tasks: ChangeRow[] = [];
   if (store.items.length === 0) {
-    tasks.push({ label: store.listing ? "Loading…" : "No open tasks", slot: "note", disabled: true });
+    tasks.push({ label: store.listing ? "Loading…" : "No open drafts", slot: "note", disabled: true });
   }
   for (const c of store.items) {
     tasks.push({
@@ -148,7 +148,7 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
   }
   const groupsList: CommandPaletteGroup<ChangeRow>[] = [
     { id: "changes", items: rows },
-    { id: "tasks", label: "Tasks", items: tasks },
+    { id: "drafts", label: "Drafts", items: tasks },
   ];
   // Split mode puts New change on the primary segment while closed; once the list is open, offer it first.
   if (!props.split || open.value) {
@@ -184,12 +184,12 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
           variant="outline"
           size="sm"
           icon="i-hugeicons-unfold-more"
-          label="Tasks"
+          label="Drafts"
           class="min-w-0 flex-1 justify-center"
           :ui="{ leadingIcon: 'size-3.5 text-dimmed' }"
           :aria-expanded="false"
-          aria-label="Open tasks"
-          title="Tasks"
+          aria-label="Open drafts"
+          title="Drafts"
           data-testid="changes-menu"
           @click="open = true"
         />
@@ -236,12 +236,12 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
         variant="outline"
         size="sm"
         icon="i-hugeicons-unfold-more"
-        label="Tasks"
+        label="Drafts"
         class="min-w-0 flex-1 justify-center"
         :ui="{ leadingIcon: 'size-3.5 text-dimmed' }"
         :aria-expanded="open"
-        aria-label="Open tasks"
-        title="Tasks"
+        aria-label="Open drafts"
+        title="Drafts"
         data-testid="changes-menu"
         @click="open = true"
       />
@@ -265,7 +265,7 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
           color="neutral"
           variant="subtle"
           size="sm"
-          label="TASK"
+          label="DRAFT"
           class="shrink-0 px-1.5 py-0 text-[10px] font-semibold tracking-wide @max-md/rail:hidden"
           data-testid="working-on"
         />
@@ -278,8 +278,8 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
   <UModal
     v-if="!embedded"
     v-model:open="open"
-    title="Tasks"
-    description="Search and switch tasks"
+    title="Drafts"
+    description="Search and switch drafts"
     scrollable
     :ui="modalUi"
   >

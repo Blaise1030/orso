@@ -30,7 +30,7 @@ function badge(item: object) {
 <template>
   <UCommandPalette
     :groups="groups"
-    placeholder="Search tasks…"
+    placeholder="Search drafts…"
     :input="searchInput"
     :ui="ui"
   >
@@ -42,6 +42,7 @@ function badge(item: object) {
         class="size-4 shrink-0"
         :class="item.checked ? 'text-success' : 'text-dimmed'"
       />
+      <span v-if="item.checked" class="sr-only">Current</span>
     </template>
     <!-- The tags lead the title, so a task's state reads first. -->
     <template #change-label="{ item }">
@@ -80,7 +81,7 @@ function badge(item: object) {
         icon="i-hugeicons-delete-02"
         class="text-muted hover:text-error -my-1 shrink-0"
         :aria-label="`Delete ${item.label}`"
-        title="Delete this task"
+        title="Delete this draft"
         data-testid="change-delete"
         :disabled="item.disabled"
         @pointerdown.stop
@@ -93,7 +94,7 @@ function badge(item: object) {
       <span class="text-muted text-xs">{{ item.label }}</span>
     </template>
     <template #empty>
-      <span class="text-sm">No matching tasks</span>
+      <span class="text-sm">No matching drafts</span>
     </template>
   </UCommandPalette>
 </template>
