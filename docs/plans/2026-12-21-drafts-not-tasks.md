@@ -1,8 +1,8 @@
 # Drafts instead of tasks: slice plan
 
-- Status: draft
+- Status: approved (2026-12-21)
 - Spec: docs/specs/2026-12-21-drafts-not-tasks.md
-- Parent: none yet
+- Parent: #566
 - Cost: unknown · model claude-opus-5-5 · review claude-opus-5-5 · generated 2026-12-21
 
 ```mermaid
@@ -21,7 +21,7 @@ S1, S5, S6 and S7 start in parallel. S3 waits for S5 and S6 because all three ed
 
 ## Slice 1: Saving an entry on the Live site starts a draft
 
-- Tracker: —
+- Tracker: #567
 - Depends on: none
 - Flow: writer edits an entry on the Live site and saves → sees the edit saved on a new draft named after the entry
 - Acceptance criteria:
@@ -42,7 +42,7 @@ S1, S5, S6 and S7 start in parallel. S3 waits for S5 and S6 because all three ed
 
 ## Slice 2: Settings, design, media and chat start drafts too
 
-- Tracker: —
+- Tracker: #568
 - Depends on: S1
 - Flow: writer saves settings or design, uploads media, or sends a chat message on the Live site → sees it land on a new draft named after its source
 - Acceptance criteria:
@@ -58,7 +58,7 @@ S1, S5, S6 and S7 start in parallel. S3 waits for S5 and S6 because all three ed
 
 ## Slice 3: New draft
 
-- Tracker: —
+- Tracker: #569
 - Depends on: S5, S6
 - Flow: writer picks New draft (or ⌘N) → sees an empty draft cut from GitHub's `main`
 - Acceptance criteria:
@@ -74,7 +74,7 @@ S1, S5, S6 and S7 start in parallel. S3 waits for S5 and S6 because all three ed
 
 ## Slice 4: Rename drafts
 
-- Tracker: —
+- Tracker: #570
 - Depends on: S2, S3
 - Flow: writer renames a draft in the switcher → sees the new name in the switcher and the prefilled pull request title
 - Acceptance criteria:
@@ -90,7 +90,7 @@ S1, S5, S6 and S7 start in parallel. S3 waits for S5 and S6 because all three ed
 
 ## Slice 5: The draft switcher
 
-- Tracker: —
+- Tracker: #571
 - Depends on: none
 - Flow: writer opens the draft switcher and picks a draft or Live site → sees its content and preview; old tasks show as drafts
 - Acceptance criteria:
@@ -110,7 +110,7 @@ S1, S5, S6 and S7 start in parallel. S3 waits for S5 and S6 because all three ed
 
 ## Slice 6: Send for review and Publish
 
-- Tracker: —
+- Tracker: #572
 - Depends on: none
 - Flow: writer sends a draft for review, or publishes it → it merges into `main`, after approval when `main` is protected
 - Acceptance criteria:
@@ -130,7 +130,7 @@ S1, S5, S6 and S7 start in parallel. S3 waits for S5 and S6 because all three ed
 
 ## Slice 7: Opening a project pulls main
 
-- Tracker: —
+- Tracker: #573
 - Depends on: none
 - Flow: writer opens a GitHub project → sees the live site as it is on GitHub now
 - Acceptance criteria:
@@ -148,7 +148,7 @@ S1, S5, S6 and S7 start in parallel. S3 waits for S5 and S6 because all three ed
 
 ## Slice 8: No "task" wording left
 
-- Tracker: —
+- Tracker: #574
 - Depends on: S4, S6
 - Flow: writer uses orso → never sees the word task
 - Acceptance criteria:

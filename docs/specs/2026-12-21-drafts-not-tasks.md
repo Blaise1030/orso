@@ -1,7 +1,7 @@
 # Drafts instead of tasks
 
 - Status: approved (2026-12-21)
-- Tracker: none yet
+- Tracker: #566
 - Areas: `wails/changes`, `wails/assistant` (the git guide the assistant follows), `web/src/modules/changes`, `web/src/app` (ProjectPage, ProjectRail, command palette, coach-mark tour), `web/src/modules/{content,settings,design,chat}` (the callers that handle `CHANGE_REQUIRED`), `web/src/lib/keybindings.ts`, `packages/ui` (TaskActionsView, ProjectRailView), `e2e/specs`, `site/src/content/helpDocs`
 - Cost: unknown · model claude-opus-5-5 · review claude-opus-5-5 · generated 2026-12-21
 
