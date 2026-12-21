@@ -86,7 +86,10 @@ test("a Nuxt site runs in the preview, and its posts are listed, edited and adde
   await expect(side).toHaveText(SAMPLES["hello-orso"], { timeout: 180_000 });
   await title.fill("Renamed in orso");
   await page.getByTestId("content-save").click();
-  // On the Live site, Save starts a draft named after the post and saves there, asking nothing.
+  // On main, Save asks for a change first and then saves on its branch.
+  const change = page.getByRole("dialog");
+  await change.getByLabel("Task title").fill("Rename the first post");
+  await change.getByRole("button", { name: "Create task" }).click();
   await expect(page.getByTestId("content-unsaved")).toHaveCount(0, { timeout: 60_000 });
   await expectPreviewToShow(orso, id, "/posts/hello-orso/", "Renamed in orso");
   // The page framed beside the editor shows it too, without a manual refresh.

@@ -96,7 +96,10 @@ test("demo: named media libraries for a file field", async ({ page, orso, templa
   await expect(demoPage.getByTestId("body-rich")).toBeVisible();
   await demoPage.getByTestId("field-title").fill("Brochure post");
   await demoPage.getByTestId("content-save").click();
-  await expect(demoPage.getByTestId("active-change")).toHaveText("Hello from Orso");
+  const dialog = demoPage.getByRole("dialog");
+  await dialog.getByLabel("Task title").fill("Add brochure");
+  await dialog.getByRole("button", { name: "Create task" }).click();
+  await expect(demoPage.getByTestId("active-change")).toHaveText("Add brochure");
   await demoPage.getByTestId("content-discard").click();
   await expect(demoPage.getByTestId("content-unsaved")).toHaveCount(0);
 
