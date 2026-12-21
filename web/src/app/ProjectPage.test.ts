@@ -323,6 +323,7 @@ describe("ProjectPage", () => {
     const w = await mountAt("/p/a/preview", { pullMain });
     expect(pullMain).toHaveBeenCalledWith("a");
     expect(w.find("[data-testid='workspace']").exists()).toBe(false);
+    expect(w.get("[role='status']").text()).toBe("Getting the live site from GitHub…");
     done({ updated: true });
     await flushPromises();
     expect(w.find("[data-testid='workspace']").exists()).toBe(true);
@@ -343,6 +344,37 @@ describe("ProjectPage", () => {
     const w = await mountAt("/p/a/preview", { pullMain });
     expect(w.find("[data-testid='workspace']").exists()).toBe(true);
     expect(h.toastError).not.toHaveBeenCalled();
+  });
+
+  it("keeps the workspace while it pulls the next project's main, when switching projects", async () => {
+    const pullMain = vi.fn(async (id: string) => (id === "a" ? { updated: false } : new Promise<never>(() => {})));
+    h.daemon = createFakeDaemon({ listProjects: vi.fn(async () => [project("a"), project("b")]), ...systemGit, pullMain });
+    setActivePinia(createPinia());
+    router = createRouter({ history: createMemoryHistory(), routes });
+    await router.push("/p/a/preview");
+    const w = mount(ProjectPage, { props: { id: "a" }, global: { plugins: [router], stubs } });
+    pages.push(w);
+    await useProjectsStore().load();
+    await flushPromises();
+    await w.setProps({ id: "b" });
+    await flushPromises();
+    expect(pullMain).toHaveBeenCalledWith("b");
+    expect(w.get("[data-testid='workspace']").text()).toBe("b");
+  });
+
+  it("waits for the latest pull, not an earlier one, before it shows the workspace", async () => {
+    const answers: ((v: { updated: boolean }) => void)[] = [];
+    const pullMain = vi.fn(() => new Promise<{ updated: boolean }>((resolve) => answers.push(resolve)));
+    const w = await mountAt("/p/a", { ...gitDownloading(90), pullMain });
+    h.daemon.emit({ type: "setup.runtime", runtime: "git", phase: "ready", version: "2.56.1", source: "managed", progress: null });
+    await flushPromises();
+    expect(answers).toHaveLength(2);
+    answers[0]({ updated: false });
+    await flushPromises();
+    expect(w.find("[data-testid='workspace']").exists()).toBe(false);
+    answers[1]({ updated: true });
+    await flushPromises();
+    expect(w.find("[data-testid='workspace']").exists()).toBe(true);
   });
 
   it("stops PR status polling when the page unmounts", async () => {
