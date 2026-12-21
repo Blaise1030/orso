@@ -863,11 +863,11 @@ func (s *Service) pullMain(w http.ResponseWriter, r *http.Request) {
 	}
 	var env []string
 	if err == nil && p.Repo != "" {
-		env, err = s.GitHub.GitEnv()
+		env, _ = s.GitHub.GitEnv() // signed out: nil env, so git uses the user's own credentials
 	}
 	var res *Pulled
 	if err == nil {
-		res, err = PullMain(p.Dir, env)
+		res, err = PullMain(p.Dir, env, s.anyRunning(*req.Project))
 	}
 	platform.Reply(w, http.StatusOK, res, err)
 }
