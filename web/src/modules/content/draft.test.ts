@@ -210,6 +210,29 @@ it("two saves refused on the Live site start one draft", async () => {
   expect(document.body.querySelector("[role=dialog]")).toBeNull();
 });
 
+// F2.4: a Save pressed again while the draft is starting adds no second retry (it would save the
+// same edit twice against one hash and show a false conflict).
+it("a save pressed while the draft is starting is retried once with the rest", async () => {
+  const needs = new ApiError("CHANGE_REQUIRED", "Start a task first", 409);
+  const saved = vi.fn()
+    .mockRejectedValueOnce(needs).mockRejectedValueOnce(needs)
+    .mockResolvedValue(entry({ branch: "content/welcome", hash: "h2", fields: { title: "Mine", subtitle: "Also mine" } }));
+  let finish!: (c: { branch: string; title: string }) => void;
+  const createChange = vi.fn(() => new Promise<{ branch: string; title: string }>(r => { finish = r; }));
+  await setup({ updateContentEntry: saved, createChange }, entry({ branch: "main" }));
+  await w.get('[data-testid="field-title"]').setValue("Mine");
+  await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
+  expect(createChange).toHaveBeenCalledTimes(1);
+  // The draft is still starting: a second edit and Save, refused on the Live site too.
+  await w.get('[data-testid="field-subtitle"]').setValue("Also mine");
+  await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
+  finish({ branch: "content/welcome", title: "Welcome" }); await flushPromises();
+  expect(createChange).toHaveBeenCalledTimes(1);
+  expect(saved.mock.calls.map(c => c[0].branch)).toEqual(["main", "main", "content/welcome"]);
+  expect(saved.mock.calls[2][0]).toMatchObject({ fields: { title: "Mine", subtitle: "Also mine" } });
+  expect(useContentStore().dirty).toBe(false);
+});
+
 // F2.5, F2.6: a save the daemon takes (on a draft, or on main in a local-only project) starts no draft.
 it("a save the daemon takes starts no draft", async () => {
   const createChange = vi.fn();
@@ -230,7 +253,7 @@ it("keeps the edit and says why when the draft can't start", async () => {
   await setup({ updateContentEntry: saved, createChange }, entry({ branch: "main" }));
   await w.get('[data-testid="field-title"]').setValue("Mine");
   await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
-  expect(h.toastError).toHaveBeenCalledWith("Couldn't reach GitHub");
+  expect(h.toastError).toHaveBeenCalledWith("Couldn't start a draft to save on", { description: "Couldn't reach GitHub" });
   expect(useContentStore().draftFields.title).toBe("Mine");
   expect(useContentStore().needsChange).toBe(false);
 });

@@ -71,13 +71,18 @@ watch(() => props.projectId, id => void store.open(id), {immediate:true});
 watch(() => changes.defaultBranch, branch => { store.liveBranch = branch; }, { immediate: true });
 onBeforeRouteLeave(() => store.canLeave());
 onBeforeRouteUpdate(() => store.canLeave());
-// A save the Live site refuses starts a draft named after the entry (no naming prompt) and is
-// retried there; a draft that can't start says why and leaves the edit as it is.
+// A save, create, rename or delete the Live site refuses starts a draft named after the entry (no
+// naming prompt) and is retried there; a draft that can't start says why and leaves the edit as it
+// is. One retry at a time: it sends the whole draft, so a refusal while it runs needs no other.
+let startingDraft = false;
 watch(() => store.needsChange, async needs => {
-  if (!needs) return;
-  try { await changes.ensureDraft(draftName()); }
-  catch (e) { store.needsChange = false; toast.error(errorMessage(e)); return; }
-  if (changes.active) await resume(changes.active);
+  if (!needs || startingDraft) return;
+  startingDraft = true;
+  try {
+    try { await changes.ensureDraft(draftName()); }
+    catch (e) { store.needsChange = false; toast.error("Couldn't start a draft to save on", { description: errorMessage(e) }); return; }
+    if (changes.active) await resume(changes.active);
+  } finally { startingDraft = false; }
 });
 /** The entry's saved title (a new entry's typed one), else its readable slug. */
 function draftName(): string {
