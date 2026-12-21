@@ -144,6 +144,10 @@ func TestCreateSuffixesOnCollision(t *testing.T) {
 	if second.Branch != "content/launch-week-2" || current(t, work) != "content/launch-week-2" {
 		t.Fatal(second)
 	}
+	// F4.5: the suffix is the branch's only; the draft keeps the name it was started with.
+	if second.Title != "Launch week" || must(Get(work, "content/launch-week-2")).Title != "Launch week" {
+		t.Fatal(second)
+	}
 }
 
 func TestCreateWorksWithoutOrigin(t *testing.T) {

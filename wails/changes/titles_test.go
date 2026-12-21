@@ -53,13 +53,34 @@ func TestListIgnoresTheTitleOfAPRForOtherCommits(t *testing.T) {
 	}
 }
 
-// F5.2: no PR, so the branch name made readable.
-func TestATitleWithoutAPRIsTheBranchNameMadeReadable(t *testing.T) {
-	work := cloneWithOrigin(t, t.TempDir())
-	c := must(Create(work, "Fix hero!"))
-	if c.Branch != "content/fix-hero" || c.Title != "Fix hero" {
-		t.Fatal(c)
+// F4.1: no PR, so the name the draft was started with, punctuation kept, wherever it is read.
+func TestADraftIsNamedByTheTitleItWasStartedWith(t *testing.T) {
+	p := newGHProject(t)
+	p.gh.signedIn = false
+	s, v := p.call("POST", "/api/changes", map[string]any{"project": "site", "title": "Introducing orso!"})
+	if s != 201 || v["branch"] != "content/introducing-orso" || v["title"] != "Introducing orso!" {
+		t.Fatal(s, v)
 	}
+	if got := must(Get(p.dir, "content/introducing-orso")); got.Title != "Introducing orso!" {
+		t.Fatal(got)
+	}
+	if _, v := p.call("GET", "/api/changes/active?project=site", nil); v["title"] != "Introducing orso!" {
+		t.Fatal(v)
+	}
+	commitFile(t, p.dir, "intro.md", "intro\n", "checkpoint: intro.md")
+	if _, row := listRow(t, p); row["branch"] != "content/introducing-orso" || row["title"] != "Introducing orso!" {
+		t.Fatal(row)
+	}
+	gitCLI(t, p.dir, "checkout", "-q", "main")
+	if got := must(Switch(p.dir, "content/introducing-orso")); got.Title != "Introducing orso!" {
+		t.Fatal(got)
+	}
+}
+
+// F5.2: a branch orso didn't start (no stored name, no PR) is its name made readable.
+func TestATitleWithoutAStoredNameOrPRIsTheBranchNameMadeReadable(t *testing.T) {
+	work := cloneWithOrigin(t, t.TempDir())
+	gitCLI(t, work, "checkout", "-q", "-b", "content/fix-hero")
 	if got := must(Get(work, "content/fix-hero")); got.Title != "Fix hero" {
 		t.Fatal(got)
 	}
@@ -78,7 +99,7 @@ func TestCreateWritesNoBranchDescriptionAndAnExistingOneIsIgnored(t *testing.T) 
 		t.Fatal(got)
 	}
 	gitCLI(t, work, "config", "branch.content/fix-hero.description", "Stale title")
-	if got := must(Get(work, "content/fix-hero")); got.Title != "Fix hero" {
+	if got := must(Get(work, "content/fix-hero")); got.Title != "Fix hero!" {
 		t.Fatal(got)
 	}
 }
