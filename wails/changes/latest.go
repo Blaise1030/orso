@@ -4,9 +4,11 @@ package changes
 // fast-forward the local one and merge it into every open change, all or nothing.
 
 import (
+	"context"
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Blaise1030/orso/wails/platform"
 )
@@ -332,4 +334,73 @@ func TipIs(dir, branch, sha string) bool {
 	}
 	tip, err := revParse(dir, "refs/heads/"+branch)
 	return err == nil && tip == sha
+}
+
+// Pulled is the outcome of PullMain: whether the local default branch moved, and why not.
+type Pulled struct {
+	Updated bool   `json:"updated"`
+	Reason  string `json:"reason,omitempty"` // no-remote, unreachable, up-to-date, diverged or unsaved-edits
+}
+
+// PullMain fast-forwards the local default branch to GitHub's when it can, without checking
+// anything out: opening a project shows the live site as it is now (F1.1). A diverged branch
+// (F1.2), a checked-out one with unsaved edits, or an unreachable GitHub (F1.3) leaves it as is.
+func PullMain(dir string, env []string) (*Pulled, error) {
+	if !hasRemote(dir, "origin") {
+		return &Pulled{Reason: "no-remote"}, nil
+	}
+	live := DefaultBranch(dir)
+	// Outside the repo lock: the fetch writes only origin's ref, and offline it takes the whole limit.
+	if fetchWithin(dir, env, pullMainFetchLimit, "fetch", "origin", live) != nil {
+		return &Pulled{Reason: "unreachable"}, nil
+	}
+	l := platform.Lock(dir)
+	l.Lock()
+	defer l.Unlock()
+	main, err := revParse(dir, "refs/heads/"+live)
+	if err != nil {
+		return nil, err
+	}
+	remote, err := revParse(dir, "refs/remotes/origin/"+live)
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case remote == main || isAncestor(dir, remote, main):
+		return &Pulled{Reason: "up-to-date"}, nil
+	case !isAncestor(dir, main, remote):
+		return &Pulled{Reason: "diverged"}, nil
+	}
+	current, err := currentBranch(dir)
+	if err != nil {
+		return nil, err
+	}
+	if current != live {
+		// Never a checkout: the writer stays on their draft.
+		return &Pulled{Updated: true}, updateRefs(dir, []refMove{{live, main, remote}}, false)
+	}
+	if dirty, err := IsDirty(dir); err != nil || dirty {
+		return &Pulled{Reason: "unsaved-edits"}, err
+	}
+	if _, err := git(dir, "merge", "--ff-only", remote); err != nil {
+		return nil, err
+	}
+	return &Pulled{Updated: true}, nil
+}
+
+// pullMainFetchLimit: opening a project waits for this fetch, so an unreachable GitHub costs
+// at most this long (git fetch has no timeout of its own).
+const pullMainFetchLimit = 5 * time.Second
+
+// fetchWithin runs git, killed after limit, never prompting for credentials.
+func fetchWithin(dir string, env []string, limit time.Duration, args ...string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	defer cancel()
+	cmd, err := platform.GitCommandContext(ctx, args...)
+	if err != nil {
+		return err
+	}
+	cmd.Dir = dir
+	cmd.Env = append(append(cmd.Env, env...), "GIT_TERMINAL_PROMPT=0")
+	return cmd.Run()
 }
