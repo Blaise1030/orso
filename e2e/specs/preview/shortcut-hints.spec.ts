@@ -17,7 +17,7 @@ test("a tab's tooltip and the palette show the key that runs the same thing", as
   await expect(page.getByRole("tooltip")).toContainText("Content");
   await expect(page.getByRole("tooltip")).toContainText(keys.content);
 
-  // F3.1: the My work / Reviews switch and the chat toggle name their keys too.
+  // F3.1: the Drafts / Reviews switch and the chat toggle name their keys too.
   await expect(page.getByTestId("place-review")).toHaveAttribute("title", `Reviews (${keys.reviews})`);
   // Dismiss the tab's tooltip first, so the next one opens on its own.
   await page.keyboard.press("Escape");

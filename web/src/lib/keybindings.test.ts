@@ -27,7 +27,7 @@ describe("the action table", () => {
       ["settingsSearch", "Search settings", "Mod+F"],
       ["newTask", "New task", "Mod+N"],
       ["chat", "Show or hide chat", "Mod+J"],
-      ["reviewMode", "Switch between My work and Reviews", "Mod+Shift+R"],
+      ["reviewMode", "Switch between Drafts and Reviews", "Mod+Shift+R"],
       ["selectElement", "Select an element in the preview", "Mod+Shift+C"],
       ["go:preview", "Go to Preview", "Mod+1"],
       ["go:content", "Go to Content", "Mod+2"],

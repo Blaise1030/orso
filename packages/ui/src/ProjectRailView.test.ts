@@ -6,7 +6,7 @@ import ProjectRailView from "./ProjectRailView.vue";
 const labels = { rail: "Project", mode: "Mode", tabs: "Edit tabs" };
 const modes = [
   { value: "review", label: "Reviews" },
-  { value: "build", label: "My work" },
+  { value: "build", label: "Drafts" },
 ];
 const tabs = [
   { id: "preview", label: "Preview", icon: "i-hugeicons-computer-video" },

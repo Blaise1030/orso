@@ -6,7 +6,7 @@ import MaybeTooltip from "./MaybeTooltip.vue";
 import SegmentedControl, { type Segment } from "./SegmentedControl.vue";
 
 /**
- * The project rail: a mode switch (Reviews | My work), what you are working on (`start` slot), the
+ * The project rail: a mode switch (Reviews | Drafts), what you are working on (`start` slot), the
  * edit tabs (the selected one shows its name), and a `footer` slot for the task's actions. Display
  * only: the app feeds it routes, counts and shortcuts; the site feeds it fixed demo data.
  */

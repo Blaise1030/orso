@@ -21,7 +21,7 @@ const active = computed(() => projectTabFromRoute(route.name));
  * nothing to do with the task you are working on, so the task picker and edit tabs step aside.
  */
 const reviewing = computed(() => active.value === "review");
-/** Where My work returns to: the last editing tab, else the first in the viewer's order. */
+/** Where Drafts returns to: the last editing tab, else the first in the viewer's order. */
 const lastBuildTab = ref<ProjectTab | null>(null);
 watch(active, tab => { if (tab !== "review") lastBuildTab.value = tab; }, { immediate: true });
 
@@ -69,16 +69,16 @@ const modes = computed<Segment<"review" | "build">[]>(() => [
   },
   {
     value: "build",
-    label: "My work",
+    label: "Drafts",
     icon: "i-hugeicons-wrench-01",
     to: projectPath(props.projectId, buildTab.value),
-    title: withHint("My work", "reviewMode", !reviewing.value),
+    title: withHint("Drafts", "reviewMode", !reviewing.value),
     testid: "place-build",
   },
 ]);
 
-// The keyboard does what the rail's controls do: Mod+1 … Mod+6 open a tab (My work only), and
-// Mod+Shift+R flips between My work and Reviews. A "Go to" key stays with its tab, wherever the rail puts it.
+// The keyboard does what the rail's controls do: Mod+1 … Mod+6 open a tab (Drafts only), and
+// Mod+Shift+R flips between Drafts and Reviews. A "Go to" key stays with its tab, wherever the rail puts it.
 for (const tab of GO_TABS) {
   useActionHandler(`go:${tab}`, () => {
     // A tab behind an experimental feature that is off can't be opened from the keyboard either.

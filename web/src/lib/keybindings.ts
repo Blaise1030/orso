@@ -38,7 +38,7 @@ export const ACTIONS: readonly (Action & { id: ActionId })[] = [
   { id: "settingsSearch", label: "Search settings", defaultKey: "Mod+F" },
   { id: "newTask", label: "New task", defaultKey: "Mod+N" },
   { id: "chat", label: "Show or hide chat", defaultKey: "Mod+J" },
-  { id: "reviewMode", label: "Switch between My work and Reviews", defaultKey: "Mod+Shift+R" },
+  { id: "reviewMode", label: "Switch between Drafts and Reviews", defaultKey: "Mod+Shift+R" },
   { id: "selectElement", label: "Select an element in the preview", defaultKey: "Mod+Shift+C" },
   ...goActions,
 ];
