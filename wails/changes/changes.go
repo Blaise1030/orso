@@ -79,7 +79,8 @@ func slugify(name string) string {
 	return strings.TrimRight(out, "-")
 }
 
-// BranchName is content/<slug> for a title (after prefix stripping).
+// BranchName is content/<slug> for a title (after prefix stripping); content/draft when the
+// title has no ASCII letter or digit to spell a slug with (the draft keeps the title as its name).
 func BranchName(rawTitle string) (string, error) {
 	title, err := DisplayTitle(rawTitle)
 	if err != nil {
@@ -87,7 +88,7 @@ func BranchName(rawTitle string) (string, error) {
 	}
 	slug := slugify(title)
 	if slug == "" {
-		return "", platform.BadReq("change title must contain at least one letter or digit")
+		slug = "draft"
 	}
 	return "content/" + slug, nil
 }
@@ -237,8 +238,9 @@ func CreateEnv(dir, rawTitle string, env []string) (*Change, error) {
 		}
 	}
 	title, _ := DisplayTitle(rawTitle)
+	// Best effort: the draft already exists, and without its name it reads as its branch.
 	if _, err := git(dir, "config", "branch."+branch+".orsoTitle", title); err != nil {
-		return nil, err
+		return &Change{Branch: branch, Title: readableBranch(branch)}, nil
 	}
 	return &Change{Branch: branch, Title: title}, nil
 }
@@ -255,12 +257,31 @@ func SetDescription(dir, branch, text string) error {
 }
 
 // branchTitle is the name the draft was started with (stored on the branch), else the branch name
-// made readable: content/fix-hero is "Fix hero". GET /api/changes swaps in the PR's title when
-// the change has one.
+// made readable. GET /api/changes swaps in the PR's title when the change has one.
 func branchTitle(dir, branch string) string {
 	if t, err := git(dir, "config", "--get", "branch."+branch+".orsoTitle"); err == nil && strings.TrimSpace(t) != "" {
 		return strings.TrimSpace(t)
 	}
+	return readableBranch(branch)
+}
+
+// storedTitles is every branch's stored name, in one git call.
+func storedTitles(dir string) map[string]string {
+	out, _ := git(dir, "config", "--get-regexp", `^branch\..*\.orsotitle$`)
+	names := map[string]string{}
+	for _, line := range strings.Split(out, "\n") {
+		key, value, _ := strings.Cut(strings.TrimSpace(line), " ")
+		branch, isKey := strings.CutPrefix(key, "branch.")
+		branch, hasSuffix := strings.CutSuffix(branch, ".orsotitle")
+		if isKey && hasSuffix && strings.TrimSpace(value) != "" {
+			names[branch] = strings.TrimSpace(value)
+		}
+	}
+	return names
+}
+
+// readableBranch is the branch name made readable: content/fix-hero is "Fix hero".
+func readableBranch(branch string) string {
 	t := strings.ReplaceAll(strings.TrimPrefix(branch, "content/"), "-", " ")
 	r, n := utf8.DecodeRuneInString(t)
 	return string(unicode.ToUpper(r)) + t[n:]
@@ -299,6 +320,7 @@ func List(dir string) ([]Change, error) {
 		args = append(args, "refs/heads/"+b)
 	}
 	out, _ := git(dir, args...)
+	names := storedTitles(dir)
 	list := []Change{}
 	for _, line := range strings.Split(out, "\n") {
 		branch, ts, found := strings.Cut(strings.TrimSpace(line), "\t")
@@ -319,7 +341,10 @@ func List(dir string) ([]Change, error) {
 			}
 			continue
 		}
-		c := Change{Branch: branch, Title: branchTitle(dir, branch)}
+		c := Change{Branch: branch, Title: readableBranch(branch)}
+		if name := names[branch]; name != "" {
+			c.Title = name
+		}
 		if n, err := strconv.ParseInt(ts, 10, 64); err == nil {
 			c.LastEdited = &n
 		}
