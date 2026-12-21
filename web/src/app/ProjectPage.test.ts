@@ -317,6 +317,27 @@ describe("ProjectPage", () => {
     expect(w.get("[data-testid='workspace']").text()).toBe("a");
   });
 
+  it("pulls GitHub's main before it shows the workspace and its preview (F1.1)", async () => {
+    let done!: (v: { updated: boolean }) => void;
+    const pullMain = vi.fn(() => new Promise<{ updated: boolean }>((resolve) => (done = resolve)));
+    const w = await mountAt("/p/a/preview", { pullMain });
+    expect(pullMain).toHaveBeenCalledWith("a");
+    expect(w.find("[data-testid='workspace']").exists()).toBe(false);
+    done({ updated: true });
+    await flushPromises();
+    expect(w.find("[data-testid='workspace']").exists()).toBe(true);
+  });
+
+  it("opens the project on local main with no error when GitHub can't be reached (F1.3)", async () => {
+    const pullMain = vi.fn(async () => {
+      throw new Error("unreachable");
+    });
+    const w = await mountAt("/p/a/preview", { pullMain });
+    expect(pullMain).toHaveBeenCalledWith("a");
+    expect(w.find("[data-testid='workspace']").exists()).toBe(true);
+    expect(h.toastError).not.toHaveBeenCalled();
+  });
+
   it("stops PR status polling when the page unmounts", async () => {
     const w = await mountAt("/p/a");
     const stop = vi.spyOn(useChangesStore(), "stopStatusPolling");

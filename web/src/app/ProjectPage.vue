@@ -105,13 +105,25 @@ function loadChanges(id: string) {
   }).catch(() => undefined);
 }
 watch(() => props.id, loadChanges, { immediate: true });
+/** GitHub's main comes in before the preview opens (F1.1); any failure opens on local main, quietly (F1.3). */
+const pulling = ref(true);
+function pullMain(id: string) {
+  pulling.value = true;
+  void daemon.api.pullMain(id).catch(() => undefined).finally(() => {
+    if (props.id === id) pulling.value = false;
+  });
+}
+watch(() => props.id, pullMain, { immediate: true });
 // Only the open project's files are watched (fs.change); idle projects cost the daemon nothing.
 watch(() => props.id, (id) => daemon.watch(id), { immediate: true });
 // Tasks couldn't load while git downloaded; they load as soon as it's ready, with no click.
 watch(
   () => assistant.gitReady,
   (ready, was) => {
-    if (ready && !was) loadChanges(props.id);
+    if (ready && !was) {
+      loadChanges(props.id);
+      pullMain(props.id);
+    }
   },
 );
 const offBlocked = daemon.on("checkpoint.blocked", (e) => {
@@ -217,6 +229,7 @@ const TOUR: CoachStep[] = [
       <!-- orso's own git is still downloading: wait here, and open the project when it's in. -->
       <template v-else-if="project && gitUnknown" />
       <GitWaiting v-else-if="project && !assistant.gitReady" class="pt-(--shell-top) pe-(--shell-chat)" />
+      <template v-else-if="project && pulling" />
       <Workspace v-else-if="project" :project="project" />
       <NewChangeDialog v-if="project" v-model:open="newTaskOpen" :project-id="project.id" />
     </template>

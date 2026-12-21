@@ -477,6 +477,9 @@ export function createApi(
     /** Check out the default branch (the live site) without deleting local change branches. */
     leaveChange: (project: string) =>
       json<{ branch: string }>("POST", "/api/changes/leave", { body: { project } }),
+    /** Fast-forward the local live branch to GitHub's without a checkout; `reason` says why it didn't move. */
+    pullMain: (project: string) =>
+      json<{ updated: boolean; reason?: string }>("POST", "/api/changes/pull-main", { body: { project } }),
     updateChanges: (project: string) =>
       json<ChangesUpdate>("POST", "/api/changes/update", { body: { project } }),
     /** Whether Get latest would change anything (remote `main`, or a draft behind it). */
