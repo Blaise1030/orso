@@ -2,6 +2,7 @@ package changes
 
 import (
 	"os/exec"
+	"path/filepath"
 	"testing"
 )
 
@@ -166,5 +167,28 @@ func TestOldTasksListAsDraftsAndReadingThemTouchesNoRefOrPR(t *testing.T) {
 	}
 	if len(p.gh.closed) != 0 || p.gh.merges.Load() != 0 {
 		t.Fatal("touched a PR", p.gh.closed, p.gh.merges.Load())
+	}
+}
+
+// F5.2: switching drafts saves the edits on the one you leave first, as a new commit on top of
+// it, then checks the other out.
+func TestSwitchSavesTheOldDraftsEditsFirst(t *testing.T) {
+	p := newGHProject(t) // on content/launch
+	gitCLI(t, p.dir, "switch", "-q", "-c", "content/fix-hero", "main")
+	commitFile(t, p.dir, "hero.md", "hero\n", "checkpoint: hero.md")
+	tip := rev(t, p.dir, "content/fix-hero")
+	write(t, filepath.Join(p.dir, "hero.md"), "hero, edited\n")
+
+	if s, v := p.call("POST", "/api/changes/content%2Flaunch/switch", map[string]any{"project": "site"}); s != 200 || v["branch"] != "content/launch" {
+		t.Fatal(s, v)
+	}
+	if got := gitCLI(t, p.dir, "branch", "--show-current"); got != "content/launch" {
+		t.Fatal(got)
+	}
+	if got := gitCLI(t, p.dir, "show", "content/fix-hero:hero.md"); got != "hero, edited" {
+		t.Fatal("edit not saved on the old draft:", got)
+	}
+	if got := rev(t, p.dir, "content/fix-hero^"); got != tip {
+		t.Fatal("old draft rewritten:", got, tip)
 	}
 }

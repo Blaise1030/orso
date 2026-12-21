@@ -24,7 +24,7 @@ function shownInFull(el: Locator): Promise<boolean> {
   });
 }
 
-test("in the draft switcher, a long branch name and its tags are shown in full, with the tags leading the title (#263)", async ({ page, orso }) => {
+test("a long branch name and its tags are shown in full, with the tags leading the title (#263)", async ({ page, orso }) => {
   const { origin, token, projectId, bareRemote, tmp, github } = orso;
   const branch = "feature/pricing-page-copy-with-a-long-name-that-keeps-going-and-going";
 

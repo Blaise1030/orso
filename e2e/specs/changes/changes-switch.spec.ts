@@ -24,7 +24,7 @@ function commitDistinctEdit(cwd: string, content: string) {
   ]);
 }
 
-test("the draft switcher lists open drafts newest first and switches the working tree", async ({ page, orso }) => {
+test("lists open changes newest first and switches working tree", async ({ page, orso }) => {
   const { origin, token, projectId, projectDir } = orso;
   // The Code tab is off until turned on in Settings.
   await api(origin, token, "PUT", "/api/setup/features", { enabled: ["code"] });

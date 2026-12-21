@@ -2,7 +2,7 @@ import { chatCheckpoint, startChange } from "../../fixtures/daemon";
 import { expect, expectShared, openChangePanel, test } from "../../fixtures/orso";
 
 // F5: a change's title is its PR's title once shared, else its branch name made readable.
-test("the draft switcher names a draft by its branch, then by its PR", async ({ page, orso }) => {
+test("the task picker titles a change by its branch, then by its PR", async ({ page, orso }) => {
   const { origin, token, projectId, github } = orso;
   await page.goto(`${origin}/?t=${token}`);
   await page.goto(`${origin}/p/${projectId}`);

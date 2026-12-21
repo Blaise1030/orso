@@ -125,7 +125,7 @@ const groups = computed<CommandPaletteGroup<ChangeRow>[]>(() => {
   // Already-listed tasks stay on screen while the list refreshes; "Loading…" only on the first load.
   const tasks: ChangeRow[] = [];
   if (store.items.length === 0) {
-    tasks.push({ label: store.listing ? "Loading…" : "No open drafts", slot: "note", disabled: true });
+    tasks.push({ label: store.listing ? "Loading…" : "No open tasks", slot: "note", disabled: true });
   }
   for (const c of store.items) {
     tasks.push({

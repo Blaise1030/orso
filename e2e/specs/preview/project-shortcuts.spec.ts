@@ -47,7 +47,7 @@ test("a project's tabs, New task, chat and Reviews switch from the keyboard", as
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "New task" })).toHaveCount(0);
 
-  // F2.4 again: back to Drafts, on the tab it left.
+  // F2.4 again: back to My work, on the tab it left.
   await page.keyboard.press("ControlOrMeta+Shift+r");
   await expect(page).toHaveURL(/\/p\/[^/]+\/content/);
 });

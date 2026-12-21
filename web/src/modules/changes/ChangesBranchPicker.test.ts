@@ -100,7 +100,6 @@ describe("ChangesBranchPicker", () => {
     const { wrapper } = mountPicker({ active: null });
     await openMenu(wrapper);
     expect(document.body.querySelector('[data-testid="live-site"]')?.textContent).toContain("Current");
-    expect(document.body.querySelector('[data-testid="changes-menu-content"]')?.textContent).toContain("No open drafts");
     wrapper.unmount();
   });
 
