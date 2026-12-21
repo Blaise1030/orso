@@ -17,7 +17,7 @@ test("writer marks a shared draft change ready for review", async ({ page, orso 
   await page.getByTestId("share-preview").click();
   await expectShared(page);
   const status = page.getByTestId("task-status");
-  await expect(status).toHaveText("Draft", { timeout: 30_000 });
+  await expect(status).toHaveText("Preview shared", { timeout: 30_000 });
   await openPrMenu(page);
 
   const ready = page.getByTestId("ready-for-review");
@@ -30,7 +30,8 @@ test("writer marks a shared draft change ready for review", async ({ page, orso 
   await expect(status).toHaveText("Waiting for review", { timeout: 30_000 });
   await openPrMenu(page);
   await expect(ready).toHaveCount(0);
-  await expect(page.getByTestId("convert-to-draft")).toBeVisible();
+  // No way back to draft once sent (drafts instead of tasks, F8.4).
+  await expect(page.getByTestId("convert-to-draft")).toHaveCount(0);
   const open = page.getByTestId("pr-link");
   await expect(open).toHaveText("View on GitHub");
   expect(await openedUrl(page, open)).toBe("https://github.com/acme/site/pull/1");

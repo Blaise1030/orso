@@ -77,9 +77,14 @@ test("a combine started by Share is pushed when it finishes, even after a reload
 
 // #497 F3.2: finishing a combine Publish started pushes the change but never publishes it.
 test("a combine started by Publish pushes but publishes nothing, and Publish is offered again", async ({ page, orso }) => {
+  // An unprotected main, so Publish needs no approval (drafts instead of tasks, F6.2).
+  orso.github.setMainProtected(false);
   const branch = await shareThenCollide(page, orso);
   await page.getByTestId("task-status").click();
   await page.getByTestId("publish-change").click();
+  // The teammate's push hides the pull request (its head isn't in this copy), so Publish asks for
+  // a title; the existing pull request keeps its own.
+  await page.getByTestId("pr-title-submit").click();
   const prsOpened = orso.github.pullsPosts().length;
   await finishAfterReload(page);
 
