@@ -185,6 +185,7 @@ it("on the Live site a save starts a draft named after the entry and saves there
   expect(saved).toHaveBeenCalledTimes(2);
   expect(saved.mock.calls[1][0]).toMatchObject({ branch: "content/welcome", hash: "h1", fields: { title: "Mine" } });
   expect(useContentStore().dirty).toBe(false);
+  expect(useContentStore().needsChange).toBe(false);
 });
 
 // F2.4: two saves refused before the first draft exists start one draft, and the edits land on it.
@@ -195,11 +196,16 @@ it("two saves refused on the Live site start one draft", async () => {
     .mockResolvedValue(entry({ branch: "content/welcome", hash: "h2", fields: { title: "Mine", subtitle: "Sub" } }));
   const createChange = vi.fn(async (_p: string, title: string) => ({ branch: "content/welcome", title }));
   await setup({ updateContentEntry: saved, createChange, listChanges: async () => ({ changes: [], defaultBranch: "main" }), activeChange: async () => null }, entry({ branch: "main" }));
+  // Two different edits, each sent before the first draft exists.
   await w.get('[data-testid="field-title"]').setValue("Mine");
   const form = w.get('[data-testid="content-save"]');
-  await Promise.all([form.trigger("submit"), form.trigger("submit")]); await flushPromises();
+  const first = form.trigger("submit");
+  await w.get('[data-testid="field-subtitle"]').setValue("Also mine");
+  await Promise.all([first, form.trigger("submit")]); await flushPromises();
   expect(createChange).toHaveBeenCalledTimes(1);
-  expect(saved.mock.calls.at(-1)![0]).toMatchObject({ branch: "content/welcome", fields: { title: "Mine" } });
+  expect(saved.mock.calls.slice(0, 2).map(c => c[0].branch)).toEqual(["main", "main"]);
+  expect(saved.mock.calls.slice(2).every(c => c[0].branch === "content/welcome")).toBe(true);
+  expect(saved.mock.calls.at(-1)![0]).toMatchObject({ branch: "content/welcome", fields: { title: "Mine", subtitle: "Also mine" } });
   expect(useContentStore().dirty).toBe(false);
   expect(document.body.querySelector("[role=dialog]")).toBeNull();
 });

@@ -79,10 +79,9 @@ async function openSampleOnChange(page: Page, origin: string, token: string, pro
   await expect(page.getByTestId("body-rich")).toBeVisible();
   await page.getByTestId("field-title").fill("Hello with pictures");
   await page.getByTestId("content-save").click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Task title").fill("Add pictures");
-  await dialog.getByRole("button", { name: "Create task" }).click();
-  await expect(page.getByTestId("active-change")).toHaveText("Add pictures");
+  // On the Live site the save starts a draft named after the post.
+  await expect(page.getByTestId("active-change")).toHaveText("Hello from Orso");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   // The title edit stays a draft on the new change and is saved with the images below.
   return git(projectDir, ["branch", "--show-current"]);
 }

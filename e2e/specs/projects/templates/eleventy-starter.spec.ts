@@ -97,10 +97,7 @@ test("an 11ty site runs in the preview, and its posts are listed, edited and add
   await expect(side).toHaveText(SAMPLES["hello-orso"], { timeout: 60_000 });
   await title.fill("Renamed in orso");
   await page.getByTestId("content-save").click();
-  // On main, Save asks for a change first and then saves on its branch.
-  const change = page.getByRole("dialog");
-  await change.getByLabel("Task title").fill("Rename the first post");
-  await change.getByRole("button", { name: "Create task" }).click();
+  // On the Live site, Save starts a draft named after the post and saves there, asking nothing.
   await expect(page.getByTestId("content-unsaved")).toHaveCount(0, { timeout: 60_000 });
   await expectPreviewToShow(orso, id, "/posts/hello-orso/", "Renamed in orso");
   // 11ty's dev server reloads the page framed beside the editor, behind the preview proxy.

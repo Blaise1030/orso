@@ -347,6 +347,7 @@ it("a slug rename on the Live site starts a draft named after the entry and rena
  expect(createChange).toHaveBeenCalledWith("p", "Welcome");
  expect(rename).toHaveBeenLastCalledWith(expect.objectContaining({ id: "welcome", slug: "welcome-again", branch: "content/welcome" }));
  expect(useContentStore().entry?.id).toBe("welcome-again");
+ expect(document.body.querySelector("[role=dialog]")).toBeNull();
  w.unmount();
 });
 

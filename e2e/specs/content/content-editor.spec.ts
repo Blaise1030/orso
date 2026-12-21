@@ -53,13 +53,6 @@ async function previewAt(page: Page, route: string) {
   }).toPass({ timeout: 180_000 });
 }
 
-/** Create a change from the open New change dialog. */
-async function createChangeInDialog(page: Page, title: string) {
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Task title").fill(title);
-  await dialog.getByRole("button", { name: "Create task" }).click();
-}
-
 async function saveAndExpect(page: Page, status: number) {
   const response = page.waitForResponse(
     (r) => r.url().includes("/api/content/entry") && r.request().method() === "PUT",
@@ -96,8 +89,8 @@ test("content editor saves a posts article with an image on a change branch and 
   await expect(page.getByTestId("content-unsaved")).toHaveCount(0);
   await expect(page.getByTestId("content-lifecycle-blocked")).toHaveCount(0);
 
-  // Create the article from the list. On main that asks for a change first and then resumes the
-  // create on the new change branch.
+  // Create the article from the list. On the Live site that starts a draft named after it and
+  // creates it there, asking nothing.
   await page.getByTestId("content-back").click();
   // The back step remounts the collections panel after the editor panel; the splitter must still
   // follow the pointer to the right instead of resizing the editor.
@@ -119,10 +112,10 @@ test("content editor saves a posts article with an image on a change branch and 
   await expect(page.getByTestId("field-title")).toHaveValue("Untitled");
   await page.getByTestId("field-title").fill(TITLE);
   await page.getByTestId("content-save").click();
-  await createChangeInDialog(page, "New post: Spring launch");
-  await expect(page.getByTestId("active-change")).toHaveText("Spring launch");
+  await expect(page.getByTestId("active-change")).toHaveText(TITLE);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   const branch = git(projectDir, ["branch", "--show-current"]);
-  expect(branch).toBe("content/spring-launch");
+  expect(branch).toBe("content/spring-launch-notes");
   await expect(entryBinding(page, `src/content/posts/${SLUG}.md`, branch)).toBeAttached();
   await expect(page.getByTestId("field-title")).toHaveValue(TITLE);
   // The date picker shows the pre-filled publish date, e.g. "Oct 15, 2026".
@@ -217,7 +210,7 @@ test("content editor saves a posts article with an image on a change branch and 
   await openChangePanel(page);
   await page.getByTestId("changes-menu").click();
   await page.getByTestId("change-item").filter({ hasText: "Spring launch" }).click();
-  await expect(page.getByTestId("active-change")).toHaveText("Spring launch");
+  await expect(page.getByTestId("active-change")).toHaveText(TITLE);
   expect(git(projectDir, ["branch", "--show-current"])).toBe(branch);
   await expect(titleInput).toHaveValue("Welcome, drafted on the change");
   await expect(page.getByTestId("content-panel")).not.toContainText("Content changed on disk");
@@ -254,7 +247,7 @@ test("content editor saves a posts article with an image on a change branch and 
   await openChangePanel(page);
   await page.getByTestId("changes-menu").click();
   await page.getByTestId("change-item").filter({ hasText: "Spring launch" }).click();
-  await expect(page.getByTestId("active-change")).toHaveText("Spring launch");
+  await expect(page.getByTestId("active-change")).toHaveText(TITLE);
   await expect(frame(page).getByRole("link", { name: TITLE })).toBeVisible({ timeout: 180_000 });
   await expect(frame(page).getByRole("link", { name: "Welcome, drafted on the change" })).toBeVisible();
   await page.getByTestId("workspace-tab-content").click();
@@ -315,8 +308,8 @@ test("a save that fails shows an error toast; one that fails on its fields shows
   await expect(page.getByTestId("body-rich")).toBeVisible();
   await page.getByTestId("field-title").fill("Hello, take one");
   await page.getByTestId("content-save").click();
-  await createChangeInDialog(page, "Fix the title");
-  await expect(page.getByTestId("active-change")).toHaveText("Fix the title");
+  await expect(page.getByTestId("active-change")).toHaveText(SAMPLE_TITLE);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   const title = page.getByTestId("field-title");
   await expect(title).toHaveValue("Hello, take one");
 
