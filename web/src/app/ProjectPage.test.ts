@@ -338,6 +338,13 @@ describe("ProjectPage", () => {
     expect(h.toastError).not.toHaveBeenCalled();
   });
 
+  it.each(["unreachable", "diverged"])("opens the project quietly when main stays put (%s; F1.2, F1.3)", async (reason) => {
+    const pullMain = vi.fn(async () => ({ updated: false, reason }));
+    const w = await mountAt("/p/a/preview", { pullMain });
+    expect(w.find("[data-testid='workspace']").exists()).toBe(true);
+    expect(h.toastError).not.toHaveBeenCalled();
+  });
+
   it("stops PR status polling when the page unmounts", async () => {
     const w = await mountAt("/p/a");
     const stop = vi.spyOn(useChangesStore(), "stopStatusPolling");
