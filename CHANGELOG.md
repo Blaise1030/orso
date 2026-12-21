@@ -1,5 +1,46 @@
 # Changelog
 
+## v0.1.39
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.38...v0.1.39)
+
+Signing in with GitHub now lets you choose which repositories orso can use, and orso asks only for the permissions it needs. If you were signed in before, sign in again once to choose your repositories, then remove the old orso app from your GitHub settings.
+
+Put a local site on GitHub from the app: Connect to GitHub links a repository you already have, or helps you make a new one on GitHub, and uploads your site in the same step when the repository is empty.
+
+### Features
+
+- **ui:** Narrower confirm dialogs, shaded footers, no header divider ([e8b9298c](https://github.com/Blaise1030/CMS/commit/e8b9298c))
+- **ui:** Copy button for the GitHub sign-in code ([f982a59c](https://github.com/Blaise1030/CMS/commit/f982a59c))
+- **projects:** Connect a local site to a new GitHub repo ([#524](https://github.com/Blaise1030/CMS/pull/524), [#530](https://github.com/Blaise1030/CMS/pull/530))
+- **github:** Sign in as orso's GitHub App and list the repositories it can reach ([#541](https://github.com/Blaise1030/CMS/pull/541))
+- **github:** Links to choose which repositories orso's app can use ([#543](https://github.com/Blaise1030/CMS/pull/543))
+- **github:** Refresh an expiring GitHub App token so people stay signed in ([#544](https://github.com/Blaise1030/CMS/pull/544))
+- **github:** Switch to orso's GitHub App and sign out sessions from the old app ([#546](https://github.com/Blaise1030/CMS/pull/546))
+- **ui:** Onboarding shows one step at a time in two columns ([#542](https://github.com/Blaise1030/CMS/pull/542))
+- **projects:** Link an existing GitHub repo, and create new ones on GitHub ([#525](https://github.com/Blaise1030/CMS/pull/525), [#551](https://github.com/Blaise1030/CMS/pull/551))
+- **ui:** Full-window canvas with floating Apple-style islands ([#553](https://github.com/Blaise1030/CMS/pull/553))
+- **assistant:** Point the writer to Connect to GitHub instead of Terminal ([#549](https://github.com/Blaise1030/CMS/pull/549))
+- **projects:** Retry a failed GitHub upload from the Connect dialog ([#555](https://github.com/Blaise1030/CMS/pull/555))
+- **changes:** Share and Publish open Connect to GitHub before the site is on GitHub ([#557](https://github.com/Blaise1030/CMS/pull/557))
+
+### Performance
+
+- **preview:** Watch only the open project's files ([#518](https://github.com/Blaise1030/CMS/pull/518))
+
+### Fixes
+
+- **deps:** Patch all open Dependabot advisories ([#513](https://github.com/Blaise1030/CMS/pull/513))
+- **gitshim:** Tell the user how to connect to GitHub when push or remote add is refused ([#519](https://github.com/Blaise1030/CMS/pull/519))
+- **projects:** Remove a project's combine worktrees when it is deleted ([#521](https://github.com/Blaise1030/CMS/pull/521))
+- **projects:** Refuse template symlinks that point out of the template ([#520](https://github.com/Blaise1030/CMS/pull/520))
+- **ui:** Show the template page heading once ([d99debfd](https://github.com/Blaise1030/CMS/commit/d99debfd))
+- **github:** Read main's protection without Administration access ([#540](https://github.com/Blaise1030/CMS/pull/540))
+- **changes:** Remove only orso's own worktrees, never prune the user's ([#556](https://github.com/Blaise1030/CMS/pull/556))
+- **preview:** Frame a pull request preview on a host of its own ([#560](https://github.com/Blaise1030/CMS/pull/560))
+- **checkpoints:** Give every orso commit an identity when git has none ([#561](https://github.com/Blaise1030/CMS/pull/561))
+- **github:** Use orso's GitHub App under its new name, orso-integration ([#564](https://github.com/Blaise1030/CMS/pull/564))
+
 ## v0.1.38
 
 [compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.37...v0.1.38)
