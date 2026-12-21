@@ -2,7 +2,8 @@ import type { ChecksState, PrState, PrStatus } from "@/core/types";
 
 /** Writer words for a shared change's state; git and GitHub terms stay out of the UI. */
 export const PR_STATE_LABEL: Record<PrState, string> = {
-  draft: "Draft",
+  // A draft pull request: the preview is shared, but nobody was asked to review it (F8.4).
+  draft: "Preview shared",
   open: "Waiting for review",
   approved: "Greenlit",
   changes_requested: "Sent back",

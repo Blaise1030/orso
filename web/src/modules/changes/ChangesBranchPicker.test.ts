@@ -374,7 +374,7 @@ describe("ChangesBranchPicker", () => {
         document.body.querySelector<HTMLElement>(`[data-testid="change-item"][data-branch="${branch}"] [data-testid="change-pr-state"]`);
       expect(state("content/lw")?.textContent?.trim()).toBe("Not shared");
       expect(state("content/lw")?.dataset.state).toBe("unshared");
-      expect(state("content/draft")?.textContent?.trim()).toBe("Draft");
+      expect(state("content/draft")?.textContent?.trim()).toBe("Preview shared");
       expect(document.body.querySelector('[data-testid="live-site"] [data-testid="change-pr-state"]')).toBeNull();
       wrapper.unmount();
     });

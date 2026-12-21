@@ -3,7 +3,7 @@ import { computed, onScopeDispose, ref } from "vue";
 import { toast } from "@/lib/toast";
 import { ApiError } from "@/core/api";
 import { useDaemon } from "@/core/daemon";
-import type { Change, ChangesUpdate, ConflictCandidate, ConflictChoice, ConflictSession, DeployState, PrStatus, ProtectionHint, SyncChangedEvent } from "@/core/types";
+import type { Change, ChangeList, ChangesUpdate, ConflictCandidate, ConflictChoice, ConflictSession, DeployState, PrStatus, ProtectionHint, SyncChangedEvent } from "@/core/types";
 import { errorMessage } from "@orso/utils";
 import { useFilesStore } from "@/modules/files";
 import { usePreviewStore } from "@/modules/preview";
@@ -83,6 +83,8 @@ export const useChangesStore = defineStore("changes", () => {
    * another (e.g. `master`). Read with the task list; `main` until then.
    */
   const defaultBranch = ref("main");
+  /** The project's `main` is known to be protected: Publish waits for an approval (F6.3). */
+  const mainProtected = ref(false);
   const prUrl = ref<string | null>(null);
   /** "Protect main" hint from the last share; null when hidden. */
   const protectionHint = ref<ProtectionHint | null>(null);
@@ -283,6 +285,7 @@ export const useChangesStore = defineStore("changes", () => {
       protectionHint.value = null;
       items.value = [];
       defaultBranch.value = "main";
+      mainProtected.value = false;
       error.value = null;
       needsSignIn.value = false;
       conflictSessions.value = [];
@@ -323,11 +326,17 @@ export const useChangesStore = defineStore("changes", () => {
     }
   }
 
+  /** The live branch and its protection, from a list of the project's drafts. */
+  function readListed(id: string, listed: ChangeList) {
+    if (projectId.value !== id) return;
+    if (listed.defaultBranch) defaultBranch.value = listed.defaultBranch;
+    mainProtected.value = listed.mainProtected === true;
+  }
+
   /** Read the project's default branch (with the task list) without touching the list's busy or error state. */
   async function refreshDefaultBranch(id: string) {
     try {
-      const listed = await daemon.api.listChanges(id);
-      if (projectId.value === id && listed.defaultBranch) defaultBranch.value = listed.defaultBranch;
+      readListed(id, await daemon.api.listChanges(id));
     } catch {
       // Best effort: the live branch stays as it was (`main` by default) until the next list.
     }
@@ -340,7 +349,7 @@ export const useChangesStore = defineStore("changes", () => {
     try {
       const listed = await daemon.api.listChanges(id);
       items.value = listed.changes;
-      if (projectId.value === id && listed.defaultBranch) defaultBranch.value = listed.defaultBranch;
+      readListed(id, listed);
     } catch (e) {
       items.value = [];
       error.value = errorMessage(e);
@@ -814,13 +823,13 @@ export const useChangesStore = defineStore("changes", () => {
     }
   }
 
-  async function share(id: string, branch: string): Promise<string | null> {
+  async function share(id: string, branch: string, title?: string): Promise<string | null> {
     sharing.value = true;
     error.value = null;
     needsSignIn.value = false;
     protectionHint.value = null;
     try {
-      const result = await daemon.api.shareChange(id, branch);
+      const result = await daemon.api.shareChange(id, branch, title);
       projectId.value = id;
       if (result.conflict) {
         await startSyncChat(id, result.conflict.sessionId);
@@ -940,11 +949,11 @@ export const useChangesStore = defineStore("changes", () => {
    * Returns `combining` when someone else moved the change first: the combine dialog opens.
    * Finishing it pushes the change but never publishes it; Publish is offered again.
    */
-  async function publish(id: string, branch: string): Promise<"published" | "combining"> {
+  async function publish(id: string, branch: string, title?: string): Promise<"published" | "combining"> {
     publishing.value = true;
     needsSignIn.value = false;
     try {
-      const result = await daemon.api.publishChange(id, branch);
+      const result = await daemon.api.publishChange(id, branch, title);
       projectId.value = id;
       if (result && "conflict" in result) {
         await startSyncChat(id, result.conflict.sessionId);
@@ -979,6 +988,7 @@ export const useChangesStore = defineStore("changes", () => {
     syncsWithLive,
     items,
     defaultBranch,
+    mainProtected,
     prUrl,
     protectionHint,
     creating,

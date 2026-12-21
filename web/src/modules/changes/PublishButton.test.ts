@@ -73,7 +73,7 @@ describe("PublishButton", () => {
     const publish = vi.spyOn(store, "publish").mockResolvedValue("published");
     await wrapper.get('[data-testid="publish-change"]').trigger("click");
     await flushPromises();
-    expect(publish).toHaveBeenCalledWith("site", "content/lw");
+    expect(publish).toHaveBeenCalledWith("site", "content/lw", undefined);
     expect(h.toastSuccess).not.toHaveBeenCalled();
     expect(h.toastError).not.toHaveBeenCalled();
   });

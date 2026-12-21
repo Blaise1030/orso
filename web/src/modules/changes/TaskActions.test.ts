@@ -130,7 +130,7 @@ describe("TaskActions", () => {
 
   it("puts the actions in the header, and the links in the status menu", async () => {
     const { wrapper } = await mountActions(task, pr("draft", { previewUrl: "https://preview.example.com" }));
-    expect(wrapper.get('[data-testid="task-status"]').text()).toContain("Draft");
+    expect(wrapper.get('[data-testid="task-status"]').text()).toContain("Preview shared");
     // Update preview comes first, then the status menu; Publish is not in the header itself.
     const share = wrapper.get('[data-testid="share-preview"]').element;
     const statusButton = wrapper.get('[data-testid="task-status"]').element;
@@ -143,7 +143,7 @@ describe("TaskActions", () => {
     await flushPromises();
     const body = new DOMWrapper(document.body);
     expect(body.get('[data-testid="preview-deploy-link"]').text()).toContain("Open deployed preview");
-    expect(body.get('[data-testid="ready-for-review"]').text()).toContain("Ask for review");
+    expect(body.get('[data-testid="ready-for-review"]').text()).toContain("Send for review");
     expect(body.get('[data-testid="publish-change"]').text()).toContain("Publish");
     expect(wrapper.find('[data-testid="ready-for-review"]').exists()).toBe(false);
     await body.get('[data-testid="pr-link"]').trigger("click");
@@ -171,14 +171,15 @@ describe("TaskActions", () => {
     wrapper.unmount();
   });
 
-  it("offers Back to draft in the status menu while waiting for review", async () => {
-    const { wrapper, store } = await mountActions(task, pr("open"));
-    const convert = vi.spyOn(store, "convertToDraft").mockResolvedValue(undefined as never);
+  // F8.4
+  it("has no Back to draft while waiting for review", async () => {
+    const { wrapper } = await mountActions(task, pr("open"));
     expect(wrapper.get('[data-testid="task-status"]').text()).toContain("Waiting for review");
     await wrapper.get('[data-testid="task-status"]').trigger("keydown", { key: "Enter" });
     await flushPromises();
-    await new DOMWrapper(document.body).get('[data-testid="convert-to-draft"]').trigger("click");
-    expect(convert).toHaveBeenCalledWith("site", "content/pricing");
+    const body = new DOMWrapper(document.body);
+    expect(body.find('[data-testid="convert-to-draft"]').exists()).toBe(false);
+    expect(body.text()).not.toContain("Back to draft");
   });
 
   it("says the deployed preview is not ready instead of hiding it", async () => {
@@ -227,7 +228,7 @@ describe("TaskActions", () => {
     await wrapper.get('[data-testid="task-status"]').trigger("keydown", { key: "Enter" });
     await flushPromises();
     await new DOMWrapper(document.body).get('[data-testid="publish-change"]').trigger("click");
-    expect(publish).toHaveBeenCalledWith("site", "content/pricing");
+    expect(publish).toHaveBeenCalledWith("site", "content/pricing", undefined);
   });
 
   it("keeps checks out of the label and shows them in the menu", async () => {
@@ -237,6 +238,131 @@ describe("TaskActions", () => {
     await wrapper.get('[data-testid="task-status"]').trigger("keydown", { key: "Enter" });
     await flushPromises();
     expect(new DOMWrapper(document.body).get('[data-testid="task-checks"]').text()).toBe("Checks failing");
+  });
+});
+
+// Drafts instead of tasks: Send for review and Publish (F6.1–F6.5, F8.4; #572).
+describe("TaskActions Send for review and Publish", () => {
+  const body = () => new DOMWrapper(document.body);
+  async function openMenu(wrapper: Awaited<ReturnType<typeof mountActions>>["wrapper"]) {
+    await wrapper.get('[data-testid="task-status"]').trigger("keydown", { key: "Enter" });
+    await flushPromises();
+  }
+  /** The pull request title sheet: its field, after the writer picked an action. */
+  const titleInput = () => document.querySelector<HTMLInputElement>('[data-testid="pr-title-input"]');
+  async function confirmTitle(title?: string) {
+    const input = titleInput()!;
+    if (title !== undefined) {
+      input.value = title;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await flushPromises();
+    }
+    document.querySelector<HTMLButtonElement>('[data-testid="pr-title-submit"]')!.click();
+    await flushPromises();
+  }
+
+  // F8.4
+  it("reads Draft before sharing and Preview shared once a preview is shared", async () => {
+    expect((await mountActions(task)).wrapper.get('[data-testid="task-status"]').text()).toContain("Draft");
+    const shared = (await mountActions(task, pr("draft"))).wrapper.get('[data-testid="task-status"]').text();
+    expect(shared).toContain("Preview shared");
+  });
+
+  // F6.1, F6.2
+  it("Publish on a draft with no pull request asks for its title, prefilled with the draft's name", async () => {
+    const { wrapper, store } = await mountActions(task);
+    const publish = vi.spyOn(store, "publish").mockResolvedValue("published");
+    await openMenu(wrapper);
+    expect(body().get('[data-testid="publish-change"]').attributes("data-disabled")).toBeUndefined();
+    await body().get('[data-testid="publish-change"]').trigger("click");
+    await flushPromises();
+    expect(publish).not.toHaveBeenCalled();
+    expect(titleInput()?.value).toBe("Pricing refresh");
+    await confirmTitle("New pricing");
+    expect(publish).toHaveBeenCalledWith("site", "content/pricing", "New pricing");
+  });
+
+  // F6.1
+  it("Send for review on a draft with no pull request asks for its title, then shares and asks for review", async () => {
+    const { wrapper, store } = await mountActions(task);
+    const share = vi.spyOn(store, "share").mockResolvedValue("https://github.com/acme/site/pull/1");
+    const ready = vi.spyOn(store, "markReady").mockResolvedValue();
+    await openMenu(wrapper);
+    expect(body().get('[data-testid="ready-for-review"]').text()).toContain("Send for review");
+    await body().get('[data-testid="ready-for-review"]').trigger("click");
+    await flushPromises();
+    expect(share).not.toHaveBeenCalled();
+    expect(titleInput()?.value).toBe("Pricing refresh");
+    await confirmTitle("New pricing");
+    expect(share).toHaveBeenCalledWith("site", "content/pricing", "New pricing");
+    expect(ready).toHaveBeenCalledWith("site", "content/pricing");
+    // Asked for review only once the pull request exists.
+    expect(share.mock.invocationCallOrder[0]).toBeLessThan(ready.mock.invocationCallOrder[0]!);
+  });
+
+  // F6.3
+  it("Send for review on a shared preview asks for review without a title", async () => {
+    const { wrapper, store } = await mountActions(task, pr("draft"));
+    const ready = vi.spyOn(store, "markReady").mockResolvedValue();
+    await openMenu(wrapper);
+    await body().get('[data-testid="ready-for-review"]').trigger("click");
+    await flushPromises();
+    expect(titleInput()).toBeNull();
+    expect(ready).toHaveBeenCalledWith("site", "content/pricing");
+  });
+
+  // F6.3
+  it("on a protected main, Publish says Needs approval until the pull request is approved", async () => {
+    for (const status of [null, pr("draft"), pr("open")]) {
+      const { wrapper, store } = await mountActions(task, status);
+      store.mainProtected = true;
+      await openMenu(wrapper);
+      const publish = vi.spyOn(store, "publish").mockResolvedValue("published");
+      const item = body().get('[data-testid="publish-change"]');
+      expect(item.text()).toContain("Needs approval");
+      expect(item.attributes("data-disabled")).toBeDefined();
+      await item.trigger("click");
+      await flushPromises();
+      expect(publish).not.toHaveBeenCalled();
+      expect(titleInput()).toBeNull();
+      wrapper.unmount();
+      document.body.innerHTML = "";
+    }
+    const { wrapper, store } = await mountActions(task, pr("approved"));
+    store.mainProtected = true;
+    const publish = vi.spyOn(store, "publish").mockResolvedValue("published");
+    await openMenu(wrapper);
+    const item = body().get('[data-testid="publish-change"]');
+    expect(item.attributes("data-disabled")).toBeUndefined();
+    await item.trigger("click");
+    expect(publish).toHaveBeenCalledWith("site", "content/pricing", undefined);
+  });
+
+  // F6.5
+  it("when GitHub refuses the merge, shows its reason with a link to the pull request and keeps the draft", async () => {
+    const refused = new ApiError("CONFLICT", "Couldn't publish. GitHub says: Required status check is failing.", 409, {
+      reason: "merge_refused",
+      details: [{ path: ["prUrl"], message: "https://github.com/acme/site/pull/7" }],
+    });
+    const cleanupChange = vi.fn();
+    const { wrapper, store } = await mountActions(task, pr("draft"), {
+      api: { publishChange: vi.fn(async () => { throw refused; }), cleanupChange, changeStatus: vi.fn(async () => pr("open")), changeHasEdits: vi.fn(async () => true) },
+    });
+    vi.mocked(toast.error).mockClear();
+    await openMenu(wrapper);
+    await body().get('[data-testid="publish-change"]').trigger("click");
+    await flushPromises();
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    const [message, options] = vi.mocked(toast.error).mock.calls[0]!;
+    expect(message).toBe("Couldn't publish. GitHub says: Required status check is failing.");
+    expect(options?.actions?.[0]?.label).toBe("View on GitHub");
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    options!.actions![0]!.onClick();
+    expect(open).toHaveBeenCalledWith("https://github.com/acme/site/pull/7", "_blank", "noopener,noreferrer");
+    open.mockRestore();
+    expect(cleanupChange).not.toHaveBeenCalled();
+    expect(store.active?.branch).toBe("content/pricing");
+    store.stopStatusPolling();
   });
 });
 

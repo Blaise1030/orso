@@ -31,6 +31,8 @@ export function usePublish(
     // GitHub opens no pull request for a task without edits: nothing to publish yet.
     if (!store.prUrl && !store.hasEdits) return false;
     const status = store.status;
+    // A protected main takes an approval first (F6.3).
+    if (store.mainProtected && status?.state !== "approved") return false;
     if (!status) return true;
     if (status.state === "closed") return false;
     // A reviewer's send-back holds the task until it is updated, whatever GitHub says about merging.
@@ -47,19 +49,33 @@ export function usePublish(
     if (!store.prUrl && !store.hasEdits) return "Make an edit first: there's nothing in this task to publish yet.";
     if (store.status?.state === "closed") return "This task was closed without publishing.";
     if (store.status?.state === "changes_requested") return "A reviewer sent this task back.";
+    if (store.mainProtected && store.status?.state !== "approved") return "Needs approval";
     return "This task can't be published yet.";
   });
 
-  async function publish() {
+  /** `title` names the pull request when the draft has none yet (F6.1). */
+  async function publish(title?: string) {
     const branch = store.active?.branch;
     if (!branch) return;
     try {
       // Publish reports "live" only once the site's deploy has shipped (see the store).
-      await store.publish(toValue(projectId), branch);
+      await store.publish(toValue(projectId), branch, title);
     } catch (e) {
       if (onNeedsUpload && e instanceof ApiError && e.reason === "needs_upload") onNeedsUpload();
+      else if (e instanceof ApiError && e.reason === "merge_refused") refused(e);
       else toast.error(errorMessage(e));
     }
+  }
+
+  /** GitHub refused the merge: say its reason, with the pull request one click away (F6.5). */
+  function refused(e: ApiError) {
+    const url = e.details?.find((d) => d.path[0] === "prUrl")?.message;
+    const actions = url && /^https?:\/\//i.test(url)
+      ? [{ label: "View on GitHub", onClick: () => void window.open(url, "_blank", "noopener,noreferrer") }]
+      : undefined;
+    toast.error(e.message, { duration: 0, actions });
+    // Publish may have opened the pull request: show it in the status menu.
+    void store.refreshStatus();
   }
 
   /** The Publish control's label. */

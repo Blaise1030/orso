@@ -15,7 +15,7 @@ const base: PrStatus = {
 
 describe("prStatusLabel", () => {
   it("joins PR state and checks", () => {
-    expect(prStatusLabel(base)).toBe("Draft · Checks pending");
+    expect(prStatusLabel(base)).toBe("Preview shared · Checks pending");
     expect(prStatusLabel({ ...base, state: "open", checks: "passing" })).toBe(
       "Waiting for review · Checks passing",
     );
