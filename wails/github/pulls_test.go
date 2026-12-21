@@ -1657,15 +1657,22 @@ func assertPlainPublishCopy(t *testing.T, message string) {
 	}
 }
 
-func TestMergePRMapsNotMergeable(t *testing.T) {
+// Drafts instead of tasks, F6.5 (#572): a refused merge says GitHub's reason, so the writer
+// knows what to fix; one without a message still suggests getting latest.
+func TestMergePRSaysGitHubsReasonWhenItRefuses(t *testing.T) {
 	for _, status := range []int{405, 409, 422} {
-		base := mergeEndpoint(t, status, obj{"message": "Pull Request is not mergeable"}, &recorder{})
+		base := mergeEndpoint(t, status, obj{"message": "At least 1 approving review is required by reviewers with write access."}, &recorder{})
 		_, err := statusAuth(t, base).MergePR("acme/site", "content/launch-week", MergeSquash)
 		e := errCode(t, err)
-		if e.Code != "CONFLICT" || e.Status != 409 || !strings.HasPrefix(e.Message, "Couldn't publish") || !strings.Contains(e.Message, "latest") {
+		if e.Code != "CONFLICT" || e.Status != 409 || e.Reason != "merge_refused" ||
+			e.Message != "Couldn't publish. GitHub says: At least 1 approving review is required by reviewers with write access." {
 			t.Error(status, e)
 		}
-		assertPlainPublishCopy(t, e.Message)
+	}
+	base := mergeEndpoint(t, 405, obj{}, &recorder{})
+	_, err := statusAuth(t, base).MergePR("acme/site", "content/launch-week", MergeSquash)
+	if e := errCode(t, err); e.Reason != "merge_refused" || e.Message != "Couldn't publish. Get latest, then try again." {
+		t.Error(e)
 	}
 }
 
