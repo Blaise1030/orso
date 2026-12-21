@@ -103,11 +103,8 @@ export type GithubStub = {
   setMainRulesetRequiresPr: (requiresPr: boolean) => void;
   /** PR node ids of every GraphQL `markPullRequestReadyForReview` mutation received. */
   readyForReviewCalls: () => string[];
-  /** Paths of every `PUT /repos/{o}/{r}/pulls/{n}/merge` received. Merging needs the `merge` option
-   *  (404 without it); a protected `main` refuses a PR with no approving review, as GitHub does. */
+  /** Paths of every `PUT /repos/{o}/{r}/pulls/{n}/merge` received (answered 404: merging isn't stubbed). */
   mergeCalls: () => string[];
-  /** Refuse every merge with this message (null = merge as usual). */
-  setMergeRefusal: (message: string | null) => void;
   /** PR node ids of every GraphQL `convertPullRequestToDraft` mutation received. */
   convertToDraftCalls: () => string[];
   /** Force `POST /graphql` to return this HTTP status (null = normal). */
@@ -160,8 +157,6 @@ export type GithubStubOptions = {
   appExpiresIn?: number;
   /** With `app`: answer a `refresh_token` grant with `bad_refresh_token` (default: a new pair). */
   refuseRefresh?: boolean;
-  /** Merge a PR's head branch into `main` (e.g. in the bare remote) and return the new `main` tip. */
-  merge?: (ref: string, title: string) => string;
 };
 
 /** The pair a `refresh_token` grant returns; from then on only this token is accepted. */
@@ -183,7 +178,6 @@ export function startGithubStub(
   let protectionGetCount = 0;
   let adminProtectionGetCount = 0;
   let rulesetRequiresPr = false;
-  let mergeRefusal: string | null = null;
   let graphqlStatus: number | null = null;
   let userRepos = ["acme/site"];
   let noPushRepos = new Set<string>();
@@ -779,35 +773,8 @@ export function startGithubStub(
       }
     }
 
-    const mergePut = req.method === "PUT" && url.pathname.match(/^\/repos\/[^/]+\/[^/]+\/pulls\/(\d+)\/merge$/);
-    if (mergePut) {
+    if (req.method === "PUT" && /^\/repos\/[^/]+\/[^/]+\/pulls\/\d+\/merge$/.test(url.pathname)) {
       mergeCalls.push(url.pathname);
-      const pr = prs.find((p) => p.number === Number(mergePut[1]));
-      if (!opts.merge || !pr) {
-        res.writeHead(404).end();
-        return;
-      }
-      let raw = "";
-      req.on("data", (c) => {
-        raw += c;
-      });
-      req.on("end", () => {
-        const approved = status.reviews.some((r) => r.state === "APPROVED");
-        const refusal =
-          mergeRefusal ??
-          ((mainProtected || rulesetRequiresPr) && !approved
-            ? "At least 1 approving review is required by reviewers with write access."
-            : null);
-        if (refusal) {
-          sendJson(res, 405, { message: refusal });
-          return;
-        }
-        const body = (raw ? JSON.parse(raw) : {}) as { commit_title?: string };
-        const sha = opts.merge!(pr.head.split(":").slice(1).join(":"), body.commit_title ?? pr.title);
-        Object.assign(status, { state: "closed", merged: true });
-        sendJson(res, 200, { sha, merged: true, message: "Pull Request successfully merged" });
-      });
-      return;
     }
     res.writeHead(404).end();
   });
@@ -834,9 +801,6 @@ export function startGithubStub(
         },
         readyForReviewCalls: () => readyCalls.slice(),
         mergeCalls: () => mergeCalls.slice(),
-        setMergeRefusal: (message) => {
-          mergeRefusal = message;
-        },
         convertToDraftCalls: () => draftCalls.slice(),
         addReviewPr: (seed) => {
           reviewPrs.push(seed);

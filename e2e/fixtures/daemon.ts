@@ -35,8 +35,6 @@ export type orsoEnv = {
     setMainRulesetRequiresPr: (requiresPr: boolean) => void;
     readyForReviewCalls: () => string[];
     mergeCalls: () => string[];
-    /** Refuse every merge with this message, as GitHub would (null = merge). */
-    setMergeRefusal: (message: string | null) => void;
     setGraphqlStatus: (status: number | null) => void;
     addReviewPr: (seed: import("./githubStub").ReviewPrSeed) => void;
     /** Close a seeded PR: gone from open listings, `closed` everywhere else. */
@@ -302,17 +300,6 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
         return null;
       }
     },
-    // A squash merge, as GitHub does by default: one commit with the PR's tree on top of main.
-    merge: (ref, title) => {
-      const git = (...args: string[]) =>
-        execFileSync("git", ["-c", "user.name=GitHub", "-c", "user.email=noreply@github.com", "-c", "commit.gpgsign=false", ...args], {
-          cwd: bareRemote,
-          encoding: "utf8",
-        }).trim();
-      const sha = git("commit-tree", `refs/heads/${ref}^{tree}`, "-p", "refs/heads/main", "-m", title);
-      git("update-ref", "refs/heads/main", sha);
-      return sha;
-    },
   });
   const gitUrl = fileGitUrl(gitRoot);
   const fakeGit = await startFakeGit(
@@ -485,7 +472,6 @@ export async function startorso(opts: StartOptions = {}): Promise<orsoEnv> {
       setMainRulesetRequiresPr: (requiresPr) => stub.setMainRulesetRequiresPr(requiresPr),
       readyForReviewCalls: () => stub.readyForReviewCalls(),
       mergeCalls: () => stub.mergeCalls(),
-      setMergeRefusal: (message) => stub.setMergeRefusal(message),
       setGraphqlStatus: (status) => stub.setGraphqlStatus(status),
       addReviewPr: (seed) => stub.addReviewPr(seed),
       closeReviewPr: (number) => stub.closeReviewPr(number),
