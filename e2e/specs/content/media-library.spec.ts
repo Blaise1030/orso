@@ -4,6 +4,7 @@ import path from "node:path";
 
 import type { Locator, Page } from "@playwright/test";
 
+import { startChange } from "../../fixtures/daemon";
 import { expect, notifications, test } from "../../fixtures/orso";
 
 /** A real 8x8 RGB PNG (decodable, so the daemon's byte inspection accepts it). */
@@ -65,25 +66,25 @@ async function saveAndExpect(page: Page, status: number) {
 }
 
 /**
- * Open the sample post and start a change from its first Save, so the uploads below save onto a
- * change branch. Returns the branch.
+ * Start a change, then open the sample post and Save a title edit there, so the uploads below
+ * save onto a change branch (a local-only project would save on main, where Media can't
+ * upload). Returns the branch.
  */
 async function openSampleOnChange(page: Page, origin: string, token: string, projectId: string, projectDir: string) {
+  await startChange({ origin, token, projectId }, "Add pictures");
   await page.goto(`${origin}/?t=${token}`);
   await page.goto(`${origin}/p/${projectId}`);
   await expect(page.getByTestId("preview-panel")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId("active-change")).toHaveText("Add pictures");
   await page.getByTestId("workspace-tab-content").click();
   await expect(collectionRow(page, "posts")).toBeVisible({ timeout: 60_000 });
   await collectionRow(page, "posts").click();
   await entryRow(page, SAMPLE).click();
   await expect(page.getByTestId("body-rich")).toBeVisible();
   await page.getByTestId("field-title").fill("Hello with pictures");
+  // Where the post needs its image first, the title edit stays a draft and is saved with the images below.
   await page.getByTestId("content-save").click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Task title").fill("Add pictures");
-  await dialog.getByRole("button", { name: "Create task" }).click();
-  await expect(page.getByTestId("active-change")).toHaveText("Add pictures");
-  // The title edit stays a draft on the new change and is saved with the images below.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   return git(projectDir, ["branch", "--show-current"]);
 }
 

@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
 
 import { Demo, loadTheme } from "../../landing/demokit/demokit";
+import { startChange } from "../../fixtures/daemon";
 import { expect, test } from "../../fixtures/orso";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -86,6 +87,8 @@ test("demo: named media libraries for a file field", async ({ page, orso, templa
   const demoPage = await context.newPage();
   demoPage.setDefaultTimeout(60_000);
 
+  // Uploads need a change: a local-only project would save on main, where they can't go.
+  await startChange({ origin: orso.origin, token: orso.token, projectId }, "Add brochure");
   await demoPage.goto(`${orso.origin}/?t=${orso.token}`);
   await demoPage.goto(`${orso.origin}/p/${projectId}`);
   await expect(demoPage.getByTestId("preview-panel")).toBeVisible({ timeout: 60_000 });
@@ -96,10 +99,6 @@ test("demo: named media libraries for a file field", async ({ page, orso, templa
   await expect(demoPage.getByTestId("body-rich")).toBeVisible();
   await demoPage.getByTestId("field-title").fill("Brochure post");
   await demoPage.getByTestId("content-save").click();
-  const dialog = demoPage.getByRole("dialog");
-  await dialog.getByLabel("Task title").fill("Add brochure");
-  await dialog.getByRole("button", { name: "Create task" }).click();
-  await expect(demoPage.getByTestId("active-change")).toHaveText("Add brochure");
   await demoPage.getByTestId("content-discard").click();
   await expect(demoPage.getByTestId("content-unsaved")).toHaveCount(0);
 
