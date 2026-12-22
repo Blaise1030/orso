@@ -27,7 +27,7 @@ test("task status shows the PR state, checks and deployed preview link", async (
 
   await openPrMenu(page);
   await expect(status).toHaveAttribute("data-state", "draft");
-  await expect(status).toHaveText("Draft");
+  await expect(status).toHaveText("Preview shared");
   await expect(page.getByTestId("task-checks")).toHaveText("Checks running");
   await expect(page.getByTestId("preview-deploy-link")).toHaveCount(0);
   await expect(page.getByTestId("preview-deploy-pending")).toBeVisible();
