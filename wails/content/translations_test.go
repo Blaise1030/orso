@@ -153,6 +153,7 @@ func TestCreatingATranslationCopiesTheDefaultAndCheckpointsIt(t *testing.T) {
 
 func TestCreatingATranslationNeedsAChange(t *testing.T) {
 	e := suffixEnv(t)
+	e.asGitHub()
 	run(t, e.dir, "checkout", "-q", "main")
 	code, v := e.translate("pages", "de")
 	if code != 409 || dig(v, "error", "code") != "CHANGE_REQUIRED" || e.exists("content/pages/about.de.md") {
