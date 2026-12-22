@@ -135,8 +135,8 @@ const canOpenInPreview = computed(() => {
   return !!store.entry && c?.hasPreviewPath === true && previewReady.value;
 });
 /**
- * Split preview: the entry's page on the live preview beside the editor. The preview's dev
- * server reloads the page when a save lands, so the frame follows saved edits on its own.
+ * Split preview: the entry's page on the live preview beside the editor. It reloads after each
+ * save, so the frame follows saved edits.
  */
 const SPLIT_KEY = "orso.content.splitPreview";
 const splitPreview = ref(readPref(SPLIT_KEY) === "1");
@@ -145,7 +145,7 @@ watch(splitPreview, on => writePref(SPLIT_KEY, on ? "1" : null));
 const splitBase = ref<string | null>(null);
 const splitPath = ref<string | null>(null);
 const splitError = ref<string | null>(null);
-const splitFrame = ref<{ open: (path: string) => void } | null>(null);
+const splitFrame = ref<{ open: (path: string) => void; reload: () => void } | null>(null);
 watch(
   () => [splitPreview.value, canOpenInPreview.value, store.entry?.collection, store.entry?.id] as const,
   async ([on, ready, collection, id]) => {
@@ -169,6 +169,10 @@ watch(
 );
 /** Open the entry's page in the frame whenever the entry (or the frame) changes. */
 watch([splitFrame, splitPath], ([frame, path]) => { if (frame && path) frame.open(path); });
+/** A save gives the entry a new hash: reload, since not every dev server reloads on a content file (Next.js). */
+watch(() => store.entry && `${store.entry.collection}/${store.entry.id}@${store.entry.hash}`, (now, before) => {
+  if (now && before && now !== before && now.split("@")[0] === before.split("@")[0]) splitFrame.value?.reload();
+});
 
 const lifecycleOpen = computed({
   // Hidden while waiting for Create Change so the form's prompt is reachable.

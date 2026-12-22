@@ -533,6 +533,23 @@ it("shows the entry's preview beside the editor, and remembers the choice", asyn
  w.unmount();
 });
 
+it("reloads the split preview after a save, for sites that don't reload on a content file", async () => {
+ localStorage.setItem("orso.content.splitPreview", "1");
+ const w = await setup({
+  listContentCollections: async () => [{ ...blogPreview, fields: { type: "object", required: true, properties: { title: { type: "string", required: true } } }, editable: true, reason: null }],
+  resolveContentPreviewPath: vi.fn(async () => ({ path: "/blog/welcome/" })),
+  previewAccess: async () => ({ port: 4999, token: "pt" }),
+  updateContentEntry: vi.fn(async () => ({ ...welcome, fields: { title: "Edited" }, hash: "def" })),
+ }, "/p/p/content/blog/welcome");
+ withDevserver("ready"); await flushPromises();
+ const before = w.get('[data-testid="content-split-pane"] iframe').element;
+ await w.get('[data-testid="field-title"]').setValue("Edited");
+ await w.get('[data-testid="content-save"]').trigger("submit"); await flushPromises();
+ expect(w.get('[data-testid="content-split-pane"] iframe').element).not.toBe(before);
+ localStorage.removeItem("orso.content.splitPreview");
+ w.unmount();
+});
+
 it("says why in the split pane when the entry's page can't be found", async () => {
  localStorage.setItem("orso.content.splitPreview", "1");
  const w = await setup({
