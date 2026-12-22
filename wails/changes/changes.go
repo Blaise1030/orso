@@ -257,12 +257,18 @@ func SetDescription(dir, branch, text string) error {
 }
 
 // branchTitle is the name the draft was started with (stored on the branch), else the branch name
-// made readable. GET /api/changes swaps in the PR's title when the change has one.
+// made readable. With no stored name, GET /api/changes swaps in the PR's title when there is one.
 func branchTitle(dir, branch string) string {
-	if t, err := git(dir, "config", "--get", "branch."+branch+".orsoTitle"); err == nil && strings.TrimSpace(t) != "" {
-		return strings.TrimSpace(t)
+	if t := storedTitle(dir, branch); t != "" {
+		return t
 	}
 	return readableBranch(branch)
+}
+
+// storedTitle is the name stored on branch, "" for a task from before names were stored.
+func storedTitle(dir, branch string) string {
+	t, _ := git(dir, "config", "--get", "branch."+branch+".orsoTitle")
+	return strings.TrimSpace(t)
 }
 
 // storedTitles is every branch's stored name, in one git call.

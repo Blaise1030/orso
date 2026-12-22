@@ -11,7 +11,14 @@ func descriptions(dir string) string {
 	return string(out)
 }
 
-// F5: a change's title is its PR's title, else its branch name made readable.
+// F4: a draft's title is the name stored when it started; a task from before names were stored
+// takes its PR's title, else its branch name made readable.
+
+// oldTask makes content/launch a task from before names were stored on the branch.
+func oldTask(t *testing.T, p *ghProject) {
+	t.Helper()
+	gitCLI(t, p.dir, "config", "--unset", "branch.content/launch.orsoTitle")
+}
 
 func listRow(t *testing.T, p *ghProject) (int, map[string]any) {
 	t.Helper()
@@ -23,7 +30,8 @@ func listRow(t *testing.T, p *ghProject) (int, map[string]any) {
 	return s, rows[0].(map[string]any)
 }
 
-// F5.1: open, draft or merged, the PR's title wins, so a rename on GitHub shows next read.
+// F5.1: with no stored name, open, draft or merged, the PR's title wins, so a rename on GitHub
+// shows next read.
 func TestListTitlesAChangeByItsPR(t *testing.T) {
 	for _, pr := range []fakePR{
 		{Number: 7, Title: "Launch party"},
@@ -31,6 +39,7 @@ func TestListTitlesAChangeByItsPR(t *testing.T) {
 		{Number: 7, Title: "Launch party", Merged: true, State: "closed"},
 	} {
 		p := newGHProject(t)
+		oldTask(t, p)
 		pr.Branch, pr.SHA = "content/launch", rev(t, p.dir, "content/launch")
 		p.gh.set("", pr)
 		if _, row := listRow(t, p); row["title"] != "Launch party" {
@@ -130,6 +139,7 @@ func TestListTitleFallsBackToTheBranchWhenGithubFails(t *testing.T) {
 // GitHub failing falls back to the branch.
 func TestActiveAndSwitchTitleASharedChangeByItsPR(t *testing.T) {
 	p := newGHProject(t)
+	oldTask(t, p)
 	p.gh.set("", fakePR{Number: 7, Title: "Launch party", Branch: "content/launch", SHA: rev(t, p.dir, "content/launch")})
 	active := "/api/changes/active?project=site"
 	if s, v := p.call("GET", active, nil); s != 200 || v["title"] != "Launch party" {
@@ -148,8 +158,29 @@ func TestActiveAndSwitchTitleASharedChangeByItsPR(t *testing.T) {
 // F5.1: sharing a change whose PR already exists answers with the PR's title, not the branch's.
 func TestShareOfAChangeWithAPRAnswersWithThePRsTitle(t *testing.T) {
 	p := newGHProject(t)
+	oldTask(t, p)
 	p.gh.set("", fakePR{Number: 7, Title: "Launch party", Branch: "content/launch", SHA: rev(t, p.dir, "content/launch")})
 	if s, v := p.call("POST", "/api/changes/content%2Flaunch/share", map[string]any{"project": "site"}); s != 200 || v["title"] != "Launch party" {
+		t.Fatal(s, v)
+	}
+}
+
+// F4.4: a stored name wins over the PR's title, even one renamed on GitHub, wherever it is read.
+func TestAStoredNameWinsOverThePRsTitle(t *testing.T) {
+	p := newGHProject(t) // content/launch was started as "New post: Launch": its name is "Launch"
+	p.gh.set("", fakePR{Number: 7, Title: "Launch party", Branch: "content/launch", SHA: rev(t, p.dir, "content/launch")})
+	if _, row := listRow(t, p); row["title"] != "Launch" {
+		t.Fatal(row)
+	}
+	active := "/api/changes/active?project=site"
+	if s, v := p.call("GET", active, nil); s != 200 || v["title"] != "Launch" {
+		t.Fatal(s, v)
+	}
+	if s, v := p.call("POST", "/api/changes/content%2Flaunch/share", map[string]any{"project": "site"}); s != 200 || v["title"] != "Launch" {
+		t.Fatal(s, v)
+	}
+	must(Create(p.dir, "Other"))
+	if s, v := p.call("POST", "/api/changes/content%2Flaunch/switch", map[string]any{"project": "site"}); s != 200 || v["title"] != "Launch" {
 		t.Fatal(s, v)
 	}
 }

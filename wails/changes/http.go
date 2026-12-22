@@ -356,6 +356,7 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 			}
 			changes, items, states = keptC, keptI, keptS
 		}
+		names := storedTitles(p.Dir)
 		for i, c := range changes {
 			// A PR for other commits belongs to an earlier change that had this name.
 			st := states[i]
@@ -363,7 +364,8 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 			if matches {
 				items[i]["prState"] = st.State
 			}
-			if t := prTitle(st, matches); t != "" {
+			// A stored name wins; the PR's title names a task from before names were stored.
+			if t := prTitle(st, matches); t != "" && names[c.Branch] == "" {
 				items[i]["title"] = t
 			}
 		}
@@ -414,9 +416,10 @@ func prTitle(st *PRRef, matches bool) string {
 	return strings.TrimSpace(st.Title)
 }
 
-// titleByPR retitles c after its PR, as GET /api/changes does; GitHub failing keeps c's title.
+// titleByPR retitles c after its PR when it has no stored name, as GET /api/changes does; GitHub
+// failing keeps c's title.
 func (s *Service) titleByPR(p platform.Project, c *Change) {
-	if p.Repo == "" || !s.GitHub.HasToken() {
+	if p.Repo == "" || !s.GitHub.HasToken() || storedTitle(p.Dir, c.Branch) != "" {
 		return
 	}
 	if st := s.GitHub.PRStates(p.Repo, []string{c.Branch}, prStateTimeout); len(st) == 1 {
@@ -488,7 +491,7 @@ func (s *Service) pickUp(id string, p platform.Project, branch string) (*Change,
 	if err != nil {
 		return nil, err
 	}
-	if t := strings.TrimSpace(pull.Title); t != "" {
+	if t := strings.TrimSpace(pull.Title); t != "" && storedTitle(p.Dir, branch) == "" {
 		change.Title = t
 	}
 	s.restartPreview(id)
@@ -586,7 +589,7 @@ func (s *Service) share(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		if t := strings.TrimSpace(pr.Title); t != "" {
+		if t := strings.TrimSpace(pr.Title); t != "" && storedTitle(p.Dir, branch) == "" {
 			change.Title = t
 		}
 		return map[string]any{"branch": change.Branch, "title": change.Title, "prUrl": pr.HTMLURL,
