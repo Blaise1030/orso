@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
 # Bundle the Mac app: orso.app (the
-# icon, Info.plist, ad-hoc signed) and orso-v<version>-<target>.dmg under target/wails/<target>/.
+# icon, Info.plist, signed) and orso-v<version>-<target>.dmg under target/wails/<target>/.
 #
 # Usage: wails/scripts/bundle.sh [aarch64-apple-darwin | x86_64-apple-darwin]  (default: this Mac)
 # Needs Go, Node with pnpm, and Xcode's command line tools. The version is package.json's.
+# Set SIGN_IDENTITY ("Developer ID Application: …"), NOTARY_KEY (path to the App Store Connect .p8),
+# NOTARY_KEY_ID and NOTARY_ISSUER to sign and notarize; without SIGN_IDENTITY the app is ad-hoc signed.
 set -euo pipefail
+
+if [ -n "${SIGN_IDENTITY:-}" ]; then
+  : "${NOTARY_KEY:?}" "${NOTARY_KEY_ID:?}" "${NOTARY_ISSUER:?}"
+fi
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 default=x86_64-apple-darwin
@@ -58,14 +64,29 @@ cat > "$app/Contents/Info.plist" <<PLIST
 PLIST
 plutil -lint "$app/Contents/Info.plist" >/dev/null
 
-# Ad-hoc signed: no Apple signing secrets yet, so no notarization.
-codesign --force --deep --sign - "$app"
+# Notarization requires the hardened runtime and a secure timestamp.
+if [ -n "${SIGN_IDENTITY:-}" ]; then
+  codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$app"
+else
+  codesign --force --deep --sign - "$app"
+fi
 codesign --verify --deep --strict "$app"
 
-stage=$out/dmg
-mkdir -p "$stage"
-cp -R "$app" "$stage/"
-ln -s /Applications "$stage/Applications"
-hdiutil create -quiet -volname orso -srcfolder "$stage" -ov -format UDZO "$out/orso-v$version-$target.dmg"
-rm -rf "$stage"
-echo "$out/orso-v$version-$target.dmg"
+# The template holds the install window's look and the Applications shortcut: see dmg-layout.sh.
+dmg=$out/orso-v$version-$target.dmg
+mnt=$out/mnt
+hdiutil convert -quiet "$root/wails/build/dmg/template.dmg" -format UDRW -o "$out/rw.dmg"
+mkdir "$mnt"
+hdiutil attach -quiet -nobrowse -mountpoint "$mnt" "$out/rw.dmg"
+trap 'hdiutil detach -quiet -force "$mnt"' EXIT
+cp -R "$app" "$mnt/"
+hdiutil detach -quiet "$mnt"
+trap - EXIT
+hdiutil convert -quiet "$out/rw.dmg" -format UDZO -o "$dmg"
+rm -r "$out/rw.dmg" "$mnt"
+if [ -n "${SIGN_IDENTITY:-}" ]; then
+  codesign --timestamp --sign "$SIGN_IDENTITY" "$dmg"
+  xcrun notarytool submit "$dmg" --wait --key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER"
+  xcrun stapler staple "$dmg"
+fi
+echo "$dmg"

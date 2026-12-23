@@ -2,8 +2,9 @@
 
 The Mac app is the Go daemon (`wails/`) with a Wails window around it, run in one process
 (`wails/main.go`). Bundle identifier `io.github.blaise1030.orso`, icon `wails/build/icon.icns`
-(its source is `wails/build/app-icon.svg`, written by `web/scripts/gen-icons.mjs`), ad-hoc
-signed, one DMG per architecture.
+(its source is `wails/build/app-icon.svg`, written by `web/scripts/gen-icons.mjs`), one DMG per
+architecture. Release builds are signed with a Developer ID certificate and notarized; local builds are
+ad-hoc signed.
 
 - Run it: `just wails`. Bundle `orso.app` and a DMG: `just wails-build` (this Mac's
   architecture) or `just wails-build x86_64-apple-darwin`. Output:
@@ -12,12 +13,19 @@ signed, one DMG per architecture.
 - The script (`wails/scripts/bundle.sh`) builds the web app, embeds it with
   `go generate ./static`, builds with `-tags desktop,production` and
   `-X github.com/Blaise1030/orso/wails/platform.Version=<version>` (the one version the app,
-  `/api/health` and agents' `clientInfo` report), writes `Info.plist`, signs ad-hoc and makes the DMG with an
-  Applications shortcut. It needs Go, Node with pnpm and Xcode's command line tools; the
+  `/api/health` and agents' `clientInfo` report), writes `Info.plist`, signs, and puts the app in a copy of
+  `wails/build/dmg/template.dmg`, which holds the install window's look (change `background.html`, then run
+  `wails/scripts/dmg-layout.sh`). It needs Go, Node with pnpm and Xcode's command line tools; the
   `wails` CLI is not used.
 - Launched from Finder, the app adds Homebrew and the system folders to `PATH`, and takes a free port when `127.0.0.1:7800` is in use.
-- It is not notarized and has no auto-updater; its update check only links the new DMG. macOS
-  asks users to allow it once (System Settings → Privacy & Security → Open Anyway).
+- It has no auto-updater; its update check only links the new DMG.
+- **Signing.** With `SIGN_IDENTITY`, `NOTARY_KEY`, `NOTARY_KEY_ID` and `NOTARY_ISSUER` set (see the top of
+  `bundle.sh`), the script signs with the hardened runtime, has Apple notarize the DMG and staples the ticket.
+  CI sets them from repository secrets, and fails without them:
+  `MACOS_CERT_P12` (base64 of the Developer ID Application certificate and its private key),
+  `MACOS_CERT_PASSWORD`, `NOTARY_KEY_P8` (the App Store Connect API key file's text), `NOTARY_KEY_ID` and
+  `NOTARY_ISSUER`. The certificate expires on 2028-01-22: create a new one and replace the first two before then.
+  To try signing without touching a release, run the workflow by hand with **attach** off.
 - It has no native webview snapshot, so review screenshots in the app are taken the same way as
   in a browser.
 - Releases ship it. `.github/workflows/desktop-release.yml` (called by `release.yml`; run it
