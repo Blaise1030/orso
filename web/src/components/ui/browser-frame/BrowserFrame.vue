@@ -70,8 +70,6 @@ const props = defineProps<{
   bare?: boolean;
   /** The path the frames open on (with its query); `/` when unset. */
   startPath?: string;
-  /** Floating look, like the Preview tab: each page a card, the toolbar a pill at the bottom. */
-  floating?: boolean;
 }>();
 const emit = defineEmits<{ pick: [area: BrowserFramePick]; pin: [id: string] }>();
 defineSlots<{ placeholder(props: { frame: BrowserFrameSide }): unknown }>();
@@ -354,10 +352,7 @@ defineExpose({ open, canCapture, captureSide });
   <div ref="root" class="relative flex h-full min-h-0 flex-col" data-testid="browser-frame">
     <div
       v-if="!bare"
-      :class="floating
-        ? 'bg-island/90 border-default shadow-pill absolute inset-x-2 top-0 z-20 mx-auto flex max-w-3xl items-center gap-0.5 rounded-full border p-1 backdrop-blur-xl'
-        : 'bg-default border-default flex h-10 shrink-0 items-center gap-0.5 border-b px-1.5'"
-      :data-pill="floating || undefined"
+      class="bg-default border-default flex h-10 shrink-0 items-center gap-0.5 border-b px-1.5"
       data-testid="browser-frame-toolbar"
     >
       <UTooltip text="Back">
@@ -443,7 +438,7 @@ defineExpose({ open, canCapture, captureSide });
       </UTooltip>
     </div>
 
-    <div :class="floating ? 'flex min-h-0 flex-1 gap-2 pt-12 pb-3' : 'divide-default flex min-h-0 flex-1 divide-x'">
+    <div class="divide-default flex min-h-0 flex-1 divide-x">
       <template v-for="(frame, i) in frames" :key="frame.key">
       <!-- A folded side: a narrow strip with its label, state and a way back. -->
       <div
@@ -524,7 +519,6 @@ defineExpose({ open, canCapture, captureSide });
             :device="device"
             :reload-nonce="reloadNonce"
             :testid="`browser-frame-iframe-${frame.key}`"
-            :floating="floating"
             @fit="scales = { ...scales, [frame.key]: $event }"
             @load="onFrameLoad(frame.key, $event)"
           >

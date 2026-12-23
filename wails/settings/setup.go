@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/Blaise1030/orso/wails/assistant"
@@ -341,19 +342,30 @@ func (s *Setup) saveKeybindings(w http.ResponseWriter, r *http.Request) {
 	platform.Reply(w, http.StatusOK, map[string]any{"overrides": m}, err)
 }
 
-// POST /api/setup/tours {tour} → {seen}: mark one first-run tour as seen.
+// POST /api/setup/tours {tour, seen?} → {seen}: mark one first-run tour as seen, or with `seen: false` as not seen, so it shows again.
 func (s *Setup) markTourSeen(w http.ResponseWriter, r *http.Request) {
 	var tour string
 	var seen []string
+	var mark struct {
+		Seen *bool `json:"seen"`
+	}
 	b, err := body(r, 0, "")
 	if err == nil {
 		err = decodeField(b, "tour", &tour, "{ tour }")
+	}
+	if err == nil {
+		if jerr := json.Unmarshal(b, &mark); jerr != nil {
+			err = platform.BadReq(fmt.Sprintf("expected JSON body { tour, seen }: %v", jerr))
+		}
 	}
 	if err == nil {
 		if l := s.list(toursSeenFile); l != nil {
 			seen = *l
 		}
 		seen, err = cleanOrder(append(seen, tour))
+	}
+	if err == nil && mark.Seen != nil && !*mark.Seen {
+		seen = slices.DeleteFunc(seen, func(id string) bool { return id == tour })
 	}
 	if err == nil {
 		if werr := s.writeJSON(toursSeenFile, seen); werr != nil {

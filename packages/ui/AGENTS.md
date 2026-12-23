@@ -17,7 +17,6 @@ Vue components that the desktop app (`web/`) and the marketing site (`site/`) bo
 | Component | Shared by |
 |---|---|
 | `ProjectRailView` (+ `SegmentedControl`) | the app's `ProjectRail`; the landing toolbar |
-| `TaskActionsView` (+ `ChangesButton`, `MaybeTooltip`) | the app's `TaskActions`; the landing toolbar |
 | `ShellView` (the page frame: top bar, workspace, chat column) | the app's `Shell`; the landing editor (its workspace is the page itself) |
 | `ChatHeader`, `ChatEmpty`, `ContextChip`, `PromptBox` | the app's `ChatPanel` and `ChatComposer`; the landing agent panel |
 

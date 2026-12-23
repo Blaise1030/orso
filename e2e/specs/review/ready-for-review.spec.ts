@@ -1,5 +1,5 @@
 import { startChange, chatCheckpoint } from "../../fixtures/daemon";
-import { expect, expectShared, openChangePanel, openPrMenu, openedUrl, test } from "../../fixtures/orso";
+import { expect, expectShared, openChangePanel, openedUrl, openPrMenu, sharePreview, test } from "../../fixtures/orso";
 
 test("writer marks a shared draft change ready for review", async ({ page, orso }) => {
   const { origin, token, projectId, github } = orso;
@@ -14,10 +14,10 @@ test("writer marks a shared draft change ready for review", async ({ page, orso 
 
   // Share → draft PR.
   await openChangePanel(page);
-  await page.getByTestId("share-preview").click();
+  await sharePreview(page);
   await expectShared(page);
   const status = page.getByTestId("task-status");
-  await expect(status).toHaveText("Draft", { timeout: 30_000 });
+  await expect(page.getByTestId("task-status-label")).toHaveText("Draft", { timeout: 30_000 });
   await openPrMenu(page);
 
   const ready = page.getByTestId("ready-for-review");
@@ -27,7 +27,7 @@ test("writer marks a shared draft change ready for review", async ({ page, orso 
   // The daemon marked the PR ready through GitHub's GraphQL API, by node id.
   await expect.poll(() => github.readyForReviewCalls()).toEqual(["PR_kwStub1"]);
 
-  await expect(status).toHaveText("Waiting for review", { timeout: 30_000 });
+  await expect(status).toHaveAttribute("data-state", "open", { timeout: 30_000 });
   await openPrMenu(page);
   await expect(ready).toHaveCount(0);
   await expect(page.getByTestId("convert-to-draft")).toBeVisible();

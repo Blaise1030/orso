@@ -9,7 +9,7 @@ If none of the troubleshooting articles help, such as [The preview is blank or b
 
 ## Send feedback from orso
 
-Choose **Send feedback** in the header of a project. orso opens a new GitHub issue in your browser with your orso version and macOS version already filled in. Nothing is sent until you submit it, and orso adds no logs or project content. You need a GitHub account to submit it.
+Choose the **Send feedback** icon at the right end of the header, or open **Settings → About** and choose **Send feedback**. orso opens a new GitHub issue in your browser with your orso version and macOS version already filled in. Nothing is sent until you submit it, and orso adds no logs or project content. You need a GitHub account to submit it.
 
 You can also ask your assistant to "send feedback to the orso team". It drafts the report, shows it to you, and files it only after you say yes.
 

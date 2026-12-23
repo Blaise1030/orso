@@ -5,7 +5,7 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 
 import { api, startChange } from "../../fixtures/daemon";
-import { expect, notifications, test } from "../../fixtures/orso";
+import { expect, notifications, openTab, test, unfold } from "../../fixtures/orso";
 
 const ENTRY = "content/products/widget.md";
 
@@ -73,11 +73,11 @@ async function seed(env: { origin: string; token: string; projectId: string; pro
 async function openWidget(page: Page, origin: string, token: string, projectId: string) {
   await page.goto(`${origin}/?t=${token}`);
   await page.goto(`${origin}/p/${projectId}`);
-  await page.getByTestId("workspace-tab-content").click();
+  await openTab(page, "content");
   await expect(page.getByTestId("content-panel")).toBeVisible();
   const collection = page.locator('[data-collection-name="products"]');
   await expect(collection).toBeVisible({ timeout: 60_000 });
-  await collection.click();
+  await unfold(collection);
   await page.locator('[data-entry-id="widget"]').click();
   await expect(page.getByTestId("field-title")).toHaveValue("Widget");
 }
@@ -196,9 +196,9 @@ This is a sample post.
     // The form shows both read-only fields disabled; the other fields stay editable.
     await page.goto(`${origin}/?t=${token}`);
     await page.goto(`${origin}/p/${projectId}`);
-    await page.getByTestId("workspace-tab-content").click();
+    await openTab(page, "content");
     await expect(collectionRow(page, "posts")).toBeVisible({ timeout: 60_000 });
-    await collectionRow(page, "posts").click();
+    await unfold(collectionRow(page, "posts"));
     await entryRow(page, SAMPLE).click();
     await expect(page.getByTestId("field-title")).toHaveValue("Hello from Orso");
     await expect(page.getByTestId("field-date")).toBeDisabled();

@@ -97,7 +97,9 @@ async function setup(api: Record<string, unknown> = {}, collections: object[] = 
 }
 async function choose(name: string) {
   const button = document.body.querySelector<HTMLElement>(`[data-testid="content-collection"][data-collection-name="${name}"]`)!;
-  button.click(); await flushPromises();
+  // The first collection opens by itself; a click would fold it.
+  if (button.getAttribute("aria-expanded") !== "true") button.click();
+  await flushPromises();
 }
 
 const untitled = { ...saved, id: "untitled", path: "src/content/blog/en/untitled.md", fields: { title: "Untitled" } };
@@ -137,12 +139,12 @@ it("shows a refused create as a toast: the new entry's form has no other place f
   expect(el("content-save-error")).toBeNull();
 });
 
-it("discards a draft from the back link without creating anything", async () => {
+it("discards a new entry without creating anything", async () => {
   const createContentEntry = vi.fn();
   await setup({ createContentEntry });
   await choose("blog");
   el("content-new-entry")!.click(); await flushPromises();
-  el("content-back")!.click(); await flushPromises();
+  el("content-discard")!.click(); await flushPromises();
   expect(createContentEntry).not.toHaveBeenCalled();
   expect(useContentStore().creating).toBe(false);
   expect(el("content-entry-list")).not.toBeNull();
@@ -190,7 +192,6 @@ it("offers no Create for the singleton, but opens a form for a required image", 
   await setup();
   await choose("site");
   expect(el("content-new-entry")).toBeNull();
-  el("content-back")!.click(); await flushPromises();
   await choose("heroes");
   expect(el<HTMLButtonElement>("content-new-entry")!.disabled).toBe(false);
   el("content-new-entry")!.click(); await flushPromises();
@@ -303,7 +304,7 @@ it("names from the untitled base when the title is cleared, not from the generat
 it("unfolds every folder while filtering, and its toggle says so", async () => {
   await setup({ listContentEntries: docEntries }, [docs("{primary}.md")]);
   await choose("docs");
-  const filter = el<HTMLInputElement>("content-filter")!;
+  const filter = el<HTMLInputElement>("content-collection-filter")!;
   filter.value = "b";
   filter.dispatchEvent(new Event("input")); await flushPromises();
   expect(document.body.querySelector('[data-entry-id="a/b"]')).not.toBeNull();

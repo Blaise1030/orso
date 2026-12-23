@@ -1,5 +1,5 @@
 import { api } from "../fixtures/daemon";
-import { expect, test } from "../fixtures/orso";
+import { expect, openTab, test } from "../fixtures/orso";
 
 test("opens a cloned project and shows file tree and preview", async ({ page, orso }) => {
   const { origin, token, projectId } = orso;
@@ -10,7 +10,7 @@ test("opens a cloned project and shows file tree and preview", async ({ page, or
 
   await expect(page.getByTestId("preview-panel")).toBeVisible({ timeout: 60_000 });
 
-  await page.getByTestId("workspace-tab-code").click();
+  await openTab(page, "code");
   await expect(page.getByTestId("files-panel")).toBeVisible();
   // @pierre/trees renders rows in a shadow root; locators pierce it, text assertions on the host don't.
   await expect(

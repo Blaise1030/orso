@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { blockPushes, createEmptyRemote, writeStubSite } from "../../fixtures/bareRemote";
 import { api, chatCheckpoint, startChange } from "../../fixtures/daemon";
-import { expect, notifications, openChangePanel, test } from "../../fixtures/orso";
+import { expect, notifications, openChangePanel, sharePreview, test } from "../../fixtures/orso";
 
 /**
  * Share or Publish before the site is on GitHub (docs/specs/2026-12-19-github-connect.md, F4):
@@ -62,7 +62,7 @@ test("Share on a local site opens Connect to GitHub; connecting shares nothing u
   const bare = createEmptyRemote(path.join(orso.tmp, "git"), repo);
   orso.github.setRepos([repo]);
 
-  await page.getByTestId("share-preview").click();
+  await sharePreview(page);
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: "Connect to GitHub" })).toBeVisible();
   await expect(notifications(page).locator("li")).toHaveCount(0);
@@ -79,7 +79,7 @@ test("Share on a local site opens Connect to GitHub; connecting shares nothing u
   expect(has(bare, `refs/heads/${branch}`)).toBe(false);
   expect(orso.github.pullsPosts()).toHaveLength(0);
 
-  await page.getByTestId("share-preview").click();
+  await sharePreview(page);
   await expect.poll(() => draftsFor(orso, repo).map((p) => p.body.head), { timeout: 30_000 }).toEqual([branch]);
   expect(has(bare, `refs/heads/${branch}`)).toBe(true);
 });
@@ -100,7 +100,7 @@ test("Share on a site whose upload failed opens Connect to GitHub at Retry; afte
     await page.reload();
     await openChangePanel(page);
 
-    await page.getByTestId("share-preview").click();
+    await sharePreview(page);
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByTestId("connect-github-confirm")).toContainText(`will be uploaded to GitHub as ${repo}`);
     await expect(notifications(page).locator("li")).toHaveCount(0);
@@ -115,7 +115,7 @@ test("Share on a site whose upload failed opens Connect to GitHub at Retry; afte
     expect(has(bare, `refs/heads/${branch}`)).toBe(false);
     expect(orso.github.pullsPosts()).toHaveLength(0);
 
-    await page.getByTestId("share-preview").click();
+    await sharePreview(page);
     await expect.poll(() => draftsFor(orso, repo).map((p) => p.body.head), { timeout: 30_000 }).toEqual([branch]);
     expect(has(bare, `refs/heads/${branch}`)).toBe(true);
   } finally {

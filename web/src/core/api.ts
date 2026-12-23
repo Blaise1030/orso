@@ -349,7 +349,8 @@ export function createApi(
     /** First-run tours already finished or skipped (kept by the daemon, not this browser). */
     toursSeen: async (): Promise<string[]> =>
       (await json<{ seen: string[] }>("GET", "/api/setup/tours")).seen,
-    markTourSeen: (tour: string) => json<{ seen: string[] }>("POST", "/api/setup/tours", { body: { tour } }),
+    /** `seen: false` puts it back, so it shows again. */
+    markTourSeen: (tour: string, seen = true) => json<{ seen: string[] }>("POST", "/api/setup/tours", { body: { tour, seen } }),
     /** Save the assistant order app-wide (it lives with the daemon, not this browser). */
     saveAssistantOrder: (order: string[]) =>
       json<{ order: string[] }>("PUT", "/api/setup/assistant-order", { body: { order } }),

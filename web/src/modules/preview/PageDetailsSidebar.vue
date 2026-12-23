@@ -123,7 +123,12 @@ const jsonLdTypesLabel = computed(() =>
 
 const issueCount = computed(() => props.findings.length);
 
-const CARD_UI = { header: 'px-3 py-2 sm:px-3', title: 'text-xs tracking-tight', body: 'divide-default divide-y p-0 sm:p-0' };
+const CARD_UI = {
+  root: "divide-y-0 rounded-none border-0 bg-transparent shadow-none ring-0",
+  header: "px-3 pt-4 pb-1 sm:px-3",
+  title: "text-highlighted text-xs font-semibold tracking-tight",
+  body: "divide-default divide-y p-0 sm:p-0",
+};
 
 const tabs = computed<TabsItem[]>(() => [
   { label: "Meta", icon: "i-hugeicons-tag-01", value: "meta", slot: "meta" },
@@ -201,9 +206,9 @@ const tabs = computed<TabsItem[]>(() => [
       :items="tabs"
       size="xs"
       color="neutral"
-      variant="pill"
+      variant="link"
       class="min-h-0 flex-1 gap-0"
-      :ui="{ root: 'items-stretch', list: 'mx-3 w-auto', trigger: 'flex-1 justify-center data-[state=active]:text-highlighted', content: 'min-h-0 flex-1 overflow-auto' }"
+      :ui="{ root: 'items-stretch', trigger: 'flex-1 justify-center data-[state=active]:text-highlighted', content: 'min-h-0 flex-1 overflow-auto' }"
       @update:model-value="tab = $event as Tab"
     >
       <template #default="{ item }">
@@ -217,7 +222,7 @@ const tabs = computed<TabsItem[]>(() => [
 
       <template #meta>
         <div class="h-full" data-testid="page-details-meta">
-          <div v-if="metaGroups.length" class="flex flex-col gap-5 px-3 pt-3 pb-3">
+          <div v-if="metaGroups.length" class="divide-default flex flex-col divide-y pb-3">
             <UCard title="Branding" :ui="CARD_UI">
               <div class="grid gap-2 px-3 py-3">
                 <div class="text-muted text-xs font-medium">Favicon</div>

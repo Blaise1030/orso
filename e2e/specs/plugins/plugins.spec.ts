@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { api, startorso } from "../../fixtures/daemon";
-import { expect, test as base } from "../../fixtures/orso";
+import { expect, openTab, test as base } from "../../fixtures/orso";
 import { startPluginsCatalogStub } from "../../fixtures/pluginsCatalogStub";
 
 // The daemon reads the catalog from a local signed stub instead of the live service.
@@ -29,7 +29,7 @@ test("connect a partner plugin from the Plugins tab", async ({ page, orso }) => 
   await api(origin, token, "PUT", "/api/setup/features", { enabled: ["plugins"] });
   await page.goto(`${origin}/?t=${token}`);
   await page.goto(`${origin}/p/${projectId}`);
-  await page.getByTestId("workspace-tab-plugins").click();
+  await openTab(page, "plugins");
 
   const card = page.getByTestId("plugin-card-resend");
   await expect(card).toBeVisible();

@@ -73,12 +73,12 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
 <template>
   <div class="relative flex h-full min-h-0 flex-col" data-testid="settings-panel">
     <template v-if="store.doc">
-      <header class="pointer-events-none absolute start-2 end-[max(0.45rem,var(--shell-chat,0px))] top-(--shell-top) z-10 flex items-center justify-between gap-2" data-full-bleed>
-        <div class="bg-island/90 backdrop-blur-xl border border-default rounded-full shadow-pill flex items-center px-1 py-0.5 pointer-events-auto min-w-0 gap-1 ps-2 pe-2" data-pill>
+      <header class="bar-fade pointer-events-none absolute start-2 end-[max(0.45rem,var(--shell-chat,0px))] top-(--shell-top) z-10 flex items-center justify-between gap-2 pt-1.5" data-full-bleed>
+        <div class="flex items-center px-1 py-0.5 pointer-events-auto min-w-0 gap-1 ps-2 pe-2" data-pill>
         <h2 class="text-highlighted truncate px-1 text-sm font-medium" data-testid="settings-file">{{ store.file }}</h2>
         <UBadge color="neutral" variant="subtle" size="sm" icon="i-hugeicons-git-branch" :label="store.doc.branch" class="min-w-0 truncate" />
         </div>
-        <div class="bg-island/90 backdrop-blur-xl border border-default rounded-full shadow-pill flex items-center px-1 py-0.5 pointer-events-auto ml-auto shrink-0 gap-2" data-pill>
+        <div class="flex items-center px-1 py-0.5 pointer-events-auto ml-auto shrink-0 gap-2" data-pill>
           <SegmentedControl
             v-model="mode"
             bare
@@ -129,7 +129,7 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
       </header>
       <!-- The whole area scrolls (wheel anywhere, scrollbar at the edge); only the centred column holds content. -->
       <div class="relative min-h-0 flex-1">
-      <div class="h-full overflow-y-auto pt-[calc(var(--shell-top,0px)+2.7rem)] pe-(--shell-chat)" data-testid="settings-scroll">
+      <div class="h-full overflow-y-auto pt-[calc(var(--shell-top,0px)+3.1rem)] pe-(--shell-chat)" data-testid="settings-scroll">
       <div class="mx-auto flex w-full max-w-2xl flex-col gap-2 px-4 pt-4 empty:hidden">
           <p v-if="store.error" role="alert" class="text-error text-sm" data-testid="settings-error">{{ store.error }}</p>
           <UAlert

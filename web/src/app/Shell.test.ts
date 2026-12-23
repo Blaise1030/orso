@@ -29,13 +29,13 @@ describe("Shell", () => {
     w.unmount();
   });
 
-  it("floats the docked chat as a card on the shell canvas", async () => {
+  it("docks the chat flush to the window, with a line on its page side", async () => {
     const w = mountShell(false);
     await flushPromises();
     const column = chatPanel(w).get("[data-shell-chat]");
     expect(column.classes().join(" ")).not.toMatch(/\bbg-/);
     const card = column.get("div");
-    expect(card.classes()).toEqual(expect.arrayContaining(["bg-island/90", "backdrop-blur-xl", "rounded-xl"]));
+    expect(card.classes()).toEqual(expect.arrayContaining(["bg-island", "border-s"]));
     w.unmount();
   });
 

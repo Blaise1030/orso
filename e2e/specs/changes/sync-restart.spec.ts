@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { api, startChange } from "../../fixtures/daemon";
-import { expect, openChangePanel, test } from "../../fixtures/orso";
+import { expect, openChangePanel, syncWithLive, test } from "../../fixtures/orso";
 
 function git(cwd: string, args: string[]): string {
   return execFileSync("git", ["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd, encoding: "utf8", stdio: "pipe" }).trim();
@@ -45,7 +45,7 @@ test("the combine chat reopens after a restart and ending it keeps the combine",
   git(pusher, ["push", "origin", "main"]);
 
   await openChangePanel(page);
-  await page.getByTestId("get-latest").click();
+  await syncWithLive(page);
   const chat = page.getByTestId("chat-panel");
   await expect(chat.getByTestId("sync-status").last()).toHaveText(LEFT, { timeout: 60_000 });
   // One copy of the site: the chat works in the combine's worktree, not one of its own.

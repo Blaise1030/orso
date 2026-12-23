@@ -5,7 +5,7 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 
 import { startChange } from "../../fixtures/daemon";
-import { expect, test } from "../../fixtures/orso";
+import { expect, openTab, test, unfold } from "../../fixtures/orso";
 
 function git(cwd: string, args: string[]): string {
   return execFileSync(
@@ -33,10 +33,10 @@ const entryRow = (page: Page, id: string) => page.locator(`[data-entry-id="${id}
 async function openCollection(page: Page, env: { origin: string; token: string; projectId: string }, name: string) {
   await page.goto(`${env.origin}/?t=${env.token}`);
   await page.goto(`${env.origin}/p/${env.projectId}`);
-  await page.getByTestId("workspace-tab-content").click();
+  await openTab(page, "content");
   await expect(page.getByTestId("content-panel")).toBeVisible();
   await expect(collectionRow(page, name)).toBeVisible({ timeout: 60_000 });
-  await collectionRow(page, name).click();
+  await unfold(collectionRow(page, name));
   await expect(page.getByTestId("content-entry-list")).toBeVisible();
 }
 

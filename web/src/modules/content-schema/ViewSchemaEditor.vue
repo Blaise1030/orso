@@ -31,16 +31,11 @@ function setList(key: "sort" | "search", raw: string) {
   const items = raw.split(",").map(s => s.trim()).filter(Boolean);
   emit("update:modelValue", { ...ensure(), [key]: items.length ? items : undefined });
 }
-
-function setDefaultSearch(v: string) {
-  const cur = ensure();
-  emit("update:modelValue", { ...cur, default: { ...cur.default, search: v || undefined } });
-}
 </script>
 
 <template>
   <div class="grid gap-3" data-testid="schema-view">
-    <UFormField label="Columns (comma-separated paths)" size="sm">
+    <UFormField label="Sort and filter fields (comma-separated paths)" size="sm">
       <UInput
         :model-value="(modelValue?.fields ?? []).join(', ')"
         :placeholder="fieldNames.join(', ') || 'title, date'"
@@ -51,7 +46,7 @@ function setDefaultSearch(v: string) {
     <UFormField label="Primary" size="sm">
       <UInput :model-value="modelValue?.primary ?? ''" data-testid="schema-view-primary" @update:model-value="setPrimary(String($event))" />
     </UFormField>
-    <UFormField label="Sort fields (comma-separated)" size="sm">
+    <UFormField label="Limit sorting to (comma-separated)" size="sm">
       <UInput
         :model-value="(modelValue?.sort ?? []).join(', ')"
         placeholder="date, title"
@@ -80,12 +75,5 @@ function setDefaultSearch(v: string) {
         />
       </UFormField>
     </div>
-    <UFormField label="Default search" size="sm">
-      <UInput
-        :model-value="modelValue?.default?.search ?? ''"
-        data-testid="schema-view-default-search"
-        @update:model-value="setDefaultSearch(String($event))"
-      />
-    </UFormField>
   </div>
 </template>
