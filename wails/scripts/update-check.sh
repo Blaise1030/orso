@@ -8,7 +8,8 @@
 # Quit Orso first: the reopened app uses the normal port, 7800. A window opens three times.
 # usage: SIGN_IDENTITY="Developer ID Application: …" [NOTARY_KEY=… NOTARY_KEY_ID=… NOTARY_ISSUER=…]
 #          wails/scripts/update-check.sh
-#        wails/scripts/update-check.sh --no-build   (reuses the builds in target/update-check)
+#        wails/scripts/update-check.sh --no-build   (after a failure: reuses the builds in target/update-check)
+# After a pass the builds are deleted: every Orso would accept the signed v99.0.0 as an update.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -205,3 +206,4 @@ tests=
 
 echo "== $fails failed"
 [ "$fails" -eq 0 ]
+rm -rf "$dist" "$root/target/wails/$target"

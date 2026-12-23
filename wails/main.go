@@ -37,9 +37,6 @@ import (
 var splash embed.FS
 
 func main() {
-	// To install an update, the app starts itself again as the helper that swaps it (wails/updates).
-	updater.HandleHelperMode()
-
 	// Chat agents run this binary as $ORSO_HOOK_EXE: `ctl <cmd>` and the git launcher's `git-shim`.
 	// `ctl` alone lists the commands instead of opening a second window.
 	if len(os.Args) >= 2 && os.Args[1] == "ctl" {
@@ -55,6 +52,10 @@ func main() {
 		}
 		os.Exit(gitshim.Run(args))
 	}
+
+	// To install an update, the app starts itself again as the helper that swaps it (wails/updates). After
+	// the agents' commands above: an agent must not reach the helper through its environment.
+	updater.HandleHelperMode()
 
 	addr := flag.String("addr", "127.0.0.1:7800", "daemon listen address")
 	home, _ := os.UserHomeDir()
@@ -90,7 +91,7 @@ func main() {
 	window := make(chan context.Context, 1)
 	if !*headless {
 		cfg.PickFolder = pickFolder
-		cfg.Updates = &updates.Deps{Arch: machineArch(), APIBase: os.Getenv("ORSO_UPDATE_API"),
+		cfg.Updates = &updates.Deps{Version: platform.Version, Arch: machineArch(), APIBase: os.Getenv("ORSO_UPDATE_API"),
 			Quit: func() { runtime.Quit(<-window) }}
 	}
 	if v, ok := os.LookupEnv("ORSO_RUNTIME_BASE"); ok {

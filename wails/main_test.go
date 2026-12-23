@@ -1,0 +1,45 @@
+package main
+
+import (
+	"os"
+	"os/exec"
+	"strings"
+	"testing"
+)
+
+// TestMain lets a test run main() in a process of its own.
+func TestMain(m *testing.M) {
+	if os.Getenv("ORSO_TEST_RUN_MAIN") == "1" {
+		main()
+		os.Exit(0)
+	}
+	os.Exit(m.Run())
+}
+
+// runMain runs the app with args as if it were asked to be the update helper, but not what to install:
+// the helper then exits with 2.
+func runMain(t *testing.T, args ...string) (int, string) {
+	t.Helper()
+	cmd := exec.Command(os.Args[0], args...)
+	cmd.Env = append(os.Environ(), "ORSO_TEST_RUN_MAIN=1", "WAILS_UPDATER_HELPER=1")
+	out, _ := cmd.CombinedOutput()
+	return cmd.ProcessState.ExitCode(), string(out)
+}
+
+// The updater starts the app without arguments to swap it.
+func TestAppAnswersAsUpdateHelper(t *testing.T) {
+	if code, out := runMain(t); code != 2 {
+		t.Fatalf("exit %d, want the helper's 2: %s", code, out)
+	}
+}
+
+// Agents run this binary as `ctl` and `git-shim` with an environment they choose: that must not reach the
+// helper, which replaces and opens whatever it is told to.
+func TestAgentCommandsNeverActAsUpdateHelper(t *testing.T) {
+	if code, out := runMain(t, "ctl"); code != 0 || !strings.Contains(out, "preview-status") {
+		t.Fatalf("ctl: exit %d, want 0 and its help: %s", code, out)
+	}
+	if code, out := runMain(t, "git-shim", "--", "--version"); code == 2 {
+		t.Fatalf("git-shim acted as the helper: %s", out)
+	}
+}

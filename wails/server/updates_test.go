@@ -10,7 +10,7 @@ import (
 // F4.4: restarting to update needs the daemon's token.
 func TestUpdateRestartNeedsTheToken(t *testing.T) {
 	d := newDaemon(t, func(c *Config) {
-		c.Updates = &updates.Deps{Arch: "aarch64", Quit: func() { t.Error("Orso quit") }}
+		c.Updates = &updates.Deps{Version: "0.1.0", Arch: "aarch64", Quit: func() { t.Error("Orso quit") }}
 	})
 	for name, header := range map[string]map[string]string{"no token": nil, "a wrong token": {"Authorization": "Bearer nope"}} {
 		if res := do(d, "POST", "/api/updates/restart", header); res.StatusCode != http.StatusUnauthorized || errorCode(t, res) != "UNAUTH" {

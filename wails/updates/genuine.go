@@ -7,8 +7,10 @@ import (
 	"strings"
 )
 
-// orsoSignature is a certificate Apple issued to Orso's team, on an app with Orso's identifier.
-const orsoSignature = `=anchor apple generic and identifier "io.github.blaise1030.orso" and certificate leaf[subject.OU] = "AXS6M3D9AK"`
+// orsoSignature is a Developer ID certificate (Apple's two OIDs) of Orso's team, on an app with Orso's
+// identifier. The team's development certificates don't count.
+const orsoSignature = `=anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists` +
+	` and identifier "io.github.blaise1030.orso" and certificate leaf[subject.OU] = "AXS6M3D9AK"`
 
 // signedByOrso fails unless app is unchanged since Orso's team signed it. Apple's tools are named by
 // full path: PATH also has folders other programs can write to.

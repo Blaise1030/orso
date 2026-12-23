@@ -67,7 +67,7 @@ type Config struct {
 	WrapStatic func(http.Handler) http.Handler
 	// PickFolder shows the desktop app's native folder picker ("" when cancelled); nil outside it.
 	PickFolder func() (string, error)
-	// Updates lets the Mac app replace itself (New fills in Version); nil outside it.
+	// Updates lets the Mac app replace itself ; nil outside it.
 	Updates *updates.Deps
 }
 
@@ -102,9 +102,6 @@ func New(cfg Config) (*Daemon, error) {
 	}
 	if err := os.MkdirAll(cfg.ProjectsDir, 0o755); err != nil {
 		return nil, err
-	}
-	if cfg.Updates != nil {
-		cfg.Updates.Version = cfg.Version
 	}
 	updater, err := updates.New(cfg.Updates)
 	if err != nil {

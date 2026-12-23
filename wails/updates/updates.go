@@ -48,7 +48,7 @@ type Deps struct {
 
 // Service finds, checks and installs the update.
 type Service struct {
-	deps    *Deps       // nil outside the Mac app
+	deps    *Deps       // nil when this app can't replace itself
 	http    http.Client // no total timeout: a download may take longer than any fixed limit
 	updater *updater.Updater
 	signed  func(app string) error // signedByOrso; tests replace it
@@ -63,6 +63,15 @@ type Service struct {
 func New(deps *Deps) (*Service, error) {
 	s := &Service{deps: deps, signed: signedByOrso, status: Status{State: None}}
 	if deps == nil {
+		return s, nil
+	}
+	exe, err := os.Executable()
+	if err == nil {
+		exe, err = filepath.EvalSymlinks(exe)
+	}
+	if err != nil || insideAnotherApp(exe) {
+		log.Printf("update: %q can't replace itself (%v)", exe, err)
+		s.deps = nil
 		return s, nil
 	}
 	asset := "orso-" + deps.Arch + "-apple-darwin.app.zip"
@@ -99,29 +108,32 @@ func (s *Service) check(ctx context.Context) error {
 	if err := s.updater.DownloadAndInstall(ctx); err != nil { // "install" only unpacks it beside the app
 		return err
 	}
+	next := Status{State: Ready, Version: rel.Version}
+	next.Notes, _ = rel.Metadata["github.release.htmlURL"].(string)
+	err = s.verify(rel.Version)
+	if err != nil {
+		next.State = Manual
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.status = Status{State: Ready, Version: rel.Version}
-	s.status.Notes, _ = rel.Metadata["github.release.htmlURL"].(string)
-	return s.verify()
+	s.status = next
+	return err
 }
 
-// verify refuses the downloaded copy unless it is Orso's and the version it was offered as: the copy
-// is deleted, and the person gets the download link instead. Call it with mu held.
-func (s *Service) verify() error {
+// verify refuses the downloaded copy, and deletes it, unless it is Orso's and is version.
+func (s *Service) verify(version string) error {
 	app := s.updater.DownloadedPath()
 	err := s.signed(app)
 	if err == nil {
-		err = hasVersion(app, s.status.Version)
+		err = hasVersion(app, version)
 	}
 	if err == nil {
 		return nil
 	}
-	s.status.State = Manual
 	if dir := filepath.Dir(app); strings.HasPrefix(filepath.Base(dir), "wails-update-") {
 		err = errors.Join(err, os.RemoveAll(dir))
 	}
-	return fmt.Errorf("refused v%s: %w", s.status.Version, err)
+	return fmt.Errorf("refused v%s: %w", version, err)
 }
 
 // Status is what to show now.
@@ -135,20 +147,27 @@ func (s *Service) Status() Status {
 // to exit. After it succeeds the caller must quit.
 func (s *Service) prepareRestart() error {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	if s.status.State != Ready || s.restarting {
+		s.mu.Unlock()
 		return platform.Conflict("no update is ready to install").WithReason("not_ready")
 	}
-	if err := s.verify(); err != nil {
-		log.Printf("update: %v", err)
-		return platform.Conflict("the downloaded update can't be installed").WithReason("not_ready")
-	}
-	if err := s.swap(); err != nil {
-		s.status.State = Manual
-		return platform.IOErr("could not start the installer: " + err.Error())
-	}
 	s.restarting = true
-	return nil
+	version := s.status.Version
+	s.mu.Unlock() // the rest can take seconds, and Status must keep answering
+
+	var failed error
+	if err := s.verify(version); err != nil {
+		log.Printf("update: %v", err)
+		failed = platform.Conflict("the downloaded update can't be installed").WithReason("not_ready")
+	} else if err := s.swap(); err != nil {
+		failed = platform.IOErr("could not start the installer: " + err.Error())
+	}
+	if failed != nil {
+		s.mu.Lock()
+		s.status.State, s.restarting = Manual, false
+		s.mu.Unlock()
+	}
+	return failed
 }
 
 // host is the part of a Wails v3 app the package expects. Orso shows its own notice and quits by itself.
@@ -158,3 +177,7 @@ func (host) Emit(string, ...any) bool                              { return fals
 func (host) OnEvent(string, func(any)) func()                      { return func() {} }
 func (host) OpenWindow(updater.WindowOptions) updater.WindowHandle { return nil }
 func (host) Quit()                                                 {}
+
+// insideAnotherApp reports whether exe's app sits in a folder that is itself named .app. The package
+// replaces the outermost one, which would then be someone else's folder.
+func insideAnotherApp(exe string) bool { return strings.Count(exe, ".app/") > 1 }

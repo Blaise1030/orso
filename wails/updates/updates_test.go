@@ -219,6 +219,24 @@ func TestRestartStaysOpenWhenTheSwapCannotStart(t *testing.T) {
 	}
 }
 
+// Starting the installer can take up to 30 seconds; the page must still get an answer meanwhile.
+func TestStatusAnswersWhileTheSwapStarts(t *testing.T) {
+	s, url := readyService(t)
+	swapping, release := make(chan struct{}), make(chan struct{})
+	s.swap = func() error { close(swapping); <-release; return errors.New("no helper") }
+	done := make(chan struct{})
+	go func() { defer close(done); restart(t, url) }()
+	<-swapping
+	client := http.Client{Timeout: 2 * time.Second}
+	res, err := client.Get(url + "/api/updates")
+	close(release)
+	<-done
+	if err != nil {
+		t.Fatalf("GET /api/updates hung: %v", err)
+	}
+	res.Body.Close()
+}
+
 // F2.1: with nothing downloaded there is nothing to restart into.
 func TestRestartWithoutAnUpdateIsRefused(t *testing.T) {
 	url := serve(t, newService(t, ""))
@@ -276,6 +294,36 @@ func TestAppSignedByAnotherTeamIsRefused(t *testing.T) {
 		return
 	}
 	t.Skip("needs an app from another developer in /Applications, as on GitHub's macOS runners")
+}
+
+// F4.1: only a Developer ID certificate, the kind releases use, is accepted. Calculator is validly
+// signed by Apple with another kind, so without the team it must still be refused.
+func TestAppWithoutADeveloperIDCertificateIsRefused(t *testing.T) {
+	onMac(t)
+	const app = "/System/Applications/Calculator.app"
+	anyTeam := strings.Replace(orsoSignature, ` and certificate leaf[subject.OU] = "AXS6M3D9AK"`, "", 1)
+	anyTeam = strings.Replace(anyTeam, "io.github.blaise1030.orso", "com.apple.calculator", 1)
+	if err := exec.Command("/usr/bin/codesign", "--verify", "-R", `=anchor apple generic and identifier "com.apple.calculator"`, app).Run(); err != nil {
+		t.Fatalf("Calculator should be validly signed: %v", err)
+	}
+	if exec.Command("/usr/bin/codesign", "--verify", "-R", anyTeam, app).Run() == nil {
+		t.Fatal("the requirement doesn't check the kind of certificate")
+	}
+}
+
+// F2.1: the package replaces the outermost .app folder, which must be Orso itself.
+func TestInsideAnotherAppFolder(t *testing.T) {
+	for exe, want := range map[string]bool{
+		"/Applications/orso.app/Contents/MacOS/orso":          false,
+		"/Users/me/my.app/orso.app/Contents/MacOS/orso":       true,
+		"/Users/me/my.app/build/orso.app/Contents/MacOS/orso": true,
+		"/Users/me/my.apps/orso.app/Contents/MacOS/orso":      false,
+		"/usr/local/bin/orso":                                 false,
+	} {
+		if got := insideAnotherApp(exe); got != want {
+			t.Errorf("insideAnotherApp(%s) = %v, want %v", exe, got, want)
+		}
+	}
 }
 
 // F4.2: a genuine build of any other version is refused.
