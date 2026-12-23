@@ -1,8 +1,8 @@
 # The Mac app updates itself: slice plan
 
-- Status: draft
+- Status: approved (2026-12-24)
 - Spec: `docs/specs/2026-12-24-auto-update.md`
-- Parent: not tracked yet
+- Parent: #586
 - Cost: unknown · model claude-opus-5-6 · review claude-opus-5-6 · generated 2026-12-24
 
 ```mermaid
@@ -20,7 +20,7 @@ graph LR
 
 ## Slice 1: Prove a real update
 
-- Tracker: not tracked yet
+- Tracker: #587
 - Depends on: none
 - Flow: maintainer opens an older signed Orso pointed at a newer build → asks it to restart → sees the newer version running
 - Acceptance criteria:
@@ -47,7 +47,7 @@ graph LR
 
 ## Slice 2: Update notice
 
-- Tracker: not tracked yet
+- Tracker: #588
 - Depends on: 1
 - Flow: person opens Orso → keeps working → sees "Orso v<version> is ready" with **Restart to update**, or **Download update** when it can't update itself
 - Acceptance criteria:
@@ -77,7 +77,7 @@ graph LR
 
 ## Slice 3: Warn before losing work
 
-- Tracker: not tracked yet
+- Tracker: #589
 - Depends on: 2
 - Flow: person clicks **Restart to update** with an agent working or unsaved edits → is asked first
 - Acceptance criteria:
@@ -95,7 +95,7 @@ graph LR
 
 ## Slice 4: Recover from failures
 
-- Tracker: not tracked yet
+- Tracker: #590
 - Depends on: 2. Can be built beside slice 3; merge 3 first, as both touch the notice.
 - Flow: person's update fails → Orso opens on the old version → sees why, with **Download update**
 - Acceptance criteria:
@@ -118,7 +118,7 @@ graph LR
 
 ## Slice 5: Check releases, turn it on
 
-- Tracker: not tracked yet
+- Tracker: #591
 - Depends on: 2, 3, 4
 - Flow: maintainer runs a release with a bad update file → sees the build fail, and nothing is uploaded. With good files, released apps update themselves
 - Acceptance criteria:
@@ -135,7 +135,7 @@ graph LR
 
 ## Deployment
 
-- Tracker: not tracked yet · Blocked by: every slice item · Deployed by: a human, ticking each step at release
+- Tracker: #592 · Blocked by: every slice item · Deployed by: a human, ticking each step at release
 
 1. [ ] Run `wails/scripts/update-check.sh` on `release/next`. Before the release, because a broken updater can't be fixed by an update.
 2. [ ] Merge the `chore(release)` PR.

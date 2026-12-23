@@ -1,7 +1,7 @@
 # The Mac app updates itself
 
-- Status: approved (2026-12-24), then amended while planning; the changes wait for approval with the plan (see Amendments)
-- Tracker: none yet
+- Status: approved (2026-12-24), including the amendments below
+- Tracker: #586
 - Areas: `wails/updates/` (new, with its `AGENTS.md` and CODEOWNERS line), `wails/main.go`, `wails/server/` (wiring), `wails/platform/events.go`, `web/src/app/` (the update notice already lives there), `web/src/modules/settings/AboutSettings.vue`, `web/src/core/` (types, api), `wails/scripts/bundle.sh`, `.github/scripts/release-dmg.sh`, `.github/scripts/release-check.sh`, `.github/workflows/desktop-release.yml`, `docs/architecture.md`, `docs/desktop-release.md`
 - Cost: unknown · model claude-opus-5-6 · review claude-opus-5-6 · generated 2026-12-24
 
