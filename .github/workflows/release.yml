@@ -166,5 +166,6 @@ jobs:
     permissions:
       contents: write
     uses: ./.github/workflows/desktop-release.yml
+    secrets: inherit # Apple signing and notarization
     with:
       version: ${{ needs.check.outputs.version }}

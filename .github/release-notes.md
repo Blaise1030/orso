@@ -10,3 +10,5 @@ To thank someone the tracker doesn't know about, write the line yourself, e.g.:
 
 Thanks, <name>, for reporting <bug>.
 -->
+
+Orso for Mac is now signed and notarized by Apple, so it opens without a trip to System Settings. The download also has a proper install window: drag Orso to Applications.
