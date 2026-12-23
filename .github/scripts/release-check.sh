@@ -6,6 +6,9 @@
 #   F3.1 the 8 CLI tarballs and their .sha256, each holding the Go orso binary for its target
 #   F3.2 scripts/install.sh, pointed at the local files, installs an orso that prints the version
 #   F3.3 homebrew-formula.sh points at those tarballs and checksums
+#   auto-update F6.1 (docs/specs/2026-12-24-auto-update.md; every other F-number
+#        here is from 2026-12-15-remove-rust.md):
+#        each Mac target's orso-<target>.app.zip and .sha256, holding only a validly signed orso.app
 #   and the workflows: no Rust or Tauri, DMG upload needs the Go build, e2e runs the Linux Go binary.
 # F3.2 runs on this machine's own target: Linux x86_64 needs a Linux host (or Docker).
 # usage: .github/scripts/release-check.sh [--no-build]   (macOS; --no-build checks an earlier build)
@@ -65,6 +68,25 @@ for t in $macs; do
   from_wails "$bin" && [ "$(file -b "$bin")" = "Mach-O 64-bit executable $arch" ] &&
     pass "F1.1 $t app is the Go app ($arch)" || fail "F1.1 $t app: $(file -b "$bin")"
   hdiutil detach -quiet "$mnt"
+done
+
+# auto-update F6.1. The updater refuses a zip with a second top-level entry, such as __MACOSX.
+for t in $macs; do
+  f=orso-$t.app.zip
+  [ -f "$dist/$f" ] || { fail "auto-update F6.1 missing $f"; continue; }
+  sha_ok "$f" && pass "auto-update F6.1 $f.sha256 matches" || fail "auto-update F6.1 $f.sha256"
+  top=$(zipinfo -1 "$dist/$f" | cut -d/ -f1 | sort -u)
+  [ "$top" = orso.app ] && pass "auto-update F6.1 $f holds only orso.app" || { fail "auto-update F6.1 $f holds: $top"; continue; }
+  x=$work/x-$f
+  mkdir "$x"
+  unzip -q "$dist/$f" -d "$x"
+  plist=$x/orso.app/Contents/Info.plist
+  id=$(plutil -extract CFBundleIdentifier raw "$plist")
+  ver=$(plutil -extract CFBundleShortVersionString raw "$plist")
+  [ "$id" = io.github.blaise1030.orso ] && [ "$ver" = "$version" ] &&
+    pass "auto-update F6.1 $t: $id, $ver" || fail "auto-update F6.1 $t: id=$id version=$ver"
+  codesign --verify --deep --strict "$x/orso.app" &&
+    pass "auto-update F6.1 $t app signature verifies" || fail "auto-update F6.1 $t app signature"
 done
 
 # F3.1

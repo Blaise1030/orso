@@ -6,10 +6,10 @@ The Mac app is the Go daemon (`wails/`) with a Wails window around it, run in on
 architecture. Release builds are signed with a Developer ID certificate and notarized; local builds are
 ad-hoc signed.
 
-- Run it: `just wails`. Bundle `orso.app` and a DMG: `just wails-build` (this Mac's
+- Run it: `just wails`. Bundle `orso.app`, a DMG and an update zip: `just wails-build` (this Mac's
   architecture) or `just wails-build x86_64-apple-darwin`. Output:
-  `target/wails/<target>/orso.app` and `orso-v<version>-<target>.dmg`, with the version from
-  `package.json`.
+  `target/wails/<target>/orso.app`, `orso-v<version>-<target>.dmg` and `orso-<target>.app.zip`, with the
+  version from `package.json`.
 - The script (`wails/scripts/bundle.sh`) builds the web app, embeds it with
   `go generate ./static`, builds with `-tags desktop,production` and
   `-X github.com/Blaise1030/orso/wails/platform.Version=<version>` (the one version the app,
@@ -18,9 +18,16 @@ ad-hoc signed.
   `wails/scripts/dmg-layout.sh`). It needs Go, Node with pnpm and Xcode's command line tools; the
   `wails` CLI is not used.
 - Launched from Finder, the app adds Homebrew and the system folders to `PATH`, and takes a free port when `127.0.0.1:7800` is in use.
-- It has no auto-updater; its update check only links the new DMG.
+- Self-updating is being built. It is off unless `ORSO_UPDATE_API` is set; without it, the update check
+  only links the new DMG.
+- **Update zip.** `orso-<target>.app.zip` is the file the self-updater downloads. It holds only `orso.app`.
+  In a release, the app inside is signed, notarized and stapled.
+- **Testing updates.** Two overrides for `bundle.sh`, for local builds only: `BUNDLE_VERSION` replaces the
+  version from `package.json`. `SKIP_NOTARIZE=1` signs with `SIGN_IDENTITY` but does not notarize or staple,
+  so the `NOTARY_*` variables are not needed.
 - **Signing.** With `SIGN_IDENTITY`, `NOTARY_KEY`, `NOTARY_KEY_ID` and `NOTARY_ISSUER` set (see the top of
-  `bundle.sh`), the script signs with the hardened runtime, has Apple notarize the DMG and staples the ticket.
+  `bundle.sh`), the script signs with the hardened runtime, has Apple notarize the DMG and staples the ticket
+  to the DMG and the app.
   CI sets them from repository secrets, and fails without them:
   `MACOS_CERT_P12` (base64 of the Developer ID Application certificate and its private key),
   `MACOS_CERT_PASSWORD`, `NOTARY_KEY_P8` (the App Store Connect API key file's text), `NOTARY_KEY_ID` and
@@ -32,12 +39,12 @@ ad-hoc signed.
   by hand to backfill a release) runs `.github/scripts/release-dmg.sh`, which attaches
   `orso-v<version>-<target>.dmg` for Apple Silicon and Intel plus a versionless
   `orso-<target>.dmg` alias that the site's `releases/latest/download` links and the app's
-  update check link. The job runs `go vet` and `go test` on Apple Silicon and cross-compiles
-  the Intel build. The DMGs are attached only when both build; the release is already published by
-  then, so after a failed build its DMG links 404 until this workflow is re-run by hand.
+  update check link, and `orso-<target>.app.zip`. Each has a `.sha256`. The job
+  runs `go vet` and `go test` on Apple Silicon and cross-compiles the Intel build. The files are attached
+  only when both architectures build; the release is already published by then, so after a failed build its DMG links 404 until this workflow is re-run by hand.
 - The CLI tarballs (`release.yml`, `.github/scripts/release-cli.sh`) are the same Go daemon,
   `wails/cmd/orso`, cross-built for macOS and Linux with `CGO_ENABLED=0`.
 - No release dry run exists: `.github/scripts/release-check.sh` builds every asset locally and
-  checks the names, checksums, DMG `Info.plist`, `install.sh`, the Homebrew formula and the
+  checks the names, checksums, DMG `Info.plist`, update zip, `install.sh`, the Homebrew formula and the
   workflows.
 

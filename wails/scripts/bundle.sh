@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # Bundle the Mac app: orso.app (the
-# icon, Info.plist, signed) and orso-v<version>-<target>.dmg under target/wails/<target>/.
+# icon, Info.plist, signed), orso-v<version>-<target>.dmg and orso-<target>.app.zip (what the self-updater
+# downloads) under target/wails/<target>/.
 #
 # Usage: wails/scripts/bundle.sh [aarch64-apple-darwin | x86_64-apple-darwin]  (default: this Mac)
 # Needs Go, Node with pnpm, and Xcode's command line tools. The version is package.json's.
 # Set SIGN_IDENTITY ("Developer ID Application: …"), NOTARY_KEY (path to the App Store Connect .p8),
 # NOTARY_KEY_ID and NOTARY_ISSUER to sign and notarize; without SIGN_IDENTITY the app is ad-hoc signed.
+# For local update tests only: BUNDLE_VERSION replaces package.json's version, and SKIP_NOTARIZE=1 signs with
+# SIGN_IDENTITY but skips notarizing and stapling, so NOTARY_* are not needed.
 set -euo pipefail
 
-if [ -n "${SIGN_IDENTITY:-}" ]; then
+if [ -n "${SIGN_IDENTITY:-}" ] && [ "${SKIP_NOTARIZE:-}" != 1 ]; then
   : "${NOTARY_KEY:?}" "${NOTARY_KEY_ID:?}" "${NOTARY_ISSUER:?}"
 fi
 
@@ -21,7 +24,7 @@ case $target in
   x86_64-apple-darwin) goarch=amd64 arch=x86_64 ;;
   *) echo "bundle.sh: unknown target $target" >&2; exit 1 ;;
 esac
-version=$(node -p "require('$root/package.json').version")
+version=${BUNDLE_VERSION:-$(node -p "require('$root/package.json').version")}
 out=$root/target/wails/$target
 app=$out/orso.app
 
@@ -86,7 +89,13 @@ hdiutil convert -quiet "$out/rw.dmg" -format UDZO -o "$dmg"
 rm -r "$out/rw.dmg" "$mnt"
 if [ -n "${SIGN_IDENTITY:-}" ]; then
   codesign --timestamp --sign "$SIGN_IDENTITY" "$dmg"
+fi
+if [ -n "${SIGN_IDENTITY:-}" ] && [ "${SKIP_NOTARIZE:-}" != 1 ]; then
   xcrun notarytool submit "$dmg" --wait --key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER"
   xcrun stapler staple "$dmg"
+  # Notarizing the DMG also issued a ticket for the app inside it.
+  xcrun stapler staple "$app"
 fi
+# No resource forks or extended attributes: they add ._* entries, and the updater takes one top-level entry.
+ditto -c -k --keepParent --norsrc --noextattr --noqtn --noacl "$app" "$out/orso-$target.app.zip"
 echo "$dmg"
