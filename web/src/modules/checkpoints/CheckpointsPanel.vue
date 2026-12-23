@@ -202,7 +202,7 @@ async function restore() {
             variant="outline"
             size="sm"
             icon="i-hugeicons-arrow-left-01"
-            class="rounded-full bg-island/90 ring-default shadow-pill backdrop-blur-xl self-start"
+            class="rounded-lg bg-island/90 ring-default backdrop-blur-xl self-start"
             aria-label="Back to timeline"
             @click="open()"
           />

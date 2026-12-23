@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { api, getLatest, startChange, chatCheckpoint, type orsoEnv } from "../../fixtures/daemon";
-import { expect, expectShared, openChangePanel, test } from "../../fixtures/orso";
+import { expect, expectShared, openChangePanel, sharePreview, syncWithLive, test } from "../../fixtures/orso";
 
 function git(cwd: string, args: string[]): string {
   return execFileSync("git", args, { cwd, encoding: "utf8", stdio: "pipe" }).trim();
@@ -64,7 +64,7 @@ test("get latest merges new main into every open change without force-pushing", 
   await newChange(page, orso, "New post: First change", "First change");
   await chatCheckpoint(orso, "edit the notes");
   await openChangePanel(page);
-  await page.getByTestId("share-preview").click();
+  await sharePreview(page);
   await expectShared(page);
   const sharedTip = git(bareRemote, ["rev-parse", "refs/heads/content/first-change"]);
 
@@ -146,10 +146,7 @@ test("get latest during a turn leaves the current change for the writer to updat
   expect(isAncestor(projectDir, remoteMain, "content/second-change")).toBe(false);
   const sync = await api(origin, token, "GET", `/api/changes/sync?project=${project}`);
   expect(await sync.json()).toEqual({ needed: true });
-  const button = page.getByTestId("get-latest");
-  await expect(button).toBeEnabled();
-
-  await button.click();
+  await syncWithLive(page);
   await expect.poll(() => isAncestor(projectDir, remoteMain, "content/second-change"), { timeout: 30_000 }).toBe(true);
   await expect(page.getByTestId("preview-frame")).toBeVisible();
   await expect(page.frameLocator('[data-testid="preview-frame"]').locator("body")).toContainText("Fresh from main", {

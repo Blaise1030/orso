@@ -210,17 +210,17 @@ function goBack() {
 <template>
   <!-- `app-shell`: the same frame as a project page, see-through in the macOS window. -->
   <div class="app-shell bg-shell relative flex h-full min-h-0 flex-col overflow-hidden" data-testid="app-settings-page">
-    <!-- Floats over the page like the project page's top bar (same gutters, a pill, no fill), so
+    <!-- Floats over the page like the project page's top bar (same gutters), fading out below, so
          the sidebar and settings scroll under it instead of being cut off at its edge. -->
     <header
       :class="[
-        'absolute inset-x-0 top-0 z-30 flex min-h-11 items-center gap-2 py-1.5',
+        'bar-fade absolute inset-x-0 top-0 z-30 flex min-h-[44px] items-center gap-2 py-1.5',
         macDesktop ? 'pr-2 pl-24 fullscreen:px-2' : 'px-2',
       ]"
       :data-tauri-drag-region="macDesktop ? 'deep' : undefined"
       data-testid="app-settings-header"
     >
-      <div class="bg-island/90 border-default shadow-pill flex items-center gap-1 rounded-full border px-1 py-0.5 pe-3 backdrop-blur-xl" data-pill>
+      <div class="flex items-center gap-1 px-1 py-0.5 pe-3" data-pill>
         <UButton
           color="neutral"
           variant="ghost"
@@ -276,7 +276,7 @@ function goBack() {
             :key="section.id"
             color="neutral"
             variant="ghost"
-            active-color="primary"
+            active-color="info"
             active-variant="soft"
             size="sm"
             block
@@ -299,7 +299,7 @@ function goBack() {
           <UButton
             color="neutral"
             variant="ghost"
-            active-color="primary"
+            active-color="info"
             active-variant="soft"
             size="sm"
             block

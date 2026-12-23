@@ -50,6 +50,8 @@ const insetShell = computed(() =>
         :inert="tab !== 'preview'"
         :project-id="project.id"
         :devserver="project.devserver"
+        toolbar-to="#rail-tools"
+        new-page-to="#rail-end"
       />
       <div
         v-show="tab !== 'preview'"

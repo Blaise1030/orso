@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 
 import { startChange, chatCheckpoint } from "../../fixtures/daemon";
-import { expect, expectShared, openChangePanel, openPrMenu, openedUrl, test } from "../../fixtures/orso";
+import { expect, expectNothingToShare, expectShared, openChangePanel, openedUrl, openPrMenu, sharePreview, test } from "../../fixtures/orso";
 
 function git(cwd: string, args: string[]): string {
   return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
@@ -32,7 +32,7 @@ test("shares a preview: push, draft PR, link; re-share advances remote without s
   await startChangeAndCheckpoint(page, orso);
 
   await openChangePanel(page);
-  await page.getByTestId("share-preview").click();
+  await sharePreview(page);
 
   await expectShared(page);
   await openPrMenu(page);
@@ -62,14 +62,14 @@ test("shares a preview: push, draft PR, link; re-share advances remote without s
   expect(localTip).not.toBe(remoteBefore);
 
   await openChangePanel(page);
-  await page.getByTestId("share-preview").click();
+  await sharePreview(page);
   await expect
     .poll(() => git(bareRemote, ["rev-parse", "refs/heads/content/launch-week"]))
     .toBe(localTip);
 
   expect(github.pullsPosts()).toHaveLength(1);
   // Shared and up to date: there is nothing left to push, so Share steps aside.
-  await expect(page.getByTestId("share-preview")).toBeHidden();
+  await expectNothingToShare(page);
   await openPrMenu(page);
   expect(await openedUrl(page, page.getByTestId("pr-link"))).toBe("https://github.com/acme/site/pull/1");
 });
@@ -79,7 +79,7 @@ test("share preview shows push-access error on 403", async ({ page, orso }) => {
   orso.github.setPullsStatus(403);
 
   await openChangePanel(page);
-  await page.getByTestId("share-preview").click();
+  await sharePreview(page);
   // Toasts render in Nuxt UI's (reka-ui) toaster, a region labelled "Notifications (F8)".
   await expect(page.getByRole("region", { name: /Notifications/ })).toContainText("You don't have push access");
 });
@@ -89,6 +89,6 @@ test("share preview prompts sign-in on 401", async ({ page, orso }) => {
   orso.github.setPullsStatus(401);
 
   await openChangePanel(page);
-  await page.getByTestId("share-preview").click();
+  await sharePreview(page);
   await expect(page.getByTestId("share-sign-in")).toBeVisible();
 });

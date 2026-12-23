@@ -49,7 +49,7 @@
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
-  --radius: 0.75rem;
+  --radius: 0.5rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.205 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -133,8 +133,6 @@
 
 /* Compact density: every p-/m-/gap-/h-/size- utility derives from --spacing (default 0.25rem). */
 @theme {
-  /* The landing page header pill's shadow (site/src/styles/global.css --shadow-header-pill). */
-  --shadow-pill: 0 1px 3px rgb(0 0 0 / 0.05), 0 4px 10px rgb(0 0 0 / 0.04);
   --spacing: 0.225rem;
   --text-sm: 0.8125rem;
   --text-sm--line-height: calc(1.125 / 0.8125);
@@ -148,6 +146,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-island: var(--island);
+  --color-bar: var(--bar);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
@@ -262,16 +261,23 @@ file-tree-container {
   initial-value: 0px;
 }
 
-/* The page behind every island: secondary in light mode, near-black in dark so cards lift off it. */
+/* The page behind every island: white in light mode, near-black in dark so cards lift off it. */
 :root {
-  --shell-base: var(--secondary);
+  --shell-base: #fff; /* Not --card: oklch white lands just above 1, which Chromium paints red under bar-fade's blur. */
 }
 .dark {
   --shell-base: var(--background);
 }
-/* Floating islands (pills, cards): white in light mode, a lifted grey over the near-black page in dark. */
+/* The top bar: a little greyer than the white page in light mode, a lifted grey in dark. */
 :root {
-  --island: var(--background);
+  --bar: oklch(0.97 0 0);
+}
+.dark {
+  --bar: var(--island);
+}
+/* Panels and toolbars over the page (chat, details, preview toolbar): white in light mode, a lifted grey over the near-black page in dark. */
+:root {
+  --island: var(--card);
 }
 .dark {
   --island: oklch(0.215 0 0);
@@ -284,11 +290,31 @@ file-tree-container {
   background-color: var(--shell-bg, var(--shell-base));
 }
 .shell-in-task {
-  --shell-bg: color-mix(in oklab, var(--primary) 2.5%, var(--shell-base));
+  --shell-bg: color-mix(in oklab, var(--primary) 1%, var(--shell-base));
 }
 /* A dark background hides a faint tint, so dark mode mixes in more. */
 .dark .shell-in-task {
   --shell-bg: color-mix(in oklab, var(--primary) 5%, var(--shell-base));
+}
+
+/*
+ * For a page's floating header (positioned, with a z-index): the page's colour, see-through and blurred, behind
+ * it and the top bar above it, edge to edge, fading out below so content scrolls away under it instead of being cut off.
+ */
+@utility bar-fade {
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: calc(-1 * var(--shell-top, 0px));
+    bottom: -1.25rem;
+    inset-inline: calc(var(--spacing) * -2);
+    /* In sRGB, so white stays exactly 1 (see --shell-base). */
+    background: color-mix(in srgb, var(--shell-bg, var(--shell-base)) 70%, transparent);
+    backdrop-filter: blur(12px);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent);
+    pointer-events: none;
+  }
 }
 
 /* The window's backdrop: the projects page and a page's frame (top bar, gutters). Solid. */
@@ -309,9 +335,9 @@ file-tree-container {
   font-weight: 500;
 }
 
-/* Floating pills (top bar groups, preview toolbar, page bars): like the landing page header, every control inside is round. */
+/* Floating bars (top bar groups, preview toolbar, page bars): controls inside follow the bar's corner, less its 2px inset. */
 [data-pill] :is(button, a, [data-segment]) {
-  border-radius: 9999px;
+  border-radius: calc(var(--radius) - 2px);
 }
 
 /* `overflow: hidden` boxes are scroll containers the user can't scroll; with the blanket

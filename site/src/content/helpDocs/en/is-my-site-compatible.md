@@ -19,7 +19,7 @@ An existing site works in orso once it meets a few requirements. orso needs no c
 
 | Requirement | Unlocks |
 | --- | --- |
-| Nothing: orso adds its preview bridge to every page it previews | Picking elements, comments on the canvas, page errors and the address bar |
+| Nothing: orso adds its preview bridge to every page it previews | Picking elements, page errors and the address bar |
 | `content` in `orso.yml` ([how](/help/orso-yml-content/)) | The Content tab, with editable entries |
 | A `DESIGN.md` at the repo root | The Design tab |
 | A deploy that records GitHub deployments with an `environment_url` | Preview and **Open live site** links |

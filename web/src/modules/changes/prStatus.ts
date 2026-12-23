@@ -23,6 +23,21 @@ export function prStatusLabel(s: Pick<PrStatus, "state" | "checks">): string {
   return `${state} · ${CHECKS_LABEL[s.checks]}`;
 }
 
+/**
+ * Whether GitHub could put the task live as it stands, in writer words. `label` is short, for the
+ * header; `description` says it in full. Null while GitHub is still working it out, or when it doesn't apply: not shared, sent back, done, or a draft (GitHub calls every draft unmergeable; only its conflicts are real).
+ */
+export function mergeState(s: Pick<PrStatus, "state" | "mergeable" | "mergeableState"> | null): { label: string; description: string; class: string } | null {
+  if (!s || s.state === "merged" || s.state === "closed" || s.state === "changes_requested") return null;
+  if (s.mergeableState === "dirty") return { label: "Conflicts", description: "Has conflicts", class: "text-error" };
+  if (s.state === "draft") return null;
+  if (s.mergeableState === "behind") return { label: "Behind", description: "Behind live site", class: "text-warning" };
+  if (s.mergeableState === "blocked") return { label: "Blocked", description: "Can't publish yet", class: "text-warning" };
+  if (s.mergeable === false) return { label: "Conflicts", description: "Has conflicts", class: "text-error" };
+  if (!s.mergeable) return null;
+  return { label: "Ready", description: "Ready to publish", class: "text-success" };
+}
+
 /** A task's place in the review flow: its PR state, or not shared yet (no PR). */
 export type TaskState = PrState | "unshared";
 

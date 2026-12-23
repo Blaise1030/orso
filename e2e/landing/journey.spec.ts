@@ -18,6 +18,7 @@ import { test, type Frame, type Page } from "@playwright/test";
 
 import { Demo, loadTheme } from "./demokit/demokit";
 import { pushPullHead } from "../fixtures/daemon";
+import { showTask } from "../fixtures/orso";
 import { openContext, POST, POST_FILE, previewReady, project, settle, startDemo, TASK, type Scheme } from "./demo";
 
 const VP = { width: 1440, height: 810 };
@@ -110,7 +111,9 @@ test("orso journey demo", async ({ browser }) => {
     demo = new Demo(page, { theme: loadTheme(THEME) });
 
     await beat("start a task", "Start a task for each change", async () => {
-      await demo.click(page.getByTestId("header-new-task"));
+      await showTask(page);
+      await demo.click(page.getByTestId("changes-menu"));
+      await demo.click(page.getByTestId("new-change"));
       await demo.zoomTo(page.getByRole("dialog"), { scale: 1.6 });
       await demo.type(page.getByTestId("new-change-title"), TASK.title);
       await demo.click(page.getByTestId("new-change-description"));
@@ -184,6 +187,8 @@ test("orso journey demo", async ({ browser }) => {
     env.github.setPrStatus({ draft: false, deployment: { environment_url: `${previewOrigin}/blog/${TASK.slug}/` } });
 
     await beat("share", "Share it for review in one click", async () => {
+      await showTask(page);
+      await demo.click(page.getByTestId("task-status"));
       await demo.click(page.getByTestId("share-preview"));
       await page.locator('[data-testid="task-status"]:not([data-state="unshared"])').waitFor({ timeout: 60_000 });
       await demo.zoomTo(page.getByTestId("task-status"), { scale: 1.8, padding: 120 });
@@ -218,6 +223,7 @@ test("orso journey demo", async ({ browser }) => {
     await settle(page, 800);
 
     await beat("approved", "Approved? Publish it", async () => {
+      await showTask(page);
       await demo.click(page.getByTestId("task-status"));
       await demo.pause(700);
       // The stub can't merge: press Publish visually, then cut to the merged state.
@@ -240,6 +246,7 @@ test("orso journey demo", async ({ browser }) => {
     await settle(page, 800);
 
     await beat("published", "Live on your site", async () => {
+      await showTask(page);
       await demo.click(page.getByTestId("task-status"));
       await demo.pause(2400);
     });

@@ -8,6 +8,7 @@ test("Plugins stays hidden until turned on in Settings, and stays on after a rel
   await expect(page.getByTestId("project-rail")).toBeVisible({ timeout: 60_000 });
 
   // Off by default: no tab, and a direct link lands on the first tab instead.
+  await page.getByTestId("rail-tabs").click();
   await expect(page.getByTestId("workspace-tab-content")).toBeVisible();
   await expect(page.getByTestId("workspace-tab-plugins")).toHaveCount(0);
   await page.goto(`${origin}/p/${projectId}/plugins`);
@@ -23,6 +24,7 @@ test("Plugins stays hidden until turned on in Settings, and stays on after a rel
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await page.goBack();
+  await page.getByTestId("rail-tabs").click();
   await expect(page.getByTestId("workspace-tab-plugins")).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __sameLoad?: boolean }).__sameLoad)).toBe(true);
   await expect
@@ -35,6 +37,7 @@ test("Plugins stays hidden until turned on in Settings, and stays on after a rel
   // A relaunch is a new origin with empty local storage: the daemon's copy brings it back.
   await page.evaluate(() => localStorage.clear());
   await page.goto(`${origin}/p/${projectId}/preview`);
+  await page.getByTestId("rail-tabs").click({ timeout: 60_000 });
   await expect(page.getByTestId("workspace-tab-plugins")).toBeVisible({ timeout: 60_000 });
 
   // Turned off elsewhere (the daemon's copy) while this window still has it on: opening the
@@ -42,5 +45,7 @@ test("Plugins stays hidden until turned on in Settings, and stays on after a rel
   await api(origin, token, "PUT", "/api/setup/features", { enabled: [] });
   await page.goto(`${origin}/p/${projectId}/plugins`);
   await expect(page).toHaveURL(new RegExp(`/p/${projectId}/preview$`), { timeout: 30_000 });
+  await page.getByTestId("rail-tabs").click();
+  await expect(page.getByTestId("workspace-tab-content")).toBeVisible();
   await expect(page.getByTestId("workspace-tab-plugins")).toHaveCount(0);
 });

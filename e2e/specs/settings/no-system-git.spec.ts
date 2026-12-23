@@ -18,6 +18,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 import { repoRoot, startorso, type orsoEnv } from "../../fixtures/daemon";
+import { openTasks } from "../../fixtures/orso";
 
 let orso: orsoEnv;
 let stopped = false;
@@ -89,7 +90,8 @@ test("onboarding, the starter and an assistant commit never run a git from PATH"
   await page.getByRole("button", { name: "Skip tour" }).click();
 
   // Edits go on a task: start one, then ask the assistant for a change and a commit.
-  await page.getByRole("button", { name: "New task" }).click();
+  await openTasks(page);
+  await page.getByTestId("new-change").click();
   await page.getByTestId("new-change-title").fill("A first note");
   await page.getByTestId("new-change-submit").click();
   await page.getByRole("button", { name: "Open assistant" }).click();

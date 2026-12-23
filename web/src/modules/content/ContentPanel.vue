@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, provide, ref, watch } from "vue";
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, provide, ref, watch, nextTick } from "vue";
 import { useElementBounding, useWindowSize } from "@vueuse/core";
 import { toast } from "@/lib/toast";
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter } from "vue-router";
 import type { DropdownMenuItem, ModalProps, SplitterItem, TableColumn, TabsItem } from "@nuxt/ui";
 import UAlert from "@nuxt/ui/components/Alert.vue";
-import UBadge from "@nuxt/ui/components/Badge.vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UCard from "@nuxt/ui/components/Card.vue";
 import UDropdownMenu from "@nuxt/ui/components/DropdownMenu.vue";
@@ -28,7 +27,8 @@ import type { Change, ContentCollection, ContentNavNode } from "@/core/types";
 import EntryList from "./EntryList.vue";
 import MediaLibrary from "./MediaLibrary.vue";
 import ContentNavNodes from "./ContentNavNodes.vue";
-import { entryActions, type EntryAction } from "./entryList";
+import { filterEntries } from "./entryList";
+import { useEntryView } from "./entryView";
 import { humanize } from "./labels";
 import FrontmatterForm from "./FrontmatterForm.vue";
 import { diffDraft, sameValue } from "./draft";
@@ -172,9 +172,9 @@ async function confirmLifecycle() { try { await store.confirmLifecycle(); showIn
 const currentBranch = () => changes.active?.branch ?? changes.defaultBranch;
 /** The collections sidebar and the editor; panel ids and the auto-save id match the old resizable layout. */
 const splitter = ref<{ panelsRef: ({ collapse?: () => void; expand?: () => void } | undefined)[] } | null>(null);
-const COLLECTIONS_PANEL: SplitterItem = { id: "content-collections", slot: "collections", order: 1, defaultSize: 16, minSize: 10, maxSize: 30, collapsible: true, collapsedSize: 0 };
+const COLLECTIONS_PANEL: SplitterItem = { id: "content-collections", slot: "collections", order: 1, defaultSize: 20, minSize: 14, maxSize: 35, collapsible: true, collapsedSize: 0 };
 const EDITOR_PANEL: SplitterItem = { id: "content-editor", slot: "editor", order: 2, defaultSize: 80, minSize: 40 };
-/** The sidebar's filter; it matches the name the writer reads, not the raw collection id. */
+/** The sidebar's filter: collections by the name the writer reads, and the open collection's entries. */
 const collectionQuery = ref("");
 const validNames = computed(() => new Set(validCollections.value.map(c => c.name)));
 
@@ -183,15 +183,22 @@ const validNames = computed(() => new Set(validCollections.value.map(c => c.name
  * its own name matches, else with just its matching entries.
  */
 function filterNav(nodes: ContentNavNode[], q: string): ContentNavNode[] {
-  const matches = (n: ContentNavNode) => !q || (n.label || humanize(n.name)).toLowerCase().includes(q);
+  const matches = (n: ContentNavNode) => navMatches(n, q);
   return nodes.flatMap((n): ContentNavNode[] => {
     if (n.type === "group") {
       const children = filterNav(n.children ?? [], matches(n) ? "" : q);
       return children.length ? [{ ...n, children }] : [];
     }
-    return validNames.value.has(n.name) && matches(n) ? [n] : [];
+    const hasEntry = n.name === activeCollection.value?.name && filterEntries(entryRows.value, collectionQuery.value, activeCollection.value.view).length > 0;
+    return validNames.value.has(n.name) && (matches(n) || hasEntry) ? [n] : [];
   });
 }
+const navMatches = (n: { name: string; label?: string | null }, q: string) => !q || (n.label || humanize(n.name)).toLowerCase().includes(q);
+/** The open collection's entries are filtered too, unless its own name is the match. */
+const entryQuery = computed(() => {
+  const c = activeCollection.value;
+  return c && navMatches(c, collectionQuery.value.trim().toLowerCase()) ? "" : collectionQuery.value;
+});
 
 const filteredNav = computed(() => {
   const q = collectionQuery.value.trim().toLowerCase();
@@ -206,7 +213,6 @@ const filteredNav = computed(() => {
 });
 
 const sidebarOpen = ref(true);
-const fieldsOpen = ref(true);
 function toggleSidebar() {
   const panel = splitter.value?.panelsRef[0];
   if (sidebarOpen.value) panel?.collapse?.(); else panel?.expand?.();
@@ -216,11 +222,11 @@ function toggleSidebar() {
 const PREVIEW_PANEL: SplitterItem = { id: "content-split-preview", slot: "split-preview", order: 3, sizeUnit: "px", defaultSize: 480, minSize: 360 };
 const showSplit = computed(() => splitPreview.value && !!store.entry && openEntryCollection.value?.hasPreviewPath === true);
 const panels = computed<SplitterItem[]>(() => [
-  ...(editing.value ? [] : [COLLECTIONS_PANEL]),
+  COLLECTIONS_PANEL,
   EDITOR_PANEL,
   ...(showSplit.value ? [PREVIEW_PANEL] : []),
 ]);
-function panelToggled(index: number, open: boolean) { if (!editing.value && index === 0) sidebarOpen.value = open; }
+function panelToggled(index: number, open: boolean) { if (index === 0) sidebarOpen.value = open; }
 /** JSON, TOML, datagrid, and list files edit structured fields in the page. Code and raw edit the whole file. */
 const listing = computed(() => !!openEntryCollection.value?.list || store.entry?.kind === "datagrid");
 const codeFile = computed(() => store.entry?.kind === "code" || store.entry?.kind === "raw");
@@ -231,13 +237,24 @@ const pageFields = computed(() => {
 /** Markdown, MDX, and YAML edit the body in the page and the fields beside it. */
 const hasFieldsPanel = computed(() => !!store.descriptor && !!store.entry && !pageFields.value && !codeFile.value);
 const history = useContentHistoryStore();
-const tab = ref<"fields" | "history">("fields");
-/** JSON entries edit their fields in the page, so their side panel only has History. */
-const sideTab = computed(() => (hasFieldsPanel.value ? tab.value : "history"));
-const sideTabs = computed<TabsItem[]>(() => [
-  ...(hasFieldsPanel.value ? [{ label: "Fields", icon: "i-hugeicons-text-creation", value: "fields", slot: "fields" }] : []),
-  { label: "History", icon: "i-hugeicons-clock-04", value: "history", slot: "history" },
-]);
+type EntryTab = "form" | "content" | "history";
+/** The writer's choice, kept from entry to entry. */
+const tab = ref<EntryTab>("form");
+/** Markdown has a form and a body; data files are only a form, code files only their text. A new entry has no history. */
+const entryTabs = computed<TabsItem[]>(() => (store.entry && store.descriptor ? [
+  ...(codeFile.value ? [] : [{ label: "Form", icon: "i-hugeicons-text-creation", value: "form" }]),
+  ...(hasFieldsPanel.value || codeFile.value ? [{ label: "Content", icon: "i-hugeicons-file-01", value: "content" }] : []),
+  ...(store.creating ? [] : [{ label: "History", icon: "i-hugeicons-clock-04", value: "history" }]),
+] : []));
+const activeTab = computed(() => (entryTabs.value.some(t => t.value === tab.value) ? tab.value : entryTabs.value[0]?.value));
+// A refused save marks its fields in the form, so bring the form up.
+watch(() => Object.keys(store.fieldErrors).length, count => { if (count) tab.value = "form"; });
+/** The browser can't point at an invalid field on a hidden tab: show the form, then let it ask again. */
+function showInvalid() {
+  if (activeTab.value === "form") return;
+  tab.value = "form";
+  void nextTick(() => editorForm.value?.reportValidity());
+}
 const entryKey = computed(() => (store.entry ? `${store.entry.collection}/${store.entry.id}` : null));
 /** One entry form per entry (and language for field translations), so controls remount cleanly. */
 const formKey = computed(() => {
@@ -288,7 +305,7 @@ async function commitSlug() {
   catch { /* recorded on the store; the draft stays */ }
 }
 // History loads the first time its tab shows an entry; another entry drops the open version.
-watch(() => [entryKey.value, sideTab.value] as const, ([key, side], old) => {
+watch(() => [entryKey.value, activeTab.value] as const, ([key, side], old) => {
   if (key !== old?.[0]) history.close();
   const e = store.entry;
   if (e && !store.creating && side === "history" && history.key !== key) void history.open(props.projectId, e.collection, e.id);
@@ -310,6 +327,7 @@ function applyRestore() {
   confirmRestore.value = false;
   if (!history.version) return;
   store.restoreVersion(history.version);
+  tab.value = codeFile.value ? "content" : "form";
   void history.select(null);
 }
 const wordCount = computed(() => {
@@ -322,16 +340,12 @@ const editing = computed(() => !!props.entry || store.creating);
 /** The collection the URL names, when the sidebar is willing to show it. */
 const activeCollection = computed(() => validCollections.value.find(c => c.name === props.collection) ?? null);
 const singletonOf = (name: string) => store.collections.find(c => c.name === name)?.singleton ?? null;
-/** A singleton's back link returns to the collection index; a list's returns to its own list. */
+/** Where closing an entry lands: its collection, or the index for a singleton. */
 const backTo = computed(() => contentPath(props.projectId, props.collection && singletonOf(props.collection) ? undefined : props.collection));
-const backLabel = computed(() => props.collection && !singletonOf(props.collection) ? `Back to all ${props.collection}` : "Back to all content");
-function backToList() {
-  if (store.creating) { store.discardCreate(); return; }
-  void router.push(backTo.value);
-}
 /** Unsupported collections are left out of the tree and reported once in a toast; ones waiting for the preview stay listed. */
 const unsupported = (c: ContentCollection) => c.supportedForEditing === false;
 const validCollections = computed(() => store.collections.filter(c => !unsupported(c)));
+const { rows: entryRows, menu: entryMenu, filterCount } = useEntryView(activeCollection, () => store.entries);
 let reportedInvalid = "";
 watch(() => store.collections, collections => {
   const invalid = collections.filter(unsupported);
@@ -364,39 +378,28 @@ function openEntry(collection: string, id: string) {
 function openCollection(c: ContentCollection) {
   void router.push(contentPath(props.projectId, c.name, c.singleton ?? undefined));
 }
+/** The open collection's entries, folded away by the writer; another collection opens unfolded. */
+const entriesFolded = ref(false);
+watch(() => props.collection, () => { entriesFolded.value = false; });
 /** The Media page (the project's media library) shows in place of a collection's list. */
 const mediaOpen = ref(false);
 // It closes when an entry opens or another collection is chosen; the index's redirects keep it.
 watch(editing, open => { if (open) mediaOpen.value = false; });
 watch(() => props.projectId, () => { mediaOpen.value = false; });
 async function openMedia() {
-  if (store.creating) store.discardCreate();
+  if (store.creating) { if (!store.canLeave()) return; }
   // Leave the entry first; a draft that must not be left keeps the editor open.
   else if (props.entry && await router.push(backTo.value)) return;
   mediaOpen.value = true;
 }
 function openNavLeaf(node: ContentNavNode) {
+  const media = mediaOpen.value;
   mediaOpen.value = false;
+  // The open collection only folds and unfolds: the entry beside it stays open.
+  if (node.name === props.collection) { entriesFolded.value = !media && !entriesFolded.value; return; }
   const c = store.collections.find(x => x.name === node.name);
   if (c) openCollection(c);
   else void router.push(contentPath(props.projectId, node.name));
-}
-/** The row menu: the entry opens, shares, or deletes exactly as it did in the tree. */
-function rowActions(id: string): EntryAction[] {
-  const collection = props.collection ?? "";
-  const path = store.entries.find(e => e.id === id)?.path;
-  return entryActions({
-    singleton: !!singletonOf(collection),
-    path,
-    dirty: store.dirty,
-    allowDelete: store.collections.find(c => c.name === collection)?.operations?.delete !== false,
-    handlers: {
-      open: () => openEntry(collection, id),
-      copyLink: () => void copy(new URL(contentPath(props.projectId, collection, id), location.origin).href, "Link"),
-      copyPath: () => { if (path) void copy(path, "File path"); },
-      remove: () => void deleteFor(collection, id),
-    },
-  });
 }
 /** The URL names the open collection and entry; without one, restore the last list or open the first. */
 async function follow(collection?: string, id?: string) {
@@ -417,16 +420,6 @@ async function follow(collection?: string, id?: string) {
   if (id && store.entry?.id !== id) await store.selectEntry(id);
 }
 watch(() => [props.collection, props.entry, props.projectId] as const, ([collection, id]) => void follow(collection, id), { immediate: true });
-/** Opens the entry, then starts its delete; leaving a draft is confirmed first. */
-async function deleteFor(collection: string, id: string) {
-  await router.push(contentPath(props.projectId, collection, id));
-  await follow(collection, id);
-  if (store.entry?.collection === collection && store.entry.id === id) void store.startLifecycle();
-}
-async function copy(text: string, what: string) {
-  try { await navigator.clipboard.writeText(text); toast.success(`${what} copied`); }
-  catch { toast.error(`Could not copy the ${what.toLowerCase()}`); }
-}
 /** Create is offered for multi-entry collections; this is why it is disabled, or null when it is not. */
 function createBlocked(collection: ContentCollection): string | null {
   if (collection.singleton) return null;
@@ -436,7 +429,17 @@ function createBlocked(collection: ContentCollection): string | null {
   return "reason" in start ? start.reason : null;
 }
 /** A new entry opens as an unsaved draft; Save creates the file. */
-function newEntry(name: string, folder?: string) { store.startCreate(name, folder); }
+async function newEntry(name: string, folder?: string) {
+  mediaOpen.value = false;
+  // Close the open entry first; a draft that must not be left keeps the editor open.
+  if (props.entry) {
+    if (await router.push(contentPath(props.projectId, name))) return;
+    await nextTick();
+  }
+  store.startCreate(name, folder);
+  // Its name and required fields come first.
+  tab.value = "form";
+}
 /**
  * Saved image links are shown from the project's files: media library URLs (`/uploads/a.png`)
  * from the media folder, entry-relative links from beside the entry.
@@ -464,7 +467,7 @@ const differenceColumns: TableColumn<Difference>[] = [
   { id: "current", header: "On disk now", cell: ({ row }) => show(row.original.current) },
 ];
 // The editor is a CSS container, so `fixed` would still place the bar against it, not the screen.
-const editorForm = ref<HTMLElement | null>(null);
+const editorForm = ref<HTMLFormElement | null>(null);
 const { left: editorLeft, width: editorWidth } = useElementBounding(editorForm);
 const { width: screenWidth } = useWindowSize();
 /** The unsaved-changes bar's centre within the editor: the screen's centre, kept inside the editor. */
@@ -491,15 +494,16 @@ function askAI(text: string) {
     <USplitter
       ref="splitter"
       :items="panels"
-      auto-save-id="content-sidebar"
+      auto-save-id="content-entries"
       class="h-full min-h-0 overflow-hidden"
-      :class="showSplit && 'pe-[max(0.45rem,var(--shell-chat,0px))]'"
+      :class="showSplit && 'pe-(--shell-chat)'"
       :ui="{ handle: 'flex items-center justify-center' }"
       @collapse="panelToggled($event, false)"
       @expand="panelToggled($event, true)"
     >
       <template #collections>
-        <nav class="flex h-full min-h-0 w-full min-w-0 flex-col gap-2 px-1.5 pb-2" aria-label="Content collections" data-testid="content-collections-sidebar">
+        <!-- The panel runs under the top bar and the chat, with or without an entry, so its columns never jump; each pads itself. -->
+        <nav class="flex h-full min-h-0 w-full min-w-0 flex-col gap-2 px-1.5 pt-(--shell-top) pb-2" data-full-bleed aria-label="Content collections" data-testid="content-collections-sidebar">
           <div class="flex h-11 shrink-0 items-center gap-1.5">
             <UInput
               v-model="collectionQuery"
@@ -507,15 +511,31 @@ function askAI(text: string) {
               size="sm"
               class="min-w-0 flex-1"
               data-testid="content-collection-filter"
-              placeholder="Filter collections"
-              aria-label="Filter collections"
+              placeholder="Filter content"
+              aria-label="Filter content"
             />
             <UButton type="button" color="neutral" variant="ghost" square icon="i-hugeicons-sidebar-left" class="text-muted shrink-0" :aria-label="sidebarOpen ? 'Hide collections' : 'Show collections'" :title="sidebarOpen ? 'Hide collections' : 'Show collections'" data-testid="content-toggle-sidebar" @click="toggleSidebar" />
           </div>
+          <UDropdownMenu v-if="entryMenu.length" :items="entryMenu" :modal="false" :content="{ align: 'start' }" :ui="{ content: 'min-w-48' }">
+            <UButton
+              type="button"
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              icon="i-hugeicons-filter"
+              :label="filterCount ? `Sort and filter (${filterCount})` : 'Sort and filter'"
+              class="text-muted -mt-2 shrink-0 justify-start"
+              :aria-label="filterCount ? `Sort and filter, ${filterCount} on` : 'Sort and filter'"
+              data-testid="content-filter-menu"
+            />
+            <template #item-trailing="{ item }">
+              <span v-if="typeof item.count === 'number'" class="text-muted text-xs tabular-nums">{{ item.count }}</span>
+            </template>
+          </UDropdownMenu>
           <UButton
             v-if="store.media.length"
             type="button"
-            color="neutral"
+            :color="mediaOpen ? 'info' : 'neutral'"
             :variant="mediaOpen ? 'soft' : 'ghost'"
             size="sm"
             icon="i-hugeicons-image-01"
@@ -530,8 +550,25 @@ function askAI(text: string) {
               :nodes="filteredNav"
               :selected="store.selectedCollection"
               :filtering="!!collectionQuery.trim()"
+              :folded="entriesFolded"
               @open="openNavLeaf"
-            />
+            >
+              <template #entries>
+                <EntryList
+                  v-if="activeCollection && !activeCollection.singleton"
+                  :collection="activeCollection"
+                  :entries="store.entries"
+                  :rows="entryRows"
+                  :query="entryQuery"
+                  :filtered="filterCount > 0"
+                  :current="entry"
+                  :loading="store.loading"
+                  :create-hint="createBlocked(activeCollection)"
+                  @open="openEntry(activeCollection.name, $event)"
+                  @create="newEntry(activeCollection.name, $event)"
+                />
+              </template>
+            </ContentNavNodes>
             <p v-if="!filteredNav.length" class="text-dimmed px-3 py-2 text-xs" data-testid="content-collections-empty">No matches</p>
           </div>
         </nav>
@@ -544,7 +581,7 @@ function askAI(text: string) {
       </template>
       <template #editor>
       <div class="@container/inset h-full min-h-0 w-full min-w-0 overflow-hidden">
-      <div v-if="!editing" class="flex h-full min-h-0 flex-col">
+      <div v-if="!editing" class="flex h-full min-h-0 flex-col pt-(--shell-top) pe-(--shell-chat)">
         <UAlert v-if="store.error" role="alert" color="error" variant="subtle" icon="i-hugeicons-alert-circle" :description="store.error" class="mx-4 mb-2 w-auto" />
         <MediaLibrary
           v-if="mediaOpen && store.media.length"
@@ -557,21 +594,6 @@ function askAI(text: string) {
             <UButton type="button" color="neutral" variant="ghost" square icon="i-hugeicons-sidebar-left" class="text-muted shrink-0" aria-label="Show collections" title="Show collections" data-testid="content-toggle-sidebar" @click="toggleSidebar" />
           </template>
         </MediaLibrary>
-        <EntryList
-          v-else-if="activeCollection"
-          class="min-h-0 flex-1"
-          :collection="activeCollection"
-          :entries="store.entries"
-          :loading="store.loading"
-          :create-hint="createBlocked(activeCollection)"
-          :actions="rowActions"
-          @open="openEntry(activeCollection.name, $event)"
-          @create="newEntry(activeCollection.name, $event)"
-        >
-          <template v-if="!sidebarOpen" #leading>
-            <UButton type="button" color="neutral" variant="ghost" square icon="i-hugeicons-sidebar-left" class="text-muted shrink-0" aria-label="Show collections" title="Show collections" data-testid="content-toggle-sidebar" @click="toggleSidebar" />
-          </template>
-        </EntryList>
         <template v-else>
           <div v-if="!sidebarOpen" class="flex shrink-0 items-center px-2 pt-1.5">
             <UButton type="button" color="neutral" variant="ghost" square icon="i-hugeicons-sidebar-left" class="text-muted" aria-label="Show collections" title="Show collections" data-testid="content-toggle-sidebar" @click="toggleSidebar" />
@@ -593,22 +615,21 @@ function askAI(text: string) {
             </template>
           </UEmpty>
           <p v-else-if="store.loading" class="text-muted px-4 text-sm">Loading content…</p>
+          <UEmpty v-else-if="activeCollection" variant="naked" icon="i-hugeicons-file-01" :description="store.entries.length ? 'Choose an entry.' : 'No entries yet.'" class="h-full" data-testid="content-choose-entry" />
           <UEmpty v-else variant="naked" icon="i-hugeicons-file-01" description="Choose a collection." class="h-full" data-testid="content-choose-collection" />
         </template>
       </div>
-      <form v-else ref="editorForm" class="relative flex h-full min-h-0 flex-col" :data-testid="store.entry && store.descriptor ? 'content-form' : undefined" @submit.prevent="store.entry && store.descriptor && !store.readOnlyReason && save()" @keydown.esc="history.selectedSha && history.select(null)">
+      <form v-else ref="editorForm" class="relative flex h-full min-h-0 flex-col" :data-testid="store.entry && store.descriptor ? 'content-form' : undefined" @invalid.capture="showInvalid" @submit.prevent="store.entry && store.descriptor && !store.readOnlyReason && save()" @keydown.esc="history.selectedSha && history.select(null)">
       <!-- Beside the split preview the editor isn't under the chat, so the bar only stops short of the chat without it. -->
       <header
-        class="pointer-events-none absolute start-2 top-(--shell-top) z-10 flex items-center justify-between gap-2"
+        class="bar-fade pointer-events-none absolute start-2 top-(--shell-top) z-10 flex items-center justify-between gap-2 pt-1.5"
         :class="showSplit ? 'end-2' : 'end-[max(0.45rem,var(--shell-chat,0px))]'"
-        data-full-bleed
       >
-        <div class="bg-island/90 backdrop-blur-xl border border-default rounded-full shadow-pill flex items-center px-1 py-0.5 pointer-events-auto min-w-0 gap-1 ps-2 pe-2" data-pill>
-        <UButton type="button" color="neutral" variant="ghost" size="sm" square icon="i-hugeicons-arrow-left-01" :aria-label="backLabel" :title="backLabel" data-testid="content-back" @click="backToList" />
+        <div class="flex items-center px-1 py-0.5 pointer-events-auto min-w-0 gap-1 ps-2 pe-2" data-pill>
+        <UButton v-if="!sidebarOpen" type="button" color="neutral" variant="ghost" size="sm" square icon="i-hugeicons-sidebar-left" class="text-muted" aria-label="Show collections" title="Show collections" data-testid="content-toggle-sidebar" @click="toggleSidebar" />
         <template v-if="store.entry">
           <div class="flex min-w-0 items-center gap-1 px-1">
-            <h2 class="text-highlighted truncate text-sm font-medium" data-testid="content-entry-title">{{ humanize(store.entry.id) }}</h2>
-            <UBadge color="neutral" variant="subtle" size="sm" icon="i-hugeicons-git-branch" :label="store.entry.branch || 'No branch'" class="hidden min-w-0 truncate @xl/inset:inline-flex" :title="`${store.entry.path} · ${store.entry.branch || 'No branch'}`" />
+            <h2 class="text-highlighted truncate text-sm font-medium" :title="[store.entry.path, store.entry.branch].filter(Boolean).join(' · ')" data-testid="content-entry-title">{{ humanize(store.entry.id) }}</h2>
           </div>
           <UDropdownMenu v-if="locales.length" :items="localeMenu" :content="{ align: 'start' }" :ui="{ content: 'min-w-48' }">
             <UButton
@@ -627,8 +648,8 @@ function askAI(text: string) {
         </template>
         </div>
         <template v-if="store.entry">
-          <div class="bg-island/90 backdrop-blur-xl border border-default rounded-full shadow-pill flex items-center px-1 py-0.5 pointer-events-auto ml-auto shrink-0 gap-1 empty:hidden" data-pill>
-            <span v-if="wordCount !== null" class="text-muted hidden px-2 text-xs @lg/inset:inline" data-testid="content-word-count">{{ wordCount }} {{ wordCount === 1 ? "word" : "words" }}</span>
+          <div class="flex items-center px-1 py-0.5 pointer-events-auto ml-auto shrink-0 gap-1 empty:hidden" data-pill>
+            <span v-if="wordCount !== null && activeTab === 'content'" class="text-muted hidden px-2 text-xs @lg/inset:inline" data-testid="content-word-count">{{ wordCount }} {{ wordCount === 1 ? "word" : "words" }}</span>
             <UButton
               v-if="openEntryCollection?.hasPreviewPath === true"
               type="button"
@@ -645,12 +666,24 @@ function askAI(text: string) {
               @click="splitPreview = !splitPreview"
             />
             <UButton v-if="canRemove" type="button" color="neutral" variant="ghost" size="sm" square icon="i-hugeicons-delete-02" class="text-muted hover:text-error hover:bg-error/10" aria-label="Delete" data-testid="content-delete" :disabled="store.dirty" :title="store.dirty ? 'Save or discard your changes first' : 'Delete'" @click="store.startLifecycle()" />
-            <UButton v-if="hasFieldsPanel" type="button" color="neutral" variant="ghost" size="sm" square icon="i-hugeicons-sidebar-right" class="text-muted" :aria-label="fieldsOpen ? 'Hide fields' : 'Show fields'" :title="fieldsOpen ? 'Hide fields' : 'Show fields'" :aria-pressed="fieldsOpen" data-testid="content-toggle-fields" @click="fieldsOpen = !fieldsOpen" />
+            <UTabs
+              v-if="entryTabs.length > 1"
+              :items="entryTabs"
+              :model-value="activeTab"
+              :content="false"
+              size="xs"
+              color="neutral"
+              variant="pill"
+              class="shrink-0"
+              :ui="{ list: 'p-0.5', indicator: 'inset-y-0.5 bg-info/15 shadow-none', trigger: 'px-2 py-1 data-[state=active]:text-info', leadingIcon: 'size-3.5' }"
+              data-testid="content-tabs"
+              @update:model-value="tab = $event as EntryTab"
+            />
           </div>
         </template>
       </header>
       <div class="relative min-h-0 flex-1">
-      <div class="h-full overflow-auto pt-[calc(var(--shell-top,0px)+2.7rem)] [container-type:size]" :class="showSplit ? undefined : 'pe-(--shell-chat)'">
+      <div class="h-full overflow-auto pt-[calc(var(--shell-top,0px)+3.1rem)] [container-type:size]" :class="showSplit ? undefined : 'pe-(--shell-chat)'">
       <div class="flex flex-col gap-3 px-4 empty:hidden">
         <UAlert v-if="store.error" role="alert" color="error" variant="subtle" icon="i-hugeicons-alert-circle" :description="store.error" />
         <p v-if="store.loading" class="text-muted text-sm">Loading content…</p>
@@ -678,62 +711,38 @@ function askAI(text: string) {
         </template>
       </div>
       <template v-if="store.entry">
-        <div v-if="store.descriptor" class="@container flex min-h-full">
-          <div class="flex min-h-full w-full flex-col gap-3 @3xl:flex-row">
-          <aside
-            v-show="!hasFieldsPanel || fieldsOpen"
-            class="bg-default border border-default mt-4 ms-2 me-2 min-w-0 rounded-lg px-3 pt-3 pb-3 @3xl:order-2 @3xl:w-80 @3xl:shrink-0 @3xl:self-start"
-            :class="{ 'order-2': !hasFieldsPanel }"
-            data-testid="content-side"
-          >
-            <UTabs :items="sideTabs" :model-value="sideTab" size="sm" color="neutral" variant="pill" class="w-full" :ui="{ root: 'items-stretch', trigger: 'flex-1 justify-center data-[state=active]:text-highlighted' }" @update:model-value="tab = $event as 'fields' | 'history'">
-              <template #fields>
-                <div data-testid="content-fields">
-                  <UFormField
-                    v-if="canRenameEntry"
-                    label="Slug"
+        <!-- The tabs hide rather than unmount, so the draft's inputs and cursor survive switching. -->
+        <div v-if="store.descriptor" class="@container mx-auto w-full px-4 pt-4 pb-8" :class="activeTab === 'content' ? 'ps-10' : !(activeTab === 'history' && history.version) && 'max-w-3xl'">
+          <div v-show="activeTab === 'form'" data-testid="content-form-tab">
+          <div v-if="hasFieldsPanel" data-testid="content-fields">
+              <UFormField
+                v-if="canRenameEntry"
+                label="Slug"
+                required
+                :help="store.creating ? 'The page\'s address. Nothing is saved until you save.' : 'The page\'s address. Renaming moves the file and updates links.'"
+                :ui="{ label: 'text-xs' }"
+                class="mb-2"
+                data-testid="content-slug-field"
+              >
+                <div class="flex gap-1">
+                  <UInput
+                    v-if="store.creating"
+                    id="content-slug"
+                    :model-value="store.creation?.slug"
+                    data-testid="content-slug"
                     required
-                    :help="store.creating ? 'The page\'s address. Nothing is saved until you save.' : 'The page\'s address. Renaming moves the file and updates links.'"
-                    :ui="{ label: 'text-xs' }"
-                    class="mb-2"
-                    data-testid="content-slug-field"
-                  >
-                    <div class="flex gap-1">
-                      <UInput
-                        v-if="store.creating"
-                        id="content-slug"
-                        :model-value="store.creation?.slug"
-                        data-testid="content-slug"
-                        required
-                        aria-required="true"
-                        size="sm"
-                        class="flex-1"
-                        @update:model-value="store.setCreateSlug(String($event))"
-                      />
-                      <UInput v-else id="content-slug" v-model="slugDraft" data-testid="content-slug" required aria-required="true" size="sm" class="flex-1" @keydown.enter.prevent="commitSlug" />
-                      <UButton v-if="!store.creating && slugDirty" type="button" size="sm" label="Rename" data-testid="content-slug-apply" :disabled="store.saving || !slugDraft.trim()" @click="commitSlug" />
-                    </div>
-                  </UFormField>
-                  <p v-else-if="showGeneratedName" class="text-muted mb-2 text-xs" data-testid="content-filename">{{ store.entry?.id }}</p>
-                  <FrontmatterForm :key="formKey" :descriptor="store.descriptor" :model-value="store.draftFields" :errors="store.fieldErrors" @update:model-value="store.draftFields = $event as Record<string, unknown>" />
+                    aria-required="true"
+                    size="sm"
+                    class="flex-1"
+                    @update:model-value="store.setCreateSlug(String($event))"
+                  />
+                  <UInput v-else id="content-slug" v-model="slugDraft" data-testid="content-slug" required aria-required="true" size="sm" class="flex-1" @keydown.enter.prevent="commitSlug" />
+                  <UButton v-if="!store.creating && slugDirty" type="button" size="sm" label="Rename" data-testid="content-slug-apply" :disabled="store.saving || !slugDraft.trim()" @click="commitSlug" />
                 </div>
-              </template>
-              <template #history>
-                <VersionsList :versions="history.versions" :selected-sha="history.selectedSha" :loading="history.loading" :error="history.error" @select="history.select($event)" @retry="history.reload()" />
-              </template>
-            </UTabs>
-          </aside>
-          <div class="min-w-0 flex-1 px-4 pt-2 pb-8 @3xl:order-1 @3xl:px-6">
-          <div class="mx-auto w-full" :class="{ 'max-w-3xl': !history.version }">
-          <VersionDiff v-if="history.version" :path="history.version.path" :old-source="history.version.source" :new-source="store.entry.source" :dirty="versionDirty" :can-restore="!restoreReason" :restore-reason="restoreReason" @back="history.select(null)" @restore="restore" />
-          <MarkdownBodyEditor v-else-if="hasFieldsPanel" :key="`${store.entry.collection}/${store.entry.id}`" :body="store.draftBody" :original="store.entry.body ?? ''" :kind="store.entry.kind as 'markdown' | 'mdx'" :rich="store.richBody" :resolve-image="resolveImage" @change="store.setBody($event.body)" @ask="askAI" />
-          <textarea
-            v-else-if="codeFile"
-            class="border-default bg-default min-h-80 w-full rounded-md border p-3 font-mono text-sm"
-            data-testid="content-code"
-            :value="store.draftBody"
-            @input="store.setBody(($event.target as HTMLTextAreaElement).value)"
-          />
+              </UFormField>
+              <p v-else-if="showGeneratedName" class="text-muted mb-2 text-xs" data-testid="content-filename">{{ store.entry?.id }}</p>
+            <FrontmatterForm :key="formKey" :descriptor="store.descriptor" :model-value="store.draftFields" :errors="store.fieldErrors" @update:model-value="store.draftFields = $event as Record<string, unknown>" />
+          </div>
           <div v-else-if="listing" class="grid gap-4" data-testid="content-list">
             <div v-for="(item, index) in store.draftItems ?? []" :key="index" class="border-default rounded-md border p-3">
               <FrontmatterForm :descriptor="store.descriptor" :model-value="item" :errors="store.itemErrors(index)" @update:model-value="store.setItem(index, $event)" />
@@ -741,12 +750,24 @@ function askAI(text: string) {
             </div>
             <UButton type="button" size="sm" color="neutral" variant="outline" label="Add entry" data-testid="content-list-add" @click="store.addItem()" />
           </div>
-          <FrontmatterForm v-else :key="formKey" data-testid="content-fields" :descriptor="store.descriptor" :model-value="store.draftFields" :errors="store.fieldErrors" @update:model-value="store.draftFields = $event as Record<string, unknown>" />
+          <FrontmatterForm v-else-if="!codeFile" :key="formKey" data-testid="content-fields" :descriptor="store.descriptor" :model-value="store.draftFields" :errors="store.fieldErrors" @update:model-value="store.draftFields = $event as Record<string, unknown>" />
           </div>
+          <div v-show="activeTab === 'content'" data-testid="content-body-tab">
+          <MarkdownBodyEditor v-if="hasFieldsPanel" :key="`${store.entry.collection}/${store.entry.id}`" :body="store.draftBody" :original="store.entry.body ?? ''" :kind="store.entry.kind as 'markdown' | 'mdx'" :rich="store.richBody" :resolve-image="resolveImage" @change="store.setBody($event.body)" @ask="askAI" />
+          <textarea
+            v-else-if="codeFile"
+            class="border-default bg-default min-h-80 w-full rounded-md border p-3 font-mono text-sm"
+            data-testid="content-code"
+            :value="store.draftBody"
+            @input="store.setBody(($event.target as HTMLTextAreaElement).value)"
+          />
           </div>
+          <div v-if="activeTab === 'history'" class="flex flex-col gap-6 @3xl:flex-row" data-testid="content-history-tab">
+            <VersionsList class="w-full shrink-0" :class="history.version && '@3xl:w-72'" :versions="history.versions" :selected-sha="history.selectedSha" :loading="history.loading" :error="history.error" @select="history.select($event)" @retry="history.reload()" />
+            <VersionDiff v-if="history.version" class="min-w-0 flex-1" :path="history.version.path" :old-source="history.version.source" :new-source="store.entry.source" :dirty="versionDirty" :can-restore="!restoreReason" :restore-reason="restoreReason" @back="history.select(null)" @restore="restore" />
           </div>
         </div>
-        <pre v-else data-testid="content-source" class="text-default mx-auto max-w-3xl px-6 py-4 text-sm break-words whitespace-pre-wrap">{{ store.draftSource }}</pre>
+        <pre v-else data-testid="content-source" class="text-default px-4 py-4 text-sm break-words whitespace-pre-wrap">{{ store.draftSource }}</pre>
       </template>
       <div v-if="store.entry && store.descriptor" class="h-24" aria-hidden="true" />
       </div>
@@ -831,10 +852,9 @@ function askAI(text: string) {
       </template>
       <template #split-preview>
         <!-- The entry's page on the live preview, in the review page's browser frame (fits the width). -->
-        <aside class="flex h-full min-h-0 w-full flex-col ps-1.5 pt-[calc(var(--shell-top,0px)+0.25rem)]" data-testid="content-split-pane">
+        <aside class="border-default flex h-full min-h-0 w-full flex-col border-s pt-(--shell-top)" data-testid="content-split-pane">
           <TooltipProvider v-if="splitPath && splitBase" :delay-duration="300">
           <BrowserFrame
-            floating
             ref="splitFrame"
             :key="`${projectId}:${splitBase}`"
             :frames="[{ key: 'preview', label: 'Preview', url: splitBase }]"

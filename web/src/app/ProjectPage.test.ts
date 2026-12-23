@@ -124,7 +124,7 @@ const modN = { key: "n", code: "KeyN", metaKey: true };
 const modJ = { key: "j", code: "KeyJ", metaKey: true };
 
 describe("ProjectPage", () => {
-  it("shows get latest on the live site and inside a task, with no back button", async () => {
+  it("shows get latest beside the picker on the live site only: a task has it in its menu", async () => {
     const w = await mountAt("/p/a/preview");
     const changes = useChangesStore();
     expect(w.find("[data-testid='leave-task']").exists()).toBe(false);
@@ -134,8 +134,7 @@ describe("ProjectPage", () => {
 
     changes.active = { branch: "content/pricing", title: "Pricing refresh" };
     await flushPromises();
-    // Pulling the latest live site sits right after the task picker.
-    expect(w.get("[data-testid='changes-menu']").element.nextElementSibling?.getAttribute("data-testid")).toBe("get-latest");
+    expect(w.find("[data-testid='get-latest']").exists()).toBe(false);
     // The frame around the inset takes the task tint only inside a task.
     expect(w.get("[data-testid='shell']").classes()).toContain("shell-in-task");
     expect(w.find("[data-testid='leave-task']").exists()).toBe(false);
@@ -223,10 +222,10 @@ describe("ProjectPage", () => {
     expect(w.find("[data-testid='github-account']").exists()).toBe(false);
   });
 
-  it("shows the task picker in the top bar on every page", async () => {
+  it("keeps the task picker at the bottom of your own work, not of Reviews", async () => {
     for (const path of ["/p/a/preview", "/p/a/review", "/p/a/history"]) {
       const w = await mountAt(path);
-      expect(w.find("[data-testid='task-picker-group']").exists()).toBe(true);
+      expect(w.find("[data-testid='task-dock'] [data-testid='task-picker-group']").exists()).toBe(path !== "/p/a/review");
       expect(w.find("[data-testid='page-heading']").exists()).toBe(false);
       w.unmount();
     }

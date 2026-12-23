@@ -5,7 +5,7 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 
 import { api, startChange } from "../../fixtures/daemon";
-import { expect, notifications, test } from "../../fixtures/orso";
+import { expect, notifications, openTab, test, unfold } from "../../fixtures/orso";
 
 function git(cwd: string, args: string[]): string {
   return execFileSync("git", ["-c", "user.name=E2E", "-c", "user.email=e2e@example.com", "-c", "commit.gpgsign=false", ...args], {
@@ -35,11 +35,11 @@ async function seed(
 async function openEntry(page: Page, env: { origin: string; token: string; projectId: string }, collection: string, entry: string) {
   await page.goto(`${env.origin}/?t=${env.token}`);
   await page.goto(`${env.origin}/p/${env.projectId}`);
-  await page.getByTestId("workspace-tab-content").click();
+  await openTab(page, "content");
   await expect(page.getByTestId("content-panel")).toBeVisible();
   const node = page.locator(`[data-collection-name="${collection}"]`);
   await expect(node).toBeVisible({ timeout: 60_000 });
-  await node.click();
+  await unfold(node);
   await page.locator(`[data-entry-id="${entry}"]`).click();
 }
 
@@ -57,10 +57,10 @@ const collectionRow = (page: Page, name: string) => page.locator(`[data-collecti
 const entryRow = (page: Page, id: string) => page.locator(`[data-entry-id="${id}"]`);
 
 async function openInPanel(page: Page, collection: string, id: string) {
-  await page.getByTestId("workspace-tab-content").click();
+  await openTab(page, "content");
   await expect(page.getByTestId("content-panel")).toBeVisible();
   await expect(collectionRow(page, collection)).toBeVisible({ timeout: 60_000 });
-  await collectionRow(page, collection).click();
+  await unfold(collectionRow(page, collection));
   await expect(page.getByTestId("content-entry-list")).toBeVisible();
   await entryRow(page, id).click();
 }

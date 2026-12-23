@@ -1,5 +1,5 @@
 import { api, startChange } from "../../fixtures/daemon";
-import { expect, test } from "../../fixtures/orso";
+import { expect, openTab, openTaskMenu, test } from "../../fixtures/orso";
 
 // The workspace stays cheap to use: menus don't restyle the whole page, modules survive a
 // tab switch, and the chat's edge fade doesn't repaint the transcript on every scroll frame.
@@ -24,7 +24,7 @@ test("menus, module switches and chat scrolling avoid whole-page work", async ({
   await expect(chat.getByText("Saved 1 file")).toBeVisible({ timeout: 60_000 });
 
   // The task status menu opens without locking the page underneath it.
-  await page.getByTestId("task-status").click();
+  await openTaskMenu(page);
   await expect(page.getByRole("menu")).toBeVisible();
   const body = await page.evaluate(() => ({
     pointerEvents: document.body.style.pointerEvents,
@@ -56,7 +56,7 @@ test("menus, module switches and chat scrolling avoid whole-page work", async ({
   await changes.evaluate((el) => el.setAttribute("data-e2e-marker", "kept"));
   const before = diffRequests;
 
-  await page.getByTestId("workspace-tab-code").click();
+  await openTab(page, "code");
   await expect(changes).toBeHidden();
   await page.goBack();
   await expect(changes).toBeVisible();

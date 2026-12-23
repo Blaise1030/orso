@@ -255,13 +255,13 @@
     overlay.setAttribute(
       "style",
       "position:fixed;z-index:2147483647;pointer-events:none;display:none;box-sizing:border-box;" +
-        "border:2px solid #10b981;background:rgba(16,185,129,.12);border-radius:2px;",
+        "border:2px solid #60a5fa;background:rgba(96,165,250,.14);border-radius:2px;",
     );
     badge = document.createElement("div");
     badge.setAttribute(
       "style",
       "position:absolute;left:-2px;bottom:100%;margin-bottom:2px;padding:1px 6px;border-radius:3px;" +
-        "background:#10b981;color:#fff;font:500 11px/16px ui-sans-serif,system-ui,sans-serif;" +
+        "background:#60a5fa;color:#1c1917;font:500 11px/16px ui-sans-serif,system-ui,sans-serif;" +
         "white-space:nowrap;",
     );
     overlay.append(badge);
@@ -451,10 +451,10 @@
       dot.setAttribute(
         "style",
         "position:absolute;left:-13px;top:-13px;min-width:26px;height:26px;padding:0 6px;box-sizing:border-box;" +
-          `border:2px solid #fff;border-radius:13px 13px 13px 3px;background:${comment ? (at.detached ? "#e7e5e4" : "#10b981") : "#f59e0b"};color:#1c1917;` +
+          `border:2px solid #fff;border-radius:13px 13px 13px 3px;background:${comment ? (at.detached ? "#e7e5e4" : "#60a5fa") : "#f59e0b"};color:#1c1917;` +
           "font:700 12px/22px ui-sans-serif,system-ui,sans-serif;text-align:center;cursor:pointer;" +
           "pointer-events:auto;" +
-          (p.selected ? "box-shadow:0 0 0 3px rgba(16,185,129,.55),0 1px 4px rgba(0,0,0,.3);" : "box-shadow:0 1px 4px rgba(0,0,0,.3);"),
+          (p.selected ? "box-shadow:0 0 0 3px rgba(96,165,250,.55),0 1px 4px rgba(0,0,0,.3);" : "box-shadow:0 1px 4px rgba(0,0,0,.3);"),
       );
       if (p.selected) dot.setAttribute("data-selected", "true");
       if (at.detached) {

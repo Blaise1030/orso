@@ -11,6 +11,7 @@ import { getLatest } from "@/modules/changes";
 import { useFilesStore } from "@/modules/files";
 import { useProjectsStore } from "@/modules/projects";
 import { codePath, contentPath, projectPath, settingsPath, type ProjectTab } from "@/router";
+import { tourRequests } from "../tour";
 import type { PaletteGroup, PaletteItem } from "./filter";
 
 const BotMessageSquare = hugeicon("i-hugeicons-chat-bot");
@@ -20,6 +21,7 @@ const FileText = hugeicon("i-hugeicons-file-01");
 const Folder = hugeicon("i-hugeicons-folder-01");
 const FolderOpen = hugeicon("i-hugeicons-folder-open");
 const GitBranch = hugeicon("i-hugeicons-git-branch");
+const Help = hugeicon("i-hugeicons-help-circle");
 const History = hugeicon("i-hugeicons-clock-04");
 const House = hugeicon("i-hugeicons-home-01");
 const Keyboard = hugeicon("i-hugeicons-keyboard");
@@ -113,6 +115,8 @@ export function usePaletteGroups(ui: { showChanges(): void; showNewChange(): voi
           { id: "action:get-latest", label: "Sync with live site", icon: RefreshCw, run: () => getLatest(id) },
           { id: "action:switch-change", label: "Switch task…", hint: "branch", icon: GitBranch, stay: true, run: ui.showChanges },
           { id: "action:new-change", label: "New task…", hint: "branch", icon: Plus, action: "newTask", run: ui.showNewChange },
+          // From the preview, where every step's control is on screen.
+          { id: "action:tour", label: "Show me around", icon: Help, run: async () => { await router.push(projectPath(id, "preview")); tourRequests.value++; } },
         ],
       });
 
