@@ -68,7 +68,7 @@ export async function openTaskMenu(page: Page) {
 }
 
 /** Open the task's menu if it's closed. A status refresh can close it, so it's checked, not assumed. */
-async function clickInTaskMenu(page: Page, id: string) {
+export async function clickInTaskMenu(page: Page, id: string) {
   const item = page.getByTestId(id);
   await expect(async () => {
     if (!(await item.isVisible())) await openTaskMenu(page);

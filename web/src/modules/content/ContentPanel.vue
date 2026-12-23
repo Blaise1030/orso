@@ -623,7 +623,7 @@ function askAI(text: string) {
       <!-- Beside the split preview the editor isn't under the chat, so the bar only stops short of the chat without it. -->
       <header
         class="bar-fade pointer-events-none absolute start-2 top-(--shell-top) z-10 flex items-center justify-between gap-2 pt-1.5"
-        :class="showSplit ? 'end-2' : 'end-[max(0.45rem,var(--shell-chat,0px))]'"
+        :class="showSplit ? 'end-2 [--shell-chat:0px]' : 'end-[max(0.45rem,var(--shell-chat,0px))]'"
       >
         <div class="flex items-center px-1 py-0.5 pointer-events-auto min-w-0 gap-1 ps-2 pe-2" data-pill>
         <UButton v-if="!sidebarOpen" type="button" color="neutral" variant="ghost" size="sm" square icon="i-hugeicons-sidebar-left" class="text-muted" aria-label="Show collections" title="Show collections" data-testid="content-toggle-sidebar" @click="toggleSidebar" />
