@@ -17,7 +17,7 @@ A team owns its **modules**, and a module owns everything under its folders: com
 | Assistant | `chat`, `assistant`, `terminal` |
 | Sites & onboarding | `projects`, `preview`, `settings` |
 | Growth & docs | `site/` (not a module) |
-| Platform | Layer folders, shared `web/src/lib/`, `components/`, `core/`, `app/`; `wails/platform/`, the composers (`wails/server/`, `wails/cmd/`, `wails/*.go`), `wails/ctl/`, `wails/gitshim/`, `wails/static/`; `.github/` |
+| Platform | Layer folders, shared `web/src/lib/`, `components/`, `core/`, `app/`; `wails/platform/`, the composers (`wails/server/`, `wails/cmd/`, `wails/*.go`), `wails/ctl/`, `wails/gitshim/`, `wails/static/`, `wails/updates/`; `.github/` |
 
 Every module has moved, so each team's CODEOWNERS block is its module folders.
 
@@ -31,7 +31,7 @@ Every module has moved, so each team's CODEOWNERS block is its module folders.
 | Assistant | Chat, providers, agent installs, terminal | `chat`, `assistant` | `assistant/`, `chat/`, `terminal/` |
 | Sites & onboarding | Projects home, new site from `templates/*`, dev server, preview, setup, settings | `projects`, `preview`, `settings` | `preview/`, `projects/`, `settings/`. `platform/prefs.go` is Platform's file; each module owns its own keys in it |
 | Growth & docs | Homepage, help centre, blog (`site/`) | — | — |
-| Platform | Layers, wiring, security, desktop app, CI and release | `app/`, `core/`, `components/`, `ui/`, `lib/`, `test/`, the layer folders | `platform/` (auth, errors, events, prefs, shell, git), `server/`, `cmd/orso/`, the Mac app (`*.go`, `build/`, `frontend/`, `scripts/`), `ctl/`, `gitshim/`, `static/`; `.github/` |
+| Platform | Layers, wiring, security, desktop app, CI and release | `app/`, `core/`, `components/`, `ui/`, `lib/`, `test/`, the layer folders | `platform/` (auth, errors, events, prefs, shell, git), `server/`, `cmd/orso/`, the Mac app (`*.go`, `build/`, `frontend/`, `scripts/`), `ctl/`, `gitshim/`, `static/`, `updates/`; `.github/` |
 
 ## Shared seams
 
