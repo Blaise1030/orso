@@ -161,8 +161,7 @@ watch(
     :style="{ '--shell-top': `${topBarHeight}px`, '--shell-chat': `${chatWidth}px` }"
   >
     <div class="absolute inset-0 flex min-h-0 flex-col overflow-hidden" data-testid="workspace-stack">
-      <!-- Isolated, so no page layer (its header's fade) paints over the chat or top bar. -->
-      <div class="isolate min-h-0 flex-1 overflow-hidden" data-testid="workspace-frame">
+      <div class="min-h-0 flex-1 overflow-hidden" data-testid="workspace-frame">
         <slot name="workspace" />
       </div>
       <slot name="floating-agent" />

@@ -308,7 +308,8 @@ file-tree-container {
     z-index: -1;
     top: calc(-1 * var(--shell-top, 0px));
     bottom: -1.25rem;
-    inset-inline: calc(var(--spacing) * -2);
+    /* Out over the page's gutters, but never over the docked chat's edge. */
+    inset-inline: calc(var(--spacing) * -2) min(1px, calc(var(--shell-chat, 0px) - var(--spacing) * 2));
     /* In sRGB, so white stays exactly 1 (see --shell-base). */
     background: color-mix(in srgb, var(--shell-bg, var(--shell-base)) 70%, transparent);
     backdrop-filter: blur(12px);
