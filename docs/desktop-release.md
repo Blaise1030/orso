@@ -22,6 +22,10 @@ ad-hoc signed.
   only links the new DMG.
 - **Update zip.** `orso-<target>.app.zip` is the file the self-updater downloads. It holds only `orso.app`.
   In a release, the app inside is signed, notarized and stapled.
+  `.github/scripts/check-update-zip.sh` checks each zip in the release workflow: its checksum, its contents,
+  Orso's signature (the same rule the app uses, read from `wails/updates/genuine.go`), the stapled ticket and
+  the version. If a check fails, the build fails and nothing is attached to the release.
+  Its test, `check-update-zip.test.sh`, needs a Mac.
 - **Testing updates.** Two overrides for `bundle.sh`, for local builds only: `BUNDLE_VERSION` replaces the
   version from `package.json`. `SKIP_NOTARIZE=1` signs with `SIGN_IDENTITY` but does not notarize or staple,
   so the `NOTARY_*` variables are not needed.
