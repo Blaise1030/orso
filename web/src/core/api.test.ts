@@ -313,7 +313,9 @@ describe("media library", () => {
 describe("Mac app updates", () => {
   it("reads the status, dismisses a version and asks for a restart", async () => {
     const fetchImpl = vi.fn<FetchLike>(async (_url, init) =>
-      init?.method === "GET" ? json({ state: "none" }) : new Response(null, { status: 204 }),
+      init?.method === "GET" ? json({ state: "none" })
+        : _url.endsWith("/restart") ? new Response(null, { status: 202 })
+        : new Response(null, { status: 204 }),
     );
     const client = api(fetchImpl);
     await expect(client.updates()).resolves.toEqual({ state: "none" });

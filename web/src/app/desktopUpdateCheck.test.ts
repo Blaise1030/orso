@@ -4,7 +4,6 @@ import {
   detectMacArch,
   dmgUrl,
   downloadUrlForArch,
-  releasesPageUrl,
 } from "./desktopUpdateCheck";
 
 afterEach(() => {
@@ -28,7 +27,7 @@ describe("detectMacArch / dmgUrl", () => {
   it("returns null without a marker so the prompt links the releases page", () => {
     expect(detectMacArch(root())).toBeNull();
     expect(detectMacArch(root("riscv"))).toBeNull();
-    expect(downloadUrlForArch(null)).toBe(releasesPageUrl());
+    expect(downloadUrlForArch(null)).toBe("https://github.com/Blaise1030/orso/releases/latest");
   });
 
   it("builds the DMG asset URL", () => {

@@ -8,7 +8,7 @@ export function dmgUrl(arch: MacDmgArch): string {
   return `${RELEASES}/download/orso-${arch}.dmg`;
 }
 
-export function releasesPageUrl(): string {
+function releasesPageUrl(): string {
   return RELEASES;
 }
 

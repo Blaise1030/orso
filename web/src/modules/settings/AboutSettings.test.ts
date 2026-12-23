@@ -50,6 +50,20 @@ describe("AboutSettings update row", () => {
     const row = await open({ state: "manual", version: "1.2.3" });
     expect(row.text()).toContain("orso v1.2.3 is ready to download.");
     expect(row.findAll("button").map((b) => b.text())).toEqual(["Download update"]);
+    const openWindow = vi.spyOn(window, "open").mockReturnValue(null);
+    await row.get("button").trigger("click");
+    expect(openWindow.mock.calls[0]?.[0]).toBe("https://github.com/Blaise1030/orso/releases/latest");
+    openWindow.mockRestore();
+  });
+
+  it("F5.5: a browser tab shows no row", async () => {
+    delete document.documentElement.dataset.desktop;
+    h.daemon = createFakeDaemon({ toursSeen: async () => [] });
+    startDesktopUpdates();
+    const w = mount(AboutSettings, { global: { plugins: [router] } });
+    h.daemon.emit({ type: "update.changed", state: "ready", version: "1.2.3" });
+    await flushPromises();
+    expect(w.find("[data-testid='about-update']").exists()).toBe(false);
   });
 
   it("shows no row without an update", async () => {

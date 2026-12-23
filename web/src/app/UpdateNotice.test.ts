@@ -104,6 +104,9 @@ describe("UpdateNotice", () => {
   it("F1.4: stays hidden for a version that was closed before", async () => {
     const { notice } = await open({ ...ready, dismissed: true });
     expect(notice().exists()).toBe(false);
+    h.daemon.emit({ type: "update.changed", ...manual, dismissed: true });
+    await flushPromises();
+    expect(notice().exists()).toBe(false);
     // Only that version: the next one shows again.
     h.daemon.emit({ type: "update.changed", ...ready, version: "1.2.4" });
     await flushPromises();
@@ -116,6 +119,10 @@ describe("UpdateNotice", () => {
     await w.get("button[aria-label='Dismiss']").trigger("click");
     expect(notice().exists()).toBe(false);
     expect(dismissUpdate.mock.calls).toEqual([["1.2.3"]]);
+    // Only that version was closed: a newer one shows without a relaunch.
+    h.daemon.emit({ type: "update.changed", ...ready, version: "1.2.4" });
+    await flushPromises();
+    expect(notice().text()).toContain("Orso v1.2.4 is ready");
   });
 
   it("F5.1: an update Orso can't install itself links this Mac's download", async () => {
@@ -162,6 +169,10 @@ describe("UpdateNotice", () => {
     expect(button("Restart to update")).toBeUndefined();
     expect(button("Download update")).toBeDefined();
     expect(error).not.toHaveBeenCalled();
+    // The next update can be installed: its button isn't stuck busy.
+    h.daemon.emit({ type: "update.changed", ...ready, version: "1.2.4" });
+    await flushPromises();
+    expect(button("Restart to update")!.attributes("disabled")).toBeUndefined();
   });
 
   it("F4.3: ready turning manual by event replaces the button too", async () => {
