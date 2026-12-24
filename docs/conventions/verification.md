@@ -28,7 +28,7 @@ To run every test on a branch before merging: `gh workflow run ci.yml --ref <bra
 | E2E spec you added or changed | local | `just build`, then `pnpm -C e2e e2e specs/<module>/<file>.spec.ts` | yes when you touched a spec |
 | Workflow or selector change | local | `node --test .github/scripts/ci-select.test.mjs .github/scripts/test-affected.test.mjs` | yes when `.github/scripts/ci-select*` changed |
 | The tests the change can break: Go, web, packages, template, plugins API, e2e | CI | runs on every push to the PR | yes: `CI passed` is green |
-| E2E, whole suite | local or CI | `just e2e` | yes at release ([ai-sdlc.md](ai-sdlc.md#release)) |
+| E2E, whole suite | CI | runs on every push to `main`, and in `release.yml` on the binary that ships | yes at release ([ai-sdlc.md](ai-sdlc.md#release)) |
 
 - `just test-affected` (with or without `--e2e`) still works for a local preview of what CI will pick ([testing.md](testing.md#which-tests-are-picked)); it is optional, not the gate.
 - **E2E is part of the gate**, through CI. When you add or change a spec, run it alone first (`-g "<test name>"` narrows it further). Never weaken an assertion to get a pass ([e2e/AGENTS.md](../../e2e/AGENTS.md)).

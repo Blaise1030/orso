@@ -50,6 +50,11 @@ jobs:
             echo "This push is a release (v$current); nothing to propose."
             echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
+          # Until that release is published its version has no tag, and its commits would be listed twice.
+          if [ "$current" != 0.0.0 ] && ! git rev-parse -q --verify "refs/tags/v$current" > /dev/null; then
+            echo "v$current isn't published yet; release.yml starts this again once it is."
+            echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           last_tag=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
           range=${last_tag:+$last_tag..}HEAD
           if [ -n "$INPUT_VERSION" ]; then

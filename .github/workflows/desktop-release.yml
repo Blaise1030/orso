@@ -1,9 +1,9 @@
 name: Desktop release
 
-# Builds the macOS desktop app (wails/) as a DMG per architecture and attaches them to an existing
-# GitHub release as orso-v<version>-<target>.dmg plus the orso-<target>.dmg alias that the site's
-# download links and the in-app update check use, and orso-<target>.app.zip for the self-updater.
-# release.yml calls this after publishing a version; run it by hand
+# Builds the macOS desktop app (wails/) as a DMG per architecture: orso-v<version>-<target>.dmg, plus
+# the orso-<target>.dmg alias that the site's download links and the in-app update check use, and
+# orso-<target>.app.zip for the self-updater.
+# release.yml calls this with attach off and publishes the files itself; run it by hand
 # (Actions → Desktop release → Run workflow) to add them to a release that lacks them.
 # The app is signed with the Developer ID certificate and notarized, using the MACOS_CERT_* and NOTARY_*
 # secrets; without them the build fails rather than shipping an unsigned app (docs/desktop-release.md).
@@ -116,8 +116,7 @@ jobs:
 
   upload:
     name: Attach DMGs and update zips to v${{ inputs.version }}
-    # Only when both DMGs built: attach both or neither. The release is already published (and
-    # latest) by now, so a failed build leaves the site's DMG links 404 until this is re-run by hand.
+    # Only when both DMGs built: attach both or neither.
     needs: build-go
     runs-on: ubuntu-latest
     permissions:

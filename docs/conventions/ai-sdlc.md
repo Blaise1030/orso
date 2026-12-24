@@ -33,7 +33,7 @@ This doc holds **this repo's rules** for each step.
 
 ## Release
 
-This runs on the `chore(release): vX.Y.Z` PR that `release-pr.yml` keeps open on `release/next`. All four checks must pass before that PR is merged. Merging it tags and publishes.
+This runs on the `chore(release): vX.Y.Z` PR that `release-pr.yml` keeps open on `release/next`. All four checks must pass before that PR is merged. Merging it builds, tests, tags and publishes. If a job fails, nothing is published: choose **Re-run failed jobs** on the run. To undo a published release, revert on `main` and release the next patch version; never move a tag.
 
 1. **Security.**
    - `govulncheck ./...` in `wails/` (`go install golang.org/x/vuln/cmd/govulncheck@latest`).
@@ -41,7 +41,7 @@ This runs on the `chore(release): vX.Y.Z` PR that `release-pr.yml` keeps open on
    - `npm audit --omit=dev` in every `templates/*` starter (each `Templates` entry in `wails/projects/templates.go`) and in `services/plugins-api`.
    - `gitleaks git --log-opts="<last tag>..HEAD"`.
    - `security-review` over the diff since the last tag. Follow [SECURITY.md](../../SECURITY.md).
-2. **Full regression** on `release/next`: `just test` **and** `just e2e`. Each PR runs only the specs it affects; this runs the whole suite on the Go daemon `just build` writes. The latest `ci-macos.yml` run on `main` must be green too.
+2. **Green `main`.** The latest `ci.yml` and `ci-macos.yml` runs on `main` pass. They run every test, so nothing is re-run by hand; `release.yml` runs the whole e2e suite again on the binary that ships.
 3. **Landing page.** Update the `site/` homepage sections (`site/src/components/sections/`) for the user-visible `feat` entries. If the UI they show changed, re-capture the app images with `just landing-shots`.
 4. **Help docs.** Run `finding-help-docs-drift`, then edit `site/src/content/helpDocs`. Read `site/AGENTS.md` first.
 

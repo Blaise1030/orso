@@ -156,6 +156,8 @@ ruby -ryaml -e '
   check[!e.key?("continue-on-error") && e["steps"].none? { |s| s.key?("continue-on-error") } && e["if"] == "needs.check.outputs.release == " + 39.chr + "true" + 39.chr,
         "F3.4 e2e can fail the release, and skips only when there is nothing to release"]
   check[Array(r["publish"]["needs"]).include?("e2e"), "F3.4 publish waits for e2e"]
+  check[Array(r["publish"]["needs"]).include?("desktop") && r["desktop"]["with"]["attach"] == false && !Array(r["desktop"]["needs"]).include?("publish"),
+        "publish waits for the Mac app and uploads it with everything else"]
   exit(fails == 0 ? 0 : 1)
 ' || fails=$((fails + 1))
 
