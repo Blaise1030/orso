@@ -272,6 +272,23 @@ describe("Restart to update asks before losing work", () => {
     expect(button("Restart to update")!.attributes("disabled")).toBeUndefined();
   });
 
+  it("F3.2: gives keyboard focus back to the button that asked", async () => {
+    restartToUpdate.mockImplementationOnce(async () => {
+      (document.activeElement as HTMLElement).blur(); // a real browser does this when the busy button is disabled
+      throw agentRunning();
+    });
+    updates.mockResolvedValue(ready);
+    startDesktopUpdates();
+    const w = mount(UpdateNotice, { attachTo: document.body, global: { plugins: [router] } });
+    await flushPromises();
+    const button = w.get<HTMLButtonElement>("[data-testid='update-restart']");
+    button.element.focus();
+    await button.trigger("click");
+    await flushPromises();
+    await pick("Not now");
+    await vi.waitFor(() => expect(document.activeElement).toBe(button.element));
+  });
+
   it("F3.1: a double click on Restart anyway sends one restart", async () => {
     restartToUpdate.mockRejectedValueOnce(agentRunning());
     await clickRestart();

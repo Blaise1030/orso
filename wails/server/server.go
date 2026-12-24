@@ -168,7 +168,7 @@ func New(cfg Config) (*Daemon, error) {
 	chats := chat.NewManager(events, stateDir)
 	chats.Guide = assistant.AgentGuide()
 	if cfg.Updates != nil {
-		cfg.Updates.Busy = func() bool { return slices.ContainsFunc(projectsView.IDs(), chats.AnyRunning) }
+		cfg.Updates.Busy = func() bool { return slices.ContainsFunc(projectsView.IDs(), chats.AnyWorking) }
 	}
 
 	// Preview: origins, dev servers, screenshots and the fs.change watcher.

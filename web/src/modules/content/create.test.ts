@@ -150,6 +150,18 @@ it("discards a new entry without creating anything", async () => {
   expect(el("content-entry-list")).not.toBeNull();
 });
 
+it("asks before the page closes on a new entry, also when only its address changed", async () => {
+  await setup();
+  await choose("blog");
+  const closes = () => window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+  expect(closes()).toBe(true);
+  el("content-new-entry")!.click(); await flushPromises();
+  expect(useContentStore().dirty).toBe(false);
+  expect(closes()).toBe(false);
+  el("content-discard")!.click(); await flushPromises();
+  expect(closes()).toBe(true);
+});
+
 it("walks past the untitled slugs the collection already has", async () => {
   await setup({ listContentEntries: async () => [{ ...saved, id: "untitled" }, { ...saved, id: "untitled-2" }] });
   await choose("blog");

@@ -12,6 +12,7 @@ export const restarting = ref(false);
 /** What a restart would lose, while the dialog asks about it. */
 export const restartWarning = ref<{ agent: boolean; unsaved: boolean } | null>(null);
 
+let askedFrom: HTMLElement | null = null;
 let started = false;
 /** Counts changes, so a slow `GET` never overwrites an event that arrived after it was sent. */
 let changes = 0;
@@ -59,6 +60,7 @@ function hasUnsavedChanges() {
 /** Restart into the update, or ask first when that loses work. */
 export async function restartToUpdate() {
   if (restarting.value) return;
+  askedFrom = document.activeElement as HTMLElement | null;
   restarting.value = true;
   if (!hasUnsavedChanges()) return send(false);
   // `force: false` restarts at once when no agent works, so with unsaved changes only read the status, then ask.
@@ -69,6 +71,12 @@ export async function restartToUpdate() {
     toast.error("Couldn't restart to update", { description: errorMessage(e) });
   }
   restarting.value = false;
+}
+
+/** Gives focus back after the dialog: the button lost it when it was disabled, before the dialog opened. */
+export function focusWhereAsked(event: Event) {
+  event.preventDefault();
+  askedFrom?.focus();
 }
 
 /** "Restart anyway". Forces only past an agent the dialog named: one may have started since. */
