@@ -89,7 +89,7 @@ test("the update prompt links the DMG for this Mac's chip", async ({ page }) => 
   await page.goto(`${origin}/desktop?t=${searchParams.get("t")}`);
 
   await expect(page.locator("html")).toHaveAttribute("data-desktop-arch", chip);
-  await expect(page.getByTestId("update-notice")).toContainText("orso v99.0.0", { timeout: 90_000 }); // it checks within a minute of starting
+  await expect(page.getByTestId("update-notice")).toContainText("orso v99.0.0", { timeout: 90_000 }); // the first check starts with the app; allow for a slow machine
   const popup = page.waitForEvent("popup");
   await page.getByTestId("update-download").click();
   expect((await popup).url()).toBe(

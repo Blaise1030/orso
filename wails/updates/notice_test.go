@@ -175,8 +175,10 @@ type reader func([]byte) (int, error)
 
 func (f reader) Read(p []byte) (int, error) { return f(p) }
 
+const zipType = "application/octet-stream"
+
 // download gets a file through the real client, limits included, from a server whose body is read.
-func download(t *testing.T, read func(ctx context.Context) reader) (int64, error) {
+func download(t *testing.T, accept string, read func(ctx context.Context) reader) (int64, error) {
 	t.Helper()
 	s := newService(t, "")
 	client := s.http
@@ -185,7 +187,9 @@ func download(t *testing.T, read func(ctx context.Context) reader) (int64, error
 		return &http.Response{StatusCode: http.StatusOK, Request: r, Body: io.NopCloser(read(r.Context()))}, nil
 	})
 	client.Transport = g
-	res, err := client.Get("http://github.test/orso.zip")
+	req, _ := http.NewRequest("GET", "http://github.test/orso.zip", nil)
+	req.Header.Set("Accept", accept) // as the updater package does
+	res, err := client.Do(req)
 	if err != nil {
 		return 0, err
 	}
@@ -197,7 +201,7 @@ func download(t *testing.T, read func(ctx context.Context) reader) (int64, error
 func TestSlowDownloadCarriesOn(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		began, left := time.Now(), 100
-		n, err := download(t, func(ctx context.Context) reader {
+		n, err := download(t, zipType, func(ctx context.Context) reader {
 			return func(p []byte) (int, error) {
 				if left == 0 {
 					return 0, io.EOF
@@ -229,7 +233,7 @@ func TestStalledDownloadIsDropped(t *testing.T) {
 	}
 	synctest.Test(t, func(t *testing.T) {
 		began, sent := time.Now(), false
-		_, err := download(t, func(ctx context.Context) reader {
+		_, err := download(t, zipType, func(ctx context.Context) reader {
 			return func(p []byte) (int, error) {
 				if !sent {
 					sent = true
@@ -256,21 +260,22 @@ func TestStalledDownloadIsDropped(t *testing.T) {
 	})
 }
 
-// A broken server can't fill the disk.
-func TestEndlessDownloadIsDropped(t *testing.T) {
-	const enough = 1 << 30
-	sent := 0
-	_, err := download(t, func(context.Context) reader {
-		return func(p []byte) (int, error) {
-			if sent >= enough {
-				return 0, io.EOF
+// A broken server can't fill the disk, or the memory: the release's description is decoded whole.
+func TestEndlessAnswerIsDropped(t *testing.T) {
+	for accept, enough := range map[string]int{zipType: 1 << 30, "application/vnd.github+json": 20 << 20} {
+		sent := 0
+		_, err := download(t, accept, func(context.Context) reader {
+			return func(p []byte) (int, error) {
+				if sent >= enough {
+					return 0, io.EOF
+				}
+				sent += len(p)
+				return len(p), nil
 			}
-			sent += len(p)
-			return len(p), nil
+		})
+		if err == nil || sent >= enough {
+			t.Errorf("%s: took %d bytes: %v; want it dropped before %d", accept, sent, err, enough)
 		}
-	})
-	if err == nil || sent >= enough {
-		t.Fatalf("took %d bytes: %v; want it dropped before %d", sent, err, enough)
 	}
 }
 
@@ -516,24 +521,37 @@ func TestFailedChecksNeverGiveUp(t *testing.T) {
 	}
 }
 
-// The page opens this link, so a server that isn't GitHub can't choose it.
+// from is s asking a server whose newest release is tag, with link as its page.
+func from(s *Service, tag, link string) {
+	s.able = func() error { return errors.New("on a DMG") }
+	s.http.Transport = roundTrip(func(r *http.Request) (*http.Response, error) {
+		body, _ := json.Marshal(map[string]any{"tag_name": tag, "html_url": link,
+			"assets": []map[string]any{{"name": "orso-aarch64-apple-darwin.app.zip", "url": "http://github.test/zip"}}})
+		return &http.Response{StatusCode: http.StatusOK, Request: r, Body: io.NopCloser(strings.NewReader(string(body)))}, nil
+	})
+}
+
+// The page opens this link, so the server can't choose it.
 func TestNotesLinkIsOnlyOrsosReleasePage(t *testing.T) {
-	for link, want := range map[string]string{
-		"https://github.com/Blaise1030/orso/releases/tag/v0.2.0": "https://github.com/Blaise1030/orso/releases/tag/v0.2.0",
-		"https://github.com/Blaise1030/orso.evil/v0.2.0":         "",
-		"https://evil.test/https://github.com/Blaise1030/orso/":  "",
-		"javascript:alert(1)": "",
+	for _, link := range []string{
+		"https://github.com/Blaise1030/orso/../../evil/orso/releases", // a browser opens evil/orso
+		"https://evil.test/", "javascript:alert(1)", "",
 	} {
 		s := newService(t, "http://github.test")
-		s.able = func() error { return errors.New("on a DMG") }
-		s.http.Transport = roundTrip(func(r *http.Request) (*http.Response, error) {
-			body, _ := json.Marshal(map[string]any{"tag_name": "v0.2.0", "html_url": link,
-				"assets": []map[string]any{{"name": "orso-aarch64-apple-darwin.app.zip", "url": "http://github.test/zip"}}})
-			return &http.Response{StatusCode: http.StatusOK, Request: r, Body: io.NopCloser(strings.NewReader(string(body)))}, nil
-		})
+		from(s, "v0.2.0", link)
 		runFor(t, s, nil)
-		wantStatus(t, s, Status{State: Manual, Version: "0.2.0", Notes: want})
+		wantStatus(t, s, offer(Manual, "0.2.0"))
 	}
+}
+
+// Orso's releases are always digits.digits.digits, and dismiss takes nothing else.
+func TestOddVersionIsAFailedCheck(t *testing.T) {
+	s := newService(t, "http://github.test")
+	from(s, "v0.2.0-call.555", "")
+	if waits := runFor(t, s, nil); waits[0] != time.Hour {
+		t.Errorf("waited %v, want 1h", waits[0])
+	}
+	wantStatus(t, s, Status{State: None})
 }
 
 func dismiss(t *testing.T, url, body string) (int, string) {

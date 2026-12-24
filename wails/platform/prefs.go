@@ -1,7 +1,7 @@
 package platform
 
 // Port of src/setup_prefs.rs: durable app-wide preferences (first-run dismissal, assistant
-// order, rail tab order, keybinding overrides, tours seen, experimental features, the update notice closed). The desktop
+// order, rail tab order, keybinding overrides, tours seen, experimental features, the version whose update notice was closed). The desktop
 // UI's origin is ephemeral so localStorage does not survive relaunch; these live next to the
 // managed runtimes in the per-user orso data dir.
 

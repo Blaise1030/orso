@@ -3,9 +3,9 @@
 The Mac app replacing itself with a newer release. Spec: `docs/specs/2026-12-24-auto-update.md`. Platform owns it.
 
 - **Installing is off for now.** Without `ORSO_UPDATE_API` the app asks api.github.com and at most says `manual`; it never downloads. The switch is one `if` in `canSelfUpdate`. #591 removes it once #589 and #590 are in.
-- `Run` is the only checker: at start, 24 hours after a check that worked, 1 hour after a failed check or download. Three failed downloads, or one refused copy, give up on that version until a newer release or a restart. Tests replace `Service.wait`, so none waits for real.
+- `Run` is the only checker: at start, 24 hours after a check that worked, 1 hour after a failed check or download. Three failed downloads, or one refused copy, give up on that version until a newer release or a restart. Tests replace `Service.wait`, so none waits for real. Once an update is `ready`, it stops asking GitHub.
 - Every change of `Status` goes through `show`, which also publishes `update.changed`.
-- `guard.go` limits every request: 60 seconds without a byte, and 500 MB. It also turns a 404 into an error, because the package takes one for "up to date".
+- `guard.go` limits every request: 60 seconds without a byte, 500 MB for the download, and 10 MB for any other answer. It also turns a 404 into an error, because the package takes one for "up to date".
 - Wails v3's `pkg/updater` does the download, swap, restore and relaunch inside our Wails v2 app. It installs by starting the app again as a helper, so `main()` calls `updater.HandleHelperMode()` before it reads flags, and after `ctl` and `git-shim`, which agents run with an environment they choose.
 - `genuine.go` decides what may be installed. Its two checks run after the download and again right before the restart. The package's own checks don't replace them: they accept an unsigned app. A program running as the same person could still change the copy between our last check and the swap; it could change the installed app just as well.
 - Only `main.go` passes `Deps`; `orso serve` always answers `none`. `-headless` passes no `Quit`, so it says at most `manual`.

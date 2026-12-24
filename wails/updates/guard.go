@@ -13,9 +13,10 @@ const (
 	stallLimit = time.Minute
 	// maxDownload keeps a broken server from filling the disk. Orso is about 40 MB, unpacked.
 	maxDownload = 500 << 20
+	maxAnswer   = 10 << 20 // anything else is decoded in memory
 )
 
-// guard drops a request after stallLimit without a byte, and a body over maxDownload. There is no total
+// guard drops a request after stallLimit without a byte, and a body over its limit. There is no total
 // time limit: on a slow connection a download can take longer than any fixed one.
 type guard struct{ next http.RoundTripper }
 
@@ -34,8 +35,12 @@ func (g guard) RoundTrip(r *http.Request) (*http.Response, error) {
 		// The updater package takes a 404 for "up to date". Orso always has a release, so it's a failure.
 		return nil, errors.New("404 not found")
 	}
+	limit := int64(maxAnswer)
+	if r.Header.Get("Accept") == "application/octet-stream" { // only the download asks for this
+		limit = maxDownload
+	}
 	stalled.Reset(stallLimit)
-	res.Body = &guardedBody{ReadCloser: res.Body, stalled: stalled, stop: stop, left: maxDownload}
+	res.Body = &guardedBody{ReadCloser: res.Body, stalled: stalled, stop: stop, left: limit}
 	return res, nil
 }
 
@@ -52,7 +57,7 @@ func (b *guardedBody) Read(p []byte) (int, error) {
 		b.stalled.Reset(stallLimit)
 	}
 	if b.left -= int64(n); b.left < 0 {
-		return 0, fmt.Errorf("the download is over %d MB", maxDownload>>20)
+		return 0, errors.New("the answer is too large")
 	}
 	return n, err
 }

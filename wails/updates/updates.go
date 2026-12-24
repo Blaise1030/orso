@@ -126,7 +126,7 @@ func (s *Service) Run(ctx context.Context) {
 		// Ready ends the checks, unless the copy is refused at the click: then a newer one can still come.
 		if s.Status().State != Ready {
 			if err := s.check(ctx); err != nil && ctx.Err() == nil {
-				log.Printf("update: %v", err)
+				log.Printf("update: %q", err) // quoted: it can hold the server's own text
 				next = retryAfter
 			}
 		}
@@ -160,10 +160,11 @@ func (s *Service) check(ctx context.Context) error {
 		s.show(Status{State: None})
 		return nil
 	}
-	offer := Status{State: Manual, Version: rel.Version}
-	if page, _ := rel.Metadata["github.release.htmlURL"].(string); strings.HasPrefix(page, "https://github.com/Blaise1030/orso/") {
-		offer.Notes = page
+	if !isVersion(rel.Version) {
+		return fmt.Errorf("the newest release is %q, not a version of Orso", rel.Version)
 	}
+	// Built here, not taken from the answer: the page opens it.
+	offer := Status{State: Manual, Version: rel.Version, Notes: "https://github.com/Blaise1030/orso/releases/tag/v" + rel.Version}
 	s.mu.Lock()
 	if rel.Version != s.tried {
 		s.tried, s.failures = rel.Version, 0
