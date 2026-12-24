@@ -346,3 +346,32 @@ func TestKeepsOnlyTheNewestRecords(t *testing.T) {
 }
 
 func itoa(i uint64) string { return string(must(json.Marshal(i))) }
+
+func TestRecordsRefuseAProjectIDThatLeavesTheStateDir(t *testing.T) {
+	base := t.TempDir()
+	state := filepath.Join(base, "state")
+	outside := filepath.Join(base, "outside", historyFile)
+	if err := writeRecords(outside, []SessionRecord{{ID: "c1"}}); err != nil {
+		t.Fatal(err)
+	}
+	before := must(os.ReadFile(outside))
+	const project = "../outside"
+	if got := ListRecords(state, project); len(got) != 0 {
+		t.Fatalf("listed %v", got)
+	}
+	if _, ok := GetRecord(state, project, "c1"); ok {
+		t.Fatal("read a record outside the state dir")
+	}
+	if err := InsertRecord(state, project, SessionRecord{ID: "c2"}); err == nil {
+		t.Fatal("insert was not refused")
+	}
+	if _, _, err := UpdateRecord(state, project, "c1", func(r *SessionRecord) { r.Model = nil }); err == nil {
+		t.Fatal("update was not refused")
+	}
+	if _, err := RemoveRecord(state, project, "c1"); err == nil {
+		t.Fatal("remove was not refused")
+	}
+	if after := must(os.ReadFile(outside)); string(after) != string(before) {
+		t.Fatalf("the file outside changed: %s", after)
+	}
+}

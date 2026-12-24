@@ -8,6 +8,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"github.com/Blaise1030/orso/wails/platform"
 )
 
 // Session records (src/chat/history.rs): {stateDir}/{project}/sessions.json, one per chat.
@@ -68,8 +70,24 @@ type SessionRecord struct {
 
 func NowMs() uint64 { return uint64(time.Now().UnixMilli()) }
 
-func historyPath(stateDir, project string) string {
-	return filepath.Join(stateDir, project, historyFile)
+// historyPath is where a project's chats are recorded. ok=false for an id that could leave
+// stateDir.
+func historyPath(stateDir, project string) (string, bool) {
+	if !ValidProjectID(project) {
+		return "", false
+	}
+	return filepath.Join(stateDir, project, historyFile), true
+}
+
+func badProjectID(project string) error { return platform.BadReq("invalid project id: " + project) }
+
+// projectRecords is a project's records as stored; none for an invalid id.
+func projectRecords(stateDir, project string) []SessionRecord {
+	file, ok := historyPath(stateDir, project)
+	if !ok {
+		return []SessionRecord{}
+	}
+	return readRecords(file)
 }
 
 // shortcut: a record missing a required field is read leniently (serde drops the whole file);
@@ -123,13 +141,13 @@ func writeRecords(file string, records []SessionRecord) error {
 
 // ListRecords is most recently started first. A missing or unreadable file is empty.
 func ListRecords(stateDir, project string) []SessionRecord {
-	records := readRecords(historyPath(stateDir, project))
+	records := projectRecords(stateDir, project)
 	newestFirst(records)
 	return records
 }
 
 func GetRecord(stateDir, project, id string) (SessionRecord, bool) {
-	for _, r := range readRecords(historyPath(stateDir, project)) {
+	for _, r := range projectRecords(stateDir, project) {
 		if r.ID == id {
 			return r, true
 		}
@@ -140,7 +158,10 @@ func GetRecord(stateDir, project, id string) (SessionRecord, bool) {
 func InsertRecord(stateDir, project string, record SessionRecord) error {
 	historyLock.Lock()
 	defer historyLock.Unlock()
-	file := historyPath(stateDir, project)
+	file, ok := historyPath(stateDir, project)
+	if !ok {
+		return badProjectID(project)
+	}
 	records := readRecords(file)
 	kept := records[:0]
 	for _, r := range records {
@@ -155,7 +176,10 @@ func InsertRecord(stateDir, project string, record SessionRecord) error {
 func UpdateRecord(stateDir, project, id string, change func(*SessionRecord)) (SessionRecord, bool, error) {
 	historyLock.Lock()
 	defer historyLock.Unlock()
-	file := historyPath(stateDir, project)
+	file, ok := historyPath(stateDir, project)
+	if !ok {
+		return SessionRecord{}, false, badProjectID(project)
+	}
 	records := readRecords(file)
 	for i := range records {
 		if records[i].ID == id {
@@ -171,7 +195,10 @@ func UpdateRecord(stateDir, project, id string, change func(*SessionRecord)) (Se
 func RemoveRecord(stateDir, project, id string) (bool, error) {
 	historyLock.Lock()
 	defer historyLock.Unlock()
-	file := historyPath(stateDir, project)
+	file, ok := historyPath(stateDir, project)
+	if !ok {
+		return false, badProjectID(project)
+	}
 	records := readRecords(file)
 	kept := records[:0]
 	for _, r := range records {

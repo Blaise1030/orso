@@ -16,6 +16,7 @@ extensions:
       - ["github.com/Blaise1030/orso/wails/changes", "", false, "safeRoute", "", "", "ReturnValue[0]", "path-injection", "manual"]
       # Returns one of a fixed list of assistants.
       - ["github.com/Blaise1030/orso/wails/assistant", "", false, "RuntimeFromProvider", "", "", "ReturnValue[0]", "path-injection", "manual"]
+      - ["github.com/Blaise1030/orso/wails/assistant", "", false, "AdapterSpecFor", "", "", "ReturnValue[0]", "path-injection", "manual"]
   - addsTo:
       pack: codeql/go-all
       extensible: barrierGuardModel
