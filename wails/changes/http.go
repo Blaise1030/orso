@@ -69,6 +69,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/changes/active", s.active)
 	mux.HandleFunc("POST /api/changes/leave", s.leave)
 	mux.HandleFunc("POST /api/changes/update", s.update)
+	mux.HandleFunc("POST /api/changes/pull-main", s.pullMain)
 	mux.HandleFunc("GET /api/changes/sync", s.syncNeeded)
 	mux.HandleFunc("GET /api/changes/live", s.live)
 	mux.HandleFunc("GET /api/changes/conflicts", s.listConflicts)
@@ -845,6 +846,31 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request) {
 	var res *updateResult
 	if err == nil {
 		res, err = s.runUpdate(*req.Project, s.anyRunning(*req.Project))
+	}
+	platform.Reply(w, http.StatusOK, res, err)
+}
+
+// POST /api/changes/pull-main {project} → {updated, reason?}: on opening a project, GitHub's
+// default branch fast-forwards the local one, without a checkout.
+func (s *Service) pullMain(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Project *string `json:"project"`
+	}
+	err := platform.DecodeBody(r, &req, `{"project": string}`)
+	if err == nil && req.Project == nil {
+		err = platform.BadReq(`expected JSON body {"project": string}: missing field ` + "`project`")
+	}
+	var p platform.Project
+	if err == nil {
+		p, err = s.Projects.Get(*req.Project)
+	}
+	var env []string
+	if err == nil && p.Repo != "" {
+		env, _ = s.GitHub.GitEnv() // signed out: nil env, so git uses the user's own credentials
+	}
+	var res *Pulled
+	if err == nil {
+		res, err = PullMain(p.Dir, env, s.anyRunning(*req.Project))
 	}
 	platform.Reply(w, http.StatusOK, res, err)
 }
