@@ -69,17 +69,6 @@ async function onReady() {
   }
 }
 
-async function onConvertToDraft() {
-  const id = store.projectId;
-  const branch = store.active?.branch;
-  if (!id || !branch) return;
-  try {
-    await store.convertToDraft(id, branch);
-  } catch (e) {
-    if (!store.needsSignIn) toast.error(errorMessage(e));
-  }
-}
-
 const items = computed<DropdownMenuItem[][]>(() => {
   const groups: DropdownMenuItem[][] = [];
   if (status.value) groups.push([{ type: "label", slot: "status" as const }]);
@@ -107,21 +96,11 @@ const items = computed<DropdownMenuItem[][]>(() => {
   if (status.value?.state === "draft") {
     groups.push([
       {
-        label: store.markingReady ? "Asking…" : "Ask for review",
+        label: store.markingReady ? "Sending…" : "Send for review",
         icon: "i-hugeicons-checkmark-circle-02",
         disabled: store.markingReady,
         "data-testid": "ready-for-review",
         onSelect: () => void onReady(),
-      },
-    ]);
-  } else if (status.value?.state === "open") {
-    groups.push([
-      {
-        label: store.convertingToDraft ? "Converting…" : "Convert to draft",
-        icon: "i-hugeicons-dashed-line-circle",
-        disabled: store.convertingToDraft,
-        "data-testid": "convert-to-draft",
-        onSelect: () => void onConvertToDraft(),
       },
     ]);
   }
@@ -197,22 +176,10 @@ const items = computed<DropdownMenuItem[][]>(() => {
         size="sm"
         icon="i-hugeicons-checkmark-circle-02"
         class="justify-start"
-        :label="store.markingReady ? 'Asking…' : 'Ask for review'"
+        :label="store.markingReady ? 'Sending…' : 'Send for review'"
         :disabled="store.markingReady"
         data-testid="ready-for-review"
         @click="onReady"
-      />
-      <UButton
-        v-else-if="status?.state === 'open'"
-        color="neutral"
-        variant="ghost"
-        size="sm"
-        icon="i-hugeicons-dashed-line-circle"
-        class="justify-start"
-        :label="store.convertingToDraft ? 'Converting…' : 'Convert to draft'"
-        :disabled="store.convertingToDraft"
-        data-testid="convert-to-draft"
-        @click="onConvertToDraft"
       />
     </div>
   </div>

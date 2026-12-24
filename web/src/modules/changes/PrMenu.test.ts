@@ -74,7 +74,7 @@ describe("PrMenu", () => {
   it("shows the PR number and status", async () => {
     const { w } = await mountWith(draft);
     expect(w.find("[data-testid='pr-menu']").text()).toContain("Review");
-    expect(w.find("[data-testid='pr-status']").text()).toBe("Draft · Checks failing");
+    expect(w.find("[data-testid='pr-status']").text()).toBe("Preview shared · Checks failing");
   });
 
   it("shows a green check for a merged PR instead of its failing checks", async () => {
@@ -133,36 +133,12 @@ describe("PrMenu", () => {
     expect((await mountWith({ ...draft, state: "open" })).w.find(ready).exists()).toBe(false);
   });
 
-  it("offers Convert to draft only while waiting for a greenlight", async () => {
-    expect((await mountWith({ ...draft, state: "open" })).w.find(toDraft).exists()).toBe(true);
-    expect((await mountWith(draft)).w.find(toDraft).exists()).toBe(false);
-    expect((await mountWith({ ...draft, state: "approved" })).w.find(toDraft).exists()).toBe(false);
-    expect((await mountWith({ ...draft, state: "changes_requested" })).w.find(toDraft).exists()).toBe(false);
-  });
-
-  it("converts an open PR back to draft and trusts the returned state", async () => {
-    vi.useFakeTimers();
-    try {
-      const convertChangeToDraft = vi.fn(async (): Promise<PrStatus> => ({ ...draft, state: "draft" }));
-      const changeStatus = vi.fn(async (): Promise<PrStatus> => ({ ...draft, state: "open" }));
-      const { w, store } = await mountWith({ ...draft, state: "open" }, { convertChangeToDraft, changeStatus });
-      await w.find(toDraft).trigger("click");
-      await flushPromises();
-      expect(convertChangeToDraft).toHaveBeenCalledWith("site", "content/launch-week");
-      expect(changeStatus).not.toHaveBeenCalled();
-      expect(store.status?.state).toBe("draft");
-      await openMenu();
-      expect(w.find(toDraft).exists()).toBe(false);
-      expect(w.find(ready).exists()).toBe(true);
-      changeStatus.mockResolvedValue(draft);
-      await vi.advanceTimersByTimeAsync(STATUS_POLL_MS);
-      expect(changeStatus).toHaveBeenCalledTimes(1);
-      store.stopStatusPolling();
-    } finally {
-      vi.useRealTimers();
+  // Drafts instead of tasks, F8.4 (#572): no way back to draft.
+  it("never offers to convert back to draft", async () => {
+    for (const state of ["draft", "open", "approved", "changes_requested"] as const) {
+      expect((await mountWith({ ...draft, state })).w.find(toDraft).exists()).toBe(false);
     }
   });
-
 
   it("marks the PR ready and trusts the returned state", async () => {
     vi.useFakeTimers();

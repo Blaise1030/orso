@@ -2,7 +2,8 @@ import type { ChecksState, PrState, PrStatus } from "@/core/types";
 
 /** Writer words for a shared change's state; git and GitHub terms stay out of the UI. */
 export const PR_STATE_LABEL: Record<PrState, string> = {
-  draft: "Draft",
+  // A draft pull request: the preview is shared, but nobody was asked to review it (F8.4).
+  draft: "Preview shared",
   open: "Waiting for review",
   approved: "Greenlit",
   changes_requested: "Sent back",
@@ -27,14 +28,15 @@ export function prStatusLabel(s: Pick<PrStatus, "state" | "checks">): string {
  * Whether GitHub could put the task live as it stands, in writer words. `label` is short, for the
  * header; `description` says it in full. Null while GitHub is still working it out, or when it doesn't apply: not shared, sent back, done, or a draft (GitHub calls every draft unmergeable; only its conflicts are real).
  */
-export function mergeState(s: Pick<PrStatus, "state" | "mergeable" | "mergeableState"> | null): { label: string; description: string; class: string } | null {
+export function mergeState(s: Pick<PrStatus, "state" | "mergeable" | "mergeableState"> | null, needsApproval = false): { label: string; description: string; class: string } | null {
   if (!s || s.state === "merged" || s.state === "closed" || s.state === "changes_requested") return null;
   if (s.mergeableState === "dirty") return { label: "Conflicts", description: "Has conflicts", class: "text-error" };
   if (s.state === "draft") return null;
   if (s.mergeableState === "behind") return { label: "Behind", description: "Behind live site", class: "text-warning" };
   if (s.mergeableState === "blocked") return { label: "Blocked", description: "Can't publish yet", class: "text-warning" };
   if (s.mergeable === false) return { label: "Conflicts", description: "Has conflicts", class: "text-error" };
-  if (!s.mergeable) return null;
+  // A protected main holds Publish until the approval (F6.3), even when GitHub would merge.
+  if (!s.mergeable || needsApproval) return null;
   return { label: "Ready", description: "Ready to publish", class: "text-success" };
 }
 

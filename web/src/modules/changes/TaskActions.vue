@@ -14,6 +14,7 @@ import { GIT_WAITING } from "@/core/api";
 import { ApiError } from "@/infrastructure";
 import { useAssistantStore } from "@/modules/assistant";
 import ProtectionHint from "./ProtectionHint.vue";
+import PrTitleSheet from "./PrTitleSheet.vue";
 import { getLatest } from "./getLatest";
 import { mergeState, PR_STATE_LABEL } from "./prStatus";
 import { useChangesStore } from "./store";
@@ -22,7 +23,7 @@ import { useBranchChangesStore } from "./branchChanges";
 
 /**
  * The task you are on, as one menu button: its name and status, and every action on it (share,
- * changes, sync, links out, ask for a greenlight, publish, switch task). Nothing on the live site.
+ * changes, sync, links out, send for review, publish, switch task). Nothing on the live site.
  */
 const props = defineProps<{ projectId: string; repo: string | null }>();
 const emit = defineEmits<{ switchTask: [] }>();
@@ -64,7 +65,7 @@ const checks = computed(() => {
   return CHECKS_TEXT[s.checks];
 });
 const icon = computed(() => statusIcon(status.value));
-const merge = computed(() => mergeState(status.value));
+const merge = computed(() => mergeState(status.value, store.mainProtected && status.value?.state !== "approved"));
 /** Share and sync run with the menu closed, so the button says so while they do. */
 const busy = computed(() => (store.sharing ? shareLabel.value : store.updating ? "Syncing…" : null));
 const sentBack = computed(() =>
@@ -123,27 +124,20 @@ const menuItems = computed<DropdownMenuItem[][]>(() => {
       disabled: store.publishing || !publishing.canMerge.value,
       "data-testid": "publish-change",
       onSelect: (event: Event) => {
+        if (needsTitle.value) return askTitle("publish");
         event.preventDefault();
         void publishing.publish();
       },
     }]);
   }
-  // Moving the task on: ask for review from a draft, or take it back to draft while waiting.
-  if (status.value?.state === "draft") {
+  // Moving the draft on: send it for review until someone was asked (no way back: F8.4).
+  if (props.repo && (!status.value || status.value.state === "draft")) {
     groups.push([{
-      label: store.markingReady ? "Asking…" : "Ask for review",
+      label: store.markingReady || store.sharing ? "Sending…" : "Send for review",
       icon: "i-hugeicons-checkmark-circle-02",
-      disabled: store.markingReady,
+      disabled: store.markingReady || store.sharing || shareBlocked.value,
       "data-testid": "ready-for-review",
-      onSelect: () => void onReady(),
-    }]);
-  } else if (status.value?.state === "open") {
-    groups.push([{
-      label: store.convertingToDraft ? "Converting…" : "Back to draft",
-      icon: "i-hugeicons-dashed-line-circle",
-      disabled: store.convertingToDraft,
-      "data-testid": "convert-to-draft",
-      onSelect: () => void onBackToDraft(),
+      onSelect: () => (needsTitle.value ? askTitle("review") : void onReady()),
     }]);
   }
   const links: DropdownMenuItem[] = [];
@@ -219,13 +213,32 @@ async function onReady() {
     if (!store.needsSignIn) toast.error(errorMessage(e));
   }
 }
-async function onBackToDraft() {
+
+/**
+ * No pull request yet: Send for review and Publish ask for its title first (F6.1).
+ * shortcut: a shared draft whose pull request status is hidden (a teammate's push not combined
+ * yet, or GitHub not answering) asks too; the daemon then keeps the existing pull request and its
+ * title. Upgrade to a "shared" flag from the daemon if writers find that confusing.
+ */
+const needsTitle = computed(() => !store.prUrl && !status.value);
+const titleFor = ref<"review" | "publish" | null>(null);
+function askTitle(action: "review" | "publish") {
+  titleFor.value = action;
+}
+async function onTitle(title: string) {
+  const action = titleFor.value;
+  titleFor.value = null;
+  if (action === "publish") return publishing.publish(title);
   const branch = store.active?.branch;
   if (!branch) return;
   try {
-    await store.convertToDraft(props.projectId, branch);
+    // A combine to finish first answers no pull request: it opens instead.
+    // shortcut: the confirmed title and the review request are dropped then; the writer picks Send
+    // for review again after the combine. Keep them pending on the store if writers trip on it.
+    if (await store.share(props.projectId, branch, title)) await store.markReady(props.projectId, branch);
   } catch (e) {
-    if (!store.needsSignIn) toast.error(errorMessage(e));
+    if (e instanceof ApiError && e.reason === "needs_upload") void openConnect();
+    else if (!store.needsSignIn) toast.error(errorMessage(e));
   }
 }
 
@@ -313,6 +326,13 @@ function openChanges() {
       :to="{ path: '/settings', query: { tab: 'github' } }"
     />
   </template>
+  <PrTitleSheet
+    :open="titleFor !== null"
+    :name="store.active?.title ?? ''"
+    :action="titleFor === 'publish' ? 'Publish' : 'Send for review'"
+    @update:open="(o: boolean) => !o && (titleFor = null)"
+    @confirm="onTitle"
+  />
   <ConnectGithubDialog
     v-if="connect"
     :open="true"

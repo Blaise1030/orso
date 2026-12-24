@@ -23,6 +23,6 @@ const { visible, canMerge, disabledReason, label, publish: onPublish } = usePubl
     :loading="store.publishing"
     :disabled="store.publishing || !canMerge"
     :label="label"
-    @click="onPublish"
+    @click="onPublish()"
   />
 </template>

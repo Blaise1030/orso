@@ -162,6 +162,23 @@ describe("changes store", () => {
     expect(failing.error).toBeNull();
   });
 
+  // Drafts instead of tasks, F6.2/F6.3 (#572): Publish waits for an approval only on a protected main.
+  it("reads whether main is protected with the draft list, and forgets it for another project", async () => {
+    const listChanges = vi.fn(async () => ({ changes: [], defaultBranch: "main", mainProtected: true }));
+    const store = setup({ listChanges, activeChange: vi.fn(async () => { throw new Error("nope"); }) });
+    expect(store.mainProtected).toBe(false);
+    store.projectId = "site";
+    await store.refreshDefaultBranch("site");
+    expect(store.mainProtected).toBe(true);
+    listChanges.mockResolvedValue({ changes: [], defaultBranch: "main", mainProtected: false });
+    await store.list("site");
+    expect(store.mainProtected).toBe(false);
+    listChanges.mockResolvedValue({ changes: [], defaultBranch: "main", mainProtected: true });
+    await store.list("site");
+    await store.load("other");
+    expect(store.mainProtected).toBe(false);
+  });
+
   it("going live on a master repo refreshes every view for master", async () => {
     const open = [{ branch: "content/lw", title: "LW" }];
     const store = setup({
@@ -647,7 +664,7 @@ describe("changes store", () => {
     store.needsSignIn = true;
 
     const url = await store.share("site", "content/launch-week");
-    expect(shareChange).toHaveBeenCalledWith("site", "content/launch-week");
+    expect(shareChange).toHaveBeenCalledWith("site", "content/launch-week", undefined);
     expect(url).toBe("https://github.com/acme/site/pull/1");
     expect(store.prUrl).toBe("https://github.com/acme/site/pull/1");
     expect(store.needsSignIn).toBe(false);
@@ -1271,6 +1288,17 @@ describe("changes store publish", () => {
     return store;
   }
 
+  // Drafts instead of tasks, F6.1 (#572).
+  it("sends the pull request title the writer confirmed with publish and share", async () => {
+    const publishChange = vi.fn(async () => pr);
+    const shareChange = vi.fn(async () => ({ branch: "content/lw", title: "Spring", prUrl: pr.url }));
+    const store = publishStore({ publishChange, shareChange, changeStatus: vi.fn(async () => null), changeHasEdits: vi.fn(async () => true) });
+    await store.share("site", "content/lw", "Spring");
+    expect(shareChange).toHaveBeenCalledWith("site", "content/lw", "Spring");
+    await store.publish("site", "content/lw", "Spring");
+    expect(publishChange).toHaveBeenCalledWith("site", "content/lw", "Spring");
+  });
+
   it("publishes then cleans up onto main", async () => {
     const publishChange = vi.fn(async () => pr);
     const cleanupChange = vi.fn(async () => ({ branch: "main", mainUpdated: true }));
@@ -1283,7 +1311,7 @@ describe("changes store publish", () => {
     const reload = vi.spyOn(usePreviewStore(), "reload");
     try {
       await expect(store.publish("site", "content/lw")).resolves.toBe("published");
-      expect(publishChange).toHaveBeenCalledWith("site", "content/lw");
+      expect(publishChange).toHaveBeenCalledWith("site", "content/lw", undefined);
       expect(cleanupChange).toHaveBeenCalledWith("site", "content/lw");
       expect(store.active).toBeNull();
       expect(store.status).toBeNull();
