@@ -33,7 +33,7 @@ func ConfigFromEnv(getenv func(string) string) Config {
 	if v := getenv("ORSO_GITHUB_GIT_URL"); v != "" {
 		cfg.GitURL = v
 	}
-	if ms, err := strconv.ParseUint(getenv("ORSO_GITHUB_CACHE_TTL_MS"), 10, 64); err == nil {
+	if ms, err := strconv.ParseUint(getenv("ORSO_GITHUB_CACHE_TTL_MS"), 10, 32); err == nil {
 		cfg.GetCacheTTL = time.Duration(ms) * time.Millisecond
 	}
 	cfg.GhPath = ResolveGh("gh", getenv("PATH"))

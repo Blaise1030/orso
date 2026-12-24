@@ -208,7 +208,7 @@ func parseServe(args []string, stdout io.Writer) (Config, error) {
 	appSlug := fs.String("github-app-slug", "", "GitHub App URL name, for the links to choose which repositories orso can use (defaults to orso's own app's along with its client id) [env: ORSO_GITHUB_APP_SLUG].")
 	var ttl *time.Duration
 	fs.Func("github-cache-ttl-ms", "Milliseconds a GitHub GET is reused before revalidating [env: ORSO_GITHUB_CACHE_TTL_MS].", func(s string) error {
-		ms, err := strconv.ParseUint(s, 10, 64)
+		ms, err := strconv.ParseUint(s, 10, 32)
 		if err != nil {
 			return errors.New("invalid digit found in string")
 		}

@@ -24,7 +24,7 @@ function selectionLabel(path: string, quoted: string): string {
   return `${file} “${words.length > 24 ? `${words.slice(0, 24)}…` : words}”`;
 }
 
-/** `elementPrompt`'s output, optionally followed by its screenshot path (spaces escaped). */
+/** `elementPrompt`'s output, optionally followed by its screenshot path (spaces and backslashes escaped). */
 const ELEMENT = /\[element (<[^>]*>)[^\]]*\](?: ((?:\\ |\S)+\/attachments\/(?:\\ |\S)+))?/g;
 
 /** `section#hero`, `h1.title`, or just `p`, from an element's opening tag. */

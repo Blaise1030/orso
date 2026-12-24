@@ -102,12 +102,13 @@ func (s *Service) StartSync(project, sessionID, provider string) (string, error)
 	chat, site, record, st, err := func() (string, string, SyncRecord, SyncState, error) {
 		startLock.Lock()
 		defer startLock.Unlock()
-		if s.activeForProject(project) != nil {
-			return "", "", SyncRecord{}, SyncState{}, platform.Conflict("Combining is in progress.")
-		}
+		// First: the project id names the state directory activeForProject reads.
 		_, err := s.Projects.Get(project)
 		if err != nil {
 			return "", "", SyncRecord{}, SyncState{}, internal("project", err)
+		}
+		if s.activeForProject(project) != nil {
+			return "", "", SyncRecord{}, SyncState{}, platform.Conflict("Combining is in progress.")
 		}
 		session, err := s.Conflicts.Get(project, sessionID)
 		if err != nil {
@@ -702,7 +703,7 @@ func (s *Service) endStaleChat(project, id string, combined bool) {
 
 // turnLimit: how long a sync prompt may run. ORSO_SYNC_TURN_LIMIT_SECS is a test seam.
 func turnLimit() time.Duration {
-	if secs, err := strconv.ParseUint(strings.TrimSpace(os.Getenv("ORSO_SYNC_TURN_LIMIT_SECS")), 10, 64); err == nil && secs > 0 {
+	if secs, err := strconv.ParseUint(strings.TrimSpace(os.Getenv("ORSO_SYNC_TURN_LIMIT_SECS")), 10, 32); err == nil && secs > 0 {
 		return time.Duration(secs) * time.Second
 	}
 	return defaultTurnLimit

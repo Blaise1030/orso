@@ -32,6 +32,7 @@ describe("elementPrompt", () => {
   it("puts the screenshot path after the reference, escaped, so the agent attaches it", () => {
     const pick = { tag: "<h1>", selector: "h1", text: "Hi", label: "h1", screenshot: "/state/My Site/a.png" };
     expect(elementPrompt(pick)).toBe('[element <h1> "Hi" at `h1`] /state/My\\ Site/a.png ');
+    expect(elementPrompt({ ...pick, screenshot: "/state/a\\b/a.png" })).toBe('[element <h1> "Hi" at `h1`] /state/a\\\\b/a.png ');
   });
 
   it("keeps paths outside the project as they are", () => {
