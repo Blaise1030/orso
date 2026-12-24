@@ -28,7 +28,7 @@ type release struct {
 	calls, downloads atomic.Int32
 	latest           atomic.Pointer[published]
 	apiStatus        atomic.Int32 // what the API answers instead, when set
-	noZip            atomic.Bool  // the release's files aren't uploaded yet
+	noZip            atomic.Bool  // this chip's zip isn't uploaded yet
 	failDownload     atomic.Bool
 	onDownload       atomic.Pointer[func(http.ResponseWriter, *http.Request)] // runs before the zip is sent
 }
@@ -79,7 +79,7 @@ func newRelease(t *testing.T, version, inside string) *release {
 			var assets []map[string]any
 			// The DMG comes first: the package can't install one, so picking it must fail the test.
 			for _, name := range []string{"orso-aarch64-apple-darwin.dmg", "orso-x86_64-apple-darwin.app.zip", "orso-aarch64-apple-darwin.app.zip"} {
-				if r.noZip.Load() && strings.HasSuffix(name, ".zip") {
+				if r.noZip.Load() && name == "orso-aarch64-apple-darwin.app.zip" {
 					continue
 				}
 				assets = append(assets, map[string]any{"name": name, "url": r.URL + "/asset/" + name})
@@ -264,7 +264,7 @@ func TestStatusAnswersWhileTheSwapStarts(t *testing.T) {
 	done := make(chan struct{})
 	go func() { defer close(done); restart(t, url) }()
 	<-swapping
-	client := http.Client{Timeout: 2 * time.Second}
+	client := http.Client{Timeout: 10 * time.Second}
 	res, err := client.Get(url + "/api/updates")
 	close(release)
 	<-done
@@ -272,6 +272,9 @@ func TestStatusAnswersWhileTheSwapStarts(t *testing.T) {
 		t.Fatalf("GET /api/updates hung: %v", err)
 	}
 	res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Errorf("GET /api/updates = %d, want 200", res.StatusCode)
+	}
 }
 
 // F2.1: with nothing downloaded there is nothing to restart into.

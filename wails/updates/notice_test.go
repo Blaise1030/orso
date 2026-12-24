@@ -153,6 +153,9 @@ func TestDownloadsTheBuildForTheChip(t *testing.T) {
 		s.http.Transport = roundTrip(func(req *http.Request) (*http.Response, error) {
 			if name, ok := strings.CutPrefix(req.URL.Path, "/asset/"); ok {
 				asked = append(asked, name)
+				if limit, ok := req.Context().Deadline(); ok { // F1.6: a slow download may take as long as it needs
+					t.Errorf("the download has to end by %v", limit)
+				}
 				return nil, errors.New("enough")
 			}
 			return http.DefaultTransport.RoundTrip(req)
@@ -348,6 +351,20 @@ func TestReplaceable(t *testing.T) {
 	}
 }
 
+// F5.4: the same for the app as New makes it: this test isn't in an .app signed by Orso.
+func TestNewChecksThatTheAppCanBeReplaced(t *testing.T) {
+	r := newRelease(t, "0.2.0", "0.2.0")
+	s, err := New(&Deps{Version: "0.1.0", Arch: "aarch64", APIBase: r.URL, Quit: func() {}, Emit: func(string, map[string]any) {}, PrefsDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runFor(t, s, nil)
+	if r.downloads.Load() != 0 {
+		t.Errorf("%d downloads, want 0", r.downloads.Load())
+	}
+	wantStatus(t, s, offer(Manual, "0.2.0"))
+}
+
 // F5.2: the third failed download, an hour apart, gives up on that version; a newer one starts afresh.
 func TestGivesUpAfterThreeFailedDownloads(t *testing.T) {
 	onMac(t)
@@ -370,6 +387,32 @@ func TestGivesUpAfterThreeFailedDownloads(t *testing.T) {
 	if want := []time.Duration{time.Hour, time.Hour, time.Hour, day, time.Hour}; !slices.Equal(waits[:5], want) {
 		t.Fatalf("waits = %v, want %v, then any", waits, want)
 	}
+}
+
+// F5.2: restarting Orso starts afresh, also for a version it gave up on.
+func TestRestartingOrsoTriesAgain(t *testing.T) {
+	onMac(t)
+	r := newRelease(t, "0.2.0", "0.1.9") // refused: another version inside
+	first := newService(t, r.URL)
+	first.signed = func(string) error { return nil }
+	runFor(t, first, nil)
+	wantStatus(t, first, offer(Manual, "0.2.0"))
+
+	r.publish(t, "0.2.0", "0.2.0")
+	second := reopened(t, first)
+	runFor(t, second, nil)
+	wantStatus(t, second, offer(Ready, "0.2.0"))
+}
+
+// reopened is s after Orso was closed and opened again: only its preferences are left.
+func reopened(t *testing.T, s *Service) *Service {
+	t.Helper()
+	next, err := New(s.deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next.signed, next.able = s.signed, s.able
+	return next
 }
 
 // F5.2: a refused copy isn't downloaded again; a newer release is.
@@ -457,6 +500,22 @@ func TestFailedCheckIsSilentAndRetried(t *testing.T) {
 	}
 }
 
+// F5.3: failed checks aren't failed downloads, so no number of them makes the app give up on updating itself.
+func TestFailedChecksNeverGiveUp(t *testing.T) {
+	onMac(t)
+	r := newRelease(t, "0.2.0", "0.2.0")
+	r.noZip.Store(true)
+	s := newService(t, r.URL)
+	s.signed = func(string) error { return nil }
+	silent := func() { wantStatus(t, s, Status{State: None}) }
+	waits := runFor(t, s, silent, silent, silent,
+		func() { silent(); r.noZip.Store(false) },
+		func() { wantStatus(t, s, offer(Ready, "0.2.0")) })
+	if want := []time.Duration{time.Hour, time.Hour, time.Hour, time.Hour, day}; !slices.Equal(waits, want) {
+		t.Fatalf("waits = %v, want %v", waits, want)
+	}
+}
+
 // The page opens this link, so a server that isn't GitHub can't choose it.
 func TestNotesLinkIsOnlyOrsosReleasePage(t *testing.T) {
 	for link, want := range map[string]string{
@@ -520,6 +579,22 @@ func TestDismissedNoticeStaysDismissed(t *testing.T) {
 	runFor(t, second,
 		func() { wantStatus(t, second, dismissed); r.publish(t, "0.3.0", "0.3.0") },
 		func() { wantStatus(t, second, offer(Manual, "0.3.0")) })
+}
+
+// F1.4: About offers a closed version again once it has downloaded.
+func TestClosedNoticeStillGetsTheUpdateReady(t *testing.T) {
+	onMac(t)
+	r := newRelease(t, "0.2.0", "0.2.0")
+	first := newService(t, r.URL)
+	first.signed = func(string) error { return nil }
+	if err := first.dismiss("0.2.0"); err != nil {
+		t.Fatal(err)
+	}
+	second := reopened(t, first)
+	runFor(t, second, nil)
+	want := offer(Ready, "0.2.0")
+	want.Dismissed = true
+	wantStatus(t, second, want)
 }
 
 func TestDismissNeedsAVersion(t *testing.T) {

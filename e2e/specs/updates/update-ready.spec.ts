@@ -39,7 +39,7 @@ test("the notice restarts into a ready update, and offers the download when it c
   await expect(restart).toBeDisabled();
   // Disabled: a second press does nothing, even a forced one.
   await restart.click({ force: true });
-  expect(restarts).toEqual([{ force: false }]);
+  await expect.poll(() => restarts).toEqual([{ force: false }]);
 
   // The daemon checked the copy again and refused it.
   answer();
