@@ -3,6 +3,7 @@ package updates
 import (
 	"archive/zip"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -28,6 +29,7 @@ type release struct {
 	calls, downloads atomic.Int32
 	latest           atomic.Pointer[published]
 	apiStatus        atomic.Int32 // what the API answers instead, when set
+	needs            string       // the oldest macOS the app opens on; 11.0 when empty
 	noZip            atomic.Bool  // this chip's zip isn't uploaded yet
 	failDownload     atomic.Bool
 	onDownload       atomic.Pointer[func(http.ResponseWriter, *http.Request)] // runs before the zip is sent
@@ -46,6 +48,7 @@ func (r *release) publish(t *testing.T, version, inside string) {
 	for name, text := range map[string]string{
 		"orso.app/Contents/Info.plist": `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>` +
 			`<key>CFBundleExecutable</key><string>orso</string>` +
+			`<key>LSMinimumSystemVersion</key><string>` + cmp.Or(r.needs, "11.0") + `</string>` +
 			`<key>CFBundleShortVersionString</key><string>` + inside + `</string></dict></plist>`,
 		"orso.app/Contents/MacOS/orso": "#!/bin/sh\n",
 	} {
@@ -66,6 +69,12 @@ func (r *release) publish(t *testing.T, version, inside string) {
 func newRelease(t *testing.T, version, inside string) *release {
 	t.Helper()
 	r := &release{}
+	r.start(t, version, inside)
+	return r
+}
+
+func (r *release) start(t *testing.T, version, inside string) {
+	t.Helper()
 	r.publish(t, version, inside)
 	r.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		r.calls.Add(1)
@@ -101,7 +110,6 @@ func newRelease(t *testing.T, version, inside string) *release {
 		}
 	}))
 	t.Cleanup(r.Close)
-	return r
 }
 
 // onMac skips a test that needs Apple's tools; CI runs them in its macOS job.
@@ -416,20 +424,40 @@ func TestRestartChecksTheCopyAgain(t *testing.T) {
 	}
 }
 
-// The temporary switch: without ORSO_UPDATE_API an app that could update itself asks api.github.com,
-// and only offers the download link.
-func TestWithoutTheSwitchNothingIsDownloaded(t *testing.T) {
+// A version this Mac can't open would replace one that works, and nothing would bring it back: Wails' helper
+// only sees that the new app was asked to open.
+func TestAppForANewerMacOSIsRefused(t *testing.T) {
+	onMac(t)
+	for needs, want := range map[string]State{"99.0": Manual, "10.9": Ready, "soon": Manual} {
+		t.Run(needs, func(t *testing.T) {
+			r := &release{needs: needs}
+			r.start(t, "0.2.0", "0.2.0")
+			s := newService(t, r.URL)
+			s.signed = func(string) error { return nil }
+			runFor(t, s, nil)
+			wantStatus(t, s, offer(want, "0.2.0"))
+			if dirs := staged(t); want == Manual && len(dirs) != 0 {
+				t.Errorf("the refused copy is still there: %v", dirs)
+			}
+		})
+	}
+}
+
+// A released app gets its updates from api.github.com, with nothing to set.
+func TestReleasedAppUpdatesFromGitHub(t *testing.T) {
+	onMac(t)
 	r := newRelease(t, "0.2.0", "0.2.0")
 	s := newService(t, "")
-	s.http.Transport = toServer(r.URL) // api.github.com is the fake
+	var hosts []string
+	s.http.Transport = roundTrip(func(req *http.Request) (*http.Response, error) {
+		hosts = append(hosts, req.URL.Scheme+"://"+req.URL.Host)
+		return toServer(r.URL).RoundTrip(req) // api.github.com is the fake
+	})
 	s.signed = func(string) error { return nil }
-	url := serve(t, s)
-	s.Run(t.Context())
-	if got := getStatus(t, url); got != manualJSON {
-		t.Fatalf("status = %s, want %s", got, manualJSON)
-	}
-	if r.calls.Load() != 1 || r.downloads.Load() != 0 || len(staged(t)) != 0 {
-		t.Fatalf("%d requests, %d downloads and %d copies, want 1, 0 and 0", r.calls.Load(), r.downloads.Load(), len(staged(t)))
+	runFor(t, s, nil)
+	wantStatus(t, s, offer(Ready, "0.2.0"))
+	if len(hosts) == 0 || hosts[0] != "https://api.github.com" {
+		t.Errorf("asked %v, want https://api.github.com first", hosts)
 	}
 }
 

@@ -135,6 +135,11 @@ ruby -ryaml -e '
   check[d.keys.sort == %w[build-go upload], "F1.1 desktop-release has only the Go build and the upload (#{d.keys.join(", ")})"]
   check[Array(d["upload"]["needs"]) == ["build-go"] && d["upload"]["if"].nil?, "F1.1 upload needs build-go and fails when it fails"]
   check[d["build-go"]["steps"].any? { |s| s["run"].to_s.include?(".github/scripts/release-dmg.sh") }, "F1.1 build-go runs release-dmg.sh"]
+  steps = d["build-go"]["steps"]
+  at = ->(text) { steps.index { |s| "#{s["run"]} #{s["uses"]}".include?(text) } }
+  zip = at[".github/scripts/check-update-zip.sh "]
+  check[zip && zip.between?(at["release-dmg.sh"], at["actions/upload-artifact"]) && (steps[zip].keys & %w[if continue-on-error]).empty?,
+        "auto-update F6.2 build-go checks every update zip after the build and before the upload"]
   check[!File.read(".github/workflows/release.yml").match?(/rust/i), "F3.1 release.yml has no Rust"]
   check[!File.read(".github/workflows/desktop-release.yml").match?(/tauri|orso-go-/i), "F1.1 desktop-release.yml names no Tauri or orso-go- asset"]
   tap = r["publish"]["steps"].map { |s| s["run"].to_s }.find { |run| run.include?("homebrew-formula.sh") }.to_s

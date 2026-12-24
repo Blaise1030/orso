@@ -80,6 +80,7 @@ jobs:
             # the tests read schemas/, templates/, docs/branch-protection.md and the plugins-api test key.
             daemon: &daemon
               - *workflow
+              - .github/scripts/check-update-zip*
               - wails/**
               - agent-runtime.lock.json
               - schemas/**
@@ -145,6 +146,9 @@ jobs:
         run: npm --prefix ../templates/astro-starter ci
       - name: Test
         run: go test ./...
+      # Here because the other script tests run on Linux, which has no codesign.
+      - name: Test the release's update zip check
+        run: ../.github/scripts/check-update-zip.test.sh
 
   web:
     name: Web
