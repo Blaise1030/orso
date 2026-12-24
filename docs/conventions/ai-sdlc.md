@@ -1,6 +1,6 @@
 # AI SDLC
 
-How a feature goes from idea to release when agents do the work. Agents run and verify locally, with no cloud agent and no CI gate: the agent runs the checks in [verification.md](verification.md) on its machine and records them in the PR, so no one waits on GitHub Actions. 🧑 marks a gate, where the agent stops and waits for a human.
+How a feature goes from idea to release when agents do the work. Agents build locally, run the fast checks in [verification.md](verification.md) on their machine, and CI gates every PR into `main`. 🧑 marks a gate, where the agent stops and waits for a human.
 
 The flow is: spec, plan, then one PR per slice built and reviewed in parallel, then release and retro. Each gate waits for a human.
 
@@ -41,7 +41,7 @@ This runs on the `chore(release): vX.Y.Z` PR that `release-pr.yml` keeps open on
    - `npm audit --omit=dev` in every `templates/*` starter (each `Templates` entry in `wails/projects/templates.go`) and in `services/plugins-api`.
    - `gitleaks git --log-opts="<last tag>..HEAD"`.
    - `security-review` over the diff since the last tag. Follow [SECURITY.md](../../SECURITY.md).
-2. **Full regression** on `release/next`: `just test` **and** `just e2e`. Each PR runs only the specs it affects; this runs the whole suite on the Go daemon `just build` writes.
+2. **Full regression** on `release/next`: `just test` **and** `just e2e`. Each PR runs only the specs it affects; this runs the whole suite on the Go daemon `just build` writes. The latest `ci-macos.yml` run on `main` must be green too.
 3. **Landing page.** Update the `site/` homepage sections (`site/src/components/sections/`) for the user-visible `feat` entries. If the UI they show changed, re-capture the app images with `just landing-shots`.
 4. **Help docs.** Run `finding-help-docs-drift`, then edit `site/src/content/helpDocs`. Read `site/AGENTS.md` first.
 
@@ -52,4 +52,3 @@ Steps 3 and 4 go in one PR to `main`, titled `docs(site): landing and help for v
 These are still manual. Automate them only if a retro shows it's needed:
 
 - Security audit jobs, and a release-PR check, in a workflow. Until then the release checklist runs them by hand.
-- Branch protection on `main` ([docs/branch-protection.md](../branch-protection.md)).

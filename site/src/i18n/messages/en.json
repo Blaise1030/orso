@@ -282,7 +282,7 @@
         },
         "requirements": {
           "question": "What does my team need to run it?",
-          "answer": "A Mac with macOS 11 or later, a GitHub account with access to the repo, and an agent seat you already pay for (or OpenCode, which is free). When you sign in to GitHub, you choose which repositories Orso can use. Orso is a desktop app: there is nothing to host and no server to run. Windows and Linux aren't supported."
+          "answer": "A Mac with macOS 13 or later, a GitHub account with access to the repo, and an agent seat you already pay for (or OpenCode, which is free). When you sign in to GitHub, you choose which repositories Orso can use. Orso is a desktop app: there is nothing to host and no server to run. Windows and Linux aren't supported."
         },
         "free": {
           "question": "How is this free?",
@@ -298,7 +298,7 @@
       "title": "Give your content team the site. Keep the pull requests.",
       "body": "Install the Mac app once and connect the repo. After that, your team edits with tasks, previews, reviews and Publish.",
       "github": "View on GitHub",
-      "platforms": "For macOS 11 or later, on Apple Silicon and Intel."
+      "platforms": "For macOS 13 or later, on Apple Silicon and Intel."
     },
     "repoCms": {
       "label": "Under the hood",

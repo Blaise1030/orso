@@ -5,7 +5,7 @@ category: getting-started
 order: 2
 ---
 
-Orso is a Mac app. It needs macOS 11 or later, on Apple Silicon or Intel.
+Orso is a Mac app. It needs macOS 13 or later, on Apple Silicon or Intel.
 
 ## Download and install
 

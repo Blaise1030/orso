@@ -291,7 +291,7 @@
         },
         "requirements": {
           "question": "我的团队需要什么才能运行它？",
-          "answer": "一台装有 macOS 11 或更高版本的 Mac、一个有权访问该仓库的 GitHub 账号，以及一个你已在付费的智能体席位（或免费的 OpenCode）。登录 GitHub 时，由你选择 Orso 可以使用哪些仓库。Orso 是桌面应用：无需托管，也无需运行服务器。不支持 Windows 和 Linux。"
+          "answer": "一台装有 macOS 13 或更高版本的 Mac、一个有权访问该仓库的 GitHub 账号，以及一个你已在付费的智能体席位（或免费的 OpenCode）。登录 GitHub 时，由你选择 Orso 可以使用哪些仓库。Orso 是桌面应用：无需托管，也无需运行服务器。不支持 Windows 和 Linux。"
         },
         "free": {
           "question": "为什么是免费的？",

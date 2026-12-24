@@ -20,7 +20,7 @@
 
 ## Which tests are picked
 
-You don't run every test for every change. [`.github/scripts/ci-select.mjs`](../../.github/scripts/ci-select.mjs) picks the tests a change can break, and `just test-affected` runs that pick on your machine ([verification.md](verification.md)). The manual `ci.yml` workflow uses the same selector for its path-filtered jobs.
+You don't run every test for every change. [`.github/scripts/ci-select.mjs`](../../.github/scripts/ci-select.mjs) picks the tests a change can break, and `just test-affected` runs that pick on your machine ([verification.md](verification.md)). `ci.yml` uses the same selector on every PR.
 
 | Change | Runs |
 |---|---|
@@ -29,7 +29,7 @@ You don't run every test for every change. [`.github/scripts/ci-select.mjs`](../
 | Web (`web/src/`, `web/packages/`) | `vitest related <changed files>` plus `src/architecture.test.ts`. Vitest follows imports itself |
 | e2e | `specs/smoke.spec.ts` plus `specs/<m>/` for every affected module, Go or web |
 | Shared code (`wails/*.go`, `wails/go.*`, `wails/{platform,server,static,cmd}/`, `schemas/`, web config, shared web folders, e2e fixtures) | `go test ./...` and every e2e spec |
-| `ci.yml`, `ci-select*`, a manual CI run (Actions → CI → Run workflow) | Everything |
+| `ci.yml`, `ci-select*`, a push to `main`, a manual CI run (Actions → CI → Run workflow) | Everything |
 
 The selector reads dependencies from the code: `go list -deps` for Go packages and `@/modules/m` imports for web modules. Imports need no upkeep. Keep it accurate when a dependency is something else:
 
@@ -40,7 +40,7 @@ The selector reads dependencies from the code: `go list -deps` for Go packages a
 - **A test for module `m`** goes in `wails/m/` or `e2e/specs/m/`. A spec at the top of `e2e/specs/` is shared: it runs on every PR.
 - **A new module** needs nothing: its folders are found by name.
 
-`just test-affected` runs the pick for your checkout, uncommitted changes included (`--dry-run` lists the commands, `--e2e` builds the Go daemon (`target/go/orso`) and adds the Playwright specs). It is the gate, not a shortcut: a wrong pick is a missed test, so keep the selector accurate (below).
+`just test-affected` runs the pick for your checkout, uncommitted changes included (`--dry-run` lists the commands, `--e2e` builds the Go daemon (`target/go/orso`) and adds the Playwright specs). CI gates PRs on the same pick: a wrong pick is a missed test until `main` runs everything, so keep the selector accurate (below).
 
 Change the selector with its tests: `node --test .github/scripts/ci-select.test.mjs .github/scripts/test-affected.test.mjs`.
 
