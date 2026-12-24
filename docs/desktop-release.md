@@ -18,10 +18,19 @@ ad-hoc signed.
   `wails/scripts/dmg-layout.sh`). It needs Go, Node with pnpm and Xcode's command line tools; the
   `wails` CLI is not used.
 - Launched from Finder, the app adds Homebrew and the system folders to `PATH`, and takes a free port when `127.0.0.1:7800` is in use.
-- Self-updating is being built. It is off unless `ORSO_UPDATE_API` is set; without it, the update check
-  only links the new DMG.
+- **Self-updating.** The app looks for the newest release at start and once a day, downloads its update zip
+  and offers **Restart to update** (`wails/updates/AGENTS.md`). When it can't replace itself, such as a local
+  build or an app opened from the DMG, it links the new DMG. A broken updater can't be fixed by an update, so run
+  `wails/scripts/update-check.sh`, a real update, before a release that changes it.
+- **Stopping a bad release.** Mark it as a pre-release on GitHub. Apps that haven't downloaded it stop being offered
+  it. Apps showing **Restart to update** can still install it until they are quit. Apps already on it stay there:
+  release a fix with a higher version. If the bad release broke the updater, people must install the fix by hand.
 - **Update zip.** `orso-<target>.app.zip` is the file the self-updater downloads. It holds only `orso.app`.
   In a release, the app inside is signed, notarized and stapled.
+  `.github/scripts/check-update-zip.sh` checks each zip in the release workflow: its checksum, its contents,
+  Orso's signature (the same rule the app uses, read from `wails/updates/genuine.go`), the stapled ticket,
+  the version, the chip and that it names the oldest macOS it opens on. If a check fails, the build fails and nothing is attached to the release.
+  Its test, `check-update-zip.test.sh`, needs a Mac; `ci.yml` runs it.
 - **Testing updates.** Two overrides for `bundle.sh`, for local builds only: `BUNDLE_VERSION` replaces the
   version from `package.json`. `SKIP_NOTARIZE=1` signs with `SIGN_IDENTITY` but does not notarize or staple,
   so the `NOTARY_*` variables are not needed.

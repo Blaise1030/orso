@@ -87,6 +87,7 @@ jobs:
             # the tests read schemas/, templates/, docs/branch-protection.md and the plugins-api test key.
             daemon: &daemon
               - *workflow
+              - .github/scripts/check-update-zip*
               - wails/**
               - agent-runtime.lock.json
               - schemas/**
