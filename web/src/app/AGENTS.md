@@ -1,6 +1,6 @@
 # Web UI — app shell
 
-Shell, project rail/page, setup flow, command palette, desktop update check. Routing in `../router.ts`; root in `../App.vue`.
+Shell, project rail/page, setup flow, command palette, desktop update notice. Routing in `../router.ts`; root in `../App.vue`.
 
 ## Autonomous workflow
 1. Read this file and the module's store/entry component first.

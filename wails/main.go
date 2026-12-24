@@ -87,12 +87,12 @@ func main() {
 		PluginsCatalogURL: os.Getenv("ORSO_PLUGINS_CATALOG_URL"), PluginsPublicKey: os.Getenv("ORSO_PLUGINS_PUBLIC_KEY"),
 		Version: platform.Version, WrapStatic: desktopShellHandler(static.WebApp, fullscreen),
 	}
+	cfg.Updates = &updates.Deps{Version: platform.Version, Arch: machineArch(), APIBase: os.Getenv("ORSO_UPDATE_API")}
 	// Headless has no window to pick a folder in, or to close for an update.
 	window := make(chan context.Context, 1)
 	if !*headless {
 		cfg.PickFolder = pickFolder
-		cfg.Updates = &updates.Deps{Version: platform.Version, Arch: machineArch(), APIBase: os.Getenv("ORSO_UPDATE_API"),
-			Quit: func() { runtime.Quit(<-window) }}
+		cfg.Updates.Quit = func() { runtime.Quit(<-window) }
 	}
 	if v, ok := os.LookupEnv("ORSO_RUNTIME_BASE"); ok {
 		cfg.RuntimeBaseURL = &v

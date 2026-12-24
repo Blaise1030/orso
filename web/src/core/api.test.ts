@@ -309,3 +309,22 @@ describe("media library", () => {
     expect(JSON.parse(init!.body as string)).toEqual({ branch: "content/a", path: "a.png" });
   });
 });
+
+describe("Mac app updates", () => {
+  it("reads the status, dismisses a version and asks for a restart", async () => {
+    const fetchImpl = vi.fn<FetchLike>(async (_url, init) =>
+      init?.method === "GET" ? json({ state: "none" })
+        : _url.endsWith("/restart") ? new Response(null, { status: 202 })
+        : new Response(null, { status: 204 }),
+    );
+    const client = api(fetchImpl);
+    await expect(client.updates()).resolves.toEqual({ state: "none" });
+    await client.dismissUpdate("1.2.3");
+    await client.restartToUpdate(false);
+    expect(fetchImpl.mock.calls.map(([url, init]) => [init?.method, url, init?.body])).toEqual([
+      ["GET", "http://127.0.0.1:7800/api/updates", undefined],
+      ["POST", "http://127.0.0.1:7800/api/updates/dismiss", '{"version":"1.2.3"}'],
+      ["POST", "http://127.0.0.1:7800/api/updates/restart", '{"force":false}'],
+    ]);
+  });
+});

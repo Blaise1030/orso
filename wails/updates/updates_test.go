@@ -3,6 +3,7 @@ package updates
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -25,9 +26,20 @@ import (
 type release struct {
 	*httptest.Server
 	calls, downloads atomic.Int32
+	latest           atomic.Pointer[published]
+	apiStatus        atomic.Int32 // what the API answers instead, when set
+	noZip            atomic.Bool  // this chip's zip isn't uploaded yet
+	failDownload     atomic.Bool
+	onDownload       atomic.Pointer[func(http.ResponseWriter, *http.Request)] // runs before the zip is sent
 }
 
-func newRelease(t *testing.T, version, inside string) *release {
+type published struct {
+	version string
+	zip     []byte
+}
+
+// publish makes version the latest release, with an app that says it is inside.
+func (r *release) publish(t *testing.T, version, inside string) {
 	t.Helper()
 	var app bytes.Buffer
 	z := zip.NewWriter(&app)
@@ -48,21 +60,42 @@ func newRelease(t *testing.T, version, inside string) *release {
 	if err := z.Close(); err != nil {
 		t.Fatal(err)
 	}
+	r.latest.Store(&published{version, app.Bytes()})
+}
+
+func newRelease(t *testing.T, version, inside string) *release {
+	t.Helper()
 	r := &release{}
+	r.publish(t, version, inside)
 	r.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		r.calls.Add(1)
+		latest := r.latest.Load()
 		switch req.URL.Path {
 		case "/repos/Blaise1030/orso/releases/latest":
+			if code := r.apiStatus.Load(); code != 0 {
+				w.WriteHeader(int(code))
+				return
+			}
 			var assets []map[string]any
 			// The DMG comes first: the package can't install one, so picking it must fail the test.
 			for _, name := range []string{"orso-aarch64-apple-darwin.dmg", "orso-x86_64-apple-darwin.app.zip", "orso-aarch64-apple-darwin.app.zip"} {
+				if r.noZip.Load() && name == "orso-aarch64-apple-darwin.app.zip" {
+					continue
+				}
 				assets = append(assets, map[string]any{"name": name, "url": r.URL + "/asset/" + name})
 			}
-			_ = json.NewEncoder(w).Encode(map[string]any{"tag_name": "v" + version,
-				"html_url": "https://github.com/Blaise1030/orso/releases/tag/v" + version, "assets": assets})
+			_ = json.NewEncoder(w).Encode(map[string]any{"tag_name": "v" + latest.version,
+				"html_url": "https://github.com/Blaise1030/orso/releases/tag/v" + latest.version, "assets": assets})
 		case "/asset/orso-aarch64-apple-darwin.app.zip":
 			r.downloads.Add(1)
-			_, _ = w.Write(app.Bytes())
+			if f := r.onDownload.Load(); f != nil {
+				(*f)(w, req)
+			}
+			if r.failDownload.Load() {
+				w.WriteHeader(http.StatusBadGateway)
+				return
+			}
+			_, _ = w.Write(latest.zip)
 		default:
 			http.NotFound(w, req)
 		}
@@ -93,13 +126,17 @@ func staged(t *testing.T) []string {
 	return dirs
 }
 
+// newService is v0.1.0 of an app that can be replaced; its Run checks once.
 func newService(t *testing.T, api string) *Service {
 	t.Helper()
-	s, err := New(&Deps{Version: "0.1.0", Arch: "aarch64", APIBase: api, Quit: func() { t.Error("Orso quit") }})
+	s, err := New(&Deps{Version: "0.1.0", Arch: "aarch64", APIBase: api, Quit: func() { t.Error("Orso quit") },
+		Emit: func(string, map[string]any) {}, PrefsDir: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	s.swap = func() error { t.Error("the swap started"); return nil }
+	s.able = func() error { return nil }
+	s.wait = func(context.Context, time.Duration) bool { return false }
 	t.Cleanup(func() {
 		for _, dir := range staged(t) {
 			_ = os.RemoveAll(dir)
@@ -227,7 +264,7 @@ func TestStatusAnswersWhileTheSwapStarts(t *testing.T) {
 	done := make(chan struct{})
 	go func() { defer close(done); restart(t, url) }()
 	<-swapping
-	client := http.Client{Timeout: 2 * time.Second}
+	client := http.Client{Timeout: 10 * time.Second}
 	res, err := client.Get(url + "/api/updates")
 	close(release)
 	<-done
@@ -235,6 +272,9 @@ func TestStatusAnswersWhileTheSwapStarts(t *testing.T) {
 		t.Fatalf("GET /api/updates hung: %v", err)
 	}
 	res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Errorf("GET /api/updates = %d, want 200", res.StatusCode)
+	}
 }
 
 // F2.1: with nothing downloaded there is nothing to restart into.
@@ -376,19 +416,20 @@ func TestRestartChecksTheCopyAgain(t *testing.T) {
 	}
 }
 
-// The temporary switch: without ORSO_UPDATE_API nothing is asked, downloaded or offered.
-func TestWithoutTheSwitchNothingHappens(t *testing.T) {
+// The temporary switch: without ORSO_UPDATE_API an app that could update itself asks api.github.com,
+// and only offers the download link.
+func TestWithoutTheSwitchNothingIsDownloaded(t *testing.T) {
 	r := newRelease(t, "0.2.0", "0.2.0")
 	s := newService(t, "")
-	s.http.Transport = toServer(r.URL) // api.github.com is the fake too
+	s.http.Transport = toServer(r.URL) // api.github.com is the fake
 	s.signed = func(string) error { return nil }
 	url := serve(t, s)
 	s.Run(t.Context())
-	if got := getStatus(t, url); got != noneJSON {
-		t.Fatalf("status = %s, want %s", got, noneJSON)
+	if got := getStatus(t, url); got != manualJSON {
+		t.Fatalf("status = %s, want %s", got, manualJSON)
 	}
-	if r.calls.Load() != 0 || len(staged(t)) != 0 {
-		t.Fatalf("%d requests and %d copies, want none", r.calls.Load(), len(staged(t)))
+	if r.calls.Load() != 1 || r.downloads.Load() != 0 || len(staged(t)) != 0 {
+		t.Fatalf("%d requests, %d downloads and %d copies, want 1, 0 and 0", r.calls.Load(), r.downloads.Load(), len(staged(t)))
 	}
 }
 

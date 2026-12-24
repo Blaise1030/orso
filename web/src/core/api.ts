@@ -65,6 +65,7 @@ import {
   type AcpRegistryAgent,
   type ChatProviderInfo,
   type Tree,
+  type UpdateStatus,
   type ReviewWithShots,
   type PluginCatalogView,
   type PluginInstallRecord,
@@ -321,6 +322,12 @@ export function createApi(
     openLocalProject: (path: string) => json<Project>("POST", "/api/projects/open", { body: { path } }),
     /** The Mac app's native folder picker; `path` is null when cancelled. 404 outside the Mac app. */
     pickFolder: () => json<{ path: string | null }>("POST", "/api/projects/pick-folder"),
+    /** The Mac app's own update; always `none` outside the Mac app. */
+    updates: () => json<UpdateStatus>("GET", "/api/updates"),
+    /** Hide the notice for this version, also after a relaunch. */
+    dismissUpdate: (version: string) => empty("POST", "/api/updates/dismiss", { body: { version } }),
+    /** Answers, then the app quits and reopens as the new version. 409 `not_ready` when it can't. */
+    restartToUpdate: (force: boolean) => empty("POST", "/api/updates/restart", { body: { force } }),
     githubStatus: () => json<GithubStatus>("GET", "/api/github/status"),
     setupStatus: () => json<SetupStatus>("GET", "/api/setup/status"),
     /** Persist onboarding dismissal across desktop relaunches. */

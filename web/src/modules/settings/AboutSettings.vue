@@ -3,10 +3,10 @@
 // lives, and a way out to the project.
 import { onMounted, ref } from "vue";
 import UBadge from "@nuxt/ui/components/Badge.vue";
-import UButton from "@nuxt/ui/components/Button.vue";
 import ULink from "@nuxt/ui/components/Link.vue";
 import USwitch from "@nuxt/ui/components/Switch.vue";
 import { errorMessage, writePref } from "@orso/utils";
+import UpdateActions from "@/app/UpdateActions.vue";
 import { desktopUpdate } from "@/app/desktopUpdateStore";
 import { PROJECT_TOUR_ID, tourPref } from "@/app/tour";
 import { useDaemon } from "@/core/daemon";
@@ -48,11 +48,6 @@ async function setTour(on: boolean) {
     toast.error(errorMessage(e));
   }
 }
-
-function openDownload() {
-  const url = desktopUpdate.value?.downloadUrl;
-  if (url) window.open(url, "_blank", "noopener,noreferrer");
-}
 </script>
 
 <template>
@@ -70,16 +65,14 @@ function openDownload() {
     </SettingsRow>
 
     <SettingsRow
-      v-if="desktopUpdate"
+      v-if="desktopUpdate.state !== 'none'"
       icon="i-hugeicons-download-01"
-      title="Update available"
-      :description="`orso v${desktopUpdate.version} is ready to download.`"
+      :title="desktopUpdate.state === 'ready' ? `Orso v${desktopUpdate.version} is ready` : 'Update available'"
+      :description="desktopUpdate.state === 'manual' ? `orso v${desktopUpdate.version} is ready to download.` : undefined"
       data-testid="about-update"
     >
       <template #actions>
-        <UButton size="sm" data-testid="about-update-download" @click="openDownload">
-          Download
-        </UButton>
+        <UpdateActions />
       </template>
     </SettingsRow>
 

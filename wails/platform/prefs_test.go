@@ -98,3 +98,16 @@ func TestUnreadableAssistantOrderReadsAsNone(t *testing.T) {
 		t.Fatal("read garbage")
 	}
 }
+
+func TestDismissedUpdateRoundTripsAndStartsEmpty(t *testing.T) {
+	dir := t.TempDir()
+	if got := DismissedUpdate(dir); got != "" {
+		t.Fatal(got)
+	}
+	if err := SaveDismissedUpdate(dir, "0.1.42"); err != nil {
+		t.Fatal(err)
+	}
+	if got := DismissedUpdate(dir); got != "0.1.42" {
+		t.Fatalf("got %q, want 0.1.42", got)
+	}
+}
