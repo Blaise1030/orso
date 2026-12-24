@@ -74,6 +74,10 @@ test("Restart to update asks before it stops an agent or discards unsaved change
   await expect(dialog).toContainText(AGENT);
   await expect(dialog).toContainText(UNSAVED);
   await notNow.click();
+  // The edit is still there, and still not saved.
+  await expect(page.getByTestId("field-title")).toHaveValue("An unsaved title");
+  await expect(page.getByTestId("content-unsaved")).toBeVisible();
+  expect(fs.readFileSync(path.join(orso.projectDir, "content/posts/hello.md"), "utf8")).toContain("title: Hello\n");
 
   agentRunning = false;
   await page.goto(`${project}/settings`);
@@ -90,7 +94,6 @@ test("Restart to update asks before it stops an agent or discards unsaved change
   await notNow.click();
   expect(restarts).toEqual([]);
 
-  // Nothing is saved, and the guards don't stop the restart.
   await restart.click();
   await dialog.getByRole("button", { name: "Restart anyway" }).click();
   await expect(restart).toBeDisabled();

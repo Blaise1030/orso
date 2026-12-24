@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 func postRestart(t *testing.T, url, body string) (int, string) {
@@ -40,7 +41,11 @@ func TestRestartWhileAnAgentWorksNeedsForce(t *testing.T) {
 	if code, answer := postRestart(t, url, `{"force":true}`); code != http.StatusAccepted {
 		t.Fatalf("forced restart = %d %s, want 202", code, answer)
 	}
-	<-quit
+	select {
+	case <-quit:
+	case <-time.After(10 * time.Second):
+		t.Fatal("Orso didn't quit")
+	}
 	if swaps != 1 {
 		t.Fatalf("the swap started %d times, want 1", swaps)
 	}

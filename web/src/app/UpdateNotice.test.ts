@@ -252,6 +252,26 @@ describe("Restart to update asks before losing work", () => {
     expect(error).not.toHaveBeenCalled();
   });
 
+  it("F3.1: says so when Restart anyway fails, and lets the person try again", async () => {
+    const error = vi.spyOn(toast, "error");
+    restartToUpdate.mockRejectedValueOnce(agentRunning()).mockRejectedValueOnce(new ApiError("IO", "no helper", 500));
+    const { button } = await clickRestart();
+    await pick("Restart anyway");
+    expect(error).toHaveBeenCalledWith("Couldn't restart to update", { description: "no helper" });
+    expect(dialogs()).toHaveLength(0);
+    expect(button("Restart to update")!.attributes("disabled")).toBeUndefined();
+  });
+
+  it("F3.2: Escape is the same as Not now", async () => {
+    restartToUpdate.mockRejectedValueOnce(agentRunning());
+    const { button } = await clickRestart();
+    dialogs()[0].dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await flushPromises();
+    expect(dialogs()).toHaveLength(0);
+    expect(restartToUpdate.mock.calls).toEqual([[false]]);
+    expect(button("Restart to update")!.attributes("disabled")).toBeUndefined();
+  });
+
   it("F3.1: a double click on Restart anyway sends one restart", async () => {
     restartToUpdate.mockRejectedValueOnce(agentRunning());
     await clickRestart();
