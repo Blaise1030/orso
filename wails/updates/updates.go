@@ -57,8 +57,7 @@ var isVersion = regexp.MustCompile(`^\d+\.\d+\.\d+$`).MatchString
 type Deps struct {
 	Version string // the running version
 	Arch    string // the Mac's chip, not the build's: aarch64 or x86_64
-	// APIBase replaces api.github.com (ORSO_UPDATE_API). While it is "", the app checks but never
-	// downloads or installs (canSelfUpdate).
+	// APIBase replaces api.github.com (ORSO_UPDATE_API), for tests.
 	APIBase string
 	Quit    func() // closes the window; may return before the app has exited. nil without a window
 	// Busy reports whether an agent is working in any project. Emit publishes an event, and PrefsDir holds
@@ -249,9 +248,6 @@ func (s *Service) failed(n int) bool {
 
 // canSelfUpdate says why this app can't download and install an update by itself, if it can't.
 func (s *Service) canSelfUpdate() error {
-	if s.deps.APIBase == "" { // the temporary switch: #591 removes it
-		return errors.New("updating by itself is off without ORSO_UPDATE_API")
-	}
 	if s.deps.Quit == nil {
 		return errors.New("there is no window to close")
 	}

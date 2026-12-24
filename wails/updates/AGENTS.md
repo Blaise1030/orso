@@ -2,7 +2,7 @@
 
 The Mac app replacing itself with a newer release. Spec: `docs/specs/2026-12-24-auto-update.md`. Platform owns it.
 
-- **Installing is off for now.** Without `ORSO_UPDATE_API` the app asks api.github.com and at most says `manual`; it never downloads. The switch is one `if` in `canSelfUpdate`. #591 removes it once #589 and #590 are in.
+- `ORSO_UPDATE_API` replaces api.github.com, for `update-check.sh` and the e2e test. What it serves still has to pass `genuine.go`.
 - `Run` is the only checker: at start, 24 hours after a check that worked, 1 hour after a failed check or download. Three failed downloads, or one refused copy, give up on that version until a newer release or a restart. Tests replace `Service.wait`, so none waits for real. Once an update is `ready`, it stops asking GitHub.
 - Every change of `Status` goes through `show`, which also publishes `update.changed`.
 - `guard.go` limits every request: 60 seconds without a byte, 500 MB for the download, and 10 MB for any other answer. It also turns a 404 into an error, because the package takes one for "up to date".

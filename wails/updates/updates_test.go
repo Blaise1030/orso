@@ -416,20 +416,21 @@ func TestRestartChecksTheCopyAgain(t *testing.T) {
 	}
 }
 
-// The temporary switch: without ORSO_UPDATE_API an app that could update itself asks api.github.com,
-// and only offers the download link.
-func TestWithoutTheSwitchNothingIsDownloaded(t *testing.T) {
+// A released app gets its updates from api.github.com, with nothing to set.
+func TestReleasedAppUpdatesFromGitHub(t *testing.T) {
+	onMac(t)
 	r := newRelease(t, "0.2.0", "0.2.0")
 	s := newService(t, "")
-	s.http.Transport = toServer(r.URL) // api.github.com is the fake
+	var hosts []string
+	s.http.Transport = roundTrip(func(req *http.Request) (*http.Response, error) {
+		hosts = append(hosts, req.URL.Scheme+"://"+req.URL.Host)
+		return toServer(r.URL).RoundTrip(req) // api.github.com is the fake
+	})
 	s.signed = func(string) error { return nil }
-	url := serve(t, s)
-	s.Run(t.Context())
-	if got := getStatus(t, url); got != manualJSON {
-		t.Fatalf("status = %s, want %s", got, manualJSON)
-	}
-	if r.calls.Load() != 1 || r.downloads.Load() != 0 || len(staged(t)) != 0 {
-		t.Fatalf("%d requests, %d downloads and %d copies, want 1, 0 and 0", r.calls.Load(), r.downloads.Load(), len(staged(t)))
+	runFor(t, s, nil)
+	wantStatus(t, s, offer(Ready, "0.2.0"))
+	if len(hosts) == 0 || hosts[0] != "https://api.github.com" {
+		t.Errorf("asked %v, want https://api.github.com first", hosts)
 	}
 }
 

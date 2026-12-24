@@ -27,7 +27,11 @@ The first time you open a project, a short tour points out where tasks, reviews 
 
 ## Stay up to date
 
-When a new version is out, a notice in the bottom-right corner says **Update available**. Choose **Download update**, then install it the same way: open the DMG and drag Orso to Applications, replacing the old copy.
+Orso looks for new versions once a day and downloads them in the background. When one is ready, a notice in the bottom-right corner says so. Choose **Restart to update**, and Orso closes and reopens on the new version. If an agent is working or you have unsaved changes, it asks first.
+
+If the notice says **Download update** instead, Orso can't install the new version by itself, for example because you opened it from the DMG. Choose it, open the DMG and drag Orso to Applications, replacing the old copy.
+
+Version 0.1.40 and older can't update themselves. Install the newest version by hand once.
 
 To see which version you have, open **Settings** and look under **About**. Include this number when you [report a problem](/help/report-a-problem/).
 

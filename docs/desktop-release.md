@@ -18,8 +18,10 @@ ad-hoc signed.
   `wails/scripts/dmg-layout.sh`). It needs Go, Node with pnpm and Xcode's command line tools; the
   `wails` CLI is not used.
 - Launched from Finder, the app adds Homebrew and the system folders to `PATH`, and takes a free port when `127.0.0.1:7800` is in use.
-- Self-updating is being built. It is off unless `ORSO_UPDATE_API` is set; without it, the update check
-  only links the new DMG.
+- **Self-updating.** The app looks for the newest release at start and once a day, downloads its update zip
+  and offers **Restart to update** (`wails/updates/AGENTS.md`). When it can't replace itself, such as a local
+  build or an app opened from the DMG, it links the new DMG. A broken updater can't be fixed by an update, so run
+  `wails/scripts/update-check.sh`, a real update, before a release that changes it.
 - **Update zip.** `orso-<target>.app.zip` is the file the self-updater downloads. It holds only `orso.app`.
   In a release, the app inside is signed, notarized and stapled.
   `.github/scripts/check-update-zip.sh` checks each zip in the release workflow: its checksum, its contents,
