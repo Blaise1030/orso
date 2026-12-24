@@ -37,12 +37,12 @@ jobs:
     name: Desktop ${{ matrix.target }}
     strategy:
       fail-fast: false
-      # One macOS job at a time: for v0.1.28 only one concurrent macos-latest job ever got a
-      # runner, and the rest were cancelled after 15 minutes unacquired. Held jobs don't time out.
+      # One macOS job at a time: for v0.1.28 only one concurrent job on GitHub's macos-latest ever got
+      # a runner. Kept on Namespace until two Macs at once are known to work there.
       max-parallel: 1
       matrix:
         target: [aarch64-apple-darwin, x86_64-apple-darwin]
-    runs-on: macos-latest
+    runs-on: namespace-profile-blaise
     steps:
       # The commit that runs this (the release commit, or main when run by hand), so the build
       # scripts are current; its package.json must carry the version being attached to
