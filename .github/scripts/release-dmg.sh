@@ -20,5 +20,6 @@ cp "$root/target/wails/$t/$name" "$name"
 shasum -a 256 "$name" > "$name.sha256"
 cp "$name" "orso-$t.dmg"
 shasum -a 256 "orso-$t.dmg" > "orso-$t.dmg.sha256"
+case $version in *-nightly.*) exit 0 ;; esac # a nightly does not update itself, so no zip
 cp "$root/target/wails/$t/orso-$t.app.zip" "orso-$t.app.zip"
 shasum -a 256 "orso-$t.app.zip" > "orso-$t.app.zip.sha256"

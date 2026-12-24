@@ -60,7 +60,8 @@ with DSStore.open(os.path.join(mnt, ".DS_Store"), "w+") as d:
         "backgroundColorRed": 1.0, "backgroundColorGreen": 1.0, "backgroundColorBlue": 1.0,
     }
     d["."]["pBBk"] = Bookmark.for_file(background) # What newer Finders read instead of the alias.
-    d["orso.app"]["Iloc"] = (175, 230)
+    for app in ("orso.app", "orso nightly.app"): # bundle.sh puts in one of them
+        d[app]["Iloc"] = (175, 230)
     d["Applications"]["Iloc"] = (465, 230)
 PY
 hdiutil detach -quiet "$mnt"

@@ -105,7 +105,9 @@ jobs:
             spctl -a -vv -t open --context context:primary-signature "$dmg"
           done
       # Installed apps download this zip and refuse a bad one, so a bad one must fail the build here.
+      # A nightly has none.
       - name: Check the update zip
+        if: ${{ !contains(inputs.version, '-nightly.') }}
         env:
           VERSION: ${{ inputs.version }}
           TARGET: ${{ matrix.target }}

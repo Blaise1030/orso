@@ -81,3 +81,11 @@ func TestRestartingToUpdateNeverTakesLongerThan20Seconds(t *testing.T) {
 		})
 	}
 }
+
+func TestANightlyBuildHasItsOwnName(t *testing.T) {
+	for version, want := range map[string]string{"0.1.41": "orso", "dev": "orso", "0.1.41-nightly.20261225": "orso nightly"} {
+		if got := appName(version); got != want {
+			t.Errorf("appName(%q) = %q, want %q", version, got, want)
+		}
+	}
+}
