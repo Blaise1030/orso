@@ -48,6 +48,12 @@ jobs:
       # scripts are current; its package.json must carry the version being attached to
       # (release-dmg.sh checks).
       - uses: actions/checkout@v7
+      # A nightly's version isn't in package.json, where the build scripts read it.
+      - name: Stamp the nightly version
+        if: contains(inputs.version, '-nightly.')
+        env:
+          VERSION: ${{ inputs.version }}
+        run: npm version "$VERSION" --no-git-tag-version
       - uses: actions/setup-go@v6
         with:
           go-version-file: wails/go.mod

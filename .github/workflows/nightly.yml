@@ -1,0 +1,118 @@
+name: Nightly
+
+# Every night, builds main as the `nightly` pre-release: the CLI and the signed Mac app, replacing the
+# night before's. Stable users never get it: the site, install.sh and the app's updater all use GitHub's
+# latest release, which is never a pre-release. The tag is not v*, so release-pr.yml ignores it.
+# Skipped when main hasn't changed since the last nightly, or its CI (`CI passed`) isn't green.
+on:
+  schedule:
+    - cron: "23 18 * * *" # 02:23 in UTC+8; GitHub delays runs set for the full hour
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      checks: read
+      contents: read
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      # No version means there is nothing to build. It sorts after the last release and before the next.
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(git ls-remote --tags origin refs/tags/nightly | cut -f1)
+          if [ "$last" = "$GITHUB_SHA" ]; then
+            echo "::notice::main hasn't changed since the last nightly."; exit 0
+          fi
+          ci=$(gh api -X GET "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" -f check_name="CI passed" \
+            --jq '.check_runs[0].conclusion // "missing"')
+          if [ "$ci" != success ]; then
+            echo "::warning::No nightly: CI on $GITHUB_SHA is $ci."; exit 0
+          fi
+          next=$(node -p "const [a, b, c] = require('./package.json').version.split('.'); [a, b, +c + 1].join('.')")
+          echo "version=$next-nightly.$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+
+  cli:
+    name: Build the CLI
+    needs: check
+    if: needs.check.outputs.version != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: wails/go.mod
+          cache-dependency-path: wails/go.sum
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Build the web app
+        run: |
+          pnpm -C web install --frozen-lockfile
+          pnpm -C web build
+      - name: Build and package
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: >-
+          .github/scripts/release-cli.sh "$VERSION" cli
+          aarch64-apple-darwin x86_64-apple-darwin x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cli
+          path: cli/orso-*.tar.gz*
+
+  desktop:
+    name: Desktop DMGs
+    needs: check
+    if: needs.check.outputs.version != ''
+    permissions:
+      contents: write # desktop-release.yml's upload job declares it; with attach off it uploads nothing
+    uses: ./.github/workflows/desktop-release.yml
+    secrets: inherit # Apple signing and notarization
+    with:
+      version: ${{ needs.check.outputs.version }}
+      attach: false
+
+  publish:
+    name: Publish the nightly
+    needs: [check, cli, desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the notes list the commits since the last release
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Replace the nightly release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          {
+            echo "Built from main, for testing. It doesn't update itself. Changes since the last release:"
+            echo
+            git log --format='- %s' "$(git describe --tags --abbrev=0 --match 'v*')..HEAD"
+          } > "$RUNNER_TEMP/notes.md"
+          # It may not exist yet. If deleting fails for another reason, creating it fails too.
+          gh release delete nightly --cleanup-tag --yes || true
+          gh release create nightly dist/* --prerelease --latest=false --target "$GITHUB_SHA" \
+            --title "Nightly $VERSION" --notes-file "$RUNNER_TEMP/notes.md"

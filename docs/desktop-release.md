@@ -51,6 +51,11 @@ ad-hoc signed.
   update check link, and `orso-<target>.app.zip`. Each has a `.sha256`. The job
   runs `go vet` and `go test` on Apple Silicon and cross-compiles the Intel build. The files are attached
   only when both architectures build; the release is already published by then, so after a failed build its DMG links 404 until this workflow is re-run by hand.
+- **Nightly.** `.github/workflows/nightly.yml` builds `main` every night as the `nightly` pre-release
+  (`<next patch>-nightly.<date>`), the CLI and the signed Mac app. It is skipped when `main` hasn't changed or its
+  `CI passed` check isn't green. Only one is kept. Stable installs are never offered it, and a nightly doesn't
+  update itself. The Mac app has the same bundle identifier as the stable one, so it replaces it and
+  uses the same projects and settings.
 - The CLI tarballs (`release.yml`, `.github/scripts/release-cli.sh`) are the same Go daemon,
   `wails/cmd/orso`, cross-built for macOS and Linux with `CGO_ENABLED=0`.
 - No release dry run exists: `.github/scripts/release-check.sh` builds every asset locally and
