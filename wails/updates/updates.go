@@ -71,6 +71,7 @@ type Deps struct {
 // Service finds, checks and installs the update.
 type Service struct {
 	deps    *Deps       // nil outside the Mac app
+	exe     string      // the running program, links resolved; "" when unknown. Tests replace it
 	http    http.Client // guard limits it
 	updater *updater.Updater
 	signed  func(app string) error                          // signedByOrso; tests replace it
@@ -99,16 +100,10 @@ func New(deps *Deps) (*Service, error) {
 	s.dismissed = platform.DismissedUpdate(deps.PrefsDir)
 	s.lookBack()
 	s.wait = sleep
-	s.able = func() error {
-		exe, err := os.Executable()
-		if err == nil {
-			exe, err = filepath.EvalSymlinks(exe)
-		}
-		if err != nil {
-			return err
-		}
-		return replaceable(exe, s.signed)
+	if exe, err := os.Executable(); err == nil {
+		s.exe, _ = filepath.EvalSymlinks(exe)
 	}
+	s.able = func() error { return replaceable(s.exe, s.signed) }
 	asset := "orso-" + deps.Arch + "-apple-darwin.app.zip"
 	releases, err := github.New(github.Config{
 		Repository: "Blaise1030/orso", BaseURL: deps.APIBase, HTTPClient: &s.http,
@@ -148,6 +143,9 @@ func (s *Service) lookBack() {
 func (s *Service) Run(ctx context.Context) {
 	if s.deps == nil || !isVersion(s.deps.Version) { // a "dev" build would find every release newer
 		return
+	}
+	if app, ok := bundle(s.exe); ok {
+		deleteLeftovers(app)
 	}
 	for {
 		next := checkEvery
@@ -420,9 +418,9 @@ func (host) Quit()                                                 {}
 
 // replaceable fails unless the app running as exe can be swapped for a newer one where it is.
 func replaceable(exe string, signed func(app string) error) error {
-	app := strings.TrimSuffix(exe, filepath.Join("/Contents/MacOS", filepath.Base(exe)))
+	app, ok := bundle(exe)
 	switch {
-	case !strings.HasSuffix(app, ".app"):
+	case !ok:
 		return fmt.Errorf("%s is not in an .app", exe)
 	case insideAnotherApp(exe):
 		return fmt.Errorf("%s is inside another .app folder", app)
@@ -434,6 +432,12 @@ func replaceable(exe string, signed func(app string) error) error {
 		return fmt.Errorf("can't write to %s: %w", filepath.Dir(app), err)
 	}
 	return signed(app)
+}
+
+// bundle is the .app that exe is the program of, or false when there is none.
+func bundle(exe string) (app string, ok bool) {
+	app = strings.TrimSuffix(exe, filepath.Join("/Contents/MacOS", filepath.Base(exe)))
+	return app, strings.HasSuffix(app, ".app")
 }
 
 // insideAnotherApp reports whether exe's app sits in a folder that is itself named .app. The package
