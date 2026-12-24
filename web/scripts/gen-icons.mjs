@@ -30,8 +30,8 @@ for (const name of ["orso-logo.svg", "orso-mark.svg"]) writeFileSync(path.join(i
 // The nightly build's tile, so the two apps are told apart in the Dock.
 const nightly = `
     <linearGradient id="night" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#7c5cff"/>
-      <stop offset="1" stop-color="#2a1a78"/>
+      <stop offset="0" stop-color="#4a94ff"/>
+      <stop offset="1" stop-color="#10387f"/>
     </linearGradient>`;
 
 // macOS draws no mask of its own: the tile is an 824 px rounded square inside a 1024 px canvas, with a shadow,
