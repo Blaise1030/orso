@@ -1,10 +1,14 @@
 name: CI
 
-# The gate before review: the agent or author runs it on their pushed branch
-# (`gh workflow run ci.yml --ref <branch>`) and fixes failures until it is green
-# (docs/conventions/verification.md). Manual trigger only, so it runs once per push the author chooses.
-# A manual run executes every job and every test: the `changes` job treats it as "everything".
+# The gate for main (docs/conventions/verification.md). `CI passed`, the last job, is the one required check.
+#   pull request  -> only the tests the change can break (.github/scripts/ci-select.mjs)
+#   push to main  -> everything, so a wrong pick shows up within minutes of the merge
+#   by hand       -> everything, except on release/next (release-pr.yml starts that one)
+# Linux only: macOS runners can queue for half an hour, so what needs a Mac is in ci-macos.yml.
 on:
+  pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -12,7 +16,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   changes:
@@ -21,13 +25,15 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+    env:
+      FULL: ${{ github.event_name != 'pull_request' && github.ref != 'refs/heads/release/next' }}
     outputs:
-      daemon: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.daemon == 'true' }}
-      e2e: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.e2e == 'true' }}
-      web: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.web == 'true' }}
-      template: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.template == 'true' }}
-      bridge: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.bridge == 'true' }}
-      plugins-api: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.plugins-api == 'true' }}
+      daemon: ${{ env.FULL == 'true' || steps.filter.outputs.daemon == 'true' }}
+      e2e: ${{ env.FULL == 'true' || steps.filter.outputs.e2e == 'true' }}
+      web: ${{ env.FULL == 'true' || steps.filter.outputs.web == 'true' }}
+      template: ${{ env.FULL == 'true' || steps.filter.outputs.template == 'true' }}
+      bridge: ${{ env.FULL == 'true' || steps.filter.outputs.bridge == 'true' }}
+      plugins-api: ${{ env.FULL == 'true' || steps.filter.outputs.plugins-api == 'true' }}
       # Which tests to run inside the jobs above (.github/scripts/ci-select.mjs).
       web_all: ${{ steps.select.outputs.web_all }}
       web_related: ${{ steps.select.outputs.web_related }}
@@ -42,7 +48,8 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: wails/go.mod
-          cache-dependency-path: wails/go.sum
+          # This job compiles nothing, and the first job to finish saves the shared Go cache.
+          cache: false
       - name: Test the test selection
         run: node --test .github/scripts/ci-select.test.mjs .github/scripts/test-affected.test.mjs
       # orso is Go only: nothing outside wails/ and the history docs names Rust's build tool or a
@@ -62,11 +69,11 @@ jobs:
           grep -q 'govulncheck ./...' docs/conventions/ai-sdlc.md || { echo "::error::ai-sdlc.md must name govulncheck ./..."; exit 1; }
           grep -q 'wails/server/routes_test.go' docs/conventions/testing.md || { echo "::error::testing.md must name wails/server/routes_test.go"; exit 1; }
       # A change inside one module runs that module's e2e specs, plus those of every module
-      # that depends on it. Shared code, a manual run, or a change to CI itself runs everything.
+      # that depends on it. Shared code, a push to main, or a change to CI itself runs everything.
       - name: Select tests
         id: select
         env:
-          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || 'ALL' }}
+          BASE: ${{ env.FULL == 'true' && 'ALL' || github.event.pull_request.base.sha || 'origin/main' }}
           HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
         run: node .github/scripts/ci-select.mjs "$BASE" "$HEAD"
       - uses: dorny/paths-filter@v3
@@ -87,6 +94,7 @@ jobs:
               - services/plugins-api/test/fixtures/**
               - skills/vendor/**
               - web/**
+              - packages/ui/**
               - packages/bridge/**
               - templates/**
             e2e:
@@ -95,6 +103,7 @@ jobs:
             web:
               - *workflow
               - web/**
+              - packages/ui/**
             template:
               - *workflow
               - templates/**
@@ -105,12 +114,13 @@ jobs:
               - *workflow
               - services/plugins-api/**
 
-  # The Go daemon (wails/). macOS only: the desktop shell in the root package builds on macOS alone.
+  # The Go daemon: every package in wails/ except the root one, the desktop shell, which only
+  # compiles on macOS (ci-macos.yml).
   daemon:
-    name: Daemon (Go, macOS)
+    name: Daemon (Go)
     needs: changes
     if: needs.changes.outputs.daemon == 'true'
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: wails
@@ -138,13 +148,20 @@ jobs:
           pnpm -C ../web install --frozen-lockfile
           pnpm -C ../web build
           go generate ./static
+      # The second vet type-checks the macOS-only code in these packages.
       - name: Vet
-        run: go vet ./...
+        run: |
+          go list ./... | grep -v '/wails$' > "$RUNNER_TEMP/packages"
+          xargs go vet < "$RUNNER_TEMP/packages"
+          GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 xargs go vet < "$RUNNER_TEMP/packages"
       # Template and scaffold tests copy templates/astro-starter, which needs node_modules.
       - name: Install template deps
         run: npm --prefix ../templates/astro-starter ci
+      # architecture_test.go sits in the root package but needs nothing else from it.
       - name: Test
-        run: go test ./...
+        run: |
+          go test architecture_test.go
+          xargs go test < "$RUNNER_TEMP/packages"
 
   web:
     name: Web
@@ -277,11 +294,10 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: just
-      # The justfile runs its recipes in zsh.
-      - run: sudo apt-get install -y zsh
       # Same as `just e2e`: the Go daemon embeds the freshly built web/dist, written to
       # target/go/orso, where the fixtures look for it.
-      - run: just build
+      # The justfile asks for zsh, which the runner lacks; bash runs this recipe too.
+      - run: just --shell bash --shell-arg -cu build
       - run: pnpm -C e2e install --frozen-lockfile
       - run: pnpm -C e2e exec playwright install --with-deps chromium
       # The fixtures' own unit tests run once.
@@ -305,3 +321,24 @@ jobs:
           name: e2e-results-${{ matrix.shard }}
           path: e2e/test-results
           retention-days: 7
+
+  # The required check. A skipped job is fine (the change can't affect it); a failed or cancelled one isn't.
+  passed:
+    name: CI passed
+    needs: [changes, daemon, web, template, bridge, plugins-api, e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+    env:
+      OK: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    steps:
+      # GitHub doesn't show a hand-started run on the PR, so post its result there under the same name.
+      - if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f context="CI passed"
+          -f state="$([ "$OK" = true ] && echo success || echo failure)"
+          -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+      - run: '[ "$OK" = true ]'
