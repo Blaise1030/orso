@@ -20,6 +20,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/updater"
 	"github.com/wailsapp/wails/v3/pkg/updater/providers/github"
+	"golang.org/x/mod/semver"
 
 	"github.com/Blaise1030/orso/wails/platform"
 )
@@ -31,6 +32,8 @@ const (
 	None   State = "none"
 	Ready  State = "ready"  // downloaded and genuine: a restart installs it
 	Manual State = "manual" // there is one, but the person has to download it
+	// SwapFailed is Manual after Orso tried to install Version and the old version came back.
+	SwapFailed State = "swap_failed"
 )
 
 // Status is GET /api/updates.
@@ -80,7 +83,10 @@ type Service struct {
 	dismissed  string // the version whose notice was closed
 	tried      string // the version failures counts for
 	failures   int
-	restarting bool
+	restarting bool   // from the click on, while the copy is checked too
+	installing bool   // the helper is starting, or waits for Orso to close: the copy is its
+	closed     bool   // Orso is closing: no helper may start any more
+	swapFailed string // the version whose swap failed: not downloaded again
 }
 
 // New is the updater for deps, or one that never finds anything when deps is nil.
@@ -91,6 +97,7 @@ func New(deps *Deps) (*Service, error) {
 	}
 	s.http.Transport = guard{next: http.DefaultTransport}
 	s.dismissed = platform.DismissedUpdate(deps.PrefsDir)
+	s.lookBack()
 	s.wait = sleep
 	s.able = func() error {
 		exe, err := os.Executable()
@@ -118,7 +125,26 @@ func New(deps *Deps) (*Service, error) {
 	return s, s.updater.Init(updater.Config{CurrentVersion: deps.Version, Providers: []updater.Provider{releases}})
 }
 
-// Run looks for an update now and then every day, or an hour after a failure, until ctx ends.
+// lookBack finds out how the last attempt to install an update went: still running a version before it
+// means the swap failed.
+func (s *Service) lookBack() {
+	if s.deps.Quit == nil || !isVersion(s.deps.Version) {
+		return // neither updates itself, so the attempt was another Orso's
+	}
+	attempt := platform.UpdateAttempt(s.deps.PrefsDir)
+	if !isVersion(attempt) {
+		return
+	}
+	if semver.Compare("v"+s.deps.Version, "v"+attempt) < 0 {
+		s.swapFailed = attempt
+		s.show(Status{State: SwapFailed, Version: attempt})
+	} else if err := platform.ClearUpdateAttempt(s.deps.PrefsDir); err != nil {
+		log.Printf("update: %v", err)
+	}
+}
+
+// Run looks for an update now and then every day, or an hour after a failure, until ctx ends. Then
+// Orso is closing, and a copy that isn't being installed is deleted.
 func (s *Service) Run(ctx context.Context) {
 	if s.deps == nil || !isVersion(s.deps.Version) { // a "dev" build would find every release newer
 		return
@@ -133,8 +159,11 @@ func (s *Service) Run(ctx context.Context) {
 			}
 		}
 		if !s.wait(ctx, next) {
-			return
+			break
 		}
+	}
+	if ctx.Err() != nil {
+		s.close()
 	}
 }
 
@@ -173,6 +202,11 @@ func (s *Service) check(ctx context.Context) error {
 	}
 	gaveUp := s.failures >= maxFailures
 	s.mu.Unlock()
+	if rel.Version == s.swapFailed {
+		offer.State = SwapFailed
+		s.show(offer)
+		return nil
+	}
 	if gaveUp {
 		s.show(offer)
 		return nil
@@ -186,10 +220,11 @@ func (s *Service) check(ctx context.Context) error {
 	// Silent until it's ready; an older version's link, if shown, is out of date. "Install" only unpacks
 	// the download beside the app.
 	s.show(Status{State: None})
-	if err := s.updater.DownloadAndInstall(ctx); err != nil {
-		if ctx.Err() != nil {
-			return err // Orso is closing
-		}
+	err = s.updater.DownloadAndInstall(ctx)
+	if ctx.Err() != nil {
+		return ctx.Err() // Orso is closing: Run deletes what was downloaded
+	}
+	if err != nil {
 		if s.failed(1) {
 			s.show(offer)
 		}
@@ -272,10 +307,16 @@ func (s *Service) verify(version string) error {
 	if err == nil {
 		return nil
 	}
-	if dir := filepath.Dir(app); strings.HasPrefix(filepath.Base(dir), "wails-update-") {
-		err = errors.Join(err, os.RemoveAll(dir))
+	return fmt.Errorf("refused v%s: %w", version, errors.Join(err, s.deleteCopy()))
+}
+
+// deleteCopy deletes the downloaded copy, if there is one.
+func (s *Service) deleteCopy() error {
+	dir := filepath.Dir(s.updater.DownloadedPath())
+	if !strings.HasPrefix(filepath.Base(dir), "wails-update-") {
+		return nil
 	}
-	return fmt.Errorf("refused v%s: %w", version, err)
+	return os.RemoveAll(dir)
 }
 
 // Status is what to show now.
@@ -309,7 +350,7 @@ func (s *Service) prepareRestart(force bool) error {
 	if err := s.verify(version); err != nil {
 		log.Printf("update: %v", err)
 		failed = platform.Conflict("the downloaded update can't be installed").WithReason("not_ready")
-	} else if err := s.swap(); err != nil {
+	} else if err := s.install(version); err != nil {
 		failed = platform.IOErr("could not start the installer: " + err.Error())
 	}
 	if failed != nil {
@@ -321,6 +362,52 @@ func (s *Service) prepareRestart(force bool) error {
 		s.mu.Unlock()
 	}
 	return failed
+}
+
+// install starts the helper, or leaves nothing behind: no copy, and no attempt for the next start to find.
+func (s *Service) install(version string) error {
+	err := s.saveAttempt(version)
+	if err == nil {
+		err = s.swap()
+	}
+	if err == nil {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.installing = false
+	return errors.Join(err, platform.ClearUpdateAttempt(s.deps.PrefsDir), s.deleteCopy())
+}
+
+// saveAttempt remembers, for the next start, that version is about to be installed. Its notice opens again
+// if it was closed: "ready" was closed, not what comes of this.
+func (s *Service) saveAttempt(version string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return errors.New("Orso is closing")
+	}
+	s.installing = true
+	if s.dismissed == version {
+		if err := platform.SaveDismissedUpdate(s.deps.PrefsDir, ""); err != nil {
+			return err
+		}
+		s.dismissed = ""
+	}
+	return platform.SaveUpdateAttempt(s.deps.PrefsDir, version)
+}
+
+// close deletes the downloaded copy, unless the helper is waiting for Orso to close to install it.
+func (s *Service) close() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.closed = true
+	if s.installing {
+		return
+	}
+	if err := s.deleteCopy(); err != nil {
+		log.Printf("update: %v", err)
+	}
 }
 
 // host is the part of a Wails v3 app the package expects. Orso shows its own notice and quits by itself.

@@ -31,6 +31,19 @@ func TestAssistantOrderRoundTrips(t *testing.T) {
 	}
 }
 
+func TestUpdateAttemptIsForgottenOnceCleared(t *testing.T) {
+	dir := t.TempDir()
+	if err := ClearUpdateAttempt(dir); err != nil {
+		t.Fatalf("nothing to clear: %v", err)
+	}
+	if err := SaveUpdateAttempt(dir, "0.2.0"); err != nil || UpdateAttempt(dir) != "0.2.0" {
+		t.Fatalf("attempt = %q (%v), want 0.2.0", UpdateAttempt(dir), err)
+	}
+	if err := ClearUpdateAttempt(dir); err != nil || UpdateAttempt(dir) != "" {
+		t.Fatalf("attempt after clearing = %q (%v), want none", UpdateAttempt(dir), err)
+	}
+}
+
 func TestToursSeenRoundTripAndStartEmpty(t *testing.T) {
 	dir := t.TempDir()
 	if len(ToursSeen(dir)) != 0 {
