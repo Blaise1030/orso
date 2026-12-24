@@ -2,7 +2,7 @@
 # Checks one target's update zip before a release uploads it (auto-update F6.2): orso-<t>.app.zip matches its
 # .sha256 and holds only orso.app, signed by Orso, with a stapled ticket, the release's version, the oldest macOS it
 # opens on, and a program for that chip.
-# The self-updater refuses all of these but a wrong chip. Stops at the first thing wrong. macOS only.
+# The self-updater doesn't check the .sha256, the ticket or the chip. Stops at the first thing wrong. macOS only.
 # Used by desktop-release.yml. Test: check-update-zip.test.sh.
 # usage: check-update-zip.sh <version> <aarch64-apple-darwin|x86_64-apple-darwin> <dir with the built files>
 set -euo pipefail

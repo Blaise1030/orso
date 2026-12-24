@@ -27,7 +27,7 @@ The first time you open a project, a short tour points out where tasks, reviews 
 
 Orso looks for new versions when it opens and once a day, and downloads them in the background. When one is ready, a notice in the bottom-right corner says so. Choose **Restart to update**, and Orso closes and reopens on the new version. If an agent is working or you have unsaved changes, it asks first.
 
-If the notice says **Download update** instead, Orso can't install the new version by itself, for example because you opened it from the DMG. Choose it, open the DMG and drag Orso to Applications, replacing the old copy.
+If the notice says **Download update** instead, Orso can't install the new version by itself, for example because you opened it from the DMG or the new version needs a newer macOS. Check that your Mac has the macOS it needs, then choose **Download update**, open the DMG and drag Orso to Applications, replacing the old copy.
 
 Version 0.1.40 and older can't update themselves. Install the newest version by hand once.
 

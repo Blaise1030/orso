@@ -22,8 +22,9 @@ ad-hoc signed.
   and offers **Restart to update** (`wails/updates/AGENTS.md`). When it can't replace itself, such as a local
   build or an app opened from the DMG, it links the new DMG. A broken updater can't be fixed by an update, so run
   `wails/scripts/update-check.sh`, a real update, before a release that changes it.
-- **Stopping a bad release.** Mark it as a pre-release on GitHub: `/releases/latest`, and so the app, goes back to
-  the one before. Apps already showing **Restart to update** keep their copy until they are quit.
+- **Stopping a bad release.** Mark it as a pre-release on GitHub. Apps that haven't downloaded it stop being offered
+  it. Apps showing **Restart to update** can still install it until they are quit. Apps already on it stay there:
+  release a fix with a higher version. If the bad release broke the updater, people must install the fix by hand.
 - **Update zip.** `orso-<target>.app.zip` is the file the self-updater downloads. It holds only `orso.app`.
   In a release, the app inside is signed, notarized and stapled.
   `.github/scripts/check-update-zip.sh` checks each zip in the release workflow: its checksum, its contents,
