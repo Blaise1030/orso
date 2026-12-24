@@ -803,7 +803,7 @@ func TestMediaDeletePutsTheFileBackWhenTheCommitFails(t *testing.T) {
 }
 
 func TestMediaWritesNeedAChange(t *testing.T) {
-	e := imageEnv(t)
+	e := imageEnv(t).asGitHub()
 	run(t, e.dir, "checkout", "-q", "main")
 	lib := e.uploadsLibrary()
 	write(t, filepath.Join(lib, "a.png"), string(pngBytes))

@@ -101,6 +101,7 @@ func (e *env) unchanged(before map[string]string, base string) {
 
 func TestRenameAndDeleteRequireAnActiveChange(t *testing.T) {
 	e, _ := lifecycleEnv(t, false)
+	e.asGitHub()
 	before := e.snapshot()
 	for _, f := range []func() (int, any){
 		func() (int, any) { return e.rename("blog", "launch", "renamed") },

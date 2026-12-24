@@ -345,7 +345,7 @@ watch(
   { deep: true },
 );
 
-defineExpose({ open, canCapture, captureSide });
+defineExpose({ open, reload, canCapture, captureSide });
 </script>
 
 <template>

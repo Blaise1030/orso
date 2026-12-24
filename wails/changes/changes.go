@@ -79,7 +79,8 @@ func slugify(name string) string {
 	return strings.TrimRight(out, "-")
 }
 
-// BranchName is content/<slug> for a title (after prefix stripping).
+// BranchName is content/<slug> for a title (after prefix stripping); content/draft when the
+// title has no ASCII letter or digit to spell a slug with (the draft keeps the title as its name).
 func BranchName(rawTitle string) (string, error) {
 	title, err := DisplayTitle(rawTitle)
 	if err != nil {
@@ -87,7 +88,7 @@ func BranchName(rawTitle string) (string, error) {
 	}
 	slug := slugify(title)
 	if slug == "" {
-		return "", platform.BadReq("change title must contain at least one letter or digit")
+		slug = "draft"
 	}
 	return "content/" + slug, nil
 }
@@ -190,7 +191,7 @@ func ensureClean(dir, action string) error {
 
 // Create fetches origin/<default> when there is a remote, creates a unique content/<slug>
 // branch from the latest default branch (DefaultBranch, usually main) and checks it out. Its
-// title is the branch name made readable. Local-only projects branch from the local default branch.
+// title is the name it was started with, stored on the branch. Local-only projects branch from the local default branch.
 func Create(dir, rawTitle string) (*Change, error) { return CreateEnv(dir, rawTitle, nil) }
 
 // CreateEnv is Create with env (from GitHub.GitEnv) authenticating the fetch; nil falls back to
@@ -236,7 +237,12 @@ func CreateEnv(dir, rawTitle string, env []string) (*Change, error) {
 			return nil, platform.Conflict("Save or discard your edits before starting a new change")
 		}
 	}
-	return &Change{Branch: branch, Title: branchTitle(branch)}, nil
+	title, _ := DisplayTitle(rawTitle)
+	// Best effort: the draft already exists, and without its name it reads as its branch.
+	if _, err := git(dir, "config", "branch."+branch+".orsoTitle", title); err != nil {
+		return &Change{Branch: branch, Title: readableBranch(branch)}, nil
+	}
+	return &Change{Branch: branch, Title: title}, nil
 }
 
 // SetDescription stores what a change is for (its GitHub page body once shared); blank clears it.
@@ -250,9 +256,38 @@ func SetDescription(dir, branch, text string) error {
 	return err
 }
 
-// branchTitle is the branch name made readable: content/fix-hero is "Fix hero". GET
-// /api/changes swaps in the PR's title when the change has one.
-func branchTitle(branch string) string {
+// branchTitle is the name the draft was started with (stored on the branch), else the branch name
+// made readable. With no stored name, GET /api/changes swaps in the PR's title when there is one.
+func branchTitle(dir, branch string) string {
+	if t := storedTitle(dir, branch); t != "" {
+		return t
+	}
+	return readableBranch(branch)
+}
+
+// storedTitle is the name stored on branch, "" for a task from before names were stored.
+func storedTitle(dir, branch string) string {
+	t, _ := git(dir, "config", "--get", "branch."+branch+".orsoTitle")
+	return strings.TrimSpace(t)
+}
+
+// storedTitles is every branch's stored name, in one git call.
+func storedTitles(dir string) map[string]string {
+	out, _ := git(dir, "config", "--get-regexp", `^branch\..*\.orsotitle$`)
+	names := map[string]string{}
+	for _, line := range strings.Split(out, "\n") {
+		key, value, _ := strings.Cut(strings.TrimSpace(line), " ")
+		branch, isKey := strings.CutPrefix(key, "branch.")
+		branch, hasSuffix := strings.CutSuffix(branch, ".orsotitle")
+		if isKey && hasSuffix && strings.TrimSpace(value) != "" {
+			names[branch] = strings.TrimSpace(value)
+		}
+	}
+	return names
+}
+
+// readableBranch is the branch name made readable: content/fix-hero is "Fix hero".
+func readableBranch(branch string) string {
 	t := strings.ReplaceAll(strings.TrimPrefix(branch, "content/"), "-", " ")
 	r, n := utf8.DecodeRuneInString(t)
 	return string(unicode.ToUpper(r)) + t[n:]
@@ -266,7 +301,7 @@ func Get(dir, branch string) (*Change, error) {
 	if !branchExists(dir, branch) {
 		return nil, platform.Enoent("no such branch: " + branch)
 	}
-	return &Change{Branch: branch, Title: branchTitle(branch)}, nil
+	return &Change{Branch: branch, Title: branchTitle(dir, branch)}, nil
 }
 
 // Active is the current branch when it is a task, else nil.
@@ -278,7 +313,7 @@ func Active(dir string) (*Change, error) {
 	if !IsTaskBranch(dir, branch) {
 		return nil, nil
 	}
-	return &Change{Branch: branch, Title: branchTitle(branch)}, nil
+	return &Change{Branch: branch, Title: branchTitle(dir, branch)}, nil
 }
 
 // List: local task branches whose tip is not in main, newest tip first. A picked-up branch
@@ -291,6 +326,7 @@ func List(dir string) ([]Change, error) {
 		args = append(args, "refs/heads/"+b)
 	}
 	out, _ := git(dir, args...)
+	names := storedTitles(dir)
 	list := []Change{}
 	for _, line := range strings.Split(out, "\n") {
 		branch, ts, found := strings.Cut(strings.TrimSpace(line), "\t")
@@ -311,7 +347,10 @@ func List(dir string) ([]Change, error) {
 			}
 			continue
 		}
-		c := Change{Branch: branch, Title: branchTitle(branch)}
+		c := Change{Branch: branch, Title: readableBranch(branch)}
+		if name := names[branch]; name != "" {
+			c.Title = name
+		}
 		if n, err := strconv.ParseInt(ts, 10, 64); err == nil {
 			c.LastEdited = &n
 		}
@@ -334,7 +373,7 @@ func Switch(dir, branch string) (*Change, error) {
 	if _, err := run(dir, allowCheckout, "checkout", branch); err != nil {
 		return nil, err
 	}
-	return &Change{Branch: branch, Title: branchTitle(branch)}, nil
+	return &Change{Branch: branch, Title: branchTitle(dir, branch)}, nil
 }
 
 // LeaveToMain checks out the default branch (the live site) and keeps the change branch. No-op

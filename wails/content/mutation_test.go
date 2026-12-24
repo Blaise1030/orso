@@ -78,27 +78,46 @@ func (e *env) putHello(fields any) (int, any) {
 		"branch", e.branch(), "hash", dig(entry, "hash"), "fields", fields))
 }
 
-func TestLocalProjectsRejectWritesOnMain(t *testing.T) {
+// F2.6: a local-only project (no GitHub) saves content on main, as settings, design and chat do.
+func TestLocalProjectsSaveOnMain(t *testing.T) {
 	dir := scaffold(t)
 	writeFixtureContent(t, dir, "")
 	seedFixtureContent(t, dir, "")
 	e := newEnv(t, dir)
-	original := e.file(blogWelcome)
 	entry := e.read("blog", "welcome")
 	code, v := e.call("PUT", "/api/content/entry", js(`{"project":"site","collection":"blog","id":"welcome","branch":"main","hash":`+toJSON(dig(entry, "hash"), "")+`,"fields":{"title":"Changed"}}`))
-	if code != 409 || dig(v, "error", "code") != "CHANGE_REQUIRED" {
+	if code != 200 || !strings.Contains(e.file(blogWelcome), "Changed") {
 		t.Fatal(code, wire(v))
 	}
-	code, v = e.call("POST", "/api/content/entry", js(`{"project":"site","collection":"blog","slug":"new-post","branch":"main","fields":{"title":"Launch week"},"body":"Body\n"}`))
-	if code != 409 || dig(v, "error", "code") != "CHANGE_REQUIRED" {
+	code, v = e.call("POST", "/api/content/entry", js(`{"project":"site","collection":"blog","slug":"new-post","branch":"main","fields":{"title":"Launch week","description":"Launch","pubDate":"2026-01-01"},"body":"Body\n"}`))
+	if code != 200 {
+		t.Fatal(code, toJSON(v, ""))
+	}
+	if _, err := os.Stat(filepath.Join(dir, "src/content/blog/en/new-post.md")); err != nil {
+		t.Fatal("new-post not written")
+	}
+	if b := strings.TrimSpace(run(t, dir, "branch", "--show-current")); b != "main" {
+		t.Fatal(b)
+	}
+}
+
+// A local-only project's entry opened on another branch still can't be saved onto main.
+func TestLocalProjectsRefuseAnEntryOpenedOnAnotherBranch(t *testing.T) {
+	dir := scaffold(t)
+	writeFixtureContent(t, dir, "")
+	seedFixtureContent(t, dir, "")
+	e := newEnv(t, dir)
+	entry := e.read("blog", "welcome")
+	code, v := e.call("PUT", "/api/content/entry", js(`{"project":"site","collection":"blog","id":"welcome","branch":"content/gone","hash":`+toJSON(dig(entry, "hash"), "")+`,"fields":{"title":"Changed"}}`))
+	if code != 409 || dig(v, "error", "reason") != "branch_changed" {
 		t.Fatal(code, wire(v))
 	}
-	if e.file(blogWelcome) != original {
-		t.Fatal("welcome changed")
-	}
-	if _, err := os.Stat(filepath.Join(dir, "src/content/blog/en/new-post.md")); err == nil {
-		t.Fatal("new-post written")
-	}
+}
+
+// asGitHub makes e's project a GitHub one (it has a repo), whose live site can't be edited directly.
+func (e *env) asGitHub() *env {
+	*e = *envProjects(e.t, platform.ProjectMap{"site": {Dir: e.dir, Repo: "acme/site"}}, e.dir, Deps{})
+	return e
 }
 
 func TestSaveSettingsBackedWithoutPreview(t *testing.T) {

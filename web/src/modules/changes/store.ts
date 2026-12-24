@@ -379,6 +379,20 @@ export const useChangesStore = defineStore("changes", () => {
     }
   }
 
+  let drafting: Promise<void> | null = null;
+  /**
+   * A save the Live site refused: start a draft named `name` from GitHub's main and make it
+   * current. A call while one is starting waits for it, and one on a draft does nothing, so
+   * saves sent together start one draft.
+   */
+  function ensureDraft(name: string): Promise<void> {
+    if (active.value) return Promise.resolve();
+    const id = projectId.value;
+    if (!id) return Promise.reject(new Error("No project is open"));
+    drafting ??= create(id, name).then(() => undefined).finally(() => { drafting = null; });
+    return drafting;
+  }
+
   async function switchTo(id: string, branch: string): Promise<Change | null> {
     const target = items.value.find((c) => c.branch === branch);
     const remote = target?.remote === true;
@@ -1012,6 +1026,7 @@ export const useChangesStore = defineStore("changes", () => {
     list,
     refreshDefaultBranch,
     create,
+    ensureDraft,
     switchTo,
     confirmSwitch,
     cancelSwitch,

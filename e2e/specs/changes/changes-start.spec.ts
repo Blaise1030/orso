@@ -52,6 +52,6 @@ test("starts a change, checkpoints on the branch, suffixes collisions", async ({
   await expect
     .poll(() => git(projectDir, ["branch", "--show-current"]))
     .toBe("content/launch-week-2");
-  // Unshared, the title is the branch name made readable, suffix included (F5.2).
-  await expect(page.getByTestId("active-change")).toHaveText("Launch week 2");
+  // The suffix is the branch's only: the draft keeps the name it was started with (F4.5).
+  await expect(page.getByTestId("active-change")).toHaveText("Launch week");
 });
