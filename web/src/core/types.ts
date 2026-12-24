@@ -126,6 +126,8 @@ export interface ChangeList {
    * `master`), else `main`.
    */
   defaultBranch: string;
+  /** `main` is known to be protected on GitHub: publishing waits for an approval. */
+  mainProtected?: boolean;
 }
 
 export type PrState = "draft" | "open" | "approved" | "changes_requested" | "merged" | "closed";

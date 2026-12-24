@@ -858,14 +858,22 @@ func graphqlURL(api string) string {
 	return api + "/graphql"
 }
 
-// publishRefused: permission refusals ask an owner, merge refusals suggest getting latest,
-// anything else offers a retry.
-func publishRefused(status int) error {
+// publishRefused: permission refusals ask an owner, merge refusals (merge_refused) say GitHub's
+// reason (or suggest getting latest without one), anything else offers a retry.
+func publishRefused(status int, body []byte) error {
 	switch status {
 	case http.StatusForbidden:
 		return platform.Sandbox("Ask an owner to add you to this site, then try again.")
 	case http.StatusMethodNotAllowed, http.StatusConflict, http.StatusUnprocessableEntity:
-		return platform.Conflict("Couldn't publish. Get latest, then try again.")
+		var v struct {
+			Message string `json:"message"`
+		}
+		_ = json.Unmarshal(body, &v)
+		msg := "Couldn't publish. Get latest, then try again."
+		if m := strings.TrimSpace(v.Message); m != "" {
+			msg = "Couldn't publish. GitHub says: " + firstRunes(m, 300)
+		}
+		return platform.Conflict(msg).WithReason("merge_refused")
 	}
 	return publishFailed()
 }
@@ -1193,7 +1201,7 @@ func (a *Auth) MergePR(repo, headBranch string, method MergeMethod) (*PublishRes
 		}
 	}
 	if !success(status) {
-		return nil, publishRefused(status)
+		return nil, publishRefused(status, body)
 	}
 	var merged struct {
 		Merged bool    `json:"merged"`

@@ -226,4 +226,37 @@ type Service struct {
 	Conflicts *ConflictSessions
 
 	updates sync.Mutex // conflict_updates: Get latest and pushes, one at a time
+
+	protMu sync.Mutex
+	prot   map[string]protAnswer // repo + " " + live branch → GitHub's last answer
+}
+
+type protAnswer struct {
+	v  BranchProtection
+	at time.Time
+}
+
+// protectionTTL is how long a known protection answer is reused. A var for tests.
+var protectionTTL = 5 * time.Minute
+
+// protection is MainProtection, remembered for protectionTTL once GitHub answered, so listing
+// drafts doesn't ask GitHub every time. "Can't tell" is asked again next time.
+func (s *Service) protection(repo, live string) BranchProtection {
+	key := repo + " " + live
+	s.protMu.Lock()
+	a, ok := s.prot[key]
+	s.protMu.Unlock()
+	if ok && time.Since(a.at) < protectionTTL {
+		return a.v
+	}
+	v := s.GitHub.MainProtection(repo, live)
+	if v != ProtectionUnknown {
+		s.protMu.Lock()
+		if s.prot == nil {
+			s.prot = map[string]protAnswer{}
+		}
+		s.prot[key] = protAnswer{v, time.Now()}
+		s.protMu.Unlock()
+	}
+	return v
 }

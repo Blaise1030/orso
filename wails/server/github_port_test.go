@@ -344,17 +344,13 @@ func TestPublishPushesAndMergesTheChangeWithoutCleaningUp(t *testing.T) {
 		return githubCall(t, d, "POST", "/api/changes/content%2Flaunch-week/publish", map[string]any{"project": "site"})
 	}
 
-	// GitHub refusing the merge surfaces as one plain sentence, not GitHub's words.
+	// GitHub refusing the merge says GitHub's reason, with a link to the pull request
+	// (drafts instead of tasks, F6.5).
 	s, body := publish()
 	e, _ := body["error"].(map[string]any)
-	message, _ := e["message"].(string)
-	if s != 409 || !strings.HasPrefix(message, "Couldn't publish") || !strings.Contains(message, "latest") {
+	if s != 409 || e["message"] != "Couldn't publish. GitHub says: Pull Request is not mergeable" || e["reason"] != "merge_refused" ||
+		githubJSON(e["details"]) != `[{"message":"https://github.com/acme/site/pull/4","path":["prUrl"]}]` {
 		t.Fatalf("refused publish: %d %v", s, body)
-	}
-	for _, jargon := range []string{"branch", "merge", "pull request", "conflict"} {
-		if strings.Contains(strings.ToLower(message), jargon) {
-			t.Fatalf("jargon %q in %q", jargon, message)
-		}
 	}
 
 	s, body = publish()

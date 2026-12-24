@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Blaise1030/orso/wails/platform"
 )
@@ -150,18 +151,38 @@ func (s *Service) queryProject(r *http.Request) (string, platform.Project, error
 
 // bodyProject decodes {project, remote?} and resolves the project.
 func (s *Service) bodyProject(r *http.Request, shape string) (string, platform.Project, bool, error) {
-	var req struct {
-		Project *string `json:"project"`
-		Remote  bool    `json:"remote"`
-	}
+	id, p, req, err := s.readBody(r, shape)
+	return id, p, req.Remote, err
+}
+
+type projectBody struct {
+	Project *string `json:"project"`
+	Remote  bool    `json:"remote"`
+	// Title names the pull request share or publish opens (F6.1); "" names it after the draft.
+	Title string `json:"title"`
+}
+
+func (s *Service) readBody(r *http.Request, shape string) (string, platform.Project, projectBody, error) {
+	var req projectBody
 	if err := platform.DecodeBody(r, &req, shape); err != nil {
-		return "", platform.Project{}, false, err
+		return "", platform.Project{}, req, err
 	}
 	if req.Project == nil {
-		return "", platform.Project{}, false, platform.BadReq("expected JSON body " + shape + ": missing field `project`")
+		return "", platform.Project{}, req, platform.BadReq("expected JSON body " + shape + ": missing field `project`")
+	}
+	// GitHub caps a pull request title at 256 characters.
+	if utf8.RuneCountInString(strings.TrimSpace(req.Title)) > 256 {
+		return "", platform.Project{}, req, platform.BadReq("The title is too long: keep it under 256 characters.")
 	}
 	p, err := s.Projects.Get(*req.Project)
-	return *req.Project, p, req.Remote, err
+	return *req.Project, p, req, err
+}
+
+// titled names change's pull request title when the writer confirmed one.
+func titled(change *Change, title string) {
+	if t := strings.TrimSpace(title); t != "" {
+		change.Title = t
+	}
 }
 
 // within runs f, giving up after d (the goroutine finishes on its own).
@@ -323,6 +344,8 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 	for i, c := range changes {
 		items[i] = changeJSON(c)
 	}
+	// Publish waits for an approval only when main is known to be protected (F6.2, F6.3).
+	mainProtected := false
 	if p.Repo != "" && s.GitHub.HasToken() {
 		branches := make([]string, len(changes))
 		for i, c := range changes {
@@ -334,11 +357,17 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 		}
 		pullsCh := make(chan pullsResult, 1)
 		go func() { pulls, err := s.taskPulls(p); pullsCh <- pullsResult{pulls, err} }()
+		protCh := make(chan bool, 1)
+		go func() {
+			v, _, ok := within(prStateTimeout, func() (BranchProtection, error) { return s.protection(p.Repo, DefaultBranch(p.Dir)), nil })
+			protCh <- ok && v == Protected
+		}()
 		states := s.GitHub.PRStates(p.Repo, branches, prStateTimeout)
 		if len(states) != len(changes) {
 			states = make([]*PRRef, len(changes))
 		}
 		pr := <-pullsCh
+		mainProtected = <-protCh
 		if pr.err == nil {
 			// GitHub answered: a picked-up branch with no open task PR is no longer a task.
 			var keptC []Change
@@ -388,7 +417,7 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 	if items == nil {
 		items = []map[string]any{}
 	}
-	platform.Reply(w, http.StatusOK, map[string]any{"changes": items, "defaultBranch": DefaultBranch(p.Dir)}, nil)
+	platform.Reply(w, http.StatusOK, map[string]any{"changes": items, "defaultBranch": DefaultBranch(p.Dir), "mainProtected": mainProtected}, nil)
 }
 
 // GET /api/changes/active?project= → {branch, title}, or 404 on main.
@@ -526,7 +555,7 @@ func (s *Service) protectionHint(project, repo, live string) any {
 	if s.HintDismissed != nil && s.HintDismissed(project) {
 		return nil
 	}
-	if s.GitHub.MainProtection(repo, live) != Unprotected {
+	if s.protection(repo, live) != Unprotected {
 		return nil
 	}
 	return map[string]any{"settingsUrl": s.GitHub.BranchSettingsURL(repo), "docsUrl": ProtectionDocsPath}
@@ -563,7 +592,7 @@ func (s *Service) findOrOpenPR(p platform.Project, change *Change) (*PullRequest
 // answers {branch, title, prUrl: null, conflict: {branch, sessionId}} instead.
 func (s *Service) share(w http.ResponseWriter, r *http.Request) {
 	branch := r.PathValue("branch")
-	id, p, _, err := s.bodyProject(r, `{"project": string}`)
+	id, p, req, err := s.readBody(r, `{"project": string, "title"?: string}`)
 	body, err := func() (any, error) {
 		if err != nil {
 			return nil, err
@@ -578,6 +607,7 @@ func (s *Service) share(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
+		titled(change, req.Title)
 		conflict, err := s.pushAfterCombining(id, p, branch)
 		if err != nil {
 			return nil, err
@@ -642,7 +672,7 @@ func publishStepError(err error, pushFailed bool) error {
 // (opening a PR if none), mark ready, merge on GitHub. A collision answers {pr: null, conflict}.
 func (s *Service) publish(w http.ResponseWriter, r *http.Request) {
 	branch := r.PathValue("branch")
-	id, p, _, err := s.bodyProject(r, `{"project": string}`)
+	id, p, req, err := s.readBody(r, `{"project": string, "title"?: string}`)
 	body, err := func() (any, error) {
 		if err != nil {
 			return nil, err
@@ -651,6 +681,7 @@ func (s *Service) publish(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
+		titled(change, req.Title)
 		if p.Repo == "" {
 			return nil, platform.BadReq(noRemote)
 		}
@@ -676,6 +707,11 @@ func (s *Service) publish(w http.ResponseWriter, r *http.Request) {
 		}
 		pr, err := s.GitHub.MergePR(p.Repo, branch, s.mergeMethod(p.Dir))
 		if err != nil {
+			// GitHub refused: its reason goes to the writer with a link to the pull request (F6.5).
+			var e *platform.Error
+			if errors.As(err, &e) && e.Reason == "merge_refused" {
+				e.WithDetails([]any{map[string]any{"path": []string{"prUrl"}, "message": shared.HTMLURL}})
+			}
 			return nil, publishStepError(err, false)
 		}
 		// Modules that keep per-change data (review images) tidy it up on this event.

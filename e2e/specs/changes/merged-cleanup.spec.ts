@@ -56,7 +56,7 @@ test("merged change shows as merged; Clean up returns to updated main", async ({
   await openChangePanel(page);
   await sharePreview(page);
   await expectShared(page);
-  await expect(page.getByTestId("task-status-label")).toHaveText("Draft");
+  await expect(page.getByTestId("task-status-label")).toHaveText("Preview shared");
   await expect(page.getByTestId("cleanup-change")).toHaveCount(0);
 
   // The PR is merged on GitHub.
