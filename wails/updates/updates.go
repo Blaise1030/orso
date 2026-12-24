@@ -58,7 +58,9 @@ type Deps struct {
 	// downloads or installs (canSelfUpdate).
 	APIBase string
 	Quit    func() // closes the window; may return before the app has exited. nil without a window
-	// Emit publishes an event, and PrefsDir holds the app's preferences; the server sets both.
+	// Busy reports whether an agent is working in any project. Emit publishes an event, and PrefsDir holds
+	// the app's preferences. The server sets all three.
+	Busy     func() bool
 	Emit     func(kind string, fields map[string]any)
 	PrefsDir string
 }
@@ -283,13 +285,21 @@ func (s *Service) Status() Status {
 	return s.status
 }
 
+// busy reports whether a restart would stop an agent's work.
+func (s *Service) busy() bool { return s.deps != nil && s.deps.Busy != nil && s.deps.Busy() }
+
 // prepareRestart checks the downloaded copy again and starts the helper, which waits for this process
-// to exit. After it succeeds the caller must quit.
-func (s *Service) prepareRestart() error {
+// to exit. After it succeeds the caller must quit. It refuses while an agent works, unless force.
+func (s *Service) prepareRestart(force bool) error {
+	busy := !force && s.busy()
 	s.mu.Lock()
 	if s.status.State != Ready || s.restarting {
 		s.mu.Unlock()
 		return platform.Conflict("no update is ready to install").WithReason("not_ready")
+	}
+	if busy {
+		s.mu.Unlock()
+		return platform.Conflict("an agent is still working").WithReason("agent_running")
 	}
 	s.restarting = true
 	version := s.status.Version

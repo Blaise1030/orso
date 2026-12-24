@@ -452,7 +452,7 @@ func TestUpdateRefusedAtTheClickIsNotDownloadedAgain(t *testing.T) {
 	runFor(t, s,
 		func() {
 			s.signed = signedByOrso // the copy is unsigned
-			if err := s.prepareRestart(); err == nil {
+			if err := s.prepareRestart(false); err == nil {
 				t.Error("the restart went ahead")
 			}
 			wantStatus(t, s, offer(Manual, "0.2.0"))
