@@ -8,10 +8,6 @@ export function dmgUrl(arch: MacDmgArch): string {
   return `${RELEASES}/download/orso-${arch}.dmg`;
 }
 
-function releasesPageUrl(): string {
-  return RELEASES;
-}
-
 /**
  * The Mac's architecture for the DMG asset name, from the marker the desktop shell sets
  * (`wails/daemon.go`). The shell asks the hardware, so an Apple Silicon
@@ -31,5 +27,5 @@ export function detectMacArch(root: HTMLElement = document.documentElement): Mac
 }
 
 export function downloadUrlForArch(arch: MacDmgArch | null): string {
-  return arch ? dmgUrl(arch) : releasesPageUrl();
+  return arch ? dmgUrl(arch) : RELEASES;
 }

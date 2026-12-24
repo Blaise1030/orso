@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -83,4 +84,42 @@ func TestUpdateNoticeIsAnnouncedAndStaysClosed(t *testing.T) {
 
 	_, _, next = start()
 	want(next(), "manual", true)
+}
+
+type transport func(*http.Request) (*http.Response, error)
+
+func (f transport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// main exits once Serve returns, so the updater must have deleted its partial download by then.
+func TestServeWaitsForTheUpdater(t *testing.T) {
+	asking := make(chan struct{})
+	var finished atomic.Bool
+	real := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = real })
+	http.DefaultTransport = transport(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Host != "github.test" {
+			return real.RoundTrip(r)
+		}
+		close(asking)
+		<-r.Context().Done()
+		time.Sleep(time.Second) // tidying up
+		finished.Store(true)
+		return nil, r.Context().Err()
+	})
+	d := newDaemon(t, func(c *Config) {
+		c.Updates = &updates.Deps{Version: "0.1.0", Arch: "aarch64", APIBase: "http://github.test"}
+	})
+	d.git.target = "" // as above
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, stop := context.WithCancel(t.Context())
+	go func() { <-asking; stop() }()
+	if err := d.Serve(ctx, ln); err != nil {
+		t.Fatal(err)
+	}
+	if !finished.Load() {
+		t.Fatal("Serve returned while the updater was still working")
+	}
 }
