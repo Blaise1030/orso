@@ -1,0 +1,28 @@
+# orso's own path checks, so CodeQL's go/path-injection knows a path that passed one is safe.
+# List only functions that refuse or resolve unsafe input themselves. CodeQL trusts this list:
+# a change that weakens one of these functions raises no alert, so its tests must catch it.
+extensions:
+  - addsTo:
+      pack: codeql/go-all
+      extensible: barrierModel
+    # package, type, subtypes, name, signature, ext, output, kind, provenance
+    data:
+      # Stay under the project folder, symlinks refused or resolved.
+      - ["github.com/Blaise1030/orso/wails/content", "", false, "resolveAs", "", "", "ReturnValue[0]", "path-injection", "manual"]
+      - ["github.com/Blaise1030/orso/wails/content", "", false, "resolveIn", "", "", "ReturnValue[1]", "path-injection", "manual"]
+      - ["github.com/Blaise1030/orso/wails/platform", "", false, "resolve", "", "", "ReturnValue[1]", "path-injection", "manual"]
+      - ["github.com/Blaise1030/orso/wails/settings", "", false, "validateDir", "", "", "ReturnValue[0]", "path-injection", "manual"]
+      # Refuses "." and ".." segments.
+      - ["github.com/Blaise1030/orso/wails/changes", "", false, "safeRoute", "", "", "ReturnValue[0]", "path-injection", "manual"]
+      # Returns one of a fixed list of assistants.
+      - ["github.com/Blaise1030/orso/wails/assistant", "", false, "RuntimeFromProvider", "", "", "ReturnValue[0]", "path-injection", "manual"]
+      - ["github.com/Blaise1030/orso/wails/assistant", "", false, "AdapterSpecFor", "", "", "ReturnValue[0]", "path-injection", "manual"]
+  - addsTo:
+      pack: codeql/go-all
+      extensible: barrierGuardModel
+    # package, type, subtypes, name, signature, ext, input, acceptingValue, kind, provenance
+    data:
+      # One path segment, never "." or "..".
+      - ["github.com/Blaise1030/orso/wails/chat", "", false, "ValidChatID", "", "", "Argument[0]", "true", "path-injection", "manual"]
+      - ["github.com/Blaise1030/orso/wails/chat", "", false, "ValidProjectID", "", "", "Argument[0]", "true", "path-injection", "manual"]
+      - ["github.com/Blaise1030/orso/wails/changes", "", false, "safeName", "", "", "Argument[0]", "true", "path-injection", "manual"]
