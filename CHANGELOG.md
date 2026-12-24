@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.1.41
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/nightly...v0.1.41)
+
+The Mac app now updates itself. Orso downloads new versions in the background and tells you when one is ready: choose Restart to update.
+
+Orso then reopens on the new version. If an agent is working or you have unsaved changes, it asks first.
+
+To get this, install this version by hand one last time: download the DMG and drag Orso to Applications.
+
+Orso now needs macOS 13 (Ventura) or later.
+
+### Fixes
+
+- **security:** Patch open dependency advisories and CodeQL defects ([#608](https://github.com/Blaise1030/CMS/pull/608))
+- **chat:** Check project ids in chat history, and teach CodeQL orso's path checks ([#610](https://github.com/Blaise1030/CMS/pull/610))
+
 ## v0.1.40
 
 [compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.39...v0.1.40)
