@@ -11,7 +11,7 @@ Free and open source under the [MIT licence](LICENSE).
 
 ## What you need
 
-- **A Mac** with macOS 11 or later, Apple Silicon or Intel. Windows is not supported yet.
+- **A Mac** with macOS 13 or later, Apple Silicon or Intel. Windows is not supported yet.
 - **A GitHub account.** orso signs you in with GitHub's device flow and opens pull requests for
   you. If your site already lives on GitHub, you need write access to that repo.
 - Nothing else. orso downloads and pins its own Node and agent tools on first run.

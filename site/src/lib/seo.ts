@@ -58,7 +58,7 @@ export const softwareApplication = () => ({
   description: site.description,
   url: absoluteUrl("/"),
   applicationCategory: "DeveloperApplication",
-  operatingSystem: "macOS 11 or later",
+  operatingSystem: "macOS 13 or later",
   offers: {
     "@type": "Offer",
     price: "0",
