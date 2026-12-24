@@ -16,3 +16,5 @@ The Mac app now updates itself. Orso downloads new versions in the background an
 Orso then reopens on the new version. If an agent is working or you have unsaved changes, it asks first.
 
 To get this, install this version by hand one last time: download the DMG and drag Orso to Applications.
+
+Orso now needs macOS 13 (Ventura) or later.
