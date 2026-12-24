@@ -36,12 +36,13 @@ ad-hoc signed.
 - It has no native webview snapshot, so review screenshots in the app are taken the same way as
   in a browser.
 - Releases ship it. `.github/workflows/desktop-release.yml` (called by `release.yml`; run it
-  by hand to backfill a release) runs `.github/scripts/release-dmg.sh`, which attaches
+  by hand to backfill a release) runs `.github/scripts/release-dmg.sh`, which builds
   `orso-v<version>-<target>.dmg` for Apple Silicon and Intel plus a versionless
   `orso-<target>.dmg` alias that the site's `releases/latest/download` links and the app's
   update check link, and `orso-<target>.app.zip`. Each has a `.sha256`. The job
-  runs `go vet` and `go test` on Apple Silicon and cross-compiles the Intel build. The files are attached
-  only when both architectures build; the release is already published by then, so after a failed build its DMG links 404 until this workflow is re-run by hand.
+  runs `go vet` and `go test` on Apple Silicon and cross-compiles the Intel build. `release.yml`
+  publishes nothing until both architectures build, so a Mac job that fails or never gets a runner holds the release: choose
+  **Re-run failed jobs** on that run.
 - The CLI tarballs (`release.yml`, `.github/scripts/release-cli.sh`) are the same Go daemon,
   `wails/cmd/orso`, cross-built for macOS and Linux with `CGO_ENABLED=0`.
 - No release dry run exists: `.github/scripts/release-check.sh` builds every asset locally and

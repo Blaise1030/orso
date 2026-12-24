@@ -2,13 +2,14 @@ name: Release
 
 # Runs when a merged release PR lands on main (package.json's version changed
 # and has no tag yet). It builds the Go CLI (wails/cmd/orso), with the web app
-# embedded, for macOS and Linux, runs the full E2E suite on the Linux build, then publishes a GitHub release tagged vX.Y.Z with that
-# version's CHANGELOG.md section. Last, it points the Homebrew tap at the new
-# release, and desktop-release.yml attaches the macOS desktop DMGs to it.
+# embedded, for macOS and Linux, and runs the full E2E suite on the Linux build, while
+# desktop-release.yml builds, signs and tests the Mac app. Only when all of that passes does it
+# publish a GitHub release tagged vX.Y.Z, with every file and that version's CHANGELOG.md section.
+# Last, it points the Homebrew tap at the new release.
 #
-# Run it by hand (Actions → Release → Run workflow) to retry a release that failed after its
-# version landed: it releases package.json's version from main's latest commit if that version
-# has no tag yet.
+# If a job fails or never gets a runner, nothing is published: open the run and choose "Re-run failed
+# jobs", which releases the same commit. Running it by hand (Actions → Release → Run workflow)
+# releases package.json's version from main's latest commit instead, if that version has no tag yet.
 on:
   push:
     branches: [main]
@@ -117,11 +118,25 @@ jobs:
         run: pnpm -C e2e test
       - run: pnpm -C e2e e2e --shard=${{ matrix.shard }}/4
 
+  # Built before publishing: a release goes out with its Mac app or not at all.
+  desktop:
+    name: Desktop DMGs
+    needs: check
+    if: needs.check.outputs.release == 'true'
+    permissions:
+      contents: write # desktop-release.yml's upload job declares it; with attach off it uploads nothing
+    uses: ./.github/workflows/desktop-release.yml
+    secrets: inherit # Apple signing and notarization
+    with:
+      version: ${{ needs.check.outputs.version }}
+      attach: false
+
   publish:
     name: Publish v${{ needs.check.outputs.version }}
-    needs: [check, build, e2e]
+    needs: [check, build, e2e, desktop]
     runs-on: ubuntu-latest
     permissions:
+      actions: write # start release-pr.yml
       contents: write
     steps:
       - uses: actions/checkout@v7
@@ -136,6 +151,11 @@ jobs:
         run: |
           awk -v h="## v$VERSION" '$0 == h {on=1; next} on && /^## / {exit} on' CHANGELOG.md > notes.md
           gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" --title "v$VERSION" --notes-file notes.md
+      # It proposes nothing while a version is waiting to be published, so catch up on later merges.
+      - name: Open the next release PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run release-pr.yml --ref main
       - name: Update the Homebrew formula
         # Blaise1030/homebrew-tap serves `brew install blaise1030/tap/orso`;
         # its deploy key (write access to that repo only) is this secret.
@@ -159,13 +179,3 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "orso $VERSION"
           git push
-
-  desktop:
-    name: Desktop DMGs
-    needs: [check, publish]
-    permissions:
-      contents: write
-    uses: ./.github/workflows/desktop-release.yml
-    secrets: inherit # Apple signing and notarization
-    with:
-      version: ${{ needs.check.outputs.version }}
