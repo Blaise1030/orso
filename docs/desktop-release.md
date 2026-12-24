@@ -52,6 +52,11 @@ ad-hoc signed.
   runs `go vet` and `go test` on Apple Silicon and cross-compiles the Intel build. `release.yml`
   publishes nothing until both architectures build, so a Mac job that fails or never gets a runner holds the release: choose
   **Re-run failed jobs** on that run.
+- **Nightly.** `.github/workflows/nightly.yml` builds `main` every night as the `nightly` pre-release
+  (`<next patch>-nightly.<date>`), the CLI and the signed Mac app. It is skipped when `main` hasn't changed or its
+  `CI passed` check isn't green. Only one is kept. Stable installs are never offered it, and a nightly doesn't
+  update itself. The Mac app has the same bundle identifier as the stable one, so it replaces it and
+  uses the same projects and settings.
 - The CLI tarballs (`release.yml`, `.github/scripts/release-cli.sh`) are the same Go daemon,
   `wails/cmd/orso`, cross-built for macOS and Linux with `CGO_ENABLED=0`.
 - No release dry run exists: `.github/scripts/release-check.sh` builds every asset locally and
