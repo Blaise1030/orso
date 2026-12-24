@@ -104,10 +104,6 @@ jobs:
           VERSION: ${{ inputs.version }}
           TARGET: ${{ matrix.target }}
         run: .github/scripts/check-update-zip.sh "$VERSION" "$TARGET" desktop
-      # Here because ci.yml's script tests run on Linux, which has no codesign. Once is enough.
-      - name: Test the update zip check
-        if: matrix.target == 'aarch64-apple-darwin'
-        run: .github/scripts/check-update-zip.test.sh
       # Only on the runner's own architecture: the Intel binary can't run here.
       - name: Test the Go daemon
         if: matrix.target == 'aarch64-apple-darwin'

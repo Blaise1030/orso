@@ -22,12 +22,14 @@ ad-hoc signed.
   and offers **Restart to update** (`wails/updates/AGENTS.md`). When it can't replace itself, such as a local
   build or an app opened from the DMG, it links the new DMG. A broken updater can't be fixed by an update, so run
   `wails/scripts/update-check.sh`, a real update, before a release that changes it.
+- **Stopping a bad release.** Mark it as a pre-release on GitHub: `/releases/latest`, and so the app, goes back to
+  the one before. Apps already showing **Restart to update** keep their copy until they are quit.
 - **Update zip.** `orso-<target>.app.zip` is the file the self-updater downloads. It holds only `orso.app`.
   In a release, the app inside is signed, notarized and stapled.
   `.github/scripts/check-update-zip.sh` checks each zip in the release workflow: its checksum, its contents,
-  Orso's signature (the same rule the app uses, read from `wails/updates/genuine.go`), the stapled ticket and
-  the version. If a check fails, the build fails and nothing is attached to the release.
-  Its test, `check-update-zip.test.sh`, needs a Mac.
+  Orso's signature (the same rule the app uses, read from `wails/updates/genuine.go`), the stapled ticket,
+  the version, the chip and that it names the oldest macOS it opens on. If a check fails, the build fails and nothing is attached to the release.
+  Its test, `check-update-zip.test.sh`, needs a Mac; `ci.yml` runs it.
 - **Testing updates.** Two overrides for `bundle.sh`, for local builds only: `BUNDLE_VERSION` replaces the
   version from `package.json`. `SKIP_NOTARIZE=1` signs with `SIGN_IDENTITY` but does not notarize or staple,
   so the `NOTARY_*` variables are not needed.

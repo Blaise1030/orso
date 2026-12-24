@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Checks one target's update zip before a release uploads it (auto-update F6.2): orso-<t>.app.zip matches its
-# .sha256 and holds only orso.app, signed by Orso, with a stapled ticket and the release's version.
-# The self-updater refuses anything else. Stops at the first thing wrong. macOS only.
+# .sha256 and holds only orso.app, signed by Orso, with a stapled ticket, the release's version, the oldest macOS it
+# opens on, and a program for that chip.
+# The self-updater refuses all of these but a wrong chip. Stops at the first thing wrong. macOS only.
 # Used by desktop-release.yml. Test: check-update-zip.test.sh.
 # usage: check-update-zip.sh <version> <aarch64-apple-darwin|x86_64-apple-darwin> <dir with the built files>
 set -euo pipefail
@@ -35,4 +36,9 @@ codesign --verify --deep --strict -R "$requirement" "$app" || die "the app in $z
 xcrun stapler validate "$app" || die "the app in $zip has no stapled notarization ticket"
 got=$(plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.plist") || die "the app in $zip has no version"
 [ "$got" = "$version" ] || die "the app in $zip is version $got, not $version"
-echo "$zip: checksum, contents, signature, ticket and version $version are right"
+plutil -extract LSMinimumSystemVersion raw -o - "$app/Contents/Info.plist" | grep -Eqx '[0-9]+(\.[0-9]+){0,2}' ||
+  die "the app in $zip doesn't say which macOS it needs"
+arch=x86_64
+[ "$t" = aarch64-apple-darwin ] && arch=arm64
+lipo "$app/Contents/MacOS/orso" -verify_arch $arch || die "the app in $zip is not built for $arch"
+echo "$zip: checksum, contents, signature, ticket, version $version, macOS and chip are right"

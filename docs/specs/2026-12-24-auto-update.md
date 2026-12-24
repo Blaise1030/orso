@@ -59,6 +59,7 @@ Acceptance criteria:
 - F4.1: Given a downloaded app without Orso's signature (unsigned, altered, or signed by another team), when it is checked, then it is deleted and never offered.
 - F4.2: Given a genuine but older build published under a newer version number, when it is checked, then it is refused, because the version inside the app must equal the release's.
 - F4.3: Given an update was offered some time ago, when the person clicks **Restart to update**, then F4.1 and F4.2 are checked again before Orso quits. If they fail, Orso stays open and shows **Download update**.
+- F4.5: Given a newer release that needs a newer macOS than this Mac has, when it is checked, then it is refused, because the installer deletes the old app without noticing that the new one can't open. Added in review: the check runs in the old app, so it must be in the first version that updates itself.
 - F4.4: Given a request to restart without the daemon's token, when it arrives, then it gets 401 and nothing happens.
 
 ### F5: When Orso can't update itself
@@ -76,7 +77,7 @@ Acceptance criteria:
 
 Acceptance criteria:
 - F6.1: Given a release build, when it finishes, then each architecture also has `orso-<target>.app.zip` and its `.sha256`, holding only `orso.app`, signed, notarized and stapled.
-- F6.2: Given the release workflow, when a zip is missing, holds anything beside `orso.app`, lacks Orso's signature or a stapled ticket, or has the wrong version, then the build fails before anything is uploaded.
+- F6.2: Given the release workflow, when a zip is missing, holds anything beside `orso.app`, lacks Orso's signature or a stapled ticket, has the wrong version or chip, or doesn't name the oldest macOS it opens on, then the build fails before anything is uploaded.
 - F6.3: Given two signed builds, when the older one is pointed at a local server offering the newer, then it updates and reopens as the newer one.
 
 F6.3 runs by hand on a Mac, because CI has no signed older build. It is the first thing to prove: a small build that only does this comes before the rest of the work.

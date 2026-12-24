@@ -291,12 +291,15 @@ func (s *Service) dismiss(version string) error {
 	return nil
 }
 
-// verify refuses the downloaded copy, and deletes it, unless it is Orso's and is version.
+// verify refuses the downloaded copy, and deletes it, unless it is Orso's, is version and opens on this Mac.
 func (s *Service) verify(version string) error {
 	app := s.updater.DownloadedPath()
 	err := s.signed(app)
 	if err == nil {
 		err = hasVersion(app, version)
+	}
+	if err == nil {
+		err = opensHere(app)
 	}
 	if err == nil {
 		return nil

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests check-update-zip.sh (auto-update F6.2). Needs a Mac with Go and Node; run by desktop-release.yml.
+# Tests check-update-zip.sh (auto-update F6.2). Needs a Mac with Go and Node; run by ci.yml's daemon job.
 # Each case has one thing wrong. No app signed by Orso exists here, so past the signature check a fake
 # codesign stands in, and past the ticket check a fake xcrun. The checks being tested use Apple's real tools.
 # usage: .github/scripts/check-update-zip.test.sh
@@ -13,7 +13,7 @@ fails=0
 
 # The requirement as Go compiles it, to compare with what check-update-zip.sh reads from the source.
 mkdir "$work/go"
-sed 's/^package updates$/package main/' wails/updates/genuine.go > "$work/go/genuine.go"
+{ echo 'package main'; sed -n '/^const orsoSignature = /,/^$/p' wails/updates/genuine.go; } > "$work/go/genuine.go"
 printf 'package main\n\nfunc main() { print(orsoSignature) }\n' > "$work/go/main.go"
 go run "$work/go/genuine.go" "$work/go/main.go" 2> "$work/requirement"
 
@@ -35,11 +35,12 @@ chmod +x "$work/signed/codesign" "$work/stapled/xcrun"
 # A tiny ad-hoc signed orso.app 1.2.3, zipped as bundle.sh does.
 app=$work/orso.app
 mkdir -p "$app/Contents/MacOS" "$work/good"
-cp /usr/bin/true "$app/Contents/MacOS/orso"
+echo 'int main(void) { return 0; }' | clang -arch arm64 -x c - -o "$app/Contents/MacOS/orso"
 plutil -create xml1 "$app/Contents/Info.plist"
 plutil -insert CFBundleExecutable -string orso "$app/Contents/Info.plist"
 plutil -insert CFBundleIdentifier -string io.github.blaise1030.orso "$app/Contents/Info.plist"
 plutil -insert CFBundleShortVersionString -string 1.2.3 "$app/Contents/Info.plist"
+plutil -insert LSMinimumSystemVersion -string 11.0 "$app/Contents/Info.plist"
 codesign --force --sign - "$app" 2>/dev/null
 codesign --verify --deep --strict "$app"
 ditto -c -k --keepParent --norsrc --noextattr --noqtn --noacl "$app" "$work/good/$zip"
@@ -90,6 +91,20 @@ expect "no stapled ticket (fake codesign, real stapler)" "$work/signed" 1.2.3 "$
   "has no stapled notarization ticket" "does not have a ticket stapled to it"
 
 expect "wrong version (fake codesign, fake stapler)" "$both" 1.2.4 "$work/good" "is version 1.2.3, not 1.2.4"
+
+# altered <case> <text>: $app was changed; sign and zip it again, and expect that text.
+altered() {
+  codesign --force --sign - "$app" 2>/dev/null
+  rm -rf "$work/altered" && mkdir "$work/altered"
+  ditto -c -k --keepParent --norsrc --noextattr --noqtn --noacl "$app" "$work/altered/$zip"
+  sum "$work/altered"
+  expect "$1" "$both" 1.2.3 "$work/altered" "$2"
+}
+plutil -remove LSMinimumSystemVersion "$app/Contents/Info.plist"
+altered "no oldest macOS (fake codesign, fake stapler)" "doesn't say which macOS it needs"
+plutil -insert LSMinimumSystemVersion -string 11.0 "$app/Contents/Info.plist"
+echo 'int main(void) { return 0; }' | clang -arch x86_64 -x c - -o "$app/Contents/MacOS/orso"
+altered "the other chip's app (fake codesign, fake stapler)" "is not built for arm64"
 
 echo "== $fails failed"
 [ "$fails" -eq 0 ]

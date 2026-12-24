@@ -13,8 +13,6 @@ Orso is a Mac app. It needs macOS 11 or later, on Apple Silicon or Intel.
 2. Open the DMG and drag Orso to Applications.
 3. Open Orso from Applications.
 
-Orso isn't notarized by Apple yet, so macOS blocks it the first time you open it. Open **System Settings → Privacy & Security**, click **Open Anyway**, then open Orso again. You only need to do this once.
-
 Every release is also on [GitHub](https://github.com/Blaise1030/orso/releases/latest).
 
 ## Open orso
@@ -27,7 +25,7 @@ The first time you open a project, a short tour points out where tasks, reviews 
 
 ## Stay up to date
 
-Orso looks for new versions once a day and downloads them in the background. When one is ready, a notice in the bottom-right corner says so. Choose **Restart to update**, and Orso closes and reopens on the new version. If an agent is working or you have unsaved changes, it asks first.
+Orso looks for new versions when it opens and once a day, and downloads them in the background. When one is ready, a notice in the bottom-right corner says so. Choose **Restart to update**, and Orso closes and reopens on the new version. If an agent is working or you have unsaved changes, it asks first.
 
 If the notice says **Download update** instead, Orso can't install the new version by itself, for example because you opened it from the DMG. Choose it, open the DMG and drag Orso to Applications, replacing the old copy.
 
