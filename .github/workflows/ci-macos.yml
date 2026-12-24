@@ -29,7 +29,7 @@ concurrency:
 jobs:
   daemon:
     name: Daemon and Mac app (Go, macOS)
-    runs-on: macos-latest
+    runs-on: namespace-profile-blaise
     defaults:
       run:
         working-directory: wails
