@@ -1,5 +1,5 @@
 import { api, type orsoEnv } from "../../../fixtures/daemon";
-import { expect, test } from "../../../fixtures/orso";
+import { expect, openTab, test, unfold } from "../../../fixtures/orso";
 
 /**
  * Framework templates, slice 4 (docs/specs/2026-12-19-framework-templates.md): a site made from
@@ -65,10 +65,10 @@ test("a Next.js site runs in the preview, and its posts are listed, edited and a
   await expect(frame.locator("html")).toHaveCSS("overscroll-behavior-y", "none");
 
   // F3.1: Content lists Posts with both samples.
-  await page.getByTestId("workspace-tab-content").click();
+  await openTab(page, "content");
   const posts = page.locator('[data-collection-name="posts"]');
   await expect(posts).toContainText("Posts", { timeout: 60_000 });
-  await posts.click();
+  await unfold(posts);
   for (const [slug, title] of Object.entries(SAMPLES)) {
     await expect(page.locator(`[data-entry-id="${slug}"]`)).toContainText(title);
   }
@@ -93,7 +93,6 @@ test("a Next.js site runs in the preview, and its posts are listed, edited and a
   await expect(side).toHaveText("Renamed in orso", { timeout: 60_000 });
 
   // F3.3: a new post appears on the posts index.
-  await page.getByTestId("content-back").click();
   await page.getByTestId("content-new-entry").click();
   await page.getByTestId("field-title").fill("A brand new post");
   const saved = page.waitForResponse((r) => r.url().includes("/api/content/entry") && r.request().method() !== "GET");

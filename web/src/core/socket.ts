@@ -31,6 +31,7 @@ const SHAPES: Record<DaemonEventType, Shape> = {
   "chat.turn": { projectId: "string", chatId: "string" },
   "chat.permission": { projectId: "string", chatId: "string" },
   "setup.runtime": { runtime: "string", phase: "string" },
+  "update.changed": { state: "string" },
   "events.lagged": { missed: "number" },
 };
 

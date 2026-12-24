@@ -9,7 +9,7 @@ order: 2
 
 orso never edits your live site directly. Every edit goes on a task: a Git branch with a readable title.
 
-1. Choose **New task** in the header.
+1. Move the pointer to the bottom edge of the window, choose the name of the live site's branch, such as **main**, then **New task**. Or press `⌘N`.
 2. Give it a title that says what you are doing, such as "Rewrite the home page headline". Add a description if it helps your reviewer.
 3. Choose **Create task**.
 
@@ -17,7 +17,7 @@ orso names the task's branch after its title, so until you share it the task sho
 
 If you start editing while you're on the live site, orso opens the same **New task** form when you save.
 
-To switch to another task, or go back to the live site, choose the current task in the header.
+To switch to another task, or go back to the live site, choose the current task at the bottom of the window, then **Switch task…**.
 
 ### Pick up a teammate's task
 
@@ -39,7 +39,7 @@ The **Preview** tab shows your site with your task's edits applied. Click throug
 
 ## See what you changed
 
-Edits in the **Content** and **Design** tabs aren't saved automatically: choose **Save** when you're done. Choose **Changes** in the header to see every file the task changed and what was added and removed. To go back to an earlier version of a post or page, see [Restore earlier versions](/help/history-and-restoring/).
+Edits in the **Content** and **Design** tabs aren't saved automatically: choose **Save** when you're done. Choose **Changes** in the task's menu to see every file the task changed and what was added and removed. To go back to an earlier version of a post or page, see [Restore earlier versions](/help/history-and-restoring/).
 
 ## When you are happy
 

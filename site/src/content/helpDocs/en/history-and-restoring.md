@@ -9,14 +9,14 @@ orso saves versions of your work as you edit. There are three places to look bac
 
 ## See everything a task changed
 
-Choose **Changes** in the header, next to the task's status. It lists every file the task changed compared with the live site, and shows what was added and removed in each one.
+Choose **Changes** in the task's menu at the bottom of the window. It lists every file the task changed compared with the live site, and shows what was added and removed in each one.
 
 ## Restore an earlier version of an entry
 
 Each blog post, help article or other content entry keeps its own history.
 
 1. Open the entry in the **Content** tab.
-2. In the side panel, choose **History**. Versions are listed newest first.
+2. Choose the **History** tab at the top right of the entry. Versions are listed newest first.
 3. Choose a version to see how it differs from what you have now.
 4. Choose **Restore this version** to put the entry back to that version.
 

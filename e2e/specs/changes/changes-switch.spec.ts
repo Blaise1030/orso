@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { api, startChange, chatCheckpoint } from "../../fixtures/daemon";
-import { expect, openChangePanel, test } from "../../fixtures/orso";
+import { expect, openChangePanel, openTab, openTasks, test } from "../../fixtures/orso";
 
 function git(cwd: string, args: string[]): string {
   return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
@@ -52,7 +52,7 @@ test("lists open changes newest first and switches working tree", async ({ page,
 
   // Menu: both listed, newest first.
   await openChangePanel(page);
-  await page.getByTestId("changes-menu").click();
+  await openTasks(page);
   const items = page.getByTestId("change-item");
   await expect(items).toHaveCount(2);
   await expect(items.nth(0)).toContainText("Second change");
@@ -67,7 +67,7 @@ test("lists open changes newest first and switches working tree", async ({ page,
   expect(git(projectDir, ["branch", "--show-current"])).toBe("content/first-change");
 
   // File tree + viewer reflect the switched branch content.
-  await page.getByTestId("workspace-tab-code").click();
+  await openTab(page, "code");
   await expect(page.getByTestId("files-panel")).toBeVisible();
   await page.locator('[data-item-path="notes.txt"]').click();
   await expect(page.getByTestId("file-content")).toContainText("content-from-first-change");

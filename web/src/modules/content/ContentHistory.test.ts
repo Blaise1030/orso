@@ -49,10 +49,11 @@ async function setup(api: Record<string, unknown> = {}, opts: { collection?: obj
 const tab = (name: string) => w.findAll('[role="tab"]').find(t => t.text() === name);
 async function openHistory() { await tab("History")!.trigger("mousedown", { button: 0 }); await flushPromises(); }
 async function selectOld() { await w.findAll('[data-testid="history-version"]')[1].trigger("click"); await flushPromises(); }
-const button = (text: string) => [...document.querySelectorAll("button")].find(b => b.textContent?.trim() === text) as HTMLButtonElement | undefined;
+const hidden = (id: string) => w.get<HTMLElement>(`[data-testid="${id}"]`).element.style.display === "none";
+const button = (text: string) => [...document.querySelectorAll("button")].find(b => (b.getAttribute("aria-label") ?? b.textContent?.trim()) === text) as HTMLButtonElement | undefined;
 const title = () => w.get<HTMLInputElement>('[data-testid="field-title"]');
 async function typeTitle(value: string) {
-  await tab("Fields")!.trigger("mousedown", { button: 0 }); await flushPromises();
+  await tab("Form")!.trigger("mousedown", { button: 0 }); await flushPromises();
   await title().setValue(value); await flushPromises();
 }
 
@@ -64,32 +65,28 @@ it("History tab lists versions", async () => {
   expect(w.findAll('[data-testid="history-version"]')).toHaveLength(2);
 });
 
-it("selecting a version swaps body for diff", async () => {
+it("selecting a version shows its diff beside the list", async () => {
   await setup();
-  expect(w.find('[data-testid="body-editor"]').exists()).toBe(true);
   await openHistory(); await selectOld();
-  expect(w.find('[data-testid="body-editor"]').exists()).toBe(false);
+  expect(hidden("content-body-tab")).toBe(true);
   expect(w.find('[data-testid="version-diff"]').exists()).toBe(true);
-  button("Back to editor")!.click(); await flushPromises();
+  button("Close version")!.click(); await flushPromises();
   expect(w.find('[data-testid="version-diff"]').exists()).toBe(false);
-  expect(w.find('[data-testid="body-editor"]').exists()).toBe(true);
 });
 
-it("Escape returns from the diff to the editor", async () => {
+it("Escape closes the diff", async () => {
   await setup();
   await openHistory(); await selectOld();
   await w.get('[data-testid="version-diff"]').trigger("keydown", { key: "Escape" }); await flushPromises();
   expect(w.find('[data-testid="version-diff"]').exists()).toBe(false);
-  expect(w.find('[data-testid="body-editor"]').exists()).toBe(true);
 });
 
-it("restore fills the draft and returns to editor", async () => {
+it("restore fills the draft and returns to the form", async () => {
   const api = await setup();
   await openHistory(); await selectOld();
   button("Restore this version")!.click(); await flushPromises();
   expect(w.find('[data-testid="version-diff"]').exists()).toBe(false);
-  expect(w.find('[data-testid="body-editor"]').exists()).toBe(true);
-  await tab("Fields")!.trigger("mousedown", { button: 0 }); await flushPromises();
+  expect(hidden("content-form-tab")).toBe(false);
   expect(title().element.value).toBe("Old");
   expect(w.get<HTMLButtonElement>('[data-testid="content-save"]').element.disabled).toBe(false);
   expect(api.updateContentEntry).not.toHaveBeenCalled();
@@ -103,7 +100,7 @@ it("restore over unsaved edits asks first", async () => {
   expect(document.body.textContent).toContain("Replace unsaved edits?");
   button("Cancel")!.click(); await flushPromises();
   expect(document.body.textContent).not.toContain("Replace unsaved edits?");
-  await tab("Fields")!.trigger("mousedown", { button: 0 }); await flushPromises();
+  await tab("Form")!.trigger("mousedown", { button: 0 }); await flushPromises();
   expect(title().element.value).toBe("Mine");
 });
 
@@ -114,7 +111,7 @@ it("confirming the replace restores over unsaved edits", async () => {
   button("Restore this version")!.click(); await flushPromises();
   button("Replace")!.click(); await flushPromises();
   expect(w.find('[data-testid="version-diff"]').exists()).toBe(false);
-  await tab("Fields")!.trigger("mousedown", { button: 0 }); await flushPromises();
+  await tab("Form")!.trigger("mousedown", { button: 0 }); await flushPromises();
   expect(title().element.value).toBe("Old");
 });
 
@@ -123,7 +120,6 @@ it("navigating to another entry clears the selected version", async () => {
   await openHistory(); await selectOld();
   await w.vm.$router.push("/p/p/content/blog/second"); await flushPromises();
   expect(w.find('[data-testid="version-diff"]').exists()).toBe(false);
-  expect(w.find('[data-testid="body-editor"]').exists()).toBe(true);
 });
 
 it("unsaved edits show notice", async () => {
@@ -136,15 +132,29 @@ it("unsaved edits show notice", async () => {
 it("JSON entry shows History tab", async () => {
   await setup({}, { collection: site, loaded: entry({ collection: "site", id: "site", kind: "json", path: "src/content/site.json", source: "{}", body: undefined }) });
   expect(tab("History")).toBeDefined();
-  expect(tab("Fields")).toBeUndefined();
+  expect(tab("Form")).toBeDefined();
+  expect(tab("Content")).toBeUndefined();
+  await openHistory();
   expect(w.findAll('[data-testid="history-version"]')).toHaveLength(2);
-  // The form stays first at every width; Markdown keeps its fields-first narrow layout.
-  expect(w.get('[data-testid="content-side"]').classes()).toContain("order-2");
 });
 
-it("Markdown keeps the side panel first at narrow widths", async () => {
+it("shows the form first and keeps the chosen tab on the next entry", async () => {
   await setup();
-  expect(w.get('[data-testid="content-side"]').classes()).not.toContain("order-2");
+  expect(w.findAll('[role="tab"]').map(t => t.text())).toEqual(["Form", "Content", "History"]);
+  expect(hidden("content-form-tab")).toBe(false);
+  expect(hidden("content-body-tab")).toBe(true);
+  await tab("Content")!.trigger("mousedown", { button: 0 }); await flushPromises();
+  expect(hidden("content-form-tab")).toBe(true);
+  expect(hidden("content-body-tab")).toBe(false);
+  await w.vm.$router.push("/p/p/content/blog/second"); await flushPromises();
+  expect(hidden("content-body-tab")).toBe(false);
+});
+
+it("brings the form up when a field on it stops the save", async () => {
+  await setup();
+  await tab("Content")!.trigger("mousedown", { button: 0 }); await flushPromises();
+  title().element.dispatchEvent(new Event("invalid")); await flushPromises();
+  expect(hidden("content-form-tab")).toBe(false);
 });
 
 it("restore is disabled on main", async () => {

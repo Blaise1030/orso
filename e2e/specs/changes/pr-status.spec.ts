@@ -1,5 +1,5 @@
 import { startChange, chatCheckpoint } from "../../fixtures/daemon";
-import { expect, expectShared, openChangePanel, openPrMenu, openedUrl, test } from "../../fixtures/orso";
+import { expect, expectShared, openChangePanel, openedUrl, openPrMenu, sharePreview, test } from "../../fixtures/orso";
 
 test("task status shows the PR state, checks and deployed preview link", async ({
   page,
@@ -22,12 +22,12 @@ test("task status shows the PR state, checks and deployed preview link", async (
   // Draft PR, checks pending, nothing deployed.
   github.setPrStatus({ checkRuns: [{ status: "in_progress", conclusion: null }] });
   await openChangePanel(page);
-  await page.getByTestId("share-preview").click();
+  await sharePreview(page);
   await expectShared(page);
 
   await openPrMenu(page);
   await expect(status).toHaveAttribute("data-state", "draft");
-  await expect(status).toHaveText("Preview shared");
+  await expect(page.getByTestId("task-status-label")).toHaveText("Preview shared");
   await expect(page.getByTestId("task-checks")).toHaveText("Checks running");
   await expect(page.getByTestId("preview-deploy-link")).toHaveCount(0);
   await expect(page.getByTestId("preview-deploy-pending")).toBeVisible();
@@ -40,7 +40,7 @@ test("task status shows the PR state, checks and deployed preview link", async (
     deployment: { environment_url: "https://content-launch-week.site.pages.dev" },
   });
   await page.reload();
-  await expect(status).toHaveText("Waiting for review", { timeout: 30_000 });
+  await expect(status).toHaveAttribute("data-state", "open", { timeout: 30_000 });
   await openPrMenu(page);
   await expect(page.getByTestId("task-checks")).toHaveText("Checks passing");
   expect(await openedUrl(page, page.getByTestId("preview-deploy-link"))).toBe(
@@ -50,6 +50,6 @@ test("task status shows the PR state, checks and deployed preview link", async (
   // An approving review.
   github.setPrStatus({ reviews: [{ user: { login: "grace" }, state: "APPROVED" }] });
   await page.reload();
-  await expect(status).toHaveText("Greenlit", { timeout: 30_000 });
+  await expect(page.getByTestId("task-status-label")).toHaveText("Greenlit", { timeout: 30_000 });
   await expect(status).toHaveAttribute("data-state", "approved");
 });

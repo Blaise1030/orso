@@ -16,7 +16,7 @@ orso is a Mac app for editing your website. You edit pages in a visual editor, a
 
 ## What you need
 
-- A Mac with macOS 11 or later, on Apple Silicon or Intel. Windows and Linux are not supported.
+- A Mac with macOS 13 or later, on Apple Silicon or Intel. Windows and Linux are not supported.
 - A GitHub account, to open your sites and share changes. You sign in from inside orso. See [Connect GitHub](/help/sign-in-with-github/).
 - An assistant, such as Claude Code. You can use your existing Claude Code subscription. See [Choose an assistant](/help/choose-an-assistant/).
 

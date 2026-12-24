@@ -4,7 +4,7 @@ import path from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import { expect, notifications, openChangePanel, test } from "../../fixtures/orso";
+import { expect, notifications, openChangePanel, openEntryTab, openTab, openTasks, test, unfold } from "../../fixtures/orso";
 
 /** A real 8x8 RGB PNG (decodable, so the daemon's byte inspection accepts it). */
 const TINY_PNG = Buffer.from(
@@ -27,10 +27,10 @@ const collectionRow = (page: Page, name: string) => page.locator(`[data-collecti
 const entryRow = (page: Page, id: string) => page.locator(`[data-entry-id="${id}"]`);
 
 async function openPosts(page: Page) {
-  await page.getByTestId("workspace-tab-content").click();
+  await openTab(page, "content");
   await expect(page.getByTestId("content-panel")).toBeVisible();
   await expect(collectionRow(page, "posts")).toBeVisible({ timeout: 60_000 });
-  await collectionRow(page, "posts").click();
+  await unfold(collectionRow(page, "posts"));
   await expect(page.getByTestId("content-entry-list")).toBeVisible();
 }
 
@@ -44,7 +44,7 @@ const entryBinding = (page: Page, file: string, branch: string) =>
  * bar, which shows the frame's own path once submitted, reports the route.
  */
 async function previewAt(page: Page, route: string) {
-  await page.getByTestId("workspace-tab-preview").click();
+  await openTab(page, "preview");
   const address = page.getByTestId("preview-address");
   await expect(async () => {
     await address.fill(route);
@@ -92,15 +92,14 @@ test("content editor saves a posts article with an image on a change branch and 
   // An existing article opens clean in the rich editor.
   await openPosts(page);
   await entryRow(page, SAMPLE).click();
+  await openEntryTab(page, "Content");
   await expect(page.getByTestId("body-rich")).toBeVisible();
   await expect(page.getByTestId("content-unsaved")).toHaveCount(0);
   await expect(page.getByTestId("content-lifecycle-blocked")).toHaveCount(0);
 
   // Create the article from the list. On main that asks for a change first and then resumes the
   // create on the new change branch.
-  await page.getByTestId("content-back").click();
-  // The back step remounts the collections panel after the editor panel; the splitter must still
-  // follow the pointer to the right instead of resizing the editor.
+  // The sidebar stays beside the open entry, and its handle follows the pointer.
   const collectionsWidth = () => page.evaluate(() => {
     const el = document.getElementById("content-collections");
     return el?.getBoundingClientRect().width ?? 0;
@@ -131,6 +130,7 @@ test("content editor saves a posts article with an image on a change branch and 
   expect(git(projectDir, ["status", "--porcelain", "--untracked-files=no"])).toBe("");
 
   // Write a line, add an image with the file picker, and Save.
+  await openEntryTab(page, "Content");
   await page.getByTestId("body-rich").locator(".ProseMirror").click();
   await page.keyboard.type("We shipped the spring launch.");
   await page.keyboard.press("Enter");
@@ -171,12 +171,13 @@ test("content editor saves a posts article with an image on a change branch and 
   // A draft started on the change branch stays bound to it. Switch away (a second change, made
   // from main): the draft is kept and flagged, and Save there is refused without writing.
   const sampleOnMain = git(projectDir, ["show", `main:${SAMPLE_PATH}`]);
-  await page.getByTestId("workspace-tab-content").click();
+  await openTab(page, "content");
   await entryRow(page, SAMPLE).click();
   const titleInput = page.getByTestId("field-title");
   // Wait for the entry to load before typing, or the edit lands in the previous entry's form.
   await expect(entryBinding(page, SAMPLE_PATH, branch)).toBeAttached();
   await expect(titleInput).toHaveValue(SAMPLE_TITLE);
+  await openEntryTab(page, "Form");
   await titleInput.fill("Welcome, drafted on the change");
   await expect(page.getByTestId("content-save")).toBeEnabled();
 
@@ -198,7 +199,7 @@ test("content editor saves a posts article with an image on a change branch and 
   git(projectDir, ["branch", "content/other-idea", otherTip]);
   git(projectDir, ["config", "branch.content/other-idea.description", "Other idea"]);
   await openChangePanel(page);
-  await page.getByTestId("changes-menu").click();
+  await openTasks(page);
   await page.getByTestId("change-item").filter({ hasText: "Other idea" }).click();
   await expect(page.getByTestId("active-change")).toHaveText("Other idea");
   const other = git(projectDir, ["branch", "--show-current"]);
@@ -215,7 +216,7 @@ test("content editor saves a posts article with an image on a change branch and 
 
   // Back on its own branch the flag clears and the same draft saves there; main keeps its copy.
   await openChangePanel(page);
-  await page.getByTestId("changes-menu").click();
+  await openTasks(page);
   await page.getByTestId("change-item").filter({ hasText: "Spring launch" }).click();
   await expect(page.getByTestId("active-change")).toHaveText("Spring launch");
   expect(git(projectDir, ["branch", "--show-current"])).toBe(branch);
@@ -252,14 +253,15 @@ test("content editor saves a posts article with an image on a change branch and 
 
   // Switch back through the picker: Content and Preview follow, and the article is still there.
   await openChangePanel(page);
-  await page.getByTestId("changes-menu").click();
+  await openTasks(page);
   await page.getByTestId("change-item").filter({ hasText: "Spring launch" }).click();
   await expect(page.getByTestId("active-change")).toHaveText("Spring launch");
   await expect(frame(page).getByRole("link", { name: TITLE })).toBeVisible({ timeout: 180_000 });
   await expect(frame(page).getByRole("link", { name: "Welcome, drafted on the change" })).toBeVisible();
-  await page.getByTestId("workspace-tab-content").click();
+  await openTab(page, "content");
   await entryRow(page, SLUG).click();
   await expect(entryBinding(page, `src/content/posts/${SLUG}.md`, branch)).toBeAttached();
+  await openEntryTab(page, "Content");
   await expectLoaded(page.getByTestId("body-rich").getByAltText(ALT));
   await expect(page.getByTestId("content-unsaved")).toHaveCount(0);
 });
@@ -280,7 +282,7 @@ test("hello-orso entry shows /posts/hello-orso/ in the split preview beside the 
 
   await openPosts(page);
   await entryRow(page, SAMPLE).click();
-  await expect(page.getByTestId("body-rich")).toBeVisible();
+  await expect(page.getByTestId("field-title")).toBeVisible();
   await page.getByTestId("content-split-preview").click();
 
   // The entry's page, beside the editor, so the writer keeps their place.
@@ -312,7 +314,7 @@ test("a save that fails shows an error toast; one that fails on its fields shows
   await expect(page.getByTestId("preview-panel")).toBeVisible({ timeout: 60_000 });
   await openPosts(page);
   await entryRow(page, SAMPLE).click();
-  await expect(page.getByTestId("body-rich")).toBeVisible();
+  await expect(page.getByTestId("field-title")).toBeVisible();
   await page.getByTestId("field-title").fill("Hello, take one");
   await page.getByTestId("content-save").click();
   await createChangeInDialog(page, "Fix the title");

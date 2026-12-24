@@ -9,14 +9,16 @@ The **Content** tab lists your site's content collections, such as blog posts.
 
 ## Edit an entry
 
-1. Open the **Content** tab and choose a collection.
-2. Choose an entry. Its fields appear as a form, and its body opens in the rich-text editor.
+1. Open the **Content** tab and choose a collection in the sidebar. Its entries open under it.
+2. Choose an entry. It opens on the right, and the sidebar stays open so you can go straight to another one. Its fields are on the **Form** tab, its text on the **Content** tab, and its earlier versions on the **History** tab.
 3. Make your edits.
 4. Choose **Save**. Edits aren't saved automatically, and the preview updates after you save. Choose **Discard** to throw your edits away.
 
 To see the page while you edit, choose **Show preview beside the editor**.
 
 ![A blog post open in the Content tab: the body in the rich-text editor, and its fields, such as slug, title, date and cover image, on the right](../../../assets/helpDocs/edit-blog-posts-and-collections/content-entry.png)
+
+To find an entry, type in **Filter content**. The **Sort and filter** button under it changes the order and shows only entries with the values you pick, such as drafts.
 
 If you're on the live site, orso asks you to create a task first. See [Edit your first page](/help/edit-your-first-page/).
 
@@ -38,7 +40,7 @@ The body is Markdown, edited in a rich-text editor. Use it for headings, lists, 
 
 ## Create or delete an entry
 
-Use the collection's controls to add a new entry or delete one. The entry's ID is its file name, and it becomes part of the page's URL, so choose a short, readable one.
+Choose **New entry** under the collection to add one. To delete one, open it and choose **Delete**, the bin icon at the top. The entry's ID is its file name, and it becomes part of the page's URL, so choose a short, readable one.
 
 ## Read-only collections
 

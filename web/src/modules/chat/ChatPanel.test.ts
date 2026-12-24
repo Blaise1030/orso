@@ -666,6 +666,16 @@ describe("ChatPanel", () => {
     expect(w.findAll("[data-testid='chat-message']").length).toBeLessThanOrEqual(60);
   });
 
+  it("collapsed, shows just the message box and asks for the whole chat when a message is sent", async () => {
+    const w = await mountPanel();
+    expect(w.get("[data-testid='chat-header']").isVisible()).toBe(true);
+    await w.setProps({ collapsed: true });
+    expect(w.get("[data-testid='chat-header']").isVisible()).toBe(false);
+    expect(w.get("[data-testid='chat-composer']").isVisible()).toBe(true);
+    await send(w, "hi");
+    expect(w.emitted("expand")).toHaveLength(1);
+  });
+
   it("clears the sent chat's persisted draft immediately, not after a debounce", async () => {
     const w = await mountPanel();
     await typeIntoPrompt(w, "send me");
@@ -1761,30 +1771,14 @@ describe("ChatPanel", () => {
     floating.unmount();
   });
 
-  it("keeps history and new-chat when floating, with minimize instead of close", async () => {
+  it("keeps history and new-chat when floating, and leaves docking to the card around it", async () => {
     const w = mount(ChatPanel, {
       props: { projectId: "p1", active: true, layout: "floating" },
       attachTo: document.body,
     });
     await flushPromises();
     expect(w.find("[data-testid='chat-new']").exists()).toBe(true);
-    expect(w.find("[data-testid='agent-close']").exists()).toBe(false);
-    await w.find("[data-testid='agent-minimize']").trigger("click");
-    expect(w.emitted("minimize")).toHaveLength(1);
-  });
-
-  it("moves the floating chat to the sidebar from its header", async () => {
-    const w = mount(ChatPanel, {
-      props: { projectId: "p1", active: true, layout: "floating" },
-      attachTo: document.body,
-    });
-    await flushPromises();
-    const layout = useChatPanelLayout();
-    layout.set("floating");
-    await w.get("[data-testid='agent-dock-sidebar']").trigger("click");
-    expect(layout.layout.value).toBe("sidebar");
-    expect(localStorage.getItem(PANEL_LAYOUT_KEY)).toBe("sidebar");
-    layout.set("floating");
+    expect(w.find("[data-testid='agent-pop-out']").exists()).toBe(false);
   });
 
   it("pops the docked chat out into the floating window", async () => {

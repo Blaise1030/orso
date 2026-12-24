@@ -1,90 +1,106 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
-import { useElementSize } from "@vueuse/core";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
+import UButton from "@nuxt/ui/components/Button.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
+import { useChatPanelLayout } from "@/lib/chatPanelLayout";
 import { cn } from "@/lib/utils";
 import AgentPanel from "./AgentPanel.vue";
-import { FAB_SIZE, fabBox, panelBox, readFab, snap, writeFab, type FabPosition } from "./fabPosition";
+import { FAB_MARGIN, nudge, place, readFab, writeFab, type FabPosition } from "./fabPosition";
 import { useChatStore } from "./store";
 
 /**
- * The floating assistant: a button on an edge of the workspace (drag it, it snaps to the nearest
- * edge) that opens the chat as a card beside it. Sessions are switched from the chat's header.
+ * The floating assistant: a card over the workspace that is just the message box until it
+ * is expanded into the whole chat. The bar on top of it expands it, drags it anywhere or docks it.
  */
 const props = defineProps<{ projectId: string }>();
 const store = useChatStore();
+const panelLayout = useChatPanelLayout();
 
 const host = ref<HTMLElement | null>(null);
-const { width, height } = useElementSize(host);
-
+const card = ref<HTMLElement | null>(null);
 const expanded = ref(false);
-/** Keep the panel mounted after the first open so in-flight turns survive minimize. */
-const mounted = ref(false);
 const position = ref<FabPosition>(readFab());
 
-/** While dragging, the button follows the pointer; it snaps to an edge on release. */
-const drag = ref<{ x: number; y: number } | null>(null);
-let start: { px: number; py: number; x: number; y: number; id: number } | null = null;
-let moved = false;
-
-const fab = computed(() => drag.value ?? fabBox(position.value, width.value, height.value));
-const panel = computed(() => panelBox(position.value, width.value, height.value));
+const dragging = ref(false);
+/** Where the pointer and the card were when the press began. */
+let start: { px: number; py: number; id: number; card: DOMRect } | null = null;
 
 const chats = computed(() => store.chats[props.projectId] ?? []);
-/** What the button shows while the panel is closed: work in flight, or a queue that needs you. */
+/** What the arrow shows while the chat is minimized: work in flight, or a queue that needs you. */
 const status = computed<"running" | "paused" | "idle">(() => {
   if (chats.value.some(c => c.running || store.isChatRunning(props.projectId, c.id))) return "running";
   if (chats.value.some(c => store.isQueuePaused(props.projectId, c.id) && store.queued[props.projectId]?.[c.id]?.length)) return "paused";
   return "idle";
 });
 
+const cardStyle = computed(() => {
+  const at = position.value;
+  const offset = (v: number) => `calc(${FAB_MARGIN}px + ${v} * (100% - ${2 * FAB_MARGIN}px))`;
+  const shift = (v: number) => `${-v * 100}%`;
+  const height = `min(640px, calc(100% - ${2 * FAB_MARGIN}px))`;
+  return {
+    left: offset(at.x),
+    top: offset(at.y),
+    translate: `${shift(at.x)} ${shift(at.y)}`,
+    width: `min(380px, calc(100% - ${2 * FAB_MARGIN}px))`,
+    maxHeight: height,
+    ...(expanded.value && { height }),
+  };
+});
+
 onMounted(() => { void store.load(props.projectId); });
 
-function expand() {
-  let id = store.activeChatId(props.projectId);
-  if (!id) id = store.newChat(props.projectId);
-  store.setActive(props.projectId, id);
-  mounted.value = true;
-  expanded.value = true;
-}
+/** Grow and shrink between the two sizes. By script: WebKit can't transition to and from an auto height. */
+let resize: Animation | undefined;
+watch(expanded, async () => {
+  const el = card.value;
+  if (!el?.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const from = el.offsetHeight; // Mid-animation this is where it has got to, so a quick second press carries on from there.
+  resize?.cancel();
+  await nextTick();
+  resize = el.animate(
+    { height: [`${from}px`, `${el.offsetHeight}px`] },
+    { duration: 240, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+  );
+  resize.finished?.catch(() => {}); // Cancelling rejects it; that is the quick second press above.
+});
+
+function expand() { expanded.value = true; }
 function minimize() { expanded.value = false; }
-function toggle() { if (expanded.value) minimize(); else expand(); }
+/** Either way, typing carries on in the message box. */
+async function toggle() {
+  expanded.value = !expanded.value;
+  await nextTick();
+  card.value?.querySelector<HTMLElement>("[data-testid='chat-input']")?.focus();
+}
 
 function onPointerDown(e: PointerEvent) {
-  if (e.button !== 0) return;
-  start = { px: e.clientX, py: e.clientY, x: fab.value.x, y: fab.value.y, id: e.pointerId };
-  moved = false;
+  if (e.button !== 0 || !card.value) return;
+  start = { px: e.clientX, py: e.clientY, id: e.pointerId, card: card.value.getBoundingClientRect() };
+  dragging.value = true;
   (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
 }
 function onPointerMove(e: PointerEvent) {
-  if (!start || e.pointerId !== start.id) return;
-  const dx = e.clientX - start.px;
-  const dy = e.clientY - start.py;
-  if (!moved && Math.hypot(dx, dy) < 4) return;
-  moved = true;
-  const max = (n: number) => Math.max(0, n - FAB_SIZE);
-  drag.value = {
-    x: Math.min(max(width.value), Math.max(0, start.x + dx)),
-    y: Math.min(max(height.value), Math.max(0, start.y + dy)),
-  };
+  if (!start || e.pointerId !== start.id || !host.value) return;
+  const { left, top, width, height } = start.card;
+  position.value = place(
+    { left: left + e.clientX - start.px, top: top + e.clientY - start.py, width, height },
+    host.value.getBoundingClientRect(),
+  );
 }
-function onPointerUp(e: PointerEvent) {
+function onPointerEnd(e: PointerEvent) {
   if (!start || e.pointerId !== start.id) return;
   start = null;
-  if (moved && drag.value) {
-    position.value = snap(drag.value.x + FAB_SIZE / 2, drag.value.y + FAB_SIZE / 2, width.value, height.value);
-    writeFab(position.value);
-    drag.value = null;
-  } else toggle();
+  dragging.value = false;
+  writeFab(position.value);
 }
-function onPointerCancel() { start = null; drag.value = null; }
 
-/** Arrow keys move the button to another edge, for keyboard users. */
+/** Arrow keys move the card, for keyboard users. */
 function onKeydown(e: KeyboardEvent) {
-  const edge = ({ ArrowLeft: "left", ArrowRight: "right", ArrowUp: "top", ArrowDown: "bottom" } as const)[e.key as "ArrowLeft"];
-  if (!edge || !e.altKey) return;
+  const step = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as const)[e.key as "ArrowLeft"];
+  if (!step) return;
   e.preventDefault();
-  position.value = { edge, along: position.value.along };
+  position.value = nudge(position.value, ...step);
   writeFab(position.value);
 }
 
@@ -93,60 +109,70 @@ defineExpose({ expand, minimize, toggle, close: minimize });
 
 <template>
   <div ref="host" data-testid="agent-floating-host" class="pointer-events-none absolute inset-0 z-40 overflow-hidden">
-    <Transition
-      enter-active-class="transition duration-150 ease-out"
-      enter-from-class="scale-90 opacity-0"
-      leave-active-class="transition duration-100 ease-out"
-      leave-to-class="scale-90 opacity-0"
-    >
-      <div
-        v-if="mounted"
-        v-show="expanded"
-        data-testid="agent-floating-panel"
-        :data-edge="position.edge"
-        class="border-default bg-island/90 backdrop-blur-xl pointer-events-auto absolute flex flex-col overflow-hidden rounded-xl border shadow-pill"
-        :style="{
-          left: `${panel.x}px`,
-          top: `${panel.y}px`,
-          width: `${panel.width}px`,
-          height: `${panel.height}px`,
-          transformOrigin: panel.origin,
-        }"
-      >
-        <AgentPanel class="min-h-0 flex-1" :project-id="projectId" layout="floating" @minimize="minimize" @close="minimize" />
-      </div>
-    </Transition>
-
-    <button
-      type="button"
-      data-testid="agent-fab"
-      :data-edge="position.edge"
-      :data-status="status"
-      :aria-expanded="expanded"
-      :aria-label="expanded ? 'Hide assistant' : status === 'running' ? 'Open assistant, working' : status === 'paused' ? 'Open assistant, queue paused' : 'Open assistant'"
-      title="Assistant — drag to move it to another edge"
+    <div
+      ref="card"
+      data-testid="agent-floating-panel"
+      :data-expanded="expanded"
       :class="cn(
-        'pointer-events-auto absolute flex touch-none items-center justify-center rounded-full ring-1 select-none',
-        'top-0 left-0 bg-default text-muted ring-accented shadow-sm hover:bg-elevated hover:text-highlighted focus-visible:outline-primary focus-visible:outline-2 focus-visible:outline-offset-2',
-        // Moves with `translate` (no layout per frame); hover grows it only with a real pointer.
-        drag ? 'cursor-grabbing scale-105' : 'cursor-grab transition-[translate,scale] duration-200 ease-out [@media(hover:hover)]:hover:scale-105 active:scale-95',
+        'border-default bg-island pointer-events-auto absolute flex flex-col overflow-hidden rounded-xl border shadow-sm',
+        !dragging && 'transition-[left,top,translate] duration-150 ease-out motion-reduce:transition-none',
       )"
-      :style="{ translate: `${fab.x}px ${fab.y}px`, width: `${FAB_SIZE}px`, height: `${FAB_SIZE}px` }"
-      @pointerdown="onPointerDown"
-      @pointermove="onPointerMove"
-      @pointerup="onPointerUp"
-      @pointercancel="onPointerCancel"
-      @keydown.enter.prevent="toggle"
-      @keydown.space.prevent="toggle"
-      @keydown="onKeydown"
+      :style="cardStyle"
     >
-      <UIcon :name="expanded ? 'i-hugeicons-arrow-down-01' : 'i-hugeicons-chat-bot'" class="size-3.5" aria-hidden="true" />
-      <span
-        v-if="!expanded && status !== 'idle'"
-        data-testid="agent-fab-status"
-        :class="cn('ring-background absolute -top-0.5 -right-0.5 size-2.5 rounded-full ring-2', status === 'running' ? 'bg-primary animate-pulse' : 'bg-warning')"
-        aria-hidden="true"
-      />
-    </button>
+      <!-- One bar for both sizes: expand or collapse, the drag handle, and docking. -->
+      <div class="flex h-9 shrink-0 items-center gap-1 px-1.5">
+        <UButton
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          square
+          :icon="expanded ? 'i-hugeicons-arrow-down-01' : 'i-hugeicons-arrow-up-01'"
+          class="relative"
+          data-testid="agent-expand"
+          :data-status="status"
+          :aria-expanded="expanded"
+          :aria-label="expanded ? 'Collapse assistant' : status === 'running' ? 'Open assistant, working' : status === 'paused' ? 'Open assistant, queue paused' : 'Open assistant'"
+          :title="expanded ? 'Collapse' : 'Expand'"
+          @click="toggle"
+        >
+          <template v-if="!expanded && status !== 'idle'" #trailing>
+            <span
+              data-testid="agent-expand-status"
+              :class="cn('absolute top-0.5 right-0.5 size-2 rounded-full', status === 'running' ? 'bg-primary animate-pulse' : 'bg-warning')"
+              aria-hidden="true"
+            />
+          </template>
+        </UButton>
+        <button
+          type="button"
+          data-testid="agent-drag"
+          aria-label="Move assistant: drag, or use the arrow keys"
+          title="Drag to move"
+          :class="cn(
+            'group focus-visible:outline-primary flex h-full min-w-0 flex-1 touch-none items-center justify-center rounded-md select-none focus-visible:outline-2 focus-visible:-outline-offset-2',
+            dragging ? 'cursor-grabbing' : 'cursor-grab',
+          )"
+          @pointerdown="onPointerDown"
+          @pointermove="onPointerMove"
+          @pointerup="onPointerEnd"
+          @pointercancel="onPointerEnd"
+          @keydown="onKeydown"
+        >
+          <UIcon name="i-hugeicons-drag-drop-horizontal" class="text-dimmed group-hover:text-default size-4 transition-colors" aria-hidden="true" />
+        </button>
+        <UButton
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          square
+          icon="i-hugeicons-sidebar-right"
+          aria-label="Move chat to the sidebar"
+          title="Move to sidebar"
+          data-testid="agent-dock-sidebar"
+          @click="panelLayout.set('sidebar')"
+        />
+      </div>
+      <AgentPanel class="min-h-0 flex-1" :project-id="projectId" layout="floating" :collapsed="!expanded" @expand="expand" />
+    </div>
   </div>
 </template>

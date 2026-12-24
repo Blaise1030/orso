@@ -21,15 +21,15 @@ vi.mock("./ChatPanel.vue", async () => {
     __esModule: true,
     default: defineComponent({
       props: { projectId: String, active: Boolean, layout: { type: String, default: "sidebar" } },
-      emits: ["close"],
+      emits: ["expand"],
       setup(props, { emit, expose }) {
         expose({ insert: h.insert, insertReference: h.insertReference, replaceReference: h.replaceReference, send: h.send, startNew: h.startNew, busy: h.busy });
         return () =>
           render("div", { "data-testid": "chat-stub", "data-active": String(props.active), "data-layout": props.layout }, [
             render("button", {
-              "data-testid": "chat-stub-close",
+              "data-testid": "chat-stub-expand",
               type: "button",
-              onClick: () => emit("close"),
+              onClick: () => emit("expand"),
             }),
           ]);
       },
@@ -78,7 +78,7 @@ describe("AgentPanel", () => {
     expect(w.get("[data-testid='agent-panel']").classes()).not.toContain("bg-card");
   });
 
-  it("forwards floating layout and close from the chat", async () => {
+  it("forwards the floating layout and expand from the chat", async () => {
     const w = mount(AgentPanel, {
       props: { projectId: "p", layout: "floating" },
       attachTo: document.body,
@@ -86,8 +86,8 @@ describe("AgentPanel", () => {
     await flushPromises();
     expect(stub(w, "chat-stub").attributes("data-layout")).toBe("floating");
     expect(w.get("[data-testid='agent-panel']").classes()).toContain("bg-transparent");
-    await stub(w, "chat-stub-close").trigger("click");
-    expect(w.emitted("close")).toHaveLength(1);
+    await stub(w, "chat-stub-expand").trigger("click");
+    expect(w.emitted("expand")).toHaveLength(1);
   });
 
   it("puts a picked element in the chat input without sending it", async () => {

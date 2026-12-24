@@ -2,33 +2,31 @@
 import { computed, defineAsyncComponent, ref, watch } from "vue";
 import type { Project } from "@/core/types";
 import { useRouter } from "vue-router";
-import { bindingKbds } from "@/lib/keybindings";
 import { toast } from "@/lib/toast";
 import type { DropdownMenuItem } from "@nuxt/ui";
-import { TaskActionsView } from "@orso/ui";
+import UBadge from "@nuxt/ui/components/Badge.vue";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UDropdownMenu from "@nuxt/ui/components/DropdownMenu.vue";
 import UIcon from "@nuxt/ui/components/Icon.vue";
-import UTooltip from "@nuxt/ui/components/Tooltip.vue";
 import type { ChecksState, PrState, PrStatus } from "@/core/types";
 import { errorMessage } from "@orso/utils";
 import { GIT_WAITING } from "@/core/api";
 import { ApiError } from "@/infrastructure";
 import { useAssistantStore } from "@/modules/assistant";
-import { newTaskOpen } from "./newTask";
 import ProtectionHint from "./ProtectionHint.vue";
 import PrTitleSheet from "./PrTitleSheet.vue";
-import { PR_STATE_LABEL } from "./prStatus";
+import { getLatest } from "./getLatest";
+import { mergeState, PR_STATE_LABEL } from "./prStatus";
 import { useChangesStore } from "./store";
 import { usePublish } from "./usePublish";
 import { useBranchChangesStore } from "./branchChanges";
 
 /**
- * The task's status and every action on it, laid out in the header (no popup): status,
- * links out, share, ask for a greenlight, publish. On the live site: New task. (Sync with
- * the live site sits beside the task picker.)
+ * The task you are on, as one menu button: its name and status, and every action on it (share,
+ * changes, sync, links out, send for review, publish, switch task). Nothing on the live site.
  */
-const props = defineProps<{ projectId: string; repo: string | null; /** The rail is short of room: 1 icons only, 2 one menu. */ fold?: number }>();
+const props = defineProps<{ projectId: string; repo: string | null }>();
+const emit = defineEmits<{ switchTask: [] }>();
 const store = useChangesStore();
 const assistant = useAssistantStore();
 
@@ -64,9 +62,12 @@ const CHECKS_TEXT: Record<Exclude<ChecksState, "none">, string> = {
 const checks = computed(() => {
   const s = status.value;
   if (!s || s.checks === "none" || s.state === "merged" || s.state === "closed") return null;
-  return { text: CHECKS_TEXT[s.checks], icon: CHECK_ICON[s.checks] };
+  return CHECKS_TEXT[s.checks];
 });
 const icon = computed(() => statusIcon(status.value));
+const merge = computed(() => mergeState(status.value, store.mainProtected && status.value?.state !== "approved"));
+/** Share and sync run with the menu closed, so the button says so while they do. */
+const busy = computed(() => (store.sharing ? shareLabel.value : store.updating ? "Syncing…" : null));
 const sentBack = computed(() =>
   status.value?.state === "changes_requested" && status.value.sentBack
     ? `Sent back by ${status.value.sentBack.reviewer}: ${status.value.sentBack.comment}`
@@ -81,13 +82,64 @@ const previewHref = computed(() => webUrl(status.value?.previewUrl));
 function openUrl(href: string) {
   window.open(href, "_blank", "noopener,noreferrer");
 }
-/** The status menu: who sent it back, the deployed preview, the PR on GitHub, the review step, Publish. */
-const statusItems = computed<DropdownMenuItem[][]>(() => {
-  const groups: DropdownMenuItem[][] = [];
-  // After the first share to an unprotected main: suggest branch protection, until dismissed.
-  if (store.protectionHint) groups.push([{ type: "label", slot: "protection" as const }]);
-  if (checks.value) groups.push([{ type: "label", slot: "checks" as const }]);
-  if (sentBack.value) groups.push([{ type: "label", slot: "sent-back" as const }]);
+/**
+ * The task menu. The status loads and changes while it is open, so what is always there comes first and
+ * never grows a line, and what comes and goes sits below it: nothing slides under the pointer, least of all Publish.
+ */
+const menuItems = computed<DropdownMenuItem[][]>(() => {
+  const groups: DropdownMenuItem[][] = [[
+    { label: "Switch task…", icon: "i-hugeicons-unfold-more", "data-testid": "changes-menu", onSelect: () => emit("switchTask") },
+  ]];
+  const work: DropdownMenuItem[] = [
+    {
+      label: shareLabel.value,
+      icon: store.prUrl ? "i-hugeicons-cloud-upload" : "i-hugeicons-share-08",
+      disabled: store.sharing || shareBlocked.value || upToDate.value,
+      "data-testid": "share-preview",
+      onSelect: () => void onShare(),
+    },
+    { label: "Changes", icon: "i-hugeicons-git-compare", slot: "changes" as const, "data-testid": "task-changes", onSelect: openChanges },
+  ];
+  // Not offered on a task picked up from another branch: orso never syncs it.
+  if (store.syncsWithLive) {
+    work.push({
+      label: !assistant.gitReady ? GIT_WAITING : store.syncNeeded === false ? "Up to date with live site" : "Sync with live site",
+      icon: "i-hugeicons-cloud-download",
+      // `syncNeeded` is null while the daemon hasn't said: keep it enabled rather than wrongly disabling.
+      disabled: !assistant.gitReady || store.updating || store.switching || store.creating || store.syncNeeded === false,
+      "data-testid": "get-latest",
+      onSelect: () => void getLatest(props.projectId),
+    });
+  }
+  groups.push(work);
+  // Publish puts the task live: on its own.
+  if (publishing.visible.value) {
+    groups.push([{
+      label: publishing.label.value,
+      description: publishing.canMerge.value ? "Put this task on the live site" : publishing.disabledReason.value,
+      icon: "i-hugeicons-rocket-01",
+      // The spinner replaces the rocket while publishing, and the menu stays open to show it.
+      loading: store.publishing,
+      color: "primary",
+      disabled: store.publishing || !publishing.canMerge.value,
+      "data-testid": "publish-change",
+      onSelect: (event: Event) => {
+        if (needsTitle.value) return askTitle("publish");
+        event.preventDefault();
+        void publishing.publish();
+      },
+    }]);
+  }
+  // Moving the draft on: send it for review until someone was asked (no way back: F8.4).
+  if (props.repo && (!status.value || status.value.state === "draft")) {
+    groups.push([{
+      label: store.markingReady || store.sharing ? "Sending…" : "Send for review",
+      icon: "i-hugeicons-checkmark-circle-02",
+      disabled: store.markingReady || store.sharing || shareBlocked.value,
+      "data-testid": "ready-for-review",
+      onSelect: () => (needsTitle.value ? askTitle("review") : void onReady()),
+    }]);
+  }
   const links: DropdownMenuItem[] = [];
   if (previewHref.value) {
     const href = previewHref.value;
@@ -108,39 +160,16 @@ const statusItems = computed<DropdownMenuItem[][]>(() => {
   }
   if (links.length === 0) links.push({ label: "Share the preview to get links", disabled: true, "data-testid": "status-no-links" });
   groups.push(links);
-  // Moving the draft on: send it for review until someone was asked (no way back: F8.4).
-  if (props.repo && (!status.value || status.value.state === "draft")) {
-    groups.push([{
-      label: store.markingReady || store.sharing ? "Sending…" : "Send for review",
-      icon: "i-hugeicons-checkmark-circle-02",
-      disabled: store.markingReady || store.sharing || shareBlocked.value,
-      "data-testid": "ready-for-review",
-      onSelect: () => (needsTitle.value ? askTitle("review") : void onReady()),
-    }]);
-  }
-  // Publish puts the task live: last, on its own.
-  if (publishing.visible.value) {
-    groups.push([{
-      label: publishing.label.value,
-      description: publishing.canMerge.value ? "Put this task on the live site" : publishing.disabledReason.value,
-      icon: "i-hugeicons-rocket-01",
-      // The spinner replaces the rocket while publishing, and the menu stays open to show it.
-      loading: store.publishing,
-      color: "primary",
-      disabled: store.publishing || !publishing.canMerge.value,
-      "data-testid": "publish-change",
-      onSelect: (event: Event) => {
-        if (needsTitle.value) return askTitle("publish");
-        event.preventDefault();
-        void publishing.publish();
-      },
-    }]);
-  }
+  // Where it stands: the review state with its checks, a reviewer's note, and, after the first share
+  // to an unprotected main, a suggestion to protect it.
+  groups.push([{ type: "label", slot: "state" as const }]);
+  if (sentBack.value) groups.push([{ type: "label", slot: "sent-back" as const }]);
+  if (store.protectionHint) groups.push([{ type: "label", slot: "protection" as const }]);
   return groups;
 });
 
 /** Nothing new to push once the branch tip is the PR head. */
-const showShare = computed(() => !status.value?.upToDate);
+const upToDate = computed(() => status.value?.upToDate === true);
 // Loaded on use: @/modules/projects imports @/router, which this module must not load first
 // (routerCycle.test.ts: the Changes tab would render blank).
 const projectsModule = () => import("@/modules/projects");
@@ -158,17 +187,11 @@ const publishing = usePublish(() => props.projectId, () => props.repo, () => voi
 /** GitHub opens no pull request for a task without edits, so the first share waits for one. */
 const shareBlocked = computed(() => !store.prUrl && !store.hasEdits);
 const shareLabel = computed(() => {
+  if (upToDate.value) return "Preview is up to date";
+  if (shareBlocked.value) return "Share preview (make an edit first)";
   if (store.prUrl) return store.sharing ? "Updating…" : "Update preview";
   return store.sharing ? "Sharing…" : "Share preview";
 });
-/** What the shared view shows for Share preview. */
-const shareAction = computed(() => ({
-  label: shareLabel.value,
-  icon: store.prUrl ? "i-hugeicons-cloud-upload" : "i-hugeicons-share-08",
-  tooltip: shareBlocked.value ? "Make an edit first: there's nothing in this task to share yet." : shareLabel.value,
-  loading: store.sharing,
-  disabled: shareBlocked.value,
-}));
 async function onShare() {
   const branch = store.active?.branch;
   if (!branch) return;
@@ -220,7 +243,7 @@ async function onTitle(title: string) {
 }
 
 
-/** The task's line counts against the live site, beside its status; opens the Changes page. */
+/** The task's line counts against the live site, beside Changes in the menu. */
 const router = useRouter();
 const diff = useBranchChangesStore();
 watch(
@@ -235,88 +258,74 @@ function openChanges() {
 </script>
 
 <template>
-  <template v-if="!store.active">
-    <UTooltip text="New task" :kbds="bindingKbds('newTask')" :content="{ side: 'bottom' }">
+  <template v-if="store.active">
+    <!-- Non-modal: a modal menu locks <body>, which restyles the whole workspace behind it. -->
+    <UDropdownMenu :items="menuItems" :modal="false" :content="{ align: 'center' }" :ui="{ content: 'min-w-60' }">
       <UButton
-        color="primary"
-        size="sm"
-        class="rounded-full px-3"
-        icon="i-hugeicons-plus-sign"
-        :label="assistant.gitReady ? 'New task' : GIT_WAITING"
-        :disabled="!assistant.gitReady"
-        data-testid="header-new-task"
-        @click="newTaskOpen = true"
-      />
-    </UTooltip>
-  </template>
-  <TaskActionsView
-    v-else
-    :fold="fold"
-    more-label="More task actions"
-    :share="showShare ? shareAction : null"
-    :changes="{
-      label: 'Changes',
-      added: diff.added,
-      removed: diff.removed,
-      tooltip: `${diff.files.length} ${diff.files.length === 1 ? 'file' : 'files'} changed from the live site`,
-    }"
-    @share="onShare"
-    @changes="openChanges"
-  >
-    <template #status>
-      <!-- Status is a button: its menu holds the links out, the review step and Publish. -->
-      <!-- Non-modal: a modal menu locks <body>, which restyles the whole workspace behind it. -->
-      <UDropdownMenu :items="statusItems" :modal="false" :content="{ align: 'end' }" :ui="{ content: 'min-w-60' }">
-        <UButton
-          color="neutral"
-          variant="ghost"
-          size="sm"
-          trailing-icon="i-hugeicons-arrow-down-01"
-          :ui="{ trailingIcon: 'size-3.5 text-dimmed' }"
-          :aria-label="`Task status: ${label}`"
-          class="relative"
-          data-testid="task-status"
-          :data-state="status?.state ?? 'unshared'"
-        >
-          <UIcon :name="icon.name" class="size-3.5 shrink-0" :class="icon.class" aria-hidden="true" />
-          <!-- Icon-only in a tight rail; the button's aria-label keeps the status. -->
-          <span class="text-xs whitespace-nowrap @max-lg/rail:hidden">{{ label }}</span>
-          <span
-            v-if="store.protectionHint"
-            class="bg-warning ring-background absolute -top-0.5 -right-0.5 size-2 rounded-full ring-2"
-            aria-hidden="true"
-            data-testid="task-status-hint"
-          />
-        </UButton>
-        <template #checks>
-          <span v-if="checks" class="flex items-center gap-2 text-xs font-normal" data-testid="task-checks">
-            <UIcon :name="checks.icon.name" class="size-3.5 shrink-0" :class="checks.icon.class" aria-hidden="true" />
-            <span :class="status?.checks === 'failing' ? 'text-error' : 'text-muted'">{{ checks.text }}</span>
-          </span>
-        </template>
-        <template #protection>
-          <div class="max-w-72 font-normal" @click.stop @keydown.stop>
-            <ProtectionHint :project-id="projectId" flow />
-          </div>
-        </template>
-        <template #sent-back>
-          <span class="text-default max-w-64 text-xs font-normal whitespace-pre-wrap" data-testid="task-sent-back">{{ sentBack }}</span>
-        </template>
-      </UDropdownMenu>
-    </template>
-    <template #end>
-      <UButton
-        v-if="store.needsSignIn"
         color="neutral"
         variant="ghost"
         size="sm"
-        icon="i-hugeicons-login-03"
-        label="Connect GitHub"
-        data-testid="share-sign-in"
-        :to="{ path: '/settings', query: { tab: 'github' } }"
-      />
-    </template>
-  </TaskActionsView>
+        trailing-icon="i-hugeicons-arrow-down-01"
+        :ui="{ trailingIcon: 'size-3.5 text-dimmed' }"
+        :aria-label="['Task: ' + store.active.title, busy ?? label, merge?.description].filter(Boolean).join(', ')"
+        class="relative h-7 min-w-0 ps-1.5"
+        data-testid="task-status"
+        :data-state="status?.state ?? 'unshared'"
+      >
+        <UBadge
+          color="neutral"
+          variant="subtle"
+          size="sm"
+          label="TASK"
+          class="shrink-0 px-1.5 py-0 text-[10px] font-semibold tracking-wide"
+          data-testid="working-on"
+        />
+        <span class="max-w-40 truncate" data-testid="active-change">{{ store.active.title }}</span>
+        <!-- One status, to stay short: whether it could go live once GitHub knows, else the review state (always in the menu). -->
+        <UIcon v-if="busy" name="i-hugeicons-loading-03" class="text-muted size-3.5 shrink-0 animate-spin" aria-hidden="true" />
+        <UIcon v-else-if="merge" name="i-hugeicons-git-merge" class="size-3.5 shrink-0" :class="merge.class" aria-hidden="true" />
+        <UIcon v-else :name="icon.name" class="size-3.5 shrink-0" :class="icon.class" aria-hidden="true" />
+        <span class="text-muted text-xs whitespace-nowrap" data-testid="task-status-label">{{ busy ?? merge?.label ?? label }}</span>
+        <span
+          v-if="store.protectionHint"
+          class="bg-warning ring-background absolute -top-0.5 -right-0.5 size-2 rounded-full ring-2"
+          aria-hidden="true"
+          data-testid="task-status-hint"
+        />
+      </UButton>
+      <template #changes-trailing>
+        <span class="flex gap-1 text-xs tabular-nums">
+          <span class="text-success" data-testid="task-changes-added">+{{ diff.added }}</span>
+          <span class="text-error" data-testid="task-changes-removed">−{{ diff.removed }}</span>
+        </span>
+      </template>
+      <template #state>
+        <span class="text-muted flex items-center gap-2 text-xs font-normal">
+          <UIcon :name="icon.name" class="size-3.5 shrink-0" :class="icon.class" aria-hidden="true" />
+          <span data-testid="task-review-state">{{ label }}</span>
+          <span v-if="checks" :class="status?.checks === 'failing' && 'text-error'" data-testid="task-checks">{{ checks }}</span>
+        </span>
+      </template>
+      <template #protection>
+        <div class="max-w-72 font-normal" @click.stop @keydown.stop>
+          <ProtectionHint :project-id="projectId" flow />
+        </div>
+      </template>
+      <template #sent-back>
+        <span class="text-default max-w-64 text-xs font-normal whitespace-pre-wrap" data-testid="task-sent-back">{{ sentBack }}</span>
+      </template>
+    </UDropdownMenu>
+    <UButton
+      v-if="store.needsSignIn"
+      color="neutral"
+      variant="ghost"
+      size="sm"
+      icon="i-hugeicons-login-03"
+      label="Connect GitHub"
+      data-testid="share-sign-in"
+      :to="{ path: '/settings', query: { tab: 'github' } }"
+    />
+  </template>
   <PrTitleSheet
     :open="titleFor !== null"
     :name="store.active?.title ?? ''"

@@ -4,7 +4,7 @@ import path from "node:path";
 
 import type { Locator } from "@playwright/test";
 
-import { expect, openChangePanel, test } from "../../fixtures/orso";
+import { expect, openChangePanel, openTasks, test } from "../../fixtures/orso";
 
 /** Never signs or runs hooks, whatever the machine's git config says. */
 const SAFE = ["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "-c", "user.name=Bob", "-c", "user.email=bob@example.com"];
@@ -42,7 +42,7 @@ test("a long branch name and its tags are shown in full, with the tags leading t
   await expect(page.getByTestId("preview-panel")).toBeVisible({ timeout: 60_000 });
 
   await openChangePanel(page);
-  await page.getByTestId("changes-menu").click();
+  await openTasks(page);
   const row = page.getByTestId("changes-menu-content").locator(`[data-testid="change-item"][data-branch="${branch}"]`);
   const state = row.getByTestId("change-pr-state");
   await expect(state).toHaveText("Waiting for review");

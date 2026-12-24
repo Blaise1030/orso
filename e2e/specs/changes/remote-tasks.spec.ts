@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { api, startChange, type orsoEnv } from "../../fixtures/daemon";
-import { expect, notifications, openChangePanel, test } from "../../fixtures/orso";
+import { expect, notifications, openChangePanel, openTasks, test } from "../../fixtures/orso";
 
 /** Never signs or runs hooks, whatever the machine's git config says. */
 const SAFE = ["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"];
@@ -81,7 +81,7 @@ test("a teammate's task PR is listed as a remote row and picking it up checks it
   const remoteRows = menu.locator('[data-testid="change-item"][data-remote="true"]');
 
   await openChangePanel(page);
-  await page.getByTestId("changes-menu").click();
+  await openTasks(page);
   await expect(remoteRows).toHaveCount(2);
   await expect(row("content/fix-typo")).toContainText("Fix the typo");
   await expect(row("content/fix-typo")).toContainText("content/fix-typo");
@@ -99,7 +99,7 @@ test("a teammate's task PR is listed as a remote row and picking it up checks it
   expect(git(projectDir, "rev-parse", "--abbrev-ref", "content/fix-typo@{upstream}")).toBe("origin/content/fix-typo");
 
   // Reopened: it is a local task now.
-  await page.getByTestId("changes-menu").click();
+  await openTasks(page);
   await expect(row("content/fix-typo")).toHaveCount(1);
   await expect(row("content/fix-typo")).not.toHaveAttribute("data-remote", "true");
   await expect(row("content/fix-typo").getByTestId("change-remote")).toHaveCount(0);
@@ -110,7 +110,7 @@ test("a teammate's task PR is listed as a remote row and picking it up checks it
   await page.getByTestId("chat-input").fill("[hold] keep working");
   await page.getByTestId("chat-send").click();
   await expect(page.getByTestId("chat-stop")).toBeVisible({ timeout: 30_000 });
-  await page.getByTestId("changes-menu").click();
+  await openTasks(page);
   await row("content/draft-notes").click();
   await expect(page.getByTestId("confirm-switch")).toBeVisible();
   await page.getByTestId("confirm-switch-cancel").click();
@@ -122,7 +122,7 @@ test("a teammate's task PR is listed as a remote row and picking it up checks it
 
   // The draft's branch is gone from origin: the fetch fails, the toast names the branch, nothing moves.
   git(orso.bareRemote, "update-ref", "-d", "refs/heads/content/draft-notes");
-  await page.getByTestId("changes-menu").click();
+  await openTasks(page);
   await row("content/draft-notes").click();
   await expect(notifications(page)).toContainText("content/draft-notes", { timeout: 30_000 });
   await expect(page.getByTestId("active-change")).toHaveText("Fix the typo");
@@ -136,7 +136,7 @@ test("a teammate's task PR is listed as a remote row and picking it up checks it
   await page.reload();
   // GitHub can't be asked, so the title falls back to the branch name made readable (F5.4).
   await expect(page.getByTestId("active-change")).toHaveText("Fix typo", { timeout: 60_000 });
-  await page.getByTestId("changes-menu").click();
+  await openTasks(page);
   await expect(row("content/fix-typo")).toHaveCount(1);
   await expect(row("content/local-one")).toHaveCount(1);
   await expect(remoteRows).toHaveCount(0);

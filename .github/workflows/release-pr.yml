@@ -28,6 +28,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      actions: write # start CI on the release PR
       issues: read # who reported the issues the release's fixes close
     steps:
       - uses: actions/checkout@v7
@@ -47,6 +48,11 @@ jobs:
           if git cat-file -e HEAD^:package.json 2>/dev/null &&
              [ "$(git show HEAD^:package.json | node -p 'JSON.parse(require("fs").readFileSync(0)).version')" != "$current" ]; then
             echo "This push is a release (v$current); nothing to propose."
+            echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # Until that release is published its version has no tag, and its commits would be listed twice.
+          if [ "$current" != 0.0.0 ] && ! git rev-parse -q --verify "refs/tags/v$current" > /dev/null; then
+            echo "v$current isn't published yet; release.yml starts this again once it is."
             echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           last_tag=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
@@ -77,11 +83,11 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Open or update the release PR
+        id: pr
         if: steps.plan.outputs.skip != 'true'
         uses: peter-evans/create-pull-request@v8
         with:
-          # PRs opened with the default token don't trigger CI. Add a
-          # RELEASE_TOKEN secret (a fine-grained PAT) to have CI run on them.
+          # PRs opened with the default token don't trigger CI; the next step starts it.
           token: ${{ secrets.RELEASE_TOKEN || github.token }}
           branch: release/next
           delete-branch: true
@@ -89,3 +95,10 @@ jobs:
           title: 'chore(release): v${{ steps.bump.outputs.version }}'
           body-path: ${{ runner.temp }}/notes.md
           labels: release
+
+      # main requires the `CI passed` check, and a run started this way reports it (ci.yml).
+      - name: Run CI on the release PR
+        if: contains(fromJSON('["created", "updated"]'), steps.pr.outputs.pull-request-operation)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ci.yml --ref release/next

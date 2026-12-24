@@ -106,7 +106,6 @@ const routes: [string, RegExp, Handler][] = [
     return new Response(null, { status: 204 });
   }],
   ["POST", /^\/api\/projects\/[^/]+\/reviews\/\d+\/comments$/, (_m, _q, body) => ({ body: commentOnReview(String((body as { body?: string })?.body ?? "")) })],
-  ["GET", /^\/api\/projects\/[^/]+\/pins$/, () => ({ body: { pins: [] } })],
   ["GET", /^\/api\/projects\/[^/]+\/preview$/, () => ({ body: { port: 4321, token: null } })],
   ["GET", /^\/api\/chat\/providers$/, () => ({ body: { providers: setup.chatProviders() } })],
   ["GET", /^\/api\/chat\/providers\/[^/]+\/models$/, () => ({ body: { models: [{ id: "default", name: "Default" }] } })],

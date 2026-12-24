@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { chatCheckpoint, type orsoEnv } from "../../fixtures/daemon";
-import { expect, openChangePanel, test } from "../../fixtures/orso";
+import { expect, openChangePanel, openTaskMenu, openTasks, sharePreview, test } from "../../fixtures/orso";
 
 /** Never signs or runs hooks, whatever the machine's git config says. */
 const SAFE = ["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"];
@@ -46,7 +46,7 @@ test("a labelled PR on feature/x is picked up, shared to its own branch, and dro
 
   // Its row is offered, and picking it makes it the active task.
   await openChangePanel(page);
-  await page.getByTestId("changes-menu").click();
+  await openTasks(page);
   await expect(row).toContainText("Feature X copy");
   await row.click();
   await expect(page.getByTestId("active-change")).toHaveText("Feature X copy", { timeout: 30_000 });
@@ -60,21 +60,24 @@ test("a labelled PR on feature/x is picked up, shared to its own branch, and dro
   await chatCheckpoint(orso, "edit the notes");
   const localTip = git(projectDir, "rev-parse", "feature/x");
   expect(localTip).not.toBe(sha);
-  await page.getByTestId("share-preview").click();
+  await sharePreview(page);
   await expect.poll(() => git(bareRemote, "rev-parse", "refs/heads/feature/x"), { timeout: 30_000 }).toBe(localTip);
   expect(github.pullsPosts()).toHaveLength(0);
 
   // Not a content/* task: no Delete in its row, and no Update from main beside the picker.
-  await page.getByTestId("changes-menu").click();
+  await openTaskMenu(page);
+  await expect(page.getByTestId("changes-menu")).toBeVisible();
+  await expect(page.getByTestId("get-latest")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await openTasks(page);
   await expect(row).toHaveCount(1);
   await expect(row).not.toHaveAttribute("data-remote", "true");
   await expect(row.getByTestId("change-delete")).toHaveCount(0);
-  await expect(page.getByTestId("get-latest")).toHaveCount(0);
   await page.keyboard.press("Escape");
 
   // Its PR is closed: the list drops it, and it is no longer the active task.
   github.closeReviewPr(201);
-  await page.getByTestId("changes-menu").click();
+  await openTasks(page);
   await expect(row).toHaveCount(0, { timeout: 30_000 });
   await page.keyboard.press("Escape");
   await page.reload();

@@ -5,7 +5,7 @@ import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
 
 import { startChange } from "../../fixtures/daemon";
-import { expect, test } from "../../fixtures/orso";
+import { expect, test, unfold } from "../../fixtures/orso";
 
 function git(cwd: string, args: string[]): string {
   return execFileSync(
@@ -92,7 +92,7 @@ test("groups", async ({ page, orso }) => {
   await expect(collectionRow(page, "guides")).toBeVisible();
 
   // A grouped collection opens like any other.
-  await collectionRow(page, "guides").click();
+  await unfold(collectionRow(page, "guides"));
   await expect(page.getByTestId("content-entry-list")).toBeVisible();
   await expect(page.locator('[data-entry-id="getting-started"]')).toBeVisible();
 
@@ -129,7 +129,7 @@ test("groups", async ({ page, orso }) => {
   await expect(groupHeading(page, "help")).toHaveText(/Help/);
   await expect(collectionRow(page, "faq")).toBeVisible();
   await expect(groupHeading(page, "docs")).toBeVisible();
-  await collectionRow(page, "faq").click();
+  await unfold(collectionRow(page, "faq"));
   await expect(page.locator('[data-entry-id="shipping"]')).toBeVisible();
 
   // A folded group still shows the collection opened from its address (here a history step in
@@ -143,7 +143,7 @@ test("groups", async ({ page, orso }) => {
   await expect(page).toHaveURL(new RegExp(`/p/${projectId}/content/reference$`));
   await expect(groupHeading(page, "docs")).toHaveAttribute("aria-expanded", "true", { timeout: 60_000 });
   await expect(collectionRow(page, "reference")).toBeVisible();
-  await expect(collectionRow(page, "reference")).toHaveAttribute("aria-current", "page");
+  await expect(collectionRow(page, "reference")).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator('[data-entry-id="api"]')).toBeVisible();
 });
 
@@ -197,10 +197,10 @@ test("icons", async ({ page, orso }) => {
   await expect(photos.locator("svg").first()).toBeVisible();
 
   // The create button uses the collection's label, and the default text elsewhere.
-  await newsletters.click();
+  await unfold(newsletters);
   await expect(page.locator('[data-entry-id="june"]')).toBeVisible();
   await expect(page.getByTestId("content-new-entry")).toHaveText("Add a newsletter");
-  await photos.click();
+  await unfold(photos);
   await expect(page.locator('[data-entry-id="beach"]')).toBeVisible();
   await expect(page.getByTestId("content-new-entry")).toHaveText("New entry");
 });
@@ -241,7 +241,7 @@ test("tree", async ({ page, orso }) => {
   await page.goto(`${origin}/?t=${token}`);
   await page.goto(`${origin}/p/${projectId}/content`);
   await expect(page.getByTestId("content-panel")).toBeVisible({ timeout: 60_000 });
-  await collectionRow(page, "docs").click();
+  await unfold(collectionRow(page, "docs"));
   const tree = page.getByTestId("content-entry-tree");
   await expect(tree).toBeVisible();
 
@@ -276,4 +276,55 @@ test("tree", async ({ page, orso }) => {
   expect(fs.existsSync(path.join(projectDir, "docs", year, "hello.md"))).toBe(true);
   expect(fs.readFileSync(path.join(projectDir, "docs", year, "hello.md"), "utf8")).toMatch(/title: "?Hello"?\n/);
   await expect(page.getByTestId("content-panel").getByTitle(`docs/${year}/hello.md · ${branch}`)).toBeAttached();
+});
+
+test("sidebar list", async ({ page, orso }) => {
+  const { origin, token, projectId, projectDir } = orso;
+  await startChange(orso, "Sort and filter");
+  write(
+    projectDir,
+    "orso.yml",
+    [
+      "content:",
+      "  - name: articles",
+      "    label: Articles",
+      "    path: src/content/articles",
+      "    fields:",
+      "      - { name: title, type: string }",
+      "      - { name: status, type: string }",
+      "      - { name: order, type: number }",
+      "    view:",
+      "      fields: [title, status, order]",
+      "      default: { sort: order }",
+      "",
+    ].join("\n"),
+  );
+  const article = (id: string, title: string, status: string, order: number) =>
+    write(projectDir, `src/content/articles/${id}.md`, `---\ntitle: ${title}\nstatus: ${status}\norder: ${order}\n---\nText.\n`);
+  article("install", "Install orso", "published", 1);
+  article("add-images", "Add images", "draft", 2);
+  article("share", "Share a preview", "published", 3);
+  git(projectDir, ["add", "-A"]);
+  git(projectDir, ["commit", "-q", "-m", "Add articles"]);
+
+  await page.goto(`${origin}/?t=${token}`);
+  await page.goto(`${origin}/p/${projectId}/content`);
+  await expect(page.getByTestId("content-panel")).toBeVisible({ timeout: 60_000 });
+  const entries = page.getByTestId("content-entry");
+  await expect(entries).toHaveText(["Install orso", "Add images", "Share a preview"]);
+
+  // The entry opens beside the list, which stays.
+  await page.locator('[data-entry-id="share"]').click();
+  await expect(page.getByTestId("field-title")).toHaveValue("Share a preview");
+  await expect(page.locator('[data-entry-id="share"]')).toHaveAttribute("aria-current", "page");
+
+  await page.getByTestId("content-filter-menu").click();
+  await page.getByRole("menuitem", { name: "Sort by" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Title" }).click();
+  await expect(entries).toHaveText(["Add images", "Install orso", "Share a preview"]);
+  await page.getByRole("menuitem", { name: "Status" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "published" }).click();
+  await expect(entries).toHaveText(["Install orso", "Share a preview"]);
+  await page.getByRole("menuitem", { name: "Clear filters" }).click();
+  await expect(entries).toHaveCount(3);
 });
