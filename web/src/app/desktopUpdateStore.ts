@@ -1,5 +1,5 @@
 import { errorMessage } from "@orso/utils";
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import type { UpdateStatus } from "@/core/types";
 import { ApiError, useDaemon } from "@/infrastructure";
 import { isMacDesktop } from "@/lib/desktop";
@@ -7,10 +7,19 @@ import { toast } from "@/lib/toast";
 
 /** The Mac app's own update, as the daemon tells it; shared by the corner notice and About settings. */
 export const desktopUpdate = ref<UpdateStatus>({ state: "none" });
+/** What the corner notice and About settings both say. */
+export const updateTitle = computed(() => {
+  const { state, version } = desktopUpdate.value;
+  if (state === "ready") return `Orso v${version} is ready`;
+  if (state === "swap_failed") return `Orso couldn't update itself to v${version}`;
+  return "Update available";
+});
 /** A restart was asked for. Stays on once the daemon accepts it: the app is about to quit. */
 export const restarting = ref(false);
 /** What a restart would lose, while the dialog asks about it. */
 export const restartWarning = ref<{ agent: boolean; unsaved: boolean } | null>(null);
+/** Orso ends itself 20 seconds after it accepts a restart, so a window still open by now stays open. */
+const CLOSED_BY_NOW_MS = 30_000;
 
 let askedFrom: HTMLElement | null = null;
 let started = false;
@@ -20,6 +29,7 @@ let changes = 0;
 function apply(status: UpdateStatus) {
   changes++;
   desktopUpdate.value = status;
+  if (status.state !== "ready") restarting.value = false; // the installer couldn't start after all
 }
 
 async function load() {
@@ -91,6 +101,7 @@ export async function restartAnyway() {
 async function send(force: boolean) {
   try {
     await useDaemon().api.restartToUpdate(force);
+    setTimeout(() => (restarting.value = false), CLOSED_BY_NOW_MS);
   } catch (e) {
     const reason = e instanceof ApiError ? e.reason : undefined;
     if (reason === "agent_running") restartWarning.value = { agent: true, unsaved: hasUnsavedChanges() };

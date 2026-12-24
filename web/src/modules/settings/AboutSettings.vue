@@ -7,7 +7,7 @@ import ULink from "@nuxt/ui/components/Link.vue";
 import USwitch from "@nuxt/ui/components/Switch.vue";
 import { errorMessage, writePref } from "@orso/utils";
 import UpdateActions from "@/app/UpdateActions.vue";
-import { desktopUpdate } from "@/app/desktopUpdateStore";
+import { desktopUpdate, updateTitle } from "@/app/desktopUpdateStore";
 import { PROJECT_TOUR_ID, tourPref } from "@/app/tour";
 import { useDaemon } from "@/core/daemon";
 import { toast } from "@/lib/toast";
@@ -67,7 +67,7 @@ async function setTour(on: boolean) {
     <SettingsRow
       v-if="desktopUpdate.state !== 'none'"
       icon="i-hugeicons-download-01"
-      :title="desktopUpdate.state === 'ready' ? `Orso v${desktopUpdate.version} is ready` : 'Update available'"
+      :title="updateTitle"
       :description="desktopUpdate.state === 'manual' ? `orso v${desktopUpdate.version} is ready to download.` : undefined"
       data-testid="about-update"
     >

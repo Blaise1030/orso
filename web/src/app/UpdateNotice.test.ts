@@ -20,6 +20,8 @@ const NOTES = "https://github.com/Blaise1030/orso/releases/tag/v1.2.3";
 const ready: UpdateStatus = { state: "ready", version: "1.2.3", notesUrl: NOTES };
 const manual: UpdateStatus = { state: "manual", version: "1.2.3", notesUrl: NOTES };
 
+const swapFailed: UpdateStatus = { state: "swap_failed", version: "1.2.3" };
+
 const updates = vi.fn<() => Promise<UpdateStatus>>();
 const dismissUpdate = vi.fn<(version: string) => Promise<void>>();
 const restartToUpdate = vi.fn<(force: boolean) => Promise<void>>();
@@ -140,6 +142,19 @@ describe("UpdateNotice", () => {
     );
   });
 
+  it("F2.3: a failed update says so, with Download update", async () => {
+    const openWindow = vi.spyOn(window, "open").mockReturnValue(null);
+    const { w, button, notice } = await open(swapFailed);
+    expect(notice().text()).toContain("Orso couldn't update itself to v1.2.3");
+    expect(notice().text()).not.toContain("Update available");
+    expect(button("Restart to update")).toBeUndefined();
+    await button("Download update")!.trigger("click");
+    expect(openWindow).toHaveBeenCalledTimes(1);
+    await w.get("button[aria-label='Dismiss']").trigger("click");
+    expect(notice().exists()).toBe(false);
+    expect(dismissUpdate.mock.calls).toEqual([["1.2.3"]]);
+  });
+
   it("F5.5: a browser tab asks nothing and shows nothing", async () => {
     delete document.documentElement.dataset.desktop;
     const { notice } = await open();
@@ -158,6 +173,30 @@ describe("UpdateNotice", () => {
     await flushPromises();
     expect(restartToUpdate.mock.calls).toEqual([[false]]);
     expect(button("Restart to update")!.attributes("disabled")).toBeDefined();
+  });
+
+  it("F2.7: the restart isn't stuck busy when Orso stays open after all", async () => {
+    const { button } = await open();
+    await button("Restart to update")!.trigger("click");
+    await flushPromises();
+    h.daemon.emit({ type: "update.changed", ...manual });
+    h.daemon.emit({ type: "update.changed", ...ready, version: "1.2.4" });
+    await flushPromises();
+    expect(button("Restart to update")!.attributes("disabled")).toBeUndefined();
+  });
+
+  it("F2.7: nor when nothing more is heard: Orso closes within 20 seconds or not at all", async () => {
+    const { button } = await open();
+    vi.useFakeTimers();
+    try {
+      await button("Restart to update")!.trigger("click");
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(button("Restart to update")!.attributes("disabled")).toBeDefined();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(button("Restart to update")!.attributes("disabled")).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("F4.3: a copy refused at restart turns into Download update", async () => {

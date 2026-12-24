@@ -56,6 +56,13 @@ describe("AboutSettings update row", () => {
     openWindow.mockRestore();
   });
 
+  it("F2.3: says so when an update failed, with Download update", async () => {
+    const row = await open({ state: "swap_failed", version: "1.2.3", dismissed: true });
+    expect(row.text()).toContain("Orso couldn't update itself to v1.2.3");
+    expect(row.text()).not.toContain("Update available");
+    expect(row.findAll("button").map((b) => b.text())).toEqual(["Download update"]);
+  });
+
   it("F5.5: a browser tab shows no row", async () => {
     delete document.documentElement.dataset.desktop;
     h.daemon = createFakeDaemon({ toursSeen: async () => [] });

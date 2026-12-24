@@ -605,8 +605,11 @@ export interface SetupRuntimeEvent {
 
 /** The Mac app's own update, from `GET /api/updates`. */
 export interface UpdateStatus {
-  /** `ready`: downloaded and checked, a restart installs it. `manual`: the person has to download it. */
-  state: "none" | "ready" | "manual";
+  /**
+   * `ready`: downloaded and checked, a restart installs it. `manual`: the person has to download it.
+   * `swap_failed`: the same, after Orso tried to install it and the old version came back.
+   */
+  state: "none" | "ready" | "manual" | "swap_failed";
   /** Without the "v"; set unless `state` is `none`. */
   version?: string;
   /** The release's page on GitHub. */
