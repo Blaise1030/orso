@@ -98,6 +98,17 @@ func TestAMissingSessionReturnsPlainCopy(t *testing.T) {
 	}
 }
 
+func TestAnUnknownProjectIsRefusedBeforeItsChatsAreRead(t *testing.T) {
+	h := newSyncSetup(t, "", "true")
+	if err := h.store.Insert("../other", SyncRecord{ID: "c", Kind: KindSync, Sync: &SyncState{Phase: PhaseWorking}}); err != nil {
+		t.Fatal(err)
+	}
+	s, v := h.call("POST", "/api/changes/conflicts/"+h.session+"/sync", map[string]any{"project": "../other", "provider": "fake-ok"})
+	if s != 404 {
+		t.Fatal(s, v)
+	}
+}
+
 func TestMissingCLIIsUnavailable(t *testing.T) {
 	h := newSyncSetup(t, "", "true")
 	tip := gitq(t, h.dir, "rev-parse", "content/page")

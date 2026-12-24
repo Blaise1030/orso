@@ -37,6 +37,6 @@ export function elementPrompt(pick: PickedElement): string {
     : `at \`${pick.selector}\``;
   const text = pick.text ? ` "${pick.text}"` : "";
   // Outside the brackets and escaped like a dropped file, so agent CLIs attach the image.
-  const shot = pick.screenshot ? ` ${pick.screenshot.replace(/ /g, "\\ ")} ` : "";
+  const shot = pick.screenshot ? ` ${pick.screenshot.replace(/[\\ ]/g, "\\$&")} ` : "";
   return `[element ${pick.tag}${text} ${where}]${shot}`;
 }

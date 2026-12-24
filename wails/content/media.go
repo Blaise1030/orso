@@ -405,7 +405,7 @@ func (h handlers) mediaList(w http.ResponseWriter, r *http.Request) {
 			if !q.Has(k) {
 				return nil, nil
 			}
-			n, err := strconv.ParseUint(q.Get(k), 10, 63)
+			n, err := strconv.ParseUint(q.Get(k), 10, 31) // 31 bits: page*perPage can't overflow
 			if err != nil {
 				return nil, platform.BadReq("Failed to deserialize query string: " + k + ": invalid digit found in string")
 			}

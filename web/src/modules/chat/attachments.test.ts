@@ -17,6 +17,12 @@ describe("attachments", () => {
     );
   });
 
+  it("escapes backslashes too, so a path keeps its own", () => {
+    const sent = attachmentMessage("x", ["/a\\ b/attachments/5d83a351365d7d18.png"]);
+    expect(sent).toBe("x\n/a\\\\\\ b/attachments/5d83a351365d7d18.png");
+    expect(splitAttachments(sent)).toMatchObject({ text: "x", files: [{ name: "5d83a351365d7d18.png" }] });
+  });
+
   it("splits the appended paths back out of a sent message", () => {
     expect(splitAttachments(attachmentMessage("Test", [png, pdf]))).toEqual({
       text: "Test",

@@ -598,6 +598,19 @@ func TestMediaListPagesTheFilesInsideTheLibraryOnly(t *testing.T) {
 	}
 }
 
+func TestMediaListHandlesPageNumbersPastTheEnd(t *testing.T) {
+	e := imageEnv(t)
+	write(t, filepath.Join(e.uploadsLibrary(), "a.png"), string(pngBytes))
+	code, v := e.listMedia("default", "page=2147483647&perPage=200")
+	expect(t, code, v, 200)
+	if n := fileNames(v, "files"); len(n) != 0 {
+		t.Fatal(n)
+	}
+	// Large enough to overflow (page-1)*perPage: refused, not a panic.
+	code, v = e.listMedia("default", "page=4611686018427387904&perPage=200")
+	expect(t, code, v, 400)
+}
+
 func TestMediaListRefusesPathsThatLeaveTheLibrary(t *testing.T) {
 	e := imageEnv(t)
 	lib := e.uploadsLibrary()
