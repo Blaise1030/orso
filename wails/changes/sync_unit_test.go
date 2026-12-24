@@ -18,6 +18,9 @@ func sh(t *testing.T, dir string, args ...string) string {
 func conflicted(t *testing.T, live func(dir string)) (dir, tip, incoming string) {
 	dir = t.TempDir()
 	sh(t, dir, "init", "-q", "-b", "main")
+	// The merge below needs an identity, and a CI runner has none.
+	sh(t, dir, "config", "user.name", "T")
+	sh(t, dir, "config", "user.email", "t@e")
 	write(t, filepath.Join(dir, "page.md"), "title: base\n")
 	write(t, filepath.Join(dir, "notes.md"), "Notes\n=======\n")
 	sh(t, dir, "add", ".")
