@@ -36,7 +36,7 @@ pnpm -C "$root/web" build
 rm -rf "$out"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 (cd "$root/wails" &&
-  CGO_ENABLED=1 GOOS=darwin GOARCH=$goarch CC="clang -arch $arch" MACOSX_DEPLOYMENT_TARGET=11.0 \
+  CGO_ENABLED=1 GOOS=darwin GOARCH=$goarch CC="clang -arch $arch" MACOSX_DEPLOYMENT_TARGET=13.0 \
   CGO_LDFLAGS="-framework UniformTypeIdentifiers" \
   go build -tags desktop,production -trimpath -ldflags "-s -w -X github.com/Blaise1030/orso/wails/platform.Version=$version" \
     -o "$app/Contents/MacOS/orso" .)
@@ -59,7 +59,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleShortVersionString</key><string>$version</string>
   <key>CFBundleVersion</key><string>$version</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
-  <key>LSMinimumSystemVersion</key><string>11.0</string>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
 </dict>
