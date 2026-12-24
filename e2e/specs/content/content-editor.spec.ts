@@ -4,6 +4,7 @@ import path from "node:path";
 
 import type { Page } from "@playwright/test";
 
+import { startChange } from "../../fixtures/daemon";
 import { expect, notifications, openChangePanel, openEntryTab, openTab, openTasks, test, unfold } from "../../fixtures/orso";
 
 /** A real 8x8 RGB PNG (decodable, so the daemon's byte inspection accepts it). */
@@ -53,13 +54,6 @@ async function previewAt(page: Page, route: string) {
   }).toPass({ timeout: 180_000 });
 }
 
-/** Create a change from the open New change dialog. */
-async function createChangeInDialog(page: Page, title: string) {
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Task title").fill(title);
-  await dialog.getByRole("button", { name: "Create task" }).click();
-}
-
 async function saveAndExpect(page: Page, status: number) {
   const response = page.waitForResponse(
     (r) => r.url().includes("/api/content/entry") && r.request().method() === "PUT",
@@ -83,11 +77,13 @@ test("content editor saves a posts article with an image on a change branch and 
 }) => {
   const { origin, token } = orso;
   const { id: projectId, dir: projectDir } = templateProject;
+  // A local-only project saves on main; this article is written on a change, started first.
+  await startChange({ origin, token, projectId }, "New post: Spring launch");
 
   await page.goto(`${origin}/?t=${token}`);
   await page.goto(`${origin}/p/${projectId}`);
   await expect(page.getByTestId("preview-panel")).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByTestId("active-change")).toHaveText("main");
+  await expect(page.getByTestId("active-change")).toHaveText("Spring launch");
 
   // An existing article opens clean in the rich editor.
   await openPosts(page);
@@ -97,8 +93,7 @@ test("content editor saves a posts article with an image on a change branch and 
   await expect(page.getByTestId("content-unsaved")).toHaveCount(0);
   await expect(page.getByTestId("content-lifecycle-blocked")).toHaveCount(0);
 
-  // Create the article from the list. On main that asks for a change first and then resumes the
-  // create on the new change branch.
+  // Create the article from the list, on the change.
   // The sidebar stays beside the open entry, and its handle follows the pointer.
   const collectionsWidth = () => page.evaluate(() => {
     const el = document.getElementById("content-collections");
@@ -118,7 +113,7 @@ test("content editor saves a posts article with an image on a change branch and 
   await expect(page.getByTestId("field-title")).toHaveValue("Untitled");
   await page.getByTestId("field-title").fill(TITLE);
   await page.getByTestId("content-save").click();
-  await createChangeInDialog(page, "New post: Spring launch");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByTestId("active-change")).toHaveText("Spring launch");
   const branch = git(projectDir, ["branch", "--show-current"]);
   expect(branch).toBe("content/spring-launch");
@@ -299,7 +294,8 @@ test("a save that fails shows an error toast; one that fails on its fields shows
 }) => {
   const { origin, token } = orso;
   const { id: projectId } = templateProject;
-  // The first Save on main starts a change for real; after that the daemon's answer is chosen here.
+  // The first Save goes to main for real (a local-only project saves there); after that the
+  // daemon's answer is chosen here.
   let answer: { status: number; body: unknown } | null = null;
   await page.route(
     (url) => url.pathname === "/api/content/entry",
@@ -316,9 +312,9 @@ test("a save that fails shows an error toast; one that fails on its fields shows
   await entryRow(page, SAMPLE).click();
   await expect(page.getByTestId("field-title")).toBeVisible();
   await page.getByTestId("field-title").fill("Hello, take one");
-  await page.getByTestId("content-save").click();
-  await createChangeInDialog(page, "Fix the title");
-  await expect(page.getByTestId("active-change")).toHaveText("Fix the title");
+  await saveAndExpect(page, 200);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByTestId("active-change")).toHaveText("main");
   const title = page.getByTestId("field-title");
   await expect(title).toHaveValue("Hello, take one");
 

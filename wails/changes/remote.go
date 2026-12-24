@@ -180,7 +180,7 @@ func PickUp(dir, branch string, env []string) (*Change, error) {
 	if err := markTask(dir, branch); err != nil {
 		return nil, err
 	}
-	return &Change{Branch: branch, Title: branchTitle(branch)}, nil
+	return &Change{Branch: branch, Title: branchTitle(dir, branch)}, nil
 }
 
 // PRMerge is what GitHub says about a change's pull request, for Cleanup.

@@ -111,13 +111,30 @@ function loadChanges(id: string) {
   }).catch(() => undefined);
 }
 watch(() => props.id, loadChanges, { immediate: true });
+/**
+ * GitHub's main comes in before the preview first opens (F1.1); any failure opens on local main,
+ * quietly (F1.3). Switching projects pulls too, but keeps the mounted workspace.
+ */
+const pulling = ref(true);
+let pullRun = 0;
+function pullMain(id: string, hold: boolean) {
+  const run = ++pullRun;
+  if (hold) pulling.value = true;
+  void daemon.api.pullMain(id).catch(() => undefined).finally(() => {
+    if (run === pullRun) pulling.value = false;
+  });
+}
+watch(() => props.id, (id, was) => pullMain(id, was === undefined), { immediate: true });
 // Only the open project's files are watched (fs.change); idle projects cost the daemon nothing.
 watch(() => props.id, (id) => daemon.watch(id), { immediate: true });
 // Tasks couldn't load while git downloaded; they load as soon as it's ready, with no click.
 watch(
   () => assistant.gitReady,
   (ready, was) => {
-    if (ready && !was) loadChanges(props.id);
+    if (ready && !was) {
+      loadChanges(props.id);
+      pullMain(props.id, true);
+    }
   },
 );
 const offBlocked = daemon.on("checkpoint.blocked", (e) => {
@@ -193,12 +210,13 @@ watch(tourRequests, () => coach.value?.start());
       </ProjectRail>
     </template>
     <template #workspace>
-      <!-- First visit: the workflow step by step (look → task → ask → review → publish). -->
-      <CoachMarks v-if="project && !needsSetup" ref="coach" :steps="PROJECT_TOUR" :tour-id="PROJECT_TOUR_ID" @open="touring = $event" />
+      <!-- First visit: the workflow step by step (look → task → ask → review → publish). It waits for the workspace, whose controls it points at. -->
+      <CoachMarks v-if="project && !needsSetup && !pulling" ref="coach" :steps="PROJECT_TOUR" :tour-id="PROJECT_TOUR_ID" @open="touring = $event" />
       <ProjectSetupPrompt v-if="project && needsSetup" class="pt-(--shell-top) pe-(--shell-chat)" :project-id="project.id" />
       <!-- orso's own git is still downloading: wait here, and open the project when it's in. -->
       <template v-else-if="project && gitUnknown" />
       <GitWaiting v-else-if="project && !assistant.gitReady" class="pt-(--shell-top) pe-(--shell-chat)" />
+      <p v-else-if="project && pulling" role="status" class="sr-only">Getting the live site from GitHub…</p>
       <Workspace v-else-if="project" :project="project" />
       <NewChangeDialog v-if="project" v-model:open="newTaskOpen" :project-id="project.id" />
     </template>

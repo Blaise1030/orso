@@ -220,7 +220,7 @@ func (h handlers) mediaUpload_(project, name, branch, rel string, uploads []Medi
 			formats[i] = detected
 		}
 	}
-	if _, err := requireContentChange(root, branch); err != nil {
+	if _, err := requireContentChange(root, p.Repo, branch); err != nil {
 		return nil, err
 	}
 
@@ -335,7 +335,7 @@ func (h handlers) mediaDelete_(project, name, branch, rel string) error {
 	if !exists(target) {
 		return platform.Enoent(rel + " is not in the media library")
 	}
-	if _, err := requireContentChange(root, branch); err != nil {
+	if _, err := requireContentChange(root, p.Repo, branch); err != nil {
 		return err
 	}
 	// Only a file committed as it is can come back from history; anything else would be lost.

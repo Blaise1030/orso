@@ -52,6 +52,55 @@ beforeEach(() => {
 });
 
 describe("changes store", () => {
+  // F2.1, F4.1: a save refused on the Live site starts a draft named after what was saved.
+  it("ensureDraft starts a draft with the given name and makes it current", async () => {
+    const createChange = vi.fn(async () => ({ branch: "content/introducing-orso", title: "Introducing orso" }));
+    const store = setup({ createChange, tree: vi.fn(async () => ({ entries: [] })) });
+    store.projectId = "site";
+    await store.ensureDraft("Introducing orso");
+    expect(createChange).toHaveBeenCalledWith("site", "Introducing orso");
+    expect(store.active).toEqual({ branch: "content/introducing-orso", title: "Introducing orso" });
+  });
+
+  // F2.4: two saves refused before the first draft exists start exactly one draft.
+  it("ensureDraft called twice before the first draft exists creates one draft", async () => {
+    let finish!: (c: { branch: string; title: string }) => void;
+    const createChange = vi.fn(() => new Promise<{ branch: string; title: string }>((r) => { finish = r; }));
+    const store = setup({ createChange, tree: vi.fn(async () => ({ entries: [] })) });
+    store.projectId = "site";
+    const first = store.ensureDraft("Introducing orso");
+    const second = store.ensureDraft("Introducing orso");
+    await flushPromises();
+    expect(createChange).toHaveBeenCalledTimes(1);
+    finish({ branch: "content/introducing-orso", title: "Introducing orso" });
+    await Promise.all([first, second]);
+    expect(createChange).toHaveBeenCalledTimes(1);
+    expect(store.active?.branch).toBe("content/introducing-orso");
+    // A refusal that comes back after the draft exists uses it too.
+    await store.ensureDraft("Introducing orso");
+    expect(createChange).toHaveBeenCalledTimes(1);
+  });
+
+  // F2.5: on a draft there is nothing to start.
+  it("ensureDraft on a draft starts none", async () => {
+    const createChange = vi.fn();
+    const store = setup({ createChange });
+    store.projectId = "site";
+    store.active = { branch: "content/launch", title: "Launch" };
+    await store.ensureDraft("Introducing orso");
+    expect(createChange).not.toHaveBeenCalled();
+  });
+
+  // A failed start can be tried again.
+  it("ensureDraft rejects when the draft can't start, and a later call tries again", async () => {
+    const createChange = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ branch: "content/a", title: "A" });
+    const store = setup({ createChange, tree: vi.fn(async () => ({ entries: [] })) });
+    store.projectId = "site";
+    await expect(store.ensureDraft("A")).rejects.toThrow("offline");
+    await store.ensureDraft("A");
+    expect(createChange).toHaveBeenCalledTimes(2);
+  });
+
   it("sets active change after create", async () => {
     const createChange = vi.fn(async () => ({
       branch: "content/launch-week",

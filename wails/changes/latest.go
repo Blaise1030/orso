@@ -4,9 +4,12 @@ package changes
 // fast-forward the local one and merge it into every open change, all or nothing.
 
 import (
+	"context"
 	"fmt"
 	"strconv"
 	"strings"
+	"syscall"
+	"time"
 
 	"github.com/Blaise1030/orso/wails/platform"
 )
@@ -122,7 +125,7 @@ func getLatest(dir string, env []string, leaveCheckout bool) (*Update, error) {
 		if err != nil {
 			return nil, err
 		}
-		change := Change{Branch: branch, Title: branchTitle(branch)}
+		change := Change{Branch: branch, Title: branchTitle(dir, branch)}
 		switch {
 		case target == "" && !conflict: // up to date
 		case leaveCheckout && branch == current:
@@ -141,7 +144,7 @@ func getLatest(dir string, env []string, leaveCheckout bool) (*Update, error) {
 		for _, m := range plan {
 			if m.branch == current {
 				update.MainUpdated = false
-				update.Skipped = &Change{Branch: current, Title: branchTitle(current)}
+				update.Skipped = &Change{Branch: current, Title: branchTitle(dir, current)}
 				continue
 			}
 			kept = append(kept, m)
@@ -264,7 +267,7 @@ func updateRefs(dir string, moves []refMove, back bool) error {
 		fmt.Fprintf(&in, "update refs/heads/%s %s %s\n", m.branch, to, from)
 	}
 	in.WriteString("prepare\ncommit\n")
-	cmd, err := platform.GitCommand("update-ref", "--stdin")
+	cmd, err := platform.GitCommand("-c", "core.hooksPath=/dev/null", "update-ref", "--stdin")
 	if err != nil {
 		return err
 	}
@@ -332,4 +335,86 @@ func TipIs(dir, branch, sha string) bool {
 	}
 	tip, err := revParse(dir, "refs/heads/"+branch)
 	return err == nil && tip == sha
+}
+
+// Pulled is the outcome of PullMain: whether the local default branch moved, and why not.
+type Pulled struct {
+	Updated bool   `json:"updated"`
+	Reason  string `json:"reason,omitempty"` // no-remote, unreachable, up-to-date, diverged, unsaved-edits or busy
+}
+
+// PullMain fast-forwards the local default branch to GitHub's when it can, without checking
+// anything out: opening a project shows the live site as it is now (F1.1). A diverged branch
+// (F1.2), a checked-out one with unsaved edits, or an unreachable GitHub (F1.3) leaves it as is.
+// leaveCheckout (an agent's turn is running) leaves a checked-out default branch alone too.
+func PullMain(dir string, env []string, leaveCheckout bool) (*Pulled, error) {
+	if !hasRemote(dir, "origin") {
+		return &Pulled{Reason: "no-remote"}, nil
+	}
+	live := DefaultBranch(dir)
+	// Outside the repo lock: the fetch writes only origin's ref, and offline it takes the whole limit.
+	if fetchWithin(dir, env, pullMainFetchLimit, "fetch", "origin", live) != nil {
+		return &Pulled{Reason: "unreachable"}, nil
+	}
+	l := platform.Lock(dir)
+	l.Lock()
+	defer l.Unlock()
+	main, err := revParse(dir, "refs/heads/"+live)
+	if err != nil {
+		return nil, err
+	}
+	remote, err := revParse(dir, "refs/remotes/origin/"+live)
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case remote == main || isAncestor(dir, remote, main):
+		return &Pulled{Reason: "up-to-date"}, nil
+	case !isAncestor(dir, main, remote):
+		return &Pulled{Reason: "diverged"}, nil
+	}
+	current, err := currentBranch(dir)
+	if err != nil {
+		return nil, err
+	}
+	if !IsDefaultBranch(current, live) {
+		// Never a checkout: the writer stays on their draft.
+		return &Pulled{Updated: true}, updateRefs(dir, []refMove{{live, main, remote}}, false)
+	}
+	if leaveCheckout {
+		return &Pulled{Reason: "busy"}, nil
+	}
+	if dirty, err := IsDirty(dir); err != nil || dirty {
+		return &Pulled{Reason: "unsaved-edits"}, err
+	}
+	if _, err := git(dir, "merge", "--ff-only", remote); err != nil {
+		return nil, err
+	}
+	return &Pulled{Updated: true}, nil
+}
+
+// pullMainFetchLimit: opening a project waits for this fetch, so an unreachable GitHub costs
+// at most this long (git fetch has no timeout of its own).
+const pullMainFetchLimit = 5 * time.Second
+
+// fetchWithin runs git without hooks or credential prompts. At limit its whole process group
+// gets SIGTERM (git removes its lock files on that, not on SIGKILL), then SIGKILL, so no
+// transport helper is left holding the connection.
+func fetchWithin(dir string, env []string, limit time.Duration, args ...string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	defer cancel()
+	cmd, err := platform.GitCommandContext(ctx, append([]string{"-c", "core.hooksPath=/dev/null"}, args...)...)
+	if err != nil {
+		return err
+	}
+	cmd.Dir = dir
+	cmd.Env = append(append(cmd.Env, env...), "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=", "SSH_ASKPASS=", "GCM_INTERACTIVE=never")
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM) }
+	cmd.WaitDelay = time.Second
+	err = cmd.Run()
+	if cmd.Process != nil {
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	}
+	return err
 }
