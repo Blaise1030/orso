@@ -1,0 +1,65 @@
+name: CI (macOS)
+
+# The whole Go suite on a Mac, with the desktop shell (wails/*.go), which compiles nowhere else.
+# Not a required check: macOS runners can queue for half an hour. It runs after the merge, and on
+# PRs that touch Mac-only code. If it fails on main, fix or revert before releasing.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "wails/**"
+      - ".github/scripts/check-update-zip*"
+      - ".github/workflows/ci-macos.yml"
+  pull_request:
+    paths:
+      - "wails/*.go"
+      - "wails/**/*_darwin.go"
+      - "wails/go.*"
+      - ".github/scripts/check-update-zip*"
+      - ".github/workflows/ci-macos.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-macos-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  daemon:
+    name: Daemon and Mac app (Go, macOS)
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: wails
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: wails/go.mod
+          cache-dependency-path: wails/go.sum
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      # The daemon embeds web/dist (go generate ./static copies it in), so it must exist first.
+      - name: Build the web app and embed it
+        run: |
+          pnpm -C ../web install --frozen-lockfile
+          pnpm -C ../web build
+          go generate ./static
+      - name: Vet
+        run: go vet ./...
+      # Template and scaffold tests copy templates/astro-starter, which needs node_modules.
+      - name: Install template deps
+        run: npm --prefix ../templates/astro-starter ci
+      - name: Test
+        run: go test ./...
+      # Here because the other script tests run on Linux, which has no codesign.
+      - name: Test the release's update zip check
+        run: ../.github/scripts/check-update-zip.test.sh

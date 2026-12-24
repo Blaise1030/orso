@@ -1,28 +1,20 @@
 <!-- repo-conventions v2 -->
 # Verification
 
-**CI is the gate.** Run the fast checks below on your own machine, push the branch, then run `.github/workflows/ci.yml` on it and fix every failure until the run is green. A PR isn't ready for review until the latest commit has a green CI run, and the PR's **How it was tested** section links that run and lists the local commands you ran. The methodology is the same as before (test-first, never weaken an assertion); only where the full suite runs has changed.
+**CI is the gate.** Run the fast checks below on your own machine, push, and open the PR as a draft. `.github/workflows/ci.yml` runs on every push to a PR and picks the tests the change can break ([testing.md](testing.md#which-tests-are-picked)). A PR merges only when its **CI passed** check is green.
 
-**The loop.** CI runs every job and every test, e2e included, on a clean machine:
-
-```bash
-git push -u origin HEAD
-gh workflow run ci.yml --ref "$(git branch --show-current)"
-sleep 5   # the run takes a moment to appear
-id=$(gh run list -w ci.yml -b "$(git branch --show-current)" -L 1 --json databaseId --jq '.[0].databaseId')
-gh run watch "$id" --exit-status   # blocks until the run finishes; no polling loop
-gh run view "$id" --log-failed     # on failure: read, fix, commit, push, run again
-```
-
-Fix the cause, not the test. If a failure looks flaky, rerun only the failed jobs once (`gh run rerun "$id" --failed`); if it fails again, treat it as real. Don't mark the PR ready for review while the latest commit's run is red, cancelled or missing.
-
-**Show the result on the PR.** A run started with `gh workflow run` doesn't appear in the PR's checks, so a PR can look green while CI is still running or never ran. When the run finishes, post its result on the commit it tested:
+**The loop.**
 
 ```bash
-sha=$(gh run view "$id" --json headSha --jq .headSha)
-state=$(gh run view "$id" --json conclusion --jq 'if .conclusion == "success" then "success" else "failure" end')
-gh api "repos/{owner}/{repo}/statuses/$sha" -f state="$state" -f context=ci.yml -f target_url="$(gh run view "$id" --json url --jq .url)"
+gh pr checks --watch --required   # blocks until CI finishes; no polling loop
+gh run view <run-id> --log-failed # on failure: read, fix, commit, push
 ```
+
+Fix the cause, not the test. If a failure looks flaky, rerun only the failed jobs once (`gh run rerun <run-id> --failed`); if it fails again, treat it as real.
+
+**After the merge**, `ci.yml` runs every test on `main`, and `ci-macos.yml` runs the Go suite and the Mac app's code on a Mac when `wails/` changed. If either is red, fix or revert before anything else merges. The Mac run isn't a required check because macOS runners can queue for half an hour; it also runs on PRs that touch Mac-only code (`wails/*.go`, `*_darwin.go`), and those wait for it before merging.
+
+To run every test on a branch before merging: `gh workflow run ci.yml --ref <branch>`.
 
 **Locally, run only what is fast.** Format, vet and the narrow tests for what you touched, plus the e2e spec you added or changed. Don't run `just test`, `just e2e` or a full `just test-affected --e2e` before every push: CI runs them, and parallel agents running them at once slow the whole machine down.
 
@@ -35,7 +27,7 @@ gh api "repos/{owner}/{repo}/statuses/$sha" -f state="$state" -f context=ci.yml 
 | Tests for what you touched | local | `go test ./<module>/` in `wails/`, `pnpm -C web exec vitest related --run <file>` | yes |
 | E2E spec you added or changed | local | `just build`, then `pnpm -C e2e e2e specs/<module>/<file>.spec.ts` | yes when you touched a spec |
 | Workflow or selector change | local | `node --test .github/scripts/ci-select.test.mjs .github/scripts/test-affected.test.mjs` | yes when `.github/scripts/ci-select*` changed |
-| Everything: Go, web, packages, template, plugins API, e2e | CI | `gh workflow run ci.yml --ref <branch>` | yes: green on the latest commit before review |
+| The tests the change can break: Go, web, packages, template, plugins API, e2e | CI | runs on every push to the PR | yes: `CI passed` is green |
 | E2E, whole suite | local or CI | `just e2e` | yes at release ([ai-sdlc.md](ai-sdlc.md#release)) |
 
 - `just test-affected` (with or without `--e2e`) still works for a local preview of what CI will pick ([testing.md](testing.md#which-tests-are-picked)); it is optional, not the gate.
