@@ -35,6 +35,7 @@ import (
 	"github.com/Blaise1030/orso/wails/settings"
 	"github.com/Blaise1030/orso/wails/static"
 	"github.com/Blaise1030/orso/wails/terminal"
+	"github.com/Blaise1030/orso/wails/updates"
 )
 
 // Config is src/config.rs Config. Optional strings are "" when unset.
@@ -66,6 +67,8 @@ type Config struct {
 	WrapStatic func(http.Handler) http.Handler
 	// PickFolder shows the desktop app's native folder picker ("" when cancelled); nil outside it.
 	PickFolder func() (string, error)
+	// Updates lets the Mac app replace itself ; nil outside it.
+	Updates *updates.Deps
 }
 
 // Daemon is the composed app state plus its router.
@@ -81,6 +84,7 @@ type Daemon struct {
 	origins     *preview.Origins
 	watcher     *preview.Watcher
 	changes     *changes.Service
+	updates     *updates.Service
 	stopRuntime func()
 	closeOnce   sync.Once
 
@@ -97,6 +101,10 @@ func New(cfg Config) (*Daemon, error) {
 		cfg.Hostname = "orso.localhost"
 	}
 	if err := os.MkdirAll(cfg.ProjectsDir, 0o755); err != nil {
+		return nil, err
+	}
+	updater, err := updates.New(cfg.Updates)
+	if err != nil {
 		return nil, err
 	}
 	stateDir := filepath.Join(cfg.ProjectsDir, projects.StateDir)
@@ -245,6 +253,7 @@ func New(cfg Config) (*Daemon, error) {
 	checkpoints.Register(mux, projectsView, func(dir string) string { return settings.SitePrefix(dir, parser) })
 	changesSvc.Register(mux)
 	files.Register(mux, projectsView)
+	updates.Register(mux, updater)
 	shell := static.Handler()
 	if cfg.WrapStatic != nil {
 		shell = cfg.WrapStatic(shell)
@@ -264,7 +273,7 @@ func New(cfg Config) (*Daemon, error) {
 		devservers.SetPath(p)
 	}}
 	return &Daemon{Handler: h, cfg: cfg, events: events, registry: reg, github: gh, chats: chats,
-		devservers: devservers, origins: origins, watcher: watcher, changes: changesSvc, stopRuntime: stopRuntime,
+		devservers: devservers, origins: origins, watcher: watcher, changes: changesSvc, updates: updater, stopRuntime: stopRuntime,
 		runtimes: runtimes, git: git}, nil
 }
 
@@ -303,6 +312,8 @@ func (d *Daemon) Serve(ctx context.Context, ln net.Listener) error {
 			d.changes.Sweep()
 		}),
 	}
+
+	go d.updates.Run(ctx)
 
 	srv := &http.Server{Handler: d.Handler, ReadHeaderTimeout: 30 * time.Second}
 	served := make(chan error, 1)
