@@ -9,7 +9,7 @@ import (
 // Register adds GET /api/updates, POST /api/updates/dismiss and POST /api/updates/restart to mux.
 func Register(mux *http.ServeMux, s *Service) {
 	mux.HandleFunc("GET /api/updates", func(w http.ResponseWriter, _ *http.Request) {
-		// AgentRunning is only here, not in update.changed: it is true for the moment of asking.
+		// AgentRunning is only here: no update.changed is sent when an agent starts or stops, so it would go stale.
 		platform.Reply(w, http.StatusOK, struct {
 			Status
 			AgentRunning bool `json:"agentRunning,omitempty"`

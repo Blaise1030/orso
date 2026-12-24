@@ -61,7 +61,7 @@ export async function restartToUpdate() {
   if (restarting.value) return;
   restarting.value = true;
   if (!hasUnsavedChanges()) return send(false);
-  // Without force the daemon restarts at once when no agent works, so only read from it until they answer.
+  // `force: false` restarts at once when no agent works, so with unsaved changes only read the status, then ask.
   try {
     const { agentRunning = false } = await useDaemon().api.updates();
     restartWarning.value = { agent: agentRunning, unsaved: true };

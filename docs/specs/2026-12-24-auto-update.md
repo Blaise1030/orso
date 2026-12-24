@@ -122,7 +122,7 @@ type Deps struct {
 ```
 
 ```
-GET  /api/updates          -> Status                                  (NEW)
+GET  /api/updates          -> Status + "agentRunning": true while an agent works   (NEW)
 POST /api/updates/dismiss  {"version": "0.1.42"} -> 204               (NEW)
 POST /api/updates/restart  {"force": false} -> 202                    (NEW)
      409 reason "agent_running" without force · 409 reason "not_ready"
