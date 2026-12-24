@@ -4,15 +4,19 @@ package updates
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/updater"
 	"github.com/wailsapp/wails/v3/pkg/updater/providers/github"
@@ -34,28 +38,46 @@ type Status struct {
 	State   State  `json:"state"`
 	Version string `json:"version,omitempty"` // the update's, without "v"
 	Notes   string `json:"notesUrl,omitempty"`
+	// Dismissed: the person closed the notice for Version.
+	Dismissed bool `json:"dismissed,omitempty"`
 }
 
-// Deps is what the Mac app provides. Nothing else can update itself.
+const (
+	checkEvery  = 24 * time.Hour
+	retryAfter  = time.Hour
+	maxFailures = 3 // downloads of one version, before offering its link instead
+)
+
+var isVersion = regexp.MustCompile(`^\d+\.\d+\.\d+$`).MatchString
+
+// Deps is what the Mac app provides. Nothing else looks for updates.
 type Deps struct {
 	Version string // the running version
 	Arch    string // the Mac's chip, not the build's: aarch64 or x86_64
-	// APIBase replaces api.github.com (ORSO_UPDATE_API). Temporary switch (#591 removes it):
-	// while it is "", the app never checks, downloads or installs.
+	// APIBase replaces api.github.com (ORSO_UPDATE_API). While it is "", the app checks but never
+	// downloads or installs (canSelfUpdate).
 	APIBase string
-	Quit    func() // closes the window; may return before the app has exited
+	Quit    func() // closes the window; may return before the app has exited. nil without a window
+	// Emit publishes an event, and PrefsDir holds the app's preferences; the server sets both.
+	Emit     func(kind string, fields map[string]any)
+	PrefsDir string
 }
 
 // Service finds, checks and installs the update.
 type Service struct {
-	deps    *Deps       // nil when this app can't replace itself
-	http    http.Client // no total timeout: a download may take longer than any fixed limit
+	deps    *Deps       // nil outside the Mac app
+	http    http.Client // guard limits it
 	updater *updater.Updater
-	signed  func(app string) error // signedByOrso; tests replace it
-	swap    func() error           // starts the helper that replaces the app once this process exits
+	signed  func(app string) error                          // signedByOrso; tests replace it
+	able    func() error                                    // whether this app can be replaced where it is; tests replace it
+	wait    func(ctx context.Context, d time.Duration) bool // sleep; tests replace it
+	swap    func() error                                    // starts the helper that replaces the app once this process exits
 
 	mu         sync.Mutex
 	status     Status
+	dismissed  string // the version whose notice was closed
+	tried      string // the version failures counts for
+	failures   int
 	restarting bool
 }
 
@@ -65,14 +87,18 @@ func New(deps *Deps) (*Service, error) {
 	if deps == nil {
 		return s, nil
 	}
-	exe, err := os.Executable()
-	if err == nil {
-		exe, err = filepath.EvalSymlinks(exe)
-	}
-	if err != nil || insideAnotherApp(exe) {
-		log.Printf("update: %q can't replace itself (%v)", exe, err)
-		s.deps = nil
-		return s, nil
+	s.http.Transport = guard{next: http.DefaultTransport}
+	s.dismissed = platform.DismissedUpdate(deps.PrefsDir)
+	s.wait = sleep
+	s.able = func() error {
+		exe, err := os.Executable()
+		if err == nil {
+			exe, err = filepath.EvalSymlinks(exe)
+		}
+		if err != nil {
+			return err
+		}
+		return replaceable(exe, s.signed)
 	}
 	asset := "orso-" + deps.Arch + "-apple-darwin.app.zip"
 	releases, err := github.New(github.Config{
@@ -90,34 +116,147 @@ func New(deps *Deps) (*Service, error) {
 	return s, s.updater.Init(updater.Config{CurrentVersion: deps.Version, Providers: []updater.Provider{releases}})
 }
 
-// Run looks for an update once and gets it ready.
+// Run looks for an update now and then every day, or an hour after a failure, until ctx ends.
 func (s *Service) Run(ctx context.Context) {
-	if s.deps == nil || s.deps.APIBase == "" {
+	if s.deps == nil || !isVersion(s.deps.Version) { // a "dev" build would find every release newer
 		return
 	}
-	if err := s.check(ctx); err != nil {
-		log.Printf("update: %v", err)
+	for {
+		next := checkEvery
+		// Ready ends the checks, unless the copy is refused at the click: then a newer one can still come.
+		if s.Status().State != Ready {
+			if err := s.check(ctx); err != nil && ctx.Err() == nil {
+				log.Printf("update: %v", err)
+				next = retryAfter
+			}
+		}
+		if !s.wait(ctx, next) {
+			return
+		}
 	}
 }
 
+// sleep waits for d, or returns false when ctx ends. It goes by the wall clock: a timer stops while the
+// Mac sleeps, so a day would take several.
+func sleep(ctx context.Context, d time.Duration) bool {
+	until := time.Now().Add(d).Round(0)
+	for left := d; left > 0; left = time.Until(until) {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(min(left, time.Minute)):
+		}
+	}
+	return ctx.Err() == nil
+}
+
+// check looks for an update once and gets it ready, or offers the link. An error means: try again soon.
 func (s *Service) check(ctx context.Context) error {
 	rel, err := s.updater.Check(ctx)
-	if err != nil || rel == nil {
-		return err
-	}
-	if err := s.updater.DownloadAndInstall(ctx); err != nil { // "install" only unpacks it beside the app
-		return err
-	}
-	next := Status{State: Ready, Version: rel.Version}
-	next.Notes, _ = rel.Metadata["github.release.htmlURL"].(string)
-	err = s.verify(rel.Version)
 	if err != nil {
-		next.State = Manual
+		return err
+	}
+	if rel == nil {
+		s.show(Status{State: None})
+		return nil
+	}
+	offer := Status{State: Manual, Version: rel.Version}
+	if page, _ := rel.Metadata["github.release.htmlURL"].(string); strings.HasPrefix(page, "https://github.com/Blaise1030/orso/") {
+		offer.Notes = page
+	}
+	s.mu.Lock()
+	if rel.Version != s.tried {
+		s.tried, s.failures = rel.Version, 0
+	}
+	gaveUp := s.failures >= maxFailures
+	s.mu.Unlock()
+	if gaveUp {
+		s.show(offer)
+		return nil
+	}
+	if err := s.canSelfUpdate(); err != nil {
+		log.Printf("update: v%s has to be installed by hand: %v", rel.Version, err)
+		s.show(offer)
+		return nil
+	}
+
+	// Silent until it's ready; an older version's link, if shown, is out of date. "Install" only unpacks
+	// the download beside the app.
+	s.show(Status{State: None})
+	if err := s.updater.DownloadAndInstall(ctx); err != nil {
+		if ctx.Err() != nil {
+			return err // Orso is closing
+		}
+		if s.failed(1) {
+			s.show(offer)
+		}
+		return err
+	}
+	if err := s.verify(rel.Version); err != nil {
+		log.Printf("update: %v", err)
+		s.failed(maxFailures)
+		s.show(offer)
+		return nil
+	}
+	offer.State = Ready
+	s.show(offer)
+	return nil
+}
+
+// failed counts n more failures of the version being tried, and reports whether to give up on it.
+func (s *Service) failed(n int) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.failures += n
+	return s.failures >= maxFailures
+}
+
+// canSelfUpdate says why this app can't download and install an update by itself, if it can't.
+func (s *Service) canSelfUpdate() error {
+	if s.deps.APIBase == "" { // the temporary switch: #591 removes it
+		return errors.New("updating by itself is off without ORSO_UPDATE_API")
+	}
+	if s.deps.Quit == nil {
+		return errors.New("there is no window to close")
+	}
+	return s.able()
+}
+
+// show makes next the status, and publishes it when it changed.
+func (s *Service) show(next Status) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.showLocked(next)
+}
+
+func (s *Service) showLocked(next Status) {
+	next.Dismissed = next.Version != "" && next.Version == s.dismissed
+	if next == s.status {
+		return
+	}
+	s.status = next
+	var fields map[string]any // the event carries what GET /api/updates answers
+	text, _ := json.Marshal(next)
+	_ = json.Unmarshal(text, &fields)
+	s.deps.Emit(platform.UpdateChanged, fields) // under the lock, so events keep their order; it never waits
+}
+
+// dismiss hides the notice for version, also after a restart.
+func (s *Service) dismiss(version string) error {
+	if !isVersion(version) {
+		return platform.BadReq("version must look like 0.1.42")
+	}
+	if s.deps == nil {
+		return nil // no notice to hide
+	}
+	if err := platform.SaveDismissedUpdate(s.deps.PrefsDir, version); err != nil {
+		return platform.IOErr("could not save the closed notice: " + err.Error())
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.status = next
-	return err
+	s.dismissed = version
+	s.showLocked(s.status)
+	return nil
 }
 
 // verify refuses the downloaded copy, and deletes it, unless it is Orso's and is version.
@@ -164,7 +303,10 @@ func (s *Service) prepareRestart() error {
 	}
 	if failed != nil {
 		s.mu.Lock()
-		s.status.State, s.restarting = Manual, false
+		s.restarting, s.failures = false, maxFailures // not downloaded again
+		next := s.status
+		next.State = Manual
+		s.showLocked(next)
 		s.mu.Unlock()
 	}
 	return failed
@@ -177,6 +319,24 @@ func (host) Emit(string, ...any) bool                              { return fals
 func (host) OnEvent(string, func(any)) func()                      { return func() {} }
 func (host) OpenWindow(updater.WindowOptions) updater.WindowHandle { return nil }
 func (host) Quit()                                                 {}
+
+// replaceable fails unless the app running as exe can be swapped for a newer one where it is.
+func replaceable(exe string, signed func(app string) error) error {
+	app := strings.TrimSuffix(exe, filepath.Join("/Contents/MacOS", filepath.Base(exe)))
+	switch {
+	case !strings.HasSuffix(app, ".app"):
+		return fmt.Errorf("%s is not in an .app", exe)
+	case insideAnotherApp(exe):
+		return fmt.Errorf("%s is inside another .app folder", app)
+	case strings.Contains(app, "/AppTranslocation/"):
+		return fmt.Errorf("%s is macOS's quarantine copy", app)
+	}
+	const write = 2 // W_OK; it also fails on a read-only volume, as a DMG is
+	if err := syscall.Access(filepath.Dir(app), write); err != nil {
+		return fmt.Errorf("can't write to %s: %w", filepath.Dir(app), err)
+	}
+	return signed(app)
+}
 
 // insideAnotherApp reports whether exe's app sits in a folder that is itself named .app. The package
 // replaces the outermost one, which would then be someone else's folder.

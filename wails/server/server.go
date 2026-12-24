@@ -67,7 +67,7 @@ type Config struct {
 	WrapStatic func(http.Handler) http.Handler
 	// PickFolder shows the desktop app's native folder picker ("" when cancelled); nil outside it.
 	PickFolder func() (string, error)
-	// Updates lets the Mac app replace itself ; nil outside it.
+	// Updates lets the Mac app find updates and replace itself; nil outside it. New sets Emit and PrefsDir.
 	Updates *updates.Deps
 }
 
@@ -103,12 +103,17 @@ func New(cfg Config) (*Daemon, error) {
 	if err := os.MkdirAll(cfg.ProjectsDir, 0o755); err != nil {
 		return nil, err
 	}
+	stateDir := filepath.Join(cfg.ProjectsDir, projects.StateDir)
+	events := &platform.EventBus{}
+	if cfg.Updates != nil {
+		deps := *cfg.Updates
+		deps.Emit, deps.PrefsDir = events.Emit, settings.DefaultPrefsDir()
+		cfg.Updates = &deps
+	}
 	updater, err := updates.New(cfg.Updates)
 	if err != nil {
 		return nil, err
 	}
-	stateDir := filepath.Join(cfg.ProjectsDir, projects.StateDir)
-	events := &platform.EventBus{}
 	hookExe := platform.HookExePath(cfg.HookExe)
 
 	// Assistants: managed runtimes, provider resolution and sign-in (state.rs with_options).
@@ -313,7 +318,9 @@ func (d *Daemon) Serve(ctx context.Context, ln net.Listener) error {
 		}),
 	}
 
-	go d.updates.Run(ctx)
+	updatesCtx, stopUpdates := context.WithCancel(ctx)
+	updatesDone := make(chan struct{})
+	go func() { defer close(updatesDone); d.updates.Run(updatesCtx) }()
 
 	srv := &http.Server{Handler: d.Handler, ReadHeaderTimeout: 30 * time.Second}
 	served := make(chan error, 1)
@@ -333,7 +340,12 @@ func (d *Daemon) Serve(ctx context.Context, ln net.Listener) error {
 	if errors.Is(err, http.ErrServerClosed) {
 		err = nil
 	}
+	stopUpdates()
 	d.Close()
+	select { // a download cut off here still deletes its partial copy
+	case <-updatesDone:
+	case <-time.After(gitWorkGrace):
+	}
 	return err
 }
 

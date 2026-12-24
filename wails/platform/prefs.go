@@ -1,7 +1,7 @@
 package platform
 
 // Port of src/setup_prefs.rs: durable app-wide preferences (first-run dismissal, assistant
-// order, rail tab order, keybinding overrides, tours seen, experimental features). The desktop
+// order, rail tab order, keybinding overrides, tours seen, experimental features, the update notice closed). The desktop
 // UI's origin is ephemeral so localStorage does not survive relaunch; these live next to the
 // managed runtimes in the per-user orso data dir.
 
@@ -18,6 +18,7 @@ const (
 	keybindingsFile    = "keybindings.json"
 	toursSeenFile      = "tours-seen.json"
 	featuresFile       = "features.json"
+	updateDismissFile  = "update-dismissed.json"
 )
 
 // Keybindings maps an action id to a key string such as "Mod+Shift+O", or nil for no key.
@@ -81,6 +82,15 @@ func Features(dir string) []string {
 }
 func SaveFeatures(dir string, enabled []string) error {
 	return writeJSON(dir, featuresFile, list(enabled))
+}
+
+// DismissedUpdate is the version whose update notice was closed; "" until one is.
+func DismissedUpdate(dir string) string {
+	v, _ := readJSON[string](dir, updateDismissFile)
+	return v
+}
+func SaveDismissedUpdate(dir, version string) error {
+	return writeJSON(dir, updateDismissFile, version)
 }
 
 // list keeps a nil slice serialising as [] like Rust's Vec.

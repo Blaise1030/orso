@@ -16,6 +16,7 @@ const (
 	PreviewNavigate = "preview.navigate" // {projectId, path}
 	PluginInstalled = "plugin.installed" // {projectId, pluginId}
 	PluginRemoved   = "plugin.removed"   // {projectId, pluginId}
+	UpdateChanged   = "update.changed"   // {state, version?, notesUrl?, dismissed?}, as GET /api/updates
 )
 
 // eventCapacity is how many events a subscriber buffers before it starts missing them.
