@@ -6,7 +6,7 @@ import USeparator from "@nuxt/ui/components/Separator.vue";
 import SegmentedControl, { type Segment } from "./SegmentedControl.vue";
 
 /**
- * The project rail: a mode switch (Reviews | My work), the
+ * The project rail: a mode switch (Reviews | Drafts), the
  * edit tabs (one menu, named after the open tab), a `tools` slot for the open page's own bar, and a `footer` slot. Display
  * only: the app feeds it routes, counts and shortcuts; the site feeds it fixed demo data.
  */

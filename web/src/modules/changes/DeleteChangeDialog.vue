@@ -64,7 +64,7 @@ async function confirm() {
         />
         <UButton
           color="error"
-          :label="busy ? 'Deleting…' : 'Delete task'"
+          :label="busy ? 'Deleting…' : 'Delete draft'"
           data-testid="delete-change-confirm"
           :disabled="busy"
           @click="confirm"

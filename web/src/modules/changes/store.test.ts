@@ -528,6 +528,19 @@ describe("changes store", () => {
     expect(store.active?.title).toBe("Launch week");
   });
 
+  it("loads old tasks as drafts: names, PRs and the checked-out one as current, as the daemon gives them (F7.1, F7.2)", async () => {
+    const listChanges = vi.fn(async () => ({ changes: [
+      { branch: "content/spring-launch", title: "Spring launch", prState: "open" },
+      { branch: "content/fix-hero", title: "Fix hero" },
+    ], defaultBranch: "main" }));
+    const activeChange = vi.fn(async () => ({ branch: "content/fix-hero", title: "Fix hero" }));
+    const store = setup({ listChanges, activeChange });
+    await store.load("site");
+    await store.list("site");
+    expect(store.items.map((c) => [c.title, c.prState ?? null])).toEqual([["Spring launch", "open"], ["Fix hero", null]]);
+    expect(store.active?.branch).toBe("content/fix-hero");
+  });
+
   it("load clears active when none (ENOENT)", async () => {
     const store = setup({
       activeChange: vi.fn(async () => {

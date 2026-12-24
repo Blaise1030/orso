@@ -53,14 +53,14 @@ async function openMenu(wrapper: ReturnType<typeof mount>) {
 }
 
 describe("ChangesBranchPicker", () => {
-  it("shows a live dot or TASK inside the button in place of the branch icon", async () => {
+  it("shows a live dot or DRAFT inside the button in place of the branch icon", async () => {
     const { store, wrapper } = mountPicker({ active: null, badge: true });
     const button = () => wrapper.get('[data-testid="changes-menu"]');
     expect(button().get('[data-testid="on-live"]').text()).toBe("Live");
     expect(button().find(".i-hugeicons-git-branch, [class*='git-branch']").exists()).toBe(false);
     store.active = { branch: "content/pricing", title: "Pricing" };
     await flushPromises();
-    expect(button().get('[data-testid="working-on"]').text()).toBe("TASK");
+    expect(button().get('[data-testid="working-on"]').text()).toBe("DRAFT");
     expect(button().text()).toContain("Pricing");
   });
 
@@ -69,15 +69,65 @@ describe("ChangesBranchPicker", () => {
     expect(wrapper.find('[data-testid="on-live"]').exists()).toBe(false);
   });
 
-  it("lists tasks under a Tasks heading, after the live site", async () => {
+  it("lists Live site first, then each draft by name under Drafts, with the current one marked (F5.1, F7.2)", async () => {
     const { wrapper } = mountPicker({
-      api: { listChanges: vi.fn(async () => ({ changes: [{ branch: "content/a", title: "A task" }], defaultBranch: "main" })) },
+      active: { branch: "content/b", title: "Spring launch" },
+      api: {
+        listChanges: vi.fn(async () => ({
+          changes: [
+            { branch: "content/a", title: "Fix hero" },
+            { branch: "content/b", title: "Spring launch", prState: "open" },
+          ],
+          defaultBranch: "main",
+        })),
+      },
     });
     await openMenu(wrapper);
     const content = document.body.querySelector('[data-testid="changes-menu-content"]')!;
     const text = content.textContent ?? "";
-    expect(text.indexOf("Live site")).toBeLessThan(text.indexOf("Tasks"));
-    expect(text.indexOf("Tasks")).toBeLessThan(text.indexOf("A task"));
+    expect(text).not.toContain("Tasks");
+    expect(text.indexOf("Live site")).toBeLessThan(text.indexOf("Drafts"));
+    expect(text.indexOf("Drafts")).toBeLessThan(text.indexOf("Fix hero"));
+    expect(text.indexOf("Fix hero")).toBeLessThan(text.indexOf("Spring launch"));
+    const row = (sel: string) => document.body.querySelector(sel)?.textContent ?? "";
+    expect(row('[data-testid="change-item"][data-branch="content/b"]')).toContain("Current");
+    expect(row('[data-testid="change-item"][data-branch="content/a"]')).not.toContain("Current");
+    expect(row('[data-testid="live-site"]')).not.toContain("Current");
+    wrapper.unmount();
+  });
+
+  it("marks Live site current when no draft is open (F5.1)", async () => {
+    const { wrapper } = mountPicker({ active: null });
+    await openMenu(wrapper);
+    expect(document.body.querySelector('[data-testid="live-site"]')?.textContent).toContain("Current");
+    wrapper.unmount();
+  });
+
+  it("picking another draft switches to it and the button shows its name (F5.2)", async () => {
+    const switchChange = vi.fn(async () => ({ branch: "content/a", title: "Fix hero" }));
+    const { store, wrapper } = mountPicker({
+      active: { branch: "content/b", title: "Spring launch" },
+      api: {
+        listChanges: vi.fn(async () => ({
+          changes: [
+            { branch: "content/a", title: "Fix hero" },
+            { branch: "content/b", title: "Spring launch" },
+          ],
+          defaultBranch: "main",
+        })),
+        switchChange,
+        changeStatus: vi.fn(async () => null),
+        tree: vi.fn(async () => []),
+      },
+    });
+    const switchTo = vi.spyOn(store, "switchTo");
+    await openMenu(wrapper);
+    document.body.querySelector<HTMLElement>('[data-testid="change-item"][data-branch="content/a"]')!.click();
+    await flushPromises();
+    expect(switchTo).toHaveBeenCalledWith("site", "content/a");
+    expect(switchChange).toHaveBeenCalledWith("site", "content/a");
+    expect(wrapper.get('[data-testid="active-change"]').text()).toBe("Fix hero");
+    wrapper.unmount();
   });
 
   it("names the repo's default branch under Live site and on the button (e.g. master)", async () => {
@@ -138,7 +188,7 @@ describe("ChangesBranchPicker", () => {
   it("on live site shows a New change split with a changes dropdown", async () => {
     const { wrapper } = mountPicker({ active: null, split: true, embedded: true });
     expect(wrapper.get('[data-testid="new-change"]').text()).toContain("New task");
-    expect(wrapper.get('[data-testid="changes-menu"]').text()).toContain("Tasks");
+    expect(wrapper.get('[data-testid="changes-menu"]').text()).toContain("Drafts");
     expect(wrapper.get('[data-testid="changes-menu"]').classes()).toContain("flex-1");
     expect(wrapper.get('[data-testid="changes-split"]').classes()).toEqual(
       expect.arrayContaining(["flex", "w-full", "items-center"]),
@@ -157,7 +207,7 @@ describe("ChangesBranchPicker", () => {
   it("in the header on live site, the segmented Changes segment opens its own dropdown", async () => {
     const { wrapper } = mountPicker({ active: null, split: true });
     expect(wrapper.get('[data-testid="new-change"]').text()).toContain("New task");
-    expect(wrapper.get('[data-testid="changes-menu"]').text()).toContain("Tasks");
+    expect(wrapper.get('[data-testid="changes-menu"]').text()).toContain("Drafts");
     expect(wrapper.get('[data-testid="changes-split"]').classes()).toContain("w-60");
     await openMenu(wrapper);
     expect(document.body.querySelector('[data-testid="changes-menu-content"]')).toBeTruthy();
@@ -204,7 +254,7 @@ describe("ChangesBranchPicker", () => {
     await openMenu(wrapper);
     const search = document.body.querySelector<HTMLInputElement>('[data-testid="changes-search"]');
     expect(search).toBeTruthy();
-    expect(search?.placeholder).toBe("Search tasks…");
+    expect(search?.placeholder).toBe("Search drafts…");
     // The search field is a large, Spotlight-style input.
     expect(search?.parentElement?.classList.contains("[&>input]:h-16")).toBe(true);
     // The search field filters a listbox of changes (the command palette).

@@ -44,7 +44,7 @@ export const PROJECT_TOUR: CoachStep[] = [
   {
     anchors: ['[data-testid="mode-switch"]'],
     title: "Review other people's tasks",
-    body: "The clipboard shows tasks waiting for your review. The wrench brings you back to your own work.",
+    body: "Reviews, the clipboard, shows what is waiting for your review. Drafts, the wrench, brings you back to your own work.",
   },
   {
     anchors: ['[data-testid="feedback-button"]'],

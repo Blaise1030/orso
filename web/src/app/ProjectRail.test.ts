@@ -123,15 +123,15 @@ it("is a horizontal strip for the top bar, not a full-height column", async () =
   expect(rail.attributes("data-tauri-drag-region")).toBeUndefined();
 });
 
-it("keeps Review out of the edit tabs, in a Reviews | My work switch with its count", async () => {
+it("keeps Review out of the edit tabs, in a Reviews · Drafts switch with its count (F8.3)", async () => {
   const { w } = await setup("/p/site/preview", 2);
   await openMenu(w);
   expect(tabIds()).toEqual(["preview", "content", "design", "code", "settings"]);
-  expect(w.get('[data-testid="mode-switch"]').text()).toMatch(/Reviews\s*2\s*My work/);
+  expect(w.get('[data-testid="mode-switch"]').text()).toMatch(/Reviews\s*2\s*Drafts/);
   expect(w.get('[data-testid="place-build"]').attributes("aria-current")).toBe("page");
 });
 
-it("in Review hides the edit tabs, and My work goes back to the last tab", async () => {
+it("in Review hides the edit tabs, and Drafts goes back to the last tab", async () => {
   const { w, router } = await setup("/p/site/content", 2);
   await router.push("/p/site/review"); await flushPromises();
   expect(w.get('[data-testid="place-review"]').attributes("aria-current")).toBe("page");
@@ -199,7 +199,7 @@ it.each([
   [4, "project-code"],
   [5, "project-plugins"],
   [6, "project-settings"],
-])("Mod+%i opens %s in My work", async (n, name) => {
+])("Mod+%i opens %s in Drafts", async (n, name) => {
   setFeature("plugins", true);
   const { router } = await setup("/p/site/history");
   const e = modDigit(n);
@@ -291,9 +291,9 @@ it("shows a tab's new key without a reload, and none when it has none (F3.3)", a
 
 it("the mode you are not in shows the key that switches to it, and follows a changed key (F3.1, F3.3)", async () => {
   const { w } = await setup("/p/site/preview");
-  // In My work the key goes to Reviews, so only Reviews carries it.
+  // In Drafts the key goes to Reviews, so only Reviews carries it.
   expect(w.get('[data-testid="place-review"]').attributes("title")).toBe("Reviews (⇧⌘R)");
-  expect(w.get('[data-testid="place-build"]').attributes("title")).toBe("My work");
+  expect(w.get('[data-testid="place-build"]').attributes("title")).toBe("Drafts");
   setBinding("reviewMode", "Mod+Shift+K");
   await flushPromises();
   expect(w.get('[data-testid="place-review"]').attributes("title")).toBe("Reviews (⇧⌘K)");
@@ -302,14 +302,14 @@ it("the mode you are not in shows the key that switches to it, and follows a cha
   expect(w.get('[data-testid="place-review"]').attributes("title")).toBe("Reviews");
 });
 
-it("in Reviews, My work carries the switch key and Reviews does not (F3.1)", async () => {
+it("in Reviews, Drafts carries the switch key and Reviews does not (F3.1)", async () => {
   const { w } = await setup("/p/site/review");
-  expect(w.get('[data-testid="place-build"]').attributes("title")).toBe("My work (⇧⌘R)");
+  expect(w.get('[data-testid="place-build"]').attributes("title")).toBe("Drafts (⇧⌘R)");
   expect(w.get('[data-testid="place-review"]').attributes("title")).toBe("Reviews");
 });
 
 
-it("writes the Reviews / My work key the Ctrl way outside macOS (F3.1)", async () => {
+it("writes the Reviews / Drafts key the Ctrl way outside macOS (F3.1)", async () => {
   vi.stubGlobal("navigator", { platform: "Win32", userAgent: "" });
   const { w } = await setup("/p/site/preview");
   expect(w.get('[data-testid="place-review"]').attributes("title")).toBe("Reviews (Ctrl+Shift+R)");

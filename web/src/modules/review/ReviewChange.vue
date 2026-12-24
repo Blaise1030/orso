@@ -322,7 +322,7 @@ function reveal(path: string) {
 
 <template>
   <div class="relative flex h-full min-h-0 flex-col" data-testid="review-change">
-    <!-- The project top bar (Review | My work) sits above, so this row starts at the card's edge. -->
+    <!-- The project top bar (Reviews | Drafts) sits above, so this row starts at the card's edge. -->
     <div class="flex min-h-10 shrink-0 items-center gap-3 px-3 pt-2 pb-3" data-testid="review-change-header">
       <UTooltip text="Back to inbox">
         <UButton

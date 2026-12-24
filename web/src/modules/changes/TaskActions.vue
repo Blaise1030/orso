@@ -276,7 +276,7 @@ function openChanges() {
           color="neutral"
           variant="subtle"
           size="sm"
-          label="TASK"
+          label="DRAFT"
           class="shrink-0 px-1.5 py-0 text-[10px] font-semibold tracking-wide"
           data-testid="working-on"
         />

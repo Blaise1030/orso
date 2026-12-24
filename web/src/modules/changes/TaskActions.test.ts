@@ -86,6 +86,7 @@ describe("TaskActions", () => {
   it("names the task on the button, and asks for the task list from Switch task", async () => {
     const { wrapper } = await mountActions(task, pr("open"));
     expect(wrapper.get('[data-testid="active-change"]').text()).toBe("Pricing refresh");
+    expect(wrapper.get('[data-testid="working-on"]').text()).toBe("DRAFT");
     await (await openMenu(wrapper)).get('[data-testid="changes-menu"]').trigger("click");
     expect(wrapper.emitted("switchTask")).toHaveLength(1);
   });
