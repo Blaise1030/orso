@@ -103,13 +103,17 @@ func TestAnythingElseIsLeftAlone(t *testing.T) {
 		"orso.app is a file":             {dir, []string{"orso.app"}, 48 * time.Hour},
 		"orso.app is a link":             {dir, []string{"orso.app -> ../mine"}, 48 * time.Hour},
 		"the download is a folder":       {dir, []string{".artifact/notes.txt"}, 48 * time.Hour},
-		"the download is a link":         {dir, []string{".artifact -> ../mine"}, 48 * time.Hour},
+		"the download is a link":         {dir, []string{".artifact -> ../mine/notes.txt"}, 48 * time.Hour},
 		"another download":               {dir, []string{"other-aarch64-apple-darwin.app.zip"}, 48 * time.Hour},
 		"unpacking another app":          {dir, []string{".payload-123/other.app/Contents/Info.plist"}, 48 * time.Hour},
 		"unpacking a file":               {dir, []string{".payload-123/orso.app"}, 48 * time.Hour},
 		"the unpacking is a link":        {dir, []string{".payload-123 -> ../copy"}, 48 * time.Hour},
+		"unpacking Orso and another app": {dir, []string{".payload-123/orso.app/Contents/Info.plist", ".payload-123/other.app/Contents/Info.plist"}, 48 * time.Hour},
+		"a hidden file beside Orso's":    {dir, []string{"orso.app/Contents/MacOS/orso", ".notes"}, 48 * time.Hour},
+		"the zip is a folder":            {dir, []string{"orso-aarch64-apple-darwin.app.zip/notes.txt"}, 48 * time.Hour},
 		"a name around it":               {"my-wails-update-1", []string{"orso.app/Contents/MacOS/orso"}, 48 * time.Hour},
 		"a name the package never makes": {"wails-update-notes", []string{"orso.app/Contents/MacOS/orso"}, 48 * time.Hour},
+		"Finder's name for a duplicate":  {"wails-update-1 copy", []string{"orso.app/Contents/MacOS/orso"}, 48 * time.Hour},
 		"another case":                   {"Wails-Update-1", []string{"orso.app/Contents/MacOS/orso"}, 48 * time.Hour},
 		"in a folder below":              {"tools/wails-update-1", []string{"orso.app/Contents/MacOS/orso"}, 48 * time.Hour},
 	} {
@@ -147,6 +151,18 @@ func TestOnlyARealFolderIsDeleted(t *testing.T) {
 	}
 }
 
+// F2.6: a folder just made is kept, however old the app in it is.
+func TestAFreshFolderWithAnOldAppIsLeftAlone(t *testing.T) {
+	apps := t.TempDir()
+	left := filepath.Join(apps, "wails-update-1")
+	plant(t, left, "orso.app/Contents/MacOS/orso")
+	age(t, filepath.Join(left, "orso.app"), 48*time.Hour)
+	start(t, apps)
+	if !exists(filepath.Join(left, "orso.app/Contents/MacOS/orso")) {
+		t.Error("the copy was deleted")
+	}
+}
+
 // F2.6: a download still being written keeps its folder, however long ago the folder was made.
 func TestADownloadInProgressIsLeftAlone(t *testing.T) {
 	apps := t.TempDir()
@@ -167,19 +183,23 @@ func TestADownloadInProgressIsLeftAlone(t *testing.T) {
 func TestTheRunningAppIsNeverDeleted(t *testing.T) {
 	inside := filepath.Join(t.TempDir(), "wails-update-1")
 	plant(t, inside, "orso.app/Contents/MacOS/orso")
+	s := newService(t, newRelease(t, "0.1.0", "0.1.0").URL)
+	s.exe = filepath.Join(inside, "orso.app/Contents/MacOS/orso")
 	age(t, inside, 48*time.Hour)
-	start(t, inside)
+	s.Run(t.Context())
 	if !exists(filepath.Join(inside, "orso.app/Contents/MacOS/orso")) {
 		t.Error("the running app was deleted")
 	}
 
-	bin := t.TempDir()
-	plant(t, bin, "wails-update-1/orso.app/Contents/MacOS/orso", "orso")
-	age(t, bin, 48*time.Hour)
-	s := newService(t, newRelease(t, "0.1.0", "0.1.0").URL)
-	s.exe = filepath.Join(bin, "orso")
-	s.Run(t.Context())
-	if !exists(filepath.Join(bin, "wails-update-1/orso.app/Contents/MacOS/orso")) {
-		t.Error("a program outside an .app deleted a folder beside it")
+	for _, exe := range []string{"orso", "a/b/c/orso"} { // as deep as in an .app, too
+		bin := t.TempDir()
+		plant(t, bin, "wails-update-1/orso.app/Contents/MacOS/orso", exe)
+		age(t, bin, 48*time.Hour)
+		s := newService(t, newRelease(t, "0.1.0", "0.1.0").URL)
+		s.exe = filepath.Join(bin, exe)
+		s.Run(t.Context())
+		if !exists(filepath.Join(bin, "wails-update-1/orso.app/Contents/MacOS/orso")) {
+			t.Errorf("%s, outside an .app, deleted a folder", exe)
+		}
 	}
 }

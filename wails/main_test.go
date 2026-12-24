@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -55,13 +56,18 @@ func TestRestartingToUpdateNeverTakesLongerThan20Seconds(t *testing.T) {
 				began, exited := time.Now(), make(chan time.Duration, 1)
 				never := make(chan struct{})
 				defer close(never)
+				var asked atomic.Int32
 				go quitToUpdate(func() {
+					asked.Add(1)
 					if !windowCloses {
 						<-never
 					}
 				}, func(int) { exited <- time.Since(began) })
 				select {
 				case after := <-exited:
+					if asked.Load() != 1 {
+						t.Errorf("asked the window to close %d times, want 1", asked.Load())
+					}
 					if after != 20*time.Second {
 						t.Errorf("exited after %v, want 20s", after)
 					}

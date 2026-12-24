@@ -59,7 +59,9 @@ func TestFailedSwapIsSaidAndNotDownloadedAgain(t *testing.T) {
 	s.deps.APIBase = r.URL
 	for range 2 {
 		s = reopen(t, s, "0.1.0")
-		wantStatus(t, s, Status{State: SwapFailed, Version: "0.2.0"})
+		if got, want := getStatus(t, serve(t, s)), `{"state":"swap_failed","version":"0.2.0"}`; got != want {
+			t.Fatalf("status = %s, want %s", got, want)
+		}
 		runFor(t, s, nil, nil)
 		wantStatus(t, s, offer(SwapFailed, "0.2.0"))
 	}
@@ -198,6 +200,43 @@ func TestClosingDeletesTheCopyUnlessItIsBeingInstalled(t *testing.T) {
 				t.Errorf("copies after closing: %v, want %d", dirs, c.copies)
 			}
 		})
+	}
+}
+
+// F2.5: the installer can take seconds to start; closing Orso meanwhile keeps the copy for it.
+func TestClosingWhileTheInstallerStartsKeepsTheCopy(t *testing.T) {
+	s, url := readyService(t)
+	s.deps.Quit = func() {}
+	quit := running(t, s)
+	starting, started := make(chan struct{}), make(chan struct{})
+	s.swap = func() error { close(starting); <-started; return nil }
+	answer := make(chan int, 1)
+	go func() { code, _ := restart(t, url); answer <- code }()
+	<-starting
+	quit()
+	close(started)
+	if code := <-answer; code != http.StatusAccepted {
+		t.Errorf("restart = %d, want 202", code)
+	}
+	if dirs := staged(t); len(dirs) != 1 {
+		t.Errorf("copies after closing: %v, want 1", dirs)
+	}
+}
+
+// F2.5: a copy deleted on closing is downloaded again at the next start.
+func TestDeletedCopyIsDownloadedAgain(t *testing.T) {
+	onMac(t)
+	r := newRelease(t, "0.2.0", "0.2.0")
+	s := newService(t, r.URL)
+	s.signed = func(string) error { return nil }
+	runFor(t, s, nil)
+	wantStatus(t, s, offer(Ready, "0.2.0"))
+	running(t, s)()
+	s = reopen(t, s, "0.1.0")
+	runFor(t, s, nil)
+	wantStatus(t, s, offer(Ready, "0.2.0"))
+	if n := r.downloads.Load(); n != 2 {
+		t.Errorf("%d downloads, want 2", n)
 	}
 }
 
