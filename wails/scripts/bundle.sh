@@ -26,7 +26,10 @@ case $target in
 esac
 version=${BUNDLE_VERSION:-$(node -p "require('$root/package.json').version")}
 out=$root/target/wails/$target
-app=$out/orso.app
+# A nightly is an app of its own, so it sits beside the stable one instead of replacing it.
+name=orso id=io.github.blaise1030.orso icon=icon.icns
+case $version in *-nightly.*) name="orso nightly" id=$id.nightly icon=icon-nightly.icns ;; esac
+app=$out/$name.app
 
 # The web app and the starter template are embedded at build time.
 pnpm -C "$root/web" install --frozen-lockfile
@@ -40,21 +43,21 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
   CGO_LDFLAGS="-framework UniformTypeIdentifiers" \
   go build -tags desktop,production -trimpath -ldflags "-s -w -X github.com/Blaise1030/orso/wails/platform.Version=$version" \
     -o "$app/Contents/MacOS/orso" .)
-cp "$root/wails/build/icon.icns" "$app/Contents/Resources/icon.icns"
+cp "$root/wails/build/$icon" "$app/Contents/Resources/icon.icns"
 
-# The identifier the old Tauri app used, so this build replaces an installed copy rather than sitting beside it.
+# The stable identifier is the one the old Tauri app used, so this build replaces an installed copy rather than sitting beside it.
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
-  <key>CFBundleDisplayName</key><string>orso</string>
+  <key>CFBundleDisplayName</key><string>$name</string>
   <key>CFBundleExecutable</key><string>orso</string>
   <key>CFBundleIconFile</key><string>icon</string>
-  <key>CFBundleIdentifier</key><string>io.github.blaise1030.orso</string>
+  <key>CFBundleIdentifier</key><string>$id</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-  <key>CFBundleName</key><string>orso</string>
+  <key>CFBundleName</key><string>$name</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$version</string>
   <key>CFBundleVersion</key><string>$version</string>

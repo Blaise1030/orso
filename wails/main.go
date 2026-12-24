@@ -118,14 +118,14 @@ func main() {
 	}
 
 	err = wails.Run(&options.App{
-		Title:       "orso",
+		Title:       appName(platform.Version),
 		Width:       1280,
 		Height:      820,
 		AssetServer: &assetserver.Options{Assets: splash},
 		// No title bar: the traffic lights sit over the app's own top bar, like src-tauri.
 		Mac: &mac.Options{
 			TitleBar: mac.TitleBarHidden(),
-			About:    &mac.AboutInfo{Title: "orso", Message: "Version " + platform.Version},
+			About:    &mac.AboutInfo{Title: appName(platform.Version), Message: "Version " + platform.Version},
 		},
 		// The standard menus (with no Menu, Wails sets none: no Quit, Hide or copy and paste);
 		// installAppMenuItems then adds Projects and Settings… to the app menu, like src-tauri.
@@ -147,6 +147,14 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+}
+
+// appName is the name bundle.sh gives the app: a nightly build has its own.
+func appName(version string) string {
+	if strings.Contains(version, "-nightly.") {
+		return "orso nightly"
+	}
+	return "orso"
 }
 
 // quitToUpdate stops the daemon and closes the window, and ends Orso after 20 seconds if it is still closing then: at 30 the
