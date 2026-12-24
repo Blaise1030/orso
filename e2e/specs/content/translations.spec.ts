@@ -5,7 +5,7 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 
 import { startChange } from "../../fixtures/daemon";
-import { expect, test } from "../../fixtures/orso";
+import { expect, openTab, test, unfold } from "../../fixtures/orso";
 
 type Env = { origin: string; token: string; projectId: string; projectDir: string };
 
@@ -33,11 +33,11 @@ async function seed(env: Env, orsoYml: string, files: Record<string, string>): P
 async function openEntry(page: Page, env: Env, collection: string, id: string) {
   await page.goto(`${env.origin}/?t=${env.token}`);
   await page.goto(`${env.origin}/p/${env.projectId}`);
-  await page.getByTestId("workspace-tab-content").click();
+  await openTab(page, "content");
   await expect(page.getByTestId("content-panel")).toBeVisible();
   const row = page.locator(`[data-collection-name="${collection}"]`);
   await expect(row).toBeVisible({ timeout: 60_000 });
-  await row.click();
+  await unfold(row);
   await expect(page.getByTestId("content-entry-list")).toBeVisible();
   await page.locator(`[data-entry-id="${id}"]`).click();
 }

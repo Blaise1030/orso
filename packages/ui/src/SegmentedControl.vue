@@ -31,8 +31,8 @@ const props = defineProps<{
   size?: "xs" | "sm";
   /** Component that renders a segment with `to` (e.g. vue-router's `RouterLink`). */
   link?: Component;
-  /** Unselected segments with an icon show only the icon; the label stays for screen readers. */
-  collapseInactive?: boolean;
+  /** Segments with an icon show only the icon; the label stays for screen readers. Give them a `title`. */
+  iconOnly?: boolean;
   /** No track: the segments sit straight on what holds them (e.g. a header pill). */
   bare?: boolean;
 }>();
@@ -48,9 +48,10 @@ const rest = computed(() => {
 
 const linked = (item: Segment<T>) => Boolean(item.to && props.link);
 const segmentClass = (active: boolean) => [
-  "inline-flex items-center gap-1.5 rounded-md px-2 font-medium whitespace-nowrap transition-[color,background-color,box-shadow] duration-200 ease-out motion-reduce:transition-none",
+  "inline-flex items-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-[color,background-color,box-shadow] duration-200 ease-out motion-reduce:transition-none",
   "focus-visible:outline-primary focus-visible:outline-2 focus-visible:-outline-offset-1",
-  props.size === "sm" ? "h-7 text-sm" : "h-6 text-xs",
+  // Icons alone are square, and only a badge makes one wider.
+  props.iconOnly ? "h-7 min-w-7 justify-center px-1 text-xs" : props.size === "sm" ? "h-7 px-2 text-sm" : "h-6 px-2 text-xs",
   active ? "bg-white text-highlighted ring ring-default dark:bg-accented" : "text-muted hover:text-highlighted",
   props.disabled && "pointer-events-none opacity-60",
 ];
@@ -61,7 +62,7 @@ const segmentClass = (active: boolean) => [
   <div
     v-bind="rest"
     :class="[
-      'inline-flex shrink-0 items-center gap-0.5 rounded-full',
+      'inline-flex shrink-0 items-center gap-0.5 rounded-lg',
       !bare && 'bg-elevated',
       !bare && (size === 'sm' ? 'p-[3px]' : 'p-0.5'),
       attrs.class,
@@ -86,16 +87,7 @@ const segmentClass = (active: boolean) => [
       @click="!linked(item) && emit('update:modelValue', item.value)"
     >
       <UIcon v-if="item.icon" :name="item.icon" class="size-3.5 shrink-0" aria-hidden="true" />
-      <!-- In a tight project rail (`@container/rail`) the selected one goes icon-only too; screen readers keep the name. -->
-      <!-- Collapsing labels open and close (a 0fr/1fr grid column) instead of popping. -->
-      <span
-        v-if="collapseInactive && item.icon"
-        class="-ms-1.5 grid transition-[grid-template-columns,opacity,margin] duration-200 ease-out motion-reduce:transition-none @max-xl/rail:sr-only"
-        :class="item.value === modelValue ? 'ms-0 grid-cols-[1fr] opacity-100' : 'grid-cols-[0fr] opacity-0'"
-      >
-        <span class="overflow-hidden">{{ item.label }}</span>
-      </span>
-      <span v-else>{{ item.label }}</span>
+      <span :class="iconOnly && item.icon && 'sr-only'">{{ item.label }}</span>
       <span
         v-if="item.badge"
         :class="[

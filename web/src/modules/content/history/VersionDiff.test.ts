@@ -20,8 +20,8 @@ it("disables Restore and describes it with the full reason", () => {
   expect(wrapper.get(`#${describedBy}`).text()).toBe(reason);
 });
 
-it("emits back from Back to editor", async () => {
+it("emits back from Close version", async () => {
   const wrapper = mountDiff();
-  await wrapper.findAll("button").find((b) => b.text() === "Back to editor")!.trigger("click");
+  await wrapper.findAll("button").find((b) => b.attributes("aria-label") === "Close version")!.trigger("click");
   expect(wrapper.emitted("back")).toHaveLength(1);
 });

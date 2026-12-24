@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ContentEntrySummary, ContentView } from "@/core/types";
-import { applyFilters, cellTags, fillDefaults, tagColor, filterEntries, filterGroups, formatCell, opLabel, primaryField, sortEntries, columnLabel, fieldAt } from "./entryList";
+import { applyFilters, fillDefaults, filterEntries, filterGroups, formatCell, primaryField, sortEntries, columnLabel, fieldAt } from "./entryList";
 import { humanize } from "./labels";
 import type { FieldDescriptor } from "@/core/types";
 
@@ -82,7 +82,7 @@ describe("configured columns", () => {
   });
 });
 
-describe("table filters", () => {
+describe("filters", () => {
   const fields: FieldDescriptor = {
     type: "object", required: true, properties: {
       title: { type: "string", required: true },
@@ -133,30 +133,6 @@ describe("table filters", () => {
       applyFilters(entries, Object.fromEntries(Object.entries(f).map(([k, values]) => [k, { op: "not" as const, values }])), new Set(["pubDate"]), now).map(x => x.id);
     expect(ids({ categories: ["guides"] })).toEqual(["c"]);
     expect(ids({ pubDate: ["upcoming"] })).toEqual(["a", "b"]);
-  });
-
-  it("reads the condition like Linear", () => {
-    expect([opLabel("is", 1), opLabel("is", 2), opLabel("not", 1), opLabel("not", 3)]).toEqual(["is", "is any of", "is not", "is none of"]);
-  });
-});
-
-describe("cell tags", () => {
-  const ref = (collection: string): FieldDescriptor => ({ type: "reference", required: true, collection });
-  it("shows choices, references and lists as tags", () => {
-    expect(cellTags("draft", { type: "enum", required: false, values: ["draft", "published"] })).toEqual(["draft"]);
-    expect(cellTags("getting-started", ref("cats"))).toEqual(["Getting started"]);
-    expect(cellTags(["a", "b"], { type: "array", required: false, items: { type: "string", required: true } })).toEqual(["a", "b"]);
-    expect(cellTags(["x"], undefined)).toEqual(["x"]);
-  });
-  it("keeps text, dates, numbers and empty cells as text", () => {
-    expect(cellTags("Hello", { type: "string", required: true })).toBeNull();
-    expect(cellTags("2026-01-01", { type: "date", required: true })).toBeNull();
-    expect(cellTags(3, { type: "number", required: false })).toBeNull();
-    expect(cellTags("", { type: "enum", required: false })).toBeNull();
-    expect(cellTags([{ a: 1 }], undefined)).toBeNull();
-  });
-  it("colours status words", () => {
-    expect([tagColor("Published"), tagColor("draft"), tagColor("archived"), tagColor("guides")]).toEqual(["success", "warning", "neutral", "neutral"]);
   });
 });
 

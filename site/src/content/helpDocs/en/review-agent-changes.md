@@ -17,7 +17,7 @@ The assistant can also try the page the way a visitor would. Ask it to "open the
 
 ## See which files changed
 
-Choose **Changes** in the header to see every file the task changed, and exactly what was added and removed in each. Each time the assistant saves, the chat also shows a checkpoint line listing the files it touched.
+Choose **Changes** in the task's menu to see every file the task changed, and exactly what was added and removed in each. Each time the assistant saves, the chat also shows a checkpoint line listing the files it touched.
 
 ## Undo
 

@@ -10,3 +10,11 @@ To thank someone the tracker doesn't know about, write the line yourself, e.g.:
 
 Thanks, <name>, for reporting <bug>.
 -->
+
+The Mac app now updates itself. Orso downloads new versions in the background and tells you when one is ready: choose Restart to update.
+
+Orso then reopens on the new version. If an agent is working or you have unsaved changes, it asks first.
+
+To get this, install this version by hand one last time: download the DMG and drag Orso to Applications.
+
+Orso now needs macOS 13 (Ventura) or later.

@@ -5,7 +5,7 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 
 import { api, startChange } from "../../fixtures/daemon";
-import { expect, test } from "../../fixtures/orso";
+import { expect, openTab, test, unfold } from "../../fixtures/orso";
 
 function git(cwd: string, args: string[]): string {
   return execFileSync(
@@ -23,14 +23,14 @@ type Env = { origin: string; token: string; projectId: string };
 async function openContent(page: Page, env: Env) {
   await page.goto(`${env.origin}/?t=${env.token}`);
   await page.goto(`${env.origin}/p/${env.projectId}`);
-  await page.getByTestId("workspace-tab-content").click();
+  await openTab(page, "content");
   await expect(page.getByTestId("content-panel")).toBeVisible();
 }
 
 async function openCollection(page: Page, env: Env, name: string) {
   await openContent(page, env);
   await expect(collectionRow(page, name)).toBeVisible({ timeout: 60_000 });
-  await collectionRow(page, name).click();
+  await unfold(collectionRow(page, name));
   await expect(page.getByTestId("content-entry-list")).toBeVisible();
 }
 
@@ -99,7 +99,7 @@ for (const framework of [
     // The dev server is up and answering before any save, so a save that asked it would show in the log.
     await page.goto(`${orso.origin}/?t=${orso.token}`);
     await page.goto(`${orso.origin}/p/${orso.projectId}`);
-    await page.getByTestId("workspace-tab-preview").click();
+    await openTab(page, "preview");
     const log = path.join(tmp, "requests.log");
     await expect.poll(() => (fs.existsSync(log) ? fs.readFileSync(log, "utf8") : ""), { timeout: 60_000 }).toContain("GET /");
 
@@ -107,7 +107,7 @@ for (const framework of [
     await openContent(page, orso);
     await expect(collectionRow(page, "posts")).toBeVisible({ timeout: 60_000 });
     await expect(collectionRow(page, "notes")).toBeVisible();
-    await collectionRow(page, "posts").click();
+    await unfold(collectionRow(page, "posts"));
     await expect(entryRow(page, "hello")).toBeVisible();
 
     // F2.2: edit, create, rename and delete change the files on the change branch.
@@ -119,7 +119,6 @@ for (const framework of [
     expect((await update).status()).toBe(200);
     expect(fs.readFileSync(path.join(posts, "hello.md"), "utf8")).toContain("Hello edited");
 
-    await page.getByTestId("content-back").click();
     await page.getByTestId("content-new-entry").click();
     await page.getByTestId("field-title").fill("Second");
     await page.getByTestId("content-slug").fill("second");

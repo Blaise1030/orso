@@ -39,12 +39,12 @@ vi.mock("@nuxt/ui/components/DropdownMenu.vue", async () => {
 const CHANGE: BrowserFrameSide = { key: "change", label: "This task", url: "https://pr-7.site.test/" };
 const LIVE: BrowserFrameSide = { key: "live", label: "Live site", url: "https://site.test/docs/" };
 
-function mountFrame(frames: BrowserFrameSide[], props: { floating?: boolean } = {}) {
+function mountFrame(frames: BrowserFrameSide[]) {
   const Host = defineComponent({
     setup: () => () =>
       h(TooltipProvider, null, {
         default: () =>
-          h(BrowserFrame, { frames, ...props }, { placeholder: ({ frame }: { frame: BrowserFrameSide }) => h("p", { "data-testid": `placeholder-${frame.key}` }, "nothing") }),
+          h(BrowserFrame, { frames }, { placeholder: ({ frame }: { frame: BrowserFrameSide }) => h("p", { "data-testid": `placeholder-${frame.key}` }, "nothing") }),
       }),
   });
   return mount(Host, { attachTo: document.body });
@@ -498,21 +498,6 @@ describe("BrowserFrame preview bridge", () => {
     await flushPromises();
     expect(picks).toHaveLength(1);
     expect(picks[0]!.area).toEqual({ x: 20, y: 1520, width: 200, height: 80 });
-    w.unmount();
-  });
-
-  it("floats: the toolbar is a pill at the top and each page a card", () => {
-    const flat = mountFrame([CHANGE]);
-    expect(flat.get("[data-testid='browser-frame-toolbar']").attributes("data-pill")).toBeUndefined();
-    flat.unmount();
-
-    const w = mountFrame([CHANGE], { floating: true });
-    const toolbar = w.get("[data-testid='browser-frame-toolbar']");
-    expect(toolbar.attributes("data-pill")).toBeDefined();
-    expect(toolbar.classes()).toEqual(expect.arrayContaining(["absolute", "top-0", "rounded-full"]));
-    // The card wraps the page at its device size, not the whole column.
-    expect(w.get("[data-testid='browser-frame-iframe-change-canvas']").classes()).toEqual(expect.arrayContaining(["rounded-xl", "border"]));
-    expect(w.get("[data-testid='browser-frame-side-change']").classes()).not.toContain("border");
     w.unmount();
   });
 });

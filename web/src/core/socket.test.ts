@@ -43,6 +43,7 @@ describe("decodeEvent", () => {
       { type: "preview.reload", projectId: "p" },
       { type: "preview.capture", projectId: "p", requestId: "r1", path: "/", device: "desktop" },
       { type: "content.refresh", projectId: "p" },
+      { type: "update.changed", state: "ready", version: "1.2.3", notesUrl: "https://example.com", dismissed: true },
       { type: "events.lagged", missed: 3 },
     ];
     for (const f of frames) expect(decodeEvent(JSON.stringify(f))).toEqual(f);
@@ -58,6 +59,7 @@ describe("decodeEvent", () => {
     expect(decodeEvent('{"type":"fs.change","projectId":"p","path":"a"}')).toBeNull();
     expect(decodeEvent('{"type":"events.lagged","missed":"3"}')).toBeNull();
     expect(decodeEvent('{"type":"chat.turn","projectId":"p"}')).toBeNull();
+    expect(decodeEvent('{"type":"update.changed","version":"1.2.3"}')).toBeNull();
     expect(decodeEvent('{"type":"preview.capture","projectId":"p","path":"/","device":"desktop"}')).toBeNull();
     expect(decodeEvent({ type: "fs.change", projectId: "p", path: "a", kind: "x" })).not.toBeNull();
   });

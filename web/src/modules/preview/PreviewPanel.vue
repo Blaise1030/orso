@@ -4,6 +4,7 @@ import { useElementSize, useEventListener } from "@vueuse/core";
 import type { DropdownMenuItem } from "@nuxt/ui";
 import UButton from "@nuxt/ui/components/Button.vue";
 import UAlert from "@nuxt/ui/components/Alert.vue";
+import UBadge from "@nuxt/ui/components/Badge.vue";
 import UChip from "@nuxt/ui/components/Chip.vue";
 import UDropdownMenu from "@nuxt/ui/components/DropdownMenu.vue";
 import UEmpty from "@nuxt/ui/components/Empty.vue";
@@ -32,22 +33,13 @@ import { useFrameHistory } from "./frameHistory";
 import PageDetailsSidebar from "./PageDetailsSidebar.vue";
 import PreviewCanvas from "./PreviewCanvas.vue";
 import { newPagePrompt } from "./newPage";
-import { useCommentsStore, type CommentSpot } from "./comments";
-import { usePinMenuStore } from "./pinMenu";
-import type { PinMenuView } from "./pinState";
-import { isEditableTarget, type KeyInput } from "./commentKeys";
-import type { CanvasPin } from "./pinClient";
 import { useAgentOutboxStore } from "@/modules/chat";
 import type { PageError } from "./pageErrors";
 import { usePreviewStore } from "./store";
 
-const props = defineProps<{ projectId: string; devserver?: DevserverState }>();
+const props = defineProps<{ projectId: string; devserver?: DevserverState; /** Selector of the place in the top bar for the toolbar; without it, it sits in the panel. */ toolbarTo?: string; /** And for its New page button. */ newPageTo?: string }>();
 
 const store = usePreviewStore();
-const comments = useCommentsStore();
-const pinMenu = usePinMenuStore();
-/** One array for "no pins", so the canvas isn't handed a new one on every render. */
-const NO_PINS: CanvasPin[] = [];
 const panelLayout = useChatPanelLayout();
 /** Floating agent chrome sits under the preview, so the shell gets a full radius again. */
 const shellClass = computed(() =>
@@ -180,8 +172,8 @@ const deviceItems = computed<DropdownMenuItem[][]>(() => [
   ],
 ]);
 
-/** Light/dark behave as a radio pair; right-to-left is an independent toggle. */
-const appearanceItems = computed<DropdownMenuItem[][]>(() => [
+/** What the toolbar leaves out. Light/dark behave as a radio pair; right-to-left is an independent toggle. */
+const moreItems = computed<DropdownMenuItem[][]>(() => [
   [
     {
       type: "checkbox",
@@ -208,6 +200,24 @@ const appearanceItems = computed<DropdownMenuItem[][]>(() => [
       testid: "preview-rtl",
       checked: store.rtl,
       onUpdateChecked: () => store.toggleRtl(),
+    },
+  ],
+  [
+    {
+      type: "checkbox",
+      label: "Page details",
+      icon: "i-hugeicons-file-search",
+      testid: "page-details-toggle",
+      checked: detailsOpen.value,
+      disabled: state.value !== "ready" || crossSite.value,
+      count: errorCount.value + warningCount.value || undefined,
+      onUpdateChecked: togglePageDetails,
+    },
+    {
+      label: "Open in new tab",
+      icon: "i-hugeicons-link-square-02",
+      testid: "preview-open-external",
+      onSelect: () => openExternal(),
     },
   ],
 ]);
@@ -493,8 +503,6 @@ function onFrameMessage(e: MessageEvent) {
       if (pageError.value?.kind === "build") pageError.value = null;
       return;
     case "pick":
-      // A comment-mode click belongs to the canvas, not to the chat's input.
-      if (e.data.point) return;
       pickElement(e.data.element, e.data.shot);
       return;
     case "pick-shot": {
@@ -511,36 +519,13 @@ useEventListener(window, "message", onFrameMessage);
 /** Esc leaves picking wherever the focus is; the page handles its own copy inside the frame. */
 function onKeydown(e: KeyboardEvent) {
   if (e.key === "Escape" && store.picking) store.setPicking(false);
-  if (e.key === "Escape") pinMenu.close();
 }
 
 useEventListener(window, "keydown", onKeydown);
 
-// --- Comments ----------------------------------------------------------------------------------
-
 /** The panel stays mounted, hidden and inert, behind another tab. */
 const panelRoot = ref<HTMLElement | null>(null);
 const isShown = () => !!panelRoot.value && !panelRoot.value.closest("[inert]");
-
-/** `C`, `V` and `Esc` drive the comment tool on the canvas, unless the designer is typing. */
-function onCommentKey(e: KeyboardEvent) {
-  if (!store.canvas || state.value !== "ready" || !isShown()) return;
-  comments.handleKey({
-    key: e.key,
-    editable: isEditableTarget(e.target) || isEditableTarget(document.activeElement),
-    ctrlKey: e.ctrlKey,
-    metaKey: e.metaKey,
-    altKey: e.altKey,
-  });
-}
-useEventListener(window, "keydown", onCommentKey);
-
-/** A key pressed inside a frame (the bridge forwards it): ignored while the app's own focus is in a field. */
-function onFrameKey(input: KeyInput) {
-  if (state.value !== "ready" || !isShown()) return;
-  if (input.key === "Escape" && !input.editable) pinMenu.close();
-  comments.handleKey({ ...input, editable: input.editable || isEditableTarget(document.activeElement) });
-}
 
 /** The select-element shortcut: same as the toolbar button, while the preview is on screen. */
 function togglePicking() {
@@ -548,100 +533,6 @@ function togglePicking() {
   store.setPicking(!store.picking);
 }
 useActionHandler("selectElement", togglePicking);
-
-function toggleComment() {
-  store.setPicking(false);
-  comments.setCommenting(!comments.commenting);
-}
-
-function onSpot(spot: CommentSpot, screenshot?: string) {
-  comments.open(spot, screenshot);
-}
-
-// --- Pins --------------------------------------------------------------------------------------
-
-// The project's saved pins, so they are back after the app restarts or reloads.
-watch(
-  () => props.projectId,
-  (id) => void pinMenu.loadPins(id),
-  { immediate: true },
-);
-
-/** The open pin menu as the canvas draws it; none for another project's pin. */
-const pinMenuView = computed<PinMenuView | null>(() => {
-  const sel = pinMenu.selected;
-  const pin = pinMenu.pin;
-  if (!sel || !pin || sel.projectId !== props.projectId) return null;
-  return {
-    number: sel.number,
-    device: sel.device,
-    cx: sel.cx,
-    cy: sel.cy,
-    note: pin.note,
-    orphaned: pinMenu.orphaned,
-    error: pinMenu.error,
-    deleting: pinMenu.deleting,
-    resolved: pin.resolved,
-    resolving: pinMenu.resolving,
-  };
-});
-
-/** A pin was clicked in a frame: show its chat and its menu. */
-function onPin(_device: unknown, number: number, at: { cx: number; cy: number }) {
-  void pinMenu.openPin(props.projectId, number, at);
-}
-
-/** A press anywhere in the app but the pin menu closes it. */
-useEventListener(
-  window,
-  "pointerdown",
-  (e: PointerEvent) => {
-    if (!pinMenu.selected) return;
-    if ((e.target as Element | null)?.closest?.("[data-pin-menu]")) return;
-    pinMenu.close();
-  },
-  { capture: true },
-);
-watch(
-  () => [store.canvas, props.projectId] as const,
-  () => pinMenu.close(),
-);
-
-/** A press anywhere in the app but the composer closes an empty composer ("click away"). */
-useEventListener(
-  window,
-  "pointerdown",
-  (e: PointerEvent) => {
-    if (!comments.composer) return;
-    if ((e.target as Element | null)?.closest?.("[data-comment-composer]")) return;
-    comments.dismiss();
-  },
-  { capture: true },
-);
-
-// The tool lives on the canvas, and shares the page with the element picker: one at a time.
-watch(
-  () => [store.canvas, state.value, props.projectId] as const,
-  ([canvas, now]) => {
-    if (!canvas || now !== "ready") comments.setCommenting(false);
-  },
-);
-watch(
-  () => props.projectId,
-  () => comments.setCommenting(false),
-);
-watch(
-  () => store.picking,
-  (on) => {
-    if (on) comments.setCommenting(false);
-  },
-);
-watch(
-  () => comments.commenting,
-  (on) => {
-    if (on) store.setPicking(false);
-  },
-);
 
 /** orso started a page load in the frame (new address, reload, navigate or retry) that hasn't finished. */
 const frameLoading = ref(true);
@@ -726,8 +617,6 @@ watch(() => [store.rtl, store.dark], () => syncAppearance());
 
 /** Ask the page to start or stop picking to match `store.picking`; the page owns the overlay. */
 function syncPicker() {
-  // The comment tool keeps every frame in its own picker mode; a stop here would end it.
-  if (!store.picking && comments.commenting) return;
   if (store.picking && state.value !== "ready") {
     store.setPicking(false);
     return;
@@ -826,8 +715,10 @@ function newPage() {
 
 <template>
   <div ref="panelRoot" class="flex h-full min-h-0 flex-col" data-testid="preview-panel">
-    <div data-testid="preview-shell" :class="shellClass" :style="{ '--details-w': `${detailsOpen ? detailsWidth + 8 : 0}px` }">
-      <div class="bg-island/90 backdrop-blur-xl border border-default rounded-full shadow-pill absolute bottom-2 left-[calc((100%-calc(var(--shell-chat,0px)+var(--details-w,0px)))/2)] z-20 flex w-[min(48rem,calc(100%-calc(var(--shell-chat,0px)+var(--details-w,0px))-1rem))] -translate-x-1/2 items-center gap-0.5 p-1" data-pill data-testid="preview-toolbar">
+    <div data-testid="preview-shell" :class="shellClass" :style="{ '--details-w': `${detailsOpen ? detailsWidth : 0}px` }">
+      <!-- In the top bar when the page gives it a place there; the bar shows it on the Preview tab only. -->
+      <Teleport defer :to="toolbarTo" :disabled="!toolbarTo">
+      <div class="flex w-full items-center justify-center gap-0.5 px-1 py-0.5" data-pill data-testid="preview-toolbar">
         <UTooltip text="Back">
           <UButton
             color="neutral"
@@ -861,13 +752,13 @@ function newPage() {
           />
         </UTooltip>
 
-        <form class="mx-1 flex min-w-0 flex-1" @submit.prevent="navigate">
+        <form class="mx-1 flex max-w-64 min-w-0 flex-1" @submit.prevent="navigate">
           <UInput
             :model-value="draft ?? currentPath"
             size="sm"
-            variant="soft"
+            variant="none"
             class="min-w-0 flex-1"
-            :ui="{ base: 'rounded-full bg-elevated' }"
+            :ui="{ base: 'rounded-md bg-default focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary' }"
             aria-label="Preview address"
             spellcheck="false"
             autocomplete="off"
@@ -894,7 +785,7 @@ function newPage() {
 
         <CleanupChangeButton :project-id="projectId" />
 
-        <UDropdownMenu :items="deviceItems" :content="{ align: 'end', side: 'top' }">
+        <UDropdownMenu :items="deviceItems" :content="{ align: 'end' }">
           <UButton
             color="neutral"
             variant="ghost"
@@ -909,19 +800,6 @@ function newPage() {
           <template #item-trailing="{ item }">
             <span class="text-muted pl-3 text-xs">{{ item.width }}</span>
           </template>
-          <template #item-label="{ item }">
-            <span :data-testid="item.testid">{{ item.label }}</span>
-          </template>
-        </UDropdownMenu>
-        <UDropdownMenu :items="appearanceItems" :content="{ align: 'end', side: 'top' }">
-          <UButton
-            color="neutral"
-            :variant="store.rtl || store.dark ? 'soft' : 'ghost'"
-            size="sm"
-            :icon="store.dark ? 'i-hugeicons-moon-02' : 'i-hugeicons-sun-03'"
-            aria-label="Appearance"
-            data-testid="preview-appearance"
-          />
           <template #item-label="{ item }">
             <span :data-testid="item.testid">{{ item.label }}</span>
           </template>
@@ -942,62 +820,54 @@ function newPage() {
             @click="store.setPicking(!store.picking)"
           />
         </UTooltip>
-        <UTooltip text="Page details">
-          <UChip
-            :show="errorCount + warningCount > 0"
-            :color="errorCount > 0 ? 'error' : 'warning'"
-            size="3xl"
-            inset
-            :ui="{ base: 'px-0.5 tabular-nums' }"
-          >
+        <UChip
+          :show="errorCount + warningCount > 0"
+          :color="errorCount > 0 ? 'error' : 'warning'"
+          inset
+          data-testid="page-details-badge"
+        >
+          <UDropdownMenu :items="moreItems" :content="{ align: 'end' }" :ui="{ content: 'min-w-48' }">
             <UButton
               color="neutral"
-              :variant="detailsOpen ? 'soft' : 'ghost'"
+              variant="ghost"
               size="sm"
-              icon="i-hugeicons-file-search"
-              aria-label="Page details"
-              :aria-pressed="detailsOpen"
-              :disabled="state !== 'ready' || crossSite"
-              data-testid="page-details-toggle"
-              @click="togglePageDetails"
+              icon="i-hugeicons-more-horizontal"
+              :aria-label="errorCount + warningCount > 0 ? `More, ${errorCount + warningCount} page issues` : 'More'"
+              data-testid="preview-more"
             />
-            <template #content>
-              <span data-testid="page-details-badge">{{ errorCount + warningCount }}</span>
+            <template #item-label="{ item }">
+              <span :data-testid="item.testid">{{ item.label }}</span>
             </template>
-          </UChip>
-        </UTooltip>
-        <UTooltip text="Open in new tab">
-          <UButton
-            color="neutral"
-            variant="ghost"
-            size="sm"
-            icon="i-hugeicons-link-square-02"
-            aria-label="Open in new tab"
-            @click="openExternal"
-          />
-        </UTooltip>
-        <UTooltip text="New page">
-          <UButton
-            color="primary"
-            variant="solid"
-            size="sm"
-            square
-            icon="i-hugeicons-plus-sign"
-            aria-label="New page"
-            data-testid="preview-new-page"
-            @click="newPage"
-          />
-        </UTooltip>
+            <template #item-trailing="{ item }">
+              <UBadge v-if="item.count" :color="errorCount > 0 ? 'error' : 'warning'" variant="soft" size="sm" :label="String(item.count)" />
+            </template>
+          </UDropdownMenu>
+        </UChip>
+        <Teleport defer :to="newPageTo" :disabled="!newPageTo">
+          <UTooltip text="New page">
+            <UButton
+              color="primary"
+              variant="solid"
+              size="sm"
+              square
+              icon="i-hugeicons-plus-sign"
+              aria-label="New page"
+              data-testid="preview-new-page"
+              @click="newPage"
+            />
+          </UTooltip>
+        </Teleport>
       </div>
+      </Teleport>
 
       <!-- The page (or canvas) fills the whole preview; the details island and its handle float over it. -->
       <div class="absolute inset-0 flex min-h-0 flex-col" data-testid="preview-stage">
           <div class="relative flex h-full min-h-0 min-w-0 flex-col">
-            <!-- The canvas fills the whole outlet and the islands float on it; a single page sits in a padded card. -->
+            <!-- The canvas fills the whole outlet and the islands float on it; a single page runs edge to edge between them. -->
             <div
               ref="viewport"
               class="flex min-h-0 flex-1 justify-center overflow-clip"
-              :class="store.canvas ? undefined : 'ps-3 pe-[max(0.675rem,calc(var(--shell-chat,0px)+var(--details-w,0px)))] pt-[calc(var(--shell-top,0px)+0.25rem)] pb-13'"
+              :class="store.canvas ? undefined : 'pe-[calc(var(--shell-chat,0px)+var(--details-w,0px))] pt-(--shell-top)'"
             >
               <UEmpty
                 v-if="state === 'crashed'"
@@ -1068,34 +938,11 @@ function newPage() {
               </UEmpty>
               <PreviewCanvas
                 v-else-if="store.canvas"
-                style="--canvas-bottom: 48px"
                 :href="startHref"
                 :dark="store.dark"
                 :reload-key="`${projectId}:${store.reloadNonce}:${store.navigateNonce}`"
                 :picking="store.picking"
                 :origin="frameOrigin"
-                :commenting="comments.commenting"
-                :pins="comments.pins[projectId] ?? NO_PINS"
-                :composer="comments.composer"
-                :submitting="comments.submitting"
-                :comment-error="comments.error"
-                :menu="pinMenuView"
-                :show-resolved="pinMenu.showResolved"
-                :comment-reason="comments.disabledReason"
-                @reasons="comments.setFrameReasons($event)"
-                @toggle-comment="toggleComment"
-                @pin="onPin"
-                @delete-pin="pinMenu.deletePin()"
-                @resolve-pin="pinMenu.resolvePin()"
-                @reopen-pin="pinMenu.reopenPin()"
-                @toggle-resolved="pinMenu.setShowResolved(!pinMenu.showResolved)"
-                @close-pin="pinMenu.close()"
-                @spot="onSpot"
-                @key="onFrameKey"
-                @text="comments.setText($event)"
-                @submit="comments.submit(projectId)"
-                @dismiss="comments.dismiss()"
-                @discard="comments.discard()"
                 @open="store.setDevice($event)"
                 @target="canvasTarget = $event"
                 @load="onCanvasLoad"
@@ -1107,7 +954,8 @@ function newPage() {
               <div
                 v-else
                 ref="siteCard"
-                class="relative h-full shrink-0 overflow-clip rounded-xl shadow-pill border border-accented"
+                class="relative h-full shrink-0 overflow-clip"
+                :class="store.device !== 'desktop' && 'border-x border-accented'"
                 data-testid="preview-canvas"
                 :style="zoomed ? { width: `${fit.width! * fit.scale}px` } : { width: fit.width ? `${fit.width}px` : '100%' }"
               >
@@ -1179,7 +1027,7 @@ function newPage() {
               icon="i-hugeicons-alert-02"
               :title="pageError.kind === 'build' ? 'This page failed to build' : 'This page threw an error'"
               :description="pageError.message"
-              class="bg-default absolute start-3 end-[max(0.675rem,calc(var(--shell-chat,0px)+var(--details-w,0px)))] bottom-14 z-20 w-auto rounded-xl shadow-pill"
+              class="bg-default absolute start-3 end-[calc(var(--shell-chat,0px)+var(--details-w,0px)+0.75rem)] bottom-3 z-20 w-auto rounded-xl"
               :ui="{ description: 'text-muted line-clamp-2 font-mono text-xs break-words' }"
               role="alert"
               data-testid="page-error"
@@ -1204,14 +1052,14 @@ function newPage() {
             </UAlert>
           </div>
       </div>
-      <!-- An island beside the chat's, under the floating top bar: 18–24rem, growing with the window. -->
+      <!-- A sidebar beside the chat's, under the top bar: 18–24rem, growing with the window. -->
       <div
         v-if="detailsOpen"
-        class="pointer-events-none absolute inset-0 z-10 flex justify-end pt-(--shell-top) pb-3 pe-[max(0.675rem,var(--shell-chat,0px))]"
+        class="pointer-events-none absolute inset-0 z-10 flex justify-end pt-(--shell-top) pe-(--shell-chat)"
       >
         <PageDetailsSidebar
           ref="detailsCard"
-          class="pointer-events-auto w-[clamp(18rem,25vw,24rem)] bg-island/90 border-default shadow-pill overflow-hidden rounded-xl border backdrop-blur-xl"
+          class="pointer-events-auto w-[clamp(18rem,25vw,24rem)] bg-island border-default overflow-hidden border-s"
           :meta="pageMeta"
           :findings="pageFindings"
           :resources="pageResources"

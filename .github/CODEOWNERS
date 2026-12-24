@@ -97,6 +97,7 @@
 /wails/static/                       @Blaise1030
 /wails/ctl/                          @Blaise1030
 /wails/gitshim/                      @Blaise1030
+/wails/updates/                      @Blaise1030
 /wails/*.go                          @Blaise1030
 /wails/go.mod                        @Blaise1030
 /wails/go.sum                        @Blaise1030

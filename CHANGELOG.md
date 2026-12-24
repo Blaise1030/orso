@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.1.40
+
+[compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.39...v0.1.40)
+
+Orso for Mac is now signed and notarized by Apple, so it opens without a trip to System Settings. The download also has a proper install window: drag Orso to Applications.
+
+### Features
+
+- **ui:** Refresh the workspace layout and add a step-by-step tour ([#581](https://github.com/Blaise1030/CMS/pull/581))
+
+### Fixes
+
+- **ui:** Stop the page header's fade covering the chat panel's edge ([#584](https://github.com/Blaise1030/CMS/pull/584))
+
 ## v0.1.39
 
 [compare changes](https://github.com/Blaise1030/CMS/compare/v0.1.38...v0.1.39)

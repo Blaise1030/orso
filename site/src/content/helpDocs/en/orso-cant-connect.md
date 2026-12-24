@@ -15,7 +15,7 @@ Quit orso completely (**orso → Quit orso**, or ⌘Q), then open it again from 
 
 - orso should be in your **Applications** folder. Drag it there from the DMG rather than opening it from the DMG. See [Install orso](/help/install-orso/).
 - If macOS blocked it, open **System Settings → Privacy & Security** and click **Open Anyway**.
-- If you see **Update available**, install the update. A fix may already be out.
+- If you see **Restart to update** or **Download update**, install the update. A fix may already be out.
 
 ## Still stuck
 

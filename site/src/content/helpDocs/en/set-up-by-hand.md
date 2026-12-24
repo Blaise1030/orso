@@ -30,7 +30,7 @@ orso picks the dev command from your `package.json`. Add `dev`, `install` or `ro
 
 orso previews your site at the root of its own address, so links that start with `/` work as written. If your live site itself needs a `base` (for example a site served from a subpath), keep it. The preview still opens at `/`.
 
-You don't add a script for the preview tools. orso adds its preview bridge to every page it previews, which lets you pick elements, comment on the canvas, see page errors and use the address bar.
+You don't add a script for the preview tools. orso adds its preview bridge to every page it previews, which lets you pick elements, see page errors and use the address bar.
 
 ## 3. Add `DESIGN.md`
 

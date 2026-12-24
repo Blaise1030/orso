@@ -1,5 +1,5 @@
 import { startorso } from "../../fixtures/daemon";
-import { expect, test as base } from "../../fixtures/orso";
+import { expect, showTask, test as base } from "../../fixtures/orso";
 
 /**
  * F3.1 and F3.4 (docs/specs/2026-12-13-managed-git.md): a project opened while orso's own git
@@ -32,7 +32,9 @@ held("a project opened while git downloads waits with progress, then opens on it
   // The archive is held halfway, so the progress events have moved the bar off 0%.
   await expect(waiting).toContainText(/[1-9]\d*%/);
   // F3.2: the controls that need git wait too.
-  const newTask = page.getByTestId("header-new-task");
+  await showTask(page);
+  await page.getByTestId("changes-menu").click();
+  const newTask = page.getByTestId("changes-menu-content").getByTestId("new-change");
   await expect(newTask).toBeDisabled();
   await expect(newTask).toContainText("Downloading Git…");
 

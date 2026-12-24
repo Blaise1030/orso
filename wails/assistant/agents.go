@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"syscall"
 
 	"github.com/Blaise1030/orso/wails/platform"
 )
@@ -243,6 +244,9 @@ func ACPHandshake(ctx context.Context, argv []string, dir string, env []string, 
 	}()
 	call := func(id int, method string, params any) (json.RawMessage, error) {
 		if _, err := io.WriteString(stdin, jsonText(map[string]any{"jsonrpc": "2.0", "id": id, "method": method, "params": params})+"\n"); err != nil {
+			if errors.Is(err, syscall.EPIPE) { // it exited before reading the request
+				return nil, errors.New("ACP agent exited")
+			}
 			return nil, fmt.Errorf("ACP agent stdin: %w", err)
 		}
 		for {
