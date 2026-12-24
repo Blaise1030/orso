@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/Blaise1030/orso/wails/ctl"
 	"github.com/Blaise1030/orso/wails/github"
@@ -92,7 +93,7 @@ func main() {
 	window := make(chan context.Context, 1)
 	if !*headless {
 		cfg.PickFolder = pickFolder
-		cfg.Updates.Quit = func() { runtime.Quit(<-window) }
+		cfg.Updates.Quit = func() { quitToUpdate(func() { runtime.Quit(<-window) }, os.Exit) }
 	}
 	if v, ok := os.LookupEnv("ORSO_RUNTIME_BASE"); ok {
 		cfg.RuntimeBaseURL = &v
@@ -146,6 +147,16 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+}
+
+// quitToUpdate closes the window, and ends Orso after 20 seconds if it is still closing then: at 30 the
+// helper that waits for it (wails/updates) gives up and opens a second Orso.
+func quitToUpdate(quit func(), exit func(code int)) {
+	time.AfterFunc(20*time.Second, func() {
+		log.Print("update: Orso took over 20 seconds to close; ending it")
+		exit(1)
+	})
+	quit()
 }
 
 // Daemon is bound to the splash page so it can find the daemon.
