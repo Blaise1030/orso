@@ -627,7 +627,7 @@ func (h handlers) renameEntry(req *renameRequest) (*Entry, error) {
 	unlock := lockContent(root)
 	defer unlock()
 	cleanupOrphans(root)
-	branch, err := requireContentChange(root, req.branch)
+	branch, err := requireContentChange(root, p.Repo, req.branch)
 	if err != nil {
 		return nil, err
 	}
@@ -761,7 +761,7 @@ func (h handlers) renameEntry(req *renameRequest) (*Entry, error) {
 	}
 
 	// Re-verify immediately before mutating: the patches ran outside git's view.
-	if _, err := requireContentChange(root, req.branch); err != nil {
+	if _, err := requireContentChange(root, p.Repo, req.branch); err != nil {
 		return nil, err
 	}
 	expected := [][2]string{{oldRel, source}}
@@ -867,7 +867,7 @@ func (h handlers) deleteEntry(req *deleteRequest) error {
 	unlock := lockContent(root)
 	defer unlock()
 	cleanupOrphans(root)
-	if _, err := requireContentChange(root, req.branch); err != nil {
+	if _, err := requireContentChange(root, p.Repo, req.branch); err != nil {
 		return err
 	}
 	collections, err := ListCollections(root)
@@ -909,7 +909,7 @@ func (h handlers) deleteEntry(req *deleteRequest) error {
 		return platform.Conflict(fmt.Sprintf("%s/%s is still referenced; remove those references first", c.Name, id)).
 			WithReason("entry_referenced").WithDetails(impact.References)
 	}
-	if _, err := requireContentChange(root, req.branch); err != nil {
+	if _, err := requireContentChange(root, p.Repo, req.branch); err != nil {
 		return err
 	}
 	if err := verifyUnchanged(root, [][2]string{{rel, source}}); err != nil {

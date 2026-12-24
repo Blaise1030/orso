@@ -12,7 +12,14 @@ func descriptions(dir string) string {
 	return string(out)
 }
 
-// F5: a change's title is its PR's title, else its branch name made readable.
+// F4: a draft's title is the name stored when it started; a task from before names were stored
+// takes its PR's title, else its branch name made readable.
+
+// oldTask makes content/launch a task from before names were stored on the branch.
+func oldTask(t *testing.T, p *ghProject) {
+	t.Helper()
+	gitCLI(t, p.dir, "config", "--unset", "branch.content/launch.orsoTitle")
+}
 
 func listRow(t *testing.T, p *ghProject) (int, map[string]any) {
 	t.Helper()
@@ -24,7 +31,8 @@ func listRow(t *testing.T, p *ghProject) (int, map[string]any) {
 	return s, rows[0].(map[string]any)
 }
 
-// F5.1: open, draft or merged, the PR's title wins, so a rename on GitHub shows next read.
+// F5.1: with no stored name, open, draft or merged, the PR's title wins, so a rename on GitHub
+// shows next read.
 func TestListTitlesAChangeByItsPR(t *testing.T) {
 	for _, pr := range []fakePR{
 		{Number: 7, Title: "Launch party"},
@@ -32,6 +40,7 @@ func TestListTitlesAChangeByItsPR(t *testing.T) {
 		{Number: 7, Title: "Launch party", Merged: true, State: "closed"},
 	} {
 		p := newGHProject(t)
+		oldTask(t, p)
 		pr.Branch, pr.SHA = "content/launch", rev(t, p.dir, "content/launch")
 		p.gh.set("", pr)
 		if _, row := listRow(t, p); row["title"] != "Launch party" {
@@ -54,13 +63,34 @@ func TestListIgnoresTheTitleOfAPRForOtherCommits(t *testing.T) {
 	}
 }
 
-// F5.2: no PR, so the branch name made readable.
-func TestATitleWithoutAPRIsTheBranchNameMadeReadable(t *testing.T) {
-	work := cloneWithOrigin(t, t.TempDir())
-	c := must(Create(work, "Fix hero!"))
-	if c.Branch != "content/fix-hero" || c.Title != "Fix hero" {
-		t.Fatal(c)
+// F4.1: no PR, so the name the draft was started with, punctuation kept, wherever it is read.
+func TestADraftIsNamedByTheTitleItWasStartedWith(t *testing.T) {
+	p := newGHProject(t)
+	p.gh.signedIn = false
+	s, v := p.call("POST", "/api/changes", map[string]any{"project": "site", "title": "Introducing orso!"})
+	if s != 201 || v["branch"] != "content/introducing-orso" || v["title"] != "Introducing orso!" {
+		t.Fatal(s, v)
 	}
+	if got := must(Get(p.dir, "content/introducing-orso")); got.Title != "Introducing orso!" {
+		t.Fatal(got)
+	}
+	if _, v := p.call("GET", "/api/changes/active?project=site", nil); v["title"] != "Introducing orso!" {
+		t.Fatal(v)
+	}
+	commitFile(t, p.dir, "intro.md", "intro\n", "checkpoint: intro.md")
+	if _, row := listRow(t, p); row["branch"] != "content/introducing-orso" || row["title"] != "Introducing orso!" {
+		t.Fatal(row)
+	}
+	gitCLI(t, p.dir, "checkout", "-q", "main")
+	if got := must(Switch(p.dir, "content/introducing-orso")); got.Title != "Introducing orso!" {
+		t.Fatal(got)
+	}
+}
+
+// F5.2: a branch orso didn't start (no stored name, no PR) is its name made readable.
+func TestATitleWithoutAStoredNameOrPRIsTheBranchNameMadeReadable(t *testing.T) {
+	work := cloneWithOrigin(t, t.TempDir())
+	gitCLI(t, work, "checkout", "-q", "-b", "content/fix-hero")
 	if got := must(Get(work, "content/fix-hero")); got.Title != "Fix hero" {
 		t.Fatal(got)
 	}
@@ -79,7 +109,7 @@ func TestCreateWritesNoBranchDescriptionAndAnExistingOneIsIgnored(t *testing.T) 
 		t.Fatal(got)
 	}
 	gitCLI(t, work, "config", "branch.content/fix-hero.description", "Stale title")
-	if got := must(Get(work, "content/fix-hero")); got.Title != "Fix hero" {
+	if got := must(Get(work, "content/fix-hero")); got.Title != "Fix hero!" {
 		t.Fatal(got)
 	}
 }
@@ -110,6 +140,7 @@ func TestListTitleFallsBackToTheBranchWhenGithubFails(t *testing.T) {
 // GitHub failing falls back to the branch.
 func TestActiveAndSwitchTitleASharedChangeByItsPR(t *testing.T) {
 	p := newGHProject(t)
+	oldTask(t, p)
 	p.gh.set("", fakePR{Number: 7, Title: "Launch party", Branch: "content/launch", SHA: rev(t, p.dir, "content/launch")})
 	active := "/api/changes/active?project=site"
 	if s, v := p.call("GET", active, nil); s != 200 || v["title"] != "Launch party" {
@@ -128,6 +159,7 @@ func TestActiveAndSwitchTitleASharedChangeByItsPR(t *testing.T) {
 // F5.1: sharing a change whose PR already exists answers with the PR's title, not the branch's.
 func TestShareOfAChangeWithAPRAnswersWithThePRsTitle(t *testing.T) {
 	p := newGHProject(t)
+	oldTask(t, p)
 	p.gh.set("", fakePR{Number: 7, Title: "Launch party", Branch: "content/launch", SHA: rev(t, p.dir, "content/launch")})
 	if s, v := p.call("POST", "/api/changes/content%2Flaunch/share", map[string]any{"project": "site"}); s != 200 || v["title"] != "Launch party" {
 		t.Fatal(s, v)
@@ -143,6 +175,7 @@ func allRefs(t *testing.T, dir string) string {
 // kept), the checked-out one is current, and reading them moves, deletes or closes nothing.
 func TestOldTasksListAsDraftsAndReadingThemTouchesNoRefOrPR(t *testing.T) {
 	p := newGHProject(t) // content/launch, pushed
+	oldTask(t, p)
 	p.gh.set("", fakePR{Number: 7, Title: "Spring launch", Branch: "content/launch", SHA: rev(t, p.dir, "content/launch")})
 	// An old task: a content/* branch made with plain git, so nothing names it but its branch.
 	gitCLI(t, p.dir, "switch", "-q", "-c", "content/fix-hero", "main")
@@ -190,5 +223,25 @@ func TestSwitchSavesTheOldDraftsEditsFirst(t *testing.T) {
 	}
 	if got := rev(t, p.dir, "content/fix-hero^"); got != tip {
 		t.Fatal("old draft rewritten:", got, tip)
+	}
+}
+
+// F4.4: a stored name wins over the PR's title, even one renamed on GitHub, wherever it is read.
+func TestAStoredNameWinsOverThePRsTitle(t *testing.T) {
+	p := newGHProject(t) // content/launch was started as "New post: Launch": its name is "Launch"
+	p.gh.set("", fakePR{Number: 7, Title: "Launch party", Branch: "content/launch", SHA: rev(t, p.dir, "content/launch")})
+	if _, row := listRow(t, p); row["title"] != "Launch" {
+		t.Fatal(row)
+	}
+	active := "/api/changes/active?project=site"
+	if s, v := p.call("GET", active, nil); s != 200 || v["title"] != "Launch" {
+		t.Fatal(s, v)
+	}
+	if s, v := p.call("POST", "/api/changes/content%2Flaunch/share", map[string]any{"project": "site"}); s != 200 || v["title"] != "Launch" {
+		t.Fatal(s, v)
+	}
+	must(Create(p.dir, "Other"))
+	if s, v := p.call("POST", "/api/changes/content%2Flaunch/switch", map[string]any{"project": "site"}); s != 200 || v["title"] != "Launch" {
+		t.Fatal(s, v)
 	}
 }

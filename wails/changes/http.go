@@ -69,6 +69,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/changes/active", s.active)
 	mux.HandleFunc("POST /api/changes/leave", s.leave)
 	mux.HandleFunc("POST /api/changes/update", s.update)
+	mux.HandleFunc("POST /api/changes/pull-main", s.pullMain)
 	mux.HandleFunc("GET /api/changes/sync", s.syncNeeded)
 	mux.HandleFunc("GET /api/changes/live", s.live)
 	mux.HandleFunc("GET /api/changes/conflicts", s.listConflicts)
@@ -356,6 +357,7 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 			}
 			changes, items, states = keptC, keptI, keptS
 		}
+		names := storedTitles(p.Dir)
 		for i, c := range changes {
 			// A PR for other commits belongs to an earlier change that had this name.
 			st := states[i]
@@ -363,7 +365,8 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 			if matches {
 				items[i]["prState"] = st.State
 			}
-			if t := prTitle(st, matches); t != "" {
+			// A stored name wins; the PR's title names a task from before names were stored.
+			if t := prTitle(st, matches); t != "" && names[c.Branch] == "" {
 				items[i]["title"] = t
 			}
 		}
@@ -414,9 +417,10 @@ func prTitle(st *PRRef, matches bool) string {
 	return strings.TrimSpace(st.Title)
 }
 
-// titleByPR retitles c after its PR, as GET /api/changes does; GitHub failing keeps c's title.
+// titleByPR retitles c after its PR when it has no stored name, as GET /api/changes does; GitHub
+// failing keeps c's title.
 func (s *Service) titleByPR(p platform.Project, c *Change) {
-	if p.Repo == "" || !s.GitHub.HasToken() {
+	if p.Repo == "" || !s.GitHub.HasToken() || storedTitle(p.Dir, c.Branch) != "" {
 		return
 	}
 	if st := s.GitHub.PRStates(p.Repo, []string{c.Branch}, prStateTimeout); len(st) == 1 {
@@ -488,7 +492,7 @@ func (s *Service) pickUp(id string, p platform.Project, branch string) (*Change,
 	if err != nil {
 		return nil, err
 	}
-	if t := strings.TrimSpace(pull.Title); t != "" {
+	if t := strings.TrimSpace(pull.Title); t != "" && storedTitle(p.Dir, branch) == "" {
 		change.Title = t
 	}
 	s.restartPreview(id)
@@ -586,7 +590,7 @@ func (s *Service) share(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		if t := strings.TrimSpace(pr.Title); t != "" {
+		if t := strings.TrimSpace(pr.Title); t != "" && storedTitle(p.Dir, branch) == "" {
 			change.Title = t
 		}
 		return map[string]any{"branch": change.Branch, "title": change.Title, "prUrl": pr.HTMLURL,
@@ -842,6 +846,31 @@ func (s *Service) update(w http.ResponseWriter, r *http.Request) {
 	var res *updateResult
 	if err == nil {
 		res, err = s.runUpdate(*req.Project, s.anyRunning(*req.Project))
+	}
+	platform.Reply(w, http.StatusOK, res, err)
+}
+
+// POST /api/changes/pull-main {project} → {updated, reason?}: on opening a project, GitHub's
+// default branch fast-forwards the local one, without a checkout.
+func (s *Service) pullMain(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Project *string `json:"project"`
+	}
+	err := platform.DecodeBody(r, &req, `{"project": string}`)
+	if err == nil && req.Project == nil {
+		err = platform.BadReq(`expected JSON body {"project": string}: missing field ` + "`project`")
+	}
+	var p platform.Project
+	if err == nil {
+		p, err = s.Projects.Get(*req.Project)
+	}
+	var env []string
+	if err == nil && p.Repo != "" {
+		env, _ = s.GitHub.GitEnv() // signed out: nil env, so git uses the user's own credentials
+	}
+	var res *Pulled
+	if err == nil {
+		res, err = PullMain(p.Dir, env, s.anyRunning(*req.Project))
 	}
 	platform.Reply(w, http.StatusOK, res, err)
 }

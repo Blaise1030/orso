@@ -118,9 +118,10 @@ func TestSlugifyStripsPunctuationAndPrefixes(t *testing.T) {
 			t.Errorf("DisplayTitle(%q) should fail", in)
 		}
 	}
+	// A name with no ASCII letter or digit still starts a draft: its branch is content/draft.
 	for _, in := range []string{"!!!", "日本語"} {
-		if _, err := BranchName(in); err == nil {
-			t.Errorf("BranchName(%q) should fail", in)
+		if got, err := BranchName(in); err != nil || got != "content/draft" {
+			t.Errorf("BranchName(%q) = %q, %v; want content/draft", in, got, err)
 		}
 	}
 	if got := slugify("  --a__b--  "); got != "a-b" {
@@ -143,6 +144,39 @@ func TestCreateSuffixesOnCollision(t *testing.T) {
 	second := must(Create(work, "New post: Launch week"))
 	if second.Branch != "content/launch-week-2" || current(t, work) != "content/launch-week-2" {
 		t.Fatal(second)
+	}
+	// F4.5: the suffix is the branch's only; the draft keeps the name it was started with.
+	if second.Title != "Launch week" || must(Get(work, "content/launch-week-2")).Title != "Launch week" {
+		t.Fatal(second)
+	}
+}
+
+// F4.1, F4.5: a name the slug rule can't spell keeps the name; the branch is content/draft.
+func TestCreateKeepsANameWithNoLatinLetters(t *testing.T) {
+	work := cloneWithOrigin(t, t.TempDir())
+	c, err := Create(work, "你好世界")
+	if err != nil || c.Branch != "content/draft" || c.Title != "你好世界" {
+		t.Fatal(c, err)
+	}
+	if got := must(Get(work, c.Branch)); got.Title != "你好世界" {
+		t.Fatal(got)
+	}
+}
+
+// The name is best effort: a draft whose name can't be stored still starts, named after its branch.
+func TestCreateStartsTheDraftWhenTheNameCantBeStored(t *testing.T) {
+	// Local-only: branching from local main writes no upstream config, so only the name's write fails.
+	work := filepath.Join(t.TempDir(), "local")
+	seedRepo(t, work)
+	if err := os.WriteFile(filepath.Join(work, ".git", "config.lock"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Create(work, "Launch week!")
+	if err != nil || c.Branch != "content/launch-week" || current(t, work) != "content/launch-week" {
+		t.Fatal(c, err)
+	}
+	if c.Title != "Launch week" {
+		t.Fatal(c)
 	}
 }
 

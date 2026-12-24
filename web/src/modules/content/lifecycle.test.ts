@@ -9,6 +9,7 @@ import { ApiError } from "@/core/api";
 const h = vi.hoisted(() => ({ daemon: null as unknown as FakeDaemon }));
 vi.mock("@/core/daemon", () => ({ useDaemon: () => h.daemon }));
 import { useContentStore } from "./store";
+import { useChangesStore } from "@/modules/changes";
 
 const blog = { name: "blog", kind: "markdown", editable: true, reason: null, fields: { type: "object", required: true, properties: {
   title: { type: "string", required: true },
@@ -141,4 +142,20 @@ it("confirms before Discard drops pending images", async () => {
   expect(store.dirty).toBe(false); expect(store.pendingImages).toHaveLength(0);
   expect(revoke).toHaveBeenCalledWith("blob:preview-1");
   vi.unstubAllGlobals();
+});
+
+// F2.1, F2.3: deleting on the Live site starts a draft named after the entry and deletes there.
+it("deleting on the Live site starts a draft named after the entry and deletes there, asking nothing", async () => {
+  const deleteContentEntry = vi.fn()
+    .mockRejectedValueOnce(new ApiError("CHANGE_REQUIRED", "Start a task first", 409))
+    .mockResolvedValueOnce({ entries: [] });
+  const createChange = vi.fn(async (_p: string, title: string) => ({ branch: "content/welcome", title }));
+  await setup({ contentImpact: vi.fn(async () => unreferenced), deleteContentEntry, createChange }, blog, entry({ branch: "main" }));
+  useChangesStore().projectId = "p";
+  await w.get('[data-testid="content-delete"]').trigger("click"); await flushPromises();
+  el("content-lifecycle-confirm")!.click(); await flushPromises();
+  expect(createChange).toHaveBeenCalledWith("p", "Welcome");
+  expect(deleteContentEntry).toHaveBeenLastCalledWith({ project: "p", collection: "blog", id: "welcome", branch: "content/welcome", hash: "h1" });
+  expect(useContentStore().entry).toBeNull();
+  expect(document.body.querySelector('[role=dialog]:not([data-testid="content-lifecycle"])')).toBeNull();
 });
